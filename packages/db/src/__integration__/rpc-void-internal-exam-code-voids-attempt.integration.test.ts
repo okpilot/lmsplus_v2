@@ -202,6 +202,33 @@ describe('RPC: void_internal_exam_code voids a live attempt (voided_at, nothing 
         .eq('resource_id', resourceId),
       'audits',
     )
+  const setScore = async (id: string, score: number, passed: boolean) => {
+    const r = must<Row>(
+      await admin
+        .from('quiz_sessions')
+        .update({ score_percentage: score, passed })
+        .eq('id', id)
+        .select('score_percentage, passed')
+        .single(),
+      'set score',
+    )
+    expect(r).toEqual({ score_percentage: score, passed })
+  }
+  const patchCode = async (id: string, values: Record<string, unknown>) =>
+    must<Row>(
+      await admin
+        .from('internal_exam_codes')
+        .update(values)
+        .eq('id', id)
+        .select('consumed_at, consumed_session_id, voided_at, voided_by, void_reason')
+        .single(),
+      'patch code',
+    )
+  const unconsume = async (id: string) => {
+    const r = await patchCode(id, { consumed_at: null, consumed_session_id: null })
+    expect(r.consumed_at).toBeNull()
+    expect(r.consumed_session_id).toBeNull()
+  }
   const voidIt = (c: Client, code: string, reason = 'misconduct') =>
     c.rpc('void_internal_exam_code', { p_code_id: code, p_reason: reason })
 
@@ -266,6 +293,25 @@ describe('RPC: void_internal_exam_code voids a live attempt (voided_at, nothing 
 
   it('AC6: an unconsumed code is voided without touching a session or writing an expired audit', async () => {
     const s = await mkUser(org, `s${++n}`, 'student', userIds)
+    const liveSession = must<{ id: string }>(
+      await admin
+        .from('quiz_sessions')
+        .insert({
+          organization_id: org,
+          student_id: s.id,
+          mode: 'internal_exam',
+          subject_id: subjectId,
+          config: { pass_mark: 75, question_ids: q.mcIds.slice(0, 3) },
+          total_questions: 3,
+          started_at: new Date(Date.now() - 600_000).toISOString(),
+        })
+        .select('id')
+        .single(),
+      'live session',
+    ).id
+    const liveBefore = await session(liveSession)
+    expect(liveBefore.ended_at).toBeNull()
+    expect(liveBefore.voided_at).toBeNull()
     const code = must<{ id: string }>(
       await admin
         .from('internal_exam_codes')
@@ -286,9 +332,8 @@ describe('RPC: void_internal_exam_code voids a live attempt (voided_at, nothing 
     const first: unknown = Array.isArray(r.data) ? r.data[0] : r.data
     expect(first).toEqual(expect.objectContaining({ session_ended: false }))
     expect((await codeRow(code)).voided_at).not.toBeNull()
-    const sess = await admin.from('quiz_sessions').select('id').eq('student_id', s.id)
-    expect(sess.data).toEqual([])
-    expect(await audits('internal_exam.expired', code)).toHaveLength(0)
+    expect(await session(liveSession)).toEqual(liveBefore)
+    expect(await audits('internal_exam.expired', liveSession)).toHaveLength(0)
   })
 
   describe('AC7: refusals unchanged', () => {
@@ -300,20 +345,13 @@ describe('RPC: void_internal_exam_code voids a live attempt (voided_at, nothing 
 
     it('unused sitting code -> sitting_code', async () => {
       const w = await world()
-      const r = await admin
-        .from('internal_exam_codes')
-        .update({ consumed_at: null, consumed_session_id: null })
-        .eq('id', w.code)
-      expect(r.error).toBeNull()
+      await unconsume(w.code)
       expect((await voidIt(a1c, w.code)).error?.message).toBe('sitting_code')
     })
 
     it('finished attempt -> cannot_void_finished_attempt and the finished row is unchanged', async () => {
       const w = await world({ ended: true })
-      await admin
-        .from('quiz_sessions')
-        .update({ score_percentage: 80, passed: true })
-        .eq('id', w.session)
+      await setScore(w.session, 80, true)
       const before = await session(w.session)
       expect((await voidIt(a1c, w.code)).error?.message).toBe('cannot_void_finished_attempt')
       expect(await session(w.session)).toEqual(before)
@@ -443,10 +481,7 @@ describe('RPC: void_internal_exam_code voids a live attempt (voided_at, nothing 
     expect(v?.passed).toBeNull()
 
     const f = await world({ ended: true })
-    await admin
-      .from('quiz_sessions')
-      .update({ score_percentage: 90, passed: true })
-      .eq('id', f.session)
+    await setScore(f.session, 90, true)
     const rows2 = must<Row[]>(await f.client.rpc('list_my_internal_exam_history'), 'history 2')
     const fin = rows2.find((x) => x.id === f.session)
     expect(fin).toBeDefined()
@@ -498,18 +533,28 @@ describe('RPC: void_internal_exam_code voids a live attempt (voided_at, nothing 
       return m?.[0] as string
     }
     const legacy = async (w: World) => {
-      const r = await admin
-        .from('quiz_sessions')
-        .update({ ended_at: new Date().toISOString(), score_percentage: 0, passed: false })
-        .eq('id', w.session)
-      expect(r.error).toBeNull()
+      const r = must<Row>(
+        await admin
+          .from('quiz_sessions')
+          .update({ ended_at: new Date().toISOString(), score_percentage: 0, passed: false })
+          .eq('id', w.session)
+          .select('ended_at, score_percentage, passed')
+          .single(),
+        'legacy session',
+      )
+      expect(r.ended_at).not.toBeNull()
+      expect(r.score_percentage).toBe(0)
+      expect(r.passed).toBe(false)
     }
     const voidCodeDirect = async (id: string) => {
-      const r = await admin
-        .from('internal_exam_codes')
-        .update({ voided_at: new Date().toISOString(), voided_by: adminId, void_reason: 'old' })
-        .eq('id', id)
-      expect(r.error).toBeNull()
+      const r = await patchCode(id, {
+        voided_at: new Date().toISOString(),
+        voided_by: adminId,
+        void_reason: 'old',
+      })
+      expect(r.voided_at).not.toBeNull()
+      expect(r.voided_by).toBe(adminId)
+      expect(r.void_reason).toBe('old')
     }
 
     it('backfills a consumed+voided ended session, leaves unvoided-code and unconsumed rows alone', async () => {
@@ -518,16 +563,10 @@ describe('RPC: void_internal_exam_code voids a live attempt (voided_at, nothing 
       await legacy(voided)
       await voidCodeDirect(voided.code)
       const finished = await world({ ended: true })
-      await admin
-        .from('quiz_sessions')
-        .update({ score_percentage: 80, passed: true })
-        .eq('id', finished.session)
+      await setScore(finished.session, 80, true)
       const unconsumed = await world({ ended: true })
       await legacy(unconsumed)
-      await admin
-        .from('internal_exam_codes')
-        .update({ consumed_at: null, consumed_session_id: null })
-        .eq('id', unconsumed.code)
+      await unconsume(unconsumed.code)
       await voidCodeDirect(unconsumed.code)
 
       const run = psql(sql)
