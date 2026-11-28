@@ -1,6 +1,6 @@
 # Red Team — Attack Surface Map
 
-> Last updated: 2026-11-27 (#1777: MH–NW exam sitting rows)
+> Last updated: 2026-11-28 (#1781: NX voided-attempt row)
 
 > `answer_matches`: EXECUTE revoked from PUBLIC, anon, authenticated; granted to service_role.
 
@@ -391,6 +391,7 @@
 | NU | listInternalExamAttempts-search-like-wildcard-literal | LOW | exam-attempts-filters-scope.spec.ts | BLOCKED |  | input-injection |
 | NV | issue_sitting_exam_codes-parallel-double-issue-per-entry | MEDIUM | exam-sitting-issue-codes-race.spec.ts | BLOCKED |  | race |
 | NW | get_pending_removal_notices-get_exam_sitting_summary-student-moved-foreign-org-or-deactivated | MEDIUM | exam-sitting-pending-notices-foreign-student.spec.ts | BLOCKED |  | cross-tenant |
+| NX | void_internal_exam_code-voided-attempt-owner-finish-overdue-unvoid-answer-key | HIGH | void-attempt-student-post-void-tamper.spec.ts | BLOCKED |  | mass-assignment |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 

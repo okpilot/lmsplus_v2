@@ -304,7 +304,7 @@ export async function ensureInternalExamStudentUser() {
  *
  * Legacy codes go through `void_internal_exam_code(p_code_id, p_reason)`, the same
  * SECURITY DEFINER path the admin "Void" button uses: writes the audit event, sets
- * ended_at, marks passed=false, and voids the code.
+ * ended_at and voided_at (no score, no grading), and voids the code.
  *
  * Last step: soft-deletes the student's remaining legacy codes
  * (sitting_entry_id IS NULL) so none leaks into the next spec.
