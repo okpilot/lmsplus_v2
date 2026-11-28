@@ -27,13 +27,14 @@ function psql(sql: string): string {
     encoding: 'utf8',
     env: { ...process.env, PGPASSWORD: 'postgres' },
   })
-  if (r.error) {
+  if (r.error || r.status !== 0) {
     r = spawnSync('docker', ['exec', '-i', 'supabase_db_lmsplusv2', 'psql', ...args], {
       input: sql,
       encoding: 'utf8',
     })
   }
   if (r.error) throw new Error(`psql unavailable: ${r.error.message}`)
+  if (r.status !== 0) throw new Error(`psql failed: ${r.stderr}`)
   return (r.stdout ?? '').trim()
 }
 
@@ -65,11 +66,12 @@ describe('RPC: void_internal_exam_code grades the saved progress of a live attem
     const a = requireRpcResult<{ id: string; email: string }>(adm, 'admin user')
     adminId = a.id
     adminClient = await getAuthenticatedClient({ email: a.email, password: PW })
-    const { data: q } = await f.admin
+    const { data: q, error: qErr } = await f.admin
       .from('questions')
       .select('subject_id')
       .eq('id', mc(0))
       .single()
+    expect(qErr).toBeNull()
     subjectId = requireRpcResult<{ subject_id: string }>(q, 'question').subject_id
 
     otherOrgId = await createTestOrg({
@@ -227,11 +229,12 @@ describe('RPC: void_internal_exam_code grades the saved progress of a live attem
 
   it('voids an unconsumed code without touching a session or writing an expired audit (AC6)', async () => {
     const expiredCount = async () => {
-      const { data } = await f.admin
+      const { data, error } = await f.admin
         .from('audit_events')
         .select('id')
         .eq('event_type', 'internal_exam.expired')
         .eq('organization_id', f.orgId)
+      expect(error).toBeNull()
       return (data ?? []).length
     }
     const before = await expiredCount()
@@ -246,10 +249,13 @@ describe('RPC: void_internal_exam_code grades the saved progress of a live attem
 
   it('keeps refusing finished attempts, reserved reasons, non-admins and other orgs (AC7)', async () => {
     const done = await insertSession({ f, mode: 'internal_exam', questionIds: [mc(0)] })
-    await f.admin
+    const { data: ended, error: endErr } = await f.admin
       .from('quiz_sessions')
       .update({ ended_at: new Date().toISOString() })
       .eq('id', done)
+      .select('id')
+    expect(endErr).toBeNull()
+    expect(ended).toHaveLength(1)
     const doneCode = await consumedCode(done)
     expect((await voidCode(adminClient, doneCode)).error?.message).toBe(
       'cannot_void_finished_attempt',
