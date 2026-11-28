@@ -42,6 +42,16 @@ async function startAttempt(page: Page, code: string): Promise<void> {
   await expect(page.getByRole('button', { name: 'Confirm Answer' })).toHaveCount(0)
 }
 
+async function reportRowIds(page: Page): Promise<string[]> {
+  await page.goto('/app/internal-exam')
+  await page.getByTestId('tab-reports').click()
+  await page.waitForLoadState('networkidle')
+  const ids = await page
+    .locator('[data-testid^="report-row-"]')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid') ?? ''))
+  return ids
+}
+
 async function adminVoidCode(adminPage: Page, code: string): Promise<void> {
   await adminPage.goto('/app/admin/internal-exams?tab=codes')
   const codeRow = adminPage.locator('tr', { hasText: code })
@@ -92,13 +102,15 @@ test.describe('internal exam — voided attempt', () => {
     })
     const { context: studentCtx, page } = await openStudentContext(adminCtx.browser())
     try {
+      const staleRows = await reportRowIds(page)
       await startAttempt(page, code)
       await adminVoidCode(adminPage, code)
 
       // Student: My Reports row says Voided, survives a reload, opens a Voided report.
-      await page.goto('/app/internal-exam')
-      await page.getByTestId('tab-reports').click()
-      const row = page.locator('[data-testid^="report-row-"]').first()
+      const freshIds = (await reportRowIds(page)).filter((id) => !staleRows.includes(id))
+      expect(freshIds).toHaveLength(1)
+      const sessionId = freshIds[0].replace('report-row-', '')
+      const row = page.getByTestId(`report-row-${sessionId}`)
       await expect(row.getByText('Voided', { exact: true })).toBeVisible({ timeout: 10_000 })
       await expect(row.getByText(/Passed|Failed/)).toHaveCount(0)
       await page.reload()
@@ -106,8 +118,7 @@ test.describe('internal exam — voided attempt', () => {
       await expect(row.getByText('Voided', { exact: true })).toBeVisible()
       await row.click()
       await expect(page).toHaveURL(STUDENT_REPORT_URL)
-      const sessionId = new URL(page.url()).searchParams.get('session')
-      if (!sessionId) throw new Error('report URL has no session id')
+      expect(new URL(page.url()).searchParams.get('session')).toBe(sessionId)
       await expectVoidedReport(page)
       await page.reload()
       await expect(page).toHaveURL(STUDENT_REPORT_URL)
