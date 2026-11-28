@@ -4,7 +4,7 @@
  * Owner student, after an admin void_internal_exam_code on the live attempt:
  *  - finish_quiz_session and complete_overdue_exam_session write no score/passed
  *  - PostgREST UPDATE of voided_at / ended_at → 42501, row unchanged
- *  - get_report_correct_options returns no answer key
+ *  - a voided session has no finalized answers, so get_report_correct_options returns no key
  * Control arm: an un-voided live attempt finished by the same student IS graded
  * (score_percentage and passed non-null).
  */
@@ -38,6 +38,8 @@ test.describe('Red Team: voided internal-exam attempt stays void for its owner (
   let subjectId: string
   let questionId: string
   let correctOptionId: string
+  let explanationText: string | null
+  let explanationImageUrl: string | null
 
   const createdCodeIds = new Set<string>()
   const createdSessionIds = new Set<string>()
@@ -56,7 +58,7 @@ test.describe('Red Team: voided internal-exam attempt stays void for its owner (
     await ensureExamConfig(orgId, subjectId, picked.topicId)
     const { data: qrows, error: qerr } = await admin
       .from('questions')
-      .select('id, correct_option_id')
+      .select('id, correct_option_id, explanation_text, explanation_image_url')
       .eq('organization_id', orgId)
       .eq('subject_id', subjectId)
       .eq('status', 'active')
@@ -66,6 +68,8 @@ test.describe('Red Team: voided internal-exam attempt stays void for its owner (
     if (qerr || !qrows?.[0]?.correct_option_id) throw new Error(`pick question: ${qerr?.message}`)
     questionId = qrows[0].id
     correctOptionId = qrows[0].correct_option_id
+    explanationText = qrows[0].explanation_text
+    explanationImageUrl = qrows[0].explanation_image_url
   })
 
   test.afterEach(async () => {
@@ -232,6 +236,12 @@ test.describe('Red Team: voided internal-exam attempt stays void for its owner (
       .single()
     expect(key.error).toBeNull()
     expect(key.data?.correct_option_id).toBe(correctOptionId)
+    const { count: finalized, error: finalizedErr } = await admin
+      .from('quiz_session_answers')
+      .select('question_id', { count: 'exact', head: true })
+      .eq('session_id', voidedId)
+    expect(finalizedErr).toBeNull()
+    expect(finalized).toBe(0)
     const keys = await student.rpc('get_report_correct_options', { p_session_id: voidedId })
     expect(keys.error).toBeNull()
     expect(keys.data).toEqual([])
@@ -244,6 +254,15 @@ test.describe('Red Team: voided internal-exam attempt stays void for its owner (
       p_device_id: crypto.randomUUID(),
     })
     expect(ctl.error).toBeNull()
+    expect(ctl.data.results).toEqual([
+      {
+        question_id: questionId,
+        is_correct: true,
+        correct_option_id: correctOptionId,
+        explanation_text: explanationText,
+        explanation_image_url: explanationImageUrl,
+      },
+    ])
     expect(ctl.data).toMatchObject({
       total_questions: 1,
       answered_count: 1,
