@@ -181,7 +181,7 @@ function AttemptRow({ row: r }: Readonly<{ row: InternalExamAttemptRow }>) {
       </TableCell>
       <ResultCell passed={r.passed} voidedAt={r.voidedAt} />
       <TableCell className="text-caption tabular-nums">
-        {formatCorrectFraction(r.correctCount ?? 0, r.answeredItems)}
+        {r.voidedAt ? '—' : formatCorrectFraction(r.correctCount ?? 0, r.answeredItems)}
       </TableCell>
     </TableRow>
   )

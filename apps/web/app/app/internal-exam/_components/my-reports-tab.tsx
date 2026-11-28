@@ -107,7 +107,7 @@ function ReportRow({ row: r }: Readonly<{ row: InternalExamHistoryEntry }>) {
       </TableCell>
       <TableCell>{resultCell(r)}</TableCell>
       <TableCell className="text-caption tabular-nums">
-        {r.answeredCount}/{r.totalQuestions}
+        {r.voidedAt ? '—' : `${r.answeredCount}/${r.totalQuestions}`}
       </TableCell>
     </TableRow>
   )
