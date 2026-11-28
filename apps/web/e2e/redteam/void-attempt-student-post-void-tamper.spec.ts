@@ -4,7 +4,7 @@
  * Owner student, after an admin void_internal_exam_code on the live attempt:
  *  - finish_quiz_session and complete_overdue_exam_session write no score/passed
  *  - PostgREST UPDATE of voided_at / ended_at → 42501, row unchanged
- *  - a voided session has no finalized answers, so get_report_correct_options returns no key
+ *  - a session voided by void_internal_exam_code has no finalized answers, so get_report_correct_options returns no key
  * Control arm: an un-voided live attempt finished by the same student IS graded
  * (score_percentage and passed non-null).
  */
