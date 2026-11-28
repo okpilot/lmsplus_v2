@@ -153,6 +153,37 @@ test.describe('internal exam — voided attempt', () => {
       await adminRow.click()
       await expect(adminPage).toHaveURL(ADMIN_REPORT_URL)
       await expectVoidedReport(adminPage)
+
+      // Admin dashboard: Recent Activity row says Voided with no score, survives a reload.
+      const sessionHref = `/app/admin/dashboard/sessions/${sessionId}`
+      await adminPage.goto('/app/admin/dashboard')
+      const activityRow = adminPage.locator(`a[href="${sessionHref}"]`)
+      await expect(activityRow.getByText('Voided', { exact: true })).toBeVisible({
+        timeout: 15_000,
+      })
+      await expect(activityRow.getByText(/\d+%/)).toHaveCount(0)
+      await adminPage.reload()
+      await expect(activityRow.getByText('Voided', { exact: true })).toBeVisible()
+
+      const { data: student, error } = await getAdminClient()
+        .from('users')
+        .select('id')
+        .eq('email', INTERNAL_EXAM_STUDENT_EMAIL)
+        .is('deleted_at', null)
+        .single()
+      if (error || !student) throw new Error(`student lookup failed: ${error?.message}`)
+      await adminPage.goto(`/app/admin/dashboard/students/${student.id}`)
+      const detailRow = adminPage
+        .locator('tbody tr')
+        .filter({ has: adminPage.getByText('Voided', { exact: true }) })
+        .first()
+      await expect(detailRow.getByText('Voided', { exact: true })).toBeVisible({ timeout: 15_000 })
+      await expect(detailRow.getByText(/\d+%/)).toHaveCount(0)
+      await expect(detailRow.getByRole('cell').nth(5)).toHaveText('\u2014')
+      await adminPage.reload()
+      await expect(detailRow.getByText('Voided', { exact: true })).toBeVisible()
+      await detailRow.click()
+      await expect(adminPage).toHaveURL(new RegExp(`${sessionHref}$`))
     } finally {
       await studentCtx.tracing
         .stop({ path: test.info().outputPath('student-trace.zip') })

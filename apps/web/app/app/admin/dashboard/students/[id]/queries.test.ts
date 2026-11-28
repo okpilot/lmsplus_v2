@@ -104,6 +104,7 @@ type SessionRow = {
   correct_count: number
   started_at: string
   ended_at: string | null
+  voided_at?: string | null
   easa_subjects: { name: string } | null
   easa_topics: { name: string } | null
   // Test-only: NOT a quiz_sessions column. Drives how many quiz_session_answers rows
@@ -540,6 +541,19 @@ describe('getStudentSessions', () => {
     })
   })
 
+  it('orders NULLs last in both directions', async () => {
+    for (const dir of ['asc', 'desc'] as const) {
+      const chain = makeSessionChain([], 1)
+      mockSessionsQuery(chain)
+
+      await getStudentSessions(STUDENT_ID, { range: 'all', page: 1, sort: 'score', dir })
+
+      expect((chain.order as ReturnType<typeof vi.fn>).mock.calls[0]?.[1]).toMatchObject({
+        nullsFirst: false,
+      })
+    }
+  })
+
   it('applies a secondary id tiebreak order to prevent row duplication on tied sort columns', async () => {
     const chain = makeSessionChain([], 1)
     mockSessionsQuery(chain)
@@ -596,5 +610,30 @@ describe('getStudentSessions', () => {
     })
 
     expect(sessions[0]!.scorePercentage).toBeNull()
+  })
+})
+
+describe('getStudentSessions — voided attempts', () => {
+  it('selects voided_at and maps it to voidedAt (set and null)', async () => {
+    const voided = makeSessionRow({
+      id: 'void-1',
+      score_percentage: null,
+      voided_at: '2026-04-01T10:45:00Z',
+    })
+    const normal = makeSessionRow({ id: 'ok-1', voided_at: null })
+    const chain = makeSessionChain([voided, normal], 2)
+    mockSessionsQuery(chain)
+
+    const { sessions } = await getStudentSessions(STUDENT_ID, {
+      range: 'all',
+      page: 1,
+      sort: 'date',
+      dir: 'desc',
+    })
+
+    const select = chain.select as ReturnType<typeof vi.fn>
+    expect(String(select.mock.calls[0]![0])).toMatch(/\bvoided_at\b/)
+    expect(sessions[0]!.voidedAt).toBe('2026-04-01T10:45:00Z')
+    expect(sessions[1]!.voidedAt).toBeNull()
   })
 })
