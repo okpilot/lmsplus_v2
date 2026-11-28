@@ -4,12 +4,13 @@
  * student My Reports row, student report, admin Attempts row and admin report all show Voided.
  * Seed: apps/web/scripts/seed-e2e.ts. Auth: admin storage; the student gets its own context.
  */
-import { type BrowserContext, expect, type Page, test } from '@playwright/test'
+import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { signInAsAdmin } from './helpers/admin-supabase'
 import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
 import { insertLegacyCodeFor } from './helpers/sitting-code'
 import {
   cleanupInternalExamStudentActiveSessions,
+  getAdminClient,
   INTERNAL_EXAM_STUDENT_EMAIL,
 } from './helpers/supabase'
 
@@ -20,7 +21,7 @@ const STUDENT_REPORT_URL = /\/app\/internal-exam\/report\?session=[0-9a-f-]+/
 const ADMIN_REPORT_URL = /\/app\/admin\/internal-exams\/report\?session=[0-9a-f-]+/
 
 async function openStudentContext(
-  browser: BrowserContext['browser'],
+  browser: Browser | null,
 ): Promise<{ context: BrowserContext; page: Page }> {
   if (!browser) throw new Error('browser is null')
   const context = await browser.newContext({
@@ -72,7 +73,10 @@ async function expectVoidedReport(page: Page): Promise<void> {
 test.describe('internal exam — voided attempt', () => {
   test.setTimeout(150_000)
 
+  let sessionId: string | null = null
+
   test.beforeEach(async () => {
+    sessionId = null
     await cleanupInternalExamStudentActiveSessions(await signInAsAdmin())
     await cleanupE2eExamSittings()
   })
@@ -86,6 +90,17 @@ test.describe('internal exam — voided attempt', () => {
     }
     try {
       await cleanupInternalExamStudentActiveSessions(await signInAsAdmin())
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    try {
+      if (sessionId) {
+        const { error } = await getAdminClient()
+          .from('quiz_sessions')
+          .update({ deleted_at: new Date().toISOString() })
+          .eq('id', sessionId)
+        if (error) throw new Error(error.message)
+      }
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e))
     }
@@ -109,7 +124,7 @@ test.describe('internal exam — voided attempt', () => {
       // Student: My Reports row says Voided, survives a reload, opens a Voided report.
       const freshIds = (await reportRowIds(page)).filter((id) => !staleRows.includes(id))
       expect(freshIds).toHaveLength(1)
-      const sessionId = freshIds[0].replace('report-row-', '')
+      sessionId = freshIds[0].replace('report-row-', '')
       const row = page.getByTestId(`report-row-${sessionId}`)
       await expect(row.getByText('Voided', { exact: true })).toBeVisible({ timeout: 10_000 })
       await expect(row.getByText(/Passed|Failed/)).toHaveCount(0)
