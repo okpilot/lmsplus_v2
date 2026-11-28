@@ -541,6 +541,19 @@ describe('getStudentSessions', () => {
     })
   })
 
+  it('orders NULLs last in both directions', async () => {
+    for (const dir of ['asc', 'desc'] as const) {
+      const chain = makeSessionChain([], 1)
+      mockSessionsQuery(chain)
+
+      await getStudentSessions(STUDENT_ID, { range: 'all', page: 1, sort: 'score', dir })
+
+      expect((chain.order as ReturnType<typeof vi.fn>).mock.calls[0]?.[1]).toMatchObject({
+        nullsFirst: false,
+      })
+    }
+  })
+
   it('applies a secondary id tiebreak order to prevent row duplication on tied sort columns', async () => {
     const chain = makeSessionChain([], 1)
     mockSessionsQuery(chain)

@@ -27,19 +27,23 @@ export function ClickableSessionRow({ session: s }: Readonly<{ session: StudentS
       <TableCell>{s.subjectName ?? '\u2014'}</TableCell>
       <TableCell>{s.topicName ?? '\u2014'}</TableCell>
       <TableCell className="capitalize">{s.mode}</TableCell>
-      <TableCell>
-        {s.voidedAt != null ? (
-          <StatusText label="Voided" />
-        ) : s.scorePercentage !== null ? (
-          `${s.scorePercentage}%`
-        ) : (
-          '\u2014'
-        )}
-      </TableCell>
-      <TableCell>
-        {s.voidedAt != null ? '\u2014' : formatCorrectFraction(s.correctCount, s.answeredItems)}
-      </TableCell>
+      <ScoreCell session={s} />
+      <AnsweredCell session={s} />
       <TableCell>{formatDuration(s.startedAt, s.endedAt)}</TableCell>
     </TableRow>
   )
+}
+
+function scoreText(s: StudentSession): string {
+  return s.scorePercentage === null ? '\u2014' : `${s.scorePercentage}%`
+}
+
+function ScoreCell({ session: s }: Readonly<{ session: StudentSession }>) {
+  return <TableCell>{s.voidedAt == null ? scoreText(s) : <StatusText label="Voided" />}</TableCell>
+}
+
+function AnsweredCell({ session: s }: Readonly<{ session: StudentSession }>) {
+  const text =
+    s.voidedAt == null ? formatCorrectFraction(s.correctCount, s.answeredItems) : '\u2014'
+  return <TableCell>{text}</TableCell>
 }

@@ -77,7 +77,7 @@ export async function getStudentSessions(
 
   const sortCol = SESSION_SORT_MAP[filters.sort] ?? 'ended_at'
   // Secondary sort by immutable PK for stable pagination — direction intentionally always ASC
-  query = query.order(sortCol, { ascending: filters.dir === 'asc' }).order('id')
+  query = query.order(sortCol, { ascending: filters.dir === 'asc', nullsFirst: false }).order('id')
 
   const from = (filters.page - 1) * SESSIONS_PAGE_SIZE
   query = query.range(from, from + SESSIONS_PAGE_SIZE - 1)
