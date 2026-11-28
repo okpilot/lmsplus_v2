@@ -1325,6 +1325,7 @@ export type Database = {
           time_limit_seconds: number | null
           topic_id: string | null
           total_questions: number
+          voided_at: string | null
         }
         Insert: {
           active_device_id?: string | null
@@ -1347,6 +1348,7 @@ export type Database = {
           time_limit_seconds?: number | null
           topic_id?: string | null
           total_questions?: number
+          voided_at?: string | null
         }
         Update: {
           active_device_id?: string | null
@@ -1369,6 +1371,7 @@ export type Database = {
           time_limit_seconds?: number | null
           topic_id?: string | null
           total_questions?: number
+          voided_at?: string | null
         }
         Relationships: [
           {
@@ -1861,6 +1864,7 @@ export type Database = {
           time_limit_seconds: number | null
           topic_id: string | null
           total_questions: number
+          voided_at: string | null
         }
         SetofOptions: {
           from: '*'
@@ -2498,6 +2502,7 @@ export type Database = {
           subject_name: string
           subject_short: string
           total_questions: number
+          voided_at: string
         }[]
       }
       normalize_answer: { Args: { '': string }; Returns: string }
