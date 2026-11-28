@@ -15,7 +15,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { getAdminClient } from '../helpers/supabase'
 import {
   cleanupSittingFixtures,
@@ -42,6 +42,10 @@ type Call = { fn: string; args: Record<string, unknown> }
 
 const SOFTDEL_ADMIN_EMAIL = 'redteam-sit-softdel-admin@lmsplus.local'
 const SOFTDEL_ADMIN_PASSWORD = 'redteam-sit-softdel-admin-2026!'
+const SOFTDEL_INSTRUCTOR_EMAIL = 'redteam-sit-softdel-instructor@lmsplus.local'
+const SOFTDEL_INSTRUCTOR_PASSWORD = 'redteam-sit-softdel-instructor-2026!'
+const INSTRUCTOR_B_EMAIL = 'redteam-sit-instructor-b@lmsplus.local'
+const INSTRUCTOR_B_PASSWORD = 'redteam-sit-instructor-b-2026!'
 const ZERO = '00000000-0000-0000-0000-000000000000'
 
 function sittingCalls(sittingId: string, userId: string): Call[] {
@@ -60,6 +64,29 @@ function sittingCalls(sittingId: string, userId: string): Call[] {
     { fn: 'get_exam_sitting_group_add_counts', args: { ...s, p_group_id: ZERO } },
     { fn: 'get_exam_sitting_same_day_people', args: s },
     { fn: 'record_exam_sitting_notice', args: { ...s, p_kind: 'changed', p_code_ids: [ZERO] } },
+  ]
+}
+
+// The 3 staff-gated readers; never merged into sittingCalls (MJ expects not_admin there).
+function staffReadCalls(sittingId: string): Call[] {
+  const s = { p_sitting_id: sittingId }
+  return [
+    { fn: 'get_invigilation_sitting', args: s },
+    { fn: 'list_invigilation_roster', args: { ...s, p_limit: 50, p_offset: 0 } },
+  ]
+}
+
+// The 7 admin-guard sitting RPCs absent from sittingCalls + the 2 inline MJ calls (22 in total).
+function mjExtraAdminCalls(sittingId: string, userId: string): Call[] {
+  const s = { p_sitting_id: sittingId }
+  return [
+    { fn: 'add_exam_sitting_entries', args: { ...s, p_user_ids: [userId], p_subject_ids: [ZERO] } },
+    { fn: 'issue_sitting_exam_codes', args: { ...s, p_user_ids: [userId], p_entry_ids: null } },
+    { fn: 'get_exam_sitting_issue_preview', args: { ...s, p_user_ids: [userId] } },
+    { fn: 'get_exam_sitting_subject_eligibility', args: { ...s, p_user_ids: [userId] } },
+    { fn: 'list_exam_sitting_roster', args: s },
+    { fn: 'list_exam_sitting_removed_entries', args: s },
+    { fn: 'void_sitting_code', args: { ...s, p_code_id: ZERO, p_reason: 'redteam' } },
   ]
 }
 
@@ -86,6 +113,11 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
   let student: SupabaseClient
   let instructor: SupabaseClient
   let softDelAdmin: SupabaseClient
+  let softDelInstructor: SupabaseClient
+  let instructorA: SupabaseClient
+  let instructorB: SupabaseClient
+  let anon: SupabaseClient
+  let instructorSittingId: string
   let egmontAdminId: string
   let victimId: string
   let crossAdminId: string
@@ -126,10 +158,43 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
       .select('id')
     if (delErr || !del?.length) throw new Error(`softdel admin: ${delErr?.message ?? '0 rows'}`)
 
+    const softInsId = await upsertUser(
+      admin,
+      SOFTDEL_INSTRUCTOR_EMAIL,
+      SOFTDEL_INSTRUCTOR_PASSWORD,
+      a.orgId,
+      'instructor',
+    )
+    const { error: insLiveErr } = await admin
+      .from('users')
+      .update({ deleted_at: null })
+      .eq('id', softInsId)
+    if (insLiveErr) throw new Error(`softdel instructor revive: ${insLiveErr.message}`)
+    softDelInstructor = await createAuthenticatedClient(
+      SOFTDEL_INSTRUCTOR_EMAIL,
+      SOFTDEL_INSTRUCTOR_PASSWORD,
+    )
+    const { data: insDel, error: insDelErr } = await admin
+      .from('users')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', softInsId)
+      .select('id')
+    if (insDelErr || !insDel?.length) {
+      throw new Error(`softdel instructor: ${insDelErr?.message ?? '0 rows'}`)
+    }
+    await upsertUser(admin, INSTRUCTOR_B_EMAIL, INSTRUCTOR_B_PASSWORD, a.orgId, 'instructor')
+    instructorB = await createAuthenticatedClient(INSTRUCTOR_B_EMAIL, INSTRUCTOR_B_PASSWORD)
+    anon = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321',
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '',
+      { auth: { autoRefreshToken: false, persistSession: false } },
+    )
+
     egmontAdmin = await createAuthenticatedClient(ADMIN_EMAIL, ADMIN_PASSWORD)
     crossAdmin = await createAuthenticatedClient(cross.email, cross.password)
     student = await createAuthenticatedClient(ATTACKER_EMAIL, ATTACKER_PASSWORD)
     instructor = await createAuthenticatedClient(ins.email, ins.password)
+    instructorA = instructor
 
     sittingId = await createSittingRpc(egmontAdmin, egmontAdminId)
     track.sittingIds.push(sittingId)
@@ -139,6 +204,8 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
     })
     if (addErr) throw new Error(`add candidates: ${addErr.message}`)
     expect(added).toEqual([{ added: 1, skipped_existing: 0, skipped_deactivated: 0 }])
+    instructorSittingId = await createSittingRpc(egmontAdmin, ins.instructorUserId)
+    track.sittingIds.push(instructorSittingId)
     crossSittingId = await createSittingRpc(crossAdmin, crossAdminId)
     track.sittingIds.push(crossSittingId)
   })
@@ -154,6 +221,20 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
     for (const c of sittingCalls(sittingId, victimId)) {
       const { error } = await crossAdmin.rpc(c.fn, c.args)
       expect(error?.message ?? `${c.fn}: no error`, c.fn).toMatch(/sitting_not_found/)
+    }
+    for (const c of staffReadCalls(sittingId)) {
+      const { error } = await crossAdmin.rpc(c.fn, c.args)
+      expect(error?.message ?? `${c.fn}: no error`, c.fn).toMatch(/sitting_not_found/)
+    }
+    for (const scope of ['today', 'upcoming', 'past']) {
+      const { data, error } = await crossAdmin.rpc('list_my_invigilation_sittings', {
+        p_scope: scope,
+        p_limit: 100,
+        p_offset: 0,
+      })
+      expect(error).toBeNull()
+      const ids = ((data ?? []) as { sitting_id: string }[]).map((r) => r.sitting_id)
+      expect(ids, `list_my ${scope}`).not.toContain(sittingId)
     }
     const inv = await crossAdmin.rpc('create_exam_sitting', {
       p_scheduled_at: new Date().toISOString(),
@@ -199,8 +280,9 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
         },
       },
       { fn: 'list_exam_sittings', args: { p_scope: 'upcoming' } },
+      ...mjExtraAdminCalls(sittingId, victimId),
     ]
-    expect(calls).toHaveLength(15)
+    expect(calls).toHaveLength(22)
     for (const [who, client] of [
       ['student', student],
       ['instructor', instructor],
@@ -217,5 +299,34 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
       p_sitting_id: sittingId,
     })
     expect(ctrlErr).toBeNull()
+  })
+
+  test('MJ: staff readers refuse a non-invigilator instructor, a soft-deleted instructor and anon', async () => {
+    const calls = (id: string) => [
+      ...staffReadCalls(id),
+      { fn: 'list_my_invigilation_sittings', args: { p_scope: 'today', p_limit: 10, p_offset: 0 } },
+    ]
+    for (const c of staffReadCalls(instructorSittingId)) {
+      const own = await instructorA.rpc(c.fn, c.args)
+      expect(own.error?.message ?? null, `instructor A ${c.fn}`).toBeNull()
+      const other = await instructorB.rpc(c.fn, c.args)
+      expect(other.error?.message ?? `B ${c.fn}: no error`, `instructor B ${c.fn}`).toMatch(
+        /sitting_not_found/,
+      )
+    }
+    for (const c of calls(instructorSittingId)) {
+      const soft = await softDelInstructor.rpc(c.fn, c.args)
+      expect(soft.error?.message ?? `soft ${c.fn}: no error`, `soft-deleted ${c.fn}`).toMatch(
+        /not_staff/,
+      )
+      const anonRes = await anon.rpc(c.fn, c.args)
+      expect(anonRes.error?.message ?? `anon ${c.fn}: no error`, `anon ${c.fn}`).toMatch(
+        /permission denied/,
+      )
+      const stu = await student.rpc(c.fn, c.args)
+      expect(stu.error?.message ?? `student ${c.fn}: no error`, `student ${c.fn}`).toMatch(
+        /not_staff/,
+      )
+    }
   })
 })

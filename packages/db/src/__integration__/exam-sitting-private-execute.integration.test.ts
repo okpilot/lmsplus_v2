@@ -46,6 +46,9 @@ describe('exam sitting function privileges', () => {
     'list_exam_sitting_roster',
     'list_exam_sitting_removed_entries',
     'void_sitting_code',
+    'list_my_invigilation_sittings',
+    'get_invigilation_sitting',
+    'list_invigilation_roster',
   ]
   const PRIVATE_FNS = [
     'sitting_day_end',
@@ -67,6 +70,9 @@ describe('exam sitting function privileges', () => {
     'add_sitting_entries_core',
     'sitting_redeem_gate',
     'pending_notice_rows',
+    'sitting_staff_guard',
+    'sitting_invigilator_check',
+    'sitting_live_counts',
   ]
   const list = (names: string[]) => names.map((n) => `'${n}'`).join(',')
 
@@ -138,5 +144,41 @@ describe('exam sitting function privileges', () => {
       `SELECT count(*) FROM pg_proc WHERE proname IN (${list([...stable, ...volatile])});`,
     )
     expect(Number(counts.out)).toBe(stable.length + volatile.length)
+  })
+
+  const STAFF_RPCS = [
+    'list_my_invigilation_sittings',
+    'get_invigilation_sitting',
+    'list_invigilation_roster',
+  ]
+  const STAFF_PRIVATE = ['sitting_staff_guard', 'sitting_invigilator_check', 'sitting_live_counts']
+
+  it('invigilation staff RPCs are not executable by PUBLIC and have exactly one overload each', () => {
+    const { out, err } = psql(
+      `SELECT p.proname || ':' || has_function_privilege('public', p.oid, 'EXECUTE') || ':' || has_function_privilege('anon', p.oid, 'EXECUTE') || ':' || has_function_privilege('authenticated', p.oid, 'EXECUTE') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN (${list(STAFF_RPCS)}) ORDER BY 1;`,
+    )
+    expect(err).toBe('')
+    const lines = out.split('\n').filter(Boolean)
+    expect(lines).toHaveLength(STAFF_RPCS.length)
+    for (const l of lines) expect(l.endsWith(':false:false:true'), l).toBe(true)
+  })
+
+  it('invigilation staff private helpers are not executable by PUBLIC, anon or authenticated and have one overload each', () => {
+    const { out, err } = psql(
+      `SELECT p.proname || ':' || has_function_privilege('public', p.oid, 'EXECUTE') || ':' || has_function_privilege('anon', p.oid, 'EXECUTE') || ':' || has_function_privilege('authenticated', p.oid, 'EXECUTE') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'private' AND p.proname IN (${list(STAFF_PRIVATE)}) ORDER BY 1;`,
+    )
+    expect(err).toBe('')
+    const lines = out.split('\n').filter(Boolean)
+    expect(lines).toHaveLength(STAFF_PRIVATE.length)
+    for (const l of lines) expect(l.endsWith(':false:false:false'), l).toBe(true)
+  })
+
+  it('invigilation staff RPCs are SECURITY DEFINER with search_path = public, pg_temp and a single definition', () => {
+    for (const name of STAFF_RPCS) {
+      const { out } = psql(
+        `SELECT count(*) || ':' || bool_and(p.prosecdef) || ':' || bool_and(p.proconfig::text ~ 'search_path="?public"?, "?pg_temp"?') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = '${name}';`,
+      )
+      expect(out, name).toBe('1:true:true')
+    }
   })
 })

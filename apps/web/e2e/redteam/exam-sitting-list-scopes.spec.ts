@@ -121,6 +121,7 @@ test.describe('Red Team: list_exam_sittings scopes (MQ)', () => {
   let cancelledId: string
   let closedId: string
   let adminUserId: string
+  let instructorId: string
   let crossSittingId: string
   let crossOpenId: string
   let crossClosedId: string
@@ -140,6 +141,7 @@ test.describe('Red Team: list_exam_sittings scopes (MQ)', () => {
     crossAdmin = await createAuthenticatedClient(cross.email, cross.password)
     student = await createAuthenticatedClient(ATTACKER_EMAIL, ATTACKER_PASSWORD)
     instructor = await createAuthenticatedClient(ins.email, ins.password)
+    instructorId = ins.instructorUserId
 
     scheduledId = await createSittingRpc(egmontAdmin, a.adminUserId)
     track.sittingIds.push(scheduledId)
@@ -290,5 +292,57 @@ test.describe('Red Team: list_exam_sittings scopes (MQ)', () => {
     // CONTROL: a valid scope succeeds for the same caller.
     const { error } = await egmontAdmin.rpc('list_exam_sittings', { p_scope: 'open' })
     expect(error).toBeNull()
+  })
+
+  test('MQ: list_my_invigilation_sittings scopes an instructor to own sittings', async () => {
+    const own = await createSittingRpc(egmontAdmin, instructorId)
+    track.sittingIds.push(own)
+    const ids = async (client: SupabaseClient, scope: string) => {
+      const { data, error } = await client.rpc('list_my_invigilation_sittings', {
+        p_scope: scope,
+        p_limit: 100,
+        p_offset: 0,
+      })
+      if (error) throw new Error(`list_my ${scope}: ${error.message}`)
+      return ((data ?? []) as { sitting_id: string }[]).map((r) => r.sitting_id)
+    }
+    const adminOnly = [scheduledId, openId, closedId]
+    for (const scope of ['today', 'upcoming', 'past']) {
+      const mine = await ids(instructor, scope)
+      for (const id of adminOnly) expect(mine, `instructor ${scope} ${id}`).not.toContain(id)
+      for (const id of [crossSittingId, crossOpenId, crossClosedId, crossCancelledId]) {
+        expect(mine, `instructor ${scope} cross ${id}`).not.toContain(id)
+        expect(await ids(egmontAdmin, scope), `egmont admin ${scope} cross ${id}`).not.toContain(id)
+      }
+    }
+    expect(await ids(instructor, 'today')).toContain(own)
+    expect(await ids(egmontAdmin, 'today')).toContain(own)
+    expect(await ids(egmontAdmin, 'today')).toContain(scheduledId)
+    expect(await ids(crossAdmin, 'today')).not.toContain(own)
+    expect(await ids(crossAdmin, 'today')).toContain(crossSittingId)
+    expect(await ids(instructor, 'upcoming')).not.toContain(own)
+  })
+
+  test('MQ: list_my_invigilation_sittings rejects bad scope and limit', async () => {
+    for (const scope of ['open', 'cancelled', 'all', '', "today' OR '1'='1"]) {
+      const { error } = await egmontAdmin.rpc('list_my_invigilation_sittings', {
+        p_scope: scope,
+        p_limit: 10,
+        p_offset: 0,
+      })
+      expect(error?.message ?? `${JSON.stringify(scope)}: no error`, scope).toMatch(/invalid_input/)
+    }
+    const { error } = await egmontAdmin.rpc('list_my_invigilation_sittings', {
+      p_scope: 'today',
+      p_limit: 101,
+      p_offset: 0,
+    })
+    expect(error?.message ?? 'no error').toMatch(/invalid_input/)
+    const ok = await egmontAdmin.rpc('list_my_invigilation_sittings', {
+      p_scope: 'today',
+      p_limit: 100,
+      p_offset: 0,
+    })
+    expect(ok.error).toBeNull()
   })
 })
