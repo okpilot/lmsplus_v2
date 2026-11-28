@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { StatusText } from '@/components/kit/status-text'
 import { Card, CardContent, CardListRow } from '@/components/ui/card'
 import { EmptyNote } from '@/components/ui/empty'
 import { Heading } from '@/components/ui/heading'
@@ -46,7 +47,7 @@ function ActivityRow({ session }: Readonly<{ session: RecentSession }>) {
       </div>
       <div className="shrink-0 flex items-center gap-2">
         <span className="text-caption text-muted-foreground">{modeLabel(session.mode)}</span>
-        <ActivityScore score={session.scorePercentage} />
+        <ActivityScore score={session.scorePercentage} voided={session.voidedAt != null} />
         <span className="text-caption text-muted-foreground whitespace-nowrap">
           {formatRelativeTime(session.endedAt)}
         </span>
@@ -55,7 +56,8 @@ function ActivityRow({ session }: Readonly<{ session: RecentSession }>) {
   )
 }
 
-function ActivityScore({ score }: Readonly<{ score: number | null }>) {
+function ActivityScore({ score, voided }: Readonly<{ score: number | null; voided: boolean }>) {
+  if (voided) return <StatusText label="Voided" />
   if (score === null) return <span className="text-muted-foreground">—</span>
   return (
     <span className="tabular-nums font-semibold" style={{ color: scoreColor(score) }}>

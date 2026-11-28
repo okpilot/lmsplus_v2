@@ -38,6 +38,7 @@ function makeSession(overrides: Partial<StudentSession> = {}): StudentSession {
     answeredItems: 18,
     startedAt: '2026-03-12T10:00:00Z',
     endedAt: '2026-03-12T10:20:00Z',
+    voidedAt: null,
     ...overrides,
   }
 }
@@ -198,5 +199,47 @@ describe('ClickableSessionRow — date cell', () => {
     const row = screen.getByRole('row')
     expect(row.textContent).toContain('12 Mar 2026')
     expect(row.textContent).not.toContain('UTC')
+  })
+})
+
+describe('ClickableSessionRow — voided attempt', () => {
+  function renderRow(overrides: Partial<StudentSession>) {
+    return render(
+      <table>
+        <tbody>
+          <ClickableSessionRow session={makeSession(overrides)} />
+        </tbody>
+      </table>,
+    )
+  }
+
+  it('shows "Voided" in the score cell and no percent for a voided session', () => {
+    renderRow({ voidedAt: '2026-03-12T10:20:00Z', scorePercentage: null, answeredItems: 0 })
+    expect(screen.getByText('Voided')).toBeInTheDocument()
+    expect(screen.queryByText(/%/)).toBeNull()
+  })
+
+  it('leaves a non-voided session score unchanged', () => {
+    renderRow({ voidedAt: null, scorePercentage: 80 })
+    expect(screen.getByText('80%')).toBeInTheDocument()
+    expect(screen.queryByText('Voided')).toBeNull()
+  })
+
+  it('shows "Voided" and an em dash in Answered, not a fraction, for a voided session with answers', () => {
+    renderRow({
+      voidedAt: '2026-03-12T10:20:00Z',
+      scorePercentage: null,
+      correctCount: 0,
+      totalQuestions: 20,
+      answeredItems: 5,
+    })
+    expect(screen.getByText('Voided')).toBeInTheDocument()
+    expect(screen.getAllByText('\u2014')).toHaveLength(1)
+    expect(screen.queryByText(/\d+ \/ \d+/)).toBeNull()
+  })
+
+  it('shows the fraction for a non-voided session with answers', () => {
+    renderRow({ voidedAt: null, correctCount: 3, answeredItems: 5 })
+    expect(screen.getByText('3 / 5')).toBeInTheDocument()
   })
 })

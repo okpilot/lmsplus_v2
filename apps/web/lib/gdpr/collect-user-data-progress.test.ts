@@ -31,6 +31,7 @@ const SESSION = {
   score_percentage: 40,
   started_at: '2026-03-01T09:00:00Z',
   ended_at: null,
+  voided_at: null,
   current_index: 3,
   pinned_question_ids: ['q-1', 'q-2'],
   active_device_id: 'dev-1',
@@ -139,5 +140,47 @@ describe('collectUserData — progress and session columns', () => {
     expect(payload.quiz_progress).toEqual([PROGRESS])
     expect(payload.warnings).toEqual([])
     expect(tables).toContain('quiz_session_progress')
+  })
+
+  it('exports voided_at on each session, null and set', async () => {
+    const voidedAt = '2026-03-01T09:30:00Z'
+    const payload = await collectUserData(
+      makeClient({ kind: 'rows', rows: [] }, [
+        SESSION,
+        { ...SESSION, id: 'sess-2', voided_at: voidedAt },
+      ]).client,
+      'user-1',
+    )
+
+    expect(payload.quiz_sessions[0]).toHaveProperty('voided_at', null)
+    expect(payload.quiz_sessions[1]).toHaveProperty('voided_at', voidedAt)
+  })
+
+  it('selects voided_at from quiz_sessions', async () => {
+    const selects: string[] = []
+    const base = makeClient({ kind: 'rows', rows: [] }).client
+    const client = {
+      from: (table: string) => {
+        const chain = (base as unknown as { from: (t: string) => Record<string, unknown> }).from(
+          table,
+        )
+        if (table !== 'quiz_sessions') return chain
+        return new Proxy(chain, {
+          get(target, prop, recv) {
+            if (prop === 'select') {
+              return (cols: unknown, opts?: unknown) => {
+                selects.push(String(cols))
+                return (target.select as (c: unknown, o?: unknown) => unknown)(cols, opts)
+              }
+            }
+            return Reflect.get(target, prop, recv)
+          },
+        })
+      },
+    } as unknown as SupabaseClient<Database>
+
+    await collectUserData(client, 'user-1')
+
+    expect(selects.some((c) => /\bvoided_at\b/.test(c))).toBe(true)
   })
 })

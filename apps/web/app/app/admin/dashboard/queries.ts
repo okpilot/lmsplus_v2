@@ -133,7 +133,9 @@ export async function getRecentSessions(range: TimeRange): Promise<RecentSession
 
   let query = adminClient
     .from('quiz_sessions')
-    .select('id, mode, score_percentage, ended_at, users(full_name), easa_subjects(name)')
+    .select(
+      'id, mode, score_percentage, ended_at, voided_at, users(full_name), easa_subjects(name)',
+    )
     .eq('organization_id', organizationId)
     .not('ended_at', 'is', null)
     .is('deleted_at', null)
@@ -157,6 +159,7 @@ export async function getRecentSessions(range: TimeRange): Promise<RecentSession
         mode: string
         score_percentage: number | string | null
         ended_at: string
+        voided_at: string | null
         users: { full_name: string | null } | null
         easa_subjects: { name: string } | null
       }>)
@@ -169,5 +172,6 @@ export async function getRecentSessions(range: TimeRange): Promise<RecentSession
     mode: row.mode,
     scorePercentage: row.score_percentage != null ? Number(row.score_percentage) : null,
     endedAt: row.ended_at,
+    voidedAt: row.voided_at,
   }))
 }

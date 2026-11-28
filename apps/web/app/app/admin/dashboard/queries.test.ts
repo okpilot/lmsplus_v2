@@ -521,6 +521,37 @@ describe('getRecentSessions', () => {
     ])
   })
 
+  it('selects voided_at and maps it to voidedAt (set and null)', async () => {
+    const chain = makeFromChain([
+      {
+        id: 'v1',
+        mode: 'internal_exam',
+        score_percentage: null,
+        ended_at: '2026-04-01T10:00:00Z',
+        voided_at: '2026-04-01T10:00:00Z',
+        users: { full_name: 'Alice' },
+        easa_subjects: { name: 'Meteorology' },
+      },
+      {
+        id: 'v2',
+        mode: 'exam',
+        score_percentage: 70,
+        ended_at: '2026-04-01T11:00:00Z',
+        voided_at: null,
+        users: { full_name: 'Bob' },
+        easa_subjects: { name: 'Meteorology' },
+      },
+    ])
+    mockFrom.mockReturnValue(chain)
+
+    const result = await getRecentSessions('30d')
+
+    const select = chain.select as ReturnType<typeof vi.fn>
+    expect(String(select.mock.calls[0]![0])).toMatch(/\bvoided_at\b/)
+    expect(result[0]!.voidedAt).toBe('2026-04-01T10:00:00Z')
+    expect(result[1]!.voidedAt).toBeNull()
+  })
+
   it('maps null join relations to null studentName and subjectName', async () => {
     const chain = makeFromChain([
       {
