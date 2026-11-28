@@ -557,7 +557,7 @@ CREATE TABLE quiz_sessions (
   score_percentage NUMERIC(5,2) NULL,
   time_limit_seconds INT NULL,          -- exam countdown duration (NULL for study mode)
   passed           BOOLEAN NULL,        -- score >= pass_mark (NULL for study/incomplete)
-  voided_at        TIMESTAMPTZ NULL,    -- admin void of a live internal_exam attempt (mig 20261128000100); CHECK quiz_sessions_voided_internal_exam: mode = 'internal_exam' AND ended_at IS NOT NULL; score_percentage/passed stay NULL; no authenticated UPDATE grant
+  voided_at        TIMESTAMPTZ NULL,    -- admin void of a live internal_exam attempt (mig 20261128000100); CHECK quiz_sessions_voided_internal_exam: mode = 'internal_exam' AND ended_at IS NOT NULL AND score_percentage IS NULL AND passed IS NULL; no authenticated UPDATE grant
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   deleted_at       TIMESTAMPTZ NULL,    -- added in migration 023 for discarded sessions
   -- Cross-device resume (#1026, mig 20261002000200):
@@ -1168,7 +1168,7 @@ verb_noun pattern:
   upsert_exam_config         ← write, atomic: upsert exam_configs + replace exam_config_distributions (admin-only, SECURITY DEFINER)
   complete_overdue_exam_session ← write, atomic: close past-deadline mock_exam OR internal_exam OR vfr_rt_exam session, grades saved `quiz_session_progress` answers via `_grade_session_progress` then scores via `_score_graded_session`; never raises on an unusable config.question_ids (the start RPCs PERFORM it): such a session completes with score 0 and audit reason `overdue_config_unusable` (migration 20261004000400, #1026), audit exam.expired / internal_exam.expired / vfr_rt_exam.expired (idempotent; widened in mig 063 / 20260429000008, extended for vfr_rt_exam in mig 102; last_active_at stamped by trigger on quiz_sessions.ended_at update; mig 092)
   start_internal_exam_session ← write, student: validate & consume code, auto-complete overdue prior session, build question set from exam config, atomic code consumption via WHERE-clause race guard; soft-deletes the caller's active discovery sessions, then raises 'another_session_active' if any other active session remains outside same-subject internal_exam (mig 139, #1011); raises 'not_enrolled' before any subject-scoped read (mig `20261028001000`, #1637); active-user gate precedes the code lookup (mig `20261109000200`, #1024)
-  void_internal_exam_code    ← write, admin-only: void unconsumed code or active session (sets session.passed = false), audit internal_exam.code_voided
+  void_internal_exam_code    ← write, admin-only: void unconsumed code or active session (sets session.ended_at and voided_at, score_percentage/passed NULL; mig 20261128000100), audit internal_exam.code_voided
   record_internal_exam_code_emailed ← write, admin-only: stamp `emailed_at = now()` on the code row + audit an admin emailing an internal exam code to a student (SECURITY DEFINER, mig 110; `emailed_at` column + stamp added in mig 20260629000900 / #905); guard set mirrors void_internal_exam_code per security.md rule 11b; no direct client call — callers: Server Actions `sendInternalExamCodeEmail` (one code, legacy or sitting) and `emailSittingCodes` (every sent code of a sitting, chunks of 50, sequential; RPCs in parallel within each chunk), both best-effort after the send
   soft_delete_syllabus_item  ← write, admin-only: soft-delete an easa_subjects/topics/subtopics row, refused while in use, audit syllabus.item_deleted (mig 20261107000100)
   record_login_instructions_sent   ← write, admin-only: stamp `users.login_instructions_sent_at = now()` + `temp_password_expires_at = now() + 7 days` (marker, see `users` columns) on a student/instructor row in the admin's org + audit `user.login_instructions_sent` (SECURITY DEFINER, mig 20260925000100, login-instructions-email feature); guard set mirrors record_internal_exam_code_emailed per security.md rule 11c
@@ -1747,7 +1747,8 @@ RETURNS TABLE (
   passed boolean,
   total_questions int,
   answered_count int,
-  attempt_number int
+  attempt_number int,
+  voided_at timestamptz
 )
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
 ```

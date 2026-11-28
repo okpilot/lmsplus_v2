@@ -2,7 +2,7 @@ ALTER TABLE public.quiz_sessions ADD COLUMN voided_at timestamptz;
 
 ALTER TABLE public.quiz_sessions
   ADD CONSTRAINT quiz_sessions_voided_internal_exam
-  CHECK (voided_at IS NULL OR (mode = 'internal_exam' AND ended_at IS NOT NULL));
+  CHECK (voided_at IS NULL OR (mode = 'internal_exam' AND ended_at IS NOT NULL AND score_percentage IS NULL AND passed IS NULL));
 
 COMMENT ON COLUMN public.quiz_sessions.voided_at IS 'Set when an admin voids a live internal-exam attempt; score_percentage and passed stay NULL.';
 
