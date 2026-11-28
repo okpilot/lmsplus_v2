@@ -530,7 +530,7 @@ describe('RPC: void_internal_exam_code voids a live attempt (voided_at, nothing 
       const sql = readFileSync(join(dir, files[0] as string), 'utf8')
       const m = /UPDATE\s+public\.quiz_sessions\s+qs[\s\S]*?;/i.exec(sql)
       expect(m, 'backfill UPDATE statement').not.toBeNull()
-      return m?.[0] as string
+      return `${(m?.[0] ?? '').replace(/;\s*$/, '')}\n  AND qs.organization_id = '${org}';`
     }
     const legacy = async (w: World) => {
       const r = must<Row>(
