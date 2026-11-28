@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { RESERVED_VOID_REASONS } from '../schema'
@@ -15,28 +14,11 @@ import {
 import { answerRows, auditMetadata, responseCount, sessionRow } from './finish-readers'
 import { fixtureSuffix } from './fixture-suffix'
 import { requireRpcResult } from './guards'
+import { psql } from './psql'
 import { insertSession, type ProgressFixture, setupProgressFixture } from './quiz-progress-fixture'
 import { createTestOrg, createTestUser, getAuthenticatedClient } from './setup'
 
 const PW = 'test-pass-123'
-
-function psql(sql: string): string {
-  const args = ['-U', 'postgres', '-d', 'postgres', '-tAq', '-v', 'ON_ERROR_STOP=1']
-  let r = spawnSync('psql', ['-h', 'localhost', '-p', '54322', ...args], {
-    input: sql,
-    encoding: 'utf8',
-    env: { ...process.env, PGPASSWORD: 'postgres' },
-  })
-  if (r.error || r.status !== 0) {
-    r = spawnSync('docker', ['exec', '-i', 'supabase_db_lmsplusv2', 'psql', ...args], {
-      input: sql,
-      encoding: 'utf8',
-    })
-  }
-  if (r.error) throw new Error(`psql unavailable: ${r.error.message}`)
-  if (r.status !== 0) throw new Error(`psql failed: ${r.stderr}`)
-  return (r.stdout ?? '').trim()
-}
 
 describe('RPC: void_internal_exam_code grades the saved progress of a live attempt', () => {
   let f: ProgressFixture
@@ -276,12 +258,13 @@ describe('RPC: void_internal_exam_code grades the saved progress of a live attem
   })
 
   it('has the expected EXECUTE grants on the RPC and the private helpers (AC8)', () => {
-    const out = psql(
+    const { out, err } = psql(
       `SELECT p.proname || ':' || has_function_privilege('anon', p.oid, 'EXECUTE') || ':' || has_function_privilege('authenticated', p.oid, 'EXECUTE') FROM pg_proc p WHERE p.oid IN (
         'public.void_internal_exam_code(uuid,text)'::regprocedure,
         'public._grade_session_progress(uuid,uuid,uuid,text)'::regprocedure,
         'public._score_graded_session(uuid,text,jsonb,int)'::regprocedure) ORDER BY 1;`,
     )
+    expect(err).toBe('')
     expect(out.split('\n')).toEqual([
       '_grade_session_progress:false:false',
       '_score_graded_session:false:false',
