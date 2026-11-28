@@ -1,4 +1,4 @@
--- void_internal_exam_code grades saved quiz_session_progress answers before ending a live attempt. Body from 20261119000200.
+-- void_internal_exam_code grades saved quiz_session_progress answers before ending a live attempt.
 CREATE OR REPLACE FUNCTION public.void_internal_exam_code(
   p_code_id uuid,
   p_reason  text

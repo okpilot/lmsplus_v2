@@ -181,7 +181,7 @@ describe('RPC: void_internal_exam_code grades the saved progress of a live attem
 
   it('audits internal_exam.expired with the graded counts (AC4)', async () => {
     const { sessionId, code } = await liveAttempt()
-    await voidCode(adminClient, code)
+    expect((await voidCode(adminClient, code)).error).toBeNull()
     const meta = await auditMetadata(f, sessionId, 'internal_exam.expired')
     expect(meta).toHaveLength(1)
     const s = await sessionRow(f, sessionId)
@@ -274,11 +274,13 @@ describe('RPC: void_internal_exam_code grades the saved progress of a live attem
 
   it('still voids and ends the attempt when config.question_ids is malformed (AC9)', async () => {
     const { sessionId, code } = await liveAttempt()
-    const { error: cfgErr } = await f.admin
+    const { data: cfgRows, error: cfgErr } = await f.admin
       .from('quiz_sessions')
       .update({ config: { pass_mark: 75 } })
       .eq('id', sessionId)
+      .select('id')
     expect(cfgErr).toBeNull()
+    expect(cfgRows).toHaveLength(1)
     const r = await voidCode(adminClient, code)
     expect(r.error).toBeNull()
     expect(await answerRows(f, sessionId)).toHaveLength(0)
