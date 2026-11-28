@@ -2,7 +2,7 @@
  * E2E — a voided internal-exam attempt shows "Voided", no score, no question breakdown (#1781).
  * Lifecycle: student starts a legacy-code attempt -> admin voids the code mid-attempt ->
  * student My Reports row, student report, admin Attempts row and admin report all show Voided.
- * Seed: apps/web/scripts/seed-exam-eval.ts. Auth: admin storage; the student gets its own context.
+ * Seed: apps/web/scripts/seed-e2e.ts. Auth: admin storage; the student gets its own context.
  */
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { signInAsAdmin } from './helpers/admin-supabase'
@@ -39,7 +39,7 @@ async function startAttempt(page: Page, code: string): Promise<void> {
   await expect(page.getByText(/Question \d/)).toBeVisible({ timeout: 10_000 })
   await page.locator('button[data-testid^="option-"]').first().click()
   await page.getByRole('button', { name: 'Confirm Answer' }).click()
-  await page.waitForTimeout(300)
+  await expect(page.getByRole('button', { name: 'Confirm Answer' })).toHaveCount(0)
 }
 
 async function adminVoidCode(adminPage: Page, code: string): Promise<void> {
@@ -106,6 +106,8 @@ test.describe('internal exam — voided attempt', () => {
       await expect(row.getByText('Voided', { exact: true })).toBeVisible()
       await row.click()
       await expect(page).toHaveURL(STUDENT_REPORT_URL)
+      const sessionId = new URL(page.url()).searchParams.get('session')
+      if (!sessionId) throw new Error('report URL has no session id')
       await expectVoidedReport(page)
       await page.reload()
       await expect(page).toHaveURL(STUDENT_REPORT_URL)
@@ -113,11 +115,13 @@ test.describe('internal exam — voided attempt', () => {
 
       // Admin: Attempts row says Voided and opens a Voided report.
       await adminPage.goto('/app/admin/internal-exams?tab=attempts')
-      const adminRow = adminPage.locator('tr', { hasText: 'Voided' }).first()
-      await expect(adminRow).toBeVisible({ timeout: 10_000 })
+      const adminRow = adminPage.locator('tr', {
+        has: adminPage.locator(`a[href$="session=${sessionId}"]`),
+      })
+      await expect(adminRow.getByText('Voided', { exact: true })).toBeVisible({ timeout: 10_000 })
       await adminPage.reload()
-      await expect(adminPage.locator('tr', { hasText: 'Voided' }).first()).toBeVisible()
-      await adminPage.locator('tr', { hasText: 'Voided' }).first().click()
+      await expect(adminRow.getByText('Voided', { exact: true })).toBeVisible()
+      await adminRow.click()
       await expect(adminPage).toHaveURL(ADMIN_REPORT_URL)
       await expectVoidedReport(adminPage)
     } finally {
