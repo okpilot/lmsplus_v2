@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { StatusText } from '@/components/kit/status-text'
 import { TableCell, TableRow } from '@/components/ui/table'
+import { modeLabel } from '@/lib/constants/exam-modes'
 import { formatCorrectFraction } from '@/lib/utils/format-correct-fraction'
 import type { StudentSession } from '../../../types'
 import { formatDate, formatDuration } from './session-table-helpers'
@@ -26,7 +27,7 @@ export function ClickableSessionRow({ session: s }: Readonly<{ session: StudentS
       <TableCell>{formatDate(s.endedAt)}</TableCell>
       <TableCell>{s.subjectName ?? '\u2014'}</TableCell>
       <TableCell>{s.topicName ?? '\u2014'}</TableCell>
-      <TableCell className="capitalize">{s.mode}</TableCell>
+      <TableCell>{modeLabel(s.mode)}</TableCell>
       <ScoreCell session={s} />
       <AnsweredCell session={s} />
       <TableCell>{formatDuration(s.startedAt, s.endedAt)}</TableCell>

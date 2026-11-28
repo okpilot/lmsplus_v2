@@ -21,6 +21,7 @@ vi.mock('@/components/ui/table', () => ({
 
 // ---- Subject under test ---------------------------------------------------
 
+import { modeLabel } from '@/lib/constants/exam-modes'
 import type { StudentSession } from '../../../types'
 import { ClickableSessionRow } from './clickable-session-row'
 
@@ -172,6 +173,19 @@ describe('ClickableSessionRow', () => {
       </table>,
     )
     expect(screen.getByText('timed_exam')).toBeInTheDocument()
+  })
+
+  it('shows the mode label for an internal_exam row, not the raw value', () => {
+    render(
+      <table>
+        <tbody>
+          <ClickableSessionRow session={makeSession({ mode: 'internal_exam' })} />
+        </tbody>
+      </table>,
+    )
+    expect(screen.getByText(modeLabel('internal_exam'))).toBeInTheDocument()
+    expect(screen.queryByText('internal_exam')).not.toBeInTheDocument()
+    expect(screen.queryByText('Internal_exam')).not.toBeInTheDocument()
   })
 
   it('has tabIndex 0 for keyboard accessibility', () => {

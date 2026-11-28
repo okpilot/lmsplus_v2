@@ -165,7 +165,6 @@ test.describe('internal exam — voided attempt', () => {
       await adminPage.reload()
       await expect(activityRow.getByText('Voided', { exact: true })).toBeVisible()
 
-      // Admin student detail: session row says Voided, score and correct-count cells are blank.
       const { data: student, error } = await getAdminClient()
         .from('users')
         .select('id')
@@ -174,10 +173,13 @@ test.describe('internal exam — voided attempt', () => {
         .single()
       if (error || !student) throw new Error(`student lookup failed: ${error?.message}`)
       await adminPage.goto(`/app/admin/dashboard/students/${student.id}`)
-      // Default sort is newest first and the voided attempt just ended, so it is the first row.
-      const detailRow = adminPage.locator('tbody tr').first()
+      const detailRow = adminPage
+        .locator('tbody tr')
+        .filter({ has: adminPage.getByText('Voided', { exact: true }) })
+        .first()
       await expect(detailRow.getByText('Voided', { exact: true })).toBeVisible({ timeout: 15_000 })
       await expect(detailRow.getByText(/\d+%/)).toHaveCount(0)
+      await expect(detailRow.getByRole('cell').nth(5)).toHaveText('\u2014')
       await adminPage.reload()
       await expect(detailRow.getByText('Voided', { exact: true })).toBeVisible()
       await detailRow.click()
