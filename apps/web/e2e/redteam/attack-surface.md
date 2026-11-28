@@ -1,6 +1,6 @@
 # Red Team — Attack Surface Map
 
-> Last updated: 2026-11-27 (#1777: MH–NW exam sitting rows)
+> Last updated: 2026-11-28 (#1781: NX–NY void-live-attempt grading rows) | 2026-11-27 (#1777: MH–NW exam sitting rows)
 
 > `answer_matches`: EXECUTE revoked from PUBLIC, anon, authenticated; granted to service_role.
 

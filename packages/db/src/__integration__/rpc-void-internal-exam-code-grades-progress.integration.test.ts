@@ -127,7 +127,8 @@ describe('RPC: void_internal_exam_code grades the saved progress of a live attem
       .eq('event_type', 'internal_exam.code_voided')
       .eq('resource_id', code)
     expect(error).toBeNull()
-    return (data ?? []) as Array<{ metadata: Record<string, unknown> }>
+    expect(Array.isArray(data)).toBe(true)
+    return data as Array<{ metadata: Record<string, unknown> }>
   }
 
   /** Live internal-exam attempt: mc0 right, mc1 wrong, saved but not finished. */
@@ -217,7 +218,8 @@ describe('RPC: void_internal_exam_code grades the saved progress of a live attem
         .eq('event_type', 'internal_exam.expired')
         .eq('organization_id', f.orgId)
       expect(error).toBeNull()
-      return (data ?? []).length
+      expect(Array.isArray(data)).toBe(true)
+      return (data as unknown[]).length
     }
     const before = await expiredCount()
     const code = await consumedCode(null)

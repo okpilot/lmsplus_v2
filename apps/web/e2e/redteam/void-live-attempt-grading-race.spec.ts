@@ -39,7 +39,7 @@ async function correctAnswers(admin: Admin, sessionId: string): Promise<SeedAnsw
     .eq('id', sessionId)
     .single()
   if (error || !s) throw new Error(`session: ${error?.message}`)
-  const ids = (s.config as { question_ids?: unknown }).question_ids
+  const ids = (s.config as { question_ids?: unknown } | null)?.question_ids
   if (!Array.isArray(ids) || ids.length === 0) throw new Error('no question_ids')
   const { data: qs, error: qErr } = await admin
     .from('questions')
