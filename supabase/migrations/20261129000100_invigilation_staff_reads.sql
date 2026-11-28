@@ -54,20 +54,23 @@ AS $$
                 WHERE e.sitting_id = s.id AND e.deleted_at IS NULL
                   AND EXISTS (SELECT 1 FROM public.internal_exam_codes k
                                WHERE k.sitting_entry_id = e.id AND k.deleted_at IS NULL
-                                 AND k.voided_at IS NULL AND k.consumed_at IS NULL))
+                                 AND k.voided_at IS NULL AND k.consumed_at IS NULL
+                                 AND k.expires_at > now()))
     END,
     (SELECT count(*)::int FROM public.exam_sitting_entries e
       WHERE e.sitting_id = s.id AND e.deleted_at IS NULL
         AND EXISTS (SELECT 1 FROM public.internal_exam_codes k
                       JOIN public.quiz_sessions q ON q.id = k.consumed_session_id
                      WHERE k.sitting_entry_id = e.id AND k.consumed_at IS NOT NULL AND k.deleted_at IS NULL
-                       AND q.deleted_at IS NULL AND q.ended_at IS NULL AND q.voided_at IS NULL)),
+                       AND q.deleted_at IS NULL AND q.voided_at IS NULL
+                       AND q.ended_at IS NULL AND (q.time_limit_seconds IS NULL OR q.started_at + make_interval(secs => q.time_limit_seconds) > now()))),
     (SELECT count(*)::int FROM public.exam_sitting_entries e
       WHERE e.sitting_id = s.id AND e.deleted_at IS NULL
         AND EXISTS (SELECT 1 FROM public.internal_exam_codes k
                       JOIN public.quiz_sessions q ON q.id = k.consumed_session_id
                      WHERE k.sitting_entry_id = e.id AND k.consumed_at IS NOT NULL AND k.deleted_at IS NULL
-                       AND q.deleted_at IS NULL AND q.ended_at IS NOT NULL AND q.voided_at IS NULL))
+                       AND q.deleted_at IS NULL AND q.voided_at IS NULL
+                       AND NOT (q.ended_at IS NULL AND (q.time_limit_seconds IS NULL OR q.started_at + make_interval(secs => q.time_limit_seconds) > now()))))
   FROM public.exam_sittings s
   WHERE s.id = p_sitting_id
 $$;
@@ -148,7 +151,10 @@ BEGIN
   PERFORM private.close_expired_sittings(v_g.org_id);
   RETURN QUERY
   SELECT s.id, s.scheduled_at, s.mode, x.eff_status, COALESCE(iu.full_name, 'Unknown'),
-         s.permitted_materials, s.started_at, s.closed_at,
+         s.permitted_materials, s.started_at,
+         CASE WHEN s.status = 'open' AND private.sitting_day_ended(s.scheduled_at)
+              THEN private.sitting_day_end(s.scheduled_at) - interval '1 microsecond'
+              ELSE s.closed_at END,
          private.sitting_day_ended(s.scheduled_at),
          (now() AT TIME ZONE 'UTC')::date < (s.scheduled_at AT TIME ZONE 'UTC')::date,
          lc.candidates, lc.entries, lc.unstarted_codes, lc.running, lc.finished
@@ -200,7 +206,7 @@ BEGIN
               WHEN lc.consumed_at IS NOT NULL THEN
                 CASE WHEN q.id IS NULL THEN 'discarded'
                      WHEN q.voided_at IS NOT NULL THEN 'voided_attempt'
-                     WHEN q.ended_at IS NULL THEN 'running'
+                     WHEN q.ended_at IS NULL AND (q.time_limit_seconds IS NULL OR q.started_at + make_interval(secs => q.time_limit_seconds) > now()) THEN 'running'
                      ELSE 'finished' END
               WHEN v_status = 'closed' THEN 'absent'
               WHEN lc.id IS NULL THEN 'no_code'
@@ -208,7 +214,7 @@ BEGIN
               WHEN lc.expires_at <= now() THEN 'expired'
               WHEN v_status = 'scheduled' THEN 'waiting'
               ELSE 'ready' END,
-         q.id, q.started_at, q.total_questions, pr.answered, q.time_limit_seconds,
+         q.id, q.started_at, q.total_questions, CASE WHEN q.id IS NULL THEN NULL ELSE pr.answered END, q.time_limit_seconds,
          CASE WHEN q.id IS NULL THEN NULL ELSE COALESCE(pr.last_at, q.started_at) END,
          CASE WHEN lc.voided_at IS NULL THEN q.score_percentage::numeric END,
          CASE WHEN lc.voided_at IS NULL THEN q.passed END,

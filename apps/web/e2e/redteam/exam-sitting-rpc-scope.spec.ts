@@ -67,7 +67,7 @@ function sittingCalls(sittingId: string, userId: string): Call[] {
   ]
 }
 
-// The 3 staff-gated readers; never merged into sittingCalls (MJ expects not_admin there).
+// The 2 staff-gated readers; never merged into sittingCalls (MJ expects not_admin there).
 function staffReadCalls(sittingId: string): Call[] {
   const s = { p_sitting_id: sittingId }
   return [
