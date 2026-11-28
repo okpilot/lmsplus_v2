@@ -93,8 +93,9 @@ BEGIN
 
     IF v_session_ended IS NULL THEN
       UPDATE public.quiz_sessions
-      SET ended_at  = now(),
-          voided_at = now()
+      SET ended_at      = now(),
+          voided_at     = now(),
+          correct_count = 0
       WHERE id = v_code_session_id
         AND organization_id = v_admin_org
         AND deleted_at IS NULL;
