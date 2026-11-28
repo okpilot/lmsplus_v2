@@ -243,4 +243,5 @@ WHERE c.consumed_session_id = qs.id
   AND c.consumed_at IS NOT NULL
   AND c.voided_at IS NOT NULL
   AND qs.mode = 'internal_exam'
-  AND qs.ended_at IS NOT NULL;
+  AND qs.ended_at IS NOT NULL
+  AND qs.deleted_at IS NULL;
