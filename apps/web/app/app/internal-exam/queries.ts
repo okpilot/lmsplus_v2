@@ -29,6 +29,7 @@ export type InternalExamHistoryEntry = {
   endedAt: string | null
   scorePercentage: number | null
   passed: boolean | null
+  voidedAt: string | null
   totalQuestions: number
   answeredCount: number
   attemptNumber: number
@@ -160,6 +161,7 @@ export async function listMyInternalExamHistory(): Promise<
       endedAt: asNullableString(row.ended_at),
       scorePercentage: asNullableNumber(row.score_percentage),
       passed: asNullableBoolean(row.passed),
+      voidedAt: asNullableString(row.voided_at),
       totalQuestions: asNumber(row.total_questions),
       answeredCount: asNumber(row.answered_count),
       attemptNumber: asNumber(row.attempt_number) || 1,

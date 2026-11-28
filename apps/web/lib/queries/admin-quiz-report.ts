@@ -53,6 +53,7 @@ function toAdminSummary(opts: {
     startedAt: session.started_at,
     endedAt,
     passed: session.passed,
+    voided: session.voided_at != null,
     timeLimitSeconds: session.time_limit_seconds,
     studentId: session.student_id,
     studentName,

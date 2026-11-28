@@ -56,6 +56,7 @@ const baseRow: InternalExamAttemptRow = {
   answeredItems: 18,
   scorePercentage: 87.5,
   passed: true,
+  voidedAt: null,
   voidReason: null,
 }
 
@@ -254,5 +255,12 @@ describe('AttemptsTable: row keyboard activation', () => {
       key: ' ',
     })
     expect(mockPush).toHaveBeenCalledWith(reportUrl)
+  })
+
+  it('renders a dash instead of the answered fraction for a voided row', () => {
+    const voided = { ...baseRow, voidedAt: '2026-04-28T11:00:00.000Z', correctCount: 0 }
+    render(<AttemptsTable rows={[voided]} totalCount={0} pageSize={25} />)
+    expect(screen.queryByText(/^0 ?\/ ?18/)).toBeNull()
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0)
   })
 })

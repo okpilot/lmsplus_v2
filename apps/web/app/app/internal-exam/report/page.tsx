@@ -1,4 +1,4 @@
-import { QuestionBreakdown } from '@/app/app/quiz/report/_components/question-breakdown'
+import { ReportBreakdown } from '@/app/app/quiz/report/_components/report-breakdown'
 import { ResultSummary } from '@/app/app/quiz/report/_components/result-summary'
 import { PAGE_SIZE } from '@/lib/queries/quiz-report'
 import { ReportFooter } from './_components/report-footer'
@@ -18,7 +18,8 @@ export default async function InternalExamReportPage({
   return (
     <main className="space-y-section">
       <ResultSummary summary={summary} />
-      <QuestionBreakdown
+      <ReportBreakdown
+        summary={summary}
         questions={questions}
         page={page}
         totalCount={totalCount}

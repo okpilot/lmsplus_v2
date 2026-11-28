@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { PassFailStatus } from '@/components/kit/status-text'
+import { PassFailStatus, StatusText } from '@/components/kit/status-text'
 import { EmptyDescription } from '@/components/ui/empty'
 import {
   Table,
@@ -119,7 +119,17 @@ function StudentCell({ href, label }: Readonly<{ href: string; label: string }>)
   )
 }
 
-function ResultCell({ passed }: Readonly<{ passed: boolean | null }>) {
+function ResultCell({
+  passed,
+  voidedAt,
+}: Readonly<{ passed: boolean | null; voidedAt: string | null }>) {
+  if (voidedAt) {
+    return (
+      <TableCell>
+        <StatusText label="Voided" />
+      </TableCell>
+    )
+  }
   return (
     <TableCell>
       {passed === null ? (
@@ -169,9 +179,9 @@ function AttemptRow({ row: r }: Readonly<{ row: InternalExamAttemptRow }>) {
       <TableCell className="text-label-strong tabular-nums">
         {formatScore(r.scorePercentage)}
       </TableCell>
-      <ResultCell passed={r.passed} />
+      <ResultCell passed={r.passed} voidedAt={r.voidedAt} />
       <TableCell className="text-caption tabular-nums">
-        {formatCorrectFraction(r.correctCount ?? 0, r.answeredItems)}
+        {r.voidedAt ? '—' : formatCorrectFraction(r.correctCount ?? 0, r.answeredItems)}
       </TableCell>
     </TableRow>
   )

@@ -58,6 +58,7 @@ export type InternalExamAttemptRow = {
   answeredItems: number
   scorePercentage: number | null
   passed: boolean | null
+  voidedAt: string | null
   voidReason: string | null
   sittingId?: string | null
   sittingAt?: string | null
