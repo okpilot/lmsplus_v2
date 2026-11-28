@@ -95,11 +95,14 @@ test.describe('internal exam — voided attempt', () => {
     }
     try {
       if (sessionId) {
-        const { error } = await getAdminClient()
+        const { data, error } = await getAdminClient()
           .from('quiz_sessions')
           .update({ deleted_at: new Date().toISOString() })
           .eq('id', sessionId)
+          .select('id')
         if (error) throw new Error(error.message)
+        if (!data || data.length === 0)
+          throw new Error(`quiz_sessions ${sessionId} not soft-deleted`)
       }
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e))
