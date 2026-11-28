@@ -391,6 +391,8 @@
 | NU | listInternalExamAttempts-search-like-wildcard-literal | LOW | exam-attempts-filters-scope.spec.ts | BLOCKED |  | input-injection |
 | NV | issue_sitting_exam_codes-parallel-double-issue-per-entry | MEDIUM | exam-sitting-issue-codes-race.spec.ts | BLOCKED |  | race |
 | NW | get_pending_removal_notices-get_exam_sitting_summary-student-moved-foreign-org-or-deactivated | MEDIUM | exam-sitting-pending-notices-foreign-student.spec.ts | BLOCKED |  | cross-tenant |
+| NX | finish_quiz_session-vs-void_internal_exam_code-concurrent-grading-of-live-attempt | MEDIUM | void-live-attempt-grading-race.spec.ts | BLOCKED |  | race |
+| NY | void_internal_exam_code-graded-all-correct-attempt-forced-fail-student-regrade | MEDIUM | void-live-attempt-grading-race.spec.ts | BLOCKED |  | sibling-guard-gap |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
