@@ -34,7 +34,6 @@ const SESSION = {
   current_index: 3,
   pinned_question_ids: ['q-1', 'q-2'],
   active_device_id: 'dev-1',
-  voided_at: null,
 }
 
 type Mode = { kind: 'rows'; rows: unknown[] } | { kind: 'pageError'; message: string }
