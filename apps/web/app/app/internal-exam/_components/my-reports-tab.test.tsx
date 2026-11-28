@@ -42,6 +42,7 @@ const baseRow: InternalExamHistoryEntry = {
   endedAt: '2026-04-28T09:30:00.000Z',
   scorePercentage: 87.5,
   passed: true,
+  voidedAt: null,
   totalQuestions: 16,
   answeredCount: 15,
   attemptNumber: 2,

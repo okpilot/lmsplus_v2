@@ -31,6 +31,7 @@ export type AttemptRowRaw = {
   correct_count: number | null
   score_percentage: number | string | null
   passed: boolean | null
+  voided_at: string | null
   easa_subjects: { name: string | null } | null
   users: { full_name: string | null; email: string | null } | null
   internal_exam_codes:
@@ -110,6 +111,7 @@ export function mapAttemptRow(r: AttemptRowRaw, answeredItems: number): Internal
     answeredItems,
     scorePercentage: r.score_percentage != null ? Number(r.score_percentage) : null,
     passed: r.passed,
+    voidedAt: r.voided_at,
     voidReason: r.internal_exam_codes?.[0]?.void_reason ?? null,
     sittingId: entry?.sitting_id ?? null,
     sittingAt: entry?.exam_sittings?.scheduled_at ?? null,

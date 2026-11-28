@@ -24,12 +24,14 @@ export function AdminReportCard({
   return (
     <div className="space-y-section">
       <ResultSummary summary={summary} />
-      <QuestionBreakdown
-        questions={questions}
-        page={page}
-        totalCount={totalCount}
-        pageSize={pageSize}
-      />
+      {!summary.voided && (
+        <QuestionBreakdown
+          questions={questions}
+          page={page}
+          totalCount={totalCount}
+          pageSize={pageSize}
+        />
+      )}
       <div className="flex justify-center gap-3">
         <Link
           href={`/app/admin/dashboard/students/${summary.studentId}`}

@@ -22,12 +22,14 @@ export default async function AdminInternalExamReportPage({
     <main className="space-y-section">
       <AdminInternalExamReportHeader studentName={summary.studentName} />
       <ResultSummary summary={summary} />
-      <QuestionBreakdown
-        questions={questions}
-        page={page}
-        totalCount={totalCount}
-        pageSize={PAGE_SIZE}
-      />
+      {!summary.voided && (
+        <QuestionBreakdown
+          questions={questions}
+          page={page}
+          totalCount={totalCount}
+          pageSize={PAGE_SIZE}
+        />
+      )}
       <AdminInternalExamReportFooter />
     </main>
   )

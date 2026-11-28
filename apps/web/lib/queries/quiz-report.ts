@@ -111,6 +111,7 @@ export async function getQuizReportSummary(sessionId: string): Promise<QuizRepor
     startedAt: session.started_at,
     endedAt: session.ended_at,
     passed: session.passed,
+    voided: session.voided_at != null,
     timeLimitSeconds: session.time_limit_seconds,
   }
 }

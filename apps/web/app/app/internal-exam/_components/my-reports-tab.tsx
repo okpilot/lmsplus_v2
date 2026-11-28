@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { PassFailStatus } from '@/components/kit/status-text'
+import { PassFailStatus, StatusText } from '@/components/kit/status-text'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import {
   Table,
@@ -27,6 +27,12 @@ function formatAbsolute(iso: string | null): string {
 function formatScore(score: number | null): string {
   if (score === null || Number.isNaN(score)) return '—'
   return `${Math.round(score)}%`
+}
+
+function resultCell(r: InternalExamHistoryEntry) {
+  if (r.voidedAt) return <StatusText label="Voided" />
+  if (r.passed === null) return <span className="text-muted-foreground">—</span>
+  return <PassFailStatus passed={r.passed} />
 }
 
 export function MyReportsTab({ rows }: Readonly<Props>) {
@@ -99,13 +105,7 @@ function ReportRow({ row: r }: Readonly<{ row: InternalExamHistoryEntry }>) {
       <TableCell className="text-label-strong tabular-nums">
         {formatScore(r.scorePercentage)}
       </TableCell>
-      <TableCell>
-        {r.passed === null ? (
-          <span className="text-muted-foreground">—</span>
-        ) : (
-          <PassFailStatus passed={r.passed} />
-        )}
-      </TableCell>
+      <TableCell>{resultCell(r)}</TableCell>
       <TableCell className="text-caption tabular-nums">
         {r.answeredCount}/{r.totalQuestions}
       </TableCell>

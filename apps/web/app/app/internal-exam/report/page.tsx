@@ -18,12 +18,14 @@ export default async function InternalExamReportPage({
   return (
     <main className="space-y-section">
       <ResultSummary summary={summary} />
-      <QuestionBreakdown
-        questions={questions}
-        page={page}
-        totalCount={totalCount}
-        pageSize={PAGE_SIZE}
-      />
+      {!summary.voided && (
+        <QuestionBreakdown
+          questions={questions}
+          page={page}
+          totalCount={totalCount}
+          pageSize={PAGE_SIZE}
+        />
+      )}
       <ReportFooter />
     </main>
   )
