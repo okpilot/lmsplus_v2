@@ -9,7 +9,8 @@
  *  - DG    consumed + finished session → cannot_void_finished_attempt
  *  - CD    consumed code, linked session soft-deleted before void →
  *          session_state_changed (fail-fast, code NOT voided — mig 084)
- *  - positive — consumed + active session ends with passed=false.
+ *  - positive — consumed + active session ends voided: voided_at set,
+ *    score_percentage/passed NULL, correct_count 0 (mig 20261128000100).
  */
 
 import { expect, test } from '@playwright/test'
@@ -309,7 +310,7 @@ test.describe('Red Team: void_internal_exam_code RPC', () => {
     expect(sessionRow?.passed).toBe(true)
   })
 
-  test('positive path: voiding a code with an active session ends it with passed=false', async () => {
+  test('positive path: voiding a code with an active session ends it voided with no score or grading', async () => {
     const sessionId = await session()
     const code = await codeForSession(sessionId)
 
@@ -333,14 +334,17 @@ test.describe('Red Team: void_internal_exam_code RPC', () => {
     expect(result?.session_id).toBe(sessionId)
     expect(result?.session_ended).toBe(true)
 
-    // DB asserts: session ended with passed=false, code voided by this admin.
+    // DB asserts: session ended voided, ungraded; code voided by this admin.
     const { data: sessionRow } = await admin
       .from('quiz_sessions')
-      .select('ended_at, passed')
+      .select('ended_at, voided_at, score_percentage, passed, correct_count')
       .eq('id', sessionId)
       .single()
     expect(sessionRow?.ended_at).not.toBeNull()
-    expect(sessionRow?.passed).toBe(false)
+    expect(sessionRow?.voided_at).not.toBeNull()
+    expect(sessionRow?.score_percentage).toBeNull()
+    expect(sessionRow?.passed).toBeNull()
+    expect(sessionRow?.correct_count).toBe(0)
 
     const { data: codeRow } = await admin
       .from('internal_exam_codes')
