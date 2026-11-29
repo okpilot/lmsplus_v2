@@ -61,10 +61,11 @@ function CodeField({
   inputRef,
 }: Readonly<CodeFieldProps>) {
   const alertRef = useRef<HTMLDivElement>(null)
+  const hasOffer = blocked.offer !== null
   useEffect(() => {
-    if (!error) return
-    alertRef.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: 'nearest' })
-  }, [error])
+    if (!error && !hasOffer) return
+    alertRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [error, hasOffer])
   return (
     <div className="space-y-2">
       <Label htmlFor="internal-exam-code">Code</Label>

@@ -262,7 +262,49 @@ describe('CodeEntryModal', () => {
 
     const alert = await screen.findByRole('alert')
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' }))
-    expect(scrollIntoView.mock.contexts[0]).toBe(alert)
+    expect(scrollIntoView.mock.contexts[0]).toBe(
+      screen.getByTestId('code-input').nextElementSibling,
+    )
+    expect(scrollIntoView.mock.contexts[0]).toContainElement(alert)
+  })
+
+  it('scrolls the save-and-start offer into view when it appears', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    let resolveSession: (v: unknown) => void = () => {}
+    mockStartInternalExam.mockResolvedValue({
+      success: false,
+      error: 'Another session is active',
+      blocked: true,
+    })
+    mockGetActivePracticeSession.mockReturnValue(
+      new Promise((resolve) => {
+        resolveSession = resolve
+      }),
+    )
+    renderModal()
+    await userEvent.type(screen.getByTestId('code-input'), 'ABCD2345')
+    await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
+    await waitFor(() => expect(mockGetActivePracticeSession).toHaveBeenCalled())
+    expect(scrollIntoView).not.toHaveBeenCalled()
+
+    resolveSession({
+      success: true,
+      session: { sessionId: 'blocker-1', subjectName: 'Meteorology' },
+    })
+    const offer = await screen.findByRole('button', { name: /save quiz for later and start exam/i })
+
+    await waitFor(() => {
+      const contexts: unknown[] = scrollIntoView.mock.contexts
+      expect(contexts.some((el) => el instanceof Element && el.contains(offer))).toBe(true)
+    })
+  })
+
+  it('does not scroll when there is no error and no offer', () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    renderModal()
+    expect(scrollIntoView).not.toHaveBeenCalled()
   })
 
   it('shows a generic error and does not navigate when the action throws', async () => {
