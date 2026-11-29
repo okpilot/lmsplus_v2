@@ -107,4 +107,21 @@ describe('useConfirmAction', () => {
       await p
     })
   })
+
+  it('a success resolving after a newer dialog opened keeps that dialog', async () => {
+    let finish: (v: { success: true }) => void = () => {}
+    const call = vi.fn().mockReturnValue(new Promise((r) => (finish = r)))
+    const { result } = renderHook(() => useConfirmAction(call))
+    act(() => result.current.open('start'))
+    let p: Promise<void> = Promise.resolve()
+    act(() => {
+      p = result.current.run('start')
+    })
+    act(() => result.current.open('close'))
+    await act(async () => {
+      finish({ success: true })
+      await p
+    })
+    expect(result.current.confirm).toBe('close')
+  })
 })

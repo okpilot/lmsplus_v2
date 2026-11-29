@@ -26,8 +26,9 @@ export function useConfirmAction(call: (which: ConfirmWhich) => Promise<Result>)
     setPending(true)
     try {
       const result = await call(which)
-      if (result.success) dismiss()
-      else if (token === epoch.current) setError(result.error)
+      if (result.success) {
+        if (token === epoch.current) dismiss()
+      } else if (token === epoch.current) setError(result.error)
     } catch {
       if (token === epoch.current) setError('Service error. Please try again.')
     } finally {
