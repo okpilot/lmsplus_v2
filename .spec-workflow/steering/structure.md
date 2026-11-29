@@ -273,7 +273,7 @@ export default async function DashboardPage() {
 ### Function organization
 
 1. Input validation (Zod `.parse()`)
-2. Auth check (`verifySessionUser()` / `requireAuthUser()` / `requireAdmin()`)
+2. Auth check (`verifySessionUser()` / `requireAuthUser()` / `requireAdmin()` / `requireStaff()`)
 3. Core logic (delegate to named helpers if complex)
 4. Error handling (log server-side, return generic message to client)
 5. Return result
