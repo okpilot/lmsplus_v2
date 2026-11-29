@@ -480,15 +480,15 @@ describe('RPC: invigilation staff reads', () => {
     let failure: unknown
     try {
       const ins = psql(
-        `INSERT INTO auth.users (id, instance_id, aud, role, email) SELECT v.id::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', v.email FROM (VALUES ${values}) AS v(id, email);
+        `BEGIN; INSERT INTO auth.users (id, instance_id, aud, role, email) SELECT v.id::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', v.email FROM (VALUES ${values}) AS v(id, email);
          INSERT INTO public.users (id, organization_id, email, full_name, role) SELECT v.id::uuid, '${orgA}', v.email, 'bulk ' || v.email, 'student' FROM (VALUES ${values}) AS v(id, email);
-         INSERT INTO public.course_enrolments (organization_id, user_id, course_id) SELECT '${orgA}', u, '${PPL_A}' FROM unnest(${arr}) u;`,
+         INSERT INTO public.course_enrolments (organization_id, user_id, course_id) SELECT '${orgA}', u, '${PPL_A}' FROM unnest(${arr}) u; COMMIT;`,
       )
       expect(ins.err).toBe('')
       const s = await sitting({ day: 1, inv: uid.i1 })
       const fill = psql(
-        `INSERT INTO public.exam_sitting_candidates (organization_id, sitting_id, user_id) SELECT '${orgA}', '${s}', u FROM unnest(${arr}) u;
-         INSERT INTO public.exam_sitting_entries (organization_id, sitting_id, user_id, subject_id) SELECT '${orgA}', '${s}', u, '${subA}' FROM unnest(${arr}) u;`,
+        `BEGIN; INSERT INTO public.exam_sitting_candidates (organization_id, sitting_id, user_id) SELECT '${orgA}', '${s}', u FROM unnest(${arr}) u;
+         INSERT INTO public.exam_sitting_entries (organization_id, sitting_id, user_id, subject_id) SELECT '${orgA}', '${s}', u, '${subA}' FROM unnest(${arr}) u; COMMIT;`,
       )
       expect(fill.err).toBe('')
       const first = mustRows(await roster('i1', s), 'first')
@@ -500,15 +500,19 @@ describe('RPC: invigilation staff reads', () => {
     } catch (e) {
       failure = e
     }
-    const del = psql(
-      `DELETE FROM public.exam_sitting_entries WHERE user_id = ANY(${arr}); DELETE FROM public.exam_sitting_candidates WHERE user_id = ANY(${arr}); DELETE FROM public.course_enrolments WHERE user_id = ANY(${arr}); DELETE FROM public.users WHERE id = ANY(${arr}); DELETE FROM auth.users WHERE id = ANY(${arr});`,
-    )
-    if (!del.err) bulkIds.length = 0
-    if (failure) {
-      if (del.err) console.error(`[AC9] bulk cleanup: ${del.err}`)
-      throw failure
+    let cleanupErr = ''
+    try {
+      const del = psql(
+        `BEGIN; DELETE FROM public.exam_sitting_entries WHERE user_id = ANY(${arr}); DELETE FROM public.exam_sitting_candidates WHERE user_id = ANY(${arr}); DELETE FROM public.course_enrolments WHERE user_id = ANY(${arr}); DELETE FROM public.users WHERE id = ANY(${arr}); DELETE FROM auth.users WHERE id = ANY(${arr}); COMMIT;`,
+      )
+      cleanupErr = del.err
+      if (!del.err) bulkIds.length = 0
+    } catch (e) {
+      cleanupErr = e instanceof Error ? e.message : String(e)
     }
-    expect(del.err, 'bulk cleanup').toBe('')
+    if (cleanupErr) console.error(`[AC9] bulk cleanup: ${cleanupErr}`)
+    if (failure) throw failure
+    if (cleanupErr) throw new Error(`bulk cleanup: ${cleanupErr}`)
   }, 240_000)
 
   it('AC10: roster exposes exactly the contract columns, no code or answer data, and counts saved answers', async () => {

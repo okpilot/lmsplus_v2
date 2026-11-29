@@ -84,7 +84,7 @@ async function expectReads(
         entries: 1,
       })
       expect(typeof rows[0]?.status, `${label} status`).toBe('string')
-      expect(typeof rows[0]?.candidates, `${label} candidates`).toBe('number')
+      expect(rows[0]?.candidates, `${label} candidates`).toBe(0)
     } else {
       expect(rows[0], `${label} ${c.fn}`).toMatchObject({
         entry_id: seeded.entryId,
@@ -92,9 +92,7 @@ async function expectReads(
         full_name: seeded.fullName,
       })
       expect(Number(rows[0]?.total_count), `${label} total_count`).toBe(1)
-      expect(typeof rows[0]?.answered_count === 'number' || rows[0]?.answered_count === null).toBe(
-        true,
-      )
+      expect(rows[0]?.answered_count, `${label} answered_count`).toBeNull()
     }
   }
 }
