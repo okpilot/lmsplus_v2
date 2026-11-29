@@ -53,6 +53,18 @@ describe('Briefing', () => {
     expect(screen.getByText('90 minutes')).toBeInTheDocument()
   })
 
+  it.each([
+    [60, '1 minute'],
+    [90, '2 minutes'],
+    [45, '45 seconds'],
+    [1, '1 second'],
+  ])('formats a %i second time limit as %s', (timeLimitSeconds, text) => {
+    render(
+      <Briefing row={row({ briefing: { totalQuestions: 5, timeLimitSeconds, passMark: 50 } })} />,
+    )
+    expect(screen.getByText(text)).toBeInTheDocument()
+  })
+
   it('shows None when permitted materials is null', () => {
     const r = row()
     render(<Briefing row={{ ...r, sitting: { ...r.sitting!, permittedMaterials: null } }} />)

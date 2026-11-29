@@ -12,6 +12,12 @@ function Field({ label, value }: Readonly<{ label: string; value: string }>) {
   )
 }
 
+function formatTimeLimit(seconds: number): string {
+  if (seconds < 60) return `${seconds} ${seconds === 1 ? 'second' : 'seconds'}`
+  const minutes = Math.round(seconds / 60)
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+}
+
 export function Briefing({ row }: Readonly<Props>) {
   const { sitting, briefing } = row
   const subject = row.subjectShort ? `${row.subjectShort} — ${row.subjectName}` : row.subjectName
@@ -22,9 +28,7 @@ export function Briefing({ row }: Readonly<Props>) {
     >
       <Field label="Subject" value={subject} />
       {briefing && <Field label="Questions" value={String(briefing.totalQuestions)} />}
-      {briefing && (
-        <Field label="Time limit" value={`${Math.round(briefing.timeLimitSeconds / 60)} minutes`} />
-      )}
+      {briefing && <Field label="Time limit" value={formatTimeLimit(briefing.timeLimitSeconds)} />}
       {briefing && <Field label="Pass mark" value={`${briefing.passMark}%`} />}
       {sitting?.mode && <Field label="Mode" value={sittingModeLabel(sitting.mode)} />}
       <Field label="Permitted materials" value={sitting?.permittedMaterials ?? 'None'} />

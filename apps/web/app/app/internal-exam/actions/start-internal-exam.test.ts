@@ -354,7 +354,8 @@ describe('startInternalExam — declarationVersion', () => {
     const result = await startInternalExam({ code: VALID_CODE, declarationVersion: 'remote-v1' })
     expect(result).toMatchObject({
       success: false,
-      error: 'This declaration is out of date. Reload the page and try again.',
+      error:
+        'This code needs its own declaration. Open it from its exam in the list, read the declaration and try again.',
     })
   })
 })

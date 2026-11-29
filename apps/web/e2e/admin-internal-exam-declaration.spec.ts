@@ -5,7 +5,7 @@
  * The dialog is asserted against the exam_configs row `seedSittingFor` returns.
  */
 
-import { type Browser, expect, type Page, test } from '@playwright/test'
+import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { signInAsAdmin } from './helpers/admin-supabase'
 import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
 import {
@@ -31,11 +31,14 @@ async function resetAll(): Promise<void> {
   await cleanupE2eExamSittings()
 }
 
+const openContexts: BrowserContext[] = []
+
 async function openDialog(browser: Browser, width: number, height: number): Promise<Page> {
   const context = await browser.newContext({
     storageState: 'e2e/.auth/internal-exam-student.json',
     viewport: { width, height },
   })
+  openContexts.push(context)
   const page = await context.newPage()
   await page.goto('/app/internal-exam')
   await page.getByTestId('start-button').first().click()
@@ -49,6 +52,7 @@ test.beforeEach(async () => {
 })
 
 test.afterEach(async () => {
+  await Promise.all(openContexts.splice(0).map((context) => context.close()))
   await resetAll()
 })
 

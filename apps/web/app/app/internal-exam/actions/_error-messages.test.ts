@@ -26,9 +26,9 @@ describe('START_INTERNAL_EXAM_ERROR_MESSAGES', () => {
     )
   })
 
-  it('tells the student to reload when the declaration is out of date', () => {
+  it('tells the student to open the code from its own exam', () => {
     expect(START_INTERNAL_EXAM_ERROR_MESSAGES.invalid_declaration_version).toBe(
-      'This declaration is out of date. Reload the page and try again.',
+      'This code needs its own declaration. Open it from its exam in the list, read the declaration and try again.',
     )
   })
 })

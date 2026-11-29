@@ -110,6 +110,8 @@ async function loadBriefings(
     .from('exam_configs')
     .select('subject_id,total_questions,time_limit_seconds,pass_mark')
     .in('subject_id', [...new Set(subjectIds)])
+    .eq('enabled', true)
+    .is('deleted_at', null)
   if (error) {
     console.error('[listAvailableInternalExams] exam_configs error:', error.message)
     return out

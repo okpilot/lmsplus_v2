@@ -4,15 +4,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // queries.ts calls `supabase.rpc(fn, args)` on the injected client. We mock `rpc` on
 // that client so the mocked result is delivered directly.
-const { mockGetSessionUser, mockRpc, mockFrom, mockConfigIn } = vi.hoisted(() => {
-  const mockConfigIn = vi.fn()
-  const mockFrom = vi.fn((table: string) => ({
-    select: (cols: string) => ({
-      in: (col: string, ids: unknown[]) => mockConfigIn(table, cols, col, ids),
-    }),
-  }))
-  return { mockGetSessionUser: vi.fn(), mockRpc: vi.fn(), mockFrom, mockConfigIn }
-})
+const { mockGetSessionUser, mockRpc, mockFrom, mockConfigIn, mockConfigEq, mockConfigIs } =
+  vi.hoisted(() => {
+    const mockConfigIn = vi.fn()
+    const mockConfigEq = vi.fn()
+    const mockConfigIs = vi.fn()
+    const mockFrom = vi.fn()
+    return {
+      mockGetSessionUser: vi.fn(),
+      mockRpc: vi.fn(),
+      mockFrom,
+      mockConfigIn,
+      mockConfigEq,
+      mockConfigIs,
+    }
+  })
 
 vi.mock('@/lib/auth/get-session-user', () => ({
   getSessionUser: () => mockGetSessionUser(),
@@ -36,7 +42,23 @@ beforeEach(() => {
   mockGetSessionUser.mockResolvedValue({ id: 'user-1' })
   mockFrom.mockImplementation((table: string) => ({
     select: (cols: string) => ({
-      in: (col: string, ids: unknown[]) => mockConfigIn(table, cols, col, ids),
+      in: (col: string, ids: unknown[]) => {
+        const result = mockConfigIn(table, cols, col, ids)
+        const chain = {
+          eq: (c: string, v: unknown) => {
+            mockConfigEq(c, v)
+            return chain
+          },
+          is: (c: string, v: unknown) => {
+            mockConfigIs(c, v)
+            return chain
+          },
+          // biome-ignore lint/suspicious/noThenProperty: awaitable query-builder stub
+          then: (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) =>
+            Promise.resolve(result).then(resolve, reject),
+        }
+        return chain
+      },
     }),
   }))
   mockConfigIn.mockResolvedValue({ data: [], error: null })
@@ -561,6 +583,13 @@ describe('listAvailableInternalExams briefing and permitted materials', () => {
     expect(cols).toMatch(/pass_mark/)
     expect(col).toBe('subject_id')
     expect([...ids].sort()).toEqual(['sub-1', 'sub-2'])
+  })
+
+  it('reads only enabled, non-deleted exam_configs rows', async () => {
+    mockRpc.mockResolvedValue({ data: [base], error: null })
+    await listAvailableInternalExams()
+    expect(mockConfigEq).toHaveBeenCalledWith('enabled', true)
+    expect(mockConfigIs).toHaveBeenCalledWith('deleted_at', null)
   })
 
   it('does not query exam_configs when there are no sitting rows', async () => {

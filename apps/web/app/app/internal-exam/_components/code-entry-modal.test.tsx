@@ -444,14 +444,15 @@ describe('CodeEntryModal', () => {
   it('renders the invalid_declaration_version message in the alert', async () => {
     mockStartInternalExam.mockResolvedValue({
       success: false,
-      error: 'This declaration is out of date. Reload the page and try again.',
+      error:
+        'This code needs its own declaration. Open it from its exam in the list, read the declaration and try again.',
     })
     renderModal(sittingRow('remote'))
     await typeCode()
     await userEvent.click(checkbox())
     await userEvent.click(startButton())
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent(/declaration is out of date/i),
+      expect(screen.getByRole('alert')).toHaveTextContent(/needs its own declaration/i),
     )
   })
 
