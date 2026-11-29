@@ -5,7 +5,7 @@ import { useUpdateSearchParams } from '@/app/app/_hooks/use-update-search-params
 import { PAGE_SIZE } from '@/app/app/admin/internal-exams/pagination'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@/components/ui/tabs'
 import type { SittingListRow } from '../queries'
-import { parseScope, type SittingScope } from '../sitting-scopes'
+import { parseScope, SITTING_SCOPES, type SittingScope } from '../sitting-scopes'
 import { SittingsList } from './sittings-list'
 
 type Props = {
@@ -38,17 +38,23 @@ export function SittingsTabs({ scope, rows, totalCount, page, role }: Readonly<P
           </TabsTab>
         ))}
       </TabsList>
-      <TabsPanel value={scope} className="mt-stack space-y-stack">
-        <SittingsList rows={rows} scope={scope} page={page} role={role} />
-        {totalCount > PAGE_SIZE && (
-          <PaginationBar
-            page={page}
-            pageSize={PAGE_SIZE}
-            totalCount={totalCount}
-            entityLabel="sittings"
-          />
-        )}
-      </TabsPanel>
+      {SITTING_SCOPES.map((value) => (
+        <TabsPanel key={value} value={value} className="mt-stack space-y-stack">
+          {value === scope && (
+            <>
+              <SittingsList rows={rows} scope={scope} page={page} role={role} />
+              {totalCount > PAGE_SIZE && (
+                <PaginationBar
+                  page={page}
+                  pageSize={PAGE_SIZE}
+                  totalCount={totalCount}
+                  entityLabel="sittings"
+                />
+              )}
+            </>
+          )}
+        </TabsPanel>
+      ))}
     </Tabs>
   )
 }

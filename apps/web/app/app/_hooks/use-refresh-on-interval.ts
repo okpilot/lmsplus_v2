@@ -1,22 +1,19 @@
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useTransition } from 'react'
+import { useEffect, useEffectEvent, useTransition } from 'react'
 
 /** Re-renders the server tree every `ms` while enabled; ticks are skipped when the tab is hidden or a refresh is pending. */
 export function useRefreshOnInterval(ms: number, enabled = true) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
-  const pending = useRef(false)
 
-  useEffect(() => {
-    pending.current = isPending
-  }, [isPending])
+  const tick = useEffectEvent(() => {
+    if (document.hidden || isPending) return
+    startTransition(() => router.refresh())
+  })
 
   useEffect(() => {
     if (!enabled) return
-    const id = setInterval(() => {
-      if (document.hidden || pending.current) return
-      startTransition(() => router.refresh())
-    }, ms)
+    const id = setInterval(() => tick(), ms)
     return () => clearInterval(id)
-  }, [ms, enabled, router])
+  }, [ms, enabled])
 }

@@ -97,4 +97,16 @@ describe('SittingsTabs', () => {
     view('past', 30, [ROW], 2)
     expect(screen.getByText('Showing 26–30 of 30 sittings')).toBeInTheDocument()
   })
+
+  it('renders the list only in the active scope panel and every aria-controls resolves', () => {
+    view('upcoming', 1)
+    const panels = screen.getAllByRole('tabpanel')
+    expect(panels).toHaveLength(1)
+    expect(panels[0]).toContainElement(screen.getByRole('table'))
+    const controls = screen
+      .getAllByRole('tab')
+      .map((t) => t.getAttribute('aria-controls'))
+      .filter((id): id is string => id !== null)
+    expect(controls).toEqual([panels[0]?.id])
+  })
 })
