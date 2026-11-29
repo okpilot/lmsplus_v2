@@ -112,4 +112,21 @@ describe('useConfirmAction', () => {
     expect(result.current.confirm).toBeNull()
     expect(result.current.pending).toBe(false)
   })
+
+  it('a second run in the same tick does not call the action again', async () => {
+    let finish: (v: { success: true }) => void = () => {}
+    const call = vi.fn().mockReturnValue(new Promise((r) => (finish = r)))
+    const { result } = renderHook(() => useConfirmAction(call))
+    let a: Promise<void> = Promise.resolve()
+    let b: Promise<void> = Promise.resolve()
+    act(() => {
+      a = result.current.run('start')
+      b = result.current.run('start')
+    })
+    expect(call).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      finish({ success: true })
+      await Promise.all([a, b])
+    })
+  })
 })

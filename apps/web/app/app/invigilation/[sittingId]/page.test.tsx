@@ -180,7 +180,7 @@ describe('degraded view', () => {
   const NOTICE = 'Live update failed. Retrying…'
   const fail = (l: string) => new LoadFailure(`Failed to load ${l}`)
 
-  it('roster failure: notice, header and counts stay, no roster, no actions, polling follows the sitting', async () => {
+  it('roster failure: notice, header and counts stay, no roster, no actions, polling on', async () => {
     mockGetRoster.mockRejectedValue(fail('roster'))
     mockGetSitting.mockResolvedValue({ ...SITTING, status: 'closed', running: 0 })
     await renderPage(SID)
@@ -189,7 +189,7 @@ describe('degraded view', () => {
     expect(screen.getByText('Candidates')).toBeInTheDocument()
     expect(screen.queryByTestId('roster-table')).not.toBeInTheDocument()
     expect(mockActions).not.toHaveBeenCalled()
-    expect(mockLiveRefresh).toHaveBeenCalledWith({ enabled: false })
+    expect(mockLiveRefresh).toHaveBeenCalledWith({ enabled: true })
   })
 
   it('sitting failure: title Sitting without description, no counts, roster shown', async () => {

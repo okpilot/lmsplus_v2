@@ -27,6 +27,7 @@ export function useConfirmAction(call: (which: ConfirmWhich) => Promise<Result>)
     close()
   }
   const run = async (which: ConfirmWhich) => {
+    if (inFlight.current) return
     const token = epoch.current
     setError(null)
     inFlight.current = true

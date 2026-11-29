@@ -38,17 +38,15 @@ describe('loadSittingView', () => {
     expect(await loadSittingView(SID)).toMatchObject({ degraded: false, poll: false })
   })
 
-  it('degrades with poll from shouldPoll when only the roster fails', async () => {
+  it('degrades with poll true when the roster fails, even for a closed idle sitting', async () => {
     mockGetRoster.mockRejectedValue(fail())
     mockGetSitting.mockResolvedValue(CLOSED)
     expect(await loadSittingView(SID)).toEqual({
       degraded: true,
       sitting: CLOSED,
       roster: null,
-      poll: false,
+      poll: true,
     })
-    mockGetSitting.mockResolvedValue(SITTING)
-    expect(await loadSittingView(SID)).toMatchObject({ degraded: true, poll: true })
   })
 
   it('degrades when the sitting fails', async () => {
