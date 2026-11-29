@@ -21,7 +21,7 @@ function isStaffRole(role: string | undefined): role is StaffRole {
  * Resolve the calling admin or instructor, or redirect. UI redirect only: the
  * invigilation RPCs enforce staff access themselves (`sitting_staff_guard`).
  * `cache()` memoizes per RSC render; Server Actions must not rely on it.
- * `require-staff-cache.test.ts` pins the wrap.
+ * `require-staff.test.ts` pins the wrap.
  */
 export const requireStaff = cache(async (): Promise<StaffAuth> => {
   const supabase = await createServerSupabaseClient()

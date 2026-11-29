@@ -28,9 +28,16 @@ if (!SERVICE_ROLE_KEY) {
   process.exit(1)
 }
 
-const isLocal =
-  SUPABASE_URL.startsWith('http://localhost') || SUPABASE_URL.startsWith('http://127.0.0.1')
-if (!isLocal) {
+function isLocalSupabaseUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw)
+    return url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)
+  } catch {
+    return false
+  }
+}
+
+if (!isLocalSupabaseUrl(SUPABASE_URL)) {
   console.error(`Refusing to seed against non-local Supabase URL: ${SUPABASE_URL}`)
   process.exit(1)
 }

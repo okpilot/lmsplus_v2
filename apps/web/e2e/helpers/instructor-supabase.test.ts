@@ -58,13 +58,14 @@ function build(opts: Opts) {
   const createUser = vi.fn().mockResolvedValue(createUserResult)
   const deleteUser = vi.fn().mockResolvedValue({ error: null })
   const update = vi.fn(() => buildChain({ error: updateRowError }))
+  const insert = vi.fn(() => buildChain({ error: insertError }))
   mockCreateClient.mockReturnValue({
     from: (table: string) => {
       if (table === 'organizations') return buildChain(org)
       if (table === 'users') {
         return {
           select: () => buildChain(userRow),
-          insert: () => buildChain({ error: insertError }),
+          insert,
           update,
         }
       }
@@ -75,7 +76,7 @@ function build(opts: Opts) {
       admin: { updateUserById, createUser, deleteUser },
     },
   })
-  return { updateUserById, createUser, deleteUser, update }
+  return { updateUserById, createUser, deleteUser, update, insert }
 }
 
 describe('ensureInstructorTestUser', () => {
@@ -135,8 +136,16 @@ describe('ensureInstructorTestUser', () => {
   })
 
   it('creates the auth user and users row when absent', async () => {
-    const { createUser } = build({})
+    const { createUser, insert } = build({})
     const r = await ensureInstructorTestUser()
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'new-instructor',
+        organization_id: 'org-1',
+        email: INSTRUCTOR_TEST_EMAIL,
+        role: 'instructor',
+      }),
+    )
     expect(createUser).toHaveBeenCalledWith(
       expect.objectContaining({
         email: INSTRUCTOR_TEST_EMAIL,

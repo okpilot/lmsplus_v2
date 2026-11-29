@@ -39,9 +39,12 @@ describe('redirectInstructorToInvigilation', () => {
     expect(mockRedirect).not.toHaveBeenCalled()
   })
 
-  it('does not redirect when the profile read errors', async () => {
-    mockGetCallerProfile.mockResolvedValue({ data: null, error: { message: 'boom' } })
+  it('logs the error and does not redirect when the profile read errors', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const error = { message: 'boom' }
+    mockGetCallerProfile.mockResolvedValue({ data: null, error })
     await redirectInstructorToInvigilation()
+    expect(consoleError).toHaveBeenCalledWith('[instructor-landing] profile read failed:', error)
     expect(mockRedirect).not.toHaveBeenCalled()
   })
 })

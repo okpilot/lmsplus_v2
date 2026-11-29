@@ -110,11 +110,14 @@ describe('seedSitting', () => {
     const first = fakeAdmin()
     await seedSitting({ people: [{ name: 'Ann', entries: [] }] })
     const dflt = first.inserts.find((i) => i.table === 'exam_sittings')?.rows[0]
+    expect(typeof dflt?.invigilator_id).toBe('string')
+    expect(typeof dflt?.created_by).toBe('string')
     expect(dflt?.invigilator_id).toBe(dflt?.created_by)
     const second = fakeAdmin()
     await seedSitting({ invigilatorId: 'instr-1', people: [{ name: 'Ann', entries: [] }] })
     const row = second.inserts.find((i) => i.table === 'exam_sittings')?.rows[0]
     expect(row?.invigilator_id).toBe('instr-1')
+    expect(row?.created_by).toBe(dflt?.created_by)
     expect(row?.created_by).not.toBe('instr-1')
   })
 
