@@ -24,7 +24,10 @@ import { DeclarationCheckbox } from './declaration-checkbox'
 
 export function focusCodeInput(inputRef: RefObject<HTMLInputElement | null>) {
   return (openType?: string): boolean => {
-    if (openType === 'touch') return true
+    const touch =
+      openType === 'touch' ||
+      (!openType && window.matchMedia?.('(pointer: coarse)').matches === true)
+    if (touch) return true
     inputRef.current?.focus({ preventScroll: true })
     return false
   }

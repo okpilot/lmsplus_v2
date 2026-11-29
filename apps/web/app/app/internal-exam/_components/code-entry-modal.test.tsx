@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockRouterPush, mockStartInternalExam, mockGetActivePracticeSession, mockSaveBlocking } =
   vi.hoisted(() => ({
@@ -646,6 +646,34 @@ describe('CodeEntryModal initial focus', () => {
 })
 
 describe('focusCodeInput', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('leaves the input unfocused when the open type is unknown and the pointer is coarse', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true })),
+    )
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    expect(focusCodeInput({ current: input })()).toBe(true)
+    expect(document.activeElement).not.toBe(input)
+    input.remove()
+  })
+
+  it('focuses the input when the open type is unknown and the pointer is fine', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: false })),
+    )
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    expect(focusCodeInput({ current: input })()).toBe(false)
+    expect(document.activeElement).toBe(input)
+    input.remove()
+  })
+
   it.each([['mouse'], ['']])('focuses the input on %j open', (openType) => {
     const input = document.createElement('input')
     document.body.appendChild(input)
