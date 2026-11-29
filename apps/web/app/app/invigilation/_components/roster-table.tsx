@@ -16,9 +16,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
-import { formatUtc } from '@/lib/utils/format-utc'
 import { ExamCountdownTimer } from '../../quiz/_components/exam-countdown-timer'
-import { answeredText, resultText } from '../_utils/roster-cells'
+import { answeredText, lastActivityText, resultText } from '../_utils/roster-cells'
 import type { RosterRow } from '../queries'
 
 const NO_OP = () => {}
@@ -45,6 +44,21 @@ function Result({ row }: Readonly<{ row: RosterRow }>) {
       <StatusText label={t.label} tone={t.tone} />
       <span className="tabular-nums">{t.score}</span>
     </span>
+  )
+}
+
+function RosterRowDetail({ row }: Readonly<{ row: RosterRow }>) {
+  return (
+    <TableRow>
+      <TableCell />
+      <TableCell colSpan={5} className="space-y-1 text-caption text-muted-foreground">
+        <p>Last activity (UTC): {lastActivityText(row)}</p>
+        <p className="lg:hidden">Answered: {answeredText(row)}</p>
+        <div className="lg:hidden">
+          Result: <Result row={row} />
+        </div>
+      </TableCell>
+    </TableRow>
   )
 }
 
@@ -83,27 +97,7 @@ function RosterRowView({ row }: Readonly<{ row: RosterRow }>) {
           <Result row={row} />
         </TableCell>
       </TableRow>
-      {open ? (
-        <TableRow>
-          <TableCell />
-          <TableCell colSpan={5} className="space-y-1 text-caption text-muted-foreground">
-            <p>
-              Last activity (UTC):{' '}
-              {row.lastActivity
-                ? formatUtc(
-                    row.lastActivity,
-                    { hour: '2-digit', minute: '2-digit', second: '2-digit' },
-                    { label: false },
-                  )
-                : '—'}
-            </p>
-            <p className="lg:hidden">Answered: {answeredText(row)}</p>
-            <div className="lg:hidden">
-              Result: <Result row={row} />
-            </div>
-          </TableCell>
-        </TableRow>
-      ) : null}
+      {open ? <RosterRowDetail row={row} /> : null}
     </Fragment>
   )
 }
