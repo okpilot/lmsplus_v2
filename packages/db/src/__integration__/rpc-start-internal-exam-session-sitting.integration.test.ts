@@ -33,6 +33,7 @@ const must = <T = Record<string, unknown>>(r: Res, label: string): T => {
   return r.data as T
 }
 
+const ADMITTED_AT = new Date(Date.now() - 60_000).toISOString()
 const PSQL_ARGS = ['-U', 'postgres', '-d', 'postgres', '-tAq', '-v', 'ON_ERROR_STOP=1']
 
 /** Hold a lock in a background psql session for `seconds`; resolves when it commits. */
@@ -62,6 +63,7 @@ describe('RPC: start_internal_exam_session sitting redeem gate (#1777)', () => {
   let refsB: Awaited<ReturnType<typeof seedReferenceData>>
   let adminClient: SupabaseClient
   let n = 0
+  let ADMITTED: Record<string, string> = {}
   const userIdsA: string[] = []
   const userIdsB: string[] = []
 
@@ -127,6 +129,7 @@ describe('RPC: start_internal_exam_session sitting redeem gate (#1777)', () => {
         sitting_id: sittingId,
         user_id: userId,
         subject_id: subjectId,
+        ...ADMITTED,
       })
       .select('id')
       .single()
@@ -266,6 +269,12 @@ describe('RPC: start_internal_exam_session sitting redeem gate (#1777)', () => {
     }
     const a = await mkAdmin(orgA, 'adm', userIdsA)
     adminId = a.id
+    ADMITTED = {
+      id_checked_at: ADMITTED_AT,
+      id_checked_by: adminId,
+      admitted_at: ADMITTED_AT,
+      admitted_by: adminId,
+    }
     adminBId = (await mkAdmin(orgB, 'admb', userIdsB)).id
     adminClient = await getAuthenticatedClient({ email: a.email, password: PW })
     refsA = await seedReferenceData({

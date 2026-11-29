@@ -19,4 +19,16 @@ describe('START_INTERNAL_EXAM_ERROR_MESSAGES', () => {
       'You have already passed this exam.',
     )
   })
+
+  it('tells the student their invigilator has not admitted them yet', () => {
+    expect(START_INTERNAL_EXAM_ERROR_MESSAGES.not_admitted).toBe(
+      'Your invigilator has not admitted you yet.',
+    )
+  })
+
+  it('tells the student to reload when the declaration is out of date', () => {
+    expect(START_INTERNAL_EXAM_ERROR_MESSAGES.invalid_declaration_version).toBe(
+      'This declaration is out of date. Reload the page and try again.',
+    )
+  })
 })
