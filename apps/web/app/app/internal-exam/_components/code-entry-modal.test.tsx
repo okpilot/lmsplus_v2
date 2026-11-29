@@ -56,7 +56,7 @@ vi.mock('@/components/ui/dialog', () => ({
 }))
 
 import type { AvailableInternalExam } from '../queries'
-import { CodeEntryModal } from './code-entry-modal'
+import { CodeEntryModal, focusCodeInput } from './code-entry-modal'
 
 const LEGACY_ROW: AvailableInternalExam = {
   id: 'code-legacy',
@@ -508,7 +508,7 @@ describe('CodeEntryModal', () => {
     mockStartInternalExam.mockResolvedValue({
       success: false,
       error:
-        'This code needs its own declaration. Open it from its exam in the list, read the declaration and try again.',
+        'This code needs its own declaration. Reload the page, open the code from its exam in the list and try again.',
     })
     renderModal(sittingRow('remote'))
     await typeCode()
@@ -642,5 +642,23 @@ describe('CodeEntryModal initial focus', () => {
     expect(focus.mock.instances).toContain(input)
     expect(focus).toHaveBeenCalledWith({ preventScroll: true })
     focus.mockRestore()
+  })
+})
+
+describe('focusCodeInput', () => {
+  it.each([['mouse'], ['']])('focuses the input on %j open', (openType) => {
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    expect(focusCodeInput({ current: input })(openType)).toBe(false)
+    expect(document.activeElement).toBe(input)
+    input.remove()
+  })
+
+  it('returns false and leaves the input unfocused on touch', () => {
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    expect(focusCodeInput({ current: input })('touch')).toBe(false)
+    expect(document.activeElement).not.toBe(input)
+    input.remove()
   })
 })

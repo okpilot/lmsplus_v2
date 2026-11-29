@@ -1,6 +1,6 @@
 'use client'
 
-import { type Ref, useEffect, useRef } from 'react'
+import { type Ref, type RefObject, useEffect, useRef } from 'react'
 import { BlockedStartAlert } from '@/app/app/quiz/_components/blocked-start-alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -21,6 +21,14 @@ import type { useCodeEntryStart } from '../_hooks/use-code-entry-start'
 import type { AvailableInternalExam } from '../queries'
 import { Briefing } from './briefing'
 import { DeclarationCheckbox } from './declaration-checkbox'
+
+export function focusCodeInput(inputRef: RefObject<HTMLInputElement | null>) {
+  return (openType?: string): boolean => {
+    if (openType === 'touch') return false
+    inputRef.current?.focus({ preventScroll: true })
+    return false
+  }
+}
 
 type Props = {
   open: boolean
@@ -197,10 +205,7 @@ function CodeEntryDialog({
   return (
     <Dialog open={open} onOpenChange={form.handleClose}>
       <DialogContent
-        initialFocus={() => {
-          inputRef.current?.focus({ preventScroll: true })
-          return false
-        }}
+        initialFocus={focusCodeInput(inputRef)}
         className={cn(
           isSitting &&
             'flex max-h-(--dialog-max-h) flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog-wide',
