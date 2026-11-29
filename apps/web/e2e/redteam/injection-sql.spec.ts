@@ -3,7 +3,7 @@
  *
  * Issue #108. Covers two RPCs whose user-controlled `text` parameters could,
  * if mishandled, allow string injection or length-based exhaustion:
- *  - start_internal_exam_session(p_code text)        — student-facing redeem
+ *  - start_internal_exam_session(p_code text, p_declaration_version text) — student-facing redeem
  *  - void_internal_exam_code(p_code_id uuid, p_reason text) — admin write
  *
  * For each RPC every payload is asserted to either (a) hit a documented guard

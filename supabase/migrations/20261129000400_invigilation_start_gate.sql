@@ -10,15 +10,13 @@ RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp
 AS $$
 BEGIN
   IF p_version IS NULL THEN RETURN; END IF;
-  IF char_length(p_version) NOT BETWEEN 1 AND 40
-     OR p_version IS DISTINCT FROM (CASE p_mode WHEN 'remote' THEN 'remote-v1' WHEN 'in_person' THEN 'in-person-v1' END) THEN
+  IF p_version IS DISTINCT FROM (CASE p_mode WHEN 'remote' THEN 'remote-v1' WHEN 'in_person' THEN 'in-person-v1' END) THEN
     RAISE EXCEPTION 'invalid_declaration_version';
   END IF;
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION private.check_declaration_version(text, text) FROM PUBLIC, anon, authenticated;
 
--- Columns aliased as qs.*: the caller's RETURNS TABLE exposes time_limit_seconds and started_at as bare names (PG 42702).
 CREATE OR REPLACE FUNCTION private.overdue_internal_session(p_student uuid, p_org uuid, p_subject uuid)
 RETURNS uuid LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public, pg_temp
 AS $$ SELECT qs.id FROM public.quiz_sessions qs

@@ -44,10 +44,14 @@ describe('admit backfill (#1778 3.9)', () => {
   const userIds: string[] = []
   const STARTED = new Date(Date.now() - 3_600_000).toISOString()
 
-  async function sitting(o: { state: 'open' | 'scheduled' | 'closed'; deleted?: boolean }) {
+  async function sitting(o: {
+    state: 'open' | 'scheduled' | 'closed'
+    deleted?: boolean
+    scheduledAt?: string
+  }) {
     const row: Record<string, unknown> = {
       organization_id: orgId,
-      scheduled_at: STARTED,
+      scheduled_at: o.scheduledAt ?? new Date().toISOString(),
       mode: 'remote',
       invigilator_id: adminId,
       created_by: adminId,
@@ -331,5 +335,23 @@ describe('admit backfill (#1778 3.9)', () => {
     expect(r.id_checked_by).toBe(otherAdminId)
     expect(new Date(r.admitted_at as string).getTime()).toBe(new Date(STARTED).getTime())
     expect(r.admitted_by).toBe(adminId)
+  })
+
+  it('AC23: an open sitting scheduled on a past day is not backfilled and gets no audit row', async () => {
+    const past = new Date(Date.now() - 2 * 86_400_000).toISOString()
+    const sid = await sitting({ state: 'open', scheduledAt: past })
+    const eid = await entry({ sid })
+    runBackfill()
+    expect(await row(eid)).toEqual(NULLS)
+    const audit = must<unknown[]>(
+      await admin
+        .from('audit_events')
+        .select('id')
+        .eq('organization_id', orgId)
+        .eq('event_type', 'exam_sitting.entry_admitted')
+        .eq('metadata->>entry_id', eid),
+      'audit',
+    )
+    expect(audit).toHaveLength(0)
   })
 })

@@ -10,6 +10,7 @@ WITH upd AS (
   WHERE s.id = e.sitting_id
     AND s.status = 'open'
     AND s.deleted_at IS NULL
+    AND NOT private.sitting_day_ended(s.scheduled_at)
     -- BACKFILL SCOPE
     AND e.admitted_at IS NULL
     AND e.deleted_at IS NULL
