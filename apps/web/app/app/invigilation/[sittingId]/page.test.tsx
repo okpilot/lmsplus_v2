@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockRequireStaff = vi.hoisted(() => vi.fn())
@@ -7,6 +8,8 @@ const mockGetRoster = vi.hoisted(() => vi.fn())
 const mockNotFound = vi.hoisted(() => vi.fn())
 const mockLiveRefresh = vi.hoisted(() => vi.fn())
 const mockRosterTable = vi.hoisted(() => vi.fn())
+const mockHeader = vi.hoisted(() => vi.fn())
+const mockActions = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/auth/require-staff', () => ({ requireStaff: mockRequireStaff }))
 vi.mock('next/navigation', () => ({ notFound: mockNotFound }))
@@ -24,6 +27,26 @@ vi.mock('../_components/roster-table', () => ({
   },
 }))
 
+vi.mock('@/components/ui/heading', () => ({
+  PageHeader: (p: { title: string; description?: string; actions?: ReactNode }) => {
+    mockHeader(p)
+    return (
+      <header>
+        <h1>{p.title}</h1>
+        {p.description ? <p>{p.description}</p> : null}
+        {p.actions}
+      </header>
+    )
+  },
+}))
+vi.mock('../_components/sitting-actions', () => ({
+  SittingActions: (p: unknown) => {
+    mockActions(p)
+    return <div data-testid="sitting-actions" />
+  },
+}))
+
+import { LoadFailure } from '../load-failure'
 import SittingPage from './page'
 
 const SID = '00000000-0000-4000-a000-0000000000a1'
@@ -133,5 +156,66 @@ describe('sitting shell page', () => {
   it('loads no roster for a non-uuid id', async () => {
     await expect(renderPage('not-a-uuid')).rejects.toThrow('NEXT_NOT_FOUND')
     expect(mockGetRoster).not.toHaveBeenCalled()
+  })
+})
+
+describe('sitting actions in the header', () => {
+  it('PageHeader wraps below lg and receives a SittingActions element with the sitting data', async () => {
+    await renderPage(SID)
+    const props = mockHeader.mock.calls[0]?.[0] as { className?: string }
+    expect(props.className).toContain('sm:max-lg:flex-col')
+    expect(screen.getByTestId('sitting-actions')).toBeInTheDocument()
+    expect(mockActions).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sittingId: SID,
+        status: 'open',
+        running: 3,
+        unstartedCodes: 4,
+      }),
+    )
+  })
+})
+
+describe('degraded view', () => {
+  const NOTICE = 'Live update failed. Retrying…'
+  const fail = (l: string) => new LoadFailure(`Failed to load ${l}`)
+
+  it('roster failure: notice, header and counts stay, no roster, no actions, polling on', async () => {
+    mockGetRoster.mockRejectedValue(fail('roster'))
+    mockGetSitting.mockResolvedValue({ ...SITTING, status: 'closed', running: 0 })
+    await renderPage(SID)
+    expect(screen.getByRole('status')).toHaveTextContent(NOTICE)
+    expect(screen.getByText('20 Nov 2026, 09:30 UTC')).toBeInTheDocument()
+    expect(screen.getByText('Candidates')).toBeInTheDocument()
+    expect(screen.queryByTestId('roster-table')).not.toBeInTheDocument()
+    expect(mockActions).not.toHaveBeenCalled()
+    expect(mockLiveRefresh).toHaveBeenCalledWith({ enabled: true })
+  })
+
+  it('sitting failure: title Sitting without description, no counts, roster shown', async () => {
+    mockGetSitting.mockRejectedValue(fail('sitting'))
+    await renderPage(SID)
+    const props = mockHeader.mock.calls[0]?.[0] as { title: string; description?: string }
+    expect(props.title).toBe('Sitting')
+    expect(props.description).toBeUndefined()
+    expect(screen.getByRole('status')).toHaveTextContent(NOTICE)
+    expect(screen.queryByText('Candidates')).not.toBeInTheDocument()
+    expect(screen.getByTestId('roster-table')).toBeInTheDocument()
+    expect(mockActions).not.toHaveBeenCalled()
+    expect(mockLiveRefresh).toHaveBeenCalledWith({ enabled: true })
+  })
+
+  it('both fail: notice only', async () => {
+    mockGetSitting.mockRejectedValue(fail('sitting'))
+    mockGetRoster.mockRejectedValue(fail('roster'))
+    await renderPage(SID)
+    expect(screen.getByRole('status')).toHaveTextContent(NOTICE)
+    expect(screen.queryByTestId('roster-table')).not.toBeInTheDocument()
+    expect(mockLiveRefresh).toHaveBeenCalledWith({ enabled: true })
+  })
+
+  it('healthy view has no status element', async () => {
+    await renderPage(SID)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 })

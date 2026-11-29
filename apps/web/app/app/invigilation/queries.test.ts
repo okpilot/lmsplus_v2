@@ -8,6 +8,7 @@ const mockRedirect = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/auth/require-staff', () => ({ requireStaff: mockRequireStaff }))
 vi.mock('next/navigation', () => ({ notFound: mockNotFound, redirect: mockRedirect }))
 
+import { LoadFailure } from './load-failure'
 import { getRoster, getSitting, listMySittings } from './queries'
 
 const SID = '00000000-0000-4000-a000-0000000000a1'
@@ -398,5 +399,44 @@ describe('getRoster', () => {
     for (const key of ['code', 'question_id', 'questionId', 'answer', 'email']) {
       expect(row).not.toHaveProperty(key)
     }
+  })
+})
+
+describe('getSitting notDue mapping', () => {
+  it.each([true, false])(
+    'maps not_due %s to notDue and keeps status/running/unstartedCodes',
+    async (notDue) => {
+      mockRpc.mockResolvedValue({ data: [{ ...DETAIL, not_due: notDue }], error: null })
+      expect(await getSitting(SID)).toMatchObject({
+        status: 'scheduled',
+        running: 3,
+        unstartedCodes: 2,
+        notDue,
+      })
+    },
+  )
+})
+
+describe('LoadFailure on non-token read errors', () => {
+  it.each([
+    ['sitting', () => getSitting(SID)],
+    ['roster', () => getRoster(SID)],
+    ['sittings', () => listMySittings('today', 1)],
+  ] as const)(
+    '%s rejects with LoadFailure, message unchanged, one console.error',
+    async (label, call) => {
+      mockRpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
+      const err = await call().catch((e: unknown) => e)
+      expect(err).toBeInstanceOf(LoadFailure)
+      expect((err as Error).message).toBe(`Failed to load ${label}`)
+      expect(console.error).toHaveBeenCalledTimes(1)
+      expect(console.error).toHaveBeenCalledWith(`[invigilation] ${label}:`, 'boom')
+    },
+  )
+
+  it('token errors are not LoadFailure', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'sitting_not_found' } })
+    const err = await getSitting(SID).catch((e: unknown) => e)
+    expect(err).not.toBeInstanceOf(LoadFailure)
   })
 })
