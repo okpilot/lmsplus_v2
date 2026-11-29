@@ -62,6 +62,7 @@ describe('quiz_sessions.extra_seconds and private.session_deadline (#1778 3.12a)
 
   it('AC3: CHECK rejects extra_seconds > 0 on mock_exam and vfr_rt_exam', async () => {
     for (const mode of ['mock_exam', 'vfr_rt_exam'] as const) {
+      await clearActiveSessions({ admin: f.admin, orgId: f.orgId })
       const id = await insertSession({ f, mode, questionIds: [mc(0)], timeLimitSeconds: T })
       const { error } = await setExtra(id, 1)
       expect(error?.code, mode).toBe('23514')
@@ -203,6 +204,7 @@ describe('quiz_sessions.extra_seconds and private.session_deadline (#1778 3.12a)
       expect(refused.error?.message).toContain('session_taken_over')
       expect((await sessionRow(f, inside)).ended_at).toBeNull()
 
+      await clearActiveSessions({ admin: f.admin, orgId: f.orgId })
       const past = await newInternal()
       await setExtra(past, 600)
       await claimSession(f, past, DEVICE)
