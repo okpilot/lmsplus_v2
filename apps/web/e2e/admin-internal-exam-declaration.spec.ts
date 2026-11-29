@@ -91,6 +91,37 @@ test.describe('internal exam declaration', () => {
     })
   }
 
+  test('reload closes the dialog and discards the ticked declaration', async ({ browser }) => {
+    const { code } = await seedSittingFor({
+      studentEmail: INTERNAL_EXAM_STUDENT_EMAIL,
+      subjectFragment: SUBJECT,
+      mode: 'remote',
+    })
+    if (code === null) throw new Error('seed returned no code')
+    const page = await openDialog(browser, 1280, 900)
+    await page.getByTestId('code-input').fill(code)
+    await page.getByRole('checkbox', { name: CHECKBOX_NAME }).click()
+    await page.reload()
+    await expect(page.getByTestId('code-entry-form')).toHaveCount(0)
+    await expect(page.getByTestId('start-button').first()).toBeVisible()
+    await page.getByTestId('start-button').first().click()
+    await expect(page.getByTestId('code-entry-form')).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: CHECKBOX_NAME })).not.toBeChecked()
+    const start = page.getByRole('button', { name: 'Start exam' })
+    await expect(start).toBeDisabled()
+    await page.getByTestId('code-input').fill(code)
+    await page.getByRole('checkbox', { name: CHECKBOX_NAME }).click()
+    await start.click()
+    await expect(page).toHaveURL(SESSION_ID_URL)
+    const { data, error } = await getAdminClient()
+      .from('quiz_sessions')
+      .select('declaration_version')
+      .eq('id', sessionIdFromUrl(page.url()))
+      .single()
+    expect(error).toBeNull()
+    expect(data?.declaration_version).toBe('remote-v1')
+  })
+
   test('briefing shows the values of the enabled exam_configs row', async ({ browser }) => {
     const { examConfig } = await seedSittingFor({
       studentEmail: INTERNAL_EXAM_STUDENT_EMAIL,

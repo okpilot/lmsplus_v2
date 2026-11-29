@@ -87,6 +87,15 @@ describe('AvailableTab', () => {
     expect(modal.getAttribute('data-row-subject')).toBe('Air Law')
   })
 
+  it('passes the current row to the modal after the rows update', async () => {
+    const { rerender } = render(<AvailableTab rows={[ROW]} />)
+    await userEvent.click(screen.getByTestId('start-button'))
+    rerender(<AvailableTab rows={[{ ...ROW, subjectName: 'Updated Law' }]} />)
+    expect(screen.getByTestId('code-entry-modal').getAttribute('data-row-subject')).toBe(
+      'Updated Law',
+    )
+  })
+
   describe('onDialogOpenChange', () => {
     it('reports false when the rows empty while the dialog is open', async () => {
       const onChange = vi.fn()

@@ -16,6 +16,7 @@ export function AvailableTab({ rows, onDialogOpenChange }: Readonly<Props>) {
   const [selected, setSelected] = useState<AvailableInternalExam | null>(null)
 
   const modalRendered = selected !== null && rows.some((r) => r.id === selected.id)
+  const currentRow = selected ? rows.find((r) => r.id === selected.id) : undefined
   const selectedGone = selected !== null && !modalRendered
   useEffect(() => {
     if (selectedGone) setSelected(null)
@@ -44,13 +45,13 @@ export function AvailableTab({ rows, onDialogOpenChange }: Readonly<Props>) {
           <AvailableRow key={row.id} row={row} onStart={setSelected} />
         ))}
       </CardList>
-      {modalRendered && selected && (
+      {modalRendered && currentRow && (
         <CodeEntryModal
           open
           onOpenChange={(next) => {
             if (!next) setSelected(null)
           }}
-          row={selected}
+          row={currentRow}
         />
       )}
     </div>

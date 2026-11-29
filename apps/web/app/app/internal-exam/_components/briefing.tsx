@@ -14,7 +14,9 @@ function Field({ label, value }: Readonly<{ label: string; value: string }>) {
 
 function formatTimeLimit(seconds: number): string {
   if (seconds < 60) return `${seconds} ${seconds === 1 ? 'second' : 'seconds'}`
-  const minutes = Math.round(seconds / 60)
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  if (rest !== 0) return `${minutes} min ${rest} s`
   return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
 }
 

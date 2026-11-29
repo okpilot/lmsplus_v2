@@ -44,7 +44,7 @@ describe('Briefing', () => {
     expect(screen.getByText('Calculator')).toBeInTheDocument()
   })
 
-  it('rounds the time limit to whole minutes', () => {
+  it('shows whole minutes when the limit divides evenly', () => {
     render(
       <Briefing
         row={row({ briefing: { totalQuestions: 5, timeLimitSeconds: 5400, passMark: 50 } })}
@@ -55,7 +55,9 @@ describe('Briefing', () => {
 
   it.each([
     [60, '1 minute'],
-    [90, '2 minutes'],
+    [90, '1 min 30 s'],
+    [150, '2 min 30 s'],
+    [1800, '30 minutes'],
     [45, '45 seconds'],
     [1, '1 second'],
   ])('formats a %i second time limit as %s', (timeLimitSeconds, text) => {
