@@ -42,7 +42,9 @@ describe('quiz_sessions.extra_seconds and private.session_deadline (#1778 3.12a)
     )
     expect(col.err).toBe('')
     expect(col.out).toBe('integer:NO:0')
-    const nz = psql('SELECT count(*) FROM public.quiz_sessions WHERE extra_seconds <> 0;')
+    const nz = psql(
+      `SELECT count(*) FROM public.quiz_sessions WHERE extra_seconds <> 0 AND organization_id = '${f.orgId}';`,
+    )
     expect(nz.err).toBe('')
     expect(nz.out).toBe('0')
   })

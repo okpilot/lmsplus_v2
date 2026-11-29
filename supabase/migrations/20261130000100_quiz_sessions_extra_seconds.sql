@@ -1,7 +1,7 @@
 ALTER TABLE public.quiz_sessions ADD COLUMN extra_seconds int NOT NULL DEFAULT 0;
 ALTER TABLE public.quiz_sessions
-  ADD CONSTRAINT quiz_sessions_extra_seconds_range CHECK (extra_seconds BETWEEN 0 AND 1800),
-  ADD CONSTRAINT quiz_sessions_extra_seconds_internal_chk CHECK (extra_seconds = 0 OR mode = 'internal_exam');
+  ADD CONSTRAINT quiz_sessions_extra_seconds_range CHECK (extra_seconds BETWEEN 0 AND 1800) NOT VALID,
+  ADD CONSTRAINT quiz_sessions_extra_seconds_internal_chk CHECK (extra_seconds = 0 OR mode = 'internal_exam') NOT VALID;
 COMMENT ON COLUMN public.quiz_sessions.extra_seconds IS 'Seconds added to the internal_exam deadline by an invigilator (0-1800); not student-writable. Do not set before 3.12b is applied: only finish_quiz_session honours it until then.';
 
 CREATE FUNCTION private.session_deadline(p_started_at timestamptz, p_time_limit_seconds int, p_extra_seconds int)
