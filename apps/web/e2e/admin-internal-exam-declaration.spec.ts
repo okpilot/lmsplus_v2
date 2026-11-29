@@ -34,9 +34,20 @@ function expectedTimeLimit(seconds: number): string {
 }
 
 async function resetAll(): Promise<void> {
-  await cleanupInternalExamStudentActiveSessions(await signInAsAdmin())
-  await resetStudentQuizSessions(INTERNAL_EXAM_STUDENT_EMAIL)
-  await cleanupE2eExamSittings()
+  const errors: string[] = []
+  const steps = [
+    async () => cleanupInternalExamStudentActiveSessions(await signInAsAdmin()),
+    () => resetStudentQuizSessions(INTERNAL_EXAM_STUDENT_EMAIL),
+    () => cleanupE2eExamSittings(),
+  ]
+  for (const step of steps) {
+    try {
+      await step()
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+  }
+  if (errors.length > 0) throw new Error(errors.join('; '))
 }
 
 const openContexts: BrowserContext[] = []
@@ -60,8 +71,19 @@ test.beforeEach(async () => {
 })
 
 test.afterEach(async () => {
-  await Promise.all(openContexts.splice(0).map((context) => context.close()))
-  await resetAll()
+  const errors: string[] = []
+  const closed = await Promise.allSettled(openContexts.splice(0).map((context) => context.close()))
+  for (const r of closed) {
+    if (r.status === 'rejected') {
+      errors.push(r.reason instanceof Error ? r.reason.message : String(r.reason))
+    }
+  }
+  try {
+    await resetAll()
+  } catch (e) {
+    errors.push(e instanceof Error ? e.message : String(e))
+  }
+  if (errors.length > 0) throw new Error(errors.join('; '))
 })
 
 test.describe('internal exam declaration', () => {

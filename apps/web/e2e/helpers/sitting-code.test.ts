@@ -548,6 +548,7 @@ function fakeAdminRec(queues: Record<string, Resp[]>) {
   const inserts: Write[] = []
   const updates: Write[] = []
   const eqs: string[] = []
+  const selects: string[] = []
   const take = (table: string): Resp => {
     const q = queues[table]
     if (!q || q.length === 0) throw new Error(`fakeAdminRec: no queued response for ${table}`)
@@ -555,8 +556,12 @@ function fakeAdminRec(queues: Record<string, Resp[]>) {
   }
   const builder = (table: string) => {
     const api: Record<string, unknown> = {}
-    for (const m of ['is', 'order', 'limit', 'like', 'ilike', 'neq', 'in', 'select']) {
+    for (const m of ['is', 'order', 'limit', 'like', 'ilike', 'neq', 'in']) {
       api[m] = () => api
+    }
+    api.select = (cols?: string) => {
+      selects.push(`${table}:${cols ?? ''}`)
+      return api
     }
     api.eq = (col: string, val: unknown) => {
       eqs.push(`${table}:${col}=${String(val)}`)
@@ -577,7 +582,7 @@ function fakeAdminRec(queues: Record<string, Resp[]>) {
     return api
   }
   mockGetAdminClient.mockReturnValue({ from: builder })
-  return { inserts, updates, eqs }
+  return { inserts, updates, eqs, selects }
 }
 
 const SEED_QUEUES = (): Record<string, Resp[]> => ({
@@ -652,7 +657,7 @@ describe('seedSittingFor mode and return shape', () => {
   })
 
   it('returns code, sittingId, studentName, entryId, subjectId, orgId and the examConfig row', async () => {
-    fakeAdminRec(queues())
+    const rec = fakeAdminRec(queues())
     const res = await seedSittingFor(SEED_INPUT)
     expect(res).toMatchObject({
       code: expect.stringMatching(/^[A-Z0-9]{8}$/),
@@ -662,6 +667,11 @@ describe('seedSittingFor mode and return shape', () => {
       subjectId: 'subj-1',
       orgId: 'org-1',
     })
+    const cfgSelect = rec.selects.find((x) => x.startsWith('exam_configs:'))
+    expect(cfgSelect).toBeDefined()
+    for (const col of ['total_questions', 'time_limit_seconds', 'pass_mark']) {
+      expect(cfgSelect).toContain(col)
+    }
     expect(res).toHaveProperty('examConfig')
     expect(JSON.stringify((res as { examConfig: unknown }).examConfig)).toEqual(
       expect.stringContaining('3600'),

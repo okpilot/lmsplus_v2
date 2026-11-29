@@ -140,14 +140,17 @@ function ModalBody({
   )
 }
 
-function CodeEntryDialog({
-  open,
-  onOpenChange,
+function CodeEntryForm({
   row,
-}: Readonly<Props & { row: AvailableInternalExam }>) {
-  const form = useCodeEntryForm(row, onOpenChange)
-  const isSitting = row.sitting !== null
-  const inputRef = useRef<HTMLInputElement>(null)
+  form,
+  inputRef,
+  isSitting,
+}: Readonly<{
+  row: AvailableInternalExam
+  form: ReturnType<typeof useCodeEntryForm>
+  inputRef: Ref<HTMLInputElement>
+  isSitting: boolean
+}>) {
   const field = (
     <CodeField
       code={form.code}
@@ -158,7 +161,39 @@ function CodeEntryDialog({
       inputRef={inputRef}
     />
   )
+  return (
+    <form
+      onSubmit={form.handleSubmit}
+      className={cn(isSitting ? 'flex min-h-0 flex-1 flex-col' : 'space-y-stack')}
+      data-testid="code-entry-form"
+      noValidate
+    >
+      <ModalBody
+        row={row}
+        mode={form.mode}
+        accepted={form.accepted}
+        onAcceptedChange={form.handleAcceptedChange}
+        pending={form.isPending}
+        field={field}
+      />
+      <ModalFooter
+        sitting={isSitting}
+        pending={form.isPending}
+        canStart={form.canStart}
+        onCancel={() => form.handleClose(false)}
+      />
+    </form>
+  )
+}
 
+function CodeEntryDialog({
+  open,
+  onOpenChange,
+  row,
+}: Readonly<Props & { row: AvailableInternalExam }>) {
+  const form = useCodeEntryForm(row, onOpenChange)
+  const isSitting = row.sitting !== null
+  const inputRef = useRef<HTMLInputElement>(null)
   return (
     <Dialog open={open} onOpenChange={form.handleClose}>
       <DialogContent
@@ -172,27 +207,7 @@ function CodeEntryDialog({
         )}
       >
         <ModalHeader row={row} sitting={isSitting} />
-        <form
-          onSubmit={form.handleSubmit}
-          className={cn(isSitting ? 'flex min-h-0 flex-1 flex-col' : 'space-y-stack')}
-          data-testid="code-entry-form"
-          noValidate
-        >
-          <ModalBody
-            row={row}
-            mode={form.mode}
-            accepted={form.accepted}
-            onAcceptedChange={form.handleAcceptedChange}
-            pending={form.isPending}
-            field={field}
-          />
-          <ModalFooter
-            sitting={isSitting}
-            pending={form.isPending}
-            canStart={form.canStart}
-            onCancel={() => form.handleClose(false)}
-          />
-        </form>
+        <CodeEntryForm row={row} form={form} inputRef={inputRef} isSitting={isSitting} />
       </DialogContent>
     </Dialog>
   )
