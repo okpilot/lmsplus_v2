@@ -14,11 +14,12 @@ vi.mock('../../quiz/_components/exam-countdown-timer', () => ({
   ),
 }))
 
+import type { RosterRow } from '../queries'
 import { RosterTable } from './roster-table'
 
 const STARTED = Date.parse('2026-11-20T09:30:00Z')
 
-function row(over: Record<string, unknown> = {}) {
+function row(over: Partial<RosterRow> = {}): RosterRow {
   return {
     entryId: 'e-1',
     name: 'Bea Candidate',
@@ -36,10 +37,8 @@ function row(over: Record<string, unknown> = {}) {
   }
 }
 
-type Rows = any
-
-function renderTable(rows: Record<string, unknown>[], totalCount = rows.length) {
-  return render(<RosterTable rows={rows as Rows} totalCount={totalCount} />)
+function renderTable(rows: RosterRow[], totalCount = rows.length) {
+  return render(<RosterTable rows={rows} totalCount={totalCount} />)
 }
 
 function rowOf(name: string): HTMLTableRowElement {
@@ -105,7 +104,7 @@ describe('RosterTable rows', () => {
     expect(cell.querySelector('svg.text-danger')).not.toBeNull()
   })
 
-  it.each(['running', 'voided_attempt', 'ready', 'finished'])(
+  it.each<RosterRow['status']>(['running', 'voided_attempt', 'ready', 'finished'])(
     'shows an em dash in Result for %s without a graded outcome',
     (status) => {
       renderTable([row({ status, passed: null })])
@@ -158,7 +157,7 @@ describe('RosterTable expand', () => {
   it('keeps a row expanded across a re-render with new row objects of the same entryId', () => {
     const { rerender } = renderTable([RUNNING])
     fireEvent.click(within(rowOf('Run Candidate')).getByRole('button'))
-    rerender(<RosterTable rows={[{ ...RUNNING, answeredCount: 20 }] as Rows} totalCount={1} />)
+    rerender(<RosterTable rows={[{ ...RUNNING, answeredCount: 20 }]} totalCount={1} />)
     expect(within(rowOf('Run Candidate')).getByRole('button')).toHaveAttribute(
       'aria-expanded',
       'true',
@@ -214,7 +213,7 @@ describe('RosterTable markup', () => {
         questionId: 'q-secret-id',
         answer: 'ans-secret',
         email: 'x@leak.test',
-      }),
+      } as unknown as Partial<RosterRow>),
     ])
     for (const junk of ['987654', 'q-secret-id', 'ans-secret', 'x@leak.test']) {
       expect(container.innerHTML).not.toContain(junk)

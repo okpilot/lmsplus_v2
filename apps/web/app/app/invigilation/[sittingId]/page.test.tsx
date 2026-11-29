@@ -34,7 +34,6 @@ const SITTING = {
   status: 'open',
   mode: 'in_person',
   invigilatorName: 'Ann Instructor',
-  permittedMaterials: 'Plotter and E6B only',
   candidates: 11,
   unstartedCodes: 4,
   running: 3,
@@ -94,17 +93,6 @@ describe('sitting shell page', () => {
   ])('breadcrumb for %j goes to %s', async (sp, href) => {
     await renderPage(SID, sp)
     expect(screen.getByRole('link', { name: 'Exam invigilation' })).toHaveAttribute('href', href)
-  })
-
-  it('renders the permitted materials when present', async () => {
-    await renderPage(SID)
-    expect(screen.getByText(/Plotter and E6B only/)).toBeInTheDocument()
-  })
-
-  it.each([null, ''])('omits the permitted materials line when it is %j', async (value) => {
-    mockGetSitting.mockResolvedValue({ ...SITTING, permittedMaterials: value })
-    await renderPage(SID)
-    expect(screen.queryByText(/permitted materials/i)).not.toBeInTheDocument()
   })
 
   it('renders the four counts', async () => {

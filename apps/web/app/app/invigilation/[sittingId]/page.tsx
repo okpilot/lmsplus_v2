@@ -9,7 +9,7 @@ import { backHref } from '../list-query'
 import { getRoster, getSitting } from '../queries'
 import { parseSittingId } from './parse-sitting-id'
 import { shouldPoll } from './should-poll'
-import { permittedMaterialsText, sittingDescription } from './sitting-header'
+import { sittingDescription } from './sitting-header'
 
 type PageProps = {
   params: Promise<{ sittingId: string }>
@@ -20,7 +20,6 @@ export default async function SittingPage({ params, searchParams }: Readonly<Pag
   await requireStaff()
   const sittingId = parseSittingId((await params).sittingId)
   const [s, roster] = await Promise.all([getSitting(sittingId), getRoster(sittingId)])
-  const materials = permittedMaterialsText(s)
   return (
     <main className="space-y-section">
       <nav className="text-caption text-muted-foreground">
@@ -31,7 +30,6 @@ export default async function SittingPage({ params, searchParams }: Readonly<Pag
         <span className="text-foreground">Sitting</span>
       </nav>
       <PageHeader title={formatTitleDate(s.scheduledAt)} description={sittingDescription(s)} />
-      {materials ? <p className="text-body text-muted-foreground">{materials}</p> : null}
       <SittingCounts
         candidates={s.candidates}
         unstartedCodes={s.unstartedCodes}

@@ -257,7 +257,6 @@ describe('getSitting', () => {
       status: 'scheduled',
       mode: 'remote',
       invigilatorName: 'Ann Instructor',
-      permittedMaterials: 'Plotter, E6B',
       candidates: 5,
       unstartedCodes: 2,
       running: 3,

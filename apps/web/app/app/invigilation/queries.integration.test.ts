@@ -202,7 +202,6 @@ describe('invigilation staff reads (app-layer integration)', () => {
         status: 'scheduled',
         mode: 'remote',
         invigilatorName: `Ivy Invigilator ${suffix}`,
-        permittedMaterials: `int-inv-${suffix}`,
         candidates: 0,
         unstartedCodes: 0,
         running: 0,

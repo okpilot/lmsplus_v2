@@ -24,7 +24,7 @@ export type SittingListRow = SittingCountsData & {
   invigilatorName: string
 }
 
-export type SittingDetail = SittingListRow & { permittedMaterials: string | null }
+export type SittingDetail = SittingListRow
 
 type Supabase = Awaited<ReturnType<typeof requireStaff>>['supabase']
 
@@ -110,7 +110,6 @@ export async function getSitting(id: string): Promise<SittingDetail> {
     status: toStatus(r.status),
     mode: toMode(r.mode),
     invigilatorName: r.invigilator_name,
-    permittedMaterials: r.permitted_materials,
     candidates: r.candidates,
     unstartedCodes: r.unstarted_codes,
     running: r.running,

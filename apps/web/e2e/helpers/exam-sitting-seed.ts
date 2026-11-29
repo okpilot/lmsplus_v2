@@ -158,7 +158,6 @@ async function seedCode(
     entryId: string
     userId: string
     subjectId: string
-    subjects: Subject[]
   },
   state: SeedEntryState,
 ): Promise<void> {

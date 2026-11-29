@@ -50,6 +50,26 @@ describe('SittingError', () => {
       expect(retry).toHaveBeenCalledTimes(1)
     })
 
+    it('stops after 3 automatic retries', () => {
+      const retry = vi.fn()
+      render(<SittingError error={boom} retry={retry} />)
+      vi.advanceTimersByTime(POLL_MS * 10)
+      expect(retry).toHaveBeenCalledTimes(3)
+    })
+
+    it('keeps the cap across a new error prop and resets on manual retry', () => {
+      const retry = vi.fn()
+      const { rerender } = render(<SittingError error={boom} retry={retry} />)
+      vi.advanceTimersByTime(POLL_MS * 5)
+      rerender(<SittingError error={new Error('again')} retry={retry} />)
+      vi.advanceTimersByTime(POLL_MS * 5)
+      expect(retry).toHaveBeenCalledTimes(3)
+      fireEvent.click(screen.getByRole('button', { name: /try again/i }))
+      expect(retry).toHaveBeenCalledTimes(4)
+      vi.advanceTimersByTime(POLL_MS * 10)
+      expect(retry).toHaveBeenCalledTimes(7)
+    })
+
     it('skips retry while the tab is hidden', () => {
       vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
       const retry = vi.fn()

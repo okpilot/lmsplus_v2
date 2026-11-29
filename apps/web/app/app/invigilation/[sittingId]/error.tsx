@@ -1,10 +1,12 @@
 'use client'
 
-import { useEffect, useEffectEvent } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import { ErrorScreen } from '@/app/_components/error-screen'
 import { useBoundaryError } from '@/app/_hooks/use-boundary-error'
 import { Button } from '@/components/ui/button'
 import { POLL_MS } from '../_components/live-refresh'
+
+export const MAX_AUTO_RETRIES = 3
 
 export default function SittingError({
   error,
@@ -15,9 +17,18 @@ export default function SittingError({
 }>) {
   useBoundaryError(error)
 
+  const autoRetries = useRef(0)
+
   const tick = useEffectEvent(() => {
-    if (!document.hidden) retry()
+    if (document.hidden || autoRetries.current >= MAX_AUTO_RETRIES) return
+    autoRetries.current += 1
+    retry()
   })
+
+  const manualRetry = () => {
+    autoRetries.current = 0
+    retry()
+  }
 
   useEffect(() => {
     const id = setInterval(() => tick(), POLL_MS)
@@ -27,7 +38,7 @@ export default function SittingError({
   return (
     <ErrorScreen
       action={
-        <Button type="button" onClick={() => retry()}>
+        <Button type="button" onClick={manualRetry}>
           Try again
         </Button>
       }
