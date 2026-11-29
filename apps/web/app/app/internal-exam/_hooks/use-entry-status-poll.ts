@@ -16,8 +16,35 @@ const ResponseSchema = z.array(
 
 type Live = { rows: AvailableInternalExam[]; map: Map<string, LiveEntryStatus> }
 
+function isUtcToday(iso: string): boolean {
+  const t = new Date(iso)
+  if (Number.isNaN(t.getTime())) return true
+  return t.toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10)
+}
+
+function rowNeedsPolling(r: AvailableInternalExam): boolean {
+  if (r.sitting === null) return false
+  if (r.sitting.status === 'open') return !r.admitted
+  return isUtcToday(r.sitting.scheduledAt)
+}
+
 function needsPolling(rows: AvailableInternalExam[]): boolean {
-  return rows.some((r) => r.sitting !== null && !(r.sitting.status === 'open' && r.admitted))
+  return rows.some(rowNeedsPolling)
+}
+
+type PollResult = { kind: 'unauthorized' } | { kind: 'ok'; map: Map<string, LiveEntryStatus> }
+
+async function fetchEntryStatus(signal: AbortSignal): Promise<PollResult | null> {
+  const res = await fetch(ENTRY_STATUS_URL, {
+    signal,
+    cache: 'no-store',
+    credentials: 'same-origin',
+  })
+  if (res.status === 401 || res.status === 403) return { kind: 'unauthorized' }
+  if (!res.ok) return null
+  const parsed = ResponseSchema.safeParse(await res.json())
+  if (!parsed.success) return null
+  return { kind: 'ok', map: new Map(parsed.data.map((e) => [e.id, e] as const)) }
 }
 
 /** One 10 s poll of the student's own entry status while any sitting row is not startable. */
@@ -35,23 +62,15 @@ export function useEntryStatusPoll(rows: AvailableInternalExam[]): AvailableInte
     const controller = new AbortController()
     controllerRef.current = controller
     try {
-      const res = await fetch(ENTRY_STATUS_URL, {
-        signal: controller.signal,
-        cache: 'no-store',
-        credentials: 'same-origin',
-      })
-      if (res.status === 401 || res.status === 403) {
+      const result = await fetchEntryStatus(controller.signal)
+      if (result?.kind === 'unauthorized') {
         if (!reloaded.current) {
           reloaded.current = true
           window.location.reload()
         }
-        return
+      } else if (result) {
+        setLive({ rows, map: result.map })
       }
-      if (!res.ok) return
-      const parsed = ResponseSchema.safeParse(await res.json())
-      if (!parsed.success) return
-      const map = new Map(parsed.data.map((e) => [e.id, e] as const))
-      setLive({ rows, map })
     } catch {
       // Network and abort errors: the next tick retries.
     } finally {

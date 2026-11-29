@@ -22,7 +22,7 @@ const URL = '/api/internal-exam/entry-status'
 
 function row(
   id: string,
-  sitting: { status: string; admitted: boolean } | null,
+  sitting: { status: string; admitted: boolean; scheduledAt?: string } | null,
 ): AvailableInternalExam {
   return {
     id,
@@ -34,7 +34,7 @@ function row(
     admitted: sitting?.admitted ?? true,
     sitting: sitting && {
       id: `sit-${id}`,
-      scheduledAt: '2026-11-29T09:00:00.000Z',
+      scheduledAt: sitting.scheduledAt ?? new Date().toISOString(),
       mode: 'remote',
       status: sitting.status,
     },
@@ -239,6 +239,21 @@ describe('useEntryStatusPoll', () => {
     renderHook(() => useEntryStatusPoll(rows))
     await tick()
     await tick(MS * 3)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not poll a scheduled row whose sitting is on another UTC day', async () => {
+    const tomorrow = new Date(Date.now() + 36 * 3_600_000).toISOString()
+    const rows = [row(ID_A, { status: 'scheduled', admitted: false, scheduledAt: tomorrow })]
+    renderHook(() => useEntryStatusPoll(rows))
+    await tick(MS * 3)
+    expect(mockFetch).not.toHaveBeenCalled()
+  })
+
+  it('polls a scheduled row whose sitting is today (UTC)', async () => {
+    const rows = [row(ID_A, { status: 'scheduled', admitted: false })]
+    renderHook(() => useEntryStatusPoll(rows))
+    await tick()
     expect(mockFetch).toHaveBeenCalledTimes(1)
   })
 })

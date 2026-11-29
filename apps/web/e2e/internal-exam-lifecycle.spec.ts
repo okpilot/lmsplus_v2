@@ -25,7 +25,7 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { signInAsAdmin } from './helpers/admin-supabase'
 import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
-import { seedSittingFor } from './helpers/sitting-code'
+import { admitSittingEntries, seedSittingFor } from './helpers/sitting-code'
 import {
   cleanupInternalExamStudentActiveSessions,
   getAdminClient,
@@ -234,6 +234,7 @@ test.describe('internal exam — lifecycle', () => {
       studentEmail: INTERNAL_EXAM_STUDENT_EMAIL,
       subjectFragment: SUBJECT_LABEL_FRAGMENT,
       status: 'scheduled',
+      admitted: false,
     })
     const { context, page } = await openStudentContext(browser)
     try {
@@ -265,6 +266,7 @@ test.describe('internal exam — lifecycle', () => {
         .select('id')
       if (error) throw new Error(`open sitting: ${error.message}`)
       if (data?.length !== 1) throw new Error('open sitting: expected exactly one row')
+      await admitSittingEntries(sittingId)
       await page.reload()
       await expect(row().getByText('Works while the sitting is open.')).toBeVisible()
       await expect(row().getByTestId('start-button')).toBeEnabled()

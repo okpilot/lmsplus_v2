@@ -49,7 +49,11 @@ test.describe('waiting for admission', () => {
     try {
       const page = await studentContext.newPage()
       await page.goto('/app/internal-exam')
+      await expect(page).toHaveURL(/\/app\/internal-exam$/)
       const row = page.getByTestId('available-list').getByRole('listitem').first()
+      await expect(row.getByText(WAITING)).toBeVisible()
+      await expect(row.getByTestId('start-button')).toBeDisabled()
+      await page.reload()
       await expect(row.getByText(WAITING)).toBeVisible()
       await expect(row.getByTestId('start-button')).toBeDisabled()
       await page.evaluate(() => {
@@ -57,6 +61,7 @@ test.describe('waiting for admission', () => {
       })
 
       await instructorPage.goto(`/app/invigilation/${sittingId}`)
+      await expect(instructorPage).toHaveURL(new RegExp(`/app/invigilation/${sittingId}$`))
       const rosterRow = instructorPage.locator('tbody tr').filter({ hasText: studentName })
       await rosterRow.getByRole('button', { name: ADMIT }).click()
       await expect(rosterRow).toContainText('Admitted')

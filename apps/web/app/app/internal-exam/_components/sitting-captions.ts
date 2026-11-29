@@ -36,7 +36,7 @@ export function formatRelative(iso: string, now: Date = new Date()): string {
 
 /**
  * `scheduled` and `open` are the only statuses reachable here: `list_my_active_internal_exam_codes`
- * (mig 20261117001250) needs a live `exam_sittings` row and `voided_at IS NULL`, and close and
+ * (mig 20261129000300) needs a live `exam_sittings` row and `voided_at IS NULL`, and close and
  * cancel both void every unused code first (`private.void_unused_sitting_codes`). Anything else
  * takes the fallback rather than naming a state this path cannot produce.
  */
