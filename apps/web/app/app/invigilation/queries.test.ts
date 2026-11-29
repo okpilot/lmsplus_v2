@@ -391,6 +391,8 @@ describe('getRoster', () => {
           ...ROSTER_ROW,
           admitted_at: '2026-11-20T09:35:00Z',
           id_checked_at: '2026-11-20T09:35:00Z',
+          id_checked_by: 'staff-checker',
+          admitted_by: 'staff-admitter',
         },
         { ...without, entry_id: 'e-2' },
       ],

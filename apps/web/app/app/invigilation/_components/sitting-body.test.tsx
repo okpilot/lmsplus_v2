@@ -74,10 +74,10 @@ describe('SittingBody', () => {
   })
 
   it('passes admit null when degraded', () => {
-    render(
-      <SittingBody view={{ degraded: true, sitting: detail('open'), roster: null, poll: true }} />,
-    )
-    expect(mockRosterProps).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'open' }))
+    render(<SittingBody view={{ degraded: true, sitting: detail('open'), roster, poll: true }} />)
+    expect(screen.getByText('roster-7')).toBeInTheDocument()
+    expect(mockRosterProps).toHaveBeenCalledWith(null)
+    expect(mockRosterProps).not.toHaveBeenCalledWith({ status: 'open', mode: 'remote' })
   })
 
   it('passes poll to LiveRefresh', () => {
