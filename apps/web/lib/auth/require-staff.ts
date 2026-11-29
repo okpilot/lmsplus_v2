@@ -2,6 +2,7 @@ import { createServerSupabaseClient } from '@repo/db/server'
 import { redirect } from 'next/navigation'
 import { cache } from 'react'
 import { getCallerProfile } from './get-caller-profile'
+import { getSessionUser } from './get-session-user'
 
 export type StaffRole = 'admin' | 'instructor'
 
@@ -24,12 +25,9 @@ function isStaffRole(role: string | undefined): role is StaffRole {
  */
 export const requireStaff = cache(async (): Promise<StaffAuth> => {
   const supabase = await createServerSupabaseClient()
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
+  const user = await getSessionUser()
 
-  if (authError || !user) redirect('/')
+  if (!user) redirect('/')
 
   const { data: profile, error: profileError } = await getCallerProfile(user.id)
 

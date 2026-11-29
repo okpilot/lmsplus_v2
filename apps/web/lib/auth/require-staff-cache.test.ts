@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mockGetUser = vi.hoisted(() => vi.fn())
+const mockGetSessionUser = vi.hoisted(() => vi.fn())
 const mockFrom = vi.hoisted(() => vi.fn())
 const mockRedirect = vi.hoisted(() => vi.fn())
 const mockCreateServerSupabaseClient = vi.hoisted(() => vi.fn())
@@ -10,6 +10,7 @@ vi.mock('@repo/db/server', () => ({
   createServerSupabaseClient: mockCreateServerSupabaseClient,
 }))
 
+vi.mock('./get-session-user', () => ({ getSessionUser: mockGetSessionUser }))
 vi.mock('next/navigation', () => ({ redirect: mockRedirect }))
 
 // This tier resolves React's CLIENT build, whose `cache` is an unconditional
@@ -40,11 +41,8 @@ describe('requireStaff per-request memoization', () => {
     // Required: the mock factory runs once per file, so the memo outlives
     // vi.resetAllMocks() — which resets mock state but cannot see this Map.
     cacheStore.clear()
-    mockCreateServerSupabaseClient.mockResolvedValue({
-      auth: { getUser: mockGetUser },
-      from: mockFrom,
-    })
-    mockGetUser.mockResolvedValue({ data: { user: { id: 'staff-1' } }, error: null })
+    mockCreateServerSupabaseClient.mockResolvedValue({ from: mockFrom })
+    mockGetSessionUser.mockResolvedValue({ id: 'staff-1' })
     mockFrom.mockReturnValue({
       select: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
@@ -59,11 +57,11 @@ describe('requireStaff per-request memoization', () => {
     })
   })
 
-  it('calls getUser once when invoked twice in the same request', async () => {
+  it('resolves the session user once when invoked twice in the same request', async () => {
     const first = await requireStaff()
     const second = await requireStaff()
 
-    expect(mockGetUser).toHaveBeenCalledTimes(1)
+    expect(mockGetSessionUser).toHaveBeenCalledTimes(1)
     expect(mockFrom).toHaveBeenCalledTimes(1)
     expect(second).toBe(first)
   })
