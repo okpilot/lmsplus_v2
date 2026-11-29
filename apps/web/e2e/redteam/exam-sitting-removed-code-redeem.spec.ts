@@ -251,6 +251,7 @@ test.describe('Red Team: removed sitting code redeem (MR)', () => {
     if (!keep) throw new Error('keep: no code')
     const { data: ok, error: okErr } = await clients.keep.rpc('start_internal_exam_session', {
       p_code: keep.code,
+      p_declaration_version: 'remote-v1',
     })
     expect(okErr).toBeNull()
     expect(typeof ok?.[0]?.session_id).toBe('string')

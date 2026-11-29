@@ -31,4 +31,10 @@ describe('START_INTERNAL_EXAM_ERROR_MESSAGES', () => {
       'This code needs its own declaration. Reload the page, open the code from its exam in the list and try again.',
     )
   })
+
+  it('tells the student to open the code from its exam and read the declaration', () => {
+    expect(START_INTERNAL_EXAM_ERROR_MESSAGES.declaration_required).toBe(
+      'This code needs its declaration. Open it from its exam in the list, read the declaration and try again.',
+    )
+  })
 })

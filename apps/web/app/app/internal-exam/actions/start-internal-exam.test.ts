@@ -349,6 +349,16 @@ describe('startInternalExam — declarationVersion', () => {
     },
   )
 
+  it('shows the mapped message for declaration_required', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'declaration_required' } })
+    const result = await startInternalExam({ code: VALID_CODE })
+    expect(result).toMatchObject({
+      success: false,
+      error:
+        'This code needs its declaration. Open it from its exam in the list, read the declaration and try again.',
+    })
+  })
+
   it('shows the mapped message for invalid_declaration_version', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'invalid_declaration_version' } })
     const result = await startInternalExam({ code: VALID_CODE, declarationVersion: 'remote-v1' })

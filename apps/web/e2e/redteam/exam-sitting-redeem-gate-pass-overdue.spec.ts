@@ -286,6 +286,7 @@ test.describe('Red Team: sitting redeem gate — prior pass and overdue attempt 
 
     const { data, error } = await moStudent.rpc('start_internal_exam_session', {
       p_code: code.code,
+      p_declaration_version: 'remote-v1',
     })
     expect(error?.message ?? `started ${JSON.stringify(data)}`).toMatch(/already_passed/)
     expect((await readCode(admin, code.id)).consumed_at).toBeNull()
@@ -302,6 +303,7 @@ test.describe('Red Team: sitting redeem gate — prior pass and overdue attempt 
     expect(vErr).toBeNull()
     const { data: ok, error: okErr } = await moStudent.rpc('start_internal_exam_session', {
       p_code: code.code,
+      p_declaration_version: 'remote-v1',
     })
     expect(okErr).toBeNull()
     const okSessionId = await expectStartPayload(admin, orgId, subjectId, ok)
@@ -354,6 +356,7 @@ test.describe('Red Team: sitting redeem gate — prior pass and overdue attempt 
 
     const { data, error } = await mpStudent.rpc('start_internal_exam_session', {
       p_code: code.code,
+      p_declaration_version: 'remote-v1',
     })
     expect(error?.message ?? `started ${JSON.stringify(data)}`).toMatch(/already_passed/)
     expect(await sessionEndedAt(admin, overdue.id)).toBeNull()
