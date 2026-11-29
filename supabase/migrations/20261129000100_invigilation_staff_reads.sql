@@ -145,18 +145,27 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_g record;
+  v_actor uuid;
+  v_arole text;
 BEGIN
   SELECT * INTO v_g FROM private.sitting_staff_guard();
   PERFORM private.sitting_invigilator_check(v_g.org_id, p_sitting_id, v_g.staff_id, v_g.staff_role);
   IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
-                AND s.status IN ('scheduled', 'open') AND private.sitting_day_ended(s.scheduled_at)) THEN
+                AND (s.status = 'cancelled' OR (s.status = 'scheduled' AND private.sitting_day_ended(s.scheduled_at)))) THEN
+    RAISE EXCEPTION 'sitting_not_found';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
+                AND s.status = 'open' AND private.sitting_day_ended(s.scheduled_at)) THEN
     PERFORM 1 FROM private.close_exam_sitting_core(p_sitting_id, NULL, NULL, true);
   END IF;
   -- target first, then the others with SKIP LOCKED: the only blocking lock is the target's.
   PERFORM private.close_expired_sittings(v_g.org_id);
-  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
-                AND s.status IN ('scheduled', 'open')) THEN
-    PERFORM private.prune_passed_entries(v_g.org_id, p_sitting_id, v_g.staff_id, v_g.staff_role);
+  SELECT COALESCE(s.started_by, s.created_by) INTO v_actor FROM public.exam_sittings s
+   WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id AND s.status IN ('scheduled', 'open');
+  IF v_actor IS NOT NULL THEN
+    -- security.md §15 exception (f)
+    SELECT u.role INTO v_arole FROM public.users u WHERE u.id = v_actor;
+    PERFORM private.prune_passed_entries(v_g.org_id, p_sitting_id, v_actor, v_arole);
   END IF;
   RETURN QUERY
   SELECT s.id, s.scheduled_at, s.mode, x.eff_status, COALESCE(iu.full_name, 'Unknown'),
@@ -194,6 +203,8 @@ AS $$
 DECLARE
   v_g record;
   v_status text;
+  v_actor uuid;
+  v_arole text;
 BEGIN
   SELECT * INTO v_g FROM private.sitting_staff_guard();
   IF p_limit IS NULL OR p_offset IS NULL OR p_limit < 1 OR p_limit > 500 OR p_offset < 0 THEN
@@ -201,14 +212,21 @@ BEGIN
   END IF;
   PERFORM private.sitting_invigilator_check(v_g.org_id, p_sitting_id, v_g.staff_id, v_g.staff_role);
   IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
-                AND s.status IN ('scheduled', 'open') AND private.sitting_day_ended(s.scheduled_at)) THEN
+                AND (s.status = 'cancelled' OR (s.status = 'scheduled' AND private.sitting_day_ended(s.scheduled_at)))) THEN
+    RAISE EXCEPTION 'sitting_not_found';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
+                AND s.status = 'open' AND private.sitting_day_ended(s.scheduled_at)) THEN
     PERFORM 1 FROM private.close_exam_sitting_core(p_sitting_id, NULL, NULL, true);
   END IF;
   -- target first, then the others with SKIP LOCKED: the only blocking lock is the target's.
   PERFORM private.close_expired_sittings(v_g.org_id);
-  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
-                AND s.status IN ('scheduled', 'open')) THEN
-    PERFORM private.prune_passed_entries(v_g.org_id, p_sitting_id, v_g.staff_id, v_g.staff_role);
+  SELECT COALESCE(s.started_by, s.created_by) INTO v_actor FROM public.exam_sittings s
+   WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id AND s.status IN ('scheduled', 'open');
+  IF v_actor IS NOT NULL THEN
+    -- security.md §15 exception (f)
+    SELECT u.role INTO v_arole FROM public.users u WHERE u.id = v_actor;
+    PERFORM private.prune_passed_entries(v_g.org_id, p_sitting_id, v_actor, v_arole);
   END IF;
   SELECT CASE WHEN s.status = 'scheduled' AND private.sitting_day_ended(s.scheduled_at) THEN 'cancelled'
               WHEN s.status = 'open' AND private.sitting_day_ended(s.scheduled_at) THEN 'closed'

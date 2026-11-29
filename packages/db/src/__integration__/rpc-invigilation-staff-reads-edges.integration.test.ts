@@ -23,7 +23,7 @@ describe('RPC: invigilation staff reads — edges', () => {
   const suffix = fixtureSuffix()
   let org: string
   const userIds: string[] = []
-  const uid: Record<'a1' | 's1' | 's2', string> = { a1: '', s1: '', s2: '' }
+  const uid: Record<'a1' | 'a2' | 's1' | 's2', string> = { a1: '', a2: '', s1: '', s2: '' }
   let ac: Client
   let refs: Awaited<ReturnType<typeof seedReferenceData>>
   let subject: string
@@ -33,6 +33,7 @@ describe('RPC: invigilation staff reads — edges', () => {
     org = await createTestOrg({ admin, name: `invE ${suffix}`, slug: `inve-${suffix}` })
     for (const [t, role] of [
       ['a1', 'admin'],
+      ['a2', 'admin'],
       ['s1', 'student'],
       ['s2', 'student'],
     ] as const) {
@@ -78,7 +79,11 @@ describe('RPC: invigilation staff reads — edges', () => {
     await cleanupReferenceData({ admin, refs: [refs] })
   }, 120_000)
 
-  async function sitting(dayOffset: number, id?: string): Promise<string> {
+  async function sitting(
+    dayOffset: number,
+    id?: string,
+    o: { scheduledOnly?: boolean; startedBy?: string } = {},
+  ): Promise<string> {
     const d = new Date()
     d.setUTCHours(9, 0, 0, 0)
     const scheduled = d.getTime() + dayOffset * DAY
@@ -92,8 +97,12 @@ describe('RPC: invigilation staff reads — edges', () => {
           mode: 'remote',
           invigilator_id: uid.a1,
           created_by: uid.a1,
-          started_at: iso(Math.min(Date.now() - 2000, scheduled)),
-          started_by: uid.a1,
+          ...(o.scheduledOnly
+            ? {}
+            : {
+                started_at: iso(Math.min(Date.now() - 2000, scheduled)),
+                started_by: o.startedBy ?? uid.a1,
+              }),
         })
         .select('id')
         .single()) as Res,
@@ -299,7 +308,7 @@ describe('RPC: invigilation staff reads — edges', () => {
   })
 
   it('E7: an open, not-day-ended sitting prunes an entry whose student passed elsewhere', async () => {
-    const s = await sitting(0)
+    const s = await sitting(0, undefined, { startedBy: uid.a2 })
     const e1 = await entry(s, uid.s1)
     const e2 = await entry(s, uid.s2)
     await code(e1, uid.s1, {})
@@ -319,5 +328,40 @@ describe('RPC: invigilation staff reads — edges', () => {
     expect(g?.unstarted_codes).toBe(1)
     const rows = must<Row[]>(await roster(s), 'roster')
     expect(rows.map((r) => r.entry_id)).toEqual([e1])
+    const audit = must<{ actor_id: string }[]>(
+      (await admin
+        .from('audit_events')
+        .select('actor_id')
+        .eq('resource_id', s)
+        .eq('event_type', 'exam_sitting.entry_auto_removed')) as Res,
+      'audit',
+    )
+    expect(audit.map((a) => a.actor_id)).toEqual([uid.a2])
+  })
+
+  it('E8: a day-ended scheduled sitting is sitting_not_found on read and nothing is written', async () => {
+    const s = await sitting(-1, undefined, { scheduledOnly: true })
+    const before = must<Row>(
+      (await admin.from('exam_sittings').select('*').eq('id', s).single()) as Res,
+      'before',
+    )
+    for (const r of [await get(s), await roster(s)]) {
+      expect(r.error?.message).toContain('sitting_not_found')
+    }
+    const after = must<Row>(
+      (await admin.from('exam_sittings').select('*').eq('id', s).single()) as Res,
+      'after',
+    )
+    expect(after).toEqual(before)
+    expect(after.deleted_at).toBeNull()
+    const cancelled = must<Row[]>(
+      (await admin
+        .from('audit_events')
+        .select('id')
+        .eq('resource_id', s)
+        .eq('event_type', 'exam_sitting.cancelled')) as Res,
+      'audit',
+    )
+    expect(cancelled).toEqual([])
   })
 })
