@@ -20,6 +20,10 @@ async function signInAsInstructor(browser: Browser): Promise<Page> {
   return page
 }
 
+test.afterEach(async () => {
+  await cleanupE2eExamSittings()
+})
+
 test.describe('Instructor invigilation shell', () => {
   test.beforeAll(async () => {
     await ensureInstructorTestUser()
@@ -62,7 +66,7 @@ test.describe('Instructor invigilation shell', () => {
   test('instructor on the admin dashboard is bounced away', async ({ browser }) => {
     const page = await signInAsInstructor(browser)
     await page.goto('/app/admin/dashboard')
-    await expect(page).not.toHaveURL(/\/app\/admin\//, { timeout: 10_000 })
+    await expect(page).toHaveURL(/\/app\/invigilation$/, { timeout: 10_000 })
     await page.context().close()
   })
 
@@ -75,19 +79,15 @@ test.describe('Instructor invigilation shell', () => {
       invigilatorId: userId,
       people: [{ name: 'E2E Invig Candidate', entries: [] }],
     })
-    try {
-      const page = await signInAsInstructor(browser)
-      await page.locator(`a[href="/app/invigilation/${sittingId}"]`).click()
-      await expect(page).toHaveURL(new RegExp(`/app/invigilation/${sittingId}$`))
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-      for (const label of ['Candidates', 'Not started', 'Running', 'Finished']) {
-        await expect(page.getByText(label, { exact: true })).toBeVisible()
-      }
-      await expect(page.getByText('Candidates', { exact: true }).locator('..')).toContainText('1')
-      await page.context().close()
-    } finally {
-      await cleanupE2eExamSittings()
+    const page = await signInAsInstructor(browser)
+    await page.locator(`a[href="/app/invigilation/${sittingId}"]`).click()
+    await expect(page).toHaveURL(new RegExp(`/app/invigilation/${sittingId}$`))
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    for (const label of ['Candidates', 'Not started', 'Running', 'Finished']) {
+      await expect(page.getByText(label, { exact: true })).toBeVisible()
     }
+    await expect(page.getByText('Candidates', { exact: true }).locator('..')).toContainText('1')
+    await page.context().close()
   })
 
   test('instructor on an unknown sitting url sees the root not-found page', async ({ browser }) => {

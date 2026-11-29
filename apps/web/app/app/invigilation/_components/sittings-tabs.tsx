@@ -26,6 +26,7 @@ export function SittingsTabs({ scope, rows, totalCount, page, role }: Readonly<P
   const updateParams = useUpdateSearchParams()
   const onChange = (value: unknown) => {
     const next = parseScope(typeof value === 'string' ? value : undefined)
+    if (next === scope) return
     updateParams({ tab: next === 'today' ? null : next, page: null })
   }
   return (

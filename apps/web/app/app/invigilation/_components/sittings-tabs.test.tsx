@@ -66,6 +66,13 @@ describe('SittingsTabs', () => {
     expect(url).not.toContain('page=')
   })
 
+  it('does nothing when the selected tab is clicked again', () => {
+    window.history.replaceState({}, '', '/app/invigilation?tab=past&page=3')
+    view('past', 100)
+    fireEvent.click(screen.getByRole('tab', { name: 'Past' }))
+    expect(mockReplace).not.toHaveBeenCalled()
+  })
+
   it('shows the pagination bar on Past when totalCount exceeds 25', () => {
     view('past', 30)
     expect(screen.getByText('Showing 1–25 of 30 sittings')).toBeInTheDocument()
