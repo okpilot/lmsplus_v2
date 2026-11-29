@@ -77,7 +77,7 @@ afterEach(() => {
 describe('useEntryStatusPoll', () => {
   it('does not fetch before 10 s, then fetches the exact URL with an AbortSignal once per interval', async () => {
     const rows = PENDING()
-    renderHook(() => useEntryStatusPoll(rows))
+    renderHook(() => useEntryStatusPoll(rows, false))
     await tick(MS - 1)
     expect(mockFetch).not.toHaveBeenCalled()
     await tick(1)
@@ -91,7 +91,7 @@ describe('useEntryStatusPoll', () => {
 
   it('skips a tick while the document is hidden and fetches on the next visible tick', async () => {
     const rows = PENDING()
-    renderHook(() => useEntryStatusPoll(rows))
+    renderHook(() => useEntryStatusPoll(rows, false))
     setHidden(true)
     await tick()
     expect(mockFetch).not.toHaveBeenCalled()
@@ -103,7 +103,7 @@ describe('useEntryStatusPoll', () => {
   it('does not start a second request while one is in flight', async () => {
     mockFetch.mockReturnValue(new Promise(() => {}))
     const rows = PENDING()
-    renderHook(() => useEntryStatusPoll(rows))
+    renderHook(() => useEntryStatusPoll(rows, false))
     await tick()
     await tick()
     await tick()
@@ -113,7 +113,7 @@ describe('useEntryStatusPoll', () => {
   it('aborts the request and clears the timer on unmount', async () => {
     mockFetch.mockReturnValue(new Promise(() => {}))
     const rows = PENDING()
-    const { unmount } = renderHook(() => useEntryStatusPoll(rows))
+    const { unmount } = renderHook(() => useEntryStatusPoll(rows, false))
     await tick()
     const signal = (mockFetch.mock.calls[0] as [string, RequestInit])[1].signal as AbortSignal
     expect(signal.aborted).toBe(false)
@@ -125,7 +125,7 @@ describe('useEntryStatusPoll', () => {
   it('aborts and clears the timer when enabled flips to false', async () => {
     mockFetch.mockReturnValue(new Promise(() => {}))
     const first = PENDING()
-    const { rerender } = renderHook(({ rows }) => useEntryStatusPoll(rows), {
+    const { rerender } = renderHook(({ rows }) => useEntryStatusPoll(rows, false), {
       initialProps: { rows: first },
     })
     await tick()
@@ -138,7 +138,7 @@ describe('useEntryStatusPoll', () => {
   it('merges a valid 200 into the returned rows', async () => {
     mockFetch.mockResolvedValue(respond(200, [{ id: ID_A, admitted: true, sittingStatus: 'open' }]))
     const rows = PENDING()
-    const { result } = renderHook(() => useEntryStatusPoll(rows))
+    const { result } = renderHook(() => useEntryStatusPoll(rows, false))
     expect(result.current[0]?.admitted).toBe(false)
     await tick()
     expect(result.current[0]?.admitted).toBe(true)
@@ -148,7 +148,7 @@ describe('useEntryStatusPoll', () => {
   it('drops a row that the live response no longer lists', async () => {
     mockFetch.mockResolvedValue(respond(200, []))
     const rows = PENDING()
-    const { result } = renderHook(() => useEntryStatusPoll(rows))
+    const { result } = renderHook(() => useEntryStatusPoll(rows, false))
     await tick()
     expect(result.current).toEqual([])
   })
@@ -156,7 +156,7 @@ describe('useEntryStatusPoll', () => {
   it('ignores a 200 whose shape is invalid', async () => {
     mockFetch.mockResolvedValue(respond(200, [{ id: 'not-a-uuid', admitted: 'yes' }]))
     const rows = PENDING()
-    const { result } = renderHook(() => useEntryStatusPoll(rows))
+    const { result } = renderHook(() => useEntryStatusPoll(rows, false))
     await tick()
     expect(result.current).toEqual(rows)
   })
@@ -167,7 +167,7 @@ describe('useEntryStatusPoll', () => {
   ])('reloads the page once on %s %j', async (status, body) => {
     mockFetch.mockResolvedValue(respond(status, body))
     const rows = PENDING()
-    renderHook(() => useEntryStatusPoll(rows))
+    renderHook(() => useEntryStatusPoll(rows, false))
     await tick()
     await tick()
     expect(reload).toHaveBeenCalledTimes(1)
@@ -178,7 +178,7 @@ describe('useEntryStatusPoll', () => {
       .mockResolvedValueOnce(respond(401, { error: 'unauthenticated' }))
       .mockResolvedValue(respond(200, [{ id: ID_A, admitted: false, sittingStatus: 'open' }]))
     const rows = PENDING()
-    renderHook(() => useEntryStatusPoll(rows))
+    renderHook(() => useEntryStatusPoll(rows, false))
     await tick()
     await tick()
     await tick()
@@ -188,7 +188,7 @@ describe('useEntryStatusPoll', () => {
   it('reloads once after two consecutive 401 responses', async () => {
     mockFetch.mockResolvedValue(respond(401, { error: 'unauthenticated' }))
     const rows = PENDING()
-    renderHook(() => useEntryStatusPoll(rows))
+    renderHook(() => useEntryStatusPoll(rows, false))
     await tick()
     expect(reload).not.toHaveBeenCalled()
     await tick()
@@ -203,7 +203,7 @@ describe('useEntryStatusPoll', () => {
   ])('does not reload on %s and keeps polling', async (_n, arrange) => {
     arrange()
     const rows = PENDING()
-    renderHook(() => useEntryStatusPoll(rows))
+    renderHook(() => useEntryStatusPoll(rows, false))
     await tick()
     await tick()
     expect(reload).not.toHaveBeenCalled()
@@ -212,7 +212,7 @@ describe('useEntryStatusPoll', () => {
 
   it('discards stale live state when the rows identity changes', async () => {
     mockFetch.mockResolvedValue(respond(200, [{ id: ID_A, admitted: true, sittingStatus: 'open' }]))
-    const { result, rerender } = renderHook(({ rows }) => useEntryStatusPoll(rows), {
+    const { result, rerender } = renderHook(({ rows }) => useEntryStatusPoll(rows, false), {
       initialProps: { rows: PENDING() },
     })
     await tick()
@@ -223,7 +223,7 @@ describe('useEntryStatusPoll', () => {
 
   it('never calls useRouter or router.refresh', async () => {
     const rows = PENDING()
-    renderHook(() => useEntryStatusPoll(rows))
+    renderHook(() => useEntryStatusPoll(rows, false))
     await tick()
     await tick()
     expect(mockUseRouter).not.toHaveBeenCalled()
@@ -232,7 +232,7 @@ describe('useEntryStatusPoll', () => {
 
   it('stays disabled with no rows, and with only legacy rows', async () => {
     for (const rows of [[] as AvailableInternalExam[], [row(ID_A, null)]]) {
-      renderHook(() => useEntryStatusPoll(rows))
+      renderHook(() => useEntryStatusPoll(rows, false))
     }
     await tick(MS * 3)
     expect(mockFetch).not.toHaveBeenCalled()
@@ -242,7 +242,7 @@ describe('useEntryStatusPoll', () => {
   it('stays disabled for a sitting row whose status is null', async () => {
     const r = row(ID_A, { status: 'open', admitted: false })
     const rows = [{ ...r, sitting: { ...r.sitting, status: null } }] as AvailableInternalExam[]
-    renderHook(() => useEntryStatusPoll(rows))
+    renderHook(() => useEntryStatusPoll(rows, false))
     await tick(MS * 3)
     expect(mockFetch).not.toHaveBeenCalled()
     expect(vi.getTimerCount()).toBe(0)
@@ -251,7 +251,7 @@ describe('useEntryStatusPoll', () => {
   it('keeps polling while every sitting row is open and admitted', async () => {
     mockFetch.mockResolvedValue(respond(200, [{ id: ID_A, admitted: true, sittingStatus: 'open' }]))
     const rows = [row(ID_A, { status: 'open', admitted: true })]
-    renderHook(() => useEntryStatusPoll(rows))
+    renderHook(() => useEntryStatusPoll(rows, false))
     await tick()
     await tick(MS * 2)
     expect(mockFetch).toHaveBeenCalledTimes(3)
@@ -260,7 +260,7 @@ describe('useEntryStatusPoll', () => {
   it('drops an open admitted row absent from the next response', async () => {
     mockFetch.mockResolvedValue(respond(200, []))
     const rows = [row(ID_A, { status: 'open', admitted: true })]
-    const { result } = renderHook(() => useEntryStatusPoll(rows))
+    const { result } = renderHook(() => useEntryStatusPoll(rows, false))
     await tick()
     expect(result.current).toEqual([])
   })
@@ -269,7 +269,7 @@ describe('useEntryStatusPoll', () => {
     const rows = [
       row(ID_A, { status: 'scheduled', admitted: false, scheduledAt: '2099-01-01T09:00:00Z' }),
     ]
-    renderHook(() => useEntryStatusPoll(rows))
+    renderHook(() => useEntryStatusPoll(rows, false))
     await tick()
     expect(mockFetch).toHaveBeenCalledTimes(1)
   })
@@ -280,7 +280,7 @@ describe('useEntryStatusPoll', () => {
       .mockRejectedValueOnce(new TypeError('offline'))
       .mockResolvedValue(respond(401, { error: 'unauthenticated' }))
     const rows = PENDING()
-    renderHook(() => useEntryStatusPoll(rows))
+    renderHook(() => useEntryStatusPoll(rows, false))
     await tick()
     await tick()
     await tick()
@@ -289,7 +289,7 @@ describe('useEntryStatusPoll', () => {
   })
 
   it('fetches for an open row that is not admitted', async () => {
-    renderHook(() => useEntryStatusPoll(PENDING()))
+    renderHook(() => useEntryStatusPoll(PENDING(), false))
     await tick()
     expect(mockFetch).toHaveBeenCalledTimes(1)
   })
@@ -302,7 +302,7 @@ describe('useEntryStatusPoll', () => {
           settle.push(() => rej(new DOMException('aborted', 'AbortError')))
         }),
     )
-    const { rerender } = renderHook(({ rows }) => useEntryStatusPoll(rows), {
+    const { rerender } = renderHook(({ rows }) => useEntryStatusPoll(rows, false), {
       initialProps: { rows: PENDING() },
     })
     await tick()
@@ -327,7 +327,7 @@ describe('useEntryStatusPoll', () => {
         }),
     )
     const rows = PENDING()
-    renderHook(() => useEntryStatusPoll(rows))
+    renderHook(() => useEntryStatusPoll(rows, false))
     await tick()
     expect(mockFetch).toHaveBeenCalledTimes(1)
     const signal = (mockFetch.mock.calls[0] as [string, RequestInit])[1].signal as AbortSignal
@@ -337,5 +337,45 @@ describe('useEntryStatusPoll', () => {
     expect(signal.aborted).toBe(true)
     await tick(MS - 8_000)
     expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not fetch while paused and fetches on the next tick once unpaused', async () => {
+    const rows = PENDING()
+    const { rerender } = renderHook(({ paused }) => useEntryStatusPoll(rows, paused), {
+      initialProps: { paused: true },
+    })
+    await tick()
+    await tick()
+    expect(mockFetch).not.toHaveBeenCalled()
+    rerender({ paused: false })
+    await tick()
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('reloads once when the response contains an id absent from the rows', async () => {
+    mockFetch.mockResolvedValue(
+      respond(200, [
+        { id: ID_A, admitted: false, sittingStatus: 'open' },
+        { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', admitted: false, sittingStatus: 'open' },
+      ]),
+    )
+    const rows = PENDING()
+    renderHook(() => useEntryStatusPoll(rows, false))
+    await tick()
+    await tick()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not reload for an unknown id while paused', async () => {
+    mockFetch.mockResolvedValue(
+      respond(200, [
+        { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', admitted: false, sittingStatus: 'open' },
+      ]),
+    )
+    const rows = PENDING()
+    renderHook(() => useEntryStatusPoll(rows, true))
+    await tick()
+    expect(mockFetch).not.toHaveBeenCalled()
+    expect(reload).not.toHaveBeenCalled()
   })
 })

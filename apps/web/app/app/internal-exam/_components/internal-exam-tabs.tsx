@@ -20,7 +20,8 @@ function readTabParam(value: string | null): TabKey {
 }
 
 export function InternalExamTabs({ available: initial, history }: Readonly<Props>) {
-  const available = useEntryStatusPoll(initial)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const available = useEntryStatusPoll(initial, dialogOpen)
   const searchParams = useSearchParams()
   const tabParam = searchParams.get('tab')
   const [tab, setTab] = useState<TabKey>(readTabParam(tabParam))
@@ -55,7 +56,7 @@ export function InternalExamTabs({ available: initial, history }: Readonly<Props
         </TabsTab>
       </TabsList>
       <TabsPanel value="available" data-testid="tabpanel-available">
-        <AvailableTab rows={available} />
+        <AvailableTab rows={available} onDialogOpenChange={setDialogOpen} />
       </TabsPanel>
       <TabsPanel value="reports" data-testid="tabpanel-reports">
         <MyReportsTab rows={history} />

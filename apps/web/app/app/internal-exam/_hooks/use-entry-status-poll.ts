@@ -65,10 +65,18 @@ function recordResult(state: PollState, result: PollResult | null): void {
     return
   }
   state.unauthorized = result.status === 401 ? state.unauthorized + 1 : UNAUTHORIZED_LIMIT
-  if (state.unauthorized >= UNAUTHORIZED_LIMIT && !state.reloaded) {
-    state.reloaded = true
-    window.location.reload()
-  }
+  if (state.unauthorized >= UNAUTHORIZED_LIMIT) reloadOnce(state)
+}
+
+function hasUnknownId(rows: AvailableInternalExam[], map: Map<string, LiveEntryStatus>): boolean {
+  const known = new Set(rows.map((r) => r.id))
+  return [...map.keys()].some((id) => !known.has(id))
+}
+
+function reloadOnce(state: PollState): void {
+  if (state.reloaded) return
+  state.reloaded = true
+  window.location.reload()
 }
 
 async function runPoll(state: PollState, onOk: (map: Map<string, LiveEntryStatus>) => void) {
@@ -87,7 +95,10 @@ async function runPoll(state: PollState, onOk: (map: Map<string, LiveEntryStatus
 }
 
 /** One 10 s poll of the student's own entry status while any scheduled or open sitting row is listed. */
-export function useEntryStatusPoll(rows: AvailableInternalExam[]): AvailableInternalExam[] {
+export function useEntryStatusPoll(
+  rows: AvailableInternalExam[],
+  paused: boolean,
+): AvailableInternalExam[] {
   const [live, setLive] = useState<Live | null>(null)
   const merged = live?.rows === rows ? applyEntryStatus(rows, live.map) : rows
   const enabled = needsPolling(merged)
@@ -99,8 +110,14 @@ export function useEntryStatusPoll(rows: AvailableInternalExam[]): AvailableInte
   }).current
 
   const tick = useEffectEvent(async () => {
-    if (document.hidden || state.inFlight) return
-    await runPoll(state, (map) => setLive({ rows, map }))
+    if (paused || document.hidden || state.inFlight) return
+    await runPoll(state, (map) => {
+      if (hasUnknownId(rows, map)) {
+        reloadOnce(state)
+        return
+      }
+      setLive({ rows, map })
+    })
   })
 
   useEffect(() => {

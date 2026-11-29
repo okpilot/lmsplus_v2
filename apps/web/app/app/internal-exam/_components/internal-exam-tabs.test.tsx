@@ -63,10 +63,10 @@ describe('InternalExamTabs', () => {
     expect(screen.getByTestId('tab-available')).toHaveClass('data-active:border-primary')
   })
 
-  it('calls the entry-status poll hook once with the available rows', () => {
+  it('calls the entry-status poll hook with the available rows and paused=false', () => {
     render(<InternalExamTabs available={AVAILABLE} history={[]} />)
-    expect(mockPoll).toHaveBeenCalledWith(AVAILABLE)
-    for (const call of mockPoll.mock.calls) expect(call).toHaveLength(1)
+    expect(mockPoll).toHaveBeenCalledWith(AVAILABLE, false)
+    for (const call of mockPoll.mock.calls) expect(call).toHaveLength(2)
   })
 
   it('feeds the hook result to the list and the badge, so both shrink when a row drops', () => {

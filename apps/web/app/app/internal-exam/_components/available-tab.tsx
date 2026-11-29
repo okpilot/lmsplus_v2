@@ -7,10 +7,18 @@ import type { AvailableInternalExam } from '../queries'
 import { AvailableRow } from './available-row'
 import { CodeEntryModal } from './code-entry-modal'
 
-type Props = { rows: AvailableInternalExam[] }
+type Props = {
+  rows: AvailableInternalExam[]
+  onDialogOpenChange?: (open: boolean) => void
+}
 
-export function AvailableTab({ rows }: Readonly<Props>) {
+export function AvailableTab({ rows, onDialogOpenChange }: Readonly<Props>) {
   const [selected, setSelected] = useState<AvailableInternalExam | null>(null)
+
+  function select(row: AvailableInternalExam | null) {
+    setSelected(row)
+    onDialogOpenChange?.(row !== null)
+  }
 
   if (rows.length === 0) {
     return (
@@ -26,13 +34,13 @@ export function AvailableTab({ rows }: Readonly<Props>) {
     <div className="space-y-stack">
       <CardList role="list" data-testid="available-list">
         {rows.map((row) => (
-          <AvailableRow key={row.id} row={row} onStart={setSelected} />
+          <AvailableRow key={row.id} row={row} onStart={select} />
         ))}
       </CardList>
       <CodeEntryModal
         open={selected !== null}
         onOpenChange={(next) => {
-          if (!next) setSelected(null)
+          if (!next) select(null)
         }}
         subjectName={selected?.subjectName ?? ''}
         subjectShort={selected?.subjectShort ?? ''}
