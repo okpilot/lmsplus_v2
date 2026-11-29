@@ -131,7 +131,7 @@ describe('useEntryStatusPoll', () => {
     })
     await tick()
     const signal = (mockFetch.mock.calls[0] as [string, RequestInit])[1].signal as AbortSignal
-    rerender({ rows: [row(ID_A, { status: 'open', admitted: true })] })
+    rerender({ rows: [row(ID_A, null)] })
     expect(signal.aborted).toBe(true)
     expect(vi.getTimerCount()).toBe(0)
   })
@@ -231,12 +231,8 @@ describe('useEntryStatusPoll', () => {
     expect(mockRefresh).not.toHaveBeenCalled()
   })
 
-  it('stays disabled with no rows, with only legacy rows, and with every row open and admitted', async () => {
-    for (const rows of [
-      [] as AvailableInternalExam[],
-      [row(ID_A, null)],
-      [row(ID_A, { status: 'open', admitted: true })],
-    ]) {
+  it('stays disabled with no rows, and with only legacy rows', async () => {
+    for (const rows of [[] as AvailableInternalExam[], [row(ID_A, null)]]) {
       renderHook(() => useEntryStatusPoll(rows))
     }
     await tick(MS * 3)
@@ -253,24 +249,21 @@ describe('useEntryStatusPoll', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('enables when a row flips back to not startable via new props', async () => {
-    const { rerender } = renderHook(({ rows }) => useEntryStatusPoll(rows), {
-      initialProps: { rows: [row(ID_B, { status: 'open', admitted: true })] },
-    })
-    await tick()
-    expect(mockFetch).not.toHaveBeenCalled()
-    rerender({ rows: [row(ID_B, { status: 'open', admitted: false })] })
-    await tick()
-    expect(mockFetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('stops polling once every sitting row is open and admitted', async () => {
+  it('keeps polling while every sitting row is open and admitted', async () => {
     mockFetch.mockResolvedValue(respond(200, [{ id: ID_A, admitted: true, sittingStatus: 'open' }]))
-    const rows = PENDING()
+    const rows = [row(ID_A, { status: 'open', admitted: true })]
     renderHook(() => useEntryStatusPoll(rows))
     await tick()
-    await tick(MS * 3)
-    expect(mockFetch).toHaveBeenCalledTimes(1)
+    await tick(MS * 2)
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('drops an open admitted row absent from the next response', async () => {
+    mockFetch.mockResolvedValue(respond(200, []))
+    const rows = [row(ID_A, { status: 'open', admitted: true })]
+    const { result } = renderHook(() => useEntryStatusPoll(rows))
+    await tick()
+    expect(result.current).toEqual([])
   })
 
   it('skips the fetch for a later-day scheduled row until that UTC day, then fetches', async () => {

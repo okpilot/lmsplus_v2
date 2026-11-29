@@ -21,7 +21,6 @@ type Live = { rows: AvailableInternalExam[]; map: Map<string, LiveEntryStatus> }
 function rowNeedsPolling(r: AvailableInternalExam): boolean {
   if (r.sitting === null) return false
   if (r.sitting.status === null) return false
-  if (r.sitting.status === 'open') return !r.admitted
   return true
 }
 

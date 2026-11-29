@@ -190,6 +190,20 @@ describe('GET /api/internal-exam/entry-status', () => {
     expect(res.headers.get('Cache-Control')).toBe('private, no-store')
   })
 
+  it.each([
+    ['not_authenticated message', { message: 'not_authenticated' }],
+    ['PGRST301', { message: 'JWT expired', code: 'PGRST301' }],
+    ['PGRST303', { message: 'JWT invalid', code: 'PGRST303' }],
+  ])('returns 401 unauthenticated for %s', async (_n, error) => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    m.rpc.mockResolvedValue({ data: null, error })
+    const res = await GET(request())
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({ error: 'unauthenticated' })
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store')
+    expect(spy).not.toHaveBeenCalled()
+  })
+
   it('sets Cache-Control private, no-store on every status and no CORS headers', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const responses = [await GET(request())]
