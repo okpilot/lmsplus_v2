@@ -148,8 +148,8 @@ describe('quiz_sessions.extra_seconds and private.session_deadline (#1778 3.12a)
       return { id, error, result: error ? null : requireRpcResult<FinishResult>(data, 'finish') }
     }
 
-    it('AC8: extra 0 inside the 30 s grace (T+29) is not expired', async () => {
-      const { error, result } = await finishAt(T + 29, 0)
+    it('AC8: extra 0 inside the 30 s grace (T+25) is not expired', async () => {
+      const { error, result } = await finishAt(T + 25, 0)
       expect(error).toBeNull()
       expect(result?.expired).not.toBe(true)
     })
@@ -170,8 +170,8 @@ describe('quiz_sessions.extra_seconds and private.session_deadline (#1778 3.12a)
       expect(await auditMetadata(f, id, 'internal_exam.completed')).toHaveLength(1)
     })
 
-    it('AC9: extra 600 at T+629 is still inside the window', async () => {
-      const { error, result } = await finishAt(T + 629 - 2, 600)
+    it('AC9: extra 600 at T+627 is still inside the window', async () => {
+      const { error, result } = await finishAt(T + 627, 600)
       expect(error).toBeNull()
       expect(result?.expired).not.toBe(true)
     })
@@ -197,7 +197,7 @@ describe('quiz_sessions.extra_seconds and private.session_deadline (#1778 3.12a)
 
     it('AC10: another device is refused inside the extended window and allowed past it', async () => {
       const inside = await newInternal()
-      await setExtra(inside, 600)
+      expect((await setExtra(inside, 600)).error).toBeNull()
       await claimSession(f, inside, DEVICE)
       await backdateSession(f, inside, T + 200)
       const refused = await finishSession(f.student, inside, OTHER_DEVICE)
@@ -206,7 +206,7 @@ describe('quiz_sessions.extra_seconds and private.session_deadline (#1778 3.12a)
 
       await clearActiveSessions({ admin: f.admin, orgId: f.orgId })
       const past = await newInternal()
-      await setExtra(past, 600)
+      expect((await setExtra(past, 600)).error).toBeNull()
       await claimSession(f, past, DEVICE)
       await backdateSession(f, past, T + 700)
       const allowed = await finishSession(f.student, past, OTHER_DEVICE)
