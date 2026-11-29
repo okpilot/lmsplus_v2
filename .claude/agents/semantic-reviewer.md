@@ -58,7 +58,7 @@ You receive:
 ### 4. Data Flow & State Management
 - Are server-initiated reads in Server Components (R1)?
 - Are client-initiated reads GET Route Handlers following `docs/security.md` § Route Handler reads, never Server Actions (R2)? Existing Server Action reads are exempt until reworked (code-style.md R2).
-- Are mutations Server Actions only (R3)? A mutating Route Handler is a finding unless it is an `apps/web/app/auth/**` handler, a webhook, or `GET /api/internal-exam/entry-status` (docs/security.md § Route Handler reads item 1) (R5).
+- Are mutations Server Actions only (R3)? A mutating Route Handler is a finding unless it is an `apps/web/app/auth/**` handler, a webhook, or `GET /api/internal-exam/entry-status` (only write: the `private.close_expired_sittings` call its RPC makes; docs/security.md § Route Handler reads item 1) (R5).
 - Is session state managed correctly (no stale closures, race conditions)?
 - Are Supabase queries using the correct client (browser vs server vs admin)?
 
@@ -72,7 +72,7 @@ You receive:
 ### 6. Next.js App Router Patterns
 - `'use client'` pushed down to lowest interactive boundary (not whole pages)
 - No `useEffect` data fetching; use R1 or R2 (R4)
-- Route Handlers: GET reads per R2; the only mutating ones are `apps/web/app/auth/**` handlers and webhooks, and `GET /api/internal-exam/entry-status` (docs/security.md § Route Handler reads item 1) (R5)
+- Route Handlers: GET reads per R2; the only mutating ones are `apps/web/app/auth/**` handlers and webhooks, and `GET /api/internal-exam/entry-status` (only write: the `private.close_expired_sittings` call its RPC makes; docs/security.md § Route Handler reads item 1) (R5)
 - A new cache, TTL, timeout, retry or module-level store cites the Next/React/Supabase doc page that lacks the behaviour (R6)
 
 ### 7. Type Safety

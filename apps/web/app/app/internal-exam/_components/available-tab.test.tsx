@@ -69,10 +69,9 @@ describe('AvailableTab', () => {
 
   it('opens the code-entry modal when Start is clicked', async () => {
     render(<AvailableTab rows={[ROW]} />)
-    const modal = screen.getByTestId('code-entry-modal')
-    expect(modal.getAttribute('data-open')).toBe('false')
+    expect(screen.queryByTestId('code-entry-modal')).toBeNull()
     await userEvent.click(screen.getByTestId('start-button'))
-    expect(modal.getAttribute('data-open')).toBe('true')
+    expect(screen.getByTestId('code-entry-modal').getAttribute('data-open')).toBe('true')
   })
 
   describe('onDialogOpenChange', () => {
@@ -92,10 +91,10 @@ describe('AvailableTab', () => {
       await userEvent.click(screen.getByTestId('start-button'))
       rerender(<AvailableTab rows={[other]} onDialogOpenChange={onChange} />)
       expect(onChange).toHaveBeenLastCalledWith(false)
-      expect(screen.getByTestId('code-entry-modal').getAttribute('data-open')).toBe('false')
+      expect(screen.queryByTestId('code-entry-modal')).toBeNull()
       onChange.mockClear()
       rerender(<AvailableTab rows={[ROW, other]} onDialogOpenChange={onChange} />)
-      expect(screen.getByTestId('code-entry-modal').getAttribute('data-open')).toBe('false')
+      expect(screen.queryByTestId('code-entry-modal')).toBeNull()
       expect(onChange).not.toHaveBeenCalledWith(true)
     })
 

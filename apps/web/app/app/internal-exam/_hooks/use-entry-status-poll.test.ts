@@ -327,7 +327,8 @@ describe('useEntryStatusPoll', () => {
       initialProps: { rows: PENDING() },
     })
     await tick()
-    rerender({ rows: [row(ID_A, { status: 'open', admitted: true })] })
+    rerender({ rows: [row(ID_A, null)] })
+    expect(vi.getTimerCount()).toBe(0)
     rerender({ rows: PENDING() })
     await tick()
     expect(mockFetch).toHaveBeenCalledTimes(1)
@@ -336,6 +337,17 @@ describe('useEntryStatusPoll', () => {
     })
     await tick()
     expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not reload when unmounted after a 403 resolves but before the continuation runs', async () => {
+    let resolveFetch: (v: unknown) => void = () => {}
+    mockFetch.mockReturnValue(new Promise((r) => (resolveFetch = r)))
+    const { unmount } = renderHook(() => useEntryStatusPoll(PENDING(), false))
+    await tick()
+    resolveFetch(respond(403, { error: 'inactive' }))
+    unmount()
+    await tick()
+    expect(reload).not.toHaveBeenCalled()
   })
 
   it('aborts a hung request after 8 s and polls again on the next tick', async () => {
