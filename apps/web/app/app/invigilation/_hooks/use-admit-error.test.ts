@@ -36,7 +36,7 @@ describe('useAdmitError', () => {
   it('names candidate and subject', () => {
     const { result } = setup([row()])
     act(() => result.current[1]('e-1', 'Bea (MET)', 'Nope'))
-    expect(result.current[0]).toBe('Bea (MET): Nope')
+    expect(result.current[0]).toEqual({ entryId: 'e-1', text: 'Bea (MET): Nope' })
   })
 
   it('clears only for the same entry', () => {
@@ -58,6 +58,6 @@ describe('useAdmitError', () => {
     rerender({ rows: [], admit: OPEN })
     expect(result.current[0]).toBeNull()
     rerender({ rows: [row()], admit: OPEN })
-    expect(result.current[0]).toBe('Bea (MET): Nope')
+    expect(result.current[0]).toEqual({ entryId: 'e-1', text: 'Bea (MET): Nope' })
   })
 })

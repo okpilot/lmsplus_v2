@@ -6,7 +6,7 @@ vi.mock('./sitting-actions', () => ({
   SittingActions: (p: { sittingId: string }) => <p>actions-{p.sittingId}</p>,
 }))
 
-import { SittingHeader } from './sitting-header'
+import { SittingPageHeader } from './sitting-page-header'
 
 type Detail = Extract<SittingView, { degraded: false }>['sitting']
 
@@ -30,10 +30,12 @@ const roster = { rows: [], totalCount: 0 } as unknown as Extract<
   { degraded: false }
 >['roster']
 
-describe('SittingHeader', () => {
+describe('SittingPageHeader', () => {
   it('shows the description and actions for an open sitting', () => {
     render(
-      <SittingHeader view={{ degraded: false, sitting: detail('open'), roster, poll: false }} />,
+      <SittingPageHeader
+        view={{ degraded: false, sitting: detail('open'), roster, poll: false }}
+      />,
     )
     expect(screen.getByText(/Invigilator Ann/)).toBeInTheDocument()
     expect(screen.getByText('actions-s1')).toBeInTheDocument()
@@ -41,13 +43,15 @@ describe('SittingHeader', () => {
 
   it('shows no actions for a closed sitting', () => {
     render(
-      <SittingHeader view={{ degraded: false, sitting: detail('closed'), roster, poll: false }} />,
+      <SittingPageHeader
+        view={{ degraded: false, sitting: detail('closed'), roster, poll: false }}
+      />,
     )
     expect(screen.queryByText('actions-s1')).not.toBeInTheDocument()
   })
 
   it('shows the fallback title and no actions when degraded without a sitting', () => {
-    render(<SittingHeader view={{ degraded: true, sitting: null, roster: null, poll: true }} />)
+    render(<SittingPageHeader view={{ degraded: true, sitting: null, roster: null, poll: true }} />)
     expect(screen.getByText('Sitting')).toBeInTheDocument()
     expect(screen.queryByText(/actions-/)).not.toBeInTheDocument()
   })

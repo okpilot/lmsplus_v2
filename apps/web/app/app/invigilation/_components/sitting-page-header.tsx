@@ -5,7 +5,7 @@ import type { SittingView } from '../[sittingId]/load-sitting-view'
 import { sittingDescription } from '../[sittingId]/sitting-header'
 import { SittingActions } from './sitting-actions'
 
-export function SittingHeader({ view }: Readonly<{ view: SittingView }>) {
+export function SittingPageHeader({ view }: Readonly<{ view: SittingView }>) {
   const s = view.sitting
   return (
     <PageHeader

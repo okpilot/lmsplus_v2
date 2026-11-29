@@ -99,9 +99,10 @@ type SummaryProps = {
   onToggle: () => void
   admit: AdmitContext | null
   onError: AdmitErrorHandler
+  error: string | null
 }
 
-function RosterRowSummary({ row, open, onToggle, admit, onError }: Readonly<SummaryProps>) {
+function RosterRowSummary({ row, open, onToggle, admit, onError, error }: Readonly<SummaryProps>) {
   return (
     <TableRow>
       <TableCell className="w-10">
@@ -137,6 +138,9 @@ function RosterRowSummary({ row, open, onToggle, admit, onError }: Readonly<Summ
             }
           />
         )}
+        <FieldError role="alert" className="justify-end text-left">
+          {error}
+        </FieldError>
       </TableCell>
     </TableRow>
   )
@@ -146,10 +150,12 @@ function RosterRowView({
   row,
   admit,
   onError,
+  error,
 }: Readonly<{
   row: RosterRow
   admit: AdmitContext | null
   onError: AdmitErrorHandler
+  error: string | null
 }>) {
   const [open, setOpen] = useState(false)
   return (
@@ -160,6 +166,7 @@ function RosterRowView({
         onToggle={() => setOpen((o) => !o)}
         admit={admit}
         onError={onError}
+        error={error}
       />
       {open ? <RosterRowDetail row={row} /> : null}
     </Fragment>
@@ -209,17 +216,20 @@ export function RosterTable({
   const [error, report] = useAdmitError(rows, admit)
   if (rows.length === 0) return <EmptyRoster />
   return (
-    <>
-      <FieldError role="alert">{error}</FieldError>
-      <Table>
-        <RosterCaption shown={rows.length} total={totalCount} />
-        <RosterHead />
-        <TableBody>
-          {rows.map((r) => (
-            <RosterRowView key={r.entryId} row={r} admit={admit} onError={report} />
-          ))}
-        </TableBody>
-      </Table>
-    </>
+    <Table>
+      <RosterCaption shown={rows.length} total={totalCount} />
+      <RosterHead />
+      <TableBody>
+        {rows.map((r) => (
+          <RosterRowView
+            key={r.entryId}
+            row={r}
+            admit={admit}
+            onError={report}
+            error={error?.entryId === r.entryId ? error.text : null}
+          />
+        ))}
+      </TableBody>
+    </Table>
   )
 }

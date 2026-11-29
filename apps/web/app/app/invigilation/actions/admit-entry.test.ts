@@ -72,7 +72,7 @@ describe('admitEntry', () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'sitting_not_found' } })
     expect(await admitEntry(VALID)).toEqual({
       success: false,
-      error: 'This candidate is no longer in the sitting. Reload the page.',
+      error: 'This candidate or sitting is no longer available to you. Reload the page.',
     })
     expect(console.error).toHaveBeenCalled()
     expect(mockRevalidatePath).not.toHaveBeenCalled()

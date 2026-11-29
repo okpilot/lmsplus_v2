@@ -3,7 +3,7 @@ import { LiveRefresh } from './live-refresh'
 import { LiveUpdateNotice } from './live-update-notice'
 import { type AdmitContext, RosterTable } from './roster-table'
 import { SittingCounts } from './sitting-counts'
-import { SittingHeader } from './sitting-header'
+import { SittingPageHeader } from './sitting-page-header'
 
 function admitContext(view: SittingView): AdmitContext | null {
   if (view.degraded || !view.sitting) return null
@@ -14,7 +14,7 @@ export function SittingBody({ view }: Readonly<{ view: SittingView }>) {
   const s = view.sitting
   return (
     <>
-      <SittingHeader view={view} />
+      <SittingPageHeader view={view} />
       {s && (
         <SittingCounts
           candidates={s.candidates}

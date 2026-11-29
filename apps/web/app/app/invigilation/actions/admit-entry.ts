@@ -18,7 +18,10 @@ export async function admitEntry(
   const { error } = await supabase.rpc('admit_sitting_entry', { p_entry_id: entryId })
   if (error?.message === 'sitting_not_found') {
     console.error('[sitting] RPC error:', error.message)
-    return { success: false, error: 'This candidate is no longer in the sitting. Reload the page.' }
+    return {
+      success: false,
+      error: 'This candidate or sitting is no longer available to you. Reload the page.',
+    }
   }
   if (error) return sittingFailure(error.message, 'Failed to admit candidate')
   revalidateSitting(sittingId)
