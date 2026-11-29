@@ -34,13 +34,17 @@ BEGIN
   v_s := private.sitting_lock(v_g.org_id, v_sid, true);
   IF v_g.staff_role <> 'admin' AND v_s.invigilator_id IS DISTINCT FROM v_g.staff_id THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
   IF v_s.status <> 'open' THEN RAISE EXCEPTION 'sitting_not_open'; END IF;
+  PERFORM private.prune_passed_entries(v_g.org_id, v_sid, v_g.staff_id, v_g.staff_role);
   SELECT e.* INTO v_e FROM public.exam_sitting_entries e
    WHERE e.id = p_entry_id AND e.sitting_id = v_sid AND e.organization_id = v_g.org_id AND e.deleted_at IS NULL
    FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
   IF v_e.admitted_at IS NOT NULL THEN RETURN; END IF;
   IF EXISTS (SELECT 1 FROM public.internal_exam_codes c
-              WHERE c.sitting_entry_id = p_entry_id AND c.organization_id = v_g.org_id AND c.consumed_at IS NOT NULL) THEN
+               LEFT JOIN public.quiz_sessions q ON q.id = c.consumed_session_id
+              WHERE c.sitting_entry_id = p_entry_id AND c.organization_id = v_g.org_id AND c.consumed_at IS NOT NULL
+                AND c.deleted_at IS NULL AND c.voided_at IS NULL
+                AND (q.id IS NULL OR (q.deleted_at IS NULL AND q.voided_at IS NULL))) THEN
     RAISE EXCEPTION 'entry_has_attempt';
   END IF;
 

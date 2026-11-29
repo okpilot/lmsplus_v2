@@ -424,6 +424,33 @@ describe('RPC: admit_sitting_entry (#1778)', () => {
     expect(await entryAudits(sid, eid)).toHaveLength(0)
   })
 
+  it('AC6d: an entry whose only consumed code belongs to a voided attempt is admitted', async () => {
+    const { eid } = await open()
+    await w.resetSessions()
+    const sess = await w.session(w.u.s1, { ended: false })
+    const code = await w.code(eid, { consumedBy: sess })
+    must(
+      await admin
+        .from('internal_exam_codes')
+        .update({ voided_at: new Date().toISOString(), voided_by: w.u.a1 })
+        .eq('id', code)
+        .select('id'),
+      'void code',
+    )
+    must(await admit(w.c.i1, eid), 'admit')
+    expect((await entryRow(eid)).admitted_at).toEqual(expect.any(String))
+  })
+
+  it('AC6e: an entry whose student passed the subject is pruned and admit yields sitting_not_found with no audit row', async () => {
+    const { sid, eid } = await open()
+    await w.resetSessions()
+    await w.session(w.u.s1, { passed: true })
+    expect(token(await admit(w.c.i1, eid))).toBe('sitting_not_found')
+    expect(await entryAudits(sid, eid)).toHaveLength(0)
+    expect((await entryRow(eid)).admitted_at).toBeNull()
+    await w.resetSessions()
+  })
+
   it('AC6c: an already admitted entry with a consumed code returns without a second audit row', async () => {
     const { sid, eid } = await open()
     must(await admit(w.c.i1, eid), 'first')
