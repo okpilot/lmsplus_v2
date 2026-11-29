@@ -25,7 +25,9 @@ function toEntryStatuses(data: unknown) {
     if (asNullableString(raw.sitting_id) === null) continue
     const status = asSittingStatus(raw.sitting_status)
     if (status !== 'scheduled' && status !== 'open') continue
-    out.push({ id: asString(raw.id), admitted: raw.admitted === true, sittingStatus: status })
+    const id = asString(raw.id)
+    if (id === '') continue
+    out.push({ id, admitted: raw.admitted === true, sittingStatus: status })
   }
   return out
 }

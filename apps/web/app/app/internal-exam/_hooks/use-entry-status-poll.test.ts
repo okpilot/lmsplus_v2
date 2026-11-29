@@ -163,13 +163,35 @@ describe('useEntryStatusPoll', () => {
   })
 
   it.each([
-    [401, { error: 'unauthenticated' }],
     [403, { error: 'consent_required' }],
     [403, { error: 'inactive' }],
   ])('reloads the page once on %s %j', async (status, body) => {
     mockFetch.mockResolvedValue(respond(status, body))
     const rows = PENDING()
     renderHook(() => useEntryStatusPoll(rows))
+    await tick()
+    await tick()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not reload on one 401 followed by a 200', async () => {
+    mockFetch
+      .mockResolvedValueOnce(respond(401, { error: 'unauthenticated' }))
+      .mockResolvedValue(respond(200, [{ id: ID_A, admitted: false, sittingStatus: 'open' }]))
+    const rows = PENDING()
+    renderHook(() => useEntryStatusPoll(rows))
+    await tick()
+    await tick()
+    await tick()
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('reloads once after two consecutive 401 responses', async () => {
+    mockFetch.mockResolvedValue(respond(401, { error: 'unauthenticated' }))
+    const rows = PENDING()
+    renderHook(() => useEntryStatusPoll(rows))
+    await tick()
+    expect(reload).not.toHaveBeenCalled()
     await tick()
     await tick()
     expect(reload).toHaveBeenCalledTimes(1)

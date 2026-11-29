@@ -5,6 +5,7 @@ import type { AvailableInternalExam } from '../queries'
 
 const ENTRY_STATUS_POLL_MS = 10_000
 const ENTRY_STATUS_TIMEOUT_MS = 8_000
+const UNAUTHORIZED_LIMIT = 2
 const ENTRY_STATUS_URL = '/api/internal-exam/entry-status'
 
 const ResponseSchema = z.array(
@@ -40,7 +41,9 @@ function rowDue(r: AvailableInternalExam, now: Date): boolean {
   return day !== null && day === now.toISOString().slice(0, 10)
 }
 
-type PollResult = { kind: 'unauthorized' } | { kind: 'ok'; map: Map<string, LiveEntryStatus> }
+type PollResult =
+  | { kind: 'unauthorized'; status: number }
+  | { kind: 'ok'; map: Map<string, LiveEntryStatus> }
 
 async function fetchEntryStatus(signal: AbortSignal): Promise<PollResult | null> {
   const res = await fetch(ENTRY_STATUS_URL, {
@@ -48,7 +51,7 @@ async function fetchEntryStatus(signal: AbortSignal): Promise<PollResult | null>
     cache: 'no-store',
     credentials: 'same-origin',
   })
-  if (res.status === 401 || res.status === 403) return { kind: 'unauthorized' }
+  if (res.status === 401 || res.status === 403) return { kind: 'unauthorized', status: res.status }
   if (!res.ok) return null
   const parsed = ResponseSchema.safeParse(await res.json())
   if (!parsed.success) return null
@@ -62,6 +65,7 @@ export function useEntryStatusPoll(rows: AvailableInternalExam[]): AvailableInte
   const enabled = needsPolling(merged)
   const inFlight = useRef(false)
   const reloaded = useRef(false)
+  const unauthorized = useRef(0)
   const controllerRef = useRef<AbortController | null>(null)
 
   const tick = useEffectEvent(async () => {
@@ -76,11 +80,15 @@ export function useEntryStatusPoll(rows: AvailableInternalExam[]): AvailableInte
     try {
       const result = await fetchEntryStatus(controller.signal)
       if (result?.kind === 'unauthorized') {
-        if (!reloaded.current) {
+        unauthorized.current = result.status === 401 ? unauthorized.current + 1 : UNAUTHORIZED_LIMIT
+        if (unauthorized.current >= UNAUTHORIZED_LIMIT && !reloaded.current) {
           reloaded.current = true
           window.location.reload()
         }
-      } else if (result) {
+      } else {
+        unauthorized.current = 0
+      }
+      if (result?.kind === 'ok') {
         setLive({ rows, map: result.map })
       }
     } catch {

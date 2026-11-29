@@ -10,8 +10,7 @@ import { CodeEntryModal } from './code-entry-modal'
 type Props = { rows: AvailableInternalExam[] }
 
 export function AvailableTab({ rows }: Readonly<Props>) {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const selected = rows.find((r) => r.id === selectedId) ?? null
+  const [selected, setSelected] = useState<AvailableInternalExam | null>(null)
 
   if (rows.length === 0) {
     return (
@@ -27,13 +26,13 @@ export function AvailableTab({ rows }: Readonly<Props>) {
     <div className="space-y-stack">
       <CardList role="list" data-testid="available-list">
         {rows.map((row) => (
-          <AvailableRow key={row.id} row={row} onStart={(r) => setSelectedId(r.id)} />
+          <AvailableRow key={row.id} row={row} onStart={setSelected} />
         ))}
       </CardList>
       <CodeEntryModal
         open={selected !== null}
         onOpenChange={(next) => {
-          if (!next) setSelectedId(null)
+          if (!next) setSelected(null)
         }}
         subjectName={selected?.subjectName ?? ''}
         subjectShort={selected?.subjectShort ?? ''}

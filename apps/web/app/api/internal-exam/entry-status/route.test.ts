@@ -147,6 +147,15 @@ describe('GET /api/internal-exam/entry-status', () => {
     expect(body.map((r) => r.id)).toEqual([ID_A])
   })
 
+  it('drops rows whose id coerces to empty', async () => {
+    m.rpc.mockResolvedValue({
+      data: [row({ id: null }), row({ id: '' }), row({ id: ID_B })],
+      error: null,
+    })
+    const body = (await (await GET(request())).json()) as { id: string }[]
+    expect(body.map((r) => r.id)).toEqual([ID_B])
+  })
+
   it('returns a row whose id is not an RFC-variant uuid', async () => {
     const odd = '00000000-0000-0000-0000-000000000001'
     m.rpc.mockResolvedValue({ data: [row({ id: odd })], error: null })
