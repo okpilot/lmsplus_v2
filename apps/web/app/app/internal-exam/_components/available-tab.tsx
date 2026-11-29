@@ -50,8 +50,7 @@ export function AvailableTab({ rows, onDialogOpenChange }: Readonly<Props>) {
           onOpenChange={(next) => {
             if (!next) setSelected(null)
           }}
-          subjectName={selected.subjectName}
-          subjectShort={selected.subjectShort}
+          row={selected}
         />
       )}
     </div>

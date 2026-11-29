@@ -140,4 +140,50 @@ describe('useCodeEntryStart', () => {
 
     expect(result.current.blocked.error).toBeNull()
   })
+
+  it('passes the declaration version to startInternalExam', async () => {
+    mockStartInternalExam.mockResolvedValue({ success: true, sessionId: 'sess-1' })
+    const { result } = renderHook(() => useCodeEntryStart('ABCD2345', 'remote-v1'))
+
+    act(() => result.current.start())
+
+    await waitFor(() =>
+      expect(mockStartInternalExam).toHaveBeenCalledWith({
+        code: 'ABCD2345',
+        declarationVersion: 'remote-v1',
+      }),
+    )
+  })
+
+  it('sends no declarationVersion when none is given', async () => {
+    mockStartInternalExam.mockResolvedValue({ success: true, sessionId: 'sess-1' })
+    const { result } = renderHook(() => useCodeEntryStart('ABCD2345'))
+
+    act(() => result.current.start())
+
+    await waitFor(() => expect(mockStartInternalExam).toHaveBeenCalledTimes(1))
+    expect(mockStartInternalExam.mock.calls[0]?.[0]).not.toHaveProperty('declarationVersion')
+  })
+
+  it('re-sends the same declaration version when the blocked start is accepted', async () => {
+    mockStartInternalExam
+      .mockResolvedValueOnce({ success: false, error: 'Another session is active', blocked: true })
+      .mockResolvedValueOnce({ success: true, sessionId: 'sess-2' })
+    mockGetActivePracticeSession.mockResolvedValue({
+      success: true,
+      session: { sessionId: 'blocker-1', subjectName: 'Air Law' },
+    })
+    mockSaveBlocking.mockResolvedValue({ success: true })
+    const { result } = renderHook(() => useCodeEntryStart('ABCD2345', 'in-person-v1'))
+    act(() => result.current.start())
+    await waitFor(() => expect(result.current.blocked.offer).not.toBeNull())
+
+    await act(async () => result.current.blocked.onAccept())
+
+    await waitFor(() => expect(mockStartInternalExam).toHaveBeenCalledTimes(2))
+    expect(mockStartInternalExam).toHaveBeenNthCalledWith(2, {
+      code: 'ABCD2345',
+      declarationVersion: 'in-person-v1',
+    })
+  })
 })

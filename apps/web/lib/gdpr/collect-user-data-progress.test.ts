@@ -35,6 +35,8 @@ const SESSION = {
   current_index: 3,
   pinned_question_ids: ['q-1', 'q-2'],
   active_device_id: 'dev-1',
+  declaration_version: 'remote-v1',
+  declaration_accepted_at: '2026-03-01T09:00:05Z',
 }
 
 type Mode = { kind: 'rows'; rows: unknown[] } | { kind: 'pageError'; message: string }
@@ -129,6 +131,52 @@ describe('collectUserData — progress and session columns', () => {
       pinned_question_ids: ['q-1', 'q-2'],
       active_device_id: 'dev-1',
     })
+  })
+
+  it('exports declaration_version and declaration_accepted_at on each session, null for legacy-code sessions', async () => {
+    const payload = await collectUserData(
+      makeClient({ kind: 'rows', rows: [] }, [
+        SESSION,
+        { ...SESSION, id: 'sess-2', declaration_version: null, declaration_accepted_at: null },
+      ]).client,
+      'user-1',
+    )
+
+    expect(payload.quiz_sessions[0]).toMatchObject({
+      declaration_version: 'remote-v1',
+      declaration_accepted_at: '2026-03-01T09:00:05Z',
+    })
+    expect(payload.quiz_sessions[1]).toHaveProperty('declaration_version', null)
+    expect(payload.quiz_sessions[1]).toHaveProperty('declaration_accepted_at', null)
+  })
+
+  it('selects declaration_version and declaration_accepted_at from quiz_sessions', async () => {
+    const selects: string[] = []
+    const base = makeClient({ kind: 'rows', rows: [] }).client
+    const client = {
+      from: (table: string) => {
+        const chain = (base as unknown as { from: (t: string) => Record<string, unknown> }).from(
+          table,
+        )
+        if (table !== 'quiz_sessions') return chain
+        return new Proxy(chain, {
+          get(target, prop, recv) {
+            if (prop === 'select') {
+              return (cols: unknown, opts?: unknown) => {
+                selects.push(String(cols))
+                return (target.select as (c: unknown, o?: unknown) => unknown)(cols, opts)
+              }
+            }
+            return Reflect.get(target, prop, recv)
+          },
+        })
+      },
+    } as unknown as SupabaseClient<Database>
+
+    await collectUserData(client, 'user-1')
+
+    expect(selects.some((c) => /\bdeclaration_version\b/.test(c))).toBe(true)
+    expect(selects.some((c) => /\bdeclaration_accepted_at\b/.test(c))).toBe(true)
   })
 
   it('exports progress even when the student has no non-discarded sessions', async () => {

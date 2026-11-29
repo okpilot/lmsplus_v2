@@ -14,13 +14,18 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { LoadingButton } from '@/components/ui/loading-button'
+import { cn } from '@/lib/utils'
+import type { SittingMode } from '@/lib/utils/sitting-mode-label'
 import { useCodeEntryStart } from '../_hooks/use-code-entry-start'
+import { declarationFor } from '../_utils/declaration'
+import type { AvailableInternalExam } from '../queries'
+import { Briefing } from './briefing'
+import { DeclarationCheckbox } from './declaration-checkbox'
 
 type Props = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  subjectName: string
-  subjectShort: string
+  row: AvailableInternalExam | null
 }
 
 const CODE_LENGTH = 8
@@ -38,10 +43,101 @@ function sanitize(input: string): string {
   return out
 }
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
-export function CodeEntryModal({ open, onOpenChange, subjectName, subjectShort }: Readonly<Props>) {
+type CodeFieldProps = {
+  code: string
+  onCodeChange: (code: string) => void
+  isPending: boolean
+  error: string | null
+  blocked: ReturnType<typeof useCodeEntryStart>['blocked']
+}
+
+function CodeField({ code, onCodeChange, isPending, error, blocked }: Readonly<CodeFieldProps>) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="internal-exam-code">Code</Label>
+      <Input
+        id="internal-exam-code"
+        data-testid="code-input"
+        value={code}
+        onChange={(e) => onCodeChange(sanitize(e.target.value))}
+        disabled={isPending}
+        autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        inputMode="text"
+        maxLength={CODE_LENGTH}
+        placeholder="ABC23XYZ"
+        className="tabular-nums tracking-code uppercase"
+        aria-invalid={error !== null}
+      />
+      <BlockedStartAlert message={error} blocked={blocked} startLabel="exam" />
+    </div>
+  )
+}
+
+function ModalFooter({
+  sitting,
+  pending,
+  canStart,
+  onCancel,
+}: Readonly<{ sitting: boolean; pending: boolean; canStart: boolean; onCancel: () => void }>) {
+  return (
+    <DialogFooter className={cn(sitting && 'mx-0 mb-0')}>
+      <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
+        Cancel
+      </Button>
+      <LoadingButton type="submit" disabled={!canStart} loading={pending} loadingText="Starting…">
+        Start exam
+      </LoadingButton>
+    </DialogFooter>
+  )
+}
+
+function ModalHeader({ row, sitting }: Readonly<{ row: AvailableInternalExam; sitting: boolean }>) {
+  return (
+    <DialogHeader className={cn(sitting && 'p-dialog-pad pb-0')}>
+      <DialogTitle>Enter internal exam code</DialogTitle>
+      <DialogDescription>
+        {row.subjectShort ? `${row.subjectShort} — ` : ''}
+        {row.subjectName}. Paste or type the {CODE_LENGTH}-character code provided by your
+        administrator.
+      </DialogDescription>
+    </DialogHeader>
+  )
+}
+
+function ModalBody({
+  row,
+  mode,
+  accepted,
+  onAcceptedChange,
+  field,
+}: Readonly<{
+  row: AvailableInternalExam
+  mode: SittingMode | null
+  accepted: boolean
+  onAcceptedChange: (next: boolean) => void
+  field: React.ReactNode
+}>) {
+  if (row.sitting === null) return field
+  return (
+    <div className="min-h-0 flex-1 space-y-stack overflow-y-auto p-dialog-pad">
+      <Briefing row={row} />
+      {mode && (
+        <DeclarationCheckbox mode={mode} checked={accepted} onCheckedChange={onAcceptedChange} />
+      )}
+      {field}
+    </div>
+  )
+}
+
+function useCodeEntryForm(row: AvailableInternalExam, onOpenChange: (open: boolean) => void) {
   const [code, setCode] = useState('')
-  const { error, setError, isPending, start, reset, blocked } = useCodeEntryStart(code)
+  const [accepted, setAccepted] = useState(false)
+  const mode = row.sitting?.mode ?? null
+  const declaration = mode ? declarationFor(mode) : null
+  const startState = useCodeEntryStart(code, declaration?.version)
+  const { setError, isPending, start, reset } = startState
 
   function handleClose(next: boolean) {
     if (!next && isPending) return
@@ -61,67 +157,78 @@ export function CodeEntryModal({ open, onOpenChange, subjectName, subjectShort }
     start()
   }
 
-  const isValid = ALLOWED_RE.test(code)
+  function handleCodeChange(next: string) {
+    reset()
+    setCode(next)
+  }
+
+  const canStart =
+    ALLOWED_RE.test(code) && (row.sitting === null || (declaration !== null && accepted))
+  return {
+    ...startState,
+    code,
+    mode,
+    accepted,
+    setAccepted,
+    canStart,
+    handleClose,
+    handleSubmit,
+    handleCodeChange,
+  }
+}
+
+function CodeEntryDialog({
+  open,
+  onOpenChange,
+  row,
+}: Readonly<Props & { row: AvailableInternalExam }>) {
+  const form = useCodeEntryForm(row, onOpenChange)
+  const isSitting = row.sitting !== null
+  const field = (
+    <CodeField
+      code={form.code}
+      onCodeChange={form.handleCodeChange}
+      isPending={form.isPending}
+      error={form.error}
+      blocked={form.blocked}
+    />
+  )
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Enter internal exam code</DialogTitle>
-          <DialogDescription>
-            {subjectShort ? `${subjectShort} — ` : ''}
-            {subjectName}. Paste or type the {CODE_LENGTH}-character code provided by your
-            administrator.
-          </DialogDescription>
-        </DialogHeader>
+    <Dialog open={open} onOpenChange={form.handleClose}>
+      <DialogContent
+        className={cn(
+          isSitting &&
+            'flex max-h-(--dialog-max-h) flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog-wide',
+        )}
+      >
+        <ModalHeader row={row} sitting={isSitting} />
         <form
-          onSubmit={handleSubmit}
-          className="space-y-stack"
+          onSubmit={form.handleSubmit}
+          className={cn(isSitting ? 'flex min-h-0 flex-1 flex-col' : 'space-y-stack')}
           data-testid="code-entry-form"
           noValidate
         >
-          <div className="space-y-2">
-            <Label htmlFor="internal-exam-code">Code</Label>
-            <Input
-              id="internal-exam-code"
-              data-testid="code-input"
-              value={code}
-              onChange={(e) => {
-                reset()
-                setCode(sanitize(e.target.value))
-              }}
-              disabled={isPending}
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              inputMode="text"
-              maxLength={CODE_LENGTH}
-              placeholder="ABC23XYZ"
-              className="tabular-nums tracking-code uppercase"
-              aria-invalid={error !== null}
-            />
-            <BlockedStartAlert message={error} blocked={blocked} startLabel="exam" />
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handleClose(false)}
-              disabled={isPending}
-            >
-              Cancel
-            </Button>
-            <LoadingButton
-              type="submit"
-              disabled={!isValid}
-              loading={isPending}
-              loadingText="Starting…"
-            >
-              Start exam
-            </LoadingButton>
-          </DialogFooter>
+          <ModalBody
+            row={row}
+            mode={form.mode}
+            accepted={form.accepted}
+            onAcceptedChange={form.setAccepted}
+            field={field}
+          />
+          <ModalFooter
+            sitting={isSitting}
+            pending={form.isPending}
+            canStart={form.canStart}
+            onCancel={() => form.handleClose(false)}
+          />
         </form>
       </DialogContent>
     </Dialog>
   )
+}
+
+export function CodeEntryModal({ open, onOpenChange, row }: Readonly<Props>) {
+  if (!row) return null
+  return <CodeEntryDialog key={row.id} open={open} onOpenChange={onOpenChange} row={row} />
 }

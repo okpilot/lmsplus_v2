@@ -1,0 +1,153 @@
+/**
+ * E2E — student declaration + briefing in the code-entry dialog (#1778 PR 3.10).
+ *
+ * Student context: e2e/.auth/internal-exam-student.json. Seeds sittings, hence the admin-* name.
+ * The dialog is asserted against the exam_configs row `seedSittingFor` returns.
+ */
+
+import { type Browser, expect, type Page, test } from '@playwright/test'
+import { signInAsAdmin } from './helpers/admin-supabase'
+import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
+import {
+  resetStudentQuizSessions,
+  SESSION_ID_URL,
+  sessionIdFromUrl,
+} from './helpers/quiz-session-id'
+import { insertLegacyCodeFor, seedSittingFor } from './helpers/sitting-code'
+import {
+  cleanupInternalExamStudentActiveSessions,
+  getAdminClient,
+  INTERNAL_EXAM_STUDENT_EMAIL,
+} from './helpers/supabase'
+import { skipNearUtcRollover } from './helpers/utc-rollover'
+
+const SUBJECT = 'Meteorology'
+const CHECKBOX_NAME = /I have read and accept these conditions\./i
+const REM = 16
+
+async function resetAll(): Promise<void> {
+  await cleanupInternalExamStudentActiveSessions(await signInAsAdmin())
+  await resetStudentQuizSessions(INTERNAL_EXAM_STUDENT_EMAIL)
+  await cleanupE2eExamSittings()
+}
+
+async function openDialog(browser: Browser, width: number, height: number): Promise<Page> {
+  const context = await browser.newContext({
+    storageState: 'e2e/.auth/internal-exam-student.json',
+    viewport: { width, height },
+  })
+  const page = await context.newPage()
+  await page.goto('/app/internal-exam')
+  await page.getByTestId('start-button').first().click()
+  await expect(page.getByTestId('code-entry-form')).toBeVisible()
+  return page
+}
+
+test.beforeEach(async () => {
+  skipNearUtcRollover()
+  await resetAll()
+})
+
+test.afterEach(async () => {
+  await resetAll()
+})
+
+test.describe('internal exam declaration', () => {
+  test.setTimeout(120_000)
+
+  for (const [mode, version] of [
+    ['remote', 'remote-v1'],
+    ['in_person', 'in-person-v1'],
+  ] as const) {
+    test(`${mode}: ticking the declaration starts the exam and stores ${version}`, async ({
+      browser,
+    }) => {
+      const { code } = await seedSittingFor({
+        studentEmail: INTERNAL_EXAM_STUDENT_EMAIL,
+        subjectFragment: SUBJECT,
+        mode,
+      })
+      if (code === null) throw new Error('seed returned no code')
+      const page = await openDialog(browser, 1280, 900)
+      await page.getByTestId('code-input').fill(code)
+      const start = page.getByRole('button', { name: 'Start exam' })
+      await expect(start).toBeDisabled()
+      await page.getByRole('checkbox', { name: CHECKBOX_NAME }).click()
+      await expect(start).toBeEnabled()
+      await start.click()
+      await expect(page).toHaveURL(SESSION_ID_URL)
+      const { data, error } = await getAdminClient()
+        .from('quiz_sessions')
+        .select('declaration_version, declaration_accepted_at')
+        .eq('id', sessionIdFromUrl(page.url()))
+        .single()
+      expect(error).toBeNull()
+      expect(data?.declaration_version).toBe(version)
+      expect(data?.declaration_accepted_at).not.toBeNull()
+    })
+  }
+
+  test('briefing shows the values of the enabled exam_configs row', async ({ browser }) => {
+    const { examConfig } = await seedSittingFor({
+      studentEmail: INTERNAL_EXAM_STUDENT_EMAIL,
+      subjectFragment: SUBJECT,
+    })
+    const page = await openDialog(browser, 1280, 900)
+    const dialog = page.locator('[data-slot="dialog-content"]')
+    await expect(dialog.getByText(`${examConfig.total_questions}`, { exact: true })).toBeVisible()
+    await expect(
+      dialog.getByText(`${Math.round(examConfig.time_limit_seconds / 60)} minutes`, {
+        exact: true,
+      }),
+    ).toBeVisible()
+    await expect(dialog.getByText(`${examConfig.pass_mark}%`, { exact: true })).toBeVisible()
+  })
+
+  for (const [width, height] of [
+    [1280, 900],
+    [800, 900],
+    [800, 500],
+  ] as const) {
+    test(`layout fits at ${width}x${height}`, async ({ browser }) => {
+      await seedSittingFor({ studentEmail: INTERNAL_EXAM_STUDENT_EMAIL, subjectFragment: SUBJECT })
+      const page = await openDialog(browser, width, height)
+      const dialog = page.locator('[data-slot="dialog-content"]')
+      const body = dialog.locator('.overflow-y-auto').first()
+      const overflow = (el: Element) => el.scrollWidth <= el.clientWidth
+      expect(await dialog.evaluate(overflow)).toBe(true)
+      expect(await body.evaluate(overflow)).toBe(true)
+
+      const label = dialog.getByText('Permitted materials', { exact: true })
+      const lineHeight = await label.evaluate((el) =>
+        Number.parseFloat(getComputedStyle(el).lineHeight),
+      )
+      const labelBox = await label.boundingBox()
+      expect(labelBox?.height ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(lineHeight * 1.5)
+
+      const box = await dialog.boundingBox()
+      expect(box?.width ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(42 * REM)
+      expect(box?.width ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(width - 2 * REM)
+
+      await body.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+      const startBox = await page.getByRole('button', { name: 'Start exam' }).boundingBox()
+      expect(
+        (startBox?.y ?? Number.POSITIVE_INFINITY) + (startBox?.height ?? 0),
+      ).toBeLessThanOrEqual(height)
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    })
+  }
+
+  test('legacy row dialog keeps the default width and shows no briefing or checkbox', async ({
+    browser,
+  }) => {
+    await insertLegacyCodeFor({
+      studentEmail: INTERNAL_EXAM_STUDENT_EMAIL,
+      subjectFragment: SUBJECT,
+    })
+    const page = await openDialog(browser, 1280, 900)
+    await expect(page.getByRole('checkbox')).toHaveCount(0)
+    await expect(page.getByText('Permitted materials')).toHaveCount(0)
+    const box = await page.locator('[data-slot="dialog-content"]').boundingBox()
+    expect(box?.width ?? Number.POSITIVE_INFINITY).toBeLessThan(42 * REM)
+  })
+})

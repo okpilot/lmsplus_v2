@@ -85,6 +85,9 @@ test.describe('internal exam start blocked by an open quiz', () => {
       await page.getByTestId('start-button').first().click()
       await expect(page.getByTestId('code-entry-form')).toBeVisible()
       await page.getByTestId('code-input').fill(code)
+      await page
+        .getByRole('checkbox', { name: /I have read and accept these conditions\./i })
+        .click()
       await page.getByRole('button', { name: 'Start exam' }).click()
 
       await expect(page.getByText(`Your ${subject} quiz is still open.`)).toBeVisible({

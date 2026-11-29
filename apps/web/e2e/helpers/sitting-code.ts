@@ -1,3 +1,4 @@
+import type { SittingMode } from '@/lib/utils/sitting-mode-label'
 import { ADMIN_TEST_EMAIL } from './admin-supabase'
 import { randomCode } from './code-gen'
 import { makeSittingSeedMaterials } from './exam-sitting-markers'
@@ -20,6 +21,13 @@ function codeExpiry(scheduledAt: Date): string {
 
 type Admin = ReturnType<typeof getAdminClient>
 type SeedStatus = 'scheduled' | 'open'
+type ExamConfigRow = {
+  id: string
+  total_questions: number
+  time_limit_seconds: number
+  pass_mark: number
+}
+
 type Ids = {
   orgId: string
   adminId: string
@@ -27,6 +35,7 @@ type Ids = {
   studentName: string
   subjectId: string
   courseId: string
+  examConfig: ExamConfigRow
 }
 
 function fail(what: string, error: { message: string } | null): never {
@@ -64,7 +73,7 @@ async function lookupIds(admin: Admin, studentEmail: string, subjectFragment: st
   // WHERE enabled, so a drifted seed failed here instead of inside a spec.
   const config = await admin
     .from('exam_configs')
-    .select('id')
+    .select('id, total_questions, time_limit_seconds, pass_mark')
     .eq('organization_id', adminRow.data.organization_id)
     .eq('subject_id', subject.data.id)
     .eq('enabled', true)
@@ -78,6 +87,7 @@ async function lookupIds(admin: Admin, studentEmail: string, subjectFragment: st
     userId: student.data.id,
     studentName: student.data.full_name ?? fail('student full_name (row locators need it)', null),
     subjectId: subject.data.id,
+    examConfig: config.data,
     courseId: subject.data.course_id,
   }
 }
@@ -174,7 +184,7 @@ export async function ensureEnrolment(
 async function insertSitting(
   admin: Admin,
   c: Ids,
-  opts: { status: SeedStatus; scheduledAt?: string; invigilatorId?: string },
+  opts: { status: SeedStatus; scheduledAt?: string; invigilatorId?: string; mode?: SittingMode },
 ): Promise<{ id: string; scheduledAt: string }> {
   const { status, scheduledAt } = opts
   const now = new Date().toISOString()
@@ -182,7 +192,7 @@ async function insertSitting(
     .from('exam_sittings')
     .insert({
       organization_id: c.orgId,
-      mode: 'remote',
+      mode: opts.mode ?? 'remote',
       invigilator_id: opts.invigilatorId ?? c.adminId,
       created_by: c.adminId,
       scheduled_at: scheduledAt ?? now,
@@ -208,6 +218,8 @@ export type SeedSittingForInput = {
   invigilatorId?: string
   /** Default true: the entry is ID-checked and admitted. False leaves the four admit columns NULL. */
   admitted?: boolean
+  /** Default remote. */
+  mode?: SittingMode
 }
 
 /**
@@ -217,9 +229,15 @@ export type SeedSittingForInput = {
  * the row once `private.sitting_day_ended(scheduled_at)` is true — a run that crosses UTC midnight
  * between the seed and the student's reload loses it.
  */
-export async function seedSittingFor(
-  input: SeedSittingForInput,
-): Promise<{ code: string | null; sittingId: string; studentName: string; entryId: string }> {
+export async function seedSittingFor(input: SeedSittingForInput): Promise<{
+  code: string | null
+  sittingId: string
+  studentName: string
+  entryId: string
+  subjectId: string
+  orgId: string
+  examConfig: ExamConfigRow
+}> {
   const admin = getAdminClient()
   const c = await lookupIds(admin, input.studentEmail, input.subjectFragment)
   await ensureEnrolment(admin, c)
@@ -227,6 +245,7 @@ export async function seedSittingFor(
     status: input.status ?? 'open',
     scheduledAt: input.scheduledAt,
     invigilatorId: input.invigilatorId,
+    mode: input.mode,
   })
   const sittingId = sitting.id
   const cand = await admin
@@ -247,7 +266,15 @@ export async function seedSittingFor(
   if (entry.error || !entry.data) fail('entry', entry.error)
   const code =
     input.withCode === false ? null : await insertCode(admin, c, entry.data.id, sitting.scheduledAt)
-  return { code, sittingId, studentName: c.studentName, entryId: entry.data.id }
+  return {
+    code,
+    sittingId,
+    studentName: c.studentName,
+    entryId: entry.data.id,
+    subjectId: c.subjectId,
+    orgId: c.orgId,
+    examConfig: c.examConfig,
+  }
 }
 
 function admitColumns(adminId: string) {

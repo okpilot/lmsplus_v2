@@ -49,19 +49,52 @@ vi.mock('@/components/ui/dialog', () => ({
   DialogFooter: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 
+import type { AvailableInternalExam } from '../queries'
 import { CodeEntryModal } from './code-entry-modal'
 
-function renderModal(open = true) {
+const LEGACY_ROW: AvailableInternalExam = {
+  id: 'code-legacy',
+  subjectId: 'subj-1',
+  subjectName: 'Air Law',
+  subjectShort: 'ALW',
+  expiresAt: '2026-11-29T23:00:00.000Z',
+  issuedAt: '2026-11-29T09:00:00.000Z',
+  admitted: true,
+  briefing: null,
+  sitting: null,
+}
+
+function sittingRow(
+  mode: 'remote' | 'in_person' = 'remote',
+  over: Partial<AvailableInternalExam> = {},
+): AvailableInternalExam {
+  return {
+    ...LEGACY_ROW,
+    id: `code-${mode}`,
+    briefing: { totalQuestions: 20, timeLimitSeconds: 3600, passMark: 75 },
+    sitting: {
+      id: 'sit-1',
+      scheduledAt: '2026-11-29T09:00:00.000Z',
+      mode,
+      status: 'open',
+      permittedMaterials: 'Calculator',
+    },
+    ...over,
+  }
+}
+
+function renderModal(row: AvailableInternalExam = LEGACY_ROW, open = true) {
   const onOpenChange = vi.fn()
-  const utils = render(
-    <CodeEntryModal
-      open={open}
-      onOpenChange={onOpenChange}
-      subjectName="Air Law"
-      subjectShort="ALW"
-    />,
-  )
+  const utils = render(<CodeEntryModal open={open} onOpenChange={onOpenChange} row={row} />)
   return { ...utils, onOpenChange }
+}
+
+const startButton = () => screen.getByRole('button', { name: /start exam/i })
+const checkbox = () =>
+  screen.getByRole('checkbox', { name: /I have read and accept these conditions\./i })
+
+async function typeCode(code = 'ABCD2345') {
+  await userEvent.type(screen.getByTestId('code-input'), code)
 }
 
 describe('CodeEntryModal', () => {
@@ -309,5 +342,162 @@ describe('CodeEntryModal', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /cancel/i })).toBeDisabled())
     await userEvent.click(screen.getByTestId('dialog-dismiss'))
     expect(onOpenChange).not.toHaveBeenCalled()
+  })
+  // ---- Declaration (#1778 PR 3.10) ----------------------------------------
+
+  it('keeps Start disabled with a valid code until the declaration is ticked', async () => {
+    renderModal(sittingRow('remote'))
+    await typeCode()
+    expect(startButton()).toBeDisabled()
+    await userEvent.click(checkbox())
+    expect(startButton()).toBeEnabled()
+  })
+
+  it('re-disables Start when the declaration is unticked', async () => {
+    renderModal(sittingRow('remote'))
+    await typeCode()
+    await userEvent.click(checkbox())
+    await userEvent.click(checkbox())
+    expect(startButton()).toBeDisabled()
+  })
+
+  it('keeps Start disabled for a short code even when the declaration is ticked', async () => {
+    renderModal(sittingRow('remote'))
+    await typeCode('ABCD')
+    await userEvent.click(checkbox())
+    expect(startButton()).toBeDisabled()
+  })
+
+  it('shows no checkbox, briefing or declaration for a legacy row, and starts without a version', async () => {
+    mockStartInternalExam.mockResolvedValue({ success: true, sessionId: 'sess-1' })
+    renderModal(LEGACY_ROW)
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByText('Permitted materials')).not.toBeInTheDocument()
+    expect(screen.queryByText(/I am the person named on this account/i)).not.toBeInTheDocument()
+    await typeCode()
+    expect(startButton()).toBeEnabled()
+    await userEvent.click(startButton())
+    await waitFor(() => expect(mockStartInternalExam).toHaveBeenCalledTimes(1))
+    expect(mockStartInternalExam.mock.calls[0]?.[0]).toEqual({ code: 'ABCD2345' })
+    expect(mockStartInternalExam.mock.calls[0]?.[0]).not.toHaveProperty('declarationVersion')
+  })
+
+  it('shows the 5 remote declaration items including the camera clause', () => {
+    renderModal(sittingRow('remote'))
+    expect(screen.getByText(/My camera is on and stays on/i)).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(5)
+  })
+
+  it('shows the 4 in-person declaration items without the camera clause', () => {
+    renderModal(sittingRow('in_person'))
+    expect(screen.queryByText(/camera/i)).not.toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(4)
+  })
+
+  it('renders the briefing grid for a sitting row', () => {
+    renderModal(sittingRow('remote'))
+    for (const label of ['Subject', 'Questions', 'Time limit', 'Pass mark', 'Mode']) {
+      expect(screen.getByText(label)).toBeInTheDocument()
+    }
+    expect(screen.getByText('Permitted materials')).toBeInTheDocument()
+    expect(screen.getByText('20')).toBeInTheDocument()
+    expect(screen.getByText('60 minutes')).toBeInTheDocument()
+    expect(screen.getByText('75%')).toBeInTheDocument()
+    expect(screen.getByText('Calculator')).toBeInTheDocument()
+  })
+
+  it('omits the exam figures but still requires the declaration when briefing is null', async () => {
+    renderModal(sittingRow('remote', { briefing: null }))
+    expect(screen.queryByText('Questions')).not.toBeInTheDocument()
+    expect(screen.queryByText('Time limit')).not.toBeInTheDocument()
+    expect(screen.queryByText('Pass mark')).not.toBeInTheDocument()
+    expect(screen.getByText('Permitted materials')).toBeInTheDocument()
+    await typeCode()
+    expect(startButton()).toBeDisabled()
+    await userEvent.click(checkbox())
+    expect(startButton()).toBeEnabled()
+  })
+
+  it.each([
+    ['remote', 'remote-v1'],
+    ['in_person', 'in-person-v1'],
+  ] as const)('starts a %s row with declarationVersion %s', async (mode, version) => {
+    mockStartInternalExam.mockResolvedValue({ success: true, sessionId: 'sess-1' })
+    renderModal(sittingRow(mode))
+    await typeCode()
+    await userEvent.click(checkbox())
+    await userEvent.click(startButton())
+    await waitFor(() =>
+      expect(mockStartInternalExam).toHaveBeenCalledWith({
+        code: 'ABCD2345',
+        declarationVersion: version,
+      }),
+    )
+  })
+
+  it('renders the invalid_declaration_version message in the alert', async () => {
+    mockStartInternalExam.mockResolvedValue({
+      success: false,
+      error: 'This declaration is out of date. Reload the page and try again.',
+    })
+    renderModal(sittingRow('remote'))
+    await typeCode()
+    await userEvent.click(checkbox())
+    await userEvent.click(startButton())
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(/declaration is out of date/i),
+    )
+  })
+
+  it('resets the code and the tick when a different row opens', async () => {
+    const { rerender, onOpenChange } = renderModal(sittingRow('remote'))
+    await typeCode()
+    await userEvent.click(checkbox())
+    rerender(
+      <CodeEntryModal
+        open
+        onOpenChange={onOpenChange}
+        row={sittingRow('remote', { id: 'code-other' })}
+      />,
+    )
+    expect((screen.getByTestId('code-input') as HTMLInputElement).value).toBe('')
+    expect(checkbox()).not.toBeChecked()
+  })
+
+  it('sends the same declarationVersion on the blocked-start save-and-start retry', async () => {
+    mockStartInternalExam
+      .mockResolvedValueOnce({ success: false, error: 'Another session is active', blocked: true })
+      .mockResolvedValueOnce({ success: true, sessionId: 'sess-abc' })
+    mockGetActivePracticeSession.mockResolvedValue({
+      success: true,
+      session: { sessionId: 'blocker-1', subjectName: 'Meteorology' },
+    })
+    renderModal(sittingRow('in_person'))
+    await typeCode()
+    await userEvent.click(checkbox())
+    await userEvent.click(startButton())
+    await userEvent.click(
+      await screen.findByRole('button', { name: /save quiz for later and start exam/i }),
+    )
+    await waitFor(() => expect(mockStartInternalExam).toHaveBeenCalledTimes(2))
+    expect(mockStartInternalExam).toHaveBeenNthCalledWith(1, {
+      code: 'ABCD2345',
+      declarationVersion: 'in-person-v1',
+    })
+    expect(mockStartInternalExam).toHaveBeenNthCalledWith(2, {
+      code: 'ABCD2345',
+      declarationVersion: 'in-person-v1',
+    })
+  })
+
+  it('starts once when a sitting row form is submitted twice before the action resolves', async () => {
+    mockStartInternalExam.mockReturnValue(new Promise(() => {}))
+    renderModal(sittingRow('remote'))
+    await typeCode()
+    await userEvent.click(checkbox())
+    const form = screen.getByTestId('code-entry-form')
+    form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }))
+    form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }))
+    await waitFor(() => expect(mockStartInternalExam).toHaveBeenCalledTimes(1))
   })
 })

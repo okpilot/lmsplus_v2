@@ -6,14 +6,18 @@ vi.mock('./code-entry-modal', () => ({
   CodeEntryModal: ({
     open,
     onOpenChange,
+    row,
   }: {
     open: boolean
     onOpenChange: (o: boolean) => void
+    row: { id: string; subjectName: string } | null
   }) => (
     <button
       type="button"
       data-testid="code-entry-modal"
       data-open={open ? 'true' : 'false'}
+      data-row-id={row?.id ?? ''}
+      data-row-subject={row?.subjectName ?? ''}
       onClick={() => onOpenChange(false)}
     />
   ),
@@ -30,6 +34,7 @@ const ROW: AvailableInternalExam = {
   expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
   issuedAt: new Date().toISOString(),
   admitted: true,
+  briefing: null,
   sitting: null,
 }
 
@@ -72,6 +77,14 @@ describe('AvailableTab', () => {
     expect(screen.queryByTestId('code-entry-modal')).toBeNull()
     await userEvent.click(screen.getByTestId('start-button'))
     expect(screen.getByTestId('code-entry-modal').getAttribute('data-open')).toBe('true')
+  })
+
+  it('passes the selected row to the code-entry modal', async () => {
+    render(<AvailableTab rows={[ROW]} />)
+    await userEvent.click(screen.getByTestId('start-button'))
+    const modal = screen.getByTestId('code-entry-modal')
+    expect(modal.getAttribute('data-row-id')).toBe('code-1')
+    expect(modal.getAttribute('data-row-subject')).toBe('Air Law')
   })
 
   describe('onDialogOpenChange', () => {
@@ -117,6 +130,7 @@ describe('AvailableTab', () => {
         scheduledAt: '2026-05-01T09:30:00.000Z',
         mode: 'remote',
         status,
+        permittedMaterials: null,
       } as AvailableInternalExam['sitting'],
     })
 

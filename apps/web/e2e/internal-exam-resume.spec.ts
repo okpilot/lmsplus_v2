@@ -60,6 +60,7 @@ async function startInternalExamAsStudent(page: Page, code: string): Promise<voi
   await page.getByTestId('start-button').first().click()
   await expect(page.getByTestId('code-entry-form')).toBeVisible()
   await page.getByTestId('code-input').fill(code)
+  await page.getByRole('checkbox', { name: /I have read and accept these conditions\./i }).click()
   await page.getByRole('button', { name: 'Start exam' }).click()
   await page.waitForURL(SESSION_ID_URL, { timeout: 15_000 })
   await expect(page.getByText(/Question \d/)).toBeVisible({ timeout: 10_000 })

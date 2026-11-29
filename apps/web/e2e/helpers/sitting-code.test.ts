@@ -632,6 +632,44 @@ describe('seedSittingFor admission columns', () => {
   })
 })
 
+describe('seedSittingFor mode and return shape', () => {
+  const CONFIG_FULL = { id: 'cfg-1', total_questions: 20, time_limit_seconds: 3600, pass_mark: 75 }
+  const queues = (): Record<string, Resp[]> => ({
+    ...SEED_QUEUES(),
+    exam_configs: [ok(CONFIG_FULL)],
+  })
+
+  it('defaults the sitting mode to remote', async () => {
+    const rec = fakeAdminRec(queues())
+    await seedSittingFor(SEED_INPUT)
+    expect(rec.inserts.find((w) => w.table === 'exam_sittings')?.payload.mode).toBe('remote')
+  })
+
+  it('passes mode in_person through to the sitting insert', async () => {
+    const rec = fakeAdminRec(queues())
+    await seedSittingFor({ ...SEED_INPUT, mode: 'in_person' })
+    expect(rec.inserts.find((w) => w.table === 'exam_sittings')?.payload.mode).toBe('in_person')
+  })
+
+  it('returns code, sittingId, studentName, entryId, subjectId, orgId and the examConfig row', async () => {
+    fakeAdminRec(queues())
+    const res = await seedSittingFor(SEED_INPUT)
+    expect(res).toMatchObject({
+      code: expect.stringMatching(/^[A-Z0-9]{8}$/),
+      sittingId: 'sit-1',
+      studentName: 'Fixture Student',
+      entryId: 'entry-1',
+      subjectId: 'subj-1',
+      orgId: 'org-1',
+    })
+    expect(res).toHaveProperty('examConfig')
+    expect(JSON.stringify((res as { examConfig: unknown }).examConfig)).toEqual(
+      expect.stringContaining('3600'),
+    )
+    expect((res as { examConfig: Record<string, unknown> }).examConfig).toMatchObject(CONFIG_FULL)
+  })
+})
+
 describe('admitEntryAsAdmin', () => {
   it('sets all four admit columns on the entry, the *_by columns being the e2e admin id', async () => {
     const rec = fakeAdminRec({
