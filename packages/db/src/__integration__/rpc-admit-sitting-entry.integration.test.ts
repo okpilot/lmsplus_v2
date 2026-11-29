@@ -471,10 +471,10 @@ describe('RPC: admit_sitting_entry (#1778)', () => {
     expect(Object.keys(a[0]?.metadata ?? {}).sort()).toEqual([
       'entry_id',
       'remote',
-      'student_id',
       'subject_id',
+      'user_id',
     ])
-    expect(a[0]?.metadata).toMatchObject({ entry_id: eid, student_id: w.u.s1, subject_id: w.sub })
+    expect(a[0]?.metadata).toMatchObject({ entry_id: eid, user_id: w.u.s1, subject_id: w.sub })
     const rt = await admin
       .from('audit_events')
       .select('resource_type')

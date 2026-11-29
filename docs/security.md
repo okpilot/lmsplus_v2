@@ -769,7 +769,7 @@ CREATE POLICY audit_read_admins ON audit_events
 | `exam_sitting.updated` | Admin changes time, mode or materials (materials not sent by product code, Decision 260) (`update_exam_sitting()`; metadata `{scheduled_at:{old,new}, mode:{old,new}, permitted_materials_changed, codes_restamped}`; none when nothing changed) |
 | `exam_sitting.invigilator_reassigned` | Invigilator changed (`update_exam_sitting()`; metadata `{from, to}`) |
 | `exam_sitting.started` | `start_exam_sitting()`; metadata `{codes_restamped, invigilator_active, entries_without_code}` |
-| `exam_sitting.entry_admitted` | `admit_sitting_entry()`; resource = the sitting; metadata `{entry_id, student_id, subject_id, remote}`; one row per entry (re-admit writes none) |
+| `exam_sitting.entry_admitted` | `admit_sitting_entry()`; resource = the sitting; metadata `{entry_id, user_id, subject_id, remote}`; one row per entry (re-admit writes none) |
 | `exam_sitting.closed` | `close_exam_sitting()` or lazy auto-close; metadata `{codes_voided, attempts_running, absent_count, automatic}` |
 | `exam_sitting.cancelled` | `cancel_exam_sitting()` or lazy auto-cancel of a never-started sitting; metadata `{codes_voided}` plus, when automatic, `{automatic, reason, emailed_codes_pending_notice}` |
 | `exam_sitting.candidates_added` | `add_exam_sitting_candidates()`; metadata `{added, skipped_existing, skipped_deactivated, group_ids}` |

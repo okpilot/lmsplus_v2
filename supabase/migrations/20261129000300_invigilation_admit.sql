@@ -41,10 +41,10 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
   IF v_e.admitted_at IS NOT NULL THEN RETURN; END IF;
   IF EXISTS (SELECT 1 FROM public.internal_exam_codes c
-               LEFT JOIN public.quiz_sessions q ON q.id = c.consumed_session_id
+               JOIN public.quiz_sessions q ON q.id = c.consumed_session_id
               WHERE c.sitting_entry_id = p_entry_id AND c.organization_id = v_g.org_id AND c.consumed_at IS NOT NULL
                 AND c.deleted_at IS NULL AND c.voided_at IS NULL
-                AND (q.id IS NULL OR (q.deleted_at IS NULL AND q.voided_at IS NULL))) THEN
+                AND q.deleted_at IS NULL AND q.voided_at IS NULL) THEN
     RAISE EXCEPTION 'entry_has_attempt';
   END IF;
 
@@ -58,7 +58,7 @@ BEGIN
   INSERT INTO public.audit_events
     (organization_id, actor_id, actor_role, event_type, resource_type, resource_id, metadata)
   VALUES (v_g.org_id, v_g.staff_id, v_g.staff_role, 'exam_sitting.entry_admitted', 'exam_sitting', v_sid,
-    jsonb_build_object('entry_id', p_entry_id, 'student_id', v_e.user_id, 'subject_id', v_e.subject_id,
+    jsonb_build_object('entry_id', p_entry_id, 'user_id', v_e.user_id, 'subject_id', v_e.subject_id,
                        'remote', v_s.mode = 'remote'));
 END;
 $$;
