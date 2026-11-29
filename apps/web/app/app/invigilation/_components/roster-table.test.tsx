@@ -36,7 +36,6 @@ function row(over: Record<string, unknown> = {}) {
   }
 }
 
-// biome-ignore lint/suspicious/noExplicitAny: fixture rows are plain objects
 type Rows = any
 
 function renderTable(rows: Record<string, unknown>[], totalCount = rows.length) {
