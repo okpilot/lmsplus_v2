@@ -11,8 +11,12 @@ vi.mock('./live-refresh', () => ({
   },
 }))
 vi.mock('./live-update-notice', () => ({ LiveUpdateNotice: () => <p>degraded-notice</p> }))
+const mockRosterProps = vi.hoisted(() => vi.fn())
 vi.mock('./roster-table', () => ({
-  RosterTable: (p: { totalCount: number }) => <p>roster-{p.totalCount}</p>,
+  RosterTable: (p: { totalCount: number; admit: unknown }) => {
+    mockRosterProps(p.admit)
+    return <p>roster-{p.totalCount}</p>
+  },
 }))
 vi.mock('./sitting-actions', () => ({
   SittingActions: (p: { sittingId: string }) => <p>actions-{p.sittingId}</p>,
@@ -59,6 +63,22 @@ describe('SittingBody', () => {
       <SittingBody view={{ degraded: false, sitting: detail('closed'), roster, poll: false }} />,
     )
     expect(screen.queryByText('actions-s1')).not.toBeInTheDocument()
+  })
+
+  it('passes { sittingId, status, mode } as admit for a loaded view', () => {
+    render(<SittingBody view={{ degraded: false, sitting: detail('open'), roster, poll: false }} />)
+    expect(mockRosterProps).toHaveBeenCalledWith({
+      sittingId: 's1',
+      status: 'open',
+      mode: 'remote',
+    })
+  })
+
+  it('passes admit null when degraded', () => {
+    render(
+      <SittingBody view={{ degraded: true, sitting: detail('open'), roster: null, poll: true }} />,
+    )
+    expect(mockRosterProps).not.toHaveBeenCalledWith(expect.objectContaining({ sittingId: 's1' }))
   })
 
   it('passes poll to LiveRefresh', () => {

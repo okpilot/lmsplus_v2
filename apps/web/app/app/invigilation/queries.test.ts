@@ -287,6 +287,8 @@ const ROSTER_ROW = {
   last_activity: '2026-11-20T09:41:07Z',
   score: null,
   passed: null,
+  admitted_at: null,
+  id_checked_at: null,
   total_count: 501,
 }
 
@@ -379,6 +381,27 @@ describe('getRoster', () => {
     expect((err as Error).message).not.toContain('invalid_input')
     expect(console.error).toHaveBeenCalled()
     expect(mockNotFound).not.toHaveBeenCalled()
+  })
+
+  it('maps admitted_at to admittedAt, null when absent, and no id_checked_at', async () => {
+    const { admitted_at: _a, ...without } = ROSTER_ROW
+    mockRpc.mockResolvedValue({
+      data: [
+        {
+          ...ROSTER_ROW,
+          admitted_at: '2026-11-20T09:35:00Z',
+          id_checked_at: '2026-11-20T09:35:00Z',
+        },
+        { ...without, entry_id: 'e-2' },
+      ],
+      error: null,
+    })
+    const r = await getRoster(SID)
+    expect(r.rows[0]?.admittedAt).toBe('2026-11-20T09:35:00Z')
+    expect(r.rows[1]?.admittedAt).toBeNull()
+    for (const k of ['id_checked_at', 'idCheckedAt', 'id_checked_by', 'admitted_by']) {
+      expect(r.rows[0]).not.toHaveProperty(k)
+    }
   })
 
   it('maps no code, question, answer or email key', async () => {
