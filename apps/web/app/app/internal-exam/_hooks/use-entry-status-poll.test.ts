@@ -378,4 +378,52 @@ describe('useEntryStatusPoll', () => {
     expect(mockFetch).not.toHaveBeenCalled()
     expect(reload).not.toHaveBeenCalled()
   })
+  describe('in-flight request when paused', () => {
+    const OTHER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+
+    async function pauseWhileInFlight(body: unknown, status = 200) {
+      let resolve: (v: unknown) => void = () => {}
+      mockFetch.mockReturnValue(new Promise((r) => (resolve = r)))
+      const rows = PENDING()
+      const hook = renderHook(({ paused }) => useEntryStatusPoll(rows, paused), {
+        initialProps: { paused: false },
+      })
+      await tick()
+      const signal = (mockFetch.mock.calls[0] as [string, RequestInit])[1].signal as AbortSignal
+      hook.rerender({ paused: true })
+      await act(async () => {
+        resolve(respond(status, body))
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      return { signal, hook, rows }
+    }
+
+    it('aborts the in-flight request on pause', async () => {
+      const { signal } = await pauseWhileInFlight([])
+      expect(signal.aborted).toBe(true)
+    })
+
+    it('discards an unknown-id response', async () => {
+      await pauseWhileInFlight([{ id: OTHER, admitted: false, sittingStatus: 'open' }])
+      expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('discards a 403 response', async () => {
+      await pauseWhileInFlight({}, 403)
+      expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('discards a response that drops the row', async () => {
+      const { hook, rows } = await pauseWhileInFlight([])
+      expect(hook.result.current).toBe(rows)
+      expect(reload).not.toHaveBeenCalled()
+    })
+
+    it('discards an admitted response', async () => {
+      const { hook, rows } = await pauseWhileInFlight([
+        { id: ID_A, admitted: true, sittingStatus: 'open' },
+      ])
+      expect(hook.result.current).toBe(rows)
+    })
+  })
 })

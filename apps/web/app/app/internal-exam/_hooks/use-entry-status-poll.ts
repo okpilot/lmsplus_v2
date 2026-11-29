@@ -48,6 +48,7 @@ type PollState = {
   inFlight: boolean
   reloaded: boolean
   unauthorized: number
+  paused: boolean
   controller: AbortController | null
 }
 
@@ -84,6 +85,7 @@ async function runPoll(state: PollState, onOk: (map: Map<string, LiveEntryStatus
   const { controller, timeout } = startRequest(state)
   try {
     const result = await fetchEntryStatus(controller.signal)
+    if (state.paused) return
     recordResult(state, result)
     if (result?.kind === 'ok') onOk(result.map)
   } catch {
@@ -106,6 +108,7 @@ export function useEntryStatusPoll(
     inFlight: false,
     reloaded: false,
     unauthorized: 0,
+    paused,
     controller: null,
   }).current
 
@@ -119,6 +122,11 @@ export function useEntryStatusPoll(
       setLive({ rows, map })
     })
   })
+
+  useEffect(() => {
+    state.paused = paused
+    if (paused) state.controller?.abort()
+  }, [paused, state])
 
   useEffect(() => {
     if (!enabled) return

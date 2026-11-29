@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CardList } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import type { AvailableInternalExam } from '../queries'
@@ -17,8 +17,14 @@ export function AvailableTab({ rows, onDialogOpenChange }: Readonly<Props>) {
 
   function select(row: AvailableInternalExam | null) {
     setSelected(row)
-    onDialogOpenChange?.(row !== null)
   }
+
+  const modalRendered = selected !== null && rows.length > 0
+  useEffect(() => {
+    if (!modalRendered) return
+    onDialogOpenChange?.(true)
+    return () => onDialogOpenChange?.(false)
+  }, [modalRendered, onDialogOpenChange])
 
   if (rows.length === 0) {
     return (

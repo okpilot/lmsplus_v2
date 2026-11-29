@@ -75,6 +75,26 @@ describe('AvailableTab', () => {
     expect(modal.getAttribute('data-open')).toBe('true')
   })
 
+  describe('onDialogOpenChange', () => {
+    it('reports false when the rows empty while the dialog is open', async () => {
+      const onChange = vi.fn()
+      const { rerender } = render(<AvailableTab rows={[ROW]} onDialogOpenChange={onChange} />)
+      await userEvent.click(screen.getByTestId('start-button'))
+      expect(onChange).toHaveBeenLastCalledWith(true)
+      rerender(<AvailableTab rows={[]} onDialogOpenChange={onChange} />)
+      expect(onChange).toHaveBeenLastCalledWith(false)
+    })
+
+    it('reports false when unmounted with the dialog open', async () => {
+      const onChange = vi.fn()
+      const { unmount } = render(<AvailableTab rows={[ROW]} onDialogOpenChange={onChange} />)
+      await userEvent.click(screen.getByTestId('start-button'))
+      onChange.mockClear()
+      unmount()
+      expect(onChange).toHaveBeenCalledWith(false)
+    })
+  })
+
   describe('sitting rows', () => {
     const SITTING_ROW = (status: string, admitted = true): AvailableInternalExam => ({
       ...ROW,
