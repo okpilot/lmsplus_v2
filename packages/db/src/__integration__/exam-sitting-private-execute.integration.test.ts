@@ -131,6 +131,7 @@ describe('exam sitting function privileges', () => {
       'list_exam_sittings',
       'get_exam_sitting_summary',
       'start_exam_sitting',
+      'close_exam_sitting',
       'list_my_active_internal_exam_codes',
       'add_exam_sitting_entries',
       'issue_sitting_exam_codes',
@@ -181,5 +182,21 @@ describe('exam sitting function privileges', () => {
       )
       expect(out, name).toBe('1:true:true')
     }
+  })
+
+  it('start_exam_sitting and close_exam_sitting are not executable by PUBLIC or anon, are SECURITY DEFINER with one definition, and the close core stays private', () => {
+    const names = ['start_exam_sitting', 'close_exam_sitting']
+    const { out, err } = psql(
+      `SELECT p.proname || ':' || has_function_privilege('public', p.oid, 'EXECUTE') || ':' || has_function_privilege('anon', p.oid, 'EXECUTE') || ':' || has_function_privilege('authenticated', p.oid, 'EXECUTE') || ':' || p.prosecdef || ':' || (p.proconfig @> ARRAY['search_path=public, pg_temp']) || ':' || p.provolatile::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN (${list(names)}) ORDER BY 1;`,
+    )
+    expect(err).toBe('')
+    expect(out.split('\n').filter(Boolean)).toEqual([
+      'close_exam_sitting:false:false:true:true:true:v',
+      'start_exam_sitting:false:false:true:true:true:v',
+    ])
+    const core = psql(
+      "SELECT has_function_privilege('public', p.oid, 'EXECUTE') || ':' || has_function_privilege('anon', p.oid, 'EXECUTE') || ':' || has_function_privilege('authenticated', p.oid, 'EXECUTE') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'private' AND p.proname = 'close_exam_sitting_core';",
+    )
+    expect(core.out).toBe('false:false:false')
   })
 })

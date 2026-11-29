@@ -102,11 +102,15 @@ test.describe('Red Team: void_sitting_code scope (MY)', () => {
         /sitting_not_found/,
       ],
       ['student', await createAuthenticatedClient(ATTACKER_EMAIL, ATTACKER_PASSWORD), /not_admin/],
-      ['instructor', await createAuthenticatedClient(ins.email, ins.password), /not_admin/],
+      [
+        'invigilator instructor',
+        await createAuthenticatedClient(ins.email, ins.password),
+        /not_admin/,
+      ],
       ['soft-deleted admin', softDel, /not_admin/],
     ]
 
-    sittingId = await createSittingRpc(egmontAdmin, a.adminUserId)
+    sittingId = await createSittingRpc(egmontAdmin, ins.instructorUserId)
     track.sittingIds.push(sittingId)
     otherSittingId = await createSittingRpc(egmontAdmin, a.adminUserId)
     track.sittingIds.push(otherSittingId)
