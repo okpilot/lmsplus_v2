@@ -121,7 +121,7 @@ function RosterRowSummary({ row, open, onToggle, admit, onError, error }: Readon
       <TableCell className="max-lg:hidden">
         <Result row={row} />
       </TableCell>
-      <TableCell className="w-1/3 whitespace-normal text-right lg:w-1/4">
+      <TableCell className="w-1/4 whitespace-normal text-right">
         {admit && canAdmit(row, admit.status) && (
           <AdmitButton
             entryId={row.entryId}
