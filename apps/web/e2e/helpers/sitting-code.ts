@@ -274,7 +274,9 @@ export async function admitEntryAsAdmin(entryId: string): Promise<void> {
     .from('exam_sitting_entries')
     .update(admitColumns(adminId))
     .eq('id', entryId)
+    .select('id')
   if (res.error) fail('admit entry', res.error)
+  if ((res.data?.length ?? 0) === 0) fail(`admit entry ${entryId}: no row updated`, null)
 }
 
 /** Admits every live entry of the sitting, or only `userId`'s. */
@@ -288,6 +290,8 @@ export async function admitSittingEntries(sittingId: string, userId?: string): P
   if (userId) query = query.eq('user_id', userId)
   const res = await query
   if (res.error) fail('entries lookup', res.error)
+  if ((res.data?.length ?? 0) === 0)
+    fail(`entries lookup for sitting ${sittingId}: no entries`, null)
   for (const row of res.data ?? []) await admitEntryAsAdmin(row.id)
 }
 

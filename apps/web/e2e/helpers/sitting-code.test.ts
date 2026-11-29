@@ -644,6 +644,11 @@ describe('admitEntryAsAdmin', () => {
     expect(upd?.admitted_by).toBe('admin-1')
     expect(rec.eqs).toContain('exam_sitting_entries:id=entry-7')
   })
+
+  it('fails when the update touched zero rows', async () => {
+    fakeAdminRec({ users: [ok(ADMIN_ROW)], exam_sitting_entries: [ok([])] })
+    await expect(admitEntryAsAdmin('entry-7')).rejects.toThrow('no row updated')
+  })
 })
 
 describe('admitSittingEntries', () => {
@@ -666,5 +671,10 @@ describe('admitSittingEntries', () => {
     const rec = fakeAdminRec(queues())
     await admitSittingEntries('sit-1', 'stu-1')
     expect(rec.eqs).toContain('exam_sitting_entries:user_id=stu-1')
+  })
+
+  it('fails when the entries lookup returns zero rows', async () => {
+    fakeAdminRec({ users: [ok(ADMIN_ROW)], exam_sitting_entries: [ok([])] })
+    await expect(admitSittingEntries('sit-1')).rejects.toThrow('no entries')
   })
 })

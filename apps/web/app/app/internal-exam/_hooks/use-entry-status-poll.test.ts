@@ -251,10 +251,21 @@ describe('useEntryStatusPoll', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1)
   })
 
-  it('polls a scheduled row regardless of date', async () => {
-    const tomorrow = new Date(Date.now() + 36 * 3_600_000).toISOString()
-    const rows = [row(ID_A, { status: 'scheduled', admitted: false, scheduledAt: tomorrow })]
+  it('skips the fetch for a later-day scheduled row until that UTC day, then fetches', async () => {
+    vi.setSystemTime(new Date('2026-11-29T22:00:00Z'))
+    const rows = [
+      row(ID_A, { status: 'scheduled', admitted: false, scheduledAt: '2026-11-30T09:00:00Z' }),
+    ]
     renderHook(() => useEntryStatusPoll(rows))
+    await tick()
+    expect(mockFetch).not.toHaveBeenCalled()
+    vi.setSystemTime(new Date('2026-11-30T00:00:01Z'))
+    await tick()
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('fetches for an open row that is not admitted', async () => {
+    renderHook(() => useEntryStatusPoll(PENDING()))
     await tick()
     expect(mockFetch).toHaveBeenCalledTimes(1)
   })
@@ -289,7 +300,7 @@ describe('useEntryStatusPoll', () => {
     expect(mockFetch).toHaveBeenCalledTimes(2)
   })
 
-  it('aborts a hung request after the poll interval and polls again on the next tick', async () => {
+  it('aborts a hung request after 8 s and polls again on the next tick', async () => {
     mockFetch.mockImplementation(
       (_url: string, init: RequestInit) =>
         new Promise((_res, rej) => {
@@ -302,9 +313,12 @@ describe('useEntryStatusPoll', () => {
     renderHook(() => useEntryStatusPoll(rows))
     await tick()
     expect(mockFetch).toHaveBeenCalledTimes(1)
-    await tick()
-    expect(mockFetch).toHaveBeenCalledTimes(1)
-    await tick()
+    const signal = (mockFetch.mock.calls[0] as [string, RequestInit])[1].signal as AbortSignal
+    await tick(7_999)
+    expect(signal.aborted).toBe(false)
+    await tick(1)
+    expect(signal.aborted).toBe(true)
+    await tick(MS - 8_000)
     expect(mockFetch).toHaveBeenCalledTimes(2)
   })
 })

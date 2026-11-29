@@ -13,10 +13,16 @@ function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: NO_STORE })
 }
 
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null
+}
+
 function toEntryStatuses(data: unknown) {
   const out: { id: string; admitted: boolean; sittingStatus: 'scheduled' | 'open' }[] = []
-  for (const raw of Array.isArray(data) ? data : []) {
-    if (asNullableString(raw?.sitting_id) === null) continue
+  const list: unknown[] = Array.isArray(data) ? data : []
+  for (const raw of list) {
+    if (!isRecord(raw)) continue
+    if (asNullableString(raw.sitting_id) === null) continue
     const status = asSittingStatus(raw.sitting_status)
     if (status !== 'scheduled' && status !== 'open') continue
     out.push({ id: asString(raw.id), admitted: raw.admitted === true, sittingStatus: status })
