@@ -9,6 +9,7 @@ ALTER TABLE public.exam_sitting_entries
   ADD CONSTRAINT exam_sitting_entries_id_checked_pair_chk CHECK ((id_checked_at IS NULL) = (id_checked_by IS NULL)),
   ADD CONSTRAINT exam_sitting_entries_admitted_pair_chk CHECK ((admitted_at IS NULL) = (admitted_by IS NULL)),
   ADD CONSTRAINT exam_sitting_entries_admitted_requires_id_check_chk CHECK (admitted_at IS NULL OR id_checked_at IS NOT NULL);
+GRANT SELECT (id_checked_at, admitted_at) ON public.exam_sitting_entries TO authenticated;
 
 -- Tokens: not_authenticated, not_staff, invalid_input, sitting_not_found, sitting_closed, sitting_day_ended, sitting_not_open.
 CREATE FUNCTION public.admit_sitting_entry(p_entry_id uuid)

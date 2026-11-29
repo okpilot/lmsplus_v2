@@ -528,9 +528,9 @@ CREATE INDEX idx_exam_sitting_entries_org_subject ON exam_sitting_entries(organi
 
 **RLS (ENABLED + FORCED):** same shape as `exam_sitting_candidates`: `admin_read_org_exam_sitting_entries` (admin + org + `deleted_at IS NULL`), `user_read_own_exam_sitting_entries`, RESTRICTIVE `exam_sitting_entries_select_active_caller`. No write policy.
 
-**GRANTs to `authenticated`:** `SELECT (id, organization_id, sitting_id, user_id, subject_id, added_at, deleted_at)` only; unchanged by the four ID-check/admission columns (no SELECT grant; read via `list_invigilation_roster` and `list_my_active_internal_exam_codes.admitted`).
+**GRANTs to `authenticated`:** `SELECT (id, organization_id, sitting_id, user_id, subject_id, added_at, deleted_at, id_checked_at, admitted_at)` only (last two: mig `20261129000300`); `id_checked_by`/`admitted_by` have no SELECT grant (staff read via `list_invigilation_roster`, students via `list_my_active_internal_exam_codes.admitted`).
 
-**GDPR export:** key `exam_sitting_entries` (`fetchExamSittingEntries`): `id, sitting_id, subject_id, added_at, deleted_at`; carries no sitting date/mode, join on `sitting_id` to `exam_sitting_candidacies`; self-export returns live rows only (own-row policies filter `deleted_at IS NULL`); admin export also returns removed rows; `id_checked_*`/`admitted_*` not exported (no `authenticated` SELECT grant).
+**GDPR export:** key `exam_sitting_entries` (`fetchExamSittingEntries`): `id, sitting_id, subject_id, added_at, deleted_at, id_checked_at, admitted_at`; carries no sitting date/mode, join on `sitting_id` to `exam_sitting_candidacies`; self-export returns live rows only (own-row policies filter `deleted_at IS NULL`); admin export also returns removed rows; `id_checked_by`/`admitted_by` not exported (no `authenticated` SELECT grant).
 
 ### quiz_sessions
 

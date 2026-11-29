@@ -149,6 +149,8 @@ describe('collectUserData sitting candidacy (app-layer integration)', () => {
         subject_id: refs.subjectId,
         added_at: expect.any(String),
         deleted_at: null,
+        id_checked_at: null,
+        admitted_at: null,
       },
     ])
   })
