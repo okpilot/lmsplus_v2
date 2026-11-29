@@ -279,4 +279,28 @@ describe('useEntryStatusPoll', () => {
     await tick()
     expect(mockFetch).toHaveBeenCalledTimes(2)
   })
+
+  it('aborts a hung request after the poll interval and polls again on the next tick', async () => {
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const c = new AbortController()
+      setTimeout(() => c.abort(), ms)
+      return c.signal
+    })
+    mockFetch.mockImplementation(
+      (_url: string, init: RequestInit) =>
+        new Promise((_res, rej) => {
+          init.signal?.addEventListener('abort', () =>
+            rej(new DOMException('aborted', 'AbortError')),
+          )
+        }),
+    )
+    const rows = PENDING()
+    renderHook(() => useEntryStatusPoll(rows))
+    await tick()
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    await tick()
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    await tick()
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
 })

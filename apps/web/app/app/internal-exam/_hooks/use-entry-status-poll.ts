@@ -30,7 +30,7 @@ type PollResult = { kind: 'unauthorized' } | { kind: 'ok'; map: Map<string, Live
 
 async function fetchEntryStatus(signal: AbortSignal): Promise<PollResult | null> {
   const res = await fetch(ENTRY_STATUS_URL, {
-    signal,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(ENTRY_STATUS_POLL_MS)]),
     cache: 'no-store',
     credentials: 'same-origin',
   })
