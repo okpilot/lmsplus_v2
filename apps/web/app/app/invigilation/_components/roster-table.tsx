@@ -6,6 +6,7 @@ import { ENTRY_STATUS_LABEL } from '@/app/app/admin/internal-exams/sittings/_uti
 import { StatusText } from '@/components/kit/status-text'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty'
+import { FieldError } from '@/components/ui/field-error'
 import {
   Table,
   TableBody,
@@ -16,11 +17,17 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import type { SittingMode } from '@/lib/utils/sitting-mode-label'
+import type { SittingStatus } from '@/lib/utils/sitting-status'
 import { ExamCountdownTimer } from '../../quiz/_components/exam-countdown-timer'
+import { admittedText, canAdmit } from '../_utils/admit'
 import { answeredText, lastActivityText, resultText } from '../_utils/roster-cells'
 import type { RosterRow } from '../queries'
+import { AdmitButton } from './admit-button'
 
 const NO_OP = () => {}
+
+export type AdmitContext = { sittingId: string; status: SittingStatus; mode: SittingMode }
 
 function TimeLeft({ row }: Readonly<{ row: RosterRow }>) {
   if (row.status !== 'running' || row.startedAtMs === null || row.timeLimitSeconds === null) {
@@ -51,8 +58,9 @@ function RosterRowDetail({ row }: Readonly<{ row: RosterRow }>) {
   return (
     <TableRow>
       <TableCell />
-      <TableCell colSpan={5} className="space-y-1 text-caption text-muted-foreground">
+      <TableCell colSpan={6} className="space-y-1 text-caption text-muted-foreground">
         <p>Last activity (UTC): {lastActivityText(row)}</p>
+        {row.admittedAt !== null && <p>Admitted (UTC): {admittedText(row)}</p>}
         <p className="lg:hidden">Answered: {answeredText(row)}</p>
         <div className="lg:hidden">
           Result: <Result row={row} />
@@ -84,11 +92,15 @@ function RowToggle({
   )
 }
 
-function RosterRowSummary({
-  row,
-  open,
-  onToggle,
-}: Readonly<{ row: RosterRow; open: boolean; onToggle: () => void }>) {
+type SummaryProps = {
+  row: RosterRow
+  open: boolean
+  onToggle: () => void
+  admit: AdmitContext | null
+  onError: (message: string | null) => void
+}
+
+function RosterRowSummary({ row, open, onToggle, admit, onError }: Readonly<SummaryProps>) {
   return (
     <TableRow>
       <TableCell className="w-10">
@@ -100,6 +112,9 @@ function RosterRowSummary({
       </TableCell>
       <TableCell>
         <StatusText label={ENTRY_STATUS_LABEL[row.status]} />
+        {row.admittedAt !== null && (
+          <span className="block text-caption text-muted-foreground">Admitted</span>
+        )}
       </TableCell>
       <TableCell className="max-lg:hidden tabular-nums">{answeredText(row)}</TableCell>
       <TableCell className="tabular-nums">
@@ -108,15 +123,40 @@ function RosterRowSummary({
       <TableCell className="max-lg:hidden">
         <Result row={row} />
       </TableCell>
+      <TableCell className="text-right">
+        {admit && canAdmit(row, admit.status) && (
+          <AdmitButton
+            entryId={row.entryId}
+            sittingId={admit.sittingId}
+            name={row.name}
+            mode={admit.mode}
+            onError={onError}
+          />
+        )}
+      </TableCell>
     </TableRow>
   )
 }
 
-function RosterRowView({ row }: Readonly<{ row: RosterRow }>) {
+function RosterRowView({
+  row,
+  admit,
+  onError,
+}: Readonly<{
+  row: RosterRow
+  admit: AdmitContext | null
+  onError: (message: string | null) => void
+}>) {
   const [open, setOpen] = useState(false)
   return (
     <Fragment>
-      <RosterRowSummary row={row} open={open} onToggle={() => setOpen((o) => !o)} />
+      <RosterRowSummary
+        row={row}
+        open={open}
+        onToggle={() => setOpen((o) => !o)}
+        admit={admit}
+        onError={onError}
+      />
       {open ? <RosterRowDetail row={row} /> : null}
     </Fragment>
   )
@@ -125,7 +165,9 @@ function RosterRowView({ row }: Readonly<{ row: RosterRow }>) {
 export function RosterTable({
   rows,
   totalCount,
-}: Readonly<{ rows: RosterRow[]; totalCount: number }>) {
+  admit,
+}: Readonly<{ rows: RosterRow[]; totalCount: number; admit: AdmitContext | null }>) {
+  const [error, setError] = useState<string | null>(null)
   if (rows.length === 0) {
     return (
       <Empty>
@@ -136,27 +178,31 @@ export function RosterTable({
     )
   }
   return (
-    <Table>
-      {totalCount > rows.length ? (
-        <TableCaption>{`Showing ${rows.length} of ${totalCount}`}</TableCaption>
-      ) : null}
-      <TableHeader>
-        <TableRow>
-          <TableHead className="w-10">
-            <span className="sr-only">Details</span>
-          </TableHead>
-          <TableHead>Candidate</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead className="max-lg:hidden">Answered</TableHead>
-          <TableHead>Time left</TableHead>
-          <TableHead className="max-lg:hidden">Result</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((r) => (
-          <RosterRowView key={r.entryId} row={r} />
-        ))}
-      </TableBody>
-    </Table>
+    <>
+      <FieldError role="alert">{error}</FieldError>
+      <Table>
+        {totalCount > rows.length ? (
+          <TableCaption>{`Showing ${rows.length} of ${totalCount}`}</TableCaption>
+        ) : null}
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-10">
+              <span className="sr-only">Details</span>
+            </TableHead>
+            <TableHead>Candidate</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead className="max-lg:hidden">Answered</TableHead>
+            <TableHead>Time left</TableHead>
+            <TableHead className="max-lg:hidden">Result</TableHead>
+            <TableHead className="sr-only">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((r) => (
+            <RosterRowView key={r.entryId} row={r} admit={admit} onError={setError} />
+          ))}
+        </TableBody>
+      </Table>
+    </>
   )
 }

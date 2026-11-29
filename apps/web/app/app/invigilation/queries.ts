@@ -135,6 +135,7 @@ export type RosterRow = {
   lastActivity: string | null
   score: number | null
   passed: boolean | null
+  admittedAt: string | null
 }
 
 function toEntryStatus(v: string): EntryStatus {
@@ -174,6 +175,7 @@ export async function getRoster(
       lastActivity: r.last_activity,
       score: r.status === 'finished' && r.score !== null ? Number(r.score) : null,
       passed: r.status === 'finished' ? r.passed : null,
+      admittedAt: r.admitted_at ?? null,
     })),
     totalCount: Number(list[0]?.total_count ?? 0),
   }

@@ -883,6 +883,8 @@ describe('collectUserData', () => {
         subject_id: 'sub00000-0000-4000-8000-000000000001',
         added_at: '2026-11-01T00:00:00Z',
         deleted_at: '2026-11-02T00:00:00Z',
+        id_checked_at: '2026-11-01T09:00:00Z',
+        admitted_at: '2026-11-01T09:05:00Z',
       },
     ]
 

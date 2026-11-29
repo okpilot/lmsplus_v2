@@ -1,0 +1,24 @@
+'use server'
+
+import { ExamSittingEntryAdmitSchema } from '@repo/db/schema'
+import { revalidatePath } from 'next/cache'
+import {
+  revalidateSitting,
+  sittingFailure,
+} from '@/app/app/admin/internal-exams/sittings/actions/sitting-action-result'
+import { requireStaff } from '@/lib/auth/require-staff'
+
+export async function admitEntry(
+  input: unknown,
+): Promise<{ success: true } | { success: false; error: string }> {
+  const parsed = ExamSittingEntryAdmitSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: 'Invalid input' }
+  const { supabase } = await requireStaff()
+  const { entryId, sittingId } = parsed.data
+  const { error } = await supabase.rpc('admit_sitting_entry', { p_entry_id: entryId })
+  if (error) return sittingFailure(error.message, 'Failed to admit candidate')
+  revalidateSitting(sittingId)
+  revalidatePath('/app/invigilation')
+  revalidatePath(`/app/invigilation/${sittingId}`)
+  return { success: true }
+}
