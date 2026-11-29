@@ -1,5 +1,6 @@
 import { formatTitleDate } from '@/app/app/admin/internal-exams/sittings/_utils/format-dates'
 import { PageHeader } from '@/components/ui/heading'
+import { hasSittingActions } from '../_utils/has-sitting-actions'
 import type { SittingView } from '../[sittingId]/load-sitting-view'
 import { sittingDescription } from '../[sittingId]/sitting-header'
 import { LiveRefresh } from './live-refresh'
@@ -17,7 +18,8 @@ export function SittingBody({ view }: Readonly<{ view: SittingView }>) {
         title={s ? formatTitleDate(s.scheduledAt) : 'Sitting'}
         description={s ? sittingDescription(s) : undefined}
         actions={
-          !view.degraded && (
+          !view.degraded &&
+          hasSittingActions(view.sitting.status) && (
             <SittingActions
               sittingId={view.sitting.id}
               status={view.sitting.status}
