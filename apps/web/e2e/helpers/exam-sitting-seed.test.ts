@@ -56,7 +56,10 @@ function fakeAdmin(
         const count = opts.questionCount ?? 3
         return { data: Array.from({ length: count }, (_, i) => ({ id: `q-${i}` })), error: null }
       }
-      return { data: [{ id: `id-${++n}`, short: 'FPM', course_id: 'course-1' }], error: null }
+      return {
+        data: [{ id: `id-${++n}`, short: 'FPM', course_id: 'course-1', organization_id: 'org-1' }],
+        error: null,
+      }
     }
     api.eq = (col: string, val: unknown) => {
       if (table === 'questions') questionEqs.push(`${col}=${val}`)
@@ -81,7 +84,8 @@ function fakeAdmin(
       updates.push({ table, rows: [row] })
       return api
     }
-    api.single = () => Promise.resolve({ data: { id: `id-${++n}` }, error: null })
+    api.single = () =>
+      Promise.resolve({ data: { id: `id-${++n}`, organization_id: 'org-1' }, error: null })
     api.maybeSingle = () =>
       Promise.resolve({
         data: table === 'exam_configs' ? { pass_mark: 70 } : { id: `id-${++n}` },
@@ -404,14 +408,23 @@ describe('seedSitting running entries', () => {
     await seedSitting({
       people: [{ name: 'Ann', entries: [{ state: 'live' }, { state: 'running' }] }],
     })
-    expect(questionEqs).toEqual(['subject_id=s-2'])
+    expect(questionEqs).toContain('subject_id=s-2')
+    expect(questionEqs.filter((e) => e.startsWith('subject_id='))).toEqual(['subject_id=s-2'])
+  })
+
+  it('scopes the question lookup to the org the session is inserted under', async () => {
+    const { inserts } = fakeAdmin()
+    await seedSitting({ people: [{ name: 'Ann', entries: [{ state: 'running' }] }] })
+    const orgId = inserts.find((i) => i.table === 'quiz_sessions')?.rows[0]?.organization_id
+    expect(typeof orgId).toBe('string')
+    expect(questionEqs).toContain(`organization_id=${String(orgId)}`)
   })
 
   it('fails when the entry subject has fewer than 3 questions', async () => {
     fakeAdmin({ questionCount: 2 })
     await expect(
       seedSitting({ people: [{ name: 'Ann', entries: [{ state: 'running' }] }] }),
-    ).rejects.toThrow(/questions: fewer than 3 in subject s-1/)
+    ).rejects.toThrow(/questions: fewer than 3 in subject s-1 of org /)
   })
 
   it('fails when a question row has no string id', async () => {

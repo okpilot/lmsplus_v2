@@ -97,10 +97,11 @@ export async function createStudents(
 const RUNNING_ANSWERED = 3
 const RUNNING_LIMIT_SECONDS = 3600
 
-async function questionIds(admin: Admin, subjectId: string): Promise<string[]> {
+async function questionIds(admin: Admin, orgId: string, subjectId: string): Promise<string[]> {
   const res = await admin
     .from('questions')
     .select('id')
+    .eq('organization_id', orgId)
     .eq('subject_id', subjectId)
     .is('deleted_at', null)
     .limit(RUNNING_ANSWERED)
@@ -108,7 +109,7 @@ async function questionIds(admin: Admin, subjectId: string): Promise<string[]> {
   const parsed = z.array(z.object({ id: z.string() })).safeParse(res.data ?? [])
   if (!parsed.success) fail('question lookup', { message: parsed.error.message })
   if (parsed.data.length < RUNNING_ANSWERED) {
-    fail(`questions: fewer than ${RUNNING_ANSWERED} in subject ${subjectId}`, null)
+    fail(`questions: fewer than ${RUNNING_ANSWERED} in subject ${subjectId} of org ${orgId}`, null)
   }
   return parsed.data.map((q) => q.id)
 }
@@ -117,7 +118,7 @@ async function insertRunningSession(
   admin: Admin,
   c: { orgId: string; userId: string; subjectId: string },
 ): Promise<string> {
-  const ids = await questionIds(admin, c.subjectId)
+  const ids = await questionIds(admin, c.orgId, c.subjectId)
   const res = await admin
     .from('quiz_sessions')
     .insert({
