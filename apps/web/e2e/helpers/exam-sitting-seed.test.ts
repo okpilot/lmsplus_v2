@@ -15,7 +15,12 @@ type Insert = { table: string; rows: Record<string, unknown>[] }
 const isCalls: string[] = []
 
 function fakeAdmin(
-  opts: { failUsersInsert?: boolean; failRollback?: boolean; dropFirstEntryId?: boolean } = {},
+  opts: {
+    failUsersInsert?: boolean
+    failRollback?: boolean
+    dropFirstEntryId?: boolean
+    malformedQuestions?: boolean
+  } = {},
 ) {
   const inserts: Insert[] = []
   isCalls.length = 0
@@ -43,6 +48,7 @@ function fakeAdmin(
         const rows = lastInsert.map((r) => ({ id: `e-${r.subject_id}`, subject_id: r.subject_id }))
         return { data: opts.dropFirstEntryId ? rows.slice(1) : rows.reverse(), error: null }
       }
+      if (table === 'questions' && opts.malformedQuestions) return { data: [{}], error: null }
       return { data: [{ id: `id-${++n}`, short: 'FPM', course_id: 'course-1' }], error: null }
     }
     for (const m of ['select', 'eq', 'in', 'order', 'limit', 'like', 'neq']) {
@@ -380,5 +386,12 @@ describe('seedSitting running entries', () => {
     const code = inserts.find((i) => i.table === 'internal_exam_codes')?.rows[0]
     expect(code?.consumed_at).toBeTruthy()
     expect(code?.consumed_session_id).toEqual(expect.any(String))
+  })
+
+  it('fails when a question row has no string id', async () => {
+    fakeAdmin({ malformedQuestions: true })
+    await expect(
+      seedSitting({ people: [{ name: 'Ann', entries: [{ state: 'running' }] }] }),
+    ).rejects.toThrow(/seedSitting question lookup/)
   })
 })

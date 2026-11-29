@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
 import { insertPassedSession } from '../../lib/integration-support/passed-session'
 import { ADMIN_TEST_EMAIL } from './admin-supabase'
 import { randomCode } from './code-gen'
@@ -106,7 +107,9 @@ async function questionIds(admin: Admin, subjects: Subject[]): Promise<string[]>
       .is('deleted_at', null)
       .limit(RUNNING_ANSWERED)
     if (res.error) fail('question lookup', res.error)
-    for (const q of (res.data ?? []) as { id: string }[]) {
+    const parsed = z.array(z.object({ id: z.string() })).safeParse(res.data ?? [])
+    if (!parsed.success) fail('question lookup', { message: parsed.error.message })
+    for (const q of parsed.data) {
       if (!ids.includes(q.id)) ids.push(q.id)
     }
     if (ids.length >= RUNNING_ANSWERED) return ids.slice(0, RUNNING_ANSWERED)

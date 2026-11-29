@@ -124,8 +124,8 @@ describe('RosterTable time left', () => {
   })
 
   it('shows an em dash for non-running rows', () => {
-    renderTable([row({ status: 'ready' })])
-    expect(cellOf('Bea Candidate', 'Time left')).toHaveTextContent(/^—$/)
+    renderTable([{ ...RUNNING, status: 'finished' }])
+    expect(cellOf('Run Candidate', 'Time left')).toHaveTextContent(/^—$/)
     expect(screen.queryByTestId('timer')).not.toBeInTheDocument()
   })
 
