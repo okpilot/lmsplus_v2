@@ -68,6 +68,7 @@ describe('listAvailableInternalExams', () => {
           expiresAt: '2026-05-01T12:00:00.000Z',
           issuedAt: '2026-04-29T12:00:00.000Z',
           sitting: null,
+          admitted: false,
         },
       ],
     })
@@ -105,7 +106,16 @@ describe('listAvailableInternalExams', () => {
     if (!entry) return
     // The returned shape is fixed and intentionally omits `code`.
     expect(Object.keys(entry).sort()).toEqual(
-      ['id', 'subjectId', 'subjectName', 'subjectShort', 'expiresAt', 'issuedAt', 'sitting'].sort(),
+      [
+        'id',
+        'subjectId',
+        'subjectName',
+        'subjectShort',
+        'expiresAt',
+        'issuedAt',
+        'sitting',
+        'admitted',
+      ].sort(),
     )
   })
 
@@ -449,6 +459,19 @@ describe('listAvailableInternalExams sitting mapping', () => {
     })
     const result = await listAvailableInternalExams()
     expect(result.data[0]?.sitting).toBeNull()
+  })
+
+  it.each([
+    [true, true],
+    [false, false],
+    [null, false],
+    [undefined, false],
+    ['true', false],
+    [1, false],
+  ])('maps admitted %j to %j', async (admitted, expected) => {
+    mockRpc.mockResolvedValue({ data: [{ ...base, admitted }], error: null })
+    const result = await listAvailableInternalExams()
+    expect(result.data[0]?.admitted).toBe(expected)
   })
 
   it('maps a row without sitting columns to sitting null', async () => {

@@ -9,6 +9,8 @@ vi.mock('./admin-supabase', () => ({
 
 import { EXAM_SITTING_SEED_PREFIX } from './exam-sitting-markers'
 import {
+  admitEntryAsAdmin,
+  admitSittingEntries,
   ensureEnrolment,
   insertLegacyCodeFor,
   issueSittingCodeFor,
@@ -536,5 +538,144 @@ describe('ensureEnrolment', () => {
     const release = fakeAdminSeq({ course_enrolments: [ok([{ id: 'new-1' }])] })
     await fresh.releaseSeededEnrolments()
     expect(release).toContain('update:course_enrolments')
+  })
+})
+
+type Write = { table: string; payload: Record<string, unknown> }
+
+/** Queue fake that also records insert/update payloads and eq filters. */
+function fakeAdminRec(queues: Record<string, Resp[]>) {
+  const inserts: Write[] = []
+  const updates: Write[] = []
+  const eqs: string[] = []
+  const take = (table: string): Resp => {
+    const q = queues[table]
+    if (!q || q.length === 0) throw new Error(`fakeAdminRec: no queued response for ${table}`)
+    return q.length > 1 ? (q.shift() as Resp) : (q[0] as Resp)
+  }
+  const builder = (table: string) => {
+    const api: Record<string, unknown> = {}
+    for (const m of ['is', 'order', 'limit', 'like', 'ilike', 'neq', 'in', 'select']) {
+      api[m] = () => api
+    }
+    api.eq = (col: string, val: unknown) => {
+      eqs.push(`${table}:${col}=${String(val)}`)
+      return api
+    }
+    api.insert = (payload: Record<string, unknown>) => {
+      inserts.push({ table, payload })
+      return api
+    }
+    api.update = (payload: Record<string, unknown>) => {
+      updates.push({ table, payload })
+      return api
+    }
+    api.single = () => Promise.resolve(take(table))
+    api.maybeSingle = () => Promise.resolve(take(table))
+    // biome-ignore lint/suspicious/noThenProperty: awaitable mock
+    api.then = (r: (v: unknown) => void) => Promise.resolve(take(table)).then(r)
+    return api
+  }
+  mockGetAdminClient.mockReturnValue({ from: builder })
+  return { inserts, updates, eqs }
+}
+
+const SEED_QUEUES = (): Record<string, Resp[]> => ({
+  users: [ok(ADMIN_ROW), ok(STUDENT_ROW)],
+  easa_subjects: [ok(SUBJECT_ROW)],
+  exam_configs: [ok(CONFIG_ROW)],
+  course_enrolments: [ok(null), ok({ id: 'enr-1' })],
+  exam_sittings: [ok({ id: 'sit-1' })],
+  exam_sitting_candidates: [ok({ id: 'cand-1' })],
+  exam_sitting_entries: [ok({ id: 'entry-1' })],
+  internal_exam_codes: [ok({ id: 'code-1', code: 'ABC12345' })],
+})
+const ADMIT_COLUMNS = ['id_checked_at', 'id_checked_by', 'admitted_at', 'admitted_by'] as const
+const SEED_INPUT = { studentEmail: 'stu@test.local', subjectFragment: 'Flight Planning' }
+
+describe('seedSittingFor admission columns', () => {
+  it('seeds all four admit columns non-NULL by default, the *_by columns being the admin id', async () => {
+    const rec = fakeAdminRec(SEED_QUEUES())
+    await seedSittingFor(SEED_INPUT)
+    const entry = rec.inserts.find((w) => w.table === 'exam_sitting_entries')?.payload
+    expect(entry).toBeDefined()
+    for (const col of ADMIT_COLUMNS) expect(entry?.[col]).toBeTruthy()
+    expect(entry?.id_checked_by).toBe('admin-1')
+    expect(entry?.admitted_by).toBe('admin-1')
+  })
+
+  it('leaves all four admit columns NULL for admitted: false', async () => {
+    const rec = fakeAdminRec(SEED_QUEUES())
+    await seedSittingFor({ ...SEED_INPUT, admitted: false })
+    const entry = rec.inserts.find((w) => w.table === 'exam_sitting_entries')?.payload
+    for (const col of ADMIT_COLUMNS) expect(entry?.[col] ?? null).toBeNull()
+  })
+
+  it('passes invigilatorId through to the sitting insert and defaults it to the admin', async () => {
+    const withId = fakeAdminRec(SEED_QUEUES())
+    await seedSittingFor({ ...SEED_INPUT, invigilatorId: 'instr-9' })
+    expect(withId.inserts.find((w) => w.table === 'exam_sittings')?.payload.invigilator_id).toBe(
+      'instr-9',
+    )
+    const dflt = fakeAdminRec(SEED_QUEUES())
+    await seedSittingFor(SEED_INPUT)
+    expect(dflt.inserts.find((w) => w.table === 'exam_sittings')?.payload.invigilator_id).toBe(
+      'admin-1',
+    )
+  })
+
+  it('returns the entry id', async () => {
+    fakeAdminRec(SEED_QUEUES())
+    expect((await seedSittingFor(SEED_INPUT)) as { entryId?: string }).toMatchObject({
+      entryId: 'entry-1',
+    })
+  })
+})
+
+describe('admitEntryAsAdmin', () => {
+  it('sets all four admit columns on the entry, the *_by columns being the e2e admin id', async () => {
+    const rec = fakeAdminRec({
+      users: [ok(ADMIN_ROW)],
+      exam_sitting_entries: [ok([{ id: 'entry-7' }])],
+    })
+    await admitEntryAsAdmin('entry-7')
+    const upd = rec.updates.find((w) => w.table === 'exam_sitting_entries')?.payload
+    for (const col of ADMIT_COLUMNS) expect(upd?.[col]).toBeTruthy()
+    expect(upd?.id_checked_by).toBe('admin-1')
+    expect(upd?.admitted_by).toBe('admin-1')
+    expect(rec.eqs).toContain('exam_sitting_entries:id=entry-7')
+  })
+
+  it('fails when the update touched zero rows', async () => {
+    fakeAdminRec({ users: [ok(ADMIN_ROW)], exam_sitting_entries: [ok([])] })
+    await expect(admitEntryAsAdmin('entry-7')).rejects.toThrow('no row updated')
+  })
+})
+
+describe('admitSittingEntries', () => {
+  const queues = (): Record<string, Resp[]> => ({
+    users: [ok(ADMIN_ROW)],
+    exam_sitting_entries: [ok([{ id: 'e1' }, { id: 'e2' }]), ok([{ id: 'x' }])],
+  })
+
+  it('admits every live entry of the sitting', async () => {
+    const rec = fakeAdminRec(queues())
+    await admitSittingEntries('sit-1')
+    expect(rec.eqs).toContain('exam_sitting_entries:sitting_id=sit-1')
+    expect(rec.eqs).toContain('exam_sitting_entries:id=e1')
+    expect(rec.eqs).toContain('exam_sitting_entries:id=e2')
+    expect(rec.eqs.some((e) => e.startsWith('exam_sitting_entries:user_id='))).toBe(false)
+    expect(rec.updates.filter((w) => w.table === 'exam_sitting_entries')).toHaveLength(2)
+  })
+
+  it('restricts to the given user when userId is passed', async () => {
+    const rec = fakeAdminRec(queues())
+    await admitSittingEntries('sit-1', 'stu-1')
+    expect(rec.eqs).toContain('exam_sitting_entries:user_id=stu-1')
+  })
+
+  it('fails when the entries lookup returns zero rows', async () => {
+    fakeAdminRec({ users: [ok(ADMIN_ROW)], exam_sitting_entries: [ok([])] })
+    await expect(admitSittingEntries('sit-1')).rejects.toThrow('no entries')
   })
 })

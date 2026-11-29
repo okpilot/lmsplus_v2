@@ -1,6 +1,6 @@
 # Red Team — Attack Surface Map
 
-> Last updated: 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows)
+> Last updated: 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows)
 
 > `answer_matches`: EXECUTE revoked from PUBLIC, anon, authenticated; granted to service_role.
 
@@ -402,6 +402,9 @@
 | OF | admit_sitting_entry-invigilator-moved-to-foreign-org | MEDIUM | exam-sitting-admit-entry-scope.spec.ts | BLOCKED |  | cross-tenant |
 | OG | admit_sitting_entry-exam_sitting_entries-student-self-admit-direct-update-admitter-column-read | MEDIUM | exam-sitting-admit-entry-scope.spec.ts | BLOCKED |  | mass-assignment |
 | OH | admit_sitting_entry-deactivated-or-demoted-invigilator-live-jwt | MEDIUM | exam-sitting-admit-entry-deactivated-staff.spec.ts | BLOCKED |  | privilege-escalation |
+| OI | GET-api-internal-exam-entry-status-anon-recovery-pending-foreign-or-missing-consent-cookie-POST | MEDIUM | internal-exam-entry-status-route.spec.ts | BLOCKED |  | auth-bypass |
+| OJ | GET-api-internal-exam-entry-status-list_my_active_internal_exam_codes-peer-row-plaintext-code-peer-admission | HIGH | internal-exam-entry-status-route.spec.ts | BLOCKED |  | idor |
+| OK | GET-api-internal-exam-entry-status-soft-deleted-student-live-session | MEDIUM | internal-exam-entry-status-route.spec.ts | BLOCKED |  | soft-delete-bypass |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 

@@ -1,16 +1,31 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CardList } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import type { AvailableInternalExam } from '../queries'
 import { AvailableRow } from './available-row'
 import { CodeEntryModal } from './code-entry-modal'
 
-type Props = { rows: AvailableInternalExam[] }
+type Props = {
+  rows: AvailableInternalExam[]
+  onDialogOpenChange?: (open: boolean) => void
+}
 
-export function AvailableTab({ rows }: Readonly<Props>) {
+export function AvailableTab({ rows, onDialogOpenChange }: Readonly<Props>) {
   const [selected, setSelected] = useState<AvailableInternalExam | null>(null)
+
+  const modalRendered = selected !== null && rows.some((r) => r.id === selected.id)
+  const selectedGone = selected !== null && !modalRendered
+  useEffect(() => {
+    if (selectedGone) setSelected(null)
+  }, [selectedGone])
+
+  useEffect(() => {
+    if (!modalRendered) return
+    onDialogOpenChange?.(true)
+    return () => onDialogOpenChange?.(false)
+  }, [modalRendered, onDialogOpenChange])
 
   if (rows.length === 0) {
     return (
@@ -29,14 +44,16 @@ export function AvailableTab({ rows }: Readonly<Props>) {
           <AvailableRow key={row.id} row={row} onStart={setSelected} />
         ))}
       </CardList>
-      <CodeEntryModal
-        open={selected !== null}
-        onOpenChange={(next) => {
-          if (!next) setSelected(null)
-        }}
-        subjectName={selected?.subjectName ?? ''}
-        subjectShort={selected?.subjectShort ?? ''}
-      />
+      {modalRendered && selected && (
+        <CodeEntryModal
+          open
+          onOpenChange={(next) => {
+            if (!next) setSelected(null)
+          }}
+          subjectName={selected.subjectName}
+          subjectShort={selected.subjectShort}
+        />
+      )}
     </div>
   )
 }

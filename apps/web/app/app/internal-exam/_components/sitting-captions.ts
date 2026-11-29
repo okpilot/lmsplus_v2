@@ -3,9 +3,9 @@ import type { AvailableInternalExam } from '../queries'
 
 type SittingStatus = NonNullable<AvailableInternalExam['sitting']>['status']
 
-/** A sitting is startable only while it is open; an unknown status is not open. */
-export function canStart(status: SittingStatus | null | undefined): boolean {
-  return status === 'open'
+/** A sitting is startable only while it is open and the student is admitted. */
+export function canStart(status: SittingStatus | null | undefined, admitted: boolean): boolean {
+  return status === 'open' && admitted
 }
 
 /** The sitting date, or null when it cannot be parsed — never the words "Invalid Date". */
@@ -36,15 +36,16 @@ export function formatRelative(iso: string, now: Date = new Date()): string {
 
 /**
  * `scheduled` and `open` are the only statuses reachable here: `list_my_active_internal_exam_codes`
- * (mig 20261117001250) needs a live `exam_sittings` row and `voided_at IS NULL`, and close and
+ * (mig 20261129000300) needs a live `exam_sittings` row and `voided_at IS NULL`, and close and
  * cancel both void every unused code first (`private.void_unused_sitting_codes`). Anything else
  * takes the fallback rather than naming a state this path cannot produce.
  */
-export function sittingHint(status: SittingStatus | null | undefined): string {
-  if (status === 'open') return 'Works while the sitting is open.'
-  // The row is server-rendered and nothing refreshes it, so the student has to reload.
-  if (status === 'scheduled') {
-    return 'Opens when your invigilator starts the sitting — reload this page to check.'
+export function sittingHint(status: SittingStatus | null | undefined, admitted: boolean): string {
+  if (status === 'open') {
+    return admitted
+      ? 'Works while the sitting is open.'
+      : 'Waiting for your invigilator to admit you. This page updates by itself.'
   }
+  if (status === 'scheduled') return 'Opens when your invigilator starts the sitting.'
   return 'Ask your invigilator about this sitting.'
 }

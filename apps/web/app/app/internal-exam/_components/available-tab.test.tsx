@@ -29,6 +29,7 @@ const ROW: AvailableInternalExam = {
   subjectShort: '010',
   expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
   issuedAt: new Date().toISOString(),
+  admitted: true,
   sitting: null,
 }
 
@@ -68,15 +69,49 @@ describe('AvailableTab', () => {
 
   it('opens the code-entry modal when Start is clicked', async () => {
     render(<AvailableTab rows={[ROW]} />)
-    const modal = screen.getByTestId('code-entry-modal')
-    expect(modal.getAttribute('data-open')).toBe('false')
+    expect(screen.queryByTestId('code-entry-modal')).toBeNull()
     await userEvent.click(screen.getByTestId('start-button'))
-    expect(modal.getAttribute('data-open')).toBe('true')
+    expect(screen.getByTestId('code-entry-modal').getAttribute('data-open')).toBe('true')
+  })
+
+  describe('onDialogOpenChange', () => {
+    it('reports false when the rows empty while the dialog is open', async () => {
+      const onChange = vi.fn()
+      const { rerender } = render(<AvailableTab rows={[ROW]} onDialogOpenChange={onChange} />)
+      await userEvent.click(screen.getByTestId('start-button'))
+      expect(onChange).toHaveBeenLastCalledWith(true)
+      rerender(<AvailableTab rows={[]} onDialogOpenChange={onChange} />)
+      expect(onChange).toHaveBeenLastCalledWith(false)
+    })
+
+    it('closes the modal and never reopens it when its row leaves and returns', async () => {
+      const onChange = vi.fn()
+      const other = { ...ROW, id: 'code-2' }
+      const { rerender } = render(<AvailableTab rows={[ROW]} onDialogOpenChange={onChange} />)
+      await userEvent.click(screen.getByTestId('start-button'))
+      rerender(<AvailableTab rows={[other]} onDialogOpenChange={onChange} />)
+      expect(onChange).toHaveBeenLastCalledWith(false)
+      expect(screen.queryByTestId('code-entry-modal')).toBeNull()
+      onChange.mockClear()
+      rerender(<AvailableTab rows={[ROW, other]} onDialogOpenChange={onChange} />)
+      expect(screen.queryByTestId('code-entry-modal')).toBeNull()
+      expect(onChange).not.toHaveBeenCalledWith(true)
+    })
+
+    it('reports false when unmounted with the dialog open', async () => {
+      const onChange = vi.fn()
+      const { unmount } = render(<AvailableTab rows={[ROW]} onDialogOpenChange={onChange} />)
+      await userEvent.click(screen.getByTestId('start-button'))
+      onChange.mockClear()
+      unmount()
+      expect(onChange).toHaveBeenCalledWith(false)
+    })
   })
 
   describe('sitting rows', () => {
-    const SITTING_ROW = (status: string): AvailableInternalExam => ({
+    const SITTING_ROW = (status: string, admitted = true): AvailableInternalExam => ({
       ...ROW,
+      admitted,
       sitting: {
         id: 'sit-1',
         scheduledAt: '2026-05-01T09:30:00.000Z',
@@ -104,9 +139,7 @@ describe('AvailableTab', () => {
       render(<AvailableTab rows={[SITTING_ROW('scheduled')]} />)
       const start = screen.getByTestId('start-button')
       expect(start).toBeDisabled()
-      const hint = screen.getByText(
-        'Opens when your invigilator starts the sitting — reload this page to check.',
-      )
+      const hint = screen.getByText('Opens when your invigilator starts the sitting.')
       expect(start.getAttribute('aria-describedby')).toBe(hint.id)
     })
 
@@ -140,6 +173,29 @@ describe('AvailableTab', () => {
       render(<AvailableTab rows={[SITTING_ROW('open')]} />)
       expect(screen.getByTestId('start-button')).toBeEnabled()
       expect(screen.getByText('Works while the sitting is open.')).toBeInTheDocument()
+    })
+
+    it('disables Start with the waiting caption when the sitting is open and the student is not admitted', () => {
+      render(<AvailableTab rows={[SITTING_ROW('open', false)]} />)
+      const start = screen.getByTestId('start-button')
+      expect(start).toBeDisabled()
+      const hint = screen.getByText(
+        'Waiting for your invigilator to admit you. This page updates by itself.',
+      )
+      expect(start.getAttribute('aria-describedby')).toBe(hint.id)
+      expect(screen.queryByText('Works while the sitting is open.')).not.toBeInTheDocument()
+    })
+
+    it('shows a scheduled hint without the word reload and keeps Start disabled', () => {
+      render(<AvailableTab rows={[SITTING_ROW('scheduled', true)]} />)
+      expect(screen.getByTestId('start-button')).toBeDisabled()
+      expect(screen.queryByText(/reload/)).not.toBeInTheDocument()
+    })
+
+    it('shows no caption for a legacy row even when admitted is false', () => {
+      render(<AvailableTab rows={[{ ...ROW, admitted: false }]} />)
+      expect(screen.getByTestId('start-button')).toBeEnabled()
+      expect(screen.queryByText(/Waiting for your invigilator/)).not.toBeInTheDocument()
     })
 
     it('shows no Expires line on a sitting row', () => {

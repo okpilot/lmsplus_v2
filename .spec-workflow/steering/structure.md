@@ -303,7 +303,7 @@ All components are Server Components unless they need interactivity. Add `'use c
 
 ### Data fetching: Server Components, GET Route Handlers for client-initiated reads
 
-No `useEffect` for data fetching. Server Components call query functions directly (R1); client-initiated reads use a GET Route Handler per `docs/security.md` § Route Handler reads (R2). Existing Server Action reads (first: #1527) migrate when next reworked; editing one does not require migrating it. Approved `useEffect` patterns: external-system sync (timers, subscriptions; e.g. `apps/web/app/app/_hooks/use-refresh-on-interval.ts`, Decision 273) and the hydration guard:
+No `useEffect` for data fetching. Server Components call query functions directly (R1); client-initiated reads use a GET Route Handler per `docs/security.md` § Route Handler reads (R2). Existing Server Action reads (first: #1527) migrate when next reworked; editing one does not require migrating it. Approved `useEffect` patterns: external-system sync (timers, subscriptions; e.g. `apps/web/app/app/_hooks/use-refresh-on-interval.ts`, Decision 273; `apps/web/app/app/internal-exam/_hooks/use-entry-status-poll.ts`, Decision 277) and the hydration guard:
 
 ```tsx
 const [hydrated, setHydrated] = useState(false)
@@ -312,7 +312,7 @@ useEffect(() => { setHydrated(true) }, [])
 
 ### Mutations via Server Actions only
 
-No Route Handler mutates (R5), except `apps/web/app/auth/**` handlers and webhooks. Use `'use server'` functions (R3). Route handlers (`route.ts`) serve webhooks, GET reads (R2) and external consumers.
+No Route Handler mutates (R5), except `apps/web/app/auth/**` handlers and webhooks, and `GET /api/internal-exam/entry-status` (only write: the `private.close_expired_sittings` call its RPC makes; docs/security.md § Route Handler reads item 1). Use `'use server'` functions (R3). Route handlers (`route.ts`) serve webhooks, GET reads (R2) and external consumers.
 
 ### Types exported next to their functions
 

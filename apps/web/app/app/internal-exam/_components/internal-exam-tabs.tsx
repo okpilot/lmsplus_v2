@@ -3,6 +3,7 @@
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@/components/ui/tabs'
+import { useEntryStatusPoll } from '../_hooks/use-entry-status-poll'
 import type { AvailableInternalExam, InternalExamHistoryEntry } from '../queries'
 import { AvailableTab } from './available-tab'
 import { MyReportsTab } from './my-reports-tab'
@@ -18,7 +19,9 @@ function readTabParam(value: string | null): TabKey {
   return value === 'reports' ? 'reports' : 'available'
 }
 
-export function InternalExamTabs({ available, history }: Readonly<Props>) {
+export function InternalExamTabs({ available: initial, history }: Readonly<Props>) {
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const available = useEntryStatusPoll(initial, dialogOpen)
   const searchParams = useSearchParams()
   const tabParam = searchParams.get('tab')
   const [tab, setTab] = useState<TabKey>(readTabParam(tabParam))
@@ -53,7 +56,7 @@ export function InternalExamTabs({ available, history }: Readonly<Props>) {
         </TabsTab>
       </TabsList>
       <TabsPanel value="available" data-testid="tabpanel-available">
-        <AvailableTab rows={available} />
+        <AvailableTab rows={available} onDialogOpenChange={setDialogOpen} />
       </TabsPanel>
       <TabsPanel value="reports" data-testid="tabpanel-reports">
         <MyReportsTab rows={history} />
