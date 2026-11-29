@@ -161,9 +161,8 @@ describe('exam sitting function privileges', () => {
       `SELECT p.proname || ':' || has_function_privilege('public', p.oid, 'EXECUTE') || ':' || has_function_privilege('anon', p.oid, 'EXECUTE') || ':' || has_function_privilege('authenticated', p.oid, 'EXECUTE') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN (${list(STAFF_RPCS)}) ORDER BY 1;`,
     )
     expect(err).toBe('')
-    const lines = out.split('\n').filter(Boolean)
-    expect(lines).toHaveLength(STAFF_RPCS.length)
-    for (const l of lines) expect(l.endsWith(':false:false:true'), l).toBe(true)
+    const lines = out.split('\n').filter(Boolean).sort()
+    expect(lines).toEqual(STAFF_RPCS.map((n) => `${n}:false:false:true`).sort())
   })
 
   it('invigilation staff private helpers are not executable by PUBLIC, anon or authenticated and have one overload each', () => {
@@ -171,15 +170,14 @@ describe('exam sitting function privileges', () => {
       `SELECT p.proname || ':' || has_function_privilege('public', p.oid, 'EXECUTE') || ':' || has_function_privilege('anon', p.oid, 'EXECUTE') || ':' || has_function_privilege('authenticated', p.oid, 'EXECUTE') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'private' AND p.proname IN (${list(STAFF_PRIVATE)}) ORDER BY 1;`,
     )
     expect(err).toBe('')
-    const lines = out.split('\n').filter(Boolean)
-    expect(lines).toHaveLength(STAFF_PRIVATE.length)
-    for (const l of lines) expect(l.endsWith(':false:false:false'), l).toBe(true)
+    const lines = out.split('\n').filter(Boolean).sort()
+    expect(lines).toEqual(STAFF_PRIVATE.map((n) => `${n}:false:false:false`).sort())
   })
 
   it('invigilation staff RPCs are SECURITY DEFINER with search_path = public, pg_temp and a single definition', () => {
     for (const name of STAFF_RPCS) {
       const { out } = psql(
-        `SELECT count(*) || ':' || bool_and(p.prosecdef) || ':' || bool_and(p.proconfig::text ~ 'search_path="?public"?, "?pg_temp"?') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = '${name}';`,
+        `SELECT count(*) || ':' || bool_and(p.prosecdef) || ':' || bool_and(p.proconfig @> ARRAY['search_path=public, pg_temp']) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = '${name}';`,
       )
       expect(out, name).toBe('1:true:true')
     }

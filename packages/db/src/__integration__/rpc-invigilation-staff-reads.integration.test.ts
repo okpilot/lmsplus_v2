@@ -28,8 +28,20 @@ const dayStart = (offset = 0) => {
 }
 const at = (offset: number, hour = 9) =>
   new Date(dayStart(offset).getTime() + hour * 3_600_000).toISOString()
-const must = <T = Row[]>(r: Res, label: string): T => {
+const noError = (r: Res, label: string): void => {
   expect(r.error, label).toBeNull()
+}
+const mustRows = (r: Res, label: string): Row[] => {
+  noError(r, label)
+  expect(Array.isArray(r.data), `${label}: rows`).toBe(true)
+  return r.data as Row[]
+}
+const mustRow = <T extends Row = Row>(r: Res, label: string): T => {
+  noError(r, label)
+  expect(
+    r.data !== null && typeof r.data === 'object' && !Array.isArray(r.data),
+    `${label}: row`,
+  ).toBe(true)
   return r.data as T
 }
 const now = () => new Date().toISOString()
@@ -109,6 +121,7 @@ describe('RPC: invigilation staff reads', () => {
   let subA: string
   let subB: string
   let n = 0
+  const bulkIds: string[] = []
 
   async function mk(
     org: string,
@@ -144,7 +157,7 @@ describe('RPC: invigilation staff reads', () => {
     await mk(orgB, 'bi1', 'instructor')
     c.anon = getAnonClient()
     for (const t of ['deadi', 'deada'] as const) {
-      must(
+      noError(
         await admin.from('users').update({ deleted_at: now() }).eq('id', uid[t]).select('id'),
         'deactivate',
       )
@@ -167,7 +180,7 @@ describe('RPC: invigilation staff reads', () => {
     subB = refsB.subjectId
     extraRefs.push(refsB)
     for (const subject_id of [subA, subB]) {
-      must(
+      noError(
         (await admin.from('exam_configs').insert({
           organization_id: orgA,
           subject_id,
@@ -194,7 +207,7 @@ describe('RPC: invigilation staff reads', () => {
         .eq('id', uid[t])
       if (error) throw new Error(`reset full_name: ${error.message}`)
     }
-    must(
+    noError(
       await admin
         .from('quiz_sessions')
         .update({ deleted_at: now() })
@@ -205,7 +218,7 @@ describe('RPC: invigilation staff reads', () => {
     )
   })
   afterAll(async () => {
-    await cleanupTestData({ admin, orgId: orgA, userIds: idsA })
+    await cleanupTestData({ admin, orgId: orgA, userIds: [...idsA, ...bulkIds] })
     await cleanupTestData({ admin, orgId: orgB, userIds: idsB })
     await cleanupReferenceData({ admin, refs: [refs, ...extraRefs] })
   }, 120_000)
@@ -243,13 +256,13 @@ describe('RPC: invigilation staff reads', () => {
       row.deleted_at = now()
       row.deleted_by = creator
     }
-    return must<{ id: string }>(
+    return mustRow<{ id: string }>(
       (await admin.from('exam_sittings').insert(row).select('id').single()) as Res,
       'seed sitting',
     ).id
   }
   async function enter(sit: string, user: string, subject: string): Promise<string> {
-    const have = must<Row[]>(
+    const have = mustRows(
       await admin
         .from('exam_sitting_candidates')
         .select('id')
@@ -259,7 +272,7 @@ describe('RPC: invigilation staff reads', () => {
       'cand lookup',
     )
     if (!have.length) {
-      must(
+      noError(
         await admin
           .from('exam_sitting_candidates')
           .insert({ organization_id: orgA, sitting_id: sit, user_id: user })
@@ -267,7 +280,7 @@ describe('RPC: invigilation staff reads', () => {
         'cand',
       )
     }
-    return must<{ id: string }>(
+    return mustRow<{ id: string }>(
       (await admin
         .from('exam_sitting_entries')
         .insert({ organization_id: orgA, sitting_id: sit, user_id: user, subject_id: subject })
@@ -298,14 +311,14 @@ describe('RPC: invigilation staff reads', () => {
       row.score_percentage = o.passed ? 90 : 40
     }
     if (o.deleted) row.deleted_at = now()
-    return must<{ id: string }>(
+    return mustRow<{ id: string }>(
       (await admin.from('quiz_sessions').insert(row).select('id').single()) as Res,
       'session',
     ).id
   }
   type COpts = { expired?: boolean; voided?: boolean; session?: string; text?: string }
   async function code(entry: string, o: COpts = {}): Promise<string> {
-    const e = must<{ user_id: string; subject_id: string }>(
+    const e = mustRow<{ user_id: string; subject_id: string }>(
       (await admin
         .from('exam_sitting_entries')
         .select('user_id, subject_id')
@@ -331,7 +344,7 @@ describe('RPC: invigilation staff reads', () => {
       row.consumed_at = now()
       row.consumed_session_id = o.session
     }
-    return must<{ id: string }>(
+    return mustRow<{ id: string }>(
       (await admin.from('internal_exam_codes').insert(row).select('id').single()) as Res,
       'code',
     ).id
@@ -352,7 +365,7 @@ describe('RPC: invigilation staff reads', () => {
       p_offset: 0,
       ...o,
     }) as PromiseLike<Res>
-  const ids = (r: Res) => must<Row[]>(r, 'list').map((x) => x.sitting_id as string)
+  const ids = (r: Res) => mustRows(r, 'list').map((x) => x.sitting_id as string)
   const tok = (r: Res, t: string) => expect(r.error?.message).toBe(t)
 
   it('AC1: admin lists every org sitting in scope and an instructor only the sittings they invigilate', async () => {
@@ -370,9 +383,9 @@ describe('RPC: invigilation staff reads', () => {
     const s = await sitting({ day: 0, inv: uid.i1 })
     tok(await get('i2', s), 'sitting_not_found')
     tok(await roster('i2', s), 'sitting_not_found')
-    expect(must<Row[]>(await get('a1', s), 'admin get')).toHaveLength(1)
-    must(await roster('a1', s), 'admin roster')
-    expect(must<Row[]>(await get('i1', s), 'own get')).toHaveLength(1)
+    expect(mustRows(await get('a1', s), 'admin get')).toHaveLength(1)
+    mustRows(await roster('a1', s), 'admin roster')
+    expect(mustRows(await get('i1', s), 'own get')).toHaveLength(1)
   })
 
   it('AC3: cross-org admin and instructor get sitting_not_found on a foreign-org sitting', async () => {
@@ -438,13 +451,13 @@ describe('RPC: invigilation staff reads', () => {
     for (let h = 1; h <= 5; h++) made.push(await sitting({ day: 2, hour: h }))
     const seen: string[] = []
     for (let off = 0; off < 5; off++) {
-      const page = must<Row[]>(await list('a1', 'upcoming', 1, off), 'page')
+      const page = mustRows(await list('a1', 'upcoming', 1, off), 'page')
       expect(page).toHaveLength(1)
       expect(Number(page[0]?.total_count)).toBe(5)
       seen.push(page[0]?.sitting_id as string)
     }
     expect(seen).toEqual(made)
-    expect(must<Row[]>(await list('a1', 'upcoming', 1, 5), 'past end')).toHaveLength(0)
+    expect(mustRows(await list('a1', 'upcoming', 1, 5), 'past end')).toHaveLength(0)
   })
 
   it('AC8: out-of-range limit, offset and scope are invalid_input and roster accepts 500', async () => {
@@ -456,37 +469,46 @@ describe('RPC: invigilation staff reads', () => {
     }
     for (const lim of [0, 501, null]) tok(await roster('a1', s, { p_limit: lim }), 'invalid_input')
     tok(await roster('a1', s, { p_offset: -1 }), 'invalid_input')
-    must(await roster('a1', s, { p_limit: 500 }), 'limit 500')
+    mustRows(await roster('a1', s, { p_limit: 500 }), 'limit 500')
   })
 
   it('AC9: a roster of 501 entries returns 500 rows per call with total_count 501', async () => {
     const users = Array.from({ length: 501 }, () => crypto.randomUUID())
     const values = users.map((id, i) => `('${id}', 'bulk${i}-${suffix}@test.local')`).join(',')
     const arr = `'{${users.join(',')}}'::uuid[]`
-    const ins = psql(
-      `INSERT INTO auth.users (id, instance_id, aud, role, email) SELECT v.id::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', v.email FROM (VALUES ${values}) AS v(id, email);
-       INSERT INTO public.users (id, organization_id, email, full_name, role) SELECT v.id::uuid, '${orgA}', v.email, 'bulk ' || v.email, 'student' FROM (VALUES ${values}) AS v(id, email);
-       INSERT INTO public.course_enrolments (organization_id, user_id, course_id) SELECT '${orgA}', u, '${PPL_A}' FROM unnest(${arr}) u;`,
-    )
-    expect(ins.err).toBe('')
+    bulkIds.push(...users)
+    let failure: unknown
     try {
+      const ins = psql(
+        `INSERT INTO auth.users (id, instance_id, aud, role, email) SELECT v.id::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', v.email FROM (VALUES ${values}) AS v(id, email);
+         INSERT INTO public.users (id, organization_id, email, full_name, role) SELECT v.id::uuid, '${orgA}', v.email, 'bulk ' || v.email, 'student' FROM (VALUES ${values}) AS v(id, email);
+         INSERT INTO public.course_enrolments (organization_id, user_id, course_id) SELECT '${orgA}', u, '${PPL_A}' FROM unnest(${arr}) u;`,
+      )
+      expect(ins.err).toBe('')
       const s = await sitting({ day: 1, inv: uid.i1 })
       const fill = psql(
         `INSERT INTO public.exam_sitting_candidates (organization_id, sitting_id, user_id) SELECT '${orgA}', '${s}', u FROM unnest(${arr}) u;
          INSERT INTO public.exam_sitting_entries (organization_id, sitting_id, user_id, subject_id) SELECT '${orgA}', '${s}', u, '${subA}' FROM unnest(${arr}) u;`,
       )
       expect(fill.err).toBe('')
-      const first = must<Row[]>(await roster('i1', s), 'first')
+      const first = mustRows(await roster('i1', s), 'first')
       expect(first).toHaveLength(500)
       for (const r of first) expect(Number(r.total_count)).toBe(501)
-      const last = must<Row[]>(await roster('i1', s, { p_offset: 500 }), 'last')
+      const last = mustRows(await roster('i1', s, { p_offset: 500 }), 'last')
       expect(last).toHaveLength(1)
       expect(Number(last[0]?.total_count)).toBe(501)
-    } finally {
-      psql(
-        `DELETE FROM public.exam_sitting_entries WHERE user_id = ANY(${arr}); DELETE FROM public.exam_sitting_candidates WHERE user_id = ANY(${arr}); DELETE FROM public.course_enrolments WHERE user_id = ANY(${arr}); DELETE FROM public.users WHERE id = ANY(${arr}); DELETE FROM auth.users WHERE id = ANY(${arr});`,
-      )
+    } catch (e) {
+      failure = e
     }
+    const del = psql(
+      `DELETE FROM public.exam_sitting_entries WHERE user_id = ANY(${arr}); DELETE FROM public.exam_sitting_candidates WHERE user_id = ANY(${arr}); DELETE FROM public.course_enrolments WHERE user_id = ANY(${arr}); DELETE FROM public.users WHERE id = ANY(${arr}); DELETE FROM auth.users WHERE id = ANY(${arr});`,
+    )
+    if (!del.err) bulkIds.length = 0
+    if (failure) {
+      if (del.err) console.error(`[AC9] bulk cleanup: ${del.err}`)
+      throw failure
+    }
+    expect(del.err, 'bulk cleanup').toBe('')
   }, 240_000)
 
   it('AC10: roster exposes exactly the contract columns, no code or answer data, and counts saved answers', async () => {
@@ -506,7 +528,7 @@ describe('RPC: invigilation staff reads', () => {
        ('${sess}', '${q3}', '${uid.s1}', NULL);`,
     )
     expect(prog.err).toBe('')
-    const data = must<Row[]>(await roster('i1', s), 'roster')
+    const data = mustRows(await roster('i1', s), 'roster')
     expect(data).toHaveLength(1)
     expect(Object.keys(data[0] as Row).sort()).toEqual([...ROSTER_KEYS].sort())
     expect(Number(data[0]?.answered_count)).toBe(2)
@@ -562,7 +584,7 @@ describe('RPC: invigilation staff reads', () => {
       [closed, [absent]],
       [open2, [discarded]],
     ] as const) {
-      const rows = must<Row[]>(await roster('i1', sit), 'roster')
+      const rows = mustRows(await roster('i1', sit), 'roster')
       for (const e of entries) {
         const row = rows.find((r) => r.entry_id === e) as Row
         bySitting[e] = row?.status as string
@@ -577,7 +599,7 @@ describe('RPC: invigilation staff reads', () => {
       }
     }
     for (const [e, status] of Object.entries(want)) expect(bySitting[e], status).toBe(status)
-    const noCode = must<Row[]>(await roster('i1', open), 'roster').find(
+    const noCode = mustRows(await roster('i1', open), 'roster').find(
       (r) => r.user_id === uid.s2 && r.subject_name === `Inv B ${suffix}`,
     )
     expect(noCode?.status).toBe('no_code')
@@ -597,7 +619,7 @@ describe('RPC: invigilation staff reads', () => {
       expect(r.err).toBe('')
       expect(r.out).toBe('0')
     }
-    const past = must<Row[]>(await list('i1', 'past'), 'past')
+    const past = mustRows(await list('i1', 'past'), 'past')
     for (const s of opened) {
       const row = past.find((r) => r.sitting_id === s) as Row
       expect(row?.status).toBe('closed')
@@ -616,7 +638,7 @@ describe('RPC: invigilation staff reads', () => {
     const cancelled = await sitting({ day: -2, inv: uid.i1 })
     tok(await roster('i1', cancelled), 'sitting_not_found')
     tok(await roster('a1', cancelled), 'sitting_not_found')
-    must(await roster('i1', closed), 'effectively closed')
+    mustRows(await roster('i1', closed), 'effectively closed')
   })
 
   it('AC14: get returns live counts and counts a voided attempt in neither running nor finished', async () => {
@@ -631,7 +653,7 @@ describe('RPC: invigilation staff reads', () => {
     await code(await enter(s, uid.s4, subA), {
       session: await session(uid.s4, subA, { voided: true }),
     })
-    const row = must<Row[]>(await get('i1', s), 'get')[0] as Row
+    const row = mustRows(await get('i1', s), 'get')[0] as Row
     expect(Object.keys(row).sort()).toEqual([...GET_KEYS].sort())
     expect(row).toMatchObject({
       candidates: 4,
@@ -645,19 +667,26 @@ describe('RPC: invigilation staff reads', () => {
 
   it('AC15: a deactivated invigilator still shows a name on get', async () => {
     const s = await sitting({ day: 0, inv: uid.deadi })
-    const row = must<Row[]>(await get('a1', s), 'get')[0] as Row
-    expect(row.invigilator_name).not.toBeNull()
+    const row = mustRows(await get('a1', s), 'get')[0] as Row
+    expect(row.invigilator_name).toBe(`deadi ${suffix}`)
     expect(ids(await list('a1', 'today'))).toContain(s)
   })
 
   it('AC16: no RPC returns an email column or value and a NULL name shows Unknown', async () => {
-    await admin.from('users').update({ full_name: null }).eq('id', uid.s1)
-    await admin.from('users').update({ full_name: null }).eq('id', uid.i2)
+    for (const id of [uid.s1, uid.i2]) {
+      const { data, error } = await admin
+        .from('users')
+        .update({ full_name: null })
+        .eq('id', id)
+        .select('id')
+      expect(error).toBeNull()
+      expect(data).toHaveLength(1)
+    }
     const s = await sitting({ day: 0, inv: uid.i2 })
     await enter(s, uid.s1, subA)
-    const l = must<Row[]>(await list('a1', 'today'), 'list')
-    const g = must<Row[]>(await get('a1', s), 'get')
-    const r = must<Row[]>(await roster('a1', s), 'roster')
+    const l = mustRows(await list('a1', 'today'), 'list')
+    const g = mustRows(await get('a1', s), 'get')
+    const r = mustRows(await roster('a1', s), 'roster')
     for (const rows of [l, g, r]) {
       for (const k of Object.keys(rows[0] as Row)) expect(k).not.toMatch(/email/)
       expect(JSON.stringify(rows)).not.toContain('@test.local')
@@ -671,8 +700,8 @@ describe('RPC: invigilation staff reads', () => {
   it('AC17: an instructor list lazily closes a day-ended open sitting', async () => {
     const s = await sitting({ day: -1, state: 'open', inv: uid.i1 })
     const row = (await list('i1', 'past')) as Res
-    expect(must<Row[]>(row, 'past').find((r) => r.sitting_id === s)?.status).toBe('closed')
-    const stored = must<Row>(
+    expect(mustRows(row, 'past').find((r) => r.sitting_id === s)?.status).toBe('closed')
+    const stored = mustRow(
       (await admin.from('exam_sittings').select('status').eq('id', s).single()) as Res,
       'stored',
     )
@@ -684,6 +713,9 @@ describe('RPC: invigilation staff reads', () => {
       const r = (await c[who]?.rpc('list_exam_sittings', { p_scope: 'upcoming' })) as Res
       expect(r.error?.message).toBe('not_admin')
     }
-    must((await c.a1?.rpc('list_exam_sittings', { p_scope: 'upcoming' })) as Res, 'admin control')
+    mustRows(
+      (await c.a1?.rpc('list_exam_sittings', { p_scope: 'upcoming' })) as Res,
+      'admin control',
+    )
   })
 })

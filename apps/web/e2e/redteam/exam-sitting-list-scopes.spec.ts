@@ -54,6 +54,7 @@ type Row = {
   total_count: number | string
 }
 
+const DAY_MS = 86_400_000
 const SCOPES = ['upcoming', 'open', 'past', 'cancelled'] as const
 const PAGE = 200
 
@@ -111,6 +112,21 @@ async function listAll(client: SupabaseClient, scope: string): Promise<Row[]> {
   }
 }
 
+async function listIds(client: SupabaseClient, scope: string): Promise<string[]> {
+  const { data, error } = await client.rpc('list_my_invigilation_sittings', {
+    p_scope: scope,
+    p_limit: 100,
+    p_offset: 0,
+  })
+  if (error) throw new Error(`list_my ${scope}: ${error.message}`)
+  expect(Array.isArray(data), `list_my ${scope}: array`).toBe(true)
+  return (data as unknown[]).map((r) => {
+    const id = (r as { sitting_id?: unknown } | null)?.sitting_id
+    expect(typeof id, `list_my ${scope}: sitting_id`).toBe('string')
+    return id as string
+  })
+}
+
 test.describe('Red Team: list_exam_sittings scopes (MQ)', () => {
   let admin: Admin
   let egmontAdmin: SupabaseClient
@@ -127,6 +143,8 @@ test.describe('Red Team: list_exam_sittings scopes (MQ)', () => {
   let crossOpenId: string
   let crossClosedId: string
   let crossCancelledId: string
+  let crossFutureId: string
+  let crossPastId: string
   const track: SittingTrack = { sittingIds: [], subjectIds: [], adminId: '' }
 
   test.beforeAll(async () => {
@@ -176,6 +194,26 @@ test.describe('Red Team: list_exam_sittings scopes (MQ)', () => {
     track.sittingIds.push(crossCancelledId)
     const xcn = await crossAdmin.rpc('cancel_exam_sitting', { p_sitting_id: crossCancelledId })
     if (xcn.error) throw new Error(`cross cancel: ${xcn.error.message}`)
+    crossFutureId = await createSittingRpc(
+      crossAdmin,
+      cross.adminUserId,
+      new Date(Date.now() + 3 * DAY_MS),
+    )
+    track.sittingIds.push(crossFutureId)
+    crossPastId = await insertSittingRow(admin, {
+      orgId: cross.orgId,
+      adminId: cross.adminUserId,
+      scheduledAt: new Date(Date.now() - 3 * DAY_MS),
+    })
+    track.sittingIds.push(crossPastId)
+    const { error: xpErr } = await admin
+      .from('exam_sittings')
+      .update({
+        started_at: new Date(Date.now() - 3 * DAY_MS).toISOString(),
+        started_by: cross.adminUserId,
+      })
+      .eq('id', crossPastId)
+    if (xpErr) throw new Error(`cross past start: ${xpErr.message}`)
   })
 
   test.afterAll(async () => {
@@ -298,15 +336,7 @@ test.describe('Red Team: list_exam_sittings scopes (MQ)', () => {
   test('MQ: list_my_invigilation_sittings scopes an instructor to own sittings', async () => {
     const own = await createSittingRpc(egmontAdmin, instructorId)
     track.sittingIds.push(own)
-    const ids = async (client: SupabaseClient, scope: string) => {
-      const { data, error } = await client.rpc('list_my_invigilation_sittings', {
-        p_scope: scope,
-        p_limit: 100,
-        p_offset: 0,
-      })
-      if (error) throw new Error(`list_my ${scope}: ${error.message}`)
-      return ((data ?? []) as { sitting_id: string }[]).map((r) => r.sitting_id)
-    }
+    const ids = listIds
     // Foreign-invigilator sittings (invigilator = admin) in the upcoming and past scopes.
     const { data: adm, error: admErr } = await admin
       .from('users')
@@ -314,7 +344,6 @@ test.describe('Red Team: list_exam_sittings scopes (MQ)', () => {
       .eq('id', adminUserId)
       .single()
     if (admErr || !adm) throw new Error(`admin org: ${admErr?.message}`)
-    const DAY_MS = 86_400_000
     const foreignFuture = await createSittingRpc(
       egmontAdmin,
       adminUserId,
@@ -338,13 +367,22 @@ test.describe('Red Team: list_exam_sittings scopes (MQ)', () => {
     // CONTROL: the admin sees both, so absence for the instructor is the scope filter.
     expect(await ids(egmontAdmin, 'upcoming')).toContain(foreignFuture)
     expect(await ids(egmontAdmin, 'past')).toContain(foreignPast)
+    expect(await ids(crossAdmin, 'upcoming')).toContain(crossFutureId)
+    expect(await ids(crossAdmin, 'past')).toContain(crossPastId)
     expect(await ids(instructor, 'upcoming')).not.toContain(foreignFuture)
     expect(await ids(instructor, 'past')).not.toContain(foreignPast)
     const adminOnly = [scheduledId, openId, closedId]
     for (const scope of ['today', 'upcoming', 'past']) {
       const mine = await ids(instructor, scope)
       for (const id of adminOnly) expect(mine, `instructor ${scope} ${id}`).not.toContain(id)
-      for (const id of [crossSittingId, crossOpenId, crossClosedId, crossCancelledId]) {
+      for (const id of [
+        crossSittingId,
+        crossOpenId,
+        crossClosedId,
+        crossCancelledId,
+        crossFutureId,
+        crossPastId,
+      ]) {
         expect(mine, `instructor ${scope} cross ${id}`).not.toContain(id)
         expect(await ids(egmontAdmin, scope), `egmont admin ${scope} cross ${id}`).not.toContain(id)
       }

@@ -20,6 +20,8 @@ import { getAdminClient } from '../helpers/supabase'
 import {
   cleanupSittingFixtures,
   createSittingRpc,
+  insertEntry,
+  insertMarkedSubject,
   type SittingTrack,
 } from './helpers/exam-sitting-seed'
 import { createAuthenticatedClient } from './helpers/redteam-client'
@@ -90,6 +92,21 @@ function mjExtraAdminCalls(sittingId: string, userId: string): Call[] {
   ]
 }
 
+async function listMyIds(client: SupabaseClient, scope: string): Promise<string[]> {
+  const { data, error } = await client.rpc('list_my_invigilation_sittings', {
+    p_scope: scope,
+    p_limit: 100,
+    p_offset: 0,
+  })
+  expect(error?.message ?? null, `list_my ${scope}`).toBeNull()
+  expect(Array.isArray(data), `list_my ${scope}: array`).toBe(true)
+  return (data as unknown[]).map((r) => {
+    const id = (r as { sitting_id?: unknown } | null)?.sitting_id
+    expect(typeof id, `list_my ${scope}: sitting_id`).toBe('string')
+    return id as string
+  })
+}
+
 async function sittingState(admin: Admin, sittingId: string) {
   const { data, error } = await admin
     .from('exam_sittings')
@@ -118,6 +135,8 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
   let instructorB: SupabaseClient
   let anon: SupabaseClient
   let instructorSittingId: string
+  let instructorEntryId: string
+  let victimName: string
   let egmontAdminId: string
   let victimId: string
   let crossAdminId: string
@@ -206,6 +225,22 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
     expect(added).toEqual([{ added: 1, skipped_existing: 0, skipped_deactivated: 0 }])
     instructorSittingId = await createSittingRpc(egmontAdmin, ins.instructorUserId)
     track.sittingIds.push(instructorSittingId)
+    const subjectId = await insertMarkedSubject(admin)
+    track.subjectIds.push(subjectId)
+    instructorEntryId = await insertEntry(admin, {
+      orgId: a.orgId,
+      sittingId: instructorSittingId,
+      userId: victimId,
+      subjectId,
+    })
+    const { data: victimRow, error: victimErr } = await admin
+      .from('users')
+      .select('full_name')
+      .eq('id', victimId)
+      .single()
+    if (victimErr || typeof victimRow?.full_name !== 'string')
+      throw new Error(`victim name: ${victimErr?.message}`)
+    victimName = victimRow.full_name
     crossSittingId = await createSittingRpc(crossAdmin, crossAdminId)
     track.sittingIds.push(crossSittingId)
   })
@@ -227,14 +262,7 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
       expect(error?.message ?? `${c.fn}: no error`, c.fn).toMatch(/sitting_not_found/)
     }
     for (const scope of ['today', 'upcoming', 'past']) {
-      const { data, error } = await crossAdmin.rpc('list_my_invigilation_sittings', {
-        p_scope: scope,
-        p_limit: 100,
-        p_offset: 0,
-      })
-      expect(error).toBeNull()
-      const ids = ((data ?? []) as { sitting_id: string }[]).map((r) => r.sitting_id)
-      expect(ids, `list_my ${scope}`).not.toContain(sittingId)
+      expect(await listMyIds(crossAdmin, scope), `list_my ${scope}`).not.toContain(sittingId)
     }
     const inv = await crossAdmin.rpc('create_exam_sitting', {
       p_scheduled_at: new Date().toISOString(),
@@ -309,11 +337,30 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
     for (const c of staffReadCalls(instructorSittingId)) {
       const own = await instructorA.rpc(c.fn, c.args)
       expect(own.error?.message ?? null, `instructor A ${c.fn}`).toBeNull()
+      expect(Array.isArray(own.data), `instructor A ${c.fn}: array`).toBe(true)
+      const rows = own.data as Record<string, unknown>[]
+      expect(rows, `instructor A ${c.fn}: one row`).toHaveLength(1)
+      if (c.fn === 'get_invigilation_sitting') {
+        expect(rows[0]).toMatchObject({ sitting_id: instructorSittingId, entries: 1 })
+      } else {
+        expect(rows[0]).toMatchObject({
+          entry_id: instructorEntryId,
+          user_id: victimId,
+          full_name: victimName,
+        })
+        expect(Number(rows[0]?.total_count)).toBe(1)
+      }
       const other = await instructorB.rpc(c.fn, c.args)
       expect(other.error?.message ?? `B ${c.fn}: no error`, `instructor B ${c.fn}`).toMatch(
         /sitting_not_found/,
       )
     }
+    expect(await listMyIds(instructorA, 'today'), 'instructor A list_my').toContain(
+      instructorSittingId,
+    )
+    expect(await listMyIds(instructorB, 'today'), 'instructor B list_my').not.toContain(
+      instructorSittingId,
+    )
     for (const c of calls(instructorSittingId)) {
       const soft = await softDelInstructor.rpc(c.fn, c.args)
       expect(soft.error?.message ?? `soft ${c.fn}: no error`, `soft-deleted ${c.fn}`).toMatch(

@@ -13,8 +13,20 @@ type Row = Record<string, unknown>
 type Res = { data: unknown; error: { message: string } | null }
 type Client = Awaited<ReturnType<typeof getAuthenticatedClient>>
 
-const must = <T = Row[]>(r: Res, label: string): T => {
+const noError = (r: Res, label: string): void => {
   expect(r.error, label).toBeNull()
+}
+const mustRows = (r: Res, label: string): Row[] => {
+  noError(r, label)
+  expect(Array.isArray(r.data), `${label}: rows`).toBe(true)
+  return r.data as Row[]
+}
+const mustRow = <T extends Row = Row>(r: Res, label: string): T => {
+  noError(r, label)
+  expect(
+    r.data !== null && typeof r.data === 'object' && !Array.isArray(r.data),
+    `${label}: row`,
+  ).toBe(true)
   return r.data as T
 }
 const iso = (ms: number) => new Date(ms).toISOString()
@@ -64,7 +76,7 @@ describe('RPC: invigilation staff reads — edges', () => {
       `DELETE FROM public.internal_exam_codes WHERE organization_id = '${org}' AND sitting_entry_id IS NOT NULL; DELETE FROM public.exam_sitting_entries WHERE organization_id = '${org}'; DELETE FROM public.exam_sitting_candidates WHERE organization_id = '${org}'; DELETE FROM public.exam_sittings WHERE organization_id = '${org}';`,
     )
     expect(wipe.err).toBe('')
-    must(
+    noError(
       await admin
         .from('quiz_sessions')
         .update({ deleted_at: iso(Date.now()) })
@@ -87,7 +99,7 @@ describe('RPC: invigilation staff reads — edges', () => {
     const d = new Date()
     d.setUTCHours(9, 0, 0, 0)
     const scheduled = d.getTime() + dayOffset * DAY
-    return must<{ id: string }>(
+    return mustRow<{ id: string }>(
       (await admin
         .from('exam_sittings')
         .insert({
@@ -110,14 +122,14 @@ describe('RPC: invigilation staff reads — edges', () => {
     ).id
   }
   async function entry(sit: string, user: string): Promise<string> {
-    must(
+    noError(
       await admin
         .from('exam_sitting_candidates')
         .insert({ organization_id: org, sitting_id: sit, user_id: user })
         .select('id'),
       'cand',
     )
-    return must<{ id: string }>(
+    return mustRow<{ id: string }>(
       (await admin
         .from('exam_sitting_entries')
         .insert({ organization_id: org, sitting_id: sit, user_id: user, subject_id: subject })
@@ -130,7 +142,7 @@ describe('RPC: invigilation staff reads — edges', () => {
     student: string,
     o: { limit: number | null; startedAgoMs: number },
   ): Promise<string> {
-    return must<{ id: string }>(
+    return mustRow<{ id: string }>(
       (await admin
         .from('quiz_sessions')
         .insert({
@@ -163,7 +175,7 @@ describe('RPC: invigilation staff reads — edges', () => {
       row.consumed_at = iso(Date.now())
       row.consumed_session_id = o.session
     }
-    must(await admin.from('internal_exam_codes').insert(row).select('id'), 'code')
+    noError(await admin.from('internal_exam_codes').insert(row).select('id'), 'code')
   }
   const get = (sit: string) =>
     ac.rpc('get_invigilation_sitting', { p_sitting_id: sit }) as PromiseLike<Res>
@@ -181,7 +193,7 @@ describe('RPC: invigilation staff reads — edges', () => {
     const e1 = await entry(s, uid.s1)
     await entry(s, uid.s2)
     const passed = await session(uid.s2, { limit: null, startedAgoMs: 3_600_000 })
-    must(
+    noError(
       await admin
         .from('quiz_sessions')
         .update({ ended_at: iso(Date.now() - 1_800_000), passed: true, score_percentage: 90 })
@@ -189,18 +201,18 @@ describe('RPC: invigilation staff reads — edges', () => {
         .select('id'),
       'pass',
     )
-    const [row] = must<Row[]>(await get(s), 'get')
+    const [row] = mustRows(await get(s), 'get')
     expect(row?.status).toBe('closed')
     const sched = new Date(row?.scheduled_at as string)
     const dayEnd = Date.UTC(sched.getUTCFullYear(), sched.getUTCMonth(), sched.getUTCDate() + 1)
     expect(new Date(row?.closed_at as string).getTime()).toBe(dayEnd - 1)
-    const stored = must<{ status: string; closed_at: string }>(
+    const stored = mustRow<{ status: string; closed_at: string }>(
       (await admin.from('exam_sittings').select('status, closed_at').eq('id', s).single()) as Res,
       'stored',
     )
     expect(stored.status).toBe('closed')
     expect(new Date(stored.closed_at).getTime()).toBe(dayEnd - 1)
-    const rows = must<Row[]>(await roster(s), 'roster')
+    const rows = mustRows(await roster(s), 'roster')
     expect(rows.map((r) => r.entry_id)).toEqual([e1])
   })
 
@@ -210,8 +222,8 @@ describe('RPC: invigilation staff reads — edges', () => {
     const e1 = await entry(s, uid.s1)
     await entry(s, uid.s2)
     await code(e1, uid.s1, {})
-    const rows = must<Row[]>(await roster(s), 'roster')
-    const [g] = must<Row[]>(await get(s), 'get')
+    const rows = mustRows(await roster(s), 'roster')
+    const [g] = mustRows(await get(s), 'get')
     expect(rows).toHaveLength(2)
     expect(g?.entries).toBe(rows.length)
     expect(g?.status).toBe('closed')
@@ -225,13 +237,13 @@ describe('RPC: invigilation staff reads — edges', () => {
     const live = await session(uid.s2, { limit: 1800, startedAgoMs: 60_000 })
     await code(e1, uid.s1, { session: overdue })
     await code(e2, uid.s2, { session: live })
-    const rows = must<Row[]>(await roster(s), 'roster')
+    const rows = mustRows(await roster(s), 'roster')
     const byEntry = (id: string) => rows.find((r) => r.entry_id === id) as Row
     expect(byEntry(e1).status).toBe('finished')
     expect(byEntry(e1).score).toBeNull()
     expect(byEntry(e1).passed).toBeNull()
     expect(byEntry(e2).status).toBe('running')
-    const [g] = must<Row[]>(await get(s), 'get')
+    const [g] = mustRows(await get(s), 'get')
     expect(g?.running).toBe(1)
     expect(g?.finished).toBe(1)
   })
@@ -242,9 +254,9 @@ describe('RPC: invigilation staff reads — edges', () => {
     await code(e1, uid.s1, {
       session: await session(uid.s1, { limit: 1800, startedAgoMs: 1_810_000 }),
     })
-    const rows = must<Row[]>(await roster(s), 'roster')
+    const rows = mustRows(await roster(s), 'roster')
     expect(rows[0]?.status).toBe('running')
-    const [g] = must<Row[]>(await get(s), 'get')
+    const [g] = mustRows(await get(s), 'get')
     expect(g?.running).toBe(1)
     expect(g?.finished).toBe(0)
   })
@@ -255,9 +267,9 @@ describe('RPC: invigilation staff reads — edges', () => {
     await code(e1, uid.s1, {
       session: await session(uid.s1, { limit: null, startedAgoMs: 7_200_000 }),
     })
-    const rows = must<Row[]>(await roster(s), 'roster')
+    const rows = mustRows(await roster(s), 'roster')
     expect(rows[0]?.status).toBe('running')
-    const [g] = must<Row[]>(await get(s), 'get')
+    const [g] = mustRows(await get(s), 'get')
     expect(g?.running).toBe(1)
   })
 
@@ -269,7 +281,7 @@ describe('RPC: invigilation staff reads — edges', () => {
     await code(e2, uid.s2, {
       session: await session(uid.s2, { limit: null, startedAgoMs: 60_000 }),
     })
-    const rows = must<Row[]>(await roster(s), 'roster')
+    const rows = mustRows(await roster(s), 'roster')
     expect((rows.find((r) => r.entry_id === e1) as Row).answered_count).toBeNull()
     expect((rows.find((r) => r.entry_id === e2) as Row).answered_count).toBe(0)
   })
@@ -280,7 +292,7 @@ describe('RPC: invigilation staff reads — edges', () => {
     await code(e1, uid.s1, {
       session: await session(uid.s1, { limit: null, startedAgoMs: 60_000 }),
     })
-    must(
+    noError(
       await admin
         .from('internal_exam_codes')
         .update({ voided_at: iso(Date.now()), voided_by: uid.a1 })
@@ -288,9 +300,9 @@ describe('RPC: invigilation staff reads — edges', () => {
         .select('id'),
       'void code',
     )
-    const rows = must<Row[]>(await roster(s), 'roster')
+    const rows = mustRows(await roster(s), 'roster')
     expect(rows[0]?.status).toBe('voided_attempt')
-    const [g] = must<Row[]>(await get(s), 'get')
+    const [g] = mustRows(await get(s), 'get')
     expect(g?.running).toBe(0)
     expect(g?.finished).toBe(0)
   })
@@ -301,9 +313,9 @@ describe('RPC: invigilation staff reads — edges', () => {
     const e2 = await entry(s, uid.s2)
     await code(e1, uid.s1, { expired: true })
     await code(e2, uid.s2, {})
-    const rows = must<Row[]>(await roster(s), 'roster')
+    const rows = mustRows(await roster(s), 'roster')
     expect((rows.find((r) => r.entry_id === e1) as Row).status).toBe('expired')
-    const [g] = must<Row[]>(await get(s), 'get')
+    const [g] = mustRows(await get(s), 'get')
     expect(g?.unstarted_codes).toBe(1)
   })
 
@@ -314,7 +326,7 @@ describe('RPC: invigilation staff reads — edges', () => {
     await code(e1, uid.s1, {})
     await code(e2, uid.s2, {})
     const passed = await session(uid.s2, { limit: null, startedAgoMs: 3_600_000 })
-    must(
+    noError(
       await admin
         .from('quiz_sessions')
         .update({ ended_at: iso(Date.now() - 1_800_000), passed: true, score_percentage: 90 })
@@ -322,13 +334,13 @@ describe('RPC: invigilation staff reads — edges', () => {
         .select('id'),
       'pass',
     )
-    const [g] = must<Row[]>(await get(s), 'get')
+    const [g] = mustRows(await get(s), 'get')
     expect(g?.status).toBe('open')
     expect(g?.entries).toBe(1)
     expect(g?.unstarted_codes).toBe(1)
-    const rows = must<Row[]>(await roster(s), 'roster')
+    const rows = mustRows(await roster(s), 'roster')
     expect(rows.map((r) => r.entry_id)).toEqual([e1])
-    const audit = must<{ actor_id: string }[]>(
+    const audit = mustRows(
       (await admin
         .from('audit_events')
         .select('actor_id')
@@ -340,28 +352,47 @@ describe('RPC: invigilation staff reads — edges', () => {
   })
 
   it('E8: a day-ended scheduled sitting is sitting_not_found on read and nothing is written', async () => {
-    const s = await sitting(-1, undefined, { scheduledOnly: true })
-    const before = must<Row>(
-      (await admin.from('exam_sittings').select('*').eq('id', s).single()) as Res,
-      'before',
+    const main = await sitting(-1, undefined, { scheduledOnly: true })
+    const control = await sitting(-1)
+    const fn = `fx_e8_trip_${suffix.replaceAll('-', '_')}`
+    const ids = `'${main}', '${control}'`
+    const setup = psql(
+      `CREATE FUNCTION public.${fn}() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'fx_e8_write_attempted'; END $f$; CREATE TRIGGER ${fn}_s BEFORE UPDATE ON public.exam_sittings FOR EACH ROW WHEN (NEW.id IN (${ids})) EXECUTE FUNCTION public.${fn}(); CREATE TRIGGER ${fn}_a BEFORE INSERT ON public.audit_events FOR EACH ROW WHEN (NEW.resource_id IN (${ids})) EXECUTE FUNCTION public.${fn}();`,
     )
-    for (const r of [await get(s), await roster(s)]) {
-      expect(r.error?.message).toContain('sitting_not_found')
+    let failure: unknown
+    try {
+      expect(setup.err, 'trip setup').toBe('')
+      const before = mustRow(
+        (await admin.from('exam_sittings').select('*').eq('id', main).single()) as Res,
+        'before',
+      )
+      for (const r of [await get(main), await roster(main)]) {
+        expect(r.error?.message).toBe('sitting_not_found')
+      }
+      const after = mustRow(
+        (await admin.from('exam_sittings').select('*').eq('id', main).single()) as Res,
+        'after',
+      )
+      expect(after).toEqual(before)
+      expect(after.deleted_at).toBeNull()
+      const cancelled = mustRows(
+        (await admin
+          .from('audit_events')
+          .select('id')
+          .eq('resource_id', main)
+          .eq('event_type', 'exam_sitting.cancelled')) as Res,
+        'audit',
+      )
+      expect(cancelled).toEqual([])
+      // Reachability: a permitted lazy close of the day-ended open control hits the trip.
+      expect((await get(control)).error?.message).toContain('fx_e8_write_attempted')
+    } catch (e) {
+      failure = e
     }
-    const after = must<Row>(
-      (await admin.from('exam_sittings').select('*').eq('id', s).single()) as Res,
-      'after',
+    const teardown = psql(
+      `DROP TRIGGER IF EXISTS ${fn}_s ON public.exam_sittings; DROP TRIGGER IF EXISTS ${fn}_a ON public.audit_events; DROP FUNCTION IF EXISTS public.${fn}();`,
     )
-    expect(after).toEqual(before)
-    expect(after.deleted_at).toBeNull()
-    const cancelled = must<Row[]>(
-      (await admin
-        .from('audit_events')
-        .select('id')
-        .eq('resource_id', s)
-        .eq('event_type', 'exam_sitting.cancelled')) as Res,
-      'audit',
-    )
-    expect(cancelled).toEqual([])
+    if (failure) throw failure
+    expect(teardown.err, 'trip teardown').toBe('')
   })
 })
