@@ -82,8 +82,8 @@ BEGIN
   END IF;
 
   -- Owner's live unused sitting code: lock its sitting before the code row.
-  SELECT s.id, s.status, s.scheduled_at, s.mode, e.admitted_at
-  INTO v_sitting_id, v_sitting_status, v_sitting_at, v_sitting_mode, v_admitted
+  SELECT s.id, s.status, s.scheduled_at, s.mode
+  INTO v_sitting_id, v_sitting_status, v_sitting_at, v_sitting_mode
   FROM public.internal_exam_codes iec
   JOIN public.exam_sitting_entries e ON e.id = iec.sitting_entry_id AND e.deleted_at IS NULL
   JOIN public.exam_sittings s ON s.id = e.sitting_id AND s.organization_id = v_org_id
@@ -95,6 +95,16 @@ BEGIN
     AND iec.voided_at IS NULL
     AND iec.consumed_at IS NULL
   FOR SHARE OF s;
+
+  IF v_sitting_id IS NOT NULL THEN
+    SELECT e.admitted_at INTO v_admitted
+    FROM public.internal_exam_codes iec
+    JOIN public.exam_sitting_entries e ON e.id = iec.sitting_entry_id AND e.deleted_at IS NULL
+    WHERE iec.code = p_code
+      AND iec.student_id = v_student_id
+      AND iec.deleted_at IS NULL
+    FOR SHARE OF e;
+  END IF;
 
   SELECT iec.id, iec.subject_id, iec.student_id, iec.organization_id,
          iec.expires_at, iec.consumed_at, iec.voided_at, iec.sitting_entry_id
