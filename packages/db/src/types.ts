@@ -1340,6 +1340,7 @@ export type Database = {
           declaration_version: string | null
           deleted_at: string | null
           ended_at: string | null
+          extra_seconds: number
           id: string
           mode: string
           organization_id: string
@@ -1365,6 +1366,7 @@ export type Database = {
           declaration_version?: string | null
           deleted_at?: string | null
           ended_at?: string | null
+          extra_seconds?: number
           id?: string
           mode: string
           organization_id: string
@@ -1390,6 +1392,7 @@ export type Database = {
           declaration_version?: string | null
           deleted_at?: string | null
           ended_at?: string | null
+          extra_seconds?: number
           id?: string
           mode?: string
           organization_id?: string
@@ -1885,6 +1888,7 @@ export type Database = {
           declaration_version: string | null
           deleted_at: string | null
           ended_at: string | null
+          extra_seconds: number
           id: string
           mode: string
           organization_id: string

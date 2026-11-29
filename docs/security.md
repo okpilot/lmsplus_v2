@@ -796,6 +796,7 @@ Mock exam sessions are single-use. A `quiz_session` with `mode = 'mock_exam'` mu
 2. **No answer changes** — `student_responses` is immutable (no UPDATE policy)
 3. **Time enforcement** — exam end time is set server-side at `started_at + duration_minutes`. Server validates no answers accepted after this time.
 4. **Question set locked** — question IDs are written to `quiz_sessions.config` at session start and cannot change mid-session
+5. **Extension via `extra_seconds`** — an invigilator-set deadline extension (0-1800 s, `internal_exam` only, CHECKs `quiz_sessions_extra_seconds_range` and `quiz_sessions_extra_seconds_internal_chk`) widens the deadline in `private.session_deadline`; the grace stays 30 s. The column has no `authenticated` UPDATE or INSERT grant: a student-direct write returns 42501. Writers: postgres / SECURITY DEFINER / `service_role`. `private.session_deadline`: EXECUTE revoked from PUBLIC, anon, authenticated.
 
 ```sql
 -- Enforce single-use exam sessions (via trigger, not RLS — NEW/OLD are trigger-only)
