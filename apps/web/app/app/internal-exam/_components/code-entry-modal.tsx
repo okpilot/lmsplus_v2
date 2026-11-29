@@ -1,6 +1,6 @@
 'use client'
 
-import { type Ref, useEffect, useRef } from 'react'
+import { type Ref, type RefObject, useEffect, useRef } from 'react'
 import { BlockedStartAlert } from '@/app/app/quiz/_components/blocked-start-alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -21,6 +21,17 @@ import type { useCodeEntryStart } from '../_hooks/use-code-entry-start'
 import type { AvailableInternalExam } from '../queries'
 import { Briefing } from './briefing'
 import { DeclarationCheckbox } from './declaration-checkbox'
+
+export function focusCodeInput(inputRef: RefObject<HTMLInputElement | null>) {
+  return (openType?: string): boolean | HTMLElement => {
+    const touch =
+      openType === 'touch' ||
+      (!openType && window.matchMedia?.('(pointer: coarse)').matches === true)
+    if (touch) return inputRef.current?.closest<HTMLElement>('[role="dialog"]') ?? true
+    inputRef.current?.focus({ preventScroll: true })
+    return false
+  }
+}
 
 type Props = {
   open: boolean
@@ -140,14 +151,17 @@ function ModalBody({
   )
 }
 
-function CodeEntryDialog({
-  open,
-  onOpenChange,
+function CodeEntryForm({
   row,
-}: Readonly<Props & { row: AvailableInternalExam }>) {
-  const form = useCodeEntryForm(row, onOpenChange)
-  const isSitting = row.sitting !== null
-  const inputRef = useRef<HTMLInputElement>(null)
+  form,
+  inputRef,
+  isSitting,
+}: Readonly<{
+  row: AvailableInternalExam
+  form: ReturnType<typeof useCodeEntryForm>
+  inputRef: Ref<HTMLInputElement>
+  isSitting: boolean
+}>) {
   const field = (
     <CodeField
       code={form.code}
@@ -158,41 +172,50 @@ function CodeEntryDialog({
       inputRef={inputRef}
     />
   )
+  return (
+    <form
+      onSubmit={form.handleSubmit}
+      className={cn(isSitting ? 'flex min-h-0 flex-1 flex-col' : 'space-y-stack')}
+      data-testid="code-entry-form"
+      noValidate
+    >
+      <ModalBody
+        row={row}
+        mode={form.mode}
+        accepted={form.accepted}
+        onAcceptedChange={form.handleAcceptedChange}
+        pending={form.isPending}
+        field={field}
+      />
+      <ModalFooter
+        sitting={isSitting}
+        pending={form.isPending}
+        canStart={form.canStart}
+        onCancel={() => form.handleClose(false)}
+      />
+    </form>
+  )
+}
 
+function CodeEntryDialog({
+  open,
+  onOpenChange,
+  row,
+}: Readonly<Props & { row: AvailableInternalExam }>) {
+  const form = useCodeEntryForm(row, onOpenChange)
+  const isSitting = row.sitting !== null
+  const inputRef = useRef<HTMLInputElement>(null)
   return (
     <Dialog open={open} onOpenChange={form.handleClose}>
       <DialogContent
-        initialFocus={() => {
-          inputRef.current?.focus({ preventScroll: true })
-          return false
-        }}
+        initialFocus={focusCodeInput(inputRef)}
         className={cn(
           isSitting &&
             'flex max-h-(--dialog-max-h) flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog-wide',
         )}
       >
         <ModalHeader row={row} sitting={isSitting} />
-        <form
-          onSubmit={form.handleSubmit}
-          className={cn(isSitting ? 'flex min-h-0 flex-1 flex-col' : 'space-y-stack')}
-          data-testid="code-entry-form"
-          noValidate
-        >
-          <ModalBody
-            row={row}
-            mode={form.mode}
-            accepted={form.accepted}
-            onAcceptedChange={form.handleAcceptedChange}
-            pending={form.isPending}
-            field={field}
-          />
-          <ModalFooter
-            sitting={isSitting}
-            pending={form.isPending}
-            canStart={form.canStart}
-            onCancel={() => form.handleClose(false)}
-          />
-        </form>
+        <CodeEntryForm row={row} form={form} inputRef={inputRef} isSitting={isSitting} />
       </DialogContent>
     </Dialog>
   )

@@ -23,7 +23,7 @@ export const START_INTERNAL_EXAM_ERROR_MESSAGES: Record<string, string> = {
   declaration_required:
     'This code needs its declaration. Open it from its exam in the list, read the declaration and try again.',
   invalid_declaration_version:
-    'This code needs its own declaration. Open it from its exam in the list, read the declaration and try again.',
+    'This code needs its own declaration. Reload the page, open the code from its exam in the list and try again.',
   already_passed: 'You have already passed this exam.',
   'user not found or inactive':
     'Your account is no longer active. Please contact your administrator.',

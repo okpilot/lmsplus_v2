@@ -365,7 +365,7 @@ describe('startInternalExam — declarationVersion', () => {
     expect(result).toMatchObject({
       success: false,
       error:
-        'This code needs its own declaration. Open it from its exam in the list, read the declaration and try again.',
+        'This code needs its own declaration. Reload the page, open the code from its exam in the list and try again.',
     })
   })
 })

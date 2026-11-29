@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockRouterPush, mockStartInternalExam, mockGetActivePracticeSession, mockSaveBlocking } =
   vi.hoisted(() => ({
@@ -56,7 +56,7 @@ vi.mock('@/components/ui/dialog', () => ({
 }))
 
 import type { AvailableInternalExam } from '../queries'
-import { CodeEntryModal } from './code-entry-modal'
+import { CodeEntryModal, focusCodeInput } from './code-entry-modal'
 
 const LEGACY_ROW: AvailableInternalExam = {
   id: 'code-legacy',
@@ -508,7 +508,7 @@ describe('CodeEntryModal', () => {
     mockStartInternalExam.mockResolvedValue({
       success: false,
       error:
-        'This code needs its own declaration. Open it from its exam in the list, read the declaration and try again.',
+        'This code needs its own declaration. Reload the page, open the code from its exam in the list and try again.',
     })
     renderModal(sittingRow('remote'))
     await typeCode()
@@ -642,5 +642,67 @@ describe('CodeEntryModal initial focus', () => {
     expect(focus.mock.instances).toContain(input)
     expect(focus).toHaveBeenCalledWith({ preventScroll: true })
     focus.mockRestore()
+  })
+})
+
+describe('focusCodeInput', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function mountInDialog() {
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.tabIndex = -1
+    const input = document.createElement('input')
+    dialog.appendChild(input)
+    document.body.appendChild(dialog)
+    return { dialog, input }
+  }
+
+  it('returns the dialog when the open type is unknown and the pointer is coarse', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true })),
+    )
+    const { dialog, input } = mountInDialog()
+    expect(focusCodeInput({ current: input })()).toBe(dialog)
+    expect(document.activeElement).not.toBe(input)
+    dialog.remove()
+  })
+
+  it('focuses the input when the open type is unknown and the pointer is fine', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: false })),
+    )
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    expect(focusCodeInput({ current: input })()).toBe(false)
+    expect(document.activeElement).toBe(input)
+    input.remove()
+  })
+
+  it.each([['mouse'], ['']])('focuses the input on %j open', (openType) => {
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    expect(focusCodeInput({ current: input })(openType)).toBe(false)
+    expect(document.activeElement).toBe(input)
+    input.remove()
+  })
+
+  it('returns the dialog on touch', () => {
+    const { dialog, input } = mountInDialog()
+    expect(focusCodeInput({ current: input })('touch')).toBe(dialog)
+    expect(document.activeElement).not.toBe(input)
+    dialog.remove()
+  })
+
+  it('returns true on touch without a dialog ancestor', () => {
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    expect(focusCodeInput({ current: input })('touch')).toBe(true)
+    expect(document.activeElement).not.toBe(input)
+    input.remove()
   })
 })
