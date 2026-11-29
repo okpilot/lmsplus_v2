@@ -97,13 +97,19 @@ test.describe('Red Team: re-added sitting entry admission (OO)', () => {
   test.afterEach(async () => {
     const errors: string[] = []
     try {
-      const { error } = await admin
+      const { data, error } = await admin
         .from('quiz_sessions')
         .update({ deleted_at: new Date().toISOString() })
         .eq('student_id', studentId)
         .eq('mode', 'internal_exam')
         .is('deleted_at', null)
+        .select('id')
       if (error) throw new Error(`sessions: ${error.message}`)
+      if (data?.length)
+        console.warn(
+          'afterEach soft-deleted sessions',
+          data.map((r) => r.id),
+        )
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e))
     }
@@ -184,6 +190,12 @@ test.describe('Red Team: re-added sitting entry admission (OO)', () => {
     })
     expect(ok.error).toBeNull()
     expect(ok.data).toHaveLength(1)
+    const started = ok.data[0]
+    expect(typeof started.session_id).toBe('string')
+    expect(Array.isArray(started.question_ids)).toBe(true)
+    expect(typeof started.total_questions).toBe('number')
+    expect(typeof started.pass_mark).toBe('number')
+    expect(typeof started.started_at).toBe('string')
     expect(await consumedAt(admin, secondCode.id)).not.toBeNull()
     expect(await liveSessionCount(admin, studentId)).toBe(1)
   })

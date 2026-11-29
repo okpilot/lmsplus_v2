@@ -450,6 +450,7 @@ test.describe('Red Team: start_internal_exam_session admit gate and declaration 
   let victimClient: Awaited<ReturnType<typeof createAuthenticatedClient>>
   let victimUserId: string
   let subjectId: string
+  let configId: string
   const track: SittingTrack = { sittingIds: [], subjectIds: [], adminId: '' }
 
   test.beforeAll(async () => {
@@ -463,7 +464,7 @@ test.describe('Red Team: start_internal_exam_session admit gate and declaration 
     adminClient = await createAuthenticatedClient(ADMIN_EMAIL, ADMIN_PASSWORD)
     const picked = await pickSubjectWithQuestions(admin, { orgId: seed.orgId })
     subjectId = picked.subjectId
-    await ensureExamConfig(seed.orgId, subjectId, picked.topicId)
+    configId = await ensureExamConfig(seed.orgId, subjectId, picked.topicId)
   })
 
   test.beforeEach(async () => {
@@ -472,13 +473,30 @@ test.describe('Red Team: start_internal_exam_session admit gate and declaration 
   })
 
   test.afterEach(async () => {
-    await admin
-      .from('quiz_sessions')
-      .update({ deleted_at: new Date().toISOString() })
-      .eq('student_id', victimUserId)
-      .eq('mode', 'internal_exam')
-      .is('deleted_at', null)
-    await cleanupSittingFixtures(admin, track)
+    const errors: string[] = []
+    try {
+      const { data, error } = await admin
+        .from('quiz_sessions')
+        .update({ deleted_at: new Date().toISOString() })
+        .eq('student_id', victimUserId)
+        .eq('mode', 'internal_exam')
+        .is('deleted_at', null)
+        .select('id')
+      if (error) throw new Error(`sessions: ${error.message}`)
+      if (data?.length)
+        console.warn(
+          'afterEach soft-deleted sessions',
+          data.map((r) => r.id),
+        )
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    try {
+      await cleanupSittingFixtures(admin, track)
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    if (errors.length) throw new Error(errors.join('; '))
   })
 
   test('an admitted entry code does not start for another student (code_not_yours)', async () => {
@@ -526,6 +544,19 @@ test.describe('Red Team: start_internal_exam_session admit gate and declaration 
 
     const own = await victimClient.rpc('start_internal_exam_session', { p_code: code.code })
     expect(own.error).toBeNull()
+    expect(own.data).toHaveLength(1)
+    const { data: cfg, error: cfgErr } = await admin
+      .from('exam_configs')
+      .select('total_questions, pass_mark')
+      .eq('id', configId)
+      .single()
+    expect(cfgErr).toBeNull()
+    const started = own.data[0]
+    expect(typeof started.session_id).toBe('string')
+    expect(started.total_questions).toBe(cfg?.total_questions)
+    expect(started.pass_mark).toBe(cfg?.pass_mark)
+    expect(typeof started.started_at).toBe('string')
+    expect(started.question_ids).toHaveLength(started.total_questions)
   })
 
   test('anon cannot execute the two-argument signature (42501)', async () => {
