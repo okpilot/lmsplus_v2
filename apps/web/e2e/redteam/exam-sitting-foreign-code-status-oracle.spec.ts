@@ -13,6 +13,7 @@ import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAdminClient } from '../helpers/supabase'
 import {
+  admitEntriesAsService,
   cleanupSittingFixtures,
   createSittingRpc,
   type SittingTrack,
@@ -50,6 +51,7 @@ async function issueOneCode(
   const iss = await adminClient.rpc('issue_sitting_exam_codes', { p_sitting_id: sittingId })
   if (iss.error) throw new Error(`issue: ${iss.error.message}`)
   expect(iss.data?.[0]?.issued).toBe(1)
+  await admitEntriesAsService(admin, sittingId)
   const { data: entry, error: eErr } = await admin
     .from('exam_sitting_entries')
     .select('id')

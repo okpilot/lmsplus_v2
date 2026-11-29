@@ -405,6 +405,9 @@
 | OI | GET-api-internal-exam-entry-status-anon-recovery-pending-foreign-or-missing-consent-cookie-POST | MEDIUM | internal-exam-entry-status-route.spec.ts | BLOCKED |  | auth-bypass |
 | OJ | GET-api-internal-exam-entry-status-list_my_active_internal_exam_codes-peer-row-plaintext-code-peer-admission | HIGH | internal-exam-entry-status-route.spec.ts | BLOCKED |  | idor |
 | OK | GET-api-internal-exam-entry-status-soft-deleted-student-live-session | MEDIUM | internal-exam-entry-status-route.spec.ts | BLOCKED |  | soft-delete-bypass |
+| OL | start_internal_exam_session-sitting-code-redeem-before-admission-not_admitted | HIGH | exam-sitting-code-redeem-before-start.spec.ts | BLOCKED |  | sibling-guard-gap |
+| OM | start_internal_exam_session-admitted-entry-code-redeemed-by-other-student | HIGH | rpc-start-internal-exam-session.spec.ts | BLOCKED |  | idor |
+| ON | start_internal_exam_session-anon-two-arg-signature-and-quiz_sessions-declaration-columns-student-direct-update | MEDIUM | rpc-start-internal-exam-session.spec.ts | BLOCKED |  | privilege-escalation |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 

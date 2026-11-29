@@ -1336,6 +1336,8 @@ export type Database = {
           correct_count: number
           created_at: string
           current_index: number
+          declaration_accepted_at: string | null
+          declaration_version: string | null
           deleted_at: string | null
           ended_at: string | null
           id: string
@@ -1359,6 +1361,8 @@ export type Database = {
           correct_count?: number
           created_at?: string
           current_index?: number
+          declaration_accepted_at?: string | null
+          declaration_version?: string | null
           deleted_at?: string | null
           ended_at?: string | null
           id?: string
@@ -1382,6 +1386,8 @@ export type Database = {
           correct_count?: number
           created_at?: string
           current_index?: number
+          declaration_accepted_at?: string | null
+          declaration_version?: string | null
           deleted_at?: string | null
           ended_at?: string | null
           id?: string
@@ -1875,6 +1881,8 @@ export type Database = {
           correct_count: number
           created_at: string
           current_index: number
+          declaration_accepted_at: string | null
+          declaration_version: string | null
           deleted_at: string | null
           ended_at: string | null
           id: string
@@ -2704,7 +2712,7 @@ export type Database = {
         }[]
       }
       start_internal_exam_session: {
-        Args: { p_code: string }
+        Args: { p_code: string; p_declaration_version?: string }
         Returns: {
           pass_mark: number
           question_ids: string[]
