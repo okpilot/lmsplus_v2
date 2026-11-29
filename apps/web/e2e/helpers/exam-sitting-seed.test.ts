@@ -35,6 +35,7 @@ function fakeAdmin(
   const builder = (table: string) => {
     const api: Record<string, unknown> = {}
     let lastInsert: Record<string, unknown>[] = []
+    const eqs = new Map<string, unknown>()
     const result = () => {
       if (table === 'easa_subjects') {
         return {
@@ -54,7 +55,19 @@ function fakeAdmin(
       if (table === 'questions' && opts.malformedQuestions) return { data: [{}], error: null }
       if (table === 'questions') {
         const count = opts.questionCount ?? 3
-        return { data: Array.from({ length: count }, (_, i) => ({ id: `q-${i}` })), error: null }
+        const pool = ['org-1', 'org-other'].flatMap((organization_id) =>
+          ['s-1', 's-2', 's-3'].flatMap((subject_id) =>
+            Array.from({ length: count }, (_, i) => ({
+              id: `q-${organization_id}-${subject_id}-${i}`,
+              organization_id,
+              subject_id,
+            })),
+          ),
+        )
+        const rows = pool.filter((q) =>
+          [...eqs].every(([col, val]) => (q as Record<string, unknown>)[col] === val),
+        )
+        return { data: rows.map(({ id }) => ({ id })), error: null }
       }
       return {
         data: [{ id: `id-${++n}`, short: 'FPM', course_id: 'course-1', organization_id: 'org-1' }],
@@ -62,6 +75,7 @@ function fakeAdmin(
       }
     }
     api.eq = (col: string, val: unknown) => {
+      eqs.set(col, val)
       if (table === 'questions') questionEqs.push(`${col}=${val}`)
       return api
     }
@@ -418,6 +432,20 @@ describe('seedSitting running entries', () => {
     const orgId = inserts.find((i) => i.table === 'quiz_sessions')?.rows[0]?.organization_id
     expect(typeof orgId).toBe('string')
     expect(questionEqs).toContain(`organization_id=${String(orgId)}`)
+  })
+
+  it('stores only in-scope question ids in session config and progress rows', async () => {
+    const { inserts } = fakeAdmin()
+    await seedSitting({ people: [{ name: 'Ann', entries: [{ state: 'running' }] }] })
+    const session = inserts.find((i) => i.table === 'quiz_sessions')?.rows[0]
+    const subjectId = String(session?.subject_id)
+    const orgId = String(session?.organization_id)
+    const ids = (session?.config as { question_ids: string[] } | undefined)?.question_ids ?? []
+    expect(ids).toHaveLength(3)
+    const prefix = `q-${orgId}-${subjectId}-`
+    expect(ids.every((id) => id.startsWith(prefix))).toBe(true)
+    const progress = inserts.find((i) => i.table === 'quiz_session_progress')?.rows ?? []
+    expect(progress.map((r) => r.question_id)).toEqual(ids)
   })
 
   it('fails when the entry subject has fewer than 3 questions', async () => {
