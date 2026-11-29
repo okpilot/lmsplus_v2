@@ -481,9 +481,13 @@ export type Database = {
       exam_sitting_entries: {
         Row: {
           added_at: string
+          admitted_at: string | null
+          admitted_by: string | null
           deleted_at: string | null
           deleted_by: string | null
           id: string
+          id_checked_at: string | null
+          id_checked_by: string | null
           organization_id: string
           sitting_id: string
           subject_id: string
@@ -491,9 +495,13 @@ export type Database = {
         }
         Insert: {
           added_at?: string
+          admitted_at?: string | null
+          admitted_by?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
           id?: string
+          id_checked_at?: string | null
+          id_checked_by?: string | null
           organization_id: string
           sitting_id: string
           subject_id: string
@@ -501,9 +509,13 @@ export type Database = {
         }
         Update: {
           added_at?: string
+          admitted_at?: string | null
+          admitted_by?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
           id?: string
+          id_checked_at?: string | null
+          id_checked_by?: string | null
           organization_id?: string
           sitting_id?: string
           subject_id?: string
@@ -511,8 +523,22 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: 'exam_sitting_entries_admitted_by_fkey'
+            columns: ['admitted_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
             foreignKeyName: 'exam_sitting_entries_deleted_by_fkey'
             columns: ['deleted_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_sitting_entries_id_checked_by_fkey'
+            columns: ['id_checked_by']
             isOneToOne: false
             referencedRelation: 'users'
             referencedColumns: ['id']
@@ -1958,6 +1984,7 @@ export type Database = {
         Args: { p_group_id: string; p_user_ids: string[] }
         Returns: number
       }
+      admit_sitting_entry: { Args: { p_entry_id: string }; Returns: undefined }
       answer_matches: {
         Args: { p_candidate: string; p_norm_response: string }
         Returns: boolean
@@ -2495,9 +2522,11 @@ export type Database = {
       list_invigilation_roster: {
         Args: { p_limit: number; p_offset: number; p_sitting_id: string }
         Returns: {
+          admitted_at: string
           answered_count: number
           entry_id: string
           full_name: string
+          id_checked_at: string
           last_activity: string
           passed: boolean
           score: number
@@ -2515,6 +2544,7 @@ export type Database = {
       list_my_active_internal_exam_codes: {
         Args: never
         Returns: {
+          admitted: boolean
           expires_at: string
           id: string
           issued_at: string

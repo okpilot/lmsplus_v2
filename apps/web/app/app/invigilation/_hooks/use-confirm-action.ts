@@ -8,30 +8,35 @@ export function useConfirmAction(call: (which: ConfirmWhich) => Promise<Result>)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
-  const epoch = useRef(0)
+  const inFlight = useRef(false)
 
   const open = (which: ConfirmWhich) => {
-    epoch.current += 1
+    if (inFlight.current) return
     setError(null)
     setConfirm(which)
   }
-  const dismiss = () => {
-    epoch.current += 1
+  const close = () => {
     setConfirm(null)
     setError(null)
   }
+  const dismiss = () => {
+    if (inFlight.current) return
+    close()
+  }
   const run = async (which: ConfirmWhich) => {
-    const token = epoch.current
+    if (inFlight.current) return
     setError(null)
+    inFlight.current = true
     setPending(true)
     try {
       const result = await call(which)
       if (result.success) {
-        if (token === epoch.current) dismiss()
-      } else if (token === epoch.current) setError(result.error)
+        close()
+      } else setError(result.error)
     } catch {
-      if (token === epoch.current) setError('Service error. Please try again.')
+      setError('Service error. Please try again.')
     } finally {
+      inFlight.current = false
       setPending(false)
     }
   }

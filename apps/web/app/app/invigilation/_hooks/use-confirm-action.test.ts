@@ -53,23 +53,6 @@ describe('useConfirmAction', () => {
     expect(result.current.confirm).toBe('close')
   })
 
-  it('a failure resolving after dismiss leaves error null', async () => {
-    let finish: (v: { success: false; error: string }) => void = () => {}
-    const call = vi.fn().mockReturnValue(new Promise((r) => (finish = r)))
-    const { result } = renderHook(() => useConfirmAction(call))
-    act(() => result.current.open('start'))
-    let p: Promise<void> = Promise.resolve()
-    act(() => {
-      p = result.current.run('start')
-    })
-    act(() => result.current.dismiss())
-    await act(async () => {
-      finish({ success: false, error: 'Late' })
-      await p
-    })
-    expect(result.current.error).toBeNull()
-  })
-
   it('pending is true during the call', async () => {
     let finish: (v: { success: true }) => void = () => {}
     const call = vi.fn().mockReturnValue(new Promise((r) => (finish = r)))
@@ -108,20 +91,42 @@ describe('useConfirmAction', () => {
     })
   })
 
-  it('a success resolving after a newer dialog opened keeps that dialog', async () => {
+  it('dismiss and open are no-ops while a call is pending', async () => {
+    let resolve: (v: { success: true }) => void = () => {}
+    const call = vi.fn(() => new Promise<{ success: true }>((r) => (resolve = r)))
+    const { result } = renderHook(() => useConfirmAction(call))
+    act(() => result.current.open('start'))
+    let done: Promise<void> = Promise.resolve()
+    act(() => {
+      done = result.current.run('start')
+    })
+    expect(result.current.pending).toBe(true)
+    act(() => result.current.dismiss())
+    expect(result.current.confirm).toBe('start')
+    act(() => result.current.open('close'))
+    expect(result.current.confirm).toBe('start')
+    await act(async () => {
+      resolve({ success: true })
+      await done
+    })
+    expect(result.current.confirm).toBeNull()
+    expect(result.current.pending).toBe(false)
+  })
+
+  it('a second run in the same tick does not call the action again', async () => {
     let finish: (v: { success: true }) => void = () => {}
     const call = vi.fn().mockReturnValue(new Promise((r) => (finish = r)))
     const { result } = renderHook(() => useConfirmAction(call))
-    act(() => result.current.open('start'))
-    let p: Promise<void> = Promise.resolve()
+    let a: Promise<void> = Promise.resolve()
+    let b: Promise<void> = Promise.resolve()
     act(() => {
-      p = result.current.run('start')
+      a = result.current.run('start')
+      b = result.current.run('start')
     })
-    act(() => result.current.open('close'))
+    expect(call).toHaveBeenCalledTimes(1)
     await act(async () => {
       finish({ success: true })
-      await p
+      await Promise.all([a, b])
     })
-    expect(result.current.confirm).toBe('close')
   })
 })
