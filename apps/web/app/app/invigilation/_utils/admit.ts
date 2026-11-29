@@ -2,6 +2,7 @@ import type { EntryStatus } from '@/app/app/admin/internal-exams/sittings/types'
 import { formatUtc } from '@/lib/utils/format-utc'
 import type { SittingMode } from '@/lib/utils/sitting-mode-label'
 import type { SittingStatus } from '@/lib/utils/sitting-status'
+import type { SittingView } from '../[sittingId]/load-sitting-view'
 import type { RosterRow } from '../queries'
 
 export type AdmitContext = { sittingId: string; status: SittingStatus; mode: SittingMode }
@@ -37,4 +38,9 @@ export function admittedText(row: Pick<RosterRow, 'admittedAt'>): string {
 
 export function admitSubject(name: string, subjectShort: string): string {
   return `${name} (${subjectShort})`
+}
+
+export function admitContext(view: SittingView): AdmitContext | null {
+  if (view.degraded || !view.sitting) return null
+  return { sittingId: view.sitting.id, status: view.sitting.status, mode: view.sitting.mode }
 }

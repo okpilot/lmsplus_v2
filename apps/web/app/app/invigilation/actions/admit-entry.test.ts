@@ -62,31 +62,31 @@ describe('admitEntry', () => {
     expect(mockRevalidatePath).not.toHaveBeenCalled()
   })
 
-  it.each(STALE)('maps token %s via SITTING_RPC_ERRORS, logs, revalidates', async (token) => {
+  it.each(STALE)('maps token %s via SITTING_RPC_ERRORS, logs, no revalidate', async (token) => {
     mockRpc.mockResolvedValue({ data: null, error: { message: token } })
     expect(await admitEntry(VALID)).toEqual({ success: false, error: SITTING_RPC_ERRORS[token] })
     expect(console.error).toHaveBeenCalled()
-    expect(mockRevalidatePath).toHaveBeenCalledWith(`/app/invigilation/${SID}`)
+    expect(mockRevalidatePath).not.toHaveBeenCalled()
   })
 
-  it('maps entry_has_attempt to the reload message, logs, revalidates', async () => {
+  it('maps entry_has_attempt to the reload message, logs, no revalidate', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'entry_has_attempt' } })
     expect(await admitEntry(VALID)).toEqual({
       success: false,
       error: 'This candidate has already started. Reload the page.',
     })
     expect(console.error).toHaveBeenCalled()
-    expect(mockRevalidatePath).toHaveBeenCalledWith(`/app/invigilation/${SID}`)
+    expect(mockRevalidatePath).not.toHaveBeenCalled()
   })
 
-  it('maps sitting_not_found to the reload message, logs, revalidates', async () => {
+  it('maps sitting_not_found to the reload message, logs, no revalidate', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'sitting_not_found' } })
     expect(await admitEntry(VALID)).toEqual({
       success: false,
       error: 'This candidate or sitting is no longer available to you. Reload the page.',
     })
     expect(console.error).toHaveBeenCalled()
-    expect(mockRevalidatePath).toHaveBeenCalledWith(`/app/invigilation/${SID}`)
+    expect(mockRevalidatePath).not.toHaveBeenCalled()
   })
 
   it('returns the fallback for an unknown error and never the raw message', async () => {

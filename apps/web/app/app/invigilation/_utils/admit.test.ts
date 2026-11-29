@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { SittingView } from '../[sittingId]/load-sitting-view'
 import type { RosterRow } from '../queries'
-import { admitLabel, admittedText, canAdmit } from './admit'
+import { admitContext, admitLabel, admittedText, canAdmit } from './admit'
 
 type Gate = Pick<RosterRow, 'admittedAt' | 'status'>
 const gate = (over: Partial<Gate> = {}): Gate => ({
@@ -46,5 +47,26 @@ describe('admitLabel', () => {
 describe('admittedText', () => {
   it('formats admittedAt as UTC HH:MM:SS', () => {
     expect(admittedText({ admittedAt: '2026-11-20T09:41:07Z' })).toBe('09:41:07')
+  })
+})
+
+describe('admitContext', () => {
+  const view = (over: object) =>
+    ({
+      degraded: false,
+      sitting: { id: 's1', status: 'open', mode: 'remote' },
+      ...over,
+    }) as unknown as SittingView
+
+  it('is null when degraded', () => {
+    expect(admitContext(view({ degraded: true }))).toBeNull()
+  })
+
+  it('is null without a sitting', () => {
+    expect(admitContext(view({ sitting: null }))).toBeNull()
+  })
+
+  it('returns sittingId, status and mode otherwise', () => {
+    expect(admitContext(view({}))).toEqual({ sittingId: 's1', status: 'open', mode: 'remote' })
   })
 })
