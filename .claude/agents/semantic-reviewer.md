@@ -72,7 +72,7 @@ You receive:
 ### 6. Next.js App Router Patterns
 - `'use client'` pushed down to lowest interactive boundary (not whole pages)
 - No `useEffect` data fetching; use R1 or R2 (R4)
-- Route Handlers: GET reads per R2; the only mutating ones are `apps/web/app/auth/**` handlers, webhooks, and the GET in `docs/security.md` § Route Handler reads item 1 (R5)
+- Route Handlers: GET reads per R2; the only mutating ones are `apps/web/app/auth/**` handlers and webhooks (R5)
 - A new cache, TTL, timeout, retry or module-level store cites the Next/React/Supabase doc page that lacks the behaviour (R6)
 
 ### 7. Type Safety

@@ -264,6 +264,16 @@ describe('useEntryStatusPoll', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1)
   })
 
+  it('treats an empty scheduledAt as not due and still fetches for a due row', async () => {
+    const rows = [
+      row(ID_A, { status: 'scheduled', admitted: false, scheduledAt: '' }),
+      row(ID_B, { status: 'scheduled', admitted: false }),
+    ]
+    renderHook(() => useEntryStatusPoll(rows))
+    await tick()
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
   it('fetches for an open row that is not admitted', async () => {
     renderHook(() => useEntryStatusPoll(PENDING()))
     await tick()

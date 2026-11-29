@@ -75,6 +75,14 @@ describe('AvailableTab', () => {
     expect(modal.getAttribute('data-open')).toBe('true')
   })
 
+  it('closes the modal when the selected row leaves rows', async () => {
+    const { rerender } = render(<AvailableTab rows={[ROW]} />)
+    await userEvent.click(screen.getByTestId('start-button'))
+    expect(screen.getByTestId('code-entry-modal').getAttribute('data-open')).toBe('true')
+    rerender(<AvailableTab rows={[{ ...ROW, id: 'code-2' }]} />)
+    expect(screen.getByTestId('code-entry-modal').getAttribute('data-open')).toBe('false')
+  })
+
   describe('sitting rows', () => {
     const SITTING_ROW = (status: string, admitted = true): AvailableInternalExam => ({
       ...ROW,

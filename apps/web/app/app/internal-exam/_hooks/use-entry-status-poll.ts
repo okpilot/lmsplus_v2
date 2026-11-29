@@ -28,14 +28,16 @@ function needsPolling(rows: AvailableInternalExam[]): boolean {
   return rows.some(rowNeedsPolling)
 }
 
-function utcDay(iso: string): string {
-  return new Date(iso).toISOString().slice(0, 10)
+function utcDay(iso: string): string | null {
+  const ms = Date.parse(iso)
+  return Number.isNaN(ms) ? null : new Date(ms).toISOString().slice(0, 10)
 }
 
 function rowDue(r: AvailableInternalExam, now: Date): boolean {
   if (!rowNeedsPolling(r) || r.sitting === null) return false
   if (r.sitting.status === 'open') return true
-  return utcDay(r.sitting.scheduledAt) === now.toISOString().slice(0, 10)
+  const day = utcDay(r.sitting.scheduledAt)
+  return day !== null && day === now.toISOString().slice(0, 10)
 }
 
 type PollResult = { kind: 'unauthorized' } | { kind: 'ok'; map: Map<string, LiveEntryStatus> }
