@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { type Ref, useRef, useState } from 'react'
 import { BlockedStartAlert } from '@/app/app/quiz/_components/blocked-start-alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -49,13 +49,22 @@ type CodeFieldProps = {
   isPending: boolean
   error: string | null
   blocked: ReturnType<typeof useCodeEntryStart>['blocked']
+  inputRef: Ref<HTMLInputElement>
 }
 
-function CodeField({ code, onCodeChange, isPending, error, blocked }: Readonly<CodeFieldProps>) {
+function CodeField({
+  code,
+  onCodeChange,
+  isPending,
+  error,
+  blocked,
+  inputRef,
+}: Readonly<CodeFieldProps>) {
   return (
     <div className="space-y-2">
       <Label htmlFor="internal-exam-code">Code</Label>
       <Input
+        ref={inputRef}
         id="internal-exam-code"
         data-testid="code-input"
         value={code}
@@ -184,6 +193,7 @@ function CodeEntryDialog({
 }: Readonly<Props & { row: AvailableInternalExam }>) {
   const form = useCodeEntryForm(row, onOpenChange)
   const isSitting = row.sitting !== null
+  const inputRef = useRef<HTMLInputElement>(null)
   const field = (
     <CodeField
       code={form.code}
@@ -191,12 +201,17 @@ function CodeEntryDialog({
       isPending={form.isPending}
       error={form.error}
       blocked={form.blocked}
+      inputRef={inputRef}
     />
   )
 
   return (
     <Dialog open={open} onOpenChange={form.handleClose}>
       <DialogContent
+        initialFocus={() => {
+          inputRef.current?.focus({ preventScroll: true })
+          return false
+        }}
         className={cn(
           isSitting &&
             'flex max-h-(--dialog-max-h) flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog-wide',

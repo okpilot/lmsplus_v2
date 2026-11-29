@@ -42,7 +42,13 @@ vi.mock('@/components/ui/dialog', () => ({
         {children}
       </div>
     ) : null,
-  DialogContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DialogContent: ({
+    children,
+    initialFocus,
+  }: {
+    children: React.ReactNode
+    initialFocus?: () => unknown
+  }) => <div ref={() => void initialFocus?.()}>{children}</div>,
   DialogHeader: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   DialogTitle: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   DialogDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -499,5 +505,16 @@ describe('CodeEntryModal', () => {
     form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }))
     form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }))
     await waitFor(() => expect(mockStartInternalExam).toHaveBeenCalledTimes(1))
+  })
+})
+
+describe('CodeEntryModal initial focus', () => {
+  it('focuses the code input without scrolling', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    renderModal(sittingRow())
+    const input = screen.getByTestId('code-input')
+    expect(focus.mock.instances).toContain(input)
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    focus.mockRestore()
   })
 })

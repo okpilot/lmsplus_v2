@@ -12,7 +12,7 @@ const NO_AIDS =
 const NO_COPY =
   'I will not copy, photograph, record or share any question, during or after the exam.'
 const FAIL_LINE =
-  'I understand the invigilator can end my attempt if I break these rules, and an attempt ended for breaking them counts as a fail.'
+  'I understand the invigilator can end my attempt if I break these rules; an attempt ended this way counts as used and has no result.'
 
 const DECLARATIONS: Record<SittingMode, { version: DeclarationVersion; items: readonly string[] }> =
   {

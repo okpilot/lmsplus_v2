@@ -128,6 +128,10 @@ test.describe('internal exam declaration', () => {
       expect(box?.width ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(42 * REM)
       expect(box?.width ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(width - 2 * REM)
 
+      expect(await body.evaluate((el) => el.scrollTop)).toBe(0)
+      await expect(dialog.getByText('I am the person named on this account.')).toBeInViewport()
+      await expect(page.getByTestId('code-input')).toBeFocused()
+
       await body.evaluate((el) => el.scrollTo(0, el.scrollHeight))
       const startBox = await page.getByRole('button', { name: 'Start exam' }).boundingBox()
       expect(
