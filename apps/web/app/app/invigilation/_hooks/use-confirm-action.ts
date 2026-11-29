@@ -22,6 +22,7 @@ export function useConfirmAction(call: (which: ConfirmWhich) => Promise<Result>)
   }
   const run = async (which: ConfirmWhich) => {
     const token = epoch.current
+    setError(null)
     setPending(true)
     try {
       const result = await call(which)

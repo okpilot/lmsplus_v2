@@ -85,4 +85,26 @@ describe('useConfirmAction', () => {
     })
     expect(result.current.pending).toBe(false)
   })
+
+  it('run clears a previous error while the retry is pending', async () => {
+    let finish: (v: { success: true }) => void = () => {}
+    const call = vi
+      .fn()
+      .mockResolvedValueOnce({ success: false, error: 'Nope' })
+      .mockReturnValueOnce(new Promise((r) => (finish = r)))
+    const { result } = renderHook(() => useConfirmAction(call))
+    act(() => result.current.open('start'))
+    await act(() => result.current.run('start'))
+    expect(result.current.error).toBe('Nope')
+    let p: Promise<void> = Promise.resolve()
+    act(() => {
+      p = result.current.run('start')
+    })
+    expect(result.current.error).toBeNull()
+    expect(result.current.pending).toBe(true)
+    await act(async () => {
+      finish({ success: true })
+      await p
+    })
+  })
 })

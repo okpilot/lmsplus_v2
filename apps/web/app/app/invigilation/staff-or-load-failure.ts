@@ -8,7 +8,6 @@ export async function staffOrLoadFailure(): Promise<Awaited<ReturnType<typeof re
     return await requireStaff()
   } catch (e) {
     unstable_rethrow(e)
-    console.error('[invigilation] staff check:', e)
     throw new LoadFailure('Failed to verify staff role')
   }
 }
