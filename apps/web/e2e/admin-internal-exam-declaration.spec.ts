@@ -25,6 +25,14 @@ const SUBJECT = 'Meteorology'
 const CHECKBOX_NAME = /I have read and accept these conditions\./i
 const REM = 16
 
+function expectedTimeLimit(seconds: number): string {
+  if (seconds < 60) return `${seconds} ${seconds === 1 ? 'second' : 'seconds'}`
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  if (rest !== 0) return `${minutes} min ${rest} s`
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+}
+
 async function resetAll(): Promise<void> {
   await cleanupInternalExamStudentActiveSessions(await signInAsAdmin())
   await resetStudentQuizSessions(INTERNAL_EXAM_STUDENT_EMAIL)
@@ -131,9 +139,7 @@ test.describe('internal exam declaration', () => {
     const dialog = page.locator('[data-slot="dialog-content"]')
     await expect(dialog.getByText(`${examConfig.total_questions}`, { exact: true })).toBeVisible()
     await expect(
-      dialog.getByText(`${Math.round(examConfig.time_limit_seconds / 60)} minutes`, {
-        exact: true,
-      }),
+      dialog.getByText(expectedTimeLimit(examConfig.time_limit_seconds), { exact: true }),
     ).toBeVisible()
     await expect(dialog.getByText(`${examConfig.pass_mark}%`, { exact: true })).toBeVisible()
   })
