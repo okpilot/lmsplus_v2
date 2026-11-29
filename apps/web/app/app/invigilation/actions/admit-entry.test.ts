@@ -68,6 +68,16 @@ describe('admitEntry', () => {
     expect(mockRevalidatePath).not.toHaveBeenCalled()
   })
 
+  it('maps entry_has_attempt to the reload message, logs, no revalidate', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'entry_has_attempt' } })
+    expect(await admitEntry(VALID)).toEqual({
+      success: false,
+      error: 'This candidate has already started. Reload the page.',
+    })
+    expect(console.error).toHaveBeenCalled()
+    expect(mockRevalidatePath).not.toHaveBeenCalled()
+  })
+
   it('maps sitting_not_found to the reload message, logs, no revalidate', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'sitting_not_found' } })
     expect(await admitEntry(VALID)).toEqual({

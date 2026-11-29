@@ -23,6 +23,10 @@ export async function admitEntry(
       error: 'This candidate or sitting is no longer available to you. Reload the page.',
     }
   }
+  if (error?.message === 'entry_has_attempt') {
+    console.error('[sitting] RPC error:', error.message)
+    return { success: false, error: 'This candidate has already started. Reload the page.' }
+  }
   if (error) return sittingFailure(error.message, 'Failed to admit candidate')
   revalidateSitting(sittingId)
   revalidatePath('/app/invigilation')

@@ -60,4 +60,11 @@ describe('useAdmitError', () => {
     rerender({ rows: [row()], admit: OPEN })
     expect(result.current[0]).toBeNull()
   })
+
+  it('keeps the error across a change between admittable statuses', () => {
+    const { result, rerender } = setup([row({ status: 'no_code' })])
+    act(() => result.current[1]('e-1', 'Nope'))
+    rerender({ rows: [row({ status: 'ready' })], admit: OPEN })
+    expect(result.current[0]).toEqual({ entryId: 'e-1', text: 'Bea (MET): Nope' })
+  })
 })
