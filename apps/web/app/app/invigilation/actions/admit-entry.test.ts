@@ -19,7 +19,6 @@ const TOKENS = [
   'not_authenticated',
   'not_staff',
   'invalid_input',
-  'sitting_not_found',
   'sitting_closed',
   'sitting_day_ended',
   'sitting_not_open',
@@ -65,6 +64,16 @@ describe('admitEntry', () => {
   it.each(TOKENS)('maps token %s via SITTING_RPC_ERRORS, logs, no revalidate', async (token) => {
     mockRpc.mockResolvedValue({ data: null, error: { message: token } })
     expect(await admitEntry(VALID)).toEqual({ success: false, error: SITTING_RPC_ERRORS[token] })
+    expect(console.error).toHaveBeenCalled()
+    expect(mockRevalidatePath).not.toHaveBeenCalled()
+  })
+
+  it('maps sitting_not_found to the reload message, logs, no revalidate', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'sitting_not_found' } })
+    expect(await admitEntry(VALID)).toEqual({
+      success: false,
+      error: 'This candidate is no longer in the sitting. Reload the page.',
+    })
     expect(console.error).toHaveBeenCalled()
     expect(mockRevalidatePath).not.toHaveBeenCalled()
   })

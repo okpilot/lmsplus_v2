@@ -31,3 +31,7 @@ export function admittedText(row: Pick<RosterRow, 'admittedAt'>): string {
     { label: false },
   )
 }
+
+export function admitSubject(name: string, subjectShort: string): string {
+  return `${name} (${subjectShort})`
+}

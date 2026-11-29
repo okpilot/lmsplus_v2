@@ -20,15 +20,13 @@ import { cn } from '@/lib/utils'
 import type { SittingMode } from '@/lib/utils/sitting-mode-label'
 import type { SittingStatus } from '@/lib/utils/sitting-status'
 import { ExamCountdownTimer } from '../../quiz/_components/exam-countdown-timer'
-import { admittedText, canAdmit } from '../_utils/admit'
+import { type AdmitErrorHandler, useAdmitError } from '../_hooks/use-admit-error'
+import { admitSubject, admittedText, canAdmit } from '../_utils/admit'
 import { answeredText, lastActivityText, resultText } from '../_utils/roster-cells'
 import type { RosterRow } from '../queries'
 import { AdmitButton } from './admit-button'
 
 const NO_OP = () => {}
-
-type AdmitErrorHandler = (entryId: string, name: string, message: string | null) => void
-type RowError = { entryId: string; name: string; message: string }
 
 export type AdmitContext = { sittingId: string; status: SittingStatus; mode: SittingMode }
 
@@ -132,8 +130,11 @@ function RosterRowSummary({ row, open, onToggle, admit, onError }: Readonly<Summ
             entryId={row.entryId}
             sittingId={admit.sittingId}
             name={row.name}
+            subjectShort={row.subjectShort}
             mode={admit.mode}
-            onError={(message) => onError(row.entryId, row.name, message)}
+            onError={(message) =>
+              onError(row.entryId, admitSubject(row.name, row.subjectShort), message)
+            }
           />
         )}
       </TableCell>
@@ -163,16 +164,6 @@ function RosterRowView({
       {open ? <RosterRowDetail row={row} /> : null}
     </Fragment>
   )
-}
-
-function useAdmitError(): [RowError | null, AdmitErrorHandler] {
-  const [error, setError] = useState<RowError | null>(null)
-  const report: AdmitErrorHandler = (entryId, name, message) =>
-    setError((cur) => {
-      if (message !== null) return { entryId, name, message }
-      return cur?.entryId === entryId ? null : cur
-    })
-  return [error, report]
 }
 
 function EmptyRoster() {
@@ -210,20 +201,16 @@ function RosterHead() {
   )
 }
 
-function errorText(error: RowError | null): string | null {
-  return error ? `${error.name}: ${error.message}` : null
-}
-
 export function RosterTable({
   rows,
   totalCount,
   admit,
 }: Readonly<{ rows: RosterRow[]; totalCount: number; admit: AdmitContext | null }>) {
-  const [error, report] = useAdmitError()
+  const [error, report] = useAdmitError(rows, admit)
   if (rows.length === 0) return <EmptyRoster />
   return (
     <>
-      <FieldError role="alert">{errorText(error)}</FieldError>
+      <FieldError role="alert">{error}</FieldError>
       <Table>
         <RosterCaption shown={rows.length} total={totalCount} />
         <RosterHead />

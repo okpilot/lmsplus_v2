@@ -17,6 +17,7 @@ function ui(over: Partial<Parameters<typeof AdmitButton>[0]> = {}) {
       entryId={EID}
       sittingId={SID}
       name="Bea Candidate"
+      subjectShort="MET"
       mode="in_person"
       onError={onError}
       {...over}
@@ -31,12 +32,15 @@ describe('AdmitButton', () => {
   it.each([
     ['in_person', 'ID checked — admit'],
     ['remote', 'ID and room checked — admit'],
-  ] as const)('shows the %s label and an accessible name with the candidate', (mode, label) => {
-    ui({ mode })
-    const btn = screen.getByRole('button', { name: `${label}: Bea Candidate` })
-    expect(btn).toHaveTextContent(label)
-    expect(btn.className).toContain('whitespace-normal')
-  })
+  ] as const)(
+    'shows the %s label and an accessible name with the candidate and subject',
+    (mode, label) => {
+      ui({ mode })
+      const btn = screen.getByRole('button', { name: `${label}: Bea Candidate (MET)` })
+      expect(btn).toHaveTextContent(label)
+      expect(btn.className).toContain('whitespace-normal')
+    },
+  )
 
   it('click calls admitEntry once with { entryId, sittingId } and clears the error', async () => {
     mockAdmit.mockResolvedValue({ success: true })

@@ -228,7 +228,7 @@ describe('RosterTable markup', () => {
   })
 })
 
-const ADMIT_NAME = 'ID checked — admit: Bea Candidate'
+const ADMIT_NAME = 'ID checked — admit: Bea Candidate (MET)'
 const admitBtn = () => screen.queryByRole('button', { name: ADMIT_NAME })
 
 describe('RosterTable admit', () => {
@@ -240,7 +240,7 @@ describe('RosterTable admit', () => {
   it('uses the remote label for a remote sitting', () => {
     renderTable([row()], 1, { ...OPEN, mode: 'remote' })
     expect(
-      screen.getByRole('button', { name: 'ID and room checked — admit: Bea Candidate' }),
+      screen.getByRole('button', { name: 'ID and room checked — admit: Bea Candidate (MET)' }),
     ).toBeInTheDocument()
   })
 
@@ -308,15 +308,43 @@ describe('RosterTable admit', () => {
     renderTable([row(), row({ entryId: 'e-2', name: 'Cy' })], 2, OPEN)
     fireEvent.click(admitBtn() as HTMLElement)
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Bea Candidate: This sitting is not open.',
+      'Bea Candidate (MET): This sitting is not open.',
     )
     mockAdmit.mockResolvedValueOnce({ success: true })
-    fireEvent.click(screen.getByRole('button', { name: 'ID checked — admit: Cy' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ID checked — admit: Cy (MET)' }))
     await waitFor(() => expect(mockAdmit).toHaveBeenCalledTimes(2))
-    expect(screen.getByRole('alert')).toHaveTextContent('Bea Candidate: This sitting is not open.')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Bea Candidate (MET): This sitting is not open.',
+    )
     mockAdmit.mockResolvedValueOnce({ success: true })
     fireEvent.click(admitBtn() as HTMLElement)
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
+
+  it('drops the error when its entry is admitted elsewhere', async () => {
+    mockAdmit.mockResolvedValueOnce({ success: false, error: 'This sitting is not open.' })
+    const { rerender } = renderTable([row()], 1, OPEN)
+    fireEvent.click(admitBtn() as HTMLElement)
+    await screen.findByRole('alert')
+    rerender(
+      <RosterTable
+        rows={[row({ admittedAt: '2026-11-20T09:30:00Z' })]}
+        totalCount={1}
+        admit={OPEN}
+      />,
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('drops the error when its entry leaves the roster or the sitting closes', async () => {
+    mockAdmit.mockResolvedValueOnce({ success: false, error: 'This sitting is not open.' })
+    const { rerender } = renderTable([row()], 1, OPEN)
+    fireEvent.click(admitBtn() as HTMLElement)
+    await screen.findByRole('alert')
+    rerender(<RosterTable rows={[row()]} totalCount={1} admit={{ ...OPEN!, status: 'closed' }} />)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    rerender(<RosterTable rows={[row({ entryId: 'e-9' })]} totalCount={1} admit={OPEN} />)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('shows the service error when admitEntry rejects', async () => {
