@@ -1,0 +1,224 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { ENTRY_STATUS_LABEL } from '../../admin/internal-exams/sittings/_utils/entry-text'
+import { ENTRY_STATUSES } from '../../admin/internal-exams/sittings/types'
+
+vi.mock('../../quiz/_components/exam-countdown-timer', () => ({
+  ExamCountdownTimer: (p: { timeLimitSeconds: number; startedAt: number; onExpired: unknown }) => (
+    <span
+      data-testid="timer"
+      data-limit={p.timeLimitSeconds}
+      data-started={p.startedAt}
+      data-expired-fn={typeof p.onExpired}
+    />
+  ),
+}))
+
+import { RosterTable } from './roster-table'
+
+const STARTED = Date.parse('2026-11-20T09:30:00Z')
+
+function row(over: Record<string, unknown> = {}) {
+  return {
+    entryId: 'e-1',
+    name: 'Bea Candidate',
+    subjectShort: 'MET',
+    status: 'ready',
+    sessionId: null,
+    startedAtMs: null,
+    totalQuestions: null,
+    answeredCount: null,
+    timeLimitSeconds: null,
+    lastActivity: null,
+    score: null,
+    passed: null,
+    ...over,
+  }
+}
+
+// biome-ignore lint/suspicious/noExplicitAny: fixture rows are plain objects
+type Rows = any
+
+function renderTable(rows: Record<string, unknown>[], totalCount = rows.length) {
+  return render(<RosterTable rows={rows as Rows} totalCount={totalCount} />)
+}
+
+function rowOf(name: string): HTMLTableRowElement {
+  const tr = screen.getByText(name).closest('tr')
+  if (!tr) throw new Error(`no row for ${name}`)
+  return tr
+}
+
+function cellOf(name: string, header: string): HTMLElement {
+  const ths = Array.from(document.querySelectorAll('thead th'))
+  const idx = ths.findIndex((th) => th.textContent?.trim() === header)
+  if (idx < 0) throw new Error(`no header ${header}`)
+  const cell = rowOf(name).cells[idx]
+  if (!cell) throw new Error(`no cell ${header}`)
+  return cell
+}
+
+const RUNNING = row({
+  entryId: 'e-run',
+  name: 'Run Candidate',
+  status: 'running',
+  sessionId: 's-1',
+  startedAtMs: STARTED,
+  totalQuestions: 40,
+  answeredCount: 12,
+  timeLimitSeconds: 3600,
+  lastActivity: '2026-11-20T09:41:07Z',
+})
+
+describe('RosterTable rows', () => {
+  it('renders headers and one row per entry with name, subject, status, answered', () => {
+    renderTable([RUNNING, row({ entryId: 'e-2', name: 'Cy Candidate', status: 'no_code' })])
+    for (const h of ['Candidate', 'Status', 'Answered', 'Time left', 'Result']) {
+      expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument()
+    }
+    expect(document.querySelectorAll('tbody tr')).toHaveLength(2)
+    const r = rowOf('Run Candidate')
+    expect(within(r).getByText(/MET/)).toBeInTheDocument()
+    expect(cellOf('Run Candidate', 'Status')).toHaveTextContent(ENTRY_STATUS_LABEL.running)
+    expect(cellOf('Run Candidate', 'Answered')).toHaveTextContent('12 / 40')
+    expect(cellOf('Cy Candidate', 'Status')).toHaveTextContent(ENTRY_STATUS_LABEL.no_code)
+  })
+
+  it.each(ENTRY_STATUSES)('shows the neutral label with no icon for status %s', (status) => {
+    renderTable([row({ status })])
+    const cell = cellOf('Bea Candidate', 'Status')
+    expect(cell).toHaveTextContent(ENTRY_STATUS_LABEL[status])
+    expect(cell.querySelector('svg')).toBeNull()
+  })
+
+  it('shows Passed with a success icon and the rounded score for a finished pass', () => {
+    renderTable([row({ status: 'finished', passed: true, score: 82.4 })])
+    const cell = cellOf('Bea Candidate', 'Result')
+    expect(cell).toHaveTextContent('Passed')
+    expect(cell).toHaveTextContent('82%')
+    expect(cell.querySelector('svg.text-success')).not.toBeNull()
+  })
+
+  it('shows Failed with a danger icon for a finished fail', () => {
+    renderTable([row({ status: 'finished', passed: false, score: 41 })])
+    const cell = cellOf('Bea Candidate', 'Result')
+    expect(cell).toHaveTextContent('Failed')
+    expect(cell.querySelector('svg.text-danger')).not.toBeNull()
+  })
+
+  it.each(['running', 'voided_attempt', 'ready', 'finished'])(
+    'shows an em dash in Result for %s without a graded outcome',
+    (status) => {
+      renderTable([row({ status, passed: null })])
+      expect(cellOf('Bea Candidate', 'Result')).toHaveTextContent(/^—$/)
+    },
+  )
+})
+
+describe('RosterTable time left', () => {
+  it('renders the countdown for a running row with the session timing', () => {
+    renderTable([RUNNING])
+    const t = within(cellOf('Run Candidate', 'Time left')).getByTestId('timer')
+    expect(t).toHaveAttribute('data-limit', '3600')
+    expect(t).toHaveAttribute('data-started', String(STARTED))
+    expect(t).toHaveAttribute('data-expired-fn', 'function')
+  })
+
+  it('shows an em dash for non-running rows', () => {
+    renderTable([row({ status: 'ready' })])
+    expect(cellOf('Bea Candidate', 'Time left')).toHaveTextContent(/^—$/)
+    expect(screen.queryByTestId('timer')).not.toBeInTheDocument()
+  })
+
+  it('shows an em dash for a running row with no start time', () => {
+    renderTable([{ ...RUNNING, startedAtMs: null }])
+    expect(cellOf('Run Candidate', 'Time left')).toHaveTextContent(/^—$/)
+    expect(screen.queryByTestId('timer')).not.toBeInTheDocument()
+  })
+})
+
+describe('RosterTable expand', () => {
+  it('toggles aria-expanded and shows last activity in UTC', () => {
+    renderTable([RUNNING])
+    const btn = within(rowOf('Run Candidate')).getByRole('button')
+    expect(btn).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText(/Last activity/)).not.toBeInTheDocument()
+    fireEvent.click(btn)
+    expect(btn).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText(/Last activity \(UTC\):\s*09:41:07/)).toBeInTheDocument()
+    fireEvent.click(btn)
+    expect(btn).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('shows an em dash when there is no last activity', () => {
+    renderTable([row()])
+    fireEvent.click(within(rowOf('Bea Candidate')).getByRole('button'))
+    expect(screen.getByText(/Last activity \(UTC\):\s*—/)).toBeInTheDocument()
+  })
+
+  it('keeps a row expanded across a re-render with new row objects of the same entryId', () => {
+    const { rerender } = renderTable([RUNNING])
+    fireEvent.click(within(rowOf('Run Candidate')).getByRole('button'))
+    rerender(<RosterTable rows={[{ ...RUNNING, answeredCount: 20 }] as Rows} totalCount={1} />)
+    expect(within(rowOf('Run Candidate')).getByRole('button')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(screen.getByText(/Last activity \(UTC\)/)).toBeInTheDocument()
+  })
+
+  it('hides Answered and Result columns below lg and repeats them in the expanded row', () => {
+    renderTable([{ ...RUNNING, status: 'finished', passed: true, score: 90 }])
+    for (const h of ['Answered', 'Result']) {
+      expect(screen.getByRole('columnheader', { name: h })).toHaveClass('max-lg:hidden')
+      expect(cellOf('Run Candidate', h)).toHaveClass('max-lg:hidden')
+    }
+    fireEvent.click(within(rowOf('Run Candidate')).getByRole('button'))
+    const small = Array.from(document.querySelectorAll('.lg\\:hidden'))
+    const text = small.map((e) => e.textContent).join(' | ')
+    expect(text).toMatch(/Answered/)
+    expect(text).toContain('12 / 40')
+    expect(text).toMatch(/Result/)
+    expect(text).toContain('Passed')
+  })
+})
+
+describe('RosterTable caption and empty state', () => {
+  it('shows "Showing N of M" when the total exceeds the rows', () => {
+    renderTable([row(), row({ entryId: 'e-2', name: 'Cy' })], 501)
+    expect(screen.getByText('Showing 2 of 501')).toBeInTheDocument()
+  })
+
+  it('shows no caption when every row is loaded', () => {
+    renderTable([row()], 1)
+    expect(screen.queryByText(/Showing/)).not.toBeInTheDocument()
+  })
+
+  it('shows the empty message for zero rows', () => {
+    renderTable([], 0)
+    expect(screen.getByText('No candidates in this sitting.')).toBeInTheDocument()
+  })
+})
+
+describe('RosterTable markup', () => {
+  it('puts no whitespace-normal class on Status or Result cells', () => {
+    renderTable([row({ status: 'finished', passed: true, score: 90 })])
+    for (const h of ['Status', 'Result']) {
+      expect(cellOf('Bea Candidate', h).outerHTML).not.toContain('whitespace-normal')
+    }
+  })
+
+  it('renders none of the code, question, answer or email fields it is handed', () => {
+    const { container } = renderTable([
+      row({
+        code: '987654',
+        questionId: 'q-secret-id',
+        answer: 'ans-secret',
+        email: 'x@leak.test',
+      }),
+    ])
+    for (const junk of ['987654', 'q-secret-id', 'ans-secret', 'x@leak.test']) {
+      expect(container.innerHTML).not.toContain(junk)
+    }
+  })
+})

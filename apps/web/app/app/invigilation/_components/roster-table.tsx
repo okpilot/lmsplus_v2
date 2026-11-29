@@ -1,0 +1,148 @@
+'use client'
+
+import { ChevronRight } from 'lucide-react'
+import { Fragment, useState } from 'react'
+import { ENTRY_STATUS_LABEL } from '@/app/app/admin/internal-exams/sittings/_utils/entry-text'
+import { StatusText } from '@/components/kit/status-text'
+import { Button } from '@/components/ui/button'
+import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { cn } from '@/lib/utils'
+import { formatUtc } from '@/lib/utils/format-utc'
+import { ExamCountdownTimer } from '../../quiz/_components/exam-countdown-timer'
+import { answeredText, resultText } from '../_utils/roster-cells'
+import type { RosterRow } from '../queries'
+
+const NO_OP = () => {}
+
+function TimeLeft({ row }: Readonly<{ row: RosterRow }>) {
+  if (row.status !== 'running' || row.startedAtMs === null || row.timeLimitSeconds === null) {
+    return <>—</>
+  }
+  return (
+    <ExamCountdownTimer
+      key={`${row.sessionId}-${row.timeLimitSeconds}`}
+      timeLimitSeconds={row.timeLimitSeconds}
+      startedAt={row.startedAtMs}
+      onExpired={NO_OP}
+    />
+  )
+}
+
+function Result({ row }: Readonly<{ row: RosterRow }>) {
+  const t = resultText(row)
+  if (!t) return <>—</>
+  return (
+    <span className="inline-flex items-center gap-2">
+      <StatusText label={t.label} tone={t.tone} />
+      <span className="tabular-nums">{t.score}</span>
+    </span>
+  )
+}
+
+function RosterRowView({ row }: Readonly<{ row: RosterRow }>) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Fragment>
+      <TableRow>
+        <TableCell className="w-10">
+          <Button
+            type="button"
+            aria-expanded={open}
+            aria-label={`${open ? 'Hide' : 'Show'} details for ${row.name}`}
+            onClick={() => setOpen((o) => !o)}
+            variant="ghost"
+            size="icon-sm"
+          >
+            <ChevronRight
+              className={cn('size-icon-sm transition-transform', open && 'rotate-90')}
+              aria-hidden
+            />
+          </Button>
+        </TableCell>
+        <TableCell>
+          <span className="font-medium">{row.name}</span>
+          <span className="ml-2 text-caption text-muted-foreground">{row.subjectShort}</span>
+        </TableCell>
+        <TableCell>
+          <StatusText label={ENTRY_STATUS_LABEL[row.status]} />
+        </TableCell>
+        <TableCell className="max-lg:hidden tabular-nums">{answeredText(row)}</TableCell>
+        <TableCell className="tabular-nums">
+          <TimeLeft row={row} />
+        </TableCell>
+        <TableCell className="max-lg:hidden">
+          <Result row={row} />
+        </TableCell>
+      </TableRow>
+      {open ? (
+        <TableRow>
+          <TableCell />
+          <TableCell colSpan={5} className="space-y-1 text-caption text-muted-foreground">
+            <p>
+              Last activity (UTC):{' '}
+              {row.lastActivity
+                ? formatUtc(
+                    row.lastActivity,
+                    { hour: '2-digit', minute: '2-digit', second: '2-digit' },
+                    { label: false },
+                  )
+                : '—'}
+            </p>
+            <p className="lg:hidden">Answered: {answeredText(row)}</p>
+            <div className="lg:hidden">
+              Result: <Result row={row} />
+            </div>
+          </TableCell>
+        </TableRow>
+      ) : null}
+    </Fragment>
+  )
+}
+
+export function RosterTable({
+  rows,
+  totalCount,
+}: Readonly<{ rows: RosterRow[]; totalCount: number }>) {
+  if (rows.length === 0) {
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyDescription>No candidates in this sitting.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  }
+  return (
+    <Table>
+      {totalCount > rows.length ? (
+        <TableCaption>{`Showing ${rows.length} of ${totalCount}`}</TableCaption>
+      ) : null}
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-10">
+            <span className="sr-only">Details</span>
+          </TableHead>
+          <TableHead>Candidate</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead className="max-lg:hidden">Answered</TableHead>
+          <TableHead>Time left</TableHead>
+          <TableHead className="max-lg:hidden">Result</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((r) => (
+          <RosterRowView key={r.entryId} row={r} />
+        ))}
+      </TableBody>
+    </Table>
+  )
+}

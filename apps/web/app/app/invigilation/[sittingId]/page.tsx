@@ -2,9 +2,11 @@ import Link from 'next/link'
 import { formatTitleDate } from '@/app/app/admin/internal-exams/sittings/_utils/format-dates'
 import { PageHeader } from '@/components/ui/heading'
 import { requireStaff } from '@/lib/auth/require-staff'
+import { LiveRefresh } from '../_components/live-refresh'
+import { RosterTable } from '../_components/roster-table'
 import { SittingCounts } from '../_components/sitting-counts'
 import { backHref } from '../list-query'
-import { getSitting } from '../queries'
+import { getRoster, getSitting } from '../queries'
 import { parseSittingId } from './parse-sitting-id'
 import { permittedMaterialsText, sittingDescription } from './sitting-header'
 
@@ -15,7 +17,8 @@ type PageProps = {
 
 export default async function SittingPage({ params, searchParams }: Readonly<PageProps>) {
   await requireStaff()
-  const s = await getSitting(parseSittingId((await params).sittingId))
+  const sittingId = parseSittingId((await params).sittingId)
+  const [s, roster] = await Promise.all([getSitting(sittingId), getRoster(sittingId)])
   const materials = permittedMaterialsText(s)
   return (
     <main className="space-y-section">
@@ -34,6 +37,8 @@ export default async function SittingPage({ params, searchParams }: Readonly<Pag
         running={s.running}
         finished={s.finished}
       />
+      <LiveRefresh enabled={s.status !== 'closed' || s.running > 0} />
+      <RosterTable rows={roster.rows} totalCount={roster.totalCount} />
     </main>
   )
 }

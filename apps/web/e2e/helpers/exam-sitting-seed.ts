@@ -13,7 +13,13 @@ export { insertPassedSession }
 
 const BATCH = 10
 
-export type SeedEntryState = 'live' | 'no_code' | 'expired' | 'voided' | 'finished_passed'
+export type SeedEntryState =
+  | 'live'
+  | 'no_code'
+  | 'expired'
+  | 'voided'
+  | 'finished_passed'
+  | 'running'
 
 export type SeedInput = {
   status?: 'scheduled' | 'open' | 'closed'
@@ -87,11 +93,74 @@ export async function createStudents(
   return ids
 }
 
+const RUNNING_ANSWERED = 3
+const RUNNING_LIMIT_SECONDS = 3600
+
+async function questionIds(admin: Admin, subjects: Subject[]): Promise<string[]> {
+  const ids: string[] = []
+  for (const s of subjects) {
+    const res = await admin
+      .from('questions')
+      .select('id')
+      .eq('subject_id', s.id)
+      .is('deleted_at', null)
+      .limit(RUNNING_ANSWERED)
+    if (res.error) fail('question lookup', res.error)
+    for (const q of (res.data ?? []) as { id: string }[]) {
+      if (!ids.includes(q.id)) ids.push(q.id)
+    }
+    if (ids.length >= RUNNING_ANSWERED) return ids.slice(0, RUNNING_ANSWERED)
+  }
+  fail('questions: fewer than 3 across subjects', null)
+}
+
+async function insertRunningSession(
+  admin: Admin,
+  c: { orgId: string; userId: string; subjectId: string; subjects: Subject[] },
+): Promise<string> {
+  const ids = await questionIds(admin, c.subjects)
+  const res = await admin
+    .from('quiz_sessions')
+    .insert({
+      organization_id: c.orgId,
+      student_id: c.userId,
+      mode: 'internal_exam',
+      subject_id: c.subjectId,
+      config: { question_ids: ids },
+      total_questions: ids.length,
+      time_limit_seconds: RUNNING_LIMIT_SECONDS,
+      started_at: new Date().toISOString(),
+    })
+    .select('id')
+    .single()
+  if (res.error || !res.data) fail('running session', res.error)
+  const sessionId = res.data.id
+  const now = new Date().toISOString()
+  const progress = await admin.from('quiz_session_progress').insert(
+    ids.map((question_id) => ({
+      session_id: sessionId,
+      question_id,
+      student_id: c.userId,
+      answer: { selected: 'a' },
+      answered_at: now,
+    })),
+  )
+  if (progress.error) fail('running progress', progress.error)
+  return sessionId
+}
+
 const endOfTodayUtc = () => `${new Date().toISOString().slice(0, 10)}T23:59:59.000Z`
 
 async function seedCode(
   admin: Admin,
-  c: { orgId: string; adminId: string; entryId: string; userId: string; subjectId: string },
+  c: {
+    orgId: string
+    adminId: string
+    entryId: string
+    userId: string
+    subjectId: string
+    subjects: Subject[]
+  },
   state: SeedEntryState,
 ): Promise<void> {
   if (state === 'no_code') return
@@ -120,6 +189,13 @@ async function seedCode(
       score: 90,
       endedAt: new Date(now - 1_800_000),
     })
+    Object.assign(base, {
+      consumed_at: new Date().toISOString(),
+      consumed_session_id: sessionId,
+    })
+  }
+  if (state === 'running') {
+    const sessionId = await insertRunningSession(admin, c)
     Object.assign(base, {
       consumed_at: new Date().toISOString(),
       consumed_session_id: sessionId,

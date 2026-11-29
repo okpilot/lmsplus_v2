@@ -8,7 +8,7 @@ const mockRedirect = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/auth/require-staff', () => ({ requireStaff: mockRequireStaff }))
 vi.mock('next/navigation', () => ({ notFound: mockNotFound, redirect: mockRedirect }))
 
-import { getSitting, listMySittings } from './queries'
+import { getRoster, getSitting, listMySittings } from './queries'
 
 const SID = '00000000-0000-4000-a000-0000000000a1'
 
@@ -269,5 +269,113 @@ describe('getSitting', () => {
     mockRpc.mockResolvedValue({ data: [], error: null })
     await expect(getSitting(SID)).rejects.toThrow('NEXT_NOT_FOUND')
     expect(mockNotFound).toHaveBeenCalled()
+  })
+})
+
+const ROSTER_ROW = {
+  entry_id: 'e-1',
+  user_id: 'u-1',
+  full_name: 'Bea Candidate',
+  subject_short: 'MET',
+  subject_name: 'Meteorology',
+  status: 'running',
+  session_id: 's-1',
+  started_at: '2026-11-20T09:30:00Z',
+  total_questions: 40,
+  answered_count: 12,
+  time_limit_seconds: 3600,
+  last_activity: '2026-11-20T09:41:07Z',
+  score: null,
+  passed: null,
+  total_count: 501,
+}
+
+describe('getRoster', () => {
+  it('calls list_invigilation_roster with limit 500 and offset 0', async () => {
+    mockRpc.mockResolvedValue({ data: [ROSTER_ROW], error: null })
+    await getRoster(SID)
+    expect(mockRpc).toHaveBeenCalledWith('list_invigilation_roster', {
+      p_sitting_id: SID,
+      p_limit: 500,
+      p_offset: 0,
+    })
+  })
+
+  it('maps rows to camelCase and takes totalCount from row 0', async () => {
+    mockRpc.mockResolvedValue({
+      data: [ROSTER_ROW, { ...ROSTER_ROW, entry_id: 'e-2', total_count: 501 }],
+      error: null,
+    })
+    const r = await getRoster(SID)
+    expect(r.totalCount).toBe(501)
+    expect(r.rows).toHaveLength(2)
+    expect(r.rows[0]).toMatchObject({
+      entryId: 'e-1',
+      name: 'Bea Candidate',
+      subjectShort: 'MET',
+      status: 'running',
+      sessionId: 's-1',
+      totalQuestions: 40,
+      answeredCount: 12,
+      timeLimitSeconds: 3600,
+      lastActivity: '2026-11-20T09:41:07Z',
+      score: null,
+      passed: null,
+    })
+  })
+
+  it('returns no rows and totalCount 0 for an empty roster', async () => {
+    mockRpc.mockResolvedValue({ data: [], error: null })
+    expect(await getRoster(SID)).toEqual({ rows: [], totalCount: 0 })
+  })
+
+  it('maps started_at to epoch ms, null when absent', async () => {
+    mockRpc.mockResolvedValue({
+      data: [ROSTER_ROW, { ...ROSTER_ROW, entry_id: 'e-2', started_at: null }],
+      error: null,
+    })
+    const r = await getRoster(SID)
+    expect(r.rows[0]?.startedAtMs).toBe(Date.parse('2026-11-20T09:30:00Z'))
+    expect(r.rows[1]?.startedAtMs).toBeNull()
+  })
+
+  it('throws on an unknown status token', async () => {
+    mockRpc.mockResolvedValue({ data: [{ ...ROSTER_ROW, status: 'weird' }], error: null })
+    await expect(getRoster(SID)).rejects.toThrow()
+  })
+
+  it('sitting_not_found calls notFound()', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'sitting_not_found' } })
+    await expect(getRoster(SID)).rejects.toThrow('NEXT_NOT_FOUND')
+    expect(mockNotFound).toHaveBeenCalled()
+  })
+
+  it('other errors log and throw a generic message without the raw text', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'invalid_input' } })
+    const err = await getRoster(SID).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).message).not.toContain('invalid_input')
+    expect(console.error).toHaveBeenCalled()
+    expect(mockNotFound).not.toHaveBeenCalled()
+  })
+
+  it('maps no code, question, answer or email key', async () => {
+    mockRpc.mockResolvedValue({
+      data: [
+        {
+          ...ROSTER_ROW,
+          code: '123456',
+          question_id: 'q-1',
+          answer: 'B',
+          email: 'bea@example.com',
+        },
+      ],
+      error: null,
+    })
+    const r = await getRoster(SID)
+    const row = r.rows[0] as Record<string, unknown>
+    for (const key of ['code', 'question_id', 'questionId', 'answer', 'email']) {
+      expect(row).not.toHaveProperty(key)
+    }
   })
 })

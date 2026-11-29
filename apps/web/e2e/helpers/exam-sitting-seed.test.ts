@@ -363,3 +363,22 @@ describe('createStudent', () => {
     )
   })
 })
+
+describe('seedSitting running entries', () => {
+  it('seeds a live unfinished session, a consumed code and three answered progress rows', async () => {
+    const { inserts } = fakeAdmin()
+    const before = Date.now()
+    await seedSitting({ people: [{ name: 'Ann', entries: [{ state: 'running' }] }] })
+    const session = inserts.find((i) => i.table === 'quiz_sessions')?.rows[0]
+    expect(session).toMatchObject({ student_id: expect.any(String), mode: 'internal_exam' })
+    expect(session?.ended_at ?? null).toBeNull()
+    expect(Date.parse(String(session?.started_at))).toBeGreaterThanOrEqual(before - 60_000)
+    const progress = inserts
+      .filter((i) => i.table === 'quiz_session_progress')
+      .flatMap((i) => i.rows)
+    expect(progress).toHaveLength(3)
+    const code = inserts.find((i) => i.table === 'internal_exam_codes')?.rows[0]
+    expect(code?.consumed_at).toBeTruthy()
+    expect(code?.consumed_session_id).toEqual(expect.any(String))
+  })
+})
