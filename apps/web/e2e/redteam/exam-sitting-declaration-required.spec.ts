@@ -23,6 +23,7 @@ import { createAuthenticatedClient } from './helpers/redteam-client'
 import { upsertUser } from './helpers/seed-core'
 import { ensureExamConfig, pickSubjectWithQuestions } from './helpers/seed-quiz'
 import { ADMIN_EMAIL, ADMIN_PASSWORD, seedRedTeamAdmin } from './helpers/seed-users'
+import { expectStartPayload, type StartedRow } from './helpers/start-payload'
 
 type Admin = ReturnType<typeof getAdminClient>
 
@@ -56,12 +57,14 @@ test.describe('Red Team: omitted declaration version (OQ)', () => {
   let student: SupabaseClient
   let studentId: string
   let subjectId: string
+  let orgId: string
   const track: SittingTrack = { sittingIds: [], subjectIds: [], adminId: '' }
 
   test.beforeAll(async () => {
     admin = getAdminClient()
     const a = await seedRedTeamAdmin()
     track.adminId = a.adminUserId
+    orgId = a.orgId
     studentId = await upsertUser(admin, OQ_EMAIL, OQ_PASSWORD, a.orgId)
     const picked = await pickSubjectWithQuestions(admin, { orgId: a.orgId })
     subjectId = picked.subjectId
@@ -162,12 +165,13 @@ test.describe('Red Team: omitted declaration version (OQ)', () => {
       p_declaration_version: 'remote-v1',
     })
     expect(ok.error).toBeNull()
-    const sessionId = (ok.data as { session_id: string }[] | null)?.[0]?.session_id
-    expect(typeof sessionId).toBe('string')
+    const started = (ok.data as StartedRow[] | null)?.[0]
+    if (!started) throw new Error('no start row')
+    await expectStartPayload(admin, orgId, subjectId, studentId, started)
     const { data: qs } = await admin
       .from('quiz_sessions')
       .select('declaration_version, declaration_accepted_at')
-      .eq('id', sessionId ?? '')
+      .eq('id', started.session_id)
       .single()
     expect(qs?.declaration_version).toBe('remote-v1')
     expect(qs?.declaration_accepted_at).not.toBeNull()
@@ -175,7 +179,7 @@ test.describe('Red Team: omitted declaration version (OQ)', () => {
       .from('audit_events')
       .select('metadata')
       .eq('event_type', 'internal_exam.started')
-      .eq('resource_id', sessionId ?? '')
+      .eq('resource_id', started.session_id)
       .single()
     expect((ev?.metadata as { declaration_version?: string } | null)?.declaration_version).toBe(
       'remote-v1',
