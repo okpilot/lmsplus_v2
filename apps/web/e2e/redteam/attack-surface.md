@@ -1,6 +1,6 @@
 # Red Team — Attack Surface Map
 
-> Last updated: 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows; OL, OM, ON, OO start admit gate rows)
+> Last updated: 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows; OL, OM, ON, OO, OP start admit gate rows)
 
 > `answer_matches`: EXECUTE revoked from PUBLIC, anon, authenticated; granted to service_role.
 
@@ -409,6 +409,7 @@
 | OM | start_internal_exam_session-admitted-entry-code-redeemed-by-other-student | HIGH | rpc-start-internal-exam-session.spec.ts | BLOCKED |  | idor |
 | ON | start_internal_exam_session-anon-two-arg-signature-and-quiz_sessions-declaration-columns-student-direct-update | MEDIUM | rpc-start-internal-exam-session.spec.ts | BLOCKED |  | privilege-escalation |
 | OO | start_internal_exam_session-removed-then-readded-entry-inherits-admission | HIGH | exam-sitting-readded-entry-admission.spec.ts | BLOCKED |  | soft-delete-bypass |
+| OP | start_internal_exam_session-remote-sitting-forged-declaration-version-in-person-empty-case-overlength | MEDIUM | exam-sitting-declaration-version-forgery.spec.ts | BLOCKED |  | input-injection |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
