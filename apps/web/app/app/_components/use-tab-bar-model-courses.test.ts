@@ -16,8 +16,13 @@ describe('useTabBarModel VFR RT gating', () => {
     expect(labels({ userRole: 'student', courseCodes: ['PPL_A', 'VFR_RT'] })).toContain('VFR RT')
   })
 
-  it.each(['admin', 'instructor'])('shows VFR RT for %s', (userRole) => {
+  it('shows VFR RT for admin', () => {
+    const userRole = 'admin'
     expect(labels({ userRole, courseCodes: null })).toContain('VFR RT')
+  })
+
+  it('hides VFR RT for instructor', () => {
+    expect(labels({ userRole: 'instructor', courseCodes: null })).not.toContain('VFR RT')
   })
 
   it('hides VFR RT until the user state resolves', () => {

@@ -31,6 +31,10 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   { href: '/app/admin/internal-exams', label: 'Internal Exams', icon: 'shield-check' },
 ]
 
+export const INVIGILATOR_NAV_ITEMS: NavItem[] = [
+  { href: '/app/invigilation', label: 'Exam invigilation', icon: 'clipboard-check' },
+]
+
 export function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`)
 }

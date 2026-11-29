@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import { redirectInstructorToInvigilation } from '@/lib/auth/instructor-landing'
 import { DashboardCourseChipsContent } from './_components/dashboard-course-chips-content'
 import { DashboardHeader } from './_components/dashboard-header'
 import {
@@ -12,7 +13,8 @@ import { SubjectGridContent } from './_components/subject-grid-content'
 
 export const dynamic = 'force-dynamic'
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  await redirectInstructorToInvigilation()
   return (
     <main className="space-y-section">
       <DashboardHeader />

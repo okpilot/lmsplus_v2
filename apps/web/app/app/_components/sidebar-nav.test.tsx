@@ -136,4 +136,63 @@ describe('SidebarNav', () => {
     const nav = renderNav()
     expect(within(nav).getByText('Learn')).toHaveClass('text-overline')
   })
+
+  describe('Exam invigilation', () => {
+    const LEARN_LINKS = ['Dashboard', 'Quiz', 'VFR RT', 'Internal Exam', 'Reports']
+
+    it('shows an instructor only the Invigilation group', () => {
+      const nav = renderNav({ userRole: 'instructor' })
+      expect(within(nav).getByText('Invigilation')).toBeInTheDocument()
+      expect(within(nav).getByRole('link', { name: 'Exam invigilation' })).toHaveAttribute(
+        'href',
+        '/app/invigilation',
+      )
+      for (const label of LEARN_LINKS) {
+        expect(within(nav).queryByRole('link', { name: label })).not.toBeInTheDocument()
+      }
+      for (const label of ['Learn', 'Progress', 'Admin']) {
+        expect(within(nav).queryByText(label)).not.toBeInTheDocument()
+      }
+      expect(within(nav).queryByRole('link', { name: 'Students' })).not.toBeInTheDocument()
+    })
+
+    it('shows an admin the Learn, Progress, Invigilation and Admin groups in order', () => {
+      const nav = renderNav({ userRole: 'admin' })
+      const labels = ['Learn', 'Progress', 'Invigilation', 'Admin'].map((t) =>
+        within(nav).getByText(t),
+      )
+      for (let i = 1; i < labels.length; i++) {
+        const prev = labels[i - 1] as HTMLElement
+        const cur = labels[i] as HTMLElement
+        expect(prev.compareDocumentPosition(cur) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      }
+      expect(within(nav).getByRole('link', { name: 'Exam invigilation' })).toBeInTheDocument()
+      const dashboards = within(nav).getAllByRole('link', { name: 'Dashboard' })
+      expect(dashboards.map((l) => l.getAttribute('href'))).toEqual([
+        '/app/dashboard',
+        '/app/admin/dashboard',
+      ])
+    })
+
+    it('shows a student no Invigilation link or group', () => {
+      const nav = renderNav({ userRole: 'student' })
+      expect(within(nav).queryByRole('link', { name: 'Exam invigilation' })).not.toBeInTheDocument()
+      expect(within(nav).queryByText('Invigilation')).not.toBeInTheDocument()
+    })
+
+    it('shows the Learn groups and no Invigilation link while the user is still loading', () => {
+      const nav = renderNav({ pending: true })
+      expect(within(nav).getByText('Learn')).toBeInTheDocument()
+      expect(within(nav).queryByRole('link', { name: 'Exam invigilation' })).not.toBeInTheDocument()
+    })
+
+    it('marks Exam invigilation current on a sitting sub-path', () => {
+      mockUsePathname.mockReturnValue('/app/invigilation/abc')
+      const nav = renderNav({ userRole: 'instructor' })
+      expect(within(nav).getByRole('link', { name: 'Exam invigilation' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
+    })
+  })
 })

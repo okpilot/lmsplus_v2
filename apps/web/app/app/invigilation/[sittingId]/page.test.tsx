@@ -1,0 +1,96 @@
+import { render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mockRequireStaff = vi.hoisted(() => vi.fn())
+const mockGetSitting = vi.hoisted(() => vi.fn())
+const mockNotFound = vi.hoisted(() => vi.fn())
+
+vi.mock('@/lib/auth/require-staff', () => ({ requireStaff: mockRequireStaff }))
+vi.mock('next/navigation', () => ({ notFound: mockNotFound }))
+vi.mock('../queries', () => ({ getSitting: mockGetSitting }))
+
+import SittingPage from './page'
+
+const SID = '00000000-0000-4000-a000-0000000000a1'
+
+const SITTING = {
+  id: SID,
+  scheduledAt: '2026-11-20T09:30:00Z',
+  status: 'open',
+  mode: 'in_person',
+  invigilatorName: 'Ann Instructor',
+  permittedMaterials: 'Plotter and E6B only',
+  candidates: 11,
+  unstartedCodes: 4,
+  running: 3,
+  finished: 2,
+}
+
+async function renderPage(sittingId: string) {
+  render(await SittingPage({ params: Promise.resolve({ sittingId }) }))
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  mockRequireStaff.mockResolvedValue({ role: 'instructor', userId: 'u1', organizationId: 'o' })
+  mockNotFound.mockImplementation(() => {
+    throw new Error('NEXT_NOT_FOUND')
+  })
+  mockGetSitting.mockResolvedValue(SITTING)
+})
+
+describe('sitting shell page', () => {
+  it('calls notFound() for a non-uuid id without any query', async () => {
+    await expect(renderPage('not-a-uuid')).rejects.toThrow('NEXT_NOT_FOUND')
+    expect(mockGetSitting).not.toHaveBeenCalled()
+  })
+
+  it('requires staff and loads the sitting by id', async () => {
+    await renderPage(SID)
+    expect(mockRequireStaff).toHaveBeenCalled()
+    expect(mockGetSitting).toHaveBeenCalledWith(SID)
+  })
+
+  it('renders the title date, status, mode and invigilator', async () => {
+    await renderPage(SID)
+    expect(screen.getByText('20 Nov 2026, 09:30 UTC')).toBeInTheDocument()
+    expect(screen.getByText('Open · In person · Invigilator Ann Instructor')).toBeInTheDocument()
+  })
+
+  it('links the breadcrumb back to the sittings list', async () => {
+    await renderPage(SID)
+    const back = screen
+      .getAllByRole('link')
+      .find((a) => a.getAttribute('href') === '/app/invigilation')
+    expect(back).toBeDefined()
+  })
+
+  it('renders the permitted materials when present', async () => {
+    await renderPage(SID)
+    expect(screen.getByText(/Plotter and E6B only/)).toBeInTheDocument()
+  })
+
+  it.each([null, ''])('omits the permitted materials line when it is %j', async (value) => {
+    mockGetSitting.mockResolvedValue({ ...SITTING, permittedMaterials: value })
+    await renderPage(SID)
+    expect(screen.queryByText(/permitted materials/i)).not.toBeInTheDocument()
+  })
+
+  it('renders the four counts', async () => {
+    await renderPage(SID)
+    for (const [label, value] of [
+      ['Candidates', '11'],
+      ['Not started', '4'],
+      ['Running', '3'],
+      ['Finished', '2'],
+    ] as const) {
+      expect(screen.getByText(label).parentElement?.textContent).toContain(value)
+    }
+  })
+
+  it('renders no roster and no action buttons', async () => {
+    await renderPage(SID)
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+})
