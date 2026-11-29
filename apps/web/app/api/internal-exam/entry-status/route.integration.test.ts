@@ -251,7 +251,9 @@ describe('GET /api/internal-exam/entry-status (app-layer integration)', () => {
         userIds: [otherAdminId, (people.cross as Person).id],
       }),
     )
-    await step('cleanup reference', () => cleanupReferenceData({ admin, refs: [refs] }))
+    if (errors.length === 0) {
+      await step('cleanup reference', () => cleanupReferenceData({ admin, refs: [refs] }))
+    }
     if (errors.length > 0) throw new Error(`afterAll: ${errors.join('; ')}`)
   })
 
