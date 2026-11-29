@@ -76,8 +76,13 @@ describe('SittingsTabs', () => {
     expect(screen.queryByText(/^Showing /)).not.toBeInTheDocument()
   })
 
-  it.each(['today', 'upcoming'])('shows no pagination bar on %s even above 25', (scope) => {
+  it.each(['today', 'upcoming'])('shows the pagination bar on %s above 25', (scope) => {
     view(scope, 30)
+    expect(screen.getByText('Showing 1–25 of 30 sittings')).toBeInTheDocument()
+  })
+
+  it('shows no pagination bar on Upcoming with 25 or fewer sittings', () => {
+    view('upcoming', 25)
     expect(screen.queryByText(/^Showing /)).not.toBeInTheDocument()
   })
 

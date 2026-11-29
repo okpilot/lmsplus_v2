@@ -1,4 +1,6 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
+import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
+import { seedSitting } from './helpers/exam-sitting-seed'
 import {
   ensureInstructorTestUser,
   INSTRUCTOR_TEST_EMAIL,
@@ -39,11 +41,53 @@ test.describe('Instructor invigilation shell', () => {
     await page.context().close()
   })
 
+  test('tab selection is reflected in the URL and survives a reload', async ({ browser }) => {
+    const page = await signInAsInstructor(browser)
+    await page.getByRole('tab', { name: 'Upcoming' }).click()
+    await expect(page).toHaveURL(/\/app\/invigilation\?tab=upcoming$/)
+    await page.reload()
+    await expect(page).toHaveURL(/\/app\/invigilation\?tab=upcoming$/)
+    await expect(page.getByRole('tab', { name: 'Upcoming' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await page.getByRole('tab', { name: 'Past' }).click()
+    await expect(page).toHaveURL(/\/app\/invigilation\?tab=past$/)
+    await page.getByRole('tab', { name: 'Today' }).click()
+    await expect(page).toHaveURL(/\/app\/invigilation$/)
+    await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true')
+    await page.context().close()
+  })
+
   test('instructor on the admin dashboard is bounced away', async ({ browser }) => {
     const page = await signInAsInstructor(browser)
     await page.goto('/app/admin/dashboard')
     await expect(page).not.toHaveURL(/\/app\/admin\//, { timeout: 10_000 })
     await page.context().close()
+  })
+
+  test('seeded sitting appears on the instructor list and opens its shell with counts', async ({
+    browser,
+  }) => {
+    const { userId } = await ensureInstructorTestUser()
+    const { sittingId } = await seedSitting({
+      status: 'open',
+      invigilatorId: userId,
+      people: [{ name: 'E2E Invig Candidate', entries: [] }],
+    })
+    try {
+      const page = await signInAsInstructor(browser)
+      await page.locator(`a[href="/app/invigilation/${sittingId}"]`).click()
+      await expect(page).toHaveURL(new RegExp(`/app/invigilation/${sittingId}$`))
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      for (const label of ['Candidates', 'Not started', 'Running', 'Finished']) {
+        await expect(page.getByText(label, { exact: true })).toBeVisible()
+      }
+      await expect(page.getByText('Candidates', { exact: true }).locator('..')).toContainText('1')
+      await page.context().close()
+    } finally {
+      await cleanupE2eExamSittings()
+    }
   })
 
   test('instructor on an unknown sitting url sees the root not-found page', async ({ browser }) => {

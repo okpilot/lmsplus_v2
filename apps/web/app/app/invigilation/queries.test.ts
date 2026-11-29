@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mockRequireStaff = vi.hoisted(() => vi.fn())
 const mockRpc = vi.hoisted(() => vi.fn())
 const mockNotFound = vi.hoisted(() => vi.fn())
+const mockRedirect = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/auth/require-staff', () => ({ requireStaff: mockRequireStaff }))
-vi.mock('next/navigation', () => ({ notFound: mockNotFound }))
+vi.mock('next/navigation', () => ({ notFound: mockNotFound, redirect: mockRedirect }))
 
 import { getSitting, listMySittings } from './queries'
 
@@ -54,29 +55,25 @@ beforeEach(() => {
   mockNotFound.mockImplementation(() => {
     throw new Error('NEXT_NOT_FOUND')
   })
+  mockRedirect.mockImplementation((to: string) => {
+    throw new Error(`NEXT_REDIRECT:${to}`)
+  })
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
 describe('listMySittings RPC call', () => {
-  it.each(['today', 'upcoming'] as const)('uses p_limit 100 and offset 0 for %s', async (scope) => {
-    mockRpc.mockResolvedValue({ data: [ROW], error: null })
-    await listMySittings(scope, 1)
-    expect(mockRpc).toHaveBeenCalledWith('list_my_invigilation_sittings', {
-      p_scope: scope,
-      p_limit: 100,
-      p_offset: 0,
-    })
-  })
-
-  it('uses p_limit 25 and offset (page-1)*25 for past', async () => {
-    mockRpc.mockResolvedValue({ data: [ROW], error: null })
-    await listMySittings('past', 2)
-    expect(mockRpc).toHaveBeenCalledWith('list_my_invigilation_sittings', {
-      p_scope: 'past',
-      p_limit: 25,
-      p_offset: 25,
-    })
-  })
+  it.each(['today', 'upcoming', 'past'] as const)(
+    'uses p_limit 25 and offset (page-1)*25 for %s',
+    async (scope) => {
+      mockRpc.mockResolvedValue({ data: [ROW], error: null })
+      await listMySittings(scope, 2)
+      expect(mockRpc).toHaveBeenCalledWith('list_my_invigilation_sittings', {
+        p_scope: scope,
+        p_limit: 25,
+        p_offset: 25,
+      })
+    },
+  )
 
   it('maps rows to camelCase and returns total_count', async () => {
     mockRpc.mockResolvedValue({ data: [ROW], error: null })
@@ -164,15 +161,17 @@ describe('listMySittings page clamp', () => {
     expect(r.page).toBe(2)
   })
 
-  it.each(['today', 'upcoming'] as const)('ignores ?page= for %s', async (scope) => {
-    mockRpc.mockResolvedValue({ data: [ROW], error: null })
-    const r = await listMySittings(scope, 5)
+  it('requests offset 25 for Upcoming page 2', async () => {
+    mockRpc.mockResolvedValue({ data: [{ ...ROW, total_count: 60 }], error: null })
+    const r = await listMySittings('upcoming', 2)
     expect(mockRpc).toHaveBeenCalledTimes(1)
-    expect(mockRpc).toHaveBeenCalledWith(
-      'list_my_invigilation_sittings',
-      expect.objectContaining({ p_offset: 0, p_limit: 100 }),
-    )
-    expect(r.page).toBe(1)
+    expect(mockRpc).toHaveBeenCalledWith('list_my_invigilation_sittings', {
+      p_scope: 'upcoming',
+      p_limit: 25,
+      p_offset: 25,
+    })
+    expect(r.page).toBe(2)
+    expect(r.totalCount).toBe(60)
   })
 
   it('settles on page 1 without looping when the scope is empty and page is 5', async () => {
@@ -192,7 +191,29 @@ describe('error mapping', () => {
     expect(mockNotFound).toHaveBeenCalled()
   })
 
-  it.each(['not_staff', 'invalid_input', 'not_authenticated'])(
+  it('listMySittings: not_authenticated redirects to /', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'not_authenticated' } })
+    await expect(listMySittings('today', 1)).rejects.toThrow('NEXT_REDIRECT:/')
+    expect(mockRedirect).toHaveBeenCalledWith('/')
+  })
+
+  it('listMySittings: not_staff redirects to /app/dashboard', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'not_staff' } })
+    await expect(listMySittings('today', 1)).rejects.toThrow('NEXT_REDIRECT:/app/dashboard')
+    expect(mockRedirect).toHaveBeenCalledWith('/app/dashboard')
+  })
+
+  it('getSitting: not_staff redirects to /app/dashboard', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'not_staff' } })
+    await expect(getSitting(SID)).rejects.toThrow('NEXT_REDIRECT:/app/dashboard')
+  })
+
+  it('getSitting: not_authenticated redirects to /', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'not_authenticated' } })
+    await expect(getSitting(SID)).rejects.toThrow('NEXT_REDIRECT:/')
+  })
+
+  it.each(['invalid_input'])(
     'listMySittings: %s logs and throws a generic message',
     async (message) => {
       mockRpc.mockResolvedValue({ data: null, error: { message } })
@@ -214,13 +235,13 @@ describe('error mapping', () => {
   })
 
   it('getSitting: other errors log and throw a generic message', async () => {
-    mockRpc.mockResolvedValue({ data: null, error: { message: 'not_staff' } })
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'invalid_input' } })
     const err = await getSitting(SID).catch((e: unknown) => e)
     expect((err as Error).message).toMatch(/^Failed to load/)
-    expect((err as Error).message).not.toContain('not_staff')
+    expect((err as Error).message).not.toContain('invalid_input')
     expect(console.error).toHaveBeenCalledWith(
       expect.stringMatching(/^\[invigilation\]/),
-      'not_staff',
+      'invalid_input',
     )
   })
 })

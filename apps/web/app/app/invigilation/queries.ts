@@ -1,11 +1,9 @@
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { PAGE_SIZE } from '@/app/app/admin/internal-exams/pagination'
 import { requireStaff } from '@/lib/auth/require-staff'
 import type { SittingMode } from '@/lib/utils/sitting-mode-label'
 import { isSittingStatus, type SittingStatus } from '@/lib/utils/sitting-status'
 import type { SittingScope } from './sitting-scopes'
-
-const UNPAGED_LIMIT = 100
 
 /** Postgres `int` ceiling for `p_offset`; a larger page snaps to the last page instead of overflowing. */
 const MAX_PAGE = Math.floor(2_147_483_647 / PAGE_SIZE)
@@ -41,16 +39,17 @@ function toMode(v: string): SittingMode {
 
 function loadFailure(label: string, message: string): never {
   if (message === 'sitting_not_found') notFound()
+  if (message === 'not_authenticated') redirect('/')
+  if (message === 'not_staff') redirect('/app/dashboard')
   console.error(`[invigilation] ${label}:`, message)
   throw new Error(`Failed to load ${label}`)
 }
 
 async function fetchPage(supabase: Supabase, scope: SittingScope, page: number) {
-  const limit = scope === 'past' ? PAGE_SIZE : UNPAGED_LIMIT
   const { data, error } = await supabase.rpc('list_my_invigilation_sittings', {
     p_scope: scope,
-    p_limit: limit,
-    p_offset: (page - 1) * limit,
+    p_limit: PAGE_SIZE,
+    p_offset: (page - 1) * PAGE_SIZE,
   })
   if (error) loadFailure('sittings', error.message)
   return data ?? []
@@ -83,11 +82,9 @@ function validPage(page: number): number {
   return Number.isInteger(page) && page > 0 ? Math.min(page, MAX_PAGE) : 1
 }
 
-/** Staff-scoped sittings by scope. Only Past is paged; an out-of-range page snaps to the last page. */
+/** Staff-scoped sittings by scope, paged alike; an out-of-range page snaps to the last page. */
 export async function listMySittings(scope: SittingScope, requestedPage = 1) {
   const { supabase } = await requireStaff()
-  if (scope !== 'past') return pageOf(await fetchPage(supabase, scope, 1), 1)
-
   const page = validPage(requestedPage)
   const data = await fetchPage(supabase, scope, page)
   if (data.length > 0 || page === 1) return pageOf(data, page)

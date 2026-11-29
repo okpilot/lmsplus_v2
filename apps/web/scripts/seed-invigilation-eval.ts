@@ -9,7 +9,7 @@
  * - one closed yesterday, instructor1
  * - 26 past closed sittings, instructor1 (Past paging)
  *
- * Idempotent: re-running deletes the sittings it created (marked via `permitted_materials`).
+ * Idempotent: re-running soft-deletes the sittings it created (marked via `permitted_materials`).
  * Refuses a non-local Supabase URL.
  * Usage: cd apps/web && npx tsx scripts/seed-invigilation-eval.ts
  */
@@ -89,9 +89,19 @@ async function ensureInstructor(orgId: string): Promise<string> {
   return id
 }
 
-async function clearPreviousRuns() {
-  const res = await db.from('exam_sittings').delete().like('permitted_materials', `${MARKER}%`)
-  if (res.error) fail('prior sittings delete', res.error)
+/** Soft-cancels prior seeded sittings; `closed_at` is cleared because a sitting cannot be both closed and cancelled. */
+async function clearPreviousRuns(adminId: string) {
+  const res = await db
+    .from('exam_sittings')
+    .update({
+      closed_at: null,
+      closed_by: null,
+      deleted_at: new Date().toISOString(),
+      deleted_by: adminId,
+    })
+    .like('permitted_materials', `${MARKER}%`)
+    .is('deleted_at', null)
+  if (res.error) fail('prior sittings soft delete', res.error)
 }
 
 type Shape = {
@@ -120,7 +130,7 @@ async function insertSitting(orgId: string, adminId: string, s: Shape) {
 async function main() {
   const admin = await adminUser()
   const instructorId = await ensureInstructor(admin.organization_id)
-  await clearPreviousRuns()
+  await clearPreviousRuns(admin.id)
 
   const now = new Date()
   const shapes: Shape[] = [

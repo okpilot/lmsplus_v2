@@ -39,7 +39,7 @@ export function SittingsTabs({ scope, rows, totalCount, page, role }: Readonly<P
       </TabsList>
       <TabsPanel value={scope} className="mt-stack space-y-stack">
         <SittingsList rows={rows} scope={scope} role={role} />
-        {scope === 'past' && totalCount > PAGE_SIZE && (
+        {totalCount > PAGE_SIZE && (
           <PaginationBar
             page={page}
             pageSize={PAGE_SIZE}
