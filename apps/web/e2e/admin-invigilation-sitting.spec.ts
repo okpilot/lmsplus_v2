@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
 import { seedSitting } from './helpers/exam-sitting-seed'
 import { signInAsInstructor } from './helpers/instructor-sign-in'
@@ -32,4 +32,43 @@ test.describe('Instructor invigilation shell', () => {
     await expect(page.getByText('Candidates', { exact: true }).locator('..')).toContainText('1')
     await page.context().close()
   })
+})
+
+async function expectTableFits(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 800 })
+  await page.goto('/app/invigilation')
+  await expect(page.locator('tbody a[href^="/app/invigilation/"]').first()).toBeVisible()
+  const fits = await page.evaluate(() => {
+    const c = document.querySelector('[data-slot="table-container"]')
+    const d = document.documentElement
+    return {
+      container: c ? c.scrollWidth <= c.clientWidth : false,
+      document: d.scrollWidth <= d.clientWidth,
+    }
+  })
+  expect(fits).toEqual({ container: true, document: true })
+}
+
+test.describe('Invigilation list fits the viewport', () => {
+  test.use({ storageState: 'e2e/.auth/admin.json' })
+  for (const width of [800, 1280]) {
+    test(`admin list fits at ${width}px`, async ({ page }) => {
+      await seedSitting({ status: 'open', people: [{ name: 'E2E Fit Candidate', entries: [] }] })
+      await expectTableFits(page, width)
+    })
+  }
+
+  for (const width of [800, 1024]) {
+    test(`instructor list fits at ${width}px`, async ({ browser }) => {
+      const { userId } = await ensureInstructorTestUser()
+      await seedSitting({
+        status: 'open',
+        invigilatorId: userId,
+        people: [{ name: 'E2E Fit Candidate', entries: [] }],
+      })
+      const page = await signInAsInstructor(browser)
+      await expectTableFits(page, width)
+      await page.context().close()
+    })
+  }
 })

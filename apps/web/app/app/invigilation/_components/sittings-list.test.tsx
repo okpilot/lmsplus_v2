@@ -16,8 +16,8 @@ const row = (over: Record<string, unknown> = {}) => ({
 })
 
 type Role = 'admin' | 'instructor'
-const view = (rows: ReturnType<typeof row>[], scope = 'today', role: Role = 'admin') =>
-  render(<SittingsList rows={rows as never} scope={scope as never} role={role} />)
+const view = (rows: ReturnType<typeof row>[], scope = 'today', role: Role = 'admin', page = 1) =>
+  render(<SittingsList rows={rows as never} scope={scope as never} page={page} role={role} />)
 
 describe('SittingsList', () => {
   it('links each row date to the sitting shell', () => {
@@ -65,9 +65,42 @@ describe('SittingsList', () => {
     expect(screen.getByText(label)).toBeInTheDocument()
   })
 
-  it('labels the mode', () => {
-    view([row({ mode: 'remote' })])
+  it('labels the mode for an instructor', () => {
+    view([row({ mode: 'remote' })], 'today', 'instructor')
     expect(screen.getByText('Remote')).toBeInTheDocument()
+  })
+
+  it('admin renders no Mode header', () => {
+    view([row({ mode: 'remote' })], 'today', 'admin')
+    expect(screen.queryByRole('columnheader', { name: 'Mode' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Remote')).not.toBeInTheDocument()
+  })
+
+  it('instructor renders Mode with hidden lg:table-cell', () => {
+    view([row()], 'today', 'instructor')
+    const head = screen.getByRole('columnheader', { name: 'Mode' })
+    expect(head).toHaveClass('hidden', 'lg:table-cell')
+  })
+
+  it.each(['Candidates', 'Invigilator'])('%s header is hidden below lg', (name) => {
+    view([row()], 'today', 'admin')
+    expect(screen.getByRole('columnheader', { name })).toHaveClass('hidden', 'lg:table-cell')
+  })
+
+  it.each(['Date (UTC)', 'Status', 'Not started', 'Running', 'Finished'])(
+    '%s header is always visible',
+    (name) => {
+      view([row()], 'today', 'admin')
+      expect(screen.getByRole('columnheader', { name })).not.toHaveClass('hidden')
+    },
+  )
+
+  it('keeps tab and page in the row link', () => {
+    view([row()], 'past', 'admin', 2)
+    expect(screen.getByRole('link', { name: '20 Nov 2026, 09:30' })).toHaveAttribute(
+      'href',
+      '/app/invigilation/sit-1?tab=past&page=2',
+    )
   })
 
   it.each([

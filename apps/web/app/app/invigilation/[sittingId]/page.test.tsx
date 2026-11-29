@@ -26,8 +26,13 @@ const SITTING = {
   finished: 2,
 }
 
-async function renderPage(sittingId: string) {
-  render(await SittingPage({ params: Promise.resolve({ sittingId }) }))
+async function renderPage(sittingId: string, sp: Record<string, string> = {}) {
+  render(
+    await SittingPage({
+      params: Promise.resolve({ sittingId }),
+      searchParams: Promise.resolve(sp),
+    }),
+  )
 }
 
 beforeEach(() => {
@@ -63,6 +68,14 @@ describe('sitting shell page', () => {
       .getAllByRole('link')
       .find((a) => a.getAttribute('href') === '/app/invigilation')
     expect(back).toBeDefined()
+  })
+
+  it.each([
+    [{ tab: 'past', page: '2' }, '/app/invigilation?tab=past&page=2'],
+    [{ tab: 'evil', page: '-1' }, '/app/invigilation'],
+  ])('breadcrumb for %j goes to %s', async (sp, href) => {
+    await renderPage(SID, sp)
+    expect(screen.getByRole('link', { name: 'Exam invigilation' })).toHaveAttribute('href', href)
   })
 
   it('renders the permitted materials when present', async () => {
