@@ -617,8 +617,10 @@ reviews:
           Flag a sitting redeem that checks `already_passed` (`private.sitting_pass_gate`) before the
           `active_session_exists` guard.
         - Start-RPC admit gate: `start_internal_exam_session` refuses a sitting code unless its entry is
-          admitted (`not_admitted`, mig `20261129000410`); a non-NULL `p_declaration_version` must match
-          the sitting mode (`invalid_declaration_version`). `quiz_sessions.declaration_version` and
+          admitted (`not_admitted`, mig `20261129000410`); a sitting code requires a non-NULL
+          `p_declaration_version` matching the sitting mode (`declaration_required` when NULL,
+          `invalid_declaration_version` when wrong; migs `20261129000410`, `20261129000420`); a legacy
+          code (no sitting) is exempt and accepts a NULL version. `quiz_sessions.declaration_version` and
           `declaration_accepted_at` have no `authenticated` UPDATE grant. Flag a redeem path that skips
           the admit check, or any client/student write to these columns.
         - Reserved void reasons (docs/security.md §11b "Sitting codes"): the system tokens

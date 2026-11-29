@@ -32,9 +32,9 @@ describe('START_INTERNAL_EXAM_ERROR_MESSAGES', () => {
     )
   })
 
-  it('tells the student to read and accept the declaration', () => {
+  it('tells the student to open the code from its exam and read the declaration', () => {
     expect(START_INTERNAL_EXAM_ERROR_MESSAGES.declaration_required).toBe(
-      'Read and accept the declaration for this exam, then try again.',
+      'This code needs its declaration. Open it from its exam in the list, read the declaration and try again.',
     )
   })
 })

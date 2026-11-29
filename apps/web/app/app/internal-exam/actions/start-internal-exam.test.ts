@@ -354,7 +354,8 @@ describe('startInternalExam — declarationVersion', () => {
     const result = await startInternalExam({ code: VALID_CODE })
     expect(result).toMatchObject({
       success: false,
-      error: 'Read and accept the declaration for this exam, then try again.',
+      error:
+        'This code needs its declaration. Open it from its exam in the list, read the declaration and try again.',
     })
   })
 
