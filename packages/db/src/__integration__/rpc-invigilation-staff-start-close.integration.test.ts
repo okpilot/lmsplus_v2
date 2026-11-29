@@ -119,9 +119,26 @@ async function buildWorld(tag: string) {
     c,
     sub: refs.subjectId,
     async teardown() {
-      await cleanupTestData({ admin, orgId: orgA, userIds: aIds })
-      await cleanupTestData({ admin, orgId: orgB, userIds: bIds })
-      await cleanupReferenceData({ admin, refs: [refs] })
+      const errors: unknown[] = []
+      for (const [orgId, userIds] of [
+        [orgA, aIds],
+        [orgB, bIds],
+      ] as const) {
+        try {
+          await cleanupTestData({ admin, orgId, userIds })
+        } catch (e) {
+          errors.push(e)
+        }
+      }
+      if (errors.length === 0) {
+        try {
+          await cleanupReferenceData({ admin, refs: [refs] })
+        } catch (e) {
+          errors.push(e)
+        }
+      }
+      if (errors.length === 1) throw errors[0]
+      if (errors.length > 1) throw new AggregateError(errors, 'teardown failed')
     },
     async sitting(
       o: {
@@ -306,6 +323,32 @@ describe('RPC: staff start and close exam sitting (#1778)', () => {
     const a = await w.audits('exam_sitting.started', id)
     expect(a).toHaveLength(1)
     expect(a[0]).toMatchObject({ actor_id: w.u.i1, actor_role: 'instructor' })
+  })
+
+  it('AC1b: start restamps one unused code, counts one entry without a code and audits the counters', async () => {
+    const id = await w.sitting({ invigilator: w.u.i1 })
+    const eCode = await w.enter(id, w.u.s1)
+    await w.enter(id, w.u.s2)
+    const code = await w.code(eCode)
+    const row = rowOf(must(await start(w.c.i1, id), 'start'))
+    expect(row).toMatchObject({
+      codes_restamped: 1,
+      entries_without_code: 1,
+      invigilator_active: true,
+    })
+    const sitting = await w.sittingRow(id)
+    const expected = new Date(
+      new Date(sitting.scheduled_at as string).setUTCHours(23, 59, 59, 999),
+    ).getTime()
+    const stamped = new Date((await w.codeRow(code)).expires_at as string).getTime()
+    expect(Math.abs(stamped - expected)).toBeLessThanOrEqual(1)
+    const a = await w.audits('exam_sitting.started', id)
+    expect(a).toHaveLength(1)
+    expect(a[0]?.metadata).toMatchObject({
+      codes_restamped: 1,
+      entries_without_code: 1,
+      invigilator_active: true,
+    })
   })
 
   it('AC2: an instructor invigilator closes their own open sitting and the audit names the instructor', async () => {

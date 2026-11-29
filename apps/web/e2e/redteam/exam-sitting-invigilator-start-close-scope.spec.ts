@@ -46,9 +46,42 @@ const INS_D = { email: `${MARKER}-d@lmsplus.local`, password: `${MARKER}-d-2026!
 const INS_E = { email: `${MARKER}-e@lmsplus.local`, password: `${MARKER}-e-2026!` }
 const DAY_MS = 24 * 60 * 60 * 1000
 
+async function callRow(client: SupabaseClient, fn: Fn, sittingId: string) {
+  const { data, error } = await client.rpc(fn, { p_sitting_id: sittingId })
+  const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null
+  return { error: error?.message ?? null, row }
+}
+
 async function call(client: SupabaseClient, fn: Fn, sittingId: string): Promise<string | null> {
-  const { error } = await client.rpc(fn, { p_sitting_id: sittingId })
-  return error?.message ?? null
+  return (await callRow(client, fn, sittingId)).error
+}
+
+function expectStartRow(row: Record<string, unknown> | null, invigilatorActive: boolean) {
+  expect(row).not.toBeNull()
+  expect(Object.keys(row ?? {}).sort()).toEqual([
+    'codes_restamped',
+    'entries_without_code',
+    'invigilator_active',
+    'started_at',
+  ])
+  expect(Number.isNaN(Date.parse(String(row?.started_at)))).toBe(false)
+  expect(row).toMatchObject({
+    codes_restamped: 0,
+    entries_without_code: 0,
+    invigilator_active: invigilatorActive,
+  })
+}
+
+function expectCloseRow(row: Record<string, unknown> | null) {
+  expect(row).not.toBeNull()
+  expect(Object.keys(row ?? {}).sort()).toEqual([
+    'absent_count',
+    'attempts_running',
+    'closed_at',
+    'codes_voided',
+  ])
+  expect(Number.isNaN(Date.parse(String(row?.closed_at)))).toBe(false)
+  expect(row).toMatchObject({ codes_voided: 0, attempts_running: 0, absent_count: 0 })
 }
 
 async function sittingRow(admin: Admin, sittingId: string) {
@@ -186,12 +219,16 @@ test.describe('Red Team: start/close sitting staff scope (OA, OB, OC)', () => {
     )
     expect(await sittingRow(admin, sid)).toMatchObject({ status: 'scheduled', started_by: null })
     // CONTROL: the new invigilator starts it.
-    expect(await call(insD, 'start_exam_sitting', sid), 'D start').toBeNull()
+    const dStart = await callRow(insD, 'start_exam_sitting', sid)
+    expect(dStart.error, 'D start').toBeNull()
+    expectStartRow(dStart.row, true)
     expect(await call(insC, 'close_exam_sitting', sid), 'C close after reassign').toMatch(
       /sitting_not_found/,
     )
     expect(await sittingRow(admin, sid)).toMatchObject({ status: 'open', closed_by: null })
-    expect(await call(insD, 'close_exam_sitting', sid), 'D close').toBeNull()
+    const dClose = await callRow(insD, 'close_exam_sitting', sid)
+    expect(dClose.error, 'D close').toBeNull()
+    expectCloseRow(dClose.row)
     expect(await sittingRow(admin, sid)).toMatchObject({
       status: 'closed',
       started_by: insDId,
@@ -225,8 +262,12 @@ test.describe('Red Team: start/close sitting staff scope (OA, OB, OC)', () => {
       .update({ organization_id: orgId })
       .eq('id', insEId)
     expect(rsErr).toBeNull()
-    expect(await call(insE, 'start_exam_sitting', sid), 'E restored start').toBeNull()
-    expect(await call(insE, 'close_exam_sitting', sid), 'E restored close').toBeNull()
+    const eStart = await callRow(insE, 'start_exam_sitting', sid)
+    expect(eStart.error, 'E restored start').toBeNull()
+    expectStartRow(eStart.row, true)
+    const eClose = await callRow(insE, 'close_exam_sitting', sid)
+    expect(eClose.error, 'E restored close').toBeNull()
+    expectCloseRow(eClose.row)
     expect(await sittingRow(admin, sid)).toMatchObject({
       status: 'closed',
       started_by: insEId,

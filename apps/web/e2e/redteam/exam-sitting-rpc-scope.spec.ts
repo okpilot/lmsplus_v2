@@ -418,8 +418,36 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
 
     const start = await instructorA.rpc('start_exam_sitting', { p_sitting_id: instructorSittingId })
     expect(start.error?.message ?? null, 'instructor A start').toBeNull()
+    const startRow = (Array.isArray(start.data) ? start.data[0] : start.data) as Record<
+      string,
+      unknown
+    >
+    expect(Object.keys(startRow).sort()).toEqual([
+      'codes_restamped',
+      'entries_without_code',
+      'invigilator_active',
+      'started_at',
+    ])
+    expect(Number.isNaN(Date.parse(String(startRow.started_at)))).toBe(false)
+    expect(startRow).toMatchObject({
+      codes_restamped: 0,
+      entries_without_code: 1,
+      invigilator_active: true,
+    })
     const close = await instructorA.rpc('close_exam_sitting', { p_sitting_id: instructorSittingId })
     expect(close.error?.message ?? null, 'instructor A close').toBeNull()
+    const closeRow = (Array.isArray(close.data) ? close.data[0] : close.data) as Record<
+      string,
+      unknown
+    >
+    expect(Object.keys(closeRow).sort()).toEqual([
+      'absent_count',
+      'attempts_running',
+      'closed_at',
+      'codes_voided',
+    ])
+    expect(Number.isNaN(Date.parse(String(closeRow.closed_at)))).toBe(false)
+    expect(closeRow).toMatchObject({ codes_voided: 0, attempts_running: 0, absent_count: 1 })
   })
 
   test('MJ: an invigilator instructor cannot reach other admin-only sitting RPCs on own sitting', async () => {
