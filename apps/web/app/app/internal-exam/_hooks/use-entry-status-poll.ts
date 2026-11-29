@@ -89,7 +89,7 @@ async function runPoll(state: PollState, onOk: (map: Map<string, LiveEntryStatus
     recordResult(state, result)
     if (result?.kind === 'ok') onOk(result.map)
   } catch {
-    state.unauthorized = 0
+    if (!controller.signal.aborted) state.unauthorized = 0
   } finally {
     clearTimeout(timeout)
     if (state.controller === controller) state.inFlight = false

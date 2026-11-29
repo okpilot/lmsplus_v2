@@ -15,11 +15,12 @@ type Props = {
 export function AvailableTab({ rows, onDialogOpenChange }: Readonly<Props>) {
   const [selected, setSelected] = useState<AvailableInternalExam | null>(null)
 
-  function select(row: AvailableInternalExam | null) {
-    setSelected(row)
-  }
+  const modalRendered = selected !== null && rows.some((r) => r.id === selected.id)
+  const selectedGone = selected !== null && !modalRendered
+  useEffect(() => {
+    if (selectedGone) setSelected(null)
+  }, [selectedGone])
 
-  const modalRendered = selected !== null && rows.length > 0
   useEffect(() => {
     if (!modalRendered) return
     onDialogOpenChange?.(true)
@@ -40,13 +41,13 @@ export function AvailableTab({ rows, onDialogOpenChange }: Readonly<Props>) {
     <div className="space-y-stack">
       <CardList role="list" data-testid="available-list">
         {rows.map((row) => (
-          <AvailableRow key={row.id} row={row} onStart={select} />
+          <AvailableRow key={row.id} row={row} onStart={setSelected} />
         ))}
       </CardList>
       <CodeEntryModal
-        open={selected !== null}
+        open={modalRendered}
         onOpenChange={(next) => {
-          if (!next) select(null)
+          if (!next) setSelected(null)
         }}
         subjectName={selected?.subjectName ?? ''}
         subjectShort={selected?.subjectShort ?? ''}

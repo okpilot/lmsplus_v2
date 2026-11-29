@@ -85,6 +85,20 @@ describe('AvailableTab', () => {
       expect(onChange).toHaveBeenLastCalledWith(false)
     })
 
+    it('closes the modal and never reopens it when its row leaves and returns', async () => {
+      const onChange = vi.fn()
+      const other = { ...ROW, id: 'code-2' }
+      const { rerender } = render(<AvailableTab rows={[ROW]} onDialogOpenChange={onChange} />)
+      await userEvent.click(screen.getByTestId('start-button'))
+      rerender(<AvailableTab rows={[other]} onDialogOpenChange={onChange} />)
+      expect(onChange).toHaveBeenLastCalledWith(false)
+      expect(screen.getByTestId('code-entry-modal').getAttribute('data-open')).toBe('false')
+      onChange.mockClear()
+      rerender(<AvailableTab rows={[ROW, other]} onDialogOpenChange={onChange} />)
+      expect(screen.getByTestId('code-entry-modal').getAttribute('data-open')).toBe('false')
+      expect(onChange).not.toHaveBeenCalledWith(true)
+    })
+
     it('reports false when unmounted with the dialog open', async () => {
       const onChange = vi.fn()
       const { unmount } = render(<AvailableTab rows={[ROW]} onDialogOpenChange={onChange} />)

@@ -63,6 +63,12 @@ describe('applyEntryStatus', () => {
     expect(applyEntryStatus([row], new Map())).toEqual([row])
   })
 
+  it.each(['closed', 'cancelled'])('keeps a %s sitting row absent from live', (status) => {
+    const base = sittingRow('c')
+    const row = { ...base, sitting: { ...base.sitting, status } } as AvailableInternalExam
+    expect(applyEntryStatus([row], new Map())).toEqual([row])
+  })
+
   it('never adds ids that are not in the props', () => {
     const out = applyEntryStatus(
       [sittingRow('a')],

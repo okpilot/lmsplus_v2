@@ -288,6 +288,27 @@ describe('useEntryStatusPoll', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
+  it('keeps the 401 count across an aborted request', async () => {
+    mockFetch
+      .mockResolvedValueOnce(respond(401, { error: 'unauthenticated' }))
+      .mockImplementationOnce(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () =>
+              reject(new DOMException('a', 'AbortError')),
+            )
+          }),
+      )
+      .mockResolvedValue(respond(401, { error: 'unauthenticated' }))
+    renderHook(() => useEntryStatusPoll(PENDING(), false))
+    await tick()
+    await tick()
+    await tick(8_000)
+    expect(reload).not.toHaveBeenCalled()
+    await tick(MS)
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
   it('fetches for an open row that is not admitted', async () => {
     renderHook(() => useEntryStatusPoll(PENDING(), false))
     await tick()
