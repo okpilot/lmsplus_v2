@@ -97,28 +97,37 @@ export async function createStudents(
 const RUNNING_ANSWERED = 3
 const RUNNING_LIMIT_SECONDS = 3600
 
-async function questionIds(admin: Admin, orgId: string, subjectId: string): Promise<string[]> {
+type SeedQuestion = { id: string; optionId: string }
+
+async function seedQuestions(
+  admin: Admin,
+  orgId: string,
+  subjectId: string,
+): Promise<SeedQuestion[]> {
   const res = await admin
     .from('questions')
-    .select('id')
+    .select('id, options')
     .eq('organization_id', orgId)
     .eq('subject_id', subjectId)
     .is('deleted_at', null)
     .limit(RUNNING_ANSWERED)
   if (res.error) fail('question lookup', res.error)
-  const parsed = z.array(z.object({ id: z.string() })).safeParse(res.data ?? [])
+  const parsed = z
+    .array(z.object({ id: z.string(), options: z.array(z.object({ id: z.string() })).min(1) }))
+    .safeParse(res.data ?? [])
   if (!parsed.success) fail('question lookup', { message: parsed.error.message })
   if (parsed.data.length < RUNNING_ANSWERED) {
     fail(`questions: fewer than ${RUNNING_ANSWERED} in subject ${subjectId} of org ${orgId}`, null)
   }
-  return parsed.data.map((q) => q.id)
+  return parsed.data.map((q) => ({ id: q.id, optionId: q.options[0].id }))
 }
 
 async function insertRunningSession(
   admin: Admin,
   c: { orgId: string; userId: string; subjectId: string },
 ): Promise<string> {
-  const ids = await questionIds(admin, c.orgId, c.subjectId)
+  const questions = await seedQuestions(admin, c.orgId, c.subjectId)
+  const ids = questions.map((q) => q.id)
   const res = await admin
     .from('quiz_sessions')
     .insert({
@@ -137,11 +146,11 @@ async function insertRunningSession(
   const sessionId = res.data.id
   const now = new Date().toISOString()
   const progress = await admin.from('quiz_session_progress').insert(
-    ids.map((question_id) => ({
+    questions.map((q) => ({
       session_id: sessionId,
-      question_id,
+      question_id: q.id,
       student_id: c.userId,
-      answer: { selected: 'a' },
+      answer: { selected_option_id: q.optionId },
       answered_at: now,
     })),
   )

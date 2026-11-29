@@ -61,13 +61,14 @@ function fakeAdmin(
               id: `q-${organization_id}-${subject_id}-${i}`,
               organization_id,
               subject_id,
+              options: [{ id: 'a' }, { id: 'b' }],
             })),
           ),
         )
         const rows = pool.filter((q) =>
           [...eqs].every(([col, val]) => (q as Record<string, unknown>)[col] === val),
         )
-        return { data: rows.map(({ id }) => ({ id })), error: null }
+        return { data: rows.map(({ id, options }) => ({ id, options })), error: null }
       }
       return {
         data: [{ id: `id-${++n}`, short: 'FPM', course_id: 'course-1', organization_id: 'org-1' }],
@@ -412,6 +413,9 @@ describe('seedSitting running entries', () => {
       .filter((i) => i.table === 'quiz_session_progress')
       .flatMap((i) => i.rows)
     expect(progress).toHaveLength(3)
+    expect(progress.map((r) => r.answer)).toEqual(
+      Array.from({ length: 3 }, () => ({ selected_option_id: 'a' })),
+    )
     const code = inserts.find((i) => i.table === 'internal_exam_codes')?.rows[0]
     expect(code?.consumed_at).toBeTruthy()
     expect(code?.consumed_session_id).toEqual(expect.any(String))

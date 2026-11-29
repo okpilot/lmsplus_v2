@@ -4,7 +4,9 @@ import { ENTRY_STATUSES, type EntryStatus } from '@/app/app/admin/internal-exams
 import { requireStaff } from '@/lib/auth/require-staff'
 import type { SittingMode } from '@/lib/utils/sitting-mode-label'
 import { isSittingStatus, type SittingStatus } from '@/lib/utils/sitting-status'
+import { LoadFailure } from './load-failure'
 import type { SittingScope } from './sitting-scopes'
+import { staffOrLoadFailure } from './staff-or-load-failure'
 
 /** Postgres `int` ceiling for `p_offset`; a larger page snaps to the last page instead of overflowing. */
 const MAX_PAGE = Math.floor(2_147_483_647 / PAGE_SIZE)
@@ -24,7 +26,7 @@ export type SittingListRow = SittingCountsData & {
   invigilatorName: string
 }
 
-export type SittingDetail = SittingListRow
+export type SittingDetail = SittingListRow & { notDue: boolean }
 
 type Supabase = Awaited<ReturnType<typeof requireStaff>>['supabase']
 
@@ -43,7 +45,7 @@ function loadFailure(label: string, message: string): never {
   if (message === 'not_authenticated') redirect('/')
   if (message === 'not_staff') redirect('/app/dashboard')
   console.error(`[invigilation] ${label}:`, message)
-  throw new Error(`Failed to load ${label}`)
+  throw new LoadFailure(`Failed to load ${label}`)
 }
 
 async function fetchPage(supabase: Supabase, scope: SittingScope, page: number) {
@@ -99,7 +101,7 @@ export async function listMySittings(scope: SittingScope, requestedPage = 1) {
 }
 
 export async function getSitting(id: string): Promise<SittingDetail> {
-  const { supabase } = await requireStaff()
+  const { supabase } = await staffOrLoadFailure()
   const { data, error } = await supabase.rpc('get_invigilation_sitting', { p_sitting_id: id })
   if (error) loadFailure('sitting', error.message)
   const r = data?.[0]
@@ -114,6 +116,7 @@ export async function getSitting(id: string): Promise<SittingDetail> {
     unstartedCodes: r.unstarted_codes,
     running: r.running,
     finished: r.finished,
+    notDue: r.not_due,
   }
 }
 
@@ -149,7 +152,7 @@ function toMs(iso: string | null): number | null {
 export async function getRoster(
   sittingId: string,
 ): Promise<{ rows: RosterRow[]; totalCount: number }> {
-  const { supabase } = await requireStaff()
+  const { supabase } = await staffOrLoadFailure()
   const { data, error } = await supabase.rpc('list_invigilation_roster', {
     p_sitting_id: sittingId,
     p_limit: ROSTER_LIMIT,

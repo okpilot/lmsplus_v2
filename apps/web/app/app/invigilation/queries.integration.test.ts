@@ -206,6 +206,7 @@ describe('invigilation staff reads (app-layer integration)', () => {
         unstartedCodes: 0,
         running: 0,
         finished: 0,
+        notDue: false,
       })
     })
 

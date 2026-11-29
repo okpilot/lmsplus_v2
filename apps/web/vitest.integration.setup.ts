@@ -53,10 +53,12 @@ vi.mock('next/navigation', async () => ({
   ...(await vi.importActual<typeof import('next/navigation')>('next/navigation')),
   // Next signals navigation by throwing; mirror that so a test can assert on it.
   redirect: (url: string) => {
-    throw new Error(`NEXT_REDIRECT:${url}`)
+    throw Object.assign(new Error(`NEXT_REDIRECT:${url}`), {
+      digest: `NEXT_REDIRECT;replace;${url};307;`,
+    })
   },
   notFound: () => {
-    throw new Error('NEXT_NOT_FOUND')
+    throw Object.assign(new Error('NEXT_NOT_FOUND'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' })
   },
 }))
 
