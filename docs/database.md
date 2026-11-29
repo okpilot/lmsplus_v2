@@ -1688,11 +1688,11 @@ Every public sitting RPC is SECURITY DEFINER, `SET search_path = public, pg_temp
 - `list_exam_sitting_removed_entries`: `student_name` is `''` for a user outside the caller's org; `subject_short` is NULL for a soft-deleted subject; `no_notice` is true for an unsent entry absent from `private.pending_notice_rows` (student not active in the org or no email; UI "no notice (deactivated)").
 - Audit: ids, counts and reason counts; no names, emails or code values, except `void_sitting_code`, whose `internal_exam.code_voided` rows (and `internal_exam_codes.void_reason`) carry the admin's free-text reason, as `void_internal_exam_code` does. The RPC refuses a reason equal to a system token (`sitting_closed`, `sitting_cancelled`, `entry_removed`, `reissued_after_expiry`, `passed_elsewhere`) with `invalid_input`; `void_internal_exam_code` refuses it too (mig `20261119000200`), and `checkSittingCode` pre-checks it app-side for EVERY code before it looks the code up (`RESERVED_VOID_REASONS`, #1777).
 
-##### `list_my_active_internal_exam_codes()` (migrations `20260521000002`, `20260824000200`, `20261116002900`, `20261117001250`)
+##### `list_my_active_internal_exam_codes()` (migrations `20260521000002`, `20260824000200`, `20261116002900`, `20261117001250`, `20261129000300`)
 
 Student-facing read. Returns the caller's currently usable internal-exam codes without the plaintext `code` column — the value is single-use and meaningful only at issuance time, so it is omitted from every student read. Replaces the direct `SELECT FROM internal_exam_codes` path previously gated by the `student_read_active_codes` RLS policy (dropped in migration `20260521000004` so plaintext never leaves the issuance RPC). Closes issue #577.
 
-Extended by migration `20261116002900` (#1777): appends `sitting_id, sitting_scheduled_at, sitting_mode, sitting_status, permitted_materials` (NULL for legacy codes), lazy-closes expired sittings (VOLATILE), and also returns codes of a scheduled sitting whose day has not ended, expired or not. Still no `code` column.
+Extended by migration `20261116002900` (#1777): appends `sitting_id, sitting_scheduled_at, sitting_mode, sitting_status, permitted_materials` (NULL for legacy codes), lazy-closes expired sittings (VOLATILE), and also returns codes of a scheduled sitting whose day has not ended, expired or not. Still no `code` column. Mig `20261129000300` (#1778) appends `admitted boolean` (`iec.sitting_entry_id IS NULL OR e.admitted_at IS NOT NULL`).
 
 **Security:** SECURITY DEFINER with `SET search_path = public, pg_temp`. Manual `auth.uid()` null check raises `not_authenticated`, followed by the active-user gate (`SELECT u.organization_id INTO v_org FROM users u WHERE u.id = v_user_id AND u.deleted_at IS NULL` → `user not found or inactive`; added in `20260824000200`, SELECT form since `20261116002900`) — a student soft-deleted while holding a live JWT previously kept listing their outstanding codes, since deactivation does not cascade to `internal_exam_codes`. The `users u` alias is required, not stylistic: the `RETURNS TABLE` declares an `id` OUT param, so an unqualified `id` raises 42702 at execution (code-style.md §5). The function runs as owner `postgres` (BYPASSRLS), so soft-delete and ownership filters are enforced explicitly inside the function.
 
@@ -1722,7 +1722,8 @@ RETURNS TABLE (
   sitting_scheduled_at timestamptz,
   sitting_mode text,
   sitting_status text,
-  permitted_materials text
+  permitted_materials text,
+  admitted boolean
 )
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
 ```
