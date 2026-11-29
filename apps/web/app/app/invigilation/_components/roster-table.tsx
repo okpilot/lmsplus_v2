@@ -194,7 +194,7 @@ function RosterHead() {
         <TableHead className="max-lg:hidden">Answered</TableHead>
         <TableHead>Time left</TableHead>
         <TableHead className="max-lg:hidden">Result</TableHead>
-        <TableHead>
+        <TableHead className="text-right">
           <span className="sr-only">Actions</span>
         </TableHead>
       </TableRow>

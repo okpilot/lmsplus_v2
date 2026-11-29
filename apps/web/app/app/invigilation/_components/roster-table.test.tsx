@@ -249,23 +249,25 @@ describe('RosterTable admit', () => {
     expect(admitBtn()).not.toBeInTheDocument()
   })
 
-  it('shows no Admit button for an admitted row or a row with a session', () => {
+  it('shows no Admit button for an admitted row or a running row', () => {
     renderTable(
       [
         row({ admittedAt: '2026-11-20T09:30:00Z' }),
         row({ entryId: 'e-2', name: 'Cy', status: 'running', sessionId: 's-2' }),
-        row({ entryId: 'e-3', name: 'Di', status: 'voided_attempt', sessionId: 's-3' }),
       ],
-      3,
+      2,
       OPEN,
     )
     expect(screen.queryAllByRole('button', { name: /admit/ })).toHaveLength(0)
   })
 
-  it('shows no Admit button for voided_attempt even with no session id', () => {
-    renderTable([row({ status: 'voided_attempt', sessionId: null })], 1, OPEN)
-    expect(admitBtn()).not.toBeInTheDocument()
-  })
+  it.each(['voided_attempt', 'discarded'] as const)(
+    'shows an Admit button for a %s row',
+    (status) => {
+      renderTable([row({ status, sessionId: 's-3' })], 1, OPEN)
+      expect(admitBtn()).toBeInTheDocument()
+    },
+  )
 
   it('renders no button when admit is null', () => {
     renderTable([row()], 1, null)

@@ -15,14 +15,8 @@ const EID = '00000000-0000-4000-a000-0000000000b2'
 const VALID = { entryId: EID, sittingId: SID }
 const RPC = 'admit_sitting_entry'
 const FALLBACK = 'Failed to admit candidate'
-const TOKENS = [
-  'not_authenticated',
-  'not_staff',
-  'invalid_input',
-  'sitting_closed',
-  'sitting_day_ended',
-  'sitting_not_open',
-]
+const TOKENS = ['not_authenticated', 'not_staff', 'invalid_input']
+const STALE = ['sitting_closed', 'sitting_day_ended', 'sitting_not_open']
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -68,24 +62,31 @@ describe('admitEntry', () => {
     expect(mockRevalidatePath).not.toHaveBeenCalled()
   })
 
-  it('maps entry_has_attempt to the reload message, logs, no revalidate', async () => {
+  it.each(STALE)('maps token %s via SITTING_RPC_ERRORS, logs, revalidates', async (token) => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: token } })
+    expect(await admitEntry(VALID)).toEqual({ success: false, error: SITTING_RPC_ERRORS[token] })
+    expect(console.error).toHaveBeenCalled()
+    expect(mockRevalidatePath).toHaveBeenCalledWith(`/app/invigilation/${SID}`)
+  })
+
+  it('maps entry_has_attempt to the reload message, logs, revalidates', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'entry_has_attempt' } })
     expect(await admitEntry(VALID)).toEqual({
       success: false,
       error: 'This candidate has already started. Reload the page.',
     })
     expect(console.error).toHaveBeenCalled()
-    expect(mockRevalidatePath).not.toHaveBeenCalled()
+    expect(mockRevalidatePath).toHaveBeenCalledWith(`/app/invigilation/${SID}`)
   })
 
-  it('maps sitting_not_found to the reload message, logs, no revalidate', async () => {
+  it('maps sitting_not_found to the reload message, logs, revalidates', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'sitting_not_found' } })
     expect(await admitEntry(VALID)).toEqual({
       success: false,
       error: 'This candidate or sitting is no longer available to you. Reload the page.',
     })
     expect(console.error).toHaveBeenCalled()
-    expect(mockRevalidatePath).not.toHaveBeenCalled()
+    expect(mockRevalidatePath).toHaveBeenCalledWith(`/app/invigilation/${SID}`)
   })
 
   it('returns the fallback for an unknown error and never the raw message', async () => {

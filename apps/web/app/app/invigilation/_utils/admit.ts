@@ -11,6 +11,8 @@ const ADMITTABLE_STATUSES: ReadonlySet<EntryStatus> = new Set([
   'ready',
   'expired',
   'voided',
+  'voided_attempt',
+  'discarded',
 ])
 
 export function canAdmit(

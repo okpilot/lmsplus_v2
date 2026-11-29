@@ -14,7 +14,7 @@ describe('canAdmit', () => {
     expect(canAdmit(gate(), 'open')).toBe(true)
   })
 
-  it.each(['no_code', 'ready', 'expired', 'voided'] as const)(
+  it.each(['no_code', 'ready', 'expired', 'voided', 'voided_attempt', 'discarded'] as const)(
     'is true for an unadmitted %s row when open',
     (status) => {
       expect(canAdmit(gate({ status }), 'open')).toBe(true)
@@ -29,12 +29,9 @@ describe('canAdmit', () => {
     expect(canAdmit(gate({ admittedAt: '2026-11-20T09:30:00Z' }), 'open')).toBe(false)
   })
 
-  it.each(['running', 'finished', 'voided_attempt', 'discarded', 'absent'] as const)(
-    'is false for status %s',
-    (status) => {
-      expect(canAdmit(gate({ status }), 'open')).toBe(false)
-    },
-  )
+  it.each(['running', 'finished', 'absent'] as const)('is false for status %s', (status) => {
+    expect(canAdmit(gate({ status }), 'open')).toBe(false)
+  })
 })
 
 describe('admitLabel', () => {

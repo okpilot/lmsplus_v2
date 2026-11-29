@@ -244,24 +244,25 @@ test.describe('Red Team: admit_sitting_entry scope (OD, OE, OF, OG)', () => {
 
   test('OF: an invigilator moved to another org cannot admit', async () => {
     const { sid, eid } = await openSitting(insEId)
-    const { data: moved, error: mvErr } = await admin
-      .from('users')
-      .update({ organization_id: crossOrgId })
-      .eq('id', insEId)
-      .select('id')
-    if (mvErr || !moved?.length) throw new Error(`move E: ${mvErr?.message ?? '0 rows'}`)
+    const restore = () => admin.from('users').update({ organization_id: orgId }).eq('id', insEId)
+    try {
+      const { data: moved, error: mvErr } = await admin
+        .from('users')
+        .update({ organization_id: crossOrgId })
+        .eq('id', insEId)
+        .select('id')
+      if (mvErr || !moved?.length) throw new Error(`move E: ${mvErr?.message ?? '0 rows'}`)
 
-    expect(await entryState(admin, eid)).toEqual(UNADMITTED)
-    expect((await admit(insE, eid)).error, 'E moved').toMatch(/sitting_not_found/)
-    expect(await entryState(admin, eid), 'after moved E').toEqual(UNADMITTED)
-    expect(await admittedAudit(admin, sid)).toEqual([])
+      expect(await entryState(admin, eid)).toEqual(UNADMITTED)
+      expect((await admit(insE, eid)).error, 'E moved').toMatch(/sitting_not_found/)
+      expect(await entryState(admin, eid), 'after moved E').toEqual(UNADMITTED)
+      expect(await admittedAudit(admin, sid)).toEqual([])
+    } finally {
+      const { error: rsErr } = await restore()
+      expect(rsErr).toBeNull()
+    }
 
     // CONTROL: restored to the sitting's org, E admits it.
-    const { error: rsErr } = await admin
-      .from('users')
-      .update({ organization_id: orgId })
-      .eq('id', insEId)
-    expect(rsErr).toBeNull()
     expect((await admit(insE, eid)).error, 'E restored').toBeNull()
     expect(await entryState(admin, eid)).toMatchObject({ admitted_by: insEId })
   })
