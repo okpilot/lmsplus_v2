@@ -48,14 +48,19 @@ describe('useAdmitError', () => {
     expect(result.current[0]).toBeNull()
   })
 
-  it('drops when the entry is gone, admitted, or the sitting is not open', () => {
+  const NOPE = { entryId: 'e-1', text: 'Bea (MET): Nope' }
+  const transitions: ReadonlyArray<[string, { rows: RosterRow[]; admit: AdmitContext | null }]> = [
+    ['admitted', { rows: [row({ admittedAt: '2026-11-20T09:30:00Z' })], admit: OPEN }],
+    ['closed sitting', { rows: [row()], admit: { ...OPEN, status: 'closed' } }],
+    ['missing row', { rows: [], admit: OPEN }],
+    ['not admittable', { rows: [row({ status: 'running' })], admit: OPEN }],
+  ]
+
+  it.each(transitions)('drops a reported error on %s and stays dropped', (_name, next) => {
     const { result, rerender } = setup([row()])
     act(() => result.current[1]('e-1', 'Nope'))
-    rerender({ rows: [row({ admittedAt: '2026-11-20T09:30:00Z' })], admit: OPEN })
-    expect(result.current[0]).toBeNull()
-    rerender({ rows: [row()], admit: { ...OPEN, status: 'closed' } })
-    expect(result.current[0]).toBeNull()
-    rerender({ rows: [], admit: OPEN })
+    expect(result.current[0]).toEqual(NOPE)
+    rerender(next)
     expect(result.current[0]).toBeNull()
     rerender({ rows: [row()], admit: OPEN })
     expect(result.current[0]).toBeNull()

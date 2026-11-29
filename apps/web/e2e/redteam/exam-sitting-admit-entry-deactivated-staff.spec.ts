@@ -116,11 +116,13 @@ test.describe('Red Team: admit_sitting_entry deactivated or demoted invigilator 
     const admit = async () =>
       (await insF.rpc('admit_sitting_entry', { p_entry_id: eid })).error?.message ?? null
 
+    expect(await entryState(admin, eid), 'before deactivated F').toEqual(UNADMITTED)
     await setF({ deleted_at: new Date().toISOString() })
     expect(await admit(), 'deactivated F').toMatch(/not_staff/)
     expect(await entryState(admin, eid), 'after deactivated F').toEqual(UNADMITTED)
 
     await setF({ deleted_at: null, role: 'student' })
+    expect(await entryState(admin, eid), 'before demoted F').toEqual(UNADMITTED)
     expect(await admit(), 'demoted F').toMatch(/not_staff/)
     expect(await entryState(admin, eid), 'after demoted F').toEqual(UNADMITTED)
     expect(await admittedActors(admin, sid)).toEqual([])
