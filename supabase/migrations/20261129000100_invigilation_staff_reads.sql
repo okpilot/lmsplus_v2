@@ -148,10 +148,15 @@ DECLARE
 BEGIN
   SELECT * INTO v_g FROM private.sitting_staff_guard();
   PERFORM private.sitting_invigilator_check(v_g.org_id, p_sitting_id, v_g.staff_id, v_g.staff_role);
-  PERFORM private.close_expired_sittings(v_g.org_id);
   IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
                 AND s.status IN ('scheduled', 'open') AND private.sitting_day_ended(s.scheduled_at)) THEN
     PERFORM 1 FROM private.close_exam_sitting_core(p_sitting_id, NULL, NULL, true);
+  END IF;
+  -- target first, then the others with SKIP LOCKED: the only blocking lock is the target's.
+  PERFORM private.close_expired_sittings(v_g.org_id);
+  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
+                AND s.status IN ('scheduled', 'open')) THEN
+    PERFORM private.prune_passed_entries(v_g.org_id, p_sitting_id, v_g.staff_id, v_g.staff_role);
   END IF;
   RETURN QUERY
   SELECT s.id, s.scheduled_at, s.mode, x.eff_status, COALESCE(iu.full_name, 'Unknown'),
@@ -195,10 +200,15 @@ BEGIN
     RAISE EXCEPTION 'invalid_input';
   END IF;
   PERFORM private.sitting_invigilator_check(v_g.org_id, p_sitting_id, v_g.staff_id, v_g.staff_role);
-  PERFORM private.close_expired_sittings(v_g.org_id);
   IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
                 AND s.status IN ('scheduled', 'open') AND private.sitting_day_ended(s.scheduled_at)) THEN
     PERFORM 1 FROM private.close_exam_sitting_core(p_sitting_id, NULL, NULL, true);
+  END IF;
+  -- target first, then the others with SKIP LOCKED: the only blocking lock is the target's.
+  PERFORM private.close_expired_sittings(v_g.org_id);
+  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
+                AND s.status IN ('scheduled', 'open')) THEN
+    PERFORM private.prune_passed_entries(v_g.org_id, p_sitting_id, v_g.staff_id, v_g.staff_role);
   END IF;
   SELECT CASE WHEN s.status = 'scheduled' AND private.sitting_day_ended(s.scheduled_at) THEN 'cancelled'
               WHEN s.status = 'open' AND private.sitting_day_ended(s.scheduled_at) THEN 'closed'

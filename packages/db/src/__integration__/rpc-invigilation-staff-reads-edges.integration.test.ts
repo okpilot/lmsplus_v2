@@ -297,4 +297,27 @@ describe('RPC: invigilation staff reads — edges', () => {
     const [g] = must<Row[]>(await get(s), 'get')
     expect(g?.unstarted_codes).toBe(1)
   })
+
+  it('E7: an open, not-day-ended sitting prunes an entry whose student passed elsewhere', async () => {
+    const s = await sitting(0)
+    const e1 = await entry(s, uid.s1)
+    const e2 = await entry(s, uid.s2)
+    await code(e1, uid.s1, {})
+    await code(e2, uid.s2, {})
+    const passed = await session(uid.s2, { limit: null, startedAgoMs: 3_600_000 })
+    must(
+      await admin
+        .from('quiz_sessions')
+        .update({ ended_at: iso(Date.now() - 1_800_000), passed: true, score_percentage: 90 })
+        .eq('id', passed)
+        .select('id'),
+      'pass',
+    )
+    const [g] = must<Row[]>(await get(s), 'get')
+    expect(g?.status).toBe('open')
+    expect(g?.entries).toBe(1)
+    expect(g?.unstarted_codes).toBe(1)
+    const rows = must<Row[]>(await roster(s), 'roster')
+    expect(rows.map((r) => r.entry_id)).toEqual([e1])
+  })
 })
