@@ -44,14 +44,16 @@ export function AvailableTab({ rows, onDialogOpenChange }: Readonly<Props>) {
           <AvailableRow key={row.id} row={row} onStart={setSelected} />
         ))}
       </CardList>
-      <CodeEntryModal
-        open={modalRendered}
-        onOpenChange={(next) => {
-          if (!next) setSelected(null)
-        }}
-        subjectName={selected?.subjectName ?? ''}
-        subjectShort={selected?.subjectShort ?? ''}
-      />
+      {modalRendered && selected && (
+        <CodeEntryModal
+          open
+          onOpenChange={(next) => {
+            if (!next) setSelected(null)
+          }}
+          subjectName={selected.subjectName}
+          subjectShort={selected.subjectShort}
+        />
+      )}
     </div>
   )
 }

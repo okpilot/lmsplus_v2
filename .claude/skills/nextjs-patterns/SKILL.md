@@ -23,7 +23,7 @@ export default async function DashboardPage() {
 
 ## Server Actions
 R3: mutations are Server Actions only.
-R5: NEVER create a Route Handler that mutates (exceptions: `apps/web/app/auth/**` handlers and webhooks, and `GET /api/internal-exam/entry-status` (docs/security.md § Route Handler reads item 1)).
+R5: NEVER create a Route Handler that mutates (exceptions: `apps/web/app/auth/**` handlers and webhooks, and `GET /api/internal-exam/entry-status` (only write: the `private.close_expired_sittings` call its RPC makes; docs/security.md § Route Handler reads item 1)).
 
 ```typescript
 'use server'

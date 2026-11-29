@@ -32,6 +32,7 @@ let openSittingId = ''
 let dayEndedSittingId = ''
 const entries: Record<string, string> = {}
 const codeValues: string[] = []
+const codeIds: Record<string, string> = {}
 
 async function callRoute(): Promise<Response> {
   const { GET } = await import('./route')
@@ -111,17 +112,22 @@ async function mkEntry(
   if (code !== null) {
     const value = `ES-${key}-${suffix}`
     codeValues.push(value)
-    const { error: ke } = await admin.from('internal_exam_codes').insert({
-      code: value,
-      organization_id: org,
-      issued_by: adminId,
-      sitting_entry_id: entryId,
-      student_id: p.id,
-      subject_id: subjectId,
-      expires_at: FUTURE,
-      ...code,
-    })
+    const { data: kd, error: ke } = await admin
+      .from('internal_exam_codes')
+      .insert({
+        code: value,
+        organization_id: org,
+        issued_by: adminId,
+        sitting_entry_id: entryId,
+        student_id: p.id,
+        subject_id: subjectId,
+        expires_at: FUTURE,
+        ...code,
+      })
+      .select('id')
+      .single()
     if (ke) throw new Error(`code: ${ke.message}`)
+    codeIds[key] = kd.id as string
   }
   return entryId
 }
@@ -211,6 +217,13 @@ describe('GET /api/internal-exam/entry-status (app-layer integration)', () => {
 
   afterAll(async () => {
     const errors: string[] = []
+    const step = async (label: string, fn: () => Promise<void>) => {
+      try {
+        await fn()
+      } catch (e) {
+        errors.push(`${label}: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
     for (const org of [orgId, otherOrgId].filter(Boolean)) {
       for (const t of [
         'internal_exam_codes',
@@ -219,31 +232,27 @@ describe('GET /api/internal-exam/entry-status (app-layer integration)', () => {
         'exam_sitting_candidates',
         'exam_sittings',
       ]) {
-        const { error } = await admin.from(t).delete().eq('organization_id', org)
-        if (error) errors.push(`${t}: ${error.message}`)
+        await step(t, async () => {
+          const { error } = await admin.from(t).delete().eq('organization_id', org)
+          if (error) throw new Error(error.message)
+        })
       }
     }
+    const memberIds = Object.entries(people)
+      .filter(([k]) => k !== 'cross')
+      .map(([, p]) => p.id)
+    await step('cleanup org', () =>
+      cleanupTestData({ admin, orgId, userIds: [adminId, ...memberIds] }),
+    )
+    await step('cleanup other org', () =>
+      cleanupTestData({
+        admin,
+        orgId: otherOrgId,
+        userIds: [otherAdminId, (people.cross as Person).id],
+      }),
+    )
     if (errors.length === 0) {
-      try {
-        await cleanupTestData({
-          admin,
-          orgId,
-          userIds: [
-            adminId,
-            ...Object.entries(people)
-              .filter(([k]) => k !== 'cross')
-              .map(([, p]) => p.id),
-          ],
-        })
-        await cleanupTestData({
-          admin,
-          orgId: otherOrgId,
-          userIds: [otherAdminId, (people.cross as Person).id],
-        })
-        await cleanupReferenceData({ admin, refs: [refs] })
-      } catch (e) {
-        errors.push(`cleanup: ${e instanceof Error ? e.message : String(e)}`)
-      }
+      await step('cleanup reference', () => cleanupReferenceData({ admin, refs: [refs] }))
     }
     if (errors.length > 0) throw new Error(`afterAll: ${errors.join('; ')}`)
   })
@@ -295,9 +304,10 @@ describe('GET /api/internal-exam/entry-status (app-layer integration)', () => {
 
   it('shows a cross-org student only their own org, never the other org rows', async () => {
     const cross = await rowsFor('cross')
-    expect(cross.rows).toHaveLength(1)
+    expect(cross.rows.map((r) => r.id)).toEqual([codeIds.cross])
     const a = await rowsFor('a')
-    expect(a.rows.map((r) => r.id)).not.toContain(cross.rows[0]?.id)
+    expect(a.rows.map((r) => r.id)).toContain(codeIds.a)
+    expect(a.rows.map((r) => r.id)).not.toContain(codeIds.cross)
   })
 
   it('closes a day-ended open sitting on the call and omits its row', async () => {

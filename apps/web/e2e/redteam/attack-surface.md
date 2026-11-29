@@ -1,6 +1,6 @@
 # Red Team — Attack Surface Map
 
-> Last updated: 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows)
+> Last updated: 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows; OL, OM, ON start admit gate rows)
 
 > `answer_matches`: EXECUTE revoked from PUBLIC, anon, authenticated; granted to service_role.
 

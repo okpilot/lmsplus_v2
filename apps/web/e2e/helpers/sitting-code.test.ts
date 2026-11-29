@@ -598,6 +598,7 @@ describe('seedSittingFor admission columns', () => {
     const rec = fakeAdminRec(SEED_QUEUES())
     await seedSittingFor(SEED_INPUT)
     const entry = rec.inserts.find((w) => w.table === 'exam_sitting_entries')?.payload
+    expect(entry).toBeDefined()
     for (const col of ADMIT_COLUMNS) expect(entry?.[col]).toBeTruthy()
     expect(entry?.id_checked_by).toBe('admin-1')
     expect(entry?.admitted_by).toBe('admin-1')

@@ -93,7 +93,7 @@ reviews:
     - path: "apps/web/app/**/route.ts"
       instructions: |
         Route Handler. Enforce (code-style.md §6 R2/R5, docs/security.md Route Handler reads) on GET handlers serving client-initiated reads. Not covered: apps/web/app/auth/** handlers, webhooks, apps/web/app/api/version/route.ts (public, returns no user data).
-        - GET only, no side effects except the idempotent `private.close_expired_sittings` call in `/api/internal-exam/entry-status` (docs/security.md Route Handler reads item 1). The only mutating exceptions are `apps/web/app/auth/**` handlers, webhooks and `GET /api/internal-exam/entry-status` (docs/security.md Route Handler reads item 1).
+        - GET only, no side effects except the `private.close_expired_sittings` call in `/api/internal-exam/entry-status` (docs/security.md Route Handler reads item 1). The only mutating exceptions are `apps/web/app/auth/**` handlers, webhooks and `GET /api/internal-exam/entry-status` (only write: the `private.close_expired_sittings` call its RPC makes; docs/security.md Route Handler reads item 1).
         - Lives outside the proxy.ts matcher (e.g. apps/web/app/api/**). verifySessionUser() first, 401 JSON when unauthenticated; then the proxy.ts /app/* gates (__recovery_pending cookie, __consent_u cookie vs buildConsentCookieValue(userId)), 403 JSON; never delegated to proxy.ts.
         - Zod safeParse on query and path params, 400 on failure.
         - Same answer-stripping, active-user gate and tenant/soft-delete scope as the equivalent RPC.
