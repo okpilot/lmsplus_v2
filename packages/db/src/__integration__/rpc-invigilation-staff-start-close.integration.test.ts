@@ -505,4 +505,26 @@ describe('RPC: staff start and close exam sitting (#1778)', () => {
     expect(results.filter((r) => token(r) === 'sitting_not_scheduled')).toHaveLength(1)
     expect(await w.audits('exam_sitting.started', id)).toHaveLength(1)
   })
+
+  it('AC15: an invigilator moved to another org gets sitting_not_found on start and close and nothing changes', async () => {
+    const sched = await w.sitting({ invigilator: w.u.i1 })
+    const open = await w.sitting({ invigilator: w.u.i1, state: 'open' })
+    await w.setUser(w.u.i1, { organization_id: w.orgB })
+    try {
+      const before = {
+        s: await w.sittingRow(sched),
+        o: await w.sittingRow(open),
+        as: await w.auditCount(sched),
+        ao: await w.auditCount(open),
+      }
+      expect(token(await start(w.c.i1, sched))).toBe('sitting_not_found')
+      expect(token(await close(w.c.i1, open))).toBe('sitting_not_found')
+      expect(await w.sittingRow(sched)).toEqual(before.s)
+      expect(await w.sittingRow(open)).toEqual(before.o)
+      expect(await w.auditCount(sched)).toBe(before.as)
+      expect(await w.auditCount(open)).toBe(before.ao)
+    } finally {
+      await w.setUser(w.u.i1, { organization_id: w.orgA })
+    }
+  })
 })
