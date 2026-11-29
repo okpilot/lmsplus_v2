@@ -1,7 +1,7 @@
 import Link from 'next/link'
-import { requireStaff } from '@/lib/auth/require-staff'
 import { SittingBody } from '../_components/sitting-body'
 import { backHref } from '../list-query'
+import { gateStaff } from '../staff-or-load-failure'
 import { loadSittingView } from './load-sitting-view'
 import { parseSittingId } from './parse-sitting-id'
 
@@ -11,7 +11,7 @@ type PageProps = {
 }
 
 export default async function SittingPage({ params, searchParams }: Readonly<PageProps>) {
-  await requireStaff()
+  await gateStaff()
   const sittingId = parseSittingId((await params).sittingId)
   const view = await loadSittingView(sittingId)
   return (
