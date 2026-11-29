@@ -24,7 +24,7 @@ import { DeclarationCheckbox } from './declaration-checkbox'
 
 export function focusCodeInput(inputRef: RefObject<HTMLInputElement | null>) {
   return (openType?: string): boolean => {
-    if (openType === 'touch') return false
+    if (openType === 'touch') return true
     inputRef.current?.focus({ preventScroll: true })
     return false
   }

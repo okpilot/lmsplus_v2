@@ -654,10 +654,10 @@ describe('focusCodeInput', () => {
     input.remove()
   })
 
-  it('returns false and leaves the input unfocused on touch', () => {
+  it('leaves the input unfocused and the popup default focus on touch', () => {
     const input = document.createElement('input')
     document.body.appendChild(input)
-    expect(focusCodeInput({ current: input })('touch')).toBe(false)
+    expect(focusCodeInput({ current: input })('touch')).toBe(true)
     expect(document.activeElement).not.toBe(input)
     input.remove()
   })

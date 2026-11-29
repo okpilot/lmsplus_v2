@@ -123,6 +123,41 @@ async function loadBriefings(
   return out
 }
 
+type AvailableRpcRow = {
+  id?: unknown
+  subject_id?: unknown
+  subject_name?: unknown
+  subject_short?: unknown
+  expires_at?: unknown
+  issued_at?: unknown
+  admitted?: unknown
+  sitting_id?: unknown
+  sitting_scheduled_at?: unknown
+  sitting_mode?: unknown
+  sitting_status?: unknown
+  permitted_materials?: unknown
+}
+
+function toAvailableRow(
+  row: AvailableRpcRow,
+  briefings: Map<string, ExamBriefing>,
+): AvailableInternalExam {
+  return {
+    id: asString(row.id),
+    subjectId: asString(row.subject_id),
+    subjectName: asString(row.subject_name) || 'Unknown subject',
+    subjectShort: asString(row.subject_short),
+    expiresAt: asString(row.expires_at),
+    issuedAt: asString(row.issued_at),
+    admitted: row.admitted === true,
+    sitting: mapSitting(row),
+    briefing:
+      asNullableString(row.sitting_id) === null
+        ? null
+        : (briefings.get(asString(row.subject_id)) ?? null),
+  }
+}
+
 /**
  * Returns the current student's unconsumed, unvoided, unexpired internal-exam codes via the
  * SECURITY DEFINER RPC list_my_active_internal_exam_codes. A sitting code is listed before its
@@ -151,23 +186,7 @@ export async function listAvailableInternalExams(): Promise<
     sittingRows.map((row) => asString(row.subject_id)),
   )
 
-  return {
-    success: true,
-    data: data.map((row) => ({
-      id: asString(row.id),
-      subjectId: asString(row.subject_id),
-      subjectName: asString(row.subject_name) || 'Unknown subject',
-      subjectShort: asString(row.subject_short),
-      expiresAt: asString(row.expires_at),
-      issuedAt: asString(row.issued_at),
-      admitted: row.admitted === true,
-      sitting: mapSitting(row),
-      briefing:
-        asNullableString(row.sitting_id) === null
-          ? null
-          : (briefings.get(asString(row.subject_id)) ?? null),
-    })),
-  }
+  return { success: true, data: data.map((row) => toAvailableRow(row, briefings)) }
 }
 
 /**
