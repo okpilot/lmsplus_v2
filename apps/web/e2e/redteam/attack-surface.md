@@ -1,6 +1,6 @@
 # Red Team — Attack Surface Map
 
-> Last updated: 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows)
+> Last updated: 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG admit rows)
 
 > `answer_matches`: EXECUTE revoked from PUBLIC, anon, authenticated; granted to service_role.
 
@@ -397,6 +397,10 @@
 | OA | start_exam_sitting-close_exam_sitting-non-invigilator-instructor-status-token-oracle | LOW | exam-sitting-invigilator-start-close-scope.spec.ts | BLOCKED |  | enumeration |
 | OB | start_exam_sitting-close_exam_sitting-reassigned-away-invigilator | MEDIUM | exam-sitting-invigilator-start-close-scope.spec.ts | BLOCKED |  | idor |
 | OC | start_exam_sitting-close_exam_sitting-invigilator-moved-to-foreign-org | MEDIUM | exam-sitting-invigilator-start-close-scope.spec.ts | BLOCKED |  | cross-tenant |
+| OD | admit_sitting_entry-non-invigilator-instructor-status-token-oracle | LOW | exam-sitting-admit-entry-scope.spec.ts | BLOCKED |  | enumeration |
+| OE | admit_sitting_entry-reassigned-away-invigilator | MEDIUM | exam-sitting-admit-entry-scope.spec.ts | BLOCKED |  | idor |
+| OF | admit_sitting_entry-invigilator-moved-to-foreign-org | MEDIUM | exam-sitting-admit-entry-scope.spec.ts | BLOCKED |  | cross-tenant |
+| OG | admit_sitting_entry-exam_sitting_entries-student-self-admit-direct-update-admitter-column-read | MEDIUM | exam-sitting-admit-entry-scope.spec.ts | BLOCKED |  | mass-assignment |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
