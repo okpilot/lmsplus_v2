@@ -8,6 +8,7 @@ import { SittingCounts } from '../_components/sitting-counts'
 import { backHref } from '../list-query'
 import { getRoster, getSitting } from '../queries'
 import { parseSittingId } from './parse-sitting-id'
+import { shouldPoll } from './should-poll'
 import { permittedMaterialsText, sittingDescription } from './sitting-header'
 
 type PageProps = {
@@ -37,7 +38,7 @@ export default async function SittingPage({ params, searchParams }: Readonly<Pag
         running={s.running}
         finished={s.finished}
       />
-      <LiveRefresh enabled={s.status !== 'closed' || s.running > 0} />
+      <LiveRefresh enabled={shouldPoll(s, Date.now())} />
       <RosterTable rows={roster.rows} totalCount={roster.totalCount} />
     </main>
   )

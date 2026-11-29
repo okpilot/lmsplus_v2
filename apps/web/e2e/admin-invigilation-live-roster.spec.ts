@@ -66,6 +66,28 @@ test.describe('Live roster', () => {
     await expect(page).toHaveURL(new RegExp(`/app/invigilation/${sittingId}$`))
   })
 
+  test('reload mid-flow keeps the roster and the live status of every entry', async ({ page }) => {
+    const { sittingId, people } = await seedRoster()
+    const runner = people.find((p) => p.name === 'E2E Roster Running')
+    await page.goto(`/app/invigilation/${sittingId}`)
+    await expect(page.locator('tbody tr')).toHaveCount(3)
+
+    const { error } = await getAdminClient()
+      .from('quiz_sessions')
+      .update({ ended_at: new Date().toISOString(), score_percentage: 90, passed: true })
+      .eq('student_id', runner?.userId ?? '')
+      .eq('mode', 'internal_exam')
+      .is('ended_at', null)
+    expect(error).toBeNull()
+
+    await page.reload()
+    await expect(page).toHaveURL(new RegExp(`/app/invigilation/${sittingId}$`))
+    const rows = page.locator('tbody tr')
+    await expect(rows).toHaveCount(3)
+    await expect(rows.filter({ hasText: 'E2E Roster Running' })).toContainText('Finished')
+    await expect(rows.filter({ hasText: 'E2E Roster NoCode' })).toContainText('No code')
+  })
+
   test('an instructor who is not the invigilator gets the not-found page', async ({ browser }) => {
     await ensureInstructorTestUser()
     const { sittingId } = await seedRoster()

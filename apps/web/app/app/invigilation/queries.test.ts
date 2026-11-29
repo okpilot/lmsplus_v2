@@ -324,6 +324,19 @@ describe('getRoster', () => {
     })
   })
 
+  it('maps score and passed to null unless the entry is finished', async () => {
+    mockRpc.mockResolvedValue({
+      data: [
+        { ...ROSTER_ROW, status: 'voided_attempt', score: 80, passed: true },
+        { ...ROSTER_ROW, entry_id: 'e-2', status: 'finished', score: 80, passed: true },
+      ],
+      error: null,
+    })
+    const r = await getRoster(SID)
+    expect(r.rows[0]).toMatchObject({ score: null, passed: null })
+    expect(r.rows[1]).toMatchObject({ score: 80, passed: true })
+  })
+
   it('returns no rows and totalCount 0 for an empty roster', async () => {
     mockRpc.mockResolvedValue({ data: [], error: null })
     expect(await getRoster(SID)).toEqual({ rows: [], totalCount: 0 })

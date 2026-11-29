@@ -127,14 +127,20 @@ describe('sitting shell page', () => {
   })
 
   it.each([
-    ['open', 3, true],
-    ['closed', 2, true],
-    ['closed', 0, false],
-  ])('LiveRefresh for %s with %i running has enabled=%s', async (status, running, enabled) => {
-    mockGetSitting.mockResolvedValue({ ...SITTING, status, running })
-    await renderPage(SID)
-    expect(mockLiveRefresh).toHaveBeenCalledWith({ enabled })
-  })
+    ['open', 3, '2026-11-20T09:30:00Z', true],
+    ['closed', 2, '2026-11-20T09:30:00Z', true],
+    ['closed', 0, '2026-11-20T09:30:00Z', false],
+    ['scheduled', 0, '2026-11-20T15:00:00Z', true],
+    ['scheduled', 0, '2026-11-21T09:30:00Z', false],
+  ])(
+    'LiveRefresh for %s with %i running at %s has enabled=%s',
+    async (status, running, scheduledAt, enabled) => {
+      vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-20T12:00:00Z'))
+      mockGetSitting.mockResolvedValue({ ...SITTING, status, running, scheduledAt })
+      await renderPage(SID)
+      expect(mockLiveRefresh).toHaveBeenCalledWith({ enabled })
+    },
+  )
 
   it('loads no roster for a non-uuid id', async () => {
     await expect(renderPage('not-a-uuid')).rejects.toThrow('NEXT_NOT_FOUND')

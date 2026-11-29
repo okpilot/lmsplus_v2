@@ -170,8 +170,8 @@ export async function getRoster(
       answeredCount: r.answered_count,
       timeLimitSeconds: r.time_limit_seconds,
       lastActivity: r.last_activity,
-      score: r.score,
-      passed: r.passed,
+      score: r.status === 'finished' ? r.score : null,
+      passed: r.status === 'finished' ? r.passed : null,
     })),
     totalCount: Number(list[0]?.total_count ?? 0),
   }

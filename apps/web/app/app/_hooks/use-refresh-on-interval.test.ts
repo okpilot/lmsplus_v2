@@ -58,6 +58,21 @@ describe('useRefreshOnInterval', () => {
     expect(mockRefresh).toHaveBeenCalledTimes(1)
   })
 
+  it('refreshes again on a tick after a completed refresh', () => {
+    const { rerender } = renderHook(() => useRefreshOnInterval(MS))
+    act(() => {
+      vi.advanceTimersByTime(MS)
+    })
+    transition.isPending = true
+    rerender()
+    transition.isPending = false
+    rerender()
+    act(() => {
+      vi.advanceTimersByTime(MS)
+    })
+    expect(mockRefresh).toHaveBeenCalledTimes(2)
+  })
+
   it('skips ticks while a refresh is in flight and resumes once it settles', () => {
     const { rerender } = renderHook(() => useRefreshOnInterval(MS))
     act(() => {
