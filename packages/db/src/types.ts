@@ -2207,6 +2207,26 @@ export type Database = {
           topic_id: string
         }[]
       }
+      get_invigilation_sitting: {
+        Args: { p_sitting_id: string }
+        Returns: {
+          candidates: number
+          closed_at: string
+          day_ended: boolean
+          entries: number
+          finished: number
+          invigilator_name: string
+          mode: string
+          not_due: boolean
+          permitted_materials: string
+          running: number
+          scheduled_at: string
+          sitting_id: string
+          started_at: string
+          status: string
+          unstarted_codes: number
+        }[]
+      }
       get_pending_removal_notices: {
         Args: { p_sitting_id: string }
         Returns: {
@@ -2472,6 +2492,26 @@ export type Database = {
           total_count: number
         }[]
       }
+      list_invigilation_roster: {
+        Args: { p_limit: number; p_offset: number; p_sitting_id: string }
+        Returns: {
+          answered_count: number
+          entry_id: string
+          full_name: string
+          last_activity: string
+          passed: boolean
+          score: number
+          session_id: string
+          started_at: string
+          status: string
+          subject_name: string
+          subject_short: string
+          time_limit_seconds: number
+          total_count: number
+          total_questions: number
+          user_id: string
+        }[]
+      }
       list_my_active_internal_exam_codes: {
         Args: never
         Returns: {
@@ -2503,6 +2543,22 @@ export type Database = {
           subject_short: string
           total_questions: number
           voided_at: string
+        }[]
+      }
+      list_my_invigilation_sittings: {
+        Args: { p_limit: number; p_offset: number; p_scope: string }
+        Returns: {
+          candidates: number
+          entries: number
+          finished: number
+          invigilator_name: string
+          mode: string
+          running: number
+          scheduled_at: string
+          sitting_id: string
+          status: string
+          total_count: number
+          unstarted_codes: number
         }[]
       }
       normalize_answer: { Args: { '': string }; Returns: string }

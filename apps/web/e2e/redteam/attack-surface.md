@@ -1,6 +1,6 @@
 # Red Team — Attack Surface Map
 
-> Last updated: 2026-11-28 (#1781: NX voided-attempt row)
+> Last updated: 2026-11-29 (#1778: NY, NZ invigilator stale-authority rows)
 
 > `answer_matches`: EXECUTE revoked from PUBLIC, anon, authenticated; granted to service_role.
 
@@ -392,6 +392,8 @@
 | NV | issue_sitting_exam_codes-parallel-double-issue-per-entry | MEDIUM | exam-sitting-issue-codes-race.spec.ts | BLOCKED |  | race |
 | NW | get_pending_removal_notices-get_exam_sitting_summary-student-moved-foreign-org-or-deactivated | MEDIUM | exam-sitting-pending-notices-foreign-student.spec.ts | BLOCKED |  | cross-tenant |
 | NX | void_internal_exam_code-voided-attempt-owner-finish-overdue-unvoid-answer-key | HIGH | void-attempt-student-post-void-tamper.spec.ts | BLOCKED |  | mass-assignment |
+| NY | get_invigilation_sitting-list_invigilation_roster-list_my_invigilation_sittings-reassigned-away-invigilator | MEDIUM | exam-sitting-invigilator-stale-authority.spec.ts | BLOCKED |  | idor |
+| NZ | get_invigilation_sitting-list_invigilation_roster-list_my_invigilation_sittings-invigilator-moved-to-foreign-org | MEDIUM | exam-sitting-invigilator-stale-authority.spec.ts | BLOCKED |  | cross-tenant |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
