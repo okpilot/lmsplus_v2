@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 export type ConfirmWhich = 'start' | 'close'
 type Result = { success: true } | { success: false; error: string }
@@ -8,21 +8,30 @@ export function useConfirmAction(call: (which: ConfirmWhich) => Promise<Result>)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
+  const epoch = useRef(0)
+
+  const open = (which: ConfirmWhich) => {
+    epoch.current += 1
+    setError(null)
+    setConfirm(which)
+  }
   const dismiss = () => {
+    epoch.current += 1
     setConfirm(null)
     setError(null)
   }
   const run = async (which: ConfirmWhich) => {
+    const token = epoch.current
     setPending(true)
     try {
       const result = await call(which)
       if (result.success) dismiss()
-      else setError(result.error)
+      else if (token === epoch.current) setError(result.error)
     } catch {
-      setError('Service error. Please try again.')
+      if (token === epoch.current) setError('Service error. Please try again.')
     } finally {
       setPending(false)
     }
   }
-  return { confirm, open: setConfirm, dismiss, error, pending, run }
+  return { confirm, open, dismiss, error, pending, run }
 }
