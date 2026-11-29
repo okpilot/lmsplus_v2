@@ -669,9 +669,11 @@ describe('seedSittingFor mode and return shape', () => {
     })
     const cfgSelect = rec.selects.find((x) => x.startsWith('exam_configs:'))
     expect(cfgSelect).toBeDefined()
-    for (const col of ['total_questions', 'time_limit_seconds', 'pass_mark']) {
-      expect(cfgSelect).toContain(col)
-    }
+    const cols = (cfgSelect ?? '')
+      .slice('exam_configs:'.length)
+      .split(',')
+      .map((c) => c.trim())
+    expect(cols).toEqual(['id', 'total_questions', 'time_limit_seconds', 'pass_mark'])
     expect(res).toHaveProperty('examConfig')
     expect(JSON.stringify((res as { examConfig: unknown }).examConfig)).toEqual(
       expect.stringContaining('3600'),
