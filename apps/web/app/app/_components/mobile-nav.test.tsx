@@ -91,6 +91,24 @@ describe('MobileNav', () => {
     expect(screen.queryByText('Syllabus')).not.toBeInTheDocument()
   })
 
+  it('shows an instructor only Exam invigilation and Settings tabs', () => {
+    stubWideTabBar()
+    renderMobileNav(fulfilled({ displayName: 'Test', userRole: 'instructor' }))
+    act(() => observerCallback?.([{ contentRect: { width: 1000 } }]))
+    expect(screen.getByText('Exam invigilation')).toBeInTheDocument()
+    expect(screen.getByText('Settings')).toBeInTheDocument()
+    for (const label of ['Dashboard', 'Quiz', 'Reports', 'Syllabus']) {
+      expect(screen.queryByText(label)).not.toBeInTheDocument()
+    }
+  })
+
+  it('shows students no Exam invigilation tab', () => {
+    stubWideTabBar()
+    renderMobileNav()
+    act(() => observerCallback?.([{ contentRect: { width: 1000 } }]))
+    expect(screen.queryByText('Exam invigilation')).not.toBeInTheDocument()
+  })
+
   it('closes the sheet on a route change while the role is resolving', async () => {
     stubWideTabBar()
     let resolve: (u: ShellUser) => void = () => {}

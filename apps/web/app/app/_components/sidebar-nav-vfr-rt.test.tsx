@@ -46,9 +46,17 @@ describe('SidebarNav VFR RT gating', () => {
     expect(within(nav).getByRole('link', { name: 'VFR RT' })).toBeInTheDocument()
   })
 
-  it.each(['admin', 'instructor'])('shows VFR RT for %s', (userRole) => {
+  it('shows VFR RT for admin', () => {
+    const userRole = 'admin'
     const nav = renderNav(fulfilled({ displayName: 'A', userRole, courseCodes: null }))
     expect(within(nav).getByRole('link', { name: 'VFR RT' })).toBeInTheDocument()
+  })
+
+  it('hides VFR RT for instructor', () => {
+    const nav = renderNav(
+      fulfilled({ displayName: 'A', userRole: 'instructor', courseCodes: null }),
+    )
+    expect(within(nav).queryByRole('link', { name: 'VFR RT' })).not.toBeInTheDocument()
   })
 
   it('hides VFR RT while the user is pending but renders other items', () => {

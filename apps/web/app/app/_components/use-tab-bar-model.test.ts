@@ -29,4 +29,37 @@ describe('useTabBarModel', () => {
     expect(result.current.hidden.map((i) => i.href)).toContain('/app/settings')
     expect(result.current.moreActive).toBe(true)
   })
+
+  it('gives an instructor only Exam invigilation and Settings', () => {
+    const { result } = renderHook(() =>
+      useTabBarModel('/app/invigilation', { userRole: 'instructor' }, 20),
+    )
+    expect(result.current.visible.map((i) => i.label)).toEqual(['Exam invigilation', 'Settings'])
+    expect(result.current.hidden).toEqual([])
+  })
+
+  it('adds Exam invigilation between the base items and the admin items for admins', () => {
+    const { result } = renderHook(() => useTabBarModel('/app/dashboard', { userRole: 'admin' }, 30))
+    const labels = result.current.visible.map((i) => i.label)
+    expect(labels).toContain('Settings')
+    expect(labels).toContain('Syllabus')
+    expect(labels.indexOf('Exam invigilation')).toBeGreaterThan(labels.indexOf('Settings'))
+    expect(labels.indexOf('Exam invigilation')).toBeLessThan(labels.indexOf('Syllabus'))
+  })
+
+  it('hides Exam invigilation from students', () => {
+    const { result } = renderHook(() =>
+      useTabBarModel('/app/dashboard', { userRole: 'student' }, 30),
+    )
+    const labels = result.current.visible.map((i) => i.label)
+    expect(labels).toContain('Settings')
+    expect(labels).not.toContain('Exam invigilation')
+  })
+
+  it('resolves the active tab on a sitting sub-path', () => {
+    const { result } = renderHook(() =>
+      useTabBarModel('/app/invigilation/abc', { userRole: 'instructor' }, 20),
+    )
+    expect(result.current.activeHref).toBe('/app/invigilation')
+  })
 })

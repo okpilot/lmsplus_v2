@@ -5,6 +5,7 @@ import { Suspense } from 'react'
 import { Eyebrow } from '@/components/ui/heading'
 import {
   ADMIN_NAV_ITEMS,
+  INVIGILATOR_NAV_ITEMS,
   isActivePath,
   type NavItem,
   SIDEBAR_GROUPS,
@@ -55,6 +56,24 @@ function AdminNavGroup({ pathname }: Readonly<{ pathname: string }>) {
   return <NavGroup label="Admin" items={ADMIN_NAV_ITEMS} pathname={pathname} />
 }
 
+function LearnGroups({ pathname }: Readonly<{ pathname: string }>) {
+  return SIDEBAR_GROUPS.map((group) => (
+    <NavGroup key={group.label} {...group} pathname={pathname} />
+  ))
+}
+
+/** Instructors see no student groups. Fallback shows them so students and admins get no flash. */
+function StudentGroups({ pathname }: Readonly<{ pathname: string }>) {
+  if (useUser().userRole === 'instructor') return null
+  return <LearnGroups pathname={pathname} />
+}
+
+function InvigilationNavGroup({ pathname }: Readonly<{ pathname: string }>) {
+  const { userRole } = useUser()
+  if (userRole !== 'admin' && userRole !== 'instructor') return null
+  return <NavGroup label="Invigilation" items={INVIGILATOR_NAV_ITEMS} pathname={pathname} />
+}
+
 export function SidebarNav() {
   const pathname = usePathname()
 
@@ -67,9 +86,12 @@ export function SidebarNav() {
         aria-label="Main navigation"
         className="flex min-h-0 flex-1 flex-col gap-nav-gap overflow-y-auto"
       >
-        {SIDEBAR_GROUPS.map((group) => (
-          <NavGroup key={group.label} {...group} pathname={pathname} />
-        ))}
+        <Suspense fallback={<LearnGroups pathname={pathname} />}>
+          <StudentGroups pathname={pathname} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <InvigilationNavGroup pathname={pathname} />
+        </Suspense>
         <Suspense fallback={null}>
           <AdminNavGroup pathname={pathname} />
         </Suspense>

@@ -17,6 +17,8 @@ export type SeedEntryState = 'live' | 'no_code' | 'expired' | 'voided' | 'finish
 
 export type SeedInput = {
   status?: 'scheduled' | 'open' | 'closed'
+  /** Invigilator of the sitting; defaults to the e2e admin. */
+  invigilatorId?: string
   /**
    * `enrolled`: enrol a person without exams in the course of the first configured subject (so they can sit it).
    * A `finished_passed` entry needs an enabled exam config for its subject: a person's i-th entry takes the i-th subject, configured subjects first.
@@ -310,7 +312,7 @@ export async function seedSitting(input: SeedInput): Promise<SeedResult> {
     .insert({
       organization_id: orgId,
       mode: 'remote',
-      invigilator_id: adminId,
+      invigilator_id: input.invigilatorId ?? adminId,
       created_by: adminId,
       scheduled_at: now,
       permitted_materials: makeSittingSeedMaterials(),
