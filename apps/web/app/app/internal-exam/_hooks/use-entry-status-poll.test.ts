@@ -222,6 +222,15 @@ describe('useEntryStatusPoll', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it('stays disabled for a sitting row whose status is null', async () => {
+    const r = row(ID_A, { status: 'open', admitted: false })
+    const rows = [{ ...r, sitting: { ...r.sitting, status: null } }] as AvailableInternalExam[]
+    renderHook(() => useEntryStatusPoll(rows))
+    await tick(MS * 3)
+    expect(mockFetch).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('enables when a row flips back to not startable via new props', async () => {
     const { rerender } = renderHook(({ rows }) => useEntryStatusPoll(rows), {
       initialProps: { rows: [row(ID_B, { status: 'open', admitted: true })] },
@@ -281,11 +290,6 @@ describe('useEntryStatusPoll', () => {
   })
 
   it('aborts a hung request after the poll interval and polls again on the next tick', async () => {
-    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
-      const c = new AbortController()
-      setTimeout(() => c.abort(), ms)
-      return c.signal
-    })
     mockFetch.mockImplementation(
       (_url: string, init: RequestInit) =>
         new Promise((_res, rej) => {

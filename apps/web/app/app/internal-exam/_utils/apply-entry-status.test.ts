@@ -57,6 +57,12 @@ describe('applyEntryStatus', () => {
     expect(out).toEqual([legacy('l')])
   })
 
+  it('keeps a sitting row with null status unchanged when absent from live', () => {
+    const base = sittingRow('n')
+    const row = { ...base, sitting: { ...base.sitting, status: null } } as AvailableInternalExam
+    expect(applyEntryStatus([row], new Map())).toEqual([row])
+  })
+
   it('never adds ids that are not in the props', () => {
     const out = applyEntryStatus(
       [sittingRow('a')],

@@ -18,6 +18,7 @@ type Live = { rows: AvailableInternalExam[]; map: Map<string, LiveEntryStatus> }
 
 function rowNeedsPolling(r: AvailableInternalExam): boolean {
   if (r.sitting === null) return false
+  if (r.sitting.status === null) return false
   if (r.sitting.status === 'open') return !r.admitted
   return true
 }
@@ -30,7 +31,7 @@ type PollResult = { kind: 'unauthorized' } | { kind: 'ok'; map: Map<string, Live
 
 async function fetchEntryStatus(signal: AbortSignal): Promise<PollResult | null> {
   const res = await fetch(ENTRY_STATUS_URL, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(ENTRY_STATUS_POLL_MS)]),
+    signal,
     cache: 'no-store',
     credentials: 'same-origin',
   })
@@ -55,6 +56,8 @@ export function useEntryStatusPoll(rows: AvailableInternalExam[]): AvailableInte
     inFlight.current = true
     const controller = new AbortController()
     controllerRef.current = controller
+    const timeout = setTimeout(() => controller.abort(), ENTRY_STATUS_POLL_MS)
+    controller.signal.addEventListener('abort', () => clearTimeout(timeout), { once: true })
     try {
       const result = await fetchEntryStatus(controller.signal)
       if (result?.kind === 'unauthorized') {
@@ -68,6 +71,7 @@ export function useEntryStatusPoll(rows: AvailableInternalExam[]): AvailableInte
     } catch {
       // Network and abort errors: the next tick retries.
     } finally {
+      clearTimeout(timeout)
       if (controllerRef.current === controller) inFlight.current = false
     }
   })
