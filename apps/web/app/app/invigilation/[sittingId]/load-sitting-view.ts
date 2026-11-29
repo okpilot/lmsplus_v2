@@ -6,7 +6,7 @@ type Roster = Awaited<ReturnType<typeof getRoster>>
 
 export type SittingView =
   | { degraded: false; sitting: SittingDetail; roster: Roster; poll: boolean }
-  | { degraded: true; sitting: SittingDetail | null; roster: Roster | null; poll: true }
+  | { degraded: true; sitting: SittingDetail | null; roster: Roster | null; poll: boolean }
 
 export async function loadSittingView(id: string): Promise<SittingView> {
   const [s, r] = await Promise.allSettled([getSitting(id), getRoster(id)])
@@ -25,6 +25,6 @@ export async function loadSittingView(id: string): Promise<SittingView> {
     degraded: true,
     sitting: s.status === 'fulfilled' ? s.value : null,
     roster: r.status === 'fulfilled' ? r.value : null,
-    poll: true,
+    poll: s.status === 'fulfilled' ? shouldPoll(s.value, Date.now()) : true,
   }
 }

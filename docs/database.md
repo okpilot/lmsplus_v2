@@ -530,7 +530,7 @@ CREATE INDEX idx_exam_sitting_entries_org_subject ON exam_sitting_entries(organi
 
 **GRANTs to `authenticated`:** `SELECT (id, organization_id, sitting_id, user_id, subject_id, added_at, deleted_at)` only; unchanged by the four ID-check/admission columns (no SELECT grant; read via `list_invigilation_roster` and `list_my_active_internal_exam_codes.admitted`).
 
-**GDPR export:** key `exam_sitting_entries` (`fetchExamSittingEntries`): `id, sitting_id, subject_id, added_at, deleted_at`; carries no sitting date/mode, join on `sitting_id` to `exam_sitting_candidacies`; self-export returns live rows only (own-row policies filter `deleted_at IS NULL`); admin export also returns removed rows.
+**GDPR export:** key `exam_sitting_entries` (`fetchExamSittingEntries`): `id, sitting_id, subject_id, added_at, deleted_at`; carries no sitting date/mode, join on `sitting_id` to `exam_sitting_candidacies`; self-export returns live rows only (own-row policies filter `deleted_at IS NULL`); admin export also returns removed rows; `id_checked_*`/`admitted_*` not exported (no `authenticated` SELECT grant).
 
 ### quiz_sessions
 
