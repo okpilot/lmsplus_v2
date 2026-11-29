@@ -454,6 +454,7 @@ describe('RPC: start_internal_exam_session admit gate (#1778 3.9)', () => {
     expect(msg(await start(s, w.code, 'remote-v1'))).toBe('ok')
     const rows = await sessionsOf(s.id)
     const o = rows.find((r) => r.id === old.id)
+    expect(o).toBeDefined()
     expect(o?.ended_at).not.toBeNull()
   })
 

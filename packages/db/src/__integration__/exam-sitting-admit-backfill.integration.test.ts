@@ -48,11 +48,12 @@ describe('admit backfill (#1778 3.9)', () => {
     state: 'open' | 'scheduled' | 'closed'
     deleted?: boolean
     scheduledAt?: string
+    mode?: 'remote' | 'in_person'
   }) {
     const row: Record<string, unknown> = {
       organization_id: orgId,
       scheduled_at: o.scheduledAt ?? new Date().toISOString(),
-      mode: 'remote',
+      mode: o.mode ?? 'remote',
       invigilator_id: adminId,
       created_by: adminId,
     }
@@ -84,7 +85,14 @@ describe('admit backfill (#1778 3.9)', () => {
     userIds.push(id)
     return id
   }
-  type CodeState = 'live' | 'consumed' | 'consumed_voided' | 'voided' | 'deleted' | 'none'
+  type CodeState =
+    | 'live'
+    | 'consumed'
+    | 'consumed_voided'
+    | 'voided'
+    | 'deleted'
+    | 'consumed_deleted'
+    | 'none'
   async function entry(o: {
     sid: string
     code?: CodeState
@@ -140,7 +148,7 @@ describe('admit backfill (#1778 3.9)', () => {
           .single(),
         'code',
       )
-      if (state === 'consumed' || state === 'consumed_voided') {
+      if (state === 'consumed' || state === 'consumed_voided' || state === 'consumed_deleted') {
         const ended = new Date().toISOString()
         const sess = must<{ id: string }>(
           await admin
@@ -154,12 +162,13 @@ describe('admit backfill (#1778 3.9)', () => {
               total_questions: 0,
               started_at: ended,
               ...(state === 'consumed_voided' ? { ended_at: ended, voided_at: ended } : {}),
+              ...(state === 'consumed_deleted' ? { deleted_at: ended } : {}),
             })
             .select('id')
             .single(),
           'session',
         )
-        must(
+        const consumed = must<Array<{ id: string }>>(
           (await admin
             .from('internal_exam_codes')
             .update({ consumed_at: new Date().toISOString(), consumed_session_id: sess.id })
@@ -167,6 +176,8 @@ describe('admit backfill (#1778 3.9)', () => {
             .select('id')) as Res,
           'consume',
         )
+        expect(consumed).toHaveLength(1)
+        expect(consumed[0]?.id).toBe(code.id)
       }
     }
     return eid
@@ -196,6 +207,7 @@ describe('admit backfill (#1778 3.9)', () => {
       password: PW,
       role: 'admin',
     })
+    userIds.push(adminId)
     otherAdminId = await createTestUser({
       admin,
       orgId,
@@ -203,7 +215,7 @@ describe('admit backfill (#1778 3.9)', () => {
       password: PW,
       role: 'admin',
     })
-    userIds.push(adminId, otherAdminId)
+    userIds.push(otherAdminId)
     refs = await seedReferenceData({
       admin,
       subjectCode: `BFA${suffix}`,
@@ -249,6 +261,7 @@ describe('admit backfill (#1778 3.9)', () => {
     const live = await entry({ sid: open })
     const untouched = [
       await entry({ sid: open, code: 'consumed_voided' }),
+      await entry({ sid: open, code: 'consumed_deleted' }),
       await entry({ sid: open, code: 'voided' }),
       await entry({ sid: open, code: 'deleted' }),
       await entry({ sid: open, code: 'none' }),
@@ -278,6 +291,8 @@ describe('admit backfill (#1778 3.9)', () => {
     const a = await entry({ sid })
     const b = await entry({ sid, code: 'consumed' })
     const skipped = await entry({ sid, code: 'consumed_voided' })
+    const inPersonSid = await sitting({ state: 'open', mode: 'in_person' })
+    const inPerson = await entry({ sid: inPersonSid })
     const audit = async (eid: string) =>
       must<Array<{ actor_id: string; resource_id: string; metadata: Record<string, unknown> }>>(
         await admin
@@ -299,6 +314,9 @@ describe('admit backfill (#1778 3.9)', () => {
       expect(rows[0]?.metadata.remote).toBe(true)
     }
     expect(await audit(skipped)).toHaveLength(0)
+    const ip = await audit(inPerson)
+    expect(ip).toHaveLength(1)
+    expect(ip[0]?.metadata.remote).toBe(false)
   })
 
   it('AC19: an admitted entry is unchanged and a second run changes nothing', async () => {
