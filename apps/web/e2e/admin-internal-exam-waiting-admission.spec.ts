@@ -10,7 +10,7 @@ import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
 import { signInAsInstructor } from './helpers/instructor-sign-in'
 import { ensureInstructorTestUser } from './helpers/instructor-supabase'
 import { seedSittingFor } from './helpers/sitting-code'
-import { INTERNAL_EXAM_STUDENT_EMAIL } from './helpers/supabase'
+import { getAdminClient, INTERNAL_EXAM_STUDENT_EMAIL } from './helpers/supabase'
 import { skipNearUtcRollover } from './helpers/utc-rollover'
 
 const ADMIT = /ID checked — admit|ID and room checked — admit/
@@ -35,12 +35,19 @@ test.describe('waiting for admission', () => {
     browser,
   }) => {
     const { userId } = await ensureInstructorTestUser()
-    const { sittingId, studentName } = await seedSittingFor({
+    const { code, sittingId, studentName } = await seedSittingFor({
       studentEmail: INTERNAL_EXAM_STUDENT_EMAIL,
       subjectFragment: 'Meteorology',
       admitted: false,
       invigilatorId: userId,
     })
+    if (code === null) throw new Error('seed returned no code')
+    const codeRow = await getAdminClient()
+      .from('internal_exam_codes')
+      .select('id')
+      .eq('code', code)
+      .single()
+    if (codeRow.error) throw new Error(codeRow.error.message)
     const studentContext = await browser.newContext({
       storageState: 'e2e/.auth/internal-exam-student.json',
       viewport: { width: 1280, height: 900 },
@@ -50,7 +57,7 @@ test.describe('waiting for admission', () => {
       const page = await studentContext.newPage()
       await page.goto('/app/internal-exam')
       await expect(page).toHaveURL(/\/app\/internal-exam$/)
-      const row = page.getByTestId('available-list').getByRole('listitem').first()
+      const row = page.getByTestId(`available-row-${codeRow.data.id}`)
       await expect(row.getByText(WAITING)).toBeVisible()
       await expect(row.getByTestId('start-button')).toBeDisabled()
       await page.reload()

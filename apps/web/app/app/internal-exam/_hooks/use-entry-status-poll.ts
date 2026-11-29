@@ -20,24 +20,11 @@ type Live = { rows: AvailableInternalExam[]; map: Map<string, LiveEntryStatus> }
 
 function rowNeedsPolling(r: AvailableInternalExam): boolean {
   if (r.sitting === null) return false
-  if (r.sitting.status === null) return false
-  return true
+  return r.sitting.status === 'scheduled' || r.sitting.status === 'open'
 }
 
 function needsPolling(rows: AvailableInternalExam[]): boolean {
   return rows.some(rowNeedsPolling)
-}
-
-function utcDay(iso: string): string | null {
-  const ms = Date.parse(iso)
-  return Number.isNaN(ms) ? null : new Date(ms).toISOString().slice(0, 10)
-}
-
-function rowDue(r: AvailableInternalExam, now: Date): boolean {
-  if (!rowNeedsPolling(r) || r.sitting === null) return false
-  if (r.sitting.status === 'open') return true
-  const day = utcDay(r.sitting.scheduledAt)
-  return day !== null && day <= now.toISOString().slice(0, 10)
 }
 
 type PollResult =
@@ -92,14 +79,14 @@ async function runPoll(state: PollState, onOk: (map: Map<string, LiveEntryStatus
     recordResult(state, result)
     if (result?.kind === 'ok') onOk(result.map)
   } catch {
-    // Network and abort errors: the next tick retries.
+    state.unauthorized = 0
   } finally {
     clearTimeout(timeout)
     if (state.controller === controller) state.inFlight = false
   }
 }
 
-/** One 10 s poll of the student's own entry status while any sitting row is not startable. */
+/** One 10 s poll of the student's own entry status while any scheduled or open sitting row is listed. */
 export function useEntryStatusPoll(rows: AvailableInternalExam[]): AvailableInternalExam[] {
   const [live, setLive] = useState<Live | null>(null)
   const merged = live?.rows === rows ? applyEntryStatus(rows, live.map) : rows
@@ -113,7 +100,6 @@ export function useEntryStatusPoll(rows: AvailableInternalExam[]): AvailableInte
 
   const tick = useEffectEvent(async () => {
     if (document.hidden || state.inFlight) return
-    if (!merged.some((r) => rowDue(r, new Date()))) return
     await runPoll(state, (map) => setLive({ rows, map }))
   })
 

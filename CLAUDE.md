@@ -126,7 +126,7 @@ met, same commit. Verify redundancy, never infer from the resolved version:
 - **NEVER** use `any` — use `unknown` with narrowing
 - **NEVER** use `useEffect` for data fetching — use R1 or R2 (R4; hydration guards and external-system sync exempt)
 - **NEVER** create barrel `index.ts` files — import directly
-- **NEVER** create a Route Handler that mutates — Server Actions only (R5; exceptions: `apps/web/app/auth/**` handlers and webhooks)
+- **NEVER** create a Route Handler that mutates — Server Actions only (R5; exceptions: `apps/web/app/auth/**` handlers and webhooks, and `GET /api/internal-exam/entry-status` (docs/security.md § Route Handler reads item 1))
 - **NEVER** put business logic in React components — components render, logic elsewhere
 - **NEVER** create `__tests__/` folders — co-locate tests with source
 

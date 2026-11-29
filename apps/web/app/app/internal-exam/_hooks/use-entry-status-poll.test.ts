@@ -17,7 +17,6 @@ import { useEntryStatusPoll } from './use-entry-status-poll'
 
 const MS = 10_000
 const ID_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const ID_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const URL = '/api/internal-exam/entry-status'
 
 function row(
@@ -266,48 +265,31 @@ describe('useEntryStatusPoll', () => {
     expect(result.current).toEqual([])
   })
 
-  it('skips the fetch for a later-day scheduled row until that UTC day, then fetches', async () => {
-    vi.setSystemTime(new Date('2026-11-29T22:00:00Z'))
+  it('polls a scheduled row for a later day', async () => {
     const rows = [
-      row(ID_A, { status: 'scheduled', admitted: false, scheduledAt: '2026-11-30T09:00:00Z' }),
-    ]
-    renderHook(() => useEntryStatusPoll(rows))
-    await tick()
-    expect(mockFetch).not.toHaveBeenCalled()
-    vi.setSystemTime(new Date('2026-11-30T00:00:01Z'))
-    await tick()
-    expect(mockFetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('fetches for a scheduled row whose UTC day is yesterday', async () => {
-    vi.setSystemTime(new Date('2026-11-29T10:00:00Z'))
-    const rows = [
-      row(ID_A, { status: 'scheduled', admitted: false, scheduledAt: '2026-11-28T09:00:00Z' }),
+      row(ID_A, { status: 'scheduled', admitted: false, scheduledAt: '2099-01-01T09:00:00Z' }),
     ]
     renderHook(() => useEntryStatusPoll(rows))
     await tick()
     expect(mockFetch).toHaveBeenCalledTimes(1)
   })
 
-  it('treats an empty scheduledAt as not due and still fetches for a due row', async () => {
-    const rows = [
-      row(ID_A, { status: 'scheduled', admitted: false, scheduledAt: '' }),
-      row(ID_B, { status: 'scheduled', admitted: false }),
-    ]
+  it('does not reload on 401, network error, 401', async () => {
+    mockFetch
+      .mockResolvedValueOnce(respond(401, { error: 'unauthenticated' }))
+      .mockRejectedValueOnce(new TypeError('offline'))
+      .mockResolvedValue(respond(401, { error: 'unauthenticated' }))
+    const rows = PENDING()
     renderHook(() => useEntryStatusPoll(rows))
     await tick()
-    expect(mockFetch).toHaveBeenCalledTimes(1)
+    await tick()
+    await tick()
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+    expect(reload).not.toHaveBeenCalled()
   })
 
   it('fetches for an open row that is not admitted', async () => {
     renderHook(() => useEntryStatusPoll(PENDING()))
-    await tick()
-    expect(mockFetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('polls a scheduled row whose sitting is today (UTC)', async () => {
-    const rows = [row(ID_A, { status: 'scheduled', admitted: false })]
-    renderHook(() => useEntryStatusPoll(rows))
     await tick()
     expect(mockFetch).toHaveBeenCalledTimes(1)
   })
