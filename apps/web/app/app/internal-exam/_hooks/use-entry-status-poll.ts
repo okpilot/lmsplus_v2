@@ -8,7 +8,7 @@ const ENTRY_STATUS_URL = '/api/internal-exam/entry-status'
 
 const ResponseSchema = z.array(
   z.object({
-    id: z.string().uuid(),
+    id: z.string().min(1),
     admitted: z.boolean(),
     sittingStatus: z.enum(['scheduled', 'open']),
   }),
@@ -16,16 +16,10 @@ const ResponseSchema = z.array(
 
 type Live = { rows: AvailableInternalExam[]; map: Map<string, LiveEntryStatus> }
 
-function isUtcToday(iso: string): boolean {
-  const t = new Date(iso)
-  if (Number.isNaN(t.getTime())) return true
-  return t.toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10)
-}
-
 function rowNeedsPolling(r: AvailableInternalExam): boolean {
   if (r.sitting === null) return false
   if (r.sitting.status === 'open') return !r.admitted
-  return isUtcToday(r.sitting.scheduledAt)
+  return true
 }
 
 function needsPolling(rows: AvailableInternalExam[]): boolean {
@@ -74,7 +68,7 @@ export function useEntryStatusPoll(rows: AvailableInternalExam[]): AvailableInte
     } catch {
       // Network and abort errors: the next tick retries.
     } finally {
-      inFlight.current = false
+      if (controllerRef.current === controller) inFlight.current = false
     }
   })
 
@@ -84,7 +78,6 @@ export function useEntryStatusPoll(rows: AvailableInternalExam[]): AvailableInte
     return () => {
       clearInterval(id)
       controllerRef.current?.abort()
-      inFlight.current = false
     }
   }, [enabled])
 

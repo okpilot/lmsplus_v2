@@ -1,17 +1,13 @@
 import { createServerSupabaseClient } from '@repo/db/server'
 import { cookies } from 'next/headers'
-import { z } from 'zod'
+import {
+  asNullableString,
+  asSittingStatus,
+  asString,
+} from '@/app/app/internal-exam/_utils/coerce-row'
 import { guardRouteRequest, NO_STORE } from '@/lib/auth/guard-route-request'
-import { isSittingStatus } from '@/lib/utils/sitting-status'
 
 export const dynamic = 'force-dynamic'
-
-const RowSchema = z.object({
-  id: z.string().uuid(),
-  sitting_id: z.string().uuid().nullable(),
-  sitting_status: z.string().nullable(),
-  admitted: z.boolean(),
-})
 
 function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: NO_STORE })
@@ -20,19 +16,10 @@ function json(body: unknown, status = 200) {
 function toEntryStatuses(data: unknown) {
   const out: { id: string; admitted: boolean; sittingStatus: 'scheduled' | 'open' }[] = []
   for (const raw of Array.isArray(data) ? data : []) {
-    const parsed = RowSchema.safeParse(raw)
-    if (!parsed.success) {
-      console.error('[entry-status] malformed row')
-      continue
-    }
-    const { id, sitting_id, sitting_status, admitted } = parsed.data
-    if (sitting_id === null) continue
-    if (!isSittingStatus(sitting_status)) {
-      console.error('[entry-status] unknown sitting status')
-      continue
-    }
-    if (sitting_status !== 'scheduled' && sitting_status !== 'open') continue
-    out.push({ id, admitted, sittingStatus: sitting_status })
+    if (asNullableString(raw?.sitting_id) === null) continue
+    const status = asSittingStatus(raw.sitting_status)
+    if (status !== 'scheduled' && status !== 'open') continue
+    out.push({ id: asString(raw.id), admitted: raw.admitted === true, sittingStatus: status })
   }
   return out
 }

@@ -242,12 +242,12 @@ describe('useEntryStatusPoll', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1)
   })
 
-  it('does not poll a scheduled row whose sitting is on another UTC day', async () => {
+  it('polls a scheduled row regardless of date', async () => {
     const tomorrow = new Date(Date.now() + 36 * 3_600_000).toISOString()
     const rows = [row(ID_A, { status: 'scheduled', admitted: false, scheduledAt: tomorrow })]
     renderHook(() => useEntryStatusPoll(rows))
-    await tick(MS * 3)
-    expect(mockFetch).not.toHaveBeenCalled()
+    await tick()
+    expect(mockFetch).toHaveBeenCalledTimes(1)
   })
 
   it('polls a scheduled row whose sitting is today (UTC)', async () => {
@@ -255,5 +255,28 @@ describe('useEntryStatusPoll', () => {
     renderHook(() => useEntryStatusPoll(rows))
     await tick()
     expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the in-flight guard across enabled false then true until the stale request settles', async () => {
+    const settle: (() => void)[] = []
+    mockFetch.mockImplementation(
+      () =>
+        new Promise((_res, rej) => {
+          settle.push(() => rej(new DOMException('aborted', 'AbortError')))
+        }),
+    )
+    const { rerender } = renderHook(({ rows }) => useEntryStatusPoll(rows), {
+      initialProps: { rows: PENDING() },
+    })
+    await tick()
+    rerender({ rows: [row(ID_A, { status: 'open', admitted: true })] })
+    rerender({ rows: PENDING() })
+    await tick()
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      settle[0]?.()
+    })
+    await tick()
+    expect(mockFetch).toHaveBeenCalledTimes(2)
   })
 })

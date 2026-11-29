@@ -1,7 +1,8 @@
 import { createServerSupabaseClient } from '@repo/db/server'
 import { getSessionUser } from '@/lib/auth/get-session-user'
 import type { SittingMode } from '@/lib/utils/sitting-mode-label'
-import { isSittingStatus, type SittingStatus } from '@/lib/utils/sitting-status'
+import type { SittingStatus } from '@/lib/utils/sitting-status'
+import { asNullableString, asSittingStatus, asString } from './_utils/coerce-row'
 
 // SECURITY: code values are NEVER returned from this query. Admin distributes
 // codes out-of-band; student types via the redemption modal. Shape omits `code`.
@@ -37,23 +38,6 @@ export type InternalExamHistoryEntry = {
 }
 
 export type InternalExamQueryResult<T> = { success: boolean; data: T[] }
-
-// Generated RETURNS TABLE types mark every column non-null; NULL still arrives at runtime.
-function asString(v: unknown): string {
-  return typeof v === 'string' ? v : ''
-}
-
-function asNullableString(v: unknown): string | null {
-  if (v === null || v === undefined) return null
-  return typeof v === 'string' ? v : null
-}
-
-/** Null, not a guess: `cancelled` would tell the student a live sitting had been called off. */
-function asSittingStatus(v: unknown): SittingStatus | null {
-  if (isSittingStatus(v)) return v
-  console.error('[listAvailableInternalExams] unknown sitting status:', v)
-  return null
-}
 
 /** Null, not a guess: naming the wrong mode would send the student to the wrong place. */
 function asSittingMode(v: unknown): SittingMode | null {

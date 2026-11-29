@@ -147,6 +147,20 @@ describe('GET /api/internal-exam/entry-status', () => {
     expect(body.map((r) => r.id)).toEqual([ID_A])
   })
 
+  it('returns a row whose id is not an RFC-variant uuid', async () => {
+    const odd = '00000000-0000-0000-0000-000000000001'
+    m.rpc.mockResolvedValue({ data: [row({ id: odd })], error: null })
+    const body = (await (await GET(request())).json()) as { id: string }[]
+    expect(body.map((r) => r.id)).toEqual([odd])
+  })
+
+  it('maps an unknown status like the page query: logged and omitted', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    m.rpc.mockResolvedValue({ data: [row({ sitting_status: 'paused' })], error: null })
+    expect(await (await GET(request())).json()).toEqual([])
+    expect(spy).toHaveBeenCalled()
+  })
+
   it('returns 500 server_error, logs, and leaks no RPC message on a generic RPC error', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     m.rpc.mockResolvedValue({ data: null, error: { message: 'secret-db-detail' } })
