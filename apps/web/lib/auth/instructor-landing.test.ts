@@ -44,7 +44,10 @@ describe('redirectInstructorToInvigilation', () => {
     const error = { message: 'boom' }
     mockGetCallerProfile.mockResolvedValue({ data: null, error })
     await redirectInstructorToInvigilation()
-    expect(consoleError).toHaveBeenCalledWith('[instructor-landing] profile read failed:', error)
+    expect(consoleError).toHaveBeenCalledWith(
+      '[instructor-landing] profile read failed:',
+      error.message,
+    )
     expect(mockRedirect).not.toHaveBeenCalled()
   })
 })

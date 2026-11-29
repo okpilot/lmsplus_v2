@@ -7,7 +7,7 @@ export async function redirectInstructorToInvigilation(): Promise<void> {
   const user = await requireAuthUser()
   const { data: profile, error } = await getCallerProfile(user.id)
   if (error) {
-    console.error('[instructor-landing] profile read failed:', error)
+    console.error('[instructor-landing] profile read failed:', error.message)
     return
   }
   if (profile?.role === 'instructor') redirect('/app/invigilation')
