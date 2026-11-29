@@ -63,14 +63,14 @@ AS $$
                       JOIN public.quiz_sessions q ON q.id = k.consumed_session_id
                      WHERE k.sitting_entry_id = e.id AND k.consumed_at IS NOT NULL AND k.deleted_at IS NULL
                        AND q.deleted_at IS NULL AND q.voided_at IS NULL
-                       AND q.ended_at IS NULL AND (q.time_limit_seconds IS NULL OR q.started_at + make_interval(secs => q.time_limit_seconds) > now()))),
+                       AND q.ended_at IS NULL AND (q.time_limit_seconds IS NULL OR now() <= q.started_at + (q.time_limit_seconds + 30) * interval '1 second'))),
     (SELECT count(*)::int FROM public.exam_sitting_entries e
       WHERE e.sitting_id = s.id AND e.deleted_at IS NULL
         AND EXISTS (SELECT 1 FROM public.internal_exam_codes k
                       JOIN public.quiz_sessions q ON q.id = k.consumed_session_id
                      WHERE k.sitting_entry_id = e.id AND k.consumed_at IS NOT NULL AND k.deleted_at IS NULL
                        AND q.deleted_at IS NULL AND q.voided_at IS NULL
-                       AND NOT (q.ended_at IS NULL AND (q.time_limit_seconds IS NULL OR q.started_at + make_interval(secs => q.time_limit_seconds) > now()))))
+                       AND NOT (q.ended_at IS NULL AND (q.time_limit_seconds IS NULL OR now() <= q.started_at + (q.time_limit_seconds + 30) * interval '1 second'))))
   FROM public.exam_sittings s
   WHERE s.id = p_sitting_id
 $$;
@@ -181,6 +181,7 @@ RETURNS TABLE(entry_id uuid, user_id uuid, full_name text, subject_short text, s
               session_id uuid, started_at timestamptz, total_questions int, answered_count int,
               time_limit_seconds int, last_activity timestamptz, score numeric, passed boolean, total_count int)
 LANGUAGE plpgsql
+STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
@@ -189,10 +190,10 @@ DECLARE
   v_status text;
 BEGIN
   SELECT * INTO v_g FROM private.sitting_staff_guard();
-  PERFORM private.sitting_invigilator_check(v_g.org_id, p_sitting_id, v_g.staff_id, v_g.staff_role);
   IF p_limit IS NULL OR p_offset IS NULL OR p_limit < 1 OR p_limit > 500 OR p_offset < 0 THEN
     RAISE EXCEPTION 'invalid_input';
   END IF;
+  PERFORM private.sitting_invigilator_check(v_g.org_id, p_sitting_id, v_g.staff_id, v_g.staff_role);
   SELECT CASE WHEN s.status = 'scheduled' AND private.sitting_day_ended(s.scheduled_at) THEN 'cancelled'
               WHEN s.status = 'open' AND private.sitting_day_ended(s.scheduled_at) THEN 'closed'
               ELSE s.status END
@@ -206,7 +207,7 @@ BEGIN
               WHEN lc.consumed_at IS NOT NULL THEN
                 CASE WHEN q.id IS NULL THEN 'discarded'
                      WHEN q.voided_at IS NOT NULL THEN 'voided_attempt'
-                     WHEN q.ended_at IS NULL AND (q.time_limit_seconds IS NULL OR q.started_at + make_interval(secs => q.time_limit_seconds) > now()) THEN 'running'
+                     WHEN q.ended_at IS NULL AND (q.time_limit_seconds IS NULL OR now() <= q.started_at + (q.time_limit_seconds + 30) * interval '1 second') THEN 'running'
                      ELSE 'finished' END
               WHEN v_status = 'closed' THEN 'absent'
               WHEN lc.id IS NULL THEN 'no_code'

@@ -188,10 +188,11 @@ describe('RPC: invigilation staff reads', () => {
     )
     expect(wipe.err).toBe('')
     for (const t of ['s1', 's2', 's3', 's4'] as const) {
-      await admin
+      const { error } = await admin
         .from('users')
         .update({ full_name: `${t} ${suffix}` })
         .eq('id', uid[t])
+      if (error) throw new Error(`reset full_name: ${error.message}`)
     }
     must(
       await admin

@@ -78,7 +78,7 @@ describe('RPC: invigilation staff reads — edges', () => {
     await cleanupReferenceData({ admin, refs: [refs] })
   }, 120_000)
 
-  async function sitting(dayOffset: number): Promise<string> {
+  async function sitting(dayOffset: number, id?: string): Promise<string> {
     const d = new Date()
     d.setUTCHours(9, 0, 0, 0)
     const scheduled = d.getTime() + dayOffset * DAY
@@ -86,6 +86,7 @@ describe('RPC: invigilation staff reads — edges', () => {
       (await admin
         .from('exam_sittings')
         .insert({
+          ...(id ? { id } : {}),
           organization_id: org,
           scheduled_at: iso(scheduled),
           mode: 'remote',
@@ -165,7 +166,9 @@ describe('RPC: invigilation staff reads — edges', () => {
     }) as PromiseLike<Res>
 
   it('E1: a day-ended open sitting reads closed with a non-null closed_at inside its day', async () => {
-    const s = await sitting(-1)
+    // close_expired_sittings closes 3 per call, ordered by id: 3 lower ids leave the target open.
+    for (const k of [1, 2, 3]) await sitting(-1, `00000000-0000-4000-8000-00000000000${k}`)
+    const s = await sitting(-1, '10000000-0000-4000-8000-000000000000')
     const [row] = must<Row[]>(await get(s), 'get')
     expect(row?.status).toBe('closed')
     expect(row?.closed_at).not.toBeNull()
@@ -193,6 +196,19 @@ describe('RPC: invigilation staff reads — edges', () => {
     const [g] = must<Row[]>(await get(s), 'get')
     expect(g?.running).toBe(1)
     expect(g?.finished).toBe(1)
+  })
+
+  it('E2b: an unended attempt within the 30 s grace past its time limit is still running', async () => {
+    const s = await sitting(0)
+    const e1 = await entry(s, uid.s1)
+    await code(e1, uid.s1, {
+      session: await session(uid.s1, { limit: 1800, startedAgoMs: 1_810_000 }),
+    })
+    const rows = must<Row[]>(await roster(s), 'roster')
+    expect(rows[0]?.status).toBe('running')
+    const [g] = must<Row[]>(await get(s), 'get')
+    expect(g?.running).toBe(1)
+    expect(g?.finished).toBe(0)
   })
 
   it('E3: an unlimited unended attempt stays running', async () => {

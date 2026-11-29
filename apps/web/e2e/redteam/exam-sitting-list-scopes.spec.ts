@@ -17,6 +17,7 @@ import { getAdminClient } from '../helpers/supabase'
 import {
   cleanupSittingFixtures,
   createSittingRpc,
+  insertSittingRow,
   type SittingTrack,
 } from './helpers/exam-sitting-seed'
 import { createAuthenticatedClient } from './helpers/redteam-client'
@@ -306,6 +307,39 @@ test.describe('Red Team: list_exam_sittings scopes (MQ)', () => {
       if (error) throw new Error(`list_my ${scope}: ${error.message}`)
       return ((data ?? []) as { sitting_id: string }[]).map((r) => r.sitting_id)
     }
+    // Foreign-invigilator sittings (invigilator = admin) in the upcoming and past scopes.
+    const { data: adm, error: admErr } = await admin
+      .from('users')
+      .select('organization_id')
+      .eq('id', adminUserId)
+      .single()
+    if (admErr || !adm) throw new Error(`admin org: ${admErr?.message}`)
+    const DAY_MS = 86_400_000
+    const foreignFuture = await createSittingRpc(
+      egmontAdmin,
+      adminUserId,
+      new Date(Date.now() + 3 * DAY_MS),
+    )
+    track.sittingIds.push(foreignFuture)
+    const foreignPast = await insertSittingRow(admin, {
+      orgId: adm.organization_id,
+      adminId: adminUserId,
+      scheduledAt: new Date(Date.now() - 3 * DAY_MS),
+    })
+    track.sittingIds.push(foreignPast)
+    const { error: pastErr } = await admin
+      .from('exam_sittings')
+      .update({
+        started_at: new Date(Date.now() - 3 * DAY_MS).toISOString(),
+        started_by: adminUserId,
+      })
+      .eq('id', foreignPast)
+    if (pastErr) throw new Error(`foreign past start: ${pastErr.message}`)
+    // CONTROL: the admin sees both, so absence for the instructor is the scope filter.
+    expect(await ids(egmontAdmin, 'upcoming')).toContain(foreignFuture)
+    expect(await ids(egmontAdmin, 'past')).toContain(foreignPast)
+    expect(await ids(instructor, 'upcoming')).not.toContain(foreignFuture)
+    expect(await ids(instructor, 'past')).not.toContain(foreignPast)
     const adminOnly = [scheduledId, openId, closedId]
     for (const scope of ['today', 'upcoming', 'past']) {
       const mine = await ids(instructor, scope)

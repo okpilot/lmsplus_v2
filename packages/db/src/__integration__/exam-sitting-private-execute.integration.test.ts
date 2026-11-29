@@ -126,6 +126,7 @@ describe('exam sitting function privileges', () => {
       'list_exam_sitting_removed_entries',
       'get_exam_sitting_issue_preview',
       'sitting_pair_state',
+      'list_invigilation_roster',
     ]
     const volatile = [
       'list_exam_sittings',
@@ -135,6 +136,8 @@ describe('exam sitting function privileges', () => {
       'add_exam_sitting_entries',
       'issue_sitting_exam_codes',
       'void_sitting_code',
+      'list_my_invigilation_sittings',
+      'get_invigilation_sitting',
     ]
     const q = (names: string[]) =>
       psql(`SELECT DISTINCT p.provolatile FROM pg_proc p WHERE p.proname IN (${list(names)});`).out
