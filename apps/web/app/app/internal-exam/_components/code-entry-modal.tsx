@@ -1,6 +1,6 @@
 'use client'
 
-import { type Ref, useRef, useState } from 'react'
+import { type Ref, useEffect, useRef, useState } from 'react'
 import { BlockedStartAlert } from '@/app/app/quiz/_components/blocked-start-alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -60,6 +60,11 @@ function CodeField({
   blocked,
   inputRef,
 }: Readonly<CodeFieldProps>) {
+  const alertRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!error) return
+    alertRef.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: 'nearest' })
+  }, [error])
   return (
     <div className="space-y-2">
       <Label htmlFor="internal-exam-code">Code</Label>
@@ -79,7 +84,9 @@ function CodeField({
         className="tabular-nums tracking-code uppercase"
         aria-invalid={error !== null}
       />
-      <BlockedStartAlert message={error} blocked={blocked} startLabel="exam" />
+      <div ref={alertRef}>
+        <BlockedStartAlert message={error} blocked={blocked} startLabel="exam" />
+      </div>
     </div>
   )
 }

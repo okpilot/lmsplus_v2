@@ -106,6 +106,7 @@ async function typeCode(code = 'ABCD2345') {
 describe('CodeEntryModal', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    Element.prototype.scrollIntoView = vi.fn()
     mockSaveBlocking.mockResolvedValue({ success: true })
   })
 
@@ -249,6 +250,19 @@ describe('CodeEntryModal', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(/this code has expired/i),
     )
     expect(mockRouterPush).not.toHaveBeenCalled()
+  })
+
+  it('scrolls the error alert into view', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    mockStartInternalExam.mockResolvedValue({ success: false, error: 'This code has expired.' })
+    renderModal()
+    await userEvent.type(screen.getByTestId('code-input'), 'ABCD2345')
+    await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
+
+    const alert = await screen.findByRole('alert')
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' }))
+    expect(scrollIntoView.mock.contexts[0]).toBe(alert)
   })
 
   it('shows a generic error and does not navigate when the action throws', async () => {
