@@ -20,15 +20,16 @@ const must = <T = Record<string, unknown>>(r: Res, label: string): T => {
   return r.data as T
 }
 
-function backfillBlock(): string {
-  const files = readdirSync(MIG_DIR).filter((f) => f.endsWith('_invigilation_start_gate.sql'))
+function backfillBlock(orgId: string): string {
+  const files = readdirSync(MIG_DIR).filter((f) => f.endsWith('_invigilation_admit_backfill.sql'))
   expect(files).toHaveLength(1)
   const text = readFileSync(join(MIG_DIR, files[0] as string), 'utf8')
   expect(text.split('-- BACKFILL BEGIN')).toHaveLength(2)
   expect(text.split('-- BACKFILL END')).toHaveLength(2)
   const block = text.split('-- BACKFILL BEGIN')[1]?.split('-- BACKFILL END')[0] ?? ''
   expect(block.trim().length).toBeGreaterThan(0)
-  return block
+  expect(block.split('-- BACKFILL SCOPE')).toHaveLength(2)
+  return block.replace('-- BACKFILL SCOPE', `AND s.organization_id = '${orgId}'`)
 }
 
 const COLS = 'id_checked_at, id_checked_by, admitted_at, admitted_by'
@@ -79,7 +80,7 @@ describe('admit backfill (#1778 3.9)', () => {
     userIds.push(id)
     return id
   }
-  type CodeState = 'live' | 'consumed' | 'voided' | 'deleted' | 'none'
+  type CodeState = 'live' | 'consumed' | 'consumed_voided' | 'voided' | 'deleted' | 'none'
   async function entry(o: {
     sid: string
     code?: CodeState
@@ -135,7 +136,8 @@ describe('admit backfill (#1778 3.9)', () => {
           .single(),
         'code',
       )
-      if (state === 'consumed') {
+      if (state === 'consumed' || state === 'consumed_voided') {
+        const ended = new Date().toISOString()
         const sess = must<{ id: string }>(
           await admin
             .from('quiz_sessions')
@@ -146,8 +148,8 @@ describe('admit backfill (#1778 3.9)', () => {
               subject_id: subjectId,
               config: { pass_mark: 75, question_ids: [] },
               total_questions: 0,
-              started_at: new Date().toISOString(),
-              ended_at: new Date().toISOString(),
+              started_at: ended,
+              ...(state === 'consumed_voided' ? { ended_at: ended, voided_at: ended } : {}),
             })
             .select('id')
             .single(),
@@ -171,7 +173,7 @@ describe('admit backfill (#1778 3.9)', () => {
       'entry row',
     )
   const runBackfill = () => {
-    const r = psql(backfillBlock())
+    const r = psql(backfillBlock(orgId))
     expect(r.err).toBe('')
   }
   const NULLS = {
@@ -238,11 +240,11 @@ describe('admit backfill (#1778 3.9)', () => {
     expect(r.id_checked_by).toBe(adminId)
   })
 
-  it('AC18: entries outside the live-code open-sitting shape stay untouched', async () => {
+  it('AC18: entries outside the live-code or live-session open-sitting shape stay untouched', async () => {
     const open = await sitting({ state: 'open' })
     const live = await entry({ sid: open })
     const untouched = [
-      await entry({ sid: open, code: 'consumed' }),
+      await entry({ sid: open, code: 'consumed_voided' }),
       await entry({ sid: open, code: 'voided' }),
       await entry({ sid: open, code: 'deleted' }),
       await entry({ sid: open, code: 'none' }),
@@ -254,6 +256,45 @@ describe('admit backfill (#1778 3.9)', () => {
     runBackfill()
     expect((await row(live)).admitted_at).not.toBeNull()
     for (const [i, eid] of untouched.entries()) expect(await row(eid), `case ${i}`).toEqual(NULLS)
+  })
+
+  it('AC21: an entry whose code was consumed by a live session is backfilled; a voided session is not', async () => {
+    const sid = await sitting({ state: 'open' })
+    const live = await entry({ sid, code: 'consumed' })
+    const voided = await entry({ sid, code: 'consumed_voided' })
+    runBackfill()
+    const r = await row(live)
+    expect(new Date(r.admitted_at as string).getTime()).toBe(new Date(STARTED).getTime())
+    expect(r.admitted_by).toBe(adminId)
+    expect(await row(voided)).toEqual(NULLS)
+  })
+
+  it('AC22: one entry_admitted audit row per backfilled entry, marked backfill, none on a second run', async () => {
+    const sid = await sitting({ state: 'open' })
+    const a = await entry({ sid })
+    const b = await entry({ sid, code: 'consumed' })
+    const skipped = await entry({ sid, code: 'consumed_voided' })
+    const audit = async (eid: string) =>
+      must<Array<{ actor_id: string; resource_id: string; metadata: Record<string, unknown> }>>(
+        await admin
+          .from('audit_events')
+          .select('actor_id, resource_id, metadata')
+          .eq('organization_id', orgId)
+          .eq('event_type', 'exam_sitting.entry_admitted')
+          .eq('metadata->>entry_id', eid),
+        'audit',
+      )
+    runBackfill()
+    runBackfill()
+    for (const eid of [a, b]) {
+      const rows = await audit(eid)
+      expect(rows).toHaveLength(1)
+      expect(rows[0]?.actor_id).toBe(adminId)
+      expect(rows[0]?.resource_id).toBe(sid)
+      expect(rows[0]?.metadata.backfill).toBe(true)
+      expect(rows[0]?.metadata.remote).toBe(true)
+    }
+    expect(await audit(skipped)).toHaveLength(0)
   })
 
   it('AC19: an admitted entry is unchanged and a second run changes nothing', async () => {
