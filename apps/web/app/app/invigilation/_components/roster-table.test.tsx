@@ -214,7 +214,7 @@ describe('RosterTable markup', () => {
   })
 
   it('constrains the actions cell width and wraps the error inside it', () => {
-    renderTable([row()])
+    renderTable([row()], 1, OPEN)
     const cell = screen.getByRole('table').querySelector('tbody tr:last-child td:last-child')
     expect(cell?.className).toMatch(/\bw-1\/4\b/)
     expect(cell?.className).toContain('whitespace-normal')
@@ -242,6 +242,20 @@ describe('RosterTable admit', () => {
   it('shows the Admit button for an unadmitted sessionless row when open', () => {
     renderTable([row()], 1, OPEN)
     expect(admitBtn()).toBeInTheDocument()
+  })
+
+  it('gives the actions column a width only when the sitting is open', () => {
+    const { container, rerender } = renderTable([row()], 1, OPEN)
+    const widthCells = () => container.querySelectorAll('th.w-1\\/4, td.w-1\\/4')
+    expect(widthCells()).toHaveLength(2)
+    for (const admit of [
+      { ...OPEN, status: 'closed' as const },
+      { ...OPEN, status: 'scheduled' as const },
+      null,
+    ]) {
+      rerender(<RosterTable rows={[row()]} totalCount={1} admit={admit} />)
+      expect(widthCells()).toHaveLength(0)
+    }
   })
 
   it('uses the remote label for a remote sitting', () => {

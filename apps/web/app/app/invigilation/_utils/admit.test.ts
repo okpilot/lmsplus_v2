@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SittingView } from '../[sittingId]/load-sitting-view'
 import type { RosterRow } from '../queries'
-import { admitContext, admitLabel, admittedText, canAdmit } from './admit'
+import { admitColumn, admitContext, admitLabel, admittedText, canAdmit } from './admit'
 
 type Gate = Pick<RosterRow, 'admittedAt' | 'status'>
 const gate = (over: Partial<Gate> = {}): Gate => ({
@@ -68,5 +68,22 @@ describe('admitContext', () => {
 
   it('returns sittingId, status and mode otherwise', () => {
     expect(admitContext(view({}))).toEqual({ sittingId: 's1', status: 'open', mode: 'remote' })
+  })
+})
+
+describe('admitColumn', () => {
+  const ctx = (status: 'scheduled' | 'open' | 'closed') =>
+    ({ sittingId: 's1', status, mode: 'remote' }) as const
+
+  it('is true for an open sitting', () => {
+    expect(admitColumn(ctx('open'))).toBe(true)
+  })
+
+  it.each(['scheduled', 'closed'] as const)('is false for a %s sitting', (status) => {
+    expect(admitColumn(ctx(status))).toBe(false)
+  })
+
+  it('is false without an admit context', () => {
+    expect(admitColumn(null)).toBe(false)
   })
 })

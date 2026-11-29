@@ -19,7 +19,7 @@ import {
 import { cn } from '@/lib/utils'
 import { ExamCountdownTimer } from '../../quiz/_components/exam-countdown-timer'
 import { type AdmitErrorHandler, useAdmitError } from '../_hooks/use-admit-error'
-import { type AdmitContext, admittedText, canAdmit } from '../_utils/admit'
+import { type AdmitContext, admitColumn, admittedText, canAdmit } from '../_utils/admit'
 import { answeredText, lastActivityText, resultText } from '../_utils/roster-cells'
 import type { RosterRow } from '../queries'
 import { AdmitButton } from './admit-button'
@@ -98,6 +98,44 @@ type SummaryProps = {
   error: string | null
 }
 
+function StatusCell({ row }: Readonly<{ row: RosterRow }>) {
+  return (
+    <TableCell>
+      <StatusText label={ENTRY_STATUS_LABEL[row.status]} />
+      {row.admittedAt !== null && (
+        <span className="block text-caption text-muted-foreground">Admitted</span>
+      )}
+    </TableCell>
+  )
+}
+
+type AdmitCellProps = {
+  row: RosterRow
+  admit: AdmitContext | null
+  onError: AdmitErrorHandler
+  error: string | null
+}
+
+function AdmitCell({ row, admit, onError, error }: Readonly<AdmitCellProps>) {
+  return (
+    <TableCell className={cn('whitespace-normal text-right', admitColumn(admit) && 'w-1/4')}>
+      {admit && canAdmit(row, admit.status) && (
+        <AdmitButton
+          entryId={row.entryId}
+          sittingId={admit.sittingId}
+          name={row.name}
+          subjectShort={row.subjectShort}
+          mode={admit.mode}
+          onError={(message) => onError(row.entryId, message)}
+        />
+      )}
+      <FieldError role="alert" className="justify-end break-words text-left">
+        {error}
+      </FieldError>
+    </TableCell>
+  )
+}
+
 function RosterRowSummary({ row, open, onToggle, admit, onError, error }: Readonly<SummaryProps>) {
   return (
     <TableRow>
@@ -108,12 +146,7 @@ function RosterRowSummary({ row, open, onToggle, admit, onError, error }: Readon
         <span className="font-medium">{row.name}</span>
         <span className="ml-2 text-caption text-muted-foreground">{row.subjectShort}</span>
       </TableCell>
-      <TableCell>
-        <StatusText label={ENTRY_STATUS_LABEL[row.status]} />
-        {row.admittedAt !== null && (
-          <span className="block text-caption text-muted-foreground">Admitted</span>
-        )}
-      </TableCell>
+      <StatusCell row={row} />
       <TableCell className="max-lg:hidden tabular-nums">{answeredText(row)}</TableCell>
       <TableCell className="tabular-nums">
         <TimeLeft row={row} />
@@ -121,21 +154,7 @@ function RosterRowSummary({ row, open, onToggle, admit, onError, error }: Readon
       <TableCell className="max-lg:hidden">
         <Result row={row} />
       </TableCell>
-      <TableCell className="w-1/4 whitespace-normal text-right">
-        {admit && canAdmit(row, admit.status) && (
-          <AdmitButton
-            entryId={row.entryId}
-            sittingId={admit.sittingId}
-            name={row.name}
-            subjectShort={row.subjectShort}
-            mode={admit.mode}
-            onError={(message) => onError(row.entryId, message)}
-          />
-        )}
-        <FieldError role="alert" className="justify-end break-words text-left">
-          {error}
-        </FieldError>
-      </TableCell>
+      <AdmitCell row={row} admit={admit} onError={onError} error={error} />
     </TableRow>
   )
 }
@@ -182,7 +201,7 @@ function RosterCaption({ shown, total }: Readonly<{ shown: number; total: number
   return <TableCaption>{`Showing ${shown} of ${total}`}</TableCaption>
 }
 
-function RosterHead() {
+function RosterHead({ admit }: Readonly<{ admit: AdmitContext | null }>) {
   return (
     <TableHeader>
       <TableRow>
@@ -194,7 +213,7 @@ function RosterHead() {
         <TableHead className="max-lg:hidden">Answered</TableHead>
         <TableHead>Time left</TableHead>
         <TableHead className="max-lg:hidden">Result</TableHead>
-        <TableHead className="text-right">
+        <TableHead className={cn('text-right', admitColumn(admit) && 'w-1/4')}>
           <span className="sr-only">Actions</span>
         </TableHead>
       </TableRow>
@@ -212,7 +231,7 @@ export function RosterTable({
   return (
     <Table>
       <RosterCaption shown={rows.length} total={totalCount} />
-      <RosterHead />
+      <RosterHead admit={admit} />
       <TableBody>
         {rows.map((r) => (
           <RosterRowView

@@ -23,6 +23,10 @@ export function canAdmit(
   return sittingStatus === 'open' && row.admittedAt === null && ADMITTABLE_STATUSES.has(row.status)
 }
 
+export function admitColumn(admit: AdmitContext | null): boolean {
+  return admit !== null && admit.status === 'open'
+}
+
 export function admitLabel(mode: SittingMode): string {
   return mode === 'remote' ? 'ID and room checked — admit' : 'ID checked — admit'
 }
