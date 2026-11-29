@@ -240,11 +240,7 @@ test.describe('internal exam — lifecycle', () => {
       await page.goto('/app/internal-exam')
       const row = () => page.getByTestId('available-list').getByRole('listitem').first()
       await expect(row()).toContainText(/UTC.*Remote/)
-      await expect(
-        row().getByText(
-          'Opens when your invigilator starts the sitting — reload this page to check.',
-        ),
-      ).toBeVisible()
+      await expect(row().getByText('Opens when your invigilator starts the sitting.')).toBeVisible()
       await expect(row().getByTestId('start-button')).toBeDisabled()
 
       // Reload mid-flow: still gated while scheduled.

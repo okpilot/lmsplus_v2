@@ -16,6 +16,7 @@ import {
   seedEnrolledStudents,
   widenExamTimer,
 } from './helpers/exam-sitting-flow-seed'
+import { admitSittingEntries } from './helpers/sitting-code'
 import {
   cleanupInternalExamStudentActiveSessions,
   getAdminClient,
@@ -228,9 +229,7 @@ test('a sitting runs from creation to closing: codes, student attempt, late add,
       await studentPage.goto('/app/internal-exam')
       await expect(sittingRow).toHaveCount(1)
       await expect(
-        sittingRow.getByText(
-          'Opens when your invigilator starts the sitting — reload this page to check.',
-        ),
+        sittingRow.getByText('Opens when your invigilator starts the sitting.'),
       ).toBeVisible()
       await expect(sittingRow.getByTestId('start-button')).toBeDisabled()
     })
@@ -267,6 +266,7 @@ test('a sitting runs from creation to closing: codes, student attempt, late add,
 
     let sessionId = ''
     await test.step('the student reloads, types the code, answers every question and finishes', async () => {
+      await admitSittingEntries(sittingId, student.id)
       await studentPage.reload()
       await expect(sittingRow.getByText('Works while the sitting is open.')).toBeVisible()
       await expect(sittingRow.getByTestId('start-button')).toBeEnabled()

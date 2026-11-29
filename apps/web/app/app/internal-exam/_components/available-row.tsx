@@ -42,8 +42,8 @@ export function AvailableRow({
   onStart,
 }: Readonly<{ row: AvailableInternalExam; onStart: (row: AvailableInternalExam) => void }>) {
   const { sitting } = row
-  const open = canStart(sitting?.status)
-  const hint = sittingHint(sitting?.status)
+  const open = canStart(sitting?.status, row.admitted)
+  const hint = sittingHint(sitting?.status, row.admitted)
   const hintId = `available-hint-${row.id}`
   return (
     <CardListRow

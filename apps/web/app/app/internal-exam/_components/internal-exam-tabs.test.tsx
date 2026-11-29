@@ -1,11 +1,17 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
-vi.mock('./available-tab', () => ({ AvailableTab: () => <div>available content</div> }))
+const { mockPoll } = vi.hoisted(() => ({ mockPoll: vi.fn() }))
+vi.mock('../_hooks/use-entry-status-poll', () => ({ useEntryStatusPoll: mockPoll }))
+vi.mock('./available-tab', () => ({
+  AvailableTab: ({ rows }: { rows: { id: string }[] }) => (
+    <div data-testid="available-rows">{rows.map((r) => r.id).join(',')}</div>
+  ),
+}))
 vi.mock('./my-reports-tab', () => ({ MyReportsTab: () => <div>reports content</div> }))
 
 import { InternalExamTabs } from './internal-exam-tabs'
@@ -13,6 +19,10 @@ import { InternalExamTabs } from './internal-exam-tabs'
 const AVAILABLE = [{ id: 'a' }, { id: 'b' }] as never
 
 describe('InternalExamTabs', () => {
+  beforeEach(() => {
+    mockPoll.mockImplementation((rows: unknown) => rows)
+  })
+
   it('exposes the tab testids and marks the active tab with aria-selected', () => {
     render(<InternalExamTabs available={AVAILABLE} history={[]} />)
     expect(screen.getByRole('tablist')).toBeInTheDocument()
@@ -51,5 +61,19 @@ describe('InternalExamTabs', () => {
   it('styles the active tab with the shared segmented look', () => {
     render(<InternalExamTabs available={AVAILABLE} history={[]} />)
     expect(screen.getByTestId('tab-available')).toHaveClass('data-active:border-primary')
+  })
+
+  it('calls the entry-status poll hook once with the available rows', () => {
+    render(<InternalExamTabs available={AVAILABLE} history={[]} />)
+    expect(mockPoll).toHaveBeenCalledWith(AVAILABLE)
+    for (const call of mockPoll.mock.calls) expect(call).toHaveLength(1)
+  })
+
+  it('feeds the hook result to the list and the badge, so both shrink when a row drops', () => {
+    mockPoll.mockImplementation((rows: { id: string }[]) => rows.filter((r) => r.id !== 'b'))
+    render(<InternalExamTabs available={AVAILABLE} history={[]} />)
+    expect(screen.getByTestId('available-rows')).toHaveTextContent('a')
+    expect(screen.getByTestId('available-rows')).not.toHaveTextContent('b')
+    expect(screen.getByTestId('tab-available-badge')).toHaveTextContent('1')
   })
 })

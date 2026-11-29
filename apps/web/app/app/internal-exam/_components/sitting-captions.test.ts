@@ -41,23 +41,33 @@ describe('formatAbsolute', () => {
 })
 
 describe('sittingHint', () => {
-  it('tells an open sitting it works now', () => {
-    expect(sittingHint('open')).toContain('while the sitting is open')
+  it('tells an admitted student of an open sitting it works while open', () => {
+    expect(sittingHint('open', true)).toBe('Works while the sitting is open.')
   })
 
-  it('tells a scheduled sitting to reload', () => {
-    expect(sittingHint('scheduled')).toContain('reload')
+  it('tells an unadmitted student of an open sitting to wait for admission', () => {
+    expect(sittingHint('open', false)).toBe(
+      'Waiting for your invigilator to admit you. This page updates by itself.',
+    )
   })
+
+  it.each([true, false])(
+    'tells a scheduled sitting (admitted=%s) it opens on start, without reload',
+    (admitted) => {
+      const hint = sittingHint('scheduled', admitted)
+      expect(hint).toBe('Opens when your invigilator starts the sitting.')
+      expect(hint).not.toContain('reload')
+    },
+  )
 
   // Unreachable from the student RPC, so they take the fallback instead of naming a state.
   it.each(['cancelled', 'closed'] as const)('claims nothing about a %s sitting', (status) => {
-    expect(sittingHint(status)).toBe('Ask your invigilator about this sitting.')
+    expect(sittingHint(status, true)).toBe('Ask your invigilator about this sitting.')
+    expect(sittingHint(status, false)).toBe('Ask your invigilator about this sitting.')
   })
 
-  // An unknown status reaches here as null. Claiming 'cancelled' or 'ended' would describe a
-  // sitting that may still run.
   it('claims nothing about an unknown status', () => {
-    const hint = sittingHint(null)
+    const hint = sittingHint(null, true)
     expect(hint).not.toContain('cancelled')
     expect(hint).not.toContain('ended')
     expect(hint).toContain('Ask your invigilator')
@@ -65,20 +75,23 @@ describe('sittingHint', () => {
 })
 
 describe('canStart', () => {
-  it('allows only an open sitting', () => {
-    expect(canStart('open')).toBe(true)
+  it('allows only an open sitting the student is admitted to', () => {
+    expect(canStart('open', true)).toBe(true)
   })
 
-  it('refuses scheduled, closed and cancelled', () => {
-    expect(canStart('scheduled')).toBe(false)
-    expect(canStart('closed')).toBe(false)
-    expect(canStart('cancelled')).toBe(false)
+  it('refuses an open sitting the student is not admitted to', () => {
+    expect(canStart('open', false)).toBe(false)
   })
 
-  // An unknown status arrives as null, and must not be startable.
-  it('refuses an unknown status', () => {
-    expect(canStart(null)).toBe(false)
-    expect(canStart(undefined)).toBe(false)
+  it.each([true, false])('refuses scheduled, closed and cancelled (admitted=%s)', (admitted) => {
+    expect(canStart('scheduled', admitted)).toBe(false)
+    expect(canStart('closed', admitted)).toBe(false)
+    expect(canStart('cancelled', admitted)).toBe(false)
+  })
+
+  it.each([true, false])('refuses an unknown status (admitted=%s)', (admitted) => {
+    expect(canStart(null, admitted)).toBe(false)
+    expect(canStart(undefined, admitted)).toBe(false)
   })
 })
 

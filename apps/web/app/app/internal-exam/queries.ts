@@ -12,6 +12,7 @@ export type AvailableInternalExam = {
   subjectShort: string
   expiresAt: string
   issuedAt: string
+  admitted: boolean
   sitting: {
     id: string
     scheduledAt: string
@@ -125,6 +126,7 @@ export async function listAvailableInternalExams(): Promise<
       subjectShort: asString(row.subject_short),
       expiresAt: asString(row.expires_at),
       issuedAt: asString(row.issued_at),
+      admitted: row.admitted === true,
       sitting: mapSitting(row),
     })),
   }

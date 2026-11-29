@@ -174,7 +174,7 @@ export async function ensureEnrolment(
 async function insertSitting(
   admin: Admin,
   c: Ids,
-  opts: { status: SeedStatus; scheduledAt?: string },
+  opts: { status: SeedStatus; scheduledAt?: string; invigilatorId?: string },
 ): Promise<{ id: string; scheduledAt: string }> {
   const { status, scheduledAt } = opts
   const now = new Date().toISOString()
@@ -183,7 +183,7 @@ async function insertSitting(
     .insert({
       organization_id: c.orgId,
       mode: 'remote',
-      invigilator_id: c.adminId,
+      invigilator_id: opts.invigilatorId ?? c.adminId,
       created_by: c.adminId,
       scheduled_at: scheduledAt ?? now,
       permitted_materials: makeSittingSeedMaterials(),
@@ -204,6 +204,10 @@ export type SeedSittingForInput = {
   withCode?: boolean
   /** ISO instant for `scheduled_at`; default now. */
   scheduledAt?: string
+  /** Default the e2e admin. */
+  invigilatorId?: string
+  /** Default true: the entry is ID-checked and admitted. False leaves the four admit columns NULL. */
+  admitted?: boolean
 }
 
 /**
@@ -215,13 +219,14 @@ export type SeedSittingForInput = {
  */
 export async function seedSittingFor(
   input: SeedSittingForInput,
-): Promise<{ code: string | null; sittingId: string; studentName: string }> {
+): Promise<{ code: string | null; sittingId: string; studentName: string; entryId: string }> {
   const admin = getAdminClient()
   const c = await lookupIds(admin, input.studentEmail, input.subjectFragment)
   await ensureEnrolment(admin, c)
   const sitting = await insertSitting(admin, c, {
     status: input.status ?? 'open',
     scheduledAt: input.scheduledAt,
+    invigilatorId: input.invigilatorId,
   })
   const sittingId = sitting.id
   const cand = await admin
@@ -235,13 +240,55 @@ export async function seedSittingFor(
       sitting_id: sittingId,
       user_id: c.userId,
       subject_id: c.subjectId,
+      ...(input.admitted === false ? {} : admitColumns(c.adminId)),
     })
     .select('id')
     .single()
   if (entry.error || !entry.data) fail('entry', entry.error)
   const code =
     input.withCode === false ? null : await insertCode(admin, c, entry.data.id, sitting.scheduledAt)
-  return { code, sittingId, studentName: c.studentName }
+  return { code, sittingId, studentName: c.studentName, entryId: entry.data.id }
+}
+
+function admitColumns(adminId: string) {
+  const at = new Date().toISOString()
+  return { id_checked_at: at, id_checked_by: adminId, admitted_at: at, admitted_by: adminId }
+}
+
+async function lookupAdminId(admin: Admin): Promise<string> {
+  const res = await admin
+    .from('users')
+    .select('id')
+    .eq('email', ADMIN_TEST_EMAIL)
+    .is('deleted_at', null)
+    .single()
+  if (res.error || !res.data) fail('admin lookup', res.error)
+  return res.data.id
+}
+
+/** Service-role ID check + admission of one entry, as the e2e admin. */
+export async function admitEntryAsAdmin(entryId: string): Promise<void> {
+  const admin = getAdminClient()
+  const adminId = await lookupAdminId(admin)
+  const res = await admin
+    .from('exam_sitting_entries')
+    .update(admitColumns(adminId))
+    .eq('id', entryId)
+  if (res.error) fail('admit entry', res.error)
+}
+
+/** Admits every live entry of the sitting, or only `userId`'s. */
+export async function admitSittingEntries(sittingId: string, userId?: string): Promise<void> {
+  const admin = getAdminClient()
+  let query = admin
+    .from('exam_sitting_entries')
+    .select('id')
+    .eq('sitting_id', sittingId)
+    .is('deleted_at', null)
+  if (userId) query = query.eq('user_id', userId)
+  const res = await query
+  if (res.error) fail('entries lookup', res.error)
+  for (const row of res.data ?? []) await admitEntryAsAdmin(row.id)
 }
 
 async function insertCode(
