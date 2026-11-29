@@ -152,6 +152,7 @@ async function startExam(sittingRow: Locator, code: string, subjectLabel: string
     await expect(codeInput).toBeVisible({ timeout: 2_000 })
   }).toPass({ timeout: 30_000 })
   await codeInput.fill(code)
+  await dialog.getByRole('checkbox', { name: /I have read and accept these conditions\./i }).click()
   await page.getByRole('button', { name: 'Start exam' }).click()
   await page.waitForURL(/\/app\/quiz\/session/, { timeout: 30_000 })
   await expect(page.getByText(/Question \d/)).toBeVisible()

@@ -171,6 +171,9 @@ test.describe('internal exam — lifecycle', () => {
       const form = page.getByTestId('code-entry-form')
       await expect(form).toBeVisible()
       await page.getByTestId('code-input').fill(code)
+      await page
+        .getByRole('checkbox', { name: /I have read and accept these conditions\./i })
+        .click()
       await page.getByRole('button', { name: 'Start exam' }).click()
 
       // ── 3. Land on session page, answer first option, finish, submit ──────

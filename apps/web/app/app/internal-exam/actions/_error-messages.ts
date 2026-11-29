@@ -20,7 +20,8 @@ export const START_INTERNAL_EXAM_ERROR_MESSAGES: Record<string, string> = {
   not_enrolled: 'You are not enrolled in this course.',
   sitting_not_open: 'This exam is not open. Your invigilator will tell you when to start.',
   not_admitted: 'Your invigilator has not admitted you yet.',
-  invalid_declaration_version: 'This declaration is out of date. Reload the page and try again.',
+  invalid_declaration_version:
+    'This code needs its own declaration. Reload the page, open the code from its exam in the list and try again.',
   already_passed: 'You have already passed this exam.',
   'user not found or inactive':
     'Your account is no longer active. Please contact your administrator.',

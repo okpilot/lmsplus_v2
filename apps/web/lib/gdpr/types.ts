@@ -37,6 +37,8 @@ export type GdprExportPayload = {
     current_index: number
     pinned_question_ids: string[]
     active_device_id: string | null
+    declaration_version: string | null
+    declaration_accepted_at: string | null
   }>
   quiz_answers: Array<{
     session_id: string

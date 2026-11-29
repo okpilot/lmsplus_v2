@@ -548,6 +548,7 @@ function fakeAdminRec(queues: Record<string, Resp[]>) {
   const inserts: Write[] = []
   const updates: Write[] = []
   const eqs: string[] = []
+  const selects: string[] = []
   const take = (table: string): Resp => {
     const q = queues[table]
     if (!q || q.length === 0) throw new Error(`fakeAdminRec: no queued response for ${table}`)
@@ -555,8 +556,12 @@ function fakeAdminRec(queues: Record<string, Resp[]>) {
   }
   const builder = (table: string) => {
     const api: Record<string, unknown> = {}
-    for (const m of ['is', 'order', 'limit', 'like', 'ilike', 'neq', 'in', 'select']) {
+    for (const m of ['is', 'order', 'limit', 'like', 'ilike', 'neq', 'in']) {
       api[m] = () => api
+    }
+    api.select = (cols?: string) => {
+      selects.push(`${table}:${cols ?? ''}`)
+      return api
     }
     api.eq = (col: string, val: unknown) => {
       eqs.push(`${table}:${col}=${String(val)}`)
@@ -577,7 +582,7 @@ function fakeAdminRec(queues: Record<string, Resp[]>) {
     return api
   }
   mockGetAdminClient.mockReturnValue({ from: builder })
-  return { inserts, updates, eqs }
+  return { inserts, updates, eqs, selects }
 }
 
 const SEED_QUEUES = (): Record<string, Resp[]> => ({
@@ -629,6 +634,51 @@ describe('seedSittingFor admission columns', () => {
     expect((await seedSittingFor(SEED_INPUT)) as { entryId?: string }).toMatchObject({
       entryId: 'entry-1',
     })
+  })
+})
+
+describe('seedSittingFor mode and return shape', () => {
+  const CONFIG_FULL = { id: 'cfg-1', total_questions: 20, time_limit_seconds: 3600, pass_mark: 75 }
+  const queues = (): Record<string, Resp[]> => ({
+    ...SEED_QUEUES(),
+    exam_configs: [ok(CONFIG_FULL)],
+  })
+
+  it('defaults the sitting mode to remote', async () => {
+    const rec = fakeAdminRec(queues())
+    await seedSittingFor(SEED_INPUT)
+    expect(rec.inserts.find((w) => w.table === 'exam_sittings')?.payload.mode).toBe('remote')
+  })
+
+  it('passes mode in_person through to the sitting insert', async () => {
+    const rec = fakeAdminRec(queues())
+    await seedSittingFor({ ...SEED_INPUT, mode: 'in_person' })
+    expect(rec.inserts.find((w) => w.table === 'exam_sittings')?.payload.mode).toBe('in_person')
+  })
+
+  it('returns code, sittingId, studentName, entryId, subjectId, orgId and the examConfig row', async () => {
+    const rec = fakeAdminRec(queues())
+    const res = await seedSittingFor(SEED_INPUT)
+    expect(res).toMatchObject({
+      code: expect.stringMatching(/^[A-Z0-9]{8}$/),
+      sittingId: 'sit-1',
+      studentName: 'Fixture Student',
+      entryId: 'entry-1',
+      subjectId: 'subj-1',
+      orgId: 'org-1',
+    })
+    const cfgSelect = rec.selects.find((x) => x.startsWith('exam_configs:'))
+    expect(cfgSelect).toBeDefined()
+    const cols = (cfgSelect ?? '')
+      .slice('exam_configs:'.length)
+      .split(',')
+      .map((c) => c.trim())
+    expect(cols).toEqual(['id', 'total_questions', 'time_limit_seconds', 'pass_mark'])
+    expect(res).toHaveProperty('examConfig')
+    expect(JSON.stringify((res as { examConfig: unknown }).examConfig)).toEqual(
+      expect.stringContaining('3600'),
+    )
+    expect((res as { examConfig: Record<string, unknown> }).examConfig).toMatchObject(CONFIG_FULL)
   })
 })
 

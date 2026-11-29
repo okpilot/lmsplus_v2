@@ -4,10 +4,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // queries.ts calls `supabase.rpc(fn, args)` on the injected client. We mock `rpc` on
 // that client so the mocked result is delivered directly.
-const { mockGetSessionUser, mockRpc } = vi.hoisted(() => ({
-  mockGetSessionUser: vi.fn(),
-  mockRpc: vi.fn(),
-}))
+const { mockGetSessionUser, mockRpc, mockFrom, mockConfigIn, mockConfigEq, mockConfigIs } =
+  vi.hoisted(() => {
+    const mockConfigIn = vi.fn()
+    const mockConfigEq = vi.fn()
+    const mockConfigIs = vi.fn()
+    const mockFrom = vi.fn()
+    return {
+      mockGetSessionUser: vi.fn(),
+      mockRpc: vi.fn(),
+      mockFrom,
+      mockConfigIn,
+      mockConfigEq,
+      mockConfigIs,
+    }
+  })
 
 vi.mock('@/lib/auth/get-session-user', () => ({
   getSessionUser: () => mockGetSessionUser(),
@@ -16,6 +27,7 @@ vi.mock('@/lib/auth/get-session-user', () => ({
 vi.mock('@repo/db/server', () => ({
   createServerSupabaseClient: async () => ({
     rpc: mockRpc,
+    from: (table: string) => mockFrom(table),
   }),
 }))
 
@@ -28,6 +40,28 @@ import { listAvailableInternalExams, listMyInternalExamHistory } from './queries
 beforeEach(() => {
   vi.resetAllMocks()
   mockGetSessionUser.mockResolvedValue({ id: 'user-1' })
+  mockFrom.mockImplementation((table: string) => ({
+    select: (cols: string) => ({
+      in: (col: string, ids: unknown[]) => {
+        const result = mockConfigIn(table, cols, col, ids)
+        const chain = {
+          eq: (c: string, v: unknown) => {
+            mockConfigEq(c, v)
+            return chain
+          },
+          is: (c: string, v: unknown) => {
+            mockConfigIs(c, v)
+            return chain
+          },
+          // biome-ignore lint/suspicious/noThenProperty: awaitable query-builder stub
+          then: (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) =>
+            Promise.resolve(result).then(resolve, reject),
+        }
+        return chain
+      },
+    }),
+  }))
+  mockConfigIn.mockResolvedValue({ data: [], error: null })
 })
 
 // ---- listAvailableInternalExams ------------------------------------------
@@ -68,6 +102,7 @@ describe('listAvailableInternalExams', () => {
           expiresAt: '2026-05-01T12:00:00.000Z',
           issuedAt: '2026-04-29T12:00:00.000Z',
           sitting: null,
+          briefing: null,
           admitted: false,
         },
       ],
@@ -114,6 +149,7 @@ describe('listAvailableInternalExams', () => {
         'expiresAt',
         'issuedAt',
         'sitting',
+        'briefing',
         'admitted',
       ].sort(),
     )
@@ -404,6 +440,7 @@ describe('listAvailableInternalExams sitting mapping', () => {
       scheduledAt: '2026-05-01T09:00:00.000Z',
       mode: 'remote',
       status: 'scheduled',
+      permittedMaterials: null,
     })
   })
 
@@ -478,5 +515,135 @@ describe('listAvailableInternalExams sitting mapping', () => {
     mockRpc.mockResolvedValue({ data: [base], error: null })
     const result = await listAvailableInternalExams()
     expect(result.data[0]?.sitting).toBeNull()
+  })
+})
+
+describe('listAvailableInternalExams briefing and permitted materials', () => {
+  const base = {
+    id: 'code-1',
+    subject_id: 'sub-1',
+    subject_name: 'Air Law',
+    subject_short: 'ALW',
+    expires_at: '2026-05-01T12:00:00.000Z',
+    issued_at: '2026-04-29T12:00:00.000Z',
+    sitting_id: 'sit-1',
+    sitting_scheduled_at: '2026-05-01T09:00:00.000Z',
+    sitting_mode: 'remote',
+    sitting_status: 'open',
+  }
+  const CONFIG = {
+    subject_id: 'sub-1',
+    total_questions: 20,
+    time_limit_seconds: 3600,
+    pass_mark: 75,
+  }
+
+  it('maps permitted_materials into sitting.permittedMaterials', async () => {
+    mockRpc.mockResolvedValue({
+      data: [{ ...base, permitted_materials: 'Calculator' }],
+      error: null,
+    })
+    const result = await listAvailableInternalExams()
+    expect(result.data[0]?.sitting?.permittedMaterials).toBe('Calculator')
+  })
+
+  it('maps a missing permitted_materials to null', async () => {
+    mockRpc.mockResolvedValue({ data: [base], error: null })
+    const result = await listAvailableInternalExams()
+    expect(result.data[0]?.sitting?.permittedMaterials).toBeNull()
+  })
+
+  it('builds briefing from the exam_configs row of the subject', async () => {
+    mockRpc.mockResolvedValue({ data: [base], error: null })
+    mockConfigIn.mockResolvedValue({ data: [CONFIG], error: null })
+    const result = await listAvailableInternalExams()
+    expect(result.data[0]?.briefing).toEqual({
+      totalQuestions: 20,
+      timeLimitSeconds: 3600,
+      passMark: 75,
+    })
+    expect(mockFrom).toHaveBeenCalledWith('exam_configs')
+  })
+
+  it('filters the exam_configs read by the subject ids of the sitting rows only', async () => {
+    mockRpc.mockResolvedValue({
+      data: [
+        base,
+        { ...base, id: 'code-2', subject_id: 'sub-2' },
+        { ...base, id: 'code-3', subject_id: 'sub-legacy', sitting_id: null, sitting_mode: null },
+      ],
+      error: null,
+    })
+    await listAvailableInternalExams()
+    expect(mockConfigIn).toHaveBeenCalledTimes(1)
+    const [table, cols, col, ids] = mockConfigIn.mock.calls[0] as [string, string, string, string[]]
+    expect(table).toBe('exam_configs')
+    expect(cols).toMatch(/total_questions/)
+    expect(cols).toMatch(/time_limit_seconds/)
+    expect(cols).toMatch(/pass_mark/)
+    expect(col).toBe('subject_id')
+    expect([...ids].sort()).toEqual(['sub-1', 'sub-2'])
+  })
+
+  it('reads only enabled, non-deleted exam_configs rows', async () => {
+    mockRpc.mockResolvedValue({ data: [base], error: null })
+    await listAvailableInternalExams()
+    expect(mockConfigEq).toHaveBeenCalledWith('enabled', true)
+    expect(mockConfigIs).toHaveBeenCalledWith('deleted_at', null)
+  })
+
+  it('does not query exam_configs when there are no sitting rows', async () => {
+    mockRpc.mockResolvedValue({
+      data: [{ ...base, sitting_id: null, sitting_mode: null, sitting_status: null }],
+      error: null,
+    })
+    const result = await listAvailableInternalExams()
+    expect(mockFrom).not.toHaveBeenCalled()
+    expect(result.data[0]?.briefing).toBeNull()
+  })
+
+  it('gives a legacy row briefing null even when a config exists for its subject', async () => {
+    mockRpc.mockResolvedValue({
+      data: [
+        { ...base, sitting_id: null, sitting_mode: null, sitting_status: null },
+        { ...base, id: 'code-2' },
+      ],
+      error: null,
+    })
+    mockConfigIn.mockResolvedValue({ data: [CONFIG], error: null })
+    const result = await listAvailableInternalExams()
+    expect(result.data[0]?.briefing).toBeNull()
+    expect(result.data[1]?.briefing).not.toBeNull()
+  })
+
+  it('gives briefing null when no enabled or enrolled config row is returned', async () => {
+    mockRpc.mockResolvedValue({ data: [base], error: null })
+    mockConfigIn.mockResolvedValue({ data: [], error: null })
+    const result = await listAvailableInternalExams()
+    expect(result.data[0]?.briefing).toBeNull()
+  })
+
+  it.each([
+    ['total_questions', null],
+    ['time_limit_seconds', null],
+    ['pass_mark', null],
+    ['pass_mark', 'abc'],
+    ['total_questions', Number.POSITIVE_INFINITY],
+  ])('gives briefing null when %s is %j', async (field, value) => {
+    mockRpc.mockResolvedValue({ data: [base], error: null })
+    mockConfigIn.mockResolvedValue({ data: [{ ...CONFIG, [field]: value }], error: null })
+    const result = await listAvailableInternalExams()
+    expect(result.data[0]?.briefing).toBeNull()
+  })
+
+  it('logs and gives every briefing null when the exam_configs query errors, list still succeeds', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockRpc.mockResolvedValue({ data: [base, { ...base, id: 'code-2' }], error: null })
+    mockConfigIn.mockResolvedValue({ data: null, error: { message: 'boom' } })
+    const result = await listAvailableInternalExams()
+    expect(result.success).toBe(true)
+    expect(result.data).toHaveLength(2)
+    expect(result.data.every((r) => r.briefing === null)).toBe(true)
+    expect(spy).toHaveBeenCalled()
   })
 })

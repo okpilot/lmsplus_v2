@@ -29,6 +29,7 @@ const mk = (id: string, name: string): AvailableInternalExam => ({
   expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
   issuedAt: new Date().toISOString(),
   admitted: true,
+  briefing: null,
   sitting: null,
 })
 
