@@ -2,16 +2,15 @@ import { describe, expect, it } from 'vitest'
 import type { RosterRow } from '../queries'
 import { admitLabel, admittedText, canAdmit } from './admit'
 
-type Gate = Pick<RosterRow, 'admittedAt' | 'sessionId' | 'status'>
+type Gate = Pick<RosterRow, 'admittedAt' | 'status'>
 const gate = (over: Partial<Gate> = {}): Gate => ({
   admittedAt: null,
-  sessionId: null,
   status: 'ready',
   ...over,
 })
 
 describe('canAdmit', () => {
-  it('is true only for an open sitting, unadmitted row, no session', () => {
+  it('is true only for an open sitting, unadmitted row, no attempt', () => {
     expect(canAdmit(gate(), 'open')).toBe(true)
   })
 
@@ -30,10 +29,10 @@ describe('canAdmit', () => {
     expect(canAdmit(gate({ admittedAt: '2026-11-20T09:30:00Z' }), 'open')).toBe(false)
   })
 
-  it.each(['running', 'finished', 'voided_attempt', 'discarded'] as const)(
-    'is false for a row with a session in status %s',
+  it.each(['running', 'finished', 'voided_attempt', 'discarded', 'absent'] as const)(
+    'is false for status %s',
     (status) => {
-      expect(canAdmit(gate({ status, sessionId: 's-1' }), 'open')).toBe(false)
+      expect(canAdmit(gate({ status }), 'open')).toBe(false)
     },
   )
 })

@@ -254,11 +254,17 @@ describe('RosterTable admit', () => {
       [
         row({ admittedAt: '2026-11-20T09:30:00Z' }),
         row({ entryId: 'e-2', name: 'Cy', status: 'running', sessionId: 's-2' }),
+        row({ entryId: 'e-3', name: 'Di', status: 'voided_attempt', sessionId: 's-3' }),
       ],
-      2,
+      3,
       OPEN,
     )
     expect(screen.queryAllByRole('button', { name: /admit/ })).toHaveLength(0)
+  })
+
+  it('shows no Admit button for voided_attempt even with no session id', () => {
+    renderTable([row({ status: 'voided_attempt', sessionId: null })], 1, OPEN)
+    expect(admitBtn()).not.toBeInTheDocument()
   })
 
   it('renders no button when admit is null', () => {
@@ -266,9 +272,11 @@ describe('RosterTable admit', () => {
     expect(admitBtn()).not.toBeInTheDocument()
   })
 
-  it('has an sr-only Actions header and 7 columns', () => {
+  it('has an Actions header with an sr-only label and 7 columns', () => {
     renderTable([row()], 1, OPEN)
-    expect(screen.getByRole('columnheader', { name: 'Actions' })).toHaveClass('sr-only')
+    const th = screen.getByRole('columnheader', { name: 'Actions' })
+    expect(th).not.toHaveClass('sr-only')
+    expect(within(th).getByText('Actions')).toHaveClass('sr-only')
     expect(document.querySelectorAll('thead th')).toHaveLength(7)
   })
 
@@ -295,13 +303,19 @@ describe('RosterTable admit', () => {
     expect(screen.queryByText(/Admitted \(UTC\)/)).not.toBeInTheDocument()
   })
 
-  it('shows a failed admit in a role=alert region, and clears it on success', async () => {
+  it('names the candidate in the alert; only a success for that entry clears it', async () => {
     mockAdmit.mockResolvedValueOnce({ success: false, error: 'This sitting is not open.' })
     renderTable([row(), row({ entryId: 'e-2', name: 'Cy' })], 2, OPEN)
     fireEvent.click(admitBtn() as HTMLElement)
-    expect(await screen.findByRole('alert')).toHaveTextContent('This sitting is not open.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Bea Candidate: This sitting is not open.',
+    )
     mockAdmit.mockResolvedValueOnce({ success: true })
     fireEvent.click(screen.getByRole('button', { name: 'ID checked — admit: Cy' }))
+    await waitFor(() => expect(mockAdmit).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('alert')).toHaveTextContent('Bea Candidate: This sitting is not open.')
+    mockAdmit.mockResolvedValueOnce({ success: true })
+    fireEvent.click(admitBtn() as HTMLElement)
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 

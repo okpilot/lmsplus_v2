@@ -1,13 +1,22 @@
+import type { EntryStatus } from '@/app/app/admin/internal-exams/sittings/types'
 import { formatUtc } from '@/lib/utils/format-utc'
 import type { SittingMode } from '@/lib/utils/sitting-mode-label'
 import type { SittingStatus } from '@/lib/utils/sitting-status'
 import type { RosterRow } from '../queries'
 
+const ADMITTABLE_STATUSES: ReadonlySet<EntryStatus> = new Set([
+  'no_code',
+  'waiting',
+  'ready',
+  'expired',
+  'voided',
+])
+
 export function canAdmit(
-  row: Pick<RosterRow, 'admittedAt' | 'sessionId'>,
+  row: Pick<RosterRow, 'admittedAt' | 'status'>,
   sittingStatus: SittingStatus,
 ): boolean {
-  return sittingStatus === 'open' && row.admittedAt === null && row.sessionId === null
+  return sittingStatus === 'open' && row.admittedAt === null && ADMITTABLE_STATUSES.has(row.status)
 }
 
 export function admitLabel(mode: SittingMode): string {

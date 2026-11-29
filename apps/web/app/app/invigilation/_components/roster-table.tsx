@@ -27,6 +27,9 @@ import { AdmitButton } from './admit-button'
 
 const NO_OP = () => {}
 
+type AdmitErrorHandler = (entryId: string, name: string, message: string | null) => void
+type RowError = { entryId: string; name: string; message: string }
+
 export type AdmitContext = { sittingId: string; status: SittingStatus; mode: SittingMode }
 
 function TimeLeft({ row }: Readonly<{ row: RosterRow }>) {
@@ -97,7 +100,7 @@ type SummaryProps = {
   open: boolean
   onToggle: () => void
   admit: AdmitContext | null
-  onError: (message: string | null) => void
+  onError: AdmitErrorHandler
 }
 
 function RosterRowSummary({ row, open, onToggle, admit, onError }: Readonly<SummaryProps>) {
@@ -130,7 +133,7 @@ function RosterRowSummary({ row, open, onToggle, admit, onError }: Readonly<Summ
             sittingId={admit.sittingId}
             name={row.name}
             mode={admit.mode}
-            onError={onError}
+            onError={(message) => onError(row.entryId, row.name, message)}
           />
         )}
       </TableCell>
@@ -145,7 +148,7 @@ function RosterRowView({
 }: Readonly<{
   row: RosterRow
   admit: AdmitContext | null
-  onError: (message: string | null) => void
+  onError: AdmitErrorHandler
 }>) {
   const [open, setOpen] = useState(false)
   return (
@@ -162,44 +165,71 @@ function RosterRowView({
   )
 }
 
+function useAdmitError(): [RowError | null, AdmitErrorHandler] {
+  const [error, setError] = useState<RowError | null>(null)
+  const report: AdmitErrorHandler = (entryId, name, message) =>
+    setError((cur) => {
+      if (message !== null) return { entryId, name, message }
+      return cur?.entryId === entryId ? null : cur
+    })
+  return [error, report]
+}
+
+function EmptyRoster() {
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyDescription>No candidates in this sitting.</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  )
+}
+
+function RosterCaption({ shown, total }: Readonly<{ shown: number; total: number }>) {
+  if (total <= shown) return null
+  return <TableCaption>{`Showing ${shown} of ${total}`}</TableCaption>
+}
+
+function RosterHead() {
+  return (
+    <TableHeader>
+      <TableRow>
+        <TableHead className="w-10">
+          <span className="sr-only">Details</span>
+        </TableHead>
+        <TableHead>Candidate</TableHead>
+        <TableHead>Status</TableHead>
+        <TableHead className="max-lg:hidden">Answered</TableHead>
+        <TableHead>Time left</TableHead>
+        <TableHead className="max-lg:hidden">Result</TableHead>
+        <TableHead>
+          <span className="sr-only">Actions</span>
+        </TableHead>
+      </TableRow>
+    </TableHeader>
+  )
+}
+
+function errorText(error: RowError | null): string | null {
+  return error ? `${error.name}: ${error.message}` : null
+}
+
 export function RosterTable({
   rows,
   totalCount,
   admit,
 }: Readonly<{ rows: RosterRow[]; totalCount: number; admit: AdmitContext | null }>) {
-  const [error, setError] = useState<string | null>(null)
-  if (rows.length === 0) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyDescription>No candidates in this sitting.</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    )
-  }
+  const [error, report] = useAdmitError()
+  if (rows.length === 0) return <EmptyRoster />
   return (
     <>
-      <FieldError role="alert">{error}</FieldError>
+      <FieldError role="alert">{errorText(error)}</FieldError>
       <Table>
-        {totalCount > rows.length ? (
-          <TableCaption>{`Showing ${rows.length} of ${totalCount}`}</TableCaption>
-        ) : null}
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-10">
-              <span className="sr-only">Details</span>
-            </TableHead>
-            <TableHead>Candidate</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="max-lg:hidden">Answered</TableHead>
-            <TableHead>Time left</TableHead>
-            <TableHead className="max-lg:hidden">Result</TableHead>
-            <TableHead className="sr-only">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
+        <RosterCaption shown={rows.length} total={totalCount} />
+        <RosterHead />
         <TableBody>
           {rows.map((r) => (
-            <RosterRowView key={r.entryId} row={r} admit={admit} onError={setError} />
+            <RosterRowView key={r.entryId} row={r} admit={admit} onError={report} />
           ))}
         </TableBody>
       </Table>
