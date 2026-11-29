@@ -122,8 +122,6 @@ export type GdprExportPayload = {
     subject_id: string
     added_at: string
     deleted_at: string | null
-    id_checked_at: string | null
-    admitted_at: string | null
   }>
   audit_events: Array<{
     event_type: string

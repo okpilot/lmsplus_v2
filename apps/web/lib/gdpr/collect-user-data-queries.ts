@@ -244,7 +244,7 @@ export function fetchExamSittingEntries(supabase: SupabaseClient<Database>, user
     (from, to) =>
       supabase
         .from('exam_sitting_entries')
-        .select('id, sitting_id, subject_id, added_at, deleted_at, id_checked_at, admitted_at')
+        .select('id, sitting_id, subject_id, added_at, deleted_at')
         .eq('user_id', userId)
         .order('added_at', { ascending: false })
         .order('id')

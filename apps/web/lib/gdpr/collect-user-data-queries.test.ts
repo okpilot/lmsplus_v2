@@ -196,7 +196,7 @@ describe('fetchExamSittingEntries', () => {
     ])
     expect(select.mock.calls[0]).toEqual(['id', { count: 'exact', head: true }])
     expect(String(select.mock.calls[1]?.[0]).replace(/\s+/g, '')).toBe(
-      'id,sitting_id,subject_id,added_at,deleted_at,id_checked_at,admitted_at',
+      'id,sitting_id,subject_id,added_at,deleted_at',
     )
     expect(order.mock.calls).toEqual([['added_at', { ascending: false }], ['id']])
   })
