@@ -1,6 +1,6 @@
 'use client'
 
-import { type Ref, useEffect, useRef, useState } from 'react'
+import { type Ref, useEffect, useRef } from 'react'
 import { BlockedStartAlert } from '@/app/app/quiz/_components/blocked-start-alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -16,8 +16,8 @@ import { Label } from '@/components/ui/label'
 import { LoadingButton } from '@/components/ui/loading-button'
 import { cn } from '@/lib/utils'
 import type { SittingMode } from '@/lib/utils/sitting-mode-label'
-import { useCodeEntryStart } from '../_hooks/use-code-entry-start'
-import { declarationFor } from '../_utils/declaration'
+import { CODE_LENGTH, sanitize, useCodeEntryForm } from '../_hooks/use-code-entry-form'
+import type { useCodeEntryStart } from '../_hooks/use-code-entry-start'
 import type { AvailableInternalExam } from '../queries'
 import { Briefing } from './briefing'
 import { DeclarationCheckbox } from './declaration-checkbox'
@@ -26,21 +26,6 @@ type Props = {
   open: boolean
   onOpenChange: (open: boolean) => void
   row: AvailableInternalExam | null
-}
-
-const CODE_LENGTH = 8
-// Crockford-style alphabet shared with the issue-code RPC (no I/O/0/1).
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const ALLOWED_RE = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`)
-
-function sanitize(input: string): string {
-  const upper = input.toUpperCase()
-  let out = ''
-  for (const ch of upper) {
-    if (CODE_ALPHABET.includes(ch)) out += ch
-    if (out.length >= CODE_LENGTH) break
-  }
-  return out
 }
 
 type CodeFieldProps = {
@@ -153,58 +138,6 @@ function ModalBody({
       {field}
     </div>
   )
-}
-
-function useCodeEntryForm(row: AvailableInternalExam, onOpenChange: (open: boolean) => void) {
-  const [code, setCode] = useState('')
-  const [accepted, setAccepted] = useState(false)
-  const mode = row.sitting?.mode ?? null
-  const declaration = mode ? declarationFor(mode) : null
-  const startState = useCodeEntryStart(code, accepted ? declaration?.version : undefined)
-  const { setError, isPending, start, reset } = startState
-
-  const canStart =
-    ALLOWED_RE.test(code) && (row.sitting === null || (declaration !== null && accepted))
-
-  function handleClose(next: boolean) {
-    if (!next && isPending) return
-    if (!next) {
-      setCode('')
-      reset()
-    }
-    onOpenChange(next)
-  }
-
-  function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
-    e.preventDefault()
-    if (!ALLOWED_RE.test(code)) {
-      setError(`Code must be ${CODE_LENGTH} characters (letters and digits, no I/O/0/1).`)
-      return
-    }
-    if (!canStart) return
-    start()
-  }
-
-  function handleAcceptedChange(next: boolean) {
-    reset()
-    setAccepted(next)
-  }
-
-  function handleCodeChange(next: string) {
-    reset()
-    setCode(next)
-  }
-  return {
-    ...startState,
-    code,
-    mode,
-    accepted,
-    handleAcceptedChange,
-    canStart,
-    handleClose,
-    handleSubmit,
-    handleCodeChange,
-  }
 }
 
 function CodeEntryDialog({

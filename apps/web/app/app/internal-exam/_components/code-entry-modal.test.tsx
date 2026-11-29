@@ -534,6 +534,25 @@ describe('CodeEntryModal', () => {
     expect(checkbox()).not.toBeChecked()
   })
 
+  it('unticks and shows the other declaration when the sitting mode changes on the same row id', async () => {
+    const { rerender, onOpenChange } = renderModal(sittingRow('remote', { id: 'same-id' }))
+    await typeCode()
+    await userEvent.click(checkbox())
+    expect(startButton()).toBeEnabled()
+    rerender(
+      <CodeEntryModal
+        open
+        onOpenChange={onOpenChange}
+        row={sittingRow('in_person', { id: 'same-id' })}
+      />,
+    )
+    expect(checkbox()).not.toBeChecked()
+    expect(startButton()).toBeDisabled()
+    expect(screen.getAllByRole('listitem')).toHaveLength(4)
+    expect(screen.queryByText(/camera/i)).not.toBeInTheDocument()
+    expect((screen.getByTestId('code-input') as HTMLInputElement).value).toBe('ABCD2345')
+  })
+
   it('sends the same declarationVersion on the blocked-start save-and-start retry', async () => {
     mockStartInternalExam
       .mockResolvedValueOnce({ success: false, error: 'Another session is active', blocked: true })
