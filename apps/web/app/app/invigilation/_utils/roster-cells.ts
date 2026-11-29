@@ -1,3 +1,4 @@
+import { formatUtc } from '@/lib/utils/format-utc'
 import { entryStatusText } from '../../admin/internal-exams/sittings/_utils/entry-text'
 import type { RosterRow } from '../queries'
 
@@ -14,4 +15,13 @@ export function resultText(
   const t = entryStatusText(r)
   if (t.tone === 'neutral') return null
   return { label: t.label, tone: t.tone, score: r.score === null ? '' : `${Math.round(r.score)}%` }
+}
+
+export function lastActivityText(row: Pick<RosterRow, 'lastActivity'>): string {
+  if (!row.lastActivity) return '—'
+  return formatUtc(
+    row.lastActivity,
+    { hour: '2-digit', minute: '2-digit', second: '2-digit' },
+    { label: false },
+  )
 }

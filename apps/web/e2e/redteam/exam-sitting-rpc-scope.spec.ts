@@ -49,6 +49,7 @@ const SOFTDEL_INSTRUCTOR_PASSWORD = 'redteam-sit-softdel-instructor-2026!'
 const INSTRUCTOR_B_EMAIL = 'redteam-sit-instructor-b@lmsplus.local'
 const INSTRUCTOR_B_PASSWORD = 'redteam-sit-instructor-b-2026!'
 const ZERO = '00000000-0000-0000-0000-000000000000'
+const STAFF_WRITE_FNS = ['start_exam_sitting', 'close_exam_sitting']
 
 function sittingCalls(sittingId: string, userId: string): Call[] {
   const s = { p_sitting_id: sittingId }
@@ -69,7 +70,7 @@ function sittingCalls(sittingId: string, userId: string): Call[] {
   ]
 }
 
-// The 2 staff-gated readers; never merged into sittingCalls (MJ expects not_admin there).
+// The 2 staff-gated readers; never merged into sittingCalls (staff-gated, not admin-only).
 function staffReadCalls(sittingId: string): Call[] {
   const s = { p_sitting_id: sittingId }
   return [
@@ -78,7 +79,7 @@ function staffReadCalls(sittingId: string): Call[] {
   ]
 }
 
-// The 7 admin-guard sitting RPCs absent from sittingCalls + the 2 inline MJ calls (22 in total).
+// The 7 admin-guard sitting RPCs absent from sittingCalls + the 2 inline MJ calls: 20 admin-guard RPCs in total (start/close are staff, see the MJ staff-writes test).
 function mjExtraAdminCalls(sittingId: string, userId: string): Call[] {
   const s = { p_sitting_id: sittingId }
   return [
@@ -304,7 +305,7 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
   test('MJ: a student, an instructor and a soft-deleted admin are refused', async () => {
     const before = await sittingState(admin, sittingId)
     const calls: Call[] = [
-      ...sittingCalls(sittingId, victimId),
+      ...sittingCalls(sittingId, victimId).filter((c) => !STAFF_WRITE_FNS.includes(c.fn)),
       {
         fn: 'create_exam_sitting',
         args: {
@@ -316,7 +317,7 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
       { fn: 'list_exam_sittings', args: { p_scope: 'upcoming' } },
       ...mjExtraAdminCalls(sittingId, victimId),
     ]
-    expect(calls).toHaveLength(22)
+    expect(calls).toHaveLength(20)
     for (const [who, client] of [
       ['student', student],
       ['instructor', instructor],
@@ -381,5 +382,86 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
         /not_staff/,
       )
     }
+  })
+
+  test('MJ: start and close refuse a non-invigilator instructor, a student, a soft-deleted staff and anon', async () => {
+    const before = await sittingState(admin, instructorSittingId)
+    const calls = STAFF_WRITE_FNS.map((fn) => ({ fn, args: { p_sitting_id: instructorSittingId } }))
+    for (const c of calls) {
+      const other = await instructorB.rpc(c.fn, c.args)
+      expect(other.error?.message ?? `B ${c.fn}: no error`, `instructor B ${c.fn}`).toMatch(
+        /sitting_not_found/,
+      )
+      for (const [who, client] of [
+        ['student', student],
+        ['soft-deleted instructor', softDelInstructor],
+        ['soft-deleted admin', softDelAdmin],
+      ] as const) {
+        const res = await client.rpc(c.fn, c.args)
+        expect(res.error?.message ?? `${who} ${c.fn}: no error`, `${who} ${c.fn}`).toMatch(
+          /not_staff/,
+        )
+      }
+      const anonRes = await anon.rpc(c.fn, c.args)
+      expect(anonRes.error?.message ?? `anon ${c.fn}: no error`, `anon ${c.fn}`).toMatch(
+        /permission denied/,
+      )
+    }
+    expect(await sittingState(admin, instructorSittingId)).toEqual(before)
+    const { count, error: auditErr } = await admin
+      .from('audit_events')
+      .select('id', { count: 'exact', head: true })
+      .eq('resource_id', instructorSittingId)
+      .in('event_type', ['exam_sitting.started', 'exam_sitting.closed'])
+    expect(auditErr).toBeNull()
+    expect(count).toBe(0)
+
+    const start = await instructorA.rpc('start_exam_sitting', { p_sitting_id: instructorSittingId })
+    expect(start.error?.message ?? null, 'instructor A start').toBeNull()
+    const startRow = (Array.isArray(start.data) ? start.data[0] : start.data) as Record<
+      string,
+      unknown
+    >
+    expect(Object.keys(startRow).sort()).toEqual([
+      'codes_restamped',
+      'entries_without_code',
+      'invigilator_active',
+      'started_at',
+    ])
+    expect(Number.isNaN(Date.parse(String(startRow.started_at)))).toBe(false)
+    expect(startRow).toMatchObject({
+      codes_restamped: 0,
+      entries_without_code: 1,
+      invigilator_active: true,
+    })
+    const close = await instructorA.rpc('close_exam_sitting', { p_sitting_id: instructorSittingId })
+    expect(close.error?.message ?? null, 'instructor A close').toBeNull()
+    const closeRow = (Array.isArray(close.data) ? close.data[0] : close.data) as Record<
+      string,
+      unknown
+    >
+    expect(Object.keys(closeRow).sort()).toEqual([
+      'absent_count',
+      'attempts_running',
+      'closed_at',
+      'codes_voided',
+    ])
+    expect(Number.isNaN(Date.parse(String(closeRow.closed_at)))).toBe(false)
+    expect(closeRow).toMatchObject({ codes_voided: 0, attempts_running: 0, absent_count: 1 })
+  })
+
+  test('MJ: an invigilator instructor cannot reach other admin-only sitting RPCs on own sitting', async () => {
+    const target = instructorSittingId
+    const s = { p_sitting_id: target }
+    const before = await sittingState(admin, target)
+    for (const c of [
+      { fn: 'cancel_exam_sitting', args: s },
+      { fn: 'update_exam_sitting', args: { ...s, p_mode: 'in_person' } },
+      { fn: 'void_sitting_code', args: { ...s, p_code_id: ZERO, p_reason: 'redteam' } },
+    ]) {
+      const res = await instructorA.rpc(c.fn, c.args)
+      expect(res.error?.message ?? `${c.fn}: no error`, c.fn).toMatch(/not_admin/)
+    }
+    expect(await sittingState(admin, target)).toEqual(before)
   })
 })

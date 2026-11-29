@@ -426,6 +426,7 @@ describe('RPC: create_exam_sitting and update_exam_sitting', () => {
   describe('AC-9: guard matrix on every new public RPC', () => {
     let sid: string
     let a2Client: typeof admin
+    const STAFF_WRITE_FNS = ['start_exam_sitting', 'close_exam_sitting']
     const matrix = (): Array<[string, Record<string, unknown>]> => [
       ['create_exam_sitting', { p_scheduled_at: at(1), p_mode: 'remote', p_invigilator_id: w.i1 }],
       ['update_exam_sitting', { p_sitting_id: sid, p_mode: 'in_person' }],
@@ -463,18 +464,29 @@ describe('RPC: create_exam_sitting and update_exam_sitting', () => {
       }
     })
 
-    it('a student and an instructor get not_admin on every RPC', async () => {
+    it('a student and an instructor get not_admin on every admin RPC', async () => {
       await ensure()
-      for (const [fn, args] of matrix()) {
+      for (const [fn, args] of matrix().filter(([fn]) => !STAFF_WRITE_FNS.includes(fn))) {
         expect((await w.clients.s1.rpc(fn, args)).error?.message, `s1 ${fn}`).toBe('not_admin')
         expect((await w.clients.i1.rpc(fn, args)).error?.message, `i1 ${fn}`).toBe('not_admin')
       }
     })
 
-    it('a soft-deleted admin gets not_admin on every RPC', async () => {
+    it('start and close: a student gets not_staff, a non-invigilator instructor sitting_not_found', async () => {
+      await ensure()
+      for (const [fn, args] of matrix().filter(([fn]) => STAFF_WRITE_FNS.includes(fn))) {
+        expect((await w.clients.s1.rpc(fn, args)).error?.message, `s1 ${fn}`).toBe('not_staff')
+        expect((await w.clients.i1.rpc(fn, args)).error?.message, `i1 ${fn}`).toBe(
+          'sitting_not_found',
+        )
+      }
+    })
+
+    it('a soft-deleted admin gets not_admin on every admin RPC and not_staff on start/close', async () => {
       await ensure()
       for (const [fn, args] of matrix()) {
-        expect((await a2Client.rpc(fn, args)).error?.message, fn).toBe('not_admin')
+        const want = STAFF_WRITE_FNS.includes(fn) ? 'not_staff' : 'not_admin'
+        expect((await a2Client.rpc(fn, args)).error?.message, fn).toBe(want)
       }
     })
 
