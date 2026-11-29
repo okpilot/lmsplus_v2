@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -283,7 +283,12 @@ describe('CodeEntryModal', () => {
   it('starts the exam once when the form is submitted twice before the action resolves', async () => {
     // Never-resolving promise keeps isPending true so the button stays in the
     // loading state, simulating a double-submit race.
-    mockStartInternalExam.mockReturnValue(new Promise(() => {}))
+    let release: (v: { success: false; error: string }) => void = () => {}
+    mockStartInternalExam.mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve
+      }),
+    )
     renderModal()
     const input = screen.getByTestId('code-input') as HTMLInputElement
     await userEvent.type(input, 'ABCD2345')
@@ -294,6 +299,8 @@ describe('CodeEntryModal', () => {
     form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }))
 
     await waitFor(() => expect(mockStartInternalExam).toHaveBeenCalledTimes(1))
+    release({ success: false, error: 'done' })
+    await screen.findByRole('alert')
   })
 
   it('allows a retry after the action returns a failure response', async () => {
@@ -509,6 +516,49 @@ describe('CodeEntryModal', () => {
       code: 'ABCD2345',
       declarationVersion: 'in-person-v1',
     })
+  })
+
+  it('withdraws the save-and-start offer when the declaration is unticked', async () => {
+    mockStartInternalExam.mockResolvedValueOnce({
+      success: false,
+      error: 'Another session is active',
+      blocked: true,
+    })
+    mockGetActivePracticeSession.mockResolvedValue({
+      success: true,
+      session: { sessionId: 'blocker-1', subjectName: 'Meteorology' },
+    })
+    renderModal(sittingRow('remote'))
+    await typeCode()
+    await userEvent.click(checkbox())
+    await userEvent.click(startButton())
+    await screen.findByRole('button', { name: /save quiz for later and start exam/i })
+    await waitFor(() => expect(checkbox()).not.toHaveAttribute('aria-disabled', 'true'))
+
+    await userEvent.click(checkbox())
+
+    expect(
+      screen.queryByRole('button', { name: /save quiz for later and start exam/i }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Another session is active')).not.toBeInTheDocument()
+  })
+
+  it('does not start when the declaration is unticked and the form is submitted', async () => {
+    renderModal(sittingRow('remote'))
+    await typeCode()
+    await userEvent.click(checkbox())
+    await userEvent.click(checkbox())
+    fireEvent.submit(screen.getByTestId('code-entry-form'))
+    expect(mockStartInternalExam).not.toHaveBeenCalled()
+  })
+
+  it('disables the declaration checkbox while the start is pending', async () => {
+    mockStartInternalExam.mockReturnValue(new Promise(() => {}))
+    renderModal(sittingRow('remote'))
+    await typeCode()
+    await userEvent.click(checkbox())
+    await userEvent.click(startButton())
+    await waitFor(() => expect(checkbox()).toHaveAttribute('aria-disabled', 'true'))
   })
 
   it('starts once when a sitting row form is submitted twice before the action resolves', async () => {

@@ -28,4 +28,13 @@ describe('DeclarationCheckbox', () => {
     )
     expect(onCheckedChange).toHaveBeenCalledWith(true)
   })
+
+  it('renders a disabled checkbox when disabled', () => {
+    render(
+      <DeclarationCheckbox mode="remote" checked={false} onCheckedChange={() => {}} disabled />,
+    )
+    expect(
+      screen.getByRole('checkbox', { name: /I have read and accept these conditions\./i }),
+    ).toHaveAttribute('aria-disabled', 'true')
+  })
 })

@@ -9,9 +9,10 @@ type Props = {
   mode: SittingMode
   checked: boolean
   onCheckedChange: (checked: boolean) => void
+  disabled?: boolean
 }
 
-export function DeclarationCheckbox({ mode, checked, onCheckedChange }: Readonly<Props>) {
+export function DeclarationCheckbox({ mode, checked, onCheckedChange, disabled }: Readonly<Props>) {
   return (
     <div className="space-y-stack">
       <ul className="list-disc space-y-1 pl-5 text-body">
@@ -24,6 +25,7 @@ export function DeclarationCheckbox({ mode, checked, onCheckedChange }: Readonly
           id="internal-exam-declaration"
           data-testid="declaration-checkbox"
           checked={checked}
+          disabled={disabled}
           onCheckedChange={(next) => onCheckedChange(next === true)}
         />
         <Label htmlFor="internal-exam-declaration">I have read and accept these conditions.</Label>

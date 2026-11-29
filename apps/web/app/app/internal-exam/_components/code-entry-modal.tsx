@@ -127,12 +127,14 @@ function ModalBody({
   mode,
   accepted,
   onAcceptedChange,
+  pending,
   field,
 }: Readonly<{
   row: AvailableInternalExam
   mode: SittingMode | null
   accepted: boolean
   onAcceptedChange: (next: boolean) => void
+  pending: boolean
   field: React.ReactNode
 }>) {
   if (row.sitting === null) return field
@@ -140,7 +142,12 @@ function ModalBody({
     <div className="min-h-0 flex-1 space-y-stack overflow-y-auto p-dialog-pad">
       <Briefing row={row} />
       {mode && (
-        <DeclarationCheckbox mode={mode} checked={accepted} onCheckedChange={onAcceptedChange} />
+        <DeclarationCheckbox
+          mode={mode}
+          checked={accepted}
+          onCheckedChange={onAcceptedChange}
+          disabled={pending}
+        />
       )}
       {field}
     </div>
@@ -152,8 +159,11 @@ function useCodeEntryForm(row: AvailableInternalExam, onOpenChange: (open: boole
   const [accepted, setAccepted] = useState(false)
   const mode = row.sitting?.mode ?? null
   const declaration = mode ? declarationFor(mode) : null
-  const startState = useCodeEntryStart(code, declaration?.version)
+  const startState = useCodeEntryStart(code, accepted ? declaration?.version : undefined)
   const { setError, isPending, start, reset } = startState
+
+  const canStart =
+    ALLOWED_RE.test(code) && (row.sitting === null || (declaration !== null && accepted))
 
   function handleClose(next: boolean) {
     if (!next && isPending) return
@@ -170,22 +180,25 @@ function useCodeEntryForm(row: AvailableInternalExam, onOpenChange: (open: boole
       setError(`Code must be ${CODE_LENGTH} characters (letters and digits, no I/O/0/1).`)
       return
     }
+    if (!canStart) return
     start()
+  }
+
+  function handleAcceptedChange(next: boolean) {
+    reset()
+    setAccepted(next)
   }
 
   function handleCodeChange(next: string) {
     reset()
     setCode(next)
   }
-
-  const canStart =
-    ALLOWED_RE.test(code) && (row.sitting === null || (declaration !== null && accepted))
   return {
     ...startState,
     code,
     mode,
     accepted,
-    setAccepted,
+    handleAcceptedChange,
     canStart,
     handleClose,
     handleSubmit,
@@ -235,7 +248,8 @@ function CodeEntryDialog({
             row={row}
             mode={form.mode}
             accepted={form.accepted}
-            onAcceptedChange={form.setAccepted}
+            onAcceptedChange={form.handleAcceptedChange}
+            pending={form.isPending}
             field={field}
           />
           <ModalFooter
