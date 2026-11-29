@@ -72,6 +72,10 @@ describe('RPC: start_internal_exam_session sitting gate, removed entry and overd
           sitting_id: sitting.id,
           user_id: s.id,
           subject_id: subjectId,
+          id_checked_at: openedAt,
+          id_checked_by: adminId,
+          admitted_at: openedAt,
+          admitted_by: adminId,
         })
         .select('id')
         .single(),

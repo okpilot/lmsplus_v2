@@ -18,6 +18,7 @@ import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAdminClient } from '../helpers/supabase'
 import {
+  admitEntriesAsService,
   cleanupSittingFixtures,
   createSittingRpc,
   type SittingTrack,
@@ -156,6 +157,7 @@ test.describe('Red Team: admin direct DML on sitting entries and codes (MS)', ()
     const iss = await adminClient.rpc('issue_sitting_exam_codes', { p_sitting_id: sittingId })
     expect(iss.error).toBeNull()
     expect(iss.data?.[0]?.issued, JSON.stringify(iss.data)).toBe(1)
+    await admitEntriesAsService(admin, sittingId)
 
     const [entryId] = await liveEntries(admin, sittingId)
     if (!entryId) throw new Error('no entry')
