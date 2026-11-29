@@ -23,11 +23,11 @@ import { Briefing } from './briefing'
 import { DeclarationCheckbox } from './declaration-checkbox'
 
 export function focusCodeInput(inputRef: RefObject<HTMLInputElement | null>) {
-  return (openType?: string): boolean => {
+  return (openType?: string): boolean | HTMLElement => {
     const touch =
       openType === 'touch' ||
       (!openType && window.matchMedia?.('(pointer: coarse)').matches === true)
-    if (touch) return true
+    if (touch) return inputRef.current?.closest<HTMLElement>('[role="dialog"]') ?? true
     inputRef.current?.focus({ preventScroll: true })
     return false
   }

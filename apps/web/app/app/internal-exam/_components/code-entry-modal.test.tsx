@@ -650,16 +650,25 @@ describe('focusCodeInput', () => {
     vi.unstubAllGlobals()
   })
 
-  it('leaves the input unfocused when the open type is unknown and the pointer is coarse', () => {
+  function mountInDialog() {
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.tabIndex = -1
+    const input = document.createElement('input')
+    dialog.appendChild(input)
+    document.body.appendChild(dialog)
+    return { dialog, input }
+  }
+
+  it('returns the dialog when the open type is unknown and the pointer is coarse', () => {
     vi.stubGlobal(
       'matchMedia',
       vi.fn(() => ({ matches: true })),
     )
-    const input = document.createElement('input')
-    document.body.appendChild(input)
-    expect(focusCodeInput({ current: input })()).toBe(true)
+    const { dialog, input } = mountInDialog()
+    expect(focusCodeInput({ current: input })()).toBe(dialog)
     expect(document.activeElement).not.toBe(input)
-    input.remove()
+    dialog.remove()
   })
 
   it('focuses the input when the open type is unknown and the pointer is fine', () => {
@@ -682,7 +691,14 @@ describe('focusCodeInput', () => {
     input.remove()
   })
 
-  it('leaves the input unfocused and the popup default focus on touch', () => {
+  it('returns the dialog on touch', () => {
+    const { dialog, input } = mountInDialog()
+    expect(focusCodeInput({ current: input })('touch')).toBe(dialog)
+    expect(document.activeElement).not.toBe(input)
+    dialog.remove()
+  })
+
+  it('returns true on touch without a dialog ancestor', () => {
     const input = document.createElement('input')
     document.body.appendChild(input)
     expect(focusCodeInput({ current: input })('touch')).toBe(true)
