@@ -213,6 +213,13 @@ describe('RosterTable markup', () => {
     }
   })
 
+  it('constrains the actions cell width and wraps the error inside it', () => {
+    renderTable([row()])
+    const cell = screen.getByRole('table').querySelector('tbody tr:last-child td:last-child')
+    expect(cell?.className).toMatch(/\bw-1\/3\b/)
+    expect(cell?.className).toContain('whitespace-normal')
+  })
+
   it('renders none of the code, question, answer or email fields it is handed', () => {
     const { container } = renderTable([
       row({

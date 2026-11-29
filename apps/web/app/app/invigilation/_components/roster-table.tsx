@@ -104,7 +104,7 @@ function RosterRowSummary({ row, open, onToggle, admit, onError, error }: Readon
       <TableCell className="w-10">
         <RowToggle name={row.name} open={open} onToggle={onToggle} />
       </TableCell>
-      <TableCell>
+      <TableCell className="max-lg:whitespace-normal">
         <span className="font-medium">{row.name}</span>
         <span className="ml-2 text-caption text-muted-foreground">{row.subjectShort}</span>
       </TableCell>
@@ -121,7 +121,7 @@ function RosterRowSummary({ row, open, onToggle, admit, onError, error }: Readon
       <TableCell className="max-lg:hidden">
         <Result row={row} />
       </TableCell>
-      <TableCell className="text-right">
+      <TableCell className="w-1/3 whitespace-normal text-right lg:w-1/4">
         {admit && canAdmit(row, admit.status) && (
           <AdmitButton
             entryId={row.entryId}
@@ -132,7 +132,7 @@ function RosterRowSummary({ row, open, onToggle, admit, onError, error }: Readon
             onError={(message) => onError(row.entryId, message)}
           />
         )}
-        <FieldError role="alert" className="justify-end text-left">
+        <FieldError role="alert" className="justify-end break-words text-left">
           {error}
         </FieldError>
       </TableCell>
