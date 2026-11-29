@@ -158,7 +158,7 @@ BEGIN
                 AND s.status = 'open' AND private.sitting_day_ended(s.scheduled_at)) THEN
     PERFORM 1 FROM private.close_exam_sitting_core(p_sitting_id, NULL, NULL, true);
   END IF;
-  -- target first, then the others with SKIP LOCKED: the only blocking lock is the target's.
+  -- others are locked with SKIP LOCKED, so the only lock that can wait is the target's.
   PERFORM private.close_expired_sittings(v_g.org_id);
   SELECT COALESCE(s.started_by, s.created_by) INTO v_actor FROM public.exam_sittings s
    WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id AND s.deleted_at IS NULL AND s.status IN ('scheduled', 'open');
@@ -219,7 +219,7 @@ BEGIN
                 AND s.status = 'open' AND private.sitting_day_ended(s.scheduled_at)) THEN
     PERFORM 1 FROM private.close_exam_sitting_core(p_sitting_id, NULL, NULL, true);
   END IF;
-  -- target first, then the others with SKIP LOCKED: the only blocking lock is the target's.
+  -- others are locked with SKIP LOCKED, so the only lock that can wait is the target's.
   PERFORM private.close_expired_sittings(v_g.org_id);
   SELECT COALESCE(s.started_by, s.created_by) INTO v_actor FROM public.exam_sittings s
    WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id AND s.deleted_at IS NULL AND s.status IN ('scheduled', 'open');
