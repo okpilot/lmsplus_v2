@@ -1,18 +1,22 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
+  cleanupReferenceData,
   cleanupTestData,
   createTestOrg,
   createTestUser,
   fixtureSuffix,
   getAdminClient,
+  type ReferenceIds,
+  seedReferenceData,
   signInAs,
 } from '@/lib/integration-support/harness'
-import { getSitting, listMySittings } from './queries'
+import { getRoster, getSitting, listMySittings } from './queries'
 
 const admin = getAdminClient()
 const suffix = fixtureSuffix()
 const password = 'test-pass-123'
 const instructorEmail = `int-inv-ins-${suffix}@test.local`
+const rosterEmail = `int-inv-ros-${suffix}@test.local`
 const studentEmail = `int-inv-stu-${suffix}@test.local`
 const DAY_MS = 24 * 60 * 60 * 1000
 const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000'
@@ -22,9 +26,15 @@ let adminId: string
 let instructorId: string
 let otherInstructorId: string
 let studentId: string
+let rosterInstructorId: string
 let todayId: string
 let upcomingId: string
 let foreignId: string
+let rosterId: string
+let candidateAId: string
+let candidateBId: string
+let refs: ReferenceIds | undefined
+const subjectCode = `IR${suffix}`.slice(0, 20)
 
 async function insertSitting(invigilatorId: string, scheduledAt: string): Promise<string> {
   const { data, error } = await admin
@@ -41,6 +51,20 @@ async function insertSitting(invigilatorId: string, scheduledAt: string): Promis
     .single()
   if (error || !data) throw new Error(`insertSitting: ${error?.message ?? 'no row'}`)
   return data.id as string
+}
+
+async function insertCandidateEntry(userId: string, subjectId: string): Promise<void> {
+  const cand = await admin
+    .from('exam_sitting_candidates')
+    .insert({ organization_id: orgId, sitting_id: rosterId, user_id: userId })
+  if (cand.error) throw new Error(`insertCandidate: ${cand.error.message}`)
+  const entry = await admin.from('exam_sitting_entries').insert({
+    organization_id: orgId,
+    sitting_id: rosterId,
+    user_id: userId,
+    subject_id: subjectId,
+  })
+  if (entry.error) throw new Error(`insertEntry: ${entry.error.message}`)
 }
 
 describe('invigilation staff reads (app-layer integration)', () => {
@@ -76,18 +100,64 @@ describe('invigilation staff reads (app-layer integration)', () => {
       password,
       role: 'student',
     })
-    const now = Date.now()
-    todayId = await insertSitting(instructorId, new Date(now).toISOString())
-    upcomingId = await insertSitting(instructorId, new Date(now + 3 * DAY_MS).toISOString())
-    foreignId = await insertSitting(otherInstructorId, new Date(now + 4 * DAY_MS).toISOString())
+    rosterInstructorId = await createTestUser({
+      admin,
+      orgId,
+      email: rosterEmail,
+      password,
+      role: 'instructor',
+      fullName: `Rosa Roster ${suffix}`,
+    })
+    const noon = new Date()
+    noon.setUTCHours(12, 0, 0, 0)
+    const noonMs = noon.getTime()
+    todayId = await insertSitting(instructorId, new Date(noonMs).toISOString())
+    upcomingId = await insertSitting(instructorId, new Date(noonMs + 3 * DAY_MS).toISOString())
+    foreignId = await insertSitting(otherInstructorId, new Date(noonMs + 4 * DAY_MS).toISOString())
+    rosterId = await insertSitting(rosterInstructorId, new Date(noonMs).toISOString())
+    refs = await seedReferenceData({
+      admin,
+      subjectCode,
+      subjectName: `Roster subject ${suffix}`,
+      topicCode: `${subjectCode}-T`,
+      topicName: `Roster topic ${suffix}`,
+    })
+    candidateAId = await createTestUser({
+      admin,
+      orgId,
+      email: `int-inv-ca-${suffix}@test.local`,
+      password,
+      role: 'student',
+      fullName: `Alice Candidate ${suffix}`,
+    })
+    candidateBId = await createTestUser({
+      admin,
+      orgId,
+      email: `int-inv-cb-${suffix}@test.local`,
+      password,
+      role: 'student',
+      fullName: `Bob Candidate ${suffix}`,
+    })
+    for (const userId of [candidateAId, candidateBId]) {
+      await insertCandidateEntry(userId, refs.subjectId)
+    }
   })
 
   afterAll(async () => {
     await cleanupTestData({
       admin,
       orgId,
-      userIds: [adminId, instructorId, otherInstructorId, studentId],
+      userIds: [
+        adminId,
+        instructorId,
+        otherInstructorId,
+        studentId,
+        rosterInstructorId,
+        candidateAId,
+        candidateBId,
+      ],
     })
+    await cleanupReferenceData({ admin, refs: [refs] })
   })
 
   describe('listMySittings', () => {
@@ -132,7 +202,6 @@ describe('invigilation staff reads (app-layer integration)', () => {
         status: 'scheduled',
         mode: 'remote',
         invigilatorName: `Ivy Invigilator ${suffix}`,
-        permittedMaterials: `int-inv-${suffix}`,
         candidates: 0,
         unstartedCodes: 0,
         running: 0,
@@ -153,6 +222,53 @@ describe('invigilation staff reads (app-layer integration)', () => {
     it('refuses a student caller', async () => {
       await signInAs(studentEmail, password)
       await expect(getSitting(todayId)).rejects.toThrow('NEXT_REDIRECT:/app/dashboard')
+    })
+  })
+
+  describe('getRoster', () => {
+    it('lists every candidate entry with its row shape', async () => {
+      await signInAs(rosterEmail, password)
+      const result = await getRoster(rosterId)
+      expect(result.totalCount).toBe(2)
+      expect(result.rows).toHaveLength(2)
+      expect(result.rows.map((r) => r.name).sort()).toEqual([
+        `Alice Candidate ${suffix}`,
+        `Bob Candidate ${suffix}`,
+      ])
+      expect(result.rows[0]).toEqual({
+        entryId: expect.any(String),
+        name: expect.any(String),
+        subjectShort: subjectCode,
+        status: 'no_code',
+        sessionId: null,
+        startedAtMs: null,
+        totalQuestions: null,
+        answeredCount: null,
+        timeLimitSeconds: null,
+        lastActivity: null,
+        score: null,
+        passed: null,
+      })
+    })
+
+    it('returns an empty roster for a sitting without entries', async () => {
+      await signInAs(instructorEmail, password)
+      await expect(getRoster(todayId)).resolves.toEqual({ rows: [], totalCount: 0 })
+    })
+
+    it('responds not-found for an unknown sitting', async () => {
+      await signInAs(instructorEmail, password)
+      await expect(getRoster(UNKNOWN_ID)).rejects.toThrow('NEXT_NOT_FOUND')
+    })
+
+    it('responds not-found for a sitting another instructor invigilates', async () => {
+      await signInAs(instructorEmail, password)
+      await expect(getRoster(foreignId)).rejects.toThrow('NEXT_NOT_FOUND')
+    })
+
+    it('refuses a student caller', async () => {
+      await signInAs(studentEmail, password)
+      await expect(getRoster(rosterId)).rejects.toThrow('NEXT_REDIRECT:/app/dashboard')
     })
   })
 })

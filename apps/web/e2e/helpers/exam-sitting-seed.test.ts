@@ -13,12 +13,20 @@ import { createStudent, insertPassedSession, seedSitting } from './exam-sitting-
 type Insert = { table: string; rows: Record<string, unknown>[] }
 
 const isCalls: string[] = []
+const questionEqs: string[] = []
 
 function fakeAdmin(
-  opts: { failUsersInsert?: boolean; failRollback?: boolean; dropFirstEntryId?: boolean } = {},
+  opts: {
+    failUsersInsert?: boolean
+    failRollback?: boolean
+    dropFirstEntryId?: boolean
+    malformedQuestions?: boolean
+    questionCount?: number
+  } = {},
 ) {
   const inserts: Insert[] = []
   isCalls.length = 0
+  questionEqs.length = 0
   const createUserArgs: Record<string, unknown>[] = []
   const created: string[] = []
   const deleted: string[] = []
@@ -43,9 +51,21 @@ function fakeAdmin(
         const rows = lastInsert.map((r) => ({ id: `e-${r.subject_id}`, subject_id: r.subject_id }))
         return { data: opts.dropFirstEntryId ? rows.slice(1) : rows.reverse(), error: null }
       }
-      return { data: [{ id: `id-${++n}`, short: 'FPM', course_id: 'course-1' }], error: null }
+      if (table === 'questions' && opts.malformedQuestions) return { data: [{}], error: null }
+      if (table === 'questions') {
+        const count = opts.questionCount ?? 3
+        return { data: Array.from({ length: count }, (_, i) => ({ id: `q-${i}` })), error: null }
+      }
+      return {
+        data: [{ id: `id-${++n}`, short: 'FPM', course_id: 'course-1', organization_id: 'org-1' }],
+        error: null,
+      }
     }
-    for (const m of ['select', 'eq', 'in', 'order', 'limit', 'like', 'neq']) {
+    api.eq = (col: string, val: unknown) => {
+      if (table === 'questions') questionEqs.push(`${col}=${val}`)
+      return api
+    }
+    for (const m of ['select', 'in', 'order', 'limit', 'like', 'neq']) {
       api[m] = () => api
     }
     api.is = (col: string, val: unknown) => {
@@ -64,7 +84,8 @@ function fakeAdmin(
       updates.push({ table, rows: [row] })
       return api
     }
-    api.single = () => Promise.resolve({ data: { id: `id-${++n}` }, error: null })
+    api.single = () =>
+      Promise.resolve({ data: { id: `id-${++n}`, organization_id: 'org-1' }, error: null })
     api.maybeSingle = () =>
       Promise.resolve({
         data: table === 'exam_configs' ? { pass_mark: 70 } : { id: `id-${++n}` },
@@ -361,5 +382,55 @@ describe('createStudent', () => {
     await expect(createStudent(mockGetAdminClient(), 'o', 'Ann', 'flowSeed')).rejects.toThrow(
       'flowSeed auth user: nope',
     )
+  })
+})
+
+describe('seedSitting running entries', () => {
+  it('seeds a live unfinished session, a consumed code and three answered progress rows', async () => {
+    const { inserts } = fakeAdmin()
+    const before = Date.now()
+    await seedSitting({ people: [{ name: 'Ann', entries: [{ state: 'running' }] }] })
+    const session = inserts.find((i) => i.table === 'quiz_sessions')?.rows[0]
+    expect(session).toMatchObject({ student_id: expect.any(String), mode: 'internal_exam' })
+    expect(session?.ended_at ?? null).toBeNull()
+    expect(Date.parse(String(session?.started_at))).toBeGreaterThanOrEqual(before - 60_000)
+    const progress = inserts
+      .filter((i) => i.table === 'quiz_session_progress')
+      .flatMap((i) => i.rows)
+    expect(progress).toHaveLength(3)
+    const code = inserts.find((i) => i.table === 'internal_exam_codes')?.rows[0]
+    expect(code?.consumed_at).toBeTruthy()
+    expect(code?.consumed_session_id).toEqual(expect.any(String))
+  })
+
+  it('looks questions up by the entry subject only', async () => {
+    fakeAdmin()
+    await seedSitting({
+      people: [{ name: 'Ann', entries: [{ state: 'live' }, { state: 'running' }] }],
+    })
+    expect(questionEqs).toContain('subject_id=s-2')
+    expect(questionEqs.filter((e) => e.startsWith('subject_id='))).toEqual(['subject_id=s-2'])
+  })
+
+  it('scopes the question lookup to the org the session is inserted under', async () => {
+    const { inserts } = fakeAdmin()
+    await seedSitting({ people: [{ name: 'Ann', entries: [{ state: 'running' }] }] })
+    const orgId = inserts.find((i) => i.table === 'quiz_sessions')?.rows[0]?.organization_id
+    expect(typeof orgId).toBe('string')
+    expect(questionEqs).toContain(`organization_id=${String(orgId)}`)
+  })
+
+  it('fails when the entry subject has fewer than 3 questions', async () => {
+    fakeAdmin({ questionCount: 2 })
+    await expect(
+      seedSitting({ people: [{ name: 'Ann', entries: [{ state: 'running' }] }] }),
+    ).rejects.toThrow(/questions: fewer than 3 in subject s-1 of org /)
+  })
+
+  it('fails when a question row has no string id', async () => {
+    fakeAdmin({ malformedQuestions: true })
+    await expect(
+      seedSitting({ people: [{ name: 'Ann', entries: [{ state: 'running' }] }] }),
+    ).rejects.toThrow(/seedSitting question lookup/)
   })
 })

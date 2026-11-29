@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { PAGE_SIZE } from '@/app/app/admin/internal-exams/pagination'
+import { ENTRY_STATUSES, type EntryStatus } from '@/app/app/admin/internal-exams/sittings/types'
 import { requireStaff } from '@/lib/auth/require-staff'
 import type { SittingMode } from '@/lib/utils/sitting-mode-label'
 import { isSittingStatus, type SittingStatus } from '@/lib/utils/sitting-status'
@@ -23,7 +24,7 @@ export type SittingListRow = SittingCountsData & {
   invigilatorName: string
 }
 
-export type SittingDetail = SittingListRow & { permittedMaterials: string | null }
+export type SittingDetail = SittingListRow
 
 type Supabase = Awaited<ReturnType<typeof requireStaff>>['supabase']
 
@@ -109,10 +110,68 @@ export async function getSitting(id: string): Promise<SittingDetail> {
     status: toStatus(r.status),
     mode: toMode(r.mode),
     invigilatorName: r.invigilator_name,
-    permittedMaterials: r.permitted_materials,
     candidates: r.candidates,
     unstartedCodes: r.unstarted_codes,
     running: r.running,
     finished: r.finished,
+  }
+}
+
+const ROSTER_LIMIT = 500
+
+export type RosterRow = {
+  entryId: string
+  name: string
+  subjectShort: string
+  status: EntryStatus
+  sessionId: string | null
+  startedAtMs: number | null
+  totalQuestions: number | null
+  answeredCount: number | null
+  timeLimitSeconds: number | null
+  lastActivity: string | null
+  score: number | null
+  passed: boolean | null
+}
+
+function toEntryStatus(v: string): EntryStatus {
+  const found = ENTRY_STATUSES.find((s) => s === v)
+  if (!found) throw new Error(`Unknown entry status: ${v}`)
+  return found
+}
+
+function toMs(iso: string | null): number | null {
+  if (iso === null) return null
+  const ms = Date.parse(iso)
+  return Number.isNaN(ms) ? null : ms
+}
+
+export async function getRoster(
+  sittingId: string,
+): Promise<{ rows: RosterRow[]; totalCount: number }> {
+  const { supabase } = await requireStaff()
+  const { data, error } = await supabase.rpc('list_invigilation_roster', {
+    p_sitting_id: sittingId,
+    p_limit: ROSTER_LIMIT,
+    p_offset: 0,
+  })
+  if (error) loadFailure('roster', error.message)
+  const list = data ?? []
+  return {
+    rows: list.map((r) => ({
+      entryId: r.entry_id,
+      name: r.full_name,
+      subjectShort: r.subject_short,
+      status: toEntryStatus(r.status),
+      sessionId: r.session_id,
+      startedAtMs: toMs(r.started_at),
+      totalQuestions: r.total_questions,
+      answeredCount: r.answered_count,
+      timeLimitSeconds: r.time_limit_seconds,
+      lastActivity: r.last_activity,
+      score: r.status === 'finished' && r.score !== null ? Number(r.score) : null,
+      passed: r.status === 'finished' ? r.passed : null,
+    })),
+    totalCount: Number(list[0]?.total_count ?? 0),
   }
 }
