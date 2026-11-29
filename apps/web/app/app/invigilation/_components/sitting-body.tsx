@@ -1,7 +1,8 @@
+import type { AdmitContext } from '../_utils/admit'
 import type { SittingView } from '../[sittingId]/load-sitting-view'
 import { LiveRefresh } from './live-refresh'
 import { LiveUpdateNotice } from './live-update-notice'
-import { type AdmitContext, RosterTable } from './roster-table'
+import { RosterTable } from './roster-table'
 import { SittingCounts } from './sitting-counts'
 import { SittingPageHeader } from './sitting-page-header'
 

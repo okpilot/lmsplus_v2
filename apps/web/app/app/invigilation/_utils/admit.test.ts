@@ -14,7 +14,7 @@ describe('canAdmit', () => {
     expect(canAdmit(gate(), 'open')).toBe(true)
   })
 
-  it.each(['no_code', 'waiting', 'ready', 'expired', 'voided'] as const)(
+  it.each(['no_code', 'ready', 'expired', 'voided'] as const)(
     'is true for an unadmitted %s row when open',
     (status) => {
       expect(canAdmit(gate({ status }), 'open')).toBe(true)

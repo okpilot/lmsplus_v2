@@ -17,18 +17,14 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
-import type { SittingMode } from '@/lib/utils/sitting-mode-label'
-import type { SittingStatus } from '@/lib/utils/sitting-status'
 import { ExamCountdownTimer } from '../../quiz/_components/exam-countdown-timer'
 import { type AdmitErrorHandler, useAdmitError } from '../_hooks/use-admit-error'
-import { admitSubject, admittedText, canAdmit } from '../_utils/admit'
+import { type AdmitContext, admittedText, canAdmit } from '../_utils/admit'
 import { answeredText, lastActivityText, resultText } from '../_utils/roster-cells'
 import type { RosterRow } from '../queries'
 import { AdmitButton } from './admit-button'
 
 const NO_OP = () => {}
-
-export type AdmitContext = { sittingId: string; status: SittingStatus; mode: SittingMode }
 
 function TimeLeft({ row }: Readonly<{ row: RosterRow }>) {
   if (row.status !== 'running' || row.startedAtMs === null || row.timeLimitSeconds === null) {
@@ -133,9 +129,7 @@ function RosterRowSummary({ row, open, onToggle, admit, onError, error }: Readon
             name={row.name}
             subjectShort={row.subjectShort}
             mode={admit.mode}
-            onError={(message) =>
-              onError(row.entryId, admitSubject(row.name, row.subjectShort), message)
-            }
+            onError={(message) => onError(row.entryId, message)}
           />
         )}
         <FieldError role="alert" className="justify-end text-left">

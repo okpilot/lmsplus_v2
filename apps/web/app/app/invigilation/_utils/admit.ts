@@ -4,9 +4,10 @@ import type { SittingMode } from '@/lib/utils/sitting-mode-label'
 import type { SittingStatus } from '@/lib/utils/sitting-status'
 import type { RosterRow } from '../queries'
 
+export type AdmitContext = { sittingId: string; status: SittingStatus; mode: SittingMode }
+
 const ADMITTABLE_STATUSES: ReadonlySet<EntryStatus> = new Set([
   'no_code',
-  'waiting',
   'ready',
   'expired',
   'voided',
