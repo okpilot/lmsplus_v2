@@ -109,6 +109,10 @@ A layout or page check does not protect a **Server Action**: it is reachable by 
 
 ---
 
+### Staff Route Protection
+
+Staff routes (`/app/invigilation` and `/app/invigilation/*`) call `requireStaff()` (`apps/web/lib/auth/require-staff.ts`): admin or instructor, else redirect to `/app/dashboard`. UI redirect only; the invigilation RPCs enforce staff access (`private.sitting_staff_guard()`).
+
 ## 3. Row Level Security (RLS)
 
 **Rule: Every table must have RLS enabled, with a policy covering every command that is intended to be permitted — using the clause that command actually accepts.**
