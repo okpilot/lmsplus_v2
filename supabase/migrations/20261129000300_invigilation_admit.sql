@@ -11,7 +11,7 @@ ALTER TABLE public.exam_sitting_entries
   ADD CONSTRAINT exam_sitting_entries_admitted_requires_id_check_chk CHECK (admitted_at IS NULL OR id_checked_at IS NOT NULL);
 GRANT SELECT (id_checked_at, admitted_at) ON public.exam_sitting_entries TO authenticated;
 
--- Tokens: not_authenticated, not_staff, invalid_input, sitting_not_found, sitting_closed, sitting_day_ended, sitting_not_open.
+-- Tokens: not_authenticated, not_staff, invalid_input, sitting_not_found, sitting_closed, sitting_day_ended, sitting_not_open, entry_has_attempt.
 CREATE FUNCTION public.admit_sitting_entry(p_entry_id uuid)
 RETURNS void
 LANGUAGE plpgsql
@@ -39,6 +39,10 @@ BEGIN
    FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
   IF v_e.admitted_at IS NOT NULL THEN RETURN; END IF;
+  IF EXISTS (SELECT 1 FROM public.internal_exam_codes c
+              WHERE c.sitting_entry_id = p_entry_id AND c.organization_id = v_g.org_id AND c.consumed_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'entry_has_attempt';
+  END IF;
 
   UPDATE public.exam_sitting_entries e
      SET id_checked_at = COALESCE(e.id_checked_at, v_now),

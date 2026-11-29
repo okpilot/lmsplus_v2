@@ -411,6 +411,30 @@ describe('RPC: admit_sitting_entry (#1778)', () => {
     expect(await entryAudits(sid, eid)).toHaveLength(1)
   })
 
+  it('AC6b: an entry with a consumed code is refused with entry_has_attempt and nothing is written', async () => {
+    const { sid, eid } = await open()
+    await w.resetSessions()
+    await w.code(eid, { consumedBy: await w.session(w.u.s1, { ended: false }) })
+    const before = await entryRow(eid)
+    const audits = await w.auditCount(sid)
+    expect(token(await admit(w.c.i1, eid))).toBe('entry_has_attempt')
+    expect(token(await admit(w.c.a1, eid))).toBe('entry_has_attempt')
+    expect(await entryRow(eid)).toEqual(before)
+    expect(await w.auditCount(sid)).toBe(audits)
+    expect(await entryAudits(sid, eid)).toHaveLength(0)
+  })
+
+  it('AC6c: an already admitted entry with a consumed code returns without a second audit row', async () => {
+    const { sid, eid } = await open()
+    must(await admit(w.c.i1, eid), 'first')
+    await w.resetSessions()
+    await w.code(eid, { consumedBy: await w.session(w.u.s1, { ended: false }) })
+    const first = await entryRow(eid)
+    must(await admit(w.c.i1, eid), 'again')
+    expect(await entryRow(eid)).toEqual(first)
+    expect(await entryAudits(sid, eid)).toHaveLength(1)
+  })
+
   it('AC7: the audit row names the caller and holds exactly the four metadata keys', async () => {
     const { sid, eid } = await open()
     must(await admit(w.c.i1, eid), 'admit')
