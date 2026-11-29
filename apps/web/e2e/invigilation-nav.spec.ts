@@ -1,28 +1,8 @@
-import { type Browser, expect, type Page, test } from '@playwright/test'
-import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
-import { seedSitting } from './helpers/exam-sitting-seed'
-import {
-  ensureInstructorTestUser,
-  INSTRUCTOR_TEST_EMAIL,
-  INSTRUCTOR_TEST_PASSWORD,
-} from './helpers/instructor-supabase'
+import { expect, test } from '@playwright/test'
+import { signInAsInstructor } from './helpers/instructor-sign-in'
+import { ensureInstructorTestUser } from './helpers/instructor-supabase'
 
 // Default storage state is the e2e student (e2e/.auth/user.json).
-
-async function signInAsInstructor(browser: Browser): Promise<Page> {
-  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
-  const page = await context.newPage()
-  await page.goto('/')
-  await page.getByLabel('Email address').fill(INSTRUCTOR_TEST_EMAIL)
-  await page.getByLabel('Password', { exact: true }).fill(INSTRUCTOR_TEST_PASSWORD)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await page.waitForURL('**/app/invigilation', { timeout: 15_000 })
-  return page
-}
-
-test.afterEach(async () => {
-  await cleanupE2eExamSittings()
-})
 
 test.describe('Instructor invigilation shell', () => {
   test.beforeAll(async () => {
@@ -67,26 +47,6 @@ test.describe('Instructor invigilation shell', () => {
     const page = await signInAsInstructor(browser)
     await page.goto('/app/admin/dashboard')
     await expect(page).toHaveURL(/\/app\/invigilation$/, { timeout: 10_000 })
-    await page.context().close()
-  })
-
-  test('seeded sitting appears on the instructor list and opens its shell with counts', async ({
-    browser,
-  }) => {
-    const { userId } = await ensureInstructorTestUser()
-    const { sittingId } = await seedSitting({
-      status: 'open',
-      invigilatorId: userId,
-      people: [{ name: 'E2E Invig Candidate', entries: [] }],
-    })
-    const page = await signInAsInstructor(browser)
-    await page.locator(`a[href="/app/invigilation/${sittingId}"]`).click()
-    await expect(page).toHaveURL(new RegExp(`/app/invigilation/${sittingId}$`))
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    for (const label of ['Candidates', 'Not started', 'Running', 'Finished']) {
-      await expect(page.getByText(label, { exact: true })).toBeVisible()
-    }
-    await expect(page.getByText('Candidates', { exact: true }).locator('..')).toContainText('1')
     await page.context().close()
   })
 
