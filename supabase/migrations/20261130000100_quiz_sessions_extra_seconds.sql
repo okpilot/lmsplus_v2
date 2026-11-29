@@ -101,7 +101,7 @@ BEGIN
     IF v_row.mode NOT IN ('quick_quiz', 'smart_review', 'mock_exam', 'internal_exam', 'vfr_rt_exam') THEN
       RAISE EXCEPTION 'unsupported_session_mode';
     END IF;
-    -- 30 s grace, parity with _lock_session_for_progress (20261003000300).
+    -- deadline: private.session_deadline (limit + extra_seconds + 30 s grace)
     v_expired := COALESCE(
       now() > private.session_deadline(v_row.started_at, v_row.time_limit_seconds, v_row.extra_seconds), false);
     IF NOT v_expired AND v_row.active_device_id IS NOT NULL

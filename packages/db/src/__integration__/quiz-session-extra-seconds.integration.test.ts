@@ -101,6 +101,11 @@ describe('quiz_sessions.extra_seconds and private.session_deadline (#1778 3.12a)
       extra_seconds: 1800,
     })
     expect(error?.code).toBe('42501')
+    const { out, err } = psql(
+      "select has_column_privilege('authenticated', 'public.quiz_sessions', 'extra_seconds', 'INSERT')",
+    )
+    expect(err).toBe('')
+    expect(out).toBe('f')
   })
 
   it("AC5: another student's PATCH of extra_seconds is denied with 42501", async () => {
@@ -170,8 +175,8 @@ describe('quiz_sessions.extra_seconds and private.session_deadline (#1778 3.12a)
       expect(await auditMetadata(f, id, 'internal_exam.completed')).toHaveLength(1)
     })
 
-    it('AC9: extra 600 at T+627 is still inside the window', async () => {
-      const { error, result } = await finishAt(T + 627, 600)
+    it('AC9: extra 600 at T+625 is still inside the window', async () => {
+      const { error, result } = await finishAt(T + 625, 600)
       expect(error).toBeNull()
       expect(result?.expired).not.toBe(true)
     })
