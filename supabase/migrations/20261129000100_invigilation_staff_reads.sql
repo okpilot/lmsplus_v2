@@ -72,7 +72,7 @@ AS $$
                        AND q.deleted_at IS NULL AND q.voided_at IS NULL
                        AND NOT (q.ended_at IS NULL AND (q.time_limit_seconds IS NULL OR now() <= q.started_at + (q.time_limit_seconds + 30) * interval '1 second'))))
   FROM public.exam_sittings s
-  WHERE s.id = p_sitting_id
+  WHERE s.id = p_sitting_id AND s.deleted_at IS NULL
 $$;
 REVOKE EXECUTE ON FUNCTION private.sitting_live_counts(uuid) FROM PUBLIC, anon, authenticated;
 
@@ -150,18 +150,18 @@ DECLARE
 BEGIN
   SELECT * INTO v_g FROM private.sitting_staff_guard();
   PERFORM private.sitting_invigilator_check(v_g.org_id, p_sitting_id, v_g.staff_id, v_g.staff_role);
-  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
-                AND (s.status = 'cancelled' OR (s.status = 'scheduled' AND private.sitting_day_ended(s.scheduled_at)))) THEN
+  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id AND s.deleted_at IS NULL
+                AND s.status = 'scheduled' AND private.sitting_day_ended(s.scheduled_at)) THEN
     RAISE EXCEPTION 'sitting_not_found';
   END IF;
-  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
+  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id AND s.deleted_at IS NULL
                 AND s.status = 'open' AND private.sitting_day_ended(s.scheduled_at)) THEN
     PERFORM 1 FROM private.close_exam_sitting_core(p_sitting_id, NULL, NULL, true);
   END IF;
   -- target first, then the others with SKIP LOCKED: the only blocking lock is the target's.
   PERFORM private.close_expired_sittings(v_g.org_id);
   SELECT COALESCE(s.started_by, s.created_by) INTO v_actor FROM public.exam_sittings s
-   WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id AND s.status IN ('scheduled', 'open');
+   WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id AND s.deleted_at IS NULL AND s.status IN ('scheduled', 'open');
   IF v_actor IS NOT NULL THEN
     -- security.md §15 exception (f)
     SELECT u.role INTO v_arole FROM public.users u WHERE u.id = v_actor;
@@ -211,18 +211,18 @@ BEGIN
     RAISE EXCEPTION 'invalid_input';
   END IF;
   PERFORM private.sitting_invigilator_check(v_g.org_id, p_sitting_id, v_g.staff_id, v_g.staff_role);
-  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
-                AND (s.status = 'cancelled' OR (s.status = 'scheduled' AND private.sitting_day_ended(s.scheduled_at)))) THEN
+  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id AND s.deleted_at IS NULL
+                AND s.status = 'scheduled' AND private.sitting_day_ended(s.scheduled_at)) THEN
     RAISE EXCEPTION 'sitting_not_found';
   END IF;
-  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
+  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id AND s.deleted_at IS NULL
                 AND s.status = 'open' AND private.sitting_day_ended(s.scheduled_at)) THEN
     PERFORM 1 FROM private.close_exam_sitting_core(p_sitting_id, NULL, NULL, true);
   END IF;
   -- target first, then the others with SKIP LOCKED: the only blocking lock is the target's.
   PERFORM private.close_expired_sittings(v_g.org_id);
   SELECT COALESCE(s.started_by, s.created_by) INTO v_actor FROM public.exam_sittings s
-   WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id AND s.status IN ('scheduled', 'open');
+   WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id AND s.deleted_at IS NULL AND s.status IN ('scheduled', 'open');
   IF v_actor IS NOT NULL THEN
     -- security.md §15 exception (f)
     SELECT u.role INTO v_arole FROM public.users u WHERE u.id = v_actor;
