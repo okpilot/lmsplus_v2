@@ -6,7 +6,7 @@ vi.mock('../actions/admit-entry', () => ({ admitEntry: mockAdmit }))
 
 import { useAdmitEntry } from './use-admit-entry'
 
-const ARGS = { entryId: 'e-1', sittingId: 's-1' }
+const ARGS = { entryId: 'e-1' }
 
 beforeEach(() => vi.resetAllMocks())
 

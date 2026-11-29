@@ -91,7 +91,7 @@ describe('useConfirmAction', () => {
     })
   })
 
-  it('dismiss and open are no-ops while a call is pending', async () => {
+  it('open is a no-op while a call is pending; dismiss closes and blocks a second run', async () => {
     let resolve: (v: { success: true }) => void = () => {}
     const call = vi.fn(() => new Promise<{ success: true }>((r) => (resolve = r)))
     const { result } = renderHook(() => useConfirmAction(call))
@@ -100,17 +100,54 @@ describe('useConfirmAction', () => {
     act(() => {
       done = result.current.run('start')
     })
-    expect(result.current.pending).toBe(true)
-    act(() => result.current.dismiss())
-    expect(result.current.confirm).toBe('start')
     act(() => result.current.open('close'))
     expect(result.current.confirm).toBe('start')
+    act(() => result.current.dismiss())
+    expect(result.current.confirm).toBeNull()
+    await act(() => result.current.run('start'))
+    expect(call).toHaveBeenCalledTimes(1)
     await act(async () => {
       resolve({ success: true })
       await done
     })
     expect(result.current.confirm).toBeNull()
     expect(result.current.pending).toBe(false)
+  })
+
+  it('a failure arriving after dismiss leaves the dialog closed with no error', async () => {
+    let resolve: (v: { success: false; error: string }) => void = () => {}
+    const call = vi.fn(() => new Promise<{ success: false; error: string }>((r) => (resolve = r)))
+    const { result } = renderHook(() => useConfirmAction(call))
+    act(() => result.current.open('start'))
+    let done: Promise<void> = Promise.resolve()
+    act(() => {
+      done = result.current.run('start')
+    })
+    act(() => result.current.dismiss())
+    await act(async () => {
+      resolve({ success: false, error: 'Nope' })
+      await done
+    })
+    expect(result.current.confirm).toBeNull()
+    expect(result.current.error).toBeNull()
+  })
+
+  it('a rejection arriving after dismiss sets no error', async () => {
+    let reject: (e: Error) => void = () => {}
+    const call = vi.fn(() => new Promise<{ success: true }>((_, r) => (reject = r)))
+    const { result } = renderHook(() => useConfirmAction(call))
+    act(() => result.current.open('start'))
+    let done: Promise<void> = Promise.resolve()
+    act(() => {
+      done = result.current.run('start')
+    })
+    act(() => result.current.dismiss())
+    await act(async () => {
+      reject(new Error('boom'))
+      await done
+    })
+    expect(result.current.error).toBeNull()
+    expect(result.current.confirm).toBeNull()
   })
 
   it('a second run in the same tick does not call the action again', async () => {

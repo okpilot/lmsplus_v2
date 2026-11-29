@@ -51,11 +51,14 @@ function Result({ row }: Readonly<{ row: RosterRow }>) {
   )
 }
 
-function RosterRowDetail({ row }: Readonly<{ row: RosterRow }>) {
+function RosterRowDetail({ row, showAdmit }: Readonly<{ row: RosterRow; showAdmit: boolean }>) {
   return (
     <TableRow>
       <TableCell />
-      <TableCell colSpan={6} className="space-y-1 text-caption text-muted-foreground">
+      <TableCell
+        colSpan={showAdmit ? 6 : 5}
+        className="space-y-1 text-caption text-muted-foreground"
+      >
         <p>Last activity (UTC): {lastActivityText(row)}</p>
         {row.admittedAt !== null && <p>Admitted (UTC): {admittedText(row)}</p>}
         <p className="lg:hidden">Answered: {answeredText(row)}</p>
@@ -118,11 +121,10 @@ type AdmitCellProps = {
 
 function AdmitCell({ row, admit, onError, error }: Readonly<AdmitCellProps>) {
   return (
-    <TableCell className={cn('whitespace-normal text-right', admitColumn(admit) && 'w-1/4')}>
+    <TableCell className="w-1/4 whitespace-normal text-right">
       {admit && canAdmit(row, admit.status) && (
         <AdmitButton
           entryId={row.entryId}
-          sittingId={admit.sittingId}
           name={row.name}
           subjectShort={row.subjectShort}
           mode={admit.mode}
@@ -154,7 +156,7 @@ function RosterRowSummary({ row, open, onToggle, admit, onError, error }: Readon
       <TableCell className="max-lg:hidden">
         <Result row={row} />
       </TableCell>
-      <AdmitCell row={row} admit={admit} onError={onError} error={error} />
+      {admitColumn(admit) && <AdmitCell row={row} admit={admit} onError={onError} error={error} />}
     </TableRow>
   )
 }
@@ -181,7 +183,7 @@ function RosterRowView({
         onError={onError}
         error={error}
       />
-      {open ? <RosterRowDetail row={row} /> : null}
+      {open ? <RosterRowDetail row={row} showAdmit={admitColumn(admit)} /> : null}
     </Fragment>
   )
 }
@@ -213,9 +215,11 @@ function RosterHead({ admit }: Readonly<{ admit: AdmitContext | null }>) {
         <TableHead className="max-lg:hidden">Answered</TableHead>
         <TableHead>Time left</TableHead>
         <TableHead className="max-lg:hidden">Result</TableHead>
-        <TableHead className={cn('text-right', admitColumn(admit) && 'w-1/4')}>
-          <span className="sr-only">Actions</span>
-        </TableHead>
+        {admitColumn(admit) && (
+          <TableHead className="w-1/4 text-right">
+            <span className="sr-only">Actions</span>
+          </TableHead>
+        )}
       </TableRow>
     </TableHeader>
   )

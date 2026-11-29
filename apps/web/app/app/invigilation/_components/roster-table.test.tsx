@@ -42,7 +42,7 @@ function row(over: Partial<RosterRow> = {}): RosterRow {
 }
 
 type Admit = Parameters<typeof RosterTable>[0]['admit']
-const OPEN: Admit = { sittingId: 's-1', status: 'open', mode: 'in_person' }
+const OPEN: Admit = { status: 'open', mode: 'in_person' }
 
 function renderTable(rows: RosterRow[], totalCount = rows.length, admit: Admit = null) {
   return render(<RosterTable rows={rows} totalCount={totalCount} admit={admit} />)
@@ -293,6 +293,31 @@ describe('RosterTable admit', () => {
   it('renders no button when admit is null', () => {
     renderTable([row()], 1, null)
     expect(admitBtn()).not.toBeInTheDocument()
+  })
+
+  it.each([
+    { ...OPEN, status: 'closed' as const },
+    { ...OPEN, status: 'scheduled' as const },
+    null,
+  ])('has no Actions header and 6 cells per row when admit is %j', (admit) => {
+    renderTable([row()], 1, admit)
+    expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument()
+    expect(document.querySelectorAll('thead th')).toHaveLength(6)
+    expect(document.querySelectorAll('tbody tr:first-child td')).toHaveLength(6)
+    fireEvent.click(within(rowOf('Bea Candidate')).getByRole('button'))
+    expect(document.querySelector('tbody tr:nth-child(2) td[colspan]')).toHaveAttribute(
+      'colspan',
+      '5',
+    )
+  })
+
+  it('spans the detail row across 6 cells beside the first when open', () => {
+    renderTable([row()], 1, OPEN)
+    fireEvent.click(screen.getByRole('button', { name: /details for Bea/ }))
+    expect(document.querySelector('tbody tr:nth-child(2) td[colspan]')).toHaveAttribute(
+      'colspan',
+      '6',
+    )
   })
 
   it('has an Actions header with an sr-only label and 7 columns', () => {

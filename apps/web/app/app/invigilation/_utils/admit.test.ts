@@ -66,14 +66,13 @@ describe('admitContext', () => {
     expect(admitContext(view({ sitting: null }))).toBeNull()
   })
 
-  it('returns sittingId, status and mode otherwise', () => {
-    expect(admitContext(view({}))).toEqual({ sittingId: 's1', status: 'open', mode: 'remote' })
+  it('returns status and mode otherwise', () => {
+    expect(admitContext(view({}))).toEqual({ status: 'open', mode: 'remote' })
   })
 })
 
 describe('admitColumn', () => {
-  const ctx = (status: 'scheduled' | 'open' | 'closed') =>
-    ({ sittingId: 's1', status, mode: 'remote' }) as const
+  const ctx = (status: 'scheduled' | 'open' | 'closed') => ({ status, mode: 'remote' }) as const
 
   it('is true for an open sitting', () => {
     expect(admitColumn(ctx('open'))).toBe(true)

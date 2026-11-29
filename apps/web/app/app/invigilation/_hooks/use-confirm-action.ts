@@ -9,6 +9,7 @@ export function useConfirmAction(call: (which: ConfirmWhich) => Promise<Result>)
   const [pending, setPending] = useState(false)
 
   const inFlight = useRef(false)
+  const token = useRef(0)
 
   const open = (which: ConfirmWhich) => {
     if (inFlight.current) return
@@ -20,21 +21,23 @@ export function useConfirmAction(call: (which: ConfirmWhich) => Promise<Result>)
     setError(null)
   }
   const dismiss = () => {
-    if (inFlight.current) return
+    token.current += 1
     close()
   }
   const run = async (which: ConfirmWhich) => {
     if (inFlight.current) return
     setError(null)
     inFlight.current = true
+    const mine = token.current
     setPending(true)
     try {
       const result = await call(which)
-      if (result.success) {
-        close()
-      } else setError(result.error)
+      if (mine === token.current) {
+        if (result.success) close()
+        else setError(result.error)
+      }
     } catch {
-      setError('Service error. Please try again.')
+      if (mine === token.current) setError('Service error. Please try again.')
     } finally {
       inFlight.current = false
       setPending(false)

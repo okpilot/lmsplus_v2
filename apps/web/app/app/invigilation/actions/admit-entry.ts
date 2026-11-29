@@ -3,15 +3,15 @@
 import { ExamSittingEntryAdmitSchema } from '@repo/db/schema'
 import { revalidatePath } from 'next/cache'
 import {
-  revalidateSitting,
+  revalidateAnySitting,
   sittingFailure,
 } from '@/app/app/admin/internal-exams/sittings/actions/sitting-action-result'
 import { requireStaff } from '@/lib/auth/require-staff'
 
-function revalidateAdmit(sittingId: string) {
-  revalidateSitting(sittingId)
+function revalidateAdmit() {
+  revalidateAnySitting()
   revalidatePath('/app/invigilation')
-  revalidatePath(`/app/invigilation/${sittingId}`)
+  revalidatePath('/app/invigilation/[sittingId]', 'page')
 }
 
 export async function admitEntry(
@@ -20,7 +20,7 @@ export async function admitEntry(
   const parsed = ExamSittingEntryAdmitSchema.safeParse(input)
   if (!parsed.success) return { success: false, error: 'Invalid input' }
   const { supabase } = await requireStaff()
-  const { entryId, sittingId } = parsed.data
+  const { entryId } = parsed.data
   const { error } = await supabase.rpc('admit_sitting_entry', { p_entry_id: entryId })
   if (error?.message === 'sitting_not_found') {
     console.error('[sitting] RPC error:', error.message)
@@ -34,6 +34,6 @@ export async function admitEntry(
     return { success: false, error: 'This candidate has already started. Reload the page.' }
   }
   if (error) return sittingFailure(error.message, 'Failed to admit candidate')
-  revalidateAdmit(sittingId)
+  revalidateAdmit()
   return { success: true }
 }

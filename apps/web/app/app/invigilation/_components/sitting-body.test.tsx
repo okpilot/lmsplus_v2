@@ -65,10 +65,9 @@ describe('SittingBody', () => {
     expect(screen.queryByText('actions-s1')).not.toBeInTheDocument()
   })
 
-  it('passes { sittingId, status, mode } as admit for a loaded view', () => {
+  it('passes { status, mode } as admit for a loaded view', () => {
     render(<SittingBody view={{ degraded: false, sitting: detail('open'), roster, poll: false }} />)
     expect(mockRosterProps).toHaveBeenCalledWith({
-      sittingId: 's1',
       status: 'open',
       mode: 'remote',
     })
@@ -78,7 +77,7 @@ describe('SittingBody', () => {
     render(
       <SittingBody view={{ degraded: true, sitting: detail('open'), roster: null, poll: true }} />,
     )
-    expect(mockRosterProps).not.toHaveBeenCalledWith(expect.objectContaining({ sittingId: 's1' }))
+    expect(mockRosterProps).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'open' }))
   })
 
   it('passes poll to LiveRefresh', () => {

@@ -7,7 +7,6 @@ vi.mock('../actions/admit-entry', () => ({ admitEntry: mockAdmit }))
 
 import { AdmitButton } from './admit-button'
 
-const SID = '00000000-0000-4000-a000-0000000000a1'
 const EID = '00000000-0000-4000-a000-0000000000b2'
 
 function ui(over: Partial<Parameters<typeof AdmitButton>[0]> = {}) {
@@ -15,7 +14,6 @@ function ui(over: Partial<Parameters<typeof AdmitButton>[0]> = {}) {
   render(
     <AdmitButton
       entryId={EID}
-      sittingId={SID}
       name="Bea Candidate"
       subjectShort="MET"
       mode="in_person"
@@ -42,13 +40,13 @@ describe('AdmitButton', () => {
     },
   )
 
-  it('click calls admitEntry once with { entryId, sittingId } and clears the error', async () => {
+  it('click calls admitEntry once with { entryId } and clears the error', async () => {
     mockAdmit.mockResolvedValue({ success: true })
     const onError = ui()
     await userEvent.setup().click(screen.getByRole('button'))
     await waitFor(() => expect(onError).toHaveBeenCalledWith(null))
     expect(mockAdmit).toHaveBeenCalledTimes(1)
-    expect(mockAdmit).toHaveBeenCalledWith({ entryId: EID, sittingId: SID })
+    expect(mockAdmit).toHaveBeenCalledWith({ entryId: EID })
   })
 
   it('is disabled while the call is pending', async () => {

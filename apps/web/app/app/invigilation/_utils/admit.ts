@@ -5,7 +5,7 @@ import type { SittingStatus } from '@/lib/utils/sitting-status'
 import type { SittingView } from '../[sittingId]/load-sitting-view'
 import type { RosterRow } from '../queries'
 
-export type AdmitContext = { sittingId: string; status: SittingStatus; mode: SittingMode }
+export type AdmitContext = { status: SittingStatus; mode: SittingMode }
 
 const ADMITTABLE_STATUSES: ReadonlySet<EntryStatus> = new Set([
   'no_code',
@@ -46,5 +46,5 @@ export function admitSubject(name: string, subjectShort: string): string {
 
 export function admitContext(view: SittingView): AdmitContext | null {
   if (view.degraded || !view.sitting) return null
-  return { sittingId: view.sitting.id, status: view.sitting.status, mode: view.sitting.mode }
+  return { status: view.sitting.status, mode: view.sitting.mode }
 }

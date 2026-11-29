@@ -10,9 +10,8 @@ vi.mock('@/lib/auth/require-staff', () => ({ requireStaff: mockRequireStaff }))
 
 import { admitEntry } from './admit-entry'
 
-const SID = '00000000-0000-4000-a000-0000000000a1'
 const EID = '00000000-0000-4000-a000-0000000000b2'
-const VALID = { entryId: EID, sittingId: SID }
+const VALID = { entryId: EID }
 const RPC = 'admit_sitting_entry'
 const FALLBACK = 'Failed to admit candidate'
 const TOKENS = ['not_authenticated', 'not_staff', 'invalid_input']
@@ -33,9 +32,8 @@ describe('admitEntry', () => {
   it.each([
     undefined,
     {},
-    { entryId: EID },
-    { entryId: 'x', sittingId: SID },
-    { entryId: EID, sittingId: 'x' },
+    { entryId: 'x' },
+    { entryId: EID, sittingId: '00000000-0000-4000-a000-0000000000a1' },
     { ...VALID, extra: 1 },
   ])('rejects invalid input %j without calling the RPC', async (input) => {
     expect(await admitEntry(input)).toEqual({ success: false, error: 'Invalid input' })
@@ -100,13 +98,12 @@ describe('admitEntry', () => {
   it('returns { success: true } (null data) and revalidates staff and admin paths', async () => {
     mockRpc.mockResolvedValue({ data: null, error: null })
     expect(await admitEntry(VALID)).toEqual({ success: true })
-    for (const p of [
-      '/app/invigilation',
-      `/app/invigilation/${SID}`,
-      '/app/admin/internal-exams',
-      `/app/admin/internal-exams/sittings/${SID}`,
-    ]) {
-      expect(mockRevalidatePath).toHaveBeenCalledWith(p)
-    }
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/app/invigilation')
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/app/invigilation/[sittingId]', 'page')
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/app/admin/internal-exams')
+    expect(mockRevalidatePath).toHaveBeenCalledWith(
+      '/app/admin/internal-exams/sittings/[sittingId]',
+      'page',
+    )
   })
 })

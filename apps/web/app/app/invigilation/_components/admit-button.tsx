@@ -7,22 +7,14 @@ import { admitLabel, admitSubject } from '../_utils/admit'
 
 type Props = {
   entryId: string
-  sittingId: string
   name: string
   subjectShort: string
   mode: SittingMode
   onError: (message: string | null) => void
 }
 
-export function AdmitButton({
-  entryId,
-  sittingId,
-  name,
-  subjectShort,
-  mode,
-  onError,
-}: Readonly<Props>) {
-  const { pending, admit } = useAdmitEntry({ entryId, sittingId, onError })
+export function AdmitButton({ entryId, name, subjectShort, mode, onError }: Readonly<Props>) {
+  const { pending, admit } = useAdmitEntry({ entryId, onError })
   const label = admitLabel(mode)
   return (
     <Button

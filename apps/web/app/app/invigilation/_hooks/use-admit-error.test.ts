@@ -23,7 +23,7 @@ function row(over: Partial<RosterRow> = {}): RosterRow {
   }
 }
 
-const OPEN: AdmitContext = { sittingId: 's-1', status: 'open', mode: 'in_person' }
+const OPEN: AdmitContext = { status: 'open', mode: 'in_person' }
 
 function setup(rows: RosterRow[], admit: AdmitContext | null = OPEN) {
   return renderHook(
