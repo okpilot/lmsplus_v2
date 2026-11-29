@@ -62,6 +62,28 @@ function RosterRowDetail({ row }: Readonly<{ row: RosterRow }>) {
   )
 }
 
+function RowToggle({
+  name,
+  open,
+  onToggle,
+}: Readonly<{ name: string; open: boolean; onToggle: () => void }>) {
+  return (
+    <Button
+      type="button"
+      aria-expanded={open}
+      aria-label={`${open ? 'Hide' : 'Show'} details for ${name}`}
+      onClick={onToggle}
+      variant="ghost"
+      size="icon-sm"
+    >
+      <ChevronRight
+        className={cn('size-icon-sm transition-transform', open && 'rotate-90')}
+        aria-hidden
+      />
+    </Button>
+  )
+}
+
 function RosterRowSummary({
   row,
   open,
@@ -70,19 +92,7 @@ function RosterRowSummary({
   return (
     <TableRow>
       <TableCell className="w-10">
-        <Button
-          type="button"
-          aria-expanded={open}
-          aria-label={`${open ? 'Hide' : 'Show'} details for ${row.name}`}
-          onClick={onToggle}
-          variant="ghost"
-          size="icon-sm"
-        >
-          <ChevronRight
-            className={cn('size-icon-sm transition-transform', open && 'rotate-90')}
-            aria-hidden
-          />
-        </Button>
+        <RowToggle name={row.name} open={open} onToggle={onToggle} />
       </TableCell>
       <TableCell>
         <span className="font-medium">{row.name}</span>
