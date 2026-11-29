@@ -113,18 +113,24 @@ async function listAll(client: SupabaseClient, scope: string): Promise<Row[]> {
 }
 
 async function listIds(client: SupabaseClient, scope: string): Promise<string[]> {
-  const { data, error } = await client.rpc('list_my_invigilation_sittings', {
-    p_scope: scope,
-    p_limit: 100,
-    p_offset: 0,
-  })
-  if (error) throw new Error(`list_my ${scope}: ${error.message}`)
-  expect(Array.isArray(data), `list_my ${scope}: array`).toBe(true)
-  return (data as unknown[]).map((r) => {
-    const id = (r as { sitting_id?: unknown } | null)?.sitting_id
-    expect(typeof id, `list_my ${scope}: sitting_id`).toBe('string')
-    return id as string
-  })
+  const MY_PAGE = 100
+  const ids: string[] = []
+  for (let offset = 0; ; offset += MY_PAGE) {
+    const { data, error } = await client.rpc('list_my_invigilation_sittings', {
+      p_scope: scope,
+      p_limit: MY_PAGE,
+      p_offset: offset,
+    })
+    if (error) throw new Error(`list_my ${scope}: ${error.message}`)
+    expect(Array.isArray(data), `list_my ${scope}: array`).toBe(true)
+    const page = (data as unknown[]).map((r) => {
+      const id = (r as { sitting_id?: unknown } | null)?.sitting_id
+      expect(typeof id, `list_my ${scope}: sitting_id`).toBe('string')
+      return id as string
+    })
+    ids.push(...page)
+    if (page.length < MY_PAGE) return ids
+  }
 }
 
 test.describe('Red Team: list_exam_sittings scopes (MQ)', () => {

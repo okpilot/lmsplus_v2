@@ -49,18 +49,24 @@ const readers = (sittingId: string) => [
 ]
 
 async function listMyToday(client: SupabaseClient): Promise<string[]> {
-  const { data, error } = await client.rpc('list_my_invigilation_sittings', {
-    p_scope: 'today',
-    p_limit: 100,
-    p_offset: 0,
-  })
-  if (error) throw new Error(`list_my_invigilation_sittings: ${error.message}`)
-  expect(Array.isArray(data), 'list_my_invigilation_sittings: array').toBe(true)
-  return (data as unknown[]).map((r) => {
-    const id = (r as { sitting_id?: unknown } | null)?.sitting_id
-    expect(typeof id, 'list_my_invigilation_sittings: sitting_id').toBe('string')
-    return id as string
-  })
+  const PAGE = 100
+  const ids: string[] = []
+  for (let offset = 0; ; offset += PAGE) {
+    const { data, error } = await client.rpc('list_my_invigilation_sittings', {
+      p_scope: 'today',
+      p_limit: PAGE,
+      p_offset: offset,
+    })
+    if (error) throw new Error(`list_my_invigilation_sittings: ${error.message}`)
+    expect(Array.isArray(data), 'list_my_invigilation_sittings: array').toBe(true)
+    const page = (data as unknown[]).map((r) => {
+      const id = (r as { sitting_id?: unknown } | null)?.sitting_id
+      expect(typeof id, 'list_my_invigilation_sittings: sitting_id').toBe('string')
+      return id as string
+    })
+    ids.push(...page)
+    if (page.length < PAGE) return ids
+  }
 }
 
 type Seeded = { entryId: string; userId: string; fullName: string }

@@ -93,18 +93,24 @@ function mjExtraAdminCalls(sittingId: string, userId: string): Call[] {
 }
 
 async function listMyIds(client: SupabaseClient, scope: string): Promise<string[]> {
-  const { data, error } = await client.rpc('list_my_invigilation_sittings', {
-    p_scope: scope,
-    p_limit: 100,
-    p_offset: 0,
-  })
-  expect(error?.message ?? null, `list_my ${scope}`).toBeNull()
-  expect(Array.isArray(data), `list_my ${scope}: array`).toBe(true)
-  return (data as unknown[]).map((r) => {
-    const id = (r as { sitting_id?: unknown } | null)?.sitting_id
-    expect(typeof id, `list_my ${scope}: sitting_id`).toBe('string')
-    return id as string
-  })
+  const PAGE = 100
+  const ids: string[] = []
+  for (let offset = 0; ; offset += PAGE) {
+    const { data, error } = await client.rpc('list_my_invigilation_sittings', {
+      p_scope: scope,
+      p_limit: PAGE,
+      p_offset: offset,
+    })
+    expect(error?.message ?? null, `list_my ${scope}`).toBeNull()
+    expect(Array.isArray(data), `list_my ${scope}: array`).toBe(true)
+    const page = (data as unknown[]).map((r) => {
+      const id = (r as { sitting_id?: unknown } | null)?.sitting_id
+      expect(typeof id, `list_my ${scope}: sitting_id`).toBe('string')
+      return id as string
+    })
+    ids.push(...page)
+    if (page.length < PAGE) return ids
+  }
 }
 
 async function sittingState(admin: Admin, sittingId: string) {
