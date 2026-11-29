@@ -165,18 +165,34 @@ describe('RPC: invigilation staff reads — edges', () => {
       p_offset: 0,
     }) as PromiseLike<Res>
 
-  it('E1: a day-ended open sitting reads closed with a non-null closed_at inside its day', async () => {
-    // close_expired_sittings closes 3 per call, ordered by id: 3 lower ids leave the target open.
+  it('E1: a day-ended open sitting outside the lazy batch is closed on read and prunes passed entries', async () => {
+    // close_expired_sittings closes 3 per call, ordered by id: 3 lower ids leave the target to the own-sitting close.
     for (const k of [1, 2, 3]) await sitting(-1, `00000000-0000-4000-8000-00000000000${k}`)
     const s = await sitting(-1, '10000000-0000-4000-8000-000000000000')
+    const e1 = await entry(s, uid.s1)
+    await entry(s, uid.s2)
+    const passed = await session(uid.s2, { limit: null, startedAgoMs: 3_600_000 })
+    must(
+      await admin
+        .from('quiz_sessions')
+        .update({ ended_at: iso(Date.now() - 1_800_000), passed: true, score_percentage: 90 })
+        .eq('id', passed)
+        .select('id'),
+      'pass',
+    )
     const [row] = must<Row[]>(await get(s), 'get')
     expect(row?.status).toBe('closed')
-    expect(row?.closed_at).not.toBeNull()
-    const closedAt = new Date(row?.closed_at as string).getTime()
     const sched = new Date(row?.scheduled_at as string)
     const dayEnd = Date.UTC(sched.getUTCFullYear(), sched.getUTCMonth(), sched.getUTCDate() + 1)
-    expect(closedAt).toBeLessThanOrEqual(dayEnd)
-    expect(closedAt).toBeGreaterThanOrEqual(sched.getTime())
+    expect(new Date(row?.closed_at as string).getTime()).toBe(dayEnd - 1)
+    const stored = must<{ status: string; closed_at: string }>(
+      (await admin.from('exam_sittings').select('status, closed_at').eq('id', s).single()) as Res,
+      'stored',
+    )
+    expect(stored.status).toBe('closed')
+    expect(new Date(stored.closed_at).getTime()).toBe(dayEnd - 1)
+    const rows = must<Row[]>(await roster(s), 'roster')
+    expect(rows.map((r) => r.entry_id)).toEqual([e1])
   })
 
   it('E1b: roster read first on a day-ended open sitting lists the same entries as get afterwards', async () => {
@@ -247,6 +263,27 @@ describe('RPC: invigilation staff reads — edges', () => {
     const rows = must<Row[]>(await roster(s), 'roster')
     expect((rows.find((r) => r.entry_id === e1) as Row).answered_count).toBeNull()
     expect((rows.find((r) => r.entry_id === e2) as Row).answered_count).toBe(0)
+  })
+
+  it('E6: a voided consumed code with an unended session counts as neither running nor finished', async () => {
+    const s = await sitting(0)
+    const e1 = await entry(s, uid.s1)
+    await code(e1, uid.s1, {
+      session: await session(uid.s1, { limit: null, startedAgoMs: 60_000 }),
+    })
+    must(
+      await admin
+        .from('internal_exam_codes')
+        .update({ voided_at: iso(Date.now()), voided_by: uid.a1 })
+        .eq('sitting_entry_id', e1)
+        .select('id'),
+      'void code',
+    )
+    const rows = must<Row[]>(await roster(s), 'roster')
+    expect(rows[0]?.status).toBe('voided_attempt')
+    const [g] = must<Row[]>(await get(s), 'get')
+    expect(g?.running).toBe(0)
+    expect(g?.finished).toBe(0)
   })
 
   it('E5: an expired unconsumed code is not counted in unstarted_codes', async () => {

@@ -61,14 +61,14 @@ AS $$
       WHERE e.sitting_id = s.id AND e.deleted_at IS NULL
         AND EXISTS (SELECT 1 FROM public.internal_exam_codes k
                       JOIN public.quiz_sessions q ON q.id = k.consumed_session_id
-                     WHERE k.sitting_entry_id = e.id AND k.consumed_at IS NOT NULL AND k.deleted_at IS NULL
+                     WHERE k.sitting_entry_id = e.id AND k.consumed_at IS NOT NULL AND k.deleted_at IS NULL AND k.voided_at IS NULL
                        AND q.deleted_at IS NULL AND q.voided_at IS NULL
                        AND q.ended_at IS NULL AND (q.time_limit_seconds IS NULL OR now() <= q.started_at + (q.time_limit_seconds + 30) * interval '1 second'))),
     (SELECT count(*)::int FROM public.exam_sitting_entries e
       WHERE e.sitting_id = s.id AND e.deleted_at IS NULL
         AND EXISTS (SELECT 1 FROM public.internal_exam_codes k
                       JOIN public.quiz_sessions q ON q.id = k.consumed_session_id
-                     WHERE k.sitting_entry_id = e.id AND k.consumed_at IS NOT NULL AND k.deleted_at IS NULL
+                     WHERE k.sitting_entry_id = e.id AND k.consumed_at IS NOT NULL AND k.deleted_at IS NULL AND k.voided_at IS NULL
                        AND q.deleted_at IS NULL AND q.voided_at IS NULL
                        AND NOT (q.ended_at IS NULL AND (q.time_limit_seconds IS NULL OR now() <= q.started_at + (q.time_limit_seconds + 30) * interval '1 second'))))
   FROM public.exam_sittings s
@@ -149,12 +149,14 @@ BEGIN
   SELECT * INTO v_g FROM private.sitting_staff_guard();
   PERFORM private.sitting_invigilator_check(v_g.org_id, p_sitting_id, v_g.staff_id, v_g.staff_role);
   PERFORM private.close_expired_sittings(v_g.org_id);
+  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
+                AND s.status IN ('scheduled', 'open') AND private.sitting_day_ended(s.scheduled_at)) THEN
+    PERFORM 1 FROM private.close_exam_sitting_core(p_sitting_id, NULL, NULL, true);
+  END IF;
   RETURN QUERY
   SELECT s.id, s.scheduled_at, s.mode, x.eff_status, COALESCE(iu.full_name, 'Unknown'),
          s.permitted_materials, s.started_at,
-         CASE WHEN s.status = 'open' AND private.sitting_day_ended(s.scheduled_at)
-              THEN private.sitting_day_end(s.scheduled_at) - interval '1 microsecond'
-              ELSE s.closed_at END,
+         s.closed_at,
          private.sitting_day_ended(s.scheduled_at),
          (now() AT TIME ZONE 'UTC')::date < (s.scheduled_at AT TIME ZONE 'UTC')::date,
          lc.candidates, lc.entries, lc.unstarted_codes, lc.running, lc.finished
@@ -194,6 +196,10 @@ BEGIN
   END IF;
   PERFORM private.sitting_invigilator_check(v_g.org_id, p_sitting_id, v_g.staff_id, v_g.staff_role);
   PERFORM private.close_expired_sittings(v_g.org_id);
+  IF EXISTS (SELECT 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = v_g.org_id
+                AND s.status IN ('scheduled', 'open') AND private.sitting_day_ended(s.scheduled_at)) THEN
+    PERFORM 1 FROM private.close_exam_sitting_core(p_sitting_id, NULL, NULL, true);
+  END IF;
   SELECT CASE WHEN s.status = 'scheduled' AND private.sitting_day_ended(s.scheduled_at) THEN 'cancelled'
               WHEN s.status = 'open' AND private.sitting_day_ended(s.scheduled_at) THEN 'closed'
               ELSE s.status END
