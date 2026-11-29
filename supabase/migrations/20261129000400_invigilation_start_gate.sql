@@ -1,9 +1,13 @@
 -- Admit gate: declaration columns and helpers. #1778
 ALTER TABLE public.quiz_sessions
-  ADD COLUMN declaration_version text
-    CONSTRAINT quiz_sessions_declaration_version_len
-    CHECK (declaration_version IS NULL OR char_length(declaration_version) BETWEEN 1 AND 40),
+  ADD COLUMN declaration_version text,
   ADD COLUMN declaration_accepted_at timestamptz;
+
+ALTER TABLE public.quiz_sessions
+  ADD CONSTRAINT quiz_sessions_declaration_version_len
+  CHECK (declaration_version IS NULL OR char_length(declaration_version) BETWEEN 1 AND 40) NOT VALID;
+
+ALTER TABLE public.quiz_sessions VALIDATE CONSTRAINT quiz_sessions_declaration_version_len;
 
 CREATE OR REPLACE FUNCTION private.check_declaration_version(p_mode text, p_version text)
 RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp
