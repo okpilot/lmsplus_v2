@@ -1,6 +1,6 @@
 # Red Team — Attack Surface Map
 
-> Last updated: 2026-11-29 (#1778: NY, NZ invigilator stale-authority rows)
+> Last updated: 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows)
 
 > `answer_matches`: EXECUTE revoked from PUBLIC, anon, authenticated; granted to service_role.
 
@@ -394,6 +394,9 @@
 | NX | void_internal_exam_code-voided-attempt-owner-finish-overdue-unvoid-answer-key | HIGH | void-attempt-student-post-void-tamper.spec.ts | BLOCKED |  | mass-assignment |
 | NY | get_invigilation_sitting-list_invigilation_roster-list_my_invigilation_sittings-reassigned-away-invigilator | MEDIUM | exam-sitting-invigilator-stale-authority.spec.ts | BLOCKED |  | idor |
 | NZ | get_invigilation_sitting-list_invigilation_roster-list_my_invigilation_sittings-invigilator-moved-to-foreign-org | MEDIUM | exam-sitting-invigilator-stale-authority.spec.ts | BLOCKED |  | cross-tenant |
+| OA | start_exam_sitting-close_exam_sitting-non-invigilator-instructor-status-token-oracle | LOW | exam-sitting-invigilator-start-close-scope.spec.ts | BLOCKED |  | enumeration |
+| OB | start_exam_sitting-close_exam_sitting-reassigned-away-invigilator | MEDIUM | exam-sitting-invigilator-start-close-scope.spec.ts | BLOCKED |  | idor |
+| OC | start_exam_sitting-close_exam_sitting-invigilator-moved-to-foreign-org | MEDIUM | exam-sitting-invigilator-start-close-scope.spec.ts | BLOCKED |  | cross-tenant |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 

@@ -236,7 +236,7 @@
 ## 241 — 2026-11-17 — Sitting model: `exam_sittings` + candidates + entries; codes link by `sitting_entry_id`; one invigilator; one UTC day. #1777
 ## 242 — 2026-11-17 — Sitting status is a generated column; transitions are one-way; Closed is final; `sitting_closed` is checked first. #1777
 ## 243 — 2026-11-17 — Sitting code validity ends at 23:59:59.999999 UTC of the sitting day; re-stamped on reschedule and Start. #1777
-## 244 — 2026-11-17 — Auto-close of open and auto-cancel of never-started sittings happen lazily inside admin and student reads; no scheduler; at most 3 per call, plus the summary's own sitting. #1777 Amended by 272.
+## 244 — 2026-11-17 — Auto-close of open and auto-cancel of never-started sittings happen lazily inside admin and student reads; no scheduler; at most 3 per call, plus the summary's own sitting. #1777 Amended by 272. Amended by 274.
 ## 245 — 2026-11-17 — Pass is permanent; a passed pair's entries are auto-removed on read paths with an audited notice record; entered-elsewhere blocks only until a finished attempt. #1777
 ## 246 — 2026-11-17 — Absent is derived (no stored state); attempt number excludes voided attempts. #1777
 ## 247 — 2026-11-17 — Disabling, deleting or moving an exam config is blocked while a scheduled or open sitting uses it; soft-deleting a subject stays blocked through its live exam config. #1777
@@ -266,3 +266,4 @@
 ## 271 — 2026-11-28 — void_internal_exam_code on a live attempt grades nothing and writes no student progress; the session ends with `voided_at` set and NULL score/passed; "Voided" is derived from `voided_at` only, never from NULL `passed` (differs from Decision 117 finish/overdue grading). #1781
 ## 272 — 2026-11-29 — Instructors read only sittings they invigilate (org-scoped) via list_my_invigilation_sittings, get_invigilation_sitting, list_invigilation_roster (staff guard: admin or instructor); names only, never emails; admins read non-cancelled org sittings; these reads also run Decision 244's lazy close; get_invigilation_sitting and list_invigilation_roster also close their own day-ended open sitting beyond that batch. #1778
 ## 273 — 2026-11-29 — The invigilation sitting page re-renders its server tree every 10 s via router.refresh() (LiveRefresh, shouldPoll) while the sitting is open, closed with a running attempt, or scheduled for the current UTC day; no Route Handler, no Server Action. #1778
+## 274 — 2026-11-29 — start_exam_sitting and close_exam_sitting are staff RPCs (admin or the sitting's invigilator via sitting_staff_guard + sitting_invigilator_check); the other 20 admin sitting RPCs stay admin-only; the three staff reads in 272 are staff-gated. #1778

@@ -16,9 +16,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
-import { formatUtc } from '@/lib/utils/format-utc'
 import { ExamCountdownTimer } from '../../quiz/_components/exam-countdown-timer'
-import { answeredText, resultText } from '../_utils/roster-cells'
+import { answeredText, lastActivityText, resultText } from '../_utils/roster-cells'
 import type { RosterRow } from '../queries'
 
 const NO_OP = () => {}
@@ -48,62 +47,77 @@ function Result({ row }: Readonly<{ row: RosterRow }>) {
   )
 }
 
+function RosterRowDetail({ row }: Readonly<{ row: RosterRow }>) {
+  return (
+    <TableRow>
+      <TableCell />
+      <TableCell colSpan={5} className="space-y-1 text-caption text-muted-foreground">
+        <p>Last activity (UTC): {lastActivityText(row)}</p>
+        <p className="lg:hidden">Answered: {answeredText(row)}</p>
+        <div className="lg:hidden">
+          Result: <Result row={row} />
+        </div>
+      </TableCell>
+    </TableRow>
+  )
+}
+
+function RowToggle({
+  name,
+  open,
+  onToggle,
+}: Readonly<{ name: string; open: boolean; onToggle: () => void }>) {
+  return (
+    <Button
+      type="button"
+      aria-expanded={open}
+      aria-label={`${open ? 'Hide' : 'Show'} details for ${name}`}
+      onClick={onToggle}
+      variant="ghost"
+      size="icon-sm"
+    >
+      <ChevronRight
+        className={cn('size-icon-sm transition-transform', open && 'rotate-90')}
+        aria-hidden
+      />
+    </Button>
+  )
+}
+
+function RosterRowSummary({
+  row,
+  open,
+  onToggle,
+}: Readonly<{ row: RosterRow; open: boolean; onToggle: () => void }>) {
+  return (
+    <TableRow>
+      <TableCell className="w-10">
+        <RowToggle name={row.name} open={open} onToggle={onToggle} />
+      </TableCell>
+      <TableCell>
+        <span className="font-medium">{row.name}</span>
+        <span className="ml-2 text-caption text-muted-foreground">{row.subjectShort}</span>
+      </TableCell>
+      <TableCell>
+        <StatusText label={ENTRY_STATUS_LABEL[row.status]} />
+      </TableCell>
+      <TableCell className="max-lg:hidden tabular-nums">{answeredText(row)}</TableCell>
+      <TableCell className="tabular-nums">
+        <TimeLeft row={row} />
+      </TableCell>
+      <TableCell className="max-lg:hidden">
+        <Result row={row} />
+      </TableCell>
+    </TableRow>
+  )
+}
+
 function RosterRowView({ row }: Readonly<{ row: RosterRow }>) {
   const [open, setOpen] = useState(false)
   return (
     <Fragment>
-      <TableRow>
-        <TableCell className="w-10">
-          <Button
-            type="button"
-            aria-expanded={open}
-            aria-label={`${open ? 'Hide' : 'Show'} details for ${row.name}`}
-            onClick={() => setOpen((o) => !o)}
-            variant="ghost"
-            size="icon-sm"
-          >
-            <ChevronRight
-              className={cn('size-icon-sm transition-transform', open && 'rotate-90')}
-              aria-hidden
-            />
-          </Button>
-        </TableCell>
-        <TableCell>
-          <span className="font-medium">{row.name}</span>
-          <span className="ml-2 text-caption text-muted-foreground">{row.subjectShort}</span>
-        </TableCell>
-        <TableCell>
-          <StatusText label={ENTRY_STATUS_LABEL[row.status]} />
-        </TableCell>
-        <TableCell className="max-lg:hidden tabular-nums">{answeredText(row)}</TableCell>
-        <TableCell className="tabular-nums">
-          <TimeLeft row={row} />
-        </TableCell>
-        <TableCell className="max-lg:hidden">
-          <Result row={row} />
-        </TableCell>
-      </TableRow>
-      {open ? (
-        <TableRow>
-          <TableCell />
-          <TableCell colSpan={5} className="space-y-1 text-caption text-muted-foreground">
-            <p>
-              Last activity (UTC):{' '}
-              {row.lastActivity
-                ? formatUtc(
-                    row.lastActivity,
-                    { hour: '2-digit', minute: '2-digit', second: '2-digit' },
-                    { label: false },
-                  )
-                : '—'}
-            </p>
-            <p className="lg:hidden">Answered: {answeredText(row)}</p>
-            <div className="lg:hidden">
-              Result: <Result row={row} />
-            </div>
-          </TableCell>
-        </TableRow>
-      ) : null}
+      <RosterRowSummary row={row} open={open} onToggle={() => setOpen((o) => !o)} />
+      {open ? <RosterRowDetail row={row} /> : null}
     </Fragment>
   )
 }
