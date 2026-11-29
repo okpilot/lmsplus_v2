@@ -40,7 +40,7 @@ lmsplusv2/                          # Monorepo root (Turborepo + pnpm)
 │       │   └── legal/              # Terms, privacy policy
 │       ├── lib/                    # Shared logic (not components)
 │       │   ├── audit/              # Auth audit-event recording
-│       │   ├── auth/               # Auth guards (verifySessionUser, requireAuthUser, requireAdmin)
+│       │   ├── auth/               # Auth guards (verifySessionUser, requireAuthUser, requireAdmin, requireStaff)
 │       │   ├── consent/            # Consent helpers
 │       │   ├── constants/          # Shared constants (exam modes)
 │       │   ├── email/              # Email sending (Resend) + templates
@@ -343,7 +343,7 @@ Owns reusable shadcn/ui components used across the app. Components here are pres
 | Subdirectory | Responsibility |
 |-------------|----------------|
 | `lib/audit/` | Auth audit-event recording (`record_auth_event`) |
-| `lib/auth/` | Auth guards (`verifySessionUser`, `requireAuthUser`, `requireAdmin`) |
+| `lib/auth/` | Auth guards (`verifySessionUser`, `requireAuthUser`, `requireAdmin`, `requireStaff`) |
 | `lib/constants/` | Shared constants (exam modes) |
 | `lib/design/` | Design tokens (colours, type, spacing, contrast); generates `apps/web/app/tokens.css` via `pnpm tokens:css` |
 | `lib/email/` | Transactional email (Resend client + templates) |

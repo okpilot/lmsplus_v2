@@ -26,7 +26,8 @@ describe('shouldPoll', () => {
     ['end of today UTC', '2026-11-20T23:59:59Z', true],
     ['first instant of tomorrow UTC', '2026-11-21T00:00:00Z', false],
     ['last instant of yesterday UTC', '2026-11-19T23:59:59Z', false],
-    ['same UTC day, other offset', '2026-11-20T23:30:00-05:00', false],
+    ['next UTC day, other offset', '2026-11-20T23:30:00-05:00', false],
+    ['same UTC day, other offset', '2026-11-20T08:00:00+05:00', true],
     ['unparseable', 'nope', false],
   ])('scheduled %s -> %s', (_label, scheduledAt, expected) => {
     expect(shouldPoll({ ...base, status: 'scheduled', scheduledAt }, NOW)).toBe(expected)
