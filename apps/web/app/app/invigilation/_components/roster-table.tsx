@@ -62,41 +62,51 @@ function RosterRowDetail({ row }: Readonly<{ row: RosterRow }>) {
   )
 }
 
+function RosterRowSummary({
+  row,
+  open,
+  onToggle,
+}: Readonly<{ row: RosterRow; open: boolean; onToggle: () => void }>) {
+  return (
+    <TableRow>
+      <TableCell className="w-10">
+        <Button
+          type="button"
+          aria-expanded={open}
+          aria-label={`${open ? 'Hide' : 'Show'} details for ${row.name}`}
+          onClick={onToggle}
+          variant="ghost"
+          size="icon-sm"
+        >
+          <ChevronRight
+            className={cn('size-icon-sm transition-transform', open && 'rotate-90')}
+            aria-hidden
+          />
+        </Button>
+      </TableCell>
+      <TableCell>
+        <span className="font-medium">{row.name}</span>
+        <span className="ml-2 text-caption text-muted-foreground">{row.subjectShort}</span>
+      </TableCell>
+      <TableCell>
+        <StatusText label={ENTRY_STATUS_LABEL[row.status]} />
+      </TableCell>
+      <TableCell className="max-lg:hidden tabular-nums">{answeredText(row)}</TableCell>
+      <TableCell className="tabular-nums">
+        <TimeLeft row={row} />
+      </TableCell>
+      <TableCell className="max-lg:hidden">
+        <Result row={row} />
+      </TableCell>
+    </TableRow>
+  )
+}
+
 function RosterRowView({ row }: Readonly<{ row: RosterRow }>) {
   const [open, setOpen] = useState(false)
   return (
     <Fragment>
-      <TableRow>
-        <TableCell className="w-10">
-          <Button
-            type="button"
-            aria-expanded={open}
-            aria-label={`${open ? 'Hide' : 'Show'} details for ${row.name}`}
-            onClick={() => setOpen((o) => !o)}
-            variant="ghost"
-            size="icon-sm"
-          >
-            <ChevronRight
-              className={cn('size-icon-sm transition-transform', open && 'rotate-90')}
-              aria-hidden
-            />
-          </Button>
-        </TableCell>
-        <TableCell>
-          <span className="font-medium">{row.name}</span>
-          <span className="ml-2 text-caption text-muted-foreground">{row.subjectShort}</span>
-        </TableCell>
-        <TableCell>
-          <StatusText label={ENTRY_STATUS_LABEL[row.status]} />
-        </TableCell>
-        <TableCell className="max-lg:hidden tabular-nums">{answeredText(row)}</TableCell>
-        <TableCell className="tabular-nums">
-          <TimeLeft row={row} />
-        </TableCell>
-        <TableCell className="max-lg:hidden">
-          <Result row={row} />
-        </TableCell>
-      </TableRow>
+      <RosterRowSummary row={row} open={open} onToggle={() => setOpen((o) => !o)} />
       {open ? <RosterRowDetail row={row} /> : null}
     </Fragment>
   )
