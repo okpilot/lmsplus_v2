@@ -286,6 +286,16 @@ describe('useEntryStatusPoll', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1)
   })
 
+  it('fetches for a scheduled row whose UTC day is yesterday', async () => {
+    vi.setSystemTime(new Date('2026-11-29T10:00:00Z'))
+    const rows = [
+      row(ID_A, { status: 'scheduled', admitted: false, scheduledAt: '2026-11-28T09:00:00Z' }),
+    ]
+    renderHook(() => useEntryStatusPoll(rows))
+    await tick()
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
   it('treats an empty scheduledAt as not due and still fetches for a due row', async () => {
     const rows = [
       row(ID_A, { status: 'scheduled', admitted: false, scheduledAt: '' }),

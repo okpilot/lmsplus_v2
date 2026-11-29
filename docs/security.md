@@ -644,7 +644,7 @@ Client-initiated reads (after render, on interaction or focus, polling) are GET 
 
 1. GET only, no side effects.
    Exception: `/api/internal-exam/entry-status` calls `list_my_active_internal_exam_codes`, whose body runs idempotent `private.close_expired_sittings(v_org)` (LIMIT 3, `FOR UPDATE SKIP LOCKED`, writes only when a sitting day ended).
-2. Lives outside the `proxy.ts` matcher (e.g. `apps/web/app/api/**`). Calls `verifySessionUser()` first; returns 401 JSON when unauthenticated. Then enforces, itself, the two gates `proxy.ts` applies to `/app/*` by redirect, returning 403 JSON instead: the `__recovery_pending` cookie is `1`, or the `__consent_u` cookie (`CONSENT_COOKIE`) does not equal `buildConsentCookieValue(userId)` (`apps/web/lib/consent/check-consent.ts`). The client reloads the page on a 401 or 403. Never delegated to `proxy.ts`.
+2. Lives outside the `proxy.ts` matcher (e.g. `apps/web/app/api/**`). Calls `verifySessionUser()` first; returns 401 JSON when unauthenticated. Then enforces, itself, the two gates `proxy.ts` applies to `/app/*` by redirect, returning 403 JSON instead: the `__recovery_pending` cookie is `1`, or the `__consent_u` cookie (`CONSENT_COOKIE`) does not equal `buildConsentCookieValue(userId)` (`apps/web/lib/consent/check-consent.ts`). The client reloads the page on a 403, or after two consecutive 401s. Never delegated to `proxy.ts`.
 3. Parses query and path params with Zod `safeParse`; returns 400 on failure.
 4. Applies the same answer-stripping as the equivalent RPC (§4).
 5. Applies the same active-user gate, tenant scope (§13) and soft-delete filter as the equivalent RPC.

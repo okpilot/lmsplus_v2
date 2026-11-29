@@ -39,7 +39,7 @@ lmsplusv2/
 ```
 
 **Key architectural patterns:**
-- **Server Components by default** -- server-initiated reads happen in Server Components (R1). Client-initiated reads go through a GET Route Handler per `docs/security.md` § Route Handler reads, never a Server Action (R2). No `useEffect` for data loading (R4).
+- **Server Components by default** -- server-initiated reads happen in Server Components (R1). Client-initiated reads go through a GET Route Handler per `docs/security.md` § Route Handler reads, never a Server Action (R2). No `useEffect` for data loading (R4); external-system sync and hydration guards exempt (e.g. `apps/web/app/app/internal-exam/_hooks/use-entry-status-poll.ts`, Decision 277).
 - **Server Actions only for mutations** (R3) -- no Route Handler mutates (R5); exceptions: `apps/web/app/auth/**` handlers and webhooks. Route handlers (`route.ts`) otherwise serve GET reads (R2) and external consumers.
 - **Caching** -- before adding a cache, TTL, timeout, retry or module-level store, cite in the PR body the Next/React/Supabase doc page that lacks the behaviour (R6).
 - **ACID via Postgres RPCs** -- any multi-table operation runs in a single Postgres function (`finish_quiz_session`, `start_quiz_session`, `record_consent`, etc.). No multi-step application-level transactions.

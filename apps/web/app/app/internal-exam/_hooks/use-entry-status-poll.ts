@@ -38,7 +38,7 @@ function rowDue(r: AvailableInternalExam, now: Date): boolean {
   if (!rowNeedsPolling(r) || r.sitting === null) return false
   if (r.sitting.status === 'open') return true
   const day = utcDay(r.sitting.scheduledAt)
-  return day !== null && day === now.toISOString().slice(0, 10)
+  return day !== null && day <= now.toISOString().slice(0, 10)
 }
 
 type PollResult =
@@ -58,45 +58,64 @@ async function fetchEntryStatus(signal: AbortSignal): Promise<PollResult | null>
   return { kind: 'ok', map: new Map(parsed.data.map((e) => [e.id, e] as const)) }
 }
 
+type PollState = {
+  inFlight: boolean
+  reloaded: boolean
+  unauthorized: number
+  controller: AbortController | null
+}
+
+function startRequest(state: PollState): { controller: AbortController; timeout: number } {
+  const controller = new AbortController()
+  state.controller = controller
+  const timeout = window.setTimeout(() => controller.abort(), ENTRY_STATUS_TIMEOUT_MS)
+  controller.signal.addEventListener('abort', () => clearTimeout(timeout), { once: true })
+  return { controller, timeout }
+}
+
+function recordResult(state: PollState, result: PollResult | null): void {
+  if (result?.kind !== 'unauthorized') {
+    state.unauthorized = 0
+    return
+  }
+  state.unauthorized = result.status === 401 ? state.unauthorized + 1 : UNAUTHORIZED_LIMIT
+  if (state.unauthorized >= UNAUTHORIZED_LIMIT && !state.reloaded) {
+    state.reloaded = true
+    window.location.reload()
+  }
+}
+
+async function runPoll(state: PollState, onOk: (map: Map<string, LiveEntryStatus>) => void) {
+  state.inFlight = true
+  const { controller, timeout } = startRequest(state)
+  try {
+    const result = await fetchEntryStatus(controller.signal)
+    recordResult(state, result)
+    if (result?.kind === 'ok') onOk(result.map)
+  } catch {
+    // Network and abort errors: the next tick retries.
+  } finally {
+    clearTimeout(timeout)
+    if (state.controller === controller) state.inFlight = false
+  }
+}
+
 /** One 10 s poll of the student's own entry status while any sitting row is not startable. */
 export function useEntryStatusPoll(rows: AvailableInternalExam[]): AvailableInternalExam[] {
   const [live, setLive] = useState<Live | null>(null)
   const merged = live?.rows === rows ? applyEntryStatus(rows, live.map) : rows
   const enabled = needsPolling(merged)
-  const inFlight = useRef(false)
-  const reloaded = useRef(false)
-  const unauthorized = useRef(0)
-  const controllerRef = useRef<AbortController | null>(null)
+  const state = useRef<PollState>({
+    inFlight: false,
+    reloaded: false,
+    unauthorized: 0,
+    controller: null,
+  }).current
 
   const tick = useEffectEvent(async () => {
-    if (document.hidden || inFlight.current) return
-    const now = new Date()
-    if (!merged.some((r) => rowDue(r, now))) return
-    inFlight.current = true
-    const controller = new AbortController()
-    controllerRef.current = controller
-    const timeout = setTimeout(() => controller.abort(), ENTRY_STATUS_TIMEOUT_MS)
-    controller.signal.addEventListener('abort', () => clearTimeout(timeout), { once: true })
-    try {
-      const result = await fetchEntryStatus(controller.signal)
-      if (result?.kind === 'unauthorized') {
-        unauthorized.current = result.status === 401 ? unauthorized.current + 1 : UNAUTHORIZED_LIMIT
-        if (unauthorized.current >= UNAUTHORIZED_LIMIT && !reloaded.current) {
-          reloaded.current = true
-          window.location.reload()
-        }
-      } else {
-        unauthorized.current = 0
-      }
-      if (result?.kind === 'ok') {
-        setLive({ rows, map: result.map })
-      }
-    } catch {
-      // Network and abort errors: the next tick retries.
-    } finally {
-      clearTimeout(timeout)
-      if (controllerRef.current === controller) inFlight.current = false
-    }
+    if (document.hidden || state.inFlight) return
+    if (!merged.some((r) => rowDue(r, new Date()))) return
+    await runPoll(state, (map) => setLive({ rows, map }))
   })
 
   useEffect(() => {
@@ -104,9 +123,9 @@ export function useEntryStatusPoll(rows: AvailableInternalExam[]): AvailableInte
     const id = setInterval(() => void tick(), ENTRY_STATUS_POLL_MS)
     return () => {
       clearInterval(id)
-      controllerRef.current?.abort()
+      state.controller?.abort()
     }
-  }, [enabled])
+  }, [enabled, state])
 
   return merged
 }
