@@ -57,6 +57,11 @@ export function num(row: Record<string, unknown>, key: string): number {
   return typeof v === 'number' ? v : 0
 }
 
+export function revalidateAnySitting() {
+  revalidatePath(SITTING_ROOT)
+  revalidatePath(`${SITTING_ROOT}/sittings/[sittingId]`, 'page')
+}
+
 export function revalidateSitting(sittingId: string) {
   revalidatePath(SITTING_ROOT)
   revalidatePath(`${SITTING_ROOT}/sittings/${sittingId}`)

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ENTRY_STATUS_LABEL } from '../../admin/internal-exams/sittings/_utils/entry-text'
 import { ENTRY_STATUSES } from '../../admin/internal-exams/sittings/types'
@@ -13,6 +13,9 @@ vi.mock('../../quiz/_components/exam-countdown-timer', () => ({
     />
   ),
 }))
+
+const mockAdmit = vi.hoisted(() => vi.fn())
+vi.mock('../actions/admit-entry', () => ({ admitEntry: mockAdmit }))
 
 import type { RosterRow } from '../queries'
 import { RosterTable } from './roster-table'
@@ -33,12 +36,16 @@ function row(over: Partial<RosterRow> = {}): RosterRow {
     lastActivity: null,
     score: null,
     passed: null,
+    admittedAt: null,
     ...over,
   }
 }
 
-function renderTable(rows: RosterRow[], totalCount = rows.length) {
-  return render(<RosterTable rows={rows} totalCount={totalCount} />)
+type Admit = Parameters<typeof RosterTable>[0]['admit']
+const OPEN: Admit = { status: 'open', mode: 'in_person' }
+
+function renderTable(rows: RosterRow[], totalCount = rows.length, admit: Admit = null) {
+  return render(<RosterTable rows={rows} totalCount={totalCount} admit={admit} />)
 }
 
 function rowOf(name: string): HTMLTableRowElement {
@@ -157,7 +164,7 @@ describe('RosterTable expand', () => {
   it('keeps a row expanded across a re-render with new row objects of the same entryId', () => {
     const { rerender } = renderTable([RUNNING])
     fireEvent.click(within(rowOf('Run Candidate')).getByRole('button'))
-    rerender(<RosterTable rows={[{ ...RUNNING, answeredCount: 20 }]} totalCount={1} />)
+    rerender(<RosterTable rows={[{ ...RUNNING, answeredCount: 20 }]} totalCount={1} admit={null} />)
     expect(within(rowOf('Run Candidate')).getByRole('button')).toHaveAttribute(
       'aria-expanded',
       'true',
@@ -206,6 +213,13 @@ describe('RosterTable markup', () => {
     }
   })
 
+  it('constrains the actions cell width and wraps the error inside it', () => {
+    renderTable([row()], 1, OPEN)
+    const cell = screen.getByRole('table').querySelector('tbody tr:last-child td:last-child')
+    expect(cell?.className).toMatch(/\bw-1\/4\b/)
+    expect(cell?.className).toContain('whitespace-normal')
+  })
+
   it('renders none of the code, question, answer or email fields it is handed', () => {
     const { container } = renderTable([
       row({
@@ -218,5 +232,180 @@ describe('RosterTable markup', () => {
     for (const junk of ['987654', 'q-secret-id', 'ans-secret', 'x@leak.test']) {
       expect(container.innerHTML).not.toContain(junk)
     }
+  })
+})
+
+const ADMIT_NAME = 'ID checked — admit: Bea Candidate (MET)'
+const admitBtn = () => screen.queryByRole('button', { name: ADMIT_NAME })
+
+describe('RosterTable admit', () => {
+  it('shows the Admit button for an unadmitted sessionless row when open', () => {
+    renderTable([row()], 1, OPEN)
+    expect(admitBtn()).toBeInTheDocument()
+  })
+
+  it('gives the actions column a width only when the sitting is open', () => {
+    const { container, rerender } = renderTable([row()], 1, OPEN)
+    const widthCells = () => container.querySelectorAll('th.w-1\\/4, td.w-1\\/4')
+    expect(widthCells()).toHaveLength(2)
+    for (const admit of [
+      { ...OPEN, status: 'closed' as const },
+      { ...OPEN, status: 'scheduled' as const },
+      null,
+    ]) {
+      rerender(<RosterTable rows={[row()]} totalCount={1} admit={admit} />)
+      expect(widthCells()).toHaveLength(0)
+    }
+  })
+
+  it('uses the remote label for a remote sitting', () => {
+    renderTable([row()], 1, { ...OPEN, mode: 'remote' })
+    expect(
+      screen.getByRole('button', { name: 'ID and room checked — admit: Bea Candidate (MET)' }),
+    ).toBeInTheDocument()
+  })
+
+  it.each(['scheduled', 'closed'] as const)('shows no Admit button for a %s sitting', (status) => {
+    renderTable([row()], 1, { ...OPEN, status })
+    expect(admitBtn()).not.toBeInTheDocument()
+  })
+
+  it('shows no Admit button for an admitted row or a running row', () => {
+    renderTable(
+      [
+        row({ admittedAt: '2026-11-20T09:30:00Z' }),
+        row({ entryId: 'e-2', name: 'Cy', status: 'running', sessionId: 's-2' }),
+      ],
+      2,
+      OPEN,
+    )
+    expect(screen.queryAllByRole('button', { name: /admit/ })).toHaveLength(0)
+  })
+
+  it.each(['voided_attempt', 'discarded'] as const)(
+    'shows an Admit button for a %s row',
+    (status) => {
+      renderTable([row({ status, sessionId: 's-3' })], 1, OPEN)
+      expect(admitBtn()).toBeInTheDocument()
+    },
+  )
+
+  it('renders no button when admit is null', () => {
+    renderTable([row()], 1, null)
+    expect(admitBtn()).not.toBeInTheDocument()
+  })
+
+  it.each([
+    { ...OPEN, status: 'closed' as const },
+    { ...OPEN, status: 'scheduled' as const },
+    null,
+  ])('has no Actions header and 6 cells per row when admit is %j', (admit) => {
+    renderTable([row()], 1, admit)
+    expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument()
+    expect(document.querySelectorAll('thead th')).toHaveLength(6)
+    expect(document.querySelectorAll('tbody tr:first-child td')).toHaveLength(6)
+    fireEvent.click(within(rowOf('Bea Candidate')).getByRole('button'))
+    expect(document.querySelector('tbody tr:nth-child(2) td[colspan]')).toHaveAttribute(
+      'colspan',
+      '5',
+    )
+  })
+
+  it('spans the detail row across 6 cells beside the first when open', () => {
+    renderTable([row()], 1, OPEN)
+    fireEvent.click(screen.getByRole('button', { name: /details for Bea/ }))
+    expect(document.querySelector('tbody tr:nth-child(2) td[colspan]')).toHaveAttribute(
+      'colspan',
+      '6',
+    )
+  })
+
+  it('has an Actions header with an sr-only label and 7 columns', () => {
+    renderTable([row()], 1, OPEN)
+    const th = screen.getByRole('columnheader', { name: 'Actions' })
+    expect(th).not.toHaveClass('sr-only')
+    expect(within(th).getByText('Actions')).toHaveClass('sr-only')
+    expect(document.querySelectorAll('thead th')).toHaveLength(7)
+  })
+
+  it('shows Admitted in the Status cell only for an admitted row', () => {
+    renderTable(
+      [row({ admittedAt: '2026-11-20T09:30:00Z' }), row({ entryId: 'e-2', name: 'Cy' })],
+      2,
+      OPEN,
+    )
+    expect(cellOf('Bea Candidate', 'Status')).toHaveTextContent('Admitted')
+    expect(cellOf('Cy', 'Status')).not.toHaveTextContent('Admitted')
+  })
+
+  it('shows Admitted (UTC) in the expanded row only when admitted, with colSpan 6', () => {
+    renderTable([row({ admittedAt: '2026-11-20T09:41:07Z' })], 1, OPEN)
+    fireEvent.click(within(rowOf('Bea Candidate')).getByRole('button', { name: /details for/i }))
+    expect(screen.getByText(/Admitted \(UTC\):\s*09:41:07/)).toBeInTheDocument()
+    expect(screen.getByText(/Last activity/).closest('td')).toHaveAttribute('colspan', '6')
+  })
+
+  it('omits Admitted (UTC) from the expanded row when unadmitted', () => {
+    renderTable([row()], 1, OPEN)
+    fireEvent.click(within(rowOf('Bea Candidate')).getByRole('button', { name: /details for/i }))
+    expect(screen.queryByText(/Admitted \(UTC\)/)).not.toBeInTheDocument()
+  })
+
+  it('names the candidate in the alert; only a success for that entry clears it', async () => {
+    mockAdmit.mockResolvedValueOnce({ success: false, error: 'This sitting is not open.' })
+    renderTable([row(), row({ entryId: 'e-2', name: 'Cy' })], 2, OPEN)
+    fireEvent.click(admitBtn() as HTMLElement)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Bea Candidate (MET): This sitting is not open.',
+    )
+    mockAdmit.mockResolvedValueOnce({ success: true })
+    fireEvent.click(screen.getByRole('button', { name: 'ID checked — admit: Cy (MET)' }))
+    await waitFor(() => expect(mockAdmit).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Bea Candidate (MET): This sitting is not open.',
+    )
+    mockAdmit.mockResolvedValueOnce({ success: true })
+    fireEvent.click(admitBtn() as HTMLElement)
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
+
+  it('drops the error when its entry is admitted elsewhere', async () => {
+    mockAdmit.mockResolvedValueOnce({ success: false, error: 'This sitting is not open.' })
+    const { rerender } = renderTable([row()], 1, OPEN)
+    fireEvent.click(admitBtn() as HTMLElement)
+    await screen.findByRole('alert')
+    rerender(
+      <RosterTable
+        rows={[row({ admittedAt: '2026-11-20T09:30:00Z' })]}
+        totalCount={1}
+        admit={OPEN}
+      />,
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('drops the error when the sitting closes', async () => {
+    mockAdmit.mockResolvedValueOnce({ success: false, error: 'This sitting is not open.' })
+    const { rerender } = renderTable([row()], 1, OPEN)
+    fireEvent.click(admitBtn() as HTMLElement)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    rerender(<RosterTable rows={[row()]} totalCount={1} admit={{ ...OPEN!, status: 'closed' }} />)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('drops the error when its entry leaves the roster', async () => {
+    mockAdmit.mockResolvedValueOnce({ success: false, error: 'This sitting is not open.' })
+    const { rerender } = renderTable([row()], 1, OPEN)
+    fireEvent.click(admitBtn() as HTMLElement)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    rerender(<RosterTable rows={[row({ entryId: 'e-9' })]} totalCount={1} admit={OPEN} />)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows the service error when admitEntry rejects', async () => {
+    mockAdmit.mockRejectedValueOnce(new Error('boom'))
+    renderTable([row()], 1, OPEN)
+    fireEvent.click(admitBtn() as HTMLElement)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Service error. Please try again.')
   })
 })

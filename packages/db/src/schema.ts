@@ -185,6 +185,8 @@ export const UpdateExamSittingSchema = z.object({
 
 export const ExamSittingIdSchema = z.object({ sittingId: z.uuid() })
 
+export const ExamSittingEntryAdmitSchema = z.object({ entryId: z.uuid() }).strict()
+
 export const AddSittingCandidatesSchema = z
   .object({
     sittingId: z.uuid(),

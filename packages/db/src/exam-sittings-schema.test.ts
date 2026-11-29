@@ -61,6 +61,23 @@ describe('AC-55 ExamSittingIdSchema', () => {
   })
 })
 
+describe('ExamSittingEntryAdmitSchema', () => {
+  const EID = uid(7)
+  it('accepts a uuid entryId', () => {
+    expect(parse('ExamSittingEntryAdmitSchema', { entryId: EID }).success).toBe(true)
+  })
+  it('rejects non-uuid ids, missing keys and extra keys', () => {
+    for (const v of [
+      { entryId: 'x' },
+      {},
+      { entryId: EID, sittingId: SID },
+      { entryId: EID, extra: 1 },
+    ]) {
+      expect(parse('ExamSittingEntryAdmitSchema', v).success).toBe(false)
+    }
+  })
+})
+
 describe('AC-55 AddSittingCandidatesSchema', () => {
   it('rejects duplicate uuids, also differing in case', () => {
     expect(

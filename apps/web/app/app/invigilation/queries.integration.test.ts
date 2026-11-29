@@ -249,7 +249,42 @@ describe('invigilation staff reads (app-layer integration)', () => {
         lastActivity: null,
         score: null,
         passed: null,
+        admittedAt: null,
       })
+    })
+
+    it('returns the exact admitted_at of an admitted entry and null for the other', async () => {
+      const ADMITTED_AT = '2026-11-20T09:41:07.000Z'
+      const clear = {
+        id_checked_at: null,
+        id_checked_by: null,
+        admitted_at: null,
+        admitted_by: null,
+      }
+      const target = { sitting_id: rosterId, user_id: candidateBId }
+      const set = await admin
+        .from('exam_sitting_entries')
+        .update({
+          id_checked_at: ADMITTED_AT,
+          id_checked_by: rosterInstructorId,
+          admitted_at: ADMITTED_AT,
+          admitted_by: rosterInstructorId,
+        })
+        .match(target)
+        .select('id')
+      try {
+        expect(set.error?.message ?? null).toBeNull()
+        expect(set.data).toHaveLength(1)
+        await signInAs(rosterEmail, password)
+        const result = await getRoster(rosterId)
+        const bob = result.rows.find((r) => r.name === `Bob Candidate ${suffix}`)
+        const alice = result.rows.find((r) => r.name === `Alice Candidate ${suffix}`)
+        expect(Date.parse(bob?.admittedAt ?? '')).toBe(Date.parse(ADMITTED_AT))
+        expect(alice?.admittedAt).toBeNull()
+      } finally {
+        const undo = await admin.from('exam_sitting_entries').update(clear).match(target)
+        expect(undo.error?.message ?? null).toBeNull()
+      }
     })
 
     it('returns an empty roster for a sitting without entries', async () => {

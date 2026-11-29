@@ -134,7 +134,7 @@ describe('sitting shell page', () => {
     await renderPage(SID)
     expect(mockGetRoster).toHaveBeenCalledWith(SID)
     expect(screen.getByTestId('roster-table')).toBeInTheDocument()
-    expect(mockRosterTable).toHaveBeenCalledWith(ROSTER)
+    expect(mockRosterTable).toHaveBeenCalledWith(expect.objectContaining(ROSTER))
   })
 
   it.each([
