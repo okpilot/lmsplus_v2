@@ -249,6 +249,7 @@ describe('invigilation staff reads (app-layer integration)', () => {
         lastActivity: null,
         score: null,
         passed: null,
+        admittedAt: null,
       })
     })
 
