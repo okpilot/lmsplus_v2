@@ -179,6 +179,19 @@ describe('RPC: invigilation staff reads — edges', () => {
     expect(closedAt).toBeGreaterThanOrEqual(sched.getTime())
   })
 
+  it('E1b: roster read first on a day-ended open sitting lists the same entries as get afterwards', async () => {
+    for (const k of [1, 2, 3]) await sitting(-1, `00000000-0000-4000-8000-00000000000${k}`)
+    const s = await sitting(-1, '10000000-0000-4000-8000-000000000000')
+    const e1 = await entry(s, uid.s1)
+    await entry(s, uid.s2)
+    await code(e1, uid.s1, {})
+    const rows = must<Row[]>(await roster(s), 'roster')
+    const [g] = must<Row[]>(await get(s), 'get')
+    expect(rows).toHaveLength(2)
+    expect(g?.entries).toBe(rows.length)
+    expect(g?.status).toBe('closed')
+  })
+
   it('E2: an unended attempt past its time limit is finished, not running, with no score', async () => {
     const s = await sitting(0)
     const e1 = await entry(s, uid.s1)

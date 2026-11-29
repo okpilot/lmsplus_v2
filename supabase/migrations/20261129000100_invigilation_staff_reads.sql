@@ -181,7 +181,6 @@ RETURNS TABLE(entry_id uuid, user_id uuid, full_name text, subject_short text, s
               session_id uuid, started_at timestamptz, total_questions int, answered_count int,
               time_limit_seconds int, last_activity timestamptz, score numeric, passed boolean, total_count int)
 LANGUAGE plpgsql
-STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
@@ -194,6 +193,7 @@ BEGIN
     RAISE EXCEPTION 'invalid_input';
   END IF;
   PERFORM private.sitting_invigilator_check(v_g.org_id, p_sitting_id, v_g.staff_id, v_g.staff_role);
+  PERFORM private.close_expired_sittings(v_g.org_id);
   SELECT CASE WHEN s.status = 'scheduled' AND private.sitting_day_ended(s.scheduled_at) THEN 'cancelled'
               WHEN s.status = 'open' AND private.sitting_day_ended(s.scheduled_at) THEN 'closed'
               ELSE s.status END

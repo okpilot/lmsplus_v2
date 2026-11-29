@@ -184,11 +184,11 @@ test.describe('Red Team: exam sitting RPC scope (MI, MJ)', () => {
     }
     await upsertUser(admin, INSTRUCTOR_B_EMAIL, INSTRUCTOR_B_PASSWORD, a.orgId, 'instructor')
     instructorB = await createAuthenticatedClient(INSTRUCTOR_B_EMAIL, INSTRUCTOR_B_PASSWORD)
-    anon = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321',
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '',
-      { auth: { autoRefreshToken: false, persistSession: false } },
-    )
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    if (!anonKey) throw new Error('NEXT_PUBLIC_SUPABASE_ANON_KEY is required')
+    anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321', anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    })
 
     egmontAdmin = await createAuthenticatedClient(ADMIN_EMAIL, ADMIN_PASSWORD)
     crossAdmin = await createAuthenticatedClient(cross.email, cross.password)
