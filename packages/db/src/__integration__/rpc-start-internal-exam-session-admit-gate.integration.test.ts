@@ -238,18 +238,18 @@ describe('RPC: start_internal_exam_session admit gate (#1778 3.9)', () => {
   it('AC1/21: an unadmitted entry of an open sitting cannot start until the invigilator admits it', async () => {
     const s = await student('ag1b')
     const w = await world(s)
-    expect(msg(await start(s, w.code))).toBe('not_admitted')
+    expect(msg(await start(s, w.code, 'remote-v1'))).toBe('not_admitted')
     const a = (await adminClient.rpc('admit_sitting_entry', {
       p_entry_id: w.eid,
     })) as unknown as Res
     expect(a.error).toBeNull()
-    expect(msg(await start(s, w.code))).toBe('ok')
+    expect(msg(await start(s, w.code, 'remote-v1'))).toBe('ok')
   })
 
   it('AC2: an unadmitted sitting code is neither consumed nor given a session', async () => {
     const s = await student('ag2')
     const w = await world(s)
-    expect(msg(await start(s, w.code))).toBe('not_admitted')
+    expect(msg(await start(s, w.code, 'remote-v1'))).toBe('not_admitted')
     await expectUntouched(s, w.codeId)
   })
 
@@ -285,7 +285,7 @@ describe('RPC: start_internal_exam_session admit gate (#1778 3.9)', () => {
     }
   })
 
-  it('AC6: a sitting code stores the version and a fresh accepted_at; without a version both stay NULL', async () => {
+  it('AC6: a sitting code stores the version and a fresh accepted_at; without a version it raises declaration_required', async () => {
     const a = await student('ag6a')
     const wa = await world(a, { admitted: true })
     expect(msg(await start(a, wa.code, 'remote-v1'))).toBe('ok')
@@ -296,11 +296,8 @@ describe('RPC: start_internal_exam_session admit gate (#1778 3.9)', () => {
     ).toBeLessThan(5000)
     const b = await student('ag6b')
     const wb = await world(b, { admitted: true })
-    expect(msg(await start(b, wb.code))).toBe('ok')
-    expect((await sessionsOf(b.id))[0]).toMatchObject({
-      declaration_version: null,
-      declaration_accepted_at: null,
-    })
+    expect(msg(await start(b, wb.code))).toBe('declaration_required')
+    await expectUntouched(b, wb.codeId)
   })
 
   it('AC7: wrong-mode, empty, blank, unknown and 41-char versions are rejected without consuming the code', async () => {
@@ -335,11 +332,11 @@ describe('RPC: start_internal_exam_session admit gate (#1778 3.9)', () => {
     }
   })
 
-  it('AC9: a NULL version still starts a sitting code', async () => {
+  it('AC9: a NULL version on a sitting code raises declaration_required', async () => {
     const s = await student('ag9')
     const w = await world(s, { admitted: true })
-    expect(msg(await start(s, w.code, null))).toBe('ok')
-    expect(await sessionsOf(s.id)).toHaveLength(1)
+    expect(msg(await start(s, w.code, null))).toBe('declaration_required')
+    await expectUntouched(s, w.codeId)
   })
 
   it('AC10: a legacy code ignores any version string, including a wrong one', async () => {
@@ -385,10 +382,10 @@ describe('RPC: start_internal_exam_session admit gate (#1778 3.9)', () => {
     ).toBe('0')
   })
 
-  it('AC13: the one-argument call shape works for sitting and legacy codes', async () => {
+  it('AC13: the one-argument call shape works for legacy codes and raises declaration_required for sitting codes', async () => {
     const s = await student('ag13a')
     const w = await world(s, { admitted: true })
-    expect(msg(await start(s, w.code))).toBe('ok')
+    expect(msg(await start(s, w.code))).toBe('declaration_required')
     const l = await student('ag13b')
     const c = await legacyCode(l)
     expect(msg(await start(l, c.code))).toBe('ok')
@@ -454,7 +451,7 @@ describe('RPC: start_internal_exam_session admit gate (#1778 3.9)', () => {
 
   it('AC14d: a session past its limit plus grace is auto-completed by a new start', async () => {
     const { s, w, old } = await overdueWorld('ag14d1', 60, 3_600_000)
-    expect(msg(await start(s, w.code))).toBe('ok')
+    expect(msg(await start(s, w.code, 'remote-v1'))).toBe('ok')
     const rows = await sessionsOf(s.id)
     const o = rows.find((r) => r.id === old.id)
     expect(o?.ended_at).not.toBeNull()
@@ -462,7 +459,7 @@ describe('RPC: start_internal_exam_session admit gate (#1778 3.9)', () => {
 
   it('AC14d: a session inside its limit plus grace blocks a new start with active_session_exists', async () => {
     const { s, w, old } = await overdueWorld('ag14d2', 1800, 60_000)
-    expect(msg(await start(s, w.code))).toBe('active_session_exists')
+    expect(msg(await start(s, w.code, 'remote-v1'))).toBe('active_session_exists')
     expect(await consumedAt(w.codeId)).toBeNull()
     const rows = await sessionsOf(s.id)
     expect(rows).toHaveLength(1)
@@ -472,7 +469,7 @@ describe('RPC: start_internal_exam_session admit gate (#1778 3.9)', () => {
   it('AC15: the return row keeps its six fields', async () => {
     const s = await student('ag15')
     const w = await world(s, { admitted: true })
-    const r = await start(s, w.code)
+    const r = await start(s, w.code, 'remote-v1')
     expect(r.error).toBeNull()
     const row = (Array.isArray(r.data) ? r.data[0] : r.data) as Record<string, unknown>
     expect(Object.keys(row).sort()).toEqual(

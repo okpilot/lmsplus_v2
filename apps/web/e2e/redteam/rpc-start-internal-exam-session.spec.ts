@@ -524,7 +524,10 @@ test.describe('Red Team: start_internal_exam_session admit gate and declaration 
       .single()
     expect(row?.consumed_at).toBeNull()
 
-    const own = await victimClient.rpc('start_internal_exam_session', { p_code: code.code })
+    const own = await victimClient.rpc('start_internal_exam_session', {
+      p_code: code.code,
+      p_declaration_version: 'remote-v1',
+    })
     expect(own.error).toBeNull()
   })
 

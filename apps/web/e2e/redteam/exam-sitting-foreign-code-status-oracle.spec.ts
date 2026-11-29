@@ -183,7 +183,10 @@ test.describe('Red Team: foreign sitting code status oracle (MV)', () => {
     expect(await liveExamSessions(admin, foreignId)).toBe(0)
 
     // CONTROL: the owner starts after Start.
-    const ownerPost = await owner.rpc('start_internal_exam_session', { p_code: code.code })
+    const ownerPost = await owner.rpc('start_internal_exam_session', {
+      p_code: code.code,
+      p_declaration_version: 'remote-v1',
+    })
     expect(ownerPost.error).toBeNull()
     expect(ownerPost.data).toHaveLength(1)
     expect(await codeConsumed(admin, code.id)).not.toBeNull()

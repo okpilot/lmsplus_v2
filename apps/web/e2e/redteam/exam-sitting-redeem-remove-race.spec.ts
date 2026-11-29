@@ -199,6 +199,7 @@ test.describe('Red Team: sitting code redeem vs entry removal race (MT)', () => 
     const csIt = get(cs)
     const s1 = await client(ctrlClients, cs).rpc('start_internal_exam_session', {
       p_code: csIt.code,
+      p_declaration_version: 'remote-v1',
     })
     expect(s1.error).toBeNull()
     const r1 = await adminClient.rpc('remove_exam_sitting_entries', {
@@ -233,7 +234,10 @@ test.describe('Red Team: sitting code redeem vs entry removal race (MT)', () => 
     for (const [i, uid] of raceIds.entries()) {
       const it = get(uid)
       const [start, remove] = await Promise.all([
-        client(raceClients, uid).rpc('start_internal_exam_session', { p_code: it.code }),
+        client(raceClients, uid).rpc('start_internal_exam_session', {
+          p_code: it.code,
+          p_declaration_version: 'remote-v1',
+        }),
         sleep(i).then(() =>
           adminClient.rpc('remove_exam_sitting_entries', {
             p_sitting_id: sitting,

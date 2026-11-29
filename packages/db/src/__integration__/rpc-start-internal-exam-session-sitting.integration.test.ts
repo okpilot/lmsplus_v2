@@ -208,7 +208,10 @@ describe('RPC: start_internal_exam_session sitting redeem gate (#1777)', () => {
       'audits',
     )
   const redeem = (s: Stu, code: string) =>
-    s.client.rpc('start_internal_exam_session', { p_code: code }) as unknown as Promise<Res>
+    s.client.rpc('start_internal_exam_session', {
+      p_code: code,
+      p_declaration_version: 'remote-v1',
+    }) as unknown as Promise<Res>
   const resetSessions = async (studentId: string) => {
     must(
       (await admin

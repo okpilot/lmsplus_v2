@@ -254,6 +254,7 @@ test.describe('Red Team: sitting code redeemed before Start (MM)', () => {
     await admitEntriesAsService(admin, today)
     const { data: ok, error: okErr } = await todayStudent.rpc('start_internal_exam_session', {
       p_code: todayCode.code,
+      p_declaration_version: 'remote-v1',
     })
     expect(okErr).toBeNull()
     await expectStartPayload(admin, orgId, subjectId, ok)
