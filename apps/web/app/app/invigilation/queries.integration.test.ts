@@ -108,11 +108,13 @@ describe('invigilation staff reads (app-layer integration)', () => {
       role: 'instructor',
       fullName: `Rosa Roster ${suffix}`,
     })
-    const now = Date.now()
-    todayId = await insertSitting(instructorId, new Date(now).toISOString())
-    upcomingId = await insertSitting(instructorId, new Date(now + 3 * DAY_MS).toISOString())
-    foreignId = await insertSitting(otherInstructorId, new Date(now + 4 * DAY_MS).toISOString())
-    rosterId = await insertSitting(rosterInstructorId, new Date(now).toISOString())
+    const noon = new Date()
+    noon.setUTCHours(12, 0, 0, 0)
+    const noonMs = noon.getTime()
+    todayId = await insertSitting(instructorId, new Date(noonMs).toISOString())
+    upcomingId = await insertSitting(instructorId, new Date(noonMs + 3 * DAY_MS).toISOString())
+    foreignId = await insertSitting(otherInstructorId, new Date(noonMs + 4 * DAY_MS).toISOString())
+    rosterId = await insertSitting(rosterInstructorId, new Date(noonMs).toISOString())
     refs = await seedReferenceData({
       admin,
       subjectCode,

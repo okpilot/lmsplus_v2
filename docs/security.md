@@ -107,11 +107,11 @@ A layout or page check does not protect a **Server Action**: it is reachable by 
 
 **Why both:** The render placement prevents UI rendering for non-admins. The Server Action and query-helper placement ensures admin actions and reads are self-defending even if a page or layout omits its call or is bypassed (e.g., direct API calls). Both layers call the same `cache()`d `requireAdmin()`; a defect inside `requireAdmin()` defeats both placements.
 
----
-
 ### Staff Route Protection
 
-Staff routes (`/app/invigilation` and `/app/invigilation/*`) call `requireStaff()` (`apps/web/lib/auth/require-staff.ts`): admin or instructor, else redirect to `/app/dashboard`. UI redirect only; the invigilation RPCs enforce staff access (`private.sitting_staff_guard()`).
+Staff routes (`/app/invigilation` and `/app/invigilation/*`) call `requireStaff()` (`apps/web/lib/auth/require-staff.ts`): admin or instructor; unauthenticated redirects to `/`, non-staff to `/app/dashboard`. UI redirect only; the invigilation RPCs enforce staff access (`private.sitting_staff_guard()`).
+
+---
 
 ## 3. Row Level Security (RLS)
 

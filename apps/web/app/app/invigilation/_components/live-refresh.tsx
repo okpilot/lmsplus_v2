@@ -2,7 +2,7 @@
 
 import { useRefreshOnInterval } from '../../_hooks/use-refresh-on-interval'
 
-const POLL_MS = 10_000
+export const POLL_MS = 10_000
 
 export function LiveRefresh({ enabled = true }: Readonly<{ enabled?: boolean }>) {
   useRefreshOnInterval(POLL_MS, enabled)

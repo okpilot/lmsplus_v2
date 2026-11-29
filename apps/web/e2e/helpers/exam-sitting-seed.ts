@@ -97,31 +97,27 @@ export async function createStudents(
 const RUNNING_ANSWERED = 3
 const RUNNING_LIMIT_SECONDS = 3600
 
-async function questionIds(admin: Admin, subjects: Subject[]): Promise<string[]> {
-  const ids: string[] = []
-  for (const s of subjects) {
-    const res = await admin
-      .from('questions')
-      .select('id')
-      .eq('subject_id', s.id)
-      .is('deleted_at', null)
-      .limit(RUNNING_ANSWERED)
-    if (res.error) fail('question lookup', res.error)
-    const parsed = z.array(z.object({ id: z.string() })).safeParse(res.data ?? [])
-    if (!parsed.success) fail('question lookup', { message: parsed.error.message })
-    for (const q of parsed.data) {
-      if (!ids.includes(q.id)) ids.push(q.id)
-    }
-    if (ids.length >= RUNNING_ANSWERED) return ids.slice(0, RUNNING_ANSWERED)
+async function questionIds(admin: Admin, subjectId: string): Promise<string[]> {
+  const res = await admin
+    .from('questions')
+    .select('id')
+    .eq('subject_id', subjectId)
+    .is('deleted_at', null)
+    .limit(RUNNING_ANSWERED)
+  if (res.error) fail('question lookup', res.error)
+  const parsed = z.array(z.object({ id: z.string() })).safeParse(res.data ?? [])
+  if (!parsed.success) fail('question lookup', { message: parsed.error.message })
+  if (parsed.data.length < RUNNING_ANSWERED) {
+    fail(`questions: fewer than ${RUNNING_ANSWERED} in subject ${subjectId}`, null)
   }
-  fail('questions: fewer than 3 across subjects', null)
+  return parsed.data.map((q) => q.id)
 }
 
 async function insertRunningSession(
   admin: Admin,
-  c: { orgId: string; userId: string; subjectId: string; subjects: Subject[] },
+  c: { orgId: string; userId: string; subjectId: string },
 ): Promise<string> {
-  const ids = await questionIds(admin, c.subjects)
+  const ids = await questionIds(admin, c.subjectId)
   const res = await admin
     .from('quiz_sessions')
     .insert({

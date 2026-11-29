@@ -8,7 +8,7 @@ test.afterEach(async () => {
   await cleanupE2eExamSittings()
 })
 
-test.describe('Instructor invigilation shell', () => {
+test.describe('Invigilation sitting shell', () => {
   test.beforeAll(async () => {
     await ensureInstructorTestUser()
   })

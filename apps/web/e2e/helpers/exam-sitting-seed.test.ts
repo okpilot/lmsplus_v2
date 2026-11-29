@@ -13,6 +13,7 @@ import { createStudent, insertPassedSession, seedSitting } from './exam-sitting-
 type Insert = { table: string; rows: Record<string, unknown>[] }
 
 const isCalls: string[] = []
+const questionEqs: string[] = []
 
 function fakeAdmin(
   opts: {
@@ -20,10 +21,12 @@ function fakeAdmin(
     failRollback?: boolean
     dropFirstEntryId?: boolean
     malformedQuestions?: boolean
+    questionCount?: number
   } = {},
 ) {
   const inserts: Insert[] = []
   isCalls.length = 0
+  questionEqs.length = 0
   const createUserArgs: Record<string, unknown>[] = []
   const created: string[] = []
   const deleted: string[] = []
@@ -49,9 +52,17 @@ function fakeAdmin(
         return { data: opts.dropFirstEntryId ? rows.slice(1) : rows.reverse(), error: null }
       }
       if (table === 'questions' && opts.malformedQuestions) return { data: [{}], error: null }
+      if (table === 'questions') {
+        const count = opts.questionCount ?? 3
+        return { data: Array.from({ length: count }, (_, i) => ({ id: `q-${i}` })), error: null }
+      }
       return { data: [{ id: `id-${++n}`, short: 'FPM', course_id: 'course-1' }], error: null }
     }
-    for (const m of ['select', 'eq', 'in', 'order', 'limit', 'like', 'neq']) {
+    api.eq = (col: string, val: unknown) => {
+      if (table === 'questions') questionEqs.push(`${col}=${val}`)
+      return api
+    }
+    for (const m of ['select', 'in', 'order', 'limit', 'like', 'neq']) {
       api[m] = () => api
     }
     api.is = (col: string, val: unknown) => {
@@ -386,6 +397,21 @@ describe('seedSitting running entries', () => {
     const code = inserts.find((i) => i.table === 'internal_exam_codes')?.rows[0]
     expect(code?.consumed_at).toBeTruthy()
     expect(code?.consumed_session_id).toEqual(expect.any(String))
+  })
+
+  it('looks questions up by the entry subject only', async () => {
+    fakeAdmin()
+    await seedSitting({
+      people: [{ name: 'Ann', entries: [{ state: 'live' }, { state: 'running' }] }],
+    })
+    expect(questionEqs).toEqual(['subject_id=s-2'])
+  })
+
+  it('fails when the entry subject has fewer than 3 questions', async () => {
+    fakeAdmin({ questionCount: 2 })
+    await expect(
+      seedSitting({ people: [{ name: 'Ann', entries: [{ state: 'running' }] }] }),
+    ).rejects.toThrow(/questions: fewer than 3 in subject s-1/)
   })
 
   it('fails when a question row has no string id', async () => {
