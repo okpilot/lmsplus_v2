@@ -610,11 +610,17 @@ reviews:
           may return it.
         - Sitting lock and redeem-gate order (docs/security.md §11b): flag a sitting writer that touches
           `internal_exam_codes` without first locking its `exam_sittings` row FOR UPDATE
-          (`void_internal_exam_code` takes no sitting lock by design; the redeem
-          `start_internal_exam_session` takes it FOR SHARE), and a
-          `start_internal_exam_session` that locks the code FOR UPDATE before the sitting FOR SHARE.
+          (`void_internal_exam_code` takes no sitting lock by design). `start_internal_exam_session`
+          locks `exam_sittings` FOR SHARE, then the `exam_sitting_entries` row FOR SHARE, then
+          `internal_exam_codes` FOR UPDATE; flag any other order. Any writer that locks the sitting
+          and an entry or code takes the sitting lock first.
           Flag a sitting redeem that checks `already_passed` (`private.sitting_pass_gate`) before the
           `active_session_exists` guard.
+        - Start-RPC admit gate: `start_internal_exam_session` refuses a sitting code unless its entry is
+          admitted (`not_admitted`, mig `20261129000410`); a non-NULL `p_declaration_version` must match
+          the sitting mode (`invalid_declaration_version`). `quiz_sessions.declaration_version` and
+          `declaration_accepted_at` have no `authenticated` UPDATE grant. Flag a redeem path that skips
+          the admit check, or any client/student write to these columns.
         - Reserved void reasons (docs/security.md §11b "Sitting codes"): the system tokens
           in `RESERVED_VOID_REASONS` (`packages/db/src/schema.ts`) are refused with `invalid_input` by
           `void_sitting_code` and `void_internal_exam_code`. Notice readers key on `sitting_cancelled`,
