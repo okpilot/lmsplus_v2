@@ -43,7 +43,6 @@ const CLASSIFIED: Record<string, string[]> = {
     'list_exam_sitting_removed_entries',
     'list_exam_sitting_roster',
     'list_invigilation_roster',
-    'admit_sitting_entry',
     'set_user_enrolments',
     'soft_delete_syllabus_item',
   ],
