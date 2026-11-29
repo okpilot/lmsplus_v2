@@ -337,6 +337,15 @@ describe('getRoster', () => {
     expect(r.rows[1]).toMatchObject({ score: 80, passed: true })
   })
 
+  it('coerces a NUMERIC string score to a number', async () => {
+    mockRpc.mockResolvedValue({
+      data: [{ ...ROSTER_ROW, status: 'finished', score: '82.5', passed: true }],
+      error: null,
+    })
+    const r = await getRoster(SID)
+    expect(r.rows[0]?.score).toBe(82.5)
+  })
+
   it('returns no rows and totalCount 0 for an empty roster', async () => {
     mockRpc.mockResolvedValue({ data: [], error: null })
     expect(await getRoster(SID)).toEqual({ rows: [], totalCount: 0 })
