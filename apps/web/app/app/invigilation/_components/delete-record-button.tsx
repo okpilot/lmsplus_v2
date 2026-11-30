@@ -18,21 +18,33 @@ type Props = {
 
 function useConfirmedRun(run: Props['run']) {
   const [open, setOpen] = useState(false)
+  const [deleted, setDeleted] = useState(false)
   const action = useRecordAction<void>(async () => {
     const result = await run()
-    if (result.success) setOpen(false)
+    if (result.success) {
+      setDeleted(true)
+      setOpen(false)
+    }
     return result
   })
-  return { open, setOpen, action }
+  return { open, setOpen, deleted, setDeleted, action }
 }
 
 /** Ghost text button that confirms, then runs a soft delete closed over its ids. */
 export function DeleteRecordButton(props: Readonly<Props>) {
   const { label, title, description, confirmLabel } = props
-  const { open, setOpen, action } = useConfirmedRun(props.run)
+  const { open, setOpen, deleted, setDeleted, action } = useConfirmedRun(props.run)
   return (
     <>
-      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          setDeleted(false)
+          setOpen(true)
+        }}
+      >
         {label}
       </Button>
       <ConfirmDialog
@@ -47,7 +59,7 @@ export function DeleteRecordButton(props: Readonly<Props>) {
         pending={action.pending}
         error={action.error}
         onConfirm={() => void action.run()}
-        finalFocus={props.finalFocus}
+        finalFocus={deleted ? props.finalFocus : undefined}
       />
     </>
   )

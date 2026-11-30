@@ -173,19 +173,22 @@ function NoteList(props: Readonly<ListProps>) {
   )
 }
 
+function LoadingNotes() {
+  return (
+    <p aria-live="polite" className="text-caption text-muted-foreground">
+      Loading notes…
+    </p>
+  )
+}
+
 /** Notes of one attempt, oldest first; the text is fetched on expand, never with the page. */
 export function AttemptNotes(props: Readonly<Props>) {
-  const { row, state, load } = props
-  if (state.status === 'loading') {
-    return (
-      <p aria-live="polite" className="text-caption text-muted-foreground">
-        Loading notes…
-      </p>
-    )
-  }
+  const { row, state, load, reloading } = props
+  if (state.status === 'loading') return <LoadingNotes />
   if (state.status === 'error') return <Failed gone={state.gone} onRetry={() => void load()} />
   if (state.status === 'idle') {
     if (row.noteCount === 0) return <p>No notes.</p>
+    if (reloading) return <LoadingNotes />
     return <Refresh onClick={() => void load()} />
   }
   return <NoteList {...props} notes={state.notes} totalCount={state.totalCount} />
