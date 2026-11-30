@@ -263,4 +263,15 @@ describe('RPC: void_internal_exam_code refuses a sitting code unless its attempt
     expect(r.error?.message).toBe('invalid_input')
     expect((await state(c)).voided_at).toBeNull()
   })
+
+  it.each(['attempt_ended_technical', '  attempt_ended_technical  '])(
+    '3.16a AC2: refuses reserved token %j with invalid_input, code unchanged, no audit',
+    async (reason) => {
+      const c = await insertCode(null)
+      const r = await a1c.rpc('void_internal_exam_code', { p_code_id: c, p_reason: reason })
+      expect(r.error?.message).toBe('invalid_input')
+      expect((await state(c)).voided_at).toBeNull()
+      expect(await audits(c)).toBe(0)
+    },
+  )
 })

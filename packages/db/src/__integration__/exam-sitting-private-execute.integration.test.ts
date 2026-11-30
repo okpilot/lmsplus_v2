@@ -240,4 +240,15 @@ describe('exam sitting function privileges', () => {
       names.sort().map((n) => `${n}:false:false:false`),
     )
   })
+
+  it('3.16a AC4: void_internal_exam_code and void_sitting_code keep ACL, one overload each, and reserve attempt_ended_technical', () => {
+    const names = ['void_internal_exam_code', 'void_sitting_code']
+    const { out, err } = psql(
+      `SELECT p.proname || ':' || has_function_privilege('public', p.oid, 'EXECUTE') || ':' || has_function_privilege('anon', p.oid, 'EXECUTE') || ':' || has_function_privilege('authenticated', p.oid, 'EXECUTE') || ':' || (p.prosrc LIKE '%attempt_ended_technical%') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN (${list(names)}) ORDER BY 1;`,
+    )
+    expect(err).toBe('')
+    expect(out.split('\n').filter(Boolean).sort()).toEqual(
+      names.map((n) => `${n}:false:false:true:true`).sort(),
+    )
+  })
 })

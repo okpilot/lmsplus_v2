@@ -267,4 +267,14 @@ describe('RPC: void_sitting_code', () => {
     expect((await voidIt(sit, c, reason)).error?.message).toBe('invalid_input')
     expect((await codeRow(c)).voided_at).toBeNull()
   })
+
+  it.each(['attempt_ended_technical', '  attempt_ended_technical  '])(
+    '3.16a AC1: refuses reserved token %j with invalid_input, no void',
+    async (reason) => {
+      const sit = await sitting()
+      const c = await code(await entry(sit, s1), s1)
+      expect((await voidIt(sit, c, reason)).error?.message).toBe('invalid_input')
+      expect((await codeRow(c)).voided_at).toBeNull()
+    },
+  )
 })

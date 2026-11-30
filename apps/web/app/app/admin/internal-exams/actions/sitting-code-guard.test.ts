@@ -42,6 +42,17 @@ describe('checkSittingCode', () => {
     })
   })
 
+  it('3.16a AC5: refuses attempt_ended_technical, bare or padded, without a lookup', async () => {
+    for (const reason of ['attempt_ended_technical', '  attempt_ended_technical  ']) {
+      expect(
+        await checkSittingCode(supabase, { organizationId: ORG_ID, codeId: 'c1', reason }),
+      ).toEqual({
+        ok: false,
+        error: 'That reason is reserved for the system — type a different one',
+      })
+    }
+  })
+
   it('refuses a system void reason on a legacy code too, and never looks it up', async () => {
     expect(
       await checkSittingCode(supabase, {
