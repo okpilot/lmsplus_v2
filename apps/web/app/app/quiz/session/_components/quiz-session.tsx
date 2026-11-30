@@ -23,6 +23,7 @@ export function QuizSession(props: Readonly<QuizSessionProps>) {
         subjectName={props.subjectName}
         submitting={s.submitting}
         timeLimitSeconds={props.timeLimitSeconds}
+        extraSeconds={props.extraSeconds}
         timerStart={timer.timerStart}
         activeTab={ui.activeTab}
         onTabChange={ui.setActiveTab}

@@ -94,6 +94,7 @@ function RestoredRunner({
       initialPinnedIds={seed.pinnedQuestionIds}
       {...toRunnerMode(entry.mode)}
       timeLimitSeconds={entry.timeLimitSeconds}
+      extraSeconds={entry.extraSeconds}
       passMark={entry.passMark}
       startedAt={entry.startedAt}
       subjectName={entry.subjectName}

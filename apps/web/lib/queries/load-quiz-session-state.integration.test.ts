@@ -187,6 +187,30 @@ describe('loadQuizSessionState (app-layer integration)', () => {
     expect(await loadQuizSessionState(sessionId, otherId)).toEqual({ kind: 'not_found' })
   })
 
+  it('returns the extra_seconds an invigilator stored on an internal exam', async () => {
+    const sessionId = await openSession()
+    await patchSession(sessionId, {
+      mode: 'internal_exam',
+      time_limit_seconds: 600,
+      extra_seconds: 420,
+    })
+
+    const state = await loadQuizSessionState(sessionId, ownerId)
+
+    if (state.kind !== 'open') throw new Error(`expected open, got ${state.kind}`)
+    expect(state.extraSeconds).toBe(420)
+    expect(state.timeLimitSeconds).toBe(600)
+  })
+
+  it('returns extraSeconds 0 for a session that was never extended', async () => {
+    const sessionId = await openSession()
+
+    const state = await loadQuizSessionState(sessionId, ownerId)
+
+    if (state.kind !== 'open') throw new Error(`expected open, got ${state.kind}`)
+    expect(state.extraSeconds).toBe(0)
+  })
+
   it('reports an id that is not a uuid as not found', async () => {
     expect(await loadQuizSessionState('nope', ownerId)).toEqual({ kind: 'not_found' })
   })
