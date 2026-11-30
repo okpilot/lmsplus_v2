@@ -554,7 +554,7 @@ CREATE INDEX idx_exam_attempt_notes_student ON exam_attempt_notes(student_id);
 
 ### exam_sitting_incidents
 
-Sitting incident log (mig `20261130000300`, #1778). Same edit/delete/RLS/retention rules as `exam_attempt_notes`; `category` in `disturbance`, `technical`, `suspected_misconduct`, `other`. Writer today: `add_sitting_incident`.
+Sitting incident log (mig `20261130000300`, #1778). RLS and retention as `exam_attempt_notes`; edit/delete writers not yet built; `category` in `disturbance`, `technical`, `suspected_misconduct`, `other`. Writer today: `add_sitting_incident`.
 
 ```sql
 CREATE TABLE exam_sitting_incidents (
@@ -1165,7 +1165,7 @@ ORDER BY deleted_at DESC;
 | `exam_sitting_candidates` | Yes | Removal sets `deleted_at`/`deleted_by`; never hard-deleted in product code (test teardown exception: §2 `exam_sittings`); kept at least 3 years after training completion (ORA.ATO.120) |
 | `exam_sitting_entries` | Yes | Removal sets `deleted_at`/`deleted_by`; never hard-deleted in product code (test teardown exception: §2 `exam_sittings`); kept at least 3 years after training completion (ORA.ATO.120) |
 | `exam_attempt_notes` | Yes | Delete sets `deleted_at`/`deleted_by` via `delete_attempt_note`; never hard-deleted in product code (test teardown exception: §2 `exam_sittings`); kept at least 3 years after training completion (ORA.ATO.120) |
-| `exam_sitting_incidents` | Yes | Delete sets `deleted_at`/`deleted_by`; never hard-deleted in product code (test teardown exception: §2 `exam_sittings`); kept at least 3 years after training completion (ORA.ATO.120) |
+| `exam_sitting_incidents` | Yes | No delete writer yet; never hard-deleted in product code (test teardown exception: §2 `exam_sittings`); kept at least 3 years after training completion (ORA.ATO.120) |
 | `quiz_sessions` | Yes | Sessions can be discarded (soft-deleted via `deleted_at`). A saved-for-later quiz is a soft-deleted row with `saved_at` set; `resume_saved_quiz` clears both, `discard_saved_quiz` clears `saved_at`; `set_user_enrolments` soft-deletes a student's open sessions and clears `saved_at` of their saved quizzes outside the final enrolment set. Never hard-deleted in product code (test teardown exception: §2 `exam_sittings`) |
 | `quiz_session_answers` | No | Immutable |
 | `quiz_session_progress` | No | Rows are never deleted; lifecycle follows `quiz_sessions` (soft delete). `ON DELETE CASCADE` on `session_id` serves test-teardown hard-deletes only |
