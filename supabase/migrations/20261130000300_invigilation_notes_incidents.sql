@@ -172,7 +172,9 @@ BEGIN
   SELECT * INTO v_a FROM private.invigilated_attempt(v_g.org_id, v_g.staff_id, v_g.staff_role, v_sess);
   PERFORM private.lock_open_sitting(v_g.org_id, v_a.sitting_id, v_g.staff_id, v_g.staff_role);
   -- security.md §15 exception (h): writer reads its own target row; soft-deleted -> note_not_found after author check
-  SELECT * INTO v_n FROM public.exam_attempt_notes n WHERE n.id = p_note_id FOR UPDATE;
+  SELECT * INTO v_n FROM public.exam_attempt_notes n
+   WHERE n.id = p_note_id AND n.organization_id = v_g.org_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
   IF v_g.staff_role <> 'admin' AND v_n.author_id <> v_g.staff_id THEN RAISE EXCEPTION 'not_author'; END IF;
   IF v_n.deleted_at IS NOT NULL THEN RAISE EXCEPTION 'note_not_found'; END IF;
   IF v_text = v_n.note THEN RETURN; END IF;
@@ -209,7 +211,9 @@ BEGIN
   SELECT * INTO v_a FROM private.invigilated_attempt(v_g.org_id, v_g.staff_id, v_g.staff_role, v_sess);
   PERFORM private.lock_open_sitting(v_g.org_id, v_a.sitting_id, v_g.staff_id, v_g.staff_role);
   -- security.md §15 exception (h): writer reads its own target row; soft-deleted -> note_not_found after author check
-  SELECT * INTO v_n FROM public.exam_attempt_notes n WHERE n.id = p_note_id FOR UPDATE;
+  SELECT * INTO v_n FROM public.exam_attempt_notes n
+   WHERE n.id = p_note_id AND n.organization_id = v_g.org_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
   IF v_g.staff_role <> 'admin' AND v_n.author_id <> v_g.staff_id THEN RAISE EXCEPTION 'not_author'; END IF;
   IF v_n.deleted_at IS NOT NULL THEN RAISE EXCEPTION 'note_not_found'; END IF;
   UPDATE public.exam_attempt_notes n
