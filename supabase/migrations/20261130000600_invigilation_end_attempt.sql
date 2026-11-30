@@ -25,7 +25,7 @@ DECLARE
   v_a record;
   v_text text := btrim(COALESCE(p_text, ''), E' \t\r\n\f\v');
   v_code uuid;
-  v_ended timestamptz;
+  v_s record;
 BEGIN
   SELECT * INTO v_g FROM private.sitting_staff_guard();
   IF p_session_id IS NULL OR p_reason IS NULL OR p_reason NOT IN ('misconduct', 'technical')
@@ -39,11 +39,15 @@ BEGIN
    ORDER BY c.issued_at, c.id
    LIMIT 1
    FOR UPDATE;
-  SELECT qs.ended_at INTO v_ended FROM public.quiz_sessions qs
+  SELECT qs.ended_at, qs.started_at, qs.time_limit_seconds, qs.extra_seconds INTO v_s FROM public.quiz_sessions qs
    WHERE qs.id = p_session_id AND qs.organization_id = v_g.org_id AND qs.deleted_at IS NULL
    FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
-  IF v_ended IS NOT NULL THEN RAISE EXCEPTION 'attempt_not_running'; END IF;
+  IF v_s.ended_at IS NOT NULL
+     OR (v_s.time_limit_seconds IS NOT NULL
+         AND now() > private.session_deadline(v_s.started_at, v_s.time_limit_seconds, v_s.extra_seconds)) THEN
+    RAISE EXCEPTION 'attempt_not_running';
+  END IF;
   UPDATE public.quiz_sessions
      SET ended_at = now(), voided_at = now(), correct_count = 0, end_reason = p_reason, end_reason_text = v_text
    WHERE id = p_session_id;
