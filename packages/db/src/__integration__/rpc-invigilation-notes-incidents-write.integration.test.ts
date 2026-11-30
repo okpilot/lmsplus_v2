@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
@@ -618,9 +619,7 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
     const nid = await seedNote(sc)
     const iid = await seedInc(sc)
     const before = await noteById(nid)
-    for (const cl of [w.c.s1, w.c.i1, w.c.a1, w.c.anon] as unknown as Array<{
-      from: (t: string) => any
-    }>) {
+    for (const cl of [w.c.s1, w.c.i1, w.c.a1, w.c.anon] as unknown as SupabaseClient[]) {
       for (const t of [NOTE_T, INC_T]) {
         const results = [
           await cl.from(t).select('*'),
@@ -1045,7 +1044,8 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
       delNote(w.c.i1, n4),
       w.c.a1.rpc('cancel_exam_sitting', { p_sitting_id: r4.sid }),
     ])
-    expect([null, 'sitting_not_found']).toContain(ry.error?.message ?? null)
+    expect(ry.error).toBeNull()
+    expect((await noteById(n4)).deleted_at).toBeTruthy()
     expect(rk.error?.message).toBe('sitting_has_attempts')
     expect(ry.error?.message ?? '').not.toMatch(/deadlock/i)
     expect(rk.error?.message ?? '').not.toMatch(/deadlock/i)
