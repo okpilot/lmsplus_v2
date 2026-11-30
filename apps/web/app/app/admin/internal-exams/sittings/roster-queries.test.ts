@@ -308,3 +308,28 @@ describe('getRemoved', () => {
     expect(await getRemoved(SID)).toBeNull()
   })
 })
+
+describe('getRoster end_reason (3.16c)', () => {
+  it.each([
+    ['misconduct', 'misconduct'],
+    ['technical', 'technical'],
+    [null, null],
+  ])('maps entry end_reason %s to endReason %s', async (raw, mapped) => {
+    mockRpc.mockResolvedValue({
+      data: [
+        rosterRow({
+          entries: [{ ...ENTRY, status: 'voided_attempt', end_reason: raw }],
+        }),
+      ],
+      error: null,
+    })
+    const r = await getRoster({ sittingId: SID, page: 1 })
+    expect(r?.rows[0]?.entries[0]?.endReason).toBe(mapped)
+  })
+
+  it('maps a missing end_reason to null', async () => {
+    mockRpc.mockResolvedValue({ data: [rosterRow()], error: null })
+    const r = await getRoster({ sittingId: SID, page: 1 })
+    expect(r?.rows[0]?.entries[0]?.endReason).toBeNull()
+  })
+})
