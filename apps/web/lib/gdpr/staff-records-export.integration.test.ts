@@ -162,8 +162,11 @@ describe('collectUserData staff records (app-layer integration)', () => {
       deleted_at: now,
     })
     await seedNote('other', sessionOther, otherStudentId, 'Note about someone else')
-    await seedIncident('live', 'Live incident')
-    await seedIncident('deleted', 'Deleted incident', { deleted_by: adminId, deleted_at: now })
+    await seedIncident('incidentLive', 'Live incident')
+    await seedIncident('incidentDeleted', 'Deleted incident', {
+      deleted_by: adminId,
+      deleted_at: now,
+    })
   }, 60_000)
 
   afterAll(async () => {
@@ -205,7 +208,9 @@ describe('collectUserData staff records (app-layer integration)', () => {
       [ids.live, ids.edited, ids.deleted, ids.other].sort(),
     )
     const incidents = rowsOf(payload, 'exam_sitting_incidents')
-    expect(incidents.map((i) => i.id).sort()).toEqual([ids.live, ids.deleted].sort())
+    expect(incidents.map((i) => i.id).sort()).toEqual(
+      [ids.incidentLive, ids.incidentDeleted].sort(),
+    )
     for (const n of notes) {
       expect(Object.keys(n)).not.toContain('note')
       expect(Object.keys(n)).not.toContain('student_id')
