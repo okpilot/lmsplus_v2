@@ -424,9 +424,20 @@ describe('RPC: end_internal_attempt', () => {
     expect(await audits('internal_exam.attempt_ended', w.session)).toHaveLength(0)
   })
 
-  it('AC7: misconduct on an overdue-but-unfinished attempt succeeds; session voided, code unvoided', async () => {
+  it('AC7/F6: an invigilator misconduct end on an overdue-but-unfinished attempt gives attempt_not_running; no write, no audit', async () => {
     const w = await backdated(LIMIT + EXTRA + 60)
     const r = await end(clients.i1 as Client, w.session, 'misconduct')
+    expect(r.error?.message).toContain('attempt_not_running')
+    const s = await sessionRow(w.session)
+    expect(s.ended_at).toBeNull()
+    expect(s.voided_at).toBeNull()
+    expect(s.end_reason).toBeNull()
+    expect(await audits('internal_exam.attempt_ended', w.session)).toHaveLength(0)
+  })
+
+  it('AC7/F6: an admin misconduct end on an overdue-but-unfinished attempt succeeds; session voided, code unvoided', async () => {
+    const w = await backdated(LIMIT + EXTRA + 60)
+    const r = await end(clients.a1 as Client, w.session, 'misconduct')
     expect(r.error).toBeNull()
     const s = await sessionRow(w.session)
     expect(s.voided_at).not.toBeNull()
