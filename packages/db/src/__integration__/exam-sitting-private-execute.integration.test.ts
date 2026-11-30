@@ -202,4 +202,14 @@ describe('exam sitting function privileges', () => {
     )
     expect(core.out).toBe('false:false:false')
   })
+  it('private.overdue_internal_session and session_deadline are not executable by PUBLIC, anon or authenticated and have one overload each', () => {
+    const names = ['overdue_internal_session', 'session_deadline']
+    const { out, err } = psql(
+      `SELECT p.proname || ':' || has_function_privilege('public', p.oid, 'EXECUTE') || ':' || has_function_privilege('anon', p.oid, 'EXECUTE') || ':' || has_function_privilege('authenticated', p.oid, 'EXECUTE') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'private' AND p.proname IN (${list(names)}) ORDER BY 1;`,
+    )
+    expect(err).toBe('')
+    expect(out.split('\n').filter(Boolean)).toEqual(
+      names.sort().map((n) => `${n}:false:false:false`),
+    )
+  })
 })

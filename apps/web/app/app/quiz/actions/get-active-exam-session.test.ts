@@ -448,3 +448,44 @@ describe('getActiveExamSession — expired sessions (Layer 1)', () => {
     })
   })
 })
+
+describe('getActiveExamSession — extra_seconds', () => {
+  it('keeps a row inside its extended window active and does not sweep it', async () => {
+    mockFrom.mockReturnValue(
+      buildChain({
+        data: [{ ...SESSION_ROW, id: 'sess-ext', time_limit_seconds: 60, extra_seconds: 3600 }],
+        error: null,
+      }),
+    )
+
+    const result = await getActiveExamSession()
+
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.sessions.map((s) => s.sessionId)).toEqual(['sess-ext'])
+      expect(result.expiredSessionIds).toEqual([])
+      expect(result.sessions[0]?.timeLimitSeconds).toBe(60)
+    }
+    expect(mockRpc).not.toHaveBeenCalled()
+  })
+
+  it('selects extra_seconds from quiz_sessions', async () => {
+    const selects: string[] = []
+    const chain: Record<string, unknown> = {}
+    // biome-ignore lint/suspicious/noThenProperty: supabase chain must be thenable to mock awaiting the query builder
+    chain.then = (resolve: (v: unknown) => void) =>
+      Promise.resolve({ data: [], error: null }).then(resolve)
+    chain.select = (cols: unknown) => {
+      selects.push(String(cols))
+      return chain
+    }
+    chain.eq = () => chain
+    chain.is = () => chain
+    chain.order = () => chain
+    mockFrom.mockReturnValue(chain)
+
+    await getActiveExamSession()
+
+    expect(selects.some((c) => /\bextra_seconds\b/.test(c))).toBe(true)
+  })
+})

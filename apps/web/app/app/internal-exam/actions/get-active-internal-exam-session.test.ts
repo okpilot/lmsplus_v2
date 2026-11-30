@@ -412,3 +412,48 @@ describe('getActiveInternalExamSession — expired sessions (Layer 1)', () => {
     expect(orgFilter?.[1]).toBe(USER_ORG_ROW.organization_id)
   })
 })
+
+describe('getActiveInternalExamSession — extra_seconds', () => {
+  const extendedRow = {
+    ...SESSION_ROW,
+    id: 'sess-ext',
+    time_limit_seconds: 60, // base deadline 10:01 (+30s grace), NOW = 10:30
+    extra_seconds: 3600, // extended deadline 11:01
+  }
+
+  it('keeps a row inside its extended window active and does not sweep it', async () => {
+    mockFrom.mockImplementation(withUserChain(buildChain({ data: [extendedRow], error: null })))
+
+    const result = await getActiveInternalExamSession()
+
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.sessions.map((s) => s.sessionId)).toEqual(['sess-ext'])
+      expect(result.expiredSessionIds).toEqual([])
+      expect(result.sessions[0]?.timeLimitSeconds).toBe(60)
+    }
+    expect(mockRpc).not.toHaveBeenCalled()
+  })
+
+  it('selects extra_seconds from quiz_sessions', async () => {
+    const selects: string[] = []
+    const chain: Record<string, unknown> = {}
+    // biome-ignore lint/suspicious/noThenProperty: supabase chain must be thenable to mock awaiting the query builder
+    chain.then = (resolve: (v: unknown) => void) =>
+      Promise.resolve({ data: [], error: null }).then(resolve)
+    chain.select = (cols: unknown) => {
+      selects.push(String(cols))
+      return chain
+    }
+    chain.eq = () => chain
+    chain.is = () => chain
+    chain.order = () => chain
+    mockFrom.mockImplementation((table: string) =>
+      table === 'users' ? buildChain({ data: USER_ORG_ROW, error: null }) : chain,
+    )
+
+    await getActiveInternalExamSession()
+
+    expect(selects.some((c) => /\bextra_seconds\b/.test(c))).toBe(true)
+  })
+})

@@ -22,6 +22,7 @@ function row(over: Record<string, unknown> = {}): Row {
     config: { question_ids: [Q1, Q2] },
     started_at: '2026-10-01T10:00:00.000Z',
     time_limit_seconds: null,
+    extra_seconds: 0,
     subject_id: 's1',
     easa_subjects: { name: 'Air Law', short: 'ALW' },
     ...over,
@@ -195,6 +196,44 @@ describe('loadQuizSessionState', () => {
       passMark: 80,
       timeLimitSeconds: 600,
     })
+  })
+
+  it('returns the configured limit plus extra_seconds as the effective timeLimitSeconds', async () => {
+    setup({
+      rpc: progress({ mode: 'internal_exam' }),
+      row: row({ time_limit_seconds: 600, extra_seconds: 300 }),
+    })
+
+    expect(await loadQuizSessionState(SESSION, USER)).toMatchObject({
+      kind: 'open',
+      timeLimitSeconds: 900,
+    })
+  })
+
+  it('leaves timeLimitSeconds undefined when the session has no limit', async () => {
+    setup({ row: row({ time_limit_seconds: null, extra_seconds: 0 }) })
+
+    const result = await loadQuizSessionState(SESSION, USER)
+
+    expect(result).toMatchObject({ kind: 'open' })
+    expect((result as { timeLimitSeconds?: number }).timeLimitSeconds).toBeUndefined()
+  })
+
+  it('selects extra_seconds from quiz_sessions', async () => {
+    const chain = setup({})
+
+    await loadQuizSessionState(SESSION, USER)
+
+    expect(chain.select.mock.calls.some(([cols]) => /\bextra_seconds\b/.test(String(cols)))).toBe(
+      true,
+    )
+  })
+
+  it('throws when the row has no extra_seconds (column required, no default)', async () => {
+    const { extra_seconds: _drop, ...rest } = row() as Record<string, unknown>
+    setup({ row: rest })
+
+    await expect(loadQuizSessionState(SESSION, USER)).rejects.toThrow(/Failed to load/)
   })
 
   it('falls back to 75 percent for a VFR RT exam whose config has no pass mark', async () => {
