@@ -31,6 +31,25 @@ const must = <T = Record<string, unknown>[]>(r: Res, label: string): T => {
   expect(r.error, label).toBeNull()
   return r.data as T
 }
+const mustRows = <T extends Record<string, unknown> = Record<string, unknown>>(
+  r: Res,
+  label: string,
+): T[] => {
+  expect(r.error, label).toBeNull()
+  expect(Array.isArray(r.data), `${label}: rows`).toBe(true)
+  return r.data as T[]
+}
+const mustRow = <T extends Record<string, unknown> = Record<string, unknown>>(
+  r: Res,
+  label: string,
+): T => {
+  expect(r.error, label).toBeNull()
+  expect(
+    typeof r.data === 'object' && r.data !== null && !Array.isArray(r.data),
+    `${label}: row`,
+  ).toBe(true)
+  return r.data as T
+}
 const token = (r: Res) => r.error?.message
 
 function psql(sql: string): string {
@@ -173,7 +192,7 @@ async function buildWorld(tag: string) {
         row.deleted_at = new Date().toISOString()
         row.deleted_by = creator
       }
-      return must<{ id: string }>(
+      return mustRow<{ id: string }>(
         await admin.from('exam_sittings').insert(row).select('id').single(),
         'sitting',
       ).id
@@ -187,7 +206,7 @@ async function buildWorld(tag: string) {
           .single(),
         'candidate',
       )
-      return must<{ id: string }>(
+      return mustRow<{ id: string }>(
         await admin
           .from('exam_sitting_entries')
           .insert({
@@ -205,7 +224,7 @@ async function buildWorld(tag: string) {
       entryId: string,
       o: { consumedBy?: string; expired?: boolean } = {},
     ): Promise<string> {
-      const e = must<{ user_id: string }>(
+      const e = mustRow<{ user_id: string }>(
         await admin.from('exam_sitting_entries').select('user_id').eq('id', entryId).single(),
         'entry lookup',
       )
@@ -222,7 +241,7 @@ async function buildWorld(tag: string) {
         row.consumed_at = new Date().toISOString()
         row.consumed_session_id = o.consumedBy
       }
-      return must<{ id: string }>(
+      return mustRow<{ id: string }>(
         await admin.from('internal_exam_codes').insert(row).select('id').single(),
         'code',
       ).id
@@ -231,7 +250,7 @@ async function buildWorld(tag: string) {
       studentId: string,
       o: { ended?: boolean; passed?: boolean | null } = {},
     ): Promise<string> {
-      return must<{ id: string }>(
+      return mustRow<{ id: string }>(
         await admin
           .from('quiz_sessions')
           .insert({
@@ -262,9 +281,7 @@ async function buildWorld(tag: string) {
       )
     },
     async audits(type: string, resourceId: string) {
-      return must<
-        Array<{ actor_id: string; actor_role: string; metadata: Record<string, unknown> }>
-      >(
+      return mustRows<{ actor_id: string; actor_role: string; metadata: Record<string, unknown> }>(
         await admin
           .from('audit_events')
           .select('actor_id, actor_role, metadata')
@@ -275,16 +292,16 @@ async function buildWorld(tag: string) {
     },
     async auditCount(resourceId: string) {
       const r = await admin.from('audit_events').select('id').eq('resource_id', resourceId)
-      return must<unknown[]>(r, 'audit count').length
+      return mustRows(r, 'audit count').length
     },
     async sittingRow(id: string) {
-      return must<Record<string, unknown>>(
+      return mustRow<Record<string, unknown>>(
         await admin.from('exam_sittings').select('*').eq('id', id).single(),
         'row',
       )
     },
     async codeRow(id: string) {
-      return must<Record<string, unknown>>(
+      return mustRow<Record<string, unknown>>(
         await admin.from('internal_exam_codes').select('*').eq('id', id).single(),
         'code row',
       )
@@ -356,20 +373,23 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
   const notesOf = async (sess: string, live = false) => {
     let q = admin.from(NOTE_T).select('*').eq('session_id', sess).order('created_at')
     if (live) q = q.is('deleted_at', null)
-    return must<Record<string, unknown>[]>(await q, 'notes')
+    return mustRows(await q, 'notes')
   }
   const incsOf = async (sid: string) =>
-    must<Record<string, unknown>[]>(
+    mustRows(
       await admin.from(INC_T).select('*').eq('sitting_id', sid).order('created_at'),
       'incidents',
     )
   const noteById = async (id: string) =>
-    must<Record<string, unknown>>(
+    mustRow<Record<string, unknown>>(
       await admin.from(NOTE_T).select('*').eq('id', id).single(),
       'note',
     )
   const incById = async (id: string) =>
-    must<Record<string, unknown>>(await admin.from(INC_T).select('*').eq('id', id).single(), 'inc')
+    mustRow<Record<string, unknown>>(
+      await admin.from(INC_T).select('*').eq('id', id).single(),
+      'inc',
+    )
   const seedNote = async (sc: Scene, cl: Cl = w.c.i1, text = 'seed note') => {
     must(await addNote(cl, sc.sess, text), 'seed note')
     const rows = await notesOf(sc.sess)
@@ -418,7 +438,7 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
       .from('quiz_sessions')
       .update({ deleted_at: new Date().toISOString() })
       .eq('id', gone.sess)
-    const practice = must<{ id: string }>(
+    const practice = mustRow<{ id: string }>(
       await admin
         .from('quiz_sessions')
         .insert({
@@ -1008,10 +1028,9 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
     expect(rd.error).toBeNull()
     expect([null, 'note_not_found']).toContain(re.error?.message ?? null)
     const row = await noteById(n2)
-    if (row.edited_at)
-      expect(new Date(row.edited_at as string).getTime()).toBeLessThanOrEqual(
-        new Date(row.deleted_at as string).getTime(),
-      )
+    expect(row.deleted_at).toBeTruthy()
+    if (re.error === null) expect(row.note).toBe('race')
+    else expect(row.note).toBe('seed note')
     const r3 = await scene()
     const n3 = await seedNote(r3)
     const [rx, rc] = await Promise.all([
@@ -1033,7 +1052,7 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
   })
 
   async function seedNoteRaw(sc: Scene): Promise<string> {
-    const r = must<{ id: string }>(
+    const r = mustRow<{ id: string }>(
       await admin
         .from(NOTE_T)
         .insert({

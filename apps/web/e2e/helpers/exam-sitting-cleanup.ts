@@ -17,6 +17,10 @@ function check(what: string, error: { message: string } | null) {
   if (error) throw new Error(`cleanupE2eExamSittings ${what}: ${error.message}`)
 }
 
+function logDeleted(what: string, data: unknown[] | null) {
+  if (data && data.length > 0) console.log(`cleanupE2eExamSittings: ${what} ${data.length} row(s)`)
+}
+
 /**
  * Returns the ids of the fixture-owned sessions; a seeded student's session is left for
  * `deleteSeededStudentSessions`. A fixture session is retired with UPDATEs, which the
@@ -168,16 +172,14 @@ async function deleteSeededRows(admin: Admin, orgId: string, sittingId: string) 
         .eq('sitting_id', sittingId)
     ).error,
   )
-  check(
-    'seed incidents delete',
-    (
-      await admin
-        .from('exam_sitting_incidents')
-        .delete()
-        .eq('organization_id', orgId)
-        .eq('sitting_id', sittingId)
-    ).error,
-  )
+  const incidents = await admin
+    .from('exam_sitting_incidents')
+    .delete()
+    .eq('organization_id', orgId)
+    .eq('sitting_id', sittingId)
+    .select('id')
+  check('seed incidents delete', incidents.error)
+  logDeleted('seed incidents deleted', incidents.data)
   check(
     'seed sittings delete',
     (await admin.from('exam_sittings').delete().eq('organization_id', orgId).eq('id', sittingId))
@@ -200,16 +202,14 @@ function chunk<T>(rows: readonly T[], size: number): T[][] {
 /** Notes pin their session and users (FK NO ACTION): removed before either (service role, test data only). */
 async function deleteNotesOfSessions(admin: Admin, orgId: string, sessionIds: string[]) {
   for (const part of chunk(sessionIds, ID_CHUNK)) {
-    check(
-      'seed notes delete',
-      (
-        await admin
-          .from('exam_attempt_notes')
-          .delete()
-          .eq('organization_id', orgId)
-          .in('session_id', part)
-      ).error,
-    )
+    const res = await admin
+      .from('exam_attempt_notes')
+      .delete()
+      .eq('organization_id', orgId)
+      .in('session_id', part)
+      .select('id')
+    check('seed notes delete', res.error)
+    logDeleted('seed notes deleted', res.data)
   }
 }
 
@@ -222,10 +222,14 @@ async function deleteRecordsOfUsers(admin: Admin, orgId: string, userIds: string
   for (const part of chunk(userIds, ID_CHUNK)) {
     for (const [table, columns] of targets) {
       for (const column of columns) {
-        check(
-          `seed ${table} by ${column} delete`,
-          (await admin.from(table).delete().eq('organization_id', orgId).in(column, part)).error,
-        )
+        const res = await admin
+          .from(table)
+          .delete()
+          .eq('organization_id', orgId)
+          .in(column, part)
+          .select('id')
+        check(`seed ${table} by ${column} delete`, res.error)
+        logDeleted(`seed ${table} by ${column} deleted`, res.data)
       }
     }
   }

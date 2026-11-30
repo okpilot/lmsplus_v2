@@ -38,16 +38,33 @@ async function readCountdownSeconds(page: Page): Promise<number> {
   return clockSeconds(await timer.innerText())
 }
 
-async function grantExtraSeconds(sessionId: string, extra: number): Promise<number> {
+async function grantExtraSeconds(
+  sessionId: string,
+  extra: number,
+): Promise<{ limit: number; startedAtMs: number }> {
   const { data, error } = await getAdminClient()
     .from('quiz_sessions')
     .update({ extra_seconds: extra })
     .eq('id', sessionId)
-    .select('time_limit_seconds')
+    .select('time_limit_seconds, started_at')
   if (error) throw new Error(`grantExtraSeconds: ${error.message}`)
   const limit = data?.[0]?.time_limit_seconds
-  if (typeof limit !== 'number') throw new Error(`grantExtraSeconds: no timed row ${sessionId}`)
-  return limit
+  const startedAt = data?.[0]?.started_at
+  if (typeof limit !== 'number' || typeof startedAt !== 'string') {
+    throw new Error(`grantExtraSeconds: no timed row ${sessionId}`)
+  }
+  return { limit, startedAtMs: new Date(startedAt).getTime() }
+}
+
+/** Countdown read inside the window it can legally fall in: limit + extra - elapsed, with 2s render slack. */
+async function expectCountdown(page: Page, startedAtMs: number, total: number) {
+  const nowBefore = Date.now()
+  const shown = await readCountdownSeconds(page)
+  const nowAfter = Date.now()
+  const elapsedBefore = (nowBefore - startedAtMs) / 1000
+  const elapsedAfter = (nowAfter - startedAtMs) / 1000
+  expect(shown).toBeGreaterThanOrEqual(total - elapsedAfter - 2)
+  expect(shown).toBeLessThanOrEqual(total - elapsedBefore + 1)
 }
 
 async function startExam(context: BrowserContext, code: string): Promise<Page> {
@@ -90,16 +107,14 @@ test.describe('internal exam — extra seconds', () => {
       const sessionId = sessionIdFromUrl(sessionUrl)
 
       const before = await readCountdownSeconds(page)
-      const limit = await grantExtraSeconds(sessionId, EXTRA_S)
+      const { limit, startedAtMs } = await grantExtraSeconds(sessionId, EXTRA_S)
       expect(before).toBeLessThanOrEqual(limit)
 
       await page.reload()
 
       await expect(page).toHaveURL(sessionUrl)
       await expect(page.getByText(/Question \d/)).toBeVisible({ timeout: 15_000 })
-      const after = await readCountdownSeconds(page)
-      expect(after).toBeGreaterThan(limit)
-      expect(after).toBeLessThanOrEqual(limit + EXTRA_S)
+      await expectCountdown(page, startedAtMs, limit + EXTRA_S)
     } finally {
       await studentCtx.close()
     }
@@ -118,12 +133,12 @@ test.describe('internal exam — extra seconds', () => {
     try {
       const page = await startExam(studentCtx, code)
       const sessionUrl = page.url()
-      const limit = await grantExtraSeconds(sessionIdFromUrl(sessionUrl), 0)
+      const { limit, startedAtMs } = await grantExtraSeconds(sessionIdFromUrl(sessionUrl), 0)
 
       await page.reload()
 
       await expect(page).toHaveURL(sessionUrl)
-      expect(await readCountdownSeconds(page)).toBeLessThanOrEqual(limit)
+      await expectCountdown(page, startedAtMs, limit)
     } finally {
       await studentCtx.close()
     }
