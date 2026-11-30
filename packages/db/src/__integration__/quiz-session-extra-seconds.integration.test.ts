@@ -203,7 +203,10 @@ describe('quiz_sessions.extra_seconds and private.session_deadline (#1778 3.12a)
     })
 
     it('AC10: a second finish of an ended extended session returns the same result', async () => {
-      const { id, result: first } = await finishAt(T + 100, 600)
+      const { id, error, result: first } = await finishAt(T + 100, 600)
+      expect(error).toBeNull()
+      expect(first).not.toBeNull()
+      expect(first?.expired).not.toBe(true)
       const second = await finishSession(f.student, id)
       expect(second.error).toBeNull()
       const r = requireRpcResult<FinishResult>(second.data, 'finish replay')
