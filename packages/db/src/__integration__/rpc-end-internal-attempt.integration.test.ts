@@ -541,6 +541,7 @@ describe('RPC: end_internal_attempt', () => {
       expect(s.end_reason).toBe('misconduct')
     } else {
       expect(e.error.message).toBe('attempt_not_running')
+      expect(f.error).toBeNull()
       expect(s.voided_at).toBeNull()
       expect(s.end_reason).toBeNull()
     }
@@ -697,8 +698,17 @@ describe('RPC: end_internal_attempt', () => {
     const s = await sessionRow(w.session)
     expect(s.end_reason).toBe('misconduct')
     expect(s.end_reason_text).toBe('first')
+    const stripped = (src: string) =>
+      `regexp_replace(regexp_replace(${src}, '/\\*.*?\\*/', '', 'g'), '--[^\n]*', '', 'g')`
+    const writesEndReason = (src: string) =>
+      `(${stripped(src)} ~* '\\mUPDATE\\s+(public\\.)?quiz_sessions\\M[^;]*\\mSET\\M[^;]*\\mend_reason(_text)?\\s*=' OR ${stripped(src)} ~* '\\mINSERT\\s+INTO\\s+(public\\.)?quiz_sessions\\s*\\([^)]*\\mend_reason')`
+    const fixtures = psql(
+      `SELECT ${writesEndReason("$f$SELECT 1 FROM quiz_sessions WHERE end_reason = 'x'$f$")} || ',' || ${writesEndReason("$f$/* UPDATE quiz_sessions SET end_reason = 'x' */ SELECT 1$f$")} || ',' || ${writesEndReason("$f$UPDATE quiz_sessions SET end_reason = 'x' WHERE id = y$f$")} || ',' || ${writesEndReason("$f$INSERT INTO quiz_sessions (id, end_reason) VALUES (1, 'x')$f$")};`,
+    )
+    expect(fixtures.err).toBe('')
+    expect(fixtures.out).toBe('false,false,true,true')
     const writers = psql(
-      `SELECT n.nspname || '.' || p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname IN ('public','private') AND regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ '\\mend_reason(_text)?\\s*=' ORDER BY 1;`,
+      `SELECT n.nspname || '.' || p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname IN ('public','private') AND ${writesEndReason('p.prosrc')} ORDER BY 1;`,
     )
     expect(writers.err).toBe('')
     expect(writers.out.split('\n').filter(Boolean)).toEqual(['public.end_internal_attempt'])
