@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { type RefObject, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useRecordAction } from '../_hooks/use-record-action'
@@ -13,6 +13,7 @@ type Props = {
   description: string
   confirmLabel: string
   run: () => Promise<Result>
+  finalFocus?: RefObject<HTMLElement | null>
 }
 
 function useConfirmedRun(run: Props['run']) {
@@ -46,6 +47,7 @@ export function DeleteRecordButton(props: Readonly<Props>) {
         pending={action.pending}
         error={action.error}
         onConfirm={() => void action.run()}
+        finalFocus={props.finalFocus}
       />
     </>
   )

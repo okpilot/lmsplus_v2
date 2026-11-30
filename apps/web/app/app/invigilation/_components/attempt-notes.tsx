@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { type RefObject, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { SittingStatus } from '@/lib/utils/sitting-status'
 import type { NotesState } from '../_hooks/use-attempt-notes'
@@ -24,6 +24,7 @@ type Props = {
   status: SittingStatus | null
   viewer: Viewer | null
   state: NotesState
+  reloading?: boolean
   load: () => Promise<void>
   reload: () => Promise<void>
 }
@@ -35,6 +36,7 @@ type ItemProps = {
   sittingId: string
   canModify: boolean
   reload: () => Promise<void>
+  panelRef: RefObject<HTMLElement | null>
 }
 
 function EditNote({ note, sittingId, reload }: Readonly<Omit<ItemProps, 'canModify'>>) {
@@ -68,13 +70,14 @@ function EditNote({ note, sittingId, reload }: Readonly<Omit<ItemProps, 'canModi
   )
 }
 
-function DeleteNote({ note, sittingId, reload }: Readonly<Omit<ItemProps, 'canModify'>>) {
+function DeleteNote({ note, sittingId, reload, panelRef }: Readonly<Omit<ItemProps, 'canModify'>>) {
   return (
     <DeleteRecordButton
       label="Delete"
       title="Delete note?"
       description="The note is removed from the list for all staff."
       confirmLabel="Delete note"
+      finalFocus={panelRef}
       run={async () => {
         const result = await deleteAttemptNote({ noteId: note.id, sittingId })
         if (result.success) void reload()
@@ -93,15 +96,19 @@ function NoteControls(props: Readonly<Omit<ItemProps, 'canModify'>>) {
   )
 }
 
-function NoteItem({ note, sittingId, canModify, reload }: Readonly<ItemProps>) {
+function NoteItem({ note, sittingId, canModify, reload, panelRef }: Readonly<ItemProps>) {
   const edited = editedCaption(note.editedAt, note.editedByName)
   return (
     <li className="space-y-1">
       <div className="flex flex-wrap items-center gap-x-2 text-caption text-muted-foreground">
         <span>{`${noteTime(note.createdAt)} · ${note.authorName}`}</span>
-        {canModify && <NoteControls note={note} sittingId={sittingId} reload={reload} />}
+        {canModify && (
+          <NoteControls note={note} sittingId={sittingId} reload={reload} panelRef={panelRef} />
+        )}
       </div>
-      <p className="whitespace-pre-wrap break-words text-body text-foreground">{note.text}</p>
+      <p className="whitespace-pre-wrap min-w-0 wrap-anywhere text-body text-foreground">
+        {note.text}
+      </p>
       {edited && <p className="text-caption text-muted-foreground">{edited}</p>}
     </li>
   )
@@ -130,15 +137,16 @@ function Failed({ gone, onRetry }: Readonly<{ gone: boolean; onRetry: () => void
   )
 }
 
-type ListProps = Pick<Props, 'row' | 'sittingId' | 'status' | 'viewer' | 'reload'> & {
+type ListProps = Pick<Props, 'row' | 'sittingId' | 'status' | 'viewer' | 'reload' | 'reloading'> & {
   notes: AttemptNote[]
   totalCount: number
 }
 
 function NoteList(props: Readonly<ListProps>) {
-  const { notes, totalCount, row, sittingId, status, viewer, reload } = props
+  const { notes, totalCount, row, sittingId, status, viewer, reload, reloading } = props
+  const panelRef = useRef<HTMLDivElement>(null)
   return (
-    <div className="space-y-2">
+    <div ref={panelRef} tabIndex={-1} className="space-y-2 outline-none">
       {notes.length === 0 ? (
         <p>No notes.</p>
       ) : (
@@ -150,6 +158,7 @@ function NoteList(props: Readonly<ListProps>) {
               sittingId={sittingId}
               canModify={canModifyRecord(viewer, n.authorId, status)}
               reload={reload}
+              panelRef={panelRef}
             />
           ))}
         </ul>
@@ -157,7 +166,9 @@ function NoteList(props: Readonly<ListProps>) {
       {totalCount > notes.length && (
         <p className="text-caption text-muted-foreground">{`Showing ${notes.length} of ${totalCount}`}</p>
       )}
-      {isStale(totalCount, row.noteCount) && <Refresh onClick={() => void reload()} />}
+      {!reloading && isStale(totalCount, row.noteCount) && (
+        <Refresh onClick={() => void reload()} />
+      )}
     </div>
   )
 }

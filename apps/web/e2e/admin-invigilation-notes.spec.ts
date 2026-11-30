@@ -58,6 +58,7 @@ test.describe('Notes: instructor on own Open sitting', () => {
     await expect(item).toContainText('E2E Instructor User')
     await expect(item).toContainText(/\d{2}:\d{2}:\d{2} UTC/)
     await page.reload()
+    await expect(rowOf(page)).toBeVisible()
     await expandRow(page)
     await expect(rowOf(page)).toContainText('Notes (1)')
     await expect(
@@ -97,10 +98,17 @@ test.describe('Notes: instructor on own Open sitting', () => {
     await expect(dialog).toHaveCount(0)
     await expandRow(page)
     await expect(page.getByText('x'.repeat(50))).toBeVisible()
+    const tableFits = () =>
+      page
+        .locator('[data-slot="table-container"]')
+        .evaluate((el) => el.scrollWidth <= el.clientWidth)
+    expect(await tableFits()).toBe(true)
     const fits = await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     )
     expect(fits).toBe(true)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    expect(await tableFits()).toBe(true)
     await page.context().close()
   })
 })

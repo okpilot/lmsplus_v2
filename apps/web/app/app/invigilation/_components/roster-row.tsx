@@ -63,7 +63,7 @@ function RosterRowDetail({ row, admit, viewer, sittingId, notes }: Readonly<Deta
       <TableCell />
       <TableCell
         colSpan={actionsColumn(admit) ? 6 : 5}
-        className="space-y-1 text-caption text-muted-foreground"
+        className="space-y-1 whitespace-normal text-caption text-muted-foreground"
       >
         <p>Last activity (UTC): {lastActivityText(row)}</p>
         {row.admittedAt !== null && <p>Admitted (UTC): {admittedText(row)}</p>}
@@ -77,6 +77,7 @@ function RosterRowDetail({ row, admit, viewer, sittingId, notes }: Readonly<Deta
           status={admit?.status ?? null}
           viewer={admit ? viewer : null}
           state={notes.state}
+          reloading={notes.reloading}
           load={notes.load}
           reload={notes.reload}
         />

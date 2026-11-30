@@ -1,7 +1,7 @@
 'use client'
 
 import { NOTE_MAX_CHARS } from '@repo/db/schema'
-import { type RefObject, useState } from 'react'
+import { type RefObject, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -40,19 +40,25 @@ const COPY = {
 type FieldProps = { id: string; text: string; pending: boolean; onChange: (v: string) => void }
 
 function NoteField({ id, text, pending, onChange }: Readonly<FieldProps>) {
+  const counterId = useId()
   return (
-    <label htmlFor={id} className="block min-w-0 space-y-1 text-label text-muted-foreground">
-      Note
+    <div className="min-w-0 space-y-1">
+      <label htmlFor={id} className="block text-label text-muted-foreground">
+        Note
+      </label>
       <Textarea
         id={id}
         value={text}
         maxLength={NOTE_MAX_CHARS}
         disabled={pending}
-        className="min-h-24 field-sizing-fixed break-all"
+        aria-describedby={counterId}
+        className="min-h-24 field-sizing-fixed wrap-anywhere"
         onChange={(e) => onChange(e.target.value)}
       />
-      <span className="block text-caption tabular-nums">{`${text.length} / ${NOTE_MAX_CHARS}`}</span>
-    </label>
+      <span id={counterId} className="block text-caption tabular-nums text-muted-foreground">
+        {`${text.length} / ${NOTE_MAX_CHARS}`}
+      </span>
+    </div>
   )
 }
 

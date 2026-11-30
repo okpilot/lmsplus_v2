@@ -23,7 +23,12 @@ async function fetchNotes(sessionId: string, signal: AbortSignal): Promise<Fetch
   return { kind: 'ok', state: { status: 'loaded', ...parsed.data } }
 }
 
-type Refs = { controller: AbortController | null; unauthorized: number; reloaded: boolean }
+type Refs = {
+  controller: AbortController | null
+  unauthorized: number
+  reloaded: boolean
+  sessionId: string
+}
 
 function settle(r: Fetched, refs: Refs): NotesState {
   refs.unauthorized = r.kind === 'status' && r.status === 401 ? refs.unauthorized + 1 : 0
@@ -35,31 +40,44 @@ function settle(r: Fetched, refs: Refs): NotesState {
   return r.status === 404 ? { status: 'error', gone: true } : ERROR
 }
 
-async function fetchInto(sessionId: string, refs: Refs, setState: (s: NotesState) => void) {
+type Sinks = { setState: (s: NotesState) => void; done: () => void }
+
+async function fetchInto(sessionId: string, refs: Refs, { setState, done }: Sinks) {
   refs.controller?.abort()
   const mine = new AbortController()
   refs.controller = mine
   try {
     const result = await fetchNotes(sessionId, mine.signal)
-    if (!mine.signal.aborted) setState(settle(result, refs))
+    if (mine.signal.aborted || refs.sessionId !== sessionId) return
+    setState(settle(result, refs))
   } catch {
-    if (mine.signal.aborted) return
+    if (mine.signal.aborted || refs.sessionId !== sessionId) return
     refs.unauthorized = 0
     setState(ERROR)
+  } finally {
+    if (refs.controller === mine) done()
   }
 }
 
 /** Notes of one attempt; fetches only when `load`/`reload` is called from an event handler. */
 export function useAttemptNotes(sessionId: string) {
   const [state, setState] = useState<NotesState>({ status: 'idle' })
+  const [reloading, setReloading] = useState(false)
   const [forSession, setForSession] = useState(sessionId)
-  const refs = useRef<Refs>({ controller: null, unauthorized: 0, reloaded: false })
+  const refs = useRef<Refs>({
+    controller: null,
+    unauthorized: 0,
+    reloaded: false,
+    sessionId,
+  })
   const start = (showLoading: boolean) => {
     if (showLoading) setState({ status: 'loading' })
-    return fetchInto(sessionId, refs.current, setState)
+    setReloading(!showLoading)
+    return fetchInto(sessionId, refs.current, { setState, done: () => setReloading(false) })
   }
   const reset = () => {
     refs.current.controller?.abort()
+    setReloading(false)
     setState({ status: 'idle' })
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: sessionId re-runs the cleanup to abort the previous session's fetch
@@ -67,8 +85,11 @@ export function useAttemptNotes(sessionId: string) {
 
   if (forSession !== sessionId) {
     setForSession(sessionId)
+    refs.current.sessionId = sessionId
+    refs.current.unauthorized = 0
+    setReloading(false)
     setState({ status: 'idle' })
   }
 
-  return { state, load: () => start(true), reload: () => start(false), reset }
+  return { state, reloading, load: () => start(true), reload: () => start(false), reset }
 }

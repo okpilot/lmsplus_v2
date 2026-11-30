@@ -143,7 +143,7 @@ describe('AttemptNotes states (A14)', () => {
     expect(items[1]).toHaveTextContent('10:02:03 UTC · Bob Admin')
     const text = screen.getByText('First note')
     expect(text.className).toContain('whitespace-pre-wrap')
-    expect(text.className).toContain('break-words')
+    expect(text.className).toContain('wrap-anywhere')
   })
 
   it('shows "No notes." when the load returns none', async () => {

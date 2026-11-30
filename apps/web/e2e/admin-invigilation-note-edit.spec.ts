@@ -72,6 +72,7 @@ test.describe('Note edit and delete', () => {
     await expect(page.getByText('Original wording')).toHaveCount(0)
     await expect(rowOf(page)).toContainText('Notes (1)')
     await page.reload()
+    await expect(rowOf(page)).toBeVisible()
     await expandRow(page)
     await expect(item(page, 'Corrected wording')).toContainText(
       /Edited \d{2}:\d{2}:\d{2} UTC by E2E Instructor User/,
@@ -83,6 +84,7 @@ test.describe('Note edit and delete', () => {
     await expect(page.getByText('Corrected wording')).toHaveCount(0)
     await expect(rowOf(page)).not.toContainText('Notes (')
     await page.reload()
+    await expect(rowOf(page)).toBeVisible()
     await expandRow(page)
     await expect(page.getByText('Corrected wording')).toHaveCount(0)
     await expect(page.getByText('No notes.')).toBeVisible()
@@ -173,6 +175,7 @@ test.describe('Note edit and delete', () => {
     await dialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(item(page, 'A35-new-secret')).toBeVisible()
     await page.reload()
+    await expect(rowOf(page)).toBeVisible()
     await expandRow(page)
     await expect(item(page, 'A35-new-secret')).toContainText(
       /Edited \d{2}:\d{2}:\d{2} UTC by E2E Instructor User/,
