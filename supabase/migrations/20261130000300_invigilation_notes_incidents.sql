@@ -1,3 +1,4 @@
+-- Trim set: space, tab, CR, LF, FF, VT (other Unicode whitespace is allowed).
 -- Attempt notes + sitting incidents: tables, helpers, add writers, note edit/delete. #1778
 -- Tokens: not_authenticated, not_staff, invalid_input, sitting_not_found, sitting_not_open, note_not_found, not_author.
 CREATE TABLE public.exam_attempt_notes (
@@ -6,7 +7,7 @@ CREATE TABLE public.exam_attempt_notes (
   session_id      uuid NOT NULL REFERENCES public.quiz_sessions(id),
   student_id      uuid NOT NULL REFERENCES public.users(id),
   author_id       uuid NOT NULL REFERENCES public.users(id),
-  note            text NOT NULL CHECK (char_length(note) BETWEEN 1 AND 1000 AND note = btrim(note)),
+  note            text NOT NULL CHECK (char_length(note) BETWEEN 1 AND 1000 AND note = btrim(note, E' \t\r\n\f\v')),
   created_at      timestamptz NOT NULL DEFAULT now(),
   edited_by       uuid REFERENCES public.users(id),
   edited_at       timestamptz,
@@ -23,7 +24,7 @@ CREATE TABLE public.exam_sitting_incidents (
   organization_id uuid NOT NULL REFERENCES public.organizations(id),
   sitting_id      uuid NOT NULL,
   category        text NOT NULL CHECK (category IN ('disturbance','technical','suspected_misconduct','other')),
-  incident_text   text NOT NULL CHECK (char_length(incident_text) BETWEEN 1 AND 1000 AND incident_text = btrim(incident_text)),
+  incident_text   text NOT NULL CHECK (char_length(incident_text) BETWEEN 1 AND 1000 AND incident_text = btrim(incident_text, E' \t\r\n\f\v')),
   author_id       uuid NOT NULL REFERENCES public.users(id),
   created_at      timestamptz NOT NULL DEFAULT now(),
   edited_by       uuid REFERENCES public.users(id),
@@ -99,7 +100,7 @@ AS $$
 DECLARE
   v_g record;
   v_a record;
-  v_text text := btrim(COALESCE(p_text, ''));
+  v_text text := btrim(COALESCE(p_text, ''), E' \t\r\n\f\v');
   v_id uuid;
 BEGIN
   SELECT * INTO v_g FROM private.sitting_staff_guard();
@@ -126,7 +127,7 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_g record;
-  v_text text := btrim(COALESCE(p_text, ''));
+  v_text text := btrim(COALESCE(p_text, ''), E' \t\r\n\f\v');
   v_id uuid;
 BEGIN
   SELECT * INTO v_g FROM private.sitting_staff_guard();
@@ -160,7 +161,7 @@ DECLARE
   v_a record;
   v_n public.exam_attempt_notes;
   v_sess uuid;
-  v_text text := btrim(COALESCE(p_text, ''));
+  v_text text := btrim(COALESCE(p_text, ''), E' \t\r\n\f\v');
 BEGIN
   SELECT * INTO v_g FROM private.sitting_staff_guard();
   IF p_note_id IS NULL OR char_length(v_text) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'invalid_input'; END IF;

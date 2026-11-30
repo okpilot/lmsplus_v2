@@ -858,6 +858,33 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
     expect((await noteById(nid)).note).toBe('padded')
   })
 
+  it('AC31: whitespace-only text of any ASCII whitespace is invalid_input and padded text is stored stripped', async () => {
+    const sc = await scene()
+    const nid = await seedNote(sc, w.c.i1, 'same')
+    const blanks = ['\t', '\n', '\r', '\f', '\v', ' \t\n\r\f\v ']
+    const auditsBefore = (await w.auditCount(sc.sess)) + (await w.auditCount(sc.sid))
+    for (const t of blanks) {
+      expect(token(await addNote(w.c.i1, sc.sess, t)), `note ${JSON.stringify(t)}`).toBe(
+        'invalid_input',
+      )
+      expect(token(await addInc(w.c.i1, sc.sid, 'other', t)), `inc ${JSON.stringify(t)}`).toBe(
+        'invalid_input',
+      )
+      expect(token(await editNote(w.c.i1, nid, t)), `edit ${JSON.stringify(t)}`).toBe(
+        'invalid_input',
+      )
+    }
+    expect((await notesOf(sc.sess)).map((r) => r.note)).toEqual(['same'])
+    expect((await noteById(nid)).edited_at).toBeNull()
+    expect(await incsOf(sc.sid)).toHaveLength(0)
+    expect((await w.auditCount(sc.sess)) + (await w.auditCount(sc.sid))).toBe(auditsBefore)
+    must(await addNote(w.c.i1, sc.sess, '\t\n hello \f\v\r'), 'pad note')
+    must(await addInc(w.c.i1, sc.sid, 'other', '\v\f padded \t\n'), 'pad inc')
+    must(await editNote(w.c.i1, nid, '\n\t edited \r\f\v'), 'pad edit')
+    expect((await notesOf(sc.sess)).map((r) => r.note)).toEqual(['edited', 'hello'])
+    expect((await incsOf(sc.sid)).map((r) => r.incident_text)).toEqual(['padded'])
+  })
+
   it('AC25: edit and delete follow the sitting status rule', async () => {
     const closed = await scene({ state: 'open' })
     const cid = await seedNote(closed)
