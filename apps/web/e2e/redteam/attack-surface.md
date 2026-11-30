@@ -1,6 +1,6 @@
 # Red Team — Attack Surface Map
 
-> Last updated: 2026-11-30 (#1778: PH end_internal_attempt answer-key row) | 2026-11-30 (#1778: PF, PG end_internal_attempt post-end rows) | 2026-11-30 (#1778: PD, PE end_internal_attempt rows) | 2026-11-30 (#1778: PB, PC offboarded-author + foreign-session rows) | 2026-11-30 (#1778: OZ, PA attempt-notes route rows) | 2026-11-30 (#1778: OR, OS extra_seconds rows; OT, OU, OV notes + incidents rows; OW, OX, OY notes + incidents readers rows) | 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows; OL, OM, ON, OO, OP, OQ start admit gate rows)
+> Last updated: 2026-11-30 (#1778: PH end_internal_attempt answer-key row) | 2026-11-30 (#1778: PI end_internal_attempt finish race row) | 2026-11-30 (#1778: PF, PG end_internal_attempt post-end rows) | 2026-11-30 (#1778: PD, PE end_internal_attempt rows) | 2026-11-30 (#1778: PB, PC offboarded-author + foreign-session rows) | 2026-11-30 (#1778: OZ, PA attempt-notes route rows) | 2026-11-30 (#1778: OR, OS extra_seconds rows; OT, OU, OV notes + incidents rows; OW, OX, OY notes + incidents readers rows) | 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows; OL, OM, ON, OO, OP, OQ start admit gate rows)
 
 > `answer_matches`: EXECUTE revoked from PUBLIC, anon, authenticated; granted to service_role.
 
@@ -428,6 +428,7 @@
 | PF | end_internal_attempt-technical-past-deadline-erases-timed-out-attempt | HIGH | exam-end-attempt-post-end.spec.ts | BLOCKED | #1778 | privilege-escalation |
 | PG | end_internal_attempt-misconduct-owner-rewrite-reason-reredeem-unvoided-code-peer-read | MEDIUM | exam-end-attempt-post-end.spec.ts | BLOCKED | #1778 | mass-assignment |
 | PH | end_internal_attempt-then-student-finish-overdue-report-keys-save-check | HIGH | exam-end-attempt-answer-oracle.spec.ts | BLOCKED | #1778 | answer-oracle |
+| PI | end_internal_attempt-vs-student-finish_quiz_session-concurrent | MEDIUM | exam-end-attempt-finish-race.spec.ts | BLOCKED | #1778 | race |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 

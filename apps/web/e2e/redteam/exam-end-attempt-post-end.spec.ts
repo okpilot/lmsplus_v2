@@ -4,7 +4,8 @@
  * PF: invigilator erases a timed-out attempt by ending it as technical (code voided = retake).
  * Expected: technical past `private.session_deadline` → `attempt_not_running`; session, code, audit
  * unchanged. CONTROL: same session with `extra_seconds` 1800 (deadline in the future) → technical
- * succeeds; a second overdue attempt ended as misconduct succeeds, code stays unvoided.
+ * succeeds. A second overdue attempt: instructor misconduct → `attempt_not_running`, row and audit
+ * unchanged; CONTROL: admin misconduct succeeds, code stays unvoided.
  *
  * PG: misconduct leaves the consumed code UNVOIDED. Owner after the end: PostgREST UPDATE of
  * end_reason / end_reason_text → 42501; re-redeem the same code → `code_already_used`; no new
@@ -222,16 +223,34 @@ test.describe('Red Team: end_internal_attempt deadline gate and post-end tamper 
       void_reason: 'attempt_ended_technical',
     })
 
-    // CONTROL: misconduct is accepted on an overdue, ungraded attempt; the code stays unvoided.
+    // Past the deadline only an admin ends as misconduct; the invigilating instructor is refused.
     const late = await attempt(stuB, 20 * 60_000)
+    const lateBefore = await sessionOf(admin, late.sessionId)
+    expect(lateBefore).toMatchObject({ ended_at: null, voided_at: null, end_reason: null })
+    const insErr = await call(
+      ins,
+      'end_internal_attempt',
+      endArgs(late.sessionId, 'misconduct', 'late'),
+    )
+    expect(insErr?.message).toBe('attempt_not_running')
+    expect(await sessionOf(admin, late.sessionId)).toEqual(lateBefore)
+    expect(await endedAudits(admin, late.sessionId)).toEqual([])
+
+    // CONTROL: the admin's misconduct end on the same overdue attempt succeeds; code stays unvoided.
     expect(
-      await call(ins, 'end_internal_attempt', endArgs(late.sessionId, 'misconduct', 'late')),
+      await call(
+        egmontAdmin,
+        'end_internal_attempt',
+        endArgs(late.sessionId, 'misconduct', 'late'),
+      ),
     ).toBeNull()
     const lateAfter = await sessionOf(admin, late.sessionId)
     expect(lateAfter.voided_at).not.toBeNull()
     expect(lateAfter.end_reason).toBe('misconduct')
     expect((await codeOf(admin, late.codeId)).voided_at).toBeNull()
-    expect((await endedAudits(admin, late.sessionId)).map((r) => r.actor_id)).toEqual([insId])
+    expect((await endedAudits(admin, late.sessionId)).map((r) => r.actor_id)).toEqual([
+      egmontAdminId,
+    ])
   })
 
   test('PG: misconduct-ended attempt — owner cannot rewrite the reason or re-redeem the code', async () => {
