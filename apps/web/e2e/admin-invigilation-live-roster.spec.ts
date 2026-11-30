@@ -35,7 +35,7 @@ test.describe('Live roster', () => {
     const running = rows.filter({ hasText: 'E2E Roster Running' })
     await expect(running).toContainText('Running')
     await expect(running).toContainText(/\d+:\d{2}/)
-    await running.getByRole('button').click()
+    await running.getByRole('button', { name: /^(Show|Hide) details for / }).click()
     await expect(page.getByText(/Last activity \(UTC\):/)).toBeVisible()
   })
 
@@ -47,8 +47,11 @@ test.describe('Live roster', () => {
     const runner = people.find((p) => p.name === 'E2E Roster Running')
     await page.goto(`/app/invigilation/${sittingId}`)
     const row = page.locator('tbody tr').filter({ hasText: 'E2E Roster Running' })
-    await row.getByRole('button').click()
-    await expect(row.getByRole('button')).toHaveAttribute('aria-expanded', 'true')
+    await row.getByRole('button', { name: /^(Show|Hide) details for / }).click()
+    await expect(row.getByRole('button', { name: /^(Show|Hide) details for / })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
 
     const { error } = await getAdminClient()
       .from('quiz_sessions')
@@ -62,7 +65,10 @@ test.describe('Live roster', () => {
     const after = page.locator('tbody tr').filter({ hasText: 'E2E Roster Running' })
     await expect(after).toContainText('Finished')
     await expect(after).toContainText('Passed')
-    await expect(after.getByRole('button')).toHaveAttribute('aria-expanded', 'true')
+    await expect(after.getByRole('button', { name: /^(Show|Hide) details for / })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
     await expect(page).toHaveURL(new RegExp(`/app/invigilation/${sittingId}$`))
   })
 
