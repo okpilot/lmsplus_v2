@@ -621,8 +621,10 @@ reviews:
           `p_declaration_version` matching the sitting mode (`declaration_required` when NULL,
           `invalid_declaration_version` when wrong; migs `20261129000410`, `20261129000420`); a legacy
           code (no sitting) is exempt and accepts a NULL version. `quiz_sessions.declaration_version` and
-          `declaration_accepted_at` have no `authenticated` UPDATE grant. Flag a redeem path that skips
-          the admit check, or any client/student write to these columns.
+          `declaration_accepted_at` have no `authenticated` UPDATE grant. `quiz_sessions.extra_seconds`
+          (mig `20261130000100`) has no `authenticated` UPDATE or INSERT grant. Flag a redeem path that
+          skips the admit check, any client/student write to these columns, and any GRANT that adds
+          `extra_seconds`.
         - Reserved void reasons (docs/security.md §11b "Sitting codes"): the system tokens
           in `RESERVED_VOID_REASONS` (`packages/db/src/schema.ts`) are refused with `invalid_input` by
           `void_sitting_code` and `void_internal_exam_code`. Notice readers key on `sitting_cancelled`,
