@@ -9,6 +9,7 @@ vi.mock('@/app/app/_components/session-timer', () => ({
 vi.mock('../../_components/exam-countdown-timer', () => ({
   ExamCountdownTimer: (p: {
     timeLimitSeconds: number
+    extraSeconds?: number
     startedAt: number
     onExpired: () => void
   }) => (
@@ -17,6 +18,7 @@ vi.mock('../../_components/exam-countdown-timer', () => ({
       data-testid="countdown"
       data-limit={p.timeLimitSeconds}
       data-start={p.startedAt}
+      data-extra={p.extraSeconds}
       onClick={p.onExpired}
     />
   ),
@@ -134,6 +136,11 @@ describe('HeaderControls', () => {
     cd.click()
     expect(onTimeExpired).toHaveBeenCalledTimes(1)
     expect(screen.queryByTestId('session-timer')).toBeNull()
+  })
+
+  it('passes extraSeconds to the countdown', () => {
+    render(<HeaderControls {...controls} isExam timeLimitSeconds={600} extraSeconds={300} />)
+    expect(screen.getByTestId('countdown').getAttribute('data-extra')).toBe('300')
   })
 
   it('shows no timer for an exam without a time limit', () => {

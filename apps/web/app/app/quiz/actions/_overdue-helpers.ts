@@ -1,3 +1,5 @@
+import { isSessionOverdue } from '@/lib/session-deadline'
+
 // Helpers and bounds for the active-exam-session reads (mock_exam +
 // internal_exam). Extracted from the actions after Layer 1 partitioning.
 
@@ -26,15 +28,11 @@ export function extractPassMark(config: unknown): number | null {
   return pm
 }
 
-// 30s grace window mirrors finish_quiz_session (mig 20261004000300) and Layer 1 RPC
-// (mig 052). A TS-only check that fires sooner would call complete_overdue
-// which RAISEs 'session is not overdue' and routes the row to the orphaned
-// banner — diverging UI from the truth on the server.
-const OVERDUE_GRACE_SECONDS = 30
-
-export function isExamOverdue(startedAt: string, timeLimitSeconds: number): boolean {
-  if (timeLimitSeconds <= 0) return false
-  const startedMs = Date.parse(startedAt)
-  if (!Number.isFinite(startedMs)) return false
-  return Date.now() > startedMs + (timeLimitSeconds + OVERDUE_GRACE_SECONDS) * 1000
+// Grace window and extra_seconds live in lib/session-deadline.ts (mirrors private.session_deadline).
+export function isExamOverdue(
+  startedAt: string,
+  timeLimitSeconds: number,
+  extraSeconds = 0,
+): boolean {
+  return isSessionOverdue(startedAt, timeLimitSeconds, extraSeconds)
 }

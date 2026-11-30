@@ -1021,3 +1021,13 @@ describe('hasValidOptionalFields', () => {
     expect(hasValidOptionalFields({ mode: true }, QUESTION_COUNT)).toBe(false)
   })
 })
+
+describe('hasValidOptionalFields — extraSeconds is not part of the handoff', () => {
+  it('accepts data with timeLimitSeconds and no extraSeconds', () => {
+    expect(hasValidOptionalFields({ timeLimitSeconds: 1800 }, 3)).toBe(true)
+  })
+
+  it('does not require extraSeconds', () => {
+    expect(hasValidOptionalFields({}, 3)).toBe(true)
+  })
+})

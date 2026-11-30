@@ -4,7 +4,7 @@ import type { QuizSessionProps } from '../../session-types'
 import { useQuizSession } from '../_hooks/use-quiz-session'
 import { QuizFinishDialogHost } from './quiz-finish-dialog-host'
 import { QuizSessionBody } from './quiz-session-body'
-import { QuizSessionHeader } from './quiz-session-header'
+import { QuizSessionHeaderSlot } from './quiz-session-header-slot'
 import { TakeoverDialog } from './takeover-dialog'
 
 export function QuizSession(props: Readonly<QuizSessionProps>) {
@@ -15,21 +15,7 @@ export function QuizSession(props: Readonly<QuizSessionProps>) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <QuizSessionHeader
-        isExam={s.isExam}
-        isDiscovery={isDiscovery}
-        examMode={props.examMode}
-        mode={props.mode}
-        subjectName={props.subjectName}
-        submitting={s.submitting}
-        timeLimitSeconds={props.timeLimitSeconds}
-        timerStart={timer.timerStart}
-        activeTab={ui.activeTab}
-        onTabChange={ui.setActiveTab}
-        onTimeExpired={timer.handleTimeExpired}
-        onFinishClick={() => s.setShowFinishDialog(true)}
-        onExitClick={ui.leave.openExitConfirm}
-      />
+      <QuizSessionHeaderSlot props={props} session={session} />
       <QuizSessionBody props={props} session={session} />
       <QuizFinishDialogHost
         s={s}

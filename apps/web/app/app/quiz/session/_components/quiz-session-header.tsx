@@ -14,6 +14,7 @@ type QuizSessionHeaderProps = {
   subjectName?: string
   submitting: boolean
   timeLimitSeconds?: number
+  extraSeconds?: number
   timerStart: number
   activeTab: QuestionTab
   onTabChange: (tab: QuestionTab) => void
