@@ -114,6 +114,7 @@ describe('Incident dialog add mode (B8)', () => {
     await waitFor(() =>
       expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled(),
     )
+    expect(submitAdd(dialog)).toBeDisabled()
     expect(m.add).toHaveBeenCalledTimes(1)
   })
 
@@ -244,6 +245,7 @@ describe('Incident dialog edit mode (B25)', () => {
     await waitFor(() =>
       expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled(),
     )
+    expect(save(dialog)).toBeDisabled()
   })
 
   it('resets category and text to the initial entry on close; same sizing as add', async () => {

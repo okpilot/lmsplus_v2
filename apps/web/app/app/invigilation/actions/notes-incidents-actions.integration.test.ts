@@ -156,10 +156,26 @@ describe('invigilation note and incident actions (app-layer integration)', () =>
   })
 
   afterAll(async () => {
-    await admin.from(NOTE_T).delete().eq('organization_id', orgId)
-    await admin.from(INC_T).delete().eq('organization_id', orgId)
-    await cleanupTestData({ admin, orgId, userIds })
-    if (refs) await cleanupReferenceData({ admin, refs: [refs] })
+    const errors: string[] = []
+    const noteDel = await admin.from(NOTE_T).delete().eq('organization_id', orgId)
+    if (noteDel.error) errors.push(`${NOTE_T}: ${noteDel.error.message}`)
+    const incDel = await admin.from(INC_T).delete().eq('organization_id', orgId)
+    if (incDel.error) errors.push(`${INC_T}: ${incDel.error.message}`)
+    if (errors.length === 0) {
+      try {
+        await cleanupTestData({ admin, orgId, userIds })
+      } catch (e) {
+        errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+      }
+      if (errors.length === 0 && refs) {
+        try {
+          await cleanupReferenceData({ admin, refs: [refs] })
+        } catch (e) {
+          errors.push(`cleanupReferenceData: ${e instanceof Error ? e.message : String(e)}`)
+        }
+      }
+    }
+    if (errors.length > 0) throw new Error(`afterAll: ${errors.join('; ')}`)
   })
 
   describe('attempt notes', () => {
@@ -284,7 +300,7 @@ describe('invigilation note and incident actions (app-layer integration)', () =>
         }),
       ).resolves.toEqual({ success: true })
       const row = (await incRows(sc.sid))[0]
-      expect(row).toMatchObject({ category: 'disturbance' })
+      expect(row).toMatchObject({ category: 'disturbance', incident_text: 'changed' })
       expect(row?.edited_at).not.toBeNull()
     })
 
