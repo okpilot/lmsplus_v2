@@ -554,7 +554,7 @@ CREATE INDEX idx_exam_attempt_notes_student ON exam_attempt_notes(student_id);
 
 ### exam_sitting_incidents
 
-Sitting incident log (mig `20261130000300`, #1778). RLS and retention as `exam_attempt_notes`. Editable in place by the author or an org admin: an edit overwrites `category` and `incident_text` (old wording not kept) and sets `edited_at`/`edited_by`; delete sets `deleted_at`/`deleted_by`. Writers: `add_sitting_incident`, `edit_sitting_incident`, `delete_sitting_incident` (mig `20261130000400`); reader: `list_sitting_incidents`. `category` in `disturbance`, `technical`, `suspected_misconduct`, `other`.
+Sitting incident log (mig `20261130000300`, #1778). RLS and retention as `exam_attempt_notes`. Editable in place by the author or an org admin: an edit overwrites `category` and `incident_text` (old wording not kept) and sets `edited_at`/`edited_by`; delete sets `deleted_at`/`deleted_by`. Writers: `add_sitting_incident` (mig `20261130000300`), `edit_sitting_incident`, `delete_sitting_incident` (mig `20261130000400`); reader: `list_sitting_incidents`. `category` in `disturbance`, `technical`, `suspected_misconduct`, `other`.
 
 ```sql
 CREATE TABLE exam_sitting_incidents (
