@@ -58,11 +58,11 @@ describe('Incident dialog add mode (B8)', () => {
     expect(submitAdd(dialog)).toBeDisabled()
   })
 
-  it('has a min-h-24 textarea limited to 1000 chars, an n / 1000 hint and a sm:max-w-dialog-md dialog', async () => {
+  it('has a min-h-field-note textarea limited to 1000 chars, an n / 1000 hint and a sm:max-w-dialog-md dialog', async () => {
     const user = userEvent.setup()
     const dialog = await openAdd(user)
     const box = within(dialog).getByRole('textbox')
-    expect(box.className).toContain('min-h-24')
+    expect(box.className).toContain('min-h-field-note')
     expect(box).toHaveAttribute('maxlength', '1000')
     expect(dialog.className).toContain('sm:max-w-dialog-md')
     expect(box).toHaveAccessibleName()
@@ -253,7 +253,7 @@ describe('Incident dialog edit mode (B25)', () => {
     let dialog = await openEdit(user)
     expect(dialog.className).toContain('sm:max-w-dialog-md')
     const box = within(dialog).getByRole('textbox')
-    expect(box.className).toContain('min-h-24')
+    expect(box.className).toContain('min-h-field-note')
     expect(box).toHaveAttribute('maxlength', '1000')
     await user.click(within(dialog).getByRole('radio', { name: 'Other' }))
     await user.type(box, ' junk')
