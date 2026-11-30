@@ -288,7 +288,7 @@ export const IssueSittingCodesSchema = z.object({
  * equal one. `void_sitting_code` and `void_internal_exam_code` refuse these tokens with
  * `invalid_input`; `checkSittingCode` pre-checks them app-side.
  * Derive: grep -rhno "void_reason = '[a-z_]*'" supabase/migrations/*.sql, plus the
- * `private.void_unused_sitting_codes` call sites. Mirrored in the RPCs' own checks (migs 20261118000300, 20261119000200).
+ * `private.void_unused_sitting_codes` call sites. Mirrored in the RPCs' own checks (migs 20261118000300, 20261119000200, 20261130000500).
  */
 export const RESERVED_VOID_REASONS = [
   'sitting_closed',
@@ -296,6 +296,7 @@ export const RESERVED_VOID_REASONS = [
   'entry_removed',
   'reissued_after_expiry',
   'passed_elsewhere',
+  'attempt_ended_technical',
 ] as const
 
 export const VoidSittingCodeSchema = z.object({

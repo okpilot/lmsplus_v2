@@ -13,7 +13,7 @@ type CodeRow = {
 }
 
 function isReservedReason(reason: string): boolean {
-  return (RESERVED_VOID_REASONS as readonly string[]).includes(reason)
+  return (RESERVED_VOID_REASONS as readonly string[]).includes(reason.trim())
 }
 
 /** Why this code cannot be voided. Reached only once `sittingCodeVoidable` has said no. */
