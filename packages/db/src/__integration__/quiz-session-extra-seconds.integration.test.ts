@@ -36,17 +36,20 @@ describe('quiz_sessions.extra_seconds and private.session_deadline (#1778 3.12a)
   const newInternal = async () =>
     insertSession({ f, mode: 'internal_exam', questionIds: [mc(0), mc(1)], timeLimitSeconds: T })
 
-  it('AC1: extra_seconds is int NOT NULL DEFAULT 0 and every row holds 0', () => {
+  it('AC1: extra_seconds is int NOT NULL DEFAULT 0 and a new session holds 0', async () => {
     const col = psql(
       "SELECT data_type || ':' || is_nullable || ':' || column_default FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'quiz_sessions' AND column_name = 'extra_seconds';",
     )
     expect(col.err).toBe('')
     expect(col.out).toBe('integer:NO:0')
-    const nz = psql(
-      `SELECT count(*) FROM public.quiz_sessions WHERE extra_seconds <> 0 AND organization_id = '${f.orgId}';`,
-    )
-    expect(nz.err).toBe('')
-    expect(nz.out).toBe('0')
+    const id = await newInternal()
+    const { data, error } = await f.admin
+      .from('quiz_sessions')
+      .select('extra_seconds')
+      .eq('id', id)
+      .single()
+    expect(error).toBeNull()
+    expect(data?.extra_seconds).toBe(0)
   })
 
   it('AC2: CHECK rejects 1801 and -1 with 23514 and accepts 0 and 1800', async () => {
@@ -110,13 +113,20 @@ describe('quiz_sessions.extra_seconds and private.session_deadline (#1778 3.12a)
     expect(out).toBe('f')
   })
 
-  it("AC5: another student's PATCH of extra_seconds is denied with 42501", async () => {
+  it('AC5: a second student has no column grant, so their PATCH of extra_seconds is denied with 42501', async () => {
     const id = await newInternal()
     const { error } = await f.other
       .from('quiz_sessions')
       .update({ extra_seconds: 1800 })
       .eq('id', id)
     expect(error?.code).toBe('42501')
+    const { data, error: readErr } = await f.admin
+      .from('quiz_sessions')
+      .select('extra_seconds')
+      .eq('id', id)
+      .single()
+    expect(readErr).toBeNull()
+    expect(data?.extra_seconds).toBe(0)
   })
 
   it('AC6: private.session_deadline is not executable by PUBLIC, anon or authenticated and has one overload', () => {
