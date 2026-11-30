@@ -716,7 +716,7 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
     ])
     expect(ra.error).toBeNull()
     expect(rc.error).toBeNull()
-    const k = await scene()
+    const k = { sid: await w.sitting({ invigilator: w.u.i1, state: 'open' }) }
     const [rk, rx] = await Promise.all([
       addInc(w.c.i1, k.sid, 'other', 'race'),
       w.c.a1.rpc('cancel_exam_sitting', { p_sitting_id: k.sid }),
@@ -989,7 +989,9 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
       w.c.a1.rpc('cancel_exam_sitting', { p_sitting_id: r4.sid }),
     ])
     expect([null, 'sitting_not_found']).toContain(ry.error?.message ?? null)
-    expect(rk.error).toBeNull()
+    expect(rk.error?.message).toBe('sitting_has_attempts')
+    expect(ry.error?.message ?? '').not.toMatch(/deadlock/i)
+    expect(rk.error?.message ?? '').not.toMatch(/deadlock/i)
   })
 
   async function seedNoteRaw(sc: Scene): Promise<string> {
