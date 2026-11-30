@@ -108,12 +108,12 @@ async function openEdit(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('AttemptDialog add mode (A13)', () => {
-  it('has a min-h-24 textarea limited to 1000 chars and a sm:max-w-dialog-md dialog', async () => {
+  it('has a min-h-field-note textarea limited to 1000 chars and a sm:max-w-dialog-md dialog', async () => {
     const user = userEvent.setup()
     renderTable()
     const dialog = await openAdd(user)
     const box = within(dialog).getByRole('textbox')
-    expect(box.className).toContain('min-h-24')
+    expect(box.className).toContain('min-h-field-note')
     expect(box).toHaveAttribute('maxlength', '1000')
     expect(dialog.className).toContain('sm:max-w-dialog-md')
   })
@@ -233,7 +233,7 @@ describe('AttemptDialog edit mode (A23)', () => {
     let dialog = await openEdit(user)
     expect(dialog.className).toContain('sm:max-w-dialog-md')
     const box = within(dialog).getByRole('textbox')
-    expect(box.className).toContain('min-h-24')
+    expect(box.className).toContain('min-h-field-note')
     expect(box).toHaveAttribute('maxlength', '1000')
     await user.type(box, ' junk')
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
