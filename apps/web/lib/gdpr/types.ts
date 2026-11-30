@@ -39,7 +39,6 @@ export type GdprExportPayload = {
     active_device_id: string | null
     declaration_version: string | null
     declaration_accepted_at: string | null
-    extra_seconds: number
   }>
   quiz_answers: Array<{
     session_id: string

@@ -37,7 +37,6 @@ const SESSION = {
   active_device_id: 'dev-1',
   declaration_version: 'remote-v1',
   declaration_accepted_at: '2026-03-01T09:00:05Z',
-  extra_seconds: 0,
 }
 
 type Mode = { kind: 'rows'; rows: unknown[] } | { kind: 'pageError'; message: string }
@@ -178,7 +177,6 @@ describe('collectUserData — progress and session columns', () => {
 
     expect(selects.some((c) => /\bdeclaration_version\b/.test(c))).toBe(true)
     expect(selects.some((c) => /\bdeclaration_accepted_at\b/.test(c))).toBe(true)
-    expect(selects.some((c) => /\bextra_seconds\b/.test(c))).toBe(true)
   })
 
   it('exports progress even when the student has no non-discarded sessions', async () => {
