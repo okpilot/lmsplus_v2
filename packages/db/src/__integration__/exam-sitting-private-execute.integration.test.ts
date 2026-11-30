@@ -54,6 +54,10 @@ describe('exam sitting function privileges', () => {
     'add_sitting_incident',
     'edit_attempt_note',
     'delete_attempt_note',
+    'list_attempt_notes',
+    'list_sitting_incidents',
+    'edit_sitting_incident',
+    'delete_sitting_incident',
   ]
   const PRIVATE_FNS = [
     'sitting_day_end',
@@ -147,6 +151,10 @@ describe('exam sitting function privileges', () => {
       'get_invigilation_sitting',
       'list_invigilation_roster',
       'admit_sitting_entry',
+      'list_attempt_notes',
+      'list_sitting_incidents',
+      'edit_sitting_incident',
+      'delete_sitting_incident',
     ]
     const q = (names: string[]) =>
       psql(`SELECT DISTINCT p.provolatile FROM pg_proc p WHERE p.proname IN (${list(names)});`).out
@@ -167,6 +175,10 @@ describe('exam sitting function privileges', () => {
     'add_sitting_incident',
     'edit_attempt_note',
     'delete_attempt_note',
+    'list_attempt_notes',
+    'list_sitting_incidents',
+    'edit_sitting_incident',
+    'delete_sitting_incident',
   ]
   const STAFF_PRIVATE = [
     'sitting_staff_guard',

@@ -2242,6 +2242,10 @@ export type Database = {
         Returns: string
       }
       delete_attempt_note: { Args: { p_note_id: string }; Returns: undefined }
+      delete_sitting_incident: {
+        Args: { p_incident_id: string }
+        Returns: undefined
+      }
       delete_student_group: { Args: { p_group_id: string }; Returns: undefined }
       dialog_fill_blanks_delimiter_free: {
         Args: { p_blanks: Json }
@@ -2250,6 +2254,10 @@ export type Database = {
       discard_saved_quiz: { Args: { p_session_id: string }; Returns: undefined }
       edit_attempt_note: {
         Args: { p_note_id: string; p_text: string }
+        Returns: undefined
+      }
+      edit_sitting_incident: {
+        Args: { p_category: string; p_incident_id: string; p_text: string }
         Returns: undefined
       }
       finish_quiz_session: {
@@ -2633,6 +2641,19 @@ export type Database = {
           skipped_passed: number
         }[]
       }
+      list_attempt_notes: {
+        Args: { p_session_id: string }
+        Returns: {
+          author_id: string
+          author_name: string
+          created_at: string
+          edited_at: string
+          edited_by_name: string
+          id: string
+          note: string
+          total_count: number
+        }[]
+      }
       list_exam_sitting_people: {
         Args: {
           p_course_id?: string
@@ -2716,6 +2737,7 @@ export type Database = {
           full_name: string
           id_checked_at: string
           last_activity: string
+          note_count: number
           passed: boolean
           score: number
           session_id: string
@@ -2777,6 +2799,20 @@ export type Database = {
           status: string
           total_count: number
           unstarted_codes: number
+        }[]
+      }
+      list_sitting_incidents: {
+        Args: { p_sitting_id: string }
+        Returns: {
+          author_id: string
+          author_name: string
+          category: string
+          created_at: string
+          edited_at: string
+          edited_by_name: string
+          id: string
+          incident_text: string
+          total_count: number
         }[]
       }
       normalize_answer: { Args: { '': string }; Returns: string }

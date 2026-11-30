@@ -1408,3 +1408,81 @@ describe('cleanupE2eExamSittings (notes and incidents, 3.14a)', () => {
     },
   )
 })
+
+describe('cleanupE2eExamSittings (notes and incidents, error paths)', () => {
+  const FIXTURE = 'e2e-internal-exam@lmsplus.local'
+  const boom = { data: null, error: { message: 'boom' } }
+  const ok: Result = { data: [], error: null }
+
+  function withAuth(queues: Record<string, Result[]>) {
+    const deleteUser = vi.fn().mockResolvedValue({ error: null })
+    const calls = mockTables(queues)
+    const client = mockGetAdminClient() as Record<string, unknown>
+    mockGetAdminClient.mockReturnValue({ ...client, auth: { admin: { deleteUser } } })
+    return { calls, deleteUser }
+  }
+
+  const seededSitting = () => ({
+    exam_sittings: [
+      { data: [], error: null },
+      { data: [{ id: 's1' }], error: null },
+    ],
+    exam_sitting_entries: [{ data: [{ id: 'e1' }], error: null }],
+    internal_exam_codes: [{ data: [{ id: 'c1', consumed_session_id: 'q1' }], error: null }],
+    quiz_sessions: [
+      { data: [{ id: 'q1', users: { email: FIXTURE } }], error: null },
+      { data: [{ id: 'q1' }], error: null },
+    ],
+  })
+
+  it('throws on a notes delete error and retires no session', async () => {
+    const { calls, deleteUser } = withAuth({
+      ...seededSitting(),
+      users: [{ data: [{ id: 'u1' }], error: null }],
+      exam_attempt_notes: [boom],
+    })
+    await expect(cleanupE2eExamSittings()).rejects.toThrow(/seed notes delete: boom/)
+    expect(calls.some((c) => c.table === 'quiz_sessions' && c.method === 'update')).toBe(false)
+    expect(deleteUser).not.toHaveBeenCalled()
+  })
+
+  it('throws on an incidents delete error and deletes neither the sitting nor the users', async () => {
+    const { calls, deleteUser } = withAuth({
+      ...seededSitting(),
+      users: [{ data: [{ id: 'u1' }], error: null }],
+      exam_sitting_incidents: [boom],
+    })
+    await expect(cleanupE2eExamSittings()).rejects.toThrow(/seed incidents delete: boom/)
+    expect(calls.some((c) => c.table === 'exam_sittings' && c.method === 'delete')).toBe(false)
+    expect(deleteUser).not.toHaveBeenCalled()
+  })
+
+  const perColumn = [
+    ...['author_id', 'student_id', 'edited_by', 'deleted_by'].map(
+      (col, i) => ['exam_attempt_notes', col, i] as const,
+    ),
+    ...['author_id', 'edited_by', 'deleted_by'].map(
+      (col, i) => ['exam_sitting_incidents', col, i] as const,
+    ),
+  ]
+
+  it.each(perColumn)(
+    'accumulates a %s by %s delete error and skips every user delete',
+    async (table, column, i) => {
+      const queue: Result[] = [...Array.from({ length: i }, () => ok), boom]
+      const { calls, deleteUser } = withAuth({
+        exam_sittings: [{ data: [], error: null }],
+        users: [{ data: [{ id: 'u1' }], error: null }],
+        [table]: queue,
+      })
+      await expect(cleanupE2eExamSittings()).rejects.toThrow(
+        new RegExp(`cleanupE2eExamSittings: .*seed ${table} by ${column} delete: boom`),
+      )
+      expect(deleteUser).not.toHaveBeenCalled()
+      expect(calls.some((c) => c.table === 'users' && c.method === 'delete')).toBe(false)
+      expect(calls.some((c) => c.table === 'course_enrolments' && c.method === 'delete')).toBe(
+        false,
+      )
+    },
+  )
+})

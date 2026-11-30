@@ -1,6 +1,6 @@
 # Red Team — Attack Surface Map
 
-> Last updated: 2026-11-30 (#1778: OR, OS extra_seconds rows; OT, OU, OV notes + incidents rows) | 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows; OL, OM, ON, OO, OP, OQ start admit gate rows)
+> Last updated: 2026-11-30 (#1778: OR, OS extra_seconds rows; OT, OU, OV notes + incidents rows; OW, OX, OY notes + incidents readers rows) | 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows; OL, OM, ON, OO, OP, OQ start admit gate rows)
 
 > `answer_matches`: EXECUTE revoked from PUBLIC, anon, authenticated; granted to service_role.
 
@@ -416,6 +416,9 @@
 | OT | add_attempt_note-add_sitting_incident-edit_attempt_note-delete_attempt_note-non-invigilator-and-cross-org | HIGH | exam-attempt-notes-incidents-scope.spec.ts | BLOCKED | #1778 | idor |
 | OU | edit_attempt_note-delete_attempt_note-reassigned-away-author-and-non-author-invigilator | MEDIUM | exam-attempt-notes-incidents-scope.spec.ts | BLOCKED | #1778 | privilege-escalation |
 | OV | exam_attempt_notes-exam_sitting_incidents-student-rpc-and-direct-dml-select | MEDIUM | exam-attempt-notes-incidents-scope.spec.ts | BLOCKED | #1778 | mass-assignment |
+| OW | list_attempt_notes-list_sitting_incidents-edit_sitting_incident-delete_sitting_incident-list_invigilation_roster-non-invigilator-cross-org-student | HIGH | exam-notes-incidents-readers-scope.spec.ts | BLOCKED | #1778 | idor |
+| OX | edit_sitting_incident-delete_sitting_incident-list-readers-reassigned-away-author-and-non-author-invigilator | MEDIUM | exam-notes-incidents-readers-scope.spec.ts | BLOCKED | #1778 | privilege-escalation |
+| OY | list_attempt_notes-list_sitting_incidents-roster-note_count-edit-delete-soft-deleted-note-incident | MEDIUM | exam-notes-incidents-readers-scope.spec.ts | BLOCKED | #1778 | soft-delete-bypass |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
