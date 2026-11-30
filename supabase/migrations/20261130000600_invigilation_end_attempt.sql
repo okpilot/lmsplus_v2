@@ -57,7 +57,8 @@ BEGIN
      WHERE id = v_code;
     INSERT INTO public.audit_events (organization_id, actor_id, actor_role, event_type, resource_type, resource_id, metadata)
     VALUES (v_g.org_id, v_g.staff_id, v_g.staff_role, 'internal_exam.code_voided', 'internal_exam_code', v_code,
-      jsonb_build_object('reason', 'attempt_ended_technical', 'was_consumed', true, 'session_ended', true));
+      jsonb_build_object('reason', 'attempt_ended_technical', 'was_consumed', true, 'session_ended', true,
+        'sitting_id', v_a.sitting_id, 'student_id', v_a.student_id));
   END IF;
   INSERT INTO public.audit_events (organization_id, actor_id, actor_role, event_type, resource_type, resource_id, metadata)
   VALUES (v_g.org_id, v_g.staff_id, v_g.staff_role, 'internal_exam.attempt_ended', 'quiz_session', p_session_id,

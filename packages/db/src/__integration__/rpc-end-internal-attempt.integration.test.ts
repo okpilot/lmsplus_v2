@@ -582,7 +582,13 @@ describe('RPC: end_internal_attempt', () => {
     })
     const cv = await audits('internal_exam.code_voided', t.code)
     expect(cv).toHaveLength(1)
-    expect(cv[0]?.metadata).toEqual({ reason: TECH, was_consumed: true, session_ended: true })
+    expect(cv[0]?.metadata).toEqual({
+      reason: TECH,
+      was_consumed: true,
+      session_ended: true,
+      sitting_id: t.sitting,
+      student_id: t.studentId,
+    })
     const all = psql(
       `SELECT count(*) FROM public.audit_events WHERE metadata::text LIKE '%SECRETTEXT%';`,
     )
