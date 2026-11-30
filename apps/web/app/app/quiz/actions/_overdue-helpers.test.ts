@@ -167,3 +167,17 @@ describe('isExamOverdue', () => {
     expect(isExamOverdue(startedAt, 60)).toBe(true)
   })
 })
+
+describe('isExamOverdue — extra_seconds', () => {
+  it('is not overdue at limit + 31 s when 60 s extra was granted', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(60_000 + 31_000)
+    expect(isExamOverdue(new Date(0).toISOString(), 60, 60)).toBe(false)
+  })
+
+  it('is overdue at limit + 91 s when 60 s extra was granted', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(60_000 + 91_000)
+    expect(isExamOverdue(new Date(0).toISOString(), 60, 60)).toBe(true)
+  })
+})

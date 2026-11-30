@@ -162,6 +162,96 @@ describe('ExamCountdownTimer — className prop', () => {
   })
 })
 
+// ---- extraSeconds ---------------------------------------------------------
+
+describe('ExamCountdownTimer — extraSeconds', () => {
+  it('shows limit + extra minus elapsed', () => {
+    const startedAt = Date.now() - 100_000
+    render(
+      <ExamCountdownTimer
+        timeLimitSeconds={600}
+        extraSeconds={300}
+        startedAt={startedAt}
+        onExpired={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('13:20')).toBeInTheDocument()
+  })
+
+  it('floors elapsed time as today (100.5 s elapsed leaves 500 s)', () => {
+    const startedAt = Date.now() - 100_500
+    render(
+      <ExamCountdownTimer
+        timeLimitSeconds={600}
+        extraSeconds={0}
+        startedAt={startedAt}
+        onExpired={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('08:20')).toBeInTheDocument()
+  })
+
+  it('does not expire at 599.5 s elapsed and expires once limit + extra has elapsed', async () => {
+    const onExpired = vi.fn()
+    const startedAt = Date.now() - 599_500
+    render(
+      <ExamCountdownTimer timeLimitSeconds={600} startedAt={startedAt} onExpired={onExpired} />,
+    )
+    expect(onExpired).not.toHaveBeenCalled()
+    await advanceTimers(1000)
+    expect(onExpired).toHaveBeenCalledTimes(1)
+  })
+
+  it('applies a raised extraSeconds on the next tick and expires only at limit + extra', async () => {
+    const onExpired = vi.fn()
+    const startedAt = Date.now()
+    const el = (extra: number) => (
+      <ExamCountdownTimer
+        timeLimitSeconds={60}
+        extraSeconds={extra}
+        startedAt={startedAt}
+        onExpired={onExpired}
+      />
+    )
+    const { rerender } = render(el(0))
+    await advanceTimers(10_000)
+    expect(screen.getByText('00:50')).toBeInTheDocument()
+    rerender(el(300))
+    await advanceTimers(1000)
+    expect(screen.getByText('05:49')).toBeInTheDocument()
+    await advanceTimers(60_000)
+    expect(onExpired).not.toHaveBeenCalled()
+    await advanceTimers(240_000)
+    expect(onExpired).toHaveBeenCalledTimes(1)
+    await advanceTimers(30_000)
+    expect(onExpired).toHaveBeenCalledTimes(1)
+  })
+
+  it('resumes counting after an extension past expiry without a second onExpired', async () => {
+    const onExpired = vi.fn()
+    const startedAt = Date.now()
+    const el = (extra: number) => (
+      <ExamCountdownTimer
+        timeLimitSeconds={5}
+        extraSeconds={extra}
+        startedAt={startedAt}
+        onExpired={onExpired}
+      />
+    )
+    const { rerender } = render(el(0))
+    await advanceTimers(6000)
+    expect(onExpired).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('00:00')).toBeInTheDocument()
+    rerender(el(300))
+    await advanceTimers(1000)
+    expect(screen.getByText('04:53')).toBeInTheDocument()
+    await advanceTimers(1000)
+    expect(screen.getByText('04:52')).toBeInTheDocument()
+    await advanceTimers(400_000)
+    expect(onExpired).toHaveBeenCalledTimes(1)
+  })
+})
+
 // ---- Hydration ------------------------------------------------------------
 
 describe('ExamCountdownTimer — hydration', () => {

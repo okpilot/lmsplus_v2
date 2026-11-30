@@ -22,6 +22,7 @@ function row(over: Record<string, unknown> = {}): Row {
     config: { question_ids: [Q1, Q2] },
     started_at: '2026-10-01T10:00:00.000Z',
     time_limit_seconds: null,
+    extra_seconds: 0,
     subject_id: 's1',
     easa_subjects: { name: 'Air Law', short: 'ALW' },
     ...over,
@@ -207,5 +208,34 @@ describe('loadQuizSessionState', () => {
     setup({ row: row({ config: { question_ids: [Q1, Q2], pass_mark: 80 } }) })
 
     expect(await loadQuizSessionState(SESSION, USER)).toHaveProperty('passMark', undefined)
+  })
+})
+
+describe('loadQuizSessionState — extra_seconds', () => {
+  it('returns extraSeconds from the session row', async () => {
+    setup({ row: row({ time_limit_seconds: 600, extra_seconds: 300 }) })
+
+    expect(await loadQuizSessionState(SESSION, USER)).toMatchObject({
+      kind: 'open',
+      extraSeconds: 300,
+      timeLimitSeconds: 600,
+    })
+  })
+
+  it('selects extra_seconds', async () => {
+    const chain = setup({})
+
+    await loadQuizSessionState(SESSION, USER)
+
+    expect(chain.select).toHaveBeenCalledWith(expect.stringContaining('extra_seconds'))
+  })
+
+  it.each([
+    ['negative', -1],
+    ['non-integer', 1.5],
+  ])('fails the load for a %s extra_seconds', async (_n, extra) => {
+    setup({ row: row({ extra_seconds: extra }) })
+
+    await expect(loadQuizSessionState(SESSION, USER)).rejects.toThrow(/Failed to load/)
   })
 })

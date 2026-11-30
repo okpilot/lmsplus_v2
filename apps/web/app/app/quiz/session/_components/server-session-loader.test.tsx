@@ -154,6 +154,24 @@ describe('ServerSessionLoader', () => {
     })
   })
 
+  it('passes extraSeconds to the runner and keeps timeLimitSeconds as the base limit', () => {
+    render(
+      <ServerSessionLoader
+        userId="u1"
+        entry={{
+          ...ENTRY,
+          mode: 'internal_exam',
+          timeLimitSeconds: 600,
+          passMark: 75,
+          extraSeconds: 300,
+        }}
+        runner={RUNNER}
+      />,
+    )
+
+    expect(quizProps.current).toMatchObject({ timeLimitSeconds: 600, extraSeconds: 300 })
+  })
+
   it('passes the claim error to the runner save error', () => {
     mockBootstrap.mockReturnValue({ claimError: 'Another tab' })
 
