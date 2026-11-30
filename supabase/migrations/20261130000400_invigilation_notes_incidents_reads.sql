@@ -77,12 +77,16 @@ BEGIN
      OR char_length(v_text) NOT BETWEEN 1 AND 1000 THEN
     RAISE EXCEPTION 'invalid_input';
   END IF;
+  -- security.md §15 exception (h): writer reads its own target row; soft-deleted -> incident_not_found after author check
   SELECT i.sitting_id INTO v_sid FROM public.exam_sitting_incidents i
    WHERE i.id = p_incident_id AND i.organization_id = v_g.org_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
   PERFORM private.sitting_invigilator_check(v_g.org_id, v_sid, v_g.staff_id, v_g.staff_role);
   PERFORM private.lock_open_sitting(v_g.org_id, v_sid, v_g.staff_id, v_g.staff_role);
-  SELECT * INTO v_i FROM public.exam_sitting_incidents i WHERE i.id = p_incident_id FOR UPDATE;
+  -- security.md §15 exception (h): writer reads its own target row; soft-deleted -> incident_not_found after author check
+  SELECT * INTO v_i FROM public.exam_sitting_incidents i
+   WHERE i.id = p_incident_id AND i.organization_id = v_g.org_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
   IF v_g.staff_role <> 'admin' AND v_i.author_id <> v_g.staff_id THEN RAISE EXCEPTION 'not_author'; END IF;
   IF v_i.deleted_at IS NOT NULL THEN RAISE EXCEPTION 'incident_not_found'; END IF;
   IF v_text = v_i.incident_text AND p_category = v_i.category THEN RETURN; END IF;
@@ -111,12 +115,16 @@ DECLARE
 BEGIN
   SELECT * INTO v_g FROM private.sitting_staff_guard();
   IF p_incident_id IS NULL THEN RAISE EXCEPTION 'invalid_input'; END IF;
+  -- security.md §15 exception (h): writer reads its own target row; soft-deleted -> incident_not_found after author check
   SELECT i.sitting_id INTO v_sid FROM public.exam_sitting_incidents i
    WHERE i.id = p_incident_id AND i.organization_id = v_g.org_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
   PERFORM private.sitting_invigilator_check(v_g.org_id, v_sid, v_g.staff_id, v_g.staff_role);
   PERFORM private.lock_open_sitting(v_g.org_id, v_sid, v_g.staff_id, v_g.staff_role);
-  SELECT * INTO v_i FROM public.exam_sitting_incidents i WHERE i.id = p_incident_id FOR UPDATE;
+  -- security.md §15 exception (h): writer reads its own target row; soft-deleted -> incident_not_found after author check
+  SELECT * INTO v_i FROM public.exam_sitting_incidents i
+   WHERE i.id = p_incident_id AND i.organization_id = v_g.org_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
   IF v_g.staff_role <> 'admin' AND v_i.author_id <> v_g.staff_id THEN RAISE EXCEPTION 'not_author'; END IF;
   IF v_i.deleted_at IS NOT NULL THEN RAISE EXCEPTION 'incident_not_found'; END IF;
   UPDATE public.exam_sitting_incidents i

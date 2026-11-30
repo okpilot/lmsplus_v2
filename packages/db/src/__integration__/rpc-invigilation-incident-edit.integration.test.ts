@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
@@ -30,7 +31,42 @@ const must = <T = Record<string, unknown>[]>(r: Res, label: string): T => {
   expect(r.error, label).toBeNull()
   return r.data as T
 }
+const mustRows = <T extends Record<string, unknown> = Record<string, unknown>>(
+  r: Res,
+  label: string,
+): T[] => {
+  expect(r.error, label).toBeNull()
+  expect(Array.isArray(r.data), `${label}: rows`).toBe(true)
+  return r.data as T[]
+}
+const mustRow = <T extends Record<string, unknown> = Record<string, unknown>>(
+  r: Res,
+  label: string,
+): T => {
+  expect(r.error, label).toBeNull()
+  expect(
+    typeof r.data === 'object' && r.data !== null && !Array.isArray(r.data),
+    `${label}: row`,
+  ).toBe(true)
+  return r.data as T
+}
 const token = (r: Res) => r.error?.message
+
+function psql(sql: string): string {
+  const args = ['-U', 'postgres', '-d', 'postgres', '-tAq', '-v', 'ON_ERROR_STOP=1']
+  let r = spawnSync('psql', ['-h', 'localhost', '-p', '54322', ...args], {
+    input: sql,
+    encoding: 'utf8',
+    env: { ...process.env, PGPASSWORD: 'postgres' },
+  })
+  if (r.error) {
+    r = spawnSync('docker', ['exec', '-i', 'supabase_db_lmsplusv2', 'psql', ...args], {
+      input: sql,
+      encoding: 'utf8',
+    })
+  }
+  return (r.stdout ?? '').trim()
+}
 
 type SittingState = 'scheduled' | 'open' | 'closed' | 'cancelled'
 
@@ -156,7 +192,7 @@ async function buildWorld(tag: string) {
         row.deleted_at = new Date().toISOString()
         row.deleted_by = creator
       }
-      return must<{ id: string }>(
+      return mustRow<{ id: string }>(
         await admin.from('exam_sittings').insert(row).select('id').single(),
         'sitting',
       ).id
@@ -170,7 +206,7 @@ async function buildWorld(tag: string) {
           .single(),
         'candidate',
       )
-      return must<{ id: string }>(
+      return mustRow<{ id: string }>(
         await admin
           .from('exam_sitting_entries')
           .insert({
@@ -188,7 +224,7 @@ async function buildWorld(tag: string) {
       entryId: string,
       o: { consumedBy?: string; expired?: boolean } = {},
     ): Promise<string> {
-      const e = must<{ user_id: string }>(
+      const e = mustRow<{ user_id: string }>(
         await admin.from('exam_sitting_entries').select('user_id').eq('id', entryId).single(),
         'entry lookup',
       )
@@ -205,7 +241,7 @@ async function buildWorld(tag: string) {
         row.consumed_at = new Date().toISOString()
         row.consumed_session_id = o.consumedBy
       }
-      return must<{ id: string }>(
+      return mustRow<{ id: string }>(
         await admin.from('internal_exam_codes').insert(row).select('id').single(),
         'code',
       ).id
@@ -214,7 +250,7 @@ async function buildWorld(tag: string) {
       studentId: string,
       o: { ended?: boolean; passed?: boolean | null } = {},
     ): Promise<string> {
-      return must<{ id: string }>(
+      return mustRow<{ id: string }>(
         await admin
           .from('quiz_sessions')
           .insert({
@@ -245,9 +281,7 @@ async function buildWorld(tag: string) {
       )
     },
     async audits(type: string, resourceId: string) {
-      return must<
-        Array<{ actor_id: string; actor_role: string; metadata: Record<string, unknown> }>
-      >(
+      return mustRows<{ actor_id: string; actor_role: string; metadata: Record<string, unknown> }>(
         await admin
           .from('audit_events')
           .select('actor_id, actor_role, metadata')
@@ -258,16 +292,16 @@ async function buildWorld(tag: string) {
     },
     async auditCount(resourceId: string) {
       const r = await admin.from('audit_events').select('id').eq('resource_id', resourceId)
-      return must<unknown[]>(r, 'audit count').length
+      return mustRows(r, 'audit count').length
     },
     async sittingRow(id: string) {
-      return must<Record<string, unknown>>(
+      return mustRow<Record<string, unknown>>(
         await admin.from('exam_sittings').select('*').eq('id', id).single(),
         'row',
       )
     },
     async codeRow(id: string) {
-      return must<Record<string, unknown>>(
+      return mustRow<Record<string, unknown>>(
         await admin.from('internal_exam_codes').select('*').eq('id', id).single(),
         'code row',
       )
@@ -300,7 +334,7 @@ describe('RPC: incident edit and delete (#1778 3.14b)', () => {
   const sitting = (state: SittingState = 'open', inv = w.u.i1, day?: number) =>
     w.sitting({ invigilator: inv, state, day })
   const mkInc = async (sid: string, author = w.u.i1, text = 'seed incident', cat = 'other') =>
-    must<{ id: string }>(
+    mustRow<{ id: string }>(
       await admin
         .from(INC_T)
         .insert({
@@ -315,9 +349,9 @@ describe('RPC: incident edit and delete (#1778 3.14b)', () => {
       'inc',
     ).id
   const incById = async (id: string) =>
-    must<Row>(await admin.from(INC_T).select('*').eq('id', id).single(), 'inc')
+    mustRow<Row>(await admin.from(INC_T).select('*').eq('id', id).single(), 'inc')
   const count = async (sid: string) =>
-    must<Row[]>(await admin.from(INC_T).select('id').eq('sitting_id', sid), 'count').length
+    mustRows<Row>(await admin.from(INC_T).select('id').eq('sitting_id', sid), 'count').length
   const setInv = async (sid: string, inv: string) =>
     must(
       await admin.from('exam_sittings').update({ invigilator_id: inv }).eq('id', sid).select('id'),
@@ -342,7 +376,7 @@ describe('RPC: incident edit and delete (#1778 3.14b)', () => {
     })
     expect(after.edited_at).not.toBeNull()
     expect(await count(sid)).toBe(1)
-    const old = must<Row[]>(
+    const old = mustRows<Row>(
       await admin.from(INC_T).select('id').eq('incident_text', 'OLD-WORDING'),
       'old',
     )
@@ -532,7 +566,7 @@ describe('RPC: incident edit and delete (#1778 3.14b)', () => {
     expect(e[0]?.metadata).toMatchObject({ incident_id: id, category: 'technical' })
     expect(Object.keys(d[0]?.metadata ?? {})).toEqual(['incident_id'])
     expect(JSON.stringify([e, d])).not.toMatch(/SECRET/)
-    const typed = must<Row[]>(
+    const typed = mustRows<Row>(
       await admin
         .from('audit_events')
         .select('resource_type')
@@ -562,9 +596,17 @@ describe('RPC: incident edit and delete (#1778 3.14b)', () => {
     if (e.error) expect(token(e)).toBe('incident_not_found')
     const row = await incById(id)
     expect(row.deleted_at).not.toBeNull()
-    if (row.edited_at)
-      expect(new Date(row.edited_at as string).getTime()).toBeLessThanOrEqual(
-        new Date(row.deleted_at as string).getTime(),
+    expect(row.incident_text).toBe(e.error ? 'seed incident' : 'racing')
+  })
+
+  it('AC14b: incident writers lock their row org-scoped and refuse a missing row', () => {
+    for (const fn of ['edit_sitting_incident', 'delete_sitting_incident']) {
+      const src = psql(
+        `SELECT prosrc FROM pg_proc WHERE proname='${fn}' AND pronamespace='public'::regnamespace;`,
       )
+      expect(src, fn).toMatch(
+        /i\.id = p_incident_id AND i\.organization_id = v_g\.org_id FOR UPDATE;\s*IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'/,
+      )
+    }
   })
 })
