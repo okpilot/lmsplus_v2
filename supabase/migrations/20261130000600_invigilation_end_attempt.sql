@@ -2,13 +2,13 @@ ALTER TABLE public.quiz_sessions ADD COLUMN end_reason text, ADD COLUMN end_reas
 
 ALTER TABLE public.quiz_sessions
   ADD CONSTRAINT quiz_sessions_end_reason_chk
-  CHECK (end_reason IS NULL OR end_reason IN ('misconduct', 'technical')),
+  CHECK (end_reason IS NULL OR end_reason IN ('misconduct', 'technical')) NOT VALID,
   ADD CONSTRAINT quiz_sessions_end_reason_text_chk
   CHECK ((end_reason IS NULL) = (end_reason_text IS NULL)
          AND (end_reason_text IS NULL
-              OR (char_length(end_reason_text) BETWEEN 1 AND 500 AND end_reason_text = btrim(end_reason_text)))),
+              OR (char_length(end_reason_text) BETWEEN 1 AND 500 AND end_reason_text = btrim(end_reason_text)))) NOT VALID,
   ADD CONSTRAINT quiz_sessions_end_reason_voided_chk
-  CHECK (end_reason IS NULL OR voided_at IS NOT NULL);
+  CHECK (end_reason IS NULL OR voided_at IS NOT NULL) NOT VALID;
 
 COMMENT ON COLUMN public.quiz_sessions.end_reason IS 'misconduct | technical; set once by end_internal_attempt; no UPDATE grant.';
 COMMENT ON COLUMN public.quiz_sessions.end_reason_text IS 'Invigilator free text for end_reason; set once by end_internal_attempt; readable by the owning student.';
@@ -45,7 +45,7 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
   IF v_s.ended_at IS NOT NULL
      OR (p_reason = 'technical' AND v_s.time_limit_seconds IS NOT NULL
-         AND now() > private.session_deadline(v_s.started_at, v_s.time_limit_seconds, v_s.extra_seconds)) THEN
+         AND clock_timestamp() > private.session_deadline(v_s.started_at, v_s.time_limit_seconds, v_s.extra_seconds)) THEN
     RAISE EXCEPTION 'attempt_not_running';
   END IF;
   UPDATE public.quiz_sessions
