@@ -108,6 +108,15 @@ describe('exportMyData', () => {
       expect(mockCollectUserData).toHaveBeenCalledOnce()
       expect(mockCollectUserData).toHaveBeenCalledWith(expect.anything(), USER_ID)
     })
+
+    it('calls collectUserData with exactly two arguments: no staff-records opt-in (B14)', async () => {
+      mockAuthenticatedUser()
+      mockCollectUserData.mockResolvedValue(MOCK_EXPORT_PAYLOAD)
+
+      await exportMyData()
+
+      expect(mockCollectUserData.mock.calls[0]).toHaveLength(2)
+    })
   })
 
   describe('error handling', () => {

@@ -408,3 +408,73 @@ describe('attempt note schemas (A4)', () => {
     expect(parse(name, { ...body, extra: 1 }).success).toBe(false)
   })
 })
+
+describe('sitting incident schemas (B3)', () => {
+  const IID = uid(8)
+  const add = { sittingId: SID, category: 'disturbance', text: 'hello' }
+  const edit = { incidentId: IID, sittingId: SID, category: 'technical', text: 'hello' }
+  const del = { incidentId: IID, sittingId: SID }
+
+  it('INCIDENT_CATEGORIES equals the migration CHECK literals', () => {
+    const sql = readFileSync(
+      resolve(
+        __dirname,
+        '../../../supabase/migrations/20261130000300_invigilation_notes_incidents.sql',
+      ),
+      'utf8',
+    )
+    const m = /category\s+text NOT NULL CHECK \(category IN \(([^)]*)\)\)/.exec(sql)
+    expect(m).not.toBeNull()
+    const literals = [...(m?.[1] ?? '').matchAll(/'([^']+)'/g)].map((x) => x[1])
+    const exported = (schema as Record<string, unknown>).INCIDENT_CATEGORIES
+    expect(exported, 'INCIDENT_CATEGORIES exported from schema.ts').toBeDefined()
+    expect([...(exported as string[])]).toEqual(literals)
+  })
+
+  it.each([
+    ['SittingIncidentSchema', add],
+    ['EditSittingIncidentSchema', edit],
+  ])('%s accepts each category and trims the text', (name, body) => {
+    for (const category of ['disturbance', 'technical', 'suspected_misconduct', 'other']) {
+      expect(parse(name, { ...body, category }).success).toBe(true)
+    }
+    expect(parse(name, { ...body, text: '  hello  ' }).data?.text).toBe('hello')
+  })
+
+  it.each([
+    ['SittingIncidentSchema', add],
+    ['EditSittingIncidentSchema', edit],
+  ])('%s rejects a category outside the four, or none', (name, body) => {
+    expect(parse(name, { ...body, category: 'fire' }).success).toBe(false)
+    expect(parse(name, { ...body, category: '' }).success).toBe(false)
+    const { category: _c, ...rest } = body
+    expect(parse(name, rest).success).toBe(false)
+  })
+
+  it.each([
+    ['SittingIncidentSchema', add],
+    ['EditSittingIncidentSchema', edit],
+  ])('%s rejects empty, blank and 1001-char text, accepts 1000', (name, body) => {
+    expect(parse(name, { ...body, text: '' }).success).toBe(false)
+    expect(parse(name, { ...body, text: '   ' }).success).toBe(false)
+    expect(parse(name, { ...body, text: 'a'.repeat(1001) }).success).toBe(false)
+    expect(parse(name, { ...body, text: 'a'.repeat(1000) }).success).toBe(true)
+  })
+
+  it.each([
+    ['SittingIncidentSchema', add, ['sittingId']],
+    ['EditSittingIncidentSchema', edit, ['incidentId', 'sittingId']],
+    ['DeleteSittingIncidentSchema', del, ['incidentId', 'sittingId']],
+  ] as const)('%s rejects non-uuid ids', (name, body, keys) => {
+    expect(parse(name, body).success).toBe(true)
+    for (const k of keys) expect(parse(name, { ...body, [k]: 'nope' }).success).toBe(false)
+  })
+
+  it.each([
+    ['SittingIncidentSchema', add],
+    ['EditSittingIncidentSchema', edit],
+    ['DeleteSittingIncidentSchema', del],
+  ])('%s rejects extra keys', (name, body) => {
+    expect(parse(name, { ...body, extra: 1 }).success).toBe(false)
+  })
+})

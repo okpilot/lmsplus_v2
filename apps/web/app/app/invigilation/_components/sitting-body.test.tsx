@@ -22,6 +22,9 @@ vi.mock('./roster-table', () => ({
     return <p>roster-{p.totalCount}</p>
   },
 }))
+vi.mock('../actions/add-sitting-incident', () => ({ addSittingIncident: vi.fn() }))
+vi.mock('../actions/edit-sitting-incident', () => ({ editSittingIncident: vi.fn() }))
+vi.mock('../actions/delete-sitting-incident', () => ({ deleteSittingIncident: vi.fn() }))
 vi.mock('./sitting-actions', () => ({
   SittingActions: (p: { sittingId: string }) => <p>actions-{p.sittingId}</p>,
 }))
@@ -156,5 +159,96 @@ describe('SittingBody', () => {
       />,
     )
     expect(mockSittingId).toHaveBeenCalledWith('s1')
+  })
+})
+
+describe('SittingBody incident log (B11)', () => {
+  const incident = (id: string, text: string) => ({
+    id,
+    category: 'disturbance' as const,
+    text,
+    authorId: 'u-1',
+    authorName: 'Ann Instructor',
+    createdAt: '2026-11-20T09:41:07Z',
+    editedAt: null,
+    editedByName: null,
+  })
+  const incidents = {
+    rows: [incident('i-1', 'Noise in corridor'), incident('i-2', 'Fire alarm test')],
+    totalCount: 2,
+  }
+
+  it('renders the incident log from view.incidents', () => {
+    render(
+      <SittingBody
+        view={{
+          degraded: false,
+          sitting: detail('open'),
+          roster,
+          poll: false,
+          viewer: VIEWER,
+          incidents,
+        }}
+      />,
+    )
+    expect(screen.getByText('Incident log (2)')).toBeInTheDocument()
+    expect(screen.getByText('Noise in corridor')).toBeInTheDocument()
+    expect(screen.getByText('Fire alarm test')).toBeInTheDocument()
+  })
+
+  it('shows the load-failure text when incidents is null', () => {
+    render(
+      <SittingBody
+        view={{
+          degraded: false,
+          sitting: detail('open'),
+          roster,
+          poll: false,
+          viewer: VIEWER,
+          incidents: null,
+        }}
+      />,
+    )
+    expect(screen.getByText('Incident log could not be loaded.')).toBeInTheDocument()
+    expect(screen.getByText('roster-7')).toBeInTheDocument()
+  })
+
+  it('shows Log incident for an open sitting and none when degraded', () => {
+    const { unmount } = render(
+      <SittingBody
+        view={{
+          degraded: false,
+          sitting: detail('open'),
+          roster,
+          poll: false,
+          viewer: VIEWER,
+          incidents,
+        }}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Log incident' })).toBeInTheDocument()
+    unmount()
+    render(
+      <SittingBody
+        view={{
+          degraded: true,
+          sitting: detail('open'),
+          roster: null,
+          poll: true,
+          viewer: VIEWER,
+          incidents,
+        }}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Log incident' })).not.toBeInTheDocument()
+  })
+
+  it('renders no incident log when there is no sitting', () => {
+    render(
+      <SittingBody
+        view={{ degraded: true, sitting: null, roster: null, poll: true, viewer: VIEWER }}
+      />,
+    )
+    expect(screen.queryByText(/Incident log/)).not.toBeInTheDocument()
   })
 })

@@ -9,6 +9,7 @@ export type NoteResult = { success: true } | { success: false; error: string }
 export const RELOAD = 'Reload the page.'
 export const NOT_AUTHOR = 'Only the author or an administrator can change this.'
 export const NOTE_GONE = `This note no longer exists. ${RELOAD}`
+export const INCIDENT_GONE = `This incident no longer exists. ${RELOAD}`
 export const RECORD_GONE = `This record is no longer in your sitting. ${RELOAD}`
 export const ATTEMPT_GONE = `This attempt is no longer in your sitting. ${RELOAD}`
 

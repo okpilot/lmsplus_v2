@@ -536,6 +536,8 @@ CREATE INDEX idx_exam_sitting_entries_org_subject ON exam_sitting_entries(organi
 
 Invigilator note on an attempt (mig `20261130000300`, #1778). Editable in place by the author or an org admin: an edit overwrites `note` (old wording not kept) and sets `edited_at`/`edited_by`; delete sets `deleted_at`/`deleted_by`. INSERT/UPDATE only through `add_attempt_note`, `edit_attempt_note`, `delete_attempt_note`; ENABLE + FORCE RLS, no policy, no `authenticated`/`anon`/PUBLIC privilege. Soft-deleted rows kept (ORA.ATO.120); live view = `deleted_at IS NULL`. Never shown to the student.
 
+Admin export only (`exportStudentData`, org-scoped, soft-deleted rows included): key `exam_attempt_notes` (rows about the subject: `id, session_id, author_id, note, created_at, edited_at, deleted_at`), key `exam_attempt_notes_authored` (rows the subject wrote: `id, session_id, created_at, edited_at, deleted_at`, no text, no `student_id`; Art. 15(4)). Student self-export: none (Decision 283).
+
 ```sql
 CREATE TABLE exam_attempt_notes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -555,6 +557,8 @@ CREATE INDEX idx_exam_attempt_notes_student ON exam_attempt_notes(student_id);
 ### exam_sitting_incidents
 
 Sitting incident log (mig `20261130000300`, #1778). RLS and retention as `exam_attempt_notes`. Editable in place by the author or an org admin: an edit overwrites `category` and `incident_text` (old wording not kept) and sets `edited_at`/`edited_by`; delete sets `deleted_at`/`deleted_by`. Writers: `add_sitting_incident` (mig `20261130000300`), `edit_sitting_incident`, `delete_sitting_incident` (mig `20261130000400`); reader: `list_sitting_incidents`. `category` in `disturbance`, `technical`, `suspected_misconduct`, `other`.
+
+Admin export only: key `exam_sitting_incidents` for the author (`id, sitting_id, category, created_at, edited_at, deleted_at`, no `incident_text`; Art. 15(4)), soft-deleted rows included. Not in any self-export.
 
 ```sql
 CREATE TABLE exam_sitting_incidents (

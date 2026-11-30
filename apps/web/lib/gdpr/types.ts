@@ -128,6 +128,33 @@ export type GdprExportPayload = {
     id_checked_at: string | null
     admitted_at: string | null
   }>
+  /** Admin export only: staff notes about the subject (current text; soft-deleted rows included). */
+  exam_attempt_notes?: Array<{
+    id: string
+    session_id: string
+    author_id: string
+    note: string
+    created_at: string
+    edited_at: string | null
+    deleted_at: string | null
+  }>
+  /** Admin export only: notes the subject wrote as staff; metadata only (Art. 15(4)). */
+  exam_attempt_notes_authored?: Array<{
+    id: string
+    session_id: string
+    created_at: string
+    edited_at: string | null
+    deleted_at: string | null
+  }>
+  /** Admin export only: incidents the subject logged as staff; metadata only (Art. 15(4)). */
+  exam_sitting_incidents?: Array<{
+    id: string
+    sitting_id: string
+    category: string
+    created_at: string
+    edited_at: string | null
+    deleted_at: string | null
+  }>
   audit_events: Array<{
     event_type: string
     resource_type: string

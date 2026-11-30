@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { SittingView } from '../[sittingId]/load-sitting-view'
 
+vi.mock('../actions/add-sitting-incident', () => ({ addSittingIncident: vi.fn() }))
 vi.mock('./sitting-actions', () => ({
   SittingActions: (p: { sittingId: string }) => <p>actions-{p.sittingId}</p>,
 }))
@@ -54,5 +55,42 @@ describe('SittingPageHeader', () => {
     render(<SittingPageHeader view={{ degraded: true, sitting: null, roster: null, poll: true }} />)
     expect(screen.getByText('Sitting')).toBeInTheDocument()
     expect(screen.queryByText(/actions-/)).not.toBeInTheDocument()
+  })
+})
+
+describe('SittingPageHeader Log incident (B9)', () => {
+  const view = (status: Detail['status']) =>
+    ({ degraded: false, sitting: detail(status), roster, poll: false, viewer: null }) as const
+
+  it.each(['open', 'closed'] as const)('shows Log incident for a %s sitting', (status) => {
+    render(<SittingPageHeader view={view(status)} />)
+    expect(screen.getByRole('button', { name: 'Log incident' })).toBeInTheDocument()
+  })
+
+  it('hides Log incident for a scheduled sitting', () => {
+    render(<SittingPageHeader view={view('scheduled')} />)
+    expect(screen.queryByRole('button', { name: 'Log incident' })).not.toBeInTheDocument()
+  })
+
+  it('hides Log incident when degraded, even with a loaded open sitting', () => {
+    render(
+      <SittingPageHeader
+        view={{ degraded: true, sitting: detail('open'), roster: null, poll: true, viewer: null }}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Log incident' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the Start/Close actions beside Log incident on an open sitting', () => {
+    render(<SittingPageHeader view={view('open')} />)
+    expect(screen.getByText('actions-s1')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Log incident' })).toBeInTheDocument()
+  })
+
+  it('puts Log incident left of the sitting actions', () => {
+    render(<SittingPageHeader view={view('open')} />)
+    const log = screen.getByRole('button', { name: 'Log incident' })
+    const actions = screen.getByText('actions-s1')
+    expect(log.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })

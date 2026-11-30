@@ -1,6 +1,11 @@
 import type { Database } from '@repo/db/types'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
+  fetchAttemptNotesAbout,
+  fetchAttemptNotesAuthored,
+  fetchIncidentsAuthored,
+} from './collect-staff-records-query'
+import {
   fetchCourseEnrolments,
   fetchExamSittingCandidacies,
   fetchExamSittingEntries,
@@ -114,13 +119,37 @@ function keepCompleteFlags(
   return kept
 }
 
+type StaffSections = Awaited<ReturnType<typeof fetchStaffSections>>
+
+async function fetchStaffSections(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  organizationId: string,
+) {
+  const [about, authored, incidents] = await Promise.all([
+    fetchAttemptNotesAbout(supabase, userId, organizationId),
+    fetchAttemptNotesAuthored(supabase, userId, organizationId),
+    fetchIncidentsAuthored(supabase, userId, organizationId),
+  ])
+  return { about, authored, incidents }
+}
+
+function staffPayload(staff: StaffSections | null) {
+  if (!staff) return {}
+  return {
+    exam_attempt_notes: staff.about.data,
+    exam_attempt_notes_authored: staff.authored.data,
+    exam_sitting_incidents: staff.incidents.data,
+  }
+}
+
 type Primary = Awaited<ReturnType<typeof fetchPrimarySections>>
 type Scoped = Awaited<ReturnType<typeof fetchSessionScopedSections>>
 
 // A failed read returns an EMPTY section (fetchAllRows discards partial pages on error); the
 // export still returns rather than hard-failing so a transient outage never denies the data
 // subject access. Each failure is logged AND recorded in `warnings` (#668).
-function buildWarnings(r: Primary, scoped: Scoped): GdprExportWarning[] {
+function buildWarnings(r: Primary, scoped: Scoped, staff: StaffSections | null) {
   const warnings = collectSectionWarnings([
     ['quiz_sessions', r.sessions],
     ['student_responses', r.responses],
@@ -145,17 +174,27 @@ function buildWarnings(r: Primary, scoped: Scoped): GdprExportWarning[] {
     console.error('[collectUserData] quiz_progress query failed:', r.progress.error.message)
     warnings.push({ section: 'quiz_progress', message: SECTION_FAILED_MESSAGE })
   }
+  if (staff) {
+    warnings.push(
+      ...collectSectionWarnings([
+        ['exam_attempt_notes', staff.about],
+        ['exam_attempt_notes_authored', staff.authored],
+        ['exam_sitting_incidents', staff.incidents],
+      ]),
+    )
+  }
   return warnings
 }
 
+type Sections = { r: Primary; scoped: Scoped; staff: StaffSections | null }
+
 function buildPayload(
-  r: Primary,
-  scoped: Scoped,
+  { r, scoped, staff }: Sections,
   user: GdprExportPayload['user'],
 ): GdprExportPayload {
   return {
     exported_at: new Date().toISOString(),
-    warnings: buildWarnings(r, scoped),
+    warnings: buildWarnings(r, scoped, staff),
     user,
     quiz_sessions: r.sessions.data,
     quiz_answers: scoped.answers.data,
@@ -173,22 +212,28 @@ function buildPayload(
       ...e,
       ip_address: typeof e.ip_address === 'string' ? e.ip_address : null,
     })),
+    ...staffPayload(staff),
   }
 }
 
 /**
  * Collects all data associated with a user for GDPR export.
- * Works with both user-scoped (RLS) and admin (service-role) clients.
+ * Works with both user-scoped (RLS) and admin (service-role) clients. `staffRecords` (admin
+ * client only) adds the staff note and incident sections; without it they are never read.
  */
 export async function collectUserData(
   supabase: SupabaseClient<Database>,
   userId: string,
+  options?: { staffRecords?: { organizationId: string } },
 ): Promise<GdprExportPayload> {
+  const org = options?.staffRecords?.organizationId
+  const staffPromise = org ? fetchStaffSections(supabase, userId, org) : null
   const r = await fetchPrimarySections(supabase, userId)
   if (r.user.error || !r.user.data) throw new Error('User not found')
 
   // The sessions-read error guard also protects .map() if a future refactor returns data: null.
   const sessionIds = r.sessions.error ? [] : r.sessions.data.map((s) => s.id)
   const scoped = await fetchSessionScopedSections(supabase, sessionIds)
-  return buildPayload(r, scoped, r.user.data)
+  const staff = staffPromise ? await staffPromise : null
+  return buildPayload({ r, scoped, staff }, r.user.data)
 }

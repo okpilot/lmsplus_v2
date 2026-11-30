@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { canAddNote, canModifyRecord, editedCaption, isStale, notesSuffix } from './notes'
+import {
+  canAddNote,
+  canLogIncident,
+  canModifyRecord,
+  editedCaption,
+  isStale,
+  notesSuffix,
+} from './notes'
 
 describe('canAddNote (A1)', () => {
   it.each(['open', 'closed'] as const)('is true with a session on a %s sitting', (s) => {
@@ -66,5 +73,15 @@ describe('editedCaption (A19)', () => {
     expect(editedCaption('2026-11-20T09:41:07Z', 'Ann Editor')).toBe(
       'Edited 09:41:07 UTC by Ann Editor',
     )
+  })
+})
+
+describe('canLogIncident (B1)', () => {
+  it.each(['open', 'closed'] as const)('is true on a %s sitting', (s) => {
+    expect(canLogIncident(s)).toBe(true)
+  })
+
+  it.each(['scheduled', 'cancelled'] as const)('is false on a %s sitting', (s) => {
+    expect(canLogIncident(s)).toBe(false)
   })
 })
