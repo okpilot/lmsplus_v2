@@ -76,7 +76,7 @@ The primary competitive baseline is Aviationexam. LMS Plus differentiates by off
 
 ## Product Principles
 
-1. **Compliance-first**: Every design decision considers CAA audit requirements. Training records are immutable. Soft-delete preserves full history. GDPR consent is versioned and auditable. The system must be defensible under regulatory inspection without manual record reconstruction.
+1. **Compliance-first**: Every design decision considers CAA audit requirements. `student_responses`, `quiz_session_answers`, `audit_events` and `user_consents` are immutable. Soft-delete preserves full history. GDPR consent is versioned and auditable. The system must be defensible under regulatory inspection without manual record reconstruction.
 
 2. **Server-side security, never trust the client**: Correct answers are stripped server-side via the `get_quiz_questions()` RPC — they never reach the browser. All mutations go through Server Actions with Zod validation. RLS policies enforce tenant isolation at the database level. The UI is a presentation layer, not a security boundary.
 

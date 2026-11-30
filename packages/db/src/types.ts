@@ -316,6 +316,91 @@ export type Database = {
           },
         ]
       }
+      exam_attempt_notes: {
+        Row: {
+          author_id: string
+          created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
+          edited_at: string | null
+          edited_by: string | null
+          id: string
+          note: string
+          organization_id: string
+          session_id: string
+          student_id: string
+        }
+        Insert: {
+          author_id: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          edited_at?: string | null
+          edited_by?: string | null
+          id?: string
+          note: string
+          organization_id: string
+          session_id: string
+          student_id: string
+        }
+        Update: {
+          author_id?: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          edited_at?: string | null
+          edited_by?: string | null
+          id?: string
+          note?: string
+          organization_id?: string
+          session_id?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'exam_attempt_notes_author_id_fkey'
+            columns: ['author_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_attempt_notes_deleted_by_fkey'
+            columns: ['deleted_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_attempt_notes_edited_by_fkey'
+            columns: ['edited_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_attempt_notes_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_attempt_notes_session_id_fkey'
+            columns: ['session_id']
+            isOneToOne: false
+            referencedRelation: 'quiz_sessions'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_attempt_notes_student_id_fkey'
+            columns: ['student_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       exam_config_distributions: {
         Row: {
           exam_config_id: string
@@ -570,6 +655,84 @@ export type Database = {
             isOneToOne: false
             referencedRelation: 'users'
             referencedColumns: ['id']
+          },
+        ]
+      }
+      exam_sitting_incidents: {
+        Row: {
+          author_id: string
+          category: string
+          created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
+          edited_at: string | null
+          edited_by: string | null
+          id: string
+          incident_text: string
+          organization_id: string
+          sitting_id: string
+        }
+        Insert: {
+          author_id: string
+          category: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          edited_at?: string | null
+          edited_by?: string | null
+          id?: string
+          incident_text: string
+          organization_id: string
+          sitting_id: string
+        }
+        Update: {
+          author_id?: string
+          category?: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          edited_at?: string | null
+          edited_by?: string | null
+          id?: string
+          incident_text?: string
+          organization_id?: string
+          sitting_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'exam_sitting_incidents_author_id_fkey'
+            columns: ['author_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_sitting_incidents_deleted_by_fkey'
+            columns: ['deleted_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_sitting_incidents_edited_by_fkey'
+            columns: ['edited_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_sitting_incidents_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_sitting_incidents_sitting_id_organization_id_fkey'
+            columns: ['sitting_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'exam_sittings'
+            referencedColumns: ['id', 'organization_id']
           },
         ]
       }
@@ -1962,6 +2125,10 @@ export type Database = {
           p3: number
         }[]
       }
+      add_attempt_note: {
+        Args: { p_session_id: string; p_text: string }
+        Returns: undefined
+      }
       add_exam_sitting_candidates: {
         Args: {
           p_group_ids?: string[]
@@ -1991,6 +2158,10 @@ export type Database = {
           skipped_not_enrolled: number
           skipped_passed: number
         }[]
+      }
+      add_sitting_incident: {
+        Args: { p_category: string; p_sitting_id: string; p_text: string }
+        Returns: undefined
       }
       add_student_group_members: {
         Args: { p_group_id: string; p_user_ids: string[] }
@@ -2070,12 +2241,17 @@ export type Database = {
         Args: { p_description?: string; p_name: string }
         Returns: string
       }
+      delete_attempt_note: { Args: { p_note_id: string }; Returns: undefined }
       delete_student_group: { Args: { p_group_id: string }; Returns: undefined }
       dialog_fill_blanks_delimiter_free: {
         Args: { p_blanks: Json }
         Returns: boolean
       }
       discard_saved_quiz: { Args: { p_session_id: string }; Returns: undefined }
+      edit_attempt_note: {
+        Args: { p_note_id: string; p_text: string }
+        Returns: undefined
+      }
       finish_quiz_session: {
         Args: { p_device_id: string; p_session_id: string }
         Returns: Json

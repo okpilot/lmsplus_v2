@@ -50,6 +50,10 @@ describe('exam sitting function privileges', () => {
     'get_invigilation_sitting',
     'list_invigilation_roster',
     'admit_sitting_entry',
+    'add_attempt_note',
+    'add_sitting_incident',
+    'edit_attempt_note',
+    'delete_attempt_note',
   ]
   const PRIVATE_FNS = [
     'sitting_day_end',
@@ -74,6 +78,8 @@ describe('exam sitting function privileges', () => {
     'sitting_staff_guard',
     'sitting_invigilator_check',
     'sitting_live_counts',
+    'invigilated_attempt',
+    'lock_open_sitting',
   ]
   const list = (names: string[]) => names.map((n) => `'${n}'`).join(',')
 
@@ -157,8 +163,18 @@ describe('exam sitting function privileges', () => {
     'get_invigilation_sitting',
     'list_invigilation_roster',
     'admit_sitting_entry',
+    'add_attempt_note',
+    'add_sitting_incident',
+    'edit_attempt_note',
+    'delete_attempt_note',
   ]
-  const STAFF_PRIVATE = ['sitting_staff_guard', 'sitting_invigilator_check', 'sitting_live_counts']
+  const STAFF_PRIVATE = [
+    'sitting_staff_guard',
+    'sitting_invigilator_check',
+    'sitting_live_counts',
+    'invigilated_attempt',
+    'lock_open_sitting',
+  ]
 
   it('invigilation staff RPCs are not executable by PUBLIC and have exactly one overload each', () => {
     const { out, err } = psql(

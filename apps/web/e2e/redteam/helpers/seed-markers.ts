@@ -188,3 +188,5 @@ export const E2E_REDTEAM_NL_CROSSORG_PASSWORD = 'redteam-nl-crossorg-owner-2026!
 export const E2E_REDTEAM_ATT_GROUP_PREFIX = 'RTATT-'
 // extra_seconds forgery spec (Vector OR, #1778): written into fixture quiz_sessions as `config.e2e_marker`.
 export const E2E_REDTEAM_XS_MARKER = '[E2E_REDTEAM_XS]'
+// Notes + incidents writer scope spec (Vectors OT, OU, OV, #1778): prefix of note and incident text.
+export const E2E_REDTEAM_NOTE_MARKER = '[E2E_REDTEAM_NOTE]'
