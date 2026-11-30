@@ -23,8 +23,8 @@ export function canAdmit(
   return sittingStatus === 'open' && row.admittedAt === null && ADMITTABLE_STATUSES.has(row.status)
 }
 
-export function admitColumn(admit: AdmitContext | null): boolean {
-  return admit !== null && admit.status === 'open'
+export function actionsColumn(admit: AdmitContext | null): boolean {
+  return admit !== null && (admit.status === 'open' || admit.status === 'closed')
 }
 
 export function admitLabel(mode: SittingMode): string {

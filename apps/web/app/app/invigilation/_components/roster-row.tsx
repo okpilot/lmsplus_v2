@@ -1,0 +1,249 @@
+'use client'
+
+import { ChevronRight } from 'lucide-react'
+import { Fragment, useState } from 'react'
+import { ENTRY_STATUS_LABEL } from '@/app/app/admin/internal-exams/sittings/_utils/entry-text'
+import { StatusText } from '@/components/kit/status-text'
+import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field-error'
+import { TableCell, TableRow } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
+import { ExamCountdownTimer } from '../../quiz/_components/exam-countdown-timer'
+import type { AdmitErrorHandler } from '../_hooks/use-admit-error'
+import { useAttemptNotes } from '../_hooks/use-attempt-notes'
+import { type AdmitContext, actionsColumn, admittedText, canAdmit } from '../_utils/admit'
+import { canAddNote, notesSuffix } from '../_utils/notes'
+import { answeredText, lastActivityText, resultText } from '../_utils/roster-cells'
+import type { Viewer } from '../[sittingId]/load-sitting-view'
+import type { RosterRow } from '../queries'
+import { AdmitButton } from './admit-button'
+import { AttemptNotes } from './attempt-notes'
+import { RowActions } from './row-actions'
+
+const NO_OP = () => {}
+
+type Notes = ReturnType<typeof useAttemptNotes>
+
+function TimeLeft({ row }: Readonly<{ row: RosterRow }>) {
+  if (row.status !== 'running' || row.startedAtMs === null || row.timeLimitSeconds === null) {
+    return <>—</>
+  }
+  return (
+    <ExamCountdownTimer
+      key={`${row.sessionId}-${row.timeLimitSeconds}`}
+      timeLimitSeconds={row.timeLimitSeconds}
+      startedAt={row.startedAtMs}
+      onExpired={NO_OP}
+    />
+  )
+}
+
+function Result({ row }: Readonly<{ row: RosterRow }>) {
+  const t = resultText(row)
+  if (!t) return <>—</>
+  return (
+    <span className="inline-flex items-center gap-2">
+      <StatusText label={t.label} tone={t.tone} />
+      <span className="tabular-nums">{t.score}</span>
+    </span>
+  )
+}
+
+type DetailProps = {
+  row: RosterRow
+  admit: AdmitContext | null
+  viewer: Viewer | null
+  sittingId: string
+  notes: Notes
+}
+
+function RosterRowDetail({ row, admit, viewer, sittingId, notes }: Readonly<DetailProps>) {
+  return (
+    <TableRow>
+      <TableCell />
+      <TableCell
+        colSpan={actionsColumn(admit) ? 6 : 5}
+        className="space-y-1 whitespace-normal text-caption text-muted-foreground"
+      >
+        <p>Last activity (UTC): {lastActivityText(row)}</p>
+        {row.admittedAt !== null && <p>Admitted (UTC): {admittedText(row)}</p>}
+        <p className="lg:hidden">Answered: {answeredText(row)}</p>
+        <div className="lg:hidden">
+          Result: <Result row={row} />
+        </div>
+        <AttemptNotes
+          row={row}
+          sittingId={sittingId}
+          status={admit?.status ?? null}
+          viewer={admit ? viewer : null}
+          state={notes.state}
+          reloading={notes.reloading}
+          load={notes.load}
+          reload={notes.reload}
+        />
+      </TableCell>
+    </TableRow>
+  )
+}
+
+function RowToggle({
+  name,
+  open,
+  onToggle,
+}: Readonly<{ name: string; open: boolean; onToggle: () => void }>) {
+  return (
+    <Button
+      type="button"
+      aria-expanded={open}
+      aria-label={`${open ? 'Hide' : 'Show'} details for ${name}`}
+      onClick={onToggle}
+      variant="ghost"
+      size="icon-sm"
+    >
+      <ChevronRight
+        className={cn('size-icon-sm transition-transform', open && 'rotate-90')}
+        aria-hidden
+      />
+    </Button>
+  )
+}
+
+function StatusCell({ row }: Readonly<{ row: RosterRow }>) {
+  return (
+    <TableCell>
+      <StatusText label={ENTRY_STATUS_LABEL[row.status]} />
+      {row.admittedAt !== null && (
+        <span className="block text-caption text-muted-foreground">Admitted</span>
+      )}
+    </TableCell>
+  )
+}
+
+type ActionsCellProps = {
+  row: RosterRow
+  admit: AdmitContext
+  sittingId: string
+  onError: AdmitErrorHandler
+  error: string | null
+  onAdded: () => void
+}
+
+function ActionButtons({ row, admit, sittingId, onError, onAdded }: Readonly<ActionsCellProps>) {
+  return (
+    <div className="flex items-center justify-end gap-2">
+      {canAdmit(row, admit.status) && (
+        <AdmitButton
+          entryId={row.entryId}
+          name={row.name}
+          subjectShort={row.subjectShort}
+          mode={admit.mode}
+          onError={(message) => onError(row.entryId, message)}
+        />
+      )}
+      {row.sessionId !== null && canAddNote(row, admit.status) && (
+        <RowActions
+          key={row.sessionId}
+          row={{ ...row, sessionId: row.sessionId }}
+          sittingId={sittingId}
+          onAdded={onAdded}
+        />
+      )}
+    </div>
+  )
+}
+
+function ActionsCell(props: Readonly<ActionsCellProps>) {
+  return (
+    <TableCell className="w-1/4 whitespace-normal text-right">
+      <ActionButtons {...props} />
+      <FieldError role="alert" className="justify-end break-words text-left">
+        {props.error}
+      </FieldError>
+    </TableCell>
+  )
+}
+
+type SummaryProps = {
+  row: RosterRow
+  open: boolean
+  onToggle: () => void
+  admit: AdmitContext | null
+  sittingId: string
+  onError: AdmitErrorHandler
+  error: string | null
+  onAdded: () => void
+}
+
+function RosterRowSummary({ row, open, onToggle, admit, ...cell }: Readonly<SummaryProps>) {
+  return (
+    <TableRow>
+      <TableCell className="w-10">
+        <RowToggle name={row.name} open={open} onToggle={onToggle} />
+      </TableCell>
+      <TableCell className="max-lg:whitespace-normal">
+        <span className="font-medium">{row.name}</span>
+        <span className="ml-2 text-caption text-muted-foreground">
+          {row.subjectShort}
+          {notesSuffix(row.noteCount)}
+        </span>
+      </TableCell>
+      <StatusCell row={row} />
+      <TableCell className="max-lg:hidden tabular-nums">{answeredText(row)}</TableCell>
+      <TableCell className="tabular-nums">
+        <TimeLeft row={row} />
+      </TableCell>
+      <TableCell className="max-lg:hidden">
+        <Result row={row} />
+      </TableCell>
+      {admit !== null && actionsColumn(admit) && <ActionsCell row={row} admit={admit} {...cell} />}
+    </TableRow>
+  )
+}
+
+type ViewProps = {
+  row: RosterRow
+  admit: AdmitContext | null
+  viewer: Viewer | null
+  sittingId: string
+  onError: AdmitErrorHandler
+  error: string | null
+}
+
+function useRowToggle(row: RosterRow) {
+  const [open, setOpen] = useState(false)
+  const notes = useAttemptNotes(row.sessionId ?? '')
+  const toggle = () => {
+    if (open) notes.reset()
+    else if (row.sessionId !== null && row.noteCount > 0) void notes.load()
+    setOpen(!open)
+  }
+  return { open, notes, toggle }
+}
+
+export function RosterRowView(props: Readonly<ViewProps>) {
+  const { row, admit, viewer, sittingId, onError, error } = props
+  const { open, notes, toggle } = useRowToggle(row)
+  return (
+    <Fragment>
+      <RosterRowSummary
+        row={row}
+        open={open}
+        onToggle={toggle}
+        admit={admit}
+        sittingId={sittingId}
+        onError={onError}
+        error={error}
+        onAdded={open ? notes.reload : notes.reset}
+      />
+      {open ? (
+        <RosterRowDetail
+          row={row}
+          admit={admit}
+          viewer={viewer}
+          sittingId={sittingId}
+          notes={notes}
+        />
+      ) : null}
+    </Fragment>
+  )
+}

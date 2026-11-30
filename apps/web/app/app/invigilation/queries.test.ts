@@ -383,6 +383,24 @@ describe('getRoster', () => {
     expect(mockNotFound).not.toHaveBeenCalled()
   })
 
+  it('maps note_count to noteCount, 0 when absent, and exposes no note text (A9)', async () => {
+    const { note_count: _n, ...without } = { ...ROSTER_ROW, note_count: 0 }
+    mockRpc.mockResolvedValue({
+      data: [
+        { ...ROSTER_ROW, note_count: 3, note: 'secret note', text: 'secret', notes: ['secret'] },
+        { ...without, entry_id: 'e-2' },
+      ],
+      error: null,
+    })
+    const r = await getRoster(SID)
+    expect(r.rows[0]?.noteCount).toBe(3)
+    expect(r.rows[1]?.noteCount).toBe(0)
+    for (const row of r.rows) {
+      for (const k of ['note', 'text', 'notes']) expect(row).not.toHaveProperty(k)
+      expect(JSON.stringify(row)).not.toContain('secret')
+    }
+  })
+
   it('maps admitted_at to admittedAt, null when absent, and no id_checked_at', async () => {
     const { admitted_at: _a, ...without } = ROSTER_ROW
     mockRpc.mockResolvedValue({

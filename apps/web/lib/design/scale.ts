@@ -112,6 +112,7 @@ export const SIZES = {
   'scroll-sm': '12rem',
   'scroll-md': '16rem',
   'field-min': '4rem',
+  'field-note': '6rem',
   'slider-v': '10rem',
   'heatmap-cell': '1.875rem',
   'heatmap-cell-md': '2.375rem',

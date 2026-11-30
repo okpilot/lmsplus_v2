@@ -37,6 +37,7 @@ function row(over: Partial<RosterRow> = {}): RosterRow {
     score: null,
     passed: null,
     admittedAt: null,
+    noteCount: 0,
     ...over,
   }
 }
@@ -244,15 +245,13 @@ describe('RosterTable admit', () => {
     expect(admitBtn()).toBeInTheDocument()
   })
 
-  it('gives the actions column a width only when the sitting is open', () => {
+  it('gives the actions column a width only when it exists (open or closed)', () => {
     const { container, rerender } = renderTable([row()], 1, OPEN)
     const widthCells = () => container.querySelectorAll('th.w-1\\/4, td.w-1\\/4')
     expect(widthCells()).toHaveLength(2)
-    for (const admit of [
-      { ...OPEN, status: 'closed' as const },
-      { ...OPEN, status: 'scheduled' as const },
-      null,
-    ]) {
+    rerender(<RosterTable rows={[row()]} totalCount={1} admit={{ ...OPEN, status: 'closed' }} />)
+    expect(widthCells()).toHaveLength(2)
+    for (const admit of [{ ...OPEN, status: 'scheduled' as const }, null]) {
       rerender(<RosterTable rows={[row()]} totalCount={1} admit={admit} />)
       expect(widthCells()).toHaveLength(0)
     }
@@ -295,21 +294,20 @@ describe('RosterTable admit', () => {
     expect(admitBtn()).not.toBeInTheDocument()
   })
 
-  it.each([
-    { ...OPEN, status: 'closed' as const },
-    { ...OPEN, status: 'scheduled' as const },
-    null,
-  ])('has no Actions header and 6 cells per row when admit is %j', (admit) => {
-    renderTable([row()], 1, admit)
-    expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument()
-    expect(document.querySelectorAll('thead th')).toHaveLength(6)
-    expect(document.querySelectorAll('tbody tr:first-child td')).toHaveLength(6)
-    fireEvent.click(within(rowOf('Bea Candidate')).getByRole('button'))
-    expect(document.querySelector('tbody tr:nth-child(2) td[colspan]')).toHaveAttribute(
-      'colspan',
-      '5',
-    )
-  })
+  it.each([{ ...OPEN, status: 'scheduled' as const }, null])(
+    'has no Actions header and 6 cells per row when admit is %j',
+    (admit) => {
+      renderTable([row()], 1, admit)
+      expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument()
+      expect(document.querySelectorAll('thead th')).toHaveLength(6)
+      expect(document.querySelectorAll('tbody tr:first-child td')).toHaveLength(6)
+      fireEvent.click(within(rowOf('Bea Candidate')).getByRole('button'))
+      expect(document.querySelector('tbody tr:nth-child(2) td[colspan]')).toHaveAttribute(
+        'colspan',
+        '5',
+      )
+    },
+  )
 
   it('spans the detail row across 6 cells beside the first when open', () => {
     renderTable([row()], 1, OPEN)
@@ -407,5 +405,71 @@ describe('RosterTable admit', () => {
     renderTable([row()], 1, OPEN)
     fireEvent.click(admitBtn() as HTMLElement)
     expect(await screen.findByRole('alert')).toHaveTextContent('Service error. Please try again.')
+  })
+})
+
+const CLOSED: Admit = { status: 'closed', mode: 'in_person' }
+const WITH_SESSION = row({ status: 'running', sessionId: 's-1', name: 'Sess Candidate' })
+const menuBtn = (name: string) => screen.queryByRole('button', { name: `Actions for ${name}` })
+
+describe('RosterTable actions column (A37)', () => {
+  it('has the Actions header, a menu-only cell and detail colSpan 6 for a closed sitting', () => {
+    renderTable([WITH_SESSION], 1, CLOSED)
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument()
+    expect(document.querySelectorAll('thead th')).toHaveLength(7)
+    expect(document.querySelectorAll('tbody tr:first-child td')).toHaveLength(7)
+    expect(menuBtn('Sess Candidate')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /admit/ })).not.toBeInTheDocument()
+    fireEvent.click(within(rowOf('Sess Candidate')).getByRole('button', { name: /details for/i }))
+    expect(document.querySelector('tbody tr:nth-child(2) td[colspan]')).toHaveAttribute(
+      'colspan',
+      '6',
+    )
+  })
+
+  it('has no Actions header and colSpan 5 for a scheduled sitting', () => {
+    renderTable([WITH_SESSION], 1, { ...OPEN, status: 'scheduled' })
+    expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument()
+    expect(menuBtn('Sess Candidate')).not.toBeInTheDocument()
+    fireEvent.click(within(rowOf('Sess Candidate')).getByRole('button', { name: /details for/i }))
+    expect(document.querySelector('tbody tr:nth-child(2) td[colspan]')).toHaveAttribute(
+      'colspan',
+      '5',
+    )
+  })
+})
+
+describe('RosterTable actions cell (A11)', () => {
+  it('shows the menu iff the row has a session, on an open sitting', () => {
+    renderTable([WITH_SESSION, row({ entryId: 'e-2', name: 'No Session' })], 2, OPEN)
+    expect(menuBtn('Sess Candidate')).toBeInTheDocument()
+    expect(screen.getByText('No Session')).toBeInTheDocument()
+    expect(menuBtn('No Session')).not.toBeInTheDocument()
+  })
+
+  it('shows Admit and the menu side by side for a voided_attempt row with a session', () => {
+    renderTable(
+      [row({ status: 'voided_attempt', sessionId: 's-9', name: 'Void Candidate' })],
+      1,
+      OPEN,
+    )
+    expect(
+      screen.getByRole('button', { name: 'ID checked — admit: Void Candidate (MET)' }),
+    ).toBeInTheDocument()
+    expect(menuBtn('Void Candidate')).toBeInTheDocument()
+  })
+
+  it('shows neither Admit nor the menu, and no Actions column, when admit is null', () => {
+    renderTable([WITH_SESSION], 1, null)
+    expect(screen.getByText('Sess Candidate')).toBeInTheDocument()
+    expect(menuBtn('Sess Candidate')).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument()
+  })
+
+  it('offers Add note in the menu', async () => {
+    const user = (await import('@testing-library/user-event')).default.setup()
+    renderTable([WITH_SESSION], 1, CLOSED)
+    await user.click(menuBtn('Sess Candidate') as HTMLElement)
+    expect(await screen.findByRole('menuitem', { name: 'Add note' })).toBeInTheDocument()
   })
 })

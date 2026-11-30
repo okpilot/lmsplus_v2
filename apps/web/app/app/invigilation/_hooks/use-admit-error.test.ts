@@ -19,6 +19,7 @@ function row(over: Partial<RosterRow> = {}): RosterRow {
     score: null,
     passed: null,
     admittedAt: null,
+    noteCount: 0,
     ...over,
   }
 }

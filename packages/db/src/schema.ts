@@ -187,6 +187,20 @@ export const ExamSittingIdSchema = z.object({ sittingId: z.uuid() })
 
 export const ExamSittingEntryAdmitSchema = z.object({ entryId: z.uuid() }).strict()
 
+export const NOTE_MAX_CHARS = 1000
+
+const noteText = z.string().trim().min(1).max(NOTE_MAX_CHARS)
+
+export const AttemptNoteSchema = z
+  .object({ sessionId: z.uuid(), sittingId: z.uuid(), text: noteText })
+  .strict()
+
+export const EditAttemptNoteSchema = z
+  .object({ noteId: z.uuid(), sittingId: z.uuid(), text: noteText })
+  .strict()
+
+export const DeleteAttemptNoteSchema = z.object({ noteId: z.uuid(), sittingId: z.uuid() }).strict()
+
 export const AddSittingCandidatesSchema = z
   .object({
     sittingId: z.uuid(),

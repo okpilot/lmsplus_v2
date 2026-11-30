@@ -5,7 +5,7 @@ import {
   asSittingStatus,
   asString,
 } from '@/app/app/internal-exam/_utils/coerce-row'
-import { guardRouteRequest, NO_STORE } from '@/lib/auth/guard-route-request'
+import { guardRouteRequest, isUnauthenticatedError, NO_STORE } from '@/lib/auth/guard-route-request'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,12 +32,6 @@ function toEntryStatuses(data: unknown) {
   return out
 }
 
-function isUnauthenticated(error: { message: string; code?: string }): boolean {
-  return (
-    error.message === 'not_authenticated' || error.code === 'PGRST301' || error.code === 'PGRST303'
-  )
-}
-
 export async function GET(_request: Request) {
   const supabase = await createServerSupabaseClient()
   const guard = await guardRouteRequest(supabase, await cookies())
@@ -45,7 +39,7 @@ export async function GET(_request: Request) {
 
   const { data, error } = await supabase.rpc('list_my_active_internal_exam_codes')
   if (error) {
-    if (isUnauthenticated(error)) return json({ error: 'unauthenticated' }, 401)
+    if (isUnauthenticatedError(error)) return json({ error: 'unauthenticated' }, 401)
     if (error.message === 'user not found or inactive') return json({ error: 'inactive' }, 403)
     console.error('[entry-status] rpc failed:', error.message)
     return json({ error: 'server_error' }, 500)
