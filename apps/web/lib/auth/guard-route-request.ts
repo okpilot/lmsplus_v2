@@ -26,3 +26,10 @@ export async function guardRouteRequest(
   }
   return { ok: true, user }
 }
+
+/** PostgREST/RPC signals that the JWT is missing or expired. */
+export function isUnauthenticatedError(error: { message: string; code?: string }): boolean {
+  return (
+    error.message === 'not_authenticated' || error.code === 'PGRST301' || error.code === 'PGRST303'
+  )
+}

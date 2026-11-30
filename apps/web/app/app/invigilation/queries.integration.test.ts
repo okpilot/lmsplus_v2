@@ -250,6 +250,7 @@ describe('invigilation staff reads (app-layer integration)', () => {
         score: null,
         passed: null,
         admittedAt: null,
+        noteCount: 0,
       })
     })
 

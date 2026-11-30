@@ -1,0 +1,165 @@
+'use client'
+
+import { useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import type { SittingStatus } from '@/lib/utils/sitting-status'
+import type { NotesState } from '../_hooks/use-attempt-notes'
+import {
+  type AttemptNote,
+  canModifyRecord,
+  editedCaption,
+  isStale,
+  noteTime,
+} from '../_utils/notes'
+import type { Viewer } from '../[sittingId]/load-sitting-view'
+import { deleteAttemptNote } from '../actions/delete-attempt-note'
+import { editAttemptNote } from '../actions/edit-attempt-note'
+import type { RosterRow } from '../queries'
+import { AttemptDialog } from './attempt-dialog'
+import { DeleteRecordButton } from './delete-record-button'
+
+type Props = {
+  row: Pick<RosterRow, 'noteCount'>
+  sittingId: string
+  status: SittingStatus | null
+  viewer: Viewer | null
+  state: NotesState
+  load: () => Promise<void>
+  reload: () => Promise<void>
+}
+
+const GONE = 'This attempt is no longer in your sitting. Reload the page.'
+
+type ItemProps = {
+  note: AttemptNote
+  sittingId: string
+  canModify: boolean
+  reload: () => Promise<void>
+}
+
+function NoteControls({ note, sittingId, reload }: Readonly<Omit<ItemProps, 'canModify'>>) {
+  const [editing, setEditing] = useState(false)
+  const editRef = useRef<HTMLButtonElement>(null)
+  return (
+    <span className="inline-flex items-center">
+      <Button
+        ref={editRef}
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="text-caption"
+        onClick={() => setEditing(true)}
+      >
+        Edit
+      </Button>
+      <AttemptDialog
+        key={note.text}
+        mode="edit"
+        open={editing}
+        onOpenChange={setEditing}
+        description="Visible to staff only. Saving replaces the current text."
+        initialText={note.text}
+        call={({ text }) => editAttemptNote({ noteId: note.id, sittingId, text })}
+        onDone={() => void reload()}
+        finalFocus={editRef}
+        textareaId={`edit-note-${note.id}`}
+      />
+      <DeleteRecordButton
+        label="Delete"
+        title="Delete note?"
+        description="The note is removed from the list for all staff."
+        confirmLabel="Delete note"
+        run={async () => {
+          const result = await deleteAttemptNote({ noteId: note.id, sittingId })
+          if (result.success) void reload()
+          return result
+        }}
+      />
+    </span>
+  )
+}
+
+function NoteItem({ note, sittingId, canModify, reload }: Readonly<ItemProps>) {
+  const edited = editedCaption(note.editedAt, note.editedByName)
+  return (
+    <li className="space-y-1">
+      <div className="flex flex-wrap items-center gap-x-2 text-caption text-muted-foreground">
+        <span>{`${noteTime(note.createdAt)} · ${note.authorName}`}</span>
+        {canModify && <NoteControls note={note} sittingId={sittingId} reload={reload} />}
+      </div>
+      <p className="whitespace-pre-wrap break-words text-body text-foreground">{note.text}</p>
+      {edited && <p className="text-caption text-muted-foreground">{edited}</p>}
+    </li>
+  )
+}
+
+function Refresh({ onClick }: Readonly<{ onClick: () => void }>) {
+  return (
+    <p className="text-caption text-muted-foreground">
+      Notes changed.{' '}
+      <Button type="button" variant="ghost" size="sm" onClick={onClick}>
+        Refresh
+      </Button>
+    </p>
+  )
+}
+
+function Failed({ gone, onRetry }: Readonly<{ gone: boolean; onRetry: () => void }>) {
+  if (gone) return <p className="text-caption text-muted-foreground">{GONE}</p>
+  return (
+    <p className="text-caption text-muted-foreground">
+      Could not load notes.{' '}
+      <Button type="button" variant="ghost" size="sm" onClick={onRetry}>
+        Retry
+      </Button>
+    </p>
+  )
+}
+
+/** Notes of one attempt, oldest first; the text is fetched on expand, never with the page. */
+export function AttemptNotes({
+  row,
+  sittingId,
+  status,
+  viewer,
+  state,
+  load,
+  reload,
+}: Readonly<Props>) {
+  if (state.status === 'loading') {
+    return (
+      <p aria-live="polite" className="text-caption text-muted-foreground">
+        Loading notes…
+      </p>
+    )
+  }
+  if (state.status === 'error') return <Failed gone={state.gone} onRetry={() => void load()} />
+  if (state.status === 'idle') {
+    if (row.noteCount === 0) return <p>No notes.</p>
+    return <Refresh onClick={() => void load()} />
+  }
+  const { notes, totalCount } = state
+  return (
+    <div className="space-y-2">
+      {notes.length === 0 ? (
+        <p>No notes.</p>
+      ) : (
+        <ul className="space-y-2">
+          {notes.map((n) => (
+            <NoteItem
+              key={n.id}
+              note={n}
+              sittingId={sittingId}
+              canModify={canModifyRecord(viewer, n.authorId, status)}
+              reload={reload}
+            />
+          ))}
+        </ul>
+      )}
+      {totalCount > notes.length && (
+        <p className="text-caption text-muted-foreground">{`Showing ${notes.length} of ${totalCount}`}</p>
+      )}
+      {isStale(totalCount, row.noteCount) && <Refresh onClick={() => void reload()} />}
+    </div>
+  )
+}

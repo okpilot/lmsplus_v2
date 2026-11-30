@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as schema from './schema'
 
@@ -345,5 +347,64 @@ describe('AddSittingExamsSchema (AC 57)', () => {
       false,
     )
     expect(parse('AddSittingExamsSchema', { ...ok, userIds: ['nope'] }).success).toBe(false)
+  })
+})
+
+describe('attempt note schemas (A4)', () => {
+  const NID = uid(7)
+  const add = { sessionId: uid(2), sittingId: SID, text: 'hello' }
+  const edit = { noteId: NID, sittingId: SID, text: 'hello' }
+  const del = { noteId: NID, sittingId: SID }
+
+  it('NOTE_MAX_CHARS equals the migration CHECK literal', () => {
+    const sql = readFileSync(
+      resolve(
+        __dirname,
+        '../../../supabase/migrations/20261130000300_invigilation_notes_incidents.sql',
+      ),
+      'utf8',
+    )
+    const m = /char_length\(note\) BETWEEN 1 AND (\d+)/.exec(sql)
+    expect(m).not.toBeNull()
+    expect((schema as Record<string, unknown>).NOTE_MAX_CHARS).toBe(Number(m?.[1]))
+  })
+
+  it.each([
+    ['AttemptNoteSchema', add],
+    ['EditAttemptNoteSchema', edit],
+  ])('%s accepts a valid body and trims the text', (name, body) => {
+    const r = parse(name, { ...body, text: '  hello  ' })
+    expect(r.success).toBe(true)
+    expect(r.data?.text).toBe('hello')
+  })
+
+  it('DeleteAttemptNoteSchema accepts a valid body', () => {
+    expect(parse('DeleteAttemptNoteSchema', del).success).toBe(true)
+  })
+
+  it.each([
+    ['AttemptNoteSchema', add, ['sessionId', 'sittingId']],
+    ['EditAttemptNoteSchema', edit, ['noteId', 'sittingId']],
+    ['DeleteAttemptNoteSchema', del, ['noteId', 'sittingId']],
+  ] as const)('%s rejects non-uuid ids', (name, body, keys) => {
+    for (const k of keys) expect(parse(name, { ...body, [k]: 'nope' }).success).toBe(false)
+  })
+
+  it.each([
+    ['AttemptNoteSchema', add],
+    ['EditAttemptNoteSchema', edit],
+  ])('%s rejects empty, blank and 1001-char text, accepts 1000', (name, body) => {
+    expect(parse(name, { ...body, text: '' }).success).toBe(false)
+    expect(parse(name, { ...body, text: '   ' }).success).toBe(false)
+    expect(parse(name, { ...body, text: 'a'.repeat(1001) }).success).toBe(false)
+    expect(parse(name, { ...body, text: 'a'.repeat(1000) }).success).toBe(true)
+  })
+
+  it.each([
+    ['AttemptNoteSchema', add],
+    ['EditAttemptNoteSchema', edit],
+    ['DeleteAttemptNoteSchema', del],
+  ])('%s rejects extra keys', (name, body) => {
+    expect(parse(name, { ...body, extra: 1 }).success).toBe(false)
   })
 })

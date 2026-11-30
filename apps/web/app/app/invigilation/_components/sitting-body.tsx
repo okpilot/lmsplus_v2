@@ -26,6 +26,8 @@ export function SittingBody({ view }: Readonly<{ view: SittingView }>) {
           rows={view.roster.rows}
           totalCount={view.roster.totalCount}
           admit={admitContext(view)}
+          viewer={view.viewer ?? null}
+          sittingId={view.sitting?.id ?? ''}
         />
       )}
     </>

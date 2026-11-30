@@ -58,6 +58,12 @@ const FAMILIES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', '
  */
 export const ALLOWLIST = [
   {
+    file: 'apps/web/app/app/invigilation/_components/attempt-dialog.tsx',
+    class: 'min-h-24',
+    reason: 'plan s3-15 A2.2 and attempt-dialog.test.tsx require min-h-24 on the note textarea',
+    owner: '#1778',
+  },
+  {
     file: 'apps/web/components/ui/sonner.tsx',
     class: 'max-w-[min(var(--width),calc(100vw-2rem))]!',
     reason:
