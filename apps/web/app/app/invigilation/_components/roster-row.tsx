@@ -142,6 +142,7 @@ function ActionButtons({ row, admit, sittingId, onError, onAdded }: Readonly<Act
       )}
       {row.sessionId !== null && canAddNote(row, admit.status) && (
         <RowActions
+          key={row.sessionId}
           row={{ ...row, sessionId: row.sessionId }}
           sittingId={sittingId}
           onAdded={onAdded}
