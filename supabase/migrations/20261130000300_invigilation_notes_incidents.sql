@@ -165,11 +165,13 @@ DECLARE
 BEGIN
   SELECT * INTO v_g FROM private.sitting_staff_guard();
   IF p_note_id IS NULL OR char_length(v_text) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'invalid_input'; END IF;
+  -- security.md §15 exception (h): writer reads its own target row; soft-deleted -> note_not_found after author check
   SELECT n.session_id INTO v_sess FROM public.exam_attempt_notes n
    WHERE n.id = p_note_id AND n.organization_id = v_g.org_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
   SELECT * INTO v_a FROM private.invigilated_attempt(v_g.org_id, v_g.staff_id, v_g.staff_role, v_sess);
   PERFORM private.lock_open_sitting(v_g.org_id, v_a.sitting_id, v_g.staff_id, v_g.staff_role);
+  -- security.md §15 exception (h): writer reads its own target row; soft-deleted -> note_not_found after author check
   SELECT * INTO v_n FROM public.exam_attempt_notes n WHERE n.id = p_note_id FOR UPDATE;
   IF v_g.staff_role <> 'admin' AND v_n.author_id <> v_g.staff_id THEN RAISE EXCEPTION 'not_author'; END IF;
   IF v_n.deleted_at IS NOT NULL THEN RAISE EXCEPTION 'note_not_found'; END IF;
@@ -200,11 +202,13 @@ DECLARE
 BEGIN
   SELECT * INTO v_g FROM private.sitting_staff_guard();
   IF p_note_id IS NULL THEN RAISE EXCEPTION 'invalid_input'; END IF;
+  -- security.md §15 exception (h): writer reads its own target row; soft-deleted -> note_not_found after author check
   SELECT n.session_id INTO v_sess FROM public.exam_attempt_notes n
    WHERE n.id = p_note_id AND n.organization_id = v_g.org_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
   SELECT * INTO v_a FROM private.invigilated_attempt(v_g.org_id, v_g.staff_id, v_g.staff_role, v_sess);
   PERFORM private.lock_open_sitting(v_g.org_id, v_a.sitting_id, v_g.staff_id, v_g.staff_role);
+  -- security.md §15 exception (h): writer reads its own target row; soft-deleted -> note_not_found after author check
   SELECT * INTO v_n FROM public.exam_attempt_notes n WHERE n.id = p_note_id FOR UPDATE;
   IF v_g.staff_role <> 'admin' AND v_n.author_id <> v_g.staff_id THEN RAISE EXCEPTION 'not_author'; END IF;
   IF v_n.deleted_at IS NOT NULL THEN RAISE EXCEPTION 'note_not_found'; END IF;
