@@ -35,7 +35,7 @@ export function fetchUserSessions(supabase: SupabaseClient<Database>, userId: st
       supabase
         .from('quiz_sessions')
         .select(
-          'id, mode, subject_id, topic_id, total_questions, correct_count, score_percentage, started_at, ended_at, voided_at, current_index, pinned_question_ids, active_device_id, declaration_version, declaration_accepted_at, extra_seconds, end_reason, end_reason_text',
+          'id, mode, subject_id, topic_id, total_questions, correct_count, score_percentage, started_at, ended_at, voided_at, current_index, pinned_question_ids, active_device_id, declaration_version, declaration_accepted_at, extra_seconds',
         )
         .eq('student_id', userId)
         .is('deleted_at', null)
