@@ -750,4 +750,55 @@ describe('RPC: end_internal_attempt', () => {
       expect(live.out).toBe('0:0')
     },
   )
+
+  /** #1778 PR 3.16c C4: list_exam_sittings entries_finished excludes ended and voided attempts. */
+  const finishedCount = async (sitting: string) => {
+    const rows = must<Row[]>(
+      await (clients.a1 as Client).rpc('list_exam_sittings', {
+        p_scope: 'open',
+        p_limit: 200,
+        p_offset: 0,
+      }),
+      'list sittings',
+    )
+    return Number(rows.find((r) => r.id === sitting)?.entries_finished)
+  }
+
+  it.each(['misconduct', 'technical'] as const)(
+    'C4: a %s-ended session is not counted in list_exam_sittings entries_finished',
+    async (kind) => {
+      const w = await world({ answers: 1 })
+      expect(await finishedCount(w.sitting)).toBe(0)
+      expect((await end(clients.i1 as Client, w.session, kind)).error).toBeNull()
+      expect(await finishedCount(w.sitting)).toBe(0)
+    },
+  )
+
+  it('C4: an admin-voided session is not counted in entries_finished', async () => {
+    const w = await world({ answers: 1 })
+    const r = await (clients.a1 as Client).rpc('void_internal_exam_code', {
+      p_code_id: w.code,
+      p_reason: 'proctor error',
+    })
+    expect(r.error).toBeNull()
+    expect(await finishedCount(w.sitting)).toBe(0)
+  })
+
+  it('C4: a normally finished session is still counted in entries_finished', async () => {
+    const w = await world({ answers: 1 })
+    const fin = await w.client.rpc('finish_quiz_session', {
+      p_session_id: w.session,
+      p_device_id: DEVICE,
+    })
+    expect(fin.error).toBeNull()
+    expect(await finishedCount(w.sitting)).toBe(1)
+  })
+
+  it('C4: list_exam_sittings keeps ACL (PUBLIC/anon false, authenticated true) and one overload', () => {
+    const acl = psql(
+      `SELECT count(*) || ':' || bool_and(NOT has_function_privilege('public', p.oid, 'EXECUTE')) || ':' || bool_and(NOT has_function_privilege('anon', p.oid, 'EXECUTE')) || ':' || bool_and(has_function_privilege('authenticated', p.oid, 'EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'list_exam_sittings';`,
+    )
+    expect(acl.err).toBe('')
+    expect(acl.out).toBe('1:true:true:true')
+  })
 })

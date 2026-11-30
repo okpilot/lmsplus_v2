@@ -332,4 +332,14 @@ describe('getRoster end_reason (3.16c)', () => {
     const r = await getRoster({ sittingId: SID, page: 1 })
     expect(r?.rows[0]?.entries[0]?.endReason).toBeNull()
   })
+
+  it.each(['quit', '', 5, {}])('C6: maps an unknown end_reason %j to null', async (raw) => {
+    mockRpc.mockResolvedValue({
+      data: [rosterRow({ entries: [{ ...ENTRY, status: 'voided_attempt', end_reason: raw }] })],
+      error: null,
+    })
+    const r = await getRoster({ sittingId: SID, page: 1 })
+    expect(r?.rows[0]?.entries).toHaveLength(1)
+    expect(r?.rows[0]?.entries[0]?.endReason).toBeNull()
+  })
 })
