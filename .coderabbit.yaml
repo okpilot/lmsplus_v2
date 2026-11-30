@@ -593,7 +593,7 @@ reviews:
           Member-count carve-out (docs/security.md §15 (e)): get_student_groups_with_counts may read users without the filter to count deactivated group members (admin-gated, org-scoped, aggregate counts only, named inline).
           Sitting carve-out (docs/security.md §15 (f)): sitting RPCs may read users without the filter for the purposes §15 (f) lists (admin-gated, org-scoped, named inline).
           Cancelled-sitting carve-out (docs/security.md §15 (g)): sitting reads may reach a cancelled (soft-deleted) exam_sittings row without the filter (admin-gated, org-scoped, named inline).
-          Note/incident writer carve-out (docs/security.md §15 (h)): the named edit/delete writers may read their own target row by id without the filter, only to raise <x>_not_found after the author check (org-scoped, named inline).
+          Carve-out for the edit/delete writers named in docs/security.md §15 (h): they may read their own target row by id without the filter, only to raise <x>_not_found after the author check (org-scoped, named inline).
           (security.md §9 / docs/security.md §15; docs/database.md §3.)
 
     # Split only for CodeRabbit's 20,000-character `instructions` limit (a 20,393-char string
