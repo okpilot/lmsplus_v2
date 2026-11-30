@@ -3,6 +3,7 @@ import {
   extractPassMark,
   extractQuestionIds,
   isExamOverdue,
+  MAX_ACTIVE_EXAM_SESSIONS,
 } from '@/app/app/quiz/actions/_overdue-helpers'
 
 export type ActiveInternalExamSession = {
@@ -19,6 +20,10 @@ export type ActiveInternalExamSession = {
 type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 
 export const AUTO_COMPLETE_FAILED = 'auto-complete failed'
+export const FETCH_FAILED = 'Failed to fetch active internal exam sessions.'
+
+const COLUMNS =
+  'id, subject_id, started_at, time_limit_seconds, extra_seconds, config, easa_subjects(name, short)'
 
 export type ActiveRow = {
   id: string
@@ -51,7 +56,7 @@ export async function loadOrgId(
   if (!error && !data) return null
   if (error || !data?.organization_id) {
     console.error('[getActiveInternalExamSession] User lookup error:', error?.message)
-    return new Error('Failed to fetch active internal exam sessions.')
+    return new Error(FETCH_FAILED)
   }
   return data.organization_id as string
 }
@@ -103,4 +108,46 @@ export async function classifyActiveRow(
     return settleOverdue(supabase, row.id)
   }
   return { kind: 'session', session: toActiveSession(row, valid) }
+}
+
+/** The student's open internal-exam rows, newest first; `Error` = query failed. */
+export async function loadActiveRows(
+  supabase: SupabaseClient,
+  userId: string,
+  orgId: string,
+): Promise<ActiveRow[] | Error> {
+  const { data, error } = await supabase
+    .from('quiz_sessions')
+    .select(COLUMNS)
+    .eq('student_id', userId)
+    .eq('organization_id', orgId)
+    .is('ended_at', null)
+    .is('deleted_at', null)
+    .eq('mode', 'internal_exam')
+    .order('started_at', { ascending: false })
+    // Deliberate bound; see MAX_ACTIVE_EXAM_SESSIONS.
+    .limit(MAX_ACTIVE_EXAM_SESSIONS)
+  if (error) {
+    console.error('[getActiveInternalExamSession] Query error:', error.message)
+    return new Error(FETCH_FAILED)
+  }
+  return data ?? []
+}
+
+export async function classifyRows(supabase: SupabaseClient, rows: ActiveRow[]) {
+  const sessions: ActiveInternalExamSession[] = []
+  const orphanedSessionIds: string[] = []
+  const expiredSessionIds: string[] = []
+  for (const row of rows) {
+    const c = await classifyActiveRow(supabase, row)
+    if (c.kind === 'session') sessions.push(c.session)
+    else if (c.kind === 'expired') expiredSessionIds.push(row.id)
+    else {
+      if (c.reason !== AUTO_COMPLETE_FAILED) {
+        console.error(`[getActiveInternalExamSession] Skipping row (${c.reason}):`, row.id)
+      }
+      orphanedSessionIds.push(row.id)
+    }
+  }
+  return { sessions, orphanedSessionIds, expiredSessionIds }
 }

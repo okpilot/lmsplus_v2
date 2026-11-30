@@ -3,6 +3,9 @@ import {
   type ActiveRow,
   AUTO_COMPLETE_FAILED,
   classifyActiveRow,
+  classifyRows,
+  FETCH_FAILED,
+  loadActiveRows,
   loadOrgId,
 } from './_active-session-row'
 
@@ -143,5 +146,91 @@ describe('loadOrgId', () => {
     expect(
       await loadOrgId(users({ data: { organization_id: null }, error: null }), 'u'),
     ).toBeInstanceOf(Error)
+  })
+})
+
+describe('loadActiveRows', () => {
+  function queries(result: { data: unknown; error: { message: string } | null }) {
+    const calls: Array<[string, ...unknown[]]> = []
+    const chain: Record<string, unknown> = {}
+    for (const m of ['select', 'eq', 'is', 'order']) {
+      chain[m] = (...args: unknown[]) => {
+        calls.push([m, ...args])
+        return chain
+      }
+    }
+    chain.limit = (n: number) => {
+      calls.push(['limit', n])
+      return Promise.resolve(result)
+    }
+    return { supabase: { from: () => chain } as never, calls }
+  }
+
+  it('applies every filter, the order and the limit', async () => {
+    const { supabase, calls } = queries({ data: [row()], error: null })
+    expect(await loadActiveRows(supabase, 'u-1', 'org-1')).toEqual([row()])
+    expect(calls).toEqual([
+      [
+        'select',
+        'id, subject_id, started_at, time_limit_seconds, extra_seconds, config, easa_subjects(name, short)',
+      ],
+      ['eq', 'student_id', 'u-1'],
+      ['eq', 'organization_id', 'org-1'],
+      ['is', 'ended_at', null],
+      ['is', 'deleted_at', null],
+      ['eq', 'mode', 'internal_exam'],
+      ['order', 'started_at', { ascending: false }],
+      ['limit', 50],
+    ])
+  })
+
+  it('returns an Error and logs on a query error', async () => {
+    const { supabase } = queries({ data: null, error: { message: 'boom' } })
+    const r = await loadActiveRows(supabase, 'u-1', 'org-1')
+    expect(r).toBeInstanceOf(Error)
+    expect((r as Error).message).toBe(FETCH_FAILED)
+    expect(console.error).toHaveBeenCalledWith(
+      '[getActiveInternalExamSession] Query error:',
+      'boom',
+    )
+  })
+
+  it('returns [] when data is null', async () => {
+    const { supabase } = queries({ data: null, error: null })
+    expect(await loadActiveRows(supabase, 'u-1', 'org-1')).toEqual([])
+  })
+})
+
+describe('classifyRows', () => {
+  it('sorts a mixed batch into three buckets', async () => {
+    const { supabase } = client()
+    const rows = [
+      row({ id: 'ok' }),
+      row({ id: 'late', started_at: '2026-04-29T08:00:00.000Z' }),
+      row({ id: 'bad', config: null }),
+    ]
+    const r = await classifyRows(supabase, rows)
+    expect(r.sessions.map((s) => s.sessionId)).toEqual(['ok'])
+    expect(r.expiredSessionIds).toEqual(['late'])
+    expect(r.orphanedSessionIds).toEqual(['bad'])
+  })
+
+  it('does not log an AUTO_COMPLETE_FAILED orphan', async () => {
+    const { supabase } = client({ error: { message: 'rpc down' } })
+    const r = await classifyRows(supabase, [row({ started_at: '2026-04-29T08:00:00.000Z' })])
+    expect(r.orphanedSessionIds).toEqual(['sess-1'])
+    const skipped = vi
+      .mocked(console.error)
+      .mock.calls.filter((c) => String(c[0]).includes('Skipping row'))
+    expect(skipped).toHaveLength(0)
+  })
+
+  it('logs any other orphan', async () => {
+    const { supabase } = client()
+    await classifyRows(supabase, [row({ config: null })])
+    expect(console.error).toHaveBeenCalledWith(
+      '[getActiveInternalExamSession] Skipping row (malformed questionIds):',
+      'sess-1',
+    )
   })
 })

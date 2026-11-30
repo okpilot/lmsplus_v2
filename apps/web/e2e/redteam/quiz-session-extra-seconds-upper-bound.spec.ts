@@ -26,6 +26,16 @@ const LIMIT_S = 60
 const EXTRA_S = 600
 const DEVICE = '00000000-0000-4000-8000-0000000000a5'
 
+const EXPIRED_PAYLOAD = {
+  results: [],
+  total_questions: 1,
+  answered_count: 0,
+  correct_count: 0,
+  score_percentage: 0,
+  passed: false,
+  expired: true,
+}
+
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
 test.describe('Red Team: extra_seconds deadline upper bound (Vector OS)', () => {
@@ -127,13 +137,19 @@ test.describe('Red Team: extra_seconds deadline upper bound (Vector OS)', () => 
     const past = await seed(EXTRA_S, LIMIT_S + EXTRA_S + 90)
     const saved = await save(past)
     expect(saved.error?.message).toMatch(/session_expired/)
-    const out = await finish(past)
-    expect(out.expired).toBe(true)
+    expect(await finish(past)).toStrictEqual(EXPIRED_PAYLOAD)
 
     await clearOpenSessions(admin, studentId, 'extra-seconds-upper-bound')
     const pastOverdue = await seed(EXTRA_S, LIMIT_S + EXTRA_S + 90)
     const done = await overdue(pastOverdue)
     expect(done.error).toBeNull()
+    expect(done.data).toStrictEqual({
+      session_id: pastOverdue,
+      score_percentage: 0,
+      passed: false,
+      total_questions: 1,
+      answered_count: 0,
+    })
     expect(await endedAt(pastOverdue)).not.toBeNull()
   })
 
@@ -141,18 +157,21 @@ test.describe('Red Team: extra_seconds deadline upper bound (Vector OS)', () => 
     const inside = await seed(EXTRA_S, LIMIT_S + 90)
     const saved = await save(inside)
     expect(saved.error).toBeNull()
+    expect(saved.data).toBeNull()
     const early = await overdue(inside)
     expect(early.error?.message).toMatch(/session is not overdue/)
     expect(await endedAt(inside)).toBeNull()
     const out = await finish(inside)
+    expect(out).toStrictEqual(expect.objectContaining({ total_questions: 1, answered_count: 1 }))
     expect(out.expired).toBeUndefined()
+    expect(Array.isArray(out.results) ? out.results : []).toHaveLength(1)
+    expect((out.results as Array<{ question_id: string }>)[0]?.question_id).toBe(q1)
   })
 
   test('OS control: the same age with no extension is expired', async () => {
     const base = await seed(0, LIMIT_S + 90)
     const saved = await save(base)
     expect(saved.error?.message).toMatch(/session_expired/)
-    const out = await finish(base)
-    expect(out.expired).toBe(true)
+    expect(await finish(base)).toStrictEqual(EXPIRED_PAYLOAD)
   })
 })

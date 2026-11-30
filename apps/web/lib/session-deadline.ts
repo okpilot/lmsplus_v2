@@ -1,9 +1,7 @@
 /**
- * Mirrors `private.session_deadline(started_at, time_limit_seconds, extra_seconds)`:
- * started_at + (limit + COALESCE(extra, 0) + 30) seconds. Also mirrored by
- * finish_quiz_session (mig 20261004000300) and complete_overdue_exam_session
- * (mig 20261004000400). A TS check that fires sooner than SQL routes the row to the
- * orphaned banner.
+ * Mirrors `private.session_deadline(started_at, time_limit_seconds, extra_seconds)`
+ * (`grep -rln session_deadline supabase/migrations`): started_at + (limit + extra + 30) s.
+ * A TS check that fires sooner than SQL routes the row to the orphaned banner.
  */
 export const SESSION_GRACE_SECONDS = 30
 
