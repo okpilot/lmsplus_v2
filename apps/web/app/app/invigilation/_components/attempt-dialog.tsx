@@ -58,7 +58,7 @@ export function NoteField({ id, label, text, pending, onChange }: Readonly<Field
         maxLength={NOTE_MAX_CHARS}
         disabled={pending}
         aria-describedby={counterId}
-        className="min-h-24 field-sizing-fixed wrap-anywhere"
+        className="min-h-field-note field-sizing-fixed wrap-anywhere"
         onChange={(e) => onChange(e.target.value)}
       />
       <span id={counterId} className="block text-caption tabular-nums text-muted-foreground">
