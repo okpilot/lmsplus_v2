@@ -379,6 +379,46 @@ describe('RPC: end_internal_attempt', () => {
     expect(await audits('internal_exam.attempt_ended', fin.session)).toHaveLength(0)
   })
 
+  const LIMIT = 1800
+  const EXTRA = 300
+  async function backdated(age: number) {
+    const w = await world()
+    const r = await admin
+      .from('quiz_sessions')
+      .update({
+        time_limit_seconds: LIMIT,
+        extra_seconds: EXTRA,
+        started_at: new Date(Date.now() - age * 1000).toISOString(),
+        ended_at: null,
+      })
+      .eq('id', w.session)
+    expect(r.error, 'backdate').toBeNull()
+    return w
+  }
+
+  it.each(['technical', 'misconduct'] as const)(
+    'AC7: overdue-but-unfinished (%s) session gives attempt_not_running; no write, no audit, code unchanged',
+    async (kind) => {
+      const w = await backdated(LIMIT + EXTRA + 60)
+      const codeBefore = await codeRow(w.code)
+      const r = await end(clients.i1 as Client, w.session, kind)
+      expect(r.error?.message).toContain('attempt_not_running')
+      const s = await sessionRow(w.session)
+      expect(s.voided_at).toBeNull()
+      expect(s.end_reason).toBeNull()
+      expect(await codeRow(w.code)).toEqual(codeBefore)
+      expect(codeBefore.voided_at).toBeNull()
+      expect(await audits('internal_exam.attempt_ended', w.session)).toHaveLength(0)
+    },
+  )
+
+  it('AC7 control: a session at the deadline (inside the 30 s grace) can still be ended', async () => {
+    const w = await backdated(LIMIT + EXTRA)
+    const r = await end(clients.i1 as Client, w.session, 'misconduct')
+    expect(r.error).toBeNull()
+    expect((await sessionRow(w.session)).end_reason).toBe('misconduct')
+  })
+
   it('AC8: unknown, NULL, soft-deleted and non-internal_exam sessions give sitting_not_found', async () => {
     const i1 = clients.i1 as Client
     expect((await end(i1, BAD, 'misconduct')).error?.message).toBe('sitting_not_found')
