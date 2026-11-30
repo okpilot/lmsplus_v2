@@ -1,5 +1,6 @@
 import { admitContext } from '../_utils/admit'
 import type { SittingView } from '../[sittingId]/load-sitting-view'
+import { IncidentLog } from './incident-log'
 import { LiveRefresh } from './live-refresh'
 import { LiveUpdateNotice } from './live-update-notice'
 import { RosterTable } from './roster-table'
@@ -28,6 +29,14 @@ export function SittingBody({ view }: Readonly<{ view: SittingView }>) {
           admit={admitContext(view)}
           viewer={view.viewer ?? null}
           sittingId={view.sitting?.id ?? ''}
+        />
+      )}
+      {s && (
+        <IncidentLog
+          incidents={view.incidents ?? null}
+          viewer={view.degraded ? null : (view.viewer ?? null)}
+          sittingId={s.id}
+          status={s.status}
         />
       )}
     </>

@@ -201,6 +201,32 @@ export const EditAttemptNoteSchema = z
 
 export const DeleteAttemptNoteSchema = z.object({ noteId: z.uuid(), sittingId: z.uuid() }).strict()
 
+export const INCIDENT_CATEGORIES = [
+  'disturbance',
+  'technical',
+  'suspected_misconduct',
+  'other',
+] as const
+
+export type IncidentCategory = (typeof INCIDENT_CATEGORIES)[number]
+
+export const SittingIncidentSchema = z
+  .object({ sittingId: z.uuid(), category: z.enum(INCIDENT_CATEGORIES), text: noteText })
+  .strict()
+
+export const EditSittingIncidentSchema = z
+  .object({
+    incidentId: z.uuid(),
+    sittingId: z.uuid(),
+    category: z.enum(INCIDENT_CATEGORIES),
+    text: noteText,
+  })
+  .strict()
+
+export const DeleteSittingIncidentSchema = z
+  .object({ incidentId: z.uuid(), sittingId: z.uuid() })
+  .strict()
+
 export const AddSittingCandidatesSchema = z
   .object({
     sittingId: z.uuid(),

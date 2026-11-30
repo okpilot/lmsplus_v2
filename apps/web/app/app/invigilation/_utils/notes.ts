@@ -27,6 +27,10 @@ export function canAddNote(row: Pick<RosterRow, 'sessionId'>, status: SittingSta
   return row.sessionId !== null && WRITABLE.has(status)
 }
 
+export function canLogIncident(status: SittingStatus | null): boolean {
+  return WRITABLE.has(status)
+}
+
 export function notesSuffix(n: number): string {
   return n > 0 ? ` · Notes (${n})` : ''
 }

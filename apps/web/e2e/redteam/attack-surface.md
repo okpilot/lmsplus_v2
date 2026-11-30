@@ -1,6 +1,6 @@
 # Red Team — Attack Surface Map
 
-> Last updated: 2026-11-30 (#1778: OZ, PA attempt-notes route rows) | 2026-11-30 (#1778: OR, OS extra_seconds rows; OT, OU, OV notes + incidents rows; OW, OX, OY notes + incidents readers rows) | 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows; OL, OM, ON, OO, OP, OQ start admit gate rows)
+> Last updated: 2026-11-30 (#1778: PB, PC offboarded-author + foreign-session rows) | 2026-11-30 (#1778: OZ, PA attempt-notes route rows) | 2026-11-30 (#1778: OR, OS extra_seconds rows; OT, OU, OV notes + incidents rows; OW, OX, OY notes + incidents readers rows) | 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows; OL, OM, ON, OO, OP, OQ start admit gate rows)
 
 > `answer_matches`: EXECUTE revoked from PUBLIC, anon, authenticated; granted to service_role.
 
@@ -421,6 +421,8 @@
 | OY | list_attempt_notes-list_sitting_incidents-roster-note_count-edit-delete-soft-deleted-note-incident | MEDIUM | exam-notes-incidents-readers-scope.spec.ts | BLOCKED | #1778 | soft-delete-bypass |
 | OZ | GET-api-invigilation-attempt-notes-anon-recovery-pending-foreign-or-missing-consent-bad-query-POST | MEDIUM | invigilation-attempt-notes-route.spec.ts | BLOCKED | #1778 | auth-bypass |
 | PA | GET-api-invigilation-attempt-notes-student-non-invigilator-cross-org-admin | HIGH | invigilation-attempt-notes-route.spec.ts | BLOCKED | #1778 | idor |
+| PB | note-incident-writers-readers-roster-deactivated-or-demoted-author-live-jwt | HIGH | exam-notes-incidents-offboarded-author.spec.ts | BLOCKED | #1778 | sibling-guard-gap |
+| PC | add_attempt_note-list_attempt_notes-invigilated-student-non-exam-session | MEDIUM | exam-notes-incidents-offboarded-author.spec.ts | BLOCKED | #1778 | idor |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 

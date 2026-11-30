@@ -33,7 +33,9 @@ export async function exportStudentData(input: unknown): Promise<ExportResult> {
   }
 
   try {
-    const data = await collectUserData(adminClient, parsed.data.userId)
+    const data = await collectUserData(adminClient, parsed.data.userId, {
+      staffRecords: { organizationId },
+    })
     return { success: true, data }
   } catch (err) {
     console.error('[exportStudentData] Export failed:', err instanceof Error ? err.message : err)

@@ -37,14 +37,20 @@ const COPY = {
   edit: { title: 'Edit note', submit: 'Save changes' },
 } as const
 
-type FieldProps = { id: string; text: string; pending: boolean; onChange: (v: string) => void }
+type FieldProps = {
+  id: string
+  label: string
+  text: string
+  pending: boolean
+  onChange: (v: string) => void
+}
 
-function NoteField({ id, text, pending, onChange }: Readonly<FieldProps>) {
+export function NoteField({ id, label, text, pending, onChange }: Readonly<FieldProps>) {
   const counterId = useId()
   return (
     <div className="min-w-0 space-y-1">
       <label htmlFor={id} className="block text-label text-muted-foreground">
-        Note
+        {label}
       </label>
       <Textarea
         id={id}
@@ -63,21 +69,27 @@ function NoteField({ id, text, pending, onChange }: Readonly<FieldProps>) {
 }
 
 type FooterProps = {
-  mode: Props['mode']
+  submitLabel: string
   pending: boolean
   ready: boolean
   onCancel: () => void
   onSubmit: () => void
 }
 
-function AttemptFooter({ mode, pending, ready, onCancel, onSubmit }: Readonly<FooterProps>) {
+export function AttemptFooter({
+  submitLabel,
+  pending,
+  ready,
+  onCancel,
+  onSubmit,
+}: Readonly<FooterProps>) {
   return (
     <DialogFooter>
       <Button variant="outline" disabled={pending} onClick={onCancel}>
         Cancel
       </Button>
       <LoadingButton loading={pending} disabled={!ready} onClick={onSubmit}>
-        {COPY[mode].submit}
+        {submitLabel}
       </LoadingButton>
     </DialogFooter>
   )
@@ -123,10 +135,16 @@ export function AttemptDialog(props: Readonly<Props>) {
           <DialogTitle>{COPY[mode].title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <NoteField id={textareaId} text={text} pending={action.pending} onChange={setText} />
+        <NoteField
+          id={textareaId}
+          label="Note"
+          text={text}
+          pending={action.pending}
+          onChange={setText}
+        />
         <FieldError role="alert">{action.error}</FieldError>
         <AttemptFooter
-          mode={mode}
+          submitLabel={COPY[mode].submit}
           pending={action.pending}
           ready={ready}
           onCancel={close}

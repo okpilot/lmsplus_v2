@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mockGetSitting = vi.hoisted(() => vi.fn())
 const mockGetRoster = vi.hoisted(() => vi.fn())
 const mockStaff = vi.hoisted(() => vi.fn())
+const mockGetIncidents = vi.hoisted(() => vi.fn())
 vi.mock('../queries', () => ({ getSitting: mockGetSitting, getRoster: mockGetRoster }))
+vi.mock('../incidents-query', () => ({ getIncidents: mockGetIncidents }))
 vi.mock('../staff-or-load-failure', () => ({ staffOrLoadFailure: mockStaff }))
 
 import { LoadFailure } from '../load-failure'
@@ -19,6 +21,7 @@ const SITTING = {
 }
 const CLOSED = { ...SITTING, status: 'closed', running: 0 }
 const ROSTER = { rows: [], totalCount: 0 }
+const INCIDENTS = { rows: [], totalCount: 0 }
 const VIEWER = { userId: 'u-1', role: 'instructor' as const }
 const fail = () => new LoadFailure('Failed to load roster')
 
@@ -27,6 +30,7 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(NOW)
   mockGetSitting.mockResolvedValue(SITTING)
   mockGetRoster.mockResolvedValue(ROSTER)
+  mockGetIncidents.mockResolvedValue(INCIDENTS)
   mockStaff.mockResolvedValue({ ...VIEWER, supabase: {}, organizationId: 'o' })
 })
 
@@ -38,6 +42,7 @@ describe('loadSittingView', () => {
       roster: ROSTER,
       poll: true,
       viewer: VIEWER,
+      incidents: INCIDENTS,
     })
     mockGetSitting.mockResolvedValue(CLOSED)
     expect(await loadSittingView(SID)).toMatchObject({ degraded: false, poll: false })
@@ -52,6 +57,7 @@ describe('loadSittingView', () => {
       roster: null,
       poll: true,
       viewer: VIEWER,
+      incidents: INCIDENTS,
     })
   })
 
@@ -63,6 +69,7 @@ describe('loadSittingView', () => {
       roster: ROSTER,
       poll: true,
       viewer: VIEWER,
+      incidents: INCIDENTS,
     })
   })
 
@@ -75,6 +82,7 @@ describe('loadSittingView', () => {
       roster: null,
       poll: true,
       viewer: VIEWER,
+      incidents: INCIDENTS,
     })
   })
 
@@ -126,6 +134,34 @@ describe('loadSittingView', () => {
   it('rethrows a non-LoadFailure from the staff check (A38)', async () => {
     const err = new Error('NEXT_REDIRECT:/')
     mockStaff.mockRejectedValue(err)
+    await expect(loadSittingView(SID)).rejects.toBe(err)
+  })
+})
+
+describe('loadSittingView incidents (B7)', () => {
+  it('reads incidents for the sitting id', async () => {
+    await loadSittingView(SID)
+    expect(mockGetIncidents).toHaveBeenCalledWith(SID)
+  })
+
+  it('sets incidents null on a LoadFailure without degrading; viewer unaffected', async () => {
+    mockGetIncidents.mockRejectedValue(new LoadFailure('Failed to load incidents'))
+    const view = await loadSittingView(SID)
+    expect(view.incidents).toBeNull()
+    expect(view.degraded).toBe(false)
+    expect(view.viewer).toEqual(VIEWER)
+    expect(view.roster).toEqual(ROSTER)
+  })
+
+  it('keeps incidents when the roster read degrades the view', async () => {
+    mockGetRoster.mockRejectedValue(fail())
+    const view = await loadSittingView(SID)
+    expect(view).toMatchObject({ degraded: true, incidents: INCIDENTS })
+  })
+
+  it('rethrows a non-LoadFailure from the incidents read unchanged', async () => {
+    const err = new Error('Unknown incident category: x')
+    mockGetIncidents.mockRejectedValue(err)
     await expect(loadSittingView(SID)).rejects.toBe(err)
   })
 })

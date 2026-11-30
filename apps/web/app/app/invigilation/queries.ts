@@ -41,7 +41,7 @@ function toMode(v: string): SittingMode {
   return v
 }
 
-function loadFailure(label: string, message: string): never {
+export function loadFailure(label: string, message: string): never {
   if (message === 'sitting_not_found') notFound()
   if (message === 'not_authenticated') redirect('/')
   if (message === 'not_staff') redirect('/app/dashboard')

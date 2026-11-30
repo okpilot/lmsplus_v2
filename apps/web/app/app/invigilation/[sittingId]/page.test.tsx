@@ -14,6 +14,9 @@ const mockActions = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/auth/require-staff', () => ({ requireStaff: mockRequireStaff }))
 vi.mock('next/navigation', () => ({ notFound: mockNotFound }))
 vi.mock('../queries', () => ({ getSitting: mockGetSitting, getRoster: mockGetRoster }))
+vi.mock('../incidents-query', () => ({
+  getIncidents: vi.fn().mockResolvedValue({ rows: [], totalCount: 0 }),
+}))
 vi.mock('../_components/live-refresh', () => ({
   LiveRefresh: (p: unknown) => {
     mockLiveRefresh(p)
