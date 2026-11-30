@@ -155,6 +155,7 @@ describe('exam sitting function privileges', () => {
       'list_sitting_incidents',
       'edit_sitting_incident',
       'delete_sitting_incident',
+      'end_internal_attempt',
     ]
     const q = (names: string[]) =>
       psql(`SELECT DISTINCT p.provolatile FROM pg_proc p WHERE p.proname IN (${list(names)});`).out
@@ -179,6 +180,7 @@ describe('exam sitting function privileges', () => {
     'list_sitting_incidents',
     'edit_sitting_incident',
     'delete_sitting_incident',
+    'end_internal_attempt',
   ]
   const STAFF_PRIVATE = [
     'sitting_staff_guard',

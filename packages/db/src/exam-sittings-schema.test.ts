@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as schema from './schema'
@@ -482,5 +482,26 @@ describe('sitting incident schemas (B3)', () => {
     ['DeleteSittingIncidentSchema', del],
   ])('%s rejects extra keys', (name, body) => {
     expect(parse(name, { ...body, extra: 1 }).success).toBe(false)
+  })
+})
+
+describe('3.16b END_REASONS / END_REASON_TEXT_MAX mirror the quiz_sessions CHECKs', () => {
+  const dir = resolve(__dirname, '../../../supabase/migrations')
+  const file = readdirSync(dir).find((f) => f.endsWith('_invigilation_end_attempt.sql'))
+  const sql = file ? readFileSync(resolve(dir, file), 'utf8') : ''
+
+  it('END_REASONS is exactly misconduct, technical', () => {
+    expect((schema as Record<string, unknown>).END_REASONS).toEqual(['misconduct', 'technical'])
+  })
+  it('END_REASON_TEXT_MAX is 500', () => {
+    expect((schema as Record<string, unknown>).END_REASON_TEXT_MAX).toBe(500)
+  })
+  it('the migration CHECK literals equal END_REASONS and END_REASON_TEXT_MAX', () => {
+    expect(file, 'migration *_invigilation_end_attempt.sql exists').toBeDefined()
+    const reasons = (schema as unknown as { END_REASONS?: readonly string[] }).END_REASONS ?? []
+    expect(reasons.length).toBeGreaterThan(0)
+    for (const r of reasons) expect(sql).toContain(`'${r}'`)
+    expect(sql).toMatch(/end_reason IS NULL OR end_reason IN \('misconduct',\s*'technical'\)/)
+    expect(sql).toMatch(new RegExp(`BETWEEN 1 AND ${schema.END_REASON_TEXT_MAX}\\b`))
   })
 })

@@ -38,6 +38,8 @@ const SESSION = {
   declaration_version: 'remote-v1',
   declaration_accepted_at: '2026-03-01T09:00:05Z',
   extra_seconds: 600,
+  end_reason: 'misconduct',
+  end_reason_text: 'Phone in use',
 }
 
 type Mode = { kind: 'rows'; rows: unknown[] } | { kind: 'pageError'; message: string }
@@ -232,6 +234,51 @@ describe('collectUserData — progress and session columns', () => {
 
     expect(selects.some((c) => /\bvoided_at\b/.test(c))).toBe(true)
   })
+  it('3.16b AC17: exports end_reason and end_reason_text on each session', async () => {
+    const payload = await collectUserData(
+      makeClient({ kind: 'rows', rows: [] }, [
+        SESSION,
+        { ...SESSION, id: 'sess-2', end_reason: null, end_reason_text: null },
+      ]).client,
+      'user-1',
+    )
+
+    expect(payload.quiz_sessions[0]).toHaveProperty('end_reason', 'misconduct')
+    expect(payload.quiz_sessions[0]).toHaveProperty('end_reason_text', 'Phone in use')
+    expect(payload.quiz_sessions[1]).toHaveProperty('end_reason', null)
+    expect(payload.quiz_sessions[1]).toHaveProperty('end_reason_text', null)
+  })
+
+  it('3.16b AC17: selects end_reason and end_reason_text from quiz_sessions', async () => {
+    const selects: string[] = []
+    const base = makeClient({ kind: 'rows', rows: [] }).client
+    const client = {
+      from: (table: string) => {
+        const chain = (base as unknown as { from: (t: string) => Record<string, unknown> }).from(
+          table,
+        )
+        if (table !== 'quiz_sessions') return chain
+        return new Proxy(chain, {
+          get(target, prop, recv) {
+            if (prop === 'select') {
+              return (cols: unknown, opts?: unknown) => {
+                selects.push(String(cols))
+                return (target.select as (c: unknown, o?: unknown) => unknown)(cols, opts)
+              }
+            }
+            return Reflect.get(target, prop, recv)
+          },
+        })
+      },
+    } as unknown as SupabaseClient<Database>
+
+    await collectUserData(client, 'user-1')
+
+    expect(selects.some((c) => /\bend_reason\b/.test(c) && /\bend_reason_text\b/.test(c))).toBe(
+      true,
+    )
+  })
+
   it('exports extra_seconds on each session', async () => {
     const payload = await collectUserData(makeClient({ kind: 'rows', rows: [] }).client, 'user-1')
 

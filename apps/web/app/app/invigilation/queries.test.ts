@@ -289,6 +289,9 @@ const ROSTER_ROW = {
   passed: null,
   admitted_at: null,
   id_checked_at: null,
+  note_count: 0,
+  end_reason: null,
+  end_reason_text: null,
   total_count: 501,
 }
 
