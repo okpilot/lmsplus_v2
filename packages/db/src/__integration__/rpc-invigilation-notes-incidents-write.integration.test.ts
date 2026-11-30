@@ -651,6 +651,17 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
     }
   })
 
+  it('AC14b: note writers lock their row org-scoped and refuse a missing row', () => {
+    for (const fn of ['edit_attempt_note', 'delete_attempt_note']) {
+      const src = psqlOne(
+        `SELECT prosrc FROM pg_proc WHERE proname='${fn}' AND pronamespace='public'::regnamespace;`,
+      )
+      expect(src, fn).toMatch(
+        /n\.id = p_note_id AND n\.organization_id = v_g\.org_id FOR UPDATE;\s*IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'/,
+      )
+    }
+  })
+
   it('AC15: table CHECKs, composite FK and pair CHECKs reject bad rows', async () => {
     const sc = await scene()
     const other = await w.sitting({ org: w.orgB, state: 'open' })
