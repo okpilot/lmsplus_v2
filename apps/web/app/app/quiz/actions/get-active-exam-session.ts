@@ -38,9 +38,7 @@ export async function getActiveExamSession(): Promise<GetActiveExamSessionResult
 
     const { data, error } = await supabase
       .from('quiz_sessions')
-      .select(
-        'id, subject_id, started_at, time_limit_seconds, extra_seconds, config, easa_subjects(name, short)',
-      )
+      .select('id, subject_id, started_at, time_limit_seconds, config, easa_subjects(name, short)')
       .eq('student_id', user.id)
       .is('ended_at', null)
       .is('deleted_at', null)
@@ -67,7 +65,7 @@ export async function getActiveExamSession(): Promise<GetActiveExamSessionResult
         continue
       }
       const timeLimitSeconds = row.time_limit_seconds ?? 0
-      if (isExamOverdue(row.started_at, timeLimitSeconds, row.extra_seconds ?? 0)) {
+      if (isExamOverdue(row.started_at, timeLimitSeconds)) {
         const { error: rpcErr } = await supabase.rpc('complete_overdue_exam_session', {
           p_session_id: row.id,
         })

@@ -166,32 +166,4 @@ describe('isExamOverdue', () => {
     const startedAt = new Date(Date.now() - 2 * 3600 * 1000).toISOString()
     expect(isExamOverdue(startedAt, 60)).toBe(true)
   })
-  // GROUP: extra_seconds
-  it('with extra 0 stays false at s+T+30 and true at s+T+31', () => {
-    vi.useFakeTimers()
-    const startedAt = new Date(0).toISOString()
-    vi.setSystemTime(60_000 + 30_000)
-    expect(isExamOverdue(startedAt, 60, 0)).toBe(false)
-    vi.setSystemTime(60_000 + 31_000)
-    expect(isExamOverdue(startedAt, 60, 0)).toBe(true)
-    vi.useRealTimers()
-  })
-
-  it('with extra 600 is false at s+T+31 (inside the extended window)', () => {
-    vi.useFakeTimers()
-    const startedAt = new Date(0).toISOString()
-    vi.setSystemTime(60_000 + 31_000)
-    expect(isExamOverdue(startedAt, 60, 600)).toBe(false)
-    vi.useRealTimers()
-  })
-
-  it('with extra 600 is false at s+T+630 and true at s+T+631', () => {
-    vi.useFakeTimers()
-    const startedAt = new Date(0).toISOString()
-    vi.setSystemTime(60_000 + 630_000)
-    expect(isExamOverdue(startedAt, 60, 600)).toBe(false)
-    vi.setSystemTime(60_000 + 631_000)
-    expect(isExamOverdue(startedAt, 60, 600)).toBe(true)
-    vi.useRealTimers()
-  })
 })

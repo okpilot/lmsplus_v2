@@ -6,7 +6,7 @@ CREATE OR REPLACE FUNCTION _lock_session_for_progress(
   p_check_device boolean DEFAULT true
 )
 RETURNS quiz_sessions
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_uid uuid := auth.uid();

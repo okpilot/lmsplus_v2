@@ -31,7 +31,6 @@ const SessionRow = z.object({
   config: z.unknown(),
   started_at: z.string(),
   time_limit_seconds: z.number().int().nullable(),
-  extra_seconds: z.number().int(),
   easa_subjects: z.object({ name: z.string(), short: z.string() }).nullable(),
 })
 
@@ -89,8 +88,7 @@ function toEntry(
     questionIds,
     startedAt: row.started_at,
     seed,
-    timeLimitSeconds:
-      row.time_limit_seconds === null ? undefined : row.time_limit_seconds + row.extra_seconds,
+    timeLimitSeconds: row.time_limit_seconds ?? undefined,
     passMark: passMarkFor(progress.mode, row.config),
     subjectName: row.easa_subjects?.name,
     subjectCode: row.easa_subjects?.short,
@@ -113,9 +111,7 @@ export async function loadQuizSessionState(
     supabase.rpc('get_quiz_progress', { p_session_id: sessionId }),
     supabase
       .from('quiz_sessions')
-      .select(
-        'config, started_at, time_limit_seconds, extra_seconds, easa_subjects!subject_id(name, short)',
-      )
+      .select('config, started_at, time_limit_seconds, easa_subjects!subject_id(name, short)')
       .eq('id', sessionId)
       .eq('student_id', userId)
       .maybeSingle(),

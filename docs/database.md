@@ -1489,7 +1489,7 @@ Completes a `mock_exam`, `internal_exam`, or `vfr_rt_exam` session whose deadlin
 - Org-scope guard reads `organization_id` from `users` with `deleted_at IS NULL`.
 - Ownership + org check — `FOR UPDATE` filter requires `student_id = v_student_id AND organization_id = v_org_id AND deleted_at IS NULL`.
 - Mode guard — RAISE if mode is not `mock_exam`, `internal_exam`, or `vfr_rt_exam` (widened in migration `20260429000008`, then again in migration `20260610001200` — see the extension notes below).
-- Overdue invariant — RAISE if `now() <= started_at + (time_limit_seconds + 30 seconds)`. Callers must not invoke for sessions within the grace window.
+- Overdue invariant — RAISE if `now() <= private.session_deadline(started_at, time_limit_seconds, extra_seconds)`. Callers must not invoke for sessions within the grace window.
 - Audit `actor_role` subquery enforces `deleted_at IS NULL` per security.md rule #10 (audit-event subqueries are independent SELECTs and must validate soft-delete unconditionally).
 - `SECURITY DEFINER SET search_path = public, pg_temp`.
 
