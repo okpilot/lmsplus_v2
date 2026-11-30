@@ -57,6 +57,12 @@ test.describe('Notes: instructor on own Open sitting', () => {
     const item = page.getByRole('listitem').filter({ hasText: 'Candidate glanced at a phone' })
     await expect(item).toContainText('E2E Instructor User')
     await expect(item).toContainText(/\d{2}:\d{2}:\d{2} UTC/)
+    await page.reload()
+    await expandRow(page)
+    await expect(rowOf(page)).toContainText('Notes (1)')
+    await expect(
+      page.getByRole('listitem').filter({ hasText: 'Candidate glanced at a phone' }),
+    ).toBeVisible()
     await page.context().close()
   })
 
