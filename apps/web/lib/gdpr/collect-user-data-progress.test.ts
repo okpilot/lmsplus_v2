@@ -37,6 +37,7 @@ const SESSION = {
   active_device_id: 'dev-1',
   declaration_version: 'remote-v1',
   declaration_accepted_at: '2026-03-01T09:00:05Z',
+  extra_seconds: 600,
 }
 
 type Mode = { kind: 'rows'; rows: unknown[] } | { kind: 'pageError'; message: string }
@@ -230,5 +231,38 @@ describe('collectUserData — progress and session columns', () => {
     await collectUserData(client, 'user-1')
 
     expect(selects.some((c) => /\bvoided_at\b/.test(c))).toBe(true)
+  })
+  it('exports extra_seconds on each session', async () => {
+    const payload = await collectUserData(makeClient({ kind: 'rows', rows: [] }).client, 'user-1')
+
+    expect(payload.quiz_sessions[0]).toHaveProperty('extra_seconds', 600)
+  })
+
+  it('selects extra_seconds from quiz_sessions', async () => {
+    const selects: string[] = []
+    const base = makeClient({ kind: 'rows', rows: [] }).client
+    const client = {
+      from: (table: string) => {
+        const chain = (base as unknown as { from: (t: string) => Record<string, unknown> }).from(
+          table,
+        )
+        if (table !== 'quiz_sessions') return chain
+        return new Proxy(chain, {
+          get(target, prop, recv) {
+            if (prop === 'select') {
+              return (cols: unknown, opts?: unknown) => {
+                selects.push(String(cols))
+                return (target.select as (c: unknown, o?: unknown) => unknown)(cols, opts)
+              }
+            }
+            return Reflect.get(target, prop, recv)
+          },
+        })
+      },
+    } as unknown as SupabaseClient<Database>
+
+    await collectUserData(client, 'user-1')
+
+    expect(selects.some((c) => /\bextra_seconds\b/.test(c))).toBe(true)
   })
 })

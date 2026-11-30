@@ -624,7 +624,14 @@ reviews:
           `declaration_accepted_at` have no `authenticated` UPDATE grant. `quiz_sessions.extra_seconds`
           (mig `20261130000100`) has no `authenticated` UPDATE or INSERT grant. Flag a redeem path that
           skips the admit check, any client/student write to these columns, and any GRANT that adds
-          `extra_seconds`.
+          `extra_seconds`. An `internal_exam` finish/answer deadline in SQL must be
+          `private.session_deadline(started_at, time_limit_seconds, extra_seconds)`; flag one that
+          omits `extra_seconds` or the 30 s grace, or inlines `started_at + time_limit_seconds`.
+          `private.session_deadline` keeps EXECUTE revoked from PUBLIC, anon and authenticated; flag
+          any GRANT of it.
+          The TS overdue check and countdown, `list_invigilation_roster` and
+          `private.sitting_live_counts` do not yet honour it: known gaps, not a defect in a diff that
+          does not touch them.
         - Reserved void reasons (docs/security.md §11b "Sitting codes"): the system tokens
           in `RESERVED_VOID_REASONS` (`packages/db/src/schema.ts`) are refused with `invalid_input` by
           `void_sitting_code` and `void_internal_exam_code`. Notice readers key on `sitting_cancelled`,
