@@ -1314,3 +1314,97 @@ describe('cleanupE2eExamSittings (lookup failure after an earlier page error)', 
     expect(calls.filter((c) => c.table === 'users' && c.method === 'gt')).toHaveLength(1)
   })
 })
+
+describe('cleanupE2eExamSittings (notes and incidents, 3.14a)', () => {
+  const FIXTURE = 'e2e-internal-exam@lmsplus.local'
+  async function run() {
+    const deleteUser = vi.fn().mockResolvedValue({ error: null })
+    const calls = mockTables({
+      exam_sittings: [
+        { data: [], error: null },
+        { data: [{ id: 's1' }], error: null },
+      ],
+      exam_sitting_entries: [{ data: [{ id: 'e1' }], error: null }],
+      internal_exam_codes: [{ data: [{ id: 'c1', consumed_session_id: 'q1' }], error: null }],
+      quiz_sessions: [
+        { data: [{ id: 'q1', users: { email: FIXTURE } }], error: null },
+        { data: [{ id: 'q1' }], error: null },
+      ],
+      users: [{ data: [{ id: 'u1' }], error: null }],
+    })
+    const client = mockGetAdminClient() as Record<string, unknown>
+    mockGetAdminClient.mockReturnValue({ ...client, auth: { admin: { deleteUser } } })
+    await cleanupE2eExamSittings()
+    return calls
+  }
+  const del = (calls: Call[], table: string) =>
+    calls.filter((c) => c.table === table && c.method === 'delete')
+  const idx = (calls: Call[], pred: (c: Call) => boolean) => calls.findIndex(pred)
+  const mentions = (calls: Call[], table: string, col: string) =>
+    calls.some((c) => c.table === table && JSON.stringify(c.args).includes(col))
+
+  it('deletes the notes of a seeded session by session id before the session is retired', async () => {
+    const calls = await run()
+    const noteDel = idx(calls, (c) => c.table === 'exam_attempt_notes' && c.method === 'delete')
+    const firstSessionWrite = idx(
+      calls,
+      (c) => c.table === 'quiz_sessions' && (c.method === 'update' || c.method === 'delete'),
+    )
+    expect(noteDel).toBeGreaterThan(-1)
+    expect(firstSessionWrite).toBeGreaterThan(-1)
+    expect(noteDel).toBeLessThan(firstSessionWrite)
+    expect(
+      calls.some(
+        (c) =>
+          c.table === 'exam_attempt_notes' &&
+          c.method === 'in' &&
+          c.args[0] === 'session_id' &&
+          (c.args[1] as string[]).includes('q1'),
+      ),
+    ).toBe(true)
+  })
+
+  it('deletes the incidents of a seeded sitting by sitting id before the sitting is deleted', async () => {
+    const calls = await run()
+    const incDel = idx(calls, (c) => c.table === 'exam_sitting_incidents' && c.method === 'delete')
+    const sitDel = idx(calls, (c) => c.table === 'exam_sittings' && c.method === 'delete')
+    expect(incDel).toBeGreaterThan(-1)
+    expect(sitDel).toBeGreaterThan(-1)
+    expect(incDel).toBeLessThan(sitDel)
+    expect(
+      calls.some(
+        (c) =>
+          c.table === 'exam_sitting_incidents' &&
+          JSON.stringify(c.args).includes('sitting_id') &&
+          JSON.stringify(c.args).includes('s1'),
+      ),
+    ).toBe(true)
+  })
+
+  it('deletes notes and incidents that reference a seeded user before the user is deleted', async () => {
+    const calls = await run()
+    const userDel = idx(calls, (c) => c.table === 'users' && c.method === 'delete')
+    expect(userDel).toBeGreaterThan(-1)
+    const lastNote = calls.findLastIndex(
+      (c) => c.table === 'exam_attempt_notes' && c.method === 'delete',
+    )
+    const lastInc = calls.findLastIndex(
+      (c) => c.table === 'exam_sitting_incidents' && c.method === 'delete',
+    )
+    expect(lastNote).toBeLessThan(userDel)
+    expect(lastInc).toBeLessThan(userDel)
+    for (const col of ['author_id', 'student_id', 'edited_by', 'deleted_by'])
+      expect(mentions(calls, 'exam_attempt_notes', col), col).toBe(true)
+    for (const col of ['author_id', 'edited_by', 'deleted_by'])
+      expect(mentions(calls, 'exam_sitting_incidents', col), col).toBe(true)
+  })
+
+  it.each(['exam_attempt_notes', 'exam_sitting_incidents'])(
+    'scopes every %s delete to org-7',
+    async (table) => {
+      const calls = await run()
+      expect(del(calls, table).length).toBeGreaterThan(0)
+      expectScoped(calls, table, (c) => c.method === 'delete')
+    },
+  )
+})
