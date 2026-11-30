@@ -15,13 +15,14 @@ export const ENTRY_STATUS_LABEL: Record<EntryStatus, string> = {
   discarded: 'Attempt discarded',
 }
 
-// Typed on RESERVED_VOID_REASONS so a sixth reserved reason fails tsc until it is labelled.
+// Typed on RESERVED_VOID_REASONS so a seventh reserved reason fails tsc until it is labelled.
 const VOID_REASON_LABEL: Record<(typeof RESERVED_VOID_REASONS)[number], string> = {
   sitting_closed: 'sitting closed',
   sitting_cancelled: 'sitting cancelled',
   reissued_after_expiry: 're-issued after expiry',
   entry_removed: 'exam removed',
   passed_elsewhere: 'passed elsewhere',
+  attempt_ended_technical: 'ended for a technical or medical reason',
 }
 
 const SHOWS_CODE: ReadonlySet<EntryStatus> = new Set(['waiting', 'ready', 'running', 'finished'])

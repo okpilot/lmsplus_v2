@@ -49,7 +49,9 @@ const RESERVED = [
   'entry_removed',
   'reissued_after_expiry',
   'passed_elsewhere',
+  'attempt_ended_technical',
   '  sitting_cancelled  ',
+  '  attempt_ended_technical  ',
 ]
 
 async function codeState(admin: Admin, codeId: string, orgId: string) {

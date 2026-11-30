@@ -122,6 +122,20 @@ describe('entryFacts', () => {
     expect(out).not.toContain(reason)
   })
 
+  it('3.16a AC5/AC6: labels attempt_ended_technical, never the raw token', () => {
+    expect(RESERVED_VOID_REASONS).toContain('attempt_ended_technical')
+    expect(
+      entryFacts(entry({ status: 'voided_attempt', voidReason: 'attempt_ended_technical' }), {
+        sharedExpiry: false,
+      }),
+    ).not.toContain('attempt_ended_technical')
+    expect(
+      entryFacts(entry({ status: 'voided', voidReason: 'attempt_ended_technical' }), {
+        sharedExpiry: false,
+      }),
+    ).toBe('Voided: ended for a technical or medical reason')
+  })
+
   it('shows a free-text reason that collides with an Object prototype key verbatim', () => {
     expect(
       entryFacts(entry({ status: 'voided', voidReason: 'toString' }), { sharedExpiry: false }),

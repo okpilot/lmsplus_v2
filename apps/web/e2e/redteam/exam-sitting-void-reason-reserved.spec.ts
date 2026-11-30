@@ -40,13 +40,15 @@ const NA_STUDENT_EMAIL = 'redteam-na-student@lmsplus.local'
 const NA_STUDENT_PASSWORD = 'redteam-na-student-2026!'
 const NA_FREE_TEXT = '[E2E_REDTEAM_NA] wrong person, reissue later'
 
-/** The tokens the sitting RPCs write themselves; mirrored by RESERVED_VOID_REASONS (schema.ts). */
+/** RESERVED_VOID_REASONS (schema.ts) plus a btrim-padded variant. */
 const RESERVED = [
   'sitting_closed',
   'sitting_cancelled',
   'entry_removed',
   'reissued_after_expiry',
   'passed_elsewhere',
+  'attempt_ended_technical',
+  '  attempt_ended_technical  ',
 ] as const
 
 async function codeState(admin: Admin, codeId: string) {

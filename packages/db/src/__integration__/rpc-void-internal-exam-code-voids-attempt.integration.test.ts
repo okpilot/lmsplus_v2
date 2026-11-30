@@ -370,6 +370,18 @@ describe('RPC: void_internal_exam_code voids a live attempt (voided_at, nothing 
       },
     )
 
+    it.each(['attempt_ended_technical', '  attempt_ended_technical  '])(
+      '3.16a AC2: reserved token %j -> invalid_input, code and session unchanged',
+      async (reason) => {
+        const w = await world()
+        expect((await voidIt(a1c, w.code, reason)).error?.message).toBe('invalid_input')
+        const s = await session(w.session)
+        expect(s.ended_at).toBeNull()
+        expect(s.voided_at).toBeNull()
+        expect((await codeRow(w.code)).voided_at).toBeNull()
+      },
+    )
+
     it('non-admin -> not_admin', async () => {
       const w = await world()
       expect((await voidIt(w.client, w.code)).error?.message).toBe('not_admin')

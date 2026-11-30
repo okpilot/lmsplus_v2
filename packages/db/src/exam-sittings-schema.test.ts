@@ -271,6 +271,12 @@ describe('VoidSittingCodeSchema', () => {
     expect(parse('VoidSittingCodeSchema', { ...ok, reason: token }).success).toBe(false)
     expect(parse('VoidSittingCodeSchema', { ...ok, reason: `  ${token}  ` }).success).toBe(false)
   })
+  it('3.16a AC5: reserves attempt_ended_technical', () => {
+    expect(schema.RESERVED_VOID_REASONS).toContain('attempt_ended_technical')
+    expect(
+      parse('VoidSittingCodeSchema', { ...ok, reason: '  attempt_ended_technical  ' }).success,
+    ).toBe(false)
+  })
   it('accepts text that merely contains a system token', () => {
     expect(
       parse('VoidSittingCodeSchema', { ...ok, reason: 'not sitting_cancelled, my mistake' })
