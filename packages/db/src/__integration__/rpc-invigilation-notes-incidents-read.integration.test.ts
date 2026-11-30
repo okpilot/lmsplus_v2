@@ -1,7 +1,7 @@
-import { spawnSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { cleanupReferenceData, cleanupTestData } from './cleanup'
+import { cleanupReferenceData, cleanupTestData, type ReferenceIds } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
+import { psql } from './psql'
 import { seedReferenceData } from './seed'
 import {
   createTestOrg,
@@ -52,37 +52,57 @@ const mustRow = <T extends Record<string, unknown> = Record<string, unknown>>(
 }
 const token = (r: Res) => r.error?.message
 
-function psql(sql: string): string {
-  const args = ['-U', 'postgres', '-d', 'postgres', '-tAq', '-v', 'ON_ERROR_STOP=1']
-  let r = spawnSync('psql', ['-h', 'localhost', '-p', '54322', ...args], {
-    input: sql,
-    encoding: 'utf8',
-    env: { ...process.env, PGPASSWORD: 'postgres' },
-  })
-  if (r.error) {
-    r = spawnSync('docker', ['exec', '-i', 'supabase_db_lmsplusv2', 'psql', ...args], {
-      input: sql,
-      encoding: 'utf8',
-    })
+/** psql as postgres; any stderr or non-zero exit fails the caller before the output is read. */
+function psqlOut(sql: string): string {
+  const { out, err } = psql(sql)
+  if (err) throw new Error(`psql: ${err}`)
+  return out
+}
+
+type Tracker = { orgA?: string; orgB?: string; aIds: string[]; bIds: string[]; refs?: ReferenceIds }
+const newTracker = (): Tracker => ({ aIds: [], bIds: [] })
+
+/** Every step runs in its own try/catch; reference data only when no earlier step failed. */
+async function teardownWorld(t: Tracker) {
+  const errors: string[] = []
+  const orgs: [string, string | undefined, string[]][] = [
+    ['org A', t.orgA, t.aIds],
+    ['org B', t.orgB, t.bIds],
+  ]
+  for (const [label, orgId, userIds] of orgs) {
+    if (!orgId) continue
+    try {
+      await cleanupTestData({ admin, orgId, userIds })
+    } catch (e) {
+      errors.push(`cleanupTestData ${label}: ${e instanceof Error ? e.message : String(e)}`)
+    }
   }
-  return (r.stdout ?? '').trim()
+  if (errors.length === 0 && t.refs) {
+    try {
+      await cleanupReferenceData({ admin, refs: [t.refs] })
+    } catch (e) {
+      errors.push(`cleanupReferenceData: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+  if (errors.length > 0) throw new Error(`afterAll: ${errors.join('; ')}`)
 }
 
 type SittingState = 'scheduled' | 'open' | 'closed' | 'cancelled'
 
-async function buildWorld(tag: string) {
+async function buildWorld(tag: string, track: Tracker) {
   const orgA = await createTestOrg({
     admin,
     name: `${tag} A ${suffix}`,
     slug: `${tag}-a-${suffix}`,
   })
+  track.orgA = orgA
   const orgB = await createTestOrg({
     admin,
     name: `${tag} B ${suffix}`,
     slug: `${tag}-b-${suffix}`,
   })
-  const aIds: string[] = []
-  const bIds: string[] = []
+  track.orgB = orgB
+  const { aIds, bIds } = track
   const emails: Record<string, string> = {}
   const mk = async (
     org: string,
@@ -135,6 +155,7 @@ async function buildWorld(tag: string) {
     topicCode: `SK${suffix}-01`,
     topicName: `Sit K Topic ${suffix}`,
   })
+  track.refs = refs
   must(
     await admin.from('exam_configs').insert({
       organization_id: orgA,
@@ -153,11 +174,6 @@ async function buildWorld(tag: string) {
     u,
     c,
     sub: refs.subjectId,
-    async teardown() {
-      await cleanupTestData({ admin, orgId: orgA, userIds: aIds })
-      await cleanupTestData({ admin, orgId: orgB, userIds: bIds })
-      await cleanupReferenceData({ admin, refs: [refs] })
-    },
     async sitting(
       o: {
         day?: number
@@ -317,17 +333,14 @@ const NOTE_T = 'exam_attempt_notes'
 const INC_T = 'exam_sitting_incidents'
 
 describe('RPC: notes and incidents readers and roster note_count (#1778 3.14b)', () => {
+  const track = newTracker()
   let w: Awaited<ReturnType<typeof buildWorld>>
   beforeAll(async () => {
-    w = await buildWorld('ntr')
+    w = await buildWorld('ntr', track)
     await w.setUser(w.u.a2, { deleted_at: new Date().toISOString() })
   })
   afterAll(async () => {
-    if (w) {
-      await admin.from(NOTE_T).delete().eq('organization_id', w.orgA)
-      await admin.from(INC_T).delete().eq('organization_id', w.orgA)
-    }
-    await w?.teardown()
+    await teardownWorld(track)
   })
   type Cl = { rpc: (f: string, a: object) => PromiseLike<Res> }
   const addNote = (c: Cl, s: string, t: string) =>
@@ -362,11 +375,11 @@ describe('RPC: notes and incidents readers and roster note_count (#1778 3.14b)',
     return r[r.length - 1]?.id as string
   }
   const bulkNotes = (sc: Scene, total: number, deleted = 0) =>
-    psql(
+    psqlOut(
       `INSERT INTO public.${NOTE_T} (organization_id, session_id, student_id, author_id, note, created_at, deleted_at, deleted_by) SELECT '${w.orgA}','${sc.sess}','${w.u.s1}','${w.u.i1}','bulk '||g, now() - (g||' seconds')::interval, CASE WHEN g <= ${deleted} THEN now() END, CASE WHEN g <= ${deleted} THEN '${w.u.i1}'::uuid END FROM generate_series(1,${total}) g;`,
     )
   const bulkIncs = (sc: Scene, total: number, deleted = 0) =>
-    psql(
+    psqlOut(
       `INSERT INTO public.${INC_T} (organization_id, sitting_id, category, incident_text, author_id, created_at, deleted_at, deleted_by) SELECT '${w.orgA}','${sc.sid}','other','bulk '||g,'${w.u.i1}', now() - (g||' seconds')::interval, CASE WHEN g <= ${deleted} THEN now() END, CASE WHEN g <= ${deleted} THEN '${w.u.i1}'::uuid END FROM generate_series(1,${total}) g;`,
     )
 
@@ -485,25 +498,28 @@ describe('RPC: notes and incidents readers and roster note_count (#1778 3.14b)',
   })
 
   it('AC33: each reader and edit/delete incident writer checks staff first, then the invigilator, before any write', () => {
-    for (const fn of [
-      'list_attempt_notes',
-      'list_sitting_incidents',
-      'edit_sitting_incident',
-      'delete_sitting_incident',
-    ]) {
-      const src = psql(
-        `SELECT p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = '${fn}';`,
+    const fns: [string, string, boolean][] = [
+      ['list_attempt_notes', '(uuid)', false],
+      ['list_sitting_incidents', '(uuid)', false],
+      ['edit_sitting_incident', '(uuid,text,text)', true],
+      ['delete_sitting_incident', '(uuid)', true],
+    ]
+    for (const [fn, sig, writes] of fns) {
+      const raw = psqlOut(
+        `SELECT prosrc FROM pg_proc WHERE oid = 'public.${fn}${sig}'::regprocedure;`,
       )
-      const guard = src.indexOf('sitting_staff_guard')
-      const checks = ['invigilated_attempt', 'sitting_invigilator_check']
-        .map((k) => src.indexOf(k))
-        .filter((i) => i >= 0)
-      expect(guard, fn).toBeGreaterThanOrEqual(0)
-      expect(checks.length, fn).toBeGreaterThan(0)
-      const check = Math.min(...checks)
-      expect(check, fn).toBeGreaterThan(guard)
-      const write = src.search(/INSERT INTO|UPDATE\s+(public\.)?exam_/i)
-      if (write >= 0) expect(write, fn).toBeGreaterThan(check)
+      const src = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '')
+      const guard = src.search(
+        /SELECT\s+\*\s+INTO\s+v_g\s+FROM\s+private\.sitting_staff_guard\(\)\s*;/i,
+      )
+      const check = src.search(
+        /PERFORM\s+(?:1\s+FROM\s+private\.invigilated_attempt|private\.sitting_invigilator_check)\s*\(/i,
+      )
+      expect(guard, `${fn} guard`).toBeGreaterThanOrEqual(0)
+      expect(check, `${fn} invigilator check`).toBeGreaterThan(guard)
+      const write = src.search(/\b(?:INSERT\s+INTO|UPDATE)\s+public\.exam_/i)
+      if (writes) expect(write, `${fn} write`).toBeGreaterThan(check)
+      else expect(write, `${fn} is read-only`).toBe(-1)
     }
   })
 

@@ -1,7 +1,7 @@
-import { spawnSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { cleanupReferenceData, cleanupTestData } from './cleanup'
+import { cleanupReferenceData, cleanupTestData, type ReferenceIds } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
+import { psql } from './psql'
 import { seedReferenceData } from './seed'
 import {
   createTestOrg,
@@ -52,37 +52,57 @@ const mustRow = <T extends Record<string, unknown> = Record<string, unknown>>(
 }
 const token = (r: Res) => r.error?.message
 
-function psql(sql: string): string {
-  const args = ['-U', 'postgres', '-d', 'postgres', '-tAq', '-v', 'ON_ERROR_STOP=1']
-  let r = spawnSync('psql', ['-h', 'localhost', '-p', '54322', ...args], {
-    input: sql,
-    encoding: 'utf8',
-    env: { ...process.env, PGPASSWORD: 'postgres' },
-  })
-  if (r.error) {
-    r = spawnSync('docker', ['exec', '-i', 'supabase_db_lmsplusv2', 'psql', ...args], {
-      input: sql,
-      encoding: 'utf8',
-    })
+/** psql as postgres; any stderr or non-zero exit fails the caller before the output is read. */
+function psqlOut(sql: string): string {
+  const { out, err } = psql(sql)
+  if (err) throw new Error(`psql: ${err}`)
+  return out
+}
+
+type Tracker = { orgA?: string; orgB?: string; aIds: string[]; bIds: string[]; refs?: ReferenceIds }
+const newTracker = (): Tracker => ({ aIds: [], bIds: [] })
+
+/** Every step runs in its own try/catch; reference data only when no earlier step failed. */
+async function teardownWorld(t: Tracker) {
+  const errors: string[] = []
+  const orgs: [string, string | undefined, string[]][] = [
+    ['org A', t.orgA, t.aIds],
+    ['org B', t.orgB, t.bIds],
+  ]
+  for (const [label, orgId, userIds] of orgs) {
+    if (!orgId) continue
+    try {
+      await cleanupTestData({ admin, orgId, userIds })
+    } catch (e) {
+      errors.push(`cleanupTestData ${label}: ${e instanceof Error ? e.message : String(e)}`)
+    }
   }
-  return (r.stdout ?? '').trim()
+  if (errors.length === 0 && t.refs) {
+    try {
+      await cleanupReferenceData({ admin, refs: [t.refs] })
+    } catch (e) {
+      errors.push(`cleanupReferenceData: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+  if (errors.length > 0) throw new Error(`afterAll: ${errors.join('; ')}`)
 }
 
 type SittingState = 'scheduled' | 'open' | 'closed' | 'cancelled'
 
-async function buildWorld(tag: string) {
+async function buildWorld(tag: string, track: Tracker) {
   const orgA = await createTestOrg({
     admin,
     name: `${tag} A ${suffix}`,
     slug: `${tag}-a-${suffix}`,
   })
+  track.orgA = orgA
   const orgB = await createTestOrg({
     admin,
     name: `${tag} B ${suffix}`,
     slug: `${tag}-b-${suffix}`,
   })
-  const aIds: string[] = []
-  const bIds: string[] = []
+  track.orgB = orgB
+  const { aIds, bIds } = track
   const emails: Record<string, string> = {}
   const mk = async (
     org: string,
@@ -135,6 +155,7 @@ async function buildWorld(tag: string) {
     topicCode: `SK${suffix}-01`,
     topicName: `Sit K Topic ${suffix}`,
   })
+  track.refs = refs
   must(
     await admin.from('exam_configs').insert({
       organization_id: orgA,
@@ -153,11 +174,6 @@ async function buildWorld(tag: string) {
     u,
     c,
     sub: refs.subjectId,
-    async teardown() {
-      await cleanupTestData({ admin, orgId: orgA, userIds: aIds })
-      await cleanupTestData({ admin, orgId: orgB, userIds: bIds })
-      await cleanupReferenceData({ admin, refs: [refs] })
-    },
     async sitting(
       o: {
         day?: number
@@ -317,14 +333,14 @@ const INC_T = 'exam_sitting_incidents'
 const long = (n: number) => 'x'.repeat(n)
 
 describe('RPC: incident edit and delete (#1778 3.14b)', () => {
+  const track = newTracker()
   let w: Awaited<ReturnType<typeof buildWorld>>
   beforeAll(async () => {
-    w = await buildWorld('nie')
+    w = await buildWorld('nie', track)
     await w.setUser(w.u.a2, { deleted_at: new Date().toISOString() })
   })
   afterAll(async () => {
-    if (w) await admin.from(INC_T).delete().eq('organization_id', w.orgA)
-    await w?.teardown()
+    await teardownWorld(track)
   })
   type Cl = { rpc: (f: string, a: object) => PromiseLike<Res> }
   const edit = (c: Cl, id: string | null, cat: string | null, t: string | null) =>
@@ -601,8 +617,9 @@ describe('RPC: incident edit and delete (#1778 3.14b)', () => {
 
   it('AC14b: incident writers lock their row org-scoped and refuse a missing row', () => {
     for (const fn of ['edit_sitting_incident', 'delete_sitting_incident']) {
-      const src = psql(
-        `SELECT prosrc FROM pg_proc WHERE proname='${fn}' AND pronamespace='public'::regnamespace;`,
+      const sig = fn === 'edit_sitting_incident' ? '(uuid,text,text)' : '(uuid)'
+      const src = psqlOut(
+        `SELECT prosrc FROM pg_proc WHERE oid = 'public.${fn}${sig}'::regprocedure;`,
       )
       expect(src, fn).toMatch(
         /i\.id = p_incident_id AND i\.organization_id = v_g\.org_id FOR UPDATE;\s*IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'/,

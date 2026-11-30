@@ -1436,14 +1436,22 @@ describe('cleanupE2eExamSittings (notes and incidents, error paths)', () => {
   })
 
   it('throws on a notes delete error and retires no session', async () => {
-    const { calls, deleteUser } = withAuth({ ...seededSitting(), exam_attempt_notes: [boom] })
+    const { calls, deleteUser } = withAuth({
+      ...seededSitting(),
+      users: [{ data: [{ id: 'u1' }], error: null }],
+      exam_attempt_notes: [boom],
+    })
     await expect(cleanupE2eExamSittings()).rejects.toThrow(/seed notes delete: boom/)
     expect(calls.some((c) => c.table === 'quiz_sessions' && c.method === 'update')).toBe(false)
     expect(deleteUser).not.toHaveBeenCalled()
   })
 
   it('throws on an incidents delete error and deletes neither the sitting nor the users', async () => {
-    const { calls, deleteUser } = withAuth({ ...seededSitting(), exam_sitting_incidents: [boom] })
+    const { calls, deleteUser } = withAuth({
+      ...seededSitting(),
+      users: [{ data: [{ id: 'u1' }], error: null }],
+      exam_sitting_incidents: [boom],
+    })
     await expect(cleanupE2eExamSittings()).rejects.toThrow(/seed incidents delete: boom/)
     expect(calls.some((c) => c.table === 'exam_sittings' && c.method === 'delete')).toBe(false)
     expect(deleteUser).not.toHaveBeenCalled()
