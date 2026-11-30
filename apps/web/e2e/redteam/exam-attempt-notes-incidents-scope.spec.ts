@@ -174,7 +174,10 @@ test.describe('Red Team: attempt notes + incidents writer scope (OT, OU, OV)', (
     const now = new Date().toISOString()
     const sess = sessionIds.splice(0)
     const sits = [...track.sittingIds]
-    const steps: [string, () => PromiseLike<{ error: { message: string } | null }>][] = [
+    const steps: [
+      string,
+      () => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>,
+    ][] = [
       [
         'notes',
         () =>
@@ -182,7 +185,8 @@ test.describe('Red Team: attempt notes + incidents writer scope (OT, OU, OV)', (
             .from('exam_attempt_notes')
             .update({ deleted_at: now, deleted_by: egmontAdminId })
             .in('session_id', sess)
-            .is('deleted_at', null),
+            .is('deleted_at', null)
+            .select('id'),
       ],
       [
         'incidents',
@@ -191,7 +195,8 @@ test.describe('Red Team: attempt notes + incidents writer scope (OT, OU, OV)', (
             .from('exam_sitting_incidents')
             .update({ deleted_at: now, deleted_by: egmontAdminId })
             .in('sitting_id', sits)
-            .is('deleted_at', null),
+            .is('deleted_at', null)
+            .select('id'),
       ],
       [
         'sessions',
@@ -200,13 +205,16 @@ test.describe('Red Team: attempt notes + incidents writer scope (OT, OU, OV)', (
             .from('quiz_sessions')
             .update({ deleted_at: now })
             .in('id', sess)
-            .is('deleted_at', null),
+            .is('deleted_at', null)
+            .select('id'),
       ],
     ]
     for (const [label, run] of steps) {
       try {
-        const { error } = await run()
+        const { data, error } = await run()
         if (error) errors.push(`${label}: ${error.message}`)
+        else if (data && data.length > 0)
+          console.log(`cleanup ${label}: soft-deleted ${data.length} row(s)`)
       } catch (e) {
         errors.push(`${label}: ${e instanceof Error ? e.message : String(e)}`)
       }
