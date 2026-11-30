@@ -2787,6 +2787,7 @@ export type Database = {
         Returns: {
           answered_count: number
           attempt_number: number
+          end_reason: string
           ended_at: string
           id: string
           passed: boolean

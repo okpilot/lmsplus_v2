@@ -678,6 +678,7 @@ describe('RPC: end_internal_attempt', () => {
       'public.end_internal_attempt',
       'public.list_exam_sitting_roster',
       'public.list_invigilation_roster',
+      'public.list_my_internal_exam_history',
     ])
     const ro = psql(
       `SELECT p.prosrc ~* '\\m(update|insert)\\M' FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'list_invigilation_roster';`,
