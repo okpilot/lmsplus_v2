@@ -178,6 +178,43 @@ describe('SittingBody incident log (B11)', () => {
     totalCount: 2,
   }
 
+  const own = { rows: [incident('i-1', 'Noise in corridor')], totalCount: 1 }
+
+  it('shows own incident controls when not degraded', () => {
+    render(
+      <SittingBody
+        view={{
+          degraded: false,
+          sitting: detail('open'),
+          roster,
+          poll: false,
+          viewer: VIEWER,
+          incidents: own,
+        }}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+  })
+
+  it('hides own incident controls when degraded', () => {
+    render(
+      <SittingBody
+        view={{
+          degraded: true,
+          sitting: detail('open'),
+          roster,
+          poll: true,
+          viewer: VIEWER,
+          incidents: own,
+        }}
+      />,
+    )
+    expect(screen.getByText('Noise in corridor')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+  })
+
   it('renders the incident log from view.incidents', () => {
     render(
       <SittingBody

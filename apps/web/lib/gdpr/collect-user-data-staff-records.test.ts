@@ -26,14 +26,14 @@ const MOCK_USER = {
 }
 
 /** Every read resolves empty; `.single()` resolves the user row. Records tables read. */
-function makeClient() {
+function makeClient(userResult: unknown = { data: MOCK_USER, error: null }) {
   const tables: string[] = []
   const handler: ProxyHandler<Record<string, unknown>> = {
     get(target, prop) {
       if (prop === 'then') {
         return (resolve: (v: unknown) => void) => resolve({ data: [], count: 0, error: null })
       }
-      if (prop === 'single') return () => Promise.resolve({ data: MOCK_USER, error: null })
+      if (prop === 'single') return () => Promise.resolve(userResult)
       return () => new Proxy(target, handler)
     },
   }
@@ -128,5 +128,15 @@ describe('collectUserData staffRecords option (B13)', () => {
     const result = await collectUserData(client, USER_ID, {})
     for (const k of KEYS) expect(Object.keys(result)).not.toContain(k)
     expect(m.about).not.toHaveBeenCalled()
+  })
+
+  it('throws User not found without calling any staff reader', async () => {
+    const { client: failing } = makeClient({ data: null, error: { message: 'x' } })
+    await expect(
+      collectUserData(failing, USER_ID, { staffRecords: { organizationId: ORG_ID } }),
+    ).rejects.toThrow('User not found')
+    expect(m.about).not.toHaveBeenCalled()
+    expect(m.authored).not.toHaveBeenCalled()
+    expect(m.incidents).not.toHaveBeenCalled()
   })
 })

@@ -227,13 +227,14 @@ export async function collectUserData(
   options?: { staffRecords?: { organizationId: string } },
 ): Promise<GdprExportPayload> {
   const org = options?.staffRecords?.organizationId
-  const staffPromise = org ? fetchStaffSections(supabase, userId, org) : null
   const r = await fetchPrimarySections(supabase, userId)
   if (r.user.error || !r.user.data) throw new Error('User not found')
 
   // The sessions-read error guard also protects .map() if a future refactor returns data: null.
   const sessionIds = r.sessions.error ? [] : r.sessions.data.map((s) => s.id)
-  const scoped = await fetchSessionScopedSections(supabase, sessionIds)
-  const staff = staffPromise ? await staffPromise : null
+  const [scoped, staff] = await Promise.all([
+    fetchSessionScopedSections(supabase, sessionIds),
+    org ? fetchStaffSections(supabase, userId, org) : Promise.resolve(null),
+  ])
   return buildPayload({ r, scoped, staff }, r.user.data)
 }

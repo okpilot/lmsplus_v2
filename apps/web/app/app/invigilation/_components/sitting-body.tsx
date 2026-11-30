@@ -34,7 +34,7 @@ export function SittingBody({ view }: Readonly<{ view: SittingView }>) {
       {s && (
         <IncidentLog
           incidents={view.incidents ?? null}
-          viewer={view.viewer ?? null}
+          viewer={view.degraded ? null : (view.viewer ?? null)}
           sittingId={s.id}
           status={s.status}
         />
