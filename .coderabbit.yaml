@@ -627,6 +627,8 @@ reviews:
           `extra_seconds`. An `internal_exam` finish/answer deadline in SQL must be
           `private.session_deadline(started_at, time_limit_seconds, extra_seconds)`; flag one that
           omits `extra_seconds` or the 30 s grace, or inlines `started_at + time_limit_seconds`.
+          `private.session_deadline` keeps EXECUTE revoked from PUBLIC, anon and authenticated; flag
+          any GRANT of it.
           The TS overdue check and countdown, `list_invigilation_roster` and
           `private.sitting_live_counts` do not yet honour it: known gaps, not a defect in a diff that
           does not touch them.
