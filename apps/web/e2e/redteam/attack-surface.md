@@ -1,6 +1,6 @@
 # Red Team — Attack Surface Map
 
-> Last updated: 2026-11-30 (#1778: OR extra_seconds row) | 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows; OL, OM, ON, OO, OP, OQ start admit gate rows)
+> Last updated: 2026-11-30 (#1778: OR, OS extra_seconds rows) | 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows; OL, OM, ON, OO, OP, OQ start admit gate rows)
 
 > `answer_matches`: EXECUTE revoked from PUBLIC, anon, authenticated; granted to service_role.
 
@@ -412,6 +412,7 @@
 | OP | start_internal_exam_session-remote-sitting-forged-declaration-version-in-person-empty-case-overlength | MEDIUM | exam-sitting-declaration-version-forgery.spec.ts | BLOCKED |  | input-injection |
 | OQ | start_internal_exam_session-sitting-code-omitted-or-null-declaration-version-declaration_required-code-unconsumed-cross-ref-OP | MEDIUM | exam-sitting-declaration-required.spec.ts | BLOCKED |  | input-injection |
 | OR | quiz_sessions-extra_seconds-student-update-upsert-finish_quiz_session-expiry | HIGH | quiz-session-extra-seconds-forgery.spec.ts | BLOCKED | #1778 | mass-assignment |
+| OS | save_quiz_answer-complete_overdue_exam_session-finish_quiz_session-extra_seconds-upper-bound | MEDIUM | quiz-session-extra-seconds-upper-bound.spec.ts | BLOCKED | #1778 | sibling-guard-gap |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
