@@ -26,15 +26,19 @@ export function extractPassMark(config: unknown): number | null {
   return pm
 }
 
-// 30s grace window mirrors finish_quiz_session (mig 20261004000300) and Layer 1 RPC
-// (mig 052). A TS-only check that fires sooner would call complete_overdue
+// 30s grace window mirrors private.session_deadline, used by every SQL deadline site
+// (finish, lock, sweep, start). A TS-only check that fires sooner would call complete_overdue
 // which RAISEs 'session is not overdue' and routes the row to the orphaned
 // banner — diverging UI from the truth on the server.
 const OVERDUE_GRACE_SECONDS = 30
 
-export function isExamOverdue(startedAt: string, timeLimitSeconds: number): boolean {
+export function isExamOverdue(
+  startedAt: string,
+  timeLimitSeconds: number,
+  extraSeconds = 0,
+): boolean {
   if (timeLimitSeconds <= 0) return false
   const startedMs = Date.parse(startedAt)
   if (!Number.isFinite(startedMs)) return false
-  return Date.now() > startedMs + (timeLimitSeconds + OVERDUE_GRACE_SECONDS) * 1000
+  return Date.now() > startedMs + (timeLimitSeconds + extraSeconds + OVERDUE_GRACE_SECONDS) * 1000
 }

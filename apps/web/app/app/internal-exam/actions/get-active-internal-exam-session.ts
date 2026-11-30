@@ -50,7 +50,9 @@ export async function getActiveInternalExamSession(): Promise<GetActiveInternalE
 
     const { data, error } = await supabase
       .from('quiz_sessions')
-      .select('id, subject_id, started_at, time_limit_seconds, config, easa_subjects(name, short)')
+      .select(
+        'id, subject_id, started_at, time_limit_seconds, extra_seconds, config, easa_subjects(name, short)',
+      )
       .eq('student_id', user.id)
       .eq('organization_id', userRow.organization_id)
       .is('ended_at', null)
@@ -101,7 +103,7 @@ export async function getActiveInternalExamSession(): Promise<GetActiveInternalE
         continue
       }
       const timeLimitSeconds = rawTimeLimit
-      if (isExamOverdue(row.started_at, timeLimitSeconds)) {
+      if (isExamOverdue(row.started_at, timeLimitSeconds, row.extra_seconds ?? 0)) {
         const { error: rpcErr } = await supabase.rpc('complete_overdue_exam_session', {
           p_session_id: row.id,
         })
