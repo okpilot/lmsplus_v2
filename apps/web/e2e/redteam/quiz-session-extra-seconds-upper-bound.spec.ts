@@ -162,7 +162,18 @@ test.describe('Red Team: extra_seconds deadline upper bound (Vector OS)', () => 
     expect(early.error?.message).toMatch(/session is not overdue/)
     expect(await endedAt(inside)).toBeNull()
     const out = await finish(inside)
-    expect(out).toStrictEqual(expect.objectContaining({ total_questions: 1, answered_count: 1 }))
+    expect(out).toStrictEqual(
+      expect.objectContaining({
+        total_questions: 1,
+        answered_count: 1,
+        correct_count: expect.any(Number),
+        score_percentage: expect.any(Number),
+        passed: expect.any(Boolean),
+      }),
+    )
+    expect([0, 1]).toContain(out.correct_count)
+    expect(out.score_percentage as number).toBeGreaterThanOrEqual(0)
+    expect(out.score_percentage as number).toBeLessThanOrEqual(100)
     expect(out.expired).toBeUndefined()
     expect(Array.isArray(out.results) ? out.results : []).toHaveLength(1)
     expect((out.results as Array<{ question_id: string }>)[0]?.question_id).toBe(q1)
