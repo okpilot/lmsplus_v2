@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({ add: vi.fn(), edit: vi.fn(), del: vi.fn() }))
@@ -140,12 +141,16 @@ describe('IncidentLog controls (B24)', () => {
 
   it.each(['scheduled', 'cancelled'] as const)('gives no controls on a %s sitting', (status) => {
     renderLog({ incidents: two, viewer: ADMIN, status })
+    expect(screen.getByText('Mine')).toBeInTheDocument()
+    expect(screen.getByText('Theirs')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
   })
 
   it('gives no controls when the viewer is null', () => {
     renderLog({ incidents: two, viewer: null })
+    expect(screen.getByText('Mine')).toBeInTheDocument()
+    expect(screen.getByText('Theirs')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
   })
@@ -172,5 +177,26 @@ describe('IncidentLog controls (B24)', () => {
     })
     expect(item('Edited one')).toHaveTextContent('Edited 10:02:03 UTC by Bob Admin')
     expect(item('Plain one')).not.toHaveTextContent('Edited')
+  })
+
+  it('keeps an open edit draft across a live refresh and prefills the new server text after close', async () => {
+    const user = userEvent.setup()
+    const rows = (text: string) => ({ rows: [incident({ text })], totalCount: 1 })
+    const view = (text: string) => (
+      <IncidentLog incidents={rows(text)} viewer={INSTRUCTOR} sittingId="sit-1" status="open" />
+    )
+    const { rerender } = render(view('Original'))
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByRole('textbox'), ' draft')
+    rerender(view('Changed by someone else'))
+    expect(within(screen.getByRole('dialog')).getByRole('textbox')).toHaveValue('Original draft')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    rerender(view('Changed by someone else'))
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(within(await screen.findByRole('dialog')).getByRole('textbox')).toHaveValue(
+      'Changed by someone else',
+    )
   })
 })

@@ -30,6 +30,9 @@ function EditIncident({ incident, sittingId }: Readonly<Omit<ControlProps, 'head
   const [editing, setEditing] = useState(false)
   const editRef = useRef<HTMLButtonElement>(null)
   const { id, category, text } = incident
+  const liveKey = `${category}:${text}`
+  const [openKey, setOpenKey] = useState(liveKey)
+  const dialogKey = editing ? openKey : liveKey
   return (
     <>
       <Button
@@ -38,12 +41,15 @@ function EditIncident({ incident, sittingId }: Readonly<Omit<ControlProps, 'head
         variant="ghost"
         size="sm"
         className="text-caption"
-        onClick={() => setEditing(true)}
+        onClick={() => {
+          setOpenKey(liveKey)
+          setEditing(true)
+        }}
       >
         Edit
       </Button>
       <IncidentDialog
-        key={`${category}:${text}`}
+        key={dialogKey}
         mode="edit"
         open={editing}
         onOpenChange={setEditing}

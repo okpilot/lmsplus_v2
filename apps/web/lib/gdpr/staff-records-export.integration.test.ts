@@ -25,6 +25,7 @@ let orgId: string
 let otherOrgId: string
 let adminId: string
 let instructorId: string
+let instructor2Id: string
 let studentId: string
 let otherStudentId: string
 let refs: ReferenceIds
@@ -115,6 +116,13 @@ describe('collectUserData staff records (app-layer integration)', () => {
       password,
       role: 'instructor',
     })
+    instructor2Id = await createTestUser({
+      admin,
+      orgId,
+      email: `ins2-${studentEmail}`,
+      password,
+      role: 'instructor',
+    })
     studentId = await createTestUser({
       admin,
       orgId,
@@ -162,7 +170,13 @@ describe('collectUserData staff records (app-layer integration)', () => {
       deleted_at: now,
     })
     await seedNote('other', sessionOther, otherStudentId, 'Note about someone else')
+    await seedNote('otherAuthor', sessionOther, otherStudentId, 'Note by second instructor', {
+      author_id: instructor2Id,
+    })
     await seedIncident('incidentLive', 'Live incident')
+    await seedIncident('incidentOtherAuthor', 'Incident by second instructor', {
+      author_id: instructor2Id,
+    })
     await seedIncident('incidentDeleted', 'Deleted incident', {
       deleted_by: adminId,
       deleted_at: now,
@@ -173,7 +187,7 @@ describe('collectUserData staff records (app-layer integration)', () => {
     await cleanupTestData({
       admin,
       orgId,
-      userIds: [adminId, instructorId, studentId, otherStudentId],
+      userIds: [adminId, instructorId, instructor2Id, studentId, otherStudentId],
     })
     await cleanupTestData({ admin, orgId: otherOrgId, userIds: [] })
     await cleanupReferenceData({ admin, refs: [refs] })
@@ -232,6 +246,8 @@ describe('collectUserData staff records (app-layer integration)', () => {
         ]),
       )
     }
+    expect(notes.map((n) => n.id)).not.toContain(ids.otherAuthor)
+    expect(incidents.map((i) => i.id)).not.toContain(ids.incidentOtherAuthor)
     expect(JSON.stringify(payload)).not.toContain('Live incident')
     expect(JSON.stringify(payload)).not.toContain('Live note about S')
   })

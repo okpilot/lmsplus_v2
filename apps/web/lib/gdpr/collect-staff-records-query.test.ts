@@ -176,4 +176,19 @@ describe('every reader (B12)', () => {
     const { client } = makeClient()
     expect(await fn(client, USER, ORG)).toEqual({ data: [{ id: 'r-1' }], error: null })
   })
+
+  it.each([
+    ['fetchAttemptNotesAbout', fetchAttemptNotesAbout],
+    ['fetchAttemptNotesAuthored', fetchAttemptNotesAuthored],
+    ['fetchIncidentsAuthored', fetchIncidentsAuthored],
+  ])('%s returns the page error after a successful count', async (_n, fn) => {
+    const error = { message: 'page failed' }
+    mockFetchAllRows.mockImplementationOnce(async (count: () => unknown) => {
+      count()
+      return { data: [], error }
+    })
+    const { client } = makeClient()
+    const result = await fn(client, USER, ORG)
+    expect(result.error).toBe(error)
+  })
 })
