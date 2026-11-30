@@ -232,7 +232,6 @@ describe('collectUserData — progress and session columns', () => {
 
     expect(selects.some((c) => /\bvoided_at\b/.test(c))).toBe(true)
   })
-
   it('exports extra_seconds on each session', async () => {
     const payload = await collectUserData(makeClient({ kind: 'rows', rows: [] }).client, 'user-1')
 
