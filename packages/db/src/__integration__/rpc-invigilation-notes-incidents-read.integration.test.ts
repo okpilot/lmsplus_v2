@@ -517,7 +517,9 @@ describe('RPC: notes and incidents readers and roster note_count (#1778 3.14b)',
       )
       expect(guard, `${fn} guard`).toBeGreaterThanOrEqual(0)
       expect(check, `${fn} invigilator check`).toBeGreaterThan(guard)
-      const write = src.search(/\b(?:INSERT\s+INTO|UPDATE)\s+public\.exam_/i)
+      const write = src.search(
+        /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:public|private)\.\w+/i,
+      )
       if (writes) expect(write, `${fn} write`).toBeGreaterThan(check)
       else expect(write, `${fn} is read-only`).toBe(-1)
     }
