@@ -98,6 +98,33 @@ function makeClient(progress: Mode, sessions: unknown[] = [SESSION]) {
   return { client, tables }
 }
 
+/** quiz_sessions rows are projected to the columns the select string names, as PostgREST does. */
+function makeSelectAwareClient(sessions: Record<string, unknown>[]) {
+  const base = makeClient({ kind: 'rows', rows: [] }, sessions).client
+  return {
+    from: (table: string) => {
+      if (table !== 'quiz_sessions')
+        return (base as unknown as { from: (t: string) => unknown }).from(table)
+      return {
+        select: (cols: unknown, opts?: unknown) => {
+          const named = new Set(
+            String(cols)
+              .split(',')
+              .map((c) => c.trim()),
+          )
+          const projected = sessions.map((row) =>
+            Object.fromEntries(Object.entries(row).filter(([k]) => named.has(k))),
+          )
+          const chain = makeChain({ kind: 'rows', rows: projected }) as unknown as {
+            select: (c: unknown, o?: unknown) => unknown
+          }
+          return chain.select(cols, opts)
+        },
+      }
+    },
+  } as unknown as SupabaseClient<Database>
+}
+
 beforeEach(() => {
   vi.restoreAllMocks()
 })
@@ -236,10 +263,10 @@ describe('collectUserData — progress and session columns', () => {
   })
   it('3.16b AC17: exports end_reason and end_reason_text on each session', async () => {
     const payload = await collectUserData(
-      makeClient({ kind: 'rows', rows: [] }, [
+      makeSelectAwareClient([
         SESSION,
         { ...SESSION, id: 'sess-2', end_reason: null, end_reason_text: null },
-      ]).client,
+      ]),
       'user-1',
     )
 

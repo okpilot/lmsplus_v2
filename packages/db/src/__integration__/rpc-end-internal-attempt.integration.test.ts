@@ -111,7 +111,13 @@ describe('RPC: end_internal_attempt', () => {
 
   /** Fresh student + internal_exam session + consumed code in a sitting invigilated by i1. */
   async function world(
-    o: { state?: SittingState; answers?: number; ended?: boolean; mode?: string } = {},
+    o: {
+      state?: SittingState
+      answers?: number
+      ended?: boolean
+      mode?: string
+      invigilator?: string
+    } = {},
   ): Promise<World> {
     const s = await mkUser(org, `s${++n}`, 'student', userIds)
     const state = o.state ?? 'open'
@@ -121,7 +127,7 @@ describe('RPC: end_internal_attempt', () => {
       organization_id: org,
       scheduled_at: day.toISOString(),
       mode: 'remote',
-      invigilator_id: ids.i1,
+      invigilator_id: o.invigilator ?? ids.i1,
       created_by: ids.a1,
     }
     if (state !== 'scheduled') {
@@ -327,6 +333,11 @@ describe('RPC: end_internal_attempt', () => {
 
   it('AC5: other-sitting invigilator, unassigned instructor and org-B staff get an identical sitting_not_found; no write, no audit', async () => {
     const w = await world()
+    const other = await world({ invigilator: ids.i2 })
+    expect(
+      (await admin.from('exam_sittings').select('invigilator_id').eq('id', other.sitting).single())
+        .data,
+    ).toMatchObject({ invigilator_id: ids.i2 })
     const msgs: (string | undefined)[] = []
     for (const who of ['i2', 'i3', 'b1', 'bi1']) {
       const r = await end(clients[who] as Client, w.session, 'misconduct')
@@ -424,9 +435,20 @@ describe('RPC: end_internal_attempt', () => {
     expect(await audits('internal_exam.attempt_ended', w.session)).toHaveLength(0)
   })
 
-  it('AC7: misconduct on an overdue-but-unfinished attempt succeeds; session voided, code unvoided', async () => {
+  it('AC7/F6: an invigilator misconduct end on an overdue-but-unfinished attempt gives attempt_not_running; no write, no audit', async () => {
     const w = await backdated(LIMIT + EXTRA + 60)
     const r = await end(clients.i1 as Client, w.session, 'misconduct')
+    expect(r.error?.message).toContain('attempt_not_running')
+    const s = await sessionRow(w.session)
+    expect(s.ended_at).toBeNull()
+    expect(s.voided_at).toBeNull()
+    expect(s.end_reason).toBeNull()
+    expect(await audits('internal_exam.attempt_ended', w.session)).toHaveLength(0)
+  })
+
+  it('AC7/F6: an admin misconduct end on an overdue-but-unfinished attempt succeeds; session voided, code unvoided', async () => {
+    const w = await backdated(LIMIT + EXTRA + 60)
+    const r = await end(clients.a1 as Client, w.session, 'misconduct')
     expect(r.error).toBeNull()
     const s = await sessionRow(w.session)
     expect(s.voided_at).not.toBeNull()
@@ -513,6 +535,7 @@ describe('RPC: end_internal_attempt', () => {
     expect(s.ended_at).not.toBeNull()
     if (e.error === null) {
       expect(f.error).toBeNull()
+      expect(f.data).toMatchObject({ passed: null })
       expect(s.voided_at).not.toBeNull()
       expect(s.score_percentage).toBeNull()
       expect(s.end_reason).toBe('misconduct')
@@ -528,6 +551,7 @@ describe('RPC: end_internal_attempt', () => {
       p_device_id: DEVICE,
     })
     expect(after.error).toBeNull()
+    expect(after.data).toMatchObject({ passed: null })
     const row = await sessionRow(ended.session)
     expect(row.voided_at).not.toBeNull()
     expect(row.score_percentage).toBeNull()
@@ -631,7 +655,10 @@ describe('RPC: end_internal_attempt', () => {
     }
     for (const name of names) {
       expect(create, `${name} NOT VALID`).toMatch(
-        new RegExp(`CONSTRAINT\\s+${name}\\b[\\s\\S]*?NOT\\s+VALID`, 'i'),
+        new RegExp(
+          `CONSTRAINT\\s+${name}\\b(?:(?!ADD\\s+CONSTRAINT|;)[\\s\\S])*?NOT\\s+VALID`,
+          'i',
+        ),
       )
       expect(validate, `${name} VALIDATE`).toMatch(
         new RegExp(`VALIDATE\\s+CONSTRAINT\\s+${name}\\b`, 'i'),
@@ -671,14 +698,10 @@ describe('RPC: end_internal_attempt', () => {
     expect(s.end_reason).toBe('misconduct')
     expect(s.end_reason_text).toBe('first')
     const writers = psql(
-      `SELECT n.nspname || '.' || p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname IN ('public','private') AND p.prosrc ~ 'end_reason' ORDER BY 1;`,
+      `SELECT n.nspname || '.' || p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname IN ('public','private') AND regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ '\\mend_reason(_text)?\\s*=' ORDER BY 1;`,
     )
     expect(writers.err).toBe('')
-    expect(writers.out.split('\n').filter(Boolean)).toEqual([
-      'public.end_internal_attempt',
-      'public.list_exam_sitting_roster',
-      'public.list_invigilation_roster',
-    ])
+    expect(writers.out.split('\n').filter(Boolean)).toEqual(['public.end_internal_attempt'])
     const ro = psql(
       `SELECT p.prosrc ~* '\\m(update|insert)\\M' FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'list_invigilation_roster';`,
     )

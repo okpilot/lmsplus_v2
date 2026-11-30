@@ -44,8 +44,9 @@ BEGIN
    FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
   IF v_s.ended_at IS NOT NULL
-     OR (p_reason = 'technical' AND v_s.time_limit_seconds IS NOT NULL
-         AND clock_timestamp() > private.session_deadline(v_s.started_at, v_s.time_limit_seconds, v_s.extra_seconds)) THEN
+     OR (v_s.time_limit_seconds IS NOT NULL
+         AND clock_timestamp() > private.session_deadline(v_s.started_at, v_s.time_limit_seconds, v_s.extra_seconds)
+         AND (p_reason = 'technical' OR v_g.staff_role <> 'admin')) THEN
     RAISE EXCEPTION 'attempt_not_running';
   END IF;
   UPDATE public.quiz_sessions
