@@ -199,7 +199,7 @@ function chunk<T>(rows: readonly T[], size: number): T[][] {
   return out
 }
 
-/** Notes pin their session and users (FK NO ACTION): removed before either (service role, test data only). */
+/** Hard-deletes the notes of every session consumed by the seeded sittings' codes, fixture sessions included, before session classification (notes pin session and users, FK NO ACTION; service role, test data only). */
 async function deleteNotesOfSessions(admin: Admin, orgId: string, sessionIds: string[]) {
   for (const part of chunk(sessionIds, ID_CHUNK)) {
     const res = await admin
