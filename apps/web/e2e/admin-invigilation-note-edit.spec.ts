@@ -115,8 +115,8 @@ test.describe('Note edit and delete', () => {
     const scheduled = await seed('scheduled')
     await page.goto(`/app/invigilation/${scheduled.sittingId}`)
     await expect(rowOf(page)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0)
     await admin.close()
   })
 

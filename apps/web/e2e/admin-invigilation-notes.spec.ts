@@ -115,6 +115,8 @@ test.describe('Notes: sitting status', () => {
     await expect(page.getByRole('columnheader', { name: 'Actions' })).toHaveCount(1)
     await page.getByRole('button', { name: `Actions for ${NAME}` }).click()
     await expect(page.getByRole('menuitem', { name: 'Add note' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menuitem', { name: 'Add note' })).toHaveCount(0)
     await expandRow(page)
     const head = await page.locator('thead th').count()
     const cells = await rowOf(page).locator('td').count()
