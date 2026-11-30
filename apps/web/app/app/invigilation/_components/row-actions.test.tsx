@@ -124,6 +124,15 @@ describe('RowActions Add note (A12)', () => {
     expect(submit).toBeEnabled()
   })
 
+  it('closes the dialog and writes nothing when the row swaps to another session', async () => {
+    const user = userEvent.setup()
+    const t = renderTable()
+    await openDialog(user)
+    t.rerenderWith([row({ sessionId: 's-2' })])
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(m.add).not.toHaveBeenCalled()
+  })
+
   it('calls addAttemptNote once with { sessionId, sittingId, text } and closes on success', async () => {
     const user = userEvent.setup()
     m.add.mockResolvedValue({ success: true })

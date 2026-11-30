@@ -70,7 +70,8 @@ export function useAttemptNotes(sessionId: string) {
     reloaded: false,
     sessionId,
   })
-  const start = (showLoading: boolean) => {
+  const start = (showLoading: boolean): Promise<void> => {
+    if (sessionId !== refs.current.sessionId) return Promise.resolve()
     if (showLoading) setState({ status: 'loading' })
     setReloading(!showLoading)
     return fetchInto(sessionId, refs.current, { setState, done: () => setReloading(false) })

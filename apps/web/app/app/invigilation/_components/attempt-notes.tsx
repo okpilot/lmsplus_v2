@@ -187,8 +187,8 @@ export function AttemptNotes(props: Readonly<Props>) {
   if (state.status === 'loading') return <LoadingNotes />
   if (state.status === 'error') return <Failed gone={state.gone} onRetry={() => void load()} />
   if (state.status === 'idle') {
-    if (row.noteCount === 0) return <p>No notes.</p>
     if (reloading) return <LoadingNotes />
+    if (row.noteCount === 0) return <p>No notes.</p>
     return <Refresh onClick={() => void load()} />
   }
   return <NoteList {...props} notes={state.notes} totalCount={state.totalCount} />

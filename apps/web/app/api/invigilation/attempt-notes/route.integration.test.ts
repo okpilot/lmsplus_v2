@@ -158,12 +158,24 @@ describe('GET /api/invigilation/attempt-notes (A18, app-layer integration)', () 
   }, 120_000)
 
   afterAll(async () => {
-    await cleanupTestData({
-      admin,
-      orgId,
-      userIds: Object.values(people).map((p) => p.id),
-    })
-    await cleanupReferenceData({ admin, refs: [refs] })
+    const errors: string[] = []
+    try {
+      await cleanupTestData({
+        admin,
+        orgId,
+        userIds: Object.values(people).map((p) => p.id),
+      })
+    } catch (e) {
+      errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    if (errors.length === 0) {
+      try {
+        await cleanupReferenceData({ admin, refs: [refs] })
+      } catch (e) {
+        errors.push(`cleanupReferenceData: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    if (errors.length > 0) throw new Error(`afterAll: ${errors.join('; ')}`)
   }, 60_000)
 
   it('returns 200 and the live rows to the invigilator of the sitting', async () => {

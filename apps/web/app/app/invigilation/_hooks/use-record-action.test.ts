@@ -94,4 +94,15 @@ describe('useRecordAction (A39)', () => {
     })
     expect(result.current.error).toBeNull()
   })
+
+  it('logs a rejected call', async () => {
+    const boom = new Error('boom')
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const call = vi.fn().mockRejectedValue(boom)
+    const { result } = renderHook(() => useRecordAction(call))
+    await act(() => result.current.run())
+    expect(spy).toHaveBeenCalledWith('[useRecordAction] action failed:', boom)
+    expect(result.current.error).toBe('Service error. Please try again.')
+    spy.mockRestore()
+  })
 })

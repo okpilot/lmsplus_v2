@@ -196,6 +196,7 @@ describe('AttemptDialog edit mode (A23)', () => {
     await waitFor(() =>
       expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled(),
     )
+    expect(within(dialog).getByRole('button', { name: 'Save changes' })).toBeDisabled()
   })
 
   it('shows failure copy in role="alert" and keeps the edited text', async () => {

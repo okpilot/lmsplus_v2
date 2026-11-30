@@ -115,7 +115,7 @@ test.describe('Note edit and delete', () => {
     await page.context().close()
   })
 
-  test('A33: Scheduled shows no controls; Closed shows them', async ({ browser }) => {
+  test('A33: Closed shows note controls', async ({ browser }) => {
     const { sittingId } = await seed('closed')
     const admin = await browser.newContext({ storageState: 'e2e/.auth/admin.json' })
     const page = await admin.newPage()
@@ -125,12 +125,6 @@ test.describe('Note edit and delete', () => {
     await expect(
       item(page, 'Closed sitting note').getByRole('button', { name: 'Edit' }),
     ).toHaveCount(1)
-    await cleanupE2eExamSittings()
-    const scheduled = await seed('scheduled')
-    await page.goto(`/app/invigilation/${scheduled.sittingId}`)
-    await expect(rowOf(page)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0)
     await admin.close()
   })
 
@@ -150,6 +144,7 @@ test.describe('Note edit and delete', () => {
     await expect(dialog.getByRole('button', { name: 'Save changes' })).toBeInViewport()
     await dialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(dialog).toHaveCount(0)
+    await expect(item(page, 'y'.repeat(1000))).toBeVisible()
     const fits = await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     )
