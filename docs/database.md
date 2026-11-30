@@ -609,7 +609,7 @@ CREATE TABLE quiz_sessions (
   time_limit_seconds INT NULL,          -- exam countdown duration (NULL for study mode)
   passed           BOOLEAN NULL,        -- score >= pass_mark (NULL for study/incomplete)
   voided_at        TIMESTAMPTZ NULL,    -- admin void of a live internal_exam attempt (mig 20261128000100); CHECK quiz_sessions_voided_internal_exam: mode = 'internal_exam' AND ended_at IS NOT NULL AND score_percentage IS NULL AND passed IS NULL; no authenticated UPDATE grant
-  end_reason       TEXT NULL,           -- misconduct | technical (mig 20261130000600); CHECK quiz_sessions_end_reason_chk, quiz_sessions_end_reason_voided_chk (requires voided_at); no UPDATE grant, written only by end_internal_attempt
+  end_reason       TEXT NULL,           -- misconduct | technical (mig 20261130000600); CHECK quiz_sessions_end_reason_chk, quiz_sessions_end_reason_voided_chk (requires voided_at), validated by mig `20261130000610`; no UPDATE grant, written only by end_internal_attempt
   end_reason_text  TEXT NULL,           -- 1..500, btrim'd, NULL iff end_reason NULL (quiz_sessions_end_reason_text_chk); readable by the owning student (own row, RLS) and staff
   declaration_version      TEXT NULL,  -- CONSTRAINT quiz_sessions_declaration_version_len: NULL or char_length BETWEEN 1 AND 40, validated in mig 20261129000415  -- mig 20261129000400, #1778
   declaration_accepted_at  TIMESTAMPTZ NULL,  -- mig 20261129000400, #1778

@@ -1,7 +1,7 @@
 /**
- * Red Team Spec: an invigilator-ended attempt leaks no answer key to its student (Vector PF, #1778)
+ * Red Team Spec: an invigilator-ended attempt leaks no answer key to its student (Vector PH, #1778)
  *
- * PF (answer-oracle): the student saves an answer on a running internal-exam attempt; an admin
+ * PH (answer-oracle): the student saves an answer on a running internal-exam attempt; an admin
  * ends it (misconduct, then technical on a second attempt) via end_internal_attempt. The student
  * then calls every own-session read that returns keys once a session has ended:
  * finish_quiz_session, complete_overdue_exam_session, get_report_correct_options,
@@ -42,7 +42,7 @@ const DEVICE = '00000000-0000-4000-8000-0000000000f1'
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
-test.describe('Red Team: end_internal_attempt answer-key exposure (PF)', () => {
+test.describe('Red Team: end_internal_attempt answer-key exposure (PH)', () => {
   test.setTimeout(180_000)
 
   let admin: Admin
@@ -163,12 +163,12 @@ test.describe('Red Team: end_internal_attempt answer-key exposure (PF)', () => {
   })
 
   for (const reason of ['misconduct', 'technical'] as const) {
-    test(`PF: ${reason} end leaves the student no answer key`, async () => {
+    test(`PH: ${reason} end leaves the student no answer key`, async () => {
       const sessionId = await runningAttempt()
       const end = await egmontAdmin.rpc('end_internal_attempt', {
         p_session_id: sessionId,
         p_reason: reason,
-        p_text: `${MARKER} PF ${reason}`,
+        p_text: `${MARKER} PH ${reason}`,
       })
       expect(end.error, 'end').toBeNull()
 
@@ -209,7 +209,7 @@ test.describe('Red Team: end_internal_attempt answer-key exposure (PF)', () => {
     })
   }
 
-  test('PF control: an unended attempt finished by the student returns the key', async () => {
+  test('PH control: an unended attempt finished by the student returns the key', async () => {
     const sessionId = await runningAttempt()
     const fin = await student.rpc('finish_quiz_session', {
       p_session_id: sessionId,

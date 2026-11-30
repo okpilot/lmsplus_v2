@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { DEVICE, RIGHT } from './finish-fixture'
@@ -80,9 +82,22 @@ describe('RPC: end_internal_attempt', () => {
     q = await seedTypedQuestions({ admin, orgId: org, adminId: ids.a1 as string, refs })
   }, 120_000)
   afterAll(async () => {
-    await cleanupTestData({ admin, orgId: org, userIds })
-    await cleanupTestData({ admin, orgId: otherOrg, userIds: otherUserIds })
-    await cleanupReferenceData({ admin, refs: [refs] })
+    const errors: unknown[] = []
+    const attempt = async (fn: () => Promise<void>): Promise<boolean> => {
+      try {
+        await fn()
+        return true
+      } catch (e) {
+        errors.push(e)
+        return false
+      }
+    }
+    const a = await attempt(() => cleanupTestData({ admin, orgId: org, userIds }))
+    const b = await attempt(() =>
+      cleanupTestData({ admin, orgId: otherOrg, userIds: otherUserIds }),
+    )
+    if (a && b) await attempt(() => cleanupReferenceData({ admin, refs: [refs] }))
+    if (errors.length > 0) throw new AggregateError(errors, 'afterAll cleanup failed')
   }, 120_000)
 
   type World = {
@@ -422,9 +437,9 @@ describe('RPC: end_internal_attempt', () => {
 
   it('AC7 control: a session at the deadline (inside the 30 s grace) can still be ended', async () => {
     const w = await backdated(LIMIT + EXTRA)
-    const r = await end(clients.i1 as Client, w.session, 'misconduct')
+    const r = await end(clients.i1 as Client, w.session, 'technical')
     expect(r.error).toBeNull()
-    expect((await sessionRow(w.session)).end_reason).toBe('misconduct')
+    expect((await sessionRow(w.session)).end_reason).toBe('technical')
   })
 
   it('AC8: unknown, NULL, soft-deleted and non-internal_exam sessions give sitting_not_found', async () => {
@@ -567,7 +582,13 @@ describe('RPC: end_internal_attempt', () => {
     })
     const cv = await audits('internal_exam.code_voided', t.code)
     expect(cv).toHaveLength(1)
-    expect(cv[0]?.metadata).toEqual({ reason: TECH, was_consumed: true, session_ended: true })
+    expect(cv[0]?.metadata).toEqual({
+      reason: TECH,
+      was_consumed: true,
+      session_ended: true,
+      sitting_id: t.sitting,
+      student_id: t.studentId,
+    })
     const all = psql(
       `SELECT count(*) FROM public.audit_events WHERE metadata::text LIKE '%SECRETTEXT%';`,
     )
@@ -592,6 +613,36 @@ describe('RPC: end_internal_attempt', () => {
       `${base}ended_at = now(), voided_at = now(), correct_count = 0, end_reason = 'other', end_reason_text = 'x'${where}`,
     )
     expect(badReason.err).toContain('violates check constraint')
+  })
+
+  it('F2: end_reason CHECKs are declared NOT VALID, then validated by a later migration', () => {
+    const names = [
+      'quiz_sessions_end_reason_chk',
+      'quiz_sessions_end_reason_text_chk',
+      'quiz_sessions_end_reason_voided_chk',
+    ]
+    const dir = resolve(__dirname, '../../../../supabase/migrations')
+    const create = readFileSync(resolve(dir, '20261130000600_invigilation_end_attempt.sql'), 'utf8')
+    let validate = ''
+    try {
+      validate = readFileSync(resolve(dir, '20261130000610_validate_end_reason_checks.sql'), 'utf8')
+    } catch {
+      validate = ''
+    }
+    for (const name of names) {
+      expect(create, `${name} NOT VALID`).toMatch(
+        new RegExp(`CONSTRAINT\\s+${name}\\b[\\s\\S]*?NOT\\s+VALID`, 'i'),
+      )
+      expect(validate, `${name} VALIDATE`).toMatch(
+        new RegExp(`VALIDATE\\s+CONSTRAINT\\s+${name}\\b`, 'i'),
+      )
+    }
+    const list = names.map((n) => `'${n}'`).join(',')
+    const r = psql(
+      `SELECT count(*) FILTER (WHERE convalidated) || '/' || count(*) FROM pg_constraint WHERE conrelid = 'public.quiz_sessions'::regclass AND conname IN (${list});`,
+    )
+    expect(r.err).toBe('')
+    expect(r.out).toBe('3/3')
   })
 
   it('AC16: admin void of a technical-ended code gives code_voided; of a misconduct-ended code gives cannot_void_finished_attempt', async () => {
