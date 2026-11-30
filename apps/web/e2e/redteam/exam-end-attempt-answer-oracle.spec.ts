@@ -28,7 +28,7 @@ import {
 } from './helpers/exam-sitting-seed'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { upsertUser } from './helpers/seed-core'
-import { E2E_REDTEAM_NOTE_MARKER } from './helpers/seed-markers'
+import { E2E_REDTEAM_EN_MARKER, E2E_REDTEAM_NOTE_MARKER } from './helpers/seed-markers'
 import { ADMIN_EMAIL, ADMIN_PASSWORD, seedRedTeamAdmin } from './helpers/seed-users'
 
 type Admin = ReturnType<typeof getAdminClient>
@@ -38,6 +38,8 @@ const STU = {
   email: 'redteam-endkey-s@lmsplus.local',
   password: 'redteam-endkey-s-2026!',
 }
+const SA_QNUM = `${E2E_REDTEAM_EN_MARKER} end-attempt-oracle short-answer`
+const SA_CANONICAL = 'redteam-ph-canonical'
 const DEVICE = '00000000-0000-4000-8000-0000000000f1'
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
@@ -51,6 +53,7 @@ test.describe('Red Team: end_internal_attempt answer-key exposure (PH)', () => {
   let orgId: string
   let studentId: string
   let q1: string
+  let q2: string
   const track: SittingTrack = { sittingIds: [], subjectIds: [], adminId: '' }
   const sessionIds: string[] = []
 
@@ -70,8 +73,8 @@ test.describe('Red Team: end_internal_attempt answer-key exposure (PH)', () => {
         student_id: studentId,
         mode: 'internal_exam',
         subject_id: subjectId,
-        config: { pass_mark: 75, question_ids: [q1], e2e_marker: MARKER },
-        total_questions: 1,
+        config: { pass_mark: 75, question_ids: [q1, q2], e2e_marker: MARKER },
+        total_questions: 2,
         time_limit_seconds: 3600,
         started_at: new Date(Date.now() - 60_000).toISOString(),
       })
@@ -94,6 +97,8 @@ test.describe('Red Team: end_internal_attempt answer-key exposure (PH)', () => {
     if (c.error) throw new Error(`code: ${c.error.message}`)
     const saved = await save(sessionId)
     expect(saved.error, 'save while running').toBeNull()
+    const savedSa = await saveShortAnswer(sessionId)
+    expect(savedSa.error, 'save short_answer while running').toBeNull()
     return sessionId
   }
 
@@ -102,6 +107,15 @@ test.describe('Red Team: end_internal_attempt answer-key exposure (PH)', () => {
       p_session_id: sessionId,
       p_question_id: q1,
       p_answer: { selected_option_id: 'a' },
+      p_time_spent_ms: 1000,
+      p_device_id: DEVICE,
+    })
+
+  const saveShortAnswer = (sessionId: string) =>
+    student.rpc('save_quiz_answer', {
+      p_session_id: sessionId,
+      p_question_id: q2,
+      p_answer: { response_text: SA_CANONICAL },
       p_time_spent_ms: 1000,
       p_device_id: DEVICE,
     })
@@ -135,6 +149,54 @@ test.describe('Red Team: end_internal_attempt answer-key exposure (PH)', () => {
     if (error) throw new Error(`questions: ${error.message}`)
     if (!Array.isArray(data) || !data[0]) throw new Error('need 1 active MC question')
     q1 = data[0].id
+
+    const swept = await admin
+      .from('questions')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('question_number', SA_QNUM)
+      .is('deleted_at', null)
+    if (swept.error) throw new Error(`sa sweep: ${swept.error.message}`)
+    const fk = await admin
+      .from('questions')
+      .select('bank_id, topic_id, subtopic_id, created_by, subject_id')
+      .eq('id', q1)
+      .single()
+    if (fk.error || !fk.data) throw new Error(`fk: ${fk.error?.message}`)
+    const sa = await admin
+      .from('questions')
+      .insert({
+        organization_id: orgId,
+        bank_id: fk.data.bank_id,
+        subject_id: fk.data.subject_id,
+        topic_id: fk.data.topic_id,
+        subtopic_id: fk.data.subtopic_id,
+        created_by: fk.data.created_by,
+        question_text: `${E2E_REDTEAM_EN_MARKER} end-attempt-oracle fixture`,
+        explanation_text: 'Red-team fixture explanation.',
+        difficulty: 'medium',
+        status: 'active',
+        options: [],
+        correct_option_id: null,
+        question_number: SA_QNUM,
+        question_type: 'short_answer',
+        canonical_answer: SA_CANONICAL,
+        accepted_synonyms: [],
+        dialog_template: null,
+        blanks_config: [],
+      })
+      .select('id')
+      .single()
+    if (sa.error || !sa.data) throw new Error(`sa insert: ${sa.error?.message}`)
+    q2 = sa.data.id
+  })
+
+  test.afterAll(async () => {
+    if (!q2) return
+    const { error } = await admin
+      .from('questions')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', q2)
+    if (error) throw new Error(`sa cleanup: ${error.message}`)
   })
 
   test.afterEach(async () => {
@@ -202,7 +264,7 @@ test.describe('Red Team: end_internal_attempt answer-key exposure (PH)', () => {
         p_session_id: sessionId,
         p_device_id: DEVICE,
       })
-      expect(check.error).not.toBeNull()
+      expect(check.error?.message).toMatch(/session not found or not owned by this student/)
       expect(check.data).toBeNull()
 
       expect(await gradedRows(sessionId)).toEqual([])
@@ -217,14 +279,26 @@ test.describe('Red Team: end_internal_attempt answer-key exposure (PH)', () => {
     })
     expect(fin.error).toBeNull()
     if (!isRecord(fin.data) || !Array.isArray(fin.data.results)) throw new Error('finish: shape')
-    expect(fin.data.results).toHaveLength(1)
-    expect(fin.data.results[0]).toMatchObject({
-      question_id: q1,
-      correct_option_id: expect.any(String),
-    })
+    expect(fin.data.results).toHaveLength(2)
+    expect(fin.data.results).toContainEqual(
+      expect.objectContaining({ question_id: q1, correct_option_id: expect.any(String) }),
+    )
     const keys = await student.rpc('get_report_correct_options', { p_session_id: sessionId })
     expect(keys.error).toBeNull()
-    expect(keys.data).toEqual([{ question_id: q1, correct_option_id: expect.any(String) }])
-    expect(await gradedRows(sessionId)).toHaveLength(1)
+    expect(keys.data).toEqual([
+      { question_id: q1, correct_option_id: expect.any(String) },
+      { question_id: q2, correct_option_id: null },
+    ])
+    const akeys = await student.rpc('get_report_answer_keys', { p_session_id: sessionId })
+    expect(akeys.error).toBeNull()
+    expect(akeys.data).toEqual([
+      {
+        question_id: q2,
+        question_type: 'short_answer',
+        blank_index: null,
+        answer_key: SA_CANONICAL,
+      },
+    ])
+    expect(await gradedRows(sessionId)).toHaveLength(2)
   })
 })

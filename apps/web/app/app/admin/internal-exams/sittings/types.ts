@@ -1,3 +1,4 @@
+import type { END_REASONS } from '@repo/db/schema'
 import type { SittingMode } from '@/lib/utils/sitting-mode-label'
 import type { SittingStatus } from '@/lib/utils/sitting-status'
 
@@ -85,7 +86,7 @@ export type RosterEntry = {
   courseId: string | null
   courseName: string | null
   status: EntryStatus
-  endReason: 'misconduct' | 'technical' | null
+  endReason: (typeof END_REASONS)[number] | null
   attemptNumber: number | null
   passed: boolean | null
   score: number | null

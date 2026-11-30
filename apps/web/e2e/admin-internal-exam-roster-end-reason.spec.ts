@@ -56,8 +56,11 @@ test('admin roster shows an invigilator-ended attempt as voided, not Finished, a
   await expect(personRow(page, NAME)).toContainText(/attempt voided/i)
   await expect(personRow(page, NAME)).not.toContainText(/finished/i)
 
-  await page.goto('/app/admin/internal-exams?tab=sittings&scope=open')
+  const closed = await staff.rpc('close_exam_sitting', { p_sitting_id: sittingId })
+  expect(closed.error).toBeNull()
+
+  await page.goto('/app/admin/internal-exams?tab=sittings&scope=past')
   const listRow = page.locator('tr', { has: page.locator(`a[href$="${sittingId}"]`) })
   await expect(listRow).toBeVisible()
-  await expect(listRow).not.toContainText('1 finished')
+  await expect(listRow).toContainText('0 finished')
 })

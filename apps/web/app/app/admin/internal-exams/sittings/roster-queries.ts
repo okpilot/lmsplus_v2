@@ -1,3 +1,4 @@
+import { END_REASONS } from '@repo/db/schema'
 import { requireAdmin } from '@/lib/auth/require-admin'
 import {
   ENTRY_STATUSES,
@@ -32,7 +33,7 @@ function parseEntry(raw: unknown): RosterEntry | null {
     courseId: str(r.course_id),
     courseName: str(r.course_name),
     status: status as EntryStatus,
-    endReason: r.end_reason === 'misconduct' || r.end_reason === 'technical' ? r.end_reason : null,
+    endReason: END_REASONS.find((reason) => reason === r.end_reason) ?? null,
     attemptNumber: numOrNull(r.attempt_number),
     passed: typeof r.passed === 'boolean' ? r.passed : null,
     score: numOrNull(r.score),
