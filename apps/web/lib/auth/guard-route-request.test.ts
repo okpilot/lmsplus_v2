@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildConsentCookieValue } from '@/lib/consent/check-consent'
 import { CONSENT_COOKIE } from '@/lib/consent/versions'
-import { guardRouteRequest } from './guard-route-request'
+import { guardRouteRequest, isUnauthenticatedError } from './guard-route-request'
 
 const USER_ID = '11111111-1111-4111-8111-111111111111'
 
@@ -86,5 +86,23 @@ describe('guardRouteRequest', () => {
     const res = await guardRouteRequest(supabaseFor(USER_ID), jar(GOOD))
     expect(res.ok).toBe(true)
     if (res.ok) expect(res.user.id).toBe(USER_ID)
+  })
+})
+
+describe('isUnauthenticatedError', () => {
+  it.each([
+    [{ message: 'not_authenticated' }],
+    [{ message: 'x', code: 'PGRST301' }],
+    [{ message: 'x', code: 'PGRST303' }],
+  ])('is true for %o', (error) => {
+    expect(isUnauthenticatedError(error)).toBe(true)
+  })
+
+  it.each([
+    [{ message: 'boom' }],
+    [{ message: 'boom', code: '42501' }],
+    [{ message: 'Not_Authenticated' }],
+  ])('is false for %o', (error) => {
+    expect(isUnauthenticatedError(error)).toBe(false)
   })
 })
