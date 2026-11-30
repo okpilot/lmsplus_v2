@@ -123,7 +123,7 @@ You receive:
     - Exception (d): the `users` join in `get_student_groups_with_counts` that omits `deleted_at IS NULL` to count deactivated members (`docs/security.md` §15 (e)): admin-gated, org-scoped, aggregate counts only, named in an inline comment.
     - Exception (e): a sitting-RPC read of `users` that omits `deleted_at IS NULL` per `docs/security.md` §15 (f): admin-gated, org-scoped, named in an inline comment.
     - Exception (f): a sitting read of `exam_sittings` that omits `deleted_at IS NULL` to reach a cancelled sitting per `docs/security.md` §15 (g): admin-gated, org-scoped, named in an inline comment.
-    - Exception (g): an edit/delete writer's read of its target note/incident row by id, org-scoped, omitting `deleted_at IS NULL` only to raise `note_not_found`/`incident_not_found` after the author check, per `docs/security.md` §15 (h): named in an inline comment.
+    - Exception (g): an edit/delete writer named in `docs/security.md` §15 (h) reading its own target row by id, org-scoped, omitting `deleted_at IS NULL` only to raise `<x>_not_found` after the author check: named in an inline comment.
 17. **Audit-event INSERT subquery missing soft-delete filter** (docs/security.md §11c "Audit-subquery soft-delete" row; canonical text `.claude/rules/security.md` rule 10)
     - An `INSERT INTO audit_events (...)` in a new/modified DEFINER function whose `actor_id` / `actor_role` / session-derived subqueries omit `deleted_at IS NULL` on the user/session/question/membership FK lookup. The outer auth guard does not cover these independent subqueries.
 18. **Per-caller RPC over-scoped by multiple-permissive RLS** (docs/security.md §3 "Multiple Permissive SELECT Policies")
