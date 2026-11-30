@@ -131,6 +131,7 @@ async function deleteSeededRows(admin: Admin, orgId: string, sittingId: string) 
     const sessionIds = [
       ...new Set(codeRows.flatMap((c) => (c.consumed_session_id ? [c.consumed_session_id] : []))),
     ]
+    await deleteNotesOfSessions(admin, orgId, sessionIds)
     const fixture = sessionIds.length > 0 ? await classifySessions(admin, orgId, sessionIds) : []
     // Retire the fixture sessions while the codes still link to them (see `classifySessions`).
     await retireFixtureSessions(admin, orgId, fixture)
@@ -168,6 +169,16 @@ async function deleteSeededRows(admin: Admin, orgId: string, sittingId: string) 
     ).error,
   )
   check(
+    'seed incidents delete',
+    (
+      await admin
+        .from('exam_sitting_incidents')
+        .delete()
+        .eq('organization_id', orgId)
+        .eq('sitting_id', sittingId)
+    ).error,
+  )
+  check(
     'seed sittings delete',
     (await admin.from('exam_sittings').delete().eq('organization_id', orgId).eq('id', sittingId))
       .error,
@@ -184,6 +195,40 @@ function chunk<T>(rows: readonly T[], size: number): T[][] {
   const out: T[][] = []
   for (let i = 0; i < rows.length; i += size) out.push(rows.slice(i, i + size))
   return out
+}
+
+/** Notes pin their session and users (FK NO ACTION): removed before either (service role, test data only). */
+async function deleteNotesOfSessions(admin: Admin, orgId: string, sessionIds: string[]) {
+  for (const part of chunk(sessionIds, ID_CHUNK)) {
+    check(
+      'seed notes delete',
+      (
+        await admin
+          .from('exam_attempt_notes')
+          .delete()
+          .eq('organization_id', orgId)
+          .in('session_id', part)
+      ).error,
+    )
+  }
+}
+
+/** Notes and incidents that name a seeded user as author, subject, editor or deleter; one delete per column keeps the request line short. */
+async function deleteRecordsOfUsers(admin: Admin, orgId: string, userIds: string[]) {
+  const targets = [
+    ['exam_attempt_notes', ['author_id', 'student_id', 'edited_by', 'deleted_by']],
+    ['exam_sitting_incidents', ['author_id', 'edited_by', 'deleted_by']],
+  ] as const
+  for (const part of chunk(userIds, ID_CHUNK)) {
+    for (const [table, columns] of targets) {
+      for (const column of columns) {
+        check(
+          `seed ${table} by ${column} delete`,
+          (await admin.from(table).delete().eq('organization_id', orgId).in(column, part)).error,
+        )
+      }
+    }
+  }
 }
 
 /** Hard-deletes the groups `seedSitting` built, members first; they must go before the seeded users (FK). Pages by id keyset; a failed page is reported after the last one. */
@@ -250,6 +295,7 @@ async function deleteSeededStudentSessions(admin: Admin, orgId: string, userIds:
   }
   if (ids.length === 0) return
   // Chunked: up to `ID_CHUNK` students may own any number of sessions.
+  await deleteNotesOfSessions(admin, orgId, ids)
   for (const part of chunk(ids, ID_CHUNK)) {
     // Codes first: `internal_exam_codes_consumed_session_id_fkey` pins these sessions.
     check(
@@ -302,6 +348,18 @@ async function deleteSeededUsers(admin: Admin, orgId: string) {
     } catch (e) {
       sessionsGone = false
       errors.push(e instanceof Error ? e.message : String(e))
+    }
+    if (sessionsGone) {
+      try {
+        await deleteRecordsOfUsers(
+          admin,
+          orgId,
+          userRows.map((u) => u.id),
+        )
+      } catch (e) {
+        sessionsGone = false
+        errors.push(e instanceof Error ? e.message : String(e))
+      }
     }
     if (sessionsGone) {
       for (const u of userRows) {
