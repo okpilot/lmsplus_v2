@@ -396,21 +396,29 @@ describe('RPC: end_internal_attempt', () => {
     return w
   }
 
-  it.each(['technical', 'misconduct'] as const)(
-    'AC7: overdue-but-unfinished (%s) session gives attempt_not_running; no write, no audit, code unchanged',
-    async (kind) => {
-      const w = await backdated(LIMIT + EXTRA + 60)
-      const codeBefore = await codeRow(w.code)
-      const r = await end(clients.i1 as Client, w.session, kind)
-      expect(r.error?.message).toContain('attempt_not_running')
-      const s = await sessionRow(w.session)
-      expect(s.voided_at).toBeNull()
-      expect(s.end_reason).toBeNull()
-      expect(await codeRow(w.code)).toEqual(codeBefore)
-      expect(codeBefore.voided_at).toBeNull()
-      expect(await audits('internal_exam.attempt_ended', w.session)).toHaveLength(0)
-    },
-  )
+  it('AC7: overdue-but-unfinished technical end gives attempt_not_running; no write, no audit, code unchanged', async () => {
+    const w = await backdated(LIMIT + EXTRA + 60)
+    const codeBefore = await codeRow(w.code)
+    const r = await end(clients.i1 as Client, w.session, 'technical')
+    expect(r.error?.message).toContain('attempt_not_running')
+    const s = await sessionRow(w.session)
+    expect(s.voided_at).toBeNull()
+    expect(s.end_reason).toBeNull()
+    expect(await codeRow(w.code)).toEqual(codeBefore)
+    expect(codeBefore.voided_at).toBeNull()
+    expect(await audits('internal_exam.attempt_ended', w.session)).toHaveLength(0)
+  })
+
+  it('AC7: misconduct on an overdue-but-unfinished attempt succeeds; session voided, code unvoided', async () => {
+    const w = await backdated(LIMIT + EXTRA + 60)
+    const r = await end(clients.i1 as Client, w.session, 'misconduct')
+    expect(r.error).toBeNull()
+    const s = await sessionRow(w.session)
+    expect(s.voided_at).not.toBeNull()
+    expect(s.end_reason).toBe('misconduct')
+    expect((await codeRow(w.code)).voided_at).toBeNull()
+    expect(await audits('internal_exam.attempt_ended', w.session)).toHaveLength(1)
+  })
 
   it('AC7 control: a session at the deadline (inside the 30 s grace) can still be ended', async () => {
     const w = await backdated(LIMIT + EXTRA)

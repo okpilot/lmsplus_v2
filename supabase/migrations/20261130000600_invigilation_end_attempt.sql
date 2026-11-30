@@ -44,7 +44,7 @@ BEGIN
    FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'sitting_not_found'; END IF;
   IF v_s.ended_at IS NOT NULL
-     OR (v_s.time_limit_seconds IS NOT NULL
+     OR (p_reason = 'technical' AND v_s.time_limit_seconds IS NOT NULL
          AND now() > private.session_deadline(v_s.started_at, v_s.time_limit_seconds, v_s.extra_seconds)) THEN
     RAISE EXCEPTION 'attempt_not_running';
   END IF;
