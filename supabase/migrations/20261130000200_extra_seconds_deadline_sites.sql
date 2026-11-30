@@ -206,4 +206,4 @@ AS $$ SELECT qs.id FROM public.quiz_sessions qs
       LIMIT 1 $$;
 REVOKE EXECUTE ON FUNCTION private.overdue_internal_session(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
 
-COMMENT ON COLUMN public.quiz_sessions.extra_seconds IS 'Seconds added to the internal_exam deadline by an invigilator (0-1800); not student-writable. Honoured via private.session_deadline by finish_quiz_session, _lock_session_for_progress, complete_overdue_exam_session and private.overdue_internal_session; not yet by list_invigilation_roster, private.sitting_live_counts or the app overdue check and countdown. Do not set it until those honour it.';
+COMMENT ON COLUMN public.quiz_sessions.extra_seconds IS 'Seconds added to an internal_exam deadline (private.session_deadline). Not student-writable. Which sites honour it: docs/security.md § 11 item 5.';
