@@ -23,7 +23,8 @@ export function useRecordAction<T = void>(call: (input: T) => Promise<Result>) {
     try {
       const result = await call(args[0] as T)
       if (mine === epoch.current) setError(result.success ? null : result.error)
-    } catch {
+    } catch (error) {
+      console.error('[useRecordAction] action failed:', error)
       if (mine === epoch.current) setError('Service error. Please try again.')
     } finally {
       inFlight.current = false

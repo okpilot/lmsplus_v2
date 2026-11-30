@@ -85,4 +85,28 @@ describe('useAttemptNotes stale session results', () => {
     await act(() => r.result.current.load())
     expect(reload).not.toHaveBeenCalled()
   })
+
+  it('a stale-session reload neither aborts the current fetch nor sets reloading', async () => {
+    const d = deferred()
+    fetchMock.mockReturnValueOnce(d.promise)
+    const r = setup()
+    const staleReload = r.result.current.reload
+    r.rerender({ id: 'b' })
+    act(() => {
+      void r.result.current.load()
+    })
+    const init = fetchMock.mock.calls[0]?.[1] as { signal: AbortSignal }
+    const { signal } = init
+    await act(async () => {
+      await staleReload()
+    })
+    expect(signal.aborted).toBe(false)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(r.result.current.reloading).toBe(false)
+    await act(async () => {
+      d.resolve(res(200, notesBody))
+      await d.promise
+    })
+    expect(stateOf(r).status).toBe('loaded')
+  })
 })

@@ -443,6 +443,7 @@ describe('RosterTable actions cell (A11)', () => {
   it('shows the menu iff the row has a session, on an open sitting', () => {
     renderTable([WITH_SESSION, row({ entryId: 'e-2', name: 'No Session' })], 2, OPEN)
     expect(menuBtn('Sess Candidate')).toBeInTheDocument()
+    expect(screen.getByText('No Session')).toBeInTheDocument()
     expect(menuBtn('No Session')).not.toBeInTheDocument()
   })
 
@@ -460,6 +461,7 @@ describe('RosterTable actions cell (A11)', () => {
 
   it('shows neither Admit nor the menu, and no Actions column, when admit is null', () => {
     renderTable([WITH_SESSION], 1, null)
+    expect(screen.getByText('Sess Candidate')).toBeInTheDocument()
     expect(menuBtn('Sess Candidate')).not.toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument()
   })

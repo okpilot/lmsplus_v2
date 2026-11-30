@@ -23,4 +23,21 @@ describe('AttemptNotes idle while reloading', () => {
     expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull()
     expect(screen.getByText('Loading notes…')).toBeInTheDocument()
   })
+
+  it('shows Loading notes… when idle with zero notes and reloading', () => {
+    render(
+      <AttemptNotes
+        row={{ noteCount: 0 }}
+        sittingId="sit-1"
+        status="open"
+        viewer={{ userId: 'u-1', role: 'instructor' }}
+        state={{ status: 'idle' }}
+        reloading
+        load={vi.fn().mockResolvedValue(undefined)}
+        reload={vi.fn().mockResolvedValue(undefined)}
+      />,
+    )
+    expect(screen.getByText('Loading notes…')).toBeInTheDocument()
+    expect(screen.queryByText('No notes.')).toBeNull()
+  })
 })
