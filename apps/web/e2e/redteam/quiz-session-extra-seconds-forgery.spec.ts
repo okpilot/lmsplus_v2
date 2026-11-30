@@ -156,6 +156,8 @@ test.describe('Red Team: quiz_sessions.extra_seconds forgery (Vector OR)', () =>
 
     const out = await finish(sessionId)
     expect(out.expired).toBe(true)
+    expect(out.answered_count).toBe(0)
+    expect(out.passed).toBe(false)
     expect(await countEvents(sessionId, 'internal_exam.expired')).toBe(1)
     expect(await countEvents(sessionId, 'internal_exam.completed')).toBe(0)
 
@@ -172,7 +174,14 @@ test.describe('Red Team: quiz_sessions.extra_seconds forgery (Vector OR)', () =>
     expect(await readExtra(controlId)).toBe(FORGED_EXTRA)
 
     const ctl = await finish(controlId)
-    expect(ctl.expired).toBeUndefined()
+    expect(ctl).toStrictEqual({
+      results: [],
+      total_questions: 1,
+      answered_count: 0,
+      correct_count: 0,
+      score_percentage: 0,
+      passed: false,
+    })
     expect(await countEvents(controlId, 'internal_exam.completed')).toBe(1)
     expect(await countEvents(controlId, 'internal_exam.expired')).toBe(0)
   })

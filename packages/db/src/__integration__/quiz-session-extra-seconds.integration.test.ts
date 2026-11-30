@@ -32,7 +32,12 @@ describe('quiz_sessions.extra_seconds and private.session_deadline (#1778 3.12a)
 
   const mc = (i: number) => f.mcIds[i] ?? ''
   const setExtra = (id: string, extra: number) =>
-    f.admin.from('quiz_sessions').update({ extra_seconds: extra }).eq('id', id)
+    f.admin
+      .from('quiz_sessions')
+      .update({ extra_seconds: extra })
+      .eq('id', id)
+      .select('id')
+      .single()
   const newInternal = async () =>
     insertSession({ f, mode: 'internal_exam', questionIds: [mc(0), mc(1)], timeLimitSeconds: T })
 
