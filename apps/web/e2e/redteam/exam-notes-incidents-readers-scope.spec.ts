@@ -70,7 +70,9 @@ async function rows(client: SupabaseClient, fn: string, args: Record<string, unk
 async function incidentsOf(admin: Admin, sittingId: string) {
   const { data, error } = await admin
     .from('exam_sitting_incidents')
-    .select('id, author_id, category, incident_text, edited_by, deleted_at, deleted_by')
+    .select(
+      'id, author_id, category, incident_text, created_at, edited_at, edited_by, deleted_at, deleted_by',
+    )
     .eq('sitting_id', sittingId)
     .order('created_at')
   if (error) throw new Error(`incidents ${sittingId}: ${error.message}`)
@@ -80,11 +82,38 @@ async function incidentsOf(admin: Admin, sittingId: string) {
 async function notesOf(admin: Admin, sessionId: string) {
   const { data, error } = await admin
     .from('exam_attempt_notes')
-    .select('id, author_id, note, edited_by, deleted_at, deleted_by')
+    .select('id, author_id, note, created_at, edited_at, edited_by, deleted_at, deleted_by')
     .eq('session_id', sessionId)
     .order('created_at')
   if (error) throw new Error(`notes ${sessionId}: ${error.message}`)
   return data ?? []
+}
+
+function noteReaderRow(n: Row, authorName: string, totalCount: number): Row {
+  return {
+    id: n.id,
+    note: n.note,
+    author_id: n.author_id,
+    author_name: authorName,
+    created_at: n.created_at,
+    edited_at: null,
+    edited_by_name: null,
+    total_count: totalCount,
+  }
+}
+
+function incidentReaderRow(i: Row, authorName: string, totalCount: number): Row {
+  return {
+    id: i.id,
+    category: i.category,
+    incident_text: i.incident_text,
+    author_id: i.author_id,
+    author_name: authorName,
+    created_at: i.created_at,
+    edited_at: null,
+    edited_by_name: null,
+    total_count: totalCount,
+  }
 }
 
 async function incidentAudit(admin: Admin, sittingId: string) {
@@ -253,30 +282,14 @@ test.describe('Red Team: notes + incidents readers and incident edit/delete scop
     const before = await incidentsOf(admin, sid)
     expect(before).toHaveLength(1)
     const incidentId = before[0]?.id as string
+    const storedNotes = await notesOf(admin, sessionId)
+    expect(storedNotes).toHaveLength(1)
 
     // CONTROL: the invigilator reads the note, the incident and the roster count.
     const notes = await rows(insC, 'list_attempt_notes', { p_session_id: sessionId })
-    expect(notes).toEqual([
-      expect.objectContaining({
-        note: `${MARKER} c`,
-        author_id: insCId,
-        author_name: C_NAME,
-        edited_at: null,
-        edited_by_name: null,
-        total_count: 1,
-      }),
-    ])
+    expect(notes).toEqual([noteReaderRow(storedNotes[0], C_NAME, 1)])
     const incidents = await rows(insC, 'list_sitting_incidents', { p_sitting_id: sid })
-    expect(incidents).toEqual([
-      expect.objectContaining({
-        id: incidentId,
-        category: 'technical',
-        incident_text: `${MARKER} c`,
-        author_id: insCId,
-        author_name: C_NAME,
-        total_count: 1,
-      }),
-    ])
+    expect(incidents).toEqual([incidentReaderRow(before[0], C_NAME, 1)])
     expect(await noteCount(insC, sid, sessionId)).toBe(1)
 
     for (const [label, client, token] of [
@@ -373,11 +386,13 @@ test.describe('Red Team: notes + incidents readers and incident edit/delete scop
     expect(await incidentAudit(admin, sid)).toEqual([])
 
     // CONTROL: D reads C's incident and note; D edits and deletes D's own; the admin edits C's.
+    const [cNote] = await notesOf(admin, sessionId)
+    expect(cNote).toBeDefined()
     expect(await rows(insD, 'list_sitting_incidents', { p_sitting_id: sid })).toEqual([
-      expect.objectContaining({ id: cIncId, author_id: insCId, author_name: C_NAME }),
+      incidentReaderRow(cInc, C_NAME, 1),
     ])
     expect(await rows(insD, 'list_attempt_notes', { p_session_id: sessionId })).toEqual([
-      expect.objectContaining({ author_id: insCId, note: `${MARKER} c` }),
+      noteReaderRow(cNote, C_NAME, 1),
     ])
     expect(
       await call(insD, 'add_sitting_incident', {
@@ -451,11 +466,11 @@ test.describe('Red Team: notes + incidents readers and incident edit/delete scop
 
     // CONTROL: both rows visible before the deletes.
     const liveNotes = await rows(insC, 'list_attempt_notes', { p_session_id: sessionId })
-    expect(liveNotes.map((r) => r.note).sort()).toEqual([`${MARKER} n1`, `${MARKER} n2`])
-    expect(liveNotes.every((r) => r.total_count === 2)).toBe(true)
+    expect(liveNotes).toEqual(notes.map((n) => noteReaderRow(n, C_NAME, 2)))
+    expect(liveNotes.map((r) => r.note)).toEqual([`${MARKER} n1`, `${MARKER} n2`])
     const liveInc = await rows(insC, 'list_sitting_incidents', { p_sitting_id: sid })
+    expect(liveInc).toEqual([...incidents].reverse().map((i) => incidentReaderRow(i, C_NAME, 2)))
     expect(liveInc.map((r) => r.incident_text).sort()).toEqual([`${MARKER} i1`, `${MARKER} i2`])
-    expect(liveInc.every((r) => r.total_count === 2)).toBe(true)
     expect(await noteCount(insC, sid, sessionId)).toBe(2)
 
     const delNote = notes[0]?.id as string
@@ -468,10 +483,10 @@ test.describe('Red Team: notes + incidents readers and incident edit/delete scop
     expect(incDeleted.find((i) => i.id === delInc)).toMatchObject({ deleted_by: insCId })
 
     expect(await rows(insC, 'list_attempt_notes', { p_session_id: sessionId })).toEqual([
-      expect.objectContaining({ id: notes[1]?.id, total_count: 1 }),
+      noteReaderRow(notes[1], C_NAME, 1),
     ])
     expect(await rows(insC, 'list_sitting_incidents', { p_sitting_id: sid })).toEqual([
-      expect.objectContaining({ id: incidents[1]?.id, total_count: 1 }),
+      incidentReaderRow(incidents[1], C_NAME, 1),
     ])
     expect(await noteCount(insC, sid, sessionId)).toBe(1)
 
