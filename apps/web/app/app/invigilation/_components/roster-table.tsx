@@ -52,38 +52,40 @@ function RosterHead({ admit }: Readonly<{ admit: AdmitContext | null }>) {
   )
 }
 
-export function RosterTable({
-  rows,
-  totalCount,
-  admit,
-  viewer = null,
-  sittingId = '',
-}: Readonly<{
+type TableProps = {
   rows: RosterRow[]
   totalCount: number
   admit: AdmitContext | null
   viewer?: Viewer | null
   sittingId?: string
-}>) {
+}
+
+function RosterBody({ rows, admit, viewer = null, sittingId = '' }: Readonly<TableProps>) {
   const [error, report] = useAdmitError(rows, admit)
-  if (rows.length === 0) return <EmptyRoster />
+  return (
+    <TableBody>
+      {rows.map((r) => (
+        <RosterRowView
+          key={r.entryId}
+          row={r}
+          admit={admit}
+          viewer={viewer}
+          sittingId={sittingId}
+          onError={report}
+          error={error?.entryId === r.entryId ? error.text : null}
+        />
+      ))}
+    </TableBody>
+  )
+}
+
+export function RosterTable(props: Readonly<TableProps>) {
+  if (props.rows.length === 0) return <EmptyRoster />
   return (
     <Table>
-      <RosterCaption shown={rows.length} total={totalCount} />
-      <RosterHead admit={admit} />
-      <TableBody>
-        {rows.map((r) => (
-          <RosterRowView
-            key={r.entryId}
-            row={r}
-            admit={admit}
-            viewer={viewer}
-            sittingId={sittingId}
-            onError={report}
-            error={error?.entryId === r.entryId ? error.text : null}
-          />
-        ))}
-      </TableBody>
+      <RosterCaption shown={props.rows.length} total={props.totalCount} />
+      <RosterHead admit={props.admit} />
+      <RosterBody {...props} />
     </Table>
   )
 }

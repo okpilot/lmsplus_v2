@@ -1,3 +1,4 @@
+import type { Database } from '@repo/db/types'
 import { notFound, redirect } from 'next/navigation'
 import { PAGE_SIZE } from '@/app/app/admin/internal-exams/pagination'
 import { ENTRY_STATUSES, type EntryStatus } from '@/app/app/admin/internal-exams/sittings/types'
@@ -151,6 +152,27 @@ function toMs(iso: string | null): number | null {
   return Number.isNaN(ms) ? null : ms
 }
 
+type RpcRosterRow = Database['public']['Functions']['list_invigilation_roster']['Returns'][number]
+
+function toRosterRow(r: RpcRosterRow): RosterRow {
+  return {
+    entryId: r.entry_id,
+    name: r.full_name,
+    subjectShort: r.subject_short,
+    status: toEntryStatus(r.status),
+    sessionId: r.session_id,
+    startedAtMs: toMs(r.started_at),
+    totalQuestions: r.total_questions,
+    answeredCount: r.answered_count,
+    timeLimitSeconds: r.time_limit_seconds,
+    lastActivity: r.last_activity,
+    score: r.status === 'finished' && r.score !== null ? Number(r.score) : null,
+    passed: r.status === 'finished' ? r.passed : null,
+    admittedAt: r.admitted_at ?? null,
+    noteCount: r.note_count ?? 0,
+  }
+}
+
 export async function getRoster(
   sittingId: string,
 ): Promise<{ rows: RosterRow[]; totalCount: number }> {
@@ -162,23 +184,5 @@ export async function getRoster(
   })
   if (error) loadFailure('roster', error.message)
   const list = data ?? []
-  return {
-    rows: list.map((r) => ({
-      entryId: r.entry_id,
-      name: r.full_name,
-      subjectShort: r.subject_short,
-      status: toEntryStatus(r.status),
-      sessionId: r.session_id,
-      startedAtMs: toMs(r.started_at),
-      totalQuestions: r.total_questions,
-      answeredCount: r.answered_count,
-      timeLimitSeconds: r.time_limit_seconds,
-      lastActivity: r.last_activity,
-      score: r.status === 'finished' && r.score !== null ? Number(r.score) : null,
-      passed: r.status === 'finished' ? r.passed : null,
-      admittedAt: r.admitted_at ?? null,
-      noteCount: r.note_count ?? 0,
-    })),
-    totalCount: Number(list[0]?.total_count ?? 0),
-  }
+  return { rows: list.map(toRosterRow), totalCount: Number(list[0]?.total_count ?? 0) }
 }

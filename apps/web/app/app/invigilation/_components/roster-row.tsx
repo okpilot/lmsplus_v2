@@ -127,36 +127,35 @@ type ActionsCellProps = {
   onAdded: () => void
 }
 
-function ActionsCell({
-  row,
-  admit,
-  sittingId,
-  onError,
-  error,
-  onAdded,
-}: Readonly<ActionsCellProps>) {
+function ActionButtons({ row, admit, sittingId, onError, onAdded }: Readonly<ActionsCellProps>) {
+  return (
+    <div className="flex items-center justify-end gap-2">
+      {canAdmit(row, admit.status) && (
+        <AdmitButton
+          entryId={row.entryId}
+          name={row.name}
+          subjectShort={row.subjectShort}
+          mode={admit.mode}
+          onError={(message) => onError(row.entryId, message)}
+        />
+      )}
+      {row.sessionId !== null && canAddNote(row, admit.status) && (
+        <RowActions
+          row={{ ...row, sessionId: row.sessionId }}
+          sittingId={sittingId}
+          onAdded={onAdded}
+        />
+      )}
+    </div>
+  )
+}
+
+function ActionsCell(props: Readonly<ActionsCellProps>) {
   return (
     <TableCell className="w-1/4 whitespace-normal text-right">
-      <div className="flex items-center justify-end gap-2">
-        {canAdmit(row, admit.status) && (
-          <AdmitButton
-            entryId={row.entryId}
-            name={row.name}
-            subjectShort={row.subjectShort}
-            mode={admit.mode}
-            onError={(message) => onError(row.entryId, message)}
-          />
-        )}
-        {row.sessionId !== null && canAddNote(row, admit.status) && (
-          <RowActions
-            row={{ ...row, sessionId: row.sessionId }}
-            sittingId={sittingId}
-            onAdded={onAdded}
-          />
-        )}
-      </div>
+      <ActionButtons {...props} />
       <FieldError role="alert" className="justify-end break-words text-left">
-        {error}
+        {props.error}
       </FieldError>
     </TableCell>
   )
@@ -208,14 +207,7 @@ type ViewProps = {
   error: string | null
 }
 
-export function RosterRowView({
-  row,
-  admit,
-  viewer,
-  sittingId,
-  onError,
-  error,
-}: Readonly<ViewProps>) {
+function useRowToggle(row: RosterRow) {
   const [open, setOpen] = useState(false)
   const notes = useAttemptNotes(row.sessionId ?? '')
   const toggle = () => {
@@ -223,6 +215,12 @@ export function RosterRowView({
     else if (row.sessionId !== null && row.noteCount > 0) void notes.load()
     setOpen(!open)
   }
+  return { open, notes, toggle }
+}
+
+export function RosterRowView(props: Readonly<ViewProps>) {
+  const { row, admit, viewer, sittingId, onError, error } = props
+  const { open, notes, toggle } = useRowToggle(row)
   return (
     <Fragment>
       <RosterRowSummary

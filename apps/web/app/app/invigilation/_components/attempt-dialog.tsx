@@ -37,18 +37,48 @@ const COPY = {
   edit: { title: 'Edit note', submit: 'Save changes' },
 } as const
 
-/** Add or edit one staff note; the text is kept on failure. */
-export function AttemptDialog({
-  mode,
-  open,
-  onOpenChange,
-  description,
-  initialText = '',
-  call,
-  onDone,
-  finalFocus,
-  textareaId,
-}: Readonly<Props>) {
+type FieldProps = { id: string; text: string; pending: boolean; onChange: (v: string) => void }
+
+function NoteField({ id, text, pending, onChange }: Readonly<FieldProps>) {
+  return (
+    <label htmlFor={id} className="block min-w-0 space-y-1 text-label text-muted-foreground">
+      Note
+      <Textarea
+        id={id}
+        value={text}
+        maxLength={NOTE_MAX_CHARS}
+        disabled={pending}
+        className="min-h-24 field-sizing-fixed break-all"
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <span className="block text-caption tabular-nums">{`${text.length} / ${NOTE_MAX_CHARS}`}</span>
+    </label>
+  )
+}
+
+type FooterProps = {
+  mode: Props['mode']
+  pending: boolean
+  ready: boolean
+  onCancel: () => void
+  onSubmit: () => void
+}
+
+function AttemptFooter({ mode, pending, ready, onCancel, onSubmit }: Readonly<FooterProps>) {
+  return (
+    <DialogFooter>
+      <Button variant="outline" disabled={pending} onClick={onCancel}>
+        Cancel
+      </Button>
+      <LoadingButton loading={pending} disabled={!ready} onClick={onSubmit}>
+        {COPY[mode].submit}
+      </LoadingButton>
+    </DialogFooter>
+  )
+}
+
+function useAttemptForm(p: Readonly<Props>) {
+  const { mode, onOpenChange, initialText = '', call, onDone } = p
   const [text, setText] = useState(initialText)
   const action = useRecordAction<{ text: string }>(async (input) => {
     const result = await call(input)
@@ -66,6 +96,13 @@ export function AttemptDialog({
     action.reset()
     onOpenChange(false)
   }
+  return { text, setText, action, trimmed, ready, close }
+}
+
+/** Add or edit one staff note; the text is kept on failure. */
+export function AttemptDialog(props: Readonly<Props>) {
+  const { mode, open, onOpenChange, description, finalFocus, textareaId } = props
+  const { text, setText, action, trimmed, ready, close } = useAttemptForm(props)
   return (
     <Dialog
       open={open}
@@ -80,34 +117,15 @@ export function AttemptDialog({
           <DialogTitle>{COPY[mode].title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <label
-          htmlFor={textareaId}
-          className="block min-w-0 space-y-1 text-label text-muted-foreground"
-        >
-          Note
-          <Textarea
-            id={textareaId}
-            value={text}
-            maxLength={NOTE_MAX_CHARS}
-            disabled={action.pending}
-            className="min-h-24 field-sizing-fixed break-all"
-            onChange={(e) => setText(e.target.value)}
-          />
-          <span className="block text-caption tabular-nums">{`${text.length} / ${NOTE_MAX_CHARS}`}</span>
-        </label>
+        <NoteField id={textareaId} text={text} pending={action.pending} onChange={setText} />
         <FieldError role="alert">{action.error}</FieldError>
-        <DialogFooter>
-          <Button variant="outline" disabled={action.pending} onClick={close}>
-            Cancel
-          </Button>
-          <LoadingButton
-            loading={action.pending}
-            disabled={!ready}
-            onClick={() => void action.run({ text: trimmed })}
-          >
-            {COPY[mode].submit}
-          </LoadingButton>
-        </DialogFooter>
+        <AttemptFooter
+          mode={mode}
+          pending={action.pending}
+          ready={ready}
+          onCancel={close}
+          onSubmit={() => void action.run({ text: trimmed })}
+        />
       </DialogContent>
     </Dialog>
   )

@@ -23,6 +23,32 @@ function parseQuery(params: URLSearchParams) {
   return parsed.success && !repeated ? parsed.data : null
 }
 
+type NoteRow = {
+  id: string
+  note: string
+  author_id: string
+  author_name: string
+  created_at: string
+  edited_at?: string | null
+  edited_by_name?: string | null
+  total_count?: number | string | null
+}
+
+function toNotesBody(rows: NoteRow[]) {
+  return {
+    notes: rows.map((r) => ({
+      id: r.id,
+      text: r.note,
+      authorId: r.author_id,
+      authorName: r.author_name,
+      createdAt: r.created_at,
+      editedAt: r.edited_at ?? null,
+      editedByName: r.edited_by_name ?? null,
+    })),
+    totalCount: Number(rows[0]?.total_count ?? 0),
+  }
+}
+
 export async function GET(request: Request) {
   const supabase = await createServerSupabaseClient()
   const guard = await guardRouteRequest(supabase, await cookies())
@@ -41,17 +67,5 @@ export async function GET(request: Request) {
     console.error('[attempt-notes] rpc failed:', error.message)
     return json({ error: 'server_error' }, 500)
   }
-  const rows = data ?? []
-  return json({
-    notes: rows.map((r) => ({
-      id: r.id,
-      text: r.note,
-      authorId: r.author_id,
-      authorName: r.author_name,
-      createdAt: r.created_at,
-      editedAt: r.edited_at ?? null,
-      editedByName: r.edited_by_name ?? null,
-    })),
-    totalCount: Number(rows[0]?.total_count ?? 0),
-  })
+  return json(toNotesBody(data ?? []))
 }

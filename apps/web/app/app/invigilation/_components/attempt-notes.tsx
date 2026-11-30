@@ -37,11 +37,11 @@ type ItemProps = {
   reload: () => Promise<void>
 }
 
-function NoteControls({ note, sittingId, reload }: Readonly<Omit<ItemProps, 'canModify'>>) {
+function EditNote({ note, sittingId, reload }: Readonly<Omit<ItemProps, 'canModify'>>) {
   const [editing, setEditing] = useState(false)
   const editRef = useRef<HTMLButtonElement>(null)
   return (
-    <span className="inline-flex items-center">
+    <>
       <Button
         ref={editRef}
         type="button"
@@ -64,17 +64,31 @@ function NoteControls({ note, sittingId, reload }: Readonly<Omit<ItemProps, 'can
         finalFocus={editRef}
         textareaId={`edit-note-${note.id}`}
       />
-      <DeleteRecordButton
-        label="Delete"
-        title="Delete note?"
-        description="The note is removed from the list for all staff."
-        confirmLabel="Delete note"
-        run={async () => {
-          const result = await deleteAttemptNote({ noteId: note.id, sittingId })
-          if (result.success) void reload()
-          return result
-        }}
-      />
+    </>
+  )
+}
+
+function DeleteNote({ note, sittingId, reload }: Readonly<Omit<ItemProps, 'canModify'>>) {
+  return (
+    <DeleteRecordButton
+      label="Delete"
+      title="Delete note?"
+      description="The note is removed from the list for all staff."
+      confirmLabel="Delete note"
+      run={async () => {
+        const result = await deleteAttemptNote({ noteId: note.id, sittingId })
+        if (result.success) void reload()
+        return result
+      }}
+    />
+  )
+}
+
+function NoteControls(props: Readonly<Omit<ItemProps, 'canModify'>>) {
+  return (
+    <span className="inline-flex items-center">
+      <EditNote {...props} />
+      <DeleteNote {...props} />
     </span>
   )
 }
@@ -116,29 +130,13 @@ function Failed({ gone, onRetry }: Readonly<{ gone: boolean; onRetry: () => void
   )
 }
 
-/** Notes of one attempt, oldest first; the text is fetched on expand, never with the page. */
-export function AttemptNotes({
-  row,
-  sittingId,
-  status,
-  viewer,
-  state,
-  load,
-  reload,
-}: Readonly<Props>) {
-  if (state.status === 'loading') {
-    return (
-      <p aria-live="polite" className="text-caption text-muted-foreground">
-        Loading notes…
-      </p>
-    )
-  }
-  if (state.status === 'error') return <Failed gone={state.gone} onRetry={() => void load()} />
-  if (state.status === 'idle') {
-    if (row.noteCount === 0) return <p>No notes.</p>
-    return <Refresh onClick={() => void load()} />
-  }
-  const { notes, totalCount } = state
+type ListProps = Pick<Props, 'row' | 'sittingId' | 'status' | 'viewer' | 'reload'> & {
+  notes: AttemptNote[]
+  totalCount: number
+}
+
+function NoteList(props: Readonly<ListProps>) {
+  const { notes, totalCount, row, sittingId, status, viewer, reload } = props
   return (
     <div className="space-y-2">
       {notes.length === 0 ? (
@@ -162,4 +160,22 @@ export function AttemptNotes({
       {isStale(totalCount, row.noteCount) && <Refresh onClick={() => void reload()} />}
     </div>
   )
+}
+
+/** Notes of one attempt, oldest first; the text is fetched on expand, never with the page. */
+export function AttemptNotes(props: Readonly<Props>) {
+  const { row, state, load } = props
+  if (state.status === 'loading') {
+    return (
+      <p aria-live="polite" className="text-caption text-muted-foreground">
+        Loading notes…
+      </p>
+    )
+  }
+  if (state.status === 'error') return <Failed gone={state.gone} onRetry={() => void load()} />
+  if (state.status === 'idle') {
+    if (row.noteCount === 0) return <p>No notes.</p>
+    return <Refresh onClick={() => void load()} />
+  }
+  return <NoteList {...props} notes={state.notes} totalCount={state.totalCount} />
 }

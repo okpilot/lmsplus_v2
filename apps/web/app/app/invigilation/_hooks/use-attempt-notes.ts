@@ -23,44 +23,52 @@ async function fetchNotes(sessionId: string, signal: AbortSignal): Promise<Fetch
   return { kind: 'ok', state: { status: 'loaded', ...parsed.data } }
 }
 
+type Refs = { controller: AbortController | null; unauthorized: number; reloaded: boolean }
+
+function settle(r: Fetched, refs: Refs): NotesState {
+  refs.unauthorized = r.kind === 'status' && r.status === 401 ? refs.unauthorized + 1 : 0
+  if (r.kind === 'ok') return r.state
+  if ((r.status === 403 || refs.unauthorized >= UNAUTHORIZED_LIMIT) && !refs.reloaded) {
+    refs.reloaded = true
+    window.location.reload()
+  }
+  return r.status === 404 ? { status: 'error', gone: true } : ERROR
+}
+
+async function fetchInto(sessionId: string, refs: Refs, setState: (s: NotesState) => void) {
+  refs.controller?.abort()
+  const mine = new AbortController()
+  refs.controller = mine
+  try {
+    const result = await fetchNotes(sessionId, mine.signal)
+    if (!mine.signal.aborted) setState(settle(result, refs))
+  } catch {
+    if (mine.signal.aborted) return
+    refs.unauthorized = 0
+    setState(ERROR)
+  }
+}
+
 /** Notes of one attempt; fetches only when `load`/`reload` is called from an event handler. */
 export function useAttemptNotes(sessionId: string) {
   const [state, setState] = useState<NotesState>({ status: 'idle' })
-  const controller = useRef<AbortController | null>(null)
-  const unauthorized = useRef(0)
-  const reloaded = useRef(false)
-
-  const reloadPage = () => {
-    if (reloaded.current) return
-    reloaded.current = true
-    window.location.reload()
-  }
-  const settle = (r: Fetched): NotesState => {
-    unauthorized.current = r.kind === 'status' && r.status === 401 ? unauthorized.current + 1 : 0
-    if (r.kind === 'ok') return r.state
-    if (r.status === 403 || unauthorized.current >= UNAUTHORIZED_LIMIT) reloadPage()
-    return r.status === 404 ? { status: 'error', gone: true } : ERROR
-  }
-  const start = async (showLoading: boolean) => {
-    controller.current?.abort()
-    const mine = new AbortController()
-    controller.current = mine
+  const [forSession, setForSession] = useState(sessionId)
+  const refs = useRef<Refs>({ controller: null, unauthorized: 0, reloaded: false })
+  const start = (showLoading: boolean) => {
     if (showLoading) setState({ status: 'loading' })
-    try {
-      const result = await fetchNotes(sessionId, mine.signal)
-      if (!mine.signal.aborted) setState(settle(result))
-    } catch {
-      if (mine.signal.aborted) return
-      unauthorized.current = 0
-      setState(ERROR)
-    }
+    return fetchInto(sessionId, refs.current, setState)
   }
   const reset = () => {
-    controller.current?.abort()
+    refs.current.controller?.abort()
     setState({ status: 'idle' })
   }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sessionId re-runs the cleanup to abort the previous session's fetch
+  useEffect(() => () => refs.current.controller?.abort(), [sessionId])
 
-  useEffect(() => () => controller.current?.abort(), [])
+  if (forSession !== sessionId) {
+    setForSession(sessionId)
+    setState({ status: 'idle' })
+  }
 
   return { state, load: () => start(true), reload: () => start(false), reset }
 }

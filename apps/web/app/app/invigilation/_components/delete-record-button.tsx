@@ -15,20 +15,20 @@ type Props = {
   run: () => Promise<Result>
 }
 
-/** Ghost text button that confirms, then runs a soft delete closed over its ids. */
-export function DeleteRecordButton({
-  label,
-  title,
-  description,
-  confirmLabel,
-  run,
-}: Readonly<Props>) {
+function useConfirmedRun(run: Props['run']) {
   const [open, setOpen] = useState(false)
   const action = useRecordAction<void>(async () => {
     const result = await run()
     if (result.success) setOpen(false)
     return result
   })
+  return { open, setOpen, action }
+}
+
+/** Ghost text button that confirms, then runs a soft delete closed over its ids. */
+export function DeleteRecordButton(props: Readonly<Props>) {
+  const { label, title, description, confirmLabel } = props
+  const { open, setOpen, action } = useConfirmedRun(props.run)
   return (
     <>
       <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)}>
