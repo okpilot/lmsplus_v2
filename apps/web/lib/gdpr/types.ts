@@ -40,6 +40,8 @@ export type GdprExportPayload = {
     declaration_version: string | null
     declaration_accepted_at: string | null
     extra_seconds: number
+    end_reason: string | null
+    end_reason_text: string | null
   }>
   quiz_answers: Array<{
     session_id: string
