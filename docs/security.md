@@ -756,7 +756,7 @@ CREATE POLICY audit_read_admins ON audit_events
 | `internal_exam.started` | Student consumes a code; new `internal_exam` session created; metadata carries `sitting_id`, `sitting_entry_id` (null for legacy codes) |
 | `internal_exam.completed` | Internal-exam session submitted (score + pass/fail recorded) |
 | `internal_exam.expired` | Internal-exam session ended past deadline (Layer 1) or via admin void of an active session |
-| `internal_exam.code_voided` | Admin voids a code or an invigilator ends an attempt as technical (`end_internal_attempt`) (always written; on active-void, paired with `internal_exam.expired` for the session) |
+| `internal_exam.code_voided` | Admin voids a code or staff (admin or the sitting's invigilator) ends an attempt as technical (`end_internal_attempt`) (always written; on active-void, paired with `internal_exam.expired` for the session; for a technical end, with `internal_exam.attempt_ended`) |
 | `internal_exam.attempt_ended` | `end_internal_attempt` ends a running attempt (resource `quiz_session`; metadata `{sitting_id, student_id, reason}` where reason is `misconduct` or `technical`; no `end_reason_text`); `technical` also writes `internal_exam.code_voided` (resource `internal_exam_code`; metadata `{reason: attempt_ended_technical, was_consumed, session_ended, sitting_id, student_id}`) |
 | `question.created` | Instructor adds a question |
 | `question.edited` | Instructor modifies a question |
