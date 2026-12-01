@@ -166,6 +166,17 @@
         "isExemptWhileLocked: \"docs/../apps/web/lib/foo.ts\" is not exempt"
       ],
       "note": "Drops the `..` segment rejection — `docs/../apps/web/lib/foo.ts` and `../docs/x.md` pass on their exempt prefix or suffix."
+    },
+    {
+      "id": "review-gate-deny-set-dropped",
+      "find": "if (DENY.includes(relPath)) return false",
+      "replace": "",
+      "expectRed": [
+        "isExemptWhileLocked: \".claude/pipeline.test.mjs\" is not exempt",
+        "isExemptWhileLocked: \".claude/controls.test.mjs\" is not exempt",
+        "isExemptWhileLocked: \".claude/agents/security-auditor.md\" is not exempt"
+      ],
+      "note": "Drops the DENY check — the pipeline and controls guard tests and the security-auditor prompt pass on their test-file or .claude/agents/ exemption."
     }
   ]
 }

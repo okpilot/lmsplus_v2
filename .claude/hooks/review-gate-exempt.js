@@ -2,9 +2,9 @@
 // is set. One predicate for both halves of the gate: review-gate.js (PreToolUse edit) and
 // check-review-gate-lock.mjs (commit). Pure: no fs, no env, no git.
 //
-// Policy files under `.claude/` are not exempt; a new hook file is protected by default.
+// Policy files under .claude/ and the DENY files are not exempt; a new hook file is protected by default.
 //
-// EXEMPT: a `.md` in any directory, a basename ending `.test.{ts,tsx,mjs,sh}` (guard tests included),
+// EXEMPT: a `.md` in any directory, a basename ending `.test.{ts,tsx,mjs,sh}`,
 // `.claude/{rules,skills,commands,agents}/`, `docs/`, `apps/web/e2e/`, a `.coderabbit.yaml` and the baselines
 // `.claude/{limits,prose-paths,md-allowlist}.json` at the checkout root (ratchet files a pre-commit guard
 // makes a test or doc edit re-record), and a `.testkit.mjs` or `.mutations.json` under the checkout's own `.claude/hooks/`.
@@ -27,6 +27,11 @@ const EXEMPT_SUFFIXES = ['.md']
 const HOOKS_DIR = '.claude/hooks/'
 const HOOKS_SUFFIXES = ['.testkit.mjs', '.mutations.json']
 const TEST_FILE = /\.test\.(?:ts|tsx|mjs|sh)$/
+const DENY = [
+  '.claude/pipeline.test.mjs',
+  '.claude/controls.test.mjs',
+  '.claude/agents/security-auditor.md',
+]
 
 /** True for a posix path relative to a checkout root, with no `..` segment, that is exempt while locked. */
 function isExemptWhileLocked(relPath) {
@@ -34,6 +39,7 @@ function isExemptWhileLocked(relPath) {
   if (relPath.startsWith('/') || /^[A-Za-z]:/.test(relPath)) return false
   const segments = relPath.split('/')
   if (segments.includes('..')) return false
+  if (DENY.includes(relPath)) return false
   if (EXEMPT_FILES.includes(relPath)) return true
   if (TEST_FILE.test(segments[segments.length - 1])) return true
   if (EXEMPT_DIRS.some((dir) => relPath.startsWith(dir))) return true
