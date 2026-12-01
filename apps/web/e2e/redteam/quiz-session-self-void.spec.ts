@@ -6,7 +6,7 @@
  * and weak topics read counted_student_responses. quiz_sessions.voided_at is absent from the
  * authenticated column UPDATE grant (mig 20260605000001).
  *
- * Attack: the owning student writes voided_at (+ score_percentage/passed NULL) on an ended
+ * Attack: the owning student writes voided_at on an ended
  * internal_exam session, alone and mixed with a granted column.
  * Control: a service-role void of a sibling session drops the admin roster session_count by 1.
  */
@@ -149,7 +149,7 @@ test.describe('Red Team: quiz_sessions.voided_at self-void (Vector PO)', () => {
 
     const alone = await student
       .from('quiz_sessions')
-      .update({ voided_at: new Date().toISOString(), score_percentage: null, passed: null })
+      .update({ voided_at: new Date().toISOString() })
       .eq('id', target)
       .select('id')
     expect(alone.error?.code).toBe('42501')
