@@ -560,6 +560,11 @@ reviews:
           docs/security.md §3 carries the current members, which as of 2026-05-26 were
           student_responses, quiz_sessions, exam_configs and audit_events. Note cmd 'ALL' is
           the unqualified CREATE POLICY form and permits SELECT too.
+        - Views over student-owned tables: must be security_invoker = true (a non-invoker view
+          runs as owner and returns every org's rows). public.counted_student_responses (mig
+          20261130000850) is security_invoker; readers over it keep the explicit
+          student_id = (select auth.uid()) scope. Flag any CREATE VIEW over a student table
+          without security_invoker = true.
         - SECURITY DEFINER soft-delete SELECT filter: every SELECT inside a SECURITY DEFINER
           function must filter AND deleted_at IS NULL on soft-deletable tables. These functions
           are owned by postgres, which holds BYPASSRLS, so RLS is not evaluated at all and the
