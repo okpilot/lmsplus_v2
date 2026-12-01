@@ -1,6 +1,6 @@
 -- Voiding a PASSED attempt restores the entry its pass auto-removed, as a FRESH entry (old entry and old code stay as history). #1778
 -- Caller (end_finished_attempt_misconduct) holds the per-org restore advisory lock, sitting A SHARE, and has already voided the session.
--- At most one restore per passing session (earliest scheduled_at, then id). A skipped pair never raises: invalid_input is unreachable (one pair, non-NULL ids).
+-- At most one restore per passing session (earliest scheduled_at, then id). A skipped pair never raises (invalid_input is unreachable: one pair, non-NULL ids); every skip is logged as a WARNING.
 -- Locks every candidate sitting (not A, scheduled/open, day not ended, holding any entry row of the pair) in id order BEFORE reading removal rows,
 -- so a concurrent prune commits first and its removal row is visible. Candidate locks WAIT (plain FOR UPDATE via private.sitting_lock, by design so the restore stays automatic); a lock that RAISES (sitting_not_found/closed/day_ended, deadlock_detected) skips that sitting and never aborts the void.
 -- Each candidate's work runs in its own sub-block: a core raise (subject, config, cap) rolls back its partial writes and skips it.
@@ -35,7 +35,7 @@ BEGIN
       PERFORM private.sitting_lock(p_org, v_c.id, true);
       v_locked := v_locked || v_c.id;
     EXCEPTION WHEN OTHERS THEN
-      NULL;
+      RAISE WARNING 'restore_pruned_entries: skipped sitting % (%: %)', v_c.id, SQLSTATE, SQLERRM;
     END;
   END LOOP;
 
@@ -93,6 +93,7 @@ BEGIN
                            'restored_from_session_id', p_passing_session_id, 'code_issued', v_issued));
       v_n := 1;
     EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'restore_pruned_entries: skipped sitting % (%: %)', v_r.sitting_id, SQLSTATE, SQLERRM;
       v_n := 0;
     END;
     IF v_n > 0 THEN EXIT; END IF;
