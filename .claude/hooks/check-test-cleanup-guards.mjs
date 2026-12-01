@@ -23,7 +23,7 @@
 //         node .claude/hooks/check-test-cleanup-guards.mjs --all                  (CI; tracked files)
 //         node .claude/hooks/check-test-cleanup-guards.mjs --update-baseline      (human only)
 // Exit:   0 clean | 1 finding or stale baseline row | 2 could not run
-// Known limits: B2 ignores (x as unknown) as T, <T>x and res.data of a stored rpc result (a floor); B1 occurrence-index drift; helper bodies are not checked (best-effort by design).
+// Known limits: B2 ignores (x as unknown) as T, <T>x and res.data of a stored rpc result (a floor); B1 occurrence-index drift; B1 key churns on file rename or reformat; helper bodies are not checked (best-effort by design); CodeRabbit reviews them.
 // Baseline `.claude/test-guard-baseline.json` holds B1 rows only, key
 // `B1:<path>@<sha16 of trimmed line>#<occurrence index>`. Enforcement never writes it; staged
 // mode skips the stale-row check.
@@ -226,15 +226,8 @@ function containsId(node, id) {
   return hit
 }
 
-const PRIMS = new Set(['string', 'number', 'boolean', 'bigint', 'symbol', 'undefined'])
+const PRIMS = new Set(['string', 'number', 'boolean', 'bigint', 'symbol'])
 
-/** `<id>`, `<id>.p` or `<id>[i]` chains rooted at `id`. */
-function rootedAt(e, id) {
-  let c = strip(e)
-  while (ts.isPropertyAccessExpression(c) || ts.isElementAccessExpression(c))
-    c = strip(c.expression)
-  return ts.isIdentifier(c) && c.text === id
-}
 const isIdent = (e, id) => {
   const c = strip(e)
   return ts.isIdentifier(c) && c.text === id
@@ -306,12 +299,10 @@ function acceptedGuard(n, id) {
       const m = ch.names
       return (
         (m.includes('toBeNull') && m.includes('not')) ||
-        ((m.includes('toBeTruthy') || m.includes('toBeDefined')) && !m.includes('not'))
+        (m.includes('toBeTruthy') && !m.includes('not'))
       )
     }
-    return (
-      (ts.isPropertyAccessExpression(arg) || ts.isElementAccessExpression(arg)) && rootedAt(arg, id)
-    )
+    return false
   }
   if (ts.isBinaryExpression(n)) {
     const op = n.operatorToken.kind
@@ -440,7 +431,7 @@ const helperAwait = (stmt) => {
 const isErrorAccess = (n) => ts.isPropertyAccessExpression(n) && n.name.text === 'error'
 
 /** The try block awaits DML but never branches on an `error` read (`{ error }` or `.error`). */
-function tryUnchecked(tryStmt) {
+function tryUnchecked(tryStmt, body) {
   const dml = tryStmt.tryBlock.statements.some(dmlAwait)
   if (!dml) return false
   const names = new Set()
@@ -471,7 +462,9 @@ function tryUnchecked(tryStmt) {
     else ts.forEachChild(n, find)
   }
   find(tryStmt.tryBlock)
-  return !checked
+  if (!checked) return true
+  const cb = tryStmt.catchClause?.block
+  return !(cb && pushTargets(cb).some((p) => finalCheck(body, p.id, p.end)))
 }
 
 const isPush = (n) =>
@@ -601,7 +594,9 @@ function ruleB3(sf, out) {
         if (steps.length >= 2)
           for (const st of steps) {
             const bad =
-              st.kind === 'try' ? tryUnchecked(st.node) : !accumulates(st.list, st.i, fn.body)
+              st.kind === 'try'
+                ? tryUnchecked(st.node, fn.body)
+                : !accumulates(st.list, st.i, fn.body)
             if (bad) out.push({ rule: 'B3', node: st.node })
           }
       }

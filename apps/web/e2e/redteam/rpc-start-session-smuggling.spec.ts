@@ -161,8 +161,6 @@ test.describe('Vector CU — start_quiz_session question-ID smuggling (issue #62
 
   test.afterEach(async () => {
     const errors: string[] = []
-    const fail = (label: string, e: unknown) =>
-      errors.push(`${label}: ${e instanceof Error ? e.message : String(e)}`)
     // Restore a soft-deleted egmont question (sub-vector 2 only).
     if (borrowedQuestionId) {
       try {
@@ -178,7 +176,7 @@ test.describe('Vector CU — start_quiz_session question-ID smuggling (issue #62
           )
         }
       } catch (e) {
-        fail('question restore', e)
+        errors.push(`question restore: ${e instanceof Error ? e.message : String(e)}`)
       }
       borrowedQuestionId = null
     }
@@ -200,7 +198,7 @@ test.describe('Vector CU — start_quiz_session question-ID smuggling (issue #62
         )
       }
     } catch (e) {
-      fail('session cleanup (attacker)', e)
+      errors.push(`session cleanup (attacker): ${e instanceof Error ? e.message : String(e)}`)
     }
 
     // Positive no-INSERT assertion for the cross-org user (Attack 1).
@@ -220,7 +218,7 @@ test.describe('Vector CU — start_quiz_session question-ID smuggling (issue #62
           )
         }
       } catch (e) {
-        fail('session cleanup (cross-org)', e)
+        errors.push(`session cleanup (cross-org): ${e instanceof Error ? e.message : String(e)}`)
       }
     }
     if (errors.length > 0) throw new Error(`afterEach: ${errors.join('; ')}`)

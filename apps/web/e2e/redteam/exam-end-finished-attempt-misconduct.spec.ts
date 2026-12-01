@@ -157,6 +157,7 @@ test.describe('Red Team: end_finished_attempt_misconduct (PW, PP)', () => {
         .update({ deleted_at: new Date().toISOString() })
         .in('id', sess)
         .is('deleted_at', null)
+        .select('id')
       if (error) errors.push(`sessions: ${error.message}`)
     } catch (e) {
       errors.push(`sessions: ${e instanceof Error ? e.message : String(e)}`)
