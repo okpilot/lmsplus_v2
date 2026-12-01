@@ -145,6 +145,9 @@ jobs:
       - name: Lefthook shims fail closed — unit test
         run: node --test .claude/hooks/lefthook-install.test.mjs
 
+      - name: Lefthook prepare script fails closed — unit test
+        run: node --test .claude/hooks/lefthook-prepare.test.mjs
+
       - name: Local CI lint runner — unit test
         run: node --test .claude/hooks/run-ci-lint.test.mjs
 

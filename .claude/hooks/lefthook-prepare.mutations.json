@@ -1,7 +1,7 @@
 {
   "_": "Grades that the package.json prepare script exits non-zero when lefthook install fails.",
   "target": "package.json",
-  "suites": [".claude/hooks/lefthook-install.test.mjs"],
+  "suites": [".claude/hooks/lefthook-prepare.test.mjs"],
   "mutations": [
     {
       "id": "lefthook-prepare-failure-swallowed",
