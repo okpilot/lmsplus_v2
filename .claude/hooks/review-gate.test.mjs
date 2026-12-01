@@ -305,7 +305,7 @@ test('fails open on empty stdin (exit 0)', () => {
 
 // --- Worktrees and exempt files ---
 
-// GROUP: review-gate-always-passes, review-gate-worktrees-exempt
+// GROUP: review-gate-always-passes
 test('blocks a production edit in any worktree under .claude/worktrees while locked', () => {
   const dir = makeDir()
   try {
@@ -332,7 +332,7 @@ test('allows a root .coderabbit.yaml edit but blocks a nested one while armed', 
   }
 })
 
-// GROUP: review-gate-root-from-dirname, review-gate-always-passes, review-gate-worktrees-exempt
+// GROUP: review-gate-root-from-dirname, review-gate-always-passes
 test('blocks an armed edit when the hook runs from an agent worktree copy', () => {
   const dir = makeRepo()
   try {
@@ -544,6 +544,7 @@ for (const rel of [
   })
 }
 
+// GROUP: review-gate-worktrees-exempt
 test('allows an armed edit of a .testkit.mjs or .mutations.json under a worktree own .claude/hooks', () => {
   const dir = makeDir()
   try {
@@ -577,6 +578,7 @@ test('blocks an armed .testkit.mjs edit outside .claude/hooks inside a worktree'
 
 // --- Shared exempt-path module (#1824) ---
 
+// GROUP: review-gate-exempt-load-fail-open, review-gate-always-passes
 test('blocks (exit 2, not 1) an armed edit when the sibling review-gate-exempt.js is missing', () => {
   const dir = makeDir()
   try {

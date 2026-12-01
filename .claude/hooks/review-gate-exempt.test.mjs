@@ -67,7 +67,7 @@ for (const p of EXEMPT)
     assert.equal(isExemptWhileLocked(p), true)
   })
 
-// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-coderabbit-not-exempt, review-gate-exempt-files-unanchored, review-gate-exempt-dirs-nested, review-gate-test-suffix-unrestricted, review-gate-test-regex-unanchored, review-gate-deny-set-dropped
+// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-coderabbit-not-exempt, review-gate-exempt-files-unanchored, review-gate-exempt-dirs-nested, review-gate-test-suffix-unrestricted, review-gate-test-regex-unanchored, review-gate-deny-set-dropped, review-gate-exempt-dotdot-allowed
 for (const p of BLOCKED)
   test(`isExemptWhileLocked: ${JSON.stringify(p)} is not exempt`, () => {
     assert.equal(isExemptWhileLocked(p), false)

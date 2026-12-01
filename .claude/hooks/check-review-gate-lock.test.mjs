@@ -21,7 +21,7 @@ const run = (cwd) =>
   runNode('check-review-gate-lock.mjs', [GUARD], { cwd, timeout: 10_000, env: CLEAN_ENV })
 
 // CONTROL: red
-// GROUP: check-review-gate-lock-always-passes
+// GROUP: check-review-gate-lock-always-passes, check-review-gate-lock-empty-index-passes
 test('exits 1 naming plan-critic when the review-gate lock exists', () => {
   const dir = makeRepo()
   try {
@@ -45,7 +45,7 @@ test('exits 0 when no review-gate lock exists', () => {
   }
 })
 
-// GROUP: check-review-gate-lock-always-passes, check-review-gate-lock-no-common-dir
+// GROUP: check-review-gate-lock-always-passes, check-review-gate-lock-no-common-dir, check-review-gate-lock-empty-index-passes
 test('resolves the main checkout lock from a worktree', () => {
   const dir = makeRepo()
   try {
@@ -75,7 +75,7 @@ test('exits 1 naming the common dir when run outside a git repository', () => {
   }
 })
 
-// GROUP: check-review-gate-lock-ignores-review-gate-root
+// GROUP: check-review-gate-lock-ignores-review-gate-root, check-review-gate-lock-empty-index-passes
 test('exits 1 when the lock sits under REVIEW_GATE_ROOT, not the checkout', () => {
   // review-gate.js WRITES the lock under REVIEW_GATE_ROOT when set. If this guard resolved only
   // its own checkout it would find nothing and exit 0 with a round open — the two halves of one
@@ -107,7 +107,7 @@ function stage(dir, rel, content = 'x\n') {
 const out = (r) => `${r.stdout}${r.stderr}`
 
 // CONTROL: green
-// GROUP: check-review-gate-lock-always-blocks
+// GROUP: check-review-gate-lock-always-blocks, check-review-gate-lock-exempt-set-refused
 test('exits 0 while locked when the only staged path is docs/x.md', () => {
   const dir = makeRepo()
   try {
@@ -119,6 +119,7 @@ test('exits 0 while locked when the only staged path is docs/x.md', () => {
   }
 })
 
+// GROUP: check-review-gate-lock-always-blocks, check-review-gate-lock-exempt-set-refused
 test('exits 0 while locked when the staged path is a spec-workflow tasks.md', () => {
   const dir = makeRepo()
   try {
@@ -130,7 +131,7 @@ test('exits 0 while locked when the staged path is a spec-workflow tasks.md', ()
   }
 })
 
-// GROUP: check-review-gate-lock-always-passes
+// GROUP: check-review-gate-lock-always-passes, check-review-gate-lock-exempt-all-passes
 test('exits 1 naming the path while locked when a production path is staged', () => {
   const dir = makeRepo()
   try {
@@ -145,6 +146,7 @@ test('exits 1 naming the path while locked when a production path is staged', ()
   }
 })
 
+// GROUP: check-review-gate-lock-always-passes, check-review-gate-lock-exempt-all-passes
 test('exits 1 while locked when an exempt and a production path are staged together', () => {
   const dir = makeRepo()
   try {
@@ -157,6 +159,7 @@ test('exits 1 while locked when an exempt and a production path are staged toget
   }
 })
 
+// GROUP: check-review-gate-lock-always-passes, check-review-gate-lock-empty-index-passes
 test('exits 1 naming plan-critic while locked when the index is empty', () => {
   const dir = makeRepo()
   try {
@@ -169,6 +172,7 @@ test('exits 1 naming plan-critic while locked when the index is empty', () => {
   }
 })
 
+// GROUP: check-review-gate-lock-always-passes, check-review-gate-lock-exempt-all-passes, check-review-gate-lock-renames-detected
 test('exits 1 while locked when a production file is renamed to an exempt .md path', () => {
   const dir = makeRepo()
   try {
@@ -182,6 +186,7 @@ test('exits 1 while locked when a production file is renamed to an exempt .md pa
   }
 })
 
+// GROUP: check-review-gate-lock-always-passes, check-review-gate-lock-always-blocks, check-review-gate-lock-exempt-all-passes, check-review-gate-lock-exempt-set-refused
 test('in a linked worktree: exempt staged path exits 0, production staged path exits 1', () => {
   const dir = makeRepo()
   try {
@@ -196,6 +201,7 @@ test('in a linked worktree: exempt staged path exits 0, production staged path e
   }
 })
 
+// GROUP: check-review-gate-lock-always-passes, check-review-gate-lock-always-blocks, check-review-gate-lock-exempt-all-passes, check-review-gate-lock-exempt-set-refused
 test('.testkit.mjs is exempt only under .claude/hooks/', () => {
   const dir = makeRepo()
   try {
@@ -215,6 +221,7 @@ test('.testkit.mjs is exempt only under .claude/hooks/', () => {
   }
 })
 
+// GROUP: check-review-gate-lock-always-passes, check-review-gate-lock-git-fail-passes
 test('exits 1 naming the diff failure while locked when git diff --cached fails', () => {
   const dir = makeRepo()
   const junk = mkdtempSync(path.join(tmpdir(), 'junk-index-'))

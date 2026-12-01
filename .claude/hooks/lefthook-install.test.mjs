@@ -21,6 +21,10 @@ import { assertUsable } from './spawn.testkit.mjs'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PREPARE = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).scripts?.prepare
 const BARE_PATH = '/usr/bin:/bin'
+const ASSERT_LINE =
+  readFileSync(path.join(ROOT, 'lefthook.yml'), 'utf8').match(
+    /^assert_lefthook_installed: .*$/m,
+  )?.[0] ?? ''
 
 const sh = (cmd, opts) => {
   const r = spawnSync('sh', ['-c', cmd], { encoding: 'utf8', timeout: 30_000, ...opts })
@@ -96,6 +100,26 @@ test('prepare exits 0 outside a git repository', () => {
   }
 })
 
+// GROUP: lefthook-prepare-failure-swallowed
+test('prepare exits non-zero when lefthook install fails', () => {
+  assert.equal(typeof PREPARE, 'string')
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'prepare-fail-')))
+  const bin = path.join(dir, 'bin')
+  const repo = path.join(dir, 'repo')
+  try {
+    mkdirSync(bin)
+    mkdirSync(repo)
+    writeFileSync(path.join(bin, 'lefthook'), '#!/bin/sh\nexit 1\n')
+    chmodSync(path.join(bin, 'lefthook'), 0o755)
+    sh('git init -q', { cwd: repo })
+    const r = sh(PREPARE, { cwd: repo, env: { PATH: `${bin}:${BARE_PATH}` } })
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, /lefthook install failed/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('prepare run from a linked worktree installs a shim in the SHARED hooks dir that runs in both', (t) => {
   assert.equal(typeof PREPARE, 'string')
   const real = lefthookOrSkip(t)
@@ -149,6 +173,7 @@ test('lefthook.yml sets assert_lefthook_installed: true', () => {
   assert.match(cfg, /^assert_lefthook_installed: true$/m)
 })
 
+// GROUP: lefthook-install-assert-key-removed
 test('a shim from `lefthook install` exits non-zero once lefthook is unresolvable', (t) => {
   const real = lefthookOrSkip(t)
   if (!real) return
@@ -163,7 +188,7 @@ test('a shim from `lefthook install` exits non-zero once lefthook is unresolvabl
     sh('git init -q', { cwd: repo })
     writeFileSync(
       path.join(repo, 'lefthook.yml'),
-      'assert_lefthook_installed: true\npre-commit:\n  commands:\n    x:\n      run: "true"\n',
+      `${ASSERT_LINE}\npre-commit:\n  commands:\n    x:\n      run: "true"\n`,
     )
     const inst = sh('lefthook install', { cwd: repo, env: { PATH: `${bin}:${BARE_PATH}` } })
     assert.equal(inst.status, 0, inst.stderr)
