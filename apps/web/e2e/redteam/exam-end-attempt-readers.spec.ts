@@ -141,12 +141,15 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
     const errors: string[] = []
     const sess = sessionIds.splice(0)
     try {
-      const { error } = await admin
+      const { data, error } = await admin
         .from('quiz_sessions')
         .update({ deleted_at: new Date().toISOString() })
         .in('id', sess)
         .is('deleted_at', null)
+        .select('id')
       if (error) errors.push(`sessions: ${error.message}`)
+      else if ((data?.length ?? 0) > 0)
+        console.log(`[exam-end-attempt-readers] soft-deleted ${data?.length} sessions`)
     } catch (e) {
       errors.push(`sessions: ${e instanceof Error ? e.message : String(e)}`)
     }
@@ -183,6 +186,9 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
       end_reason: 'misconduct',
       score_percentage: null,
       passed: null,
+      total_questions: 0,
+      answered_count: 0,
+      attempt_number: 1,
     })
     expect(endedRow?.voided_at).not.toBeNull()
     expect(endedRow).not.toHaveProperty('end_reason_text')
