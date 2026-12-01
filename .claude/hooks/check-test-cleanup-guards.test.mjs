@@ -203,7 +203,7 @@ test('B2 does not excuse a cast by a guard that only names a property called dat
 test('B2 passes a guard that reads a property of the id', () => {
   passes(
     staged(
-      `test('x', async () => {\n  const { data } = await sb.rpc('f')\n  expect(data.length).toBe(1)\n  use(data as Row[])\n})\n`,
+      `test('x', async () => {\n  const { data } = await sb.rpc('f')\n  expect(Array.isArray(data)).toBe(true)\n  use(data as Row[])\n})\n`,
     ),
   )
 })
@@ -271,7 +271,7 @@ test('B3: try with no error read is not isolated', () => {
 test('B3: try that reads { error } and checks it is isolated', () => {
   passes(
     staged(
-      `afterEach(async () => {\n  const errors = []\n  try {\n    const { error } = await a.from('x').delete().eq('id', 1).select('id')\n    if (error) errors.push(error)\n  } catch (e) {\n    errors.push(e)\n  }\n  try {\n    const { error } = await a.from('y').delete().eq('id', 2).select('id')\n    if (error) errors.push(error)\n  } catch (e) {\n    errors.push(e)\n  }\n})\n`,
+      `afterEach(async () => {\n  const errors = []\n  try {\n    const { error } = await a.from('x').delete().eq('id', 1).select('id')\n    if (error) errors.push(error)\n  } catch (e) {\n    errors.push(e)\n  }\n  try {\n    const { error } = await a.from('y').delete().eq('id', 2).select('id')\n    if (error) errors.push(error)\n  } catch (e) {\n    errors.push(e)\n  }\n  if (errors.length) throw new Error(errors.join())\n})\n`,
     ),
   )
 })
@@ -294,7 +294,7 @@ test('B3 passes a hook with a single cleanup step', () => {
 
 test('B3 blocks only the bare step when one of two is wrapped', () => {
   const r = staged(
-    `afterAll(async () => {\n  const errors = []\n  try {\n    const { error } = await a.from('x').delete().eq('id', 1).select('id')\n    if (error) errors.push(error)\n  } catch (e) {\n    errors.push(e)\n  }\n  await a.from('y').delete().eq('id', 2).select('id')\n})\n`,
+    `afterAll(async () => {\n  const errors = []\n  try {\n    const { error } = await a.from('x').delete().eq('id', 1).select('id')\n    if (error) errors.push(error)\n  } catch (e) {\n    errors.push(e)\n  }\n  await a.from('y').delete().eq('id', 2).select('id')\n  if (errors.length) throw new Error(errors.join())\n})\n`,
   )
   blocks(r, 'B3')
   assert.match(r.stderr, /:9/)
@@ -418,8 +418,6 @@ test('B2 passes not.toBeNull, Array.isArray, typeof primitive, !== null, === nul
   for (const guard of [
     'expect(data).not.toBeNull()',
     'expect(data).toBeTruthy()',
-    'expect(data).toBeDefined()',
-    'expect(data.length).toBe(1)',
     'expect(Array.isArray(data)).toBe(true)',
     "if (typeof data !== 'string') throw new Error('x')",
     "if (data === null) throw new Error('x')",
@@ -458,4 +456,48 @@ test('staged mode reads the index, not the working copy', () => {
   const clean = `afterAll(async () => {\n  await a.from('x').delete().eq('id', 1).select('id')\n})\n`
   passes(stagedSplit(clean, dirty))
   blocks(stagedSplit(dirty, clean), 'B1')
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B2 blocks a cast guarded only by toBeDefined, typeof undefined or a property read', () => {
+  for (const guard of [
+    'expect(data).toBeDefined()',
+    "if (typeof data !== 'undefined') {}",
+    'expect(data.length).toBe(1)',
+  ]) {
+    blocks(
+      staged(
+        `test('x', async () => {\n  const { data } = await sb.rpc('f')\n  ${guard}\n  use(data as Row[])\n})\n`,
+      ),
+      'B2',
+    )
+  }
+})
+
+const tryStep = (tail) =>
+  `afterEach(async () => {\n  const errors = []\n  try {\n    const { error } = await a.from('x').delete().eq('id', 1).select('id')\n    if (error) errors.push(error)\n  } ${tail}\n  try {\n    const { error } = await a.from('y').delete().eq('id', 2).select('id')\n    if (error) errors.push(error)\n  } catch (e) {\n    errors.push(e)\n  }\n  if (errors.length) throw new Error(errors.join())\n})\n`
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B3 blocks a try step whose catch is empty', () => {
+  blocks(staged(tryStep('catch (e) {}')), 'B3')
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B3 blocks a try step whose catch pushes to an array nothing reads', () => {
+  blocks(staged(tryStep('catch (e) {\n    other.push(e)\n  }')), 'B3')
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B3 blocks a finally-only try step', () => {
+  blocks(staged(tryStep('finally {\n    done()\n  }')), 'B3')
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B3 passes a try step whose catch pushes to an array thrown at the end', () => {
+  passes(staged(tryStep('catch (e) {\n    errors.push(e)\n  }')))
 })
