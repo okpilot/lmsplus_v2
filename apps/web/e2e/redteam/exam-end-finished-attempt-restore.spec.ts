@@ -219,12 +219,14 @@ test.describe('Red Team: pruned-entry restore (PT)', () => {
     const errors: string[] = []
     const sess = sessionIds.splice(0)
     try {
-      const { error } = await admin
+      const { data, error } = await admin
         .from('quiz_sessions')
         .update({ deleted_at: new Date().toISOString() })
         .in('id', sess)
         .is('deleted_at', null)
+        .select('id')
       if (error) errors.push(`sessions: ${error.message}`)
+      else if (data && data.length > 0) console.log(`cleanup quiz_sessions: ${data.length} row(s)`)
     } catch (e) {
       errors.push(`sessions: ${e instanceof Error ? e.message : String(e)}`)
     }

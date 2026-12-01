@@ -14,7 +14,6 @@ const FN = 'end_finished_attempt_misconduct'
 const DAY = 86_400_000
 const PSQL_ARGS = ['-U', 'postgres', '-d', 'postgres', '-tAq', '-v', 'ON_ERROR_STOP=1']
 type Client = Awaited<ReturnType<typeof getAuthenticatedClient>>
-type Row = Record<string, unknown>
 type Refs = Awaited<ReturnType<typeof seedReferenceData>>
 type Ctx = {
   org: string
@@ -25,19 +24,60 @@ type Ctx = {
   tag: string
 }
 
-const must = <T = Row>(
-  r: { data: unknown; error: { message: string } | null },
-  label: string,
-): T => {
+type Row = Record<string, unknown>
+type Res = { data: unknown; error: { message: string } | null }
+const isRow = (d: unknown): d is Row => typeof d === 'object' && d !== null && !Array.isArray(d)
+const must = (r: Res, label: string): unknown => {
   expect(r.error, label).toBeNull()
-  return r.data as T
+  expect(r.data, label).not.toBeNull()
+  return r.data
 }
+const ok = (r: Res, label: string): void => {
+  expect(r.error, label).toBeNull()
+}
+const one = (r: Res, label: string): Row => {
+  const d = must(r, label)
+  if (!isRow(d)) throw new Error(`${label}: expected row`)
+  return d
+}
+const rows = (r: Res, label: string): Row[] => {
+  const d = must(r, label)
+  if (!Array.isArray(d)) throw new Error(`${label}: expected array`)
+  const out = d.filter(isRow)
+  if (out.length !== d.length) throw new Error(`${label}: non-object element`)
+  return out
+}
+const str = (v: unknown, label: string): string => {
+  if (typeof v !== 'string') throw new Error(`${label}: expected string`)
+  return v
+}
+const idOf = (r: Res, label: string): string => str(one(r, label).id, `${label}.id`)
 const at = (offsetDays: number, hour = 9) => {
   const d = new Date()
   d.setUTCHours(hour, 0, 0, 0)
   return new Date(d.getTime() + offsetDays * DAY).toISOString()
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+/** Polls pg_stat_activity until a backend other than the poller matches `where`; throws on timeout. */
+async function waitFor(where: string, label: string, ms = 8000) {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    const r = psql(
+      `SELECT count(*) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = current_database() AND ${where};`,
+    )
+    if (r.err === '' && Number(r.out) > 0) return
+    await sleep(50)
+  }
+  throw new Error(`timeout waiting for: ${label}`)
+}
+const holding = () =>
+  waitFor(`wait_event = 'PgSleep' AND query LIKE 'SELECT pg_sleep(%'`, 'void tx holding its locks')
+const lockWait = (ms?: number) =>
+  waitFor(
+    `cardinality(pg_blocking_pids(pid)) > 0 AND pg_blocking_pids(pid) && ARRAY(SELECT pid FROM pg_stat_activity WHERE wait_event = 'PgSleep' AND query LIKE 'SELECT pg_sleep(%')`,
+    'second call blocked by the void tx',
+    ms,
+  )
 
 /** Second connection: a psql session running `sql`; resolves when it exits. */
 function bg(sql: string): Promise<{ out: string; err: string; code: number | null }> {
@@ -100,7 +140,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     ctxs.push(c)
     c.adminId = await mkUser(c, `${tag}a`, 'admin')
     c.instrId = await mkUser(c, `${tag}i`, 'instructor')
-    must(
+    ok(
       await admin.from('exam_configs').insert({
         organization_id: org,
         subject_id: c.subject,
@@ -119,13 +159,17 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
   }, 120_000)
   afterAll(async () => {
     const errors: unknown[] = []
-    psql(`DELETE FROM public.easa_subjects WHERE code LIKE 'CAP${suffix}%';`)
-    for (const c of ctxs) {
+    for (const [orgId, uids] of userIds) {
       try {
-        await cleanupTestData({ admin, orgId: c.org, userIds: userIds.get(c.org) ?? [] })
+        await cleanupTestData({ admin, orgId, userIds: uids })
       } catch (e) {
         errors.push(e)
       }
+    }
+    const cap = psql(`DELETE FROM public.easa_subjects WHERE code LIKE 'CAP${suffix}%';`)
+    if (cap.err) {
+      console.error('CAP subject cleanup failed:', cap.err)
+      errors.push(new Error(`CAP subject cleanup: ${cap.err}`))
     }
     if (errors.length === 0) {
       for (const c of ctxs) {
@@ -160,10 +204,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
       row.started_at = new Date(Date.now() - 5000).toISOString()
       row.started_by = c.adminId
     }
-    return must<{ id: string }>(
-      await admin.from('exam_sittings').insert(row).select('id').single(),
-      'sitting',
-    ).id
+    return idOf(await admin.from('exam_sittings').insert(row).select('id').single(), 'sitting')
   }
   async function enter(c: Ctx, sit: string, student: string) {
     must(
@@ -174,7 +215,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
         .single(),
       'candidate',
     )
-    return must<{ id: string }>(
+    return idOf(
       await admin
         .from('exam_sitting_entries')
         .insert({
@@ -186,7 +227,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
         .select('id')
         .single(),
       'entry',
-    ).id
+    )
   }
   async function code(c: Ctx, entry: string, student: string, consumedBy?: string) {
     const row: Row = {
@@ -202,13 +243,10 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
       row.consumed_at = new Date().toISOString()
       row.consumed_session_id = consumedBy
     }
-    return must<{ id: string }>(
-      await admin.from('internal_exam_codes').insert(row).select('id').single(),
-      'code',
-    ).id
+    return idOf(await admin.from('internal_exam_codes').insert(row).select('id').single(), 'code')
   }
   async function session(c: Ctx, student: string) {
-    return must<{ id: string }>(
+    return idOf(
       await admin
         .from('quiz_sessions')
         .insert({
@@ -225,7 +263,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
         .select('id')
         .single(),
       'session',
-    ).id
+    )
   }
   /** Student with a finished, passed attempt in an open sitting A (today). */
   async function attempt(c: Ctx = main, o: { sitting?: string } = {}): Promise<W> {
@@ -245,7 +283,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     const entry = await enter(w.c, b, w.student)
     if (o.code !== false) await code(w.c, entry, w.student)
     await prune(w.c, b)
-    const gone = must<Row>(
+    const gone = one(
       await admin.from('exam_sitting_entries').select('deleted_at').eq('id', entry).single(),
       'old entry',
     )
@@ -266,7 +304,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
       `BEGIN; ${o.before ? `SELECT pg_sleep(${o.before});` : ''} ${asUser(c.adminId)} SELECT 'V:'; SELECT public.${FN}('${s}', 'Copied notes'); SELECT pg_sleep(${o.after ?? 0}); COMMIT;`,
     )
   const live = async (sit: string, student: string) =>
-    must<Row[]>(
+    rows(
       await admin
         .from('exam_sitting_entries')
         .select('id, added_at')
@@ -276,7 +314,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
       'live entries',
     )
   const audits = async (type: string, sit: string) =>
-    must<Row[]>(
+    rows(
       await admin
         .from('audit_events')
         .select('metadata, created_at')
@@ -285,7 +323,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
       type,
     )
   const voided = async (s: string) =>
-    must<Row>(
+    one(
       await admin.from('quiz_sessions').select('voided_at, end_actor').eq('id', s).single(),
       'session',
     )
@@ -319,34 +357,28 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     expect(await audits('exam_sitting.entry_auto_restored', b.sitting)).toHaveLength(0)
   }, 60_000)
 
-  it('R8: a soft-deleted subject skips the restore and the void commits', async () => {
+  it('R8: a soft-deleted subject (config still enabled) skips the restore and the void commits', async () => {
     const c = await mkCtx('c2')
     const w = await attempt(c)
     const b = await pruned(w)
     must(await adminOf(c).rpc('close_exam_sitting', { p_sitting_id: w.sitting }), 'close A')
-    must(
+    const cfg = one(
       await admin
         .from('exam_configs')
-        .update({ deleted_at: new Date().toISOString() })
+        .select('enabled, deleted_at')
         .eq('organization_id', c.org)
-        .select('id'),
-      'delete config',
+        .eq('subject_id', c.subject)
+        .single(),
+      'config',
     )
-    must(
-      await adminOf(c).rpc('soft_delete_syllabus_item', {
-        p_table: 'easa_topics',
-        p_id: c.refs.topicId,
-      }),
-      'topic',
+    expect(cfg, 'precondition: config enabled, live').toMatchObject({
+      enabled: true,
+      deleted_at: null,
+    })
+    const del = psql(
+      `UPDATE public.easa_topics SET deleted_at = now() WHERE id = '${c.refs.topicId}'; UPDATE public.easa_subjects SET deleted_at = now() WHERE id = '${c.subject}';`,
     )
-    expect(
-      (
-        await adminOf(c).rpc('soft_delete_syllabus_item', {
-          p_table: 'easa_subjects',
-          p_id: c.subject,
-        })
-      ).error,
-    ).toBeNull()
+    expect(del.err).toBe('')
     expect((await endAdmin(c, w.session)).error).toBeNull()
     expect((await voided(w.session)).voided_at).not.toBeNull()
     expect(await live(b.sitting, w.student)).toHaveLength(0)
@@ -357,13 +389,14 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     const w = await attempt()
     const b1 = await pruned(w, { day: 2, hour: 8 })
     const b2 = await pruned(w, { day: 2, hour: 10 })
+    let capErr = ''
     const fill = psql(
       `INSERT INTO public.easa_subjects (code, name, short, sort_order) SELECT 'CAP${suffix}' || g, 'cap', 'cap' || g, 1 FROM generate_series(1, 2000) g;
        INSERT INTO public.exam_sitting_entries (organization_id, sitting_id, user_id, subject_id)
          SELECT '${main.org}', '${b1.sitting}', '${w.student}', s.id FROM public.easa_subjects s WHERE s.code LIKE 'CAP${suffix}%';`,
     )
-    expect(fill.err).toBe('')
     try {
+      expect(fill.err).toBe('')
       expect((await endAdmin(main, w.session)).error).toBeNull()
       expect((await voided(w.session)).voided_at).not.toBeNull()
       expect(
@@ -375,29 +408,35 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
       expect(await live(b2.sitting, w.student)).toHaveLength(1)
       expect(await audits('exam_sitting.entry_auto_restored', b2.sitting)).toHaveLength(1)
     } finally {
-      psql(
+      const cleanup = psql(
         `DELETE FROM public.exam_sitting_entries WHERE sitting_id = '${b1.sitting}' AND subject_id <> '${main.subject}'; DELETE FROM public.easa_subjects WHERE code LIKE 'CAP${suffix}%';`,
       )
+      if (cleanup.err) console.error('CAP cleanup failed:', cleanup.err)
+      capErr = cleanup.err
     }
+    expect(capErr, 'cap cleanup').toBe('')
   }, 120_000)
 
   it('R15: concurrent add_exam_sitting_entries and the void leave exactly one live entry and no deadlock', async () => {
     for (let i = 0; i < 3; i++) {
       const w = await attempt()
       const b = await pruned(w)
-      const [v, a] = await Promise.all([
-        endAdmin(main, w.session),
+      const vt = voidTx(main, w.session, { after: 4 })
+      await holding()
+      const addP = Promise.resolve(
         adminOf(main).rpc('add_exam_sitting_entries', {
           p_sitting_id: b.sitting,
           p_user_ids: [w.student],
           p_subject_ids: [main.subject],
         }),
-      ])
-      noDeadlock(v.error?.message, v.error?.code, a.error?.message, a.error?.code)
-      expect(v.error).toBeNull()
+      )
+      await lockWait()
+      const [v, a] = await Promise.all([vt, addP])
+      noDeadlock(v.err, a.error?.message, a.error?.code)
+      expect(v.err).toBe('')
       expect(await live(b.sitting, w.student)).toHaveLength(1)
     }
-  }, 120_000)
+  }, 180_000)
 
   it('R15: two crossed concurrent voids both commit with no deadlock', async () => {
     const x = await sitting(main, { day: 0, hour: 23, open: true })
@@ -446,10 +485,14 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
   it('R15: a prune starting after the void UPDATE removes nothing', async () => {
     const w = await attempt()
     const b = await liveB(w)
-    const vt = voidTx(main, w.session, { after: 2.5 })
-    await sleep(900)
-    const p = await adminOf(main).rpc('get_exam_sitting_summary', { p_sitting_id: b.sitting })
-    expect((await vt).err).toBe('')
+    const vt = voidTx(main, w.session, { after: 4 })
+    await holding()
+    const pP = Promise.resolve(
+      adminOf(main).rpc('get_exam_sitting_summary', { p_sitting_id: b.sitting }),
+    )
+    await lockWait()
+    const [vtR, p] = await Promise.all([vt, pP])
+    expect(vtR.err).toBe('')
     expect(p.error).toBeNull()
     expect(await audits('exam_sitting.entry_auto_removed', b.sitting)).toHaveLength(0)
     const lv = await live(b.sitting, w.student)
@@ -473,10 +516,14 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
         .select('id'),
       'C open, day ended',
     )
-    const vt = voidTx(main, w.session, { after: 3 })
-    await sleep(1000)
-    const reader = await adminOf(main).rpc('get_exam_sitting_summary', { p_sitting_id: b.sitting })
+    const vt = voidTx(main, w.session, { after: 4 })
+    await holding()
+    const readerP = Promise.resolve(
+      adminOf(main).rpc('get_exam_sitting_summary', { p_sitting_id: b.sitting }),
+    )
+    await lockWait()
     const r = await vt
+    const reader = await readerP
     expect(r.err).toBe('')
     noDeadlock(reader.error?.message, reader.error?.code)
     expect(reader.error).toBeNull()
@@ -496,16 +543,16 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     expect((await vt).err).toBe('')
     const lv = await live(b.sitting, w.student)
     expect(lv).toHaveLength(1)
-    expect(new Date(lv[0]?.added_at as string).getTime()).toBeLessThan(
-      new Date(removed[0]?.created_at as string).getTime(),
+    expect(new Date(str(lv[0]?.added_at, 'added_at')).getTime()).toBeLessThan(
+      new Date(str(removed[0]?.created_at, 'created_at')).getTime(),
     )
     const a1 = adminOf(main)
-    const pending = must<Row[]>(
+    const pending = rows(
       await a1.rpc('get_pending_removal_notices', { p_sitting_id: b.sitting }),
       'pending',
     )
     expect(pending.map((r) => r.entry_id)).not.toContain(b.entry)
-    const list = must<unknown>(
+    const list = must(
       await a1.rpc('list_exam_sitting_removed_entries', { p_sitting_id: b.sitting }),
       'removed',
     )
@@ -529,7 +576,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     expect(await audits('internal_exam.attempt_ended', w.session)).toHaveLength(1)
     expect(await live(b.sitting, w.student)).toHaveLength(0)
     expect(await audits('exam_sitting.entry_auto_restored', b.sitting)).toHaveLength(0)
-    const codes = must<Row[]>(
+    const codes = rows(
       await admin
         .from('internal_exam_codes')
         .select('id')
@@ -596,7 +643,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
       const student = await mkUser(main, key, 'student')
       const sit = await sitting(main, { day: 0, hour: 23, open: true })
       const entry = await enter(main, sit, student)
-      const sid = must<{ id: string }>(
+      const sid = idOf(
         await admin
           .from('quiz_sessions')
           .insert({
@@ -611,7 +658,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
           .select('id')
           .single(),
         'running session',
-      ).id
+      )
       await code(main, entry, student, sid)
       const c = actor === 'admin' ? adminOf(main) : (clients[`${main.tag}i`] as Client)
       expect(
@@ -627,11 +674,21 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     }
     const sAdmin = await ended('admin')
     const sInstr = await ended('invigilator')
-    const sNone = await ended('invigilator')
+    const sNone = (await attempt()).session
     const sNull = (await attempt()).session
+    const noAudit = rows(
+      await admin
+        .from('audit_events')
+        .select('id')
+        .eq('event_type', 'internal_exam.attempt_ended')
+        .eq('resource_id', sNone),
+      'no-audit precondition',
+    )
+    expect(noAudit, 'precondition: sNone has no attempt_ended audit').toHaveLength(0)
     const r = psql(`BEGIN;
       ALTER TABLE public.quiz_sessions DROP CONSTRAINT quiz_sessions_end_actor_reason_chk;
-      UPDATE public.quiz_sessions SET end_actor = NULL WHERE id IN ('${sAdmin}', '${sInstr}', '${sNone}');
+      UPDATE public.quiz_sessions SET end_actor = NULL WHERE id IN ('${sAdmin}', '${sInstr}');
+      UPDATE public.quiz_sessions SET end_reason = 'misconduct', end_reason_text = 'x', voided_at = now(), passed = NULL, score_percentage = NULL, end_actor = NULL WHERE id = '${sNone}';
       INSERT INTO public.audit_events (organization_id, actor_id, actor_role, event_type, resource_type, resource_id, metadata)
         VALUES ('${main.org}', '${main.adminId}', 'admin', 'internal_exam.attempt_ended', 'quiz_session', '${sAdmin}', '{}'),
                ('${main.org}', '${main.instrId}', 'instructor', 'internal_exam.attempt_ended', 'quiz_session', '${sInstr}', '{}');
@@ -651,12 +708,14 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     expect(got.get(sNull)).toBe('NULL')
   }, 120_000)
 
-  it('T4: a NULL end_actor with a set end_reason is rejected', () => {
-    const r = psql(
-      `UPDATE public.quiz_sessions SET end_actor = NULL WHERE end_reason IS NOT NULL AND id = (SELECT id FROM public.quiz_sessions WHERE end_reason IS NOT NULL LIMIT 1);`,
-    )
-    expect(r.err).toMatch(/violates check constraint|quiz_sessions_end_actor_reason_chk/)
-  })
+  it('T4: a NULL end_actor with a set end_reason is rejected', async () => {
+    const w = await attempt()
+    expect((await endAdmin(main, w.session)).error).toBeNull()
+    expect((await voided(w.session)).end_actor, 'precondition: staff-ended').toBe('admin')
+    const r = psql(`UPDATE public.quiz_sessions SET end_actor = NULL WHERE id = '${w.session}';`)
+    expect(r.err).toMatch(/violates check constraint "quiz_sessions_end_actor_reason_chk"/)
+    expect((await voided(w.session)).end_actor).toBe('admin')
+  }, 60_000)
 
   it('T5: every redefined function keeps its ACL; private helpers are not executable by any caller role', () => {
     const pub = [
@@ -690,9 +749,9 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     const w = await attempt()
     expect((await endAdmin(main, w.session)).error).toBeNull()
     const peer = await attempt()
-    const own = must<Row[]>(await w.client.rpc('list_my_internal_exam_history'), 'own')
+    const own = rows(await w.client.rpc('list_my_internal_exam_history'), 'own')
     expect(own.find((h) => h.id === w.session)?.end_actor).toBe('admin')
-    const theirs = must<Row[]>(await peer.client.rpc('list_my_internal_exam_history'), 'peer')
+    const theirs = rows(await peer.client.rpc('list_my_internal_exam_history'), 'peer')
     expect(theirs.find((h) => h.id === w.session)).toBeUndefined()
     expect(theirs.find((h) => h.id === peer.session)?.end_actor).toBeNull()
   }, 60_000)

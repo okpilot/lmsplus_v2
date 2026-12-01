@@ -194,10 +194,14 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
     return { session, code }
   }
 
-  const endAs = async (session: string, reason: 'misconduct' | 'technical') =>
+  const endAs = async (
+    session: string,
+    reason: 'misconduct' | 'technical',
+    who: 'a1' | 'i1' = 'i1',
+  ) =>
     expect(
       (
-        await (clients.i1 as Client).rpc('end_internal_attempt', {
+        await (clients[who] as Client).rpc('end_internal_attempt', {
           p_session_id: session,
           p_reason: reason,
           p_text: 'note',
@@ -212,6 +216,7 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
     await endAs(w.session, 'misconduct')
     const row = find(await history(clients.s1 as Client), w.session)
     expect(row.end_reason).toBe('misconduct')
+    expect(row.end_actor).toBe('invigilator')
     expect(row.voided_at).not.toBeNull()
     expect(row.score_percentage).toBeNull()
     expect(row.passed).toBeNull()
@@ -219,9 +224,10 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
 
   it('AC2: own technical-ended session reports end_reason technical and voided_at set', async () => {
     const w = await seed('s2')
-    await endAs(w.session, 'technical')
+    await endAs(w.session, 'technical', 'a1')
     const row = find(await history(clients.s2 as Client), w.session)
     expect(row.end_reason).toBe('technical')
+    expect(row.end_actor).toBe('admin')
     expect(row.voided_at).not.toBeNull()
   })
 
@@ -242,10 +248,13 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
     const run = await seed('s3')
     const rows = await history(sc)
     expect(find(rows, fin.session).end_reason).toBeNull()
+    expect(find(rows, fin.session).end_actor).toBeNull()
     expect('end_reason' in find(rows, fin.session)).toBe(true)
     expect(find(rows, vd.session).voided_at).not.toBeNull()
     expect(find(rows, vd.session).end_reason).toBeNull()
+    expect(find(rows, vd.session).end_actor).toBeNull()
     expect(find(rows, run.session).end_reason).toBeNull()
+    expect(find(rows, run.session).end_actor).toBeNull()
     expect('end_reason' in find(rows, run.session)).toBe(true)
   })
 

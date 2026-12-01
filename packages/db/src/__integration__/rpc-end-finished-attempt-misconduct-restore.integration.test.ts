@@ -11,14 +11,33 @@ const FN = 'end_finished_attempt_misconduct'
 const DAY = 86_400_000
 type Client = Awaited<ReturnType<typeof getAuthenticatedClient>>
 type Row = Record<string, unknown>
-
-const must = <T = Row>(
-  r: { data: unknown; error: { message: string } | null },
-  label: string,
-): T => {
+type Res = { data: unknown; error: { message: string } | null }
+const isRow = (d: unknown): d is Row => typeof d === 'object' && d !== null && !Array.isArray(d)
+const must = (r: Res, label: string): unknown => {
   expect(r.error, label).toBeNull()
-  return r.data as T
+  expect(r.data, label).not.toBeNull()
+  return r.data
 }
+const ok = (r: Res, label: string): void => {
+  expect(r.error, label).toBeNull()
+}
+const one = (r: Res, label: string): Row => {
+  const d = must(r, label)
+  if (!isRow(d)) throw new Error(`${label}: expected row`)
+  return d
+}
+const rows = (r: Res, label: string): Row[] => {
+  const d = must(r, label)
+  if (!Array.isArray(d)) throw new Error(`${label}: expected array`)
+  const out = d.filter(isRow)
+  if (out.length !== d.length) throw new Error(`${label}: non-object element`)
+  return out
+}
+const str = (v: unknown, label: string): string => {
+  if (typeof v !== 'string') throw new Error(`${label}: expected string`)
+  return v
+}
+const idOf = (r: Res, label: string): string => str(one(r, label).id, `${label}.id`)
 const at = (offsetDays: number, hour = 9) => {
   const d = new Date()
   d.setUTCHours(hour, 0, 0, 0)
@@ -37,16 +56,14 @@ describe(`RPC: ${FN} restore and actor`, () => {
   const userIds: string[] = []
   const otherUserIds: string[] = []
   let n = 0
+  type Fx = { org: string; userIds: string[] }
+  const mainFx: Fx = { org: '', userIds }
+  const otherFx: Fx = { org: '', userIds: otherUserIds }
 
-  async function mkUser(
-    o: string,
-    t: string,
-    role: 'admin' | 'instructor' | 'student',
-    l: string[],
-  ) {
+  async function mkUser(fx: Fx, t: string, role: 'admin' | 'instructor' | 'student') {
     const email = `er-${t}-${suffix}@test.local`
-    const id = await createTestUser({ admin, orgId: o, email, password: PW, role })
-    l.push(id)
+    const id = await createTestUser({ admin, orgId: fx.org, email, password: PW, role })
+    fx.userIds.push(id)
     ids[t] = id
     clients[t] = await getAuthenticatedClient({ email, password: PW })
     return id
@@ -55,9 +72,11 @@ describe(`RPC: ${FN} restore and actor`, () => {
   beforeAll(async () => {
     org = await createTestOrg({ admin, name: `er ${suffix}`, slug: `er-${suffix}` })
     otherOrg = await createTestOrg({ admin, name: `ero ${suffix}`, slug: `ero-${suffix}` })
-    await mkUser(org, 'a1', 'admin', userIds)
-    await mkUser(org, 'i1', 'instructor', userIds)
-    await mkUser(otherOrg, 'b1', 'admin', otherUserIds)
+    mainFx.org = org
+    otherFx.org = otherOrg
+    await mkUser(mainFx, 'a1', 'admin')
+    await mkUser(mainFx, 'i1', 'instructor')
+    await mkUser(otherFx, 'b1', 'admin')
     refs = await seedReferenceData({
       admin,
       subjectCode: `ER${suffix}`,
@@ -66,7 +85,7 @@ describe(`RPC: ${FN} restore and actor`, () => {
       topicName: `Er Topic ${suffix}`,
     })
     subjectId = refs.subjectId
-    must(
+    ok(
       await admin.from('exam_configs').insert({
         organization_id: org,
         subject_id: subjectId,
@@ -80,7 +99,7 @@ describe(`RPC: ${FN} restore and actor`, () => {
   }, 120_000)
   afterAll(async () => {
     const errors: unknown[] = []
-    let ok = true
+    let cleaned = true
     for (const [orgId, l] of [
       [org, userIds],
       [otherOrg, otherUserIds],
@@ -88,11 +107,11 @@ describe(`RPC: ${FN} restore and actor`, () => {
       try {
         await cleanupTestData({ admin, orgId, userIds: l })
       } catch (e) {
-        ok = false
+        cleaned = false
         errors.push(e)
       }
     }
-    if (ok) {
+    if (cleaned) {
       try {
         await cleanupReferenceData({ admin, refs: [refs] })
       } catch (e) {
@@ -116,10 +135,7 @@ describe(`RPC: ${FN} restore and actor`, () => {
       row.started_at = new Date(Date.now() - 5000).toISOString()
       row.started_by = ids.a1
     }
-    return must<{ id: string }>(
-      await admin.from('exam_sittings').insert(row).select('id').single(),
-      'sitting',
-    ).id
+    return idOf(await admin.from('exam_sittings').insert(row).select('id').single(), 'sitting')
   }
   async function enter(sit: string, student: string) {
     must(
@@ -130,14 +146,14 @@ describe(`RPC: ${FN} restore and actor`, () => {
         .single(),
       'candidate',
     )
-    return must<{ id: string }>(
+    return idOf(
       await admin
         .from('exam_sitting_entries')
         .insert({ organization_id: org, sitting_id: sit, user_id: student, subject_id: subjectId })
         .select('id')
         .single(),
       'entry',
-    ).id
+    )
   }
   async function code(entry: string, student: string, consumedBy?: string) {
     const row: Row = {
@@ -153,13 +169,10 @@ describe(`RPC: ${FN} restore and actor`, () => {
       row.consumed_at = new Date().toISOString()
       row.consumed_session_id = consumedBy
     }
-    return must<{ id: string }>(
-      await admin.from('internal_exam_codes').insert(row).select('id').single(),
-      'code',
-    ).id
+    return idOf(await admin.from('internal_exam_codes').insert(row).select('id').single(), 'code')
   }
   async function session(student: string, o: { ended?: boolean; passed?: boolean } = {}) {
-    return must<{ id: string }>(
+    return idOf(
       await admin
         .from('quiz_sessions')
         .insert({
@@ -176,12 +189,12 @@ describe(`RPC: ${FN} restore and actor`, () => {
         .select('id')
         .single(),
       'session',
-    ).id
+    )
   }
   /** Student with an attempt in open sitting A (default: finished, passed). */
   async function attempt(o: { ended?: boolean; passed?: boolean } = {}): Promise<W> {
     const key = `s${++n}`
-    const student = await mkUser(org, key, 'student', userIds)
+    const student = await mkUser(mainFx, key, 'student')
     const sit = await sitting({ day: 0, hour: 23, open: true })
     const entry = await enter(sit, student)
     const s = await session(student, o)
@@ -199,7 +212,7 @@ describe(`RPC: ${FN} restore and actor`, () => {
     const entry = await enter(b, w.student)
     const oldCode = o.code === false ? null : await code(entry, w.student)
     await prune(b)
-    const gone = must<Row>(
+    const gone = one(
       await admin.from('exam_sitting_entries').select('deleted_at').eq('id', entry).single(),
       'old entry',
     )
@@ -210,7 +223,7 @@ describe(`RPC: ${FN} restore and actor`, () => {
     c.rpc(FN, { p_session_id: s, p_text: text } as never)
   const endAdmin = (s: string) => end(clients.a1 as Client, s)
   const liveEntries = async (sit: string, student: string) =>
-    must<Row[]>(
+    rows(
       await admin
         .from('exam_sitting_entries')
         .select('id')
@@ -220,7 +233,7 @@ describe(`RPC: ${FN} restore and actor`, () => {
       'live entries',
     )
   const restoredAudits = async (sit: string) =>
-    must<Row[]>(
+    rows(
       await admin
         .from('audit_events')
         .select('metadata, actor_role')
@@ -229,7 +242,7 @@ describe(`RPC: ${FN} restore and actor`, () => {
       'restored audits',
     )
   const codesOf = async (entry: string) =>
-    must<Row[]>(
+    rows(
       await admin
         .from('internal_exam_codes')
         .select('id, consumed_at, voided_at, void_reason, expires_at')
@@ -244,7 +257,7 @@ describe(`RPC: ${FN} restore and actor`, () => {
     expect((await endAdmin(w.session)).error).toBeNull()
     const live = await liveEntries(b.sitting, w.student)
     expect(live).toHaveLength(1)
-    const fresh = live[0]?.id as string
+    const fresh = str(live[0]?.id, 'fresh entry id')
     expect(fresh).not.toBe(b.entry)
     const old = await codesOf(b.entry)
     expect(old).toHaveLength(1)
@@ -253,7 +266,7 @@ describe(`RPC: ${FN} restore and actor`, () => {
     expect(fc).toHaveLength(1)
     expect(fc[0]?.consumed_at).toBeNull()
     expect(fc[0]?.voided_at).toBeNull()
-    expect(new Date(fc[0]?.expires_at as string).getTime()).toBeGreaterThan(Date.now())
+    expect(new Date(str(fc[0]?.expires_at, 'expires_at')).getTime()).toBeGreaterThan(Date.now())
     const a = await restoredAudits(b.sitting)
     expect(a).toHaveLength(1)
     expect(a[0]?.actor_role).toBe('admin')
@@ -331,7 +344,7 @@ describe(`RPC: ${FN} restore and actor`, () => {
     expect((await endAdmin(w.session)).error).toBeNull()
     const live = await liveEntries(b.sitting, w.student)
     expect(live).toHaveLength(1)
-    expect(await codesOf(live[0]?.id as string)).toHaveLength(0)
+    expect(await codesOf(str(live[0]?.id, 'live entry id'))).toHaveLength(0)
     const a = await restoredAudits(b.sitting)
     expect(a[0]?.metadata).toMatchObject({ code_issued: false })
   })
@@ -378,10 +391,11 @@ describe(`RPC: ${FN} restore and actor`, () => {
     expect((await endAdmin(w.session)).error).toBeNull()
     const live = await liveEntries(b.sitting, w.student)
     expect(live).toHaveLength(1)
-    const codes = await codesOf(live[0]?.id as string)
+    const entryId = str(live[0]?.id, 'live entry id')
+    const codes = await codesOf(entryId)
     expect((await endAdmin(w.session)).error?.message).toBe('attempt_voided')
     expect(await liveEntries(b.sitting, w.student)).toHaveLength(1)
-    expect(await codesOf(live[0]?.id as string)).toEqual(codes)
+    expect(await codesOf(entryId)).toEqual(codes)
     expect(await restoredAudits(b.sitting)).toHaveLength(1)
   })
 
@@ -390,13 +404,10 @@ describe(`RPC: ${FN} restore and actor`, () => {
     const b = await pruned(w)
     const a1 = clients.a1 as Client
     const pending = async () =>
-      must<Row[]>(
-        await a1.rpc('get_pending_removal_notices', { p_sitting_id: b.sitting }),
-        'pending',
-      )
+      rows(await a1.rpc('get_pending_removal_notices', { p_sitting_id: b.sitting }), 'pending')
     const removed = async () =>
       JSON.stringify(
-        must<unknown>(
+        must(
           await a1.rpc('list_exam_sitting_removed_entries', { p_sitting_id: b.sitting }),
           'removed',
         ),
@@ -413,7 +424,7 @@ describe(`RPC: ${FN} restore and actor`, () => {
     const b = await pruned(w)
     expect((await end(clients.b1 as Client, w.session)).error?.message).toBe('sitting_not_found')
     expect(await liveEntries(b.sitting, w.student)).toHaveLength(0)
-    const s = must<Row>(
+    const s = one(
       await admin.from('quiz_sessions').select('voided_at').eq('id', w.session).single(),
       'session',
     )
@@ -430,17 +441,15 @@ describe(`RPC: ${FN} restore and actor`, () => {
 
   /** Actor / label */
   const rosterActor = async (c: Client, sit: string, session: string) => {
-    const rows = must<Row[]>(
+    const list = rows(
       await c.rpc('list_invigilation_roster', { p_sitting_id: sit, p_limit: 50, p_offset: 0 }),
       'roster',
     )
-    return rows.find((r) => r.session_id === session)?.end_actor
+    return list.find((r) => r.session_id === session)?.end_actor
   }
   const actorOf = async (s: string) =>
-    must<Row>(
-      await admin.from('quiz_sessions').select('end_actor').eq('id', s).single(),
-      'end_actor',
-    ).end_actor
+    one(await admin.from('quiz_sessions').select('end_actor').eq('id', s).single(), 'end_actor')
+      .end_actor
 
   it('T1: an instructor ending a running attempt records end_actor invigilator in the row and the rosters', async () => {
     const w = await attempt({ ended: false })
@@ -452,7 +461,7 @@ describe(`RPC: ${FN} restore and actor`, () => {
     expect(r.error).toBeNull()
     expect(await actorOf(w.session)).toBe('invigilator')
     expect(await rosterActor(clients.i1 as Client, w.sitting, w.session)).toBe('invigilator')
-    const hist = must<Row[]>(await w.client.rpc('list_my_internal_exam_history'), 'history')
+    const hist = rows(await w.client.rpc('list_my_internal_exam_history'), 'history')
     expect(hist.find((h) => h.id === w.session)?.end_actor).toBe('invigilator')
   })
 
@@ -472,7 +481,7 @@ describe(`RPC: ${FN} restore and actor`, () => {
     const w = await attempt()
     expect((await endAdmin(w.session)).error).toBeNull()
     expect(await actorOf(w.session)).toBe('admin')
-    const entries = must<Row[]>(
+    const entries = rows(
       await (clients.a1 as Client).rpc('list_exam_sitting_roster', {
         p_sitting_id: w.sitting,
         p_q: null,
@@ -481,9 +490,13 @@ describe(`RPC: ${FN} restore and actor`, () => {
         p_show: 'all',
       }),
       'admin roster',
-    ).flatMap((r) => r.entries as Row[])
-    expect(entries.find((e) => e.session_id === w.session)?.end_actor).toBe('admin')
-    const hist = must<Row[]>(await w.client.rpc('list_my_internal_exam_history'), 'history')
+    ).flatMap((r) => (Array.isArray(r.entries) ? r.entries.filter(isRow) : []))
+    expect(entries.length, 'roster entries').toBeGreaterThan(0)
+    expect(
+      entries.find((e) => e.session_id === w.session)?.end_actor,
+      'roster entry for session',
+    ).toBe('admin')
+    const hist = rows(await w.client.rpc('list_my_internal_exam_history'), 'history')
     expect(hist.find((h) => h.id === w.session)?.end_actor).toBe('admin')
   })
 
@@ -492,11 +505,11 @@ describe(`RPC: ${FN} restore and actor`, () => {
     const noReason = psql(
       `UPDATE public.quiz_sessions SET end_actor = 'admin' WHERE id = '${w.session}';`,
     )
-    expect(noReason.err).toMatch(/violates check constraint/)
+    expect(noReason.err).toMatch(/violates check constraint "quiz_sessions_end_actor_reason_chk"/)
     const bad = psql(
-      `UPDATE public.quiz_sessions SET end_actor = 'robot', end_reason = 'misconduct', voided_at = now(), ended_at = now(), score_percentage = NULL, passed = NULL, correct_count = 0 WHERE id = '${w.session}';`,
+      `UPDATE public.quiz_sessions SET end_actor = 'robot', end_reason = 'misconduct', end_reason_text = 'x', voided_at = now(), ended_at = now(), score_percentage = NULL, passed = NULL, correct_count = 0 WHERE id = '${w.session}';`,
     )
-    expect(bad.err).toMatch(/violates check constraint/)
+    expect(bad.err).toMatch(/violates check constraint "quiz_sessions_end_actor_chk"/)
     const v = psql(
       `SELECT count(*) || ':' || coalesce(bool_and(convalidated), false) FROM pg_constraint WHERE conrelid = 'public.quiz_sessions'::regclass AND pg_get_constraintdef(oid) LIKE '%end_actor%';`,
     )
@@ -505,6 +518,12 @@ describe(`RPC: ${FN} restore and actor`, () => {
 
   it('T8: authenticated cannot update end_actor on quiz_sessions', async () => {
     const w = await attempt()
+    expect(
+      psql(
+        `SELECT has_column_privilege('authenticated', 'public.quiz_sessions', 'end_actor', 'UPDATE');`,
+      ).out,
+      'authenticated has no UPDATE on end_actor',
+    ).toBe('f')
     const r = await w.client
       .from('quiz_sessions')
       .update({ end_actor: 'admin' } as never)
