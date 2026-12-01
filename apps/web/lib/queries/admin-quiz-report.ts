@@ -1,7 +1,7 @@
 import { adminClient } from '@repo/db/admin'
 import type { createServerSupabaseClient } from '@repo/db/server'
 import { requireAdmin } from '@/lib/auth/require-admin'
-import { toEndReason } from '@/lib/utils/ended-label'
+import { toEndActor, toEndReason } from '@/lib/utils/ended-label'
 import {
   fetchAdminReportAnswerKeyMap,
   fetchAdminReportCorrectOptionsMap,
@@ -57,6 +57,7 @@ function toAdminSummary(opts: {
     voided: session.voided_at != null,
     timeLimitSeconds: session.time_limit_seconds,
     endReason: toEndReason(session.end_reason),
+    endActor: toEndActor(session.end_actor),
     studentId: session.student_id,
     studentName,
   }

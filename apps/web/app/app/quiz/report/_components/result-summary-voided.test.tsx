@@ -19,6 +19,7 @@ function makeSummary(overrides: Partial<QuizReportSummary> = {}): QuizReportSumm
     passed: null,
     timeLimitSeconds: null,
     endReason: null,
+    endActor: null,
     endReasonText: null,
     voided: false,
     ...overrides,

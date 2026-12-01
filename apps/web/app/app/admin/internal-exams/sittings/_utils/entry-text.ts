@@ -1,5 +1,5 @@
 import type { RESERVED_VOID_REASONS } from '@repo/db/schema'
-import { ENDED_BY_INVIGILATOR } from '@/lib/utils/ended-label'
+import { endedByLabel, toEndInfo } from '@/lib/utils/ended-label'
 import { type EntryStatus, LIVE_ENTRY_STATUSES, type RosterEntry } from '../types'
 import { formatTitleDate } from './format-dates'
 
@@ -32,14 +32,15 @@ export type EntryStatusText = { label: string; tone: 'neutral' | 'success' | 'da
 
 /** Passed / Failed for a graded attempt, the status label otherwise. */
 export function entryStatusText(
-  e: Pick<RosterEntry, 'status' | 'passed'> & Partial<Pick<RosterEntry, 'endReason'>>,
+  e: Pick<RosterEntry, 'status' | 'passed'> & Partial<Pick<RosterEntry, 'endReason' | 'endActor'>>,
 ): EntryStatusText {
   if (e.status === 'finished' && e.passed !== null) {
     return e.passed ? { label: 'Passed', tone: 'success' } : { label: 'Failed', tone: 'danger' }
   }
   if (e.status === 'voided_attempt') {
-    if (e.endReason === 'misconduct') return { label: ENDED_BY_INVIGILATOR, tone: 'danger' }
-    if (e.endReason === 'technical') return { label: 'Voided · technical', tone: 'neutral' }
+    const info = toEndInfo(e.endReason, e.endActor)
+    if (info?.reason === 'misconduct') return { label: endedByLabel(info.actor), tone: 'danger' }
+    if (info?.reason === 'technical') return { label: 'Voided · technical', tone: 'neutral' }
   }
   return { label: ENTRY_STATUS_LABEL[e.status], tone: 'neutral' }
 }

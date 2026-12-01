@@ -1,5 +1,5 @@
 import { createServerSupabaseClient } from '@repo/db/server'
-import { toEndReason } from '@/lib/utils/ended-label'
+import { toEndActor, toEndReason } from '@/lib/utils/ended-label'
 import type { DiagramLabelQuestion } from './quiz-report-diagram-types'
 import { loadReportSession } from './quiz-report-session'
 import type { QuizReportSummary } from './quiz-report-types'
@@ -116,6 +116,7 @@ export async function getQuizReportSummary(sessionId: string): Promise<QuizRepor
     voided: session.voided_at != null,
     timeLimitSeconds: session.time_limit_seconds,
     endReason,
+    endActor: toEndActor(session.end_actor),
     endReasonText: endReason === null ? null : (session.end_reason_text ?? null),
   }
 }

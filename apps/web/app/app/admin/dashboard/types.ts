@@ -1,4 +1,4 @@
-import type { EndReason } from '@/lib/utils/ended-label'
+import type { EndActor, EndReason } from '@/lib/utils/ended-label'
 export const STUDENTS_PAGE_SIZE = 10
 export const SESSIONS_PAGE_SIZE = 25
 
@@ -50,6 +50,7 @@ export type RecentSession = {
   endedAt: string
   voidedAt: string | null
   endReason: EndReason | null
+  endActor: EndActor | null
 }
 
 export type StudentDetail = {
@@ -76,6 +77,7 @@ export type StudentSession = {
   endedAt: string | null
   voidedAt: string | null
   endReason: EndReason | null
+  endActor: EndActor | null
 }
 
 export type SessionSort = 'date' | 'mode' | 'score' | 'questions'

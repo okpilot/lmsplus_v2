@@ -518,6 +518,7 @@ describe('getRecentSessions', () => {
         scorePercentage: 88,
         endedAt: '2026-04-01T10:00:00Z',
         endReason: null,
+        endActor: null,
       },
     ])
   })
@@ -551,6 +552,36 @@ describe('getRecentSessions', () => {
     expect(String(select.mock.calls[0]![0])).toMatch(/\bvoided_at\b/)
     expect(result[0]!.voidedAt).toBe('2026-04-01T10:00:00Z')
     expect(result[1]!.voidedAt).toBeNull()
+  })
+
+  it('selects end_reason and end_actor and maps them to endReason and endActor', async () => {
+    const base = {
+      mode: 'internal_exam',
+      score_percentage: null,
+      ended_at: '2026-04-01T10:00:00Z',
+      voided_at: '2026-04-01T10:00:00Z',
+      users: { full_name: 'Alice' },
+      easa_subjects: { name: 'Meteorology' },
+    }
+    const chain = makeFromChain([
+      { ...base, id: 'a', end_reason: 'misconduct', end_actor: 'admin' },
+      { ...base, id: 'b', end_reason: 'misconduct', end_actor: 'invigilator' },
+      { ...base, id: 'c', end_reason: 'bogus', end_actor: 'bogus' },
+      { ...base, id: 'd', end_reason: null, end_actor: null },
+    ])
+    mockFrom.mockReturnValue(chain)
+
+    const result = await getRecentSessions('30d')
+
+    const select = chain.select as ReturnType<typeof vi.fn>
+    expect(String(select.mock.calls[0]![0])).toMatch(/\bend_reason\b/)
+    expect(String(select.mock.calls[0]![0])).toMatch(/\bend_actor\b/)
+    expect(result.map((r) => [r.endReason, r.endActor])).toEqual([
+      ['misconduct', 'admin'],
+      ['misconduct', 'invigilator'],
+      [null, null],
+      [null, null],
+    ])
   })
 
   it('maps null join relations to null studentName and subjectName', async () => {

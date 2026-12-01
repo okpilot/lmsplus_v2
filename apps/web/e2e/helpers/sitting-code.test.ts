@@ -85,6 +85,17 @@ describe('issueSittingCodeFor', () => {
     expect(code?.rows[0]).toHaveProperty('sitting_entry_id')
   })
 
+  it('forwards invigilatorId to the sitting row', async () => {
+    const inserts = fakeAdmin()
+    await issueSittingCodeFor({
+      studentEmail: 'student@lmsplus.local',
+      subjectFragment: 'Flight',
+      invigilatorId: 'instructor-9',
+    })
+    const sitting = inserts.find((i) => i.table === 'exam_sittings')
+    expect(sitting?.rows[0]).toMatchObject({ invigilator_id: 'instructor-9' })
+  })
+
   it('returns the code value and the sitting id', async () => {
     fakeAdmin()
     const res = await issueSittingCodeFor({

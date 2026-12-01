@@ -28,12 +28,28 @@ beforeEach(() => vi.resetAllMocks())
 
 describe('internal-exam report page end-reason banner', () => {
   it('shows the banner with the typed text above the summary for a misconduct end (AC 9, 12a)', async () => {
-    await renderPage({ voided: true, endReason: 'misconduct', endReasonText: 'Phone out' })
+    await renderPage({
+      voided: true,
+      endReason: 'misconduct',
+      endReasonText: 'Phone out',
+      endActor: 'invigilator',
+    })
     expect(screen.getByText('Ended by invigilator')).toBeInTheDocument()
     expect(screen.getByText('Reason: Phone out')).toBeInTheDocument()
     const banner = screen.getByText('Reason: Phone out').closest('[data-slot="alert"]')
     const card = screen.getByTestId('result-summary')
     expect(banner?.compareDocumentPosition(card)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('shows the administrator title for an admin misconduct end (AC 9)', async () => {
+    await renderPage({
+      voided: true,
+      endReason: 'misconduct',
+      endReasonText: 'Phone out',
+      endActor: 'admin',
+    })
+    expect(screen.getByText('Ended by administrator')).toBeInTheDocument()
+    expect(screen.queryByText('Ended by invigilator')).toBeNull()
   })
 
   it('shows the technical banner (AC 10)', async () => {

@@ -2,7 +2,7 @@ import { PassFailStatus, StatusText } from '@/components/kit/status-text'
 import { Card, CardContent } from '@/components/ui/card'
 import { isExamMode, MODE_LABELS, type QuizMode } from '@/lib/constants/exam-modes'
 import type { QuizReportBase } from '@/lib/queries/quiz-report-types'
-import { endedStatus } from '@/lib/utils/ended-label'
+import { endedStatus, toEndInfo } from '@/lib/utils/ended-label'
 import { formatCorrectFraction } from '@/lib/utils/format-correct-fraction'
 import { getReportContext } from '../_utils/report-context'
 import { DesktopStats, MobileStats } from './result-summary-stats'
@@ -58,7 +58,7 @@ export function ResultSummary({ summary }: Readonly<Props>) {
   const statsProps = { summary, ...deriveStats(summary) }
 
   if (summary.voided) {
-    const ended = endedStatus(summary.endReason, 'Voided')
+    const ended = endedStatus(toEndInfo(summary.endReason, summary.endActor), 'Voided')
     return (
       <Card>
         <CardContent>

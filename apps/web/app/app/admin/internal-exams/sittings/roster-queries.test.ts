@@ -309,6 +309,28 @@ describe('getRemoved', () => {
   })
 })
 
+describe('getRoster end_actor', () => {
+  it.each([
+    ['admin', 'admin'],
+    ['invigilator', 'invigilator'],
+    [null, null],
+    ['bogus', null],
+  ])('end_actor %s reaches the roster entry as %s', async (raw, mapped) => {
+    mockRpc.mockResolvedValue({
+      data: [
+        rosterRow({
+          entries: [
+            { ...ENTRY, status: 'voided_attempt', end_reason: 'misconduct', end_actor: raw },
+          ],
+        }),
+      ],
+      error: null,
+    })
+    const r = await getRoster({ sittingId: SID, page: 1 })
+    expect(r?.rows[0]?.entries[0]?.endActor).toBe(mapped)
+  })
+})
+
 describe('getRoster end_reason (3.16c)', () => {
   it.each([
     ['misconduct', 'misconduct'],

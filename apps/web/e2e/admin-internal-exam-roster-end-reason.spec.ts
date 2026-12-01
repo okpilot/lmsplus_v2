@@ -22,7 +22,7 @@ function personRow(page: Page, name: string) {
   return page.getByRole('row').filter({ hasText: name })
 }
 
-test('admin roster shows an invigilator-ended attempt as Ended by invigilator, not Finished, and the list does not count it finished', async ({
+test('admin roster shows an admin-ended attempt as Ended by administrator, not Finished, and the list does not count it finished', async ({
   page,
 }) => {
   const { sittingId, people } = await seedSitting({
@@ -56,7 +56,8 @@ test('admin roster shows an invigilator-ended attempt as Ended by invigilator, n
   await expect(personRow(page, NAME)).toContainText('1 attempt ended')
   await expect(personRow(page, NAME)).not.toContainText(/finished/i)
   await page.getByRole('button', { name: `Show exams for ${NAME}` }).click()
-  await expect(page.getByText('Ended by invigilator')).toBeVisible()
+  await expect(page.getByText('Ended by administrator')).toBeVisible()
+  await expect(page.getByText('Ended by invigilator')).toHaveCount(0)
 
   const closed = await staff.rpc('close_exam_sitting', { p_sitting_id: sittingId })
   expect(closed.error).toBeNull()

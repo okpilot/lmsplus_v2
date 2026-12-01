@@ -58,6 +58,7 @@ const baseRow: InternalExamAttemptRow = {
   passed: true,
   voidedAt: null,
   endReason: null,
+  endActor: null,
   voidReason: null,
 }
 

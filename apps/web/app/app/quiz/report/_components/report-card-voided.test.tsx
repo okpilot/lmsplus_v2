@@ -23,6 +23,7 @@ const summary: QuizReportSummary = {
   passed: null,
   timeLimitSeconds: null,
   endReason: null,
+  endActor: null,
   endReasonText: null,
   voided: false,
 }

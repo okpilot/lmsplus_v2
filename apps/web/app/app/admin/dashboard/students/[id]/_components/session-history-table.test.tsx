@@ -51,6 +51,7 @@ describe('SessionHistoryTable', () => {
             endedAt: '2026-03-12T10:20:00Z',
             voidedAt: null,
             endReason: null,
+            endActor: null,
           },
         ]}
         totalCount={1}

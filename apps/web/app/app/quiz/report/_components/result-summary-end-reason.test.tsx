@@ -21,20 +21,32 @@ const summary = (over: Record<string, unknown>) =>
     voided: true,
     endReason: null,
     endReasonText: null,
+    endActor: null,
     ...over,
   }) as unknown as QuizReportSummary
 
 describe('ResultSummary voided card end reason (AC 12)', () => {
-  it('shows "Ended by invigilator", never Voided, for misconduct', () => {
-    render(<ResultSummary summary={summary({ endReason: 'misconduct' })} />)
+  it('shows "Ended by invigilator", never Voided, for an invigilator misconduct end', () => {
+    render(
+      <ResultSummary summary={summary({ endReason: 'misconduct', endActor: 'invigilator' })} />,
+    )
     expect(screen.getByText('Ended by invigilator')).toBeInTheDocument()
     expect(screen.queryByText('Voided')).toBeNull()
     expect(screen.queryByText('Failed')).toBeNull()
     expect(screen.queryByText(/%/)).toBeNull()
   })
 
+  it('shows "Ended by administrator", never Voided, for an admin misconduct end', () => {
+    render(<ResultSummary summary={summary({ endReason: 'misconduct', endActor: 'admin' })} />)
+    expect(screen.getByText('Ended by administrator')).toBeInTheDocument()
+    expect(screen.queryByText('Ended by invigilator')).toBeNull()
+    expect(screen.queryByText('Voided')).toBeNull()
+    expect(screen.queryByText('Failed')).toBeNull()
+    expect(screen.queryByText(/%/)).toBeNull()
+  })
+
   it('shows Voided for technical', () => {
-    render(<ResultSummary summary={summary({ endReason: 'technical' })} />)
+    render(<ResultSummary summary={summary({ endReason: 'technical', endActor: 'admin' })} />)
     expect(screen.getAllByText('Voided').length).toBeGreaterThan(0)
     expect(screen.queryByText('Ended by invigilator')).toBeNull()
   })

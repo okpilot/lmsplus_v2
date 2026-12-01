@@ -1,6 +1,6 @@
 import { createServerSupabaseClient } from '@repo/db/server'
 import { getSessionUser } from '@/lib/auth/get-session-user'
-import { type EndReason, toEndReason } from '@/lib/utils/ended-label'
+import { type EndActor, type EndReason, toEndActor, toEndReason } from '@/lib/utils/ended-label'
 import type { SittingMode } from '@/lib/utils/sitting-mode-label'
 import type { SittingStatus } from '@/lib/utils/sitting-status'
 import { asNullableString, asSittingStatus, asString } from './_utils/coerce-row'
@@ -41,6 +41,7 @@ export type InternalExamHistoryEntry = {
   answeredCount: number
   attemptNumber: number | null
   endReason: EndReason | null
+  endActor: EndActor | null
 }
 
 export type InternalExamQueryResult<T> = { success: boolean; data: T[] }
@@ -194,7 +195,7 @@ export async function listAvailableInternalExams(): Promise<
 /**
  * Returns the current student's internal-exam session history via the
  * SECURITY DEFINER RPC list_my_internal_exam_history. Newest first.
- * attempt_number is computed in SQL (1 = oldest counted attempt for that subject); NULL when the consumed code is voided.
+ * attempt_number is computed in SQL over counted attempts (1 = oldest); NULL for a voided attempt.
  */
 export async function listMyInternalExamHistory(): Promise<
   InternalExamQueryResult<InternalExamHistoryEntry>
@@ -227,6 +228,7 @@ export async function listMyInternalExamHistory(): Promise<
       answeredCount: asNumber(row.answered_count),
       attemptNumber: row.attempt_number == null ? null : asNumber(row.attempt_number),
       endReason: toEndReason(row.end_reason),
+      endActor: toEndActor(row.end_actor),
     })),
   }
 }

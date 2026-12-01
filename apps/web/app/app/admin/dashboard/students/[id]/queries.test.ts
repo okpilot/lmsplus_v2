@@ -105,6 +105,8 @@ type SessionRow = {
   started_at: string
   ended_at: string | null
   voided_at?: string | null
+  end_reason?: string | null
+  end_actor?: string | null
   easa_subjects: { name: string } | null
   easa_topics: { name: string } | null
   // Test-only: NOT a quiz_sessions column. Drives how many quiz_session_answers rows
@@ -334,6 +336,7 @@ describe('getStudentSessions', () => {
       startedAt: '2026-04-01T10:00:00Z',
       endedAt: '2026-04-01T10:45:00Z',
       endReason: null,
+      endActor: null,
     })
   })
 
@@ -611,6 +614,35 @@ describe('getStudentSessions', () => {
     })
 
     expect(sessions[0]!.scorePercentage).toBeNull()
+  })
+})
+
+describe('getStudentSessions — end actor', () => {
+  it('selects end_reason and end_actor and maps them to endReason and endActor', async () => {
+    const rows = [
+      makeSessionRow({ id: 'a', end_reason: 'misconduct', end_actor: 'admin' }),
+      makeSessionRow({ id: 'b', end_reason: 'misconduct', end_actor: 'invigilator' }),
+      makeSessionRow({ id: 'c', end_reason: 'bogus', end_actor: 'bogus' }),
+      makeSessionRow({ id: 'd', end_reason: null, end_actor: null }),
+    ]
+    const chain = makeSessionChain(rows, 4)
+    mockSessionsQuery(chain)
+
+    const { sessions } = await getStudentSessions(STUDENT_ID, {
+      range: 'all',
+      page: 1,
+      sort: 'date',
+      dir: 'desc',
+    })
+
+    const select = chain.select as ReturnType<typeof vi.fn>
+    expect(String(select.mock.calls[0]![0])).toMatch(/\bend_actor\b/)
+    expect(sessions.map((s) => [s.endReason, s.endActor])).toEqual([
+      ['misconduct', 'admin'],
+      ['misconduct', 'invigilator'],
+      [null, null],
+      [null, null],
+    ])
   })
 })
 

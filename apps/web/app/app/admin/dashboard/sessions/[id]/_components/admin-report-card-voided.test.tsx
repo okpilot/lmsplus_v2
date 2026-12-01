@@ -23,6 +23,7 @@ const summary: AdminQuizReportSummary = {
   passed: null,
   timeLimitSeconds: null,
   endReason: null,
+  endActor: null,
   voided: false,
   studentId: 'stu-1',
   studentName: 'Alice',

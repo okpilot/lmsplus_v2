@@ -10,6 +10,7 @@ describe('end_reason_text is read only by the student own-row report read (AC 12
     const s = read('lib/queries/quiz-report-session.ts')
     expect(s).toMatch(/end_reason\b/)
     expect(s).toContain('end_reason_text')
+    expect(s).toMatch(/end_actor\b/)
   })
 
   it.each([
@@ -18,9 +19,10 @@ describe('end_reason_text is read only by the student own-row report read (AC 12
     'app/app/admin/internal-exams/attempts-queries.ts',
     'app/app/admin/dashboard/queries.ts',
     'app/app/admin/dashboard/students/[id]/queries.ts',
-  ])('%s selects end_reason and never end_reason_text', (rel) => {
+  ])('%s selects end_reason and never end_reason_text, and selects end_actor too', (rel) => {
     const s = read(rel)
     expect(s).toMatch(/end_reason\b/)
+    expect(s).toMatch(/end_actor\b/)
     expect(s).not.toContain('end_reason_text')
   })
 })

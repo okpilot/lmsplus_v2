@@ -4,7 +4,7 @@ import { Card, CardContent, CardListRow } from '@/components/ui/card'
 import { EmptyNote } from '@/components/ui/empty'
 import { Heading } from '@/components/ui/heading'
 import { modeLabel } from '@/lib/constants/exam-modes'
-import { type EndReason, endedStatus } from '@/lib/utils/ended-label'
+import { type EndInfo, endedStatus, toEndInfo } from '@/lib/utils/ended-label'
 import { scoreColor } from '@/lib/utils/score-color'
 import type { RecentSession } from '../types'
 import { formatRelativeTime } from './student-table-helpers'
@@ -51,7 +51,7 @@ function ActivityRow({ session }: Readonly<{ session: RecentSession }>) {
         <ActivityScore
           score={session.scorePercentage}
           voided={session.voidedAt != null}
-          endReason={session.endReason}
+          endedBy={toEndInfo(session.endReason, session.endActor)}
         />
         <span className="text-caption text-muted-foreground whitespace-nowrap">
           {formatRelativeTime(session.endedAt)}
@@ -64,10 +64,10 @@ function ActivityRow({ session }: Readonly<{ session: RecentSession }>) {
 function ActivityScore({
   score,
   voided,
-  endReason,
-}: Readonly<{ score: number | null; voided: boolean; endReason: EndReason | null }>) {
+  endedBy,
+}: Readonly<{ score: number | null; voided: boolean; endedBy: EndInfo | null }>) {
   if (voided) {
-    const { label, tone } = endedStatus(endReason, 'Voided')
+    const { label, tone } = endedStatus(endedBy, 'Voided')
     return <StatusText label={label} tone={tone} />
   }
   if (score === null) return <span className="text-muted-foreground">—</span>

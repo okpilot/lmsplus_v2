@@ -142,6 +142,17 @@ describe('mapAttemptRow endReason', () => {
     expect(mapAttemptRow({ ...base, end_reason: 'technical' }, 0).endReason).toBe('technical')
   })
 
+  it('maps a known end_actor through and an unknown or missing one to null', () => {
+    expect(
+      mapAttemptRow({ ...base, end_reason: 'misconduct', end_actor: 'admin' }, 0).endActor,
+    ).toBe('admin')
+    expect(
+      mapAttemptRow({ ...base, end_reason: 'misconduct', end_actor: 'invigilator' }, 0).endActor,
+    ).toBe('invigilator')
+    expect(mapAttemptRow(base, 0).endActor).toBeNull()
+    expect(mapAttemptRow({ ...base, end_actor: 'bogus' }, 0).endActor).toBeNull()
+  })
+
   it('maps a missing, null or unknown end_reason to null', () => {
     expect(mapAttemptRow(base, 0).endReason).toBeNull()
     expect(mapAttemptRow({ ...base, end_reason: null }, 0).endReason).toBeNull()

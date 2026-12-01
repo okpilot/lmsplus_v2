@@ -9,6 +9,7 @@ import {
   ensureInstructorTestUser,
   INSTRUCTOR_TEST_EMAIL,
   INSTRUCTOR_TEST_PASSWORD,
+  signInAsInstructorClient,
 } from './instructor-supabase'
 
 const { mockCreateClient } = vi.hoisted(() => ({ mockCreateClient: vi.fn() }))
@@ -160,5 +161,26 @@ describe('ensureInstructorTestUser', () => {
     const { deleteUser } = build({ insertError: { message: 'dup' } })
     await expect(ensureInstructorTestUser()).rejects.toThrow('ensureInstructorTestUser insert: dup')
     expect(deleteUser).toHaveBeenCalledWith('new-instructor')
+  })
+})
+
+describe('signInAsInstructorClient', () => {
+  it('signs in with the instructor credentials on a non-persisting client and returns it', async () => {
+    const signInWithPassword = vi.fn().mockResolvedValue({ error: null })
+    const client = { auth: { signInWithPassword } }
+    mockCreateClient.mockReturnValue(client)
+    await expect(signInAsInstructorClient()).resolves.toBe(client)
+    expect(signInWithPassword).toHaveBeenCalledWith({
+      email: INSTRUCTOR_TEST_EMAIL,
+      password: INSTRUCTOR_TEST_PASSWORD,
+    })
+    expect(mockCreateClient.mock.calls[0]?.[2]).toMatchObject({ auth: { persistSession: false } })
+  })
+
+  it('throws when sign-in fails', async () => {
+    mockCreateClient.mockReturnValue({
+      auth: { signInWithPassword: vi.fn().mockResolvedValue({ error: { message: 'nope' } }) },
+    })
+    await expect(signInAsInstructorClient()).rejects.toThrow(/nope/)
   })
 })

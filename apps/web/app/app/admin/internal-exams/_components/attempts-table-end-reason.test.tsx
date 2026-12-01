@@ -27,6 +27,7 @@ const baseRow = {
   voidReason: null,
   voidedAt: '2026-04-28T10:20:00.000Z',
   endReason: null,
+  endActor: null,
 } as unknown as InternalExamAttemptRow
 
 const renderRow = (over: Record<string, unknown>) =>
@@ -39,14 +40,21 @@ const renderRow = (over: Record<string, unknown>) =>
   )
 
 describe('AttemptsTable end reason (AC C1)', () => {
-  it('shows "Ended by invigilator", never Voided, for a misconduct end', () => {
-    renderRow({ endReason: 'misconduct' })
+  it('shows "Ended by invigilator", never Voided, for an invigilator misconduct end', () => {
+    renderRow({ endReason: 'misconduct', endActor: 'invigilator' })
     expect(screen.getByText('Ended by invigilator')).toBeInTheDocument()
     expect(screen.queryByText('Voided')).toBeNull()
   })
 
+  it('shows "Ended by administrator", never Voided, for an admin misconduct end', () => {
+    renderRow({ endReason: 'misconduct', endActor: 'admin' })
+    expect(screen.getByText('Ended by administrator')).toBeInTheDocument()
+    expect(screen.queryByText('Ended by invigilator')).toBeNull()
+    expect(screen.queryByText('Voided')).toBeNull()
+  })
+
   it('shows Voided for a technical end', () => {
-    renderRow({ endReason: 'technical' })
+    renderRow({ endReason: 'technical', endActor: 'admin' })
     expect(screen.getByText('Voided')).toBeInTheDocument()
   })
 

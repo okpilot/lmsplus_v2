@@ -30,6 +30,7 @@ const mockSummary: QuizReportSummary = {
   voided: false,
   timeLimitSeconds: null,
   endReason: null,
+  endActor: null,
   endReasonText: null,
 }
 

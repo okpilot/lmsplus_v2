@@ -44,6 +44,7 @@ const baseRow: InternalExamHistoryEntry = {
   passed: true,
   voidedAt: null,
   endReason: null,
+  endActor: null,
   totalQuestions: 16,
   answeredCount: 15,
   attemptNumber: 2,

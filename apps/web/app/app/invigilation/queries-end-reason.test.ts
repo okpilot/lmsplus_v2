@@ -28,6 +28,7 @@ const ROW = {
   note_count: 0,
   end_reason: null,
   end_reason_text: null,
+  end_actor: null,
   total_count: 1,
 }
 
@@ -49,6 +50,28 @@ describe('getRoster end reason mapping (AC 8)', () => {
     })
     const r = await getRoster(SID)
     expect(r.rows[0]).toMatchObject({ endReason: 'misconduct', endReasonText: 'Phone out' })
+  })
+
+  it.each(['admin', 'invigilator'])('maps end_actor %s to endActor', async (actor) => {
+    mockRpc.mockResolvedValue({
+      data: [{ ...ROW, end_reason: 'misconduct', end_reason_text: 't', end_actor: actor }],
+      error: null,
+    })
+    const r = await getRoster(SID)
+    expect(r.rows[0]).toMatchObject({ endActor: actor })
+  })
+
+  it('maps an unknown or null end_actor to null', async () => {
+    mockRpc.mockResolvedValue({
+      data: [
+        { ...ROW, end_reason: 'misconduct', end_actor: 'bogus' },
+        { ...ROW, end_reason: 'misconduct', end_actor: null },
+      ],
+      error: null,
+    })
+    const r = await getRoster(SID)
+    expect(r.rows[0]).toMatchObject({ endActor: null })
+    expect(r.rows[1]).toMatchObject({ endActor: null })
   })
 
   it('maps an unknown kind to null for both fields', async () => {

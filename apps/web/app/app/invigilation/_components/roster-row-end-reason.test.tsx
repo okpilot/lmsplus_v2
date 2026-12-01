@@ -31,6 +31,7 @@ function row(over: Record<string, unknown> = {}): RosterRow {
     noteCount: 0,
     endReason: null,
     endReasonText: null,
+    endActor: null,
     ...over,
   } as RosterRow
 }
@@ -49,18 +50,29 @@ const renderRow = (over: Record<string, unknown>) =>
 const tr = () => screen.getByText('Run Candidate').closest('tr') as HTMLElement
 
 describe('roster StatusCell end reason (AC 6)', () => {
-  it('labels a misconduct end "Ended by invigilator", never Voided, Result em dash', () => {
-    renderRow({ endReason: 'misconduct', endReasonText: 'x' })
+  it('labels an invigilator misconduct end "Ended by invigilator", never Voided, Result em dash', () => {
+    renderRow({ endReason: 'misconduct', endReasonText: 'x', endActor: 'invigilator' })
     expect(within(tr()).getByText('Ended by invigilator')).toBeInTheDocument()
     expect(tr().textContent).not.toMatch(/voided/i)
     expect(within(tr()).getAllByText('—').length).toBeGreaterThan(0)
   })
 
-  it('labels a technical end "Voided · technical"', () => {
-    renderRow({ endReason: 'technical', endReasonText: 'x' })
-    expect(within(tr()).getByText('Voided · technical')).toBeInTheDocument()
-    expect(within(tr()).queryByText('Ended by invigilator')).toBeNull()
+  it('labels an admin misconduct end "Ended by administrator", never Voided or invigilator', () => {
+    renderRow({ endReason: 'misconduct', endReasonText: 'x', endActor: 'admin' })
+    expect(within(tr()).getByText('Ended by administrator')).toBeInTheDocument()
+    expect(tr().textContent).not.toMatch(/voided/i)
+    expect(tr().textContent).not.toMatch(/invigilator/i)
+    expect(within(tr()).getAllByText('—').length).toBeGreaterThan(0)
   })
+
+  it.each(['admin', 'invigilator'])(
+    'labels a technical end by %s "Voided · technical"',
+    (endActor) => {
+      renderRow({ endReason: 'technical', endReasonText: 'x', endActor })
+      expect(within(tr()).getByText('Voided · technical')).toBeInTheDocument()
+      expect(within(tr()).queryByText(/Ended by/)).toBeNull()
+    },
+  )
 
   it('labels a voided attempt without endReason "Attempt voided"', () => {
     renderRow({})

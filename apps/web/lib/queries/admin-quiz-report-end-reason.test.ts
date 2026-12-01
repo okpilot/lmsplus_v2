@@ -61,6 +61,21 @@ describe('getAdminQuizReportSummary end reason (AC 12)', () => {
     expect(JSON.stringify(s)).not.toContain('secret')
   })
 
+  it.each(['admin', 'invigilator'])('maps end_actor %s to endActor', async (actor) => {
+    expect(await summaryFor({ end_reason: 'misconduct', end_actor: actor })).toMatchObject({
+      endActor: actor,
+    })
+  })
+
+  it('maps an unknown or null end_actor to null', async () => {
+    expect(await summaryFor({ end_reason: 'misconduct', end_actor: 'bogus' })).toMatchObject({
+      endActor: null,
+    })
+    expect(await summaryFor({ end_reason: 'misconduct', end_actor: null })).toMatchObject({
+      endActor: null,
+    })
+  })
+
   it('maps an unknown kind to null', async () => {
     expect(await summaryFor({ end_reason: 'bogus' })).toMatchObject({ endReason: null })
   })
