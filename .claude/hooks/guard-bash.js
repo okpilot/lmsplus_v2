@@ -22,7 +22,7 @@ process.stdin.on('error', (err) => {
 })
 process.stdin.on('data', (chunk) => {
   input += chunk
-  // Fail CLOSED on a payload over 1MB (same as guard-agent-brief.js): refuse to pattern-match a truncated one.
+  // Fail CLOSED on a payload over 1MB: refuse to pattern-match a truncated one.
   if (input.length > 1_000_000 && !oversizedPayload) {
     // The flag keeps the 'end' handler from processing the payload while the
     // async stderr flush completes — the blocking exit must not be overridden.

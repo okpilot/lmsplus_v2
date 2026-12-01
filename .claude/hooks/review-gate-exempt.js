@@ -8,8 +8,6 @@
 // `.claude/{rules,skills,commands,agents}/`, `docs/`, `apps/web/e2e/`, a `.coderabbit.yaml` and the baselines
 // `.claude/{limits,prose-paths,md-allowlist}.json` at the checkout root (ratchet files a pre-commit guard
 // makes a test or doc edit re-record), and a `.testkit.mjs` or `.mutations.json` under the checkout's own `.claude/hooks/`.
-// The two hooks suffixes are test-writer's artefacts BESIDE A GUARD: unscoped, a production file
-// renamed to either would pass. Neither matches the test-file regex, so that check does not reach them.
 
 const EXEMPT_DIRS = [
   '.claude/rules/',

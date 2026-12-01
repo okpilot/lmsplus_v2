@@ -10,8 +10,7 @@
 // `--allow-empty` commit — that stage runs on every commit.
 //
 // The lock is set by a gate-round or conditional dispatch and cleared by a plan-critic dispatch
-// (.claude/hooks/review-gate.js). CLAUDE.md step 7 requires plan-critic for a fixup after a review
-// round; this is where that requirement is enforced.
+// (.claude/hooks/review-gate.js).
 //
 // Fails closed: an unresolvable git common dir, an unreadable exempt-path module or a failed
 // `git diff --cached` refuses the commit rather than skipping the check.
