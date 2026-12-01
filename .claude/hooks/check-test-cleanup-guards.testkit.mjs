@@ -29,8 +29,26 @@ export function withRepo(fn) {
   }
 }
 
-export function run({ dir }, args) {
-  return runNode('check-test-cleanup-guards', [GUARD, ...args], { cwd: dir })
+/** `CI` is removed from the child env unless `env` sets it: the merge-base check exits 2 under CI. */
+export function run({ dir }, args, env = {}) {
+  const { CI: _ci, ...base } = process.env
+  return runNode('check-test-cleanup-guards', [GUARD, ...args], {
+    cwd: dir,
+    env: { ...base, ...env },
+  })
+}
+
+/**
+ * Commit the current index on master (plus `baselineBody` at the baseline path when non-null),
+ * point origin/master at it, then continue on branch `feat`.
+ */
+export function withMergeBase(repo, baselineBody) {
+  if (baselineBody !== null) repo.write('.claude/test-guard-baseline.json', baselineBody)
+  repo.git('add', '-A')
+  repo.git('symbolic-ref', 'HEAD', 'refs/heads/master')
+  repo.git('commit', '-q', '--allow-empty', '-m', 'base')
+  repo.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
+  repo.git('symbolic-ref', 'HEAD', 'refs/heads/feat')
 }
 
 /** Write `body` at `rel` in a fresh repo and run `--staged rel`. */

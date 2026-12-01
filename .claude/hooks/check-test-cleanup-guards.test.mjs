@@ -92,17 +92,35 @@ test('B1 ignores files outside the integration and e2e scopes', () => {
   passes(
     staged(
       `afterAll(async () => {\n  await a.from('t').delete().eq('id', 1)\n})\n`,
-      'apps/web/lib/x.test.ts',
+      'apps/web/lib/x.ts',
     ),
   )
 })
 
-test('B1 message names the fix and the baseline route', () => {
+// GROUP: check-test-cleanup-guards-always-passes
+test('B1 scans an integration test file anywhere in the repo', () => {
+  blocks(
+    staged(
+      `afterAll(async () => {\n  await a.from('t').delete().eq('id', 1)\n})\n`,
+      'apps/web/app/x/y.integration.test.ts',
+    ),
+    'B1',
+  )
+})
+
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B1 ignores node_modules and .claude/worktrees integration files', () => {
+  const src = `afterAll(async () => {\n  await a.from('t').delete().eq('id', 1)\n})\n`
+  passes(staged(src, 'apps/web/node_modules/p/y.integration.test.ts'))
+  passes(staged(src, '.claude/worktrees/w/apps/web/app/x/y.integration.test.ts'))
+})
+
+test('B1 message names the fix', () => {
   const r = staged(`afterAll(async () => {\n  await a.from('t').delete().eq('id', 1)\n})\n`, E2E)
   blocks(r, 'B1')
   assert.match(r.stderr, /cleanup-select/)
   assert.match(r.stderr, /\.select\('id'\)/)
-  assert.match(r.stderr, /--update-baseline/)
+  assert.doesNotMatch(r.stderr, /--update-baseline/)
 })
 
 // ---------------------------------------------------------------- B2
@@ -166,6 +184,27 @@ test('B2 does not excuse a cast by a guard that comes after it', () => {
       `test('x', async () => {\n  const { data } = await sb.rpc('f')\n  const r = data as Row[]\n  expect(data).not.toBeNull()\n})\n`,
     ),
     'B2',
+  )
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B2 does not excuse a cast by a guard that only names a property called data', () => {
+  blocks(
+    staged(
+      `test('x', async () => {\n  const { data } = await sb.rpc('f')\n  expect(seed.data).toBeDefined()\n  use(data as Row[])\n})\n`,
+    ),
+    'B2',
+  )
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B2 passes a guard that reads a property of the id', () => {
+  passes(
+    staged(
+      `test('x', async () => {\n  const { data } = await sb.rpc('f')\n  expect(data.length).toBe(1)\n  use(data as Row[])\n})\n`,
+    ),
   )
 })
 
@@ -241,7 +280,7 @@ test('B3: try that reads { error } and checks it is isolated', () => {
 test('B3 passes steps each followed by an error push', () => {
   passes(
     staged(
-      `afterAll(async () => {\n  const errors = []\n  const r1 = await a.from('x').delete().eq('id', 1).select('id')\n  if (r1.error) errors.push(r1.error)\n  const r2 = await a.from('y').delete().eq('id', 2).select('id')\n  if (r2.error) errors.push(r2.error)\n})\n`,
+      `afterAll(async () => {\n  const errors = []\n  const r1 = await a.from('x').delete().eq('id', 1).select('id')\n  if (r1.error) errors.push(r1.error)\n  const r2 = await a.from('y').delete().eq('id', 2).select('id')\n  if (r2.error) errors.push(r2.error)\n  if (errors.length) throw new Error(errors.join())\n})\n`,
     ),
   )
 })
@@ -259,6 +298,49 @@ test('B3 blocks only the bare step when one of two is wrapped', () => {
   )
   blocks(r, 'B3')
   assert.match(r.stderr, /:9/)
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B3 reaches a try nested in a loop or if in afterEach', () => {
+  const r = staged(
+    `afterEach(async () => {\n  const errors = []\n  for (const id of ids) {\n    try {\n      await a.from('x').delete().eq('id', id).select('id')\n    } catch (e) {\n      errors.push(e)\n    }\n  }\n  await a.from('y').delete().eq('id', 2).select('id')\n})\n`,
+  )
+  blocks(r, 'B3')
+  const r2 = staged(
+    `afterEach(async () => {\n  const errors = []\n  if (go) {\n    await a.from('x').delete().eq('id', 1).select('id')\n  }\n  await a.from('y').delete().eq('id', 2).select('id')\n})\n`,
+  )
+  blocks(r2, 'B3')
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B3 passes nested steps that read and check { error }', () => {
+  passes(
+    staged(
+      `afterEach(async () => {\n  const errors = []\n  for (const id of ids) {\n    const { error } = await a.from('x').delete().eq('id', id).select('id')\n    if (error) errors.push(error)\n  }\n  const { error } = await a.from('y').delete().eq('id', 2).select('id')\n  if (error) errors.push(error)\n  if (errors.length) throw new Error(errors.join())\n})\n`,
+    ),
+  )
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B3 blocks a push to an array that is never thrown', () => {
+  blocks(
+    staged(
+      `afterAll(async () => {\n  const errors = []\n  const r1 = await a.from('x').delete().eq('id', 1).select('id')\n  if (r1.error) errors.push(r1.error)\n  const r2 = await a.from('y').delete().eq('id', 2).select('id')\n  if (r2.error) errors.push(r2.error)\n})\n`,
+    ),
+    'B3',
+  )
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B3 passes pushes into an array thrown or expected empty at the end', () => {
+  const body = (end) =>
+    `afterAll(async () => {\n  const errors = []\n  const r1 = await a.from('x').delete().eq('id', 1).select('id')\n  if (r1.error) errors.push(r1.error)\n  const r2 = await a.from('y').delete().eq('id', 2).select('id')\n  if (r2.error) errors.push(r2.error)\n  ${end}\n})\n`
+  passes(staged(body('if (errors.length) throw new Error(errors.join())')))
+  passes(staged(body('expect(errors).toEqual([])')))
 })
 
 // GROUP: check-test-cleanup-guards-always-passes

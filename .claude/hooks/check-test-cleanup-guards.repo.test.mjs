@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { INT, run, withRepo } from './check-test-cleanup-guards.testkit.mjs'
+import { INT, run, withMergeBase, withRepo } from './check-test-cleanup-guards.testkit.mjs'
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..')
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8')
@@ -128,9 +128,82 @@ test('--update-baseline with nothing to record leaves no B1 rows', () => {
 
 test('--all scans only the integration and e2e scopes', () => {
   withRepo((repo) => {
-    repo.write('apps/web/lib/other.test.ts', B1_SRC)
+    repo.write('apps/web/lib/x.ts', B1_SRC)
     repo.git('add', '-A')
     assert.equal(run(repo, ['--all']).status, 0)
+  })
+})
+
+// ------------------------------------------------------ baseline growth vs merge-base
+
+/** Repo whose merge-base holds one B1 row; the branch then holds two findings, both recorded. */
+function grown(baseBody, fn) {
+  return withRepo((repo) => {
+    repo.write(INT, B1_SRC)
+    repo.git('add', '-A')
+    assert.equal(run(repo, ['--update-baseline']).status, 0)
+    withMergeBase(repo, baseBody ?? readFileSync(join(repo.dir, BASELINE), 'utf8'))
+    repo.write(INT, `${B1_SRC}${B1_SRC}`)
+    repo.git('add', '-A')
+    assert.equal(run(repo, ['--update-baseline']).status, 0)
+    return fn(repo)
+  })
+}
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('a baseline key absent from the merge-base baseline fails --all', () => {
+  grown(null, (repo) => {
+    const r = run(repo, ['--all'])
+    assert.equal(r.status, 1, r.stderr)
+    assert.match(r.stderr, /shrink-only/)
+  })
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('--all fails when the baseline gains a key absent at the merge-base', () => {
+  grown('{"_":"empty"}\n', (repo) => {
+    const r = run(repo, ['--all'])
+    assert.equal(r.status, 1, r.stderr)
+    assert.match(r.stderr, /grew by/)
+  })
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('a baseline with no file at the merge-base passes --all', () => {
+  withRepo((repo) => {
+    repo.write(INT, B1_SRC)
+    withMergeBase(repo, null)
+    assert.equal(run(repo, ['--update-baseline']).status, 0)
+    repo.git('add', '-A')
+    const r = run(repo, ['--all'])
+    assert.equal(r.status, 0, r.stderr)
+  })
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('a baseline that only shrinks against the merge-base passes --all', () => {
+  withRepo((repo) => {
+    repo.write(INT, `${B1_SRC}${B1_SRC}`)
+    repo.git('add', '-A')
+    assert.equal(run(repo, ['--update-baseline']).status, 0)
+    withMergeBase(repo, readFileSync(join(repo.dir, BASELINE), 'utf8'))
+    repo.write(INT, B1_SRC)
+    repo.git('add', '-A')
+    assert.equal(run(repo, ['--update-baseline']).status, 0)
+    const r = run(repo, ['--all'])
+    assert.equal(r.status, 0, r.stderr)
+  })
+})
+
+// GROUP: check-test-cleanup-guards-always-passes
+test('--all exits 2 when CI is set and origin/master is missing', () => {
+  baselined((repo) => {
+    const r = run(repo, ['--all'], { CI: '1' })
+    assert.equal(r.status, 2, r.stderr)
   })
 })
 
