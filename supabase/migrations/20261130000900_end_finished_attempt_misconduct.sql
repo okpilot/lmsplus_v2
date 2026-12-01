@@ -38,9 +38,15 @@ BEGIN
      SET voided_at = now(), score_percentage = NULL, passed = NULL, correct_count = 0,
          end_reason = 'misconduct', end_reason_text = v_text
    WHERE id = p_session_id;
+  PERFORM 1 FROM public.fsrs_cards
+   WHERE student_id = v_a.student_id AND question_id = ANY(COALESCE(v_qs, '{}'))
+   ORDER BY question_id
+   FOR UPDATE;
   UPDATE public.fsrs_cards fc
      SET last_was_correct = (SELECT r.is_correct FROM public.counted_student_responses r
                               WHERE r.student_id = fc.student_id AND r.question_id = fc.question_id
+                                AND NOT EXISTS (SELECT 1 FROM public.quiz_sessions s
+                                                 WHERE s.id = r.session_id AND s.mode = 'vfr_rt_exam')
                               ORDER BY r.created_at DESC LIMIT 1),
          updated_at = now()
    WHERE fc.student_id = v_a.student_id
