@@ -17,6 +17,7 @@ DECLARE
   v_s record;
   v_qs uuid[];
   v_was_passed boolean;
+  v_restored int := 0;
 BEGIN
   SELECT * INTO v_g FROM private.sitting_admin_guard();
   IF p_session_id IS NULL OR char_length(v_text) NOT BETWEEN 1 AND 500 THEN
@@ -57,13 +58,13 @@ BEGIN
    WHERE fc.student_id = v_a.student_id
      AND fc.question_id = ANY(COALESCE(v_qs, '{}'));
   IF v_was_passed THEN
-    PERFORM private.restore_pruned_entries(v_g.org_id, p_session_id, v_a.student_id, v_s.subject_id, v_a.sitting_id,
+    v_restored := private.restore_pruned_entries(v_g.org_id, p_session_id, v_a.student_id, v_s.subject_id, v_a.sitting_id,
                                            v_g.admin_id, v_g.admin_role);
   END IF;
   INSERT INTO public.audit_events (organization_id, actor_id, actor_role, event_type, resource_type, resource_id, metadata)
   VALUES (v_g.org_id, v_g.admin_id, v_g.admin_role, 'internal_exam.attempt_ended', 'quiz_session', p_session_id,
     jsonb_build_object('sitting_id', v_a.sitting_id, 'student_id', v_a.student_id,
-      'reason', 'misconduct', 'was_finished', true));
+      'reason', 'misconduct', 'was_finished', true, 'entries_restored', v_restored));
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.end_finished_attempt_misconduct(uuid, text) FROM PUBLIC, anon;

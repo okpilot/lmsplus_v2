@@ -646,7 +646,7 @@ reviews:
           `technical` end is refused for everyone and `misconduct` is accepted only for
           `staff_role = 'admin'`; flag any relaxation. Flag a student-facing read (RPC or route) that
           returns `end_reason_text`, except the student's own `quiz_sessions` row under RLS and the
-          student GDPR export; `list_my_internal_exam_history` returns the `end_reason` category only.
+          student GDPR export; `list_my_internal_exam_history` returns the `end_reason` category only, plus `end_actor`.
           `private.session_deadline` keeps EXECUTE revoked from PUBLIC, anon and authenticated; flag
           any GRANT of it.
           `list_invigilation_roster` and `private.sitting_live_counts` do not yet honour it: known

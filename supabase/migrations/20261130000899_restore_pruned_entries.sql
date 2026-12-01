@@ -2,7 +2,7 @@
 -- Caller (end_finished_attempt_misconduct) holds the per-org restore advisory lock, sitting A SHARE, and has already voided the session.
 -- At most one restore per passing session (earliest scheduled_at, then id). A skipped pair never raises: invalid_input is unreachable (one pair, non-NULL ids).
 -- Locks every candidate sitting (not A, scheduled/open, day not ended, holding any entry row of the pair) in id order BEFORE reading removal rows,
--- so a concurrent prune commits first and its removal row is visible. A failed lock skips that sitting (a lock failure never aborts the void).
+-- so a concurrent prune commits first and its removal row is visible. Candidate locks WAIT (plain FOR UPDATE via private.sitting_lock, by design so the restore stays automatic); a lock that RAISES (sitting_not_found/closed/day_ended, deadlock_detected) skips that sitting and never aborts the void.
 -- Each candidate's work runs in its own sub-block: a core raise (subject, config, cap) rolls back its partial writes and skips it.
 CREATE OR REPLACE FUNCTION private.restore_pruned_entries(
   p_org uuid, p_passing_session_id uuid, p_student uuid, p_subject uuid, p_sitting_a uuid, p_actor uuid, p_role text

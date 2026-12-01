@@ -614,6 +614,7 @@ describe(`RPC: ${FN}`, () => {
       student_id: w.studentId,
       reason: 'misconduct',
       was_finished: true,
+      entries_restored: 0,
     })
     expect(a[0]?.actor_role).toBe('admin')
     expect(a[0]?.actor_id).toBe(ids.a1)

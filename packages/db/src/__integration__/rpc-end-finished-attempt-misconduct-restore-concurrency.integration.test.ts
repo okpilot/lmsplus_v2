@@ -312,6 +312,9 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     expect((await endAdmin(c, w.session)).error).toBeNull()
     expect((await voided(w.session)).voided_at).not.toBeNull()
     expect(await audits('internal_exam.attempt_ended', w.session)).toHaveLength(1)
+    expect((await audits('internal_exam.attempt_ended', w.session))[0]?.metadata).toMatchObject({
+      entries_restored: 0,
+    })
     expect(await live(b.sitting, w.student)).toHaveLength(0)
     expect(await audits('exam_sitting.entry_auto_restored', b.sitting)).toHaveLength(0)
   }, 60_000)
@@ -435,6 +438,9 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     expect(lv).toHaveLength(1)
     expect(lv[0]?.id).not.toBe(b.entry)
     expect(await audits('exam_sitting.entry_auto_restored', b.sitting)).toHaveLength(1)
+    expect((await audits('internal_exam.attempt_ended', w.session))[0]?.metadata).toMatchObject({
+      entries_restored: 1,
+    })
   }, 60_000)
 
   it('R15: a prune starting after the void UPDATE removes nothing', async () => {
