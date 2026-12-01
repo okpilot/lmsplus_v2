@@ -63,6 +63,11 @@ test.describe('end-reason labels', () => {
       await expect(page.getByText('Failed')).toHaveCount(0)
       await expect(page.getByText('Voided', { exact: true })).toHaveCount(0)
       await expect(page.getByText(/\d+%/)).toHaveCount(0)
+      await page.reload()
+      await expect(page.getByText('Reason: E2E: phone at the desk')).toBeVisible()
+      await expect(page.getByText('Ended by invigilator').first()).toBeVisible()
+      await expect(page.getByText('Failed')).toHaveCount(0)
+      await expect(page.getByText('Voided', { exact: true })).toHaveCount(0)
 
       await page.goto('/app/internal-exam')
       await page.getByTestId('tab-reports').click()
