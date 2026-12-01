@@ -46,6 +46,9 @@ const BLOCKED = [
   '.claude/pipeline.json',
   '.claude/hooks/gate-briefs.json',
   'lefthook.yml',
+  '.claude/pipeline.test.mjs',
+  '.claude/controls.test.mjs',
+  '.claude/agents/security-auditor.md',
   'docs-x/a.ts',
   'apps/web/e2e-x/a.ts',
   'vendor/apps/web/e2e/x.ts',
@@ -64,7 +67,7 @@ for (const p of EXEMPT)
     assert.equal(isExemptWhileLocked(p), true)
   })
 
-// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-coderabbit-not-exempt, review-gate-exempt-files-unanchored, review-gate-exempt-dirs-nested, review-gate-test-suffix-unrestricted, review-gate-test-regex-unanchored
+// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-coderabbit-not-exempt, review-gate-exempt-files-unanchored, review-gate-exempt-dirs-nested, review-gate-test-suffix-unrestricted, review-gate-test-regex-unanchored, review-gate-deny-set-dropped
 for (const p of BLOCKED)
   test(`isExemptWhileLocked: ${JSON.stringify(p)} is not exempt`, () => {
     assert.equal(isExemptWhileLocked(p), false)
