@@ -617,7 +617,7 @@ reviews:
         - Sitting lock and redeem-gate order (docs/security.md §11b): flag a sitting writer that touches
           `internal_exam_codes` without first locking its `exam_sittings` row (`private.sitting_lock()`
           FOR UPDATE; FOR SHARE inline in `start_internal_exam_session` and via
-          `private.lock_open_sitting` in `end_internal_attempt` and the note and incident writers);
+          `private.lock_open_sitting` in `end_internal_attempt`, `end_finished_attempt_misconduct` and the note and incident writers);
           flag any other mode. `void_internal_exam_code`
           takes no sitting lock by design. `start_internal_exam_session`
           locks `exam_sittings` FOR SHARE, then the `exam_sitting_entries` row FOR SHARE, then

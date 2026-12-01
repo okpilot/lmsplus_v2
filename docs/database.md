@@ -1811,7 +1811,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
 
 `GRANT EXECUTE ... TO authenticated`. No audit event — pure read.
 
-##### `list_my_internal_exam_history()` (migrations `20260521000003`, `20260824000200`, `20261128000100`, `20261130000800`), `20261130000893`
+##### `list_my_internal_exam_history()` (migrations `20260521000003`, `20260824000200`, `20261128000100`, `20261130000800`, `20261130000893`)
 
 Student-facing read. Returns the caller's `internal_exam` quiz-session history with a stable per-subject `attempt_number` computed server-side via `row_number() OVER (PARTITION BY subject_id ORDER BY started_at)`. The window function runs over **all** of the caller's sessions before `LIMIT 200` is applied, so the displayed `attempt_number` stays correct even when a subject has more than 200 total attempts. Closes issue #579 (TS-side counter restarted at row 200 because the client only saw a truncated slice).
 
@@ -1848,7 +1848,8 @@ RETURNS TABLE (
   answered_count int,
   attempt_number int,
   voided_at timestamptz,
-  end_reason text
+  end_reason text,
+  end_actor text
 )
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
 ```
