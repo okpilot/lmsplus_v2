@@ -214,6 +214,7 @@ test.describe('Red Team: is_valid_diagram_config derived-id bypass (Vector LB)',
         p_question_ids: [data.id],
       })
       expect(rpcErr).toBeNull()
+      expect(rows).not.toBeNull()
       expect(rows).toHaveLength(1)
       const pub = (rows as Array<{ diagram_config_public: Record<string, unknown> }>)[0]
         ?.diagram_config_public as { zones: Zone[]; labels: Label[] }

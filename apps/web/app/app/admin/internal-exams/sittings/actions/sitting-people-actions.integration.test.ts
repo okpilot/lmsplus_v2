@@ -401,8 +401,10 @@ describe('sitting Add people / Add exams / Issue codes actions (app-layer integr
     const errors: string[] = []
     const gm = await admin.from('student_group_members').delete().eq('organization_id', org)
     if (gm.error) errors.push(gm.error.message)
-    const sg = await admin.from('student_groups').delete().eq('organization_id', org)
-    if (sg.error) errors.push(sg.error.message)
+    if (!gm.error) {
+      const sg = await admin.from('student_groups').delete().eq('organization_id', org)
+      if (sg.error) errors.push(sg.error.message)
+    }
     // chunked: one `.in()` over 500+ ids exceeds the request URI limit; the last chunk removes the organization
     const ids = [a, ins, ...all.filter((x) => x !== foreign)]
     for (let i = 0; i < ids.length; i += 150) {

@@ -8,35 +8,44 @@
   "mutations": [
     {
       "id": "check-test-cleanup-guards-always-passes",
-      "find": "return fresh.length || stale.length || grown.length ? 1 : 0",
-      "replace": "return 0",
+      "find": "process.exit(main())",
+      "replace": "{\n  const realExit = process.exit\n  process.exit = () => {\n    throw new Error('exit')\n  }\n  try {\n    main()\n  } catch {}\n  realExit(0)\n}",
       "expectRed": [
+        "--all exits 2 when CI is set and origin/master is missing",
         "--all fails when the baseline gains a key absent at the merge-base",
+        "--staged exits 2 when git show fails for a path that is in the index",
+        "--staged reads the baseline from the index, not the worktree",
         "B1 blocks an unselected delete anywhere in a file named cleanup or teardown",
         "B1 blocks an unselected delete inside a function named clean, teardown or purge",
         "B1 blocks an unselected delete inside afterAll",
         "B1 blocks an unselected update inside afterEach, test.afterEach and finally",
         "B1 message names the fix",
         "B1 scans an integration test file anywhere in the repo",
+        "B1 scans apps/web/lib/integration-support",
         "B2 blocks a bare as-cast of destructured rpc data",
         "B2 blocks a cast of (await rpc).data, of rpc().data directly and of a property read",
         "B2 does not excuse a cast by a guard in a different function",
         "B2 does not excuse a cast by a guard that comes after it",
         "B2 does not excuse a cast by a guard that only names a property called data",
+        "B2 does not excuse a cast by typeof object or a bare expect",
         "B2 findings are never baselined: --update-baseline writes no B2 row and the run still fails",
         "B2 message names the fix",
+        "B3 blocks a push in the next sibling that reads no binding of the step",
         "B3 blocks a push to an array that is never thrown",
         "B3 blocks only the bare step when one of two is wrapped",
         "B3 blocks two bare awaited deletes in one afterEach",
+        "B3 counts an awaited cleanup helper call as a step",
         "B3 reaches a try nested in a loop or if in afterEach",
         "B3: try with no error read is not isolated",
         "a B1 finding absent from the baseline fails --all",
         "a baseline key absent from the merge-base baseline fails --all",
         "a second identical B1 line is a new finding, keyed by occurrence index",
         "a stale baseline row fails --all",
+        "exits 2 on an unknown flag",
+        "exits 2 on an unreadable baseline",
         "staged mode reads the index, not the working copy"
       ],
-      "note": "Blocking exit forced to 0."
+      "note": "Every exit, blocking or could-not-run, forced to 0."
     },
     {
       "id": "check-test-cleanup-guards-always-blocks",
@@ -44,6 +53,8 @@
       "replace": "return 1",
       "expectRed": [
         "--all scans only the integration and e2e scopes",
+        "--staged skips a path absent from the index",
+        "--staged with no baseline in the index treats it as empty",
         "B1 ignores files outside the integration and e2e scopes",
         "B1 ignores node_modules and .claude/worktrees integration files",
         "B1 passes a cleanup delete that chains .select",
@@ -53,7 +64,11 @@
         "B2 passes a cast preceded by expect, Array.isArray or typeof on the same id",
         "B2 passes a guard that reads a property of the id",
         "B2 passes as const and as never casts",
+        "B2 passes not.toBeNull, Array.isArray, typeof primitive, !== null, === null throw, if-not-throw and || disjunct guards",
+        "B3 passes a cleanup helper call in its own try/catch pushing to errors",
+        "B3 passes a cleanup helper call with no earlier throwing step",
         "B3 passes a hook with a single cleanup step",
+        "B3 passes a next-sibling push that reads the step's error binding",
         "B3 passes nested steps that read and check { error }",
         "B3 passes pushes into an array thrown or expected empty at the end",
         "B3 passes steps each followed by an error push",
@@ -80,7 +95,11 @@
       "id": "check-test-cleanup-guards-staged-reads-working-copy",
       "find": "text = git(['show', `:${p}`])",
       "replace": "text = readFileSync(p, 'utf8')",
-      "expectRed": ["staged mode reads the index, not the working copy"],
+      "expectRed": [
+        "--staged exits 2 when git show fails for a path that is in the index",
+        "--staged skips a path absent from the index",
+        "staged mode reads the index, not the working copy"
+      ],
       "note": "Staged mode reads the working copy, not the index."
     },
     {
@@ -102,8 +121,8 @@
     },
     {
       "id": "check-test-cleanup-guards-b2-containsid-matches-property-names",
-      "find": "if (!isName) hit = true",
-      "replace": "hit = true",
+      "find": "&& rootedAt(arg, id)",
+      "replace": "&& arg.getText().includes(id)",
       "expectRed": ["B2 does not excuse a cast by a guard that only names a property called data"],
       "note": "A property name equal to the id counts as a guard read."
     },
@@ -130,7 +149,10 @@
       "replace": "true &&",
       "expectRed": [
         "B1 passes a cleanup delete that chains .select",
+        "B3 passes a cleanup helper call in its own try/catch pushing to errors",
+        "B3 passes a cleanup helper call with no earlier throwing step",
         "B3 passes a hook with a single cleanup step",
+        "B3 passes a next-sibling push that reads the step's error binding",
         "B3 passes nested steps that read and check { error }",
         "B3 passes pushes into an array thrown or expected empty at the end",
         "B3 passes steps each followed by an error push",
@@ -140,6 +162,48 @@
         "the live tree passes --all with the committed baseline"
       ],
       "note": "A chained .select no longer clears B1."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-sibling-push-needs-no-binding",
+      "find": "const nextCounts = next && [...declared].some((d) => containsId(next, d))",
+      "replace": "const nextCounts = !!next",
+      "expectRed": ["B3 blocks a push in the next sibling that reads no binding of the step"],
+      "note": "B3 next-sibling push counts without reading a binding of the step."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-helper-call-not-a-step",
+      "find": "helperAwait(s) && list.slice(0, i).some(canThrow)",
+      "replace": "false",
+      "expectRed": ["B3 counts an awaited cleanup helper call as a step"],
+      "note": "Awaited cleanup-helper calls never reach B3."
+    },
+    {
+      "id": "check-test-cleanup-guards-b2-typeof-object-accepted",
+      "find": "ts.isStringLiteral(lit) && PRIMS.has(lit.text)",
+      "replace": "ts.isStringLiteral(lit)",
+      "expectRed": ["B2 does not excuse a cast by typeof object or a bare expect"],
+      "note": "typeof against object or function excuses a cast."
+    },
+    {
+      "id": "check-test-cleanup-guards-scope-integration-support-missing",
+      "find": "  'apps/web/lib/integration-support/',\n",
+      "replace": "",
+      "expectRed": ["B1 scans apps/web/lib/integration-support"],
+      "note": "integration-support scope entry dropped."
+    },
+    {
+      "id": "check-test-cleanup-guards-staged-baseline-from-worktree",
+      "find": "  if (staged) {\n    try {\n      raw = git(['show', `:${BASELINE}`])",
+      "replace": "  if (false) {\n    try {\n      raw = git(['show', `:${BASELINE}`])",
+      "expectRed": ["--staged reads the baseline from the index, not the worktree"],
+      "note": "Staged mode reads the worktree baseline."
+    },
+    {
+      "id": "check-test-cleanup-guards-staged-show-failure-skips",
+      "find": "if (absentFromIndex(p)) continue",
+      "replace": "continue",
+      "expectRed": ["--staged exits 2 when git show fails for a path that is in the index"],
+      "note": "A failed git show skips the path instead of exiting 2."
     }
   ]
 }

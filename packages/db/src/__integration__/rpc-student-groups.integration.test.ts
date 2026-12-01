@@ -75,8 +75,10 @@ describe('RPC: student group CRUD', () => {
     for (const o of [orgId, otherOrgId]) {
       const gm = await admin.from('student_group_members').delete().eq('organization_id', o)
       if (gm.error) errors.push(gm.error.message)
-      const sg = await admin.from('student_groups').delete().eq('organization_id', o)
-      if (sg.error) errors.push(sg.error.message)
+      if (!gm.error) {
+        const sg = await admin.from('student_groups').delete().eq('organization_id', o)
+        if (sg.error) errors.push(sg.error.message)
+      }
     }
     await cleanupTestData({ admin, orgId, userIds })
     await cleanupTestData({ admin, orgId: otherOrgId, userIds: otherUserIds })

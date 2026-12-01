@@ -290,7 +290,7 @@ describe('quiz progress actions (app-layer integration)', () => {
       p_count: questionIds.length,
       p_filters: null,
     })
-    if (typeof data !== 'object')
+    if (data === null || typeof data !== 'object')
       throw new Error('discovery seed: start_discovery returned no object')
     const started = data as { session_id?: unknown; questions?: unknown } | null
     const discoveryId = started?.session_id

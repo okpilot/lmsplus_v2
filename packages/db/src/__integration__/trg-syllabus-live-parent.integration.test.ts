@@ -162,11 +162,13 @@ describe('Triggers: syllabus live parent and deleted-row freeze', () => {
     } catch (e) {
       errors.push(`questions: ${e instanceof Error ? e.message : String(e)}`)
     }
-    try {
-      const { error } = await admin.from('exam_configs').delete().eq('organization_id', orgId)
-      if (error) throw new Error(error.message)
-    } catch (e) {
-      errors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
+    if (errors.length === 0) {
+      try {
+        const { error } = await admin.from('exam_configs').delete().eq('organization_id', orgId)
+        if (error) throw new Error(error.message)
+      } catch (e) {
+        errors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
+      }
     }
     await cleanupTestData({ admin, orgId, userIds })
     const now = new Date().toISOString()

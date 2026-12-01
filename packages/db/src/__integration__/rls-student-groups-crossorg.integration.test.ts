@@ -69,8 +69,10 @@ describe('RLS: student groups cross-org isolation (both directions)', () => {
     for (const o of [orgAId, orgBId]) {
       const gm = await admin.from('student_group_members').delete().eq('organization_id', o)
       if (gm.error) errors.push(gm.error.message)
-      const sg = await admin.from('student_groups').delete().eq('organization_id', o)
-      if (sg.error) errors.push(sg.error.message)
+      if (!gm.error) {
+        const sg = await admin.from('student_groups').delete().eq('organization_id', o)
+        if (sg.error) errors.push(sg.error.message)
+      }
     }
     await cleanupTestData({ admin, orgId: orgAId, userIds: idsA })
     await cleanupTestData({ admin, orgId: orgBId, userIds: idsB })

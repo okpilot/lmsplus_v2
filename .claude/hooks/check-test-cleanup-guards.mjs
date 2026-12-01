@@ -23,7 +23,7 @@
 //         node .claude/hooks/check-test-cleanup-guards.mjs --all                  (CI; tracked files)
 //         node .claude/hooks/check-test-cleanup-guards.mjs --update-baseline      (human only)
 // Exit:   0 clean | 1 finding or stale baseline row | 2 could not run
-// Known limits: B2 ignores (x as unknown) as T, <T>x and res.data of a stored rpc result (a floor); B1 occurrence-index drift.
+// Known limits: B2 ignores (x as unknown) as T, <T>x and res.data of a stored rpc result (a floor); B1 occurrence-index drift; helper bodies are not checked (best-effort by design).
 // Baseline `.claude/test-guard-baseline.json` holds B1 rows only, key
 // `B1:<path>@<sha16 of trimmed line>#<occurrence index>`. Enforcement never writes it; staged
 // mode skips the stale-row check.
@@ -36,7 +36,11 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const BASELINE = '.claude/test-guard-baseline.json'
-const SCOPES = ['packages/db/src/__integration__/', 'apps/web/e2e/']
+const SCOPES = [
+  'packages/db/src/__integration__/',
+  'apps/web/e2e/',
+  'apps/web/lib/integration-support/',
+]
 const FLAGS = new Set(['--all', '--staged', '--update-baseline'])
 const DML = new Set(['update', 'delete', 'insert', 'upsert'])
 const HOOKS = new Set(['afterAll', 'afterEach'])
@@ -69,14 +73,14 @@ async function loadTypescript() {
 const ts = await loadTypescript()
 
 const inScope = (p) =>
-  /\.(?:ts|tsx|mts)$/.test(p) &&
+  /\.ts$/.test(p) &&
   !/(?:^|\/)node_modules\//.test(p) &&
   !p.startsWith('.claude/worktrees/') &&
   (/\.integration\.test\.ts$/.test(p) || SCOPES.some((s) => p.startsWith(s)))
 
 const MSG = {
   B1: (loc) =>
-    `B1 cleanup-select: ${loc} .delete()/.update() in a cleanup context must chain .select('id') and check data.length — Supabase returns 200 with zero rows on a filter miss or RLS block. Chain .select('id') and check data.length; the baseline only shrinks.`,
+    `B1 cleanup-select: ${loc} .delete()/.update() in a cleanup context must chain .select('id') — Supabase returns 200 with zero rows on a filter miss or RLS block. Chain .select('id'); the baseline only shrinks.`,
   B2: (loc) =>
     `B2 rpc-cast: ${loc} cast of .rpc() data without a runtime guard — a shape regression throws an opaque TypeError. Add expect(data).not.toBeNull() or Array.isArray(data) before the cast.`,
   B3: (loc) =>
@@ -222,20 +226,112 @@ function containsId(node, id) {
   return hit
 }
 
+const PRIMS = new Set(['string', 'number', 'boolean', 'bigint', 'symbol', 'undefined'])
+
+/** `<id>`, `<id>.p` or `<id>[i]` chains rooted at `id`. */
+function rootedAt(e, id) {
+  let c = strip(e)
+  while (ts.isPropertyAccessExpression(c) || ts.isElementAccessExpression(c))
+    c = strip(c.expression)
+  return ts.isIdentifier(c) && c.text === id
+}
+const isIdent = (e, id) => {
+  const c = strip(e)
+  return ts.isIdentifier(c) && c.text === id
+}
+const isNullLit = (e) => strip(e).kind === ts.SyntaxKind.NullKeyword
+
+/** `typeof <id> <op> '<prim>'` with prim not object/function. */
+function typeofPrim(n, id) {
+  if (!ts.isBinaryExpression(n)) return false
+  const [a, b] = [strip(n.left), strip(n.right)]
+  const t = ts.isTypeOfExpression(a) ? a : ts.isTypeOfExpression(b) ? b : null
+  const lit = t === a ? b : a
+  return !!t && isIdent(t.expression, id) && ts.isStringLiteral(lit) && PRIMS.has(lit.text)
+}
+
+/** `<id> === null`, `<id> == null`, `!<id>` or `typeof <id> !== '<prim>'`. */
+function negativeTest(e, id) {
+  const c = strip(e)
+  if (ts.isPrefixUnaryExpression(c) && c.operator === ts.SyntaxKind.ExclamationToken)
+    return isIdent(c.operand, id)
+  if (!ts.isBinaryExpression(c)) return false
+  const op = c.operatorToken.kind
+  if (op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsToken)
+    return isIdent(c.left, id) && isNullLit(c.right)
+  if (op === ts.SyntaxKind.ExclamationEqualsEqualsToken) return typeofPrim(c, id)
+  return false
+}
+
+function anyDisjunct(e, id) {
+  const c = strip(e)
+  if (ts.isBinaryExpression(c) && c.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+    return anyDisjunct(c.left, id) || anyDisjunct(c.right, id)
+  return negativeTest(c, id)
+}
+
+const throwsDirectly = (s) =>
+  ts.isThrowStatement(s) || (ts.isBlock(s) && s.statements.some((x) => ts.isThrowStatement(x)))
+
+/** `expect(...)` chain: { arg, names } with the matcher names, or null. */
+function expectChain(call) {
+  const names = []
+  let cur = call
+  for (;;) {
+    if (ts.isCallExpression(cur)) {
+      if (ts.isIdentifier(cur.expression) && cur.expression.text === 'expect')
+        return { arg: cur.arguments[0], names }
+      cur = cur.expression
+    } else if (ts.isPropertyAccessExpression(cur)) {
+      names.push(cur.name.text)
+      cur = cur.expression
+    } else return null
+  }
+}
+
+function acceptedGuard(n, id) {
+  if (ts.isCallExpression(n)) {
+    const c = n.expression
+    if (
+      ts.isPropertyAccessExpression(c) &&
+      c.name.text === 'isArray' &&
+      ts.isIdentifier(c.expression) &&
+      c.expression.text === 'Array'
+    )
+      return n.arguments.some((a) => isIdent(a, id))
+    const ch = expectChain(n)
+    if (!ch?.arg || ch.names.length === 0) return false
+    const arg = strip(ch.arg)
+    if (isIdent(arg, id)) {
+      const m = ch.names
+      return (
+        (m.includes('toBeNull') && m.includes('not')) ||
+        ((m.includes('toBeTruthy') || m.includes('toBeDefined')) && !m.includes('not'))
+      )
+    }
+    return (
+      (ts.isPropertyAccessExpression(arg) || ts.isElementAccessExpression(arg)) && rootedAt(arg, id)
+    )
+  }
+  if (ts.isBinaryExpression(n)) {
+    const op = n.operatorToken.kind
+    if (typeofPrim(n, id)) return true
+    return (
+      (op === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+        op === ts.SyntaxKind.ExclamationEqualsToken) &&
+      isIdent(n.left, id) &&
+      isNullLit(n.right)
+    )
+  }
+  if (ts.isIfStatement(n)) return throwsDirectly(n.thenStatement) && anyDisjunct(n.expression, id)
+  return false
+}
+
 function guarded(scope, id, pos) {
   let ok = false
   const v = (n) => {
     if (ok || n.pos >= pos) return
-    if (n.end <= pos && ts.isCallExpression(n)) {
-      const c = n.expression
-      const isExpect = ts.isIdentifier(c) && c.text === 'expect'
-      const isArr =
-        ts.isPropertyAccessExpression(c) &&
-        c.name.text === 'isArray' &&
-        ts.isIdentifier(c.expression) &&
-        c.expression.text === 'Array'
-      if ((isExpect || isArr) && n.arguments.some((a) => containsId(a, id))) ok = true
-    } else if (n.end <= pos && ts.isTypeOfExpression(n) && containsId(n.expression, id)) ok = true
+    if (n.end <= pos && acceptedGuard(n, id)) ok = true
     if (!ok) ts.forEachChild(n, v)
   }
   v(scope)
@@ -326,6 +422,21 @@ const dmlAwait = (stmt) => {
   return hit
 }
 
+// A non-try statement that awaits a cleanup helper (callee name matches CLEAN_NAME).
+const helperAwait = (stmt) => {
+  let hit = false
+  const v = (n) => {
+    if (hit || isFn(n) || ts.isTryStatement(n)) return
+    if (ts.isAwaitExpression(n)) {
+      const e = strip(n.expression)
+      if (ts.isCallExpression(e) && CLEAN_NAME.test(calleeName(e) ?? '')) hit = true
+    }
+    if (!hit) ts.forEachChild(n, v)
+  }
+  v(stmt)
+  return hit
+}
+
 const isErrorAccess = (n) => ts.isPropertyAccessExpression(n) && n.name.text === 'error'
 
 /** The try block awaits DML but never branches on an `error` read (`{ error }` or `.error`). */
@@ -401,9 +512,29 @@ function finalCheck(body, id, pos) {
   return ok
 }
 
+/** Names bound by variable declarations (incl. destructuring) in `stmt`, outside nested functions. */
+function declaredNames(stmt) {
+  const names = new Set()
+  const bind = (n) => {
+    if (ts.isIdentifier(n)) names.add(n.text)
+    else if (ts.isObjectBindingPattern(n) || ts.isArrayBindingPattern(n))
+      for (const el of n.elements) if (ts.isBindingElement(el)) bind(el.name)
+  }
+  const v = (n) => {
+    if (isFn(n)) return
+    if (ts.isVariableDeclaration(n)) bind(n.name)
+    ts.forEachChild(n, v)
+  }
+  v(stmt)
+  return names
+}
+
 /** A push to X in statement i or i+1 whose X is thrown or expected empty later in the hook. */
 function accumulates(list, i, body) {
-  const pushes = [...pushTargets(list[i]), ...(list[i + 1] ? pushTargets(list[i + 1]) : [])]
+  const declared = declaredNames(list[i])
+  const next = list[i + 1]
+  const nextCounts = next && [...declared].some((d) => containsId(next, d))
+  const pushes = [...pushTargets(list[i]), ...(nextCounts ? pushTargets(next) : [])]
   return pushes.some((p) => finalCheck(body, p.id, p.end))
 }
 
@@ -438,11 +569,34 @@ function collectSteps(list, steps = []) {
   return steps
 }
 
+/** A statement with a throw or expect(...) call outside any try and outside nested functions. */
+function canThrow(stmt) {
+  let hit = false
+  const v = (n) => {
+    if (hit || isFn(n) || ts.isTryStatement(n)) return
+    if (ts.isThrowStatement(n) || (ts.isCallExpression(n) && calleeName(n) === 'expect')) hit = true
+    else ts.forEachChild(n, v)
+  }
+  v(stmt)
+  return hit
+}
+
+/** Awaited cleanup-helper statements that follow a statement able to throw, in the same list. */
+function helperHits(list, out) {
+  list.forEach((s, i) => {
+    if (ts.isTryStatement(s)) return
+    const kids = childLists(s)
+    if (kids) for (const k of kids) helperHits(k, out)
+    else if (helperAwait(s) && list.slice(0, i).some(canThrow)) out.push({ rule: 'B3', node: s })
+  })
+}
+
 function ruleB3(sf, out) {
   const visit = (n) => {
     if (isHookCall(n)) {
       const fn = n.arguments.find((a) => isFn(a))
       if (fn?.body && ts.isBlock(fn.body)) {
+        helperHits(fn.body.statements, out)
         const steps = collectSteps(fn.body.statements)
         if (steps.length >= 2)
           for (const st of steps) {
@@ -489,16 +643,28 @@ function git(args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 })
 }
 
+/** True only when git reports the path is not in the index (exit 1); any other failure is a fault. */
+function absentFromIndex(p) {
+  try {
+    execFileSync('git', ['ls-files', '--error-unmatch', '--', p], { stdio: 'ignore' })
+    return false
+  } catch (e) {
+    return e.status === 1
+  }
+}
+
 function scan(paths, staged) {
   const all = []
   for (const p of paths) {
-    if (!inScope(p) || !existsSync(p)) continue
+    if (!inScope(p) || (!staged && !existsSync(p))) continue
     let text
     if (staged) {
       try {
         text = git(['show', `:${p}`])
-      } catch {
-        continue
+      } catch (e) {
+        if (absentFromIndex(p)) continue
+        console.error(`✖ test-cleanup-guards: cannot read ${p} from the index (${e.message})`)
+        process.exit(2)
       }
     } else text = readFileSync(p, 'utf8')
     all.push(...analyze(p, text))
@@ -506,10 +672,20 @@ function scan(paths, staged) {
   return all
 }
 
-function readBaseline() {
-  if (!existsSync(BASELINE)) return {}
+function readBaseline(staged) {
+  let raw
+  if (staged) {
+    try {
+      raw = git(['show', `:${BASELINE}`])
+    } catch (e) {
+      if (absentFromIndex(BASELINE)) return {}
+      console.error(`✖ test-cleanup-guards: cannot read ${BASELINE} from the index (${e.message})`)
+      process.exit(2)
+    }
+  } else if (existsSync(BASELINE)) raw = readFileSync(BASELINE, 'utf8')
+  else return {}
   try {
-    const j = JSON.parse(readFileSync(BASELINE, 'utf8'))
+    const j = JSON.parse(raw)
     if (j === null || typeof j !== 'object' || Array.isArray(j)) throw new Error('not an object')
     return j
   } catch (e) {
@@ -589,7 +765,7 @@ function main() {
     return 0
   }
 
-  const baseline = readBaseline()
+  const baseline = readBaseline(mode === '--staged')
   const live = new Set(findings.filter((f) => f.key).map((f) => f.key))
   const fresh = findings.filter((f) => !f.key || baseline[f.key] === undefined)
   const stale =

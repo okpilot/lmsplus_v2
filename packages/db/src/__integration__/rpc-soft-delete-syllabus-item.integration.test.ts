@@ -197,11 +197,13 @@ describe('RPC: soft_delete_syllabus_item', () => {
     } catch (e) {
       errors.push(`quiz_sessions: ${e instanceof Error ? e.message : String(e)}`)
     }
-    try {
-      const { error } = await admin.from('exam_configs').delete().eq('organization_id', orgId)
-      if (error) throw new Error(error.message)
-    } catch (e) {
-      errors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
+    if (errors.length === 0) {
+      try {
+        const { error } = await admin.from('exam_configs').delete().eq('organization_id', orgId)
+        if (error) throw new Error(error.message)
+      } catch (e) {
+        errors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
+      }
     }
     try {
       const { error } = await admin.from('questions').delete().eq('organization_id', orgId)
@@ -209,11 +211,13 @@ describe('RPC: soft_delete_syllabus_item', () => {
     } catch (e) {
       errors.push(`questions: ${e instanceof Error ? e.message : String(e)}`)
     }
-    try {
-      const { error } = await admin.from('question_banks').delete().eq('organization_id', orgId)
-      if (error) throw new Error(error.message)
-    } catch (e) {
-      errors.push(`question_banks: ${e instanceof Error ? e.message : String(e)}`)
+    if (errors.length === 0) {
+      try {
+        const { error } = await admin.from('question_banks').delete().eq('organization_id', orgId)
+        if (error) throw new Error(error.message)
+      } catch (e) {
+        errors.push(`question_banks: ${e instanceof Error ? e.message : String(e)}`)
+      }
     }
     await cleanupTestData({ admin, orgId, userIds })
     const now = new Date().toISOString()
