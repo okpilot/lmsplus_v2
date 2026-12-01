@@ -1,7 +1,7 @@
 /**
- * Red Team Spec: end_finished_attempt_misconduct callers and post-void student tampering (Vectors PO, PP, #1778)
+ * Red Team Spec: end_finished_attempt_misconduct callers and post-void student tampering (Vectors PW, PP, #1778)
  *
- * PO: the sitting's own invigilator (instructor) and the owning student → `not_admin`; a cross-org
+ * PW: the sitting's own invigilator (instructor) and the owning student → `not_admin`; a cross-org
  * admin → `sitting_not_found`; the invigilator's sibling `end_internal_attempt` on the finished
  * attempt → `attempt_not_running`. Every refusal leaves the row and audit untouched. CONTROL: the
  * same-org admin voids it (score removed, end_reason misconduct, one audit row with was_finished, no text).
@@ -70,7 +70,7 @@ async function endedAudits(admin: Admin, sessionId: string) {
   return data ?? []
 }
 
-test.describe('Red Team: end_finished_attempt_misconduct (PO, PP)', () => {
+test.describe('Red Team: end_finished_attempt_misconduct (PW, PP)', () => {
   test.setTimeout(180_000)
 
   let admin: Admin
@@ -169,7 +169,7 @@ test.describe('Red Team: end_finished_attempt_misconduct (PO, PP)', () => {
     if (errors.length > 0) throw new Error(`cleanup: ${errors.join('; ')}`)
   })
 
-  test('PO: invigilator, owner and cross-org admin cannot void a finished attempt', async () => {
+  test('PW: invigilator, owner and cross-org admin cannot void a finished attempt', async () => {
     const { sessionId } = await finishedAttempt()
     const before = await sessionRow(admin, sessionId)
     expect(before).toMatchObject({

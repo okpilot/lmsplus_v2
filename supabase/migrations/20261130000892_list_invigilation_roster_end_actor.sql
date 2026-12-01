@@ -52,7 +52,7 @@ BEGIN
               WHEN lc.consumed_at IS NOT NULL THEN
                 CASE WHEN q.id IS NULL THEN 'discarded'
                      WHEN q.voided_at IS NOT NULL THEN 'voided_attempt'
-                     WHEN q.ended_at IS NULL AND (q.time_limit_seconds IS NULL OR now() <= q.started_at + (q.time_limit_seconds + 30) * interval '1 second') THEN 'running'
+                     WHEN q.ended_at IS NULL AND (q.time_limit_seconds IS NULL OR now() <= private.session_deadline(q.started_at, q.time_limit_seconds, q.extra_seconds)) THEN 'running'
                      ELSE 'finished' END
               WHEN v_status = 'closed' THEN 'absent'
               WHEN lc.id IS NULL THEN 'no_code'

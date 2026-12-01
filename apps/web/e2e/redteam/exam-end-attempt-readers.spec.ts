@@ -75,16 +75,21 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
   }
 
   /** Candidate + entry + consumed code + running session for `studentId` in sitting `sid`. */
-  async function attempt(sid: string, studentId: string, ended: boolean) {
-    const subjectId = await insertMarkedSubject(admin)
-    track.subjectIds.push(subjectId)
+  async function attempt(
+    sid: string,
+    studentId: string,
+    ended: boolean,
+    o: { subjectId?: string; startedAgoMs?: number } = {},
+  ) {
+    const subjectId = o.subjectId ?? (await insertMarkedSubject(admin))
+    if (!o.subjectId) track.subjectIds.push(subjectId)
     const cand = await admin
       .from('exam_sitting_candidates')
       .insert({ organization_id: orgId, sitting_id: sid, user_id: studentId })
     if (cand.error && cand.error.code !== '23505')
       throw new Error(`candidate: ${cand.error.message}`)
     const eid = await insertEntry(admin, { orgId, sittingId: sid, userId: studentId, subjectId })
-    const startedAt = new Date(Date.now() - 60_000).toISOString()
+    const startedAt = new Date(Date.now() - (o.startedAgoMs ?? 60_000)).toISOString()
     const s = await admin
       .from('quiz_sessions')
       .insert({
@@ -141,12 +146,31 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
     const errors: string[] = []
     const sess = sessionIds.splice(0)
     try {
-      const { error } = await admin
+      const { data, error } = await admin
         .from('quiz_sessions')
         .update({ deleted_at: new Date().toISOString() })
         .in('id', sess)
         .is('deleted_at', null)
+        .select('id')
       if (error) errors.push(`sessions: ${error.message}`)
+      else {
+        if ((data?.length ?? 0) > 0)
+          console.log(`[exam-end-attempt-readers] soft-deleted ${data?.length} sessions`)
+        if ((data?.length ?? 0) < sess.length) {
+          const done = new Set((data ?? []).map((r) => r.id as string))
+          const rest = await admin
+            .from('quiz_sessions')
+            .select('id')
+            .in(
+              'id',
+              sess.filter((id) => !done.has(id)),
+            )
+            .is('deleted_at', null)
+          if (rest.error) errors.push(`sessions recheck: ${rest.error.message}`)
+          else if ((rest.data?.length ?? 0) > 0)
+            errors.push(`sessions not soft-deleted: ${rest.data?.map((r) => r.id).join(',')}`)
+        }
+      }
     } catch (e) {
       errors.push(`sessions: ${e instanceof Error ? e.message : String(e)}`)
     }
@@ -160,10 +184,13 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
 
   test('PJ: exam history returns end_reason for own sessions only, no text, no score', async () => {
     const sid = await sitting()
+    const sid2 = await sitting()
     expect((await call(egmontAdmin, 'start_exam_sitting', { p_sitting_id: sid })).err).toBeNull()
-    const ended = await attempt(sid, stuA, false)
-    const live = await attempt(sid, stuA, true)
-    const peer = await attempt(sid, stuB, false)
+    const subjectId = await insertMarkedSubject(admin)
+    track.subjectIds.push(subjectId)
+    const ended = await attempt(sid, stuA, false, { subjectId, startedAgoMs: 120_000 })
+    const live = await attempt(sid2, stuA, true, { subjectId, startedAgoMs: 60_000 })
+    const peer = await attempt(sid, stuB, false, { subjectId, startedAgoMs: 30_000 })
     expect(
       (
         await call(ins, 'end_internal_attempt', {
@@ -193,10 +220,13 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
       end_reason: 'misconduct',
       score_percentage: null,
       passed: null,
+      total_questions: 0,
+      answered_count: 0,
+      attempt_number: 1,
     })
     expect(endedRow?.voided_at).not.toBeNull()
     expect(endedRow?.attempt_number).toBe(1) // misconduct stays counted
-    expect(liveRow?.attempt_number).toBe(1)
+    expect(liveRow?.attempt_number).toBe(2)
     expect(endedRow).not.toHaveProperty('end_reason_text')
     expect(JSON.stringify(rows)).not.toContain(MARKER)
     // CONTROL: the column varies per row — the owner's finished, unvoided session carries null.
@@ -256,7 +286,11 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
     expect(own.err).toBeNull()
     const entries = (own.data as { entries: Record<string, unknown>[] }[]).flatMap((r) => r.entries)
     const endedEntry = entries.find((e) => e.entry_id === ended.entryId)
-    expect(endedEntry).toMatchObject({ status: 'voided_attempt', end_reason: 'misconduct' })
+    expect(endedEntry).toMatchObject({
+      status: 'voided_attempt',
+      end_reason: 'misconduct',
+      attempt_number: 1,
+    })
     expect(endedEntry).not.toHaveProperty('end_reason_text')
     expect(entries.find((e) => e.entry_id === done.entryId)).toMatchObject({
       status: 'finished',
@@ -276,6 +310,8 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
     ).toMatchObject({
       status: 'voided_attempt',
       end_reason: 'misconduct',
+      total_questions: 0,
+      answered_count: 0,
       end_reason_text: `${MARKER} notes`,
     })
 

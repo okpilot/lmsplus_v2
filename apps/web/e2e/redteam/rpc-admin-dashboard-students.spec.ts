@@ -16,6 +16,7 @@
 import { expect, test } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { getAdminClient } from '../helpers/supabase'
+import { fetchFullRoster } from './helpers/fetch-roster'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import {
   ATTACKER_EMAIL,
@@ -29,8 +30,6 @@ import {
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ''
-
-type RosterRow = { id: string; full_name: string; total_count: number }
 
 const RPC = 'get_admin_dashboard_students'
 const args = { p_limit: 100, p_offset: 0 }
@@ -92,9 +91,7 @@ test.describe('Red Team: get_admin_dashboard_students RPC', () => {
   })
 
   test('BZ1: a cross-org admin never sees the egmont org students', async () => {
-    const { data, error } = await crossOrgAdminClient.rpc(RPC, args)
-    expect(error).toBeNull()
-    const rows = (data ?? []) as RosterRow[]
+    const rows = await fetchFullRoster(crossOrgAdminClient)
     // Non-vacuous: the cross-org admin sees their own org's students...
     expect(rows.length).toBeGreaterThan(0)
     // ...but never an egmont student (org is derived from auth.uid()).
@@ -102,9 +99,7 @@ test.describe('Red Team: get_admin_dashboard_students RPC', () => {
   })
 
   test('positive: the egmont admin sees their own org roster including the victim', async () => {
-    const { data, error } = await adminClient.rpc(RPC, args)
-    expect(error).toBeNull()
-    const rows = (data ?? []) as RosterRow[]
+    const rows = await fetchFullRoster(adminClient)
     expect(rows.map((r) => r.id)).toContain(victimUserId)
   })
 })

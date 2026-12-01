@@ -1,7 +1,7 @@
 /**
  * Red Team Spec: end_finished_attempt_misconduct concurrency and soft-deleted admin (Vectors PQ, PR, #1778)
  *
- * PQ: four concurrent calls by two same-org admin clients on one finished attempt → exactly one
+ * PQ: four concurrent calls over two sessions of one same-org admin on one finished attempt → exactly one
  * succeeds, the rest raise `attempt_voided`; one audit row; the stored text is the winner's.
  * CONTROL: the winning call is the guarded effect (void + audit) occurring once.
  *
@@ -166,12 +166,15 @@ test.describe('Red Team: end_finished_attempt_misconduct race and soft-deleted a
     const errors: string[] = []
     const sess = sessionIds.splice(0)
     try {
-      const { error } = await admin
+      const { data, error } = await admin
         .from('quiz_sessions')
         .update({ deleted_at: new Date().toISOString() })
         .in('id', sess)
         .is('deleted_at', null)
+        .select('id')
       if (error) errors.push(`sessions: ${error.message}`)
+      else if ((data?.length ?? 0) !== sess.length)
+        errors.push(`sessions soft-deleted ${data?.length ?? 0} of ${sess.length}`)
     } catch (e) {
       errors.push(`sessions: ${e instanceof Error ? e.message : String(e)}`)
     }

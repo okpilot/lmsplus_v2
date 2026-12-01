@@ -2,7 +2,7 @@
 -- p_show all | needs_code (an entry without a live code) | not_emailed (a live code with emailed_at NULL) | has_attempts; applied before paging.
 -- code is returned only for an unvoided code that is consumed or unexpired (admin-only, org-scoped, same exposure as the admin codes tab).
 -- Tokens: sitting_not_found, invalid_input.
--- list_exam_sitting_roster: status voided_attempt also when the session is voided (invigilator end); entries carry end_reason (no text) and end_actor.
+-- list_exam_sitting_roster: status voided_attempt also when the session is voided (ended attempt); entries carry end_reason (no text) and end_actor.
 CREATE OR REPLACE FUNCTION public.list_exam_sitting_roster(
   p_sitting_id uuid, p_q text DEFAULT NULL, p_limit int DEFAULT 50, p_offset int DEFAULT 0, p_show text DEFAULT 'all'
 )

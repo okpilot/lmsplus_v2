@@ -13,7 +13,7 @@ import { seedQuestions, seedReferenceData } from './seed'
 import { getAuthenticatedClient } from './setup'
 
 // #1778 3.16f-2: a voided attempt counts toward no question-pool, discovery, admin KPI or
-// TS reader (public.counted_student_responses). Fixture is local (builds on f-1's shape).
+// TS reader (public.counted_student_responses).
 
 const VIEW = 'counted_student_responses'
 const PASSWORD = 'test-pass-123'
@@ -27,8 +27,10 @@ type DiscoveryRow = {
 type Kpis = { avgMastery: number | string; examReadyStudents: number | string }
 type Stats = { timesSeen: number; lastAnswered: string | null }
 
+const ANCHOR_MS = Math.floor(Date.now() / 86_400_000) * 86_400_000
 const isoDay = (offset: number) =>
-  new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  new Date(ANCHOR_MS + offset * 86_400_000).toISOString().slice(0, 10)
+const todayAt = (hours: number) => new Date(ANCHOR_MS + hours * 3_600_000).toISOString()
 const noonOf = (offset: number) => `${isoDay(offset)}T12:00:00Z`
 const num = (v: number | string | undefined) => Number(v ?? 0)
 
@@ -41,6 +43,7 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
   let s2 = ''
   let sessionV = ''
   let sessionVB = ''
+  let q1 = ''
   let q2 = ''
   let q3 = ''
   let q4 = ''
@@ -90,8 +93,15 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
           correct_count: 0,
         }
       : { ended_at: now }
-    const { error } = await f.admin.from('quiz_sessions').update(patch).eq('id', id)
+    const { data, error } = await f.admin
+      .from('quiz_sessions')
+      .update(patch)
+      .eq('id', id)
+      .select('id')
     if (error) throw new Error(`endSession: ${error.message}`)
+    if (data?.length !== 1 || data[0]?.id !== id) {
+      throw new Error(`endSession: expected to update session ${id}, got ${data?.length ?? 0} rows`)
+    }
   }
 
   async function rows<T>(client: SupabaseClient, name: string, args?: Record<string, unknown>) {
@@ -120,7 +130,7 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
     if (kpiErr) throw new Error(`kpis: ${kpiErr.message}`)
 
     // Mirrors getQuestionsToday (dashboard-stats.ts) and getQuestionStats (question-stats.ts).
-    const todayStart = new Date().toISOString().slice(0, 10)
+    const todayStart = isoDay(0)
     const { count, error: cErr } = await f.student
       .from(VIEW)
       .select('*', { count: 'exact', head: true })
@@ -172,7 +182,7 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
       .single()
     if (error || !sub) throw new Error(`s1 lookup: ${error?.message}`)
     s1 = sub.subject_id as string
-    const q1 = f.mcIds[0] as string
+    q1 = f.mcIds[0] as string
     q2 = f.mcIds[1] as string
     q3 = s2q.questionIds[0] as string
     q4 = s2q.questionIds[1] as string
@@ -204,7 +214,7 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
       at: noonOf(-3),
     })
     const practice = await startPractice(f, 'quick_quiz', [q2])
-    practiceQ2At = new Date().toISOString()
+    practiceQ2At = todayAt(1)
     await insertResponse({
       student: f.studentId,
       q: q2,
@@ -228,9 +238,9 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
       q: q4,
       sessionId: sessionV,
       correct: true,
-      at: new Date().toISOString(),
+      at: todayAt(2),
     })
-    voidedQ2At = new Date(Date.now() + 1000).toISOString()
+    voidedQ2At = todayAt(3)
     await insertResponse({
       student: f.studentId,
       q: q2,
@@ -251,11 +261,19 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
     await endSession(sessionV, false)
 
     // Keep the S1 pool to the five MC questions so B can reach 100% S1 mastery.
-    const { error: sdErr } = await f.admin
+    const typedIds = [f.shortId, f.dialogId, f.orderingId, f.diagramId]
+    const { data: sdRows, error: sdErr } = await f.admin
       .from('questions')
       .update({ deleted_at: new Date().toISOString() })
-      .in('id', [f.shortId, f.dialogId, f.orderingId, f.diagramId])
+      .in('id', typedIds)
+      .select('id')
     if (sdErr) throw new Error(`soft-delete typed questions: ${sdErr.message}`)
+    const sdIds = (sdRows ?? []).map((row) => row.id as string).sort()
+    if (JSON.stringify(sdIds) !== JSON.stringify([...typedIds].sort())) {
+      throw new Error(
+        `soft-delete typed questions: expected ${typedIds.length} rows, got ${sdIds.length}`,
+      )
+    }
 
     // Student B: every S1 question correct in a counted session; S2 mastery from voided VB only.
     const { data: s1qs, error: qErr } = await f.admin
@@ -306,6 +324,12 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
     }
     await endSession(sessionVB, false)
 
+    // Incorrect FSRS card on a counted S1 question so n_incorrect is nonzero before the void.
+    const { error: fsrsErr } = await f.admin
+      .from('fsrs_cards')
+      .insert({ student_id: f.studentId, question_id: q1, last_was_correct: false })
+    if (fsrsErr) throw new Error(`fsrs card insert: ${fsrsErr.message}`)
+
     snap.before = await snapshot()
     await endSession(sessionV, true)
     await endSession(sessionVB, true)
@@ -313,16 +337,37 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
   })
 
   afterAll(async () => {
-    const errors: (string | undefined)[] = []
+    const errors: string[] = []
+    const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
     if (f && orgAdminId) {
-      const { error: uErr } = await f.admin.from('users').delete().eq('id', orgAdminId)
-      const { error: aErr } = await f.admin.auth.admin.deleteUser(orgAdminId)
-      errors.push(uErr?.message, aErr?.message)
+      try {
+        const { error } = await f.admin.from('users').delete().eq('id', orgAdminId)
+        if (error) errors.push(`org admin row: ${error.message}`)
+      } catch (e) {
+        errors.push(msg(e))
+      }
+      try {
+        const { error } = await f.admin.auth.admin.deleteUser(orgAdminId)
+        if (error) errors.push(`org admin auth: ${error.message}`)
+      } catch (e) {
+        errors.push(msg(e))
+      }
     }
-    await f?.teardown()
-    if (refs2) await cleanupReferenceData({ admin: f.admin, refs: [refs2] })
-    const failed = errors.filter(Boolean)
-    if (failed.length) throw new Error(`org admin cleanup: ${failed.join('; ')}`)
+    let tornDown = true
+    try {
+      await f?.teardown()
+    } catch (e) {
+      tornDown = false
+      errors.push(msg(e))
+    }
+    if (refs2 && tornDown) {
+      try {
+        await cleanupReferenceData({ admin: f.admin, refs: [refs2] })
+      } catch (e) {
+        errors.push(msg(e))
+      }
+    }
+    if (errors.length > 0) throw new Error(`afterAll: ${errors.join('; ')}`)
   })
 
   describe('AC1: get_discovery_counts', () => {
@@ -334,6 +379,9 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
     })
 
     it('leaves n_incorrect unchanged by the void', () => {
+      expect(
+        num(snap.before.discovery.find((r) => r.subject_id === s1)?.n_incorrect),
+      ).toBeGreaterThan(0)
       const incorrect = (s: DiscoveryRow[]) =>
         s.map((r) => `${r.subject_id}:${num(r.n_incorrect)}`).sort()
       expect(incorrect(snap.after.discovery)).toEqual(incorrect(snap.before.discovery))
