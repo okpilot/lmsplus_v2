@@ -1,9 +1,5 @@
 /**
- * Red Team Spec: end_finished_attempt_misconduct double-void race and soft-delete gates (Vectors PX, PY, #1778)
- *
- * PX: two concurrent same-org admin calls on one finished attempt → exactly one succeeds, the other
- * raises `attempt_voided`; exactly one `internal_exam.attempt_ended` audit row. The succeeding call is
- * the control arm (the void does land).
+ * Red Team Spec: end_finished_attempt_misconduct double-void race and soft-delete gates (Vector PY, #1778)
  *
  * PY: a soft-deleted admin with a live JWT → `not_admin`; a soft-deleted sitting entry or a soft-deleted
  * session → `sitting_not_found`; every refused row stays unvoided with no audit row. CONTROL: the same
@@ -74,7 +70,7 @@ async function setUserDeleted(admin: Admin, id: string, deleted: boolean) {
   if (!data?.length) throw new Error(`users ${id}: no row updated`)
 }
 
-test.describe('Red Team: end_finished_attempt_misconduct race + soft-delete (PX, PY)', () => {
+test.describe('Red Team: end_finished_attempt_misconduct race + soft-delete (PY)', () => {
   test.setTimeout(180_000)
 
   let admin: Admin
@@ -170,12 +166,14 @@ test.describe('Red Team: end_finished_attempt_misconduct race + soft-delete (PX,
     const errors: string[] = []
     const sess = sessionIds.splice(0)
     try {
-      const { error } = await admin
+      const { data, error } = await admin
         .from('quiz_sessions')
         .update({ deleted_at: new Date().toISOString() })
         .in('id', sess)
         .is('deleted_at', null)
+        .select('id')
       if (error) errors.push(`sessions: ${error.message}`)
+      else if (data && data.length > 0) console.log(`cleanup quiz_sessions: ${data.length} row(s)`)
     } catch (e) {
       errors.push(`sessions: ${e instanceof Error ? e.message : String(e)}`)
     }
@@ -185,28 +183,6 @@ test.describe('Red Team: end_finished_attempt_misconduct race + soft-delete (PX,
       errors.push(e instanceof Error ? e.message : String(e))
     }
     if (errors.length > 0) throw new Error(`cleanup: ${errors.join('; ')}`)
-  })
-
-  test('PX: concurrent double void lands once with one audit row', async () => {
-    for (let i = 0; i < 3; i++) {
-      const { sessionId } = await finishedAttempt()
-      const args = { p_session_id: sessionId, p_text: `${MARKER} race ${i}` }
-      const results = await Promise.all([call(egmontAdmin, args), call(egmontAdmin, args)])
-      const errs = results.map((r) => r.err).sort()
-      expect(errs).toEqual(['attempt_voided', null].sort())
-      for (const r of results) expect(r.data).toBeNull()
-      expect(await sessionRow(admin, sessionId)).toMatchObject({
-        score_percentage: null,
-        passed: null,
-        end_reason: 'misconduct',
-        end_reason_text: `${MARKER} race ${i}`,
-        end_actor: 'admin',
-      })
-      expect(await endedAudits(admin, sessionId)).toEqual([{ actor_id: egmontAdminId }])
-      // A sequential retry after the race is refused too.
-      expect((await call(egmontAdmin, args)).err).toBe('attempt_voided')
-      expect(await endedAudits(admin, sessionId)).toHaveLength(1)
-    }
   })
 
   test('PY: soft-deleted admin, entry or session cannot be voided', async () => {

@@ -43,6 +43,7 @@ BEGIN
    WHERE student_id = v_a.student_id AND question_id = ANY(COALESCE(v_qs, '{}'))
    ORDER BY question_id
    FOR UPDATE;
+  -- §15 carve-out: no deleted_at filter on quiz_sessions s — reached via the immutable write-once student_responses.session_id (docs/database.md §3).
   UPDATE public.fsrs_cards fc
      SET last_was_correct = (SELECT r.is_correct FROM public.counted_student_responses r
                               WHERE r.student_id = fc.student_id AND r.question_id = fc.question_id

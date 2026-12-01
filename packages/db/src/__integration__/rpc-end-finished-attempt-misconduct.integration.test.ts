@@ -450,7 +450,7 @@ describe(`RPC: ${FN}`, () => {
     expect(inv, 'inv roster entry').toBeDefined()
     expect(inv?.status).toBe('voided_attempt')
     expect(inv?.end_reason).toBe('misconduct')
-    expect(inv?.score_percentage ?? null).toBeNull()
+    expect(inv, 'inv roster entry').toHaveProperty('score', null)
     const adm = rows(
       await (clients.a1 as Client).rpc('list_exam_sitting_roster', { p_sitting_id: w.sitting }),
       'admin roster',
@@ -458,7 +458,8 @@ describe(`RPC: ${FN}`, () => {
     expect(JSON.stringify(adm)).toContain('voided_attempt')
     expect(JSON.stringify(adm)).toContain('misconduct')
     const hist = rows(await w.client.rpc('list_my_internal_exam_history'), 'history')
-    const h = hist.find((r) => JSON.stringify(r).includes(w.session)) ?? hist[0]
+    const h = hist.find((r) => r.id === w.session)
+    expect(h, 'history row for the session').toBeDefined()
     expect(h?.end_reason).toBe('misconduct')
     expect(h?.score_percentage ?? null).toBeNull()
     expect(h?.passed ?? null).toBeNull()
@@ -696,8 +697,11 @@ describe(`RPC: ${FN}`, () => {
     const d = r.data
     const score =
       d && typeof d === 'object' && 'score_percentage' in d ? d.score_percentage : undefined
-    expect(score).not.toBeNull()
-    expect(score).toBeDefined()
+    expect(
+      typeof score === 'number' ||
+        (typeof score === 'string' && score.trim() !== '' && Number.isFinite(Number(score))),
+      'replay score is numeric',
+    ).toBe(true)
     expect(Number(score)).toBe(0)
     expect(await auditCount(w.session)).toBe(total)
     expect(await rowsOf('quiz_session_answers', 'session_id', w.session)).toEqual(qsa)
