@@ -719,7 +719,7 @@ test.describe('Admin Student Management — Create', () => {
   // tests that create students...
 })
 ```
-Dependent cleanup steps (FK order, or a value from an earlier step) run only when `errors.length === 0`; best-effort steps log and continue.
+Dependent cleanup steps (FK order, or a value from an earlier step) run only when no earlier step failed; best-effort steps log and continue.
 ### Paginated Fetch Needs a Caller-Level Page-Error Test
 Any caller of `fetchAllRows` (or a `.range()` pagination helper) needs a co-located test asserting a **page-fetch error after a successful count** propagates: mock the count to succeed non-zero and the first page to return `{ data: null, error }` (real helper), or mock `fetchAllRows` to return `{ data: [], error }` (mocked dependency). Assert the caller surfaces the error. A null payload with no error is equally an error — `fetchAllRows` rejects it as a count/page disagreement rather than passing it as an empty page. Guards against a silently-truncated result that looks complete (e.g. a GDPR export missing rows with no signal).
 ### Isolation/Negative Assertions Must Be Non-Vacuous

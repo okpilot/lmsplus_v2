@@ -864,7 +864,7 @@ reviews:
           silently as an empty page. Guards against a silently-truncated result that looks
           complete (e.g. an incomplete GDPR export).
         - Cast-guard in tests: a `.select()` result cast via `as unknown as T` needs a runtime guard
-          first (code-style.md §5). RPC-data casts are enforced by check-test-cleanup-guards.mjs.
+          first (code-style.md §5). RPC-data casts in integration/e2e test code are enforced by check-test-cleanup-guards.mjs.
         - COALESCE/fallback-coincidence vacuity: when a test asserts a value producible by BOTH the correct-guard path AND a fallback/COALESCE default, seed a fixture whose real value differs from the fallback, or document the partial-vacuity limitation inline (code-style.md §7).
         - A test must fail if its mechanism is removed (code-style.md §7, the general form of the
           COALESCE rule above). Ask of every assertion: if the code this test exists to protect were

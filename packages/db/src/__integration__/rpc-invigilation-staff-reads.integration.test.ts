@@ -202,11 +202,11 @@ describe('RPC: invigilation staff reads', () => {
   const extraRefs: Awaited<ReturnType<typeof seedReferenceData>>[] = []
 
   afterEach(async () => {
+    const errors: string[] = []
     const wipe = psql(
       `DELETE FROM public.internal_exam_codes WHERE organization_id IN ('${orgA}','${orgB}') AND sitting_entry_id IS NOT NULL; DELETE FROM public.exam_sitting_entries WHERE organization_id IN ('${orgA}','${orgB}'); DELETE FROM public.exam_sitting_candidates WHERE organization_id IN ('${orgA}','${orgB}'); DELETE FROM public.exam_sittings WHERE organization_id IN ('${orgA}','${orgB}');`,
     )
-    expect(wipe.err).toBe('')
-    const errors: string[] = []
+    if (wipe.err !== '') errors.push(`wipe: ${wipe.err}`)
     for (const t of ['s1', 's2', 's3', 's4'] as const) {
       try {
         const { error } = await admin

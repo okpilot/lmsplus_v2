@@ -8,8 +8,11 @@
 //                         named cleanup|teardown. Baselined (grandfathered rows).
 //   B2 rpc-cast           `x as T` where x is `data` taken from an awaited `.rpc(...)` call (or a
 //                         property/element read of it, or `<rpc chain>.data`) with no earlier
-//                         `expect(<id>)`, `Array.isArray(<id>)` or `typeof <id>` in the same
-//                         function (lexical, a floor). `as const`, `as never` and a terminal
+//                         guard on <id> in the same function (lexical, a floor):
+//                         expect(id).not.toBeNull()/.toBeTruthy(), Array.isArray(id), typeof id ===
+//                         or !== a primitive (string|number|boolean|bigint|symbol), id !== null /
+//                         != null, or if (id === null | == null | !id | typeof id !== prim) throw;
+//                         || of these counts. `as const`, `as never` and a terminal
 //                         `as unknown` are ignored.
 //                         Zero baseline.
 //   B3 cleanup-isolation  an afterAll/afterEach body with 2+ steps (try statements or statements
