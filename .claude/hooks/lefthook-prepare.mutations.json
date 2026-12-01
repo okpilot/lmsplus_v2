@@ -1,0 +1,14 @@
+{
+  "_": "Grades that the package.json prepare script exits non-zero when lefthook install fails.",
+  "target": "package.json",
+  "suites": [".claude/hooks/lefthook-install.test.mjs"],
+  "mutations": [
+    {
+      "id": "lefthook-prepare-failure-swallowed",
+      "find": "--reset-hooks-path\\\" >&2; exit 1; }",
+      "replace": "--reset-hooks-path\\\" >&2; exit 0; }",
+      "expectRed": ["prepare exits non-zero when lefthook install fails"],
+      "note": "A failed lefthook install exits 0, so prepare succeeds with no hooks installed."
+    }
+  ]
+}
