@@ -10,7 +10,7 @@ const COPY = {
   technical: {
     tone: 'caution',
     title: 'Voided',
-    body: 'Voided for a technical or medical reason. Ask your invigilator or administrator about a new code.',
+    body: 'Voided for a technical or medical reason. It does not count as an attempt. You can sit this exam in a later sitting.',
   },
 } as const
 

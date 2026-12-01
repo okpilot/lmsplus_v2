@@ -51,7 +51,7 @@ describe('EndReasonNotice technical (AC 10)', () => {
     expect(screen.getByText('Voided')).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Voided for a technical or medical reason. Ask your invigilator or administrator about a new code.',
+        'Voided for a technical or medical reason. It does not count as an attempt. You can sit this exam in a later sitting.',
       ),
     ).toBeInTheDocument()
     expect(screen.getByText('Reason: Power cut')).toBeInTheDocument()
