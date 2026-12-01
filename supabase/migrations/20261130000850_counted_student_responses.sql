@@ -224,3 +224,15 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_daily_activity(UUID, INT) TO authenticated;
+
+COMMENT ON FUNCTION public.get_student_mastery_stats() IS
+  'Per-(subject) and per-(subject,topic) mastery counts for the calling student. total=active questions; correct=distinct correct responses to non-deleted questions of any status (can exceed total). topic_id NULL = subject-level row. Reads counted_student_responses (student_responses minus rows of voided sessions, security_invoker view). SECURITY INVOKER; RLS scopes to caller org; explicit sr.student_id = (select auth.uid()) keeps it per-caller (student_responses has 2 permissive SELECT policies, docs/security.md §3). Replaces client-side aggregation that truncated at the 1000-row cap (#540, umbrella #668).';
+
+COMMENT ON FUNCTION public.get_daily_subjects(p_days integer) IS
+  'Distinct (day, subject_id) pairs the calling student answered in the last p_days days (1-365). Reads counted_student_responses (student_responses minus rows of voided sessions, security_invoker view). SECURITY INVOKER; explicit sr.student_id = (select auth.uid()) per docs/security.md §3 (student_responses has 2 permissive SELECT policies). Active-user gate raises ''user not found or inactive''. The questions JOIN is org + non-deleted via RLS, so a soft-deleted question drops out.';
+
+COMMENT ON FUNCTION public.get_student_last_practiced() IS
+  'Most recent response timestamp per subject for the calling student, over counted responses (voided attempts excluded; any correctness). Reads counted_student_responses (student_responses minus rows of voided sessions, security_invoker view). The questions JOIN is org + non-deleted via RLS (tenant_isolation), reproducing the legacy questionSubjectMap. SECURITY INVOKER; explicit sr.student_id = (select auth.uid()) per docs/security.md §3 (student_responses has 2 permissive SELECT policies). Replaces client-side applyLastPracticed over a .limit(5000) read that truncated at the PostgREST 1000-row cap (#668).';
+
+COMMENT ON FUNCTION public.get_student_streak() IS
+  'Current and best daily-practice streak (in days) for the calling student, all-time, computed in Postgres via gaps-and-islands over DISTINCT UTC response dates. current_streak = length of the run ending today or yesterday (UTC), else 0; best_streak = longest consecutive run. Reads counted_student_responses (student_responses minus rows of voided sessions, security_invoker view). SECURITY INVOKER; explicit sr.student_id = (select auth.uid()) per docs/security.md §3 (student_responses has 2 permissive SELECT policies). Replaces client-side computeStreaks over a .limit(10000) read that truncated at the PostgREST 1000-row cap (#668).';
