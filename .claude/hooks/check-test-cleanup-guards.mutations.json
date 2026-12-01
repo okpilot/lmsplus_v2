@@ -24,9 +24,11 @@
         "B2 message names the fix",
         "B3 blocks only the bare step when one of two is wrapped",
         "B3 blocks two bare awaited deletes in one afterEach",
+        "B3: try with no error read is not isolated",
         "a B1 finding absent from the baseline fails --all",
         "a second identical B1 line is a new finding, keyed by occurrence index",
-        "a stale baseline row fails --all"
+        "a stale baseline row fails --all",
+        "staged mode reads the index, not the working copy"
       ],
       "note": "Blocking exit forced to 0."
     },
@@ -45,13 +47,28 @@
         "B2 passes as const and as never casts",
         "B3 passes a hook with a single cleanup step",
         "B3 passes steps each followed by an error push",
-        "B3 passes steps each in their own try/catch pushing to errors",
+        "B3 passes steps each in their own try/catch reading and pushing error",
+        "B3: try that reads { error } and checks it is isolated",
         "a baseline row survives a change of line number",
         "a baselined B1 finding passes --all and --staged",
         "staged mode skips the stale-row check",
         "the live tree passes --all with the committed baseline"
       ],
       "note": "Every run exits 1."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-try-always-isolated",
+      "find": "if (tryUnchecked(s)) out.push({ rule: 'B3', node: s })",
+      "replace": "if (false) out.push({ rule: 'B3', node: s })",
+      "expectRed": ["B3: try with no error read is not isolated"],
+      "note": "A try-wrapped DML step is never flagged."
+    },
+    {
+      "id": "check-test-cleanup-guards-staged-reads-working-copy",
+      "find": "text = git(['show', `:${p}`])",
+      "replace": "text = readFileSync(p, 'utf8')",
+      "expectRed": ["staged mode reads the index, not the working copy"],
+      "note": "Staged mode reads the working copy, not the index."
     }
   ]
 }

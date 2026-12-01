@@ -164,7 +164,7 @@ describe('RPC: soft_delete_syllabus_item', () => {
     // Test teardown only: hard-delete fixtures (service role) in FK order.
     const errors: string[] = []
     try {
-      await admin
+      const { error } = await admin
         .from('exam_config_distributions')
         .delete()
         .in(
@@ -173,31 +173,40 @@ describe('RPC: soft_delete_syllabus_item', () => {
             (await admin.from('exam_configs').select('id').eq('organization_id', orgId)).data ?? []
           ).map((r) => r.id as string),
         )
+      if (error) throw new Error(error.message)
     } catch (e) {
       errors.push(`exam_config_distributions: ${e instanceof Error ? e.message : String(e)}`)
     }
     try {
-      await admin.from('internal_exam_codes').delete().eq('organization_id', orgId)
+      const { error } = await admin
+        .from('internal_exam_codes')
+        .delete()
+        .eq('organization_id', orgId)
+      if (error) throw new Error(error.message)
     } catch (e) {
       errors.push(`internal_exam_codes: ${e instanceof Error ? e.message : String(e)}`)
     }
     try {
-      await admin.from('quiz_sessions').delete().eq('organization_id', orgId)
+      const { error } = await admin.from('quiz_sessions').delete().eq('organization_id', orgId)
+      if (error) throw new Error(error.message)
     } catch (e) {
       errors.push(`quiz_sessions: ${e instanceof Error ? e.message : String(e)}`)
     }
     try {
-      await admin.from('exam_configs').delete().eq('organization_id', orgId)
+      const { error } = await admin.from('exam_configs').delete().eq('organization_id', orgId)
+      if (error) throw new Error(error.message)
     } catch (e) {
       errors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
     }
     try {
-      await admin.from('questions').delete().eq('organization_id', orgId)
+      const { error } = await admin.from('questions').delete().eq('organization_id', orgId)
+      if (error) throw new Error(error.message)
     } catch (e) {
       errors.push(`questions: ${e instanceof Error ? e.message : String(e)}`)
     }
     try {
-      await admin.from('question_banks').delete().eq('organization_id', orgId)
+      const { error } = await admin.from('question_banks').delete().eq('organization_id', orgId)
+      if (error) throw new Error(error.message)
     } catch (e) {
       errors.push(`question_banks: ${e instanceof Error ? e.message : String(e)}`)
     }

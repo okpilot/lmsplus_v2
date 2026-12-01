@@ -70,12 +70,17 @@ describe('syllabus soft delete: privileges and readers', () => {
   afterAll(async () => {
     const errors: string[] = []
     try {
-      await admin.from('internal_exam_codes').delete().eq('organization_id', orgId)
+      const { error } = await admin
+        .from('internal_exam_codes')
+        .delete()
+        .eq('organization_id', orgId)
+      if (error) throw new Error(error.message)
     } catch (e) {
       errors.push(`internal_exam_codes: ${e instanceof Error ? e.message : String(e)}`)
     }
     try {
-      await admin.from('exam_configs').delete().eq('organization_id', orgId)
+      const { error } = await admin.from('exam_configs').delete().eq('organization_id', orgId)
+      if (error) throw new Error(error.message)
     } catch (e) {
       errors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
     }

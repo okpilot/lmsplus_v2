@@ -14,12 +14,15 @@
 //                         Zero baseline.
 //   B3 cleanup-isolation  an afterAll/afterEach body with 2+ steps (try statements or statements
 //                         awaiting .update/.delete/.insert/.upsert) where a non-try DML step has no
-//                         `.push(` in the same or the next sibling statement. Zero baseline.
+//                         `.push(` in the same or the next sibling statement, or a try block awaits
+//                         DML without reading `error` from the result and branching on it
+//                         (supabase-js returns errors, so a catch alone never fires). Zero baseline.
 //
 // Usage:  node .claude/hooks/check-test-cleanup-guards.mjs --staged <files...>   (pre-commit)
 //         node .claude/hooks/check-test-cleanup-guards.mjs --all                  (CI; tracked files)
 //         node .claude/hooks/check-test-cleanup-guards.mjs --update-baseline      (human only)
 // Exit:   0 clean | 1 finding or stale baseline row | 2 could not run
+// Known limit: an identical-text bare line can take a fixed line's B1 occurrence key.
 // Baseline `.claude/test-guard-baseline.json` holds B1 rows only, key
 // `B1:<path>@<sha16 of trimmed line>#<occurrence index>`. Enforcement never writes it; staged
 // mode skips the stale-row check.
@@ -72,7 +75,7 @@ const MSG = {
   B2: (loc) =>
     `B2 rpc-cast: ${loc} cast of .rpc() data without a runtime guard — a shape regression throws an opaque TypeError. Add expect(data).not.toBeNull() or Array.isArray(data) before the cast.`,
   B3: (loc) =>
-    `B3 cleanup-isolation: ${loc} afterEach/afterAll has 2+ cleanup steps and this awaited DML is neither in its own try/catch nor error-pushed — a throw here skips every later step and leaks rows. Wrap it in try/catch pushing to errors and throw the joined errors once at the end.`,
+    `B3 cleanup-isolation: ${loc} afterEach/afterAll has 2+ cleanup steps and this awaited DML is neither in its own try/catch that reads and checks { error } nor error-pushed — a throw here skips every later step and leaks rows. Wrap it in try/catch pushing to errors and throw the joined errors once at the end.`,
 }
 
 // ---------------------------------------------------------------- AST helpers
@@ -314,6 +317,43 @@ const dmlAwait = (stmt) => {
   return hit
 }
 
+const isErrorAccess = (n) => ts.isPropertyAccessExpression(n) && n.name.text === 'error'
+
+/** The try block awaits DML but never branches on an `error` read (`{ error }` or `.error`). */
+function tryUnchecked(tryStmt) {
+  const dml = tryStmt.tryBlock.statements.some(dmlAwait)
+  if (!dml) return false
+  const names = new Set()
+  const bind = (n) => {
+    if (
+      ts.isBindingElement(n) &&
+      ts.isIdentifier(n.name) &&
+      (n.propertyName ?? n.name).text === 'error'
+    )
+      names.add(n.name.text)
+    ts.forEachChild(n, bind)
+  }
+  bind(tryStmt.tryBlock)
+  const readsError = (e) => {
+    let hit = false
+    const v = (n) => {
+      if (hit) return
+      if (isErrorAccess(n) || (ts.isIdentifier(n) && names.has(n.text))) hit = true
+      else ts.forEachChild(n, v)
+    }
+    v(e)
+    return hit
+  }
+  let checked = false
+  const find = (n) => {
+    if (checked || isFn(n)) return
+    if (ts.isIfStatement(n) && readsError(n.expression)) checked = true
+    else ts.forEachChild(n, find)
+  }
+  find(tryStmt.tryBlock)
+  return !checked
+}
+
 function ruleB3(sf, out) {
   const visit = (n) => {
     if (isHookCall(n)) {
@@ -323,6 +363,10 @@ function ruleB3(sf, out) {
         const steps = stmts.map((s) => (ts.isTryStatement(s) ? 'try' : dmlAwait(s) ? 'dml' : null))
         if (steps.filter(Boolean).length >= 2)
           stmts.forEach((s, i) => {
+            if (steps[i] === 'try') {
+              if (tryUnchecked(s)) out.push({ rule: 'B3', node: s })
+              return
+            }
             if (steps[i] !== 'dml') return
             const next = stmts[i + 1]
             const pushed = s.getText(sf).includes('.push(') || next?.getText(sf).includes('.push(')
@@ -367,11 +411,19 @@ function git(args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 })
 }
 
-function scan(paths) {
+function scan(paths, staged) {
   const all = []
   for (const p of paths) {
     if (!inScope(p) || !existsSync(p)) continue
-    all.push(...analyze(p, readFileSync(p, 'utf8')))
+    let text
+    if (staged) {
+      try {
+        text = git(['show', `:${p}`])
+      } catch {
+        continue
+      }
+    } else text = readFileSync(p, 'utf8')
+    all.push(...analyze(p, text))
   }
   return all
 }
@@ -410,7 +462,7 @@ function main() {
       process.exit(2)
     }
   }
-  const findings = scan(paths)
+  const findings = scan(paths, mode === '--staged')
 
   if (mode === '--update-baseline') {
     const rows = {}

@@ -207,27 +207,25 @@ describe('RPC: invigilation staff reads', () => {
     )
     expect(wipe.err).toBe('')
     const errors: string[] = []
-    try {
-      for (const t of ['s1', 's2', 's3', 's4'] as const) {
+    for (const t of ['s1', 's2', 's3', 's4'] as const) {
+      try {
         const { error } = await admin
           .from('users')
           .update({ full_name: `${t} ${suffix}` })
           .eq('id', uid[t])
         if (error) throw new Error(`reset full_name: ${error.message}`)
+      } catch (e) {
+        errors.push(e instanceof Error ? e.message : String(e))
       }
-    } catch (e) {
-      errors.push(e instanceof Error ? e.message : String(e))
     }
     try {
-      noError(
-        await admin
-          .from('quiz_sessions')
-          .update({ deleted_at: now() })
-          .eq('organization_id', orgA)
-          .is('deleted_at', null)
-          .select('id'),
-        'reset sessions',
-      )
+      const { error } = await admin
+        .from('quiz_sessions')
+        .update({ deleted_at: now() })
+        .eq('organization_id', orgA)
+        .is('deleted_at', null)
+        .select('id')
+      if (error) throw new Error(`reset sessions: ${error.message}`)
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e))
     }

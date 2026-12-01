@@ -167,13 +167,14 @@ describe('RPC: check_quiz_answer', () => {
       // Force-end + soft-delete the live practice session so it cannot leak into
       // other tests' active-session views (mirrors the exam-mode block below).
       // Never throw in finally.
-      expect(sessionId).not.toBeNull()
-      const { error: endErr } = await admin
-        .from('quiz_sessions')
-        .update({ ended_at: new Date().toISOString(), deleted_at: new Date().toISOString() })
-        .eq('id', sessionId as string)
-      if (endErr) {
-        console.error('[quick_quiz cleanup] session left active:', endErr.message)
+      if (sessionId) {
+        const { error: endErr } = await admin
+          .from('quiz_sessions')
+          .update({ ended_at: new Date().toISOString(), deleted_at: new Date().toISOString() })
+          .eq('id', sessionId as string)
+        if (endErr) {
+          console.error('[quick_quiz cleanup] session left active:', endErr.message)
+        }
       }
     }
   })
@@ -324,16 +325,17 @@ describe('RPC: check_quiz_answer', () => {
       expect(error?.message).toContain('user not found or inactive')
     } finally {
       // Soft-delete the orphaned active session so it cannot leak. Never throw.
-      expect(sessionId).not.toBeNull()
-      const { error: endErr } = await admin
-        .from('quiz_sessions')
-        .update({
-          ended_at: new Date().toISOString(),
-          deleted_at: new Date().toISOString(),
-        })
-        .eq('id', sessionId as string)
-      if (endErr) {
-        console.error('[deleted-student session cleanup] left active:', endErr.message)
+      if (sessionId) {
+        const { error: endErr } = await admin
+          .from('quiz_sessions')
+          .update({
+            ended_at: new Date().toISOString(),
+            deleted_at: new Date().toISOString(),
+          })
+          .eq('id', sessionId as string)
+        if (endErr) {
+          console.error('[deleted-student session cleanup] left active:', endErr.message)
+        }
       }
     }
   })

@@ -6,7 +6,7 @@
 //
 // EXEMPT: a `.md` in any directory, a basename ending `.test.{ts,tsx,mjs,sh}`,
 // `.claude/{rules,skills,commands,agents}/`, `docs/`, `apps/web/e2e/`, a `.coderabbit.yaml` and the baselines
-// `.claude/{limits,prose-paths,md-allowlist}.json` at the checkout root (ratchet files a pre-commit guard
+// `.claude/{limits,prose-paths,md-allowlist,test-guard-baseline}.json` at the checkout root (ratchet files a pre-commit guard
 // makes a test or doc edit re-record), and a `.testkit.mjs` or `.mutations.json` under the checkout's own `.claude/hooks/`.
 
 const EXEMPT_DIRS = [
@@ -22,6 +22,7 @@ const EXEMPT_FILES = [
   '.claude/limits.json',
   '.claude/prose-paths.json',
   '.claude/md-allowlist.json',
+  '.claude/test-guard-baseline.json',
 ]
 const EXEMPT_SUFFIXES = ['.md']
 const HOOKS_DIR = '.claude/hooks/'

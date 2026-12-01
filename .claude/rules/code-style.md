@@ -699,7 +699,7 @@ Every Playwright E2E spec mutating shared seed data **must** restore state in `t
 2. **Test-created rows carry the marker** in a queryable column (text prefix preferred over JSON metadata so PostgREST `.like()` works).
 3. **Single `afterEach` at the describe level** calls a shared cleanup helper. `afterEach` runs even after a failed test — that is what we want.
 4. **Soft-delete, not hard-delete**, when the table has FK children (`student_responses`, `quiz_session_answers`, `flagged_questions`, `question_comments` reference `questions(id)`) — hard DELETE risks `23503` and violates `docs/security.md` rule 6. **Exception:** a table documented as hard-delete-by-design in `docs/database.md` §3 uses `.delete()` — derive that set there, never from a list here. A MISSING `deleted_at` column is a schema fact, never on its own the authorization: `question_comments` HAS the column and is hard-delete by policy, while a soft-delete attempt on a table lacking it errors at runtime (`column "deleted_at" does not exist`).
-6. **Helper has unit tests** (Vitest) covering: org-lookup error path, each update error path, no-op silence, each log path. Use the `vi.hoisted` + `buildChain` queue/shift pattern when the helper makes multiple sequential calls on the same table.
+5. **Helper has unit tests** (Vitest) covering: org-lookup error path, each update error path, no-op silence, each log path. Use the `vi.hoisted` + `buildChain` queue/shift pattern when the helper makes multiple sequential calls on the same table.
 ```ts
 // ✅ CORRECT — admin-questions.spec.ts pattern
 import { restoreSeededQuestionsState } from './helpers/supabase'

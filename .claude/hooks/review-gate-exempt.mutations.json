@@ -123,18 +123,20 @@
         "isExemptWhileLocked: \".coderabbit.yaml\" is exempt",
         "isExemptWhileLocked: \".claude/limits.json\" is exempt",
         "isExemptWhileLocked: \".claude/prose-paths.json\" is exempt",
-        "isExemptWhileLocked: \".claude/md-allowlist.json\" is exempt"
+        "isExemptWhileLocked: \".claude/md-allowlist.json\" is exempt",
+        "isExemptWhileLocked: \".claude/test-guard-baseline.json\" is exempt"
       ],
       "note": "No file exemption — the .coderabbit.yaml edit coderabbit-sync requires and the baseline re-records are refused while locked."
     },
     {
       "id": "review-gate-baselines-not-exempt",
-      "find": "  '.claude/limits.json',\n  '.claude/prose-paths.json',\n  '.claude/md-allowlist.json',\n",
+      "find": "  '.claude/limits.json',\n  '.claude/prose-paths.json',\n  '.claude/md-allowlist.json',\n  '.claude/test-guard-baseline.json',\n",
       "replace": "",
       "expectRed": [
         "isExemptWhileLocked: \".claude/limits.json\" is exempt",
         "isExemptWhileLocked: \".claude/prose-paths.json\" is exempt",
-        "isExemptWhileLocked: \".claude/md-allowlist.json\" is exempt"
+        "isExemptWhileLocked: \".claude/md-allowlist.json\" is exempt",
+        "isExemptWhileLocked: \".claude/test-guard-baseline.json\" is exempt"
       ],
       "note": "Drops the baseline files only — a test edit that must re-record limits.json, prose-paths.json or md-allowlist.json is refused while locked, .coderabbit.yaml stays exempt."
     },
@@ -146,7 +148,8 @@
         "isExemptWhileLocked: \"a/.coderabbit.yaml\" is not exempt",
         "isExemptWhileLocked: \"x/.claude/limits.json\" is not exempt",
         "isExemptWhileLocked: \"x/.claude/prose-paths.json\" is not exempt",
-        "isExemptWhileLocked: \"x/.claude/md-allowlist.json\" is not exempt"
+        "isExemptWhileLocked: \"x/.claude/md-allowlist.json\" is not exempt",
+        "isExemptWhileLocked: \"x/.claude/test-guard-baseline.json\" is not exempt"
       ],
       "note": "Matches an exempt file name anywhere — a nested vendor/.coderabbit.yaml passes."
     },
