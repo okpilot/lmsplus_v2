@@ -34,6 +34,7 @@ const entry = (over: Partial<RosterEntry> = {}): RosterEntry => ({
   voidReason: null,
   sessionId: null,
   sessionStartedAt: null,
+  endReason: null,
   ...over,
 })
 

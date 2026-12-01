@@ -253,4 +253,14 @@ describe('exam sitting function privileges', () => {
       names.map((n) => `${n}:false:false:true:true`).sort(),
     )
   })
+
+  it('3.16c: list_exam_sitting_roster keeps ACL, one overload, SECURITY DEFINER, and returns end_reason per entry', () => {
+    const { out, err } = psql(
+      `SELECT p.proname || ':' || has_function_privilege('public', p.oid, 'EXECUTE') || ':' || has_function_privilege('anon', p.oid, 'EXECUTE') || ':' || has_function_privilege('authenticated', p.oid, 'EXECUTE') || ':' || p.prosecdef || ':' || (p.prosrc LIKE '%end_reason%') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'list_exam_sitting_roster';`,
+    )
+    expect(err).toBe('')
+    expect(out.split('\n').filter(Boolean)).toEqual([
+      'list_exam_sitting_roster:false:false:true:true:true',
+    ])
+  })
 })

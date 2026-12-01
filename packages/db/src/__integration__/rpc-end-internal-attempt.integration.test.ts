@@ -767,4 +767,122 @@ describe('RPC: end_internal_attempt', () => {
       expect(Number((Array.isArray(sum) ? sum[0] : sum)?.attempts_running)).toBe(0)
     },
   )
+
+  /** #1778 PR 3.16c: admin sitting roster reports invigilator ends as voided_attempt. */
+  const adminEntries = async (sitting: string): Promise<Row[]> => {
+    const rows = must<Row[]>(
+      await (clients.a1 as Client).rpc('list_exam_sitting_roster', {
+        p_sitting_id: sitting,
+        p_q: null,
+        p_limit: 50,
+        p_offset: 0,
+        p_show: 'all',
+      }),
+      'admin roster',
+    )
+    return rows.flatMap((r) => r.entries as Row[])
+  }
+
+  it('C1: admin roster shows misconduct end as voided_attempt with end_reason and attempt_number; technical as voided_attempt with NULL attempt_number', async () => {
+    const m = await world({ answers: 1 })
+    expect((await end(clients.i1 as Client, m.session, 'misconduct')).error).toBeNull()
+    const me = (await adminEntries(m.sitting)).filter((e) => e.session_id === m.session)
+    expect(me).toHaveLength(1)
+    expect(me[0]?.status).toBe('voided_attempt')
+    expect(me[0]?.end_reason).toBe('misconduct')
+    expect(me[0]?.attempt_number).toEqual(expect.any(Number))
+    const t = await world({ answers: 1 })
+    expect((await end(clients.i1 as Client, t.session, 'technical')).error).toBeNull()
+    const te = (await adminEntries(t.sitting)).filter((e) => e.session_id === t.session)
+    expect(te).toHaveLength(1)
+    expect(te[0]?.status).toBe('voided_attempt')
+    expect(te[0]?.end_reason).toBe('technical')
+    expect(te[0]?.attempt_number).toBeNull()
+  })
+
+  it('C1: admin-voided entry is voided_attempt with end_reason null', async () => {
+    const w = await world({ answers: 1 })
+    const r = await (clients.a1 as Client).rpc('void_internal_exam_code', {
+      p_code_id: w.code,
+      p_reason: 'proctor error',
+    })
+    expect(r.error).toBeNull()
+    const e = (await adminEntries(w.sitting)).filter((x) => x.session_id === w.session)
+    expect(e).toHaveLength(1)
+    expect(e[0]?.status).toBe('voided_attempt')
+    expect(e[0]?.end_reason).toBeNull()
+  })
+
+  it('C1: list_exam_sitting_roster keeps ACL (PUBLIC/anon false, authenticated true), one overload, and reads end_reason', () => {
+    const acl = psql(
+      `SELECT count(*) || ':' || bool_and(NOT has_function_privilege('public', p.oid, 'EXECUTE')) || ':' || bool_and(NOT has_function_privilege('anon', p.oid, 'EXECUTE')) || ':' || bool_and(has_function_privilege('authenticated', p.oid, 'EXECUTE')) || ':' || bool_and(p.prosrc ~ 'end_reason') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'list_exam_sitting_roster';`,
+    )
+    expect(acl.err).toBe('')
+    expect(acl.out).toBe('1:true:true:true:true')
+  })
+
+  it.each(['misconduct', 'technical'] as const)(
+    'C2: a %s end is exactly one voided_attempt admin-roster entry, no running/finished entry, and in neither live bucket',
+    async (kind) => {
+      const w = await world({ answers: 1 })
+      expect((await end(clients.i1 as Client, w.session, kind)).error).toBeNull()
+      const e = (await adminEntries(w.sitting)).filter((x) => x.session_id === w.session)
+      expect(e.map((x) => x.status)).toEqual(['voided_attempt'])
+      const live = psql(
+        `SELECT running || ':' || finished FROM private.sitting_live_counts('${w.sitting}');`,
+      )
+      expect(live.out).toBe('0:0')
+    },
+  )
+
+  /** #1778 PR 3.16c C4: list_exam_sittings entries_finished excludes ended and voided attempts. */
+  const finishedCount = async (sitting: string) => {
+    const rows = must<Row[]>(
+      await (clients.a1 as Client).rpc('list_exam_sittings', {
+        p_scope: 'open',
+        p_limit: 200,
+        p_offset: 0,
+      }),
+      'list sittings',
+    )
+    return Number(rows.find((r) => r.id === sitting)?.entries_finished)
+  }
+
+  it.each(['misconduct', 'technical'] as const)(
+    'C4: a %s-ended session is not counted in list_exam_sittings entries_finished',
+    async (kind) => {
+      const w = await world({ answers: 1 })
+      expect(await finishedCount(w.sitting)).toBe(0)
+      expect((await end(clients.i1 as Client, w.session, kind)).error).toBeNull()
+      expect(await finishedCount(w.sitting)).toBe(0)
+    },
+  )
+
+  it('C4: an admin-voided session is not counted in entries_finished', async () => {
+    const w = await world({ answers: 1 })
+    const r = await (clients.a1 as Client).rpc('void_internal_exam_code', {
+      p_code_id: w.code,
+      p_reason: 'proctor error',
+    })
+    expect(r.error).toBeNull()
+    expect(await finishedCount(w.sitting)).toBe(0)
+  })
+
+  it('C4: a normally finished session is still counted in entries_finished', async () => {
+    const w = await world({ answers: 1 })
+    const fin = await w.client.rpc('finish_quiz_session', {
+      p_session_id: w.session,
+      p_device_id: DEVICE,
+    })
+    expect(fin.error).toBeNull()
+    expect(await finishedCount(w.sitting)).toBe(1)
+  })
+
+  it('C4: list_exam_sittings keeps ACL (PUBLIC/anon false, authenticated true) and one overload', () => {
+    const acl = psql(
+      `SELECT count(*) || ':' || bool_and(NOT has_function_privilege('public', p.oid, 'EXECUTE')) || ':' || bool_and(NOT has_function_privilege('anon', p.oid, 'EXECUTE')) || ':' || bool_and(has_function_privilege('authenticated', p.oid, 'EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'list_exam_sittings';`,
+    )
+    expect(acl.err).toBe('')
+    expect(acl.out).toBe('1:true:true:true')
+  })
 })
