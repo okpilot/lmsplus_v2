@@ -1,0 +1,56 @@
+// Pure table test for the shared exempt-path predicate. Run:
+//   node --test .claude/hooks/review-gate-exempt.test.mjs
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { test } from 'node:test'
+
+const { isExemptWhileLocked } = createRequire(import.meta.url)('./review-gate-exempt.js')
+
+const EXEMPT = [
+  'docs/x.md',
+  'README.md',
+  'a/b/c.md',
+  '.spec-workflow/specs/s/tasks.md',
+  'src/foo.test.ts',
+  'apps/web/lib/foo.test.tsx',
+  '.claude/rules/x.txt',
+  '.claude/skills/s/x.json',
+  '.claude/commands/c.txt',
+  '.claude/agents/a.txt',
+  'docs/schema.sql',
+  'apps/web/e2e/a.spec.ts',
+  '.coderabbit.yaml',
+  '.claude/hooks/x.testkit.mjs',
+  '.claude/hooks/x.mutations.json',
+]
+const BLOCKED = [
+  'apps/web/lib/foo.ts',
+  'src/x.testkit.mjs',
+  'src/x.mutations.json',
+  'a/.coderabbit.yaml',
+  'src/foo.test.d/prod.ts',
+  '.claude/hooks/review-gate.js',
+  '.claude/hooks-extra/x.testkit.mjs',
+  '.claude/settings.json',
+  '.claude/pipeline.json',
+  'lefthook.yml',
+  'docs-x/a.ts',
+  'apps/web/e2e-x/a.ts',
+  '../docs/x.md',
+  'docs/../apps/web/lib/foo.ts',
+  '/docs/x.md',
+  '/abs/path/x.md',
+  '',
+]
+
+// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-coderabbit-not-exempt, review-gate-exempt-files-unanchored, review-gate-e2e-always-blocks
+for (const p of EXEMPT)
+  test(`isExemptWhileLocked: ${JSON.stringify(p)} is exempt`, () => {
+    assert.equal(isExemptWhileLocked(p), true)
+  })
+
+// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-coderabbit-not-exempt, review-gate-exempt-files-unanchored
+for (const p of BLOCKED)
+  test(`isExemptWhileLocked: ${JSON.stringify(p)} is not exempt`, () => {
+    assert.equal(isExemptWhileLocked(p), false)
+  })

@@ -412,6 +412,7 @@ test('blocks a NotebookEdit of a production path while the gate is armed', () =>
 
 for (const rel of [
   '.claude/hooks/review-gate.js',
+  '.claude/hooks/review-gate-exempt.js',
   '.claude/settings.json',
   '.claude/pipeline.json',
   '.claude/hooks/gate-briefs.json',
@@ -559,6 +560,56 @@ test('blocks an armed .testkit.mjs edit outside .claude/hooks inside a worktree'
     const wt = path.join(dir, '.claude', 'worktrees', 'agent-x')
     mkdirSync(wt, { recursive: true })
     assert.equal(runHook(payload(path.join(wt, 'packages', 'db', 'x.testkit.mjs')), dir).status, 2)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// --- Shared exempt-path module (#1824) ---
+
+test('blocks (exit 2, not 1) an armed edit when the sibling review-gate-exempt.js is missing', () => {
+  const dir = makeDir()
+  try {
+    mkdirSync(path.join(dir, '.claude', 'hooks'))
+    const copy = path.join(dir, '.claude', 'hooks', 'review-gate.js')
+    copyFileSync(HOOK, copy)
+    arm(dir)
+    const env = { ...process.env, REVIEW_GATE_ROOT: dir }
+    const input = payload(path.join(dir, 'docs', 'x.md'))
+    const r = runNode('review-gate.js', [copy], { input, cwd: dir, timeout: TIMEOUT_MS, env })
+    assert.equal(r.status, 2)
+    assert.match(r.stderr, /exempt-path module unreadable/)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+test('worktree copy with the sibling module committed blocks a production edit for the review-round reason', () => {
+  const dir = makeRepo()
+  try {
+    mkdirSync(path.join(dir, '.claude', 'hooks'))
+    copyFileSync(HOOK, path.join(dir, '.claude', 'hooks', 'review-gate.js'))
+    copyFileSync(
+      path.join(HOOKS_DIR, 'review-gate-exempt.js'),
+      path.join(dir, '.claude', 'hooks', 'review-gate-exempt.js'),
+    )
+    gitIn(
+      dir,
+      'add',
+      '.claude/pipeline.json',
+      '.claude/hooks/review-gate.js',
+      '.claude/hooks/review-gate-exempt.js',
+    )
+    gitIn(dir, 'commit', '-q', '-m', 'hook')
+    arm(dir)
+    const wt = addWorktree(dir, 'agent-y', 'worktree-agent-y')
+    const env = { ...process.env }
+    delete env.REVIEW_GATE_ROOT
+    const copy = path.join(wt, '.claude', 'hooks', 'review-gate.js')
+    const input = payload(path.join(wt, 'src', 'a.ts'))
+    const r = runNode('review-gate.js', [copy], { input, cwd: dir, timeout: TIMEOUT_MS, env })
+    assert.equal(r.status, 2)
+    assert.match(r.stderr, /production edit after a review round/)
   } finally {
     cleanup(dir)
   }
