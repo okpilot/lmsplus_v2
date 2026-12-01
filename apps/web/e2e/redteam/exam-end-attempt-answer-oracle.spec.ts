@@ -233,6 +233,7 @@ test.describe('Red Team: end_internal_attempt answer-key exposure (PH)', () => {
         p_text: `${MARKER} PH ${reason}`,
       })
       expect(end.error, 'end').toBeNull()
+      expect(end.data, 'end returns void').toBeNull()
 
       const fin = await student.rpc('finish_quiz_session', {
         p_session_id: sessionId,
