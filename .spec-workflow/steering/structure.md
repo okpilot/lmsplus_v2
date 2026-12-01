@@ -40,7 +40,7 @@ lmsplusv2/                          # Monorepo root (Turborepo + pnpm)
 │       │   └── legal/              # Terms, privacy policy
 │       ├── lib/                    # Shared logic (not components)
 │       │   ├── audit/              # Auth audit-event recording
-│       │   ├── auth/               # Auth guards (verifySessionUser, requireAuthUser, requireAdmin)
+│       │   ├── auth/               # Auth guards (verifySessionUser, requireAuthUser, requireAdmin, requireStaff)
 │       │   ├── consent/            # Consent helpers
 │       │   ├── constants/          # Shared constants (exam modes)
 │       │   ├── email/              # Email sending (Resend) + templates
@@ -273,7 +273,7 @@ export default async function DashboardPage() {
 ### Function organization
 
 1. Input validation (Zod `.parse()`)
-2. Auth check (`verifySessionUser()` / `requireAuthUser()` / `requireAdmin()`)
+2. Auth check (`verifySessionUser()` / `requireAuthUser()` / `requireAdmin()` / `requireStaff()`)
 3. Core logic (delegate to named helpers if complex)
 4. Error handling (log server-side, return generic message to client)
 5. Return result
@@ -303,7 +303,7 @@ All components are Server Components unless they need interactivity. Add `'use c
 
 ### Data fetching: Server Components, GET Route Handlers for client-initiated reads
 
-No `useEffect` for data fetching. Server Components call query functions directly (R1); client-initiated reads use a GET Route Handler per `docs/security.md` § Route Handler reads (R2). Existing Server Action reads (first: #1527) migrate when next reworked; editing one does not require migrating it. The only approved `useEffect` pattern is the hydration guard:
+No `useEffect` for data fetching. Server Components call query functions directly (R1); client-initiated reads use a GET Route Handler per `docs/security.md` § Route Handler reads (R2). Existing Server Action reads (first: #1527) migrate when next reworked; editing one does not require migrating it. Approved `useEffect` patterns: external-system sync (timers, subscriptions; e.g. `apps/web/app/app/_hooks/use-refresh-on-interval.ts`, Decision 273; `apps/web/app/app/internal-exam/_hooks/use-entry-status-poll.ts`, Decision 277) and the hydration guard:
 
 ```tsx
 const [hydrated, setHydrated] = useState(false)
@@ -312,7 +312,7 @@ useEffect(() => { setHydrated(true) }, [])
 
 ### Mutations via Server Actions only
 
-No Route Handler mutates (R5), except `apps/web/app/auth/**` handlers and webhooks. Use `'use server'` functions (R3). Route handlers (`route.ts`) serve webhooks, GET reads (R2) and external consumers.
+No Route Handler mutates (R5), except `apps/web/app/auth/**` handlers and webhooks, and `GET /api/internal-exam/entry-status` (only write: the `private.close_expired_sittings` call its RPC makes; docs/security.md § Route Handler reads item 1). Use `'use server'` functions (R3). Route handlers (`route.ts`) serve webhooks, GET reads (R2) and external consumers.
 
 ### Types exported next to their functions
 
@@ -343,7 +343,7 @@ Owns reusable shadcn/ui components used across the app. Components here are pres
 | Subdirectory | Responsibility |
 |-------------|----------------|
 | `lib/audit/` | Auth audit-event recording (`record_auth_event`) |
-| `lib/auth/` | Auth guards (`verifySessionUser`, `requireAuthUser`, `requireAdmin`) |
+| `lib/auth/` | Auth guards (`verifySessionUser`, `requireAuthUser`, `requireAdmin`, `requireStaff`) |
 | `lib/constants/` | Shared constants (exam modes) |
 | `lib/design/` | Design tokens (colours, type, spacing, contrast); generates `apps/web/app/tokens.css` via `pnpm tokens:css` |
 | `lib/email/` | Transactional email (Resend client + templates) |

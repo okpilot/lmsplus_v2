@@ -37,6 +37,7 @@ function makeSession(overrides: Partial<RecentSession> = {}): RecentSession {
     mode: 'quick_quiz',
     scorePercentage: 80,
     endedAt: '2026-03-12T10:00:00Z',
+    voidedAt: null,
     ...overrides,
   }
 }
@@ -127,6 +128,17 @@ describe('RecentActivityList', () => {
   it('shows a dash placeholder when scorePercentage is null', () => {
     render(<RecentActivityList sessions={[makeSession({ scorePercentage: null })]} />)
     expect(screen.getByText('—')).toBeInTheDocument()
+    expect(screen.queryByText(/%/)).toBeNull()
+  })
+
+  it('shows "Voided" with no dash and no percent for a voided session', () => {
+    render(
+      <RecentActivityList
+        sessions={[makeSession({ voidedAt: '2026-03-12T10:00:00Z', scorePercentage: null })]}
+      />,
+    )
+    expect(screen.getByText('Voided')).toBeInTheDocument()
+    expect(screen.queryByText('—')).toBeNull()
     expect(screen.queryByText(/%/)).toBeNull()
   })
 

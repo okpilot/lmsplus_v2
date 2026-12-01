@@ -14,6 +14,7 @@ import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAdminClient } from '../helpers/supabase'
 import {
+  admitEntriesAsService,
   cleanupSittingFixtures,
   createSittingRpc,
   type SittingTrack,
@@ -245,8 +246,15 @@ test.describe('Red Team: sitting code redeemed before Start (MM)', () => {
     // CONTROL: Start opens today's sitting; the same code now starts a session.
     const st = await adminClient.rpc('start_exam_sitting', { p_sitting_id: today })
     expect(st.error).toBeNull()
+    const { data: held, error: heldErr } = await todayStudent.rpc('start_internal_exam_session', {
+      p_code: todayCode.code,
+    })
+    expect(heldErr?.message ?? `started ${JSON.stringify(held)}`).toMatch(/not_admitted/)
+    expect(await codeConsumed(admin, todayCode.id)).toBeNull()
+    await admitEntriesAsService(admin, today)
     const { data: ok, error: okErr } = await todayStudent.rpc('start_internal_exam_session', {
       p_code: todayCode.code,
+      p_declaration_version: 'remote-v1',
     })
     expect(okErr).toBeNull()
     await expectStartPayload(admin, orgId, subjectId, ok)

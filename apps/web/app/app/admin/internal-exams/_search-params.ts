@@ -1,12 +1,11 @@
+import { z } from 'zod'
 import { parsePageParam } from '@/lib/utils/parse-page-param'
 import { readScopeParam } from './sittings/_utils/scope-url'
 import type { SittingScope } from './sittings/types'
-import type { ListCodesFilters } from './types'
-
-const CODE_STATUS_VALUES = ['active', 'consumed', 'expired', 'voided', 'finished'] as const
+import { CODE_FILTER_STATUSES, type ListCodesFilters } from './types'
 
 function parseCodeStatus(value: string | string[] | undefined): ListCodesFilters['status'] {
-  return typeof value === 'string' && (CODE_STATUS_VALUES as readonly string[]).includes(value)
+  return typeof value === 'string' && (CODE_FILTER_STATUSES as readonly string[]).includes(value)
     ? (value as ListCodesFilters['status'])
     : undefined
 }
@@ -55,6 +54,18 @@ export function readDlgParam(sp: Pick<URLSearchParams, 'getAll'>): DialogParam |
   return parseDlg(readRaw(sp, 'dlg')) ?? null
 }
 
+const SEARCH_MAX = 200
+
+function parseSearch(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  return value.trim().slice(0, SEARCH_MAX).trim() || undefined
+}
+
+function parseId(value: unknown): string | undefined {
+  const parsed = z.uuid().safeParse(value)
+  return parsed.success ? parsed.data : undefined
+}
+
 export type InternalExamsSearchParams = {
   tab: TabKey
   status: ListCodesFilters['status']
@@ -63,6 +74,10 @@ export type InternalExamsSearchParams = {
   sittingsPage: number
   scope: SittingScope
   dlg: DialogParam | undefined
+  q: string | undefined
+  subject: string | undefined
+  sitting: string | undefined
+  group: string | undefined
 }
 
 /**
@@ -81,5 +96,9 @@ export function parseInternalExamsSearchParams(
     sittingsPage: parsePageParam(sp.page),
     scope: readScopeParam(sp.scope),
     dlg: parseDlg(sp.dlg),
+    q: parseSearch(sp.q),
+    subject: parseId(sp.subject),
+    sitting: parseId(sp.sitting),
+    group: parseId(sp.group),
   }
 }

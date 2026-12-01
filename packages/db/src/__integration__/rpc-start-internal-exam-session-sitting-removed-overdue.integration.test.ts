@@ -72,6 +72,10 @@ describe('RPC: start_internal_exam_session sitting gate, removed entry and overd
           sitting_id: sitting.id,
           user_id: s.id,
           subject_id: subjectId,
+          id_checked_at: openedAt,
+          id_checked_by: adminId,
+          admitted_at: openedAt,
+          admitted_by: adminId,
         })
         .select('id')
         .single(),
@@ -111,7 +115,10 @@ describe('RPC: start_internal_exam_session sitting gate, removed entry and overd
       'sessions',
     )
   const redeem = (s: Stu, code: string) =>
-    s.client.rpc('start_internal_exam_session', { p_code: code }) as unknown as Promise<Res>
+    s.client.rpc('start_internal_exam_session', {
+      p_code: code,
+      p_declaration_version: 'remote-v1',
+    }) as unknown as Promise<Res>
 
   beforeAll(async () => {
     orgId = await createTestOrg({ admin, name: `Redeem RO ${suffix}`, slug: `rg-ro-${suffix}` })

@@ -175,3 +175,18 @@ export const E2E_REDTEAM_SIT_SUBJECT_PREFIX = 'RTSIT-'
 // sitting redeem gate spec (Vectors MO, MP, #1777): internal_exam_codes.code prefix of seeded legacy
 // codes; written into fixture quiz_sessions as `config.e2e_marker`.
 export const E2E_REDTEAM_SIT_REDEEM_MARKER = 'RTMOP'
+// internal-exam code-existence unified-message spec (Vector NL, #1777): internal_exam_codes.code
+// prefix of the probe codes it seeds (8 chars total, product code alphabet, so the code-entry input's
+// sanitizer keeps them intact). Dedicated throwaway students bound the fixtures.
+export const E2E_REDTEAM_NL_CODE_PREFIX = 'RTNL'
+export const E2E_REDTEAM_NL_PROBER_EMAIL = 'redteam-nl-prober@lmsplus.local'
+export const E2E_REDTEAM_NL_PROBER_PASSWORD = 'redteam-nl-prober-2026!'
+export const E2E_REDTEAM_NL_CROSSORG_EMAIL = 'redteam-nl-crossorg-owner@lmsplus.local'
+export const E2E_REDTEAM_NL_CROSSORG_PASSWORD = 'redteam-nl-crossorg-owner-2026!'
+
+/** Name prefix of student groups the Attempts-filter spec (NS) creates. */
+export const E2E_REDTEAM_ATT_GROUP_PREFIX = 'RTATT-'
+// extra_seconds forgery spec (Vector OR, #1778): written into fixture quiz_sessions as `config.e2e_marker`.
+export const E2E_REDTEAM_XS_MARKER = '[E2E_REDTEAM_XS]'
+// Notes + incidents writer scope spec (Vectors OT, OU, OV, #1778): prefix of note and incident text.
+export const E2E_REDTEAM_NOTE_MARKER = '[E2E_REDTEAM_NOTE]'

@@ -44,7 +44,7 @@ The primary competitive baseline is Aviationexam. LMS Plus differentiates by off
 
 11. **Mock Exam Mode**: Timed exam simulation (mode `mock_exam`) with admin-configured per-subject exam configs (`apps/web/app/app/admin/exam-config/`), server-side timer/overdue enforcement, and post-exam score reports.
 
-12. **Internal Exams (code-based)**: Admins issue single-use exam codes (`apps/web/app/app/admin/internal-exams/`, with email delivery via Resend); students start a proctored internal exam by entering the code (`apps/web/app/app/internal-exam/`). Code lifecycle (issue/start/void) enforced via SECURITY DEFINER RPCs.
+12. **Internal Exams (code-based)**: Admins issue single-use exam codes from a sitting (`apps/web/app/app/admin/internal-exams/sittings/`, RPC `issue_sitting_exam_codes`; legacy codes and sitting codes are emailable via Resend); students start a proctored internal exam by entering the code (`apps/web/app/app/internal-exam/`). Code lifecycle (issue/start/void) enforced via SECURITY DEFINER RPCs.
 
 13. **VFR RT Training**: Slovenia VFR radiotelephony practice (`apps/web/app/app/vfr-rt/`) with five question types — MC, short_answer, dialog_fill, ordering, diagram_label — delivered on the shared quiz UI.
 
@@ -76,7 +76,7 @@ The primary competitive baseline is Aviationexam. LMS Plus differentiates by off
 
 ## Product Principles
 
-1. **Compliance-first**: Every design decision considers CAA audit requirements. Training records are immutable. Soft-delete preserves full history. GDPR consent is versioned and auditable. The system must be defensible under regulatory inspection without manual record reconstruction.
+1. **Compliance-first**: Every design decision considers CAA audit requirements. `student_responses`, `quiz_session_answers`, `audit_events` and `user_consents` are immutable. Soft-delete preserves full history. GDPR consent is versioned and auditable. The system must be defensible under regulatory inspection without manual record reconstruction.
 
 2. **Server-side security, never trust the client**: Correct answers are stripped server-side via the `get_quiz_questions()` RPC — they never reach the browser. All mutations go through Server Actions with Zod validation. RLS policies enforce tenant isolation at the database level. The UI is a presentation layer, not a security boundary.
 
@@ -91,7 +91,7 @@ The primary competitive baseline is Aviationexam. LMS Plus differentiates by off
 - **Dashboard type**: Web-based, server-rendered (Next.js App Router with Server Components).
 - **Student dashboard**: Real-time progress stats (exam readiness, daily goal, streak, per-subject mastery) computed on each page load from the database. 31-day activity heatmap.
 - **Admin visibility**: Filtered student list with status/role/search, per-student data export (JSON), question bank management with bulk operations.
-- **Session reports**: Per-quiz breakdown showing each question, selected answer, correct answer, and explanation. Accessible from session history.
+- **Session reports**: Per-quiz breakdown showing each question, selected answer, correct answer, and explanation. Accessible from session history. A voided internal-exam attempt shows "Voided" with no score or breakdown.
 - **Audit trail**: Immutable `audit_events` table records login, quiz submission, consent, and administrative actions. Queryable for CAA inspection.
 - **Error tracking**: Sentry integration with error boundaries, source maps, and trace sampling (rates: `apps/web/sentry-traces-sampler.ts`).
 

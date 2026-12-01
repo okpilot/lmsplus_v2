@@ -42,6 +42,7 @@ const baseRow: InternalExamHistoryEntry = {
   endedAt: '2026-04-28T09:30:00.000Z',
   scorePercentage: 87.5,
   passed: true,
+  voidedAt: null,
   totalQuestions: 16,
   answeredCount: 15,
   attemptNumber: 2,
@@ -141,5 +142,11 @@ describe('MyReportsTab', () => {
     render(<MyReportsTab rows={[baseRow]} />)
     expect(screen.getByRole('columnheader', { name: 'Started (UTC)' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Ended (UTC)' })).toBeInTheDocument()
+  })
+
+  it('renders a dash instead of the answered count for a voided row', () => {
+    render(<MyReportsTab rows={[{ ...baseRow, voidedAt: '2026-04-28T10:00:00.000Z' }]} />)
+    expect(screen.queryByText(/15\//)).toBeNull()
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0)
   })
 })

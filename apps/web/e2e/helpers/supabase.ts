@@ -293,7 +293,8 @@ export async function ensureInternalExamStudentUser() {
 
 /**
  * Force-end any active internal-exam session that the dedicated student left
- * open from a prior test, by voiding the linked code via the audited admin RPC.
+ * open from a prior test: legacy codes are voided via the audited admin RPC, sitting-code
+ * sessions are ended directly.
  *
  * Why this exists: tests that exercise mid-session behavior (resume, void, etc.)
  * don't always submit before exiting, so quiz_sessions rows survive with
@@ -301,10 +302,12 @@ export async function ensureInternalExamStudentUser() {
  * 'active_session_exists', the modal renders the inline error, and the redirect
  * never fires — see issue #587 for the full repro.
  *
- * Uses `void_internal_exam_code(p_code_id, p_reason)` so cleanup goes through
- * the same SECURITY DEFINER path that the admin "Void" button uses in
- * production: writes the audit event, sets ended_at, marks passed=false, and
- * voids the code. No raw UPDATEs.
+ * Legacy codes go through `void_internal_exam_code(p_code_id, p_reason)`, the same
+ * SECURITY DEFINER path the admin "Void" button uses: writes the audit event, sets
+ * ended_at and voided_at (no score, no grading), and voids the code.
+ *
+ * Last step: soft-deletes the student's remaining legacy codes
+ * (sitting_entry_id IS NULL) so none leaks into the next spec.
  */
 export async function cleanupInternalExamStudentActiveSessions(
   adminAuthedClient: SupabaseClient,
@@ -326,7 +329,9 @@ export async function cleanupInternalExamStudentActiveSessions(
   // production pattern in lib/queries.ts where this same join uses `!`.
   const { data: codes, error: codesError } = await admin
     .from('internal_exam_codes')
-    .select('id, consumed_session_id, quiz_sessions!consumed_session_id (ended_at)')
+    .select(
+      'id, sitting_entry_id, consumed_session_id, quiz_sessions!consumed_session_id (ended_at)',
+    )
     .eq('student_id', studentRow.id)
     .not('consumed_session_id', 'is', null)
     .is('voided_at', null)
@@ -336,6 +341,7 @@ export async function cleanupInternalExamStudentActiveSessions(
 
   type CodeRow = {
     id: string
+    sitting_entry_id: string | null
     consumed_session_id: string
     quiz_sessions: { ended_at: string | null } | null
   }
@@ -348,15 +354,32 @@ export async function cleanupInternalExamStudentActiveSessions(
   // below must always run. Otherwise a leftover non-internal-exam session left
   // by a prior reports-separation run survives, defeating the cleanup #587 set
   // out to provide. The for-loop is a safe no-op when stale is empty.
+  const failures: string[] = []
+  const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
   for (const row of stale) {
-    const { error } = await adminAuthedClient.rpc('void_internal_exam_code', {
-      p_code_id: row.id,
-      p_reason: 'e2e-cleanup',
-    })
-    if (error)
-      throw new Error(
-        `cleanupInternalExamStudentActiveSessions void code ${row.id}: ${error.message}`,
-      )
+    if (row.sitting_entry_id) {
+      try {
+        const { error: endError } = await admin
+          .from('quiz_sessions')
+          .update({ ended_at: new Date().toISOString(), passed: false })
+          .eq('id', row.consumed_session_id)
+          .is('ended_at', null)
+          .select('id')
+        if (endError) failures.push(`end session ${row.consumed_session_id}: ${endError.message}`)
+      } catch (e) {
+        failures.push(`end session ${row.consumed_session_id}: ${errMsg(e)}`)
+      }
+      continue
+    }
+    try {
+      const { error } = await adminAuthedClient.rpc('void_internal_exam_code', {
+        p_code_id: row.id,
+        p_reason: 'e2e-cleanup',
+      })
+      if (error) failures.push(`void code ${row.id}: ${error.message}`)
+    } catch (e) {
+      failures.push(`void code ${row.id}: ${errMsg(e)}`)
+    }
   }
 
   // Also discard any non-internal-exam sessions (practice/study) the student
@@ -376,11 +399,45 @@ export async function cleanupInternalExamStudentActiveSessions(
     .is('ended_at', null)
     .is('deleted_at', null)
     .select('id')
-  if (discardError)
-    throw new Error(`cleanupInternalExamStudentActiveSessions practice: ${discardError.message}`)
   if ((discarded?.length ?? 0) > 0) {
     console.log(
       `[cleanupInternalExamStudentActiveSessions] discarded ${discarded?.length} leftover practice/study session(s)`,
+    )
+  }
+
+  // The two steps are independent: a practice-discard failure must not skip the legacy-code
+  // retirement, or the next spec inherits a live code.
+  if (discardError) failures.push(`practice: ${discardError.message}`)
+  try {
+    await retireLegacyCodes(studentRow.id)
+  } catch (e) {
+    failures.push(`legacy codes: ${e instanceof Error ? e.message : String(e)}`)
+  }
+  if (failures.length > 0) {
+    throw new Error(`cleanupInternalExamStudentActiveSessions ${failures.join('; ')}`)
+  }
+}
+
+/**
+ * Soft-deletes the student's legacy codes (`sitting_entry_id IS NULL`). Sitting codes belong to
+ * `cleanupE2eExamSittings`. Runs after the void loop so a redeemed code is voided first. Zero rows
+ * is a valid steady state.
+ */
+async function retireLegacyCodes(studentId: string): Promise<void> {
+  const admin = getAdminClient()
+  const { data, error } = await admin
+    .from('internal_exam_codes')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('student_id', studentId)
+    .is('sitting_entry_id', null)
+    .is('deleted_at', null)
+    .select('id')
+  if (error) {
+    throw new Error(error.message)
+  }
+  if ((data?.length ?? 0) > 0) {
+    console.log(
+      `[cleanupInternalExamStudentActiveSessions] soft-deleted ${data?.length} legacy code(s)`,
     )
   }
 }

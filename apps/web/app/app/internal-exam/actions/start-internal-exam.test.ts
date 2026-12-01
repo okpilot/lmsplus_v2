@@ -313,6 +313,63 @@ describe('startInternalExam — happy path', () => {
   })
 })
 
+// ---- Declaration version (#1778 PR 3.10) ----------------------------------
+
+describe('startInternalExam — declarationVersion', () => {
+  beforeEach(() => {
+    mockVerifySessionUser.mockResolvedValue({ id: 'u1', email: null })
+    mockRpc.mockResolvedValue({ data: [RPC_SUCCESS_ROW], error: null })
+  })
+
+  it.each(['remote-v1', 'in-person-v1'])(
+    'passes %s to the RPC as p_declaration_version',
+    async (v) => {
+      await startInternalExam({ code: VALID_CODE, declarationVersion: v })
+      expect(mockRpc).toHaveBeenCalledWith('start_internal_exam_session', {
+        p_code: VALID_CODE,
+        p_declaration_version: v,
+      })
+    },
+  )
+
+  it('sends no p_declaration_version value when the version is omitted', async () => {
+    await startInternalExam({ code: VALID_CODE })
+    expect(mockRpc).toHaveBeenCalledTimes(1)
+    const args = mockRpc.mock.calls[0]?.[1] as Record<string, unknown>
+    expect(args.p_code).toBe(VALID_CODE)
+    expect(args.p_declaration_version).toBeUndefined()
+  })
+
+  it.each(['x', '', 'a'.repeat(41), 'remote-v2', 'REMOTE-V1', null, 1])(
+    'rejects declarationVersion %j without calling the RPC',
+    async (v) => {
+      const result = await startInternalExam({ code: VALID_CODE, declarationVersion: v })
+      expect(result).toEqual({ success: false, error: 'Invalid input' })
+      expect(mockRpc).not.toHaveBeenCalled()
+    },
+  )
+
+  it('shows the mapped message for declaration_required', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'declaration_required' } })
+    const result = await startInternalExam({ code: VALID_CODE })
+    expect(result).toMatchObject({
+      success: false,
+      error:
+        'This code needs its declaration. Open it from its exam in the list, read the declaration and try again.',
+    })
+  })
+
+  it('shows the mapped message for invalid_declaration_version', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'invalid_declaration_version' } })
+    const result = await startInternalExam({ code: VALID_CODE, declarationVersion: 'remote-v1' })
+    expect(result).toMatchObject({
+      success: false,
+      error:
+        'This code needs its own declaration. Reload the page, open the code from its exam in the list and try again.',
+    })
+  })
+})
+
 // ---- Uncaught errors ------------------------------------------------------
 
 describe('startInternalExam — uncaught errors', () => {

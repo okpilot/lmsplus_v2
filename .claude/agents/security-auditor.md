@@ -123,6 +123,7 @@ You receive:
     - Exception (d): the `users` join in `get_student_groups_with_counts` that omits `deleted_at IS NULL` to count deactivated members (`docs/security.md` §15 (e)): admin-gated, org-scoped, aggregate counts only, named in an inline comment.
     - Exception (e): a sitting-RPC read of `users` that omits `deleted_at IS NULL` per `docs/security.md` §15 (f): admin-gated, org-scoped, named in an inline comment.
     - Exception (f): a sitting read of `exam_sittings` that omits `deleted_at IS NULL` to reach a cancelled sitting per `docs/security.md` §15 (g): admin-gated, org-scoped, named in an inline comment.
+    - Exception (g): an edit/delete writer named in `docs/security.md` §15 (h) reading its own target row by id, org-scoped, omitting `deleted_at IS NULL` only to raise `<x>_not_found` after the author check: named in an inline comment.
 17. **Audit-event INSERT subquery missing soft-delete filter** (docs/security.md §11c "Audit-subquery soft-delete" row; canonical text `.claude/rules/security.md` rule 10)
     - An `INSERT INTO audit_events (...)` in a new/modified DEFINER function whose `actor_id` / `actor_role` / session-derived subqueries omit `deleted_at IS NULL` on the user/session/question/membership FK lookup. The outer auth guard does not cover these independent subqueries.
 18. **Per-caller RPC over-scoped by multiple-permissive RLS** (docs/security.md §3 "Multiple Permissive SELECT Policies")
@@ -134,8 +135,8 @@ You receive:
     - Exception: INSERTs that set `ended_at` non-null (backfills / already-ended rows) are not subject to the invariant.
     - Advisory: per §11d, a start RPC should also soft-delete the caller's own abandoned `discovery` row BEFORE the `another_session_active` check — otherwise the student's own stale discovery row trips the invariant on their next start. Note if this step is absent.
 27. **Route Handler read violating `docs/security.md` § Route Handler reads** (HIGH)
-    - A `route.ts` GET handler serving a client-initiated read in the diff (not covered: `apps/web/app/auth/**` handlers, webhooks, `apps/web/app/api/version/route.ts`) that: lives under the `proxy.ts` matcher (e.g. `apps/web/app/app/**`); has side effects; skips `verifySessionUser()` with a 401 JSON; skips the `__recovery_pending` or `__consent_u` gate with a 403; skips Zod `safeParse` of query/path params with a 400; returns answer data without the equivalent RPC's stripping; omits the active-user gate, tenant or soft-delete scope; returns raw `error.message`; sets CORS headers, omits `Cache-Control: private, no-store`, or uses `force-static`.
-    - A `route.ts` handler exporting POST/PUT/PATCH/DELETE that mutates (`apps/web/app/auth/**` handlers and webhooks exempt).
+    - A `route.ts` GET handler serving a client-initiated read in the diff (not covered: `apps/web/app/auth/**` handlers, webhooks, `apps/web/app/api/version/route.ts`) that: lives under the `proxy.ts` matcher (e.g. `apps/web/app/app/**`); has side effects other than the `private.close_expired_sittings` call in `/api/internal-exam/entry-status` (docs/security.md § Route Handler reads item 1); skips `verifySessionUser()` with a 401 JSON; skips the `__recovery_pending` or `__consent_u` gate with a 403; skips Zod `safeParse` of query/path params with a 400; returns answer data without the equivalent RPC's stripping; omits the active-user gate, tenant or soft-delete scope; returns raw `error.message`; sets CORS headers, omits `Cache-Control: private, no-store`, or uses `force-static`.
+    - A `route.ts` handler exporting POST/PUT/PATCH/DELETE that mutates (`apps/web/app/auth/**` handlers, webhooks and `GET /api/internal-exam/entry-status` exempt; only write: the `private.close_expired_sittings` call its RPC makes).
 
 ### MEDIUM (warn, not blocking)
 
@@ -219,7 +220,7 @@ Report your findings and stop. You run fresh each time, with no memory of past r
 
    If ANY condition is missing, flag it. A missing waiver comment is MEDIUM; missing Zod validation or missing RPC auth is HIGH.
 
-8. **Do NOT flag check 16 on functions documented in `docs/security.md` §15** as reading a table by an immutable write-once column, on syllabus-parent reads matching §15 (d), on the §15 (e) member-count read, on a §15 (f) sitting read of `users`, or on a §15 (g) read of a cancelled sitting. Read §15 for the authoritative, current set of exempt functions — do NOT rely on a memorised or hardcoded list (§15 enumerates them and is kept current).
+8. **Do NOT flag check 16 on functions documented in `docs/security.md` §15** as reading a table by an immutable write-once column, on syllabus-parent reads matching §15 (d), on the §15 (e) member-count read, on a §15 (f) sitting read of `users`, on a §15 (g) read of a cancelled sitting, or on a §15 (h) writer own-row read. Read §15 for the authoritative, current set of exempt functions — do NOT rely on a memorised or hardcoded list (§15 enumerates them and is kept current).
 
 9. **Do NOT flag check 18** on admin/org-wide RPCs behind `is_admin()`, nor when caller ownership was already established by an earlier check that both identifies the owner row AND scopes the later reads.
 

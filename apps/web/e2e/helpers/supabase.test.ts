@@ -37,6 +37,25 @@ function buildChain(returnValue: unknown) {
   })
 }
 
+/** buildChain that also records each chained call as [method, ...args]. */
+function buildRecordingChain(returnValue: unknown, calls: unknown[][]) {
+  const awaitable = {
+    // biome-ignore lint/suspicious/noThenProperty: required to make Supabase mock awaitable
+    then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) =>
+      Promise.resolve(returnValue).then(resolve, reject),
+  }
+  const proxy: Record<string, unknown> = new Proxy(awaitable as Record<string, unknown>, {
+    get(target, prop) {
+      if (prop === 'then') return target.then
+      return (...args: unknown[]) => {
+        calls.push([String(prop), ...args])
+        return proxy
+      }
+    },
+  })
+  return proxy
+}
+
 type MockClientOptions = {
   org?: { data: { id: string } | null; error: { message: string; code?: string } | null }
   listUsers?: {
@@ -496,6 +515,11 @@ function buildCleanupMockClient(opts: {
   // exercise the observability branch (console.log when length > 0).
   discarded?: Array<{ id: string }> | null
   discardError?: { message: string } | null
+  // Legacy-code soft-delete (last step): second internal_exam_codes query.
+  legacy?: Array<{ id: string }> | null
+  legacyError?: { message: string } | null
+  // Records every chained call on the legacy-code UPDATE as [method, ...args].
+  legacyCalls?: unknown[][]
 }) {
   const {
     studentRow = { id: 'student-uuid' },
@@ -504,7 +528,11 @@ function buildCleanupMockClient(opts: {
     codesError = null,
     discarded = null,
     discardError = null,
+    legacy = null,
+    legacyError = null,
+    legacyCalls = [],
   } = opts
+  let codesQueries = 0
 
   return {
     from: (table: string) => {
@@ -512,7 +540,9 @@ function buildCleanupMockClient(opts: {
         return buildChain({ data: studentRow, error: studentError })
       }
       if (table === 'internal_exam_codes') {
-        return buildChain({ data: codes, error: codesError })
+        codesQueries += 1
+        if (codesQueries === 1) return buildChain({ data: codes, error: codesError })
+        return buildRecordingChain({ data: legacy, error: legacyError }, legacyCalls)
       }
       if (table === 'quiz_sessions') {
         return buildChain({ data: discarded, error: discardError })
@@ -614,6 +644,104 @@ describe('cleanupInternalExamStudentActiveSessions', () => {
     )
   })
 
+  it('continues past a failed void and still voids later codes, then throws one combined error', async () => {
+    mockCreateClient.mockReturnValue(
+      buildCleanupMockClient({
+        codes: [
+          { id: 'code-1', consumed_session_id: 'sess-1', quiz_sessions: { ended_at: null } },
+          { id: 'code-2', consumed_session_id: 'sess-2', quiz_sessions: { ended_at: null } },
+        ],
+        discardError: { message: 'discard down' },
+        legacyError: { message: 'legacy down' },
+      }),
+    )
+    const rpcMock = vi
+      .fn()
+      .mockResolvedValueOnce({ error: { message: 'rpc one' } })
+      .mockResolvedValueOnce({ error: { message: 'rpc two' } })
+    const adminAuthedClient = { rpc: rpcMock } as unknown as ReturnType<typeof getAdminClient>
+
+    await expect(cleanupInternalExamStudentActiveSessions(adminAuthedClient)).rejects.toThrow(
+      'cleanupInternalExamStudentActiveSessions void code code-1: rpc one; void code code-2: rpc two; practice: discard down; legacy codes: legacy down',
+    )
+    expect(rpcMock).toHaveBeenCalledTimes(2)
+  })
+
+  describe('sitting codes (session ended directly)', () => {
+    function sittingClient(sessionCalls: unknown[][], sessionResult: unknown) {
+      let codesQueries = 0
+      return {
+        from: (table: string) => {
+          if (table === 'users') return buildChain({ data: { id: 'student-uuid' }, error: null })
+          if (table === 'internal_exam_codes') {
+            codesQueries += 1
+            if (codesQueries === 1) {
+              return buildChain({
+                data: [
+                  {
+                    id: 'code-s',
+                    sitting_entry_id: 'entry-1',
+                    consumed_session_id: 'sess-s',
+                    quiz_sessions: { ended_at: null },
+                  },
+                  {
+                    id: 'code-l',
+                    sitting_entry_id: null,
+                    consumed_session_id: 'sess-l',
+                    quiz_sessions: { ended_at: null },
+                  },
+                ],
+                error: null,
+              })
+            }
+            return buildChain({ data: [], error: null })
+          }
+          if (table === 'quiz_sessions') return buildRecordingChain(sessionResult, sessionCalls)
+          return buildChain({ data: null, error: null })
+        },
+        auth: { admin: {} },
+      }
+    }
+
+    it('ends the session of a sitting code directly and voids only the legacy code via RPC', async () => {
+      const sessionCalls: unknown[][] = []
+      mockCreateClient.mockReturnValue(
+        sittingClient(sessionCalls, { data: [{ id: 'sess-s' }], error: null }),
+      )
+      const rpcMock = vi.fn().mockResolvedValue({ error: null })
+      const adminAuthedClient = { rpc: rpcMock } as unknown as ReturnType<typeof getAdminClient>
+
+      await cleanupInternalExamStudentActiveSessions(adminAuthedClient)
+
+      expect(rpcMock).toHaveBeenCalledTimes(1)
+      expect(rpcMock).toHaveBeenCalledWith('void_internal_exam_code', {
+        p_code_id: 'code-l',
+        p_reason: 'e2e-cleanup',
+      })
+      const update = sessionCalls.find(
+        (c) => c[0] === 'update' && (c[1] as Record<string, unknown>)?.passed === false,
+      )
+      expect(update).toBeDefined()
+      expect(update?.[1]).toMatchObject({ passed: false, ended_at: expect.any(String) })
+      expect(sessionCalls).toContainEqual(['eq', 'id', 'sess-s'])
+      expect(sessionCalls).toContainEqual(['is', 'ended_at', null])
+      expect(sessionCalls).toContainEqual(['select', 'id'])
+    })
+
+    it('throws when ending a sitting-code session fails', async () => {
+      mockCreateClient.mockReturnValue(
+        sittingClient([], { data: null, error: { message: 'session update failed' } }),
+      )
+      const adminAuthedClient = {
+        rpc: vi.fn().mockResolvedValue({ error: null }),
+      } as unknown as ReturnType<typeof getAdminClient>
+
+      await expect(cleanupInternalExamStudentActiveSessions(adminAuthedClient)).rejects.toThrow(
+        /session update failed/,
+      )
+    })
+  })
+
   it('throws when the internal_exam_codes query fails', async () => {
     mockCreateClient.mockReturnValue(
       buildCleanupMockClient({ codesError: { message: 'schema mismatch' } }),
@@ -622,6 +750,38 @@ describe('cleanupInternalExamStudentActiveSessions', () => {
 
     await expect(cleanupInternalExamStudentActiveSessions(adminAuthedClient)).rejects.toThrow(
       'cleanupInternalExamStudentActiveSessions codes: schema mismatch',
+    )
+  })
+
+  it('retires the legacy codes even when the practice discard failed', async () => {
+    const legacyCalls: unknown[][] = []
+    mockCreateClient.mockReturnValue(
+      buildCleanupMockClient({
+        discardError: { message: 'discard down' },
+        legacy: [{ id: 'legacy-1' }],
+        legacyCalls,
+      }),
+    )
+    const adminAuthedClient = { rpc: vi.fn() } as unknown as ReturnType<typeof getAdminClient>
+
+    await expect(cleanupInternalExamStudentActiveSessions(adminAuthedClient)).rejects.toThrow(
+      'practice: discard down',
+    )
+    // The throw carries the practice failure, but the legacy UPDATE still ran.
+    expect(legacyCalls.length).toBeGreaterThan(0)
+  })
+
+  it('reports both failures when the practice discard and the legacy retirement fail', async () => {
+    mockCreateClient.mockReturnValue(
+      buildCleanupMockClient({
+        discardError: { message: 'discard down' },
+        legacyError: { message: 'legacy down' },
+      }),
+    )
+    const adminAuthedClient = { rpc: vi.fn() } as unknown as ReturnType<typeof getAdminClient>
+
+    await expect(cleanupInternalExamStudentActiveSessions(adminAuthedClient)).rejects.toThrow(
+      'cleanupInternalExamStudentActiveSessions practice: discard down; legacy codes: legacy down',
     )
   })
 
@@ -677,6 +837,48 @@ describe('cleanupInternalExamStudentActiveSessions', () => {
     expect(logSpy).toHaveBeenCalledWith(
       expect.stringContaining('discarded 2 leftover practice/study session(s)'),
     )
+    logSpy.mockRestore()
+  })
+
+  it("soft-deletes only the student's legacy codes (sitting_entry_id IS NULL, not yet deleted)", async () => {
+    const legacyCalls: unknown[][] = []
+    mockCreateClient.mockReturnValue(
+      buildCleanupMockClient({ codes: [], legacy: [{ id: 'legacy-1' }], legacyCalls }),
+    )
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const adminAuthedClient = { rpc: vi.fn() } as unknown as ReturnType<typeof getAdminClient>
+
+    await cleanupInternalExamStudentActiveSessions(adminAuthedClient)
+
+    const update = legacyCalls.find(([m]) => m === 'update')
+    expect(update?.[1]).toEqual({ deleted_at: expect.any(String) })
+    expect(legacyCalls).toContainEqual(['eq', 'student_id', 'student-uuid'])
+    expect(legacyCalls).toContainEqual(['is', 'sitting_entry_id', null])
+    expect(legacyCalls).toContainEqual(['is', 'deleted_at', null])
+    expect(legacyCalls).toContainEqual(['select', 'id'])
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('soft-deleted 1 legacy code(s)'))
+    logSpy.mockRestore()
+  })
+
+  it('throws when the legacy-code soft-delete fails', async () => {
+    mockCreateClient.mockReturnValue(
+      buildCleanupMockClient({ codes: [], legacyError: { message: 'legacy failed' } }),
+    )
+    const adminAuthedClient = { rpc: vi.fn() } as unknown as ReturnType<typeof getAdminClient>
+
+    await expect(cleanupInternalExamStudentActiveSessions(adminAuthedClient)).rejects.toThrow(
+      'cleanupInternalExamStudentActiveSessions legacy codes: legacy failed',
+    )
+  })
+
+  it('stays silent when no legacy codes were soft-deleted', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    mockCreateClient.mockReturnValue(buildCleanupMockClient({ codes: [], legacy: [] }))
+    const adminAuthedClient = { rpc: vi.fn() } as unknown as ReturnType<typeof getAdminClient>
+
+    await cleanupInternalExamStudentActiveSessions(adminAuthedClient)
+
+    expect(logSpy).not.toHaveBeenCalled()
     logSpy.mockRestore()
   })
 

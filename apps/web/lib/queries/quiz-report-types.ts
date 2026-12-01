@@ -18,6 +18,7 @@ export type QuizReportSummary = {
   startedAt: string
   endedAt: string | null
   passed: boolean | null
+  voided: boolean
   timeLimitSeconds: number | null
 }
 

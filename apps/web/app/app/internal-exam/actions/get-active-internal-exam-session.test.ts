@@ -412,3 +412,47 @@ describe('getActiveInternalExamSession — expired sessions (Layer 1)', () => {
     expect(orgFilter?.[1]).toBe(USER_ORG_ROW.organization_id)
   })
 })
+
+describe('getActiveInternalExamSession — extra_seconds', () => {
+  // NOW 10:30:00; limit 60 s, started 91 s ago = limit + 31 s (past the 30 s grace).
+  const aged = (extra: number) => ({
+    ...SESSION_ROW,
+    started_at: '2026-04-29T10:28:29.000Z',
+    time_limit_seconds: 60,
+    extra_seconds: extra,
+  })
+
+  it('lists a row inside its extended window and does not complete it', async () => {
+    mockFrom.mockImplementation(withUserChain(buildChain({ data: [aged(600)], error: null })))
+
+    const result = await getActiveInternalExamSession()
+
+    expect(result.success && result.sessions.map((x) => x.sessionId)).toEqual(['sess-001'])
+    expect(mockRpc).not.toHaveBeenCalledWith('complete_overdue_exam_session', expect.anything())
+  })
+
+  it('completes the same row when it has no extra', async () => {
+    mockFrom.mockImplementation(withUserChain(buildChain({ data: [aged(0)], error: null })))
+
+    await getActiveInternalExamSession()
+
+    expect(mockRpc).toHaveBeenCalledWith('complete_overdue_exam_session', expect.anything())
+  })
+
+  it('selects extra_seconds from quiz_sessions', async () => {
+    const select = vi.fn()
+    const chain: Record<string, unknown> = {}
+    for (const m of ['eq', 'is', 'in', 'order', 'limit', 'not', 'gt', 'lt']) chain[m] = () => chain
+    chain.select = (cols: string) => {
+      select(cols)
+      return chain
+    }
+    // biome-ignore lint/suspicious/noThenProperty: thenable Supabase chain mock
+    chain.then = (r: (v: unknown) => void) => r({ data: [], error: null })
+    mockFrom.mockImplementation(withUserChain(chain))
+
+    await getActiveInternalExamSession()
+
+    expect(select).toHaveBeenCalledWith(expect.stringContaining('extra_seconds'))
+  })
+})

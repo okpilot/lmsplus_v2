@@ -19,6 +19,7 @@ import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAdminClient } from '../helpers/supabase'
 import {
+  admitEntriesAsService,
   cleanupSittingFixtures,
   createSittingRpc,
   type SittingTrack,
@@ -60,6 +61,7 @@ async function openSittingCode(
   const iss = await adminClient.rpc('issue_sitting_exam_codes', { p_sitting_id: sittingId })
   if (iss.error) throw new Error(`issue: ${iss.error.message}`)
   expect(iss.data?.[0]?.issued, JSON.stringify(iss.data)).toBe(1)
+  await admitEntriesAsService(admin, sittingId)
   const st = await adminClient.rpc('start_exam_sitting', { p_sitting_id: sittingId })
   if (st.error) throw new Error(`start: ${st.error.message}`)
   const { data: entry, error: eErr } = await admin
@@ -284,6 +286,7 @@ test.describe('Red Team: sitting redeem gate — prior pass and overdue attempt 
 
     const { data, error } = await moStudent.rpc('start_internal_exam_session', {
       p_code: code.code,
+      p_declaration_version: 'remote-v1',
     })
     expect(error?.message ?? `started ${JSON.stringify(data)}`).toMatch(/already_passed/)
     expect((await readCode(admin, code.id)).consumed_at).toBeNull()
@@ -300,6 +303,7 @@ test.describe('Red Team: sitting redeem gate — prior pass and overdue attempt 
     expect(vErr).toBeNull()
     const { data: ok, error: okErr } = await moStudent.rpc('start_internal_exam_session', {
       p_code: code.code,
+      p_declaration_version: 'remote-v1',
     })
     expect(okErr).toBeNull()
     const okSessionId = await expectStartPayload(admin, orgId, subjectId, ok)
@@ -352,6 +356,7 @@ test.describe('Red Team: sitting redeem gate — prior pass and overdue attempt 
 
     const { data, error } = await mpStudent.rpc('start_internal_exam_session', {
       p_code: code.code,
+      p_declaration_version: 'remote-v1',
     })
     expect(error?.message ?? `started ${JSON.stringify(data)}`).toMatch(/already_passed/)
     expect(await sessionEndedAt(admin, overdue.id)).toBeNull()

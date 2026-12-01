@@ -553,6 +553,7 @@ const ENTRY_KEYS = [
   'void_reason',
   'session_id',
   'session_started_at',
+  'end_reason',
 ]
 
 /** AC-42..AC-48 and the p_show filter: list_exam_sitting_roster. */

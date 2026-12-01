@@ -3,7 +3,7 @@ import { buttonVariants } from '@/components/ui/button-variants'
 import type { QuizReportQuestion } from '@/lib/queries/quiz-report'
 import type { QuizReportSummary } from '@/lib/queries/quiz-report-types'
 import { getReportContext } from '../_utils/report-context'
-import { QuestionBreakdown } from './question-breakdown'
+import { ReportBreakdown } from './report-breakdown'
 import { ResultSummary } from './result-summary'
 
 type Props = {
@@ -21,7 +21,8 @@ export function ReportCard({ summary, questions, page, totalCount, pageSize }: R
     <div className="space-y-section">
       <ResultSummary summary={summary} />
 
-      <QuestionBreakdown
+      <ReportBreakdown
+        summary={summary}
         questions={questions}
         page={page}
         totalCount={totalCount}

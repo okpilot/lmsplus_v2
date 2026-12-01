@@ -27,6 +27,7 @@ export type QuizStateOpts = {
   mode?: SessionMode
   examMode?: import('@/lib/constants/exam-modes').QuizMode
   timeLimitSeconds?: number
+  extraSeconds?: number
   passMark?: number
   startedAt?: string
   /** Mapped error copy from the on-load claim (quiz-progress claim), shown until a save succeeds. */

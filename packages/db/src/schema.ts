@@ -185,6 +185,48 @@ export const UpdateExamSittingSchema = z.object({
 
 export const ExamSittingIdSchema = z.object({ sittingId: z.uuid() })
 
+export const ExamSittingEntryAdmitSchema = z.object({ entryId: z.uuid() }).strict()
+
+export const NOTE_MAX_CHARS = 1000
+
+const noteText = z.string().trim().min(1).max(NOTE_MAX_CHARS)
+
+export const AttemptNoteSchema = z
+  .object({ sessionId: z.uuid(), sittingId: z.uuid(), text: noteText })
+  .strict()
+
+export const EditAttemptNoteSchema = z
+  .object({ noteId: z.uuid(), sittingId: z.uuid(), text: noteText })
+  .strict()
+
+export const DeleteAttemptNoteSchema = z.object({ noteId: z.uuid(), sittingId: z.uuid() }).strict()
+
+export const INCIDENT_CATEGORIES = [
+  'disturbance',
+  'technical',
+  'suspected_misconduct',
+  'other',
+] as const
+
+export type IncidentCategory = (typeof INCIDENT_CATEGORIES)[number]
+
+export const SittingIncidentSchema = z
+  .object({ sittingId: z.uuid(), category: z.enum(INCIDENT_CATEGORIES), text: noteText })
+  .strict()
+
+export const EditSittingIncidentSchema = z
+  .object({
+    incidentId: z.uuid(),
+    sittingId: z.uuid(),
+    category: z.enum(INCIDENT_CATEGORIES),
+    text: noteText,
+  })
+  .strict()
+
+export const DeleteSittingIncidentSchema = z
+  .object({ incidentId: z.uuid(), sittingId: z.uuid() })
+  .strict()
+
 export const AddSittingCandidatesSchema = z
   .object({
     sittingId: z.uuid(),
@@ -243,9 +285,10 @@ export const IssueSittingCodesSchema = z.object({
 /**
  * Tokens the sitting RPCs themselves write to `internal_exam_codes.void_reason`; three readers key
  * on `sitting_cancelled`, so free text reaching that column through `void_sitting_code` must not
- * equal one. The legacy `void_internal_exam_code` path is not yet guarded: #1820.
+ * equal one. `void_sitting_code` and `void_internal_exam_code` refuse these tokens with
+ * `invalid_input`; `checkSittingCode` pre-checks them app-side.
  * Derive: grep -rhno "void_reason = '[a-z_]*'" supabase/migrations/*.sql, plus the
- * `private.void_unused_sitting_codes` call sites. Mirrored in the RPC's own check (mig 20261118000300).
+ * `private.void_unused_sitting_codes` call sites. Mirrored in the RPCs' own checks (migs 20261118000300, 20261119000200, 20261130000500).
  */
 export const RESERVED_VOID_REASONS = [
   'sitting_closed',
@@ -253,6 +296,7 @@ export const RESERVED_VOID_REASONS = [
   'entry_removed',
   'reissued_after_expiry',
   'passed_elsewhere',
+  'attempt_ended_technical',
 ] as const
 
 export const VoidSittingCodeSchema = z.object({
@@ -313,3 +357,7 @@ export const ToggleExamConfigSchema = z.object({
   subjectId: z.uuid(),
   enabled: z.boolean(),
 })
+
+/** Mirrors the `quiz_sessions_end_reason_chk` / `quiz_sessions_end_reason_text_chk` CHECKs (migration 20261130000600). */
+export const END_REASONS = ['misconduct', 'technical'] as const
+export const END_REASON_TEXT_MAX = 500

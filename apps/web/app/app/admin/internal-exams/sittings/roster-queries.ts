@@ -1,3 +1,4 @@
+import { END_REASONS } from '@repo/db/schema'
 import { requireAdmin } from '@/lib/auth/require-admin'
 import {
   ENTRY_STATUSES,
@@ -32,6 +33,7 @@ function parseEntry(raw: unknown): RosterEntry | null {
     courseId: str(r.course_id),
     courseName: str(r.course_name),
     status: status as EntryStatus,
+    endReason: END_REASONS.find((reason) => reason === r.end_reason) ?? null,
     attemptNumber: numOrNull(r.attempt_number),
     passed: typeof r.passed === 'boolean' ? r.passed : null,
     score: numOrNull(r.score),
@@ -171,6 +173,7 @@ export async function getRemoved(
       passedAt: r.passed_at,
       removedAt: r.removed_at,
       noticeSent: r.notice_sent,
+      noNotice: r.no_notice === true,
     })),
     total: Number(rows[0]?.total_count ?? 0),
   }

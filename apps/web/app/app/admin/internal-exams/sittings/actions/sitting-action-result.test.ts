@@ -5,6 +5,7 @@ import { SITTING_RPC_ERRORS, sittingFailure } from './sitting-action-result'
 const COPY: Record<string, string> = {
   not_authenticated: 'Not authorized',
   not_admin: 'Not authorized',
+  not_staff: 'Not authorized',
   admin_not_found: 'Not authorized',
   invalid_input: 'Invalid input',
   sitting_not_found: 'Sitting not found',

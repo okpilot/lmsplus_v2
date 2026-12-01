@@ -11,7 +11,10 @@ const m = vi.hoisted(() => ({
     throw new Error('NEXT_NOT_FOUND')
   }),
 }))
-vi.mock('next/navigation', () => ({ notFound: m.notFound }))
+vi.mock('next/navigation', async (orig) => ({
+  ...(await orig<typeof import('next/navigation')>()),
+  notFound: m.notFound,
+}))
 vi.mock('../queries', () => ({
   getSummary: m.getSummary,
   getSitting: m.getSitting,
@@ -52,6 +55,26 @@ beforeEach(() => {
 })
 
 describe('loadSittingPage', () => {
+  it('uses the summary pending count', async () => {
+    m.getSummary.mockResolvedValue({
+      status: 'scheduled',
+      scheduledAt: '2026-11-20T09:30:00Z',
+      pendingRemovalNotices: 5,
+    })
+    const r = await loadSittingPage(SID, params())
+    expect(r.summary.pendingRemovalNotices).toBe(5)
+  })
+
+  it('keeps a zero summary count', async () => {
+    m.getSummary.mockResolvedValue({
+      status: 'scheduled',
+      scheduledAt: '2026-11-20T09:30:00Z',
+      pendingRemovalNotices: 0,
+    })
+    const r = await loadSittingPage(SID, params())
+    expect(r.summary.pendingRemovalNotices).toBe(0)
+  })
+
   it('returns 404 for a non-uuid id without querying', async () => {
     await expect(loadSittingPage('not-a-uuid', params())).rejects.toThrow('NEXT_NOT_FOUND')
     expect(m.getSummary).not.toHaveBeenCalled()

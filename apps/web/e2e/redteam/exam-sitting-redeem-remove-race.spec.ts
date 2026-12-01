@@ -18,6 +18,7 @@ import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAdminClient } from '../helpers/supabase'
 import {
+  admitEntriesAsService,
   cleanupSittingFixtures,
   createSittingRpc,
   type SittingTrack,
@@ -57,6 +58,7 @@ async function enterAndIssue(
   const iss = await adminClient.rpc('issue_sitting_exam_codes', { p_sitting_id: sittingId })
   if (iss.error) throw new Error(`issue: ${iss.error.message}`)
   expect(iss.data?.[0]?.issued, JSON.stringify(iss.data)).toBe(userIds.length)
+  await admitEntriesAsService(admin, sittingId)
   const { data: entries, error: eErr } = await admin
     .from('exam_sitting_entries')
     .select('id, user_id')
@@ -197,6 +199,7 @@ test.describe('Red Team: sitting code redeem vs entry removal race (MT)', () => 
     const csIt = get(cs)
     const s1 = await client(ctrlClients, cs).rpc('start_internal_exam_session', {
       p_code: csIt.code,
+      p_declaration_version: 'remote-v1',
     })
     expect(s1.error).toBeNull()
     const r1 = await adminClient.rpc('remove_exam_sitting_entries', {
@@ -231,7 +234,10 @@ test.describe('Red Team: sitting code redeem vs entry removal race (MT)', () => 
     for (const [i, uid] of raceIds.entries()) {
       const it = get(uid)
       const [start, remove] = await Promise.all([
-        client(raceClients, uid).rpc('start_internal_exam_session', { p_code: it.code }),
+        client(raceClients, uid).rpc('start_internal_exam_session', {
+          p_code: it.code,
+          p_declaration_version: 'remote-v1',
+        }),
         sleep(i).then(() =>
           adminClient.rpc('remove_exam_sitting_entries', {
             p_sitting_id: sitting,

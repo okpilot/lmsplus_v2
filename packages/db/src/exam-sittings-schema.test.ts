@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as schema from './schema'
 
@@ -58,6 +60,23 @@ describe('AC-55 ExamSittingIdSchema', () => {
   it('requires a uuid sittingId', () => {
     expect(parse('ExamSittingIdSchema', { sittingId: SID }).success).toBe(true)
     expect(parse('ExamSittingIdSchema', { sittingId: 'nope' }).success).toBe(false)
+  })
+})
+
+describe('ExamSittingEntryAdmitSchema', () => {
+  const EID = uid(7)
+  it('accepts a uuid entryId', () => {
+    expect(parse('ExamSittingEntryAdmitSchema', { entryId: EID }).success).toBe(true)
+  })
+  it('rejects non-uuid ids, missing keys and extra keys', () => {
+    for (const v of [
+      { entryId: 'x' },
+      {},
+      { entryId: EID, sittingId: SID },
+      { entryId: EID, extra: 1 },
+    ]) {
+      expect(parse('ExamSittingEntryAdmitSchema', v).success).toBe(false)
+    }
   })
 })
 
@@ -252,6 +271,12 @@ describe('VoidSittingCodeSchema', () => {
     expect(parse('VoidSittingCodeSchema', { ...ok, reason: token }).success).toBe(false)
     expect(parse('VoidSittingCodeSchema', { ...ok, reason: `  ${token}  ` }).success).toBe(false)
   })
+  it('3.16a AC5: reserves attempt_ended_technical', () => {
+    expect(schema.RESERVED_VOID_REASONS).toContain('attempt_ended_technical')
+    expect(
+      parse('VoidSittingCodeSchema', { ...ok, reason: '  attempt_ended_technical  ' }).success,
+    ).toBe(false)
+  })
   it('accepts text that merely contains a system token', () => {
     expect(
       parse('VoidSittingCodeSchema', { ...ok, reason: 'not sitting_cancelled, my mistake' })
@@ -328,5 +353,157 @@ describe('AddSittingExamsSchema (AC 57)', () => {
       false,
     )
     expect(parse('AddSittingExamsSchema', { ...ok, userIds: ['nope'] }).success).toBe(false)
+  })
+})
+
+describe('attempt note schemas (A4)', () => {
+  const NID = uid(7)
+  const add = { sessionId: uid(2), sittingId: SID, text: 'hello' }
+  const edit = { noteId: NID, sittingId: SID, text: 'hello' }
+  const del = { noteId: NID, sittingId: SID }
+
+  it('NOTE_MAX_CHARS equals the migration CHECK literal', () => {
+    const sql = readFileSync(
+      resolve(
+        __dirname,
+        '../../../supabase/migrations/20261130000300_invigilation_notes_incidents.sql',
+      ),
+      'utf8',
+    )
+    const m = /char_length\(note\) BETWEEN 1 AND (\d+)/.exec(sql)
+    expect(m).not.toBeNull()
+    expect((schema as Record<string, unknown>).NOTE_MAX_CHARS).toBe(Number(m?.[1]))
+  })
+
+  it.each([
+    ['AttemptNoteSchema', add],
+    ['EditAttemptNoteSchema', edit],
+  ])('%s accepts a valid body and trims the text', (name, body) => {
+    const r = parse(name, { ...body, text: '  hello  ' })
+    expect(r.success).toBe(true)
+    expect(r.data?.text).toBe('hello')
+  })
+
+  it('DeleteAttemptNoteSchema accepts a valid body', () => {
+    expect(parse('DeleteAttemptNoteSchema', del).success).toBe(true)
+  })
+
+  it.each([
+    ['AttemptNoteSchema', add, ['sessionId', 'sittingId']],
+    ['EditAttemptNoteSchema', edit, ['noteId', 'sittingId']],
+    ['DeleteAttemptNoteSchema', del, ['noteId', 'sittingId']],
+  ] as const)('%s rejects non-uuid ids', (name, body, keys) => {
+    for (const k of keys) expect(parse(name, { ...body, [k]: 'nope' }).success).toBe(false)
+  })
+
+  it.each([
+    ['AttemptNoteSchema', add],
+    ['EditAttemptNoteSchema', edit],
+  ])('%s rejects empty, blank and 1001-char text, accepts 1000', (name, body) => {
+    expect(parse(name, { ...body, text: '' }).success).toBe(false)
+    expect(parse(name, { ...body, text: '   ' }).success).toBe(false)
+    expect(parse(name, { ...body, text: 'a'.repeat(1001) }).success).toBe(false)
+    expect(parse(name, { ...body, text: 'a'.repeat(1000) }).success).toBe(true)
+  })
+
+  it.each([
+    ['AttemptNoteSchema', add],
+    ['EditAttemptNoteSchema', edit],
+    ['DeleteAttemptNoteSchema', del],
+  ])('%s rejects extra keys', (name, body) => {
+    expect(parse(name, { ...body, extra: 1 }).success).toBe(false)
+  })
+})
+
+describe('sitting incident schemas (B3)', () => {
+  const IID = uid(8)
+  const add = { sittingId: SID, category: 'disturbance', text: 'hello' }
+  const edit = { incidentId: IID, sittingId: SID, category: 'technical', text: 'hello' }
+  const del = { incidentId: IID, sittingId: SID }
+
+  it('INCIDENT_CATEGORIES equals the migration CHECK literals', () => {
+    const sql = readFileSync(
+      resolve(
+        __dirname,
+        '../../../supabase/migrations/20261130000300_invigilation_notes_incidents.sql',
+      ),
+      'utf8',
+    )
+    const m = /category\s+text NOT NULL CHECK \(category IN \(([^)]*)\)\)/.exec(sql)
+    expect(m).not.toBeNull()
+    const literals = [...(m?.[1] ?? '').matchAll(/'([^']+)'/g)].map((x) => x[1])
+    const exported = (schema as Record<string, unknown>).INCIDENT_CATEGORIES
+    expect(exported, 'INCIDENT_CATEGORIES exported from schema.ts').toBeDefined()
+    expect([...(exported as string[])]).toEqual(literals)
+  })
+
+  it.each([
+    ['SittingIncidentSchema', add],
+    ['EditSittingIncidentSchema', edit],
+  ])('%s accepts each category and trims the text', (name, body) => {
+    for (const category of ['disturbance', 'technical', 'suspected_misconduct', 'other']) {
+      expect(parse(name, { ...body, category }).success).toBe(true)
+    }
+    expect(parse(name, { ...body, text: '  hello  ' }).data?.text).toBe('hello')
+  })
+
+  it.each([
+    ['SittingIncidentSchema', add],
+    ['EditSittingIncidentSchema', edit],
+  ])('%s rejects a category outside the four, or none', (name, body) => {
+    expect(parse(name, { ...body, category: 'fire' }).success).toBe(false)
+    expect(parse(name, { ...body, category: '' }).success).toBe(false)
+    const { category: _c, ...rest } = body
+    expect(parse(name, rest).success).toBe(false)
+  })
+
+  it.each([
+    ['SittingIncidentSchema', add],
+    ['EditSittingIncidentSchema', edit],
+  ])('%s rejects empty, blank and 1001-char text, accepts 1000', (name, body) => {
+    expect(parse(name, { ...body, text: '' }).success).toBe(false)
+    expect(parse(name, { ...body, text: '   ' }).success).toBe(false)
+    expect(parse(name, { ...body, text: 'a'.repeat(1001) }).success).toBe(false)
+    expect(parse(name, { ...body, text: 'a'.repeat(1000) }).success).toBe(true)
+  })
+
+  it.each([
+    ['SittingIncidentSchema', add, ['sittingId']],
+    ['EditSittingIncidentSchema', edit, ['incidentId', 'sittingId']],
+    ['DeleteSittingIncidentSchema', del, ['incidentId', 'sittingId']],
+  ] as const)('%s rejects non-uuid ids', (name, body, keys) => {
+    expect(parse(name, body).success).toBe(true)
+    for (const k of keys) expect(parse(name, { ...body, [k]: 'nope' }).success).toBe(false)
+  })
+
+  it.each([
+    ['SittingIncidentSchema', add],
+    ['EditSittingIncidentSchema', edit],
+    ['DeleteSittingIncidentSchema', del],
+  ])('%s rejects extra keys', (name, body) => {
+    expect(parse(name, { ...body, extra: 1 }).success).toBe(false)
+  })
+})
+
+describe('3.16b END_REASONS / END_REASON_TEXT_MAX mirror the quiz_sessions CHECKs', () => {
+  const dir = resolve(__dirname, '../../../supabase/migrations')
+  const file = readdirSync(dir).find((f) => f.endsWith('_invigilation_end_attempt.sql'))
+  const sql = file ? readFileSync(resolve(dir, file), 'utf8') : ''
+
+  it('END_REASONS is exactly misconduct, technical', () => {
+    expect((schema as Record<string, unknown>).END_REASONS).toEqual(['misconduct', 'technical'])
+  })
+  it('END_REASON_TEXT_MAX is 500', () => {
+    expect((schema as Record<string, unknown>).END_REASON_TEXT_MAX).toBe(500)
+  })
+  it('the migration CHECK literals equal END_REASONS and END_REASON_TEXT_MAX', () => {
+    expect(file, 'migration *_invigilation_end_attempt.sql exists').toBeDefined()
+    const reasons = (schema as unknown as { END_REASONS?: readonly string[] }).END_REASONS ?? []
+    expect(reasons.length).toBeGreaterThan(0)
+    for (const r of reasons) expect(sql).toContain(`'${r}'`)
+    expect(sql).toMatch(/end_reason IS NULL OR end_reason IN \('misconduct',\s*'technical'\)/)
+    const m = /quiz_sessions_end_reason_text_chk[\s\S]*?BETWEEN 1 AND (\d+)/.exec(sql)
+    expect(m, 'quiz_sessions_end_reason_text_chk BETWEEN 1 AND <n>').not.toBeNull()
+    expect(Number(m?.[1])).toBe(schema.END_REASON_TEXT_MAX)
   })
 })

@@ -1,25 +1,40 @@
 import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
+import { insertPassedSession } from '../../lib/integration-support/passed-session'
+import { ADMIN_TEST_EMAIL } from './admin-supabase'
+import { randomCode } from './code-gen'
 import {
   EXAM_SITTING_SEED_EMAIL_PREFIX,
   EXAM_SITTING_SEED_GROUP_PREFIX,
-  EXAM_SITTING_SEED_PREFIX,
+  makeSittingSeedMaterials,
 } from './exam-sitting-markers'
 import { getAdminClient } from './supabase'
 
-/** The E2E admin (invigilator and creator of every seeded sitting). */
-const ADMIN_EMAIL = 'admin@lmsplus.local'
+export { insertPassedSession }
+
 const BATCH = 10
 
-export type SeedEntryState = 'live' | 'no_code' | 'expired' | 'voided' | 'finished_passed'
+export type SeedEntryState =
+  | 'live'
+  | 'no_code'
+  | 'expired'
+  | 'voided'
+  | 'finished_passed'
+  | 'running'
 
 export type SeedInput = {
   status?: 'scheduled' | 'open' | 'closed'
-  /** `enrolled`: enrol a person without exams in the course of the first configured subject (so they can sit it). */
+  /** Invigilator of the sitting; defaults to the e2e admin. */
+  invigilatorId?: string
+  /**
+   * `enrolled`: enrol a person without exams in the course of the first configured subject (so they can sit it).
+   * A `finished_passed` entry needs an enabled exam config for its subject: a person's i-th entry takes the i-th subject, configured subjects first.
+   */
   people: { name: string; entries: { state: SeedEntryState }[]; enrolled?: boolean }[]
   /** Extra people without exams, named `E2E Extra NN`. */
   extraPeople?: number
   /** Students removed automatically because they passed: listed in the removed list. */
-  autoRemoved?: { name: string }[]
+  autoRemoved?: { name: string; deactivated?: boolean }[]
   /** Students who are not candidates of the sitting (the Add people list), `e2e-sit-` emails. */
   addable?: { name: string; deactivated?: boolean }[]
   /** Student groups named `E2E-GRP-SIT-<name>`; `members` are names of people or addable people. */
@@ -31,18 +46,26 @@ export type SeedResult = {
   people: { name: string; userId: string }[]
   addable: { name: string; userId: string }[]
   groups: { name: string; id: string }[]
+  /** The subjects the sitting's exams are drawn from, configured subjects first. */
+  subjects: Subject[]
 }
 
 type Admin = ReturnType<typeof getAdminClient>
 
-function fail(what: string, error: { message: string } | null): never {
-  throw new Error(`seedSitting ${what}: ${error?.message ?? 'no data'}`)
+function fail(what: string, error: { message: string } | null, prefix = 'seedSitting'): never {
+  throw new Error(`${prefix} ${what}: ${error?.message ?? 'no data'}`)
 }
 
-async function createStudent(admin: Admin, orgId: string, name: string): Promise<string> {
+/** A student with an `e2e-sit-` email (the sitting cleanup deletes it); `prefix` heads error messages. */
+export async function createStudent(
+  admin: Admin,
+  orgId: string,
+  name: string,
+  prefix = 'seedSitting',
+): Promise<string> {
   const email = `${EXAM_SITTING_SEED_EMAIL_PREFIX}${randomUUID()}@lmsplus.local`
   const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true })
-  if (error || !data.user) fail('auth user', error)
+  if (error || !data.user) fail('auth user', error, prefix)
   const id = data.user.id
   const row = { id, organization_id: orgId, email, full_name: name, role: 'student' }
   const res = await admin.from('users').insert(row)
@@ -51,36 +74,107 @@ async function createStudent(admin: Admin, orgId: string, name: string): Promise
     // orphaned auth user is unreachable by teardown. deleteUser resolves `{ error }`.
     const { error: rollbackError } = await admin.auth.admin.deleteUser(id)
     throw new Error(
-      `seedSitting users row: ${res.error.message}${rollbackError ? ` (rollback also failed: ${rollbackError.message})` : ''}`,
+      `${prefix} users row: ${res.error.message}${rollbackError ? ` (rollback also failed: ${rollbackError.message})` : ''}`,
     )
   }
   return id
 }
 
-async function createStudents(admin: Admin, orgId: string, names: string[]): Promise<string[]> {
+export async function createStudents(
+  admin: Admin,
+  orgId: string,
+  names: string[],
+  prefix = 'seedSitting',
+): Promise<string[]> {
   const ids: string[] = []
   for (let i = 0; i < names.length; i += BATCH) {
     const batch = names.slice(i, i + BATCH)
-    ids.push(...(await Promise.all(batch.map((n) => createStudent(admin, orgId, n)))))
+    ids.push(...(await Promise.all(batch.map((n) => createStudent(admin, orgId, n, prefix)))))
   }
   return ids
 }
 
-function code(): string {
-  return randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()
+const RUNNING_ANSWERED = 3
+const RUNNING_LIMIT_SECONDS = 3600
+
+type SeedQuestion = { id: string; optionId: string }
+
+async function seedQuestions(
+  admin: Admin,
+  orgId: string,
+  subjectId: string,
+): Promise<SeedQuestion[]> {
+  const res = await admin
+    .from('questions')
+    .select('id, options')
+    .eq('organization_id', orgId)
+    .eq('subject_id', subjectId)
+    .is('deleted_at', null)
+    .limit(RUNNING_ANSWERED)
+  if (res.error) fail('question lookup', res.error)
+  const parsed = z
+    .array(z.object({ id: z.string(), options: z.array(z.object({ id: z.string() })).min(1) }))
+    .safeParse(res.data ?? [])
+  if (!parsed.success) fail('question lookup', { message: parsed.error.message })
+  if (parsed.data.length < RUNNING_ANSWERED) {
+    fail(`questions: fewer than ${RUNNING_ANSWERED} in subject ${subjectId} of org ${orgId}`, null)
+  }
+  return parsed.data.map((q) => ({ id: q.id, optionId: q.options[0].id }))
+}
+
+async function insertRunningSession(
+  admin: Admin,
+  c: { orgId: string; userId: string; subjectId: string },
+): Promise<string> {
+  const questions = await seedQuestions(admin, c.orgId, c.subjectId)
+  const ids = questions.map((q) => q.id)
+  const res = await admin
+    .from('quiz_sessions')
+    .insert({
+      organization_id: c.orgId,
+      student_id: c.userId,
+      mode: 'internal_exam',
+      subject_id: c.subjectId,
+      config: { question_ids: ids },
+      total_questions: ids.length,
+      time_limit_seconds: RUNNING_LIMIT_SECONDS,
+      started_at: new Date().toISOString(),
+    })
+    .select('id')
+    .single()
+  if (res.error || !res.data) fail('running session', res.error)
+  const sessionId = res.data.id
+  const now = new Date().toISOString()
+  const progress = await admin.from('quiz_session_progress').insert(
+    questions.map((q) => ({
+      session_id: sessionId,
+      question_id: q.id,
+      student_id: c.userId,
+      answer: { selected_option_id: q.optionId },
+      answered_at: now,
+    })),
+  )
+  if (progress.error) fail('running progress', progress.error)
+  return sessionId
 }
 
 const endOfTodayUtc = () => `${new Date().toISOString().slice(0, 10)}T23:59:59.000Z`
 
 async function seedCode(
   admin: Admin,
-  c: { orgId: string; adminId: string; entryId: string; userId: string; subjectId: string },
+  c: {
+    orgId: string
+    adminId: string
+    entryId: string
+    userId: string
+    subjectId: string
+  },
   state: SeedEntryState,
 ): Promise<void> {
   if (state === 'no_code') return
   const now = Date.now()
   const base: Record<string, unknown> = {
-    code: code(),
+    code: randomCode(),
     organization_id: c.orgId,
     issued_by: c.adminId,
     sitting_entry_id: c.entryId,
@@ -96,33 +190,30 @@ async function seedCode(
     })
   }
   if (state === 'finished_passed') {
-    const session = await admin
-      .from('quiz_sessions')
-      .insert({
-        organization_id: c.orgId,
-        student_id: c.userId,
-        mode: 'internal_exam',
-        subject_id: c.subjectId,
-        config: { pass_mark: 75, question_ids: [] },
-        total_questions: 0,
-        started_at: new Date(now - 3_600_000).toISOString(),
-        ended_at: new Date(now - 1_800_000).toISOString(),
-        passed: true,
-        score_percentage: 90,
-      })
-      .select('id')
-      .single()
-    if (session.error || !session.data) fail('quiz session', session.error)
+    const sessionId = await insertPassedSession(admin, {
+      orgId: c.orgId,
+      userId: c.userId,
+      subjectId: c.subjectId,
+      score: 90,
+      endedAt: new Date(now - 1_800_000),
+    })
     Object.assign(base, {
       consumed_at: new Date().toISOString(),
-      consumed_session_id: session.data.id,
+      consumed_session_id: sessionId,
+    })
+  }
+  if (state === 'running') {
+    const sessionId = await insertRunningSession(admin, c)
+    Object.assign(base, {
+      consumed_at: new Date().toISOString(),
+      consumed_session_id: sessionId,
     })
   }
   const res = await admin.from('internal_exam_codes').insert(base)
   if (res.error) fail('code', res.error)
 }
 
-type Subject = { id: string; short: string; course_id: string }
+export type Subject = { id: string; short: string; course_id: string }
 
 async function seedEntries(
   admin: Admin,
@@ -170,9 +261,21 @@ async function seedEntries(
 async function seedAutoRemoved(
   admin: Admin,
   ctx: { orgId: string; adminId: string; sittingId: string; subjects: Subject[] },
-  names: string[],
+  list: { name: string; deactivated?: boolean }[],
 ): Promise<void> {
-  const ids = await createStudents(admin, ctx.orgId, names)
+  const ids = await createStudents(
+    admin,
+    ctx.orgId,
+    list.map((p) => p.name),
+  )
+  const dead = ids.filter((_, i) => list[i]?.deactivated)
+  if (dead.length > 0) {
+    const off = await admin
+      .from('users')
+      .update({ deleted_at: new Date().toISOString() })
+      .in('id', dead)
+    if (off.error) fail('deactivate', off.error)
+  }
   const rows = ids.map((userId) => ({
     organization_id: ctx.orgId,
     resource_id: ctx.sittingId,
@@ -262,7 +365,8 @@ export async function seedSitting(input: SeedInput): Promise<SeedResult> {
   const adminRow = await admin
     .from('users')
     .select('id, organization_id')
-    .eq('email', ADMIN_EMAIL)
+    .eq('email', ADMIN_TEST_EMAIL)
+    .is('deleted_at', null)
     .single()
   if (adminRow.error || !adminRow.data) fail('admin lookup', adminRow.error)
   const { id: adminId, organization_id: orgId } = adminRow.data
@@ -280,7 +384,7 @@ export async function seedSitting(input: SeedInput): Promise<SeedResult> {
     .is('deleted_at', null)
   if (configs.error) fail('exam configs', configs.error)
   const configured = new Set((configs.data ?? []).map((c) => c.subject_id))
-  // Subjects with an exam config first: only those can be issued a code.
+  // Subjects with an exam config first.
   const subjects = [...(subjectRes.data as Subject[])]
     .sort((a, b) => Number(configured.has(b.id)) - Number(configured.has(a.id)))
     .slice(0, 12)
@@ -292,10 +396,10 @@ export async function seedSitting(input: SeedInput): Promise<SeedResult> {
     .insert({
       organization_id: orgId,
       mode: 'remote',
-      invigilator_id: adminId,
+      invigilator_id: input.invigilatorId ?? adminId,
       created_by: adminId,
       scheduled_at: now,
-      permitted_materials: `${EXAM_SITTING_SEED_PREFIX}${randomUUID()}`,
+      permitted_materials: makeSittingSeedMaterials(),
       ...(status !== 'scheduled' ? { started_at: now, started_by: adminId } : {}),
       ...(status === 'closed' ? { closed_at: now, closed_by: adminId } : {}),
     })
@@ -329,14 +433,10 @@ export async function seedSitting(input: SeedInput): Promise<SeedResult> {
       await enrolInCourse(admin, { orgId, adminId, userId, courseId })
     }
   }
-  await seedAutoRemoved(
-    admin,
-    ctx,
-    (input.autoRemoved ?? []).map((p) => p.name),
-  )
+  await seedAutoRemoved(admin, ctx, input.autoRemoved ?? [])
   const people = input.people.map((p, i) => ({ name: p.name, userId: userIds[i] as string }))
   const addable = await seedAddable(admin, orgId, input.addable ?? [])
   const byName = new Map([...people, ...addable].map((p) => [p.name, p.userId]))
   const groups = await seedGroups(admin, { orgId, adminId, byName }, input.groups ?? [])
-  return { sittingId, people, addable, groups }
+  return { sittingId, people, addable, groups, subjects }
 }

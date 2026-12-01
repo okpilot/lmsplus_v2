@@ -24,6 +24,7 @@ type ConfirmDialogProps = Readonly<{
   onConfirm: () => void
   tone?: 'destructive' | 'default'
   error?: string | null
+  finalFocus?: React.RefObject<HTMLElement | null>
 }>
 
 /** Controlled confirm dialog; stays open while `pending`. */
@@ -38,6 +39,7 @@ function ConfirmDialog({
   onConfirm,
   tone = 'destructive',
   error,
+  finalFocus,
 }: Readonly<ConfirmDialogProps>) {
   return (
     <AlertDialog
@@ -47,7 +49,7 @@ function ConfirmDialog({
         onOpenChange(next)
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

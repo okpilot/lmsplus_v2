@@ -98,7 +98,7 @@ test.describe('Dashboard course chips', () => {
   test('a PPL-only student sees no chips and no VFR RT nav entry', async ({ page }) => {
     await login(page, PPL_EMAIL)
     await expect(page.getByTestId('dashboard-course-chips-ready')).toBeAttached()
-    await expect(page.getByTestId('vfr-rt-nav-ready')).toBeAttached()
+    await expect(page.getByTestId('vfr-rt-nav-ready')).not.toHaveCount(0)
     await expect(page.getByText(PPL_SUBJECT, { exact: true })).toBeVisible()
     await expect(page.getByRole('combobox', { name: 'Course' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'VFR RT' })).toHaveCount(0)

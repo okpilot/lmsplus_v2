@@ -49,6 +49,7 @@ export function DesktopTabs({ activeTab, onTabChange }: Readonly<DesktopTabsProp
 type HeaderTimerProps = {
   isExam: boolean
   timeLimitSeconds?: number
+  extraSeconds?: number
   timerStart: number
   onTimeExpired: () => void
 }
@@ -56,6 +57,7 @@ type HeaderTimerProps = {
 function HeaderTimer({
   isExam,
   timeLimitSeconds,
+  extraSeconds,
   timerStart,
   onTimeExpired,
 }: Readonly<HeaderTimerProps>) {
@@ -64,6 +66,7 @@ function HeaderTimer({
   return (
     <ExamCountdownTimer
       timeLimitSeconds={timeLimitSeconds}
+      extraSeconds={extraSeconds}
       startedAt={timerStart}
       onExpired={onTimeExpired}
       className="text-caption"

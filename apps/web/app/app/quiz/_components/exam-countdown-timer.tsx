@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { effectiveLimitSeconds } from '@/lib/session-deadline'
 import { formatClock } from '../../_components/format-clock'
 
 type ExamCountdownTimerProps = {
   timeLimitSeconds: number
+  extraSeconds?: number
   startedAt: number
   onExpired: () => void
   className?: string
@@ -21,13 +23,13 @@ function remainingClass(remaining: number | null): string {
 }
 
 function useCountdownRemaining(
-  timeLimitSeconds: number,
+  effectiveLimit: number,
   startedAt: number,
   onExpired: () => void,
 ): number | null {
   const expiredRef = useRef(false)
   const calcRemaining = useEffectEvent(() =>
-    Math.max(0, timeLimitSeconds - Math.floor((Date.now() - startedAt) / 1000)),
+    Math.max(0, effectiveLimit - Math.floor((Date.now() - startedAt) / 1000)),
   )
   const expire = useEffectEvent(onExpired)
   const [remaining, setRemaining] = useState<number | null>(null)
@@ -50,11 +52,16 @@ function useCountdownRemaining(
 
 export function ExamCountdownTimer({
   timeLimitSeconds,
+  extraSeconds = 0,
   startedAt,
   onExpired,
   className,
 }: Readonly<ExamCountdownTimerProps>) {
-  const remaining = useCountdownRemaining(timeLimitSeconds, startedAt, onExpired)
+  const remaining = useCountdownRemaining(
+    effectiveLimitSeconds(timeLimitSeconds, extraSeconds),
+    startedAt,
+    onExpired,
+  )
 
   return (
     <span className={`tabular-nums ${remainingClass(remaining)} ${className ?? ''}`}>

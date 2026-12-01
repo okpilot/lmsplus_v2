@@ -13,6 +13,7 @@ import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAdminClient } from '../helpers/supabase'
 import {
+  admitEntriesAsService,
   cleanupSittingFixtures,
   createSittingRpc,
   type SittingTrack,
@@ -50,6 +51,7 @@ async function issueOneCode(
   const iss = await adminClient.rpc('issue_sitting_exam_codes', { p_sitting_id: sittingId })
   if (iss.error) throw new Error(`issue: ${iss.error.message}`)
   expect(iss.data?.[0]?.issued).toBe(1)
+  await admitEntriesAsService(admin, sittingId)
   const { data: entry, error: eErr } = await admin
     .from('exam_sitting_entries')
     .select('id')
@@ -181,7 +183,10 @@ test.describe('Red Team: foreign sitting code status oracle (MV)', () => {
     expect(await liveExamSessions(admin, foreignId)).toBe(0)
 
     // CONTROL: the owner starts after Start.
-    const ownerPost = await owner.rpc('start_internal_exam_session', { p_code: code.code })
+    const ownerPost = await owner.rpc('start_internal_exam_session', {
+      p_code: code.code,
+      p_declaration_version: 'remote-v1',
+    })
     expect(ownerPost.error).toBeNull()
     expect(ownerPost.data).toHaveLength(1)
     expect(await codeConsumed(admin, code.id)).not.toBeNull()

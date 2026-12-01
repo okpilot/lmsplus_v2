@@ -65,6 +65,25 @@ export async function insertEntry(
   return data.id
 }
 
+/** Service-role ID check + admission of every live entry of the sitting; `*_by` = the sitting creator. */
+export async function admitEntriesAsService(admin: Admin, sittingId: string): Promise<void> {
+  const sit = await admin.from('exam_sittings').select('created_by').eq('id', sittingId).single()
+  if (sit.error || !sit.data) throw new Error(`exam_sittings: ${sit.error?.message}`)
+  const at = new Date().toISOString()
+  const { data, error } = await admin
+    .from('exam_sitting_entries')
+    .update({
+      id_checked_at: at,
+      id_checked_by: sit.data.created_by,
+      admitted_at: at,
+      admitted_by: sit.data.created_by,
+    })
+    .eq('sitting_id', sittingId)
+    .is('deleted_at', null)
+    .select('id')
+  if (error || (data?.length ?? 0) === 0) throw new Error(`admit entries: ${error?.message}`)
+}
+
 /** Inserts a marked throwaway subject; returns its id. */
 export async function insertMarkedSubject(admin: Admin): Promise<string> {
   const code = `${E2E_REDTEAM_SIT_SUBJECT_PREFIX}${crypto.randomUUID().slice(0, 8).toUpperCase()}`
@@ -84,8 +103,8 @@ type Step = [
   run: () => PromiseLike<{ data: { id: string }[] | null; error: { message: string } | null }>,
 ]
 
-/** Soft-deletes the tracked sittings' entries, candidates and unclosed sittings, then configs and
- *  subjects; per-step accumulator; resets the tracked ids. */
+/** Soft-deletes the tracked sittings' codes, entries, candidates and unclosed sittings, then configs
+ *  and subjects; per-step accumulator; resets the tracked ids. */
 export async function cleanupSittingFixtures(admin: Admin, track: SittingTrack): Promise<void> {
   const errors: string[] = []
   const now = new Date().toISOString()
@@ -97,6 +116,24 @@ export async function cleanupSittingFixtures(admin: Admin, track: SittingTrack):
   const steps: Step[] = []
   if (sids.length > 0) {
     steps.push(
+      [
+        'codes',
+        async () => {
+          const entries = await admin
+            .from('exam_sitting_entries')
+            .select('id')
+            .in('sitting_id', sids)
+          if (entries.error) return { data: null, error: entries.error }
+          const eids = (entries.data ?? []).map((e) => e.id)
+          if (eids.length === 0) return { data: [], error: null }
+          return admin
+            .from('internal_exam_codes')
+            .update({ deleted_at: now })
+            .in('sitting_entry_id', eids)
+            .is('deleted_at', null)
+            .select('id')
+        },
+      ],
       [
         'entries',
         () =>

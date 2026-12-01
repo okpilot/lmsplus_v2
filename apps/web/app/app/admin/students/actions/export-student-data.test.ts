@@ -166,7 +166,24 @@ describe('exportStudentData', () => {
       await exportStudentData({ userId: STUDENT_ID })
 
       expect(mockCollectUserData).toHaveBeenCalledOnce()
-      expect(mockCollectUserData).toHaveBeenCalledWith(expect.anything(), STUDENT_ID)
+      expect(mockCollectUserData).toHaveBeenCalledWith(expect.anything(), STUDENT_ID, {
+        staffRecords: { organizationId: ORG_ID },
+      })
+    })
+  })
+
+  describe('staff records opt-in (B14)', () => {
+    it('passes { staffRecords: { organizationId } } as the only third argument', async () => {
+      mockAdmin()
+      buildStudentLookupChain()
+      mockCollectUserData.mockResolvedValue(MOCK_EXPORT_PAYLOAD)
+
+      await exportStudentData({ userId: STUDENT_ID })
+
+      expect(mockCollectUserData.mock.calls[0]).toHaveLength(3)
+      expect(mockCollectUserData.mock.calls[0]?.[2]).toEqual({
+        staffRecords: { organizationId: ORG_ID },
+      })
     })
   })
 

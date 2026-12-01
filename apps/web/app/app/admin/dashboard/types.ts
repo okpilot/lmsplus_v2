@@ -47,6 +47,7 @@ export type RecentSession = {
   mode: string
   scorePercentage: number | null
   endedAt: string
+  voidedAt: string | null
 }
 
 export type StudentDetail = {
@@ -71,6 +72,7 @@ export type StudentSession = {
   answeredItems: number
   startedAt: string
   endedAt: string | null
+  voidedAt: string | null
 }
 
 export type SessionSort = 'date' | 'mode' | 'score' | 'questions'

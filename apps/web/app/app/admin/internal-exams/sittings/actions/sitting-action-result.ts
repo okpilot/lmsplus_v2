@@ -9,6 +9,7 @@ export type SittingActionResult<T extends object = Record<string, never>> =
 export const SITTING_RPC_ERRORS: Record<string, string> = {
   not_authenticated: 'Not authorized',
   not_admin: 'Not authorized',
+  not_staff: 'Not authorized',
   admin_not_found: 'Not authorized',
   invalid_input: 'Invalid input',
   sitting_not_found: 'Sitting not found',
@@ -54,6 +55,11 @@ export function firstRow(data: unknown): Record<string, unknown> | null {
 export function num(row: Record<string, unknown>, key: string): number {
   const v = row[key]
   return typeof v === 'number' ? v : 0
+}
+
+export function revalidateAnySitting() {
+  revalidatePath(SITTING_ROOT)
+  revalidatePath(`${SITTING_ROOT}/sittings/[sittingId]`, 'page')
 }
 
 export function revalidateSitting(sittingId: string) {

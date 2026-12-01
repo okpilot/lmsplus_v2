@@ -8,36 +8,40 @@ import { parseTab, readTabParam, type TabKey } from '../_search-params'
 import { SittingsTab } from '../sittings/_components/sittings-tab'
 import type { SittingRow, SittingScope } from '../sittings/types'
 import type {
-  ExamSubjectOption,
+  AttemptFilterOptions,
+  AttemptUrlFilters,
   InternalExamAttemptRow,
   InternalExamCodeRow,
   ListCodesFilters,
-  OrgStudentOption,
 } from '../types'
+import { AttemptsFilters } from './attempts-filters'
 import { AttemptsTable } from './attempts-table'
-import { CodesTab } from './codes-tab'
+import { CodesTable } from './codes-table'
+
+const NO_FILTERS: AttemptUrlFilters = {}
+const NO_OPTIONS: AttemptFilterOptions = { subjects: [], sittings: [], groups: [] }
 
 type Props = {
-  students: OrgStudentOption[]
-  subjects: ExamSubjectOption[]
   status?: ListCodesFilters['status']
   codes: InternalExamCodeRow[]
   codesTotalCount: number
   attempts: InternalExamAttemptRow[]
   attemptsTotalCount: number
   pageSize: number
+  filters?: AttemptUrlFilters
+  options?: AttemptFilterOptions
   sittings?: { rows: SittingRow[]; totalCount: number; scope: SittingScope; page: number } | null
 }
 
 export function InternalExamsTabs({
-  students,
-  subjects,
   status,
   codes,
   codesTotalCount,
   attempts,
   attemptsTotalCount,
   pageSize,
+  filters = NO_FILTERS,
+  options = NO_OPTIONS,
   sittings,
 }: Readonly<Props>) {
   const update = useUpdateSearchParams()
@@ -74,17 +78,13 @@ export function InternalExamsTabs({
         {sittings && <SittingsTab {...sittings} />}
       </TabsPanel>
       <TabsPanel value="codes" data-testid="tabpanel-codes">
-        <CodesTab
-          students={students}
-          subjects={subjects}
-          status={status}
-          codes={codes}
-          totalCount={codesTotalCount}
-          pageSize={pageSize}
-        />
+        <CodesTable rows={codes} status={status} totalCount={codesTotalCount} pageSize={pageSize} />
       </TabsPanel>
       <TabsPanel value="attempts" data-testid="tabpanel-attempts">
-        <AttemptsTable rows={attempts} totalCount={attemptsTotalCount} pageSize={pageSize} />
+        <div className="space-y-stack">
+          <AttemptsFilters filters={filters} options={options} />
+          <AttemptsTable rows={attempts} totalCount={attemptsTotalCount} pageSize={pageSize} />
+        </div>
       </TabsPanel>
     </Tabs>
   )

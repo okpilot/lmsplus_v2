@@ -33,9 +33,15 @@ export type GdprExportPayload = {
     score_percentage: number | null
     started_at: string
     ended_at: string | null
+    voided_at: string | null
     current_index: number
     pinned_question_ids: string[]
     active_device_id: string | null
+    declaration_version: string | null
+    declaration_accepted_at: string | null
+    extra_seconds: number
+    end_reason: string | null
+    end_reason_text: string | null
   }>
   quiz_answers: Array<{
     session_id: string
@@ -105,6 +111,51 @@ export type GdprExportPayload = {
     added_by: string | null
     deleted_at: string | null
     deleted_by: string | null
+  }>
+  exam_sitting_candidacies: Array<{
+    id: string
+    sitting_id: string
+    sitting_scheduled_at: string | null
+    sitting_mode: string | null
+    sitting_status: string | null
+    added_at: string
+    deleted_at: string | null
+  }>
+  exam_sitting_entries: Array<{
+    id: string
+    sitting_id: string
+    subject_id: string
+    added_at: string
+    deleted_at: string | null
+    id_checked_at: string | null
+    admitted_at: string | null
+  }>
+  /** Admin export only: staff notes about the subject (current text; soft-deleted rows included). */
+  exam_attempt_notes?: Array<{
+    id: string
+    session_id: string
+    author_id: string
+    note: string
+    created_at: string
+    edited_at: string | null
+    deleted_at: string | null
+  }>
+  /** Admin export only: notes the subject wrote as staff; metadata only (Art. 15(4)). */
+  exam_attempt_notes_authored?: Array<{
+    id: string
+    session_id: string
+    created_at: string
+    edited_at: string | null
+    deleted_at: string | null
+  }>
+  /** Admin export only: incidents the subject logged as staff; metadata only (Art. 15(4)). */
+  exam_sitting_incidents?: Array<{
+    id: string
+    sitting_id: string
+    category: string
+    created_at: string
+    edited_at: string | null
+    deleted_at: string | null
   }>
   audit_events: Array<{
     event_type: string

@@ -284,7 +284,18 @@ describe('getRemoved', () => {
       subjectShort: 'FPM',
       passedAt: '2026-11-17T10:00:00Z',
       noticeSent: false,
+      noNotice: false,
     })
+  })
+
+  it('maps no_notice true to noNotice true', async () => {
+    mockRpc.mockResolvedValue({ data: [{ ...REMOVED, no_notice: true }], error: null })
+    expect((await getRemoved(SID))?.rows[0]?.noNotice).toBe(true)
+  })
+
+  it('maps an absent no_notice column to noNotice false', async () => {
+    mockRpc.mockResolvedValue({ data: [REMOVED], error: null })
+    expect((await getRemoved(SID))?.rows[0]?.noNotice).toBe(false)
   })
 
   it('returns zero rows and total 0 when nothing was auto-removed', async () => {
@@ -296,4 +307,45 @@ describe('getRemoved', () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'sitting_not_found' } })
     expect(await getRemoved(SID)).toBeNull()
   })
+})
+
+describe('getRoster end_reason (3.16c)', () => {
+  it.each([
+    ['misconduct', 'misconduct'],
+    ['technical', 'technical'],
+    [null, null],
+  ])(
+    'a misconduct or technical end reason (%s) reaches the roster entry as %s',
+    async (raw, mapped) => {
+      mockRpc.mockResolvedValue({
+        data: [
+          rosterRow({
+            entries: [{ ...ENTRY, status: 'voided_attempt', end_reason: raw }],
+          }),
+        ],
+        error: null,
+      })
+      const r = await getRoster({ sittingId: SID, page: 1 })
+      expect(r?.rows[0]?.entries[0]?.endReason).toBe(mapped)
+    },
+  )
+
+  it('a missing end reason leaves the entry without one', async () => {
+    mockRpc.mockResolvedValue({ data: [rosterRow()], error: null })
+    const r = await getRoster({ sittingId: SID, page: 1 })
+    expect(r?.rows[0]?.entries[0]?.endReason).toBeNull()
+  })
+
+  it.each(['quit', '', 5, {}])(
+    'C6: an unknown end reason %j leaves the entry without one',
+    async (raw) => {
+      mockRpc.mockResolvedValue({
+        data: [rosterRow({ entries: [{ ...ENTRY, status: 'voided_attempt', end_reason: raw }] })],
+        error: null,
+      })
+      const r = await getRoster({ sittingId: SID, page: 1 })
+      expect(r?.rows[0]?.entries).toHaveLength(1)
+      expect(r?.rows[0]?.entries[0]?.endReason).toBeNull()
+    },
+  )
 })

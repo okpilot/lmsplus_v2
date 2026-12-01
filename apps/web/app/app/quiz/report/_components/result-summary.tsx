@@ -1,4 +1,4 @@
-import { PassFailStatus } from '@/components/kit/status-text'
+import { PassFailStatus, StatusText } from '@/components/kit/status-text'
 import { Card, CardContent } from '@/components/ui/card'
 import { isExamMode, MODE_LABELS, type QuizMode } from '@/lib/constants/exam-modes'
 import type { QuizReportSummary } from '@/lib/queries/quiz-report-types'
@@ -55,6 +55,22 @@ export function ResultSummary({ summary }: Readonly<Props>) {
   const examLabel = isExam ? MODE_LABELS[summary.mode as QuizMode] : null
   const ctx = getReportContext(summary.mode, summary.subjectCode)
   const statsProps = { summary, ...deriveStats(summary) }
+
+  if (summary.voided) {
+    return (
+      <Card>
+        <CardContent>
+          <p className="text-center text-heading">{isExam ? examLabel : ctx.noun}</p>
+          {summary.subjectName && (
+            <p className="text-center text-muted-foreground">{summary.subjectName}</p>
+          )}
+          <div className="mt-4 flex justify-center">
+            <StatusText label="Voided" />
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <Card>

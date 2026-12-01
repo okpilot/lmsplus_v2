@@ -1,0 +1,42 @@
+import { formatTitleDate } from '@/app/app/admin/internal-exams/sittings/_utils/format-dates'
+import { PageHeader } from '@/components/ui/heading'
+import { hasSittingActions } from '../_utils/has-sitting-actions'
+import { canLogIncident } from '../_utils/notes'
+import type { SittingView } from '../[sittingId]/load-sitting-view'
+import { sittingDescription } from '../[sittingId]/sitting-header'
+import { LogIncidentButton } from './log-incident-button'
+import { SittingActions } from './sitting-actions'
+
+function headerActions(view: SittingView) {
+  if (view.degraded) return null
+  const s = view.sitting
+  const log = canLogIncident(s.status)
+  const actions = hasSittingActions(s.status)
+  if (!log && !actions) return null
+  return (
+    <>
+      {log && <LogIncidentButton sittingId={s.id} />}
+      {actions && (
+        <SittingActions
+          sittingId={s.id}
+          status={s.status}
+          notDue={s.notDue}
+          running={s.running}
+          unstartedCodes={s.unstartedCodes}
+        />
+      )}
+    </>
+  )
+}
+
+export function SittingPageHeader({ view }: Readonly<{ view: SittingView }>) {
+  const s = view.sitting
+  return (
+    <PageHeader
+      className="sm:max-lg:flex-col"
+      title={s ? formatTitleDate(s.scheduledAt) : 'Sitting'}
+      description={s ? sittingDescription(s) : undefined}
+      actions={headerActions(view)}
+    />
+  )
+}

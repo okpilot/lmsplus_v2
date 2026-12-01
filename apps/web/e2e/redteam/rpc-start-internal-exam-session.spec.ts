@@ -19,16 +19,26 @@
 import { expect, test } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { cleanupStudentActiveSessions, getAdminClient } from '../helpers/supabase'
+import {
+  admitEntriesAsService,
+  cleanupSittingFixtures,
+  createSittingRpc,
+  type SittingTrack,
+} from './helpers/exam-sitting-seed'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { E2E_REDTEAM_CODE_PREFIX } from './helpers/seed-markers'
 import { ensureExamConfig, pickSubjectWithQuestions } from './helpers/seed-quiz'
 import {
+  ADMIN_EMAIL,
+  ADMIN_PASSWORD,
   ATTACKER_EMAIL,
   ATTACKER_PASSWORD,
+  seedRedTeamAdmin,
   seedRedTeamUsers,
   VICTIM_EMAIL,
   VICTIM_PASSWORD,
 } from './helpers/seed-users'
+import { expectStartPayload, type StartedRow } from './helpers/start-payload'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -431,5 +441,139 @@ test.describe('Red Team: start_internal_exam_session RPC', () => {
       .single()
     expect(postCheckErr).toBeNull()
     expect(postCheck?.ended_at).not.toBeNull()
+  })
+})
+
+test.describe('Red Team: start_internal_exam_session admit gate and declaration columns', () => {
+  let admin: ReturnType<typeof getAdminClient>
+  let adminClient: Awaited<ReturnType<typeof createAuthenticatedClient>>
+  let attackerClient: Awaited<ReturnType<typeof createAuthenticatedClient>>
+  let victimClient: Awaited<ReturnType<typeof createAuthenticatedClient>>
+  let victimUserId: string
+  let subjectId: string
+  let orgId: string
+  const track: SittingTrack = { sittingIds: [], subjectIds: [], adminId: '' }
+
+  test.beforeAll(async () => {
+    admin = getAdminClient()
+    const seed = await seedRedTeamUsers()
+    victimUserId = seed.victimUserId
+    orgId = seed.orgId
+    const a = await seedRedTeamAdmin()
+    track.adminId = a.adminUserId
+    attackerClient = await createAuthenticatedClient(ATTACKER_EMAIL, ATTACKER_PASSWORD)
+    victimClient = await createAuthenticatedClient(VICTIM_EMAIL, VICTIM_PASSWORD)
+    adminClient = await createAuthenticatedClient(ADMIN_EMAIL, ADMIN_PASSWORD)
+    const picked = await pickSubjectWithQuestions(admin, { orgId: seed.orgId })
+    subjectId = picked.subjectId
+    await ensureExamConfig(seed.orgId, subjectId, picked.topicId)
+  })
+
+  test.beforeEach(async () => {
+    await cleanupStudentActiveSessions(ATTACKER_EMAIL)
+    await cleanupStudentActiveSessions(VICTIM_EMAIL)
+  })
+
+  test.afterEach(async () => {
+    const errors: string[] = []
+    try {
+      const { data, error } = await admin
+        .from('quiz_sessions')
+        .update({ deleted_at: new Date().toISOString() })
+        .eq('student_id', victimUserId)
+        .eq('mode', 'internal_exam')
+        .is('deleted_at', null)
+        .select('id')
+      if (error) throw new Error(`sessions: ${error.message}`)
+      if (data?.length)
+        console.warn(
+          'afterEach soft-deleted sessions',
+          data.map((r) => r.id),
+        )
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    try {
+      await cleanupSittingFixtures(admin, track)
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    if (errors.length) throw new Error(errors.join('; '))
+  })
+
+  test('an admitted entry code does not start for another student (code_not_yours)', async () => {
+    const sittingId = await createSittingRpc(adminClient, track.adminId)
+    track.sittingIds.push(sittingId)
+    const add = await adminClient.rpc('add_exam_sitting_candidates', {
+      p_sitting_id: sittingId,
+      p_user_ids: [victimUserId],
+    })
+    expect(add.error).toBeNull()
+    const ent = await adminClient.rpc('add_exam_sitting_entries', {
+      p_sitting_id: sittingId,
+      p_user_ids: [victimUserId],
+      p_subject_ids: [subjectId],
+    })
+    expect(ent.error).toBeNull()
+    expect(
+      (await adminClient.rpc('start_exam_sitting', { p_sitting_id: sittingId })).error,
+    ).toBeNull()
+    const iss = await adminClient.rpc('issue_sitting_exam_codes', { p_sitting_id: sittingId })
+    expect(iss.error).toBeNull()
+    await admitEntriesAsService(admin, sittingId)
+    const { data: entry } = await admin
+      .from('exam_sitting_entries')
+      .select('id')
+      .eq('sitting_id', sittingId)
+      .is('deleted_at', null)
+      .single()
+    const { data: code } = await admin
+      .from('internal_exam_codes')
+      .select('id, code')
+      .eq('sitting_entry_id', entry?.id ?? '')
+      .is('deleted_at', null)
+      .single()
+    if (!code) throw new Error('no sitting code')
+
+    const stolen = await attackerClient.rpc('start_internal_exam_session', { p_code: code.code })
+    expect(stolen.error?.message ?? JSON.stringify(stolen.data)).toMatch(/code_not_yours/)
+    const { data: row } = await admin
+      .from('internal_exam_codes')
+      .select('consumed_at')
+      .eq('id', code.id)
+      .single()
+    expect(row?.consumed_at).toBeNull()
+
+    const own = await victimClient.rpc('start_internal_exam_session', {
+      p_code: code.code,
+      p_declaration_version: 'remote-v1',
+    })
+    expect(own.error).toBeNull()
+    expect(own.data).toHaveLength(1)
+    const started: StartedRow = own.data[0]
+    expect(typeof started.session_id).toBe('string')
+    await expectStartPayload(admin, orgId, subjectId, victimUserId, started)
+  })
+
+  test('anon cannot execute the two-argument signature (42501)', async () => {
+    const { data, error } = await unauthClient.rpc('start_internal_exam_session', {
+      p_code: 'NEVERUSED',
+      p_declaration_version: 'remote-v1',
+    })
+    expect(error?.code).toBe('42501')
+    expect(data).toBeNull()
+  })
+
+  test('a student cannot write the declaration columns through PostgREST (42501)', async () => {
+    for (const patch of [
+      { declaration_version: 'remote-v1' },
+      { declaration_accepted_at: new Date().toISOString() },
+    ]) {
+      const { error } = await attackerClient
+        .from('quiz_sessions')
+        .update(patch)
+        .eq('id', crypto.randomUUID())
+      expect(error?.code, JSON.stringify(patch)).toBe('42501')
+    }
   })
 })

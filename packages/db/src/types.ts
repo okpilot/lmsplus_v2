@@ -316,6 +316,91 @@ export type Database = {
           },
         ]
       }
+      exam_attempt_notes: {
+        Row: {
+          author_id: string
+          created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
+          edited_at: string | null
+          edited_by: string | null
+          id: string
+          note: string
+          organization_id: string
+          session_id: string
+          student_id: string
+        }
+        Insert: {
+          author_id: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          edited_at?: string | null
+          edited_by?: string | null
+          id?: string
+          note: string
+          organization_id: string
+          session_id: string
+          student_id: string
+        }
+        Update: {
+          author_id?: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          edited_at?: string | null
+          edited_by?: string | null
+          id?: string
+          note?: string
+          organization_id?: string
+          session_id?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'exam_attempt_notes_author_id_fkey'
+            columns: ['author_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_attempt_notes_deleted_by_fkey'
+            columns: ['deleted_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_attempt_notes_edited_by_fkey'
+            columns: ['edited_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_attempt_notes_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_attempt_notes_session_id_fkey'
+            columns: ['session_id']
+            isOneToOne: false
+            referencedRelation: 'quiz_sessions'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_attempt_notes_student_id_fkey'
+            columns: ['student_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       exam_config_distributions: {
         Row: {
           exam_config_id: string
@@ -481,9 +566,13 @@ export type Database = {
       exam_sitting_entries: {
         Row: {
           added_at: string
+          admitted_at: string | null
+          admitted_by: string | null
           deleted_at: string | null
           deleted_by: string | null
           id: string
+          id_checked_at: string | null
+          id_checked_by: string | null
           organization_id: string
           sitting_id: string
           subject_id: string
@@ -491,9 +580,13 @@ export type Database = {
         }
         Insert: {
           added_at?: string
+          admitted_at?: string | null
+          admitted_by?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
           id?: string
+          id_checked_at?: string | null
+          id_checked_by?: string | null
           organization_id: string
           sitting_id: string
           subject_id: string
@@ -501,9 +594,13 @@ export type Database = {
         }
         Update: {
           added_at?: string
+          admitted_at?: string | null
+          admitted_by?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
           id?: string
+          id_checked_at?: string | null
+          id_checked_by?: string | null
           organization_id?: string
           sitting_id?: string
           subject_id?: string
@@ -511,8 +608,22 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: 'exam_sitting_entries_admitted_by_fkey'
+            columns: ['admitted_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
             foreignKeyName: 'exam_sitting_entries_deleted_by_fkey'
             columns: ['deleted_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_sitting_entries_id_checked_by_fkey'
+            columns: ['id_checked_by']
             isOneToOne: false
             referencedRelation: 'users'
             referencedColumns: ['id']
@@ -544,6 +655,84 @@ export type Database = {
             isOneToOne: false
             referencedRelation: 'users'
             referencedColumns: ['id']
+          },
+        ]
+      }
+      exam_sitting_incidents: {
+        Row: {
+          author_id: string
+          category: string
+          created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
+          edited_at: string | null
+          edited_by: string | null
+          id: string
+          incident_text: string
+          organization_id: string
+          sitting_id: string
+        }
+        Insert: {
+          author_id: string
+          category: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          edited_at?: string | null
+          edited_by?: string | null
+          id?: string
+          incident_text: string
+          organization_id: string
+          sitting_id: string
+        }
+        Update: {
+          author_id?: string
+          category?: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          edited_at?: string | null
+          edited_by?: string | null
+          id?: string
+          incident_text?: string
+          organization_id?: string
+          sitting_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'exam_sitting_incidents_author_id_fkey'
+            columns: ['author_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_sitting_incidents_deleted_by_fkey'
+            columns: ['deleted_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_sitting_incidents_edited_by_fkey'
+            columns: ['edited_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_sitting_incidents_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'exam_sitting_incidents_sitting_id_organization_id_fkey'
+            columns: ['sitting_id', 'organization_id']
+            isOneToOne: false
+            referencedRelation: 'exam_sittings'
+            referencedColumns: ['id', 'organization_id']
           },
         ]
       }
@@ -1310,8 +1499,13 @@ export type Database = {
           correct_count: number
           created_at: string
           current_index: number
+          declaration_accepted_at: string | null
+          declaration_version: string | null
           deleted_at: string | null
+          end_reason: string | null
+          end_reason_text: string | null
           ended_at: string | null
+          extra_seconds: number
           id: string
           mode: string
           organization_id: string
@@ -1325,6 +1519,7 @@ export type Database = {
           time_limit_seconds: number | null
           topic_id: string | null
           total_questions: number
+          voided_at: string | null
         }
         Insert: {
           active_device_id?: string | null
@@ -1332,8 +1527,13 @@ export type Database = {
           correct_count?: number
           created_at?: string
           current_index?: number
+          declaration_accepted_at?: string | null
+          declaration_version?: string | null
           deleted_at?: string | null
+          end_reason?: string | null
+          end_reason_text?: string | null
           ended_at?: string | null
+          extra_seconds?: number
           id?: string
           mode: string
           organization_id: string
@@ -1347,6 +1547,7 @@ export type Database = {
           time_limit_seconds?: number | null
           topic_id?: string | null
           total_questions?: number
+          voided_at?: string | null
         }
         Update: {
           active_device_id?: string | null
@@ -1354,8 +1555,13 @@ export type Database = {
           correct_count?: number
           created_at?: string
           current_index?: number
+          declaration_accepted_at?: string | null
+          declaration_version?: string | null
           deleted_at?: string | null
+          end_reason?: string | null
+          end_reason_text?: string | null
           ended_at?: string | null
+          extra_seconds?: number
           id?: string
           mode?: string
           organization_id?: string
@@ -1369,6 +1575,7 @@ export type Database = {
           time_limit_seconds?: number | null
           topic_id?: string | null
           total_questions?: number
+          voided_at?: string | null
         }
         Relationships: [
           {
@@ -1735,6 +1942,77 @@ export type Database = {
           },
         ]
       }
+      counted_student_responses: {
+        Row: {
+          blank_index: number | null
+          created_at: string | null
+          id: string | null
+          is_correct: boolean | null
+          organization_id: string | null
+          question_id: string | null
+          response_text: string | null
+          response_time_ms: number | null
+          selected_option_id: string | null
+          session_id: string | null
+          student_id: string | null
+        }
+        Insert: {
+          blank_index?: number | null
+          created_at?: string | null
+          id?: string | null
+          is_correct?: boolean | null
+          organization_id?: string | null
+          question_id?: string | null
+          response_text?: string | null
+          response_time_ms?: number | null
+          selected_option_id?: string | null
+          session_id?: string | null
+          student_id?: string | null
+        }
+        Update: {
+          blank_index?: number | null
+          created_at?: string | null
+          id?: string | null
+          is_correct?: boolean | null
+          organization_id?: string | null
+          question_id?: string | null
+          response_text?: string | null
+          response_time_ms?: number | null
+          selected_option_id?: string | null
+          session_id?: string | null
+          student_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'student_responses_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'student_responses_question_id_fkey'
+            columns: ['question_id']
+            isOneToOne: false
+            referencedRelation: 'questions'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'student_responses_session_id_fkey'
+            columns: ['session_id']
+            isOneToOne: false
+            referencedRelation: 'quiz_sessions'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'student_responses_student_id_fkey'
+            columns: ['student_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Functions: {
       _answer_feedback: {
@@ -1846,8 +2124,13 @@ export type Database = {
           correct_count: number
           created_at: string
           current_index: number
+          declaration_accepted_at: string | null
+          declaration_version: string | null
           deleted_at: string | null
+          end_reason: string | null
+          end_reason_text: string | null
           ended_at: string | null
+          extra_seconds: number
           id: string
           mode: string
           organization_id: string
@@ -1861,6 +2144,7 @@ export type Database = {
           time_limit_seconds: number | null
           topic_id: string | null
           total_questions: number
+          voided_at: string | null
         }
         SetofOptions: {
           from: '*'
@@ -1920,6 +2204,10 @@ export type Database = {
           p3: number
         }[]
       }
+      add_attempt_note: {
+        Args: { p_session_id: string; p_text: string }
+        Returns: undefined
+      }
       add_exam_sitting_candidates: {
         Args: {
           p_group_ids?: string[]
@@ -1950,10 +2238,15 @@ export type Database = {
           skipped_passed: number
         }[]
       }
+      add_sitting_incident: {
+        Args: { p_category: string; p_sitting_id: string; p_text: string }
+        Returns: undefined
+      }
       add_student_group_members: {
         Args: { p_group_id: string; p_user_ids: string[] }
         Returns: number
       }
+      admit_sitting_entry: { Args: { p_entry_id: string }; Returns: undefined }
       answer_matches: {
         Args: { p_candidate: string; p_norm_response: string }
         Returns: boolean
@@ -2027,12 +2320,29 @@ export type Database = {
         Args: { p_description?: string; p_name: string }
         Returns: string
       }
+      delete_attempt_note: { Args: { p_note_id: string }; Returns: undefined }
+      delete_sitting_incident: {
+        Args: { p_incident_id: string }
+        Returns: undefined
+      }
       delete_student_group: { Args: { p_group_id: string }; Returns: undefined }
       dialog_fill_blanks_delimiter_free: {
         Args: { p_blanks: Json }
         Returns: boolean
       }
       discard_saved_quiz: { Args: { p_session_id: string }; Returns: undefined }
+      edit_attempt_note: {
+        Args: { p_note_id: string; p_text: string }
+        Returns: undefined
+      }
+      edit_sitting_incident: {
+        Args: { p_category: string; p_incident_id: string; p_text: string }
+        Returns: undefined
+      }
+      end_internal_attempt: {
+        Args: { p_reason: string; p_session_id: string; p_text: string }
+        Returns: undefined
+      }
       finish_quiz_session: {
         Args: { p_device_id: string; p_session_id: string }
         Returns: Json
@@ -2201,6 +2511,26 @@ export type Database = {
           n: number
           subtopic_id: string
           topic_id: string
+        }[]
+      }
+      get_invigilation_sitting: {
+        Args: { p_sitting_id: string }
+        Returns: {
+          candidates: number
+          closed_at: string
+          day_ended: boolean
+          entries: number
+          finished: number
+          invigilator_name: string
+          mode: string
+          not_due: boolean
+          permitted_materials: string
+          running: number
+          scheduled_at: string
+          sitting_id: string
+          started_at: string
+          status: string
+          unstarted_codes: number
         }[]
       }
       get_pending_removal_notices: {
@@ -2377,14 +2707,6 @@ export type Database = {
       is_admin: { Args: never; Returns: boolean }
       is_valid_diagram_config: { Args: { p_config: Json }; Returns: boolean }
       is_valid_ordering_items: { Args: { p_items: Json }; Returns: boolean }
-      issue_internal_exam_code: {
-        Args: { p_student_id: string; p_subject_id: string }
-        Returns: {
-          code: string
-          code_id: string
-          expires_at: string
-        }[]
-      }
       issue_sitting_exam_codes: {
         Args: {
           p_entry_ids?: string[]
@@ -2400,6 +2722,19 @@ export type Database = {
           skipped_no_config: number
           skipped_not_enrolled: number
           skipped_passed: number
+        }[]
+      }
+      list_attempt_notes: {
+        Args: { p_session_id: string }
+        Returns: {
+          author_id: string
+          author_name: string
+          created_at: string
+          edited_at: string
+          edited_by_name: string
+          id: string
+          note: string
+          total_count: number
         }[]
       }
       list_exam_sitting_people: {
@@ -2426,6 +2761,7 @@ export type Database = {
         Args: { p_sitting_id: string }
         Returns: {
           entry_id: string
+          no_notice: boolean
           notice_sent: boolean
           passed_at: string
           removed_at: string
@@ -2475,9 +2811,35 @@ export type Database = {
           total_count: number
         }[]
       }
+      list_invigilation_roster: {
+        Args: { p_limit: number; p_offset: number; p_sitting_id: string }
+        Returns: {
+          admitted_at: string
+          answered_count: number
+          end_reason: string
+          end_reason_text: string
+          entry_id: string
+          full_name: string
+          id_checked_at: string
+          last_activity: string
+          note_count: number
+          passed: boolean
+          score: number
+          session_id: string
+          started_at: string
+          status: string
+          subject_name: string
+          subject_short: string
+          time_limit_seconds: number
+          total_count: number
+          total_questions: number
+          user_id: string
+        }[]
+      }
       list_my_active_internal_exam_codes: {
         Args: never
         Returns: {
+          admitted: boolean
           expires_at: string
           id: string
           issued_at: string
@@ -2496,6 +2858,7 @@ export type Database = {
         Returns: {
           answered_count: number
           attempt_number: number
+          end_reason: string
           ended_at: string
           id: string
           passed: boolean
@@ -2505,6 +2868,37 @@ export type Database = {
           subject_name: string
           subject_short: string
           total_questions: number
+          voided_at: string
+        }[]
+      }
+      list_my_invigilation_sittings: {
+        Args: { p_limit: number; p_offset: number; p_scope: string }
+        Returns: {
+          candidates: number
+          entries: number
+          finished: number
+          invigilator_name: string
+          mode: string
+          running: number
+          scheduled_at: string
+          sitting_id: string
+          status: string
+          total_count: number
+          unstarted_codes: number
+        }[]
+      }
+      list_sitting_incidents: {
+        Args: { p_sitting_id: string }
+        Returns: {
+          author_id: string
+          author_name: string
+          category: string
+          created_at: string
+          edited_at: string
+          edited_by_name: string
+          id: string
+          incident_text: string
+          total_count: number
         }[]
       }
       normalize_answer: { Args: { '': string }; Returns: string }
@@ -2620,7 +3014,7 @@ export type Database = {
         }[]
       }
       start_internal_exam_session: {
-        Args: { p_code: string }
+        Args: { p_code: string; p_declaration_version?: string }
         Returns: {
           pass_mark: number
           question_ids: string[]
@@ -2666,7 +3060,11 @@ export type Database = {
         Returns: {
           changed: boolean
           codes_restamped: number
+          new_mode: string
+          new_scheduled_at: string
           notify_code_ids: string[]
+          old_mode: string
+          old_scheduled_at: string
         }[]
       }
       update_student_group: {

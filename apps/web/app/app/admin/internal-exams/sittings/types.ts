@@ -1,3 +1,7 @@
+import type { END_REASONS } from '@repo/db/schema'
+import type { SittingMode } from '@/lib/utils/sitting-mode-label'
+import type { SittingStatus } from '@/lib/utils/sitting-status'
+
 export const SITTING_BASE = '/app/admin/internal-exams/sittings'
 
 export type SittingScope = 'upcoming' | 'open' | 'past' | 'cancelled'
@@ -5,12 +9,12 @@ export const SITTING_SCOPES: readonly SittingScope[] = ['upcoming', 'open', 'pas
 
 export const SITTINGS_PAGE_SIZE = 50
 
-export type SittingStatus = 'scheduled' | 'open' | 'closed' | 'cancelled'
+export type { SittingStatus }
 
 export type SittingRow = {
   id: string
   scheduledAt: string
-  mode: 'remote' | 'in_person'
+  mode: SittingMode
   status: SittingStatus
   invigilatorId: string
   invigilatorName: string
@@ -82,6 +86,7 @@ export type RosterEntry = {
   courseId: string | null
   courseName: string | null
   status: EntryStatus
+  endReason: (typeof END_REASONS)[number] | null
   attemptNumber: number | null
   passed: boolean | null
   score: number | null
@@ -111,6 +116,8 @@ export type RemovedEntryRow = {
   passedAt: string | null
   removedAt: string
   noticeSent: boolean
+  /** Unsent and the student gets no notice (not active in the org or no email). */
+  noNotice: boolean
 }
 
 /** URL value of the Show filter; `attempts` maps to the RPC value `has_attempts`. */

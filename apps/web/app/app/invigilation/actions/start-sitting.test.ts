@@ -1,0 +1,91 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SITTING_RPC_ERRORS } from '@/app/app/admin/internal-exams/sittings/actions/sitting-action-result'
+
+const mockRevalidatePath = vi.hoisted(() => vi.fn())
+const mockRequireStaff = vi.hoisted(() => vi.fn())
+const mockRpc = vi.hoisted(() => vi.fn())
+
+vi.mock('next/cache', () => ({ revalidatePath: mockRevalidatePath }))
+vi.mock('@/lib/auth/require-staff', () => ({ requireStaff: mockRequireStaff }))
+
+import { startSitting } from './start-sitting'
+
+const SID = '00000000-0000-4000-a000-0000000000a1'
+const RPC = 'start_exam_sitting'
+const FALLBACK = 'Failed to start sitting'
+const TOKENS = [
+  'admin_not_found',
+  'not_admin',
+  'not_authenticated',
+  'sitting_closed',
+  'sitting_day_ended',
+  'sitting_not_due',
+  'sitting_not_found',
+  'sitting_not_open',
+  'sitting_not_scheduled',
+]
+const OK_DATA = [{ codes_voided: 4, attempts_running: 1, absent_count: 2 }]
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  mockRequireStaff.mockResolvedValue({
+    supabase: { rpc: mockRpc },
+    organizationId: 'o',
+    userId: 'u',
+    role: 'instructor',
+  })
+})
+
+describe('startSitting (staff)', () => {
+  it.each([undefined, {}, { sittingId: 'x' }, { sittingId: 5 }])(
+    'rejects invalid input %j without calling the RPC',
+    async (input) => {
+      expect(await startSitting(input)).toEqual({ success: false, error: 'Invalid input' })
+      expect(mockRpc).not.toHaveBeenCalled()
+    },
+  )
+
+  it('calls the RPC with exactly { p_sitting_id }', async () => {
+    mockRpc.mockResolvedValue({ data: OK_DATA, error: null })
+    await startSitting({ sittingId: SID })
+    expect(mockRpc).toHaveBeenCalledWith(RPC, { p_sitting_id: SID })
+  })
+
+  it('propagates a requireStaff rejection and never calls the RPC', async () => {
+    mockRequireStaff.mockRejectedValue(new Error('NEXT_REDIRECT'))
+    await expect(startSitting({ sittingId: SID })).rejects.toThrow('NEXT_REDIRECT')
+    expect(mockRpc).not.toHaveBeenCalled()
+  })
+
+  it.each(TOKENS)('maps token %s via SITTING_RPC_ERRORS, logs, no revalidate', async (token) => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: token } })
+    expect(await startSitting({ sittingId: SID })).toEqual({
+      success: false,
+      error: SITTING_RPC_ERRORS[token],
+    })
+    expect(console.error).toHaveBeenCalled()
+    expect(mockRevalidatePath).not.toHaveBeenCalled()
+  })
+
+  it('returns the fallback for an unknown error and never the raw message', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'pg: secret detail' } })
+    const r = await startSitting({ sittingId: SID })
+    expect(r).toEqual({ success: false, error: FALLBACK })
+    expect(JSON.stringify(r)).not.toContain('secret')
+    expect(console.error).toHaveBeenCalled()
+  })
+
+  it('returns { success: true } and revalidates staff and admin paths', async () => {
+    mockRpc.mockResolvedValue({ data: [{ started_at: 'x' }], error: null })
+    expect(await startSitting({ sittingId: SID })).toEqual({ success: true })
+    for (const p of [
+      '/app/invigilation',
+      `/app/invigilation/${SID}`,
+      '/app/admin/internal-exams',
+      `/app/admin/internal-exams/sittings/${SID}`,
+    ]) {
+      expect(mockRevalidatePath).toHaveBeenCalledWith(p)
+    }
+  })
+})

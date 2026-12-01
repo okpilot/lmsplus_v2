@@ -17,6 +17,7 @@ import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAdminClient } from '../helpers/supabase'
 import {
+  admitEntriesAsService,
   cleanupSittingFixtures,
   createSittingRpc,
   type SittingTrack,
@@ -61,6 +62,7 @@ async function startedSittingCode(
   const iss = await adminClient.rpc('issue_sitting_exam_codes', { p_sitting_id: sittingId })
   if (iss.error) throw new Error(`issue: ${iss.error.message}`)
   expect(iss.data?.[0]?.issued, JSON.stringify(iss.data)).toBe(1)
+  await admitEntriesAsService(admin, sittingId)
   const { data: entry, error: eErr } = await admin
     .from('exam_sitting_entries')
     .select('id')
@@ -233,7 +235,10 @@ test.describe('Red Team: sitting code redeem vs Close race (MU)', () => {
 
     // CONTROL: redeem then close -> attempt counted running, code consumed.
     const c2 = await issue(cs)
-    const s2 = await client(cs).rpc('start_internal_exam_session', { p_code: c2.code })
+    const s2 = await client(cs).rpc('start_internal_exam_session', {
+      p_code: c2.code,
+      p_declaration_version: 'remote-v1',
+    })
     expect(s2.error).toBeNull()
     const close2 = await adminClient.rpc('close_exam_sitting', { p_sitting_id: c2.sittingId })
     expect(close2.error).toBeNull()
@@ -251,7 +256,10 @@ test.describe('Red Team: sitting code redeem vs Close race (MU)', () => {
       const it = issued.get(uid)
       if (!it) throw new Error(`no code for ${uid}`)
       const [start, close] = await Promise.all([
-        client(uid).rpc('start_internal_exam_session', { p_code: it.code }),
+        client(uid).rpc('start_internal_exam_session', {
+          p_code: it.code,
+          p_declaration_version: 'remote-v1',
+        }),
         sleep(i).then(() => adminClient.rpc('close_exam_sitting', { p_sitting_id: it.sittingId })),
       ])
       const s = await codeState(admin, it.codeId)

@@ -43,7 +43,8 @@
       "ip-address": ">=10.7.4 <11",
       "esbuild": ">=0.28.1 <0.29",
       "js-yaml": ">=4.3.2 <5",
-      "next": ">=16.4.2 <16.5"
+      "next": ">=16.4.2 <16.5",
+      "cross-spawn@7": ">=7.1.0 <8"
     },
     "auditConfig": {
       "ignoreGhsas": [

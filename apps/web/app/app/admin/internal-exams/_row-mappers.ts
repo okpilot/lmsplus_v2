@@ -16,7 +16,9 @@ export type CodeRowRaw = {
   emailed_at: string | null
   easa_subjects: { name: string | null } | null
   users: { full_name: string | null; email: string | null } | null
-  quiz_sessions: { ended_at: string | null } | null
+  quiz_sessions: { ended_at: string | null; deleted_at: string | null } | null
+  sitting_entry_id: string | null
+  exam_sitting_entries: { sitting_id: string; exam_sittings: { status: string } | null } | null
 }
 
 export type AttemptRowRaw = {
@@ -29,9 +31,18 @@ export type AttemptRowRaw = {
   correct_count: number | null
   score_percentage: number | string | null
   passed: boolean | null
+  voided_at: string | null
   easa_subjects: { name: string | null } | null
   users: { full_name: string | null; email: string | null } | null
-  internal_exam_codes: { void_reason: string | null }[] | null
+  internal_exam_codes:
+    | {
+        void_reason: string | null
+        exam_sitting_entries?: {
+          sitting_id: string
+          exam_sittings: { scheduled_at: string } | null
+        } | null
+      }[]
+    | null
 }
 
 function deriveStatus(
@@ -39,12 +50,14 @@ function deriveStatus(
     consumed_at: string | null
     voided_at: string | null
     expires_at: string
+    exam_sitting_entries: CodeRowRaw['exam_sitting_entries']
   },
   nowMs: number,
 ): InternalExamCodeStatus {
   if (row.voided_at) return 'voided'
   if (row.consumed_at) return 'consumed'
   if (new Date(row.expires_at).getTime() <= nowMs) return 'expired'
+  if (row.exam_sitting_entries?.exam_sittings?.status === 'scheduled') return 'waiting'
   return 'active'
 }
 
@@ -73,10 +86,15 @@ export function mapCodeRow(r: CodeRowRaw, nowMs: number): InternalExamCodeRow {
     emailedAt: r.emailed_at,
     status: deriveStatus(r, nowMs),
     sessionEndedAt: r.quiz_sessions?.ended_at ?? null,
+    sessionDeletedAt: r.quiz_sessions?.deleted_at ?? null,
+    sittingId: r.exam_sitting_entries?.sitting_id ?? null,
+    sittingEntryId: r.sitting_entry_id,
   }
 }
 
 export function mapAttemptRow(r: AttemptRowRaw, answeredItems: number): InternalExamAttemptRow {
+  // consumed_session_id has no UNIQUE: take the first code that carries a sitting entry.
+  const entry = r.internal_exam_codes?.find((c) => c.exam_sitting_entries)?.exam_sitting_entries
   return {
     sessionId: r.id,
     studentId: r.student_id,
@@ -93,6 +111,9 @@ export function mapAttemptRow(r: AttemptRowRaw, answeredItems: number): Internal
     answeredItems,
     scorePercentage: r.score_percentage != null ? Number(r.score_percentage) : null,
     passed: r.passed,
+    voidedAt: r.voided_at,
     voidReason: r.internal_exam_codes?.[0]?.void_reason ?? null,
+    sittingId: entry?.sitting_id ?? null,
+    sittingAt: entry?.exam_sittings?.scheduled_at ?? null,
   }
 }

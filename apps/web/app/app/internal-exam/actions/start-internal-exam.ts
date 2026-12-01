@@ -5,10 +5,12 @@ import { z } from 'zod'
 import { blockedFlag, type WithBlocked } from '@/app/app/quiz/actions/_blocked-start'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 import { matchRpcError } from '@/lib/rpc-error-match'
+import { DECLARATION_VERSION } from '../_utils/declaration'
 import { START_INTERNAL_EXAM_ERROR_MESSAGES } from './_error-messages'
 
 const StartInternalExamInput = z.object({
   code: z.string().min(1).max(64),
+  declarationVersion: z.enum(DECLARATION_VERSION).optional(),
 })
 
 const RpcRowSchema = z.object({
@@ -52,6 +54,7 @@ export async function startInternalExam(raw: unknown): Promise<StartInternalExam
 
     const { data, error } = await supabase.rpc('start_internal_exam_session', {
       p_code: parsed.data.code,
+      p_declaration_version: parsed.data.declarationVersion,
     })
 
     if (error) {

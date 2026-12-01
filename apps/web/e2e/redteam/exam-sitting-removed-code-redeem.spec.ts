@@ -18,6 +18,7 @@ import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAdminClient } from '../helpers/supabase'
 import {
+  admitEntriesAsService,
   cleanupSittingFixtures,
   createSittingRpc,
   type SittingTrack,
@@ -61,6 +62,7 @@ async function enterAndIssue(
   const iss = await adminClient.rpc('issue_sitting_exam_codes', { p_sitting_id: sittingId })
   if (iss.error) throw new Error(`issue: ${iss.error.message}`)
   expect(iss.data?.[0]?.issued, JSON.stringify(iss.data)).toBe(userIds.length)
+  await admitEntriesAsService(admin, sittingId)
   const out = new Map<string, Code & { entryId: string }>()
   for (const uid of userIds) {
     const { data: entry, error: eErr } = await admin
@@ -249,6 +251,7 @@ test.describe('Red Team: removed sitting code redeem (MR)', () => {
     if (!keep) throw new Error('keep: no code')
     const { data: ok, error: okErr } = await clients.keep.rpc('start_internal_exam_session', {
       p_code: keep.code,
+      p_declaration_version: 'remote-v1',
     })
     expect(okErr).toBeNull()
     expect(typeof ok?.[0]?.session_id).toBe('string')
