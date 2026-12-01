@@ -258,9 +258,9 @@ describe('voided attempts are excluded from admin roster, weak topics and KPI se
   })
 
   describe('AC3: get_admin_dashboard_kpis', () => {
-    it('sessionsThisPeriod is N before the void and N-1 after', () => {
-      expect(snap.before.sessions).toBeGreaterThanOrEqual(2)
-      expect(snap.after.sessions).toBe(snap.before.sessions - 1)
+    it('sessionsThisPeriod is 2 before the void and 1 after', () => {
+      expect(snap.before.sessions).toBe(2)
+      expect(snap.after.sessions).toBe(1)
     })
   })
 })
