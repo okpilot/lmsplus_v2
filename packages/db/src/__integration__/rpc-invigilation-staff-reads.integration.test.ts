@@ -95,6 +95,8 @@ const ROSTER_KEYS = [
   'id_checked_at',
   'admitted_at',
   'note_count',
+  'end_reason',
+  'end_reason_text',
 ]
 
 type UidKey = 'a1' | 'i1' | 'i2' | 'deadi' | 'deada' | 's1' | 's2' | 's3' | 's4' | 'b1' | 'bi1'

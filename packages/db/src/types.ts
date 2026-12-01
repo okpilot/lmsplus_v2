@@ -1502,6 +1502,8 @@ export type Database = {
           declaration_accepted_at: string | null
           declaration_version: string | null
           deleted_at: string | null
+          end_reason: string | null
+          end_reason_text: string | null
           ended_at: string | null
           extra_seconds: number
           id: string
@@ -1528,6 +1530,8 @@ export type Database = {
           declaration_accepted_at?: string | null
           declaration_version?: string | null
           deleted_at?: string | null
+          end_reason?: string | null
+          end_reason_text?: string | null
           ended_at?: string | null
           extra_seconds?: number
           id?: string
@@ -1554,6 +1558,8 @@ export type Database = {
           declaration_accepted_at?: string | null
           declaration_version?: string | null
           deleted_at?: string | null
+          end_reason?: string | null
+          end_reason_text?: string | null
           ended_at?: string | null
           extra_seconds?: number
           id?: string
@@ -2050,6 +2056,8 @@ export type Database = {
           declaration_accepted_at: string | null
           declaration_version: string | null
           deleted_at: string | null
+          end_reason: string | null
+          end_reason_text: string | null
           ended_at: string | null
           extra_seconds: number
           id: string
@@ -2258,6 +2266,10 @@ export type Database = {
       }
       edit_sitting_incident: {
         Args: { p_category: string; p_incident_id: string; p_text: string }
+        Returns: undefined
+      }
+      end_internal_attempt: {
+        Args: { p_reason: string; p_session_id: string; p_text: string }
         Returns: undefined
       }
       finish_quiz_session: {
@@ -2733,6 +2745,8 @@ export type Database = {
         Returns: {
           admitted_at: string
           answered_count: number
+          end_reason: string
+          end_reason_text: string
           entry_id: string
           full_name: string
           id_checked_at: string

@@ -357,3 +357,7 @@ export const ToggleExamConfigSchema = z.object({
   subjectId: z.uuid(),
   enabled: z.boolean(),
 })
+
+/** Mirrors the `quiz_sessions_end_reason_chk` / `quiz_sessions_end_reason_text_chk` CHECKs (migration 20261130000600). */
+export const END_REASONS = ['misconduct', 'technical'] as const
+export const END_REASON_TEXT_MAX = 500
