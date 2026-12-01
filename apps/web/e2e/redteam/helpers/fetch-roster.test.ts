@@ -34,38 +34,56 @@ describe('fetchFullRoster', () => {
       data: a.p_offset === 0 ? roster.slice(0, 100) : [],
       error: null,
     }))
-    await expect(fetchFullRoster({ rpc }, {}, 100)).rejects.toThrow()
+    await expect(fetchFullRoster({ rpc }, {}, 100)).rejects.toThrow(/fetched 100 of 250/)
   })
 
   it('throws on a duplicate id across pages', async () => {
     const roster = makeRoster(150)
     roster[120] = { id: 'id-5', total_count: 150 }
-    await expect(fetchFullRoster(stub(roster), {}, 100)).rejects.toThrow()
+    await expect(fetchFullRoster(stub(roster), {}, 100)).rejects.toThrow(
+      /duplicate ids across pages/,
+    )
   })
 
   it('throws on non-numeric total_count', async () => {
     const roster = makeRoster(3).map((r) => ({ ...r, total_count: 'x' }))
-    await expect(fetchFullRoster(stub(roster), {}, 100)).rejects.toThrow()
+    await expect(fetchFullRoster(stub(roster), {}, 100)).rejects.toThrow(/page 0: bad row shape/)
   })
 
   it('throws on missing total_count', async () => {
     const roster = makeRoster(3).map((r) => ({ id: r.id }))
-    await expect(fetchFullRoster(stub(roster), {}, 100)).rejects.toThrow()
+    await expect(fetchFullRoster(stub(roster), {}, 100)).rejects.toThrow(/page 0: bad row shape/)
   })
 
   it('throws when total_count changes between pages', async () => {
     const roster = makeRoster(150).map((r, i) => ({ ...r, total_count: i < 100 ? 150 : 151 }))
-    await expect(fetchFullRoster(stub(roster), {}, 100)).rejects.toThrow()
+    await expect(fetchFullRoster(stub(roster), {}, 100)).rejects.toThrow(
+      /page 1: total_count changed 150 -> 151/,
+    )
   })
 
   it('throws on rpc error', async () => {
     const rpc = vi.fn(async () => ({ data: null, error: { message: 'boom' } }))
-    await expect(fetchFullRoster({ rpc }, {}, 100)).rejects.toThrow(/boom/)
+    await expect(fetchFullRoster({ rpc }, {}, 100)).rejects.toThrow(/page 0: boom/)
   })
 
   it('throws on non-array data', async () => {
     const rpc = vi.fn(async () => ({ data: { id: 'x' }, error: null }))
-    await expect(fetchFullRoster({ rpc }, {}, 100)).rejects.toThrow()
+    await expect(fetchFullRoster({ rpc }, {}, 100)).rejects.toThrow(/page 0: bad shape/)
+  })
+
+  it('throws on a null row', async () => {
+    const rpc = vi.fn(async () => ({ data: [null], error: null }))
+    await expect(fetchFullRoster({ rpc }, {}, 100)).rejects.toThrow(/page 0: bad row shape/)
+  })
+
+  it('stops at MAX_PAGES when total_count is never reached', async () => {
+    const rpc = vi.fn(async (_n: string, a: { p_limit: number; p_offset: number }) => ({
+      data: [{ id: `id-${a.p_offset}`, total_count: 1e9 }],
+      error: null,
+    }))
+    await expect(fetchFullRoster({ rpc }, {}, 1)).rejects.toThrow(/fetched 200 of 1000000000/)
+    expect(rpc).toHaveBeenCalledTimes(200)
   })
 
   it('passes extra.p_status and cannot override paging', async () => {
