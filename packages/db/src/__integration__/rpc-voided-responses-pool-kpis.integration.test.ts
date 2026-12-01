@@ -13,7 +13,7 @@ import { seedQuestions, seedReferenceData } from './seed'
 import { getAuthenticatedClient } from './setup'
 
 // #1778 3.16f-2: a voided attempt counts toward no question-pool, discovery, admin KPI or
-// TS reader (public.counted_student_responses). Fixture is local (builds on f-1's shape).
+// TS reader (public.counted_student_responses).
 
 const VIEW = 'counted_student_responses'
 const PASSWORD = 'test-pass-123'
