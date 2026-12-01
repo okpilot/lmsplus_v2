@@ -9,7 +9,7 @@
  * PK: list_exam_sitting_roster (admin) carries end_reason without text; list_invigilation_roster
  * (staff) carries the text. Expected: invigilating instructor and owner student → `not_admin`;
  * cross-org admin → `sitting_not_found`; owner student on the invigilation roster → `not_staff`;
- * list_exam_sittings entries_finished excludes the voided attempt. CONTROL: same-org admin roster
+ * list_exam_sittings entries_finished excludes and entries_ended counts the voided attempt. CONTROL: same-org admin roster
  * shows voided_attempt + misconduct; invigilator roster shows the text; an unvoided finished entry
  * counts in entries_finished.
  *
@@ -173,6 +173,16 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
         })
       ).err,
     ).toBeNull()
+    // A peer's ended session never shifts the owner's numbering (misconduct stays counted: #1).
+    expect(
+      (
+        await call(ins, 'end_internal_attempt', {
+          p_session_id: peer.sessionId,
+          p_reason: 'misconduct',
+          p_text: `${MARKER} peer`,
+        })
+      ).err,
+    ).toBeNull()
 
     const own = await call(stuAClient, 'list_my_internal_exam_history', {})
     expect(own.err).toBeNull()
@@ -185,6 +195,8 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
       passed: null,
     })
     expect(endedRow?.voided_at).not.toBeNull()
+    expect(endedRow?.attempt_number).toBe(1) // misconduct stays counted
+    expect(liveRow?.attempt_number).toBe(1)
     expect(endedRow).not.toHaveProperty('end_reason_text')
     expect(JSON.stringify(rows)).not.toContain(MARKER)
     // CONTROL: the column varies per row — the owner's finished, unvoided session carries null.
@@ -196,6 +208,22 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
     expect(otherIds).toContain(peer.sessionId)
     expect(otherIds).not.toContain(ended.sessionId)
     expect(otherIds).not.toContain(live.sessionId)
+    expect(
+      (other.data as { id: string; attempt_number: number | null }[]).find(
+        (r) => r.id === peer.sessionId,
+      )?.attempt_number,
+    ).toBe(1)
+
+    // Cross-org admin sees no sitting row; same-org admin counts both ended attempts.
+    const listArgs = { p_scope: 'open', p_limit: 200, p_offset: 0 }
+    const crossList = await call(crossAdmin, 'list_exam_sittings', listArgs)
+    expect(crossList.err).toBeNull()
+    expect((crossList.data as { id: string }[]).some((r) => r.id === sid)).toBe(false)
+    const ownList = await call(egmontAdmin, 'list_exam_sittings', listArgs)
+    expect(ownList.err).toBeNull()
+    expect((ownList.data as Record<string, unknown>[]).find((r) => r.id === sid)).toMatchObject({
+      entries_ended: 2,
+    })
   })
 
   test('PK: admin roster end_reason without text; staff-only text; finished count excludes void', async () => {
@@ -259,6 +287,6 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
     expect(list.err).toBeNull()
     const row = (list.data as Record<string, unknown>[]).find((r) => r.id === sid)
     // The voided attempt is excluded; the unvoided finished one (control) counts.
-    expect(row).toMatchObject({ entries: 2, entries_finished: 1 })
+    expect(row).toMatchObject({ entries: 2, entries_finished: 1, entries_ended: 1 })
   })
 })

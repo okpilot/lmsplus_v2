@@ -38,7 +38,7 @@ export type InternalExamHistoryEntry = {
   voidedAt: string | null
   totalQuestions: number
   answeredCount: number
-  attemptNumber: number
+  attemptNumber: number | null
 }
 
 export type InternalExamQueryResult<T> = { success: boolean; data: T[] }
@@ -223,7 +223,7 @@ export async function listMyInternalExamHistory(): Promise<
       voidedAt: asNullableString(row.voided_at),
       totalQuestions: asNumber(row.total_questions),
       answeredCount: asNumber(row.answered_count),
-      attemptNumber: asNumber(row.attempt_number) || 1,
+      attemptNumber: row.attempt_number == null ? null : asNumber(row.attempt_number),
     })),
   }
 }

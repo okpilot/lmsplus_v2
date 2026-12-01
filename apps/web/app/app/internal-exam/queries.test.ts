@@ -385,29 +385,29 @@ describe('listMyInternalExamHistory', () => {
     expect(typeof result.data[0]?.scorePercentage).toBe('number')
   })
 
-  it('defaults attemptNumber to 1 when the RPC returns 0 for attempt_number', async () => {
+  it('maps a NULL attempt_number to a null attemptNumber and passes numbers through', async () => {
+    const row = (id: string, attempt: number | null) => ({
+      id,
+      subject_id: 'sub-z',
+      subject_name: 'Air Law',
+      subject_short: 'ALW',
+      started_at: '2026-04-29T15:00:00.000Z',
+      ended_at: '2026-04-29T16:00:00.000Z',
+      score_percentage: null,
+      passed: null,
+      total_questions: 10,
+      answered_count: 0,
+      attempt_number: attempt,
+    })
     mockRpc.mockResolvedValue({
-      data: [
-        {
-          id: 'sess-z',
-          subject_id: 'sub-z',
-          subject_name: 'Air Law',
-          subject_short: 'ALW',
-          started_at: '2026-04-29T15:00:00.000Z',
-          ended_at: null,
-          score_percentage: null,
-          passed: null,
-          total_questions: 10,
-          answered_count: 0,
-          attempt_number: 0,
-        },
-      ],
+      data: [row('sess-null', null), row('sess-two', 2)],
       error: null,
     })
 
     const result = await listMyInternalExamHistory()
-    // asNumber(0) returns 0, then || 1 coerces to 1
-    expect(result.data[0]?.attemptNumber).toBe(1)
+    const byId = new Map(result.data.map((r) => [r.id, r]))
+    expect(byId.get('sess-null')?.attemptNumber).toBeNull()
+    expect(byId.get('sess-two')?.attemptNumber).toBe(2)
   })
 })
 
