@@ -1,6 +1,6 @@
 # Red Team — Attack Surface Map
 
-> Last updated: 2026-12-01 (#1778: PM counted_student_responses DML row) | 2026-12-01 (#1778: PL counted_student_responses view row) | 2026-12-01 (#1778: PJ, PK end-reason reader rows) | 2026-11-30 (#1778: PH end_internal_attempt answer-key row) | 2026-11-30 (#1778: PI end_internal_attempt finish race row) | 2026-11-30 (#1778: PF, PG end_internal_attempt post-end rows) | 2026-11-30 (#1778: PD, PE end_internal_attempt rows) | 2026-11-30 (#1778: PB, PC offboarded-author + foreign-session rows) | 2026-11-30 (#1778: OZ, PA attempt-notes route rows) | 2026-11-30 (#1778: OR, OS extra_seconds rows; OT, OU, OV notes + incidents rows; OW, OX, OY notes + incidents readers rows) | 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows; OL, OM, ON, OO, OP, OQ start admit gate rows)
+> Last updated: 2026-12-01 (#1778: PQ, PR end_finished_attempt_misconduct race and soft-deleted admin rows) | 2026-12-01 (#1778: PY end_finished_attempt_misconduct soft-delete row) | 2026-12-01 (#1778: PW, PP end_finished_attempt_misconduct rows) | 2026-12-01 (#1778: PO quiz_sessions.voided_at self-void row) | 2026-12-01 (#1778: PN get_admin_dashboard_students soft-deleted admin row) | 2026-12-01 (#1778: PM counted_student_responses DML row) | 2026-12-01 (#1778: PL counted_student_responses view row) | 2026-12-01 (#1778: PJ, PK end-reason reader rows) | 2026-11-30 (#1778: PH end_internal_attempt answer-key row) | 2026-11-30 (#1778: PI end_internal_attempt finish race row) | 2026-11-30 (#1778: PF, PG end_internal_attempt post-end rows) | 2026-11-30 (#1778: PD, PE end_internal_attempt rows) | 2026-11-30 (#1778: PB, PC offboarded-author + foreign-session rows) | 2026-11-30 (#1778: OZ, PA attempt-notes route rows) | 2026-11-30 (#1778: OR, OS extra_seconds rows; OT, OU, OV notes + incidents rows; OW, OX, OY notes + incidents readers rows) | 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows; OL, OM, ON, OO, OP, OQ start admit gate rows)
 
 > `answer_matches`: EXECUTE revoked from PUBLIC, anon, authenticated; granted to service_role.
 
@@ -433,6 +433,13 @@
 | PK | list_exam_sitting_roster-list_invigilation_roster-end_reason-invigilator-student-cross-org-admin | MEDIUM | exam-end-attempt-readers.spec.ts | BLOCKED | #1778 | privilege-escalation |
 | PL | counted_student_responses-view-anon-peer-student-cross-org-admin-read | MEDIUM | counted-responses-view-isolation.spec.ts | BLOCKED | #1778 | idor |
 | PM | counted_student_responses-auto-updatable-view-insert-update-delete-owner-same-org-admin | MEDIUM | counted-responses-view-dml-denied.spec.ts | BLOCKED | #1778 | rls-bypass |
+| PN | get_admin_dashboard_students-soft-deleted-admin-live-jwt | MEDIUM | rpc-admin-dashboard-students-softdel-admin.spec.ts | BLOCKED | #1778 | soft-delete-bypass |
+| PW | end_finished_attempt_misconduct-invigilator-owner-cross-org-admin | HIGH | exam-end-finished-attempt-misconduct.spec.ts | BLOCKED | #1778 | privilege-escalation |
+| PP | end_finished_attempt_misconduct-owner-unvoid-rescore-rewrite-soft-delete | MEDIUM | exam-end-finished-attempt-misconduct.spec.ts | BLOCKED | #1778 | mass-assignment |
+| PY | end_finished_attempt_misconduct-soft-deleted-admin-entry-session | MEDIUM | exam-end-finished-attempt-misconduct-softdel.spec.ts | BLOCKED | #1778 | soft-delete-bypass |
+| PO | quiz_sessions-voided_at-student-self-void-admin-stats | MEDIUM | quiz-session-self-void.spec.ts | BLOCKED | #1778 | mass-assignment |
+| PQ | end_finished_attempt_misconduct-concurrent-sessions | MEDIUM | exam-end-finished-attempt-race.spec.ts | BLOCKED | #1778 | race |
+| PR | end_finished_attempt_misconduct-soft-deleted-admin-live-jwt | MEDIUM | exam-end-finished-attempt-race.spec.ts | BLOCKED | #1778 | soft-delete-bypass |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 

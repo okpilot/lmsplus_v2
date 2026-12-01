@@ -1,13 +1,13 @@
 /**
  * Red Team Spec: get_admin_dashboard_kpis + get_admin_weak_topics cross-org isolation (Vector KY)
  *
- * Both SECURITY DEFINER RPCs (migs 20260406000001 / 20260406000002) bypass RLS and scope every
+ * Both SECURITY DEFINER RPCs bypass RLS and scope every
  * aggregate by the caller's `users.organization_id`. A cross-org admin passes is_admin(), so the
  * org predicate is the only tenant boundary.
  *
  * Attack: the cross-org admin calls both RPCs.
  *  - totalStudents and sessionsThisPeriod equal the service-role per-org counts (live students;
- *    ended, non-deleted sessions), not egmont's. The mastery/exam-ready/weakest CTEs share the
+ *    ended, non-deleted, non-voided sessions), not egmont's. The mastery/exam-ready/weakest CTEs share the
  *    same `v_org_id`. avgMastery, examReadyStudents and weakestSubject are pinned (0, 0, null)
  *    under the empty-bank precondition (no active other-org question); only weakestSubject
  *    discriminates an unscoped question_counts (avg/examReady are 0 either way). A full per-org
@@ -72,11 +72,12 @@ async function endedSessionCount(admin: Admin, orgId: string): Promise<number> {
     .eq('organization_id', orgId)
     .not('ended_at', 'is', null)
     .is('deleted_at', null)
+    .is('voided_at', null)
   if (error || count === null) throw new Error(`count sessions: ${error?.message ?? 'null'}`)
   return count
 }
 
-/** topic_id -> distinct answering students the RPC may return for `orgId` (mirrors its WHERE clause). */
+/** topic_id -> distinct answering students the RPC may return for `orgId` (mirrors its WHERE clause; voided sessions excluded via counted_student_responses). */
 async function answeredTopicStudents(
   admin: Admin,
   orgId: string,
@@ -85,7 +86,8 @@ async function answeredTopicStudents(
   const pageSize = 1000
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await admin
-      .from('student_responses')
+      // embed relies on PostgREST FK inference through the view
+      .from('counted_student_responses')
       .select('student_id, questions!inner(topic_id, organization_id, status, deleted_at)')
       .eq('questions.organization_id', orgId)
       .eq('questions.status', 'active')
@@ -102,7 +104,7 @@ async function answeredTopicStudents(
     const one = Array.isArray(q) ? q[0] : q
     const studentId = (row as { student_id: unknown }).student_id
     if (!isRecord(one) || typeof one.topic_id !== 'string' || typeof studentId !== 'string') {
-      continue
+      throw new Error(`answered topics: malformed row ${JSON.stringify(row)}`)
     }
     const set = map.get(one.topic_id) ?? new Set<string>()
     set.add(studentId)

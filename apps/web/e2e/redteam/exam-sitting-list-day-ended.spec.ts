@@ -41,6 +41,7 @@ type Row = {
   entries_without_code: number
   entries_finished: number
   entries_absent: number
+  entries_ended: number
   total_count: number | string
 }
 
@@ -148,6 +149,7 @@ test.describe('Red Team: list_exam_sittings day-ended effective status (MW)', ()
       entries_without_code: 1,
       entries_finished: 0,
       entries_absent: 1,
+      entries_ended: 0,
       status: 'closed',
       ended_automatically: true,
     })

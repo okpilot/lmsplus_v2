@@ -1,8 +1,8 @@
 /**
  * Red Team Spec: get_admin_dashboard_kpis + get_admin_weak_topics RPCs (Vector KX, #1251)
  *
- * SECURITY DEFINER admin-dashboard aggregates (migs 20260406000001 / 20260406000002, never
- * redefined). Guards in order: `not authenticated` (auth.uid() NULL), `forbidden` (NOT is_admin(),
+ * SECURITY DEFINER admin-dashboard aggregates. Guards in order: `not authenticated`
+ * (auth.uid() NULL), `forbidden` (NOT is_admin(),
  * which is `role = 'admin' AND deleted_at IS NULL`), `user not found` (active-user org re-select).
  * GRANT EXECUTE is to `authenticated` only; anon EXECUTE is revoked on every public function by
  * mig 20260925000400.

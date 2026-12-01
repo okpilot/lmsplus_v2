@@ -711,14 +711,17 @@ describe('RPC: end_internal_attempt', () => {
       `SELECT n.nspname || '.' || p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname IN ('public','private') AND ${writesEndReason('p.prosrc')} ORDER BY 1;`,
     )
     expect(writers.err).toBe('')
-    expect(writers.out.split('\n').filter(Boolean)).toEqual(['public.end_internal_attempt'])
+    expect(writers.out.split('\n').filter(Boolean)).toEqual([
+      'public.end_finished_attempt_misconduct',
+      'public.end_internal_attempt',
+    ])
     const ro = psql(
       `SELECT p.prosrc ~* '\\m(update|insert)\\M' FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'list_invigilation_roster';`,
     )
     expect(ro.out).toBe('f')
   })
 
-  it('AC20: the invigilation roster has 20 columns ending note_count, end_reason, end_reason_text; set only for ended-by-invigilator rows', async () => {
+  it('AC20: the invigilation roster has 21 columns ending note_count, end_reason, end_reason_text, end_actor; set only for ended-by-invigilator rows', async () => {
     const i1 = clients.i1 as Client
     const w = await world()
     const running = await world()
@@ -726,8 +729,8 @@ describe('RPC: end_internal_attempt', () => {
     const rows = await roster(i1, w.sitting)
     const mine = rows.find((r) => r.session_id === w.session) as Row
     const keys = Object.keys(mine)
-    expect(keys).toHaveLength(20)
-    expect(keys.slice(-3)).toEqual(['note_count', 'end_reason', 'end_reason_text'])
+    expect(keys).toHaveLength(21)
+    expect(keys.slice(-4)).toEqual(['note_count', 'end_reason', 'end_reason_text', 'end_actor'])
     expect(mine.end_reason).toBe('misconduct')
     expect(mine.end_reason_text).toBe('Phone')
     const other = (await roster(i1, running.sitting)).find(
@@ -836,7 +839,7 @@ describe('RPC: end_internal_attempt', () => {
   )
 
   /** #1778 PR 3.16c C4: list_exam_sittings entries_finished excludes ended and voided attempts. */
-  const finishedCount = async (sitting: string) => {
+  const countOf = async (sitting: string, col: 'entries_finished' | 'entries_ended') => {
     const rows = must<Row[]>(
       await (clients.a1 as Client).rpc('list_exam_sittings', {
         p_scope: 'open',
@@ -845,8 +848,12 @@ describe('RPC: end_internal_attempt', () => {
       }),
       'list sittings',
     )
-    return Number(rows.find((r) => r.id === sitting)?.entries_finished)
+    const found = rows.find((r) => r.id === sitting)
+    expect(found).toBeDefined()
+    return Number(found?.[col])
   }
+  const finishedCount = (sitting: string) => countOf(sitting, 'entries_finished')
+  const endedCount = (sitting: string) => countOf(sitting, 'entries_ended')
 
   it.each(['misconduct', 'technical'] as const)(
     'C4: a %s-ended session is not counted in list_exam_sittings entries_finished',
@@ -876,6 +883,39 @@ describe('RPC: end_internal_attempt', () => {
     })
     expect(fin.error).toBeNull()
     expect(await finishedCount(w.sitting)).toBe(1)
+  })
+
+  it.each(['misconduct', 'technical'] as const)(
+    'C4: a %s-ended session counts entries_ended 1 and entries_finished 0',
+    async (kind) => {
+      const w = await world({ answers: 1 })
+      expect(await endedCount(w.sitting)).toBe(0)
+      expect((await end(clients.i1 as Client, w.session, kind)).error).toBeNull()
+      expect(await endedCount(w.sitting)).toBe(1)
+      expect(await finishedCount(w.sitting)).toBe(0)
+    },
+  )
+
+  it('C4: an admin-voided session counts entries_ended 1 and entries_finished 0', async () => {
+    const w = await world({ answers: 1 })
+    const r = await (clients.a1 as Client).rpc('void_internal_exam_code', {
+      p_code_id: w.code,
+      p_reason: 'proctor error',
+    })
+    expect(r.error).toBeNull()
+    expect(await endedCount(w.sitting)).toBe(1)
+    expect(await finishedCount(w.sitting)).toBe(0)
+  })
+
+  it('C4: a normally finished session counts entries_ended 0', async () => {
+    const w = await world({ answers: 1 })
+    const fin = await w.client.rpc('finish_quiz_session', {
+      p_session_id: w.session,
+      p_device_id: DEVICE,
+    })
+    expect(fin.error).toBeNull()
+    expect(await finishedCount(w.sitting)).toBe(1)
+    expect(await endedCount(w.sitting)).toBe(0)
   })
 
   it('C4: list_exam_sittings keeps ACL (PUBLIC/anon false, authenticated true) and one overload', () => {

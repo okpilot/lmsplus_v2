@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const mockPush = vi.fn()
@@ -95,6 +95,13 @@ describe('MyReportsTab', () => {
   it('renders the attempt number prefixed with #', () => {
     render(<MyReportsTab rows={[baseRow]} />)
     expect(screen.getByText('#2')).toBeInTheDocument()
+  })
+
+  it('renders a dash instead of the attempt number when attemptNumber is null', () => {
+    render(<MyReportsTab rows={[{ ...baseRow, attemptNumber: null }]} />)
+    const row = screen.getByTestId('report-row-sess-1')
+    expect(row.textContent).not.toMatch(/#/)
+    expect(within(row).getAllByText('—').length).toBeGreaterThan(0)
   })
 
   it('renders the score rounded to a whole percent', () => {
