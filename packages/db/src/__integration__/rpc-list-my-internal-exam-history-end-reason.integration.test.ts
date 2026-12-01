@@ -33,6 +33,7 @@ const COLUMNS = [
   'attempt_number',
   'voided_at',
   'end_reason',
+  'end_actor',
 ]
 
 const must = <T = Row>(
@@ -248,7 +249,7 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
     expect('end_reason' in find(rows, run.session)).toBe(true)
   })
 
-  it('AC4: exactly the 13 columns in order; attempt_number counts voided attempts; ordered started_at DESC', async () => {
+  it('AC4: exactly the 14 columns in order; attempt_number counts voided attempts; ordered started_at DESC', async () => {
     const older = await seed('s4', org, 900)
     await endAs(older.session, 'misconduct')
     const newer = await seed('s4', org, 300)
