@@ -95,7 +95,9 @@ function ReportRow({ row: r }: Readonly<{ row: InternalExamHistoryEntry }>) {
           {label}
         </Link>
       </TableCell>
-      <TableCell className="tabular-nums">#{r.attemptNumber}</TableCell>
+      <TableCell className="tabular-nums">
+        {r.attemptNumber == null ? '—' : `#${r.attemptNumber}`}
+      </TableCell>
       <TableCell className="text-caption text-muted-foreground">
         {formatAbsolute(r.startedAt)}
       </TableCell>

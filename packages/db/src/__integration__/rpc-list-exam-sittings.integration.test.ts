@@ -475,6 +475,7 @@ describe('RPC: list_exam_sittings', () => {
       entries_without_code: 1,
       entries_finished: 1,
       entries_absent: 2,
+      entries_ended: 0,
       ended_automatically: false,
     })
     const open = (await rows('open')).find((r) => r.id === ids.open)
@@ -564,5 +565,159 @@ describe('RPC: list_exam_sittings day-ended effective status', () => {
     expect(past.every((r) => r.status === 'closed')).toBe(true)
     expect(cancelled[0]?.total_count).toBe(4)
     expect(past[0]?.total_count).toBe(4)
+  })
+})
+
+const SITTING_COLUMNS = [
+  'id',
+  'scheduled_at',
+  'mode',
+  'status',
+  'invigilator_id',
+  'invigilator_name',
+  'invigilator_active',
+  'permitted_materials',
+  'started_at',
+  'closed_at',
+  'candidates',
+  'entries',
+  'entries_without_code',
+  'entries_finished',
+  'entries_absent',
+  'entries_ended',
+  'ended_automatically',
+  'total_count',
+]
+
+describe('RPC: list_exam_sittings entries_ended', () => {
+  let w: Awaited<ReturnType<typeof buildWorld>>
+  beforeAll(async () => {
+    w = await buildWorld('lst-ended')
+  })
+  afterAll(async () => {
+    await w?.teardown()
+  })
+  const row = async (id: string) => {
+    const all = must<Record<string, unknown>[]>(
+      await w.clients.a1.rpc('list_exam_sittings', { p_scope: 'past', p_limit: 200 }),
+      'list past',
+    )
+    return all.find((r) => r.id === id) as Record<string, unknown>
+  }
+  const patchSession = async (id: string, patch: Record<string, unknown>) =>
+    must(await admin.from('quiz_sessions').update(patch).eq('id', id).select('id'), 'session patch')
+  const patchCode = async (id: string, patch: Record<string, unknown>) =>
+    must(
+      await admin.from('internal_exam_codes').update(patch).eq('id', id).select('id'),
+      'code patch',
+    )
+  const now = () => new Date().toISOString()
+  /** Closed sitting with one entry for s1 and a consumed code on an ended session. */
+  async function oneEntry(): Promise<{
+    sitting: string
+    entry: string
+    session: string
+    code: string
+  }> {
+    const sitting = await w.sitting({ day: 0, hour: 1, state: 'closed' })
+    await w.candidate(sitting, w.s1)
+    const entry = await w.entry(sitting, w.s1, w.subA)
+    const session = await w.session(w.s1, w.subA, { ended: true })
+    const code = await w.code(entry, { consumedBy: session })
+    return { sitting, entry, session, code }
+  }
+
+  it('AC8: rows carry exactly the 18 columns in order with entries_ended after entries_absent', async () => {
+    const o = await oneEntry()
+    const r = await row(o.sitting)
+    expect(r).toBeDefined()
+    expect(Object.keys(r)).toEqual(SITTING_COLUMNS)
+  })
+
+  it('AC9: a normally finished entry counts finished 1 and ended 0', async () => {
+    const o = await oneEntry()
+    expect(await row(o.sitting)).toMatchObject({ entries_finished: 1, entries_ended: 0 })
+  })
+
+  it('AC9: a misconduct-ended entry (session voided, code not voided) counts ended 1 and finished 0', async () => {
+    const o = await oneEntry()
+    await patchSession(o.session, { voided_at: now() })
+    expect(await row(o.sitting)).toMatchObject({ entries_finished: 0, entries_ended: 1 })
+  })
+
+  it('AC9: a technical-ended or admin-voided entry (code and session voided) counts ended 1 and finished 0', async () => {
+    const o = await oneEntry()
+    await patchSession(o.session, { voided_at: now() })
+    await patchCode(o.code, { voided_at: now(), voided_by: w.a1, void_reason: 'manual' })
+    expect(await row(o.sitting)).toMatchObject({ entries_finished: 0, entries_ended: 1 })
+  })
+
+  it('AC10: a voided consumed code with an unvoided ended session counts ended 1 and finished 0', async () => {
+    const o = await oneEntry()
+    await patchCode(o.code, { voided_at: now(), voided_by: w.a1, void_reason: 'manual' })
+    expect(await row(o.sitting)).toMatchObject({ entries_finished: 0, entries_ended: 1 })
+  })
+
+  it('AC11: entries equals finished + absent + ended + running + discarded', async () => {
+    const sitting = await w.sitting({ day: 0, hour: 2, state: 'closed' })
+    for (const u of [w.s1, w.s2, w.s3, w.s4]) await w.candidate(sitting, u)
+    const fin = await w.entry(sitting, w.s1, w.subA)
+    await w.code(fin, { consumedBy: await w.session(w.s1, w.subA, { ended: true }) })
+    await w.entry(sitting, w.s1, w.subB)
+    const mis = await w.entry(sitting, w.s2, w.subA)
+    const misSession = await w.session(w.s2, w.subA, { ended: true })
+    await patchSession(misSession, { voided_at: now() })
+    await w.code(mis, { consumedBy: misSession })
+    const tech = await w.entry(sitting, w.s3, w.subA)
+    const techSession = await w.session(w.s3, w.subA, { ended: true })
+    await patchSession(techSession, { voided_at: now() })
+    const techCode = await w.code(tech, { consumedBy: techSession })
+    await patchCode(techCode, { voided_at: now(), voided_by: w.a1, void_reason: 'manual' })
+    const run = await w.entry(sitting, w.s4, w.subA)
+    await w.code(run, { consumedBy: await w.session(w.s4, w.subA, { ended: false }) })
+    const dis = await w.entry(sitting, w.s3, w.subB)
+    const disSession = await w.session(w.s3, w.subB, { ended: true })
+    await w.code(dis, { consumedBy: disSession })
+    await patchSession(disSession, { deleted_at: now() })
+    const r = await row(sitting)
+    expect(r).toMatchObject({
+      entries: 6,
+      entries_finished: 1,
+      entries_absent: 1,
+      entries_ended: 2,
+    })
+    expect(Number(r.entries)).toBe(
+      Number(r.entries_finished) + Number(r.entries_absent) + Number(r.entries_ended) + 2,
+    )
+  })
+
+  it('AC12: a soft-deleted entry or a soft-deleted session without a voided code is not ended', async () => {
+    const del = await oneEntry()
+    await patchSession(del.session, { voided_at: now(), deleted_at: now() })
+    expect(await row(del.sitting)).toMatchObject({ entries_ended: 0 })
+    const gone = await oneEntry()
+    await patchSession(gone.session, { voided_at: now() })
+    must(
+      await admin
+        .from('exam_sitting_entries')
+        .update({ deleted_at: now() })
+        .eq('id', gone.entry)
+        .select('id'),
+      'entry soft delete',
+    )
+    expect(await row(gone.sitting)).toMatchObject({ entries: 0, entries_ended: 0 })
+  })
+
+  it("AC13: another org's admin does not see the sitting and a student is not_admin", async () => {
+    const o = await oneEntry()
+    await patchSession(o.session, { voided_at: now() })
+    const own = await row(o.sitting)
+    expect(own).toMatchObject({ entries_ended: 1 })
+    const other = must<Record<string, unknown>[]>(
+      await w.clients.b1.rpc('list_exam_sittings', { p_scope: 'past', p_limit: 200 }),
+      'other org list',
+    )
+    expect(other.map((r) => r.id)).not.toContain(o.sitting)
+    expectToken(await w.clients.s1.rpc('list_exam_sittings', { p_scope: 'past' }), 'not_admin')
   })
 })

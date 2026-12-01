@@ -2805,6 +2805,7 @@ export type Database = {
           ended_automatically: boolean
           entries: number
           entries_absent: number
+          entries_ended: number
           entries_finished: number
           entries_without_code: number
           id: string

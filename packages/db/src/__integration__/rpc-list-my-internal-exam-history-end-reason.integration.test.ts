@@ -51,8 +51,10 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
   let org = ''
   let otherOrg = ''
   let subjectId = ''
+  let subjectB = ''
   let q: TypedQuestionIds
   let refs: Awaited<ReturnType<typeof seedReferenceData>>
+  let refsB: Awaited<ReturnType<typeof seedReferenceData>>
   const ids: Record<string, string> = {}
   const clients: Record<string, Client> = {}
   const userIds: string[] = []
@@ -77,7 +79,23 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
     otherOrg = await createTestOrg({ admin, name: `hro ${suffix}`, slug: `hro-${suffix}` })
     await mkUser(org, 'a1', 'admin', userIds)
     await mkUser(org, 'i1', 'instructor', userIds)
-    for (const t of ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9'])
+    for (const t of [
+      's1',
+      's2',
+      's3',
+      's4',
+      's5',
+      's6',
+      's7',
+      's8',
+      's9',
+      's10',
+      's11',
+      's12',
+      's13',
+      's14',
+      's15',
+    ])
       await mkUser(org, t, 'student', userIds)
     await mkUser(otherOrg, 'xa', 'admin', otherUserIds)
     await mkUser(otherOrg, 'xi', 'instructor', otherUserIds)
@@ -90,6 +108,14 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
       topicName: `Hr Topic ${suffix}`,
     })
     subjectId = refs.subjectId
+    refsB = await seedReferenceData({
+      admin,
+      subjectCode: `HB${suffix}`,
+      subjectName: `Hb ${suffix}`,
+      topicCode: `HB${suffix}-01`,
+      topicName: `Hb Topic ${suffix}`,
+    })
+    subjectB = refsB.subjectId
     q = await seedTypedQuestions({ admin, orgId: org, adminId: ids.a1 as string, refs })
   }, 120_000)
 
@@ -114,12 +140,12 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
     const b = await attempt(() =>
       cleanupTestData({ admin, orgId: otherOrg, userIds: otherUserIds }),
     )
-    if (a && b) await attempt(() => cleanupReferenceData({ admin, refs: [refs] }))
+    if (a && b) await attempt(() => cleanupReferenceData({ admin, refs: [refs, refsB] }))
     if (errors.length > 0) throw new AggregateError(errors, 'afterAll cleanup failed')
   }, 120_000)
 
   /** Running internal_exam session + consumed code in a fresh open sitting invigilated by i1. */
-  async function seed(student: string, orgId = org, ageSeconds = 600) {
+  async function seed(student: string, orgId = org, ageSeconds = 600, subj = subjectId) {
     const sid = ids[student] as string
     const foreign = orgId !== org
     const day = new Date()
@@ -150,7 +176,7 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
           organization_id: orgId,
           sitting_id: sitting,
           user_id: sid,
-          subject_id: subjectId,
+          subject_id: subj,
         })
         .select('id')
         .single(),
@@ -164,7 +190,7 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
           organization_id: orgId,
           student_id: sid,
           mode: 'internal_exam',
-          subject_id: subjectId,
+          subject_id: subj,
           config: { pass_mark: 75, question_ids: qids },
           total_questions: qids.length,
           started_at: new Date(Date.now() - ageSeconds * 1000).toISOString(),
@@ -178,7 +204,7 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
         .from('internal_exam_codes')
         .insert({
           code: `HR${suffix}${++n}`,
-          subject_id: subjectId,
+          subject_id: subj,
           student_id: sid,
           issued_by: foreign ? ids.xa : ids.a1,
           organization_id: orgId,
@@ -191,7 +217,7 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
         .single(),
       'code',
     ).id
-    return { session, code }
+    return { session, code, sitting }
   }
 
   const endAs = async (
@@ -258,7 +284,7 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
     expect('end_reason' in find(rows, run.session)).toBe(true)
   })
 
-  it('AC4: exactly the 14 columns in order; attempt_number counts voided attempts; ordered started_at DESC', async () => {
+  it('AC4: exactly the 14 columns in order; attempt_number counts misconduct ends; ordered started_at DESC', async () => {
     const older = await seed('s4', org, 900)
     await endAs(older.session, 'misconduct')
     const newer = await seed('s4', org, 300)
@@ -335,5 +361,102 @@ describe('RPC: list_my_internal_exam_history end_reason', () => {
     )
     expect(r.err).toBe('')
     expect(r.out).toBe('true:false:true:search_path=public, pg_temp')
+  })
+
+  const finish = async (student: string, session: string) =>
+    expect(
+      (
+        await (clients[student] as Client).rpc('finish_quiz_session', {
+          p_session_id: session,
+          p_device_id: DEVICE,
+        })
+      ).error,
+    ).toBeNull()
+
+  it('AC9: a technical-ended attempt between two finished ones is unnumbered and the next finished one takes number 2', async () => {
+    const t1 = await seed('s10', org, 900)
+    await finish('s10', t1.session)
+    const t2 = await seed('s10', org, 600)
+    await endAs(t2.session, 'technical')
+    const t3 = await seed('s10', org, 300)
+    await finish('s10', t3.session)
+    const rows = await history(clients.s10 as Client)
+    expect(find(rows, t1.session).attempt_number).toBe(1)
+    expect(find(rows, t2.session).attempt_number).toBeNull()
+    expect(find(rows, t2.session).voided_at).not.toBeNull()
+    expect(find(rows, t2.session).end_reason).toBe('technical')
+    expect(find(rows, t3.session).attempt_number).toBe(2)
+  })
+
+  it('AC10: a misconduct-ended attempt keeps its number and the next finished attempt follows it', async () => {
+    const m1 = await seed('s11', org, 900)
+    await endAs(m1.session, 'misconduct')
+    const f2 = await seed('s11', org, 300)
+    await finish('s11', f2.session)
+    const rows = await history(clients.s11 as Client)
+    expect(find(rows, m1.session).attempt_number).toBe(1)
+    expect(find(rows, f2.session).attempt_number).toBe(2)
+  })
+
+  it('AC11: an admin-voided attempt is unnumbered and a later finished attempt takes the next number', async () => {
+    const v = await seed('s12', org, 900)
+    const vr = await (clients.a1 as Client).rpc('void_internal_exam_code', {
+      p_code_id: v.code,
+      p_reason: 'cheating',
+    })
+    expect(vr.error).toBeNull()
+    const f = await seed('s12', org, 300)
+    await finish('s12', f.session)
+    const rows = await history(clients.s12 as Client)
+    expect(find(rows, v.session).voided_at).not.toBeNull()
+    expect(find(rows, v.session).attempt_number).toBeNull()
+    expect(find(rows, f.session).attempt_number).toBe(1)
+  })
+
+  it('AC12: attempt numbers are independent per subject', async () => {
+    const a1 = await seed('s13', org, 900)
+    await endAs(a1.session, 'technical')
+    const a2 = await seed('s13', org, 600)
+    await finish('s13', a2.session)
+    const b1 = await seed('s13', org, 300, subjectB)
+    await finish('s13', b1.session)
+    const rows = await history(clients.s13 as Client)
+    expect(find(rows, a1.session).attempt_number).toBeNull()
+    expect(find(rows, a2.session).attempt_number).toBe(1)
+    expect(find(rows, b1.session).attempt_number).toBe(1)
+  })
+
+  it("AC13: another student's voided sessions never change the caller's numbers or rows", async () => {
+    const other = await seed('s9', org, 900)
+    await endAs(other.session, 'technical')
+    const mine = await seed('s14', org, 600)
+    await finish('s14', mine.session)
+    const rows = await history(clients.s14 as Client)
+    expect(rows.map((r) => r.id)).toEqual([mine.session])
+    expect(find(rows, mine.session).attempt_number).toBe(1)
+    const theirs = await history(clients.s9 as Client)
+    expect(find(theirs, other.session).attempt_number).toBeNull()
+  })
+
+  it('AC14: history attempt_number equals the roster attempt_number; an uncounted session matches a NULL roster number', async () => {
+    const fin = await seed('s15', org, 900)
+    await finish('s15', fin.session)
+    const tech = await seed('s15', org, 300)
+    await endAs(tech.session, 'technical')
+    const rows = await history(clients.s15 as Client)
+    const rosterNumber = async (sitting: string, session: string) => {
+      const roster = must<Row[]>(
+        await (clients.a1 as Client).rpc('list_exam_sitting_roster', { p_sitting_id: sitting }),
+        'roster',
+      )
+      const entries = roster.flatMap((p) => (p.entries ?? []) as Row[])
+      return (entries.find((e) => e.session_id === session) as Row).attempt_number
+    }
+    const finRoster = await rosterNumber(fin.sitting, fin.session)
+    expect(finRoster).toBe(1)
+    expect(find(rows, fin.session).attempt_number).toBe(finRoster)
+    const techRoster = await rosterNumber(tech.sitting, tech.session)
+    expect(techRoster).toBeNull()
+    expect(find(rows, tech.session).attempt_number).toBe(techRoster)
   })
 })

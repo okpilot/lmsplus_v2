@@ -49,6 +49,7 @@ type Row = {
   entries_without_code: number
   entries_finished: number
   entries_absent: number
+  entries_ended: number
   ended_automatically: boolean
   // bigint: PostgREST may send it as a string (code-style.md §5); read via Number().
   total_count: number | string
@@ -75,6 +76,7 @@ const ROW_SHAPE: Record<keyof Row, string> = {
   entries_without_code: 'number',
   entries_finished: 'number',
   entries_absent: 'number',
+  entries_ended: 'number',
   ended_automatically: 'boolean',
   total_count: 'number|string',
 }
@@ -281,6 +283,7 @@ test.describe('Red Team: list_exam_sittings scopes (MQ)', () => {
         'entries_without_code',
         'entries_finished',
         'entries_absent',
+        'entries_ended',
         'ended_automatically',
         'total_count',
       ].sort(),
@@ -297,6 +300,7 @@ test.describe('Red Team: list_exam_sittings scopes (MQ)', () => {
       entries_without_code: 0,
       entries_finished: 0,
       entries_absent: 0,
+      entries_ended: 0,
       ended_automatically: false,
     })
     expect(sched?.mode).toBe('remote')
