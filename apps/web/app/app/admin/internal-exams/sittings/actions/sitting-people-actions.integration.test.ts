@@ -398,8 +398,11 @@ describe('sitting Add people / Add exams / Issue codes actions (app-layer integr
   }, 240_000)
 
   afterAll(async () => {
-    await admin.from('student_group_members').delete().eq('organization_id', org)
-    await admin.from('student_groups').delete().eq('organization_id', org)
+    const errors: string[] = []
+    const gm = await admin.from('student_group_members').delete().eq('organization_id', org)
+    if (gm.error) errors.push(gm.error.message)
+    const sg = await admin.from('student_groups').delete().eq('organization_id', org)
+    if (sg.error) errors.push(sg.error.message)
     // chunked: one `.in()` over 500+ ids exceeds the request URI limit; the last chunk removes the organization
     const ids = [a, ins, ...all.filter((x) => x !== foreign)]
     for (let i = 0; i < ids.length; i += 150) {
@@ -407,6 +410,7 @@ describe('sitting Add people / Add exams / Issue codes actions (app-layer integr
     }
     await cleanupTestData({ admin, orgId: otherOrg, userIds: [foreign] })
     await cleanupReferenceData({ admin, refs: [r, rOff] })
+    if (errors.length) throw new Error(errors.join('; '))
   }, 240_000)
 
   describe('addCandidates', () => {

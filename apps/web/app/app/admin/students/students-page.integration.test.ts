@@ -65,7 +65,8 @@ async function createGroup(
 ) {
   const { data, error } = await client.rpc('create_student_group', { p_name: name })
   if (error) throw new Error(`create_student_group: ${error.message}`)
-  return data as string
+  if (typeof data !== 'string') throw new Error('create_student_group: returned no id')
+  return data
 }
 
 async function activeGroupIds(userId: string): Promise<string[]> {

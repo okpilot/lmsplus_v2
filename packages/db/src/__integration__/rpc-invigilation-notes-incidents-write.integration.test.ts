@@ -326,11 +326,15 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
     await w.setUser(w.u.a2, { deleted_at: new Date().toISOString() })
   })
   afterAll(async () => {
+    const errors: string[] = []
     if (w) {
-      await admin.from(NOTE_T).delete().eq('organization_id', w.orgA)
-      await admin.from(INC_T).delete().eq('organization_id', w.orgA)
+      const notes = await admin.from(NOTE_T).delete().eq('organization_id', w.orgA)
+      if (notes.error) errors.push(notes.error.message)
+      const incidents = await admin.from(INC_T).delete().eq('organization_id', w.orgA)
+      if (incidents.error) errors.push(incidents.error.message)
     }
     await w?.teardown()
+    if (errors.length) throw new Error(errors.join('; '))
   })
   type Cl = { rpc: (f: string, a: object) => PromiseLike<Res> }
   const addNote = (c: Cl, s: string | null, t: string | null) =>

@@ -8,24 +8,30 @@
   "mutations": [
     {
       "id": "check-test-cleanup-guards-always-passes",
-      "find": "return fresh.length || stale.length ? 1 : 0",
+      "find": "return fresh.length || stale.length || grown.length ? 1 : 0",
       "replace": "return 0",
       "expectRed": [
+        "--all fails when the baseline gains a key absent at the merge-base",
         "B1 blocks an unselected delete anywhere in a file named cleanup or teardown",
         "B1 blocks an unselected delete inside a function named clean, teardown or purge",
         "B1 blocks an unselected delete inside afterAll",
         "B1 blocks an unselected update inside afterEach, test.afterEach and finally",
-        "B1 message names the fix and the baseline route",
+        "B1 message names the fix",
+        "B1 scans an integration test file anywhere in the repo",
         "B2 blocks a bare as-cast of destructured rpc data",
         "B2 blocks a cast of (await rpc).data, of rpc().data directly and of a property read",
         "B2 does not excuse a cast by a guard in a different function",
         "B2 does not excuse a cast by a guard that comes after it",
+        "B2 does not excuse a cast by a guard that only names a property called data",
         "B2 findings are never baselined: --update-baseline writes no B2 row and the run still fails",
         "B2 message names the fix",
+        "B3 blocks a push to an array that is never thrown",
         "B3 blocks only the bare step when one of two is wrapped",
         "B3 blocks two bare awaited deletes in one afterEach",
+        "B3 reaches a try nested in a loop or if in afterEach",
         "B3: try with no error read is not isolated",
         "a B1 finding absent from the baseline fails --all",
+        "a baseline key absent from the merge-base baseline fails --all",
         "a second identical B1 line is a new finding, keyed by occurrence index",
         "a stale baseline row fails --all",
         "staged mode reads the index, not the working copy"
@@ -34,22 +40,28 @@
     },
     {
       "id": "check-test-cleanup-guards-always-blocks",
-      "find": "return fresh.length || stale.length ? 1 : 0",
+      "find": "return fresh.length || stale.length || grown.length ? 1 : 0",
       "replace": "return 1",
       "expectRed": [
         "--all scans only the integration and e2e scopes",
         "B1 ignores files outside the integration and e2e scopes",
+        "B1 ignores node_modules and .claude/worktrees integration files",
         "B1 passes a cleanup delete that chains .select",
         "B1 passes a delete with no .from( in the chain, such as Map.delete",
         "B1 passes an unselected delete outside any cleanup context",
         "B2 ignores a cast of data that did not come from rpc",
         "B2 passes a cast preceded by expect, Array.isArray or typeof on the same id",
+        "B2 passes a guard that reads a property of the id",
         "B2 passes as const and as never casts",
         "B3 passes a hook with a single cleanup step",
+        "B3 passes nested steps that read and check { error }",
+        "B3 passes pushes into an array thrown or expected empty at the end",
         "B3 passes steps each followed by an error push",
         "B3 passes steps each in their own try/catch reading and pushing error",
         "B3: try that reads { error } and checks it is isolated",
         "a baseline row survives a change of line number",
+        "a baseline that only shrinks against the merge-base passes --all",
+        "a baseline with no file at the merge-base passes --all",
         "a baselined B1 finding passes --all and --staged",
         "staged mode reads the index, not the working copy",
         "staged mode skips the stale-row check",
@@ -59,8 +71,8 @@
     },
     {
       "id": "check-test-cleanup-guards-b3-try-always-isolated",
-      "find": "if (tryUnchecked(s)) out.push({ rule: 'B3', node: s })",
-      "replace": "if (false) out.push({ rule: 'B3', node: s })",
+      "find": "st.kind === 'try' ? tryUnchecked(st.node) : !accumulates(st.list, st.i, fn.body)",
+      "replace": "st.kind === 'try' ? false : !accumulates(st.list, st.i, fn.body)",
       "expectRed": ["B3: try with no error read is not isolated"],
       "note": "A try-wrapped DML step is never flagged."
     },
@@ -70,6 +82,64 @@
       "replace": "text = readFileSync(p, 'utf8')",
       "expectRed": ["staged mode reads the index, not the working copy"],
       "note": "Staged mode reads the working copy, not the index."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-walk-top-level-only",
+      "find": "if (kids) for (const k of kids) collectSteps(k, steps)",
+      "replace": "if (kids) void 0",
+      "expectRed": ["B3 reaches a try nested in a loop or if in afterEach"],
+      "note": "The hook walk never descends into if, loops, switch or blocks."
+    },
+    {
+      "id": "check-test-cleanup-guards-baseline-growth-ignored",
+      "find": "Object.keys(baseline).filter((k) => k !== '_' && base[k] === undefined)",
+      "replace": "[]",
+      "expectRed": [
+        "--all fails when the baseline gains a key absent at the merge-base",
+        "a baseline key absent from the merge-base baseline fails --all"
+      ],
+      "note": "Baseline rows absent from the merge-base baseline are not counted."
+    },
+    {
+      "id": "check-test-cleanup-guards-b2-containsid-matches-property-names",
+      "find": "if (!isName) hit = true",
+      "replace": "hit = true",
+      "expectRed": ["B2 does not excuse a cast by a guard that only names a property called data"],
+      "note": "A property name equal to the id counts as a guard read."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-push-without-final-throw",
+      "find": "return pushes.some((p) => finalCheck(body, p.id, p.end))",
+      "replace": "return pushes.length > 0",
+      "expectRed": ["B3 blocks a push to an array that is never thrown"],
+      "note": "A push counts without a later throw or expect of the array."
+    },
+    {
+      "id": "check-test-cleanup-guards-scope-integration-suffix-ignored",
+      "find": "/\\.integration\\.test\\.ts$/.test(p) ||",
+      "replace": "",
+      "expectRed": [
+        "B1 scans an integration test file anywhere in the repo",
+        "the live tree passes --all with the committed baseline"
+      ],
+      "note": "Integration test files outside the scope folders are not scanned."
+    },
+    {
+      "id": "check-test-cleanup-guards-b1-select-detection-ignored",
+      "find": "!outerNames(n).includes('select') &&",
+      "replace": "true &&",
+      "expectRed": [
+        "B1 passes a cleanup delete that chains .select",
+        "B3 passes a hook with a single cleanup step",
+        "B3 passes nested steps that read and check { error }",
+        "B3 passes pushes into an array thrown or expected empty at the end",
+        "B3 passes steps each followed by an error push",
+        "B3 passes steps each in their own try/catch reading and pushing error",
+        "B3: try that reads { error } and checks it is isolated",
+        "staged mode reads the index, not the working copy",
+        "the live tree passes --all with the committed baseline"
+      ],
+      "note": "A chained .select no longer clears B1."
     }
   ]
 }

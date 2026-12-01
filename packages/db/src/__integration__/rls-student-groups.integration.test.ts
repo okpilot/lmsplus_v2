@@ -94,12 +94,16 @@ describe('RLS: student_groups and student_group_members', () => {
   })
 
   afterAll(async () => {
+    const errors: string[] = []
     for (const o of [orgAId, orgBId]) {
-      await admin.from('student_group_members').delete().eq('organization_id', o)
-      await admin.from('student_groups').delete().eq('organization_id', o)
+      const gm = await admin.from('student_group_members').delete().eq('organization_id', o)
+      if (gm.error) errors.push(gm.error.message)
+      const sg = await admin.from('student_groups').delete().eq('organization_id', o)
+      if (sg.error) errors.push(sg.error.message)
     }
     await cleanupTestData({ admin, orgId: orgAId, userIds: idsA })
     await cleanupTestData({ admin, orgId: orgBId, userIds: idsB })
+    if (errors.length) throw new Error(errors.join('; '))
   })
 
   it('AC3: an admin reads active groups and memberships of their own org', async () => {

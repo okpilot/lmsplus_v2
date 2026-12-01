@@ -13,8 +13,9 @@
 //                         `as unknown` are ignored.
 //                         Zero baseline.
 //   B3 cleanup-isolation  an afterAll/afterEach body with 2+ steps (try statements or statements
-//                         awaiting .update/.delete/.insert/.upsert) where a non-try DML step has no
-//                         `.push(` in the same or the next sibling statement, or a try block awaits
+//                         awaiting .update/.delete/.insert/.upsert, found through if/loops/switch/blocks)
+//                         where a non-try DML step has no `X.push(` in the same or the next sibling
+//                         statement whose X a later throw or expect(X) reads, or a try block awaits
 //                         DML without reading `error` from the result and branching on it
 //                         (supabase-js returns errors, so a catch alone never fires). Zero baseline.
 //
@@ -22,7 +23,7 @@
 //         node .claude/hooks/check-test-cleanup-guards.mjs --all                  (CI; tracked files)
 //         node .claude/hooks/check-test-cleanup-guards.mjs --update-baseline      (human only)
 // Exit:   0 clean | 1 finding or stale baseline row | 2 could not run
-// Known limit: an identical-text bare line can take a fixed line's B1 occurrence key.
+// Known limits: B2 ignores (x as unknown) as T, <T>x and res.data of a stored rpc result (a floor); B1 occurrence-index drift.
 // Baseline `.claude/test-guard-baseline.json` holds B1 rows only, key
 // `B1:<path>@<sha16 of trimmed line>#<occurrence index>`. Enforcement never writes it; staged
 // mode skips the stale-row check.
@@ -67,11 +68,15 @@ async function loadTypescript() {
 }
 const ts = await loadTypescript()
 
-const inScope = (p) => SCOPES.some((s) => p.startsWith(s)) && /\.(?:ts|tsx|mts)$/.test(p)
+const inScope = (p) =>
+  /\.(?:ts|tsx|mts)$/.test(p) &&
+  !/(?:^|\/)node_modules\//.test(p) &&
+  !p.startsWith('.claude/worktrees/') &&
+  (/\.integration\.test\.ts$/.test(p) || SCOPES.some((s) => p.startsWith(s)))
 
 const MSG = {
   B1: (loc) =>
-    `B1 cleanup-select: ${loc} .delete()/.update() in a cleanup context must chain .select('id') and check data.length — Supabase returns 200 with zero rows on a filter miss or RLS block. Expected-zero-row cleanup: baseline it with --update-baseline and review the diff.`,
+    `B1 cleanup-select: ${loc} .delete()/.update() in a cleanup context must chain .select('id') and check data.length — Supabase returns 200 with zero rows on a filter miss or RLS block. Chain .select('id') and check data.length; the baseline only shrinks.`,
   B2: (loc) =>
     `B2 rpc-cast: ${loc} cast of .rpc() data without a runtime guard — a shape regression throws an opaque TypeError. Add expect(data).not.toBeNull() or Array.isArray(data) before the cast.`,
   B3: (loc) =>
@@ -206,8 +211,12 @@ function containsId(node, id) {
   let hit = false
   const v = (n) => {
     if (hit) return
-    if (ts.isIdentifier(n) && n.text === id) hit = true
-    else ts.forEachChild(n, v)
+    if (ts.isIdentifier(n) && n.text === id) {
+      const pa = n.parent
+      const isName =
+        pa && (ts.isPropertyAccessExpression(pa) || ts.isPropertyAssignment(pa)) && pa.name === n
+      if (!isName) hit = true
+    } else ts.forEachChild(n, v)
   }
   v(node)
   return hit
@@ -354,24 +363,93 @@ function tryUnchecked(tryStmt) {
   return !checked
 }
 
+const isPush = (n) =>
+  ts.isCallExpression(n) &&
+  ts.isPropertyAccessExpression(n.expression) &&
+  n.expression.name.text === 'push' &&
+  ts.isIdentifier(n.expression.expression)
+
+/** Identifier names X in `X.push(...)` anywhere in `node`. */
+function pushTargets(node) {
+  const ids = []
+  const v = (n) => {
+    if (isPush(n)) ids.push({ id: n.expression.expression.text, end: n.end })
+    ts.forEachChild(n, v)
+  }
+  v(node)
+  return ids
+}
+
+/** A throw reading `id`, or `expect(<id...>)`, after `pos` in the hook body. */
+function finalCheck(body, id, pos) {
+  let ok = false
+  const v = (n) => {
+    if (ok) return
+    if (n.pos >= pos) {
+      if (ts.isThrowStatement(n) && n.expression && containsId(n.expression, id)) ok = true
+      else if (
+        ts.isCallExpression(n) &&
+        ts.isIdentifier(n.expression) &&
+        n.expression.text === 'expect' &&
+        n.arguments.some((a) => containsId(a, id))
+      )
+        ok = true
+    }
+    if (!ok) ts.forEachChild(n, v)
+  }
+  v(body)
+  return ok
+}
+
+/** A push to X in statement i or i+1 whose X is thrown or expected empty later in the hook. */
+function accumulates(list, i, body) {
+  const pushes = [...pushTargets(list[i]), ...(list[i + 1] ? pushTargets(list[i + 1]) : [])]
+  return pushes.some((p) => finalCheck(body, p.id, p.end))
+}
+
+/** Statement lists directly under compound statements (not functions, not a try's own block). */
+function childLists(s) {
+  if (ts.isBlock(s)) return [s.statements]
+  if (ts.isIfStatement(s)) return [s.thenStatement, s.elseStatement].filter(Boolean).map(asList)
+  if (ts.isLabeledStatement(s)) return [asList(s.statement)]
+  if (
+    ts.isForStatement(s) ||
+    ts.isForInStatement(s) ||
+    ts.isForOfStatement(s) ||
+    ts.isWhileStatement(s) ||
+    ts.isDoStatement(s)
+  )
+    return [asList(s.statement)]
+  if (ts.isSwitchStatement(s)) return s.caseBlock.clauses.map((c) => c.statements)
+  return null
+}
+const asList = (s) => (ts.isBlock(s) ? s.statements : [s])
+
+/** Every step in the hook body: { kind, node, list, i }. */
+function collectSteps(list, steps = []) {
+  list.forEach((s, i) => {
+    if (ts.isTryStatement(s)) steps.push({ kind: 'try', node: s, list, i })
+    else {
+      const kids = childLists(s)
+      if (kids) for (const k of kids) collectSteps(k, steps)
+      else if (dmlAwait(s)) steps.push({ kind: 'dml', node: s, list, i })
+    }
+  })
+  return steps
+}
+
 function ruleB3(sf, out) {
   const visit = (n) => {
     if (isHookCall(n)) {
       const fn = n.arguments.find((a) => isFn(a))
       if (fn?.body && ts.isBlock(fn.body)) {
-        const stmts = fn.body.statements
-        const steps = stmts.map((s) => (ts.isTryStatement(s) ? 'try' : dmlAwait(s) ? 'dml' : null))
-        if (steps.filter(Boolean).length >= 2)
-          stmts.forEach((s, i) => {
-            if (steps[i] === 'try') {
-              if (tryUnchecked(s)) out.push({ rule: 'B3', node: s })
-              return
-            }
-            if (steps[i] !== 'dml') return
-            const next = stmts[i + 1]
-            const pushed = s.getText(sf).includes('.push(') || next?.getText(sf).includes('.push(')
-            if (!pushed) out.push({ rule: 'B3', node: s })
-          })
+        const steps = collectSteps(fn.body.statements)
+        if (steps.length >= 2)
+          for (const st of steps) {
+            const bad =
+              st.kind === 'try' ? tryUnchecked(st.node) : !accumulates(st.list, st.i, fn.body)
+            if (bad) out.push({ rule: 'B3', node: st.node })
+          }
       }
     }
     ts.forEachChild(n, visit)
@@ -440,6 +518,40 @@ function readBaseline() {
   }
 }
 
+/** Baseline at the merge-base with origin/master: null = unknown or absent (skip), else its rows. */
+function mergeBaseBaseline() {
+  const fail = (why) => {
+    if (process.env.CI) {
+      console.error(`✖ test-cleanup-guards: cannot read the merge-base baseline (${why})`)
+      process.exit(2)
+    }
+    return null
+  }
+  let mb
+  let listed
+  try {
+    let head = 'HEAD'
+    try {
+      git(['rev-parse', '--verify', 'HEAD'])
+    } catch {
+      head = 'origin/master' // unborn HEAD: nothing committed past the base
+    }
+    mb = git(['merge-base', 'origin/master', head]).trim()
+    listed = git(['ls-tree', mb, '--', BASELINE])
+  } catch (e) {
+    return fail(e.message)
+  }
+  if (!listed.trim()) return null
+  try {
+    const j = JSON.parse(git(['show', `${mb}:${BASELINE}`]))
+    if (j === null || typeof j !== 'object' || Array.isArray(j)) throw new Error('not an object')
+    return j
+  } catch (e) {
+    console.error(`✖ test-cleanup-guards: cannot read ${BASELINE} at the merge-base (${e.message})`)
+    process.exit(2)
+  }
+}
+
 function main() {
   const args = process.argv.slice(2)
   const flags = args.filter((a) => a.startsWith('--'))
@@ -482,6 +594,12 @@ function main() {
   const fresh = findings.filter((f) => !f.key || baseline[f.key] === undefined)
   const stale =
     mode === '--all' ? Object.keys(baseline).filter((k) => k !== '_' && !live.has(k)) : []
+  const base = mode === '--all' ? mergeBaseBaseline() : null
+  const grown = base ? Object.keys(baseline).filter((k) => k !== '_' && base[k] === undefined) : []
+  if (grown.length)
+    console.error(
+      `✖ test-cleanup-guards: baseline grew by ${grown.length} row(s) vs the merge-base: ${grown.join(', ')}. The baseline is shrink-only; fix the finding.`,
+    )
   for (const f of fresh) console.error(`✖ ${MSG[f.rule](`${f.path}:${f.line}`)}`)
   if (stale.length) {
     console.error(`✖ test-cleanup-guards: ${stale.length} stale baseline row(s) — re-record:`)
@@ -493,7 +611,7 @@ function main() {
   console.error(
     `[test-cleanup-guards] ${mode}: B1 ${counts.B1} (${counts.B1 - fresh.filter((f) => f.rule === 'B1').length} baselined), B2 ${counts.B2}, B3 ${counts.B3}, stale ${stale.length}`,
   )
-  return fresh.length || stale.length ? 1 : 0
+  return fresh.length || stale.length || grown.length ? 1 : 0
 }
 
 process.exit(main())

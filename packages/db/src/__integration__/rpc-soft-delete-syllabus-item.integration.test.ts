@@ -163,19 +163,24 @@ describe('RPC: soft_delete_syllabus_item', () => {
   afterAll(async () => {
     // Test teardown only: hard-delete fixtures (service role) in FK order.
     const errors: string[] = []
-    try {
-      const { error } = await admin
-        .from('exam_config_distributions')
-        .delete()
-        .in(
-          'exam_config_id',
-          (
-            (await admin.from('exam_configs').select('id').eq('organization_id', orgId)).data ?? []
-          ).map((r) => r.id as string),
-        )
-      if (error) throw new Error(error.message)
-    } catch (e) {
-      errors.push(`exam_config_distributions: ${e instanceof Error ? e.message : String(e)}`)
+    const { data: configs, error: cfgErr } = await admin
+      .from('exam_configs')
+      .select('id')
+      .eq('organization_id', orgId)
+    if (cfgErr) errors.push(`exam_configs lookup: ${cfgErr.message}`)
+    if (configs) {
+      try {
+        const { error } = await admin
+          .from('exam_config_distributions')
+          .delete()
+          .in(
+            'exam_config_id',
+            configs.map((r) => r.id as string),
+          )
+        if (error) throw new Error(error.message)
+      } catch (e) {
+        errors.push(`exam_config_distributions: ${e instanceof Error ? e.message : String(e)}`)
+      }
     }
     try {
       const { error } = await admin
