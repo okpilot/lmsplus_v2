@@ -3,12 +3,14 @@ import { psql } from './psql'
 
 /**
  * Keeps progress readers on public.counted_student_responses (#1778, 3.16f).
- * PENDING = readers still reading the table directly (f-2 / f-3 move them).
+ * PENDING = readers still reading the table directly (none pending).
  */
-const PENDING = ['get_admin_dashboard_students', 'get_admin_weak_topics']
+const PENDING: string[] = []
 const COUNTED = [
   '_filtered_question_pool',
   'get_admin_dashboard_kpis',
+  'get_admin_dashboard_students',
+  'get_admin_weak_topics',
   'get_daily_activity',
   'get_daily_subjects',
   'get_discovery_counts',
@@ -62,7 +64,7 @@ describe('counted_student_responses readers', () => {
     )
   })
 
-  it('AC9: functions reading counted_student_responses are exactly readers 1-8', () => {
+  it('AC9: functions reading counted_student_responses are exactly readers 1-10', () => {
     expect(procNames(`~ 'counted_student_responses'`)).toEqual([...COUNTED].sort())
   })
 
