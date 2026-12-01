@@ -1,6 +1,6 @@
 # Red Team — Attack Surface Map
 
-> Last updated: 2026-12-01 (#1778: PM counted_student_responses DML row) | 2026-12-01 (#1778: PL counted_student_responses view row) | 2026-12-01 (#1778: PJ, PK end-reason reader rows) | 2026-11-30 (#1778: PH end_internal_attempt answer-key row) | 2026-11-30 (#1778: PI end_internal_attempt finish race row) | 2026-11-30 (#1778: PF, PG end_internal_attempt post-end rows) | 2026-11-30 (#1778: PD, PE end_internal_attempt rows) | 2026-11-30 (#1778: PB, PC offboarded-author + foreign-session rows) | 2026-11-30 (#1778: OZ, PA attempt-notes route rows) | 2026-11-30 (#1778: OR, OS extra_seconds rows; OT, OU, OV notes + incidents rows; OW, OX, OY notes + incidents readers rows) | 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows; OL, OM, ON, OO, OP, OQ start admit gate rows)
+> Last updated: 2026-12-01 (#1778: PN get_admin_dashboard_students soft-deleted admin row) | 2026-12-01 (#1778: PM counted_student_responses DML row) | 2026-12-01 (#1778: PL counted_student_responses view row) | 2026-12-01 (#1778: PJ, PK end-reason reader rows) | 2026-11-30 (#1778: PH end_internal_attempt answer-key row) | 2026-11-30 (#1778: PI end_internal_attempt finish race row) | 2026-11-30 (#1778: PF, PG end_internal_attempt post-end rows) | 2026-11-30 (#1778: PD, PE end_internal_attempt rows) | 2026-11-30 (#1778: PB, PC offboarded-author + foreign-session rows) | 2026-11-30 (#1778: OZ, PA attempt-notes route rows) | 2026-11-30 (#1778: OR, OS extra_seconds rows; OT, OU, OV notes + incidents rows; OW, OX, OY notes + incidents readers rows) | 2026-11-29 (#1778: NY, NZ, OA, OB, OC invigilator rows; OD, OE, OF, OG, OH admit rows; OI, OJ, OK entry-status route rows; OL, OM, ON, OO, OP, OQ start admit gate rows)
 
 > `answer_matches`: EXECUTE revoked from PUBLIC, anon, authenticated; granted to service_role.
 
@@ -433,6 +433,7 @@
 | PK | list_exam_sitting_roster-list_invigilation_roster-end_reason-invigilator-student-cross-org-admin | MEDIUM | exam-end-attempt-readers.spec.ts | BLOCKED | #1778 | privilege-escalation |
 | PL | counted_student_responses-view-anon-peer-student-cross-org-admin-read | MEDIUM | counted-responses-view-isolation.spec.ts | BLOCKED | #1778 | idor |
 | PM | counted_student_responses-auto-updatable-view-insert-update-delete-owner-same-org-admin | MEDIUM | counted-responses-view-dml-denied.spec.ts | BLOCKED | #1778 | rls-bypass |
+| PN | get_admin_dashboard_students-soft-deleted-admin-live-jwt | MEDIUM | rpc-admin-dashboard-students-softdel-admin.spec.ts | BLOCKED | #1778 | soft-delete-bypass |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
