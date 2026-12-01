@@ -228,7 +228,6 @@ describe('voided attempts are excluded from admin roster, weak topics and KPI se
       expect(snap.before.student).toBeDefined()
       expect(snap.after.student).toBeDefined()
       const T = activeQuestionCount
-      // T=11: 36 -> 9
       expect(num(snap.before.student?.mastery)).toBe(Math.round((4 / T) * 100))
       expect(num(snap.after.student?.mastery)).toBe(Math.round((1 / T) * 100))
       expect(num(snap.before.student?.mastery)).toBeGreaterThan(num(snap.after.student?.mastery))
