@@ -17,6 +17,7 @@ import { seedRedTeamUsers } from './helpers/seed-users'
 
 const RPC = 'get_admin_dashboard_students'
 const args = { p_limit: 1000, p_offset: 0 }
+const activeArgs = { ...args, p_status: 'active' }
 
 type Client = Awaited<ReturnType<typeof createAuthenticatedClient>>
 
@@ -62,7 +63,7 @@ test.describe('Red Team: get_admin_dashboard_students soft-deleted admin (Vector
   })
 
   test('PN: a soft-deleted admin with a still-valid JWT is forbidden', async () => {
-    const pre = await softDelAdminClient.rpc(RPC, args)
+    const pre = await softDelAdminClient.rpc(RPC, activeArgs)
     expect(pre.error).toBeNull()
     expect(Array.isArray(pre.data)).toBe(true)
     const rows = pre.data as Record<string, unknown>[]
@@ -78,7 +79,16 @@ test.describe('Red Team: get_admin_dashboard_students soft-deleted admin (Vector
           total_count: expect.any(Number),
         }),
       )
-      expect(['number', 'object']).toContain(typeof row?.avg_score)
+      const avg = row?.avg_score
+      expect(avg === null || typeof avg === 'number').toBe(true)
+      const fullName = row?.full_name
+      const lastActive = row?.last_active_at
+      expect(fullName === null || typeof fullName === 'string').toBe(true)
+      expect(
+        lastActive === null ||
+          (typeof lastActive === 'string' && !Number.isNaN(Date.parse(lastActive))),
+      ).toBe(true)
+      expect(row?.deleted_at).toBeNull()
     }
 
     let post: { data: unknown; message: string } | null = null
