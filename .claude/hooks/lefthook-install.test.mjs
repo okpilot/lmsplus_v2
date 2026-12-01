@@ -57,7 +57,7 @@ function realLefthook(root = ROOT) {
 /**
  * The binary, or a skip on a host that packages none. NEVER skips under CI: a bump that renames
  * the platform packages would otherwise leave the shim tests skipped and the fail-closed shim
- * UNGRADED while CI stays green — the green-suite-that-checked-nothing this file exists to prevent.
+ * UNGRADED while CI stays green.
  */
 function lefthookOrSkip(t) {
   const real = realLefthook()

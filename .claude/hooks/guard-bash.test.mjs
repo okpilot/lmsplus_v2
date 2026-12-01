@@ -76,10 +76,9 @@ test('fails closed on an oversized payload whose valid JSON carries a blocked co
   // Exit 2 is the INTENDED outcome: a denylist cannot be trusted on a payload it has only partly
   // seen, and padding in front of a destructive command is how one gets bypassed. The size branch
   // is what this pins — `guard-bash-oversize-allowed` flips its exit and reddens this test.
-  // The `if (oversizedPayload) return` short-circuit in the 'end' handler is NOT pinned by this
-  // test or any other, and cannot be: instrumenting 'end' with the flag forced false showed it
-  // never fires, because `process.stdin.destroy()` plus the exit queued in the stderr-write
-  // callback end the process first. Recorded in guard-bash.mutations.json `notEncoded`.
+  // The `if (oversizedPayload) return` short-circuit in the 'end' handler is pinned by no test: it
+  // is unreachable, because `process.stdin.destroy()` plus the exit queued in the stderr-write
+  // callback end the process first. See guard-bash.mutations.json `notEncoded`.
   const pad = 'x'.repeat(2_000_000)
   const bigBlockedPayload = `{"tool_input":{"command":"DROP DATABASE x","pad":"${pad}"}}`
   const r = runHook(bigBlockedPayload)

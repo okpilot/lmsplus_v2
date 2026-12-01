@@ -205,14 +205,14 @@
       "expectRed": [
         "exits 1 when a large diff has no security-sensitive file and its stat is empty"
       ],
-      "note": "A large diff that filters to nothing AND has an empty stat no longer blocks — the original fail-open, where a push was approved having audited nothing."
+      "note": "A large diff that filters to nothing AND has an empty stat no longer blocks — a push is approved having audited nothing."
     },
     {
       "id": "run-security-auditor-noop-blocks",
       "find": "  echo \"[security-auditor] No diff to audit. Skipping.\"\n  exit 0\n",
       "replace": "  echo \"[security-auditor] No diff to audit. Skipping.\"\n  exit 1\n",
       "expectRed": ["exits 0 when the diff succeeds and is empty"],
-      "note": "A genuine no-op push — the upstream diff SUCCEEDED and is empty — blocks instead of skipping. Pins the one exit-0 path the fail-closed rework must preserve: without it, 'fail closed' would mean no push can ever pass."
+      "note": "A genuine no-op push — the upstream diff SUCCEEDED and is empty — blocks instead of skipping. Pins the one exit-0 path: without it, no push can ever pass."
     },
     {
       "id": "run-security-auditor-remote-ref-fallback",

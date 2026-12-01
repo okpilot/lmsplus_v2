@@ -92,7 +92,7 @@
         "allows a docs edit inside a .claude/worktrees/ checkout when the gate is armed",
         "allows an armed edit of a .testkit.mjs or .mutations.json under a worktree own .claude/hooks"
       ],
-      "note": "Drops the worktree carve-out, so a worktree path resolves its exempt directories against the MAIN checkout root — the worktree's own docs/ no longer matches and is blocked. It no longer lets production files through: `.claude` stopped being exempt wholesale."
+      "note": "Drops the worktree carve-out, so a worktree path resolves its exempt directories against the MAIN checkout root — the worktree's own docs/ no longer matches and is blocked."
     },
     {
       "id": "review-gate-root-from-dirname",
@@ -151,7 +151,7 @@
       "find": "  if (typeof rawPath !== 'string' || !rawPath) {\n",
       "replace": "  if (!rawPath) {\n",
       "expectRed": ["blocks a write whose path field is a non-string while the gate is armed"],
-      "note": "Restores the falsy-only condition. A non-string path field is truthy, so it reaches `path.resolve`, throws ERR_INVALID_ARG_TYPE, and the hook exits 1 — non-blocking for PreToolUse, so the production write lands while the gate is armed."
+      "note": "Checks only for a falsy path. A non-string path field is truthy, so it reaches `path.resolve`, throws ERR_INVALID_ARG_TYPE, and the hook exits 1 — non-blocking for PreToolUse, so the production write lands while the gate is armed."
     },
     {
       "id": "review-gate-exempt-load-fail-open",

@@ -113,7 +113,7 @@
         "isExemptWhileLocked: \".claude/pipeline.json\" is not exempt",
         "isExemptWhileLocked: \".claude/hooks/gate-briefs.json\" is not exempt"
       ],
-      "note": "Restores the blanket `.claude` exemption — review-gate.js, settings.json, pipeline.json and gate-briefs.json become committable while locked."
+      "note": "Exempts all of `.claude/` — review-gate.js, settings.json, pipeline.json and gate-briefs.json become committable while locked."
     },
     {
       "id": "review-gate-coderabbit-not-exempt",

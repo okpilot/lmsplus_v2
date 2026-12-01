@@ -458,9 +458,7 @@ for (const rel of [
   })
 }
 
-// F1c. Added by the implementer, not test-author: the criterion was derived after the tests-first
-// run, from the official hooks docs not documenting NotebookEdit's path field. A write tool whose
-// path key this hook does not know must not be waved through.
+// F1c. A write tool whose path key this hook does not know must not be waved through.
 // GROUP: review-gate-always-passes, review-gate-empty-path-allowed
 test('blocks a write carrying no recognised path field while the gate is armed', () => {
   const dir = makeDir()

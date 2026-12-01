@@ -57,7 +57,7 @@
       "find": "} catch (err) {\n  refuse(\n    `cannot resolve",
       "replace": "} catch (err) {\n  process.exit(0)\n  refuse(\n    `cannot resolve",
       "expectRed": ["exits 1 naming the common dir when run outside a git repository"],
-      "note": "An unresolvable git common dir ALLOWS the commit instead of refusing it. The sibling `no-common-dir` mutation reaches this catch but pins only the lock-check tests, so this exit code was ungraded — flipping it left the suite 3/3 green, which an accidental sed in round 5 proved on the real tree."
+      "note": "An unresolvable git common dir ALLOWS the commit instead of refusing it. The sibling `no-common-dir` mutation reaches this catch but is graded by the lock-check tests only; this mutation grades the catch's exit code."
     },
     {
       "id": "check-review-gate-lock-ignores-review-gate-root",
