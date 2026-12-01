@@ -27,8 +27,10 @@ type DiscoveryRow = {
 type Kpis = { avgMastery: number | string; examReadyStudents: number | string }
 type Stats = { timesSeen: number; lastAnswered: string | null }
 
+const ANCHOR_MS = Math.floor(Date.now() / 86_400_000) * 86_400_000
 const isoDay = (offset: number) =>
-  new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  new Date(ANCHOR_MS + offset * 86_400_000).toISOString().slice(0, 10)
+const todayAt = (hours: number) => new Date(ANCHOR_MS + hours * 3_600_000).toISOString()
 const noonOf = (offset: number) => `${isoDay(offset)}T12:00:00Z`
 const num = (v: number | string | undefined) => Number(v ?? 0)
 
@@ -128,7 +130,7 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
     if (kpiErr) throw new Error(`kpis: ${kpiErr.message}`)
 
     // Mirrors getQuestionsToday (dashboard-stats.ts) and getQuestionStats (question-stats.ts).
-    const todayStart = new Date().toISOString().slice(0, 10)
+    const todayStart = isoDay(0)
     const { count, error: cErr } = await f.student
       .from(VIEW)
       .select('*', { count: 'exact', head: true })
@@ -212,7 +214,7 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
       at: noonOf(-3),
     })
     const practice = await startPractice(f, 'quick_quiz', [q2])
-    practiceQ2At = new Date().toISOString()
+    practiceQ2At = todayAt(1)
     await insertResponse({
       student: f.studentId,
       q: q2,
@@ -236,9 +238,9 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
       q: q4,
       sessionId: sessionV,
       correct: true,
-      at: new Date().toISOString(),
+      at: todayAt(2),
     })
-    voidedQ2At = new Date(Date.now() + 1000).toISOString()
+    voidedQ2At = todayAt(3)
     await insertResponse({
       student: f.studentId,
       q: q2,
