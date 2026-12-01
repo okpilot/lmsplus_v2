@@ -37,6 +37,17 @@ export function run({ dir }, args) {
 export function staged(body, rel = INT) {
   return withRepo((repo) => {
     repo.write(rel, body)
+    repo.git('add', rel)
+    return run(repo, ['--staged', rel])
+  })
+}
+
+/** Index holds `indexBody`, the working copy holds `workBody`; run `--staged rel`. */
+export function stagedSplit(indexBody, workBody, rel = INT) {
+  return withRepo((repo) => {
+    repo.write(rel, indexBody)
+    repo.git('add', rel)
+    repo.write(rel, workBody)
     return run(repo, ['--staged', rel])
   })
 }

@@ -3,7 +3,7 @@
 // steps isolated). Baseline, CLI and wiring: check-test-cleanup-guards.repo.test.mjs.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { E2E, staged } from './check-test-cleanup-guards.testkit.mjs'
+import { E2E, staged, stagedSplit } from './check-test-cleanup-guards.testkit.mjs'
 
 const blocks = (r, rule) => {
   assert.equal(r.status, 1, r.stderr)
@@ -209,10 +209,30 @@ test('B3 blocks two bare awaited deletes in one afterEach', () => {
 
 // CONTROL: green
 // GROUP: check-test-cleanup-guards-always-blocks
-test('B3 passes steps each in their own try/catch pushing to errors', () => {
+test('B3 passes steps each in their own try/catch reading and pushing error', () => {
   passes(
     staged(
-      `afterEach(async () => {\n  const errors = []\n  try {\n    await a.from('x').delete().eq('id', 1).select('id')\n  } catch (e) {\n    errors.push(e)\n  }\n  try {\n    await a.from('y').delete().eq('id', 2).select('id')\n  } catch (e) {\n    errors.push(e)\n  }\n  if (errors.length) throw new Error(errors.join())\n})\n`,
+      `afterEach(async () => {\n  const errors = []\n  try {\n    const { error } = await a.from('x').delete().eq('id', 1).select('id')\n    if (error) errors.push(error)\n  } catch (e) {\n    errors.push(e)\n  }\n  try {\n    const { error } = await a.from('y').delete().eq('id', 2).select('id')\n    if (error) errors.push(error)\n  } catch (e) {\n    errors.push(e)\n  }\n  if (errors.length) throw new Error(errors.join())\n})\n`,
+    ),
+  )
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B3: try with no error read is not isolated', () => {
+  const r = staged(
+    `afterEach(async () => {\n  const errors = []\n  try {\n    await a.from('x').delete().eq('id', 1).select('id')\n  } catch (e) {\n    errors.push(e)\n  }\n  try {\n    await a.from('y').delete().eq('id', 2).select('id')\n  } catch (e) {\n    errors.push(e)\n  }\n})\n`,
+  )
+  blocks(r, 'B3')
+  assert.match(r.stderr, /cleanup-isolation/)
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B3: try that reads { error } and checks it is isolated', () => {
+  passes(
+    staged(
+      `afterEach(async () => {\n  const errors = []\n  try {\n    const { error } = await a.from('x').delete().eq('id', 1).select('id')\n    if (error) errors.push(error)\n  } catch (e) {\n    errors.push(e)\n  }\n  try {\n    const { error } = await a.from('y').delete().eq('id', 2).select('id')\n    if (error) errors.push(error)\n  } catch (e) {\n    errors.push(e)\n  }\n})\n`,
     ),
   )
 })
@@ -235,8 +255,16 @@ test('B3 passes a hook with a single cleanup step', () => {
 
 test('B3 blocks only the bare step when one of two is wrapped', () => {
   const r = staged(
-    `afterAll(async () => {\n  const errors = []\n  try {\n    await a.from('x').delete().eq('id', 1).select('id')\n  } catch (e) {\n    errors.push(e)\n  }\n  await a.from('y').delete().eq('id', 2).select('id')\n})\n`,
+    `afterAll(async () => {\n  const errors = []\n  try {\n    const { error } = await a.from('x').delete().eq('id', 1).select('id')\n    if (error) errors.push(error)\n  } catch (e) {\n    errors.push(e)\n  }\n  await a.from('y').delete().eq('id', 2).select('id')\n})\n`,
   )
   blocks(r, 'B3')
-  assert.match(r.stderr, /:8/)
+  assert.match(r.stderr, /:9/)
+})
+
+// GROUP: check-test-cleanup-guards-always-passes
+test('staged mode reads the index, not the working copy', () => {
+  const dirty = `afterAll(async () => {\n  await a.from('x').delete().eq('id', 1)\n})\n`
+  const clean = `afterAll(async () => {\n  await a.from('x').delete().eq('id', 1).select('id')\n})\n`
+  passes(stagedSplit(clean, dirty))
+  blocks(stagedSplit(dirty, clean), 'B1')
 })
