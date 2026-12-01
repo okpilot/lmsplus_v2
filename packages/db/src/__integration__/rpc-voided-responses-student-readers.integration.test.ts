@@ -29,8 +29,13 @@ type Snapshot = {
   }>
 }
 
+// One UTC-day anchor for the whole file. The readers bucket by date (created_at::date,
+// CURRENT_DATE, UTC date), never by an upper bound of now(), so fixed offsets inside the anchor day
+// stay deterministic whenever the suite starts.
+const ANCHOR_MS = Math.floor(Date.now() / 86_400_000) * 86_400_000
 const isoDay = (offset: number) =>
-  new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  new Date(ANCHOR_MS + offset * 86_400_000).toISOString().slice(0, 10)
+const todayAt = (hours: number) => new Date(ANCHOR_MS + hours * 3_600_000).toISOString()
 const noonOf = (offset: number) => `${isoDay(offset)}T12:00:00Z`
 
 describe('voided attempts are excluded from student progress readers', () => {
@@ -168,7 +173,7 @@ describe('voided attempts are excluded from student progress readers', () => {
     await insertResponse({ q: q1, sessionId: null, correct: true, at: noonOf(-3) })
     await insertResponse({ q: q2, sessionId: null, correct: true, at: noonOf(-3) })
     const practice = await startPractice(f, 'quick_quiz', [q2])
-    practiceQ2At = new Date().toISOString()
+    practiceQ2At = todayAt(1)
     await insertResponse({
       q: q2,
       sessionId: practice,
@@ -184,9 +189,9 @@ describe('voided attempts are excluded from student progress readers', () => {
       q: q4,
       sessionId: sessionV,
       correct: true,
-      at: new Date().toISOString(),
+      at: todayAt(2),
     })
-    voidedQ2At = new Date(Date.now() + 1000).toISOString()
+    voidedQ2At = todayAt(3)
     await insertResponse({
       q: q2,
       sessionId: sessionV,
