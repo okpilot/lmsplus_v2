@@ -22,8 +22,8 @@
 // through a symlink, are not gated here.
 // This hook is the cheap early warning, NOT the gate. A write through Bash, an MCP terminal tool,
 // Monitor or the user's own editor never reaches a PreToolUse Edit matcher. The enforcing gate is
-// lefthook pre-commit `review-gate-lock` (.claude/hooks/check-review-gate-lock.mjs), which every
-// write route reaches via `git commit`.
+// lefthook `review-gate-lock` (.claude/hooks/check-review-gate-lock.mjs, wired at pre-commit and
+// commit-msg), which every write route reaches via `git commit`.
 // BLOCKED: `settings.json`, `pipeline.json`, `gate-briefs.json` and the guard sources — the
 // executable wiring. STAYS WRITABLE: a `.md` in any directory, any basename carrying `.test.`
 // (guard tests included), `.claude/{rules,skills,commands,agents}/`, `docs/`, `apps/web/e2e/`, a
@@ -31,9 +31,8 @@
 // checkout's own `.claude/hooks/`. doc-updater must write the prose and test-writer must write the
 // guard tests and the data that grades them while a round is open, so the binding PROSE policy is
 // deliberately NOT protected here — only the wiring is.
-// WRITABLE IS NOT COMMITTABLE: these carve-outs are edit-time only. lefthook `pre-commit`
-// `review-gate-lock` takes no path filter, so a commit of ANY path is refused while the lock is
-// set, exempt ones included, until plan-critic is dispatched (#1824).
+// The exempt set is `isExemptWhileLocked` in review-gate-exempt.js, shared with the commit gate:
+// a commit passes while locked only when every staged path is exempt.
 // Roles come from .claude/pipeline.json `agents.<type>.role`.
 
 const { execFileSync } = require('node:child_process')
@@ -60,42 +59,12 @@ const REPO_ROOT = path.resolve(process.env.REVIEW_GATE_ROOT || mainCheckoutRoot(
 const PIPELINE_PATH = path.join(REPO_ROOT, '.claude', 'pipeline.json')
 const ARMING_ROLES = new Set(['gate-round', 'conditional'])
 const LOCK = path.join(REPO_ROOT, '.claude', 'review-gate.lock')
-// `.claude` is NOT exempt wholesale: that let a locked session rewrite review-gate.js,
-// settings.json, pipeline.json and gate-briefs.json — the policy being enforced. The four
-// directories gate agents legitimately write are listed instead, so a NEW hook file is protected
-// by default rather than by remembering to add it.
-const EXEMPT_DIRS = [
-  path.join('.claude', 'rules'),
-  path.join('.claude', 'skills'),
-  path.join('.claude', 'commands'),
-  path.join('.claude', 'agents'),
-  'docs',
-  path.join('apps', 'web', 'e2e'),
-]
-const EXEMPT_FILES = ['.coderabbit.yaml']
-const EXEMPT_SUFFIXES = ['.md']
-// test-writer's own artefacts BESIDE A GUARD, so they are exempt only under the hooks directory of
-// the checkout that holds the path. Unscoped, either suffix would pass anywhere in the tree, so a
-// production file renamed to one of them would be writable while a round is open.
-// Neither suffix contains `.test.`, so the basename check below does not reach them.
-const HOOKS_SUFFIXES = ['.testkit.mjs', '.mutations.json']
 const WORKTREES_DIR = path.resolve(REPO_ROOT, '.claude', 'worktrees') + path.sep
 
 /** The checkout holding `filePath`: its worktree under .claude/worktrees/, else the main tree. */
 function checkoutRoot(filePath) {
   if (!filePath.startsWith(WORKTREES_DIR)) return REPO_ROOT
   return WORKTREES_DIR + filePath.slice(WORKTREES_DIR.length).split(path.sep)[0]
-}
-
-/** True when `filePath` sits in an exempt directory of its own checkout. */
-function inExemptDir(filePath) {
-  const root = checkoutRoot(filePath)
-  return EXEMPT_DIRS.some((dir) => filePath.startsWith(path.resolve(root, dir) + path.sep))
-}
-
-/** True when `filePath` sits under the `.claude/hooks/` of its OWN checkout (nested paths included). */
-function inHooksDir(filePath) {
-  return filePath.startsWith(path.resolve(checkoutRoot(filePath), '.claude', 'hooks') + path.sep)
 }
 
 /** True when pipeline.json gives `subagentType` an arming role. */
@@ -137,19 +106,20 @@ function onEdit(rawPath) {
     block('write with no recognised path field, after a review round.')
   }
 
+  // Lazy: a missing sibling must block (exit 2), not fail at load time (exit 1, non-blocking).
+  let isExemptWhileLocked
+  try {
+    ;({ isExemptWhileLocked } = require('./review-gate-exempt.js'))
+  } catch {
+    block('exempt-path module unreadable')
+  }
+
   // Collapse `..` segments so an exempt substring cannot mask a production target.
   const filePath = path.resolve(rawPath)
 
   if (!filePath.startsWith(REPO_ROOT + path.sep)) process.exit(0)
-  if (EXEMPT_FILES.some((f) => filePath === path.join(checkoutRoot(filePath), f))) process.exit(0)
-  if (
-    path.basename(filePath).includes('.test.') ||
-    inExemptDir(filePath) ||
-    EXEMPT_SUFFIXES.some((s) => filePath.endsWith(s)) ||
-    (inHooksDir(filePath) && HOOKS_SUFFIXES.some((s) => filePath.endsWith(s)))
-  ) {
-    process.exit(0)
-  }
+  const rel = path.relative(checkoutRoot(filePath), filePath).split(path.sep).join('/')
+  if (isExemptWhileLocked(rel)) process.exit(0)
 
   block('production edit after a review round.')
 }

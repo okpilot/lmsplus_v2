@@ -139,6 +139,9 @@ jobs:
       - name: Review-gate lock pre-commit guard — unit test
         run: node --test .claude/hooks/check-review-gate-lock.test.mjs
 
+      - name: Review-gate exempt-path predicate — unit test
+        run: node --test .claude/hooks/review-gate-exempt.test.mjs
+
       - name: Lefthook shims fail closed — unit test
         run: node --test .claude/hooks/lefthook-install.test.mjs
 

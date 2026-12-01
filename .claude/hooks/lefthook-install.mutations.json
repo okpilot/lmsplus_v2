@@ -1,0 +1,14 @@
+{
+  "_": "Grades the repo-root assertion that lefthook.yml keeps assert_lefthook_installed: true.",
+  "target": "lefthook.yml",
+  "suites": [".claude/hooks/lefthook-install.test.mjs"],
+  "mutations": [
+    {
+      "id": "lefthook-install-assert-key-removed",
+      "find": "assert_lefthook_installed: true\n",
+      "replace": "",
+      "expectRed": ["lefthook.yml sets assert_lefthook_installed: true"],
+      "note": "The key is gone from lefthook.yml — a regenerated shim falls through to exit 0 when lefthook is unresolvable, so a commit lands ungated."
+    }
+  ]
+}

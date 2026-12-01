@@ -225,7 +225,6 @@ test('allows a /docs/ path edit even when the gate is armed', () => {
   }
 })
 
-// GROUP: review-gate-e2e-always-blocks
 test('allows a spec.ts edit under apps/web/e2e/ even when the gate is armed', () => {
   const dir = makeDir()
   try {
@@ -237,7 +236,6 @@ test('allows a spec.ts edit under apps/web/e2e/ even when the gate is armed', ()
   }
 })
 
-// GROUP: review-gate-no-path-normalization
 test('blocks a production target reached through an exempt directory via ..', () => {
   const dir = makeDir()
   try {
@@ -249,7 +247,6 @@ test('blocks a production target reached through an exempt directory via ..', ()
   }
 })
 
-// GROUP: review-gate-exempt-dirs-unanchored
 test('blocks a production file whose path contains apps/web/e2e/ below another directory', () => {
   const dir = makeDir()
   try {
@@ -261,7 +258,7 @@ test('blocks a production file whose path contains apps/web/e2e/ below another d
   }
 })
 
-// GROUP: review-gate-worktree-exempt-dirs-blocked
+// GROUP: review-gate-worktrees-exempt
 test('allows a docs edit inside a .claude/worktrees/ checkout when the gate is armed', () => {
   const dir = makeDir()
   try {
@@ -308,7 +305,7 @@ test('fails open on empty stdin (exit 0)', () => {
 
 // --- Worktrees and exempt files ---
 
-// GROUP: review-gate-always-passes, review-gate-worktrees-exempt, review-gate-exempt-dirs-unanchored
+// GROUP: review-gate-always-passes, review-gate-worktrees-exempt
 test('blocks a production edit in any worktree under .claude/worktrees while locked', () => {
   const dir = makeDir()
   try {
@@ -323,7 +320,7 @@ test('blocks a production edit in any worktree under .claude/worktrees while loc
   }
 })
 
-// GROUP: review-gate-coderabbit-not-exempt, review-gate-exempt-files-unanchored, review-gate-always-passes
+// GROUP: review-gate-always-passes
 test('allows a root .coderabbit.yaml edit but blocks a nested one while armed', () => {
   const dir = makeDir()
   try {
@@ -335,7 +332,7 @@ test('allows a root .coderabbit.yaml edit but blocks a nested one while armed', 
   }
 })
 
-// GROUP: review-gate-root-from-dirname, review-gate-always-passes, review-gate-worktrees-exempt, review-gate-exempt-dirs-unanchored
+// GROUP: review-gate-root-from-dirname, review-gate-always-passes, review-gate-worktrees-exempt
 test('blocks an armed edit when the hook runs from an agent worktree copy', () => {
   const dir = makeRepo()
   try {
@@ -394,6 +391,7 @@ test('sets the lock beside the hook when git cannot resolve the repo', () => {
 
 // --- Notebook payloads ---
 
+// GROUP: review-gate-ignores-notebook-path, review-gate-always-passes
 test('blocks a NotebookEdit of a production path while the gate is armed', () => {
   const dir = makeDir()
   try {
@@ -417,6 +415,7 @@ for (const rel of [
   '.claude/pipeline.json',
   '.claude/hooks/gate-briefs.json',
 ]) {
+  // GROUP: review-gate-always-passes
   test(`blocks an armed edit of the enforcement file ${rel}`, () => {
     const dir = makeDir()
     try {
@@ -485,6 +484,7 @@ test('blocks a write whose path field is a non-string while the gate is armed', 
 
 // --- `.test.` exemption matches the in-checkout basename only ---
 
+// GROUP: review-gate-always-passes
 test('blocks a production edit under a checkout directory whose own name contains .test.', () => {
   const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'review-gate.test.')))
   try {
@@ -500,6 +500,7 @@ test('blocks a production edit under a checkout directory whose own name contain
   }
 })
 
+// GROUP: review-gate-always-passes
 test('blocks a production file inside a directory named like a test file (src/foo.test.d/prod.ts)', () => {
   const dir = makeDir()
   try {
@@ -512,13 +513,13 @@ test('blocks a production file inside a directory named like a test file (src/fo
 
 // --- .testkit.mjs and .mutations.json exemptions are scoped to the checkout's .claude/hooks ---
 
-// GROUP: review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-always-passes
 for (const rel of [
   'packages/db/src/x.testkit.mjs',
   'apps/web/lib/x.mutations.json',
   '.claude/x.testkit.mjs',
   '.claude/hooks-extra/x.testkit.mjs',
 ]) {
+  // GROUP: review-gate-always-passes
   test(`blocks an armed edit of ${rel}, outside any .claude/hooks directory`, () => {
     const dir = makeDir()
     try {
@@ -552,7 +553,7 @@ test('allows an armed edit of a .testkit.mjs or .mutations.json under a worktree
   }
 })
 
-// GROUP: review-gate-hooks-suffixes-unscoped, review-gate-always-passes
+// GROUP: review-gate-always-passes
 test('blocks an armed .testkit.mjs edit outside .claude/hooks inside a worktree', () => {
   const dir = makeDir()
   try {

@@ -174,6 +174,7 @@ test('prepare run from a linked worktree patches the shim in the SHARED hooks di
   }
 })
 
+// GROUP: lefthook-install-assert-key-removed
 test('lefthook.yml sets assert_lefthook_installed: true', () => {
   const cfg = readFileSync(path.join(ROOT, 'lefthook.yml'), 'utf8')
   assert.match(cfg, /^assert_lefthook_installed: true$/m)

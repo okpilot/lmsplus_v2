@@ -36,7 +36,7 @@ State what is true. Delete the rest.
 7. Plan-critic → skip single-file <10 lines, except a fixup after a review round
 8. Approve
 8a. Tests first → test-author writes failing tests from the approved plan; EVIDENCE: the failing run. Skip only when the plan records `Tests first: SKIP — <reason>`.
-9. Execute → parallel subagents; the implementer never edits test-author's tests (`// GROUP:` markers excepted); a commit triggers no review round, but while the review-gate lock is set the commit gate refuses it until plan-critic is dispatched
+9. Execute → parallel subagents; the implementer never edits test-author's tests (`// GROUP:` markers excepted); a commit triggers no review round, but while the review-gate lock is set the commit gate refuses a commit touching a non-exempt path or an empty index until plan-critic is dispatched
 10. Pre-push gate → ONE loop over the branch diff (§ Pre-push review gate)
 11. Fix → ONE pooled fixup commit per round → re-run → stop on first clean round
 12. Conditionals → red-team / coderabbit-sync if the branch diff triggers them
@@ -175,7 +175,7 @@ plan-critic runs ONCE per plan, before user approval.
 ## QA pipeline
 Lefthook enforces mechanical gates (blocking). Command list is DATA in `.claude/pipeline.json` — do
 not enumerate it here (`.claude/pipeline.test.mjs` fails if it and `lefthook.yml` disagree).
-- **pre-commit:** mechanical guards. A commit is refused while the review-gate lock is set, because a fixup after a review round needs plan-critic first (step 7). The unit suite runs at `/fullpush` step 4, the integration tier only in CI.
+- **pre-commit:** mechanical guards. While the review-gate lock is set, a commit touching a non-exempt path or an empty index is refused, because a fixup after a review round needs plan-critic first (step 7). The unit suite runs at `/fullpush` step 4, the integration tier only in CI.
 - **commit-msg:** conventional commit format; the review-gate lock refusal (the same guard as pre-commit, which runs here on every commit including an empty-index one); an existing `docs/decisions.md` line is never edited except to append a marker (Decision 86) — escape hatch: `Ledger-edit-ok: <N|header> — <reason>` trailer.
 - **pre-push:** security-auditor + dep audit — FAIL-CLOSED: LLM audit failure/timeout, no `timeout` on PATH, missing `run-security-auditor.sh`, or a failed diff against the remote ref (push scope unestablishable — there is no working-tree fallback mode) all BLOCK the push, no fallback approval.
 

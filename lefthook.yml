@@ -12,6 +12,9 @@
 # See CLAUDE.md § Pre-push review gate.
 # ============================================================================
 
+# A shim that cannot find lefthook exits 1 instead of falling through to exit 0.
+assert_lefthook_installed: true
+
 pre-commit:
   # NOT parallel: `biome-check` runs with `stage_fixed: true`, so it rewrites and RESTAGES files
   # while other commands run. `check-file-size-guard.mjs` grades the INDEX for the paths passed
@@ -22,11 +25,12 @@ pre-commit:
   # The stage is sub-second serially; correctness wins over the saving.
   parallel: false
   commands:
-    # Refuse a commit while a review round is open. CLAUDE.md step 7 requires plan-critic for a
-    # fixup after a review round; a plan-critic dispatch is what clears the lock. Gated here and
-    # not only at PreToolUse because every write route — Bash, an MCP terminal tool, Monitor, the
-    # user's own editor — reaches `git commit`, while a PreToolUse matcher fires only on the tool
-    # names it enumerates.
+    # While a review round is open, refuse a commit unless the index is non-empty AND every staged
+    # path is exempt per `isExemptWhileLocked` (.claude/hooks/review-gate-exempt.js), the predicate
+    # review-gate.js applies to an edit. CLAUDE.md step 7 requires plan-critic for a fixup after a
+    # review round; a plan-critic dispatch clears the lock. Gated here and not only at PreToolUse
+    # because every write route — Bash, an MCP terminal tool, Monitor, the user's own editor —
+    # reaches `git commit`, while a PreToolUse matcher fires only on the tool names it enumerates.
     # NO glob: the lock is a repository state, not a property of the staged paths. That does NOT
     # make the command unconditional — lefthook SKIPS a command when nothing is staged
     # (`(skip) no matching staged files`), so an empty-index `git commit --amend -m` or
