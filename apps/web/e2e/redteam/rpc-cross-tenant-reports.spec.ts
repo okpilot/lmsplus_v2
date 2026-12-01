@@ -227,6 +227,7 @@ test.describe('Red Team: Cross-Tenant RPC Isolation — Reports and Seeding Test
         // If org-B DID have a config (e.g. ensureExamConfig was called for it
         // elsewhere), a fresh session was returned — verify it differs from the
         // org-A session, proving the duplicate-active guard did not block.
+        expect(data).not.toBeNull()
         const result = data as { session_id: string } | null
         expect(result?.session_id).toBeDefined()
         expect(result?.session_id).not.toBe(orgASessionId)

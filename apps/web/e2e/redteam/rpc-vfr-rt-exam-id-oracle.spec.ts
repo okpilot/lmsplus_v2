@@ -95,6 +95,7 @@ test.describe('Red Team: get_vfr_rt_exam_questions id and position oracles (Vect
       p_subject_id: pool.subjectId,
     })
     expect(error).toBeNull()
+    expect(data).not.toBeNull()
     const sessionId = (data as { session_id: string }).session_id
     createdSessionIds.add(sessionId)
     return { sessionId, questions: await deliver(sessionId) }

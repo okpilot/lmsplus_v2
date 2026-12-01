@@ -1,0 +1,428 @@
+#!/usr/bin/env node
+
+// Mechanical guard for integration and e2e test cleanup. Three rules, TypeScript API (no type info).
+//
+//   B1 cleanup-select     `.update()`/`.delete()` on a `.from(...)` chain with no `.select(` in a
+//                         cleanup context: an afterAll/afterEach callback (incl. `test.afterEach`),
+//                         a `finally` block, a function named /clean|teardown|purge/i, or a file
+//                         named cleanup|teardown. Baselined (grandfathered rows).
+//   B2 rpc-cast           `x as T` where x is `data` taken from an awaited `.rpc(...)` call (or a
+//                         property/element read of it, or `<rpc chain>.data`) with no earlier
+//                         `expect(<id>)`, `Array.isArray(<id>)` or `typeof <id>` in the same
+//                         function (lexical, a floor). `as const`, `as never` and a terminal
+//                         `as unknown` are ignored.
+//                         Zero baseline.
+//   B3 cleanup-isolation  an afterAll/afterEach body with 2+ steps (try statements or statements
+//                         awaiting .update/.delete/.insert/.upsert) where a non-try DML step has no
+//                         `.push(` in the same or the next sibling statement. Zero baseline.
+//
+// Usage:  node .claude/hooks/check-test-cleanup-guards.mjs --staged <files...>   (pre-commit)
+//         node .claude/hooks/check-test-cleanup-guards.mjs --all                  (CI; tracked files)
+//         node .claude/hooks/check-test-cleanup-guards.mjs --update-baseline      (human only)
+// Exit:   0 clean | 1 finding or stale baseline row | 2 could not run
+// Baseline `.claude/test-guard-baseline.json` holds B1 rows only, key
+// `B1:<path>@<sha16 of trimmed line>#<occurrence index>`. Enforcement never writes it; staged
+// mode skips the stale-row check.
+
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+
+const BASELINE = '.claude/test-guard-baseline.json'
+const SCOPES = ['packages/db/src/__integration__/', 'apps/web/e2e/']
+const FLAGS = new Set(['--all', '--staged', '--update-baseline'])
+const DML = new Set(['update', 'delete', 'insert', 'upsert'])
+const HOOKS = new Set(['afterAll', 'afterEach'])
+const CLEAN_NAME = /clean|teardown|purge/i
+
+let ts
+try {
+  ts = (await import('typescript')).default
+} catch (e) {
+  console.error(
+    `✖ test-cleanup-guards: cannot import 'typescript' (${e.message}). Run pnpm install.`,
+  )
+  process.exit(2)
+}
+
+const inScope = (p) => SCOPES.some((s) => p.startsWith(s)) && /\.(?:ts|tsx|mts)$/.test(p)
+
+const MSG = {
+  B1: (loc) =>
+    `B1 cleanup-select: ${loc} .delete()/.update() in a cleanup context must chain .select('id') and check data.length — Supabase returns 200 with zero rows on a filter miss or RLS block. Expected-zero-row cleanup: baseline it with --update-baseline and review the diff.`,
+  B2: (loc) =>
+    `B2 rpc-cast: ${loc} cast of .rpc() data without a runtime guard — a shape regression throws an opaque TypeError. Add expect(data).not.toBeNull() or Array.isArray(data) before the cast.`,
+  B3: (loc) =>
+    `B3 cleanup-isolation: ${loc} afterEach/afterAll has 2+ cleanup steps and this awaited DML is neither in its own try/catch nor error-pushed — a throw here skips every later step and leaks rows. Wrap it in try/catch pushing to errors and throw the joined errors once at the end.`,
+}
+
+// ---------------------------------------------------------------- AST helpers
+
+const isFn = (n) =>
+  ts.isFunctionDeclaration(n) ||
+  ts.isFunctionExpression(n) ||
+  ts.isArrowFunction(n) ||
+  ts.isMethodDeclaration(n)
+
+/** Method names of a call chain below `node`, e.g. a.from().delete() -> [delete, from]. */
+function receiverNames(call) {
+  const names = []
+  let cur = call
+  for (;;) {
+    if (ts.isCallExpression(cur)) cur = cur.expression
+    else if (ts.isPropertyAccessExpression(cur)) {
+      names.push(cur.name.text)
+      cur = cur.expression
+    } else if (ts.isParenthesizedExpression(cur) || ts.isAwaitExpression(cur)) cur = cur.expression
+    else if (ts.isNonNullExpression(cur)) cur = cur.expression
+    else break
+  }
+  return names
+}
+
+/** Method names chained ABOVE `call` (after it). */
+function outerNames(call) {
+  const names = []
+  let cur = call
+  for (;;) {
+    const pa = cur.parent
+    if (pa && ts.isPropertyAccessExpression(pa) && pa.expression === cur) {
+      const outer = pa.parent
+      if (outer && ts.isCallExpression(outer) && outer.expression === pa) {
+        names.push(pa.name.text)
+        cur = outer
+        continue
+      }
+      names.push(pa.name.text)
+    }
+    break
+  }
+  return names
+}
+
+const calleeName = (call) => {
+  const e = call.expression
+  if (ts.isIdentifier(e)) return e.text
+  if (ts.isPropertyAccessExpression(e)) return e.name.text
+  return null
+}
+
+/** afterAll(...)/afterEach(...)/test.afterEach(...) */
+const isHookCall = (n) => ts.isCallExpression(n) && HOOKS.has(calleeName(n) ?? '')
+
+function fnName(n) {
+  if (n.name && ts.isIdentifier(n.name)) return n.name.text
+  const p = n.parent
+  if (p && ts.isVariableDeclaration(p) && ts.isIdentifier(p.name)) return p.name.text
+  if (p && ts.isPropertyAssignment(p) && ts.isIdentifier(p.name)) return p.name.text
+  return null
+}
+
+function inCleanupContext(node, fileIsCleanup) {
+  if (fileIsCleanup) return true
+  for (let n = node; n; n = n.parent) {
+    if (isFn(n)) {
+      const nm = fnName(n)
+      if (nm && CLEAN_NAME.test(nm)) return true
+      if (n.parent && isHookCall(n.parent) && n.parent.arguments.includes(n)) return true
+    }
+    if (ts.isBlock(n) && n.parent && ts.isTryStatement(n.parent) && n.parent.finallyBlock === n)
+      return true
+  }
+  return false
+}
+
+// ---------------------------------------------------------------- rules
+
+function ruleB1(sf, rel, out) {
+  const fileIsCleanup = /(?:cleanup|teardown)/i.test(rel.split('/').pop())
+  const visit = (n) => {
+    if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression)) {
+      const nm = n.expression.name.text
+      if (
+        (nm === 'update' || nm === 'delete') &&
+        receiverNames(n.expression.expression).includes('from') &&
+        !outerNames(n).includes('select') &&
+        inCleanupContext(n, fileIsCleanup)
+      )
+        out.push({ rule: 'B1', node: n.expression.name })
+    }
+    ts.forEachChild(n, visit)
+  }
+  visit(sf)
+}
+
+const hasRpc = (expr) => {
+  let found = false
+  const v = (n) => {
+    if (found) return
+    if (ts.isCallExpression(n) && calleeName(n) === 'rpc') found = true
+    else ts.forEachChild(n, v)
+  }
+  v(expr)
+  return found
+}
+
+const strip = (e) => {
+  let c = e
+  while (ts.isParenthesizedExpression(c) || ts.isNonNullExpression(c)) c = c.expression
+  return c
+}
+
+/** `await <rpc chain>` after stripping parens. */
+const isAwaitedRpc = (e) => {
+  const s = strip(e)
+  return ts.isAwaitExpression(s) && hasRpc(s.expression)
+}
+
+const scopeOf = (n) => {
+  for (let p = n.parent; p; p = p.parent) if (isFn(p) || ts.isSourceFile(p)) return p
+  return null
+}
+
+function containsId(node, id) {
+  let hit = false
+  const v = (n) => {
+    if (hit) return
+    if (ts.isIdentifier(n) && n.text === id) hit = true
+    else ts.forEachChild(n, v)
+  }
+  v(node)
+  return hit
+}
+
+function guarded(scope, id, pos) {
+  let ok = false
+  const v = (n) => {
+    if (ok || n.pos >= pos) return
+    if (n.end <= pos && ts.isCallExpression(n)) {
+      const c = n.expression
+      const isExpect = ts.isIdentifier(c) && c.text === 'expect'
+      const isArr =
+        ts.isPropertyAccessExpression(c) &&
+        c.name.text === 'isArray' &&
+        ts.isIdentifier(c.expression) &&
+        c.expression.text === 'Array'
+      if ((isExpect || isArr) && n.arguments.some((a) => containsId(a, id))) ok = true
+    } else if (n.end <= pos && ts.isTypeOfExpression(n) && containsId(n.expression, id)) ok = true
+    if (!ok) ts.forEachChild(n, v)
+  }
+  v(scope)
+  return ok
+}
+
+function ruleB2(sf, out) {
+  const taints = [] // { id, scope, pos }
+  const collect = (n) => {
+    if (ts.isVariableDeclaration(n) && n.initializer) {
+      const init = strip(n.initializer)
+      if (ts.isObjectBindingPattern(n.name) && isAwaitedRpc(init)) {
+        for (const el of n.name.elements) {
+          const prop = el.propertyName ?? el.name
+          if (ts.isIdentifier(prop) && prop.text === 'data' && ts.isIdentifier(el.name))
+            taints.push({ id: el.name.text, scope: scopeOf(n), pos: n.end })
+        }
+      } else if (
+        ts.isIdentifier(n.name) &&
+        ts.isPropertyAccessExpression(init) &&
+        init.name.text === 'data' &&
+        (isAwaitedRpc(init.expression) || hasRpc(init.expression))
+      )
+        taints.push({ id: n.name.text, scope: scopeOf(n), pos: n.end })
+    }
+    ts.forEachChild(n, collect)
+  }
+  collect(sf)
+
+  const root = (e) => {
+    let c = strip(e)
+    while (ts.isPropertyAccessExpression(c) || ts.isElementAccessExpression(c))
+      c = strip(c.expression)
+    return c
+  }
+  const visit = (n) => {
+    if (ts.isAsExpression(n)) {
+      const t = n.type
+      const widening = t.kind === ts.SyntaxKind.UnknownKeyword && !ts.isAsExpression(n.parent)
+      const benign = widening || t.kind === ts.SyntaxKind.NeverKeyword || t.getText(sf) === 'const'
+      if (!benign) {
+        const e = strip(n.expression)
+        const r = root(e)
+        let bare = false
+        if (ts.isIdentifier(r)) {
+          // innermost enclosing scope that declared this id before the cast
+          for (let s = scopeOf(n); s; s = scopeOf(s)) {
+            const t0 = taints.find((x) => x.id === r.text && x.scope === s && x.pos <= n.pos)
+            if (t0) {
+              bare = !guarded(s, r.text, n.pos)
+              break
+            }
+          }
+        } else if (
+          ts.isPropertyAccessExpression(e) &&
+          e.name.text === 'data' &&
+          (isAwaitedRpc(e.expression) || hasRpc(e.expression))
+        )
+          bare = true
+        if (bare) out.push({ rule: 'B2', node: n })
+      }
+    }
+    ts.forEachChild(n, visit)
+  }
+  visit(sf)
+}
+
+// DML nested in a callback (a `step(label, async () => ...)` helper) is that helper's to isolate.
+const dmlAwait = (stmt) => {
+  let hit = false
+  const v = (n) => {
+    if (hit || isFn(n) || ts.isTryStatement(n)) return
+    if (ts.isAwaitExpression(n)) {
+      const w = (m) => {
+        if (hit || isFn(m) || ts.isTryStatement(m)) return
+        if (
+          ts.isCallExpression(m) &&
+          ts.isPropertyAccessExpression(m.expression) &&
+          DML.has(m.expression.name.text)
+        )
+          hit = true
+        else ts.forEachChild(m, w)
+      }
+      w(n.expression)
+    } else ts.forEachChild(n, v)
+  }
+  v(stmt)
+  return hit
+}
+
+function ruleB3(sf, out) {
+  const visit = (n) => {
+    if (isHookCall(n)) {
+      const fn = n.arguments.find((a) => isFn(a))
+      if (fn?.body && ts.isBlock(fn.body)) {
+        const stmts = fn.body.statements
+        const steps = stmts.map((s) => (ts.isTryStatement(s) ? 'try' : dmlAwait(s) ? 'dml' : null))
+        if (steps.filter(Boolean).length >= 2)
+          stmts.forEach((s, i) => {
+            if (steps[i] !== 'dml') return
+            const next = stmts[i + 1]
+            const pushed = s.getText(sf).includes('.push(') || next?.getText(sf).includes('.push(')
+            if (!pushed) out.push({ rule: 'B3', node: s })
+          })
+      }
+    }
+    ts.forEachChild(n, visit)
+  }
+  visit(sf)
+}
+
+// ---------------------------------------------------------------- analysis
+
+const sha16 = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16)
+
+function analyze(rel, text) {
+  const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true)
+  const raw = []
+  ruleB1(sf, rel, raw)
+  ruleB2(sf, raw)
+  ruleB3(sf, raw)
+  const lines = text.split('\n')
+  const seen = new Map()
+  const found = []
+  raw.sort((a, b) => a.node.getStart(sf) - b.node.getStart(sf))
+  for (const f of raw) {
+    const line = sf.getLineAndCharacterOfPosition(f.node.getStart(sf)).line + 1
+    const f2 = { rule: f.rule, path: rel, line, text: (lines[line - 1] ?? '').trim() }
+    if (f.rule === 'B1') {
+      const base = `B1:${rel}@${sha16(f2.text)}`
+      const idx = seen.get(base) ?? 0
+      seen.set(base, idx + 1)
+      f2.key = `${base}#${idx}`
+    }
+    found.push(f2)
+  }
+  return found
+}
+
+function git(args) {
+  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 })
+}
+
+function scan(paths) {
+  const all = []
+  for (const p of paths) {
+    if (!inScope(p) || !existsSync(p)) continue
+    all.push(...analyze(p, readFileSync(p, 'utf8')))
+  }
+  return all
+}
+
+function readBaseline() {
+  if (!existsSync(BASELINE)) return {}
+  try {
+    const j = JSON.parse(readFileSync(BASELINE, 'utf8'))
+    if (j === null || typeof j !== 'object' || Array.isArray(j)) throw new Error('not an object')
+    return j
+  } catch (e) {
+    console.error(`✖ test-cleanup-guards: cannot read ${BASELINE} (${e.message})`)
+    process.exit(2)
+  }
+}
+
+function main() {
+  const args = process.argv.slice(2)
+  const flags = args.filter((a) => a.startsWith('--'))
+  const bad = flags.filter((f) => !FLAGS.has(f))
+  if (bad.length || flags.length !== 1) {
+    console.error(
+      `✖ test-cleanup-guards: usage: --staged <files...> | --all | --update-baseline (got ${args.join(' ') || 'nothing'})`,
+    )
+    process.exit(2)
+  }
+  const mode = flags[0]
+  let paths
+  if (mode === '--staged')
+    paths = args.filter((a) => !a.startsWith('--')).map((p) => p.replace(/^\.\//, ''))
+  else {
+    try {
+      paths = git(['ls-files', '-z']).split('\0').filter(Boolean)
+    } catch (e) {
+      console.error(`✖ test-cleanup-guards: git ls-files failed (${e.message})`)
+      process.exit(2)
+    }
+  }
+  const findings = scan(paths)
+
+  if (mode === '--update-baseline') {
+    const rows = {}
+    for (const f of findings) if (f.key) rows[f.key] = f.text.slice(0, 120)
+    const out = {
+      _: `B1 cleanup DML without .select, grandfathered. SHRINK-ONLY: enforced by .claude/hooks/check-test-cleanup-guards.mjs, whose enforcement path never writes this file. Regenerate with --update-baseline and REVIEW THE DIFF.`,
+      ...rows,
+    }
+    mkdirSync('.claude', { recursive: true })
+    writeFileSync(BASELINE, `${JSON.stringify(out, null, 2)}\n`)
+    console.error(`[test-cleanup-guards] baseline written: ${Object.keys(rows).length} B1 rows`)
+    return 0
+  }
+
+  const baseline = readBaseline()
+  const live = new Set(findings.filter((f) => f.key).map((f) => f.key))
+  const fresh = findings.filter((f) => !f.key || baseline[f.key] === undefined)
+  const stale =
+    mode === '--all' ? Object.keys(baseline).filter((k) => k !== '_' && !live.has(k)) : []
+  for (const f of fresh) console.error(`✖ ${MSG[f.rule](`${f.path}:${f.line}`)}`)
+  if (stale.length) {
+    console.error(`✖ test-cleanup-guards: ${stale.length} stale baseline row(s) — re-record:`)
+    for (const k of stale) console.error(`  ${k}`)
+    console.error('      node .claude/hooks/check-test-cleanup-guards.mjs --update-baseline')
+  }
+  const counts = { B1: 0, B2: 0, B3: 0 }
+  for (const f of findings) counts[f.rule]++
+  console.error(
+    `[test-cleanup-guards] ${mode}: B1 ${counts.B1} (${counts.B1 - fresh.filter((f) => f.rule === 'B1').length} baselined), B2 ${counts.B2}, B3 ${counts.B3}, stale ${stale.length}`,
+  )
+  return fresh.length || stale.length ? 1 : 0
+}
+
+process.exit(main())

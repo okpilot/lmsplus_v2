@@ -160,68 +160,70 @@ test.describe('Vector CU — start_quiz_session question-ID smuggling (issue #62
   })
 
   test.afterEach(async () => {
+    const errors: string[] = []
+    const fail = (label: string, e: unknown) =>
+      errors.push(`${label}: ${e instanceof Error ? e.message : String(e)}`)
     // Restore a soft-deleted egmont question (sub-vector 2 only).
     if (borrowedQuestionId) {
-      const { data: restored, error: restoreError } = await admin
-        .from('questions')
-        .update({ deleted_at: null })
-        .eq('id', borrowedQuestionId)
-        .select('id')
-      if (restoreError) {
-        console.error(
-          '[rpc-start-session-smuggling afterEach] question restore failed:',
-          restoreError.message,
-        )
-      } else if ((restored?.length ?? 0) > 0) {
-        console.log(
-          `[rpc-start-session-smuggling afterEach] restored question ${borrowedQuestionId}`,
-        )
+      try {
+        const { data: restored, error: restoreError } = await admin
+          .from('questions')
+          .update({ deleted_at: null })
+          .eq('id', borrowedQuestionId)
+          .select('id')
+        if (restoreError) throw new Error(restoreError.message)
+        if ((restored?.length ?? 0) > 0) {
+          console.log(
+            `[rpc-start-session-smuggling afterEach] restored question ${borrowedQuestionId}`,
+          )
+        }
+      } catch (e) {
+        fail('question restore', e)
       }
       borrowedQuestionId = null
     }
 
     // Positive no-INSERT assertion for the egmont attacker (Attack 2): the RPC
     // must raise before any row is written.
-    const { data: leaked, error: cleanupError } = await admin
-      .from('quiz_sessions')
-      .update({ deleted_at: new Date().toISOString() })
-      .eq('student_id', attackerUserId)
-      .gte('created_at', testStartIso)
-      .is('deleted_at', null)
-      .select('id')
-    if (cleanupError) {
-      console.error(
-        '[rpc-start-session-smuggling afterEach] session cleanup (attacker) failed:',
-        cleanupError.message,
-      )
-    }
-    if ((leaked?.length ?? 0) > 0) {
-      console.warn(
-        `[rpc-start-session-smuggling afterEach] WARNING: ${leaked?.length} attacker session(s) were created despite expected rejection — regression detected`,
-      )
+    try {
+      const { data: leaked, error: cleanupError } = await admin
+        .from('quiz_sessions')
+        .update({ deleted_at: new Date().toISOString() })
+        .eq('student_id', attackerUserId)
+        .gte('created_at', testStartIso)
+        .is('deleted_at', null)
+        .select('id')
+      if (cleanupError) throw new Error(cleanupError.message)
+      if ((leaked?.length ?? 0) > 0) {
+        console.warn(
+          `[rpc-start-session-smuggling afterEach] WARNING: ${leaked?.length} attacker session(s) were created despite expected rejection — regression detected`,
+        )
+      }
+    } catch (e) {
+      fail('session cleanup (attacker)', e)
     }
 
     // Positive no-INSERT assertion for the cross-org user (Attack 1).
     if (crossOrgUserId) {
-      const { data: crossLeaked, error: crossCleanupError } = await admin
-        .from('quiz_sessions')
-        .update({ deleted_at: new Date().toISOString() })
-        .eq('student_id', crossOrgUserId)
-        .gte('created_at', testStartIso)
-        .is('deleted_at', null)
-        .select('id')
-      if (crossCleanupError) {
-        console.error(
-          '[rpc-start-session-smuggling afterEach] session cleanup (cross-org) failed:',
-          crossCleanupError.message,
-        )
-      }
-      if ((crossLeaked?.length ?? 0) > 0) {
-        console.warn(
-          `[rpc-start-session-smuggling afterEach] WARNING: ${crossLeaked?.length} cross-org session(s) were created despite expected rejection — regression detected`,
-        )
+      try {
+        const { data: crossLeaked, error: crossCleanupError } = await admin
+          .from('quiz_sessions')
+          .update({ deleted_at: new Date().toISOString() })
+          .eq('student_id', crossOrgUserId)
+          .gte('created_at', testStartIso)
+          .is('deleted_at', null)
+          .select('id')
+        if (crossCleanupError) throw new Error(crossCleanupError.message)
+        if ((crossLeaked?.length ?? 0) > 0) {
+          console.warn(
+            `[rpc-start-session-smuggling afterEach] WARNING: ${crossLeaked?.length} cross-org session(s) were created despite expected rejection — regression detected`,
+          )
+        }
+      } catch (e) {
+        fail('session cleanup (cross-org)', e)
       }
     }
+    if (errors.length > 0) throw new Error(`afterEach: ${errors.join('; ')}`)
   })
 
   // -------------------------------------------------------------------------

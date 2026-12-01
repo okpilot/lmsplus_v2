@@ -68,11 +68,19 @@ describe('syllabus soft delete: privileges and readers', () => {
   })
 
   afterAll(async () => {
-    await admin.from('internal_exam_codes').delete().eq('organization_id', orgId)
-    await admin.from('exam_configs').delete().eq('organization_id', orgId)
+    const errors: string[] = []
+    try {
+      await admin.from('internal_exam_codes').delete().eq('organization_id', orgId)
+    } catch (e) {
+      errors.push(`internal_exam_codes: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    try {
+      await admin.from('exam_configs').delete().eq('organization_id', orgId)
+    } catch (e) {
+      errors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
+    }
     await cleanupTestData({ admin, orgId, userIds })
     const now = new Date().toISOString()
-    const errors: string[] = []
     const { error: stErr } = await admin
       .from('easa_subtopics')
       .update({ deleted_at: now })

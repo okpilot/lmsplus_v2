@@ -124,6 +124,7 @@ describe('RLS: student writes require an active user', () => {
       p_question_ids: [q0, q1],
     })
     expect(error).toBeNull()
+    expect(data).not.toBeNull()
     sessionId = data as string
   })
 

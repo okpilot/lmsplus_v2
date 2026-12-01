@@ -69,6 +69,7 @@ describe('RLS: student_groups and student_group_members', () => {
         p_description: null,
       })
       if (error) throw new Error(`create_student_group: ${error.message}`)
+      expect(data).not.toBeNull()
       return data as string
     }
     g1 = await mkGroup('g1')

@@ -206,22 +206,32 @@ describe('RPC: invigilation staff reads', () => {
       `DELETE FROM public.internal_exam_codes WHERE organization_id IN ('${orgA}','${orgB}') AND sitting_entry_id IS NOT NULL; DELETE FROM public.exam_sitting_entries WHERE organization_id IN ('${orgA}','${orgB}'); DELETE FROM public.exam_sitting_candidates WHERE organization_id IN ('${orgA}','${orgB}'); DELETE FROM public.exam_sittings WHERE organization_id IN ('${orgA}','${orgB}');`,
     )
     expect(wipe.err).toBe('')
-    for (const t of ['s1', 's2', 's3', 's4'] as const) {
-      const { error } = await admin
-        .from('users')
-        .update({ full_name: `${t} ${suffix}` })
-        .eq('id', uid[t])
-      if (error) throw new Error(`reset full_name: ${error.message}`)
+    const errors: string[] = []
+    try {
+      for (const t of ['s1', 's2', 's3', 's4'] as const) {
+        const { error } = await admin
+          .from('users')
+          .update({ full_name: `${t} ${suffix}` })
+          .eq('id', uid[t])
+        if (error) throw new Error(`reset full_name: ${error.message}`)
+      }
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
     }
-    noError(
-      await admin
-        .from('quiz_sessions')
-        .update({ deleted_at: now() })
-        .eq('organization_id', orgA)
-        .is('deleted_at', null)
-        .select('id'),
-      'reset sessions',
-    )
+    try {
+      noError(
+        await admin
+          .from('quiz_sessions')
+          .update({ deleted_at: now() })
+          .eq('organization_id', orgA)
+          .is('deleted_at', null)
+          .select('id'),
+        'reset sessions',
+      )
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    if (errors.length > 0) throw new Error(`afterEach: ${errors.join('; ')}`)
   })
   afterAll(async () => {
     await cleanupTestData({ admin, orgId: orgA, userIds: [...idsA, ...bulkIds] })

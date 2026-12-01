@@ -699,7 +699,6 @@ Every Playwright E2E spec mutating shared seed data **must** restore state in `t
 2. **Test-created rows carry the marker** in a queryable column (text prefix preferred over JSON metadata so PostgREST `.like()` works).
 3. **Single `afterEach` at the describe level** calls a shared cleanup helper. `afterEach` runs even after a failed test — that is what we want.
 4. **Soft-delete, not hard-delete**, when the table has FK children (`student_responses`, `quiz_session_answers`, `flagged_questions`, `question_comments` reference `questions(id)`) — hard DELETE risks `23503` and violates `docs/security.md` rule 6. **Exception:** a table documented as hard-delete-by-design in `docs/database.md` §3 uses `.delete()` — derive that set there, never from a list here. A MISSING `deleted_at` column is a schema fact, never on its own the authorization: `question_comments` HAS the column and is hard-delete by policy, while a soft-delete attempt on a table lacking it errors at runtime (`column "deleted_at" does not exist`).
-5. **Zero-row no-op chain** (`.select('id')` + log only when `data.length > 0`) per Section 5 — keeps the helper silent on filter-only tests, surfaces actual mutation when something happened.
 6. **Helper has unit tests** (Vitest) covering: org-lookup error path, each update error path, no-op silence, each log path. Use the `vi.hoisted` + `buildChain` queue/shift pattern when the helper makes multiple sequential calls on the same table.
 ```ts
 // ✅ CORRECT — admin-questions.spec.ts pattern
@@ -721,13 +720,7 @@ test.describe('Admin Student Management — Create', () => {
 })
 ```
 ### Multi-Step Cleanup Needs a Per-Step Error Accumulator
-Any cleanup helper with **2+ distinct steps** must isolate each in its own `try/catch` and accumulate errors — a bare throw in step N otherwise skips N+1…M, leaking rows into the next spec. Required shape (canonical: `rpc-void-internal-exam-code.spec.ts`):
-1. `const errors: string[] = []` at the top of the block.
-2. Each step in its own `try { … if (error) throw … } catch (e) { errors.push(e instanceof Error ? e.message : String(e)) } finally { <reset this step's tracking var/set> }`. The `finally` reset (`createdIds.clear()`, `mutated = false`) runs on both success and failure, so a failed step cannot replay stale ids into the next cleanup.
-3. After all steps: `if (errors.length > 0) throw new Error(\`afterEach: ${errors.join('; ')}\`)` — surfaces every failure at once without any step skipping a later one.
-
 **Dependent steps** (FK ordering, or a value from an earlier step): guard with `errors.length === 0` so a failed prerequisite doesn't cascade a spurious error. Independent steps don't need this. **Best-effort steps** (failure doesn't leak state, e.g. `auth.admin.deleteUser` on a row with immutable FK refs that can never fully delete): log-and-continue, don't accumulate — reserve the accumulator for steps whose failure WOULD leak state.
-Complements Biome's `noUnsafeFinally` (bans `throw` in `finally`) — this governs cross-step isolation. Single-step cleanups are exempt.
 ### Paginated Fetch Needs a Caller-Level Page-Error Test
 Any caller of `fetchAllRows` (or a `.range()` pagination helper) needs a co-located test asserting a **page-fetch error after a successful count** propagates: mock the count to succeed non-zero and the first page to return `{ data: null, error }` (real helper), or mock `fetchAllRows` to return `{ data: [], error }` (mocked dependency). Assert the caller surfaces the error. A null payload with no error is equally an error — `fetchAllRows` rejects it as a count/page disagreement rather than passing it as an empty page. Guards against a silently-truncated result that looks complete (e.g. a GDPR export missing rows with no signal).
 ### Isolation/Negative Assertions Must Be Non-Vacuous

@@ -71,6 +71,7 @@ describe('RPC: student group fixup', () => {
       p_description: description,
     })
     expect(error).toBeNull()
+    expect(data).not.toBeNull()
     return data as string
   }
   const getGroup = async (id: string) => {

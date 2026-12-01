@@ -1,0 +1,57 @@
+{
+  "_": "Controls grade the spawned CLI exit code: always-passes forces the blocking exit to 0, always-blocks forces every run to exit 1.",
+  "target": ".claude/hooks/check-test-cleanup-guards.mjs",
+  "suites": [
+    ".claude/hooks/check-test-cleanup-guards.test.mjs",
+    ".claude/hooks/check-test-cleanup-guards.repo.test.mjs"
+  ],
+  "mutations": [
+    {
+      "id": "check-test-cleanup-guards-always-passes",
+      "find": "return fresh.length || stale.length ? 1 : 0",
+      "replace": "return 0",
+      "expectRed": [
+        "B1 blocks an unselected delete anywhere in a file named cleanup or teardown",
+        "B1 blocks an unselected delete inside a function named clean, teardown or purge",
+        "B1 blocks an unselected delete inside afterAll",
+        "B1 blocks an unselected update inside afterEach, test.afterEach and finally",
+        "B1 message names the fix and the baseline route",
+        "B2 blocks a bare as-cast of destructured rpc data",
+        "B2 blocks a cast of (await rpc).data, of rpc().data directly and of a property read",
+        "B2 does not excuse a cast by a guard in a different function",
+        "B2 does not excuse a cast by a guard that comes after it",
+        "B2 findings are never baselined: --update-baseline writes no B2 row and the run still fails",
+        "B2 message names the fix",
+        "B3 blocks only the bare step when one of two is wrapped",
+        "B3 blocks two bare awaited deletes in one afterEach",
+        "a B1 finding absent from the baseline fails --all",
+        "a second identical B1 line is a new finding, keyed by occurrence index",
+        "a stale baseline row fails --all"
+      ],
+      "note": "Blocking exit forced to 0."
+    },
+    {
+      "id": "check-test-cleanup-guards-always-blocks",
+      "find": "return fresh.length || stale.length ? 1 : 0",
+      "replace": "return 1",
+      "expectRed": [
+        "--all scans only the integration and e2e scopes",
+        "B1 ignores files outside the integration and e2e scopes",
+        "B1 passes a cleanup delete that chains .select",
+        "B1 passes a delete with no .from( in the chain, such as Map.delete",
+        "B1 passes an unselected delete outside any cleanup context",
+        "B2 ignores a cast of data that did not come from rpc",
+        "B2 passes a cast preceded by expect, Array.isArray or typeof on the same id",
+        "B2 passes as const and as never casts",
+        "B3 passes a hook with a single cleanup step",
+        "B3 passes steps each followed by an error push",
+        "B3 passes steps each in their own try/catch pushing to errors",
+        "a baseline row survives a change of line number",
+        "a baselined B1 finding passes --all and --staged",
+        "staged mode skips the stale-row check",
+        "the live tree passes --all with the committed baseline"
+      ],
+      "note": "Every run exits 1."
+    }
+  ]
+}

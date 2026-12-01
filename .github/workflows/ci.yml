@@ -186,6 +186,15 @@ jobs:
       - name: Prose-paths guard — git-facing tests
         run: node --test .claude/hooks/check-prose-paths.repo.test.mjs
 
+      - name: Test-cleanup guards (whole tree, B1 ratcheted)
+        run: node .claude/hooks/check-test-cleanup-guards.mjs --all
+
+      - name: Test-cleanup guards — unit test
+        run: node --test .claude/hooks/check-test-cleanup-guards.test.mjs
+
+      - name: Test-cleanup guards — git-facing tests
+        run: node --test .claude/hooks/check-test-cleanup-guards.repo.test.mjs
+
       # md-allowlist guard (docs/decisions.md Decision 85): a new tracked markdown file outside
       # .claude/md-allowlist.json is blocked. `--all` here, NOT the staged mode the pre-commit
       # hook uses: CI grades every tracked markdown path, not just this commit's staged additions.

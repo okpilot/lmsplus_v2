@@ -180,6 +180,7 @@ test.describe('Red Team: complete_overdue_exam_session RPC', () => {
     })
 
     expect(error).toBeNull()
+    expect(data).not.toBeNull()
     const result = data as CompleteResult | null
     expect(result?.session_id).toBe(sessionId)
     expect(result?.passed).toBe(false)
@@ -206,6 +207,7 @@ test.describe('Red Team: complete_overdue_exam_session RPC', () => {
     })
 
     expect(error).toBeNull()
+    expect(data).not.toBeNull()
     expect((data as CompleteResult | null)?.session_id).toBe(sessionId)
 
     const { data: row, error: readErr } = await admin
@@ -226,6 +228,7 @@ test.describe('Red Team: complete_overdue_exam_session RPC', () => {
     })
 
     expect(error).toBeNull()
+    expect(data).not.toBeNull()
     const result = data as CompleteResult | null
     expect(result?.session_id).toBe(sessionId)
     expect(result?.passed).toBe(false)

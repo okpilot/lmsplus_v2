@@ -63,6 +63,7 @@
       "prose-paths",
       "md-allowlist",
       "soft-delete-guard",
+      "test-cleanup-guards",
       "design-tokens-guard",
       "type-check"
     ],
@@ -120,6 +121,13 @@
         ".claude/hooks/check-file-size-guard.trailer.test.mjs",
         ".claude/hooks/check-file-size-guard.update.test.mjs",
         ".claude/hooks/check-file-size-guard.directive.test.mjs"
+      ]
+    },
+    ".claude/hooks/check-test-cleanup-guards.mjs": {
+      "base": "check-test-cleanup-guards",
+      "suites": [
+        ".claude/hooks/check-test-cleanup-guards.test.mjs",
+        ".claude/hooks/check-test-cleanup-guards.repo.test.mjs"
       ]
     },
     ".claude/hooks/check-prose-paths.mjs": {

@@ -44,6 +44,10 @@ pre-commit:
     soft-delete-guard:
       glob: "*.{ts,tsx}"
       run: node .claude/hooks/check-soft-delete-guard.mjs {staged_files}
+    # Test cleanup rules B1-B3 for integration and e2e files; B1 ratcheted by .claude/test-guard-baseline.json.
+    test-cleanup-guards:
+      glob: "*.{ts,tsx}"
+      run: node .claude/hooks/check-test-cleanup-guards.mjs --staged {staged_files}
     # Every Tailwind class is a design token (#1433). Rules and allowlist live in the guard.
     # Staged mode skips the stale-allowlist check; CI runs the whole tree.
     design-tokens-guard:

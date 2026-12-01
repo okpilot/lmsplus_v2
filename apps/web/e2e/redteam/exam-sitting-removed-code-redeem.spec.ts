@@ -89,6 +89,7 @@ async function enterAndIssue(
 async function listedSitting(client: SupabaseClient, codeId: string): Promise<string | null> {
   const { data, error } = await client.rpc('list_my_active_internal_exam_codes')
   if (error) throw new Error(`list: ${error.message}`)
+  expect(data).not.toBeNull()
   const row = (data as { id: string; sitting_id: string | null }[]).find((r) => r.id === codeId)
   return row ? (row.sitting_id ?? 'legacy') : null
 }

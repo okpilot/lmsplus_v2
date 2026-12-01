@@ -201,6 +201,7 @@ test.describe('Red Team: Audit Event Completeness', () => {
       p_subject_id: subjectId,
     })
     expect(error).toBeNull()
+    expect(data).not.toBeNull()
     const sessionId = (data as { session_id?: string } | null)?.session_id
     expect(sessionId).toBeTruthy()
     if (sessionId) tracker.sessions.add(sessionId)
@@ -215,6 +216,7 @@ test.describe('Red Team: Audit Event Completeness', () => {
       p_subject_id: subjectId,
     })
     expect(startErr).toBeNull()
+    expect(startData).not.toBeNull()
     const sessionId = (startData as { session_id?: string } | null)?.session_id
     expect(sessionId).toBeTruthy()
     if (!sessionId) throw new Error('no sessionId')
@@ -241,6 +243,7 @@ test.describe('Red Team: Audit Event Completeness', () => {
       p_subject_id: subjectId,
     })
     expect(startErr).toBeNull()
+    expect(startData).not.toBeNull()
     const sessionId = (startData as { session_id?: string } | null)?.session_id
     expect(sessionId).toBeTruthy()
     if (!sessionId) throw new Error('no sessionId')
@@ -383,6 +386,7 @@ test.describe('Red Team: Audit Event Completeness', () => {
     })
     expect(error).toBeNull()
     type StartedRow = { session_id: string }
+    expect(data).not.toBeNull()
     const row = (data as StartedRow[] | null)?.[0]
     if (!row?.session_id) {
       throw new Error('start_internal_exam_session returned no session_id')
@@ -406,6 +410,7 @@ test.describe('Red Team: Audit Event Completeness', () => {
     )
     expect(startErr).toBeNull()
     type StartedRow = { session_id: string }
+    expect(startData).not.toBeNull()
     const sessionId = (startData as StartedRow[] | null)?.[0]?.session_id
     expect(sessionId).toBeTruthy()
     if (!sessionId) throw new Error('no sessionId')
@@ -439,6 +444,7 @@ test.describe('Red Team: Audit Event Completeness', () => {
     )
     expect(startErr).toBeNull()
     type StartedRow = { session_id: string }
+    expect(startData).not.toBeNull()
     const sessionId = (startData as StartedRow[] | null)?.[0]?.session_id
     expect(sessionId).toBeTruthy()
     if (!sessionId) throw new Error('no sessionId')

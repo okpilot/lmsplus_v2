@@ -162,23 +162,47 @@ describe('RPC: soft_delete_syllabus_item', () => {
 
   afterAll(async () => {
     // Test teardown only: hard-delete fixtures (service role) in FK order.
-    await admin
-      .from('exam_config_distributions')
-      .delete()
-      .in(
-        'exam_config_id',
-        (
-          (await admin.from('exam_configs').select('id').eq('organization_id', orgId)).data ?? []
-        ).map((r) => r.id as string),
-      )
-    await admin.from('internal_exam_codes').delete().eq('organization_id', orgId)
-    await admin.from('quiz_sessions').delete().eq('organization_id', orgId)
-    await admin.from('exam_configs').delete().eq('organization_id', orgId)
-    await admin.from('questions').delete().eq('organization_id', orgId)
-    await admin.from('question_banks').delete().eq('organization_id', orgId)
+    const errors: string[] = []
+    try {
+      await admin
+        .from('exam_config_distributions')
+        .delete()
+        .in(
+          'exam_config_id',
+          (
+            (await admin.from('exam_configs').select('id').eq('organization_id', orgId)).data ?? []
+          ).map((r) => r.id as string),
+        )
+    } catch (e) {
+      errors.push(`exam_config_distributions: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    try {
+      await admin.from('internal_exam_codes').delete().eq('organization_id', orgId)
+    } catch (e) {
+      errors.push(`internal_exam_codes: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    try {
+      await admin.from('quiz_sessions').delete().eq('organization_id', orgId)
+    } catch (e) {
+      errors.push(`quiz_sessions: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    try {
+      await admin.from('exam_configs').delete().eq('organization_id', orgId)
+    } catch (e) {
+      errors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    try {
+      await admin.from('questions').delete().eq('organization_id', orgId)
+    } catch (e) {
+      errors.push(`questions: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    try {
+      await admin.from('question_banks').delete().eq('organization_id', orgId)
+    } catch (e) {
+      errors.push(`question_banks: ${e instanceof Error ? e.message : String(e)}`)
+    }
     await cleanupTestData({ admin, orgId, userIds })
     const now = new Date().toISOString()
-    const errors: string[] = []
     for (const id of subjectIds) {
       const { data: topics, error: lookupErr } = await admin
         .from('easa_topics')

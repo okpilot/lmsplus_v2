@@ -85,6 +85,7 @@ describe('RPC: student group members', () => {
       p_description: null,
     })
     if (error) throw new Error(`create_student_group: ${error.message}`)
+    expect(data).not.toBeNull()
     return data as string
   }
   const add = (g: unknown, ids: unknown, c = adminClient) =>
