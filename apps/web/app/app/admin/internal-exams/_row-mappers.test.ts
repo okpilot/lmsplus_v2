@@ -119,3 +119,32 @@ describe('mapAttemptRow sitting fields', () => {
     expect(r.voidReason).toBe('first')
   })
 })
+
+describe('mapAttemptRow endReason', () => {
+  const base = {
+    id: 's1',
+    student_id: 'u1',
+    subject_id: 'sub1',
+    started_at: PAST,
+    ended_at: PAST,
+    total_questions: 10,
+    correct_count: 5,
+    score_percentage: 50,
+    passed: false,
+    voided_at: PAST,
+    easa_subjects: null,
+    users: null,
+    internal_exam_codes: null,
+  }
+
+  it('maps a known end_reason through', () => {
+    expect(mapAttemptRow({ ...base, end_reason: 'misconduct' }, 0).endReason).toBe('misconduct')
+    expect(mapAttemptRow({ ...base, end_reason: 'technical' }, 0).endReason).toBe('technical')
+  })
+
+  it('maps a missing, null or unknown end_reason to null', () => {
+    expect(mapAttemptRow(base, 0).endReason).toBeNull()
+    expect(mapAttemptRow({ ...base, end_reason: null }, 0).endReason).toBeNull()
+    expect(mapAttemptRow({ ...base, end_reason: 'bogus' }, 0).endReason).toBeNull()
+  })
+})

@@ -5,7 +5,7 @@ const COPY = {
   misconduct: {
     tone: 'danger',
     title: 'Ended by invigilator',
-    body: 'Your invigilator ended this attempt for breaking the exam rules. No result was recorded.',
+    body: 'This attempt was ended for breaking the exam rules. It counts as an attempt and has no result.',
   },
   technical: {
     tone: 'caution',
@@ -17,7 +17,7 @@ const COPY = {
 export function EndReasonNotice({
   summary,
 }: Readonly<{ summary: Pick<QuizReportSummary, 'endReason' | 'endReasonText'> }>) {
-  if (summary.endReason === null) return null
+  if (!summary.endReason) return null
   const copy = COPY[summary.endReason]
   return (
     <Alert tone={copy.tone}>

@@ -18,7 +18,7 @@ export default async function InternalExamReportPage({
 
   return (
     <main className="space-y-section">
-      {summary.endReason && <EndReasonNotice summary={summary} />}
+      <EndReasonNotice summary={summary} />
       <ResultSummary summary={summary} />
       <ReportBreakdown
         summary={summary}

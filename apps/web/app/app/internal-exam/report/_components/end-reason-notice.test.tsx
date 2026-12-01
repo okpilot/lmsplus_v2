@@ -18,7 +18,7 @@ describe('EndReasonNotice misconduct (AC 9)', () => {
     expect(screen.getByText('Ended by invigilator')).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Your invigilator ended this attempt for breaking the exam rules. No result was recorded.',
+        'This attempt was ended for breaking the exam rules. It counts as an attempt and has no result.',
       ),
     ).toBeInTheDocument()
     expect(screen.getByText('Reason: Phone out')).toBeInTheDocument()

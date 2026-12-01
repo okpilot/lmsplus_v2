@@ -1,7 +1,7 @@
 /**
  * E2E spec — end-reason labels across voided-session surfaces (#1778, PR 3.19a; AC 12b, 14).
  *
- * Student starts an attempt, service-role `end_internal_attempt` ends it (no End UI yet),
+ * Student starts an attempt, admin-JWT `end_internal_attempt` ends it (no End UI yet),
  * then every label surface is read. Seed dependency: apps/web/scripts/seed-exam-eval.ts.
  */
 
