@@ -85,6 +85,7 @@ test('staged mode skips the stale-row check', () => {
 test('a second identical B1 line is a new finding, keyed by occurrence index', () => {
   baselined((repo) => {
     repo.write(INT, `${B1_SRC}${B1_SRC}`)
+    repo.git('add', INT)
     assert.equal(run(repo, ['--staged', INT]).status, 1)
   })
 })
@@ -93,6 +94,7 @@ test('enforcement never writes the baseline', () => {
   baselined((repo) => {
     const before = readFileSync(join(repo.dir, BASELINE), 'utf8')
     repo.write(INT, `${B1_SRC}${B1_SRC}`)
+    repo.git('add', INT)
     run(repo, ['--staged', INT])
     run(repo, ['--all'])
     assert.equal(readFileSync(join(repo.dir, BASELINE), 'utf8'), before)
