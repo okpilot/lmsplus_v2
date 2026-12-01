@@ -104,7 +104,7 @@ async function answeredTopicStudents(
     const one = Array.isArray(q) ? q[0] : q
     const studentId = (row as { student_id: unknown }).student_id
     if (!isRecord(one) || typeof one.topic_id !== 'string' || typeof studentId !== 'string') {
-      continue
+      throw new Error(`answered topics: malformed row ${JSON.stringify(row)}`)
     }
     const set = map.get(one.topic_id) ?? new Set<string>()
     set.add(studentId)

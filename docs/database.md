@@ -2665,7 +2665,7 @@ Returns all admin dashboard KPI values in a single JSON response. Used by the ad
 
 **Clamping:** `p_range_days = 0` means all-time; values < 0 or NULL default to 30; values > 1095 are clamped to 1095. Range applies only to `activeStudents` and `sessionsThisPeriod` — mastery KPIs are always all-time.
 
-**Filters:** `deleted_at IS NULL` on `users` and `quiz_sessions`; `status = 'active'` on `questions`.
+**Filters:** `deleted_at IS NULL` on `users` and `quiz_sessions`; `voided_at IS NULL` on the `sessionsThisPeriod` count (mig `20261130000880`); `status = 'active'` on `questions`.
 
 ---
 
@@ -2697,11 +2697,11 @@ Returns one page of the admin's student roster joined with each student's sessio
 
 **Status filter:** `NULL` shows all students (active + soft-deleted); `'active'` → `deleted_at IS NULL`; `'inactive'` → `deleted_at IS NOT NULL`.
 
-**Returns:** `TABLE(id UUID, full_name TEXT, email TEXT, last_active_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ, session_count BIGINT, avg_score NUMERIC, mastery NUMERIC, total_count BIGINT)`. `total_count` is `count(*) OVER()` — the full filtered roster size, identical on every row, and absent (caller reads 0) on an out-of-range page. **Always non-null:** `id`, `email`, `session_count` (COALESCE 0), `mastery` (CASE ELSE 0), `total_count`. **Nullable:** `full_name`, `last_active_at`, `deleted_at`, and `avg_score` (NULL for students with no completed sessions).
+**Returns:** `TABLE(id UUID, full_name TEXT, email TEXT, last_active_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ, session_count BIGINT, avg_score NUMERIC, mastery NUMERIC, total_count BIGINT)`. `total_count` is `count(*) OVER()` — the full filtered roster size, identical on every row, and absent (caller reads 0) on an out-of-range page. **Always non-null:** `id`, `email`, `session_count` (COALESCE 0), `mastery` (CASE ELSE 0), `total_count`. **Nullable:** `full_name`, `last_active_at`, `deleted_at`, and `avg_score` (NULL for students with no completed, non-voided sessions).
 
-**Mastery formula:** Org-wide — `ROUND(COUNT(DISTINCT correct active questions) / COUNT(DISTINCT active questions) * 100)`, where "active" means `status = 'active' AND deleted_at IS NULL`. Correct answers come from `counted_student_responses` (voided-session answers excluded, mig `20261130000870`); otherwise the formula is identical to the dropped `get_admin_student_stats`. The roster includes both active and soft-deleted students (per #487) so the admin can view historical stats for inactive users — the documented `docs/security.md` §9 exception (admin-only, org-scoped, visibility controlled by `p_status`).
+**Mastery formula:** Org-wide — `ROUND(COUNT(DISTINCT correct active questions) / COUNT(DISTINCT active questions) * 100)`, where "active" means `status = 'active' AND deleted_at IS NULL`. Correct answers come from `counted_student_responses` (voided-session answers excluded, mig `20261130000870`). The roster includes both active and soft-deleted students (per #487) so the admin can view historical stats for inactive users — the documented `docs/security.md` §9 exception (admin-only, org-scoped, visibility controlled by `p_status`).
 
-**avg_score:** `NULL` for students with no completed sessions (not 0).
+**avg_score:** `NULL` for students with no completed, non-voided sessions (not 0).
 
 **Migration:** `20260527000001_get_admin_dashboard_students_rpc.sql`; `20261130000870_counted_responses_admin_students.sql`
 

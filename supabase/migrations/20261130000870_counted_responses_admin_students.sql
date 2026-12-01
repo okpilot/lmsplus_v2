@@ -2,7 +2,7 @@
 -- (voided sessions excluded) instead of student_responses; session_count excludes voided sessions.
 -- Bodies copied from their latest definitions (20260527000001, 20260406000002); only
 -- student_responses -> counted_student_responses and AND qs.voided_at IS NULL in session_stats change.
--- SECURITY DEFINER: source files set search_path = public; pg_temp is stated explicitly (live value since 20261026000100).
+-- SECURITY DEFINER: search_path = public, pg_temp.
 -- CREATE OR REPLACE keeps grants.
 
 CREATE OR REPLACE FUNCTION public.get_admin_dashboard_students(
