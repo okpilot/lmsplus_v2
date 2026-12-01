@@ -261,7 +261,7 @@ describe('collectUserData — progress and session columns', () => {
 
     expect(selects.some((c) => /\bvoided_at\b/.test(c))).toBe(true)
   })
-  it('3.16b AC17: exports end_reason and end_reason_text on each session', async () => {
+  it('3.16c C7: exports end_reason and end_reason_text on each session', async () => {
     const payload = await collectUserData(
       makeSelectAwareClient([
         SESSION,
@@ -276,7 +276,7 @@ describe('collectUserData — progress and session columns', () => {
     expect(payload.quiz_sessions[1]).toHaveProperty('end_reason_text', null)
   })
 
-  it('3.16b AC17: selects end_reason and end_reason_text from quiz_sessions', async () => {
+  it('3.16c C7: selects end_reason and end_reason_text from quiz_sessions', async () => {
     const selects: string[] = []
     const base = makeClient({ kind: 'rows', rows: [] }).client
     const client = {
