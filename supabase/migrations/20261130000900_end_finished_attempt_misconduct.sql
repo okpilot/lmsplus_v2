@@ -1,7 +1,7 @@
 -- Admin ends a FINISHED internal-exam attempt as misconduct (#1778).
 -- Tokens: not_authenticated, not_admin, admin_not_found, invalid_input, sitting_not_found, sitting_not_open,
 -- attempt_not_finished, attempt_voided.
--- Lock order: sitting A SHARE -> consumed code -> session -> candidate sittings -> core.
+-- Lock order: sitting SHARE -> consumed code -> session -> fsrs_cards (question_id order).
 CREATE FUNCTION public.end_finished_attempt_misconduct(p_session_id uuid, p_text text)
 RETURNS void
 LANGUAGE plpgsql
