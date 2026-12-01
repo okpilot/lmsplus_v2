@@ -13,6 +13,7 @@
 
 import { expect, test } from '@playwright/test'
 import { getAdminClient } from '../helpers/supabase'
+import { fetchFullRoster } from './helpers/fetch-roster'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { getEgmontOrgId, upsertUser } from './helpers/seed-core'
 import {
@@ -67,13 +68,7 @@ test.describe('Red Team: quiz_sessions.voided_at self-void (Vector PO)', () => {
   }
 
   const rosterSessionCount = async () => {
-    const { data, error } = await orgAdmin.rpc('get_admin_dashboard_students', {
-      p_limit: 1000,
-      p_offset: 0,
-    })
-    if (error) throw new Error(`roster: ${error.message}`)
-    if (!Array.isArray(data)) throw new Error('roster: bad shape')
-    const row = data.find((r: unknown) => isRecord(r) && r.id === studentId)
+    const row = (await fetchFullRoster(orgAdmin)).find((r) => r.id === studentId)
     if (!isRecord(row) || typeof row.session_count !== 'number')
       throw new Error(`roster: student row missing ${JSON.stringify(row)}`)
     return row.session_count

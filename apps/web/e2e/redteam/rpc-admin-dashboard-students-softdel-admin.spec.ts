@@ -7,6 +7,7 @@
 
 import { expect, test } from '@playwright/test'
 import { getAdminClient } from '../helpers/supabase'
+import { fetchFullRoster } from './helpers/fetch-roster'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { getEgmontOrgId, upsertUser } from './helpers/seed-core'
 import {
@@ -17,7 +18,6 @@ import { seedRedTeamUsers } from './helpers/seed-users'
 
 const RPC = 'get_admin_dashboard_students'
 const args = { p_limit: 1000, p_offset: 0 }
-const activeArgs = { ...args, p_status: 'active' }
 
 type Client = Awaited<ReturnType<typeof createAuthenticatedClient>>
 
@@ -63,10 +63,7 @@ test.describe('Red Team: get_admin_dashboard_students soft-deleted admin (Vector
   })
 
   test('PN: a soft-deleted admin with a still-valid JWT is forbidden', async () => {
-    const pre = await softDelAdminClient.rpc(RPC, activeArgs)
-    expect(pre.error).toBeNull()
-    expect(Array.isArray(pre.data)).toBe(true)
-    const rows = pre.data as Record<string, unknown>[]
+    const rows = await fetchFullRoster(softDelAdminClient, { p_status: 'active' })
     for (const id of seededIds) {
       const row = rows.find((r) => r.id === id)
       expect(row).toBeDefined()
