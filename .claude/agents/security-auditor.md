@@ -63,6 +63,7 @@ You receive:
      (`score_percentage`, `mode`, `config`) — flag that as a too-broad write predicate, not as a
      missing clause. (Illustrative: the real `quiz_sessions` is separately defended by the mig
      `20260605000001` column grant and `trg_quiz_sessions_immutable_columns`)
+   - Any `CREATE VIEW` over a student table without `security_invoker = true`: a non-invoker view runs as owner and returns every org's rows (`docs/security.md` §3).
    - `tenant_isolation` is `FOR SELECT` (`docs/security.md` §3), on either of TWO independent grounds — the first is NOT a precondition for the second: **(a)** the table ALSO carries `is_admin()`-gated write policies, so an unqualified (`FOR ALL`) policy supplies a second weaker write path that defeats the role gate, since permissive policies are OR-ed — case `questions` (mig `20260809000100`; writes gated by `admin_insert_questions`/`admin_update_questions`); **(b)** the table has NO intended user-scoped write path, so the unqualified policy IS the entire access control — cases `organizations`, `question_banks` (mig `20260820000100`), which have no write policy at all and are written service-role only. A `FOR SELECT` policy takes `USING` only, so its missing `WITH CHECK` is correct — do not flag it. Conversely, DO flag an unqualified (`FOR ALL`) `tenant_isolation` policy on ANY table: **the invariant is that no table in `public` carries one**, so a new one is a defect on sight regardless of which ground applies.
 
 5. **Cross-tenant data access**
