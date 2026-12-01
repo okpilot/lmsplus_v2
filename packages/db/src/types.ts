@@ -1942,6 +1942,77 @@ export type Database = {
           },
         ]
       }
+      counted_student_responses: {
+        Row: {
+          blank_index: number | null
+          created_at: string | null
+          id: string | null
+          is_correct: boolean | null
+          organization_id: string | null
+          question_id: string | null
+          response_text: string | null
+          response_time_ms: number | null
+          selected_option_id: string | null
+          session_id: string | null
+          student_id: string | null
+        }
+        Insert: {
+          blank_index?: number | null
+          created_at?: string | null
+          id?: string | null
+          is_correct?: boolean | null
+          organization_id?: string | null
+          question_id?: string | null
+          response_text?: string | null
+          response_time_ms?: number | null
+          selected_option_id?: string | null
+          session_id?: string | null
+          student_id?: string | null
+        }
+        Update: {
+          blank_index?: number | null
+          created_at?: string | null
+          id?: string | null
+          is_correct?: boolean | null
+          organization_id?: string | null
+          question_id?: string | null
+          response_text?: string | null
+          response_time_ms?: number | null
+          selected_option_id?: string | null
+          session_id?: string | null
+          student_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'student_responses_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'student_responses_question_id_fkey'
+            columns: ['question_id']
+            isOneToOne: false
+            referencedRelation: 'questions'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'student_responses_session_id_fkey'
+            columns: ['session_id']
+            isOneToOne: false
+            referencedRelation: 'quiz_sessions'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'student_responses_student_id_fkey'
+            columns: ['student_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Functions: {
       _answer_feedback: {

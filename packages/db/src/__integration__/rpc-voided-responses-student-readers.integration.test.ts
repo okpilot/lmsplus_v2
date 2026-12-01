@@ -39,6 +39,8 @@ describe('voided attempts are excluded from student progress readers', () => {
   let s1 = ''
   let s2 = ''
   let sessionV = ''
+  let practiceQ2At = ''
+  let voidedQ2At = ''
   let q1 = ''
   let q2 = ''
   let q3 = ''
@@ -166,11 +168,12 @@ describe('voided attempts are excluded from student progress readers', () => {
     await insertResponse({ q: q1, sessionId: null, correct: true, at: noonOf(-3) })
     await insertResponse({ q: q2, sessionId: null, correct: true, at: noonOf(-3) })
     const practice = await startPractice(f, 'quick_quiz', [q2])
+    practiceQ2At = new Date().toISOString()
     await insertResponse({
       q: q2,
       sessionId: practice,
       correct: false,
-      at: new Date().toISOString(),
+      at: practiceQ2At,
     })
     await endSession(practice, false)
 
@@ -183,11 +186,12 @@ describe('voided attempts are excluded from student progress readers', () => {
       correct: true,
       at: new Date().toISOString(),
     })
+    voidedQ2At = new Date(Date.now() + 1000).toISOString()
     await insertResponse({
       q: q2,
       sessionId: sessionV,
       correct: true,
-      at: new Date().toISOString(),
+      at: voidedQ2At,
     })
     for (const q of [q3, q4, q2]) await insertAnswer(q)
     const { error: endErr } = await f.admin
@@ -289,8 +293,9 @@ describe('voided attempts are excluded from student progress readers', () => {
       s.lastPracticed.find((r) => r.subject_id === subject)?.last_practiced_at
     expect(at(before, s2)).toBeDefined()
     expect(at(after, s2)).toBeUndefined()
-    expect(at(before, s1)).toBeDefined()
-    expect(at(after, s1)).toBe(at(before, s1))
+    const ms = (v: string | undefined) => new Date(v as string).getTime()
+    expect(ms(at(before, s1))).toBe(new Date(voidedQ2At).getTime())
+    expect(ms(at(after, s1))).toBe(new Date(practiceQ2At).getTime())
   })
 
   it('AC6: daily subjects lose the voided pairs and keep the control pair', () => {
