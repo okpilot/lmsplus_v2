@@ -4,12 +4,12 @@
 //
 // Policy files under `.claude/` are not exempt; a new hook file is protected by default.
 //
-// EXEMPT: a `.md` in any directory, any basename carrying `.test.` (guard tests included),
+// EXEMPT: a `.md` in any directory, a basename ending `.test.{ts,tsx,mjs,sh}` (guard tests included),
 // `.claude/{rules,skills,commands,agents}/`, `docs/`, `apps/web/e2e/`, a `.coderabbit.yaml` and the baselines
 // `.claude/{limits,prose-paths,md-allowlist}.json` at the checkout root (ratchet files a pre-commit guard
 // makes a test or doc edit re-record), and a `.testkit.mjs` or `.mutations.json` under the checkout's own `.claude/hooks/`.
 // The two hooks suffixes are test-writer's artefacts BESIDE A GUARD: unscoped, a production file
-// renamed to either would pass. Neither contains `.test.`, so the basename check does not reach them.
+// renamed to either would pass. Neither matches the test-file regex, so that check does not reach them.
 
 const EXEMPT_DIRS = [
   '.claude/rules/',
@@ -28,6 +28,7 @@ const EXEMPT_FILES = [
 const EXEMPT_SUFFIXES = ['.md']
 const HOOKS_DIR = '.claude/hooks/'
 const HOOKS_SUFFIXES = ['.testkit.mjs', '.mutations.json']
+const TEST_FILE = /\.test\.(?:ts|tsx|mjs|sh)$/
 
 /** True for a posix path relative to a checkout root, with no `..` segment, that is exempt while locked. */
 function isExemptWhileLocked(relPath) {
@@ -36,7 +37,7 @@ function isExemptWhileLocked(relPath) {
   const segments = relPath.split('/')
   if (segments.includes('..')) return false
   if (EXEMPT_FILES.includes(relPath)) return true
-  if (segments[segments.length - 1].includes('.test.')) return true
+  if (TEST_FILE.test(segments[segments.length - 1])) return true
   if (EXEMPT_DIRS.some((dir) => relPath.startsWith(dir))) return true
   if (EXEMPT_SUFFIXES.some((s) => relPath.endsWith(s))) return true
   return relPath.startsWith(HOOKS_DIR) && HOOKS_SUFFIXES.some((s) => relPath.endsWith(s))

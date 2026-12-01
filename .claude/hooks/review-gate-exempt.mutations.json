@@ -26,10 +26,63 @@
     },
     {
       "id": "review-gate-test-substring-absolute",
-      "find": "segments[segments.length - 1].includes('.test.')",
+      "find": "TEST_FILE.test(segments[segments.length - 1])",
       "replace": "relPath.includes('.test.')",
-      "expectRed": ["isExemptWhileLocked: \"src/foo.test.d/prod.ts\" is not exempt"],
+      "expectRed": [
+        "isExemptWhileLocked: \"src/foo.test.d/prod.ts\" is not exempt",
+        "isExemptWhileLocked: \"supabase/migrations/20261201000000_fix.test.sql\" is not exempt",
+        "isExemptWhileLocked: \"tsconfig.test.json\" is not exempt",
+        "isExemptWhileLocked: \"src/foo.test.ts.bak\" is not exempt"
+      ],
       "note": "Matches `.test.` against the whole path — any directory named like a test file exempts every production file beneath it."
+    },
+    {
+      "id": "review-gate-test-suffix-unrestricted",
+      "find": "TEST_FILE.test(segments[segments.length - 1])",
+      "replace": "segments[segments.length - 1].includes('.test.')",
+      "expectRed": [
+        "isExemptWhileLocked: \"supabase/migrations/20261201000000_fix.test.sql\" is not exempt",
+        "isExemptWhileLocked: \"tsconfig.test.json\" is not exempt",
+        "isExemptWhileLocked: \"src/foo.test.ts.bak\" is not exempt"
+      ],
+      "note": "Any basename containing `.test.` exempts, a `.test.sql` migration or `tsconfig.test.json` is committable while locked."
+    },
+    {
+      "id": "review-gate-test-regex-unanchored",
+      "find": "\\.test\\.(?:ts|tsx|mjs|sh)$/",
+      "replace": "\\.test\\.(?:ts|tsx|mjs|sh)/",
+      "expectRed": ["isExemptWhileLocked: \"src/foo.test.ts.bak\" is not exempt"],
+      "note": "An unanchored suffix exempts `.test.ts.bak`."
+    },
+    {
+      "id": "review-gate-test-suffix-ts-dropped",
+      "find": "(?:ts|tsx|mjs|sh)",
+      "replace": "(?:tsx|mjs|sh)",
+      "expectRed": ["isExemptWhileLocked: \"src/foo.test.ts\" is exempt"],
+      "note": "Dropping `ts` leaves `.test.ts` blocked."
+    },
+    {
+      "id": "review-gate-test-suffix-tsx-dropped",
+      "find": "ts|tsx|mjs|sh",
+      "replace": "ts|mjs|sh",
+      "expectRed": ["isExemptWhileLocked: \"apps/web/lib/foo.test.tsx\" is exempt"],
+      "note": "Dropping `tsx` leaves `.test.tsx` blocked."
+    },
+    {
+      "id": "review-gate-test-suffix-mjs-dropped",
+      "find": "|mjs|sh)",
+      "replace": "|sh)",
+      "expectRed": ["isExemptWhileLocked: \".claude/hooks/review-gate-exempt.test.mjs\" is exempt"],
+      "note": "Dropping `mjs` leaves `.test.mjs` blocked."
+    },
+    {
+      "id": "review-gate-test-suffix-sh-dropped",
+      "find": "|mjs|sh)",
+      "replace": "|mjs)",
+      "expectRed": [
+        "isExemptWhileLocked: \".claude/hooks/run-security-auditor.test.sh\" is exempt"
+      ],
+      "note": "Dropping `sh` leaves `.test.sh` blocked."
     },
     {
       "id": "review-gate-hooks-suffixes-unscoped",
