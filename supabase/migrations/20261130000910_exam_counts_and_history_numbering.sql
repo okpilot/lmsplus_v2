@@ -3,7 +3,9 @@
 -- Known limits: history has no org filter (a student belongs to one org, so it equals the roster's organization_id filter);
 -- the roster counts started_at <= (ties rank equal), the history window breaks ties by qs.id.
 
-CREATE OR REPLACE FUNCTION public.list_my_internal_exam_history()
+DROP FUNCTION public.list_my_internal_exam_history();
+
+CREATE FUNCTION public.list_my_internal_exam_history()
 RETURNS TABLE (
   id uuid,
   subject_id uuid,
@@ -17,7 +19,8 @@ RETURNS TABLE (
   answered_count int,
   attempt_number int,
   voided_at timestamptz,
-  end_reason text
+  end_reason text,
+  end_actor text
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -47,6 +50,7 @@ BEGIN
       qs.total_questions,
       qs.voided_at,
       qs.end_reason,
+      qs.end_actor,
       CASE WHEN c.counted THEN row_number() OVER (PARTITION BY qs.subject_id, c.counted ORDER BY qs.started_at, qs.id)::int END AS attempt_number
     FROM public.quiz_sessions qs
     CROSS JOIN LATERAL (
@@ -79,7 +83,8 @@ BEGIN
     COALESCE(a.answered_count, 0),
     n.attempt_number,
     n.voided_at,
-    n.end_reason
+    n.end_reason,
+    n.end_actor
   FROM numbered n
   LEFT JOIN public.easa_subjects s
     ON s.id = n.subject_id
