@@ -367,11 +367,20 @@ test("B3 passes a next-sibling push that reads the step's error binding", () => 
 // CONTROL: red
 // GROUP: check-test-cleanup-guards-always-passes
 test('B3 counts an awaited cleanup helper call as a step', () => {
-  blocks(
+  const r = staged(
+    `afterEach(async () => {\n  if (bad) throw new Error('x')\n  await cleanupTestData(ctx)\n  await a.from('y').delete().eq('id', 2).select('id')\n})\n`,
+  )
+  blocks(r, 'B3')
+  assert.match(r.stderr, /fixture\.integration\.test\.ts:3/)
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B3 passes a cleanup helper call with no earlier throwing step', () => {
+  passes(
     staged(
       `afterEach(async () => {\n  await cleanupTestData(ctx)\n  await a.from('y').delete().eq('id', 2).select('id')\n})\n`,
     ),
-    'B3',
   )
 })
 
