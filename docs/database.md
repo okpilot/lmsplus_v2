@@ -1813,7 +1813,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
 
 ##### `list_my_internal_exam_history()` (migrations `20260521000003`, `20260824000200`, `20261128000100`, `20261130000800`, `20261130000893`, `20261130000910`)
 
-Student-facing read. Returns the caller's `internal_exam` quiz-session history with a stable per-subject `attempt_number` computed server-side via `row_number() OVER (PARTITION BY subject_id ORDER BY started_at)`. The window function runs over **all** of the caller's sessions before `LIMIT 200` is applied, so the displayed `attempt_number` stays correct even when a subject has more than 200 total attempts. Closes issue #579 (TS-side counter restarted at row 200 because the client only saw a truncated slice).
+Student-facing read. Returns the caller's `internal_exam` quiz-session history with a stable per-subject `attempt_number` computed server-side (rule: mig `20261130000910` note below). The window function runs over **all** of the caller's sessions before `LIMIT 200` is applied, so the displayed `attempt_number` stays correct even when a subject has more than 200 total attempts. Closes issue #579 (TS-side counter restarted at row 200 because the client only saw a truncated slice).
 
 **Security:** SECURITY DEFINER with `SET search_path = public, pg_temp`. Manual `auth.uid()` null check raises `not_authenticated`, followed by the active-user gate (`PERFORM 1 FROM users u WHERE u.id = v_user_id AND u.deleted_at IS NULL` → `user not found or inactive`) added in migration `20260824000200`; same `users u` alias requirement as the sibling above (`id` OUT param, 42702). The function runs as owner `postgres` (BYPASSRLS), so soft-delete and ownership filters are enforced explicitly.
 
@@ -1831,7 +1831,7 @@ Mig `20261128000100` drops and recreates the function: adds the `voided_at times
 Mig `20261130000800` drops and recreates: adds `end_reason text` (`misconduct|technical|NULL`, category only; `end_reason_text` is not returned).
 Mig `20261130000893` drops and recreates: adds `end_actor text` (`admin|invigilator|NULL`) as the 14th column.
 
-Mig `20261130000910` drops and recreates (14 columns, `end_actor` kept; REVOKE from PUBLIC, anon; GRANT to authenticated): `attempt_number` numbers only sessions whose consumed code is not voided (`row_number() OVER (PARTITION BY subject_id, counted ORDER BY started_at, id)`, same rule as `list_exam_sitting_roster`); a session whose consumed code is voided (technical end, admin void) stays in the list with `attempt_number` NULL; a misconduct end counts. Numbering is computed before `LIMIT 200`.
+Mig `20261130000910` drops and recreates (14 columns, `end_actor` kept; REVOKE from PUBLIC, anon; GRANT to authenticated): `attempt_number` numbers only sessions whose consumed code is not voided (`row_number() OVER (PARTITION BY subject_id, counted ORDER BY started_at, id)`); a session whose consumed code is voided (technical end, admin void) stays in the list with `attempt_number` NULL; a misconduct end counts. Numbering is computed before `LIMIT 200`.
 
 Ordered by `started_at DESC`, limited to 200 returned rows (window function ranks all rows first; LIMIT only truncates the display slice).
 

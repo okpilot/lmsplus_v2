@@ -192,7 +192,6 @@ export async function listAvailableInternalExams(): Promise<
 /**
  * Returns the current student's internal-exam session history via the
  * SECURITY DEFINER RPC list_my_internal_exam_history. Newest first.
- * attempt_number is computed in SQL (1 = oldest attempt for that subject).
  */
 export async function listMyInternalExamHistory(): Promise<
   InternalExamQueryResult<InternalExamHistoryEntry>

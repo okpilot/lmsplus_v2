@@ -75,16 +75,21 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
   }
 
   /** Candidate + entry + consumed code + running session for `studentId` in sitting `sid`. */
-  async function attempt(sid: string, studentId: string, ended: boolean) {
-    const subjectId = await insertMarkedSubject(admin)
-    track.subjectIds.push(subjectId)
+  async function attempt(
+    sid: string,
+    studentId: string,
+    ended: boolean,
+    o: { subjectId?: string; startedAgoMs?: number } = {},
+  ) {
+    const subjectId = o.subjectId ?? (await insertMarkedSubject(admin))
+    if (!o.subjectId) track.subjectIds.push(subjectId)
     const cand = await admin
       .from('exam_sitting_candidates')
       .insert({ organization_id: orgId, sitting_id: sid, user_id: studentId })
     if (cand.error && cand.error.code !== '23505')
       throw new Error(`candidate: ${cand.error.message}`)
     const eid = await insertEntry(admin, { orgId, sittingId: sid, userId: studentId, subjectId })
-    const startedAt = new Date(Date.now() - 60_000).toISOString()
+    const startedAt = new Date(Date.now() - (o.startedAgoMs ?? 60_000)).toISOString()
     const s = await admin
       .from('quiz_sessions')
       .insert({
@@ -179,10 +184,13 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
 
   test('PJ: exam history returns end_reason for own sessions only, no text, no score', async () => {
     const sid = await sitting()
+    const sid2 = await sitting()
     expect((await call(egmontAdmin, 'start_exam_sitting', { p_sitting_id: sid })).err).toBeNull()
-    const ended = await attempt(sid, stuA, false)
-    const live = await attempt(sid, stuA, true)
-    const peer = await attempt(sid, stuB, false)
+    const subjectId = await insertMarkedSubject(admin)
+    track.subjectIds.push(subjectId)
+    const ended = await attempt(sid, stuA, false, { subjectId, startedAgoMs: 120_000 })
+    const live = await attempt(sid2, stuA, true, { subjectId, startedAgoMs: 60_000 })
+    const peer = await attempt(sid, stuB, false, { subjectId, startedAgoMs: 30_000 })
     expect(
       (
         await call(ins, 'end_internal_attempt', {
@@ -218,7 +226,7 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
     })
     expect(endedRow?.voided_at).not.toBeNull()
     expect(endedRow?.attempt_number).toBe(1) // misconduct stays counted
-    expect(liveRow?.attempt_number).toBe(1)
+    expect(liveRow?.attempt_number).toBe(2)
     expect(endedRow).not.toHaveProperty('end_reason_text')
     expect(JSON.stringify(rows)).not.toContain(MARKER)
     // CONTROL: the column varies per row — the owner's finished, unvoided session carries null.
