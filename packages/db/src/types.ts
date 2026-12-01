@@ -2339,6 +2339,10 @@ export type Database = {
         Args: { p_category: string; p_incident_id: string; p_text: string }
         Returns: undefined
       }
+      end_finished_attempt_misconduct: {
+        Args: { p_session_id: string; p_text: string }
+        Returns: undefined
+      }
       end_internal_attempt: {
         Args: { p_reason: string; p_session_id: string; p_text: string }
         Returns: undefined
