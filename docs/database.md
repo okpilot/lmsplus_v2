@@ -2679,7 +2679,7 @@ Returns the N weakest topics by average correct rate across all students in the 
 
 **Returns:** `TABLE(topic_id UUID, topic_name TEXT, subject_name TEXT, subject_short TEXT, avg_score NUMERIC, student_count BIGINT)`
 
-**Formula:** `avg_score = AVG(is_correct::int) * 100` — per-response accuracy across all `student_responses` rows for that topic, not mastery percentage.
+**Formula:** `avg_score = ROUND(AVG(is_correct::int) * 100)` over `counted_student_responses` rows for the topic (voided sessions excluded), restricted to the caller org's active, non-deleted questions; per-response accuracy, not mastery. `student_count = COUNT(DISTINCT student_id)`. Ordered by `avg_score ASC`.
 
 **Clamping:** `p_limit` clamped to 1–100; default 10.
 

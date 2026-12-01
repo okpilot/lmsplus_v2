@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cleanupReferenceData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
-import { requireRpcRows } from './guards'
+import { requireRpcResult, requireRpcRows } from './guards'
 import {
   insertSession,
   type ProgressFixture,
@@ -35,6 +35,7 @@ describe('voided attempts are excluded from admin roster, weak topics and KPI se
   let orgAdmin: SupabaseClient
   let orgAdminId = ''
   let sessionV = ''
+  let activeQuestionCount = 0
 
   const snap = {} as Record<
     'before' | 'after',
@@ -65,8 +66,13 @@ describe('voided attempts are excluded from admin roster, weak topics and KPI se
     const patch = voided
       ? { ended_at: now, voided_at: now, score_percentage: null, passed: null, correct_count: 0 }
       : { ended_at: now, score_percentage: score }
-    const { error } = await f.admin.from('quiz_sessions').update(patch).eq('id', id)
+    const { data, error } = await f.admin
+      .from('quiz_sessions')
+      .update(patch)
+      .eq('id', id)
+      .select('id')
     if (error) throw new Error(`endSession: ${error.message}`)
+    if (data?.length !== 1) throw new Error(`endSession: expected 1 row, got ${data?.length ?? 0}`)
   }
 
   async function snapshot() {
@@ -88,10 +94,15 @@ describe('voided attempts are excluded from admin roster, weak topics and KPI se
       p_range_days: 30,
     })
     if (kErr) throw new Error(`kpis: ${kErr.message}`)
+    const kpis = requireRpcResult<Record<string, unknown>>(kd, 'get_admin_dashboard_kpis')
+    const sessionsThisPeriod = kpis.sessionsThisPeriod
+    if (typeof sessionsThisPeriod !== 'number') {
+      throw new Error('kpis: sessionsThisPeriod is not a number')
+    }
     return {
       student: students.find((r) => r.id === f.studentId),
       weak: weak.find((r) => r.topic_id === refs2.topicId),
-      sessions: num((kd as { sessionsThisPeriod: number | string }).sessionsThisPeriod),
+      sessions: sessionsThisPeriod,
     }
   }
 
@@ -113,6 +124,15 @@ describe('voided attempts are excluded from admin roster, weak topics and KPI se
       topicId: refs2.topicId,
       count: 2,
     })
+    const { count, error: cErr } = await f.admin
+      .from('questions')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', f.orgId)
+      .eq('status', 'active')
+      .is('deleted_at', null)
+    if (cErr) throw new Error(`active question count: ${cErr.message}`)
+    if (count === null) throw new Error('active question count: null')
+    activeQuestionCount = count
     const q1 = f.mcIds[0] as string
     const q2 = f.mcIds[1] as string
     const q3 = s2q.questionIds[0] as string
@@ -145,7 +165,7 @@ describe('voided attempts are excluded from admin roster, weak topics and KPI se
       correct: false,
       at: new Date().toISOString(),
     })
-    await endSession(practice, false, 80)
+    await endSession(practice, false, 60)
 
     // Session V: S2 answers come from V only; Q2 correct is the latest answer to Q2.
     sessionV = await insertSession({ f, mode: 'internal_exam', questionIds: [q2, q3, q4] })
@@ -170,46 +190,70 @@ describe('voided attempts are excluded from admin roster, weak topics and KPI se
   })
 
   afterAll(async () => {
-    const errors: (string | undefined)[] = []
+    const errors: string[] = []
+    const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
     if (f && orgAdminId) {
-      const { error: uErr } = await f.admin.from('users').delete().eq('id', orgAdminId)
-      const { error: aErr } = await f.admin.auth.admin.deleteUser(orgAdminId)
-      errors.push(uErr?.message, aErr?.message)
+      try {
+        const { error } = await f.admin.from('users').delete().eq('id', orgAdminId)
+        if (error) errors.push(`org admin row: ${error.message}`)
+      } catch (e) {
+        errors.push(msg(e))
+      }
+      try {
+        const { error } = await f.admin.auth.admin.deleteUser(orgAdminId)
+        if (error) errors.push(`org admin auth: ${error.message}`)
+      } catch (e) {
+        errors.push(msg(e))
+      }
     }
-    await f?.teardown()
-    if (refs2) await cleanupReferenceData({ admin: f.admin, refs: [refs2] })
-    const failed = errors.filter(Boolean)
-    if (failed.length) throw new Error(`org admin cleanup: ${failed.join('; ')}`)
+    let tornDown = true
+    try {
+      await f?.teardown()
+    } catch (e) {
+      tornDown = false
+      errors.push(msg(e))
+    }
+    if (refs2 && tornDown) {
+      try {
+        await cleanupReferenceData({ admin: f.admin, refs: [refs2] })
+      } catch (e) {
+        errors.push(msg(e))
+      }
+    }
+    if (errors.length > 0) throw new Error(`afterAll: ${errors.join('; ')}`)
   })
 
   describe('AC1: get_admin_dashboard_students', () => {
     it('mastery drops after the void', () => {
       expect(snap.before.student).toBeDefined()
+      expect(snap.after.student).toBeDefined()
+      const T = activeQuestionCount
+      // T=11: 36 -> 9
+      expect(num(snap.before.student?.mastery)).toBe(Math.round((4 / T) * 100))
+      expect(num(snap.after.student?.mastery)).toBe(Math.round((1 / T) * 100))
       expect(num(snap.before.student?.mastery)).toBeGreaterThan(num(snap.after.student?.mastery))
     })
 
     it('session_count is N before the void and N-1 after', () => {
       const before = num(snap.before.student?.session_count)
-      expect(before).toBeGreaterThanOrEqual(2)
+      expect(before).toBe(2)
       expect(num(snap.after.student?.session_count)).toBe(before - 1)
     })
 
-    it('avg_score is unchanged by the void', () => {
+    it('avg_score excludes the voided session', () => {
       expect(snap.before.student?.avg_score).not.toBeNull()
       expect(snap.after.student?.avg_score).not.toBeNull()
-      expect(snap.after.student?.avg_score ?? null).toEqual(snap.before.student?.avg_score ?? null)
+      expect(num(snap.before.student?.avg_score)).toBe(70)
+      expect(num(snap.after.student?.avg_score)).toBe(60)
     })
   })
 
   describe('AC2: get_admin_weak_topics', () => {
-    it('the S2 topic row from V only disappears or its avg_score / student_count drop', () => {
+    it('the S2 topic row from V only disappears after the void', () => {
       expect(snap.before.weak).toBeDefined()
-      const after = snap.after.weak
-      const dropped =
-        after === undefined ||
-        num(after.avg_score) < num(snap.before.weak?.avg_score) ||
-        num(after.student_count) < num(snap.before.weak?.student_count)
-      expect(dropped).toBe(true)
+      expect(num(snap.before.weak?.avg_score)).toBe(100)
+      expect(num(snap.before.weak?.student_count)).toBe(1)
+      expect(snap.after.weak).toBeUndefined()
     })
   })
 

@@ -1,7 +1,7 @@
 /**
  * Red Team Vector PN: get_admin_dashboard_students (latest body mig 20261130000870) called by a
  * soft-deleted admin holding a still-valid JWT must raise `forbidden` with null data.
- * Control: the same token returns the org roster (>= 1 row) before the soft-delete.
+ * Control: the same token returns the org roster including the seeded students before the soft-delete.
  * Dedicated throwaway admin: revived in beforeAll, left soft-deleted by afterAll.
  */
 
@@ -16,7 +16,7 @@ import {
 import { seedRedTeamUsers } from './helpers/seed-users'
 
 const RPC = 'get_admin_dashboard_students'
-const args = { p_limit: 100, p_offset: 0 }
+const args = { p_limit: 1000, p_offset: 0 }
 
 type Client = Awaited<ReturnType<typeof createAuthenticatedClient>>
 
@@ -24,10 +24,12 @@ test.describe('Red Team: get_admin_dashboard_students soft-deleted admin (Vector
   let admin: ReturnType<typeof getAdminClient>
   let softDelAdminId: string
   let softDelAdminClient: Client
+  let seededIds: string[] = []
 
   test.beforeAll(async () => {
     admin = getAdminClient()
-    await seedRedTeamUsers()
+    const { victimUserId, attackerUserId } = await seedRedTeamUsers()
+    seededIds = [victimUserId, attackerUserId]
     softDelAdminId = await upsertUser(
       admin,
       E2E_REDTEAM_PN_SOFTDEL_ADMIN_EMAIL,
@@ -50,17 +52,34 @@ test.describe('Red Team: get_admin_dashboard_students soft-deleted admin (Vector
 
   test.afterAll(async () => {
     if (!softDelAdminId) return
-    const { error } = await admin
+    const { data, error } = await admin
       .from('users')
       .update({ deleted_at: new Date().toISOString() })
       .eq('id', softDelAdminId)
+      .select('id')
     if (error) throw new Error(`afterAll soft-delete throwaway admin: ${error.message}`)
+    if (!data?.length) throw new Error('afterAll soft-delete throwaway admin: no row updated')
   })
 
   test('PN: a soft-deleted admin with a still-valid JWT is forbidden', async () => {
     const pre = await softDelAdminClient.rpc(RPC, args)
     expect(pre.error).toBeNull()
-    expect(((pre.data ?? []) as unknown[]).length).toBeGreaterThanOrEqual(1)
+    expect(Array.isArray(pre.data)).toBe(true)
+    const rows = pre.data as Record<string, unknown>[]
+    for (const id of seededIds) {
+      const row = rows.find((r) => r.id === id)
+      expect(row).toBeDefined()
+      expect(row).toEqual(
+        expect.objectContaining({
+          id,
+          email: expect.any(String),
+          session_count: expect.any(Number),
+          mastery: expect.any(Number),
+          total_count: expect.any(Number),
+        }),
+      )
+      expect(['number', 'object']).toContain(typeof row?.avg_score)
+    }
 
     let post: { data: unknown; message: string } | null = null
     let finalDeleteError: string | null = null
