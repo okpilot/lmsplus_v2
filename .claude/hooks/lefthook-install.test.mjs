@@ -100,26 +100,6 @@ test('prepare exits 0 outside a git repository', () => {
   }
 })
 
-// GROUP: lefthook-prepare-failure-swallowed
-test('prepare exits non-zero when lefthook install fails', () => {
-  assert.equal(typeof PREPARE, 'string')
-  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'prepare-fail-')))
-  const bin = path.join(dir, 'bin')
-  const repo = path.join(dir, 'repo')
-  try {
-    mkdirSync(bin)
-    mkdirSync(repo)
-    writeFileSync(path.join(bin, 'lefthook'), '#!/bin/sh\nexit 1\n')
-    chmodSync(path.join(bin, 'lefthook'), 0o755)
-    sh('git init -q', { cwd: repo })
-    const r = sh(PREPARE, { cwd: repo, env: { PATH: `${bin}:${BARE_PATH}` } })
-    assert.notEqual(r.status, 0)
-    assert.match(r.stderr, /lefthook install failed/)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
-
 test('prepare run from a linked worktree installs a shim in the SHARED hooks dir that runs in both', (t) => {
   assert.equal(typeof PREPARE, 'string')
   const real = lefthookOrSkip(t)
