@@ -140,7 +140,7 @@ describe('RPC: invigilation staff reads — edges', () => {
   }
   async function session(
     student: string,
-    o: { limit: number | null; startedAgoMs: number },
+    o: { limit: number | null; startedAgoMs: number; extra?: number },
   ): Promise<string> {
     return mustRow<{ id: string }>(
       (await admin
@@ -153,6 +153,7 @@ describe('RPC: invigilation staff reads — edges', () => {
           config: { pass_mark: 75, question_ids: [] },
           total_questions: 7,
           time_limit_seconds: o.limit,
+          extra_seconds: o.extra ?? 0,
           started_at: iso(Date.now() - o.startedAgoMs),
           ended_at: null,
         })
@@ -259,6 +260,27 @@ describe('RPC: invigilation staff reads — edges', () => {
     const [g] = mustRows(await get(s), 'get')
     expect(g?.running).toBe(1)
     expect(g?.finished).toBe(0)
+  })
+
+  it('E2c: past limit+30 an attempt with extra_seconds is still running (roster and sitting counts) until limit+extra+30', async () => {
+    const s = await sitting(0)
+    const e1 = await entry(s, uid.s1)
+    const e2 = await entry(s, uid.s2)
+    await code(e1, uid.s1, {
+      session: await session(uid.s1, { limit: 1800, startedAgoMs: 1_900_000, extra: 600 }),
+    })
+    await code(e2, uid.s2, {
+      session: await session(uid.s2, { limit: 1800, startedAgoMs: 1_900_000 }),
+    })
+    const rows = mustRows(await roster(s), 'roster')
+    const status = (id: string) => rows.find((r) => r.entry_id === id)?.status
+    expect(status(e1)).toBe('running')
+    expect(status(e2)).toBe('finished')
+    const [g] = mustRows(await get(s), 'get')
+    expect(g?.running, 'get_invigilation_sitting counts the extra-seconds attempt as running').toBe(
+      1,
+    )
+    expect(g?.finished).toBe(1)
   })
 
   it('E3: an unlimited unended attempt stays running', async () => {

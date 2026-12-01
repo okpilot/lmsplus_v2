@@ -25,7 +25,7 @@ AS $$
          AND NOT EXISTS (SELECT 1 FROM public.exam_sitting_entries e
                            JOIN public.exam_sitting_entries l ON l.organization_id = e.organization_id
                             AND l.sitting_id = e.sitting_id AND l.user_id = e.user_id AND l.subject_id = e.subject_id
-                            AND l.id <> e.id AND l.added_at > e.added_at
+                            AND l.id <> e.id AND l.deleted_at IS NULL AND l.added_at > e.added_at
                           WHERE e.id = (a.metadata ->> 'entry_id')::uuid AND e.organization_id = p_org)
       UNION ALL
       SELECT e.id, c.student_id, c.subject_id, NULL::timestamptz, c.voided_at, 'sitting_cancelled'::text, c.id

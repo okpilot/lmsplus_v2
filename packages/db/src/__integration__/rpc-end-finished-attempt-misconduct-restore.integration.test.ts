@@ -419,6 +419,52 @@ describe(`RPC: ${FN} restore and actor`, () => {
     expect(await removed()).not.toContain(b.entry)
   })
 
+  it('R12b: a removal notice stays pending and listed when the later entry for the pair was itself removed', async () => {
+    const w = await attempt()
+    const b = await pruned(w)
+    const e2 = idOf(
+      await admin
+        .from('exam_sitting_entries')
+        .insert({
+          organization_id: org,
+          sitting_id: b.sitting,
+          user_id: w.student,
+          subject_id: subjectId,
+        })
+        .select('id')
+        .single(),
+      'e2',
+    )
+    const a1 = clients.a1 as Client
+    const pending = async () =>
+      rows(await a1.rpc('get_pending_removal_notices', { p_sitting_id: b.sitting }), 'pending')
+    const removed = async () =>
+      JSON.stringify(
+        must(
+          await a1.rpc('list_exam_sitting_removed_entries', { p_sitting_id: b.sitting }),
+          'removed',
+        ),
+      )
+    expect(
+      (await pending()).map((r) => r.entry_id),
+      're-added: notice superseded',
+    ).not.toContain(b.entry)
+    expect(await removed(), 're-added: list superseded').not.toContain(b.entry)
+    ok(
+      await admin
+        .from('exam_sitting_entries')
+        .update({ deleted_at: new Date().toISOString() })
+        .eq('id', e2)
+        .select('id'),
+      'remove e2',
+    )
+    expect(
+      (await pending()).map((r) => r.entry_id),
+      'e2 removed: notice returns',
+    ).toContain(b.entry)
+    expect(await removed(), 'e2 removed: list returns').toContain(b.entry)
+  })
+
   it('R14: an admin of another organisation gets sitting_not_found and nothing is restored', async () => {
     const w = await attempt()
     const b = await pruned(w)

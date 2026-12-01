@@ -72,12 +72,19 @@ async function waitFor(where: string, label: string, ms = 8000) {
 }
 const holding = () =>
   waitFor(`wait_event = 'PgSleep' AND query LIKE 'SELECT pg_sleep(%'`, 'void tx holding its locks')
-const lockWait = (ms?: number) =>
-  waitFor(
-    `cardinality(pg_blocking_pids(pid)) > 0 AND pg_blocking_pids(pid) && ARRAY(SELECT pid FROM pg_stat_activity WHERE wait_event = 'PgSleep' AND query LIKE 'SELECT pg_sleep(%')`,
-    'second call blocked by the void tx',
-    ms,
-  )
+/** On timeout the in-flight calls are detached so no rejection is left unhandled. */
+async function lockWait(pending: Promise<unknown>[], ms?: number) {
+  try {
+    await waitFor(
+      `cardinality(pg_blocking_pids(pid)) > 0 AND pg_blocking_pids(pid) && ARRAY(SELECT pid FROM pg_stat_activity WHERE wait_event = 'PgSleep' AND query LIKE 'SELECT pg_sleep(%')`,
+      'second call blocked by the void tx',
+      ms,
+    )
+  } catch (e) {
+    for (const p of pending) p.catch(() => {})
+    throw e
+  }
+}
 
 /** Second connection: a psql session running `sql`; resolves when it exits. */
 function bg(sql: string): Promise<{ out: string; err: string; code: number | null }> {
@@ -430,7 +437,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
           p_subject_ids: [main.subject],
         }),
       )
-      await lockWait()
+      await lockWait([vt, addP])
       const [v, a] = await Promise.all([vt, addP])
       noDeadlock(v.err, a.error?.message, a.error?.code)
       expect(v.err).toBe('')
@@ -451,9 +458,10 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     await prune(main, y)
     expect(await live(y, w1.student)).toHaveLength(0)
     expect(await live(x, w2.student)).toHaveLength(0)
-    const first = voidTx(main, w1.session, { after: 2 })
-    await sleep(700)
-    const second = endAdmin(main, w2.session)
+    const first = voidTx(main, w1.session, { after: 4 })
+    await holding()
+    const second = Promise.resolve(endAdmin(main, w2.session))
+    await lockWait([first, second])
     const [r1, r2] = await Promise.all([first, second])
     expect(r1.err).toBe('')
     noDeadlock(r1.err, r2.error?.message)
@@ -466,10 +474,12 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     const w = await attempt()
     const b = await liveB(w)
     const pr = bg(
-      `BEGIN; ${asUser(main.adminId)} SELECT public.get_exam_sitting_summary('${b.sitting}'); SELECT pg_sleep(2.5); COMMIT;`,
+      `BEGIN; ${asUser(main.adminId)} SELECT public.get_exam_sitting_summary('${b.sitting}'); SELECT pg_sleep(4); COMMIT;`,
     )
-    await sleep(900)
-    const v = await endAdmin(main, w.session)
+    await holding()
+    const vP = Promise.resolve(endAdmin(main, w.session))
+    await lockWait([pr, vP])
+    const v = await vP
     expect((await pr).err).toBe('')
     expect(v.error).toBeNull()
     expect(await audits('exam_sitting.entry_auto_removed', b.sitting)).toHaveLength(1)
@@ -490,7 +500,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     const pP = Promise.resolve(
       adminOf(main).rpc('get_exam_sitting_summary', { p_sitting_id: b.sitting }),
     )
-    await lockWait()
+    await lockWait([vt, pP])
     const [vtR, p] = await Promise.all([vt, pP])
     expect(vtR.err).toBe('')
     expect(p.error).toBeNull()
@@ -521,7 +531,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     const readerP = Promise.resolve(
       adminOf(main).rpc('get_exam_sitting_summary', { p_sitting_id: b.sitting }),
     )
-    await lockWait()
+    await lockWait([vt, readerP])
     const r = await vt
     const reader = await readerP
     expect(r.err).toBe('')
@@ -536,7 +546,7 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     const w = await attempt()
     const b = await liveB(w)
     const vt = voidTx(main, w.session, { before: 2 })
-    await sleep(500)
+    await holding()
     await prune(main, b.sitting)
     const removed = await audits('exam_sitting.entry_auto_removed', b.sitting)
     expect(removed).toHaveLength(1)
@@ -564,10 +574,12 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     const w = await attempt(c)
     const b = await pruned(w)
     const hold = bg(
-      `BEGIN; UPDATE public.easa_subjects SET deleted_at = now() WHERE id = '${c.subject}'; SELECT pg_sleep(2); COMMIT;`,
+      `BEGIN; UPDATE public.easa_subjects SET deleted_at = now() WHERE id = '${c.subject}'; SELECT pg_sleep(4); COMMIT;`,
     )
-    await sleep(700)
-    const v = await endAdmin(c, w.session)
+    await holding()
+    const vP = Promise.resolve(endAdmin(c, w.session))
+    await lockWait([hold, vP])
+    const v = await vP
     expect((await hold).err).toBe('')
     expect(v.error).toBeNull()
     const s = await voided(w.session)
@@ -593,10 +605,12 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     const hold = bg(
       `BEGIN; SELECT id FROM public.exam_sittings WHERE id = '${b.sitting}' FOR UPDATE;
        UPDATE public.exam_sittings SET started_at = now() - interval '2 seconds', started_by = '${main.adminId}', closed_at = now() - interval '1 second', closed_by = '${main.adminId}' WHERE id = '${b.sitting}';
-       SELECT pg_sleep(2); COMMIT;`,
+       SELECT pg_sleep(4); COMMIT;`,
     )
-    await sleep(700)
-    const v = await endAdmin(main, w.session)
+    await holding()
+    const vP = Promise.resolve(endAdmin(main, w.session))
+    await lockWait([hold, vP])
+    const v = await vP
     expect((await hold).err).toBe('')
     expect(v.error).toBeNull()
     expect((await voided(w.session)).voided_at).not.toBeNull()
@@ -610,10 +624,12 @@ describe(`RPC: ${FN} restore concurrency and edges`, () => {
     const hold = bg(
       `BEGIN; SELECT id FROM public.exam_sittings WHERE id = '${b.sitting}' FOR UPDATE;
        INSERT INTO public.exam_sitting_entries (organization_id, sitting_id, user_id, subject_id) VALUES ('${main.org}', '${b.sitting}', '${w.student}', '${main.subject}');
-       SELECT pg_sleep(2); COMMIT;`,
+       SELECT pg_sleep(4); COMMIT;`,
     )
-    await sleep(700)
-    const v = await endAdmin(main, w.session)
+    await holding()
+    const vP = Promise.resolve(endAdmin(main, w.session))
+    await lockWait([hold, vP])
+    const v = await vP
     expect((await hold).err).toBe('')
     expect(v.error).toBeNull()
     expect(await live(b.sitting, w.student)).toHaveLength(1)
