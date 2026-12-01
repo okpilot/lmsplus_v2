@@ -42,6 +42,7 @@ export type GdprExportPayload = {
     extra_seconds: number
     end_reason: string | null
     end_reason_text: string | null
+    end_actor: string | null
   }>
   quiz_answers: Array<{
     session_id: string

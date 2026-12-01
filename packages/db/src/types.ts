@@ -1502,6 +1502,7 @@ export type Database = {
           declaration_accepted_at: string | null
           declaration_version: string | null
           deleted_at: string | null
+          end_actor: string | null
           end_reason: string | null
           end_reason_text: string | null
           ended_at: string | null
@@ -1530,6 +1531,7 @@ export type Database = {
           declaration_accepted_at?: string | null
           declaration_version?: string | null
           deleted_at?: string | null
+          end_actor?: string | null
           end_reason?: string | null
           end_reason_text?: string | null
           ended_at?: string | null
@@ -1558,6 +1560,7 @@ export type Database = {
           declaration_accepted_at?: string | null
           declaration_version?: string | null
           deleted_at?: string | null
+          end_actor?: string | null
           end_reason?: string | null
           end_reason_text?: string | null
           ended_at?: string | null
@@ -2127,6 +2130,7 @@ export type Database = {
           declaration_accepted_at: string | null
           declaration_version: string | null
           deleted_at: string | null
+          end_actor: string | null
           end_reason: string | null
           end_reason_text: string | null
           ended_at: string | null
@@ -2337,6 +2341,10 @@ export type Database = {
       }
       edit_sitting_incident: {
         Args: { p_category: string; p_incident_id: string; p_text: string }
+        Returns: undefined
+      }
+      end_finished_attempt_misconduct: {
+        Args: { p_session_id: string; p_text: string }
         Returns: undefined
       }
       end_internal_attempt: {
@@ -2816,6 +2824,7 @@ export type Database = {
         Returns: {
           admitted_at: string
           answered_count: number
+          end_actor: string
           end_reason: string
           end_reason_text: string
           entry_id: string
@@ -2858,6 +2867,7 @@ export type Database = {
         Returns: {
           answered_count: number
           attempt_number: number
+          end_actor: string
           end_reason: string
           ended_at: string
           id: string
