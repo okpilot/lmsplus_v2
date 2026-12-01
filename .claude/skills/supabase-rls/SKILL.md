@@ -48,6 +48,8 @@ CREATE POLICY "students_read_responses"
 --   WITH CHECK (student_id = (select auth.uid()));
 ```
 
+A non-invoker view over a student table is forbidden: it runs as owner and returns every org's rows. Use `WITH (security_invoker = true)` (`docs/security.md` §3).
+
 ## Soft delete filter — the default, not an absolute
 ```sql
 -- A SELECT policy on a soft-delete table normally includes:
