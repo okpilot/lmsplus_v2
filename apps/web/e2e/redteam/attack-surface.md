@@ -436,7 +436,7 @@
 | PN | get_admin_dashboard_students-soft-deleted-admin-live-jwt | MEDIUM | rpc-admin-dashboard-students-softdel-admin.spec.ts | BLOCKED | #1778 | soft-delete-bypass |
 | PW | end_finished_attempt_misconduct-invigilator-owner-cross-org-admin | HIGH | exam-end-finished-attempt-misconduct.spec.ts | BLOCKED | #1778 | privilege-escalation |
 | PP | end_finished_attempt_misconduct-owner-unvoid-rescore-rewrite-soft-delete | MEDIUM | exam-end-finished-attempt-misconduct.spec.ts | BLOCKED | #1778 | mass-assignment |
-| PY | end_finished_attempt_misconduct-soft-deleted-admin-entry-session | MEDIUM | exam-end-finished-attempt-misconduct-race-softdel.spec.ts | BLOCKED | #1778 | soft-delete-bypass |
+| PY | end_finished_attempt_misconduct-soft-deleted-admin-entry-session | MEDIUM | exam-end-finished-attempt-misconduct-softdel.spec.ts | BLOCKED | #1778 | soft-delete-bypass |
 | PO | quiz_sessions-voided_at-student-self-void-admin-stats | MEDIUM | quiz-session-self-void.spec.ts | BLOCKED | #1778 | mass-assignment |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)

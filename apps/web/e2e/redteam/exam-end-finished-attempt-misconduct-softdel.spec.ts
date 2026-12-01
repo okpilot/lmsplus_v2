@@ -1,5 +1,5 @@
 /**
- * Red Team Spec: end_finished_attempt_misconduct double-void race and soft-delete gates (Vector PY, #1778)
+ * Red Team Spec: end_finished_attempt_misconduct soft-delete gates (Vector PY, #1778)
  *
  * PY: a soft-deleted admin with a live JWT → `not_admin`; a soft-deleted sitting entry or a soft-deleted
  * session → `sitting_not_found`; every refused row stays unvoided with no audit row. CONTROL: the same
@@ -30,7 +30,7 @@ type Admin = ReturnType<typeof getAdminClient>
 
 const MARKER = E2E_REDTEAM_NOTE_MARKER
 const FN = 'end_finished_attempt_misconduct'
-const USER = 'redteam-endfin-px'
+const USER = 'redteam-endfin-py'
 const INS = { email: `${USER}-i@lmsplus.local`, password: `${USER}-i-2026!` }
 const STU = { email: `${USER}-s@lmsplus.local`, password: `${USER}-s-2026!` }
 const SDA = { email: `${USER}-sda@lmsplus.local`, password: `${USER}-sda-2026!` }
@@ -70,7 +70,7 @@ async function setUserDeleted(admin: Admin, id: string, deleted: boolean) {
   if (!data?.length) throw new Error(`users ${id}: no row updated`)
 }
 
-test.describe('Red Team: end_finished_attempt_misconduct race + soft-delete (PY)', () => {
+test.describe('Red Team: end_finished_attempt_misconduct soft-delete (PY)', () => {
   test.setTimeout(180_000)
 
   let admin: Admin
