@@ -158,6 +158,9 @@ export const E2E_REDTEAM_PN_SOFTDEL_ADMIN_EMAIL =
   'redteam-softdel-dashboard-students-admin@lmsplus.local'
 export const E2E_REDTEAM_PN_SOFTDEL_ADMIN_PASSWORD =
   'redteam-softdel-dashboard-students-admin-2026!'
+// end_finished_attempt_misconduct soft-deleted admin spec (Vector PR, #1778).
+export const E2E_REDTEAM_PR_SOFTDEL_ADMIN_EMAIL = 'redteam-softdel-endfin-admin@lmsplus.local'
+export const E2E_REDTEAM_PR_SOFTDEL_ADMIN_PASSWORD = 'redteam-softdel-endfin-admin-2026!'
 // admin dashboard RPC cross-org spec (Vector KY): written into fixture quiz_sessions as `config.e2e_marker`.
 export const E2E_REDTEAM_KY_MARKER = '[E2E_REDTEAM_KY]'
 // flagged_questions question-scope spec (Vector KZ, #1177): questions `question_text` prefix and
