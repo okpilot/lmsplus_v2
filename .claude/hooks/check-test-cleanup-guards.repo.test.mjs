@@ -1,7 +1,7 @@
 // Run: node --test .claude/hooks/check-test-cleanup-guards.repo.test.mjs
 // Baseline ratchet, CLI exit codes, whole-tree mode and pipeline wiring.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -22,6 +22,7 @@ function baselined(fn) {
     repo.git('add', '-A')
     const u = run(repo, ['--update-baseline'])
     assert.equal(u.status, 0, u.stderr)
+    repo.git('add', BASELINE)
     return fn(repo)
   })
 }
@@ -215,6 +216,56 @@ test('exits 2 on an unreadable baseline', () => {
   baselined((repo) => {
     writeFileSync(join(repo.dir, BASELINE), '{not json')
     assert.equal(run(repo, ['--all']).status, 2)
+  })
+})
+
+// ------------------------------------------------------ staged index reads
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('--staged reads the baseline from the index, not the worktree', () => {
+  withRepo((repo) => {
+    repo.write(INT, B1_SRC)
+    repo.git('add', '-A')
+    assert.equal(run(repo, ['--update-baseline']).status, 0)
+    const r = run(repo, ['--staged', INT])
+    assert.equal(r.status, 1, r.stderr)
+    assert.match(r.stderr, /B1 /)
+  })
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('--staged with no baseline in the index treats it as empty', () => {
+  withRepo((repo) => {
+    repo.write(INT, `test('x', () => {})\n`)
+    repo.git('add', '-A')
+    const r = run(repo, ['--staged', INT])
+    assert.equal(r.status, 0, r.stderr)
+  })
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('--staged exits 2 when git show fails for a path that is in the index', () => {
+  withRepo((repo) => {
+    repo.write(INT, B1_SRC)
+    repo.git('add', INT)
+    const sha = repo.git('rev-parse', `:${INT}`).trim()
+    rmSync(join(repo.dir, '.git', 'objects', sha.slice(0, 2), sha.slice(2)), { force: true })
+    const r = run(repo, ['--staged', INT])
+    assert.equal(r.status, 2, r.stderr)
+    assert.match(r.stderr, /cannot read/)
+  })
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('--staged skips a path absent from the index', () => {
+  withRepo((repo) => {
+    repo.write(INT, B1_SRC)
+    const r = run(repo, ['--staged', INT])
+    assert.equal(r.status, 0, r.stderr)
   })
 })
 

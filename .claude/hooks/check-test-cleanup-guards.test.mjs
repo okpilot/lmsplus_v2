@@ -158,7 +158,7 @@ test('B2 passes a cast preceded by expect, Array.isArray or typeof on the same i
   for (const guard of [
     'expect(data).not.toBeNull()',
     'expect(Array.isArray(data)).toBe(true)',
-    "if (typeof data !== 'object') throw new Error('x')",
+    "typeof data === 'string'",
   ]) {
     passes(
       staged(
@@ -341,6 +341,106 @@ test('B3 passes pushes into an array thrown or expected empty at the end', () =>
     `afterAll(async () => {\n  const errors = []\n  const r1 = await a.from('x').delete().eq('id', 1).select('id')\n  if (r1.error) errors.push(r1.error)\n  const r2 = await a.from('y').delete().eq('id', 2).select('id')\n  if (r2.error) errors.push(r2.error)\n  ${end}\n})\n`
   passes(staged(body('if (errors.length) throw new Error(errors.join())')))
   passes(staged(body('expect(errors).toEqual([])')))
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B3 blocks a push in the next sibling that reads no binding of the step', () => {
+  blocks(
+    staged(
+      `afterAll(async () => {\n  const errors = []\n  const r1 = await a.from('x').delete().eq('id', 1).select('id')\n  if (other) errors.push('x')\n  const r2 = await a.from('y').delete().eq('id', 2).select('id')\n  if (r2.error) errors.push(r2.error)\n  if (errors.length) throw new Error(errors.join())\n})\n`,
+    ),
+    'B3',
+  )
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test("B3 passes a next-sibling push that reads the step's error binding", () => {
+  passes(
+    staged(
+      `afterAll(async () => {\n  const errors = []\n  const { error: e1 } = await a.from('x').delete().eq('id', 1).select('id')\n  if (e1) errors.push(e1)\n  const { error: e2 } = await a.from('y').delete().eq('id', 2).select('id')\n  if (e2) errors.push(e2)\n  if (errors.length) throw new Error(errors.join())\n})\n`,
+    ),
+  )
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B3 counts an awaited cleanup helper call as a step', () => {
+  blocks(
+    staged(
+      `afterEach(async () => {\n  await cleanupTestData(ctx)\n  await a.from('y').delete().eq('id', 2).select('id')\n})\n`,
+    ),
+    'B3',
+  )
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B3 passes a cleanup helper call in its own try/catch pushing to errors', () => {
+  passes(
+    staged(
+      `afterEach(async () => {\n  const errors = []\n  try {\n    await cleanupTestData(ctx)\n  } catch (e) {\n    errors.push(e)\n  }\n  try {\n    const { error } = await a.from('y').delete().eq('id', 2).select('id')\n    if (error) errors.push(error)\n  } catch (e) {\n    errors.push(e)\n  }\n  if (errors.length) throw new Error(errors.join())\n})\n`,
+    ),
+  )
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B2 does not excuse a cast by typeof object or a bare expect', () => {
+  for (const guard of [
+    'expect(data)',
+    'typeof data',
+    "if (typeof data !== 'object') throw new Error('x')",
+    "if (typeof data !== 'function') throw new Error('x')",
+  ]) {
+    blocks(
+      staged(
+        `test('x', async () => {\n  const { data } = await sb.rpc('f')\n  ${guard}\n  use(data as Row[])\n})\n`,
+      ),
+      'B2',
+    )
+  }
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B2 passes not.toBeNull, Array.isArray, typeof primitive, !== null, === null throw, if-not-throw and || disjunct guards', () => {
+  for (const guard of [
+    'expect(data).not.toBeNull()',
+    'expect(data).toBeTruthy()',
+    'expect(data).toBeDefined()',
+    'expect(data.length).toBe(1)',
+    'expect(Array.isArray(data)).toBe(true)',
+    "if (typeof data !== 'string') throw new Error('x')",
+    "if (data === null) throw new Error('x')",
+    "if (data == null) throw new Error('x')",
+    "if (!data) throw new Error('x')",
+    "if (data === null || typeof data !== 'object') throw new Error('x')",
+  ]) {
+    passes(
+      staged(
+        `test('x', async () => {\n  const { data } = await sb.rpc('f')\n  ${guard}\n  use(data as Row[])\n})\n`,
+      ),
+    )
+  }
+  passes(
+    staged(
+      `test('x', async () => {\n  const { data } = await sb.rpc('f')\n  if (data !== null) {\n    use(data as Row[])\n  }\n})\n`,
+    ),
+  )
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B1 scans apps/web/lib/integration-support', () => {
+  blocks(
+    staged(
+      `afterAll(async () => {\n  await a.from('t').delete().eq('id', 1)\n})\n`,
+      'apps/web/lib/integration-support/helper.ts',
+    ),
+    'B1',
+  )
 })
 
 // GROUP: check-test-cleanup-guards-always-passes
