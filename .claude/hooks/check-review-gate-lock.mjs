@@ -12,14 +12,8 @@
 // (.claude/hooks/review-gate.js). CLAUDE.md step 7 requires plan-critic for a fixup after a review
 // round; this is where that requirement is enforced.
 //
-// Gated at the commit, not at a tool: a PreToolUse matcher fires only on the tool names it
-// enumerates (`.claude/settings.json` lists Edit, Write and NotebookEdit), so Bash,
-// mcp__terminal__run_in_terminal, Monitor and the user's own editor would each have to be added,
-// and an editor cannot be. Every write route reaches `git commit`.
-//
 // Fails closed: an unresolvable git common dir, an unreadable exempt-path module or a failed
 // `git diff --cached` refuses the commit rather than skipping the check.
-// Escape hatch is LEFTHOOK=0 or --no-verify, both explicit and visible in the shell history.
 
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -66,6 +60,7 @@ function loadPredicate() {
 function mainCheckoutRoot() {
   const gitDir = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
     encoding: 'utf8',
+    timeout: 10_000,
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim()
   if (!gitDir) throw new Error('git printed no common dir')
@@ -82,11 +77,7 @@ try {
   )
 }
 
-// The writer (`review-gate.js`) honours `REVIEW_GATE_ROOT`, so the lock can sit under that root
-// rather than this checkout's. Check BOTH: a lock under either refuses the commit. This only ADDS
-// a place to look, so the var can never redirect the gate AWAY from a real lock — the split the
-// two-sided-gate rule warns about (`.claude/rules/code-style.md` §7). A stale var would need a
-// stale lock under its own root to block anything; one pointing nowhere finds nothing.
+// review-gate.js honours REVIEW_GATE_ROOT, so the lock may sit under it: check both roots; a lock under either refuses.
 const roots = [root]
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: not a Turborepo task — runs outside turbo.
 const redirected = process.env.REVIEW_GATE_ROOT

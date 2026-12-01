@@ -38,8 +38,7 @@ fi
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 REMOTE_REF=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null) || REMOTE_REF=origin/master
 
-# Branch on the diff's EXIT CODE, never on its emptiness: an empty diff is a genuine no-op only
-# when the diff SUCCEEDED. `/fullpush` step 5b states the same branch-on-exit-code rule.
+# Branch on the diff's exit code, not its emptiness: an empty diff is a no-op only when the diff succeeded.
 # A diff that cannot be computed means the push scope cannot be established — block before any LLM call.
 DIFF_RANGE="$REMOTE_REF...HEAD"
 UPSTREAM_RC=0
@@ -66,8 +65,6 @@ echo "[security-auditor] Auditing changes before push ($DIFF_LINES lines)..."
 # For large diffs, filter to security-sensitive files only
 if [ "$DIFF_LINES" -gt "$MAX_DIFF_LINES" ]; then
   echo "[security-auditor] Diff too large ($DIFF_LINES lines). Filtering to security-sensitive files..."
-  # Fail CLOSED on a failed filter diff. `|| echo ""` degraded it to the stat-only audit, which is
-  # the same fail-open as an empty stat: the push proceeds on a prompt that carries nothing.
   FILTER_RC=0
   DIFF=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ "$DIFF_RANGE" -- \
     '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**' \
@@ -95,8 +92,6 @@ if [ "$DIFF_LINES" -gt "$MAX_DIFF_LINES" ]; then
     echo "[security-auditor] No security-sensitive files changed. Running stat-only audit..."
     STAT_RC=0
     DIFF=$(git diff --no-textconv --no-ext-diff --no-color "$DIFF_RANGE" --stat 2>/dev/null) || STAT_RC=$?
-    # Fail CLOSED. `|| echo "No changes"` handed the LLM a prompt with no diff in it and let it
-    # approve the push: an audit of nothing, reported as an audit.
     if [ "$STAT_RC" -ne 0 ]; then
       echo "[security-auditor] stat of '$DIFF_RANGE' failed (exit $STAT_RC) — BLOCKING." >&2
       exit 1
