@@ -1,7 +1,7 @@
 /**
  * Red Team Spec: get_admin_dashboard_kpis + get_admin_weak_topics cross-org isolation (Vector KY)
  *
- * Both SECURITY DEFINER RPCs (migs 20260406000001 / 20260406000002) bypass RLS and scope every
+ * Both SECURITY DEFINER RPCs bypass RLS and scope every
  * aggregate by the caller's `users.organization_id`. A cross-org admin passes is_admin(), so the
  * org predicate is the only tenant boundary.
  *
