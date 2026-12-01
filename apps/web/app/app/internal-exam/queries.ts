@@ -195,7 +195,7 @@ export async function listAvailableInternalExams(): Promise<
 /**
  * Returns the current student's internal-exam session history via the
  * SECURITY DEFINER RPC list_my_internal_exam_history. Newest first.
- * attempt_number is computed in SQL over counted attempts (1 = oldest); NULL for a voided attempt.
+ * attempt_number is computed in SQL over counted attempts (1 = oldest); NULL when the attempt's consumed code is voided (e.g. technical end). A misconduct end keeps its number.
  */
 export async function listMyInternalExamHistory(): Promise<
   InternalExamQueryResult<InternalExamHistoryEntry>

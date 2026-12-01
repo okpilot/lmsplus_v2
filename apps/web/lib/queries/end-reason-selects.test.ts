@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 const WEB = join(__dirname, '..', '..')
 const read = (rel: string) => readFileSync(join(WEB, rel), 'utf8')
 
-describe('end_reason_text is read only by the student own-row report read (AC 12c)', () => {
+describe('listed selects: end_reason and end_actor everywhere, end_reason_text only on the student own-row read (AC 12c)', () => {
   it('quiz-report-session.ts selects end_reason and end_reason_text', () => {
     const s = read('lib/queries/quiz-report-session.ts')
     expect(s).toMatch(/end_reason\b/)
