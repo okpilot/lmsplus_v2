@@ -60,11 +60,11 @@ describe('voided attempts are excluded from admin roster, weak topics and KPI se
     if (error) throw new Error(`insertResponse: ${error.message}`)
   }
 
-  async function endSession(id: string, voided: boolean) {
+  async function endSession(id: string, voided: boolean, score: number | null = null) {
     const now = new Date().toISOString()
     const patch = voided
       ? { ended_at: now, voided_at: now, score_percentage: null, passed: null, correct_count: 0 }
-      : { ended_at: now }
+      : { ended_at: now, score_percentage: score }
     const { error } = await f.admin.from('quiz_sessions').update(patch).eq('id', id)
     if (error) throw new Error(`endSession: ${error.message}`)
   }
@@ -145,7 +145,7 @@ describe('voided attempts are excluded from admin roster, weak topics and KPI se
       correct: false,
       at: new Date().toISOString(),
     })
-    await endSession(practice, false)
+    await endSession(practice, false, 80)
 
     // Session V: S2 answers come from V only; Q2 correct is the latest answer to Q2.
     sessionV = await insertSession({ f, mode: 'internal_exam', questionIds: [q2, q3, q4] })
@@ -162,7 +162,7 @@ describe('voided attempts are excluded from admin roster, weak topics and KPI se
       correct: true,
       at: new Date(Date.now() + 1000).toISOString(),
     })
-    await endSession(sessionV, false)
+    await endSession(sessionV, false, 80)
 
     snap.before = await snapshot()
     await endSession(sessionV, true)
@@ -170,12 +170,16 @@ describe('voided attempts are excluded from admin roster, weak topics and KPI se
   })
 
   afterAll(async () => {
+    const errors: (string | undefined)[] = []
     if (f && orgAdminId) {
-      await f.admin.from('users').delete().eq('id', orgAdminId)
-      await f.admin.auth.admin.deleteUser(orgAdminId)
+      const { error: uErr } = await f.admin.from('users').delete().eq('id', orgAdminId)
+      const { error: aErr } = await f.admin.auth.admin.deleteUser(orgAdminId)
+      errors.push(uErr?.message, aErr?.message)
     }
     await f?.teardown()
     if (refs2) await cleanupReferenceData({ admin: f.admin, refs: [refs2] })
+    const failed = errors.filter(Boolean)
+    if (failed.length) throw new Error(`org admin cleanup: ${failed.join('; ')}`)
   })
 
   describe('AC1: get_admin_dashboard_students', () => {
@@ -191,6 +195,8 @@ describe('voided attempts are excluded from admin roster, weak topics and KPI se
     })
 
     it('avg_score is unchanged by the void', () => {
+      expect(snap.before.student?.avg_score).not.toBeNull()
+      expect(snap.after.student?.avg_score).not.toBeNull()
       expect(snap.after.student?.avg_score ?? null).toEqual(snap.before.student?.avg_score ?? null)
     })
   })

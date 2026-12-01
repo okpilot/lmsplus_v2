@@ -313,12 +313,16 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
   })
 
   afterAll(async () => {
+    const errors: (string | undefined)[] = []
     if (f && orgAdminId) {
-      await f.admin.from('users').delete().eq('id', orgAdminId)
-      await f.admin.auth.admin.deleteUser(orgAdminId)
+      const { error: uErr } = await f.admin.from('users').delete().eq('id', orgAdminId)
+      const { error: aErr } = await f.admin.auth.admin.deleteUser(orgAdminId)
+      errors.push(uErr?.message, aErr?.message)
     }
     await f?.teardown()
     if (refs2) await cleanupReferenceData({ admin: f.admin, refs: [refs2] })
+    const failed = errors.filter(Boolean)
+    if (failed.length) throw new Error(`org admin cleanup: ${failed.join('; ')}`)
   })
 
   describe('AC1: get_discovery_counts', () => {

@@ -202,7 +202,7 @@ BEGIN
     es.short AS subject_short,
     ROUND(AVG(sr.is_correct::int) * 100) AS avg_score,
     COUNT(DISTINCT sr.student_id) AS student_count
-  FROM counted_student_responses sr  -- immutable table, no deleted_at column
+  FROM counted_student_responses sr  -- view over student_responses: excludes voided sessions; no deleted_at column
   JOIN questions q ON q.id = sr.question_id
   JOIN easa_topics et ON et.id = q.topic_id
   JOIN easa_subjects es ON es.id = q.subject_id
