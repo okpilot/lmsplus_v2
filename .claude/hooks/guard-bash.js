@@ -22,10 +22,7 @@ process.stdin.on('error', (err) => {
 })
 process.stdin.on('data', (chunk) => {
   input += chunk
-  // Fail CLOSED on absurdly large payloads. Real payloads are a few KB, so only padding reaches
-  // 1MB — and padding in front of a destructive command is exactly how a denylist gets bypassed.
-  // guard-agent-brief.js fails closed on the identical condition; these two must not disagree.
-  // Unbounded buffering would also let a runaway stream exhaust memory.
+  // Fail CLOSED on a payload over 1MB (same as guard-agent-brief.js): refuse to pattern-match a truncated one.
   if (input.length > 1_000_000 && !oversizedPayload) {
     // The flag keeps the 'end' handler from processing the payload while the
     // async stderr flush completes — the blocking exit must not be overridden.

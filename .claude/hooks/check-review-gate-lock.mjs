@@ -3,7 +3,8 @@
 // `isExemptWhileLocked` (review-gate-exempt.js), the predicate review-gate.js applies to an edit.
 // An empty index (`--amend -m`, `--allow-empty`) is refused. A rename lists BOTH sides
 // (`--no-renames`). Residual: `--amend` WITH staged exempt paths passes and rewrites a reviewed
-// commit; the hook cannot see the amend target. `git commit --no-verify`, `LEFTHOOK=0`/`LEFTHOOK_EXCLUDE` and `git cherry-pick`/`rebase`/`am` skip the gate.
+// commit; the hook cannot see the amend target.
+// The gate sees only a commit that runs lefthook's `pre-commit`/`commit-msg` hooks from the committed configuration; a commit made without running them (`--no-verify`, `LEFTHOOK=0`/`LEFTHOOK_EXCLUDE`, or a command that creates commits without invoking hooks) or a change to the gate's own inputs in the working tree (the hook files, `lefthook.yml`/`lefthook-local.yml`, the lock file) is outside it (#1901).
 // Wired at BOTH `pre-commit` and `commit-msg` (lefthook.yml). The pre-commit copy is skipped
 // when nothing is staged, so the commit-msg copy is what catches a message-only amend or an
 // `--allow-empty` commit — that stage runs on every commit.

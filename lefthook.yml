@@ -3,7 +3,7 @@
 # ============================================================================
 #
 # Layer 1: pre-commit  — BLOCKING — catches broken code before git history
-# Layer 2: commit-msg  — BLOCKING — conventional commits + decisions-ledger
+# Layer 2: commit-msg  — BLOCKING — conventional commits + decisions-ledger + review-gate-lock
 # Layer 3: pre-push    — BLOCKING — security gate (final defense)
 #
 # NOTE: Code review, doc updates, and test writing are NOT here. A commit triggers
@@ -27,15 +27,9 @@ pre-commit:
   commands:
     # While a review round is open, refuse a commit unless the index is non-empty AND every staged
     # path is exempt per `isExemptWhileLocked` (.claude/hooks/review-gate-exempt.js), the predicate
-    # review-gate.js applies to an edit. CLAUDE.md step 7 requires plan-critic for a fixup after a
-    # review round; a plan-critic dispatch clears the lock. Gated here and not only at PreToolUse
-    # because Bash, an MCP terminal tool, Monitor and the user's own editor all reach `git commit`.
-    # Skipped by `--no-verify`, `LEFTHOOK=0`/`LEFTHOOK_EXCLUDE`, `git cherry-pick`/`rebase`/`am`.
-    # NO glob: the lock is a repository state, not a property of the staged paths. That does NOT
-    # make the command unconditional — lefthook SKIPS a command when nothing is staged
-    # (`(skip) no matching staged files`), so an empty-index `git commit --amend -m` or
-    # `--allow-empty` would pass this stage. The `commit-msg` copy below covers those: that stage
-    # runs on every commit, empty index included.
+    # review-gate.js applies to an edit. A plan-critic dispatch clears the lock.
+    # Outside the gate: a commit that skips lefthook's hooks or changes the gate's own inputs (hook files, lefthook.yml/lefthook-local.yml, the lock file) in the working tree (#1901).
+    # NO glob. lefthook skips a command when nothing is staged; the `commit-msg` copy runs on every commit.
     # Commands run alphabetically by name, not in file order; a failure does not stop the rest (no piped: true).
     review-gate-lock:
       run: node .claude/hooks/check-review-gate-lock.mjs

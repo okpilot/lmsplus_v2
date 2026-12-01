@@ -2,10 +2,7 @@
 // is set. One predicate for both halves of the gate: review-gate.js (PreToolUse edit) and
 // check-review-gate-lock.mjs (commit). Pure: no fs, no env, no git.
 //
-// `.claude` is NOT exempt wholesale: that let a locked session rewrite review-gate.js,
-// settings.json, pipeline.json and gate-briefs.json — the policy being enforced. The four
-// directories gate agents legitimately write are listed instead, so a NEW hook file is protected
-// by default rather than by remembering to add it.
+// Policy files under `.claude/` are not exempt; a new hook file is protected by default.
 //
 // EXEMPT: a `.md` in any directory, any basename carrying `.test.` (guard tests included),
 // `.claude/{rules,skills,commands,agents}/`, `docs/`, `apps/web/e2e/`, a `.coderabbit.yaml` and the baselines
