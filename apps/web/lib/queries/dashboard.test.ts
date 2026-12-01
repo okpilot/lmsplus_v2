@@ -50,7 +50,7 @@ function buildChain(returnValue: unknown) {
  * getDashboardData reads three data sources via `supabase.rpc()` (mocked through mockRpc)
  * and two via .from():
  *   .from('easa_subjects')     -> subject list (getSubjectProgress)
- *   .from('student_responses') -> count head only (getQuestionsToday)
+ *   .from('counted_student_responses') -> count head only (getQuestionsToday)
  *   rpc 'get_student_mastery_stats'   -> per-subject mastery counts
  *   rpc 'get_student_streak'          -> current/best streak
  *   rpc 'get_student_last_practiced'  -> subject_id -> last_practiced_at
@@ -58,7 +58,7 @@ function buildChain(returnValue: unknown) {
  * mockRpc receives the RPC name and args.
  * setRpc dispatches on the function name so each RPC can be driven independently.
  * Since buildChain returns the same value for all chain calls on a table, the
- * 'student_responses' mock only needs its `count` field.
+ * 'counted_student_responses' mock only needs its `count` field.
  */
 
 type RpcResult = { data: unknown; error: { message: string } | null }
@@ -103,7 +103,7 @@ describe('getDashboardData', () => {
 
     mockFrom.mockImplementation((table: string) => {
       if (table === 'easa_subjects') return buildChain({ data: [] })
-      if (table === 'student_responses') return buildChain({ count: 0 })
+      if (table === 'counted_student_responses') return buildChain({ count: 0 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -126,7 +126,7 @@ describe('getDashboardData', () => {
         return buildChain({
           data: [{ id: 's1', code: 'AGK', name: 'Aircraft General', short: 'AGK', sort_order: 1 }],
         })
-      if (table === 'student_responses') return buildChain({ count: 10 })
+      if (table === 'counted_student_responses') return buildChain({ count: 10 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -158,7 +158,7 @@ describe('getDashboardData', () => {
             { id: 's2', code: 'MET', name: 'Meteorology', short: 'MET', sort_order: 2 },
           ],
         })
-      if (table === 'student_responses') return buildChain({ count: 5 })
+      if (table === 'counted_student_responses') return buildChain({ count: 5 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -178,7 +178,7 @@ describe('getDashboardData', () => {
         return buildChain({
           data: [{ id: 's1', code: 'MET', name: 'Met', short: 'MET', sort_order: 1 }],
         })
-      if (table === 'student_responses') return buildChain({ count: 0 })
+      if (table === 'counted_student_responses') return buildChain({ count: 0 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -202,7 +202,7 @@ describe('getDashboardData', () => {
         return buildChain({
           data: [{ id: 's1', code: 'AIRLAW', name: 'Air Law', short: 'AIR', sort_order: 1 }],
         })
-      if (table === 'student_responses') return buildChain({ count: 1 })
+      if (table === 'counted_student_responses') return buildChain({ count: 1 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -228,7 +228,7 @@ describe('getDashboardData', () => {
         return buildChain({
           data: [{ id: 's1', code: 'MET', name: 'Meteorology', short: 'MET', sort_order: 1 }],
         })
-      if (table === 'student_responses') return buildChain({ count: 1 })
+      if (table === 'counted_student_responses') return buildChain({ count: 1 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -251,7 +251,7 @@ describe('getDashboardData', () => {
         return buildChain({
           data: [{ id: 's1', code: 'MET', name: 'Meteorology', short: 'MET', sort_order: 1 }],
         })
-      if (table === 'student_responses') return buildChain({ count: 2 })
+      if (table === 'counted_student_responses') return buildChain({ count: 2 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -267,7 +267,7 @@ describe('getDashboardData', () => {
 
     mockFrom.mockImplementation((table: string) => {
       if (table === 'easa_subjects') return buildChain({ data: [] })
-      if (table === 'student_responses') return buildChain({ count: 7 })
+      if (table === 'counted_student_responses') return buildChain({ count: 7 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -284,7 +284,7 @@ describe('getDashboardData', () => {
 
     mockFrom.mockImplementation((table: string) => {
       if (table === 'easa_subjects') return buildChain({ data: [] })
-      if (table === 'student_responses') return buildChain({ count: 6 })
+      if (table === 'counted_student_responses') return buildChain({ count: 6 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -300,7 +300,7 @@ describe('getDashboardData', () => {
 
     mockFrom.mockImplementation((table: string) => {
       if (table === 'easa_subjects') return buildChain({ data: [] })
-      if (table === 'student_responses') return buildChain({ count: 0 })
+      if (table === 'counted_student_responses') return buildChain({ count: 0 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -324,7 +324,7 @@ describe('getDashboardData', () => {
         return buildChain({
           data: [{ id: 's1', code: 'AGK', name: 'Aircraft General', short: 'AGK', sort_order: 1 }],
         })
-      if (table === 'student_responses') return buildChain({ count: 1 })
+      if (table === 'counted_student_responses') return buildChain({ count: 1 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -346,7 +346,7 @@ describe('getDashboardData', () => {
         return buildChain({
           data: [{ id: 's_tail', code: 'AIRLAW', name: 'Air Law', short: 'AIR', sort_order: 1 }],
         })
-      if (table === 'student_responses') return buildChain({ count: 8395 })
+      if (table === 'counted_student_responses') return buildChain({ count: 8395 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -365,7 +365,7 @@ describe('getDashboardData', () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'easa_subjects')
         return buildChain({ data: null, error: { message: 'subjects db error' } })
-      if (table === 'student_responses') return buildChain({ count: 0 })
+      if (table === 'counted_student_responses') return buildChain({ count: 0 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -375,7 +375,7 @@ describe('getDashboardData', () => {
   it('throws when the questions-today count read errors instead of degrading to 0', async () => {
     mockGetSessionUser.mockResolvedValue({ id: 'u1' })
     mockFrom.mockImplementation((table: string) => {
-      if (table === 'student_responses')
+      if (table === 'counted_student_responses')
         return buildChain({ count: null, error: { message: 'boom' } })
       if (table === 'easa_subjects')
         return buildChain({
@@ -408,7 +408,7 @@ describe('getDashboardData', () => {
         return buildChain({
           data: [{ id: 's1', code: 'AGK', name: 'Aircraft General', short: 'AGK', sort_order: 1 }],
         })
-      if (table === 'student_responses') return buildChain({ count: 1 })
+      if (table === 'counted_student_responses') return buildChain({ count: 1 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -433,7 +433,7 @@ describe('getDashboardData', () => {
         return buildChain({
           data: [{ id: 's1', code: 'AGK', name: 'Aircraft General', short: 'AGK', sort_order: 1 }],
         })
-      if (table === 'student_responses') return buildChain({ count: 1 })
+      if (table === 'counted_student_responses') return buildChain({ count: 1 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -456,7 +456,7 @@ describe('getDashboardData', () => {
         return buildChain({
           data: [{ id: 's1', code: 'AGK', name: 'Aircraft General', short: 'AGK', sort_order: 1 }],
         })
-      if (table === 'student_responses') return buildChain({ count: 0 })
+      if (table === 'counted_student_responses') return buildChain({ count: 0 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -475,7 +475,7 @@ describe('getDashboardData', () => {
 
     mockFrom.mockImplementation((table: string) => {
       if (table === 'easa_subjects') return buildChain({ data: [] })
-      if (table === 'student_responses') return buildChain({ count: 0 })
+      if (table === 'counted_student_responses') return buildChain({ count: 0 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -503,7 +503,7 @@ describe('getDashboardData', () => {
         return buildChain({
           data: [{ id: 's1', code: 'AGK', name: 'Aircraft General', short: 'AGK', sort_order: 1 }],
         })
-      if (table === 'student_responses') return buildChain({ count: 1 })
+      if (table === 'counted_student_responses') return buildChain({ count: 1 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -522,7 +522,7 @@ describe('getDashboardData', () => {
         return buildChain({
           data: [{ id: 's1', code: 'AGK', name: 'Aircraft General', short: 'AGK', sort_order: 1 }],
         })
-      if (table === 'student_responses') return buildChain({ count: 3 })
+      if (table === 'counted_student_responses') return buildChain({ count: 3 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -555,7 +555,7 @@ describe('getDashboardData', () => {
         return buildChain({
           data: [{ id: 's1', code: 'AGK', name: 'Aircraft General', short: 'AGK', sort_order: 1 }],
         })
-      if (table === 'student_responses') return buildChain({ count: 5 })
+      if (table === 'counted_student_responses') return buildChain({ count: 5 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -588,7 +588,7 @@ describe('getDashboardData', () => {
             { id: 's2', code: 'MET', name: 'Meteorology', short: 'MET', sort_order: 2 },
           ],
         })
-      if (table === 'student_responses') return buildChain({ count: 4 })
+      if (table === 'counted_student_responses') return buildChain({ count: 4 })
       throw new Error(`Unexpected table: ${table}`)
     })
 
@@ -612,7 +612,7 @@ describe('getDashboardData soft-delete filters', () => {
     mockGetSessionUser.mockResolvedValue({ id: 'u1' })
     mockFrom.mockImplementation((table: string) => {
       if (table === 'easa_subjects') return buildChain({ data: [] })
-      if (table === 'student_responses') return buildChain({ count: 0 })
+      if (table === 'counted_student_responses') return buildChain({ count: 0 })
       throw new Error(`Unexpected table: ${table}`)
     })
 

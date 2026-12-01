@@ -66,7 +66,7 @@ beforeEach(() => {
   mockGetSessionUser.mockResolvedValue({ id: 'u1' })
   mockFrom.mockImplementation((table: string) => {
     if (table === 'easa_subjects') return subjectsChain(SUBJECTS)
-    if (table === 'student_responses') return countChain(7)
+    if (table === 'counted_student_responses') return countChain(7)
     throw new Error(`Unexpected table: ${table}`)
   })
   mockRpc.mockImplementation((fn: string) => {
