@@ -59,6 +59,7 @@ function attemptText(e: RosterEntry): string {
     const score = e.score === null ? '' : `${Math.round(e.score)}%`
     return [n, score].filter(Boolean).join(' · ')
   }
+  if (e.status === 'voided_attempt') return n
   return ''
 }
 
