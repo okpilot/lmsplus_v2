@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
-import { DEVICE, RIGHT } from './finish-fixture'
+import { DEVICE, RIGHT, WRONG_MC } from './finish-fixture'
 import { fixtureSuffix } from './fixture-suffix'
 import { seedTypedQuestions, type TypedQuestionIds } from './quiz-progress-questions'
 import { seedReferenceData } from './seed'
@@ -8,6 +8,25 @@ import { createTestOrg, createTestUser, getAdminClient, getAuthenticatedClient }
 
 const admin = getAdminClient()
 const PW = 'test-pass-123'
+
+type Row = Record<string, unknown>
+type Res = { data: unknown; error: { message: string } | null }
+const isRow = (d: unknown): d is Row => typeof d === 'object' && d !== null && !Array.isArray(d)
+const must = (r: Res, label: string): unknown => {
+  expect(r.error, label).toBeNull()
+  expect(r.data, label).not.toBeNull()
+  return r.data
+}
+const one = (r: Res, label: string): Row => {
+  const d = must(r, label)
+  if (!isRow(d)) throw new Error(`${label}: expected row`)
+  return d
+}
+const str = (v: unknown, label: string): string => {
+  if (typeof v !== 'string') throw new Error(`${label}: expected string`)
+  return v
+}
+const idOf = (r: Res, label: string): string => str(one(r, label).id, `${label}.id`)
 
 /** #1778: the fsrs recompute ignores vfr_rt_exam responses (that path never writes fsrs_cards). */
 describe('RPC: end_finished_attempt_misconduct fsrs recompute skips vfr_rt_exam', () => {
@@ -39,17 +58,14 @@ describe('RPC: end_finished_attempt_misconduct fsrs recompute skips vfr_rt_exam'
     await cleanupReferenceData({ admin, refs: [refs] })
   }, 120_000)
 
-  it('practice true, vfr_rt_exam wrong, voided exam -> card stays true', async () => {
+  it('practice true, vfr_rt_exam wrong, wrong exam answer voided -> card false then true', async () => {
     const adm = await mk('a', 'admin')
     const inst = await mk('i', 'instructor')
     const stu = await mk('s', 'student')
     q = await seedTypedQuestions({ admin, orgId: org, adminId: adm.id, refs })
     const qid = q.mcIds[0] as string
-    const ins = async (row: Record<string, unknown>, label: string) => {
-      const r = await admin.from('quiz_sessions').insert(row).select('id').single()
-      expect(r.error, label).toBeNull()
-      return (r.data as { id: string }).id
-    }
+    const ins = async (row: Record<string, unknown>, label: string) =>
+      idOf(await admin.from('quiz_sessions').insert(row).select('id').single(), label)
     const base = { organization_id: org, student_id: stu.id, subject_id: refs.subjectId }
 
     const practice = await ins(
@@ -77,15 +93,17 @@ describe('RPC: end_finished_attempt_misconduct fsrs recompute skips vfr_rt_exam'
       (await stu.client.rpc('finish_quiz_session', { p_session_id: practice, p_device_id: DEVICE }))
         .error,
     ).toBeNull()
-    const card = async () =>
-      (
-        await admin
-          .from('fsrs_cards')
-          .select('last_was_correct')
-          .eq('student_id', stu.id)
-          .eq('question_id', qid)
-          .single()
-      ).data?.last_was_correct
+    const card = async () => {
+      const { data, error } = await admin
+        .from('fsrs_cards')
+        .select('last_was_correct')
+        .eq('student_id', stu.id)
+        .eq('question_id', qid)
+        .single()
+      expect(error, 'card').toBeNull()
+      expect(data, 'card').not.toBeNull()
+      return data?.last_was_correct
+    }
     expect(await card()).toBe(true)
 
     const vfr = await ins(
@@ -113,7 +131,7 @@ describe('RPC: end_finished_attempt_misconduct fsrs recompute skips vfr_rt_exam'
 
     const day = new Date()
     day.setUTCHours(23, 0, 0, 0)
-    const sitting = (
+    const sittingId = idOf(
       await admin
         .from('exam_sittings')
         .insert({
@@ -126,27 +144,29 @@ describe('RPC: end_finished_attempt_misconduct fsrs recompute skips vfr_rt_exam'
           started_by: adm.id,
         })
         .select('id')
-        .single()
-    ).data as { id: string }
+        .single(),
+      'sitting',
+    )
     expect(
       (
         await admin
           .from('exam_sitting_candidates')
-          .insert({ organization_id: org, sitting_id: sitting.id, user_id: stu.id })
+          .insert({ organization_id: org, sitting_id: sittingId, user_id: stu.id })
       ).error,
     ).toBeNull()
-    const entry = (
+    const entryId = idOf(
       await admin
         .from('exam_sitting_entries')
         .insert({
           organization_id: org,
-          sitting_id: sitting.id,
+          sitting_id: sittingId,
           user_id: stu.id,
           subject_id: refs.subjectId,
         })
         .select('id')
-        .single()
-    ).data as { id: string }
+        .single(),
+      'entry',
+    )
     const exam = await ins(
       {
         ...base,
@@ -165,7 +185,7 @@ describe('RPC: end_finished_attempt_misconduct fsrs recompute skips vfr_rt_exam'
           student_id: stu.id,
           issued_by: adm.id,
           organization_id: org,
-          sitting_entry_id: entry.id,
+          sitting_entry_id: entryId,
           expires_at: new Date(Date.now() + 7_200_000).toISOString(),
           consumed_at: new Date().toISOString(),
           consumed_session_id: exam,
@@ -177,7 +197,7 @@ describe('RPC: end_finished_attempt_misconduct fsrs recompute skips vfr_rt_exam'
         await stu.client.rpc('save_quiz_answer', {
           p_session_id: exam,
           p_question_id: qid,
-          p_answer: RIGHT.mc,
+          p_answer: WRONG_MC,
           p_time_spent_ms: 1000,
           p_device_id: DEVICE,
         })
@@ -187,12 +207,13 @@ describe('RPC: end_finished_attempt_misconduct fsrs recompute skips vfr_rt_exam'
       (await stu.client.rpc('finish_quiz_session', { p_session_id: exam, p_device_id: DEVICE }))
         .error,
     ).toBeNull()
+    expect(await card(), 'wrong exam answer -> card false before void').toBe(false)
 
     const r = await adm.client.rpc('end_finished_attempt_misconduct', {
       p_session_id: exam,
       p_text: 'Copied notes',
     })
     expect(r.error, 'end').toBeNull()
-    expect(await card()).toBe(true)
+    expect(await card(), 'void restores practice answer; vfr excluded').toBe(true)
   }, 120_000)
 })

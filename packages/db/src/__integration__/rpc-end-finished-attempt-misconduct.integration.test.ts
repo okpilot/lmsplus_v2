@@ -19,16 +19,36 @@ const admin = getAdminClient()
 const PW = 'test-pass-123'
 const FN = 'end_finished_attempt_misconduct'
 type Client = Awaited<ReturnType<typeof getAuthenticatedClient>>
-type Row = Record<string, unknown>
 type SittingState = 'scheduled' | 'open' | 'closed'
 
-const must = <T = Row>(
-  r: { data: unknown; error: { message: string } | null },
-  label: string,
-): T => {
+type Row = Record<string, unknown>
+type Res = { data: unknown; error: { message: string } | null }
+const isRow = (d: unknown): d is Row => typeof d === 'object' && d !== null && !Array.isArray(d)
+const must = (r: Res, label: string): unknown => {
   expect(r.error, label).toBeNull()
-  expect(r.data, label).toEqual(expect.anything())
-  return r.data as T
+  expect(r.data, label).not.toBeNull()
+  return r.data
+}
+const one = (r: Res, label: string): Row => {
+  const d = must(r, label)
+  if (!isRow(d)) throw new Error(`${label}: expected row`)
+  return d
+}
+const rows = (r: Res, label: string): Row[] => {
+  const d = must(r, label)
+  if (!Array.isArray(d)) throw new Error(`${label}: expected array`)
+  const out = d.filter(isRow)
+  if (out.length !== d.length) throw new Error(`${label}: non-object element`)
+  return out
+}
+const str = (v: unknown, label: string): string => {
+  if (typeof v !== 'string') throw new Error(`${label}: expected string`)
+  return v
+}
+const idOf = (r: Res, label: string): string => str(one(r, label).id, `${label}.id`)
+const bool = (v: unknown, label: string): boolean | null => {
+  if (v === null || typeof v === 'boolean') return v
+  throw new Error(`${label}: expected boolean or null`)
 }
 
 /** #1778 PR 3.16e: admin ends a FINISHED internal-exam attempt as misconduct. */
@@ -122,7 +142,7 @@ describe(`RPC: ${FN}`, () => {
   /** Practice session for a student, answered and finished through the student RPCs. */
   async function practice(studentId: string, client: Client, list: Array<[number, boolean]>) {
     const qids = list.map(([i]) => q.mcIds[i])
-    const session = must<{ id: string }>(
+    const session = idOf(
       await admin
         .from('quiz_sessions')
         .insert({
@@ -137,7 +157,7 @@ describe(`RPC: ${FN}`, () => {
         .select('id')
         .single(),
       'practice session',
-    ).id
+    )
     for (const [i, right] of list) {
       const r = await client.rpc('save_quiz_answer', {
         p_session_id: session,
@@ -171,10 +191,10 @@ describe(`RPC: ${FN}`, () => {
       row.started_at = new Date(Date.now() - 5000).toISOString()
       row.started_by = ids.a1
     }
-    const sitting = must<{ id: string }>(
+    const sitting = idOf(
       await admin.from('exam_sittings').insert(row).select('id').single(),
       'sitting',
-    ).id
+    )
     must(
       await admin
         .from('exam_sitting_candidates')
@@ -183,17 +203,17 @@ describe(`RPC: ${FN}`, () => {
         .single(),
       'candidate',
     )
-    const entry = must<{ id: string }>(
+    const entry = idOf(
       await admin
         .from('exam_sitting_entries')
         .insert({ organization_id: org, sitting_id: sitting, user_id: s.id, subject_id: subjectId })
         .select('id')
         .single(),
       'entry',
-    ).id
+    )
     const qids = q.mcIds.slice(0, 3)
     const finish = o.finish ?? true
-    const session = must<{ id: string }>(
+    const session = idOf(
       await admin
         .from('quiz_sessions')
         .insert({
@@ -208,7 +228,7 @@ describe(`RPC: ${FN}`, () => {
         .select('id')
         .single(),
       'session',
-    ).id
+    )
     if (finish || o.answer) {
       for (let i = 0; i < 3; i++) {
         const r = await client.rpc('save_quiz_answer', {
@@ -221,7 +241,7 @@ describe(`RPC: ${FN}`, () => {
         expect(r.error, 'save answer').toBeNull()
       }
     }
-    const code = must<{ id: string }>(
+    const code = idOf(
       await admin
         .from('internal_exam_codes')
         .insert({
@@ -238,7 +258,7 @@ describe(`RPC: ${FN}`, () => {
         .select('id')
         .single(),
       'code',
-    ).id
+    )
     if (finish) {
       const f = await finishRpc(client, session)
       expect(f.error, 'finish').toBeNull()
@@ -262,7 +282,7 @@ describe(`RPC: ${FN}`, () => {
   const endAdmin = (session: string, text: unknown = 'Copied notes') =>
     end(clients.a1 as Client, session, text)
   const sessionRow = async (id: string) =>
-    must<Row>(
+    one(
       await admin
         .from('quiz_sessions')
         .select(
@@ -273,7 +293,7 @@ describe(`RPC: ${FN}`, () => {
       'session row',
     )
   const codeRow = async (id: string) =>
-    must<Row>(
+    one(
       await admin
         .from('internal_exam_codes')
         .select('voided_at, voided_by, void_reason, consumed_at')
@@ -282,7 +302,7 @@ describe(`RPC: ${FN}`, () => {
       'code row',
     )
   const audits = async (type: string, resourceId: string) =>
-    must<Row[]>(
+    rows(
       await admin
         .from('audit_events')
         .select('metadata, actor_role, actor_id')
@@ -299,16 +319,21 @@ describe(`RPC: ${FN}`, () => {
     return r.count
   }
   const rowsOf = async (table: string, col: string, id: string) =>
-    must<Row[]>(await admin.from(table).select('*').eq(col, id).order('id'), table)
+    rows(await admin.from(table).select('*').eq(col, id).order('id'), table)
   const fsrs = async (studentId: string) => {
-    const rows = must<Row[]>(
+    const cards = rows(
       await admin
         .from('fsrs_cards')
         .select('question_id, last_was_correct')
         .eq('student_id', studentId),
       'fsrs',
     )
-    return new Map(rows.map((r) => [r.question_id as string, r.last_was_correct as boolean | null]))
+    return new Map(
+      cards.map((r) => [
+        str(r.question_id, 'fsrs.question_id'),
+        bool(r.last_was_correct, 'fsrs.last_was_correct'),
+      ]),
+    )
   }
   const pair = (w: World) =>
     psql(
@@ -368,7 +393,7 @@ describe(`RPC: ${FN}`, () => {
     expect(cardsBefore.get(q1)).toBe(true)
     expect(cardsBefore.get(q2)).toBe(false)
     const discovery = async () => {
-      const r = must<Row[]>(await w.client.rpc('get_discovery_counts'), 'discovery')
+      const r = rows(await w.client.rpc('get_discovery_counts'), 'discovery')
       const sum = (k: string) => r.reduce((a, x) => a + Number(x[k]), 0)
       return { incorrect: sum('n_incorrect'), unseen: sum('n_unseen') }
     }
@@ -377,7 +402,7 @@ describe(`RPC: ${FN}`, () => {
     const qsa = await rowsOf('quiz_session_answers', 'session_id', w.session)
     expect(sr.length).toBeGreaterThan(0)
     expect(qsa.length).toBeGreaterThan(0)
-    const active = must<Row>(
+    const active = one(
       await admin.from('users').select('last_active_at').eq('id', w.studentId).single(),
       'user',
     ).last_active_at
@@ -385,10 +410,8 @@ describe(`RPC: ${FN}`, () => {
     expect(await rowsOf('student_responses', 'student_id', w.studentId)).toEqual(sr)
     expect(await rowsOf('quiz_session_answers', 'session_id', w.session)).toEqual(qsa)
     expect(
-      must<Row>(
-        await admin.from('users').select('last_active_at').eq('id', w.studentId).single(),
-        'user',
-      ).last_active_at,
+      one(await admin.from('users').select('last_active_at').eq('id', w.studentId).single(), 'user')
+        .last_active_at,
     ).toBe(active)
     const cards = await fsrs(w.studentId)
     expect(cards.get(q0)).toBe(false)
@@ -407,38 +430,40 @@ describe(`RPC: ${FN}`, () => {
     const gate = () =>
       psql(`SELECT private.sitting_pass_gate('${org}', '${w.studentId}', '${subjectId}');`)
     expect(gate().err).toContain('already_passed')
-    const scoresBefore = must<Row[]>(
+    const scoresBefore = rows(
       await w.client.rpc('get_subject_scores', { p_student_id: w.studentId }),
       'scores',
     )
     expect(scoresBefore.some((r) => r.subject_id === subjectId)).toBe(true)
     expect((await endAdmin(w.session)).error).toBeNull()
-    expect(gate().err).not.toContain('already_passed')
+    expect(gate().err).toBe('')
     expect(pair(w).out).toBe('1:false')
     expect(finishedCount(w.sitting)).toBe('0')
-    const inv = must<Row[]>(
+    const inv = rows(
       await (clients.i1 as Client).rpc('list_invigilation_roster', {
         p_sitting_id: w.sitting,
         p_limit: 50,
         p_offset: 0,
       }),
       'inv roster',
-    ).find((r) => r.session_id === w.session) as Row
-    expect(inv.status).toBe('voided_attempt')
-    expect(inv.end_reason).toBe('misconduct')
-    expect(inv.score_percentage ?? null).toBeNull()
-    const adm = must<Row[]>(
+    ).find((r) => r.session_id === w.session)
+    expect(inv, 'inv roster entry').toBeDefined()
+    expect(inv?.status).toBe('voided_attempt')
+    expect(inv?.end_reason).toBe('misconduct')
+    expect(inv, 'inv roster entry').toHaveProperty('score', null)
+    const adm = rows(
       await (clients.a1 as Client).rpc('list_exam_sitting_roster', { p_sitting_id: w.sitting }),
       'admin roster',
     )
     expect(JSON.stringify(adm)).toContain('voided_attempt')
     expect(JSON.stringify(adm)).toContain('misconduct')
-    const hist = must<Row[]>(await w.client.rpc('list_my_internal_exam_history'), 'history')
-    const h = hist.find((r) => JSON.stringify(r).includes(w.session)) ?? hist[0]
+    const hist = rows(await w.client.rpc('list_my_internal_exam_history'), 'history')
+    const h = hist.find((r) => r.id === w.session)
+    expect(h, 'history row for the session').toBeDefined()
     expect(h?.end_reason).toBe('misconduct')
     expect(h?.score_percentage ?? null).toBeNull()
     expect(h?.passed ?? null).toBeNull()
-    const scoresAfter = must<Row[]>(
+    const scoresAfter = rows(
       await w.client.rpc('get_subject_scores', { p_student_id: w.studentId }),
       'scores',
     )
@@ -614,7 +639,6 @@ describe(`RPC: ${FN}`, () => {
       student_id: w.studentId,
       reason: 'misconduct',
       was_finished: true,
-      entries_restored: 0,
     })
     expect(a[0]?.actor_role).toBe('admin')
     expect(a[0]?.actor_id).toBe(ids.a1)
@@ -670,7 +694,15 @@ describe(`RPC: ${FN}`, () => {
     const r = await finishRpc(w.client, w.session)
     expect(r.error).toBeNull()
     expect(r.data).toMatchObject({ passed: null })
-    expect(Number((r.data as Row).score_percentage)).toBe(0)
+    const d = r.data
+    const score =
+      d && typeof d === 'object' && 'score_percentage' in d ? d.score_percentage : undefined
+    expect(
+      typeof score === 'number' ||
+        (typeof score === 'string' && score.trim() !== '' && Number.isFinite(Number(score))),
+      'replay score is numeric',
+    ).toBe(true)
+    expect(Number(score)).toBe(0)
     expect(await auditCount(w.session)).toBe(total)
     expect(await rowsOf('quiz_session_answers', 'session_id', w.session)).toEqual(qsa)
   })
