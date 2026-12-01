@@ -747,7 +747,7 @@ CREATE INDEX idx_quiz_session_progress_student ON quiz_session_progress(student_
 
 RESTRICTIVE SELECT policy `student_responses_select_active_caller` (`TO authenticated USING ((select private.is_active_user()))`, migration `20261025000100`, #1607): a deactivated caller reads no rows. ANDs with the table's permissive SELECT policies.
 
-Voided sessions excluded from progress via the view `counted_student_responses` (#1778, 3.16f).
+Voided sessions excluded from progress via the view `counted_student_responses` (#1778, 3.16f-1: mastery, streak, last practiced, daily subjects, daily activity).
 
 ```sql
 -- Immutable. Every answer ever given, across all contexts.

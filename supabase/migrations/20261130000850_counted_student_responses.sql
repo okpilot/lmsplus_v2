@@ -2,7 +2,7 @@
 -- counted_student_responses = student_responses minus rows whose session is voided.
 -- Progress readers read the view; GDPR exports and per-session readers read the table.
 -- Readers 1-5 are copies of their latest definitions (20261017000300, 20260824000300)
--- with only student_responses -> counted_student_responses.
+-- with only student_responses -> counted_student_responses; get_daily_activity also gains pg_temp in search_path.
 
 CREATE VIEW public.counted_student_responses WITH (security_invoker = true) AS
   SELECT sr.* FROM public.student_responses sr
@@ -38,7 +38,7 @@ AS $$
   ),
   -- NUMERATOR: distinct questions the caller answered correctly, attributed to the
   -- question's own subject/topic; any status (the questions JOIN is org + non-deleted via RLS).
-  -- The explicit `sr.student_id = (select auth.uid())` is REQUIRED, not redundant: counted_student_responses
+  -- The explicit `sr.student_id = (select auth.uid())` is REQUIRED, not redundant: student_responses
   -- has a second SELECT policy (instructors_read_students) that lets an instructor/admin read
   -- ALL responses in their org, so RLS alone would aggregate org-wide for those roles. This
   -- self-scope keeps the numerator per-caller for every role (matches the legacy client read's
