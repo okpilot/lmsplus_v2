@@ -1,0 +1,60 @@
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { EndReasonNotice } from './end-reason-notice'
+
+type S = Parameters<typeof EndReasonNotice>[0]['summary']
+const summary = (over: Record<string, unknown>) => ({ ...over }) as unknown as S
+
+describe('EndReasonNotice misconduct (AC 9)', () => {
+  const view = () =>
+    render(
+      <EndReasonNotice
+        summary={summary({ endReason: 'misconduct', endReasonText: 'Phone out' })}
+      />,
+    )
+
+  it('shows the title, exact copy and typed reason in a danger alert', () => {
+    const { container } = view()
+    expect(screen.getByText('Ended by invigilator')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Your invigilator ended this attempt for breaking the exam rules. No result was recorded.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Reason: Phone out')).toBeInTheDocument()
+    expect(container.querySelector('[data-slot="alert"]')).toHaveAttribute('data-tone', 'danger')
+  })
+
+  it('never says Voided, Failed, a score, or promises a new code', () => {
+    const { container } = view()
+    const text = container.textContent ?? ''
+    expect(text).not.toMatch(/voided/i)
+    expect(text).not.toMatch(/failed/i)
+    expect(text).not.toMatch(/%/)
+    expect(text).not.toMatch(/new code/i)
+  })
+
+  it('renders the reason as plain text', () => {
+    const { container } = render(
+      <EndReasonNotice summary={summary({ endReason: 'misconduct', endReasonText: '<b>x</b>' })} />,
+    )
+    expect(container.querySelector('b')).toBeNull()
+    expect(screen.getByText('Reason: <b>x</b>')).toBeInTheDocument()
+  })
+})
+
+describe('EndReasonNotice technical (AC 10)', () => {
+  it('shows title Voided, exact copy and typed reason in a caution alert', () => {
+    const { container } = render(
+      <EndReasonNotice summary={summary({ endReason: 'technical', endReasonText: 'Power cut' })} />,
+    )
+    expect(screen.getByText('Voided')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Voided for a technical or medical reason. Ask your invigilator or administrator about a new code.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Reason: Power cut')).toBeInTheDocument()
+    expect(container.querySelector('[data-slot="alert"]')).toHaveAttribute('data-tone', 'caution')
+  })
+})

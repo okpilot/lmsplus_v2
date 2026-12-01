@@ -45,7 +45,7 @@ describe('rowStatus', () => {
       expect(rs('open', [ex('finished'), ex('finished'), ex('voided_attempt')])).toMatchObject({
         label: 'Done',
         tone: 'success',
-        caption: '2 finished · 1 attempt voided',
+        caption: '2 finished · 1 attempt ended',
       })
     })
 
@@ -78,10 +78,10 @@ describe('rowStatus', () => {
       })
     })
 
-    it('counts voided_attempt as done and captions it attempt voided', () => {
+    it('counts voided_attempt as done and captions it attempt ended', () => {
       expect(rs('open', [ex('voided_attempt'), ex('finished')])).toMatchObject({
         label: 'Done',
-        caption: '1 finished · 1 attempt voided',
+        caption: '1 finished · 1 attempt ended',
       })
     })
 
@@ -178,18 +178,18 @@ describe('rowStatus', () => {
       })
     })
 
-    it('shows Attempt voided when the only attempt was voided', () => {
+    it('shows Attempt ended when the only attempt was voided', () => {
       expect(rs('closed', [ex('voided_attempt')])).toEqual({
-        label: 'Attempt voided',
+        label: 'Attempt ended',
         tone: 'neutral',
-        caption: '1 attempt voided',
+        caption: '1 attempt ended',
       })
     })
 
-    it('shows Attempt voided with an absent part', () => {
+    it('shows Attempt ended with an absent part', () => {
       expect(rs('closed', [ex('voided_attempt'), ex('absent')])).toMatchObject({
-        label: 'Attempt voided',
-        caption: '1 absent · 1 attempt voided',
+        label: 'Attempt ended',
+        caption: '1 absent · 1 attempt ended',
       })
     })
 

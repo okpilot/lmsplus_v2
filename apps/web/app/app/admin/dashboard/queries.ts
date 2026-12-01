@@ -1,5 +1,6 @@
 import { adminClient } from '@repo/db/admin'
 import { requireAdmin } from '@/lib/auth/require-admin'
+import { toEndReason } from '@/lib/utils/ended-label'
 import { rangeToCutoff, rangeToDays } from './_lib/range-cutoff'
 import type {
   DashboardFilters,
@@ -134,7 +135,7 @@ export async function getRecentSessions(range: TimeRange): Promise<RecentSession
   let query = adminClient
     .from('quiz_sessions')
     .select(
-      'id, mode, score_percentage, ended_at, voided_at, users(full_name), easa_subjects(name)',
+      'id, mode, score_percentage, ended_at, voided_at, end_reason, users(full_name), easa_subjects(name)',
     )
     .eq('organization_id', organizationId)
     .not('ended_at', 'is', null)
@@ -160,6 +161,7 @@ export async function getRecentSessions(range: TimeRange): Promise<RecentSession
         score_percentage: number | string | null
         ended_at: string
         voided_at: string | null
+        end_reason: string | null
         users: { full_name: string | null } | null
         easa_subjects: { name: string } | null
       }>)
@@ -173,5 +175,6 @@ export async function getRecentSessions(range: TimeRange): Promise<RecentSession
     scorePercentage: row.score_percentage != null ? Number(row.score_percentage) : null,
     endedAt: row.ended_at,
     voidedAt: row.voided_at,
+    endReason: toEndReason(row.end_reason),
   }))
 }

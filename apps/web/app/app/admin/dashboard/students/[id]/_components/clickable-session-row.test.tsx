@@ -40,6 +40,7 @@ function makeSession(overrides: Partial<StudentSession> = {}): StudentSession {
     startedAt: '2026-03-12T10:00:00Z',
     endedAt: '2026-03-12T10:20:00Z',
     voidedAt: null,
+    endReason: null,
     ...overrides,
   }
 }

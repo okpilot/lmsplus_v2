@@ -15,6 +15,8 @@ export type ReportSessionRow = {
   passed: boolean | null
   voided_at: string | null
   time_limit_seconds: number | null
+  end_reason: string | null
+  end_reason_text: string | null
 }
 
 type ReportAnswerRow = { question_id: string; answered_at: string }
@@ -33,7 +35,7 @@ async function fetchEndedSession(
   const { data, error } = await supabase
     .from('quiz_sessions')
     .select(
-      'id, mode, subject_id, started_at, ended_at, total_questions, correct_count, score_percentage, passed, voided_at, time_limit_seconds',
+      'id, mode, subject_id, started_at, ended_at, total_questions, correct_count, score_percentage, passed, voided_at, time_limit_seconds, end_reason, end_reason_text',
     )
     .eq('id', sessionId)
     .eq('student_id', studentId)

@@ -517,6 +517,7 @@ describe('getRecentSessions', () => {
         mode: 'exam',
         scorePercentage: 88,
         endedAt: '2026-04-01T10:00:00Z',
+        endReason: null,
       },
     ])
   })

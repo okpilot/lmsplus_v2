@@ -4,6 +4,7 @@ import { Card, CardContent, CardListRow } from '@/components/ui/card'
 import { EmptyNote } from '@/components/ui/empty'
 import { Heading } from '@/components/ui/heading'
 import { modeLabel } from '@/lib/constants/exam-modes'
+import { type EndReason, endedStatus } from '@/lib/utils/ended-label'
 import { scoreColor } from '@/lib/utils/score-color'
 import type { RecentSession } from '../types'
 import { formatRelativeTime } from './student-table-helpers'
@@ -47,7 +48,11 @@ function ActivityRow({ session }: Readonly<{ session: RecentSession }>) {
       </div>
       <div className="shrink-0 flex items-center gap-2">
         <span className="text-caption text-muted-foreground">{modeLabel(session.mode)}</span>
-        <ActivityScore score={session.scorePercentage} voided={session.voidedAt != null} />
+        <ActivityScore
+          score={session.scorePercentage}
+          voided={session.voidedAt != null}
+          endReason={session.endReason}
+        />
         <span className="text-caption text-muted-foreground whitespace-nowrap">
           {formatRelativeTime(session.endedAt)}
         </span>
@@ -56,8 +61,15 @@ function ActivityRow({ session }: Readonly<{ session: RecentSession }>) {
   )
 }
 
-function ActivityScore({ score, voided }: Readonly<{ score: number | null; voided: boolean }>) {
-  if (voided) return <StatusText label="Voided" />
+function ActivityScore({
+  score,
+  voided,
+  endReason,
+}: Readonly<{ score: number | null; voided: boolean; endReason: EndReason | null }>) {
+  if (voided) {
+    const { label, tone } = endedStatus(endReason, 'Voided')
+    return <StatusText label={label} tone={tone} />
+  }
   if (score === null) return <span className="text-muted-foreground">—</span>
   return (
     <span className="tabular-nums font-semibold" style={{ color: scoreColor(score) }}>

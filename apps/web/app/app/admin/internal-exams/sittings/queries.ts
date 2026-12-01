@@ -32,6 +32,7 @@ function mapSittingRow(r: ListRow): SittingRow {
     entriesWithoutCode: r.entries_without_code,
     entriesFinished: r.entries_finished,
     entriesAbsent: r.entries_absent,
+    entriesEnded: r.entries_ended,
     endedAutomatically: r.ended_automatically,
   }
 }
@@ -139,6 +140,7 @@ export async function getSitting(id: string): Promise<SittingRow | null> {
     entriesWithoutCode: 0,
     entriesFinished: 0,
     entriesAbsent: 0,
+    entriesEnded: 0,
     endedAutomatically: data.ended_automatically,
   }
 }

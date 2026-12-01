@@ -1,13 +1,13 @@
 import Link from 'next/link'
 import { buttonVariants } from '@/components/ui/button-variants'
 import type { QuizReportQuestion } from '@/lib/queries/quiz-report'
-import type { QuizReportSummary } from '@/lib/queries/quiz-report-types'
+import type { QuizReportBase } from '@/lib/queries/quiz-report-types'
 import { getReportContext } from '../_utils/report-context'
 import { ReportBreakdown } from './report-breakdown'
 import { ResultSummary } from './result-summary'
 
 type Props = {
-  summary: QuizReportSummary
+  summary: QuizReportBase
   questions: QuizReportQuestion[]
   page: number
   totalCount: number

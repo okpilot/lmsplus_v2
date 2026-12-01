@@ -21,8 +21,10 @@ const ROW_CLASS =
 /** "13 exams · 1 needs a code" while editable; "4 exams · 3 finished · 1 absent" once closed. */
 export function examsText(r: SittingRow): string {
   const base = plural(r.entries, 'exam')
-  if (r.status === 'closed')
-    return `${base} · ${r.entriesFinished} finished · ${r.entriesAbsent} absent`
+  if (r.status === 'closed') {
+    const ended = r.entriesEnded > 0 ? ` · ${r.entriesEnded} ended` : ''
+    return `${base} · ${r.entriesFinished} finished · ${r.entriesAbsent} absent${ended}`
+  }
   if (r.status === 'cancelled' || r.entriesWithoutCode === 0) return base
   return `${base} · ${r.entriesWithoutCode} ${r.entriesWithoutCode === 1 ? 'needs a code' : 'need a code'}`
 }

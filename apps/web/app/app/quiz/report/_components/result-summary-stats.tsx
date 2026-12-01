@@ -1,5 +1,5 @@
 import { Stat } from '@/components/ui/stat'
-import type { QuizReportSummary } from '@/lib/queries/quiz-report-types'
+import type { QuizReportBase } from '@/lib/queries/quiz-report-types'
 import { formatUtc } from '@/lib/utils/format-utc'
 import { formatMsDuration } from './format-duration'
 import { ScoreRing } from './score-ring'
@@ -41,7 +41,7 @@ function SummaryStat({
  * `skipped` values, so the two layouts cannot drift apart.
  */
 type StatsProps = Readonly<{
-  summary: QuizReportSummary
+  summary: QuizReportBase
   correctFraction: string
   skipped: string | number
   dateStr: string

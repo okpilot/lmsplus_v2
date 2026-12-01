@@ -333,6 +333,7 @@ describe('getStudentSessions', () => {
       answeredItems: 12,
       startedAt: '2026-04-01T10:00:00Z',
       endedAt: '2026-04-01T10:45:00Z',
+      endReason: null,
     })
   })
 

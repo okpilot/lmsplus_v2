@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { type EndReason, endedStatus } from '@/lib/utils/ended-label'
 import { formatCorrectFraction } from '@/lib/utils/format-correct-fraction'
 import { formatUtc } from '@/lib/utils/format-utc'
 import { parsePageParam } from '@/lib/utils/parse-page-param'
@@ -122,11 +123,13 @@ function StudentCell({ href, label }: Readonly<{ href: string; label: string }>)
 function ResultCell({
   passed,
   voidedAt,
-}: Readonly<{ passed: boolean | null; voidedAt: string | null }>) {
+  endReason,
+}: Readonly<{ passed: boolean | null; voidedAt: string | null; endReason: EndReason | null }>) {
   if (voidedAt) {
+    const { label, tone } = endedStatus(endReason, 'Voided')
     return (
       <TableCell>
-        <StatusText label="Voided" />
+        <StatusText label={label} tone={tone} />
       </TableCell>
     )
   }
@@ -179,7 +182,7 @@ function AttemptRow({ row: r }: Readonly<{ row: InternalExamAttemptRow }>) {
       <TableCell className="text-label-strong tabular-nums">
         {formatScore(r.scorePercentage)}
       </TableCell>
-      <ResultCell passed={r.passed} voidedAt={r.voidedAt} />
+      <ResultCell passed={r.passed} voidedAt={r.voidedAt} endReason={r.endReason} />
       <TableCell className="text-caption tabular-nums">
         {r.voidedAt ? '—' : formatCorrectFraction(r.correctCount ?? 0, r.answeredItems)}
       </TableCell>

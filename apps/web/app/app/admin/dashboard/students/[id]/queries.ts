@@ -2,6 +2,7 @@ import { adminClient } from '@repo/db/admin'
 import { requireAdmin } from '@/lib/auth/require-admin'
 import type { AnswerCountClient } from '@/lib/queries/answered-item-counts'
 import { fetchAnsweredItemCounts } from '@/lib/queries/answered-item-counts'
+import { toEndReason } from '@/lib/utils/ended-label'
 import { rangeToCutoff } from '../../_lib/range-cutoff'
 import type { SessionSort, StudentDetail, StudentSession, StudentSessionFilters } from '../../types'
 import { SESSIONS_PAGE_SIZE } from '../../types'
@@ -62,7 +63,7 @@ export async function getStudentSessions(
   let query = adminClient
     .from('quiz_sessions')
     .select(
-      'id, mode, score_percentage, total_questions, correct_count, started_at, ended_at, voided_at, easa_subjects(name), easa_topics(name)',
+      'id, mode, score_percentage, total_questions, correct_count, started_at, ended_at, voided_at, end_reason, easa_subjects(name), easa_topics(name)',
       { count: 'exact' },
     )
     .eq('student_id', studentId)
@@ -108,6 +109,7 @@ export async function getStudentSessions(
     started_at: string
     ended_at: string | null
     voided_at: string | null
+    end_reason: string | null
     easa_subjects: { name: string } | null
     easa_topics: { name: string } | null
   }
@@ -124,6 +126,7 @@ export async function getStudentSessions(
     startedAt: row.started_at,
     endedAt: row.ended_at,
     voidedAt: row.voided_at,
+    endReason: toEndReason(row.end_reason),
   }))
 
   return { sessions, totalCount: count ?? 0 }

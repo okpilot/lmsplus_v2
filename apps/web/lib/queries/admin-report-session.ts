@@ -15,6 +15,7 @@ export type AdminReportSessionRow = {
   passed: boolean | null
   voided_at: string | null
   time_limit_seconds: number | null
+  end_reason: string | null
 }
 
 export type AdminReportAnswerRow = { question_id: string; answered_at: string }
@@ -24,7 +25,7 @@ export type AdminReportSessionResult =
   | { ok: false }
 
 const SESSION_SELECT =
-  'id, mode, subject_id, started_at, ended_at, total_questions, correct_count, score_percentage, student_id, passed, voided_at, time_limit_seconds'
+  'id, mode, subject_id, started_at, ended_at, total_questions, correct_count, score_percentage, student_id, passed, voided_at, time_limit_seconds, end_reason'
 
 // Cache key is sessionId only; identity and organization come from the cache()d requireAdmin
 // of the same request, so one render reads the session and its answer rows once.

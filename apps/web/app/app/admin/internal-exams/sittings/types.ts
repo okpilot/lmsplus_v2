@@ -26,6 +26,7 @@ export type SittingRow = {
   entriesWithoutCode: number
   entriesFinished: number
   entriesAbsent: number
+  entriesEnded: number
   endedAutomatically: boolean
 }
 
