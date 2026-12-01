@@ -711,7 +711,10 @@ describe('RPC: end_internal_attempt', () => {
       `SELECT n.nspname || '.' || p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname IN ('public','private') AND ${writesEndReason('p.prosrc')} ORDER BY 1;`,
     )
     expect(writers.err).toBe('')
-    expect(writers.out.split('\n').filter(Boolean)).toEqual(['public.end_internal_attempt'])
+    expect(writers.out.split('\n').filter(Boolean)).toEqual([
+      'public.end_finished_attempt_misconduct',
+      'public.end_internal_attempt',
+    ])
     const ro = psql(
       `SELECT p.prosrc ~* '\\m(update|insert)\\M' FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'list_invigilation_roster';`,
     )

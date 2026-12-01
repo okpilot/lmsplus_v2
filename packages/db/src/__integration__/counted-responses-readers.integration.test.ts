@@ -7,6 +7,7 @@ import { psql } from './psql'
  */
 const PENDING: string[] = []
 const COUNTED = [
+  'end_finished_attempt_misconduct',
   '_filtered_question_pool',
   'get_admin_dashboard_kpis',
   'get_admin_dashboard_students',
@@ -18,7 +19,12 @@ const COUNTED = [
   'get_student_mastery_stats',
   'get_student_streak',
 ]
-const FSRS = ['_filtered_question_pool', '_grade_record_mc', 'get_discovery_counts']
+const FSRS = [
+  '_filtered_question_pool',
+  '_grade_record_mc',
+  'end_finished_attempt_misconduct',
+  'get_discovery_counts',
+]
 const QSA = [
   '_grade_record_diagram_label',
   '_grade_record_dialog_fill',
@@ -64,7 +70,7 @@ describe('counted_student_responses readers', () => {
     )
   })
 
-  it('AC9: functions reading counted_student_responses are exactly readers 1-10', () => {
+  it('AC9: functions reading counted_student_responses are exactly readers 1-11', () => {
     expect(procNames(`~ 'counted_student_responses'`)).toEqual([...COUNTED].sort())
   })
 
