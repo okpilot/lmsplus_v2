@@ -1,0 +1,216 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { cleanupReferenceData } from './cleanup'
+import { fixtureSuffix } from './fixture-suffix'
+import { requireRpcRows } from './guards'
+import {
+  insertSession,
+  type ProgressFixture,
+  setupProgressFixture,
+  startPractice,
+} from './quiz-progress-fixture'
+import { seedQuestions, seedReferenceData } from './seed'
+import { getAuthenticatedClient } from './setup'
+
+// #1778 3.16f-3: a voided attempt leaves the admin roster, weak topics and KPI sessions count.
+
+const PASSWORD = 'test-pass-123'
+
+type StudentRow = {
+  id: string
+  session_count: number | string
+  avg_score: number | string | null
+  mastery: number | string
+}
+type WeakRow = { topic_id: string; avg_score: number | string; student_count: number | string }
+
+const isoDay = (offset: number) =>
+  new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+const noonOf = (offset: number) => `${isoDay(offset)}T12:00:00Z`
+const num = (v: number | string | null | undefined) => Number(v ?? 0)
+
+describe('voided attempts are excluded from admin roster, weak topics and KPI sessions', () => {
+  let f: ProgressFixture
+  let refs2: Awaited<ReturnType<typeof seedReferenceData>>
+  let orgAdmin: SupabaseClient
+  let orgAdminId = ''
+  let sessionV = ''
+
+  const snap = {} as Record<
+    'before' | 'after',
+    { student: StudentRow | undefined; weak: WeakRow | undefined; sessions: number }
+  >
+
+  async function insertResponse(row: {
+    q: string
+    sessionId: string | null
+    correct: boolean
+    at: string
+  }) {
+    const { error } = await f.admin.from('student_responses').insert({
+      organization_id: f.orgId,
+      student_id: f.studentId,
+      question_id: row.q,
+      session_id: row.sessionId,
+      selected_option_id: row.correct ? 'b' : 'a',
+      is_correct: row.correct,
+      response_time_ms: 1000,
+      created_at: row.at,
+    })
+    if (error) throw new Error(`insertResponse: ${error.message}`)
+  }
+
+  async function endSession(id: string, voided: boolean) {
+    const now = new Date().toISOString()
+    const patch = voided
+      ? { ended_at: now, voided_at: now, score_percentage: null, passed: null, correct_count: 0 }
+      : { ended_at: now }
+    const { error } = await f.admin.from('quiz_sessions').update(patch).eq('id', id)
+    if (error) throw new Error(`endSession: ${error.message}`)
+  }
+
+  async function snapshot() {
+    const { data: sd, error: sErr } = await orgAdmin.rpc('get_admin_dashboard_students', {
+      p_status: null,
+      p_sort: 'name',
+      p_dir: 'asc',
+      p_limit: 1000,
+      p_offset: 0,
+    })
+    if (sErr) throw new Error(`students: ${sErr.message}`)
+    const students = requireRpcRows<StudentRow>(sd, 'get_admin_dashboard_students')
+    const { data: wd, error: wErr } = await orgAdmin.rpc('get_admin_weak_topics', {
+      p_limit: 1000,
+    })
+    if (wErr) throw new Error(`weak: ${wErr.message}`)
+    const weak = requireRpcRows<WeakRow>(wd, 'get_admin_weak_topics')
+    const { data: kd, error: kErr } = await orgAdmin.rpc('get_admin_dashboard_kpis', {
+      p_range_days: 30,
+    })
+    if (kErr) throw new Error(`kpis: ${kErr.message}`)
+    return {
+      student: students.find((r) => r.id === f.studentId),
+      weak: weak.find((r) => r.topic_id === refs2.topicId),
+      sessions: num((kd as { sessionsThisPeriod: number | string }).sessionsThisPeriod),
+    }
+  }
+
+  beforeAll(async () => {
+    f = await setupProgressFixture('voidadmin')
+    const suffix = fixtureSuffix()
+    refs2 = await seedReferenceData({
+      admin: f.admin,
+      subjectCode: `X${suffix}`,
+      subjectName: `Void Admin Subject ${suffix}`,
+      topicCode: `X${suffix}-01`,
+      topicName: `Void Admin Topic ${suffix}`,
+    })
+    const s2q = await seedQuestions({
+      admin: f.admin,
+      orgId: f.orgId,
+      createdBy: f.studentId,
+      subjectId: refs2.subjectId,
+      topicId: refs2.topicId,
+      count: 2,
+    })
+    const q1 = f.mcIds[0] as string
+    const q2 = f.mcIds[1] as string
+    const q3 = s2q.questionIds[0] as string
+    const q4 = s2q.questionIds[1] as string
+
+    const adminEmail = `orgadmin-voidadmin-${suffix}@test.local`
+    const { data: au, error: auErr } = await f.admin.auth.admin.createUser({
+      email: adminEmail,
+      password: PASSWORD,
+      email_confirm: true,
+    })
+    if (auErr || !au.user) throw new Error(`org admin auth: ${auErr?.message}`)
+    orgAdminId = au.user.id
+    const { error: uErr } = await f.admin.from('users').insert({
+      id: orgAdminId,
+      organization_id: f.orgId,
+      email: adminEmail,
+      full_name: 'orgadmin',
+      role: 'admin',
+    })
+    if (uErr) throw new Error(`org admin row: ${uErr.message}`)
+    orgAdmin = await getAuthenticatedClient({ email: adminEmail, password: PASSWORD })
+
+    // Controls that stay counted.
+    await insertResponse({ q: q1, sessionId: null, correct: true, at: noonOf(-3) })
+    const practice = await startPractice(f, 'quick_quiz', [q2])
+    await insertResponse({
+      q: q2,
+      sessionId: practice,
+      correct: false,
+      at: new Date().toISOString(),
+    })
+    await endSession(practice, false)
+
+    // Session V: S2 answers come from V only; Q2 correct is the latest answer to Q2.
+    sessionV = await insertSession({ f, mode: 'internal_exam', questionIds: [q2, q3, q4] })
+    await insertResponse({ q: q3, sessionId: sessionV, correct: true, at: noonOf(-1) })
+    await insertResponse({
+      q: q4,
+      sessionId: sessionV,
+      correct: true,
+      at: new Date().toISOString(),
+    })
+    await insertResponse({
+      q: q2,
+      sessionId: sessionV,
+      correct: true,
+      at: new Date(Date.now() + 1000).toISOString(),
+    })
+    await endSession(sessionV, false)
+
+    snap.before = await snapshot()
+    await endSession(sessionV, true)
+    snap.after = await snapshot()
+  })
+
+  afterAll(async () => {
+    if (f && orgAdminId) {
+      await f.admin.from('users').delete().eq('id', orgAdminId)
+      await f.admin.auth.admin.deleteUser(orgAdminId)
+    }
+    await f?.teardown()
+    if (refs2) await cleanupReferenceData({ admin: f.admin, refs: [refs2] })
+  })
+
+  describe('AC1: get_admin_dashboard_students', () => {
+    it('mastery drops after the void', () => {
+      expect(snap.before.student).toBeDefined()
+      expect(num(snap.before.student?.mastery)).toBeGreaterThan(num(snap.after.student?.mastery))
+    })
+
+    it('session_count is N before the void and N-1 after', () => {
+      const before = num(snap.before.student?.session_count)
+      expect(before).toBeGreaterThanOrEqual(2)
+      expect(num(snap.after.student?.session_count)).toBe(before - 1)
+    })
+
+    it('avg_score is unchanged by the void', () => {
+      expect(snap.after.student?.avg_score ?? null).toEqual(snap.before.student?.avg_score ?? null)
+    })
+  })
+
+  describe('AC2: get_admin_weak_topics', () => {
+    it('the S2 topic row from V only disappears or its avg_score / student_count drop', () => {
+      expect(snap.before.weak).toBeDefined()
+      const after = snap.after.weak
+      const dropped =
+        after === undefined ||
+        num(after.avg_score) < num(snap.before.weak?.avg_score) ||
+        num(after.student_count) < num(snap.before.weak?.student_count)
+      expect(dropped).toBe(true)
+    })
+  })
+
+  describe('AC3: get_admin_dashboard_kpis', () => {
+    it('sessionsThisPeriod is N before the void and N-1 after', () => {
+      expect(snap.before.sessions).toBeGreaterThanOrEqual(2)
+      expect(snap.after.sessions).toBe(snap.before.sessions - 1)
+    })
+  })
+})
