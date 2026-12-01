@@ -20,6 +20,9 @@ const EXEMPT = [
   'docs/schema.sql',
   'apps/web/e2e/a.spec.ts',
   '.coderabbit.yaml',
+  '.claude/limits.json',
+  '.claude/prose-paths.json',
+  '.claude/md-allowlist.json',
   '.claude/hooks/x.testkit.mjs',
   '.claude/hooks/x.mutations.json',
 ]
@@ -28,11 +31,15 @@ const BLOCKED = [
   'src/x.testkit.mjs',
   'src/x.mutations.json',
   'a/.coderabbit.yaml',
+  'x/.claude/limits.json',
+  'x/.claude/prose-paths.json',
+  'x/.claude/md-allowlist.json',
   'src/foo.test.d/prod.ts',
   '.claude/hooks/review-gate.js',
   '.claude/hooks-extra/x.testkit.mjs',
   '.claude/settings.json',
   '.claude/pipeline.json',
+  '.claude/hooks/gate-briefs.json',
   'lefthook.yml',
   'docs-x/a.ts',
   'apps/web/e2e-x/a.ts',
@@ -46,7 +53,7 @@ const BLOCKED = [
   '',
 ]
 
-// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-coderabbit-not-exempt, review-gate-exempt-files-unanchored, review-gate-e2e-always-blocks
+// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-coderabbit-not-exempt, review-gate-exempt-files-unanchored, review-gate-e2e-always-blocks, review-gate-baselines-not-exempt
 for (const p of EXEMPT)
   test(`isExemptWhileLocked: ${JSON.stringify(p)} is exempt`, () => {
     assert.equal(isExemptWhileLocked(p), true)

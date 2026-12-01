@@ -8,8 +8,9 @@
 // by default rather than by remembering to add it.
 //
 // EXEMPT: a `.md` in any directory, any basename carrying `.test.` (guard tests included),
-// `.claude/{rules,skills,commands,agents}/`, `docs/`, `apps/web/e2e/`, a `.coderabbit.yaml` at the
-// checkout root, and a `.testkit.mjs` or `.mutations.json` under the checkout's own `.claude/hooks/`.
+// `.claude/{rules,skills,commands,agents}/`, `docs/`, `apps/web/e2e/`, a `.coderabbit.yaml` and the baselines
+// `.claude/{limits,prose-paths,md-allowlist}.json` at the checkout root (ratchet files a pre-commit guard
+// makes a test or doc edit re-record), and a `.testkit.mjs` or `.mutations.json` under the checkout's own `.claude/hooks/`.
 // The two hooks suffixes are test-writer's artefacts BESIDE A GUARD: unscoped, a production file
 // renamed to either would pass. Neither contains `.test.`, so the basename check does not reach them.
 
@@ -21,7 +22,12 @@ const EXEMPT_DIRS = [
   'docs/',
   'apps/web/e2e/',
 ]
-const EXEMPT_FILES = ['.coderabbit.yaml']
+const EXEMPT_FILES = [
+  '.coderabbit.yaml',
+  '.claude/limits.json',
+  '.claude/prose-paths.json',
+  '.claude/md-allowlist.json',
+]
 const EXEMPT_SUFFIXES = ['.md']
 const HOOKS_DIR = '.claude/hooks/'
 const HOOKS_SUFFIXES = ['.testkit.mjs', '.mutations.json']
