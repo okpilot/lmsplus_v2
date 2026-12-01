@@ -637,7 +637,7 @@ reviews:
           `private.session_deadline(started_at, time_limit_seconds, extra_seconds)`; flag one that
           omits `extra_seconds` or the 30 s grace, or inlines `started_at + time_limit_seconds`.
           `quiz_sessions.end_reason` and `end_reason_text` have no `authenticated` UPDATE grant;
-          `end_internal_attempt` (mig `20261130000600`) and `end_finished_attempt_misconduct` (mig `20261130000900`, admin only, finished attempts) are the only writers. Flag any client/student
+          `end_internal_attempt` (mig `20261130000890`) and `end_finished_attempt_misconduct` (mig `20261130000900`, admin only, finished attempts) are the only writers. Flag any client/student
           write to them and any GRANT adding them.
           Sitting-staff write RPCs (`end_internal_attempt`, note and incident writers) call
           `private.sitting_staff_guard()` first; attempt-scoped writers (`end_internal_attempt`, note

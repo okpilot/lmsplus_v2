@@ -2682,7 +2682,7 @@ Returns the N weakest topics by average correct rate across all students in the 
 
 **Returns:** `TABLE(topic_id UUID, topic_name TEXT, subject_name TEXT, subject_short TEXT, avg_score NUMERIC, student_count BIGINT)`
 
-**Formula:** `avg_score = AVG(is_correct::int) * 100` — per-response accuracy across all `student_responses` rows for that topic, not mastery percentage.
+**Formula:** `avg_score = AVG(is_correct::int) * 100` — per-response accuracy across all `counted_student_responses` rows (voided sessions excluded) for that topic, not mastery percentage.
 
 **Clamping:** `p_limit` clamped to 1–100; default 10.
 
@@ -2752,7 +2752,7 @@ Returns aggregated question counts grouped by `(subject_id, topic_id, subtopic_i
 
 Returns up to `p_count` random question IDs from the active, org-scoped, subject/topic/subtopic + per-user-filter (UNION) pool. Called by `start_practice_quiz` (the student quiz builder's `startQuizSession` Server Action, `apps/web/app/app/quiz/actions/start.ts`) to seed `start_quiz_session` with a uniformly sampled question set, regardless of pool size.
 
-**Security:** `SECURITY INVOKER`. The underlying `questions` table has a single permissive SELECT policy (`tenant_isolation`), so RLS alone gives correct org + `deleted_at IS NULL` scoping. The shared internal helper `_filtered_question_pool` additionally self-scopes the per-user filter subqueries with `sr.student_id = (select auth.uid())` on `student_responses` (LOAD-BEARING per security.md §3 (Multiple Permissive SELECT Policies) — `student_responses` has TWO permissive SELECT policies, `students_read_responses` + `instructors_read_students`, so RLS alone would over-scope to the instructor policy). The `fsrs_cards` and `active_flagged_questions` student_id filters are defense-in-depth (single policy each). No correct-answer columns are exposed — the RPC returns only `id`.
+**Security:** `SECURITY INVOKER`. The underlying `questions` table has a single permissive SELECT policy (`tenant_isolation`), so RLS alone gives correct org + `deleted_at IS NULL` scoping. The shared internal helper `_filtered_question_pool` additionally self-scopes the per-user filter subqueries with `sr.student_id = (select auth.uid())` on `counted_student_responses` (LOAD-BEARING per security.md §3 (Multiple Permissive SELECT Policies) — `student_responses` has TWO permissive SELECT policies, `students_read_responses` + `instructors_read_students`, so RLS alone would over-scope to the instructor policy). The `fsrs_cards` and `active_flagged_questions` student_id filters are defense-in-depth (single policy each). No correct-answer columns are exposed — the RPC returns only `id`.
 
 **Parameters:**
 - `p_subject_id UUID` — required.

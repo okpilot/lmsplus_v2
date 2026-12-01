@@ -1,6 +1,6 @@
 -- list_exam_sitting_removed_entries: rows superseded by a later entry for the removed entry's pair (restored or re-added) are excluded; total_count counts the filtered rows. #1778
 -- list_exam_sitting_removed_entries: entries removed automatically because the student passed. Admin only; STABLE; any sitting status.
--- Newest first, <=200 rows; total_count counts all. student_name is '' when the audited user is not in the caller's org.
+-- Newest first, <=200 rows; total_count counts the filtered rows. student_name is '' when the audited user is not in the caller's org.
 -- no_notice: unsent and the student gets no notice (not in private.pending_notice_rows: not active in the org or no email).
 -- Tokens: sitting_not_found.
 CREATE OR REPLACE FUNCTION public.list_exam_sitting_removed_entries(p_sitting_id uuid)
