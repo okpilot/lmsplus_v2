@@ -785,13 +785,13 @@ CREATE VIEW public.counted_student_responses WITH (security_invoker = true) AS
                     WHERE v.id = sr.session_id AND v.voided_at IS NOT NULL);
 ```
 
-Mig `20261130000850` (#1778, 3.16f-1). Voided sessions excluded from progress via the view. `security_invoker`: RLS of `student_responses` (incl. `student_responses_select_active_caller`) and `quiz_sessions` applies to the caller; a non-invoker view over a student table is forbidden. Grants: `authenticated` SELECT only, `anon` none; never add DML (the view is auto-updatable). Reader rule: every progress reader reads the view; GDPR exports and per-session readers read the table. Limit: an RLS-bound staff caller reading other students' rows would not see a voided session that is also soft-deleted (`instructors_read_sessions` requires `deleted_at IS NULL`); no such reader exists. Columns frozen at creation: redefine the view after any `ADD COLUMN` on `student_responses`. Index: `CREATE INDEX idx_quiz_sessions_voided ON quiz_sessions(id) WHERE voided_at IS NOT NULL;`.
+Mig `20261130000850` (#1778, 3.16f-1). Voided sessions excluded from progress via the view. `security_invoker`: RLS of `student_responses` (incl. `student_responses_select_active_caller`) and `quiz_sessions` applies to the caller; a non-invoker view over a student table is forbidden. Grants: `authenticated` SELECT only, `anon` none; never add DML (the view is auto-updatable). Reader rule: progress readers read the view (moved so far: mastery, streak, last practiced, daily subjects, daily activity); GDPR exports and per-session readers read the table. Limit: an RLS-bound staff caller reading other students' rows would not see a voided session that is also soft-deleted (`instructors_read_sessions` requires `deleted_at IS NULL`); no such reader exists. Columns frozen at creation: redefine the view after any `ADD COLUMN` on `student_responses`. Index: `CREATE INDEX idx_quiz_sessions_voided ON quiz_sessions(id) WHERE voided_at IS NOT NULL;`.
 
 ### fsrs_cards
 
 RESTRICTIVE SELECT policy `fsrs_cards_select_active_caller` (`TO authenticated USING ((select private.is_active_user()))`, migration `20261025000100`, #1607): a deactivated caller reads no rows. ANDs with the table's permissive SELECT policies.
 
-Only `last_was_correct` / `updated_at` are written; the scheduling columns are unused; 3.16e recomputes `last_was_correct` on a void.
+Only `last_was_correct` / `updated_at` are written; the scheduling columns are unused.
 
 ```sql
 CREATE TABLE fsrs_cards (

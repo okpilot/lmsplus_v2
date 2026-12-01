@@ -180,7 +180,7 @@ CREATE OR REPLACE FUNCTION public.get_daily_activity(
   p_days INT DEFAULT 30
 )
 RETURNS TABLE (day DATE, total BIGINT, correct BIGINT, incorrect BIGINT)
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp
 AS $$
 BEGIN
   IF auth.uid() IS NULL THEN
