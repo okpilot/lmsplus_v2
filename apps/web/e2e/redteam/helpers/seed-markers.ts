@@ -195,3 +195,7 @@ export const E2E_REDTEAM_ATT_GROUP_PREFIX = 'RTATT-'
 export const E2E_REDTEAM_XS_MARKER = '[E2E_REDTEAM_XS]'
 // Notes + incidents writer scope spec (Vectors OT, OU, OV, #1778): prefix of note and incident text.
 export const E2E_REDTEAM_NOTE_MARKER = '[E2E_REDTEAM_NOTE]'
+// quiz_sessions.voided_at self-void spec (Vector PO, #1778): written into fixture quiz_sessions as `config.e2e_marker`.
+export const E2E_REDTEAM_PO_MARKER = '[E2E_REDTEAM_PO]'
+export const E2E_REDTEAM_PO_STUDENT_EMAIL = 'redteam-po-self-void-student@lmsplus.local'
+export const E2E_REDTEAM_PO_STUDENT_PASSWORD = 'redteam-po-self-void-student-2026!'

@@ -76,7 +76,7 @@ async function expectedCounts(
     .is('deleted_at', null)
   if (error) throw new Error(`questions: ${error.message}`)
   const answered = await idSet(
-    admin.from('student_responses').select('question_id').eq('student_id', opts.studentId),
+    admin.from('counted_student_responses').select('question_id').eq('student_id', opts.studentId),
     'responses',
   )
   const incorrect = await idSet(
