@@ -148,8 +148,24 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
         .is('deleted_at', null)
         .select('id')
       if (error) errors.push(`sessions: ${error.message}`)
-      else if ((data?.length ?? 0) > 0)
-        console.log(`[exam-end-attempt-readers] soft-deleted ${data?.length} sessions`)
+      else {
+        if ((data?.length ?? 0) > 0)
+          console.log(`[exam-end-attempt-readers] soft-deleted ${data?.length} sessions`)
+        if ((data?.length ?? 0) < sess.length) {
+          const done = new Set((data ?? []).map((r) => r.id as string))
+          const rest = await admin
+            .from('quiz_sessions')
+            .select('id')
+            .in(
+              'id',
+              sess.filter((id) => !done.has(id)),
+            )
+            .is('deleted_at', null)
+          if (rest.error) errors.push(`sessions recheck: ${rest.error.message}`)
+          else if ((rest.data?.length ?? 0) > 0)
+            errors.push(`sessions not soft-deleted: ${rest.data?.map((r) => r.id).join(',')}`)
+        }
+      }
     } catch (e) {
       errors.push(`sessions: ${e instanceof Error ? e.message : String(e)}`)
     }
@@ -234,7 +250,11 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
     expect(own.err).toBeNull()
     const entries = (own.data as { entries: Record<string, unknown>[] }[]).flatMap((r) => r.entries)
     const endedEntry = entries.find((e) => e.entry_id === ended.entryId)
-    expect(endedEntry).toMatchObject({ status: 'voided_attempt', end_reason: 'misconduct' })
+    expect(endedEntry).toMatchObject({
+      status: 'voided_attempt',
+      end_reason: 'misconduct',
+      attempt_number: 1,
+    })
     expect(endedEntry).not.toHaveProperty('end_reason_text')
     expect(entries.find((e) => e.entry_id === done.entryId)).toMatchObject({
       status: 'finished',
@@ -254,6 +274,8 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
     ).toMatchObject({
       status: 'voided_attempt',
       end_reason: 'misconduct',
+      total_questions: 0,
+      answered_count: 0,
       end_reason_text: `${MARKER} notes`,
     })
 
