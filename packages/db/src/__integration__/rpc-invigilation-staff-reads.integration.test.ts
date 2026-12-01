@@ -97,6 +97,7 @@ const ROSTER_KEYS = [
   'note_count',
   'end_reason',
   'end_reason_text',
+  'end_actor',
 ]
 
 type UidKey = 'a1' | 'i1' | 'i2' | 'deadi' | 'deada' | 's1' | 's2' | 's3' | 's4' | 'b1' | 'bi1'
