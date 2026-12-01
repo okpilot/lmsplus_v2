@@ -187,12 +187,14 @@ test.describe('Red Team: end_internal_attempt races the student finish (PI)', ()
     // CONTROL: unraced finish grades the attempt.
     const g = await attempt()
     expect((await finish(g.sessionId)).error).toBeNull()
-    expect(await sessionOf(admin, g.sessionId)).toMatchObject({
+    const graded = await sessionOf(admin, g.sessionId)
+    expect(graded).toMatchObject({
       voided_at: null,
       end_reason: null,
       passed: false,
     })
-    expect(Number((await sessionOf(admin, g.sessionId)).score_percentage)).toBe(0)
+    expect(graded.score_percentage).not.toBeNull()
+    expect(Number(graded.score_percentage)).toBe(0)
     expect(await terminalAudits(admin, g.sessionId)).toEqual(['internal_exam.completed'])
 
     // CONTROL: unraced end voids the attempt with its reason.
@@ -218,6 +220,7 @@ test.describe('Red Team: end_internal_attempt races the student finish (PI)', ()
       if (after.end_reason === null) {
         expect(x.error?.message, reason).toBe('attempt_not_running')
         expect(after).toMatchObject({ voided_at: null, end_reason_text: null, passed: false })
+        expect(after.score_percentage, reason).not.toBeNull()
         expect(Number(after.score_percentage)).toBe(0)
         expect(audits).toEqual(['internal_exam.completed'])
         expect(code.voided_at).toBeNull()
