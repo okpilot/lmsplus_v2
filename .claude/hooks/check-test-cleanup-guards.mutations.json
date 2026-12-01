@@ -51,6 +51,7 @@
         "B3: try that reads { error } and checks it is isolated",
         "a baseline row survives a change of line number",
         "a baselined B1 finding passes --all and --staged",
+        "staged mode reads the index, not the working copy",
         "staged mode skips the stale-row check",
         "the live tree passes --all with the committed baseline"
       ],

@@ -117,7 +117,7 @@
     },
     {
       "id": "review-gate-coderabbit-not-exempt",
-      "find": "const EXEMPT_FILES = [\n  '.coderabbit.yaml',\n  '.claude/limits.json',\n  '.claude/prose-paths.json',\n  '.claude/md-allowlist.json',\n]",
+      "find": "const EXEMPT_FILES = [\n  '.coderabbit.yaml',\n  '.claude/limits.json',\n  '.claude/prose-paths.json',\n  '.claude/md-allowlist.json',\n  '.claude/test-guard-baseline.json',\n]",
       "replace": "const EXEMPT_FILES = []",
       "expectRed": [
         "isExemptWhileLocked: \".coderabbit.yaml\" is exempt",
