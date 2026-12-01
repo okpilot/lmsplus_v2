@@ -36,6 +36,9 @@ const BLOCKED = [
   'lefthook.yml',
   'docs-x/a.ts',
   'apps/web/e2e-x/a.ts',
+  'vendor/apps/web/e2e/x.ts',
+  'vendor/.claude/rules/x.txt',
+  'vendor/docs/x.ts',
   '../docs/x.md',
   'docs/../apps/web/lib/foo.ts',
   '/docs/x.md',
@@ -49,7 +52,7 @@ for (const p of EXEMPT)
     assert.equal(isExemptWhileLocked(p), true)
   })
 
-// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-coderabbit-not-exempt, review-gate-exempt-files-unanchored
+// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-coderabbit-not-exempt, review-gate-exempt-files-unanchored, review-gate-exempt-dirs-nested
 for (const p of BLOCKED)
   test(`isExemptWhileLocked: ${JSON.stringify(p)} is not exempt`, () => {
     assert.equal(isExemptWhileLocked(p), false)

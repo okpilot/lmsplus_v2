@@ -7,9 +7,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runNode } from './hooks/spawn.testkit.mjs'
+import { runNode } from './spawn.testkit.mjs'
 
-const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'controls.test.mjs')
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'controls.test.mjs')
 
 const GUARD_PATH = '.claude/hooks/fake-guard.mjs'
 const SUITE_PATH = '.claude/hooks/fake-guard.test.mjs'

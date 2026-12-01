@@ -338,7 +338,17 @@ test('blocks an armed edit when the hook runs from an agent worktree copy', () =
   try {
     mkdirSync(path.join(dir, '.claude', 'hooks'))
     copyFileSync(HOOK, path.join(dir, '.claude', 'hooks', 'review-gate.js'))
-    gitIn(dir, 'add', '.claude/pipeline.json', '.claude/hooks/review-gate.js')
+    copyFileSync(
+      path.join(HOOKS_DIR, 'review-gate-exempt.js'),
+      path.join(dir, '.claude', 'hooks', 'review-gate-exempt.js'),
+    )
+    gitIn(
+      dir,
+      'add',
+      '.claude/pipeline.json',
+      '.claude/hooks/review-gate.js',
+      '.claude/hooks/review-gate-exempt.js',
+    )
     gitIn(dir, 'commit', '-q', '-m', 'hook')
     arm(dir)
     const wt = addWorktree(dir, 'agent-x', 'worktree-agent-x')
@@ -348,6 +358,7 @@ test('blocks an armed edit when the hook runs from an agent worktree copy', () =
     const input = payload(path.join(wt, 'src', 'a.ts'))
     const r = runNode('review-gate.js', [copy], { input, cwd: dir, timeout: TIMEOUT_MS, env })
     assert.equal(r.status, 2)
+    assert.match(r.stderr, /production edit after a review round/)
   } finally {
     cleanup(dir)
   }
@@ -580,37 +591,6 @@ test('blocks (exit 2, not 1) an armed edit when the sibling review-gate-exempt.j
     const r = runNode('review-gate.js', [copy], { input, cwd: dir, timeout: TIMEOUT_MS, env })
     assert.equal(r.status, 2)
     assert.match(r.stderr, /exempt-path module unreadable/)
-  } finally {
-    cleanup(dir)
-  }
-})
-
-test('worktree copy with the sibling module committed blocks a production edit for the review-round reason', () => {
-  const dir = makeRepo()
-  try {
-    mkdirSync(path.join(dir, '.claude', 'hooks'))
-    copyFileSync(HOOK, path.join(dir, '.claude', 'hooks', 'review-gate.js'))
-    copyFileSync(
-      path.join(HOOKS_DIR, 'review-gate-exempt.js'),
-      path.join(dir, '.claude', 'hooks', 'review-gate-exempt.js'),
-    )
-    gitIn(
-      dir,
-      'add',
-      '.claude/pipeline.json',
-      '.claude/hooks/review-gate.js',
-      '.claude/hooks/review-gate-exempt.js',
-    )
-    gitIn(dir, 'commit', '-q', '-m', 'hook')
-    arm(dir)
-    const wt = addWorktree(dir, 'agent-y', 'worktree-agent-y')
-    const env = { ...process.env }
-    delete env.REVIEW_GATE_ROOT
-    const copy = path.join(wt, '.claude', 'hooks', 'review-gate.js')
-    const input = payload(path.join(wt, 'src', 'a.ts'))
-    const r = runNode('review-gate.js', [copy], { input, cwd: dir, timeout: TIMEOUT_MS, env })
-    assert.equal(r.status, 2)
-    assert.match(r.stderr, /production edit after a review round/)
   } finally {
     cleanup(dir)
   }

@@ -33,15 +33,21 @@ const sh = (cmd, opts) => {
  * `optionalDependencies` — derived, never listed here: a bump adds members, and the names do NOT
  * follow `${process.platform}-${process.arch}` (lefthook spells Windows `windows`, node `win32`).
  */
-function realLefthook() {
-  const pkg = JSON.parse(
-    readFileSync(path.join(ROOT, 'node_modules', 'lefthook', 'package.json'), 'utf8'),
-  )
+function realLefthook(root = ROOT) {
+  let pkg
+  try {
+    pkg = JSON.parse(
+      readFileSync(path.join(root, 'node_modules', 'lefthook', 'package.json'), 'utf8'),
+    )
+  } catch (err) {
+    if (err.code === 'ENOENT') return null
+    throw err
+  }
   for (const name of Object.keys(pkg.optionalDependencies ?? {})) {
     const r = spawnSync(
       process.execPath,
       ['-e', `console.log(require.resolve(${JSON.stringify(`${name}/bin/lefthook`)}))`],
-      { cwd: path.join(ROOT, 'node_modules', 'lefthook'), encoding: 'utf8' },
+      { cwd: path.join(root, 'node_modules', 'lefthook'), encoding: 'utf8' },
     )
     if (r.status === 0) return r.stdout.trim()
   }
@@ -61,6 +67,15 @@ function lefthookOrSkip(t) {
   t.skip('no lefthook platform binary packaged for this host')
   return null
 }
+
+test('realLefthook returns null when node_modules/lefthook is absent', () => {
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'no-lefthook-')))
+  try {
+    assert.equal(realLefthook(dir), null)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 test('package.json defines a prepare script that installs lefthook', () => {
   assert.equal(typeof PREPARE, 'string')

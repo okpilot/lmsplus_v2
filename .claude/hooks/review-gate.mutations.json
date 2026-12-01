@@ -32,8 +32,7 @@
         "blocks an armed edit of .claude/x.testkit.mjs, outside any .claude/hooks directory",
         "blocks an armed edit of .claude/hooks-extra/x.testkit.mjs, outside any .claude/hooks directory",
         "blocks an armed .testkit.mjs edit outside .claude/hooks inside a worktree",
-        "blocks (exit 2, not 1) an armed edit when the sibling review-gate-exempt.js is missing",
-        "worktree copy with the sibling module committed blocks a production edit for the review-round reason"
+        "blocks (exit 2, not 1) an armed edit when the sibling review-gate-exempt.js is missing"
       ],
       "note": "Forces the block helper to exit 0 instead of 2 — the reason is printed but the edit is no longer blocked."
     },
@@ -99,10 +98,7 @@
       "id": "review-gate-root-from-dirname",
       "find": "process.env.REVIEW_GATE_ROOT || mainCheckoutRoot()",
       "replace": "process.env.REVIEW_GATE_ROOT || path.join(__dirname, '..', '..')",
-      "expectRed": [
-        "blocks an armed edit when the hook runs from an agent worktree copy",
-        "worktree copy with the sibling module committed blocks a production edit for the review-round reason"
-      ],
+      "expectRed": ["blocks an armed edit when the hook runs from an agent worktree copy"],
       "note": "The root comes from the hook's own location — a worktree copy of the hook looks for the lock in the worktree and finds none."
     },
     {
@@ -162,7 +158,6 @@
       "find": "    block('exempt-path module unreadable')",
       "replace": "    process.exit(0)",
       "expectRed": [
-        "blocks an armed edit when the hook runs from an agent worktree copy",
         "blocks (exit 2, not 1) an armed edit when the sibling review-gate-exempt.js is missing"
       ],
       "note": "The unreadable-module catch exits 0 instead of 2 — a missing sibling lets every edit through while a round is open."

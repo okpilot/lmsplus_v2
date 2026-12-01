@@ -14,6 +14,17 @@
       "note": "Matches an exempt directory name without its trailing separator — a sibling like docs-x/ or apps/web/e2e-x/ passes as if it were inside the exempt directory."
     },
     {
+      "id": "review-gate-exempt-dirs-nested",
+      "find": "relPath.startsWith(dir)",
+      "replace": "relPath.includes(dir)",
+      "expectRed": [
+        "isExemptWhileLocked: \"vendor/apps/web/e2e/x.ts\" is not exempt",
+        "isExemptWhileLocked: \"vendor/.claude/rules/x.txt\" is not exempt",
+        "isExemptWhileLocked: \"vendor/docs/x.ts\" is not exempt"
+      ],
+      "note": "Matches an exempt directory anywhere in the path — a nested vendor/docs/ or vendor/apps/web/e2e/ passes as if it were the repo-root directory."
+    },
+    {
       "id": "review-gate-test-substring-absolute",
       "find": "segments[segments.length - 1].includes('.test.')",
       "replace": "relPath.includes('.test.')",
