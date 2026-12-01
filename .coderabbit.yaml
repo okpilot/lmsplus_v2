@@ -610,8 +610,11 @@ reviews:
           metadata, or in an issue/preview RPC result. Admin-gated reads (e.g. `list_exam_sitting_roster`)
           may return it.
         - Sitting lock and redeem-gate order (docs/security.md §11b): flag a sitting writer that touches
-          `internal_exam_codes` without first locking its `exam_sittings` row FOR UPDATE
-          (`void_internal_exam_code` takes no sitting lock by design). `start_internal_exam_session`
+          `internal_exam_codes` without first locking its `exam_sittings` row (`private.sitting_lock()`
+          FOR UPDATE; FOR SHARE inline in `start_internal_exam_session` and via
+          `private.lock_open_sitting` in `end_internal_attempt` and the note and incident writers);
+          flag any other mode. `void_internal_exam_code`
+          takes no sitting lock by design. `start_internal_exam_session`
           locks `exam_sittings` FOR SHARE, then the `exam_sitting_entries` row FOR SHARE, then
           `internal_exam_codes` FOR UPDATE; flag any other order. Any writer that locks the sitting
           and an entry or code takes the sitting lock first.
@@ -631,6 +634,14 @@ reviews:
           `quiz_sessions.end_reason` and `end_reason_text` have no `authenticated` UPDATE grant;
           `end_internal_attempt` (mig `20261130000600`) is the only writer. Flag any client/student
           write to them and any GRANT adding them.
+          Sitting-staff write RPCs (`end_internal_attempt`, note and incident writers) call
+          `private.sitting_staff_guard()` first; attempt-scoped writers (`end_internal_attempt`, note
+          writers) resolve the attempt via `private.invigilated_attempt`, incident writers check the
+          sitting via `private.sitting_invigilator_check`; flag one that does not. In `end_internal_attempt`, past `private.session_deadline` a
+          `technical` end is refused for everyone and `misconduct` is accepted only for
+          `staff_role = 'admin'`; flag any relaxation. Flag a student-facing read (RPC or route) that
+          returns `end_reason_text`, except the student's own `quiz_sessions` row under RLS and the
+          student GDPR export; `list_my_internal_exam_history` returns the `end_reason` category only.
           `private.session_deadline` keeps EXECUTE revoked from PUBLIC, anon and authenticated; flag
           any GRANT of it.
           `list_invigilation_roster` and `private.sitting_live_counts` do not yet honour it: known
