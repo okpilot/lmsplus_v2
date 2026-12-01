@@ -20,7 +20,7 @@ const DONE: ReadonlySet<string> = new Set(['finished', 'voided_attempt', 'discar
 const count = (entries: Entries, pred: (s: string) => boolean) =>
   entries.filter((e) => pred(e.status)).length
 
-/** "2 finished · 1 attempt ended": zero parts are omitted. */
+/** "2 finished · 1 ended": zero parts are omitted. */
 function breakdown(parts: readonly (readonly [number, string])[]): string {
   return parts
     .filter(([n]) => n > 0)
@@ -45,7 +45,7 @@ function open(entries: Entries): RowStatus {
   if (done === entries.length) {
     const caption = breakdown([
       [count(entries, (s) => s === 'finished'), 'finished'],
-      [count(entries, (s) => s === 'voided_attempt'), 'attempt ended'],
+      [count(entries, (s) => s === 'voided_attempt'), 'ended'],
       [count(entries, (s) => s === 'discarded'), 'discarded'],
     ])
     return { label: 'Done', tone: 'success', caption }
@@ -69,7 +69,7 @@ function closed(entries: Entries): RowStatus {
     [ungraded, 'finished'],
     [running, 'running'],
     [of('absent'), 'absent'],
-    [voidedAttempt, 'attempt ended'],
+    [voidedAttempt, 'ended'],
     [discarded, 'discarded'],
   ])
   const withCaption = (s: RowStatus): RowStatus =>

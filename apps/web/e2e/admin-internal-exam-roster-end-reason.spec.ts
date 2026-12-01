@@ -50,10 +50,10 @@ test('admin roster shows an admin-ended attempt as Ended by administrator, not F
 
   await page.goto(`${BASE}/${sittingId}`)
   await expect(personRow(page, NAME)).toBeVisible()
-  await expect(personRow(page, NAME)).toContainText('1 attempt ended')
+  await expect(personRow(page, NAME)).toContainText('1 ended')
   await expect(personRow(page, NAME)).not.toContainText(/finished/i)
   await page.reload()
-  await expect(personRow(page, NAME)).toContainText('1 attempt ended')
+  await expect(personRow(page, NAME)).toContainText('1 ended')
   await expect(personRow(page, NAME)).not.toContainText(/finished/i)
   await page.getByRole('button', { name: `Show exams for ${NAME}` }).click()
   await expect(page.getByText('Ended by administrator')).toBeVisible()

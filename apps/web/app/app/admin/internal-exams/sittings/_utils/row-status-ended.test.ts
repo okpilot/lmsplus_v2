@@ -8,24 +8,24 @@ const rs = (sittingStatus: St, entries: unknown[]) =>
   rowStatus({ sittingStatus, deactivated: false, entries: entries as never })
 
 describe('rowStatus wording (AC 16)', () => {
-  it('captions an ended attempt "attempt ended" on an open sitting', () => {
+  it('captions an ended attempt "ended" on an open sitting', () => {
     expect(rs('open', [ex('finished'), ex('finished'), ex('voided_attempt')])).toMatchObject({
-      caption: '2 finished · 1 attempt ended',
+      caption: '2 finished · 1 ended',
     })
   })
 
-  it('shows label "Attempt ended" with caption "1 attempt ended" on a closed sitting', () => {
+  it('shows label "Attempt ended" with caption "1 ended" on a closed sitting', () => {
     expect(rs('closed', [ex('voided_attempt')])).toEqual({
       label: 'Attempt ended',
       tone: 'neutral',
-      caption: '1 attempt ended',
+      caption: '1 ended',
     })
   })
 
   it('keeps the absent part before the ended part', () => {
     expect(rs('closed', [ex('voided_attempt'), ex('absent')])).toMatchObject({
       label: 'Attempt ended',
-      caption: '1 absent · 1 attempt ended',
+      caption: '1 absent · 1 ended',
     })
   })
 

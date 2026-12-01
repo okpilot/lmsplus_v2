@@ -101,7 +101,7 @@ test.describe('end-reason labels', () => {
         await expect(attemptRow.getByText(label)).toBeVisible()
 
         await adminPage.goto(`/app/admin/internal-exams/sittings/${sittingId}`)
-        const personRow = adminPage.getByRole('row').filter({ hasText: '1 attempt ended' })
+        const personRow = adminPage.getByRole('row').filter({ hasText: /(^|\D)1 ended\b/ })
         await expect(personRow).toBeVisible()
         await personRow.getByRole('button', { name: /Show exams for/ }).click()
         await expect(adminPage.getByText(label)).toBeVisible()
