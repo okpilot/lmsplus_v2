@@ -7,7 +7,11 @@
       "id": "lefthook-install-assert-key-removed",
       "find": "assert_lefthook_installed: true\n",
       "replace": "",
-      "expectRed": ["lefthook.yml sets assert_lefthook_installed: true"],
+      "expectRed": [
+        "lefthook.yml sets assert_lefthook_installed: true",
+        "prepare run from a linked worktree installs a shim in the SHARED hooks dir that runs in both",
+        "a shim from `lefthook install` exits non-zero once lefthook is unresolvable"
+      ],
       "note": "The key is gone from lefthook.yml — a regenerated shim falls through to exit 0 when lefthook is unresolvable, so a commit lands ungated."
     }
   ]
