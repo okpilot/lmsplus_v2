@@ -38,8 +38,6 @@ fi
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 REMOTE_REF=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null) || REMOTE_REF=origin/master
 
-# Branch on the diff's exit code, not its emptiness: an empty diff is a no-op only when the diff succeeded.
-# A diff that cannot be computed means the push scope cannot be established — block before any LLM call.
 DIFF_RANGE="$REMOTE_REF...HEAD"
 UPSTREAM_RC=0
 DIFF_FULL=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ "$REMOTE_REF"...HEAD 2>/dev/null) || UPSTREAM_RC=$?
@@ -51,7 +49,6 @@ if [ "$UPSTREAM_RC" -ne 0 ]; then
   exit 1
 fi
 
-# The upstream diff SUCCEEDED: an empty result is a genuine no-op.
 if [ -z "$DIFF_FULL" ]; then
   echo "[security-auditor] No diff to audit. Skipping."
   exit 0

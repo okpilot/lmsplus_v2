@@ -76,12 +76,10 @@ function block(reason) {
 function onEdit(rawPath) {
   if (!fs.existsSync(LOCK)) process.exit(0)
 
-  // Fail closed on a non-string or empty path: path.resolve('') would allow the write, and a throw exits 1 (non-blocking).
   if (typeof rawPath !== 'string' || !rawPath) {
     block('write with no recognised path field, after a review round.')
   }
 
-  // Lazy: a missing sibling must block (exit 2), not fail at load time (exit 1, non-blocking).
   let isExemptWhileLocked
   try {
     ;({ isExemptWhileLocked } = require('./review-gate-exempt.js'))
@@ -126,6 +124,5 @@ process.stdin.on('end', () => {
     }
     process.exit(0)
   }
-  // Read both path keys; onEdit fails closed when neither is present.
   onEdit(parsed?.tool_input?.file_path || parsed?.tool_input?.notebook_path || '')
 })
