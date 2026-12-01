@@ -29,8 +29,8 @@ pre-commit:
     # path is exempt per `isExemptWhileLocked` (.claude/hooks/review-gate-exempt.js), the predicate
     # review-gate.js applies to an edit. CLAUDE.md step 7 requires plan-critic for a fixup after a
     # review round; a plan-critic dispatch clears the lock. Gated here and not only at PreToolUse
-    # because every write route — Bash, an MCP terminal tool, Monitor, the user's own editor —
-    # reaches `git commit`.
+    # because Bash, an MCP terminal tool, Monitor and the user's own editor all reach `git commit`.
+    # Skipped by `--no-verify`, `LEFTHOOK=0`/`LEFTHOOK_EXCLUDE`, `git cherry-pick`/`rebase`/`am`.
     # NO glob: the lock is a repository state, not a property of the staged paths. That does NOT
     # make the command unconditional — lefthook SKIPS a command when nothing is staged
     # (`(skip) no matching staged files`), so an empty-index `git commit --amend -m` or

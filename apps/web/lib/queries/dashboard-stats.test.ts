@@ -101,6 +101,14 @@ describe('getQuestionsToday', () => {
     expect(result).toBe(7)
   })
 
+  it('reads questions-today from counted_student_responses', async () => {
+    mockFrom.mockReturnValue(buildChain({ count: 1, data: null }))
+    const { createServerSupabaseClient } = await import('@repo/db/server')
+    const supabase = await createServerSupabaseClient()
+    await getQuestionsToday(supabase, 'user-1')
+    expect(mockFrom).toHaveBeenCalledWith('counted_student_responses')
+  })
+
   it('returns 0 when count is null', async () => {
     mockFrom.mockReturnValue(buildChain({ count: null, data: null }))
     const { createServerSupabaseClient } = await import('@repo/db/server')

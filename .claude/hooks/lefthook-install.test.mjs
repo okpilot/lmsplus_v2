@@ -56,7 +56,7 @@ function realLefthook(root = ROOT) {
 
 /**
  * The binary, or a skip on a host that packages none. NEVER skips under CI: a bump that renames
- * the platform packages would otherwise leave both prepare tests skipped and the fail-closed shim
+ * the platform packages would otherwise leave the shim tests skipped and the fail-closed shim
  * UNGRADED while CI stays green — the green-suite-that-checked-nothing this file exists to prevent.
  */
 function lefthookOrSkip(t) {
@@ -96,42 +96,7 @@ test('prepare exits 0 outside a git repository', () => {
   }
 })
 
-test('a shim installed by prepare exits non-zero once lefthook is unresolvable', (t) => {
-  assert.equal(typeof PREPARE, 'string')
-  const real = lefthookOrSkip(t)
-  if (!real) return
-  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'prepare-shim-')))
-  const bin = path.join(dir, 'bin')
-  const repo = path.join(dir, 'repo')
-  try {
-    mkdirSync(bin)
-    mkdirSync(repo)
-    copyFileSync(real, path.join(bin, 'lefthook'))
-    chmodSync(path.join(bin, 'lefthook'), 0o755)
-    sh('git init -q', { cwd: repo })
-    writeFileSync(
-      path.join(repo, 'lefthook.yml'),
-      'pre-commit:\n  commands:\n    x:\n      run: "echo ran >> sentinel"\n',
-    )
-    const inst = sh(PREPARE, { cwd: repo, env: { PATH: `${bin}:${BARE_PATH}` } })
-    assert.equal(inst.status, 0)
-    writeFileSync(path.join(repo, 'a.txt'), 'a')
-    sh('git add a.txt', { cwd: repo })
-    const sentinel = path.join(repo, 'sentinel')
-    const ok = sh('.git/hooks/pre-commit', { cwd: repo, env: { PATH: `${bin}:${BARE_PATH}` } })
-    assert.equal(ok.status, 0, ok.stderr)
-    const ran = readFileSync(sentinel, 'utf8')
-    assert.match(ran, /ran/)
-    rmSync(bin, { recursive: true, force: true })
-    const r = sh('.git/hooks/pre-commit', { cwd: repo, env: { PATH: BARE_PATH } })
-    assert.notEqual(r.status, 0)
-    assert.equal(readFileSync(sentinel, 'utf8'), ran)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
-
-test('prepare run from a linked worktree patches the shim in the SHARED hooks dir', (t) => {
+test('prepare run from a linked worktree installs a shim in the SHARED hooks dir that runs in both', (t) => {
   assert.equal(typeof PREPARE, 'string')
   const real = lefthookOrSkip(t)
   if (!real) return
@@ -169,24 +134,13 @@ test('prepare run from a linked worktree patches the shim in the SHARED hooks di
     }
     assert.match(readFileSync(path.join(repo, 'sentinel'), 'utf8'), /ran/)
     assert.match(readFileSync(sentinel, 'utf8'), /ran/)
-    const before = [
-      readFileSync(path.join(repo, 'sentinel'), 'utf8'),
-      readFileSync(sentinel, 'utf8'),
-    ]
-    rmSync(bin, { recursive: true, force: true })
-    const shim = path.join(repo, '.git', 'hooks', 'pre-commit')
-    assert.match(readFileSync(shim, 'utf8'), /lefthook not found - run: pnpm install/)
-    for (const cwd of [repo, wt]) {
-      const r = sh(shim, { cwd, env: { PATH: BARE_PATH } })
-      assert.notEqual(r.status, 0)
-    }
-    assert.deepEqual(
-      [readFileSync(path.join(repo, 'sentinel'), 'utf8'), readFileSync(sentinel, 'utf8')],
-      before,
-    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('prepare script contains no sed patch', () => {
+  assert.doesNotMatch(PREPARE, /sed |find lefthook in PATH/)
 })
 
 // GROUP: lefthook-install-assert-key-removed
@@ -195,7 +149,7 @@ test('lefthook.yml sets assert_lefthook_installed: true', () => {
   assert.match(cfg, /^assert_lefthook_installed: true$/m)
 })
 
-test('a shim from `lefthook install` alone (no prepare patch) exits non-zero once lefthook is unresolvable', (t) => {
+test('a shim from `lefthook install` exits non-zero once lefthook is unresolvable', (t) => {
   const real = lefthookOrSkip(t)
   if (!real) return
   const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'assert-installed-')))

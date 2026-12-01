@@ -33,9 +33,9 @@ async function fetchResponses(
   supabase: SupabaseClient,
   userId: string,
   questionId: string,
-): Promise<{ is_correct: boolean; created_at: string }[]> {
+): Promise<{ is_correct: boolean | null; created_at: string | null }[]> {
   const { data, error } = await supabase
-    .from('student_responses')
+    .from('counted_student_responses')
     .select('is_correct, created_at')
     .eq('student_id', userId)
     .eq('question_id', questionId)

@@ -50,6 +50,12 @@ describe('getQuestionStats', () => {
     expect(mockCreateClient).toHaveBeenCalledTimes(1)
   })
 
+  it('reads per-question stats from counted_student_responses', async () => {
+    mockFrom.mockReturnValue(buildChain({ data: [], error: null }))
+    await getQuestionStats('q-1')
+    expect(mockFrom).toHaveBeenCalledWith('counted_student_responses')
+  })
+
   it('throws when not authenticated', async () => {
     mockVerifySessionUser.mockResolvedValue(null)
     await expect(getQuestionStats('q-1')).rejects.toThrow('Not authenticated')

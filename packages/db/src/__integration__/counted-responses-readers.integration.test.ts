@@ -5,16 +5,13 @@ import { psql } from './psql'
  * Keeps progress readers on public.counted_student_responses (#1778, 3.16f).
  * PENDING = readers still reading the table directly (f-2 / f-3 move them).
  */
-const PENDING = [
+const PENDING = ['get_admin_dashboard_students', 'get_admin_weak_topics']
+const COUNTED = [
   '_filtered_question_pool',
   'get_admin_dashboard_kpis',
-  'get_admin_dashboard_students',
-  'get_admin_weak_topics',
-  'get_discovery_counts',
-]
-const COUNTED = [
   'get_daily_activity',
   'get_daily_subjects',
+  'get_discovery_counts',
   'get_student_last_practiced',
   'get_student_mastery_stats',
   'get_student_streak',
@@ -65,7 +62,7 @@ describe('counted_student_responses readers', () => {
     )
   })
 
-  it('AC9: functions reading counted_student_responses are exactly readers 1-5', () => {
+  it('AC9: functions reading counted_student_responses are exactly readers 1-8', () => {
     expect(procNames(`~ 'counted_student_responses'`)).toEqual([...COUNTED].sort())
   })
 
