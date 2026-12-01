@@ -11,7 +11,7 @@
  * saved question from finish_quiz_session and get_report_correct_options.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; sessions carry MARKER in config.e2e_marker;
- * afterEach soft-deletes the tracked sessions, then cleanupSittingFixtures (per-step accumulator).
+ * afterEach soft-deletes the tracked sessions, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

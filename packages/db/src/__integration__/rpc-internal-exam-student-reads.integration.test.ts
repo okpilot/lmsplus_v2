@@ -213,7 +213,7 @@ describe('RPC: internal-exam student reads — DISTINCT answered_count + active-
     await seedCode()
   })
 
-  // Per-step error accumulator (code-style.md §7): three distinct cleanup steps, so a bare
+  // Three distinct cleanup steps, so a bare
   // sequential await would let a failure in step 1 skip steps 2-3 and leak this file's
   // uniquely-suffixed easa_subjects/easa_topics rows into every later run. Shape copied from
   // rpc-single-active-cross-mode.integration.test.ts:236-276.

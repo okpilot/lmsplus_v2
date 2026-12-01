@@ -65,8 +65,8 @@ run: Playwright never reuses one, it starts its own after `playwright.config.ts`
 
 Every attempt — proven exploit or defence held — produces:
 1. A spec in `apps/web/e2e/redteam/`, hermetic per `code-style.md` §7 E2E Spec Hermiticity
-   (marker constant, `afterEach` cleanup, soft-delete not hard-delete, per-step error
-   accumulator on 2+ cleanup steps), non-vacuous per §7 Isolation/Negative Assertions.
+   (marker constant, `afterEach` cleanup, soft-delete not hard-delete),
+   non-vacuous per §7 Isolation/Negative Assertions.
 2. One matrix row, no sentences in any cell:
    `| <ID> | <entry identifier> | <HIGH/MEDIUM/LOW> | <spec file> | <FIXED|GAP|MISSED|BLOCKED> | <empty or #N> | <technique code> |`
    A proven exploit's row goes in the report's MATRIX ROWS only, not the file — the orchestrator

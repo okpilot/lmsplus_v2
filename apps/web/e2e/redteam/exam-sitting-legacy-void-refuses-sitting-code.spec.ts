@@ -9,7 +9,7 @@
  * throwaway student.
  *
  * Hermetic: throwaway students; sittings carry EXAM_SITTING_E2E_PREFIX; afterAll
- * soft-deletes the created codes, then cleanupSittingFixtures (per-step accumulator).
+ * soft-deletes the created codes, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

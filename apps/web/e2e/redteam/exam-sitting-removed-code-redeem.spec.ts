@@ -11,7 +11,7 @@
  * CONTROL: before removal each code is listed with its sitting; the untouched student redeems its code.
  *
  * Hermetic: throwaway students; sittings carry EXAM_SITTING_E2E_PREFIX; afterEach soft-deletes the
- * created sessions and codes, then cleanupSittingFixtures (per-step accumulator).
+ * created sessions and codes, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

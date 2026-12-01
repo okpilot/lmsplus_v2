@@ -236,8 +236,7 @@ test.describe('Red Team: soft-deleted admin cannot call admin answer-key RPCs (V
   test.afterAll(async () => {
     // Delete the auth user only: public.users.id REFERENCES auth.users(id)
     // ON DELETE CASCADE (mig 001), so removing the auth user also removes the
-    // public.users row. Single step → no error-accumulator needed (code-style.md
-    // §7 exempts single-step cleanups).
+    // public.users row.
     if (softDelAdminId) {
       const { error: deleteAuthErr } = await admin.auth.admin.deleteUser(softDelAdminId)
       if (deleteAuthErr) throw new Error(`afterAll: delete auth user: ${deleteAuthErr.message}`)

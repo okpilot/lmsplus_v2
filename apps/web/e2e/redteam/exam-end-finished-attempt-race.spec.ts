@@ -9,7 +9,7 @@
  * CONTROL: the same token, after the admin row is revived, voids the same attempt.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; end text carries MARKER. afterEach soft-deletes
- * sessions, then cleanupSittingFixtures; the PR admin is left soft-deleted (per-step accumulator).
+ * sessions, then cleanupSittingFixtures; the PR admin is left soft-deleted.
  */
 
 import { expect, test } from '@playwright/test'

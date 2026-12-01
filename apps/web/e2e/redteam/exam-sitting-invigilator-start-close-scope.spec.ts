@@ -15,7 +15,7 @@
  * restored, E starts and closes it.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; afterEach restores E's org and soft-deletes the
- * tracked sittings (cleanupSittingFixtures, per-step accumulator).
+ * tracked sittings (cleanupSittingFixtures).
  */
 
 import { expect, test } from '@playwright/test'

@@ -18,7 +18,7 @@
  * student reads their own admitted_at, NULL before and set after the invigilator admits.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; afterEach restores E's org and soft-deletes the
- * tracked fixtures (cleanupSittingFixtures, per-step accumulator).
+ * tracked fixtures (cleanupSittingFixtures).
  */
 
 import { expect, test } from '@playwright/test'

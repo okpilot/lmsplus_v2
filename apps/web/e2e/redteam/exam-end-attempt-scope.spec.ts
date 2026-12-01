@@ -14,8 +14,7 @@
  * attempt_ended audit row; the code is voided iff the winner chose technical.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; end text carries MARKER. afterEach restores D
- * (deleted_at null, role instructor), soft-deletes sessions, then cleanupSittingFixtures
- * (per-step accumulator).
+ * (deleted_at null, role instructor), soft-deletes sessions, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

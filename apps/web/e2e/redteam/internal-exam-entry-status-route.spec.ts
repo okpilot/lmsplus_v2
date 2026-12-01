@@ -15,7 +15,7 @@
  *
  * Hermetic: marker-named students; sittings carry EXAM_SITTING_E2E_PREFIX; afterEach restores the
  * OK student's deleted_at and soft-deletes codes, entries, candidates, sittings
- * (cleanupSittingFixtures, per-step accumulator).
+ * (cleanupSittingFixtures).
  */
 
 import { type APIResponse, type Browser, type BrowserContext, expect, test } from '@playwright/test'

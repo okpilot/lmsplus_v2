@@ -18,7 +18,7 @@
  * `v_cand` candidate array in `private.add_sitting_entries_core` (-> `not_candidate`).
  *
  * Hermetic: throwaway egmont student; the sitting carries EXAM_SITTING_E2E_PREFIX; afterAll runs
- * cleanupSittingFixtures (entries, candidates, sitting), per-step accumulator inside the helper.
+ * cleanupSittingFixtures (entries, candidates, sitting).
  */
 
 import { expect, test } from '@playwright/test'

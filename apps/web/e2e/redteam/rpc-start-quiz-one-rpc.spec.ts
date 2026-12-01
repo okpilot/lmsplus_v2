@@ -18,7 +18,7 @@
  *
  * Hermetic (code-style.md §7): questions are setupEoFixtures rows (E2E_REDTEAM_EO_MARKER),
  * soft-deleted in afterAll; open sessions and the victim's fixture flags are soft-deleted in
- * afterEach through a per-step error accumulator.
+ * afterEach.
  */
 
 import { expect, test } from '@playwright/test'

@@ -8,7 +8,7 @@
  * CONTROL: `remote-v1` then starts a session that stores the version.
  *
  * Hermetic: throwaway student; sitting carries EXAM_SITTING_E2E_PREFIX; afterEach soft-deletes the
- * student's internal_exam sessions, then cleanupSittingFixtures (per-step accumulator).
+ * student's internal_exam sessions, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

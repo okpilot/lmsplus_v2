@@ -328,9 +328,9 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
   afterAll(async () => {
     const errors: string[] = []
     if (w) {
-      const notes = await admin.from(NOTE_T).delete().eq('organization_id', w.orgA)
+      const notes = await admin.from(NOTE_T).delete().eq('organization_id', w.orgA).select('id')
       if (notes.error) errors.push(notes.error.message)
-      const incidents = await admin.from(INC_T).delete().eq('organization_id', w.orgA)
+      const incidents = await admin.from(INC_T).delete().eq('organization_id', w.orgA).select('id')
       if (incidents.error) errors.push(incidents.error.message)
     }
     await w?.teardown()

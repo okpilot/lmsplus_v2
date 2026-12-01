@@ -7,7 +7,7 @@
  * CONTROL: the same filter shapes on the granted `name` column return the student's group.
  *
  * Hermetic: the group carries E2E_REDTEAM_SG_MARKER in `name`; afterAll soft-deletes the membership
- * then the group (per-step accumulator).
+ * then the group.
  */
 
 import { expect, test } from '@playwright/test'

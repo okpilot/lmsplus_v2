@@ -10,7 +10,7 @@
  * on CI the control asserts the post-guard failed send instead of delivery.
  *
  * Hermetic: throwaway students; sittings carry EXAM_SITTING_E2E_PREFIX; afterAll soft-deletes the
- * created codes, then cleanupSittingFixtures (per-step accumulator).
+ * created codes, then cleanupSittingFixtures.
  */
 
 import { type Browser, type BrowserContext, expect, test } from '@playwright/test'

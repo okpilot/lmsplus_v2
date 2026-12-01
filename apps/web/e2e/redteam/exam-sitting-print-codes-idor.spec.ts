@@ -9,7 +9,7 @@
  * CONTROL: the egmont admin receives the plaintext code on the same path.
  *
  * Hermetic: throwaway student and soft-deleted admin; sitting carries the E2E seed marker;
- * afterAll soft-deletes the issued codes, then cleanupSittingFixtures (per-step accumulator).
+ * afterAll soft-deletes the issued codes, then cleanupSittingFixtures.
  */
 
 import { type Browser, type BrowserContext, expect, test } from '@playwright/test'

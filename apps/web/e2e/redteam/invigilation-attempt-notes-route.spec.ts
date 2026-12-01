@@ -13,7 +13,7 @@
  * org admin get 200 with exactly the note's public keys.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; note text carries MARKER. afterEach
- * soft-deletes notes, session, then cleanupSittingFixtures (per-step accumulator).
+ * soft-deletes notes, session, then cleanupSittingFixtures.
  */
 
 import { type APIResponse, type Browser, type BrowserContext, expect, test } from '@playwright/test'

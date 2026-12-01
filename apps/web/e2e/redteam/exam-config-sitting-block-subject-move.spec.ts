@@ -8,7 +8,7 @@
  * entry is soft-deleted.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; subjects carry E2E_REDTEAM_SIT_SUBJECT_PREFIX;
- * afterEach soft-deletes the tracked entries, sittings, configs, subjects (accumulator in cleanupSittingFixtures).
+ * afterEach soft-deletes the tracked entries, sittings, configs, subjects.
  */
 
 import { expect, test } from '@playwright/test'

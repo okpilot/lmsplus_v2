@@ -10,8 +10,8 @@
  * MJ: a student, an instructor and a soft-deleted admin holding a live JWT call every public sitting
  * RPC. Expected: `not_admin`. CONTROL: the egmont admin's summary call succeeds.
  *
- * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; afterAll soft-deletes the tracked ones (cleanupSittingFixtures,
- * per-step accumulator). The throwaway soft-deleted admin stays soft-deleted.
+ * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; afterAll soft-deletes the tracked ones (cleanupSittingFixtures).
+ * The throwaway soft-deleted admin stays soft-deleted.
  */
 
 import { expect, test } from '@playwright/test'

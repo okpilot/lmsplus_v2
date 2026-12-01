@@ -144,7 +144,7 @@ describe('single-active-session guard across modes', () => {
 
   // The partial unique index allows only one active session per student, so each
   // test must leave a clean slate. Soft-delete every active session the student
-  // holds (single cleanup step — no §7 per-step accumulator needed).
+  // holds.
   afterEach(async () => {
     const { data, error } = await admin
       .from('quiz_sessions')

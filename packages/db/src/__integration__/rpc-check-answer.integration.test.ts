@@ -172,6 +172,7 @@ describe('RPC: check_quiz_answer', () => {
           .from('quiz_sessions')
           .update({ ended_at: new Date().toISOString(), deleted_at: new Date().toISOString() })
           .eq('id', sessionId as string)
+          .select('id')
         if (endErr) {
           console.error('[quick_quiz cleanup] session left active:', endErr.message)
         }
@@ -333,6 +334,7 @@ describe('RPC: check_quiz_answer', () => {
             deleted_at: new Date().toISOString(),
           })
           .eq('id', sessionId as string)
+          .select('id')
         if (endErr) {
           console.error('[deleted-student session cleanup] left active:', endErr.message)
         }

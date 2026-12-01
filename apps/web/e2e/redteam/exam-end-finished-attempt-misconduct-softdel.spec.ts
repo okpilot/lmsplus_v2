@@ -6,7 +6,7 @@
  * throwaway admin token voids a finished attempt before its soft-delete.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; end text carries MARKER. afterEach soft-deletes
- * sessions, then cleanupSittingFixtures (per-step accumulator). The throwaway admin is revived in
+ * sessions, then cleanupSittingFixtures. The throwaway admin is revived in
  * beforeAll and left soft-deleted by afterAll.
  */
 

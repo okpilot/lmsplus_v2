@@ -15,7 +15,7 @@
  * CONTROL: the RPC-written rows exist (service role read).
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; note/incident text carries MARKER. afterEach
- * soft-deletes notes, incidents, session, then cleanupSittingFixtures (per-step accumulator).
+ * soft-deletes notes, incidents, session, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

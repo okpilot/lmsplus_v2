@@ -12,7 +12,7 @@
  * CONTROL: a legacy code (no sitting entry) auto-completes the same overdue attempt.
  *
  * Hermetic: throwaway students; sittings carry EXAM_SITTING_E2E_PREFIX; afterEach soft-deletes the
- * created sessions and codes, then cleanupSittingFixtures (per-step accumulator).
+ * created sessions and codes, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

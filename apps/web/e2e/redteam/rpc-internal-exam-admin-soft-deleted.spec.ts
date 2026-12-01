@@ -131,8 +131,7 @@ test.describe('Red Team: soft-deleted admin cannot call internal-exam admin RPCs
   test.afterAll(async () => {
     // Delete the auth user only: public.users.id REFERENCES auth.users(id)
     // ON DELETE CASCADE (mig 001), so removing the auth user also removes the
-    // public.users row. Single step → no error-accumulator needed (code-style.md
-    // §7 exempts single-step cleanups). Deleting auth-FIRST (rather than the
+    // public.users row. Deleting auth-FIRST (rather than the
     // public.users row first) avoids orphaning the auth user if the row delete
     // were ever blocked by a future FK child (e.g. an audit_events row written by
     // a future RPC change that logs rejected admin calls).

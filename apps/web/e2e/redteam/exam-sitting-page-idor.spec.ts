@@ -9,7 +9,7 @@
  * CONTROL: the egmont admin receives both candidate emails on the same paths.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; afterEach soft-deletes the tracked unclosed
- * sittings (cleanupSittingFixtures, per-step accumulator).
+ * sittings (cleanupSittingFixtures).
  */
 
 import { type Browser, type BrowserContext, expect, test } from '@playwright/test'

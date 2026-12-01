@@ -89,7 +89,6 @@ describe('getExamEnabledSubjects (app-layer integration)', () => {
   })
 
   afterAll(async () => {
-    // 2 steps — per-step error accumulator (code-style §7).
     const errors: string[] = []
 
     // Step 1: clean up the org's test data (users, org, and the exam_configs rows

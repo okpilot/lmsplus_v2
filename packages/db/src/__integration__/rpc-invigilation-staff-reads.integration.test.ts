@@ -213,6 +213,7 @@ describe('RPC: invigilation staff reads', () => {
           .from('users')
           .update({ full_name: `${t} ${suffix}` })
           .eq('id', uid[t])
+          .select('id')
         if (error) throw new Error(`reset full_name: ${error.message}`)
       } catch (e) {
         errors.push(e instanceof Error ? e.message : String(e))

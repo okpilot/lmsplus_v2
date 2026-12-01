@@ -12,7 +12,7 @@
  * CONTROL: the live student and the deactivated student are each counted.
  *
  * Hermetic: groups carry E2E_REDTEAM_SG_MARKER in `name`; afterAll soft-deletes memberships then
- * groups (per-step accumulator). Throwaway users stay soft-deleted.
+ * groups. Throwaway users stay soft-deleted.
  */
 
 import { expect, test } from '@playwright/test'

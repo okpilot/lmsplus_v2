@@ -10,7 +10,7 @@
  * attempts_running 1 with the code consumed.
  *
  * Hermetic: throwaway students; sittings carry EXAM_SITTING_E2E_PREFIX; afterEach soft-deletes the
- * created sessions and codes, then cleanupSittingFixtures (per-step accumulator).
+ * created sessions and codes, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

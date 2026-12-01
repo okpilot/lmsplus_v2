@@ -161,8 +161,7 @@ describe('RPC: get_report_answer_keys — non-MC report keys + guards', () => {
   })
 
   afterAll(async () => {
-    // Per-step error accumulator (code-style.md §7): each step isolated, errors collected,
-    // surfaced together at the end so one failure can't skip the next. Sentinel presence
+    // Sentinel presence
     // guards (`if (orgId)` / `if (refs)`) keep a mid-beforeAll failure from running a step
     // against unassigned state and throwing a second, masking error.
     const errors: string[] = []

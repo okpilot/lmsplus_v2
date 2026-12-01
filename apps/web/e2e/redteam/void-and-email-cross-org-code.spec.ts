@@ -30,8 +30,7 @@
  * delivery: a send without RESEND_API_KEY succeeds outside production and fails in production (apps/web/lib/email/resend.ts).
  *
  * Hermetic: every code this spec creates carries NH_CODE_PREFIX in `code`; afterAll soft-deletes
- * them (never a hard DELETE — `internal_exam_codes` is soft-delete, docs/database.md §3) through a
- * per-step error accumulator. The cross-org org, admin and student are the shared red-team
+ * them (never a hard DELETE — `internal_exam_codes` is soft-delete, docs/database.md §3) The cross-org org, admin and student are the shared red-team
  * fixtures (`createCrossOrgUser` / `seedCrossOrgAdmin`), not created here.
  */
 

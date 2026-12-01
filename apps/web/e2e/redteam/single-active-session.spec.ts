@@ -34,8 +34,7 @@
  * global unique index forbids two), and a beforeEach + afterEach soft-delete EVERY
  * active session the victim holds — covering both spec-created rows and any leaked
  * by a prior spec, so a "no active session" positive control can never fail
- * spuriously. quiz_sessions is soft-delete-only (docs/database.md matrix). Single
- * cleanup step → no §7 per-step accumulator needed. egmont scaffolding
+ * spuriously. quiz_sessions is soft-delete-only (docs/database.md matrix). egmont scaffolding
  * (subject/topic/questions/exam_config) is create-or-reuse idempotent infrastructure,
  * not torn down.
  */
@@ -76,7 +75,7 @@ test.describe('Red Team: single-active-session invariant (Vectors EP/EQ/ER/ET)',
 
   // Soft-delete every active session the victim currently holds. Used by
   // beforeEach (clean slate before each test) AND afterEach (no leak into the
-  // next spec). Single step — no §7 accumulator needed.
+  // next spec).
   const clearActiveSessions = async (): Promise<void> => {
     const { data, error } = await admin
       .from('quiz_sessions')

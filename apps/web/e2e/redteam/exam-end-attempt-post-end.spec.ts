@@ -12,7 +12,7 @@
  * session; another student reads 0 rows of the session. CONTROL: owner reads own end_reason_text.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; end text carries MARKER. afterEach soft-deletes
- * sessions, then cleanupSittingFixtures (per-step accumulator).
+ * sessions, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

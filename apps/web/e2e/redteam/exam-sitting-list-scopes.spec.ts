@@ -7,8 +7,7 @@
  * CONTROL: the egmont admin sees its scheduled, open, closed and cancelled sittings each in exactly
  * one scope; the cross-org admin sees its own sitting of each status in that status's scope.
  *
- * Hermetic: afterAll soft-deletes the tracked unclosed sittings (cleanupSittingFixtures, per-step
- * accumulator).
+ * Hermetic: afterAll soft-deletes the tracked unclosed sittings (cleanupSittingFixtures).
  */
 
 import { expect, test } from '@playwright/test'
