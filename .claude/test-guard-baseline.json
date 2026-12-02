@@ -140,7 +140,6 @@
   "B1:packages/db/src/__integration__/rpc-soft-delete-syllabus-item.integration.test.ts@306fbb680ce665b8#2": ".update({ deleted_at: now })",
   "B1:packages/db/src/__integration__/rpc-start-discovery.integration.test.ts@3d118fb7980b84f5#0": ".delete()",
   "B1:packages/db/src/__integration__/rpc-start-enrolment-guard.integration.test.ts@c982b57ea874e71c#0": ".update({ deleted_at: new Date().toISOString() })",
-  "B1:packages/db/src/__integration__/rpc-start-enrolment-guard.integration.test.ts@01abcdd014c42a20#0": "await admin.from('internal_exam_codes').delete().in('id', codeIds)",
   "B1:packages/db/src/__integration__/rpc-start-internal-exam-session-guard-order.integration.test.ts@145eefdf83e92597#0": "const { error } = await admin.from('internal_exam_codes').delete().in('id', codeIds)",
   "B1:packages/db/src/__integration__/rpc-start-practice-quiz.integration.test.ts@3d118fb7980b84f5#0": ".delete()",
   "B1:packages/db/src/__integration__/rpc-vfr-rt-questions.integration.test.ts@2afcb0a09bcf0f21#0": ".update({ deleted_at: null })",

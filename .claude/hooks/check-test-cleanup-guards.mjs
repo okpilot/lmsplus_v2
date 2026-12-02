@@ -29,7 +29,7 @@
 //         node .claude/hooks/check-test-cleanup-guards.mjs --all                  (CI; tracked files)
 //         node .claude/hooks/check-test-cleanup-guards.mjs --update-baseline      (human only)
 // Exit:   0 clean | 1 finding or stale baseline row | 2 could not run
-// Known limits: B2 ignores (x as unknown) as T, <T>x and res.data of a stored rpc result (a floor); B1 occurrence-index drift; B1 key churns on file rename or reformat; B1 baseline keys a hit by the trimmed line of its `.delete`/`.update` token + index, so a same-file fix plus a new violation can swap places; helperHits flags an awaited cleanup helper after a throwing statement, but a helper body in a cleanup/teardown-named file is not step-checked; CodeRabbit reviews them.
+// Known limits: B2 ignores (x as unknown) as T, <T>x and res.data of a stored rpc result (a floor); B1 occurrence-index drift; B1 key churns on file rename or reformat; B1 baseline keys a hit by the trimmed line of its `.delete`/`.update` token + index, so a same-file fix plus a new violation can swap places; helperHits flags an awaited cleanup helper after a throwing statement, but a helper body in a cleanup/teardown-named file is not step-checked; the helper check covers hooks only and counts only an awaited `cleanupReferenceData` as a throwing statement; B2 guard search is function-wide by name (a same-named binding in a sibling block can satisfy it); B2 accepts `data === null` / `data == null` only with the literal on the right; CodeRabbit reviews them.
 // Baseline `.claude/test-guard-baseline.json` holds B1 rows only, key
 // `B1:<path>@<sha16 of trimmed line>#<occurrence index>`. Enforcement never writes it; staged
 // mode skips the stale-row check.
@@ -84,13 +84,19 @@ const inScope = (p) =>
   !p.startsWith('.claude/worktrees/') &&
   (/\.integration\.test\.ts$/.test(p) || SCOPES.some((s) => p.startsWith(s)))
 
+const B3_WHY = {
+  hook: 'after* hook with 2+ cleanup steps',
+  fn: 'clean/teardown/purge function with 2+ cleanup steps',
+  helper: 'cleanup helper after a throwing statement',
+}
+
 const MSG = {
   B1: (loc) =>
     `B1 cleanup-select: ${loc} .delete()/.update() in a cleanup context must chain .select('id') — Supabase returns 200 with zero rows on a filter miss or RLS block. Chain .select('id'); the baseline only shrinks.`,
   B2: (loc) =>
     `B2 rpc-cast: ${loc} cast of .rpc() data without a runtime guard — a shape regression throws an opaque TypeError. Add expect(data).not.toBeNull() or Array.isArray(data) before the cast.`,
-  B3: (loc) =>
-    `B3 cleanup-isolation: ${loc} afterEach/afterAll has 2+ cleanup steps and this awaited DML is neither in its own try/catch that reads and checks { error } nor error-pushed — a throw here skips every later step and leaks rows. Wrap it in try/catch pushing to errors and throw the joined errors once at the end.`,
+  B3: (loc, trigger) =>
+    `B3 cleanup-isolation: ${loc} ${B3_WHY[trigger] ?? B3_WHY.hook}: ${trigger === 'helper' ? 'this awaited cleanup helper is not in its own try/catch pushing its error' : 'this awaited DML is neither in its own try/catch that reads and checks { error } nor error-pushed'} — a throw here skips every later step and leaks rows. Wrap it in try/catch pushing to errors and throw the joined errors once at the end.`,
 }
 
 // ---------------------------------------------------------------- AST helpers
@@ -561,6 +567,14 @@ function pushTargets(node) {
   return ids
 }
 
+const isCall = (e, name) => ts.isCallExpression(e) && calleeName(e) === name
+
+/** A statement that is `throw …` or a block whose last statement is one. */
+function throwsOnly(s) {
+  const last = ts.isBlock(s) ? s.statements[s.statements.length - 1] : s
+  return !!last && ts.isThrowStatement(last)
+}
+
 /** A throw reading `id`, or `expect(<id...>)`, after `pos` in the hook body. */
 function finalCheck(body, id, pos) {
   let ok = false
@@ -568,6 +582,8 @@ function finalCheck(body, id, pos) {
     if (ok) return
     if (n.pos >= pos) {
       if (ts.isThrowStatement(n) && n.expression && containsId(n.expression, id)) ok = true
+      else if (ts.isIfStatement(n) && containsId(n.expression, id) && throwsOnly(n.thenStatement))
+        ok = true
       else if (
         ts.isCallExpression(n) &&
         ts.isIdentifier(n.expression) &&
@@ -599,12 +615,12 @@ function declaredNames(stmt) {
   return names
 }
 
-/** A push to X in statement i or i+1 whose X is thrown or expected empty later in the hook. */
+/** A push to X in statement i or a later statement reading a name bound by i, whose X is thrown or expected empty later in the hook. */
 function accumulates(list, i, body) {
   const declared = declaredNames(list[i])
-  const next = list[i + 1]
-  const nextCounts = next && [...declared].some((d) => containsId(next, d))
-  const pushes = [...pushTargets(list[i]), ...(nextCounts ? pushTargets(next) : [])]
+  const pushes = [...pushTargets(list[i])]
+  for (const later of list.slice(i + 1))
+    if ([...declared].some((d) => containsId(later, d))) pushes.push(...pushTargets(later))
   return pushes.some((p) => finalCheck(body, p.id, p.end))
 }
 
@@ -645,6 +661,8 @@ function canThrow(stmt) {
   const v = (n) => {
     if (hit || isFn(n) || ts.isTryStatement(n)) return
     if (ts.isThrowStatement(n) || (ts.isCallExpression(n) && calleeName(n) === 'expect')) hit = true
+    else if (ts.isAwaitExpression(n) && isCall(strip(n.expression), 'cleanupReferenceData'))
+      hit = true
     else ts.forEachChild(n, v)
   }
   v(stmt)
@@ -657,7 +675,8 @@ function helperHits(list, out) {
     if (ts.isTryStatement(s)) return
     const kids = childLists(s)
     if (kids) for (const k of kids) helperHits(k, out)
-    else if (helperAwait(s) && list.slice(0, i).some(canThrow)) out.push({ rule: 'B3', node: s })
+    else if (helperAwait(s) && list.slice(0, i).some(canThrow))
+      out.push({ rule: 'B3', node: s, trigger: 'helper' })
   })
 }
 
@@ -670,7 +689,7 @@ function ruleB3(sf, rel, out) {
       for (const st of steps) {
         const bad =
           st.kind === 'try' ? tryUnchecked(st.node, fn.body) : !accumulates(st.list, st.i, fn.body)
-        if (bad) out.push({ rule: 'B3', node: st.node })
+        if (bad) out.push({ rule: 'B3', node: st.node, trigger: helpers ? 'hook' : 'fn' })
       }
   }
   const visit = (n) => {
@@ -703,7 +722,13 @@ function analyze(rel, text) {
   raw.sort((a, b) => a.node.getStart(sf) - b.node.getStart(sf))
   for (const f of raw) {
     const line = sf.getLineAndCharacterOfPosition(f.node.getStart(sf)).line + 1
-    const f2 = { rule: f.rule, path: rel, line, text: (lines[line - 1] ?? '').trim() }
+    const f2 = {
+      rule: f.rule,
+      trigger: f.trigger,
+      path: rel,
+      line,
+      text: (lines[line - 1] ?? '').trim(),
+    }
     if (f.rule === 'B1') {
       const base = `B1:${rel}@${sha16(f2.text)}`
       const idx = seen.get(base) ?? 0
@@ -852,7 +877,7 @@ function main() {
     console.error(
       `✖ test-cleanup-guards: baseline grew by ${grown.length} row(s) vs the merge-base: ${grown.join(', ')}. The baseline is shrink-only; fix the finding.`,
     )
-  for (const f of fresh) console.error(`✖ ${MSG[f.rule](`${f.path}:${f.line}`)}`)
+  for (const f of fresh) console.error(`✖ ${MSG[f.rule](`${f.path}:${f.line}`, f.trigger)}`)
   if (stale.length) {
     console.error(`✖ test-cleanup-guards: ${stale.length} stale baseline row(s) — re-record:`)
     for (const k of stale) console.error(`  ${k}`)

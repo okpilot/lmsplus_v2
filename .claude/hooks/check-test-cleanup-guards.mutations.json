@@ -55,7 +55,12 @@
         "B3 blocks a try whose only read of the result is an if that logs without failing",
         "B3 blocks a try whose only check reads r.data and never the error",
         "B3 blocks a try whose destructured error is unread while another object .error is checked",
-        "B3 blocks two bare awaited deletes in a function named teardownX"
+        "B3 blocks two bare awaited deletes in a function named teardownX",
+        "B3 blocks a cleanupReferenceData call followed by another cleanup call in afterAll",
+        "B3 blocks a helper that pushes to errors and ends with return errors",
+        "B3 message names the after* hook trigger",
+        "B3 message names the clean/teardown/purge function trigger",
+        "B3 message names the cleanup helper after a throwing statement trigger"
       ],
       "note": "Every exit, blocking or could-not-run, forced to 0."
     },
@@ -100,7 +105,10 @@
         "B3 passes a try whose error check throws",
         "B3 passes a try whose error check accumulates into an array thrown at the end",
         "B3 passes a try whose throwing check reads <id>.error",
-        "B3 passes a try whose error alias from { error: e } is checked with a throw"
+        "B3 passes a try whose error alias from { error: e } is checked with a throw",
+        "B3 passes two bare cleanupTestData calls in afterAll",
+        "B3 passes pushes to failures finished by if (failures.length > 0) throw",
+        "B3 passes a push that follows an unrelated statement reading the error binding"
       ],
       "note": "Every run exits 1."
     },
@@ -125,7 +133,11 @@
       "id": "check-test-cleanup-guards-b3-helper-scope-ignored",
       "find": "!fileIsCleanup && isFn(n) && n.body && ts.isBlock(n.body)",
       "replace": "false",
-      "expectRed": ["B3 blocks two bare awaited deletes in a function named teardownX"],
+      "expectRed": [
+        "B3 blocks two bare awaited deletes in a function named teardownX",
+        "B3 blocks a helper that pushes to errors and ends with return errors",
+        "B3 message names the clean/teardown/purge function trigger"
+      ],
       "note": "Functions named clean, teardown or purge are not step-checked."
     },
     {
@@ -196,7 +208,10 @@
       "id": "check-test-cleanup-guards-b3-push-without-final-throw",
       "find": "return pushes.some((p) => finalCheck(body, p.id, p.end))",
       "replace": "return pushes.length > 0",
-      "expectRed": ["B3 blocks a push to an array that is never thrown"],
+      "expectRed": [
+        "B3 blocks a push to an array that is never thrown",
+        "B3 blocks a helper that pushes to errors and ends with return errors"
+      ],
       "note": "A push counts without a later throw or expect of the array."
     },
     {
@@ -232,14 +247,16 @@
         "B3 passes a try whose error check throws",
         "B3 passes a try whose error check accumulates into an array thrown at the end",
         "B3 passes a try whose throwing check reads <id>.error",
-        "B3 passes a try whose error alias from { error: e } is checked with a throw"
+        "B3 passes a try whose error alias from { error: e } is checked with a throw",
+        "B3 passes pushes to failures finished by if (failures.length > 0) throw",
+        "B3 passes a push that follows an unrelated statement reading the error binding"
       ],
       "note": "A chained .select no longer clears B1."
     },
     {
       "id": "check-test-cleanup-guards-b3-sibling-push-needs-no-binding",
-      "find": "const nextCounts = next && [...declared].some((d) => containsId(next, d))",
-      "replace": "const nextCounts = !!next",
+      "find": "if ([...declared].some((d) => containsId(later, d)))",
+      "replace": "if (true)",
       "expectRed": ["B3 blocks a push in the next sibling that reads no binding of the step"],
       "note": "B3 next-sibling push counts without reading a binding of the step."
     },
@@ -247,7 +264,11 @@
       "id": "check-test-cleanup-guards-b3-helper-call-not-a-step",
       "find": "helperAwait(s) && list.slice(0, i).some(canThrow)",
       "replace": "false",
-      "expectRed": ["B3 counts an awaited cleanup helper call as a step"],
+      "expectRed": [
+        "B3 counts an awaited cleanup helper call as a step",
+        "B3 blocks a cleanupReferenceData call followed by another cleanup call in afterAll",
+        "B3 message names the cleanup helper after a throwing statement trigger"
+      ],
       "note": "Awaited cleanup-helper calls never reach B3."
     },
     {
@@ -312,6 +333,31 @@
       "replace": "ts.isIfStatement(n)",
       "expectRed": ["B3 blocks a try whose only error check is an if that logs without failing"],
       "note": "A log-only if branch counts as checked."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-helper-call-not-throwing",
+      "find": "isCall(strip(n.expression), 'cleanupReferenceData')",
+      "replace": "false",
+      "expectRed": [
+        "B3 blocks a cleanupReferenceData call followed by another cleanup call in afterAll"
+      ],
+      "note": "An awaited cleanupReferenceData is not a throwing statement."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-final-if-throw-ignored",
+      "find": "ts.isIfStatement(n) && containsId(n.expression, id) && throwsOnly(n.thenStatement)",
+      "replace": "false",
+      "expectRed": ["B3 passes pushes to failures finished by if (failures.length > 0) throw"],
+      "note": "if (<id>) throw after the push does not finish the accumulator."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-push-adjacent-only",
+      "find": "for (const later of list.slice(i + 1))",
+      "replace": "for (const later of list.slice(i + 1, i + 2))",
+      "expectRed": [
+        "B3 passes a push that follows an unrelated statement reading the error binding"
+      ],
+      "note": "Only the next statement may carry the error push."
     }
   ]
 }

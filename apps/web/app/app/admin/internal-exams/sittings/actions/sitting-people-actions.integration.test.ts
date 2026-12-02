@@ -112,10 +112,12 @@ describe('sitting people Server Actions (app-layer integration)', () => {
     } catch (e) {
       errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
     }
-    try {
-      await cleanupReferenceData({ admin, refs: [refs] })
-    } catch (e) {
-      errors.push(`cleanupReferenceData: ${e instanceof Error ? e.message : String(e)}`)
+    if (errors.length === 0) {
+      try {
+        await cleanupReferenceData({ admin, refs: [refs] })
+      } catch (e) {
+        errors.push(`cleanupReferenceData: ${e instanceof Error ? e.message : String(e)}`)
+      }
     }
     if (errors.length) throw new Error(errors.join('; '))
   })
@@ -433,10 +435,12 @@ describe('sitting Add people / Add exams / Issue codes actions (app-layer integr
     } catch (e) {
       errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
     }
-    try {
-      await cleanupReferenceData({ admin, refs: [r, rOff] })
-    } catch (e) {
-      errors.push(`cleanupReferenceData: ${e instanceof Error ? e.message : String(e)}`)
+    if (errors.length === 0) {
+      try {
+        await cleanupReferenceData({ admin, refs: [r, rOff] })
+      } catch (e) {
+        errors.push(`cleanupReferenceData: ${e instanceof Error ? e.message : String(e)}`)
+      }
     }
     if (errors.length) throw new Error(errors.join('; '))
   }, 240_000)
