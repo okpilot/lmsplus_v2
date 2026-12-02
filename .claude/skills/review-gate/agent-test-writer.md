@@ -9,12 +9,12 @@ Writes Vitest unit and integration tests for the functions and React components 
 - If a new test reveals a bug in production code, treat it as an ISSUE — fix production code first, then commit the test.
 - Run `pnpm test` after committing the agent's tests to confirm nothing regressed.
 - Review test names — describe behavior, not implementation ("schedules shorter interval when wrong" not "calls updateFsrsState").
-- **Mutation-check is the AGENT's terminal duty**, protocol in `.claude/agents/test-writer.md` § "Mutation-check every test that pins a mechanism". YOUR duty is the receiving end: a mutation check is a self-reported ACTION — verify the ARTIFACT per `agent-workflow.md § Finding Validation` rather than the claim — `git status --porcelain --untracked-files=all` empty, HEAD unchanged, `git stash list --format='%H'` byte-identical, scratch location gone.
+- **Mutation-check is the AGENT's terminal duty**, protocol in `.claude/agents/test-writer.md` § "Mutation-check every test in the diff". YOUR duty is the receiving end: a mutation check is a self-reported ACTION — verify the ARTIFACT per `agent-workflow.md § Finding Validation` rather than the claim — `git status --porcelain --untracked-files=all` empty, HEAD unchanged, `git stash list --format='%H'` byte-identical, scratch location gone.
 - **Name a test for the behaviour that SHOULD hold, never for a bug it currently pins.** A title asserting the broken behaviour inverts the moment the bug is fixed, taking its `expectRed` entry with it. Where the fix has not landed, `.skip` the test.
 - **Before writing a `MUTATION:` line, confirm every mechanism it names is REACHABLE by the fixture's inputs** — `code-style.md` §7. A comment naming a second mechanism an earlier guard already rejects reads as coverage and is not.
 - For features that create server-side state outliving the client tab (sessions, payment intents, streaming jobs), the entry-page test must assert the page reads + surfaces existing server state, not just the localStorage path.
 ### NEVER
-- Let the agent modify production code. It writes tests only. The single carve-out is the mutation check, bounded to a scratch copy or throwaway worktree — protocol and bypasses in `.claude/agents/test-writer.md`.
+- Let the agent modify production code. It writes tests only. The single carve-out is the mutation check, bounded to a scratch clone — protocol and bypasses in `.claude/agents/test-writer.md`.
 - Skip running the tests the agent wrote. Always verify they pass.
 - Commit failing tests. If tests fail, fix them (or the production code) first.
 - Write tests for the same files the agent is covering — avoid duplicate work.

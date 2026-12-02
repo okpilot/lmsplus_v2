@@ -51,7 +51,7 @@ Run the specs and paste pass output:
 ```
 pnpm --filter @repo/web exec playwright test <spec> --project=<p>
 ```
-Never leave a failing spec unexplained.
+Self-check every spec: name the production mutation that must fail it, apply it in a scratch `git clone` under /media/sasha/T7/claude-scratch (never /tmp, never `cp -r`), run, discard; report each spec that stays green as `file:line`.
 
 **A spec failing because of a prod bug** — report ISSUE, `.skip()` the spec with its title stating
 the CORRECT behaviour (never the broken one — a title asserting broken behaviour inverts silently
