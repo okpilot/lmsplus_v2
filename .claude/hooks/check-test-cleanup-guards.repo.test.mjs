@@ -152,7 +152,7 @@ function grown(baseBody, fn) {
 }
 
 // CONTROL: red
-// GROUP: check-test-cleanup-guards-always-passes
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-baseline-growth-ignored
 test('a baseline key absent from the merge-base baseline fails --all', () => {
   grown(null, (repo) => {
     const r = run(repo, ['--all'])
@@ -162,7 +162,7 @@ test('a baseline key absent from the merge-base baseline fails --all', () => {
 })
 
 // CONTROL: red
-// GROUP: check-test-cleanup-guards-always-passes
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-baseline-growth-ignored
 test('--all fails when the baseline gains a key absent at the merge-base', () => {
   grown('{"_":"empty"}\n', (repo) => {
     const r = run(repo, ['--all'])
@@ -200,7 +200,7 @@ test('a baseline that only shrinks against the merge-base passes --all', () => {
   })
 })
 
-// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-ci-fail-closed-dropped
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-ci-fail-closed-dropped, check-test-cleanup-guards-ci-fail-closed-dropped
 test('--all exits 2 when CI is set and origin/master is missing', () => {
   baselined((repo) => {
     const r = run(repo, ['--all'], { CI: '1' })
@@ -222,7 +222,7 @@ test('exits 2 on an unreadable baseline', () => {
 // ------------------------------------------------------ staged index reads
 
 // CONTROL: red
-// GROUP: check-test-cleanup-guards-always-passes
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-staged-baseline-from-worktree
 test('--staged reads the baseline from the index, not the worktree', () => {
   withRepo((repo) => {
     repo.write(INT, B1_SRC)
@@ -246,7 +246,7 @@ test('--staged with no baseline in the index treats it as empty', () => {
 })
 
 // CONTROL: red
-// GROUP: check-test-cleanup-guards-always-passes
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-staged-reads-working-copy, check-test-cleanup-guards-staged-show-failure-skips
 test('--staged exits 2 when git show fails for a path that is in the index', () => {
   withRepo((repo) => {
     repo.write(INT, B1_SRC)
@@ -260,7 +260,7 @@ test('--staged exits 2 when git show fails for a path that is in the index', () 
 })
 
 // CONTROL: green
-// GROUP: check-test-cleanup-guards-always-blocks
+// GROUP: check-test-cleanup-guards-always-blocks, check-test-cleanup-guards-staged-reads-working-copy
 test('--staged skips a path absent from the index', () => {
   withRepo((repo) => {
     repo.write(INT, B1_SRC)
@@ -269,7 +269,7 @@ test('--staged skips a path absent from the index', () => {
   })
 })
 
-// GROUP: check-test-cleanup-guards-all-cwd-not-root
+// GROUP: check-test-cleanup-guards-all-cwd-not-root, check-test-cleanup-guards-all-cwd-not-root
 test('--all run from a subdirectory reports a B1 hit outside that subdirectory', () => {
   withRepo((repo) => {
     repo.write(INT, B1_SRC)
@@ -317,6 +317,7 @@ test('mutations file grades always-passes and always-blocks', () => {
   assert.ok(ids.includes('check-test-cleanup-guards-always-blocks'))
 })
 
+// GROUP: check-test-cleanup-guards-scope-integration-suffix-ignored, check-test-cleanup-guards-b1-select-detection-ignored, check-test-cleanup-guards-b1-finally-context-dropped, check-test-cleanup-guards-b1-cleanup-file-context-dropped
 test('the live tree passes --all with the committed baseline', () => {
   const r = run({ dir: ROOT }, ['--all'])
   assert.equal(r.status, 0, r.stderr)

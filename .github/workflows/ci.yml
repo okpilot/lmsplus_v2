@@ -307,7 +307,7 @@ jobs:
     name: Mutation Harness (${{ matrix.guard }})
     needs: mutation-plan
     runs-on: ubuntu-latest
-    timeout-minutes: 40 # check-test-cleanup-guards est. ~18 min on CI (29 mutations × ~150 s / 4 jobs)
+    timeout-minutes: 40 # check-test-cleanup-guards est. ~20 min on CI (32 mutations × ~150 s / 4 jobs)
     strategy:
       fail-fast: false
       matrix:
