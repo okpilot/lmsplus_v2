@@ -10,7 +10,7 @@
  *
  * Hermetic: throwaway student (realigned to egmont, revived in beforeAll); sittings carry
  * EXAM_SITTING_E2E_PREFIX; afterAll restores the student, soft-deletes the created codes, then
- * cleanupSittingFixtures (per-step accumulator).
+ * cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

@@ -70,12 +70,30 @@ describe('RPC: student group members', () => {
   })
 
   afterAll(async () => {
+    const errors: string[] = []
     for (const o of [orgId, otherOrgId]) {
-      await admin.from('student_group_members').delete().eq('organization_id', o)
-      await admin.from('student_groups').delete().eq('organization_id', o)
+      const gm = await admin
+        .from('student_group_members')
+        .delete()
+        .eq('organization_id', o)
+        .select('id')
+      if (gm.error) errors.push(gm.error.message)
+      if (!gm.error) {
+        const sg = await admin.from('student_groups').delete().eq('organization_id', o).select('id')
+        if (sg.error) errors.push(sg.error.message)
+      }
     }
-    await cleanupTestData({ admin, orgId, userIds })
-    await cleanupTestData({ admin, orgId: otherOrgId, userIds: otherUserIds })
+    try {
+      await cleanupTestData({ admin, orgId, userIds })
+    } catch (e) {
+      errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    try {
+      await cleanupTestData({ admin, orgId: otherOrgId, userIds: otherUserIds })
+    } catch (e) {
+      errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    if (errors.length) throw new Error(errors.join('; '))
   })
 
   let n = 0
@@ -85,6 +103,7 @@ describe('RPC: student group members', () => {
       p_description: null,
     })
     if (error) throw new Error(`create_student_group: ${error.message}`)
+    expect(data).not.toBeNull()
     return data as string
   }
   const add = (g: unknown, ids: unknown, c = adminClient) =>

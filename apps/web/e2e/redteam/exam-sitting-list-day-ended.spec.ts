@@ -9,7 +9,7 @@
  * scheduled one under `cancelled`, while at least two of the five are still stored unswept.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; afterEach soft-deletes the tracked unclosed
- * sittings (cleanupSittingFixtures, per-step accumulator).
+ * sittings (cleanupSittingFixtures).
  */
 
 import { expect, test } from '@playwright/test'

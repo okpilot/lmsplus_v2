@@ -264,7 +264,7 @@ export async function setupEoFixtures(): Promise<EoFixtures> {
 }
 
 // Soft-delete every question a spec's setupEoFixtures inserted (questions is
-// soft-deletable). Single cleanup step — the §7 per-step accumulator is for 2+ steps.
+// soft-deletable).
 // A row already soft-deleted (e.g. egMcDeletedId after the deleted-question spec) is skipped by the
 // .is('deleted_at', null) filter, so the re-run is an idempotent no-op.
 export async function cleanupEoFixtures(

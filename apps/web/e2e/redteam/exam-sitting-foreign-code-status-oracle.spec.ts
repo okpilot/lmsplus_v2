@@ -6,7 +6,7 @@
  * CONTROL: A gets `sitting_not_open` before Start and starts a session after Start.
  *
  * Hermetic: throwaway students; sittings carry EXAM_SITTING_E2E_PREFIX; afterEach soft-deletes the
- * created sessions and codes, then cleanupSittingFixtures (per-step accumulator).
+ * created sessions and codes, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

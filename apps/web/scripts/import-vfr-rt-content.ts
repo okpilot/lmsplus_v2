@@ -1062,7 +1062,7 @@ async function softDeleteForReplace(
  * gone from the bank until someone re-runs the importer, and `--replace` is the one flag whose
  * whole purpose is that the operator can see the edit take effect.
  *
- * Per-step accumulator (code-style §7): each id is restored in its own try/catch so one blocked
+ * Each id is restored in its own try/catch so one blocked
  * row cannot skip the rest of the rollback. Returns one message per id that could NOT be put
  * back; the caller prints them and still rethrows the ORIGINAL failure, which is the one that
  * explains why the import stopped.

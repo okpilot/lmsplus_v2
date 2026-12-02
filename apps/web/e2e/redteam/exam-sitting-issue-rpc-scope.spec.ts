@@ -11,7 +11,7 @@
  * admin is issued a code.
  *
  * Hermetic: throwaway student and soft-deleted admin; sittings carry EXAM_SITTING_E2E_PREFIX;
- * afterAll soft-deletes the created codes, then cleanupSittingFixtures (per-step accumulator).
+ * afterAll soft-deletes the created codes, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

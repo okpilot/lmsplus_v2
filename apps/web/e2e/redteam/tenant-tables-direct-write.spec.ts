@@ -172,8 +172,7 @@ test.describe('Red Team: direct writes to the tenant tables (Vector FJ)', () => 
   })
 
   test.afterAll(async () => {
-    // Per-step isolation with an error accumulator (code-style.md §7): a throw
-    // in one step must not skip the rest and leak rows into the next spec.
+    // A throw in one step must not skip the rest and leak rows into the next spec.
     const errors: string[] = []
 
     // Bank A is restored, not deleted — UNIQUE (organization_id) is non-partial

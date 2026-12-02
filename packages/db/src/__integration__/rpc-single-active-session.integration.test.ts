@@ -144,7 +144,7 @@ describe('single-active-session guard across modes', () => {
 
   // The partial unique index allows only one active session per student, so each
   // test must leave a clean slate. Soft-delete every active session the student
-  // holds (single cleanup step — no §7 per-step accumulator needed).
+  // holds.
   afterEach(async () => {
     const { data, error } = await admin
       .from('quiz_sessions')
@@ -196,6 +196,7 @@ describe('single-active-session guard across modes', () => {
     })
     expect(error).toBeNull()
     expect(typeof data).toBe('string')
+    if (typeof data !== 'string') throw new Error('start_quiz_session returned no id')
     const quizId = data as string
 
     // The discovery row is soft-deleted (not ended); the new quick_quiz is the

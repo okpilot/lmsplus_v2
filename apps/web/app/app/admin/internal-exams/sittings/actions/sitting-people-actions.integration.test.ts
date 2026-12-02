@@ -106,8 +106,20 @@ describe('sitting people Server Actions (app-layer integration)', () => {
   })
 
   afterAll(async () => {
-    await cleanupTestData({ admin, orgId, userIds: [adminId, instructorId, s1, s2, s3] })
-    await cleanupReferenceData({ admin, refs: [refs] })
+    const errors: string[] = []
+    try {
+      await cleanupTestData({ admin, orgId, userIds: [adminId, instructorId, s1, s2, s3] })
+    } catch (e) {
+      errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    if (errors.length === 0) {
+      try {
+        await cleanupReferenceData({ admin, refs: [refs] })
+      } catch (e) {
+        errors.push(`cleanupReferenceData: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    if (errors.length) throw new Error(errors.join('; '))
   })
 
   it('removeSittingEntries soft-deletes the entry', async () => {
@@ -398,15 +410,39 @@ describe('sitting Add people / Add exams / Issue codes actions (app-layer integr
   }, 240_000)
 
   afterAll(async () => {
-    await admin.from('student_group_members').delete().eq('organization_id', org)
-    await admin.from('student_groups').delete().eq('organization_id', org)
+    const errors: string[] = []
+    const gm = await admin
+      .from('student_group_members')
+      .delete()
+      .eq('organization_id', org)
+      .select('id')
+    if (gm.error) errors.push(gm.error.message)
+    if (!gm.error) {
+      const sg = await admin.from('student_groups').delete().eq('organization_id', org).select('id')
+      if (sg.error) errors.push(sg.error.message)
+    }
     // chunked: one `.in()` over 500+ ids exceeds the request URI limit; the last chunk removes the organization
     const ids = [a, ins, ...all.filter((x) => x !== foreign)]
     for (let i = 0; i < ids.length; i += 150) {
-      await cleanupTestData({ admin, orgId: org, userIds: ids.slice(i, i + 150) })
+      try {
+        await cleanupTestData({ admin, orgId: org, userIds: ids.slice(i, i + 150) })
+      } catch (e) {
+        errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+      }
     }
-    await cleanupTestData({ admin, orgId: otherOrg, userIds: [foreign] })
-    await cleanupReferenceData({ admin, refs: [r, rOff] })
+    try {
+      await cleanupTestData({ admin, orgId: otherOrg, userIds: [foreign] })
+    } catch (e) {
+      errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    if (errors.length === 0) {
+      try {
+        await cleanupReferenceData({ admin, refs: [r, rOff] })
+      } catch (e) {
+        errors.push(`cleanupReferenceData: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    if (errors.length) throw new Error(errors.join('; '))
   }, 240_000)
 
   describe('addCandidates', () => {

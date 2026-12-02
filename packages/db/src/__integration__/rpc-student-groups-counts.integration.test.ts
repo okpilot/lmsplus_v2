@@ -62,6 +62,7 @@ describe('RPC: get_student_groups_with_counts', () => {
       p_description: description,
     })
     if (error) throw new Error(`create_student_group: ${error.message}`)
+    expect(data).not.toBeNull()
     return data as string
   }
 

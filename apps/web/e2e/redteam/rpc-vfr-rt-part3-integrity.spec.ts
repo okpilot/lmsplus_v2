@@ -133,6 +133,7 @@ test.describe('Red Team: VFR RT Part 3 ordering / diagram_label integrity', () =
       p_session_id: sessionId,
     })
     expect(resErr).toBeNull()
+    expect(res).not.toBeNull()
     const review = (res as { questions: Array<{ question_id: string; key: Entry }> }).questions
     const oKey = review.find((q) => q.question_id === ordering.id)?.key
     const dKey = review.find((q) => q.question_id === diagram.id)?.key

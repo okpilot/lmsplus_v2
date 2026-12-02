@@ -7,7 +7,7 @@
  * CONTROL: restored to a live instructor, the same JWT admits the entry.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; afterEach restores F and soft-deletes the
- * tracked fixtures (cleanupSittingFixtures, per-step accumulator).
+ * tracked fixtures (cleanupSittingFixtures).
  */
 
 import { expect, test } from '@playwright/test'

@@ -1,0 +1,412 @@
+{
+  "_": "Controls grade the spawned CLI exit code: always-passes forces the blocking exit to 0, always-blocks forces every run to exit 1.",
+  "target": ".claude/hooks/check-test-cleanup-guards.mjs",
+  "suites": [
+    ".claude/hooks/check-test-cleanup-guards.test.mjs",
+    ".claude/hooks/check-test-cleanup-guards.repo.test.mjs"
+  ],
+  "mutations": [
+    {
+      "id": "check-test-cleanup-guards-always-passes",
+      "find": "process.exit(main())",
+      "replace": "{\n  const realExit = process.exit\n  process.exit = () => {\n    throw new Error('exit')\n  }\n  try {\n    main()\n  } catch {}\n  realExit(0)\n}",
+      "expectRed": [
+        "a B1 finding absent from the baseline fails --all",
+        "B3 blocks a try whose second call has no own error binding when another call reads r1.error",
+        "a stale baseline row fails --all",
+        "a second identical B1 line is a new finding, keyed by occurrence index",
+        "B2 findings are never baselined: --update-baseline writes no B2 row and the run still fails",
+        "a baseline key absent from the merge-base baseline fails --all",
+        "--all fails when the baseline gains a key absent at the merge-base",
+        "--all exits 2 when CI is set and origin/master is missing",
+        "exits 2 on an unknown flag",
+        "exits 2 on an unreadable baseline",
+        "--staged reads the baseline from the index, not the worktree",
+        "--staged exits 2 when git show fails for a path that is in the index",
+        "B1 blocks an unselected delete inside afterAll",
+        "B1 blocks an unselected update inside afterEach, test.afterEach and finally",
+        "B1 blocks an unselected delete inside a function named clean, teardown or purge",
+        "B1 blocks an unselected delete anywhere in a file named cleanup or teardown",
+        "--all run from a subdirectory reports a B1 hit outside that subdirectory",
+        "B1 scans an integration test file anywhere in the repo",
+        "B1 message names the fix",
+        "B2 blocks a bare as-cast of destructured rpc data",
+        "B2 blocks a cast of (await rpc).data, of rpc().data directly and of a property read",
+        "B2 does not excuse a cast by a guard that comes after it",
+        "B2 does not excuse a cast by a guard that only names a property called data",
+        "B2 does not excuse a cast by a guard in a different function",
+        "B2 message names the fix",
+        "B3 blocks two bare awaited deletes in one afterEach",
+        "B3: try with no error read is not isolated",
+        "B3 blocks only the bare step when one of two is wrapped",
+        "B3 reaches a try nested in a loop or if in afterEach",
+        "B3 blocks a push to an array that is never thrown",
+        "B3 blocks a push in the next sibling that reads no binding of the step",
+        "B3 counts an awaited cleanup helper call as a step",
+        "B2 does not excuse a cast by typeof object or a bare expect",
+        "B1 scans apps/web/lib/integration-support",
+        "staged mode reads the index, not the working copy",
+        "B2 blocks a cast guarded only by toBeDefined, typeof undefined or a property read",
+        "B3 blocks a try step whose catch is empty",
+        "B3 blocks a try step whose catch pushes to an array nothing reads",
+        "B3 blocks a finally-only try step",
+        "B3 blocks a try whose delete has no error binding when another call in it is checked",
+        "B2 blocks an outer cast when a callback elsewhere reuses the name data",
+        "B3 blocks a try whose only error check is an if that logs without failing",
+        "B3 blocks a try whose only read of the result is an if that logs without failing",
+        "B3 blocks a try whose only check reads r.data and never the error",
+        "B3 blocks a try whose destructured error is unread while another object .error is checked",
+        "B3 blocks two bare awaited deletes in a function named teardownX",
+        "B3 blocks a cleanupReferenceData call followed by another cleanup call in afterAll",
+        "B3 blocks a helper that pushes to errors and ends with return errors",
+        "B3 message names the after* hook trigger",
+        "B3 message names the clean/teardown/purge function trigger",
+        "B3 message names the cleanup helper after a throwing statement trigger",
+        "B3 blocks a throwing checked delete followed by an awaited auth.admin call in afterAll",
+        "B3 blocks a throwing checked delete followed by an awaited rpc call in afterAll"
+      ],
+      "note": "Every exit, blocking or could-not-run, forced to 0."
+    },
+    {
+      "id": "check-test-cleanup-guards-always-blocks",
+      "find": "return fresh.length || stale.length || grown.length ? 1 : 0",
+      "replace": "return 1",
+      "expectRed": [
+        "a baselined B1 finding passes --all and --staged",
+        "a baseline row survives a change of line number",
+        "staged mode skips the stale-row check",
+        "--all scans only the integration and e2e scopes",
+        "a baseline with no file at the merge-base passes --all",
+        "a baseline that only shrinks against the merge-base passes --all",
+        "--staged with no baseline in the index treats it as empty",
+        "--staged skips a path absent from the index",
+        "the live tree passes --all with the committed baseline",
+        "B1 passes a cleanup delete that chains .select",
+        "B1 passes an unselected delete outside any cleanup context",
+        "B1 passes a delete with no .from( in the chain, such as Map.delete",
+        "B1 ignores files outside the integration and e2e scopes",
+        "B1 ignores node_modules and .claude/worktrees integration files",
+        "B2 passes a cast preceded by expect, Array.isArray or typeof on the same id",
+        "B2 passes as const and as never casts",
+        "B2 passes a guard that reads a property of the id",
+        "B2 ignores a cast of data that did not come from rpc",
+        "B3 passes steps each in their own try/catch reading and pushing error",
+        "B3: try that reads { error } and checks it is isolated",
+        "B3 passes steps each followed by an error push",
+        "B3 passes a hook with a single cleanup step",
+        "B3 passes nested steps that read and check { error }",
+        "B3 passes pushes into an array thrown or expected empty at the end",
+        "B3 passes a next-sibling push that reads the step's error binding",
+        "B3 passes a cleanup helper call with no earlier throwing step",
+        "B3 passes a cleanup helper call in its own try/catch pushing to errors",
+        "B2 passes not.toBeNull, Array.isArray, typeof primitive, !== null, === null throw, if-not-throw and || disjunct guards",
+        "staged mode reads the index, not the working copy",
+        "B3 passes a try step whose catch pushes to an array thrown at the end",
+        "B3 passes a try whose every awaited call has its own error binding checked",
+        "B3 passes a try step whose error binding is checked with expect",
+        "B2 passes a cast of a parameter or catch variable that shadows the tainted data",
+        "B3 passes a try whose error check throws",
+        "B3 passes a try whose error check accumulates into an array thrown at the end",
+        "B3 passes a try whose throwing check reads <id>.error",
+        "B3 passes a try whose error alias from { error: e } is checked with a throw",
+        "B3 passes two bare cleanupTestData calls in afterAll",
+        "B3 passes pushes to failures finished by if (failures.length > 0) throw",
+        "B3 passes a push that follows an unrelated statement reading the error binding",
+        "B3 passes a delete step and an auth.admin step each in own try pushing to a final throw"
+      ],
+      "note": "Every run exits 1."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-try-bare-error-access-accepted",
+      "find": "objs.has(n.expression.text)",
+      "replace": "true",
+      "expectRed": [
+        "B3 blocks a try whose second call has no own error binding when another call reads r1.error",
+        "B3 blocks a try whose destructured error is unread while another object .error is checked"
+      ],
+      "note": "Any object's .error access satisfies the try check."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-data-read-counts",
+      "find": "names.has(n.text) &&",
+      "replace": "(names.has(n.text) || objs.has(n.text)) &&",
+      "expectRed": ["B3 blocks a try whose only check reads r.data and never the error"],
+      "note": "Any read of the result object counts as an error read."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-helper-scope-ignored",
+      "find": "!fileIsCleanup && isFn(n) && n.body && ts.isBlock(n.body)",
+      "replace": "false",
+      "expectRed": [
+        "B3 blocks two bare awaited deletes in a function named teardownX",
+        "B3 blocks a helper that pushes to errors and ends with return errors",
+        "B3 message names the clean/teardown/purge function trigger"
+      ],
+      "note": "Functions named clean, teardown or purge are not step-checked."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-try-always-isolated",
+      "find": "tryUnchecked(st.node, fn.body)",
+      "replace": "false",
+      "expectRed": [
+        "B3: try with no error read is not isolated",
+        "B3 blocks a try step whose catch is empty",
+        "B3 blocks a try step whose catch pushes to an array nothing reads",
+        "B3 blocks a finally-only try step",
+        "B3 blocks a try whose delete has no error binding when another call in it is checked",
+        "B3 blocks a try whose second call has no own error binding when another call reads r1.error",
+        "B3 blocks a try whose only error check is an if that logs without failing",
+        "B3 blocks a try whose only read of the result is an if that logs without failing",
+        "B3 blocks a try whose only check reads r.data and never the error",
+        "B3 blocks a try whose destructured error is unread while another object .error is checked"
+      ],
+      "note": "A try-wrapped DML step is never flagged."
+    },
+    {
+      "id": "check-test-cleanup-guards-staged-reads-working-copy",
+      "find": "text = git(['show', `:${p}`])",
+      "replace": "text = readFileSync(p, 'utf8')",
+      "expectRed": [
+        "--staged exits 2 when git show fails for a path that is in the index",
+        "--staged skips a path absent from the index",
+        "staged mode reads the index, not the working copy"
+      ],
+      "note": "Staged mode reads the working copy, not the index."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-walk-top-level-only",
+      "find": "if (kids) for (const k of kids) collectSteps(k, steps)",
+      "replace": "if (kids) void 0",
+      "expectRed": ["B3 reaches a try nested in a loop or if in afterEach"],
+      "note": "The hook walk never descends into if, loops, switch or blocks."
+    },
+    {
+      "id": "check-test-cleanup-guards-baseline-growth-ignored",
+      "find": "Object.keys(baseline).filter((k) => k !== '_' && base[k] === undefined)",
+      "replace": "[]",
+      "expectRed": [
+        "--all fails when the baseline gains a key absent at the merge-base",
+        "a baseline key absent from the merge-base baseline fails --all"
+      ],
+      "note": "Baseline rows absent from the merge-base baseline are not counted."
+    },
+    {
+      "id": "check-test-cleanup-guards-b2-todefined-restored",
+      "find": "m.includes('toBeTruthy') && !m.includes('not')",
+      "replace": "(m.includes('toBeTruthy') || m.includes('toBeDefined')) && !m.includes('not')",
+      "expectRed": [
+        "B2 blocks a cast guarded only by toBeDefined, typeof undefined or a property read"
+      ],
+      "note": "toBeDefined counts as a guard."
+    },
+    {
+      "id": "check-test-cleanup-guards-b2-prims-undefined-restored",
+      "find": "'symbol'])",
+      "replace": "'symbol', 'undefined'])",
+      "expectRed": [
+        "B2 blocks a cast guarded only by toBeDefined, typeof undefined or a property read"
+      ],
+      "note": "typeof x !== 'undefined' counts as a guard."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-push-without-final-throw",
+      "find": "return pushes.some((p) => finalCheck(body, p.id, p.end))",
+      "replace": "return pushes.length > 0",
+      "expectRed": [
+        "B3 blocks a push to an array that is never thrown",
+        "B3 blocks a helper that pushes to errors and ends with return errors"
+      ],
+      "note": "A push counts without a later throw or expect of the array."
+    },
+    {
+      "id": "check-test-cleanup-guards-scope-integration-suffix-ignored",
+      "find": "/\\.integration\\.test\\.ts$/.test(p) ||",
+      "replace": "",
+      "expectRed": [
+        "B1 scans an integration test file anywhere in the repo",
+        "the live tree passes --all with the committed baseline"
+      ],
+      "note": "Integration test files outside the scope folders are not scanned."
+    },
+    {
+      "id": "check-test-cleanup-guards-b1-select-detection-ignored",
+      "find": "!outerNames(n).includes('select') &&",
+      "replace": "true &&",
+      "expectRed": [
+        "the live tree passes --all with the committed baseline",
+        "B1 passes a cleanup delete that chains .select",
+        "B3 passes steps each in their own try/catch reading and pushing error",
+        "B3: try that reads { error } and checks it is isolated",
+        "B3 passes steps each followed by an error push",
+        "B3 passes a hook with a single cleanup step",
+        "B3 passes nested steps that read and check { error }",
+        "B3 passes pushes into an array thrown or expected empty at the end",
+        "B3 passes a next-sibling push that reads the step's error binding",
+        "B3 passes a cleanup helper call with no earlier throwing step",
+        "B3 passes a cleanup helper call in its own try/catch pushing to errors",
+        "staged mode reads the index, not the working copy",
+        "B3 passes a try step whose catch pushes to an array thrown at the end",
+        "B3 passes a try whose every awaited call has its own error binding checked",
+        "B3 passes a try step whose error binding is checked with expect",
+        "B3 passes a try whose error check throws",
+        "B3 passes a try whose error check accumulates into an array thrown at the end",
+        "B3 passes a try whose throwing check reads <id>.error",
+        "B3 passes a try whose error alias from { error: e } is checked with a throw",
+        "B3 passes pushes to failures finished by if (failures.length > 0) throw",
+        "B3 passes a push that follows an unrelated statement reading the error binding",
+        "B3 passes a delete step and an auth.admin step each in own try pushing to a final throw"
+      ],
+      "note": "A chained .select no longer clears B1."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-sibling-push-needs-no-binding",
+      "find": "if ([...declared].some((d) => containsId(later, d)))",
+      "replace": "if (true)",
+      "expectRed": ["B3 blocks a push in the next sibling that reads no binding of the step"],
+      "note": "B3 next-sibling push counts without reading a binding of the step."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-helper-call-not-a-step",
+      "find": "helperAwait(s) && list.slice(0, i).some(canThrow)",
+      "replace": "false",
+      "expectRed": [
+        "B3 counts an awaited cleanup helper call as a step",
+        "B3 blocks a cleanupReferenceData call followed by another cleanup call in afterAll",
+        "B3 message names the cleanup helper after a throwing statement trigger"
+      ],
+      "note": "Awaited cleanup-helper calls never reach B3."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-rpc-auth-not-a-step",
+      "find": " || rpcOrAuthAdmin(m.expression)",
+      "replace": "",
+      "expectRed": [
+        "B3 blocks a throwing checked delete followed by an awaited auth.admin call in afterAll",
+        "B3 blocks a throwing checked delete followed by an awaited rpc call in afterAll"
+      ],
+      "note": "An awaited .rpc or auth.admin call is not a B3 step."
+    },
+    {
+      "id": "check-test-cleanup-guards-b2-typeof-object-accepted",
+      "find": "ts.isStringLiteral(lit) && PRIMS.has(lit.text)",
+      "replace": "ts.isStringLiteral(lit)",
+      "expectRed": [
+        "B2 does not excuse a cast by typeof object or a bare expect",
+        "B2 blocks a cast guarded only by toBeDefined, typeof undefined or a property read"
+      ],
+      "note": "typeof against object or function excuses a cast."
+    },
+    {
+      "id": "check-test-cleanup-guards-scope-integration-support-missing",
+      "find": "  'apps/web/lib/integration-support/',\n",
+      "replace": "",
+      "expectRed": ["B1 scans apps/web/lib/integration-support"],
+      "note": "integration-support scope entry dropped."
+    },
+    {
+      "id": "check-test-cleanup-guards-staged-baseline-from-worktree",
+      "find": "  if (staged) {\n    try {\n      raw = git(['show', `:${BASELINE}`])",
+      "replace": "  if (false) {\n    try {\n      raw = git(['show', `:${BASELINE}`])",
+      "expectRed": ["--staged reads the baseline from the index, not the worktree"],
+      "note": "Staged mode reads the worktree baseline."
+    },
+    {
+      "id": "check-test-cleanup-guards-staged-show-failure-skips",
+      "find": "if (absentFromIndex(p)) continue",
+      "replace": "continue",
+      "expectRed": ["--staged exits 2 when git show fails for a path that is in the index"],
+      "note": "A failed git show skips the path instead of exiting 2."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-any-call-checked-suffices",
+      "find": "c.names.size + c.objs.size > 0 && conds.some",
+      "replace": "c.names.size + c.objs.size === 0 || conds.some",
+      "expectRed": [
+        "B3 blocks a try whose delete has no error binding when another call in it is checked"
+      ],
+      "note": "An unbound awaited call counts as checked."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-expect-not-accepted",
+      "find": "n.expression.text === 'expect'\n    )\n      conds.push(...n.arguments)",
+      "replace": "false\n    )\n      conds.push(...n.arguments)",
+      "expectRed": ["B3 passes a try step whose error binding is checked with expect"],
+      "note": "expect(<error binding>) is not read as an error check."
+    },
+    {
+      "id": "check-test-cleanup-guards-b2-shadow-not-honoured",
+      "find": "if (!taints.some((x) => x.id === r.text && x.scope === s) && declaresId(s, r.text))\n              break",
+      "replace": "",
+      "expectRed": [
+        "B2 passes a cast of a parameter or catch variable that shadows the tainted data"
+      ],
+      "note": "A parameter or catch variable named data inherits the outer taint."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-if-body-ignored",
+      "find": "ts.isIfStatement(n) && failsLoudly(n.thenStatement, body)",
+      "replace": "ts.isIfStatement(n)",
+      "expectRed": ["B3 blocks a try whose only error check is an if that logs without failing"],
+      "note": "A log-only if branch counts as checked."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-helper-call-not-throwing",
+      "find": "isCall(strip(n.expression), 'cleanupReferenceData')",
+      "replace": "false",
+      "expectRed": [
+        "B3 blocks a cleanupReferenceData call followed by another cleanup call in afterAll"
+      ],
+      "note": "An awaited cleanupReferenceData is not a throwing statement."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-final-if-throw-ignored",
+      "find": "ts.isIfStatement(n) && containsId(n.expression, id) && throwsOnly(n.thenStatement)",
+      "replace": "false",
+      "expectRed": ["B3 passes pushes to failures finished by if (failures.length > 0) throw"],
+      "note": "if (<id>) throw after the push does not finish the accumulator."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-push-adjacent-only",
+      "find": "for (const later of list.slice(i + 1))",
+      "replace": "for (const later of list.slice(i + 1, i + 2))",
+      "expectRed": [
+        "B3 passes a push that follows an unrelated statement reading the error binding"
+      ],
+      "note": "Only the next statement may carry the error push."
+    },
+    {
+      "id": "check-test-cleanup-guards-all-cwd-not-root",
+      "find": "    process.chdir(git(['rev-parse', '--show-toplevel']).trim())\n",
+      "replace": "",
+      "expectRed": ["--all run from a subdirectory reports a B1 hit outside that subdirectory"],
+      "note": "--all scans relative to the cwd, not the repo root."
+    },
+    {
+      "id": "check-test-cleanup-guards-ci-fail-closed-dropped",
+      "find": "if (process.env.CI) {",
+      "replace": "if (false) {",
+      "expectRed": ["--all exits 2 when CI is set and origin/master is missing"],
+      "note": "Under CI a missing origin/master must exit 2."
+    },
+    {
+      "id": "check-test-cleanup-guards-b1-finally-context-dropped",
+      "find": "n.parent.finallyBlock === n)",
+      "replace": "n.parent.finallyBlock === n && false)",
+      "expectRed": [
+        "the live tree passes --all with the committed baseline",
+        "B1 blocks an unselected update inside afterEach, test.afterEach and finally"
+      ],
+      "note": "A finally block is a cleanup context."
+    },
+    {
+      "id": "check-test-cleanup-guards-b1-cleanup-file-context-dropped",
+      "find": "  if (fileIsCleanup) return true",
+      "replace": "  if (false) return true",
+      "expectRed": [
+        "the live tree passes --all with the committed baseline",
+        "B1 blocks an unselected delete anywhere in a file named cleanup or teardown"
+      ],
+      "note": "A file named cleanup or teardown is a cleanup context."
+    }
+  ]
+}

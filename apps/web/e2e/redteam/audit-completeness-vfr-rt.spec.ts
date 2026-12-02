@@ -32,6 +32,7 @@ async function startTrackedVfrRtSession(
     p_subject_id: subjectId,
   })
   expect(error).toBeNull()
+  expect(started).not.toBeNull()
   const sessionId = (started as { session_id?: string } | null)?.session_id
   expect(sessionId).toBeTruthy()
   if (!sessionId) throw new Error('start_vfr_rt_exam_session returned no session_id')

@@ -11,7 +11,7 @@
  * (codes_voided 1) and soft-deletes the entry.
  *
  * Hermetic: throwaway student; sittings carry EXAM_SITTING_E2E_PREFIX; afterEach soft-deletes the
- * created codes and sessions, then cleanupSittingFixtures (per-step accumulator).
+ * created codes and sessions, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

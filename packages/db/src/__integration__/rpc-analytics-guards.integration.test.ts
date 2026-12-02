@@ -142,7 +142,7 @@ describe('RPC: get_daily_activity / get_subject_scores — active-user gate + so
     discardedSessionId = discarded.id
   })
 
-  // Per-step error accumulator (code-style.md §7): two distinct cleanup steps, each isolated so
+  // Two distinct cleanup steps, each isolated so
   // a failure in one is reported rather than swallowed. They are FK-DEPENDENT, not independent —
   // cleanupTestData removes the quiz_sessions that reference easa_subjects, so the reference-data
   // delete is guarded on it having succeeded; running it after a failure would raise a spurious

@@ -8,7 +8,7 @@
  * by the admin records `admin`; service role rewrites `end_actor` (column writable absent the grant guard).
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; end text carries MARKER. afterEach soft-deletes
- * sessions, then cleanupSittingFixtures (per-step accumulator).
+ * sessions, then cleanupSittingFixtures (code-style.md "Dependent cleanup steps").
  */
 
 import { expect, test } from '@playwright/test'
@@ -149,6 +149,7 @@ test.describe('Red Team: end_actor forgery (PV)', () => {
         .update({ deleted_at: new Date().toISOString() })
         .in('id', sess)
         .is('deleted_at', null)
+        .select('id')
       if (error) errors.push(`sessions: ${error.message}`)
     } catch (e) {
       errors.push(`sessions: ${e instanceof Error ? e.message : String(e)}`)

@@ -11,7 +11,7 @@
  * CONTROL: before removal each code is listed with its sitting; the untouched student redeems its code.
  *
  * Hermetic: throwaway students; sittings carry EXAM_SITTING_E2E_PREFIX; afterEach soft-deletes the
- * created sessions and codes, then cleanupSittingFixtures (per-step accumulator).
+ * created sessions and codes, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'
@@ -89,6 +89,7 @@ async function enterAndIssue(
 async function listedSitting(client: SupabaseClient, codeId: string): Promise<string | null> {
   const { data, error } = await client.rpc('list_my_active_internal_exam_codes')
   if (error) throw new Error(`list: ${error.message}`)
+  expect(data).not.toBeNull()
   const row = (data as { id: string; sitting_id: string | null }[]).find((r) => r.id === codeId)
   return row ? (row.sitting_id ?? 'legacy') : null
 }

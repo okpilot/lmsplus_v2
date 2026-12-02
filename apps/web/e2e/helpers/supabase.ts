@@ -399,15 +399,14 @@ export async function cleanupInternalExamStudentActiveSessions(
     .is('ended_at', null)
     .is('deleted_at', null)
     .select('id')
+  // The two steps are independent: a practice-discard failure must not skip the legacy-code
+  // retirement, or the next spec inherits a live code.
+  if (discardError) failures.push(`practice: ${discardError.message}`)
   if ((discarded?.length ?? 0) > 0) {
     console.log(
       `[cleanupInternalExamStudentActiveSessions] discarded ${discarded?.length} leftover practice/study session(s)`,
     )
   }
-
-  // The two steps are independent: a practice-discard failure must not skip the legacy-code
-  // retirement, or the next spec inherits a live code.
-  if (discardError) failures.push(`practice: ${discardError.message}`)
   try {
     await retireLegacyCodes(studentRow.id)
   } catch (e) {

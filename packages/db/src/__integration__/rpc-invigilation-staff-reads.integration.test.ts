@@ -202,26 +202,35 @@ describe('RPC: invigilation staff reads', () => {
   const extraRefs: Awaited<ReturnType<typeof seedReferenceData>>[] = []
 
   afterEach(async () => {
+    const errors: string[] = []
     const wipe = psql(
       `DELETE FROM public.internal_exam_codes WHERE organization_id IN ('${orgA}','${orgB}') AND sitting_entry_id IS NOT NULL; DELETE FROM public.exam_sitting_entries WHERE organization_id IN ('${orgA}','${orgB}'); DELETE FROM public.exam_sitting_candidates WHERE organization_id IN ('${orgA}','${orgB}'); DELETE FROM public.exam_sittings WHERE organization_id IN ('${orgA}','${orgB}');`,
     )
-    expect(wipe.err).toBe('')
+    if (wipe.err !== '') errors.push(`wipe: ${wipe.err}`)
     for (const t of ['s1', 's2', 's3', 's4'] as const) {
-      const { error } = await admin
-        .from('users')
-        .update({ full_name: `${t} ${suffix}` })
-        .eq('id', uid[t])
-      if (error) throw new Error(`reset full_name: ${error.message}`)
+      try {
+        const { error } = await admin
+          .from('users')
+          .update({ full_name: `${t} ${suffix}` })
+          .eq('id', uid[t])
+          .select('id')
+        if (error) throw new Error(`reset full_name: ${error.message}`)
+      } catch (e) {
+        errors.push(e instanceof Error ? e.message : String(e))
+      }
     }
-    noError(
-      await admin
+    try {
+      const { error } = await admin
         .from('quiz_sessions')
         .update({ deleted_at: now() })
         .eq('organization_id', orgA)
         .is('deleted_at', null)
-        .select('id'),
-      'reset sessions',
-    )
+        .select('id')
+      if (error) throw new Error(`reset sessions: ${error.message}`)
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    if (errors.length > 0) throw new Error(`afterEach: ${errors.join('; ')}`)
   })
   afterAll(async () => {
     await cleanupTestData({ admin, orgId: orgA, userIds: [...idsA, ...bulkIds] })

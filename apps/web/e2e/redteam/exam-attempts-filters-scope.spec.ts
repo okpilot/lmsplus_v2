@@ -15,7 +15,7 @@
  *
  * Hermetic: throwaway student; marked subject; sitting carries EXAM_SITTING_E2E_PREFIX; group named
  * with E2E_REDTEAM_ATT_GROUP_PREFIX. afterAll soft-deletes code, session, membership, group, then
- * cleanupSittingFixtures (per-step accumulator).
+ * cleanupSittingFixtures.
  */
 
 import { type Browser, type BrowserContext, expect, test } from '@playwright/test'

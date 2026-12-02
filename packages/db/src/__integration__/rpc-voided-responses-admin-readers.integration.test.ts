@@ -194,7 +194,7 @@ describe('voided attempts are excluded from admin roster, weak topics and KPI se
     const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
     if (f && orgAdminId) {
       try {
-        const { error } = await f.admin.from('users').delete().eq('id', orgAdminId)
+        const { error } = await f.admin.from('users').delete().eq('id', orgAdminId).select('id')
         if (error) errors.push(`org admin row: ${error.message}`)
       } catch (e) {
         errors.push(msg(e))

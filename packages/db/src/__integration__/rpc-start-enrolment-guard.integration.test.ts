@@ -191,13 +191,42 @@ describe('RPC: start paths enforce course enrolment', () => {
   })
 
   afterAll(async () => {
+    const errors: string[] = []
     if (codeIds.length > 0) {
-      await admin.from('internal_exam_codes').delete().in('id', codeIds)
+      try {
+        const { error } = await admin
+          .from('internal_exam_codes')
+          .delete()
+          .in('id', codeIds)
+          .select('id')
+        if (error) errors.push(`internal_exam_codes: ${error.message}`)
+      } catch (e) {
+        errors.push(`internal_exam_codes: ${e instanceof Error ? e.message : String(e)}`)
+      }
     }
-    await cleanupTestData({ admin, orgId, userIds })
-    await cleanupTestData({ admin, orgId: noCfgOrgId, userIds: noCfgUserIds })
-    await cleanupReferenceData({ admin, refs: [refs, refsNoCfg] })
-    await rt?.cleanup()
+    try {
+      await cleanupTestData({ admin, orgId, userIds })
+    } catch (e) {
+      errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    try {
+      await cleanupTestData({ admin, orgId: noCfgOrgId, userIds: noCfgUserIds })
+    } catch (e) {
+      errors.push(`cleanupTestData noCfg: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    if (errors.length === 0) {
+      try {
+        await cleanupReferenceData({ admin, refs: [refs, refsNoCfg] })
+      } catch (e) {
+        errors.push(`cleanupReferenceData: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    try {
+      await rt?.cleanup()
+    } catch (e) {
+      errors.push(`rt.cleanup: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    if (errors.length) throw new Error(errors.join('; '))
   })
 
   it('AC4a: start_practice_quiz for a non-enrolled subject returns an empty draw and creates no session', async () => {

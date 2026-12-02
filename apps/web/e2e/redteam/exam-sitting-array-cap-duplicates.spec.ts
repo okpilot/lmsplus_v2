@@ -11,7 +11,7 @@
  * lookup, while the same bogus ids at 500 distinct reach it and raise `student_not_found`.
  *
  * Hermetic: throwaway student, sitting carries the E2E sitting marker; afterAll soft-deletes the
- * created codes, then cleanupSittingFixtures (per-step accumulator).
+ * created codes, then cleanupSittingFixtures.
  */
 
 import { randomUUID } from 'node:crypto'

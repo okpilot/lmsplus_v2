@@ -11,7 +11,7 @@
  * student soft-deletes a live quick_quiz session through the same `deleted_at` grant.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; end text carries MARKER. afterEach soft-deletes
- * sessions, then cleanupSittingFixtures (per-step accumulator).
+ * sessions, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'
@@ -157,6 +157,7 @@ test.describe('Red Team: end_finished_attempt_misconduct (PW, PP)', () => {
         .update({ deleted_at: new Date().toISOString() })
         .in('id', sess)
         .is('deleted_at', null)
+        .select('id')
       if (error) errors.push(`sessions: ${error.message}`)
     } catch (e) {
       errors.push(`sessions: ${e instanceof Error ? e.message : String(e)}`)

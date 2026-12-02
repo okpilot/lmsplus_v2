@@ -20,8 +20,7 @@
  * writes the reason — so each refusal is caused by the guarded condition, not a broken button.
  *
  * Hermetic: a throwaway student, codes carrying NF_CODE_PREFIX, one marked sitting tracked in
- * `SittingTrack`; afterAll soft-deletes the codes, then cleanupSittingFixtures (per-step
- * accumulator).
+ * `SittingTrack`; afterAll soft-deletes the codes, then cleanupSittingFixtures.
  */
 
 import { type Browser, type BrowserContext, expect, test } from '@playwright/test'

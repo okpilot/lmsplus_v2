@@ -863,11 +863,8 @@ reviews:
           now: fetchAllRows rejects it as a count/page disagreement, where it used to pass
           silently as an empty page. Guards against a silently-truncated result that looks
           complete (e.g. an incomplete GDPR export).
-        - Cast-guard applies in tests too: when casting an RPC or .select() result via
-          `as unknown as T` in a test helper or integration test, pair the cast with a runtime
-          guard (expect(data).not.toBeNull() then cast, or Array.isArray(...) / typeof) before
-          consuming the value. An unguarded cast throws an opaque TypeError on a null/shape
-          regression instead of failing cleanly (code-style.md §5).
+        - Cast-guard in tests: a `.select()` result cast via `as unknown as T` needs a runtime guard
+          first (code-style.md §5). RPC-data casts in integration/e2e test code are enforced by check-test-cleanup-guards.mjs. Review every shape in the guard's 'Known limits' header (`.claude/hooks/check-test-cleanup-guards.mjs`) — the guard does not see them — and require each cleanup step to reset its tracking ids in `finally`.
         - COALESCE/fallback-coincidence vacuity: when a test asserts a value producible by BOTH the correct-guard path AND a fallback/COALESCE default, seed a fixture whose real value differs from the fallback, or document the partial-vacuity limitation inline (code-style.md §7).
         - A test must fail if its mechanism is removed (code-style.md §7, the general form of the
           COALESCE rule above). Ask of every assertion: if the code this test exists to protect were
@@ -936,30 +933,11 @@ reviews:
           unfiltered. Note question_comments HAS the column and is still
           hard-delete by policy: a missing column is a schema fact, never on
           its own an authorization to hard-delete. §3 is the authority.
-        - Cleanup helpers must chain `.select('id')` and gate logging on
-          `data.length > 0` per code-style.md §5 (zero-row no-op rule). Silent
-          on filter-only tests; observable when something actually changed.
         - Cleanup helpers themselves need Vitest unit tests (co-located in
           helpers/*.test.ts) covering: org-lookup error path, each mutation error
           path, no-op silence, each log path. Use the vi.hoisted + buildChain
           queue/shift pattern when the helper makes multiple sequential calls on
           the same table.
-        - Multi-step cleanup blocks (`afterEach`/`afterAll` with >=2 distinct
-          cleanup steps) must isolate each step in its own try/catch, accumulate
-          errors (`const errors: string[] = []`, `errors.push(...)` per step),
-          reset that step's tracking var/set in `finally`, and throw the joined
-          errors once at the end (`if (errors.length > 0) throw ...`). A bare
-          throw in step N otherwise skips steps N+1..M, leaking their rows
-          downstream. For dependent steps (FK ordering — parent-delete after FK
-          children, child-insert after parent — OR a data dependency on a value
-          an earlier step resolved), additionally guard the dependent step with
-          `errors.length === 0`. Single-step cleanups are exempt. Best-effort
-          steps whose failure does NOT leak shared state (e.g. deleting a user
-          that carries immutable audit_events FK refs, where the row is reused
-          across runs) log-and-continue (`console.error`) instead of
-          accumulating — don't make a deliberately-tolerated failure fail CI.
-          Complements — does not duplicate — Biome `noUnsafeFinally`.
-          (code-style.md §7)
         - ISOLATION/NEGATIVE ASSERTIONS MUST BE NON-VACUOUS (code-style.md §7): ANY test asserting
           a negative (expect(...).not.toContain(victim), expect(rows).toHaveLength(0), an empty
           cross-tenant result, "row unchanged after a blocked mutation") must first assert the
@@ -967,6 +945,11 @@ reviews:
           [].every(pred) is true and [].some(pred) is false for ANY predicate, so an assertion
           expecting .every() to be true, or .some() to be false, following an assertion that the
           same array is empty can never fail.
+        - Review every shape in the 'Known limits' header of `.claude/hooks/check-test-cleanup-guards.mjs` (the guard does not see them), and require each cleanup step to reset its tracking ids/flags in `finally`.
+
+    - path: "{packages/db/src/__integration__/cleanup.ts,apps/web/e2e/**/helpers/*cleanup.ts}"
+      instructions: |
+        Cleanup helpers: a step's failure does not skip later steps, except a documented dependent step (`cleanupReferenceData` throws by design).
 
     # Red-team specs — non-vacuous negatives + RPC output contracts (code-style.md §7)
     - path: "apps/web/e2e/redteam/**/*.spec.ts"

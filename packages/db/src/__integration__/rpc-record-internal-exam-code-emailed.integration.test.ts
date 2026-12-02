@@ -153,8 +153,7 @@ describe('RPC: record_internal_exam_code_emailed', () => {
   })
 
   afterAll(async () => {
-    // Multi-step cleanup with a per-step error accumulator (code-style.md §7):
-    // a failure that leaks shared state must surface, not be logged-and-continued.
+    // A failure that leaks shared state must surface, not be logged-and-continued.
     const errors: string[] = []
 
     // Step 1: hard-delete the test-created codes FIRST. internal_exam_codes has no

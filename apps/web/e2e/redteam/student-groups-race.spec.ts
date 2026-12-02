@@ -10,7 +10,7 @@
  * listed in the delete audit's user_ids. CONTROL: the same add on a live group leaves one active row.
  *
  * Hermetic: groups carry E2E_REDTEAM_SG_MARKER in `name`; afterAll soft-deletes memberships then
- * groups (per-step accumulator). audit_events rows are append-only, left.
+ * groups. audit_events rows are append-only, left.
  */
 
 import { expect, test } from '@playwright/test'

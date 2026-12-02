@@ -186,6 +186,15 @@ jobs:
       - name: Prose-paths guard — git-facing tests
         run: node --test .claude/hooks/check-prose-paths.repo.test.mjs
 
+      - name: Test-cleanup guards (whole tree, B1 ratcheted)
+        run: node .claude/hooks/check-test-cleanup-guards.mjs --all
+
+      - name: Test-cleanup guards — unit test
+        run: node --test .claude/hooks/check-test-cleanup-guards.test.mjs
+
+      - name: Test-cleanup guards — git-facing tests
+        run: node --test .claude/hooks/check-test-cleanup-guards.repo.test.mjs
+
       # md-allowlist guard (docs/decisions.md Decision 85): a new tracked markdown file outside
       # .claude/md-allowlist.json is blocked. `--all` here, NOT the staged mode the pre-commit
       # hook uses: CI grades every tracked markdown path, not just this commit's staged additions.
@@ -298,7 +307,7 @@ jobs:
     name: Mutation Harness (${{ matrix.guard }})
     needs: mutation-plan
     runs-on: ubuntu-latest
-    timeout-minutes: 20 # measured max 5.5 min
+    timeout-minutes: 40 # check-test-cleanup-guards est. ~20 min on CI (32 mutations × ~150 s / 4 jobs)
     strategy:
       fail-fast: false
       matrix:
@@ -321,7 +330,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Run encoded mutations for this guard
-        timeout-minutes: 15
+        timeout-minutes: 35
         env:
           GUARD: ${{ matrix.guard }}
         run: node .claude/hooks/run-mutations.mjs --guard "$GUARD" --jobs 4

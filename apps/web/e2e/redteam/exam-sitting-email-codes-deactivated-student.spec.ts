@@ -13,8 +13,7 @@
  * (B listed as failed, nothing stamped) instead of delivery.
  *
  * Hermetic: throwaway students (A re-activated in beforeAll), sittings carry
- * EXAM_SITTING_E2E_PREFIX; afterAll soft-deletes the created codes, then cleanupSittingFixtures
- * (per-step accumulator).
+ * EXAM_SITTING_E2E_PREFIX; afterAll soft-deletes the created codes, then cleanupSittingFixtures.
  */
 
 import { type BrowserContext, expect, test } from '@playwright/test'

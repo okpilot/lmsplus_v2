@@ -16,7 +16,7 @@
  * row unchanged. CONTROL: before the deletes, both readers return 2 and note_count = 2.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; note/incident text carries MARKER. afterEach
- * soft-deletes notes, incidents, session, then cleanupSittingFixtures (per-step accumulator).
+ * soft-deletes notes, incidents, session, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

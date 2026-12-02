@@ -13,7 +13,7 @@
  * void_reason is the free text).
  *
  * Hermetic: throwaway students; sittings carry EXAM_SITTING_E2E_PREFIX; afterAll soft-deletes every
- * code of those students, then cleanupSittingFixtures (per-step accumulator).
+ * code of those students, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

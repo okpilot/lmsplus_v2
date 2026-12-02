@@ -66,6 +66,8 @@ async function seedDiscoverySession(client: SupabaseClient, count: number): Prom
     p_filters: null,
   })
   if (error) throw new Error(`seedDiscoverySession: ${error.message}`)
+  if (data === null || typeof data !== 'object')
+    throw new Error('seedDiscoverySession: start_discovery returned no object')
   const sessionId = (data as { session_id?: unknown } | null)?.session_id
   if (typeof sessionId !== 'string')
     throw new Error('seedDiscoverySession: start_discovery returned no session id')

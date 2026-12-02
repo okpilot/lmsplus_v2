@@ -290,10 +290,13 @@ describe('quiz progress actions (app-layer integration)', () => {
       p_count: questionIds.length,
       p_filters: null,
     })
+    if (error) throw new Error(`discovery seed: ${error.message}`)
+    if (data === null || typeof data !== 'object')
+      throw new Error('discovery seed: start_discovery returned no object')
     const started = data as { session_id?: unknown; questions?: unknown } | null
     const discoveryId = started?.session_id
-    if (error || typeof discoveryId !== 'string') {
-      throw new Error(`discovery seed: ${error?.message}`)
+    if (typeof discoveryId !== 'string') {
+      throw new Error('discovery seed: start_discovery returned no session_id')
     }
     const drawn: unknown = Array.isArray(started?.questions) ? started.questions[0] : undefined
     const drawnId = (drawn as { id?: unknown } | undefined)?.id

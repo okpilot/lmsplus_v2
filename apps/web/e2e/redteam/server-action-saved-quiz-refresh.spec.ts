@@ -242,17 +242,21 @@ test.describe('Red Team: saved-quiz / draft refresh Server Actions (IV, IW, IX)'
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e))
     }
-    return errors
+    if (errors.length > 0) throw new Error(`cleanup: ${errors.join('; ')}`)
   }
 
   test.afterEach(async () => {
-    const errors = await cleanup()
-    if (errors.length > 0) throw new Error(`afterEach: ${errors.join('; ')}`)
+    await cleanup()
   })
 
   // A failed beforeAll skips every afterEach; its seeded rows must not outlive the file.
   test.afterAll(async () => {
-    const errors = await cleanup()
+    const errors: string[] = []
+    try {
+      await cleanup()
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
     try {
       await ctx?.close()
     } catch (e) {

@@ -389,7 +389,7 @@ test.describe('Red Team: get_admin_report_answer_keys / get_admin_report_correct
     if (!admin) return
     // Two distinct cleanup steps (sessions, fixture questions) — isolate each
     // in its own try/catch and accumulate errors so a failure in one cannot
-    // skip the other (code-style.md §7, per-step error accumulator).
+    // skip the other.
     const errors: string[] = []
 
     try {

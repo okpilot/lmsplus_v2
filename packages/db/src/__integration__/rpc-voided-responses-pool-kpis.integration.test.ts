@@ -146,6 +146,7 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
     if (sErr) throw new Error(`stats: ${sErr.message}`)
     const list = requireRpcRows<{ created_at: string }>(sr, VIEW)
 
+    expect(kpiData).not.toBeNull()
     return {
       discovery: await rows<DiscoveryRow>(f.student, 'get_discovery_counts'),
       poolS2: pool.reduce((sum, r) => sum + num(r.n), 0),

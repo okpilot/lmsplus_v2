@@ -57,10 +57,6 @@ describe('RPC: student group fixup', () => {
   })
 
   afterAll(async () => {
-    for (const o of [orgId, otherOrgId]) {
-      await admin.from('student_group_members').delete().eq('organization_id', o)
-      await admin.from('student_groups').delete().eq('organization_id', o)
-    }
     await cleanupTestData({ admin, orgId, userIds })
     await cleanupTestData({ admin, orgId: otherOrgId, userIds: otherUserIds })
   })
@@ -71,6 +67,7 @@ describe('RPC: student group fixup', () => {
       p_description: description,
     })
     expect(error).toBeNull()
+    expect(data).not.toBeNull()
     return data as string
   }
   const getGroup = async (id: string) => {

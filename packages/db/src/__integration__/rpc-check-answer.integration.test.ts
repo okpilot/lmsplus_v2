@@ -95,6 +95,7 @@ describe('RPC: check_quiz_answer', () => {
       p_question_ids: ids,
     })
     if (error) throw new Error(`startSession: ${error.message}`)
+    expect(data).not.toBeNull()
     return data as string
   }
 
@@ -152,6 +153,7 @@ describe('RPC: check_quiz_answer', () => {
     if (startErr) throw new Error(`startSession (quick_quiz): ${startErr.message}`)
 
     try {
+      expect(sessionId).not.toBeNull()
       const { data, error } = await studentClient.rpc('check_quiz_answer', {
         p_question_id: questionIds[0],
         p_selected_option_id: 'b',
@@ -165,12 +167,15 @@ describe('RPC: check_quiz_answer', () => {
       // Force-end + soft-delete the live practice session so it cannot leak into
       // other tests' active-session views (mirrors the exam-mode block below).
       // Never throw in finally.
-      const { error: endErr } = await admin
-        .from('quiz_sessions')
-        .update({ ended_at: new Date().toISOString(), deleted_at: new Date().toISOString() })
-        .eq('id', sessionId as string)
-      if (endErr) {
-        console.error('[quick_quiz cleanup] session left active:', endErr.message)
+      if (sessionId) {
+        const { error: endErr } = await admin
+          .from('quiz_sessions')
+          .update({ ended_at: new Date().toISOString(), deleted_at: new Date().toISOString() })
+          .eq('id', sessionId as string)
+          .select('id')
+        if (endErr) {
+          console.error('[quick_quiz cleanup] session left active:', endErr.message)
+        }
       }
     }
   })
@@ -311,6 +316,7 @@ describe('RPC: check_quiz_answer', () => {
         .eq('id', deletedStudentId)
       if (delErr) throw new Error(`soft-delete student: ${delErr.message}`)
 
+      expect(sessionId).not.toBeNull()
       const { error } = await deletedStudentClient.rpc('check_quiz_answer', {
         p_question_id: questionIds[0],
         p_selected_option_id: 'b',
@@ -320,15 +326,18 @@ describe('RPC: check_quiz_answer', () => {
       expect(error?.message).toContain('user not found or inactive')
     } finally {
       // Soft-delete the orphaned active session so it cannot leak. Never throw.
-      const { error: endErr } = await admin
-        .from('quiz_sessions')
-        .update({
-          ended_at: new Date().toISOString(),
-          deleted_at: new Date().toISOString(),
-        })
-        .eq('id', sessionId as string)
-      if (endErr) {
-        console.error('[deleted-student session cleanup] left active:', endErr.message)
+      if (sessionId) {
+        const { error: endErr } = await admin
+          .from('quiz_sessions')
+          .update({
+            ended_at: new Date().toISOString(),
+            deleted_at: new Date().toISOString(),
+          })
+          .eq('id', sessionId as string)
+          .select('id')
+        if (endErr) {
+          console.error('[deleted-student session cleanup] left active:', endErr.message)
+        }
       }
     }
   })

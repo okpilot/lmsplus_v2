@@ -65,12 +65,30 @@ describe('RLS: student groups cross-org isolation (both directions)', () => {
   })
 
   afterAll(async () => {
+    const errors: string[] = []
     for (const o of [orgAId, orgBId]) {
-      await admin.from('student_group_members').delete().eq('organization_id', o)
-      await admin.from('student_groups').delete().eq('organization_id', o)
+      const gm = await admin
+        .from('student_group_members')
+        .delete()
+        .eq('organization_id', o)
+        .select('id')
+      if (gm.error) errors.push(gm.error.message)
+      if (!gm.error) {
+        const sg = await admin.from('student_groups').delete().eq('organization_id', o).select('id')
+        if (sg.error) errors.push(sg.error.message)
+      }
     }
-    await cleanupTestData({ admin, orgId: orgAId, userIds: idsA })
-    await cleanupTestData({ admin, orgId: orgBId, userIds: idsB })
+    try {
+      await cleanupTestData({ admin, orgId: orgAId, userIds: idsA })
+    } catch (e) {
+      errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    try {
+      await cleanupTestData({ admin, orgId: orgBId, userIds: idsB })
+    } catch (e) {
+      errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    if (errors.length) throw new Error(errors.join('; '))
   })
 
   it('AC3: admin A reads only org A groups and memberships', async () => {

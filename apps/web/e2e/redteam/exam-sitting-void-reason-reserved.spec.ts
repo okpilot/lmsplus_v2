@@ -13,7 +13,7 @@
  * blanket refusal of this fixture.
  *
  * Hermetic: a throwaway student and a sitting carrying EXAM_SITTING_E2E_PREFIX; afterAll
- * soft-deletes the created sitting codes, then cleanupSittingFixtures (per-step accumulator).
+ * soft-deletes the created sitting codes, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

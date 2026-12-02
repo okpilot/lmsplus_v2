@@ -127,6 +127,7 @@ test.describe('Red Team: Session Race Condition', () => {
       p_question_ids: questionIds,
     })
     expect(startError).toBeNull()
+    expect(startData).not.toBeNull()
     const sessionId = startData as string
     // Track right after start succeeds (before later assertions) so afterEach
     // cleans up even if a subsequent assertion fails.
@@ -140,6 +141,7 @@ test.describe('Red Team: Session Race Condition', () => {
     expect(questionsError).toBeNull()
 
     type Question = { id: string; options: { id: string }[] }
+    expect(questions).not.toBeNull()
     const typedQuestions = questions as Question[]
     const answers = typedQuestions.map((q) => ({
       question_id: q.id,
@@ -185,6 +187,7 @@ test.describe('Red Team: Session Race Condition', () => {
       p_question_ids: questionIds,
     })
     expect(startError).toBeNull()
+    expect(startData).not.toBeNull()
     const sessionId = startData as string
     // Track right after start succeeds (before later assertions) so afterEach
     // cleans up even if a subsequent assertion fails.

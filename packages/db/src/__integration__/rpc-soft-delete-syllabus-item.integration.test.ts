@@ -162,29 +162,96 @@ describe('RPC: soft_delete_syllabus_item', () => {
 
   afterAll(async () => {
     // Test teardown only: hard-delete fixtures (service role) in FK order.
-    await admin
-      .from('exam_config_distributions')
-      .delete()
-      .in(
-        'exam_config_id',
-        (
-          (await admin.from('exam_configs').select('id').eq('organization_id', orgId)).data ?? []
-        ).map((r) => r.id as string),
-      )
-    await admin.from('internal_exam_codes').delete().eq('organization_id', orgId)
-    await admin.from('quiz_sessions').delete().eq('organization_id', orgId)
-    await admin.from('exam_configs').delete().eq('organization_id', orgId)
-    await admin.from('questions').delete().eq('organization_id', orgId)
-    await admin.from('question_banks').delete().eq('organization_id', orgId)
-    await cleanupTestData({ admin, orgId, userIds })
-    const now = new Date().toISOString()
     const errors: string[] = []
+    const depErrors: string[] = []
+    const { data: configs, error: cfgErr } = await admin
+      .from('exam_configs')
+      .select('id')
+      .eq('organization_id', orgId)
+    if (cfgErr) errors.push(`exam_configs lookup: ${cfgErr.message}`)
+    if (configs) {
+      try {
+        const { error } = await admin
+          .from('exam_config_distributions')
+          .delete()
+          .in(
+            'exam_config_id',
+            configs.map((r) => r.id as string),
+          )
+          .select('id')
+        if (error) throw new Error(error.message)
+      } catch (e) {
+        errors.push(`exam_config_distributions: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    try {
+      const { error } = await admin
+        .from('internal_exam_codes')
+        .delete()
+        .eq('organization_id', orgId)
+        .select('id')
+      if (error) throw new Error(error.message)
+    } catch (e) {
+      errors.push(`internal_exam_codes: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    try {
+      const { error } = await admin
+        .from('quiz_sessions')
+        .delete()
+        .eq('organization_id', orgId)
+        .select('id')
+      if (error) throw new Error(error.message)
+    } catch (e) {
+      errors.push(`quiz_sessions: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    if (errors.length === 0) {
+      try {
+        const { error } = await admin
+          .from('exam_configs')
+          .delete()
+          .eq('organization_id', orgId)
+          .select('id')
+        if (error) throw new Error(error.message)
+      } catch (e) {
+        errors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    if (errors.length === 0) {
+      try {
+        const { error } = await admin
+          .from('questions')
+          .delete()
+          .eq('organization_id', orgId)
+          .select('id')
+        if (error) throw new Error(error.message)
+      } catch (e) {
+        errors.push(`questions: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    if (errors.length === 0) {
+      try {
+        const { error } = await admin
+          .from('question_banks')
+          .delete()
+          .eq('organization_id', orgId)
+          .select('id')
+        if (error) throw new Error(error.message)
+      } catch (e) {
+        errors.push(`question_banks: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    try {
+      await cleanupTestData({ admin, orgId, userIds })
+    } catch (e) {
+      errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    const now = new Date().toISOString()
     for (const id of subjectIds) {
       const { data: topics, error: lookupErr } = await admin
         .from('easa_topics')
         .select('id')
         .eq('subject_id', id)
-      if (lookupErr) errors.push(`topic lookup: ${lookupErr.message}`)
+      if (lookupErr) depErrors.push(`topic lookup: ${lookupErr.message}`)
       const { error: stErr } = await admin
         .from('easa_subtopics')
         .update({ deleted_at: now })
@@ -193,16 +260,16 @@ describe('RPC: soft_delete_syllabus_item', () => {
           (topics ?? []).map((r) => r.id as string),
         )
         .is('deleted_at', null)
-      if (stErr) errors.push(`subtopics: ${stErr.message}`)
-      if (errors.length === 0) {
+      if (stErr) depErrors.push(`subtopics: ${stErr.message}`)
+      if (depErrors.length === 0) {
         const { error: tErr } = await admin
           .from('easa_topics')
           .update({ deleted_at: now })
           .eq('subject_id', id)
           .is('deleted_at', null)
-        if (tErr) errors.push(`topics: ${tErr.message}`)
+        if (tErr) depErrors.push(`topics: ${tErr.message}`)
       }
-      if (errors.length === 0) {
+      if (depErrors.length === 0) {
         const { error: sErr } = await admin
           .from('easa_subjects')
           .update({ deleted_at: now })
@@ -211,7 +278,8 @@ describe('RPC: soft_delete_syllabus_item', () => {
         if (sErr) errors.push(`subjects: ${sErr.message}`)
       }
     }
-    if (errors.length > 0) throw new Error(`afterAll: ${errors.join('; ')}`)
+    if (errors.length + depErrors.length > 0)
+      throw new Error(`afterAll: ${[...errors, ...depErrors].join('; ')}`)
   })
 
   describe('success', () => {

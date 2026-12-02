@@ -12,7 +12,7 @@
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; note/incident text carries MARKER. afterEach
  * restores E (deleted_at null, role instructor), soft-deletes notes, incidents, sessions, then
- * cleanupSittingFixtures (per-step accumulator).
+ * cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

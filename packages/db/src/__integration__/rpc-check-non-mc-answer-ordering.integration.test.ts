@@ -143,9 +143,6 @@ describe('RPC: check_non_mc_answer — ordering grading + guards', () => {
   })
 
   afterAll(async () => {
-    // §7 per-step accumulator: isolate each cleanup so a failure in one does not
-    // skip the next (and leak rows). Reference cleanup is FK-dependent on test
-    // cleanup, so it is gated on `errors.length === 0`.
     const errors: string[] = []
     if (orgId) {
       try {

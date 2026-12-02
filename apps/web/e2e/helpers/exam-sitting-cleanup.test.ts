@@ -558,7 +558,7 @@ describe('cleanupE2eExamSittings (per-step isolation)', () => {
     const client = mockGetAdminClient() as Record<string, unknown>
     mockGetAdminClient.mockReturnValue({ ...client, auth: { admin: { deleteUser } } })
     // FK ordering: deleting the users after a failed rows delete raises 23503 and buries the
-    // cause (code-style.md § Multi-Step Cleanup, "Dependent steps"). The prefix-keyed users
+    // cause (.claude/rules/code-style.md "Dependent cleanup steps"). The prefix-keyed users
     // lookup finds the leftovers again on the next run whose rows step succeeds.
     const err = await cleanupE2eExamSittings().then(
       () => null,

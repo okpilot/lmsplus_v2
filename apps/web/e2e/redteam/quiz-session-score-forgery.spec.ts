@@ -63,6 +63,7 @@ test.describe('Red Team: quiz_sessions Score Forgery (direct UPDATE)', () => {
     })
     expect(startErr).toBeNull()
     expect(typeof newSessionId).toBe('string')
+    if (typeof newSessionId !== 'string') throw new Error('start_quiz_session returned no id')
     sessionId = newSessionId as string
   })
 

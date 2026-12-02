@@ -11,7 +11,7 @@
  * that student.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; groups carry E2E_REDTEAM_SG_MARKER. afterAll
- * soft-deletes memberships, groups, then the sitting fixtures (per-step accumulator).
+ * soft-deletes memberships, groups, then the sitting fixtures.
  */
 
 import { expect, test } from '@playwright/test'

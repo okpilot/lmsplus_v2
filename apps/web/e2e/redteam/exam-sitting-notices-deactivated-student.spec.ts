@@ -10,8 +10,7 @@
  * code gets one notice row.
  *
  * Hermetic: throwaway students (re-activated in beforeAll and afterAll); sittings carry
- * EXAM_SITTING_E2E_PREFIX; afterAll soft-deletes the created codes, then cleanupSittingFixtures
- * (per-step accumulator).
+ * EXAM_SITTING_E2E_PREFIX; afterAll soft-deletes the created codes, then cleanupSittingFixtures.
  */
 
 import { type Browser, type BrowserContext, expect, test } from '@playwright/test'

@@ -8,7 +8,7 @@
  * the owner's PostgREST read returns the text.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; end text carries MARKER. afterEach soft-deletes
- * sessions, then cleanupSittingFixtures (per-step accumulator).
+ * sessions, then cleanupSittingFixtures (code-style.md "Dependent cleanup steps").
  */
 
 import { type Browser, type BrowserContext, expect, test } from '@playwright/test'

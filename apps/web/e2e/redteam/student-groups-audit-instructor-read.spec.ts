@@ -9,7 +9,7 @@
  * CONTROL: the same-org admin reads the rows.
  *
  * Hermetic: the group carries E2E_REDTEAM_SG_MARKER in `name`; afterAll soft-deletes memberships
- * then the group (per-step accumulator). audit_events rows are append-only, left.
+ * then the group. audit_events rows are append-only, left.
  */
 
 import { expect, test } from '@playwright/test'

@@ -9,7 +9,7 @@
  * old code is voided `reissued_after_expiry` and a second code row exists for that entry.
  *
  * Hermetic: throwaway students; sittings carry EXAM_SITTING_E2E_PREFIX; afterAll soft-deletes the
- * created codes, then cleanupSittingFixtures (per-step accumulator).
+ * created codes, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

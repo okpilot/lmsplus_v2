@@ -130,7 +130,6 @@ describe('quiz-subject-queries (app-layer integration)', () => {
   })
 
   afterAll(async () => {
-    // 3 steps — per-step error accumulator (code-style §7).
     const errors: string[] = []
 
     // Step 1: clean up Org A's test data.

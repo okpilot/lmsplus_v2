@@ -25,6 +25,7 @@ const EXEMPT = [
   '.claude/limits.json',
   '.claude/prose-paths.json',
   '.claude/md-allowlist.json',
+  '.claude/test-guard-baseline.json',
   '.claude/hooks/x.testkit.mjs',
   '.claude/hooks/x.mutations.json',
 ]
@@ -36,6 +37,7 @@ const BLOCKED = [
   'x/.claude/limits.json',
   'x/.claude/prose-paths.json',
   'x/.claude/md-allowlist.json',
+  'x/.claude/test-guard-baseline.json',
   'src/foo.test.d/prod.ts',
   'supabase/migrations/20261201000000_fix.test.sql',
   'tsconfig.test.json',

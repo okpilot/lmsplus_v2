@@ -17,8 +17,7 @@
  *       key. Control: with no practice session live the key is returned.
  *
  * Hermetic (code-style.md §7): questions are setupEoFixtures rows (E2E_REDTEAM_EO_MARKER),
- * soft-deleted in afterAll; sessions and fixture flags are soft-deleted in afterEach through a
- * per-step error accumulator.
+ * soft-deleted in afterAll; sessions and fixture flags are soft-deleted in afterEach.
  */
 
 import { expect, test } from '@playwright/test'

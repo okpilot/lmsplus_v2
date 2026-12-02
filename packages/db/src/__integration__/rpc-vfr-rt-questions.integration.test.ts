@@ -390,6 +390,7 @@ describe('RPC: get_vfr_rt_exam_questions', () => {
       p_session_id: foreignSessionId,
     })
     expect(ownErr).toBeNull()
+    expect(ownData).not.toBeNull()
     expect(ownData as unknown as unknown[]).toHaveLength(25)
 
     const { data, error } = await studentClient.rpc('get_vfr_rt_exam_questions', {

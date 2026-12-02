@@ -14,7 +14,7 @@
  * counts in entries_finished.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; end text carries MARKER. afterEach soft-deletes
- * sessions, then cleanupSittingFixtures (per-step accumulator).
+ * sessions, then cleanupSittingFixtures.
  */
 
 import { expect, test } from '@playwright/test'

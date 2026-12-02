@@ -15,8 +15,7 @@
  *
  * Hermetic: dedicated throwaway students; the three fixture codes and the absent code are fixed and
  * carry E2E_REDTEAM_NL_CODE_PREFIX; beforeAll upserts the fixtures by `code` (a leftover soft-deleted
- * row is revived, no value is burned); afterAll soft-deletes them and the prober's sessions
- * (per-step accumulator).
+ * row is revived, no value is burned); afterAll soft-deletes them and the prober's sessions.
  */
 
 import { expect, type Page, test } from '@playwright/test'

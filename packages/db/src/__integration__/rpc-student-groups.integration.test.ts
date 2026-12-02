@@ -71,10 +71,6 @@ describe('RPC: student group CRUD', () => {
   })
 
   afterAll(async () => {
-    for (const o of [orgId, otherOrgId]) {
-      await admin.from('student_group_members').delete().eq('organization_id', o)
-      await admin.from('student_groups').delete().eq('organization_id', o)
-    }
     await cleanupTestData({ admin, orgId, userIds })
     await cleanupTestData({ admin, orgId: otherOrgId, userIds: otherUserIds })
   })

@@ -121,7 +121,7 @@ git diff origin/master...HEAD
 Three-dot (merge-base). ABORT on a non-zero EXIT CODE from fetch, base resolution, or the diff — never on an empty result.
 
 ```
-Execute ▼ commit freely — a commit triggers no review round
+Execute ▼ commit — a commit triggers no review round
     ▼  (pre-push, per BRANCH)
 ROUND   code-review (skill) + semantic-reviewer + doc-updater + test-writer
         + e2e-writer (conditional, trigger in agent-e2e-writer.md) — ONE parallel batch, every

@@ -11,7 +11,7 @@
  * Expected: it stays scheduled. CONTROL: an egmont student's call auto-cancels it.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; afterEach soft-deletes the tracked entries,
- * candidates and sittings (cleanupSittingFixtures, per-step accumulator).
+ * candidates and sittings (cleanupSittingFixtures).
  */
 
 import { expect, test } from '@playwright/test'
