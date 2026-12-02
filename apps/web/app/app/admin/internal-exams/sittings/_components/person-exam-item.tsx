@@ -37,6 +37,44 @@ function Code({ entry, who }: Readonly<{ entry: RosterEntry; who: string }>) {
   )
 }
 
+function ExamSubject({
+  entry,
+  viewHref,
+}: Readonly<{ entry: RosterEntry; viewHref: string | null }>) {
+  const subject = (
+    <>
+      <span className="text-muted-foreground">{entry.subjectShort}</span>{' '}
+      <span>{entry.subjectName}</span>
+    </>
+  )
+  if (viewHref === null) return subject
+  return (
+    <Link href={viewHref} prefetch={false} className="outline-none after:absolute after:inset-0">
+      {subject}
+      <span className="sr-only"> – view attempt</span>
+    </Link>
+  )
+}
+
+function ExamFacts({
+  entry,
+  personName,
+  sharedExpiry,
+}: Readonly<{ entry: RosterEntry; personName: string; sharedExpiry: boolean }>) {
+  const status = entryStatusText(entry)
+  const caption = entryFacts(entry, { sharedExpiry })
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 lg:contents">
+      <div className="flex w-col-lg shrink-0 flex-col items-start gap-1">
+        <Code entry={entry} who={`${entry.subjectShort}, ${personName}`} />
+      </div>
+      <div className="lg:w-col-xl lg:shrink-0">
+        <StatusText label={status.label} tone={status.tone} caption={caption || undefined} />
+      </div>
+    </div>
+  )
+}
+
 /** One exam of an expanded person: subject, code, status, ⋯. */
 export function PersonExamItem({
   entry,
@@ -48,39 +86,13 @@ export function PersonExamItem({
 }: Readonly<Props>) {
   const step = nextStep(entry, { editable, deactivated })
   const viewHref = step?.kind === 'view' ? step.href : null
-  const subject = (
-    <>
-      <span className="text-muted-foreground">{entry.subjectShort}</span>{' '}
-      <span>{entry.subjectName}</span>
-    </>
-  )
-  const status = entryStatusText(entry)
-  const caption = entryFacts(entry, { sharedExpiry })
   return (
     <CardListRow className={cn(ROW, viewHref !== null && VIEW_ROW)}>
       <div className="flex min-w-0 flex-1 flex-col gap-1 lg:flex-row lg:items-center lg:gap-4">
         <div className="min-w-0 lg:flex-1">
-          {viewHref === null ? (
-            subject
-          ) : (
-            <Link
-              href={viewHref}
-              prefetch={false}
-              className="outline-none after:absolute after:inset-0"
-            >
-              {subject}
-              <span className="sr-only"> – view attempt</span>
-            </Link>
-          )}
+          <ExamSubject entry={entry} viewHref={viewHref} />
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 lg:contents">
-          <div className="flex w-col-lg shrink-0 flex-col items-start gap-1">
-            <Code entry={entry} who={`${entry.subjectShort}, ${personName}`} />
-          </div>
-          <div className="lg:w-col-xl lg:shrink-0">
-            <StatusText label={status.label} tone={status.tone} caption={caption || undefined} />
-          </div>
-        </div>
+        <ExamFacts entry={entry} personName={personName} sharedExpiry={sharedExpiry} />
       </div>
       <div className="relative z-sticky shrink-0">
         <ExamRowMenu
