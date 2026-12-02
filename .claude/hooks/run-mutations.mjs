@@ -68,7 +68,15 @@
 //     of the INDEX, so there the staged edit IS what gets graded and an unstaged one still is not.
 
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { argv, exit } from 'node:process'
@@ -919,8 +927,16 @@ function runSpawnSuiteProcess(args, { cwd, timeout, maxBuffer, killSignal = 'SIG
  * target. Runs on the main thread like every git call — worktrees never race each other even
  * under `--jobs N`, because the event loop serialises them.
  */
-function prepareMutation({ root, wt, data, mut, ref }) {
+function prepareScratch(root, wt, ref) {
   git(['worktree', 'add', '--detach', wt, ref], root)
+  // node_modules is untracked, so a scratch checkout lacks it; link the root install so the
+  // suite sees the same dependencies it sees in the primary tree.
+  const nm = join(root, 'node_modules')
+  if (existsSync(nm)) symlinkSync(nm, join(wt, 'node_modules'))
+}
+
+function prepareMutation({ root, wt, data, mut, ref }) {
+  prepareScratch(root, wt, ref)
   const targetPath = join(wt, data.target)
   let source
   try {
@@ -980,6 +996,55 @@ function cleanupWorktree(root, wt) {
   }
 }
 
+/** Run a data file's suites with cwd = scratch worktree root. */
+function runSuiteIn(wt, data) {
+  // cwd is the WORKTREE ROOT, not the suite's directory: the suites resolve
+  // `.claude/limits.json` by a CWD-relative path and fail with ENOENT from anywhere else.
+  return spawnSuite(['--test', '--test-reporter=tap', ...data.suites], {
+    cwd: wt,
+    maxBuffer: MAX_BUFFER,
+    // `node --test` applies no default per-test timeout, so a mutation that produces an
+    // unbounded loop would block until CI killed the job — no verdict, no partial report.
+    // Not hypothetical: `check-file-size-guard.mutations.json` records a break that HANGS,
+    // which is why that entry encodes a return flip instead. A timeout sets `error` (ETIMEDOUT)
+    // AND `signal` — measured, not assumed — so `assertSpawnUsable` reads `error` first and must
+    // name the timeout there. Every route THROUGH THAT HELPER leads to exit 2: a harness failure,
+    // never a verdict. `runMutation`'s normal return is a separate path and yields 0 or 1.
+    timeout: SUITE_TIMEOUT_MS,
+    // SIGKILL, not the SIGTERM default: an interceptable kill turns the bound above into a
+    // suggestion. Today's suites are bare `node --test` and trap nothing — the point is that
+    // the budget must hold for a suite that DOES, since a stall reports no verdict at all.
+    killSignal: 'SIGKILL',
+  })
+}
+
+const baselines = new WeakMap()
+
+/**
+ * Each data file's suites run once, unmutated; a red test there means the run cannot grade
+ * (a mutation's CAUGHT would include tests the mutation did not break). Memoized per data file.
+ */
+function baselineFor(data, { root, base, ref }) {
+  if (!baselines.has(data)) {
+    baselines.set(
+      data,
+      (async () => {
+        const wt = mkdtempSync(join(base, 'run-mutations-baseline-'))
+        try {
+          prepareScratch(root, wt, ref)
+          const r = await runSuiteIn(wt, data)
+          assertSpawnUsable('baseline', r, SUITE_TIMEOUT_MS)
+          const { failed } = parseTap(r.stdout ?? '')
+          if (failed.length) throw new Error(`baseline red: ${[...new Set(failed)].join(', ')}`)
+        } finally {
+          cleanupWorktree(root, wt)
+        }
+      })(),
+    )
+  }
+  return baselines.get(data)
+}
+
 /**
  * Apply ONE mutation in a throwaway worktree and report the verdict.
  *
@@ -993,25 +1058,9 @@ function cleanupWorktree(root, wt) {
 async function runMutation({ root, data, mut, base, ref }) {
   const wt = mkdtempSync(join(base, 'run-mutations-'))
   try {
+    await baselineFor(data, { root, base, ref })
     prepareMutation({ root, wt, data, mut, ref })
-    // cwd is the WORKTREE ROOT, not the suite's directory: the suites resolve
-    // `.claude/limits.json` by a CWD-relative path and fail with ENOENT from anywhere else.
-    const r = await spawnSuite(['--test', '--test-reporter=tap', ...data.suites], {
-      cwd: wt,
-      maxBuffer: MAX_BUFFER,
-      // `node --test` applies no default per-test timeout, so a mutation that produces an
-      // unbounded loop would block until CI killed the job — no verdict, no partial report.
-      // Not hypothetical: `check-file-size-guard.mutations.json` records a break that HANGS,
-      // which is why that entry encodes a return flip instead. A timeout sets `error` (ETIMEDOUT)
-      // AND `signal` — measured, not assumed — so `assertSpawnUsable` reads `error` first and must
-      // name the timeout there. Every route THROUGH THAT HELPER leads to exit 2: a harness failure,
-      // never a verdict. `runMutation`'s normal return is a separate path and yields 0 or 1.
-      timeout: SUITE_TIMEOUT_MS,
-      // SIGKILL, not the SIGTERM default: an interceptable kill turns the bound above into a
-      // suggestion. Today's suites are bare `node --test` and trap nothing — the point is that
-      // the budget must hold for a suite that DOES, since a stall reports no verdict at all.
-      killSignal: 'SIGKILL',
-    })
+    const r = await runSuiteIn(wt, data)
     return finishMutation(mut, r)
   } finally {
     cleanupWorktree(root, wt)

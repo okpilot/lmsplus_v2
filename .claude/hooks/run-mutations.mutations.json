@@ -7,7 +7,8 @@
     ".claude/hooks/run-mutations.write.test.mjs",
     ".claude/hooks/run-mutations.staged.test.mjs",
     ".claude/hooks/run-mutations.scope.test.mjs",
-    ".claude/hooks/run-mutations.jobs.test.mjs"
+    ".claude/hooks/run-mutations.jobs.test.mjs",
+    ".claude/hooks/run-mutations.baseline.test.mjs"
   ],
   "mutations": [
     {
@@ -1173,6 +1174,20 @@
         "a CONTROL marker written inside a body names the test it sits in, not the next one",
         "a CONTROL marker separated from every test by code belongs to the header, not a test"
       ]
+    },
+    {
+      "id": "baseline-await-dropped",
+      "find": "    await baselineFor(data, { root, base, ref })\n",
+      "replace": "",
+      "expectRed": ["a suite test red with NO mutation applied is a FAULT, not CAUGHT"],
+      "note": "Without the baseline, a test already red lands in the mutated run's failing set and grades CAUGHT."
+    },
+    {
+      "id": "scratch-node-modules-symlink-dropped",
+      "find": "  if (existsSync(nm)) symlinkSync(nm, join(wt, 'node_modules'))\n",
+      "replace": "",
+      "expectRed": ["scratch checkout resolves root node_modules"],
+      "note": "Without the link the suite is red at baseline and every mutation FAULTs."
     }
   ],
   "notEncoded": [

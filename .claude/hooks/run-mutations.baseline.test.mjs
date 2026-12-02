@@ -82,6 +82,7 @@ const suiteWithAlwaysRed = `${head}test('always red', () => assert.fail('x'))\n$
 // MUTATION: delete the `await baselineFor(data)` line in runMutation.
 // The always-red test then lands in the failing set of the mutated run and the exact-set
 // comparison reports CAUGHT for a test the mutation did not break.
+// GROUP: baseline-await-dropped
 test('a suite test red with NO mutation applied is a FAULT, not CAUGHT', () => {
   const dir = buildRepo({
     suiteSource: suiteWithAlwaysRed,
@@ -114,6 +115,7 @@ test('baseline runs once per data file, not per mutation', () => {
 // MUTATION: delete the symlinkSync of root node_modules in prepareMutation.
 // The scratch checkout then lacks node_modules/marker, so the suite is red at baseline.
 // Real-world instance: lefthook-install.mutations.json, whose suite needs the root install.
+// GROUP: scratch-node-modules-symlink-dropped
 test('scratch checkout resolves root node_modules', () => {
   const suiteSource = `${head}test('sees node_modules', () => assert.ok(existsSync('node_modules/marker')))\n${readsTarget}`
   const dir = buildRepo({
