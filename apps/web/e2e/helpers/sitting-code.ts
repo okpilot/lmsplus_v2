@@ -347,6 +347,7 @@ async function insertCode(
 export async function issueSittingCodeFor(input: {
   studentEmail: string
   subjectFragment: string
+  invigilatorId?: string
 }): Promise<{ code: string; sittingId: string }> {
   const { code, sittingId } = await seedSittingFor(input)
   if (code === null) throw new Error('issueSittingCodeFor: no code seeded')

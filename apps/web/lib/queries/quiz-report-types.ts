@@ -1,6 +1,7 @@
 // Report summary types, extracted from quiz-report.ts.
+import type { EndActor, EndReason } from '@/lib/utils/ended-label'
 
-export type QuizReportSummary = {
+export type QuizReportBase = {
   sessionId: string
   mode: string
   subjectName: string | null
@@ -20,9 +21,15 @@ export type QuizReportSummary = {
   passed: boolean | null
   voided: boolean
   timeLimitSeconds: number | null
+  endReason: EndReason | null
+  endActor: EndActor | null
 }
 
-export type AdminQuizReportSummary = QuizReportSummary & {
+/** Student own-row read: carries the typed end-reason text. */
+export type QuizReportSummary = QuizReportBase & { endReasonText: string | null }
+
+/** Admin read: label only, never the typed text. */
+export type AdminQuizReportSummary = QuizReportBase & {
   studentId: string
   studentName: string | null
 }

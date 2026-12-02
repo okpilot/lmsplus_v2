@@ -1,5 +1,5 @@
-import { END_REASONS } from '@repo/db/schema'
 import { requireAdmin } from '@/lib/auth/require-admin'
+import { toEndActor, toEndReason } from '@/lib/utils/ended-label'
 import {
   ENTRY_STATUSES,
   type EntryStatus,
@@ -33,7 +33,8 @@ function parseEntry(raw: unknown): RosterEntry | null {
     courseId: str(r.course_id),
     courseName: str(r.course_name),
     status: status as EntryStatus,
-    endReason: END_REASONS.find((reason) => reason === r.end_reason) ?? null,
+    endReason: toEndReason(r.end_reason),
+    endActor: toEndActor(r.end_actor),
     attemptNumber: numOrNull(r.attempt_number),
     passed: typeof r.passed === 'boolean' ? r.passed : null,
     score: numOrNull(r.score),

@@ -1,12 +1,13 @@
 import { PassFailStatus, StatusText } from '@/components/kit/status-text'
 import { Card, CardContent } from '@/components/ui/card'
 import { isExamMode, MODE_LABELS, type QuizMode } from '@/lib/constants/exam-modes'
-import type { QuizReportSummary } from '@/lib/queries/quiz-report-types'
+import type { QuizReportBase } from '@/lib/queries/quiz-report-types'
+import { endedStatus, toEndInfo } from '@/lib/utils/ended-label'
 import { formatCorrectFraction } from '@/lib/utils/format-correct-fraction'
 import { getReportContext } from '../_utils/report-context'
 import { DesktopStats, MobileStats } from './result-summary-stats'
 
-type Props = Readonly<{ summary: QuizReportSummary }>
+type Props = Readonly<{ summary: QuizReportBase }>
 
 /**
  * Derive the two numbers both layouts render. Kept out of the render body so both layouts
@@ -29,7 +30,7 @@ type Props = Readonly<{ summary: QuizReportSummary }>
  * row count EXCEEDS `totalQuestions` — a caller whose count lands at or below the question
  * total is not caught here and must supply a correct distinct-question count itself.
  */
-function deriveStats(summary: QuizReportSummary): {
+function deriveStats(summary: QuizReportBase): {
   correctFraction: string
   skipped: string | number
   dateStr: string
@@ -57,6 +58,7 @@ export function ResultSummary({ summary }: Readonly<Props>) {
   const statsProps = { summary, ...deriveStats(summary) }
 
   if (summary.voided) {
+    const ended = endedStatus(toEndInfo(summary.endReason, summary.endActor), 'Voided')
     return (
       <Card>
         <CardContent>
@@ -65,7 +67,7 @@ export function ResultSummary({ summary }: Readonly<Props>) {
             <p className="text-center text-muted-foreground">{summary.subjectName}</p>
           )}
           <div className="mt-4 flex justify-center">
-            <StatusText label="Voided" />
+            <StatusText label={ended.label} tone={ended.tone} />
           </div>
         </CardContent>
       </Card>

@@ -2,7 +2,7 @@
 
 import { ChevronRight } from 'lucide-react'
 import { Fragment, useState } from 'react'
-import { ENTRY_STATUS_LABEL } from '@/app/app/admin/internal-exams/sittings/_utils/entry-text'
+import { entryStatusText } from '@/app/app/admin/internal-exams/sittings/_utils/entry-text'
 import { StatusText } from '@/components/kit/status-text'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field-error'
@@ -13,7 +13,7 @@ import type { AdmitErrorHandler } from '../_hooks/use-admit-error'
 import { useAttemptNotes } from '../_hooks/use-attempt-notes'
 import { type AdmitContext, actionsColumn, admittedText, canAdmit } from '../_utils/admit'
 import { canAddNote, notesSuffix } from '../_utils/notes'
-import { answeredText, lastActivityText, resultText } from '../_utils/roster-cells'
+import { answeredText, endReasonDetail, lastActivityText, resultText } from '../_utils/roster-cells'
 import type { Viewer } from '../[sittingId]/load-sitting-view'
 import type { RosterRow } from '../queries'
 import { AdmitButton } from './admit-button'
@@ -58,6 +58,7 @@ type DetailProps = {
 }
 
 function RosterRowDetail({ row, admit, viewer, sittingId, notes }: Readonly<DetailProps>) {
+  const endDetail = endReasonDetail(row)
   return (
     <TableRow>
       <TableCell />
@@ -71,6 +72,7 @@ function RosterRowDetail({ row, admit, viewer, sittingId, notes }: Readonly<Deta
         <div className="lg:hidden">
           Result: <Result row={row} />
         </div>
+        {endDetail !== null && <p className="whitespace-pre-wrap break-words">{endDetail}</p>}
         <AttemptNotes
           row={row}
           sittingId={sittingId}
@@ -109,9 +111,10 @@ function RowToggle({
 }
 
 function StatusCell({ row }: Readonly<{ row: RosterRow }>) {
+  const { label, tone } = entryStatusText({ ...row, passed: null })
   return (
     <TableCell>
-      <StatusText label={ENTRY_STATUS_LABEL[row.status]} />
+      <StatusText label={label} tone={tone} />
       {row.admittedAt !== null && (
         <span className="block text-caption text-muted-foreground">Admitted</span>
       )}

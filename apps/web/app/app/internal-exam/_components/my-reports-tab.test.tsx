@@ -43,6 +43,8 @@ const baseRow: InternalExamHistoryEntry = {
   scorePercentage: 87.5,
   passed: true,
   voidedAt: null,
+  endReason: null,
+  endActor: null,
   totalQuestions: 16,
   answeredCount: 15,
   attemptNumber: 2,

@@ -1,5 +1,6 @@
 import { createServerSupabaseClient } from '@repo/db/server'
 import { getSessionUser } from '@/lib/auth/get-session-user'
+import { type EndActor, type EndReason, toEndActor, toEndReason } from '@/lib/utils/ended-label'
 import type { SittingMode } from '@/lib/utils/sitting-mode-label'
 import type { SittingStatus } from '@/lib/utils/sitting-status'
 import { asNullableString, asSittingStatus, asString } from './_utils/coerce-row'
@@ -39,6 +40,8 @@ export type InternalExamHistoryEntry = {
   totalQuestions: number
   answeredCount: number
   attemptNumber: number | null
+  endReason: EndReason | null
+  endActor: EndActor | null
 }
 
 export type InternalExamQueryResult<T> = { success: boolean; data: T[] }
@@ -223,6 +226,8 @@ export async function listMyInternalExamHistory(): Promise<
       totalQuestions: asNumber(row.total_questions),
       answeredCount: asNumber(row.answered_count),
       attemptNumber: row.attempt_number == null ? null : asNumber(row.attempt_number),
+      endReason: toEndReason(row.end_reason),
+      endActor: toEndActor(row.end_actor),
     })),
   }
 }

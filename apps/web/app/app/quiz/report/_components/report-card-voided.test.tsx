@@ -22,6 +22,9 @@ const summary: QuizReportSummary = {
   endedAt: '2026-03-12T10:03:30Z',
   passed: null,
   timeLimitSeconds: null,
+  endReason: null,
+  endActor: null,
+  endReasonText: null,
   voided: false,
 }
 const props = { questions: [], page: 1, totalCount: 0, pageSize: 10 }

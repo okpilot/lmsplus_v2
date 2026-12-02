@@ -167,4 +167,10 @@ describe('entryFacts voided_attempt', () => {
       entryFacts(entry({ status: 'voided_attempt', attemptNumber: null }), { sharedExpiry: false }),
     ).toBe('')
   })
+
+  it('shows the attempt number a misconduct-ended attempt keeps', () => {
+    expect(
+      entryFacts(entry({ status: 'voided_attempt', attemptNumber: 2 }), { sharedExpiry: false }),
+    ).toBe('Attempt 2')
+  })
 })

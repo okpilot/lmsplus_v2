@@ -18,6 +18,9 @@ function makeSummary(overrides: Partial<QuizReportSummary> = {}): QuizReportSumm
     endedAt: '2026-03-12T10:03:30Z',
     passed: null,
     timeLimitSeconds: null,
+    endReason: null,
+    endActor: null,
+    endReasonText: null,
     voided: false,
     ...overrides,
   }

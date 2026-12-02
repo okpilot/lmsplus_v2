@@ -1,3 +1,4 @@
+import type { EndActor, EndReason } from '@/lib/utils/ended-label'
 export type InternalExamCodeStatus = 'active' | 'waiting' | 'consumed' | 'expired' | 'voided'
 
 /** Every status the codes filter accepts, in the order the Select offers them. */
@@ -59,6 +60,8 @@ export type InternalExamAttemptRow = {
   scorePercentage: number | null
   passed: boolean | null
   voidedAt: string | null
+  endReason: EndReason | null
+  endActor: EndActor | null
   voidReason: string | null
   sittingId?: string | null
   sittingAt?: string | null
