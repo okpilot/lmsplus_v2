@@ -60,7 +60,9 @@
         "B3 blocks a helper that pushes to errors and ends with return errors",
         "B3 message names the after* hook trigger",
         "B3 message names the clean/teardown/purge function trigger",
-        "B3 message names the cleanup helper after a throwing statement trigger"
+        "B3 message names the cleanup helper after a throwing statement trigger",
+        "B3 blocks a throwing checked delete followed by an awaited auth.admin call in afterAll",
+        "B3 blocks a throwing checked delete followed by an awaited rpc call in afterAll"
       ],
       "note": "Every exit, blocking or could-not-run, forced to 0."
     },
@@ -108,12 +110,13 @@
         "B3 passes a try whose error alias from { error: e } is checked with a throw",
         "B3 passes two bare cleanupTestData calls in afterAll",
         "B3 passes pushes to failures finished by if (failures.length > 0) throw",
-        "B3 passes a push that follows an unrelated statement reading the error binding"
+        "B3 passes a push that follows an unrelated statement reading the error binding",
+        "B3 passes a delete step and an auth.admin step each in own try pushing to a final throw"
       ],
       "note": "Every run exits 1."
     },
     {
-      "id": "b3-try-bare-error-access-accepted",
+      "id": "check-test-cleanup-guards-b3-try-bare-error-access-accepted",
       "find": "objs.has(n.expression.text)",
       "replace": "true",
       "expectRed": [
@@ -249,7 +252,8 @@
         "B3 passes a try whose throwing check reads <id>.error",
         "B3 passes a try whose error alias from { error: e } is checked with a throw",
         "B3 passes pushes to failures finished by if (failures.length > 0) throw",
-        "B3 passes a push that follows an unrelated statement reading the error binding"
+        "B3 passes a push that follows an unrelated statement reading the error binding",
+        "B3 passes a delete step and an auth.admin step each in own try pushing to a final throw"
       ],
       "note": "A chained .select no longer clears B1."
     },
@@ -270,6 +274,16 @@
         "B3 message names the cleanup helper after a throwing statement trigger"
       ],
       "note": "Awaited cleanup-helper calls never reach B3."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-rpc-auth-not-a-step",
+      "find": " || rpcOrAuthAdmin(m.expression)",
+      "replace": "",
+      "expectRed": [
+        "B3 blocks a throwing checked delete followed by an awaited auth.admin call in afterAll",
+        "B3 blocks a throwing checked delete followed by an awaited rpc call in afterAll"
+      ],
+      "note": "An awaited .rpc or auth.admin call is not a B3 step."
     },
     {
       "id": "check-test-cleanup-guards-b2-typeof-object-accepted",

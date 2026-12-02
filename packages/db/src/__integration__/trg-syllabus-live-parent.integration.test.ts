@@ -166,9 +166,9 @@ describe('Triggers: syllabus live parent and deleted-row freeze', () => {
         .select('id')
       if (error) throw new Error(error.message)
     } catch (e) {
-      depErrors.push(`questions: ${e instanceof Error ? e.message : String(e)}`)
+      errors.push(`questions: ${e instanceof Error ? e.message : String(e)}`)
     }
-    if (errors.length === 0 && depErrors.length === 0) {
+    if (errors.length === 0) {
       try {
         const { error } = await admin
           .from('exam_configs')
@@ -177,7 +177,7 @@ describe('Triggers: syllabus live parent and deleted-row freeze', () => {
           .select('id')
         if (error) throw new Error(error.message)
       } catch (e) {
-        depErrors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
+        errors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
     try {

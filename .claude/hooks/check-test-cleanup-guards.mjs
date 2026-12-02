@@ -17,11 +17,12 @@
 //                         Zero baseline.
 //   B3 cleanup-isolation  an afterAll/afterEach body, or a function named /clean|teardown|purge/i
 //                         outside cleanup|teardown-named files, with 2+ steps (try statements or
-//                         statements awaiting .update/.delete/.insert/.upsert, found through
-//                         if/loops/switch/blocks) where a non-try DML step has no `X.push(` in the
-//                         same or the next sibling statement whose X a later throw or expect(X)
-//                         reads, or a try block awaits DML without an `if`/`expect` that reads the
-//                         error (`error` binding, its alias, or `<id>.error`) and throws, expects or
+//                         statements awaiting .update/.delete/.insert/.upsert/.rpc/auth.admin.*, found
+//                         through if/loops/switch/blocks) where a non-try DML step has no `X.push(`
+//                         in the step or any later statement of the same list that reads the
+//                         step's binding, whose X a later throw or expect(X) reads, or a try block
+//                         awaits DML without an `if`/`expect` that reads the error (`error`
+//                         binding, its alias, or `<id>.error`) and throws, expects or
 //                         accumulates (supabase-js returns errors, so a catch alone never fires).
 //                         Zero baseline.
 //
@@ -29,7 +30,7 @@
 //         node .claude/hooks/check-test-cleanup-guards.mjs --all                  (CI; tracked files)
 //         node .claude/hooks/check-test-cleanup-guards.mjs --update-baseline      (human only)
 // Exit:   0 clean | 1 finding or stale baseline row | 2 could not run
-// Known limits: B2 ignores (x as unknown) as T, <T>x and res.data of a stored rpc result (a floor); B1 occurrence-index drift; B1 key churns on file rename or reformat; B1 baseline keys a hit by the trimmed line of its `.delete`/`.update` token + index, so a same-file fix plus a new violation can swap places; helperHits flags an awaited cleanup helper after a throwing statement, but a helper body in a cleanup/teardown-named file is not step-checked; the helper check covers hooks only and counts only an awaited `cleanupReferenceData` as a throwing statement; B2 taint and guard search are function-wide by name (a same-named binding in a sibling block, or any earlier null/typeof comparison, satisfies it); cleanupTestData's end-of-call throw is not counted as throwing; a helper BEFORE a DML step is not checked; the helper check looks only at the same statement list; DML in a loop body counts as one step; DML in catch/finally is not checked; if/else and switch branches count as separate steps; any awaited .delete/.update/.insert/.upsert counts as DML (no .from( required); B2 accepts `data === null` / `data == null` only with the literal on the right; CodeRabbit reviews them.
+// Known limits: B2 ignores (x as unknown) as T, <T>x and res.data of a stored rpc result (a floor); B1 occurrence-index drift; B1 key churns on file rename or reformat; B1 baseline keys a hit by the trimmed line of its `.delete`/`.update` token + index, so a same-file fix plus a new violation can swap places; helperHits flags an awaited cleanup helper after a throwing statement, but a helper body in a cleanup/teardown-named file is not step-checked; the helper check covers hooks only and counts only an awaited `cleanupReferenceData` as a throwing statement; B2 taint and guard search are function-wide by name (a same-named binding in a sibling block, or any earlier null/typeof comparison, satisfies it); cleanupTestData's end-of-call throw is not counted as throwing; a helper BEFORE a DML step is not checked; the helper check looks only at the same statement list; DML in a loop body counts as one step; DML in catch/finally is not checked; if/else and switch branches count as separate steps; any awaited .delete/.update/.insert/.upsert counts as DML (no .from( required); B2 accepts `data === null` / `data == null` only with the literal on the right; only awaited .update/.delete/.insert/.upsert/.rpc/auth.admin.* calls and try statements are steps; cleanup functions declared as class fields or named function expressions inside an initializer are not detected; DML inside a callback (Promise.all(ids.map(...))) is not a step; CodeRabbit reviews them.
 // Baseline `.claude/test-guard-baseline.json` holds B1 rows only, key
 // `B1:<path>@<sha16 of trimmed line>#<occurrence index>`. Enforcement never writes it; staged
 // mode skips the stale-row check.
@@ -424,6 +425,18 @@ function ruleB2(sf, out) {
   visit(sf)
 }
 
+// `.rpc(...)` or `<x>.auth.admin.<m>(...)` callee: a step like DML.
+const rpcOrAuthAdmin = (callee) => {
+  if (callee.name.text === 'rpc') return true
+  const admin = callee.expression
+  return (
+    ts.isPropertyAccessExpression(admin) &&
+    admin.name.text === 'admin' &&
+    ts.isPropertyAccessExpression(admin.expression) &&
+    admin.expression.name.text === 'auth'
+  )
+}
+
 // DML nested in a callback (a `step(label, async () => ...)` helper) is that helper's to isolate.
 const dmlAwait = (stmt) => {
   let hit = false
@@ -435,7 +448,7 @@ const dmlAwait = (stmt) => {
         if (
           ts.isCallExpression(m) &&
           ts.isPropertyAccessExpression(m.expression) &&
-          DML.has(m.expression.name.text)
+          (DML.has(m.expression.name.text) || rpcOrAuthAdmin(m.expression))
         )
           hit = true
         else ts.forEachChild(m, w)
@@ -464,7 +477,7 @@ const helperAwait = (stmt) => {
 
 /**
  * The try block awaits DML but a call has no `error` binding read in `if (...)` / `expect(...)`.
- * Every awaited call needs its own binding (`{ error }`, alias, or `const r` read as `r`/`r.error`).
+ * Every awaited call needs its own binding (`{ error }`, alias, or `const r` read as `r.error`; bare `r` does not count).
  */
 function tryUnchecked(tryStmt, body) {
   const dml = tryStmt.tryBlock.statements.some(dmlAwait)

@@ -569,7 +569,7 @@ test('B2 passes a cast of a parameter or catch variable that shadows the tainted
 })
 
 // CONTROL: red
-// GROUP: check-test-cleanup-guards-always-passes, b3-try-bare-error-access-accepted
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-b3-try-bare-error-access-accepted
 test('B3 blocks a try whose second call has no own error binding when another call reads r1.error', () => {
   blocks(
     staged(
@@ -644,7 +644,7 @@ test('B3 blocks a try whose only check reads r.data and never the error', () => 
 })
 
 // CONTROL: red
-// GROUP: check-test-cleanup-guards-always-passes, b3-try-bare-error-access-accepted, check-test-cleanup-guards-b3-try-always-isolated
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-b3-try-bare-error-access-accepted, check-test-cleanup-guards-b3-try-always-isolated
 test('B3 blocks a try whose destructured error is unread while another object .error is checked', () => {
   blocks(
     staged(
@@ -797,7 +797,7 @@ test('B3 blocks a throwing checked delete followed by an awaited rpc call in aft
 })
 
 // CONTROL: green
-// GROUP: check-test-cleanup-guards-always-blocks
+// GROUP: check-test-cleanup-guards-always-blocks, check-test-cleanup-guards-b1-select-detection-ignored
 test('B3 passes a delete step and an auth.admin step each in own try pushing to a final throw', () => {
   passes(
     staged(

@@ -88,7 +88,7 @@ describe('syllabus soft delete: privileges and readers', () => {
         .select('id')
       if (error) throw new Error(error.message)
     } catch (e) {
-      depErrors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
+      errors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
     }
     try {
       await cleanupTestData({ admin, orgId, userIds })
