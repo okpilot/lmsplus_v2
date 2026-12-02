@@ -629,3 +629,63 @@ test('B3 passes a try whose error check accumulates into an array thrown at the 
     ),
   )
 })
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-b3-data-read-counts, check-test-cleanup-guards-b3-try-always-isolated
+test('B3 blocks a try whose only check reads r.data and never the error', () => {
+  blocks(
+    staged(
+      ifStep(
+        `const r = await admin.from('z').delete().eq('a', 1).select('id')\n    if (r.data?.length === 0) throw new Error('none')`,
+      ),
+    ),
+    'B3',
+  )
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes, b3-try-bare-error-access-accepted, check-test-cleanup-guards-b3-try-always-isolated
+test('B3 blocks a try whose destructured error is unread while another object .error is checked', () => {
+  blocks(
+    staged(
+      ifStep(
+        `const { error } = await admin.from('z').delete().eq('a', 1).select('id')\n    if (other.error) throw new Error('x')`,
+      ),
+    ),
+    'B3',
+  )
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-b3-helper-scope-ignored
+test('B3 blocks two bare awaited deletes in a function named teardownX', () => {
+  blocks(
+    staged(
+      `async function teardownX() {\n  await a.from('x').delete().eq('id', 1).select('id')\n  await a.from('y').delete().eq('id', 2).select('id')\n}\n`,
+    ),
+    'B3',
+  )
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B3 passes a try whose throwing check reads <id>.error', () => {
+  passes(
+    staged(
+      ifStep(
+        `const r = await admin.from('z').delete().eq('a', 1).select('id')\n    if (r.error) throw new Error(r.error.message)`,
+      ),
+    ),
+  )
+})
+
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B3 passes a try whose error alias from { error: e } is checked with a throw', () => {
+  passes(
+    staged(
+      ifStep(
+        `const { error: e } = await admin.from('z').delete().eq('a', 1).select('id')\n    if (e) throw e`,
+      ),
+    ),
+  )
+})
