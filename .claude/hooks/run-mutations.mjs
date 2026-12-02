@@ -929,8 +929,6 @@ function runSpawnSuiteProcess(args, { cwd, timeout, maxBuffer, killSignal = 'SIG
  */
 function prepareScratch(root, wt, ref) {
   git(['worktree', 'add', '--detach', wt, ref], root)
-  // node_modules is untracked, so a scratch checkout lacks it; link the root install so the
-  // suite sees the same dependencies it sees in the primary tree.
   const nm = join(root, 'node_modules')
   if (existsSync(nm)) symlinkSync(nm, join(wt, 'node_modules'))
 }
@@ -1033,8 +1031,15 @@ function baselineFor(data, { root, base, ref }) {
         try {
           prepareScratch(root, wt, ref)
           const r = await runSuiteIn(wt, data)
-          assertSpawnUsable('baseline', r, SUITE_TIMEOUT_MS)
-          const { failed } = parseTap(r.stdout ?? '')
+          assertSpawnUsable(`baseline for ${data.target}`, r, SUITE_TIMEOUT_MS)
+          let failed
+          try {
+            ;({ failed } = parseTap(r.stdout ?? ''))
+          } catch (err) {
+            throw new Error(
+              `baseline for ${data.target}: ${err.message}\n${(r.stderr || '').trim()}`,
+            )
+          }
           if (failed.length) throw new Error(`baseline red: ${[...new Set(failed)].join(', ')}`)
         } finally {
           cleanupWorktree(root, wt)

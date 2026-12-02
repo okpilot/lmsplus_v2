@@ -9,6 +9,13 @@
       "replace": "--reset-hooks-path\\\" >&2; exit 0; }",
       "expectRed": ["prepare exits non-zero when lefthook install fails"],
       "note": "A failed lefthook install exits 0, so prepare succeeds with no hooks installed."
+    },
+    {
+      "id": "lefthook-prepare-worktree-guard-removed",
+      "find": "[ \\\"$(cd \\\"$(git rev-parse --git-dir)\\\" && pwd -P)\\\" = \\\"$(cd \\\"$(git rev-parse --git-common-dir)\\\" && pwd -P)\\\" ] || exit 0; ",
+      "replace": "",
+      "expectRed": ["prepare does not run lefthook install in a linked worktree"],
+      "note": "A linked worktree runs lefthook install and rewrites the shared shim."
     }
   ]
 }

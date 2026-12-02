@@ -3,7 +3,7 @@
 //
 // Wired twice in .claude/settings.json:
 //   PostToolUse Agent     a gate-round/conditional dispatch sets the lock; a plan-critic dispatch clears it. Always exits 0.
-//   PreToolUse Edit|Write|NotebookEdit blocks (exit 2) a non-exempt path while the lock is set. The matcher is an exact tool-name list; NotebookEdit must be named.
+//   PreToolUse Edit|Write|NotebookEdit blocks (exit 2) a non-exempt path while the lock is set.
 //
 // Lock: .claude/review-gate.lock (gitignored). Present = set. One lock for every session and branch.
 // /fullpush step 11 deletes it after the push succeeds (.claude/skills/review-gate/agent-workflow.md § Pre-Push Review Gate).

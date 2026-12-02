@@ -12,7 +12,6 @@
 # See CLAUDE.md § Pre-push review gate.
 # ============================================================================
 
-# A shim that cannot find lefthook exits 1 instead of falling through to exit 0.
 assert_lefthook_installed: true
 
 pre-commit:
