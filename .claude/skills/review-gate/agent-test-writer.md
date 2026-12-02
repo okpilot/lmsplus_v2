@@ -14,7 +14,7 @@ Writes Vitest unit and integration tests for the functions and React components 
 - **Before writing a `MUTATION:` line, confirm every mechanism it names is REACHABLE by the fixture's inputs** — `code-style.md` §7. A comment naming a second mechanism an earlier guard already rejects reads as coverage and is not.
 - For features that create server-side state outliving the client tab (sessions, payment intents, streaming jobs), the entry-page test must assert the page reads + surfaces existing server state, not just the localStorage path.
 ### NEVER
-- Let the agent modify production code. It writes tests only. The single carve-out is the mutation check, bounded to a scratch clone — protocol and bypasses in `.claude/agents/test-writer.md`.
+- Let the agent modify production code. It writes tests only. The single carve-out is the mutation check, bounded to the replay's scratch worktree — protocol and bypasses in `.claude/agents/test-writer.md`.
 - Skip running the tests the agent wrote. Always verify they pass.
 - Commit failing tests. If tests fail, fix them (or the production code) first.
 - Write tests for the same files the agent is covering — avoid duplicate work.

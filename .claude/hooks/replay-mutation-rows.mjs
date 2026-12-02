@@ -3,6 +3,8 @@
 // Usage: node .claude/hooks/replay-mutation-rows.mjs --from-capture <capture.json>   (rows replayed against the capture's snapshot ref)
 //        node .claude/hooks/replay-mutation-rows.mjs --from-report <file>            (HEAD plus dirty tree; manual reproduction)
 // Exit 0 all OK; 1 any MISMATCH; 2 any FAULT.
+// Known limits: claims are graded per test FILE (any failing test in it makes `red` hold); one json row satisfies
+// its whole file; a shallow clone without refs/remotes/origin/master FAULTs; gitignored files are not copied into the scratch tree.
 import { spawnSync } from 'node:child_process'
 import {
   copyFileSync,
@@ -11,6 +13,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -31,6 +34,9 @@ delete process.env.NODE_TEST_CONTEXT
 // Env read through an alias: not a Turborepo task, so the turbo env rule does not apply.
 const ENV = process.env
 let TIMEOUT_MS = Number(ENV.REPLAY_TIMEOUT_MS) || 120_000
+const BUDGET_MS = Number(ENV.REPLAY_BUDGET_MS) || 400_000
+const budget = { deadline: Infinity, exceeded: false }
+const ROW_LINE = /\b(it|test)(\.\w+)*\(|\b(expect|assert)\b|\.(to[A-Z]\w*|rejects|resolves)\b/
 const MAX_BUFFER = 64 * 1024 * 1024
 const FIELDS = ['test', 'target', 'find', 'replace']
 
@@ -59,6 +65,7 @@ export function parseRows(text) {
     if (row.claim !== 'red' && row.claim !== 'green') {
       throw new Error(`row ${i}: claim must be "red" or "green", got ${JSON.stringify(row.claim)}`)
     }
+    row.test = row.test.replace(/:\d+$/, '')
     for (const f of ['test', 'target']) {
       if (!safeRel(row[f])) throw new Error(`row ${i}: ${f} path is not a plain relative path`)
     }
@@ -72,7 +79,7 @@ function safeRel(p) {
   return !p.split(/[\\/]/).some((seg) => seg === '..' || seg === 'node_modules')
 }
 
-const isTest = (p) => /\.test\.[^/]+$/.test(p) && !p.startsWith('apps/web/e2e/redteam/')
+const isTest = (p) => /\.test\.(mjs|tsx?)$/.test(p) && !p.startsWith('apps/web/e2e/redteam/')
 const isIntegration = (p) => /\.integration\.test\.tsx?$/.test(p)
 
 function jsonRows(text) {
@@ -89,15 +96,20 @@ function jsonRows(text) {
 function parseTableRows(text) {
   const rows = []
   for (const line of text.split('\n')) {
-    if (!line.trimEnd().endsWith('|')) continue
-    const cells = line.split('|').map((c) => c.trim())
-    if (cells[0] === '') cells.shift()
-    cells.pop()
-    if (cells.length < 3) continue
-    const verdict = cells[cells.length - 1]
-    if (verdict !== 'red' && verdict !== 'green' && verdict !== 'unrun') continue
+    const cells = line
+      .trim()
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split('|')
+      .map((c) => c.trim())
+    if (cells.length < 2) continue
     const test = cells[0].replace(/^`+|`+$/g, '').replace(/:\d+$/, '')
-    if (test) rows.push({ test, verdict })
+    if (!/\.test\.\w+$/.test(test)) continue
+    const verdict = cells
+      .slice(1)
+      .reverse()
+      .find((c) => c === 'red' || c === 'green' || c === 'unrun')
+    if (verdict) rows.push({ test, verdict })
   }
   return rows
 }
@@ -116,7 +128,7 @@ function checkReport(msg, expected) {
       `changed tests exist (${unit.join(', ')}) but the json block has no rows (or says none in scope)`,
     )
   }
-  const jsonTests = new Set(json.map((r) => r?.test))
+  const jsonTests = new Set(json.map((r) => String(r?.test).replace(/:\d+$/, '')))
   // An empty json block is reported once above, not once per file.
   for (const p of json.length > 0 ? unit : []) {
     if (!jsonTests.has(p)) problems.push(`changed unit test ${p} has no json mutation row`)
@@ -129,10 +141,49 @@ function checkReport(msg, expected) {
   return problems
 }
 
-function packageOf(root, rel) {
+/** Changed unit tests that need a json row: a runner exists and the diff touches an assertion line. */
+function expectedRows(root, base, ref) {
+  const gitOut = (args) => git(args, root)
+  const fromCapture = ref !== null
+  const range = fromCapture ? [base, ref] : [base]
+  const names = new Set(
+    gitOut(['diff', '--diff-filter=d', '--name-only', '-z', ...range])
+      .split('\0')
+      .filter(Boolean),
+  )
+  if (!fromCapture) {
+    for (const p of gitOut(['ls-files', '--others', '--exclude-standard', '-z']).split('\0')) {
+      if (p) names.add(p)
+    }
+  }
+  const has = fromCapture
+    ? (dir) =>
+        spawnSync('git', ['cat-file', '-e', `${ref}:${dir === '.' ? '' : `${dir}/`}package.json`], {
+          cwd: root,
+        }).status === 0
+    : undefined
+  return [...names].filter((p) => {
+    if (!isTest(p) || isIntegration(p)) return false
+    if (!/\.test\.mjs$/.test(p) && packageOf(root, p, has) === '.') return false
+    const tracked = spawnSync('git', ['cat-file', '-e', `${base}:${p}`], { cwd: root }).status === 0
+    const text =
+      !fromCapture && !existsSync(path.join(root, p))
+        ? ''
+        : !fromCapture && !tracked
+          ? readFileSync(path.join(root, p), 'utf8')
+          : gitOut(['diff', '--unified=0', ...range, '--', p])
+    const changed =
+      !fromCapture && !tracked
+        ? text.split('\n')
+        : text.split('\n').filter((l) => /^[+-](?![+-]{2} )/.test(l))
+    return changed.some((l) => ROW_LINE.test(l))
+  })
+}
+
+function packageOf(root, rel, has = (dir) => existsSync(path.join(root, dir, 'package.json'))) {
   let dir = path.dirname(rel)
   for (;;) {
-    if (existsSync(path.join(root, dir, 'package.json'))) return dir
+    if (has(dir)) return dir
     if (dir === '.' || dir === '') return '.'
     dir = path.dirname(dir)
   }
@@ -145,9 +196,15 @@ function copyDirty(root, wt) {
     if (entry.length < 4) continue
     const code = entry.slice(0, 2)
     const rel = entry.slice(3)
-    if (code[0] === 'R' || code[0] === 'C') i++
+    if (code[0] === 'R' || code[0] === 'C') {
+      i++
+      if (code[0] === 'R') rmSync(path.join(wt, parts[i]), { force: true })
+    }
     const src = path.join(root, rel)
-    if (!existsSync(src)) continue
+    if (!existsSync(src)) {
+      rmSync(path.join(wt, rel), { force: true })
+      continue
+    }
     mkdirSync(path.dirname(path.join(wt, rel)), { recursive: true })
     copyFileSync(src, path.join(wt, rel))
   }
@@ -210,13 +267,45 @@ function nodeVerdict(r, abs) {
   return real.length > 0 ? 'red' : 'broken'
 }
 
+/** Timeout for the next spawn, capped by the replay budget; marks the budget spent when none is left. */
+function spawnTimeout() {
+  const left = budget.deadline - Date.now()
+  if (left <= 0) {
+    budget.exceeded = true
+    throw new Error('replay budget exceeded')
+  }
+  return Math.min(TIMEOUT_MS, left)
+}
+
+/** Remove replay worktrees abandoned by a killed run: own prefix, holder older than the budget plus 60 s. */
+function sweepStale(root) {
+  try {
+    const prefix = path.join(tmpdir(), 'replay-wt-')
+    for (const line of git(['worktree', 'list', '--porcelain'], root).split('\n')) {
+      if (!line.startsWith('worktree ')) continue
+      const wt = line.slice(9)
+      if (!wt.startsWith(prefix) || !/^replay-wt-[^/]+\/wt$/.test(path.relative(tmpdir(), wt)))
+        continue
+      const holder = path.dirname(wt)
+      if (Date.now() - statSync(holder).mtimeMs > BUDGET_MS + 60_000) {
+        rmSync(holder, { recursive: true, force: true })
+      }
+    }
+    git(['worktree', 'prune'], root)
+  } catch {
+    /* best effort; a stale entry only costs disk */
+  }
+}
+
 /** Run the suite; resolves to 'green' | 'red' | 'broken'. Throws on timeout or spawn fault. */
 async function runSuite(wt, runner, label) {
   if (runner.kind === 'node') {
-    const r = await spawnSuite(runner.args, { cwd: wt, timeout: TIMEOUT_MS, maxBuffer: MAX_BUFFER })
-    assertSpawnUsable(label, r, TIMEOUT_MS)
+    const timeout = spawnTimeout()
+    const r = await spawnSuite(runner.args, { cwd: wt, timeout, maxBuffer: MAX_BUFFER })
+    assertSpawnUsable(label, r, timeout)
     return nodeVerdict(r, runner.abs)
   }
+  const timeout = spawnTimeout()
   const dir = mkdtempSync(path.join(tmpdir(), 'replay-vitest-'))
   const outFile = path.join(dir, 'out.json')
   try {
@@ -232,9 +321,9 @@ async function runSuite(wt, runner, label) {
         `--outputFile=${outFile}`,
         runner.abs,
       ],
-      { cwd: wt, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: MAX_BUFFER },
+      { cwd: wt, encoding: 'utf8', timeout, maxBuffer: MAX_BUFFER },
     )
-    assertSpawnUsable(label, r, TIMEOUT_MS)
+    assertSpawnUsable(label, r, timeout)
     return vitestVerdict(r, outFile)
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -308,9 +397,7 @@ export async function main(args) {
       text = cap.message
       ref = cap.ref
       const base = git(['merge-base', 'refs/remotes/origin/master', ref], root).trim()
-      expected = git(['diff', '--diff-filter=d', '--name-only', '-z', base, ref], root)
-        .split('\0')
-        .filter((p) => p && isTest(p))
+      expected = expectedRows(root, base, ref)
       const problems = checkReport(text, expected)
       if (problems.length > 0) {
         for (const p of problems) console.log(`FAULT - - ${p}`)
@@ -323,6 +410,13 @@ export async function main(args) {
       }
     } else {
       text = readFileSync(args[i + 1], 'utf8')
+      const base = git(['merge-base', 'refs/remotes/origin/master', 'HEAD'], root).trim()
+      const problems = checkReport(text, expectedRows(root, base, null))
+      if (problems.length > 0) {
+        for (const p of problems) console.log(`FAULT - - ${p}`)
+        console.log(`SUMMARY ok=0 mismatch=0 fault=${problems.length}`)
+        return 2
+      }
     }
     rows = parseRows(text)
   } catch (err) {
@@ -333,6 +427,8 @@ export async function main(args) {
     const files = new Set(rows.map((r) => r.test)).size
     TIMEOUT_MS = Math.max(30_000, Math.min(90_000, Math.floor(450_000 / (rows.length + files))))
   }
+  sweepStale(root)
+  budget.deadline = Date.now() + BUDGET_MS
   const holder = mkdtempSync(path.join(tmpdir(), 'replay-wt-'))
   const wt = path.join(holder, 'wt')
   let prepared = false
@@ -347,14 +443,23 @@ export async function main(args) {
     if (!fromCapture) copyDirty(root, wt)
     linkModules(root, wt)
     const baselines = new Map()
+    let done = 0
     for (const row of rows) {
+      if (Date.now() >= budget.deadline) budget.exceeded = true
+      if (budget.exceeded) break
       try {
         const res = await gradeRow(wt, row, baselines, fromCapture ? wt : root)
         if (typeof res === 'string') say('OK', row, res)
         else say('MISMATCH', row, res.mismatch)
       } catch (err) {
+        if (budget.exceeded) break
         say('FAULT', row, err.message.split('\n')[0])
       }
+      done++
+    }
+    if (budget.exceeded) {
+      console.log(`FAULT - - replay budget exceeded after ${done} rows`)
+      counts.FAULT++
     }
   } catch (err) {
     console.log(`FAULT - - ${err.message.split('\n')[0]}`)

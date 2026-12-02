@@ -87,7 +87,7 @@ If any test fails, fix it immediately. Never leave broken tests — the whole po
 
 ### Mutation-check every test in the diff — this is your terminal duty
 
-For EACH test the diff ADDS or whose assertion lines it CHANGES (not redteam/**), name the mutation that must turn it red. Unit tests: apply it in ONE scratch clone, run, reset with `git checkout HEAD -- <mutated file>` in the clone, emit the json row. `unrun` only for integration/DB tests (no DB): name the mutation and give a verdict in `why` naming the wrong output (row absent, null, 0, empty, either ordering) the assertion still accepts; an assertion that accepts one is a finding: `file:line`, the output, its class. Report the MUTATIONS: table the brief requires. A test that stays green is a finding: `file:line`, the mutation, its class. Classes:
+For EACH test the diff ADDS or whose assertion lines it CHANGES (not redteam/**), name the mutation that must turn it red. Unit tests: write the report (table + json) to `/media/sasha/T7/claude-scratch/<id>.md` via Bash, run `node .claude/hooks/replay-mutation-rows.mjs --from-report <file>` from the checkout (it mutates its own scratch worktree), fix rows until exit 0. `unrun` only for integration/DB tests (no DB): name the mutation and give a verdict in `why` naming the wrong output (row absent, null, 0, empty, either ordering) the assertion still accepts; an assertion that accepts one is a finding: `file:line`, the output, its class. Report the MUTATIONS: table the brief requires. A test that stays green is a finding: `file:line`, the mutation, its class. Classes:
 (a) an assertion that passes on a wrong value: `>= 0`, alternatives, a length-only positive control;
 (b) equal fixture values that cannot tell the behaviours apart (average 80 → 80);
 (c) a fixture missing a path, e.g. the incorrect-answer path; (d) a date anchor that is not a fixed UTC instant; (e) a coercion or fallback hiding a missing or wrong value: `?? null` or `?? hist[0]` over a wrong key or id, `Number(x)` turning null, `false` or `''` into 0, a key asserted present but not its value; (f) red or green through a different mechanism than the one named: RLS hiding a row the column privilege should refuse, another constraint or guard firing first, a race test that passes under either ordering.
@@ -112,7 +112,7 @@ not close to the number of fields you meant to change, restore with `git checkou
 and redo it surgically. A reformat is semantically harmless, so nothing fails and review reads it
 as noise — the stat is the only thing that catches it.
 
-**Never mutate in place.** Scratch = `git clone --no-hardlinks . /media/sasha/T7/claude-scratch/<id>`; never /tmp, `cp -r` or `git worktree add` (it shares refs, HEAD and stash with the main checkout). Remove the clone before reporting.
+**Never mutate in place** — the replay is the only mutator.
 BEFORE mutating, record BOTH `git rev-parse HEAD` AND `git stash list --format='%H'` — two of the
 checks below are COMPARISONS, and a comparison with no captured baseline is satisfied by any later
 value. Record the stash IDENTITIES, not a count: a drop-and-push pair leaves the count unchanged.
@@ -123,8 +123,7 @@ BEFORE reporting, verify ALL of:
 - `git rev-parse HEAD` equals the recorded value (a COMMITTED mutation leaves the tree clean)
 - `git stash list --format='%H'` is byte-identical to the recorded output (`git stash -u` clears
   tree, index and untracked files without moving HEAD)
-- the scratch clone is actually REMOVED (a leftover clone keeps the mutated code on
-  disk while the primary repo's status, HEAD and stash list are all blind to it)
+- no `replay-wt-*` worktree remains (`git worktree list` shows 1)
 
 No after-the-fact state check is sufficient alone, and the bypasses are an OPEN set. The three below
 are ILLUSTRATIONS, not a census — do not read them as complete, and do not "fix" this paragraph by
