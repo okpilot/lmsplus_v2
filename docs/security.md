@@ -271,12 +271,12 @@ CREATE POLICY "users_select" ON users
   FOR SELECT
   USING (id = (select auth.uid()) AND deleted_at IS NULL);
 
--- Instructors: read all student data within their org (no write)
+-- Admins: read all student data within their org (no write)
 CREATE POLICY "instructors_read_students" ON student_responses
   FOR SELECT
   USING (
     organization_id = (SELECT organization_id FROM users WHERE id = (select auth.uid()))
-    AND (SELECT role FROM users WHERE id = (select auth.uid())) IN ('instructor', 'admin')
+    AND (SELECT is_admin())
   );
 
 -- Immutable responses: SELECT only. There is no INSERT policy — the original
@@ -386,7 +386,7 @@ This runs a suite of adversarial tests that exploit cross-tenant access, RLS byp
 
 PostgreSQL combines multiple **permissive** RLS policies with **OR**. When a table carries more than one permissive `SELECT` policy — typically a narrow per-user policy plus a broader role policy — RLS alone does **not** restrict a read to the calling user. A `SECURITY INVOKER` or `SECURITY DEFINER` function meant to return the **caller's own** rows from such a table MUST add an explicit predicate: `WHERE <owner_col> = (select auth.uid())`, or `WHERE <owner_col> = p_student_id` PAIRED WITH an `auth.uid() = p_student_id` identity guard. The identity guard on its own only validates the parameter — a query keyed on a session id or record id still reads whatever RLS allows, which is the whole defect. The explicit filter is load-bearing, not redundant.
 
-**Why:** `student_responses` has both `students_read_responses` (`student_id = (select auth.uid())`) and `instructors_read_students` (org + role in instructor/admin). `get_student_mastery_stats` (SECURITY INVOKER) aggregated it relying on RLS, so an instructor/admin caller received **every** student's counts instead of their own (#540 / red-team BW3). Fix: explicit `WHERE sr.student_id = (select auth.uid())` in the numerator CTE.
+**Why:** `student_responses` has both `students_read_responses` (`student_id = (select auth.uid())`) and `instructors_read_students` (org + admin). `get_student_mastery_stats` (SECURITY INVOKER) aggregated it relying on RLS, so an admin caller received **every** student's counts instead of their own (#540 / red-team BW3). Fix: explicit `WHERE sr.student_id = (select auth.uid())` in the numerator CTE.
 
 **Tables with multiple permissive SELECT policies** (audit when adding an RPC that reads one) — as of 2026-05-26: `student_responses`, `quiz_sessions`, `exam_configs`, `audit_events`; as of 2026-10-26 also `course_enrolments`; as of 2026-11-15 also `student_groups`, `student_group_members`; as of 2026-11-17 also `exam_sitting_candidates`, `exam_sitting_entries` (admin + own-row). The admin policy on `exam_sittings` has no `deleted_at` filter (cancelled sittings are listable), so every admin query on it states its scope. This set GROWS with any migration adding a second permissive SELECT policy, so re-derive it rather than trusting this line:
 
