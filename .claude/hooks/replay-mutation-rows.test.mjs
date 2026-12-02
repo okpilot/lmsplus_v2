@@ -11,6 +11,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -485,3 +486,137 @@ for (const [name, over] of [
     assert.equal(lines(r.out, 'OK').length, 0, r.out)
   })
 }
+
+// Round 2 fixup (#1903): table parsing, row-required rule, budget, sweep, report checks.
+const NONE = 'Done.\n\nMUTATIONS: none in scope\n'
+const MULTI =
+  "import assert from 'node:assert/strict'\nimport { test } from 'node:test'\nimport { add } from './add.mjs'\ntest('multi', () => {\n  assert.equal(add(1, 1), 2)\n  expect(add(1, 1)\n  ).toBe(2)\n})\n"
+
+for (const [name, cell] of [
+  ['a trailing why cell', 'src/new.test.mjs:12 | flip | unrun | no time |'],
+  ['no outer pipes', 'src/new.test.mjs:12 | flip | unrun | no time'],
+  ['three columns', 'src/new.test.mjs | desc | unrun |'],
+  ['a raw pipe inside the mutation cell', 'src/new.test.mjs | a | b | unrun |'],
+]) {
+  test(`--from-capture: a table row with ${name} is seen as unrun`, () => {
+    const repo = makeRepo()
+    write(repo.root, 'src/new.test.mjs', NEW_TEST)
+    const ref = snapshot(repo)
+    const r = runCapture(repo, {
+      ref,
+      message: capReport([row({ test: 'src/new.test.mjs' })], [cell]),
+    })
+    assert.equal(r.status, 2, r.out)
+    assert.match(lines(r.out, 'FAULT').join('\n'), /unrun/, r.out)
+  })
+}
+
+test('--from-capture: a changed .test.sh needs no row', () => {
+  const repo = makeRepo()
+  write(repo.root, 'src/x.test.sh', '#!/bin/sh\ntest 1\n')
+  const ref = snapshot(repo)
+  const r = runCapture(repo, { ref, message: NONE })
+  assert.equal(r.status, 0, r.out)
+})
+
+test('--from-capture: a changed root-package .test.ts needs no row', () => {
+  const repo = makeRepo()
+  write(repo.root, 'src/x.test.ts', "test('x', () => { expect(1).toBe(1) })\n")
+  const ref = snapshot(repo)
+  const r = runCapture(repo, { ref, message: NONE })
+  assert.equal(r.status, 0, r.out)
+})
+
+test('--from-capture: an import-only change to a test needs no row', () => {
+  const repo = makeRepo({ 'src/multi.test.mjs': MULTI })
+  write(repo.root, 'src/multi.test.mjs', `import path from 'node:path'\n${MULTI}`)
+  const ref = snapshot(repo)
+  const r = runCapture(repo, { ref, message: NONE })
+  assert.equal(r.status, 0, r.out)
+})
+
+for (const [name, edit] of [
+  ['an added test(', (t) => `${t}test('another', () => {})\n`],
+  [
+    'a changed assert line',
+    (t) => t.replace('assert.equal(add(1, 1), 2)', 'assert.equal(add(1, 1), 3)'),
+  ],
+  ['a changed ).toBe( continuation line', (t) => t.replace(').toBe(2)', ').toBe(3)')],
+]) {
+  test(`--from-capture: ${name} in an existing test needs a row`, () => {
+    const repo = makeRepo({ 'src/multi.test.mjs': MULTI })
+    write(repo.root, 'src/multi.test.mjs', edit(MULTI))
+    const ref = snapshot(repo)
+    const r = runCapture(repo, { ref, message: NONE })
+    assert.equal(r.status, 2, r.out)
+    assert.match(lines(r.out, 'FAULT').join('\n'), /src\/multi\.test\.mjs/, r.out)
+  })
+}
+
+test('a json test in file:line form is replayed', () => {
+  const repo = makeRepo()
+  const r = run(repo, [row({ test: 'src/add.test.mjs:4' })])
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 1, r.out)
+})
+
+test('with two fenced json blocks the last one is used', () => {
+  const repo = makeRepo()
+  const bad = JSON.stringify([row({ find: 'no such text' })])
+  const good = JSON.stringify([row()])
+  const r = run(repo, null, {
+    raw: `\`\`\`json\n${bad}\n\`\`\`\n\nlater:\n\n\`\`\`json\n${good}\n\`\`\``,
+  })
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 1, r.out)
+})
+
+test('an exhausted budget is a FAULT, exits 2 and leaves no worktree', () => {
+  const repo = makeRepo()
+  const r = run(repo, [row(), row({ replace: 'a * b' })], { env: { REPLAY_BUDGET_MS: '1' } })
+  assert.equal(r.status, 2, r.out)
+  assert.match(lines(r.out, 'FAULT').join('\n'), /replay budget exceeded after \d+ rows/, r.out)
+  assert.equal(git(repo.root, 'worktree', 'list').trim().split('\n').length, 1)
+  assert.deepEqual(readdirSync(repo.scratch), [], 'scratch dir left entries behind')
+})
+
+function staleWorktree(repo, name, ageMs) {
+  const holder = path.join(repo.scratch, name)
+  mkdirSync(holder, { recursive: true })
+  git(repo.root, 'worktree', 'add', '-q', '--detach', path.join(holder, 'wt'), 'HEAD')
+  const t = new Date(Date.now() - ageMs)
+  utimesSync(holder, t, t)
+  return holder
+}
+
+test('a stale replay-wt worktree is swept and a fresh sibling is not', () => {
+  const repo = makeRepo()
+  const stale = staleWorktree(repo, 'replay-wt-stale', 3_600_000)
+  const fresh = staleWorktree(repo, 'replay-wt-fresh', 0)
+  const r = run(repo, [row()], { env: { REPLAY_BUDGET_MS: '5000' } })
+  assert.equal(r.status, 0, r.out)
+  assert.equal(existsSync(stale), false, 'stale holder survived')
+  assert.equal(existsSync(path.join(fresh, 'wt')), true, 'fresh sibling was swept')
+  const wts = git(repo.root, 'worktree', 'list', '--porcelain')
+  assert.ok(!wts.includes('replay-wt-stale'), wts)
+  assert.ok(wts.includes('replay-wt-fresh'), wts)
+})
+
+test('--from-report: a changed unit test without a row is a FAULT', () => {
+  const repo = makeRepo()
+  write(repo.root, 'src/other.test.mjs', NEW_TEST.replace("'adds new'", "'adds other'"))
+  const body = `${tableLine('src/add.test.mjs', 'red')}\n\n\`\`\`json\n${JSON.stringify([row()])}\n\`\`\``
+  const r = run(repo, null, { raw: body })
+  assert.equal(r.status, 2, r.out)
+  assert.match(lines(r.out, 'FAULT').join('\n'), /src\/other\.test\.mjs/, r.out)
+})
+
+test('--from-report: a file deleted in the dirty tree is absent from the scratch tree', () => {
+  const guard =
+    "import assert from 'node:assert/strict'\nimport { existsSync } from 'node:fs'\nimport { test } from 'node:test'\nimport { add } from './add.mjs'\ntest('gone', () => {\n  assert.equal(existsSync(new URL('./stale.txt', import.meta.url)), false)\n  assert.equal(add(2, 3), 5)\n})\n"
+  const repo = makeRepo({ 'src/stale.txt': 'x\n', 'src/del.test.mjs': guard })
+  rmSync(path.join(repo.root, 'src/stale.txt'))
+  const r = run(repo, [row({ test: 'src/del.test.mjs' })])
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 1, r.out)
+})
