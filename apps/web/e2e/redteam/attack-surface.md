@@ -288,7 +288,7 @@
 | JQ | get_discovery_counts-anon-call | MEDIUM | rpc-get-discovery-counts.spec.ts | BLOCKED |  | auth-bypass |
 | JR | get_discovery_counts-cross-org-pool | HIGH | rpc-get-discovery-counts.spec.ts | BLOCKED |  | cross-tenant |
 | JS | get_discovery_counts-draft-soft-deleted-non-mc | MEDIUM | rpc-get-discovery-counts.spec.ts | BLOCKED |  | soft-delete-bypass |
-| JT | get_discovery_counts-instructor-student_responses-over-scope | MEDIUM | rpc-get-discovery-counts.spec.ts | BLOCKED |  | rls-bypass |
+| JT | get_discovery_counts-admin-student_responses-over-scope | MEDIUM | rpc-get-discovery-counts.spec.ts | BLOCKED |  | rls-bypass |
 | JU | deactivated-student-live-token-postgrest-rls-reads | MEDIUM | deactivated-student-live-token-reads.spec.ts | BLOCKED |  | rls-bypass |
 | JV | deactivated-student-live-token-invoker-rpc-reads | MEDIUM | deactivated-student-live-token-reads.spec.ts | BLOCKED |  | soft-delete-bypass |
 | JW | auth-signout-route-cross-site-forced-logout-active-caller | LOW | signout-route-deactivation.spec.ts | BLOCKED |  | cookie-state |
@@ -443,6 +443,7 @@
 | PS | end_finished_attempt_misconduct-then-owner-finish_quiz_session-complete_overdue-replay-regrade | MEDIUM | exam-end-finished-attempt-replay.spec.ts | BLOCKED | #1778 | sibling-guard-gap |
 | PV | quiz_sessions-end_actor-direct-write-invigilator-owner-admin-and-end-rpc-replay | MEDIUM | exam-end-actor-forgery.spec.ts | BLOCKED | #1778 | mass-assignment |
 | PZ | internal-exam-report-end_reason_text-notice-peer-student-page-and-postgrest | MEDIUM | exam-end-reason-report-idor.spec.ts | BLOCKED | #1778 | idor |
+| QA | instructors_read_sessions-instructors_read_students-same-org-instructor-direct-read | HIGH | staff-direct-reads-admin-only.spec.ts | BLOCKED | #1925 | rls-bypass |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
