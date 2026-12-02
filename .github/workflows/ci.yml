@@ -57,6 +57,9 @@ jobs:
       - name: Pre-push hook missing-timeout control
         run: node --test .claude/hooks/run-security-auditor.notimeout.test.mjs
 
+      - name: Security auditor — diff-failure fail-closed unit test
+        run: node --test .claude/hooks/run-security-auditor.diff-fail.test.mjs
+
       - name: Soft-delete column guard
         run: node .claude/hooks/check-soft-delete-guard.mjs
 
@@ -133,6 +136,18 @@ jobs:
       - name: Review gate — unit test
         run: node --test .claude/hooks/review-gate.test.mjs
 
+      - name: Review-gate lock pre-commit guard — unit test
+        run: node --test .claude/hooks/check-review-gate-lock.test.mjs
+
+      - name: Review-gate exempt-path predicate — unit test
+        run: node --test .claude/hooks/review-gate-exempt.test.mjs
+
+      - name: Lefthook shims fail closed — unit test
+        run: node --test .claude/hooks/lefthook-install.test.mjs
+
+      - name: Lefthook prepare script fails closed — unit test
+        run: node --test .claude/hooks/lefthook-prepare.test.mjs
+
       - name: Local CI lint runner — unit test
         run: node --test .claude/hooks/run-ci-lint.test.mjs
 
@@ -207,6 +222,7 @@ jobs:
           .claude/hooks/run-mutations.staged.test.mjs
           .claude/hooks/run-mutations.scope.test.mjs
           .claude/hooks/run-mutations.jobs.test.mjs
+          .claude/hooks/run-mutations.baseline.test.mjs
 
       # Pipeline spec invariant (Decision 62): .claude/pipeline.json is the single
       # source for each agent's model and tools, for the phase order, and

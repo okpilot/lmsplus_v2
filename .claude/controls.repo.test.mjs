@@ -25,7 +25,7 @@ import {
   withTodoControlFixture,
   withUnextractableTitleFixture,
   withUnregisteredCjsGuardFixture,
-} from './controls.fixtures.mjs'
+} from './hooks/controls.testkit.mjs'
 
 // CONTROL: red
 // GROUP: controls-always-passes

@@ -7,7 +7,8 @@
     ".claude/hooks/run-mutations.write.test.mjs",
     ".claude/hooks/run-mutations.staged.test.mjs",
     ".claude/hooks/run-mutations.scope.test.mjs",
-    ".claude/hooks/run-mutations.jobs.test.mjs"
+    ".claude/hooks/run-mutations.jobs.test.mjs",
+    ".claude/hooks/run-mutations.baseline.test.mjs"
   ],
   "mutations": [
     {
@@ -73,6 +74,13 @@
       "find": "    .filter(\n      (p, i) =>\n        !p.ok && p.directive !== 'TODO' && p.directive !== 'SKIP' && !isAggregate(points, i),\n    )",
       "replace": "    .filter(\n      (p, i) =>\n        p.ok && p.directive !== 'TODO' && p.directive !== 'SKIP' && !isAggregate(points, i),\n    )",
       "expectRed": [
+        "baseline runs once per data file, not per mutation",
+        "scratch checkout resolves root node_modules",
+        "a green baseline still grades CAUGHT normally",
+        "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
+        "a --staged run still selects a data file deleted from the working tree but present in the index",
+        "grades every mutation after a stale-anchor fault, not just those before it",
+        "a --staged run grades a file that is only staged, not committed",
         "reads the names of the tests that failed",
         "reports a green run as no failures rather than as unparseable",
         "reports the failing subtest and not the parent that merely propagates it",
@@ -84,11 +92,9 @@
         "--update-expected rewrites a MISMATCH from the set actually observed",
         "--update-expected writes nothing for a SURVIVED entry and says why",
         "a survivor still fails the run when another entry was rewritten",
+        "a normal run never writes to the data file",
         "a name the suite reddened twice is written once",
-        "two data files sharing a mutation id each get their own observed set",
-        "a --staged run grades a file that is only staged, not committed",
-        "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
-        "a --staged run still selects a data file deleted from the working tree but present in the index"
+        "two data files sharing a mutation id each get their own observed set"
       ],
       "note": "Inverting the core filter reddens every parseTap case. Every name it reddens is listed rather than the one the comment names — an exact-set comparison will not accept a subset. Anchor RE-POINTED in the same commit that reformatted its target: the SKIP-filter fix turned a one-line `.filter(...)` into a four-line form and orphaned this entry at count=0. Caught by implementation-critic BEFORE commit; uncaught it would have aborted the whole run at exit 2. expectRed WIDENED after the harness's own run reported MISMATCH: a test added later in the same branch also reddens under this break. Recorded rather than trimmed — a superset means the claim was under-specific (§7), and exact-set comparison is what surfaced it. expectRed widened again when the isAggregate SKIP test landed — THIRD occurrence of a new test invalidating existing entries on this branch, which is the maintenance pressure `--update-expected` is recorded in the spec to absorb."
     },
@@ -213,7 +219,13 @@
       "find": "  if (count !== 1) {",
       "replace": "  if (count !== 2) {",
       "expectRed": [
+        "baseline runs once per data file, not per mutation",
+        "scratch checkout resolves root node_modules",
+        "a green baseline still grades CAUGHT normally",
+        "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
+        "a --staged run still selects a data file deleted from the working tree but present in the index",
         "grades every mutation after a stale-anchor fault, not just those before it",
+        "a --staged run grades a file that is only staged, not committed",
         "accepts an anchor that occurs exactly once",
         "refuses an ambiguous anchor that occurs twice",
         "--update-expected rewrites a MISMATCH from the set actually observed",
@@ -221,10 +233,7 @@
         "a survivor still fails the run when another entry was rewritten",
         "a normal run never writes to the data file",
         "a name the suite reddened twice is written once",
-        "two data files sharing a mutation id each get their own observed set",
-        "a --staged run grades a file that is only staged, not committed",
-        "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
-        "a --staged run still selects a data file deleted from the working tree but present in the index"
+        "two data files sharing a mutation id each get their own observed set"
       ],
       "note": "The test's MUTATION: comment names this exact break. count=1 → condition true → throws (breaks 'accepts'); count=2 → condition false → no throw (breaks 'refuses ambiguous'). count=0 stays: 0!==2 is true → still throws. WIDENED when the spawned-process tests joined the suite list: those tests run the WHOLE harness against a temp repo, so a break in core decision logic reddens them too. That coupling is real, not noise — if this break ships, the end-to-end harness IS broken — and the exact-set comparison is what surfaced it rather than passing a superset as CAUGHT."
     },
@@ -233,6 +242,12 @@
       "find": "    mode: modes.length === 0 ? 'run' : modes[0].slice(2),",
       "replace": "    mode: modes.length === 0 ? 'list' : modes[0].slice(2),",
       "expectRed": [
+        "a suite test red with NO mutation applied is a FAULT, not CAUGHT",
+        "baseline runs once per data file, not per mutation",
+        "scratch checkout resolves root node_modules",
+        "a green baseline still grades CAUGHT normally",
+        "a baseline run with no TAP plan names the baseline target",
+        "a --staged run still selects a data file deleted from the working tree but present in the index",
         "grades every mutation after a stale-anchor fault, not just those before it",
         "exits 2 when a batch carries both a fault and a survivor, not 1",
         "refuses to report success when there was nothing at all to grade",
@@ -242,16 +257,15 @@
         "a staged run scopes to data files that touch what is staged, not every file on disk",
         "a --staged run grades the data file as staged, not an unstaged-only edit sitting on top",
         "a guard whose suite is absent at the ref is scoped out, not a fault",
+        "a data file on disk but absent from the index never becomes a --staged candidate",
+        "a --staged --guard naming a data file absent from the index refuses to run, not silently 0",
         "a --staged run exits 0 when nothing staged is in the scope of any guard",
         "a --staged run keeps a guard in scope when its target is renamed away",
         "reports a diagnostic when HEAD is unborn under --staged",
         "reports a diagnostic when the index has unresolved conflicts under --staged",
         "defaults to the run mode with no flags",
         "reads the value of the --scratch option",
-        "a normal run never writes to the data file",
-        "a --staged run still selects a data file deleted from the working tree but present in the index",
-        "a data file on disk but absent from the index never becomes a --staged candidate",
-        "a --staged --guard naming a data file absent from the index refuses to run, not silently 0"
+        "a normal run never writes to the data file"
       ],
       "note": "The bare command would print ids and exit 0 without running a mutation — indistinguishable from a fully caught run. expectRed WIDENED after the harness's own run reported MISMATCH: a test added later in the same branch also reddens under this break. Recorded rather than trimmed — a superset means the claim was under-specific (§7), and exact-set comparison is what surfaced it. WIDENED when the spawned-process tests joined the suite list: those tests run the WHOLE harness against a temp repo, so a break in core decision logic reddens them too. That coupling is real, not noise — if this break ships, the end-to-end harness IS broken — and the exact-set comparison is what surfaced it rather than passing a superset as CAUGHT."
     },
@@ -452,9 +466,13 @@
       "find": "  if (r.error) {\n",
       "replace": "  if (r.error !== undefined) {\n",
       "expectRed": [
-        "grades a run that finished on its own, whether it passed or failed",
+        "baseline runs once per data file, not per mutation",
+        "scratch checkout resolves root node_modules",
+        "a green baseline still grades CAUGHT normally",
+        "a baseline run with no TAP plan names the baseline target",
         "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
+        "grades a run that finished on its own, whether it passed or failed",
         "grades every mutation after a stale-anchor fault, not just those before it",
         "a --staged run grades a file that is only staged, not committed",
         "--update-expected rewrites a MISMATCH from the set actually observed",
@@ -491,14 +509,20 @@
       "id": "spawn-signal-throw-drops-mutation-id",
       "find": "`mutation ${mutId}: suite run killed by",
       "replace": "`mutation: suite run killed by",
-      "expectRed": ["refuses a run killed by something other than the timeout"],
+      "expectRed": [
+        "a baseline run with no TAP plan names the baseline target",
+        "refuses a run killed by something other than the timeout"
+      ],
       "note": "Pins the mutId in the signal throw, likewise unreachable from the timeout fixture."
     },
     {
       "id": "drop-fault-isolation",
       "find": "  let res\n  try {\n    res = await runMutation({ root, data, mut, base, ref })\n  } catch (err) {\n    return {\n      outcome: 'fault',\n      lines: [`  FAULT     ${mut.id}`, `    ${err.message}`],\n      result: null,\n    }\n  }\n",
       "replace": "  const res = await runMutation({ root, data, mut, base, ref })\n",
-      "expectRed": ["grades every mutation after a stale-anchor fault, not just those before it"],
+      "expectRed": [
+        "a suite test red with NO mutation applied is a FAULT, not CAUGHT",
+        "grades every mutation after a stale-anchor fault, not just those before it"
+      ],
       "note": "Without the catch the first fault unwinds to main()'s handler and the summary is never printed."
     },
     {
@@ -520,19 +544,22 @@
     },
     {
       "id": "spawn-timeout-option-shrunk",
-      "find": "      timeout: SUITE_TIMEOUT_MS,\n",
-      "replace": "      timeout: 1,\n",
+      "find": "    timeout: SUITE_TIMEOUT_MS,\n",
+      "replace": "    timeout: 1,\n",
       "expectRed": [
+        "baseline runs once per data file, not per mutation",
+        "scratch checkout resolves root node_modules",
+        "a green baseline still grades CAUGHT normally",
+        "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
+        "a --staged run still selects a data file deleted from the working tree but present in the index",
         "grades every mutation after a stale-anchor fault, not just those before it",
+        "a --staged run grades a file that is only staged, not committed",
         "--update-expected rewrites a MISMATCH from the set actually observed",
         "--update-expected writes nothing for a SURVIVED entry and says why",
         "a survivor still fails the run when another entry was rewritten",
         "a normal run never writes to the data file",
         "a name the suite reddened twice is written once",
-        "two data files sharing a mutation id each get their own observed set",
-        "a --staged run grades a file that is only staged, not committed",
-        "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
-        "a --staged run still selects a data file deleted from the working tree but present in the index"
+        "two data files sharing a mutation id each get their own observed set"
       ],
       "note": "Pins the timeout OPTION on the real spawnSync call, which no other recipe reaches — the rest drive assertSpawnUsable with synthetic results. Shrinking rather than deleting: deleting it needs a HANGING fixture, and a suite that hangs is the one thing a suite cannot be asked to do."
     },
@@ -1070,6 +1097,11 @@
       "find": "      results[i] = await tasks[i]()",
       "replace": "      results.push(await tasks[i]())",
       "expectRed": [
+        "a suite test red with NO mutation applied is a FAULT, not CAUGHT",
+        "baseline runs once per data file, not per mutation",
+        "scratch checkout resolves root node_modules",
+        "a green baseline still grades CAUGHT normally",
+        "a baseline run with no TAP plan names the baseline target",
         "runPool returns results in input order even when they complete out of order",
         "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
@@ -1173,6 +1205,24 @@
         "a CONTROL marker written inside a body names the test it sits in, not the next one",
         "a CONTROL marker separated from every test by code belongs to the header, not a test"
       ]
+    },
+    {
+      "id": "baseline-await-dropped",
+      "find": "    await baselineFor(data, { root, base, ref })\n",
+      "replace": "",
+      "expectRed": [
+        "a suite test red with NO mutation applied is a FAULT, not CAUGHT",
+        "baseline runs once per data file, not per mutation",
+        "a baseline run with no TAP plan names the baseline target"
+      ],
+      "note": "Without the baseline, a test already red lands in the mutated run's failing set and grades CAUGHT."
+    },
+    {
+      "id": "scratch-node-modules-symlink-dropped",
+      "find": "  if (existsSync(nm)) symlinkSync(nm, join(wt, 'node_modules'))\n",
+      "replace": "",
+      "expectRed": ["scratch checkout resolves root node_modules"],
+      "note": "Without the link the suite is red at baseline and every mutation FAULTs."
     }
   ],
   "notEncoded": [

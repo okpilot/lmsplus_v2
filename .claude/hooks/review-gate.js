@@ -3,16 +3,17 @@
 //
 // Wired twice in .claude/settings.json:
 //   PostToolUse Agent     a gate-round/conditional dispatch sets the lock; a plan-critic dispatch clears it. Always exits 0.
-//   PreToolUse Edit|Write blocks (exit 2) a production path while the lock is set.
+//   PreToolUse Edit|Write|NotebookEdit blocks (exit 2) a non-exempt path while the lock is set.
 //
 // Lock: .claude/review-gate.lock (gitignored). Present = set. One lock for every session and branch.
 // /fullpush step 11 deletes it after the push succeeds (.claude/skills/review-gate/agent-workflow.md § Pre-Push Review Gate).
 // Any session's plan-critic dispatch clears it; a lock no push clears blocks every session until deleted or the next plan-critic dispatch.
 // Blocks non-exempt paths under the project folder, including every `.claude/worktrees/*` checkout.
 // A failed lock write is logged to stderr and leaves the lock unset.
-// Paths are compared as spelled: files outside the project folder, a path reaching the project
-// through a symlink, and Bash redirects are not gated.
-// `.coderabbit.yaml` at a checkout root is exempt, like `.claude/` and `docs/`.
+// Paths are compared as spelled: files outside the project folder, and a path reaching the project
+// through a symlink, are not gated here.
+// Early warning only: a Bash, MCP terminal, Monitor or editor write never reaches this matcher. The enforcing gate is lefthook `review-gate-lock` (check-review-gate-lock.mjs).
+// BLOCKED: wiring (`settings.json`, `pipeline.json`, `gate-briefs.json`, guard sources). STAYS WRITABLE: see `isExemptWhileLocked` in review-gate-exempt.js, shared with the commit gate.
 // Roles come from .claude/pipeline.json `agents.<type>.role`.
 
 const { execFileSync } = require('node:child_process')
@@ -39,20 +40,12 @@ const REPO_ROOT = path.resolve(process.env.REVIEW_GATE_ROOT || mainCheckoutRoot(
 const PIPELINE_PATH = path.join(REPO_ROOT, '.claude', 'pipeline.json')
 const ARMING_ROLES = new Set(['gate-round', 'conditional'])
 const LOCK = path.join(REPO_ROOT, '.claude', 'review-gate.lock')
-const EXEMPT_DIRS = ['.claude', 'docs', path.join('apps', 'web', 'e2e')]
-const EXEMPT_FILES = ['.coderabbit.yaml']
 const WORKTREES_DIR = path.resolve(REPO_ROOT, '.claude', 'worktrees') + path.sep
 
 /** The checkout holding `filePath`: its worktree under .claude/worktrees/, else the main tree. */
 function checkoutRoot(filePath) {
   if (!filePath.startsWith(WORKTREES_DIR)) return REPO_ROOT
   return WORKTREES_DIR + filePath.slice(WORKTREES_DIR.length).split(path.sep)[0]
-}
-
-/** True when `filePath` sits in an exempt directory of its own checkout. */
-function inExemptDir(filePath) {
-  const root = checkoutRoot(filePath)
-  return EXEMPT_DIRS.some((dir) => filePath.startsWith(path.resolve(root, dir) + path.sep))
 }
 
 /** True when pipeline.json gives `subagentType` an arming role. */
@@ -80,17 +73,26 @@ function block(reason) {
 }
 
 /** Edit/Write check for `filePath`. */
-function onEdit(filePath) {
+function onEdit(rawPath) {
   if (!fs.existsSync(LOCK)) process.exit(0)
 
+  if (typeof rawPath !== 'string' || !rawPath) {
+    block('write with no recognised path field, after a review round.')
+  }
+
+  let isExemptWhileLocked
+  try {
+    ;({ isExemptWhileLocked } = require('./review-gate-exempt.js'))
+  } catch {
+    block('exempt-path module unreadable')
+  }
+
   // Collapse `..` segments so an exempt substring cannot mask a production target.
-  filePath = path.resolve(filePath)
+  const filePath = path.resolve(rawPath)
 
   if (!filePath.startsWith(REPO_ROOT + path.sep)) process.exit(0)
-  if (EXEMPT_FILES.some((f) => filePath === path.join(checkoutRoot(filePath), f))) process.exit(0)
-  if (filePath.includes('.test.') || inExemptDir(filePath) || filePath.endsWith('.md')) {
-    process.exit(0)
-  }
+  const rel = path.relative(checkoutRoot(filePath), filePath).split(path.sep).join('/')
+  if (isExemptWhileLocked(rel)) process.exit(0)
 
   block('production edit after a review round.')
 }
@@ -122,5 +124,5 @@ process.stdin.on('end', () => {
     }
     process.exit(0)
   }
-  onEdit(parsed?.tool_input?.file_path || '')
+  onEdit(parsed?.tool_input?.file_path || parsed?.tool_input?.notebook_path || '')
 })

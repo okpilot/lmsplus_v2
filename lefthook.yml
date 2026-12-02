@@ -3,14 +3,16 @@
 # ============================================================================
 #
 # Layer 1: pre-commit  — BLOCKING — catches broken code before git history
-# Layer 2: commit-msg  — BLOCKING — conventional commits + decisions-ledger
+# Layer 2: commit-msg  — BLOCKING — conventional commits + decisions-ledger + review-gate-lock
 # Layer 3: pre-push    — BLOCKING — security gate (final defense)
 #
 # NOTE: Code review, doc updates, and test writing are NOT here. A commit triggers
-# nothing. They run as Claude Code subagents (Agent tool) in ONE pre-push loop over
+# no review round. They run as Claude Code subagents (Agent tool) in ONE pre-push loop over
 # the branch diff, so findings flow back into the conversation before the push.
 # See CLAUDE.md § Pre-push review gate.
 # ============================================================================
+
+assert_lefthook_installed: true
 
 pre-commit:
   # NOT parallel: `biome-check` runs with `stage_fixed: true`, so it rewrites and RESTAGES files
@@ -22,6 +24,14 @@ pre-commit:
   # The stage is sub-second serially; correctness wins over the saving.
   parallel: false
   commands:
+    # While a review round is open, refuse a commit unless the index is non-empty AND every staged
+    # path is exempt per `isExemptWhileLocked` (.claude/hooks/review-gate-exempt.js), the predicate
+    # review-gate.js applies to an edit. A plan-critic dispatch clears the lock.
+    # Outside the gate: a commit that skips lefthook's hooks or changes the gate's own inputs (hook files, lefthook.yml/lefthook-local.yml, the lock file) in the working tree (#1901).
+    # NO glob. lefthook skips a command when nothing is staged; the `commit-msg` copy runs on every commit.
+    # Commands run alphabetically by name, not in file order; a failure does not stop the rest (no piped: true).
+    review-gate-lock:
+      run: node .claude/hooks/check-review-gate-lock.mjs
     biome-check:
       glob: "*.{js,ts,jsx,tsx,json,mjs,cjs}"
       run: npx biome check --write --no-errors-on-unmatched {staged_files}
@@ -69,6 +79,9 @@ pre-commit:
 
 commit-msg:
   commands:
+    # Runs on every commit, empty index included (pre-commit skips an empty index). Same script.
+    review-gate-lock:
+      run: node .claude/hooks/check-review-gate-lock.mjs
     commitlint:
       run: npx commitlint --edit "{1}"
     # Block an edit to an existing docs/decisions.md line other than an appended marker

@@ -1,0 +1,182 @@
+{
+  "_": "Mutations on the shared exempt-path predicate, graded by its pure table test.",
+  "target": ".claude/hooks/review-gate-exempt.js",
+  "suites": [".claude/hooks/review-gate-exempt.test.mjs"],
+  "mutations": [
+    {
+      "id": "review-gate-exempt-dirs-unanchored",
+      "find": "relPath.startsWith(dir)",
+      "replace": "relPath.startsWith(dir.slice(0, -1))",
+      "expectRed": [
+        "isExemptWhileLocked: \"docs-x/a.ts\" is not exempt",
+        "isExemptWhileLocked: \"apps/web/e2e-x/a.ts\" is not exempt"
+      ],
+      "note": "Matches an exempt directory name without its trailing separator — a sibling like docs-x/ or apps/web/e2e-x/ passes as if it were inside the exempt directory."
+    },
+    {
+      "id": "review-gate-exempt-dirs-nested",
+      "find": "relPath.startsWith(dir)",
+      "replace": "relPath.includes(dir)",
+      "expectRed": [
+        "isExemptWhileLocked: \"vendor/apps/web/e2e/x.ts\" is not exempt",
+        "isExemptWhileLocked: \"vendor/.claude/rules/x.txt\" is not exempt",
+        "isExemptWhileLocked: \"vendor/docs/x.ts\" is not exempt"
+      ],
+      "note": "Matches an exempt directory anywhere in the path — a nested vendor/docs/ or vendor/apps/web/e2e/ passes as if it were the repo-root directory."
+    },
+    {
+      "id": "review-gate-test-substring-absolute",
+      "find": "TEST_FILE.test(segments[segments.length - 1])",
+      "replace": "relPath.includes('.test.')",
+      "expectRed": [
+        "isExemptWhileLocked: \"src/foo.test.d/prod.ts\" is not exempt",
+        "isExemptWhileLocked: \"supabase/migrations/20261201000000_fix.test.sql\" is not exempt",
+        "isExemptWhileLocked: \"tsconfig.test.json\" is not exempt",
+        "isExemptWhileLocked: \"src/foo.test.ts.bak\" is not exempt"
+      ],
+      "note": "Matches `.test.` against the whole path — any directory named like a test file exempts every production file beneath it."
+    },
+    {
+      "id": "review-gate-test-suffix-unrestricted",
+      "find": "TEST_FILE.test(segments[segments.length - 1])",
+      "replace": "segments[segments.length - 1].includes('.test.')",
+      "expectRed": [
+        "isExemptWhileLocked: \"supabase/migrations/20261201000000_fix.test.sql\" is not exempt",
+        "isExemptWhileLocked: \"tsconfig.test.json\" is not exempt",
+        "isExemptWhileLocked: \"src/foo.test.ts.bak\" is not exempt"
+      ],
+      "note": "Any basename containing `.test.` exempts, a `.test.sql` migration or `tsconfig.test.json` is committable while locked."
+    },
+    {
+      "id": "review-gate-test-regex-unanchored",
+      "find": "\\.test\\.(?:ts|tsx|mjs|sh)$/",
+      "replace": "\\.test\\.(?:ts|tsx|mjs|sh)/",
+      "expectRed": ["isExemptWhileLocked: \"src/foo.test.ts.bak\" is not exempt"],
+      "note": "An unanchored suffix exempts `.test.ts.bak`."
+    },
+    {
+      "id": "review-gate-test-suffix-ts-dropped",
+      "find": "(?:ts|tsx|mjs|sh)",
+      "replace": "(?:tsx|mjs|sh)",
+      "expectRed": ["isExemptWhileLocked: \"src/foo.test.ts\" is exempt"],
+      "note": "Dropping `ts` leaves `.test.ts` blocked."
+    },
+    {
+      "id": "review-gate-test-suffix-tsx-dropped",
+      "find": "ts|tsx|mjs|sh",
+      "replace": "ts|mjs|sh",
+      "expectRed": ["isExemptWhileLocked: \"apps/web/lib/foo.test.tsx\" is exempt"],
+      "note": "Dropping `tsx` leaves `.test.tsx` blocked."
+    },
+    {
+      "id": "review-gate-test-suffix-mjs-dropped",
+      "find": "|mjs|sh)",
+      "replace": "|sh)",
+      "expectRed": ["isExemptWhileLocked: \".claude/hooks/review-gate-exempt.test.mjs\" is exempt"],
+      "note": "Dropping `mjs` leaves `.test.mjs` blocked."
+    },
+    {
+      "id": "review-gate-test-suffix-sh-dropped",
+      "find": "|mjs|sh)",
+      "replace": "|mjs)",
+      "expectRed": [
+        "isExemptWhileLocked: \".claude/hooks/run-security-auditor.test.sh\" is exempt"
+      ],
+      "note": "Dropping `sh` leaves `.test.sh` blocked."
+    },
+    {
+      "id": "review-gate-hooks-suffixes-unscoped",
+      "find": "return relPath.startsWith(HOOKS_DIR) && HOOKS_SUFFIXES.some((s) => relPath.endsWith(s))",
+      "replace": "return HOOKS_SUFFIXES.some((s) => relPath.endsWith(s))",
+      "expectRed": [
+        "isExemptWhileLocked: \"src/x.testkit.mjs\" is not exempt",
+        "isExemptWhileLocked: \"src/x.mutations.json\" is not exempt",
+        "isExemptWhileLocked: \".claude/hooks-extra/x.testkit.mjs\" is not exempt"
+      ],
+      "note": "Drops the hooks-directory scope — a `.testkit.mjs` or `.mutations.json` anywhere passes, so a production path renamed to either is committable."
+    },
+    {
+      "id": "review-gate-hooks-dir-prefix-no-sep",
+      "find": "const HOOKS_DIR = '.claude/hooks/'",
+      "replace": "const HOOKS_DIR = '.claude/hooks'",
+      "expectRed": ["isExemptWhileLocked: \".claude/hooks-extra/x.testkit.mjs\" is not exempt"],
+      "note": "Drops the trailing separator — `.claude/hooks-extra/` matches as if it were inside `.claude/hooks/`."
+    },
+    {
+      "id": "review-gate-claude-wholly-exempt",
+      "find": "  '.claude/rules/',\n",
+      "replace": "  '.claude/',\n",
+      "expectRed": [
+        "isExemptWhileLocked: \".claude/hooks/review-gate.js\" is not exempt",
+        "isExemptWhileLocked: \".claude/hooks-extra/x.testkit.mjs\" is not exempt",
+        "isExemptWhileLocked: \".claude/settings.json\" is not exempt",
+        "isExemptWhileLocked: \".claude/pipeline.json\" is not exempt",
+        "isExemptWhileLocked: \".claude/hooks/gate-briefs.json\" is not exempt"
+      ],
+      "note": "Exempts all of `.claude/` — review-gate.js, settings.json, pipeline.json and gate-briefs.json become committable while locked."
+    },
+    {
+      "id": "review-gate-coderabbit-not-exempt",
+      "find": "const EXEMPT_FILES = [\n  '.coderabbit.yaml',\n  '.claude/limits.json',\n  '.claude/prose-paths.json',\n  '.claude/md-allowlist.json',\n]",
+      "replace": "const EXEMPT_FILES = []",
+      "expectRed": [
+        "isExemptWhileLocked: \".coderabbit.yaml\" is exempt",
+        "isExemptWhileLocked: \".claude/limits.json\" is exempt",
+        "isExemptWhileLocked: \".claude/prose-paths.json\" is exempt",
+        "isExemptWhileLocked: \".claude/md-allowlist.json\" is exempt"
+      ],
+      "note": "No file exemption — the .coderabbit.yaml edit coderabbit-sync requires and the baseline re-records are refused while locked."
+    },
+    {
+      "id": "review-gate-baselines-not-exempt",
+      "find": "  '.claude/limits.json',\n  '.claude/prose-paths.json',\n  '.claude/md-allowlist.json',\n",
+      "replace": "",
+      "expectRed": [
+        "isExemptWhileLocked: \".claude/limits.json\" is exempt",
+        "isExemptWhileLocked: \".claude/prose-paths.json\" is exempt",
+        "isExemptWhileLocked: \".claude/md-allowlist.json\" is exempt"
+      ],
+      "note": "Drops the baseline files only — a test edit that must re-record limits.json, prose-paths.json or md-allowlist.json is refused while locked, .coderabbit.yaml stays exempt."
+    },
+    {
+      "id": "review-gate-exempt-files-unanchored",
+      "find": "EXEMPT_FILES.includes(relPath)",
+      "replace": "EXEMPT_FILES.some((f) => relPath.endsWith(f))",
+      "expectRed": [
+        "isExemptWhileLocked: \"a/.coderabbit.yaml\" is not exempt",
+        "isExemptWhileLocked: \"x/.claude/limits.json\" is not exempt",
+        "isExemptWhileLocked: \"x/.claude/prose-paths.json\" is not exempt",
+        "isExemptWhileLocked: \"x/.claude/md-allowlist.json\" is not exempt"
+      ],
+      "note": "Matches an exempt file name anywhere — a nested vendor/.coderabbit.yaml passes."
+    },
+    {
+      "id": "review-gate-e2e-always-blocks",
+      "find": "  'apps/web/e2e/',\n",
+      "replace": "",
+      "expectRed": ["isExemptWhileLocked: \"apps/web/e2e/a.spec.ts\" is exempt"],
+      "note": "Removes the apps/web/e2e/ allowance — e2e-writer and red-team specs are refused while locked."
+    },
+    {
+      "id": "review-gate-exempt-dotdot-allowed",
+      "find": "  if (segments.includes('..')) return false\n",
+      "replace": "",
+      "expectRed": [
+        "isExemptWhileLocked: \"../docs/x.md\" is not exempt",
+        "isExemptWhileLocked: \"docs/../apps/web/lib/foo.ts\" is not exempt"
+      ],
+      "note": "Drops the `..` segment rejection — `docs/../apps/web/lib/foo.ts` and `../docs/x.md` pass on their exempt prefix or suffix."
+    },
+    {
+      "id": "review-gate-deny-set-dropped",
+      "find": "if (DENY.includes(relPath)) return false",
+      "replace": "",
+      "expectRed": [
+        "isExemptWhileLocked: \".claude/pipeline.test.mjs\" is not exempt",
+        "isExemptWhileLocked: \".claude/controls.test.mjs\" is not exempt",
+        "isExemptWhileLocked: \".claude/agents/security-auditor.md\" is not exempt"
+      ],
+      "note": "Drops the DENY check — the pipeline and controls guard tests and the security-auditor prompt pass on their test-file or .claude/agents/ exemption."
+    }
+  ]
+}

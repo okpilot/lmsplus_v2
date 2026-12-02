@@ -1,0 +1,121 @@
+{
+  "_": "Planted red/green controls linked by GROUP marker to the spawned tests that drive the pre-commit lock guard's exit code.",
+  "target": ".claude/hooks/check-review-gate-lock.mjs",
+  "suites": [".claude/hooks/check-review-gate-lock.test.mjs"],
+  "mutations": [
+    {
+      "id": "check-review-gate-lock-always-passes",
+      "find": "  process.exit(1)\n}\n",
+      "replace": "  process.exit(0)\n}\n",
+      "expectRed": [
+        "exits 1 naming plan-critic when the review-gate lock exists",
+        "resolves the main checkout lock from a worktree",
+        "exits 1 naming the common dir when run outside a git repository",
+        "exits 1 when the lock sits under REVIEW_GATE_ROOT, not the checkout",
+        "exits 1 naming the path while locked when a production path is staged",
+        "exits 1 while locked when an exempt and a production path are staged together",
+        "exits 1 naming plan-critic while locked when the index is empty",
+        "exits 1 while locked when a production file is renamed to an exempt .md path",
+        "in a linked worktree: exempt staged path exits 0, production staged path exits 1",
+        ".testkit.mjs is exempt only under .claude/hooks/",
+        "exits 1 naming the diff failure while locked when git diff --cached fails"
+      ],
+      "note": "`refuse` exits 0 — every refusal (lock, empty index, non-exempt path, diff failure) lets the commit land while a review round is open."
+    },
+    {
+      "id": "check-review-gate-lock-always-blocks",
+      "find": "const EXIT_ALLOW = 0\n",
+      "replace": "const EXIT_ALLOW = 1\n",
+      "expectRed": [
+        "exits 0 when no review-gate lock exists",
+        "exits 0 while locked when the only staged path is docs/x.md",
+        "exits 0 while locked when the staged path is a spec-workflow tasks.md",
+        "in a linked worktree: exempt staged path exits 0, production staged path exits 1",
+        ".testkit.mjs is exempt only under .claude/hooks/"
+      ],
+      "note": "Both success exits (no lock, every staged path exempt) refuse — every commit is refused whether or not a round is open."
+    },
+    {
+      "id": "check-review-gate-lock-no-common-dir",
+      "find": "['rev-parse', '--path-format=absolute', '--git-common-dir']",
+      "replace": "['rev-parse', '--show-toplevel']",
+      "expectRed": [
+        "exits 1 naming plan-critic when the review-gate lock exists",
+        "resolves the main checkout lock from a worktree",
+        "exits 1 naming the path while locked when a production path is staged",
+        "exits 1 while locked when an exempt and a production path are staged together",
+        "exits 1 naming plan-critic while locked when the index is empty",
+        "exits 1 while locked when a production file is renamed to an exempt .md path",
+        "in a linked worktree: exempt staged path exits 0, production staged path exits 1",
+        ".testkit.mjs is exempt only under .claude/hooks/",
+        "exits 1 naming the diff failure while locked when git diff --cached fails"
+      ],
+      "note": "Resolves the checkout's own toplevel instead of the shared common dir. `dirname` then points one level ABOVE the repository, so no lock is found in either case: the main checkout stops gating too, not only the worktree."
+    },
+    {
+      "id": "check-review-gate-lock-unresolvable-passes",
+      "find": "} catch (err) {\n  refuse(\n    `cannot resolve",
+      "replace": "} catch (err) {\n  process.exit(0)\n  refuse(\n    `cannot resolve",
+      "expectRed": ["exits 1 naming the common dir when run outside a git repository"],
+      "note": "An unresolvable git common dir ALLOWS the commit instead of refusing it. The sibling `no-common-dir` mutation reaches this catch but is graded by the lock-check tests only; this mutation grades the catch's exit code."
+    },
+    {
+      "id": "check-review-gate-lock-ignores-review-gate-root",
+      "find": "if (redirected) roots.push(path.resolve(redirected))\n",
+      "replace": "if (false) roots.push(path.resolve(redirected))\n",
+      "expectRed": ["exits 1 when the lock sits under REVIEW_GATE_ROOT, not the checkout"],
+      "note": "The guard stops consulting REVIEW_GATE_ROOT while review-gate.js still WRITES the lock there, so the two halves of one gate look in different places and a commit passes with a round open."
+    },
+    {
+      "id": "check-review-gate-lock-exempt-all-passes",
+      "find": "staged.find((p) => !isExempt(p))",
+      "replace": "staged.find((p) => !true)",
+      "expectRed": [
+        "exits 1 naming the path while locked when a production path is staged",
+        "exits 1 while locked when an exempt and a production path are staged together",
+        "exits 1 while locked when a production file is renamed to an exempt .md path",
+        "in a linked worktree: exempt staged path exits 0, production staged path exits 1",
+        ".testkit.mjs is exempt only under .claude/hooks/"
+      ],
+      "note": "Every staged path counts as exempt — a production path commits while a review round is open."
+    },
+    {
+      "id": "check-review-gate-lock-empty-index-passes",
+      "find": "if (staged.length === 0) {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "exits 1 naming plan-critic when the review-gate lock exists",
+        "resolves the main checkout lock from a worktree",
+        "exits 1 when the lock sits under REVIEW_GATE_ROOT, not the checkout",
+        "exits 1 naming plan-critic while locked when the index is empty"
+      ],
+      "note": "The empty-index refusal is dropped — `--amend -m` and `--allow-empty` rewrite reviewed history with a round open."
+    },
+    {
+      "id": "check-review-gate-lock-renames-detected",
+      "find": ", '--no-renames'",
+      "replace": "",
+      "expectRed": ["exits 1 while locked when a production file is renamed to an exempt .md path"],
+      "note": "Rename detection is on — `git mv src/q.ts src/q.md` lists only the exempt new path and the production source slips through."
+    },
+    {
+      "id": "check-review-gate-lock-git-fail-passes",
+      "find": "    return refuse(`git diff --cached failed",
+      "replace": "    process.exit(0)\n    return refuse(`git diff --cached failed",
+      "expectRed": ["exits 1 naming the diff failure while locked when git diff --cached fails"],
+      "note": "A failed `git diff --cached` allows the commit instead of refusing it."
+    },
+    {
+      "id": "check-review-gate-lock-exempt-set-refused",
+      "find": "}\n\nprocess.exit(EXIT_ALLOW)\n",
+      "replace": "}\n\nprocess.exit(1)\n",
+      "expectRed": [
+        "exits 0 while locked when the only staged path is docs/x.md",
+        "exits 0 while locked when the staged path is a spec-workflow tasks.md",
+        "in a linked worktree: exempt staged path exits 0, production staged path exits 1",
+        ".testkit.mjs is exempt only under .claude/hooks/"
+      ],
+      "note": "The all-exempt success exit refuses — a docs-only or tasks.md commit is blocked while a round is open (#1824)."
+    }
+  ]
+}
