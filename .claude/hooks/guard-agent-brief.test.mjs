@@ -593,3 +593,10 @@ test('test-writer.md no longer hands unrunnable mutations to the orchestrator', 
   const md = readFileSync(path.join(HOOKS_DIR, '..', 'agents', 'test-writer.md'), 'utf8')
   assert.doesNotMatch(md, /orchestrator's to run/)
 })
+
+test('the test-writer template requires a final fenced json block of replayable rows', () => {
+  const t = TEMPLATES['test-writer']
+  assert.match(t, /final fenced json block/)
+  assert.match(t, /\{test, target, find, replace, claim\}/)
+  assert.match(t, /a unit test row is never unrun/)
+})
