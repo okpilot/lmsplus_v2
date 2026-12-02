@@ -12,6 +12,7 @@
       "replace": "{\n  const realExit = process.exit\n  process.exit = () => {\n    throw new Error('exit')\n  }\n  try {\n    main()\n  } catch {}\n  realExit(0)\n}",
       "expectRed": [
         "a B1 finding absent from the baseline fails --all",
+        "B3 blocks a try whose second call has no own error binding when another call reads r1.error",
         "a stale baseline row fails --all",
         "a second identical B1 line is a new finding, keyed by occurrence index",
         "B2 findings are never baselined: --update-baseline writes no B2 row and the run still fails",
@@ -93,6 +94,15 @@
         "B2 passes a cast of a parameter or catch variable that shadows the tainted data"
       ],
       "note": "Every run exits 1."
+    },
+    {
+      "id": "b3-try-bare-error-access-accepted",
+      "find": "if (ts.isIdentifier(n) && names.has(n.text)) hit = true",
+      "replace": "if ((ts.isPropertyAccessExpression(n) && n.name.text === 'error') || (ts.isIdentifier(n) && names.has(n.text))) hit = true",
+      "expectRed": [
+        "B3 blocks a try whose second call has no own error binding when another call reads r1.error"
+      ],
+      "note": "A bare .error access on any object satisfies the try check."
     },
     {
       "id": "check-test-cleanup-guards-b3-try-always-isolated",

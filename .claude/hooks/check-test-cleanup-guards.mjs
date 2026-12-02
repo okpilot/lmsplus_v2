@@ -453,8 +453,6 @@ const helperAwait = (stmt) => {
   return hit
 }
 
-const isErrorAccess = (n) => ts.isPropertyAccessExpression(n) && n.name.text === 'error'
-
 /**
  * The try block awaits DML but a call has no `error` binding read in `if (...)` / `expect(...)`.
  * Every awaited call needs its own binding (`{ error }`, alias, or `const r` read as `r`/`r.error`).
@@ -484,7 +482,7 @@ function tryUnchecked(tryStmt, body) {
     let hit = false
     const v = (n) => {
       if (hit) return
-      if (isErrorAccess(n) || (ts.isIdentifier(n) && names.has(n.text))) hit = true
+      if (ts.isIdentifier(n) && names.has(n.text)) hit = true
       else ts.forEachChild(n, v)
     }
     v(e)
