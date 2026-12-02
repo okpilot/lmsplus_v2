@@ -155,9 +155,25 @@ async function buildWorld(tag: string) {
     c,
     sub: refs.subjectId,
     async teardown() {
-      await cleanupTestData({ admin, orgId: orgA, userIds: aIds })
-      await cleanupTestData({ admin, orgId: orgB, userIds: bIds })
-      await cleanupReferenceData({ admin, refs: [refs] })
+      const errors: string[] = []
+      try {
+        await cleanupTestData({ admin, orgId: orgA, userIds: aIds })
+      } catch (e) {
+        errors.push(String(e))
+      }
+      try {
+        await cleanupTestData({ admin, orgId: orgB, userIds: bIds })
+      } catch (e) {
+        errors.push(String(e))
+      }
+      if (!errors.length) {
+        try {
+          await cleanupReferenceData({ admin, refs: [refs] })
+        } catch (e) {
+          errors.push(String(e))
+        }
+      }
+      if (errors.length) throw new Error(errors.join('; '))
     },
     async sitting(
       o: {
@@ -326,15 +342,7 @@ describe('RPC: notes and incidents writers (#1778 3.14a)', () => {
     await w.setUser(w.u.a2, { deleted_at: new Date().toISOString() })
   })
   afterAll(async () => {
-    const errors: string[] = []
-    if (w) {
-      const notes = await admin.from(NOTE_T).delete().eq('organization_id', w.orgA).select('id')
-      if (notes.error) errors.push(notes.error.message)
-      const incidents = await admin.from(INC_T).delete().eq('organization_id', w.orgA).select('id')
-      if (incidents.error) errors.push(incidents.error.message)
-    }
     await w?.teardown()
-    if (errors.length) throw new Error(errors.join('; '))
   })
   type Cl = { rpc: (f: string, a: object) => PromiseLike<Res> }
   const addNote = (c: Cl, s: string | null, t: string | null) =>

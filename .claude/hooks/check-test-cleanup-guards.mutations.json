@@ -50,7 +50,9 @@
         "B3 blocks a try step whose catch pushes to an array nothing reads",
         "B3 blocks a finally-only try step",
         "B3 blocks a try whose delete has no error binding when another call in it is checked",
-        "B2 blocks an outer cast when a callback elsewhere reuses the name data"
+        "B2 blocks an outer cast when a callback elsewhere reuses the name data",
+        "B3 blocks a try whose only error check is an if that logs without failing",
+        "B3 blocks a try whose only read of the result is an if that logs without failing"
       ],
       "note": "Every exit, blocking or could-not-run, forced to 0."
     },
@@ -91,7 +93,9 @@
         "B3 passes a try step whose catch pushes to an array thrown at the end",
         "B3 passes a try whose every awaited call has its own error binding checked",
         "B3 passes a try step whose error binding is checked with expect",
-        "B2 passes a cast of a parameter or catch variable that shadows the tainted data"
+        "B2 passes a cast of a parameter or catch variable that shadows the tainted data",
+        "B3 passes a try whose error check throws",
+        "B3 passes a try whose error check accumulates into an array thrown at the end"
       ],
       "note": "Every run exits 1."
     },
@@ -114,7 +118,9 @@
         "B3 blocks a try step whose catch pushes to an array nothing reads",
         "B3 blocks a finally-only try step",
         "B3 blocks a try whose delete has no error binding when another call in it is checked",
-        "B3 blocks a try whose second call has no own error binding when another call reads r1.error"
+        "B3 blocks a try whose second call has no own error binding when another call reads r1.error",
+        "B3 blocks a try whose only error check is an if that logs without failing",
+        "B3 blocks a try whose only read of the result is an if that logs without failing"
       ],
       "note": "A try-wrapped DML step is never flagged."
     },
@@ -200,7 +206,9 @@
         "staged mode reads the index, not the working copy",
         "B3 passes a try step whose catch pushes to an array thrown at the end",
         "B3 passes a try whose every awaited call has its own error binding checked",
-        "B3 passes a try step whose error binding is checked with expect"
+        "B3 passes a try step whose error binding is checked with expect",
+        "B3 passes a try whose error check throws",
+        "B3 passes a try whose error check accumulates into an array thrown at the end"
       ],
       "note": "A chained .select no longer clears B1."
     },
@@ -273,6 +281,16 @@
         "B2 passes a cast of a parameter or catch variable that shadows the tainted data"
       ],
       "note": "A parameter or catch variable named data inherits the outer taint."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-if-body-ignored",
+      "find": "ts.isIfStatement(n) && failsLoudly(n.thenStatement, body)",
+      "replace": "ts.isIfStatement(n)",
+      "expectRed": [
+        "B3 blocks a try whose only error check is an if that logs without failing",
+        "B3 blocks a try whose only read of the result is an if that logs without failing"
+      ],
+      "note": "A log-only if branch counts as checked."
     }
   ]
 }

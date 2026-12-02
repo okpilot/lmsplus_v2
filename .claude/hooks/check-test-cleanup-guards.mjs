@@ -19,14 +19,14 @@
 //                         awaiting .update/.delete/.insert/.upsert, found through if/loops/switch/blocks)
 //                         where a non-try DML step has no `X.push(` in the same or the next sibling
 //                         statement whose X a later throw or expect(X) reads, or a try block awaits
-//                         DML without reading `error` from the result and branching on it
+//                         DML without reading `error` from the result and throwing or accumulating on it
 //                         (supabase-js returns errors, so a catch alone never fires). Zero baseline.
 //
 // Usage:  node .claude/hooks/check-test-cleanup-guards.mjs --staged <files...>   (pre-commit)
 //         node .claude/hooks/check-test-cleanup-guards.mjs --all                  (CI; tracked files)
 //         node .claude/hooks/check-test-cleanup-guards.mjs --update-baseline      (human only)
 // Exit:   0 clean | 1 finding or stale baseline row | 2 could not run
-// Known limits: B2 ignores (x as unknown) as T, <T>x and res.data of a stored rpc result (a floor); B1 occurrence-index drift; B1 key churns on file rename or reformat; helper bodies are not checked (best-effort by design); CodeRabbit reviews them.
+// Known limits: B2 ignores (x as unknown) as T, <T>x and res.data of a stored rpc result (a floor); B1 occurrence-index drift; B1 key churns on file rename or reformat; B1 baseline keys a multi-line chain by its first line + index, so a same-file fix plus a new violation can swap places; helper bodies are not checked (best-effort by design); CodeRabbit reviews them.
 // Baseline `.claude/test-guard-baseline.json` holds B1 rows only, key
 // `B1:<path>@<sha16 of trimmed line>#<occurrence index>`. Enforcement never writes it; staged
 // mode skips the stale-row check.
@@ -491,7 +491,7 @@ function tryUnchecked(tryStmt, body) {
   const conds = []
   const find = (n) => {
     if (isFn(n)) return
-    if (ts.isIfStatement(n)) conds.push(n.expression)
+    if (ts.isIfStatement(n) && failsLoudly(n.thenStatement, body)) conds.push(n.expression)
     else if (
       ts.isCallExpression(n) &&
       ts.isIdentifier(n.expression) &&
@@ -505,6 +505,25 @@ function tryUnchecked(tryStmt, body) {
   if (!checked) return true
   const cb = tryStmt.catchClause?.block
   return !(cb && pushTargets(cb).some((p) => finalCheck(body, p.id, p.end)))
+}
+
+/** `stmt` throws, calls `expect(`, or pushes to an array a later throw/expect reads. */
+function failsLoudly(stmt, body) {
+  let ok = false
+  const v = (n) => {
+    if (ok) return
+    if (ts.isThrowStatement(n)) ok = true
+    else if (
+      ts.isCallExpression(n) &&
+      ts.isIdentifier(n.expression) &&
+      n.expression.text === 'expect'
+    )
+      ok = true
+    else if (isPush(n) && finalCheck(body, n.expression.expression.text, n.end)) ok = true
+    if (!ok) ts.forEachChild(n, v)
+  }
+  v(stmt)
+  return ok
 }
 
 const isPush = (n) =>
