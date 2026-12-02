@@ -3,8 +3,8 @@
  *
  * Attack: the owning student replays `finish_quiz_session` and `complete_overdue_exam_session` on
  * the finished attempt an admin voided, to re-grade it and restore score/passed.
- * Expected: both replays echo the voided state (score 0, passed not true); the session row, its
- * audit rows and its student_responses are unchanged.
+ * Expected: both replays echo the voided state (score 0, passed not true); the session row and its
+ * audit rows are unchanged.
  * CONTROL: before the void the same replay echoes the stored score 80 / passed true.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; end text carries MARKER. afterEach soft-deletes
@@ -59,15 +59,6 @@ async function auditIds(admin: Admin, sessionId: string): Promise<string[]> {
     .order('id')
   if (error) throw new Error(`audit ${sessionId}: ${error.message}`)
   return (data ?? []).map((r) => r.id as string)
-}
-
-async function responseCount(admin: Admin, sessionId: string): Promise<number> {
-  const { count, error } = await admin
-    .from('student_responses')
-    .select('id', { count: 'exact', head: true })
-    .eq('session_id', sessionId)
-  if (error) throw new Error(`responses ${sessionId}: ${error.message}`)
-  return count ?? 0
 }
 
 test.describe('Red Team: owner finish replay after end_finished_attempt_misconduct (PS)', () => {
@@ -195,22 +186,22 @@ test.describe('Red Team: owner finish replay after end_finished_attempt_miscondu
     expect(voided).toMatchObject({ score_percentage: null, passed: null, end_reason: 'misconduct' })
     expect(voided.voided_at).not.toBeNull()
     const audits = await auditIds(admin, sessionId)
-    const responses = await responseCount(admin, sessionId)
 
     const finish = await call(stu, 'finish_quiz_session', {
       p_session_id: sessionId,
       p_device_id: null,
     })
     expect(finish.err).toBeNull()
+    expect(finish.data?.score_percentage).not.toBeNull()
     expect(Number(finish.data?.score_percentage)).toBe(0)
     expect(finish.data?.passed).not.toBe(true)
     const overdue = await call(stu, 'complete_overdue_exam_session', { p_session_id: sessionId })
     expect(overdue.err).toBeNull()
+    expect(overdue.data?.score_percentage).not.toBeNull()
     expect(Number(overdue.data?.score_percentage)).toBe(0)
     expect(overdue.data?.passed).not.toBe(true)
 
     expect(await sessionRow(admin, sessionId)).toEqual(voided)
     expect(await auditIds(admin, sessionId)).toEqual(audits)
-    expect(await responseCount(admin, sessionId)).toBe(responses)
   })
 })

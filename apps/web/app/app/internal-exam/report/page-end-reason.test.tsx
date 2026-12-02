@@ -59,6 +59,7 @@ describe('internal-exam report page end-reason banner', () => {
 
   it('shows no banner when endReason is null (AC 11)', async () => {
     await renderPage({ voided: true, endReason: null, endReasonText: null })
+    expect(screen.getByTestId('result-summary')).toBeInTheDocument()
     expect(document.querySelector('[data-slot="alert"]')).toBeNull()
   })
 })

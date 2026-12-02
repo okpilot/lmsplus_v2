@@ -16,7 +16,7 @@ const summary = (over: Record<string, unknown>) =>
     scorePercentage: 0,
     startedAt: '2026-03-12T10:00:00Z',
     endedAt: '2026-03-12T10:03:30Z',
-    passed: null,
+    passed: false,
     timeLimitSeconds: null,
     voided: true,
     endReason: null,
@@ -26,6 +26,11 @@ const summary = (over: Record<string, unknown>) =>
   }) as unknown as QuizReportSummary
 
 describe('ResultSummary voided card end reason (AC 12)', () => {
+  it('control: a non-voided failed exam shows Failed', () => {
+    render(<ResultSummary summary={summary({ voided: false })} />)
+    expect(screen.getByText('Failed')).toBeInTheDocument()
+  })
+
   it('shows "Ended by invigilator", never Voided, for an invigilator misconduct end', () => {
     render(
       <ResultSummary summary={summary({ endReason: 'misconduct', endActor: 'invigilator' })} />,

@@ -51,18 +51,32 @@ const tr = () => screen.getByText('Run Candidate').closest('tr') as HTMLElement
 
 describe('roster StatusCell end reason (AC 6)', () => {
   it('labels an invigilator misconduct end "Ended by invigilator", never Voided, Result em dash', () => {
-    renderRow({ endReason: 'misconduct', endReasonText: 'x', endActor: 'invigilator' })
+    renderRow({
+      endReason: 'misconduct',
+      endReasonText: 'x',
+      endActor: 'invigilator',
+      score: 80,
+      passed: true,
+    })
     expect(within(tr()).getByText('Ended by invigilator')).toBeInTheDocument()
     expect(tr().textContent).not.toMatch(/voided/i)
-    expect(within(tr()).getAllByText('—').length).toBeGreaterThan(0)
+    expect(within(tr()).getAllByText('—')).toHaveLength(2)
+    expect(tr().textContent).not.toMatch(/\d+%|passed|failed/i)
   })
 
   it('labels an admin misconduct end "Ended by administrator", never Voided or invigilator', () => {
-    renderRow({ endReason: 'misconduct', endReasonText: 'x', endActor: 'admin' })
+    renderRow({
+      endReason: 'misconduct',
+      endReasonText: 'x',
+      endActor: 'admin',
+      score: 80,
+      passed: true,
+    })
     expect(within(tr()).getByText('Ended by administrator')).toBeInTheDocument()
     expect(tr().textContent).not.toMatch(/voided/i)
     expect(tr().textContent).not.toMatch(/invigilator/i)
-    expect(within(tr()).getAllByText('—').length).toBeGreaterThan(0)
+    expect(within(tr()).getAllByText('—')).toHaveLength(2)
+    expect(tr().textContent).not.toMatch(/\d+%|passed|failed/i)
   })
 
   it.each(['admin', 'invigilator'])(

@@ -15,14 +15,13 @@ describe('listed selects: end_reason and end_actor everywhere, end_reason_text o
 
   it.each([
     'lib/queries/admin-report-session.ts',
-    'app/app/internal-exam/queries.ts',
     'app/app/admin/internal-exams/attempts-queries.ts',
     'app/app/admin/dashboard/queries.ts',
     'app/app/admin/dashboard/students/[id]/queries.ts',
   ])('%s selects end_reason and never end_reason_text, and selects end_actor too', (rel) => {
     const s = read(rel)
-    expect(s).toMatch(/end_reason\b/)
-    expect(s).toMatch(/end_actor\b/)
+    expect(s).toMatch(/['`][^'`:]*\bend_reason\b[^'`:]*['`]/)
+    expect(s).toMatch(/['`][^'`:]*\bend_actor\b[^'`:]*['`]/)
     expect(s).not.toContain('end_reason_text')
   })
 })

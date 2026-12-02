@@ -32,6 +32,7 @@ describe('EndReasonNotice misconduct by administrator (AC 9)', () => {
   it('never says Voided, Failed, invigilator or a score', () => {
     const { container } = view()
     const text = container.textContent ?? ''
+    expect(text).toContain('Ended by administrator')
     expect(text).not.toMatch(/voided/i)
     expect(text).not.toMatch(/failed/i)
     expect(text).not.toMatch(/invigilator/i)
@@ -82,6 +83,7 @@ describe('EndReasonNotice misconduct by invigilator (AC 9)', () => {
   it('never says Voided, Failed, a score, or promises a new code', () => {
     const { container } = view()
     const text = container.textContent ?? ''
+    expect(text).toContain('Ended by invigilator')
     expect(text).not.toMatch(/voided/i)
     expect(text).not.toMatch(/failed/i)
     expect(text).not.toMatch(/%/)
