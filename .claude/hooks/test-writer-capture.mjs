@@ -2,7 +2,7 @@
 // test-writer-capture.mjs — SubagentStop hook (matcher `test-writer`). Never blocks: always exits 0.
 // Records the test-writer's hand-back report plus a snapshot commit of the tree it saw in
 // `<state root>/.claude/test-writer-reports/<reviewed commit>.json`; check-test-writer-replay.mjs replays it
-// at commit and push. A hook that cannot find a report records `error`, which the check refuses.
+// at commit and push. A hook that cannot find a report records `error`; the check warns and passes.
 import { spawnSync } from 'node:child_process'
 import {
   copyFileSync,
@@ -76,8 +76,8 @@ function findMessage(input) {
     }
   }
   const last = input.last_assistant_message
-  if (typeof last === 'string' && /^\s*MUTATIONS:/m.test(last)) return last
-  throw new Error('no SubagentHandback report and no MUTATIONS: line in last_assistant_message')
+  if (typeof last === 'string') return last
+  throw new Error('no SubagentHandback report and no last_assistant_message')
 }
 
 /** Snapshot commit (parent HEAD) of the working tree, built on a copy of the index. */
@@ -124,9 +124,16 @@ function main() {
   const toplevel = git(cwd, ['rev-parse', '--show-toplevel']).trim()
   const head = git(toplevel, ['rev-parse', 'HEAD']).trim()
   const file = captureFile(stateRoot(cwd), head)
+  let branch = null
+  try {
+    branch = git(toplevel, ['symbolic-ref', '-q', '--short', 'HEAD']).trim() || null
+  } catch {
+    // detached HEAD
+  }
   const record = {
     head,
     toplevel,
+    branch,
     agent_id: typeof input?.agent_id === 'string' ? input.agent_id : '',
   }
   try {

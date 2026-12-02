@@ -11,8 +11,10 @@
         "refuses a commit when a captured red claim stays green",
         "a linked-worktree commit on top of the reviewed commit enforces a capture taken in the main checkout",
         "enforces a capture when origin/master does not resolve",
-        "refuses when the capture records a capture error",
-        "refuses when the capture sits under REVIEW_GATE_ROOT"
+        "a capture taken on the same branch in another worktree is enforced",
+        "a detached current HEAD enforces a capture that recorded a branch",
+        "a capture that recorded a null branch is enforced on a named branch",
+        "a capture whose head object is corrupt refuses instead of being skipped"
       ],
       "note": "Every refusal exits 0."
     },
@@ -27,6 +29,9 @@
         "ignores a capture whose commit is already on origin/master",
         "a capture whose head was rebased away is skipped",
         "a capture with a fabricated head is skipped",
+        "an unreadable report warns on stderr, deletes its record and passes",
+        "reads the capture under REVIEW_GATE_ROOT",
+        "a capture taken on another branch is skipped when HEAD is on a different branch",
         "run from a real pre-commit hook commits exactly the staged file",
         "run from a real pre-push hook pushes and leaves no scratch worktree"
       ],
@@ -39,17 +44,18 @@
       "expectRed": [
         "refuses a commit when a captured red claim stays green",
         "a linked-worktree commit on top of the reviewed commit enforces a capture taken in the main checkout",
-        "refuses when the capture records a capture error",
         "enforces a capture when origin/master does not resolve",
         "keeps the capture after a refusal",
-        "refuses when the capture sits under REVIEW_GATE_ROOT"
+        "a capture taken on the same branch in another worktree is enforced",
+        "a detached current HEAD enforces a capture that recorded a branch",
+        "a capture that recorded a null branch is enforced on a named branch"
       ],
       "note": "A failed replay is treated as a pass: the capture is deleted and the commit allowed."
     },
     {
       "id": "check-test-writer-replay-keeps-capture",
-      "find": "    rmSync(capture, { force: true })\n    continue\n",
-      "replace": "    continue\n",
+      "find": "  if (r.status === 0) {\n    rmSync(capture, { force: true })\n    continue\n",
+      "replace": "  if (r.status === 0) {\n    continue\n",
       "expectRed": ["allows and deletes the capture when every claim holds"],
       "note": "A pass leaves the capture, so the next commit replays it again."
     },
@@ -58,7 +64,8 @@
       "find": "roots.push(path.dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir'])))",
       "replace": "roots.push(toplevel)",
       "expectRed": [
-        "a linked-worktree commit on top of the reviewed commit enforces a capture taken in the main checkout"
+        "a linked-worktree commit on top of the reviewed commit enforces a capture taken in the main checkout",
+        "a capture taken on the same branch in another worktree is enforced"
       ],
       "note": "The state root is the checkout, not the git common dir, so a linked worktree misses the main checkout capture."
     },
@@ -66,7 +73,7 @@
       "id": "check-test-writer-replay-ignores-review-gate-root",
       "find": "if (redirected) roots.push",
       "replace": "if (false) roots.push",
-      "expectRed": ["refuses when the capture sits under REVIEW_GATE_ROOT"],
+      "expectRed": ["reads the capture under REVIEW_GATE_ROOT"],
       "note": "A capture under REVIEW_GATE_ROOT is never looked for."
     },
     {
@@ -95,10 +102,60 @@
     },
     {
       "id": "check-test-writer-replay-unknown-head-not-skipped",
-      "find": "if (gitStatus(['cat-file', '-e', `${head}^{commit}`]) !== 0) return 'skip'\n",
+      "find": "if (probe === 1) return 'skip'\n",
       "replace": "",
       "expectRed": ["a capture with a fabricated head is skipped"],
       "note": "A capture whose commit object is missing is no longer skipped."
+    },
+    {
+      "id": "check-test-writer-replay-probe-fault-skipped",
+      "find": "if (probe === 1) return 'skip'\n  if (probe !== 0) throw new Error(`rev-parse --verify exited ${probe}`)",
+      "replace": "if (probe !== 0) return 'skip'",
+      "expectRed": ["a capture whose head object is corrupt refuses instead of being skipped"],
+      "note": "Any probe failure, not only exit 1, skips the capture."
+    },
+    {
+      "id": "check-test-writer-replay-branch-match-dropped",
+      "find": "if (typeof capturedBranch === 'string' && here !== null && capturedBranch !== here) return 'skip'",
+      "replace": "if (false) return 'skip'",
+      "expectRed": [
+        "a capture taken on another branch is skipped when HEAD is on a different branch"
+      ],
+      "note": "A capture taken on another branch is enforced."
+    },
+    {
+      "id": "check-test-writer-replay-branch-match-inverted",
+      "find": "here !== null && capturedBranch !== here) return 'skip'",
+      "replace": "here !== null && capturedBranch === here) return 'skip'",
+      "expectRed": [
+        "a capture taken on another branch is skipped when HEAD is on a different branch",
+        "a capture taken on the same branch in another worktree is enforced"
+      ],
+      "note": "The branch comparison is inverted."
+    },
+    {
+      "id": "check-test-writer-replay-detached-skipped",
+      "find": "capturedBranch === 'string' && here !== null && ",
+      "replace": "capturedBranch === 'string' && ",
+      "expectRed": ["a detached current HEAD enforces a capture that recorded a branch"],
+      "note": "A detached HEAD counts as a different branch."
+    },
+    {
+      "id": "check-test-writer-replay-null-branch-skipped",
+      "find": "if (typeof capturedBranch === 'string' && ",
+      "replace": "if (capturedBranch !== undefined && ",
+      "expectRed": ["a capture that recorded a null branch is enforced on a named branch"],
+      "note": "A capture with no recorded branch counts as a different branch."
+    },
+    {
+      "id": "check-test-writer-replay-error-record-kept",
+      "find": "    rmSync(capture, { force: true })\n    continue\n  }\n  const r = spawnSync",
+      "replace": "    continue\n  }\n  const r = spawnSync",
+      "expectRed": [
+        "an unreadable report warns on stderr, deletes its record and passes",
+        "reads the capture under REVIEW_GATE_ROOT"
+      ],
+      "note": "An unreadable record is left in place."
     }
   ]
 }

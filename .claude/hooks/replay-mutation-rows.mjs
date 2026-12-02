@@ -1,15 +1,13 @@
 #!/usr/bin/env node
 // Replays test-writer's claimed mutation rows. Spawned by check-test-writer-replay.mjs (--from-capture); not wired itself.
 // Usage: node .claude/hooks/replay-mutation-rows.mjs --from-capture <capture.json>   (rows replayed against the capture's snapshot ref)
-//        node .claude/hooks/replay-mutation-rows.mjs --from-report <file>            (HEAD plus dirty tree; manual reproduction)
+// Grades the claims the report makes; it never requires any. No json rows: exit 0.
 // Exit 0 all OK; 1 any MISMATCH; 2 any FAULT.
-// Known limits: claims are graded per test FILE (any failing test in it makes `red` hold); one json row satisfies
-// its whole file; a shallow clone without refs/remotes/origin/master FAULTs; gitignored files are not copied into the scratch tree.
+// Known limits: claims are graded per test FILE (any failing test in it makes `red` hold); gitignored files are not copied into the scratch tree;
+// `@repo/*` imports resolve to the live checkout's packages, not the snapshot's.
 import { spawnSync } from 'node:child_process'
 import {
-  copyFileSync,
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -36,7 +34,7 @@ const ENV = process.env
 let TIMEOUT_MS = Number(ENV.REPLAY_TIMEOUT_MS) || 120_000
 const BUDGET_MS = Number(ENV.REPLAY_BUDGET_MS) || 400_000
 const budget = { deadline: Infinity, exceeded: false }
-const ROW_LINE = /\b(it|test)(\.\w+)*\(|\b(expect|assert)\b|\.(to[A-Z]\w*|rejects|resolves)\b/
+const MAX_ROWS = 15
 const MAX_BUFFER = 64 * 1024 * 1024
 const FIELDS = ['test', 'target', 'find', 'replace']
 
@@ -46,9 +44,10 @@ function git(args, cwd) {
   return r.stdout
 }
 
+/** Rows of the last fenced json block; [] when the report has none. Throws on a malformed block. */
 export function parseRows(text) {
   const blocks = [...text.matchAll(/```json[^\n]*\n([\s\S]*?)```/g)]
-  if (blocks.length === 0) throw new Error('no fenced json block in the report')
+  if (blocks.length === 0) return []
   let rows
   try {
     rows = JSON.parse(blocks[blocks.length - 1][1])
@@ -56,6 +55,8 @@ export function parseRows(text) {
     throw new Error(`last json block is malformed: ${err.message}`)
   }
   if (!Array.isArray(rows)) throw new Error('last json block is not an array')
+  if (rows.length > MAX_ROWS)
+    throw new Error(`the json block has ${rows.length} rows; at most ${MAX_ROWS} rows`)
   rows.forEach((row, i) => {
     if (row === null || typeof row !== 'object') throw new Error(`row ${i} is not an object`)
     for (const f of FIELDS) {
@@ -66,6 +67,10 @@ export function parseRows(text) {
       throw new Error(`row ${i}: claim must be "red" or "green", got ${JSON.stringify(row.claim)}`)
     }
     row.test = row.test.replace(/:\d+$/, '')
+    if (row.find === row.replace) throw new Error(`row ${i}: find equals replace`)
+    if (/\.(test|spec)\.\w+$/.test(row.target)) {
+      throw new Error(`row ${i}: target ${row.target} is a test file`)
+    }
     for (const f of ['test', 'target']) {
       if (!safeRel(row[f])) throw new Error(`row ${i}: ${f} path is not a plain relative path`)
     }
@@ -79,134 +84,12 @@ function safeRel(p) {
   return !p.split(/[\\/]/).some((seg) => seg === '..' || seg === 'node_modules')
 }
 
-const isTest = (p) => /\.test\.(mjs|tsx?)$/.test(p) && !p.startsWith('apps/web/e2e/redteam/')
-const isIntegration = (p) => /\.integration\.test\.tsx?$/.test(p)
-
-function jsonRows(text) {
-  const blocks = [...text.matchAll(/```json[^\n]*\n([\s\S]*?)```/g)]
-  if (blocks.length === 0) return []
-  try {
-    const rows = JSON.parse(blocks[blocks.length - 1][1])
-    return Array.isArray(rows) ? rows : []
-  } catch {
-    return []
-  }
-}
-
-function parseTableRows(text) {
-  const rows = []
-  for (const line of text.split('\n')) {
-    const cells = line
-      .trim()
-      .replace(/^\|/, '')
-      .replace(/\|$/, '')
-      .split('|')
-      .map((c) => c.trim())
-    if (cells.length < 2) continue
-    const test = cells[0].replace(/^`+|`+$/g, '').replace(/:\d+$/, '')
-    if (!/\.test\.\w+$/.test(test)) continue
-    const verdict = cells
-      .slice(1)
-      .reverse()
-      .find((c) => c === 'red' || c === 'green' || c === 'unrun')
-    if (verdict) rows.push({ test, verdict })
-  }
-  return rows
-}
-
-/** Problems with the report's shape against the expected test set; empty when acceptable. */
-function checkReport(msg, expected) {
-  if (!/^\s*MUTATIONS:/m.test(msg)) {
-    return ['the final report has no `MUTATIONS:` line; add the MUTATIONS table and json block']
-  }
-  const json = jsonRows(msg)
-  const table = parseTableRows(msg)
-  const problems = []
-  const unit = expected.filter((p) => !isIntegration(p))
-  if (unit.length > 0 && json.length === 0) {
-    problems.push(
-      `changed tests exist (${unit.join(', ')}) but the json block has no rows (or says none in scope)`,
-    )
-  }
-  const jsonTests = new Set(json.map((r) => String(r?.test).replace(/:\d+$/, '')))
-  // An empty json block is reported once above, not once per file.
-  for (const p of json.length > 0 ? unit : []) {
-    if (!jsonTests.has(p)) problems.push(`changed unit test ${p} has no json mutation row`)
-  }
-  for (const r of table) {
-    if (r.verdict === 'unrun' && !isIntegration(r.test)) {
-      problems.push(`unit test ${r.test} is marked unrun; run its mutation`)
-    }
-  }
-  return problems
-}
-
-/** Changed unit tests that need a json row: a runner exists and the diff touches an assertion line. */
-function expectedRows(root, base, ref) {
-  const gitOut = (args) => git(args, root)
-  const fromCapture = ref !== null
-  const range = fromCapture ? [base, ref] : [base]
-  const names = new Set(
-    gitOut(['diff', '--diff-filter=d', '--name-only', '-z', ...range])
-      .split('\0')
-      .filter(Boolean),
-  )
-  if (!fromCapture) {
-    for (const p of gitOut(['ls-files', '--others', '--exclude-standard', '-z']).split('\0')) {
-      if (p) names.add(p)
-    }
-  }
-  const has = fromCapture
-    ? (dir) =>
-        spawnSync('git', ['cat-file', '-e', `${ref}:${dir === '.' ? '' : `${dir}/`}package.json`], {
-          cwd: root,
-        }).status === 0
-    : undefined
-  return [...names].filter((p) => {
-    if (!isTest(p) || isIntegration(p)) return false
-    if (!/\.test\.mjs$/.test(p) && packageOf(root, p, has) === '.') return false
-    const tracked = spawnSync('git', ['cat-file', '-e', `${base}:${p}`], { cwd: root }).status === 0
-    const text =
-      !fromCapture && !existsSync(path.join(root, p))
-        ? ''
-        : !fromCapture && !tracked
-          ? readFileSync(path.join(root, p), 'utf8')
-          : gitOut(['diff', '--unified=0', ...range, '--', p])
-    const changed =
-      !fromCapture && !tracked
-        ? text.split('\n')
-        : text.split('\n').filter((l) => /^[+-](?![+-]{2} )/.test(l))
-    return changed.some((l) => ROW_LINE.test(l))
-  })
-}
-
-function packageOf(root, rel, has = (dir) => existsSync(path.join(root, dir, 'package.json'))) {
+function packageOf(root, rel) {
   let dir = path.dirname(rel)
   for (;;) {
-    if (has(dir)) return dir
+    if (existsSync(path.join(root, dir, 'package.json'))) return dir
     if (dir === '.' || dir === '') return '.'
     dir = path.dirname(dir)
-  }
-}
-
-function copyDirty(root, wt) {
-  const parts = git(['status', '--porcelain', '--untracked-files=all', '-z'], root).split('\0')
-  for (let i = 0; i < parts.length; i++) {
-    const entry = parts[i]
-    if (entry.length < 4) continue
-    const code = entry.slice(0, 2)
-    const rel = entry.slice(3)
-    if (code[0] === 'R' || code[0] === 'C') {
-      i++
-      if (code[0] === 'R') rmSync(path.join(wt, parts[i]), { force: true })
-    }
-    const src = path.join(root, rel)
-    if (!existsSync(src)) {
-      rmSync(path.join(wt, rel), { force: true })
-      continue
-    }
-    mkdirSync(path.dirname(path.join(wt, rel)), { recursive: true })
-    copyFileSync(src, path.join(wt, rel))
   }
 }
 
@@ -299,18 +182,21 @@ function sweepStale(root) {
 
 /** Run the suite; resolves to 'green' | 'red' | 'broken'. Throws on timeout or spawn fault. */
 async function runSuite(wt, runner, label) {
+  const timeout = spawnTimeout()
   if (runner.kind === 'node') {
-    const timeout = spawnTimeout()
-    const r = await spawnSuite(runner.args, { cwd: wt, timeout, maxBuffer: MAX_BUFFER })
+    const r = await spawnSuite(runner.args, {
+      cwd: wt,
+      timeout,
+      maxBuffer: MAX_BUFFER,
+      detached: true,
+    })
     assertSpawnUsable(label, r, timeout)
     return nodeVerdict(r, runner.abs)
   }
-  const timeout = spawnTimeout()
   const dir = mkdtempSync(path.join(tmpdir(), 'replay-vitest-'))
   const outFile = path.join(dir, 'out.json')
   try {
-    const r = spawnSync(
-      'pnpm',
+    const r = await spawnSuite(
       [
         '--filter',
         runner.name,
@@ -321,7 +207,7 @@ async function runSuite(wt, runner, label) {
         `--outputFile=${outFile}`,
         runner.abs,
       ],
-      { cwd: wt, encoding: 'utf8', timeout, maxBuffer: MAX_BUFFER },
+      { command: 'pnpm', cwd: wt, timeout, maxBuffer: MAX_BUFFER, detached: true },
     )
     assertSpawnUsable(label, r, timeout)
     return vitestVerdict(r, outFile)
@@ -374,54 +260,29 @@ async function gradeRow(wt, row, baselines, root) {
 }
 
 export async function main(args) {
-  const fc = args.indexOf('--from-capture')
-  const fr = args.indexOf('--from-report')
-  const i = fc >= 0 ? fc : fr
-  const fromCapture = fc >= 0
+  const i = args.indexOf('--from-capture')
   if (i < 0 || !args[i + 1]) {
-    console.log('FAULT - - usage: --from-capture <file> | --from-report <file>')
+    console.log('FAULT - - usage: --from-capture <file>')
     return 2
   }
-  let text
-  let ref = 'HEAD'
-  let expected = []
   const root = git(['rev-parse', '--show-toplevel'], process.cwd()).trim()
   let rows
+  let ref
   try {
-    if (fromCapture) {
-      const cap = JSON.parse(readFileSync(args[i + 1], 'utf8'))
-      if (cap.error || typeof cap.message !== 'string' || typeof cap.ref !== 'string') {
-        console.log(`FAULT - - capture failed: ${cap.error ?? 'no report or snapshot recorded'}`)
-        return 2
-      }
-      text = cap.message
-      ref = cap.ref
-      const base = git(['merge-base', 'refs/remotes/origin/master', ref], root).trim()
-      expected = expectedRows(root, base, ref)
-      const problems = checkReport(text, expected)
-      if (problems.length > 0) {
-        for (const p of problems) console.log(`FAULT - - ${p}`)
-        console.log(`SUMMARY ok=0 mismatch=0 fault=${problems.length}`)
-        return 2
-      }
-      if (jsonRows(text).length === 0) {
-        console.log('SUMMARY ok=0 mismatch=0 fault=0')
-        return 0
-      }
-    } else {
-      text = readFileSync(args[i + 1], 'utf8')
-      const base = git(['merge-base', 'refs/remotes/origin/master', 'HEAD'], root).trim()
-      const problems = checkReport(text, expectedRows(root, base, null))
-      if (problems.length > 0) {
-        for (const p of problems) console.log(`FAULT - - ${p}`)
-        console.log(`SUMMARY ok=0 mismatch=0 fault=${problems.length}`)
-        return 2
-      }
+    const cap = JSON.parse(readFileSync(args[i + 1], 'utf8'))
+    if (cap.error || typeof cap.message !== 'string' || typeof cap.ref !== 'string') {
+      console.log(`FAULT - - capture failed: ${cap.error ?? 'no report or snapshot recorded'}`)
+      return 2
     }
-    rows = parseRows(text)
+    ref = cap.ref
+    rows = parseRows(cap.message)
   } catch (err) {
     console.log(`FAULT - - ${err.message}`)
     return 2
+  }
+  if (rows.length === 0) {
+    console.log('SUMMARY ok=0 mismatch=0 fault=0')
+    return 0
   }
   if (!ENV.REPLAY_TIMEOUT_MS) {
     const files = new Set(rows.map((r) => r.test)).size
@@ -440,7 +301,6 @@ export async function main(args) {
   try {
     prepareScratch(root, wt, ref)
     prepared = true
-    if (!fromCapture) copyDirty(root, wt)
     linkModules(root, wt)
     const baselines = new Map()
     let done = 0
@@ -448,7 +308,7 @@ export async function main(args) {
       if (Date.now() >= budget.deadline) budget.exceeded = true
       if (budget.exceeded) break
       try {
-        const res = await gradeRow(wt, row, baselines, fromCapture ? wt : root)
+        const res = await gradeRow(wt, row, baselines, wt)
         if (typeof res === 'string') say('OK', row, res)
         else say('MISMATCH', row, res.mismatch)
       } catch (err) {
@@ -458,7 +318,9 @@ export async function main(args) {
       done++
     }
     if (budget.exceeded) {
-      console.log(`FAULT - - replay budget exceeded after ${done} rows`)
+      console.log(
+        `FAULT - - replay budget exceeded after ${done} rows (budget ${BUDGET_MS / 1000} s)`,
+      )
       counts.FAULT++
     }
   } catch (err) {

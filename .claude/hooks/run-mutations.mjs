@@ -901,8 +901,21 @@ function collectSpawnOutput(child, maxBuffer, onOverflow) {
 }
 
 /** Create the child, wire its output/exit handlers, and settle `spawnSuite`'s promise. */
-function runSpawnSuiteProcess(args, { cwd, timeout, maxBuffer, killSignal = 'SIGKILL' }, settle) {
-  const child = spawn('node', args, { cwd })
+function runSpawnSuiteProcess(
+  args,
+  { cwd, timeout, maxBuffer, killSignal = 'SIGKILL', command = 'node', detached = false },
+  settle,
+) {
+  const child = spawn(command, args, { cwd, detached })
+  // A detached child leads its own process group: kill the group so grandchildren die with it.
+  const kill = (signal) => {
+    try {
+      if (detached && child.pid) process.kill(-child.pid, signal)
+      else child.kill(signal)
+    } catch {
+      /* already gone */
+    }
+  }
   let done = false
   let timedOut = false
   const finish = (result) => {
@@ -913,10 +926,10 @@ function runSpawnSuiteProcess(args, { cwd, timeout, maxBuffer, killSignal = 'SIG
   }
   const timer = setTimeout(() => {
     timedOut = true
-    child.kill(killSignal)
+    kill(killSignal)
   }, timeout)
   const out = collectSpawnOutput(child, maxBuffer, () => {
-    child.kill(killSignal)
+    kill(killSignal)
     finish(spawnSuiteOverflowResult(out.stdout, out.stderr))
   })
   wireSpawnSuiteExit(child, finish, () => ({ stdout: out.stdout, stderr: out.stderr, timedOut }))
