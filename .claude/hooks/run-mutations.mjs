@@ -927,7 +927,7 @@ function runSpawnSuiteProcess(args, { cwd, timeout, maxBuffer, killSignal = 'SIG
  * target. Runs on the main thread like every git call — worktrees never race each other even
  * under `--jobs N`, because the event loop serialises them.
  */
-function prepareScratch(root, wt, ref) {
+export function prepareScratch(root, wt, ref) {
   git(['worktree', 'add', '--detach', wt, ref], root)
   const nm = join(root, 'node_modules')
   if (existsSync(nm)) symlinkSync(nm, join(wt, 'node_modules'))
@@ -970,7 +970,7 @@ function finishMutation(mut, r) {
  * Remove a mutation's worktree, best-effort. `--force` because the tree is dirty by
  * construction: we just mutated a tracked file in it.
  */
-function cleanupWorktree(root, wt) {
+export function cleanupWorktree(root, wt) {
   try {
     git(['worktree', 'remove', '--force', wt], root)
   } catch {

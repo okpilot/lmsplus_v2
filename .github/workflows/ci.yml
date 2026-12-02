@@ -233,6 +233,9 @@ jobs:
           .claude/hooks/run-mutations.jobs.test.mjs
           .claude/hooks/run-mutations.baseline.test.mjs
 
+      - name: Replay mutation rows — unit test
+        run: node --test .claude/hooks/replay-mutation-rows.test.mjs
+
       # Pipeline spec invariant (Decision 62): .claude/pipeline.json is the single
       # source for each agent's model and tools, for the phase order, and
       # for every path the pipeline keys on. Supersedes agent-tools.test.mjs — the
