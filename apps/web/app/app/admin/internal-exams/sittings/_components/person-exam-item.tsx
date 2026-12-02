@@ -21,7 +21,7 @@ type Props = {
 
 const ROW = 'flex items-start gap-2 lg:items-center lg:gap-4'
 const VIEW_ROW =
-  'relative has-[a:hover]:bg-accent has-[a:focus-visible]:outline has-[a:focus-visible]:outline-focus has-[a:focus-visible]:-outline-offset-focus has-[a:focus-visible]:outline-ring'
+  'relative has-[a:hover]:bg-accent has-[a:focus-visible]:outline-solid has-[a:focus-visible]:outline-focus has-[a:focus-visible]:-outline-offset-focus has-[a:focus-visible]:outline-ring'
 
 function Code({ entry, who }: Readonly<{ entry: RosterEntry; who: string }>) {
   if (!showsCode(entry) || entry.code === null)
