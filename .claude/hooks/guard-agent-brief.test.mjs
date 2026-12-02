@@ -581,6 +581,7 @@ test('no gate template other than test-writer mentions MUTATIONS:', () => {
   }
 })
 
+// GROUP: guard-agent-brief-template-mismatch-allows
 test('blocks a test-writer brief carrying the old generic DONE WHEN with exit 2', () => {
   const brief = exactBrief('test-writer').replace(/DONE WHEN: [^\n]*/, GENERIC_DONE)
   const r = runHook(payload('test-writer', brief))

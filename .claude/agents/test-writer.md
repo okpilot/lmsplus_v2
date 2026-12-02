@@ -87,7 +87,7 @@ If any test fails, fix it immediately. Never leave broken tests — the whole po
 
 ### Mutation-check every test in the diff — this is your terminal duty
 
-For EACH test the branch diff adds or changes (incl. packages/db integration tests; not apps/web/e2e/redteam/**), name the production mutation (SQL or TS) that must turn it red; apply it in the scratch copy, run the test, discard the copy. A test that stays green is a finding: `file:line`, the mutation, its class. Classes:
+For EACH test the diff ADDS or whose assertion lines it CHANGES (not redteam/**), name the mutation that must turn it red. Unit tests: apply it in ONE scratch clone, run, reset with `git checkout HEAD -- <mutated file>` in the clone. Integration/DB tests (no DB): name it, give a reasoned verdict, label it `unrun`. Report the MUTATIONS: table the brief requires. A test that stays green is a finding: `file:line`, the mutation, its class. Classes:
 (a) an assertion that passes on a wrong value: `>= 0`, alternatives, a length-only positive control;
 (b) equal fixture values that cannot tell the behaviours apart (average 80 → 80);
 (c) a fixture missing a path, e.g. the incorrect-answer path; (d) a date anchor that is not a fixed UTC instant; (e) a coercion or fallback hiding a missing or wrong value: `?? null` or `?? hist[0]` over a wrong key or id, `Number(x)` turning null, `false` or `''` into 0, a key asserted present but not its value; (f) red or green through a different mechanism than the one named: RLS hiding a row the column privilege should refuse, another constraint or guard firing first, a race test that passes under either ordering.
@@ -98,12 +98,6 @@ byte-for-byte against the file as COMMITTED. The pre-commit formatter runs after
 Biome rewraps a long line, and an anchor authored against the unwrapped text silently stops
 matching code that has not otherwise changed. Format the file first (or let the hook run once),
 THEN read the anchor out of the formatted source.
-
-This one failed loudly and that was luck: `run-mutations.mjs` reports a zero-match anchor as exit 2 with
-"the data file is stale against HEAD (a no-op mutation reports SURVIVED)" — the parenthetical IS
-the point, naming the wrong verdict you would otherwise have read. Without that separation the no-op mutation reddens nothing, reports SURVIVED, and
-indicts a sound test. Promoted at count=2, 2026-09-14 (`f26abc16`); the first instance was three
-anchors orphaned by a reformat during authoring.
 
 **Edit any tracked JSON file (`.mutations.json`, `.claude/limits.json`, baselines) as TEXT, never by re-serialising it.** Reading it with `json.load` and
 writing it back with `json.dumps` (or `JSON.parse`/`JSON.stringify`, or `jq` at any `--indent`)
@@ -151,4 +145,3 @@ throwaway location, discarded rather than restored: a check taken afterwards is 
 "never happened" and by "committed and left".
 
 This is the ONE case where touching non-test code is sanctioned, and only because nothing survives it.
-A mutation you cannot make this way is the orchestrator's to run — say so rather than skipping it.

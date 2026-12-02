@@ -461,6 +461,28 @@
         "blocks a test-author brief whose plan is a directory named *.md with reason plan"
       ],
       "note": "A directory named *.md inside .work/ passes as a plan."
+    },
+    {
+      "id": "guard-agent-brief-template-mismatch-allows",
+      "find": "if (!m) return { reason: 'mismatch', template }",
+      "replace": "if (!m) return null",
+      "expectRed": [
+        "blocks a branch containing a newline with exit 2",
+        "blocks a branch containing a space with exit 2",
+        "blocks a brief whose PR number has no hash sign with exit 2",
+        "blocks a round that is not digits or \"after-loop\" (e.g. \"2a\") with exit 2",
+        "blocks a semantic-reviewer brief carrying an extra CONTEXT line with exit 2 and a BLOCKED stderr",
+        "blocks a steered brief for a templated type pipeline.json gives no gate role",
+        "blocks a steered brief padded with trailing-whitespace runs within the timeout",
+        "blocks a test-author brief that is not its filled template with exit 2",
+        "blocks a test-author brief whose existing plan path has a sub/.. segment with exit 2",
+        "blocks a test-author brief whose plan has a .. segment with exit 2",
+        "blocks a test-author brief whose plan is an existing non-.md file with exit 2",
+        "blocks a test-author brief whose plan is outside .work/ with exit 2",
+        "blocks a test-writer brief carrying the old generic DONE WHEN with exit 2",
+        "blocks code-review-skill when its two {branch} occurrences disagree with exit 2"
+      ],
+      "note": "A brief that does not match its gated template passes."
     }
   ]
 }
