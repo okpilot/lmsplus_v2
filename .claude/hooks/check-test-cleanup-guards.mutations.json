@@ -27,6 +27,7 @@
         "B1 blocks an unselected update inside afterEach, test.afterEach and finally",
         "B1 blocks an unselected delete inside a function named clean, teardown or purge",
         "B1 blocks an unselected delete anywhere in a file named cleanup or teardown",
+        "--all run from a subdirectory reports a B1 hit outside that subdirectory",
         "B1 scans an integration test file anywhere in the repo",
         "B1 message names the fix",
         "B2 blocks a bare as-cast of destructured rpc data",
@@ -372,6 +373,13 @@
         "B3 passes a push that follows an unrelated statement reading the error binding"
       ],
       "note": "Only the next statement may carry the error push."
+    },
+    {
+      "id": "check-test-cleanup-guards-all-cwd-not-root",
+      "find": "    process.chdir(git(['rev-parse', '--show-toplevel']).trim())\n",
+      "replace": "",
+      "expectRed": ["--all run from a subdirectory reports a B1 hit outside that subdirectory"],
+      "note": "--all scans relative to the cwd, not the repo root."
     }
   ]
 }

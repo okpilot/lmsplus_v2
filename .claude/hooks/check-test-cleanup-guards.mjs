@@ -6,8 +6,8 @@
 //                         cleanup context: an afterAll/afterEach callback (incl. `test.afterEach`),
 //                         a `finally` block, a function named /clean|teardown|purge/i, or a file
 //                         named cleanup|teardown. Baselined (grandfathered rows).
-//   B2 rpc-cast           `x as T` where x is `data` taken from an awaited `.rpc(...)` call (or a
-//                         property/element read of it, or `<rpc chain>.data`) with no earlier
+//   B2 rpc-cast           `x as T` where x is `data` taken from an awaited `.rpc(...)` call (or of a
+//                         destructured/stored `data`, or `<rpc chain>.data`) with no earlier
 //                         guard on <id> in the same function (lexical, a floor):
 //                         expect(id).not.toBeNull()/.toBeTruthy(), Array.isArray(id), typeof id ===
 //                         or !== a primitive (string|number|boolean|bigint|symbol), id !== null /
@@ -30,7 +30,7 @@
 //         node .claude/hooks/check-test-cleanup-guards.mjs --all                  (CI; tracked files)
 //         node .claude/hooks/check-test-cleanup-guards.mjs --update-baseline      (human only)
 // Exit:   0 clean | 1 finding or stale baseline row | 2 could not run
-// Known limits: B2 ignores (x as unknown) as T, <T>x and res.data of a stored rpc result (a floor); B1 occurrence-index drift; B1 key churns on file rename or reformat; B1 baseline keys a hit by the trimmed line of its `.delete`/`.update` token + index, so a same-file fix plus a new violation can swap places; helperHits flags an awaited cleanup helper after a throwing statement, but a helper body in a cleanup/teardown-named file is not step-checked; the helper check covers hooks only and counts only an awaited `cleanupReferenceData` as a throwing statement; B2 taint and guard search are function-wide by name (a same-named binding in a sibling block, or any earlier null/typeof comparison, satisfies it); cleanupTestData's end-of-call throw is not counted as throwing; a helper BEFORE a DML step is not checked; the helper check looks only at the same statement list; DML in a loop body counts as one step; DML in catch/finally is not checked; if/else and switch branches count as separate steps; any awaited .delete/.update/.insert/.upsert counts as DML (no .from( required); B2 accepts `data === null` / `data == null` only with the literal on the right; only awaited .update/.delete/.insert/.upsert/.rpc/auth.admin.* calls and try statements are steps; cleanup functions declared as class fields or named function expressions inside an initializer are not detected; DML inside a callback (Promise.all(ids.map(...))) is not a step; CodeRabbit reviews them.
+// Known limits: B2 ignores (x as unknown) as T, <T>x and res.data of a stored rpc result (a floor); B1 occurrence-index drift; B1 key churns on file rename or reformat; B1 baseline keys a hit by the trimmed line of its `.delete`/`.update` token + index, so a same-file fix plus a new violation can swap places; helperHits flags an awaited cleanup helper after a throwing statement, but a helper body in a cleanup/teardown-named file is not step-checked; the helper check covers hooks only and counts only an awaited `cleanupReferenceData` as a throwing statement; B2 taint and guard search are function-wide by name (a same-named binding in a sibling block, or any earlier null/typeof comparison, satisfies it); cleanupTestData's end-of-call throw is not counted as throwing; a helper BEFORE a DML step is not checked; the helper check looks only at the same statement list; DML in a loop body counts as one step; DML in catch/finally is not checked; if/else and switch branches count as separate steps; any awaited .delete/.update/.insert/.upsert counts as DML (no .from( required); B2 accepts `data === null` / `data == null` only with the literal on the right; only awaited .update/.delete/.insert/.upsert/.rpc/auth.admin.* calls and try statements are steps; cleanup functions declared as class fields or named function expressions inside an initializer are not detected; DML inside a callback (Promise.all(ids.map(...))) is not a step; a step that pushes its error and then rethrows is not detected; any later throw/expect that reads the accumulator counts as the final check; B2 does not see a property/element read off an inline rpc chain (`(await a.rpc('f')).data[0] as Row`); CodeRabbit reviews them.
 // Baseline `.claude/test-guard-baseline.json` holds B1 rows only, key
 // `B1:<path>@<sha16 of trimmed line>#<occurrence index>`. Enforcement never writes it; staged
 // mode skips the stale-row check.
@@ -853,6 +853,12 @@ function main() {
     process.exit(2)
   }
   const mode = flags[0]
+  try {
+    process.chdir(git(['rev-parse', '--show-toplevel']).trim())
+  } catch (e) {
+    console.error(`✖ test-cleanup-guards: cannot resolve the repo root (${e.message})`)
+    process.exit(2)
+  }
   let paths
   if (mode === '--staged')
     paths = args.filter((a) => !a.startsWith('--')).map((p) => p.replace(/^\.\//, ''))
