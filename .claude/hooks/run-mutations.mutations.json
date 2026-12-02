@@ -246,6 +246,7 @@
         "baseline runs once per data file, not per mutation",
         "scratch checkout resolves root node_modules",
         "a green baseline still grades CAUGHT normally",
+        "a baseline run with no TAP plan names the baseline target",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
         "grades every mutation after a stale-anchor fault, not just those before it",
         "exits 2 when a batch carries both a fault and a survivor, not 1",
@@ -468,6 +469,7 @@
         "baseline runs once per data file, not per mutation",
         "scratch checkout resolves root node_modules",
         "a green baseline still grades CAUGHT normally",
+        "a baseline run with no TAP plan names the baseline target",
         "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
         "grades a run that finished on its own, whether it passed or failed",
@@ -507,7 +509,10 @@
       "id": "spawn-signal-throw-drops-mutation-id",
       "find": "`mutation ${mutId}: suite run killed by",
       "replace": "`mutation: suite run killed by",
-      "expectRed": ["refuses a run killed by something other than the timeout"],
+      "expectRed": [
+        "a baseline run with no TAP plan names the baseline target",
+        "refuses a run killed by something other than the timeout"
+      ],
       "note": "Pins the mutId in the signal throw, likewise unreachable from the timeout fixture."
     },
     {
@@ -1096,6 +1101,7 @@
         "baseline runs once per data file, not per mutation",
         "scratch checkout resolves root node_modules",
         "a green baseline still grades CAUGHT normally",
+        "a baseline run with no TAP plan names the baseline target",
         "runPool returns results in input order even when they complete out of order",
         "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
@@ -1206,7 +1212,8 @@
       "replace": "",
       "expectRed": [
         "a suite test red with NO mutation applied is a FAULT, not CAUGHT",
-        "baseline runs once per data file, not per mutation"
+        "baseline runs once per data file, not per mutation",
+        "a baseline run with no TAP plan names the baseline target"
       ],
       "note": "Without the baseline, a test already red lands in the mutated run's failing set and grades CAUGHT."
     },
