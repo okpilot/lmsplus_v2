@@ -392,14 +392,20 @@
       "id": "check-test-cleanup-guards-b1-finally-context-dropped",
       "find": "n.parent.finallyBlock === n)",
       "replace": "n.parent.finallyBlock === n && false)",
-      "expectRed": ["B1 blocks an unselected update inside afterEach, test.afterEach and finally"],
+      "expectRed": [
+        "the live tree passes --all with the committed baseline",
+        "B1 blocks an unselected update inside afterEach, test.afterEach and finally"
+      ],
       "note": "A finally block is a cleanup context."
     },
     {
       "id": "check-test-cleanup-guards-b1-cleanup-file-context-dropped",
       "find": "  if (fileIsCleanup) return true",
       "replace": "  if (false) return true",
-      "expectRed": ["B1 blocks an unselected delete anywhere in a file named cleanup or teardown"],
+      "expectRed": [
+        "the live tree passes --all with the committed baseline",
+        "B1 blocks an unselected delete anywhere in a file named cleanup or teardown"
+      ],
       "note": "A file named cleanup or teardown is a cleanup context."
     }
   ]
