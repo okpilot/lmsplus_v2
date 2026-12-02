@@ -567,3 +567,14 @@ test('B2 passes a cast of a parameter or catch variable that shadows the tainted
     ),
   )
 })
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes, b3-try-bare-error-access-accepted
+test('B3 blocks a try whose second call has no own error binding when another call reads r1.error', () => {
+  blocks(
+    staged(
+      `afterAll(async () => {\n  const errors = []\n  try {\n    const r1 = await a.from('x').delete().eq('k', 1).select('id')\n    const { error: e2 } = await a.from('y').delete().eq('k', 1).select('id')\n    if (r1.error) throw new Error(r1.error.message)\n  } catch (e) {\n    errors.push(String(e))\n  }\n${okStep}${tail}`,
+    ),
+    'B3',
+  )
+})
