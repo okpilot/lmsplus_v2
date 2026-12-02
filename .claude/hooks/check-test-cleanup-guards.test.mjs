@@ -689,3 +689,87 @@ test('B3 passes a try whose error alias from { error: e } is checked with a thro
     ),
   )
 })
+
+// ---------------------------------------------------------------- B3 round 3
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-b3-helper-call-not-throwing, check-test-cleanup-guards-b3-helper-call-not-a-step
+test('B3 blocks a cleanupReferenceData call followed by another cleanup call in afterAll', () => {
+  const r = staged(
+    `afterAll(async () => {\n  await cleanupReferenceData(ctx)\n  await cleanupFoo()\n})\n`,
+  )
+  blocks(r, 'B3')
+  assert.match(r.stderr, /fixture\.integration\.test\.ts:3/)
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B3 passes two bare cleanupTestData calls in afterAll', () => {
+  passes(
+    staged(`afterAll(async () => {\n  await cleanupTestData(a)\n  await cleanupTestData(b)\n})\n`),
+  )
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks, check-test-cleanup-guards-b3-final-if-throw-ignored, check-test-cleanup-guards-b1-select-detection-ignored
+test('B3 passes pushes to failures finished by if (failures.length > 0) throw', () => {
+  passes(
+    staged(
+      `afterAll(async () => {\n  const failures = []\n  const r1 = await a.from('x').delete().eq('id', 1).select('id')\n  if (r1.error) failures.push(r1.error)\n  const r2 = await a.from('y').delete().eq('id', 2).select('id')\n  if (r2.error) failures.push(r2.error)\n  if (failures.length > 0) throw new Error('cleanup failed')\n})\n`,
+    ),
+  )
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-b3-push-without-final-throw
+test('B3 blocks a helper that pushes to errors and ends with return errors', () => {
+  blocks(
+    staged(
+      `async function cleanupX() {\n  const errors = []\n  const r1 = await a.from('x').delete().eq('id', 1).select('id')\n  if (r1.error) errors.push(r1.error)\n  const r2 = await a.from('y').delete().eq('id', 2).select('id')\n  if (r2.error) errors.push(r2.error)\n  return errors\n}\n`,
+    ),
+    'B3',
+  )
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks, check-test-cleanup-guards-b3-push-adjacent-only, check-test-cleanup-guards-b1-select-detection-ignored
+test('B3 passes a push that follows an unrelated statement reading the error binding', () => {
+  passes(
+    staged(
+      `afterAll(async () => {\n  const errors = []\n  const { error: e1 } = await a.from('x').delete().eq('id', 1).select('id')\n  const x = 1\n  if (e1) errors.push(e1.message)\n  const { error: e2 } = await a.from('y').delete().eq('id', 2).select('id')\n  if (e2) errors.push(e2.message)\n  if (errors.length) throw new Error(errors.join())\n})\n`,
+    ),
+  )
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B3 message names the after* hook trigger', () => {
+  const r = staged(
+    `afterAll(async () => {\n  await a.from('x').delete().eq('id', 1).select('id')\n  await a.from('y').delete().eq('id', 2).select('id')\n})\n`,
+  )
+  blocks(r, 'B3')
+  assert.match(r.stderr, /cleanup-isolation/)
+  assert.match(r.stderr, /after\* hook/)
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B3 message names the clean/teardown/purge function trigger', () => {
+  const r = staged(
+    `async function teardownX() {\n  await a.from('x').delete().eq('id', 1).select('id')\n  await a.from('y').delete().eq('id', 2).select('id')\n}\n`,
+  )
+  blocks(r, 'B3')
+  assert.match(r.stderr, /cleanup-isolation/)
+  assert.match(r.stderr, /clean\/teardown\/purge function/)
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B3 message names the cleanup helper after a throwing statement trigger', () => {
+  const r = staged(
+    `afterEach(async () => {\n  if (bad) throw new Error('x')\n  await cleanupTestData(ctx)\n  await a.from('y').delete().eq('id', 2).select('id')\n})\n`,
+  )
+  blocks(r, 'B3')
+  assert.match(r.stderr, /cleanup-isolation/)
+  assert.match(r.stderr, /cleanup helper after a throwing statement/)
+})
