@@ -1,6 +1,6 @@
 // Tests for the SubagentStop hook test-writer-capture.mjs. Run: node --test .claude/hooks/test-writer-capture.test.mjs
 // Each case builds a throwaway git repo as the hook's stdin `cwd`, runs the hook, and reads the capture
-// file at captureFile(<repo>, <repo>) (a main checkout's state root is the repo itself).
+// file at captureFile(<repo>, <HEAD sha>) (a main checkout's state root is the repo itself).
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
@@ -85,7 +85,8 @@ function runHook(root, input, { raw } = {}) {
   })
 }
 
-const readCapture = (root) => JSON.parse(readFileSync(captureFile(root, root), 'utf8'))
+const headOf = (root) => git(root, 'rev-parse', 'HEAD').trim()
+const readCapture = (root) => JSON.parse(readFileSync(captureFile(root, headOf(root)), 'utf8'))
 
 function transcript(root, entries) {
   const f = path.join(root, '..', `transcript-${path.basename(root)}.jsonl`)
@@ -170,7 +171,7 @@ test('ignores another agent_type', () => {
     last_assistant_message: 'MUTATIONS: none in scope\n',
   })
   assert.equal(r.status, 0, r.stderr)
-  assert.equal(existsSync(captureFile(root, root)), false)
+  assert.equal(existsSync(captureFile(root, headOf(root))), false)
 })
 
 test('exits 0 and records an error on unparseable stdin', () => {
@@ -184,6 +185,8 @@ test('exits 0 and records an error on unparseable stdin', () => {
 
 test('a captured false claim makes check-test-writer-replay refuse', () => {
   const root = makeRepo()
+  git(root, 'update-ref', 'refs/remotes/origin/master', 'HEAD')
+  git(root, 'commit', '-q', '--allow-empty', '-m', 'branch work')
   write(root, 'src/add.test.mjs', ADD_TEST)
   const rows = [
     {
@@ -204,4 +207,36 @@ test('a captured false claim makes check-test-writer-replay refuse', () => {
   })
   assert.equal(r.status, 1, `${r.stdout}\n${r.stderr}`)
   assert.match(`${r.stdout}\n${r.stderr}`, /^MISMATCH /m)
+})
+
+test('keys the capture file by the reviewed commit and records head', () => {
+  const root = makeRepo()
+  const head = headOf(root)
+  const r = runHook(root, { ...base(root), last_assistant_message: 'MUTATIONS: none in scope\n' })
+  assert.equal(r.status, 0, r.stderr)
+  const file = path.join(root, '.claude', 'test-writer-reports', `${head}.json`)
+  assert.equal(captureFile(root, head), file)
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).head, head)
+})
+
+test('a second capture at the same head replaces the first', () => {
+  const root = makeRepo()
+  runHook(root, { ...base(root), last_assistant_message: 'MUTATIONS: none in scope\n' })
+  const want = 'Second.\n\nMUTATIONS: none in scope\n'
+  runHook(root, { ...base(root), last_assistant_message: want })
+  assert.equal(readCapture(root).message, want)
+})
+
+test('a capture taken in a linked worktree lands in the main checkout state root keyed by that worktree head', () => {
+  const root = makeRepo()
+  const wt = path.join(mkdtempSync(path.join(tmpdir(), 'twc-wt-')), 'wt')
+  made.push(path.dirname(wt))
+  git(root, 'worktree', 'add', '-q', '--detach', wt)
+  git(wt, 'commit', '-q', '--allow-empty', '-m', 'on top')
+  const wtHead = headOf(wt)
+  const r = runHook(wt, { ...base(wt), last_assistant_message: 'MUTATIONS: none in scope\n' })
+  assert.equal(r.status, 0, r.stderr)
+  const file = captureFile(root, wtHead)
+  assert.equal(existsSync(file), true, `missing ${file}`)
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).head, wtHead)
 })

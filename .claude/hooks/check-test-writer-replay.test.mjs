@@ -46,10 +46,14 @@ function put(root, rel, text) {
   writeFileSync(path.join(root, rel), text)
 }
 
-/** Repo whose HEAD holds the add module; its test is new in a snapshot commit (parent HEAD). */
+/**
+ * Repo whose HEAD (`head`, the reviewed commit) holds the add module; its test is new in a snapshot
+ * commit (parent HEAD). refs/remotes/origin/master sits on the init commit, below `head`.
+ */
 function fixture() {
   const dir = makeRepo()
   made.push(dir)
+  git(dir, ['update-ref', 'refs/remotes/origin/master', 'HEAD'])
   put(dir, 'src/add.mjs', ADD)
   git(dir, ['add', 'src/add.mjs'])
   git(dir, ['commit', '-q', '-m', 'add'])
@@ -60,7 +64,8 @@ function fixture() {
   git(dir, ['add', '-A'], env)
   const tree = git(dir, ['write-tree'], env).trim()
   const ref = git(dir, ['commit-tree', tree, '-p', 'HEAD', '-m', 'snapshot'], env).trim()
-  return { dir, ref }
+  const head = git(dir, ['rev-parse', 'HEAD']).trim()
+  return { dir, ref, head }
 }
 
 const message = (replace) =>
@@ -71,11 +76,11 @@ const message = (replace) =>
 const TRUE_CLAIM = message('a - b')
 const FALSE_CLAIM = message('b + a')
 
-/** State root for a main checkout: the repo itself (parent of its .git). */
-function writeCapture(stateRoot, toplevel, body) {
-  const file = captureFile(stateRoot, toplevel)
+/** Capture keyed by the reviewed commit `head`, under `stateRoot` (the main checkout for a repo). */
+function writeCapture(stateRoot, head, body) {
+  const file = captureFile(stateRoot, head)
   mkdirSync(path.dirname(file), { recursive: true })
-  writeFileSync(file, JSON.stringify({ toplevel, agent_id: 'a1', ...body }))
+  writeFileSync(file, JSON.stringify({ head, agent_id: 'a1', ...body }))
   return file
 }
 
@@ -87,8 +92,8 @@ const outOf = (r) => `${r.stdout}\n${r.stderr}`
 // CONTROL: red
 // GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-status-ignored
 test('refuses a commit when a captured red claim stays green', () => {
-  const { dir, ref } = fixture()
-  const file = writeCapture(dir, dir, { ref, message: FALSE_CLAIM })
+  const { dir, ref, head } = fixture()
+  const file = writeCapture(dir, head, { ref, message: FALSE_CLAIM })
   const r = runCheck(dir)
   assert.equal(r.status, 1, outOf(r))
   assert.match(outOf(r), /^MISMATCH /m)
@@ -98,8 +103,8 @@ test('refuses a commit when a captured red claim stays green', () => {
 // CONTROL: green
 // GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-keeps-capture
 test('allows and deletes the capture when every claim holds', () => {
-  const { dir, ref } = fixture()
-  const file = writeCapture(dir, dir, { ref, message: TRUE_CLAIM })
+  const { dir, ref, head } = fixture()
+  const file = writeCapture(dir, head, { ref, message: TRUE_CLAIM })
   const r = runCheck(dir)
   assert.equal(r.status, 0, outOf(r))
   assert.equal(existsSync(file), false, 'capture should be deleted after a pass')
@@ -112,19 +117,76 @@ test('allows when no capture exists for this checkout', () => {
   assert.equal(r.status, 0, outOf(r))
 })
 
-// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-wrong-key
-test('ignores a capture keyed to another checkout', () => {
+/** A commit that exists in `dir` but is not an ancestor of its HEAD (a sibling of HEAD). */
+function sideCommit(dir) {
+  return git(dir, ['commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'side']).trim()
+}
+
+// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-ancestor-check-dropped
+test('ignores a capture whose reviewed commit is not an ancestor of HEAD', () => {
   const { dir, ref } = fixture()
-  writeCapture(dir, dir, { ref, message: FALSE_CLAIM })
-  const wt = addWorktree(dir, 'other', 'other-branch')
-  const r = runCheck(wt)
+  const file = writeCapture(dir, sideCommit(dir), { ref, message: FALSE_CLAIM })
+  const r = runCheck(dir)
   assert.equal(r.status, 0, outOf(r))
+  assert.equal(existsSync(file), true, 'a skipped capture is kept')
+})
+
+// GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-wrong-key
+test('a linked-worktree commit on top of the reviewed commit enforces a capture taken in the main checkout', () => {
+  const { dir, ref, head } = fixture()
+  const file = writeCapture(dir, head, { ref, message: FALSE_CLAIM })
+  const wt = addWorktree(dir, 'other', 'other-branch')
+  git(wt, ['commit', '-q', '--allow-empty', '-m', 'on top'])
+  const r = runCheck(wt)
+  assert.equal(r.status, 1, outOf(r))
+  assert.match(outOf(r), /^MISMATCH /m)
+  assert.equal(existsSync(file), true)
+})
+
+// GROUP: check-test-writer-replay-merged-not-skipped
+test('ignores a capture whose commit is already on origin/master', () => {
+  const { dir, ref, head } = fixture()
+  const file = writeCapture(dir, head, { ref, message: FALSE_CLAIM })
+  git(dir, ['update-ref', 'refs/remotes/origin/master', head])
+  const r = runCheck(dir)
+  assert.equal(r.status, 0, outOf(r))
+  assert.equal(existsSync(file), false, 'a merged capture is deleted')
+})
+
+// GROUP: check-test-writer-replay-always-passes
+test('enforces a capture when origin/master does not resolve', () => {
+  const { dir, ref, head } = fixture()
+  writeCapture(dir, head, { ref, message: FALSE_CLAIM })
+  git(dir, ['update-ref', '-d', 'refs/remotes/origin/master'])
+  const r = runCheck(dir)
+  assert.equal(r.status, 1, outOf(r))
+})
+
+// GROUP: check-test-writer-replay-ancestor-check-dropped
+test('a capture whose head was rebased away is skipped', () => {
+  const { dir, ref } = fixture()
+  git(dir, ['commit', '-q', '--allow-empty', '-m', 'reviewed'])
+  const reviewed = git(dir, ['rev-parse', 'HEAD']).trim()
+  const file = writeCapture(dir, reviewed, { ref, message: FALSE_CLAIM })
+  git(dir, ['commit', '-q', '--amend', '--allow-empty', '-m', 'rewritten'])
+  const r = runCheck(dir)
+  assert.equal(r.status, 0, outOf(r))
+  assert.equal(existsSync(file), true)
+})
+
+// GROUP: check-test-writer-replay-ancestor-check-dropped
+test('a capture with a fabricated head is skipped', () => {
+  const { dir, ref } = fixture()
+  const file = writeCapture(dir, 'a'.repeat(40), { ref, message: FALSE_CLAIM })
+  const r = runCheck(dir)
+  assert.equal(r.status, 0, outOf(r))
+  assert.equal(existsSync(file), true)
 })
 
 // GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-status-ignored
 test('refuses when the capture records a capture error', () => {
-  const { dir } = fixture()
-  writeCapture(dir, dir, { error: 'no report found' })
+  const { dir, head } = fixture()
+  writeCapture(dir, head, { error: 'no report found' })
   const r = runCheck(dir)
   assert.equal(r.status, 1, outOf(r))
   assert.match(outOf(r), /capture failed/)
@@ -132,18 +194,18 @@ test('refuses when the capture records a capture error', () => {
 
 // GROUP: check-test-writer-replay-status-ignored
 test('keeps the capture after a refusal', () => {
-  const { dir, ref } = fixture()
-  const file = writeCapture(dir, dir, { ref, message: FALSE_CLAIM })
+  const { dir, ref, head } = fixture()
+  const file = writeCapture(dir, head, { ref, message: FALSE_CLAIM })
   runCheck(dir)
   assert.equal(existsSync(file), true)
 })
 
 // GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-status-ignored, check-test-writer-replay-ignores-review-gate-root
 test('refuses when the capture sits under REVIEW_GATE_ROOT', () => {
-  const { dir } = fixture()
+  const { dir, head } = fixture()
   const root = mkdtempSync(path.join(tmpdir(), 'twr-root-'))
   made.push(root)
-  writeCapture(root, dir, { error: 'no report found' })
+  writeCapture(root, head, { error: 'no report found' })
   const r = runCheck(dir, cleanEnv({ REVIEW_GATE_ROOT: root }))
   assert.equal(r.status, 1, outOf(r))
   assert.match(outOf(r), /capture failed/)
@@ -161,8 +223,8 @@ function installHook(dir, hook) {
 
 // GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-env-not-scrubbed
 test('run from a real pre-commit hook commits exactly the staged file', () => {
-  const { dir, ref } = fixture()
-  writeCapture(dir, dir, { ref, message: TRUE_CLAIM })
+  const { dir, ref, head } = fixture()
+  writeCapture(dir, head, { ref, message: TRUE_CLAIM })
   installHook(dir, 'pre-commit')
   put(dir, 'x.txt', 'x\n')
   git(dir, ['add', 'x.txt'])
@@ -183,8 +245,8 @@ test('run from a real pre-commit hook commits exactly the staged file', () => {
 
 // GROUP: check-test-writer-replay-always-blocks
 test('run from a real pre-push hook pushes and leaves no scratch worktree', () => {
-  const { dir, ref } = fixture()
-  writeCapture(dir, dir, { ref, message: TRUE_CLAIM })
+  const { dir, ref, head } = fixture()
+  writeCapture(dir, head, { ref, message: TRUE_CLAIM })
   const remote = mkdtempSync(path.join(tmpdir(), 'twr-remote-'))
   made.push(remote)
   git(remote, ['init', '-q', '--bare'])
