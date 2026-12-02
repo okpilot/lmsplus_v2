@@ -773,3 +773,35 @@ test('B3 message names the cleanup helper after a throwing statement trigger', (
   assert.match(r.stderr, /cleanup-isolation/)
   assert.match(r.stderr, /cleanup helper after a throwing statement/)
 })
+
+// ---------------------------------------------------------------- B3 round 5
+
+const rpcAuthFirst = `  const { error } = await a.from('t').delete().eq('id', 1).select('id')\n  if (error) throw error\n`
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-b3-rpc-auth-not-a-step
+test('B3 blocks a throwing checked delete followed by an awaited auth.admin call in afterAll', () => {
+  blocks(
+    staged(`afterAll(async () => {\n${rpcAuthFirst}  await a.auth.admin.deleteUser(uid)\n})\n`),
+    'B3',
+  )
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-b3-rpc-auth-not-a-step
+test('B3 blocks a throwing checked delete followed by an awaited rpc call in afterAll', () => {
+  blocks(
+    staged(`afterAll(async () => {\n${rpcAuthFirst}  await a.rpc('soft_delete_x', {})\n})\n`),
+    'B3',
+  )
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B3 passes a delete step and an auth.admin step each in own try pushing to a final throw', () => {
+  passes(
+    staged(
+      `afterAll(async () => {\n  const errors = []\n  try {\n    const { error } = await a.from('t').delete().eq('id', 1).select('id')\n    if (error) throw error\n  } catch (e) {\n    errors.push(String(e))\n  }\n  try {\n    const { error } = await a.auth.admin.deleteUser(uid)\n    if (error) throw error\n  } catch (e) {\n    errors.push(String(e))\n  }\n  if (errors.length) throw new Error(errors.join())\n})\n`,
+    ),
+  )
+})
