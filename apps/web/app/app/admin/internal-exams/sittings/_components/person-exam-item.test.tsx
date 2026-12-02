@@ -78,3 +78,39 @@ describe('PersonExamItem sent line', () => {
     },
   )
 })
+
+describe('PersonExamItem view-attempt row link', () => {
+  const REPORT = '/app/admin/internal-exams/report?session=sess-1'
+
+  it('shows no code, sent line or copy button on a finished row, and links to the attempt report', () => {
+    ui({
+      status: 'finished',
+      code: 'USED1234',
+      sessionId: 'sess-1',
+      codeEmailedAt: '2026-11-30T14:05:00Z',
+      attemptNumber: 1,
+      passed: true,
+      score: 84,
+    })
+    expect(screen.queryByText('USED1234')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Sent /)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Copy code for/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /View attempt/i })).toHaveAttribute('href', REPORT)
+  })
+
+  it('links a voided_attempt row with a session to the attempt report', () => {
+    ui({ status: 'voided_attempt', sessionId: 'sess-1' })
+    expect(screen.getByRole('link', { name: /View attempt/i })).toHaveAttribute('href', REPORT)
+  })
+
+  it('renders no link on a finished row without a session', () => {
+    ui({ status: 'finished', sessionId: null })
+    expect(screen.queryByRole('link', { name: /View attempt/i })).not.toBeInTheDocument()
+  })
+
+  it('renders no view-attempt link on a ready row and still shows its code', () => {
+    ui({ status: 'ready' })
+    expect(screen.queryByRole('link', { name: /View attempt/i })).not.toBeInTheDocument()
+    expect(screen.getByText('ABCD1234')).toBeInTheDocument()
+  })
+})

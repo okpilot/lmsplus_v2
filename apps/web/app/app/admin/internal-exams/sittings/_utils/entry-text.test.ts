@@ -64,11 +64,11 @@ describe('entryStatusText', () => {
 })
 
 describe('showsCode', () => {
-  it.each(['waiting', 'ready', 'running', 'finished'])('shows the code for %s', (status) => {
+  it.each(['waiting', 'ready', 'running'])('shows the code for %s', (status) => {
     expect(showsCode(entry({ status, code: 'ABCD1234' }))).toBe(true)
   })
 
-  it.each(['no_code', 'expired', 'voided', 'voided_attempt', 'absent', 'discarded'])(
+  it.each(['finished', 'no_code', 'expired', 'voided', 'voided_attempt', 'absent', 'discarded'])(
     'hides the code for %s',
     (status) => {
       expect(showsCode(entry({ status, code: 'ABCD1234' }))).toBe(false)
