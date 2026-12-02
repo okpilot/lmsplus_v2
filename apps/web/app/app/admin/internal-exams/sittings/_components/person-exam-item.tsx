@@ -1,5 +1,6 @@
 import { StatusText } from '@/components/kit/status-text'
 import { CardListRow } from '@/components/ui/card'
+import { CodeSentAt } from '../../_components/code-sent-at'
 import { entryFacts, entryStatusText, showsCode } from '../_utils/entry-text'
 import type { RosterEntry } from '../types'
 import { CopyCodeButton } from './copy-code-button'
@@ -20,8 +21,11 @@ function Code({ entry, who }: Readonly<{ entry: RosterEntry; who: string }>) {
     return <span className="text-muted-foreground">—</span>
   return (
     <>
-      <code className="font-medium tracking-code">{entry.code}</code>
-      <CopyCodeButton code={entry.code} label={`Copy code for ${who}`} />
+      <div className="flex items-center gap-1">
+        <code className="font-medium tracking-code">{entry.code}</code>
+        <CopyCodeButton code={entry.code} label={`Copy code for ${who}`} />
+      </div>
+      {entry.codeEmailedAt !== null && <CodeSentAt sentAt={entry.codeEmailedAt} />}
     </>
   )
 }
@@ -38,7 +42,7 @@ export function PersonExamItem({ entry, personName, sharedExpiry, ...menu }: Rea
           <span>{entry.subjectName}</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 lg:contents">
-          <div className="flex w-col-md shrink-0 items-center gap-1">
+          <div className="flex w-col-lg shrink-0 flex-col items-start gap-1">
             <Code entry={entry} who={`${entry.subjectShort}, ${personName}`} />
           </div>
           <div className="lg:w-col-xl lg:shrink-0">

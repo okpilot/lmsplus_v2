@@ -1,11 +1,10 @@
 'use client'
 
-import { Check } from 'lucide-react'
 import { useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import { LoadingButton } from '@/components/ui/loading-button'
-import { formatUtc } from '@/lib/utils/format-utc'
 import { sendInternalExamCodeEmail } from '../actions/send-code-email'
+import { CodeSentAt } from './code-sent-at'
 
 type Props = Readonly<{ codeId: string; emailedAt: string | null; disabled?: boolean }>
 
@@ -33,8 +32,6 @@ export function SendCodeEmailButton({ codeId, emailedAt, disabled = false }: Rea
     })
   }
 
-  const formatted = sentAt ? formatUtc(sentAt, { dateStyle: 'short', timeStyle: 'short' }) : null
-
   return (
     <div className="flex flex-col gap-1">
       <LoadingButton
@@ -47,12 +44,7 @@ export function SendCodeEmailButton({ codeId, emailedAt, disabled = false }: Rea
       >
         {sentAt ? 'Resend' : 'Send email'}
       </LoadingButton>
-      {sentAt && (
-        <span className="flex items-center gap-1 text-caption text-muted-foreground">
-          <Check aria-hidden="true" className="size-icon-sm" />
-          Sent {formatted}
-        </span>
-      )}
+      {sentAt && <CodeSentAt sentAt={sentAt} />}
     </div>
   )
 }
