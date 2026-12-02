@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Replays test-writer's claimed mutation rows. Orchestrator-run grader, not a wired guard.
+// Replays test-writer's claimed mutation rows. Enforcement body of test-writer-stop.mjs (spawned by it); not wired itself.
 // Usage: node .claude/hooks/replay-mutation-rows.mjs --from-report <file>
 // Exit 0 all OK; 1 any MISMATCH; 2 any FAULT.
 import { spawnSync } from 'node:child_process'

@@ -1,0 +1,84 @@
+{
+  "_": "Planted red/green controls linked by GROUP marker to the spawned tests that drive the SubagentStop hook's exit code.",
+  "target": ".claude/hooks/test-writer-stop.mjs",
+  "suites": [".claude/hooks/test-writer-stop.test.mjs"],
+  "mutations": [
+    {
+      "id": "test-writer-stop-always-passes",
+      "find": "      `test-writer-stop: attempt ${n}/${MAX_ATTEMPTS} failed. Fix and finish again.\\n${text}\\n`,\n    )\n    return 2\n",
+      "replace": "      `test-writer-stop: attempt ${n}/${MAX_ATTEMPTS} failed. Fix and finish again.\\n${text}\\n`,\n    )\n    return 0\n",
+      "expectRed": [
+        "blocks with exit 2 when a changed unit test has no mutation row",
+        "blocks when last_assistant_message is null",
+        "blocks when the report has no MUTATIONS: line",
+        "blocks when tests changed and the json block is empty",
+        "blocks on `none in scope` when tests changed",
+        "blocks when a changed unit test has no json row",
+        "blocks an unrun row on a .test.ts unit path",
+        "blocks with the replay output when the replay exits 1",
+        "blocks with the replay output when the replay exits 2",
+        "counts a replay that outlives the hook timeout as a failed attempt",
+        "allows on the 3rd failed stop and writes a marker naming the toplevel",
+        "keeps failure counters separate per agent_id"
+      ],
+      "note": "Every blocked stop exits 0 — a missing report, a missing mutation row and a failed replay all let the test-writer finish."
+    },
+    {
+      "id": "test-writer-stop-always-blocks",
+      "find": "  process.exitCode = main()\n} catch",
+      "replace": "  process.exitCode = main() || 2\n} catch",
+      "expectRed": [
+        "allows with exit 0 when the replay passes",
+        "ignores a stop from another agent_type",
+        "allows an unrun row on a .integration.test.ts path",
+        "does not require a row for a redteam test",
+        "runs the replay from the root with --from-report and a bounded REPLAY_TIMEOUT_MS",
+        "shrinks REPLAY_TIMEOUT_MS as rows grow",
+        "a passing replay deletes this checkout marker and this agent counter",
+        "a passing replay leaves a marker that names another checkout",
+        "allows on the 3rd failed stop and writes a marker naming the toplevel",
+        "stdin without agent_id allows and writes a marker",
+        "unparseable stdin allows and writes a marker"
+      ],
+      "note": "Every allowed stop exits 2 — a passing replay, an integration `unrun` row, the 3rd-failure allow and the no-agent_id allow keep the subagent running."
+    },
+    {
+      "id": "test-writer-stop-counter-skip",
+      "find": "    writeFileSync(counter, String(n))\n",
+      "replace": "",
+      "expectRed": [
+        "counts a replay that outlives the hook timeout as a failed attempt",
+        "allows on the 3rd failed stop and writes a marker naming the toplevel"
+      ],
+      "note": "The attempt counter is never written — the 3rd failed stop never allows, so the subagent is blocked forever and no marker is written."
+    },
+    {
+      "id": "test-writer-stop-marker-not-written",
+      "find": "  const marker = (output) =>\n    writeMarker(base, { toplevel: root, branch, agent_id: agentId, output })\n",
+      "replace": "  const marker = (_output) => undefined\n",
+      "expectRed": [
+        "allows on the 3rd failed stop and writes a marker naming the toplevel",
+        "stdin without agent_id allows and writes a marker",
+        "unparseable stdin allows and writes a marker"
+      ],
+      "note": "The fail-open paths allow without writing the marker — a failed replay then commits unflagged."
+    },
+    {
+      "id": "test-writer-stop-unit-unrun-allowed",
+      "find": "    if (r.verdict === 'unrun' && !isIntegration(r.test)) {",
+      "replace": "    if (false) {",
+      "expectRed": ["blocks an unrun row on a .test.ts unit path"],
+      "note": "A unit-test `unrun` row is accepted — the test-writer skips the mutation check on a unit test."
+    },
+    {
+      "id": "test-writer-stop-empty-rows-allowed",
+      "find": "  if (expected.length > 0 && json.length === 0) {",
+      "replace": "  if (false) {",
+      "expectRed": [
+        "blocks when tests changed and the json block is empty",
+        "blocks on `none in scope` when tests changed"
+      ],
+      "note": "An empty json block (or `none in scope`) is accepted while tests changed — no replay runs."
+    }
+  ]
+}

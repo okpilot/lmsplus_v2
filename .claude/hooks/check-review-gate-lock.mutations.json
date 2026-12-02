@@ -18,7 +18,9 @@
         "exits 1 while locked when a production file is renamed to an exempt .md path",
         "in a linked worktree: exempt staged path exits 0, production staged path exits 1",
         ".testkit.mjs is exempt only under .claude/hooks/",
-        "exits 1 naming the diff failure while locked when git diff --cached fails"
+        "exits 1 naming the diff failure while locked when git diff --cached fails",
+        "exits 1 naming the marker and the file while a replay-failed marker exists with no lock",
+        "exits 1 when the replay-failed marker sits under REVIEW_GATE_ROOT, not the checkout"
       ],
       "note": "`refuse` exits 0 — every refusal (lock, empty index, non-exempt path, diff failure) lets the commit land while a review round is open."
     },
@@ -31,7 +33,9 @@
         "exits 0 while locked when the only staged path is docs/x.md",
         "exits 0 while locked when the staged path is a spec-workflow tasks.md",
         "in a linked worktree: exempt staged path exits 0, production staged path exits 1",
-        ".testkit.mjs is exempt only under .claude/hooks/"
+        ".testkit.mjs is exempt only under .claude/hooks/",
+        "exits 0 with a replay-failed marker and no lock when only exempt paths are staged",
+        "exits 0 when the replay-failed marker names another checkout"
       ],
       "note": "Both success exits (no lock, every staged path exempt) refuse — every commit is refused whether or not a round is open."
     },
@@ -48,7 +52,8 @@
         "exits 1 while locked when a production file is renamed to an exempt .md path",
         "in a linked worktree: exempt staged path exits 0, production staged path exits 1",
         ".testkit.mjs is exempt only under .claude/hooks/",
-        "exits 1 naming the diff failure while locked when git diff --cached fails"
+        "exits 1 naming the diff failure while locked when git diff --cached fails",
+        "exits 1 naming the marker and the file while a replay-failed marker exists with no lock"
       ],
       "note": "Resolves the checkout's own toplevel instead of the shared common dir. `dirname` then points one level ABOVE the repository, so no lock is found in either case: the main checkout stops gating too, not only the worktree."
     },
@@ -63,7 +68,10 @@
       "id": "check-review-gate-lock-ignores-review-gate-root",
       "find": "if (redirected) roots.push(path.resolve(redirected))\n",
       "replace": "if (false) roots.push(path.resolve(redirected))\n",
-      "expectRed": ["exits 1 when the lock sits under REVIEW_GATE_ROOT, not the checkout"],
+      "expectRed": [
+        "exits 1 when the lock sits under REVIEW_GATE_ROOT, not the checkout",
+        "exits 1 when the replay-failed marker sits under REVIEW_GATE_ROOT, not the checkout"
+      ],
       "note": "The guard stops consulting REVIEW_GATE_ROOT while review-gate.js still WRITES the lock there, so the two halves of one gate look in different places and a commit passes with a round open."
     },
     {
@@ -116,6 +124,16 @@
         ".testkit.mjs is exempt only under .claude/hooks/"
       ],
       "note": "The all-exempt success exit refuses — a docs-only or tasks.md commit is blocked while a round is open (#1824)."
+    },
+    {
+      "id": "check-review-gate-lock-marker-check-removed",
+      "find": "if (markerFile !== undefined && markerNamesThisCheckout(markerFile)) {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "exits 1 naming the marker and the file while a replay-failed marker exists with no lock",
+        "exits 1 when the replay-failed marker sits under REVIEW_GATE_ROOT, not the checkout"
+      ],
+      "note": "The replay-failed marker is ignored — a failed test-writer replay no longer blocks production commits."
     }
   ]
 }

@@ -189,6 +189,10 @@
       "base": "check-review-gate-lock",
       "suites": [".claude/hooks/check-review-gate-lock.test.mjs"]
     },
+    ".claude/hooks/test-writer-stop.mjs": {
+      "base": "test-writer-stop",
+      "suites": [".claude/hooks/test-writer-stop.test.mjs"]
+    },
     ".claude/hooks/run-mutations.mjs": {
       "exempt": "a grader, not a blocking guard"
     }

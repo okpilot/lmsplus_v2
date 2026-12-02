@@ -39,6 +39,18 @@
           }
         ]
       }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "test-writer",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/test-writer-stop.mjs",
+            "timeout": 600
+          }
+        ]
+      }
     ]
   }
 }
