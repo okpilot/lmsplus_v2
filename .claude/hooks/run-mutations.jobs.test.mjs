@@ -13,7 +13,7 @@
 
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { after } from 'node:test'
@@ -459,4 +459,80 @@ test('parseArgs rejects --jobs combined with --coverage', () => {
     parseArgs(['--jobs', '2', '--coverage']).error,
     /--jobs only applies to a grading run/,
   )
+})
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────
+// spawnSuite `command` and `detached` options (#1903)
+// ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+const isAlive = (pid) => {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
+    return stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3) !== 'Z'
+  } catch {
+    return false
+  }
+}
+
+const gone = async (pid) => {
+  for (let i = 0; i < 30 && isAlive(pid); i++) await new Promise((r) => setTimeout(r, 100))
+  return !isAlive(pid)
+}
+
+/** Child script: spawn a sleeping grandchild, record its pid, then `tail`. */
+const withGrandchild = (pidFile, tail) =>
+  [
+    "const { spawn } = require('node:child_process')",
+    "const c = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { stdio: 'ignore' })",
+    `require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(c.pid))`,
+    tail,
+  ].join('\n')
+
+test('spawnSuite runs the given command instead of node', async () => {
+  const r = await spawnSuite(['-c', 'exit 4'], {
+    command: 'sh',
+    timeout: 5000,
+    maxBuffer: 1024 * 1024,
+  })
+  assert.equal(r.error, null)
+  assert.equal(r.status, 4)
+})
+
+test('spawnSuite detached kills the whole process group on timeout', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'spawnsuite-gc-'))
+  const pidFile = join(dir, 'pid')
+  let pid = null
+  try {
+    const r = await spawnSuite(['-e', withGrandchild(pidFile, 'setInterval(() => {}, 1000)')], {
+      detached: true,
+      timeout: 1500,
+      maxBuffer: 1024 * 1024,
+    })
+    assert.equal(r.error.code, 'ETIMEDOUT')
+    pid = Number(readFileSync(pidFile, 'utf8'))
+    assert.equal(await gone(pid), true, `grandchild ${pid} survived the timeout`)
+  } finally {
+    if (pid && isAlive(pid)) process.kill(pid, 'SIGKILL')
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('spawnSuite detached kills the whole process group on output overflow', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'spawnsuite-gc-'))
+  const pidFile = join(dir, 'pid')
+  let pid = null
+  try {
+    const flood = "setInterval(() => process.stdout.write('x'.repeat(1024)), 1)"
+    const r = await spawnSuite(['-e', withGrandchild(pidFile, flood)], {
+      detached: true,
+      timeout: 10_000,
+      maxBuffer: 4096,
+    })
+    assert.equal(r.error.code, 'ENOBUFS')
+    pid = Number(readFileSync(pidFile, 'utf8'))
+    assert.equal(await gone(pid), true, `grandchild ${pid} survived the overflow`)
+  } finally {
+    if (pid && isAlive(pid)) process.kill(pid, 'SIGKILL')
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

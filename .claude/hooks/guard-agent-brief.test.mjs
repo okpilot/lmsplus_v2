@@ -568,15 +568,15 @@ test('allows a semantic-reviewer brief with isolation omitted', () => {
 const GENERIC_DONE =
   'DONE WHEN: Your terminal message contains every finding with severity, file:line and evidence, or states the range is clean.'
 
-test('the test-writer template requires a MUTATIONS: table or MUTATIONS: none in scope', () => {
-  assert.match(TEMPLATES['test-writer'], /It ends with a MUTATIONS: table/)
-  assert.match(TEMPLATES['test-writer'], /MUTATIONS: none in scope/)
-  assert.match(TEMPLATES['test-writer'], /file:line \| mutation \| red\/green\/unrun \| why/)
+test('the test-writer template ends with a fenced json block of the mutations it ran, at most 15, or none', () => {
+  assert.match(
+    TEMPLATES['test-writer'],
+    /It ends with a fenced json block of the mutations you ran \(\{test, target, find, replace, claim\}, at most 15\), or none\./,
+  )
 })
 
-test('no gate template other than test-writer mentions MUTATIONS:', () => {
+test('no gate template mentions MUTATIONS:', () => {
   for (const [name, tpl] of Object.entries(TEMPLATES)) {
-    if (name === 'test-writer') continue
     assert.doesNotMatch(tpl, /MUTATIONS:/, `${name} template must not carry MUTATIONS:`)
   }
 })
@@ -592,11 +592,4 @@ test('blocks a test-writer brief carrying the old generic DONE WHEN with exit 2'
 test('test-writer.md no longer hands unrunnable mutations to the orchestrator', () => {
   const md = readFileSync(path.join(HOOKS_DIR, '..', 'agents', 'test-writer.md'), 'utf8')
   assert.doesNotMatch(md, /orchestrator's to run/)
-})
-
-test('the test-writer template requires a final fenced json block of replayable rows', () => {
-  const t = TEMPLATES['test-writer']
-  assert.match(t, /final fenced json block/)
-  assert.match(t, /\{test, target, find, replace, claim\}/)
-  assert.match(t, /a unit test row is never unrun/)
 })

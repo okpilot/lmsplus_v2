@@ -118,10 +118,10 @@ test('captures the SubagentHandback message from agent_transcript_path', () => {
   assert.equal(cap.agent_id, 'a1')
 })
 
-test('falls back to last_assistant_message with a MUTATIONS line when the transcript has no hand-back', () => {
+test('falls back to last_assistant_message when the transcript has no hand-back', () => {
   const root = makeRepo()
   const f = transcript(root, [assistant({ type: 'text', text: 'no hand-back here' })])
-  const want = 'Done.\n\nMUTATIONS: none in scope\n'
+  const want = 'Done, nothing else to say.\n'
   const r = runHook(root, { ...base(root), agent_transcript_path: f, last_assistant_message: want })
   assert.equal(r.status, 0, r.stderr)
   const cap = readCapture(root)
@@ -129,14 +129,42 @@ test('falls back to last_assistant_message with a MUTATIONS line when the transc
   assert.ok(!cap.error, `unexpected error: ${cap.error}`)
 })
 
-test('records an error and exits 0 when no report is found', () => {
+test('captures any last message, with or without a MUTATIONS line', () => {
   const root = makeRepo()
-  const r = runHook(root, { ...base(root), last_assistant_message: 'Done, no report.' })
+  const want = 'Done, no report.'
+  const r = runHook(root, { ...base(root), last_assistant_message: want })
+  assert.equal(r.status, 0, r.stderr)
+  const cap = readCapture(root)
+  assert.equal(cap.message, want)
+  assert.ok(!cap.error, `unexpected error: ${cap.error}`)
+})
+
+test('records an error and exits 0 when no message is found', () => {
+  const root = makeRepo()
+  const r = runHook(root, { ...base(root) })
   assert.equal(r.status, 0, r.stderr)
   const cap = readCapture(root)
   assert.equal(typeof cap.error, 'string')
   assert.ok(cap.error.length > 0)
   assert.notEqual(typeof cap.message, 'string')
+})
+
+test('records the capturing checkout branch', () => {
+  const root = makeRepo()
+  git(root, 'checkout', '-q', '-b', 'feat/x')
+  const r = runHook(root, { ...base(root), last_assistant_message: 'Done.\n' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(readCapture(root).branch, 'feat/x')
+})
+
+test('records a null branch when HEAD is detached', () => {
+  const root = makeRepo()
+  git(root, 'checkout', '-q', '--detach')
+  const r = runHook(root, { ...base(root), last_assistant_message: 'Done.\n' })
+  assert.equal(r.status, 0, r.stderr)
+  const cap = readCapture(root)
+  assert.ok('branch' in cap, `branch key missing: ${JSON.stringify(cap)}`)
+  assert.equal(cap.branch, null)
 })
 
 test('records a snapshot ref holding an untracked test file without touching HEAD, index or status', () => {
@@ -197,7 +225,7 @@ test('a captured false claim makes check-test-writer-replay refuse', () => {
       claim: 'red',
     },
   ]
-  const msg = `Done.\n\nMUTATIONS: table\n\nsrc/add.test.mjs | adds | red |\n\n\`\`\`json\n${JSON.stringify(rows)}\n\`\`\`\n`
+  const msg = `Done.\n\nMUTATIONS: table\n\n\`\`\`json\n${JSON.stringify(rows)}\n\`\`\`\n`
   const hook = runHook(root, { ...base(root), last_assistant_message: msg })
   assert.equal(hook.status, 0, hook.stderr)
   const r = runNode('check-test-writer-replay.mjs', [CHECK], {

@@ -44,7 +44,8 @@ function write(root, rel, text) {
 function makeRepo(files = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'replay-repo-'))
   const scratch = mkdtempSync(path.join(tmpdir(), 'replay-scratch-'))
-  made.push(root, scratch)
+  const aux = mkdtempSync(path.join(tmpdir(), 'replay-aux-'))
+  made.push(root, scratch, aux)
   git(root, 'init', '-q')
   git(root, 'config', 'user.email', 't@t')
   git(root, 'config', 'user.name', 't')
@@ -53,7 +54,7 @@ function makeRepo(files = {}) {
   git(root, 'add', '-A')
   git(root, 'commit', '-q', '-m', 'init')
   git(root, 'update-ref', 'refs/remotes/origin/master', 'HEAD')
-  return { root, scratch }
+  return { root, scratch, aux }
 }
 
 const row = (o = {}) => ({
@@ -65,23 +66,15 @@ const row = (o = {}) => ({
   ...o,
 })
 
-function report(root, rows, raw) {
-  const body = raw ?? `\`\`\`json\n${JSON.stringify(rows)}\n\`\`\``
-  const f = path.join(root, '..', `report-${path.basename(root)}.md`)
-  writeFileSync(f, `Findings.\n\nMUTATIONS: table\n\n${body}\n`)
-  made.push(f)
-  return f
-}
+const fence = (rows) => `\`\`\`json\n${JSON.stringify(rows)}\n\`\`\``
 
+/** Replay `rows` (or a raw message body) through --from-capture against a snapshot of the working tree. */
 function run(repo, rows, { raw, env = {}, script = SCRIPT } = {}) {
-  const f = report(repo.root, rows, raw)
-  const r = spawnSync('node', [script, '--from-report', f], {
-    cwd: repo.root,
-    encoding: 'utf8',
-    env: { ...process.env, TMPDIR: repo.scratch, ...env },
-    timeout: 240_000,
-  })
-  return { status: r.status, out: `${r.stdout}\n${r.stderr}` }
+  return runCapture(
+    repo,
+    { ref: snapshot(repo), message: `Findings.\n\nMUTATIONS: table\n\n${raw ?? fence(rows)}\n` },
+    { env, script },
+  )
 }
 
 const lines = (out, kind) => out.split('\n').filter((l) => l.startsWith(kind))
@@ -191,7 +184,6 @@ test('a target and test in different workspace packages is a FAULT', () => {
 
 for (const [name, raw, message] of [
   ['malformed json', '```json\n[{"test":\n```', /malformed/],
-  ['no json block', 'MUTATIONS: none', /no fenced json block/],
   [
     'a missing field',
     `\`\`\`json\n${JSON.stringify([{ test: 'src/add.test.mjs', target: 'src/add.mjs', find: 'a + b', claim: 'red' }])}\n\`\`\``,
@@ -262,7 +254,7 @@ const NEW_TEST = ADD_TEST.replace("'adds'", "'adds new'")
 
 /** Snapshot commit (parent HEAD) of the working tree, via a temp index; repo index and HEAD untouched. */
 function snapshot(repo) {
-  const idx = path.join(repo.scratch, 'snap-index')
+  const idx = path.join(repo.aux, 'snap-index')
   const env = { ...process.env, GIT_INDEX_FILE: idx }
   const g = (...args) => {
     const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
@@ -281,19 +273,13 @@ function snapshot(repo) {
   return ref
 }
 
-const tableLine = (test, verdict) => `${test} | desc | ${verdict} |`
-
-function capReport(rows, table = []) {
-  return `Findings.\n\nMUTATIONS: table\n\n${table.join('\n')}\n\n\`\`\`json\n${JSON.stringify(rows)}\n\`\`\`\n`
-}
-
-function runCapture(repo, capture) {
-  const f = path.join(repo.scratch, 'capture.json')
+function runCapture(repo, capture, { env = {}, script = SCRIPT } = {}) {
+  const f = path.join(repo.aux, 'capture.json')
   writeFileSync(f, JSON.stringify({ toplevel: repo.root, agent_id: 'a1', ...capture }))
-  const r = spawnSync('node', [SCRIPT, '--from-capture', f], {
+  const r = spawnSync('node', [script, '--from-capture', f], {
     cwd: repo.root,
     encoding: 'utf8',
-    env: { ...process.env, TMPDIR: repo.scratch },
+    env: { ...process.env, TMPDIR: repo.scratch, ...env },
     timeout: 240_000,
   })
   return { status: r.status, out: `${r.stdout}\n${r.stderr}` }
@@ -306,7 +292,7 @@ test('--from-capture replays against the snapshot ref, not the working tree', ()
   write(repo.root, 'src/add.mjs', 'export const add = (a, b) => a * b\n')
   const r = runCapture(repo, {
     ref,
-    message: capReport([row({ test: 'src/new.test.mjs' })], [tableLine('src/new.test.mjs', 'red')]),
+    message: `Findings.\n\nMUTATIONS: table\n\n${fence([row({ test: 'src/new.test.mjs' })])}\n`,
   })
   assert.equal(r.status, 0, r.out)
   assert.equal(lines(r.out, 'OK').length, 1, r.out)
@@ -319,108 +305,11 @@ test('--from-capture with an error is a FAULT naming the capture', () => {
   assert.match(lines(r.out, 'FAULT')[0] ?? '', /capture failed/, r.out)
 })
 
-test('--from-capture: a changed unit test without a row is a FAULT', () => {
-  const repo = makeRepo()
-  write(repo.root, 'src/new.test.mjs', NEW_TEST)
-  write(repo.root, 'src/other.test.mjs', NEW_TEST.replace("'adds new'", "'adds other'"))
-  const ref = snapshot(repo)
-  const r = runCapture(repo, {
-    ref,
-    message: capReport([row({ test: 'src/new.test.mjs' })], [tableLine('src/new.test.mjs', 'red')]),
-  })
-  assert.equal(r.status, 2, r.out)
-  assert.match(lines(r.out, 'FAULT').join('\n'), /src\/other\.test\.mjs/, r.out)
-})
-
-test('--from-capture: an unrun row on a unit test is a FAULT', () => {
-  const repo = makeRepo()
-  write(repo.root, 'src/new.test.mjs', NEW_TEST)
-  const ref = snapshot(repo)
-  const r = runCapture(repo, {
-    ref,
-    message: capReport(
-      [row({ test: 'src/new.test.mjs' })],
-      [tableLine('src/new.test.mjs', 'unrun')],
-    ),
-  })
-  assert.equal(r.status, 2, r.out)
-  assert.match(lines(r.out, 'FAULT').join('\n'), /unrun/, r.out)
-})
-
-test('--from-capture: none in scope with no changed tests exits 0', () => {
-  const repo = makeRepo()
-  write(repo.root, 'docs/note.md', 'x\n')
-  const ref = snapshot(repo)
-  const r = runCapture(repo, { ref, message: 'Done.\n\nMUTATIONS: none in scope\n' })
-  assert.equal(r.status, 0, r.out)
-})
-
-test('--from-capture: none in scope with a changed test is a FAULT', () => {
-  const repo = makeRepo()
-  write(repo.root, 'src/new.test.mjs', NEW_TEST)
-  const ref = snapshot(repo)
-  const r = runCapture(repo, { ref, message: 'Done.\n\nMUTATIONS: none in scope\n' })
-  assert.equal(r.status, 2, r.out)
-  assert.match(lines(r.out, 'FAULT').join('\n'), /src\/new\.test\.mjs/, r.out)
-})
-
-test('--from-capture: none in scope with only an integration test changed exits 0', () => {
-  const repo = makeRepo()
-  write(repo.root, 'src/db.integration.test.ts', '// integration\n')
-  const ref = snapshot(repo)
-  const r = runCapture(repo, { ref, message: 'Done.\n\nMUTATIONS: none in scope\n' })
-  assert.equal(r.status, 0, r.out)
-})
-
-test('--from-capture: a test changed in an earlier branch commit needs a row', () => {
-  const repo = makeRepo()
-  write(repo.root, 'src/early.test.mjs', NEW_TEST.replace("'adds new'", "'adds early'"))
-  git(repo.root, 'add', '-A')
-  git(repo.root, 'commit', '-q', '-m', 'earlier branch commit')
-  write(repo.root, 'src/new.test.mjs', NEW_TEST)
-  const ref = snapshot(repo)
-  const r = runCapture(repo, {
-    ref,
-    message: capReport([row({ test: 'src/new.test.mjs' })], [tableLine('src/new.test.mjs', 'red')]),
-  })
-  assert.equal(r.status, 2, r.out)
-  assert.match(lines(r.out, 'FAULT').join('\n'), /src\/early\.test\.mjs/, r.out)
-})
-
-test('--from-capture: an unresolvable origin/master is a FAULT', () => {
-  const repo = makeRepo()
-  write(repo.root, 'src/new.test.mjs', NEW_TEST)
-  const ref = snapshot(repo)
-  git(repo.root, 'update-ref', '-d', 'refs/remotes/origin/master')
-  const r = runCapture(repo, {
-    ref,
-    message: capReport([row({ test: 'src/new.test.mjs' })], [tableLine('src/new.test.mjs', 'red')]),
-  })
-  assert.equal(r.status, 2, r.out)
-  assert.match(lines(r.out, 'FAULT').join('\n'), /origin\/master/, r.out)
-})
-
-test('--from-capture: a deleted test file needs no row', () => {
-  const repo = makeRepo()
-  write(repo.root, 'src/new.test.mjs', NEW_TEST)
-  rmSync(path.join(repo.root, 'src/add.test.mjs'))
-  const ref = snapshot(repo)
-  const r = runCapture(repo, {
-    ref,
-    message: capReport([row({ test: 'src/new.test.mjs' })], [tableLine('src/new.test.mjs', 'red')]),
-  })
-  assert.equal(r.status, 0, r.out)
-})
-
-test('--from-capture: a test with a non-ASCII name needs and takes a row', () => {
+test('--from-capture: a test with a non-ASCII name is replayed', () => {
   const repo = makeRepo()
   const name = 'src/\u00fcn\u00ef.test.mjs'
   write(repo.root, name, NEW_TEST)
-  const ref = snapshot(repo)
-  const r = runCapture(repo, {
-    ref,
-    message: capReport([row({ test: name })], [tableLine(name, 'red')]),
-  })
+  const r = run(repo, [row({ test: name })])
   assert.equal(r.status, 0, r.out)
   assert.equal(lines(r.out, 'OK').length, 1, r.out)
 })
@@ -431,35 +320,10 @@ test('--from-capture: a test in a spaced nested directory is replayed', () => {
   write(repo.root, 'packages/a/package.json', '{"name":"@t/a"}\n')
   write(repo.root, 'packages/a/sub dir/add.mjs', ADD)
   write(repo.root, name, NEW_TEST)
-  const ref = snapshot(repo)
-  const r = runCapture(repo, {
-    ref,
-    message: capReport(
-      [row({ test: name, target: 'packages/a/sub dir/add.mjs' })],
-      [tableLine(name, 'red')],
-    ),
-  })
+  const r = run(repo, [row({ test: name, target: 'packages/a/sub dir/add.mjs' })])
   assert.equal(r.status, 0, r.out)
   assert.equal(lines(r.out, 'OK').length, 1, r.out)
 })
-
-for (const [name, cell] of [
-  ['a leading pipe', '| src/new.test.mjs | desc | unrun |'],
-  ['backticks and a line number', '`src/new.test.mjs:12` | desc | unrun |'],
-  ['a pipe inside the mutation cell', 'src/new.test.mjs | a \\| b | unrun |'],
-]) {
-  test(`--from-capture: a table row with ${name} is parsed`, () => {
-    const repo = makeRepo()
-    write(repo.root, 'src/new.test.mjs', NEW_TEST)
-    const ref = snapshot(repo)
-    const r = runCapture(repo, {
-      ref,
-      message: capReport([row({ test: 'src/new.test.mjs' })], [cell]),
-    })
-    assert.equal(r.status, 2, r.out)
-    assert.match(lines(r.out, 'FAULT').join('\n'), /unrun/, r.out)
-  })
-}
 
 test('a mutation that breaks the module load is a FAULT, never red', () => {
   const repo = makeRepo()
@@ -484,72 +348,6 @@ for (const [name, over] of [
     assert.equal(r.status, 2, r.out)
     assert.equal(lines(r.out, 'FAULT').length, 1, r.out)
     assert.equal(lines(r.out, 'OK').length, 0, r.out)
-  })
-}
-
-// Round 2 fixup (#1903): table parsing, row-required rule, budget, sweep, report checks.
-const NONE = 'Done.\n\nMUTATIONS: none in scope\n'
-const MULTI =
-  "import assert from 'node:assert/strict'\nimport { test } from 'node:test'\nimport { add } from './add.mjs'\ntest('multi', () => {\n  assert.equal(add(1, 1), 2)\n  expect(add(1, 1)\n  ).toBe(2)\n})\n"
-
-for (const [name, cell] of [
-  ['a trailing why cell', 'src/new.test.mjs:12 | flip | unrun | no time |'],
-  ['no outer pipes', 'src/new.test.mjs:12 | flip | unrun | no time'],
-  ['three columns', 'src/new.test.mjs | desc | unrun |'],
-  ['a raw pipe inside the mutation cell', 'src/new.test.mjs | a | b | unrun |'],
-]) {
-  test(`--from-capture: a table row with ${name} is seen as unrun`, () => {
-    const repo = makeRepo()
-    write(repo.root, 'src/new.test.mjs', NEW_TEST)
-    const ref = snapshot(repo)
-    const r = runCapture(repo, {
-      ref,
-      message: capReport([row({ test: 'src/new.test.mjs' })], [cell]),
-    })
-    assert.equal(r.status, 2, r.out)
-    assert.match(lines(r.out, 'FAULT').join('\n'), /unrun/, r.out)
-  })
-}
-
-test('--from-capture: a changed .test.sh needs no row', () => {
-  const repo = makeRepo()
-  write(repo.root, 'src/x.test.sh', '#!/bin/sh\ntest 1\n')
-  const ref = snapshot(repo)
-  const r = runCapture(repo, { ref, message: NONE })
-  assert.equal(r.status, 0, r.out)
-})
-
-test('--from-capture: a changed root-package .test.ts needs no row', () => {
-  const repo = makeRepo()
-  write(repo.root, 'src/x.test.ts', "test('x', () => { expect(1).toBe(1) })\n")
-  const ref = snapshot(repo)
-  const r = runCapture(repo, { ref, message: NONE })
-  assert.equal(r.status, 0, r.out)
-})
-
-test('--from-capture: an import-only change to a test needs no row', () => {
-  const repo = makeRepo({ 'src/multi.test.mjs': MULTI })
-  write(repo.root, 'src/multi.test.mjs', `import path from 'node:path'\n${MULTI}`)
-  const ref = snapshot(repo)
-  const r = runCapture(repo, { ref, message: NONE })
-  assert.equal(r.status, 0, r.out)
-})
-
-for (const [name, edit] of [
-  ['an added test(', (t) => `${t}test('another', () => {})\n`],
-  [
-    'a changed assert line',
-    (t) => t.replace('assert.equal(add(1, 1), 2)', 'assert.equal(add(1, 1), 3)'),
-  ],
-  ['a changed ).toBe( continuation line', (t) => t.replace(').toBe(2)', ').toBe(3)')],
-]) {
-  test(`--from-capture: ${name} in an existing test needs a row`, () => {
-    const repo = makeRepo({ 'src/multi.test.mjs': MULTI })
-    write(repo.root, 'src/multi.test.mjs', edit(MULTI))
-    const ref = snapshot(repo)
-    const r = runCapture(repo, { ref, message: NONE })
-    assert.equal(r.status, 2, r.out)
-    assert.match(lines(r.out, 'FAULT').join('\n'), /src\/multi\.test\.mjs/, r.out)
   })
 }
 
@@ -602,21 +400,132 @@ test('a stale replay-wt worktree is swept and a fresh sibling is not', () => {
   assert.ok(wts.includes('replay-wt-fresh'), wts)
 })
 
-test('--from-report: a changed unit test without a row is a FAULT', () => {
+// D1: a report with no json rows has nothing to verify.
+for (const [name, body] of [
+  ['prose only', 'Done. Nothing to report.'],
+  ['a MUTATIONS: none line', 'MUTATIONS: none in scope'],
+  ['an empty json array', fence([])],
+]) {
+  test(`a report with ${name} exits 0 with no FAULT`, () => {
+    const repo = makeRepo()
+    write(repo.root, 'src/new.test.mjs', NEW_TEST)
+    const r = run(repo, null, { raw: body })
+    assert.equal(r.status, 0, r.out)
+    assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  })
+}
+
+test('a changed test with no row is not a FAULT', () => {
   const repo = makeRepo()
-  write(repo.root, 'src/other.test.mjs', NEW_TEST.replace("'adds new'", "'adds other'"))
-  const body = `${tableLine('src/add.test.mjs', 'red')}\n\n\`\`\`json\n${JSON.stringify([row()])}\n\`\`\``
-  const r = run(repo, null, { raw: body })
-  assert.equal(r.status, 2, r.out)
-  assert.match(lines(r.out, 'FAULT').join('\n'), /src\/other\.test\.mjs/, r.out)
+  write(repo.root, 'src/new.test.mjs', NEW_TEST)
+  const r = run(repo, [row()])
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
 })
 
-test('--from-report: a file deleted in the dirty tree is absent from the scratch tree', () => {
-  const guard =
-    "import assert from 'node:assert/strict'\nimport { existsSync } from 'node:fs'\nimport { test } from 'node:test'\nimport { add } from './add.mjs'\ntest('gone', () => {\n  assert.equal(existsSync(new URL('./stale.txt', import.meta.url)), false)\n  assert.equal(add(2, 3), 5)\n})\n"
-  const repo = makeRepo({ 'src/stale.txt': 'x\n', 'src/del.test.mjs': guard })
-  rmSync(path.join(repo.root, 'src/stale.txt'))
-  const r = run(repo, [row({ test: 'src/del.test.mjs' })])
-  assert.equal(r.status, 0, r.out)
-  assert.equal(lines(r.out, 'OK').length, 1, r.out)
+// G10: a json fence is parsed even when the report is otherwise empty.
+for (const [name, body] of [
+  ['a malformed block after a none line', 'MUTATIONS: none in scope\n\n```json\n[{"test":\n```'],
+  ['a non-array block', '```json\n{"test": "src/add.test.mjs"}\n```'],
+  [
+    'a malformed last block after a good one',
+    `${fence([row()])}\n\nlater:\n\n\`\`\`json\n[{"test":\n\`\`\``,
+  ],
+]) {
+  test(`${name} is a FAULT with exit 2`, () => {
+    const repo = makeRepo()
+    const r = run(repo, null, { raw: body })
+    assert.equal(r.status, 2, r.out)
+    assert.ok(lines(r.out, 'FAULT').length >= 1, r.out)
+  })
+}
+
+// G3: a row cannot mutate a test file or replace text with itself.
+for (const [name, over] of [
+  ['find equal to replace', { replace: 'a + b' }],
+  ['a .test.mjs target', { target: 'src/add.test.mjs', find: 'adds', replace: 'adds x' }],
+  ['a .spec.mjs target', { target: 'src/x.spec.mjs', find: "'alpha'", replace: "'beta'" }],
+]) {
+  test(`a row with ${name} is a FAULT with exit 2`, () => {
+    const repo = makeRepo({ 'src/x.spec.mjs': "export const one = 'alpha'\n" })
+    const r = run(repo, [row(over)])
+    assert.equal(r.status, 2, r.out)
+    assert.equal(lines(r.out, 'FAULT').length, 1, r.out)
+    assert.equal(lines(r.out, 'OK').length, 0, r.out)
+    assert.equal(lines(r.out, 'MISMATCH').length, 0, r.out)
+  })
+}
+
+// Cap: at most 15 rows.
+test('more than 15 json rows is a FAULT naming the cap, with no row run', () => {
+  const repo = makeRepo()
+  const r = run(
+    repo,
+    Array.from({ length: 16 }, () => row()),
+  )
+  assert.equal(r.status, 2, r.out)
+  assert.match(lines(r.out, 'FAULT').join('\n'), /at most 15 rows/, r.out)
+  assert.equal(lines(r.out, 'OK').length, 0, r.out)
+})
+
+test('an exhausted budget FAULT names the budget', () => {
+  const repo = makeRepo()
+  const r = run(repo, [row(), row({ replace: 'a * b' })], { env: { REPLAY_BUDGET_MS: '1' } })
+  assert.equal(r.status, 2, r.out)
+  assert.match(lines(r.out, 'FAULT').join('\n'), /budget/i, r.out)
+})
+
+// G5: a timed-out runner's whole process group dies.
+function alive(pid) {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
+    return stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3) !== 'Z'
+  } catch {
+    return false
+  }
+}
+
+test('a timed-out run kills the grandchild its runner left sleeping, and leaves no replay-wt', async () => {
+  const pidFile = path.join(tmpdir(), `replay-gc-${process.pid}-${Date.now()}`)
+  made.push(pidFile)
+  const repo = makeRepo({
+    'src/slow.mjs': "export const mode = 'fast'\n",
+    'src/slow.test.mjs': [
+      "import { spawn } from 'node:child_process'",
+      "import { writeFileSync } from 'node:fs'",
+      "import { test } from 'node:test'",
+      "import { mode } from './slow.mjs'",
+      "test('slow', async () => {",
+      "  if (mode === 'slow') {",
+      "    const c = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { stdio: 'ignore' })",
+      `    writeFileSync(${JSON.stringify(pidFile)}, String(c.pid))`,
+      '    await new Promise((r) => setTimeout(r, 120000))',
+      '  }',
+      '})',
+      '',
+    ].join('\n'),
+  })
+  let pid = null
+  try {
+    const r = run(
+      repo,
+      [
+        row({
+          test: 'src/slow.test.mjs',
+          target: 'src/slow.mjs',
+          find: "'fast'",
+          replace: "'slow'",
+        }),
+      ],
+      { env: { REPLAY_TIMEOUT_MS: '3000' } },
+    )
+    assert.equal(r.status, 2, r.out)
+    assert.ok(existsSync(pidFile), `grandchild never started:\n${r.out}`)
+    pid = Number(readFileSync(pidFile, 'utf8'))
+    for (let i = 0; i < 30 && alive(pid); i++) await new Promise((res) => setTimeout(res, 100))
+    assert.equal(alive(pid), false, `grandchild ${pid} survived the timeout`)
+    assert.deepEqual(readdirSync(repo.scratch), [], 'scratch dir left entries behind')
+  } finally {
+    if (pid && alive(pid)) process.kill(pid, 'SIGKILL')
+  }
 })

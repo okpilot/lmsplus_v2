@@ -69,7 +69,7 @@ function fixture() {
 }
 
 const message = (replace) =>
-  `Done.\n\nMUTATIONS: table\n\nsrc/add.test.mjs | adds | red |\n\n\`\`\`json\n${JSON.stringify([
+  `Done.\n\nMUTATIONS: table\n\n\`\`\`json\n${JSON.stringify([
     { test: 'src/add.test.mjs', target: 'src/add.mjs', find: 'a + b', replace, claim: 'red' },
   ])}\n\`\`\`\n`
 
@@ -183,13 +183,17 @@ test('a capture with a fabricated head is skipped', () => {
   assert.equal(existsSync(file), true)
 })
 
-// GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-status-ignored
-test('refuses when the capture records a capture error', () => {
+const unreadable = (head, why) =>
+  `WARNING: test-writer report for ${head} was unreadable (${why}) \u2014 re-dispatch test-writer; claims unchecked`
+
+// GROUP: check-test-writer-replay-error-record-kept
+test('an unreadable report warns on stderr, deletes its record and passes', () => {
   const { dir, head } = fixture()
-  writeCapture(dir, head, { error: 'no report found' })
+  const file = writeCapture(dir, head, { error: 'no report found' })
   const r = runCheck(dir)
-  assert.equal(r.status, 1, outOf(r))
-  assert.match(outOf(r), /capture failed/)
+  assert.equal(r.status, 0, outOf(r))
+  assert.ok(r.stderr.includes(unreadable(head, 'no report found')), outOf(r))
+  assert.equal(existsSync(file), false, 'an unreadable record is deleted')
 })
 
 // GROUP: check-test-writer-replay-status-ignored
@@ -201,14 +205,76 @@ test('keeps the capture after a refusal', () => {
 })
 
 // GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-status-ignored, check-test-writer-replay-ignores-review-gate-root
-test('refuses when the capture sits under REVIEW_GATE_ROOT', () => {
+// GROUP: check-test-writer-replay-ignores-review-gate-root, check-test-writer-replay-error-record-kept
+test('reads the capture under REVIEW_GATE_ROOT', () => {
   const { dir, head } = fixture()
   const root = mkdtempSync(path.join(tmpdir(), 'twr-root-'))
   made.push(root)
-  writeCapture(root, head, { error: 'no report found' })
+  const file = writeCapture(root, head, { error: 'no report found' })
   const r = runCheck(dir, cleanEnv({ REVIEW_GATE_ROOT: root }))
+  assert.equal(r.status, 0, outOf(r))
+  assert.ok(r.stderr.includes(unreadable(head, 'no report found')), outOf(r))
+  assert.equal(existsSync(file), false)
+})
+
+// G2: a capture records its branch; a different non-null current branch skips it.
+// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-branch-match-dropped, check-test-writer-replay-branch-match-inverted
+test('a capture taken on another branch is skipped when HEAD is on a different branch', () => {
+  const { dir, ref, head } = fixture()
+  const file = writeCapture(dir, head, { ref, message: FALSE_CLAIM, branch: 'feat/a' })
+  git(dir, ['checkout', '-q', '-b', 'feat/b'])
+  git(dir, ['commit', '-q', '--allow-empty', '-m', 'stacked on top'])
+  const r = runCheck(dir)
+  assert.equal(r.status, 0, outOf(r))
+  assert.equal(existsSync(file), true, 'a skipped capture is kept')
+})
+
+// GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-status-ignored, check-test-writer-replay-branch-match-inverted
+test('a capture taken on the same branch in another worktree is enforced', () => {
+  const { dir, ref, head } = fixture()
+  const file = writeCapture(dir, head, { ref, message: FALSE_CLAIM, branch: 'other-branch' })
+  const wt = addWorktree(dir, 'other', 'other-branch')
+  git(wt, ['commit', '-q', '--allow-empty', '-m', 'on top'])
+  const r = runCheck(wt)
   assert.equal(r.status, 1, outOf(r))
-  assert.match(outOf(r), /capture failed/)
+  assert.match(outOf(r), /^MISMATCH /m)
+  assert.equal(existsSync(file), true)
+})
+
+// GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-status-ignored, check-test-writer-replay-detached-skipped
+test('a detached current HEAD enforces a capture that recorded a branch', () => {
+  const { dir, ref, head } = fixture()
+  writeCapture(dir, head, { ref, message: FALSE_CLAIM, branch: 'feat/a' })
+  git(dir, ['checkout', '-q', '--detach'])
+  git(dir, ['commit', '-q', '--allow-empty', '-m', 'on top'])
+  const r = runCheck(dir)
+  assert.equal(r.status, 1, outOf(r))
+  assert.match(outOf(r), /^MISMATCH /m)
+})
+
+// GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-status-ignored, check-test-writer-replay-null-branch-skipped
+test('a capture that recorded a null branch is enforced on a named branch', () => {
+  const { dir, ref, head } = fixture()
+  writeCapture(dir, head, { ref, message: FALSE_CLAIM, branch: null })
+  git(dir, ['checkout', '-q', '-b', 'feat/b'])
+  git(dir, ['commit', '-q', '--allow-empty', '-m', 'on top'])
+  const r = runCheck(dir)
+  assert.equal(r.status, 1, outOf(r))
+  assert.match(outOf(r), /^MISMATCH /m)
+})
+
+// G4: only `git rev-parse --verify -q` exit 1 means "absent"; any other failure refuses.
+// GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-probe-fault-skipped
+test('a capture whose head object is corrupt refuses instead of being skipped', () => {
+  const { dir, ref } = fixture()
+  const bad = 'c'.repeat(40)
+  const objDir = path.join(dir, '.git', 'objects', bad.slice(0, 2))
+  mkdirSync(objDir, { recursive: true })
+  writeFileSync(path.join(objDir, bad.slice(2)), 'garbage')
+  const file = writeCapture(dir, bad, { ref, message: FALSE_CLAIM })
+  const r = runCheck(dir)
+  assert.equal(r.status, 1, outOf(r))
+  assert.equal(existsSync(file), true)
 })
 
 /** Install `<hook>` as an executable running the check, point core.hooksPath at it. */
