@@ -578,3 +578,54 @@ test('B3 blocks a try whose second call has no own error binding when another ca
     'B3',
   )
 })
+
+const ifStep = (body) =>
+  `afterAll(async () => {\n  const errors = []\n  try {\n    ${body}\n  } catch (e) {\n    errors.push(String(e))\n  }\n${okStep}${tail}`
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-b3-if-body-ignored, check-test-cleanup-guards-always-passes, check-test-cleanup-guards-b3-try-always-isolated
+test('B3 blocks a try whose only error check is an if that logs without failing', () => {
+  blocks(
+    staged(
+      ifStep(
+        `const { error } = await admin.from('z').delete().eq('a', 1).select('id')\n    if (error) console.error(error.message)`,
+      ),
+    ),
+    'B3',
+  )
+})
+
+// GROUP: check-test-cleanup-guards-b3-if-body-ignored, check-test-cleanup-guards-always-passes, check-test-cleanup-guards-b3-try-always-isolated
+test('B3 blocks a try whose only read of the result is an if that logs without failing', () => {
+  blocks(
+    staged(
+      ifStep(
+        `const r = await admin.from('z').delete().eq('a', 1).select('id')\n    if (r.data?.length) console.log(r.data)`,
+      ),
+    ),
+    'B3',
+  )
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks, check-test-cleanup-guards-b1-select-detection-ignored
+test('B3 passes a try whose error check throws', () => {
+  passes(
+    staged(
+      ifStep(
+        `const { error } = await admin.from('z').delete().eq('a', 1).select('id')\n    if (error) throw error`,
+      ),
+    ),
+  )
+})
+
+// GROUP: check-test-cleanup-guards-always-blocks, check-test-cleanup-guards-b1-select-detection-ignored
+test('B3 passes a try whose error check accumulates into an array thrown at the end', () => {
+  passes(
+    staged(
+      ifStep(
+        `const { error } = await admin.from('z').delete().eq('a', 1).select('id')\n    if (error) errors.push(error.message)`,
+      ),
+    ),
+  )
+})
