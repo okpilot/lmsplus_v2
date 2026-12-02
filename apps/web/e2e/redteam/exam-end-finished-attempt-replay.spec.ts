@@ -34,9 +34,13 @@ const USER = 'redteam-endfin-replay'
 const INS = { email: `${USER}-i@lmsplus.local`, password: `${USER}-i-2026!` }
 const STU = { email: `${USER}-s@lmsplus.local`, password: `${USER}-s-2026!` }
 
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
 async function call(client: SupabaseClient, fn: string, args: Record<string, unknown>) {
   const { data, error } = await client.rpc(fn, args)
-  return { data: data as Record<string, unknown> | null, err: error ? error.message : null }
+  return { data: isRecord(data) ? data : null, err: error ? error.message : null }
 }
 
 async function sessionRow(admin: Admin, id: string) {
@@ -166,13 +170,13 @@ test.describe('Red Team: owner finish replay after end_finished_attempt_miscondu
     })
     expect(preFinish.err).toBeNull()
     expect(preFinish.data).toMatchObject({ passed: true })
-    expect(Number(preFinish.data?.score_percentage)).toBe(80)
+    expect(preFinish.data?.score_percentage).toBe(80)
     const preOverdue = await call(stu, 'complete_overdue_exam_session', {
       p_session_id: sessionId,
     })
     expect(preOverdue.err).toBeNull()
     expect(preOverdue.data).toMatchObject({ passed: true })
-    expect(Number(preOverdue.data?.score_percentage)).toBe(80)
+    expect(preOverdue.data?.score_percentage).toBe(80)
 
     expect(
       (
@@ -192,13 +196,11 @@ test.describe('Red Team: owner finish replay after end_finished_attempt_miscondu
       p_device_id: null,
     })
     expect(finish.err).toBeNull()
-    expect(finish.data?.score_percentage).not.toBeNull()
-    expect(Number(finish.data?.score_percentage)).toBe(0)
+    expect(finish.data?.score_percentage).toBe(0)
     expect(finish.data?.passed).not.toBe(true)
     const overdue = await call(stu, 'complete_overdue_exam_session', { p_session_id: sessionId })
     expect(overdue.err).toBeNull()
-    expect(overdue.data?.score_percentage).not.toBeNull()
-    expect(Number(overdue.data?.score_percentage)).toBe(0)
+    expect(overdue.data?.score_percentage).toBe(0)
     expect(overdue.data?.passed).not.toBe(true)
 
     expect(await sessionRow(admin, sessionId)).toEqual(voided)
