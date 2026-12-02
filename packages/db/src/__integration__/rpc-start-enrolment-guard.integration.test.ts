@@ -214,10 +214,12 @@ describe('RPC: start paths enforce course enrolment', () => {
     } catch (e) {
       errors.push(`cleanupTestData noCfg: ${e instanceof Error ? e.message : String(e)}`)
     }
-    try {
-      await cleanupReferenceData({ admin, refs: [refs, refsNoCfg] })
-    } catch (e) {
-      errors.push(`cleanupReferenceData: ${e instanceof Error ? e.message : String(e)}`)
+    if (errors.length === 0) {
+      try {
+        await cleanupReferenceData({ admin, refs: [refs, refsNoCfg] })
+      } catch (e) {
+        errors.push(`cleanupReferenceData: ${e instanceof Error ? e.message : String(e)}`)
+      }
     }
     try {
       await rt?.cleanup()
