@@ -102,7 +102,8 @@
         "B3: try with no error read is not isolated",
         "B3 blocks a try step whose catch is empty",
         "B3 blocks a try step whose catch pushes to an array nothing reads",
-        "B3 blocks a finally-only try step"
+        "B3 blocks a finally-only try step",
+        "B3 blocks a try whose delete has no error binding when another call in it is checked"
       ],
       "note": "A try-wrapped DML step is never flagged."
     },
@@ -186,7 +187,9 @@
         "B3 passes a cleanup helper call with no earlier throwing step",
         "B3 passes a cleanup helper call in its own try/catch pushing to errors",
         "staged mode reads the index, not the working copy",
-        "B3 passes a try step whose catch pushes to an array thrown at the end"
+        "B3 passes a try step whose catch pushes to an array thrown at the end",
+        "B3 passes a try whose every awaited call has its own error binding checked",
+        "B3 passes a try step whose error binding is checked with expect"
       ],
       "note": "A chained .select no longer clears B1."
     },
@@ -237,12 +240,12 @@
     },
     {
       "id": "check-test-cleanup-guards-b3-any-call-checked-suffices",
-      "find": "const checked = calls.every(",
-      "replace": "const checked = calls.some(",
+      "find": "names.size > 0 && conds.some",
+      "replace": "names.size === 0 || conds.some",
       "expectRed": [
         "B3 blocks a try whose delete has no error binding when another call in it is checked"
       ],
-      "note": "One checked call excuses every awaited call in the try."
+      "note": "An unbound awaited call counts as checked."
     },
     {
       "id": "check-test-cleanup-guards-b3-expect-not-accepted",
