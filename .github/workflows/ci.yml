@@ -307,7 +307,7 @@ jobs:
     name: Mutation Harness (${{ matrix.guard }})
     needs: mutation-plan
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # measured max >15 min (check-test-cleanup-guards)
+    timeout-minutes: 40 # check-test-cleanup-guards est. ~18 min on CI (29 mutations × ~150 s / 4 jobs)
     strategy:
       fail-fast: false
       matrix:
@@ -330,7 +330,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Run encoded mutations for this guard
-        timeout-minutes: 25
+        timeout-minutes: 35
         env:
           GUARD: ${{ matrix.guard }}
         run: node .claude/hooks/run-mutations.mjs --guard "$GUARD" --jobs 4

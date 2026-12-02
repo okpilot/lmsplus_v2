@@ -85,7 +85,7 @@ import { pathToFileURL } from 'node:url'
 const MAX_BUFFER = 64 * 1024 * 1024
 
 /** Per-mutation suite budget. A hanging break must fail the harness, never stall it. */
-const SUITE_TIMEOUT_MS = 120_000
+const SUITE_TIMEOUT_MS = 300_000
 
 /** Mode flags. Options (`--guard`, `--scratch`) take a value and are NOT modes. */
 const MODE_FLAGS = new Set(['--list', '--coverage', '--update-expected'])
