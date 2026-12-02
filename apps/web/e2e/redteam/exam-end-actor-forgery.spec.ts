@@ -8,7 +8,7 @@
  * by the admin records `admin`; service role rewrites `end_actor` (column writable absent the grant guard).
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; end text carries MARKER. afterEach soft-deletes
- * sessions, then cleanupSittingFixtures (per-step accumulator).
+ * sessions, then cleanupSittingFixtures (code-style.md "Dependent cleanup steps").
  */
 
 import { expect, test } from '@playwright/test'

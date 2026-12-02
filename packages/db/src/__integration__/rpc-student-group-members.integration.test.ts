@@ -83,8 +83,16 @@ describe('RPC: student group members', () => {
         if (sg.error) errors.push(sg.error.message)
       }
     }
-    await cleanupTestData({ admin, orgId, userIds })
-    await cleanupTestData({ admin, orgId: otherOrgId, userIds: otherUserIds })
+    try {
+      await cleanupTestData({ admin, orgId, userIds })
+    } catch (e) {
+      errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    try {
+      await cleanupTestData({ admin, orgId: otherOrgId, userIds: otherUserIds })
+    } catch (e) {
+      errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
     if (errors.length) throw new Error(errors.join('; '))
   })
 

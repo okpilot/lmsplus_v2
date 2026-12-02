@@ -15,18 +15,21 @@
 //                         || of these counts. `as const`, `as never` and a terminal
 //                         `as unknown` are ignored.
 //                         Zero baseline.
-//   B3 cleanup-isolation  an afterAll/afterEach body with 2+ steps (try statements or statements
-//                         awaiting .update/.delete/.insert/.upsert, found through if/loops/switch/blocks)
-//                         where a non-try DML step has no `X.push(` in the same or the next sibling
-//                         statement whose X a later throw or expect(X) reads, or a try block awaits
-//                         DML without reading `error` from the result and throwing or accumulating on it
-//                         (supabase-js returns errors, so a catch alone never fires). Zero baseline.
+//   B3 cleanup-isolation  an afterAll/afterEach body, or a function named /clean|teardown|purge/i
+//                         outside cleanup|teardown-named files, with 2+ steps (try statements or
+//                         statements awaiting .update/.delete/.insert/.upsert, found through
+//                         if/loops/switch/blocks) where a non-try DML step has no `X.push(` in the
+//                         same or the next sibling statement whose X a later throw or expect(X)
+//                         reads, or a try block awaits DML without an `if`/`expect` that reads the
+//                         error (`error` binding, its alias, or `<id>.error`) and throws, expects or
+//                         accumulates (supabase-js returns errors, so a catch alone never fires).
+//                         Zero baseline.
 //
 // Usage:  node .claude/hooks/check-test-cleanup-guards.mjs --staged <files...>   (pre-commit)
 //         node .claude/hooks/check-test-cleanup-guards.mjs --all                  (CI; tracked files)
 //         node .claude/hooks/check-test-cleanup-guards.mjs --update-baseline      (human only)
 // Exit:   0 clean | 1 finding or stale baseline row | 2 could not run
-// Known limits: B2 ignores (x as unknown) as T, <T>x and res.data of a stored rpc result (a floor); B1 occurrence-index drift; B1 key churns on file rename or reformat; B1 baseline keys a multi-line chain by its first line + index, so a same-file fix plus a new violation can swap places; helper bodies are not checked (best-effort by design); CodeRabbit reviews them.
+// Known limits: B2 ignores (x as unknown) as T, <T>x and res.data of a stored rpc result (a floor); B1 occurrence-index drift; B1 key churns on file rename or reformat; B1 baseline keys a hit by the trimmed line of its `.delete`/`.update` token + index, so a same-file fix plus a new violation can swap places; helperHits flags an awaited cleanup helper after a throwing statement, but a helper body in a cleanup/teardown-named file is not step-checked; CodeRabbit reviews them.
 // Baseline `.claude/test-guard-baseline.json` holds B1 rows only, key
 // `B1:<path>@<sha16 of trimmed line>#<occurrence index>`. Enforcement never writes it; staged
 // mode skips the stale-row check.
@@ -466,23 +469,36 @@ function tryUnchecked(tryStmt, body) {
     if (ts.isAwaitExpression(n) && dmlAwait(n)) {
       const p = n.parent
       const names = new Set()
+      const objs = new Set()
       if (ts.isVariableDeclaration(p) && p.initializer === n) {
-        if (ts.isIdentifier(p.name)) names.add(p.name.text)
+        if (ts.isIdentifier(p.name)) objs.add(p.name.text)
         else if (ts.isObjectBindingPattern(p.name))
           for (const el of p.name.elements)
             if (ts.isIdentifier(el.name) && (el.propertyName ?? el.name).text === 'error')
               names.add(el.name.text)
       }
-      calls.push(names)
+      calls.push({ names, objs })
     }
     ts.forEachChild(n, collect)
   }
   collect(tryStmt.tryBlock)
-  const reads = (e, names) => {
+  const reads = (e, { names, objs }) => {
     let hit = false
     const v = (n) => {
       if (hit) return
-      if (ts.isIdentifier(n) && names.has(n.text)) hit = true
+      if (
+        ts.isIdentifier(n) &&
+        names.has(n.text) &&
+        !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n)
+      )
+        hit = true
+      else if (
+        ts.isPropertyAccessExpression(n) &&
+        n.name.text === 'error' &&
+        ts.isIdentifier(n.expression) &&
+        objs.has(n.expression.text)
+      )
+        hit = true
       else ts.forEachChild(n, v)
     }
     v(e)
@@ -501,7 +517,9 @@ function tryUnchecked(tryStmt, body) {
     ts.forEachChild(n, find)
   }
   find(tryStmt.tryBlock)
-  const checked = calls.every((names) => names.size > 0 && conds.some((c) => reads(c, names)))
+  const checked = calls.every(
+    (c) => c.names.size + c.objs.size > 0 && conds.some((e) => reads(e, c)),
+  )
   if (!checked) return true
   const cb = tryStmt.catchClause?.block
   return !(cb && pushTargets(cb).some((p) => finalCheck(body, p.id, p.end)))
@@ -643,22 +661,26 @@ function helperHits(list, out) {
   })
 }
 
-function ruleB3(sf, out) {
+function ruleB3(sf, rel, out) {
+  const fileIsCleanup = /(?:cleanup|teardown)/i.test(rel.split('/').pop())
+  const checkBody = (fn, helpers) => {
+    if (helpers) helperHits(fn.body.statements, out)
+    const steps = collectSteps(fn.body.statements)
+    if (steps.length >= 2)
+      for (const st of steps) {
+        const bad =
+          st.kind === 'try' ? tryUnchecked(st.node, fn.body) : !accumulates(st.list, st.i, fn.body)
+        if (bad) out.push({ rule: 'B3', node: st.node })
+      }
+  }
   const visit = (n) => {
     if (isHookCall(n)) {
       const fn = n.arguments.find((a) => isFn(a))
-      if (fn?.body && ts.isBlock(fn.body)) {
-        helperHits(fn.body.statements, out)
-        const steps = collectSteps(fn.body.statements)
-        if (steps.length >= 2)
-          for (const st of steps) {
-            const bad =
-              st.kind === 'try'
-                ? tryUnchecked(st.node, fn.body)
-                : !accumulates(st.list, st.i, fn.body)
-            if (bad) out.push({ rule: 'B3', node: st.node })
-          }
-      }
+      if (fn?.body && ts.isBlock(fn.body)) checkBody(fn, true)
+    } else if (!fileIsCleanup && isFn(n) && n.body && ts.isBlock(n.body)) {
+      const nm = fnName(n)
+      const isHookFn = n.parent && isHookCall(n.parent) && n.parent.arguments.includes(n)
+      if (nm && CLEAN_NAME.test(nm) && !isHookFn) checkBody(n, false)
     }
     ts.forEachChild(n, visit)
   }
@@ -674,7 +696,7 @@ function analyze(rel, text) {
   const raw = []
   ruleB1(sf, rel, raw)
   ruleB2(sf, raw)
-  ruleB3(sf, raw)
+  ruleB3(sf, rel, raw)
   const lines = text.split('\n')
   const seen = new Map()
   const found = []

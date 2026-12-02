@@ -52,7 +52,10 @@
         "B3 blocks a try whose delete has no error binding when another call in it is checked",
         "B2 blocks an outer cast when a callback elsewhere reuses the name data",
         "B3 blocks a try whose only error check is an if that logs without failing",
-        "B3 blocks a try whose only read of the result is an if that logs without failing"
+        "B3 blocks a try whose only read of the result is an if that logs without failing",
+        "B3 blocks a try whose only check reads r.data and never the error",
+        "B3 blocks a try whose destructured error is unread while another object .error is checked",
+        "B3 blocks two bare awaited deletes in a function named teardownX"
       ],
       "note": "Every exit, blocking or could-not-run, forced to 0."
     },
@@ -95,18 +98,35 @@
         "B3 passes a try step whose error binding is checked with expect",
         "B2 passes a cast of a parameter or catch variable that shadows the tainted data",
         "B3 passes a try whose error check throws",
-        "B3 passes a try whose error check accumulates into an array thrown at the end"
+        "B3 passes a try whose error check accumulates into an array thrown at the end",
+        "B3 passes a try whose throwing check reads <id>.error",
+        "B3 passes a try whose error alias from { error: e } is checked with a throw"
       ],
       "note": "Every run exits 1."
     },
     {
       "id": "b3-try-bare-error-access-accepted",
-      "find": "if (ts.isIdentifier(n) && names.has(n.text)) hit = true",
-      "replace": "if ((ts.isPropertyAccessExpression(n) && n.name.text === 'error') || (ts.isIdentifier(n) && names.has(n.text))) hit = true",
+      "find": "objs.has(n.expression.text)",
+      "replace": "true",
       "expectRed": [
-        "B3 blocks a try whose second call has no own error binding when another call reads r1.error"
+        "B3 blocks a try whose second call has no own error binding when another call reads r1.error",
+        "B3 blocks a try whose destructured error is unread while another object .error is checked"
       ],
-      "note": "A bare .error access on any object satisfies the try check."
+      "note": "Any object's .error access satisfies the try check."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-data-read-counts",
+      "find": "names.has(n.text) &&",
+      "replace": "(names.has(n.text) || objs.has(n.text)) &&",
+      "expectRed": ["B3 blocks a try whose only check reads r.data and never the error"],
+      "note": "Any read of the result object counts as an error read."
+    },
+    {
+      "id": "check-test-cleanup-guards-b3-helper-scope-ignored",
+      "find": "!fileIsCleanup && isFn(n) && n.body && ts.isBlock(n.body)",
+      "replace": "false",
+      "expectRed": ["B3 blocks two bare awaited deletes in a function named teardownX"],
+      "note": "Functions named clean, teardown or purge are not step-checked."
     },
     {
       "id": "check-test-cleanup-guards-b3-try-always-isolated",
@@ -120,7 +140,9 @@
         "B3 blocks a try whose delete has no error binding when another call in it is checked",
         "B3 blocks a try whose second call has no own error binding when another call reads r1.error",
         "B3 blocks a try whose only error check is an if that logs without failing",
-        "B3 blocks a try whose only read of the result is an if that logs without failing"
+        "B3 blocks a try whose only read of the result is an if that logs without failing",
+        "B3 blocks a try whose only check reads r.data and never the error",
+        "B3 blocks a try whose destructured error is unread while another object .error is checked"
       ],
       "note": "A try-wrapped DML step is never flagged."
     },
@@ -208,7 +230,9 @@
         "B3 passes a try whose every awaited call has its own error binding checked",
         "B3 passes a try step whose error binding is checked with expect",
         "B3 passes a try whose error check throws",
-        "B3 passes a try whose error check accumulates into an array thrown at the end"
+        "B3 passes a try whose error check accumulates into an array thrown at the end",
+        "B3 passes a try whose throwing check reads <id>.error",
+        "B3 passes a try whose error alias from { error: e } is checked with a throw"
       ],
       "note": "A chained .select no longer clears B1."
     },
@@ -259,8 +283,8 @@
     },
     {
       "id": "check-test-cleanup-guards-b3-any-call-checked-suffices",
-      "find": "names.size > 0 && conds.some",
-      "replace": "names.size === 0 || conds.some",
+      "find": "c.names.size + c.objs.size > 0 && conds.some",
+      "replace": "c.names.size + c.objs.size === 0 || conds.some",
       "expectRed": [
         "B3 blocks a try whose delete has no error binding when another call in it is checked"
       ],
@@ -286,10 +310,7 @@
       "id": "check-test-cleanup-guards-b3-if-body-ignored",
       "find": "ts.isIfStatement(n) && failsLoudly(n.thenStatement, body)",
       "replace": "ts.isIfStatement(n)",
-      "expectRed": [
-        "B3 blocks a try whose only error check is an if that logs without failing",
-        "B3 blocks a try whose only read of the result is an if that logs without failing"
-      ],
+      "expectRed": ["B3 blocks a try whose only error check is an if that logs without failing"],
       "note": "A log-only if branch counts as checked."
     }
   ]

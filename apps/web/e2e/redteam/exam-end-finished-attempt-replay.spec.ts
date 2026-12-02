@@ -8,7 +8,7 @@
  * CONTROL: before the void the same replay echoes the stored score 80 / passed true.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; end text carries MARKER. afterEach soft-deletes
- * sessions, then cleanupSittingFixtures (per-step accumulator).
+ * sessions, then cleanupSittingFixtures (code-style.md "Dependent cleanup steps").
  */
 
 import { expect, test } from '@playwright/test'

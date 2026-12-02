@@ -78,8 +78,16 @@ describe('RLS: student groups cross-org isolation (both directions)', () => {
         if (sg.error) errors.push(sg.error.message)
       }
     }
-    await cleanupTestData({ admin, orgId: orgAId, userIds: idsA })
-    await cleanupTestData({ admin, orgId: orgBId, userIds: idsB })
+    try {
+      await cleanupTestData({ admin, orgId: orgAId, userIds: idsA })
+    } catch (e) {
+      errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    try {
+      await cleanupTestData({ admin, orgId: orgBId, userIds: idsB })
+    } catch (e) {
+      errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
     if (errors.length) throw new Error(errors.join('; '))
   })
 

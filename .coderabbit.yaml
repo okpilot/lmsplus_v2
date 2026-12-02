@@ -948,7 +948,7 @@ reviews:
 
     - path: "{packages/db/src/__integration__/cleanup.ts,apps/web/e2e/**/helpers/*cleanup.ts}"
       instructions: |
-        Cleanup helpers: every independent step runs even if an earlier one fails, each failure is logged, and nothing throws mid-sequence.
+        Cleanup helpers: a step's failure does not skip later steps, except a documented dependent step (`cleanupReferenceData` throws by design).
 
     # Red-team specs — non-vacuous negatives + RPC output contracts (code-style.md §7)
     - path: "apps/web/e2e/redteam/**/*.spec.ts"

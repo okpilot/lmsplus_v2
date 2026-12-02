@@ -69,6 +69,7 @@ describe('syllabus soft delete: privileges and readers', () => {
 
   afterAll(async () => {
     const errors: string[] = []
+    const depErrors: string[] = []
     try {
       const { error } = await admin
         .from('internal_exam_codes')
@@ -87,25 +88,29 @@ describe('syllabus soft delete: privileges and readers', () => {
         .select('id')
       if (error) throw new Error(error.message)
     } catch (e) {
-      errors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
+      depErrors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
     }
-    await cleanupTestData({ admin, orgId, userIds })
+    try {
+      await cleanupTestData({ admin, orgId, userIds })
+    } catch (e) {
+      errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
     const now = new Date().toISOString()
     const { error: stErr } = await admin
       .from('easa_subtopics')
       .update({ deleted_at: now })
       .eq('topic_id', topicId)
       .is('deleted_at', null)
-    if (stErr) errors.push(`subtopics: ${stErr.message}`)
-    if (errors.length === 0) {
+    if (stErr) depErrors.push(`subtopics: ${stErr.message}`)
+    if (depErrors.length === 0) {
       const { error: tErr } = await admin
         .from('easa_topics')
         .update({ deleted_at: now })
         .eq('subject_id', subjectId)
         .is('deleted_at', null)
-      if (tErr) errors.push(`topics: ${tErr.message}`)
+      if (tErr) depErrors.push(`topics: ${tErr.message}`)
     }
-    if (errors.length === 0) {
+    if (depErrors.length === 0) {
       const { error: sErr } = await admin
         .from('easa_subjects')
         .update({ deleted_at: now })
@@ -113,7 +118,8 @@ describe('syllabus soft delete: privileges and readers', () => {
         .is('deleted_at', null)
       if (sErr) errors.push(`subjects: ${sErr.message}`)
     }
-    if (errors.length > 0) throw new Error(`afterAll: ${errors.join('; ')}`)
+    if (errors.length + depErrors.length > 0)
+      throw new Error(`afterAll: ${[...errors, ...depErrors].join('; ')}`)
   })
 
   const tables = () =>

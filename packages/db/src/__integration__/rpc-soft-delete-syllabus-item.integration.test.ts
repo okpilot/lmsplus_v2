@@ -163,6 +163,7 @@ describe('RPC: soft_delete_syllabus_item', () => {
   afterAll(async () => {
     // Test teardown only: hard-delete fixtures (service role) in FK order.
     const errors: string[] = []
+    const depErrors: string[] = []
     const { data: configs, error: cfgErr } = await admin
       .from('exam_configs')
       .select('id')
@@ -212,10 +213,10 @@ describe('RPC: soft_delete_syllabus_item', () => {
           .select('id')
         if (error) throw new Error(error.message)
       } catch (e) {
-        errors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
+        depErrors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
-    if (errors.length === 0) {
+    if (errors.length === 0 && depErrors.length === 0) {
       try {
         const { error } = await admin
           .from('questions')
@@ -224,10 +225,10 @@ describe('RPC: soft_delete_syllabus_item', () => {
           .select('id')
         if (error) throw new Error(error.message)
       } catch (e) {
-        errors.push(`questions: ${e instanceof Error ? e.message : String(e)}`)
+        depErrors.push(`questions: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
-    if (errors.length === 0) {
+    if (errors.length === 0 && depErrors.length === 0) {
       try {
         const { error } = await admin
           .from('question_banks')
@@ -236,17 +237,21 @@ describe('RPC: soft_delete_syllabus_item', () => {
           .select('id')
         if (error) throw new Error(error.message)
       } catch (e) {
-        errors.push(`question_banks: ${e instanceof Error ? e.message : String(e)}`)
+        depErrors.push(`question_banks: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
-    await cleanupTestData({ admin, orgId, userIds })
+    try {
+      await cleanupTestData({ admin, orgId, userIds })
+    } catch (e) {
+      errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
     const now = new Date().toISOString()
     for (const id of subjectIds) {
       const { data: topics, error: lookupErr } = await admin
         .from('easa_topics')
         .select('id')
         .eq('subject_id', id)
-      if (lookupErr) errors.push(`topic lookup: ${lookupErr.message}`)
+      if (lookupErr) depErrors.push(`topic lookup: ${lookupErr.message}`)
       const { error: stErr } = await admin
         .from('easa_subtopics')
         .update({ deleted_at: now })
@@ -255,16 +260,16 @@ describe('RPC: soft_delete_syllabus_item', () => {
           (topics ?? []).map((r) => r.id as string),
         )
         .is('deleted_at', null)
-      if (stErr) errors.push(`subtopics: ${stErr.message}`)
-      if (errors.length === 0) {
+      if (stErr) depErrors.push(`subtopics: ${stErr.message}`)
+      if (depErrors.length === 0) {
         const { error: tErr } = await admin
           .from('easa_topics')
           .update({ deleted_at: now })
           .eq('subject_id', id)
           .is('deleted_at', null)
-        if (tErr) errors.push(`topics: ${tErr.message}`)
+        if (tErr) depErrors.push(`topics: ${tErr.message}`)
       }
-      if (errors.length === 0) {
+      if (depErrors.length === 0) {
         const { error: sErr } = await admin
           .from('easa_subjects')
           .update({ deleted_at: now })
@@ -273,7 +278,8 @@ describe('RPC: soft_delete_syllabus_item', () => {
         if (sErr) errors.push(`subjects: ${sErr.message}`)
       }
     }
-    if (errors.length > 0) throw new Error(`afterAll: ${errors.join('; ')}`)
+    if (errors.length + depErrors.length > 0)
+      throw new Error(`afterAll: ${[...errors, ...depErrors].join('; ')}`)
   })
 
   describe('success', () => {
