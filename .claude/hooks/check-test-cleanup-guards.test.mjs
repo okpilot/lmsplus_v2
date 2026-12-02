@@ -501,3 +501,69 @@ test('B3 blocks a finally-only try step', () => {
 test('B3 passes a try step whose catch pushes to an array thrown at the end', () => {
   passes(staged(tryStep('catch (e) {\n    errors.push(e)\n  }')))
 })
+
+const okStep = `  try {\n    const { error } = await a.from('w').delete().eq('id', 9).select('id')\n    if (error) errors.push(error)\n  } catch (e) {\n    errors.push(e)\n  }\n`
+const tail = `  if (errors.length) throw new Error(errors.join())\n})\n`
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B3 blocks a try whose delete has no error binding when another call in it is checked', () => {
+  blocks(
+    staged(
+      `afterAll(async () => {\n  const errors = []\n  try {\n    const { data: ids, error: lookupErr } = await admin.from('x').select('id')\n    if (lookupErr) throw new Error(lookupErr.message)\n    await admin.from('y').delete().in('id', ids).select('id')\n  } catch (e) {\n    errors.push(String(e))\n  }\n${okStep}${tail}`,
+    ),
+    'B3',
+  )
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B3 passes a try whose every awaited call has its own error binding checked', () => {
+  passes(
+    staged(
+      `afterAll(async () => {\n  const errors = []\n  try {\n    const { data: ids, error: lookupErr } = await admin.from('x').select('id')\n    if (lookupErr) throw new Error(lookupErr.message)\n    const { error: delErr } = await admin.from('y').delete().in('id', ids).select('id')\n    if (delErr) throw delErr\n  } catch (e) {\n    errors.push(String(e))\n  }\n${okStep}${tail}`,
+    ),
+  )
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B3 passes a try step whose error binding is checked with expect', () => {
+  passes(
+    staged(
+      `afterAll(async () => {\n  const errors = []\n  try {\n    const { error } = await admin.from('z').delete().eq('a', 1).select('id')\n    expect(error).toBeNull()\n  } catch (e) {\n    errors.push(String(e))\n  }\n${okStep}${tail}`,
+    ),
+  )
+})
+
+// CONTROL: red
+// GROUP: check-test-cleanup-guards-always-passes
+test('B2 blocks an outer cast when a callback elsewhere reuses the name data', () => {
+  blocks(
+    staged(
+      `test('x', async () => {\n  const { data, error } = await c.rpc('a')\n  expect(error).toBeNull()\n  rows.map((data) => data.id)\n  use((data as R).id)\n})\n`,
+    ),
+    'B2',
+  )
+})
+
+// CONTROL: green
+// GROUP: check-test-cleanup-guards-always-blocks
+test('B2 passes a cast of a parameter or catch variable that shadows the tainted data', () => {
+  for (const inner of [
+    'rows.map((data) => (data as R).id)',
+    'rows.map(({ data }) => (data as R).id)',
+    'try { go() } catch (data) { use(data as R) }',
+  ]) {
+    passes(
+      staged(
+        `test('x', async () => {\n  const { data, error } = await c.rpc('a')\n  expect(error).toBeNull()\n  expect(data).not.toBeNull()\n  ${inner}\n})\n`,
+      ),
+    )
+  }
+  passes(
+    staged(
+      `test('x', async () => {\n  const { data } = await c.rpc('a')\n  rows.map((data) => (data as R).id)\n})\n`,
+    ),
+  )
+})
