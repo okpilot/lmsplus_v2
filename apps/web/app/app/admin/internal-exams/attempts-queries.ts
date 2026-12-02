@@ -57,7 +57,7 @@ const SITTING_FILTER_EMBED =
   'filter_codes:internal_exam_codes!consumed_session_id!inner(filter_entry:exam_sitting_entries!internal_exam_codes_sitting_entry_fkey!inner(sitting_id))'
 
 const SELECT_COLUMNS = `id, student_id, subject_id, started_at, ended_at, total_questions,
-       correct_count, score_percentage, passed, voided_at,
+       correct_count, score_percentage, passed, voided_at, end_reason, end_actor,
        easa_subjects!subject_id(name),
        USERS_EMBED,
        internal_exam_codes!consumed_session_id(void_reason, exam_sitting_entries!internal_exam_codes_sitting_entry_fkey(sitting_id, exam_sittings!exam_sitting_entries_sitting_id_organization_id_fkey(scheduled_at)))`

@@ -29,6 +29,9 @@ const mockSummary: QuizReportSummary = {
   passed: null,
   voided: false,
   timeLimitSeconds: null,
+  endReason: null,
+  endActor: null,
+  endReasonText: null,
 }
 
 const mockQuestions: QuizReportQuestion[] = [

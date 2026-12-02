@@ -1,4 +1,5 @@
 import type { RESERVED_VOID_REASONS } from '@repo/db/schema'
+import { endedByLabel, toEndInfo } from '@/lib/utils/ended-label'
 import { type EntryStatus, LIVE_ENTRY_STATUSES, type RosterEntry } from '../types'
 import { formatTitleDate } from './format-dates'
 
@@ -30,9 +31,16 @@ const SHOWS_CODE: ReadonlySet<EntryStatus> = new Set(['waiting', 'ready', 'runni
 export type EntryStatusText = { label: string; tone: 'neutral' | 'success' | 'danger' }
 
 /** Passed / Failed for a graded attempt, the status label otherwise. */
-export function entryStatusText(e: Pick<RosterEntry, 'status' | 'passed'>): EntryStatusText {
+export function entryStatusText(
+  e: Pick<RosterEntry, 'status' | 'passed'> & Partial<Pick<RosterEntry, 'endReason' | 'endActor'>>,
+): EntryStatusText {
   if (e.status === 'finished' && e.passed !== null) {
     return e.passed ? { label: 'Passed', tone: 'success' } : { label: 'Failed', tone: 'danger' }
+  }
+  if (e.status === 'voided_attempt') {
+    const info = toEndInfo(e.endReason, e.endActor)
+    if (info?.reason === 'misconduct') return { label: endedByLabel(info.actor), tone: 'danger' }
+    if (info?.reason === 'technical') return { label: 'Voided · technical', tone: 'neutral' }
   }
   return { label: ENTRY_STATUS_LABEL[e.status], tone: 'neutral' }
 }
@@ -52,6 +60,7 @@ function attemptText(e: RosterEntry): string {
     const score = e.score === null ? '' : `${Math.round(e.score)}%`
     return [n, score].filter(Boolean).join(' · ')
   }
+  if (e.status === 'voided_attempt') return n
   return ''
 }
 

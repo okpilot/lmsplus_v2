@@ -57,6 +57,8 @@ const baseRow: InternalExamAttemptRow = {
   scorePercentage: 87.5,
   passed: true,
   voidedAt: null,
+  endReason: null,
+  endActor: null,
   voidReason: null,
 }
 

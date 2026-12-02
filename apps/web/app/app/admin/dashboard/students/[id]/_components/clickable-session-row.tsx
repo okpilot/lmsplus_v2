@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { StatusText } from '@/components/kit/status-text'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { modeLabel } from '@/lib/constants/exam-modes'
+import { endedStatus, toEndInfo } from '@/lib/utils/ended-label'
 import { formatCorrectFraction } from '@/lib/utils/format-correct-fraction'
 import type { StudentSession } from '../../../types'
 import { formatDate, formatDuration } from './session-table-helpers'
@@ -40,7 +41,12 @@ function scoreText(s: StudentSession): string {
 }
 
 function ScoreCell({ session: s }: Readonly<{ session: StudentSession }>) {
-  return <TableCell>{s.voidedAt == null ? scoreText(s) : <StatusText label="Voided" />}</TableCell>
+  const { label, tone } = endedStatus(toEndInfo(s.endReason, s.endActor), 'Voided')
+  return (
+    <TableCell>
+      {s.voidedAt == null ? scoreText(s) : <StatusText label={label} tone={tone} />}
+    </TableCell>
+  )
 }
 
 function AnsweredCell({ session: s }: Readonly<{ session: StudentSession }>) {

@@ -20,7 +20,7 @@ const DONE: ReadonlySet<string> = new Set(['finished', 'voided_attempt', 'discar
 const count = (entries: Entries, pred: (s: string) => boolean) =>
   entries.filter((e) => pred(e.status)).length
 
-/** "2 finished · 1 attempt voided": zero parts are omitted. */
+/** "2 finished · 1 ended": zero parts are omitted. */
 function breakdown(parts: readonly (readonly [number, string])[]): string {
   return parts
     .filter(([n]) => n > 0)
@@ -45,7 +45,7 @@ function open(entries: Entries): RowStatus {
   if (done === entries.length) {
     const caption = breakdown([
       [count(entries, (s) => s === 'finished'), 'finished'],
-      [count(entries, (s) => s === 'voided_attempt'), 'attempt voided'],
+      [count(entries, (s) => s === 'voided_attempt'), 'ended'],
       [count(entries, (s) => s === 'discarded'), 'discarded'],
     ])
     return { label: 'Done', tone: 'success', caption }
@@ -69,7 +69,7 @@ function closed(entries: Entries): RowStatus {
     [ungraded, 'finished'],
     [running, 'running'],
     [of('absent'), 'absent'],
-    [voidedAttempt, 'attempt voided'],
+    [voidedAttempt, 'ended'],
     [discarded, 'discarded'],
   ])
   const withCaption = (s: RowStatus): RowStatus =>
@@ -82,7 +82,7 @@ function closed(entries: Entries): RowStatus {
   if (passed > 0) return withCaption({ label: `${passed} passed`, tone: 'success' })
   if (ungraded > 0) return withCaption({ label: `${ungraded} finished`, tone: 'neutral' })
   if (discarded > 0) return withCaption({ label: 'Attempt discarded', tone: 'neutral' })
-  if (voidedAttempt > 0) return withCaption({ label: 'Attempt voided', tone: 'neutral' })
+  if (voidedAttempt > 0) return withCaption({ label: 'Attempt ended', tone: 'neutral' })
   return { label: 'Absent', tone: 'neutral' }
 }
 

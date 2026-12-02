@@ -1,3 +1,4 @@
+import { toEndActor, toEndReason } from '@/lib/utils/ended-label'
 import type { InternalExamAttemptRow, InternalExamCodeRow, InternalExamCodeStatus } from './types'
 
 export type CodeRowRaw = {
@@ -32,6 +33,8 @@ export type AttemptRowRaw = {
   score_percentage: number | string | null
   passed: boolean | null
   voided_at: string | null
+  end_reason?: string | null
+  end_actor?: string | null
   easa_subjects: { name: string | null } | null
   users: { full_name: string | null; email: string | null } | null
   internal_exam_codes:
@@ -112,6 +115,8 @@ export function mapAttemptRow(r: AttemptRowRaw, answeredItems: number): Internal
     scorePercentage: r.score_percentage != null ? Number(r.score_percentage) : null,
     passed: r.passed,
     voidedAt: r.voided_at,
+    endReason: toEndReason(r.end_reason),
+    endActor: toEndActor(r.end_actor),
     voidReason: r.internal_exam_codes?.[0]?.void_reason ?? null,
     sittingId: entry?.sitting_id ?? null,
     sittingAt: entry?.exam_sittings?.scheduled_at ?? null,

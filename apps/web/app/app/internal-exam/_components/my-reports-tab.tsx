@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { endedStatus, toEndInfo } from '@/lib/utils/ended-label'
 import { formatUtc } from '@/lib/utils/format-utc'
 import type { InternalExamHistoryEntry } from '../queries'
 
@@ -30,7 +31,10 @@ function formatScore(score: number | null): string {
 }
 
 function resultCell(r: InternalExamHistoryEntry) {
-  if (r.voidedAt) return <StatusText label="Voided" />
+  if (r.voidedAt) {
+    const { label, tone } = endedStatus(toEndInfo(r.endReason, r.endActor), 'Voided')
+    return <StatusText label={label} tone={tone} />
+  }
   if (r.passed === null) return <span className="text-muted-foreground">—</span>
   return <PassFailStatus passed={r.passed} />
 }

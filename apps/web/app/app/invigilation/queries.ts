@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { PAGE_SIZE } from '@/app/app/admin/internal-exams/pagination'
 import { ENTRY_STATUSES, type EntryStatus } from '@/app/app/admin/internal-exams/sittings/types'
 import { requireStaff } from '@/lib/auth/require-staff'
+import { type EndActor, type EndReason, toEndActor, toEndReason } from '@/lib/utils/ended-label'
 import type { SittingMode } from '@/lib/utils/sitting-mode-label'
 import { isSittingStatus, type SittingStatus } from '@/lib/utils/sitting-status'
 import { LoadFailure } from './load-failure'
@@ -138,6 +139,9 @@ export type RosterRow = {
   passed: boolean | null
   admittedAt: string | null
   noteCount: number
+  endReason: EndReason | null
+  endActor: EndActor | null
+  endReasonText: string | null
 }
 
 function toEntryStatus(v: string): EntryStatus {
@@ -155,6 +159,7 @@ function toMs(iso: string | null): number | null {
 type RpcRosterRow = Database['public']['Functions']['list_invigilation_roster']['Returns'][number]
 
 function toRosterRow(r: RpcRosterRow): RosterRow {
+  const endReason = toEndReason(r.end_reason)
   return {
     entryId: r.entry_id,
     name: r.full_name,
@@ -170,6 +175,9 @@ function toRosterRow(r: RpcRosterRow): RosterRow {
     passed: r.status === 'finished' ? r.passed : null,
     admittedAt: r.admitted_at ?? null,
     noteCount: r.note_count ?? 0,
+    endReason,
+    endActor: toEndActor(r.end_actor),
+    endReasonText: endReason === null ? null : (r.end_reason_text ?? null),
   }
 }
 

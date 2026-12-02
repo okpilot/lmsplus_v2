@@ -38,6 +38,8 @@ function makeSession(overrides: Partial<RecentSession> = {}): RecentSession {
     scorePercentage: 80,
     endedAt: '2026-03-12T10:00:00Z',
     voidedAt: null,
+    endReason: null,
+    endActor: null,
     ...overrides,
   }
 }

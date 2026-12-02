@@ -22,7 +22,7 @@ function personRow(page: Page, name: string) {
   return page.getByRole('row').filter({ hasText: name })
 }
 
-test('admin roster shows an invigilator-ended attempt as voided, not Finished, and the list does not count it finished', async ({
+test('admin roster shows an admin-ended attempt as Ended by administrator, not Finished, and the list does not count it finished', async ({
   page,
 }) => {
   const { sittingId, people } = await seedSitting({
@@ -50,11 +50,14 @@ test('admin roster shows an invigilator-ended attempt as voided, not Finished, a
 
   await page.goto(`${BASE}/${sittingId}`)
   await expect(personRow(page, NAME)).toBeVisible()
-  await expect(personRow(page, NAME)).toContainText(/attempt voided/i)
+  await expect(personRow(page, NAME)).toContainText('1 ended')
   await expect(personRow(page, NAME)).not.toContainText(/finished/i)
   await page.reload()
-  await expect(personRow(page, NAME)).toContainText(/attempt voided/i)
+  await expect(personRow(page, NAME)).toContainText('1 ended')
   await expect(personRow(page, NAME)).not.toContainText(/finished/i)
+  await page.getByRole('button', { name: `Show exams for ${NAME}` }).click()
+  await expect(page.getByText('Ended by administrator')).toBeVisible()
+  await expect(page.getByText('Ended by invigilator')).toHaveCount(0)
 
   const closed = await staff.rpc('close_exam_sitting', { p_sitting_id: sittingId })
   expect(closed.error).toBeNull()
@@ -62,5 +65,5 @@ test('admin roster shows an invigilator-ended attempt as voided, not Finished, a
   await page.goto('/app/admin/internal-exams?tab=sittings&scope=past')
   const listRow = page.locator('tr', { has: page.locator(`a[href$="${sittingId}"]`) })
   await expect(listRow).toBeVisible()
-  await expect(listRow).toContainText('0 finished')
+  await expect(listRow).toContainText('0 finished · 0 absent · 1 ended')
 })
