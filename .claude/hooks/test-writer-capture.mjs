@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // test-writer-capture.mjs — SubagentStop hook (matcher `test-writer`). Never blocks: always exits 0.
 // Records the test-writer's hand-back report plus a snapshot commit of the tree it saw in
-// `<state root>/.claude/test-writer-reports/<checkout>.json`; check-test-writer-replay.mjs replays it
+// `<state root>/.claude/test-writer-reports/<reviewed commit>.json`; check-test-writer-replay.mjs replays it
 // at commit and push. A hook that cannot find a report records `error`, which the check refuses.
 import { spawnSync } from 'node:child_process'
 import {
@@ -10,7 +10,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -39,15 +38,9 @@ export function stateRoot(cwd) {
   return path.dirname(common)
 }
 
-/** Capture file for the checkout `toplevel` under `root`. */
-export function captureFile(root, toplevel) {
-  let real = toplevel
-  try {
-    real = realpathSync(toplevel)
-  } catch {
-    // keep the given path
-  }
-  return path.join(root, '.claude', 'test-writer-reports', `${real.replace(/[^\w.-]/g, '_')}.json`)
+/** Capture file for the reviewed commit `head` under `root` (shared by every worktree of the repo). */
+export function captureFile(root, head) {
+  return path.join(root, '.claude', 'test-writer-reports', `${head}.json`)
 }
 
 /** Last SubagentHandback `input.message` in a JSONL transcript, read from the end; else null. */
@@ -129,8 +122,13 @@ function main() {
   if (input && input.agent_type !== 'test-writer') return
   const cwd = (input && typeof input.cwd === 'string' && input.cwd) || process.cwd()
   const toplevel = git(cwd, ['rev-parse', '--show-toplevel']).trim()
-  const file = captureFile(stateRoot(cwd), toplevel)
-  const record = { toplevel, agent_id: typeof input?.agent_id === 'string' ? input.agent_id : '' }
+  const head = git(toplevel, ['rev-parse', 'HEAD']).trim()
+  const file = captureFile(stateRoot(cwd), head)
+  const record = {
+    head,
+    toplevel,
+    agent_id: typeof input?.agent_id === 'string' ? input.agent_id : '',
+  }
   try {
     if (parseError) throw new Error(parseError)
     record.message = findMessage(input)

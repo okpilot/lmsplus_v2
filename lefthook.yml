@@ -32,7 +32,7 @@ pre-commit:
     # Commands run alphabetically by name, not in file order; a failure does not stop the rest (no piped: true).
     review-gate-lock:
       run: node .claude/hooks/check-review-gate-lock.mjs
-    # Replays this checkout's captured test-writer report (a pass deletes the capture). Can run for minutes: commit with Bash timeout 600000.
+    # Replays captured test-writer reports whose reviewed commit is in this HEAD (a pass deletes the capture). Can run for minutes: commit with Bash timeout 600000.
     test-writer-replay:
       run: node .claude/hooks/check-test-writer-replay.mjs
     biome-check:

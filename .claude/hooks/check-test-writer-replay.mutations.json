@@ -9,6 +9,8 @@
       "replace": "  process.exit(0)\n}\n",
       "expectRed": [
         "refuses a commit when a captured red claim stays green",
+        "a linked-worktree commit on top of the reviewed commit enforces a capture taken in the main checkout",
+        "enforces a capture when origin/master does not resolve",
         "refuses when the capture records a capture error",
         "refuses when the capture sits under REVIEW_GATE_ROOT"
       ],
@@ -21,7 +23,7 @@
       "expectRed": [
         "allows and deletes the capture when every claim holds",
         "allows when no capture exists for this checkout",
-        "ignores a capture keyed to another checkout",
+        "ignores a capture whose reviewed commit is not an ancestor of HEAD",
         "run from a real pre-commit hook commits exactly the staged file",
         "run from a real pre-push hook pushes and leaves no scratch worktree"
       ],
@@ -33,6 +35,7 @@
       "replace": "if (true) {",
       "expectRed": [
         "refuses a commit when a captured red claim stays green",
+        "a linked-worktree commit on top of the reviewed commit enforces a capture taken in the main checkout",
         "refuses when the capture records a capture error",
         "keeps the capture after a refusal",
         "refuses when the capture sits under REVIEW_GATE_ROOT"
@@ -41,20 +44,19 @@
     },
     {
       "id": "check-test-writer-replay-keeps-capture",
-      "find": "  rmSync(capture, { force: true })\n",
-      "replace": "",
+      "find": "    rmSync(capture, { force: true })\n    continue\n",
+      "replace": "    continue\n",
       "expectRed": ["allows and deletes the capture when every claim holds"],
       "note": "A pass leaves the capture, so the next commit replays it again."
     },
     {
       "id": "check-test-writer-replay-wrong-key",
-      "find": "captureFile(r, toplevel)",
-      "replace": "captureFile(r, r)",
+      "find": "roots.push(path.dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir'])))",
+      "replace": "roots.push(toplevel)",
       "expectRed": [
-        "ignores a capture keyed to another checkout",
-        "refuses when the capture sits under REVIEW_GATE_ROOT"
+        "a linked-worktree commit on top of the reviewed commit enforces a capture taken in the main checkout"
       ],
-      "note": "The capture is keyed to the state root, not the checkout."
+      "note": "The state root is the checkout, not the git common dir, so a linked worktree misses the main checkout capture."
     },
     {
       "id": "check-test-writer-replay-ignores-review-gate-root",
@@ -69,6 +71,30 @@
       "replace": "env[k] = v",
       "expectRed": ["run from a real pre-commit hook commits exactly the staged file"],
       "note": "The replay inherits the hook's GIT_INDEX_FILE and friends."
+    },
+    {
+      "id": "check-test-writer-replay-ancestor-check-dropped",
+      "find": "if (anc === 0) return 'enforce'",
+      "replace": "if (true) return 'enforce'",
+      "expectRed": [
+        "ignores a capture whose reviewed commit is not an ancestor of HEAD",
+        "a capture whose head was rebased away is skipped"
+      ],
+      "note": "Every capture whose commit exists is enforced, ancestor or not."
+    },
+    {
+      "id": "check-test-writer-replay-merged-not-skipped",
+      "find": "if (merged === 0) return 'merged'",
+      "replace": "if (false) return 'merged'",
+      "expectRed": ["ignores a capture whose commit is already on origin/master"],
+      "note": "A capture already on origin/master is enforced instead of deleted."
+    },
+    {
+      "id": "check-test-writer-replay-unknown-head-not-skipped",
+      "find": "if (gitStatus(['cat-file', '-e', `${head}^{commit}`]) !== 0) return 'skip'\n",
+      "replace": "",
+      "expectRed": ["a capture with a fabricated head is skipped"],
+      "note": "A capture whose commit object is missing is no longer skipped."
     }
   ]
 }

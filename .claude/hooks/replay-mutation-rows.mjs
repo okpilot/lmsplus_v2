@@ -21,6 +21,7 @@ import {
   assertSingleOccurrence,
   assertSpawnUsable,
   cleanupWorktree,
+  parseTap,
   prepareScratch,
   spawnSuite,
 } from './run-mutations.mjs'
@@ -58,8 +59,17 @@ export function parseRows(text) {
     if (row.claim !== 'red' && row.claim !== 'green') {
       throw new Error(`row ${i}: claim must be "red" or "green", got ${JSON.stringify(row.claim)}`)
     }
+    for (const f of ['test', 'target']) {
+      if (!safeRel(row[f])) throw new Error(`row ${i}: ${f} path is not a plain relative path`)
+    }
   })
   return rows
+}
+
+/** Relative, no `..` and no `node_modules` segment. */
+function safeRel(p) {
+  if (!p || path.isAbsolute(p) || path.win32.isAbsolute(p)) return false
+  return !p.split(/[\\/]/).some((seg) => seg === '..' || seg === 'node_modules')
 }
 
 const isTest = (p) => /\.test\.[^/]+$/.test(p) && !p.startsWith('apps/web/e2e/redteam/')
@@ -79,8 +89,15 @@ function jsonRows(text) {
 function parseTableRows(text) {
   const rows = []
   for (const line of text.split('\n')) {
-    const m = line.match(/^\s*([^\s|:]+?)(?::\d+)?\s*\|[^|]*\|\s*(red|green|unrun)\s*\|/)
-    if (m) rows.push({ test: m[1], verdict: m[2] })
+    if (!line.trimEnd().endsWith('|')) continue
+    const cells = line.split('|').map((c) => c.trim())
+    if (cells[0] === '') cells.shift()
+    cells.pop()
+    if (cells.length < 3) continue
+    const verdict = cells[cells.length - 1]
+    if (verdict !== 'red' && verdict !== 'green' && verdict !== 'unrun') continue
+    const test = cells[0].replace(/^`+|`+$/g, '').replace(/:\d+$/, '')
+    if (test) rows.push({ test, verdict })
   }
   return rows
 }
@@ -94,9 +111,9 @@ function checkReport(msg, expected) {
   const table = parseTableRows(msg)
   const problems = []
   const unit = expected.filter((p) => !isIntegration(p))
-  if (expected.length > 0 && json.length === 0) {
+  if (unit.length > 0 && json.length === 0) {
     problems.push(
-      `changed tests exist (${expected.join(', ')}) but the json block has no rows (or says none in scope)`,
+      `changed tests exist (${unit.join(', ')}) but the json block has no rows (or says none in scope)`,
     )
   }
   const jsonTests = new Set(json.map((r) => r?.test))
@@ -156,47 +173,96 @@ function listPackages(root) {
 /** Resolve how to run `test` from the scratch root. Returns { kind, ... } or throws. */
 function runnerFor(wt, test, pkgDir) {
   if (/\.integration\.test\.tsx?$/.test(test)) throw new Error('integration test is not replayable')
-  if (/\.test\.mjs$/.test(test)) return { kind: 'node', args: ['--test', test] }
+  const abs = path.join(wt, test)
+  if (/\.test\.mjs$/.test(test)) {
+    return { kind: 'node', abs, args: ['--test', '--test-reporter=tap', abs] }
+  }
   if (/\.test\.tsx?$/.test(test) && pkgDir !== '.') {
     const name = JSON.parse(readFileSync(path.join(wt, pkgDir, 'package.json'), 'utf8')).name
     if (!name) throw new Error(`package ${pkgDir} has no name`)
-    return { kind: 'vitest', name, rel: path.relative(pkgDir, test) }
+    return { kind: 'vitest', name, abs }
   }
   throw new Error(`no runner for ${test}`)
 }
 
-/** Run the suite; resolves to true when green, false when red. Throws on timeout or spawn fault. */
-async function runGreen(wt, runner, label) {
+/** Graded vitest JSON: 'green', 'red' (a test failed) or 'broken' (suite failed without a failed test). */
+function vitestVerdict(r, outFile) {
+  if (r.status === 0) return 'green'
+  let json
+  try {
+    json = JSON.parse(readFileSync(outFile, 'utf8'))
+  } catch {
+    return 'broken'
+  }
+  return json.numFailedTests > 0 ? 'red' : 'broken'
+}
+
+/** Verdict of a node --test TAP run: red only when a test (not the file-level point) failed. */
+function nodeVerdict(r, abs) {
+  if (r.status === 0) return 'green'
+  let tap
+  try {
+    tap = parseTap(r.stdout)
+  } catch {
+    return 'broken'
+  }
+  const real = tap.failed.filter((n) => n !== abs && path.resolve(n) !== abs)
+  return real.length > 0 ? 'red' : 'broken'
+}
+
+/** Run the suite; resolves to 'green' | 'red' | 'broken'. Throws on timeout or spawn fault. */
+async function runSuite(wt, runner, label) {
   if (runner.kind === 'node') {
     const r = await spawnSuite(runner.args, { cwd: wt, timeout: TIMEOUT_MS, maxBuffer: MAX_BUFFER })
     assertSpawnUsable(label, r, TIMEOUT_MS)
-    return r.status === 0
+    return nodeVerdict(r, runner.abs)
   }
-  const r = spawnSync('pnpm', ['--filter', runner.name, 'exec', 'vitest', 'run', runner.rel], {
-    cwd: wt,
-    encoding: 'utf8',
-    timeout: TIMEOUT_MS,
-    maxBuffer: MAX_BUFFER,
-  })
-  assertSpawnUsable(label, r, TIMEOUT_MS)
-  return r.status === 0
+  const dir = mkdtempSync(path.join(tmpdir(), 'replay-vitest-'))
+  const outFile = path.join(dir, 'out.json')
+  try {
+    const r = spawnSync(
+      'pnpm',
+      [
+        '--filter',
+        runner.name,
+        'exec',
+        'vitest',
+        'run',
+        '--reporter=json',
+        `--outputFile=${outFile}`,
+        runner.abs,
+      ],
+      { cwd: wt, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: MAX_BUFFER },
+    )
+    assertSpawnUsable(label, r, TIMEOUT_MS)
+    return vitestVerdict(r, outFile)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+const inside = (wt, rel) => {
+  const abs = path.resolve(wt, rel)
+  return abs.startsWith(wt + path.sep)
 }
 
 async function gradeRow(wt, row, baselines, root) {
   const id = `${row.test} ${row.target}`
+  if (!inside(wt, row.test) || !inside(wt, row.target))
+    throw new Error('path escapes the scratch tree')
   const tp = packageOf(root, row.test)
   if (tp !== packageOf(root, row.target)) {
     throw new Error('target and test are in different workspace packages')
   }
   const runner = runnerFor(wt, row.test, tp)
-  if (!baselines.has(row.test)) baselines.set(row.test, runGreen(wt, runner, `${id} baseline`))
-  let baseGreen
+  if (!baselines.has(row.test)) baselines.set(row.test, runSuite(wt, runner, `${id} baseline`))
+  let base
   try {
-    baseGreen = await baselines.get(row.test)
+    base = await baselines.get(row.test)
   } catch (err) {
     throw new Error(`baseline run failed: ${err.message}`)
   }
-  if (!baseGreen) throw new Error('baseline red: the suite fails unmutated')
+  if (base !== 'green') throw new Error('baseline red: the suite fails unmutated')
   const file = path.join(wt, row.target)
   const original = readFileSync(file, 'utf8')
   assertSingleOccurrence(original, row.find, id)
@@ -205,14 +271,15 @@ async function gradeRow(wt, row, baselines, root) {
     original.replace(row.find, () => row.replace),
     'utf8',
   )
-  let green
+  let verdict
   try {
-    green = await runGreen(wt, runner, id)
+    verdict = await runSuite(wt, runner, id)
   } finally {
     writeFileSync(file, original, 'utf8')
   }
   if (readFileSync(file, 'utf8') !== original) throw new Error('restore verification failed')
-  const wentRed = !green
+  if (verdict === 'broken') throw new Error('mutation broke the module (no test failed)')
+  const wentRed = verdict === 'red'
   if (wentRed === (row.claim === 'red')) return `claim ${row.claim} held`
   return { mismatch: `claimed ${row.claim}, suite went ${wentRed ? 'red' : 'green'}` }
 }
@@ -240,7 +307,8 @@ export async function main(args) {
       }
       text = cap.message
       ref = cap.ref
-      expected = git(['diff', '--name-only', '-z', `${ref}^`, ref], root)
+      const base = git(['merge-base', 'refs/remotes/origin/master', ref], root).trim()
+      expected = git(['diff', '--diff-filter=d', '--name-only', '-z', base, ref], root)
         .split('\0')
         .filter((p) => p && isTest(p))
       const problems = checkReport(text, expected)
@@ -261,9 +329,9 @@ export async function main(args) {
     console.log(`FAULT - - ${err.message}`)
     return 2
   }
-  if (fromCapture && !ENV.REPLAY_TIMEOUT_MS) {
+  if (!ENV.REPLAY_TIMEOUT_MS) {
     const files = new Set(rows.map((r) => r.test)).size
-    TIMEOUT_MS = Math.min(90_000, Math.floor(450_000 / (rows.length + files)))
+    TIMEOUT_MS = Math.max(30_000, Math.min(90_000, Math.floor(450_000 / (rows.length + files))))
   }
   const holder = mkdtempSync(path.join(tmpdir(), 'replay-wt-'))
   const wt = path.join(holder, 'wt')

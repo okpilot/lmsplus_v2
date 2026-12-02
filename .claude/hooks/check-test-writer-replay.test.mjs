@@ -174,7 +174,7 @@ test('a capture whose head was rebased away is skipped', () => {
   assert.equal(existsSync(file), true)
 })
 
-// GROUP: check-test-writer-replay-ancestor-check-dropped
+// GROUP: check-test-writer-replay-unknown-head-not-skipped
 test('a capture with a fabricated head is skipped', () => {
   const { dir, ref } = fixture()
   const file = writeCapture(dir, 'a'.repeat(40), { ref, message: FALSE_CLAIM })
