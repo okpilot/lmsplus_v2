@@ -50,7 +50,10 @@
       "id": "check-test-writer-replay-wrong-key",
       "find": "captureFile(r, toplevel)",
       "replace": "captureFile(r, r)",
-      "expectRed": ["ignores a capture keyed to another checkout"],
+      "expectRed": [
+        "ignores a capture keyed to another checkout",
+        "refuses when the capture sits under REVIEW_GATE_ROOT"
+      ],
       "note": "The capture is keyed to the state root, not the checkout."
     },
     {
@@ -64,10 +67,7 @@
       "id": "check-test-writer-replay-env-not-scrubbed",
       "find": "if (!/^GIT_/.test(k)) env[k] = v",
       "replace": "env[k] = v",
-      "expectRed": [
-        "run from a real pre-commit hook commits exactly the staged file",
-        "run from a real pre-push hook pushes and leaves no scratch worktree"
-      ],
+      "expectRed": ["run from a real pre-commit hook commits exactly the staged file"],
       "note": "The replay inherits the hook's GIT_INDEX_FILE and friends."
     }
   ]

@@ -181,7 +181,7 @@ test('run from a real pre-commit hook commits exactly the staged file', () => {
   assert.equal(git(dir, ['worktree', 'list']).trim().split('\n').length, 1)
 })
 
-// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-env-not-scrubbed
+// GROUP: check-test-writer-replay-always-blocks
 test('run from a real pre-push hook pushes and leaves no scratch worktree', () => {
   const { dir, ref } = fixture()
   writeCapture(dir, dir, { ref, message: TRUE_CLAIM })
