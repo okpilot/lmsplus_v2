@@ -143,7 +143,7 @@ test('a linked-worktree commit on top of the reviewed commit enforces a capture 
   assert.equal(existsSync(file), true)
 })
 
-// GROUP: check-test-writer-replay-merged-not-skipped
+// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-merged-not-skipped
 test('ignores a capture whose commit is already on origin/master', () => {
   const { dir, ref, head } = fixture()
   const file = writeCapture(dir, head, { ref, message: FALSE_CLAIM })
@@ -153,7 +153,7 @@ test('ignores a capture whose commit is already on origin/master', () => {
   assert.equal(existsSync(file), false, 'a merged capture is deleted')
 })
 
-// GROUP: check-test-writer-replay-always-passes
+// GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-status-ignored
 test('enforces a capture when origin/master does not resolve', () => {
   const { dir, ref, head } = fixture()
   writeCapture(dir, head, { ref, message: FALSE_CLAIM })
@@ -162,7 +162,7 @@ test('enforces a capture when origin/master does not resolve', () => {
   assert.equal(r.status, 1, outOf(r))
 })
 
-// GROUP: check-test-writer-replay-ancestor-check-dropped
+// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-ancestor-check-dropped
 test('a capture whose head was rebased away is skipped', () => {
   const { dir, ref } = fixture()
   git(dir, ['commit', '-q', '--allow-empty', '-m', 'reviewed'])
@@ -174,7 +174,7 @@ test('a capture whose head was rebased away is skipped', () => {
   assert.equal(existsSync(file), true)
 })
 
-// GROUP: check-test-writer-replay-unknown-head-not-skipped
+// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-unknown-head-not-skipped
 test('a capture with a fabricated head is skipped', () => {
   const { dir, ref } = fixture()
   const file = writeCapture(dir, 'a'.repeat(40), { ref, message: FALSE_CLAIM })

@@ -24,6 +24,9 @@
         "allows and deletes the capture when every claim holds",
         "allows when no capture exists for this checkout",
         "ignores a capture whose reviewed commit is not an ancestor of HEAD",
+        "ignores a capture whose commit is already on origin/master",
+        "a capture whose head was rebased away is skipped",
+        "a capture with a fabricated head is skipped",
         "run from a real pre-commit hook commits exactly the staged file",
         "run from a real pre-push hook pushes and leaves no scratch worktree"
       ],
@@ -37,6 +40,7 @@
         "refuses a commit when a captured red claim stays green",
         "a linked-worktree commit on top of the reviewed commit enforces a capture taken in the main checkout",
         "refuses when the capture records a capture error",
+        "enforces a capture when origin/master does not resolve",
         "keeps the capture after a refusal",
         "refuses when the capture sits under REVIEW_GATE_ROOT"
       ],
