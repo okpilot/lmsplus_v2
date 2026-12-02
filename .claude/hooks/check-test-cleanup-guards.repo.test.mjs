@@ -269,9 +269,21 @@ test('--staged skips a path absent from the index', () => {
   })
 })
 
+// GROUP: check-test-cleanup-guards-all-cwd-not-root
+test('--all run from a subdirectory reports a B1 hit outside that subdirectory', () => {
+  withRepo((repo) => {
+    repo.write(INT, B1_SRC)
+    repo.write('apps/web/keep.txt', 'x')
+    repo.git('add', '-A')
+    const r = run(repo, ['--all'], {}, join(repo.dir, 'apps', 'web'))
+    assert.equal(r.status, 1, r.stderr)
+    assert.match(r.stderr, /B1 /)
+  })
+})
+
 // ---------------------------------------------------------------- wiring
 
-test('lefthook runs test-cleanup-guards on staged ts and tsx files', () => {
+test('lefthook runs test-cleanup-guards on staged ts files', () => {
   const yml = read('lefthook.yml')
   assert.match(yml, /test-cleanup-guards:/)
   assert.match(

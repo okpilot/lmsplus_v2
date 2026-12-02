@@ -30,10 +30,10 @@ export function withRepo(fn) {
 }
 
 /** `CI` is removed from the child env unless `env` sets it: the merge-base check exits 2 under CI. */
-export function run({ dir }, args, env = {}) {
+export function run({ dir }, args, env = {}, cwd = dir) {
   const { CI: _ci, ...base } = process.env
   return runNode('check-test-cleanup-guards', [GUARD, ...args], {
-    cwd: dir,
+    cwd,
     env: { ...base, ...env },
   })
 }

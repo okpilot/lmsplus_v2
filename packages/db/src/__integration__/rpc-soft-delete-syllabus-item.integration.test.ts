@@ -216,7 +216,7 @@ describe('RPC: soft_delete_syllabus_item', () => {
         errors.push(`exam_configs: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
-    if (errors.length === 0 && depErrors.length === 0) {
+    if (errors.length === 0) {
       try {
         const { error } = await admin
           .from('questions')
@@ -228,7 +228,7 @@ describe('RPC: soft_delete_syllabus_item', () => {
         errors.push(`questions: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
-    if (errors.length === 0 && depErrors.length === 0) {
+    if (errors.length === 0) {
       try {
         const { error } = await admin
           .from('question_banks')
