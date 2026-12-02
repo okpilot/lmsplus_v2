@@ -332,6 +332,26 @@ function guarded(scope, id, pos) {
   return ok
 }
 
+/** `fn` declares `id`: a parameter (incl. destructured), or a var/let/const/catch variable in its body outside nested functions. */
+function declaresId(fn, id) {
+  const inPattern = (nm) => {
+    if (ts.isIdentifier(nm)) return nm.text === id
+    if (ts.isObjectBindingPattern(nm) || ts.isArrayBindingPattern(nm))
+      return nm.elements.some((el) => !ts.isOmittedExpression(el) && inPattern(el.name))
+    return false
+  }
+  if (!ts.isSourceFile(fn) && fn.parameters.some((p) => inPattern(p.name))) return true
+  let hit = false
+  const v = (n) => {
+    if (hit || (isFn(n) && n !== fn)) return
+    if ((ts.isVariableDeclaration(n) || ts.isBindingElement(n)) && inPattern(n.name)) hit = true
+    else ts.forEachChild(n, v)
+  }
+  if (ts.isSourceFile(fn)) v(fn)
+  else if (fn.body) v(fn.body)
+  return hit
+}
+
 function ruleB2(sf, out) {
   const taints = [] // { id, scope, pos }
   const collect = (n) => {
@@ -378,6 +398,8 @@ function ruleB2(sf, out) {
               bare = !guarded(s, r.text, n.pos)
               break
             }
+            if (!taints.some((x) => x.id === r.text && x.scope === s) && declaresId(s, r.text))
+              break
           }
         } else if (
           ts.isPropertyAccessExpression(e) &&
@@ -433,22 +455,32 @@ const helperAwait = (stmt) => {
 
 const isErrorAccess = (n) => ts.isPropertyAccessExpression(n) && n.name.text === 'error'
 
-/** The try block awaits DML but never branches on an `error` read (`{ error }` or `.error`). */
+/**
+ * The try block awaits DML but a call has no `error` binding read in `if (...)` / `expect(...)`.
+ * Every awaited call needs its own binding (`{ error }`, alias, or `const r` read as `r`/`r.error`).
+ */
 function tryUnchecked(tryStmt, body) {
   const dml = tryStmt.tryBlock.statements.some(dmlAwait)
   if (!dml) return false
-  const names = new Set()
-  const bind = (n) => {
-    if (
-      ts.isBindingElement(n) &&
-      ts.isIdentifier(n.name) &&
-      (n.propertyName ?? n.name).text === 'error'
-    )
-      names.add(n.name.text)
-    ts.forEachChild(n, bind)
+  const calls = []
+  const collect = (n) => {
+    if (isFn(n)) return
+    if (ts.isAwaitExpression(n) && dmlAwait(n)) {
+      const p = n.parent
+      const names = new Set()
+      if (ts.isVariableDeclaration(p) && p.initializer === n) {
+        if (ts.isIdentifier(p.name)) names.add(p.name.text)
+        else if (ts.isObjectBindingPattern(p.name))
+          for (const el of p.name.elements)
+            if (ts.isIdentifier(el.name) && (el.propertyName ?? el.name).text === 'error')
+              names.add(el.name.text)
+      }
+      calls.push(names)
+    }
+    ts.forEachChild(n, collect)
   }
-  bind(tryStmt.tryBlock)
-  const readsError = (e) => {
+  collect(tryStmt.tryBlock)
+  const reads = (e, names) => {
     let hit = false
     const v = (n) => {
       if (hit) return
@@ -458,13 +490,20 @@ function tryUnchecked(tryStmt, body) {
     v(e)
     return hit
   }
-  let checked = false
+  const conds = []
   const find = (n) => {
-    if (checked || isFn(n)) return
-    if (ts.isIfStatement(n) && readsError(n.expression)) checked = true
-    else ts.forEachChild(n, find)
+    if (isFn(n)) return
+    if (ts.isIfStatement(n)) conds.push(n.expression)
+    else if (
+      ts.isCallExpression(n) &&
+      ts.isIdentifier(n.expression) &&
+      n.expression.text === 'expect'
+    )
+      conds.push(...n.arguments)
+    ts.forEachChild(n, find)
   }
   find(tryStmt.tryBlock)
+  const checked = calls.every((names) => names.size > 0 && conds.some((c) => reads(c, names)))
   if (!checked) return true
   const cb = tryStmt.catchClause?.block
   return !(cb && pushTargets(cb).some((p) => finalCheck(body, p.id, p.end)))
