@@ -54,7 +54,8 @@
         "blocks a call with no subagent_type with exit 2 when the templates file has no templates object",
         "blocks a brief whose PR number has no hash sign with exit 2",
         "blocks code-review-skill when its two {branch} occurrences disagree with exit 2",
-        "blocks a semantic-reviewer brief dispatched with isolation: \"worktree\" with exit 2"
+        "blocks a semantic-reviewer brief dispatched with isolation: \"worktree\" with exit 2",
+        "blocks a test-writer brief carrying the old generic DONE WHEN with exit 2"
       ],
       "note": "Forces the block() branch to exit 0 instead of 2 — a mismatched brief is logged as BLOCKED on stderr but no longer stops the tool call. Reddens every test asserting exit 2, not only the control — Agent-brief and SendMessage blocks alike, since both route through this one shared exit call."
     },
