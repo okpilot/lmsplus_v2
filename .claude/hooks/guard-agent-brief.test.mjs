@@ -562,3 +562,33 @@ test('allows a semantic-reviewer brief with isolation omitted', () => {
   const r = runHook(payload('semantic-reviewer', exactBrief('semantic-reviewer')))
   assert.equal(r.status, 0)
 })
+
+// --- test-writer MUTATIONS: output contract (#1903) ---
+
+const GENERIC_DONE =
+  'DONE WHEN: Your terminal message contains every finding with severity, file:line and evidence, or states the range is clean.'
+
+test('the test-writer template requires a MUTATIONS: table or MUTATIONS: none in scope', () => {
+  assert.match(TEMPLATES['test-writer'], /It ends with a MUTATIONS: table/)
+  assert.match(TEMPLATES['test-writer'], /MUTATIONS: none in scope/)
+  assert.match(TEMPLATES['test-writer'], /file:line \| mutation \| red\/green\/unrun \| why/)
+})
+
+test('no gate template other than test-writer mentions MUTATIONS:', () => {
+  for (const [name, tpl] of Object.entries(TEMPLATES)) {
+    if (name === 'test-writer') continue
+    assert.doesNotMatch(tpl, /MUTATIONS:/, `${name} template must not carry MUTATIONS:`)
+  }
+})
+
+test('blocks a test-writer brief carrying the old generic DONE WHEN with exit 2', () => {
+  const brief = exactBrief('test-writer').replace(/DONE WHEN: [^\n]*/, GENERIC_DONE)
+  const r = runHook(payload('test-writer', brief))
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /does not match its required template/)
+})
+
+test('test-writer.md no longer hands unrunnable mutations to the orchestrator', () => {
+  const md = readFileSync(path.join(HOOKS_DIR, '..', 'agents', 'test-writer.md'), 'utf8')
+  assert.doesNotMatch(md, /orchestrator's to run/)
+})
