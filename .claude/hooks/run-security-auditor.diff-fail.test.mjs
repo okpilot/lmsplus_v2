@@ -16,7 +16,7 @@ import {
 
 const APPROVE_SHIM = '#!/usr/bin/env bash\necho APPROVED\n'
 
-// GROUP: run-security-auditor-always-passes
+// GROUP: run-security-auditor-always-passes, run-security-auditor-upstream-diff-fail-passes
 test('exits 1 when the upstream ref and origin/master are both unresolvable', () => {
   const built = initShimScratch('sec-aud-noref-', APPROVE_SHIM)
   commitInit(gitFactory(built.repoDir))
@@ -25,7 +25,7 @@ test('exits 1 when the upstream ref and origin/master are both unresolvable', ()
   assert.doesNotMatch(r.stdout, /No diff to audit/)
 })
 
-// GROUP: run-security-auditor-always-passes
+// GROUP: run-security-auditor-always-passes, run-security-auditor-upstream-diff-fail-passes
 test('exits 1 when git diff against the remote ref fails (no merge base)', () => {
   const built = initShimScratch('sec-aud-nobase-', APPROVE_SHIM)
   const git = gitFactory(built.repoDir)

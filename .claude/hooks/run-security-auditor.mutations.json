@@ -192,6 +192,16 @@
       "note": "A FAILED filter of a large diff falls through to the stat-only audit instead of blocking — the push is audited on a prompt the filter never produced."
     },
     {
+      "id": "run-security-auditor-upstream-diff-fail-passes",
+      "find": "  echo \"  push scope cannot be established. Run 'git fetch origin'. BLOCKING.\" >&2\n  exit 1\n",
+      "replace": "  exit 0\n",
+      "expectRed": [
+        "exits 1 when the upstream ref and origin/master are both unresolvable",
+        "exits 1 when git diff against the remote ref fails (no merge base)"
+      ],
+      "note": "A FAILED upstream diff no longer blocks, so the push scope is never established and the push proceeds."
+    },
+    {
       "id": "run-security-auditor-stat-fail-passes",
       "find": "      echo \"[security-auditor] stat of '$DIFF_RANGE' failed (exit $STAT_RC) — BLOCKING.\" >&2\n      exit 1\n",
       "replace": "      exit 0\n",
