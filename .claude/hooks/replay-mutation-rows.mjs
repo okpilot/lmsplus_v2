@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Replays test-writer's claimed mutation rows. Enforcement body of test-writer-stop.mjs (spawned by it); not wired itself.
-// Usage: node .claude/hooks/replay-mutation-rows.mjs --from-report <file>
+// Replays test-writer's claimed mutation rows. Spawned by check-test-writer-replay.mjs (--from-capture); not wired itself.
+// Usage: node .claude/hooks/replay-mutation-rows.mjs --from-capture <capture.json>   (rows replayed against the capture's snapshot ref)
+//        node .claude/hooks/replay-mutation-rows.mjs --from-report <file>            (HEAD plus dirty tree; manual reproduction)
 // Exit 0 all OK; 1 any MISMATCH; 2 any FAULT.
 import { spawnSync } from 'node:child_process'
 import {
@@ -15,6 +16,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import {
   assertSingleOccurrence,
   assertSpawnUsable,
@@ -25,7 +27,9 @@ import {
 
 // A nested `node --test` under a test-runner parent would report through the parent, not exit non-zero.
 delete process.env.NODE_TEST_CONTEXT
-const TIMEOUT_MS = Number(process.env.REPLAY_TIMEOUT_MS) || 120_000
+// Env read through an alias: not a Turborepo task, so the turbo env rule does not apply.
+const ENV = process.env
+let TIMEOUT_MS = Number(ENV.REPLAY_TIMEOUT_MS) || 120_000
 const MAX_BUFFER = 64 * 1024 * 1024
 const FIELDS = ['test', 'target', 'find', 'replace']
 
@@ -56,6 +60,56 @@ export function parseRows(text) {
     }
   })
   return rows
+}
+
+const isTest = (p) => /\.test\.[^/]+$/.test(p) && !p.startsWith('apps/web/e2e/redteam/')
+const isIntegration = (p) => /\.integration\.test\.tsx?$/.test(p)
+
+function jsonRows(text) {
+  const blocks = [...text.matchAll(/```json[^\n]*\n([\s\S]*?)```/g)]
+  if (blocks.length === 0) return []
+  try {
+    const rows = JSON.parse(blocks[blocks.length - 1][1])
+    return Array.isArray(rows) ? rows : []
+  } catch {
+    return []
+  }
+}
+
+function parseTableRows(text) {
+  const rows = []
+  for (const line of text.split('\n')) {
+    const m = line.match(/^\s*([^\s|:]+?)(?::\d+)?\s*\|[^|]*\|\s*(red|green|unrun)\s*\|/)
+    if (m) rows.push({ test: m[1], verdict: m[2] })
+  }
+  return rows
+}
+
+/** Problems with the report's shape against the expected test set; empty when acceptable. */
+function checkReport(msg, expected) {
+  if (!/^\s*MUTATIONS:/m.test(msg)) {
+    return ['the final report has no `MUTATIONS:` line; add the MUTATIONS table and json block']
+  }
+  const json = jsonRows(msg)
+  const table = parseTableRows(msg)
+  const problems = []
+  const unit = expected.filter((p) => !isIntegration(p))
+  if (expected.length > 0 && json.length === 0) {
+    problems.push(
+      `changed tests exist (${expected.join(', ')}) but the json block has no rows (or says none in scope)`,
+    )
+  }
+  const jsonTests = new Set(json.map((r) => r?.test))
+  // An empty json block is reported once above, not once per file.
+  for (const p of json.length > 0 ? unit : []) {
+    if (!jsonTests.has(p)) problems.push(`changed unit test ${p} has no json mutation row`)
+  }
+  for (const r of table) {
+    if (r.verdict === 'unrun' && !isIntegration(r.test)) {
+      problems.push(`unit test ${r.test} is marked unrun; run its mutation`)
+    }
+  }
+  return problems
 }
 
 function packageOf(root, rel) {
@@ -164,19 +218,53 @@ async function gradeRow(wt, row, baselines, root) {
 }
 
 export async function main(args) {
-  const i = args.indexOf('--from-report')
+  const fc = args.indexOf('--from-capture')
+  const fr = args.indexOf('--from-report')
+  const i = fc >= 0 ? fc : fr
+  const fromCapture = fc >= 0
   if (i < 0 || !args[i + 1]) {
-    console.log('FAULT - - usage: --from-report <file>')
+    console.log('FAULT - - usage: --from-capture <file> | --from-report <file>')
     return 2
   }
+  let text
+  let ref = 'HEAD'
+  let expected = []
+  const root = git(['rev-parse', '--show-toplevel'], process.cwd()).trim()
   let rows
   try {
-    rows = parseRows(readFileSync(args[i + 1], 'utf8'))
+    if (fromCapture) {
+      const cap = JSON.parse(readFileSync(args[i + 1], 'utf8'))
+      if (cap.error || typeof cap.message !== 'string' || typeof cap.ref !== 'string') {
+        console.log(`FAULT - - capture failed: ${cap.error ?? 'no report or snapshot recorded'}`)
+        return 2
+      }
+      text = cap.message
+      ref = cap.ref
+      expected = git(['diff', '--name-only', '-z', `${ref}^`, ref], root)
+        .split('\0')
+        .filter((p) => p && isTest(p))
+      const problems = checkReport(text, expected)
+      if (problems.length > 0) {
+        for (const p of problems) console.log(`FAULT - - ${p}`)
+        console.log(`SUMMARY ok=0 mismatch=0 fault=${problems.length}`)
+        return 2
+      }
+      if (jsonRows(text).length === 0) {
+        console.log('SUMMARY ok=0 mismatch=0 fault=0')
+        return 0
+      }
+    } else {
+      text = readFileSync(args[i + 1], 'utf8')
+    }
+    rows = parseRows(text)
   } catch (err) {
     console.log(`FAULT - - ${err.message}`)
     return 2
   }
-  const root = git(['rev-parse', '--show-toplevel'], process.cwd()).trim()
+  if (fromCapture && !ENV.REPLAY_TIMEOUT_MS) {
+    const files = new Set(rows.map((r) => r.test)).size
+    TIMEOUT_MS = Math.min(90_000, Math.floor(450_000 / (rows.length + files)))
+  }
   const holder = mkdtempSync(path.join(tmpdir(), 'replay-wt-'))
   const wt = path.join(holder, 'wt')
   let prepared = false
@@ -186,14 +274,14 @@ export async function main(args) {
     console.log(`${kind} ${row.test} ${row.target} ${reason}`)
   }
   try {
-    prepareScratch(root, wt, 'HEAD')
+    prepareScratch(root, wt, ref)
     prepared = true
-    copyDirty(root, wt)
+    if (!fromCapture) copyDirty(root, wt)
     linkModules(root, wt)
     const baselines = new Map()
     for (const row of rows) {
       try {
-        const res = await gradeRow(wt, row, baselines, root)
+        const res = await gradeRow(wt, row, baselines, fromCapture ? wt : root)
         if (typeof res === 'string') say('OK', row, res)
         else say('MISMATCH', row, res.mismatch)
       } catch (err) {
@@ -211,6 +299,6 @@ export async function main(args) {
   return counts.FAULT ? 2 : counts.MISMATCH ? 1 : 0
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.exitCode = await main(process.argv.slice(2))
 }

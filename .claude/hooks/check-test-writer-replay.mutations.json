@@ -1,0 +1,74 @@
+{
+  "_": "Planted red/green controls linked by GROUP marker to the spawned tests that drive the commit and push replay check's exit code.",
+  "target": ".claude/hooks/check-test-writer-replay.mjs",
+  "suites": [".claude/hooks/check-test-writer-replay.test.mjs"],
+  "mutations": [
+    {
+      "id": "check-test-writer-replay-always-passes",
+      "find": "  process.exit(1)\n}\n",
+      "replace": "  process.exit(0)\n}\n",
+      "expectRed": [
+        "refuses a commit when a captured red claim stays green",
+        "refuses when the capture records a capture error",
+        "refuses when the capture sits under REVIEW_GATE_ROOT"
+      ],
+      "note": "Every refusal exits 0."
+    },
+    {
+      "id": "check-test-writer-replay-always-blocks",
+      "find": "const EXIT_ALLOW = 0\n",
+      "replace": "const EXIT_ALLOW = 1\n",
+      "expectRed": [
+        "allows and deletes the capture when every claim holds",
+        "allows when no capture exists for this checkout",
+        "ignores a capture keyed to another checkout",
+        "run from a real pre-commit hook commits exactly the staged file",
+        "run from a real pre-push hook pushes and leaves no scratch worktree"
+      ],
+      "note": "Every allow exits 1."
+    },
+    {
+      "id": "check-test-writer-replay-status-ignored",
+      "find": "if (r.status === 0) {",
+      "replace": "if (true) {",
+      "expectRed": [
+        "refuses a commit when a captured red claim stays green",
+        "refuses when the capture records a capture error",
+        "keeps the capture after a refusal",
+        "refuses when the capture sits under REVIEW_GATE_ROOT"
+      ],
+      "note": "A failed replay is treated as a pass: the capture is deleted and the commit allowed."
+    },
+    {
+      "id": "check-test-writer-replay-keeps-capture",
+      "find": "  rmSync(capture, { force: true })\n",
+      "replace": "",
+      "expectRed": ["allows and deletes the capture when every claim holds"],
+      "note": "A pass leaves the capture, so the next commit replays it again."
+    },
+    {
+      "id": "check-test-writer-replay-wrong-key",
+      "find": "captureFile(r, toplevel)",
+      "replace": "captureFile(r, r)",
+      "expectRed": ["ignores a capture keyed to another checkout"],
+      "note": "The capture is keyed to the state root, not the checkout."
+    },
+    {
+      "id": "check-test-writer-replay-ignores-review-gate-root",
+      "find": "if (redirected) roots.push",
+      "replace": "if (false) roots.push",
+      "expectRed": ["refuses when the capture sits under REVIEW_GATE_ROOT"],
+      "note": "A capture under REVIEW_GATE_ROOT is never looked for."
+    },
+    {
+      "id": "check-test-writer-replay-env-not-scrubbed",
+      "find": "if (!/^GIT_/.test(k)) env[k] = v",
+      "replace": "env[k] = v",
+      "expectRed": [
+        "run from a real pre-commit hook commits exactly the staged file",
+        "run from a real pre-push hook pushes and leaves no scratch worktree"
+      ],
+      "note": "The replay inherits the hook's GIT_INDEX_FILE and friends."
+    }
+  ]
+}

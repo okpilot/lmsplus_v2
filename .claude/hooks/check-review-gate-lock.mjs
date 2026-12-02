@@ -16,7 +16,7 @@
 // `git diff --cached` refuses the commit rather than skipping the check.
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 
@@ -67,29 +67,6 @@ function mainCheckoutRoot() {
   return path.dirname(gitDir)
 }
 
-/** True when the marker's `toplevel` is this checkout, or the marker is unreadable (fail closed). */
-function markerNamesThisCheckout(file) {
-  try {
-    const here = execFileSync('git', ['rev-parse', '--show-toplevel'], {
-      encoding: 'utf8',
-      timeout: 10_000,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    }).trim()
-    const named = JSON.parse(readFileSync(file, 'utf8')).toplevel
-    if (typeof named !== 'string') return true
-    const real = (p) => {
-      try {
-        return realpathSync(p)
-      } catch {
-        return path.resolve(p)
-      }
-    }
-    return real(named) === real(here)
-  } catch {
-    return true
-  }
-}
-
 let root
 try {
   root = mainCheckoutRoot()
@@ -105,21 +82,6 @@ const roots = [root]
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: not a Turborepo task — runs outside turbo.
 const redirected = process.env.REVIEW_GATE_ROOT
 if (redirected) roots.push(path.resolve(redirected))
-
-// A replay-failed marker (test-writer-stop.mjs) naming THIS checkout blocks production paths like a lock does.
-const markerFile = roots
-  .map((r) => path.join(r, '.claude', 'review-gate.replay-failed'))
-  .find((f) => existsSync(f))
-if (markerFile !== undefined && markerNamesThisCheckout(markerFile)) {
-  const isExemptMarker = loadPredicate()
-  const offender = stagedPaths().find((p) => !isExemptMarker(p))
-  if (offender !== undefined) {
-    refuse(
-      `the test-writer replay failed (${markerFile}) and ${offender} is not exempt. ` +
-        `Fix the tests, then \`rm ${markerFile}\` clears it.`,
-    )
-  }
-}
 
 if (!roots.some((r) => existsSync(path.join(r, '.claude', 'review-gate.lock')))) {
   process.exit(EXIT_ALLOW)

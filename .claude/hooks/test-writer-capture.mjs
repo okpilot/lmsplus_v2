@@ -1,0 +1,154 @@
+#!/usr/bin/env node
+// test-writer-capture.mjs — SubagentStop hook (matcher `test-writer`). Never blocks: always exits 0.
+// Records the test-writer's hand-back report plus a snapshot commit of the tree it saw in
+// `<state root>/.claude/test-writer-reports/<checkout>.json`; check-test-writer-replay.mjs replays it
+// at commit and push. A hook that cannot find a report records `error`, which the check refuses.
+import { spawnSync } from 'node:child_process'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const ENV = process.env
+
+function git(cwd, args, env = ENV) {
+  const r = spawnSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    timeout: 30_000,
+    maxBuffer: 64 * 1024 * 1024,
+    env,
+  })
+  if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr || r.error?.message}`)
+  return r.stdout
+}
+
+/** Directory holding `.claude/` state: REVIEW_GATE_ROOT, else the parent of git's common dir. */
+export function stateRoot(cwd) {
+  if (ENV.REVIEW_GATE_ROOT) return path.resolve(ENV.REVIEW_GATE_ROOT)
+  const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']).trim()
+  return path.dirname(common)
+}
+
+/** Capture file for the checkout `toplevel` under `root`. */
+export function captureFile(root, toplevel) {
+  let real = toplevel
+  try {
+    real = realpathSync(toplevel)
+  } catch {
+    // keep the given path
+  }
+  return path.join(root, '.claude', 'test-writer-reports', `${real.replace(/[^\w.-]/g, '_')}.json`)
+}
+
+/** Last SubagentHandback `input.message` in a JSONL transcript, read from the end; else null. */
+function handbackFrom(transcriptPath) {
+  const lines = readFileSync(transcriptPath, 'utf8').split('\n')
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!lines[i].trim()) continue
+    let entry
+    try {
+      entry = JSON.parse(lines[i])
+    } catch {
+      continue
+    }
+    const content = entry?.message?.content ?? entry?.content
+    if (!Array.isArray(content)) continue
+    for (let j = content.length - 1; j >= 0; j--) {
+      const c = content[j]
+      if (c?.type === 'tool_use' && c.name === 'SubagentHandback') {
+        if (typeof c.input?.message === 'string') return c.input.message
+      }
+    }
+  }
+  return null
+}
+
+function findMessage(input) {
+  if (typeof input.agent_transcript_path === 'string') {
+    try {
+      const m = handbackFrom(input.agent_transcript_path)
+      if (m !== null) return m
+    } catch {
+      // fall through to last_assistant_message
+    }
+  }
+  const last = input.last_assistant_message
+  if (typeof last === 'string' && /^\s*MUTATIONS:/m.test(last)) return last
+  throw new Error('no SubagentHandback report and no MUTATIONS: line in last_assistant_message')
+}
+
+/** Snapshot commit (parent HEAD) of the working tree, built on a copy of the index. */
+function snapshot(toplevel) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'twc-snap-'))
+  try {
+    const idxSrc = path.resolve(
+      toplevel,
+      git(toplevel, ['rev-parse', '--git-path', 'index']).trim(),
+    )
+    const idx = path.join(dir, 'index')
+    if (existsSync(idxSrc)) copyFileSync(idxSrc, idx)
+    const env = { ...ENV }
+    for (const k of Object.keys(env)) if (k.startsWith('GIT_')) delete env[k]
+    Object.assign(env, {
+      GIT_INDEX_FILE: idx,
+      GIT_AUTHOR_NAME: 'test-writer-capture',
+      GIT_AUTHOR_EMAIL: 'test-writer-capture@localhost',
+      GIT_COMMITTER_NAME: 'test-writer-capture',
+      GIT_COMMITTER_EMAIL: 'test-writer-capture@localhost',
+    })
+    git(toplevel, ['add', '-A'], env)
+    const tree = git(toplevel, ['write-tree'], env).trim()
+    return git(
+      toplevel,
+      ['commit-tree', tree, '-p', 'HEAD', '-m', 'test-writer-snapshot'],
+      env,
+    ).trim()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+function main() {
+  let input = null
+  let parseError = null
+  try {
+    input = JSON.parse(readFileSync(0, 'utf8'))
+  } catch (err) {
+    parseError = `unparseable stdin: ${err.message}`
+  }
+  if (input && input.agent_type !== 'test-writer') return
+  const cwd = (input && typeof input.cwd === 'string' && input.cwd) || process.cwd()
+  const toplevel = git(cwd, ['rev-parse', '--show-toplevel']).trim()
+  const file = captureFile(stateRoot(cwd), toplevel)
+  const record = { toplevel, agent_id: typeof input?.agent_id === 'string' ? input.agent_id : '' }
+  try {
+    if (parseError) throw new Error(parseError)
+    record.message = findMessage(input)
+    record.ref = snapshot(toplevel)
+  } catch (err) {
+    record.error = String(err?.message ?? err)
+    delete record.message
+    delete record.ref
+  }
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, JSON.stringify(record))
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main()
+  } catch {
+    // never blocks
+  }
+  process.exitCode = 0
+}

@@ -65,10 +65,11 @@
       "soft-delete-guard",
       "test-cleanup-guards",
       "design-tokens-guard",
-      "type-check"
+      "type-check",
+      "test-writer-replay"
     ],
-    "commit-msg": ["review-gate-lock", "commitlint", "decisions-ledger"],
-    "pre-push": ["audit", "security-auditor"]
+    "commit-msg": ["review-gate-lock", "commitlint", "decisions-ledger", "test-writer-replay"],
+    "pre-push": ["audit", "security-auditor", "test-writer-replay"]
   },
 
   "securityPaths": [
@@ -189,9 +190,12 @@
       "base": "check-review-gate-lock",
       "suites": [".claude/hooks/check-review-gate-lock.test.mjs"]
     },
-    ".claude/hooks/test-writer-stop.mjs": {
-      "base": "test-writer-stop",
-      "suites": [".claude/hooks/test-writer-stop.test.mjs"]
+    ".claude/hooks/check-test-writer-replay.mjs": {
+      "base": "check-test-writer-replay",
+      "suites": [".claude/hooks/check-test-writer-replay.test.mjs"]
+    },
+    ".claude/hooks/test-writer-capture.mjs": {
+      "exempt": "records the report and a snapshot ref; never blocks. check-test-writer-replay.mjs enforces"
     },
     ".claude/hooks/run-mutations.mjs": {
       "exempt": "a grader, not a blocking guard"

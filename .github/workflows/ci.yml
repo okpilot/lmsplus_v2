@@ -139,8 +139,11 @@ jobs:
       - name: Review-gate lock pre-commit guard — unit test
         run: node --test .claude/hooks/check-review-gate-lock.test.mjs
 
-      - name: Test-writer SubagentStop hook — unit test
-        run: node --test .claude/hooks/test-writer-stop.test.mjs
+      - name: Test-writer replay commit/push check — unit test
+        run: node --test .claude/hooks/check-test-writer-replay.test.mjs
+
+      - name: Test-writer SubagentStop capture hook — unit test
+        run: node --test .claude/hooks/test-writer-capture.test.mjs
 
       - name: Review-gate exempt-path predicate — unit test
         run: node --test .claude/hooks/review-gate-exempt.test.mjs

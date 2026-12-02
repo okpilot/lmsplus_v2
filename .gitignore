@@ -107,8 +107,7 @@ apps/web/scripts/seed-907-pagination-eval.ts
 # no such rule, so the prose-paths guard saw an untracked, unignored path and failed.
 .claude/worktrees/
 .claude/scheduled_tasks.lock
-.claude/review-gate.replay-failed
-.claude/replay-attempts/
+.claude/test-writer-reports/
 
 # Working notes and specs — untracked (D2b). Each ! line re-includes a spec tracked before
 # 2026-09-23; delete its line when the spec is deleted.

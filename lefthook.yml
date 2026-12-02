@@ -32,6 +32,9 @@ pre-commit:
     # Commands run alphabetically by name, not in file order; a failure does not stop the rest (no piped: true).
     review-gate-lock:
       run: node .claude/hooks/check-review-gate-lock.mjs
+    # Replays this checkout's captured test-writer report (a pass deletes the capture). Can run for minutes: commit with Bash timeout 600000.
+    test-writer-replay:
+      run: node .claude/hooks/check-test-writer-replay.mjs
     biome-check:
       glob: "*.{js,ts,jsx,tsx,json,mjs,cjs}"
       run: npx biome check --write --no-errors-on-unmatched {staged_files}
@@ -86,6 +89,8 @@ commit-msg:
     # Runs on every commit, empty index included (pre-commit skips an empty index). Same script.
     review-gate-lock:
       run: node .claude/hooks/check-review-gate-lock.mjs
+    test-writer-replay:
+      run: node .claude/hooks/check-test-writer-replay.mjs
     commitlint:
       run: npx commitlint --edit "{1}"
     # Block an edit to an existing docs/decisions.md line other than an appended marker
@@ -96,6 +101,9 @@ commit-msg:
 pre-push:
   parallel: true
   commands:
+    # Replays the last round's captured test-writer report, which no fixup commit follows.
+    test-writer-replay:
+      run: node .claude/hooks/check-test-writer-replay.mjs
     security-auditor:
       run: "if [ -f .claude/hooks/run-security-auditor.sh ]; then bash .claude/hooks/run-security-auditor.sh; else echo 'run-security-auditor.sh missing — blocking push' >&2; exit 1; fi"
     audit:
