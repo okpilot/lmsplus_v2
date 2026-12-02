@@ -200,7 +200,7 @@ test('a baseline that only shrinks against the merge-base passes --all', () => {
   })
 })
 
-// GROUP: check-test-cleanup-guards-always-passes
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-ci-fail-closed-dropped
 test('--all exits 2 when CI is set and origin/master is missing', () => {
   baselined((repo) => {
     const r = run(repo, ['--all'], { CI: '1' })

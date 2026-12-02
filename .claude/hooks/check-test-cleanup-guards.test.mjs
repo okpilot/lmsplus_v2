@@ -21,7 +21,7 @@ test('B1 blocks an unselected delete inside afterAll', () => {
   assert.match(r.stderr, /fixture\.integration\.test\.ts:2/)
 })
 
-// GROUP: check-test-cleanup-guards-always-passes
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-b1-finally-context-dropped
 test('B1 blocks an unselected update inside afterEach, test.afterEach and finally', () => {
   blocks(
     staged(`afterEach(async () => {\n  await a.from('t').update({ x: 1 }).eq('id', 1)\n})\n`),
@@ -49,7 +49,7 @@ test('B1 blocks an unselected delete inside a function named clean, teardown or 
   }
 })
 
-// GROUP: check-test-cleanup-guards-always-passes
+// GROUP: check-test-cleanup-guards-always-passes, check-test-cleanup-guards-b1-cleanup-file-context-dropped
 test('B1 blocks an unselected delete anywhere in a file named cleanup or teardown', () => {
   blocks(
     staged(
