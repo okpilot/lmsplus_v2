@@ -42,7 +42,7 @@ export function PersonExamItem({ entry, personName, sharedExpiry, ...menu }: Rea
           <span>{entry.subjectName}</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 lg:contents">
-          <div className="flex w-col-md shrink-0 flex-col items-start gap-1">
+          <div className="flex w-col-lg shrink-0 flex-col items-start gap-1">
             <Code entry={entry} who={`${entry.subjectShort}, ${personName}`} />
           </div>
           <div className="lg:w-col-xl lg:shrink-0">

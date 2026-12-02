@@ -272,6 +272,8 @@ test.describe('internal exam — send-code-email pre-send state guard', () => {
     await openExamMenu(adminPage, studentName)
     await expect(adminPage.getByRole('menuitem', { name: 'Resend code' })).toBeVisible()
     await expect(adminPage.getByRole('menuitem', { name: 'Send code', exact: true })).toHaveCount(0)
+    await adminPage.keyboard.press('Escape')
+    await expect(adminPage.getByText(/^Sent \d/)).toBeVisible()
   })
 
   test('a sitting code on a scheduled sitting shows "Waiting for start" and links to the sitting', async ({
