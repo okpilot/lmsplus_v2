@@ -90,7 +90,7 @@ If any test fails, fix it immediately. Never leave broken tests — the whole po
 For EACH test the branch diff adds or changes (incl. packages/db integration tests; not apps/web/e2e/redteam/**), name the production mutation (SQL or TS) that must turn it red; apply it in the scratch copy, run the test, discard the copy. A test that stays green is a finding: `file:line`, the mutation, its class. Classes:
 (a) an assertion that passes on a wrong value: `>= 0`, alternatives, a length-only positive control;
 (b) equal fixture values that cannot tell the behaviours apart (average 80 → 80);
-(c) a fixture missing a path, e.g. the incorrect-answer path; (d) a date anchor that is not a fixed UTC instant.
+(c) a fixture missing a path, e.g. the incorrect-answer path; (d) a date anchor that is not a fixed UTC instant; (e) a coercion or fallback hiding a missing or wrong value: `?? null` or `?? hist[0]` over a wrong key or id, `Number(x)` turning null, `false` or `''` into 0, a key asserted present but not its value; (f) red or green through a different mechanism than the one named: RLS hiding a row the column privilege should refuse, another constraint or guard firing first, a race test that passes under either ordering.
 
 **Write any text ANCHOR after a format pass, never before.** An anchor — a `find` string in a
 `<guard>.mutations.json`, or any quoted fragment a later tool must re-locate — is matched
