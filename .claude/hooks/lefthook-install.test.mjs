@@ -100,7 +100,7 @@ test('prepare exits 0 outside a git repository', () => {
   }
 })
 
-test('prepare run from a linked worktree installs a shim in the SHARED hooks dir that runs in both', (t) => {
+test('prepare run from the primary installs a shim in the SHARED hooks dir that runs in both', (t) => {
   assert.equal(typeof PREPARE, 'string')
   const real = lefthookOrSkip(t)
   if (!real) return
@@ -122,7 +122,7 @@ test('prepare run from a linked worktree installs a shim in the SHARED hooks dir
       cwd: repo,
     })
     sh(`git worktree add -q -b wt "${wt}"`, { cwd: repo })
-    const inst = sh(PREPARE, { cwd: wt, env: { PATH: `${bin}:${BARE_PATH}` } })
+    const inst = sh(PREPARE, { cwd: repo, env: { PATH: `${bin}:${BARE_PATH}` } })
     assert.equal(inst.status, 0, inst.stderr)
     writeFileSync(path.join(wt, 'a.txt'), 'a')
     sh('git add a.txt', { cwd: wt })

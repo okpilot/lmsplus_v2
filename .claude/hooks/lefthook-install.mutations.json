@@ -16,7 +16,7 @@
   ],
   "notEncoded": [
     {
-      "claim": "prepare run from a linked worktree installs a shim in the SHARED hooks dir that runs in both",
+      "claim": "prepare run from the primary installs a shim in the SHARED hooks dir that runs in both",
       "why": "Its fixture writes its own lefthook.yml and exercises package.json `prepare`, not the assert_lefthook_installed key."
     }
   ]

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -42,6 +43,35 @@ test('prepare exits non-zero when lefthook install fails', () => {
     const r = sh(PREPARE, { cwd: repo, env: { PATH: `${bin}:${BARE_PATH}` } })
     assert.notEqual(r.status, 0)
     assert.match(r.stderr, /lefthook install failed/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// GROUP: lefthook-prepare-worktree-guard-removed
+test('prepare does not run lefthook install in a linked worktree', () => {
+  assert.equal(typeof PREPARE, 'string')
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'prepare-wtguard-')))
+  const bin = path.join(dir, 'bin')
+  const repo = path.join(dir, 'repo')
+  const wt = path.join(dir, 'wt')
+  const mark = path.join(dir, 'mark')
+  try {
+    mkdirSync(bin)
+    mkdirSync(repo)
+    writeFileSync(path.join(bin, 'lefthook'), '#!/bin/sh\necho called >> "$MARK"\n')
+    chmodSync(path.join(bin, 'lefthook'), 0o755)
+    sh('git init -q', { cwd: repo })
+    sh('git -c user.name=t -c user.email=t@t commit -q --allow-empty -m init', { cwd: repo })
+    sh(`git worktree add -q -b wt "${wt}"`, { cwd: repo })
+    const env = { PATH: `${bin}:${BARE_PATH}`, MARK: mark }
+    const primary = sh(PREPARE, { cwd: repo, env })
+    assert.equal(primary.status, 0, primary.stderr)
+    assert.match(readFileSync(mark, 'utf8'), /called/)
+    rmSync(mark)
+    const linked = sh(PREPARE, { cwd: wt, env })
+    assert.equal(linked.status, 0, linked.stderr)
+    assert.equal(existsSync(mark), false)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

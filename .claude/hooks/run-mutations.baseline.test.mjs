@@ -142,3 +142,13 @@ test('a green baseline still grades CAUGHT normally', () => {
   assert.match(r.stdout, /CAUGHT\s+breaks-target/)
   assert.ok(r.stdout.includes('0 could not be graded'), `stdout:\n${r.stdout}`)
 })
+
+test('a baseline run with no TAP plan names the baseline target', () => {
+  const dir = buildRepo({
+    suiteSource: `process.kill(process.ppid, 'SIGKILL')\nawait new Promise(() => {})\n`,
+    mutations: [mut('breaks-target', ['reads target'])],
+  })
+  const r = run('harness, baseline without TAP', dir)
+  assert.equal(r.status, 2, `stdout:\n${r.stdout}\nstderr:\n${r.stderr}`)
+  assert.match(`${r.stdout}${r.stderr}`, /baseline for target\.mjs/)
+})
