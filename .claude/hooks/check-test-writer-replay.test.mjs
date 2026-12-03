@@ -331,3 +331,77 @@ test('run from a real pre-push hook pushes and leaves no scratch worktree', () =
   )
   assert.equal(git(dir, ['worktree', 'list']).trim().split('\n').length, 1)
 })
+
+// W6 / I3: a record the checker cannot grade warns, is deleted and passes.
+// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-incomplete-record-replayed
+test('an unparseable capture file warns naming the file, is deleted and passes', () => {
+  const { dir, head } = fixture()
+  const file = captureFile(dir, head)
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, '{not json')
+  const r = runCheck(dir)
+  assert.equal(r.status, 0, outOf(r))
+  assert.match(r.stderr, /^WARNING: .*/m)
+  assert.ok(r.stderr.includes(file), `file not named: ${outOf(r)}`)
+  assert.equal(existsSync(file), false, 'an unparseable record is deleted')
+})
+
+for (const [name, body] of [
+  ['an empty record', {}],
+  ['a record with a message and no ref', { message: TRUE_CLAIM }],
+  ['a record with a ref and no message', { ref: 'a'.repeat(40) }],
+]) {
+  // GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-incomplete-record-replayed
+  test(`${name} warns naming the file, is deleted and passes`, () => {
+    const { dir, head } = fixture()
+    const file = writeCapture(dir, head, body)
+    const r = runCheck(dir)
+    assert.equal(r.status, 0, outOf(r))
+    assert.ok(r.stderr.includes(file), `file not named: ${outOf(r)}`)
+    assert.equal(existsSync(file), false)
+  })
+}
+
+// W7: a report with no json rows passes with a warning and the record is deleted.
+for (const [name, text] of [
+  ['prose only', 'Done. Nothing to report.'],
+  ['a MUTATIONS: none line', 'MUTATIONS: none in scope'],
+  ['an empty json array', '```json\n[]\n```'],
+]) {
+  // GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-warnings-not-forwarded, check-test-writer-replay-summary-dropped, check-test-writer-replay-keeps-capture
+  test(`a report with ${name} warns of no claims, prints the summary and deletes the record`, () => {
+    const { dir, ref, head } = fixture()
+    const file = writeCapture(dir, head, { ref, message: text })
+    const r = runCheck(dir)
+    assert.equal(r.status, 0, outOf(r))
+    assert.ok(
+      r.stderr.includes(
+        `WARNING: test-writer made no mutation claims for ${head} — nothing replayed`,
+      ),
+      outOf(r),
+    )
+    assert.match(r.stderr, new RegExp(`test-writer replay ${head}: 0 graded, 0 ungraded`), outOf(r))
+    assert.equal(existsSync(file), false)
+  })
+}
+
+// I1: replay warnings and the summary reach stderr on exit 0.
+// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-warnings-not-forwarded, check-test-writer-replay-summary-dropped, check-test-writer-replay-summary-counts-zeroed, check-test-writer-replay-keeps-capture
+test('an ungraded integration-test row passes with the replay warning and summary on stderr', () => {
+  const { dir, ref, head } = fixture()
+  const msg = `Done.\n\n\`\`\`json\n${JSON.stringify([
+    {
+      test: 'src/db.integration.test.ts',
+      target: 'src/add.mjs',
+      find: 'a + b',
+      replace: 'a - b',
+      claim: 'red',
+    },
+  ])}\n\`\`\`\n`
+  const file = writeCapture(dir, head, { ref, message: msg })
+  const r = runCheck(dir)
+  assert.equal(r.status, 0, outOf(r))
+  assert.match(r.stderr, /^WARNING: .*not replayable/m, outOf(r))
+  assert.match(r.stderr, new RegExp(`test-writer replay ${head}: 0 graded, 1 ungraded`), outOf(r))
+  assert.equal(existsSync(file), false)
+})

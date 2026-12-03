@@ -141,11 +141,55 @@ test('a replay script under a path with a space still runs', () => {
   assert.equal(lines(r.out, 'MISMATCH').length, 1, r.out)
 })
 
-test('a suite red at baseline is a FAULT for its rows', () => {
+test('a suite red at baseline leaves its rows ungraded with a warning and exit 0', () => {
   const repo = makeRepo({ 'src/add.mjs': 'export function add(a, b) {\n  return a * b + 1\n}\n' })
   const r = run(repo, [row({ find: 'a * b + 1', replace: 'a + b' })])
-  assert.equal(r.status, 2, r.out)
-  assert.match(lines(r.out, 'FAULT')[0] ?? '', /baseline/i, r.out)
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.match(
+    r.out,
+    /^WARNING: src\/add\.test\.mjs baseline (red|broken) \u2014 rows ungraded/m,
+    r.out,
+  )
+})
+
+test('the baseline-red warning is printed once for a test file with two rows', () => {
+  const repo = makeRepo({ 'src/add.mjs': 'export function add(a, b) {\n  return a * b + 1\n}\n' })
+  const r = run(repo, [
+    row({ find: 'a * b + 1', replace: 'a + b' }),
+    row({ find: 'a * b + 1', replace: 'a - b' }),
+  ])
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'WARNING: src/add.test.mjs baseline').length, 1, r.out)
+})
+
+test('no graded row prints WARNING: no row graded', () => {
+  const repo = makeRepo({ 'src/add.mjs': 'export function add(a, b) {\n  return a * b + 1\n}\n' })
+  const r = run(repo, [row({ find: 'a * b + 1', replace: 'a + b' })])
+  assert.equal(r.status, 0, r.out)
+  assert.match(r.out, /^WARNING: no row graded/m, r.out)
+})
+
+test('a false claim on a green file still exits 1 beside a baseline-red file', () => {
+  const repo = makeRepo({
+    'src/bad.mjs': 'export function bad(a, b) {\n  return a * b + 1\n}\n',
+    'src/bad.test.mjs':
+      "import assert from 'node:assert/strict'\nimport { test } from 'node:test'\nimport { bad } from './bad.mjs'\ntest('bad', () => assert.equal(bad(2, 3), 5))\n",
+  })
+  const r = run(repo, [
+    row({ test: 'src/bad.test.mjs', target: 'src/bad.mjs', find: 'a * b + 1', replace: 'a - b' }),
+    row({ replace: 'b + a' }),
+  ])
+  assert.equal(r.status, 1, r.out)
+  assert.equal(lines(r.out, 'MISMATCH').length, 1, r.out)
+  assert.doesNotMatch(r.out, /no row graded/, r.out)
+})
+
+test('the SUMMARY line carries graded and ungraded counts', () => {
+  const repo = makeRepo({ 'src/db.integration.test.ts': '// integration\n' })
+  const r = run(repo, [row(), row({ test: 'src/db.integration.test.ts' })])
+  assert.equal(r.status, 0, r.out)
+  assert.match(r.out, /^SUMMARY .*graded=1 ungraded=1/m, r.out)
 })
 
 test('the baseline runs once for a test file shared by two rows', () => {
@@ -163,14 +207,26 @@ test('the baseline runs once for a test file shared by two rows', () => {
   )
 })
 
-test('an integration test row is a FAULT (not replayable)', () => {
-  const repo = makeRepo({ 'src/db.integration.test.ts': '// integration\n' })
-  const r = run(repo, [row({ test: 'src/db.integration.test.ts' })])
-  assert.equal(r.status, 2, r.out)
-  assert.match(lines(r.out, 'FAULT')[0] ?? '', /not replayable/i, r.out)
+test('an integration test row and a .test.sh row are ungraded with a warning and exit 0', () => {
+  const repo = makeRepo({
+    'src/db.integration.test.ts': '// integration\n',
+    'src/run.test.sh': '#!/bin/sh\nexit 0\n',
+  })
+  const r = run(repo, [
+    row({ test: 'src/db.integration.test.ts' }),
+    row({ test: 'src/run.test.sh' }),
+  ])
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.equal(lines(r.out, 'WARNING:').filter((l) => /not replayable/.test(l)).length, 2, r.out)
+  assert.match(
+    r.out,
+    /^WARNING: src\/db\.integration\.test\.ts not replayable \(.+\) \u2014 row ungraded/m,
+    r.out,
+  )
 })
 
-test('a target and test in different workspace packages is a FAULT', () => {
+test('a target and test in different workspace packages is ungraded with a warning and exit 0', () => {
   const repo = makeRepo({
     'packages/a/package.json': '{"name":"@t/a"}\n',
     'packages/b/package.json': '{"name":"@t/b"}\n',
@@ -178,8 +234,9 @@ test('a target and test in different workspace packages is a FAULT', () => {
     'packages/b/add.mjs': ADD,
   })
   const r = run(repo, [row({ test: 'packages/a/x.test.mjs', target: 'packages/b/add.mjs' })])
-  assert.equal(r.status, 2, r.out)
-  assert.equal(lines(r.out, 'FAULT').length, 1, r.out)
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.ok(lines(r.out, 'WARNING:').length >= 1, r.out)
 })
 
 for (const [name, raw, message] of [
@@ -212,7 +269,7 @@ test('an untracked test file in the main checkout is replayed', () => {
   assert.equal(lines(r.out, 'OK').length, 1, r.out)
 })
 
-test('a timed-out run is a FAULT, never a MISMATCH', () => {
+test('a timed-out run is ungraded with a warning, never a MISMATCH or FAULT', () => {
   const repo = makeRepo({
     'src/slow.mjs': "export const mode = 'fast'\n",
     'src/slow.test.mjs':
@@ -225,9 +282,10 @@ test('a timed-out run is a FAULT, never a MISMATCH', () => {
       env: { REPLAY_TIMEOUT_MS: '2000' },
     },
   )
-  assert.equal(r.status, 2, r.out)
+  assert.equal(r.status, 0, r.out)
   assert.equal(lines(r.out, 'MISMATCH').length, 0, r.out)
-  assert.equal(lines(r.out, 'FAULT').length, 1, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.ok(lines(r.out, 'WARNING:').length >= 1, r.out)
 })
 
 test('mixed MISMATCH and FAULT rows exit 2', () => {
@@ -298,11 +356,28 @@ test('--from-capture replays against the snapshot ref, not the working tree', ()
   assert.equal(lines(r.out, 'OK').length, 1, r.out)
 })
 
-test('--from-capture with an error is a FAULT naming the capture', () => {
+test('--from-capture with an error warns naming the capture and exits 0', () => {
   const repo = makeRepo()
   const r = runCapture(repo, { error: 'no report found' })
-  assert.equal(r.status, 2, r.out)
-  assert.match(lines(r.out, 'FAULT')[0] ?? '', /capture failed/, r.out)
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.match(lines(r.out, 'WARNING:')[0] ?? '', /capture failed/, r.out)
+})
+
+test('--from-capture with no message or ref warns and exits 0', () => {
+  const repo = makeRepo()
+  const r = runCapture(repo, {})
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.ok(lines(r.out, 'WARNING:').length >= 1, r.out)
+})
+
+test('a snapshot ref that no longer resolves warns and exits 0', () => {
+  const repo = makeRepo()
+  const r = runCapture(repo, { ref: 'f'.repeat(40), message: `x\n${fence([row()])}\n` })
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.ok(lines(r.out, 'WARNING:').length >= 1, r.out)
 })
 
 test('--from-capture: a test with a non-ASCII name is replayed', () => {
@@ -325,12 +400,13 @@ test('--from-capture: a test in a spaced nested directory is replayed', () => {
   assert.equal(lines(r.out, 'OK').length, 1, r.out)
 })
 
-test('a mutation that breaks the module load is a FAULT, never red', () => {
+test('a mutation that breaks the module load is ungraded with a warning, never red', () => {
   const repo = makeRepo()
   const r = run(repo, [row({ replace: ')))' })])
-  assert.equal(r.status, 2, r.out)
+  assert.equal(r.status, 0, r.out)
   assert.equal(lines(r.out, 'OK').length, 0, r.out)
-  assert.match(lines(r.out, 'FAULT')[0] ?? '', /broke the module/, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.match(lines(r.out, 'WARNING:').join('\n'), /broke the module/, r.out)
 })
 
 for (const [name, over] of [
@@ -369,11 +445,12 @@ test('with two fenced json blocks the last one is used', () => {
   assert.equal(lines(r.out, 'OK').length, 1, r.out)
 })
 
-test('an exhausted budget is a FAULT, exits 2 and leaves no worktree', () => {
+test('an exhausted budget warns, exits 0 and leaves no worktree', () => {
   const repo = makeRepo()
   const r = run(repo, [row(), row({ replace: 'a * b' })], { env: { REPLAY_BUDGET_MS: '1' } })
-  assert.equal(r.status, 2, r.out)
-  assert.match(lines(r.out, 'FAULT').join('\n'), /replay budget exceeded after \d+ rows/, r.out)
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.match(r.out, /^WARNING: replay budget \(.+ s\) exhausted \u2014 \d+ rows ungraded/m, r.out)
   assert.equal(git(repo.root, 'worktree', 'list').trim().split('\n').length, 1)
   assert.deepEqual(readdirSync(repo.scratch), [], 'scratch dir left entries behind')
 })
@@ -406,12 +483,17 @@ for (const [name, body] of [
   ['a MUTATIONS: none line', 'MUTATIONS: none in scope'],
   ['an empty json array', fence([])],
 ]) {
-  test(`a report with ${name} exits 0 with no FAULT`, () => {
+  test(`a report with ${name} exits 0 with no FAULT and warns of no claims`, () => {
     const repo = makeRepo()
     write(repo.root, 'src/new.test.mjs', NEW_TEST)
     const r = run(repo, null, { raw: body })
     assert.equal(r.status, 0, r.out)
     assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+    assert.match(
+      r.out,
+      /^WARNING: test-writer made no mutation claims for .* \u2014 nothing replayed/m,
+      r.out,
+    )
   })
 }
 
@@ -457,22 +539,25 @@ for (const [name, over] of [
 }
 
 // Cap: at most 15 rows.
-test('more than 15 json rows is a FAULT naming the cap, with no row run', () => {
+test('rows past 15 are ungraded with a warning and the first 15 are graded', () => {
   const repo = makeRepo()
   const r = run(
     repo,
-    Array.from({ length: 16 }, () => row()),
+    Array.from({ length: 17 }, () => row()),
   )
-  assert.equal(r.status, 2, r.out)
-  assert.match(lines(r.out, 'FAULT').join('\n'), /at most 15 rows/, r.out)
-  assert.equal(lines(r.out, 'OK').length, 0, r.out)
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 15, r.out)
+  assert.match(r.out, /^WARNING: 2 rows over the cap of 15 ungraded/m, r.out)
 })
 
-test('an exhausted budget FAULT names the budget', () => {
+test('an exhausted budget with a graded MISMATCH still exits 1', () => {
   const repo = makeRepo()
-  const r = run(repo, [row(), row({ replace: 'a * b' })], { env: { REPLAY_BUDGET_MS: '1' } })
-  assert.equal(r.status, 2, r.out)
-  assert.match(lines(r.out, 'FAULT').join('\n'), /budget/i, r.out)
+  const r = run(repo, [row({ replace: 'b + a' }), row({ replace: 'a * b' })], {
+    env: { REPLAY_BUDGET_MS: '4000' },
+  })
+  assert.equal(r.status, 1, r.out)
+  assert.equal(lines(r.out, 'MISMATCH').length, 1, r.out)
 })
 
 // G5: a timed-out runner's whole process group dies.
@@ -519,7 +604,7 @@ test('a timed-out run kills the grandchild its runner left sleeping, and leaves 
       ],
       { env: { REPLAY_TIMEOUT_MS: '3000' } },
     )
-    assert.equal(r.status, 2, r.out)
+    assert.equal(r.status, 0, r.out)
     assert.ok(existsSync(pidFile), `grandchild never started:\n${r.out}`)
     pid = Number(readFileSync(pidFile, 'utf8'))
     for (let i = 0; i < 30 && alive(pid); i++) await new Promise((res) => setTimeout(res, 100))
@@ -528,4 +613,21 @@ test('a timed-out run kills the grandchild its runner left sleeping, and leaves 
   } finally {
     if (pid && alive(pid)) process.kill(pid, 'SIGKILL')
   }
+})
+
+// W5: vitestVerdict maps a vitest run to green, red or broken. Signature assumed (status, outFile).
+test('vitestVerdict maps status and the json report to green, red or broken', async () => {
+  const { vitestVerdict } = await import(`${SCRIPT}?verdict`)
+  const dir = mkdtempSync(path.join(tmpdir(), 'replay-verdict-'))
+  made.push(dir)
+  const out = (name, obj) => {
+    const f = path.join(dir, name)
+    writeFileSync(f, typeof obj === 'string' ? obj : JSON.stringify(obj))
+    return f
+  }
+  assert.equal(vitestVerdict(0, out('g.json', { numFailedTests: 0 })), 'green')
+  assert.equal(vitestVerdict(1, out('r.json', { numFailedTests: 2 })), 'red')
+  assert.equal(vitestVerdict(1, out('b.json', { numFailedTests: 0 })), 'broken')
+  assert.equal(vitestVerdict(1, path.join(dir, 'missing.json')), 'broken')
+  assert.equal(vitestVerdict(1, out('bad.json', 'not json')), 'broken')
 })
