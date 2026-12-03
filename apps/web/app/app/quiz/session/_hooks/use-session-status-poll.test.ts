@@ -257,12 +257,95 @@ describe('useSessionStatusPoll', () => {
   })
 
   // AC 12, 27
-  it('reloads once on 404 without writing the reload key', async () => {
+  it('reloads once on 404 and writes the reload key', async () => {
     mockFetch.mockResolvedValue(respond(404, { error: 'not_found' }))
     mountPoll()
     await tick()
     expect(reload).toHaveBeenCalledTimes(1)
-    expect(sessionStorage.getItem(KEY)).toBeNull()
+    expect(sessionStorage.getItem(KEY)).not.toBeNull()
+  })
+
+  // AC 27
+  it('does not reload on a 404 while the reload key is set', async () => {
+    sessionStorage.setItem(KEY, '1')
+    mockFetch.mockResolvedValue(respond(404, { error: 'not_found' }))
+    mountPoll()
+    await tick()
+    await tick()
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  // F1
+  describe('immediate ticks', () => {
+    const NOW = new Date('2026-10-01T10:00:00.000Z').getTime()
+    const startedAt = (agoMs: number) => new Date(NOW - agoMs).toISOString()
+
+    beforeEach(() => vi.setSystemTime(NOW))
+
+    it('fetches once at the deadline, not 1 ms before it', async () => {
+      mountPoll({ startedAt: startedAt(0), timeLimitSeconds: 4 })
+      await tick(3_999)
+      expect(mockFetch).not.toHaveBeenCalled()
+      await tick(1)
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('re-arms the deadline fetch when the polled extraSeconds rises', async () => {
+      mockFetch.mockResolvedValueOnce(OK(0)).mockResolvedValue(OK(5))
+      mountPoll({ startedAt: startedAt(0), timeLimitSeconds: 12 })
+      await tick(MS)
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      await tick(1_999)
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      await tick(1)
+      expect(mockFetch).toHaveBeenCalledTimes(2)
+      await tick(4_999)
+      expect(mockFetch).toHaveBeenCalledTimes(2)
+      await tick(1)
+      expect(mockFetch).toHaveBeenCalledTimes(3)
+    })
+
+    it('sets no deadline fetch when timeLimitSeconds is null', async () => {
+      mountPoll({ startedAt: startedAt(0), timeLimitSeconds: null })
+      await tick(MS - 1)
+      expect(mockFetch).not.toHaveBeenCalled()
+    })
+
+    it('respects the in-flight guard at the deadline', async () => {
+      mockFetch.mockReturnValue(new Promise(() => {}))
+      mountPoll({ startedAt: startedAt(0), timeLimitSeconds: 4 })
+      await tick(4_000)
+      await tick(MS)
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('fetches once when the tab becomes visible', async () => {
+      mountPoll()
+      setHidden(false)
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not fetch on visibilitychange while the tab is hidden', async () => {
+      mountPoll()
+      setHidden(true)
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      expect(mockFetch).not.toHaveBeenCalled()
+    })
+
+    it('does not start a second request on visibilitychange while one is in flight', async () => {
+      mockFetch.mockReturnValue(new Promise(() => {}))
+      mountPoll()
+      await tick()
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+    })
   })
 
   // AC 12

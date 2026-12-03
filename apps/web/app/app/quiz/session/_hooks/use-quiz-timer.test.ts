@@ -10,9 +10,9 @@ beforeEach(() => {
 
 type Props = { limit: number; submitting: boolean }
 
-function setup(initial: Props = { limit: 600, submitting: false }) {
+function setup(initial: Props = { limit: 600, submitting: false }, startedAt?: string) {
   const setShow = vi.fn()
-  const hook = renderHook((p: Props) => useQuizTimer(undefined, setShow, p.limit, p.submitting), {
+  const hook = renderHook((p: Props) => useQuizTimer(startedAt, setShow, p.limit, p.submitting), {
     initialProps: initial,
   })
   return { setShow, ...hook }
@@ -44,6 +44,19 @@ describe('useQuizTimer', () => {
     expect(setShow).toHaveBeenCalledTimes(1)
     expect(setShow).toHaveBeenCalledWith(true)
     expect(result.current.timeExpired).toBe(true)
+  })
+
+  // F2
+  it('keeps timeExpired and the dialog when the raised limit is still in the past', () => {
+    const startedAt = new Date(Date.now() - 2000 * 1000).toISOString()
+    const { setShow, result, rerender } = setup({ limit: 600, submitting: false }, startedAt)
+    act(() => result.current.handleTimeExpired())
+    setShow.mockClear()
+    rerender({ limit: 900, submitting: false })
+    expect(result.current.timeExpired).toBe(true)
+    expect(setShow).not.toHaveBeenCalled()
+    act(() => result.current.handleTimeExpired())
+    expect(setShow).not.toHaveBeenCalled()
   })
 
   // AC 22

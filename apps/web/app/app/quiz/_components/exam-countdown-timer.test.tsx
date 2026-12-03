@@ -292,6 +292,21 @@ describe('ExamCountdownTimer — extension notice', () => {
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument()
   })
 
+  it.each([
+    [20, /\+1 min added by your invigilator/],
+    [600, /\+10 min added by your invigilator/],
+  ])('rounds the notice up to whole minutes (%s s)', (extra, re) => {
+    render(
+      <ExamCountdownTimer
+        timeLimitSeconds={600}
+        extraSeconds={extra}
+        startedAt={Date.now()}
+        onExpired={vi.fn()}
+      />,
+    )
+    expect(screen.getByText(re)).toBeInTheDocument()
+  })
+
   it('rounds the notice to whole minutes', () => {
     render(
       <ExamCountdownTimer

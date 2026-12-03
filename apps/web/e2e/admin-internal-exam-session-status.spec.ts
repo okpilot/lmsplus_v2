@@ -105,6 +105,10 @@ test.describe('internal exam — session status poll', () => {
       expect(await page.evaluate(() => (window as unknown as { __marker?: string }).__marker)).toBe(
         'alive',
       )
+      await page.reload()
+      await expect(page.getByText('+5 min added by your invigilator')).toBeVisible()
+      const clock = page.locator('span.tabular-nums').filter({ hasText: CLOCK }).first()
+      await expect(clock).not.toHaveText('00:00')
     } finally {
       await context.close()
     }

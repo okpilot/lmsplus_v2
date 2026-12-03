@@ -210,6 +210,8 @@ describe('ServerSessionLoader', () => {
       sessionId: 's1',
       enabled: true,
       initialExtraSeconds: 300,
+      startedAt: ENTRY.startedAt,
+      timeLimitSeconds: 600,
     })
   })
 
