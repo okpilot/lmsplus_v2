@@ -62,7 +62,7 @@ test.describe('Invigilator attempt report (#1924)', () => {
     await page.context().close()
   })
 
-  test('an invigilator opens a voided attempt report with Voided, no score and the question breakdown', async ({
+  test('an invigilator opens a voided attempt report with Voided, no score and the no-answers line', async ({
     browser,
   }) => {
     const { userId } = await ensureInstructorTestUser()
@@ -82,7 +82,8 @@ test.describe('Invigilator attempt report (#1924)', () => {
     await page.goto(`/app/invigilation/${sittingId}/report?session=${sessionId}`)
     await expect(page.getByText('Voided').first()).toBeVisible()
     await expect(page.getByText(/\d+%/)).toHaveCount(0)
-    await expect(page.getByText('Question Breakdown')).toBeVisible()
+    await expect(page.getByText('Voided before hand-in. No answers were submitted.')).toBeVisible()
+    await expect(page.getByText('Question Breakdown')).toHaveCount(0)
     await page.context().close()
   })
 

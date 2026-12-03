@@ -1,5 +1,5 @@
 /**
- * E2E — a voided internal-exam attempt shows "Voided" and no score; the admin report keeps the question breakdown (#1781).
+ * E2E — a voided internal-exam attempt shows "Voided" and no score; the admin report shows the no-answers line instead of a breakdown (#1781).
  * Lifecycle: student starts a legacy-code attempt -> admin voids the code mid-attempt ->
  * student My Reports row, student report, admin Attempts row and admin report all show Voided; the student report has no breakdown.
  * Seed: apps/web/scripts/seed-e2e.ts. Auth: admin storage; the student gets its own context.
@@ -67,7 +67,8 @@ async function expectVoidedAdminReport(page: Page): Promise<void> {
   const main = page.getByRole('main')
   await expect(main.getByText('Voided', { exact: true })).toBeVisible()
   await expect(main.getByText(/\d+%/)).toHaveCount(0)
-  await expect(main.getByText('Question Breakdown')).toBeVisible()
+  await expect(main.getByText('Voided before hand-in. No answers were submitted.')).toBeVisible()
+  await expect(main.getByText('Question Breakdown')).toHaveCount(0)
 }
 
 async function expectVoidedReport(page: Page): Promise<void> {
@@ -117,7 +118,7 @@ test.describe('internal exam — voided attempt', () => {
     if (errors.length > 0) throw new Error(`afterEach: ${errors.join('; ')}`)
   })
 
-  test('a voided attempt reads Voided for the student and the admin, with no score; only the admin report keeps the breakdown', async ({
+  test('a voided attempt reads Voided for the student and the admin, with no score; the admin report shows the no-answers line', async ({
     page: adminPage,
     context: adminCtx,
   }) => {

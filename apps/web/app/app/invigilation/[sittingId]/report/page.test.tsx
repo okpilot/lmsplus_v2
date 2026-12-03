@@ -18,7 +18,10 @@ vi.mock('@/app/app/quiz/report/_components/result-summary', () => ({
   },
 }))
 vi.mock('@/app/app/quiz/report/_components/question-breakdown', () => ({
-  QuestionBreakdown: (p: unknown) => {
+  QuestionBreakdown: () => <div data-testid="question-breakdown-stub" />,
+}))
+vi.mock('@/app/app/quiz/report/_components/staff-report-breakdown', () => ({
+  StaffReportBreakdown: (p: unknown) => {
     mockBreakdownProps(p)
     return <div data-testid="question-breakdown" />
   },
@@ -72,7 +75,7 @@ describe('invigilation report page', () => {
     expect(screen.getByTestId('question-breakdown')).toBeInTheDocument()
   })
 
-  it('renders the question breakdown with the loaded questions for a voided attempt, summary stays voided', async () => {
+  it('renders the staff breakdown with the loaded questions for a voided attempt with one answer, summary stays voided', async () => {
     const questions = [{ questionId: 'q1' }]
     mockLoad.mockResolvedValue({
       summary: { mode: 'internal_exam', voided: true, studentName: 'Alice Candidate' },
@@ -84,9 +87,32 @@ describe('invigilation report page', () => {
     expect(mockSummaryProps.mock.calls[0]?.[0].summary.voided).toBe(true)
     expect(screen.getByTestId('question-breakdown')).toBeInTheDocument()
     expect(mockBreakdownProps.mock.calls[0]?.[0]).toMatchObject({
+      summary: { voided: true },
       questions,
       totalCount: 1,
       page: 1,
+    })
+  })
+
+  it('passes the voided summary and a zero total to the staff breakdown for a voided attempt with no answers', async () => {
+    mockLoad.mockResolvedValue({
+      summary: { mode: 'internal_exam', voided: true, studentName: 'Alice Candidate' },
+      questions: [],
+      totalCount: 0,
+      page: 1,
+    })
+    await renderPage()
+    expect(mockBreakdownProps.mock.calls[0]?.[0]).toMatchObject({
+      summary: { voided: true },
+      totalCount: 0,
+    })
+  })
+
+  it('passes a non-voided summary to the staff breakdown for a non-voided empty report', async () => {
+    await renderPage()
+    expect(mockBreakdownProps.mock.calls[0]?.[0]).toMatchObject({
+      summary: { voided: false },
+      totalCount: 0,
     })
   })
 })
