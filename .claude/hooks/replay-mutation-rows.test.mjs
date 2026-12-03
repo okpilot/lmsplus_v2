@@ -547,6 +547,19 @@ test('a stale replay-wt worktree is swept and a fresh sibling is not', () => {
   assert.ok(wts.includes('replay-wt-fresh'), wts)
 })
 
+test('a stale worktree whose holder is gone does not stop the sweep of the next stale entry', () => {
+  const repo = makeRepo()
+  const gone = staleWorktree(repo, 'replay-wt-gone', 3_600_000)
+  const stale = staleWorktree(repo, 'replay-wt-stale', 3_600_000)
+  rmSync(gone, { recursive: true, force: true })
+  const r = run(repo, [row()], { env: { REPLAY_BUDGET_MS: '5000' } })
+  assert.equal(r.status, 0, r.out)
+  assert.equal(existsSync(stale), false, 'stale holder after the missing one survived')
+  const wts = git(repo.root, 'worktree', 'list', '--porcelain')
+  assert.ok(!wts.includes('replay-wt-gone'), `prune did not run: ${wts}`)
+  assert.ok(!wts.includes('replay-wt-stale'), wts)
+})
+
 // D1: a report with no json rows has nothing to verify.
 for (const [name, body] of [
   ['prose only', 'Done. Nothing to report.'],

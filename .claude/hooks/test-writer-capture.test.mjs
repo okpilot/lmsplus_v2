@@ -10,6 +10,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -267,4 +268,43 @@ test('a capture taken in a linked worktree lands in the main checkout state root
   const file = captureFile(root, wtHead)
   assert.equal(existsSync(file), true, `missing ${file}`)
   assert.equal(JSON.parse(readFileSync(file, 'utf8')).head, wtHead)
+})
+
+/** Seeds a capture file for `name` with the given record, mtime one hour in the past. */
+function seedCapture(root, name, rec) {
+  const dir = path.join(root, '.claude', 'test-writer-reports')
+  mkdirSync(dir, { recursive: true })
+  const f = path.join(dir, `${name}.json`)
+  writeFileSync(f, JSON.stringify(rec))
+  const t = new Date(Date.now() - 3_600_000)
+  utimesSync(f, t, t)
+  return f
+}
+
+const OLD = 'a'.repeat(40)
+const OTHER = 'b'.repeat(40)
+const NULLB = 'c'.repeat(40)
+
+test('a new capture removes older same-branch captures and keeps other-branch and null-branch ones', () => {
+  const root = makeRepo()
+  git(root, 'checkout', '-q', '-b', 'feat/x')
+  const same = seedCapture(root, OLD, { head: OLD, branch: 'feat/x', message: 'old', ref: 'r' })
+  const other = seedCapture(root, OTHER, { head: OTHER, branch: 'feat/y', message: 'o', ref: 'r' })
+  const nul = seedCapture(root, NULLB, { head: NULLB, branch: null, message: 'n', ref: 'r' })
+  const r = runHook(root, { ...base(root), last_assistant_message: 'Done.\n' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(existsSync(captureFile(root, headOf(root))), true)
+  assert.equal(existsSync(same), false, 'older same-branch capture survived')
+  assert.equal(existsSync(other), true, "another branch's capture was removed")
+  assert.equal(existsSync(nul), true, 'null-branch capture was removed')
+})
+
+test('an error-record capture leaves the older same-branch capture in place', () => {
+  const root = makeRepo()
+  git(root, 'checkout', '-q', '-b', 'feat/x')
+  const same = seedCapture(root, OLD, { head: OLD, branch: 'feat/x', message: 'old', ref: 'r' })
+  const r = runHook(root, { ...base(root) })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(typeof readCapture(root).error, 'string')
+  assert.equal(existsSync(same), true, 'error record swept the older capture')
 })
