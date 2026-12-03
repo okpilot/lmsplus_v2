@@ -31,6 +31,10 @@ export function canLogIncident(status: SittingStatus | null): boolean {
   return WRITABLE.has(status)
 }
 
+export function canManageSitting(viewer: Pick<Viewer, 'role'> | null | undefined): boolean {
+  return viewer?.role === 'admin'
+}
+
 export function notesSuffix(n: number): string {
   return n > 0 ? ` · Notes (${n})` : ''
 }

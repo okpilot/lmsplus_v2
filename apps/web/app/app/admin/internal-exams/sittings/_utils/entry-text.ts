@@ -45,11 +45,12 @@ export function entryStatusText(
   return { label: ENTRY_STATUS_LABEL[e.status], tone: 'neutral' }
 }
 
-/** The code is shown only for these statuses, and only when the roster returned one. */
+/** Statuses whose row may show a code. */
 export function showsCodeStatus(status: EntryStatus): boolean {
   return SHOWS_CODE.has(status)
 }
 
+/** The code is shown only for these statuses, and only when the roster returned one. */
 export function showsCode(e: Pick<RosterEntry, 'status' | 'code'>): boolean {
   return e.code !== null && showsCodeStatus(e.status)
 }

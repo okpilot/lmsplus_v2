@@ -3,7 +3,7 @@ import { formatTitleDate } from '@/app/app/admin/internal-exams/sittings/_utils/
 import { SITTING_BASE } from '@/app/app/admin/internal-exams/sittings/types'
 import { PageHeader } from '@/components/ui/heading'
 import { hasSittingActions } from '../_utils/has-sitting-actions'
-import { canLogIncident } from '../_utils/notes'
+import { canLogIncident, canManageSitting } from '../_utils/notes'
 import type { SittingView } from '../[sittingId]/load-sitting-view'
 import { sittingDescription } from '../[sittingId]/sitting-header'
 import { LogIncidentButton } from './log-incident-button'
@@ -11,7 +11,7 @@ import { SittingActions } from './sitting-actions'
 
 function headerActions(view: SittingView) {
   const manage =
-    view.viewer?.role === 'admin' && view.sitting ? (
+    canManageSitting(view.viewer) && view.sitting ? (
       <Link
         href={`${SITTING_BASE}/${view.sitting.id}`}
         className="text-body underline underline-offset-4"
