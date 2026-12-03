@@ -28,6 +28,22 @@
       "replace": "> -1",
       "expectRed": ["a .tmp- file older than an hour is removed and a fresh one is kept"],
       "note": "A fresh temp file is removed too."
+    },
+    {
+      "id": "test-writer-capture-sweep-incomplete-record",
+      "find": "  if (typeof record.message === 'string' && typeof record.ref === 'string') {\n",
+      "replace": "  if (true) {\n",
+      "expectRed": ["an error-record capture leaves the older same-branch capture in place"],
+      "note": "An error record sweeps older captures too."
+    },
+    {
+      "id": "test-writer-capture-sweep-any-branch",
+      "find": "      if (rec?.branch !== branch) continue\n",
+      "replace": "",
+      "expectRed": [
+        "a new capture removes older same-branch captures and keeps other-branch and null-branch ones"
+      ],
+      "note": "Other branches' and null-branch captures are removed."
     }
   ]
 }

@@ -281,6 +281,15 @@
       "replace": "    console.log(\n      `WARNING: replay crashed",
       "expectRed": ["the replay crashed warning is written to stderr, not stdout"],
       "note": "The crash cause is lost to the checker."
+    },
+    {
+      "id": "replay-sweep-missing-holder-aborts",
+      "find": "      } catch {\n        // holder already gone: prune drops the entry\n      }\n",
+      "replace": "      } catch (err) {\n        throw err\n      }\n",
+      "expectRed": [
+        "a stale worktree whose holder is gone does not stop the sweep of the next stale entry"
+      ],
+      "note": "A missing holder aborts the sweep before the next entry."
     }
   ]
 }

@@ -243,10 +243,17 @@ function sweepStale(root) {
       if (!wt.startsWith(prefix) || !/^replay-wt-[^/]+\/wt$/.test(path.relative(tmpdir(), wt)))
         continue
       const holder = path.dirname(wt)
-      if (Date.now() - statSync(holder).mtimeMs > BUDGET_MS + 60_000) {
+      try {
+        if (Date.now() - statSync(holder).mtimeMs <= BUDGET_MS + 60_000) continue
         rmSync(holder, { recursive: true, force: true })
+      } catch {
+        // holder already gone: prune drops the entry
       }
     }
+  } catch {
+    /* best effort; a stale entry only costs disk */
+  }
+  try {
     git(['worktree', 'prune'], root)
   } catch {
     /* best effort; a stale entry only costs disk */

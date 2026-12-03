@@ -137,6 +137,27 @@ function sweepTmp(dir) {
   }
 }
 
+/** After a complete capture: remove older same-branch captures (not placeholders younger than 10 min). */
+function sweepSuperseded(dir, file, branch) {
+  if (typeof branch !== 'string') return
+  const mine = statSync(file).mtimeMs
+  for (const f of readdirSync(dir)) {
+    if (!f.endsWith('.json')) continue
+    const p = path.join(dir, f)
+    try {
+      if (p === file) continue
+      const mtime = statSync(p).mtimeMs
+      if (mtime >= mine) continue
+      const rec = JSON.parse(readFileSync(p, 'utf8'))
+      if (rec?.branch !== branch) continue
+      if (rec.error === PLACEHOLDER_ERROR && Date.now() - mtime < 600_000) continue
+      rmSync(p, { force: true })
+    } catch {
+      // unreadable or raced: leave it
+    }
+  }
+}
+
 function main() {
   let input = null
   let parseError = null
@@ -181,6 +202,13 @@ function main() {
     delete record.ref
   }
   writeAtomic(file, record)
+  if (typeof record.message === 'string' && typeof record.ref === 'string') {
+    try {
+      sweepSuperseded(path.dirname(file), file, branch)
+    } catch {
+      // the hook always exits 0
+    }
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

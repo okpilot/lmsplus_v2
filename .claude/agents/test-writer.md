@@ -117,7 +117,7 @@ as noise — the stat is the only thing that catches it.
 2. `git clone --no-hardlinks . /media/sasha/T7/claude-scratch/<id>`, then verify `git -C <dir> rev-parse HEAD` equals the recorded sha; if it differs, say so and skip mutation checks for this run.
 3. Copy every path from `git diff -z --name-only --no-renames HEAD` and `git ls-files -z --others --exclude-standard` into the clone (NUL-safe loop); a path absent in the source is `rm`'d in the clone.
 4. Symlink the root `node_modules`, `apps/web/node_modules` and `packages/*/node_modules` from the source.
-5. Mutate, run, then remove the dir in one Bash call: `cd /media/sasha/T7/claude-scratch && rm -rf <id>` with the literal id (no glob, no absolute path: guard-bash.js refuses it).
+5. Mutate, run, then remove the dir in one Bash call: `cd /media/sasha/T7/claude-scratch && rm -rf <id>` with the literal id (literal id: no glob, no absolute path).
 BEFORE mutating, record BOTH `git rev-parse HEAD` AND `git stash list --format='%H'` — two of the
 checks below are COMPARISONS, and a comparison with no captured baseline is satisfied by any later
 value. Record the stash IDENTITIES, not a count: a drop-and-push pair leaves the count unchanged.
@@ -128,7 +128,7 @@ BEFORE reporting, verify ALL of:
 - `git rev-parse HEAD` equals the recorded value (a COMMITTED mutation leaves the tree clean)
 - `git stash list --format='%H'` is byte-identical to the recorded output (`git stash -u` clears
   tree, index and untracked files without moving HEAD)
-- the scratch clone is removed and `git worktree list` has no entry under your own scratch path (other agents' worktrees come and go)
+- the scratch clone is removed and `git worktree list` has no entry under your own scratch path
 
 No after-the-fact state check is sufficient alone, and the bypasses are an OPEN set. The three below
 are ILLUSTRATIONS, not a census — do not read them as complete, and do not "fix" this paragraph by
