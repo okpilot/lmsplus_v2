@@ -1,11 +1,17 @@
 import { useRouter } from 'next/navigation'
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { reportUrl } from '@/lib/constants/report-paths'
 import { effectiveLimitSeconds } from '@/lib/session-deadline'
 import { parseStartedAt } from '../_utils/parse-started-at'
 import { clearActiveSessionIfCurrent } from '../_utils/quiz-session-storage'
-import { isRunnerExiting, markRunnerExiting } from '../_utils/runner-exit'
+import {
+  isCurrentRunner,
+  isRunnerExiting,
+  markRunnerExiting,
+  runnerToken,
+} from '../_utils/runner-exit'
 import { sessionStatusSchema } from '../_utils/session-status-schema'
+import { armHardNavFallback } from './quiz-submit-handlers'
 
 const SESSION_STATUS_POLL_MS = 10_000
 const SESSION_STATUS_TIMEOUT_MS = 8_000
@@ -19,6 +25,8 @@ type PollResult =
 
 type PollState = {
   inFlight: boolean
+  pendingTick: boolean
+  disposed: boolean
   done: boolean
   reloaded: boolean
   unauthorized: number
@@ -115,24 +123,30 @@ function applyResult(ctx: ApplyCtx, state: PollState, result: PollResult): void 
   ctx.replace(reportUrl('internal_exam', ctx.sessionId))
 }
 
-async function runTick(
-  state: PollState,
-  sessionId: string,
-  onResult: (result: PollResult) => void,
-): Promise<void> {
-  if (document.hidden || state.inFlight || state.done || isRunnerExiting()) return
+type TickRequest = Readonly<{ sessionId: string; onResult: (result: PollResult) => void }>
+
+async function runTick(state: PollState, req: TickRequest, isDeadline: boolean): Promise<void> {
+  if (state.disposed || document.hidden || state.done || isRunnerExiting()) return
+  if (state.inFlight) {
+    if (isDeadline) state.pendingTick = true
+    return
+  }
   state.inFlight = true
   const { controller, timeout } = startRequest(state)
   try {
-    const url = `/api/internal-exam/session-status?sessionId=${sessionId}`
+    const url = `/api/internal-exam/session-status?sessionId=${req.sessionId}`
     const result = await fetchStatus(url, controller.signal)
     if (controller.signal.aborted || isRunnerExiting()) return
-    onResult(result)
+    req.onResult(result)
   } catch {
     if (!controller.signal.aborted) state.unauthorized = 0
   } finally {
     clearTimeout(timeout)
     if (state.controller === controller) state.inFlight = false
+    if (state.pendingTick && !state.disposed) {
+      state.pendingTick = false
+      void runTick(state, req, false)
+    }
   }
 }
 
@@ -140,14 +154,19 @@ async function runTick(
  * Polls every 10 s, once at the deadline (null: none) and when the tab returns. The 8 s request
  * timeout fits inside the 10 s auto-submit; the server adds 30 s grace.
  */
-function startPolling(state: PollState, tick: () => void, deadlineDelayMs: number | null) {
-  const interval = setInterval(tick, SESSION_STATUS_POLL_MS)
-  const deadline = deadlineDelayMs === null ? null : setTimeout(tick, deadlineDelayMs)
+function startPolling(
+  state: PollState,
+  tick: (isDeadline: boolean) => void,
+  deadlineDelayMs: number | null,
+) {
+  const interval = setInterval(() => tick(false), SESSION_STATUS_POLL_MS)
+  const deadline = deadlineDelayMs === null ? null : setTimeout(() => tick(true), deadlineDelayMs)
   const onVisible = () => {
-    if (!document.hidden) tick()
+    if (!document.hidden) tick(false)
   }
   document.addEventListener('visibilitychange', onVisible)
   return () => {
+    state.disposed = true
     clearInterval(interval)
     if (deadline !== null) clearTimeout(deadline)
     document.removeEventListener('visibilitychange', onVisible)
@@ -181,26 +200,41 @@ export function useSessionStatusPoll(opts: PollOptions): { extraSeconds: number 
   const [polled, setPolled] = useState(0)
   const extraSeconds = Math.max(polled, initialExtraSeconds)
   const deadlineMs = deadlineMsOf(startedAt, timeLimitSeconds, extraSeconds)
-  const tick = useEffectEvent((state: PollState) =>
-    runTick(state, sessionId, (r) =>
-      applyResult(
-        { userId, sessionId, replace: (url) => router.replace(url), setPolled },
-        state,
-        r,
-      ),
+  const fallbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const replace = (url: string) => {
+    const token = runnerToken()
+    router.replace(url)
+    armHardNavFallback(fallbackTimer, url, () => isCurrentRunner(token))
+  }
+  const tick = useEffectEvent((state: PollState, isDeadline: boolean) =>
+    runTick(
+      state,
+      {
+        sessionId,
+        onResult: (r) => applyResult({ userId, sessionId, replace, setPolled }, state, r),
+      },
+      isDeadline,
     ),
+  )
+  useEffect(
+    () => () => {
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+    },
+    [],
   )
   useEffect(() => {
     if (!enabled) return
     const state: PollState = {
       inFlight: false,
+      pendingTick: false,
+      disposed: false,
       done: false,
       reloaded: false,
       unauthorized: 0,
       controller: null,
     }
     const delay = deadlineMs === null ? null : Math.max(0, deadlineMs - Date.now())
-    return startPolling(state, () => void tick(state), delay)
+    return startPolling(state, (isDeadline) => void tick(state, isDeadline), delay)
   }, [enabled, deadlineMs])
   return { extraSeconds }
 }

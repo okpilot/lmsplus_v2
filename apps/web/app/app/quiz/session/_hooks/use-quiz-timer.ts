@@ -9,7 +9,7 @@ import { parseStartedAt } from '../_utils/parse-started-at'
  * opens the finish dialog once per effective limit. Extracted from QuizSession to keep that
  * component within its size budget.
  */
-// biome-ignore lint/complexity/useMaxParams: positional signature fixed by the plan (s3-18 § 12); split when next edited (#1606)
+// biome-ignore lint/complexity/useMaxParams: four domain roles (session start, dialog setter, effective limit, submitting state); options-object split deferred (#1606)
 export function useQuizTimer(
   startedAt: string | undefined,
   setShowFinishDialog: Dispatch<SetStateAction<boolean>>,

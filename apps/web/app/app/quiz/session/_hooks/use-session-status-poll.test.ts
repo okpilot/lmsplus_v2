@@ -66,7 +66,7 @@ beforeEach(() => {
   setHidden(false)
   Object.defineProperty(window, 'location', {
     configurable: true,
-    value: { ...window.location, reload },
+    value: { ...window.location, reload, assign: vi.fn() },
   })
 })
 
