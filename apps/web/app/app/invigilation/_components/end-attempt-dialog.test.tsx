@@ -144,8 +144,7 @@ describe('End exam dialog (AC 5)', () => {
     const d = await openDialog(userEvent.setup())
     expect(d).toHaveTextContent('Run Candidate, MET.')
     expect(d).not.toHaveTextContent('counts as an attempt')
-    expect(d).not.toHaveTextContent('new code for a later sitting')
-    expect(d).not.toHaveTextContent('The attempt is voided: no score is recorded')
+    expect(d).not.toHaveTextContent(TECHNICAL)
   })
 
   it('shows each radio its own sentence; misconduct counts as an attempt', async () => {
@@ -156,10 +155,9 @@ describe('End exam dialog (AC 5)', () => {
     expect(d).toHaveTextContent(
       'Ends the attempt as void for misconduct. No score; it counts as an attempt.',
     )
-    expect(d).not.toHaveTextContent('new code')
+    expect(d).not.toHaveTextContent(TECHNICAL)
     await pick(user, d, 'Technical or medical')
     expect(d).toHaveTextContent(TECHNICAL)
-    expect(d).not.toHaveTextContent('new code')
     expect(d).not.toHaveTextContent('counts as an attempt')
   })
 
