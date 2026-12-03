@@ -389,6 +389,9 @@ describe('RLS: student-owned reads require an active user', () => {
 
     it('active instructor reads no org student sessions or responses directly', async () => {
       await setDeactivated(instructorId, false)
+      const self = await instructor.from('users').select('id').eq('id', instructorId)
+      expect(self.error).toBeNull()
+      expect(self.data).toEqual([{ id: instructorId }])
       const sessions = await instructor.from('quiz_sessions').select('id').eq('id', sessionId)
       expect(sessions.error).toBeNull()
       expect(sessions.data).toEqual([])
