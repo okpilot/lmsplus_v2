@@ -28,6 +28,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPLAY = path.join(HERE, 'replay-mutation-rows.mjs')
 const TIMEOUT_MS = Number(ENV.CHECK_REPLAY_TIMEOUT_MS) || 540_000
 const MAX_OUTPUT = 8000
+const SUMMARY_LINE = /^SUMMARY ok=\d+ mismatch=(\d+) fault=(\d+)/gm
 
 /** Exit status of `git <args>` (0 on success, the code otherwise); throws on a spawn error. */
 function gitStatus(args) {
@@ -195,7 +196,7 @@ function checkCapture(capture, head) {
     rmSync(capture, { force: true })
     return
   }
-  const summary = /^SUMMARY ok=\d+ mismatch=(\d+) fault=(\d+)/m.exec(r.stdout ?? '')
+  const summary = [...(r.stdout ?? '').matchAll(SUMMARY_LINE)].at(-1)
   const failed =
     summary &&
     ((r.status === 1 && Number(summary[1]) > 0) || (r.status === 2 && Number(summary[2]) > 0))

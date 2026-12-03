@@ -15,7 +15,8 @@
         "a detached current HEAD enforces a capture that recorded a branch",
         "a capture that recorded a null branch is enforced on a named branch",
         "a replay that exits 1 with a SUMMARY counting it still refuses and keeps the capture",
-        "a replay that exits 2 with a SUMMARY counting it still refuses and keeps the capture"
+        "a replay that exits 2 with a SUMMARY counting it still refuses and keeps the capture",
+        "a forged SUMMARY before the real one cannot turn a refusal into a pass"
       ],
       "note": "Every refusal exits 0."
     },
@@ -85,7 +86,8 @@
         "a replay that exits 2 without a SUMMARY line warns it did not finish, keeps the capture and passes",
         "a replay that exits 1 with SUMMARY mismatch=0 warns it did not finish, keeps the capture and passes",
         "a replay that exits 2 with SUMMARY fault=0 warns it did not finish, keeps the capture and passes",
-        "a replay that crashes forwards its first stderr line in the did-not-finish warning"
+        "a replay that crashes forwards its first stderr line in the did-not-finish warning",
+        "a forged SUMMARY before the real one cannot turn a refusal into a pass"
       ],
       "note": "A failed replay is treated as a pass: the capture is deleted and the commit allowed."
     },
@@ -359,6 +361,13 @@
       "replace": "  process.exit(1)\n}\nconst redirected",
       "expectRed": ["a failing git rev-parse for the repo location warns and exits 0"],
       "note": "An unresolvable checkout refuses."
+    },
+    {
+      "id": "check-test-writer-replay-first-summary-wins",
+      "find": "].at(-1)",
+      "replace": "].at(0)",
+      "expectRed": ["a forged SUMMARY before the real one cannot turn a refusal into a pass"],
+      "note": "The first SUMMARY line is forgeable; the last wins."
     }
   ]
 }

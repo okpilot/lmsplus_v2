@@ -122,11 +122,19 @@ export function parseRows(text) {
   return { rows, malformed, ignored, over }
 }
 
+/** C0 control characters and DEL. */
+function hasControlChar(s) {
+  return [...s].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
+}
+
 /** Why a row's fields cannot be graded, or '' when they can. */
 function shapeProblem(row) {
   if (row === null || typeof row !== 'object') return 'not an object'
   for (const f of FIELDS) {
     if (typeof row[f] !== 'string') return `field "${f}" missing or not a string`
+  }
+  for (const f of ['test', 'target']) {
+    if (hasControlChar(row[f])) return `field "${f}" contains a control character`
   }
   if (row.claim !== 'red' && row.claim !== 'green') {
     return `claim must be "red" or "green", got ${JSON.stringify(row.claim)}`
@@ -336,6 +344,9 @@ async function gradeRow(wt, row, baselines, root, warned) {
     original = readFileSync(file, 'utf8')
   } catch (err) {
     throw new Ungraded(`target unreadable: ${err.code ?? err.message}`)
+  }
+  if (!realpathSync(file).startsWith(realpathSync(wt) + path.sep)) {
+    throw new Ungraded('target resolves outside the scratch tree')
   }
   assertSingleOccurrence(original, row.find, id)
   if (!baselines.has(row.test)) baselines.set(row.test, runSuite(wt, runner, `${id} baseline`))

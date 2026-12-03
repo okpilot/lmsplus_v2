@@ -15,7 +15,9 @@
         "a malformed row beside a MISMATCH row still exits 1",
         "the cap of 15 counts raw rows, so a malformed row among them leaves 14 graded",
         "a report whose only rows are malformed passes with the warning and a summary",
-        "rows over the cap are counted ungraded when the first 15 are all malformed"
+        "rows over the cap are counted ungraded when the first 15 are all malformed",
+        "a test containing a control character is malformed, one warning line, no forged SUMMARY",
+        "a target containing a control character is malformed, one warning line, no forged SUMMARY"
       ],
       "note": "A row-level schema problem is a FAULT instead of an ungraded row."
     },
@@ -51,7 +53,8 @@
         "a target and test in different workspace packages is ungraded with a warning and exit 0",
         "a timed-out run is ungraded with a warning, never a MISMATCH or FAULT",
         "a mutation that breaks the module load is ungraded with a warning, never red",
-        "a timed-out run kills the grandchild its runner left sleeping, and leaves no replay-wt"
+        "a timed-out run kills the grandchild its runner left sleeping, and leaves no replay-wt",
+        "a tracked symlink target resolving outside the snapshot is ungraded and its destination unchanged"
       ],
       "note": "An unreplayable row is a FAULT instead of ungraded."
     },
@@ -355,6 +358,25 @@
         "a linked worktree without node_modules gets scratch links pointing at the main checkout"
       ],
       "note": "The root node_modules link ignores the main checkout."
+    },
+    {
+      "id": "replay-control-char-row-accepted",
+      "find": "if (hasControlChar(row[f])) return",
+      "replace": "if (false) return",
+      "expectRed": [
+        "a test containing a control character is malformed, one warning line, no forged SUMMARY",
+        "a target containing a control character is malformed, one warning line, no forged SUMMARY"
+      ],
+      "note": "A control character in test or target forges report lines."
+    },
+    {
+      "id": "replay-symlink-target-graded",
+      "find": "if (!realpathSync(file).startsWith(realpathSync(wt) + path.sep)) {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "a tracked symlink target resolving outside the snapshot is ungraded and its destination unchanged"
+      ],
+      "note": "A symlinked target writes outside the scratch tree."
     }
   ]
 }
