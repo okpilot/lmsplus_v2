@@ -10,6 +10,7 @@
 // Re-dispatching test-writer replaces a capture.
 // Known limit: a capture taken on branch A and committed after `git switch -c B` is skipped (branch scope);
 // re-dispatch test-writer after a rename.
+// Known limit: pre-push checks ancestry against this checkout's HEAD, not the pushed refs; push from the branch's own worktree.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'

@@ -4,6 +4,27 @@
   "suites": [".claude/hooks/replay-mutation-rows.test.mjs"],
   "mutations": [
     {
+      "id": "replay-malformed-row-throws",
+      "find": "if (reason) {\n      malformed.push({ i, reason })",
+      "replace": "if (reason) {\n      throw new Error(`row ${i}: ${reason}`)\n    }\n    if (false) {\n      malformed.push({ i, reason })",
+      "expectRed": [
+        "a bad claim in the report leaves that row ungraded with a warning and exit 0",
+        "a malformed row beside a MISMATCH row still exits 1",
+        "a malformed row beside a good row leaves the good row graded"
+      ],
+      "note": "A row-level schema problem is a FAULT instead of an ungraded row."
+    },
+    {
+      "id": "replay-non-array-block-not-skipped",
+      "find": "const arrays = parsed.filter(Array.isArray)",
+      "replace": "const arrays = parsed.filter((v) => v !== undefined)",
+      "expectRed": [
+        "a report whose only json block is an object exits 0 with the non-array and no-claims warnings",
+        "an earlier array block is graded behind a later object block"
+      ],
+      "note": "A json block that is not an array is no longer ignored."
+    },
+    {
       "id": "replay-baseline-red-faults",
       "find": "if (base !== 'green') {",
       "replace": "if (base !== 'green') {\n    throw new Error(`baseline ${base}`)\n  }\n  if (false) {",

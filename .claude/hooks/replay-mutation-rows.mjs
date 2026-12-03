@@ -3,7 +3,7 @@
 // Usage: node .claude/hooks/replay-mutation-rows.mjs --from-capture <capture.json>   (rows replayed against the capture's snapshot ref)
 // Grades the claims the report makes; it never requires any. Prints `WARNING: ...` for every row it cannot grade.
 // Exit 0 no graded row is false (ungraded rows only warn); 1 any MISMATCH (a claim proven false); 2 any FAULT
-// (malformed json block, find equals replace, test-file target, find absent or twice, path escape, failed restore).
+// (unparseable last json block, find equals replace, test-file target, find absent or twice, path escape, failed restore).
 // Known limits: claims are graded per test FILE (any failing test in it makes `red` hold); gitignored files are not copied into the scratch tree;
 // `@repo/*` imports resolve to the live checkout's packages, not the snapshot's.
 import { spawnSync } from 'node:child_process'
@@ -48,27 +48,36 @@ function git(args, cwd) {
   return r.stdout
 }
 
-/** Rows of the last fenced json block; [] when the report has none. Throws on a malformed block. */
+/**
+ * Rows of the last fenced json block that parses as an array.
+ * { rows: well-formed rows, malformed: [{ i (1-based), reason }], ignored: count of non-array blocks }.
+ * Throws when the last block is not parseable json, or on a well-formed row that is unsafe to run.
+ */
 export function parseRows(text) {
   const blocks = [...text.matchAll(/```json[^\n]*\n([\s\S]*?)```/g)]
-  if (blocks.length === 0) return []
-  let rows
-  try {
-    rows = JSON.parse(blocks[blocks.length - 1][1])
-  } catch (err) {
-    throw new Error(`last json block is malformed: ${err.message}`)
-  }
-  if (!Array.isArray(rows)) throw new Error('last json block is not an array')
-  rows.forEach((row, i) => {
-    if (row === null || typeof row !== 'object') throw new Error(`row ${i} is not an object`)
-    for (const f of FIELDS) {
-      if (typeof row[f] !== 'string')
-        throw new Error(`row ${i}: field "${f}" missing or not a string`)
+  const none = { rows: [], malformed: [], ignored: 0 }
+  if (blocks.length === 0) return none
+  const parsed = blocks.map((b, k) => {
+    try {
+      return JSON.parse(b[1])
+    } catch (err) {
+      if (k === blocks.length - 1) throw new Error(`last json block is malformed: ${err.message}`)
+      return undefined
     }
-    if (row.claim !== 'red' && row.claim !== 'green') {
-      throw new Error(`row ${i}: claim must be "red" or "green", got ${JSON.stringify(row.claim)}`)
+  })
+  const arrays = parsed.filter(Array.isArray)
+  const ignored = parsed.filter((v) => v !== undefined && !Array.isArray(v)).length
+  if (arrays.length === 0) return { ...none, ignored }
+  const rows = []
+  const malformed = []
+  arrays[arrays.length - 1].forEach((row, k) => {
+    const i = k + 1
+    const reason = shapeProblem(row)
+    if (reason) {
+      malformed.push({ i, reason })
+      return
     }
-    row.test = row.test.replace(/:\d+$/, '')
+    row.test = row.test.replace(/(:\d+){1,2}$/, '')
     if (row.find === row.replace) throw new Error(`row ${i}: find equals replace`)
     if (/\.(test|spec)\.\w+$/.test(row.target)) {
       throw new Error(`row ${i}: target ${row.target} is a test file`)
@@ -76,8 +85,25 @@ export function parseRows(text) {
     for (const f of ['test', 'target']) {
       if (!safeRel(row[f])) throw new Error(`row ${i}: ${f} path is not a plain relative path`)
     }
+    if (!/\.(test|spec)\.\w+$/.test(row.test)) {
+      malformed.push({ i, reason: `test "${row.test}" is not a test file path` })
+      return
+    }
+    rows.push(row)
   })
-  return rows
+  return { rows, malformed, ignored }
+}
+
+/** Why a row's fields cannot be graded, or '' when they can. */
+function shapeProblem(row) {
+  if (row === null || typeof row !== 'object') return 'not an object'
+  for (const f of FIELDS) {
+    if (typeof row[f] !== 'string') return `field "${f}" missing or not a string`
+  }
+  if (row.claim !== 'red' && row.claim !== 'green') {
+    return `claim must be "red" or "green", got ${JSON.stringify(row.claim)}`
+  }
+  return ''
 }
 
 /** Relative, no `..` and no `node_modules` segment. */
@@ -297,6 +323,7 @@ export async function main(args) {
   const root = git(['rev-parse', '--show-toplevel'], process.cwd()).trim()
   const none = { OK: 0, MISMATCH: 0, FAULT: 0 }
   let rows
+  let malformed
   let ref
   try {
     const cap = JSON.parse(readFileSync(args[i + 1], 'utf8'))
@@ -307,17 +334,23 @@ export async function main(args) {
       return finish(none, 0)
     }
     ref = cap.ref
-    rows = parseRows(cap.message)
+    const parsed = parseRows(cap.message)
+    rows = parsed.rows
+    malformed = parsed.malformed
+    for (let k = 0; k < parsed.ignored; k++) console.log('WARNING: ignored a non-array json block')
   } catch (err) {
     console.log(`FAULT - - ${err.message}`)
     return 2
   }
+  for (const m of malformed)
+    console.log(`WARNING: row ${m.i} malformed (${m.reason}) \u2014 ungraded`)
+  if (rows.length === 0 && malformed.length > 0) return finish(none, malformed.length)
   if (rows.length === 0) {
     const head = path.basename(args[i + 1], '.json')
     console.log(`WARNING: test-writer made no mutation claims for ${head} — nothing replayed`)
     return finish(none, 0)
   }
-  const total = rows.length
+  const total = rows.length + malformed.length
   const over = rows.length - MAX_ROWS
   if (over > 0) {
     console.log(`WARNING: ${over} rows over the cap of ${MAX_ROWS} ungraded`)

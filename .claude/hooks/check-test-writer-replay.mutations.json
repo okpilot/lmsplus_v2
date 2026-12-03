@@ -94,7 +94,9 @@
       "id": "check-test-writer-replay-env-not-scrubbed",
       "find": "if (!/^GIT_/.test(k)) env[k] = v",
       "replace": "env[k] = v",
-      "expectRed": ["run from a real pre-commit hook commits exactly the staged file"],
+      "expectRed": [
+        "a replay run with GIT_INDEX_FILE aimed at the outer index leaves that index byte-identical"
+      ],
       "note": "The replay inherits the hook's GIT_INDEX_FILE and friends."
     },
     {
