@@ -487,27 +487,55 @@ describe('useSessionStatusPoll', () => {
     }
   })
 
-  // P3 (Q2)
-  it('does not reload and keeps polling on a 403 when sessionStorage throws', async () => {
+  // Z2
+  describe('sessionStorage unavailable', () => {
     const boom = () => {
       throw new Error('denied')
     }
-    const spies = [
-      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(boom),
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(boom),
-      vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(boom),
-    ]
-    try {
+    let spies: Array<{ mockRestore: () => void }> = []
+    beforeEach(() => {
+      spies = [
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(boom),
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(boom),
+        vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(boom),
+      ]
+    })
+    afterEach(() => {
+      for (const s of spies) s.mockRestore()
+    })
+
+    it('reloads once on a 403 when sessionStorage throws', async () => {
       mockFetch.mockResolvedValue(respond(403, { error: 'inactive' }))
       mountPoll()
       await tick()
       await tick()
       await tick()
+      expect(reload).toHaveBeenCalledTimes(1)
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('reloads once after two consecutive 401s when sessionStorage throws', async () => {
+      mockFetch.mockResolvedValue(respond(401, { error: 'unauthenticated' }))
+      mountPoll()
+      await tick()
       expect(reload).not.toHaveBeenCalled()
-      expect(mockFetch).toHaveBeenCalledTimes(3)
-    } finally {
-      for (const s of spies) s.mockRestore()
-    }
+      await tick()
+      expect(reload).toHaveBeenCalledTimes(1)
+      await tick()
+      await tick()
+      expect(reload).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not reload a second time on a later 403 when sessionStorage throws', async () => {
+      mockFetch.mockResolvedValue(respond(403, { error: 'inactive' }))
+      mountPoll()
+      await tick()
+      expect(reload).toHaveBeenCalledTimes(1)
+      _resetRunnerExit()
+      await tick()
+      await tick()
+      expect(reload).toHaveBeenCalledTimes(1)
+    })
   })
 
   // P4
