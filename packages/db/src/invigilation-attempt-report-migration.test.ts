@@ -87,6 +87,12 @@ describe('#1924 migration 20261203000300 (B3, B4, B10)', () => {
     expect(b).toMatch(/deleted_at\s+IS\s+NULL/i)
   })
 
+  it('answer keys return no rows for a voided session', () => {
+    expect(body('public\\.get_invigilation_report_answer_keys')).toMatch(
+      /voided_at\s+IS\s+NOT\s+NULL/i,
+    )
+  })
+
   it('nulls score and is_correct for a voided attempt', () => {
     expect(body('public\\.get_invigilation_report_session')).toMatch(/voided_at/)
     expect(body('public\\.list_invigilation_report_answers')).toMatch(/voided_at/)

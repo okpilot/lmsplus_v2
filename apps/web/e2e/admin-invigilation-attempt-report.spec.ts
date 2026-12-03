@@ -43,27 +43,37 @@ test.describe('Invigilator attempt report (#1924)', () => {
 
     const running = page.locator('tbody tr').filter({ hasText: 'E2E Report Running' })
     await running.getByRole('button', { name: /^(Show|Hide) details for / }).click()
-    await expect(page.getByRole('link', { name: /report/i })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'View report' })).toHaveCount(0)
 
     const done = page.locator('tbody tr').filter({ hasText: 'E2E Report Done' })
     await done.getByRole('button', { name: /^(Show|Hide) details for / }).click()
-    await page.getByRole('link', { name: /report/i }).click()
+    await page.getByRole('link', { name: 'View report' }).click()
 
     await expect(page).toHaveURL(
       new RegExp(`/app/invigilation/${sittingId}/report\\?session=${sessionId}`),
     )
     await expect(page.getByText('E2E Report Done').first()).toBeVisible()
     await expect(page.getByText('Passed').first()).toBeVisible()
+    await page.reload()
+    await expect(page).toHaveURL(
+      new RegExp(`/app/invigilation/${sittingId}/report\\?session=${sessionId}`),
+    )
+    await expect(page.getByText('E2E Report Done').first()).toBeVisible()
+    await page.context().close()
   })
 
-  test('an instructor who does not invigilate the sitting gets 404 on the report URL', async ({
+  test('an instructor who does not invigilate the sitting sees not-found on the report URL', async ({
     browser,
   }) => {
     await ensureInstructorTestUser()
     const { sittingId, sessionId } = await seedFinishedAndRunning()
     const page = await signInAsInstructor(browser)
-    const res = await page.goto(`/app/invigilation/${sittingId}/report?session=${sessionId}`)
-    expect(res?.status()).toBe(404)
+    await page.goto(`/app/invigilation/${sittingId}/report?session=${sessionId}`)
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible({
+      timeout: 10_000,
+    })
+    await expect(page.getByText('E2E Report Done')).toHaveCount(0)
+    await page.context().close()
   })
 
   test.describe('as admin', () => {
@@ -79,7 +89,7 @@ test.describe('Invigilator attempt report (#1924)', () => {
         .filter({ hasText: 'E2E Report Done' })
         .getByRole('button', { name: /^(Show|Hide) details for / })
         .click()
-      await page.getByRole('link', { name: /report/i }).click()
+      await page.getByRole('link', { name: 'View report' }).click()
       await expect(page).toHaveURL(
         new RegExp(`/app/invigilation/${sittingId}/report\\?session=${sessionId}`),
       )

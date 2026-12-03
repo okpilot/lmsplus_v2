@@ -332,11 +332,34 @@ describe('invigilation attempt report (app-layer integration)', () => {
       ])
     })
 
-    it('opens read-only with the answer keys', async () => {
+    it('opens the summary read-only with no score', async () => {
       const sc = await scene({ voided: true })
       await signInAs(email('insA'), password)
       const s = await getInvigilationReportSummary(sc.sess)
       expect(s).toMatchObject({ voided: true, passed: null })
+    })
+
+    it('returns no answer-key rows and no error from the keys RPC', async () => {
+      const sc = await scene({ voided: true })
+      const r = await (clients.insA as Client).rpc('get_invigilation_report_answer_keys', {
+        p_session_id: sc.sess,
+      })
+      expect(r.error).toBeNull()
+      expect(r.data).toEqual([])
+    })
+
+    it('exposes no correct answer through getInvigilationReportQuestions', async () => {
+      const sc = await scene({ voided: true })
+      await signInAs(email('insA'), password)
+      const r = await getInvigilationReportQuestions({ sessionId: sc.sess, page: 1 })
+      expect(r.ok).toBe(true)
+      if (!r.ok) return
+      for (const q of r.questions) {
+        for (const [k, v] of Object.entries(q)) {
+          if (/correct/i.test(k) && !/^is_?correct$/i.test(k))
+            expect([null, undefined, ''], k).toContain(v)
+        }
+      }
     })
   })
 

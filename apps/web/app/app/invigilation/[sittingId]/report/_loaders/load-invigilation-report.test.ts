@@ -57,6 +57,14 @@ describe('loadInvigilationReport', () => {
     ).rejects.toThrow(`REDIRECT:${ROSTER}`)
   })
 
+  it('redirects to the roster when the questions result is not ok', async () => {
+    mockSummary.mockResolvedValue(summary())
+    mockQuestions.mockResolvedValue({ ok: false, error: 'boom' })
+    await expect(
+      loadInvigilationReport({ sittingId: SITTING, sessionId: SESSION }),
+    ).rejects.toThrow(`REDIRECT:${ROSTER}`)
+  })
+
   it('returns not found when the session belongs to another sitting', async () => {
     mockSummary.mockResolvedValue(summary({ sittingId: OTHER_SITTING }))
     mockQuestions.mockResolvedValue(ok())
@@ -79,6 +87,16 @@ describe('loadInvigilationReport', () => {
     await expect(
       loadInvigilationReport({ sittingId: SITTING, sessionId: SESSION, pageParam: '9' }),
     ).rejects.toThrow(`REDIRECT:/app/invigilation/${SITTING}/report?session=${SESSION}&page=3`)
+  })
+
+  it('skips the questions reader and returns empty questions for a voided summary', async () => {
+    const s = summary({ voided: true })
+    mockSummary.mockResolvedValue(s)
+    mockQuestions.mockResolvedValue(ok())
+    await expect(
+      loadInvigilationReport({ sittingId: SITTING, sessionId: SESSION }),
+    ).resolves.toEqual({ summary: s, questions: [], totalCount: 0, page: 1 })
+    expect(mockQuestions).not.toHaveBeenCalled()
   })
 
   it('returns summary, questions, total and page on success', async () => {
