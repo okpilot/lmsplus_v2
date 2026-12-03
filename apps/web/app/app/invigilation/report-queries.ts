@@ -32,6 +32,42 @@ const loadAnswers = cache(async (sessionId: string): Promise<AnswerRpcRow[]> => 
   return data
 })
 
+type InvigilationReportRow =
+  Database['public']['Functions']['get_invigilation_report_session']['Returns'][number]
+
+function toInvigilationSummary(
+  row: InvigilationReportRow,
+  answers: { question_id: string }[],
+): InvigilationReportSummary {
+  const summary = toAdminSummary({
+    session: {
+      id: row.session_id,
+      mode: row.mode,
+      subject_id: row.subject_id,
+      started_at: row.started_at,
+      ended_at: row.ended_at,
+      total_questions: row.total_questions,
+      // A voided attempt has no score: the shared builder maps NULL to its existing voided shape.
+      correct_count: row.correct_count ?? 0,
+      score_percentage: row.score_percentage,
+      student_id: row.student_id,
+      passed: row.passed,
+      voided_at: row.voided_at,
+      time_limit_seconds: row.time_limit_seconds,
+      end_reason: row.end_reason,
+      end_actor: row.end_actor,
+    },
+    endedAt: row.ended_at,
+    counts: {
+      answeredItems: answers.length,
+      answeredQuestions: new Set(answers.map((a) => a.question_id)).size,
+    },
+    subject: { subjectName: row.subject_name, subjectCode: row.subject_code },
+    studentName: row.student_name,
+  })
+  return { ...summary, sittingId: row.sitting_id }
+}
+
 export const getInvigilationReportSummary = cache(
   async (sessionId: string): Promise<InvigilationReportSummary | null> => {
     const { supabase } = await requireStaff()
@@ -41,34 +77,7 @@ export const getInvigilationReportSummary = cache(
     if (error) loadFailure('invigilation report', error.message)
     const row = data?.[0]
     if (!row?.ended_at) return null
-    const answers = await loadAnswers(sessionId)
-    const summary = toAdminSummary({
-      session: {
-        id: row.session_id,
-        mode: row.mode,
-        subject_id: row.subject_id,
-        started_at: row.started_at,
-        ended_at: row.ended_at,
-        total_questions: row.total_questions,
-        // A voided attempt has no score: the shared builder maps NULL to its existing voided shape.
-        correct_count: row.correct_count ?? 0,
-        score_percentage: row.score_percentage,
-        student_id: row.student_id,
-        passed: row.passed,
-        voided_at: row.voided_at,
-        time_limit_seconds: row.time_limit_seconds,
-        end_reason: row.end_reason,
-        end_actor: row.end_actor,
-      },
-      endedAt: row.ended_at,
-      counts: {
-        answeredItems: answers.length,
-        answeredQuestions: new Set(answers.map((a) => a.question_id)).size,
-      },
-      subject: { subjectName: row.subject_name, subjectCode: row.subject_code },
-      studentName: row.student_name,
-    })
-    return { ...summary, sittingId: row.sitting_id }
+    return toInvigilationSummary(row, await loadAnswers(sessionId))
   },
 )
 

@@ -7,7 +7,7 @@
 -- same sitting may still be writing (decision, #1924). Instructors cannot be candidates
 -- (resolve_sitting_students requires role = 'student'), so the security.md §4 item 6 self-oracle does not apply.
 -- Admin pair get_admin_report_* is untouched; instructor org-wide RLS is not the mechanism (Decision 298).
--- Voided attempt: score fields and per-answer is_correct are NULL (Decision: voided attempt is void).
+-- Voided attempt: score fields and per-answer is_correct are NULL; the keys RPC returns no rows (Decision 300).
 -- Answer keys: internal_exam question selection has no question_type filter, so non-MC keys are kept; the
 -- MC key and the non-MC keys are one RPC. Bodies copied from 20260619000400 / 20260824000100.
 
@@ -57,8 +57,9 @@ BEGIN
          CASE WHEN qs.voided_at IS NULL THEN qs.passed END,
          qs.voided_at, qs.time_limit_seconds, qs.end_reason, qs.end_actor, qs.student_id, u.full_name
     FROM public.quiz_sessions qs
-    -- security.md §15 exception (f): a deactivated student stays named; subject is display-only
+    -- security.md §15 exception (d)(ii): subject name lookup for history (display-only).
     LEFT JOIN public.easa_subjects s ON s.id = qs.subject_id
+    -- security.md §15 exception (f): a deactivated student stays named.
     LEFT JOIN public.users u ON u.id = qs.student_id
    WHERE qs.id = p_session_id AND qs.organization_id = v_g.org_id
      AND qs.ended_at IS NOT NULL AND qs.deleted_at IS NULL;
@@ -144,6 +145,12 @@ BEGIN
        AND qs.ended_at IS NOT NULL AND qs.deleted_at IS NULL
   ) THEN
     RAISE EXCEPTION 'sitting_not_found';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.quiz_sessions qs
+     WHERE qs.id = p_session_id AND qs.organization_id = v_g.org_id AND qs.voided_at IS NOT NULL
+  ) THEN
+    RETURN;
   END IF;
 
   -- multiple_choice: ONE row per question.

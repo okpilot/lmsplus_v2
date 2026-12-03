@@ -15,7 +15,7 @@ export type InvigilationReportData = {
   page: number
 }
 
-/** Validates the URL, reads summary and questions in parallel, and redirects or 404s on any invalid state. */
+/** Validates the URL, reads the summary, then the questions (not for a voided attempt), and redirects or 404s on any invalid state. */
 export async function loadInvigilationReport(opts: {
   sittingId: string
   sessionId?: string
@@ -26,12 +26,11 @@ export async function loadInvigilationReport(opts: {
   if (!sessionId || !UUID_RE.test(sessionId)) redirect(rosterUrl)
 
   const page = parsePageParam(pageParam)
-  const [summary, result] = await Promise.all([
-    getInvigilationReportSummary(sessionId),
-    getInvigilationReportQuestions({ sessionId, page }),
-  ])
+  const summary = await getInvigilationReportSummary(sessionId)
   if (!summary) redirect(rosterUrl)
   if (summary.sittingId !== sittingId || summary.mode !== 'internal_exam') notFound()
+  if (summary.voided) return { summary, questions: [], totalCount: 0, page }
+  const result = await getInvigilationReportQuestions({ sessionId, page })
   if (!result.ok) redirect(rosterUrl)
 
   redirectOnPageOverflow(
