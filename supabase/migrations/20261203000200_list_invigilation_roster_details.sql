@@ -1,5 +1,5 @@
 -- list_invigilation_roster: trailing ended_at, email, code, code_expires_at, code_emailed_at. #1916
--- email and code: admin only (decisions 255, 272); instructors get NULL. users read stays under security.md §15 (f).
+-- email and code: admin only (decisions 255, 272, 299); instructors get NULL. users read stays under security.md §15 (f).
 DROP FUNCTION public.list_invigilation_roster(uuid, integer, integer);
 -- Tokens: not_authenticated, not_staff, sitting_not_found, invalid_input.
 CREATE FUNCTION public.list_invigilation_roster(p_sitting_id uuid, p_limit int, p_offset int)

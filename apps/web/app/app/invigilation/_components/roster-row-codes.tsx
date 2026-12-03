@@ -1,23 +1,25 @@
 import { CodeSentAt } from '../../admin/internal-exams/_components/code-sent-at'
 import { CopyCodeButton } from '../../admin/internal-exams/sittings/_components/copy-code-button'
-import { codeValidity, visibleCode } from '../_utils/roster-cells'
+import { validityCaption, visibleCode } from '../_utils/roster-cells'
 import type { RosterRow } from '../queries'
 
-/** Subject, and for admins the access code with its validity and sent marker. */
-export function RosterRowCodes({
-  row,
-  sharedExpiry,
-}: Readonly<{ row: RosterRow; sharedExpiry: boolean }>) {
+/** Subject; the access code (admins), validity and sent marker (all staff). */
+export function RosterRowCodes({ row }: Readonly<{ row: RosterRow }>) {
   const code = visibleCode(row)
-  const validity = code === null ? '' : codeValidity(row, sharedExpiry)
+  const validity = validityCaption(row)
+  const sent = row.codeEmailedAt !== null
   return (
     <>
       <p>Subject: {row.subjectName}</p>
-      {code !== null && (
+      {(code !== null || validity !== '' || sent) && (
         <div className="flex flex-wrap items-center gap-2">
-          <span>Code:</span>
-          <code className="font-mono text-foreground">{code}</code>
-          <CopyCodeButton code={code} label={`Copy code for ${row.name}`} />
+          {code !== null && (
+            <>
+              <span>Code:</span>
+              <code className="font-mono text-foreground">{code}</code>
+              <CopyCodeButton code={code} label={`Copy code for ${row.name}`} />
+            </>
+          )}
           {validity !== '' && <span>{validity}</span>}
           {row.codeEmailedAt !== null && <CodeSentAt sentAt={row.codeEmailedAt} />}
         </div>
