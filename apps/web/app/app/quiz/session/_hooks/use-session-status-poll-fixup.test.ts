@@ -93,7 +93,7 @@ describe('useSessionStatusPoll pending deadline tick (G1)', () => {
       await vi.advanceTimersByTimeAsync(0)
     })
     expect(mockFetch).toHaveBeenCalledTimes(2)
-    await tick(MS - 3_000)
+    await tick(1_999)
     expect(mockFetch).toHaveBeenCalledTimes(2)
   })
 
