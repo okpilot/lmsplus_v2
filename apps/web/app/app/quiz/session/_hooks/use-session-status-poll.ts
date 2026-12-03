@@ -45,11 +45,12 @@ function storageHas(key: string): boolean {
   }
 }
 
-function storageSet(key: string): void {
+function storageSet(key: string): boolean {
   try {
     sessionStorage.setItem(key, '1')
+    return true
   } catch {
-    // reload still happens once through the in-memory flag
+    return false
   }
 }
 
@@ -86,11 +87,11 @@ function reloadRunner(state: PollState): void {
 }
 
 /** Reload after a 403, repeated 401 or 404; the sessionStorage key bounds it to one reload per tab. */
-function reloadGuarded(state: PollState, sessionId: string): void {
+function reloadGuarded(state: PollState, sessionId: string): boolean {
   const key = reloadKey(sessionId)
-  if (storageHas(key)) return
-  storageSet(key)
+  if (storageHas(key) || !storageSet(key)) return false
   reloadRunner(state)
+  return true
 }
 
 type ApplyCtx = Readonly<{
@@ -104,7 +105,7 @@ function applyResult(ctx: ApplyCtx, state: PollState, result: PollResult): void 
   state.unauthorized =
     result.kind === 'denied' && result.status === 401 ? state.unauthorized + 1 : 0
   if (result.kind === 'gone') {
-    reloadGuarded(state, ctx.sessionId)
+    if (!reloadGuarded(state, ctx.sessionId)) state.done = true
     return
   }
   if (result.kind === 'denied') {
@@ -126,7 +127,7 @@ function applyResult(ctx: ApplyCtx, state: PollState, result: PollResult): void 
 type TickRequest = Readonly<{ sessionId: string; onResult: (result: PollResult) => void }>
 
 async function runTick(state: PollState, req: TickRequest, isDeadline: boolean): Promise<void> {
-  if (state.disposed || document.hidden || state.done || isRunnerExiting()) return
+  if (state.disposed || (document.hidden && !isDeadline) || state.done || isRunnerExiting()) return
   if (state.inFlight) {
     if (isDeadline) state.pendingTick = true
     return
@@ -145,7 +146,7 @@ async function runTick(state: PollState, req: TickRequest, isDeadline: boolean):
     if (state.controller === controller) state.inFlight = false
     if (state.pendingTick && !state.disposed) {
       state.pendingTick = false
-      void runTick(state, req, false)
+      void runTick(state, req, true)
     }
   }
 }
