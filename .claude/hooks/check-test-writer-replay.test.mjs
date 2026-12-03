@@ -4,14 +4,24 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { addWorktree, cleanup, makeRepo } from './review-gate.testkit.mjs'
 import { runNode } from './spawn.testkit.mjs'
-import { captureFile } from './test-writer-capture.mjs'
+import * as capture from './test-writer-capture.mjs'
+
+const { captureFile } = capture
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const CHECK = path.join(HERE, 'check-test-writer-replay.mjs')
@@ -195,6 +205,32 @@ test('an unreadable report warns on stderr, deletes its record and passes', () =
   assert.equal(r.status, 0, outOf(r))
   assert.ok(r.stderr.includes(unreadable(head, 'no report found')), outOf(r))
   assert.equal(existsSync(file), false, 'an unreadable record is deleted')
+})
+
+// W3: a placeholder record younger than 10 minutes is a capture still in progress.
+const placeholder = () => {
+  assert.equal(typeof capture.PLACEHOLDER_ERROR, 'string', 'PLACEHOLDER_ERROR export')
+  return capture.PLACEHOLDER_ERROR
+}
+
+test('a fresh capture placeholder is kept and warned as in progress', () => {
+  const { dir, head } = fixture()
+  const file = writeCapture(dir, head, { error: placeholder() })
+  const r = runCheck(dir)
+  assert.equal(r.status, 0, outOf(r))
+  assert.ok(r.stderr.includes(`WARNING: capture ${file} in progress \u2014 skipped`), outOf(r))
+  assert.equal(existsSync(file), true, 'a fresh placeholder is kept')
+})
+
+test('a placeholder older than 10 minutes warns unreadable and is deleted', () => {
+  const { dir, head } = fixture()
+  const file = writeCapture(dir, head, { error: placeholder() })
+  const old = new Date(Date.now() - 20 * 60_000)
+  utimesSync(file, old, old)
+  const r = runCheck(dir)
+  assert.equal(r.status, 0, outOf(r))
+  assert.ok(r.stderr.includes(unreadable(head, placeholder())), outOf(r))
+  assert.equal(existsSync(file), false, 'a stale placeholder is deleted')
 })
 
 // GROUP: check-test-writer-replay-status-ignored

@@ -568,10 +568,10 @@ test('allows a semantic-reviewer brief with isolation omitted', () => {
 const GENERIC_DONE =
   'DONE WHEN: Your terminal message contains every finding with severity, file:line and evidence, or states the range is clean.'
 
-test('the test-writer template ends with a fenced json block of the mutations it ran, at most 15, or none', () => {
+test('the test-writer template ends with a fenced json block of the mutations it ran, at most 15, write [] when none ran', () => {
   assert.match(
     TEMPLATES['test-writer'],
-    /It ends with a fenced json block of the mutations you ran \(\{test, target, find, replace, claim\}, at most 15\), or none\./,
+    /It ends with a fenced json block of the mutations you ran \(\{test, target, find, replace, claim\}, at most 15\); write \[\] when you ran none\./,
   )
 })
 

@@ -567,6 +567,34 @@ for (const [name, body] of [
   })
 }
 
+// W1: a json block whose body is `none` means no claims.
+for (const [name, body] of [
+  ['none', 'none'],
+  ['None with trailing space', 'None '],
+  ['NONE', 'NONE'],
+]) {
+  test(`a report ending in a json fence with body ${name} exits 0 with no FAULT and warns of no claims`, () => {
+    const repo = makeRepo()
+    const r = run(repo, null, { raw: `\`\`\`json\n${body}\n\`\`\`` })
+    assert.equal(r.status, 0, r.out)
+    assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+    assert.match(
+      r.out,
+      /^WARNING: test-writer made no mutation claims for .* \u2014 nothing replayed/m,
+      r.out,
+    )
+  })
+}
+
+test('a good array followed by a trailing none fence yields no rows and no FAULT', () => {
+  const repo = makeRepo()
+  const r = run(repo, null, { raw: `${fence([row()])}\n\nlater:\n\n\`\`\`json\nnone\n\`\`\`` })
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 0, r.out)
+  assert.match(r.out, /^WARNING: test-writer made no mutation claims/m, r.out)
+})
+
 test('a changed test with no row is not a FAULT', () => {
   const repo = makeRepo()
   write(repo.root, 'src/new.test.mjs', NEW_TEST)
