@@ -200,7 +200,9 @@ function RosterRowSummary({ row, open, onToggle, admit, ...cell }: Readonly<Summ
           {notesSuffix(row.noteCount)}
         </span>
         {row.email !== null && (
-          <span className="block text-caption text-muted-foreground">{row.email}</span>
+          <span className="block whitespace-normal wrap-anywhere text-caption text-muted-foreground">
+            {row.email}
+          </span>
         )}
       </TableCell>
       <StatusCell row={row} />

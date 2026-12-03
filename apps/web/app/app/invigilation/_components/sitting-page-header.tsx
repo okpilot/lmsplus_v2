@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { formatTitleDate } from '@/app/app/admin/internal-exams/sittings/_utils/format-dates'
+import { SITTING_BASE } from '@/app/app/admin/internal-exams/sittings/types'
 import { PageHeader } from '@/components/ui/heading'
 import { hasSittingActions } from '../_utils/has-sitting-actions'
 import { canLogIncident } from '../_utils/notes'
@@ -12,7 +13,7 @@ function headerActions(view: SittingView) {
   const manage =
     view.viewer?.role === 'admin' && view.sitting ? (
       <Link
-        href={`/app/admin/internal-exams/sittings/${view.sitting.id}`}
+        href={`${SITTING_BASE}/${view.sitting.id}`}
         className="text-body underline underline-offset-4"
       >
         Manage in sitting admin

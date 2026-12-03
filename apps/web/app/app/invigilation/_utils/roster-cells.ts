@@ -40,7 +40,7 @@ export function endReasonDetail(
   return row.endReasonText ? `End reason: ${kind} — ${row.endReasonText}` : `End reason: ${kind}`
 }
 
-/** The access code to show; null for staff who were not sent one or a status that hides it. */
+/** The access code to show; null when the RPC withholds it (non-admin, voided, expired unconsumed) or the status hides it. */
 export function visibleCode(row: Pick<RosterRow, 'status' | 'code'>): string | null {
   return showsCode(row) ? row.code : null
 }
@@ -54,7 +54,7 @@ export function validityCaption(row: Pick<RosterRow, 'status' | 'codeExpiresAt'>
   return row.status === 'voided' ? '' : codeValidity(row)
 }
 
-/** The sent marker is shown only while the code is still usable. */
+/** True when the code was emailed and its status shows a code (waiting, ready, running, finished). */
 export function showsSentMarker(row: Pick<RosterRow, 'status' | 'codeEmailedAt'>): boolean {
   return row.codeEmailedAt !== null && showsCodeStatus(row.status)
 }
