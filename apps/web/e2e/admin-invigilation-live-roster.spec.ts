@@ -39,6 +39,18 @@ test.describe('Live roster', () => {
     await expect(page.getByText(/Last activity \(UTC\):/)).toBeVisible()
   })
 
+  test('shows an admin the code and a manage link on the open roster (#1916)', async ({ page }) => {
+    const { sittingId } = await seedRoster()
+    await page.goto(`/app/invigilation/${sittingId}`)
+    await expect(page.getByRole('link', { name: 'Manage in sitting admin' })).toHaveAttribute(
+      'href',
+      `/app/admin/internal-exams/sittings/${sittingId}`,
+    )
+    const live = page.locator('tbody tr').filter({ hasText: 'E2E Roster Live' })
+    await live.getByRole('button', { name: /^(Show|Hide) details for / }).click()
+    await expect(page.getByRole('button', { name: /copy/i })).toBeVisible()
+  })
+
   test('updates a finished attempt after the 10 s poll without navigating and keeps rows expanded', async ({
     page,
   }) => {
