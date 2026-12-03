@@ -147,7 +147,7 @@ for (const [capture, head] of heads) {
     cwd: toplevel,
     encoding: 'utf8',
     timeout: TIMEOUT_MS,
-    killSignal: 'SIGKILL',
+    killSignal: 'SIGTERM',
     maxBuffer: 64 * 1024 * 1024,
     env,
   })

@@ -60,7 +60,6 @@
       "replace": "return counts.FAULT ? 2 : 0",
       "expectRed": [
         "claimed red that stays green is a MISMATCH with exit 1",
-        "claimed green that goes red is a MISMATCH with exit 1",
         "a replay script under a path with a space still runs",
         "a false claim on a green file still exits 1 beside a baseline-red file",
         "a malformed row beside a MISMATCH row still exits 1",
@@ -129,6 +128,47 @@
       "replace": "return 'red'",
       "expectRed": ["vitestVerdict maps status and the json report to green, red or broken"],
       "note": "A vitest suite that failed without a failed test counts as red."
+    },
+    {
+      "id": "replay-green-claim-red-file-mismatch",
+      "find": "if (wentRed && row.claim === 'green') {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "claimed green on a file that goes red is ungraded with the per-file warning and exit 0"
+      ],
+      "note": "A green claim on a red file is a MISMATCH again."
+    },
+    {
+      "id": "replay-fence-closes-midline",
+      "find": "([\\s\\S]*?)\\n```/g",
+      "replace": "([\\s\\S]*?)```/g",
+      "expectRed": ["a row whose find contains a triple backtick fence still parses"],
+      "note": "A fence inside a row's text closes the block."
+    },
+    {
+      "id": "replay-zero-tests-green",
+      "find": "return json.numTotalTests === 0 ? 'broken' : 'green'",
+      "replace": "return 'green'",
+      "expectRed": ["vitestVerdict treats a status-0 report with zero tests as broken"],
+      "note": "A vitest run of zero tests grades green."
+    },
+    {
+      "id": "replay-sigterm-handler-dropped",
+      "find": "process.once('SIGTERM', () => interrupted(143))",
+      "replace": "",
+      "expectRed": [
+        "a replay sent SIGTERM mid-run leaves no live suite process and no replay worktree"
+      ],
+      "note": "SIGTERM leaves the suite and worktree behind."
+    },
+    {
+      "id": "replay-interrupt-skips-suite-kill",
+      "find": "for (const pid of livePids) {",
+      "replace": "for (const pid of []) {",
+      "expectRed": [
+        "a replay sent SIGTERM mid-run leaves no live suite process and no replay worktree"
+      ],
+      "note": "The interrupt handler leaves live suite groups running."
     }
   ]
 }

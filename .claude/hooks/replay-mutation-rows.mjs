@@ -4,7 +4,7 @@
 // Grades the claims the report makes; it never requires any. Prints `WARNING: ...` for every row it cannot grade.
 // Exit 0 no graded row is false (ungraded rows only warn); 1 any MISMATCH (a claim proven false); 2 any FAULT
 // (unparseable last json block, find equals replace, test-file target, find absent or twice, path escape, failed restore).
-// Known limits: claims are graded per test FILE (any failing test in it makes `red` hold); gitignored files are not copied into the scratch tree;
+// Known limits: claims are graded per test FILE (any failing test in it makes `red` hold, so a `green` claim on a red file is ungraded); gitignored files are not copied into the scratch tree;
 // `@repo/*` imports resolve to the live checkout's packages, not the snapshot's.
 import { spawnSync } from 'node:child_process'
 import {
@@ -35,6 +35,27 @@ const ENV = process.env
 let TIMEOUT_MS = Number(ENV.REPLAY_TIMEOUT_MS) || 120_000
 const BUDGET_MS = Number(ENV.REPLAY_BUDGET_MS) || 300_000
 const budget = { deadline: Infinity, exceeded: false }
+/** Process-group leaders of the suites running now; the signal handler kills them. */
+const livePids = new Set()
+const scratch = { root: null, wt: null, holder: null, prepared: false }
+
+/** Synchronous teardown for SIGINT/SIGTERM: kill every live suite group, drop the worktree and holder. */
+function interrupted(code) {
+  for (const pid of livePids) {
+    try {
+      process.kill(-pid, 'SIGKILL')
+    } catch {
+      /* already gone */
+    }
+  }
+  try {
+    if (scratch.prepared) cleanupWorktree(scratch.root, scratch.wt)
+  } catch {
+    /* sweepStale is the backstop */
+  }
+  if (scratch.holder) rmSync(scratch.holder, { recursive: true, force: true })
+  process.exit(code)
+}
 const MAX_ROWS = 15
 const MAX_BUFFER = 64 * 1024 * 1024
 
@@ -54,7 +75,7 @@ function git(args, cwd) {
  * Throws when the last block is not parseable json, or on a well-formed row that is unsafe to run.
  */
 export function parseRows(text) {
-  const blocks = [...text.matchAll(/```json[^\n]*\n([\s\S]*?)```/g)]
+  const blocks = [...text.matchAll(/```json[^\n]*\n([\s\S]*?)\n```/g)]
   const none = { rows: [], malformed: [], ignored: 0 }
   if (blocks.length === 0) return none
   const parsed = blocks.map((b, k) => {
@@ -89,6 +110,7 @@ export function parseRows(text) {
       malformed.push({ i, reason: `test "${row.test}" is not a test file path` })
       return
     }
+    row.i = i
     rows.push(row)
   })
   return { rows, malformed, ignored }
@@ -156,13 +178,13 @@ function runnerFor(wt, test, pkgDir) {
 
 /** Graded vitest JSON: 'green', 'red' (a test failed) or 'broken' (suite failed without a failed test). */
 export function vitestVerdict(status, outFile) {
-  if (status === 0) return 'green'
   let json
   try {
     json = JSON.parse(readFileSync(outFile, 'utf8'))
   } catch {
-    return 'broken'
+    return status === 0 ? 'green' : 'broken'
   }
+  if (status === 0) return json.numTotalTests === 0 ? 'broken' : 'green'
   return json.numFailedTests > 0 ? 'red' : 'broken'
 }
 
@@ -218,6 +240,8 @@ async function runSuite(wt, runner, label) {
       timeout,
       maxBuffer: MAX_BUFFER,
       detached: true,
+      onSpawn: livePids.add.bind(livePids),
+      onClose: livePids.delete.bind(livePids),
     })
     assertSpawnUsable(label, r, timeout)
     return nodeVerdict(r, runner.abs)
@@ -236,7 +260,15 @@ async function runSuite(wt, runner, label) {
         `--outputFile=${outFile}`,
         runner.abs,
       ],
-      { command: 'pnpm', cwd: wt, timeout, maxBuffer: MAX_BUFFER, detached: true },
+      {
+        command: 'pnpm',
+        cwd: wt,
+        timeout,
+        maxBuffer: MAX_BUFFER,
+        detached: true,
+        onSpawn: livePids.add.bind(livePids),
+        onClose: livePids.delete.bind(livePids),
+      },
     )
     assertSpawnUsable(label, r, timeout)
     return vitestVerdict(r.status, outFile)
@@ -300,6 +332,11 @@ async function gradeRow(wt, row, baselines, root, warned) {
   if (verdict instanceof Ungraded) throw verdict
   if (verdict === 'broken') throw new Ungraded('mutation broke the module (no test failed)')
   const wentRed = verdict === 'red'
+  if (wentRed && row.claim === 'green') {
+    return {
+      warn: `row ${row.i} green claim not gradable per test (another test in ${row.test} went red) \u2014 ungraded`,
+    }
+  }
   if (wentRed === (row.claim === 'red')) return `claim ${row.claim} held`
   return { mismatch: `claimed ${row.claim}, suite went ${wentRed ? 'red' : 'green'}` }
 }
@@ -364,7 +401,9 @@ export async function main(args) {
   budget.deadline = Date.now() + BUDGET_MS
   const holder = mkdtempSync(path.join(tmpdir(), 'replay-wt-'))
   const wt = path.join(holder, 'wt')
-  let prepared = false
+  Object.assign(scratch, { root, wt, holder, prepared: false })
+  process.once('SIGINT', () => interrupted(130))
+  process.once('SIGTERM', () => interrupted(143))
   const counts = { OK: 0, MISMATCH: 0, FAULT: 0 }
   const say = (kind, row, reason) => {
     counts[kind]++
@@ -373,7 +412,7 @@ export async function main(args) {
   try {
     try {
       prepareScratch(root, wt, ref)
-      prepared = true
+      scratch.prepared = true
       linkModules(root, wt)
     } catch (err) {
       console.log(
@@ -391,6 +430,7 @@ export async function main(args) {
         const res = await gradeRow(wt, row, baselines, wt, warned)
         if (typeof res === 'string') say('OK', row, res)
         else if (res.mismatch) say('MISMATCH', row, res.mismatch)
+        else if (res.warn) console.log(`WARNING: ${res.warn}`)
       } catch (err) {
         if (budget.exceeded) break
         if (err instanceof Ungraded) {
@@ -407,7 +447,8 @@ export async function main(args) {
       )
     }
   } finally {
-    if (prepared) cleanupWorktree(root, wt)
+    if (scratch.prepared) cleanupWorktree(root, wt)
+    scratch.prepared = false
     rmSync(holder, { recursive: true, force: true })
   }
   return finish(counts, total)

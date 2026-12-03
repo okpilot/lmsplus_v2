@@ -903,10 +903,20 @@ function collectSpawnOutput(child, maxBuffer, onOverflow) {
 /** Create the child, wire its output/exit handlers, and settle `spawnSuite`'s promise. */
 function runSpawnSuiteProcess(
   args,
-  { cwd, timeout, maxBuffer, killSignal = 'SIGKILL', command = 'node', detached = false },
+  {
+    cwd,
+    timeout,
+    maxBuffer,
+    killSignal = 'SIGKILL',
+    command = 'node',
+    detached = false,
+    onSpawn,
+    onClose,
+  },
   settle,
 ) {
   const child = spawn(command, args, { cwd, detached })
+  if (child.pid) onSpawn?.(child.pid)
   // A detached child leads its own process group: kill the group so grandchildren die with it.
   const kill = (signal) => {
     try {
@@ -922,6 +932,7 @@ function runSpawnSuiteProcess(
     if (done) return
     done = true
     clearTimeout(timer)
+    if (child.pid) onClose?.(child.pid)
     settle(result)
   }
   const timer = setTimeout(() => {
