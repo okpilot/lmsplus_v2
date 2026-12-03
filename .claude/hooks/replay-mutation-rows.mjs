@@ -75,7 +75,7 @@ function git(args, cwd) {
  * Throws when the last block is not parseable json, or on a well-formed row that is unsafe to run.
  */
 export function parseRows(text) {
-  const blocks = [...text.matchAll(/```json[^\n]*\n([\s\S]*?)\n```/g)]
+  const blocks = [...text.matchAll(/^```json[^\n]*\n([\s\S]*?)\n```[ \t\r]*$/gm)]
   const none = { rows: [], malformed: [], ignored: 0 }
   if (blocks.length === 0) return none
   const parsed = blocks.map((b, k) => {
@@ -182,7 +182,7 @@ export function vitestVerdict(status, outFile) {
   try {
     json = JSON.parse(readFileSync(outFile, 'utf8'))
   } catch {
-    return status === 0 ? 'green' : 'broken'
+    return 'broken'
   }
   if (status === 0) return json.numTotalTests === 0 ? 'broken' : 'green'
   return json.numFailedTests > 0 ? 'red' : 'broken'

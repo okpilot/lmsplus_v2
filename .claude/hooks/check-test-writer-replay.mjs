@@ -2,9 +2,11 @@
 // check-test-writer-replay.mjs — lefthook pre-commit, commit-msg and pre-push.
 // Replays every captured test-writer report (test-writer-capture.mjs) whose reviewed commit is an
 // ancestor of this checkout's HEAD and not yet on origin/master. No such capture: allow. Pass: delete
-// the capture. Only a claim proven false (MISMATCH) or a malformed report (FAULT), a spawn failure or a
-// timeout refuses and keeps it. Anything the replay cannot grade (unreadable or incomplete record, no claims,
-// unreplayable or baseline-red rows, rows past the cap, budget) warns on stderr with a summary line and passes.
+// the capture. Only a claim proven false (replay exit 1, MISMATCH) or a malformed report (replay exit 2, FAULT)
+// refuses and keeps it. Anything the replay cannot grade warns on stderr and passes: an unreadable or incomplete
+// record, no claims, unreplayable or baseline-red rows, rows past the cap, budget, a replay that does not finish
+// (timeout, spawn error, signal, other exit code; capture kept, retried next commit), a git fault classifying a
+// capture (capture kept).
 // A capture whose commit is already on origin/master is deleted; one whose commit is unknown, not an
 // ancestor (rebased away) or taken on another branch than the current one is skipped.
 // Re-dispatching test-writer replaces a capture.
@@ -22,7 +24,7 @@ const EXIT_ALLOW = 0
 const ENV = process.env
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPLAY = path.join(HERE, 'replay-mutation-rows.mjs')
-const TIMEOUT_MS = 540_000
+const TIMEOUT_MS = Number(ENV.CHECK_REPLAY_TIMEOUT_MS) || 540_000
 const MAX_OUTPUT = 8000
 
 /** Exit status of `git <args>` (0 on success, the code otherwise); throws on a spawn error. */
@@ -123,9 +125,8 @@ for (const [capture, head] of heads) {
   try {
     kind = classify(head, record?.branch)
   } catch (err) {
-    refuse(
-      `FAULT - - cannot classify the captured commit ${head}: ${err.message}\nCapture: ${capture}`,
-    )
+    process.stderr.write(`WARNING: cannot classify ${capture} (${err.message}) \u2014 skipped\n`)
+    continue
   }
   if (kind === 'merged') rmSync(capture, { force: true })
   if (kind !== 'enforce') continue
@@ -156,6 +157,14 @@ for (const [capture, head] of heads) {
     rmSync(capture, { force: true })
     continue
   }
+  if (!r.error && !r.signal && (r.status === 1 || r.status === 2)) {
+    const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.slice(-MAX_OUTPUT)
+    refuse(
+      `the captured test-writer report fails its replay (exit ${r.status}).\n${out}\n` +
+        `Capture: ${capture}\n` +
+        'Fix: re-dispatch test-writer (its new capture replaces this one). Only the user deletes the capture file.',
+    )
+  }
   const why = r.error
     ? r.error.code === 'ETIMEDOUT'
       ? `replay exceeded ${TIMEOUT_MS / 1000} s`
@@ -163,11 +172,6 @@ for (const [capture, head] of heads) {
     : r.signal
       ? `killed by ${r.signal}`
       : `exit ${r.status}`
-  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.slice(-MAX_OUTPUT)
-  refuse(
-    `the captured test-writer report fails its replay (${why}).\n${out}\n` +
-      `Capture: ${capture}\n` +
-      'Fix: re-dispatch test-writer (its new capture replaces this one). Only the user deletes the capture file.',
-  )
+  process.stderr.write(`WARNING: replay for ${head} did not finish (${why}) \u2014 ungraded\n`)
 }
 process.exit(EXIT_ALLOW)

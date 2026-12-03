@@ -9,8 +9,11 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -111,6 +114,26 @@ function snapshot(toplevel) {
   }
 }
 
+/** Write `<file>.tmp-<pid>`, then rename over `file`: a kill never leaves a half-written capture. */
+function writeAtomic(file, record) {
+  const tmp = `${file}.tmp-${process.pid}`
+  writeFileSync(tmp, JSON.stringify(record))
+  renameSync(tmp, file)
+}
+
+/** Remove `*.tmp-*` files older than an hour (a hook killed between write and rename). */
+function sweepTmp(dir) {
+  for (const f of readdirSync(dir)) {
+    if (!f.includes('.tmp-')) continue
+    try {
+      const p = path.join(dir, f)
+      if (Date.now() - statSync(p).mtimeMs > 3600_000) rmSync(p, { force: true })
+    } catch {
+      // raced with another hook
+    }
+  }
+}
+
 function main() {
   let input = null
   let parseError = null
@@ -136,6 +159,15 @@ function main() {
     branch,
     agent_id: typeof input?.agent_id === 'string' ? input.agent_id : '',
   }
+  mkdirSync(path.dirname(file), { recursive: true })
+  sweepTmp(path.dirname(file))
+  writeAtomic(file, {
+    head,
+    toplevel,
+    branch,
+    agent_id: record.agent_id,
+    error: 'capture incomplete',
+  })
   try {
     if (parseError) throw new Error(parseError)
     record.message = findMessage(input)
@@ -145,8 +177,7 @@ function main() {
     delete record.message
     delete record.ref
   }
-  mkdirSync(path.dirname(file), { recursive: true })
-  writeFileSync(file, JSON.stringify(record))
+  writeAtomic(file, record)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

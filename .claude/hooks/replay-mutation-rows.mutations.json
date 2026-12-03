@@ -139,13 +139,6 @@
       "note": "A green claim on a red file is a MISMATCH again."
     },
     {
-      "id": "replay-fence-closes-midline",
-      "find": "([\\s\\S]*?)\\n```/g",
-      "replace": "([\\s\\S]*?)```/g",
-      "expectRed": ["a row whose find contains a triple backtick fence still parses"],
-      "note": "A fence inside a row's text closes the block."
-    },
-    {
       "id": "replay-zero-tests-green",
       "find": "return json.numTotalTests === 0 ? 'broken' : 'green'",
       "replace": "return 'green'",
@@ -169,6 +162,22 @@
         "a replay sent SIGTERM mid-run leaves no live suite process and no replay worktree"
       ],
       "note": "The interrupt handler leaves live suite groups running."
+    },
+    {
+      "id": "replay-fence-unanchored",
+      "find": "/^```json[^\\n]*\\n([\\s\\S]*?)\\n```[ \\t\\r]*$/gm",
+      "replace": "/```json[^\\n]*\\n([\\s\\S]*?)\\n```/g",
+      "expectRed": [
+        "prose mentioning a json fence inline before a valid block still parses the rows"
+      ],
+      "note": "A fence match is no longer anchored to line starts."
+    },
+    {
+      "id": "replay-unreadable-report-green",
+      "find": "    return 'broken'\n  }\n  if (status === 0) return json",
+      "replace": "    return status === 0 ? 'green' : 'broken'\n  }\n  if (status === 0) return json",
+      "expectRed": ["vitestVerdict treats an unreadable report as broken even at status 0"],
+      "note": "An unreadable report at status 0 grades green."
     }
   ]
 }

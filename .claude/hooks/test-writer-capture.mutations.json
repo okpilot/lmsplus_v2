@@ -1,0 +1,33 @@
+{
+  "_": "Planted controls for the capture hook: a killed hook leaves a placeholder record; temp files are swept.",
+  "target": ".claude/hooks/test-writer-capture.mjs",
+  "suites": [
+    ".claude/hooks/test-writer-capture.test.mjs",
+    ".claude/hooks/test-writer-capture.atomic.test.mjs"
+  ],
+  "mutations": [
+    {
+      "id": "test-writer-capture-placeholder-dropped",
+      "find": "  writeAtomic(file, {\n    head,\n    toplevel,\n    branch,\n    agent_id: record.agent_id,\n    error: 'capture incomplete',\n  })\n",
+      "replace": "",
+      "expectRed": [
+        "a hook killed while snapshotting leaves a placeholder record with head, branch and error"
+      ],
+      "note": "No placeholder is written before the snapshot."
+    },
+    {
+      "id": "test-writer-capture-tmp-sweep-dropped",
+      "find": "  sweepTmp(path.dirname(file))\n",
+      "replace": "",
+      "expectRed": ["a .tmp- file older than an hour is removed and a fresh one is kept"],
+      "note": "Stale temp files are never removed."
+    },
+    {
+      "id": "test-writer-capture-tmp-sweep-all",
+      "find": "> 3600_000",
+      "replace": "> -1",
+      "expectRed": ["a .tmp- file older than an hour is removed and a fresh one is kept"],
+      "note": "A fresh temp file is removed too."
+    }
+  ]
+}

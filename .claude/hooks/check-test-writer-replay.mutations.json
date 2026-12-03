@@ -14,7 +14,8 @@
         "a capture taken on the same branch in another worktree is enforced",
         "a detached current HEAD enforces a capture that recorded a branch",
         "a capture that recorded a null branch is enforced on a named branch",
-        "a capture whose head object is corrupt refuses instead of being skipped"
+        "a replay that exits 1 still refuses and keeps the capture",
+        "a replay that exits 2 still refuses and keeps the capture"
       ],
       "note": "Every refusal exits 0."
     },
@@ -42,7 +43,12 @@
         "a report with prose only warns of no claims, prints the summary and deletes the record",
         "a report with a MUTATIONS: none line warns of no claims, prints the summary and deletes the record",
         "a report with an empty json array warns of no claims, prints the summary and deletes the record",
-        "an ungraded integration-test row passes with the replay warning and summary on stderr"
+        "an ungraded integration-test row passes with the replay warning and summary on stderr",
+        "a capture whose head object is corrupt warns it cannot classify it, keeps it and passes",
+        "a replay that exits with an unexpected code warns it did not finish, keeps the capture and passes",
+        "a replay that is killed by a signal warns it did not finish, keeps the capture and passes",
+        "a replay that times out warns it did not finish, keeps the capture and passes",
+        "a .tmp- file in the reports dir is neither replayed nor deleted"
       ],
       "note": "Every allow exits 1."
     },
@@ -57,7 +63,12 @@
         "keeps the capture after a refusal",
         "a capture taken on the same branch in another worktree is enforced",
         "a detached current HEAD enforces a capture that recorded a branch",
-        "a capture that recorded a null branch is enforced on a named branch"
+        "a capture that recorded a null branch is enforced on a named branch",
+        "a replay that exits with an unexpected code warns it did not finish, keeps the capture and passes",
+        "a replay that is killed by a signal warns it did not finish, keeps the capture and passes",
+        "a replay that times out warns it did not finish, keeps the capture and passes",
+        "a replay that exits 1 still refuses and keeps the capture",
+        "a replay that exits 2 still refuses and keeps the capture"
       ],
       "note": "A failed replay is treated as a pass: the capture is deleted and the commit allowed."
     },
@@ -118,17 +129,12 @@
       "note": "A capture already on origin/master is enforced instead of deleted."
     },
     {
-      "id": "check-test-writer-replay-unknown-head-not-skipped",
-      "find": "if (probe === 1) return 'skip'\n",
-      "replace": "",
-      "expectRed": ["a capture with a fabricated head is skipped"],
-      "note": "A capture whose commit object is missing is no longer skipped."
-    },
-    {
       "id": "check-test-writer-replay-probe-fault-skipped",
       "find": "if (probe === 1) return 'skip'\n  if (probe !== 0) throw new Error(`rev-parse --verify exited ${probe}`)",
       "replace": "if (probe !== 0) return 'skip'",
-      "expectRed": ["a capture whose head object is corrupt refuses instead of being skipped"],
+      "expectRed": [
+        "a capture whose head object is corrupt warns it cannot classify it, keeps it and passes"
+      ],
       "note": "Any probe failure, not only exit 1, skips the capture."
     },
     {
@@ -218,6 +224,35 @@
         "an ungraded integration-test row passes with the replay warning and summary on stderr"
       ],
       "note": "The summary line reports 0 graded and 0 ungraded whatever the replay printed."
+    },
+    {
+      "id": "check-test-writer-replay-unfinished-refuses",
+      "find": "if (!r.error && !r.signal && (r.status === 1 || r.status === 2)) {",
+      "replace": "if (true) {",
+      "expectRed": [
+        "a replay that exits with an unexpected code warns it did not finish, keeps the capture and passes",
+        "a replay that is killed by a signal warns it did not finish, keeps the capture and passes",
+        "a replay that times out warns it did not finish, keeps the capture and passes"
+      ],
+      "note": "A replay that does not finish refuses."
+    },
+    {
+      "id": "check-test-writer-replay-classify-fault-refuses",
+      "find": "process.stderr.write(`WARNING: cannot classify ${capture} (${err.message}) \\u2014 skipped\\n`)\n    continue",
+      "replace": "process.exit(1)",
+      "expectRed": [
+        "a capture whose head object is corrupt warns it cannot classify it, keeps it and passes"
+      ],
+      "note": "A git fault classifying a capture refuses."
+    },
+    {
+      "id": "check-test-writer-replay-timeout-env-ignored",
+      "find": "Number(ENV.CHECK_REPLAY_TIMEOUT_MS) || 540_000",
+      "replace": "540_000",
+      "expectRed": [
+        "a replay that times out warns it did not finish, keeps the capture and passes"
+      ],
+      "note": "The replay timeout ignores CHECK_REPLAY_TIMEOUT_MS."
     }
   ]
 }

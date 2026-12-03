@@ -143,7 +143,7 @@ jobs:
         run: node --test .claude/hooks/check-test-writer-replay.test.mjs
 
       - name: Test-writer SubagentStop capture hook — unit test
-        run: node --test .claude/hooks/test-writer-capture.test.mjs
+        run: node --test .claude/hooks/test-writer-capture.test.mjs .claude/hooks/test-writer-capture.atomic.test.mjs
 
       - name: Review-gate exempt-path predicate — unit test
         run: node --test .claude/hooks/review-gate-exempt.test.mjs
