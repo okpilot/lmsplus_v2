@@ -371,3 +371,43 @@ describe('getRoster end_reason (3.16c)', () => {
     },
   )
 })
+
+describe('getRoster end_reason_text (#1778)', () => {
+  it('maps end_reason_text onto endReasonText when an end reason is set', async () => {
+    mockRpc.mockResolvedValue({
+      data: [
+        rosterRow({
+          entries: [
+            {
+              ...ENTRY,
+              status: 'voided_attempt',
+              end_reason: 'misconduct',
+              end_reason_text: 'Phone on desk',
+            },
+          ],
+        }),
+      ],
+      error: null,
+    })
+    const r = await getRoster({ sittingId: SID, page: 1 })
+    expect(r?.rows[0]?.entries[0]?.endReasonText).toBe('Phone on desk')
+  })
+
+  it('is null when the entry has no end reason, even if text is present', async () => {
+    mockRpc.mockResolvedValue({
+      data: [rosterRow({ entries: [{ ...ENTRY, end_reason: null, end_reason_text: 'stray' }] })],
+      error: null,
+    })
+    const r = await getRoster({ sittingId: SID, page: 1 })
+    expect(r?.rows[0]?.entries[0]?.endReasonText).toBeNull()
+  })
+
+  it('is null when end_reason_text is absent', async () => {
+    mockRpc.mockResolvedValue({
+      data: [rosterRow({ entries: [{ ...ENTRY, end_reason: 'technical' }] })],
+      error: null,
+    })
+    const r = await getRoster({ sittingId: SID, page: 1 })
+    expect(r?.rows[0]?.entries[0]?.endReasonText).toBeNull()
+  })
+})
