@@ -83,7 +83,7 @@ test.describe('Invigilator attempt report (#1924)', () => {
     await page.goto(`/app/invigilation/${sittingId}/report?session=${sessionId}`)
     await expect(page.getByText('Voided').first()).toBeVisible()
     await expect(page.getByText(/\d+%/)).toHaveCount(0)
-    await expect(page.getByText('Voided. No answers were submitted.')).toBeVisible()
+    await expect(page.getByText('Voided. No graded answers to show.')).toBeVisible()
     await expect(page.getByText('Question Breakdown')).toHaveCount(0)
     await page.context().close()
   })

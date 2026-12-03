@@ -7,7 +7,7 @@ vi.mock('./question-breakdown', () => ({
 
 import { StaffReportBreakdown } from './staff-report-breakdown'
 
-const LINE = 'Voided. No answers were submitted.'
+const LINE = 'Voided. No graded answers to show.'
 const base = { questions: [], page: 1, pageSize: 10 }
 
 describe('StaffReportBreakdown', () => {
