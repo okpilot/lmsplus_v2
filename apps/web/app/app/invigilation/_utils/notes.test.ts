@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   canAddNote,
   canLogIncident,
+  canManageSitting,
   canModifyRecord,
   editedCaption,
   isStale,
@@ -83,5 +84,20 @@ describe('canLogIncident (B1)', () => {
 
   it.each(['scheduled', 'cancelled'] as const)('is false on a %s sitting', (s) => {
     expect(canLogIncident(s)).toBe(false)
+  })
+})
+
+describe('canManageSitting (X1)', () => {
+  it('is true for an admin viewer', () => {
+    expect(canManageSitting({ role: 'admin' })).toBe(true)
+  })
+  it('is false for an instructor viewer', () => {
+    expect(canManageSitting({ role: 'instructor' })).toBe(false)
+  })
+  it('is false for a null viewer', () => {
+    expect(canManageSitting(null)).toBe(false)
+  })
+  it('is false for an undefined viewer', () => {
+    expect(canManageSitting(undefined)).toBe(false)
   })
 })
