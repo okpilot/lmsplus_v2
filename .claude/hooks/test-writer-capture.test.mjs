@@ -300,6 +300,7 @@ const rec = (head, over = {}) => ({ head, branch: null, message: 'old', ref: 'r'
 // H1: a new capture supersedes older captures on its own history.
 test('a new capture removes an older null-branch capture on its history with the same toplevel', () => {
   const { root, c1 } = makeHistory()
+  git(root, 'checkout', '-q', '--detach')
   const old = seedCapture(root, c1, rec(c1, { toplevel: root }))
   const r = runHook(root, { ...base(root), last_assistant_message: 'Done.\n' })
   assert.equal(r.status, 0, r.stderr)
@@ -309,6 +310,7 @@ test('a new capture removes an older null-branch capture on its history with the
 
 test('a new capture keeps a capture whose head is not an ancestor of the new head', () => {
   const { root } = makeHistory()
+  git(root, 'checkout', '-q', '--detach')
   const side = unrelatedCommit(root)
   const kept = seedCapture(root, side, rec(side, { toplevel: root }))
   const r = runHook(root, { ...base(root), last_assistant_message: 'Done.\n' })
@@ -318,6 +320,7 @@ test('a new capture keeps a capture whose head is not an ancestor of the new hea
 
 test('a new capture keeps a fresh placeholder on its history', () => {
   const { root, c1 } = makeHistory()
+  git(root, 'checkout', '-q', '--detach')
   const kept = seedCapture(
     root,
     c1,
@@ -331,6 +334,7 @@ test('a new capture keeps a fresh placeholder on its history', () => {
 
 test('a new capture keeps an ancestor capture with a different toplevel and a null branch', () => {
   const { root, c1 } = makeHistory()
+  git(root, 'checkout', '-q', '--detach')
   const kept = seedCapture(root, c1, rec(c1, { toplevel: '/elsewhere/checkout' }))
   const r = runHook(root, { ...base(root), last_assistant_message: 'Done.\n' })
   assert.equal(r.status, 0, r.stderr)
@@ -357,9 +361,38 @@ test('a new capture removes an ancestor capture with a different toplevel and th
 
 test('an error-record capture leaves the older ancestor capture in place', () => {
   const { root, c1 } = makeHistory()
+  git(root, 'checkout', '-q', '--detach')
   const old = seedCapture(root, c1, rec(c1, { toplevel: root }))
   const r = runHook(root, { ...base(root) })
   assert.equal(r.status, 0, r.stderr)
   assert.equal(typeof readCapture(root).error, 'string')
   assert.equal(existsSync(old), true, 'error record swept the older capture')
+})
+
+// J1/L2: branch-to-branch comparison supersedes only within the same branch.
+test('a new capture keeps an ancestor capture of a different branch in the same toplevel', () => {
+  const { root, c1 } = makeHistory()
+  git(root, 'checkout', '-q', '-b', 'feat/y')
+  const kept = seedCapture(root, c1, rec(c1, { toplevel: root, branch: 'x' }))
+  const r = runHook(root, { ...base(root), last_assistant_message: 'Done.\n' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(existsSync(kept), true, 'a different-branch capture was removed')
+})
+
+test('a new detached capture keeps an ancestor capture that has a branch', () => {
+  const { root, c1 } = makeHistory()
+  git(root, 'checkout', '-q', '--detach')
+  const kept = seedCapture(root, c1, rec(c1, { toplevel: root, branch: 'x' }))
+  const r = runHook(root, { ...base(root), last_assistant_message: 'Done.\n' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(existsSync(kept), true, 'a branch capture was removed by a detached capture')
+})
+
+test('a new capture on a branch keeps an ancestor null-branch capture of the same toplevel', () => {
+  const { root, c1 } = makeHistory()
+  git(root, 'checkout', '-q', '-b', 'feat/y')
+  const kept = seedCapture(root, c1, rec(c1, { toplevel: root }))
+  const r = runHook(root, { ...base(root), last_assistant_message: 'Done.\n' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(existsSync(kept), true, 'a null-branch capture was removed by a branch capture')
 })

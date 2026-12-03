@@ -10,6 +10,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -1013,4 +1014,40 @@ test('a capture holding invalid json is a FAULT with exit 2 and a SUMMARY', () =
   assert.equal(r.status, 2, `${r.stdout}\n${r.stderr}`)
   assert.match(r.stdout, /^FAULT /m, r.stdout)
   assert.match(r.stdout, /^SUMMARY ok=0 mismatch=0 fault=1\b/m, r.stdout)
+})
+
+// L1: a linked worktree without node_modules links the main checkout's directories into the scratch.
+test('a linked worktree without node_modules gets scratch links pointing at the main checkout', () => {
+  const main = makeRepo({
+    '.gitignore': 'node_modules\n',
+    'apps/web/package.json': '{"name":"@t/web"}\n',
+    'packages/a/package.json': '{"name":"@t/a"}\n',
+  })
+  for (const d of ['.', 'apps/web', 'packages/a']) write(main.root, `${d}/node_modules/marker`, 'm')
+  const mainReal = realpathSync(main.root)
+  const checks = ['.', 'apps/web', 'packages/a']
+    .map(
+      (d) =>
+        `  assert.equal(realpathSync(path.join(here, '${d}', 'node_modules')), path.join(${JSON.stringify(mainReal)}, '${d}', 'node_modules'), '${d}')`,
+    )
+    .join('\n')
+  write(
+    main.root,
+    'src/nm.test.mjs',
+    `import assert from 'node:assert/strict'\nimport { realpathSync } from 'node:fs'\nimport path from 'node:path'\nimport { test } from 'node:test'\nimport { fileURLToPath } from 'node:url'\nimport { add } from './add.mjs'\ntest('links', () => {\n  const here = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')\n  assert.equal(add(2, 3), 5)\n${checks}\n})\n`,
+  )
+  git(main.root, 'add', '-A')
+  git(main.root, 'commit', '-q', '-m', 'nm')
+  const holder = mkdtempSync(path.join(tmpdir(), 'replay-linked-'))
+  made.push(holder)
+  const linked = path.join(holder, 'wt')
+  git(main.root, 'worktree', 'add', '-q', '--detach', linked, 'HEAD')
+  git(linked, 'config', 'user.email', 't@t')
+  git(linked, 'config', 'user.name', 't')
+  git(linked, 'update-ref', 'refs/remotes/origin/master', 'HEAD')
+  assert.equal(existsSync(path.join(linked, 'node_modules')), false)
+  const repo = { root: linked, scratch: main.scratch, aux: main.aux }
+  const r = run(repo, [row({ test: 'src/nm.test.mjs' })])
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 1, r.out)
 })
