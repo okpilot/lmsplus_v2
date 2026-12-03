@@ -1,7 +1,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { reportUrl } from '@/lib/constants/report-paths'
-import { effectiveLimitSeconds } from '@/lib/session-deadline'
+import { effectiveLimitSeconds, SESSION_GRACE_SECONDS } from '@/lib/session-deadline'
 import { parseStartedAt } from '../_utils/parse-started-at'
 import { clearActiveSessionIfCurrent } from '../_utils/quiz-session-storage'
 import {
@@ -16,6 +16,7 @@ import { armHardNavFallback } from './quiz-submit-handlers'
 const SESSION_STATUS_POLL_MS = 10_000
 const SESSION_STATUS_TIMEOUT_MS = 8_000
 const UNAUTHORIZED_LIMIT = 2
+const DEADLINE_FOLLOWUP_MS = 2_000
 
 type PollResult =
   | { kind: 'ok'; extraSeconds: number; ended: boolean }
@@ -31,6 +32,18 @@ type PollState = {
   reloaded: boolean
   unauthorized: number
   controller: AbortController | null
+}
+
+function initialPollState(): PollState {
+  return {
+    inFlight: false,
+    pendingTick: false,
+    disposed: false,
+    done: false,
+    reloaded: false,
+    unauthorized: 0,
+    controller: null,
+  }
 }
 
 function reloadKey(sessionId: string): string {
@@ -151,17 +164,38 @@ async function runTick(state: PollState, req: TickRequest, isDeadline: boolean):
   }
 }
 
+type DeadlinePlan = Readonly<{ delayMs: number; windowEndMs: number }>
+
+function planDeadline(deadlineMs: number | null): DeadlinePlan | null {
+  if (deadlineMs === null) return null
+  return {
+    delayMs: Math.max(0, deadlineMs - Date.now()),
+    windowEndMs: deadlineMs + SESSION_GRACE_SECONDS * 1000,
+  }
+}
+
 /**
- * Polls every 10 s, once at the deadline (null: none) and when the tab returns. The 8 s request
- * timeout fits inside the 10 s auto-submit; the server adds 30 s grace.
+ * Polls every 10 s, at the deadline (null plan: none) and when the tab returns. From the deadline
+ * until the server grace ends it also polls every 2 s, so a late extension lands before the
+ * 10 s auto-submit. The 8 s request timeout fits inside the 10 s auto-submit.
  */
 function startPolling(
   state: PollState,
   tick: (isDeadline: boolean) => void,
-  deadlineDelayMs: number | null,
+  plan: DeadlinePlan | null,
 ) {
   const interval = setInterval(() => tick(false), SESSION_STATUS_POLL_MS)
-  const deadline = deadlineDelayMs === null ? null : setTimeout(() => tick(true), deadlineDelayMs)
+  let followUp: ReturnType<typeof setInterval> | null = null
+  const onDeadline = () => {
+    tick(true)
+    if (plan === null) return
+    followUp = setInterval(() => {
+      const over = state.done || state.disposed || Date.now() > plan.windowEndMs
+      if (over && followUp !== null) clearInterval(followUp)
+      else tick(true)
+    }, DEADLINE_FOLLOWUP_MS)
+  }
+  const deadline = plan === null ? null : setTimeout(onDeadline, plan.delayMs)
   const onVisible = () => {
     if (!document.hidden) tick(false)
   }
@@ -170,18 +204,36 @@ function startPolling(
     state.disposed = true
     clearInterval(interval)
     if (deadline !== null) clearTimeout(deadline)
+    if (followUp !== null) clearInterval(followUp)
     document.removeEventListener('visibilitychange', onVisible)
     state.controller?.abort()
   }
 }
 
 function deadlineMsOf(
-  startedAt: string | undefined,
+  startMs: number,
   timeLimitSeconds: number | null,
   extraSeconds: number,
 ): number | null {
   if (timeLimitSeconds === null) return null
-  return parseStartedAt(startedAt) + effectiveLimitSeconds(timeLimitSeconds, extraSeconds) * 1000
+  return startMs + effectiveLimitSeconds(timeLimitSeconds, extraSeconds) * 1000
+}
+
+/** Report navigation: soft replace, then a hard-nav fallback cleared on unmount. */
+function useReportReplace(): (url: string) => void {
+  const router = useRouter()
+  const fallbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(
+    () => () => {
+      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
+    },
+    [],
+  )
+  return (url) => {
+    const token = runnerToken()
+    router.replace(url)
+    armHardNavFallback(fallbackTimer, url, () => isCurrentRunner(token))
+  }
 }
 
 type PollOptions = Readonly<{
@@ -196,46 +248,25 @@ type PollOptions = Readonly<{
 /** Student's own exam status: extra time granted and attempt ended. */
 export function useSessionStatusPoll(opts: PollOptions): { extraSeconds: number } {
   const { userId, sessionId, enabled, initialExtraSeconds, startedAt } = opts
-  const timeLimitSeconds = opts.timeLimitSeconds ?? null
-  const router = useRouter()
+  const startRef = useRef<number | null>(null)
+  startRef.current ??= parseStartedAt(startedAt)
   const [polled, setPolled] = useState(0)
   const extraSeconds = Math.max(polled, initialExtraSeconds)
-  const deadlineMs = deadlineMsOf(startedAt, timeLimitSeconds, extraSeconds)
-  const fallbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const replace = (url: string) => {
-    const token = runnerToken()
-    router.replace(url)
-    armHardNavFallback(fallbackTimer, url, () => isCurrentRunner(token))
-  }
-  const tick = useEffectEvent((state: PollState, isDeadline: boolean) =>
-    runTick(
-      state,
-      {
-        sessionId,
-        onResult: (r) => applyResult({ userId, sessionId, replace, setPolled }, state, r),
-      },
-      isDeadline,
-    ),
-  )
-  useEffect(
-    () => () => {
-      if (fallbackTimer.current) clearTimeout(fallbackTimer.current)
-    },
-    [],
-  )
+  const deadlineMs = deadlineMsOf(startRef.current, opts.timeLimitSeconds ?? null, extraSeconds)
+  const replace = useReportReplace()
+  const tick = useEffectEvent((state: PollState, isDeadline: boolean) => {
+    const onResult = (r: PollResult) =>
+      applyResult({ userId, sessionId, replace, setPolled }, state, r)
+    return runTick(state, { sessionId, onResult }, isDeadline)
+  })
   useEffect(() => {
     if (!enabled) return
-    const state: PollState = {
-      inFlight: false,
-      pendingTick: false,
-      disposed: false,
-      done: false,
-      reloaded: false,
-      unauthorized: 0,
-      controller: null,
-    }
-    const delay = deadlineMs === null ? null : Math.max(0, deadlineMs - Date.now())
-    return startPolling(state, (isDeadline) => void tick(state, isDeadline), delay)
+    const state = initialPollState()
+    return startPolling(
+      state,
+      (isDeadline) => void tick(state, isDeadline),
+      planDeadline(deadlineMs),
+    )
   }, [enabled, deadlineMs])
   return { extraSeconds }
 }
