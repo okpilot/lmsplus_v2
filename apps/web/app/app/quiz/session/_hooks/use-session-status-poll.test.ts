@@ -273,6 +273,10 @@ describe('useSessionStatusPoll', () => {
     await tick()
     await tick()
     expect(reload).not.toHaveBeenCalled()
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    await tick()
+    await tick()
+    expect(mockFetch).toHaveBeenCalledTimes(1)
   })
 
   // F1
@@ -459,8 +463,32 @@ describe('useSessionStatusPoll', () => {
     expect(sessionStorage.getItem(KEY)).toBeNull()
   })
 
-  // AC 27
-  it('reloads once and does not crash when sessionStorage throws', async () => {
+  // AC 27 (P3, P4)
+  it('does not reload and stops polling on a 404 when sessionStorage throws', async () => {
+    const boom = () => {
+      throw new Error('denied')
+    }
+    const spies = [
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(boom),
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(boom),
+      vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(boom),
+    ]
+    try {
+      mockFetch.mockResolvedValue(respond(404, { error: 'not_found' }))
+      mountPoll()
+      await tick()
+      expect(reload).not.toHaveBeenCalled()
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      await tick()
+      await tick()
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+    } finally {
+      for (const s of spies) s.mockRestore()
+    }
+  })
+
+  // P3 (Q2)
+  it('does not reload and keeps polling on a 403 when sessionStorage throws', async () => {
     const boom = () => {
       throw new Error('denied')
     }
@@ -473,9 +501,84 @@ describe('useSessionStatusPoll', () => {
       mockFetch.mockResolvedValue(respond(403, { error: 'inactive' }))
       mountPoll()
       await tick()
-      expect(reload).toHaveBeenCalledTimes(1)
+      await tick()
+      await tick()
+      expect(reload).not.toHaveBeenCalled()
+      expect(mockFetch).toHaveBeenCalledTimes(3)
     } finally {
       for (const s of spies) s.mockRestore()
     }
+  })
+
+  // P4
+  it('stops polling after a 404 suppressed by an existing reload key', async () => {
+    sessionStorage.setItem(KEY, '1')
+    mockFetch.mockResolvedValue(respond(404, { error: 'not_found' }))
+    mountPoll()
+    await tick()
+    await tick()
+    await tick()
+    expect(reload).not.toHaveBeenCalled()
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
+  // P4 (Q2)
+  it('keeps polling after a 403 suppressed by an existing reload key', async () => {
+    sessionStorage.setItem(KEY, '1')
+    mockFetch.mockResolvedValue(respond(403, { error: 'inactive' }))
+    mountPoll()
+    await tick()
+    await tick()
+    await tick()
+    expect(reload).not.toHaveBeenCalled()
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+  })
+
+  // P4 (Q2)
+  it('keeps polling after two 401 responses suppressed by an existing reload key', async () => {
+    sessionStorage.setItem(KEY, '1')
+    mockFetch.mockResolvedValue(respond(401, { error: 'unauthenticated' }))
+    mountPoll()
+    for (let i = 0; i < 4; i++) await tick()
+    expect(reload).not.toHaveBeenCalled()
+    expect(mockFetch).toHaveBeenCalledTimes(4)
+  })
+
+  // P1
+  describe('deadline tick while hidden', () => {
+    const NOW = new Date('2026-10-01T10:00:00.000Z').getTime()
+    beforeEach(() => vi.setSystemTime(NOW))
+
+    it('fetches at the deadline while the tab is hidden', async () => {
+      setHidden(true)
+      mountPoll({ startedAt: new Date(NOW).toISOString(), timeLimitSeconds: 4 })
+      await tick(4_000)
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('makes no fetch from an interval tick while the tab is hidden', async () => {
+      setHidden(true)
+      mountPoll({ timeLimitSeconds: null })
+      await tick(MS)
+      await tick(MS)
+      expect(mockFetch).not.toHaveBeenCalled()
+    })
+
+    // Q1
+    it('runs exactly one more fetch when the in-flight request settles after a hidden deadline tick', async () => {
+      const resolvers: ((v: unknown) => void)[] = []
+      mockFetch.mockImplementation(() => new Promise((r) => resolvers.push(r)))
+      mountPoll({ startedAt: new Date(NOW).toISOString(), timeLimitSeconds: 12 })
+      await tick(MS)
+      setHidden(true)
+      await tick(2_000)
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      mockFetch.mockResolvedValue(OK())
+      await act(async () => {
+        resolvers[0]?.(OK())
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(mockFetch).toHaveBeenCalledTimes(2)
+    })
   })
 })

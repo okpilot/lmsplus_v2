@@ -91,6 +91,21 @@ describe('useQuizTimer', () => {
     expect(result.current.timeExpired).toBe(true)
     expect(setShow).not.toHaveBeenCalled()
   })
+
+  // P2
+  it('closes the dialog and re-arms once submitting turns false after a raise seen while submitting', () => {
+    const { setShow, result, rerender } = setup()
+    act(() => result.current.handleTimeExpired())
+    setShow.mockClear()
+    rerender({ limit: 900, submitting: true })
+    expect(result.current.timeExpired).toBe(true)
+    rerender({ limit: 900, submitting: false })
+    expect(result.current.timeExpired).toBe(false)
+    expect(setShow).toHaveBeenCalledWith(false)
+    setShow.mockClear()
+    act(() => result.current.handleTimeExpired())
+    expect(setShow).toHaveBeenCalledWith(true)
+  })
 })
 
 describe('useQuizTimer with the finish dialog auto-submit countdown', () => {
