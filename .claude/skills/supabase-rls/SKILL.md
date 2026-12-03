@@ -92,7 +92,7 @@ $$;
 one does its policy does not necessarily key on it. `quiz_session_answers` and
 `flagged_questions` have no such column at all. `student_responses` does have one,
 and describing its policy SET matters: its student-facing policy keys on
-`student_id = (select auth.uid())` (`students_read_responses`), while a second, role-gated
+`student_id = (select auth.uid())` (`students_read_responses`), while a second, admin-gated
 policy DOES key on `organization_id` (`instructors_read_students`, mig 001:393,
 never dropped) — which is why `docs/security.md` §3 "Multiple Permissive SELECT
 Policies — RPCs Must Scope Explicitly" requires a per-caller RPC reading it to
