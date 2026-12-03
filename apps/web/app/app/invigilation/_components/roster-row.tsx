@@ -1,6 +1,7 @@
 'use client'
 
 import { ChevronRight } from 'lucide-react'
+import Link from 'next/link'
 import { Fragment, useState } from 'react'
 import { entryStatusText } from '@/app/app/admin/internal-exams/sittings/_utils/entry-text'
 import { StatusText } from '@/components/kit/status-text'
@@ -13,7 +14,13 @@ import type { AdmitErrorHandler } from '../_hooks/use-admit-error'
 import { useAttemptNotes } from '../_hooks/use-attempt-notes'
 import { type AdmitContext, actionsColumn, admittedText, canAdmit } from '../_utils/admit'
 import { canAddNote, notesSuffix } from '../_utils/notes'
-import { answeredText, endReasonDetail, lastActivityText, resultText } from '../_utils/roster-cells'
+import {
+  answeredText,
+  endReasonDetail,
+  lastActivityText,
+  reportHref,
+  resultText,
+} from '../_utils/roster-cells'
 import type { Viewer } from '../[sittingId]/load-sitting-view'
 import type { RosterRow } from '../queries'
 import { AdmitButton } from './admit-button'
@@ -58,8 +65,9 @@ type DetailProps = {
   notes: Notes
 }
 
-function RowFacts({ row }: Readonly<{ row: RosterRow }>) {
+function RowFacts({ row, sittingId }: Readonly<{ row: RosterRow; sittingId: string }>) {
   const endDetail = endReasonDetail(row)
+  const report = reportHref(row, sittingId)
   return (
     <>
       <p>Last activity (UTC): {lastActivityText(row)}</p>
@@ -69,6 +77,13 @@ function RowFacts({ row }: Readonly<{ row: RosterRow }>) {
         Result: <Result row={row} />
       </div>
       {endDetail !== null && <p className="whitespace-pre-wrap break-words">{endDetail}</p>}
+      {report !== null && (
+        <p>
+          <Link href={report} className="text-foreground underline underline-offset-2">
+            View report
+          </Link>
+        </p>
+      )}
     </>
   )
 }
@@ -82,7 +97,7 @@ function RosterRowDetail({ row, admit, viewer, sittingId, notes }: Readonly<Deta
         className="space-y-1 whitespace-normal text-caption text-muted-foreground"
       >
         <RosterRowCodes row={row} />
-        <RowFacts row={row} />
+        <RowFacts row={row} sittingId={sittingId} />
         <AttemptNotes
           row={row}
           sittingId={sittingId}

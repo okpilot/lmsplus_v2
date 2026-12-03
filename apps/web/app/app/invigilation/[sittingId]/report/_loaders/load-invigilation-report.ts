@@ -1,0 +1,46 @@
+import { notFound, redirect } from 'next/navigation'
+import { redirectOnPageOverflow, UUID_RE } from '@/app/app/quiz/report/_utils/report-view-logic'
+import { PAGE_SIZE, type QuizReportQuestion } from '@/lib/queries/quiz-report'
+import { parsePageParam } from '@/lib/utils/parse-page-param'
+import {
+  getInvigilationReportQuestions,
+  getInvigilationReportSummary,
+  type InvigilationReportSummary,
+} from '../../../report-queries'
+
+export type InvigilationReportData = {
+  summary: InvigilationReportSummary
+  questions: QuizReportQuestion[]
+  totalCount: number
+  page: number
+}
+
+/** Validates the URL, reads summary and questions in parallel, and redirects or 404s on any invalid state. */
+export async function loadInvigilationReport(opts: {
+  sittingId: string
+  sessionId?: string
+  pageParam?: string
+}): Promise<InvigilationReportData> {
+  const { sittingId, sessionId, pageParam } = opts
+  const rosterUrl = `/app/invigilation/${sittingId}`
+  if (!sessionId || !UUID_RE.test(sessionId)) redirect(rosterUrl)
+
+  const page = parsePageParam(pageParam)
+  const [summary, result] = await Promise.all([
+    getInvigilationReportSummary(sessionId),
+    getInvigilationReportQuestions({ sessionId, page }),
+  ])
+  if (!summary) redirect(rosterUrl)
+  if (summary.sittingId !== sittingId || summary.mode !== 'internal_exam') notFound()
+  if (!result.ok) redirect(rosterUrl)
+
+  redirectOnPageOverflow(
+    `/app/invigilation/${sittingId}/report`,
+    sessionId,
+    page,
+    result.totalCount,
+    PAGE_SIZE,
+  )
+
+  return { summary, questions: result.questions, totalCount: result.totalCount, page }
+}
