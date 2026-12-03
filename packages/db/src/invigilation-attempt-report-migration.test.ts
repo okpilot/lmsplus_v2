@@ -87,15 +87,19 @@ describe('#1924 migration 20261203000300 (B3, B4, B10)', () => {
     expect(b).toMatch(/deleted_at\s+IS\s+NULL/i)
   })
 
-  it('answer keys return no rows for a voided session', () => {
-    expect(body('public\\.get_invigilation_report_answer_keys')).toMatch(
-      /voided_at\s+IS\s+NOT\s+NULL/i,
-    )
+  it('answer keys body has no voided filter', () => {
+    expect(body('public\\.get_invigilation_report_answer_keys')).not.toMatch(/voided_at/i)
   })
 
-  it('nulls score and is_correct for a voided attempt', () => {
-    expect(body('public\\.get_invigilation_report_session')).toMatch(/voided_at/)
-    expect(body('public\\.list_invigilation_report_answers')).toMatch(/voided_at/)
+  it('answers body does not null is_correct on voided_at', () => {
+    const b = body('public\\.list_invigilation_report_answers')
+    expect(b).not.toMatch(/CASE\s+WHEN[^;]*voided_at/is)
+  })
+
+  it('session body keeps the score CASE on voided_at', () => {
+    expect(body('public\\.get_invigilation_report_session')).toMatch(
+      /CASE\s+WHEN[^;]*voided_at\s+IS\s+NULL/is,
+    )
   })
 
   it('leaves the admin report RPCs untouched', () => {

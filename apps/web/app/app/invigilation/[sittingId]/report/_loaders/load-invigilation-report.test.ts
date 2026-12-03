@@ -89,14 +89,15 @@ describe('loadInvigilationReport', () => {
     ).rejects.toThrow(`REDIRECT:/app/invigilation/${SITTING}/report?session=${SESSION}&page=3`)
   })
 
-  it('skips the questions reader and returns empty questions for a voided summary', async () => {
+  it('loads the questions for a voided summary like any ended attempt', async () => {
     const s = summary({ voided: true })
+    const qs = [{ questionId: 'q1', correctOptionId: 'b' }]
     mockSummary.mockResolvedValue(s)
-    mockQuestions.mockResolvedValue(ok())
+    mockQuestions.mockResolvedValue({ ok: true, questions: qs, totalCount: 1 })
     await expect(
       loadInvigilationReport({ sittingId: SITTING, sessionId: SESSION }),
-    ).resolves.toEqual({ summary: s, questions: [], totalCount: 0, page: 1 })
-    expect(mockQuestions).not.toHaveBeenCalled()
+    ).resolves.toEqual({ summary: s, questions: qs, totalCount: 1, page: 1 })
+    expect(mockQuestions).toHaveBeenCalledTimes(1)
   })
 
   it('returns summary, questions, total and page on success', async () => {

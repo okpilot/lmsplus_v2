@@ -314,7 +314,7 @@ describe('invigilation attempt report (app-layer integration)', () => {
   })
 
   describe('voided attempt', () => {
-    it('returns NULL score fields and voided_at, and NULL is_correct per answer', async () => {
+    it('returns NULL score fields and voided_at, and the stored is_correct per answer', async () => {
       const sc = await scene({ voided: true })
       const s = await summaryOf(clients.insA as Client, sc.sess)
       expect(s.error).toBeNull()
@@ -327,8 +327,8 @@ describe('invigilation attempt report (app-layer integration)', () => {
       expect(row?.voided_at).not.toBeNull()
       const a = await answersOf(clients.insA as Client, sc.sess)
       expect((a.data as { is_correct: boolean | null }[]).map((x) => x.is_correct)).toEqual([
-        null,
-        null,
+        true,
+        false,
       ])
     })
 
@@ -339,27 +339,24 @@ describe('invigilation attempt report (app-layer integration)', () => {
       expect(s).toMatchObject({ voided: true, passed: null })
     })
 
-    it('returns no answer-key rows and no error from the keys RPC', async () => {
+    it('returns the answer keys from the keys RPC like any ended attempt', async () => {
       const sc = await scene({ voided: true })
       const r = await (clients.insA as Client).rpc('get_invigilation_report_answer_keys', {
         p_session_id: sc.sess,
       })
       expect(r.error).toBeNull()
-      expect(r.data).toEqual([])
+      expect(r.data).not.toEqual([])
+      expect(JSON.stringify(r.data)).toContain(questionIds[0] as string)
     })
 
-    it('exposes no correct answer through getInvigilationReportQuestions', async () => {
+    it('returns the questions with their correct keys through getInvigilationReportQuestions', async () => {
       const sc = await scene({ voided: true })
       await signInAs(email('insA'), password)
       const r = await getInvigilationReportQuestions({ sessionId: sc.sess, page: 1 })
       expect(r.ok).toBe(true)
       if (!r.ok) return
-      for (const q of r.questions) {
-        for (const [k, v] of Object.entries(q)) {
-          if (/correct/i.test(k) && !/^is_?correct$/i.test(k))
-            expect([null, undefined, ''], k).toContain(v)
-        }
-      }
+      expect(r.questions).toHaveLength(2)
+      expect(r.questions[0]).toMatchObject({ correctOptionId: 'b' })
     })
   })
 

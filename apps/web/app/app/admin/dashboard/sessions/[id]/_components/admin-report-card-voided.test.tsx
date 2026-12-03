@@ -31,9 +31,9 @@ const summary: AdminQuizReportSummary = {
 const props = { questions: [], page: 1, totalCount: 0, pageSize: 10 }
 
 describe('AdminReportCard voided', () => {
-  it('renders no question breakdown when the summary is voided', () => {
+  it('renders the question breakdown and the Voided summary when the summary is voided', () => {
     render(<AdminReportCard {...props} summary={{ ...summary, voided: true }} />)
-    expect(screen.queryByTestId('question-breakdown')).toBeNull()
+    expect(screen.getByTestId('question-breakdown')).toBeInTheDocument()
     expect(screen.getAllByText('Voided').length).toBeGreaterThan(0)
   })
 
