@@ -12,6 +12,7 @@ export const NOTE_GONE = `This note no longer exists. ${RELOAD}`
 export const INCIDENT_GONE = `This incident no longer exists. ${RELOAD}`
 export const RECORD_GONE = `This record is no longer in your sitting. ${RELOAD}`
 export const ATTEMPT_GONE = `This attempt is no longer in your sitting. ${RELOAD}`
+export const ATTEMPT_ENDED = `This attempt has already ended. ${RELOAD}`
 
 /** `overrides` win over `SITTING_RPC_ERRORS` for the exact RPC token. */
 export function noteFailure(

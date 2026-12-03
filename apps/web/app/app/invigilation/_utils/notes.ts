@@ -27,6 +27,13 @@ export function canAddNote(row: Pick<RosterRow, 'sessionId'>, status: SittingSta
   return row.sessionId !== null && WRITABLE.has(status)
 }
 
+export function canEndAttempt(
+  row: Pick<RosterRow, 'status' | 'sessionId'>,
+  status: SittingStatus,
+): boolean {
+  return row.status === 'running' && canAddNote(row, status)
+}
+
 export function canLogIncident(status: SittingStatus | null): boolean {
   return WRITABLE.has(status)
 }
