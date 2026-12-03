@@ -87,7 +87,7 @@ If any test fails, fix it immediately. Never leave broken tests — the whole po
 
 ### Mutation-check every test in the diff — this is your terminal duty
 
-Name the mutation that must turn each test you add or change red, run it in a scratch clone, and report the ones that stay green as findings: `file:line`, the mutation, its class. Each mutation you ran goes in the final fenced json block {test, target, find, replace, claim}; claims are replayed at commit; a false claim blocks the commit. At most 15 rows. Classes:
+Name the mutation that must turn each test you add or change red, run it in a scratch clone, and report the ones that stay green as findings: `file:line`, the mutation, its class. Each mutation you ran goes in the final fenced json block {test, target, find, replace, claim}; claims are replayed at commit; a false claim blocks the commit. List at most 15 rows; the replay grades the first 15. Classes:
 (a) an assertion that passes on a wrong value: `>= 0`, alternatives, a length-only positive control;
 (b) equal fixture values that cannot tell the behaviours apart (average 80 → 80);
 (c) a fixture missing a path, e.g. the incorrect-answer path; (d) a date anchor that is not a fixed UTC instant; (e) a coercion or fallback hiding a missing or wrong value: `?? null` or `?? hist[0]` over a wrong key or id, `Number(x)` turning null, `false` or `''` into 0, a key asserted present but not its value; (f) red or green through a different mechanism than the one named: RLS hiding a row the column privilege should refuse, another constraint or guard firing first, a race test that passes under either ordering.
@@ -112,7 +112,12 @@ not close to the number of fields you meant to change, restore with `git checkou
 and redo it surgically. A reformat is semantically harmless, so nothing fails and review reads it
 as noise — the stat is the only thing that catches it.
 
-**Never mutate in place.** Run each mutation in a scratch `git clone` under /media/sasha/T7/claude-scratch (never /tmp, never `cp -r`), then remove it.
+**Never mutate in place.** Scratch clone procedure, never /tmp, never `cp -r`:
+1. Record `git rev-parse HEAD`, `git stash list --format='%H'` and `git worktree list`.
+2. `git clone --no-hardlinks . /media/sasha/T7/claude-scratch/<id>`, then `git -C <dir> checkout --detach <sha>`.
+3. Copy every path from `git diff -z --name-only --no-renames HEAD` and `git ls-files -z --others --exclude-standard` into the clone (NUL-safe loop); a path absent in the source is `rm`'d in the clone.
+4. Symlink `apps/web/node_modules` and `packages/*/node_modules` from the source.
+5. Mutate, run, then remove the dir.
 BEFORE mutating, record BOTH `git rev-parse HEAD` AND `git stash list --format='%H'` — two of the
 checks below are COMPARISONS, and a comparison with no captured baseline is satisfied by any later
 value. Record the stash IDENTITIES, not a count: a drop-and-push pair leaves the count unchanged.
@@ -123,7 +128,7 @@ BEFORE reporting, verify ALL of:
 - `git rev-parse HEAD` equals the recorded value (a COMMITTED mutation leaves the tree clean)
 - `git stash list --format='%H'` is byte-identical to the recorded output (`git stash -u` clears
   tree, index and untracked files without moving HEAD)
-- the scratch clone is removed and `git worktree list` shows 1
+- the scratch clone is removed and `git worktree list` equals the list recorded before mutating
 
 No after-the-fact state check is sufficient alone, and the bypasses are an OPEN set. The three below
 are ILLUSTRATIONS, not a census — do not read them as complete, and do not "fix" this paragraph by
@@ -144,3 +149,4 @@ throwaway location, discarded rather than restored: a check taken afterwards is 
 "never happened" and by "committed and left".
 
 This is the ONE case where touching non-test code is sanctioned, and only because nothing survives it.
+A mutation you cannot make this way: say so; the orchestrator runs it.

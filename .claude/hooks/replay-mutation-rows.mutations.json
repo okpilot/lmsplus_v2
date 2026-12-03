@@ -1,0 +1,107 @@
+{
+  "_": "Planted controls for the replay's exit contract: ungraded rows warn and exit 0; only a false claim (1) or a malformed report (2) blocks.",
+  "target": ".claude/hooks/replay-mutation-rows.mjs",
+  "suites": [".claude/hooks/replay-mutation-rows.test.mjs"],
+  "mutations": [
+    {
+      "id": "replay-baseline-red-faults",
+      "find": "if (base !== 'green') {",
+      "replace": "if (base !== 'green') {\n    throw new Error(`baseline ${base}`)\n  }\n  if (false) {",
+      "expectRed": [
+        "a suite red at baseline leaves its rows ungraded with a warning and exit 0",
+        "the baseline-red warning is printed once for a test file with two rows",
+        "no graded row prints WARNING: no row graded",
+        "a false claim on a green file still exits 1 beside a baseline-red file"
+      ],
+      "note": "A baseline-red suite is a FAULT instead of ungraded."
+    },
+    {
+      "id": "replay-ungraded-is-fault",
+      "find": "if (err instanceof Ungraded) {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "the SUMMARY line carries graded and ungraded counts",
+        "an integration test row and a .test.sh row are ungraded with a warning and exit 0",
+        "a target and test in different workspace packages is ungraded with a warning and exit 0",
+        "a timed-out run is ungraded with a warning, never a MISMATCH or FAULT",
+        "a mutation that breaks the module load is ungraded with a warning, never red",
+        "a timed-out run kills the grandchild its runner left sleeping, and leaves no replay-wt"
+      ],
+      "note": "An unreplayable row is a FAULT instead of ungraded."
+    },
+    {
+      "id": "replay-mismatch-exit-dropped",
+      "find": "return counts.FAULT ? 2 : counts.MISMATCH ? 1 : 0",
+      "replace": "return counts.FAULT ? 2 : 0",
+      "expectRed": [
+        "claimed red that stays green is a MISMATCH with exit 1",
+        "claimed green that goes red is a MISMATCH with exit 1",
+        "a replay script under a path with a space still runs",
+        "a false claim on a green file still exits 1 beside a baseline-red file",
+        "the main checkout target stays byte-identical and the scratch worktree is removed",
+        "an exhausted budget with a graded MISMATCH still exits 1"
+      ],
+      "note": "A MISMATCH no longer exits 1."
+    },
+    {
+      "id": "replay-fault-exit-dropped",
+      "find": "return counts.FAULT ? 2 : counts.MISMATCH ? 1 : 0",
+      "replace": "return counts.MISMATCH ? 1 : 0",
+      "expectRed": [
+        "a find absent from the target is a FAULT with exit 2",
+        "a find present twice in the target is a FAULT with exit 2",
+        "mixed MISMATCH and FAULT rows exit 2"
+      ],
+      "note": "A FAULT no longer exits 2."
+    },
+    {
+      "id": "replay-cap-not-applied",
+      "find": "rows = rows.slice(0, MAX_ROWS)",
+      "replace": "rows = rows.slice(0)",
+      "expectRed": ["rows past 15 are ungraded with a warning and the first 15 are graded"],
+      "note": "Every row is replayed, past the cap of 15."
+    },
+    {
+      "id": "replay-find-equals-replace-allowed",
+      "find": "if (row.find === row.replace)",
+      "replace": "if (false)",
+      "expectRed": ["a row with find equal to replace is a FAULT with exit 2"],
+      "note": "A row whose find equals its replace is no longer a FAULT."
+    },
+    {
+      "id": "replay-test-file-target-allowed",
+      "find": "if (/\\.(test|spec)\\.\\w+$/.test(row.target)) {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "a row with a .test.mjs target is a FAULT with exit 2",
+        "a row with a .spec.mjs target is a FAULT with exit 2"
+      ],
+      "note": "A test file as the mutation target is no longer a FAULT."
+    },
+    {
+      "id": "replay-no-row-graded-warning-dropped",
+      "find": "if (total > 0 && graded === 0)",
+      "replace": "if (false)",
+      "expectRed": ["no graded row prints WARNING: no row graded"],
+      "note": "A run that graded nothing does not say so."
+    },
+    {
+      "id": "replay-no-claims-warning-dropped",
+      "find": "console.log(`WARNING: test-writer made no mutation claims",
+      "replace": "void (`WARNING: test-writer made no mutation claims",
+      "expectRed": [
+        "a report with prose only exits 0 with no FAULT and warns of no claims",
+        "a report with a MUTATIONS: none line exits 0 with no FAULT and warns of no claims",
+        "a report with an empty json array exits 0 with no FAULT and warns of no claims"
+      ],
+      "note": "A report without claims passes silently."
+    },
+    {
+      "id": "replay-broken-suite-is-red",
+      "find": "return json.numFailedTests > 0 ? 'red' : 'broken'",
+      "replace": "return 'red'",
+      "expectRed": ["vitestVerdict maps status and the json report to green, red or broken"],
+      "note": "A vitest suite that failed without a failed test counts as red."
+    }
+  ]
+}

@@ -33,7 +33,15 @@
         "reads the capture under REVIEW_GATE_ROOT",
         "a capture taken on another branch is skipped when HEAD is on a different branch",
         "run from a real pre-commit hook commits exactly the staged file",
-        "run from a real pre-push hook pushes and leaves no scratch worktree"
+        "run from a real pre-push hook pushes and leaves no scratch worktree",
+        "an unparseable capture file warns naming the file, is deleted and passes",
+        "an empty record warns naming the file, is deleted and passes",
+        "a record with a message and no ref warns naming the file, is deleted and passes",
+        "a record with a ref and no message warns naming the file, is deleted and passes",
+        "a report with prose only warns of no claims, prints the summary and deletes the record",
+        "a report with a MUTATIONS: none line warns of no claims, prints the summary and deletes the record",
+        "a report with an empty json array warns of no claims, prints the summary and deletes the record",
+        "an ungraded integration-test row passes with the replay warning and summary on stderr"
       ],
       "note": "Every allow exits 1."
     },
@@ -54,9 +62,15 @@
     },
     {
       "id": "check-test-writer-replay-keeps-capture",
-      "find": "  if (r.status === 0) {\n    rmSync(capture, { force: true })\n    continue\n",
-      "replace": "  if (r.status === 0) {\n    continue\n",
-      "expectRed": ["allows and deletes the capture when every claim holds"],
+      "find": "    forwardReplay(head, r.stdout ?? '')\n    rmSync(capture, { force: true })\n",
+      "replace": "    forwardReplay(head, r.stdout ?? '')\n",
+      "expectRed": [
+        "allows and deletes the capture when every claim holds",
+        "a report with prose only warns of no claims, prints the summary and deletes the record",
+        "a report with a MUTATIONS: none line warns of no claims, prints the summary and deletes the record",
+        "a report with an empty json array warns of no claims, prints the summary and deletes the record",
+        "an ungraded integration-test row passes with the replay warning and summary on stderr"
+      ],
       "note": "A pass leaves the capture, so the next commit replays it again."
     },
     {
@@ -149,13 +163,58 @@
     },
     {
       "id": "check-test-writer-replay-error-record-kept",
-      "find": "    rmSync(capture, { force: true })\n    continue\n  }\n  const r = spawnSync",
-      "replace": "    continue\n  }\n  const r = spawnSync",
+      "find": "    rmSync(capture, { force: true })\n    continue\n  }\n  if (record === null",
+      "replace": "    continue\n  }\n  if (record === null",
       "expectRed": [
         "an unreadable report warns on stderr, deletes its record and passes",
         "reads the capture under REVIEW_GATE_ROOT"
       ],
       "note": "An unreadable record is left in place."
+    },
+    {
+      "id": "check-test-writer-replay-incomplete-record-replayed",
+      "find": "if (record === null || typeof record.message !== 'string' || typeof record.ref !== 'string') {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "an unparseable capture file warns naming the file, is deleted and passes",
+        "an empty record warns naming the file, is deleted and passes",
+        "a record with a message and no ref warns naming the file, is deleted and passes",
+        "a record with a ref and no message warns naming the file, is deleted and passes"
+      ],
+      "note": "An unparseable or incomplete record reaches the replay instead of warning and being deleted."
+    },
+    {
+      "id": "check-test-writer-replay-warnings-not-forwarded",
+      "find": "if (line.startsWith('WARNING:'))",
+      "replace": "if (false)",
+      "expectRed": [
+        "a report with prose only warns of no claims, prints the summary and deletes the record",
+        "a report with a MUTATIONS: none line warns of no claims, prints the summary and deletes the record",
+        "a report with an empty json array warns of no claims, prints the summary and deletes the record",
+        "an ungraded integration-test row passes with the replay warning and summary on stderr"
+      ],
+      "note": "The replay's WARNING lines never reach stderr on a pass."
+    },
+    {
+      "id": "check-test-writer-replay-summary-dropped",
+      "find": "process.stderr.write(`test-writer replay ${head}",
+      "replace": "void (`test-writer replay ${head}",
+      "expectRed": [
+        "a report with prose only warns of no claims, prints the summary and deletes the record",
+        "a report with a MUTATIONS: none line warns of no claims, prints the summary and deletes the record",
+        "a report with an empty json array warns of no claims, prints the summary and deletes the record",
+        "an ungraded integration-test row passes with the replay warning and summary on stderr"
+      ],
+      "note": "The graded/ungraded summary line is not printed."
+    },
+    {
+      "id": "check-test-writer-replay-summary-counts-zeroed",
+      "find": "[graded, ungraded] = [Number(m[1]), Number(m[2])]",
+      "replace": "[graded, ungraded] = [0, 0]",
+      "expectRed": [
+        "an ungraded integration-test row passes with the replay warning and summary on stderr"
+      ],
+      "note": "The summary line reports 0 graded and 0 ungraded whatever the replay printed."
     }
   ]
 }

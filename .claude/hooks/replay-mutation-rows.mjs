@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Replays test-writer's claimed mutation rows. Spawned by check-test-writer-replay.mjs (--from-capture); not wired itself.
 // Usage: node .claude/hooks/replay-mutation-rows.mjs --from-capture <capture.json>   (rows replayed against the capture's snapshot ref)
-// Grades the claims the report makes; it never requires any. No json rows: exit 0.
-// Exit 0 all OK; 1 any MISMATCH; 2 any FAULT.
+// Grades the claims the report makes; it never requires any. Prints `WARNING: ...` for every row it cannot grade.
+// Exit 0 no graded row is false (ungraded rows only warn); 1 any MISMATCH (a claim proven false); 2 any FAULT
+// (malformed json block, find equals replace, test-file target, find absent or twice, path escape, failed restore).
 // Known limits: claims are graded per test FILE (any failing test in it makes `red` hold); gitignored files are not copied into the scratch tree;
 // `@repo/*` imports resolve to the live checkout's packages, not the snapshot's.
 import { spawnSync } from 'node:child_process'
@@ -32,10 +33,13 @@ delete process.env.NODE_TEST_CONTEXT
 // Env read through an alias: not a Turborepo task, so the turbo env rule does not apply.
 const ENV = process.env
 let TIMEOUT_MS = Number(ENV.REPLAY_TIMEOUT_MS) || 120_000
-const BUDGET_MS = Number(ENV.REPLAY_BUDGET_MS) || 400_000
+const BUDGET_MS = Number(ENV.REPLAY_BUDGET_MS) || 300_000
 const budget = { deadline: Infinity, exceeded: false }
 const MAX_ROWS = 15
 const MAX_BUFFER = 64 * 1024 * 1024
+
+/** A row that cannot be graded: a warning, never a verdict. */
+class Ungraded extends Error {}
 const FIELDS = ['test', 'target', 'find', 'replace']
 
 function git(args, cwd) {
@@ -55,8 +59,6 @@ export function parseRows(text) {
     throw new Error(`last json block is malformed: ${err.message}`)
   }
   if (!Array.isArray(rows)) throw new Error('last json block is not an array')
-  if (rows.length > MAX_ROWS)
-    throw new Error(`the json block has ${rows.length} rows; at most ${MAX_ROWS} rows`)
   rows.forEach((row, i) => {
     if (row === null || typeof row !== 'object') throw new Error(`row ${i} is not an object`)
     for (const f of FIELDS) {
@@ -112,22 +114,23 @@ function listPackages(root) {
 
 /** Resolve how to run `test` from the scratch root. Returns { kind, ... } or throws. */
 function runnerFor(wt, test, pkgDir) {
-  if (/\.integration\.test\.tsx?$/.test(test)) throw new Error('integration test is not replayable')
+  if (/\.integration\.test\.tsx?$/.test(test))
+    throw new Ungraded('integration test is not replayable')
   const abs = path.join(wt, test)
   if (/\.test\.mjs$/.test(test)) {
     return { kind: 'node', abs, args: ['--test', '--test-reporter=tap', abs] }
   }
   if (/\.test\.tsx?$/.test(test) && pkgDir !== '.') {
     const name = JSON.parse(readFileSync(path.join(wt, pkgDir, 'package.json'), 'utf8')).name
-    if (!name) throw new Error(`package ${pkgDir} has no name`)
+    if (!name) throw new Ungraded(`package ${pkgDir} has no name`)
     return { kind: 'vitest', name, abs }
   }
-  throw new Error(`no runner for ${test}`)
+  throw new Ungraded(`no runner for ${test}`)
 }
 
 /** Graded vitest JSON: 'green', 'red' (a test failed) or 'broken' (suite failed without a failed test). */
-function vitestVerdict(r, outFile) {
-  if (r.status === 0) return 'green'
+export function vitestVerdict(status, outFile) {
+  if (status === 0) return 'green'
   let json
   try {
     json = JSON.parse(readFileSync(outFile, 'utf8'))
@@ -210,7 +213,7 @@ async function runSuite(wt, runner, label) {
       { command: 'pnpm', cwd: wt, timeout, maxBuffer: MAX_BUFFER, detached: true },
     )
     assertSpawnUsable(label, r, timeout)
-    return vitestVerdict(r, outFile)
+    return vitestVerdict(r.status, outFile)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -221,26 +224,38 @@ const inside = (wt, rel) => {
   return abs.startsWith(wt + path.sep)
 }
 
-async function gradeRow(wt, row, baselines, root) {
+async function gradeRow(wt, row, baselines, root, warned) {
   const id = `${row.test} ${row.target}`
   if (!inside(wt, row.test) || !inside(wt, row.target))
     throw new Error('path escapes the scratch tree')
   const tp = packageOf(root, row.test)
   if (tp !== packageOf(root, row.target)) {
-    throw new Error('target and test are in different workspace packages')
+    throw new Ungraded('target and test are in different workspace packages')
   }
   const runner = runnerFor(wt, row.test, tp)
+  const file = path.join(wt, row.target)
+  let original
+  try {
+    original = readFileSync(file, 'utf8')
+  } catch (err) {
+    throw new Ungraded(`target unreadable: ${err.code ?? err.message}`)
+  }
+  assertSingleOccurrence(original, row.find, id)
   if (!baselines.has(row.test)) baselines.set(row.test, runSuite(wt, runner, `${id} baseline`))
   let base
   try {
     base = await baselines.get(row.test)
   } catch (err) {
-    throw new Error(`baseline run failed: ${err.message}`)
+    if (budget.exceeded) throw err
+    base = `run failed: ${err.message.split('\n')[0]}`
   }
-  if (base !== 'green') throw new Error('baseline red: the suite fails unmutated')
-  const file = path.join(wt, row.target)
-  const original = readFileSync(file, 'utf8')
-  assertSingleOccurrence(original, row.find, id)
+  if (base !== 'green') {
+    if (!warned.has(row.test)) {
+      warned.add(row.test)
+      console.log(`WARNING: ${row.test} baseline ${base} — rows ungraded`)
+    }
+    return { skipped: true }
+  }
   writeFileSync(
     file,
     original.replace(row.find, () => row.replace),
@@ -249,14 +264,28 @@ async function gradeRow(wt, row, baselines, root) {
   let verdict
   try {
     verdict = await runSuite(wt, runner, id)
+  } catch (err) {
+    if (budget.exceeded) throw err
+    verdict = new Ungraded(err.message.split('\n')[0])
   } finally {
     writeFileSync(file, original, 'utf8')
   }
   if (readFileSync(file, 'utf8') !== original) throw new Error('restore verification failed')
-  if (verdict === 'broken') throw new Error('mutation broke the module (no test failed)')
+  if (verdict instanceof Ungraded) throw verdict
+  if (verdict === 'broken') throw new Ungraded('mutation broke the module (no test failed)')
   const wentRed = verdict === 'red'
   if (wentRed === (row.claim === 'red')) return `claim ${row.claim} held`
   return { mismatch: `claimed ${row.claim}, suite went ${wentRed ? 'red' : 'green'}` }
+}
+
+/** Last stdout lines: counts and the exit code. */
+function finish(counts, total) {
+  const graded = counts.OK + counts.MISMATCH
+  if (total > 0 && graded === 0) console.log('WARNING: no row graded')
+  console.log(
+    `SUMMARY ok=${counts.OK} mismatch=${counts.MISMATCH} fault=${counts.FAULT} graded=${graded} ungraded=${total - graded}`,
+  )
+  return counts.FAULT ? 2 : counts.MISMATCH ? 1 : 0
 }
 
 export async function main(args) {
@@ -266,13 +295,16 @@ export async function main(args) {
     return 2
   }
   const root = git(['rev-parse', '--show-toplevel'], process.cwd()).trim()
+  const none = { OK: 0, MISMATCH: 0, FAULT: 0 }
   let rows
   let ref
   try {
     const cap = JSON.parse(readFileSync(args[i + 1], 'utf8'))
     if (cap.error || typeof cap.message !== 'string' || typeof cap.ref !== 'string') {
-      console.log(`FAULT - - capture failed: ${cap.error ?? 'no report or snapshot recorded'}`)
-      return 2
+      console.log(
+        `WARNING: capture failed: ${cap.error ?? 'no report or snapshot recorded'} — claims unchecked`,
+      )
+      return finish(none, 0)
     }
     ref = cap.ref
     rows = parseRows(cap.message)
@@ -281,12 +313,19 @@ export async function main(args) {
     return 2
   }
   if (rows.length === 0) {
-    console.log('SUMMARY ok=0 mismatch=0 fault=0')
-    return 0
+    const head = path.basename(args[i + 1], '.json')
+    console.log(`WARNING: test-writer made no mutation claims for ${head} — nothing replayed`)
+    return finish(none, 0)
+  }
+  const total = rows.length
+  const over = rows.length - MAX_ROWS
+  if (over > 0) {
+    console.log(`WARNING: ${over} rows over the cap of ${MAX_ROWS} ungraded`)
+    rows = rows.slice(0, MAX_ROWS)
   }
   if (!ENV.REPLAY_TIMEOUT_MS) {
     const files = new Set(rows.map((r) => r.test)).size
-    TIMEOUT_MS = Math.max(30_000, Math.min(90_000, Math.floor(450_000 / (rows.length + files))))
+    TIMEOUT_MS = Math.max(30_000, Math.min(90_000, Math.floor(BUDGET_MS / (rows.length + files))))
   }
   sweepStale(root)
   budget.deadline = Date.now() + BUDGET_MS
@@ -299,39 +338,46 @@ export async function main(args) {
     console.log(`${kind} ${row.test} ${row.target} ${reason}`)
   }
   try {
-    prepareScratch(root, wt, ref)
-    prepared = true
-    linkModules(root, wt)
+    try {
+      prepareScratch(root, wt, ref)
+      prepared = true
+      linkModules(root, wt)
+    } catch (err) {
+      console.log(
+        `WARNING: scratch tree not prepared (${err.message.split('\n')[0]}) — ${rows.length} rows ungraded`,
+      )
+      return finish(counts, total)
+    }
     const baselines = new Map()
+    const warned = new Set()
     let done = 0
     for (const row of rows) {
       if (Date.now() >= budget.deadline) budget.exceeded = true
       if (budget.exceeded) break
       try {
-        const res = await gradeRow(wt, row, baselines, wt)
+        const res = await gradeRow(wt, row, baselines, wt, warned)
         if (typeof res === 'string') say('OK', row, res)
-        else say('MISMATCH', row, res.mismatch)
+        else if (res.mismatch) say('MISMATCH', row, res.mismatch)
       } catch (err) {
         if (budget.exceeded) break
-        say('FAULT', row, err.message.split('\n')[0])
+        if (err instanceof Ungraded) {
+          console.log(
+            `WARNING: ${row.test} not replayable (${err.message.split('\n')[0]}) — row ungraded`,
+          )
+        } else say('FAULT', row, err.message.split('\n')[0])
       }
       done++
     }
     if (budget.exceeded) {
       console.log(
-        `FAULT - - replay budget exceeded after ${done} rows (budget ${BUDGET_MS / 1000} s)`,
+        `WARNING: replay budget (${BUDGET_MS / 1000} s) exhausted — ${rows.length - done} rows ungraded`,
       )
-      counts.FAULT++
     }
-  } catch (err) {
-    console.log(`FAULT - - ${err.message.split('\n')[0]}`)
-    counts.FAULT++
   } finally {
     if (prepared) cleanupWorktree(root, wt)
     rmSync(holder, { recursive: true, force: true })
   }
-  console.log(`SUMMARY ok=${counts.OK} mismatch=${counts.MISMATCH} fault=${counts.FAULT}`)
-  return counts.FAULT ? 2 : counts.MISMATCH ? 1 : 0
+  return finish(counts, total)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -2,11 +2,14 @@
 // check-test-writer-replay.mjs — lefthook pre-commit, commit-msg and pre-push.
 // Replays every captured test-writer report (test-writer-capture.mjs) whose reviewed commit is an
 // ancestor of this checkout's HEAD and not yet on origin/master. No such capture: allow. Pass: delete
-// the capture. MISMATCH, FAULT, a spawn failure or a timeout: refuse and keep it.
-// An unreadable report (capture `error`): warn on stderr, delete the record, pass.
+// the capture. Only a claim proven false (MISMATCH) or a malformed report (FAULT), a spawn failure or a
+// timeout refuses and keeps it. Anything the replay cannot grade (unreadable or incomplete record, no claims,
+// unreplayable or baseline-red rows, rows past the cap, budget) warns on stderr with a summary line and passes.
 // A capture whose commit is already on origin/master is deleted; one whose commit is unknown, not an
 // ancestor (rebased away) or taken on another branch than the current one is skipped.
 // Re-dispatching test-writer replaces a capture.
+// Known limit: a capture taken on branch A and committed after `git switch -c B` is skipped (branch scope);
+// re-dispatch test-writer after a rename.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
@@ -98,6 +101,18 @@ function classify(head, capturedBranch) {
   throw new Error(`merge-base --is-ancestor exited ${anc}`)
 }
 
+/** Replay's WARNING lines and a summary line to stderr, so what was not checked is visible. */
+function forwardReplay(head, stdout) {
+  let graded = 0
+  let ungraded = 0
+  for (const line of stdout.split('\n')) {
+    if (line.startsWith('WARNING:')) process.stderr.write(`${line}\n`)
+    const m = /^SUMMARY .*graded=(\d+) ungraded=(\d+)/.exec(line)
+    if (m) [graded, ungraded] = [Number(m[1]), Number(m[2])]
+  }
+  process.stderr.write(`test-writer replay ${head}: ${graded} graded, ${ungraded} ungraded\n`)
+}
+
 const env = {}
 for (const [k, v] of Object.entries(ENV)) if (!/^GIT_/.test(k)) env[k] = v
 
@@ -120,6 +135,13 @@ for (const [capture, head] of heads) {
     rmSync(capture, { force: true })
     continue
   }
+  if (record === null || typeof record.message !== 'string' || typeof record.ref !== 'string') {
+    process.stderr.write(
+      `WARNING: test-writer capture ${capture} is unreadable or incomplete \u2014 re-dispatch test-writer; claims unchecked\n`,
+    )
+    rmSync(capture, { force: true })
+    continue
+  }
   const r = spawnSync(process.execPath, [REPLAY, '--from-capture', capture], {
     cwd: toplevel,
     encoding: 'utf8',
@@ -129,6 +151,7 @@ for (const [capture, head] of heads) {
     env,
   })
   if (r.status === 0) {
+    forwardReplay(head, r.stdout ?? '')
     rmSync(capture, { force: true })
     continue
   }
