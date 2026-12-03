@@ -575,6 +575,19 @@ test('the test-writer template ends with a fenced json block of the mutations it
   )
 })
 
+test('the test-writer template and agent file state the row schema: test is a file path, claim is red or green', () => {
+  const md = readFileSync(path.join(HOOKS_DIR, '..', 'agents', 'test-writer.md'), 'utf8')
+  for (const [name, text] of [
+    ['template', TEMPLATES['test-writer']],
+    ['agent file', md],
+  ]) {
+    assert.match(text, /test is a repo-relative test file path/, `${name}: test field`)
+    assert.match(text, /claim is "red" \(the test fails under the mutation\)/, `${name}: red`)
+    assert.match(text, /or "green" \(it stays green\)/, `${name}: green`)
+    assert.match(text, /a row whose claim is anything else is ungraded/, `${name}: ungraded`)
+  }
+})
+
 test('no gate template mentions MUTATIONS:', () => {
   for (const [name, tpl] of Object.entries(TEMPLATES)) {
     assert.doesNotMatch(tpl, /MUTATIONS:/, `${name} template must not carry MUTATIONS:`)

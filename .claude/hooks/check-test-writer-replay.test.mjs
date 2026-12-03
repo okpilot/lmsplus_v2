@@ -3,7 +3,8 @@
 // runs the check with cwd = that repo. The real replay-mutation-rows.mjs does the grading.
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { after, test } from 'node:test'
@@ -287,7 +288,7 @@ function installHook(dir, hook) {
   git(dir, ['config', 'core.hooksPath', hooks])
 }
 
-// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-env-not-scrubbed
+// GROUP: check-test-writer-replay-always-blocks
 test('run from a real pre-commit hook commits exactly the staged file', () => {
   const { dir, ref, head } = fixture()
   writeCapture(dir, head, { ref, message: TRUE_CLAIM })
@@ -307,6 +308,21 @@ test('run from a real pre-commit hook commits exactly the staged file', () => {
   assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`)
   assert.equal(git(dir, ['show', '--name-only', '--format=', 'HEAD']).trim(), 'x.txt')
   assert.equal(git(dir, ['worktree', 'list']).trim().split('\n').length, 1)
+})
+
+// GROUP: check-test-writer-replay-env-not-scrubbed
+test('a replay run with GIT_INDEX_FILE aimed at the outer index leaves that index byte-identical', () => {
+  const { dir, ref, head } = fixture()
+  writeCapture(dir, head, { ref, message: TRUE_CLAIM })
+  put(dir, 'x.txt', 'x\n')
+  git(dir, ['add', 'x.txt'])
+  const index = path.join(dir, '.git', 'index')
+  const sha = () => createHash('sha256').update(readFileSync(index)).digest('hex')
+  const before = sha()
+  const r = runCheck(dir, cleanEnv({ GIT_INDEX_FILE: index }))
+  assert.equal(r.status, 0, outOf(r))
+  assert.equal(git(dir, ['diff', '--cached', '--name-only']).trim(), 'x.txt')
+  assert.equal(sha(), before, 'the outer index changed during the replay')
 })
 
 // GROUP: check-test-writer-replay-always-blocks

@@ -239,27 +239,85 @@ test('a target and test in different workspace packages is ungraded with a warni
   assert.ok(lines(r.out, 'WARNING:').length >= 1, r.out)
 })
 
-for (const [name, raw, message] of [
-  ['malformed json', '```json\n[{"test":\n```', /malformed/],
+test('malformed json in the report is a FAULT with exit 2', () => {
+  const repo = makeRepo()
+  const r = run(repo, null, { raw: '```json\n[{"test":\n```' })
+  assert.equal(r.status, 2, r.out)
+  assert.match(lines(r.out, 'FAULT')[0] ?? '', /malformed/, r.out)
+})
+
+// GROUP: replay-malformed-row-throws
+for (const [name, raw, reason] of [
   [
     'a missing field',
     `\`\`\`json\n${JSON.stringify([{ test: 'src/add.test.mjs', target: 'src/add.mjs', find: 'a + b', claim: 'red' }])}\n\`\`\``,
-    /field "replace"/,
+    /replace/,
+  ],
+  ['a bad claim', `\`\`\`json\n${JSON.stringify([row({ claim: 'unrun' })])}\n\`\`\``, /claim/],
+  [
+    'a test title instead of a test file path',
+    `\`\`\`json\n${JSON.stringify([row({ test: 'adds two numbers' })])}\n\`\`\``,
+    /test/,
   ],
   [
-    'a bad claim',
-    `\`\`\`json\n${JSON.stringify([row({ claim: 'unrun' })])}\n\`\`\``,
-    /claim must be/,
+    'a non-test file as the test',
+    `\`\`\`json\n${JSON.stringify([row({ test: 'src/add.mjs' })])}\n\`\`\``,
+    /test/,
+  ],
+  ['a non-string field', `\`\`\`json\n${JSON.stringify([row({ find: 7 })])}\n\`\`\``, /find/],
+  [
+    'an invalid claim and find equal to replace',
+    `\`\`\`json\n${JSON.stringify([row({ claim: 'survived', replace: 'a + b' })])}\n\`\`\``,
+    /claim/,
   ],
 ]) {
-  test(`${name} in the report is a FAULT with exit 2`, () => {
+  test(`${name} in the report leaves that row ungraded with a warning and exit 0`, () => {
     const repo = makeRepo()
     const r = run(repo, null, { raw })
-    assert.equal(r.status, 2, r.out)
-    assert.ok(lines(r.out, 'FAULT').length >= 1, r.out)
-    assert.match(lines(r.out, 'FAULT')[0] ?? '', message, r.out)
+    assert.equal(r.status, 0, r.out)
+    assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+    const w = lines(r.out, 'WARNING: row 1 malformed')
+    assert.equal(w.length, 1, r.out)
+    assert.match(w[0], reason, r.out)
+    assert.match(w[0], / \u2014 ungraded$/, r.out)
   })
 }
+
+// GROUP: replay-malformed-row-throws
+test('a malformed row beside a MISMATCH row still exits 1', () => {
+  const repo = makeRepo()
+  const r = run(repo, [row({ claim: 'unrun' }), row({ replace: 'b + a' })])
+  assert.equal(r.status, 1, r.out)
+  assert.equal(lines(r.out, 'MISMATCH').length, 1, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.match(r.out, /^WARNING: row 1 malformed/m, r.out)
+})
+
+// GROUP: replay-malformed-row-throws
+test('a malformed row beside a good row leaves the good row graded', () => {
+  const repo = makeRepo()
+  const r = run(repo, [row({ test: 'a title' }), row()])
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 1, r.out)
+  assert.match(r.out, /^WARNING: row 1 malformed/m, r.out)
+})
+
+test('a malformed row does not count toward the cap of 15', () => {
+  const repo = makeRepo()
+  const r = run(repo, [row({ claim: 'unrun' }), ...Array.from({ length: 15 }, () => row())])
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 15, r.out)
+  assert.doesNotMatch(r.out, /over the cap/, r.out)
+})
+
+test('a report whose only rows are malformed passes with the warning and a summary', () => {
+  const repo = makeRepo()
+  const r = run(repo, [row({ claim: 'unrun' })])
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 0, r.out)
+  assert.match(r.out, /^SUMMARY .*graded=0 ungraded=1/m, r.out)
+  assert.deepEqual(readdirSync(repo.scratch), [], 'scratch dir left entries behind')
+})
 
 test('an untracked test file in the main checkout is replayed', () => {
   const repo = makeRepo()
@@ -434,6 +492,13 @@ test('a json test in file:line form is replayed', () => {
   assert.equal(lines(r.out, 'OK').length, 1, r.out)
 })
 
+test('a json test in file:line:col form is replayed', () => {
+  const repo = makeRepo()
+  const r = run(repo, [row({ test: 'src/add.test.mjs:12:5' })])
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 1, r.out)
+})
+
 test('with two fenced json blocks the last one is used', () => {
   const repo = makeRepo()
   const bad = JSON.stringify([row({ find: 'no such text' })])
@@ -508,7 +573,6 @@ test('a changed test with no row is not a FAULT', () => {
 // G10: a json fence is parsed even when the report is otherwise empty.
 for (const [name, body] of [
   ['a malformed block after a none line', 'MUTATIONS: none in scope\n\n```json\n[{"test":\n```'],
-  ['a non-array block', '```json\n{"test": "src/add.test.mjs"}\n```'],
   [
     'a malformed last block after a good one',
     `${fence([row()])}\n\nlater:\n\n\`\`\`json\n[{"test":\n\`\`\``,
@@ -521,6 +585,32 @@ for (const [name, body] of [
     assert.ok(lines(r.out, 'FAULT').length >= 1, r.out)
   })
 }
+
+// GROUP: replay-non-array-block-not-skipped
+test('a report whose only json block is an object exits 0 with the non-array and no-claims warnings', () => {
+  const repo = makeRepo()
+  const r = run(repo, null, { raw: '```json\n{"test": "src/add.test.mjs"}\n```' })
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.match(r.out, /^WARNING: ignored a non-array json block/m, r.out)
+  assert.match(
+    r.out,
+    /^WARNING: test-writer made no mutation claims for .* \u2014 nothing replayed/m,
+    r.out,
+  )
+})
+
+// GROUP: replay-non-array-block-not-skipped
+test('an earlier array block is graded behind a later object block', () => {
+  const repo = makeRepo()
+  const r = run(repo, null, {
+    raw: `${fence([row()])}\n\nlater:\n\n\`\`\`json\n{"note": "x"}\n\`\`\``,
+  })
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 1, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.match(r.out, /^WARNING: ignored a non-array json block/m, r.out)
+})
 
 // G3: a row cannot mutate a test file or replace text with itself.
 for (const [name, over] of [
