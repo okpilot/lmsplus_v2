@@ -27,24 +27,26 @@ function useCountdownRemaining(
   startedAt: number,
   onExpired: () => void,
 ): number | null {
-  const expiredRef = useRef(false)
+  // Effective limit onExpired last fired for; an extension changes it and re-arms the expiry.
+  const firedForLimitRef = useRef<number | null>(null)
   const calcRemaining = useEffectEvent(() =>
     Math.max(0, effectiveLimit - Math.floor((Date.now() - startedAt) / 1000)),
   )
   const expire = useEffectEvent(onExpired)
   const [remaining, setRemaining] = useState<number | null>(null)
+  const tick = useEffectEvent(() => {
+    const r = calcRemaining()
+    setRemaining(r)
+    if (r <= 0 && firedForLimitRef.current !== effectiveLimit) {
+      firedForLimitRef.current = effectiveLimit
+      expire()
+    }
+  })
   useLayoutEffect(() => {
     setRemaining(calcRemaining())
   }, [])
   useEffect(() => {
-    const id = setInterval(() => {
-      const r = calcRemaining()
-      setRemaining(r)
-      if (r <= 0 && !expiredRef.current) {
-        expiredRef.current = true
-        expire()
-      }
-    }, 1000)
+    const id = setInterval(() => tick(), 1000)
     return () => clearInterval(id)
   }, [])
   return remaining
@@ -64,8 +66,15 @@ export function ExamCountdownTimer({
   )
 
   return (
-    <span className={`tabular-nums ${remainingClass(remaining)} ${className ?? ''}`}>
-      {remaining === null ? '--:--' : formatClock(remaining)}
-    </span>
+    <>
+      <span className={`tabular-nums ${remainingClass(remaining)} ${className ?? ''}`}>
+        {remaining === null ? '--:--' : formatClock(remaining)}
+      </span>
+      {extraSeconds > 0 && (
+        <span className="text-caption text-muted-foreground">
+          +{Math.round(extraSeconds / 60)} min added by your invigilator
+        </span>
+      )}
+    </>
   )
 }

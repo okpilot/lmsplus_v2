@@ -4,25 +4,37 @@ import { type Dispatch, type SetStateAction, useCallback, useRef, useState } fro
 import { parseStartedAt } from '../_utils/parse-started-at'
 
 /**
- * Owns the exam timer start and the one-shot auto-submit on expiry. Returns the
+ * Owns the exam timer start and the auto-submit on expiry, re-armed by an extension. Returns the
  * (stable) timer start, whether time has expired, and the expiry handler that
- * opens the finish dialog exactly once. Extracted from QuizSession to keep that
+ * opens the finish dialog once per effective limit. Extracted from QuizSession to keep that
  * component within its size budget.
  */
+// biome-ignore lint/complexity/useMaxParams: positional signature fixed by the plan (s3-18 § 12); split when next edited (#1606)
 export function useQuizTimer(
   startedAt: string | undefined,
   setShowFinishDialog: Dispatch<SetStateAction<boolean>>,
+  effectiveLimit: number,
+  submitting: boolean,
 ) {
   const timerStartRef = useRef(parseStartedAt(startedAt))
-  const autoSubmitFiredRef = useRef(false)
+  // Effective limit the expiry last fired for; an extension changes it and re-arms the expiry.
+  const firedForLimitRef = useRef<number | null>(null)
   const [timeExpired, setTimeExpired] = useState(false)
+  const [prevLimit, setPrevLimit] = useState(effectiveLimit)
+  if (prevLimit !== effectiveLimit) {
+    setPrevLimit(effectiveLimit)
+    if (effectiveLimit > prevLimit && timeExpired && !submitting) {
+      setTimeExpired(false)
+      setShowFinishDialog(false)
+    }
+  }
 
   const handleTimeExpired = useCallback(() => {
-    if (autoSubmitFiredRef.current) return
-    autoSubmitFiredRef.current = true
+    if (firedForLimitRef.current === effectiveLimit) return
+    firedForLimitRef.current = effectiveLimit
     setTimeExpired(true)
     setShowFinishDialog(true)
-  }, [setShowFinishDialog])
+  }, [effectiveLimit, setShowFinishDialog])
 
   return { timerStart: timerStartRef.current, timeExpired, handleTimeExpired }
 }

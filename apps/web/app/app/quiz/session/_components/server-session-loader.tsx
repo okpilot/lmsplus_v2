@@ -6,6 +6,7 @@ import type { AnswerFeedback } from '@/app/app/quiz/types'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import type { SessionEntry } from '@/lib/queries/load-quiz-session-state'
 import { useServerSessionBootstrap } from '../_hooks/use-server-session-bootstrap'
+import { useSessionStatusPoll } from '../_hooks/use-session-status-poll'
 import type { SessionRunnerData } from '../_loaders/load-session-entry'
 import { restrictDraftToQuestions } from '../_utils/restrict-draft-to-questions'
 import { toRunnerMode } from '../_utils/session-runner-mode'
@@ -41,6 +42,12 @@ function ClaimedSession({
   runner,
 }: Readonly<{ userId: string; entry: SessionEntry; runner: LoadedData }>) {
   const { claimError } = useServerSessionBootstrap({ userId, sessionId: entry.sessionId })
+  const { extraSeconds } = useSessionStatusPoll({
+    userId,
+    sessionId: entry.sessionId,
+    enabled: entry.mode === 'internal_exam',
+    initialExtraSeconds: entry.extraSeconds ?? 0,
+  })
 
   return (
     <RestoredRunner
@@ -50,6 +57,7 @@ function ClaimedSession({
       flaggedIds={runner.flaggedIds}
       feedback={runner.feedback}
       claimError={claimError}
+      extraSeconds={extraSeconds}
     />
   )
 }
@@ -61,6 +69,7 @@ type RunnerProps = {
   flaggedIds: string[]
   feedback: Record<string, AnswerFeedback>
   claimError: string | null
+  extraSeconds: number
 }
 
 /** The runner seeded with the server's answers, restricted to the questions actually served. */
@@ -71,6 +80,7 @@ function RestoredRunner({
   flaggedIds,
   feedback,
   claimError,
+  extraSeconds,
 }: Readonly<RunnerProps>) {
   const { seed } = entry
   const restored = restrictDraftToQuestions(
@@ -94,7 +104,7 @@ function RestoredRunner({
       initialPinnedIds={seed.pinnedQuestionIds}
       {...toRunnerMode(entry.mode)}
       timeLimitSeconds={entry.timeLimitSeconds}
-      extraSeconds={entry.extraSeconds}
+      extraSeconds={extraSeconds}
       passMark={entry.passMark}
       startedAt={entry.startedAt}
       subjectName={entry.subjectName}
