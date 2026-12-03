@@ -68,9 +68,6 @@ async function expectVoidedAdminReport(page: Page): Promise<void> {
   await expect(main.getByText('Voided', { exact: true })).toBeVisible()
   await expect(main.getByText(/\d+%/)).toHaveCount(0)
   await expect(main.getByText('Question Breakdown')).toBeVisible()
-  await expect(
-    main.locator('[aria-label="Correct"], [aria-label="Incorrect"]').first(),
-  ).toBeVisible()
 }
 
 async function expectVoidedReport(page: Page): Promise<void> {

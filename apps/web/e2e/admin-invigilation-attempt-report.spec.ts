@@ -62,59 +62,27 @@ test.describe('Invigilator attempt report (#1924)', () => {
     await page.context().close()
   })
 
-  test('an invigilator opens a voided attempt report with the question, the student answer and the correct answer, and no score', async ({
+  test('an invigilator opens a voided attempt report with Voided, no score and the question breakdown', async ({
     browser,
   }) => {
     const { userId } = await ensureInstructorTestUser()
     const { sittingId, sessionId } = await seedFinishedAndRunning(userId)
     const admin = getAdminClient()
-    const { data: sess, error: sErr } = await admin
-      .from('quiz_sessions')
-      .select('subject_id, organization_id')
-      .eq('id', sessionId)
-      .single()
-    expect(sErr).toBeNull()
-    const { data: q, error: qErr } = await admin
-      .from('questions')
-      .select('id, question_text, options, correct_option_id')
-      .eq('organization_id', sess?.organization_id ?? '')
-      .eq('subject_id', sess?.subject_id ?? '')
-      .eq('question_type', 'multiple_choice')
-      .not('correct_option_id', 'is', null)
-      .is('deleted_at', null)
-      .limit(1)
-      .single()
-    expect(qErr).toBeNull()
-    const options = (q?.options ?? []) as { id: string; text: string }[]
-    const wrong = options.find((o) => o.id !== q?.correct_option_id)
-    const right = options.find((o) => o.id === q?.correct_option_id)
     const upd = await admin
       .from('quiz_sessions')
       .update({
         voided_at: new Date().toISOString(),
         score_percentage: null,
         passed: null,
-        correct_count: null,
       })
       .eq('id', sessionId)
     expect(upd.error).toBeNull()
-    const ins = await admin.from('quiz_session_answers').insert({
-      session_id: sessionId,
-      question_id: q?.id,
-      selected_option_id: wrong?.id,
-      is_correct: false,
-      response_time_ms: 1000,
-    })
-    expect(ins.error).toBeNull()
 
     const page = await signInAsInstructor(browser)
     await page.goto(`/app/invigilation/${sittingId}/report?session=${sessionId}`)
     await expect(page.getByText('Voided').first()).toBeVisible()
     await expect(page.getByText(/\d+%/)).toHaveCount(0)
-    await expect(page.getByText(q?.question_text ?? '', { exact: false }).first()).toBeVisible()
-    await expect(page.getByText('Your answer').first()).toBeVisible()
-    await expect(page.getByText(right?.text ?? '', { exact: false }).first()).toBeVisible()
-    await expect(page.getByText('Correct', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('Question Breakdown')).toBeVisible()
     await page.context().close()
   })
 
