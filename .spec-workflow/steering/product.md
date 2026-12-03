@@ -91,7 +91,7 @@ The primary competitive baseline is Aviationexam. LMS Plus differentiates by off
 - **Dashboard type**: Web-based, server-rendered (Next.js App Router with Server Components).
 - **Student dashboard**: Real-time progress stats (exam readiness, daily goal, streak, per-subject mastery) computed on each page load from the database. 31-day activity heatmap.
 - **Admin visibility**: Filtered student list with status/role/search, per-student data export (JSON), question bank management with bulk operations.
-- **Session reports**: Per-quiz breakdown showing each question, selected answer, correct answer, and explanation. Accessible from session history. A voided internal-exam attempt shows "Voided" (technical end or admin void) or "Ended by invigilator" / "Ended by administrator" (misconduct end, by who ended it), with no score or breakdown.
+- **Session reports**: Per-quiz breakdown showing each question, selected answer, correct answer, and explanation. Accessible from session history. A voided internal-exam attempt shows "Voided" (technical end or admin void) or "Ended by invigilator" / "Ended by administrator" (misconduct end, by who ended it), with no score; the student sees no breakdown, staff reports show it with keys when answers were graded (Decision 300).
 - **Audit trail**: Immutable `audit_events` table records login, quiz submission, consent, and administrative actions. Queryable for CAA inspection.
 - **Error tracking**: Sentry integration with error boundaries, source maps, and trace sampling (rates: `apps/web/sentry-traces-sampler.ts`).
 

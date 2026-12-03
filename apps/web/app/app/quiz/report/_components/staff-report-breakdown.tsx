@@ -6,7 +6,7 @@ type Props = Readonly<
 
 export function StaffReportBreakdown({ summary, ...breakdown }: Readonly<Props>) {
   if (summary.voided && breakdown.totalCount === 0) {
-    return <p className="text-body text-muted-foreground">Voided. No answers were submitted.</p>
+    return <p className="text-body text-muted-foreground">Voided. No graded answers to show.</p>
   }
   return <QuestionBreakdown {...breakdown} />
 }
