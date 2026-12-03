@@ -1,6 +1,12 @@
 import { RESERVED_VOID_REASONS } from '@repo/db/schema'
 import { describe, expect, it } from 'vitest'
-import { ENTRY_STATUS_LABEL, entryFacts, entryStatusText, showsCode } from './entry-text'
+import {
+  ENTRY_STATUS_LABEL,
+  entryFacts,
+  entryStatusText,
+  showsCode,
+  showsCodeStatus,
+} from './entry-text'
 
 const base = {
   entryId: 'e1',
@@ -172,5 +178,14 @@ describe('entryFacts voided_attempt', () => {
     expect(
       entryFacts(entry({ status: 'voided_attempt', attemptNumber: 2 }), { sharedExpiry: false }),
     ).toBe('Attempt 2')
+  })
+})
+
+describe('showsCodeStatus', () => {
+  it.each(['waiting', 'ready', 'running', 'finished'] as const)('is true for %s', (status) => {
+    expect(showsCodeStatus(status)).toBe(true)
+  })
+  it.each(['voided', 'expired'] as const)('is false for %s', (status) => {
+    expect(showsCodeStatus(status)).toBe(false)
   })
 })

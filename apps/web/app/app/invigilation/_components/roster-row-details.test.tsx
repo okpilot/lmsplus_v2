@@ -110,9 +110,40 @@ describe('roster row details (#1916)', () => {
     expect(screen.getByText(/^Voided/)).toBeInTheDocument()
   })
 
-  it('shows validity on every live row when expiries are shared', async () => {
+  it.each(['voided', 'expired'] as const)('shows no sent marker for a %s row', async (status) => {
+    renderAs('admin', row({ status }))
+    await expand()
+    expect(screen.queryByText(/^Sent /)).not.toBeInTheDocument()
+  })
+
+  it.each(['running', 'finished'] as const)(
+    'shows the sent marker for a %s row',
+    async (status) => {
+      renderAs('admin', row({ status }))
+      await expand()
+      expect(screen.getByText(/^Sent /)).toBeInTheDocument()
+    },
+  )
+
+  it('shows an instructor no sent marker for a voided row', async () => {
+    renderAs('instructor', row({ email: null, code: null, status: 'voided' }))
+    await expand()
+    expect(screen.queryByText(/^Sent /)).not.toBeInTheDocument()
+  })
+
+  it('names the subject in the copy button label', async () => {
     renderAs('admin', row())
     await expand()
-    expect(screen.getByText(/^Valid until /)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /copy/i })).toHaveAccessibleName(
+      'Copy code for MET, Run Candidate',
+    )
+  })
+
+  it('renders the code in the admin-roster style', async () => {
+    renderAs('admin', row())
+    await expand()
+    const code = screen.getByText('ABCD-1234')
+    expect(code).toHaveClass('font-medium', 'tracking-code')
+    expect(code).not.toHaveClass('font-mono')
   })
 })

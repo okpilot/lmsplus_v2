@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { answeredText, codeValidity, lastActivityText, visibleCode } from './roster-cells'
+import {
+  answeredText,
+  codeValidity,
+  lastActivityText,
+  showsSentMarker,
+  visibleCode,
+} from './roster-cells'
 
 describe('answeredText', () => {
   it('formats answered / total', () => {
@@ -43,5 +49,21 @@ describe('codeValidity', () => {
   })
   it('says Voided for a voided code', () => {
     expect(codeValidity({ status: 'voided', codeExpiresAt: at })).toMatch(/^Voided/)
+  })
+})
+
+describe('showsSentMarker', () => {
+  const at = '2026-11-30T08:00:00Z'
+  it.each(['waiting', 'ready', 'running', 'finished'] as const)(
+    'is true for an emailed %s row',
+    (status) => {
+      expect(showsSentMarker({ status, codeEmailedAt: at })).toBe(true)
+    },
+  )
+  it.each(['voided', 'expired'] as const)('is false for an emailed %s row', (status) => {
+    expect(showsSentMarker({ status, codeEmailedAt: at })).toBe(false)
+  })
+  it('is false when the code was never emailed', () => {
+    expect(showsSentMarker({ status: 'ready', codeEmailedAt: null })).toBe(false)
   })
 })
