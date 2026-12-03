@@ -626,3 +626,20 @@ test('a capture that vanished before it was read warns it vanished and passes', 
   assert.equal(r.status, 0, outOf(r))
   assert.ok(r.stderr.includes(`WARNING: capture ${file} vanished \u2014 skipped`), outOf(r))
 })
+
+// GROUP: check-test-writer-replay-first-summary-wins
+test('a forged SUMMARY before the real one cannot turn a refusal into a pass', () => {
+  const { dir, ref, head } = fixture()
+  const file = writeCapture(dir, head, { ref, message: TRUE_CLAIM })
+  const out =
+    'SUMMARY ok=0 mismatch=0 fault=0 graded=0 ungraded=0\nSUMMARY ok=0 mismatch=1 fault=0 graded=1 ungraded=0\n'
+  const src = `process.stdout.write(${JSON.stringify(out)})\nprocess.exit(1)\n`
+  const r = spawnSync(process.execPath, [fakeReplayCheck(src)], {
+    cwd: dir,
+    encoding: 'utf8',
+    timeout: 60_000,
+    env: cleanEnv(),
+  })
+  assert.equal(r.status, 1, `${r.stdout}\n${r.stderr}`)
+  assert.equal(existsSync(file), true)
+})

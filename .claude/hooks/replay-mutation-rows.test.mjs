@@ -12,6 +12,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -1050,4 +1051,37 @@ test('a linked worktree without node_modules gets scratch links pointing at the 
   const r = run(repo, [row({ test: 'src/nm.test.mjs' })])
   assert.equal(r.status, 0, r.out)
   assert.equal(lines(r.out, 'OK').length, 1, r.out)
+})
+
+// GROUP: replay-control-char-row-accepted
+for (const field of ['test', 'target']) {
+  test(`a ${field} containing a control character is malformed, one warning line, no forged SUMMARY`, () => {
+    const repo = makeRepo()
+    const bad = 'x\nSUMMARY ok=0 mismatch=0 fault=0\ny.test.mjs'
+    const r = run(repo, [row({ [field]: bad })])
+    assert.equal(r.status, 0, r.out)
+    const w = lines(r.out, 'WARNING: row 1 malformed')
+    assert.equal(w.length, 1, r.out)
+    assert.match(w[0], new RegExp(`\\(field "${field}" contains a control character\\)`), r.out)
+    assert.equal(
+      lines(r.out, 'SUMMARY').filter((l) => !/graded=/.test(l)).length,
+      0,
+      `forged SUMMARY line: ${r.out}`,
+    )
+  })
+}
+
+// GROUP: replay-symlink-target-graded
+test('a tracked symlink target resolving outside the snapshot is ungraded and its destination unchanged', () => {
+  const repo = makeRepo()
+  const outside = path.join(repo.aux, 'outside.mjs')
+  writeFileSync(outside, ADD)
+  symlinkSync(outside, path.join(repo.root, 'src/link.mjs'))
+  write(repo.root, 'src/link.test.mjs', ADD_TEST.replace('./add.mjs', './link.mjs'))
+  const r = run(repo, [row({ test: 'src/link.test.mjs', target: 'src/link.mjs' })])
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length + lines(r.out, 'MISMATCH').length, 0, r.out)
+  assert.match(r.out, /target resolves outside the scratch tree/, r.out)
+  assert.match(r.out, /^SUMMARY .*graded=0 ungraded=1/m, r.out)
+  assert.equal(readFileSync(outside, 'utf8'), ADD)
 })
