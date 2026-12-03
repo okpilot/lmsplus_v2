@@ -10,8 +10,8 @@
  *
  * QD (answer-oracle): on a running attempt (ended_at NULL, answer row present) every RPC →
  * sitting_not_found. list_invigilation_report_questions with an unanswered question id returns
- * only the answered one. After end_finished_attempt_misconduct the keys RPC returns no rows,
- * is_correct and score are NULL. CONTROL: the same attempt once ended returns its key.
+ * only the answered one. After end_finished_attempt_misconduct score fields are NULL; the key and
+ * stored is_correct stay (Decision 300). CONTROL: the same attempt once ended returns its key.
  *
  * Hermetic: sittings/subjects carry the sitting E2E prefixes; afterEach soft-deletes sessions,
  * then cleanupSittingFixtures.
@@ -258,7 +258,7 @@ test.describe('Red Team: invigilation attempt report scope (QC, QD)', () => {
     await expectAll(egmontAdmin, practiceId, 'sitting_not_found', 'org admin on quick_quiz')
   })
 
-  test('QD: no key before end, no foreign question, no key after void', async () => {
+  test('QD: no key before end, no foreign question, void nulls the score only', async () => {
     const { sessionId } = await attempt(false)
     await expectAll(ins, sessionId, 'sitting_not_found', 'invigilator on running attempt')
     await expectAll(egmontAdmin, sessionId, 'sitting_not_found', 'admin on running attempt')
@@ -291,6 +291,11 @@ test.describe('Red Team: invigilation attempt report scope (QC, QD)', () => {
     expect((qs.data as Row[]).map((r) => r.id)).toEqual([q1])
     expect(JSON.stringify(qs.data)).not.toContain('correct_option_id')
 
+    // CONTROL: before the void the score is visible.
+    const pre = await call(ins, 'get_invigilation_report_session', { p_session_id: sessionId })
+    expect((pre.data as Row[])[0]).toMatchObject({ passed: true, voided_at: null })
+    expect(Number((pre.data as Row[])[0].score_percentage)).toBe(100)
+
     const v = await call(egmontAdmin, 'end_finished_attempt_misconduct', {
       p_session_id: sessionId,
       p_text: `${MARKER} report`,
@@ -300,11 +305,11 @@ test.describe('Red Team: invigilation attempt report scope (QC, QD)', () => {
       p_session_id: sessionId,
     })
     expect(voidedKeys.err).toBeNull()
-    expect(voidedKeys.data).toEqual([])
+    expect(voidedKeys.data).toEqual(keys.data)
     const ans = await call(ins, 'list_invigilation_report_answers', { p_session_id: sessionId })
     expect(ans.err).toBeNull()
     expect(ans.data).toHaveLength(1)
-    expect((ans.data as Row[])[0].is_correct).toBeNull()
+    expect((ans.data as Row[])[0].is_correct).toBe(true)
     const sum = await call(ins, 'get_invigilation_report_session', { p_session_id: sessionId })
     expect((sum.data as Row[])[0]).toMatchObject({
       score_percentage: null,

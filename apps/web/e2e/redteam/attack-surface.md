@@ -446,7 +446,7 @@
 | QA | instructors_read_sessions-instructors_read_students-same-org-instructor-direct-read | HIGH | staff-direct-reads-admin-only.spec.ts | BLOCKED | #1925 | rls-bypass |
 | QB | list_invigilation_roster-email-code-instructor-invigilator-demoted-admin-live-jwt-voided-expired-code | HIGH | invigilation-roster-admin-only-details.spec.ts | BLOCKED | #1916 | privilege-escalation |
 | QC | get_invigilation_report_session-list_invigilation_report_answers-list_invigilation_report_questions-get_invigilation_report_answer_keys-owner-foreign-instructor-cross-org-reassigned-away-non-exam-session | HIGH | invigilation-attempt-report-scope.spec.ts | BLOCKED | #1924 | idor |
-| QD | get_invigilation_report_answer_keys-list_invigilation_report_questions-running-attempt-unanswered-question-voided-attempt | HIGH | invigilation-attempt-report-scope.spec.ts | BLOCKED | #1924 | answer-oracle |
+| QD | get_invigilation_report_answer_keys-list_invigilation_report_questions-running-attempt-unanswered-question-voided-attempt-score-only | HIGH | invigilation-attempt-report-scope.spec.ts | BLOCKED | #1924 | answer-oracle |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
