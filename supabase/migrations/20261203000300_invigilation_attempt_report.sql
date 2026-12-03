@@ -7,7 +7,7 @@
 -- same sitting may still be writing (decision, #1924). Instructors cannot be candidates
 -- (resolve_sitting_students requires role = 'student'), so the security.md §4 item 6 self-oracle does not apply.
 -- Admin pair get_admin_report_* is untouched; instructor org-wide RLS is not the mechanism (Decision 298).
--- Voided attempt: score fields and per-answer is_correct are NULL; the keys RPC returns no rows (Decision 300).
+-- Voided attempt: score fields NULL only; keys and per-answer grades as for any ended attempt (Decision 300).
 -- Answer keys: internal_exam question selection has no question_type filter, so non-MC keys are kept; the
 -- MC key and the non-MC keys are one RPC. Bodies copied from 20260619000400 / 20260824000100.
 
@@ -81,7 +81,7 @@ BEGIN
   SELECT * INTO v_g FROM private.invigilation_report_guard(p_session_id);
   RETURN QUERY
   SELECT sa.id, sa.question_id, sa.answered_at, sa.selected_option_id,
-         CASE WHEN qs.voided_at IS NULL THEN sa.is_correct END,
+         sa.is_correct,
          sa.response_time_ms, sa.response_text, sa.blank_index
     FROM public.quiz_session_answers sa
     JOIN public.quiz_sessions qs ON qs.id = sa.session_id
@@ -145,12 +145,6 @@ BEGIN
        AND qs.ended_at IS NOT NULL AND qs.deleted_at IS NULL
   ) THEN
     RAISE EXCEPTION 'sitting_not_found';
-  END IF;
-  IF EXISTS (
-    SELECT 1 FROM public.quiz_sessions qs
-     WHERE qs.id = p_session_id AND qs.organization_id = v_g.org_id AND qs.voided_at IS NOT NULL
-  ) THEN
-    RETURN;
   END IF;
 
   -- multiple_choice: ONE row per question.

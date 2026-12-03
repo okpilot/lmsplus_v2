@@ -505,7 +505,7 @@ Correct answers are only fetched server-side when validating a submitted answer,
 
 ### Post-Session Exception: Invigilation Report RPCs (#1924)
 
-`get_invigilation_report_session`, `list_invigilation_report_answers`, `list_invigilation_report_questions`, `get_invigilation_report_answer_keys` (mig `20261203000300`) return a finished attempt's report to staff. Guard: `private.invigilation_report_guard` = `sitting_staff_guard` → `invigilated_attempt` → the attempt's own `ended_at IS NOT NULL AND deleted_at IS NULL` (one token `sitting_not_found`). Other candidates of the sitting may still be writing. Instructors cannot be candidates (`resolve_sitting_students` requires `role = 'student'`), so item 6 (mid-exam answer-oracle guard) does not apply. `list_invigilation_report_questions` returns no key and only questions this session answered (1-500 ids). A voided attempt returns NULL score fields and NULL `is_correct`, and no keys.
+`get_invigilation_report_session`, `list_invigilation_report_answers`, `list_invigilation_report_questions`, `get_invigilation_report_answer_keys` (mig `20261203000300`) return a finished attempt's report to staff. Guard: `private.invigilation_report_guard` = `sitting_staff_guard` → `invigilated_attempt` → the attempt's own `ended_at IS NOT NULL AND deleted_at IS NULL` (one token `sitting_not_found`). Other candidates of the sitting may still be writing. Instructors cannot be candidates (`resolve_sitting_students` requires `role = 'student'`), so item 6 (mid-exam answer-oracle guard) does not apply. `list_invigilation_report_questions` returns no key and only questions this session answered (1-500 ids). A voided attempt returns NULL score fields only.
 
 ### Post-Session Exception: Report RPCs (Mig 109, #823)
 

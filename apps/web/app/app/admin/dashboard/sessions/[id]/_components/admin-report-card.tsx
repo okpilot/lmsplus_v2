@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ReportBreakdown } from '@/app/app/quiz/report/_components/report-breakdown'
+import { QuestionBreakdown } from '@/app/app/quiz/report/_components/question-breakdown'
 // Cross-route import: these are purely presentational components with no student-specific logic
 import { ResultSummary } from '@/app/app/quiz/report/_components/result-summary'
 import { buttonVariants } from '@/components/ui/button-variants'
@@ -24,8 +24,7 @@ export function AdminReportCard({
   return (
     <div className="space-y-section">
       <ResultSummary summary={summary} />
-      <ReportBreakdown
-        summary={summary}
+      <QuestionBreakdown
         questions={questions}
         page={page}
         totalCount={totalCount}
