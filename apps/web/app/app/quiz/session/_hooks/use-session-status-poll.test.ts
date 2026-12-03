@@ -192,6 +192,19 @@ describe('useSessionStatusPoll', () => {
   })
 
   // AC 11
+  it('stops polling after ended once the runner-exit guard is cleared', async () => {
+    mockFetch.mockResolvedValue(OK(0, true))
+    mountPoll()
+    await tick()
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(mockReplace).toHaveBeenCalledTimes(1)
+    _resetRunnerExit()
+    await tick(MS * 3)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(mockReplace).toHaveBeenCalledTimes(1)
+  })
+
+  // AC 11
   it('does not replace again when a second ended 200 resolves after the first', async () => {
     const resolvers: ((v: unknown) => void)[] = []
     mockFetch.mockImplementation(() => new Promise((r) => resolvers.push(r)))

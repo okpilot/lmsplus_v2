@@ -158,26 +158,6 @@ describe('GET /api/internal-exam/session-status (app-layer integration)', () => 
         errors.push(`${label}: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
-    for (const org of [orgId, otherOrgId].filter(Boolean)) {
-      for (const t of [
-        'audit_events',
-        'internal_exam_codes',
-        'quiz_sessions',
-        'exam_sitting_entries',
-        'exam_sitting_candidates',
-        'exam_sittings',
-      ]) {
-        await step(t, async () => {
-          const { data, error } = await admin
-            .from(t)
-            .delete()
-            .eq('organization_id', org)
-            .select('id')
-          if (error) throw new Error(error.message)
-          if (!Array.isArray(data)) throw new Error(`${t}: no rows result`)
-        })
-      }
-    }
     const memberIds = Object.entries(people)
       .filter(([k]) => k !== 'cross')
       .map(([, p]) => p.id)
@@ -212,18 +192,48 @@ describe('GET /api/internal-exam/session-status (app-layer integration)', () => 
   })
 
   it('returns 404 for another student session id in the same org', async () => {
+    const row = await admin
+      .from('quiz_sessions')
+      .select('student_id, organization_id')
+      .eq('id', sessions.other as string)
+      .single()
+    expect(row.error).toBeNull()
+    expect(row.data).toEqual({
+      student_id: (people.other as Person).id,
+      organization_id: orgId,
+    })
     const { status, body } = await call('own', sessions.other as string)
     expect(status).toBe(404)
     expect(body).toEqual({ error: 'not_found' })
   })
 
   it('returns 404 for a cross-org session id', async () => {
+    const row = await admin
+      .from('quiz_sessions')
+      .select('student_id, organization_id')
+      .eq('id', sessions.cross as string)
+      .single()
+    expect(row.error).toBeNull()
+    expect(row.data).toEqual({
+      student_id: (people.cross as Person).id,
+      organization_id: otherOrgId,
+    })
     const { status, body } = await call('own', sessions.cross as string)
     expect(status).toBe(404)
     expect(body).toEqual({ error: 'not_found' })
   })
 
   it('lets a student select no row of another student session', async () => {
+    const row = await admin
+      .from('quiz_sessions')
+      .select('student_id, organization_id')
+      .eq('id', sessions.other as string)
+      .single()
+    expect(row.error).toBeNull()
+    expect(row.data).toEqual({
+      student_id: (people.other as Person).id,
+      organization_id: orgId,
+    })
     await signInWithConsent('own')
     const supabase = await createServerSupabaseClient()
     const { data, error } = await supabase

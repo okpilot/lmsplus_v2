@@ -165,9 +165,9 @@ describe('useSessionStatusPoll ended hard-navigation fallback (G2)', () => {
     expect(assign).not.toHaveBeenCalled()
   })
 
-  it('keeps the fallback armed across the effect restart caused by setPolled on the same result', async () => {
+  it('keeps the fallback armed when the first ended result moves the deadline and restarts the effect', async () => {
     mockFetch.mockResolvedValue(OK(600, true))
-    mountPoll({ timeLimitSeconds: null })
+    mountPoll()
     await tick(MS)
     await tick(NAV_FALLBACK_MS + 1)
     expect(assign).toHaveBeenCalledWith(REPORT)
