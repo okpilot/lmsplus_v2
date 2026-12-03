@@ -175,7 +175,7 @@ test('a capture whose head was rebased away is skipped', () => {
   assert.equal(existsSync(file), true)
 })
 
-// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-unknown-head-not-skipped
+// GROUP: check-test-writer-replay-always-blocks
 test('a capture with a fabricated head is skipped', () => {
   const { dir, ref } = fixture()
   const file = writeCapture(dir, 'a'.repeat(40), { ref, message: FALSE_CLAIM })
@@ -264,9 +264,9 @@ test('a capture that recorded a null branch is enforced on a named branch', () =
   assert.match(outOf(r), /^MISMATCH /m)
 })
 
-// G4: only `git rev-parse --verify -q` exit 1 means "absent"; any other failure refuses.
+// N1: a git fault classifying a capture warns, keeps the capture and passes.
 // GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-probe-fault-skipped
-test('a capture whose head object is corrupt refuses instead of being skipped', () => {
+test('a capture whose head object is corrupt warns it cannot classify it, keeps it and passes', () => {
   const { dir, ref } = fixture()
   const bad = 'c'.repeat(40)
   const objDir = path.join(dir, '.git', 'objects', bad.slice(0, 2))
@@ -274,8 +274,10 @@ test('a capture whose head object is corrupt refuses instead of being skipped', 
   writeFileSync(path.join(objDir, bad.slice(2)), 'garbage')
   const file = writeCapture(dir, bad, { ref, message: FALSE_CLAIM })
   const r = runCheck(dir)
-  assert.equal(r.status, 1, outOf(r))
-  assert.equal(existsSync(file), true)
+  assert.equal(r.status, 0, outOf(r))
+  assert.match(r.stderr, /^WARNING: cannot classify .+ \(.+\) \u2014 skipped$/m, outOf(r))
+  assert.ok(r.stderr.includes(file), `file not named: ${outOf(r)}`)
+  assert.equal(existsSync(file), true, 'a capture that cannot be classified is kept')
 })
 
 /** Install `<hook>` as an executable running the check, point core.hooksPath at it. */
@@ -420,4 +422,68 @@ test('an ungraded integration-test row passes with the replay warning and summar
   assert.match(r.stderr, /^WARNING: .*not replayable/m, outOf(r))
   assert.match(r.stderr, new RegExp(`test-writer replay ${head}: 0 graded, 1 ungraded`), outOf(r))
   assert.equal(existsSync(file), false)
+})
+
+// N1: only replay exit 1 (MISMATCH) and exit 2 (FAULT) refuse; a replay that does not finish is ungraded.
+/** A copy of the checker beside a fake replay script, so the replay outcome is chosen by the test. */
+function fakeReplayCheck(replaySource) {
+  const hooks = mkdtempSync(path.join(tmpdir(), 'twr-fake-'))
+  made.push(hooks)
+  for (const f of ['check-test-writer-replay.mjs', 'test-writer-capture.mjs'])
+    writeFileSync(path.join(hooks, f), readFileSync(path.join(HERE, f)))
+  writeFileSync(path.join(hooks, 'replay-mutation-rows.mjs'), replaySource)
+  return path.join(hooks, 'check-test-writer-replay.mjs')
+}
+
+const didNotFinish = (head) =>
+  new RegExp(`^WARNING: replay for ${head} did not finish \\(.+\\) \u2014 ungraded$`, 'm')
+
+for (const [name, source, env] of [
+  ['exits with an unexpected code', 'process.exit(3)\n', {}],
+  [
+    'is killed by a signal',
+    "process.kill(process.pid, 'SIGKILL')\nsetTimeout(() => {}, 60000)\n",
+    {},
+  ],
+  ['times out', 'setTimeout(() => {}, 120000)\n', { CHECK_REPLAY_TIMEOUT_MS: '500' }],
+]) {
+  test(`a replay that ${name} warns it did not finish, keeps the capture and passes`, () => {
+    const { dir, ref, head } = fixture()
+    const file = writeCapture(dir, head, { ref, message: TRUE_CLAIM })
+    const r = spawnSync(process.execPath, [fakeReplayCheck(source)], {
+      cwd: dir,
+      encoding: 'utf8',
+      timeout: 60_000,
+      env: cleanEnv(env),
+    })
+    assert.equal(r.status, 0, `${r.stdout}\n${r.stderr} signal=${r.signal}`)
+    assert.match(r.stderr, didNotFinish(head), r.stderr)
+    assert.equal(existsSync(file), true, 'an ungraded capture is kept for the next commit')
+  })
+}
+
+for (const code of [1, 2]) {
+  test(`a replay that exits ${code} still refuses and keeps the capture`, () => {
+    const { dir, ref, head } = fixture()
+    const file = writeCapture(dir, head, { ref, message: TRUE_CLAIM })
+    const r = spawnSync(process.execPath, [fakeReplayCheck(`process.exit(${code})\n`)], {
+      cwd: dir,
+      encoding: 'utf8',
+      timeout: 60_000,
+      env: cleanEnv(),
+    })
+    assert.equal(r.status, 1, `${r.stdout}\n${r.stderr}`)
+    assert.equal(existsSync(file), true)
+  })
+}
+
+// N4: a capture-side temp file is never replayed or deleted by the checker.
+test('a .tmp- file in the reports dir is neither replayed nor deleted', () => {
+  const { dir, ref, head } = fixture()
+  const real = writeCapture(dir, head, { ref, message: TRUE_CLAIM })
+  const tmp = `${real}.tmp-123`
+  writeFileSync(tmp, JSON.stringify({ head, ref, message: FALSE_CLAIM }))
+  const r = runCheck(dir)
+  assert.equal(r.status, 0, outOf(r))
+  assert.equal(existsSync(tmp), true, 'the .tmp- file must be left alone')
 })

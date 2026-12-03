@@ -800,3 +800,33 @@ test('a replay sent SIGTERM mid-run leaves no live suite process and no replay w
     if (pid && alive(pid)) process.kill(pid, 'SIGKILL')
   }
 })
+
+// N5 (M1): fences anchor to line starts.
+test('prose mentioning a json fence inline before a valid block still parses the rows', () => {
+  const repo = makeRepo()
+  const r = run(repo, null, {
+    raw: `I used a \`\`\`json fence below.\n\n${fence([row()])}`,
+  })
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 1, r.out)
+})
+
+test('a report with CRLF line endings parses its json block', () => {
+  const repo = makeRepo()
+  const r = run(repo, null, { raw: fence([row()]).replace(/\n/g, '\r\n') })
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 1, r.out)
+})
+
+// N6 (M4): an unreadable report is broken at any status.
+test('vitestVerdict treats an unreadable report as broken even at status 0', async () => {
+  const { vitestVerdict } = await import(`${SCRIPT}?verdictunreadable`)
+  const dir = mkdtempSync(path.join(tmpdir(), 'replay-verdictu-'))
+  made.push(dir)
+  assert.equal(vitestVerdict(0, path.join(dir, 'missing.json')), 'broken')
+  const bad = path.join(dir, 'bad.json')
+  writeFileSync(bad, 'not json')
+  assert.equal(vitestVerdict(0, bad), 'broken')
+})
