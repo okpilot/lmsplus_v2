@@ -116,6 +116,13 @@ function forwardReplay(head, stdout) {
   process.stderr.write(`test-writer replay ${head}: ${graded} graded, ${ungraded} ungraded\n`)
 }
 
+function firstLine(text) {
+  const line = String(text ?? '')
+    .split('\n')
+    .find((l) => l.trim() !== '')
+  return line ? `: ${line.trim().slice(0, 200)}` : ''
+}
+
 const env = {}
 for (const [k, v] of Object.entries(ENV)) if (!/^GIT_/.test(k)) env[k] = v
 
@@ -171,7 +178,7 @@ for (const [capture, head] of heads) {
       : r.error.message
     : r.signal
       ? `killed by ${r.signal}`
-      : `exit ${r.status}`
+      : `exit ${r.status}${firstLine(r.stderr)}`
   process.stderr.write(`WARNING: replay for ${head} did not finish (${why}) \u2014 ungraded\n`)
 }
 process.exit(EXIT_ALLOW)

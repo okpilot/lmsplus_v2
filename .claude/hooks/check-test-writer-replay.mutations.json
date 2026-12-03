@@ -48,7 +48,8 @@
         "a replay that exits with an unexpected code warns it did not finish, keeps the capture and passes",
         "a replay that is killed by a signal warns it did not finish, keeps the capture and passes",
         "a replay that times out warns it did not finish, keeps the capture and passes",
-        "a .tmp- file in the reports dir is neither replayed nor deleted"
+        "a .tmp- file in the reports dir is neither replayed nor deleted",
+        "a replay that crashes forwards its first stderr line in the did-not-finish warning"
       ],
       "note": "Every allow exits 1."
     },
@@ -68,7 +69,8 @@
         "a replay that is killed by a signal warns it did not finish, keeps the capture and passes",
         "a replay that times out warns it did not finish, keeps the capture and passes",
         "a replay that exits 1 still refuses and keeps the capture",
-        "a replay that exits 2 still refuses and keeps the capture"
+        "a replay that exits 2 still refuses and keeps the capture",
+        "a replay that crashes forwards its first stderr line in the did-not-finish warning"
       ],
       "note": "A failed replay is treated as a pass: the capture is deleted and the commit allowed."
     },
@@ -232,7 +234,8 @@
       "expectRed": [
         "a replay that exits with an unexpected code warns it did not finish, keeps the capture and passes",
         "a replay that is killed by a signal warns it did not finish, keeps the capture and passes",
-        "a replay that times out warns it did not finish, keeps the capture and passes"
+        "a replay that times out warns it did not finish, keeps the capture and passes",
+        "a replay that crashes forwards its first stderr line in the did-not-finish warning"
       ],
       "note": "A replay that does not finish refuses."
     },
@@ -253,6 +256,15 @@
         "a replay that times out warns it did not finish, keeps the capture and passes"
       ],
       "note": "The replay timeout ignores CHECK_REPLAY_TIMEOUT_MS."
+    },
+    {
+      "id": "check-test-writer-replay-stderr-not-forwarded",
+      "find": "exit ${r.status}${firstLine(r.stderr)}`",
+      "replace": "exit ${r.status}`",
+      "expectRed": [
+        "a replay that crashes forwards its first stderr line in the did-not-finish warning"
+      ],
+      "note": "The replay's first stderr line is dropped from the did-not-finish warning."
     }
   ]
 }

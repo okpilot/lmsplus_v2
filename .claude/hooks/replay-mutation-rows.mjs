@@ -99,6 +99,7 @@ export function parseRows(text) {
       return
     }
     row.test = row.test.replace(/(:\d+){1,2}$/, '')
+    row.target = row.target.replace(/(:\d+){1,2}$/, '')
     if (row.find === row.replace) throw new Error(`row ${i}: find equals replace`)
     if (/\.(test|spec)\.\w+$/.test(row.target)) {
       throw new Error(`row ${i}: target ${row.target} is a test file`)
@@ -447,13 +448,24 @@ export async function main(args) {
       )
     }
   } finally {
-    if (scratch.prepared) cleanupWorktree(root, wt)
-    scratch.prepared = false
-    rmSync(holder, { recursive: true, force: true })
+    try {
+      if (scratch.prepared) cleanupWorktree(root, wt)
+      scratch.prepared = false
+      rmSync(holder, { recursive: true, force: true })
+    } catch (err) {
+      console.log(`WARNING: replay scratch cleanup failed (${err.message.split('\n')[0]})`)
+    }
   }
   return finish(counts, total)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = await main(process.argv.slice(2))
+  try {
+    process.exitCode = await main(process.argv.slice(2))
+  } catch (err) {
+    console.log(
+      `WARNING: replay crashed (${String(err?.message ?? err).split('\n')[0]}) \u2014 ungraded`,
+    )
+    process.exitCode = 3
+  }
 }

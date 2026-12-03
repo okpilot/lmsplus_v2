@@ -99,7 +99,8 @@
       "replace": "if (false) {",
       "expectRed": [
         "a row with a .test.mjs target is a FAULT with exit 2",
-        "a row with a .spec.mjs target is a FAULT with exit 2"
+        "a row with a .spec.mjs target is a FAULT with exit 2",
+        "a test-file target in file:line form is a FAULT with exit 2"
       ],
       "note": "A test file as the mutation target is no longer a FAULT."
     },
@@ -178,6 +179,23 @@
       "replace": "    return status === 0 ? 'green' : 'broken'\n  }\n  if (status === 0) return json",
       "expectRed": ["vitestVerdict treats an unreadable report as broken even at status 0"],
       "note": "An unreadable report at status 0 grades green."
+    },
+    {
+      "id": "replay-crash-wrapper-dropped",
+      "find": "    process.exitCode = 3\n  }\n}",
+      "replace": "    throw err\n  }\n}",
+      "expectRed": ["a scratch-creation failure exits 3 with WARNING: replay crashed"],
+      "note": "An uncaught replay error is rethrown instead of warning with exit 3."
+    },
+    {
+      "id": "replay-target-line-suffix-kept",
+      "find": "    row.target = row.target.replace(/(:\\d+){1,2}$/, '')\n",
+      "replace": "",
+      "expectRed": [
+        "a target in file:line form grades as the bare file",
+        "a test-file target in file:line form is a FAULT with exit 2"
+      ],
+      "note": "A :line suffix on the target is not stripped."
     }
   ]
 }

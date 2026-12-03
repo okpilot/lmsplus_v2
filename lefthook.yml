@@ -21,7 +21,7 @@ pre-commit:
   # the pre-format blob — and its ratchet is exact-match, where a one-line difference is a
   # failure. The constraint predates the index read and survived it with its REASON changed: the
   # comment used to say the guard read the working tree, which was true until it wasn't.
-  # The stage is sub-second serially; correctness wins over the saving.
+  # Serial execution: correctness wins over the saving.
   parallel: false
   commands:
     # While a review round is open, refuse a commit unless the index is non-empty AND every staged
