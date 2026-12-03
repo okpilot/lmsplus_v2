@@ -4,6 +4,7 @@ import {
   codeValidityText,
   entryStatusText,
   showsCode,
+  showsCodeStatus,
 } from '../../admin/internal-exams/sittings/_utils/entry-text'
 import type { RosterRow } from '../queries'
 
@@ -51,4 +52,9 @@ export function codeValidity(row: Pick<RosterRow, 'status' | 'codeExpiresAt'>): 
 /** Validity caption for the detail row; a voided row's status cell already says so. */
 export function validityCaption(row: Pick<RosterRow, 'status' | 'codeExpiresAt'>): string {
   return row.status === 'voided' ? '' : codeValidity(row)
+}
+
+/** The sent marker is shown only while the code is still usable. */
+export function showsSentMarker(row: Pick<RosterRow, 'status' | 'codeEmailedAt'>): boolean {
+  return row.codeEmailedAt !== null && showsCodeStatus(row.status)
 }

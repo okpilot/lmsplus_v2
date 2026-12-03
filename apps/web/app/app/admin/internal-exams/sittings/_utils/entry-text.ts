@@ -46,8 +46,12 @@ export function entryStatusText(
 }
 
 /** The code is shown only for these statuses, and only when the roster returned one. */
+export function showsCodeStatus(status: EntryStatus): boolean {
+  return SHOWS_CODE.has(status)
+}
+
 export function showsCode(e: Pick<RosterEntry, 'status' | 'code'>): boolean {
-  return e.code !== null && SHOWS_CODE.has(e.status)
+  return e.code !== null && showsCodeStatus(e.status)
 }
 
 function attemptText(e: RosterEntry): string {
