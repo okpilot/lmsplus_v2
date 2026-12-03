@@ -239,7 +239,7 @@ test.describe('Red Team: Cross-Tenant RPC Isolation', () => {
     // numerator to auth.uid(). The cross-org caller's org has no questions, so the
     // result must be EMPTY — proving no egmont question (denominator) leaks across
     // tenants. (The non-vacuous numerator self-scope proof lives in
-    // dashboard-stats-rpc-isolation.spec.ts BW3, where the egmont instructor's
+    // dashboard-stats-rpc-isolation.spec.ts BW3, where the egmont admin's
     // denominator IS populated.)
     const { data, error } = await crossOrgClient.rpc('get_student_mastery_stats')
     expect(error).toBeNull()
