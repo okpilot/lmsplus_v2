@@ -2,7 +2,7 @@
  * Red Team: get_daily_subjects(p_days) — caller self-scope and active-user gate
  * (mig 20261002000100). SECURITY INVOKER; student_responses carries two permissive SELECT
  * policies (students_read_responses, instructors_read_students), so RLS alone lets an
- * instructor/admin read every same-org student's responses. The body's
+ * admin read every same-org student's responses (instructors: none since #1925). The body's
  * `sr.student_id = auth.uid()` is the only self-scope.
  *
  * GD — same-org instructor/admin with zero own responses gets no rows (victim has rows).
@@ -74,21 +74,31 @@ test.describe('Red Team: get_daily_subjects scope', () => {
     const instructor = await seedRedTeamInstructor()
     const orgAdmin = await seedRedTeamAdmin()
     for (const caller of [
-      { id: instructor.instructorUserId, email: instructor.email, password: instructor.password },
-      { id: orgAdmin.adminUserId, email: orgAdmin.email, password: orgAdmin.password },
+      {
+        id: instructor.instructorUserId,
+        email: instructor.email,
+        password: instructor.password,
+        directRows: 0,
+      },
+      {
+        id: orgAdmin.adminUserId,
+        email: orgAdmin.email,
+        password: orgAdmin.password,
+        directRows: 1,
+      },
     ]) {
       expect(await ownResponseCount(caller.id)).toBe(0)
       const client = await createAuthenticatedClient(caller.email, caller.password)
 
-      // Control: RLS (instructors_read_students) DOES expose the victim's rows to this caller,
-      // so the RPC's explicit student_id filter is the only guard under test.
+      // Control (admin): RLS (instructors_read_students) DOES expose the victim's rows, so the
+      // RPC's explicit student_id filter is the only guard under test. Instructor: none (#1925).
       const { data: direct, error: directErr } = await client
         .from('student_responses')
         .select('id')
         .eq('student_id', victimUserId)
         .limit(1)
       expect(directErr).toBeNull()
-      expect((direct ?? []).length).toBe(1)
+      expect((direct ?? []).length).toBe(caller.directRows)
 
       expect(await dailySubjects(client)).toHaveLength(0)
     }

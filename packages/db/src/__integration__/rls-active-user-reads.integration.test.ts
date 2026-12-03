@@ -28,6 +28,8 @@ describe('RLS: student-owned reads require an active user', () => {
   let f: ProgressFixture
   let instructorId: string
   let instructor: SupabaseClient
+  let adminUserId: string
+  let adminUser: SupabaseClient
   let sessionId: string
   const suffix = fixtureSuffix()
 
@@ -55,6 +57,18 @@ describe('RLS: student-owned reads require an active user', () => {
     })
     instructor = await getAuthenticatedClient({
       email: `instructor-actread-${suffix}@test.local`,
+      password: PASSWORD,
+    })
+
+    adminUserId = await createTestUser({
+      admin: f.admin,
+      orgId: f.orgId,
+      email: `admin-actread-${suffix}@test.local`,
+      password: PASSWORD,
+      role: 'admin',
+    })
+    adminUser = await getAuthenticatedClient({
+      email: `admin-actread-${suffix}@test.local`,
       password: PASSWORD,
     })
 
@@ -162,6 +176,24 @@ describe('RLS: student-owned reads require an active user', () => {
         )
         await run('instructor users row', () => admin.from('users').delete().eq('id', instructorId))
         await run('instructor auth user', () => admin.auth.admin.deleteUser(instructorId))
+      }
+      if (adminUserId) {
+        const oneRow = (r: { error: { message: string } | null; data: unknown[] | null }) => ({
+          error: r.error ?? (r.data?.length === 1 ? null : { message: 'expected 1 row' }),
+        })
+        await run('restore admin', async () =>
+          oneRow(
+            await admin
+              .from('users')
+              .update({ deleted_at: null })
+              .eq('id', adminUserId)
+              .select('id'),
+          ),
+        )
+        await run('admin users row', async () =>
+          oneRow(await admin.from('users').delete().eq('id', adminUserId).select('id')),
+        )
+        await run('admin auth user', () => admin.auth.admin.deleteUser(adminUserId))
       }
       try {
         await f.teardown()
@@ -331,27 +363,44 @@ describe('RLS: student-owned reads require an active user', () => {
     expect(claim.error?.message, 'claim_quiz_session').toContain('user_not_found_or_inactive')
   })
 
-  // AC7
-  describe('AC7: instructor reads', () => {
-    it('active instructor reads org student sessions and responses; deactivated reads none', async () => {
-      await setDeactivated(instructorId, false)
-      const sessions = await instructor.from('quiz_sessions').select('id').eq('id', sessionId)
+  // AC7 (#1925: org-wide direct reads are admin-only)
+  describe('AC7: staff direct reads', () => {
+    it('active admin reads org student sessions and responses; deactivated admin reads none', async () => {
+      await setDeactivated(adminUserId, false)
+      const sessions = await adminUser.from('quiz_sessions').select('id').eq('id', sessionId)
       expect(sessions.error).toBeNull()
       expect(sessions.data).toHaveLength(1)
-      const responses = await instructor
+      const responses = await adminUser
         .from('student_responses')
         .select('id')
         .eq('student_id', f.studentId)
       expect(responses.error).toBeNull()
       expect(responses.data?.length).toBeGreaterThanOrEqual(1)
 
-      await setDeactivated(instructorId, true)
-      const goneSessions = await instructor.from('quiz_sessions').select('id')
+      await setDeactivated(adminUserId, true)
+      const goneSessions = await adminUser.from('quiz_sessions').select('id')
       expect(goneSessions.error).toBeNull()
       expect(goneSessions.data).toEqual([])
-      const goneResponses = await instructor.from('student_responses').select('id')
+      const goneResponses = await adminUser.from('student_responses').select('id')
       expect(goneResponses.error).toBeNull()
       expect(goneResponses.data).toEqual([])
+      await setDeactivated(adminUserId, false)
+    })
+
+    it('active instructor reads no org student sessions or responses directly', async () => {
+      await setDeactivated(instructorId, false)
+      const self = await instructor.from('users').select('id').eq('id', instructorId)
+      expect(self.error).toBeNull()
+      expect(self.data).toEqual([{ id: instructorId }])
+      const sessions = await instructor.from('quiz_sessions').select('id').eq('id', sessionId)
+      expect(sessions.error).toBeNull()
+      expect(sessions.data).toEqual([])
+      const responses = await instructor
+        .from('student_responses')
+        .select('id')
+        .eq('student_id', f.studentId)
+      expect(responses.error).toBeNull()
+      expect(responses.data).toEqual([])
     })
   })
 
