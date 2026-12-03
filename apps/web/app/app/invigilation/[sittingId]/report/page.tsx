@@ -1,5 +1,5 @@
-import { QuestionBreakdown } from '@/app/app/quiz/report/_components/question-breakdown'
 import { ResultSummary } from '@/app/app/quiz/report/_components/result-summary'
+import { StaffReportBreakdown } from '@/app/app/quiz/report/_components/staff-report-breakdown'
 import { PAGE_SIZE } from '@/lib/queries/quiz-report'
 import { gateStaff } from '../../staff-or-load-failure'
 import { parseSittingId } from '../parse-sitting-id'
@@ -28,7 +28,8 @@ export default async function InvigilationReportPage({
     <main className="space-y-section">
       <InvigilationReportHeader studentName={summary.studentName} sittingId={sittingId} />
       <ResultSummary summary={summary} />
-      <QuestionBreakdown
+      <StaffReportBreakdown
+        summary={summary}
         questions={questions}
         page={page}
         totalCount={totalCount}

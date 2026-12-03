@@ -1,5 +1,5 @@
-import { QuestionBreakdown } from '@/app/app/quiz/report/_components/question-breakdown'
 import { ResultSummary } from '@/app/app/quiz/report/_components/result-summary'
+import { StaffReportBreakdown } from '@/app/app/quiz/report/_components/staff-report-breakdown'
 import { requireAdmin } from '@/lib/auth/require-admin'
 import { PAGE_SIZE } from '@/lib/queries/quiz-report'
 import { AdminInternalExamReportFooter } from './_components/admin-internal-exam-report-footer'
@@ -22,7 +22,8 @@ export default async function AdminInternalExamReportPage({
     <main className="space-y-section">
       <AdminInternalExamReportHeader studentName={summary.studentName} />
       <ResultSummary summary={summary} />
-      <QuestionBreakdown
+      <StaffReportBreakdown
+        summary={summary}
         questions={questions}
         page={page}
         totalCount={totalCount}
