@@ -14,7 +14,7 @@ const SITTING = '00000000-0000-4000-a000-0000000000a1'
 const ID = '00000000-0000-4000-a000-0000000000b2'
 const VALID = { sessionId: ID, sittingId: SITTING, reason: 'technical', text: 'power cut' }
 const GONE = 'This attempt is no longer in your sitting. Reload the page.'
-const ENDED = 'This attempt has already ended. Reload the page.'
+const ENDED = 'This attempt can no longer be ended here. Reload to see its current state.'
 const TOKENS: [string, string][] = [
   ['not_authenticated', 'Not authorized'],
   ['not_staff', 'Not authorized'],

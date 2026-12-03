@@ -226,7 +226,7 @@ describe('End exam dialog (AC 5)', () => {
   it('shows the ended copy in role="alert" and keeps kind and text', async () => {
     m.end.mockResolvedValue({
       success: false,
-      error: 'This attempt has already ended. Reload the page.',
+      error: 'This attempt can no longer be ended here. Reload to see its current state.',
     })
     renderTable()
     const user = userEvent.setup()
@@ -235,7 +235,7 @@ describe('End exam dialog (AC 5)', () => {
     await user.type(within(d).getByRole('textbox'), 'keep me')
     await user.click(submit(d))
     expect(await within(d).findByRole('alert')).toHaveTextContent(
-      'This attempt has already ended. Reload the page.',
+      'This attempt can no longer be ended here. Reload to see its current state.',
     )
     expect(within(d).getByRole('textbox')).toHaveValue('keep me')
     expect(within(d).getByRole('radio', { name: 'Technical or medical' })).toBeChecked()

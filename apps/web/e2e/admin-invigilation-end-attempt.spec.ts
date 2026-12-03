@@ -21,7 +21,7 @@ import { skipNearUtcRollover } from './helpers/utc-rollover'
 test.use({ viewport: { width: 1280, height: 800 } })
 
 const HINT = 'The candidate sees this text on their report.'
-const ENDED = 'This attempt has already ended. Reload the page.'
+const ENDED = 'This attempt can no longer be ended here. Reload to see its current state.'
 
 async function startExam(context: BrowserContext, code: string): Promise<Page> {
   const page = await context.newPage()

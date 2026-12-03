@@ -207,7 +207,7 @@ describe('RowActions End exam dialog survives the row finishing (R1)', () => {
     const user = userEvent.setup()
     m.end.mockResolvedValue({
       success: false,
-      error: 'This attempt has already ended. Reload the page.',
+      error: 'This attempt can no longer be ended here. Reload to see its current state.',
     })
     const t = renderTable()
     await user.click(screen.getByRole('button', { name: 'Actions for Run Candidate' }))
@@ -224,12 +224,26 @@ describe('RowActions End exam dialog survives the row finishing (R1)', () => {
 
     await user.click(within(still).getByRole('button', { name: 'End exam' }))
     expect(await within(still).findByRole('alert')).toHaveTextContent(
-      'This attempt has already ended. Reload the page.',
+      'This attempt can no longer be ended here. Reload to see its current state.',
     )
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: 'Actions for Run Candidate' }))
     expect(await screen.findByRole('menu')).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'End exam' })).toBeNull()
+  })
+  it('returns focus to the row menu trigger when Cancel closes the dialog after the row finished', async () => {
+    const user = userEvent.setup()
+    const t = renderTable()
+    await user.click(screen.getByRole('button', { name: 'Actions for Run Candidate' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'End exam' }))
+    const dialog = await screen.findByRole('dialog')
+    t.rerenderWith([row({ status: 'finished' })])
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(dialog).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Actions for Run Candidate' })).toHaveFocus(),
+    )
   })
 })
