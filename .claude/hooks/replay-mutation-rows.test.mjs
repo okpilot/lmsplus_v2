@@ -307,12 +307,12 @@ test('a malformed row beside a good row leaves the good row graded', () => {
   assert.match(r.out, /^WARNING: row 1 malformed/m, r.out)
 })
 
-test('a malformed row does not count toward the cap of 15', () => {
+test('the cap of 15 counts raw rows, so a malformed row among them leaves 14 graded', () => {
   const repo = makeRepo()
   const r = run(repo, [row({ claim: 'unrun' }), ...Array.from({ length: 15 }, () => row())])
   assert.equal(r.status, 0, r.out)
-  assert.equal(lines(r.out, 'OK').length, 15, r.out)
-  assert.doesNotMatch(r.out, /over the cap/, r.out)
+  assert.equal(lines(r.out, 'OK').length, 14, r.out)
+  assert.match(r.out, /^WARNING: 1 rows? over the cap of 15 ungraded/m, r.out)
 })
 
 test('a report whose only rows are malformed passes with the warning and a summary', () => {
@@ -738,21 +738,59 @@ test('a timed-out run kills the grandchild its runner left sleeping, and leaves 
   }
 })
 
-// W5: vitestVerdict maps a vitest run to green, red or broken. Signature assumed (status, outFile).
-test('vitestVerdict maps status and the json report to green, red or broken', async () => {
-  const { vitestVerdict } = await import(`${SCRIPT}?verdict`)
+// W5/B3: vitestVerdict(status, outFile, abs) grades only the testResults entry named abs.
+const VDIR = '/scratch/wt/src'
+const entry = (file, ...statuses) => ({
+  name: path.join(VDIR, file),
+  assertionResults: statuses.map((status) => ({ status })),
+})
+function verdictFile(name, obj) {
   const dir = mkdtempSync(path.join(tmpdir(), 'replay-verdict-'))
   made.push(dir)
-  const out = (name, obj) => {
-    const f = path.join(dir, name)
-    writeFileSync(f, typeof obj === 'string' ? obj : JSON.stringify(obj))
-    return f
-  }
-  assert.equal(vitestVerdict(0, out('g.json', { numFailedTests: 0 })), 'green')
-  assert.equal(vitestVerdict(1, out('r.json', { numFailedTests: 2 })), 'red')
-  assert.equal(vitestVerdict(1, out('b.json', { numFailedTests: 0 })), 'broken')
-  assert.equal(vitestVerdict(1, path.join(dir, 'missing.json')), 'broken')
-  assert.equal(vitestVerdict(1, out('bad.json', 'not json')), 'broken')
+  const f = path.join(dir, name)
+  writeFileSync(f, typeof obj === 'string' ? obj : JSON.stringify(obj))
+  return f
+}
+const report = (...entries) => ({ testResults: entries })
+
+test('vitestVerdict maps status and the json report to green, red or broken', async () => {
+  const { vitestVerdict } = await import(`${SCRIPT}?verdict`)
+  const abs = path.join(VDIR, 'a.test.ts')
+  const f = (name, obj) => verdictFile(name, obj)
+  assert.equal(vitestVerdict(0, f('g.json', report(entry('a.test.ts', 'passed'))), abs), 'green')
+  assert.equal(
+    vitestVerdict(1, f('r.json', report(entry('a.test.ts', 'passed', 'failed'))), abs),
+    'red',
+  )
+  assert.equal(vitestVerdict(1, f('b.json', report(entry('a.test.ts', 'passed'))), abs), 'broken')
+  assert.equal(vitestVerdict(1, path.join(tmpdir(), 'no-such-report.json'), abs), 'broken')
+  assert.equal(vitestVerdict(1, f('bad.json', 'not json'), abs), 'broken')
+})
+
+test('vitestVerdict counts failures only in the test file the row names', async () => {
+  const { vitestVerdict } = await import(`${SCRIPT}?verdicttwo`)
+  const f = verdictFile(
+    'two.json',
+    report(entry('page.test.ts', 'passed'), entry('page.test.tsx', 'failed')),
+  )
+  assert.equal(vitestVerdict(0, f, path.join(VDIR, 'page.test.ts')), 'green')
+  assert.equal(vitestVerdict(1, f, path.join(VDIR, 'page.test.tsx')), 'red')
+  assert.equal(vitestVerdict(1, f, path.join(VDIR, 'page.test.ts')), 'broken')
+})
+
+test('vitestVerdict is broken when no testResults entry names the test file exactly', async () => {
+  const { vitestVerdict } = await import(`${SCRIPT}?verdictnomatch`)
+  const f = verdictFile(
+    'nomatch.json',
+    report(entry('other.test.ts', 'failed'), {
+      name: '/elsewhere/src/page.test.ts',
+      assertionResults: [{ status: 'failed' }],
+    }),
+  )
+  const abs = path.join(VDIR, 'page.test.ts')
+  assert.equal(vitestVerdict(1, f, abs), 'broken')
+  assert.equal(vitestVerdict(0, f, abs), 'broken')
+  assert.equal(vitestVerdict(0, verdictFile('empty.json', report()), abs), 'broken')
 })
 
 test('a row whose find contains a triple backtick fence still parses', () => {
@@ -771,14 +809,12 @@ test('a row whose find contains a triple backtick fence still parses', () => {
 
 test('vitestVerdict treats a status-0 report with zero tests as broken', async () => {
   const { vitestVerdict } = await import(`${SCRIPT}?verdict0`)
-  const dir = mkdtempSync(path.join(tmpdir(), 'replay-verdict0-'))
-  made.push(dir)
-  const f = path.join(dir, 'z.json')
-  writeFileSync(f, JSON.stringify({ numTotalTests: 0, numFailedTests: 0 }))
-  assert.equal(vitestVerdict(0, f), 'broken')
-  const g = path.join(dir, 'n.json')
-  writeFileSync(g, JSON.stringify({ numTotalTests: 3, numFailedTests: 0 }))
-  assert.equal(vitestVerdict(0, g), 'green')
+  const abs = path.join(VDIR, 'a.test.ts')
+  assert.equal(vitestVerdict(0, verdictFile('z.json', report(entry('a.test.ts'))), abs), 'broken')
+  assert.equal(
+    vitestVerdict(0, verdictFile('n.json', report(entry('a.test.ts', 'passed'))), abs),
+    'green',
+  )
 })
 
 test('a replay sent SIGTERM mid-run leaves no live suite process and no replay worktree', async () => {
@@ -851,12 +887,9 @@ test('a report with CRLF line endings parses its json block', () => {
 // N6 (M4): an unreadable report is broken at any status.
 test('vitestVerdict treats an unreadable report as broken even at status 0', async () => {
   const { vitestVerdict } = await import(`${SCRIPT}?verdictunreadable`)
-  const dir = mkdtempSync(path.join(tmpdir(), 'replay-verdictu-'))
-  made.push(dir)
-  assert.equal(vitestVerdict(0, path.join(dir, 'missing.json')), 'broken')
-  const bad = path.join(dir, 'bad.json')
-  writeFileSync(bad, 'not json')
-  assert.equal(vitestVerdict(0, bad), 'broken')
+  const abs = path.join(VDIR, 'a.test.ts')
+  assert.equal(vitestVerdict(0, path.join(tmpdir(), 'no-such-report.json'), abs), 'broken')
+  assert.equal(vitestVerdict(0, verdictFile('bad.json', 'not json'), abs), 'broken')
 })
 
 // R1: an uncaught error exits 3 with a crash warning.
@@ -884,4 +917,51 @@ test('a test-file target in file:line form is a FAULT with exit 2', () => {
   assert.equal(r.status, 2, r.out)
   assert.equal(lines(r.out, 'FAULT').length, 1, r.out)
   assert.equal(lines(r.out, 'OK').length, 0, r.out)
+})
+
+// B1: rows past the cap are cut before any FAULT check.
+test('a row past the cap with find equal to replace is not a FAULT and counts as over the cap', () => {
+  const repo = makeRepo()
+  const rows = Array.from({ length: 18 }, () => row())
+  rows[16] = row({ replace: 'a + b' })
+  const r = run(repo, rows)
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 15, r.out)
+  assert.match(r.out, /^WARNING: 3 rows over the cap of 15 ungraded/m, r.out)
+  assert.match(r.out, /^SUMMARY .*graded=15 ungraded=3/m, r.out)
+})
+
+test('rows over the cap are counted ungraded when the first 15 are all malformed', () => {
+  const repo = makeRepo()
+  const rows = [...Array.from({ length: 15 }, () => row({ claim: 'unrun' })), row(), row()]
+  const r = run(repo, rows)
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 0, r.out)
+  assert.match(r.out, /^WARNING: 2 rows over the cap of 15 ungraded/m, r.out)
+  assert.match(r.out, /^SUMMARY .*graded=0 ungraded=17/m, r.out)
+})
+
+// B2: the crash warning goes to stderr.
+test('the replay crashed warning is written to stderr, not stdout', () => {
+  const repo = makeRepo()
+  const f = path.join(repo.aux, 'capture-b2.json')
+  writeFileSync(
+    f,
+    JSON.stringify({
+      toplevel: repo.root,
+      agent_id: 'a1',
+      ref: snapshot(repo),
+      message: `x\n\n${fence([row()])}\n`,
+    }),
+  )
+  const r = spawnSync('node', [SCRIPT, '--from-capture', f], {
+    cwd: repo.root,
+    encoding: 'utf8',
+    env: { ...process.env, TMPDIR: path.join(repo.aux, 'no', 'such', 'dir') },
+    timeout: 240_000,
+  })
+  assert.equal(r.status, 3, `${r.stdout}\n${r.stderr}`)
+  assert.match(r.stderr, /^WARNING: replay crashed \(.+\) — ungraded$/m, r.stderr)
+  assert.doesNotMatch(r.stdout, /replay crashed/, r.stdout)
 })

@@ -10,6 +10,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -264,6 +265,7 @@ test('a capture taken on another branch is skipped when HEAD is on a different b
   const r = runCheck(dir)
   assert.equal(r.status, 0, outOf(r))
   assert.equal(existsSync(file), true, 'a skipped capture is kept')
+  assert.doesNotMatch(r.stderr, /not in this branch/, r.stderr)
 })
 
 // GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-status-ignored, check-test-writer-replay-branch-match-inverted
@@ -540,4 +542,49 @@ test('a replay that crashes forwards its first stderr line in the did-not-finish
   assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`)
   assert.match(r.stderr, didNotFinish(head), r.stderr)
   assert.match(r.stderr, /kaboom-7/, r.stderr)
+})
+
+// B5: same-branch capture whose head left the branch history warns "rebased".
+const rebasedWarning = (file) =>
+  `WARNING: capture ${file} is not in this branch's history (rebased?) \u2014 skipped; re-dispatch test-writer`
+
+test('a same-branch capture whose head is not an ancestor warns it was rebased and is kept', () => {
+  const { dir, ref } = fixture()
+  git(dir, ['checkout', '-q', '-b', 'feat/a'])
+  const file = writeCapture(dir, sideCommit(dir), { ref, message: FALSE_CLAIM, branch: 'feat/a' })
+  const r = runCheck(dir)
+  assert.equal(r.status, 0, outOf(r))
+  assert.ok(r.stderr.includes(rebasedWarning(file)), outOf(r))
+  assert.equal(existsSync(file), true)
+})
+
+test('a same-branch capture whose head commit is unknown warns it was rebased and is kept', () => {
+  const { dir, ref } = fixture()
+  git(dir, ['checkout', '-q', '-b', 'feat/a'])
+  const file = writeCapture(dir, 'a'.repeat(40), { ref, message: FALSE_CLAIM, branch: 'feat/a' })
+  const r = runCheck(dir)
+  assert.equal(r.status, 0, outOf(r))
+  assert.ok(r.stderr.includes(rebasedWarning(file)), outOf(r))
+  assert.equal(existsSync(file), true)
+})
+
+// B4: an fs error on one capture warns and keeps it; the run continues.
+test('a capture that cannot be read warns with its cause, is kept and the run passes', () => {
+  const { dir, head } = fixture()
+  const file = captureFile(dir, head)
+  mkdirSync(file, { recursive: true })
+  const r = runCheck(dir)
+  assert.equal(r.status, 0, outOf(r))
+  assert.ok(r.stderr.includes(`WARNING: capture ${file} (EISDIR) \u2014 skipped`), outOf(r))
+  assert.equal(existsSync(file), true, 'a capture hit by an fs error is kept')
+})
+
+test('a capture that vanished before it was read warns it vanished and passes', () => {
+  const { dir, head } = fixture()
+  const file = captureFile(dir, head)
+  mkdirSync(path.dirname(file), { recursive: true })
+  symlinkSync(path.join(dir, 'no-such-target'), file)
+  const r = runCheck(dir)
+  assert.equal(r.status, 0, outOf(r))
+  assert.ok(r.stderr.includes(`WARNING: capture ${file} vanished \u2014 skipped`), outOf(r))
 })
