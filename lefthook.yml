@@ -98,7 +98,7 @@ commit-msg:
 pre-push:
   parallel: true
   commands:
-    # Replays the last round's captured test-writer report.
+    # Replays every captured test-writer report whose reviewed commit is an ancestor of HEAD.
     test-writer-replay:
       run: node .claude/hooks/check-test-writer-replay.mjs
     security-auditor:

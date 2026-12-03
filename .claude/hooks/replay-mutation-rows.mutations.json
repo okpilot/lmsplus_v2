@@ -76,7 +76,19 @@
       "expectRed": [
         "a find absent from the target is a FAULT with exit 2",
         "a find present twice in the target is a FAULT with exit 2",
-        "mixed MISMATCH and FAULT rows exit 2"
+        "malformed json in the report is a FAULT with exit 2",
+        "mixed MISMATCH and FAULT rows exit 2",
+        "a parent segment in the target is a FAULT with exit 2",
+        "a parent segment in the test is a FAULT with exit 2",
+        "an absolute target is a FAULT with exit 2",
+        "a node_modules segment in the target is a FAULT with exit 2",
+        "a malformed block after a none line is a FAULT with exit 2",
+        "a malformed last block after a good one is a FAULT with exit 2",
+        "a row with find equal to replace is a FAULT with exit 2",
+        "a row with a .test.mjs target is a FAULT with exit 2",
+        "a row with a .spec.mjs target is a FAULT with exit 2",
+        "a test-file target in file:line form is a FAULT with exit 2",
+        "a capture holding invalid json is a FAULT with exit 2 and a SUMMARY"
       ],
       "note": "A FAULT no longer exits 2."
     },
@@ -199,7 +211,8 @@
       "replace": "    throw err\n  }\n}",
       "expectRed": [
         "a scratch-creation failure exits 3 with WARNING: replay crashed",
-        "the replay crashed warning is written to stderr, not stdout"
+        "the replay crashed warning is written to stderr, not stdout",
+        "a missing capture path exits 3 with WARNING: replay crashed on stderr"
       ],
       "note": "An uncaught replay error is rethrown instead of warning with exit 3."
     },
@@ -279,7 +292,10 @@
       "id": "replay-crash-warning-on-stdout",
       "find": "    console.error(\n      `WARNING: replay crashed",
       "replace": "    console.log(\n      `WARNING: replay crashed",
-      "expectRed": ["the replay crashed warning is written to stderr, not stdout"],
+      "expectRed": [
+        "the replay crashed warning is written to stderr, not stdout",
+        "a missing capture path exits 3 with WARNING: replay crashed on stderr"
+      ],
       "note": "The crash cause is lost to the checker."
     },
     {
@@ -290,6 +306,28 @@
         "a stale worktree whose holder is gone does not stop the sweep of the next stale entry"
       ],
       "note": "A missing holder aborts the sweep before the next entry."
+    },
+    {
+      "id": "replay-fault-summary-dropped",
+      "find": "    return finish({ OK: 0, MISMATCH: 0, FAULT: 1 }, 0)",
+      "replace": "    return 2",
+      "expectRed": [
+        "malformed json in the report is a FAULT with exit 2",
+        "a malformed block after a none line is a FAULT with exit 2",
+        "a malformed last block after a good one is a FAULT with exit 2",
+        "a row with find equal to replace is a FAULT with exit 2",
+        "a row with a .test.mjs target is a FAULT with exit 2",
+        "a row with a .spec.mjs target is a FAULT with exit 2",
+        "a capture holding invalid json is a FAULT with exit 2 and a SUMMARY"
+      ],
+      "note": "A FAULT exit prints no SUMMARY line."
+    },
+    {
+      "id": "replay-capture-read-inside-try",
+      "find": "  const text = readFileSync(args[i + 1], 'utf8')\n  try {\n    const cap = JSON.parse(text)",
+      "replace": "  try {\n    const cap = JSON.parse(readFileSync(args[i + 1], 'utf8'))",
+      "expectRed": ["a missing capture path exits 3 with WARNING: replay crashed on stderr"],
+      "note": "An unreadable capture is a FAULT, not a crash."
     }
   ]
 }

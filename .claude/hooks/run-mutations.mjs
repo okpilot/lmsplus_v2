@@ -806,7 +806,7 @@ function filterByStagedScope(root, loaded, ref) {
  * excludes it by design, so this — the only real DECISION in it — was reachable by no test at all.
  * Out here it is both pinnable and readable; the caller keeps the side effects.
  */
-export function assertSpawnUsable(mutId, r, timeoutMs) {
+export function assertSpawnUsable(mutId, r, timeoutMs, command = 'node') {
   // `spawnSync` always returns an object, so this is unreachable from the one production caller.
   // It is here because the function is EXPORTED: the three throws below all name the mutation, and
   // a bare TypeError would be the only way out of this function that does not.
@@ -822,7 +822,7 @@ export function assertSpawnUsable(mutId, r, timeoutMs) {
         `mutation ${mutId}: suite run exceeded ${timeoutMs}ms and was killed — NO VERDICT`,
       )
     }
-    throw new Error(`mutation ${mutId}: could not spawn node — ${r.error.message}`)
+    throw new Error(`mutation ${mutId}: could not spawn ${command} — ${r.error.message}`)
   }
   // Reached only for a kill this harness did NOT ask for — an OOM killer, an operator, a parent
   // process group teardown. The timeout path throws above, so a signal arriving here had none.
@@ -834,8 +834,9 @@ export function assertSpawnUsable(mutId, r, timeoutMs) {
 }
 
 /**
- * Run `node <args>` and resolve to the SAME shape `spawnSync` returns — `{ status, signal,
- * stdout, stderr, error }` — so `assertSpawnUsable` needs no change. Timeout → SIGKILL +
+ * Run `<opts.command> <args>` (command defaults to node) and resolve to the SAME shape `spawnSync`
+ * returns — `{ status, signal, stdout, stderr, error }` — so `assertSpawnUsable` needs
+ * no change. Timeout → SIGKILL +
  * `error.code = 'ETIMEDOUT'` (matching `spawnSync`'s own timeout shape); combined stdout+stderr
  * over `maxBuffer` → SIGKILL + `error.code = 'ENOBUFS'` (matching `spawnSync`'s own overflow
  * shape). Concurrency is the whole reason this exists: `spawnSync` blocks the event loop, so N

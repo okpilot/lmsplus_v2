@@ -137,20 +137,36 @@ function sweepTmp(dir) {
   }
 }
 
-/** After a complete capture: remove older same-branch captures (not placeholders younger than 10 min). */
-function sweepSuperseded(dir, file, branch) {
-  if (typeof branch !== 'string') return
+/** True when `old` is an ancestor of `head` (git exit 0 in `cwd`); any other outcome is false. */
+function isAncestor(cwd, old, head) {
+  const r = spawnSync('git', ['merge-base', '--is-ancestor', old, head], {
+    cwd,
+    timeout: 10_000,
+    stdio: 'ignore',
+  })
+  return !r.error && r.status === 0
+}
+
+/**
+ * After a complete capture: remove older captures whose head is an ancestor of `record.head`, taken in
+ * the same checkout (toplevel) or on the same named branch. Placeholders younger than 10 min,
+ * unparseable files and anything a git probe cannot confirm stay.
+ */
+function sweepSuperseded(dir, file, record) {
   const mine = statSync(file).mtimeMs
   for (const f of readdirSync(dir)) {
-    if (!f.endsWith('.json')) continue
+    if (!/^[0-9a-f]{40,64}\.json$/.test(f)) continue
     const p = path.join(dir, f)
     try {
       if (p === file) continue
       const mtime = statSync(p).mtimeMs
       if (mtime >= mine) continue
-      const rec = JSON.parse(readFileSync(p, 'utf8'))
-      if (rec?.branch !== branch) continue
-      if (rec.error === PLACEHOLDER_ERROR && Date.now() - mtime < 600_000) continue
+      const old = JSON.parse(readFileSync(p, 'utf8'))
+      if (old.error === PLACEHOLDER_ERROR && Date.now() - mtime < 600_000) continue
+      const sameCheckout = old.toplevel === record.toplevel
+      const sameBranch = typeof old.branch === 'string' && old.branch === record.branch
+      if (!sameCheckout && !sameBranch) continue
+      if (!isAncestor(record.toplevel, f.slice(0, -'.json'.length), record.head)) continue
       rmSync(p, { force: true })
     } catch {
       // unreadable or raced: leave it
@@ -204,7 +220,7 @@ function main() {
   writeAtomic(file, record)
   if (typeof record.message === 'string' && typeof record.ref === 'string') {
     try {
-      sweepSuperseded(path.dirname(file), file, branch)
+      sweepSuperseded(path.dirname(file), file, record)
     } catch {
       // the hook always exits 0
     }

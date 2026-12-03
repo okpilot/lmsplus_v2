@@ -299,7 +299,7 @@ async function runSuite(wt, runner, label) {
         onClose: livePids.delete.bind(livePids),
       },
     )
-    assertSpawnUsable(label, r, timeout)
+    assertSpawnUsable(label, r, timeout, 'pnpm')
     return vitestVerdict(r.status, outFile, runner.abs)
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -392,8 +392,9 @@ export async function main(args) {
   let malformed
   let ref
   let over
+  const text = readFileSync(args[i + 1], 'utf8')
   try {
-    const cap = JSON.parse(readFileSync(args[i + 1], 'utf8'))
+    const cap = JSON.parse(text)
     if (cap.error || typeof cap.message !== 'string' || typeof cap.ref !== 'string') {
       console.log(
         `WARNING: capture failed: ${cap.error ?? 'no report or snapshot recorded'} — claims unchecked`,
@@ -408,7 +409,7 @@ export async function main(args) {
     for (let k = 0; k < parsed.ignored; k++) console.log('WARNING: ignored a non-array json block')
   } catch (err) {
     console.log(`FAULT - - ${err.message}`)
-    return 2
+    return finish({ OK: 0, MISMATCH: 0, FAULT: 1 }, 0)
   }
   for (const m of malformed)
     console.log(`WARNING: row ${m.i} malformed (${m.reason}) \u2014 ungraded`)

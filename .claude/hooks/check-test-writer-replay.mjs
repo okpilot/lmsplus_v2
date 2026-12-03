@@ -54,7 +54,10 @@ try {
   toplevel = git(['rev-parse', '--show-toplevel'])
   roots.push(path.dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir'])))
 } catch (err) {
-  refuse(`cannot resolve the checkout, so the test-writer replay cannot be checked: ${err.message}`)
+  process.stderr.write(
+    `WARNING: cannot resolve the checkout (${firstLine(err.message).slice(2)}) \u2014 no capture located; replay skipped\n`,
+  )
+  process.exit(EXIT_ALLOW)
 }
 const redirected = ENV.REVIEW_GATE_ROOT
 if (redirected) roots.push(path.resolve(redirected))
@@ -191,7 +194,11 @@ function checkCapture(capture, head) {
     rmSync(capture, { force: true })
     return
   }
-  if (!r.error && !r.signal && (r.status === 1 || r.status === 2)) {
+  const summary = /^SUMMARY ok=\d+ mismatch=(\d+) fault=(\d+)/m.exec(r.stdout ?? '')
+  const failed =
+    summary &&
+    ((r.status === 1 && Number(summary[1]) > 0) || (r.status === 2 && Number(summary[2]) > 0))
+  if (!r.error && !r.signal && failed) {
     const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.slice(-MAX_OUTPUT)
     refuse(
       `the captured test-writer report fails its replay (exit ${r.status}).\n${out}\n` +

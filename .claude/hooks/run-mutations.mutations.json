@@ -443,16 +443,27 @@
         "names the timeout, not the spawn, when a suite runs long",
         "reports the budget that was exceeded, not merely that one was",
         "prefers the timeout over the signal when a timeout set both",
-        "refuses a run whose binary never started"
+        "refuses a run whose binary never started",
+        "names the spawned command, not node, when its binary never started"
       ],
       "note": "A timeout falls through to the signal branch, which then states no timeout was reported."
     },
     {
       "id": "spawn-drop-generic-throw",
-      "find": "    throw new Error(`mutation ${mutId}: could not spawn node — ${r.error.message}`)\n",
+      "find": "    throw new Error(`mutation ${mutId}: could not spawn ${command} — ${r.error.message}`)\n",
       "replace": "",
-      "expectRed": ["refuses a run whose binary never started"],
+      "expectRed": [
+        "refuses a run whose binary never started",
+        "names the spawned command, not node, when its binary never started"
+      ],
       "note": "A binary that never started is graded as if the suite had run."
+    },
+    {
+      "id": "spawn-command-name-ignored",
+      "find": "could not spawn ${command} ",
+      "replace": "could not spawn node ",
+      "expectRed": ["names the spawned command, not node, when its binary never started"],
+      "note": "The throw names node whatever command failed to start."
     },
     {
       "id": "spawn-drop-signal-branch",
@@ -500,8 +511,8 @@
     },
     {
       "id": "spawn-generic-throw-drops-mutation-id",
-      "find": "`mutation ${mutId}: could not spawn node",
-      "replace": "`mutation: could not spawn node",
+      "find": "`mutation ${mutId}: could not spawn ${command}",
+      "replace": "`mutation: could not spawn ${command}",
       "expectRed": ["refuses a run whose binary never started"],
       "note": "Pins the mutId in the ENOENT throw, which the timeout fixture cannot reach."
     },
@@ -1132,13 +1143,19 @@
       "id": "spawnsuite-timeout-sets-etimedout",
       "find": "error: Object.assign(new Error('spawnSuite timed out'), { code: 'ETIMEDOUT' }),",
       "replace": "error: Object.assign(new Error('spawnSuite timed out'), { code: 'ETIMEOUT' }),",
-      "expectRed": ["spawnSuite kills a hanging child and reports ETIMEDOUT, matching spawnSync"]
+      "expectRed": [
+        "spawnSuite kills a hanging child and reports ETIMEDOUT, matching spawnSync",
+        "spawnSuite detached kills the whole process group on timeout"
+      ]
     },
     {
       "id": "spawnsuite-enforces-maxbuffer",
       "find": "      if (out.bytes > maxBuffer) onOverflow()\n",
       "replace": "",
-      "expectRed": ["spawnSuite kills a child whose output exceeds maxBuffer and reports ENOBUFS"]
+      "expectRed": [
+        "spawnSuite kills a child whose output exceeds maxBuffer and reports ENOBUFS",
+        "spawnSuite detached kills the whole process group on output overflow"
+      ]
     },
     {
       "id": "indexcommit-explicit-identity",

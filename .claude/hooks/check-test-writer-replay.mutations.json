@@ -14,8 +14,8 @@
         "a capture taken on the same branch in another worktree is enforced",
         "a detached current HEAD enforces a capture that recorded a branch",
         "a capture that recorded a null branch is enforced on a named branch",
-        "a replay that exits 1 still refuses and keeps the capture",
-        "a replay that exits 2 still refuses and keeps the capture"
+        "a replay that exits 1 with a SUMMARY counting it still refuses and keeps the capture",
+        "a replay that exits 2 with a SUMMARY counting it still refuses and keeps the capture"
       ],
       "note": "Every refusal exits 0."
     },
@@ -31,8 +31,11 @@
         "a capture whose head was rebased away is skipped",
         "a capture with a fabricated head is skipped",
         "an unreadable report warns on stderr, deletes its record and passes",
+        "a fresh capture placeholder is kept and warned as in progress",
+        "a placeholder older than 10 minutes warns unreadable and is deleted",
         "reads the capture under REVIEW_GATE_ROOT",
         "a capture taken on another branch is skipped when HEAD is on a different branch",
+        "a capture whose head object is corrupt warns it cannot classify it, keeps it and passes",
         "run from a real pre-commit hook commits exactly the staged file",
         "a replay run with GIT_INDEX_FILE aimed at the outer index leaves that index byte-identical",
         "run from a real pre-push hook pushes and leaves no scratch worktree",
@@ -44,14 +47,16 @@
         "a report with a MUTATIONS: none line warns of no claims, prints the summary and deletes the record",
         "a report with an empty json array warns of no claims, prints the summary and deletes the record",
         "an ungraded integration-test row passes with the replay warning and summary on stderr",
-        "a capture whose head object is corrupt warns it cannot classify it, keeps it and passes",
         "a replay that exits with an unexpected code warns it did not finish, keeps the capture and passes",
         "a replay that is killed by a signal warns it did not finish, keeps the capture and passes",
         "a replay that times out warns it did not finish, keeps the capture and passes",
+        "a replay that exits 1 without a SUMMARY line warns it did not finish, keeps the capture and passes",
+        "a replay that exits 2 without a SUMMARY line warns it did not finish, keeps the capture and passes",
+        "a replay that exits 1 with SUMMARY mismatch=0 warns it did not finish, keeps the capture and passes",
+        "a replay that exits 2 with SUMMARY fault=0 warns it did not finish, keeps the capture and passes",
+        "a failing git rev-parse for the repo location warns and exits 0",
         "a .tmp- file in the reports dir is neither replayed nor deleted",
         "a replay that crashes forwards its first stderr line in the did-not-finish warning",
-        "a fresh capture placeholder is kept and warned as in progress",
-        "a placeholder older than 10 minutes warns unreadable and is deleted",
         "a same-branch capture whose head is not an ancestor warns it was rebased and is kept",
         "a same-branch capture whose head commit is unknown warns it was rebased and is kept",
         "a capture that cannot be read warns with its cause, is kept and the run passes",
@@ -74,8 +79,12 @@
         "a replay that exits with an unexpected code warns it did not finish, keeps the capture and passes",
         "a replay that is killed by a signal warns it did not finish, keeps the capture and passes",
         "a replay that times out warns it did not finish, keeps the capture and passes",
-        "a replay that exits 1 still refuses and keeps the capture",
-        "a replay that exits 2 still refuses and keeps the capture",
+        "a replay that exits 1 with a SUMMARY counting it still refuses and keeps the capture",
+        "a replay that exits 2 with a SUMMARY counting it still refuses and keeps the capture",
+        "a replay that exits 1 without a SUMMARY line warns it did not finish, keeps the capture and passes",
+        "a replay that exits 2 without a SUMMARY line warns it did not finish, keeps the capture and passes",
+        "a replay that exits 1 with SUMMARY mismatch=0 warns it did not finish, keeps the capture and passes",
+        "a replay that exits 2 with SUMMARY fault=0 warns it did not finish, keeps the capture and passes",
         "a replay that crashes forwards its first stderr line in the did-not-finish warning"
       ],
       "note": "A failed replay is treated as a pass: the capture is deleted and the commit allowed."
@@ -239,12 +248,16 @@
     },
     {
       "id": "check-test-writer-replay-unfinished-refuses",
-      "find": "if (!r.error && !r.signal && (r.status === 1 || r.status === 2)) {",
+      "find": "if (!r.error && !r.signal && failed) {",
       "replace": "if (true) {",
       "expectRed": [
         "a replay that exits with an unexpected code warns it did not finish, keeps the capture and passes",
         "a replay that is killed by a signal warns it did not finish, keeps the capture and passes",
         "a replay that times out warns it did not finish, keeps the capture and passes",
+        "a replay that exits 1 without a SUMMARY line warns it did not finish, keeps the capture and passes",
+        "a replay that exits 2 without a SUMMARY line warns it did not finish, keeps the capture and passes",
+        "a replay that exits 1 with SUMMARY mismatch=0 warns it did not finish, keeps the capture and passes",
+        "a replay that exits 2 with SUMMARY fault=0 warns it did not finish, keeps the capture and passes",
         "a replay that crashes forwards its first stderr line in the did-not-finish warning"
       ],
       "note": "A replay that does not finish refuses."
@@ -309,6 +322,43 @@
         "a capture that vanished before it was read warns it vanished and passes"
       ],
       "note": "A filesystem error on one capture crashes the checker."
+    },
+    {
+      "id": "check-test-writer-replay-summary-gate-dropped",
+      "find": "summary &&\n    ((r.status === 1 && Number(summary[1]) > 0) || (r.status === 2 && Number(summary[2]) > 0))",
+      "replace": "(r.status === 1 || r.status === 2)",
+      "expectRed": [
+        "a replay that exits 1 without a SUMMARY line warns it did not finish, keeps the capture and passes",
+        "a replay that exits 2 without a SUMMARY line warns it did not finish, keeps the capture and passes",
+        "a replay that exits 1 with SUMMARY mismatch=0 warns it did not finish, keeps the capture and passes",
+        "a replay that exits 2 with SUMMARY fault=0 warns it did not finish, keeps the capture and passes"
+      ],
+      "note": "A replay without a SUMMARY line refuses."
+    },
+    {
+      "id": "check-test-writer-replay-mismatch-count-ignored",
+      "find": "Number(summary[1]) > 0",
+      "replace": "true",
+      "expectRed": [
+        "a replay that exits 1 with SUMMARY mismatch=0 warns it did not finish, keeps the capture and passes"
+      ],
+      "note": "Exit 1 with zero mismatches refuses."
+    },
+    {
+      "id": "check-test-writer-replay-fault-count-ignored",
+      "find": "Number(summary[2]) > 0",
+      "replace": "true",
+      "expectRed": [
+        "a replay that exits 2 with SUMMARY fault=0 warns it did not finish, keeps the capture and passes"
+      ],
+      "note": "Exit 2 with zero faults refuses."
+    },
+    {
+      "id": "check-test-writer-replay-checkout-unresolved-refuses",
+      "find": "  process.exit(EXIT_ALLOW)\n}\nconst redirected",
+      "replace": "  process.exit(1)\n}\nconst redirected",
+      "expectRed": ["a failing git rev-parse for the repo location warns and exits 0"],
+      "note": "An unresolvable checkout refuses."
     }
   ]
 }
