@@ -41,7 +41,7 @@ export function RowActions({ row, sittingId, sittingStatus, onAdded }: Readonly<
         finalFocus={triggerRef}
         textareaId={`note-${id}`}
       />
-      {canEnd && (
+      {(canEnd || endOpen) && (
         <EndAttemptDialog
           open={endOpen}
           onOpenChange={setEndOpen}

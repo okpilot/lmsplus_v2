@@ -33,7 +33,8 @@ type Props = {
 
 const KIND_SENTENCE: Record<EndReason, string> = {
   misconduct: 'Ends the attempt as void for misconduct. No score; it counts as an attempt.',
-  technical: 'Ends the attempt as void. No score; the student gets a new code for a later sitting.',
+  technical:
+    'Ends the attempt as void. No score; it does not count as an attempt, and the student can sit this exam in a later sitting.',
 }
 
 function isReason(v: unknown): v is EndReason {
