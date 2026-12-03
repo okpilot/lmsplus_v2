@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answeredText, lastActivityText } from './roster-cells'
+import { answeredText, codeValidity, lastActivityText, visibleCode } from './roster-cells'
 
 describe('answeredText', () => {
   it('formats answered / total', () => {
@@ -18,5 +18,30 @@ describe('lastActivityText', () => {
 
   it('formats the UTC time without a label', () => {
     expect(lastActivityText({ lastActivity: '2026-01-02T03:04:05Z' })).toBe('03:04:05')
+  })
+})
+
+describe('visibleCode', () => {
+  it('returns the code for a ready entry', () => {
+    expect(visibleCode({ status: 'ready', code: 'ABCD-1234' })).toBe('ABCD-1234')
+  })
+  it('returns null for an expired entry', () => {
+    expect(visibleCode({ status: 'expired', code: 'ABCD-1234' })).toBeNull()
+  })
+  it('returns null when the code is absent', () => {
+    expect(visibleCode({ status: 'ready', code: null })).toBeNull()
+  })
+})
+
+describe('codeValidity', () => {
+  const at = '2026-12-01T18:00:00Z'
+  it('says Valid until for a live code on every row', () => {
+    expect(codeValidity({ status: 'ready', codeExpiresAt: at })).toMatch(/^Valid until /)
+  })
+  it('says Expired with the date for an expired code', () => {
+    expect(codeValidity({ status: 'expired', codeExpiresAt: at })).toMatch(/^Expired /)
+  })
+  it('says Voided for a voided code', () => {
+    expect(codeValidity({ status: 'voided', codeExpiresAt: at })).toMatch(/^Voided/)
   })
 })

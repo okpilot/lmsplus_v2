@@ -48,7 +48,19 @@ test.describe('Live roster', () => {
     )
     const live = page.locator('tbody tr').filter({ hasText: 'E2E Roster Live' })
     await live.getByRole('button', { name: /^(Show|Hide) details for / }).click()
-    await expect(page.getByRole('button', { name: /copy/i })).toBeVisible()
+    await expect(page.getByText('Code:')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Copy code for / })).toBeVisible()
+    await page.reload()
+    await expect(page).toHaveURL(`/app/invigilation/${sittingId}`)
+    await expect(page.locator('tbody tr')).toHaveCount(3)
+    await page
+      .locator('tbody tr')
+      .filter({ hasText: 'E2E Roster Live' })
+      .getByRole('button', { name: /^(Show|Hide) details for / })
+      .click()
+    await expect(page.getByRole('button', { name: /^Copy code for / })).toBeVisible()
+    await page.getByRole('link', { name: 'Manage in sitting admin' }).click()
+    await expect(page).toHaveURL(`/app/admin/internal-exams/sittings/${sittingId}`)
   })
 
   test('updates a finished attempt after the 10 s poll without navigating and keeps rows expanded', async ({

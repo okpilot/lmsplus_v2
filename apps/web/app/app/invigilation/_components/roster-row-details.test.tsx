@@ -10,37 +10,19 @@ vi.mock('../actions/add-attempt-note', () => ({ addAttemptNote: vi.fn() }))
 vi.mock('../actions/edit-attempt-note', () => ({ editAttemptNote: vi.fn() }))
 vi.mock('../actions/delete-attempt-note', () => ({ deleteAttemptNote: vi.fn() }))
 
+import { rosterRow } from '../_test/roster-row-fixture'
 import type { RosterRow } from '../queries'
 import { RosterTable } from './roster-table'
 
-function row(over: Partial<RosterRow> = {}): RosterRow {
-  return {
-    entryId: 'e-1',
+const row = (over: Partial<RosterRow> = {}) =>
+  rosterRow({
     name: 'Run Candidate',
-    subjectShort: 'MET',
-    subjectName: 'Meteorology',
-    status: 'ready',
-    sessionId: null,
-    startedAtMs: null,
-    totalQuestions: null,
-    answeredCount: null,
-    timeLimitSeconds: null,
-    lastActivity: null,
-    score: null,
-    passed: null,
-    admittedAt: null,
-    noteCount: 0,
-    endReason: null,
-    endActor: null,
-    endReasonText: null,
-    endedAt: null,
     email: 'run@example.com',
     code: 'ABCD-1234',
     codeExpiresAt: '2026-12-01T18:00:00Z',
     codeEmailedAt: '2026-11-30T08:00:00Z',
     ...over,
-  }
-}
+  })
 
 type Role = 'admin' | 'instructor'
 function renderAs(role: Role, r: RosterRow) {
@@ -106,5 +88,31 @@ describe('roster row details (#1916)', () => {
     renderAs('admin', row({ status: 'expired' }))
     await expand()
     expect(screen.queryByText('ABCD-1234')).not.toBeInTheDocument()
+  })
+
+  it('shows an instructor validity and the sent marker but no code', async () => {
+    renderAs('instructor', row({ email: null, code: null }))
+    await expand()
+    expect(screen.getByText(/^Valid until /)).toBeInTheDocument()
+    expect(screen.getByText(/^Sent /)).toBeInTheDocument()
+    expect(screen.queryByText('ABCD-1234')).not.toBeInTheDocument()
+  })
+
+  it('shows Expired with the date for an expired row', async () => {
+    renderAs('admin', row({ status: 'expired' }))
+    await expand()
+    expect(screen.getByText(/^Expired /)).toBeInTheDocument()
+  })
+
+  it('shows Voided for a voided row', async () => {
+    renderAs('admin', row({ status: 'voided' }))
+    await expand()
+    expect(screen.getByText(/^Voided/)).toBeInTheDocument()
+  })
+
+  it('shows validity on every live row when expiries are shared', async () => {
+    renderAs('admin', row())
+    await expand()
+    expect(screen.getByText(/^Valid until /)).toBeInTheDocument()
   })
 })
