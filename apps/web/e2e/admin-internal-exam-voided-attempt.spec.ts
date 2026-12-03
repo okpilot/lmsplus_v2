@@ -67,7 +67,7 @@ async function expectVoidedAdminReport(page: Page): Promise<void> {
   const main = page.getByRole('main')
   await expect(main.getByText('Voided', { exact: true })).toBeVisible()
   await expect(main.getByText(/\d+%/)).toHaveCount(0)
-  await expect(main.getByText('Voided before hand-in. No answers were submitted.')).toBeVisible()
+  await expect(main.getByText('Voided. No answers were submitted.')).toBeVisible()
   await expect(main.getByText('Question Breakdown')).toHaveCount(0)
 }
 

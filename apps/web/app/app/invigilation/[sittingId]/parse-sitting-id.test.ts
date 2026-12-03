@@ -20,6 +20,10 @@ describe('parseSittingId', () => {
     expect(mockNotFound).not.toHaveBeenCalled()
   })
 
+  it('returns the lowercase value for an uppercase uuid', () => {
+    expect(parseSittingId(SID.toUpperCase())).toBe(SID)
+  })
+
   it.each(['not-a-uuid', ''])('calls notFound() for %j', (raw) => {
     expect(() => parseSittingId(raw)).toThrow('NEXT_NOT_FOUND')
   })
