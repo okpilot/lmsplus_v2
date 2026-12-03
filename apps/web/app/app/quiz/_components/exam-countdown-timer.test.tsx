@@ -229,7 +229,8 @@ describe('ExamCountdownTimer — extraSeconds', () => {
     expect(onExpired).toHaveBeenCalledTimes(1)
   })
 
-  it('resumes counting after an extension past expiry without a second onExpired', async () => {
+  // 3.18 AC 21 (s3-18-plan.md § 12) replaces 3.13 AC 11b: the expired lock re-arms on a raised limit.
+  it('resumes counting after an extension past expiry and calls onExpired again once at limit + extra', async () => {
     const onExpired = vi.fn()
     const startedAt = Date.now()
     const el = (extra: number) => (
@@ -249,8 +250,78 @@ describe('ExamCountdownTimer — extraSeconds', () => {
     expect(screen.getByText('04:58')).toBeInTheDocument()
     await advanceTimers(1000)
     expect(screen.getByText('04:57')).toBeInTheDocument()
-    await advanceTimers(400_000)
+    await advanceTimers(296_000)
     expect(onExpired).toHaveBeenCalledTimes(1)
+    await advanceTimers(1000)
+    expect(onExpired).toHaveBeenCalledTimes(2)
+    await advanceTimers(30_000)
+    expect(onExpired).toHaveBeenCalledTimes(2)
+  })
+})
+
+// ---- invigilator notice (3.18 AC 14, 15) ----------------------------------
+
+describe('ExamCountdownTimer — extension notice', () => {
+  const NOTICE = /added by your invigilator/
+
+  it('shows "+10 min added by your invigilator" on first render from extraSeconds 600', () => {
+    render(
+      <ExamCountdownTimer
+        timeLimitSeconds={600}
+        extraSeconds={600}
+        startedAt={Date.now()}
+        onExpired={vi.fn()}
+      />,
+    )
+    expect(screen.getByText(/\+10 min added by your invigilator/)).toBeInTheDocument()
+  })
+
+  it('shows no notice when extraSeconds is 0 or absent', () => {
+    const { rerender } = render(
+      <ExamCountdownTimer
+        timeLimitSeconds={600}
+        extraSeconds={0}
+        startedAt={Date.now()}
+        onExpired={vi.fn()}
+      />,
+    )
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument()
+    rerender(
+      <ExamCountdownTimer timeLimitSeconds={600} startedAt={Date.now()} onExpired={vi.fn()} />,
+    )
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument()
+  })
+
+  it('rounds the notice to whole minutes', () => {
+    render(
+      <ExamCountdownTimer
+        timeLimitSeconds={600}
+        extraSeconds={300}
+        startedAt={Date.now()}
+        onExpired={vi.fn()}
+      />,
+    )
+    expect(screen.getByText(/\+5 min added by your invigilator/)).toBeInTheDocument()
+  })
+
+  it('jumps the clock by 300 and shows the notice when extraSeconds goes 0 to 300 mid-run', async () => {
+    const startedAt = Date.now()
+    const el = (extra: number) => (
+      <ExamCountdownTimer
+        timeLimitSeconds={600}
+        extraSeconds={extra}
+        startedAt={startedAt}
+        onExpired={vi.fn()}
+      />
+    )
+    const { rerender } = render(el(0))
+    await advanceTimers(10_000)
+    expect(screen.getByText('09:50')).toBeInTheDocument()
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument()
+    rerender(el(300))
+    await advanceTimers(1000)
+    expect(screen.getByText('14:49')).toBeInTheDocument()
+    expect(screen.getByText(/\+5 min added by your invigilator/)).toBeInTheDocument()
   })
 })
 

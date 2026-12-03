@@ -1,13 +1,17 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockBootstrap, quizProps } = vi.hoisted(() => ({
+const { mockBootstrap, mockPoll, quizProps } = vi.hoisted(() => ({
   mockBootstrap: vi.fn(),
+  mockPoll: vi.fn(),
   quizProps: { current: null as Record<string, unknown> | null },
 }))
 
 vi.mock('../_hooks/use-server-session-bootstrap', () => ({
   useServerSessionBootstrap: (...a: unknown[]) => mockBootstrap(...a),
+}))
+vi.mock('../_hooks/use-session-status-poll', () => ({
+  useSessionStatusPoll: (...a: unknown[]) => mockPoll(...a),
 }))
 vi.mock('./quiz-session', () => ({
   QuizSession: (p: Record<string, unknown>) => {
@@ -49,6 +53,9 @@ beforeEach(() => {
   vi.resetAllMocks()
   quizProps.current = null
   mockBootstrap.mockReturnValue({ claimError: null })
+  mockPoll.mockImplementation((o: { initialExtraSeconds?: number }) => ({
+    extraSeconds: o.initialExtraSeconds ?? 0,
+  }))
 })
 
 describe('ServerSessionLoader', () => {
@@ -186,5 +193,55 @@ describe('ServerSessionLoader', () => {
     render(<ServerSessionLoader userId="u1" entry={ENTRY} runner={RUNNER} />)
 
     expect(screen.getByTestId('quiz-session')).toBeInTheDocument()
+  })
+
+  // 3.18 AC 16
+  it('polls the session status for an internal exam, seeded with the entry extraSeconds', () => {
+    render(
+      <ServerSessionLoader
+        userId="u1"
+        entry={{ ...ENTRY, mode: 'internal_exam', timeLimitSeconds: 600, extraSeconds: 300 }}
+        runner={RUNNER}
+      />,
+    )
+
+    expect(mockPoll).toHaveBeenCalledWith({
+      userId: 'u1',
+      sessionId: 's1',
+      enabled: true,
+      initialExtraSeconds: 300,
+    })
+  })
+
+  // 3.18 AC 13, 16
+  it('does not enable the status poll for a non-internal-exam session', () => {
+    render(<ServerSessionLoader userId="u1" entry={ENTRY} runner={RUNNER} />)
+
+    expect(mockPoll).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }))
+  })
+
+  // 3.18 AC 16
+  it('passes the polled extraSeconds to the runner while timeLimitSeconds stays the base limit', () => {
+    mockPoll.mockReturnValue({ extraSeconds: 900 })
+    render(
+      <ServerSessionLoader
+        userId="u1"
+        entry={{ ...ENTRY, mode: 'internal_exam', timeLimitSeconds: 600, extraSeconds: 300 }}
+        runner={RUNNER}
+      />,
+    )
+
+    expect(quizProps.current).toMatchObject({ timeLimitSeconds: 600, extraSeconds: 900 })
+  })
+
+  // 3.18 AC 16
+  it('keeps the first questions when a poll result raises extraSeconds on a later render', () => {
+    const entry = { ...ENTRY, mode: 'internal_exam' as const, timeLimitSeconds: 600 }
+    const { rerender } = render(<ServerSessionLoader userId="u1" entry={entry} runner={RUNNER} />)
+    mockPoll.mockReturnValue({ extraSeconds: 300 })
+    rerender(<ServerSessionLoader userId="u1" entry={entry} runner={RUNNER} />)
+
+    expect(quizProps.current?.questions).toBe(Q)
+    expect(quizProps.current?.extraSeconds).toBe(300)
   })
 })

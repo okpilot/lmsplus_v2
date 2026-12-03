@@ -132,8 +132,12 @@ describe('useQuizSession', () => {
   })
 
   it('wires the timer to open the finish dialog', () => {
-    run(state(), props({ startedAt: 'X' }))
-    expect(m.timer).toHaveBeenCalledWith('X', setShowFinishDialog)
+    run(
+      state({ submitting: true }),
+      props({ startedAt: 'X', timeLimitSeconds: 600, extraSeconds: 300 }),
+    )
+    // 3.18 AC 23: the timer gets the effective limit and the submitting flag
+    expect(m.timer).toHaveBeenCalledWith('X', setShowFinishDialog, 900, true)
   })
 
   it('passes the effective tab to the keyboard', () => {
