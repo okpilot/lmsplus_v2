@@ -254,6 +254,12 @@ describe('invigilation staff reads (app-layer integration)', () => {
         endReason: null,
         endActor: null,
         endReasonText: null,
+        endedAt: null,
+        subjectName: `Roster subject ${suffix}`,
+        email: null,
+        code: null,
+        codeExpiresAt: null,
+        codeEmailedAt: null,
       })
     })
 
