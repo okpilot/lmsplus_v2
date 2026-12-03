@@ -79,7 +79,11 @@ function RowFacts({ row, sittingId }: Readonly<{ row: RosterRow; sittingId: stri
       {endDetail !== null && <p className="whitespace-pre-wrap break-words">{endDetail}</p>}
       {report !== null && (
         <p>
-          <Link href={report} className="text-foreground underline underline-offset-2">
+          <Link
+            href={report}
+            aria-label={`View report for ${row.subjectShort}, ${row.name}`}
+            className="text-foreground underline underline-offset-2"
+          >
             View report
           </Link>
         </p>
