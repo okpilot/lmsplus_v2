@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/table'
 import { useAdmitError } from '../_hooks/use-admit-error'
 import { type AdmitContext, actionsColumn } from '../_utils/admit'
+import { hasSharedExpiry } from '../_utils/roster-cells'
 import type { Viewer } from '../[sittingId]/load-sitting-view'
 import type { RosterRow } from '../queries'
 import { RosterRowView } from './roster-row'
@@ -62,6 +63,7 @@ type TableProps = {
 
 function RosterBody({ rows, admit, viewer = null, sittingId = '' }: Readonly<TableProps>) {
   const [error, report] = useAdmitError(rows, admit)
+  const sharedExpiry = hasSharedExpiry(rows)
   return (
     <TableBody>
       {rows.map((r) => (
@@ -71,6 +73,7 @@ function RosterBody({ rows, admit, viewer = null, sittingId = '' }: Readonly<Tab
           admit={admit}
           viewer={viewer}
           sittingId={sittingId}
+          sharedExpiry={sharedExpiry}
           onError={report}
           error={error?.entryId === r.entryId ? error.text : null}
         />

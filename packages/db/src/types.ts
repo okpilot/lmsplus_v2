@@ -2825,9 +2825,14 @@ export type Database = {
         Returns: {
           admitted_at: string
           answered_count: number
+          code: string
+          code_emailed_at: string
+          code_expires_at: string
+          email: string
           end_actor: string
           end_reason: string
           end_reason_text: string
+          ended_at: string
           entry_id: string
           full_name: string
           id_checked_at: string

@@ -142,6 +142,12 @@ export type RosterRow = {
   endReason: EndReason | null
   endActor: EndActor | null
   endReasonText: string | null
+  endedAt: string | null
+  subjectName: string
+  email: string | null
+  code: string | null
+  codeExpiresAt: string | null
+  codeEmailedAt: string | null
 }
 
 function toEntryStatus(v: string): EntryStatus {
@@ -178,6 +184,12 @@ function toRosterRow(r: RpcRosterRow): RosterRow {
     endReason,
     endActor: toEndActor(r.end_actor),
     endReasonText: endReason === null ? null : (r.end_reason_text ?? null),
+    endedAt: r.ended_at ?? null,
+    subjectName: r.subject_name,
+    email: r.email ?? null,
+    code: r.code ?? null,
+    codeExpiresAt: r.code_expires_at ?? null,
+    codeEmailedAt: r.code_emailed_at ?? null,
   }
 }
 

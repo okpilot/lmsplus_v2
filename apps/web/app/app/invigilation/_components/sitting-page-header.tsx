@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { formatTitleDate } from '@/app/app/admin/internal-exams/sittings/_utils/format-dates'
 import { PageHeader } from '@/components/ui/heading'
 import { hasSittingActions } from '../_utils/has-sitting-actions'
@@ -8,13 +9,23 @@ import { LogIncidentButton } from './log-incident-button'
 import { SittingActions } from './sitting-actions'
 
 function headerActions(view: SittingView) {
-  if (view.degraded) return null
+  const manage =
+    view.viewer?.role === 'admin' && view.sitting ? (
+      <Link
+        href={`/app/admin/internal-exams/sittings/${view.sitting.id}`}
+        className="text-body underline underline-offset-4"
+      >
+        Manage in sitting admin
+      </Link>
+    ) : null
+  if (view.degraded) return manage
   const s = view.sitting
   const log = canLogIncident(s.status)
   const actions = hasSittingActions(s.status)
-  if (!log && !actions) return null
+  if (!log && !actions) return manage
   return (
     <>
+      {manage}
       {log && <LogIncidentButton sittingId={s.id} />}
       {actions && (
         <SittingActions

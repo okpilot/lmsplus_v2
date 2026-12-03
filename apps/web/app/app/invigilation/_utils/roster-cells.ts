@@ -1,6 +1,11 @@
 import { END_REASON_KIND_LABEL } from '@/lib/utils/ended-label'
 import { formatUtc } from '@/lib/utils/format-utc'
-import { entryStatusText } from '../../admin/internal-exams/sittings/_utils/entry-text'
+import {
+  codeValidityText,
+  entryStatusText,
+  showsCode,
+} from '../../admin/internal-exams/sittings/_utils/entry-text'
+import { LIVE_ENTRY_STATUSES } from '../../admin/internal-exams/sittings/types'
 import type { RosterRow } from '../queries'
 
 export function answeredText(r: Pick<RosterRow, 'answeredCount' | 'totalQuestions'>): string {
@@ -33,4 +38,26 @@ export function endReasonDetail(
   if (row.endReason === null) return null
   const kind = END_REASON_KIND_LABEL[row.endReason]
   return row.endReasonText ? `End reason: ${kind} — ${row.endReasonText}` : `End reason: ${kind}`
+}
+
+/** True when every live code in the roster expires at the same instant. */
+export function hasSharedExpiry(
+  rows: readonly Pick<RosterRow, 'status' | 'codeExpiresAt'>[],
+): boolean {
+  const stamps = new Set<string>()
+  for (const r of rows)
+    if (LIVE_ENTRY_STATUSES.has(r.status) && r.codeExpiresAt) stamps.add(r.codeExpiresAt)
+  return stamps.size === 1
+}
+
+/** The access code to show; null for staff who were not sent one or a status that hides it. */
+export function visibleCode(row: Pick<RosterRow, 'status' | 'code'>): string | null {
+  return showsCode(row) ? row.code : null
+}
+
+export function codeValidity(
+  row: Pick<RosterRow, 'status' | 'codeExpiresAt'>,
+  sharedExpiry: boolean,
+): string {
+  return codeValidityText({ ...row, voidReason: null }, sharedExpiry)
 }

@@ -18,6 +18,7 @@ import type { Viewer } from '../[sittingId]/load-sitting-view'
 import type { RosterRow } from '../queries'
 import { AdmitButton } from './admit-button'
 import { AttemptNotes } from './attempt-notes'
+import { RosterRowCodes } from './roster-row-codes'
 import { RowActions } from './row-actions'
 
 const NO_OP = () => {}
@@ -55,9 +56,17 @@ type DetailProps = {
   viewer: Viewer | null
   sittingId: string
   notes: Notes
+  sharedExpiry: boolean
 }
 
-function RosterRowDetail({ row, admit, viewer, sittingId, notes }: Readonly<DetailProps>) {
+function RosterRowDetail({
+  row,
+  admit,
+  viewer,
+  sittingId,
+  notes,
+  sharedExpiry,
+}: Readonly<DetailProps>) {
   const endDetail = endReasonDetail(row)
   return (
     <TableRow>
@@ -66,6 +75,7 @@ function RosterRowDetail({ row, admit, viewer, sittingId, notes }: Readonly<Deta
         colSpan={actionsColumn(admit) ? 6 : 5}
         className="space-y-1 whitespace-normal text-caption text-muted-foreground"
       >
+        <RosterRowCodes row={row} sharedExpiry={sharedExpiry} />
         <p>Last activity (UTC): {lastActivityText(row)}</p>
         {row.admittedAt !== null && <p>Admitted (UTC): {admittedText(row)}</p>}
         <p className="lg:hidden">Answered: {answeredText(row)}</p>
@@ -189,6 +199,9 @@ function RosterRowSummary({ row, open, onToggle, admit, ...cell }: Readonly<Summ
           {row.subjectShort}
           {notesSuffix(row.noteCount)}
         </span>
+        {row.email !== null && (
+          <span className="block text-caption text-muted-foreground">{row.email}</span>
+        )}
       </TableCell>
       <StatusCell row={row} />
       <TableCell className="max-lg:hidden tabular-nums">{answeredText(row)}</TableCell>
@@ -210,6 +223,7 @@ type ViewProps = {
   sittingId: string
   onError: AdmitErrorHandler
   error: string | null
+  sharedExpiry?: boolean
 }
 
 function useRowToggle(row: RosterRow) {
@@ -224,7 +238,7 @@ function useRowToggle(row: RosterRow) {
 }
 
 export function RosterRowView(props: Readonly<ViewProps>) {
-  const { row, admit, viewer, sittingId, onError, error } = props
+  const { row, admit, viewer, sittingId, onError, error, sharedExpiry = false } = props
   const { open, notes, toggle } = useRowToggle(row)
   return (
     <Fragment>
@@ -245,6 +259,7 @@ export function RosterRowView(props: Readonly<ViewProps>) {
           viewer={viewer}
           sittingId={sittingId}
           notes={notes}
+          sharedExpiry={sharedExpiry}
         />
       ) : null}
     </Fragment>
