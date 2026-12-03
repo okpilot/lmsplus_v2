@@ -99,10 +99,14 @@ function reloadRunner(state: PollState): void {
   window.location.reload()
 }
 
-/** Reload after a 403, repeated 401 or 404; the sessionStorage key bounds it to one reload per tab. */
-function reloadGuarded(state: PollState, sessionId: string): boolean {
+/**
+ * Reload after a 403, repeated 401 or 404; the sessionStorage key bounds it to one reload per tab.
+ * With `memoryFallback` (403, 401s) unavailable storage falls back to the in-memory guard.
+ */
+function reloadGuarded(state: PollState, sessionId: string, memoryFallback: boolean): boolean {
   const key = reloadKey(sessionId)
-  if (storageHas(key) || !storageSet(key)) return false
+  if (storageHas(key)) return false
+  if (!storageSet(key) && !memoryFallback) return false
   reloadRunner(state)
   return true
 }
@@ -118,12 +122,12 @@ function applyResult(ctx: ApplyCtx, state: PollState, result: PollResult): void 
   state.unauthorized =
     result.kind === 'denied' && result.status === 401 ? state.unauthorized + 1 : 0
   if (result.kind === 'gone') {
-    if (!reloadGuarded(state, ctx.sessionId)) state.done = true
+    if (!reloadGuarded(state, ctx.sessionId, false)) state.done = true
     return
   }
   if (result.kind === 'denied') {
     if (result.status === 403 || state.unauthorized >= UNAUTHORIZED_LIMIT) {
-      reloadGuarded(state, ctx.sessionId)
+      reloadGuarded(state, ctx.sessionId, true)
     }
     return
   }
