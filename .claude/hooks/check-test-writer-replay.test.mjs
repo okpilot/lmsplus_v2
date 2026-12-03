@@ -487,3 +487,21 @@ test('a .tmp- file in the reports dir is neither replayed nor deleted', () => {
   assert.equal(r.status, 0, outOf(r))
   assert.equal(existsSync(tmp), true, 'the .tmp- file must be left alone')
 })
+
+// S1: the first stderr line of a replay that did not finish reaches the checker's warning.
+// GROUP: check-test-writer-replay-stderr-not-forwarded
+test('a replay that crashes forwards its first stderr line in the did-not-finish warning', () => {
+  const { dir, ref, head } = fixture()
+  writeCapture(dir, head, { ref, message: TRUE_CLAIM })
+  const src =
+    "process.stderr.write('WARNING: replay crashed (kaboom-7) \\u2014 ungraded\\nsecond line\\n')\nprocess.exit(3)\n"
+  const r = spawnSync(process.execPath, [fakeReplayCheck(src)], {
+    cwd: dir,
+    encoding: 'utf8',
+    timeout: 60_000,
+    env: cleanEnv(),
+  })
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`)
+  assert.match(r.stderr, didNotFinish(head), r.stderr)
+  assert.match(r.stderr, /kaboom-7/, r.stderr)
+})

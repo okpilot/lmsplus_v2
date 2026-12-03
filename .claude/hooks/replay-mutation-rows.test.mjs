@@ -830,3 +830,30 @@ test('vitestVerdict treats an unreadable report as broken even at status 0', asy
   writeFileSync(bad, 'not json')
   assert.equal(vitestVerdict(0, bad), 'broken')
 })
+
+// R1: an uncaught error exits 3 with a crash warning.
+// GROUP: replay-crash-wrapper-dropped
+test('a scratch-creation failure exits 3 with WARNING: replay crashed', () => {
+  const repo = makeRepo()
+  const r = run(repo, [row()], { env: { TMPDIR: path.join(repo.aux, 'no', 'such', 'dir') } })
+  assert.equal(r.status, 3, r.out)
+  assert.match(r.out, /^WARNING: replay crashed \(.+\) — ungraded$/m, r.out)
+})
+
+// R4: a :line[:col] suffix on the target is stripped before the checks.
+// GROUP: replay-target-line-suffix-kept
+test('a target in file:line form grades as the bare file', () => {
+  const repo = makeRepo()
+  const r = run(repo, [row({ target: 'src/add.mjs:12' })])
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 1, r.out)
+})
+
+// GROUP: replay-target-line-suffix-kept
+test('a test-file target in file:line form is a FAULT with exit 2', () => {
+  const repo = makeRepo()
+  const r = run(repo, [row({ target: 'src/add.test.mjs:3', find: 'adds', replace: 'adds x' })])
+  assert.equal(r.status, 2, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 1, r.out)
+  assert.equal(lines(r.out, 'OK').length, 0, r.out)
+})
