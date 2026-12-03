@@ -8,7 +8,7 @@
   "mutations": [
     {
       "id": "test-writer-capture-placeholder-dropped",
-      "find": "  writeAtomic(file, {\n    head,\n    toplevel,\n    branch,\n    agent_id: record.agent_id,\n    error: 'capture incomplete',\n  })\n",
+      "find": "  writeAtomic(file, {\n    head,\n    toplevel,\n    branch,\n    agent_id: record.agent_id,\n    error: PLACEHOLDER_ERROR,\n  })\n",
       "replace": "",
       "expectRed": [
         "a hook killed while snapshotting leaves a placeholder record with head, branch and error"

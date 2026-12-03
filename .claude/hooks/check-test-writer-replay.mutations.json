@@ -49,7 +49,9 @@
         "a replay that is killed by a signal warns it did not finish, keeps the capture and passes",
         "a replay that times out warns it did not finish, keeps the capture and passes",
         "a .tmp- file in the reports dir is neither replayed nor deleted",
-        "a replay that crashes forwards its first stderr line in the did-not-finish warning"
+        "a replay that crashes forwards its first stderr line in the did-not-finish warning",
+        "a fresh capture placeholder is kept and warned as in progress",
+        "a placeholder older than 10 minutes warns unreadable and is deleted"
       ],
       "note": "Every allow exits 1."
     },
@@ -178,7 +180,8 @@
       "replace": "    continue\n  }\n  if (record === null",
       "expectRed": [
         "an unreadable report warns on stderr, deletes its record and passes",
-        "reads the capture under REVIEW_GATE_ROOT"
+        "reads the capture under REVIEW_GATE_ROOT",
+        "a placeholder older than 10 minutes warns unreadable and is deleted"
       ],
       "note": "An unreadable record is left in place."
     },
@@ -265,6 +268,20 @@
         "a replay that crashes forwards its first stderr line in the did-not-finish warning"
       ],
       "note": "The replay's first stderr line is dropped from the did-not-finish warning."
+    },
+    {
+      "id": "check-test-writer-replay-placeholder-always-stale",
+      "find": "Date.now() - statSync(capture).mtimeMs < 10 * 60_000",
+      "replace": "false",
+      "expectRed": ["a fresh capture placeholder is kept and warned as in progress"],
+      "note": "A fresh placeholder is deleted."
+    },
+    {
+      "id": "check-test-writer-replay-placeholder-never-stale",
+      "find": "Date.now() - statSync(capture).mtimeMs < 10 * 60_000",
+      "replace": "true",
+      "expectRed": ["a placeholder older than 10 minutes warns unreadable and is deleted"],
+      "note": "A stale placeholder is kept forever."
     }
   ]
 }

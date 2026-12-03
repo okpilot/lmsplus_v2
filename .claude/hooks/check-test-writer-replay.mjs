@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// check-test-writer-replay.mjs — lefthook pre-commit, commit-msg and pre-push.
+// check-test-writer-replay.mjs — lefthook commit-msg and pre-push.
 // Replays every captured test-writer report (test-writer-capture.mjs) whose reviewed commit is an
 // ancestor of this checkout's HEAD and not yet on origin/master. No such capture: allow. Pass: delete
 // the capture. Only a claim proven false (replay exit 1, MISMATCH) or a malformed report (replay exit 2, FAULT)
@@ -14,10 +14,10 @@
 // re-dispatch test-writer after a rename.
 // Known limit: pre-push checks ancestry against this checkout's HEAD, not the pushed refs; push from the branch's own worktree.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { captureFile } from './test-writer-capture.mjs'
+import { captureFile, PLACEHOLDER_ERROR } from './test-writer-capture.mjs'
 
 const EXIT_ALLOW = 0
 // Env read through an alias: not a Turborepo task, so the turbo env rule does not apply.
@@ -138,6 +138,13 @@ for (const [capture, head] of heads) {
   if (kind === 'merged') rmSync(capture, { force: true })
   if (kind !== 'enforce') continue
   if (record && typeof record.error === 'string' && typeof record.message !== 'string') {
+    if (
+      record.error === PLACEHOLDER_ERROR &&
+      Date.now() - statSync(capture).mtimeMs < 10 * 60_000
+    ) {
+      process.stderr.write(`WARNING: capture ${capture} in progress \u2014 skipped\n`)
+      continue
+    }
     process.stderr.write(
       `WARNING: test-writer report for ${head} was unreadable (${record.error}) \u2014 re-dispatch test-writer; claims unchecked\n`,
     )

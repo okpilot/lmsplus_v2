@@ -79,6 +79,7 @@ export function parseRows(text) {
   const none = { rows: [], malformed: [], ignored: 0 }
   if (blocks.length === 0) return none
   const parsed = blocks.map((b, k) => {
+    if (b[1].trim().toLowerCase() === 'none') return []
     try {
       return JSON.parse(b[1])
     } catch (err) {

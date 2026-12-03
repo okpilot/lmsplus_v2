@@ -119,7 +119,11 @@
         "a report with prose only exits 0 with no FAULT and warns of no claims",
         "a report with a MUTATIONS: none line exits 0 with no FAULT and warns of no claims",
         "a report with an empty json array exits 0 with no FAULT and warns of no claims",
-        "a report whose only json block is an object exits 0 with the non-array and no-claims warnings"
+        "a report whose only json block is an object exits 0 with the non-array and no-claims warnings",
+        "a report ending in a json fence with body none exits 0 with no FAULT and warns of no claims",
+        "a report ending in a json fence with body None with trailing space exits 0 with no FAULT and warns of no claims",
+        "a report ending in a json fence with body NONE exits 0 with no FAULT and warns of no claims",
+        "a good array followed by a trailing none fence yields no rows and no FAULT"
       ],
       "note": "A report without claims passes silently."
     },
@@ -196,6 +200,37 @@
         "a test-file target in file:line form is a FAULT with exit 2"
       ],
       "note": "A :line suffix on the target is not stripped."
+    },
+    {
+      "id": "replay-none-block-parsed-as-json",
+      "find": "    if (b[1].trim().toLowerCase() === 'none') return []\n",
+      "replace": "",
+      "expectRed": [
+        "a report ending in a json fence with body none exits 0 with no FAULT and warns of no claims",
+        "a report ending in a json fence with body None with trailing space exits 0 with no FAULT and warns of no claims",
+        "a report ending in a json fence with body NONE exits 0 with no FAULT and warns of no claims",
+        "a good array followed by a trailing none fence yields no rows and no FAULT"
+      ],
+      "note": "A none fence is parsed as json and FAULTs."
+    },
+    {
+      "id": "replay-none-block-case-sensitive",
+      "find": "b[1].trim().toLowerCase() === 'none'",
+      "replace": "b[1].trim() === 'none'",
+      "expectRed": [
+        "a report ending in a json fence with body None with trailing space exits 0 with no FAULT and warns of no claims",
+        "a report ending in a json fence with body NONE exits 0 with no FAULT and warns of no claims"
+      ],
+      "note": "Only lowercase none is accepted."
+    },
+    {
+      "id": "replay-none-block-untrimmed",
+      "find": "b[1].trim().toLowerCase() === 'none'",
+      "replace": "b[1].toLowerCase() === 'none'",
+      "expectRed": [
+        "a report ending in a json fence with body None with trailing space exits 0 with no FAULT and warns of no claims"
+      ],
+      "note": "Trailing space defeats none."
     }
   ]
 }

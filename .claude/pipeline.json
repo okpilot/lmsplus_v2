@@ -65,8 +65,7 @@
       "soft-delete-guard",
       "test-cleanup-guards",
       "design-tokens-guard",
-      "type-check",
-      "test-writer-replay"
+      "type-check"
     ],
     "commit-msg": ["review-gate-lock", "commitlint", "decisions-ledger", "test-writer-replay"],
     "pre-push": ["audit", "security-auditor", "test-writer-replay"]

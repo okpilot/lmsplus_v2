@@ -34,6 +34,9 @@ function git(cwd, args, env = ENV) {
   return r.stdout
 }
 
+/** Error text of the placeholder record written before the capture finishes. */
+export const PLACEHOLDER_ERROR = 'capture incomplete'
+
 /** Directory holding `.claude/` state: REVIEW_GATE_ROOT, else the parent of git's common dir. */
 export function stateRoot(cwd) {
   if (ENV.REVIEW_GATE_ROOT) return path.resolve(ENV.REVIEW_GATE_ROOT)
@@ -166,7 +169,7 @@ function main() {
     toplevel,
     branch,
     agent_id: record.agent_id,
-    error: 'capture incomplete',
+    error: PLACEHOLDER_ERROR,
   })
   try {
     if (parseError) throw new Error(parseError)
