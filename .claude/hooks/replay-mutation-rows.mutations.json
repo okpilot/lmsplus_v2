@@ -13,8 +13,9 @@
         "a non-string field in the report leaves that row ungraded with a warning and exit 0",
         "an invalid claim and find equal to replace in the report leaves that row ungraded with a warning and exit 0",
         "a malformed row beside a MISMATCH row still exits 1",
-        "a malformed row does not count toward the cap of 15",
-        "a report whose only rows are malformed passes with the warning and a summary"
+        "the cap of 15 counts raw rows, so a malformed row among them leaves 14 graded",
+        "a report whose only rows are malformed passes with the warning and a summary",
+        "rows over the cap are counted ungraded when the first 15 are all malformed"
       ],
       "note": "A row-level schema problem is a FAULT instead of an ungraded row."
     },
@@ -81,10 +82,15 @@
     },
     {
       "id": "replay-cap-not-applied",
-      "find": "rows = rows.slice(0, MAX_ROWS)",
-      "replace": "rows = rows.slice(0)",
-      "expectRed": ["rows past 15 are ungraded with a warning and the first 15 are graded"],
-      "note": "Every row is replayed, past the cap of 15."
+      "find": "all.slice(0, MAX_ROWS).forEach((row, k) => {",
+      "replace": "all.forEach((row, k) => {",
+      "expectRed": [
+        "rows past 15 are ungraded with a warning and the first 15 are graded",
+        "a row past the cap with find equal to replace is not a FAULT and counts as over the cap",
+        "rows over the cap are counted ungraded when the first 15 are all malformed",
+        "the cap of 15 counts raw rows, so a malformed row among them leaves 14 graded"
+      ],
+      "note": "Every row is shaped and replayed, past the cap of 15."
     },
     {
       "id": "replay-find-equals-replace-allowed",
@@ -129,9 +135,12 @@
     },
     {
       "id": "replay-broken-suite-is-red",
-      "find": "return json.numFailedTests > 0 ? 'red' : 'broken'",
+      "find": "return failed ? 'red' : 'broken'",
       "replace": "return 'red'",
-      "expectRed": ["vitestVerdict maps status and the json report to green, red or broken"],
+      "expectRed": [
+        "vitestVerdict maps status and the json report to green, red or broken",
+        "vitestVerdict counts failures only in the test file the row names"
+      ],
       "note": "A vitest suite that failed without a failed test counts as red."
     },
     {
@@ -145,8 +154,8 @@
     },
     {
       "id": "replay-zero-tests-green",
-      "find": "return json.numTotalTests === 0 ? 'broken' : 'green'",
-      "replace": "return 'green'",
+      "find": "if (status === 0) return items.length > 0 && !failed ? 'green' : 'broken'",
+      "replace": "if (status === 0) return 'green'",
       "expectRed": ["vitestVerdict treats a status-0 report with zero tests as broken"],
       "note": "A vitest run of zero tests grades green."
     },
@@ -179,8 +188,8 @@
     },
     {
       "id": "replay-unreadable-report-green",
-      "find": "    return 'broken'\n  }\n  if (status === 0) return json",
-      "replace": "    return status === 0 ? 'green' : 'broken'\n  }\n  if (status === 0) return json",
+      "find": "    return 'broken'\n  }\n  const entry",
+      "replace": "    return status === 0 ? 'green' : 'broken'\n  }\n  const entry",
       "expectRed": ["vitestVerdict treats an unreadable report as broken even at status 0"],
       "note": "An unreadable report at status 0 grades green."
     },
@@ -188,7 +197,10 @@
       "id": "replay-crash-wrapper-dropped",
       "find": "    process.exitCode = 3\n  }\n}",
       "replace": "    throw err\n  }\n}",
-      "expectRed": ["a scratch-creation failure exits 3 with WARNING: replay crashed"],
+      "expectRed": [
+        "a scratch-creation failure exits 3 with WARNING: replay crashed",
+        "the replay crashed warning is written to stderr, not stdout"
+      ],
       "note": "An uncaught replay error is rethrown instead of warning with exit 3."
     },
     {
@@ -231,6 +243,44 @@
         "a report ending in a json fence with body None with trailing space exits 0 with no FAULT and warns of no claims"
       ],
       "note": "Trailing space defeats none."
+    },
+    {
+      "id": "replay-over-cap-uncounted",
+      "find": "const over = Math.max(0, all.length - MAX_ROWS)",
+      "replace": "const over = 0",
+      "expectRed": [
+        "a row past the cap with find equal to replace is not a FAULT and counts as over the cap",
+        "rows over the cap are counted ungraded when the first 15 are all malformed",
+        "rows past 15 are ungraded with a warning and the first 15 are graded",
+        "the cap of 15 counts raw rows, so a malformed row among them leaves 14 graded"
+      ],
+      "note": "Rows past the cap are neither warned nor counted ungraded."
+    },
+    {
+      "id": "replay-vitest-entry-unmatched-green",
+      "find": "sameFile(e.name, abs),",
+      "replace": "true,",
+      "expectRed": [
+        "vitestVerdict counts failures only in the test file the row names",
+        "vitestVerdict is broken when no testResults entry names the test file exactly"
+      ],
+      "note": "The first testResults entry is graded whatever its file."
+    },
+    {
+      "id": "replay-vitest-no-entry-graded",
+      "find": "if (!entry) return 'broken'",
+      "replace": "if (!entry) return status === 0 ? 'green' : 'red'",
+      "expectRed": [
+        "vitestVerdict is broken when no testResults entry names the test file exactly"
+      ],
+      "note": "A report without the named file's entry grades green or red."
+    },
+    {
+      "id": "replay-crash-warning-on-stdout",
+      "find": "    console.error(\n      `WARNING: replay crashed",
+      "replace": "    console.log(\n      `WARNING: replay crashed",
+      "expectRed": ["the replay crashed warning is written to stderr, not stdout"],
+      "note": "The crash cause is lost to the checker."
     }
   ]
 }

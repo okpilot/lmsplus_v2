@@ -6,9 +6,10 @@
 // refuses and keeps it. Anything the replay cannot grade warns on stderr and passes: an unreadable or incomplete
 // record, no claims, unreplayable or baseline-red rows, rows past the cap, budget, a replay that does not finish
 // (timeout, spawn error, signal, other exit code; capture kept, retried next commit), a git fault classifying a
-// capture (capture kept).
-// A capture whose commit is already on origin/master is deleted; one whose commit is unknown, not an
-// ancestor (rebased away) or taken on another branch than the current one is skipped.
+// capture, a filesystem error on a capture or the listing (capture kept), a capture taken on this branch whose
+// commit is unknown or not an ancestor of HEAD (rebased; capture kept).
+// A capture whose commit is already on origin/master is deleted; one taken on another branch than the current one is
+// skipped silently; a vanished capture is skipped.
 // Re-dispatching test-writer replaces a capture.
 // Known limit: a capture taken on branch A and committed after `git switch -c B` is skipped (branch scope);
 // re-dispatch test-writer after a rename.
@@ -61,17 +62,24 @@ if (redirected) roots.push(path.resolve(redirected))
 const heads = new Map()
 for (const root of new Set(roots)) {
   const dir = path.dirname(captureFile(root, 'x'))
-  if (!existsSync(dir)) continue
-  for (const f of readdirSync(dir)) {
-    const m = /^([0-9a-f]{40,64})\.json$/.exec(f)
-    if (m) heads.set(path.join(dir, f), m[1])
+  try {
+    if (!existsSync(dir)) continue
+    for (const f of readdirSync(dir)) {
+      const m = /^([0-9a-f]{40,64})\.json$/.exec(f)
+      if (m) heads.set(path.join(dir, f), m[1])
+    }
+  } catch (err) {
+    process.stderr.write(
+      `WARNING: cannot list ${dir} (${err.code ?? err.message}) \u2014 skipped\n`,
+    )
   }
 }
 
-/** The capture record, or null when it cannot be read. */
+/** The capture record; null when its JSON does not parse. Throws on a filesystem error. */
 function readRecord(capture) {
+  const text = readFileSync(capture, 'utf8')
   try {
-    return JSON.parse(readFileSync(capture, 'utf8'))
+    return JSON.parse(text)
   } catch {
     return null
   }
@@ -86,10 +94,10 @@ function currentBranch() {
   return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : null
 }
 
-/** 'enforce' | 'skip' | 'merged'; throws on any git fault. */
+/** 'enforce' | 'skip' | 'merged' | 'rebased'; throws on any git fault. */
 function classify(head, capturedBranch) {
   const probe = gitStatus(['rev-parse', '--verify', '-q', `${head}^{commit}`])
-  if (probe === 1) return 'skip'
+  if (probe === 1) return sameBranch(capturedBranch) ? 'rebased' : 'skip'
   if (probe !== 0) throw new Error(`rev-parse --verify exited ${probe}`)
   if (gitStatus(['rev-parse', '--verify', '-q', 'refs/remotes/origin/master^{commit}']) === 0) {
     const merged = gitStatus(['merge-base', '--is-ancestor', head, 'refs/remotes/origin/master'])
@@ -100,8 +108,13 @@ function classify(head, capturedBranch) {
   if (typeof capturedBranch === 'string' && here !== null && capturedBranch !== here) return 'skip'
   const anc = gitStatus(['merge-base', '--is-ancestor', head, 'HEAD'])
   if (anc === 0) return 'enforce'
-  if (anc === 1) return 'skip'
+  if (anc === 1) return sameBranch(capturedBranch) ? 'rebased' : 'skip'
   throw new Error(`merge-base --is-ancestor exited ${anc}`)
+}
+
+/** The capture was taken on the branch checked out now. */
+function sameBranch(capturedBranch) {
+  return typeof capturedBranch === 'string' && capturedBranch === currentBranch()
 }
 
 /** Replay's WARNING lines and a summary line to stderr, so what was not checked is visible. */
@@ -126,37 +139,44 @@ function firstLine(text) {
 const env = {}
 for (const [k, v] of Object.entries(ENV)) if (!/^GIT_/.test(k)) env[k] = v
 
-for (const [capture, head] of heads) {
+/** One capture: replay it, or warn and keep it. */
+function checkCapture(capture, head) {
   const record = readRecord(capture)
   let kind
   try {
     kind = classify(head, record?.branch)
   } catch (err) {
     process.stderr.write(`WARNING: cannot classify ${capture} (${err.message}) \u2014 skipped\n`)
-    continue
+    return
+  }
+  if (kind === 'rebased') {
+    process.stderr.write(
+      `WARNING: capture ${capture} is not in this branch's history (rebased?) \u2014 skipped; re-dispatch test-writer\n`,
+    )
+    return
   }
   if (kind === 'merged') rmSync(capture, { force: true })
-  if (kind !== 'enforce') continue
+  if (kind !== 'enforce') return
   if (record && typeof record.error === 'string' && typeof record.message !== 'string') {
     if (
       record.error === PLACEHOLDER_ERROR &&
       Date.now() - statSync(capture).mtimeMs < 10 * 60_000
     ) {
       process.stderr.write(`WARNING: capture ${capture} in progress \u2014 skipped\n`)
-      continue
+      return
     }
     process.stderr.write(
       `WARNING: test-writer report for ${head} was unreadable (${record.error}) \u2014 re-dispatch test-writer; claims unchecked\n`,
     )
     rmSync(capture, { force: true })
-    continue
+    return
   }
   if (record === null || typeof record.message !== 'string' || typeof record.ref !== 'string') {
     process.stderr.write(
       `WARNING: test-writer capture ${capture} is unreadable or incomplete \u2014 re-dispatch test-writer; claims unchecked\n`,
     )
     rmSync(capture, { force: true })
-    continue
+    return
   }
   const r = spawnSync(process.execPath, [REPLAY, '--from-capture', capture], {
     cwd: toplevel,
@@ -169,7 +189,7 @@ for (const [capture, head] of heads) {
   if (r.status === 0) {
     forwardReplay(head, r.stdout ?? '')
     rmSync(capture, { force: true })
-    continue
+    return
   }
   if (!r.error && !r.signal && (r.status === 1 || r.status === 2)) {
     const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.slice(-MAX_OUTPUT)
@@ -187,5 +207,16 @@ for (const [capture, head] of heads) {
       ? `killed by ${r.signal}`
       : `exit ${r.status}${firstLine(r.stderr)}`
   process.stderr.write(`WARNING: replay for ${head} did not finish (${why}) \u2014 ungraded\n`)
+}
+
+for (const [capture, head] of heads) {
+  try {
+    checkCapture(capture, head)
+  } catch (err) {
+    const why = err.code === 'ENOENT' ? 'vanished' : (err.code ?? err.message)
+    const text =
+      err.code === 'ENOENT' ? `capture ${capture} vanished` : `capture ${capture} (${why})`
+    process.stderr.write(`WARNING: ${text} \u2014 skipped\n`)
+  }
 }
 process.exit(EXIT_ALLOW)

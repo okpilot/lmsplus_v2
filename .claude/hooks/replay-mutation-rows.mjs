@@ -11,6 +11,7 @@ import {
   existsSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -71,12 +72,13 @@ function git(args, cwd) {
 
 /**
  * Rows of the last fenced json block that parses as an array.
- * { rows: well-formed rows, malformed: [{ i (1-based), reason }], ignored: count of non-array blocks }.
+ * { rows: well-formed rows, malformed: [{ i (1-based), reason }], ignored: count of non-array blocks,
+ * over: rows past MAX_ROWS, cut before any check }.
  * Throws when the last block is not parseable json, or on a well-formed row that is unsafe to run.
  */
 export function parseRows(text) {
   const blocks = [...text.matchAll(/^```json[^\n]*\n([\s\S]*?)\n```[ \t\r]*$/gm)]
-  const none = { rows: [], malformed: [], ignored: 0 }
+  const none = { rows: [], malformed: [], ignored: 0, over: 0 }
   if (blocks.length === 0) return none
   const parsed = blocks.map((b, k) => {
     if (b[1].trim().toLowerCase() === 'none') return []
@@ -92,7 +94,9 @@ export function parseRows(text) {
   if (arrays.length === 0) return { ...none, ignored }
   const rows = []
   const malformed = []
-  arrays[arrays.length - 1].forEach((row, k) => {
+  const all = arrays[arrays.length - 1]
+  const over = Math.max(0, all.length - MAX_ROWS)
+  all.slice(0, MAX_ROWS).forEach((row, k) => {
     const i = k + 1
     const reason = shapeProblem(row)
     if (reason) {
@@ -115,7 +119,7 @@ export function parseRows(text) {
     row.i = i
     rows.push(row)
   })
-  return { rows, malformed, ignored }
+  return { rows, malformed, ignored, over }
 }
 
 /** Why a row's fields cannot be graded, or '' when they can. */
@@ -179,15 +183,31 @@ function runnerFor(wt, test, pkgDir) {
 }
 
 /** Graded vitest JSON: 'green', 'red' (a test failed) or 'broken' (suite failed without a failed test). */
-export function vitestVerdict(status, outFile) {
+export function vitestVerdict(status, outFile, abs) {
   let json
   try {
     json = JSON.parse(readFileSync(outFile, 'utf8'))
   } catch {
     return 'broken'
   }
-  if (status === 0) return json.numTotalTests === 0 ? 'broken' : 'green'
-  return json.numFailedTests > 0 ? 'red' : 'broken'
+  const entry = (Array.isArray(json.testResults) ? json.testResults : []).find(
+    (e) => typeof e?.name === 'string' && sameFile(e.name, abs),
+  )
+  if (!entry) return 'broken'
+  const items = Array.isArray(entry.assertionResults) ? entry.assertionResults : []
+  const failed = items.some((a) => a.status === 'failed')
+  if (status === 0) return items.length > 0 && !failed ? 'green' : 'broken'
+  return failed ? 'red' : 'broken'
+}
+
+/** Same path, or the same file after resolving links. */
+function sameFile(a, b) {
+  if (path.resolve(a) === path.resolve(b)) return true
+  try {
+    return realpathSync(a) === realpathSync(b)
+  } catch {
+    return false
+  }
 }
 
 /** Verdict of a node --test TAP run: red only when a test (not the file-level point) failed. */
@@ -273,7 +293,7 @@ async function runSuite(wt, runner, label) {
       },
     )
     assertSpawnUsable(label, r, timeout)
-    return vitestVerdict(r.status, outFile)
+    return vitestVerdict(r.status, outFile, runner.abs)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -364,6 +384,7 @@ export async function main(args) {
   let rows
   let malformed
   let ref
+  let over
   try {
     const cap = JSON.parse(readFileSync(args[i + 1], 'utf8'))
     if (cap.error || typeof cap.message !== 'string' || typeof cap.ref !== 'string') {
@@ -376,6 +397,7 @@ export async function main(args) {
     const parsed = parseRows(cap.message)
     rows = parsed.rows
     malformed = parsed.malformed
+    over = parsed.over
     for (let k = 0; k < parsed.ignored; k++) console.log('WARNING: ignored a non-array json block')
   } catch (err) {
     console.log(`FAULT - - ${err.message}`)
@@ -383,17 +405,13 @@ export async function main(args) {
   }
   for (const m of malformed)
     console.log(`WARNING: row ${m.i} malformed (${m.reason}) \u2014 ungraded`)
-  if (rows.length === 0 && malformed.length > 0) return finish(none, malformed.length)
+  if (over > 0) console.log(`WARNING: ${over} rows over the cap of ${MAX_ROWS} ungraded`)
+  const total = rows.length + malformed.length + over
+  if (rows.length === 0 && total > 0) return finish(none, total)
   if (rows.length === 0) {
     const head = path.basename(args[i + 1], '.json')
     console.log(`WARNING: test-writer made no mutation claims for ${head} — nothing replayed`)
     return finish(none, 0)
-  }
-  const total = rows.length + malformed.length
-  const over = rows.length - MAX_ROWS
-  if (over > 0) {
-    console.log(`WARNING: ${over} rows over the cap of ${MAX_ROWS} ungraded`)
-    rows = rows.slice(0, MAX_ROWS)
   }
   if (!ENV.REPLAY_TIMEOUT_MS) {
     const files = new Set(rows.map((r) => r.test)).size
@@ -464,7 +482,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     process.exitCode = await main(process.argv.slice(2))
   } catch (err) {
-    console.log(
+    console.error(
       `WARNING: replay crashed (${String(err?.message ?? err).split('\n')[0]}) \u2014 ungraded`,
     )
     process.exitCode = 3

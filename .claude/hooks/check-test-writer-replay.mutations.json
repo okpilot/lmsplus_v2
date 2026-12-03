@@ -51,7 +51,11 @@
         "a .tmp- file in the reports dir is neither replayed nor deleted",
         "a replay that crashes forwards its first stderr line in the did-not-finish warning",
         "a fresh capture placeholder is kept and warned as in progress",
-        "a placeholder older than 10 minutes warns unreadable and is deleted"
+        "a placeholder older than 10 minutes warns unreadable and is deleted",
+        "a same-branch capture whose head is not an ancestor warns it was rebased and is kept",
+        "a same-branch capture whose head commit is unknown warns it was rebased and is kept",
+        "a capture that cannot be read warns with its cause, is kept and the run passes",
+        "a capture that vanished before it was read warns it vanished and passes"
       ],
       "note": "Every allow exits 1."
     },
@@ -121,7 +125,8 @@
       "replace": "if (true) return 'enforce'",
       "expectRed": [
         "ignores a capture whose reviewed commit is not an ancestor of HEAD",
-        "a capture whose head was rebased away is skipped"
+        "a capture whose head was rebased away is skipped",
+        "a same-branch capture whose head is not an ancestor warns it was rebased and is kept"
       ],
       "note": "Every capture whose commit exists is enforced, ancestor or not."
     },
@@ -134,10 +139,11 @@
     },
     {
       "id": "check-test-writer-replay-probe-fault-skipped",
-      "find": "if (probe === 1) return 'skip'\n  if (probe !== 0) throw new Error(`rev-parse --verify exited ${probe}`)",
+      "find": "if (probe === 1) return sameBranch(capturedBranch) ? 'rebased' : 'skip'\n  if (probe !== 0) throw new Error(`rev-parse --verify exited ${probe}`)",
       "replace": "if (probe !== 0) return 'skip'",
       "expectRed": [
-        "a capture whose head object is corrupt warns it cannot classify it, keeps it and passes"
+        "a capture whose head object is corrupt warns it cannot classify it, keeps it and passes",
+        "a same-branch capture whose head commit is unknown warns it was rebased and is kept"
       ],
       "note": "Any probe failure, not only exit 1, skips the capture."
     },
@@ -156,7 +162,8 @@
       "replace": "here !== null && capturedBranch === here) return 'skip'",
       "expectRed": [
         "a capture taken on another branch is skipped when HEAD is on a different branch",
-        "a capture taken on the same branch in another worktree is enforced"
+        "a capture taken on the same branch in another worktree is enforced",
+        "a same-branch capture whose head is not an ancestor warns it was rebased and is kept"
       ],
       "note": "The branch comparison is inverted."
     },
@@ -176,8 +183,8 @@
     },
     {
       "id": "check-test-writer-replay-error-record-kept",
-      "find": "    rmSync(capture, { force: true })\n    continue\n  }\n  if (record === null",
-      "replace": "    continue\n  }\n  if (record === null",
+      "find": "    rmSync(capture, { force: true })\n    return\n  }\n  if (record === null",
+      "replace": "    return\n  }\n  if (record === null",
       "expectRed": [
         "an unreadable report warns on stderr, deletes its record and passes",
         "reads the capture under REVIEW_GATE_ROOT",
@@ -244,7 +251,7 @@
     },
     {
       "id": "check-test-writer-replay-classify-fault-refuses",
-      "find": "process.stderr.write(`WARNING: cannot classify ${capture} (${err.message}) \\u2014 skipped\\n`)\n    continue",
+      "find": "process.stderr.write(`WARNING: cannot classify ${capture} (${err.message}) \\u2014 skipped\\n`)\n    return",
       "replace": "process.exit(1)",
       "expectRed": [
         "a capture whose head object is corrupt warns it cannot classify it, keeps it and passes"
@@ -282,6 +289,26 @@
       "replace": "true",
       "expectRed": ["a placeholder older than 10 minutes warns unreadable and is deleted"],
       "note": "A stale placeholder is kept forever."
+    },
+    {
+      "id": "check-test-writer-replay-rebased-silent",
+      "find": "if (kind === 'rebased') {\n    process.stderr.write(",
+      "replace": "if (kind === 'rebased') {\n    return\n    process.stderr.write(",
+      "expectRed": [
+        "a same-branch capture whose head is not an ancestor warns it was rebased and is kept",
+        "a same-branch capture whose head commit is unknown warns it was rebased and is kept"
+      ],
+      "note": "A rebased capture is skipped without a warning."
+    },
+    {
+      "id": "check-test-writer-replay-fs-error-aborts",
+      "find": "    checkCapture(capture, head)\n  } catch (err) {",
+      "replace": "    checkCapture(capture, head)\n  } catch (err) {\n    throw err",
+      "expectRed": [
+        "a capture that cannot be read warns with its cause, is kept and the run passes",
+        "a capture that vanished before it was read warns it vanished and passes"
+      ],
+      "note": "A filesystem error on one capture crashes the checker."
     }
   ]
 }
