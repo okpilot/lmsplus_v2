@@ -80,10 +80,10 @@ test.describe('End exam via the row menu', () => {
     const studentCtx = await browser.newContext({
       storageState: 'e2e/.auth/internal-exam-student.json',
     })
+    const page = await signInAsInstructor(browser)
     try {
       const student = await startExam(studentCtx, code)
       const sessionId = sessionIdFromUrl(student.url())
-      const page = await signInAsInstructor(browser)
       await page.goto(`/app/invigilation/${sittingId}`)
       const dialog = await openEndDialog(page)
       await expect(dialog).toContainText(HINT)
@@ -91,6 +91,9 @@ test.describe('End exam via the row menu', () => {
       await expect(dialog).toHaveCount(0)
       const row = page.locator('tbody tr').first()
       await expect(row).toContainText('Voided · technical')
+      await page.reload()
+      await expect(page).toHaveURL(new RegExp(`/app/invigilation/${sittingId}$`))
+      await expect(page.locator('tbody tr').first()).toContainText('Voided · technical')
       await row.getByRole('button', { name: /^Actions for / }).click()
       await expect(page.getByRole('menuitem', { name: 'End exam' })).toHaveCount(0)
       await page.keyboard.press('Escape')
@@ -100,8 +103,8 @@ test.describe('End exam via the row menu', () => {
       })
       await expect(student.getByText('Reason: E2E: power cut')).toBeVisible()
       await expect(student.getByText('Voided', { exact: true }).first()).toBeVisible()
-      await page.context().close()
     } finally {
+      await page.context().close()
       await studentCtx.close()
     }
   })
@@ -118,9 +121,9 @@ test.describe('End exam via the row menu', () => {
     const studentCtx = await browser.newContext({
       storageState: 'e2e/.auth/internal-exam-student.json',
     })
+    const page = await signInAsInstructor(browser)
     try {
       const student = await startExam(studentCtx, code)
-      const page = await signInAsInstructor(browser)
       await page.goto(`/app/invigilation/${sittingId}`)
       const dialog = await openEndDialog(page)
       await dialog.getByRole('radio', { name: 'Misconduct' }).click()
@@ -135,8 +138,8 @@ test.describe('End exam via the row menu', () => {
       await expect(student.getByText('Reason: E2E: phone at the desk')).toBeVisible()
       await expect(student.getByText('Failed')).toHaveCount(0)
       await expect(student.getByText(/\d+%/)).toHaveCount(0)
-      await page.context().close()
     } finally {
+      await page.context().close()
       await studentCtx.close()
     }
   })
@@ -151,18 +154,18 @@ test.describe('End exam via the row menu', () => {
     const studentCtx = await browser.newContext({
       storageState: 'e2e/.auth/internal-exam-student.json',
     })
+    const page = await signInAsInstructor(browser)
     try {
       const student = await startExam(studentCtx, code)
       const sessionId = sessionIdFromUrl(student.url())
-      const page = await signInAsInstructor(browser)
       await page.goto(`/app/invigilation/${sittingId}`)
       const dialog = await openEndDialog(page)
       await endAttemptAs('admin', sessionId, 'misconduct', 'E2E: ended first')
       await fillAndEnd(dialog, 'Misconduct', 'E2E: too late')
       await expect(dialog.getByRole('alert')).toHaveText(ENDED)
       await expect(dialog.getByRole('textbox')).toHaveValue('E2E: too late')
-      await page.context().close()
     } finally {
+      await page.context().close()
       await studentCtx.close()
     }
   })
@@ -179,9 +182,9 @@ test.describe('End exam via the row menu', () => {
     const studentCtx = await browser.newContext({
       storageState: 'e2e/.auth/internal-exam-student.json',
     })
+    const page = await adminPageFor(browser)
     try {
       const student = await startExam(studentCtx, code)
-      const page = await adminPageFor(browser)
       await page.goto(`/app/invigilation/${sittingId}`)
       const dialog = await openEndDialog(page)
       await fillAndEnd(dialog, 'Misconduct', 'E2E: admin ended')
@@ -193,8 +196,8 @@ test.describe('End exam via the row menu', () => {
         timeout: 20_000,
       })
       await expect(student.getByText('Reason: E2E: admin ended')).toBeVisible()
-      await page.context().close()
     } finally {
+      await page.context().close()
       await studentCtx.close()
     }
   })
@@ -207,11 +210,14 @@ test.describe('End exam via the row menu', () => {
       people: [{ name: 'E2E End Foreign', entries: [{ state: 'running' }] }],
     })
     const page = await signInAsInstructor(browser)
-    await page.goto(`/app/invigilation/${sittingId}`)
-    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible({
-      timeout: 10_000,
-    })
-    await expect(page.getByRole('menuitem', { name: 'End exam' })).toHaveCount(0)
-    await page.context().close()
+    try {
+      await page.goto(`/app/invigilation/${sittingId}`)
+      await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible({
+        timeout: 10_000,
+      })
+      await expect(page.getByRole('menuitem', { name: 'End exam' })).toHaveCount(0)
+    } finally {
+      await page.context().close()
+    }
   })
 })

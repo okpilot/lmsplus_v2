@@ -16,6 +16,8 @@ import type { RosterRow } from '../queries'
 import { RosterTable } from './roster-table'
 
 const SITTING = 'sit-1'
+const TECHNICAL =
+  'Ends the attempt as void. No score; it does not count as an attempt, and the student can sit this exam in a later sitting.'
 const HINT = 'The candidate sees this text on their report.'
 
 function row(over: Partial<RosterRow> = {}): RosterRow {
@@ -154,11 +156,10 @@ describe('End exam dialog (AC 5)', () => {
     expect(d).toHaveTextContent(
       'Ends the attempt as void for misconduct. No score; it counts as an attempt.',
     )
-    expect(d).not.toHaveTextContent('new code for a later sitting')
+    expect(d).not.toHaveTextContent('new code')
     await pick(user, d, 'Technical or medical')
-    expect(d).toHaveTextContent(
-      'Ends the attempt as void. No score; the student gets a new code for a later sitting.',
-    )
+    expect(d).toHaveTextContent(TECHNICAL)
+    expect(d).not.toHaveTextContent('new code')
     expect(d).not.toHaveTextContent('counts as an attempt')
   })
 
