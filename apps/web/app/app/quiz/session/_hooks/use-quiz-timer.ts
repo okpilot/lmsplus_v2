@@ -23,18 +23,20 @@ export function useQuizTimer(
   const [prevLimit, setPrevLimit] = useState(effectiveLimit)
   if (prevLimit !== effectiveLimit) {
     setPrevLimit(effectiveLimit)
-    if (effectiveLimit > prevLimit && timeExpired && !submitting) {
+    // A raised limit that is still in the past leaves the expired dialog open.
+    const raisedIntoFuture = timerStartRef.current + effectiveLimit * 1000 > Date.now()
+    if (effectiveLimit > prevLimit && timeExpired && !submitting && raisedIntoFuture) {
       setTimeExpired(false)
       setShowFinishDialog(false)
     }
   }
 
   const handleTimeExpired = useCallback(() => {
-    if (firedForLimitRef.current === effectiveLimit) return
+    if (firedForLimitRef.current === effectiveLimit || timeExpired) return
     firedForLimitRef.current = effectiveLimit
     setTimeExpired(true)
     setShowFinishDialog(true)
-  }, [effectiveLimit, setShowFinishDialog])
+  }, [effectiveLimit, timeExpired, setShowFinishDialog])
 
   return { timerStart: timerStartRef.current, timeExpired, handleTimeExpired }
 }

@@ -47,6 +47,8 @@ function ClaimedSession({
     sessionId: entry.sessionId,
     enabled: entry.mode === 'internal_exam',
     initialExtraSeconds: entry.extraSeconds ?? 0,
+    startedAt: entry.startedAt,
+    timeLimitSeconds: entry.timeLimitSeconds,
   })
 
   return (

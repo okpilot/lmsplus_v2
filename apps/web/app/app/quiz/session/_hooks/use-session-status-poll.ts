@@ -1,6 +1,8 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { reportUrl } from '@/lib/constants/report-paths'
+import { effectiveLimitSeconds } from '@/lib/session-deadline'
+import { parseStartedAt } from '../_utils/parse-started-at'
 import { clearActiveSessionIfCurrent } from '../_utils/quiz-session-storage'
 import { isRunnerExiting, markRunnerExiting } from '../_utils/runner-exit'
 import { sessionStatusSchema } from '../_utils/session-status-schema'
@@ -75,7 +77,7 @@ function reloadRunner(state: PollState): void {
   window.location.reload()
 }
 
-/** Reload after a 403 or repeated 401; the sessionStorage key bounds it to one reload per tab. */
+/** Reload after a 403, repeated 401 or 404; the sessionStorage key bounds it to one reload per tab. */
 function reloadGuarded(state: PollState, sessionId: string): void {
   const key = reloadKey(sessionId)
   if (storageHas(key)) return
@@ -83,58 +85,111 @@ function reloadGuarded(state: PollState, sessionId: string): void {
   reloadRunner(state)
 }
 
-/** One 10 s poll of the student's own exam status: extra time granted and attempt ended. */
-export function useSessionStatusPoll({
-  userId,
-  sessionId,
-  enabled,
-  initialExtraSeconds,
-}: Readonly<{
+type ApplyCtx = Readonly<{
+  userId: string
+  sessionId: string
+  replace: (url: string) => void
+  setPolled: (extraSeconds: number) => void
+}>
+
+function applyResult(ctx: ApplyCtx, state: PollState, result: PollResult): void {
+  state.unauthorized =
+    result.kind === 'denied' && result.status === 401 ? state.unauthorized + 1 : 0
+  if (result.kind === 'gone') {
+    reloadGuarded(state, ctx.sessionId)
+    return
+  }
+  if (result.kind === 'denied') {
+    if (result.status === 403 || state.unauthorized >= UNAUTHORIZED_LIMIT) {
+      reloadGuarded(state, ctx.sessionId)
+    }
+    return
+  }
+  if (result.kind !== 'ok') return
+  storageRemove(reloadKey(ctx.sessionId))
+  ctx.setPolled(result.extraSeconds)
+  if (!result.ended) return
+  state.done = true
+  markRunnerExiting()
+  clearActiveSessionIfCurrent(ctx.userId, ctx.sessionId)
+  ctx.replace(reportUrl('internal_exam', ctx.sessionId))
+}
+
+async function runTick(
+  state: PollState,
+  sessionId: string,
+  onResult: (result: PollResult) => void,
+): Promise<void> {
+  if (document.hidden || state.inFlight || state.done || isRunnerExiting()) return
+  state.inFlight = true
+  const { controller, timeout } = startRequest(state)
+  try {
+    const url = `/api/internal-exam/session-status?sessionId=${sessionId}`
+    const result = await fetchStatus(url, controller.signal)
+    if (controller.signal.aborted || isRunnerExiting()) return
+    onResult(result)
+  } catch {
+    if (!controller.signal.aborted) state.unauthorized = 0
+  } finally {
+    clearTimeout(timeout)
+    if (state.controller === controller) state.inFlight = false
+  }
+}
+
+/**
+ * Polls every 10 s, once at the deadline (null: none) and when the tab returns. The 8 s request
+ * timeout fits inside the 10 s auto-submit; the server adds 30 s grace.
+ */
+function startPolling(state: PollState, tick: () => void, deadlineDelayMs: number | null) {
+  const interval = setInterval(tick, SESSION_STATUS_POLL_MS)
+  const deadline = deadlineDelayMs === null ? null : setTimeout(tick, deadlineDelayMs)
+  const onVisible = () => {
+    if (!document.hidden) tick()
+  }
+  document.addEventListener('visibilitychange', onVisible)
+  return () => {
+    clearInterval(interval)
+    if (deadline !== null) clearTimeout(deadline)
+    document.removeEventListener('visibilitychange', onVisible)
+    state.controller?.abort()
+  }
+}
+
+function deadlineMsOf(
+  startedAt: string | undefined,
+  timeLimitSeconds: number | null,
+  extraSeconds: number,
+): number | null {
+  if (timeLimitSeconds === null) return null
+  return parseStartedAt(startedAt) + effectiveLimitSeconds(timeLimitSeconds, extraSeconds) * 1000
+}
+
+type PollOptions = Readonly<{
   userId: string
   sessionId: string
   enabled: boolean
   initialExtraSeconds: number
-}>): { extraSeconds: number } {
+  startedAt?: string
+  timeLimitSeconds?: number | null
+}>
+
+/** Student's own exam status: extra time granted and attempt ended. */
+export function useSessionStatusPoll(opts: PollOptions): { extraSeconds: number } {
+  const { userId, sessionId, enabled, initialExtraSeconds, startedAt } = opts
+  const timeLimitSeconds = opts.timeLimitSeconds ?? null
   const router = useRouter()
   const [polled, setPolled] = useState(0)
-
-  const apply = (state: PollState, result: PollResult) => {
-    state.unauthorized =
-      result.kind === 'denied' && result.status === 401 ? state.unauthorized + 1 : 0
-    if (result.kind === 'gone') return reloadRunner(state)
-    if (result.kind === 'denied') {
-      if (result.status === 403 || state.unauthorized >= UNAUTHORIZED_LIMIT) {
-        reloadGuarded(state, sessionId)
-      }
-      return
-    }
-    if (result.kind !== 'ok') return
-    storageRemove(reloadKey(sessionId))
-    setPolled(result.extraSeconds)
-    if (!result.ended) return
-    state.done = true
-    markRunnerExiting()
-    clearActiveSessionIfCurrent(userId, sessionId)
-    router.replace(reportUrl('internal_exam', sessionId))
-  }
-
-  const tick = useEffectEvent(async (state: PollState) => {
-    if (document.hidden || state.inFlight || state.done || isRunnerExiting()) return
-    state.inFlight = true
-    const { controller, timeout } = startRequest(state)
-    try {
-      const url = `/api/internal-exam/session-status?sessionId=${sessionId}`
-      const result = await fetchStatus(url, controller.signal)
-      if (controller.signal.aborted || isRunnerExiting()) return
-      apply(state, result)
-    } catch {
-      if (!controller.signal.aborted) state.unauthorized = 0
-    } finally {
-      clearTimeout(timeout)
-      if (state.controller === controller) state.inFlight = false
-    }
-  })
-
+  const extraSeconds = Math.max(polled, initialExtraSeconds)
+  const deadlineMs = deadlineMsOf(startedAt, timeLimitSeconds, extraSeconds)
+  const tick = useEffectEvent((state: PollState) =>
+    runTick(state, sessionId, (r) =>
+      applyResult(
+        { userId, sessionId, replace: (url) => router.replace(url), setPolled },
+        state,
+        r,
+      ),
+    ),
+  )
   useEffect(() => {
     if (!enabled) return
     const state: PollState = {
@@ -144,12 +199,8 @@ export function useSessionStatusPoll({
       unauthorized: 0,
       controller: null,
     }
-    const id = setInterval(() => void tick(state), SESSION_STATUS_POLL_MS)
-    return () => {
-      clearInterval(id)
-      state.controller?.abort()
-    }
-  }, [enabled])
-
-  return { extraSeconds: Math.max(polled, initialExtraSeconds) }
+    const delay = deadlineMs === null ? null : Math.max(0, deadlineMs - Date.now())
+    return startPolling(state, () => void tick(state), delay)
+  }, [enabled, deadlineMs])
+  return { extraSeconds }
 }
