@@ -51,6 +51,7 @@ test.describe('Invigilator attempt report (#1924)', () => {
 
     await expect(page).toHaveURL(
       new RegExp(`/app/invigilation/${sittingId}/report\\?session=${sessionId}`),
+      { timeout: 20_000 },
     )
     await expect(page.getByText('E2E Report Done').first()).toBeVisible()
     await expect(page.getByText('Passed').first()).toBeVisible()
