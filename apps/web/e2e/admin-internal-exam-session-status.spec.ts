@@ -175,7 +175,10 @@ test.describe('internal exam — session status poll', () => {
       await expect(clock).not.toHaveText('00:00')
 
       await page.locator('button[data-testid^="option-"]').first().click()
-      await expect.poll(async () => (await readAnsweredQuestionIds(sessionId)).length).toBe(1)
+      await page.getByRole('button', { name: 'Confirm Answer' }).click()
+      await expect
+        .poll(async () => (await readAnsweredQuestionIds(sessionId)).length, { timeout: 15_000 })
+        .toBe(1)
     } finally {
       await context.close()
     }
