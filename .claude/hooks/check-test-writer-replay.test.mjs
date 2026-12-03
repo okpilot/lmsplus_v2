@@ -71,6 +71,7 @@ function fixture() {
   git(dir, ['commit', '-q', '-m', 'add'])
   put(dir, 'src/add.test.mjs', ADD_TEST)
   const idx = path.join(mkdtempSync(path.join(tmpdir(), 'twr-idx-')), 'index')
+  made.push(path.dirname(idx))
   const env = cleanEnv({ GIT_INDEX_FILE: idx })
   git(dir, ['read-tree', 'HEAD'], env)
   git(dir, ['add', '-A'], env)
@@ -143,7 +144,7 @@ test('ignores a capture whose reviewed commit is not an ancestor of HEAD', () =>
   assert.equal(existsSync(file), true, 'a skipped capture is kept')
 })
 
-// GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-wrong-key
+// GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-status-ignored, check-test-writer-replay-wrong-key
 test('a linked-worktree commit on top of the reviewed commit enforces a capture taken in the main checkout', () => {
   const { dir, ref, head } = fixture()
   const file = writeCapture(dir, head, { ref, message: FALSE_CLAIM })
@@ -234,15 +235,16 @@ test('a placeholder older than 10 minutes warns unreadable and is deleted', () =
   assert.equal(existsSync(file), false, 'a stale placeholder is deleted')
 })
 
-// GROUP: check-test-writer-replay-status-ignored
+// GROUP: check-test-writer-replay-status-ignored, check-test-writer-replay-always-passes
 test('keeps the capture after a refusal', () => {
   const { dir, ref, head } = fixture()
   const file = writeCapture(dir, head, { ref, message: FALSE_CLAIM })
-  runCheck(dir)
+  const r = runCheck(dir)
+  assert.equal(r.status, 1, outOf(r))
+  assert.match(outOf(r), /MISMATCH/)
   assert.equal(existsSync(file), true)
 })
 
-// GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-status-ignored, check-test-writer-replay-ignores-review-gate-root
 // GROUP: check-test-writer-replay-ignores-review-gate-root, check-test-writer-replay-error-record-kept
 test('reads the capture under REVIEW_GATE_ROOT', () => {
   const { dir, head } = fixture()
@@ -303,7 +305,7 @@ test('a capture that recorded a null branch is enforced on a named branch', () =
 })
 
 // N1: a git fault classifying a capture warns, keeps the capture and passes.
-// GROUP: check-test-writer-replay-always-passes, check-test-writer-replay-probe-fault-skipped
+// GROUP: check-test-writer-replay-probe-fault-skipped, check-test-writer-replay-always-blocks, check-test-writer-replay-classify-fault-refuses
 test('a capture whose head object is corrupt warns it cannot classify it, keeps it and passes', () => {
   const { dir, ref } = fixture()
   const bad = 'c'.repeat(40)
@@ -328,11 +330,11 @@ function installHook(dir, hook) {
   git(dir, ['config', 'core.hooksPath', hooks])
 }
 
-// GROUP: check-test-writer-replay-always-blocks
-test('run from a real pre-commit hook commits exactly the staged file', () => {
+// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-summary-dropped, check-test-writer-replay-summary-counts-zeroed
+test('run from a real commit-msg hook commits exactly the staged file', () => {
   const { dir, ref, head } = fixture()
   writeCapture(dir, head, { ref, message: TRUE_CLAIM })
-  installHook(dir, 'pre-commit')
+  installHook(dir, 'commit-msg')
   put(dir, 'x.txt', 'x\n')
   git(dir, ['add', 'x.txt'])
   const r = spawnSync(
@@ -346,6 +348,7 @@ test('run from a real pre-commit hook commits exactly the staged file', () => {
     },
   )
   assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`)
+  assert.match(r.stderr, /1 graded, 0 ungraded/, r.stderr)
   assert.equal(git(dir, ['show', '--name-only', '--format=', 'HEAD']).trim(), 'x.txt')
   assert.equal(git(dir, ['worktree', 'list']).trim().split('\n').length, 1)
 })
@@ -365,7 +368,7 @@ test('a replay run with GIT_INDEX_FILE aimed at the outer index leaves that inde
   assert.equal(sha(), before, 'the outer index changed during the replay')
 })
 
-// GROUP: check-test-writer-replay-always-blocks
+// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-summary-dropped, check-test-writer-replay-summary-counts-zeroed
 test('run from a real pre-push hook pushes and leaves no scratch worktree', () => {
   const { dir, ref, head } = fixture()
   writeCapture(dir, head, { ref, message: TRUE_CLAIM })
@@ -381,11 +384,47 @@ test('run from a real pre-push hook pushes and leaves no scratch worktree', () =
     timeout: TIMEOUT_MS,
   })
   assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`)
+  assert.match(r.stderr, /1 graded, 0 ungraded/, r.stderr)
   assert.equal(
     git(remote, ['rev-parse', 'refs/heads/main']).trim(),
     git(dir, ['rev-parse', 'HEAD']).trim(),
   )
   assert.equal(git(dir, ['worktree', 'list']).trim().split('\n').length, 1)
+})
+
+// P2: a fault probing the current branch warns, keeps the capture and passes.
+// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-classify-fault-refuses, check-test-writer-replay-branch-probe-fault-detached
+test('a symbolic-ref fault warns it cannot classify the capture, keeps it and passes', () => {
+  const { dir, ref, head } = fixture()
+  const file = writeCapture(dir, head, { ref, message: FALSE_CLAIM, branch: 'feat/a' })
+  git(dir, ['checkout', '-q', '-b', 'feat/b'])
+  const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim()
+  const shim = mkdtempSync(path.join(tmpdir(), 'twr-shim-'))
+  made.push(shim)
+  writeFileSync(
+    path.join(shim, 'git'),
+    `#!/bin/sh\nfor a in "$@"; do [ "$a" = symbolic-ref ] && exit 128; done\nexec "${realGit}" "$@"\n`,
+  )
+  chmodSync(path.join(shim, 'git'), 0o755)
+  const env = cleanEnv()
+  const r = runCheck(dir, { ...env, PATH: `${shim}${path.delimiter}${env.PATH}` })
+  assert.equal(r.status, 0, outOf(r))
+  assert.match(r.stderr, /^WARNING: cannot classify .+ \(.+\) \u2014 skipped$/m, outOf(r))
+  assert.equal(existsSync(file), true, 'a capture that cannot be classified is kept')
+})
+
+// P1: an origin/master ref to a missing object warns, keeps the capture and passes.
+// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-classify-fault-refuses, check-test-writer-replay-merge-probe-commit-suffix
+test('an origin/master ref to a missing object warns it cannot classify the capture, keeps it and passes', () => {
+  const { dir, ref, head } = fixture()
+  const file = writeCapture(dir, head, { ref, message: FALSE_CLAIM })
+  const refFile = path.join(dir, '.git', 'refs', 'remotes', 'origin', 'master')
+  mkdirSync(path.dirname(refFile), { recursive: true })
+  writeFileSync(refFile, `${'c'.repeat(40)}\n`)
+  const r = runCheck(dir)
+  assert.equal(r.status, 0, outOf(r))
+  assert.match(r.stderr, /^WARNING: cannot classify .+ \(.+\) \u2014 skipped$/m, outOf(r))
+  assert.equal(existsSync(file), true, 'a capture that cannot be classified is kept')
 })
 
 // W6 / I3: a record the checker cannot grade warns, is deleted and passes.

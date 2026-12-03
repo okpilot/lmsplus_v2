@@ -301,7 +301,6 @@ test('a malformed row beside a MISMATCH row still exits 1', () => {
   assert.match(r.out, /^WARNING: row 1 malformed/m, r.out)
 })
 
-// GROUP: replay-malformed-row-throws
 test('a malformed row beside a good row leaves the good row graded', () => {
   const repo = makeRepo()
   const r = run(repo, [row({ test: 'a title' }), row()])
@@ -351,7 +350,12 @@ test('a timed-out run is ungraded with a warning, never a MISMATCH or FAULT', ()
   assert.equal(r.status, 0, r.out)
   assert.equal(lines(r.out, 'MISMATCH').length, 0, r.out)
   assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
-  assert.ok(lines(r.out, 'WARNING:').length >= 1, r.out)
+  assert.match(
+    r.out,
+    /^WARNING: src\/slow\.test\.mjs not replayable \(.+\) \u2014 row ungraded/m,
+    r.out,
+  )
+  assert.doesNotMatch(r.out, /baseline/, r.out)
 })
 
 test('mixed MISMATCH and FAULT rows exit 2', () => {
@@ -693,12 +697,23 @@ test('rows past 15 are ungraded with a warning and the first 15 are graded', () 
 })
 
 test('an exhausted budget with a graded MISMATCH still exits 1', () => {
-  const repo = makeRepo()
-  const r = run(repo, [row({ replace: 'b + a' }), row({ replace: 'a * b' })], {
-    env: { REPLAY_BUDGET_MS: '4000' },
+  const repo = makeRepo({
+    'src/slow.mjs': "export const mode = 'fast'\n",
+    'src/slow.test.mjs':
+      "import { test } from 'node:test'\nimport { mode } from './slow.mjs'\ntest('slow', async () => {\n  if (mode === 'slow') {\n    await new Promise((r) => setTimeout(r, 6000))\n    throw new Error('red after the budget')\n  }\n})\n",
   })
+  const r = run(
+    repo,
+    [
+      row({ replace: 'b + a' }),
+      row({ test: 'src/slow.test.mjs', target: 'src/slow.mjs', find: "'fast'", replace: "'slow'" }),
+      row({ replace: 'a * b' }),
+    ],
+    { env: { REPLAY_BUDGET_MS: '4000' } },
+  )
   assert.equal(r.status, 1, r.out)
   assert.equal(lines(r.out, 'MISMATCH').length, 1, r.out)
+  assert.match(r.out, /replay budget \(4 s\) exhausted \u2014 1 rows ungraded/, r.out)
 })
 
 // G5: a timed-out runner's whole process group dies.
@@ -1076,6 +1091,7 @@ test('a tracked symlink target resolving outside the snapshot is ungraded and it
   const repo = makeRepo()
   const outside = path.join(repo.aux, 'outside.mjs')
   writeFileSync(outside, ADD)
+  made.push(path.dirname(outside))
   symlinkSync(outside, path.join(repo.root, 'src/link.mjs'))
   write(repo.root, 'src/link.test.mjs', ADD_TEST.replace('./add.mjs', './link.mjs'))
   const r = run(repo, [row({ test: 'src/link.test.mjs', target: 'src/link.mjs' })])
