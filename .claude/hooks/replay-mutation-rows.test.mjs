@@ -696,6 +696,7 @@ test('rows past 15 are ungraded with a warning and the first 15 are graded', () 
   assert.match(r.out, /^WARNING: 2 rows over the cap of 15 ungraded/m, r.out)
 })
 
+// GROUP: replay-ungraded-is-fault
 test('an exhausted budget with a graded MISMATCH still exits 1', () => {
   const repo = makeRepo({
     'src/slow.mjs': "export const mode = 'fast'\n",

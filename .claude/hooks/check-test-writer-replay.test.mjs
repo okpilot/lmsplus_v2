@@ -330,7 +330,7 @@ function installHook(dir, hook) {
   git(dir, ['config', 'core.hooksPath', hooks])
 }
 
-// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-summary-dropped, check-test-writer-replay-summary-counts-zeroed
+// GROUP: check-test-writer-replay-always-blocks, check-test-writer-replay-summary-dropped, check-test-writer-replay-summary-counts-zeroed, check-test-writer-replay-env-not-scrubbed
 test('run from a real commit-msg hook commits exactly the staged file', () => {
   const { dir, ref, head } = fixture()
   writeCapture(dir, head, { ref, message: TRUE_CLAIM })

@@ -1191,6 +1191,23 @@
       "expectRed": ["parseArgs rejects --jobs combined with --coverage"]
     },
     {
+      "id": "spawnsuite-command-ignored",
+      "find": "const child = spawn(command, args, { cwd, detached })",
+      "replace": "const child = spawn('node', args, { cwd, detached })",
+      "expectRed": ["spawnSuite runs the given command instead of node"],
+      "note": "The command option is ignored; every suite runs under node."
+    },
+    {
+      "id": "spawnsuite-group-kill-dropped",
+      "find": "if (detached && child.pid) process.kill(-child.pid, signal)",
+      "replace": "if (false) process.kill(-child.pid, signal)",
+      "expectRed": [
+        "spawnSuite detached kills the whole process group on timeout",
+        "spawnSuite detached kills the whole process group on output overflow"
+      ],
+      "note": "Only the child dies; its grandchildren outlive a timeout or overflow."
+    },
+    {
       "id": "spawnsuite-decodes-utf8",
       "find": "    child[name].setEncoding('utf8')\n",
       "replace": "",

@@ -90,12 +90,15 @@ function readRecord(capture) {
   }
 }
 
-/** Current branch of this checkout; null when detached. */
+/** Current branch of this checkout; null when detached; throws on a git fault. */
 function currentBranch() {
   const r = spawnSync('git', ['symbolic-ref', '-q', '--short', 'HEAD'], {
     encoding: 'utf8',
     timeout: 10_000,
   })
+  if (r.error || r.signal || (r.status !== 0 && r.status !== 1)) {
+    throw new Error(`symbolic-ref exited ${r.error?.message ?? r.signal ?? r.status}`)
+  }
   return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : null
 }
 
@@ -104,7 +107,7 @@ function classify(head, capturedBranch) {
   const probe = gitStatus(['rev-parse', '--verify', '-q', `${head}^{commit}`])
   if (probe === 1) return sameBranch(capturedBranch) ? 'rebased' : 'skip'
   if (probe !== 0) throw new Error(`rev-parse --verify exited ${probe}`)
-  if (gitStatus(['rev-parse', '--verify', '-q', 'refs/remotes/origin/master^{commit}']) === 0) {
+  if (gitStatus(['rev-parse', '--verify', '-q', 'refs/remotes/origin/master']) === 0) {
     const merged = gitStatus(['merge-base', '--is-ancestor', head, 'refs/remotes/origin/master'])
     if (merged === 0) return 'merged'
     if (merged !== 1) throw new Error(`merge-base --is-ancestor exited ${merged}`)

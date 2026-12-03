@@ -16,7 +16,8 @@
         "a capture that recorded a null branch is enforced on a named branch",
         "a replay that exits 1 with a SUMMARY counting it still refuses and keeps the capture",
         "a replay that exits 2 with a SUMMARY counting it still refuses and keeps the capture",
-        "a forged SUMMARY before the real one cannot turn a refusal into a pass"
+        "a forged SUMMARY before the real one cannot turn a refusal into a pass",
+        "keeps the capture after a refusal"
       ],
       "note": "Every refusal exits 0."
     },
@@ -37,7 +38,7 @@
         "reads the capture under REVIEW_GATE_ROOT",
         "a capture taken on another branch is skipped when HEAD is on a different branch",
         "a capture whose head object is corrupt warns it cannot classify it, keeps it and passes",
-        "run from a real pre-commit hook commits exactly the staged file",
+        "run from a real commit-msg hook commits exactly the staged file",
         "a replay run with GIT_INDEX_FILE aimed at the outer index leaves that index byte-identical",
         "run from a real pre-push hook pushes and leaves no scratch worktree",
         "an unparseable capture file warns naming the file, is deleted and passes",
@@ -61,7 +62,9 @@
         "a same-branch capture whose head is not an ancestor warns it was rebased and is kept",
         "a same-branch capture whose head commit is unknown warns it was rebased and is kept",
         "a capture that cannot be read warns with its cause, is kept and the run passes",
-        "a capture that vanished before it was read warns it vanished and passes"
+        "a capture that vanished before it was read warns it vanished and passes",
+        "a symbolic-ref fault warns it cannot classify the capture, keeps it and passes",
+        "an origin/master ref to a missing object warns it cannot classify the capture, keeps it and passes"
       ],
       "note": "Every allow exits 1."
     },
@@ -126,7 +129,8 @@
       "find": "if (!/^GIT_/.test(k)) env[k] = v",
       "replace": "env[k] = v",
       "expectRed": [
-        "a replay run with GIT_INDEX_FILE aimed at the outer index leaves that index byte-identical"
+        "a replay run with GIT_INDEX_FILE aimed at the outer index leaves that index byte-identical",
+        "run from a real commit-msg hook commits exactly the staged file"
       ],
       "note": "The replay inherits the hook's GIT_INDEX_FILE and friends."
     },
@@ -235,7 +239,9 @@
         "a report with prose only warns of no claims, prints the summary and deletes the record",
         "a report with a MUTATIONS: none line warns of no claims, prints the summary and deletes the record",
         "a report with an empty json array warns of no claims, prints the summary and deletes the record",
-        "an ungraded integration-test row passes with the replay warning and summary on stderr"
+        "an ungraded integration-test row passes with the replay warning and summary on stderr",
+        "run from a real commit-msg hook commits exactly the staged file",
+        "run from a real pre-push hook pushes and leaves no scratch worktree"
       ],
       "note": "The graded/ungraded summary line is not printed."
     },
@@ -244,7 +250,9 @@
       "find": "[graded, ungraded] = [Number(m[1]), Number(m[2])]",
       "replace": "[graded, ungraded] = [0, 0]",
       "expectRed": [
-        "an ungraded integration-test row passes with the replay warning and summary on stderr"
+        "an ungraded integration-test row passes with the replay warning and summary on stderr",
+        "run from a real commit-msg hook commits exactly the staged file",
+        "run from a real pre-push hook pushes and leaves no scratch worktree"
       ],
       "note": "The summary line reports 0 graded and 0 ungraded whatever the replay printed."
     },
@@ -269,9 +277,29 @@
       "find": "process.stderr.write(`WARNING: cannot classify ${capture} (${err.message}) \\u2014 skipped\\n`)\n    return",
       "replace": "process.exit(1)",
       "expectRed": [
-        "a capture whose head object is corrupt warns it cannot classify it, keeps it and passes"
+        "a capture whose head object is corrupt warns it cannot classify it, keeps it and passes",
+        "a symbolic-ref fault warns it cannot classify the capture, keeps it and passes",
+        "an origin/master ref to a missing object warns it cannot classify the capture, keeps it and passes"
       ],
       "note": "A git fault classifying a capture refuses."
+    },
+    {
+      "id": "check-test-writer-replay-branch-probe-fault-detached",
+      "find": "  if (r.error || r.signal || (r.status !== 0 && r.status !== 1)) {\n    throw new Error(`symbolic-ref exited ${r.error?.message ?? r.signal ?? r.status}`)\n  }\n",
+      "replace": "",
+      "expectRed": [
+        "a symbolic-ref fault warns it cannot classify the capture, keeps it and passes"
+      ],
+      "note": "A faulted branch probe reads as detached and the capture is enforced."
+    },
+    {
+      "id": "check-test-writer-replay-merge-probe-commit-suffix",
+      "find": "'-q', 'refs/remotes/origin/master']",
+      "replace": "'-q', 'refs/remotes/origin/master^{commit}']",
+      "expectRed": [
+        "an origin/master ref to a missing object warns it cannot classify the capture, keeps it and passes"
+      ],
+      "note": "A ref to a missing object probes as absent, so the capture is enforced instead of warned."
     },
     {
       "id": "check-test-writer-replay-timeout-env-ignored",

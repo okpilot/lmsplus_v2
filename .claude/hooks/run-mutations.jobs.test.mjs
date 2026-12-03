@@ -488,6 +488,8 @@ const withGrandchild = (pidFile, tail) =>
     tail,
   ].join('\n')
 
+// MUTATION: replace `command` with `'node'` in spawnSuite's `spawn(command, args, ...)` call.
+// GROUP: spawnsuite-command-ignored
 test('spawnSuite runs the given command instead of node', async () => {
   const r = await spawnSuite(['-c', 'exit 4'], {
     command: 'sh',
@@ -498,6 +500,8 @@ test('spawnSuite runs the given command instead of node', async () => {
   assert.equal(r.status, 4)
 })
 
+// MUTATION: skip the `process.kill(-child.pid, signal)` group kill in spawnSuite.
+// GROUP: spawnsuite-timeout-sets-etimedout, spawnsuite-group-kill-dropped
 test('spawnSuite detached kills the whole process group on timeout', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'spawnsuite-gc-'))
   const pidFile = join(dir, 'pid')
@@ -517,6 +521,8 @@ test('spawnSuite detached kills the whole process group on timeout', async () =>
   }
 })
 
+// MUTATION: skip the `process.kill(-child.pid, signal)` group kill in spawnSuite.
+// GROUP: spawnsuite-enforces-maxbuffer, spawnsuite-group-kill-dropped
 test('spawnSuite detached kills the whole process group on output overflow', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'spawnsuite-gc-'))
   const pidFile = join(dir, 'pid')

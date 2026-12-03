@@ -114,7 +114,7 @@ as noise — the stat is the only thing that catches it.
 
 **Never mutate in place.** Scratch clone procedure, never /tmp, never `cp -r`:
 1. Record `git rev-parse HEAD`, `git stash list --format='%H'` and `git worktree list`.
-2. `git clone --no-hardlinks . /media/sasha/T7/claude-scratch/<id>`, then verify `git -C <dir> rev-parse HEAD` equals the recorded sha; if it differs, say so and skip mutation checks for this run.
+2. `git clone --no-hardlinks . /media/sasha/T7/claude-scratch/<id>`, then verify `git -C <dir> rev-parse HEAD` equals the recorded sha; if it differs or the clone fails, say so and skip mutation checks for this run.
 3. Copy every path from `git diff -z --name-only --no-renames HEAD` and `git ls-files -z --others --exclude-standard` into the clone (NUL-safe loop); a path absent in the source is `rm`'d in the clone.
 4. Symlink the root `node_modules`, `apps/web/node_modules` and `packages/*/node_modules` from the source.
 5. Mutate, run, then remove the dir in one Bash call: `cd /media/sasha/T7/claude-scratch && rm -rf <id>` with the literal id (literal id: no glob, no absolute path).

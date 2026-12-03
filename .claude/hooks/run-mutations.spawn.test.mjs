@@ -458,7 +458,8 @@ test('a dangling GROUP id committed but not on disk still stops the grading run'
   )
 })
 
-// MUTATION: drop the `command` parameter so the message names `node` again.
+// MUTATION: hardcode `node` in the spawn-failure message instead of `command`.
+// GROUP: spawn-command-name-ignored, spawn-drop-generic-throw, spawn-error-guard-never-fires
 test('names the spawned command, not node, when its binary never started', () => {
   const r = { error: Object.assign(new Error('spawnSync pnpm ENOENT'), { code: 'ENOENT' }) }
   assert.throws(

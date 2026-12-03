@@ -107,7 +107,7 @@ lmsplusv2/
     Read it there. (Unit tests run in CI, not pre-commit.)
   - `commit-msg`: the stage's command list is DATA in `.claude/pipeline.json`, same as pre-commit
     above. What they enforce: CLAUDE.md § QA pipeline.
-  - `pre-push` (parallel): security-auditor agent + `pnpm audit --audit-level=high` + `test-writer-replay`
+  - `pre-push` (parallel): command list is DATA in `.claude/pipeline.json` (`hooks.pre-push`).
 
 ## Deployment & Distribution
 

@@ -54,7 +54,8 @@
         "a timed-out run is ungraded with a warning, never a MISMATCH or FAULT",
         "a mutation that breaks the module load is ungraded with a warning, never red",
         "a timed-out run kills the grandchild its runner left sleeping, and leaves no replay-wt",
-        "a tracked symlink target resolving outside the snapshot is ungraded and its destination unchanged"
+        "a tracked symlink target resolving outside the snapshot is ungraded and its destination unchanged",
+        "an exhausted budget with a graded MISMATCH still exits 1"
       ],
       "note": "An unreplayable row is a FAULT instead of ungraded."
     },
