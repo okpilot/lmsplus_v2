@@ -41,19 +41,17 @@ export function RowActions({ row, sittingId, sittingStatus, onAdded }: Readonly<
         finalFocus={triggerRef}
         textareaId={`note-${id}`}
       />
-      {(canEnd || endOpen) && (
-        <EndAttemptDialog
-          open={endOpen}
-          onOpenChange={setEndOpen}
-          lead={`${row.name}, ${row.subjectShort}.`}
-          call={({ reason, text }) =>
-            endAttempt({ sessionId: row.sessionId, sittingId, reason, text })
-          }
-          onDone={onAdded}
-          finalFocus={triggerRef}
-          textareaId={`end-${id}`}
-        />
-      )}
+      <EndAttemptDialog
+        open={endOpen}
+        onOpenChange={setEndOpen}
+        lead={`${row.name}, ${row.subjectShort}.`}
+        call={({ reason, text }) =>
+          endAttempt({ sessionId: row.sessionId, sittingId, reason, text })
+        }
+        onDone={onAdded}
+        finalFocus={triggerRef}
+        textareaId={`end-${id}`}
+      />
     </>
   )
 }

@@ -3,8 +3,8 @@
 import { EndAttemptSchema } from '@repo/db/schema'
 import { requireStaff } from '@/lib/auth/require-staff'
 import {
-  ATTEMPT_ENDED,
   ATTEMPT_GONE,
+  ATTEMPT_NOT_RUNNING,
   type NoteResult,
   noteFailure,
   revalidateNote,
@@ -23,7 +23,7 @@ export async function endAttempt(input: unknown): Promise<NoteResult> {
   if (error) {
     return noteFailure(
       error.message,
-      { sitting_not_found: ATTEMPT_GONE, attempt_not_running: ATTEMPT_ENDED },
+      { sitting_not_found: ATTEMPT_GONE, attempt_not_running: ATTEMPT_NOT_RUNNING },
       'Failed to end exam',
     )
   }

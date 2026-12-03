@@ -72,7 +72,7 @@ export function ExamCountdownTimer({
       </span>
       {extraSeconds > 0 && (
         <span className="text-caption text-muted-foreground">
-          +{Math.ceil(extraSeconds / 60)} min added by your invigilator
+          +{Math.round(extraSeconds / 60)} min added by your invigilator
         </span>
       )}
     </>

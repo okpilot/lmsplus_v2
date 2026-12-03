@@ -646,7 +646,7 @@ export async function checkAnswer(raw: unknown) {
 
 ### Route Handler reads
 
-Client-initiated reads (after render, on interaction or focus, polling) are GET Route Handlers (`route.ts`). Not covered: `apps/web/app/auth/**` handlers, webhooks, and `apps/web/app/api/version/route.ts` (public, returns no user data). Derive the set: `fd -g route.ts apps/web/app/api`. Every Route Handler read:
+Client-initiated reads (after render, on interaction or focus, polling) are GET Route Handlers (`route.ts`). Not covered: `apps/web/app/auth/**` handlers, webhooks, and `apps/web/app/api/version/route.ts` (public, returns no user data). Derive the set: `find apps/web/app/api -name route.ts`. Every Route Handler read:
 
 1. GET only, no side effects.
    Exception: `/api/internal-exam/entry-status` calls `list_my_active_internal_exam_codes`, whose body runs `private.close_expired_sittings(v_org)` (each call closes at most 3 day-ended sittings, `FOR UPDATE SKIP LOCKED`; the only write the handler permits).
