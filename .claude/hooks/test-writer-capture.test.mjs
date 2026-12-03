@@ -18,7 +18,7 @@ import path from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { runNode } from './spawn.testkit.mjs'
-import { captureFile } from './test-writer-capture.mjs'
+import { captureFile, PLACEHOLDER_ERROR } from './test-writer-capture.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const HOOK = path.join(HERE, 'test-writer-capture.mjs')
@@ -270,41 +270,96 @@ test('a capture taken in a linked worktree lands in the main checkout state root
   assert.equal(JSON.parse(readFileSync(file, 'utf8')).head, wtHead)
 })
 
-/** Seeds a capture file for `name` with the given record, mtime one hour in the past. */
-function seedCapture(root, name, rec) {
+/** Seeds a capture file for `name` with the given record, mtime `ageMs` in the past (default one hour). */
+function seedCapture(root, name, rec, ageMs = 3_600_000) {
   const dir = path.join(root, '.claude', 'test-writer-reports')
   mkdirSync(dir, { recursive: true })
   const f = path.join(dir, `${name}.json`)
   writeFileSync(f, JSON.stringify(rec))
-  const t = new Date(Date.now() - 3_600_000)
+  const t = new Date(Date.now() - ageMs)
   utimesSync(f, t, t)
   return f
 }
 
-const OLD = 'a'.repeat(40)
-const OTHER = 'b'.repeat(40)
-const NULLB = 'c'.repeat(40)
-
-test('a new capture removes older same-branch captures and keeps other-branch and null-branch ones', () => {
+/** Repo with commits c1 (init) < c2 < c3 (HEAD); returns the shas. */
+function makeHistory() {
   const root = makeRepo()
-  git(root, 'checkout', '-q', '-b', 'feat/x')
-  const same = seedCapture(root, OLD, { head: OLD, branch: 'feat/x', message: 'old', ref: 'r' })
-  const other = seedCapture(root, OTHER, { head: OTHER, branch: 'feat/y', message: 'o', ref: 'r' })
-  const nul = seedCapture(root, NULLB, { head: NULLB, branch: null, message: 'n', ref: 'r' })
+  const c1 = headOf(root)
+  git(root, 'commit', '-q', '--allow-empty', '-m', 'two')
+  const c2 = headOf(root)
+  git(root, 'commit', '-q', '--allow-empty', '-m', 'three')
+  return { root, c1, c2, c3: headOf(root) }
+}
+
+/** A root commit unrelated to HEAD's history. */
+const unrelatedCommit = (root) =>
+  git(root, 'commit-tree', git(root, 'rev-parse', 'HEAD^{tree}').trim(), '-m', 'other').trim()
+
+const rec = (head, over = {}) => ({ head, branch: null, message: 'old', ref: 'r', ...over })
+
+// H1: a new capture supersedes older captures on its own history.
+test('a new capture removes an older null-branch capture on its history with the same toplevel', () => {
+  const { root, c1 } = makeHistory()
+  const old = seedCapture(root, c1, rec(c1, { toplevel: root }))
   const r = runHook(root, { ...base(root), last_assistant_message: 'Done.\n' })
   assert.equal(r.status, 0, r.stderr)
   assert.equal(existsSync(captureFile(root, headOf(root))), true)
-  assert.equal(existsSync(same), false, 'older same-branch capture survived')
-  assert.equal(existsSync(other), true, "another branch's capture was removed")
-  assert.equal(existsSync(nul), true, 'null-branch capture was removed')
+  assert.equal(existsSync(old), false, 'older ancestor capture survived')
 })
 
-test('an error-record capture leaves the older same-branch capture in place', () => {
-  const root = makeRepo()
+test('a new capture keeps a capture whose head is not an ancestor of the new head', () => {
+  const { root } = makeHistory()
+  const side = unrelatedCommit(root)
+  const kept = seedCapture(root, side, rec(side, { toplevel: root }))
+  const r = runHook(root, { ...base(root), last_assistant_message: 'Done.\n' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(existsSync(kept), true, 'a capture on another line of history was removed')
+})
+
+test('a new capture keeps a fresh placeholder on its history', () => {
+  const { root, c1 } = makeHistory()
+  const kept = seedCapture(
+    root,
+    c1,
+    { head: c1, branch: null, toplevel: root, error: PLACEHOLDER_ERROR },
+    60_000,
+  )
+  const r = runHook(root, { ...base(root), last_assistant_message: 'Done.\n' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(existsSync(kept), true, 'a fresh placeholder was removed')
+})
+
+test('a new capture keeps an ancestor capture with a different toplevel and a null branch', () => {
+  const { root, c1 } = makeHistory()
+  const kept = seedCapture(root, c1, rec(c1, { toplevel: '/elsewhere/checkout' }))
+  const r = runHook(root, { ...base(root), last_assistant_message: 'Done.\n' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(existsSync(kept), true, 'a foreign-toplevel capture was removed')
+})
+
+test('a new capture keeps an ancestor capture with a different toplevel and a different branch', () => {
+  const { root, c1 } = makeHistory()
   git(root, 'checkout', '-q', '-b', 'feat/x')
-  const same = seedCapture(root, OLD, { head: OLD, branch: 'feat/x', message: 'old', ref: 'r' })
+  const kept = seedCapture(root, c1, rec(c1, { toplevel: '/elsewhere/checkout', branch: 'feat/y' }))
+  const r = runHook(root, { ...base(root), last_assistant_message: 'Done.\n' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(existsSync(kept), true, 'a foreign-toplevel other-branch capture was removed')
+})
+
+test('a new capture removes an ancestor capture with a different toplevel and the same branch', () => {
+  const { root, c1 } = makeHistory()
+  git(root, 'checkout', '-q', '-b', 'feat/x')
+  const old = seedCapture(root, c1, rec(c1, { toplevel: '/elsewhere/checkout', branch: 'feat/x' }))
+  const r = runHook(root, { ...base(root), last_assistant_message: 'Done.\n' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(existsSync(old), false, 'a same-branch capture survived')
+})
+
+test('an error-record capture leaves the older ancestor capture in place', () => {
+  const { root, c1 } = makeHistory()
+  const old = seedCapture(root, c1, rec(c1, { toplevel: root }))
   const r = runHook(root, { ...base(root) })
   assert.equal(r.status, 0, r.stderr)
   assert.equal(typeof readCapture(root).error, 'string')
-  assert.equal(existsSync(same), true, 'error record swept the older capture')
+  assert.equal(existsSync(old), true, 'error record swept the older capture')
 })

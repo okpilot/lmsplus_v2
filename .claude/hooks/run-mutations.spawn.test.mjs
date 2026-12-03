@@ -457,3 +457,12 @@ test('a dangling GROUP id committed but not on disk still stops the grading run'
     `stdout:\n${committedDanglingRun.stdout}\nstderr:\n${committedDanglingRun.stderr}`,
   )
 })
+
+// MUTATION: drop the `command` parameter so the message names `node` again.
+test('names the spawned command, not node, when its binary never started', () => {
+  const r = { error: Object.assign(new Error('spawnSync pnpm ENOENT'), { code: 'ENOENT' }) }
+  assert.throws(
+    () => assertSpawnUsable('spawn-pnpm-id', r, 120000, 'pnpm'),
+    (err) => /could not spawn pnpm/.test(err.message) && !/could not spawn node/.test(err.message),
+  )
+})

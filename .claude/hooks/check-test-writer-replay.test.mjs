@@ -500,11 +500,17 @@ for (const [name, source, env] of [
   })
 }
 
+const SUMMARY_OUT = {
+  1: 'SUMMARY ok=0 mismatch=1 fault=0 graded=1 ungraded=0',
+  2: 'SUMMARY ok=0 mismatch=0 fault=1 graded=0 ungraded=0',
+}
+
 for (const code of [1, 2]) {
-  test(`a replay that exits ${code} still refuses and keeps the capture`, () => {
+  test(`a replay that exits ${code} with a SUMMARY counting it still refuses and keeps the capture`, () => {
     const { dir, ref, head } = fixture()
     const file = writeCapture(dir, head, { ref, message: TRUE_CLAIM })
-    const r = spawnSync(process.execPath, [fakeReplayCheck(`process.exit(${code})\n`)], {
+    const src = `process.stdout.write(${JSON.stringify(`${SUMMARY_OUT[code]}\n`)})\nprocess.exit(${code})\n`
+    const r = spawnSync(process.execPath, [fakeReplayCheck(src)], {
       cwd: dir,
       encoding: 'utf8',
       timeout: 60_000,
@@ -514,6 +520,38 @@ for (const code of [1, 2]) {
     assert.equal(existsSync(file), true)
   })
 }
+
+// H2: exit 1/2 without a SUMMARY line, or with a zero count for that code, is a replay that did not finish.
+for (const [name, out, code] of [
+  ['exits 1 without a SUMMARY line', '', 1],
+  ['exits 2 without a SUMMARY line', '', 2],
+  ['exits 1 with SUMMARY mismatch=0', 'SUMMARY ok=1 mismatch=0 fault=0 graded=1 ungraded=0\n', 1],
+  ['exits 2 with SUMMARY fault=0', 'SUMMARY ok=1 mismatch=0 fault=0 graded=1 ungraded=0\n', 2],
+]) {
+  test(`a replay that ${name} warns it did not finish, keeps the capture and passes`, () => {
+    const { dir, ref, head } = fixture()
+    const file = writeCapture(dir, head, { ref, message: TRUE_CLAIM })
+    const src = `process.stdout.write(${JSON.stringify(out)})\nprocess.exit(${code})\n`
+    const r = spawnSync(process.execPath, [fakeReplayCheck(src)], {
+      cwd: dir,
+      encoding: 'utf8',
+      timeout: 60_000,
+      env: cleanEnv(),
+    })
+    assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`)
+    assert.match(r.stderr, didNotFinish(head), r.stderr)
+    assert.equal(existsSync(file), true, 'an ungraded capture is kept for the next commit')
+  })
+}
+
+// H4: a failing git probe for the repo location warns and allows.
+test('a failing git rev-parse for the repo location warns and exits 0', () => {
+  const outside = mkdtempSync(path.join(tmpdir(), 'twr-norepo-'))
+  made.push(outside)
+  const r = runCheck(outside, cleanEnv({ GIT_CEILING_DIRECTORIES: path.dirname(outside) }))
+  assert.equal(r.status, 0, outOf(r))
+  assert.match(r.stderr, /^WARNING: /m, outOf(r))
+})
 
 // N4: a capture-side temp file is never replayed or deleted by the checker.
 test('a .tmp- file in the reports dir is neither replayed nor deleted', () => {

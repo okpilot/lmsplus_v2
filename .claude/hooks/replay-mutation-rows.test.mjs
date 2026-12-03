@@ -249,6 +249,7 @@ test('malformed json in the report is a FAULT with exit 2', () => {
   const r = run(repo, null, { raw: '```json\n[{"test":\n```' })
   assert.equal(r.status, 2, r.out)
   assert.match(lines(r.out, 'FAULT')[0] ?? '', /malformed/, r.out)
+  assert.match(r.out, /^SUMMARY ok=\d+ mismatch=\d+ fault=1\b/m, r.out)
 })
 
 // GROUP: replay-malformed-row-throws
@@ -629,6 +630,7 @@ for (const [name, body] of [
     const r = run(repo, null, { raw: body })
     assert.equal(r.status, 2, r.out)
     assert.ok(lines(r.out, 'FAULT').length >= 1, r.out)
+    assert.match(r.out, /^SUMMARY ok=\d+ mismatch=\d+ fault=1\b/m, r.out)
   })
 }
 
@@ -671,6 +673,7 @@ for (const [name, over] of [
     assert.equal(lines(r.out, 'FAULT').length, 1, r.out)
     assert.equal(lines(r.out, 'OK').length, 0, r.out)
     assert.equal(lines(r.out, 'MISMATCH').length, 0, r.out)
+    assert.match(r.out, /^SUMMARY ok=\d+ mismatch=\d+ fault=1\b/m, r.out)
   })
 }
 
@@ -977,4 +980,37 @@ test('the replay crashed warning is written to stderr, not stdout', () => {
   assert.equal(r.status, 3, `${r.stdout}\n${r.stderr}`)
   assert.match(r.stderr, /^WARNING: replay crashed \(.+\) — ungraded$/m, r.stderr)
   assert.doesNotMatch(r.stdout, /replay crashed/, r.stdout)
+})
+
+// H3: a capture that cannot be read is a crash warning on stderr and exit 3, not a FAULT.
+test('a missing capture path exits 3 with WARNING: replay crashed on stderr', () => {
+  const repo = makeRepo()
+  const r = spawnSync(
+    'node',
+    [SCRIPT, '--from-capture', path.join(repo.aux, 'no-such-capture.json')],
+    {
+      cwd: repo.root,
+      encoding: 'utf8',
+      env: { ...process.env, TMPDIR: repo.scratch },
+      timeout: 240_000,
+    },
+  )
+  assert.equal(r.status, 3, `${r.stdout}\n${r.stderr}`)
+  assert.match(r.stderr, /^WARNING: replay crashed \(.+\) — ungraded$/m, r.stderr)
+  assert.doesNotMatch(r.stdout, /FAULT/, r.stdout)
+})
+
+test('a capture holding invalid json is a FAULT with exit 2 and a SUMMARY', () => {
+  const repo = makeRepo()
+  const f = path.join(repo.aux, 'bad-capture.json')
+  writeFileSync(f, '{not json')
+  const r = spawnSync('node', [SCRIPT, '--from-capture', f], {
+    cwd: repo.root,
+    encoding: 'utf8',
+    env: { ...process.env, TMPDIR: repo.scratch },
+    timeout: 240_000,
+  })
+  assert.equal(r.status, 2, `${r.stdout}\n${r.stderr}`)
+  assert.match(r.stdout, /^FAULT /m, r.stdout)
+  assert.match(r.stdout, /^SUMMARY ok=0 mismatch=0 fault=1\b/m, r.stdout)
 })
