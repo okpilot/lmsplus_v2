@@ -34,6 +34,7 @@ function parseEntry(raw: unknown): RosterEntry | null {
     courseName: str(r.course_name),
     status: status as EntryStatus,
     endReason: toEndReason(r.end_reason),
+    endReasonText: toEndReason(r.end_reason) === null ? null : str(r.end_reason_text),
     endActor: toEndActor(r.end_actor),
     attemptNumber: numOrNull(r.attempt_number),
     passed: typeof r.passed === 'boolean' ? r.passed : null,
