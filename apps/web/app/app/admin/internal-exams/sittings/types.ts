@@ -88,6 +88,7 @@ export type RosterEntry = {
   courseName: string | null
   status: EntryStatus
   endReason: EndReason | null
+  endReasonText: string | null
   endActor: EndActor | null
   attemptNumber: number | null
   passed: boolean | null
