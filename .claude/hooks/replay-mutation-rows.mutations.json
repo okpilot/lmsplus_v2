@@ -8,9 +8,13 @@
       "find": "if (reason) {\n      malformed.push({ i, reason })",
       "replace": "if (reason) {\n      throw new Error(`row ${i}: ${reason}`)\n    }\n    if (false) {\n      malformed.push({ i, reason })",
       "expectRed": [
+        "a missing field in the report leaves that row ungraded with a warning and exit 0",
         "a bad claim in the report leaves that row ungraded with a warning and exit 0",
+        "a non-string field in the report leaves that row ungraded with a warning and exit 0",
+        "an invalid claim and find equal to replace in the report leaves that row ungraded with a warning and exit 0",
         "a malformed row beside a MISMATCH row still exits 1",
-        "a malformed row beside a good row leaves the good row graded"
+        "a malformed row does not count toward the cap of 15",
+        "a report whose only rows are malformed passes with the warning and a summary"
       ],
       "note": "A row-level schema problem is a FAULT instead of an ungraded row."
     },
@@ -59,6 +63,7 @@
         "claimed green that goes red is a MISMATCH with exit 1",
         "a replay script under a path with a space still runs",
         "a false claim on a green file still exits 1 beside a baseline-red file",
+        "a malformed row beside a MISMATCH row still exits 1",
         "the main checkout target stays byte-identical and the scratch worktree is removed",
         "an exhausted budget with a graded MISMATCH still exits 1"
       ],
@@ -113,7 +118,8 @@
       "expectRed": [
         "a report with prose only exits 0 with no FAULT and warns of no claims",
         "a report with a MUTATIONS: none line exits 0 with no FAULT and warns of no claims",
-        "a report with an empty json array exits 0 with no FAULT and warns of no claims"
+        "a report with an empty json array exits 0 with no FAULT and warns of no claims",
+        "a report whose only json block is an object exits 0 with the non-array and no-claims warnings"
       ],
       "note": "A report without claims passes silently."
     },

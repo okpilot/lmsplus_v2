@@ -33,6 +33,7 @@
         "reads the capture under REVIEW_GATE_ROOT",
         "a capture taken on another branch is skipped when HEAD is on a different branch",
         "run from a real pre-commit hook commits exactly the staged file",
+        "a replay run with GIT_INDEX_FILE aimed at the outer index leaves that index byte-identical",
         "run from a real pre-push hook pushes and leaves no scratch worktree",
         "an unparseable capture file warns naming the file, is deleted and passes",
         "an empty record warns naming the file, is deleted and passes",
