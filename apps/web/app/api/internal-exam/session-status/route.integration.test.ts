@@ -247,7 +247,33 @@ describe('GET /api/internal-exam/session-status (app-layer integration)', () => 
     expect(status).toBe(404)
   })
 
+  it('returns 404 for the student own soft-deleted internal_exam session', async () => {
+    const ins = await admin
+      .from('quiz_sessions')
+      .insert({
+        organization_id: orgId,
+        student_id: (people.own as Person).id,
+        mode: 'internal_exam',
+        time_limit_seconds: 3600,
+        extra_seconds: 0,
+        deleted_at: new Date().toISOString(),
+      })
+      .select('id')
+      .single()
+    if (ins.error) throw new Error(`deleted session: ${ins.error.message}`)
+    const deletedId = ins.data.id as string
+    const { status, body } = await call('own', deletedId)
+    expect(status).toBe(404)
+    expect(body).toEqual({ error: 'not_found' })
+  })
+
   it('returns ended true for the owner after end_internal_attempt', async () => {
+    const up = await admin
+      .from('quiz_sessions')
+      .update({ extra_seconds: 600 })
+      .eq('id', sessions.own as string)
+      .select('id')
+    expect(up.data).toHaveLength(1)
     await signInAs(adminEmail, password)
     const staff = await createServerSupabaseClient()
     const { error } = await staff.rpc('end_internal_attempt', {
