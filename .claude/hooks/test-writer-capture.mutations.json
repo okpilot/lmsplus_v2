@@ -45,18 +45,21 @@
     },
     {
       "id": "test-writer-capture-sweep-scope-dropped",
-      "find": "      if (!sameCheckout && !sameBranch) continue\n",
+      "find": "      if (!sameBranch) continue\n",
       "replace": "",
       "expectRed": [
         "a new capture keeps an ancestor capture with a different toplevel and a null branch",
-        "a new capture keeps an ancestor capture with a different toplevel and a different branch"
+        "a new capture keeps an ancestor capture with a different toplevel and a different branch",
+        "a new capture keeps an ancestor capture of a different branch in the same toplevel",
+        "a new detached capture keeps an ancestor capture that has a branch",
+        "a new capture on a branch keeps an ancestor null-branch capture of the same toplevel"
       ],
       "note": "A foreign checkout's ancestor capture is removed."
     },
     {
       "id": "test-writer-capture-sweep-branch-ignored",
-      "find": "const sameBranch = typeof old.branch === 'string' && old.branch === record.branch",
-      "replace": "const sameBranch = false",
+      "find": "? old.branch === record.branch\n",
+      "replace": "? false\n",
       "expectRed": [
         "a new capture removes an ancestor capture with a different toplevel and the same branch"
       ],
@@ -64,12 +67,41 @@
     },
     {
       "id": "test-writer-capture-sweep-toplevel-ignored",
-      "find": "const sameCheckout = old.toplevel === record.toplevel",
-      "replace": "const sameCheckout = false",
+      "find": "old.branch == null && record.branch == null && old.toplevel === record.toplevel",
+      "replace": "false",
       "expectRed": [
         "a new capture removes an older null-branch capture on its history with the same toplevel"
       ],
       "note": "A same-checkout null-branch capture survives."
+    },
+    {
+      "id": "test-writer-capture-sweep-null-toplevel-ignored",
+      "find": "old.branch == null && record.branch == null && old.toplevel === record.toplevel",
+      "replace": "old.branch == null && record.branch == null",
+      "expectRed": [
+        "a new capture keeps an ancestor capture with a different toplevel and a null branch"
+      ],
+      "note": "A foreign detached capture is removed."
+    },
+    {
+      "id": "test-writer-capture-sweep-branch-mismatch-removed",
+      "find": "? old.branch === record.branch\n",
+      "replace": "? true\n",
+      "expectRed": [
+        "a new capture keeps an ancestor capture of a different branch in the same toplevel",
+        "a new capture keeps an ancestor capture with a different toplevel and a different branch"
+      ],
+      "note": "A capture of another branch in the same checkout is removed."
+    },
+    {
+      "id": "test-writer-capture-sweep-mixed-null-removed",
+      "find": "          : old.branch == null && record.branch == null && old.toplevel === record.toplevel",
+      "replace": "          : old.toplevel === record.toplevel",
+      "expectRed": [
+        "a new detached capture keeps an ancestor capture that has a branch",
+        "a new capture on a branch keeps an ancestor null-branch capture of the same toplevel"
+      ],
+      "note": "A null-branch and a named-branch capture supersede each other."
     },
     {
       "id": "test-writer-capture-sweep-placeholder-removed",

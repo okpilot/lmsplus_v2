@@ -149,7 +149,7 @@ function isAncestor(cwd, old, head) {
 
 /**
  * After a complete capture: remove older captures whose head is an ancestor of `record.head`, taken in
- * the same checkout (toplevel) or on the same named branch. Placeholders younger than 10 min,
+ * the same named branch, or, when both are detached, in the same checkout (toplevel). Placeholders younger than 10 min,
  * unparseable files and anything a git probe cannot confirm stay.
  */
 function sweepSuperseded(dir, file, record) {
@@ -163,9 +163,11 @@ function sweepSuperseded(dir, file, record) {
       if (mtime >= mine) continue
       const old = JSON.parse(readFileSync(p, 'utf8'))
       if (old.error === PLACEHOLDER_ERROR && Date.now() - mtime < 600_000) continue
-      const sameCheckout = old.toplevel === record.toplevel
-      const sameBranch = typeof old.branch === 'string' && old.branch === record.branch
-      if (!sameCheckout && !sameBranch) continue
+      const sameBranch =
+        typeof old.branch === 'string' && typeof record.branch === 'string'
+          ? old.branch === record.branch
+          : old.branch == null && record.branch == null && old.toplevel === record.toplevel
+      if (!sameBranch) continue
       if (!isAncestor(record.toplevel, f.slice(0, -'.json'.length), record.head)) continue
       rmSync(p, { force: true })
     } catch {

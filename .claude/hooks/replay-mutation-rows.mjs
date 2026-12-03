@@ -149,10 +149,20 @@ function packageOf(root, rel) {
   }
 }
 
-function linkModules(root, wt) {
+/** `root` when it has node_modules, else the main checkout (linked worktrees carry none). */
+function modulesRootFor(root) {
+  if (existsSync(path.join(root, 'node_modules'))) return root
+  const r = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  return r.status === 0 && r.stdout.trim() ? path.dirname(r.stdout.trim()) : root
+}
+
+function linkModules(root, wt, modRoot = root) {
   const dirs = ['apps/web', ...(existsSync(path.join(root, 'packages')) ? listPackages(root) : [])]
   for (const d of dirs) {
-    const nm = path.join(root, d, 'node_modules')
+    const nm = path.join(modRoot, d, 'node_modules')
     const dest = path.join(wt, d, 'node_modules')
     if (existsSync(nm) && !existsSync(dest) && existsSync(path.join(wt, d))) symlinkSync(nm, dest)
   }
@@ -439,9 +449,10 @@ export async function main(args) {
   }
   try {
     try {
-      prepareScratch(root, wt, ref)
+      const modRoot = modulesRootFor(root)
+      prepareScratch(root, wt, ref, modRoot)
       scratch.prepared = true
-      linkModules(root, wt)
+      linkModules(root, wt, modRoot)
     } catch (err) {
       console.log(
         `WARNING: scratch tree not prepared (${err.message.split('\n')[0]}) — ${rows.length} rows ungraded`,

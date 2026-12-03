@@ -1240,6 +1240,13 @@
       "replace": "",
       "expectRed": ["scratch checkout resolves root node_modules"],
       "note": "Without the link the suite is red at baseline and every mutation FAULTs."
+    },
+    {
+      "id": "prepare-scratch-modules-root-default",
+      "find": "modulesRoot = root) {",
+      "replace": "modulesRoot = wt) {",
+      "expectRed": ["scratch checkout resolves root node_modules"],
+      "note": "The default node_modules source is not the repo root."
     }
   ],
   "notEncoded": [

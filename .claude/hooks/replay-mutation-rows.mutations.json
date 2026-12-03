@@ -328,6 +328,33 @@
       "replace": "  try {\n    const cap = JSON.parse(readFileSync(args[i + 1], 'utf8'))",
       "expectRed": ["a missing capture path exits 3 with WARNING: replay crashed on stderr"],
       "note": "An unreadable capture is a FAULT, not a crash."
+    },
+    {
+      "id": "replay-modroot-fallback-dropped",
+      "find": "  if (existsSync(path.join(root, 'node_modules'))) return root\n",
+      "replace": "  return root\n",
+      "expectRed": [
+        "a linked worktree without node_modules gets scratch links pointing at the main checkout"
+      ],
+      "note": "A linked worktree gets no node_modules links."
+    },
+    {
+      "id": "replay-modroot-link-from-root",
+      "find": "const nm = path.join(modRoot, d, 'node_modules')",
+      "replace": "const nm = path.join(root, d, 'node_modules')",
+      "expectRed": [
+        "a linked worktree without node_modules gets scratch links pointing at the main checkout"
+      ],
+      "note": "Per-directory links ignore the main checkout."
+    },
+    {
+      "id": "replay-modroot-not-passed-to-prepare",
+      "find": "prepareScratch(root, wt, ref, modRoot)",
+      "replace": "prepareScratch(root, wt, ref)",
+      "expectRed": [
+        "a linked worktree without node_modules gets scratch links pointing at the main checkout"
+      ],
+      "note": "The root node_modules link ignores the main checkout."
     }
   ]
 }

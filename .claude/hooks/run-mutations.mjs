@@ -952,9 +952,9 @@ function runSpawnSuiteProcess(
  * target. Runs on the main thread like every git call — worktrees never race each other even
  * under `--jobs N`, because the event loop serialises them.
  */
-export function prepareScratch(root, wt, ref) {
+export function prepareScratch(root, wt, ref, modulesRoot = root) {
   git(['worktree', 'add', '--detach', wt, ref], root)
-  const nm = join(root, 'node_modules')
+  const nm = join(modulesRoot, 'node_modules')
   if (existsSync(nm)) symlinkSync(nm, join(wt, 'node_modules'))
 }
 

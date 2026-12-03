@@ -9,7 +9,8 @@
 // capture, a filesystem error on a capture or the listing (capture kept), a capture taken on this branch whose
 // commit is unknown or not an ancestor of HEAD (rebased; capture kept).
 // A capture whose commit is already on origin/master is deleted; one taken on another branch than the current one is
-// skipped silently; a vanished capture is skipped.
+// skipped silently; a vanished capture is skipped. A capture with no branch (taken detached) is replayed on any commit
+// whose history contains its head; a detached checkout replays every capture in its history.
 // Re-dispatching test-writer replaces a capture.
 // Known limit: a capture taken on branch A and committed after `git switch -c B` is skipped (branch scope);
 // re-dispatch test-writer after a rename.
