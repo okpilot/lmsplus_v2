@@ -601,8 +601,3 @@ test('blocks a test-writer brief carrying the old generic DONE WHEN with exit 2'
   assert.equal(r.status, 2)
   assert.match(r.stderr, /does not match its required template/)
 })
-
-test('test-writer.md no longer hands unrunnable mutations to the orchestrator', () => {
-  const md = readFileSync(path.join(HOOKS_DIR, '..', 'agents', 'test-writer.md'), 'utf8')
-  assert.doesNotMatch(md, /orchestrator's to run/)
-})

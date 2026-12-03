@@ -3,7 +3,7 @@
 // repo and TMPDIR = an owned dir (so scratch worktree cleanup is observable).
 // Vitest dispatch is covered by live acceptance (no vitest in a temp repo).
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -93,11 +93,16 @@ test('claimed red that stays green is a MISMATCH with exit 1', () => {
   assert.equal(lines(r.out, 'MISMATCH').length, 1, r.out)
 })
 
-test('claimed green that goes red is a MISMATCH with exit 1', () => {
+test('claimed green on a file that goes red is ungraded with the per-file warning and exit 0', () => {
   const repo = makeRepo()
   const r = run(repo, [row({ claim: 'green' })])
-  assert.equal(r.status, 1, r.out)
-  assert.equal(lines(r.out, 'MISMATCH').length, 1, r.out)
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'MISMATCH').length, 0, r.out)
+  assert.match(
+    r.out,
+    /^WARNING: row 1 green claim not gradable per test \(another test in src\/add\.test\.mjs went red\) \u2014 ungraded/m,
+    r.out,
+  )
 })
 
 test('a find absent from the target is a FAULT with exit 2', () => {
@@ -720,4 +725,78 @@ test('vitestVerdict maps status and the json report to green, red or broken', as
   assert.equal(vitestVerdict(1, out('b.json', { numFailedTests: 0 })), 'broken')
   assert.equal(vitestVerdict(1, path.join(dir, 'missing.json')), 'broken')
   assert.equal(vitestVerdict(1, out('bad.json', 'not json')), 'broken')
+})
+
+test('a row whose find contains a triple backtick fence still parses', () => {
+  const repo = makeRepo({
+    'src/md.mjs': "export const md = '```x'\n",
+    'src/md.test.mjs':
+      "import assert from 'node:assert/strict'\nimport { test } from 'node:test'\nimport { md } from './md.mjs'\ntest('md', () => assert.equal(md, '```x'))\n",
+  })
+  const r = run(repo, [
+    row({ test: 'src/md.test.mjs', target: 'src/md.mjs', find: '```x', replace: 'y' }),
+  ])
+  assert.equal(r.status, 0, r.out)
+  assert.equal(lines(r.out, 'FAULT').length, 0, r.out)
+  assert.equal(lines(r.out, 'OK').length, 1, r.out)
+})
+
+test('vitestVerdict treats a status-0 report with zero tests as broken', async () => {
+  const { vitestVerdict } = await import(`${SCRIPT}?verdict0`)
+  const dir = mkdtempSync(path.join(tmpdir(), 'replay-verdict0-'))
+  made.push(dir)
+  const f = path.join(dir, 'z.json')
+  writeFileSync(f, JSON.stringify({ numTotalTests: 0, numFailedTests: 0 }))
+  assert.equal(vitestVerdict(0, f), 'broken')
+  const g = path.join(dir, 'n.json')
+  writeFileSync(g, JSON.stringify({ numTotalTests: 3, numFailedTests: 0 }))
+  assert.equal(vitestVerdict(0, g), 'green')
+})
+
+test('a replay sent SIGTERM mid-run leaves no live suite process and no replay worktree', async () => {
+  const pidFile = path.join(tmpdir(), `replay-term-${process.pid}-${Date.now()}`)
+  made.push(pidFile)
+  const repo = makeRepo({
+    'src/hang.mjs': "export const mode = 'fast'\n",
+    'src/hang.test.mjs': [
+      "import { writeFileSync } from 'node:fs'",
+      "import { test } from 'node:test'",
+      `writeFileSync(${JSON.stringify(pidFile)}, String(process.pid))`,
+      "test('hang', async () => { await new Promise((r) => setTimeout(r, 120000)) })",
+      '',
+    ].join('\n'),
+  })
+  const capFile = path.join(repo.aux, 'capture.json')
+  writeFileSync(
+    capFile,
+    JSON.stringify({
+      toplevel: repo.root,
+      agent_id: 'a1',
+      ref: snapshot(repo),
+      message: `x\n${fence([row({ test: 'src/hang.test.mjs', target: 'src/hang.mjs', find: "'fast'", replace: "'slow'" })])}\n`,
+    }),
+  )
+  const child = spawn('node', [SCRIPT, '--from-capture', capFile], {
+    cwd: repo.root,
+    env: { ...process.env, TMPDIR: repo.scratch },
+    stdio: 'ignore',
+  })
+  const exited = new Promise((res) => child.on('close', (code, sig) => res({ code, sig })))
+  let pid = null
+  try {
+    for (let i = 0; i < 100 && !existsSync(pidFile); i++)
+      await new Promise((r) => setTimeout(r, 100))
+    assert.ok(existsSync(pidFile), 'suite never started')
+    pid = Number(readFileSync(pidFile, 'utf8'))
+    child.kill('SIGTERM')
+    const { code } = await exited
+    assert.equal(code, 143)
+    for (let i = 0; i < 30 && alive(pid); i++) await new Promise((r) => setTimeout(r, 100))
+    assert.equal(alive(pid), false, `suite process ${pid} survived SIGTERM`)
+    assert.equal(git(repo.root, 'worktree', 'list').trim().split('\n').length, 1)
+    assert.deepEqual(readdirSync(repo.scratch), [], 'scratch dir left entries behind')
+  } finally {
+    if (child.exitCode === null) child.kill('SIGKILL')
+    if (pid && alive(pid)) process.kill(pid, 'SIGKILL')
+  }
 })
