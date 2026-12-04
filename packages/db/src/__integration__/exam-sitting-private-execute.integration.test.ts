@@ -85,6 +85,7 @@ describe('exam sitting function privileges', () => {
     'sitting_live_counts',
     'invigilated_attempt',
     'lock_open_sitting',
+    'settle_overdue_internal_attempts',
   ]
   const list = (names: string[]) => names.map((n) => `'${n}'`).join(',')
 
