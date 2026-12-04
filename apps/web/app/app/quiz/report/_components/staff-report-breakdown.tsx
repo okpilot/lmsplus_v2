@@ -1,0 +1,12 @@
+import { QuestionBreakdown } from './question-breakdown'
+
+type Props = Readonly<
+  { summary: { voided: boolean } } & React.ComponentProps<typeof QuestionBreakdown>
+>
+
+export function StaffReportBreakdown({ summary, ...breakdown }: Readonly<Props>) {
+  if (summary.voided && breakdown.totalCount === 0) {
+    return <p className="text-body text-muted-foreground">Voided. No graded answers to show.</p>
+  }
+  return <QuestionBreakdown {...breakdown} />
+}

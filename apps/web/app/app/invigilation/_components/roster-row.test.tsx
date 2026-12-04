@@ -246,3 +246,13 @@ describe('viewer threading (A25)', () => {
     expect(count('Edit')).toBe(1)
   })
 })
+
+describe('report link accessible name (#1924)', () => {
+  it('names the subject and the candidate', async () => {
+    fetchMock.mockResolvedValue(notesBody([note()]))
+    const user = userEvent.setup()
+    renderTable([row({ status: 'finished', endedAt: '2026-12-03T10:00:00Z' })])
+    await expand(user)
+    expect(screen.getByRole('link', { name: 'View report for MET, Run Candidate' })).toBeTruthy()
+  })
+})

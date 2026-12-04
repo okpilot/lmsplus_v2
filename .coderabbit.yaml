@@ -1036,6 +1036,13 @@ reviews:
           caller's own open session (`student_id` + `ended_at IS NULL`), and only questions in the
           frozen `config.question_ids` (`get_restored_feedback`: only own answered progress rows).
           Block if any is missing.
+          EXCEPTION: the invigilation report RPCs `get_invigilation_report_session`,
+          `list_invigilation_report_answers`, `list_invigilation_report_questions`,
+          `get_invigilation_report_answer_keys` (docs/security.md § Post-Session Exception:
+          Invigilation Report RPCs, #1924). Verify each calls `private.invigilation_report_guard`
+          (sitting_staff_guard, invigilated_attempt, the attempt's `ended_at IS NOT NULL AND
+          deleted_at IS NULL`), only `get_invigilation_report_answer_keys` returns keys, and a
+          voided attempt nulls the score fields only. Block if any is missing.
 
       - mode: "warning"
         name: "soft-delete-only"

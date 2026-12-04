@@ -58,3 +58,13 @@ export function validityCaption(row: Pick<RosterRow, 'status' | 'codeExpiresAt'>
 export function showsSentMarker(row: Pick<RosterRow, 'status' | 'codeEmailedAt'>): boolean {
   return row.codeEmailedAt !== null && showsCodeStatus(row.status)
 }
+
+/** Report URL for an ended finished or voided attempt; null otherwise (an overdue attempt without `endedAt` has no report yet). */
+export function reportHref(
+  row: Pick<RosterRow, 'status' | 'sessionId' | 'endedAt'>,
+  sittingId: string,
+): string | null {
+  if (row.sessionId === null || row.endedAt === null) return null
+  if (row.status !== 'finished' && row.status !== 'voided_attempt') return null
+  return `/app/invigilation/${sittingId}/report?session=${row.sessionId}`
+}

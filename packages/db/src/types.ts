@@ -2521,6 +2521,39 @@ export type Database = {
           topic_id: string
         }[]
       }
+      get_invigilation_report_answer_keys: {
+        Args: { p_session_id: string }
+        Returns: {
+          answer_key: string
+          blank_index: number
+          correct_option_id: string
+          question_id: string
+          question_type: string
+        }[]
+      }
+      get_invigilation_report_session: {
+        Args: { p_session_id: string }
+        Returns: {
+          correct_count: number
+          end_actor: string
+          end_reason: string
+          ended_at: string
+          mode: string
+          passed: boolean
+          score_percentage: number
+          session_id: string
+          sitting_id: string
+          started_at: string
+          student_id: string
+          student_name: string
+          subject_code: string
+          subject_id: string
+          subject_name: string
+          time_limit_seconds: number
+          total_questions: number
+          voided_at: string
+        }[]
+      }
       get_invigilation_sitting: {
         Args: { p_sitting_id: string }
         Returns: {
@@ -2818,6 +2851,32 @@ export type Database = {
           started_at: string
           status: string
           total_count: number
+        }[]
+      }
+      list_invigilation_report_answers: {
+        Args: { p_session_id: string }
+        Returns: {
+          answered_at: string
+          blank_index: number
+          id: string
+          is_correct: boolean
+          question_id: string
+          response_text: string
+          response_time_ms: number
+          selected_option_id: string
+        }[]
+      }
+      list_invigilation_report_questions: {
+        Args: { p_question_ids: string[]; p_session_id: string }
+        Returns: {
+          explanation_image_url: string
+          explanation_text: string
+          id: string
+          options: Json
+          question_image_url: string
+          question_number: string
+          question_text: string
+          question_type: string
         }[]
       }
       list_invigilation_roster: {

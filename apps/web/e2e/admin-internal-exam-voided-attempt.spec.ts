@@ -1,7 +1,7 @@
 /**
- * E2E — a voided internal-exam attempt shows "Voided", no score, no question breakdown (#1781).
+ * E2E — a voided internal-exam attempt shows "Voided" and no score; the admin report shows the no-answers line instead of a breakdown (#1781).
  * Lifecycle: student starts a legacy-code attempt -> admin voids the code mid-attempt ->
- * student My Reports row, student report, admin Attempts row and admin report all show Voided.
+ * student My Reports row, student report, admin Attempts row and admin report all show Voided; the student report has no breakdown.
  * Seed: apps/web/scripts/seed-e2e.ts. Auth: admin storage; the student gets its own context.
  */
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test'
@@ -63,6 +63,14 @@ async function adminVoidCode(adminPage: Page, code: string): Promise<void> {
   await expect(adminPage.getByText(/Code voided/)).toBeVisible({ timeout: 10_000 })
 }
 
+async function expectVoidedAdminReport(page: Page): Promise<void> {
+  const main = page.getByRole('main')
+  await expect(main.getByText('Voided', { exact: true })).toBeVisible()
+  await expect(main.getByText(/\d+%/)).toHaveCount(0)
+  await expect(main.getByText('Voided. No graded answers to show.')).toBeVisible()
+  await expect(main.getByText('Question Breakdown')).toHaveCount(0)
+}
+
 async function expectVoidedReport(page: Page): Promise<void> {
   const main = page.getByRole('main')
   await expect(main.getByText('Voided', { exact: true })).toBeVisible()
@@ -110,7 +118,7 @@ test.describe('internal exam — voided attempt', () => {
     if (errors.length > 0) throw new Error(`afterEach: ${errors.join('; ')}`)
   })
 
-  test('a voided attempt reads Voided for the student and the admin, with no score or breakdown', async ({
+  test('a voided attempt reads Voided for the student and the admin, with no score; the admin report shows the no-answers line', async ({
     page: adminPage,
     context: adminCtx,
   }) => {
@@ -155,7 +163,7 @@ test.describe('internal exam — voided attempt', () => {
       await expect(adminRow.getByText('Voided', { exact: true })).toBeVisible()
       await adminRow.click()
       await expect(adminPage).toHaveURL(ADMIN_REPORT_URL)
-      await expectVoidedReport(adminPage)
+      await expectVoidedAdminReport(adminPage)
 
       // Admin dashboard: Recent Activity row says Voided with no score, survives a reload.
       const sessionHref = `/app/admin/dashboard/sessions/${sessionId}`
