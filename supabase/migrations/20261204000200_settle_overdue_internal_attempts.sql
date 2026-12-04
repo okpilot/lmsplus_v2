@@ -2,7 +2,6 @@
 CREATE OR REPLACE FUNCTION private.settle_overdue_internal_attempts(p_org uuid, p_sitting_id uuid, p_limit int DEFAULT 25)
 RETURNS int
 LANGUAGE plpgsql
-SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
@@ -18,6 +17,8 @@ DECLARE
   v_p3 numeric;
   v_role text;
 BEGIN
+  -- sitting before session: same order as end_internal_attempt and prune_passed_entries
+  PERFORM 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = p_org FOR UPDATE;
   FOR r IN
     SELECT qs.id, qs.student_id, qs.organization_id, qs.mode, qs.config, qs.total_questions
       FROM public.quiz_sessions qs
@@ -31,31 +32,37 @@ BEGIN
      ORDER BY qs.id LIMIT p_limit FOR UPDATE OF qs SKIP LOCKED
   LOOP
     BEGIN
-      PERFORM _grade_session_progress(r.id, r.student_id, r.organization_id, r.mode);
-      SELECT s.answered_n, s.correct_n, s.score_pct, s.passed_flag, s.p1, s.p2, s.p3
-      INTO v_answered, v_correct_count, v_score, v_passed, v_p1, v_p2, v_p3
-      FROM _score_graded_session(r.id, r.mode, r.config, r.total_questions) s;
-      v_reason := CASE WHEN v_answered > 0 THEN 'overdue_with_answers' ELSE 'overdue_zero_answers' END;
-    EXCEPTION WHEN raise_exception OR data_exception THEN
-      RAISE WARNING '[settle_overdue_internal_attempts] session % not graded: %', r.id, SQLERRM;
-      v_answered := 0; v_correct_count := 0; v_score := 0; v_passed := false;
-      v_reason := 'overdue_config_unusable';
+      v_answered := NULL; v_correct_count := NULL; v_score := NULL; v_passed := NULL; v_reason := NULL;
+      v_p1 := NULL; v_p2 := NULL; v_p3 := NULL; v_role := NULL;
+      BEGIN
+        PERFORM _grade_session_progress(r.id, r.student_id, r.organization_id, r.mode);
+        SELECT s.answered_n, s.correct_n, s.score_pct, s.passed_flag, s.p1, s.p2, s.p3
+        INTO v_answered, v_correct_count, v_score, v_passed, v_p1, v_p2, v_p3
+        FROM _score_graded_session(r.id, r.mode, r.config, r.total_questions) s;
+        v_reason := CASE WHEN v_answered > 0 THEN 'overdue_with_answers' ELSE 'overdue_zero_answers' END;
+      EXCEPTION WHEN raise_exception OR data_exception THEN
+        RAISE WARNING '[settle_overdue_internal_attempts] session % not graded: %', r.id, SQLERRM;
+        v_answered := 0; v_correct_count := 0; v_score := 0; v_passed := false;
+        v_reason := 'overdue_config_unusable';
+      END;
+
+      UPDATE public.quiz_sessions
+         SET ended_at = now(), correct_count = v_correct_count, score_percentage = v_score, passed = v_passed
+       WHERE id = r.id;
+
+      -- security.md §15 exception (f)
+      SELECT u.role INTO v_role FROM public.users u WHERE u.id = r.student_id;
+
+      INSERT INTO public.audit_events
+        (organization_id, actor_id, actor_role, event_type, resource_type, resource_id, metadata)
+      VALUES (r.organization_id, r.student_id, v_role, 'internal_exam.expired', 'quiz_session', r.id,
+        jsonb_build_object('total_questions', r.total_questions, 'answered_count', v_answered,
+                           'correct_count', v_correct_count, 'score', v_score, 'passed', v_passed,
+                           'reason', v_reason, 'automatic', true));
+      v_n := v_n + 1;
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'settle_overdue_internal_attempts: session % skipped: %', r.id, SQLERRM;
     END;
-
-    UPDATE public.quiz_sessions
-       SET ended_at = now(), correct_count = v_correct_count, score_percentage = v_score, passed = v_passed
-     WHERE id = r.id;
-
-    -- security.md §15 exception (f)
-    SELECT u.role INTO v_role FROM public.users u WHERE u.id = r.student_id;
-
-    INSERT INTO public.audit_events
-      (organization_id, actor_id, actor_role, event_type, resource_type, resource_id, metadata)
-    VALUES (r.organization_id, r.student_id, v_role, 'internal_exam.expired', 'quiz_session', r.id,
-      jsonb_build_object('total_questions', r.total_questions, 'answered_count', v_answered,
-                         'correct_count', v_correct_count, 'score', v_score, 'passed', v_passed,
-                         'reason', v_reason, 'automatic', true));
-    v_n := v_n + 1;
   END LOOP;
   RETURN v_n;
 END;
