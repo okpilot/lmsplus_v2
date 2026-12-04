@@ -6,11 +6,11 @@
  * history holds none of the owner's session ids. CONTROL: the owner's finished unvoided session
  * in the same call returns end_reason null.
  *
- * PK: list_exam_sitting_roster (admin) carries end_reason without text; list_invigilation_roster
- * (staff) carries the text. Expected: invigilating instructor and owner student → `not_admin`;
+ * PK: list_exam_sitting_roster (same-org admin) and list_invigilation_roster (staff) carry end_reason
+ * and its text. Expected: invigilating instructor and owner student → `not_admin`;
  * cross-org admin → `sitting_not_found`; owner student on the invigilation roster → `not_staff`;
  * list_exam_sittings entries_finished excludes and entries_ended counts the voided attempt. CONTROL: same-org admin roster
- * shows voided_attempt + misconduct; invigilator roster shows the text; an unvoided finished entry
+ * shows voided_attempt + misconduct + the text; invigilator roster shows the text; an unvoided finished entry
  * counts in entries_finished.
  *
  * Hermetic: sittings carry EXAM_SITTING_E2E_PREFIX; end text carries MARKER. afterEach soft-deletes
@@ -256,7 +256,7 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
     })
   })
 
-  test('PK: admin roster end_reason without text; staff-only text; finished count excludes void', async () => {
+  test('PK: end reason text reaches same-org admin and invigilator only; finished count excludes void', async () => {
     const sid = await sitting()
     expect((await call(egmontAdmin, 'start_exam_sitting', { p_sitting_id: sid })).err).toBeNull()
     const ended = await attempt(sid, stuA, false)
@@ -281,7 +281,7 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
     expect(cross.err).toBe('sitting_not_found')
     expect(cross.data).toBeNull()
 
-    // CONTROL: same-org admin reads the end reason, never the text.
+    // CONTROL: same-org admin reads the end reason and its text.
     const own = await call(egmontAdmin, 'list_exam_sitting_roster', rosterArgs)
     expect(own.err).toBeNull()
     const entries = (own.data as { entries: Record<string, unknown>[] }[]).flatMap((r) => r.entries)
@@ -290,13 +290,13 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
       status: 'voided_attempt',
       end_reason: 'misconduct',
       attempt_number: 1,
+      end_reason_text: `${MARKER} notes`,
     })
-    expect(endedEntry).not.toHaveProperty('end_reason_text')
     expect(entries.find((e) => e.entry_id === done.entryId)).toMatchObject({
       status: 'finished',
       end_reason: null,
+      end_reason_text: null,
     })
-    expect(JSON.stringify(own.data)).not.toContain(MARKER)
 
     const invArgs = { p_sitting_id: sid, p_limit: 50, p_offset: 0 }
     const stuInv = await call(stuAClient, 'list_invigilation_roster', invArgs)
