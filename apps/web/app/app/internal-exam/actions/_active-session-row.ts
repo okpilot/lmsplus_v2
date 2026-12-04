@@ -91,7 +91,10 @@ async function rereadAfterNotOverdue(supabase: SupabaseClient, row: ActiveRow): 
     .eq('mode', 'internal_exam')
     .is('deleted_at', null)
     .maybeSingle()
-  if (error) return orphaned
+  if (error) {
+    console.error('[getActiveInternalExamSession] Re-read failed:', row.id, error.message)
+    return orphaned
+  }
   if (!data || data.ended_at) return { kind: 'expired' }
   const fresh = data as unknown as ActiveRow
   const valid = validateRow(fresh)

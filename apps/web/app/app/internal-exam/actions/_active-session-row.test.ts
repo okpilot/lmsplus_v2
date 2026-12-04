@@ -205,6 +205,11 @@ describe('classifyActiveRow', () => {
       })
       expect(rpc).toHaveBeenCalledTimes(1)
       expect(from).toHaveBeenCalledTimes(1)
+      expect(console.error).toHaveBeenCalledWith(
+        '[getActiveInternalExamSession] Re-read failed:',
+        'sess-1',
+        'boom',
+      )
     })
 
     it('classifyRows lists the extended session and leaves orphanedSessionIds empty', async () => {

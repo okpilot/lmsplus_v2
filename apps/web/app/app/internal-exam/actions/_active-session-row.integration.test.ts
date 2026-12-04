@@ -53,6 +53,18 @@ async function staleRow(id: string): Promise<ActiveRow> {
     .eq('id', id)
     .single()
   if (error) throw new Error(`read row: ${error.message}`)
+  const r = data as Record<string, unknown> | null
+  if (
+    !r ||
+    typeof r.id !== 'string' ||
+    typeof r.started_at !== 'string' ||
+    typeof r.time_limit_seconds !== 'number' ||
+    typeof r.extra_seconds !== 'number' ||
+    !r.config ||
+    typeof r.config !== 'object'
+  ) {
+    throw new Error('read row: unexpected shape')
+  }
   return { ...(data as unknown as ActiveRow), extra_seconds: 0 }
 }
 

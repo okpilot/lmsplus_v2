@@ -606,9 +606,9 @@ describe('RPC: extend_internal_attempt', () => {
         .update({ metadata: {} })
         .eq('resource_id', w.session)
         .select('id')
-      expect(u.error?.code === '42501' || (u.data ?? []).length === 0).toBe(true)
+      expect(u.error?.code).toBe('42501')
       const d = await c.from('audit_events').delete().eq('resource_id', w.session).select('id')
-      expect(d.error?.code === '42501' || (d.data ?? []).length === 0).toBe(true)
+      expect(d.error?.code).toBe('42501')
     }
     expect(await audits(w.session)).toHaveLength(2)
     for (const c of [w.client, clients.i2 as Client]) {
