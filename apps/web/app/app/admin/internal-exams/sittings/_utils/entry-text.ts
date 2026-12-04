@@ -26,7 +26,7 @@ const VOID_REASON_LABEL: Record<(typeof RESERVED_VOID_REASONS)[number], string> 
   attempt_ended_technical: 'ended for a technical or medical reason',
 }
 
-const SHOWS_CODE: ReadonlySet<EntryStatus> = new Set(['waiting', 'ready', 'running', 'finished'])
+const SHOWS_CODE: ReadonlySet<EntryStatus> = new Set(['waiting', 'ready', 'running'])
 
 export type EntryStatusText = { label: string; tone: 'neutral' | 'success' | 'danger' }
 
