@@ -98,7 +98,7 @@ describe('_active-session-row settle re-read (integration)', () => {
     expect(result.sessions.map((s) => s.sessionId)).toEqual([id])
   })
 
-  it('expires and ends a session that is still overdue after the re-read', async () => {
+  it('expires and ends a truly overdue session without a re-read', async () => {
     const id = await seedOverdue(0)
     await signInAs(email, password)
     const supabase = await createServerSupabaseClient()

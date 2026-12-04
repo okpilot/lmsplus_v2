@@ -81,7 +81,7 @@ function validateRow(row: ActiveRow): Valid | string {
 const NOT_OVERDUE_MESSAGE = 'session is not overdue'
 
 // A refusal "session is not overdue" means the row was read before an extension committed: re-read once
-// and reclassify. No second RPC; a still-overdue or unreadable row falls to orphaned.
+// and reclassify. No second RPC; an unreadable or invalid row falls to orphaned.
 async function rereadAfterNotOverdue(supabase: SupabaseClient, row: ActiveRow): Promise<RowClass> {
   const orphaned: RowClass = { kind: 'orphaned', reason: AUTO_COMPLETE_FAILED }
   const { data, error } = await supabase
@@ -96,7 +96,6 @@ async function rereadAfterNotOverdue(supabase: SupabaseClient, row: ActiveRow): 
   const fresh = data as unknown as ActiveRow
   const valid = validateRow(fresh)
   if (typeof valid === 'string') return orphaned
-  if (isExamOverdue(fresh.started_at, valid.timeLimitSeconds, fresh.extra_seconds)) return orphaned
   return { kind: 'session', session: toActiveSession(fresh, valid) }
 }
 

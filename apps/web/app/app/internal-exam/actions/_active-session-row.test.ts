@@ -180,23 +180,18 @@ describe('classifyActiveRow', () => {
       expect(await classifyActiveRow(supabase, row(OVERDUE))).toEqual({ kind: 'expired' })
     })
 
-    it('orphans when the re-read row is still overdue; RPC called once, no second re-read', async () => {
+    it('returns the session when the RPC says not overdue even if the app clock reads overdue (DB clock wins); RPC once, one re-read', async () => {
       const { supabase, rpc, from } = client(NOT_OVERDUE, {
         data: row(OVERDUE),
         error: null,
       })
-      expect(await classifyActiveRow(supabase, row(OVERDUE))).toEqual({
-        kind: 'orphaned',
-        reason: AUTO_COMPLETE_FAILED,
+      expect(await classifyActiveRow(supabase, row(OVERDUE))).toMatchObject({
+        kind: 'session',
+        session: { sessionId: 'sess-1' },
       })
       expect(rpc).toHaveBeenCalledTimes(1)
       expect(from).toHaveBeenCalledTimes(1)
-      expect(console.error).toHaveBeenCalledTimes(1)
-      expect(console.error).toHaveBeenCalledWith(
-        '[getActiveInternalExamSession] Auto-complete failed:',
-        'sess-1',
-        'session is not overdue',
-      )
+      expect(console.error).not.toHaveBeenCalled()
     })
 
     it('orphans when the re-read errors', async () => {

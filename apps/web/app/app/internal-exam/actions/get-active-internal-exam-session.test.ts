@@ -400,7 +400,7 @@ describe('getActiveInternalExamSession — expired sessions (Layer 1)', () => {
     expect(sessionReads).toBe(2)
   })
 
-  it('orphans (logging the final failure) when the re-read row is still overdue', async () => {
+  it('keeps the session when the RPC says not overdue even if the app clock reads overdue', async () => {
     const stale = overdueRow('race-2')
     let sessionReads = 0
     mockFrom.mockImplementation((table: string) => {
@@ -414,14 +414,13 @@ describe('getActiveInternalExamSession — expired sessions (Layer 1)', () => {
       const result = await getActiveInternalExamSession()
 
       expect(result.success).toBe(true)
-      if (result.success) expect(result.orphanedSessionIds).toEqual(['race-2'])
+      if (result.success) {
+        expect(result.sessions.map((s) => s.sessionId)).toEqual(['race-2'])
+        expect(result.orphanedSessionIds).toEqual([])
+      }
       expect(mockRpc).toHaveBeenCalledTimes(1)
       expect(sessionReads).toBe(2)
-      expect(consoleSpy).toHaveBeenCalledWith(
-        '[getActiveInternalExamSession] Auto-complete failed:',
-        'race-2',
-        'session is not overdue',
-      )
+      expect(consoleSpy).not.toHaveBeenCalled()
     } finally {
       consoleSpy.mockRestore()
     }
