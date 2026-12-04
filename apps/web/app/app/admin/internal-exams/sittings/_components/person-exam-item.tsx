@@ -72,7 +72,11 @@ function ExamFacts({
       </div>
       <div className="lg:w-col-xl lg:shrink-0">
         <StatusText label={status.label} tone={status.tone} caption={caption || undefined} />
-        {endDetail !== null && <p className="whitespace-pre-wrap break-words">{endDetail}</p>}
+        {endDetail !== null && (
+          <p className="text-caption text-muted-foreground whitespace-pre-wrap break-words">
+            {endDetail}
+          </p>
+        )}
       </div>
     </div>
   )
