@@ -456,7 +456,7 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
     expect(responses).toBeGreaterThan(0)
   }, 90_000)
 
-  it('AC5: leaves voided attempts unchanged: score/passed NULL, no new audit row', async () => {
+  it('AC5: leaves a terminal (ended and voided) attempt unchanged: score/passed NULL, no new audit row', async () => {
     const sid = await sitting()
     const a = await attempt({ sittingId: sid, voided: true })
     must(await invigilation(sid), 'read')
@@ -500,22 +500,28 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
     const sid = await sitting()
     const a = await attempt({ sittingId: sid, answers: 1, client: false })
     const hold = psqlBackground(
-      `BEGIN; SELECT 1 FROM public.quiz_sessions WHERE id = '${a.session}' FOR UPDATE; SELECT pg_sleep(6); COMMIT;`,
+      `BEGIN; SELECT 1 FROM public.quiz_sessions WHERE id = '${a.session}' FOR UPDATE; SELECT pg_sleep(60); COMMIT;`,
     )
-    const probe = `SELECT count(*) FROM pg_stat_activity WHERE state = 'active' AND query LIKE '%pg_sleep(6)%' AND pid <> pg_backend_pid()`
-    const pollStart = Date.now()
-    while (Number(psql(probe).out) < 1) {
-      if (Date.now() - pollStart > 5000) throw new Error('lock holder never reached pg_sleep')
-      await sleep(100)
+    const probe = `SELECT count(*) FROM pg_stat_activity WHERE state = 'active' AND query LIKE '%pg_sleep(60)%' AND pid <> pg_backend_pid()`
+    try {
+      const pollStart = Date.now()
+      while (Number(psql(probe).out) < 1) {
+        if (Date.now() - pollStart > 5000) throw new Error('lock holder never reached pg_sleep')
+        await sleep(100)
+      }
+      const t0 = Date.now()
+      const skipped = settleDirect(orgA, sid)
+      const elapsed = Date.now() - t0
+      expect(skipped.err).toBe('')
+      expect(skipped.out).toBe('0')
+      expect(elapsed).toBeLessThan(4000)
+      expect((await row(a.session)).ended_at).toBeNull()
+    } finally {
+      psql(
+        `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query LIKE '%pg_sleep(60)%' AND pid <> pg_backend_pid()`,
+      )
+      await hold.done
     }
-    const t0 = Date.now()
-    const skipped = settleDirect(orgA, sid)
-    const elapsed = Date.now() - t0
-    expect(skipped.err).toBe('')
-    expect(skipped.out).toBe('0')
-    expect(elapsed).toBeLessThan(4000)
-    expect((await row(a.session)).ended_at).toBeNull()
-    await hold.done
     expect(settleDirect(orgA, sid).out).toBe('1')
     expect((await row(a.session)).ended_at).not.toBeNull()
   }, 90_000)
@@ -574,14 +580,17 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
   it('AC12: a deactivated student attempt settles with a non-null actor_role', async () => {
     const sid = await sitting()
     const a = await attempt({ sittingId: sid, answers: 1, client: false })
-    must(
+    const deactivated = must<{ id: string; deleted_at: string | null }[]>(
       await admin
         .from('users')
         .update({ deleted_at: new Date().toISOString() })
         .eq('id', a.studentId)
-        .select('id'),
+        .select('id, deleted_at'),
       'deactivate',
     )
+    expect(deactivated).toHaveLength(1)
+    expect(deactivated[0]?.id).toBe(a.studentId)
+    expect(deactivated[0]?.deleted_at).not.toBeNull()
     must(await invigilation(sid), 'read')
     expect((await row(a.session)).ended_at).not.toBeNull()
     const ev = await events(a.session)

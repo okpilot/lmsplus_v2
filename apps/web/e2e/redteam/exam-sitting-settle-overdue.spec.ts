@@ -141,10 +141,14 @@ test.describe('Red Team: staff-read settle of overdue internal-exam attempts (QB
     return sessionId
   }
 
-  async function invigilatorRead(sid: string) {
+  async function invigilatorRead(sid: string, expected: { running: number; finished: number }) {
     const { data, error } = await ins.rpc('get_invigilation_sitting', { p_sitting_id: sid })
     expect(error).toBeNull()
-    expect(Array.isArray(data) ? data.length : 0).toBe(1)
+    const rows = (data ?? []) as { sitting_id: string; running: unknown; finished: unknown }[]
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.sitting_id).toBe(sid)
+    expect(Number(rows[0]?.running)).toBe(expected.running)
+    expect(Number(rows[0]?.finished)).toBe(expected.finished)
   }
 
   function expectSettled(audits: { actor_id: string; metadata: unknown }[], studentId: string) {
@@ -155,6 +159,9 @@ test.describe('Red Team: staff-read settle of overdue internal-exam attempts (QB
       reason: 'overdue_zero_answers',
       answered_count: 0,
       passed: false,
+      score: 0,
+      correct_count: 0,
+      total_questions: 0,
     })
   }
 
@@ -229,11 +236,12 @@ test.describe('Red Team: staff-read settle of overdue internal-exam attempts (QB
     expect(del.error).toBeNull()
     expect(del.data).toHaveLength(1)
 
-    await invigilatorRead(sit.sid)
+    await invigilatorRead(sit.sid, { running: 0, finished: 1 })
 
     const after = await sessionOf(admin, victim)
     expect(after.ended_at).not.toBeNull()
     expect(after.voided_at).toBeNull()
+    expect(after.score_percentage).not.toBeNull()
     expect(Number(after.score_percentage)).toBe(0)
     expect(after.passed).toBe(false)
     expectSettled(await expiredAudits(admin, victim), ids.a)
@@ -249,13 +257,15 @@ test.describe('Red Team: staff-read settle of overdue internal-exam attempts (QB
     const before = await sessionOf(admin, inGrace)
     expect(before).toMatchObject({ ended_at: null, voided_at: null, deleted_at: null })
 
-    await invigilatorRead(sit.sid)
+    await invigilatorRead(sit.sid, { running: 1, finished: 1 })
 
     expect(await sessionOf(admin, inGrace)).toEqual(before)
     expect(await expiredAudits(admin, inGrace)).toEqual([])
 
     // CONTROL: the past-grace sibling in the same sitting is settled by the same read.
-    expect((await sessionOf(admin, pastGrace)).ended_at).not.toBeNull()
+    const settled = await sessionOf(admin, pastGrace)
+    expect(settled.ended_at).not.toBeNull()
+    expect(settled.score_percentage).not.toBeNull()
     expectSettled(await expiredAudits(admin, pastGrace), ids.d)
   })
 })
