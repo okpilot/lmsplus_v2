@@ -688,7 +688,7 @@ describe('RPC: list_exam_sitting_roster', () => {
     expect(person(rs, w.s4).has_attempt).toBe(false)
   })
 
-  it('AC-44: entry jsonb has exactly the 19 keys; code only for unvoided codes that are consumed or unexpired', async () => {
+  it('AC-44: entry jsonb has exactly the 20 keys; code only for unvoided codes that are consumed or unexpired', async () => {
     const open = await w.sitting({ day: 0, state: 'open' })
     const live = await w.code(await w.enter(open, w.s1, w.subA), { emailed: true })
     await w.code(await w.enter(open, w.s2, w.subA), { expired: true })
