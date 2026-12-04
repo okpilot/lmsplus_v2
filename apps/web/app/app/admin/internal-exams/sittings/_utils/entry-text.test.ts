@@ -182,10 +182,10 @@ describe('entryFacts voided_attempt', () => {
 })
 
 describe('showsCodeStatus', () => {
-  it.each(['waiting', 'ready', 'running', 'finished'] as const)('is true for %s', (status) => {
+  it.each(['waiting', 'ready', 'running'] as const)('is true for %s', (status) => {
     expect(showsCodeStatus(status)).toBe(true)
   })
-  it.each(['voided', 'expired'] as const)('is false for %s', (status) => {
+  it.each(['finished', 'voided', 'expired'] as const)('is false for %s', (status) => {
     expect(showsCodeStatus(status)).toBe(false)
   })
 })

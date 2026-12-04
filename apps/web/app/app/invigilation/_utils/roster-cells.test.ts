@@ -54,15 +54,15 @@ describe('codeValidity', () => {
 
 describe('showsSentMarker', () => {
   const at = '2026-11-30T08:00:00Z'
-  it.each(['waiting', 'ready', 'running', 'finished'] as const)(
-    'is true for an emailed %s row',
+  it.each(['waiting', 'ready', 'running'] as const)('is true for an emailed %s row', (status) => {
+    expect(showsSentMarker({ status, codeEmailedAt: at })).toBe(true)
+  })
+  it.each(['finished', 'voided', 'expired'] as const)(
+    'is false for an emailed %s row',
     (status) => {
-      expect(showsSentMarker({ status, codeEmailedAt: at })).toBe(true)
+      expect(showsSentMarker({ status, codeEmailedAt: at })).toBe(false)
     },
   )
-  it.each(['voided', 'expired'] as const)('is false for an emailed %s row', (status) => {
-    expect(showsSentMarker({ status, codeEmailedAt: at })).toBe(false)
-  })
   it('is false when the code was never emailed', () => {
     expect(showsSentMarker({ status: 'ready', codeEmailedAt: null })).toBe(false)
   })

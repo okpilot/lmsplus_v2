@@ -54,7 +54,7 @@ export function validityCaption(row: Pick<RosterRow, 'status' | 'codeExpiresAt'>
   return row.status === 'voided' ? '' : codeValidity(row)
 }
 
-/** True when the code was emailed and its status shows a code (waiting, ready, running, finished). */
+/** True when the code was emailed and its status shows a code (waiting, ready, running). */
 export function showsSentMarker(row: Pick<RosterRow, 'status' | 'codeEmailedAt'>): boolean {
   return row.codeEmailedAt !== null && showsCodeStatus(row.status)
 }

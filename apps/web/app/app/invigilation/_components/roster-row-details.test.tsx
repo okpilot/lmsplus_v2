@@ -110,20 +110,20 @@ describe('roster row details (#1916)', () => {
     expect(screen.getByText(/^Voided/)).toBeInTheDocument()
   })
 
-  it.each(['voided', 'expired'] as const)('shows no sent marker for a %s row', async (status) => {
-    renderAs('admin', row({ status }))
-    await expand()
-    expect(screen.queryByText(/^Sent /)).not.toBeInTheDocument()
-  })
-
-  it.each(['running', 'finished'] as const)(
-    'shows the sent marker for a %s row',
+  it.each(['finished', 'voided', 'expired'] as const)(
+    'shows no sent marker for a %s row',
     async (status) => {
       renderAs('admin', row({ status }))
       await expand()
-      expect(screen.getByText(/^Sent /)).toBeInTheDocument()
+      expect(screen.queryByText(/^Sent /)).not.toBeInTheDocument()
     },
   )
+
+  it.each(['running'] as const)('shows the sent marker for a %s row', async (status) => {
+    renderAs('admin', row({ status }))
+    await expand()
+    expect(screen.getByText(/^Sent /)).toBeInTheDocument()
+  })
 
   it('shows an instructor no sent marker for a voided row', async () => {
     renderAs('instructor', row({ email: null, code: null, status: 'voided' }))
