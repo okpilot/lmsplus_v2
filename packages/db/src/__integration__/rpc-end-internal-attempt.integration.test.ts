@@ -721,7 +721,7 @@ describe('RPC: end_internal_attempt', () => {
     expect(ro.out).toBe('f')
   })
 
-  it('AC20: the invigilation roster has 26 columns ending note_count, end_reason, end_reason_text, end_actor, ended_at, email, code, code_expires_at, code_emailed_at; set only for ended-by-invigilator rows', async () => {
+  it('AC20: the invigilation roster has 27 columns ending note_count, end_reason, end_reason_text, end_actor, ended_at, email, code, code_expires_at, code_emailed_at, extra_seconds; set only for ended-by-invigilator rows', async () => {
     const i1 = clients.i1 as Client
     const w = await world()
     const running = await world()
@@ -729,8 +729,8 @@ describe('RPC: end_internal_attempt', () => {
     const rows = await roster(i1, w.sitting)
     const mine = rows.find((r) => r.session_id === w.session) as Row
     const keys = Object.keys(mine)
-    expect(keys).toHaveLength(26)
-    expect(keys.slice(-9)).toEqual([
+    expect(keys).toHaveLength(27)
+    expect(keys.slice(-10)).toEqual([
       'note_count',
       'end_reason',
       'end_reason_text',
@@ -740,6 +740,7 @@ describe('RPC: end_internal_attempt', () => {
       'code',
       'code_expires_at',
       'code_emailed_at',
+      'extra_seconds',
     ])
     expect(mine.end_reason).toBe('misconduct')
     expect(mine.end_reason_text).toBe('Phone')

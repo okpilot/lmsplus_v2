@@ -103,6 +103,7 @@ const ROSTER_KEYS = [
   'code',
   'code_expires_at',
   'code_emailed_at',
+  'extra_seconds',
 ]
 
 type UidKey = 'a1' | 'i1' | 'i2' | 'deadi' | 'deada' | 's1' | 's2' | 's3' | 's4' | 'b1' | 'bi1'
@@ -555,6 +556,7 @@ describe('RPC: invigilation staff reads', () => {
     const data = mustRows(await roster('i1', s), 'roster')
     expect(data).toHaveLength(1)
     expect(Object.keys(data[0] as Row).sort()).toEqual([...ROSTER_KEYS].sort())
+    expect(Object.keys(data[0] as Row).at(-1)).toBe('extra_seconds')
     expect(Number(data[0]?.answered_count)).toBe(2)
     expect(data[0]?.session_id).toBe(sess)
     const json = JSON.stringify(data)

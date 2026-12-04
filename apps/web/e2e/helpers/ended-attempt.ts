@@ -1,7 +1,7 @@
 import { signInAsAdmin } from './admin-supabase'
 import { signInAsInstructorClient } from './instructor-supabase'
 
-/** Ends an internal-exam attempt through the staff RPC (no End UI yet); `end_actor` follows the caller's role. */
+/** Ends an internal-exam attempt through the staff RPC (setup shortcut); `end_actor` follows the caller's role. */
 export async function endAttemptAs(
   role: 'admin' | 'invigilator',
   sessionId: string,
