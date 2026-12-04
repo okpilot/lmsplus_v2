@@ -645,7 +645,7 @@ export async function checkAnswer(raw: unknown) {
 Client-initiated reads (after render, on interaction or focus, polling) are GET Route Handlers (`route.ts`). Not covered: `apps/web/app/auth/**` handlers, webhooks, and `apps/web/app/api/version/route.ts` (public, returns no user data). Every one:
 
 1. GET only, no side effects.
-   Exception: `/api/internal-exam/entry-status` calls `list_my_active_internal_exam_codes`, whose body runs `private.close_expired_sittings(v_org)` (each call closes at most 3 day-ended sittings, `FOR UPDATE SKIP LOCKED`; the only write the handler permits).
+   Exception: `/api/internal-exam/entry-status` calls `list_my_active_internal_exam_codes`, whose body runs `private.close_expired_sittings(v_org)` (each call closes at most 3 day-ended sittings, `FOR UPDATE SKIP LOCKED`; each close of an open sitting also settles up to 25 overdue attempts via `private.settle_overdue_internal_attempts`; the only write the handler permits).
 2. Lives outside the `proxy.ts` matcher (e.g. `apps/web/app/api/**`). Calls `verifySessionUser()` first; returns 401 JSON when unauthenticated. Then enforces, itself, the two gates `proxy.ts` applies to `/app/*` by redirect, returning 403 JSON instead: the `__recovery_pending` cookie is `1`, or the `__consent_u` cookie (`CONSENT_COOKIE`) does not equal `buildConsentCookieValue(userId)` (`apps/web/lib/consent/check-consent.ts`). The client reloads the page on a 403, after two consecutive 401s, or when the list gains a sitting code. Never delegated to `proxy.ts`.
 3. Parses query and path params with Zod `safeParse`; returns 400 on failure.
 4. Applies the same answer-stripping as the equivalent RPC (§4).
