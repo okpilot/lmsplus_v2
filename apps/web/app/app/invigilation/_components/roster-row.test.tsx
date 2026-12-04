@@ -11,6 +11,7 @@ vi.mock('../actions/add-attempt-note', () => ({ addAttemptNote: m.add }))
 vi.mock('../actions/edit-attempt-note', () => ({ editAttemptNote: m.edit }))
 vi.mock('../actions/delete-attempt-note', () => ({ deleteAttemptNote: m.del }))
 
+import { rosterRow } from '../_test/roster-row-fixture'
 import type { RosterRow } from '../queries'
 import { RosterTable } from './roster-table'
 
@@ -18,7 +19,7 @@ const SITTING = 'sit-1'
 const URL_BASE = '/api/invigilation/attempt-notes?sessionId='
 
 function row(over: Partial<RosterRow> = {}): RosterRow {
-  return {
+  return rosterRow({
     entryId: 'e-1',
     name: 'Run Candidate',
     subjectShort: 'MET',
@@ -35,9 +36,8 @@ function row(over: Partial<RosterRow> = {}): RosterRow {
     noteCount: 1,
     endReason: null,
     endActor: null,
-    endReasonText: null,
     ...over,
-  }
+  })
 }
 
 type Admit = Parameters<typeof RosterTable>[0]['admit']

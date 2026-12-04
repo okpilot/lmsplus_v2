@@ -1,6 +1,11 @@
 import { END_REASON_KIND_LABEL } from '@/lib/utils/ended-label'
 import { formatUtc } from '@/lib/utils/format-utc'
-import { entryStatusText } from '../../admin/internal-exams/sittings/_utils/entry-text'
+import {
+  codeValidityText,
+  entryStatusText,
+  showsCode,
+  showsCodeStatus,
+} from '../../admin/internal-exams/sittings/_utils/entry-text'
 import type { RosterRow } from '../queries'
 
 export function answeredText(r: Pick<RosterRow, 'answeredCount' | 'totalQuestions'>): string {
@@ -33,4 +38,23 @@ export function endReasonDetail(
   if (row.endReason === null) return null
   const kind = END_REASON_KIND_LABEL[row.endReason]
   return row.endReasonText ? `End reason: ${kind} — ${row.endReasonText}` : `End reason: ${kind}`
+}
+
+/** The access code to show; null when the RPC withholds it (non-admin, voided, expired unconsumed) or the status hides it. */
+export function visibleCode(row: Pick<RosterRow, 'status' | 'code'>): string | null {
+  return showsCode(row) ? row.code : null
+}
+
+export function codeValidity(row: Pick<RosterRow, 'status' | 'codeExpiresAt'>): string {
+  return codeValidityText({ ...row, voidReason: null }, false)
+}
+
+/** Validity caption for the detail row; a voided row's status cell already says so. */
+export function validityCaption(row: Pick<RosterRow, 'status' | 'codeExpiresAt'>): string {
+  return row.status === 'voided' ? '' : codeValidity(row)
+}
+
+/** True when the code was emailed and its status shows a code (waiting, ready, running). */
+export function showsSentMarker(row: Pick<RosterRow, 'status' | 'codeEmailedAt'>): boolean {
+  return row.codeEmailedAt !== null && showsCodeStatus(row.status)
 }

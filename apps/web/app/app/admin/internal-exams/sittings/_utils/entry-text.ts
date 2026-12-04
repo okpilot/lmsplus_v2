@@ -45,9 +45,14 @@ export function entryStatusText(
   return { label: ENTRY_STATUS_LABEL[e.status], tone: 'neutral' }
 }
 
+/** Statuses whose row may show a code. */
+export function showsCodeStatus(status: EntryStatus): boolean {
+  return SHOWS_CODE.has(status)
+}
+
 /** The code is shown only for these statuses, and only when the roster returned one. */
 export function showsCode(e: Pick<RosterEntry, 'status' | 'code'>): boolean {
-  return e.code !== null && SHOWS_CODE.has(e.status)
+  return e.code !== null && showsCodeStatus(e.status)
 }
 
 function attemptText(e: RosterEntry): string {
@@ -64,7 +69,11 @@ function attemptText(e: RosterEntry): string {
   return ''
 }
 
-function codeText(e: RosterEntry, sharedExpiry: boolean): string {
+/** Caption text for a code's state: void reason, expiry, or validity. Empty when nothing to say. */
+export function codeValidityText(
+  e: Pick<RosterEntry, 'status' | 'codeExpiresAt' | 'voidReason'>,
+  sharedExpiry: boolean,
+): string {
   if (e.status === 'voided') {
     const why = e.voidReason
       ? Object.hasOwn(VOID_REASON_LABEL, e.voidReason)
@@ -85,7 +94,7 @@ function codeText(e: RosterEntry, sharedExpiry: boolean): string {
 export function entryFacts(e: RosterEntry, opts: Readonly<{ sharedExpiry: boolean }>): string {
   return [
     attemptText(e),
-    codeText(e, opts.sharedExpiry),
+    codeValidityText(e, opts.sharedExpiry),
     e.status === 'absent' ? 'Did not start' : '',
   ]
     .filter(Boolean)

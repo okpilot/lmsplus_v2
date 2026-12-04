@@ -18,6 +18,7 @@ import type { Viewer } from '../[sittingId]/load-sitting-view'
 import type { RosterRow } from '../queries'
 import { AdmitButton } from './admit-button'
 import { AttemptNotes } from './attempt-notes'
+import { RosterRowCodes } from './roster-row-codes'
 import { RowActions } from './row-actions'
 
 const NO_OP = () => {}
@@ -57,8 +58,22 @@ type DetailProps = {
   notes: Notes
 }
 
-function RosterRowDetail({ row, admit, viewer, sittingId, notes }: Readonly<DetailProps>) {
+function RowFacts({ row }: Readonly<{ row: RosterRow }>) {
   const endDetail = endReasonDetail(row)
+  return (
+    <>
+      <p>Last activity (UTC): {lastActivityText(row)}</p>
+      {row.admittedAt !== null && <p>Admitted (UTC): {admittedText(row)}</p>}
+      <p className="lg:hidden">Answered: {answeredText(row)}</p>
+      <div className="lg:hidden">
+        Result: <Result row={row} />
+      </div>
+      {endDetail !== null && <p className="whitespace-pre-wrap break-words">{endDetail}</p>}
+    </>
+  )
+}
+
+function RosterRowDetail({ row, admit, viewer, sittingId, notes }: Readonly<DetailProps>) {
   return (
     <TableRow>
       <TableCell />
@@ -66,13 +81,8 @@ function RosterRowDetail({ row, admit, viewer, sittingId, notes }: Readonly<Deta
         colSpan={actionsColumn(admit) ? 6 : 5}
         className="space-y-1 whitespace-normal text-caption text-muted-foreground"
       >
-        <p>Last activity (UTC): {lastActivityText(row)}</p>
-        {row.admittedAt !== null && <p>Admitted (UTC): {admittedText(row)}</p>}
-        <p className="lg:hidden">Answered: {answeredText(row)}</p>
-        <div className="lg:hidden">
-          Result: <Result row={row} />
-        </div>
-        {endDetail !== null && <p className="whitespace-pre-wrap break-words">{endDetail}</p>}
+        <RosterRowCodes row={row} />
+        <RowFacts row={row} />
         <AttemptNotes
           row={row}
           sittingId={sittingId}
@@ -189,6 +199,11 @@ function RosterRowSummary({ row, open, onToggle, admit, ...cell }: Readonly<Summ
           {row.subjectShort}
           {notesSuffix(row.noteCount)}
         </span>
+        {row.email !== null && (
+          <span className="block whitespace-normal wrap-anywhere text-caption text-muted-foreground">
+            {row.email}
+          </span>
+        )}
       </TableCell>
       <StatusCell row={row} />
       <TableCell className="max-lg:hidden tabular-nums">{answeredText(row)}</TableCell>
