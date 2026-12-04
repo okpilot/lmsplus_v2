@@ -8,12 +8,13 @@ import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field-error'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import { endReasonDetail } from '@/lib/utils/ended-label'
 import { ExamCountdownTimer } from '../../quiz/_components/exam-countdown-timer'
 import type { AdmitErrorHandler } from '../_hooks/use-admit-error'
 import { useAttemptNotes } from '../_hooks/use-attempt-notes'
 import { type AdmitContext, actionsColumn, admittedText, canAdmit } from '../_utils/admit'
 import { canAddNote, notesSuffix } from '../_utils/notes'
-import { answeredText, endReasonDetail, lastActivityText, resultText } from '../_utils/roster-cells'
+import { answeredText, lastActivityText, resultText } from '../_utils/roster-cells'
 import type { Viewer } from '../[sittingId]/load-sitting-view'
 import type { RosterRow } from '../queries'
 import { AdmitButton } from './admit-button'
@@ -58,7 +59,7 @@ type DetailProps = {
 }
 
 function RosterRowDetail({ row, admit, viewer, sittingId, notes }: Readonly<DetailProps>) {
-  const endDetail = endReasonDetail(row)
+  const endDetail = endReasonDetail(row.endReason, row.endReasonText)
   return (
     <TableRow>
       <TableCell />
