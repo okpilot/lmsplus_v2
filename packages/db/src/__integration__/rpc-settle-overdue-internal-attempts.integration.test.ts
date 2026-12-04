@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { DEVICE, secondsAgo } from './finish-fixture'
@@ -499,10 +500,11 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
   it('AC8: skips a session row locked by another transaction instead of waiting', async () => {
     const sid = await sitting()
     const a = await attempt({ sittingId: sid, answers: 1, client: false })
+    const tag = `settle_ac8_${randomUUID().replaceAll('-', '')}`
     const hold = psqlBackground(
-      `BEGIN; SELECT 1 FROM public.quiz_sessions WHERE id = '${a.session}' FOR UPDATE; SELECT pg_sleep(60); COMMIT;`,
+      `SET application_name = '${tag}'; BEGIN; SELECT 1 FROM public.quiz_sessions WHERE id = '${a.session}' FOR UPDATE; SELECT pg_sleep(600); COMMIT;`,
     )
-    const probe = `SELECT count(*) FROM pg_stat_activity WHERE state = 'active' AND query LIKE '%pg_sleep(60)%' AND pid <> pg_backend_pid()`
+    const probe = `SELECT count(*) FROM pg_stat_activity WHERE application_name = '${tag}' AND state = 'active' AND query LIKE '%pg_sleep%'`
     try {
       const pollStart = Date.now()
       while (Number(psql(probe).out) < 1) {
@@ -518,8 +520,9 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
       expect((await row(a.session)).ended_at).toBeNull()
     } finally {
       psql(
-        `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query LIKE '%pg_sleep(60)%' AND pid <> pg_backend_pid()`,
+        `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = '${tag}'`,
       )
+      hold.child.kill()
       await hold.done
     }
     expect(settleDirect(orgA, sid).out).toBe('1')
