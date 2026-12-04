@@ -144,11 +144,11 @@ test.describe('Red Team: staff-read settle of overdue internal-exam attempts (QB
   async function invigilatorRead(sid: string, expected: { running: number; finished: number }) {
     const { data, error } = await ins.rpc('get_invigilation_sitting', { p_sitting_id: sid })
     expect(error).toBeNull()
-    const rows = (data ?? []) as { sitting_id: string; running: unknown; finished: unknown }[]
+    const rows = (data ?? []) as { sitting_id: string; running: number; finished: number }[]
     expect(rows).toHaveLength(1)
     expect(rows[0]?.sitting_id).toBe(sid)
-    expect(Number(rows[0]?.running)).toBe(expected.running)
-    expect(Number(rows[0]?.finished)).toBe(expected.finished)
+    expect(rows[0]?.running).toBe(expected.running)
+    expect(rows[0]?.finished).toBe(expected.finished)
   }
 
   function expectSettled(audits: { actor_id: string; metadata: unknown }[], studentId: string) {
@@ -266,6 +266,7 @@ test.describe('Red Team: staff-read settle of overdue internal-exam attempts (QB
     const settled = await sessionOf(admin, pastGrace)
     expect(settled.ended_at).not.toBeNull()
     expect(settled.score_percentage).not.toBeNull()
+    expect(Number(settled.score_percentage)).toBe(0)
     expectSettled(await expiredAudits(admin, pastGrace), ids.d)
   })
 })
