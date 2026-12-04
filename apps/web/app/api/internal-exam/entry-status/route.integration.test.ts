@@ -224,20 +224,6 @@ describe('GET /api/internal-exam/entry-status (app-layer integration)', () => {
         errors.push(`${label}: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
-    for (const org of [orgId, otherOrgId].filter(Boolean)) {
-      for (const t of [
-        'internal_exam_codes',
-        'quiz_sessions',
-        'exam_sitting_entries',
-        'exam_sitting_candidates',
-        'exam_sittings',
-      ]) {
-        await step(t, async () => {
-          const { error } = await admin.from(t).delete().eq('organization_id', org)
-          if (error) throw new Error(error.message)
-        })
-      }
-    }
     const memberIds = Object.entries(people)
       .filter(([k]) => k !== 'cross')
       .map(([, p]) => p.id)

@@ -192,6 +192,18 @@ describe('handleSubmitSession', () => {
     )
   })
 
+  // 3.18 AC 28: a finish on an already-ended (invigilator-ended) session succeeds and lands on the report.
+  it('replaces to the internal-exam report once and fires onSuccess when the finish replays on an ended session', async () => {
+    mockFinishQuizSession.mockResolvedValue({ success: true })
+    const opts = makeOpts({ isExam: true, examMode: 'internal_exam', answers: new Map() })
+    await handleSubmitSession(opts)
+    expect(opts.router.replace).toHaveBeenCalledTimes(1)
+    expect(opts.router.replace).toHaveBeenCalledWith(
+      `/app/internal-exam/report?session=${SESSION_ID}`,
+    )
+    expect(opts.onSuccess).toHaveBeenCalledTimes(1)
+  })
+
   it('navigates to /app/vfr-rt/report after a successful VFR RT exam finish', async () => {
     const opts = makeOpts({ isExam: true, examMode: 'vfr_rt_exam' })
     await handleSubmitSession(opts)
