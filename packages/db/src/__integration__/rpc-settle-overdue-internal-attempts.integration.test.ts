@@ -502,7 +502,12 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
     const hold = psqlBackground(
       `BEGIN; SELECT 1 FROM public.quiz_sessions WHERE id = '${a.session}' FOR UPDATE; SELECT pg_sleep(6); COMMIT;`,
     )
-    await sleep(1500)
+    const probe = `SELECT count(*) FROM pg_stat_activity WHERE state = 'active' AND query LIKE '%pg_sleep(6)%' AND pid <> pg_backend_pid()`
+    const pollStart = Date.now()
+    while (Number(psql(probe).out) < 1) {
+      if (Date.now() - pollStart > 5000) throw new Error('lock holder never reached pg_sleep')
+      await sleep(100)
+    }
     const t0 = Date.now()
     const skipped = settleDirect(orgA, sid)
     const elapsed = Date.now() - t0
