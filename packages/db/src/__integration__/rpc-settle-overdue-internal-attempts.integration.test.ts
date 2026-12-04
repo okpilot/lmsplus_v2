@@ -373,8 +373,10 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
     must<unknown[]>(await admin.from(table).select('id').eq('session_id', id), table).length
   const invigilation = (sid: string, c = adminClient) =>
     c.rpc('get_invigilation_sitting', { p_sitting_id: sid }) as unknown as Promise<Res>
-  const settleDirect = (org: string, sid: string) =>
-    psql(`SELECT private.settle_overdue_internal_attempts('${org}', '${sid}', 25);`)
+  const settleDirect = (org: string, sid: string, timeoutMs?: number) =>
+    psql(
+      `${timeoutMs === undefined ? '' : `SET statement_timeout = '${timeoutMs}ms'; `}SELECT private.settle_overdue_internal_attempts('${org}', '${sid}', 25);`,
+    )
 
   it('AC1: grades an abandoned overdue attempt with saved answers on a staff get_invigilation_sitting read, matching complete_overdue_exam_session', async () => {
     const sid = await sitting()
@@ -512,7 +514,7 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
         await sleep(100)
       }
       const t0 = Date.now()
-      const skipped = settleDirect(orgA, sid)
+      const skipped = settleDirect(orgA, sid, 3000)
       const elapsed = Date.now() - t0
       expect(skipped.err).toBe('')
       expect(skipped.out).toBe('0')
