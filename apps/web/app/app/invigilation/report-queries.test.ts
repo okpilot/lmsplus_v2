@@ -54,8 +54,10 @@ function result(data: unknown, error: { message: string } | null = null) {
   return p
 }
 
-function route(map: Record<string, unknown>) {
-  mockRpc.mockImplementation((name: string) => result(map[name] ?? [], null))
+function route(map: Record<string, unknown>, errors: Record<string, string> = {}) {
+  mockRpc.mockImplementation((name: string) =>
+    name in errors ? result(null, { message: errors[name] ?? '' }) : result(map[name] ?? [], null),
+  )
 }
 
 beforeEach(() => {
@@ -130,6 +132,21 @@ describe('getInvigilationReportSummary', () => {
     await expect(getInvigilationReportSummary(SESS)).rejects.toThrow('NEXT_REDIRECT:/')
   })
 
+  it('returns null while the attempt has not ended', async () => {
+    route({ get_invigilation_report_session: [{ ...SUMMARY_ROW, ended_at: null }] })
+    expect(await getInvigilationReportSummary(SESS)).toBeNull()
+  })
+
+  it('fails to load when the answers cannot be read', async () => {
+    route(
+      { get_invigilation_report_session: [SUMMARY_ROW] },
+      { list_invigilation_report_answers: 'boom' },
+    )
+    await expect(getInvigilationReportSummary(SESS)).rejects.toThrow(
+      'Failed to load invigilation report answers',
+    )
+  })
+
   it('never reads through the service-role client', async () => {
     route({ get_invigilation_report_session: [SUMMARY_ROW] })
     await getInvigilationReportSummary(SESS)
@@ -156,5 +173,117 @@ describe('getInvigilationReportQuestions', () => {
     route({})
     const r = await getInvigilationReportQuestions({ sessionId: SESS, page: 1 })
     expect(r).toEqual({ ok: true, questions: [], totalCount: 0 })
+  })
+
+  const TWO_ANSWERS = [
+    {
+      id: 'a1',
+      question_id: 'q1',
+      selected_option_id: 'b',
+      is_correct: true,
+      response_time_ms: 1200,
+      response_text: null,
+      blank_index: null,
+      answered_at: '2026-12-03T09:01:00Z',
+    },
+    {
+      id: 'a2',
+      question_id: 'q2',
+      selected_option_id: null,
+      is_correct: null,
+      response_time_ms: 800,
+      response_text: 'wrong',
+      blank_index: 0,
+      answered_at: '2026-12-03T09:02:00Z',
+    },
+  ]
+
+  it('builds one page of questions with the multiple-choice key and the non-multiple-choice key', async () => {
+    route({
+      list_invigilation_report_answers: TWO_ANSWERS,
+      list_invigilation_report_questions: [
+        {
+          id: 'q1',
+          question_text: 'MC?',
+          question_number: '1',
+          options: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+          explanation_text: null,
+          explanation_image_url: null,
+          question_image_url: null,
+          question_type: 'multiple_choice',
+        },
+        {
+          id: 'q2',
+          question_text: 'Fill?',
+          question_number: '2',
+          options: [],
+          explanation_text: null,
+          explanation_image_url: null,
+          question_image_url: null,
+          question_type: 'dialog_fill',
+        },
+      ],
+      get_invigilation_report_answer_keys: [
+        {
+          question_id: 'q1',
+          question_type: 'multiple_choice',
+          blank_index: null,
+          answer_key: null,
+          correct_option_id: 'b',
+        },
+        {
+          question_id: 'q2',
+          question_type: 'dialog_fill',
+          blank_index: 0,
+          answer_key: 'cleared',
+          correct_option_id: null,
+        },
+      ],
+    })
+    const r = await getInvigilationReportQuestions({ sessionId: SESS, page: 1 })
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.totalCount).toBe(2)
+    expect(r.questions).toHaveLength(2)
+    expect(r.questions[0]).toMatchObject({
+      questionId: 'q1',
+      questionType: 'multiple_choice',
+      correctOptionId: 'b',
+      selectedOptionId: 'b',
+      isCorrect: true,
+    })
+    expect(r.questions[1]).toMatchObject({
+      questionId: 'q2',
+      questionType: 'dialog_fill',
+      isCorrect: false,
+      blanks: [{ index: 0, responseText: 'wrong', canonical: 'cleared', isCorrect: false }],
+    })
+    expect(mockRpc).toHaveBeenCalledWith('list_invigilation_report_questions', {
+      p_session_id: SESS,
+      p_question_ids: ['q1', 'q2'],
+    })
+  })
+
+  it('fails to load when the page questions cannot be read', async () => {
+    route(
+      { list_invigilation_report_answers: TWO_ANSWERS },
+      { list_invigilation_report_questions: 'boom' },
+    )
+    await expect(getInvigilationReportQuestions({ sessionId: SESS, page: 1 })).rejects.toThrow(
+      'Failed to load invigilation report questions',
+    )
+  })
+
+  it('fails to load when the answer keys cannot be read', async () => {
+    route(
+      { list_invigilation_report_answers: TWO_ANSWERS },
+      { get_invigilation_report_answer_keys: 'boom' },
+    )
+    await expect(getInvigilationReportQuestions({ sessionId: SESS, page: 1 })).rejects.toThrow(
+      'Failed to load invigilation report keys',
+    )
   })
 })

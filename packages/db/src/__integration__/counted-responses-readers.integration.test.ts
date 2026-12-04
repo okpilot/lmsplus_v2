@@ -38,9 +38,12 @@ const QSA = [
   'finish_quiz_session',
   'get_admin_report_answer_keys',
   'get_admin_report_correct_options',
+  'get_invigilation_report_answer_keys',
   'get_report_answer_keys',
   'get_report_correct_options',
   'get_vfr_rt_exam_results',
+  'list_invigilation_report_answers',
+  'list_invigilation_report_questions',
   'list_my_internal_exam_history',
 ]
 
