@@ -12,6 +12,7 @@ vi.mock('../actions/add-attempt-note', () => ({ addAttemptNote: vi.fn() }))
 vi.mock('../actions/edit-attempt-note', () => ({ editAttemptNote: vi.fn() }))
 vi.mock('../actions/delete-attempt-note', () => ({ deleteAttemptNote: vi.fn() }))
 
+import { rosterRow } from '../_test/roster-row-fixture'
 import type { RosterRow } from '../queries'
 import { RosterTable } from './roster-table'
 
@@ -21,26 +22,14 @@ const TECHNICAL =
 const HINT = 'The candidate sees this text on their report.'
 
 function row(over: Partial<RosterRow> = {}): RosterRow {
-  return {
-    entryId: 'e-1',
+  return rosterRow({
     name: 'Run Candidate',
-    subjectShort: 'MET',
     status: 'running',
     sessionId: 's-1',
-    startedAtMs: null,
     totalQuestions: 40,
     answeredCount: 12,
-    timeLimitSeconds: null,
-    lastActivity: null,
-    score: null,
-    passed: null,
-    admittedAt: null,
-    noteCount: 0,
-    endReason: null,
-    endActor: null,
-    endReasonText: null,
     ...over,
-  }
+  })
 }
 
 type Admit = Parameters<typeof RosterTable>[0]['admit']
