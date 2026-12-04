@@ -46,9 +46,15 @@ async function mk(t: string, role: Role, org = orgId, bucket = userIds) {
   clients[t] = await getAuthenticatedClient({ email: email(t), password })
 }
 
-function must<T>(r: { data: T | null; error: { message: string } | null }, label: string): T {
-  if (r.error || r.data === null) throw new Error(`${label}: ${r.error?.message ?? 'no data'}`)
+function must<T>(r: { data: T; error: { message: string } | null }, label: string): NonNullable<T> {
+  if (r.error || r.data == null) throw new Error(`${label}: ${r.error?.message ?? 'no data'}`)
   return r.data
+}
+
+function need<T>(m: Record<string, T>, k: string): T {
+  const v = m[k]
+  if (v === undefined) throw new Error(`missing ${k}`)
+  return v
 }
 
 let n = 0
@@ -193,7 +199,7 @@ describe('invigilation attempt report (app-layer integration)', () => {
     const q = await seedQuestions({
       admin,
       orgId,
-      createdBy: id.adm,
+      createdBy: need(id, 'adm'),
       subjectId: refs.subjectId,
       topicId: refs.topicId,
       count: 3,
@@ -229,14 +235,14 @@ describe('invigilation attempt report (app-layer integration)', () => {
 
     it('lets an admin read any sitting of the org, including another instructor sitting', async () => {
       const sc = await scene({ invigilator: id.insB })
-      const r = await summaryOf(clients.adm, sc.sess)
+      const r = await summaryOf(need(clients, 'adm'), sc.sess)
       expect(r.error).toBeNull()
       expect(r.data).toHaveLength(1)
     })
 
     it('returns only the session answers, ordered, with is_correct', async () => {
       const sc = await scene()
-      const r = await answersOf(clients.insA, sc.sess)
+      const r = await answersOf(need(clients, 'insA'), sc.sess)
       expect(r.error).toBeNull()
       const rows = r.data as { question_id: string; is_correct: boolean | null }[]
       expect(rows.map((x) => x.question_id)).toEqual([questionIds[0], questionIds[1]])
@@ -286,7 +292,7 @@ describe('invigilation attempt report (app-layer integration)', () => {
     ]
     it.each(cases)('%s is refused by all four reads', async (_label, setup, token) => {
       const { sess, client } = await setup()
-      const c = clients[client] as Client
+      const c = need(clients, client)
       const results = await Promise.all([
         summaryOf(c, sess),
         answersOf(c, sess),
