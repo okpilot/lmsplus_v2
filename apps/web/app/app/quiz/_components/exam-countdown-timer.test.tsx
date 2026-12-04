@@ -293,9 +293,9 @@ describe('ExamCountdownTimer — extension notice', () => {
   })
 
   it.each([
-    [20, /\+1 min added by your invigilator/],
+    [80, /\+1 min added by your invigilator/],
     [600, /\+10 min added by your invigilator/],
-  ])('rounds the notice up to whole minutes (%s s)', (extra, re) => {
+  ])('rounds the notice to the nearest whole minute (%s s)', (extra, re) => {
     render(
       <ExamCountdownTimer
         timeLimitSeconds={600}

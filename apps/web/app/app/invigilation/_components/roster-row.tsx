@@ -177,6 +177,7 @@ function ActionButtons({ row, admit, sittingId, onError, onAdded }: Readonly<Act
           key={row.sessionId}
           row={{ ...row, sessionId: row.sessionId }}
           sittingId={sittingId}
+          sittingStatus={admit.status}
           onAdded={onAdded}
         />
       )}
