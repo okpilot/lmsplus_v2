@@ -93,3 +93,7 @@ updates:
           - "typescript"
         update-types:
           - major
+    # Exit condition: #1953 — remove once a release passes its repro.
+    ignore:
+      - dependency-name: "lefthook"
+        versions: [">=2.2.3"]
