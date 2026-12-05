@@ -256,7 +256,7 @@ test.describe('Red Team: end-reason readers (PJ, PK)', () => {
     })
   })
 
-  test('PK: end reason text reaches same-org admin and invigilator only; finished count excludes void', async () => {
+  test('PK: end reason text reaches the same-org admin and the sitting invigilator; finished count excludes void', async () => {
     const sid = await sitting()
     expect((await call(egmontAdmin, 'start_exam_sitting', { p_sitting_id: sid })).err).toBeNull()
     const ended = await attempt(sid, stuA, false)
