@@ -105,12 +105,19 @@ describe('loadAdminSessionReport', () => {
     expect(mockExtensions).toHaveBeenCalledWith(SESSION_ID)
   })
 
-  it('redirects to the admin dashboard when the extensions read fails', async () => {
+  it('does not read extensions when the session is not an internal exam', async () => {
+    mockSummary.mockResolvedValue({ mode: 'quick_quiz' })
+    mockQuestions.mockResolvedValue({ ok: true, questions: [], totalCount: 0 })
+    const result = await loadAdminSessionReport({ sessionId: SESSION_ID })
+    expect(mockExtensions).not.toHaveBeenCalled()
+    expect(result.extensions).toEqual([])
+  })
+
+  it('reads extensions once for an internal exam', async () => {
     mockSummary.mockResolvedValue({ mode: 'internal_exam' })
     mockQuestions.mockResolvedValue({ ok: true, questions: [], totalCount: 0 })
-    mockExtensions.mockResolvedValue(null)
-    await expect(loadAdminSessionReport({ sessionId: SESSION_ID })).rejects.toThrow(
-      `REDIRECT:${DASHBOARD}`,
-    )
+    await loadAdminSessionReport({ sessionId: SESSION_ID })
+    expect(mockExtensions).toHaveBeenCalledTimes(1)
+    expect(mockExtensions).toHaveBeenCalledWith(SESSION_ID)
   })
 })

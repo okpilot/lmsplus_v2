@@ -339,15 +339,19 @@ describe('getInvigilationReportExtensions', () => {
     expect(await getInvigilationReportExtensions(SESS)).toEqual([])
   })
 
-  it('calls notFound when the RPC raises sitting_not_found', async () => {
+  it('returns an empty list and logs when the RPC raises sitting_not_found', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     mockRpc.mockImplementation(() => result(null, { message: 'sitting_not_found' }))
-    await expect(getInvigilationReportExtensions(SESS)).rejects.toThrow('NEXT_NOT_FOUND')
+    expect(await getInvigilationReportExtensions(SESS)).toEqual([])
+    expect(spy).toHaveBeenCalledWith(expect.any(String), 'sitting_not_found')
+    spy.mockRestore()
   })
 
-  it('fails to load on any other RPC error', async () => {
+  it('returns an empty list and logs on any other RPC error', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     route({}, { list_invigilation_report_extensions: 'boom' })
-    await expect(getInvigilationReportExtensions(SESS)).rejects.toThrow(
-      'Failed to load invigilation report extensions',
-    )
+    expect(await getInvigilationReportExtensions(SESS)).toEqual([])
+    expect(spy).toHaveBeenCalledWith(expect.any(String), 'boom')
+    spy.mockRestore()
   })
 })

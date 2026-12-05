@@ -29,14 +29,14 @@ export async function loadAdminSessionReport(opts: {
   if (!UUID_RE.test(sessionId)) notFound()
 
   const page = parsePageParam(pageParam)
-  const [summary, result, extensions] = await Promise.all([
+  const [summary, result] = await Promise.all([
     getAdminQuizReportSummary(sessionId),
     getAdminQuizReportQuestions({ sessionId, page }),
-    getAdminReportExtensions(sessionId),
   ])
   if (!summary) redirect(DASHBOARD_URL)
   if (!result.ok) redirect(DASHBOARD_URL)
-  if (!extensions) redirect(DASHBOARD_URL)
+  const extensions =
+    summary.mode === 'internal_exam' ? await getAdminReportExtensions(sessionId) : []
 
   const totalPages = Math.max(1, Math.ceil(result.totalCount / PAGE_SIZE))
   if (page > totalPages) redirect(`${DASHBOARD_URL}/sessions/${sessionId}?page=${totalPages}`)

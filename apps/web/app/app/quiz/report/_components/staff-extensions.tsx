@@ -3,7 +3,13 @@ import { Heading } from '@/components/ui/heading'
 import type { ReportExtension } from '@/lib/queries/report-extensions'
 import { formatUtc } from '@/lib/utils/format-utc'
 
-const TIME = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } as const
+const TIME = {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+} as const
 
 function ExtensionItem({ extension }: Readonly<{ extension: ReportExtension }>) {
   return (

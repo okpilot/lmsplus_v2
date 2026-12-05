@@ -87,7 +87,10 @@ export async function getInvigilationReportExtensions(
 ): Promise<ReportExtension[]> {
   const { supabase } = await requireStaff()
   const { data, error } = await fetchReportExtensions(supabase, sessionId)
-  if (error) loadFailure('invigilation report extensions', error.message)
+  if (error) {
+    console.error('[getInvigilationReportExtensions] RPC error:', error.message)
+    return []
+  }
   return data
 }
 

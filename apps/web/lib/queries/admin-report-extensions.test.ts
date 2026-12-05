@@ -54,9 +54,9 @@ describe('getAdminReportExtensions', () => {
     expect(console.error).not.toHaveBeenCalled()
   })
 
-  it('returns null and logs on any other RPC error', async () => {
+  it('returns an empty list and logs on any other RPC error', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
-    expect(await getAdminReportExtensions(SESS)).toBeNull()
+    expect(await getAdminReportExtensions(SESS)).toEqual([])
     expect(console.error).toHaveBeenCalledWith(expect.any(String), 'boom')
   })
 })

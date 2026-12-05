@@ -55,7 +55,7 @@ describe('StaffExtensions', () => {
       />,
     )
     const item = screen.getByRole('listitem')
-    expect(item).toHaveTextContent('5 Dec')
+    expect(item).toHaveTextContent('5 Dec 2026')
     expect(item).toHaveTextContent('00:05 UTC')
   })
 

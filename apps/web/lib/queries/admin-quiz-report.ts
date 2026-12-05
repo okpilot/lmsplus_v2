@@ -87,16 +87,15 @@ export async function getAdminQuizReportSummary(
   return toAdminSummary({ session, endedAt, counts, subject, studentName })
 }
 
-// Auth client: the guard needs auth.uid(). A non-sitting session has no grant.
-export async function getAdminReportExtensions(
-  sessionId: string,
-): Promise<ReportExtension[] | null> {
+// Auth client: the guard needs auth.uid(). Optional card: a failed read renders no extensions.
+export async function getAdminReportExtensions(sessionId: string): Promise<ReportExtension[]> {
   const { supabase } = await requireAdmin()
   const { data, error } = await fetchReportExtensions(supabase, sessionId)
   if (!error) return data
-  if (error.message === 'sitting_not_found') return []
-  console.error('[getAdminReportExtensions] RPC error:', error.message)
-  return null
+  if (error.message !== 'sitting_not_found') {
+    console.error('[getAdminReportExtensions] RPC error:', error.message)
+  }
+  return []
 }
 
 type AdminPageInputs =
