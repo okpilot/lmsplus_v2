@@ -36,7 +36,7 @@ const summary = (o: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.resetAllMocks()
-  mockExtensions.mockResolvedValue([])
+  mockExtensions.mockResolvedValue({ status: 'ok', extensions: [] })
 })
 
 describe('loadInvigilationReport', () => {
@@ -101,12 +101,18 @@ describe('loadInvigilationReport', () => {
     mockQuestions.mockResolvedValue({ ok: true, questions: qs, totalCount: 1 })
     await expect(
       loadInvigilationReport({ sittingId: SITTING, sessionId: SESSION }),
-    ).resolves.toEqual({ summary: s, questions: qs, totalCount: 1, page: 1, extensions: [] })
+    ).resolves.toEqual({
+      summary: s,
+      questions: qs,
+      totalCount: 1,
+      page: 1,
+      extensions: { status: 'ok', extensions: [] },
+    })
     expect(mockQuestions).toHaveBeenCalledTimes(1)
   })
 
   it('returns the extensions read for the session', async () => {
-    const extensions = [{ id: 'e1', addedMinutes: 5 }]
+    const extensions = { status: 'ok', extensions: [{ id: 'e1', addedMinutes: 5 }] }
     mockSummary.mockResolvedValue(summary())
     mockQuestions.mockResolvedValue(ok(0))
     mockExtensions.mockResolvedValue(extensions)
@@ -145,6 +151,12 @@ describe('loadInvigilationReport', () => {
     mockQuestions.mockResolvedValue(ok(0))
     await expect(
       loadInvigilationReport({ sittingId: SITTING, sessionId: SESSION }),
-    ).resolves.toEqual({ summary: s, questions: [], totalCount: 0, page: 1, extensions: [] })
+    ).resolves.toEqual({
+      summary: s,
+      questions: [],
+      totalCount: 0,
+      page: 1,
+      extensions: { status: 'ok', extensions: [] },
+    })
   })
 })

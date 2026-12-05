@@ -50,7 +50,7 @@ beforeEach(() => {
     questions: [],
     totalCount: 0,
     page: 1,
-    extensions: [],
+    extensions: { status: 'ok', extensions: [] },
   })
 })
 
@@ -85,7 +85,7 @@ describe('invigilation report page', () => {
   })
 
   it('passes the loaded extensions to the staff extensions block', async () => {
-    const extensions = [{ id: 'e1', addedMinutes: 5 }]
+    const extensions = { status: 'ok', extensions: [{ id: 'e1', addedMinutes: 5 }] }
     mockLoad.mockResolvedValue({
       summary: { mode: 'internal_exam', voided: false, studentName: 'Alice Candidate' },
       questions: [],

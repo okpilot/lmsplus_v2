@@ -34,29 +34,32 @@ describe('getAdminReportExtensions', () => {
       ],
       error: null,
     })
-    expect(await getAdminReportExtensions(SESS)).toEqual([
-      {
-        id: 'e1',
-        addedMinutes: 15,
-        grantedByName: 'Ada',
-        grantedAt: '2026-12-03T09:05:00Z',
-        reason: 'Fire alarm',
-      },
-    ])
+    expect(await getAdminReportExtensions(SESS)).toEqual({
+      status: 'ok',
+      extensions: [
+        {
+          id: 'e1',
+          addedMinutes: 15,
+          grantedByName: 'Ada',
+          grantedAt: '2026-12-03T09:05:00Z',
+          reason: 'Fire alarm',
+        },
+      ],
+    })
     expect(mockRpc).toHaveBeenCalledWith('list_invigilation_report_extensions', {
       p_session_id: SESS,
     })
   })
 
-  it('returns an empty list for a session that is not an invigilated attempt', async () => {
+  it('returns an ok empty result for a session that is not an invigilated attempt', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'sitting_not_found' } })
-    expect(await getAdminReportExtensions(SESS)).toEqual([])
+    expect(await getAdminReportExtensions(SESS)).toEqual({ status: 'ok', extensions: [] })
     expect(console.error).not.toHaveBeenCalled()
   })
 
-  it('returns an empty list and logs on any other RPC error', async () => {
+  it('returns a failed result and logs on any other RPC error', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
-    expect(await getAdminReportExtensions(SESS)).toEqual([])
+    expect(await getAdminReportExtensions(SESS)).toEqual({ status: 'failed' })
     expect(console.error).toHaveBeenCalledWith(expect.any(String), 'boom')
   })
 })

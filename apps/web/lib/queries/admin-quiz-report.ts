@@ -12,7 +12,7 @@ import { type AdminReportSessionRow, loadAdminReportSession } from './admin-repo
 import { PAGE_SIZE, type QuizReportQuestionsResult } from './quiz-report'
 import { buildDistinctQuestionOrder } from './quiz-report-helpers'
 import type { AdminQuizReportSummary } from './quiz-report-types'
-import { fetchReportExtensions, type ReportExtension } from './report-extensions'
+import { loadReportExtensions, type ReportExtensionsResult } from './report-extensions'
 import { type AnswerRow, buildReportQuestions, type QuestionRow } from './report-question-builder'
 import { resolveSubjectInfo } from './resolve-subject-info'
 
@@ -87,15 +87,10 @@ export async function getAdminQuizReportSummary(
   return toAdminSummary({ session, endedAt, counts, subject, studentName })
 }
 
-// Auth client: the guard needs auth.uid(). Optional card: a failed read renders no extensions.
-export async function getAdminReportExtensions(sessionId: string): Promise<ReportExtension[]> {
+// Auth client: the guard needs auth.uid().
+export async function getAdminReportExtensions(sessionId: string): Promise<ReportExtensionsResult> {
   const { supabase } = await requireAdmin()
-  const { data, error } = await fetchReportExtensions(supabase, sessionId)
-  if (!error) return data
-  if (error.message !== 'sitting_not_found') {
-    console.error('[getAdminReportExtensions] RPC error:', error.message)
-  }
-  return []
+  return loadReportExtensions(supabase, sessionId, 'getAdminReportExtensions')
 }
 
 type AdminPageInputs =

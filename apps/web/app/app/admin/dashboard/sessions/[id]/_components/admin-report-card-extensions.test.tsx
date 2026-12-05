@@ -38,15 +38,18 @@ const summary: AdminQuizReportSummary = {
   studentId: 'stu-1',
   studentName: 'Alice',
 }
-const extensions = [
-  {
-    id: 'e1',
-    addedMinutes: 5,
-    grantedByName: 'Ivy',
-    grantedAt: '2026-12-03T09:05:00Z',
-    reason: 'Fire alarm',
-  },
-]
+const extensions = {
+  status: 'ok' as const,
+  extensions: [
+    {
+      id: 'e1',
+      addedMinutes: 5,
+      grantedByName: 'Ivy',
+      grantedAt: '2026-12-03T09:05:00Z',
+      reason: 'Fire alarm',
+    },
+  ],
+}
 
 beforeEach(() => mockExtensionsProps.mockClear())
 

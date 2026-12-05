@@ -1,6 +1,5 @@
 -- Staff report: time extensions of one finished attempt, oldest first. #1951
 -- Tokens: those of private.invigilation_report_guard.
--- At most 6 rows per session (300 s minimum preset, 1800 s cap): no LIMIT.
 CREATE FUNCTION public.list_invigilation_report_extensions(p_session_id uuid)
 RETURNS TABLE(id uuid, added_seconds int, reason text, granted_by_name text, created_at timestamptz)
 LANGUAGE plpgsql

@@ -32,3 +32,19 @@ export async function fetchReportExtensions(
   if (error) return { data: [], error }
   return { data: (data ?? []).map(toReportExtension), error: null }
 }
+
+export type ReportExtensionsResult = Readonly<
+  { status: 'ok'; extensions: readonly ReportExtension[] } | { status: 'failed' }
+>
+
+export async function loadReportExtensions(
+  supabase: AuthClient,
+  sessionId: string,
+  tag: string,
+): Promise<ReportExtensionsResult> {
+  const { data, error } = await fetchReportExtensions(supabase, sessionId)
+  if (!error) return { status: 'ok', extensions: data }
+  if (error.message === 'sitting_not_found') return { status: 'ok', extensions: [] }
+  console.error(`[${tag}] RPC error:`, error.message)
+  return { status: 'failed' }
+}

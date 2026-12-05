@@ -36,7 +36,7 @@ function deferred<T>() {
 
 beforeEach(() => {
   vi.resetAllMocks()
-  mockExtensions.mockResolvedValue([])
+  mockExtensions.mockResolvedValue({ status: 'ok', extensions: [] })
 })
 
 describe('loadAdminSessionReport', () => {
@@ -91,12 +91,18 @@ describe('loadAdminSessionReport', () => {
 
     const result = await loadAdminSessionReport({ sessionId: SESSION_ID, pageParam: '2' })
 
-    expect(result).toEqual({ summary, questions, totalCount: 25, page: 2, extensions: [] })
+    expect(result).toEqual({
+      summary,
+      questions,
+      totalCount: 25,
+      page: 2,
+      extensions: { status: 'ok', extensions: [] },
+    })
     expect(mockQuestions).toHaveBeenCalledWith({ sessionId: SESSION_ID, page: 2 })
   })
 
   it('returns the extensions read for the session', async () => {
-    const extensions = [{ id: 'e1', addedMinutes: 5 }]
+    const extensions = { status: 'ok', extensions: [{ id: 'e1', addedMinutes: 5 }] }
     mockSummary.mockResolvedValue({ mode: 'internal_exam' })
     mockQuestions.mockResolvedValue({ ok: true, questions: [], totalCount: 0 })
     mockExtensions.mockResolvedValue(extensions)
@@ -110,7 +116,7 @@ describe('loadAdminSessionReport', () => {
     mockQuestions.mockResolvedValue({ ok: true, questions: [], totalCount: 0 })
     const result = await loadAdminSessionReport({ sessionId: SESSION_ID })
     expect(mockExtensions).not.toHaveBeenCalled()
-    expect(result.extensions).toEqual([])
+    expect(result.extensions).toEqual({ status: 'ok', extensions: [] })
   })
 
   it('reads extensions once for an internal exam', async () => {

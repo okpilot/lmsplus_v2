@@ -20,13 +20,19 @@ const EXTENSIONS = [
 ]
 
 describe('StaffExtensions', () => {
+  it('shows the heading and a failure alert when the read failed', () => {
+    render(<StaffExtensions extensions={{ status: 'failed' }} />)
+    expect(screen.getByRole('heading', { name: 'Time extensions' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Time extensions could not be loaded.')
+  })
+
   it('renders nothing when there are no extensions', () => {
-    const { container } = render(<StaffExtensions extensions={[]} />)
+    const { container } = render(<StaffExtensions extensions={{ status: 'ok', extensions: [] }} />)
     expect(container).toBeEmptyDOMElement()
   })
 
   it('shows the heading and each grant with minutes, granter, UTC time and reason', () => {
-    render(<StaffExtensions extensions={EXTENSIONS} />)
+    render(<StaffExtensions extensions={{ status: 'ok', extensions: EXTENSIONS }} />)
     expect(screen.getByRole('heading', { name: 'Time extensions' })).toBeInTheDocument()
     const items = screen.getAllByRole('listitem')
     expect(items).toHaveLength(2)
@@ -43,15 +49,18 @@ describe('StaffExtensions', () => {
   it('shows the grant day and month with the UTC time', () => {
     render(
       <StaffExtensions
-        extensions={[
-          {
-            id: 'e4',
-            addedMinutes: 5,
-            grantedByName: 'Ivy Invigilator',
-            grantedAt: '2026-12-05T00:05:00Z',
-            reason: 'Late start',
-          },
-        ]}
+        extensions={{
+          status: 'ok',
+          extensions: [
+            {
+              id: 'e4',
+              addedMinutes: 5,
+              grantedByName: 'Ivy Invigilator',
+              grantedAt: '2026-12-05T00:05:00Z',
+              reason: 'Late start',
+            },
+          ],
+        }}
       />,
     )
     const item = screen.getByRole('listitem')
@@ -62,15 +71,18 @@ describe('StaffExtensions', () => {
   it('renders a reason containing markup as plain text', () => {
     render(
       <StaffExtensions
-        extensions={[
-          {
-            id: 'e3',
-            addedMinutes: 5,
-            grantedByName: 'Ivy Invigilator',
-            grantedAt: '2026-12-03T09:05:00Z',
-            reason: '<b>bold</b>',
-          },
-        ]}
+        extensions={{
+          status: 'ok',
+          extensions: [
+            {
+              id: 'e3',
+              addedMinutes: 5,
+              grantedByName: 'Ivy Invigilator',
+              grantedAt: '2026-12-03T09:05:00Z',
+              reason: '<b>bold</b>',
+            },
+          ],
+        }}
       />,
     )
     expect(screen.getByText('<b>bold</b>')).toBeInTheDocument()

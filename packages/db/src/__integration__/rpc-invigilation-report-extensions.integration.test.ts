@@ -312,16 +312,19 @@ describe('RPC: list_invigilation_report_extensions', () => {
         .select('id'),
       'soft delete granter',
     )
-    const rows = must<Row[]>(await list(clients.i1 as Client, w.session), 'rows')
-    expect(rows.map((r) => r.granted_by_name)).toContain(name)
-    must(
-      await admin
-        .from('users')
-        .update({ deleted_at: null })
-        .eq('id', ids.a1 as string)
-        .select('id'),
-      'restore granter',
-    )
+    try {
+      const rows = must<Row[]>(await list(clients.i1 as Client, w.session), 'rows')
+      expect(rows.map((r) => r.granted_by_name)).toContain(name)
+    } finally {
+      must(
+        await admin
+          .from('users')
+          .update({ deleted_at: null })
+          .eq('id', ids.a1 as string)
+          .select('id'),
+        'restore granter',
+      )
+    }
   })
 
   it('E8: a NULL session id is invalid_input', async () => {

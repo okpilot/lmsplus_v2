@@ -312,45 +312,48 @@ describe('getInvigilationReportExtensions', () => {
         },
       ],
     })
-    const rows = await getInvigilationReportExtensions(SESS)
-    expect(rows).toEqual([
-      {
-        id: 'e1',
-        addedMinutes: 5,
-        grantedByName: 'Ivy',
-        grantedAt: '2026-12-03T09:05:00Z',
-        reason: 'Fire alarm',
-      },
-      {
-        id: 'e2',
-        addedMinutes: 10,
-        grantedByName: 'Ada',
-        grantedAt: '2026-12-03T09:20:00Z',
-        reason: 'Desk fault',
-      },
-    ])
+    const result = await getInvigilationReportExtensions(SESS)
+    expect(result).toEqual({
+      status: 'ok',
+      extensions: [
+        {
+          id: 'e1',
+          addedMinutes: 5,
+          grantedByName: 'Ivy',
+          grantedAt: '2026-12-03T09:05:00Z',
+          reason: 'Fire alarm',
+        },
+        {
+          id: 'e2',
+          addedMinutes: 10,
+          grantedByName: 'Ada',
+          grantedAt: '2026-12-03T09:20:00Z',
+          reason: 'Desk fault',
+        },
+      ],
+    })
     expect(mockRpc).toHaveBeenCalledWith('list_invigilation_report_extensions', {
       p_session_id: SESS,
     })
   })
 
-  it('returns an empty list for an attempt without grants', async () => {
+  it('returns an ok empty result for an attempt without grants', async () => {
     route({})
-    expect(await getInvigilationReportExtensions(SESS)).toEqual([])
+    expect(await getInvigilationReportExtensions(SESS)).toEqual({ status: 'ok', extensions: [] })
   })
 
-  it('returns an empty list and logs when the RPC raises sitting_not_found', async () => {
+  it('returns an ok empty result without logging when the RPC raises sitting_not_found', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     mockRpc.mockImplementation(() => result(null, { message: 'sitting_not_found' }))
-    expect(await getInvigilationReportExtensions(SESS)).toEqual([])
-    expect(spy).toHaveBeenCalledWith(expect.any(String), 'sitting_not_found')
+    expect(await getInvigilationReportExtensions(SESS)).toEqual({ status: 'ok', extensions: [] })
+    expect(spy).not.toHaveBeenCalled()
     spy.mockRestore()
   })
 
-  it('returns an empty list and logs on any other RPC error', async () => {
+  it('returns a failed result and logs on any other RPC error', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     route({}, { list_invigilation_report_extensions: 'boom' })
-    expect(await getInvigilationReportExtensions(SESS)).toEqual([])
+    expect(await getInvigilationReportExtensions(SESS)).toEqual({ status: 'failed' })
     expect(spy).toHaveBeenCalledWith(expect.any(String), 'boom')
     spy.mockRestore()
   })

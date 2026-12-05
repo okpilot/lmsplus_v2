@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import { redirectOnPageOverflow, UUID_RE } from '@/app/app/quiz/report/_utils/report-view-logic'
 import { PAGE_SIZE, type QuizReportQuestion } from '@/lib/queries/quiz-report'
-import type { ReportExtension } from '@/lib/queries/report-extensions'
+import type { ReportExtensionsResult } from '@/lib/queries/report-extensions'
 import { parsePageParam } from '@/lib/utils/parse-page-param'
 import {
   getInvigilationReportExtensions,
@@ -15,7 +15,7 @@ export type InvigilationReportData = {
   questions: QuizReportQuestion[]
   totalCount: number
   page: number
-  extensions: ReportExtension[]
+  extensions: ReportExtensionsResult
 }
 
 /** Validates the URL, reads the summary, then the questions, and redirects or 404s on any invalid state. */

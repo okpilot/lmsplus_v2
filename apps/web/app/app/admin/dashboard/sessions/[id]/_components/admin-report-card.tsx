@@ -6,7 +6,7 @@ import { StaffReportBreakdown } from '@/app/app/quiz/report/_components/staff-re
 import { buttonVariants } from '@/components/ui/button-variants'
 import type { QuizReportQuestion } from '@/lib/queries/quiz-report'
 import type { AdminQuizReportSummary } from '@/lib/queries/quiz-report-types'
-import type { ReportExtension } from '@/lib/queries/report-extensions'
+import type { ReportExtensionsResult } from '@/lib/queries/report-extensions'
 
 type Props = Readonly<{
   summary: AdminQuizReportSummary
@@ -14,7 +14,7 @@ type Props = Readonly<{
   page: number
   totalCount: number
   pageSize: number
-  extensions: readonly ReportExtension[]
+  extensions: ReportExtensionsResult
 }>
 
 export function AdminReportCard({

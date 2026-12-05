@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fetchReportExtensions, toReportExtension } from './report-extensions'
+import { fetchReportExtensions, loadReportExtensions, toReportExtension } from './report-extensions'
 
 const SESS = '00000000-0000-4000-a000-0000000000b2'
 const ROW = (o: Record<string, unknown> = {}) => ({
@@ -60,5 +60,43 @@ describe('fetchReportExtensions', () => {
   it('returns an empty list when the RPC returns no data and no error', async () => {
     const { supabase } = client({ data: null, error: null })
     expect(await fetchReportExtensions(supabase, SESS)).toEqual({ data: [], error: null })
+  })
+})
+
+describe('loadReportExtensions', () => {
+  it('returns the grants as an ok result', async () => {
+    const { supabase } = client({ data: [ROW()], error: null })
+    const r = await loadReportExtensions(supabase, SESS, 'tag')
+    expect(r).toEqual({
+      status: 'ok',
+      extensions: [
+        {
+          id: 'e1',
+          addedMinutes: 5,
+          grantedByName: 'Ivy Invigilator',
+          grantedAt: '2026-12-03T09:05:00Z',
+          reason: 'Fire alarm',
+        },
+      ],
+    })
+  })
+
+  it('returns an ok empty result without logging for a session that is not an invigilated attempt', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { supabase } = client({ data: null, error: { message: 'sitting_not_found' } })
+    expect(await loadReportExtensions(supabase, SESS, 'tag')).toEqual({
+      status: 'ok',
+      extensions: [],
+    })
+    expect(spy).not.toHaveBeenCalled()
+    spy.mockRestore()
+  })
+
+  it('returns a failed result and logs on any other RPC error', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { supabase } = client({ data: null, error: { message: 'boom' } })
+    expect(await loadReportExtensions(supabase, SESS, 'tag')).toEqual({ status: 'failed' })
+    expect(spy).toHaveBeenCalledWith('[tag] RPC error:', 'boom')
+    spy.mockRestore()
   })
 })
