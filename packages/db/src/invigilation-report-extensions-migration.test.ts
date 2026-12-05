@@ -46,4 +46,10 @@ describe('#1951 migration 20261205000100 (staff report time extensions)', () => 
     expect(sql).toMatch(/ae\.resource_id\s*=\s*p_session_id/)
     expect(sql).toMatch(/ae\.organization_id\s*=\s*v_g\.org_id/)
   })
+
+  it('indexes time_extended events by resource_id with a partial index', () => {
+    expect(sql).toMatch(
+      /CREATE\s+INDEX\s+idx_audit_events_time_extended\s+ON\s+public\.audit_events\s*\(\s*resource_id\s*\)\s+WHERE\s+event_type\s*=\s*'internal_exam\.time_extended'/i,
+    )
+  })
 })

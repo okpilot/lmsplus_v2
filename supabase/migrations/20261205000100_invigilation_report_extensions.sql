@@ -26,3 +26,6 @@ END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.list_invigilation_report_extensions(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.list_invigilation_report_extensions(uuid) TO authenticated;
+
+CREATE INDEX idx_audit_events_time_extended ON public.audit_events (resource_id)
+  WHERE event_type = 'internal_exam.time_extended';

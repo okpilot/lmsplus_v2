@@ -1294,7 +1294,7 @@ verb_noun pattern:
   list_invigilation_report_answers ← read, staff: the attempt's answer rows by `answered_at, id`; page with `fetchAllRpcRows` (mig `20261203000300`)
   list_invigilation_report_questions ← read, staff: question text and options (no key) for the session's answered ids among at most 500 given ids (others omitted; empty, NULL or more than 500: `invalid_input`) (mig `20261203000300`)
   get_invigilation_report_answer_keys ← read, staff: MC `correct_option_id` plus non-MC keys (short_answer, dialog_fill, ordering, diagram_label) in one set; §15 carve-out (mig `20261203000300`)
-  list_invigilation_report_extensions ← read, staff, SECURITY DEFINER: the attempt's `internal_exam.time_extended` audit rows by `created_at, id` as `(id, added_seconds, reason, granted_by_name, created_at)`; granter name per §15 (f) (mig `20261205000100`, #1951)
+  list_invigilation_report_extensions ← read, staff, SECURITY DEFINER: the attempt's `internal_exam.time_extended` audit rows by `created_at, id` as `(id, added_seconds, reason, granted_by_name, created_at)`; granter name per §15 (f); partial index `idx_audit_events_time_extended` (mig `20261205000100`, #1951)
   list_exam_sitting_removed_entries ← read, admin-only: auto-removed entries, newest first, <=200, `total_count`; any sitting status (SECURITY DEFINER, mig 20261117000900, redefined mig 20261119000800 #1777)
   list_my_active_internal_exam_codes ← read, student: own unconsumed/unvoided internal-exam codes, unexpired or of a scheduled sitting whose day has not ended, WITHOUT the plaintext `code` column (closes #577; replaces direct SELECT after student policy was dropped in mig 20260521000004); active-user gate added mig 20260824000200; `admitted` (`sitting_entry_id IS NULL OR admitted_at IS NOT NULL`) added mig 20261129000300 #1778
   list_my_internal_exam_history ← read, student (returns `voided_at`, mig 20261128000100; `end_reason`, mig 20261130000800): own internal_exam quiz_sessions history; computes per-subject `attempt_number` via row_number() in SQL over sessions whose consumed code is not voided, NULL otherwise (closes #579; mig `20261130000910`); `answered_count` counts DISTINCT questions and active-user gate added, both mig 20260824000200; `end_actor`, mig 20261130000893 (kept, mig `20261130000910`)
@@ -3181,6 +3181,9 @@ CREATE INDEX idx_audit_events_actor  ON audit_events(actor_id, created_at DESC);
 -- Sitting pending-removal notices (mig 20261116003000 #1777)
 CREATE INDEX idx_audit_events_sitting_notices ON audit_events(resource_id, event_type)
   WHERE event_type IN ('exam_sitting.entry_auto_removed', 'exam_sitting.notice_emailed');
+-- Staff report time extensions (mig 20261205000100 #1951)
+CREATE INDEX idx_audit_events_time_extended ON audit_events(resource_id)
+  WHERE event_type = 'internal_exam.time_extended';
 ```
 
 ---

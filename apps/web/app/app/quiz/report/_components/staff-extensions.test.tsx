@@ -40,6 +40,25 @@ describe('StaffExtensions', () => {
     expect(items[1]).toHaveTextContent('Desk fault')
   })
 
+  it('shows the grant day and month with the UTC time', () => {
+    render(
+      <StaffExtensions
+        extensions={[
+          {
+            id: 'e4',
+            addedMinutes: 5,
+            grantedByName: 'Ivy Invigilator',
+            grantedAt: '2026-12-05T00:05:00Z',
+            reason: 'Late start',
+          },
+        ]}
+      />,
+    )
+    const item = screen.getByRole('listitem')
+    expect(item).toHaveTextContent('5 Dec')
+    expect(item).toHaveTextContent('00:05 UTC')
+  })
+
   it('renders a reason containing markup as plain text', () => {
     render(
       <StaffExtensions
