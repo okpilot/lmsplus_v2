@@ -12,7 +12,6 @@ overrides:
   ip-address: '>=10.7.4 <11'
   esbuild: '>=0.28.1 <0.29'
   js-yaml: '>=4.3.2 <5'
-  next: '>=16.4.2 <16.5'
   cross-spawn@7: '>=7.1.0 <8'
   terser@5: '>=5.51.3 <6'
 
@@ -91,7 +90,7 @@ importers:
         specifier: ^1.86.0
         version: 1.86.0(@types/react@19.3.3)(react@19.3.1)
       next:
-        specifier: '>=16.4.2 <16.5'
+        specifier: 16.5.0
         version: 16.5.0(@babel/core@7.29.17)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-themes:
         specifier: ^0.4.6
@@ -213,7 +212,7 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(vitest@5.1.2)
       next:
-        specifier: '>=16.4.2 <16.5'
+        specifier: ^16.5.0
         version: 16.5.0(@babel/core@7.29.17)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       typescript:
         specifier: ^6.0.3
@@ -1796,7 +1795,7 @@ packages:
     peerDependencies:
       '@sentry/bun': 11.23.0
       '@sentry/deno': 11.23.0
-      next: '>=16.4.2 <16.5'
+      next: ^14.0 || ^15.0.0-rc.0 || ^16.0.0-0
     peerDependenciesMeta:
       '@sentry/bun':
         optional: true
@@ -2134,7 +2133,7 @@ packages:
     peerDependencies:
       '@remix-run/react': ^2
       '@sveltejs/kit': ^1 || ^2
-      next: '>=16.4.2 <16.5'
+      next: '>= 13'
       nuxt: '>= 3'
       react: ^18 || ^19 || ^19.0.0-rc
       svelte: '>= 4'
@@ -2162,7 +2161,7 @@ packages:
     resolution: {integrity: sha512-gaaFVQ4Rv5IfuGU5qpvN1h+A+XvezAJZOMHAziapyWqLPzq3dmS+hUNeuAJcD55zUYAfrJIMTbSh39+xElp0+Q==}
     peerDependencies:
       '@sveltejs/kit': ^1 || ^2 || ^3 || ^3.0.0-next.0
-      next: '>=16.4.2 <16.5'
+      next: '>= 13'
       nuxt: '>= 3'
       react: ^18 || ^19 || ^19.0.0-rc
       svelte: '>= 4'
