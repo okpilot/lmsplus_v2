@@ -11,6 +11,7 @@ vi.mock('../actions/add-attempt-note', () => ({ addAttemptNote: m.add }))
 vi.mock('../actions/edit-attempt-note', () => ({ editAttemptNote: m.edit }))
 vi.mock('../actions/delete-attempt-note', () => ({ deleteAttemptNote: m.del }))
 
+import { rosterRow } from '../_test/roster-row-fixture'
 import type { RosterRow } from '../queries'
 import { RosterTable } from './roster-table'
 
@@ -18,7 +19,7 @@ const SITTING = 'sit-1'
 const URL_BASE = '/api/invigilation/attempt-notes?sessionId='
 
 function row(over: Partial<RosterRow> = {}): RosterRow {
-  return {
+  return rosterRow({
     entryId: 'e-1',
     name: 'Run Candidate',
     subjectShort: 'MET',
@@ -35,9 +36,8 @@ function row(over: Partial<RosterRow> = {}): RosterRow {
     noteCount: 1,
     endReason: null,
     endActor: null,
-    endReasonText: null,
     ...over,
-  }
+  })
 }
 
 type Admit = Parameters<typeof RosterTable>[0]['admit']
@@ -244,5 +244,15 @@ describe('viewer threading (A25)', () => {
   it('shows controls on a closed sitting', async () => {
     await load(INSTRUCTOR, { status: 'closed', mode: 'in_person' })
     expect(count('Edit')).toBe(1)
+  })
+})
+
+describe('report link accessible name (#1924)', () => {
+  it('names the subject and the candidate', async () => {
+    fetchMock.mockResolvedValue(notesBody([note()]))
+    const user = userEvent.setup()
+    renderTable([row({ status: 'finished', endedAt: '2026-12-03T10:00:00Z' })])
+    await expand(user)
+    expect(screen.getByRole('link', { name: 'View report for MET, Run Candidate' })).toBeTruthy()
   })
 })

@@ -17,13 +17,14 @@ vi.mock('../../quiz/_components/exam-countdown-timer', () => ({
 const mockAdmit = vi.hoisted(() => vi.fn())
 vi.mock('../actions/admit-entry', () => ({ admitEntry: mockAdmit }))
 
+import { rosterRow } from '../_test/roster-row-fixture'
 import type { RosterRow } from '../queries'
 import { RosterTable } from './roster-table'
 
 const STARTED = Date.parse('2026-11-20T09:30:00Z')
 
 function row(over: Partial<RosterRow> = {}): RosterRow {
-  return {
+  return rosterRow({
     entryId: 'e-1',
     name: 'Bea Candidate',
     subjectShort: 'MET',
@@ -40,9 +41,8 @@ function row(over: Partial<RosterRow> = {}): RosterRow {
     noteCount: 0,
     endReason: null,
     endActor: null,
-    endReasonText: null,
     ...over,
-  }
+  })
 }
 
 type Admit = Parameters<typeof RosterTable>[0]['admit']
@@ -224,16 +224,14 @@ describe('RosterTable markup', () => {
     expect(cell?.className).toContain('whitespace-normal')
   })
 
-  it('renders none of the code, question, answer or email fields it is handed', () => {
+  it('renders none of the question or answer fields it is handed', () => {
     const { container } = renderTable([
       row({
-        code: '987654',
         questionId: 'q-secret-id',
         answer: 'ans-secret',
-        email: 'x@leak.test',
       } as unknown as Partial<RosterRow>),
     ])
-    for (const junk of ['987654', 'q-secret-id', 'ans-secret', 'x@leak.test']) {
+    for (const junk of ['q-secret-id', 'ans-secret']) {
       expect(container.innerHTML).not.toContain(junk)
     }
   })

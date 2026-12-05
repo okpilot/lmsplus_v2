@@ -32,7 +32,7 @@ async function fetchStudentName(studentId: string): Promise<string | null> {
   return (data as { full_name: string | null } | null)?.full_name ?? null
 }
 
-function toAdminSummary(opts: {
+export function toAdminSummary(opts: {
   session: AdminReportSessionRow
   endedAt: string
   counts: { answeredItems: number; answeredQuestions: number }
@@ -140,7 +140,7 @@ async function fetchAdminKeyMaps(supabase: AdminAuthClient, sessionId: string) {
 // distinct question count, in answered_at order. Returns null for an empty or
 // out-of-range page; page < 1 would make `from` negative and slice the tail, so it is
 // rejected like an out-of-range page (mirrors quiz-report-questions.ts).
-function sliceQuestionPage(orderedQuestionIds: string[], page: number): string[] | null {
+export function sliceQuestionPage(orderedQuestionIds: string[], page: number): string[] | null {
   const totalPages = Math.max(1, Math.ceil(orderedQuestionIds.length / PAGE_SIZE))
   if (page < 1 || orderedQuestionIds.length === 0 || page > totalPages) return null
   const from = (page - 1) * PAGE_SIZE

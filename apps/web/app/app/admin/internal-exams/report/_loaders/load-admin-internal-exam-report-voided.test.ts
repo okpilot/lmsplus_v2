@@ -22,14 +22,15 @@ const SESSION_ID = '11111111-2222-3333-4444-555555555555'
 beforeEach(() => vi.resetAllMocks())
 
 describe('loadAdminInternalExamReport voided session', () => {
-  it('returns the voided summary with no questions and does not redirect', async () => {
+  it('returns the voided summary with its questions', async () => {
     const summary = { mode: 'internal_exam', voided: true }
+    const questions = [{ questionId: 'q1' }]
     mockSummary.mockResolvedValue(summary)
-    mockQuestions.mockResolvedValue({ ok: true, questions: [], totalCount: 0 })
+    mockQuestions.mockResolvedValue({ ok: true, questions, totalCount: 1 })
     await expect(loadAdminInternalExamReport({ sessionId: SESSION_ID })).resolves.toEqual({
       summary,
-      questions: [],
-      totalCount: 0,
+      questions,
+      totalCount: 1,
       page: 1,
     })
   })

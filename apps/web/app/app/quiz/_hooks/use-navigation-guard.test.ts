@@ -54,3 +54,28 @@ describe('useNavigationGuard', () => {
     expect(fakeEvent.preventDefault).toHaveBeenCalled()
   })
 })
+
+describe('useNavigationGuard beforeunload on a real window', () => {
+  function fire(): BeforeUnloadEvent {
+    const e = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent
+    window.dispatchEvent(e)
+    return e
+  }
+
+  it('prevents unload while blocking and no release predicate is given', () => {
+    renderHook(() => useNavigationGuard(true))
+    expect(fire().defaultPrevented).toBe(true)
+  })
+
+  it('prevents unload while blocking and the release predicate returns false', () => {
+    renderHook(() => useNavigationGuard(true, () => false))
+    expect(fire().defaultPrevented).toBe(true)
+  })
+
+  it('does not prevent unload once the release predicate returns true', () => {
+    let released = false
+    renderHook(() => useNavigationGuard(true, () => released))
+    released = true
+    expect(fire().defaultPrevented).toBe(false)
+  })
+})

@@ -2351,6 +2351,10 @@ export type Database = {
         Args: { p_reason: string; p_session_id: string; p_text: string }
         Returns: undefined
       }
+      extend_internal_attempt: {
+        Args: { p_reason: string; p_seconds: number; p_session_id: string }
+        Returns: number
+      }
       finish_quiz_session: {
         Args: { p_device_id: string; p_session_id: string }
         Returns: Json
@@ -2519,6 +2523,39 @@ export type Database = {
           n: number
           subtopic_id: string
           topic_id: string
+        }[]
+      }
+      get_invigilation_report_answer_keys: {
+        Args: { p_session_id: string }
+        Returns: {
+          answer_key: string
+          blank_index: number
+          correct_option_id: string
+          question_id: string
+          question_type: string
+        }[]
+      }
+      get_invigilation_report_session: {
+        Args: { p_session_id: string }
+        Returns: {
+          correct_count: number
+          end_actor: string
+          end_reason: string
+          ended_at: string
+          mode: string
+          passed: boolean
+          score_percentage: number
+          session_id: string
+          sitting_id: string
+          started_at: string
+          student_id: string
+          student_name: string
+          subject_code: string
+          subject_id: string
+          subject_name: string
+          time_limit_seconds: number
+          total_questions: number
+          voided_at: string
         }[]
       }
       get_invigilation_sitting: {
@@ -2820,15 +2857,47 @@ export type Database = {
           total_count: number
         }[]
       }
+      list_invigilation_report_answers: {
+        Args: { p_session_id: string }
+        Returns: {
+          answered_at: string
+          blank_index: number
+          id: string
+          is_correct: boolean
+          question_id: string
+          response_text: string
+          response_time_ms: number
+          selected_option_id: string
+        }[]
+      }
+      list_invigilation_report_questions: {
+        Args: { p_question_ids: string[]; p_session_id: string }
+        Returns: {
+          explanation_image_url: string
+          explanation_text: string
+          id: string
+          options: Json
+          question_image_url: string
+          question_number: string
+          question_text: string
+          question_type: string
+        }[]
+      }
       list_invigilation_roster: {
         Args: { p_limit: number; p_offset: number; p_sitting_id: string }
         Returns: {
           admitted_at: string
           answered_count: number
+          code: string
+          code_emailed_at: string
+          code_expires_at: string
+          email: string
           end_actor: string
           end_reason: string
           end_reason_text: string
+          ended_at: string
           entry_id: string
+          extra_seconds: number
           full_name: string
           id_checked_at: string
           last_activity: string

@@ -43,9 +43,17 @@ type FieldProps = {
   text: string
   pending: boolean
   onChange: (v: string) => void
+  max?: number
 }
 
-export function NoteField({ id, label, text, pending, onChange }: Readonly<FieldProps>) {
+export function NoteField({
+  id,
+  label,
+  text,
+  pending,
+  onChange,
+  max = NOTE_MAX_CHARS,
+}: Readonly<FieldProps>) {
   const counterId = useId()
   return (
     <div className="min-w-0 space-y-1">
@@ -55,14 +63,14 @@ export function NoteField({ id, label, text, pending, onChange }: Readonly<Field
       <Textarea
         id={id}
         value={text}
-        maxLength={NOTE_MAX_CHARS}
+        maxLength={max}
         disabled={pending}
         aria-describedby={counterId}
         className="min-h-field-note field-sizing-fixed wrap-anywhere"
         onChange={(e) => onChange(e.target.value)}
       />
       <span id={counterId} className="block text-caption tabular-nums text-muted-foreground">
-        {`${text.length} / ${NOTE_MAX_CHARS}`}
+        {`${text.length} / ${max}`}
       </span>
     </div>
   )
@@ -72,6 +80,7 @@ type FooterProps = {
   submitLabel: string
   pending: boolean
   ready: boolean
+  destructive?: boolean
   onCancel: () => void
   onSubmit: () => void
 }
@@ -80,6 +89,7 @@ export function AttemptFooter({
   submitLabel,
   pending,
   ready,
+  destructive = false,
   onCancel,
   onSubmit,
 }: Readonly<FooterProps>) {
@@ -88,7 +98,12 @@ export function AttemptFooter({
       <Button variant="outline" disabled={pending} onClick={onCancel}>
         Cancel
       </Button>
-      <LoadingButton loading={pending} disabled={!ready} onClick={onSubmit}>
+      <LoadingButton
+        variant={destructive ? 'destructive' : undefined}
+        loading={pending}
+        disabled={!ready}
+        onClick={onSubmit}
+      >
         {submitLabel}
       </LoadingButton>
     </DialogFooter>

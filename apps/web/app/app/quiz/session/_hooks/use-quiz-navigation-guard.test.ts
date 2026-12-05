@@ -24,7 +24,7 @@ describe('useQuizNavigationGuard', () => {
   it('arms both guards from the start, before any answer exists', () => {
     const onAttempt = vi.fn()
     renderHook(() => useQuizNavigationGuard({ submitted: false, takenOver: false, onAttempt }))
-    expect(beforeUnload).toHaveBeenLastCalledWith(true)
+    expect(beforeUnload).toHaveBeenLastCalledWith(true, expect.any(Function))
     expect(backGuard).toHaveBeenLastCalledWith(true, expect.any(Function))
   })
 
@@ -32,7 +32,7 @@ describe('useQuizNavigationGuard', () => {
     renderHook(() =>
       useQuizNavigationGuard({ submitted: true, takenOver: false, onAttempt: vi.fn() }),
     )
-    expect(beforeUnload).toHaveBeenLastCalledWith(false)
+    expect(beforeUnload).toHaveBeenLastCalledWith(false, expect.any(Function))
     expect(backGuard).toHaveBeenLastCalledWith(false, expect.any(Function))
   })
 
@@ -40,7 +40,7 @@ describe('useQuizNavigationGuard', () => {
     const onAttempt = vi.fn()
     renderHook(() => useQuizNavigationGuard({ submitted: false, takenOver: false, onAttempt }))
     act(() => setConnectionStatus('signed-out'))
-    expect(beforeUnload).toHaveBeenLastCalledWith(false)
+    expect(beforeUnload).toHaveBeenLastCalledWith(false, expect.any(Function))
     expect(backGuard).toHaveBeenLastCalledWith(true, expect.any(Function))
     backGuard.mock.lastCall?.[1]()
     expect(onAttempt).not.toHaveBeenCalled()
@@ -78,7 +78,7 @@ describe('useQuizNavigationGuard', () => {
       useQuizNavigationGuard({ submitted: false, takenOver: false, onAttempt: vi.fn() }),
     )
     act(() => setConnectionStatus('offline'))
-    expect(beforeUnload).toHaveBeenLastCalledWith(true)
+    expect(beforeUnload).toHaveBeenLastCalledWith(true, expect.any(Function))
     expect(backGuard).toHaveBeenLastCalledWith(true, expect.any(Function))
   })
 
@@ -87,7 +87,7 @@ describe('useQuizNavigationGuard', () => {
       useQuizNavigationGuard({ submitted: false, takenOver: false, onAttempt: vi.fn() }),
     )
     act(() => markRunnerExiting())
-    expect(beforeUnload).toHaveBeenLastCalledWith(false)
+    expect(beforeUnload).toHaveBeenLastCalledWith(false, expect.any(Function))
     expect(backGuard).toHaveBeenLastCalledWith(false, expect.any(Function))
   })
 
@@ -100,7 +100,7 @@ describe('useQuizNavigationGuard', () => {
     renderHook(() =>
       useQuizNavigationGuard({ submitted: false, takenOver: false, onAttempt: vi.fn() }),
     )
-    expect(beforeUnload).toHaveBeenLastCalledWith(true)
+    expect(beforeUnload).toHaveBeenLastCalledWith(true, expect.any(Function))
     expect(backGuard).toHaveBeenLastCalledWith(true, expect.any(Function))
   })
 
@@ -113,7 +113,7 @@ describe('useQuizNavigationGuard', () => {
     renderHook(() =>
       useQuizNavigationGuard({ submitted: false, takenOver: false, onAttempt: vi.fn() }),
     )
-    expect(beforeUnload).toHaveBeenLastCalledWith(true)
+    expect(beforeUnload).toHaveBeenLastCalledWith(true, expect.any(Function))
     expect(backGuard).toHaveBeenLastCalledWith(true, expect.any(Function))
   })
 
@@ -121,7 +121,7 @@ describe('useQuizNavigationGuard', () => {
     renderHook(() =>
       useQuizNavigationGuard({ submitted: false, takenOver: true, onAttempt: vi.fn() }),
     )
-    expect(beforeUnload).toHaveBeenLastCalledWith(false)
+    expect(beforeUnload).toHaveBeenLastCalledWith(false, expect.any(Function))
     expect(backGuard).toHaveBeenLastCalledWith(false, expect.any(Function))
   })
 
@@ -132,7 +132,7 @@ describe('useQuizNavigationGuard', () => {
       { initialProps: { takenOver: true } },
     )
     rerender({ takenOver: false })
-    expect(beforeUnload).toHaveBeenLastCalledWith(true)
+    expect(beforeUnload).toHaveBeenLastCalledWith(true, expect.any(Function))
     expect(backGuard).toHaveBeenLastCalledWith(true, expect.any(Function))
   })
 })

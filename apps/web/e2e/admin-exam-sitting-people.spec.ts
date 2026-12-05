@@ -103,6 +103,25 @@ test('Remove exam updates the row and persists; an exam with an attempt has no R
   await expect(personRow(page, 'E2E Ann Needs')).toContainText('No exams')
 })
 
+test('finished exam row hides the used code and opens the attempt report; survives reload', async ({
+  page,
+}) => {
+  const { sittingId } = await seedSitting({ status: 'open', people: THREE })
+  await page.goto(`${BASE}/${sittingId}`)
+  const link = page.getByRole('link', { name: /view attempt/i })
+  const copy = page.getByRole('button', { name: /^Copy code for / })
+  await page.getByRole('button', { name: 'Show exams for E2E Cy Attempt' }).click()
+  await expect(link).toBeVisible()
+  await expect(copy).toHaveCount(0)
+  await page.reload()
+  await page.getByRole('button', { name: 'Show exams for E2E Cy Attempt' }).click()
+  await expect(link).toBeVisible()
+  await expect(copy).toHaveCount(0)
+  await expect(link).toHaveAttribute('href', /\/app\/admin\/internal-exams\/report\?session=/)
+  await link.click()
+  await expect(page).toHaveURL(/\/app\/admin\/internal-exams\/report\?session=/)
+})
+
 test('Void code with a reason shows Voided, then Issue new code makes it live again', async ({
   page,
 }) => {

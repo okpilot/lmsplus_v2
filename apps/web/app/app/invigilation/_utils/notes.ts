@@ -1,4 +1,6 @@
+import { EXTEND_CAP_SECONDS, EXTEND_PRESETS } from '@repo/db/schema'
 import { z } from 'zod'
+import { effectiveLimitSeconds } from '@/lib/session-deadline'
 import { formatUtc } from '@/lib/utils/format-utc'
 import type { SittingStatus } from '@/lib/utils/sitting-status'
 import type { Viewer } from '../[sittingId]/load-sitting-view'
@@ -27,8 +29,43 @@ export function canAddNote(row: Pick<RosterRow, 'sessionId'>, status: SittingSta
   return row.sessionId !== null && WRITABLE.has(status)
 }
 
+export function canEndAttempt(
+  row: Pick<RosterRow, 'status' | 'sessionId'>,
+  status: SittingStatus,
+): boolean {
+  return row.status === 'running' && canAddNote(row, status)
+}
+
+/** Whether a timed running attempt can still take another 5-minute preset. */
+export function canExtendAttempt(
+  row: Pick<
+    RosterRow,
+    'status' | 'sessionId' | 'timeLimitSeconds' | 'startedAtMs' | 'extraSeconds'
+  >,
+  status: SittingStatus,
+): boolean {
+  return (
+    canEndAttempt(row, status) &&
+    row.timeLimitSeconds !== null &&
+    row.startedAtMs !== null &&
+    row.extraSeconds + EXTEND_PRESETS[0] <= EXTEND_CAP_SECONDS
+  )
+}
+
+/** The student's clock deadline in epoch ms, or null when untimed or unstarted. */
+export function extendDeadlineMs(
+  row: Pick<RosterRow, 'timeLimitSeconds' | 'startedAtMs' | 'extraSeconds'>,
+): number | null {
+  if (row.timeLimitSeconds === null || row.startedAtMs === null) return null
+  return row.startedAtMs + effectiveLimitSeconds(row.timeLimitSeconds, row.extraSeconds) * 1000
+}
+
 export function canLogIncident(status: SittingStatus | null): boolean {
   return WRITABLE.has(status)
+}
+
+export function canManageSitting(viewer: Pick<Viewer, 'role'> | null | undefined): boolean {
+  return viewer?.role === 'admin'
 }
 
 export function notesSuffix(n: number): string {

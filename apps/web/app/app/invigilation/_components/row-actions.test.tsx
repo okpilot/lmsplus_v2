@@ -5,12 +5,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../quiz/_components/exam-countdown-timer', () => ({
   ExamCountdownTimer: () => <span data-testid="timer" />,
 }))
-const m = vi.hoisted(() => ({ add: vi.fn(), edit: vi.fn(), del: vi.fn(), admit: vi.fn() }))
+const m = vi.hoisted(() => ({
+  add: vi.fn(),
+  edit: vi.fn(),
+  del: vi.fn(),
+  admit: vi.fn(),
+  end: vi.fn(),
+}))
+vi.mock('../actions/end-attempt', () => ({ endAttempt: m.end }))
 vi.mock('../actions/admit-entry', () => ({ admitEntry: m.admit }))
 vi.mock('../actions/add-attempt-note', () => ({ addAttemptNote: m.add }))
 vi.mock('../actions/edit-attempt-note', () => ({ editAttemptNote: m.edit }))
 vi.mock('../actions/delete-attempt-note', () => ({ deleteAttemptNote: m.del }))
 
+import { rosterRow } from '../_test/roster-row-fixture'
 import type { RosterRow } from '../queries'
 import { RosterTable } from './roster-table'
 
@@ -18,7 +26,7 @@ const SITTING = 'sit-1'
 const _URL_BASE = '/api/invigilation/attempt-notes?sessionId='
 
 function row(over: Partial<RosterRow> = {}): RosterRow {
-  return {
+  return rosterRow({
     entryId: 'e-1',
     name: 'Run Candidate',
     subjectShort: 'MET',
@@ -35,9 +43,8 @@ function row(over: Partial<RosterRow> = {}): RosterRow {
     noteCount: 1,
     endReason: null,
     endActor: null,
-    endReasonText: null,
     ...over,
-  }
+  })
 }
 
 type Admit = Parameters<typeof RosterTable>[0]['admit']
@@ -192,5 +199,51 @@ describe('RowActions Add note (A12)', () => {
     const user = userEvent.setup()
     renderTable([row()], { status: 'closed', mode: 'in_person' })
     expect(await openDialog(user)).toBeInTheDocument()
+  })
+})
+
+describe('RowActions End exam dialog survives the row finishing (R1)', () => {
+  it('keeps the dialog open with kind and text when the row stops running, and shows the ended copy on a failed submit', async () => {
+    const user = userEvent.setup()
+    m.end.mockResolvedValue({
+      success: false,
+      error: 'This attempt can no longer be ended here. Reload to see its current state.',
+    })
+    const t = renderTable()
+    await user.click(screen.getByRole('button', { name: 'Actions for Run Candidate' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'End exam' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('radio', { name: 'Misconduct' }))
+    await user.type(within(dialog).getByRole('textbox'), 'kept text')
+
+    t.rerenderWith([row({ status: 'finished' })])
+
+    const still = screen.getByRole('dialog')
+    expect(within(still).getByRole('radio', { name: 'Misconduct' })).toBeChecked()
+    expect(within(still).getByRole('textbox')).toHaveValue('kept text')
+
+    await user.click(within(still).getByRole('button', { name: 'End exam' }))
+    expect(await within(still).findByRole('alert')).toHaveTextContent(
+      'This attempt can no longer be ended here. Reload to see its current state.',
+    )
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Actions for Run Candidate' }))
+    expect(await screen.findByRole('menu')).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'End exam' })).toBeNull()
+  })
+  it('returns focus to the row menu trigger when Cancel closes the dialog after the row finished', async () => {
+    const user = userEvent.setup()
+    const t = renderTable()
+    await user.click(screen.getByRole('button', { name: 'Actions for Run Candidate' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'End exam' }))
+    const dialog = await screen.findByRole('dialog')
+    t.rerenderWith([row({ status: 'finished' })])
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(dialog).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Actions for Run Candidate' })).toHaveFocus(),
+    )
   })
 })

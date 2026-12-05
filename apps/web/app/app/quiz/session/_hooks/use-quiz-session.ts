@@ -1,5 +1,6 @@
 'use client'
 
+import { effectiveLimitSeconds } from '@/lib/session-deadline'
 import type { QuizSessionProps } from '../../session-types'
 import { useFlaggedQuestions } from './use-flagged-questions'
 import { useQuizRunnerUI } from './use-quiz-runner-ui'
@@ -15,7 +16,12 @@ export function useQuizSession(props: Readonly<QuizSessionProps>) {
   const takenOver = useTakenOver(props.sessionId)
   const ui = useQuizRunnerUI(s, { isDiscovery, questions: props.questions, takenOver })
   const flags = useFlaggedQuestions(props.initialFlaggedIds ?? [])
-  const timer = useQuizTimer(props.startedAt, s.setShowFinishDialog)
+  const timer = useQuizTimer(
+    props.startedAt,
+    s.setShowFinishDialog,
+    effectiveLimitSeconds(props.timeLimitSeconds ?? 0, props.extraSeconds),
+    s.submitting,
+  )
 
   const { highlightedOptionId } = useUnblockedQuizKeyboard({
     optionIds: s.question?.options.map((o) => o.id) ?? [],

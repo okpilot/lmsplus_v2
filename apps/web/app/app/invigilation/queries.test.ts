@@ -427,22 +427,20 @@ describe('getRoster', () => {
     }
   })
 
-  it('maps no code, question, answer or email key', async () => {
+  it('maps no question or answer key', async () => {
     mockRpc.mockResolvedValue({
       data: [
         {
           ...ROSTER_ROW,
-          code: '123456',
           question_id: 'q-1',
           answer: 'B',
-          email: 'bea@example.com',
         },
       ],
       error: null,
     })
     const r = await getRoster(SID)
     const row = r.rows[0] as Record<string, unknown>
-    for (const key of ['code', 'question_id', 'questionId', 'answer', 'email']) {
+    for (const key of ['question_id', 'questionId', 'answer']) {
       expect(row).not.toHaveProperty(key)
     }
   })

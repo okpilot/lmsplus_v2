@@ -64,13 +64,15 @@ function HeaderTimer({
   if (!isExam) return <SessionTimer startedAtMs={timerStart} />
   if (!timeLimitSeconds) return null
   return (
-    <ExamCountdownTimer
-      timeLimitSeconds={timeLimitSeconds}
-      extraSeconds={extraSeconds}
-      startedAt={timerStart}
-      onExpired={onTimeExpired}
-      className="text-caption"
-    />
+    <span className="inline-flex flex-wrap items-baseline gap-x-2">
+      <ExamCountdownTimer
+        timeLimitSeconds={timeLimitSeconds}
+        extraSeconds={extraSeconds}
+        startedAt={timerStart}
+        onExpired={onTimeExpired}
+        className="text-caption"
+      />
+    </span>
   )
 }
 

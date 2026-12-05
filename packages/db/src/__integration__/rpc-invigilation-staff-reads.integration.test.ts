@@ -98,6 +98,12 @@ const ROSTER_KEYS = [
   'end_reason',
   'end_reason_text',
   'end_actor',
+  'ended_at',
+  'email',
+  'code',
+  'code_expires_at',
+  'code_emailed_at',
+  'extra_seconds',
 ]
 
 type UidKey = 'a1' | 'i1' | 'i2' | 'deadi' | 'deada' | 's1' | 's2' | 's3' | 's4' | 'b1' | 'bi1'
@@ -550,6 +556,7 @@ describe('RPC: invigilation staff reads', () => {
     const data = mustRows(await roster('i1', s), 'roster')
     expect(data).toHaveLength(1)
     expect(Object.keys(data[0] as Row).sort()).toEqual([...ROSTER_KEYS].sort())
+    expect(Object.keys(data[0] as Row).at(-1)).toBe('extra_seconds')
     expect(Number(data[0]?.answered_count)).toBe(2)
     expect(data[0]?.session_id).toBe(sess)
     const json = JSON.stringify(data)
@@ -691,7 +698,7 @@ describe('RPC: invigilation staff reads', () => {
     expect(ids(await list('a1', 'today'))).toContain(s)
   })
 
-  it('AC16: no RPC returns an email column or value and a NULL name shows Unknown', async () => {
+  it('AC16: the list and get RPCs return no email, the roster email is admin-only, and a NULL name shows Unknown', async () => {
     for (const id of [uid.s1, uid.i2]) {
       const { data, error } = await admin
         .from('users')
@@ -706,14 +713,78 @@ describe('RPC: invigilation staff reads', () => {
     const l = mustRows(await list('a1', 'today'), 'list')
     const g = mustRows(await get('a1', s), 'get')
     const r = mustRows(await roster('a1', s), 'roster')
-    for (const rows of [l, g, r]) {
+    for (const rows of [l, g]) {
       for (const k of Object.keys(rows[0] as Row)) expect(k).not.toMatch(/email/)
       expect(JSON.stringify(rows)).not.toContain('@test.local')
     }
+    expect(String(r[0]?.email)).toContain('@test.local')
+    const ri = mustRows(await roster('i2', s), 'instructor roster')
+    expect(ri[0]?.email).toBeNull()
+    expect(JSON.stringify(ri)).not.toContain('@test.local')
     expect(r[0]?.full_name).toBe('Unknown')
     expect(g[0]?.invigilator_name).toBe('Unknown')
     expect((l.find((x) => x.sitting_id === s) as Row).invigilator_name).toBe('Unknown')
     expect(Object.keys(l[0] as Row).sort()).toEqual([...LIST_KEYS].sort())
+  })
+
+  describe('open roster details (#1916)', () => {
+    it('AC1: admin gets code and email; the assigned instructor gets NULL for both on the same rows', async () => {
+      const s = await sitting({ day: 0, state: 'open', inv: uid.i1 })
+      const e = await enter(s, uid.s1, subA)
+      const text = `ICA${suffix}${++n}`
+      await code(e, { text })
+      const a = mustRows(await roster('a1', s), 'admin roster')
+      const i = mustRows(await roster('i1', s), 'instructor roster')
+      expect(a[0]?.code).toBe(text)
+      expect(String(a[0]?.email)).toContain('@test.local')
+      expect(i[0]?.entry_id).toBe(a[0]?.entry_id)
+      expect(i[0]?.code).toBeNull()
+      expect(i[0]?.email).toBeNull()
+      expect(JSON.stringify(i)).not.toContain(text)
+    })
+
+    it('AC2: validity and sent-at columns are visible to the instructor', async () => {
+      const s = await sitting({ day: 0, state: 'open', inv: uid.i1 })
+      const e = await enter(s, uid.s1, subA)
+      await code(e)
+      const i = mustRows(await roster('i1', s), 'instructor roster')
+      expect(i[0]?.code_expires_at).not.toBeNull()
+      expect('code_emailed_at' in (i[0] as Row)).toBe(true)
+    })
+
+    it('AC3: a voided or expired-unconsumed code is NULL even for the admin', async () => {
+      const s = await sitting({ day: 0, state: 'open', inv: uid.i1 })
+      const ev = await enter(s, uid.s1, subA)
+      const ee = await enter(s, uid.s2, subA)
+      await code(ev, { voided: true, text: `ICV${suffix}${++n}` })
+      await code(ee, { expired: true, text: `ICE${suffix}${++n}` })
+      const a = mustRows(await roster('a1', s), 'admin roster')
+      expect(a).toHaveLength(2)
+      for (const r of a) expect(r.code).toBeNull()
+      expect(JSON.stringify(a)).not.toMatch(/IC[VE]/)
+    })
+
+    it('AC4: a consumed code stays visible to the admin after it expires', async () => {
+      const s = await sitting({ day: 0, state: 'open', inv: uid.i1 })
+      const e = await enter(s, uid.s1, subA)
+      const sess = await session(uid.s1, subA, { ended: false })
+      const text = `ICC${suffix}${++n}`
+      await code(e, { expired: true, session: sess, text })
+      const a = mustRows(await roster('a1', s), 'admin roster')
+      expect(a[0]?.code).toBe(text)
+    })
+
+    it('AC5: ended_at is returned for a finished attempt and NULL otherwise', async () => {
+      const s = await sitting({ day: 0, state: 'open', inv: uid.i1 })
+      const e1 = await enter(s, uid.s1, subA)
+      await enter(s, uid.s2, subA)
+      const sess = await session(uid.s1, subA, { ended: true, passed: true })
+      await code(e1, { session: sess })
+      const i = mustRows(await roster('i1', s), 'instructor roster')
+      const done = i.find((r) => r.entry_id === e1)
+      expect(done?.ended_at).not.toBeNull()
+      expect(i.filter((r) => r.entry_id !== e1).every((r) => r.ended_at === null)).toBe(true)
+    })
   })
 
   it('AC17: an instructor list lazily closes a day-ended open sitting', async () => {

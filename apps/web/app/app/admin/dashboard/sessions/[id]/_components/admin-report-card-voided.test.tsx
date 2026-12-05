@@ -1,9 +1,16 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminQuizReportSummary } from '@/lib/queries/quiz-report-types'
 
+const { mockBreakdownProps } = vi.hoisted(() => ({ mockBreakdownProps: vi.fn() }))
 vi.mock('@/app/app/quiz/report/_components/question-breakdown', () => ({
-  QuestionBreakdown: () => <div data-testid="question-breakdown" />,
+  QuestionBreakdown: () => <div data-testid="question-breakdown-stub" />,
+}))
+vi.mock('@/app/app/quiz/report/_components/staff-report-breakdown', () => ({
+  StaffReportBreakdown: (p: unknown) => {
+    mockBreakdownProps(p)
+    return <div data-testid="question-breakdown" />
+  },
 }))
 
 import { AdminReportCard } from './admin-report-card'
@@ -30,15 +37,31 @@ const summary: AdminQuizReportSummary = {
 }
 const props = { questions: [], page: 1, totalCount: 0, pageSize: 10 }
 
+beforeEach(() => mockBreakdownProps.mockClear())
+
 describe('AdminReportCard voided', () => {
-  it('renders no question breakdown when the summary is voided', () => {
+  it('shows Voided and passes the voided summary and zero total to the staff breakdown when voided with no answers', () => {
     render(<AdminReportCard {...props} summary={{ ...summary, voided: true }} />)
-    expect(screen.queryByTestId('question-breakdown')).toBeNull()
     expect(screen.getAllByText('Voided').length).toBeGreaterThan(0)
+    expect(mockBreakdownProps.mock.calls[0]?.[0]).toMatchObject({
+      summary: { voided: true },
+      totalCount: 0,
+    })
   })
 
-  it('renders the question breakdown when the summary is not voided', () => {
+  it('passes the answer count to the staff breakdown when voided with answers', () => {
+    render(<AdminReportCard {...props} totalCount={2} summary={{ ...summary, voided: true }} />)
+    expect(mockBreakdownProps.mock.calls[0]?.[0]).toMatchObject({
+      summary: { voided: true },
+      totalCount: 2,
+    })
+  })
+
+  it('passes a non-voided summary to the staff breakdown when not voided', () => {
     render(<AdminReportCard {...props} summary={summary} />)
-    expect(screen.getByTestId('question-breakdown')).toBeInTheDocument()
+    expect(mockBreakdownProps.mock.calls[0]?.[0]).toMatchObject({
+      summary: { voided: false },
+      totalCount: 0,
+    })
   })
 })

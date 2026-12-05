@@ -1,6 +1,5 @@
 {
   "_": "B1 cleanup DML without .select, grandfathered. SHRINK-ONLY: enforced by .claude/hooks/check-test-cleanup-guards.mjs, whose enforcement path never writes this file. Regenerate with --update-baseline and REVIEW THE DIFF.",
-  "B1:apps/web/app/api/internal-exam/entry-status/route.integration.test.ts@678801d7086a62be#0": "const { error } = await admin.from(t).delete().eq('organization_id', org)",
   "B1:apps/web/app/app/admin/internal-exams/actions/sitting-code-guard.integration.test.ts@3d118fb7980b84f5#0": ".delete()",
   "B1:apps/web/app/app/admin/internal-exams/actions/sitting-code-guard.integration.test.ts@3d118fb7980b84f5#1": ".delete()",
   "B1:apps/web/app/app/admin/internal-exams/actions/sitting-code-guard.integration.test.ts@3d118fb7980b84f5#2": ".delete()",

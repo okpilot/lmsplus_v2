@@ -202,3 +202,5 @@ export const E2E_REDTEAM_NOTE_MARKER = '[E2E_REDTEAM_NOTE]'
 export const E2E_REDTEAM_PO_MARKER = '[E2E_REDTEAM_PO]'
 export const E2E_REDTEAM_PO_STUDENT_EMAIL = 'redteam-po-self-void-student@lmsplus.local'
 export const E2E_REDTEAM_PO_STUDENT_PASSWORD = 'redteam-po-self-void-student-2026!'
+// staff direct-reads admin-only spec (Vector QA, #1925): written into fixture quiz_sessions as `config.e2e_marker`.
+export const E2E_REDTEAM_STAFF_READS_MARKER = '[E2E_REDTEAM_STAFF_READS]'

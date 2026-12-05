@@ -1,11 +1,12 @@
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { rosterRow } from '../_test/roster-row-fixture'
 import type { AdmitContext } from '../_utils/admit'
 import type { RosterRow } from '../queries'
 import { useAdmitError } from './use-admit-error'
 
 function row(over: Partial<RosterRow> = {}): RosterRow {
-  return {
+  return rosterRow({
     entryId: 'e-1',
     name: 'Bea',
     subjectShort: 'MET',
@@ -22,9 +23,8 @@ function row(over: Partial<RosterRow> = {}): RosterRow {
     noteCount: 0,
     endReason: null,
     endActor: null,
-    endReasonText: null,
     ...over,
-  }
+  })
 }
 
 const OPEN: AdmitContext = { status: 'open', mode: 'in_person' }

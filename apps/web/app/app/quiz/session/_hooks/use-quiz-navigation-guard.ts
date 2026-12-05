@@ -25,7 +25,7 @@ export function useQuizNavigationGuard({ submitted, takenOver, onAttempt }: Read
     resetRunnerExit()
     return resetRunnerExit
   }, [])
-  useNavigationGuard(!signedOut && !submitted && !takenOver && !exiting)
+  useNavigationGuard(!signedOut && !submitted && !takenOver && !exiting, isRunnerExiting)
   const guardedAttempt = () => {
     if (!isConnectionBlocked()) onAttempt()
   }

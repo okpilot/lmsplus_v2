@@ -23,10 +23,33 @@ const row = (over: Partial<ActiveRow> = {}): ActiveRow => ({
   ...over,
 })
 
-function client(rpcResult: { error: { message: string } | null } = { error: null }) {
+type Reread = { data: unknown; error: { message: string } | null }
+
+/** `reread` = the result of the single-row re-read after `session is not overdue`. */
+function client(
+  rpcResult: { error: { message: string } | null } = { error: null },
+  reread: Reread = { data: null, error: null },
+) {
   const rpc = vi.fn().mockResolvedValue(rpcResult)
-  return { supabase: { rpc } as never, rpc }
+  const calls: Array<[string, ...unknown[]]> = []
+  const chain: Record<string, unknown> = {}
+  for (const m of ['select', 'eq', 'is', 'order', 'limit']) {
+    chain[m] = (...args: unknown[]) => {
+      calls.push([m, ...args])
+      return chain
+    }
+  }
+  chain.maybeSingle = () => Promise.resolve(reread)
+  chain.single = () => Promise.resolve(reread)
+  const from = vi.fn((table: string) => {
+    calls.push(['from', table])
+    return chain
+  })
+  return { supabase: { rpc, from } as never, rpc, from, calls }
 }
+
+const OVERDUE = { time_limit_seconds: 60, started_at: '2026-04-29T10:28:29.000Z' }
+const NOT_OVERDUE = { error: { message: 'session is not overdue' } }
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -96,13 +119,109 @@ describe('classifyActiveRow', () => {
     expect(rpc).toHaveBeenCalledWith('complete_overdue_exam_session', { p_session_id: 'sess-1' })
   })
 
-  it('orphans an overdue row whose auto-complete fails', async () => {
-    const { supabase } = client({ error: { message: 'session is not overdue' } })
-    const c = await classifyActiveRow(
-      supabase,
-      row({ time_limit_seconds: 60, started_at: '2026-04-29T10:28:29.000Z' }),
-    )
+  it('orphans an overdue row whose auto-complete fails with another error; no re-read', async () => {
+    const { supabase, from } = client({ error: { message: 'rpc down' } })
+    const c = await classifyActiveRow(supabase, row(OVERDUE))
     expect(c).toEqual({ kind: 'orphaned', reason: AUTO_COMPLETE_FAILED })
+    expect(from).not.toHaveBeenCalled()
+    expect(console.error).toHaveBeenCalledTimes(1)
+    expect(console.error).toHaveBeenCalledWith(
+      '[getActiveInternalExamSession] Auto-complete failed:',
+      'sess-1',
+      'rpc down',
+    )
+  })
+
+  describe('settleOverdue reclassify after "session is not overdue"', () => {
+    it('returns a session when the re-read row has a larger extra_seconds; one RPC, one re-read', async () => {
+      const { supabase, rpc, from } = client(NOT_OVERDUE, {
+        data: row({ ...OVERDUE, extra_seconds: 900 }),
+        error: null,
+      })
+      const c = await classifyActiveRow(supabase, row(OVERDUE))
+      expect(c.kind).toBe('session')
+      expect(c).toMatchObject({ session: { sessionId: 'sess-1', timeLimitSeconds: 60 } })
+      expect(rpc).toHaveBeenCalledTimes(1)
+      expect(from).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not log an error when the re-read reclassifies to a session', async () => {
+      const { supabase } = client(NOT_OVERDUE, {
+        data: row({ ...OVERDUE, extra_seconds: 900 }),
+        error: null,
+      })
+      await classifyActiveRow(supabase, row(OVERDUE))
+      expect(console.error).not.toHaveBeenCalled()
+    })
+
+    it('re-reads quiz_sessions by id, mode internal_exam and deleted_at null', async () => {
+      const { supabase, calls } = client(NOT_OVERDUE, {
+        data: row({ ...OVERDUE, extra_seconds: 900 }),
+        error: null,
+      })
+      await classifyActiveRow(supabase, row(OVERDUE))
+      expect(calls).toContainEqual(['from', 'quiz_sessions'])
+      expect(calls).toContainEqual(['eq', 'id', 'sess-1'])
+      expect(calls).toContainEqual(['eq', 'mode', 'internal_exam'])
+      expect(calls).toContainEqual(['is', 'deleted_at', null])
+    })
+
+    it('returns expired when the re-read row has ended_at set', async () => {
+      const { supabase, rpc } = client(NOT_OVERDUE, {
+        data: { ...row(OVERDUE), ended_at: '2026-04-29T10:29:59.000Z' },
+        error: null,
+      })
+      expect(await classifyActiveRow(supabase, row(OVERDUE))).toEqual({ kind: 'expired' })
+      expect(rpc).toHaveBeenCalledTimes(1)
+    })
+
+    it('returns expired when the re-read row is gone', async () => {
+      const { supabase } = client(NOT_OVERDUE, { data: null, error: null })
+      expect(await classifyActiveRow(supabase, row(OVERDUE))).toEqual({ kind: 'expired' })
+    })
+
+    it('returns the session when the RPC says not overdue even if the app clock reads overdue (DB clock wins); RPC once, one re-read', async () => {
+      const { supabase, rpc, from } = client(NOT_OVERDUE, {
+        data: row(OVERDUE),
+        error: null,
+      })
+      expect(await classifyActiveRow(supabase, row(OVERDUE))).toMatchObject({
+        kind: 'session',
+        session: { sessionId: 'sess-1' },
+      })
+      expect(rpc).toHaveBeenCalledTimes(1)
+      expect(from).toHaveBeenCalledTimes(1)
+      expect(console.error).not.toHaveBeenCalled()
+    })
+
+    it('orphans when the re-read errors', async () => {
+      const { supabase, rpc, from } = client(NOT_OVERDUE, {
+        data: null,
+        error: { message: 'boom' },
+      })
+      expect(await classifyActiveRow(supabase, row(OVERDUE))).toEqual({
+        kind: 'orphaned',
+        reason: AUTO_COMPLETE_FAILED,
+      })
+      expect(rpc).toHaveBeenCalledTimes(1)
+      expect(from).toHaveBeenCalledTimes(1)
+      expect(console.error).toHaveBeenCalledWith(
+        '[getActiveInternalExamSession] Re-read failed:',
+        'sess-1',
+        'boom',
+      )
+    })
+
+    it('classifyRows lists the extended session and leaves orphanedSessionIds empty', async () => {
+      const { supabase } = client(NOT_OVERDUE, {
+        data: row({ ...OVERDUE, extra_seconds: 900 }),
+        error: null,
+      })
+      const r = await classifyRows(supabase, [row(OVERDUE)])
+      expect(r.sessions.map((x) => x.sessionId)).toEqual(['sess-1'])
+      expect(r.orphanedSessionIds).toEqual([])
+      expect(r.expiredSessionIds).toEqual([])
+    })
   })
 
   it('keeps an overdue-by-base row inside its extended window', async () => {

@@ -1,6 +1,7 @@
 'use client'
 
 import { ChevronRight } from 'lucide-react'
+import Link from 'next/link'
 import { Fragment, useState } from 'react'
 import { entryStatusText } from '@/app/app/admin/internal-exams/sittings/_utils/entry-text'
 import { StatusText } from '@/components/kit/status-text'
@@ -13,11 +14,18 @@ import type { AdmitErrorHandler } from '../_hooks/use-admit-error'
 import { useAttemptNotes } from '../_hooks/use-attempt-notes'
 import { type AdmitContext, actionsColumn, admittedText, canAdmit } from '../_utils/admit'
 import { canAddNote, notesSuffix } from '../_utils/notes'
-import { answeredText, endReasonDetail, lastActivityText, resultText } from '../_utils/roster-cells'
+import {
+  answeredText,
+  endReasonDetail,
+  lastActivityText,
+  reportHref,
+  resultText,
+} from '../_utils/roster-cells'
 import type { Viewer } from '../[sittingId]/load-sitting-view'
 import type { RosterRow } from '../queries'
 import { AdmitButton } from './admit-button'
 import { AttemptNotes } from './attempt-notes'
+import { RosterRowCodes } from './roster-row-codes'
 import { RowActions } from './row-actions'
 
 const NO_OP = () => {}
@@ -29,12 +37,16 @@ function TimeLeft({ row }: Readonly<{ row: RosterRow }>) {
     return <>—</>
   }
   return (
-    <ExamCountdownTimer
-      key={`${row.sessionId}-${row.timeLimitSeconds}`}
-      timeLimitSeconds={row.timeLimitSeconds}
-      startedAt={row.startedAtMs}
-      onExpired={NO_OP}
-    />
+    <span className="flex flex-col">
+      <ExamCountdownTimer
+        key={`${row.sessionId}-${row.timeLimitSeconds}-${row.extraSeconds}`}
+        timeLimitSeconds={row.timeLimitSeconds}
+        extraSeconds={row.extraSeconds}
+        extraCaption="staff"
+        startedAt={row.startedAtMs}
+        onExpired={NO_OP}
+      />
+    </span>
   )
 }
 
@@ -57,8 +69,34 @@ type DetailProps = {
   notes: Notes
 }
 
-function RosterRowDetail({ row, admit, viewer, sittingId, notes }: Readonly<DetailProps>) {
+function RowFacts({ row, sittingId }: Readonly<{ row: RosterRow; sittingId: string }>) {
   const endDetail = endReasonDetail(row)
+  const report = reportHref(row, sittingId)
+  return (
+    <>
+      <p>Last activity (UTC): {lastActivityText(row)}</p>
+      {row.admittedAt !== null && <p>Admitted (UTC): {admittedText(row)}</p>}
+      <p className="lg:hidden">Answered: {answeredText(row)}</p>
+      <div className="lg:hidden">
+        Result: <Result row={row} />
+      </div>
+      {endDetail !== null && <p className="whitespace-pre-wrap break-words">{endDetail}</p>}
+      {report !== null && (
+        <p>
+          <Link
+            href={report}
+            aria-label={`View report for ${row.subjectShort}, ${row.name}`}
+            className="text-foreground underline underline-offset-2"
+          >
+            View report
+          </Link>
+        </p>
+      )}
+    </>
+  )
+}
+
+function RosterRowDetail({ row, admit, viewer, sittingId, notes }: Readonly<DetailProps>) {
   return (
     <TableRow>
       <TableCell />
@@ -66,13 +104,8 @@ function RosterRowDetail({ row, admit, viewer, sittingId, notes }: Readonly<Deta
         colSpan={actionsColumn(admit) ? 6 : 5}
         className="space-y-1 whitespace-normal text-caption text-muted-foreground"
       >
-        <p>Last activity (UTC): {lastActivityText(row)}</p>
-        {row.admittedAt !== null && <p>Admitted (UTC): {admittedText(row)}</p>}
-        <p className="lg:hidden">Answered: {answeredText(row)}</p>
-        <div className="lg:hidden">
-          Result: <Result row={row} />
-        </div>
-        {endDetail !== null && <p className="whitespace-pre-wrap break-words">{endDetail}</p>}
+        <RosterRowCodes row={row} />
+        <RowFacts row={row} sittingId={sittingId} />
         <AttemptNotes
           row={row}
           sittingId={sittingId}
@@ -148,6 +181,7 @@ function ActionButtons({ row, admit, sittingId, onError, onAdded }: Readonly<Act
           key={row.sessionId}
           row={{ ...row, sessionId: row.sessionId }}
           sittingId={sittingId}
+          sittingStatus={admit.status}
           onAdded={onAdded}
         />
       )}
@@ -189,6 +223,11 @@ function RosterRowSummary({ row, open, onToggle, admit, ...cell }: Readonly<Summ
           {row.subjectShort}
           {notesSuffix(row.noteCount)}
         </span>
+        {row.email !== null && (
+          <span className="block whitespace-normal wrap-anywhere text-caption text-muted-foreground">
+            {row.email}
+          </span>
+        )}
       </TableCell>
       <StatusCell row={row} />
       <TableCell className="max-lg:hidden tabular-nums">{answeredText(row)}</TableCell>

@@ -94,3 +94,55 @@ describe('SittingPageHeader Log incident (B9)', () => {
     expect(log.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
+
+describe('SittingPageHeader Manage in sitting admin (#1916)', () => {
+  const as = (role: 'admin' | 'instructor') => ({ userId: 'u-1', role })
+  const view = (role: 'admin' | 'instructor' | null, status: Detail['status'] = 'open') =>
+    ({
+      degraded: false,
+      sitting: detail(status),
+      roster,
+      poll: false,
+      viewer: role ? as(role) : null,
+    }) as const
+
+  it('links an admin to the sitting admin page', () => {
+    render(<SittingPageHeader view={view('admin')} />)
+    expect(screen.getByRole('link', { name: 'Manage in sitting admin' })).toHaveAttribute(
+      'href',
+      '/app/admin/internal-exams/sittings/s1',
+    )
+  })
+
+  it('shows the link for an admin on a closed sitting', () => {
+    render(<SittingPageHeader view={view('admin', 'closed')} />)
+    expect(screen.getByRole('link', { name: 'Manage in sitting admin' })).toBeInTheDocument()
+  })
+
+  it('hides the link from an instructor', () => {
+    render(<SittingPageHeader view={view('instructor')} />)
+    expect(screen.queryByRole('link', { name: 'Manage in sitting admin' })).not.toBeInTheDocument()
+  })
+
+  it('hides the link when there is no viewer', () => {
+    render(<SittingPageHeader view={view(null)} />)
+    expect(screen.queryByRole('link', { name: 'Manage in sitting admin' })).not.toBeInTheDocument()
+  })
+
+  it('shows the link alone in the degraded view for an admin', () => {
+    render(
+      <SittingPageHeader
+        view={{
+          degraded: true,
+          sitting: detail('open'),
+          roster: null,
+          poll: true,
+          viewer: as('admin'),
+        }}
+      />,
+    )
+    expect(screen.getByRole('link', { name: 'Manage in sitting admin' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Log incident' })).not.toBeInTheDocument()
+    expect(screen.queryByText('actions-s1')).not.toBeInTheDocument()
+  })
+})

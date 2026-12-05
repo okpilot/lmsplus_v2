@@ -86,14 +86,22 @@ async function waitForQueuedSaves(shared: ReturnType<ReturnType<typeof buildShar
   await whenQueueIdle()
 }
 
+/** Arms a hard navigation to `url` unless the soft nav unmounts the caller first (#909). */
+export function armHardNavFallback(
+  timer: React.RefObject<ReturnType<typeof setTimeout> | null>,
+  url: string,
+  shouldAssign?: () => boolean,
+) {
+  if (timer.current) clearTimeout(timer.current)
+  timer.current = setTimeout(() => {
+    // Soft nav didn't unmount us → it was cancelled. Safe even after a slow-but-successful nav.
+    if (!shouldAssign || shouldAssign()) window.location.assign(url)
+  }, NAV_FALLBACK_MS)
+}
+
 /** Arms the hard-navigation fallback for a soft nav that never unmounts this component. */
 function armNavFallback(deps: SubmitDeps) {
-  if (deps.navFallbackTimer.current) clearTimeout(deps.navFallbackTimer.current)
-  deps.navFallbackTimer.current = setTimeout(() => {
-    // Soft nav didn't unmount us → it was cancelled (#909). Hard-navigate to the
-    // same destination; safe even if it fires after a slow-but-successful nav.
-    window.location.assign(reportUrl(deps.examMode, deps.sessionId))
-  }, NAV_FALLBACK_MS)
+  armHardNavFallback(deps.navFallbackTimer, reportUrl(deps.examMode, deps.sessionId))
 }
 
 export function buildHandleSubmit(

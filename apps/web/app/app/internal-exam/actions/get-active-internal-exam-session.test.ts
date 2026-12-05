@@ -351,7 +351,7 @@ describe('getActiveInternalExamSession — expired sessions (Layer 1)', () => {
     mockFrom.mockImplementation(
       withUserChain(buildChain({ data: [overdueRow('expired-2')], error: null })),
     )
-    mockRpc.mockResolvedValue({ data: null, error: { message: 'session is not overdue' } })
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'rpc down' } })
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       const result = await getActiveInternalExamSession()
@@ -364,8 +364,63 @@ describe('getActiveInternalExamSession — expired sessions (Layer 1)', () => {
       expect(consoleSpy).toHaveBeenCalledWith(
         '[getActiveInternalExamSession] Auto-complete failed:',
         'expired-2',
-        'session is not overdue',
+        'rpc down',
       )
+    } finally {
+      consoleSpy.mockRestore()
+    }
+  })
+
+  it('lists a session extended after the stale read (not overdue on re-read); no orphan, one RPC', async () => {
+    // First chain await = loadActiveRows (stale overdue row); second = the re-read (extended row).
+    const stale = overdueRow('race-1')
+    const fresh = { ...stale, time_limit_seconds: 1500, extra_seconds: 900 }
+    let sessionReads = 0
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'users') return buildChain({ data: USER_ORG_ROW, error: null })
+      sessionReads += 1
+      return sessionReads === 1
+        ? buildChain({ data: [stale], error: null })
+        : buildChain({ data: fresh, error: null })
+    })
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'session is not overdue' } })
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const result = await getActiveInternalExamSession()
+
+    expect(consoleSpy).not.toHaveBeenCalled()
+    consoleSpy.mockRestore()
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.sessions.map((s) => s.sessionId)).toEqual(['race-1'])
+      expect(result.orphanedSessionIds).toEqual([])
+      expect(result.expiredSessionIds).toEqual([])
+    }
+    expect(mockRpc).toHaveBeenCalledTimes(1)
+    expect(sessionReads).toBe(2)
+  })
+
+  it('keeps the session when the RPC says not overdue even if the app clock reads overdue', async () => {
+    const stale = overdueRow('race-2')
+    let sessionReads = 0
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'users') return buildChain({ data: USER_ORG_ROW, error: null })
+      sessionReads += 1
+      return buildChain({ data: sessionReads === 1 ? [stale] : stale, error: null })
+    })
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'session is not overdue' } })
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const result = await getActiveInternalExamSession()
+
+      expect(result.success).toBe(true)
+      if (result.success) {
+        expect(result.sessions.map((s) => s.sessionId)).toEqual(['race-2'])
+        expect(result.orphanedSessionIds).toEqual([])
+      }
+      expect(mockRpc).toHaveBeenCalledTimes(1)
+      expect(sessionReads).toBe(2)
+      expect(consoleSpy).not.toHaveBeenCalled()
     } finally {
       consoleSpy.mockRestore()
     }
