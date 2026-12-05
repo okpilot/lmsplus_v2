@@ -93,8 +93,7 @@ updates:
           - "typescript"
         update-types:
           - major
-    # lefthook >=2.2.3 strips the quotes around "{1}" in lefthook.yml (spaced COMMIT_EDITMSG path breaks).
     # Exit condition: #1953 — remove once a release passes its repro.
     ignore:
       - dependency-name: "lefthook"
-        versions: ["2.2.3", "2.2.4"]
+        versions: [">=2.2.3"]
