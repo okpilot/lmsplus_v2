@@ -2870,6 +2870,16 @@ export type Database = {
           selected_option_id: string
         }[]
       }
+      list_invigilation_report_extensions: {
+        Args: { p_session_id: string }
+        Returns: {
+          added_seconds: number
+          created_at: string
+          granted_by_name: string
+          id: string
+          reason: string
+        }[]
+      }
       list_invigilation_report_questions: {
         Args: { p_question_ids: string[]; p_session_id: string }
         Returns: {

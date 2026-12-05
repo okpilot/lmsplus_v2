@@ -35,7 +35,7 @@ const summary: AdminQuizReportSummary = {
   studentId: 'stu-1',
   studentName: 'Alice',
 }
-const props = { questions: [], page: 1, totalCount: 0, pageSize: 10 }
+const props = { questions: [], page: 1, totalCount: 0, pageSize: 10, extensions: [] }
 
 beforeEach(() => mockBreakdownProps.mockClear())
 

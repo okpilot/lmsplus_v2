@@ -15,7 +15,7 @@ export default async function AdminSessionReportPage({
 }: Readonly<PageProps>) {
   await requireAdmin()
   const [{ id: sessionId }, { page: pageParam }] = await Promise.all([params, searchParams])
-  const { summary, questions, totalCount, page } = await loadAdminSessionReport({
+  const { summary, questions, totalCount, page, extensions } = await loadAdminSessionReport({
     sessionId,
     pageParam,
   })
@@ -29,6 +29,7 @@ export default async function AdminSessionReportPage({
         page={page}
         totalCount={totalCount}
         pageSize={PAGE_SIZE}
+        extensions={extensions}
       />
     </div>
   )

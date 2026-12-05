@@ -3,9 +3,11 @@ import { UUID_RE } from '@/app/app/quiz/report/_utils/report-view-logic'
 import {
   getAdminQuizReportQuestions,
   getAdminQuizReportSummary,
+  getAdminReportExtensions,
 } from '@/lib/queries/admin-quiz-report'
 import { PAGE_SIZE, type QuizReportQuestion } from '@/lib/queries/quiz-report'
 import type { AdminQuizReportSummary } from '@/lib/queries/quiz-report-types'
+import type { ReportExtension } from '@/lib/queries/report-extensions'
 import { parsePageParam } from '@/lib/utils/parse-page-param'
 
 export type AdminSessionReportData = {
@@ -13,6 +15,7 @@ export type AdminSessionReportData = {
   questions: QuizReportQuestion[]
   totalCount: number
   page: number
+  extensions: ReportExtension[]
 }
 
 const DASHBOARD_URL = '/app/admin/dashboard'
@@ -26,15 +29,17 @@ export async function loadAdminSessionReport(opts: {
   if (!UUID_RE.test(sessionId)) notFound()
 
   const page = parsePageParam(pageParam)
-  const [summary, result] = await Promise.all([
+  const [summary, result, extensions] = await Promise.all([
     getAdminQuizReportSummary(sessionId),
     getAdminQuizReportQuestions({ sessionId, page }),
+    getAdminReportExtensions(sessionId),
   ])
   if (!summary) redirect(DASHBOARD_URL)
   if (!result.ok) redirect(DASHBOARD_URL)
+  if (!extensions) redirect(DASHBOARD_URL)
 
   const totalPages = Math.max(1, Math.ceil(result.totalCount / PAGE_SIZE))
   if (page > totalPages) redirect(`${DASHBOARD_URL}/sessions/${sessionId}?page=${totalPages}`)
 
-  return { summary, questions: result.questions, totalCount: result.totalCount, page }
+  return { summary, questions: result.questions, totalCount: result.totalCount, page, extensions }
 }

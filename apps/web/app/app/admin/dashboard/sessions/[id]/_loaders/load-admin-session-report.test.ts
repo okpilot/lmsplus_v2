@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockSummary, mockQuestions } = vi.hoisted(() => ({
+const { mockSummary, mockQuestions, mockExtensions } = vi.hoisted(() => ({
   mockSummary: vi.fn(),
   mockQuestions: vi.fn(),
+  mockExtensions: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -17,6 +18,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/queries/admin-quiz-report', () => ({
   getAdminQuizReportSummary: mockSummary,
   getAdminQuizReportQuestions: mockQuestions,
+  getAdminReportExtensions: mockExtensions,
 }))
 
 import { loadAdminSessionReport } from './load-admin-session-report'
@@ -34,6 +36,7 @@ function deferred<T>() {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  mockExtensions.mockResolvedValue([])
 })
 
 describe('loadAdminSessionReport', () => {
@@ -88,7 +91,26 @@ describe('loadAdminSessionReport', () => {
 
     const result = await loadAdminSessionReport({ sessionId: SESSION_ID, pageParam: '2' })
 
-    expect(result).toEqual({ summary, questions, totalCount: 25, page: 2 })
+    expect(result).toEqual({ summary, questions, totalCount: 25, page: 2, extensions: [] })
     expect(mockQuestions).toHaveBeenCalledWith({ sessionId: SESSION_ID, page: 2 })
+  })
+
+  it('returns the extensions read for the session', async () => {
+    const extensions = [{ id: 'e1', addedMinutes: 5 }]
+    mockSummary.mockResolvedValue({ mode: 'internal_exam' })
+    mockQuestions.mockResolvedValue({ ok: true, questions: [], totalCount: 0 })
+    mockExtensions.mockResolvedValue(extensions)
+    const result = await loadAdminSessionReport({ sessionId: SESSION_ID })
+    expect(result.extensions).toEqual(extensions)
+    expect(mockExtensions).toHaveBeenCalledWith(SESSION_ID)
+  })
+
+  it('redirects to the admin dashboard when the extensions read fails', async () => {
+    mockSummary.mockResolvedValue({ mode: 'internal_exam' })
+    mockQuestions.mockResolvedValue({ ok: true, questions: [], totalCount: 0 })
+    mockExtensions.mockResolvedValue(null)
+    await expect(loadAdminSessionReport({ sessionId: SESSION_ID })).rejects.toThrow(
+      `REDIRECT:${DASHBOARD}`,
+    )
   })
 })

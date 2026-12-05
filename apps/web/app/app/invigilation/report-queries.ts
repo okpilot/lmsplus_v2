@@ -5,6 +5,7 @@ import { sliceQuestionPage, toAdminSummary } from '@/lib/queries/admin-quiz-repo
 import type { QuizReportQuestionsResult } from '@/lib/queries/quiz-report'
 import { buildAnswerKeyMap, buildDistinctQuestionOrder } from '@/lib/queries/quiz-report-helpers'
 import type { AdminQuizReportSummary } from '@/lib/queries/quiz-report-types'
+import { fetchReportExtensions, type ReportExtension } from '@/lib/queries/report-extensions'
 import {
   type AnswerRow,
   buildReportQuestions,
@@ -80,6 +81,15 @@ export const getInvigilationReportSummary = cache(
     return toInvigilationSummary(row, await loadAnswers(sessionId))
   },
 )
+
+export async function getInvigilationReportExtensions(
+  sessionId: string,
+): Promise<ReportExtension[]> {
+  const { supabase } = await requireStaff()
+  const { data, error } = await fetchReportExtensions(supabase, sessionId)
+  if (error) loadFailure('invigilation report extensions', error.message)
+  return data
+}
 
 async function fetchKeyMaps(supabase: Supabase, sessionId: string) {
   const { data, error } = await fetchAllRpcRows({

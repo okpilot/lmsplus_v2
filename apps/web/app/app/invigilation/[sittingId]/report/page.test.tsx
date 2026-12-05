@@ -1,12 +1,14 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockLoad, mockGate, mockSummaryProps, mockBreakdownProps } = vi.hoisted(() => ({
-  mockLoad: vi.fn(),
-  mockGate: vi.fn(),
-  mockSummaryProps: vi.fn(),
-  mockBreakdownProps: vi.fn(),
-}))
+const { mockLoad, mockGate, mockSummaryProps, mockBreakdownProps, mockExtensionsProps } =
+  vi.hoisted(() => ({
+    mockLoad: vi.fn(),
+    mockGate: vi.fn(),
+    mockSummaryProps: vi.fn(),
+    mockBreakdownProps: vi.fn(),
+    mockExtensionsProps: vi.fn(),
+  }))
 const SITTING = '00000000-0000-4000-a000-0000000000a1'
 
 vi.mock('@/app/app/invigilation/staff-or-load-failure', () => ({ gateStaff: mockGate }))
@@ -26,6 +28,12 @@ vi.mock('@/app/app/quiz/report/_components/staff-report-breakdown', () => ({
     return <div data-testid="question-breakdown" />
   },
 }))
+vi.mock('@/app/app/quiz/report/_components/staff-extensions', () => ({
+  StaffExtensions: (p: unknown) => {
+    mockExtensionsProps(p)
+    return <div data-testid="staff-extensions" />
+  },
+}))
 vi.mock('./_components/invigilation-report-header', () => ({
   InvigilationReportHeader: (p: { studentName: string | null }) => (
     <div data-testid="report-header">{p.studentName}</div>
@@ -42,6 +50,7 @@ beforeEach(() => {
     questions: [],
     totalCount: 0,
     page: 1,
+    extensions: [],
   })
 })
 
@@ -73,6 +82,28 @@ describe('invigilation report page', () => {
     expect(screen.getByTestId('report-header')).toHaveTextContent('Alice Candidate')
     expect(screen.getByTestId('result-summary')).toBeInTheDocument()
     expect(screen.getByTestId('question-breakdown')).toBeInTheDocument()
+  })
+
+  it('passes the loaded extensions to the staff extensions block', async () => {
+    const extensions = [{ id: 'e1', addedMinutes: 5 }]
+    mockLoad.mockResolvedValue({
+      summary: { mode: 'internal_exam', voided: false, studentName: 'Alice Candidate' },
+      questions: [],
+      totalCount: 0,
+      page: 1,
+      extensions,
+    })
+    await renderPage()
+    expect(mockExtensionsProps.mock.calls[0]?.[0]).toEqual({ extensions })
+  })
+
+  it('places the extensions block between the result summary and the breakdown', async () => {
+    await renderPage()
+    const summary = screen.getByTestId('result-summary')
+    const ext = screen.getByTestId('staff-extensions')
+    const breakdown = screen.getByTestId('question-breakdown')
+    expect(summary.compareDocumentPosition(ext) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(ext.compareDocumentPosition(breakdown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('renders the staff breakdown with the loaded questions for a voided attempt with one answer, summary stays voided', async () => {
