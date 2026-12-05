@@ -26,6 +26,7 @@ export function rosterRow(over: Partial<RosterRow> = {}): RosterRow {
     code: null,
     codeExpiresAt: null,
     codeEmailedAt: null,
+    extraSeconds: 0,
     ...over,
   }
 }

@@ -1,3 +1,4 @@
+import { EXTEND_CAP_SECONDS, EXTEND_PRESETS } from '@repo/db/schema'
 import { z } from 'zod'
 import { formatUtc } from '@/lib/utils/format-utc'
 import type { SittingStatus } from '@/lib/utils/sitting-status'
@@ -32,6 +33,30 @@ export function canEndAttempt(
   status: SittingStatus,
 ): boolean {
   return row.status === 'running' && canAddNote(row, status)
+}
+
+/** Whether a timed running attempt can still take another 5-minute preset. */
+export function canExtendAttempt(
+  row: Pick<
+    RosterRow,
+    'status' | 'sessionId' | 'timeLimitSeconds' | 'startedAtMs' | 'extraSeconds'
+  >,
+  status: SittingStatus,
+): boolean {
+  return (
+    canEndAttempt(row, status) &&
+    row.timeLimitSeconds !== null &&
+    row.startedAtMs !== null &&
+    row.extraSeconds + EXTEND_PRESETS[0] <= EXTEND_CAP_SECONDS
+  )
+}
+
+/** The student's clock deadline in epoch ms, or null when untimed or unstarted. */
+export function extendDeadlineMs(
+  row: Pick<RosterRow, 'timeLimitSeconds' | 'startedAtMs' | 'extraSeconds'>,
+): number | null {
+  if (row.timeLimitSeconds === null || row.startedAtMs === null) return null
+  return row.startedAtMs + (row.timeLimitSeconds + row.extraSeconds) * 1000
 }
 
 export function canLogIncident(status: SittingStatus | null): boolean {

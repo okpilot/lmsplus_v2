@@ -37,12 +37,16 @@ function TimeLeft({ row }: Readonly<{ row: RosterRow }>) {
     return <>—</>
   }
   return (
-    <ExamCountdownTimer
-      key={`${row.sessionId}-${row.timeLimitSeconds}`}
-      timeLimitSeconds={row.timeLimitSeconds}
-      startedAt={row.startedAtMs}
-      onExpired={NO_OP}
-    />
+    <span className="flex flex-col">
+      <ExamCountdownTimer
+        key={`${row.sessionId}-${row.timeLimitSeconds}-${row.extraSeconds}`}
+        timeLimitSeconds={row.timeLimitSeconds}
+        extraSeconds={row.extraSeconds}
+        extraCaption="staff"
+        startedAt={row.startedAtMs}
+        onExpired={NO_OP}
+      />
+    </span>
   )
 }
 

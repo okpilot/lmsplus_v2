@@ -31,6 +31,7 @@ function row(over: Record<string, unknown> = {}): RosterRow {
     noteCount: 0,
     endReason: null,
     endReasonText: null,
+    extraSeconds: 0,
     endActor: null,
     ...over,
   } as RosterRow

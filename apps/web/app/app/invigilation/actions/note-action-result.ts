@@ -14,6 +14,10 @@ export const RECORD_GONE = `This record is no longer in your sitting. ${RELOAD}`
 export const ATTEMPT_GONE = `This attempt is no longer in your sitting. ${RELOAD}`
 export const ATTEMPT_NOT_RUNNING =
   'This attempt can no longer be ended here. Reload to see its current state.'
+export const EXTEND_NOT_RUNNING =
+  'Time can no longer be added to this attempt. Reload to see its current state.'
+export const EXTEND_LIMIT =
+  'This extension would go past the 30 min limit. Reload to see the time already added.'
 
 /** `overrides` win over `SITTING_RPC_ERRORS` for the exact RPC token. */
 export function noteFailure(

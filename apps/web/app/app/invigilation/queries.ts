@@ -148,6 +148,7 @@ export type RosterRow = {
   code: string | null
   codeExpiresAt: string | null
   codeEmailedAt: string | null
+  extraSeconds: number
 }
 
 function toEntryStatus(v: string): EntryStatus {
@@ -190,6 +191,7 @@ function toRosterRow(r: RpcRosterRow): RosterRow {
     code: r.code ?? null,
     codeExpiresAt: r.code_expires_at ?? null,
     codeEmailedAt: r.code_emailed_at ?? null,
+    extraSeconds: r.extra_seconds,
   }
 }
 

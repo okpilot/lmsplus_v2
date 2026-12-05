@@ -260,6 +260,7 @@ describe('invigilation staff reads (app-layer integration)', () => {
         code: null,
         codeExpiresAt: null,
         codeEmailedAt: null,
+        extraSeconds: 0,
       })
     })
 
