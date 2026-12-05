@@ -7,10 +7,13 @@ import { formatClock } from '../../_components/format-clock'
 type ExamCountdownTimerProps = {
   timeLimitSeconds: number
   extraSeconds?: number
+  extraCaption?: 'student' | 'staff'
   startedAt: number
   onExpired: () => void
   className?: string
 }
+
+const EXTRA_CAPTION = { student: 'added by your invigilator', staff: 'granted' } as const
 
 function getTimerClass(remaining: number): string {
   if (remaining <= 60) return 'text-danger font-semibold'
@@ -55,6 +58,7 @@ function useCountdownRemaining(
 export function ExamCountdownTimer({
   timeLimitSeconds,
   extraSeconds = 0,
+  extraCaption = 'student',
   startedAt,
   onExpired,
   className,
@@ -72,7 +76,7 @@ export function ExamCountdownTimer({
       </span>
       {extraSeconds > 0 && (
         <span className="text-caption text-muted-foreground">
-          +{Math.round(extraSeconds / 60)} min added by your invigilator
+          {`+${Math.round(extraSeconds / 60)} min ${EXTRA_CAPTION[extraCaption]}`}
         </span>
       )}
     </>

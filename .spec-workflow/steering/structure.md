@@ -303,7 +303,7 @@ All components are Server Components unless they need interactivity. Add `'use c
 
 ### Data fetching: Server Components, GET Route Handlers for client-initiated reads
 
-No `useEffect` for data fetching. Server Components call query functions directly (R1); client-initiated reads use a GET Route Handler per `docs/security.md` § Route Handler reads (R2). Existing Server Action reads (first: #1527) migrate when next reworked; editing one does not require migrating it. Approved `useEffect` patterns: external-system sync (timers, subscriptions; e.g. `apps/web/app/app/_hooks/use-refresh-on-interval.ts`, Decision 273; `apps/web/app/app/internal-exam/_hooks/use-entry-status-poll.ts`, Decision 277) and the hydration guard:
+No `useEffect` for data fetching. Server Components call query functions directly (R1); client-initiated reads use a GET Route Handler per `docs/security.md` § Route Handler reads (R2). Existing Server Action reads (first: #1527) migrate when next reworked; editing one does not require migrating it. Approved `useEffect` patterns: external-system sync (timers, subscriptions; e.g. `apps/web/app/app/_hooks/use-refresh-on-interval.ts`, Decision 273; `apps/web/app/app/internal-exam/_hooks/use-entry-status-poll.ts`, Decision 277; `apps/web/app/app/quiz/session/_hooks/use-session-status-poll.ts`, Decision 301) and the hydration guard:
 
 ```tsx
 const [hydrated, setHydrated] = useState(false)

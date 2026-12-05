@@ -370,3 +370,16 @@ export const EndAttemptSchema = z
     text: z.string().trim().min(1).max(END_REASON_TEXT_MAX),
   })
   .strict()
+
+export const EXTEND_PRESETS = [300, 600, 900] as const
+export const EXTEND_CAP_SECONDS = 1800
+export const EXTEND_REASON_MAX = 500
+
+export const ExtendAttemptSchema = z
+  .object({
+    sessionId: z.uuid(),
+    sittingId: z.uuid(),
+    seconds: z.literal(EXTEND_PRESETS),
+    reason: z.string().trim().min(1).max(EXTEND_REASON_MAX),
+  })
+  .strict()
