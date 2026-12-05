@@ -1,15 +1,15 @@
 /**
- * Red Team Spec: staff-read settle of overdue internal-exam attempts (Vectors QB, QC, #1939)
+ * Red Team Spec: staff-read settle of overdue internal-exam attempts (Vectors QM, QN, #1939)
  *
  * Surface: get_invigilation_sitting → private.settle_overdue_internal_attempts (mig 20261204000200)
  * ends and grades a sitting's open, unvoided, undeleted attempts past private.session_deadline.
  *
- * QB (mass-assignment): the owner of an abandoned overdue attempt writes deleted_at /
+ * QM (mass-assignment): the owner of an abandoned overdue attempt writes deleted_at /
  *   time_limit_seconds / started_at over PostgREST to drop out of the settle filter.
  *   Expected: no row changes; the invigilator read settles it (`internal_exam.expired`, automatic).
  *   CONTROL: a sibling attempt soft-deleted by service role stays unsettled after the same read.
  *
- * QC (race): an invigilator read lands inside the 30 s grace past the time limit.
+ * QN (race): an invigilator read lands inside the 30 s grace past the time limit.
  *   Expected: the in-grace attempt stays open, no audit row.
  *   CONTROL: a sibling attempt past the grace in the same sitting is settled by the same read.
  *
@@ -70,7 +70,7 @@ async function expiredAudits(admin: Admin, sessionId: string) {
   return data ?? []
 }
 
-test.describe('Red Team: staff-read settle of overdue internal-exam attempts (QB, QC)', () => {
+test.describe('Red Team: staff-read settle of overdue internal-exam attempts (QM, QN)', () => {
   test.setTimeout(180_000)
 
   let admin: Admin
@@ -204,7 +204,7 @@ test.describe('Red Team: staff-read settle of overdue internal-exam attempts (QB
     if (errors.length > 0) throw new Error(`cleanup: ${errors.join('; ')}`)
   })
 
-  test('QB: the owner cannot write their overdue attempt out of the settle', async () => {
+  test('QM: the owner cannot write their overdue attempt out of the settle', async () => {
     const sit = await sitting()
     const victim = await attempt(sit, ids.a, LIMIT_S + 300)
     const sibling = await attempt(sit, ids.b, LIMIT_S + 300)
@@ -250,7 +250,7 @@ test.describe('Red Team: staff-read settle of overdue internal-exam attempts (QB
     expect(await expiredAudits(admin, sibling)).toEqual([])
   })
 
-  test('QC: a staff read inside the grace window does not end the attempt', async () => {
+  test('QN: a staff read inside the grace window does not end the attempt', async () => {
     const sit = await sitting()
     const inGrace = await attempt(sit, ids.c, LIMIT_S + 5)
     const pastGrace = await attempt(sit, ids.d, LIMIT_S + GRACE_S + 90)
