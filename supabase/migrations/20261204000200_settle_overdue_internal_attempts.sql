@@ -21,7 +21,8 @@ BEGIN
   -- security.md §15 exception (g): cancelled sittings are soft-deleted and stay readable
   PERFORM 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = p_org FOR UPDATE;
   FOR r IN
-    SELECT qs.id, qs.student_id, qs.organization_id, qs.mode, qs.config, qs.total_questions
+    SELECT qs.id, qs.student_id, qs.organization_id, qs.mode, qs.config, qs.total_questions,
+           qs.started_at, qs.time_limit_seconds, qs.extra_seconds
       FROM public.quiz_sessions qs
      WHERE qs.organization_id = p_org AND qs.mode = 'internal_exam'
        AND qs.ended_at IS NULL AND qs.voided_at IS NULL AND qs.deleted_at IS NULL
@@ -48,7 +49,7 @@ BEGIN
       END;
 
       UPDATE public.quiz_sessions
-         SET ended_at = now(), correct_count = v_correct_count, score_percentage = v_score, passed = v_passed
+         SET ended_at = private.session_deadline(r.started_at, r.time_limit_seconds, r.extra_seconds), correct_count = v_correct_count, score_percentage = v_score, passed = v_passed
        WHERE id = r.id;
 
       -- security.md §15 exception (f)

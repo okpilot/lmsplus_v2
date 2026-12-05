@@ -624,4 +624,25 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
     must(await invigilation(sid), 'read 2')
     expect(await ended()).toBe(30)
   }, 280_000)
+
+  it('AC14: a late settle stamps ended_at at the attempt deadline, not the read time', async () => {
+    const sid = await sitting()
+    const a = await attempt({ sittingId: sid, answers: 2, ago: 10_800, limit: 1800, extra: 120 })
+    const { data: before, error: beforeErr } = await admin
+      .from('quiz_sessions')
+      .select('started_at')
+      .eq('id', a.session)
+      .single()
+    expect(beforeErr).toBeNull()
+    const startedMs = new Date(String(before?.started_at)).getTime()
+
+    must(await invigilation(sid), 'get_invigilation_sitting')
+    const readMs = Date.now()
+
+    const got = await row(a.session)
+    expect(got.ended_at).not.toBeNull()
+    const endedMs = new Date(String(got.ended_at)).getTime()
+    expect(endedMs).toBe(startedMs + (1800 + 120 + 30) * 1000)
+    expect(endedMs).toBeLessThan(readMs)
+  }, 90_000)
 })
