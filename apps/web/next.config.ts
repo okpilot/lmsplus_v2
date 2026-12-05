@@ -38,6 +38,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   devIndicators: { position: 'bottom-right' },
+  experimental: { agentUpgrade: false },
   async headers() {
     return [
       { source: '/(.*)', headers: securityHeaders },
