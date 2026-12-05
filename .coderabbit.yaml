@@ -643,8 +643,8 @@ reviews:
           App deadlines read stored `extra_seconds` through `apps/web/lib/session-deadline.ts` (countdown,
           `isExamOverdue` via `isSessionOverdue`, the session loader and the session-status poll, Decision 301);
           the roster Extend gate (`extendDeadlineMs` in `apps/web/app/app/invigilation/_utils/notes.ts`) uses
-          `effectiveLimitSeconds` with no grace, matching `extend_internal_attempt`. Flag an app deadline built
-          from `time_limit_seconds` alone.
+          `effectiveLimitSeconds` with no grace, matching `extend_internal_attempt`. Flag an `internal_exam` app
+          deadline built from `time_limit_seconds` alone.
           `quiz_sessions.end_reason` and `end_reason_text` have no `authenticated` UPDATE grant;
           `end_internal_attempt` (mig `20261130000890`) and `end_finished_attempt_misconduct` (mig `20261130000900`, admin only, finished attempts) are the only writers. Flag any client/student
           write to them and any GRANT adding them.
