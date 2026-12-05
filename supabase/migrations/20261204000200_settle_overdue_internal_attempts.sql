@@ -18,6 +18,7 @@ DECLARE
   v_role text;
 BEGIN
   -- sitting before session: same order as end_internal_attempt and prune_passed_entries
+  -- security.md §15 exception (g): cancelled sittings are soft-deleted and stay readable
   PERFORM 1 FROM public.exam_sittings s WHERE s.id = p_sitting_id AND s.organization_id = p_org FOR UPDATE;
   FOR r IN
     SELECT qs.id, qs.student_id, qs.organization_id, qs.mode, qs.config, qs.total_questions
@@ -28,7 +29,7 @@ BEGIN
        AND now() > private.session_deadline(qs.started_at, qs.time_limit_seconds, qs.extra_seconds)
        AND EXISTS (SELECT 1 FROM public.internal_exam_codes c
                      JOIN public.exam_sitting_entries e ON e.id = c.sitting_entry_id
-                    WHERE c.consumed_session_id = qs.id AND e.sitting_id = p_sitting_id AND c.deleted_at IS NULL)
+                    WHERE c.consumed_session_id = qs.id AND e.sitting_id = p_sitting_id AND c.deleted_at IS NULL AND e.deleted_at IS NULL)
      ORDER BY qs.id LIMIT p_limit FOR UPDATE OF qs SKIP LOCKED
   LOOP
     BEGIN
