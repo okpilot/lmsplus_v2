@@ -656,7 +656,8 @@ reviews:
           `staff_role = 'admin'`; flag any relaxation. Flag a student-facing read (RPC or route) that
           returns `end_reason_text`, except the student's own `quiz_sessions` row under RLS and the
           student GDPR export; `list_my_internal_exam_history` returns the `end_reason` category only, plus `end_actor`.
-          The `internal_exam.time_extended` audit reason text is readable by admins and the actor only; flag
+          The `internal_exam.time_extended` audit reason text is readable by admins and the actor, and by the
+          sitting's invigilator after the attempt ends via `list_invigilation_report_extensions`; flag
           any student-facing read or copy of it into a candidate-visible surface (Decision 302).
           `private.session_deadline` keeps EXECUTE revoked from PUBLIC, anon and authenticated; flag
           any GRANT of it.
@@ -1049,7 +1050,8 @@ reviews:
           Block if any is missing.
           EXCEPTION: the invigilation report RPCs `get_invigilation_report_session`,
           `list_invigilation_report_answers`, `list_invigilation_report_questions`,
-          `get_invigilation_report_answer_keys` (docs/security.md § Post-Session Exception:
+          `get_invigilation_report_answer_keys`, `list_invigilation_report_extensions` (mig
+          20261205000100) (docs/security.md § Post-Session Exception:
           Invigilation Report RPCs, #1924). Verify each calls `private.invigilation_report_guard`
           (sitting_staff_guard, invigilated_attempt, the attempt's `ended_at IS NOT NULL AND
           deleted_at IS NULL`), only `get_invigilation_report_answer_keys` returns keys, and a
