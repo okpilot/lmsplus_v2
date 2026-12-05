@@ -58,8 +58,12 @@ function PresetPicker({ value, extraSeconds, disabled, onChange }: Readonly<Pick
       className="grid gap-2 sm:grid-cols-3"
     >
       {EXTEND_PRESETS.map((p) => (
-        <Label key={p} className="cursor-pointer gap-2 text-body text-foreground">
-          <Radio value={String(p)} disabled={extraSeconds + p > EXTEND_CAP_SECONDS} />+{p / 60} min
+        <Label
+          key={p}
+          className="cursor-pointer gap-2 text-body text-foreground has-data-disabled:cursor-not-allowed"
+        >
+          <Radio value={String(p)} disabled={extraSeconds + p > EXTEND_CAP_SECONDS} />
+          <span className="peer-data-disabled:opacity-disabled">+{p / 60} min</span>
         </Label>
       ))}
     </RadioGroup>
