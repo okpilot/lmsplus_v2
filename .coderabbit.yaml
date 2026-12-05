@@ -636,17 +636,23 @@ reviews:
           `extra_seconds`. An `internal_exam` finish/answer deadline in SQL must be
           `private.session_deadline(started_at, time_limit_seconds, extra_seconds)`; flag one that
           omits `extra_seconds` or the 30 s grace, or inlines `started_at + time_limit_seconds`.
+          Exception: `extend_internal_attempt` (mig `20261203000400`) compares
+          `started_at + (time_limit_seconds + extra_seconds)` inline with no grace by design (Decision 302).
+          `quiz_sessions.extra_seconds` is written only by `extend_internal_attempt` (presets 300/600/900,
+          total <= 1800, running attempts only); flag any other writer.
           `quiz_sessions.end_reason` and `end_reason_text` have no `authenticated` UPDATE grant;
           `end_internal_attempt` (mig `20261130000890`) and `end_finished_attempt_misconduct` (mig `20261130000900`, admin only, finished attempts) are the only writers. Flag any client/student
           write to them and any GRANT adding them.
-          Sitting-staff write RPCs (`end_internal_attempt`, note and incident writers) call
-          `private.sitting_staff_guard()` first; attempt-scoped writers (`end_internal_attempt`, note
+          Sitting-staff write RPCs (`end_internal_attempt`, `extend_internal_attempt`, note and incident writers) call
+          `private.sitting_staff_guard()` first; attempt-scoped writers (`end_internal_attempt`, `extend_internal_attempt`, note
           writers) resolve the attempt via `private.invigilated_attempt`, incident writers check the
           sitting via `private.sitting_invigilator_check`; flag one that does not. In `end_internal_attempt`, past `private.session_deadline` a
           `technical` end is refused for everyone and `misconduct` is accepted only for
           `staff_role = 'admin'`; flag any relaxation. Flag a student-facing read (RPC or route) that
           returns `end_reason_text`, except the student's own `quiz_sessions` row under RLS and the
           student GDPR export; `list_my_internal_exam_history` returns the `end_reason` category only, plus `end_actor`.
+          The `internal_exam.time_extended` audit reason text is readable by admins and the actor only; flag
+          any student-facing read or copy of it into a candidate-visible surface (Decision 302).
           `private.session_deadline` keeps EXECUTE revoked from PUBLIC, anon and authenticated; flag
           any GRANT of it.
         - Reserved void reasons (docs/security.md §11b "Sitting codes"): the system tokens

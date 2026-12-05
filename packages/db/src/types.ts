@@ -2351,6 +2351,10 @@ export type Database = {
         Args: { p_reason: string; p_session_id: string; p_text: string }
         Returns: undefined
       }
+      extend_internal_attempt: {
+        Args: { p_reason: string; p_seconds: number; p_session_id: string }
+        Returns: number
+      }
       finish_quiz_session: {
         Args: { p_device_id: string; p_session_id: string }
         Returns: Json
@@ -2893,6 +2897,7 @@ export type Database = {
           end_reason_text: string
           ended_at: string
           entry_id: string
+          extra_seconds: number
           full_name: string
           id_checked_at: string
           last_activity: string

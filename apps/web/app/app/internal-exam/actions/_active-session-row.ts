@@ -78,12 +78,41 @@ function validateRow(row: ActiveRow): Valid | string {
   return { questionIds, passMark, timeLimitSeconds: limit }
 }
 
+const NOT_OVERDUE_MESSAGE = 'session is not overdue'
+
+// A refusal "session is not overdue" means the row was read before an extension committed: re-read once
+// and reclassify. No second RPC; an unreadable or invalid row falls to orphaned.
+async function rereadAfterNotOverdue(supabase: SupabaseClient, row: ActiveRow): Promise<RowClass> {
+  const orphaned: RowClass = { kind: 'orphaned', reason: AUTO_COMPLETE_FAILED }
+  const { data, error } = await supabase
+    .from('quiz_sessions')
+    .select(`${COLUMNS}, ended_at`)
+    .eq('id', row.id)
+    .eq('mode', 'internal_exam')
+    .is('deleted_at', null)
+    .maybeSingle()
+  if (error) {
+    console.error('[getActiveInternalExamSession] Re-read failed:', row.id, error.message)
+    return orphaned
+  }
+  if (!data || data.ended_at) return { kind: 'expired' }
+  const fresh = data as unknown as ActiveRow
+  const valid = validateRow(fresh)
+  if (typeof valid === 'string') return orphaned
+  return { kind: 'session', session: toActiveSession(fresh, valid) }
+}
+
 // Auto-complete failed: orphaned, so the discard-only banner handles it.
-async function settleOverdue(supabase: SupabaseClient, id: string): Promise<RowClass> {
-  const { error } = await supabase.rpc('complete_overdue_exam_session', { p_session_id: id })
+async function settleOverdue(supabase: SupabaseClient, row: ActiveRow): Promise<RowClass> {
+  const { error } = await supabase.rpc('complete_overdue_exam_session', { p_session_id: row.id })
   if (!error) return { kind: 'expired' }
-  console.error('[getActiveInternalExamSession] Auto-complete failed:', id, error.message)
-  return { kind: 'orphaned', reason: AUTO_COMPLETE_FAILED }
+  const outcome: RowClass = error.message.includes(NOT_OVERDUE_MESSAGE)
+    ? await rereadAfterNotOverdue(supabase, row)
+    : { kind: 'orphaned', reason: AUTO_COMPLETE_FAILED }
+  if (outcome.kind === 'orphaned') {
+    console.error('[getActiveInternalExamSession] Auto-complete failed:', row.id, error.message)
+  }
+  return outcome
 }
 
 function toActiveSession(row: ActiveRow, valid: Valid): ActiveInternalExamSession {
@@ -105,7 +134,7 @@ export async function classifyActiveRow(
   const valid = validateRow(row)
   if (typeof valid === 'string') return { kind: 'orphaned', reason: valid }
   if (isExamOverdue(row.started_at, valid.timeLimitSeconds, row.extra_seconds)) {
-    return settleOverdue(supabase, row.id)
+    return settleOverdue(supabase, row)
   }
   return { kind: 'session', session: toActiveSession(row, valid) }
 }
