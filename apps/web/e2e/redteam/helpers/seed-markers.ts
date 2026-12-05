@@ -206,3 +206,5 @@ export const E2E_REDTEAM_PO_STUDENT_PASSWORD = 'redteam-po-self-void-student-202
 export const E2E_REDTEAM_STAFF_READS_MARKER = '[E2E_REDTEAM_STAFF_READS]'
 // settle overdue attempts spec (Vectors QM, QN, #1939): written into fixture quiz_sessions as `config.e2e_marker`.
 export const E2E_REDTEAM_SETTLE_MARKER = '[E2E_REDTEAM_SETTLE]'
+// settle scope spec (Vectors QO, QP, #1939): written into fixture quiz_sessions as `config.e2e_marker`.
+export const E2E_REDTEAM_SETTLE_SCOPE_MARKER = '[E2E_REDTEAM_SETTLE_SCOPE]'
