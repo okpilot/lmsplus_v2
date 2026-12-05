@@ -75,7 +75,7 @@ function RowFacts({ row, sittingId }: Readonly<{ row: RosterRow; sittingId: stri
       <div className="lg:hidden">
         Result: <Result row={row} />
       </div>
-      {endDetail !== null && <p className="whitespace-pre-wrap break-words">{endDetail}</p>}
+      {endDetail !== null && <p className="whitespace-pre-wrap wrap-anywhere">{endDetail}</p>}
       {report !== null && (
         <p>
           <Link
