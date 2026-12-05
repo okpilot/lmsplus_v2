@@ -67,8 +67,28 @@ function PresetPicker({ value, extraSeconds, disabled, onChange }: Readonly<Pick
 }
 
 function effectivePreset(seconds: Preset, extraSeconds: number): Preset | null {
-  const enabled = EXTEND_PRESETS.filter((p) => extraSeconds + p <= EXTEND_CAP_SECONDS)
-  return enabled.includes(seconds) ? seconds : (enabled.at(-1) ?? null)
+  return extraSeconds + seconds <= EXTEND_CAP_SECONDS ? seconds : null
+}
+
+type CloseArgs = {
+  pending: boolean
+  reset: () => void
+  resetAction: () => void
+  onOpenChange: (open: boolean) => void
+}
+
+function useDialogClose({ pending, reset, resetAction, onOpenChange }: Readonly<CloseArgs>) {
+  const close = () => {
+    reset()
+    resetAction()
+    onOpenChange(false)
+  }
+  const handleOpenChange = (next: boolean) => {
+    if (pending) return
+    if (next) onOpenChange(true)
+    else close()
+  }
+  return { close, handleOpenChange }
 }
 
 function useExtendForm(p: Readonly<Props>) {
@@ -90,16 +110,12 @@ function useExtendForm(p: Readonly<Props>) {
     return result
   })
   const trimmed = text.trim()
-  const close = () => {
-    reset()
-    action.reset()
-    onOpenChange(false)
-  }
-  const handleOpenChange = (next: boolean) => {
-    if (action.pending) return
-    if (next) onOpenChange(true)
-    else close()
-  }
+  const { close, handleOpenChange } = useDialogClose({
+    pending: action.pending,
+    reset,
+    resetAction: action.reset,
+    onOpenChange,
+  })
   const submit = () => {
     if (effective !== null) void action.run({ seconds: effective, reason: trimmed })
   }
@@ -115,11 +131,40 @@ function AddedCaption({ extraSeconds }: Readonly<{ extraSeconds: number }>) {
   )
 }
 
+type FieldsProps = {
+  f: ReturnType<typeof useExtendForm>
+  extraSeconds: number
+  textareaId: string
+}
+
+function ExtendFields({ f, extraSeconds, textareaId }: Readonly<FieldsProps>) {
+  const { action } = f
+  return (
+    <>
+      <PresetPicker
+        value={f.effective}
+        extraSeconds={extraSeconds}
+        disabled={action.pending}
+        onChange={f.setSeconds}
+      />
+      <AddedCaption extraSeconds={extraSeconds} />
+      <NoteField
+        id={textareaId}
+        label="Reason"
+        text={f.text}
+        pending={action.pending}
+        onChange={f.setText}
+        max={EXTEND_REASON_MAX}
+      />
+      <FieldError role="alert">{action.error}</FieldError>
+    </>
+  )
+}
+
 /** Adds a preset amount of time to one running attempt with a required reason. */
 export function ExtendAttemptDialog(props: Readonly<Props>) {
   const { open, lead, extraSeconds, finalFocus, textareaId } = props
   const f = useExtendForm(props)
-  const { action } = f
   return (
     <Dialog open={open} onOpenChange={f.handleOpenChange}>
       <DialogContent className="sm:max-w-dialog-md" finalFocus={finalFocus}>
@@ -127,25 +172,10 @@ export function ExtendAttemptDialog(props: Readonly<Props>) {
           <DialogTitle>Extend time</DialogTitle>
           <DialogDescription>{lead}</DialogDescription>
         </DialogHeader>
-        <PresetPicker
-          value={f.effective}
-          extraSeconds={extraSeconds}
-          disabled={action.pending}
-          onChange={f.setSeconds}
-        />
-        <AddedCaption extraSeconds={extraSeconds} />
-        <NoteField
-          id={textareaId}
-          label="Reason"
-          text={f.text}
-          pending={action.pending}
-          onChange={f.setText}
-          max={EXTEND_REASON_MAX}
-        />
-        <FieldError role="alert">{action.error}</FieldError>
+        <ExtendFields f={f} extraSeconds={extraSeconds} textareaId={textareaId} />
         <AttemptFooter
           submitLabel="Extend time"
-          pending={action.pending}
+          pending={f.action.pending}
           ready={f.effective !== null && f.trimmed.length > 0}
           onCancel={f.close}
           onSubmit={f.submit}

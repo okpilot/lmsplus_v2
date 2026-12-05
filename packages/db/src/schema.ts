@@ -379,7 +379,7 @@ export const ExtendAttemptSchema = z
   .object({
     sessionId: z.uuid(),
     sittingId: z.uuid(),
-    seconds: z.union([z.literal(300), z.literal(600), z.literal(900)]),
+    seconds: z.literal(EXTEND_PRESETS),
     reason: z.string().trim().min(1).max(EXTEND_REASON_MAX),
   })
   .strict()

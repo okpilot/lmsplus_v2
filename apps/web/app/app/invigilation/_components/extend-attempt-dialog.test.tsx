@@ -238,7 +238,7 @@ describe('Extend time dialog (AC 6)', () => {
     await waitFor(() => expect(fetchMock.mock.calls.length).toBe(before + 1))
   })
 
-  it('falls back to the largest enabled preset when the selected one becomes disabled (F3)', async () => {
+  it('clears the choice and disables submit when the selected preset no longer fits', async () => {
     m.extend.mockResolvedValue({ success: true })
     const view = renderTable([row({ extraSeconds: 900 })])
     const user = userEvent.setup()
@@ -246,9 +246,12 @@ describe('Extend time dialog (AC 6)', () => {
     await user.click(radio(d, '+15 min'))
     expect(radio(d, '+15 min')).toBeChecked()
     view.rerender(tableEl([row({ extraSeconds: 1500 })]))
-    expect(radio(d, '+5 min')).toBeChecked()
-    expect(radio(d, '+15 min')).not.toBeChecked()
+    expect(within(d).queryAllByRole('radio', { checked: true })).toEqual([])
+    expect(isDisabled(radio(d, '+5 min'))).toBe(false)
     await user.type(within(d).getByRole('textbox'), 'x')
+    expect(submit(d)).toBeDisabled()
+    expect(m.extend).not.toHaveBeenCalled()
+    await user.click(radio(d, '+5 min'))
     await user.click(submit(d))
     await waitFor(() => expect(m.extend).toHaveBeenCalledTimes(1))
     expect(m.extend).toHaveBeenCalledWith(expect.objectContaining({ seconds: 300 }))

@@ -1,5 +1,6 @@
 import { EXTEND_CAP_SECONDS, EXTEND_PRESETS } from '@repo/db/schema'
 import { z } from 'zod'
+import { effectiveLimitSeconds } from '@/lib/session-deadline'
 import { formatUtc } from '@/lib/utils/format-utc'
 import type { SittingStatus } from '@/lib/utils/sitting-status'
 import type { Viewer } from '../[sittingId]/load-sitting-view'
@@ -56,7 +57,7 @@ export function extendDeadlineMs(
   row: Pick<RosterRow, 'timeLimitSeconds' | 'startedAtMs' | 'extraSeconds'>,
 ): number | null {
   if (row.timeLimitSeconds === null || row.startedAtMs === null) return null
-  return row.startedAtMs + (row.timeLimitSeconds + row.extraSeconds) * 1000
+  return row.startedAtMs + effectiveLimitSeconds(row.timeLimitSeconds, row.extraSeconds) * 1000
 }
 
 export function canLogIncident(status: SittingStatus | null): boolean {
