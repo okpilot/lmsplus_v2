@@ -25,6 +25,7 @@ function parseEntry(raw: unknown): RosterEntry | null {
   const entryId = str(r.entry_id)
   const subjectId = str(r.subject_id)
   if (!entryId || !subjectId || !status || !STATUSES.has(status)) return null
+  const endReason = toEndReason(r.end_reason)
   return {
     entryId,
     subjectId,
@@ -33,8 +34,8 @@ function parseEntry(raw: unknown): RosterEntry | null {
     courseId: str(r.course_id),
     courseName: str(r.course_name),
     status: status as EntryStatus,
-    endReason: toEndReason(r.end_reason),
-    endReasonText: toEndReason(r.end_reason) === null ? null : str(r.end_reason_text),
+    endReason,
+    endReasonText: endReason === null ? null : str(r.end_reason_text),
     endActor: toEndActor(r.end_actor),
     attemptNumber: numOrNull(r.attempt_number),
     passed: typeof r.passed === 'boolean' ? r.passed : null,

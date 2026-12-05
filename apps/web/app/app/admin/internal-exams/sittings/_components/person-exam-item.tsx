@@ -70,10 +70,10 @@ function ExamFacts({
       <div className="flex w-col-lg shrink-0 flex-col items-start gap-1">
         <Code entry={entry} who={`${entry.subjectShort}, ${personName}`} />
       </div>
-      <div className="lg:w-col-xl lg:shrink-0">
+      <div className="min-w-0 lg:w-col-xl lg:shrink-0">
         <StatusText label={status.label} tone={status.tone} caption={caption || undefined} />
         {endDetail !== null && (
-          <p className="text-caption text-muted-foreground whitespace-pre-wrap break-words">
+          <p className="relative z-sticky text-caption text-muted-foreground whitespace-pre-wrap break-words">
             {endDetail}
           </p>
         )}
