@@ -118,6 +118,23 @@ describe('Incident dialog add mode (B8)', () => {
     expect(m.add).toHaveBeenCalledTimes(1)
   })
 
+  it('dims every option label while pending', async () => {
+    m.add.mockReturnValue(new Promise(() => {}))
+    const user = userEvent.setup()
+    const dialog = await openAdd(user)
+    await fill(user, dialog, 'Other', 'x')
+    await user.click(submitAdd(dialog))
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled(),
+    )
+    for (const r of within(dialog).getAllByRole('radio')) {
+      const label = r.closest('label')
+      expect(label).toHaveClass('has-data-disabled:cursor-not-allowed')
+      expect(label?.lastElementChild).toHaveClass('peer-data-disabled:opacity-disabled')
+      expect(r).toHaveAttribute('data-disabled')
+    }
+  })
+
   it('shows failure copy in role="alert" and keeps the category and text', async () => {
     m.add.mockResolvedValue({ success: false, error: 'This sitting is not open.' })
     const user = userEvent.setup()
