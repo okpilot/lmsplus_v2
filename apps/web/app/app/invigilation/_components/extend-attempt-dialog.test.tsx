@@ -138,10 +138,10 @@ describe('Extend time dialog (AC 6)', () => {
     const disabledText = disabledLabel?.lastElementChild
     expect(disabledText).toHaveClass('peer-data-disabled:opacity-disabled')
     expect(disabledLabel).toHaveClass('has-data-disabled:cursor-not-allowed')
-    const peer = disabledLabel?.querySelector('.peer')
-    expect(peer).not.toBeNull()
+    expect(disabledRadio).toHaveClass('peer')
+    expect(disabledRadio.parentElement).toBe(disabledText?.parentElement)
     expect(
-      (peer?.compareDocumentPosition(disabledText as Element) ?? 0) &
+      disabledRadio.compareDocumentPosition(disabledText as Element) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     const enabledRadio = radio(d, '+5 min')

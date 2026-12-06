@@ -132,6 +132,12 @@ describe('Incident dialog add mode (B8)', () => {
       expect(label).toHaveClass('has-data-disabled:cursor-not-allowed')
       expect(label?.lastElementChild).toHaveClass('peer-data-disabled:opacity-disabled')
       expect(r).toHaveAttribute('data-disabled')
+      expect(r).toHaveClass('peer')
+      expect(r.parentElement).toBe(label?.lastElementChild?.parentElement)
+      expect(
+        r.compareDocumentPosition(label?.lastElementChild as Element) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
     }
   })
 
