@@ -50,6 +50,18 @@ const STU = cred('s')
 const STU2 = cred('s2')
 const STU3 = cred('s3')
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+/** Asserts every documented column of one extension row. */
+function expectRow(row: Row | undefined, want: { reason: string; name: string }, who: string) {
+  expect(row, who).toBeDefined()
+  expect(row?.id, who).toMatch(UUID_RE)
+  expect(row?.added_seconds, who).toBe(300)
+  expect(row?.reason, who).toBe(want.reason)
+  expect(row?.granted_by_name, who).toBe(want.name)
+  expect(Number.isNaN(Date.parse(String(row?.created_at))), who).toBe(false)
+}
+
 async function read(client: SupabaseClient, sessionId: string) {
   const { data, error } = await client.rpc(FN, { p_session_id: sessionId })
   if (data !== null) expect(Array.isArray(data)).toBe(true)
@@ -174,10 +186,15 @@ test.describe('Red Team: invigilation report extensions scope (QM)', () => {
 
   test('QM: only the current invigilator or org admin reads an ended attempt extensions', async () => {
     const reasonA = `${MARKER} ext-A`
+    const reasonR = `${MARKER} ext-R`
+    const insRow = await admin.from('users').select('full_name').eq('id', insId).single()
+    expect(insRow.error).toBeNull()
+    const insName = insRow.data?.full_name as string
+    expect(insName).toBeTruthy()
     const A = await attempt(stuIds[0] as string)
     await extend(A.sessionId, reasonA)
     const R = await attempt(stuIds[1] as string)
-    await extend(R.sessionId, `${MARKER} ext-R`)
+    await extend(R.sessionId, reasonR)
     const B = await attempt(stuIds[2] as string)
     await end(A.sessionId)
     await end(B.sessionId)
@@ -190,8 +207,7 @@ test.describe('Red Team: invigilation report extensions scope (QM)', () => {
       const r = await read(client, A.sessionId)
       expect(r.err, who).toBeNull()
       expect(r.data, who).toHaveLength(1)
-      expect((r.data as Row[])[0], who).toMatchObject({ added_seconds: 300, reason: reasonA })
-      expect((r.data as Row[])[0]?.granted_by_name, who).not.toBe('Unknown')
+      expectRow((r.data as Row[])[0], { reason: reasonA, name: insName }, who)
     }
 
     // No cross-session rows: B has no extension.
@@ -224,6 +240,7 @@ test.describe('Red Team: invigilation report extensions scope (QM)', () => {
     const rEnded = await read(ins, R.sessionId)
     expect(rEnded.err).toBeNull()
     expect(rEnded.data).toHaveLength(1)
+    expectRow((rEnded.data as Row[])[0], { reason: reasonR, name: insName }, 'ended R')
 
     // Reassignment away revokes INS; the new invigilator reads.
     const re = await admin
@@ -239,5 +256,6 @@ test.describe('Red Team: invigilation report extensions scope (QM)', () => {
     const now = await read(ins2, A.sessionId)
     expect(now.err).toBeNull()
     expect(now.data).toHaveLength(1)
+    expectRow((now.data as Row[])[0], { reason: reasonA, name: insName }, 'new invigilator')
   })
 })

@@ -15,7 +15,7 @@ BEGIN
          COALESCE(a.full_name, 'Unknown'), ae.created_at
     FROM public.audit_events ae
     -- security.md §15 exception (f): a deactivated granter stays named
-    JOIN public.users a ON a.id = ae.actor_id
+    LEFT JOIN public.users a ON a.id = ae.actor_id AND a.organization_id = v_g.org_id
    WHERE ae.organization_id = v_g.org_id
      AND ae.event_type = 'internal_exam.time_extended'
      AND ae.resource_type = 'quiz_session'

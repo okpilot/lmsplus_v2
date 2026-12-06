@@ -327,6 +327,37 @@ describe('RPC: list_invigilation_report_extensions', () => {
     }
   })
 
+  it('E11: a granter moved to another org is shown as Unknown and the row is kept', async () => {
+    const w = await extended()
+    const realName = await nameOf(ids.a1 as string)
+    expect(realName).not.toBe('Unknown')
+    must(
+      await admin
+        .from('users')
+        .update({ organization_id: otherOrg })
+        .eq('id', ids.a1 as string)
+        .select('id'),
+      'move granter',
+    )
+    try {
+      const rows = must<Row[]>(await list(clients.i1 as Client, w.session), 'rows')
+      expect(rows.map((r) => r.reason)).toEqual(['Fire alarm', 'Desk fault'])
+      expect(rows.map((r) => r.granted_by_name)).toEqual([
+        await nameOf(ids.i1 as string),
+        'Unknown',
+      ])
+    } finally {
+      must(
+        await admin
+          .from('users')
+          .update({ organization_id: org })
+          .eq('id', ids.a1 as string)
+          .select('id'),
+        'restore granter org',
+      )
+    }
+  })
+
   it('E8: a NULL session id is invalid_input', async () => {
     expect((await list(clients.i1 as Client, null)).error?.message).toBe('invalid_input')
   })
