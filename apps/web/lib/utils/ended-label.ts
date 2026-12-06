@@ -16,6 +16,12 @@ export const END_REASON_KIND_LABEL: Record<EndReason, string> = {
   technical: 'Technical or medical',
 }
 
+export function endReasonDetail(endReason: EndReason | null, text: string | null): string | null {
+  if (endReason === null) return null
+  const kind = END_REASON_KIND_LABEL[endReason]
+  return text ? `End reason: ${kind} — ${text}` : `End reason: ${kind}`
+}
+
 export function toEndReason(v: unknown): EndReason | null {
   return END_REASONS.find((reason) => reason === v) ?? null
 }

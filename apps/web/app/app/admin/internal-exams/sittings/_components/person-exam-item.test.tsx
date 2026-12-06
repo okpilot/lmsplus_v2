@@ -26,6 +26,7 @@ const entry = (over: Partial<RosterEntry> = {}): RosterEntry => ({
   status: 'ready',
   endReason: null,
   endActor: null,
+  endReasonText: null,
   attemptNumber: null,
   passed: null,
   score: null,
@@ -112,5 +113,32 @@ describe('PersonExamItem view-attempt row link', () => {
     ui({ status: 'ready' })
     expect(screen.queryByRole('link', { name: /View attempt/i })).not.toBeInTheDocument()
     expect(screen.getByText('ABCD1234')).toBeInTheDocument()
+  })
+})
+
+describe('PersonExamItem end reason line (#1778)', () => {
+  it('shows "End reason: Misconduct — <text>" under the status for an ended attempt', () => {
+    ui({
+      status: 'voided_attempt',
+      endReason: 'misconduct',
+      endActor: 'invigilator',
+      endReasonText: 'Phone on desk',
+    })
+    expect(screen.getByText('End reason: Misconduct — Phone on desk')).toBeInTheDocument()
+  })
+
+  it('names the technical kind', () => {
+    ui({
+      status: 'voided_attempt',
+      endReason: 'technical',
+      endActor: 'admin',
+      endReasonText: 'Power cut',
+    })
+    expect(screen.getByText('End reason: Technical or medical — Power cut')).toBeInTheDocument()
+  })
+
+  it('shows no end reason line when endReason is null', () => {
+    ui({ endReason: null, endReasonText: null })
+    expect(screen.queryByText(/^End reason:/)).not.toBeInTheDocument()
   })
 })

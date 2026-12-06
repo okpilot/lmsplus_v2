@@ -1,4 +1,3 @@
-import { END_REASON_KIND_LABEL } from '@/lib/utils/ended-label'
 import { formatUtc } from '@/lib/utils/format-utc'
 import {
   codeValidityText,
@@ -30,14 +29,6 @@ export function lastActivityText(row: Pick<RosterRow, 'lastActivity'>): string {
     { hour: '2-digit', minute: '2-digit', second: '2-digit' },
     { label: false },
   )
-}
-
-export function endReasonDetail(
-  row: Pick<RosterRow, 'endReason' | 'endReasonText'>,
-): string | null {
-  if (row.endReason === null) return null
-  const kind = END_REASON_KIND_LABEL[row.endReason]
-  return row.endReasonText ? `End reason: ${kind} — ${row.endReasonText}` : `End reason: ${kind}`
 }
 
 /** The access code to show; null when the RPC withholds it (non-admin, voided, expired unconsumed) or the status hides it. */
