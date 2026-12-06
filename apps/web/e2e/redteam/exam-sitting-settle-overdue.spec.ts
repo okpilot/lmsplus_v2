@@ -252,8 +252,8 @@ test.describe('Red Team: staff-read settle of overdue internal-exam attempts (QM
 
   test('QN: a staff read inside the grace window does not end the attempt', async () => {
     const sit = await sitting()
-    const inGrace = await attempt(sit, ids.c, LIMIT_S + 5)
     const pastGrace = await attempt(sit, ids.d, LIMIT_S + GRACE_S + 90)
+    const inGrace = await attempt(sit, ids.c, LIMIT_S + 5)
     const before = await sessionOf(admin, inGrace)
     expect(before).toMatchObject({ ended_at: null, voided_at: null, deleted_at: null })
 

@@ -250,7 +250,7 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
       }
     }
     if (!o.voided) {
-      must(
+      const backdated = must(
         await admin
           .from('quiz_sessions')
           .update({ started_at: secondsAgo(o.ago ?? 200) })
@@ -258,6 +258,7 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
           .select('id'),
         'backdate',
       )
+      expect(backdated).toEqual([{ id: session }])
     }
     return { studentId, session, client, email }
   }
@@ -325,7 +326,7 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
       })
       expect(error).toBeNull()
     }
-    must(
+    const backdated = must(
       await admin
         .from('quiz_sessions')
         .update({ started_at: secondsAgo(200) })
@@ -333,6 +334,7 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
         .select('id'),
       'baseline backdate',
     )
+    expect(backdated).toEqual([{ id }])
     const { error } = await client.rpc('complete_overdue_exam_session', { p_session_id: id })
     expect(error, 'baseline complete').toBeNull()
     return row(id)
@@ -440,6 +442,7 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
     expect((await invigilation(sid)).error).toBeNull()
     const got = await row(a.session)
     expect(got.ended_at).not.toBeNull()
+    expect(got.score_percentage).not.toBeNull()
     expect(Number(got.score_percentage)).toBe(0)
     expect((await events(a.session))[0]?.metadata.reason).toBe('overdue_config_unusable')
   }, 90_000)
@@ -605,7 +608,7 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
   }, 90_000)
 
   it('AC13: caps at 25 per read: 30 overdue attempts settle 25 then the remaining 5', async () => {
-    const sid = await sitting()
+    const sid = await sitting({ dayOffset: 1 })
     const sessions: string[] = []
     for (let i = 0; i < 30; i++) {
       sessions.push((await attempt({ sittingId: sid, client: false })).session)
