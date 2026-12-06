@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockSummary, mockQuestions } = vi.hoisted(() => ({
+const { mockSummary, mockQuestions, mockExtensions } = vi.hoisted(() => ({
   mockSummary: vi.fn(),
   mockQuestions: vi.fn(),
+  mockExtensions: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -13,6 +14,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/queries/admin-quiz-report', () => ({
   getAdminQuizReportSummary: mockSummary,
   getAdminQuizReportQuestions: mockQuestions,
+  getAdminReportExtensions: mockExtensions,
 }))
 
 import { loadAdminInternalExamReport } from './load-admin-internal-exam-report'
@@ -25,6 +27,8 @@ describe('loadAdminInternalExamReport voided session', () => {
   it('returns the voided summary with its questions', async () => {
     const summary = { mode: 'internal_exam', voided: true }
     const questions = [{ questionId: 'q1' }]
+    const extensions = { status: 'ok', extensions: [] }
+    mockExtensions.mockResolvedValue(extensions)
     mockSummary.mockResolvedValue(summary)
     mockQuestions.mockResolvedValue({ ok: true, questions, totalCount: 1 })
     await expect(loadAdminInternalExamReport({ sessionId: SESSION_ID })).resolves.toEqual({
@@ -32,6 +36,7 @@ describe('loadAdminInternalExamReport voided session', () => {
       questions,
       totalCount: 1,
       page: 1,
+      extensions,
     })
   })
 })

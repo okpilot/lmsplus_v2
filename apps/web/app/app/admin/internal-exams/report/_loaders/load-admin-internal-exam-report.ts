@@ -3,14 +3,17 @@ import { redirectOnPageOverflow, UUID_RE } from '@/app/app/quiz/report/_utils/re
 import {
   getAdminQuizReportQuestions,
   getAdminQuizReportSummary,
+  getAdminReportExtensions,
 } from '@/lib/queries/admin-quiz-report'
 import { PAGE_SIZE, type QuizReportQuestion } from '@/lib/queries/quiz-report'
 import type { AdminQuizReportSummary } from '@/lib/queries/quiz-report-types'
+import type { ReportExtensionsResult } from '@/lib/queries/report-extensions'
 import { parsePageParam } from '@/lib/utils/parse-page-param'
 
 export type AdminInternalExamReportData = {
   summary: AdminQuizReportSummary
   questions: QuizReportQuestion[]
+  extensions: ReportExtensionsResult
   totalCount: number
   page: number
 }
@@ -43,5 +46,7 @@ export async function loadAdminInternalExamReport(opts: {
     PAGE_SIZE,
   )
 
-  return { summary, questions: result.questions, totalCount: result.totalCount, page }
+  const extensions = await getAdminReportExtensions(sessionId)
+
+  return { summary, questions: result.questions, extensions, totalCount: result.totalCount, page }
 }
