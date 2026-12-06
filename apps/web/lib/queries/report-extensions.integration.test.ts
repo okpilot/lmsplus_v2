@@ -212,6 +212,14 @@ describe('fetchReportExtensions / loadReportExtensions (app-layer integration)',
     )
     // One active attempt per student: the running attempt is seeded after the first ended.
     runningSession = await seedAttempt(`RX${suffix}R`)
+    must(
+      await invClient.rpc('extend_internal_attempt', {
+        p_session_id: runningSession,
+        p_seconds: 300,
+        p_reason: 'Running grant',
+      }),
+      'running grant',
+    )
   }, 120_000)
 
   afterAll(async () => {
@@ -285,6 +293,13 @@ describe('fetchReportExtensions / loadReportExtensions (app-layer integration)',
   })
 
   it('returns no extensions for a running attempt read by its invigilator', async () => {
+    const { data: grants, error: grantsErr } = await admin
+      .from('audit_events')
+      .select('id')
+      .eq('event_type', 'internal_exam.time_extended')
+      .eq('resource_id', runningSession)
+    expect(grantsErr).toBeNull()
+    expect(grants).toHaveLength(1)
     await signInAs(emails.inv, password)
     const res = await loadReportExtensions(
       await createServerSupabaseClient(),
