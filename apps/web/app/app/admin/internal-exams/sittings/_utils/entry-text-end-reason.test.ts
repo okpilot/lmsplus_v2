@@ -15,6 +15,7 @@ const entry = (over: Record<string, unknown>) =>
     sessionStartedAt: null,
     endReason: null,
     endActor: null,
+    endReasonText: null,
     ...over,
   }) as never
 

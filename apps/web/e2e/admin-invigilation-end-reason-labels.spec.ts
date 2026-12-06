@@ -105,6 +105,9 @@ test.describe('end-reason labels', () => {
         await expect(personRow).toBeVisible()
         await personRow.getByRole('button', { name: /Show exams for/ }).click()
         await expect(adminPage.getByText(label)).toBeVisible()
+        await expect(
+          adminPage.getByText('End reason: Misconduct — E2E: phone at the desk'),
+        ).toBeVisible()
       } finally {
         await studentCtx.close()
       }
