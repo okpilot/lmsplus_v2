@@ -9,18 +9,13 @@ import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field-error'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import { endReasonDetail } from '@/lib/utils/ended-label'
 import { ExamCountdownTimer } from '../../quiz/_components/exam-countdown-timer'
 import type { AdmitErrorHandler } from '../_hooks/use-admit-error'
 import { useAttemptNotes } from '../_hooks/use-attempt-notes'
 import { type AdmitContext, actionsColumn, admittedText, canAdmit } from '../_utils/admit'
 import { canAddNote, notesSuffix } from '../_utils/notes'
-import {
-  answeredText,
-  endReasonDetail,
-  lastActivityText,
-  reportHref,
-  resultText,
-} from '../_utils/roster-cells'
+import { answeredText, lastActivityText, reportHref, resultText } from '../_utils/roster-cells'
 import type { Viewer } from '../[sittingId]/load-sitting-view'
 import type { RosterRow } from '../queries'
 import { AdmitButton } from './admit-button'
@@ -70,7 +65,7 @@ type DetailProps = {
 }
 
 function RowFacts({ row, sittingId }: Readonly<{ row: RosterRow; sittingId: string }>) {
-  const endDetail = endReasonDetail(row)
+  const endDetail = endReasonDetail(row.endReason, row.endReasonText)
   const report = reportHref(row, sittingId)
   return (
     <>
@@ -80,7 +75,7 @@ function RowFacts({ row, sittingId }: Readonly<{ row: RosterRow; sittingId: stri
       <div className="lg:hidden">
         Result: <Result row={row} />
       </div>
-      {endDetail !== null && <p className="whitespace-pre-wrap break-words">{endDetail}</p>}
+      {endDetail !== null && <p className="whitespace-pre-wrap wrap-anywhere">{endDetail}</p>}
       {report !== null && (
         <p>
           <Link

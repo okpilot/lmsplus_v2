@@ -1,7 +1,7 @@
 /**
- * Red Team Spec: list_invigilation_report_extensions scope (Vector QM, #1951)
+ * Red Team Spec: list_invigilation_report_extensions scope (Vector QQ, #1951)
  *
- * QM (idor): two finished attempts A and B, each in its own sitting invigilated by INS; A carries a
+ * QQ (idor): two finished attempts A and B, each in its own sitting invigilated by INS; A carries a
  * real extension (extend_internal_attempt while running, then ended). Callers on A: owning student
  * → not_staff; same-org non-invigilator instructor and cross-org admin → sitting_not_found; INS
  * after reassignment away → sitting_not_found. Running attempt with an extension: INS and org admin
@@ -68,7 +68,7 @@ async function read(client: SupabaseClient, sessionId: string) {
   return { data: data as Row[] | null, err: error ? error.message : null }
 }
 
-test.describe('Red Team: invigilation report extensions scope (QM)', () => {
+test.describe('Red Team: invigilation report extensions scope (QQ)', () => {
   test.setTimeout(180_000)
 
   let admin: Admin
@@ -184,7 +184,7 @@ test.describe('Red Team: invigilation report extensions scope (QM)', () => {
     if (errors.length > 0) throw new Error(`cleanup: ${errors.join('; ')}`)
   })
 
-  test('QM: only the current invigilator or org admin reads an ended attempt extensions', async () => {
+  test('QQ: only the current invigilator or org admin reads an ended attempt extensions', async () => {
     const reasonA = `${MARKER} ext-A`
     const reasonR = `${MARKER} ext-R`
     const insRow = await admin.from('users').select('full_name').eq('id', insId).single()

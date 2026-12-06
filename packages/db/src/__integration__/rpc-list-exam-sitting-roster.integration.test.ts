@@ -525,6 +525,7 @@ type RosterEntry = Record<string, unknown> & {
   void_reason: string | null
   session_id: string | null
   code_expires_at: string | null
+  end_reason_text: string | null
 }
 type RosterRow = {
   user_id: string
@@ -555,6 +556,7 @@ const ENTRY_KEYS = [
   'session_started_at',
   'end_reason',
   'end_actor',
+  'end_reason_text',
 ]
 
 /** AC-42..AC-48 and the p_show filter: list_exam_sitting_roster. */
@@ -686,7 +688,7 @@ describe('RPC: list_exam_sitting_roster', () => {
     expect(person(rs, w.s4).has_attempt).toBe(false)
   })
 
-  it('AC-44: entry jsonb has exactly the 18 keys; code only for unvoided codes that are consumed or unexpired', async () => {
+  it('AC-44: entry jsonb has exactly the 20 keys; code only for unvoided codes that are consumed or unexpired', async () => {
     const open = await w.sitting({ day: 0, state: 'open' })
     const live = await w.code(await w.enter(open, w.s1, w.subA), { emailed: true })
     await w.code(await w.enter(open, w.s2, w.subA), { expired: true })
@@ -723,6 +725,35 @@ describe('RPC: list_exam_sitting_roster', () => {
     expect(c.session_started_at).not.toBeNull()
     expect(c.passed).toBe(true)
     expect(c).toHaveProperty('score')
+  })
+
+  it('E1i: an invigilator-ended entry carries end_reason_text; running and finished entries carry null', async () => {
+    const open = await w.sitting({ day: 0, state: 'open' })
+    const ended = await w.session(w.s1, w.subA, { ended: true })
+    must(
+      await admin
+        .from('quiz_sessions')
+        .update({
+          voided_at: now(),
+          end_reason: 'misconduct',
+          end_reason_text: 'Phone on desk',
+          end_actor: 'invigilator',
+        })
+        .eq('id', ended)
+        .select('id'),
+      'end session',
+    )
+    await w.code(await w.enter(open, w.s1, w.subA), { consumedBy: ended })
+    await w.code(await w.enter(open, w.s2, w.subA), {
+      consumedBy: await w.session(w.s2, w.subA, { ended: false }),
+    })
+    await w.code(await w.enter(open, w.s3, w.subA), {
+      consumedBy: await w.session(w.s3, w.subA, { ended: true, passed: true }),
+    })
+    const rs = rrows(await roster(open))
+    expect(entryOf(rs, w.s1, w.subA).end_reason_text).toBe('Phone on desk')
+    expect(entryOf(rs, w.s2, w.subA).end_reason_text).toBeNull()
+    expect(entryOf(rs, w.s3, w.subA).end_reason_text).toBeNull()
   })
 
   it('AC-45: no audit row of the sitting carries a code key, code value, name or email', async () => {

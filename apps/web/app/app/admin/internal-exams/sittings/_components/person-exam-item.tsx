@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { StatusText } from '@/components/kit/status-text'
 import { CardListRow } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
+import { endReasonDetail } from '@/lib/utils/ended-label'
 import { CodeSentAt } from '../../_components/code-sent-at'
 import { entryFacts, entryStatusText, showsCode } from '../_utils/entry-text'
 import { nextStep } from '../_utils/next-step'
@@ -63,13 +64,19 @@ function ExamFacts({
 }: Readonly<{ entry: RosterEntry; personName: string; sharedExpiry: boolean }>) {
   const status = entryStatusText(entry)
   const caption = entryFacts(entry, { sharedExpiry })
+  const endDetail = endReasonDetail(entry.endReason, entry.endReasonText)
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 lg:contents">
       <div className="flex w-col-lg shrink-0 flex-col items-start gap-1">
         <Code entry={entry} who={`${entry.subjectShort}, ${personName}`} />
       </div>
-      <div className="lg:w-col-xl lg:shrink-0">
+      <div className="min-w-0 lg:w-col-xl lg:shrink-0">
         <StatusText label={status.label} tone={status.tone} caption={caption || undefined} />
+        {endDetail !== null && (
+          <p className="relative z-sticky text-caption text-muted-foreground whitespace-pre-wrap wrap-anywhere w-fit">
+            {endDetail}
+          </p>
+        )}
       </div>
     </div>
   )

@@ -210,6 +210,29 @@ describe('End exam dialog (AC 5)', () => {
     expect(within(d).getByRole('button', { name: /End exam/ })).toBeDisabled()
   })
 
+  it('dims every option label while pending', async () => {
+    m.end.mockReturnValue(new Promise(() => {}))
+    renderTable()
+    const user = userEvent.setup()
+    const d = await openDialog(user)
+    await pick(user, d, 'Misconduct')
+    await user.type(within(d).getByRole('textbox'), 'x')
+    await user.click(submit(d))
+    await waitFor(() => expect(within(d).getByRole('button', { name: 'Cancel' })).toBeDisabled())
+    for (const r of within(d).getAllByRole('radio')) {
+      const label = r.closest('label')
+      expect(label).toHaveClass('has-data-disabled:cursor-not-allowed')
+      expect(label?.lastElementChild).toHaveClass('peer-data-disabled:opacity-disabled')
+      expect(r).toHaveAttribute('data-disabled')
+      expect(r).toHaveClass('peer')
+      expect(r.parentElement).toBe(label?.lastElementChild?.parentElement)
+      expect(
+        r.compareDocumentPosition(label?.lastElementChild as Element) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    }
+  })
+
   it('shows the ended copy in role="alert" and keeps kind and text', async () => {
     m.end.mockResolvedValue({
       success: false,

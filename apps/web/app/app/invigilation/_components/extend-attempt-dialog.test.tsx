@@ -129,6 +129,26 @@ describe('Extend time dialog (AC 6)', () => {
     expect(isDisabled(radio(d, '+15 min'))).toBe(true)
   })
 
+  it("dims a disabled preset's text and shows a not-allowed cursor on its label", async () => {
+    renderTable([row({ extraSeconds: 1500 })])
+    const d = await openDialog(userEvent.setup())
+    const disabledRadio = radio(d, '+10 min')
+    expect(disabledRadio).toHaveAttribute('data-disabled')
+    const disabledLabel = disabledRadio.closest('label')
+    const disabledText = disabledLabel?.lastElementChild
+    expect(disabledText).toHaveClass('peer-data-disabled:opacity-disabled')
+    expect(disabledLabel).toHaveClass('has-data-disabled:cursor-not-allowed')
+    expect(disabledRadio).toHaveClass('peer')
+    expect(disabledRadio.parentElement).toBe(disabledText?.parentElement)
+    expect(
+      disabledRadio.compareDocumentPosition(disabledText as Element) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    const enabledRadio = radio(d, '+5 min')
+    expect(enabledRadio).not.toHaveAttribute('data-disabled')
+    expect(enabledRadio.closest('label')).toHaveClass('cursor-pointer')
+  })
+
   it('limits the reason to 500 chars with an x / 500 counter', async () => {
     renderTable()
     const user = userEvent.setup()

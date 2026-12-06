@@ -112,6 +112,17 @@ describe('loadSittingView', () => {
     expect(mockGetSitting).toHaveBeenCalledWith(SID)
   })
 
+  it('reads the roster only after the sitting read has settled', async () => {
+    let resolveSitting: (v: typeof SITTING) => void = () => {}
+    mockGetSitting.mockReturnValue(new Promise((res) => (resolveSitting = res)))
+    const pending = loadSittingView(SID)
+    await Promise.resolve()
+    expect(mockGetRoster).not.toHaveBeenCalled()
+    resolveSitting(SITTING)
+    await pending
+    expect(mockGetRoster).toHaveBeenCalledWith(SID)
+  })
+
   it('resolves viewer as { userId, role } only (A38)', async () => {
     const view = await loadSittingView(SID)
     expect(view.viewer).toEqual(VIEWER)

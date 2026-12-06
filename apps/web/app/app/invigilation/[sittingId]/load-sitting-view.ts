@@ -32,12 +32,9 @@ export type SittingView =
     }
 
 export async function loadSittingView(id: string): Promise<SittingView> {
-  const [s, r, v, i] = await Promise.allSettled([
-    getSitting(id),
-    getRoster(id),
-    getViewer(),
-    getIncidents(id),
-  ])
+  // The roster waits for the sitting read: it settles overdue attempts first.
+  const [s, v, i] = await Promise.allSettled([getSitting(id), getViewer(), getIncidents(id)])
+  const [r] = await Promise.allSettled([getRoster(id)])
   for (const x of [s, r, v, i]) {
     if (x.status === 'rejected' && !(x.reason instanceof LoadFailure)) throw x.reason
   }
