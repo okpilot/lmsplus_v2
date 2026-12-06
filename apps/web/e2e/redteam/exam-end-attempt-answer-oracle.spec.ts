@@ -286,10 +286,13 @@ test.describe('Red Team: end_internal_attempt answer-key exposure (PH)', () => {
     )
     const keys = await student.rpc('get_report_correct_options', { p_session_id: sessionId })
     expect(keys.error).toBeNull()
-    expect(keys.data).toEqual([
-      { question_id: q1, correct_option_id: expect.any(String) },
-      { question_id: q2, correct_option_id: null },
-    ])
+    expect(keys.data).toHaveLength(2)
+    expect(keys.data).toEqual(
+      expect.arrayContaining([
+        { question_id: q1, correct_option_id: expect.any(String) },
+        { question_id: q2, correct_option_id: null },
+      ]),
+    )
     const akeys = await student.rpc('get_report_answer_keys', { p_session_id: sessionId })
     expect(akeys.error).toBeNull()
     expect(akeys.data).toEqual([
