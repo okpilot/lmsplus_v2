@@ -12,6 +12,7 @@ import { type AdminReportSessionRow, loadAdminReportSession } from './admin-repo
 import { PAGE_SIZE, type QuizReportQuestionsResult } from './quiz-report'
 import { buildDistinctQuestionOrder } from './quiz-report-helpers'
 import type { AdminQuizReportSummary } from './quiz-report-types'
+import { loadReportExtensions, type ReportExtensionsResult } from './report-extensions'
 import { type AnswerRow, buildReportQuestions, type QuestionRow } from './report-question-builder'
 import { resolveSubjectInfo } from './resolve-subject-info'
 
@@ -84,6 +85,12 @@ export async function getAdminQuizReportSummary(
     fetchStudentName(session.student_id),
   ])
   return toAdminSummary({ session, endedAt, counts, subject, studentName })
+}
+
+// Auth client: the guard needs auth.uid().
+export async function getAdminReportExtensions(sessionId: string): Promise<ReportExtensionsResult> {
+  const { supabase } = await requireAdmin()
+  return loadReportExtensions(supabase, sessionId, 'getAdminReportExtensions')
 }
 
 type AdminPageInputs =

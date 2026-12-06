@@ -13,7 +13,11 @@ vi.mock('@repo/db/admin', () => ({
   createAdminClient: mockAdminClient,
 }))
 
-import { getInvigilationReportQuestions, getInvigilationReportSummary } from './report-queries'
+import {
+  getInvigilationReportExtensions,
+  getInvigilationReportQuestions,
+  getInvigilationReportSummary,
+} from './report-queries'
 
 const SID = '00000000-0000-4000-a000-0000000000a1'
 const SESS = '00000000-0000-4000-a000-0000000000b2'
@@ -285,5 +289,72 @@ describe('getInvigilationReportQuestions', () => {
     await expect(getInvigilationReportQuestions({ sessionId: SESS, page: 1 })).rejects.toThrow(
       'Failed to load invigilation report keys',
     )
+  })
+})
+
+describe('getInvigilationReportExtensions', () => {
+  it('maps the RPC rows to report extensions in RPC order', async () => {
+    route({
+      list_invigilation_report_extensions: [
+        {
+          id: 'e1',
+          added_seconds: 300,
+          reason: 'Fire alarm',
+          granted_by_name: 'Ivy',
+          created_at: '2026-12-03T09:05:00Z',
+        },
+        {
+          id: 'e2',
+          added_seconds: 600,
+          reason: 'Desk fault',
+          granted_by_name: 'Ada',
+          created_at: '2026-12-03T09:20:00Z',
+        },
+      ],
+    })
+    const result = await getInvigilationReportExtensions(SESS)
+    expect(result).toEqual({
+      status: 'ok',
+      extensions: [
+        {
+          id: 'e1',
+          addedMinutes: 5,
+          grantedByName: 'Ivy',
+          grantedAt: '2026-12-03T09:05:00Z',
+          reason: 'Fire alarm',
+        },
+        {
+          id: 'e2',
+          addedMinutes: 10,
+          grantedByName: 'Ada',
+          grantedAt: '2026-12-03T09:20:00Z',
+          reason: 'Desk fault',
+        },
+      ],
+    })
+    expect(mockRpc).toHaveBeenCalledWith('list_invigilation_report_extensions', {
+      p_session_id: SESS,
+    })
+  })
+
+  it('returns an ok empty result for an attempt without grants', async () => {
+    route({})
+    expect(await getInvigilationReportExtensions(SESS)).toEqual({ status: 'ok', extensions: [] })
+  })
+
+  it('returns an ok empty result without logging when the RPC raises sitting_not_found', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockRpc.mockImplementation(() => result(null, { message: 'sitting_not_found' }))
+    expect(await getInvigilationReportExtensions(SESS)).toEqual({ status: 'ok', extensions: [] })
+    expect(spy).not.toHaveBeenCalled()
+    spy.mockRestore()
+  })
+
+  it('returns a failed result and logs on any other RPC error', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    route({}, { list_invigilation_report_extensions: 'boom' })
+    expect(await getInvigilationReportExtensions(SESS)).toEqual({ status: 'failed' })
+    expect(spy).toHaveBeenCalledWith(expect.any(String), 'boom')
+    spy.mockRestore()
   })
 })
