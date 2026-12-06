@@ -118,7 +118,10 @@ test.describe('Staff report time extensions', () => {
   test.describe('as admin', () => {
     test.use({ storageState: 'e2e/.auth/admin.json' })
 
-    test('admin session report lists the granted extension', async ({ browser, page }) => {
+    test('admin session and internal-exam reports list the granted extension', async ({
+      browser,
+      page,
+    }) => {
       const { sessionId } = await seedEndedAttempt(browser, true)
       await page.goto(`/app/admin/dashboard/sessions/${sessionId}`)
       await expect(page).toHaveURL(new RegExp(`/app/admin/dashboard/sessions/${sessionId}$`))
@@ -126,6 +129,16 @@ test.describe('Staff report time extensions', () => {
       await expect(page.getByText(/\+10 min/)).toBeVisible()
       await expect(page.getByText(REASON)).toBeVisible()
       await page.reload()
+      await expect(page.getByText(REASON)).toBeVisible()
+
+      const examUrl = new RegExp(`/app/admin/internal-exams/report\\?session=${sessionId}`)
+      await page.goto(`/app/admin/internal-exams/report?session=${sessionId}`)
+      await expect(page).toHaveURL(examUrl)
+      await expect(page.getByRole('heading', { name: 'Time extensions' })).toBeVisible()
+      await expect(page.getByText(/\+10 min/)).toBeVisible()
+      await expect(page.getByText(REASON)).toBeVisible()
+      await page.reload()
+      await expect(page).toHaveURL(examUrl)
       await expect(page.getByText(REASON)).toBeVisible()
     })
   })
