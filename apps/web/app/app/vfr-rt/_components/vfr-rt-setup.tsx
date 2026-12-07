@@ -21,7 +21,15 @@ export async function VfrRtSetup() {
       </Empty>
     )
   }
-  const { id, subjects, topics, exam } = data
+  const { id, subjects, topics, topicsFailed, exam } = data
 
-  return <VfrRtConfigForm subjectId={id} subjects={subjects} initialTopics={topics} exam={exam} />
+  return (
+    <VfrRtConfigForm
+      subjectId={id}
+      subjects={subjects}
+      initialTopics={topics}
+      initialTopicsFailed={topicsFailed}
+      exam={exam}
+    />
+  )
 }

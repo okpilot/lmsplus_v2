@@ -25,4 +25,11 @@ describe('SubjectsLoadFailedAlert', () => {
 
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
   })
+
+  it('renders a custom message when one is given', () => {
+    render(<SubjectsLoadFailedAlert onRetry={vi.fn()} message="Topics could not be loaded." />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Topics could not be loaded.')
+    expect(screen.queryByText('Quiz subjects could not be loaded.')).not.toBeInTheDocument()
+  })
 })

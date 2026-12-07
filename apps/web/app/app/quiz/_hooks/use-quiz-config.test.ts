@@ -636,11 +636,24 @@ describe('useQuizConfig — initialTopics seeding', () => {
         initialTopics,
       }),
     )
-    expect(useTopicTree).toHaveBeenCalledWith(initialTopics)
+    expect(useTopicTree).toHaveBeenCalledWith(initialTopics, undefined)
   })
 
   it('starts the topic tree without seeded topics when none are provided', () => {
     renderHook(() => useQuizConfig({ subjects: SUBJECTS }))
-    expect(useTopicTree).toHaveBeenCalledWith(undefined)
+    expect(useTopicTree).toHaveBeenCalledWith(undefined, undefined)
+  })
+
+  it('seeds the topic tree failure flag from initialTopicsFailed', () => {
+    renderHook(() =>
+      useQuizConfig({
+        subjects: SUBJECTS,
+        initialSubjectId: SUBJECT_ID,
+        initialMode: 'study',
+        initialTopics: [],
+        initialTopicsFailed: true,
+      }),
+    )
+    expect(useTopicTree).toHaveBeenCalledWith([], true)
   })
 })

@@ -10,6 +10,7 @@ import { DiscoveryModePanel } from './discovery-mode-panel'
 import { QuizSetupCard } from './quiz-setup-card'
 import { QuizStartActions } from './quiz-start-actions'
 import { TopicTree } from './topic-tree'
+import { TopicsFailedColumn } from './topics-failed-column'
 
 type QuizConfigFormProps = {
   userId: string
@@ -23,7 +24,15 @@ function TopicTreeColumn({
   config,
   subjectsFailed,
 }: Readonly<{ config: ReturnType<typeof useQuizConfig>; subjectsFailed?: boolean }>) {
-  if (subjectsFailed || config.mode === 'exam' || config.topicTree.topics.length === 0) return null
+  if (subjectsFailed || config.mode === 'exam') return null
+  if (config.topicTree.topicsFailed)
+    return (
+      <TopicsFailedColumn
+        onRetry={() => config.topicTree.retryTopics(config.subjectId)}
+        pending={config.topicTree.isPending}
+      />
+    )
+  if (config.topicTree.topics.length === 0) return null
   return (
     <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2">
       <TopicTree

@@ -211,6 +211,33 @@ describe('VfrRtConfigForm — topics', () => {
     expect(screen.queryByText(/P1_ACRONYMS/)).not.toBeInTheDocument()
   })
 
+  it('passes initialTopicsFailed through to the quiz config', () => {
+    render(
+      <VfrRtConfigForm
+        subjectId={SUBJECT_ID}
+        subjects={SUBJECTS}
+        initialTopics={[]}
+        initialTopicsFailed
+        exam={{ available: false, questionCount: null }}
+      />,
+    )
+    expect(mockUseQuizConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ initialTopicsFailed: true }),
+    )
+  })
+
+  it('shows the topics failure alert and retries the locked subject', async () => {
+    const retryTopics = vi.fn()
+    mockUseQuizConfig.mockReturnValue(
+      buildMockConfig({ topicTree: buildMockTopicTree({ topicsFailed: true, retryTopics }) }),
+    )
+    renderForm()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Topics could not be loaded.')
+    await userEvent.setup({ delay: null }).click(screen.getByRole('button', { name: 'Try again' }))
+    expect(retryTopics).toHaveBeenCalledWith(SUBJECT_ID)
+  })
+
   it('does not render the topic tree or count when no topics are loaded yet', () => {
     renderForm()
     expect(screen.queryByText(/questions available/i)).not.toBeInTheDocument()

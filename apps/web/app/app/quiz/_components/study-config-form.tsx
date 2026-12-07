@@ -11,6 +11,7 @@ import { QuestionFilters } from './question-filters'
 import { StartButton } from './start-button'
 import { SubjectSelect } from './subject-select'
 import { TopicTree } from './topic-tree'
+import { TopicsFailedColumn } from './topics-failed-column'
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
 export function StudyConfigForm({
@@ -54,6 +55,13 @@ export function StudyConfigForm({
           </CardContent>
         </Card>
       </div>
+
+      {config.topicTree.topicsFailed && (
+        <TopicsFailedColumn
+          onRetry={() => config.topicTree.retryTopics(config.subjectId)}
+          pending={config.topicTree.isPending}
+        />
+      )}
 
       {config.topicTree.topics.length > 0 && (
         <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2">

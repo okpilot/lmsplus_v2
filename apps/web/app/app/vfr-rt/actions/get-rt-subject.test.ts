@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TopicWithSubtopics } from '@/lib/queries/quiz-query-types'
 import {
@@ -10,13 +11,21 @@ import {
 
 const chainLog: ChainCall[] = []
 
-const { mockFrom, mockGetTopicsWithSubtopics, mockGetExamEnabledSubjects, mockGetCount } =
-  vi.hoisted(() => ({
-    mockFrom: vi.fn(),
-    mockGetTopicsWithSubtopics: vi.fn(),
-    mockGetExamEnabledSubjects: vi.fn(),
-    mockGetCount: vi.fn(),
-  }))
+const {
+  mockFrom,
+  mockGetTopicsWithSubtopics,
+  mockGetExamEnabledSubjects,
+  mockGetCount,
+  mockCapture,
+} = vi.hoisted(() => ({
+  mockCapture: vi.fn(),
+  mockFrom: vi.fn(),
+  mockGetTopicsWithSubtopics: vi.fn(),
+  mockGetExamEnabledSubjects: vi.fn(),
+  mockGetCount: vi.fn(),
+}))
+
+vi.mock('@sentry/nextjs', () => ({ captureException: mockCapture }))
 
 vi.mock('@/lib/queries/exam-subjects', () => ({
   getExamEnabledSubjects: (...args: unknown[]) => mockGetExamEnabledSubjects(...args),
@@ -124,25 +133,38 @@ describe('getRtSubjectData — happy path', () => {
     ])
   })
 
-  it('degrades to an empty topics list when the topics fetch fails', async () => {
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+  it('reports topicsFailed false when the topics fetch succeeds', async () => {
     mockFrom.mockReturnValue(buildChain({ data: { id: SUBJECT_ID }, error: null }))
-    mockGetTopicsWithSubtopics.mockRejectedValue(new Error('topics query failed'))
+
+    const result = await getEnrolledData()
+
+    expect(result.topicsFailed).toBe(false)
+  })
+
+  it('degrades to empty topics with topicsFailed true and reports to Sentry when the topics fetch fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const error = new Error('topics query failed')
+    mockFrom.mockReturnValue(buildChain({ data: { id: SUBJECT_ID }, error: null }))
+    mockGetTopicsWithSubtopics.mockRejectedValue(error)
 
     const result = await getEnrolledData()
 
     expect(result.id).toBe(SUBJECT_ID)
     expect(result.topics).toEqual([])
-    // subjects is still built from the (now empty) topics list — questionCount
-    // reduces to 0 rather than throwing or dropping the RT entry.
-    expect(result.subjects).toEqual([
-      { id: SUBJECT_ID, code: 'RT', name: 'VFR RT', short: 'RT', questionCount: 0 },
-    ])
-    expect(consoleSpy).toHaveBeenCalledWith(
-      '[getRtSubjectData] Topics fetch failed:',
-      'topics query failed',
-    )
-    consoleSpy.mockRestore()
+    expect(result.topicsFailed).toBe(true)
+    expect(mockCapture).toHaveBeenCalledTimes(1)
+    expect(mockCapture).toHaveBeenCalledWith(error)
+  })
+
+  it('lets a redirect from the topics fetch through instead of degrading', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockFrom.mockReturnValue(buildChain({ data: { id: SUBJECT_ID }, error: null }))
+    mockGetTopicsWithSubtopics.mockImplementation(async () => redirect('/auth/login'))
+
+    await expect(getRtSubjectData()).rejects.toMatchObject({
+      digest: expect.stringContaining('NEXT_REDIRECT'),
+    })
+    expect(mockCapture).not.toHaveBeenCalled()
   })
 })
 
@@ -195,6 +217,30 @@ describe('getRtSubjectData — exam availability', () => {
     const result = await getEnrolledData()
 
     expect(result.exam.available).toBe(false)
+  })
+
+  it('reports the exam unavailable and sends the failure to Sentry when the exam-config read rejects', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const error = new Error('Failed to fetch exam configs: x')
+    mockFrom.mockReturnValue(buildChain({ data: { id: SUBJECT_ID }, error: null }))
+    mockGetExamEnabledSubjects.mockRejectedValue(error)
+
+    const result = await getEnrolledData()
+
+    expect(result.exam).toEqual({ available: false, questionCount: null })
+    expect(mockCapture).toHaveBeenCalledTimes(1)
+    expect(mockCapture).toHaveBeenCalledWith(error)
+  })
+
+  it('lets a redirect from the exam-config read through instead of degrading', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockFrom.mockReturnValue(buildChain({ data: { id: SUBJECT_ID }, error: null }))
+    mockGetExamEnabledSubjects.mockImplementation(async () => redirect('/auth/login'))
+
+    await expect(getRtSubjectData()).rejects.toMatchObject({
+      digest: expect.stringContaining('NEXT_REDIRECT'),
+    })
+    expect(mockCapture).not.toHaveBeenCalled()
   })
 })
 

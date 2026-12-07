@@ -104,27 +104,14 @@ describe('getExamEnabledSubjects', () => {
     expect(subject.passMark).toBe(80)
   })
 
-  it('returns empty array when query returns an error', async () => {
+  it('throws Failed to fetch exam configs when the query returns an error', async () => {
     mockFrom.mockReturnValue(
       buildChain({ data: null, error: { message: 'relation does not exist' } }),
     )
 
-    const result = await getExamEnabledSubjects()
-
-    expect(result).toEqual([])
-  })
-
-  it('logs console.error when query returns an error', async () => {
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    mockFrom.mockReturnValue(buildChain({ data: null, error: { message: 'connection timeout' } }))
-
-    await getExamEnabledSubjects()
-
-    expect(consoleSpy).toHaveBeenCalledWith(
-      '[getExamEnabledSubjects] Query error:',
-      'connection timeout',
+    await expect(getExamEnabledSubjects()).rejects.toThrow(
+      'Failed to fetch exam configs: relation does not exist',
     )
-    consoleSpy.mockRestore()
   })
 
   it('returns empty array when data is null', async () => {
@@ -254,10 +241,9 @@ describe('getMockExamSubjects', () => {
     expect(result.map((s) => s.code)).toEqual(['MET'])
   })
 
-  it('returns an empty list when the exam-config query fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+  it('rejects when the exam-config query fails', async () => {
     mockFrom.mockReturnValue(buildChain({ data: null, error: { message: 'boom' } }))
 
-    await expect(getMockExamSubjects()).resolves.toEqual([])
+    await expect(getMockExamSubjects()).rejects.toThrow('Failed to fetch exam configs: boom')
   })
 })

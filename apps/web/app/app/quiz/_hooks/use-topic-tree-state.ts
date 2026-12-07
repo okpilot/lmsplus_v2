@@ -9,7 +9,7 @@ import { collectSubtopicIds } from './topic-tree-helpers'
  * quiz-picker path, populated later via `loadTopics`). Extracted from
  * useTopicTree.
  */
-export function useTopicTreeState(initialTopics?: TopicWithSubtopics[]) {
+export function useTopicTreeState(initialTopics?: TopicWithSubtopics[], initialFailed = false) {
   const [topics, setTopics] = useState<TopicWithSubtopics[]>(() => initialTopics ?? [])
   const [checkedTopics, setCheckedTopics] = useState<Set<string>>(
     () => new Set((initialTopics ?? []).map((t) => t.id)),
@@ -18,6 +18,8 @@ export function useTopicTreeState(initialTopics?: TopicWithSubtopics[]) {
     () => new Set(collectSubtopicIds(initialTopics ?? [])),
   )
 
+  const [topicsFailed, setTopicsFailed] = useState(initialFailed)
+
   return {
     topics,
     setTopics,
@@ -25,5 +27,7 @@ export function useTopicTreeState(initialTopics?: TopicWithSubtopics[]) {
     setCheckedTopics,
     checkedSubtopics,
     setCheckedSubtopics,
+    topicsFailed,
+    setTopicsFailed,
   }
 }

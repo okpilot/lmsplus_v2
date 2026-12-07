@@ -321,3 +321,79 @@ describe('useTopicTree — preloaded tree during an in-flight load', () => {
     expect(result.current.topics).toEqual([TOPIC_B])
   })
 })
+
+// ---- topicsFailed -------------------------------------------------------------
+
+describe('useTopicTree — topicsFailed', () => {
+  it('starts with topicsFailed false', () => {
+    const { result } = renderHook(() => useTopicTree())
+    expect(result.current.topicsFailed).toBe(false)
+  })
+
+  it('seeds topicsFailed from initialFailed', () => {
+    const { result } = renderHook(() => useTopicTree([], true))
+    expect(result.current.topicsFailed).toBe(true)
+    expect(result.current.topics).toEqual([])
+  })
+
+  it('sets topicsFailed when the load returns null', async () => {
+    mockFetchTopicsWithSubtopics.mockResolvedValue(null)
+    const { result } = renderHook(() => useTopicTree())
+    await act(async () => result.current.loadTopics(SUBJECT_ID))
+
+    expect(result.current.topicsFailed).toBe(true)
+    expect(result.current.topics).toEqual([])
+    expect(result.current.isPending).toBe(false)
+  })
+
+  it('sets topicsFailed and stops pending when the action rejects', async () => {
+    mockFetchTopicsWithSubtopics.mockRejectedValue(new Error('network'))
+    const { result } = renderHook(() => useTopicTree())
+    await act(async () => result.current.loadTopics(SUBJECT_ID))
+
+    expect(result.current.topicsFailed).toBe(true)
+    expect(result.current.isPending).toBe(false)
+  })
+
+  it('retryTopics(subjectId) loads that subject and clears the failure on success', async () => {
+    const { result } = renderHook(() => useTopicTree([], true))
+    await act(async () => result.current.retryTopics(SUBJECT_ID))
+
+    expect(mockFetchTopicsWithSubtopics).toHaveBeenCalledWith(SUBJECT_ID)
+    expect(result.current.topicsFailed).toBe(false)
+    expect(result.current.topics).toEqual([TOPIC_A, TOPIC_B])
+  })
+
+  it('keeps topicsFailed when the retry fails again', async () => {
+    mockFetchTopicsWithSubtopics.mockResolvedValue(null)
+    const { result } = renderHook(() => useTopicTree([], true))
+    await act(async () => result.current.retryTopics(SUBJECT_ID))
+
+    expect(result.current.topicsFailed).toBe(true)
+  })
+
+  it('clears topicsFailed when a different subject loads successfully', async () => {
+    mockFetchTopicsWithSubtopics.mockResolvedValueOnce(null)
+    const { result } = renderHook(() => useTopicTree())
+    await act(async () => result.current.loadTopics('A'))
+    expect(result.current.topicsFailed).toBe(true)
+
+    await act(async () => result.current.loadTopics('B'))
+
+    expect(result.current.topicsFailed).toBe(false)
+  })
+
+  it('clears topicsFailed on reset', () => {
+    const { result } = renderHook(() => useTopicTree([], true))
+    act(() => result.current.reset())
+
+    expect(result.current.topicsFailed).toBe(false)
+  })
+
+  it('clears topicsFailed when a preloaded tree is applied', () => {
+    const { result } = renderHook(() => useTopicTree([], true))
+    act(() => result.current.applyTopics([TOPIC_B]))
+
+    expect(result.current.topicsFailed).toBe(false)
+  })
+})

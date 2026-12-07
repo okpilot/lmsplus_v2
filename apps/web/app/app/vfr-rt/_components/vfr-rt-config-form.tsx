@@ -4,6 +4,7 @@ import { ModeToggle } from '@/app/app/quiz/_components/mode-toggle'
 import { QuestionFilters } from '@/app/app/quiz/_components/question-filters'
 import { StartButton } from '@/app/app/quiz/_components/start-button'
 import { TopicTree } from '@/app/app/quiz/_components/topic-tree'
+import { TopicsFailedColumn } from '@/app/app/quiz/_components/topics-failed-column'
 import { useQuizConfig } from '@/app/app/quiz/_hooks/use-quiz-config'
 import { Card, CardContent } from '@/components/ui/card'
 import type { SubjectOption, TopicWithSubtopics } from '@/lib/queries/quiz-query-types'
@@ -14,6 +15,7 @@ type VfrRtConfigFormProps = {
   subjectId: string
   subjects: SubjectOption[]
   initialTopics: TopicWithSubtopics[]
+  initialTopicsFailed?: boolean
   exam: { available: boolean; questionCount: number | null }
 }
 
@@ -65,6 +67,7 @@ export function VfrRtConfigForm({
   subjectId,
   subjects,
   initialTopics,
+  initialTopicsFailed,
   exam,
 }: Readonly<VfrRtConfigFormProps>) {
   const config = useQuizConfig({
@@ -72,6 +75,7 @@ export function VfrRtConfigForm({
     initialSubjectId: subjectId,
     initialMode: 'study',
     initialTopics,
+    initialTopicsFailed,
   })
   const isExam = config.mode === 'exam'
 
@@ -80,6 +84,13 @@ export function VfrRtConfigForm({
       <div className="lg:col-start-1 lg:row-start-1">
         <SettingsCard config={config} isExam={isExam} examAvailable={exam.available} />
       </div>
+
+      {!isExam && config.topicTree.topicsFailed && (
+        <TopicsFailedColumn
+          onRetry={() => config.topicTree.retryTopics(subjectId)}
+          pending={config.topicTree.isPending}
+        />
+      )}
 
       {!isExam && config.topicTree.topics.length > 0 && (
         <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2">

@@ -24,8 +24,7 @@ export async function getExamEnabledSubjects(): Promise<ExamSubjectOption[]> {
     .order('subject_id')
 
   if (error) {
-    console.error('[getExamEnabledSubjects] Query error:', error.message)
-    return []
+    throw new Error(`Failed to fetch exam configs: ${error.message}`)
   }
 
   if (!data) return []

@@ -166,6 +166,8 @@ function buildDefaultConfig() {
       isPending: false,
       totalQuestions: 0,
       selectedQuestionCount: 0,
+      topicsFailed: false,
+      retryTopics: vi.fn(),
       toggleTopic: vi.fn(),
       toggleSubtopic: vi.fn(),
       selectAll: vi.fn(),
@@ -236,6 +238,29 @@ describe('QuizConfigForm', () => {
     expect(screen.queryByTestId('topic-tree')).not.toBeInTheDocument()
   })
 
+  it('shows the topics failure alert instead of the tree and retries the selected subject', async () => {
+    const retryTopics = vi.fn()
+    const base = buildDefaultConfig()
+    mockUseQuizConfig.mockReturnValue(
+      makeDefaultConfig({
+        subjectId: 'sub-1',
+        topicTree: { ...base.topicTree, topicsFailed: true, retryTopics },
+      }),
+    )
+    render(<QuizConfigForm userId="test-user-id" subjects={SUBJECTS} examSubjects={[]} />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Topics could not be loaded.')
+    expect(screen.queryByTestId('topic-tree')).not.toBeInTheDocument()
+    await userEvent.setup({ delay: null }).click(screen.getByRole('button', { name: 'Try again' }))
+    expect(retryTopics).toHaveBeenCalledWith('sub-1')
+  })
+
+  it('shows no topics alert when topics did not fail', () => {
+    mockUseQuizConfig.mockReturnValue(makeDefaultConfig({ subjectId: 'sub-1' }))
+    render(<QuizConfigForm userId="test-user-id" subjects={SUBJECTS} examSubjects={[]} />)
+    expect(screen.queryByText('Topics could not be loaded.')).not.toBeInTheDocument()
+  })
+
   it('shows TopicTree when topics are loaded', () => {
     mockUseQuizConfig.mockReturnValue(
       makeDefaultConfig({
@@ -250,6 +275,8 @@ describe('QuizConfigForm', () => {
           isPending: false,
           totalQuestions: 10,
           selectedQuestionCount: 10,
+          topicsFailed: false,
+          retryTopics: vi.fn(),
           toggleTopic: vi.fn(),
           toggleSubtopic: vi.fn(),
           selectAll: vi.fn(),
