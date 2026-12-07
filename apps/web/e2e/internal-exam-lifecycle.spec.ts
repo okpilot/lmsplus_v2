@@ -104,9 +104,12 @@ async function openStudentContext(browser: BrowserContext['browser']): Promise<{
   const context = await browser.newContext({
     storageState: 'e2e/.auth/internal-exam-student.json',
   })
-  // `trace: 'on-first-retry'` auto-traces this context only on the first retry; this start
-  // records the first run. On the retry it rejects as already started, hence the catch. See #587.
-  await context.tracing.start({ screenshots: true, snapshots: true, sources: true }).catch(() => {})
+  // With trace: 'on-first-retry' the runner traces only retry 1; trace run 0 by hand so the two never collide. See #587.
+  if (test.info().retry === 0) {
+    await context.tracing
+      .start({ screenshots: true, snapshots: true, sources: true })
+      .catch(() => {})
+  }
   const page = await context.newPage()
   return { context, page }
 }
@@ -212,9 +215,11 @@ test.describe('internal exam — lifecycle', () => {
       // ── 6. Admin opens the attempt report and reloads it ─
       await assertAdminAttemptReport(adminPage, sessionId)
     } finally {
-      await studentCtx.tracing
-        .stop({ path: test.info().outputPath('student-trace.zip') })
-        .catch(() => {})
+      if (test.info().retry === 0) {
+        await studentCtx.tracing
+          .stop({ path: test.info().outputPath('student-trace.zip') })
+          .catch(() => {})
+      }
       await studentCtx.close()
     }
   })
@@ -272,9 +277,11 @@ test.describe('internal exam — lifecycle', () => {
       await expect(row().getByText('Works while the sitting is open.')).toBeVisible()
       await expect(row().getByTestId('start-button')).toBeEnabled()
     } finally {
-      await context.tracing
-        .stop({ path: test.info().outputPath('student-trace.zip') })
-        .catch(() => {})
+      if (test.info().retry === 0) {
+        await context.tracing
+          .stop({ path: test.info().outputPath('student-trace.zip') })
+          .catch(() => {})
+      }
       await context.close()
     }
   })
