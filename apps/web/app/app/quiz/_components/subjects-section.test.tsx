@@ -80,10 +80,38 @@ describe('SubjectsSection', () => {
     expect(consoleError).toHaveBeenCalled()
   })
 
-  it('rejects when the exam subjects read fails, so the error boundary shows', async () => {
-    mockGetExamSubjects.mockRejectedValue(new Error('exam subjects failed'))
+  it('degrades to no exam subjects when the exam read fails, keeping the subjects and no failure flag', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    mockGetExamSubjects.mockRejectedValue(new Error('Failed to fetch exam configs: x'))
 
-    await expect(SubjectsSection({ userId: 'u1' })).rejects.toThrow('exam subjects failed')
+    const p = await props()
+
+    expect(p.examSubjects).toEqual([])
+    expect(p.subjects).toEqual(SUBJECTS)
+    expect(p.subjectsFailed).toBeFalsy()
+  })
+
+  it('reports an exam read failure to Sentry once and logs it', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const error = new Error('Failed to fetch exam configs: x')
+    mockGetExamSubjects.mockRejectedValue(error)
+
+    await props()
+
+    expect(mockCapture).toHaveBeenCalledTimes(1)
+    expect(mockCapture).toHaveBeenCalledWith(error)
+    expect(consoleError).toHaveBeenCalled()
+  })
+
+  it('lets a redirect from the exam read through instead of degrading', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    mockGetExamSubjects.mockImplementation(async () => redirect('/auth/login'))
+
+    await expect(SubjectsSection({ userId: 'u1' })).rejects.toMatchObject({
+      digest: expect.stringContaining('NEXT_REDIRECT'),
+    })
+    expect(mockCapture).not.toHaveBeenCalled()
+    expect(consoleError).not.toHaveBeenCalled()
   })
 
   it('does not flag subjectsFailed or report to Sentry when both reads succeed', async () => {

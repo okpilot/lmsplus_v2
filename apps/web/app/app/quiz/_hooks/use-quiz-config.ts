@@ -13,15 +13,17 @@ export function useQuizConfig({
   initialSubjectId,
   initialMode,
   initialTopics,
+  initialTopicsFailed,
   preload,
 }: {
   subjects: SubjectOption[]
   initialSubjectId?: string
   initialMode?: QuizMode
   initialTopics?: TopicWithSubtopics[]
+  initialTopicsFailed?: boolean
   preload?: PreloadPromise
 }) {
-  const topicTree = useTopicTree(initialTopics)
+  const topicTree = useTopicTree(initialTopics, initialTopicsFailed)
   const fc = useFilteredCount(preload)
   const st = useQuizConfigState({ fc, topicTree, initialSubjectId, initialMode, preload })
 

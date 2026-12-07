@@ -3,7 +3,7 @@
 import { ModeToggle } from '@/app/app/quiz/_components/mode-toggle'
 import { QuestionFilters } from '@/app/app/quiz/_components/question-filters'
 import { StartButton } from '@/app/app/quiz/_components/start-button'
-import { TopicTree } from '@/app/app/quiz/_components/topic-tree'
+import { TopicTreeColumn } from '@/app/app/quiz/_components/topic-tree-column'
 import { useQuizConfig } from '@/app/app/quiz/_hooks/use-quiz-config'
 import { Card, CardContent } from '@/components/ui/card'
 import type { SubjectOption, TopicWithSubtopics } from '@/lib/queries/quiz-query-types'
@@ -14,6 +14,7 @@ type VfrRtConfigFormProps = {
   subjectId: string
   subjects: SubjectOption[]
   initialTopics: TopicWithSubtopics[]
+  initialTopicsFailed?: boolean
   exam: { available: boolean; questionCount: number | null }
 }
 
@@ -65,6 +66,7 @@ export function VfrRtConfigForm({
   subjectId,
   subjects,
   initialTopics,
+  initialTopicsFailed,
   exam,
 }: Readonly<VfrRtConfigFormProps>) {
   const config = useQuizConfig({
@@ -72,6 +74,7 @@ export function VfrRtConfigForm({
     initialSubjectId: subjectId,
     initialMode: 'study',
     initialTopics,
+    initialTopicsFailed,
   })
   const isExam = config.mode === 'exam'
 
@@ -81,23 +84,14 @@ export function VfrRtConfigForm({
         <SettingsCard config={config} isExam={isExam} examAvailable={exam.available} />
       </div>
 
-      {!isExam && config.topicTree.topics.length > 0 && (
-        <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2">
-          <TopicTree
-            topics={config.topicTree.topics}
-            checkedTopics={config.topicTree.checkedTopics}
-            checkedSubtopics={config.topicTree.checkedSubtopics}
-            onToggleTopic={config.topicTree.toggleTopic}
-            onToggleSubtopic={config.topicTree.toggleSubtopic}
-            onSelectAll={config.topicTree.selectAll}
-            totalQuestions={config.topicTree.totalQuestions}
-            allSelected={config.topicTree.allSelected}
-            filteredByTopic={config.filteredByTopic}
-            filteredBySubtopic={config.filteredBySubtopic}
-            showCode={false}
-          />
-        </div>
-      )}
+      <TopicTreeColumn
+        topicTree={config.topicTree}
+        subjectId={subjectId}
+        filteredByTopic={config.filteredByTopic}
+        filteredBySubtopic={config.filteredBySubtopic}
+        hidden={isExam}
+        showCode={false}
+      />
 
       <div className="space-y-stack lg:col-start-1 lg:row-start-2 lg:sticky lg:top-section">
         {isExam && (

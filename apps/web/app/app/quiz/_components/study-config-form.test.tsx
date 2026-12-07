@@ -258,6 +258,20 @@ describe('StudyConfigForm', () => {
       expect(screen.getByTestId('topic-tree')).toBeInTheDocument()
     })
 
+    it('shows the topics failure alert instead of the tree and retries the selected subject', async () => {
+      const retryTopics = vi.fn()
+      const topicTree = { ...buildDefaultTopicTree(), topicsFailed: true, retryTopics }
+      mockUseStudyConfig.mockReturnValue(buildDefaultConfig({ subjectId: 'sub-1', topicTree }))
+      render(<StudyConfigForm userId={USER_ID} subjects={SUBJECTS} />)
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Topics could not be loaded.')
+      expect(screen.queryByTestId('topic-tree')).not.toBeInTheDocument()
+      await userEvent
+        .setup({ delay: null })
+        .click(screen.getByRole('button', { name: 'Try again' }))
+      expect(retryTopics).toHaveBeenCalledWith('sub-1')
+    })
+
     it('hides topic selection when no topics are available', () => {
       mockUseStudyConfig.mockReturnValue(buildDefaultConfig({ subjectId: 'sub-1' }))
       render(<StudyConfigForm userId={USER_ID} subjects={SUBJECTS} />)
