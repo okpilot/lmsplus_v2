@@ -58,10 +58,8 @@ export function assertReleasedForRemote(file: { lifecycle?: unknown }, rel: stri
 }
 
 /**
- * True only when `url`'s HOST is this machine. Stricter than the importer's `--force-remote`
- * refusal, which is a prefix match and so reads `http://localhost.example.com` — a perfectly
- * ordinary remote host — as local. Used to gate the destructive `--replace` flag, so it parses
- * the URL and compares the hostname exactly.
+ * True only when `url`'s HOST is this machine: parses the URL and compares the hostname exactly,
+ * so `http://localhost.example.com` is not local.
  *
  * The scheme is deliberately NOT part of the predicate: `https://localhost` is still this
  * machine. `new URL()` lowercases the hostname and returns IPv6 hosts bracketed, so `[::1]` is
@@ -69,8 +67,7 @@ export function assertReleasedForRemote(file: { lifecycle?: unknown }, rel: stri
  * parses with `localhost:` as the SCHEME, leaving an empty hostname that matches nothing.
  *
  * Residual, accepted: a hostname cannot see through an SSH tunnel or `kubectl port-forward`,
- * so a `localhost:54321` pointing at prod passes. The mitigation for that is disclosure —
- * the caller prints the target URL and the rows it is about to touch before mutating.
+ * so an `http://localhost:54321` tunnelled to prod passes.
  */
 export function isLocalSupabaseUrl(url: string): boolean {
   let hostname: string

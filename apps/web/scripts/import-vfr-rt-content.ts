@@ -32,9 +32,6 @@
  * indistinguishable here, and guessing wrong silently deleted 16 live sibling questions. --prune
  * is how you say you meant it. Refused outright when --force-remote is passed, and refused
  * whenever the RESOLVED target is not local (isLocalSupabaseUrl, which compares the hostname).
- * See the FORCE_REMOTE/isRemoteTarget block below for why the former
- * `startsWith('http://localhost')` prefix test was dropped: it reads `http://localhost.evil.com`
- * as local. That test no longer exists in this file, so there is no "prefix match above".
  *
  * --sync-content: the ONE narrow update path, for correcting an answer key on rows that are
  * already live. It exists because the two paths above cannot do it — insertIfMissing skips
@@ -115,10 +112,6 @@ if (!SERVICE_ROLE_KEY) {
 // banner and believed production had the content.
 const FORCE_REMOTE = process.argv.includes('--force-remote')
 const isRemoteTarget = !isLocalSupabaseUrl(SUPABASE_URL)
-// isLocalSupabaseUrl parses the URL and compares the HOSTNAME. It replaces a former
-// `startsWith('http://localhost')` prefix test this file also carried: a prefix match accepts
-// `http://localhost.evil.com` as local, and keeping two predicates for one fact is what let the
-// label drift from the guard. One predicate now, the stricter of the two.
 if (isRemoteTarget && !FORCE_REMOTE) {
   console.error(
     `Refusing to import against non-local Supabase URL: ${SUPABASE_URL}\nPass --force-remote to override.`,

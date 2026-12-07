@@ -6,7 +6,7 @@ const PER_PAGE = 1000
 const MAX_PAGES = 100
 
 /**
- * Walk auth users page by page (perPage 1000 is the API ceiling; the default is 50) and return
+ * Walk auth users page by page (perPage 1000; the default is 50) and return
  * the id for `email`, or null once a short page ends the set. Throws on a list error and when
  * MAX_PAGES full pages pass without a match, so a caller's not-found path never fires past the cap.
  */
