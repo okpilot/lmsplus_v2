@@ -70,9 +70,9 @@ describe('get_admin_dashboard_students paging clamp', () => {
     expect(rows).toHaveLength(10)
   })
 
-  it('p_limit 5000 is capped at 1000 rows without error', async () => {
+  // The 1000 cap itself is not reachable with this roster; this pins only that an oversize limit is accepted.
+  it('p_limit 5000 returns the whole small roster without error', async () => {
     const rows = await page({ p_limit: 5000, p_offset: 0 })
-    expect(rows.length).toBeLessThanOrEqual(1000)
     expect(rows).toHaveLength(STUDENT_COUNT)
   })
 
