@@ -1,7 +1,7 @@
 import { useRef, useState, useTransition } from 'react'
 import type { TopicWithSubtopics } from '@/lib/queries/quiz-query-types'
 import { createTopicTreeActions } from './topic-tree-actions'
-import { calcSelectedCount } from './topic-tree-helpers'
+import { deriveTopicStats } from './topic-tree-helpers'
 import { useTopicTreeState } from './use-topic-tree-state'
 
 /**
@@ -10,57 +10,33 @@ import { useTopicTreeState } from './use-topic-tree-state'
  * All topics/subtopics start checked, mirroring what `loadTopics` sets after
  * a client fetch. Omit for the ordinary quiz-picker path, which starts empty
  * and populates via `loadTopics` on subject change.
+ * @param initialFailed Seeds `topicsFailed` when the server-side topics read failed.
  */
-export function useTopicTree(initialTopics?: TopicWithSubtopics[]) {
-  const {
-    topics,
-    setTopics,
-    checkedTopics,
-    setCheckedTopics,
-    checkedSubtopics,
-    setCheckedSubtopics,
-  } = useTopicTreeState(initialTopics)
+export function useTopicTree(initialTopics?: TopicWithSubtopics[], initialFailed = false) {
+  const state = useTopicTreeState(initialTopics, initialFailed)
   const [isPending, startTransition] = useTransition()
   const [loading, setLoading] = useState(false)
   const generation = useRef(0)
+  const stats = deriveTopicStats(state.topics, state.checkedTopics, state.checkedSubtopics)
 
-  const totalQuestions = topics.reduce((sum, t) => sum + t.questionCount, 0)
-  const selectedQuestionCount = calcSelectedCount(topics, checkedTopics, checkedSubtopics)
-  const allSelected =
-    topics.length > 0 &&
-    topics.every(
-      (t) => checkedTopics.has(t.id) && t.subtopics.every((st) => checkedSubtopics.has(st.id)),
-    )
-
-  const { loadTopics, applyTopics, toggleTopic, toggleSubtopic, selectAll, reset } =
-    createTopicTreeActions({
-      topics,
-      checkedTopics,
-      checkedSubtopics,
-      allSelected,
-      setTopics,
-      setCheckedTopics,
-      setCheckedSubtopics,
-      setLoading,
-      generation,
-      startTransition,
-    })
+  const { retry, ...actions } = createTopicTreeActions({
+    ...state,
+    allSelected: stats.allSelected,
+    setLoading,
+    generation,
+    startTransition,
+  })
 
   return {
-    topics,
-    checkedTopics,
-    checkedSubtopics,
-    allSelected,
+    topics: state.topics,
+    checkedTopics: state.checkedTopics,
+    checkedSubtopics: state.checkedSubtopics,
+    topicsFailed: state.topicsFailed,
+    ...stats,
     isPending: isPending && loading,
-    totalQuestions,
-    selectedQuestionCount,
-    loadTopics,
-    applyTopics,
-    toggleTopic,
-    toggleSubtopic,
-    selectAll,
-    reset,
-    getSelectedTopicIds: () => [...checkedTopics],
-    getSelectedSubtopicIds: () => [...checkedSubtopics],
+    ...actions,
+    retryTopics: retry,
+    getSelectedTopicIds: () => [...state.checkedTopics],
+    getSelectedSubtopicIds: () => [...state.checkedSubtopics],
   }
 }

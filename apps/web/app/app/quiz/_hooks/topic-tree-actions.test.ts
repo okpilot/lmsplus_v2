@@ -44,6 +44,7 @@ function makeDeps(overrides: Partial<Parameters<typeof createTopicTreeActions>[0
     setCheckedTopics: vi.fn(),
     setCheckedSubtopics: vi.fn(),
     setLoading: vi.fn(),
+    setTopicsFailed: vi.fn(),
     generation: { current: 0 },
     startTransition: (cb: () => Promise<void> | void) => {
       cb()
@@ -251,5 +252,96 @@ describe('createTopicTreeActions — loading flag', () => {
     reset()
 
     expect(setLoading).toHaveBeenCalledWith(false)
+  })
+})
+
+// ---- topicsFailed -------------------------------------------------------------
+
+describe('createTopicTreeActions — topicsFailed', () => {
+  it('flags topicsFailed, empties topics and stops loading when the load returns null', async () => {
+    mockFetchTopicsWithSubtopics.mockResolvedValue(null)
+    const setTopicsFailed = vi.fn()
+    const setTopics = vi.fn()
+    const setLoading = vi.fn()
+    const { loadTopics } = createTopicTreeActions(
+      makeDeps({ setTopicsFailed, setTopics, setLoading }),
+    )
+    await loadTopics(SUBJECT_ID)
+
+    expect(setTopicsFailed).toHaveBeenLastCalledWith(true)
+    expect(setTopics).toHaveBeenLastCalledWith([])
+    expect(setLoading).toHaveBeenLastCalledWith(false)
+  })
+
+  it('treats a rejected action as a failed load', async () => {
+    mockFetchTopicsWithSubtopics.mockRejectedValue(new Error('network'))
+    const setTopicsFailed = vi.fn()
+    const setLoading = vi.fn()
+    const { loadTopics } = createTopicTreeActions(makeDeps({ setTopicsFailed, setLoading }))
+    await loadTopics(SUBJECT_ID)
+
+    expect(setTopicsFailed).toHaveBeenLastCalledWith(true)
+    expect(setLoading).toHaveBeenLastCalledWith(false)
+  })
+
+  it('clears topicsFailed when a load starts', () => {
+    mockFetchTopicsWithSubtopics.mockReturnValue(new Promise(() => {}))
+    const setTopicsFailed = vi.fn()
+    const { loadTopics } = createTopicTreeActions(makeDeps({ setTopicsFailed }))
+    loadTopics(SUBJECT_ID)
+
+    expect(setTopicsFailed).toHaveBeenCalledWith(false)
+  })
+
+  it('does not flag topicsFailed after a successful load', async () => {
+    const setTopicsFailed = vi.fn()
+    const { loadTopics } = createTopicTreeActions(makeDeps({ setTopicsFailed }))
+    await loadTopics(SUBJECT_ID)
+
+    expect(setTopicsFailed).not.toHaveBeenCalledWith(true)
+  })
+
+  it('ignores a failure from a stale load', async () => {
+    mockFetchTopicsWithSubtopics.mockResolvedValue(null)
+    const setTopicsFailed = vi.fn()
+    const setTopics = vi.fn()
+    const generation = { current: 0 }
+    const { loadTopics } = createTopicTreeActions(
+      makeDeps({ setTopicsFailed, setTopics, generation }),
+    )
+    const first = loadTopics(SUBJECT_ID)
+    generation.current++
+    await first
+
+    expect(setTopicsFailed).not.toHaveBeenCalledWith(true)
+    expect(setTopics).not.toHaveBeenCalled()
+  })
+
+  it('clears topicsFailed on reset', () => {
+    const setTopicsFailed = vi.fn()
+    const { reset } = createTopicTreeActions(makeDeps({ setTopicsFailed }))
+    reset()
+
+    expect(setTopicsFailed).toHaveBeenCalledWith(false)
+  })
+
+  it('clears topicsFailed when a preloaded tree is applied', () => {
+    const setTopicsFailed = vi.fn()
+    const { applyTopics } = createTopicTreeActions(makeDeps({ setTopicsFailed }))
+    applyTopics([TOPIC_B])
+
+    expect(setTopicsFailed).toHaveBeenCalledWith(false)
+  })
+
+  it('retry(subjectId) re-invokes the action with that id and clears the failure on success', async () => {
+    const setTopicsFailed = vi.fn()
+    const setTopics = vi.fn()
+    const { retry } = createTopicTreeActions(makeDeps({ setTopicsFailed, setTopics }))
+    await retry(SUBJECT_ID)
+
+    expect(mockFetchTopicsWithSubtopics).toHaveBeenCalledWith(SUBJECT_ID)
+    expect(setTopicsFailed).toHaveBeenCalledWith(false)
+    expect(setTopicsFailed).not.toHaveBeenCalledWith(true)
+    expect(setTopics).toHaveBeenLastCalledWith([TOPIC_A, TOPIC_B])
   })
 })

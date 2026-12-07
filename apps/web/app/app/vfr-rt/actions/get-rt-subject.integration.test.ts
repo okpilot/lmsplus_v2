@@ -80,6 +80,7 @@ describe('getRtSubjectData (app-layer integration)', () => {
     // The subject lookup is what the deleted_at bug broke — under the bug this call threw.
     expect(result).not.toBeNull()
     expect(result?.id).toBe(rtSubjectId)
+    expect(result?.topicsFailed).toBe(false)
   })
 
   it('returns topics for the canonical RT subject', async () => {
@@ -91,5 +92,6 @@ describe('getRtSubjectData (app-layer integration)', () => {
     // helper's questionCount > 0 filter, so at least one topic comes back.
     expect(result).not.toBeNull()
     expect(result?.topics.length).toBeGreaterThan(0)
+    expect(result?.topicsFailed).toBe(false)
   })
 })
