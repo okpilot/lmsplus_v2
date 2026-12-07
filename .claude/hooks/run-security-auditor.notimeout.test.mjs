@@ -18,6 +18,7 @@ import {
   commitInit,
   gitFactory,
   HOOK,
+  initBareRemote,
   initShimScratch,
   TIMEOUT_MS,
 } from './run-security-auditor.testkit.mjs'
@@ -49,7 +50,7 @@ test('exits 1 naming `timeout` when no timeout binary is on PATH', () => {
     // Without an upstream the hook blocks before reaching the `timeout` check.
     const remoteDir = join(scratch, 'remote.git')
     mkdirSync(remoteDir, { recursive: true })
-    spawnSync('git', ['init', '-q', '--bare'], { cwd: remoteDir, timeout: TIMEOUT_MS })
+    initBareRemote(remoteDir)
     const git = gitFactory(repoDir)
     commitInit(git)
     git(['remote', 'add', 'origin', remoteDir])

@@ -13,9 +13,9 @@ import test from 'node:test'
 import {
   commitInit,
   gitFactory,
+  initBareRemote,
   initShimScratch,
   runHookAndCleanup,
-  TIMEOUT_MS,
   TIMEOUT_SHIM,
 } from './run-security-auditor.testkit.mjs'
 
@@ -68,7 +68,7 @@ function setupUpstreamColorShimRepo(shimBody) {
   const { scratch, shimDir, repoDir } = initShimScratch('sec-aud-up-color-', shimBody)
   const remoteDir = join(scratch, 'remote.git')
   mkdirSync(remoteDir, { recursive: true })
-  spawnSync('git', ['init', '-q', '--bare'], { cwd: remoteDir, timeout: TIMEOUT_MS })
+  initBareRemote(remoteDir)
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
@@ -92,7 +92,7 @@ function setupUpstreamNoprefixShimRepo(shimBody) {
   const { scratch, shimDir, repoDir } = initShimScratch('sec-aud-up-noprefix-', shimBody)
   const remoteDir = join(scratch, 'remote.git')
   mkdirSync(remoteDir, { recursive: true })
-  spawnSync('git', ['init', '-q', '--bare'], { cwd: remoteDir, timeout: TIMEOUT_MS })
+  initBareRemote(remoteDir)
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
