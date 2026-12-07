@@ -1,5 +1,6 @@
 -- get_admin_dashboard_students clamps p_limit (1..1000, default 10) and p_offset (>= 0) (#1904).
--- Body copied from 20261130000870; only the clamp block is new. CREATE OR REPLACE keeps grants.
+-- Body copied from 20261130000870 (get_admin_dashboard_students only); the clamp block and comment
+-- citations change. CREATE OR REPLACE keeps grants.
 
 CREATE OR REPLACE FUNCTION public.get_admin_dashboard_students(
   p_status TEXT DEFAULT NULL,

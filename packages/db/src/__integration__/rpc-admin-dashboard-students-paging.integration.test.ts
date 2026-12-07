@@ -78,12 +78,15 @@ describe('get_admin_dashboard_students paging clamp', () => {
 
   it('p_offset -5 returns the same first page as offset 0', async () => {
     const base = await page({ p_limit: 10, p_offset: 0 })
+    expect(base).toHaveLength(10)
     const rows = await page({ p_limit: 10, p_offset: -5 })
     expect(rows.map((r) => r.id)).toEqual(base.map((r) => r.id))
   })
 
+  // OFFSET NULL already reads as OFFSET 0 in PostgreSQL, so this pins the outcome, not the clamp.
   it('p_offset null returns the same first page as offset 0', async () => {
     const base = await page({ p_limit: 10, p_offset: 0 })
+    expect(base).toHaveLength(10)
     const rows = await page({ p_limit: 10, p_offset: null })
     expect(rows.map((r) => r.id)).toEqual(base.map((r) => r.id))
   })
