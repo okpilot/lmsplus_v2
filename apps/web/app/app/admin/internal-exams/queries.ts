@@ -22,9 +22,9 @@ const CODE_COLS_BASE = `id, code, subject_id, student_id, issued_by, issued_at, 
        users!student_id(full_name, email)`
 
 /**
- * Statuses that filter a `quiz_sessions` column. Each needs an INNER join on BOTH selects (a count
- * select filtering a quiz_sessions column without !inner 400s — PostgREST PGRST108), so
- * `sessionEmbed` derives the join from this map's keys.
+ * Statuses that filter a `quiz_sessions` column. Each needs the embed with !inner on BOTH selects:
+ * absent from `select`, the filter 400s (PostgREST PGRST108); as a left embed, it only nulls the
+ * session and the code row still counts. `sessionEmbed` derives the join from this map's keys.
  */
 const SESSION_STATUS_FILTERS = {
   consumed: (b: OffsetChainBuilder) =>
