@@ -14,9 +14,9 @@ import test from 'node:test'
 import {
   commitInit,
   gitFactory,
+  initBareRemote,
   initShimScratch,
   runHookAndCleanup,
-  TIMEOUT_MS,
 } from './run-security-auditor.testkit.mjs'
 
 // Validates the prompt piped to `claude` via stdin has no ANSI escape — approves only then.
@@ -57,7 +57,7 @@ function setupLargeUpstreamShimRepo(shimBody, sensitive) {
   const { scratch, shimDir, repoDir } = initShimScratch('sec-aud-prompt-large-', shimBody)
   const remoteDir = join(scratch, 'remote.git')
   mkdirSync(remoteDir, { recursive: true })
-  spawnSync('git', ['init', '-q', '--bare'], { cwd: remoteDir, timeout: TIMEOUT_MS })
+  initBareRemote(remoteDir)
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])

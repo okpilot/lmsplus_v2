@@ -9,10 +9,12 @@ import test from 'node:test'
 import {
   commitInit,
   gitFactory,
+  initBareRemote,
   initShimScratch,
   runHookAndCleanup,
   TIMEOUT_MS,
 } from './run-security-auditor.testkit.mjs'
+import { assertUsable } from './spawn.testkit.mjs'
 
 const APPROVE_SHIM = '#!/usr/bin/env bash\necho APPROVED\n'
 
@@ -53,7 +55,7 @@ test('exits 0 when the diff succeeds and is empty', () => {
   const { scratch, repoDir } = built
   const remoteDir = join(scratch, 'remote.git')
   mkdirSync(remoteDir, { recursive: true })
-  spawnSync('git', ['init', '-q', '--bare'], { cwd: remoteDir, timeout: TIMEOUT_MS })
+  initBareRemote(remoteDir)
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
@@ -80,7 +82,7 @@ function upstreamRepo(prefix, shimBody, files) {
   const built = initShimScratch(prefix, shimBody)
   const remoteDir = join(built.scratch, 'remote.git')
   mkdirSync(remoteDir, { recursive: true })
-  spawnSync('git', ['init', '-q', '--bare'], { cwd: remoteDir, timeout: TIMEOUT_MS })
+  initBareRemote(remoteDir)
   const git = gitFactory(built.repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
@@ -101,7 +103,7 @@ test('audits the commits against origin/master when the configured upstream ref 
     const built = initShimScratch('sec-aud-upgone-', capturingShim(capture))
     const remoteDir = join(built.scratch, 'remote.git')
     mkdirSync(remoteDir, { recursive: true })
-    spawnSync('git', ['init', '-q', '--bare'], { cwd: remoteDir, timeout: TIMEOUT_MS })
+    initBareRemote(remoteDir)
     const git = gitFactory(built.repoDir)
     commitInit(git)
     git(['branch', '-M', 'master'])
@@ -114,7 +116,13 @@ test('audits the commits against origin/master when the configured upstream ref 
     git(['add', '-A'])
     git(['commit', '-qm', 'leak'])
     // NON-VACUITY: the state where `git rev-parse @{upstream}` writes to stdout AND fails.
-    const probe = git(['rev-parse', '--abbrev-ref', '@{upstream}'])
+    // Raw spawn: this probe expects exit 128, which the throwing runner would reject.
+    const probe = spawnSync('git', ['rev-parse', '--abbrev-ref', '@{upstream}'], {
+      cwd: built.repoDir,
+      encoding: 'utf8',
+      timeout: TIMEOUT_MS,
+    })
+    assertUsable('git rev-parse @{upstream}', probe, TIMEOUT_MS)
     assert.notEqual(probe.status, 0)
     assert.match(probe.stdout, /@\{upstream\}/)
     assert.equal(git(['rev-parse', '--verify', '-q', 'origin/master']).status, 0)
