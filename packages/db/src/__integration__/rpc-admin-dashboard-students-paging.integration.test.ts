@@ -3,12 +3,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { requireRpcRows } from './guards'
+import { psql } from './psql'
 import { createTestOrg, createTestUser, getAdminClient, getAuthenticatedClient } from './setup'
 
 // #1904: get_admin_dashboard_students clamps p_limit (1..1000, default 10) and p_offset (>= 0).
 
 const PASSWORD = 'test-pass-123'
 const STUDENT_COUNT = 12
+const CAP_EXTRA = 1001
 
 type Row = { id: string; total_count: number | string }
 
@@ -17,6 +19,7 @@ describe('get_admin_dashboard_students paging clamp', () => {
   let orgId = ''
   const userIds: string[] = []
   let orgAdmin: SupabaseClient
+  let suffix = ''
 
   async function page(args: { p_limit?: number | null; p_offset?: number | null }) {
     const { data, error } = await orgAdmin.rpc('get_admin_dashboard_students', {
@@ -30,7 +33,7 @@ describe('get_admin_dashboard_students paging clamp', () => {
   }
 
   beforeAll(async () => {
-    const suffix = fixtureSuffix()
+    suffix = fixtureSuffix()
     orgId = await createTestOrg({
       admin,
       name: `Test Org paging ${suffix}`,
@@ -70,7 +73,25 @@ describe('get_admin_dashboard_students paging clamp', () => {
     expect(rows).toHaveLength(10)
   })
 
-  // The 1000 cap itself is not reachable with this roster; this pins only that an oversize limit is accepted.
+  it('p_limit 5000 returns exactly 1000 rows when the roster exceeds 1000', () => {
+    const zero = '00000000-0000-0000-0000-000000000000'
+    const r = psql(`
+BEGIN;
+CREATE TEMP TABLE ids ON COMMIT DROP AS SELECT gen_random_uuid() id, g FROM generate_series(1, ${CAP_EXTRA}) g;
+INSERT INTO auth.users (id, instance_id, aud, role, email)
+  SELECT id, '${zero}', 'authenticated', 'authenticated', 'cap' || g || '-${suffix}@test.local' FROM ids;
+INSERT INTO public.users (id, organization_id, email, full_name, role)
+  SELECT id, '${orgId}', 'cap' || g || '-${suffix}@test.local', 'cap', 'student' FROM ids;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"${userIds[0]}","role":"authenticated"}', true) \\g /dev/null
+SELECT count(*), max(total_count) FROM get_admin_dashboard_students(p_status => NULL, p_sort => 'name', p_dir => 'asc', p_limit => 5000, p_offset => 0);
+ROLLBACK;
+`)
+    expect(r.err).toBe('')
+    const last = r.out.split('\n').filter(Boolean).at(-1)
+    expect(last).toBe(`1000|${STUDENT_COUNT + CAP_EXTRA}`)
+  }, 60_000)
+
   it('p_limit 5000 returns the whole small roster without error', async () => {
     const rows = await page({ p_limit: 5000, p_offset: 0 })
     expect(rows).toHaveLength(STUDENT_COUNT)
