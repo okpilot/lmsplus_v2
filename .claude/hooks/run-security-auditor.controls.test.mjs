@@ -21,6 +21,7 @@ import test from 'node:test'
 import {
   commitInit,
   gitFactory,
+  initBareRemote,
   initShimScratch,
   KILL_AFTER_TIMEOUT_SHIM,
   runHookAndCleanup,
@@ -48,7 +49,7 @@ function buildUpstreamRepo(prefix, shimBody, files, textconv = false) {
   const remoteDir = join(scratch, 'remote.git')
   mkdirSync(remoteDir, { recursive: true })
   if (textconv) writeFileSync(join(repoDir, '.gitattributes'), 'secret.txt diff=hide\n')
-  spawnSync('git', ['init', '-q', '--bare'], { cwd: remoteDir, timeout: TIMEOUT_MS })
+  initBareRemote(remoteDir)
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
@@ -288,7 +289,7 @@ function setupLargeTextconvUpstreamShimRepo(shimBody) {
   mkdirSync(remoteDir, { recursive: true })
   // .gitattributes must be committed before the diff that includes the SQL file
   writeFileSync(join(repoDir, '.gitattributes'), '*.sql diff=hide\n')
-  spawnSync('git', ['init', '-q', '--bare'], { cwd: remoteDir, timeout: TIMEOUT_MS })
+  initBareRemote(remoteDir)
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
@@ -321,7 +322,7 @@ function setupLargeExtDiffUpstreamShimRepo(shimBody) {
   const { scratch, shimDir, repoDir } = initShimScratch('sec-aud-large-ed-', shimBody)
   const remoteDir = join(scratch, 'remote.git')
   mkdirSync(remoteDir, { recursive: true })
-  spawnSync('git', ['init', '-q', '--bare'], { cwd: remoteDir, timeout: TIMEOUT_MS })
+  initBareRemote(remoteDir)
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
