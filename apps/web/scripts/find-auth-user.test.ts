@@ -26,6 +26,14 @@ describe('findAuthUserIdByEmail', () => {
     expect(fn).toHaveBeenLastCalledWith({ page: 2, perPage: 1000 })
   })
 
+  it('matches the email case-insensitively', async () => {
+    const { db } = dbWith(async () => ({
+      data: { users: [{ id: 'target', email: 'me@x.test' }] },
+      error: null,
+    }))
+    await expect(findAuthUserIdByEmail(db, 'Me@X.test')).resolves.toBe('target')
+  })
+
   it('returns null after a short page with no match', async () => {
     const { db, fn } = dbWith(async () => ({ data: { users: rows(3) }, error: null }))
     await expect(findAuthUserIdByEmail(db, 'nobody@x.test')).resolves.toBeNull()

@@ -14,11 +14,12 @@ export async function findAuthUserIdByEmail(
   db: AuthAdminLister,
   email: string,
 ): Promise<string | null> {
+  const wanted = email.toLowerCase()
   for (let page = 1; page <= MAX_PAGES; page++) {
     const { data, error } = await db.auth.admin.listUsers({ page, perPage: PER_PAGE })
     if (error) throw new Error(`Listing users to locate ${email} (page ${page}): ${error.message}`)
     const batch = data?.users ?? []
-    const existing = batch.find((u) => u.email === email)
+    const existing = batch.find((u) => u.email?.toLowerCase() === wanted)
     if (existing) return existing.id
     if (batch.length < PER_PAGE) return null
   }
