@@ -1,5 +1,5 @@
 /**
- * Red Team Spec: Internal Exams > Attempts filters (Vectors NS, NT, NU, #1777)
+ * Red Team Spec: Internal Exams > Attempts filters (Vectors NS, NT, NU, QR, #1777)
  *
  * NS attack: a cross-org admin loads the Attempts tab with an egmont sitting id, an egmont group id
  * and an egmont student's name as `sitting`, `group` and `q` (listInternalExamAttempts reads via the
@@ -10,6 +10,8 @@
  * NT expected: the value matches literally, so no row.
  * NU attack: the egmont admin's `q` is a bare LIKE wildcard (`%`, `_`, `\`).
  * NU expected: the wildcard matches literally, so no row.
+ * QR attack: the egmont admin's `q` carries `*`, which PostgREST rewrites to `%` (#1851).
+ * QR expected: `*` spans exactly one character, so a multi-character gap matches no row.
  * CONTROL: the egmont admin's same `sitting`, `group` and plain-name `q` each list the row; the
  * cross-org admin's page renders the Attempts table.
  *
@@ -91,7 +93,7 @@ async function softDelete(
   if (error) throw new Error(`${table}: ${error.message}`)
 }
 
-test.describe('Red Team: Attempts tab filters scope (NS, NT, NU)', () => {
+test.describe('Red Team: Attempts tab filters scope (NS, NT, NU, QR)', () => {
   test.setTimeout(240_000)
 
   let admin: Admin
@@ -283,6 +285,27 @@ test.describe('Red Team: Attempts tab filters scope (NS, NT, NU)', () => {
         expect(html, `q=${q}`).toContain('No attempts match these filters.')
         expect(html, `q=${q}`).not.toContain(rowLink)
       }
+    } finally {
+      await ctx.close()
+    }
+  })
+
+  test('QR: a star in search spans one character, never several', async ({ browser }) => {
+    const rowLink = `href="${PAGE}/sittings/${sittingId}"`
+    const ctx = await signIn(browser, {
+      email: ADMIN_EMAIL,
+      password: ADMIN_PASSWORD,
+      userId: egmont.adminUserId,
+    })
+    try {
+      // CONTROL: `*` standing in for the single '-' of 'redteam-my-student' matches.
+      expect(await attemptsHtml(ctx, { sitting: sittingId, q: 'redteam*my-student' })).toContain(
+        rowLink,
+      )
+      // `*` standing in for '-my-' (four characters) would match only as `%`.
+      const html = await attemptsHtml(ctx, { sitting: sittingId, q: 'redteam*student' })
+      expect(html).toContain('No attempts match these filters.')
+      expect(html).not.toContain(rowLink)
     } finally {
       await ctx.close()
     }

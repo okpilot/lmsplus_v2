@@ -81,6 +81,13 @@ describe('recentSends', () => {
 })
 
 describe('findActiveUserIdByEmail', () => {
+  it('returns null for an email containing a star without querying the database', async () => {
+    const result = await findActiveUserIdByEmail('stu*@example.com')
+
+    expect(result).toBeNull()
+    expect(mockAdminFrom).not.toHaveBeenCalled()
+  })
+
   it('returns the id for a matching, non-deleted user', async () => {
     mockAdminFrom.mockImplementation(() => buildChain({ data: { id: USER_ID }, error: null }))
 
