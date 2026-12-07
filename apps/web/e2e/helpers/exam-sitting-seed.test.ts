@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGetAdminClient } = vi.hoisted(() => ({ mockGetAdminClient: vi.fn() }))
+const { mockGetAdminClient, mockSkip } = vi.hoisted(() => ({
+  mockGetAdminClient: vi.fn(),
+  mockSkip: vi.fn(),
+}))
+vi.mock('./utc-rollover', () => ({ skipNearUtcRollover: mockSkip }))
 vi.mock('./supabase', () => ({ getAdminClient: mockGetAdminClient }))
 vi.mock('./admin-supabase', () => ({
   getAdminClient: mockGetAdminClient,
@@ -133,6 +137,12 @@ function fakeAdmin(
 beforeEach(() => vi.resetAllMocks())
 
 describe('seedSitting', () => {
+  it('skips the test near the UTC rollover before seeding', async () => {
+    fakeAdmin()
+    await seedSitting({ people: [{ name: 'Ann', entries: [] }] })
+    expect(mockSkip).toHaveBeenCalledTimes(1)
+  })
+
   it('inserts a sitting carrying the E2E-SIT- marker in permitted_materials', async () => {
     const { inserts } = fakeAdmin()
     await seedSitting({ people: [{ name: 'Ann', entries: [{ state: 'live' }] }] })

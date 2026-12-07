@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGetAdminClient } = vi.hoisted(() => ({ mockGetAdminClient: vi.fn() }))
+const { mockGetAdminClient, mockSkip } = vi.hoisted(() => ({
+  mockGetAdminClient: vi.fn(),
+  mockSkip: vi.fn(),
+}))
+vi.mock('./utc-rollover', () => ({ skipNearUtcRollover: mockSkip }))
 vi.mock('./supabase', () => ({ getAdminClient: mockGetAdminClient }))
 vi.mock('./admin-supabase', () => ({
   getAdminClient: mockGetAdminClient,
@@ -61,6 +65,12 @@ function fakeAdmin(failInsertOn?: string) {
 beforeEach(() => vi.resetAllMocks())
 
 describe('issueSittingCodeFor', () => {
+  it('skips the test near the UTC rollover before seeding', async () => {
+    fakeAdmin()
+    await issueSittingCodeFor({ studentEmail: 'student@lmsplus.local', subjectFragment: 'Flight' })
+    expect(mockSkip).toHaveBeenCalledTimes(1)
+  })
+
   it('seeds an open marked sitting for the existing user', async () => {
     const inserts = fakeAdmin()
     await issueSittingCodeFor({ studentEmail: 'student@lmsplus.local', subjectFragment: 'Flight' })
@@ -118,6 +128,18 @@ describe('issueSittingCodeFor no-code guard', () => {
 })
 
 describe('seedSittingFor', () => {
+  it('skips the test near the UTC rollover when scheduledAt is omitted', async () => {
+    fakeAdmin()
+    await seedSittingFor(STUDENT)
+    expect(mockSkip).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not skip when scheduledAt is given', async () => {
+    fakeAdmin()
+    await seedSittingFor({ ...STUDENT, scheduledAt: '2031-03-01T07:13:00Z' })
+    expect(mockSkip).not.toHaveBeenCalled()
+  })
+
   it('scheduled sitting has no started_at', async () => {
     const inserts = fakeAdmin()
     await seedSittingFor({ ...STUDENT, status: 'scheduled' })

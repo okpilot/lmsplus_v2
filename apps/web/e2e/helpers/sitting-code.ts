@@ -3,6 +3,7 @@ import { ADMIN_TEST_EMAIL } from './admin-supabase'
 import { randomCode } from './code-gen'
 import { makeSittingSeedMaterials } from './exam-sitting-markers'
 import { getAdminClient } from './supabase'
+import { skipNearUtcRollover } from './utc-rollover'
 
 const LEGACY_VALIDITY_MS = 24 * 3_600_000
 
@@ -225,9 +226,9 @@ export type SeedSittingForInput = {
 /**
  * Service-role seed of a marked sitting holding an EXISTING student with one entry and, by default, a live code (no RPC).
  * `cleanupE2eExamSittings` removes the sitting, entry and code.
- * Known limit: by default the sitting is scheduled for `now`, and `list_my_active_internal_exam_codes` drops
- * the row once `private.sitting_day_ended(scheduled_at)` is true — a run that crosses UTC midnight
- * between the seed and the student's reload loses it.
+ * With no `scheduledAt` the sitting is scheduled for `now`, and `list_my_active_internal_exam_codes` drops
+ * the row once `private.sitting_day_ended(scheduled_at)` is true, so that path calls `skipNearUtcRollover()`:
+ * it skips the calling test (the whole suite from `beforeAll`) in the window before 00:00 UTC.
  */
 export async function seedSittingFor(input: SeedSittingForInput): Promise<{
   code: string | null
@@ -238,6 +239,7 @@ export async function seedSittingFor(input: SeedSittingForInput): Promise<{
   orgId: string
   examConfig: ExamConfigRow
 }> {
+  if (input.scheduledAt === undefined) skipNearUtcRollover()
   const admin = getAdminClient()
   const c = await lookupIds(admin, input.studentEmail, input.subjectFragment)
   await ensureEnrolment(admin, c)
