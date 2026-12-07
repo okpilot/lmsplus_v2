@@ -46,8 +46,12 @@ async function openStudentContext(
   const context = await browser.newContext({
     storageState: 'e2e/.auth/internal-exam-student.json',
   })
-  // Manual contexts don't inherit global trace — start it explicitly. See #587.
-  await context.tracing.start({ screenshots: true, snapshots: true, sources: true }).catch(() => {})
+  // With trace: 'on-first-retry' the runner traces only retry 1; trace run 0 by hand so the two never collide. See #587.
+  if (test.info().retry === 0) {
+    await context.tracing
+      .start({ screenshots: true, snapshots: true, sources: true })
+      .catch(() => {})
+  }
   const page = await context.newPage()
   return { context, page }
 }
@@ -151,9 +155,11 @@ test.describe('internal exam — reports separation', () => {
         page.getByTestId('tabpanel-reports').getByText('Practice Exam', { exact: true }),
       ).toHaveCount(0)
     } finally {
-      await studentCtx.tracing
-        .stop({ path: test.info().outputPath('student-trace.zip') })
-        .catch(() => {})
+      if (test.info().retry === 0) {
+        await studentCtx.tracing
+          .stop({ path: test.info().outputPath('student-trace.zip') })
+          .catch(() => {})
+      }
       await studentCtx.close()
     }
   })

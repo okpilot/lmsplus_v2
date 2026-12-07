@@ -104,11 +104,12 @@ async function openStudentContext(browser: BrowserContext['browser']): Promise<{
   const context = await browser.newContext({
     storageState: 'e2e/.auth/internal-exam-student.json',
   })
-  // Manually-created contexts don't inherit the global `trace` setting from
-  // playwright.config.ts. Start tracing explicitly so student-side failures
-  // are debuggable in CI artifacts — see issue #587. Swallow the
-  // "already started" error that can fire on Playwright retry.
-  await context.tracing.start({ screenshots: true, snapshots: true, sources: true }).catch(() => {})
+  // With trace: 'on-first-retry' the runner traces only retry 1; trace run 0 by hand so the two never collide. See #587.
+  if (test.info().retry === 0) {
+    await context.tracing
+      .start({ screenshots: true, snapshots: true, sources: true })
+      .catch(() => {})
+  }
   const page = await context.newPage()
   return { context, page }
 }
@@ -214,9 +215,11 @@ test.describe('internal exam — lifecycle', () => {
       // ── 6. Admin opens the attempt report and reloads it ─
       await assertAdminAttemptReport(adminPage, sessionId)
     } finally {
-      await studentCtx.tracing
-        .stop({ path: test.info().outputPath('student-trace.zip') })
-        .catch(() => {})
+      if (test.info().retry === 0) {
+        await studentCtx.tracing
+          .stop({ path: test.info().outputPath('student-trace.zip') })
+          .catch(() => {})
+      }
       await studentCtx.close()
     }
   })
@@ -274,6 +277,11 @@ test.describe('internal exam — lifecycle', () => {
       await expect(row().getByText('Works while the sitting is open.')).toBeVisible()
       await expect(row().getByTestId('start-button')).toBeEnabled()
     } finally {
+      if (test.info().retry === 0) {
+        await context.tracing
+          .stop({ path: test.info().outputPath('student-trace.zip') })
+          .catch(() => {})
+      }
       await context.close()
     }
   })

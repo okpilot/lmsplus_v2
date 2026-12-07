@@ -27,7 +27,12 @@ async function openStudentContext(
   const context = await browser.newContext({
     storageState: 'e2e/.auth/internal-exam-student.json',
   })
-  await context.tracing.start({ screenshots: true, snapshots: true, sources: true }).catch(() => {})
+  // With trace: 'on-first-retry' the runner traces only retry 1; trace run 0 by hand so the two never collide. See #587.
+  if (test.info().retry === 0) {
+    await context.tracing
+      .start({ screenshots: true, snapshots: true, sources: true })
+      .catch(() => {})
+  }
   return { context, page: await context.newPage() }
 }
 
@@ -196,9 +201,11 @@ test.describe('internal exam — voided attempt', () => {
       await detailRow.click()
       await expect(adminPage).toHaveURL(new RegExp(`${sessionHref}$`))
     } finally {
-      await studentCtx.tracing
-        .stop({ path: test.info().outputPath('student-trace.zip') })
-        .catch(() => {})
+      if (test.info().retry === 0) {
+        await studentCtx.tracing
+          .stop({ path: test.info().outputPath('student-trace.zip') })
+          .catch(() => {})
+      }
       await studentCtx.close()
     }
   })
