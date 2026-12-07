@@ -104,10 +104,8 @@ async function openStudentContext(browser: BrowserContext['browser']): Promise<{
   const context = await browser.newContext({
     storageState: 'e2e/.auth/internal-exam-student.json',
   })
-  // Manually-created contexts don't inherit the global `trace` setting from
-  // playwright.config.ts. Start tracing explicitly so student-side failures
-  // are debuggable in CI artifacts — see issue #587. Swallow the
-  // "already started" error that can fire on Playwright retry.
+  // `trace: 'on-first-retry'` auto-traces this context only on the first retry; this start
+  // records the first run. On the retry it rejects as already started, hence the catch. See #587.
   await context.tracing.start({ screenshots: true, snapshots: true, sources: true }).catch(() => {})
   const page = await context.newPage()
   return { context, page }

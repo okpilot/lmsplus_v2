@@ -27,6 +27,8 @@ async function openStudentContext(
   const context = await browser.newContext({
     storageState: 'e2e/.auth/internal-exam-student.json',
   })
+  // `trace: 'on-first-retry'` auto-traces this context only on the first retry; this start
+  // records the first run. On the retry it rejects as already started, hence the catch. See #587.
   await context.tracing.start({ screenshots: true, snapshots: true, sources: true }).catch(() => {})
   return { context, page: await context.newPage() }
 }
