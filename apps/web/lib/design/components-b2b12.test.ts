@@ -82,12 +82,11 @@ describe('B2b-12 AC 7 setup order', () => {
     `${A}vfr-rt/_components/vfr-rt-config-form.tsx`,
   ]
   for (const f of FORMS) {
-    it(`${path.basename(f)} places the tree before Start in the DOM and on a lg grid`, () => {
+    it(`${path.basename(f)} places the tree column before Start in the DOM and on a lg grid`, () => {
       const s = src(f)
-      expect(s.indexOf('<TopicTree')).toBeGreaterThan(-1)
-      expect(s.indexOf('<TopicTree')).toBeLessThan(s.indexOf('<StartButton'))
+      expect(s.indexOf('<TopicTreeColumn')).toBeGreaterThan(-1)
+      expect(s.indexOf('<TopicTreeColumn')).toBeLessThan(s.indexOf('<StartButton'))
       expect(s).toContain('lg:grid-rows-(--layout-setup-rows)')
-      expect(s).toContain('lg:row-span-2')
       expect(s).toContain('lg:sticky')
     })
   }
@@ -97,8 +96,13 @@ describe('B2b-12 AC 7 setup order', () => {
     expect(body.indexOf('<TopicTreeColumn')).toBeGreaterThan(-1)
     expect(body.indexOf('<TopicTreeColumn')).toBeLessThan(body.indexOf('<QuizStartActions'))
     expect(form).toContain('lg:grid-rows-(--layout-setup-rows)')
-    expect(form).toContain('lg:row-span-2')
     expect(src(`${Q}_components/quiz-start-actions.tsx`)).toContain('lg:sticky')
+  })
+  it('spans the tree column and the failed-topics column over both setup rows', () => {
+    const tree = src(`${Q}_components/topic-tree-column.tsx`)
+    expect(tree.indexOf('lg:row-span-2')).toBeGreaterThan(-1)
+    expect(tree.indexOf('lg:row-span-2')).toBeLessThan(tree.search(/<TopicTree\s/))
+    expect(src(`${Q}_components/topics-failed-column.tsx`)).toContain('lg:row-span-2')
   })
   it('declares --layout-setup-rows as auto 1fr', () => {
     expect(src('lib/design/scale.ts')).toMatch(/'layout-setup-rows':\s*'auto 1fr'/)

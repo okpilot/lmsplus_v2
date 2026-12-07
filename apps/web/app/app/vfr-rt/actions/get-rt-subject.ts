@@ -1,10 +1,9 @@
 'use server'
 
 import { createServerSupabaseClient } from '@repo/db/server'
-import { getExamEnabledSubjects } from '@/lib/queries/exam-subjects'
 import type { SubjectOption, TopicWithSubtopics } from '@/lib/queries/quiz-query-types'
-import { getTopicsWithSubtopics } from '@/lib/queries/quiz-subject-queries'
 import { getVfrRtExamQuestionCount } from '@/lib/queries/vfr-rt-exam-question-count'
+import { fetchExamSubjectsOrEmpty, fetchTopicsOrNull } from './rt-subject-reads'
 
 export type RtSubjectData = {
   id: string
@@ -13,7 +12,9 @@ export type RtSubjectData = {
   // from it. Built here (data layer) so the RSC stays pure composition.
   subjects: SubjectOption[]
   topics: TopicWithSubtopics[]
-  // available: the student's org has an enabled exam_config for RT (getExamEnabledSubjects; error → false).
+  // true when the topics read failed (topics is then []); distinct from a subject with no topics.
+  topicsFailed: boolean
+  // available: the student's org has an enabled exam_config for RT (a failed exam-config read → false).
   // questionCount: total questions the exam will draw; null when unavailable or not derivable.
   exam: { available: boolean; questionCount: number | null }
 }
@@ -36,31 +37,22 @@ async function fetchRtSubjectId(): Promise<string | null> {
   return subject?.id ?? null
 }
 
-/** Non-critical: a topics-fetch failure is logged and degrades to an empty list. */
-async function fetchTopicsOrEmpty(subjectId: string): Promise<TopicWithSubtopics[]> {
-  try {
-    return await getTopicsWithSubtopics(subjectId)
-  } catch (e: unknown) {
-    console.error('[getRtSubjectData] Topics fetch failed:', e instanceof Error ? e.message : e)
-    return []
-  }
-}
-
 /**
  * Loads the RT subject id and its topics/subtopics server-side, so the RSC
  * (VfrRtSetup) can seed the reused quiz topic-tree hook with initial state
  * instead of a client mount-time fetch. Throws on subject-lookup failure
- * (page-critical); returns null when the student is not enrolled in VFR RT; degrades to an empty topics list on a topics-fetch
- * failure (non-critical — the form just renders with zero topics).
+ * (page-critical); returns null when the student is not enrolled in VFR RT; degrades to an empty topics list with `topicsFailed` on a topics-fetch
+ * failure (non-critical — the form shows a retry alert).
  */
 export async function getRtSubjectData(): Promise<RtSubjectData | null> {
-  const [id, examSubjects] = await Promise.all([fetchRtSubjectId(), getExamEnabledSubjects()])
+  const [id, examSubjects] = await Promise.all([fetchRtSubjectId(), fetchExamSubjectsOrEmpty()])
   if (id === null) return null
   const available = examSubjects.some((s) => s.id === id)
-  const [topics, questionCount] = await Promise.all([
-    fetchTopicsOrEmpty(id),
+  const [topicsRead, questionCount] = await Promise.all([
+    fetchTopicsOrNull(id),
     available ? getVfrRtExamQuestionCount(id) : null,
   ])
+  const topics = topicsRead ?? []
   const subjects: SubjectOption[] = [
     {
       id,
@@ -74,6 +66,7 @@ export async function getRtSubjectData(): Promise<RtSubjectData | null> {
     id,
     subjects,
     topics,
+    topicsFailed: topicsRead === null,
     exam: { available, questionCount },
   }
 }

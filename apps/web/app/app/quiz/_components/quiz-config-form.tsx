@@ -9,7 +9,7 @@ import type { PreloadPromise } from '../types'
 import { DiscoveryModePanel } from './discovery-mode-panel'
 import { QuizSetupCard } from './quiz-setup-card'
 import { QuizStartActions } from './quiz-start-actions'
-import { TopicTree } from './topic-tree'
+import { TopicTreeColumn } from './topic-tree-column'
 
 type QuizConfigFormProps = {
   userId: string
@@ -17,29 +17,6 @@ type QuizConfigFormProps = {
   examSubjects: ExamSubjectOption[]
   preload?: PreloadPromise
   subjectsFailed?: boolean
-}
-
-function TopicTreeColumn({
-  config,
-  subjectsFailed,
-}: Readonly<{ config: ReturnType<typeof useQuizConfig>; subjectsFailed?: boolean }>) {
-  if (subjectsFailed || config.mode === 'exam' || config.topicTree.topics.length === 0) return null
-  return (
-    <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2">
-      <TopicTree
-        topics={config.topicTree.topics}
-        checkedTopics={config.topicTree.checkedTopics}
-        checkedSubtopics={config.topicTree.checkedSubtopics}
-        onToggleTopic={config.topicTree.toggleTopic}
-        onToggleSubtopic={config.topicTree.toggleSubtopic}
-        onSelectAll={config.topicTree.selectAll}
-        totalQuestions={config.topicTree.totalQuestions}
-        allSelected={config.topicTree.allSelected}
-        filteredByTopic={config.filteredByTopic}
-        filteredBySubtopic={config.filteredBySubtopic}
-      />
-    </div>
-  )
 }
 
 export function QuizConfigForm(props: Readonly<QuizConfigFormProps>) {
@@ -72,7 +49,13 @@ export function QuizConfigForm(props: Readonly<QuizConfigFormProps>) {
           subjectsFailed={subjectsFailed}
         />
       </div>
-      <TopicTreeColumn config={config} subjectsFailed={subjectsFailed} />
+      <TopicTreeColumn
+        topicTree={config.topicTree}
+        subjectId={config.subjectId}
+        filteredByTopic={config.filteredByTopic}
+        filteredBySubtopic={config.filteredBySubtopic}
+        hidden={subjectsFailed || config.mode === 'exam'}
+      />
       <QuizStartActions
         config={config}
         exam={exam}

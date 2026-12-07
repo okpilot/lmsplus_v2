@@ -13,7 +13,12 @@ export async function SubjectsSection({ userId }: Readonly<{ userId: string }>) 
       Sentry.captureException(error)
       return null
     }),
-    getMockExamSubjects(),
+    getMockExamSubjects().catch((error: unknown) => {
+      unstable_rethrow(error)
+      console.error('[SubjectsSection] exam subjects read failed:', error)
+      Sentry.captureException(error)
+      return []
+    }),
   ])
   // Unawaited on purpose: the form renders on the subjects alone and the preload streams in.
   const preload = loadQuizSetupPreload()

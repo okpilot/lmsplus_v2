@@ -36,10 +36,10 @@ describe('SubjectsRetryAlert', () => {
     expect(mockRefresh).toHaveBeenCalledTimes(1)
   })
 
-  it('disables Try again while the refresh transition is pending', () => {
+  it('shows a disabled Retrying… button while the refresh transition is pending', () => {
     transitionState.pending = true
     render(<SubjectsRetryAlert />)
 
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Retrying…' })).toBeDisabled()
   })
 })

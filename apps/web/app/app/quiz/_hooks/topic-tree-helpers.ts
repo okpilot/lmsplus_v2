@@ -8,7 +8,9 @@ export type UseTopicTreeReturn = {
   isPending: boolean
   totalQuestions: number
   selectedQuestionCount: number
+  topicsFailed: boolean
   loadTopics: (subjectId: string) => void
+  retryTopics: (subjectId: string) => void
   applyTopics: (topics: TopicWithSubtopics[]) => void
   toggleTopic: (topicId: string) => void
   toggleSubtopic: (subtopicId: string, topicId: string) => void
@@ -130,5 +132,21 @@ export function computeSelectAll(
   return {
     topics: new Set(topics.map((t) => t.id)),
     subtopics: new Set(topics.flatMap((t) => t.subtopics.map((st) => st.id))),
+  }
+}
+
+export function deriveTopicStats(
+  topics: TopicWithSubtopics[],
+  checkedTopics: Set<string>,
+  checkedSubtopics: Set<string>,
+) {
+  return {
+    totalQuestions: topics.reduce((sum, t) => sum + t.questionCount, 0),
+    selectedQuestionCount: calcSelectedCount(topics, checkedTopics, checkedSubtopics),
+    allSelected:
+      topics.length > 0 &&
+      topics.every(
+        (t) => checkedTopics.has(t.id) && t.subtopics.every((st) => checkedSubtopics.has(st.id)),
+      ),
   }
 }
