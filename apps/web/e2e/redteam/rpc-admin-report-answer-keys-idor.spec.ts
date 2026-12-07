@@ -100,8 +100,8 @@ const DIALOG_FILL_QNUM = `${E2E_REDTEAM_FK_MARKER} dialog-fill`
 
 // Escape LIKE metacharacters (the marker's '_' chars are single-char wildcards) so the
 // pre-sweep + cleanup match the exact [E2E_REDTEAM_FK] prefix, never an FK-shaped row.
-// Mirrors escapeLike in apps/web/lib/utils/escape-like.ts minus the `*` mapping (the marker
-// has no `*`); backslash is Postgres LIKE's default escape char.
+// Same escape as escapeLike (apps/web/lib/utils/escape-like.ts) without its `*` mapping;
+// backslash is Postgres LIKE's default escape char.
 const escapeLike = (value: string): string => value.replaceAll(/[%_\\]/g, String.raw`\$&`)
 const FK_MARKER_LIKE = `${escapeLike(E2E_REDTEAM_FK_MARKER)}%`
 
