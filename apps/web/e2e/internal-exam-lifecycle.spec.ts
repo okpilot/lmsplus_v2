@@ -272,6 +272,9 @@ test.describe('internal exam — lifecycle', () => {
       await expect(row().getByText('Works while the sitting is open.')).toBeVisible()
       await expect(row().getByTestId('start-button')).toBeEnabled()
     } finally {
+      await context.tracing
+        .stop({ path: test.info().outputPath('student-trace.zip') })
+        .catch(() => {})
       await context.close()
     }
   })
