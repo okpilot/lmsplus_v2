@@ -151,6 +151,9 @@ describe('getRtSubjectData — happy path', () => {
 
     expect(result.id).toBe(SUBJECT_ID)
     expect(result.topics).toEqual([])
+    expect(result.subjects).toEqual([
+      { id: SUBJECT_ID, code: 'RT', name: 'VFR RT', short: 'RT', questionCount: 0 },
+    ])
     expect(result.topicsFailed).toBe(true)
     expect(mockCapture).toHaveBeenCalledTimes(1)
     expect(mockCapture).toHaveBeenCalledWith(error)
