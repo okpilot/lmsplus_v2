@@ -1,11 +1,32 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 const DIR = import.meta.dirname
 
+/** Removes comments using the TypeScript parser's comment ranges, so `//` or `/*` inside a string,
+ * template or regex literal is never mistaken for a comment. */
 function stripComments(src: string): string {
-  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1')
+  const sf = ts.createSourceFile('x.ts', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  const ranges = new Map<number, number>()
+  const add = (rs: ts.CommentRange[] | undefined) => {
+    for (const r of rs ?? []) ranges.set(r.pos, r.end)
+  }
+  const visit = (n: ts.Node) => {
+    add(ts.getLeadingCommentRanges(src, n.getFullStart()))
+    add(ts.getTrailingCommentRanges(src, n.getEnd()))
+    for (const c of n.getChildren(sf)) visit(c)
+  }
+  visit(sf)
+  let out = ''
+  let i = 0
+  for (const [pos, end] of [...ranges].sort((a, b) => a[0] - b[0])) {
+    if (pos < i) continue
+    out += src.slice(i, pos)
+    i = end
+  }
+  return out + src.slice(i)
 }
 
 const PREFIX_GUARD = /\.startsWith\(\s*['"`]http:\/\/(localhost|127\.0\.0\.1)/
@@ -32,6 +53,18 @@ describe('scan function fixtures', () => {
   it('ignores a mention inside comments', () => {
     const src = `// x.startsWith('http://localhost')\n/* db.auth.admin.listUsers() */\nconst a = 1`
     expect(findViolations(src, 'a.ts')).toEqual([])
+  })
+  it('ignores comments before a closing token and at end of file', () => {
+    const src = `foo(\n// db.auth.admin.listUsers()\n)\nconst o = { a: 1, // listUsers()\n}\n/* listUsers() */`
+    expect(findViolations(src, 'a.ts')).toEqual([])
+  })
+  it('flags a listUsers call after a string holding /*', () => {
+    const src = `const g = 'content/*.json'\nawait db.auth.admin.listUsers()\n/* later */`
+    expect(findViolations(src, 'a.ts')).toHaveLength(1)
+  })
+  it('flags a listUsers call after a string holding // on the same line', () => {
+    const src = `const u = 'http://localhost/path//segment'; await db.auth.admin.listUsers()`
+    expect(findViolations(src, 'a.ts')).toHaveLength(1)
   })
   it('flags a planted startsWith call', () => {
     expect(findViolations(`if (u.startsWith('http://localhost')) {}`, 'a.ts')).toHaveLength(1)
