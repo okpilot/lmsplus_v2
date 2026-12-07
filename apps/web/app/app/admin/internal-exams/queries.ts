@@ -7,7 +7,7 @@ import {
 } from './_offset-query'
 import { type CodeRowRaw, mapCodeRow } from './_row-mappers'
 import { clampPage, PAGE_SIZE } from './pagination'
-import type { InternalExamCodeRow, ListCodesFilters } from './types'
+import type { CodeFilterStatus, InternalExamCodeRow, ListCodesFilters } from './types'
 
 // The sitting embeds carry no `deleted_at IS NULL`: docs/security.md §15 (g) for `exam_sittings`
 // (cancel soft-deletes it, and the row still names the sitting this code belonged to). The
@@ -20,6 +20,49 @@ const CODE_COLS_BASE = `id, code, subject_id, student_id, issued_by, issued_at, 
        exam_sitting_entries!internal_exam_codes_sitting_entry_fkey(sitting_id, exam_sittings!exam_sitting_entries_sitting_id_organization_id_fkey(status)),
        easa_subjects!subject_id(name),
        users!student_id(full_name, email)`
+
+/**
+ * Statuses that filter a `quiz_sessions` column. Each needs an INNER join on BOTH selects (a count
+ * select filtering a quiz_sessions column without !inner 400s — PostgREST PGRST108), so
+ * `sessionEmbed` derives the join from this map's keys.
+ */
+const SESSION_STATUS_FILTERS = {
+  consumed: (b: OffsetChainBuilder) =>
+    // This service-role read sees soft-deleted sessions, so in-flight needs both filters.
+    b
+      .not('consumed_at', 'is', null)
+      .is('voided_at', null)
+      .is('quiz_sessions.ended_at', null)
+      .is('quiz_sessions.deleted_at', null),
+  discarded: (b: OffsetChainBuilder) =>
+    // Only this service-role read sees the session row, so only here is the state filterable.
+    // Ended or not: a soft-deleted attempt is discarded (`codeDisplayStatus`).
+    b
+      .not('consumed_at', 'is', null)
+      .is('voided_at', null)
+      .not('quiz_sessions.deleted_at', 'is', null),
+  finished: (b: OffsetChainBuilder) =>
+    // Ended AND still live — an ended-then-deleted attempt belongs under `discarded`.
+    b
+      .not('consumed_at', 'is', null)
+      .is('voided_at', null)
+      .not('quiz_sessions.ended_at', 'is', null)
+      .is('quiz_sessions.deleted_at', null),
+} satisfies Partial<Record<CodeFilterStatus, (b: OffsetChainBuilder) => OffsetChainBuilder>>
+
+const SESSION_EMBED_INNER = 'quiz_sessions!consumed_session_id!inner(ended_at, deleted_at)'
+const SESSION_EMBED_LEFT = 'quiz_sessions!consumed_session_id(ended_at, deleted_at)'
+
+function isSessionFilteredStatus(
+  status: CodeFilterStatus | undefined,
+): status is keyof typeof SESSION_STATUS_FILTERS {
+  return status !== undefined && Object.hasOwn(SESSION_STATUS_FILTERS, status)
+}
+
+function sessionEmbed(status: CodeFilterStatus | undefined): { split: boolean; embed: string } {
+  const split = isSessionFilteredStatus(status)
+  return { split, embed: split ? SESSION_EMBED_INNER : SESSION_EMBED_LEFT }
+}
 
 /**
  * Applies org scope, soft-delete filter, and status/student/subject predicates to a codes query builder.
@@ -35,36 +78,20 @@ function applyCodeFilters(
   let b = builder.eq('organization_id', organizationId).is('deleted_at', null)
   if (filters.studentId) b = b.eq('student_id', filters.studentId)
   if (filters.subjectId) b = b.eq('subject_id', filters.subjectId)
+  if (isSessionFilteredStatus(filters.status)) return SESSION_STATUS_FILTERS[filters.status](b)
   switch (filters.status) {
     case 'voided':
       return b.not('voided_at', 'is', null)
     case 'expired':
       return b.is('voided_at', null).is('consumed_at', null).lte('expires_at', nowIso)
-    case 'consumed':
-      // This service-role read sees soft-deleted sessions, so in-flight needs both filters.
-      return b
-        .not('consumed_at', 'is', null)
-        .is('voided_at', null)
-        .is('quiz_sessions.ended_at', null)
-        .is('quiz_sessions.deleted_at', null)
-    case 'discarded':
-      // Only this service-role read sees the session row, so only here is the state filterable.
-      // Ended or not: a soft-deleted attempt is discarded (`codeDisplayStatus`).
-      return b
-        .not('consumed_at', 'is', null)
-        .is('voided_at', null)
-        .not('quiz_sessions.deleted_at', 'is', null)
-    case 'finished':
-      // Ended AND still live — an ended-then-deleted attempt belongs under `discarded`.
-      return b
-        .not('consumed_at', 'is', null)
-        .is('voided_at', null)
-        .not('quiz_sessions.ended_at', 'is', null)
-        .is('quiz_sessions.deleted_at', null)
     case 'active':
       return b.is('consumed_at', null).is('voided_at', null).gt('expires_at', nowIso)
-    default:
+    case undefined:
       return b
+    default: {
+      const unclassified: never = filters.status
+      return unclassified
+    }
   }
 }
 
@@ -75,19 +102,12 @@ export async function listInternalExamCodes(
   const page = clampPage(filters.page)
   const client = offsetAdminClient
   const nowIso = new Date().toISOString()
-  // 'consumed', 'finished' and 'discarded' filter the embedded session on ended_at, deleted_at or
-  // both → all three need an INNER join on BOTH selects (a count select filtering a
-  // quiz_sessions column without !inner 400s — PostgREST PGRST108).
-  const splitOnSession =
-    filters.status === 'consumed' || filters.status === 'finished' || filters.status === 'discarded'
-  const embed = splitOnSession
-    ? 'quiz_sessions!consumed_session_id!inner(ended_at, deleted_at)'
-    : 'quiz_sessions!consumed_session_id(ended_at, deleted_at)'
+  const { split, embed } = sessionEmbed(filters.status)
 
   const countBuilder = applyCodeFilters(
     client
       .from('internal_exam_codes')
-      .select(splitOnSession ? `id, ${embed}` : 'id', { count: 'exact', head: true }),
+      .select(split ? `id, ${embed}` : 'id', { count: 'exact', head: true }),
     organizationId,
     filters,
     nowIso,
