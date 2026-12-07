@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGetAdminClient } = vi.hoisted(() => ({ mockGetAdminClient: vi.fn() }))
+const { mockGetAdminClient, mockSkip } = vi.hoisted(() => ({
+  mockGetAdminClient: vi.fn(),
+  mockSkip: vi.fn(),
+}))
+vi.mock('./utc-rollover', () => ({ skipNearUtcRollover: mockSkip }))
 vi.mock('./supabase', () => ({ getAdminClient: mockGetAdminClient }))
 vi.mock('./admin-supabase', () => ({
   getAdminClient: mockGetAdminClient,
@@ -58,9 +62,21 @@ function fakeAdmin(failInsertOn?: string) {
   return inserts
 }
 
+const ROLLOVER_SKIP = new Error('rollover skip')
 beforeEach(() => vi.resetAllMocks())
 
 describe('issueSittingCodeFor', () => {
+  it('skips the test near the UTC rollover before seeding', async () => {
+    fakeAdmin()
+    mockSkip.mockImplementationOnce(() => {
+      throw ROLLOVER_SKIP
+    })
+    await expect(
+      issueSittingCodeFor({ studentEmail: 'student@lmsplus.local', subjectFragment: 'Flight' }),
+    ).rejects.toBe(ROLLOVER_SKIP)
+    expect(mockGetAdminClient).not.toHaveBeenCalled()
+  })
+
   it('seeds an open marked sitting for the existing user', async () => {
     const inserts = fakeAdmin()
     await issueSittingCodeFor({ studentEmail: 'student@lmsplus.local', subjectFragment: 'Flight' })
@@ -118,6 +134,21 @@ describe('issueSittingCodeFor no-code guard', () => {
 })
 
 describe('seedSittingFor', () => {
+  it('skips the test near the UTC rollover before seeding when scheduledAt is omitted', async () => {
+    fakeAdmin()
+    mockSkip.mockImplementationOnce(() => {
+      throw ROLLOVER_SKIP
+    })
+    await expect(seedSittingFor(STUDENT)).rejects.toBe(ROLLOVER_SKIP)
+    expect(mockGetAdminClient).not.toHaveBeenCalled()
+  })
+
+  it('does not skip when scheduledAt is given', async () => {
+    fakeAdmin()
+    await seedSittingFor({ ...STUDENT, scheduledAt: '2031-03-01T07:13:00Z' })
+    expect(mockSkip).not.toHaveBeenCalled()
+  })
+
   it('scheduled sitting has no started_at', async () => {
     const inserts = fakeAdmin()
     await seedSittingFor({ ...STUDENT, status: 'scheduled' })
