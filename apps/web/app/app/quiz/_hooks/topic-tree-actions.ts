@@ -1,5 +1,8 @@
+import * as Sentry from '@sentry/nextjs'
+import { unstable_rethrow } from 'next/navigation'
 import type { RefObject } from 'react'
 import type { TopicWithSubtopics } from '@/lib/queries/quiz-query-types'
+import { isStaleDeploymentError, reloadOnceForStaleDeployment } from '@/lib/stale-deployment'
 import { fetchTopicsWithSubtopics } from '../actions/lookup'
 import {
   collectSubtopicIds,
@@ -32,13 +35,16 @@ type SettleDeps = Pick<
   | 'generation'
 >
 
-/** Fetches a subject's topics and applies the outcome unless a newer load or reset superseded it. */
+/** Fetches a subject's topics and applies the outcome unless a newer load or reset superseded it. Post-await updates are deliberately not nested in `startTransition` (a pending async transition holds back later transition updates). */
 async function settleLoad(subjectId: string, gen: number, deps: SettleDeps) {
   let result: TopicWithSubtopics[] | null
   try {
     result = await fetchTopicsWithSubtopics(subjectId)
-  } catch {
-    // A rejected action is a failed read, same as a null result.
+  } catch (error) {
+    unstable_rethrow(error)
+    if (isStaleDeploymentError(error) && reloadOnceForStaleDeployment()) return
+    console.error('[loadTopics] topics fetch rejected:', error)
+    Sentry.captureException(error)
     result = null
   }
   if (gen !== deps.generation.current) return
@@ -46,6 +52,8 @@ async function settleLoad(subjectId: string, gen: number, deps: SettleDeps) {
   if (result === null) {
     deps.setTopicsFailed(true)
     deps.setTopics([])
+    deps.setCheckedTopics(new Set())
+    deps.setCheckedSubtopics(new Set())
     return
   }
   deps.setTopics(result)
