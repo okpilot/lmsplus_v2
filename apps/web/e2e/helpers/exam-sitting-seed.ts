@@ -9,6 +9,7 @@ import {
   makeSittingSeedMaterials,
 } from './exam-sitting-markers'
 import { getAdminClient } from './supabase'
+import { skipNearUtcRollover } from './utc-rollover'
 
 export { insertPassedSession }
 
@@ -359,8 +360,11 @@ async function seedGroups(
 /**
  * Service-role seed of one marked sitting with people, entries and codes (no RPC, no email).
  * Every sitting and user it creates carries a marker that `cleanupE2eExamSittings` removes.
+ * The sitting is scheduled for `now`, so it calls `skipNearUtcRollover()`: it skips the calling test
+ * (the whole suite from `beforeAll`) in the window before 00:00 UTC.
  */
 export async function seedSitting(input: SeedInput): Promise<SeedResult> {
+  skipNearUtcRollover()
   const admin = getAdminClient()
   const adminRow = await admin
     .from('users')
