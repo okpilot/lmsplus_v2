@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   isNearUtcRollover,
   skipIfSeededDayEnded,
+  skipNearUtcRollover,
   UTC_ROLLOVER_MARGIN_MINUTES,
 } from './utc-rollover'
 
@@ -64,5 +65,26 @@ describe('skipIfSeededDayEnded', () => {
     now('2026-11-27T12:00:00Z')
     skipIfSeededDayEnded(new Date('2026-10-27T12:00:00Z'))
     expect(mockSkip).toHaveBeenCalledWith(true, expect.any(String))
+  })
+})
+
+describe('skipNearUtcRollover', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    mockSkip.mockReset()
+  })
+
+  it('skips inside the margin before midnight UTC', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-27T23:50:00Z'))
+    skipNearUtcRollover()
+    expect(mockSkip).toHaveBeenCalledWith(true, expect.any(String))
+  })
+
+  it('does not skip at midday UTC', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-27T12:00:00Z'))
+    skipNearUtcRollover()
+    expect(mockSkip).toHaveBeenCalledWith(false, expect.any(String))
   })
 })
