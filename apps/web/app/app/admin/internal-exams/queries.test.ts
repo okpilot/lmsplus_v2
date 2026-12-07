@@ -467,3 +467,57 @@ describe('listInternalExamCodes sitting embed', () => {
     ).toBe(true)
   })
 })
+
+describe('listInternalExamCodes session embed by status', () => {
+  const INNER = 'quiz_sessions!consumed_session_id!inner(ended_at, deleted_at)'
+
+  function selects(chain: ChainMock) {
+    const calls = chain.select?.mock.calls ?? []
+    const count = calls.find(([, opts]) => (opts as { head?: boolean } | undefined)?.head === true)
+    const data = calls.find(([cols]) => String(cols).includes('sitting_entry_id'))
+    return { count: String(count?.[0] ?? ''), data: String(data?.[0] ?? '') }
+  }
+
+  it.each(['consumed', 'discarded', 'finished'] as const)(
+    'count select carries the !inner session embed for status=%s',
+    async (status) => {
+      mockAdmin()
+      const chain = buildChain([], null, 0)
+      mockAdminFrom.mockReturnValue(chain)
+
+      await listInternalExamCodes({ status })
+
+      expect(selects(chain).count).toContain(INNER)
+    },
+  )
+
+  it.each(['consumed', 'discarded', 'finished'] as const)(
+    'data select carries the !inner session embed for status=%s',
+    async (status) => {
+      mockAdmin()
+      const chain = buildChain([], null, 1)
+      mockAdminFrom.mockReturnValue(chain)
+
+      await listInternalExamCodes({ status })
+
+      expect(selects(chain).data).toContain(INNER)
+    },
+  )
+
+  it.each(['active', 'expired', 'voided', undefined] as const)(
+    'neither select carries !inner for status=%s',
+    async (status) => {
+      mockAdmin()
+      const chain = buildChain([], null, 1)
+      mockAdminFrom.mockReturnValue(chain)
+
+      await listInternalExamCodes(status ? { status } : {})
+
+      const { count, data } = selects(chain)
+      expect(count).not.toBe('')
+      expect(data).not.toBe('')
+      expect(count).not.toContain('!inner')
+      expect(data).not.toContain('!inner')
+    },
+  )
+})

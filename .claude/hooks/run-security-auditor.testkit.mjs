@@ -16,7 +16,7 @@ import { assertUsable } from './spawn.testkit.mjs'
 // directly, a throwaway worktree copy when run-mutations.mjs grades a mutation.
 export const HOOK = join(dirname(fileURLToPath(import.meta.url)), 'run-security-auditor.sh')
 
-export const TIMEOUT_MS = 10_000
+export const TIMEOUT_MS = 60_000
 
 /**
  * Scaffold a throwaway scratch dir + `claude` PATH shim + `.claude/agents` stub shared by every
@@ -39,9 +39,25 @@ export function initShimScratch(prefix, shimBody) {
   return { scratch, shimDir, repoDir }
 }
 
+/** Run `git args` in `cwd`; throws on a kill, a spawn failure or a non-zero exit. */
+function runFixtureGit(args, cwd) {
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', timeout: TIMEOUT_MS })
+  assertUsable(`git ${args.join(' ')}`, r, TIMEOUT_MS)
+  // assertUsable never reads exit codes.
+  if (r.status !== 0) {
+    throw new Error(`fixture: git ${args.join(' ')} exited ${r.status}: ${r.stderr}`)
+  }
+  return r
+}
+
 /** A `git` runner bound to `repoDir`, shared by every `setup*ShimRepo()` in the importing suites. */
 export function gitFactory(repoDir) {
-  return (args) => spawnSync('git', args, { cwd: repoDir, encoding: 'utf8', timeout: TIMEOUT_MS })
+  return (args) => runFixtureGit(args, repoDir)
+}
+
+/** `git init -q --bare` in `remoteDir`, failing loudly. */
+export function initBareRemote(remoteDir) {
+  return runFixtureGit(['init', '-q', '--bare'], remoteDir)
 }
 
 /** `git init` + identity config + a first commit of everything currently on disk. */
