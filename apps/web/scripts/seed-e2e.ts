@@ -7,6 +7,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js'
+import { findAuthUserIdByEmail } from './find-auth-user'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
@@ -270,10 +271,9 @@ async function seed() {
   if (authData?.user) {
     userId = authData.user.id
   } else {
-    const { data: users } = await db.auth.admin.listUsers()
-    const existing = users?.users.find((u) => u.email === adminEmail)
-    if (!existing) throw new Error('Cannot find admin user')
-    userId = existing.id
+    const existingId = await findAuthUserIdByEmail(db, adminEmail)
+    if (!existingId) throw new Error('Cannot find admin user')
+    userId = existingId
   }
 
   // 3. Public users row

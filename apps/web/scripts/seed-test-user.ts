@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
 import { createClient } from '@supabase/supabase-js'
+import { findAuthUserIdByEmail } from './find-auth-user'
 
 // Load .env.local from apps/web/ (sibling of this scripts/ folder)
 function loadEnv() {
@@ -43,14 +44,13 @@ async function main() {
   console.log(`Seeding test user: ${TEST_EMAIL}`)
 
   // 1. Check if auth user already exists
-  const { data: existingUsers } = await admin.auth.admin.listUsers()
-  const existing = existingUsers?.users?.find((u) => u.email === TEST_EMAIL)
+  const existingId = await findAuthUserIdByEmail(admin, TEST_EMAIL)
 
   let authUserId: string
 
-  if (existing) {
-    console.log(`Auth user already exists: ${existing.id}`)
-    authUserId = existing.id
+  if (existingId) {
+    console.log(`Auth user already exists: ${existingId}`)
+    authUserId = existingId
   } else {
     // Create auth user with a known password for dev (magic link still works)
     const { data: newUser, error: createErr } = await admin.auth.admin.createUser({

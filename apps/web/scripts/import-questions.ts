@@ -16,6 +16,8 @@ import type { ImportQuestion } from '@repo/db/import-schema'
 import { ImportFileSchema } from '@repo/db/import-schema'
 import type { Database, Json } from '@repo/db/types'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { isLocalSupabaseUrl } from './content-assertions'
+import { findAuthUserIdByEmail } from './find-auth-user'
 import { parseImportArgs } from './parse-import-args'
 
 // `ReturnType<typeof createClient>` does not resolve to the type of an actual call —
@@ -87,7 +89,7 @@ function createAdminClient(): AdminClient {
     process.exit(1)
   }
 
-  const isLocal = url.startsWith('http://localhost') || url.startsWith('http://127.0.0.1')
+  const isLocal = isLocalSupabaseUrl(url)
   if (!isLocal && !process.argv.includes('--force-remote')) {
     console.error(
       `Refusing to run against non-local Supabase URL: ${url}\nPass --force-remote to override this safety check.`,
@@ -116,16 +118,15 @@ async function bootstrapOrg(db: AdminClient) {
 
 async function bootstrapUser(db: AdminClient, orgId: string) {
   // Check if auth user exists
-  const { data: authUsers } = await db.auth.admin.listUsers()
-  let authUser = authUsers?.users?.find((u) => u.email === ADMIN_EMAIL)
+  let authUserId = await findAuthUserIdByEmail(db, ADMIN_EMAIL)
 
-  if (!authUser) {
+  if (!authUserId) {
     const { data: created, error } = await db.auth.admin.createUser({
       email: ADMIN_EMAIL,
       email_confirm: true,
     })
     if (error) throw new Error(`Failed to create auth user: ${error.message}`)
-    authUser = created.user
+    authUserId = created.user.id
     console.log(`  Auth user created: ${ADMIN_EMAIL}`)
   } else {
     console.log(`  Auth user exists: ${ADMIN_EMAIL}`)
@@ -134,7 +135,7 @@ async function bootstrapUser(db: AdminClient, orgId: string) {
   // Upsert public.users row
   const { error: upsertErr } = await db.from('users').upsert(
     {
-      id: authUser.id,
+      id: authUserId,
       organization_id: orgId,
       email: ADMIN_EMAIL,
       full_name: 'Oleksandr',
@@ -144,8 +145,8 @@ async function bootstrapUser(db: AdminClient, orgId: string) {
   )
   if (upsertErr) throw new Error(`Failed to upsert user: ${upsertErr.message}`)
 
-  console.log(`  User: ${ADMIN_EMAIL} (${authUser.id})`)
-  return authUser.id
+  console.log(`  User: ${ADMIN_EMAIL} (${authUserId})`)
+  return authUserId
 }
 
 async function bootstrapBank(db: AdminClient, orgId: string, userId: string) {

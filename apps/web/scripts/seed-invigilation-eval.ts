@@ -17,6 +17,7 @@
 import { resolve } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
+import { isLocalSupabaseUrl } from './content-assertions'
 
 config({ path: resolve(__dirname, '../.env.local') })
 
@@ -26,15 +27,6 @@ const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
 if (!SERVICE_ROLE_KEY) {
   console.error('Missing SUPABASE_SERVICE_ROLE_KEY in .env.local')
   process.exit(1)
-}
-
-function isLocalSupabaseUrl(raw: string): boolean {
-  try {
-    const url = new URL(raw)
-    return url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)
-  } catch {
-    return false
-  }
 }
 
 if (!isLocalSupabaseUrl(SUPABASE_URL)) {

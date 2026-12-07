@@ -1,5 +1,6 @@
 /**
  * Shared assertions for the curated-content importers (scripts/content/*.json).
+ * Also exports the local-URL predicate shared by the seed scripts.
  *
  * `requireText` / `requireRecord` moved here verbatim from import-vfr-rt-content.ts so the
  * dialog_fill validator can reuse them: they serve every question type, so they must not live

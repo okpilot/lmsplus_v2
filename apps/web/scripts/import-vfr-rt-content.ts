@@ -90,6 +90,7 @@ import {
   type DialogFillItem,
   toStoredBlanks,
 } from './dialog-fill-content'
+import { findAuthUserIdByEmail } from './find-auth-user'
 import { type AuthoredMcQuestion, assertMcItem, assertMcKeyBalance } from './mc-content'
 import { assertOrderingItems, buildOrderingItems } from './ordering-content'
 import { decideUnaccounted, planScope, type ReplacePlan } from './replace-planning'
@@ -321,35 +322,11 @@ async function createAuthUser(email: string, password: string): Promise<string> 
     throw new Error(`Auth user ${email}: ${error.message}`)
   }
   if (data?.user) return data.user.id
-  // Reached only on the "already been registered" path swallowed above, so the user DOES exist
-  // and a "Cannot find user" here is always a lookup defect, never a real absence. Two ways it
-  // used to lie: an undestructured `{ error }` reported a transport/permission failure as a
-  // missing user, and listUsers() paginates at perPage=50 by DEFAULT — on a project with more
-  // than 50 auth users the account was simply on page 2. perPage is stated explicitly so the
-  // page size is visible at the call site. 1000 is the API's documented ceiling per page, not a
-  // total, so a single-page lookup still misses an account past row 1000: walk until found or a
-  // short page ends the set.
-  const PER_PAGE = 1000
-  // Bounded on purpose. An unbounded `for(;;)` exits only on "found" or a short page, so an API
-  // that keeps returning full pages spins forever against the auth endpoint. A cap turns that into
-  // a named failure instead of a hang. 100 pages = 100k auth users, far past any real project.
-  const MAX_PAGES = 100
-  let scanned = 0
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const { data: users, error: listErr } = await db.auth.admin.listUsers({
-      page,
-      perPage: PER_PAGE,
-    })
-    if (listErr)
-      throw new Error(`Listing users to locate ${email} (page ${page}): ${listErr.message}`)
-    const batch = users?.users ?? []
-    scanned += batch.length
-    const existing = batch.find((u) => u.email === email)
-    if (existing) return existing.id
-    if (batch.length < PER_PAGE) break
-  }
+  // Reached only after "already been registered", so the user exists and a miss is a lookup defect.
+  const existingId = await findAuthUserIdByEmail(db, email)
+  if (existingId) return existingId
   throw new Error(
-    `Cannot find user ${email} after scanning ${scanned} auth users (stopped at the ${MAX_PAGES}-page cap if that many were returned) — it exists (creation reported it as already registered), so this is a lookup defect, not a real absence.`,
+    `Cannot find user ${email} — it exists (creation reported it as already registered), so this is a lookup defect, not a real absence.`,
   )
 }
 
