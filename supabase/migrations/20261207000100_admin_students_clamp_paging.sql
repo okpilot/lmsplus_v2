@@ -31,7 +31,7 @@ DECLARE
   v_dir             TEXT;
   v_order           TEXT;
 BEGIN
-  -- Auth + admin check (security.md §7)
+  -- Auth + admin check (Auth check in RPCs rule)
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'not authenticated';
   END IF;
@@ -40,7 +40,7 @@ BEGIN
   END IF;
 
   -- Resolve caller's org (admin's own profile must be active). Org is derived from
-  -- auth.uid(), never passed as a parameter (security.md §11 admin-RPC requirement).
+  -- auth.uid(), never passed as a parameter.
   -- Columns are table-qualified: id/deleted_at are also RETURNS TABLE output variables,
   -- so bare references would be ambiguous (column vs OUT param).
   SELECT u.organization_id INTO v_org_id
@@ -122,7 +122,7 @@ BEGIN
       FROM users u
       LEFT JOIN session_stats ss ON ss.student_id = u.id
       LEFT JOIN mastery_stats ms ON ms.student_id = u.id
-      -- docs/security.md §9 exception: the roster intentionally does NOT filter `deleted_at IS NULL` on
+      -- Soft-delete in RPCs rule, intentional exception: the roster does NOT filter `deleted_at IS NULL` on
       -- users, so the admin can view soft-deleted (inactive) students with their
       -- historical stats. Behaviour matches the dropped get_admin_student_stats
       -- (mig 20260408000007, #487). Visibility is controlled by p_status; the row
