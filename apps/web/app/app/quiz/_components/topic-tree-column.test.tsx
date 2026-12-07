@@ -62,9 +62,9 @@ describe('TopicTreeColumn', () => {
     expect(retryTopics).toHaveBeenCalledWith(SUBJECT_ID)
   })
 
-  it('disables Try again while the retry is pending', () => {
+  it('shows a disabled Retrying… button while the retry is pending', () => {
     renderColumn(buildTopicTree({ topicsFailed: true, topics: [], isPending: true }))
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Retrying…' })).toBeDisabled()
   })
 
   it('renders the topic tree when topics are loaded', () => {

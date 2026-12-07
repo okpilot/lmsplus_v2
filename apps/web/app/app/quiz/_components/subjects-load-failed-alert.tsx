@@ -1,7 +1,7 @@
 'use client'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { LoadingButton } from '@/components/ui/loading-button'
 
 type SubjectsLoadFailedAlertProps = {
   onRetry: () => void
@@ -17,9 +17,9 @@ export function SubjectsLoadFailedAlert({
   return (
     <Alert tone="danger" role="alert">
       <AlertDescription>{message}</AlertDescription>
-      <Button type="button" onClick={onRetry} disabled={pending}>
+      <LoadingButton type="button" onClick={onRetry} loading={pending} loadingText="Retrying…">
         Try again
-      </Button>
+      </LoadingButton>
     </Alert>
   )
 }
