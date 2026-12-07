@@ -305,4 +305,12 @@ describe('VfrRtConfigForm — error display', () => {
     renderForm()
     expect(screen.queryByRole('alert')).toBeNull()
   })
+
+  it('shows no topics failure alert in exam mode', () => {
+    mockUseQuizConfig.mockReturnValue(
+      buildMockConfig({ mode: 'exam', topicTree: buildMockTopicTree({ topicsFailed: true }) }),
+    )
+    renderForm()
+    expect(screen.queryByText('Topics could not be loaded.')).not.toBeInTheDocument()
+  })
 })

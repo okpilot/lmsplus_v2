@@ -397,3 +397,26 @@ describe('useTopicTree — topicsFailed', () => {
     expect(result.current.topicsFailed).toBe(false)
   })
 })
+
+describe('useTopicTree — retry while failed', () => {
+  it('keeps topicsFailed true and reports pending while the retry is in flight, then clears on success', async () => {
+    let resolve!: (v: TopicWithSubtopics[]) => void
+    mockFetchTopicsWithSubtopics.mockReturnValue(
+      new Promise<TopicWithSubtopics[]>((r) => {
+        resolve = r
+      }),
+    )
+    const { result } = renderHook(() => useTopicTree([], true))
+    await act(async () => {
+      result.current.retryTopics(SUBJECT_ID)
+    })
+
+    expect(result.current.topicsFailed).toBe(true)
+    expect(result.current.isPending).toBe(true)
+
+    await act(async () => resolve([TOPIC_A]))
+
+    expect(result.current.topicsFailed).toBe(false)
+    expect(result.current.isPending).toBe(false)
+  })
+})

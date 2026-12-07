@@ -10,10 +10,8 @@ import { QuestionCount } from './question-count'
 import { QuestionFilters } from './question-filters'
 import { StartButton } from './start-button'
 import { SubjectSelect } from './subject-select'
-import { TopicTree } from './topic-tree'
-import { TopicsFailedColumn } from './topics-failed-column'
+import { TopicTreeColumn } from './topic-tree-column'
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
 export function StudyConfigForm({
   userId,
   subjects,
@@ -56,29 +54,12 @@ export function StudyConfigForm({
         </Card>
       </div>
 
-      {config.topicTree.topicsFailed && (
-        <TopicsFailedColumn
-          onRetry={() => config.topicTree.retryTopics(config.subjectId)}
-          pending={config.topicTree.isPending}
-        />
-      )}
-
-      {config.topicTree.topics.length > 0 && (
-        <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2">
-          <TopicTree
-            topics={config.topicTree.topics}
-            checkedTopics={config.topicTree.checkedTopics}
-            checkedSubtopics={config.topicTree.checkedSubtopics}
-            onToggleTopic={config.topicTree.toggleTopic}
-            onToggleSubtopic={config.topicTree.toggleSubtopic}
-            onSelectAll={config.topicTree.selectAll}
-            totalQuestions={config.topicTree.totalQuestions}
-            allSelected={config.topicTree.allSelected}
-            filteredByTopic={config.filteredByTopic}
-            filteredBySubtopic={config.filteredBySubtopic}
-          />
-        </div>
-      )}
+      <TopicTreeColumn
+        topicTree={config.topicTree}
+        subjectId={config.subjectId}
+        filteredByTopic={config.filteredByTopic}
+        filteredBySubtopic={config.filteredBySubtopic}
+      />
 
       <div className="space-y-stack lg:col-start-1 lg:row-start-2 lg:sticky lg:top-section">
         {config.subjectId && (

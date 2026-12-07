@@ -125,3 +125,61 @@ describe('createTopicTreeActions — failed load', () => {
     expect(setTopicsFailed).not.toHaveBeenCalledWith(true)
   })
 })
+
+describe('createTopicTreeActions — retry', () => {
+  function deferred() {
+    let resolve!: (v: TopicWithSubtopics[] | null) => void
+    const promise = new Promise<TopicWithSubtopics[] | null>((r) => {
+      resolve = r
+    })
+    return { promise, resolve }
+  }
+
+  it('keeps topicsFailed true and sets loading while the retry fetch is held', async () => {
+    const held = deferred()
+    mockFetch.mockReturnValue(held.promise)
+    const setTopicsFailed = vi.fn()
+    const setLoading = vi.fn()
+    const { retry } = createTopicTreeActions(makeDeps({ setTopicsFailed, setLoading }))
+    const pending = retry(SUBJECT_ID)
+
+    expect(setTopicsFailed).not.toHaveBeenCalledWith(false)
+    expect(setLoading).toHaveBeenCalledWith(true)
+    held.resolve([TOPIC_A])
+    await pending
+  })
+
+  it('clears topicsFailed when the retry succeeds', async () => {
+    mockFetch.mockResolvedValue([TOPIC_A])
+    const setTopicsFailed = vi.fn()
+    const { retry } = createTopicTreeActions(makeDeps({ setTopicsFailed }))
+    await retry(SUBJECT_ID)
+
+    expect(setTopicsFailed).toHaveBeenLastCalledWith(false)
+  })
+
+  it('leaves topicsFailed true when the retry fails again', async () => {
+    mockFetch.mockResolvedValue(null)
+    const setTopicsFailed = vi.fn()
+    const { retry } = createTopicTreeActions(makeDeps({ setTopicsFailed }))
+    await retry(SUBJECT_ID)
+
+    expect(setTopicsFailed).not.toHaveBeenCalledWith(false)
+  })
+
+  it('changes nothing when a newer load supersedes the retry', async () => {
+    const held = deferred()
+    mockFetch.mockReturnValue(held.promise)
+    const setTopicsFailed = vi.fn()
+    const setTopics = vi.fn()
+    const generation = { current: 0 }
+    const { retry } = createTopicTreeActions(makeDeps({ setTopicsFailed, setTopics, generation }))
+    const pending = retry(SUBJECT_ID)
+    generation.current++
+    held.resolve([TOPIC_A])
+    await pending
+
+    expect(setTopics).not.toHaveBeenCalled()
+    expect(setTopicsFailed).not.toHaveBeenCalledWith(false)
+  })
+})

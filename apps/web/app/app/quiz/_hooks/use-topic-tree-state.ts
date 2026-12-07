@@ -3,11 +3,11 @@ import type { TopicWithSubtopics } from '@/lib/queries/quiz-query-types'
 import { collectSubtopicIds } from './topic-tree-helpers'
 
 /**
- * Owns the raw topics/checkedTopics/checkedSubtopics state for useTopicTree,
- * seeded from `initialTopics` when provided (e.g. VFR RT's server-fetched
+ * Owns the raw topics/checkedTopics/checkedSubtopics/topicsFailed state for
+ * useTopicTree. `topics` is seeded from `initialTopics` when provided (e.g. VFR RT's server-fetched
  * topics, all checked by default) or empty otherwise (the ordinary
- * quiz-picker path, populated later via `loadTopics`). Extracted from
- * useTopicTree.
+ * quiz-picker path, populated later via `loadTopics`); `topicsFailed` is seeded
+ * by `initialFailed`. Extracted from useTopicTree.
  */
 export function useTopicTreeState(initialTopics?: TopicWithSubtopics[], initialFailed = false) {
   const [topics, setTopics] = useState<TopicWithSubtopics[]>(() => initialTopics ?? [])

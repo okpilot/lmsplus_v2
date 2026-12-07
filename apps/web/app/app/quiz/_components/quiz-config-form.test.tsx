@@ -255,6 +255,33 @@ describe('QuizConfigForm', () => {
     expect(retryTopics).toHaveBeenCalledWith('sub-1')
   })
 
+  it('shows no topics failure alert in exam mode', () => {
+    const base = buildDefaultConfig()
+    mockUseQuizConfig.mockReturnValue(
+      makeDefaultConfig({
+        mode: 'exam',
+        subjectId: 'sub-1',
+        topicTree: { ...base.topicTree, topicsFailed: true },
+      }),
+    )
+    render(
+      <QuizConfigForm userId="test-user-id" subjects={SUBJECTS} examSubjects={EXAM_SUBJECTS} />,
+    )
+    expect(screen.queryByText('Topics could not be loaded.')).not.toBeInTheDocument()
+  })
+
+  it('shows no topics failure alert when the subjects read failed', () => {
+    const base = buildDefaultConfig()
+    mockUseQuizConfig.mockReturnValue(
+      makeDefaultConfig({
+        mode: 'study',
+        topicTree: { ...base.topicTree, topicsFailed: true },
+      }),
+    )
+    render(<QuizConfigForm userId="test-user-id" subjects={[]} examSubjects={[]} subjectsFailed />)
+    expect(screen.queryByText('Topics could not be loaded.')).not.toBeInTheDocument()
+  })
+
   it('shows no topics alert when topics did not fail', () => {
     mockUseQuizConfig.mockReturnValue(makeDefaultConfig({ subjectId: 'sub-1' }))
     render(<QuizConfigForm userId="test-user-id" subjects={SUBJECTS} examSubjects={[]} />)

@@ -56,6 +56,7 @@ async function settleLoad(subjectId: string, gen: number, deps: SettleDeps) {
     deps.setCheckedSubtopics(new Set())
     return
   }
+  deps.setTopicsFailed(false)
   deps.setTopics(result)
   deps.setCheckedTopics(new Set(result.map((t) => t.id)))
   deps.setCheckedSubtopics(new Set(collectSubtopicIds(result)))
@@ -124,9 +125,12 @@ export function createTopicTreeActions(deps: TopicTreeActionDeps) {
     startTransition(() => settleLoad(subjectId, gen, deps))
   }
 
-  /** Reloads the subject's topics after a failed read. */
+  /** Reloads the subject's topics after a failed read; the failure alert stays mounted (pending) until the load settles. */
   function retry(subjectId: string) {
-    loadTopics(subjectId)
+    generation.current++
+    const gen = generation.current
+    setLoading(true)
+    startTransition(() => settleLoad(subjectId, gen, deps))
   }
 
   function reset() {
