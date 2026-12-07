@@ -42,6 +42,7 @@ async function settleLoad(subjectId: string, gen: number, deps: SettleDeps) {
     result = await fetchTopicsWithSubtopics(subjectId)
   } catch (error) {
     unstable_rethrow(error)
+    if (gen !== deps.generation.current) return
     if (isStaleDeploymentError(error) && reloadOnceForStaleDeployment()) return
     console.error('[loadTopics] topics fetch rejected:', error)
     Sentry.captureException(error)

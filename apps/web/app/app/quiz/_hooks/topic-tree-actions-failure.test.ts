@@ -183,3 +183,92 @@ describe('createTopicTreeActions — retry', () => {
     expect(setTopicsFailed).not.toHaveBeenCalledWith(false)
   })
 })
+
+describe('createTopicTreeActions — superseded rejected load', () => {
+  function heldRejection() {
+    let reject!: (e: unknown) => void
+    const promise = new Promise<TopicWithSubtopics[] | null>((_, r) => {
+      reject = r
+    })
+    return { promise, reject }
+  }
+
+  function setters() {
+    return {
+      setTopics: vi.fn(),
+      setCheckedTopics: vi.fn(),
+      setCheckedSubtopics: vi.fn(),
+      setLoading: vi.fn(),
+      setTopicsFailed: vi.fn(),
+    }
+  }
+
+  it('does not reload for a stale-deployment rejection once a newer load superseded it', async () => {
+    const held = heldRejection()
+    mockFetch.mockReturnValue(held.promise)
+    mockIsStale.mockReturnValue(true)
+    mockReload.mockReturnValue(true)
+    const s = setters()
+    const generation = { current: 0 }
+    const { loadTopics } = createTopicTreeActions(makeDeps({ ...s, generation }))
+    const pending = loadTopics(SUBJECT_ID)
+    s.setLoading.mockClear()
+    s.setTopicsFailed.mockClear()
+    generation.current++
+    held.reject(new Error('stale'))
+    await pending
+
+    expect(mockReload).not.toHaveBeenCalled()
+    expect(mockCapture).not.toHaveBeenCalled()
+    expect(s.setTopicsFailed).not.toHaveBeenCalled()
+    expect(s.setTopics).not.toHaveBeenCalled()
+    expect(s.setLoading).not.toHaveBeenCalled()
+  })
+
+  it('does not log or report a plain rejection once a newer load superseded it', async () => {
+    const held = heldRejection()
+    mockFetch.mockReturnValue(held.promise)
+    mockIsStale.mockReturnValue(false)
+    const s = setters()
+    const generation = { current: 0 }
+    const { loadTopics } = createTopicTreeActions(makeDeps({ ...s, generation }))
+    const pending = loadTopics(SUBJECT_ID)
+    s.setLoading.mockClear()
+    s.setTopicsFailed.mockClear()
+    generation.current++
+    held.reject(new Error('boom'))
+    await pending
+
+    expect(mockCapture).not.toHaveBeenCalled()
+    expect(console.error).not.toHaveBeenCalled()
+    expect(s.setTopicsFailed).not.toHaveBeenCalled()
+    expect(s.setTopics).not.toHaveBeenCalled()
+    expect(s.setLoading).not.toHaveBeenCalled()
+  })
+
+  it('still rethrows a redirect from a superseded load', async () => {
+    const held = heldRejection()
+    const redirect = new Error('NEXT_REDIRECT')
+    mockFetch.mockReturnValue(held.promise)
+    mockRethrow.mockImplementation((e: unknown) => {
+      throw e
+    })
+    const generation = { current: 0 }
+    let transition!: Promise<void> | void
+    const { loadTopics } = createTopicTreeActions(
+      makeDeps({
+        generation,
+        startTransition: (cb: () => Promise<void> | void) => {
+          transition = cb()
+        },
+      }),
+    )
+    loadTopics(SUBJECT_ID)
+    generation.current++
+    held.reject(redirect)
+
+    await expect(Promise.resolve(transition)).rejects.toBe(redirect)
+    expect(mockRethrow).toHaveBeenCalledWith(redirect)
+    expect(mockCapture).not.toHaveBeenCalled()
+  })
+})
