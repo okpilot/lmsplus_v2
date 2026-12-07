@@ -623,7 +623,7 @@ const securityHeaders = [
 - All Server Actions must validate input with Zod before touching the database. Use `safeParse()` or wrap `.parse()` in try/catch — bare `.parse()` throws a `ZodError` that escapes the typed return contract.
 - All Route Handlers must validate body, query and path params with Zod
 - Never use `as SomeType` to cast unvalidated external data
-- Escape `%` and `_` wildcards before interpolating user input into `.ilike()` / `.like()` calls — use an `escapeLike()` helper. This is not SQL injection (PostgREST parameterizes), but it prevents users from broadening query scope via wildcard characters.
+- Escape `%`, `_` and `\` before interpolating user input into `.ilike()` / `.like()` calls, and drop `*` (PostgREST's wildcard, which cannot be escaped) — via `escapeLike()`. This is not SQL injection (PostgREST parameterizes), but it prevents users from broadening query scope via wildcard characters.
 - **`start_quiz_session.p_question_ids` array cap** — `start_quiz_session` enforces a 500-element cap at the DB layer (`too_many_questions`, mig 086 / #275). The Server Action Zod schema enforces the same cap so a direct RPC caller cannot bypass it to mount a resource-exhaustion attack.
 
 ```ts

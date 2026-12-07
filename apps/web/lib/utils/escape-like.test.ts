@@ -17,4 +17,16 @@ describe('escapeLike', () => {
   it('leaves a value with no special characters unchanged', () => {
     expect(escapeLike('john.doe@example.com')).toBe('john.doe@example.com')
   })
+
+  it('drops a star inside a value because PostgREST turns it into a wildcard', () => {
+    expect(escapeLike('a*b')).toBe('ab')
+  })
+
+  it('returns the empty string for a lone star', () => {
+    expect(escapeLike('*')).toBe('')
+  })
+
+  it('drops the star and still escapes the percent sign', () => {
+    expect(escapeLike('50%*')).toBe('50\\%')
+  })
 })
