@@ -8,6 +8,7 @@
 import { resolve } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
+import { isLocalSupabaseUrl } from './content-assertions'
 
 config({ path: resolve(__dirname, '..', '.env.local') })
 
@@ -19,8 +20,7 @@ if (!SERVICE_ROLE_KEY) {
   process.exit(1)
 }
 
-const isLocal =
-  SUPABASE_URL.startsWith('http://localhost') || SUPABASE_URL.startsWith('http://127.0.0.1')
+const isLocal = isLocalSupabaseUrl(SUPABASE_URL)
 if (!isLocal) {
   console.error('Refusing to seed against non-local Supabase URL')
   process.exit(1)

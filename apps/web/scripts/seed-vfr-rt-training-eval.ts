@@ -28,7 +28,9 @@ import { enrolStudent } from '@repo/db/enrol-students'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { RWY_2709_IMAGE_REF } from '../app/app/quiz/session/_components/diagrams/rwy-2709-layout'
+import { isLocalSupabaseUrl } from './content-assertions'
 import { assertDiagramConfig } from './diagram-content'
+import { findAuthUserIdByEmail } from './find-auth-user'
 import { assertOrderingItems, buildOrderingItems } from './ordering-content'
 import { RWY_2709_LABELS, RWY_2709_ZONES } from './rwy-2709-answer-key'
 
@@ -42,8 +44,7 @@ if (!SERVICE_ROLE_KEY) {
   process.exit(1)
 }
 
-const isLocal =
-  SUPABASE_URL.startsWith('http://localhost') || SUPABASE_URL.startsWith('http://127.0.0.1')
+const isLocal = isLocalSupabaseUrl(SUPABASE_URL)
 if (!isLocal && !process.argv.includes('--force-remote')) {
   console.error(
     `Refusing to seed against non-local Supabase URL: ${SUPABASE_URL}\nPass --force-remote to override.`,
@@ -291,10 +292,9 @@ async function createAuthUser(email: string, password: string): Promise<string> 
   }
   if (data?.user) return data.user.id
 
-  const { data: users } = await db.auth.admin.listUsers()
-  const existing = users?.users.find((u) => u.email === email)
-  if (!existing) throw new Error(`Cannot find user ${email}`)
-  return existing.id
+  const existingId = await findAuthUserIdByEmail(db, email)
+  if (!existingId) throw new Error(`Cannot find user ${email}`)
+  return existingId
 }
 
 async function ensureUser(
