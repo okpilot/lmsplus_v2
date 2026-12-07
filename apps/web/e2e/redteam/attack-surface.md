@@ -460,6 +460,7 @@
 | QO | get_exam_sitting_summary-get_invigilation_sitting-foreign-org-admin-settle | MEDIUM | exam-sitting-settle-scope.spec.ts | BLOCKED | #1939 | cross-tenant |
 | QP | get_invigilation_sitting-unassigned-instructor-settle-sibling-sitting | MEDIUM | exam-sitting-settle-scope.spec.ts | BLOCKED | #1939 | idor |
 | QQ | list_invigilation_report_extensions-owner-foreign-instructor-cross-org-reassigned-away-running-attempt-cross-session | HIGH | invigilation-report-extensions-scope.spec.ts | BLOCKED | #1951 | idor |
+| QR | listInternalExamAttempts-search-star-postgrest-percent-rewrite | LOW | exam-attempts-filters-scope.spec.ts | BLOCKED | #1851 | input-injection |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 

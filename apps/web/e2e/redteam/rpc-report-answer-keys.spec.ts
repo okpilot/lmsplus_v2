@@ -80,8 +80,8 @@ const EN_DIAGRAM_LABEL_QNUM = `${E2E_REDTEAM_EN_MARKER} diagram-label`
 
 // Escape LIKE metacharacters (the marker's '_' chars are single-char wildcards) so the
 // pre-sweep + cleanup match the exact [E2E_REDTEAM_EN] prefix, never an EN-shaped row.
-// Mirrors the escapeLike helper in app/app/admin/students/queries.ts (backslash is
-// Postgres LIKE's default escape char).
+// Same escape as escapeLike (apps/web/lib/utils/escape-like.ts) without its `*` mapping;
+// backslash is Postgres LIKE's default escape char.
 const escapeLike = (value: string): string => value.replaceAll(/[%_\\]/g, String.raw`\$&`)
 const EN_MARKER_LIKE = `${escapeLike(E2E_REDTEAM_EN_MARKER)}%`
 

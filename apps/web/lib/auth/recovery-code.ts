@@ -7,8 +7,8 @@ const RECOVERY_WINDOW_MS = 60 * 60 * 1000
 
 /**
  * Finds the active (non-soft-deleted) user id for an email via the
- * service-role client. Returns null on no match or a query error — the
- * caller treats both as "no account", preserving the neutral response the
+ * service-role client. Returns null on no match, a query error, or an email containing
+ * `*` — the caller treats all as "no account", preserving the neutral response the
  * forgot-password flow always shows (no account enumeration).
  *
  * Looks up case-insensitively (`ilike`, escaped so the input can't inject a
@@ -17,6 +17,9 @@ const RECOVERY_WINDOW_MS = 60 * 60 * 1000
  * case-sensitive `eq` can miss an existing account.
  */
 export async function findActiveUserIdByEmail(email: string): Promise<string | null> {
+  // escapeLike maps `*` to `_`, so an exact lookup could match another account.
+  if (email.includes('*')) return null
+
   const { data, error } = await adminClient
     .from('users')
     .select('id')
