@@ -134,13 +134,19 @@ function fakeAdmin(
   return { inserts, createUserArgs, created, deleted, updates }
 }
 
+const ROLLOVER_SKIP = new Error('rollover skip')
 beforeEach(() => vi.resetAllMocks())
 
 describe('seedSitting', () => {
   it('skips the test near the UTC rollover before seeding', async () => {
     fakeAdmin()
-    await seedSitting({ people: [{ name: 'Ann', entries: [] }] })
-    expect(mockSkip).toHaveBeenCalledTimes(1)
+    mockSkip.mockImplementationOnce(() => {
+      throw ROLLOVER_SKIP
+    })
+    await expect(seedSitting({ people: [{ name: 'Ann', entries: [] }] })).rejects.toBe(
+      ROLLOVER_SKIP,
+    )
+    expect(mockGetAdminClient).not.toHaveBeenCalled()
   })
 
   it('inserts a sitting carrying the E2E-SIT- marker in permitted_materials', async () => {

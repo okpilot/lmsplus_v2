@@ -62,13 +62,19 @@ function fakeAdmin(failInsertOn?: string) {
   return inserts
 }
 
+const ROLLOVER_SKIP = new Error('rollover skip')
 beforeEach(() => vi.resetAllMocks())
 
 describe('issueSittingCodeFor', () => {
   it('skips the test near the UTC rollover before seeding', async () => {
     fakeAdmin()
-    await issueSittingCodeFor({ studentEmail: 'student@lmsplus.local', subjectFragment: 'Flight' })
-    expect(mockSkip).toHaveBeenCalledTimes(1)
+    mockSkip.mockImplementationOnce(() => {
+      throw ROLLOVER_SKIP
+    })
+    await expect(
+      issueSittingCodeFor({ studentEmail: 'student@lmsplus.local', subjectFragment: 'Flight' }),
+    ).rejects.toBe(ROLLOVER_SKIP)
+    expect(mockGetAdminClient).not.toHaveBeenCalled()
   })
 
   it('seeds an open marked sitting for the existing user', async () => {
@@ -128,10 +134,13 @@ describe('issueSittingCodeFor no-code guard', () => {
 })
 
 describe('seedSittingFor', () => {
-  it('skips the test near the UTC rollover when scheduledAt is omitted', async () => {
+  it('skips the test near the UTC rollover before seeding when scheduledAt is omitted', async () => {
     fakeAdmin()
-    await seedSittingFor(STUDENT)
-    expect(mockSkip).toHaveBeenCalledTimes(1)
+    mockSkip.mockImplementationOnce(() => {
+      throw ROLLOVER_SKIP
+    })
+    await expect(seedSittingFor(STUDENT)).rejects.toBe(ROLLOVER_SKIP)
+    expect(mockGetAdminClient).not.toHaveBeenCalled()
   })
 
   it('does not skip when scheduledAt is given', async () => {
