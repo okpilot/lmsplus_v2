@@ -17,7 +17,7 @@ const RECOVERY_WINDOW_MS = 60 * 60 * 1000
  * case-sensitive `eq` can miss an existing account.
  */
 export async function findActiveUserIdByEmail(email: string): Promise<string | null> {
-  // No like/ilike spelling matches a literal `*`, so such an address cannot be looked up exactly.
+  // escapeLike maps `*` to `_` (any one character), so an exact lookup could match a different account.
   if (email.includes('*')) return null
 
   const { data, error } = await adminClient
