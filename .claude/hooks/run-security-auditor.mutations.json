@@ -686,6 +686,13 @@
       "note": "An added line starting with ++ is read as a file header."
     },
     {
+      "id": "run-security-auditor-per-ref-stat-untruncated",
+      "find": "if [ \"$STAT_LINES\" -gt \"$SHARE\" ]; then",
+      "replace": "if false; then",
+      "expectRed": [],
+      "note": "The stat fallback of a ref is not cut to the ref's share of the cap."
+    },
+    {
       "id": "run-security-auditor-tty-stdin-passes",
       "find": "if [ -t 0 ]; then",
       "replace": "if [ -t 0 ]; then\n  exit 0",

@@ -331,6 +331,23 @@ test('keeps the filtered prompt within the line cap across refs', () => {
   assert.match(prompt, /^\+-- reftwo line 0$/m)
 })
 
+// GROUP: run-security-auditor-always-passes, run-security-auditor-per-ref-stat-untruncated
+test('truncates the stat of an over-cap ref with no security path to its share of the cap', () => {
+  const files = Object.fromEntries(
+    Array.from({ length: CAP + 100 }, (_, i) => [
+      `src/f${String(i).padStart(4, '0')}.ts`,
+      `export const v${i} = ${i}\n`,
+    ]),
+  )
+  const prompt = promptFor('sec-aud-r9s-', files)
+  assert.match(prompt, /^ ?src\/f0000\.ts +\|/m)
+  assert.doesNotMatch(prompt, /src\/f3099\.ts/)
+  assert.match(
+    prompt,
+    /truncated refs\/heads\/B stat \u2014 31\d\d total lines, showing first 3000/,
+  )
+})
+
 // Filtered mode: key-like added lines from ANY file reach the prompt under a candidates section.
 const HEADER = /^# secret-pattern candidates/m
 const filler = (n = CAP + 500) => bigLines('refone', n).replaceAll('-- ', '// ')

@@ -135,6 +135,15 @@ if [ "$DIFF_LINES" -gt "$MAX_DIFF_LINES" ]; then
         echo "[security-auditor] stat of '$r' failed (exit $STAT_RC) — BLOCKING." >&2
         exit 1
       fi
+      if [ -n "$PART" ]; then
+        STAT_LINES=$(printf '%s\n' "$PART" | wc -l)
+        if [ "$STAT_LINES" -gt "$SHARE" ]; then
+          echo "[security-auditor] Stat of ${RANGE_REFS[$i]} still large ($STAT_LINES lines). Truncating to $SHARE lines."
+          PART=$(printf '%s\n' "$PART" | awk -v max="$SHARE" 'NR <= max')
+          PART="$PART
+... (truncated ${RANGE_REFS[$i]} stat — $STAT_LINES total lines, showing first $SHARE)"
+        fi
+      fi
     fi
     if [ -n "$PART" ]; then
       DIFF+="# ref ${RANGE_REFS[$i]} $r
