@@ -435,7 +435,7 @@ test('approves on an APPROVED verdict from a CLI that never reads a prompt large
 // the first match and SIGPIPEs the writer; pipefail then reports "no match".
 const OVERSIZE_FILLER = 'x'.repeat(300_000)
 
-// GROUP: run-security-auditor-verdict-pipe
+// GROUP: run-security-auditor-always-passes, run-security-auditor-verdict-pipe
 // MUTATION: restoring `printf '%s\n' "$transcript" | grep -qE '^[[:space:]]*BLOCKED'` skips the
 // BLOCKED branch on a transcript larger than the pipe buffer; the later APPROVED line then wins.
 test('reports BLOCKED when an early BLOCKED line precedes a pipe-buffer-sized body and a later APPROVED line', () => {
@@ -453,7 +453,7 @@ test('reports BLOCKED when an early BLOCKED line precedes a pipe-buffer-sized bo
 const LARGE_SECRET_CONTENT = `base\nsk_live_FAKE_TEST_KEY_1234567890\n${OVERSIZE_FILLER}\n`
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-failed-scan-pipe
+// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-cli-failure, run-security-auditor-failed-scan-pipe
 // MUTATION: restoring the `printf | grep -q` secret check in the agent-failed branch drops the
 // [CRITICAL] line when the diff is larger than the pipe buffer.
 test('names the secret in the agent-failed branch when the diff is larger than the pipe buffer', () => {
@@ -463,7 +463,7 @@ test('names the secret in the agent-failed branch when the diff is larger than t
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-timeout-scan-pipe
+// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-timeout, run-security-auditor-timeout-scan-pipe
 // MUTATION: restoring the `printf | grep -q` secret check in the timeout branch drops the
 // [CRITICAL] line when the diff is larger than the pipe buffer.
 test('names the secret in the timeout branch when the diff is larger than the pipe buffer', () => {
