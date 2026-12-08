@@ -71,6 +71,9 @@
         "audits only the non-delete ref of a mixed delete and update push",
         "audits both shas of a two-ref push under their own headers",
         "audits a sha pushed under two refs once",
+        "audits every pushed ref when the first ref's security diff alone exceeds the line cap",
+        "audits an over-cap ref with no security file by its stat while another ref has a security diff",
+        "keeps the filtered prompt within the line cap across refs",
         "a real git push through lefthook audits the pushed branch, not HEAD",
         "a real no-op push and branch-deletion push through lefthook exit 0 without an audit"
       ],
@@ -250,8 +253,8 @@
     },
     {
       "id": "run-security-auditor-empty-stat-passes",
-      "find": "      echo \"  empty, so there is nothing to audit for a diff of $DIFF_LINES lines. BLOCKING.\" >&2\n      exit 1\n",
-      "replace": "      exit 0\n",
+      "find": "    echo \"  empty, so there is nothing to audit for a diff of $DIFF_LINES lines. BLOCKING.\" >&2\n    exit 1\n",
+      "replace": "    exit 0\n",
       "expectRed": [
         "exits 1 when a large diff has no security-sensitive file and its stat is empty"
       ],
@@ -377,6 +380,9 @@
         "exits 1 with \"push scope\" when the pushed sha is not a commit",
         "audits both shas of a two-ref push under their own headers",
         "audits a sha pushed under two refs once",
+        "audits every pushed ref when the first ref's security diff alone exceeds the line cap",
+        "audits an over-cap ref with no security file by its stat while another ref has a security diff",
+        "keeps the filtered prompt within the line cap across refs",
         "a real git push through lefthook audits the pushed branch, not HEAD"
       ],
       "note": "The pushed shas on stdin are ignored: every ref is audited as HEAD, so a pushed branch that is not checked out is never audited."
@@ -421,6 +427,9 @@
         "audits only the non-delete ref of a mixed delete and update push",
         "audits both shas of a two-ref push under their own headers",
         "audits a sha pushed under two refs once",
+        "audits every pushed ref when the first ref's security diff alone exceeds the line cap",
+        "audits an over-cap ref with no security file by its stat while another ref has a security diff",
+        "keeps the filtered prompt within the line cap across refs",
         "a real git push through lefthook audits the pushed branch, not HEAD",
         "a real no-op push and branch-deletion push through lefthook exit 0 without an audit"
       ],
@@ -533,9 +542,39 @@
         "audits both shas of a two-ref push under their own headers",
         "audits a sha pushed under two refs once",
         "exits 1 without calling the auditor when one stdin line among good ones is unparseable",
+        "audits every pushed ref when the first ref's security diff alone exceeds the line cap",
+        "audits an over-cap ref with no security file by its stat while another ref has a security diff",
+        "keeps the filtered prompt within the line cap across refs",
         "a real git push through lefthook audits the pushed branch, not HEAD"
       ],
       "note": "Models lefthook delivering no stdin (`use_stdin: true` removed): the hook reads no ref lines, treats the push as a no-op and approves it. lefthook.yml itself is graded by the static AC8 test and the real-lefthook AC9 tests."
+    },
+    {
+      "id": "run-security-auditor-per-ref-share",
+      "find": "SHARE=$((MAX_DIFF_LINES / ${#RANGES[@]}))",
+      "replace": "SHARE=$MAX_DIFF_LINES",
+      "expectRed": ["keeps the filtered prompt within the line cap across refs"],
+      "note": "Each ref's filtered part is truncated to the whole cap instead of an equal share, so the filtered prompt grows past the cap."
+    },
+    {
+      "id": "run-security-auditor-per-ref-stat",
+      "find": "      PART=$(git diff --no-textconv --no-ext-diff --no-color \"$r\" --stat 2>/dev/null) || STAT_RC=$?\n",
+      "replace": "      PART=\"\"\n",
+      "expectRed": [
+        "LLM receives no ANSI escapes from the --stat summary under color.ui=always (stat path)",
+        "audits an over-cap ref with no security file by its stat while another ref has a security diff"
+      ],
+      "note": "A ref with no security-path file in filtered mode contributes nothing instead of its stat."
+    },
+    {
+      "id": "run-security-auditor-per-ref-budget",
+      "find": "    FILTER_RC=0\n",
+      "replace": "    SHARE=$((MAX_DIFF_LINES - $(printf '%s' \"$DIFF\" | wc -l)))\n    [ \"$SHARE\" -le 0 ] && continue\n    FILTER_RC=0\n",
+      "expectRed": [
+        "audits every pushed ref when the first ref's security diff alone exceeds the line cap",
+        "keeps the filtered prompt within the line cap across refs"
+      ],
+      "note": "One cap shared first-come across refs: a first ref whose security diff fills the cap leaves later refs unaudited."
     }
   ]
 }
