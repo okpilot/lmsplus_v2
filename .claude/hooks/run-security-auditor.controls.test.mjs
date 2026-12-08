@@ -166,7 +166,7 @@ const SECRET_COMMITTED_CONTENT = 'base\nsk_live_FAKE_TEST_KEY_1234567890\n'
 // secret token — used to prove the LLM receives the unmasked diff content.
 const DIFF_VALIDATING_SHIM = `#!/usr/bin/env bash
 stdin=$(cat)
-if printf '%s' "$stdin" | grep -q 'sk_live_FAKE_TEST_KEY'; then
+if printf '%s' "$stdin" | sed '/^# secret-pattern candidates/,$d' | grep -q 'sk_live_FAKE_TEST_KEY'; then
   printf 'APPROVED\\n'
   exit 0
 else
