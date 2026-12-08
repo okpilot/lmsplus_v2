@@ -247,6 +247,33 @@
         "allows a lock-exempt worktree Edit when git cannot resolve the root"
       ],
       "note": "A worktree path keeps its .claude/worktrees prefix when git fails, so it is judged against the wrong relative path."
+    },
+    {
+      "id": "missing-path-allowed",
+      "find": "if (typeof rawPath !== string || !rawPath) refuseWithoutRoot()",
+      "replace": "if (typeof rawPath !== string || !rawPath) process.exit(0)",
+      "expectRed": ["blocks an Edit with no file_path when git cannot resolve the root"],
+      "note": "An Edit with no file_path is allowed when git fails."
+    },
+    {
+      "id": "exempt-module-missing-allows",
+      "find": "  } catch {\n    refuseWithoutRoot()\n  }",
+      "replace": "  } catch {\n    process.exit(0)\n  }",
+      "expectRed": [
+        "blocks an in-project Edit when git cannot resolve the root and the exempt-path module is missing"
+      ],
+      "note": "A missing exempt-path module allows the edit when git fails."
+    },
+    {
+      "id": "nonexempt-refusal-allows",
+      "find": "  return refuseWithoutRoot()\n}",
+      "replace": "  process.exit(0)\n}",
+      "expectRed": [
+        "blocks an Edit of a non-exempt path when git cannot resolve the root",
+        "blocks an in-project non-exempt Edit when git prints no common dir",
+        "blocks a guarded worktree Edit when git cannot resolve the root"
+      ],
+      "note": "A non-exempt in-project path is allowed when git fails."
     }
   ]
 }
