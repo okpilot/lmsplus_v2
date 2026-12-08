@@ -22,6 +22,7 @@ async function startMetExam(page: Page): Promise<void> {
   const examMode = page.getByRole('button', { name: 'Practice Exam', exact: true })
   await expect(examMode).toBeEnabled({ timeout: 10_000 })
   await examMode.click()
+  await expect(examMode).toHaveAttribute('aria-pressed', 'true')
   await subjectTrigger(page).click()
   await page.locator('[data-testid="subject-option"]').filter({ hasText: '050' }).first().click()
   await page.getByRole('button', { name: 'Start Practice Exam' }).click()
