@@ -102,7 +102,10 @@
         "refuses to arm and writes no lock when git cannot resolve the root",
         "blocks an Edit of a non-exempt path when git cannot resolve the root",
         "keeps the lock when plan-critic is dispatched and git cannot resolve the root",
-        "fails closed within the bound when git hangs"
+        "fails closed within the bound when git hangs",
+        "refuses to arm and writes no lock when git prints no common dir",
+        "blocks an in-project non-exempt Edit when git prints no common dir",
+        "blocks an Edit with no file_path when git cannot resolve the root"
       ],
       "note": "The root comes from the hook's own location — a worktree copy of the hook looks for the lock in the worktree and finds none."
     },
@@ -168,7 +171,8 @@
         "refuses to arm and writes no lock when git cannot resolve the root",
         "blocks an Edit of a non-exempt path when git cannot resolve the root",
         "keeps the lock when plan-critic is dispatched and git cannot resolve the root",
-        "fails closed within the bound when git hangs"
+        "fails closed within the bound when git hangs",
+        "blocks an Edit with no file_path when git cannot resolve the root"
       ],
       "note": "A git failure falls back to the hook's own location: a worktree copy arms or checks a lock the commit gate never reads."
     },
@@ -183,7 +187,11 @@
       "id": "edit-failure-allows",
       "find": "const EXIT_REFUSED = 2",
       "replace": "const EXIT_REFUSED = 0",
-      "expectRed": ["blocks an Edit of a non-exempt path when git cannot resolve the root"],
+      "expectRed": [
+        "blocks an Edit of a non-exempt path when git cannot resolve the root",
+        "blocks an in-project non-exempt Edit when git prints no common dir",
+        "blocks an Edit with no file_path when git cannot resolve the root"
+      ],
       "note": "An Edit with an unresolvable root is allowed instead of refused."
     },
     {
@@ -193,7 +201,8 @@
       "expectRed": [
         "refuses to arm and writes no lock when git cannot resolve the root",
         "keeps the lock when plan-critic is dispatched and git cannot resolve the root",
-        "fails closed within the bound when git hangs"
+        "fails closed within the bound when git hangs",
+        "refuses to arm and writes no lock when git prints no common dir"
       ],
       "note": "An Agent dispatch with an unresolvable root exits 0 instead of refusing."
     },
