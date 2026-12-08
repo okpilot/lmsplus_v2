@@ -12,7 +12,7 @@ export async function startStudyQuiz(page: Page, preset?: number): Promise<numbe
     'aria-pressed',
     'true',
   )
-  const trigger = subjectTrigger(page)
+  const trigger = subjectTrigger(page, 'Study')
   await trigger.waitFor({ state: 'visible' })
   await trigger.click()
   await page.locator('[data-testid="subject-option"]').first().click()

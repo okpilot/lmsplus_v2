@@ -19,7 +19,7 @@ async function clickStartDiscovery(page: Page): Promise<void> {
     'aria-pressed',
     'true',
   )
-  await subjectTrigger(page).click()
+  await subjectTrigger(page, 'Discovery').click()
   await page.locator('[data-testid="subject-option"]').first().click()
   await page.getByRole('button', { name: 'Start discovery' }).click()
 }

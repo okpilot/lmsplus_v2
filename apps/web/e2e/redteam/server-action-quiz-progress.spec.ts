@@ -54,7 +54,7 @@ async function startQuizCapturing(page: Page): Promise<Captured> {
   await page.goto('/app/quiz')
   await expect(page.getByRole('heading', { name: 'Quiz' })).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Study', exact: true }).click()
-  const trigger = subjectTrigger(page)
+  const trigger = subjectTrigger(page, 'Study')
   await trigger.waitFor({ state: 'visible' })
   await trigger.click()
   await page.locator('[data-testid="subject-option"]').first().click()

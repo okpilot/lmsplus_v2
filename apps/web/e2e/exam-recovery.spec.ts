@@ -68,7 +68,7 @@ async function startMETExam(page: Page): Promise<void> {
   await expect(examModeButton).toHaveAttribute('aria-pressed', 'true')
 
   // Select MET (code 050)
-  const trigger = subjectTrigger(page)
+  const trigger = subjectTrigger(page, 'Practice Exam')
   await trigger.waitFor({ state: 'visible', timeout: 5_000 })
   await trigger.click()
   const metOption = page

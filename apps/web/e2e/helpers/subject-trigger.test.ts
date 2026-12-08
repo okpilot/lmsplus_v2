@@ -31,6 +31,7 @@ describe('subject-trigger e2e locator', () => {
     expect(src).toMatch(/export function subjectTrigger\(/)
     expect(src).toContain('visible: true')
     expect(src).toContain("getByTestId('tabpanel-new')")
+    expect(src).toContain('pressed: true')
   })
 
   it('no e2e file spells the subject-trigger test id outside the helper', () => {

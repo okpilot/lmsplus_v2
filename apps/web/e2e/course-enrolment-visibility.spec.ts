@@ -58,7 +58,7 @@ const ERROR_HEADING = 'Something went wrong'
 
 async function openStudySubjectPicker(page: Page) {
   await page.getByRole('button', { name: 'Study', exact: true }).click()
-  const trigger = subjectTrigger(page)
+  const trigger = subjectTrigger(page, 'Study')
   await trigger.waitFor({ state: 'visible' })
   await trigger.click()
 }

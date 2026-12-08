@@ -9,14 +9,14 @@ import { expect, type Page, test } from '@playwright/test'
 import { seedStudentFlag, softDeleteStudentFlags } from './helpers/flags'
 import { submitFirstOption } from './helpers/quiz-session'
 import { resetStudentQuizSessions, SESSION_ID_URL } from './helpers/quiz-session-id'
-import { subjectTrigger } from './helpers/subject-trigger'
+import { type QuizModeLabel, subjectTrigger } from './helpers/subject-trigger'
 import { getAdminClient, TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json', viewport: { width: 1280, height: 900 } })
 
 /** Picks the first subject; returns its code (the first span of the option). */
-async function pickFirstSubject(page: Page): Promise<string> {
-  await subjectTrigger(page).click()
+async function pickFirstSubject(page: Page, mode: QuizModeLabel): Promise<string> {
+  await subjectTrigger(page, mode).click()
   const option = page.locator('[data-testid="subject-option"]').first()
   const code = (await option.locator('span').first().textContent())?.trim() ?? ''
   await option.click()
@@ -26,7 +26,7 @@ async function pickFirstSubject(page: Page): Promise<string> {
 /** Discovery (the default mode) reads the server preload; Flagged is a preloaded filter set. */
 async function openDiscoveryWithFlagged(page: Page): Promise<void> {
   await page.goto('/app/quiz')
-  await pickFirstSubject(page)
+  await pickFirstSubject(page, 'Discovery')
   const flagged = page.getByRole('switch', { name: 'Flagged questions' })
   await flagged.click()
   await expect(flagged).toBeChecked()
@@ -35,7 +35,7 @@ async function openDiscoveryWithFlagged(page: Page): Promise<void> {
 /** An active question of the first subject, flagged for the student before the page loads. */
 async function seedFirstSubjectFlag(page: Page): Promise<void> {
   await page.goto('/app/quiz')
-  const code = await pickFirstSubject(page)
+  const code = await pickFirstSubject(page, 'Discovery')
   const admin = getAdminClient()
   const { data: subject, error: subjectError } = await admin
     .from('easa_subjects')
@@ -61,7 +61,7 @@ async function startStudyQuiz(page: Page): Promise<void> {
   await page.goto('/app/quiz')
   await expect(page.getByRole('heading', { name: 'Quiz' })).toBeVisible()
   await page.getByRole('button', { name: 'Study', exact: true }).click()
-  await pickFirstSubject(page)
+  await pickFirstSubject(page, 'Study')
   await page.getByRole('button', { name: 'All' }).click()
   await page.getByRole('button', { name: 'Start Quiz' }).click()
   await page.waitForURL(SESSION_ID_URL, { timeout: 10_000 })
@@ -156,7 +156,7 @@ test.describe('Quiz setup counts refresh', () => {
     await expect(page).toHaveURL(/\/app\/quiz$/)
 
     // The restored page remounts: pick the same subject and filter on the restored payload.
-    await pickFirstSubject(page)
+    await pickFirstSubject(page, 'Discovery')
     await page.getByRole('switch', { name: 'Flagged questions' }).click()
     await expect.poll(() => selectedCount(page), { timeout: 15_000 }).toBe(before + 1)
   })

@@ -91,7 +91,7 @@ test.describe('practice exam — auto-submit on timer expiry', () => {
     // ── 4. Select Meteorology (MET — 60s timer per seed) ───────────────────
     // ExamConfigForm renders a SubjectSelect with data-testid="subject-trigger"
     // The seed creates MET with code "050" and name "Meteorology".
-    const trigger = subjectTrigger(page)
+    const trigger = subjectTrigger(page, 'Practice Exam')
     await trigger.waitFor({ state: 'visible', timeout: 5_000 })
     await trigger.click()
 

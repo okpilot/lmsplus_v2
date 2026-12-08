@@ -29,7 +29,7 @@ async function startPracticeExam(page: Page): Promise<void> {
   const examMode = page.getByRole('button', { name: 'Practice Exam', exact: true })
   await examMode.click()
   await expect(examMode).toHaveAttribute('aria-pressed', 'true')
-  await subjectTrigger(page).click()
+  await subjectTrigger(page, 'Practice Exam').click()
   await page.locator('[data-testid="subject-option"]').filter({ hasText: '050' }).first().click()
   await page.getByRole('button', { name: 'Start Practice Exam' }).click()
   await page.waitForURL(SESSION_URL, { timeout: 15_000 })

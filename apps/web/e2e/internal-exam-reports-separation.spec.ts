@@ -64,7 +64,7 @@ async function runPracticeExamToCompletion(page: Page): Promise<void> {
   const examMode = page.getByRole('button', { name: 'Practice Exam', exact: true })
   await examMode.click()
   await expect(examMode).toHaveAttribute('aria-pressed', 'true')
-  await subjectTrigger(page).click()
+  await subjectTrigger(page, 'Practice Exam').click()
   await page.locator('[data-testid="subject-option"]').filter({ hasText: '050' }).first().click()
   await expect(page.getByText('Practice Exam Parameters')).toBeVisible({ timeout: 5_000 })
   await page.getByRole('button', { name: 'Start Practice Exam' }).click()

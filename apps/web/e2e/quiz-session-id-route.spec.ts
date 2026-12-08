@@ -89,7 +89,7 @@ async function pressStartQuiz(page: Page): Promise<void> {
   await page.goto('/app/quiz')
   await expect(page.getByRole('heading', { name: 'Quiz' })).toBeVisible()
   await page.getByRole('button', { name: 'Study', exact: true }).click()
-  await subjectTrigger(page).click()
+  await subjectTrigger(page, 'Study').click()
   await page.locator('[data-testid="subject-option"]').first().click()
   await page.getByRole('button', { name: 'All' }).click()
   await page.getByRole('button', { name: 'Start Quiz' }).click()
@@ -437,7 +437,7 @@ test.describe('Quiz session addressed by id', () => {
       'aria-pressed',
       'true',
     )
-    await subjectTrigger(page).click()
+    await subjectTrigger(page, 'Discovery').click()
     await page.locator('[data-testid="subject-option"]').first().click()
     const actionUrls: string[] = []
     page.on('request', (request) => {

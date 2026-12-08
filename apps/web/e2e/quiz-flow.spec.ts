@@ -24,7 +24,7 @@ test('quiz flow: configure → answer questions → view results → dashboard',
   )
 
   // 2. Select the first subject from the collapsible panel
-  const trigger = subjectTrigger(page)
+  const trigger = subjectTrigger(page, 'Study')
   await trigger.waitFor({ state: 'visible' })
   await trigger.click()
   await page.locator('[data-testid="subject-option"]').first().click()
