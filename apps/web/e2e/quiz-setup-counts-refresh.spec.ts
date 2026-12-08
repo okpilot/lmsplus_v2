@@ -9,13 +9,14 @@ import { expect, type Page, test } from '@playwright/test'
 import { seedStudentFlag, softDeleteStudentFlags } from './helpers/flags'
 import { submitFirstOption } from './helpers/quiz-session'
 import { resetStudentQuizSessions, SESSION_ID_URL } from './helpers/quiz-session-id'
+import { subjectTrigger } from './helpers/subject-trigger'
 import { getAdminClient, TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json', viewport: { width: 1280, height: 900 } })
 
 /** Picks the first subject; returns its code (the first span of the option). */
 async function pickFirstSubject(page: Page): Promise<string> {
-  await page.locator('[data-testid="subject-trigger"]').click()
+  await subjectTrigger(page).click()
   const option = page.locator('[data-testid="subject-option"]').first()
   const code = (await option.locator('span').first().textContent())?.trim() ?? ''
   await option.click()

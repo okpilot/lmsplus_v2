@@ -21,6 +21,7 @@ import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { signInAsAdmin } from './helpers/admin-supabase'
 import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
 import { issueSittingCodeFor } from './helpers/sitting-code'
+import { subjectTrigger } from './helpers/subject-trigger'
 import {
   cleanupInternalExamStudentActiveSessions,
   INTERNAL_EXAM_STUDENT_EMAIL,
@@ -61,7 +62,7 @@ async function runPracticeExamToCompletion(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Quiz' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Practice Exam', exact: true }).click()
-  await page.locator('[data-testid="subject-trigger"]').click()
+  await subjectTrigger(page).click()
   await page.locator('[data-testid="subject-option"]').filter({ hasText: '050' }).first().click()
   await expect(page.getByText('Practice Exam Parameters')).toBeVisible({ timeout: 5_000 })
   await page.getByRole('button', { name: 'Start Practice Exam' }).click()

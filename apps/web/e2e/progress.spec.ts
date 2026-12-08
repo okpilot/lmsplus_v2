@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { SESSION_ID_URL } from './helpers/quiz-session-id'
+import { subjectTrigger } from './helpers/subject-trigger'
 import { cleanupStudentActiveSessions, TEST_EMAIL } from './helpers/supabase'
 
 // Use saved auth state from setup
@@ -34,9 +35,9 @@ test('progress page updates after completing a quiz', async ({ page }) => {
     'aria-pressed',
     'true',
   )
-  const subjectTrigger = page.locator('[data-testid="subject-trigger"]')
-  await subjectTrigger.waitFor({ state: 'visible' })
-  await subjectTrigger.click()
+  const trigger = subjectTrigger(page)
+  await trigger.waitFor({ state: 'visible' })
+  await trigger.click()
   await page.locator('[data-testid="subject-option"]').first().click()
 
   // Use the "10" preset button for reliable count

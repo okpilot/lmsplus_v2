@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { startStudyQuiz, submitFirstOption } from './helpers/quiz-session'
 import { resetStudentQuizSessions, SESSION_ID_URL } from './helpers/quiz-session-id'
+import { subjectTrigger } from './helpers/subject-trigger'
 import { TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json' })
@@ -149,7 +150,7 @@ async function startStudyQuizClientSide(page: Page) {
   await page.locator('a[href="/app/quiz"]:visible').first().click()
   await expect(page.getByRole('heading', { name: 'Quiz' })).toBeVisible()
   await page.getByRole('button', { name: 'Study', exact: true }).click()
-  const trigger = page.locator('[data-testid="subject-trigger"]')
+  const trigger = subjectTrigger(page)
   await trigger.waitFor({ state: 'visible' })
   await trigger.click()
   await page.locator('[data-testid="subject-option"]').first().click()

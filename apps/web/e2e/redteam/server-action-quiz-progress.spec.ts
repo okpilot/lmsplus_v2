@@ -17,6 +17,7 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import { CONSENT_COOKIE } from '../../lib/consent/versions'
+import { subjectTrigger } from '../helpers/subject-trigger'
 import { cleanupStudentActiveSessions, getAdminClient } from '../helpers/supabase'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { E2E_REDTEAM_QA_MARKER } from './helpers/seed-markers'
@@ -53,7 +54,7 @@ async function startQuizCapturing(page: Page): Promise<Captured> {
   await page.goto('/app/quiz')
   await expect(page.getByRole('heading', { name: 'Quiz' })).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Study', exact: true }).click()
-  const trigger = page.locator('[data-testid="subject-trigger"]')
+  const trigger = subjectTrigger(page)
   await trigger.waitFor({ state: 'visible' })
   await trigger.click()
   await page.locator('[data-testid="subject-option"]').first().click()

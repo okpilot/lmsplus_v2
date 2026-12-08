@@ -10,6 +10,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { acceptBeforeUnload } from './helpers/before-unload'
 import { readServerAnsweredCount, startStudyQuiz, submitFirstOption } from './helpers/quiz-session'
 import { resetStudentQuizSessions, SESSION_ID_URL } from './helpers/quiz-session-id'
+import { subjectTrigger } from './helpers/subject-trigger'
 import { TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json', viewport: { width: 1280, height: 900 } })
@@ -21,7 +22,7 @@ async function startMetExam(page: Page): Promise<void> {
   const examMode = page.getByRole('button', { name: 'Practice Exam', exact: true })
   await expect(examMode).toBeEnabled({ timeout: 10_000 })
   await examMode.click()
-  await page.locator('[data-testid="subject-trigger"]').click()
+  await subjectTrigger(page).click()
   await page.locator('[data-testid="subject-option"]').filter({ hasText: '050' }).first().click()
   await page.getByRole('button', { name: 'Start Practice Exam' }).click()
   await page.waitForURL(SESSION_ID_URL, { timeout: 15_000 })
@@ -42,7 +43,7 @@ async function startDiscovery(page: Page): Promise<void> {
     'aria-pressed',
     'true',
   )
-  await page.locator('[data-testid="subject-trigger"]').click()
+  await subjectTrigger(page).click()
   await page.locator('[data-testid="subject-option"]').first().click()
   await page.getByRole('button', { name: 'Start discovery' }).click()
   await page.waitForURL(/\/app\/quiz\/session$/, { timeout: 15_000 })

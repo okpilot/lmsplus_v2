@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { SESSION_ID_URL } from './helpers/quiz-session-id'
+import { subjectTrigger } from './helpers/subject-trigger'
 import { cleanupStudentActiveSessions, TEST_EMAIL } from './helpers/supabase'
 
 // Use saved auth state from setup
@@ -23,9 +24,9 @@ test('quiz flow: configure → answer questions → view results → dashboard',
   )
 
   // 2. Select the first subject from the collapsible panel
-  const subjectTrigger = page.locator('[data-testid="subject-trigger"]')
-  await subjectTrigger.waitFor({ state: 'visible' })
-  await subjectTrigger.click()
+  const trigger = subjectTrigger(page)
+  await trigger.waitFor({ state: 'visible' })
+  await trigger.click()
   await page.locator('[data-testid="subject-option"]').first().click()
 
   // 3. Use the "10" preset button for a reliable question count
