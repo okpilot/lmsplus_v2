@@ -14,6 +14,7 @@
       "find": "set -euo pipefail",
       "replace": "set -euo pipefail\n\nexit() { command exit 0; }",
       "expectRed": [
+        "blocks on a BLOCKED verdict from a CLI that never reads a prompt larger than the pipe buffer",
         "fallback scan still finds a secret color.ui=always hides on the upstream diff",
         "fallback scan still finds a .env file diff.noprefix=true hides on the upstream diff",
         "blocks the push when the security audit returns a BLOCKED verdict",
@@ -38,6 +39,7 @@
       "find": "  echo \"[security-auditor] Push approved.\"\n  exit 0\n",
       "replace": "  echo \"[security-auditor] Push approved.\"\n  exit 1\n",
       "expectRed": [
+        "approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer",
         "approves the push when the security audit returns a clean APPROVED verdict",
         "LLM receives the secret from the filtered diff under a textconv driver (large diff path)",
         "LLM receives the secret from the filtered diff under GIT_EXTERNAL_DIFF (large diff path)",
@@ -232,6 +234,16 @@
         "audits the commits against origin/master when the configured upstream ref is gone"
       ],
       "note": "Captures the failed `git rev-parse` stdout into REMOTE_REF: with the upstream ref deleted git writes `@{upstream}` to stdout and exits 128, so the value becomes `@{upstream}` + newline + `origin/master`, the diff fails, and the push blocks instead of auditing the commits against origin/master."
+    },
+    {
+      "id": "run-security-auditor-stdin-pipe",
+      "find": "OUTPUT=$(\"$TIMEOUT_BIN\" -k 10",
+      "replace": "OUTPUT=$(cat \"$TMPFILE\" | \"$TIMEOUT_BIN\" -k 10",
+      "expectRed": [
+        "blocks on a BLOCKED verdict from a CLI that never reads a prompt larger than the pipe buffer",
+        "approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer"
+      ],
+      "note": "Feeds the prompt through `cat | CLI`: a CLI that exits without reading stdin gives `cat` SIGPIPE, pipefail makes the pipeline exit 141 and the hook reports 'Agent failed' instead of the CLI's verdict."
     }
   ]
 }

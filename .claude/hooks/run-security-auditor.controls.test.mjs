@@ -405,3 +405,26 @@ test('LLM receives the secret from the filtered diff under GIT_EXTERNAL_DIFF (la
   assert.equal(r.status, 0)
   assert.match(r.stdout, /Push approved/)
 })
+
+// A diff whose prompt exceeds the pipe buffer: one added line, no NUL, no secret pattern.
+const LARGE_COMMITTED_CONTENT = `base\n${'x'.repeat(1_100_000)}\n`
+
+// CONTROL: red
+// GROUP: run-security-auditor-always-passes, run-security-auditor-stdin-pipe
+// MUTATION: feeding the prompt through `cat "$TMPFILE" |` lets a CLI that exits without reading
+// stdin SIGPIPE the writer; pipefail then reports "Agent failed (exit 141)" over the verdict.
+test('blocks on a BLOCKED verdict from a CLI that never reads a prompt larger than the pipe buffer', () => {
+  const r = runHookWithShim(BLOCKED_SHIM, LARGE_COMMITTED_CONTENT)
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /Push blocked/)
+  assert.doesNotMatch(r.stdout, /Agent failed/)
+})
+
+// CONTROL: green
+// GROUP: run-security-auditor-always-blocks, run-security-auditor-stdin-pipe
+test('approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer', () => {
+  const r = runHookWithShim(APPROVED_SHIM, LARGE_COMMITTED_CONTENT)
+  assert.equal(r.status, 0)
+  assert.match(r.stdout, /Push approved/)
+  assert.doesNotMatch(r.stdout, /Agent failed/)
+})
