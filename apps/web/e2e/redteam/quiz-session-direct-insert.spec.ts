@@ -7,7 +7,7 @@
  *   GK (mass-assignment): a student inserts a COMPLETED internal_exam row with passed = true,
  *       score_percentage = 100 — it surfaces in the admin internal-exam attempts list.
  *   GL (cross-tenant): a student inserts a row under another organization_id — it surfaces to
- *       that org's admins via `instructors_read_sessions` (admin-only since #1925).
+ *       that org's admins via `instructors_read_sessions`.
  *
  * Expected: both INSERTs are refused and no row lands.
  */

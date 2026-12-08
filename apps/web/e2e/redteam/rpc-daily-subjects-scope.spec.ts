@@ -2,9 +2,8 @@
  * Red Team: get_daily_subjects(p_days) — caller self-scope and active-user gate
  * (mig 20261002000100). SECURITY INVOKER; student_responses carries two permissive SELECT
  * policies (students_read_responses, instructors_read_students), so RLS alone lets an
- * admin read every same-org student's responses (instructors: none; see QA in
- * staff-direct-reads-admin-only.spec.ts). The body's
- * `sr.student_id = auth.uid()` is the only self-scope.
+ * admin read every same-org student's responses. The body's `sr.student_id = auth.uid()` is the
+ * only self-scope.
  *
  * GD — same-org admin with zero own responses gets no rows (victim has rows).
  * GE — cross-org admin with zero own responses gets no rows.

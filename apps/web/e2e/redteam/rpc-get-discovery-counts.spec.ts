@@ -9,7 +9,7 @@
  *       before its soft-delete and drops out after.
  *   JT  student_responses over-scope — a same-org admin (RLS lets them read the victim's
  *       responses) gets n_unseen == n_all everywhere. Control: the admin reads a victim response
- *       directly, and the victim's own n_unseen is below n_all. (Instructors: QA in staff-direct-reads-admin-only.spec.ts.)
+ *       directly, and the victim's own n_unseen is below n_all.
  *
  * Hermetic (code-style.md §7): questions are setupEoFixtures rows (E2E_REDTEAM_EO_MARKER),
  * soft-deleted in afterAll. Victim responses are the append-only seedVictimResponses rows.
