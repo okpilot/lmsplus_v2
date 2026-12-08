@@ -30,6 +30,7 @@ import {
   payload,
   prodEdit,
   runHook,
+  runUnresolvable,
   TIMEOUT_MS,
 } from './review-gate.testkit.mjs'
 import { runNode } from './spawn.testkit.mjs'
@@ -378,23 +379,172 @@ test('logs a failed lock update and leaves the lock unset when pipeline.json is 
   }
 })
 
-// GROUP: review-gate-fallback-root-wrong, review-gate-no-arm
-test('sets the lock beside the hook when git cannot resolve the repo', () => {
+// GROUP: root-fallback-restored
+test('refuses to arm and writes no lock when git cannot resolve the root', () => {
   const dir = makeDir()
   try {
-    mkdirSync(path.join(dir, '.claude', 'hooks'))
-    const copy = path.join(dir, '.claude', 'hooks', 'review-gate.js')
-    copyFileSync(HOOK, copy)
-    const env = { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(dir) }
-    for (const k of ['REVIEW_GATE_ROOT', 'GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE'])
-      delete env[k]
     const input = JSON.stringify({
       tool_name: 'Agent',
       tool_input: { subagent_type: 'semantic-reviewer' },
     })
-    const r = runNode('review-gate.js', [copy], { input, cwd: dir, timeout: TIMEOUT_MS, env })
-    assert.equal(r.status, 0)
+    const r = runUnresolvable(dir, input)
+    assert.equal(r.status, 2)
+    assert.match(r.stderr, /cannot resolve the lock root/)
+    assert.equal(isArmed(dir), false)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: root-fallback-restored, edit-failure-allows, nonexempt-refusal-allows
+test('blocks an Edit of a non-exempt path when git cannot resolve the root', () => {
+  const dir = makeDir()
+  try {
+    const r = runUnresolvable(dir, payload(path.join(dir, 'apps', 'web', 'lib', 'foo.ts')))
+    assert.equal(r.status, 2)
+    assert.match(r.stderr, /cannot resolve the lock root/)
+    assert.match(r.stderr, /refusing/)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: root-fallback-restored
+test('keeps the lock when plan-critic is dispatched and git cannot resolve the root', () => {
+  const dir = makeDir()
+  try {
+    arm(dir)
+    const input = JSON.stringify({
+      tool_name: 'Agent',
+      tool_input: { subagent_type: 'plan-critic' },
+    })
+    const r = runUnresolvable(dir, input)
+    assert.equal(r.status, 2)
+    assert.match(r.stderr, /cannot resolve the lock root/)
     assert.equal(isArmed(dir), true)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: git-timeout-dropped
+test('fails closed within the bound when git hangs', () => {
+  const dir = makeDir()
+  try {
+    const input = JSON.stringify({
+      tool_name: 'Agent',
+      tool_input: { subagent_type: 'semantic-reviewer' },
+    })
+    const r = runUnresolvable(dir, input, { gitShim: 'exec sleep 60', timeout: 20_000 })
+    assert.equal(r.status, 2)
+    assert.match(r.stderr, /cannot resolve the lock root/)
+    assert.equal(isArmed(dir), false)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: empty-gitdir-accepted
+test('refuses to arm and writes no lock when git prints no common dir', () => {
+  const dir = makeDir()
+  try {
+    const input = JSON.stringify({
+      tool_name: 'Agent',
+      tool_input: { subagent_type: 'semantic-reviewer' },
+    })
+    const r = runUnresolvable(dir, input, { gitShim: 'exit 0' })
+    assert.equal(r.status, 2)
+    assert.equal(isArmed(dir), false)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: empty-gitdir-accepted, nonexempt-refusal-allows
+test('blocks an in-project non-exempt Edit when git prints no common dir', () => {
+  const dir = makeDir()
+  try {
+    const r = runUnresolvable(dir, payload(path.join(dir, 'apps', 'web', 'lib', 'foo.ts')), {
+      gitShim: 'exit 0',
+    })
+    assert.equal(r.status, 2)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: outside-project-refused
+test('allows an Edit outside the hook checkout when git cannot resolve the root', () => {
+  const dir = makeDir()
+  try {
+    const r = runUnresolvable(dir, payload(path.join(tmpdir(), 'review-gate-outside-x.txt')))
+    assert.equal(r.status, 0)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: exempt-refused-on-failure
+test('allows a lock-exempt in-project Edit when git cannot resolve the root', () => {
+  const dir = makeDir()
+  try {
+    const r = runUnresolvable(dir, payload(path.join(dir, 'docs', 'x.md')))
+    assert.equal(r.status, 0)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: worktree-prefix-kept, nonexempt-refusal-allows
+test('blocks a guarded worktree Edit when git cannot resolve the root', () => {
+  const dir = makeDir()
+  try {
+    const target = path.join(
+      dir,
+      '.claude',
+      'worktrees',
+      'x',
+      '.claude',
+      'agents',
+      'security-auditor.md',
+    )
+    const r = runUnresolvable(dir, payload(target))
+    assert.equal(r.status, 2)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: worktree-prefix-kept
+test('allows a lock-exempt worktree Edit when git cannot resolve the root', () => {
+  const dir = makeDir()
+  try {
+    const target = path.join(dir, '.claude', 'worktrees', 'x', 'apps', 'web', 'e2e', 'foo.spec.ts')
+    const r = runUnresolvable(dir, payload(target))
+    assert.equal(r.status, 0)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: root-fallback-restored, edit-failure-allows, missing-path-allowed
+test('blocks an Edit with no file_path when git cannot resolve the root', () => {
+  const dir = makeDir()
+  try {
+    const r = runUnresolvable(dir, JSON.stringify({ tool_name: 'Edit', tool_input: {} }))
+    assert.equal(r.status, 2)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: exempt-module-missing-allows
+test('blocks an in-project Edit when git cannot resolve the root and the exempt-path module is missing', () => {
+  const dir = makeDir()
+  try {
+    const r = runUnresolvable(dir, payload(path.join(dir, 'docs', 'x.md')), { exempt: false })
+    assert.equal(r.status, 2)
+    assert.match(r.stderr, /cannot resolve the lock root/)
   } finally {
     cleanup(dir)
   }

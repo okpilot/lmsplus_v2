@@ -2,7 +2,7 @@
 // review-gate.js — after a review round, blocks production Edit/Write until plan-critic is dispatched.
 //
 // Wired twice in .claude/settings.json:
-//   PostToolUse Agent     a gate-round/conditional dispatch sets the lock; a plan-critic dispatch clears it. Always exits 0.
+//   PostToolUse Agent     a gate-round/conditional dispatch sets the lock; a plan-critic dispatch clears it. Exits 0, or 2 when the lock root cannot be resolved.
 //   PreToolUse Edit|Write|NotebookEdit blocks (exit 2) a non-exempt path while the lock is set.
 //
 // Lock: .claude/review-gate.lock (gitignored). Present = set. One lock for every session and branch.
@@ -10,6 +10,7 @@
 // Any session's plan-critic dispatch clears it; a lock no push clears blocks every session until deleted or the next plan-critic dispatch.
 // Blocks non-exempt paths under the project folder, including every `.claude/worktrees/*` checkout.
 // A failed lock write is logged to stderr and leaves the lock unset.
+// git failure or timeout: no lock is written; a non-exempt Edit/Write under the hook's checkout (worktrees included) is refused.
 // Paths are compared as spelled: files outside the project folder, and a path reaching the project
 // through a symlink, are not gated here.
 // Early warning only: a Bash, MCP terminal, Monitor or editor write never reaches this matcher. The enforcing gate is lefthook `review-gate-lock` (check-review-gate-lock.mjs).
@@ -20,47 +21,78 @@ const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 
-/** Main checkout root, found through git's common dir so a worktree copy of this hook resolves it too. */
+const GIT_TIMEOUT_MS = 10_000
+const EXIT_UNRESOLVED = 2
+const EXIT_REFUSED = 2
+let rootFailure = ''
+
+/** Main checkout root, found through git's common dir so a worktree copy of this hook resolves it too. Null on git failure or timeout. */
 function mainCheckoutRoot() {
   try {
     const gitDir = execFileSync(
       'git',
       ['-C', __dirname, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: GIT_TIMEOUT_MS },
     ).trim()
+    if (!gitDir) {
+      rootFailure = 'git printed no common dir'
+      return null
+    }
     return path.dirname(gitDir)
-  } catch {
-    return path.join(__dirname, '..', '..')
+  } catch (err) {
+    rootFailure =
+      err?.code === 'ETIMEDOUT'
+        ? `timeout after ${GIT_TIMEOUT_MS} ms`
+        : String(err?.message ?? err).split('\n')[0]
+    return null
   }
 }
 
-/** `REVIEW_GATE_ROOT` points the test suite at a fixture pipeline.json. Resolved: git prints `/` on Windows. */
-// biome-ignore lint/suspicious/noUndeclaredEnvVars: not a Turborepo task — runs outside turbo.
-const REPO_ROOT = path.resolve(process.env.REVIEW_GATE_ROOT || mainCheckoutRoot())
-const PIPELINE_PATH = path.join(REPO_ROOT, '.claude', 'pipeline.json')
-const ARMING_ROLES = new Set(['gate-round', 'conditional'])
-const LOCK = path.join(REPO_ROOT, '.claude', 'review-gate.lock')
-const WORKTREES_DIR = path.resolve(REPO_ROOT, '.claude', 'worktrees') + path.sep
-
-/** The checkout holding `filePath`: its worktree under .claude/worktrees/, else the main tree. */
-function checkoutRoot(filePath) {
-  if (!filePath.startsWith(WORKTREES_DIR)) return REPO_ROOT
-  return WORKTREES_DIR + filePath.slice(WORKTREES_DIR.length).split(path.sep)[0]
+let cachedRoot
+/** Lock root, resolved once; null when unresolvable. `REVIEW_GATE_ROOT` points the test suite at a fixture pipeline.json. Resolved: git prints `/` on Windows. */
+function getRoot() {
+  if (cachedRoot !== undefined) return cachedRoot
+  // biome-ignore lint/suspicious/noUndeclaredEnvVars: not a Turborepo task — runs outside turbo.
+  const root = process.env.REVIEW_GATE_ROOT || mainCheckoutRoot()
+  cachedRoot = root ? path.resolve(root) : null
+  return cachedRoot
 }
 
-/** True when pipeline.json gives `subagentType` an arming role. */
-function isArmingRole(subagentType) {
-  const pipeline = JSON.parse(fs.readFileSync(PIPELINE_PATH, 'utf8'))
+/** The lock root, or exit `exitCode` (nothing written) when git cannot resolve it. */
+function requireRoot(consequence, exitCode) {
+  const root = getRoot()
+  if (root) return root
+  fs.writeSync(
+    2,
+    `[review-gate] cannot resolve the lock root (git failed: ${rootFailure}) — ${consequence}\n`,
+  )
+  process.exit(exitCode)
+}
+
+const ARMING_ROLES = new Set(['gate-round', 'conditional'])
+
+/** The checkout holding `filePath`: its worktree under .claude/worktrees/, else the main tree. */
+function checkoutRoot(filePath, root) {
+  const worktrees = path.resolve(root, '.claude', 'worktrees') + path.sep
+  if (!filePath.startsWith(worktrees)) return root
+  return worktrees + filePath.slice(worktrees.length).split(path.sep)[0]
+}
+
+/** True when pipeline.json under `root` gives `subagentType` an arming role. */
+function isArmingRole(subagentType, root) {
+  const pipeline = JSON.parse(fs.readFileSync(path.join(root, '.claude', 'pipeline.json'), 'utf8'))
   return ARMING_ROLES.has(pipeline.agents?.[subagentType]?.role)
 }
 
 /** Apply an accepted Agent dispatch to the lock. */
 function onAgent(subagentType) {
+  const root = requireRoot('lock unchanged', EXIT_UNRESOLVED)
+  const LOCK = path.join(root, '.claude', 'review-gate.lock')
   if (subagentType === 'plan-critic') {
     fs.rmSync(LOCK, { force: true })
     return
   }
-  if (!isArmingRole(subagentType)) return
+  if (!isArmingRole(subagentType, root)) return
   fs.writeFileSync(LOCK, '')
 }
 
@@ -72,8 +104,34 @@ function block(reason) {
   process.exit(2)
 }
 
+/** Git cannot resolve the lock root: exit 0 for a path outside the hook's checkout or lock-exempt, else refuse. The hook's own checkout decides scope only. */
+function scopeWithoutRoot(rawPath) {
+  const hookCheckout = path.join(__dirname, '..', '..')
+  if (typeof rawPath !== 'string' || !rawPath) refuseWithoutRoot()
+  const filePath = path.resolve(rawPath)
+  if (!filePath.startsWith(hookCheckout + path.sep)) process.exit(0)
+  let isExemptWhileLocked
+  try {
+    ;({ isExemptWhileLocked } = require('./review-gate-exempt.js'))
+  } catch {
+    refuseWithoutRoot()
+  }
+  const hookRel = path
+    .relative(checkoutRoot(filePath, hookCheckout), filePath)
+    .split(path.sep)
+    .join('/')
+  if (isExemptWhileLocked(hookRel)) process.exit(0)
+  return refuseWithoutRoot()
+}
+
+function refuseWithoutRoot() {
+  return requireRoot('refusing. Fix git.', EXIT_REFUSED)
+}
+
 /** Edit/Write check for `filePath`. */
 function onEdit(rawPath) {
+  const REPO_ROOT = getRoot() ?? scopeWithoutRoot(rawPath)
+  const LOCK = path.join(REPO_ROOT, '.claude', 'review-gate.lock')
   if (!fs.existsSync(LOCK)) process.exit(0)
 
   if (typeof rawPath !== 'string' || !rawPath) {
@@ -91,7 +149,7 @@ function onEdit(rawPath) {
   const filePath = path.resolve(rawPath)
 
   if (!filePath.startsWith(REPO_ROOT + path.sep)) process.exit(0)
-  const rel = path.relative(checkoutRoot(filePath), filePath).split(path.sep).join('/')
+  const rel = path.relative(checkoutRoot(filePath, REPO_ROOT), filePath).split(path.sep).join('/')
   if (isExemptWhileLocked(rel)) process.exit(0)
 
   block('production edit after a review round.')
