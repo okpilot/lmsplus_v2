@@ -62,7 +62,7 @@
 //   - `expectRed` is compared as an EXACT SET. A mutation that reddens a superset of the named
 //     tests is reported MISMATCH, not CAUGHT — §7 calls a comment naming fewer tests than it
 //     actually breaks "under-specific", and silently passing it would launder that defect;
-//   - an unexpected red prints its TAP diagnostic lines (`also went red:`);
+//   - an unexpected red (`also went red:`) and a red baseline (under its data file's first FAULT) print their TAP diagnostic lines;
 //   - the worktree is built from HEAD by default, so an UNCOMMITTED edit to a target or a suite is
 //     not what gets graded. The run measures the committed tree; that is what a commit message
 //     claims about. `--staged` is the stated exception: it builds the worktree from a commit made
@@ -1250,7 +1250,7 @@ async function gradeOne({ root, data, mut, base, ref }) {
 
 const MAX_DIAG_LINES = 20
 
-/** Diagnostic lines of one unexpected red, indented under its title; capped at MAX_DIAG_LINES. */
+/** Diagnostic lines of one red test, indented under its title; capped at MAX_DIAG_LINES. */
 function diagReportLines(title, diag) {
   const out = [`    ${title}:`]
   for (const l of diag.slice(0, MAX_DIAG_LINES)) out.push(`      ${l}`)
