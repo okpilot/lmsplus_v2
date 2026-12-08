@@ -8,6 +8,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { startStudyQuiz } from './helpers/quiz-session'
 import { resetStudentQuizSessions } from './helpers/quiz-session-id'
+import { subjectTrigger } from './helpers/subject-trigger'
 import { TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json', viewport: { width: 1280, height: 900 } })
@@ -18,7 +19,7 @@ async function clickStartDiscovery(page: Page): Promise<void> {
     'aria-pressed',
     'true',
   )
-  await page.locator('[data-testid="subject-trigger"]').click()
+  await subjectTrigger(page, 'Discovery').click()
   await page.locator('[data-testid="subject-option"]').first().click()
   await page.getByRole('button', { name: 'Start discovery' }).click()
 }

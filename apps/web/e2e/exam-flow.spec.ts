@@ -27,6 +27,7 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { subjectTrigger } from './helpers/subject-trigger'
 
 // Reuse the shared student auth session created by auth.setup.ts
 test.use({ storageState: 'e2e/.auth/user.json' })
@@ -90,9 +91,9 @@ test.describe('practice exam — auto-submit on timer expiry', () => {
     // ── 4. Select Meteorology (MET — 60s timer per seed) ───────────────────
     // ExamConfigForm renders a SubjectSelect with data-testid="subject-trigger"
     // The seed creates MET with code "050" and name "Meteorology".
-    const subjectTrigger = page.locator('[data-testid="subject-trigger"]')
-    await subjectTrigger.waitFor({ state: 'visible', timeout: 5_000 })
-    await subjectTrigger.click()
+    const trigger = subjectTrigger(page, 'Practice Exam')
+    await trigger.waitFor({ state: 'visible', timeout: 5_000 })
+    await trigger.click()
 
     // Click the MET option — match by short code text "050" inside the option
     const metOption = page

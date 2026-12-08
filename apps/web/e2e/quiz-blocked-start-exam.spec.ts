@@ -14,6 +14,7 @@ import {
   SESSION_ID_URL,
   sessionIdFromUrl,
 } from './helpers/quiz-session-id'
+import { subjectTrigger } from './helpers/subject-trigger'
 import { TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json', viewport: { width: 1280, height: 900 } })
@@ -47,7 +48,7 @@ test.describe('Practice Exam start blocked by an open quiz', () => {
     await expect(examMode).toBeEnabled({ timeout: 10_000 })
     await examMode.click()
     await expect(examMode).toHaveAttribute('aria-pressed', 'true')
-    await page.locator('[data-testid="subject-trigger"]').click()
+    await subjectTrigger(page, 'Practice Exam').click()
     await page.locator('[data-testid="subject-option"]').filter({ hasText: '050' }).first().click()
     await page.getByRole('button', { name: 'Start Practice Exam' }).click()
 

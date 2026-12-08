@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { SESSION_ID_URL } from './quiz-session-id'
+import { subjectTrigger } from './subject-trigger'
 import { getAdminClient, TEST_EMAIL } from './supabase'
 
 /** Starts a Study quiz on the first subject: every question, or the `preset` count button. Returns the quiz length. */
@@ -11,7 +12,7 @@ export async function startStudyQuiz(page: Page, preset?: number): Promise<numbe
     'aria-pressed',
     'true',
   )
-  const trigger = page.locator('[data-testid="subject-trigger"]')
+  const trigger = subjectTrigger(page, 'Study')
   await trigger.waitFor({ state: 'visible' })
   await trigger.click()
   await page.locator('[data-testid="subject-option"]').first().click()
