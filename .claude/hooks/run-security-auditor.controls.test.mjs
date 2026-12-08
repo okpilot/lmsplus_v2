@@ -55,8 +55,8 @@ function buildUpstreamRepo(prefix, shimBody, files, textconv = false) {
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
-  const branch = git(['branch', '--show-current']).stdout.trim()
-  git(['push', '-q', '-u', 'origin', branch])
+  git(['branch', '-M', 'master'])
+  git(['push', '-q', '-u', 'origin', 'master'])
   if (textconv) git(['config', 'diff.hide.textconv', 'sh -c true'])
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(repoDir, name)), { recursive: true })
@@ -64,7 +64,7 @@ function buildUpstreamRepo(prefix, shimBody, files, textconv = false) {
   }
   git(['add', '-A'])
   git(['commit', '-qm', 'leak'])
-  const upstreamRef = git(['rev-parse', '--abbrev-ref', '@{upstream}']).stdout.trim()
+  const upstreamRef = 'origin/master'
   return { scratch, shimDir, repoDir, upstreamRef }
 }
 
@@ -298,8 +298,8 @@ function setupLargeTextconvUpstreamShimRepo(shimBody) {
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
-  const branch = git(['branch', '--show-current']).stdout.trim()
-  git(['push', '-q', '-u', 'origin', branch])
+  git(['branch', '-M', 'master'])
+  git(['push', '-q', '-u', 'origin', 'master'])
   // Local textconv driver — never committed (mirrors the attacker's own machine config)
   git(['config', 'diff.hide.textconv', 'sh -c true'])
   // Large file: >3000 lines triggers the hook's large-diff filtered-pathspec branch
@@ -313,7 +313,7 @@ function setupLargeTextconvUpstreamShimRepo(shimBody) {
   )
   git(['add', '-A'])
   git(['commit', '-qm', 'large diff with secret'])
-  const upstreamRef = git(['rev-parse', '--abbrev-ref', '@{upstream}']).stdout.trim()
+  const upstreamRef = 'origin/master'
   return { scratch, shimDir, repoDir, upstreamRef }
 }
 
@@ -331,8 +331,8 @@ function setupLargeExtDiffUpstreamShimRepo(shimBody) {
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
-  const branch = git(['branch', '--show-current']).stdout.trim()
-  git(['push', '-q', '-u', 'origin', branch])
+  git(['branch', '-M', 'master'])
+  git(['push', '-q', '-u', 'origin', 'master'])
   // Large file: >3000 lines triggers the hook's large-diff filtered-pathspec branch
   const bigContent = `${Array.from({ length: 3001 }, (_, i) => `dummy line ${i + 1}`).join('\n')}\n`
   writeFileSync(join(repoDir, 'bigfile.txt'), bigContent)
@@ -344,7 +344,7 @@ function setupLargeExtDiffUpstreamShimRepo(shimBody) {
   )
   git(['add', '-A'])
   git(['commit', '-qm', 'large diff with secret'])
-  const upstreamRef = git(['rev-parse', '--abbrev-ref', '@{upstream}']).stdout.trim()
+  const upstreamRef = 'origin/master'
   return { scratch, shimDir, repoDir, upstreamRef }
 }
 

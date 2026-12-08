@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pre-push hook: runs the security-auditor agent on all changes being pushed.
+# Pre-push hook: runs the security-auditor agent on the WHOLE branch (merge-base with origin/master) of every ref being pushed.
 # BLOCKING — exits non-zero if CRITICAL or HIGH findings are found.
 
 set -euo pipefail
@@ -36,20 +36,63 @@ if [ "${1:-}" = "--parse-verdict" ]; then
 fi
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
-REMOTE_REF=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null) || REMOTE_REF=origin/master
 
-DIFF_RANGE="$REMOTE_REF...HEAD"
-UPSTREAM_RC=0
-DIFF_FULL=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ "$REMOTE_REF"...HEAD 2>/dev/null) || UPSTREAM_RC=$?
+scope_fail() {
+  echo "[security-auditor] $1, so the" >&2
+  echo "  push scope cannot be established. Run 'git fetch origin' (the hook never fetches). BLOCKING." >&2
+  exit 1
+}
 
-if [ "$UPSTREAM_RC" -ne 0 ]; then
-  # `$REMOTE_REF` is unresolvable, or shares no merge base with HEAD.
-  echo "[security-auditor] no diff against '$REMOTE_REF' (exit $UPSTREAM_RC), so the" >&2
-  echo "  push scope cannot be established. Run 'git fetch origin'. BLOCKING." >&2
+if [ -t 0 ]; then
+  echo "[security-auditor] must be run by git pre-push (ref lines on stdin). BLOCKING." >&2
   exit 1
 fi
 
-if [ -z "$DIFF_FULL" ]; then
+PUSH_LINES=$(cat)
+
+if [ -z "${PUSH_LINES//[[:space:]]/}" ]; then
+  echo "[security-auditor] no refs to push. Skipping."
+  exit 0
+fi
+
+git rev-parse --verify -q 'origin/master^{commit}' >/dev/null 2>&1 || scope_fail "'origin/master' does not resolve"
+
+# Each distinct non-delete pushed sha: audit the WHOLE branch (origin/master...sha).
+ZERO_RE='^0+$'
+SHA_RE='^([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$'
+RANGES=()
+RANGE_REFS=()
+SEEN=" "
+ANY_DIFF=0
+DIFF_FULL=""
+while IFS= read -r line; do
+  [ -z "${line//[[:space:]]/}" ] && continue
+  read -r lref lsha rref rsha extra <<<"$line"
+  if [ -z "${rsha:-}" ] || [ -n "${extra:-}" ] || ! [[ "$lsha" =~ $SHA_RE ]] || ! [[ "$rsha" =~ $SHA_RE ]]; then
+    echo "[security-auditor] unparseable pre-push line: '$line'. BLOCKING." >&2
+    exit 1
+  fi
+  [[ "$lsha" =~ $ZERO_RE ]] && continue
+  case "$SEEN" in *" $lsha "*) continue ;; esac
+  SEEN="$SEEN$lsha "
+  RANGE="origin/master...$lsha"
+  REF_RC=0
+  REF_DIFF=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ "$RANGE" 2>/dev/null) || REF_RC=$?
+  [ "$REF_RC" -ne 0 ] && scope_fail "no diff for '$RANGE' (exit $REF_RC)"
+  [ -n "$REF_DIFF" ] && ANY_DIFF=1
+  RANGES+=("$RANGE")
+  RANGE_REFS+=("$lref")
+  DIFF_FULL+="# ref $lref $lsha
+$REF_DIFF
+"
+done <<<"$PUSH_LINES"
+
+if [ "${#RANGES[@]}" -eq 0 ]; then
+  echo "[security-auditor] deletion only, nothing to audit. Skipping."
+  exit 0
+fi
+
+if [ "$ANY_DIFF" -eq 0 ]; then
   echo "[security-auditor] No diff to audit. Skipping."
   exit 0
 fi
@@ -62,16 +105,25 @@ echo "[security-auditor] Auditing changes before push ($DIFF_LINES lines)..."
 # For large diffs, filter to security-sensitive files only
 if [ "$DIFF_LINES" -gt "$MAX_DIFF_LINES" ]; then
   echo "[security-auditor] Diff too large ($DIFF_LINES lines). Filtering to security-sensitive files..."
-  FILTER_RC=0
-  DIFF=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ "$DIFF_RANGE" -- \
-    '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**' \
-    '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts' \
-    '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*' \
-    '**/*.sql' '**/fsrs.*' '**/.env*' 2>/dev/null) || FILTER_RC=$?
-  if [ "$FILTER_RC" -ne 0 ]; then
-    echo "[security-auditor] filtering '$DIFF_RANGE' to security-sensitive files failed (exit $FILTER_RC) — BLOCKING." >&2
-    exit 1
-  fi
+  DIFF=""
+  for i in "${!RANGES[@]}"; do
+    r="${RANGES[$i]}"
+    FILTER_RC=0
+    PART=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ "$r" -- \
+      '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**' \
+      '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts' \
+      '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*' \
+      '**/*.sql' '**/fsrs.*' '**/.env*' 2>/dev/null) || FILTER_RC=$?
+    if [ "$FILTER_RC" -ne 0 ]; then
+      echo "[security-auditor] filtering '$r' to security-sensitive files failed (exit $FILTER_RC) — BLOCKING." >&2
+      exit 1
+    fi
+    if [ -n "$PART" ]; then
+      DIFF+="# ref ${RANGE_REFS[$i]} $r
+$PART
+"
+    fi
+  done
 
   # If filtered diff is still too large, truncate
   FILTERED_LINES=$(printf '%s' "$DIFF" | wc -l)
@@ -87,14 +139,22 @@ if [ "$DIFF_LINES" -gt "$MAX_DIFF_LINES" ]; then
 
   if [ -z "$DIFF" ]; then
     echo "[security-auditor] No security-sensitive files changed. Running stat-only audit..."
-    STAT_RC=0
-    DIFF=$(git diff --no-textconv --no-ext-diff --no-color "$DIFF_RANGE" --stat 2>/dev/null) || STAT_RC=$?
-    if [ "$STAT_RC" -ne 0 ]; then
-      echo "[security-auditor] stat of '$DIFF_RANGE' failed (exit $STAT_RC) — BLOCKING." >&2
-      exit 1
-    fi
+    for i in "${!RANGES[@]}"; do
+      r="${RANGES[$i]}"
+      STAT_RC=0
+      PART=$(git diff --no-textconv --no-ext-diff --no-color "$r" --stat 2>/dev/null) || STAT_RC=$?
+      if [ "$STAT_RC" -ne 0 ]; then
+        echo "[security-auditor] stat of '$r' failed (exit $STAT_RC) — BLOCKING." >&2
+        exit 1
+      fi
+      if [ -n "$PART" ]; then
+        DIFF+="# ref ${RANGE_REFS[$i]} $r
+$PART
+"
+      fi
+    done
     if [ -z "$DIFF" ]; then
-      echo "[security-auditor] '$DIFF_RANGE' filtered to no security-sensitive file and its stat is" >&2
+      echo "[security-auditor] ${RANGES[*]} filtered to no security-sensitive file and its stat is" >&2
       echo "  empty, so there is nothing to audit for a diff of $DIFF_LINES lines. BLOCKING." >&2
       exit 1
     fi

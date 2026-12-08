@@ -61,8 +61,8 @@ function setupLargeUpstreamShimRepo(shimBody, sensitive) {
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
-  const branch = git(['branch', '--show-current']).stdout.trim()
-  git(['push', '-q', '-u', 'origin', branch])
+  git(['branch', '-M', 'master'])
+  git(['push', '-q', '-u', 'origin', 'master'])
   writeFileSync(join(repoDir, 'bigfile.txt'), BIG_CONTENT)
   if (sensitive) {
     mkdirSync(join(repoDir, 'supabase/migrations'), { recursive: true })
@@ -70,7 +70,7 @@ function setupLargeUpstreamShimRepo(shimBody, sensitive) {
   }
   git(['add', '-A'])
   git(['commit', '-qm', 'large diff'])
-  const upstreamRef = git(['rev-parse', '--abbrev-ref', '@{upstream}']).stdout.trim()
+  const upstreamRef = 'origin/master'
   return { scratch, shimDir, repoDir, upstreamRef }
 }
 

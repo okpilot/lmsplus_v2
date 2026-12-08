@@ -72,13 +72,13 @@ function setupUpstreamColorShimRepo(shimBody) {
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
-  const branch = git(['branch', '--show-current']).stdout.trim()
-  git(['push', '-q', '-u', 'origin', branch])
+  git(['branch', '-M', 'master'])
+  git(['push', '-q', '-u', 'origin', 'master'])
   git(['config', 'color.ui', 'always'])
   writeFileSync(join(repoDir, 'file.txt'), SECRET_COMMITTED_CONTENT)
   git(['add', '-A'])
   git(['commit', '-qm', 'leak'])
-  const upstreamRef = git(['rev-parse', '--abbrev-ref', '@{upstream}']).stdout.trim()
+  const upstreamRef = 'origin/master'
   return { scratch, shimDir, repoDir, upstreamRef }
 }
 
@@ -96,13 +96,13 @@ function setupUpstreamNoprefixShimRepo(shimBody) {
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
-  const branch = git(['branch', '--show-current']).stdout.trim()
-  git(['push', '-q', '-u', 'origin', branch])
+  git(['branch', '-M', 'master'])
+  git(['push', '-q', '-u', 'origin', 'master'])
   git(['config', 'diff.noprefix', 'true'])
   writeFileSync(join(repoDir, '.env'), 'SECRET=1\n')
   git(['add', '-A'])
   git(['commit', '-qm', 'env'])
-  const upstreamRef = git(['rev-parse', '--abbrev-ref', '@{upstream}']).stdout.trim()
+  const upstreamRef = 'origin/master'
   return { scratch, shimDir, repoDir, upstreamRef }
 }
 
