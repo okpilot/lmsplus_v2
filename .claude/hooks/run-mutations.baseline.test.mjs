@@ -152,3 +152,16 @@ test('a baseline run with no TAP plan names the baseline target', () => {
   assert.equal(r.status, 2, `stdout:\n${r.stdout}\nstderr:\n${r.stderr}`)
   assert.match(`${r.stdout}${r.stderr}`, /baseline for target\.mjs/)
 })
+
+// MUTATION: drop the diagnostic lines from the baseline-red FAULT message in baselineFor.
+// GROUP: baseline-diag-dropped
+test('a red baseline FAULT prints the diagnostic of the red test', () => {
+  const dir = buildRepo({
+    suiteSource: `${head}test('always red', () => assert.fail('baseline-cause-marker'))\n${readsTarget}`,
+    mutations: [mut('breaks-target', ['always red', 'reads target'])],
+  })
+  const r = run('harness, red baseline diagnostic', dir)
+  assert.equal(r.status, 2, `stdout:\n${r.stdout}\nstderr:\n${r.stderr}`)
+  assert.match(`${r.stdout}${r.stderr}`, /baseline red: always red/)
+  assert.match(`${r.stdout}${r.stderr}`, /baseline-cause-marker/)
+})

@@ -62,7 +62,7 @@
 //   - `expectRed` is compared as an EXACT SET. A mutation that reddens a superset of the named
 //     tests is reported MISMATCH, not CAUGHT — §7 calls a comment naming fewer tests than it
 //     actually breaks "under-specific", and silently passing it would launder that defect;
-//   - an unexpected red prints its TAP diagnostic lines (`also went red:`), so a flake names its cause;
+//   - an unexpected red prints its TAP diagnostic lines (`also went red:`);
 //   - the worktree is built from HEAD by default, so an UNCOMMITTED edit to a target or a suite is
 //     not what gets graded. The run measures the committed tree; that is what a commit message
 //     claims about. `--staged` is the stated exception: it builds the worktree from a commit made
@@ -120,7 +120,7 @@ export function parseTap(text) {
     const indent = line.length - line.trimStart().length
     const body = line.trimStart()
     if (diagIndent !== null) {
-      if (body === '...') diagIndent = null
+      if (body === '...' && indent === diagIndent) diagIndent = null
       else addDiagLine(points, line.slice(diagIndent))
       continue
     }
@@ -168,6 +168,7 @@ export function parseTap(text) {
 /** Append one YAML line to the latest point's `diag`; timing and location lines are noise. */
 function addDiagLine(points, text) {
   if (/^(duration_ms|location):/.test(text)) return
+  text = text.replace(/\S*?\/run-mutations-(?:baseline-)?[A-Za-z0-9]{6}/g, '<scratch>')
   points[points.length - 1].diag.push(text)
 }
 
@@ -175,9 +176,9 @@ function addDiagLine(points, text) {
 function collectDiag(points, failed) {
   const byName = new Map()
   points.forEach((p, i) => {
-    if (p.ok || !failed.includes(p.name) || isAggregate(points, i)) return
+    if (p.ok || p.directive || !failed.includes(p.name) || isAggregate(points, i)) return
     const prev = byName.get(p.name)
-    byName.set(p.name, prev ? [...prev, '--', ...p.diag] : [...p.diag])
+    byName.set(p.name, prev?.length ? [...prev, '--', ...p.diag] : [...p.diag])
   })
   return byName
 }
@@ -1067,14 +1068,19 @@ function baselineFor(data, { root, base, ref }) {
           const r = await runSuiteIn(wt, data)
           assertSpawnUsable(`baseline for ${data.target}`, r, SUITE_TIMEOUT_MS)
           let failed
+          let diagByName
           try {
-            ;({ failed } = parseTap(r.stdout ?? ''))
+            ;({ failed, diagByName } = parseTap(r.stdout ?? ''))
           } catch (err) {
             throw new Error(
               `baseline for ${data.target}: ${err.message}\n${(r.stderr || '').trim()}`,
             )
           }
-          if (failed.length) throw new Error(`baseline red: ${[...new Set(failed)].join(', ')}`)
+          if (failed.length) {
+            const names = [...new Set(failed)]
+            const diag = names.flatMap((n) => diagReportLines(n, diagByName.get(n) ?? []))
+            throw new Error([`baseline red: ${names.join(', ')}`, ...diag].join('\n'))
+          }
         } finally {
           cleanupWorktree(root, wt)
         }

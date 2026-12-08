@@ -119,3 +119,81 @@ test('the MISMATCH report truncates a diagnostic at 20 lines with a (N more line
   assert.equal(out.lines.includes('      line20: v'), false)
   assert.ok(out.lines.includes('      … (5 more lines)'))
 })
+
+// GROUP: diag-end-any-indent, diag-capture-dropped
+test('parseTap ends a diagnostic block only at the `...` of the block indent, not at a deeper one', () => {
+  const tap = parseTap(
+    [
+      'TAP version 13',
+      'not ok 1 - real',
+      '  ---',
+      '  duration_ms: 0.5',
+      '  error: |-',
+      '    first',
+      '      ...',
+      '    not ok 9 - phantom',
+      '    expected: 1',
+      '  ...',
+      '1..1',
+    ].join('\n'),
+  )
+  assert.deepEqual(tap.failed, ['real'])
+  assert.deepEqual(tap.diagByName.get('real'), [
+    'error: |-',
+    '  first',
+    '    ...',
+    '  not ok 9 - phantom',
+    '  expected: 1',
+  ])
+})
+
+// GROUP: scrub-dropped, diag-capture-dropped
+test('parseTap replaces the mutation and baseline scratch-root paths in a diagnostic with <scratch>', () => {
+  const diagOf = (path) =>
+    parseTap(
+      [
+        'TAP version 13',
+        'not ok 1 - real',
+        ...block('', [`error: 'cannot open ${path}/target.mjs in ${path}'`]),
+        '1..1',
+      ].join('\n'),
+    ).diagByName.get('real')
+  const a = diagOf('/tmp/run-mutations-aB3xYz')
+  const b = diagOf('/tmp/run-mutations-Qw9LmN')
+  assert.deepEqual(a, b)
+  assert.deepEqual(a, ["error: 'cannot open <scratch>/target.mjs in <scratch>'"])
+  const c = diagOf('/media/sasha/T7/tmp/run-mutations-baseline-k2J8pQ')
+  const d = diagOf('/var/folders/x/run-mutations-baseline-Zz00aa')
+  assert.deepEqual(c, d)
+  assert.deepEqual(c, ["error: 'cannot open <scratch>/target.mjs in <scratch>'"])
+})
+
+// GROUP: diag-capture-dropped
+test('parseTap leaves a TODO point out of the diagnostics of a same-named real failure', () => {
+  const tap = parseTap(
+    [
+      'TAP version 13',
+      'not ok 1 - same name # TODO later',
+      ...block('', ["error: 'expected failure'"]),
+      'not ok 2 - same name',
+      ...block('', ["error: 'real failure'"]),
+      '1..2',
+    ].join('\n'),
+  )
+  assert.deepEqual(tap.failed, ['same name'])
+  assert.deepEqual(tap.diagByName.get('same name'), ["error: 'real failure'"])
+})
+
+// GROUP: diag-capture-dropped
+test('parseTap adds no -- separator after a duplicate-named block that carries no diagnostic', () => {
+  const tap = parseTap(
+    [
+      'TAP version 13',
+      'not ok 1 - same name',
+      'not ok 2 - same name',
+      ...block('', ["error: 'second'"]),
+      '1..2',
+    ].join('\n'),
+  )
+  assert.deepEqual(tap.diagByName.get('same name'), ["error: 'second'"])
+})
