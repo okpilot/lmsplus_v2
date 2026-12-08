@@ -20,10 +20,13 @@
 //                                                               scoped to data files that touch
 //                                                               what is staged (plain run only)
 //         [--jobs N]                                            run up to N mutations concurrently
-//                                                               (default 1). Output, exit code and
-//                                                               `onResult` order are IDENTICAL for
-//                                                               any N — see `runPool`. Not valid
-//                                                               with `--list`/`--coverage`.
+//                                                               (default 1). Report lines, exit code
+//                                                               and `onResult` order are the same for
+//                                                               any N, given the same per-mutation
+//                                                               verdicts (diagnostic text a suite
+//                                                               prints may differ run to run) — see
+//                                                               `runPool`. Not valid with
+//                                                               `--list`/`--coverage`.
 //         [--scratch <dir>]                                     where worktrees are made
 //
 // `--staged` exists because a pre-commit gate built on the plain run grades the last COMMIT: a

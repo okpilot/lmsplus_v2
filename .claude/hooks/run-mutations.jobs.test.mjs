@@ -314,6 +314,7 @@ function buildJobsE2eRepo() {
   return dir
 }
 
+// The fixture grades only CAUGHT mutations, so no suite diagnostic text reaches stdout.
 test('grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code', () => {
   const dir = buildJobsE2eRepo()
   const run1 = runNode('harness --jobs 1', [HARNESS, '--guard', 'jobs-e2e', '--jobs', '1'], {
