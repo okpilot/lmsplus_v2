@@ -40,25 +40,41 @@
         "exits 1 when the diff stat fails",
         "exits 1 and names the filter when filtering a large diff to security-sensitive files fails",
         "exits 1 when a large diff has no security-sensitive file and its stat is empty",
-        "exits 1 naming `timeout` when no timeout binary is on PATH"
+        "exits 1 naming `timeout` when no timeout binary is on PATH",
+        "exits 1 when the auditor blocks a pushed branch that is not HEAD",
+        "exits 1 without calling the auditor on an unparseable stdin line (3 fields)",
+        "exits 1 without calling the auditor on an unparseable stdin line (non-hex sha)",
+        "exits 1 without calling the auditor on an unparseable stdin line (5 fields)",
+        "exits 1 without calling the auditor on an unparseable stdin line (a lone token)",
+        "exits 1 with \"push scope\" when git diff fails",
+        "exits 1 with \"push scope\" when the pushed ref shares no merge base with origin/master",
+        "exits 1 with \"push scope\" when origin/master is absent",
+        "exits 1 with \"push scope\" when the pushed sha is not a commit",
+        "exits 1 without calling the auditor when one stdin line among good ones is unparseable"
       ],
-      "note": "Shadows the `exit` builtin with a function that always exits 0 — every blocking exit in the script, whichever of the four routes reaches it (the terminal BLOCKED exit, fail_closed_no_llm_output, and the two fallback-scan branches), is defeated at once. Chosen over patching only the terminal exit because the guard has multiple independent fail-closed exits (Decision 79) and this is the one mutation that represents 'the guard never blocks', matching what code-reviewer's controls.test.mjs requires every CONTROL: red test in a suite to link to under a single `<base>-always-passes` id. Shadowing `exit` neutralises every blocking exit, so it reddens EVERY test asserting a non-zero status — including all five diff-fail blocking tests."
+      "note": "Shadows the `exit` builtin with a function that always exits 0 — every blocking exit in the script, whichever of the four routes reaches it (the terminal BLOCKED exit, fail_closed_no_llm_output, and the two fallback-scan branches), is defeated at once. Chosen over patching only the terminal exit because the guard has multiple independent fail-closed exits (Decision 79) and this is the one mutation that represents 'the guard never blocks', matching what code-reviewer's controls.test.mjs requires every CONTROL: red test in a suite to link to under a single `<base>-always-passes` id. Shadowing `exit` neutralises every blocking exit, so it reddens EVERY test asserting a non-zero status — including every diff-fail and refs-suite blocking test."
     },
     {
       "id": "run-security-auditor-always-blocks",
       "find": "  echo \"[security-auditor] Push approved.\"\n  exit 0\n",
       "replace": "  echo \"[security-auditor] Push approved.\"\n  exit 1\n",
       "expectRed": [
-        "approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer",
         "approves the push when the security audit returns a clean APPROVED verdict",
         "LLM receives the secret from the filtered diff under a textconv driver (large diff path)",
         "LLM receives the secret from the filtered diff under GIT_EXTERNAL_DIFF (large diff path)",
-        "audits the commits against origin/master when the configured upstream ref is gone",
+        "approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer",
         "LLM receives no ANSI escapes from the filtered diff under color.ui=always (large diff path)",
         "LLM receives a b/-prefixed diff under diff.noprefix=true (large diff path)",
-        "LLM receives no ANSI escapes from the --stat summary under color.ui=always (stat path)"
+        "LLM receives no ANSI escapes from the --stat summary under color.ui=always (stat path)",
+        "audits the pushed branch even when HEAD is a different, clean branch",
+        "audits the commits of an earlier push when the second push line names the first as remote sha",
+        "audits only the non-delete ref of a mixed delete and update push",
+        "audits both shas of a two-ref push under their own headers",
+        "audits a sha pushed under two refs once",
+        "a real git push through lefthook audits the pushed branch, not HEAD",
+        "a real no-op push and branch-deletion push through lefthook exit 0 without an audit"
       ],
-      "note": "Forces the full-script approve branch to exit 1 instead of 0 — a clean APPROVED verdict still prints 'Push approved' but the hook blocks the push anyway. Also reddens the remote-ref test, which requires exit 0 on an approving shim."
+      "note": "Forces the full-script approve branch to exit 1 instead of 0 — a clean APPROVED verdict still prints 'Push approved' but the hook blocks the push anyway. Also reddens every refs-suite test that requires exit 0 on an approving shim."
     },
     {
       "id": "run-security-auditor-fail-closed-no-llm-output",
@@ -217,7 +233,11 @@
       "replace": "  exit 0\n",
       "expectRed": [
         "exits 1 when the upstream ref and origin/master are both unresolvable",
-        "exits 1 when git diff against the remote ref fails (no merge base)"
+        "exits 1 when git diff against the remote ref fails (no merge base)",
+        "exits 1 with \"push scope\" when git diff fails",
+        "exits 1 with \"push scope\" when the pushed ref shares no merge base with origin/master",
+        "exits 1 with \"push scope\" when origin/master is absent",
+        "exits 1 with \"push scope\" when the pushed sha is not a commit"
       ],
       "note": "A scope failure (origin/master unresolvable, no merge base, non-commit sha, failed diff) no longer blocks, so the push scope is never established and the push proceeds."
     },
@@ -348,56 +368,173 @@
       "id": "run-security-auditor-ref-lines-ignored",
       "find": "  RANGE=\"origin/master...$lsha\"\n",
       "replace": "  RANGE=\"origin/master...HEAD\"\n",
-      "expectRed": ["placeholder"],
+      "expectRed": [
+        "audits the pushed branch even when HEAD is a different, clean branch",
+        "exits 1 when the auditor blocks a pushed branch that is not HEAD",
+        "audits only the non-delete ref of a mixed delete and update push",
+        "exits 1 with \"push scope\" when git diff fails",
+        "exits 1 with \"push scope\" when the pushed ref shares no merge base with origin/master",
+        "exits 1 with \"push scope\" when the pushed sha is not a commit",
+        "audits both shas of a two-ref push under their own headers",
+        "audits a sha pushed under two refs once",
+        "a real git push through lefthook audits the pushed branch, not HEAD"
+      ],
       "note": "The pushed shas on stdin are ignored: every ref is audited as HEAD, so a pushed branch that is not checked out is never audited."
     },
     {
       "id": "run-security-auditor-base-is-remote-sha",
       "find": "  RANGE=\"origin/master...$lsha\"\n",
       "replace": "  RANGE=\"$rsha...$lsha\"\n",
-      "expectRed": ["placeholder"],
+      "expectRed": [
+        "fallback scan still finds a secret color.ui=always hides on the upstream diff",
+        "fallback scan still finds a .env file diff.noprefix=true hides on the upstream diff",
+        "blocks the push when the security audit returns a BLOCKED verdict",
+        "approves the push when the security audit returns a clean APPROVED verdict",
+        "fails closed when the CLI fails and the diagnostic scan finds nothing",
+        "blocks the push via the fallback scan when the CLI times out and a secret is in the diff",
+        "reports a timeout when the CLI is killed after the grace period",
+        "passes a kill-after grace period to timeout",
+        "blocks the push via the fallback scan when the CLI fails and a secret is in the diff",
+        "fallback scan still finds a secret a textconv driver hides on the upstream diff",
+        "fallback scan still finds a secret GIT_EXTERNAL_DIFF hides on the upstream diff",
+        "LLM receives the secret from the filtered diff under a textconv driver (large diff path)",
+        "LLM receives the secret from the filtered diff under GIT_EXTERNAL_DIFF (large diff path)",
+        "blocks on a BLOCKED verdict from a CLI that never reads a prompt larger than the pipe buffer",
+        "approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer",
+        "names the secret in the agent-failed branch when the diff is larger than the pipe buffer",
+        "names the secret in the timeout branch when the diff is larger than the pipe buffer",
+        "names the .env finding in the timeout branch when the diff is larger than the pipe buffer",
+        "names the SELECT * finding in the timeout branch when the diff is larger than the pipe buffer",
+        "names the adminClient finding in the timeout branch when the diff is larger than the pipe buffer",
+        "names the .env finding in the agent-failed branch when the diff is larger than the pipe buffer",
+        "names the SELECT * finding in the agent-failed branch when the diff is larger than the pipe buffer",
+        "names the adminClient finding in the agent-failed branch when the diff is larger than the pipe buffer",
+        "exits 0 when the diff succeeds and is empty",
+        "exits 1 and names the filter when filtering a large diff to security-sensitive files fails",
+        "exits 1 when a large diff has no security-sensitive file and its stat is empty",
+        "exits 1 naming `timeout` when no timeout binary is on PATH",
+        "LLM receives no ANSI escapes from the filtered diff under color.ui=always (large diff path)",
+        "LLM receives a b/-prefixed diff under diff.noprefix=true (large diff path)",
+        "LLM receives no ANSI escapes from the --stat summary under color.ui=always (stat path)",
+        "audits the pushed branch even when HEAD is a different, clean branch",
+        "audits the commits of an earlier push when the second push line names the first as remote sha",
+        "audits only the non-delete ref of a mixed delete and update push",
+        "audits both shas of a two-ref push under their own headers",
+        "audits a sha pushed under two refs once",
+        "a real git push through lefthook audits the pushed branch, not HEAD",
+        "a real no-op push and branch-deletion push through lefthook exit 0 without an audit"
+      ],
       "note": "The diff base is the remote sha git reports instead of the merge base with origin/master, so only the newest commits of a repeat push are audited (and a new branch, whose remote sha is all zeros, has no base)."
     },
     {
       "id": "run-security-auditor-delete-audited",
       "find": "  [[ \"$lsha\" =~ $ZERO_RE ]] && continue\n",
       "replace": "",
-      "expectRed": ["placeholder"],
+      "expectRed": [
+        "exits 0 without calling the auditor for a deletion-only push",
+        "audits only the non-delete ref of a mixed delete and update push",
+        "a real no-op push and branch-deletion push through lefthook exit 0 without an audit"
+      ],
       "note": "A deletion (all-zero local sha) is diffed like a real ref: the diff fails and the push blocks, or a delete-only push is never recognised."
     },
     {
       "id": "run-security-auditor-empty-stdin-blocks",
       "find": "  echo \"[security-auditor] no refs to push. Skipping.\"\n  exit 0\n",
       "replace": "  echo \"[security-auditor] no refs to push. Skipping.\"\n  exit 1\n",
-      "expectRed": ["placeholder"],
+      "expectRed": [
+        "exits 0 with \"no refs\" and never calls the auditor on empty stdin",
+        "a real no-op push and branch-deletion push through lefthook exit 0 without an audit"
+      ],
       "note": "A no-op push (git runs pre-push with no ref lines) blocks instead of skipping."
     },
     {
       "id": "run-security-auditor-unparseable-passes",
       "find": "    echo \"[security-auditor] unparseable pre-push line: '$line'. BLOCKING.\" >&2\n    exit 1\n",
       "replace": "    continue\n",
-      "expectRed": ["placeholder"],
+      "expectRed": [
+        "exits 1 without calling the auditor on an unparseable stdin line (3 fields)",
+        "exits 1 without calling the auditor on an unparseable stdin line (non-hex sha)",
+        "exits 1 without calling the auditor on an unparseable stdin line (5 fields)",
+        "exits 1 without calling the auditor on an unparseable stdin line (a lone token)",
+        "exits 1 without calling the auditor when one stdin line among good ones is unparseable"
+      ],
       "note": "A stdin line that is not `<ref> <sha> <ref> <sha>` is skipped instead of blocking, so malformed stdin audits nothing and approves."
     },
     {
       "id": "run-security-auditor-mergebase-fail-passes",
       "find": "  [ \"$REF_RC\" -ne 0 ] && scope_fail \"no diff for '$RANGE' (exit $REF_RC)\"\n",
       "replace": "",
-      "expectRed": ["placeholder"],
+      "expectRed": [
+        "exits 1 when git diff against the remote ref fails (no merge base)",
+        "exits 1 with \"push scope\" when git diff fails",
+        "exits 1 with \"push scope\" when the pushed ref shares no merge base with origin/master",
+        "exits 1 with \"push scope\" when the pushed sha is not a commit"
+      ],
       "note": "A failed per-ref diff (no merge base, sha not a commit) is not checked: the ref contributes an empty diff and the push is approved having audited nothing."
     },
     {
       "id": "run-security-auditor-dedupe-dropped",
       "find": "  case \"$SEEN\" in *\" $lsha \"*) continue ;; esac\n",
       "replace": "",
-      "expectRed": ["placeholder"],
+      "expectRed": ["audits a sha pushed under two refs once"],
       "note": "The same sha pushed under two refs is diffed and sent to the LLM twice."
     },
     {
       "id": "run-security-auditor-use-stdin-dropped",
       "find": "PUSH_LINES=$(cat)\n",
       "replace": "PUSH_LINES=$(cat >/dev/null)\n",
-      "expectRed": ["placeholder"],
+      "expectRed": [
+        "fallback scan still finds a secret color.ui=always hides on the upstream diff",
+        "fallback scan still finds a .env file diff.noprefix=true hides on the upstream diff",
+        "blocks the push when the security audit returns a BLOCKED verdict",
+        "approves the push when the security audit returns a clean APPROVED verdict",
+        "fails closed when the CLI fails and the diagnostic scan finds nothing",
+        "blocks the push via the fallback scan when the CLI times out and a secret is in the diff",
+        "reports a timeout when the CLI is killed after the grace period",
+        "passes a kill-after grace period to timeout",
+        "blocks the push via the fallback scan when the CLI fails and a secret is in the diff",
+        "fallback scan still finds a secret a textconv driver hides on the upstream diff",
+        "fallback scan still finds a secret GIT_EXTERNAL_DIFF hides on the upstream diff",
+        "LLM receives the secret from the filtered diff under a textconv driver (large diff path)",
+        "LLM receives the secret from the filtered diff under GIT_EXTERNAL_DIFF (large diff path)",
+        "blocks on a BLOCKED verdict from a CLI that never reads a prompt larger than the pipe buffer",
+        "approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer",
+        "names the secret in the agent-failed branch when the diff is larger than the pipe buffer",
+        "names the secret in the timeout branch when the diff is larger than the pipe buffer",
+        "names the .env finding in the timeout branch when the diff is larger than the pipe buffer",
+        "names the SELECT * finding in the timeout branch when the diff is larger than the pipe buffer",
+        "names the adminClient finding in the timeout branch when the diff is larger than the pipe buffer",
+        "names the .env finding in the agent-failed branch when the diff is larger than the pipe buffer",
+        "names the SELECT * finding in the agent-failed branch when the diff is larger than the pipe buffer",
+        "names the adminClient finding in the agent-failed branch when the diff is larger than the pipe buffer",
+        "exits 1 when the upstream ref and origin/master are both unresolvable",
+        "exits 1 when git diff against the remote ref fails (no merge base)",
+        "exits 0 when the diff succeeds and is empty",
+        "exits 1 when the diff stat fails",
+        "exits 1 and names the filter when filtering a large diff to security-sensitive files fails",
+        "exits 1 when a large diff has no security-sensitive file and its stat is empty",
+        "exits 1 naming `timeout` when no timeout binary is on PATH",
+        "LLM receives no ANSI escapes from the filtered diff under color.ui=always (large diff path)",
+        "LLM receives a b/-prefixed diff under diff.noprefix=true (large diff path)",
+        "LLM receives no ANSI escapes from the --stat summary under color.ui=always (stat path)",
+        "audits the pushed branch even when HEAD is a different, clean branch",
+        "exits 1 when the auditor blocks a pushed branch that is not HEAD",
+        "audits the commits of an earlier push when the second push line names the first as remote sha",
+        "exits 0 without calling the auditor for a deletion-only push",
+        "audits only the non-delete ref of a mixed delete and update push",
+        "exits 1 without calling the auditor on an unparseable stdin line (3 fields)",
+        "exits 1 without calling the auditor on an unparseable stdin line (non-hex sha)",
+        "exits 1 without calling the auditor on an unparseable stdin line (5 fields)",
+        "exits 1 without calling the auditor on an unparseable stdin line (a lone token)",
+        "exits 1 with \"push scope\" when git diff fails",
+        "exits 1 with \"push scope\" when the pushed ref shares no merge base with origin/master",
+        "exits 1 with \"push scope\" when origin/master is absent",
+        "exits 1 with \"push scope\" when the pushed sha is not a commit",
+        "audits both shas of a two-ref push under their own headers",
+        "audits a sha pushed under two refs once",
+        "exits 1 without calling the auditor when one stdin line among good ones is unparseable",
+        "a real git push through lefthook audits the pushed branch, not HEAD"
+      ],
       "note": "Models lefthook delivering no stdin (`use_stdin: true` removed): the hook reads no ref lines, treats the push as a no-op and approves it. lefthook.yml itself is graded by the static AC8 test and the real-lefthook AC9 tests."
     }
   ]
