@@ -199,3 +199,27 @@ test('keeps the lock on a detached HEAD', () => {
   assert.equal(r.status, 1)
   assert.equal(existsSync(lock(repo)), true)
 })
+
+// ---- #1901 fixup 2 ----
+// GROUP: clear-review-gate-lock-always-passes, clear-review-gate-lock-push-subject-ignored
+test('keeps the lock when origin/<branch> reached HEAD by a fetch, not a push', () => {
+  const repo = makeBranchRepo()
+  git(repo, 'checkout', '-q', '-b', 'work')
+  const past = new Date(Date.now() - 3_600_000).toISOString()
+  execFileSync(
+    'git',
+    ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'push', '-q', '-u', 'origin', 'work'],
+    { stdio: 'pipe', env: { ...process.env, GIT_COMMITTER_DATE: past } },
+  )
+  const other = path.join(path.dirname(repo), 'other')
+  execFileSync('git', ['clone', '-q', '-b', 'work', SCRATCH_REMOTE(repo), other])
+  git(other, 'commit', '-q', '--allow-empty', '-m', 'remote advance')
+  git(other, 'push', '-q', 'origin', 'work')
+  setLock(repo, -10)
+  git(repo, 'fetch', '-q', 'origin')
+  git(repo, 'merge', '-q', '--ff-only', 'origin/work')
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /not a push/)
+  assert.equal(existsSync(lock(repo)), true)
+})

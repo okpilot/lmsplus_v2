@@ -301,3 +301,45 @@ test('allows LEFTHOOK_VERBOSE assignment', () =>
   expectAllowed('LEFTHOOK_VERBOSE=1 git commit -m x'))
 // GROUP: guard-bash-lefthook-verbose-refused
 test('allows LEFTHOOK_QUIET assignment', () => expectAllowed('LEFTHOOK_QUIET=1 git commit -m x'))
+
+// ---- #1901 fixup 2 ----
+const failsClosed = (command) => {
+  const r = runHook(payload(command))
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /unparseable command/)
+}
+
+// GROUP: guard-bash-heredoc-terminator-required
+test('fails closed on a top-level heredoc without a terminator', () =>
+  failsClosed('cat <<EOF\nfoo'))
+// GROUP: guard-bash-heredoc-body-required
+test('fails closed on a top-level heredoc without a body', () => failsClosed('cat <<EOF'))
+test('allows a terminated top-level heredoc', () => expectAllowed('cat <<EOF\nfoo\nEOF'))
+test('blocks git commit -n after a (( )) left shift', () =>
+  expectBlocked('(( x = 1 << 2 ))\ngit commit -n -m x'))
+test('blocks git commit -n after a let left shift', () =>
+  expectBlocked('let x=1<<2\ngit commit -n -m x'))
+// GROUP: guard-bash-heredoc-digit-shift
+test('allows a command after a (( )) left shift', () => expectAllowed('(( x = 1 << 2 ))\necho ok'))
+// GROUP: guard-bash-heredoc-digit-shift
+test('allows a command after a let left shift', () => expectAllowed('let x=1<<2\necho ok'))
+
+test('allows git config core.hooksPath (key only)', () =>
+  expectAllowed('git config core.hooksPath'))
+test('allows git config --get core.hooksPath', () =>
+  expectAllowed('git config --get core.hooksPath'))
+test('allows git config --global --get core.hooksPath', () =>
+  expectAllowed('git config --global --get core.hooksPath'))
+// GROUP: guard-bash-hookspath-write-refused
+test('blocks git config --unset core.hooksPath', () =>
+  expectBlocked('git config --unset core.hooksPath'))
+// GROUP: guard-bash-hookspath-read-widened
+test('blocks git config unset core.hooksPath', () =>
+  expectBlocked('git config unset core.hooksPath'))
+// GROUP: guard-bash-hookspath-read-widened
+test('blocks git config set core.hooksPath x', () =>
+  expectBlocked('git config set core.hooksPath x'))
+test('blocks git config --add core.hooksPath x', () =>
+  expectBlocked('git config --add core.hooksPath x'))
+test('blocks git config --replace-all core.hooksPath x', () =>
+  expectBlocked('git config --replace-all core.hooksPath x'))

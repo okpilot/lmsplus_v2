@@ -14,7 +14,8 @@
         "keeps the lock and exits 1 when git fails",
         "keeps the lock for a branch tracking origin/master that was never pushed",
         "keeps the lock when origin/<branch> equals HEAD but was updated before the lock",
-        "keeps the lock on a detached HEAD"
+        "keeps the lock on a detached HEAD",
+        "keeps the lock when origin/<branch> reached HEAD by a fetch, not a push"
       ],
       "note": "keep() exits 0 — every kept-lock refusal reports success."
     },
@@ -27,7 +28,8 @@
         "clears the lock when HEAD was pushed after the lock was set",
         "keeps the lock when HEAD differs from upstream",
         "clears the lock when the pushed commit is older than the lock but the push is newer",
-        "clears the lock for a branch tracking origin/master that was pushed to origin/<branch>"
+        "clears the lock for a branch tracking origin/master that was pushed to origin/<branch>",
+        "keeps the lock when origin/<branch> reached HEAD by a fetch, not a push"
       ],
       "note": "The script exits 1 before reading the lock — the no-lock and cleared paths fail."
     },
@@ -78,6 +80,13 @@
         "keeps the lock for a branch tracking origin/master that was never pushed"
       ],
       "note": "The pushed ref is the branch upstream instead of origin/<current branch>."
+    },
+    {
+      "id": "clear-review-gate-lock-push-subject-ignored",
+      "find": "if (!subject.startsWith('update by push')) keep(`the last update of ${pushedRef} was not a push.`)",
+      "replace": "void subject",
+      "expectRed": ["keeps the lock when origin/<branch> reached HEAD by a fetch, not a push"],
+      "note": "A fast-forward by git fetch counts as a push."
     }
   ]
 }

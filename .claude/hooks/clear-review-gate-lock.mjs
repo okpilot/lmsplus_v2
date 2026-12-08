@@ -1,7 +1,7 @@
 // clear-review-gate-lock.mjs — the only route that clears the review-gate lock after a push (/fullpush step 11).
 // Clears .claude/review-gate.lock only when refs/remotes/origin/<current branch> equals HEAD and that
-// ref's newest reflog entry (the push time, not the commit time) is in a later second than the lock's
-// mtime. The remote is always `origin`; a detached HEAD keeps the lock.
+// ref's newest reflog entry is a push (subject `update by push`; the push time, not the commit time)
+// in a later second than the lock's mtime. The remote is always `origin`; a detached HEAD keeps the lock.
 // Exit 0: no lock, or lock cleared. Exit 1: lock kept (reason on stderr); git failures keep the lock.
 // guard-bash.js refuses every other lock delete.
 
@@ -39,6 +39,8 @@ try {
   const pushedRef = `refs/remotes/origin/${git('symbolic-ref', '--short', 'HEAD')}`
   const pushed = git('rev-parse', '--verify', pushedRef)
   if (head !== pushed) keep(`HEAD ${head} is not pushed (${pushedRef} is ${pushed}).`)
+  const subject = git('log', '-g', '-1', '--format=%gs', pushedRef)
+  if (!subject.startsWith('update by push')) keep(`the last update of ${pushedRef} was not a push.`)
   const entry = git('log', '-g', '-1', '--date=unix', '--format=%gd', pushedRef)
   const pushedSec = Number(/@\{(\d+)\}$/.exec(entry)?.[1])
   if (!Number.isFinite(pushedSec)) keep(`no reflog time for ${pushedRef}.`)

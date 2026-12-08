@@ -51,7 +51,13 @@
         "allows timeout 60 git commit -m x",
         "allows sudo -u me git status",
         "allows LEFTHOOK_VERBOSE assignment",
-        "allows LEFTHOOK_QUIET assignment"
+        "allows LEFTHOOK_QUIET assignment",
+        "allows a terminated top-level heredoc",
+        "allows a command after a (( )) left shift",
+        "allows a command after a let left shift",
+        "allows git config core.hooksPath (key only)",
+        "allows git config --get core.hooksPath",
+        "allows git config --global --get core.hooksPath"
       ],
       "note": "Forces the allow path to exit 2 instead of 0 — a benign command is blocked too."
     },
@@ -95,7 +101,9 @@
         "blocks git commit -n -m",
         "blocks clustered git commit -nm",
         "blocks git commit -n behind nice -n",
-        "blocks git commit -n behind nice -5"
+        "blocks git commit -n behind nice -5",
+        "blocks git commit -n after a (( )) left shift",
+        "blocks git commit -n after a let left shift"
       ],
       "note": "git commit -n (alone or clustered) is no longer refused."
     },
@@ -117,7 +125,15 @@
       "id": "guard-bash-hookspath-allowed",
       "find": "const HOOKSPATH = /core\\.hookspath/i",
       "replace": "const HOOKSPATH = /core\\.hookspathX/i",
-      "expectRed": ["blocks git -c core.hooksPath override", "blocks git config core.hooksPath"],
+      "expectRed": [
+        "blocks git -c core.hooksPath override",
+        "blocks git config core.hooksPath",
+        "blocks git config --unset core.hooksPath",
+        "blocks git config unset core.hooksPath",
+        "blocks git config set core.hooksPath x",
+        "blocks git config --add core.hooksPath x",
+        "blocks git config --replace-all core.hooksPath x"
+      ],
       "note": "core.hooksPath overrides (git -c, git config) are no longer refused."
     },
     {
@@ -199,7 +215,7 @@
         "allows an unquoted-delimiter heredoc inside a substitution",
         "allows a dash heredoc with a tab-indented terminator inside a substitution",
         "allows a double-quoted-delimiter heredoc inside a substitution",
-        "fails closed on a heredoc without a terminator inside a substitution"
+        "allows a heredoc body with unbalanced parentheses inside a substitution"
       ],
       "note": "A heredoc body inside $(...) is scanned for quotes and parentheses instead of skipped."
     },
@@ -274,6 +290,49 @@
       "replace": "true",
       "expectRed": ["allows LEFTHOOK_VERBOSE assignment", "allows LEFTHOOK_QUIET assignment"],
       "note": "LEFTHOOK_VERBOSE and LEFTHOOK_QUIET are refused too."
+    },
+    {
+      "id": "guard-bash-heredoc-terminator-required",
+      "find": "if (!closed) throw new ParseError('heredoc without terminator')",
+      "replace": "void closed",
+      "expectRed": ["fails closed on a top-level heredoc without a terminator"],
+      "note": "A top-level heredoc whose terminator line is missing is parsed as if closed instead of refused as unparseable."
+    },
+    {
+      "id": "guard-bash-heredoc-body-required",
+      "find": "if (this.heredocs.length) throw new ParseError('heredoc without body')",
+      "replace": "void 0",
+      "expectRed": ["fails closed on a top-level heredoc without a body"],
+      "note": "A heredoc pending at end of input with no body is accepted instead of refused as unparseable."
+    },
+    {
+      "id": "guard-bash-heredoc-digit-shift",
+      "find": "if (!isShift(h.delim)) this.heredocs.push(h)",
+      "replace": "this.heredocs.push(h)",
+      "expectRed": [
+        "allows arithmetic with a left shift",
+        "allows a command after a (( )) left shift",
+        "allows a command after a let left shift"
+      ],
+      "note": "A digit-only << delimiter (arithmetic left shift) starts a heredoc at the top level and swallows the following lines."
+    },
+    {
+      "id": "guard-bash-hookspath-read-widened",
+      "find": "  return pos.length !== 1\n",
+      "replace": "  return false\n",
+      "expectRed": [
+        "blocks git config core.hooksPath",
+        "blocks git config unset core.hooksPath",
+        "blocks git config set core.hooksPath x"
+      ],
+      "note": "git config naming core.hooksPath is allowed in every form that carries no write flag."
+    },
+    {
+      "id": "guard-bash-hookspath-write-refused",
+      "find": "if (/^--(add|replace-all|unset|unset-all|edit)$|^-e$/.test(a)) return true",
+      "replace": "void a",
+      "expectRed": ["blocks git config --unset core.hooksPath"],
+      "note": "git config --unset/--add/--replace-all/--edit core.hooksPath is no longer refused as a write flag."
     }
   ],
   "notEncoded": [

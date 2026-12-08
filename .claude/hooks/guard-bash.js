@@ -18,11 +18,15 @@
  * or lefthook uninstall (also via npx, pnpm exec, pnpm dlx); deletes, moves, truncates or redirects
  * into .claude/review-gate.lock (or its directory, or a glob matching it). The lock is cleared only
  * by .claude/hooks/clear-review-gate-lock.mjs.
- * An unterminated quote or unbalanced substitution (including a heredoc inside it with no
- * terminator) is refused as an unparseable command.
+ * `git config` naming core.hooksPath is allowed only as an explicit read (--get*, --list, `get`,
+ * `list`, or the key alone). An unterminated quote, unbalanced substitution or heredoc with no
+ * terminator is refused as an unparseable command; a digit-only `<<` delimiter is a shift, so
+ * `x<<n` with a word delimiter and no `n` line is refused.
  * Not covered: variable indirection (`rm "$L"`), `$'\x..'` escapes, git aliases and GIT_CONFIG_*
  * other than core.hooksPath, `git update-ref` of a remote-tracking ref, `git stash --all`, globs
- * other than review-gate*, interpreters (`node -e`).
+ * other than review-gate*, interpreters (`node -e`), shells fed by `-c --`, stdin or a pipe, brace
+ * expansion, long wrapper options and `exec -a`, `git` behind package runners (lefthook behind
+ * them is covered).
  */
 
 // ---- #1901: shell-style split into simple commands + per-command refusals ----
@@ -97,6 +101,9 @@ function readHeredocDelim(src, i) {
   return { delim, strip, quoted, end: k }
 }
 
+/** A digit-only `<<` delimiter is an arithmetic left shift, not a heredoc. */
+const isShift = (delim) => /^\d+$/.test(delim)
+
 /** Index after the heredoc body starting at `i` (end of input when the terminator line is missing). */
 function skipHeredocBody(src, i, h) {
   let k = i
@@ -124,7 +131,7 @@ function matchParen(s, open) {
       i = j
     } else if (c === '<' && s[i + 1] === '<' && s[i + 2] !== '<' && s[i - 1] !== '<') {
       const h = readHeredocDelim(s, i)
-      if (!/^\d+$/.test(h.delim)) heredocs.push(h)
+      if (!isShift(h.delim)) heredocs.push(h)
       i = h.end - 1
     } else if (c === '\n' && heredocs.length) {
       for (const h of heredocs.splice(0)) i = skipHeredocBody(s, i + 1, h) - 1
@@ -266,21 +273,26 @@ class Parser {
     this.flush()
     const { end, ...h } = readHeredocDelim(this.src, this.i)
     this.i = end
-    this.heredocs.push(h)
+    if (!isShift(h.delim)) this.heredocs.push(h)
   }
 
   skipHeredocBodies() {
     const { src } = this
     for (const h of this.heredocs) {
       let body = ''
+      let closed = false
       while (this.i < src.length) {
         let e = src.indexOf('\n', this.i)
         if (e < 0) e = src.length
         const line = src.slice(this.i, e)
         this.i = Math.min(e + 1, src.length)
-        if ((h.strip ? line.replace(/^\t+/, '') : line) === h.delim) break
+        if ((h.strip ? line.replace(/^\t+/, '') : line) === h.delim) {
+          closed = true
+          break
+        }
         body += `${line}\n`
       }
+      if (!closed) throw new ParseError('heredoc without terminator')
       if (!h.quoted) this.substitutions(body)
     }
     this.heredocs = []
@@ -342,6 +354,7 @@ class Parser {
 
   parse() {
     while (this.i < this.src.length) this.step(this.src[this.i])
+    if (this.heredocs.length) throw new ParseError('heredoc without body')
     this.endCommand()
     return this.cmds
   }
@@ -481,6 +494,26 @@ function commitSkipsHooks(args) {
 
 const HOOKSPATH_REASON = 'Refusing core.hooksPath override (bypasses the commit gate)'
 
+const CONFIG_VALUE_OPTS = new Set(['-f', '--file', '--blob', '--type', '--default', '--comment'])
+const CONFIG_READ_FLAGS = new Set(['--get', '--get-all', '--get-regexp', '--list', '-l'])
+
+/** True when `git config <rest>` names core.hooksPath in anything but an explicit read. */
+function configWritesHooksPath(rest) {
+  if (!rest.some((a) => HOOKSPATH.test(a))) return false
+  const pos = []
+  let read = false
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]
+    if (CONFIG_VALUE_OPTS.has(a)) i++
+    else if (CONFIG_READ_FLAGS.has(a)) read = true
+    else if (a.startsWith('-')) {
+      if (/^--(add|replace-all|unset|unset-all|edit)$|^-e$/.test(a)) return true
+    } else pos.push(a)
+  }
+  if (read || pos[0] === 'get' || pos[0] === 'list') return false
+  return pos.length !== 1
+}
+
 function gitRefusal(args) {
   let i = 0
   while (i < args.length && args[i].startsWith('-')) {
@@ -494,7 +527,7 @@ function gitRefusal(args) {
   const sub = args[i]
   const rest = args.slice(i + 1)
   if (args.some(isNoVerify)) return 'Refusing --no-verify (skips the commit gate)'
-  if (sub === 'config' && rest.some((a) => HOOKSPATH.test(a))) return HOOKSPATH_REASON
+  if (sub === 'config' && configWritesHooksPath(rest)) return HOOKSPATH_REASON
   if (sub === 'commit' && commitSkipsHooks(rest)) {
     return 'Refusing git commit -n (skips the commit gate)'
   }
