@@ -30,6 +30,7 @@ describe('subject-trigger e2e locator', () => {
     const src = readFileSync(HELPER, 'utf8')
     expect(src).toMatch(/export function subjectTrigger\(/)
     expect(src).toContain('visible: true')
+    expect(src).toContain("getByTestId('tabpanel-new')")
   })
 
   it('no e2e file spells the subject-trigger test id outside the helper', () => {
