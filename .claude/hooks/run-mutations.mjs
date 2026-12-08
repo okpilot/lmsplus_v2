@@ -113,47 +113,20 @@ const DATA_SUFFIX = '.mutations.json'
  */
 export function parseTap(text) {
   const points = []
-  let sawPlan = false
-  let diagIndent = null
+  const state = { diagIndent: null, sawPlan: false }
   for (const raw of String(text).split('\n')) {
     const line = raw.replace(/\r$/, '')
     const indent = line.length - line.trimStart().length
     const body = line.trimStart()
-    if (diagIndent !== null) {
-      if (body === '...' && indent === diagIndent) diagIndent = null
-      else addDiagLine(points, line.slice(diagIndent))
-      continue
-    }
-    if (body === '---' && indent > 0 && points.length > 0) {
-      diagIndent = indent
-      continue
-    }
+    if (consumeDiagLine(state, points, line, indent, body)) continue
     if (/^\d+\.\.\d+$/.test(body)) {
-      if (indent === 0) sawPlan = true
+      if (indent === 0) state.sawPlan = true
       continue
     }
-    const m = /^(not )?ok(?:\s+(\d+))?(?:\s+-)?\s*(.*)$/.exec(body)
-    if (!m) continue
-    let name = m[3].trim()
-    let directive = null
-    // A TAP directive suffixes the description. `# TODO` marks an EXPECTED failure, so a
-    // `not ok ... # TODO` is not a red test; `# SKIP` never ran at all. Folding either into
-    // the failing set invents a catch the mutation did not earn.
-    const d = /\s*#\s*(SKIP|TODO)\b(.*)$/i.exec(name)
-    if (d) {
-      directive = d[1].toUpperCase()
-      name = name.slice(0, d.index).trim()
-    }
-    points.push({
-      ok: !m[1],
-      number: m[2] ? Number(m[2]) : null,
-      name,
-      depth: Math.floor(indent / 4),
-      directive,
-      diag: [],
-    })
+    const point = parsePoint(body, indent)
+    if (point) points.push(point)
   }
-  if (!sawPlan) {
+  if (!state.sawPlan) {
     throw new Error('TAP stream carried no top-level plan line (1..N) — the run did not complete')
   }
   const failed = points
@@ -162,7 +135,45 @@ export function parseTap(text) {
         !p.ok && p.directive !== 'TODO' && p.directive !== 'SKIP' && !isAggregate(points, i),
     )
     .map((p) => p.name)
-  return { points, failed, plan: sawPlan, diagByName: collectDiag(points, failed) }
+  return { points, failed, plan: state.sawPlan, diagByName: collectDiag(points, failed) }
+}
+
+/** In-block YAML state: true when `line` belongs to a `---` … `...` block (opening it if it starts one). */
+function consumeDiagLine(state, points, line, indent, body) {
+  if (state.diagIndent !== null) {
+    if (body === '...' && indent === state.diagIndent) state.diagIndent = null
+    else addDiagLine(points, line.slice(state.diagIndent))
+    return true
+  }
+  if (body === '---' && indent > 0 && points.length > 0) {
+    state.diagIndent = indent
+    return true
+  }
+  return false
+}
+
+/** One `ok` / `not ok` line -> a point, or null when `body` is not a test point. */
+function parsePoint(body, indent) {
+  const m = /^(not )?ok(?:\s+(\d+))?(?:\s+-)?\s*(.*)$/.exec(body)
+  if (!m) return null
+  let name = m[3].trim()
+  let directive = null
+  // A TAP directive suffixes the description. `# TODO` marks an EXPECTED failure, so a
+  // `not ok ... # TODO` is not a red test; `# SKIP` never ran at all. Folding either into
+  // the failing set invents a catch the mutation did not earn.
+  const d = /\s*#\s*(SKIP|TODO)\b(.*)$/i.exec(name)
+  if (d) {
+    directive = d[1].toUpperCase()
+    name = name.slice(0, d.index).trim()
+  }
+  return {
+    ok: !m[1],
+    number: m[2] ? Number(m[2]) : null,
+    name,
+    depth: Math.floor(indent / 4),
+    directive,
+    diag: [],
+  }
 }
 
 /** Append one YAML line to the latest point's `diag`; timing and location lines are noise. */
@@ -1063,39 +1074,33 @@ const baselines = new WeakMap()
  * Each data file's suites run once, unmutated; a red test there means the run cannot grade
  * (a mutation's CAUGHT would include tests the mutation did not break). Memoized per data file.
  */
-function baselineFor(data, { root, base, ref }) {
-  if (!baselines.has(data)) {
-    baselines.set(
-      data,
-      (async () => {
-        const wt = mkdtempSync(join(base, 'run-mutations-baseline-'))
-        try {
-          prepareScratch(root, wt, ref)
-          const r = await runSuiteIn(wt, data)
-          assertSpawnUsable(`baseline for ${data.target}`, r, SUITE_TIMEOUT_MS)
-          let failed
-          let diagByName
-          try {
-            ;({ failed, diagByName } = parseTap(r.stdout ?? ''))
-          } catch (err) {
-            throw new Error(
-              `baseline for ${data.target}: ${err.message}\n${(r.stderr || '').trim()}`,
-            )
-          }
-          if (failed.length) {
-            const names = [...new Set(failed)]
-            const diag = names.flatMap((n) => diagReportLines(n, diagByName.get(n) ?? []))
-            throw Object.assign(new Error(`baseline red: ${names.join(', ')}`), {
-              baselineDiag: diag,
-            })
-          }
-        } finally {
-          cleanupWorktree(root, wt)
-        }
-      })(),
-    )
-  }
+function baselineFor(data, ctx) {
+  if (!baselines.has(data)) baselines.set(data, gradeBaseline(data, ctx))
   return baselines.get(data)
+}
+
+async function gradeBaseline(data, { root, base, ref }) {
+  const wt = mkdtempSync(join(base, 'run-mutations-baseline-'))
+  try {
+    prepareScratch(root, wt, ref)
+    const r = await runSuiteIn(wt, data)
+    assertSpawnUsable(`baseline for ${data.target}`, r, SUITE_TIMEOUT_MS)
+    let parsed
+    try {
+      parsed = parseTap(r.stdout ?? '')
+    } catch (err) {
+      throw new Error(`baseline for ${data.target}: ${err.message}\n${(r.stderr || '').trim()}`)
+    }
+    if (parsed.failed.length) throw baselineRedError(parsed.failed, parsed.diagByName)
+  } finally {
+    cleanupWorktree(root, wt)
+  }
+}
+
+function baselineRedError(failed, diagByName) {
+  const names = [...new Set(failed)]
+  const diag = names.flatMap((n) => diagReportLines(n, diagByName.get(n) ?? []))
+  return Object.assign(new Error(`baseline red: ${names.join(', ')}`), { baselineDiag: diag })
 }
 
 /**

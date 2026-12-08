@@ -14,7 +14,7 @@
   "mutations": [
     {
       "id": "no-plan-check",
-      "find": "  if (!sawPlan) {\n    throw new Error('TAP stream carried no top-level plan line (1..N) — the run did not complete')\n  }\n",
+      "find": "  if (!state.sawPlan) {\n    throw new Error('TAP stream carried no top-level plan line (1..N) — the run did not complete')\n  }\n",
       "replace": "",
       "expectRed": [
         "throws on a stream that never emitted a plan line",
@@ -24,8 +24,8 @@
     },
     {
       "id": "plan-ignores-indent",
-      "find": "      if (indent === 0) sawPlan = true",
-      "replace": "      sawPlan = true",
+      "find": "      if (indent === 0) state.sawPlan = true",
+      "replace": "      state.sawPlan = true",
       "expectRed": ["does not treat a subtest plan as the top-level plan"]
     },
     {
@@ -60,7 +60,7 @@
     },
     {
       "id": "no-directive-strip",
-      "find": "    if (d) {\n      directive = d[1].toUpperCase()\n      name = name.slice(0, d.index).trim()\n    }",
+      "find": "  if (d) {\n    directive = d[1].toUpperCase()\n    name = name.slice(0, d.index).trim()\n  }",
       "replace": "",
       "expectRed": [
         "does not count a TODO-directive failure as a red test",
@@ -1298,8 +1298,8 @@
     },
     {
       "id": "diag-end-any-indent",
-      "find": "      if (body === '...' && indent === diagIndent) diagIndent = null\n",
-      "replace": "      if (body === '...') diagIndent = null\n",
+      "find": "    if (body === '...' && indent === state.diagIndent) state.diagIndent = null\n",
+      "replace": "    if (body === '...') state.diagIndent = null\n",
       "expectRed": [
         "parseTap ends a diagnostic block only at the `...` of the block indent, not at a deeper one"
       ]
@@ -1316,8 +1316,8 @@
     },
     {
       "id": "baseline-diag-dropped",
-      "find": "            const diag = names.flatMap((n) => diagReportLines(n, diagByName.get(n) ?? []))\n",
-      "replace": "            const diag = []\n",
+      "find": "  const diag = names.flatMap((n) => diagReportLines(n, diagByName.get(n) ?? []))\n",
+      "replace": "  const diag = []\n",
       "expectRed": [
         "a red baseline FAULT prints the diagnostic of the red test",
         "a red baseline diagnostic prints once per data file, under the first mutation in input order"
@@ -1350,7 +1350,7 @@
     },
     {
       "id": "diag-block-skip-dropped",
-      "find": "    if (body === '---' && indent > 0 && points.length > 0) {\n      diagIndent = indent\n      continue\n    }\n",
+      "find": "  if (body === '---' && indent > 0 && points.length > 0) {\n    state.diagIndent = indent\n    return true\n  }\n",
       "replace": "",
       "expectRed": [
         "a red baseline FAULT prints the diagnostic of the red test",
@@ -1370,6 +1370,42 @@
         "parseTap adds no -- separator when the later duplicate-named point has no diagnostic",
         "parseTap replaces a scratch path ended by punctuation, and keeps a sentence-final dot"
       ]
+    },
+    {
+      "id": "diag-noise-filter-dropped",
+      "find": "  if (/^(duration_ms|location):/.test(text)) return\n",
+      "replace": "",
+      "expectRed": [
+        "parseTap returns the YAML diagnostic lines of a failing leaf and none for a passing test"
+      ],
+      "note": "Timing and location lines are per-run noise; without the filter every diagnostic carries them and no two runs of a failure compare equal."
+    },
+    {
+      "id": "diag-cap-dropped",
+      "find": "diag.slice(0, MAX_DIAG_LINES)",
+      "replace": "diag",
+      "expectRed": [
+        "the MISMATCH report truncates a diagnostic at 20 lines with a (N more lines) tail"
+      ],
+      "note": "The cap keeps one noisy failure from flooding the MISMATCH report."
+    },
+    {
+      "id": "diag-cap-tail-dropped",
+      "find": "  if (diag.length > MAX_DIAG_LINES) {\n    out.push(`      … (${diag.length - MAX_DIAG_LINES} more lines)`)\n  }\n",
+      "replace": "",
+      "expectRed": [
+        "the MISMATCH report truncates a diagnostic at 20 lines with a (N more lines) tail"
+      ],
+      "note": "A truncated diagnostic must say how many lines were cut, or the report reads as complete."
+    },
+    {
+      "id": "diag-directive-skip-dropped",
+      "find": "p.ok || p.directive || ",
+      "replace": "p.ok || ",
+      "expectRed": [
+        "parseTap leaves a TODO point out of the diagnostics of a same-named real failure"
+      ],
+      "note": "A TODO or SKIP point sharing a name with a real failure must not leak its diagnostic into that failure."
     }
   ],
   "notEncoded": [
