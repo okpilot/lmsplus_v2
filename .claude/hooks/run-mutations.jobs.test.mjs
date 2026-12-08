@@ -1,8 +1,8 @@
 // Run: node --test .claude/hooks/run-mutations.jobs.test.mjs
 //
 // `--jobs N`: `parseJobs`'s validation, `runPool`'s ordering/concurrency-bound guarantee,
-// `spawnSuite`'s spawnSync-shaped async result, and the end-to-end R2 guarantee that output is
-// byte-identical for any N. Also covers two #1331 outside-diff fixes landing in this same PR: R6
+// `spawnSuite`'s spawnSync-shaped async result, and the end-to-end R2 guarantee that the report has the same lines in the same
+// order for any N. Also covers two #1331 outside-diff fixes landing in this same PR: R6
 // (ref-based candidate enumeration survives a data file deleted from the WORKING TREE) and R7
 // (`commit-tree` needs no inherited git identity). A SIBLING file, not a section of
 // `run-mutations.staged.test.mjs`.
@@ -125,7 +125,7 @@ test('parseJobs accepts a positive integer and returns it as a number', () => {
 
 // MUTATION: change `results[i] = await tasks[i]()` to `results.push(await tasks[i]())` in
 // runPool's worker → out-of-order completion writes results in COMPLETION order, not INPUT
-// order — exactly the guarantee R2 (byte-identical output for any --jobs) rests on.
+// order — exactly the guarantee R2 (the same report lines in the same order for any --jobs) rests on.
 // GROUP: runpool-preserves-input-order
 test('runPool returns results in input order even when they complete out of order', async () => {
   const completionOrder = []
@@ -261,11 +261,11 @@ test('spawnSuite reports a spawn error distinctly from a timeout or a buffer ove
 })
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────
-// End to end: --jobs 1 vs --jobs 3 — R2, byte-identical output and exit code
+// End to end: --jobs 1 vs --jobs 3 — R2, same report lines in the same order, and same exit code
 //
 // Fixture: one target function with four independent branches, one mutation per branch. Each
 // mutation reddens exactly one test, so all four are CAUGHT regardless of run order — the run
-// exits 0 either way, and R2 says the printed report must be identical either way too.
+// exits 0 either way, and R2 says the printed report must have the same lines in the same order either way too.
 // ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 function buildJobsE2eRepo() {
@@ -314,6 +314,7 @@ function buildJobsE2eRepo() {
   return dir
 }
 
+// The fixture grades only CAUGHT mutations, so no suite diagnostic text reaches stdout.
 test('grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code', () => {
   const dir = buildJobsE2eRepo()
   const run1 = runNode('harness --jobs 1', [HARNESS, '--guard', 'jobs-e2e', '--jobs', '1'], {

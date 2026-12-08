@@ -23,13 +23,23 @@
         "passes a kill-after grace period to timeout",
         "blocks the push via the fallback scan when the CLI fails and a secret is in the diff",
         "fallback scan still finds a secret a textconv driver hides on the upstream diff",
+        "fallback scan still finds a secret GIT_EXTERNAL_DIFF hides on the upstream diff",
+        "blocks on a BLOCKED verdict from a CLI that never reads a prompt larger than the pipe buffer",
+        "reports BLOCKED when an early BLOCKED line precedes a pipe-buffer-sized body and a later APPROVED line",
+        "names the secret in the agent-failed branch when the diff is larger than the pipe buffer",
+        "names the secret in the timeout branch when the diff is larger than the pipe buffer",
+        "names the .env finding in the timeout branch when the diff is larger than the pipe buffer",
+        "names the SELECT * finding in the timeout branch when the diff is larger than the pipe buffer",
+        "names the adminClient finding in the timeout branch when the diff is larger than the pipe buffer",
+        "names the .env finding in the agent-failed branch when the diff is larger than the pipe buffer",
+        "names the SELECT * finding in the agent-failed branch when the diff is larger than the pipe buffer",
+        "names the adminClient finding in the agent-failed branch when the diff is larger than the pipe buffer",
         "exits 1 when the upstream ref and origin/master are both unresolvable",
         "exits 1 when git diff against the remote ref fails (no merge base)",
         "exits 1 when the diff stat fails",
         "exits 1 and names the filter when filtering a large diff to security-sensitive files fails",
         "exits 1 when a large diff has no security-sensitive file and its stat is empty",
-        "exits 1 naming `timeout` when no timeout binary is on PATH",
-        "fallback scan still finds a secret GIT_EXTERNAL_DIFF hides on the upstream diff"
+        "exits 1 naming `timeout` when no timeout binary is on PATH"
       ],
       "note": "Shadows the `exit` builtin with a function that always exits 0 — every blocking exit in the script, whichever of the four routes reaches it (the terminal BLOCKED exit, fail_closed_no_llm_output, and the two fallback-scan branches), is defeated at once. Chosen over patching only the terminal exit because the guard has multiple independent fail-closed exits (Decision 79) and this is the one mutation that represents 'the guard never blocks', matching what code-reviewer's controls.test.mjs requires every CONTROL: red test in a suite to link to under a single `<base>-always-passes` id. Shadowing `exit` neutralises every blocking exit, so it reddens EVERY test asserting a non-zero status — including all five diff-fail blocking tests."
     },
@@ -38,6 +48,7 @@
       "find": "  echo \"[security-auditor] Push approved.\"\n  exit 0\n",
       "replace": "  echo \"[security-auditor] Push approved.\"\n  exit 1\n",
       "expectRed": [
+        "approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer",
         "approves the push when the security audit returns a clean APPROVED verdict",
         "LLM receives the secret from the filtered diff under a textconv driver (large diff path)",
         "LLM receives the secret from the filtered diff under GIT_EXTERNAL_DIFF (large diff path)",
@@ -63,12 +74,16 @@
       "find": "    if [ \"$ISSUES\" -gt 0 ]; then\n      echo \"[security-auditor] Found $ISSUES issue(s) in fallback scan. Push blocked.\"\n      exit 1\n    fi",
       "replace": "    if [ \"$ISSUES\" -gt 0 ]; then\n      echo \"[security-auditor] Found $ISSUES issue(s) in fallback scan. Push blocked.\"\n      exit 0\n    fi",
       "expectRed": [
-        "blocks the push via the fallback scan when the CLI times out and a secret is in the diff",
-        "fallback scan still finds a secret a textconv driver hides on the upstream diff",
         "fallback scan still finds a secret color.ui=always hides on the upstream diff",
         "fallback scan still finds a .env file diff.noprefix=true hides on the upstream diff",
+        "blocks the push via the fallback scan when the CLI times out and a secret is in the diff",
         "reports a timeout when the CLI is killed after the grace period",
-        "fallback scan still finds a secret GIT_EXTERNAL_DIFF hides on the upstream diff"
+        "fallback scan still finds a secret a textconv driver hides on the upstream diff",
+        "fallback scan still finds a secret GIT_EXTERNAL_DIFF hides on the upstream diff",
+        "names the secret in the timeout branch when the diff is larger than the pipe buffer",
+        "names the .env finding in the timeout branch when the diff is larger than the pipe buffer",
+        "names the SELECT * finding in the timeout branch when the diff is larger than the pipe buffer",
+        "names the adminClient finding in the timeout branch when the diff is larger than the pipe buffer"
       ],
       "note": "Forces the timeout branch's fallback-scan exit to 0 instead of 1 — a secret found in the diff after a CLI timeout still prints 'Found N issue(s)' but approves the push anyway. Every CONTROL: red test that also uses TIMEOUT_SHIM with a finding the scan is expected to catch goes red here too, including the textconv/ext-diff/color/noprefix cases."
     },
@@ -77,7 +92,11 @@
       "find": "  if [ \"$ISSUES\" -gt 0 ]; then\n    echo \"[security-auditor] Found $ISSUES issue(s) in fallback scan. Push blocked.\"\n    exit 1\n  fi",
       "replace": "  if [ \"$ISSUES\" -gt 0 ]; then\n    echo \"[security-auditor] Found $ISSUES issue(s) in fallback scan. Push blocked.\"\n    exit 0\n  fi",
       "expectRed": [
-        "blocks the push via the fallback scan when the CLI fails and a secret is in the diff"
+        "blocks the push via the fallback scan when the CLI fails and a secret is in the diff",
+        "names the secret in the agent-failed branch when the diff is larger than the pipe buffer",
+        "names the .env finding in the agent-failed branch when the diff is larger than the pipe buffer",
+        "names the SELECT * finding in the agent-failed branch when the diff is larger than the pipe buffer",
+        "names the adminClient finding in the agent-failed branch when the diff is larger than the pipe buffer"
       ],
       "note": "Forces the CLI-failure branch's fallback-scan exit to 0 instead of 1 — a secret found in the diff after a CLI failure still prints 'Found N issue(s)' but approves the push anyway."
     },
@@ -232,6 +251,106 @@
         "audits the commits against origin/master when the configured upstream ref is gone"
       ],
       "note": "Captures the failed `git rev-parse` stdout into REMOTE_REF: with the upstream ref deleted git writes `@{upstream}` to stdout and exits 128, so the value becomes `@{upstream}` + newline + `origin/master`, the diff fails, and the push blocks instead of auditing the commits against origin/master."
+    },
+    {
+      "id": "run-security-auditor-stdin-pipe",
+      "find": "OUTPUT=$(\"$TIMEOUT_BIN\" -k 10 \"$AUDIT_TIMEOUT_SECS\" env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u ANTHROPIC_DEFAULT_SONNET_MODEL claude --print \\\n  --model sonnet \\\n  --allowedTools \"Read\" \\\n  --no-session-persistence < \"$TMPFILE\" 2>&1)",
+      "replace": "OUTPUT=$(cat \"$TMPFILE\" | \"$TIMEOUT_BIN\" -k 10 \"$AUDIT_TIMEOUT_SECS\" env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u ANTHROPIC_DEFAULT_SONNET_MODEL claude --print \\\n  --model sonnet \\\n  --allowedTools \"Read\" \\\n  --no-session-persistence 2>&1)",
+      "expectRed": [
+        "blocks on a BLOCKED verdict from a CLI that never reads a prompt larger than the pipe buffer",
+        "approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer"
+      ],
+      "note": "Feeds the prompt through `cat | CLI`: a CLI that exits without reading stdin gives `cat` SIGPIPE, pipefail makes the pipeline exit 141 and the hook reports 'Agent failed' instead of the CLI's verdict."
+    },
+    {
+      "id": "run-security-auditor-verdict-pipe",
+      "find": "  if grep -qE '^[[:space:]]*BLOCKED' <<<\"$transcript\"; then",
+      "replace": "  if printf '%s\\n' \"$transcript\" | grep -qE '^[[:space:]]*BLOCKED'; then",
+      "expectRed": [
+        "reports BLOCKED when an early BLOCKED line precedes a pipe-buffer-sized body and a later APPROVED line"
+      ],
+      "note": "printf pipe into grep -q: on a transcript larger than the pipe buffer the early match makes printf take SIGPIPE, pipefail turns the pipeline into 141, the BLOCKED check reads as no match and a later APPROVED line approves the push."
+    },
+    {
+      "id": "run-security-auditor-approved-pipe",
+      "find": "  if grep -qE '^[[:space:]]*APPROVED[[:space:]]*$' <<<\"$transcript\"; then",
+      "replace": "  if printf '%s\\n' \"$transcript\" | grep -qE '^[[:space:]]*APPROVED[[:space:]]*$'; then",
+      "expectRed": [
+        "approves when an early APPROVED line precedes a pipe-buffer-sized body with no BLOCKED line"
+      ],
+      "note": "printf pipe into grep -q: on a transcript larger than the pipe buffer the early match makes printf take SIGPIPE, pipefail turns the pipeline into 141, the APPROVED check reads as no match and a genuine approval fails closed."
+    },
+    {
+      "id": "run-security-auditor-failed-scan-pipe",
+      "find": "\n  if grep -qE '^\\+.*(eyJ|sk_live_|service_role|-----BEGIN)' <<<\"$DIFF_FULL\"; then",
+      "replace": "\n  if printf '%s' \"$DIFF_FULL\" | grep -qE '^\\+.*(eyJ|sk_live_|service_role|-----BEGIN)'; then",
+      "expectRed": [
+        "names the secret in the agent-failed branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "The agent-failed diagnostic secret scan reads through a printf pipe: on a diff larger than the pipe buffer the scan misses the secret and the reason line is dropped."
+    },
+    {
+      "id": "run-security-auditor-timeout-scan-pipe",
+      "find": "\n    if grep -qE '^\\+.*(eyJ|sk_live_|service_role|-----BEGIN)' <<<\"$DIFF_FULL\"; then",
+      "replace": "\n    if printf '%s' \"$DIFF_FULL\" | grep -qE '^\\+.*(eyJ|sk_live_|service_role|-----BEGIN)'; then",
+      "expectRed": [
+        "names the secret in the timeout branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "Same as the agent-failed scan, in the timeout branch."
+    },
+    {
+      "id": "run-security-auditor-timeout-env-pipe",
+      "find": "\n    if grep -q '^\\+\\+\\+ b/.*\\.env' <<<\"$DIFF_FULL\"; then",
+      "replace": "\n    if printf '%s' \"$DIFF_FULL\" | grep -q '^\\+\\+\\+ b/.*\\.env'; then",
+      "expectRed": [
+        "names the .env finding in the timeout branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "Restores the printf pipe on the timeout branch's .env scan; SIGPIPE under pipefail drops the finding on an oversize diff."
+    },
+    {
+      "id": "run-security-auditor-timeout-select-pipe",
+      "find": "\n    if grep -qE \"^\\+.*select\\('\\*'\\).*questions|^\\+.*SELECT \\* FROM questions\" <<<\"$DIFF_FULL\"; then",
+      "replace": "\n    if printf '%s' \"$DIFF_FULL\" | grep -qE \"^\\+.*select\\('\\*'\\).*questions|^\\+.*SELECT \\* FROM questions\"; then",
+      "expectRed": [
+        "names the SELECT * finding in the timeout branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "Restores the printf pipe on the timeout branch's SELECT * scan; SIGPIPE under pipefail drops the finding on an oversize diff."
+    },
+    {
+      "id": "run-security-auditor-timeout-admin-pipe",
+      "find": "\n    if awk '/^\\+\\+\\+ b\\/apps\\/web\\/app\\/.*\\.tsx?/{found=1} /^\\+\\+\\+ b\\//{if(!/apps\\/web\\/app\\//)found=0} found && /^\\+[^+]/ && /adminClient/{print; exit}' <<<\"$DIFF_FULL\" | grep -q 'adminClient'; then",
+      "replace": "\n    if printf '%s' \"$DIFF_FULL\" | awk '/^\\+\\+\\+ b\\/apps\\/web\\/app\\/.*\\.tsx?/{found=1} /^\\+\\+\\+ b\\//{if(!/apps\\/web\\/app\\//)found=0} found && /^\\+[^+]/ && /adminClient/{print; exit}' | grep -q 'adminClient'; then",
+      "expectRed": [
+        "names the adminClient finding in the timeout branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "Restores the printf pipe on the timeout branch's adminClient scan; SIGPIPE under pipefail drops the finding on an oversize diff."
+    },
+    {
+      "id": "run-security-auditor-failed-env-pipe",
+      "find": "\n  if grep -q '^\\+\\+\\+ b/.*\\.env' <<<\"$DIFF_FULL\"; then",
+      "replace": "\n  if printf '%s' \"$DIFF_FULL\" | grep -q '^\\+\\+\\+ b/.*\\.env'; then",
+      "expectRed": [
+        "names the .env finding in the agent-failed branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "Restores the printf pipe on the agent-failed branch's .env scan; SIGPIPE under pipefail drops the finding on an oversize diff."
+    },
+    {
+      "id": "run-security-auditor-failed-select-pipe",
+      "find": "\n  if grep -qE \"^\\+.*select\\('\\*'\\).*questions|^\\+.*SELECT \\* FROM questions\" <<<\"$DIFF_FULL\"; then",
+      "replace": "\n  if printf '%s' \"$DIFF_FULL\" | grep -qE \"^\\+.*select\\('\\*'\\).*questions|^\\+.*SELECT \\* FROM questions\"; then",
+      "expectRed": [
+        "names the SELECT * finding in the agent-failed branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "Restores the printf pipe on the agent-failed branch's SELECT * scan; SIGPIPE under pipefail drops the finding on an oversize diff."
+    },
+    {
+      "id": "run-security-auditor-failed-admin-pipe",
+      "find": "\n  if awk '/^\\+\\+\\+ b\\/apps\\/web\\/app\\/.*\\.tsx?/{found=1} /^\\+\\+\\+ b\\//{if(!/apps\\/web\\/app\\//)found=0} found && /^\\+[^+]/ && /adminClient/{print; exit}' <<<\"$DIFF_FULL\" | grep -q 'adminClient'; then",
+      "replace": "\n  if printf '%s' \"$DIFF_FULL\" | awk '/^\\+\\+\\+ b\\/apps\\/web\\/app\\/.*\\.tsx?/{found=1} /^\\+\\+\\+ b\\//{if(!/apps\\/web\\/app\\//)found=0} found && /^\\+[^+]/ && /adminClient/{print; exit}' | grep -q 'adminClient'; then",
+      "expectRed": [
+        "names the adminClient finding in the agent-failed branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "Restores the printf pipe on the agent-failed branch's adminClient scan; SIGPIPE under pipefail drops the finding on an oversize diff."
     }
   ]
 }
