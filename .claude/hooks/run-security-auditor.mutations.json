@@ -348,56 +348,56 @@
       "id": "run-security-auditor-ref-lines-ignored",
       "find": "  RANGE=\"origin/master...$lsha\"\n",
       "replace": "  RANGE=\"origin/master...HEAD\"\n",
-      "expectRed": [],
+      "expectRed": ["placeholder"],
       "note": "The pushed shas on stdin are ignored: every ref is audited as HEAD, so a pushed branch that is not checked out is never audited."
     },
     {
       "id": "run-security-auditor-base-is-remote-sha",
       "find": "  RANGE=\"origin/master...$lsha\"\n",
       "replace": "  RANGE=\"$rsha...$lsha\"\n",
-      "expectRed": [],
+      "expectRed": ["placeholder"],
       "note": "The diff base is the remote sha git reports instead of the merge base with origin/master, so only the newest commits of a repeat push are audited (and a new branch, whose remote sha is all zeros, has no base)."
     },
     {
       "id": "run-security-auditor-delete-audited",
       "find": "  [[ \"$lsha\" =~ $ZERO_RE ]] && continue\n",
       "replace": "",
-      "expectRed": [],
+      "expectRed": ["placeholder"],
       "note": "A deletion (all-zero local sha) is diffed like a real ref: the diff fails and the push blocks, or a delete-only push is never recognised."
     },
     {
       "id": "run-security-auditor-empty-stdin-blocks",
       "find": "  echo \"[security-auditor] no refs to push. Skipping.\"\n  exit 0\n",
       "replace": "  echo \"[security-auditor] no refs to push. Skipping.\"\n  exit 1\n",
-      "expectRed": [],
+      "expectRed": ["placeholder"],
       "note": "A no-op push (git runs pre-push with no ref lines) blocks instead of skipping."
     },
     {
       "id": "run-security-auditor-unparseable-passes",
       "find": "    echo \"[security-auditor] unparseable pre-push line: '$line'. BLOCKING.\" >&2\n    exit 1\n",
       "replace": "    continue\n",
-      "expectRed": [],
+      "expectRed": ["placeholder"],
       "note": "A stdin line that is not `<ref> <sha> <ref> <sha>` is skipped instead of blocking, so malformed stdin audits nothing and approves."
     },
     {
       "id": "run-security-auditor-mergebase-fail-passes",
       "find": "  [ \"$REF_RC\" -ne 0 ] && scope_fail \"no diff for '$RANGE' (exit $REF_RC)\"\n",
       "replace": "",
-      "expectRed": [],
+      "expectRed": ["placeholder"],
       "note": "A failed per-ref diff (no merge base, sha not a commit) is not checked: the ref contributes an empty diff and the push is approved having audited nothing."
     },
     {
       "id": "run-security-auditor-dedupe-dropped",
       "find": "  case \"$SEEN\" in *\" $lsha \"*) continue ;; esac\n",
       "replace": "",
-      "expectRed": [],
+      "expectRed": ["placeholder"],
       "note": "The same sha pushed under two refs is diffed and sent to the LLM twice."
     },
     {
       "id": "run-security-auditor-use-stdin-dropped",
       "find": "PUSH_LINES=$(cat)\n",
       "replace": "PUSH_LINES=$(cat >/dev/null)\n",
-      "expectRed": [],
+      "expectRed": ["placeholder"],
       "note": "Models lefthook delivering no stdin (`use_stdin: true` removed): the hook reads no ref lines, treats the push as a no-op and approves it. lefthook.yml itself is graded by the static AC8 test and the real-lefthook AC9 tests."
     }
   ]
