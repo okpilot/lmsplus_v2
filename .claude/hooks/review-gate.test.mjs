@@ -379,7 +379,7 @@ test('logs a failed lock update and leaves the lock unset when pipeline.json is 
   }
 })
 
-// GROUP: root-fallback-restored, review-gate-no-arm
+// GROUP: root-fallback-restored
 test('refuses to arm and writes no lock when git cannot resolve the root', () => {
   const dir = makeDir()
   try {

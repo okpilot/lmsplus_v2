@@ -55,8 +55,7 @@
         "sets the lock when a gate-round agent is dispatched",
         "sets the lock when a conditional agent is dispatched",
         "arms on a gate-round dispatch where the same fixture leaves a tests-first dispatch unarmed",
-        "sets the lock again when the next round dispatches a reviewer",
-        "refuses to arm and writes no lock when git cannot resolve the root"
+        "sets the lock again when the next round dispatches a reviewer"
       ],
       "note": "A gate-round or conditional dispatch writes no lock — the round never locks edits."
     },
@@ -86,8 +85,8 @@
     },
     {
       "id": "review-gate-worktrees-exempt",
-      "find": "  if (!filePath.startsWith(WORKTREES_DIR)) return REPO_ROOT\n",
-      "replace": "  return REPO_ROOT\n",
+      "find": "  if (!filePath.startsWith(worktrees)) return root\n",
+      "replace": "  return root\n",
       "expectRed": [
         "allows a docs edit inside a .claude/worktrees/ checkout when the gate is armed",
         "allows an armed edit of a .testkit.mjs or .mutations.json under a worktree own .claude/hooks"
@@ -98,7 +97,13 @@
       "id": "review-gate-root-from-dirname",
       "find": "process.env.REVIEW_GATE_ROOT || mainCheckoutRoot()",
       "replace": "process.env.REVIEW_GATE_ROOT || path.join(__dirname, '..', '..')",
-      "expectRed": ["blocks an armed edit when the hook runs from an agent worktree copy"],
+      "expectRed": [
+        "blocks an armed edit when the hook runs from an agent worktree copy",
+        "refuses to arm and writes no lock when git cannot resolve the root",
+        "blocks an Edit of a non-exempt path when git cannot resolve the root",
+        "keeps the lock when plan-critic is dispatched and git cannot resolve the root",
+        "fails closed within the bound when git hangs"
+      ],
       "note": "The root comes from the hook's own location — a worktree copy of the hook looks for the lock in the worktree and finds none."
     },
     {
@@ -159,7 +164,12 @@
       "id": "root-fallback-restored",
       "find": "    return null\n  }\n}\n\nlet cachedRoot",
       "replace": "    return path.join(__dirname, '..', '..')\n  }\n}\n\nlet cachedRoot",
-      "expectRed": ["refuses to arm and writes no lock when git cannot resolve the root"],
+      "expectRed": [
+        "refuses to arm and writes no lock when git cannot resolve the root",
+        "blocks an Edit of a non-exempt path when git cannot resolve the root",
+        "keeps the lock when plan-critic is dispatched and git cannot resolve the root",
+        "fails closed within the bound when git hangs"
+      ],
       "note": "A git failure falls back to the hook's own location: a worktree copy arms or checks a lock the commit gate never reads."
     },
     {
