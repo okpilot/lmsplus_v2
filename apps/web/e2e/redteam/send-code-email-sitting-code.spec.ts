@@ -193,7 +193,7 @@ test.describe('Red Team: codes-tab Send email refuses a sitting code once its si
       errors.push(e instanceof Error ? e.message : String(e))
     }
     try {
-      await adminContext.close()
+      await adminContext?.close()
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e))
     }

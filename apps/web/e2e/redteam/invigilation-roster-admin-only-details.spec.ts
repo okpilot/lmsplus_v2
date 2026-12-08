@@ -18,6 +18,7 @@ import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { randomCode } from '../helpers/code-gen'
 import { getAdminClient } from '../helpers/supabase'
+import { skipNearUtcRollover } from '../helpers/utc-rollover'
 import {
   cleanupSittingFixtures,
   createSittingRpc,
@@ -162,6 +163,7 @@ test.describe('Red Team: roster email and code are admin-only (QB)', () => {
   })
 
   test('QB-2: an admin demoted to instructor mid-session loses email and code', async () => {
+    skipNearUtcRollover()
     const sid = await insertSittingRow(admin, { orgId, adminId: a2Id, scheduledAt: new Date() })
     track.sittingIds.push(sid)
     const live = randomCode()

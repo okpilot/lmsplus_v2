@@ -177,7 +177,7 @@ test.describe('Red Team: codes-tab void Server Action guard (NF)', () => {
       errors.push(e instanceof Error ? e.message : String(e))
     }
     try {
-      await adminContext.close()
+      await adminContext?.close()
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e))
     }
