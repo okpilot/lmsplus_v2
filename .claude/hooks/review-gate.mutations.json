@@ -185,6 +185,41 @@
       "replace": "const EXIT_REFUSED = 0",
       "expectRed": ["blocks an Edit of a non-exempt path when git cannot resolve the root"],
       "note": "An Edit with an unresolvable root is allowed instead of refused."
+    },
+    {
+      "id": "agent-failure-allows",
+      "find": "requireRoot('lock unchanged', EXIT_UNRESOLVED)",
+      "replace": "requireRoot('lock unchanged', 0)",
+      "expectRed": [
+        "refuses to arm and writes no lock when git cannot resolve the root",
+        "keeps the lock when plan-critic is dispatched and git cannot resolve the root",
+        "fails closed within the bound when git hangs"
+      ],
+      "note": "An Agent dispatch with an unresolvable root exits 0 instead of refusing."
+    },
+    {
+      "id": "empty-gitdir-accepted",
+      "find": "    if (!gitDir) {\n",
+      "replace": "    if (false) {\n",
+      "expectRed": [
+        "refuses to arm and writes no lock when git prints no common dir",
+        "blocks an in-project non-exempt Edit when git prints no common dir"
+      ],
+      "note": "Empty git output is accepted as a common dir, so the root resolves to the cwd."
+    },
+    {
+      "id": "outside-project-refused",
+      "find": "if (!filePath.startsWith(hookCheckout + path.sep)) process.exit(0)",
+      "replace": "if (false) process.exit(0)",
+      "expectRed": ["allows an Edit outside the hook checkout when git cannot resolve the root"],
+      "note": "A path outside the hook's checkout is refused when git fails."
+    },
+    {
+      "id": "exempt-refused-on-failure",
+      "find": "if (isExemptWhileLocked(hookRel)) process.exit(0)",
+      "replace": "if (false) process.exit(0)",
+      "expectRed": ["allows a lock-exempt in-project Edit when git cannot resolve the root"],
+      "note": "A lock-exempt in-project path is refused when git fails."
     }
   ]
 }
