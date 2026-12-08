@@ -405,3 +405,56 @@ test('blocks rm of a glob under a globbed .claude directory', () =>
   expectBlocked('rm -f .cl*/review-*'))
 test('allows rm -f *', () => expectAllowed('rm -f *'))
 test('blocks rm of a bare review-* glob', () => expectBlocked('rm review-*'))
+
+// GROUP: guard-bash-cp-destination-only
+test('allows cp of a file into the .claude directory', () => expectAllowed('cp foo.json .claude/'))
+// GROUP: guard-bash-cp-destination-only
+test('allows cp -r of .claude to a backup', () => expectAllowed('cp -r .claude /tmp/bak'))
+// GROUP: guard-bash-cp-destination-only
+test('allows cp of the lock to a temp file', () =>
+  expectAllowed('cp .claude/review-gate.lock /tmp/x'))
+// GROUP: guard-bash-cp-destination-only
+test('allows cp -t with the lock as a source into an unrelated directory', () =>
+  expectAllowed('cp -t /tmp .claude/review-gate.lock'))
+test('allows cp --target-directory=.claude of an unrelated file', () =>
+  expectAllowed('cp --target-directory=.claude x'))
+// GROUP: guard-bash-cp-destination-only
+test('allows cp -t .claude of an unrelated file', () => expectAllowed('cp -t .claude x'))
+// GROUP: guard-bash-cp-destination-only
+test('allows ln -s into .claude', () => expectAllowed('ln -s x .claude'))
+// GROUP: guard-bash-cp-destination-only
+test('allows ln of the lock to a temp file', () =>
+  expectAllowed('ln .claude/review-gate.lock /tmp/x'))
+test('blocks cp over the lock', () => expectBlocked('cp /dev/null .claude/review-gate.lock'))
+test('blocks cp -T over the lock', () => expectBlocked('cp -T /dev/null .claude/review-gate.lock'))
+test('blocks cp with several sources over the lock', () =>
+  expectBlocked('cp a b /dev/null .claude/review-gate.lock'))
+test('blocks ln -sf over the lock', () =>
+  expectBlocked('ln -sf /dev/null .claude/review-gate.lock'))
+test('blocks cp of a lock-named file into .claude', () =>
+  expectBlocked('cp /tmp/review-gate.lock .claude/'))
+test('blocks cp -t .claude of a lock-named file', () =>
+  expectBlocked('cp -t .claude /tmp/review-gate.lock'))
+test('blocks cp -t with an attached directory', () =>
+  expectBlocked('cp -t.claude /tmp/review-gate.lock'))
+test('blocks cp --target-directory .claude of a lock-named file', () =>
+  expectBlocked('cp --target-directory .claude /tmp/review-gate.lock'))
+test('blocks cp after -- over the lock', () =>
+  expectBlocked('cp -- /dev/null .claude/review-gate.lock'))
+test('blocks cp -S X over the lock', () =>
+  expectBlocked('cp -S .bak /dev/null .claude/review-gate.lock'))
+test('blocks mv of the lock', () => expectBlocked('mv .claude/review-gate.lock /tmp'))
+
+// GROUP: guard-bash-paren-comment
+test('allows an apostrophe in a comment inside $()', () => expectAllowed("x=$(ls # don't\n)"))
+// GROUP: guard-bash-paren-comment
+test('allows an apostrophe in a comment inside "$()"', () => expectAllowed('"$(ls # don\'t\n)"'))
+test('blocks git commit -n on the line after a comment inside $()', () =>
+  expectBlocked('x=$(ls # note\ngit commit -n -m y)'))
+test('allows a hash inside a word in $()', () => expectAllowed('x=$(echo a#b)'))
+test('allows a length expansion inside $()', () => expectAllowed(['$(echo $', '{#x})'].join('')))
+test('allows the argument count inside $()', () => expectAllowed('$(echo $#)'))
+test('allows a based number inside $(( ))', () => expectAllowed('$((16#ff))'))
+test('allows an escaped hash inside $()', () => expectAllowed('$(echo \\#x)'))
+test('allows a heredoc opened before a comment inside $()', () =>
+  expectAllowed('x=$(cat <<EOF # c\ngit commit -n\nEOF\n)'))

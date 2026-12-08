@@ -29,7 +29,7 @@
  * writes to `.git/hooks/*` or `lefthook-local.yml`, `include.path`/`includeIf`, a `case` pattern
  * `)` inside `$()`, `${VAR:=...}`/`read` assignments, interpreters (`node -e`), shells fed by
  * `-c --`, stdin or a pipe, brace expansion, long wrapper options and `exec -a`, `git` behind
- * package runners (lefthook behind them is covered).
+ * package runners (lefthook behind them is covered), `cp -a bak/. .claude/` (directory copy over the lock).
  * A glob word is a lock target unless its directory part is non-empty, not `.`, holds no glob
  * character and has no `.claude` segment. `$((...))` with adjacent closing parentheses is
  * arithmetic: `<<` is a shift there. Known false positive: `<<` with a word operand inside
@@ -147,6 +147,9 @@ function matchParen(s, open, arith = false) {
       i = j
     } else if (c === '$' && arithClose(s, i) >= 0) {
       i = arithClose(s, i)
+    } else if (!arith && c === '#' && (i === open + 1 || /[\s;&|()]/.test(s[i - 1]))) {
+      const e = s.indexOf('\n', i)
+      i = e < 0 ? s.length : e - 1
     } else if (!arith && c === '<' && s[i + 1] === '<' && s[i + 2] !== '<' && s[i - 1] !== '<') {
       const h = readHeredocDelim(s, i)
       if (!isShift(h.delim)) heredocs.push(h)
@@ -456,7 +459,8 @@ function simpleCommands(src, depth = 0) {
 }
 
 const HOOKSPATH = /core\.hookspath/i
-const LOCK_VERBS = new Set(['rm', 'unlink', 'mv', 'truncate', 'cp', 'ln', 'shred', 'tee', 'dd'])
+const LOCK_VERBS = new Set(['rm', 'unlink', 'mv', 'truncate', 'shred', 'tee', 'dd'])
+const COPY_VERBS = new Set(['cp', 'ln'])
 const GIT_GLOBAL_WITH_ARG = new Set([
   '-C',
   '--git-dir',
@@ -593,9 +597,51 @@ function assignRefusal(text) {
   return null
 }
 
+/** True when the basename of `p` is the lock name or a glob matching it. */
+function namesLock(p) {
+  const n = p.slice(p.lastIndexOf('/') + 1)
+  if (n === LOCK_NAME) return true
+  return /[*?[]/.test(n) && globMatchesLock(n) && /[a-z]/i.test(n.replace(/\[[^\]]*\]/g, ''))
+}
+
+const isClaudeDir = (p) => /(^|\/)\.claude\/?$/.test(p)
+
+/** Destination and sources of a cp / ln command line (options skipped; `-t DIR` is the destination). */
+function copyOperands(args) {
+  const pos = []
+  let target = null
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if (a === '--') {
+      pos.push(...args.slice(i + 1))
+      break
+    }
+    if (a.startsWith('--')) {
+      const [flag, val] = a.split(/=(.*)/s)
+      if (flag === '--target-directory') target = val ?? args[++i] ?? ''
+      else if (flag === '--suffix' && val === undefined) i++
+    } else if (a.length > 1 && a.startsWith('-')) {
+      for (let k = 1; k < a.length; k++) {
+        if (a[k] !== 't' && a[k] !== 'S') continue
+        const val = a.slice(k + 1) || (args[++i] ?? '')
+        if (a[k] === 't') target = val
+        break
+      }
+    } else pos.push(a)
+  }
+  if (target !== null) return { dest: target, sources: pos }
+  return { dest: pos.at(-1) ?? '', sources: pos.slice(0, -1) }
+}
+
+function copyOverwritesLock(args) {
+  const { dest, sources } = copyOperands(args)
+  return namesLock(dest) || (isClaudeDir(dest) && sources.some(namesLock))
+}
+
 function lockRefusal(name, cmd) {
   const args = cmd.argv.slice(1)
   if (LOCK_VERBS.has(name) && args.some(isLockTarget)) return LOCK_REASON
+  if (COPY_VERBS.has(name) && copyOverwritesLock(args)) return LOCK_REASON
   if (name === 'find' && args.some(isLockTarget) && args.some((a) => FIND_ACTIONS.has(a))) {
     return LOCK_REASON
   }

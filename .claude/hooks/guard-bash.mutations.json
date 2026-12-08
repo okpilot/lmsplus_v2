@@ -66,7 +66,23 @@
         "allows rm -f *",
         "allows rm of a glob in an unrelated directory",
         "allows taskset -c on a harmless command",
-        "allows taskset -p on a pid"
+        "allows taskset -p on a pid",
+        "allows a based number inside $(( ))",
+        "allows a hash inside a word in $()",
+        "allows a heredoc opened before a comment inside $()",
+        "allows a length expansion inside $()",
+        "allows an apostrophe in a comment inside \"$()\"",
+        "allows an apostrophe in a comment inside $()",
+        "allows an escaped hash inside $()",
+        "allows cp --target-directory=.claude of an unrelated file",
+        "allows cp -r of .claude to a backup",
+        "allows cp -t .claude of an unrelated file",
+        "allows cp -t with the lock as a source into an unrelated directory",
+        "allows cp of a file into the .claude directory",
+        "allows cp of the lock to a temp file",
+        "allows ln -s into .claude",
+        "allows ln of the lock to a temp file",
+        "allows the argument count inside $()"
       ],
       "note": "Forces the allow path to exit 2 instead of 0 — a benign command is blocked too."
     },
@@ -126,7 +142,8 @@
         "blocks git commit -n inside a backtick within arithmetic",
         "blocks git commit -n inside a subshell substitution",
         "blocks git commit -n inside a substitution within arithmetic",
-        "blocks git commit -n split by a continuation inside the command name"
+        "blocks git commit -n split by a continuation inside the command name",
+        "blocks git commit -n on the line after a comment inside $()"
       ],
       "note": "git commit -n (alone or clustered) is no longer refused."
     },
@@ -409,6 +426,31 @@
       "replace": "",
       "expectRed": ["allows rm of a glob in an unrelated directory"],
       "note": "A glob in an unrelated directory counts as a lock target again."
+    },
+    {
+      "id": "guard-bash-cp-destination-only",
+      "find": "if (COPY_VERBS.has(name) && copyOverwritesLock(args)) return LOCK_REASON",
+      "replace": "if (COPY_VERBS.has(name) && args.some(isLockTarget)) return LOCK_REASON",
+      "expectRed": [
+        "allows cp -r of .claude to a backup",
+        "allows cp -t .claude of an unrelated file",
+        "allows cp -t with the lock as a source into an unrelated directory",
+        "allows cp of a file into the .claude directory",
+        "allows cp of the lock to a temp file",
+        "allows ln -s into .claude",
+        "allows ln of the lock to a temp file"
+      ],
+      "note": "cp and ln test every operand as a lock target again, not only the destination."
+    },
+    {
+      "id": "guard-bash-paren-comment",
+      "find": "!arith && c === '#' &&",
+      "replace": "false &&",
+      "expectRed": [
+        "allows an apostrophe in a comment inside \"$()\"",
+        "allows an apostrophe in a comment inside $()"
+      ],
+      "note": "A # comment inside $(...) is no longer skipped, so a quote in it opens a string."
     }
   ],
   "notEncoded": [
