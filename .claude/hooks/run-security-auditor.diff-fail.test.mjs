@@ -65,7 +65,7 @@ test('exits 0 when the diff succeeds and is empty', () => {
 
 /**
  * A repo with a real `origin` upstream: `files` are committed on top of the pushed base, so the
- * hook's `"$REMOTE_REF"...HEAD` diff carries them. Without an upstream the hook blocks before the
+ * hook's `"$RANGE"` diff carries them. Without `origin/master` the hook blocks before the
  * LLM call, so every fixture whose verdict matters needs one.
  *
  * @param {string} prefix    `mkdtempSync` prefix

@@ -35,8 +35,8 @@ import { assertUsable } from './spawn.testkit.mjs'
 const DEFAULT_COMMITTED_CONTENT = 'base\nchanged\n'
 
 /**
- * Build a repo with a real `origin` upstream so `@{upstream}` resolves, then a COMMITTED change on
- * top — the hook's `"$REMOTE_REF"...HEAD` diff is a commit-to-commit comparison, not a
+ * Build a repo with a real `origin` upstream with `master` pushed, then a COMMITTED change on
+ * top — the hook's `"$RANGE"` diff is a commit-to-commit comparison, not a
  * working-tree one, so content must land in a real commit to be visible on it at all. Without an
  * upstream the hook blocks before the LLM call, so every fixture here has one.
  *
@@ -89,7 +89,7 @@ function runHookWithShim(shimBody, committedContent = DEFAULT_COMMITTED_CONTENT)
 }
 
 /**
- * Build an upstream repo where a COMMITTED `secret.txt` is hidden from the `"$REMOTE_REF"...HEAD`
+ * Build an upstream repo where a COMMITTED `secret.txt` is hidden from the `"$RANGE"`
  * diff by a local `diff.hide.textconv` driver. `file.txt` also changes so the overall diff isn't
  * emptied outright.
  *
@@ -245,7 +245,7 @@ test('blocks the push via the fallback scan when the CLI fails and a secret is i
 
 // CONTROL: red
 // GROUP: run-security-auditor-always-passes, run-security-auditor-textconv-upstream
-// MUTATION: dropping --no-textconv from the "$REMOTE_REF"...HEAD diff call lets a local
+// MUTATION: dropping --no-textconv from the "$RANGE" diff call lets a local
 // textconv driver empty a leaking file's diff, hiding its secret from the fallback scan.
 test('fallback scan still finds a secret a textconv driver hides on the upstream diff', () => {
   const built = setupUpstreamShimRepo(TIMEOUT_SHIM)
@@ -257,7 +257,7 @@ test('fallback scan still finds a secret a textconv driver hides on the upstream
 
 // CONTROL: red
 // GROUP: run-security-auditor-always-passes, run-security-auditor-extdiff-upstream
-// MUTATION: dropping --no-ext-diff from the "$REMOTE_REF"...HEAD diff call lets GIT_EXTERNAL_DIFF
+// MUTATION: dropping --no-ext-diff from the "$RANGE" diff call lets GIT_EXTERNAL_DIFF
 // hide every added line from the fallback scan.
 test('fallback scan still finds a secret GIT_EXTERNAL_DIFF hides on the upstream diff', () => {
   const built = setupShimRepo(TIMEOUT_SHIM, SECRET_COMMITTED_CONTENT)

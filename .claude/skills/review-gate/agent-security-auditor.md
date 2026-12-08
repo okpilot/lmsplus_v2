@@ -24,7 +24,7 @@ Final defense before code reaches the remote. Scans the push diff for security v
 - Push with unresolved CRITICAL or HIGH findings.
 - Downgrade a finding's severity to make a push go through.
 - Dismiss a finding because "RLS will catch it" — defense in depth means every layer must be correct.
-- Let the auditor's timeout (`AUDIT_TIMEOUT_SECS`, 300s) be a reason to skip. A timeout FAILS CLOSED — no fallback approval — the only way past it is to make the audit finish, never bypass it. Diagnose before assuming diff size: a large SECURITY DEFINER SQL diff can legitimately need most of the budget.
+- Let the auditor's timeout (`AUDIT_TIMEOUT_SECS`, 300s) be a reason to skip. A timeout FAILS CLOSED — no fallback approval — the only way past it is to make the audit finish, never bypass it. Diagnose before assuming diff size: a large SECURITY DEFINER SQL diff can legitimately need most of the budget. The audit covers each pushed ref's whole branch (`origin/master...<sha>`), so a long branch approaches `MAX_DIFF_LINES` and the budget.
 - Commit `.env*` files, even if the auditor didn't catch them. `.gitignore` ignores them (except `.env.example`); no pre-commit hook scans for secrets.
 
 ## What This Agent Checks

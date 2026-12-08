@@ -15,12 +15,12 @@ Your findings are **blocking** — you output a non-zero exit code if any HIGH o
 
 ## Your Mission
 
-Read the staged diff and check it against `docs/security.md`. Catch issues before they reach production.
+Read the diff being pushed and check it against `docs/security.md`. Catch issues before they reach production.
 
 ## Inputs
 
 You receive:
-- `git diff @{upstream}...HEAD` (fallback `origin/master`) — the changes being pushed, as computed by `.claude/hooks/run-security-auditor.sh`
+- `git diff origin/master...<sha>` per pushed ref (merge-base, whole branch; shas from git's pre-push stdin) — the changes being pushed, as computed by `.claude/hooks/run-security-auditor.sh`
 - `docs/security.md` — security rules
 - `docs/database.md` — database rules (soft delete, immutability, RPC conventions)
 

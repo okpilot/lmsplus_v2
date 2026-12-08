@@ -58,8 +58,8 @@ function assertNoprefixConfigActive(repoDir, diffArgs) {
 }
 
 /**
- * Build a repo with a real `origin` upstream so `@{upstream}` resolves, a repo-local
- * `color.ui always`, and a COMMITTED secret leak on top — the upstream `"$REMOTE_REF"...HEAD`
+ * Build a repo with a real `origin` upstream with `master` pushed, a repo-local
+ * `color.ui always`, and a COMMITTED secret leak on top — the upstream `"$RANGE"`
  * diff is a commit-to-commit comparison, so the leak must land in a real commit to be visible.
  *
  * @param {string} shimBody  a full shebang script written to the shim's `claude` executable
@@ -108,7 +108,7 @@ function setupUpstreamNoprefixShimRepo(shimBody) {
 
 // CONTROL: red
 // GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-timeout, run-security-auditor-color-upstream
-// MUTATION: dropping --no-color from the "$REMOTE_REF"...HEAD diff call lets a local
+// MUTATION: dropping --no-color from the "$RANGE" diff call lets a local
 // `color.ui always` wrap every added line in ANSI escapes, so the fallback scan's `^\+` secret
 // pattern never matches and the secret passes through unnoticed.
 test('fallback scan still finds a secret color.ui=always hides on the upstream diff', () => {
@@ -121,7 +121,7 @@ test('fallback scan still finds a secret color.ui=always hides on the upstream d
 
 // CONTROL: red
 // GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-timeout, run-security-auditor-noprefix-upstream
-// MUTATION: dropping --src-prefix=a/ --dst-prefix=b/ from the "$REMOTE_REF"...HEAD diff call
+// MUTATION: dropping --src-prefix=a/ --dst-prefix=b/ from the "$RANGE" diff call
 // lets a local `diff.noprefix true` strip the `b/` prefix from every header, so the fallback
 // scan's `^\+\+\+ b/.*\.env` pattern never matches a committed `.env` file.
 test('fallback scan still finds a .env file diff.noprefix=true hides on the upstream diff', () => {
