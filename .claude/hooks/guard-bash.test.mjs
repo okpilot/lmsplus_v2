@@ -202,3 +202,102 @@ test('allows a heredoc commit message that quotes blocked commands', () =>
   expectAllowed(
     "git commit -F - <<'EOF'\nfix: docs\n\ngit commit -n\nrm .claude/review-gate.lock\nEOF",
   ))
+
+// ---- #1901 fixup 1 ----
+const HEREDOC_MSG = "fix: it doesn't work"
+
+// GROUP: guard-bash-heredoc-subst-scanned
+test('allows git commit -m with a heredoc substitution whose body holds an apostrophe', () =>
+  expectAllowed(`git commit -m "$(cat <<'EOF'\n${HEREDOC_MSG}\nEOF\n)"`))
+// GROUP: guard-bash-heredoc-subst-scanned
+test('allows gh pr create --body with a heredoc substitution whose body holds an apostrophe', () =>
+  expectAllowed(`gh pr create --body "$(cat <<'EOF'\n${HEREDOC_MSG}\nEOF\n)"`))
+// GROUP: guard-bash-heredoc-subst-scanned
+test('allows an unquoted heredoc substitution whose body holds an apostrophe', () =>
+  expectAllowed(`git commit -m $(cat <<'EOF'\n${HEREDOC_MSG}\nEOF\n)`))
+// GROUP: guard-bash-heredoc-subst-scanned
+test('allows an unquoted-delimiter heredoc inside a substitution', () =>
+  expectAllowed(`echo "$(cat <<EOF\n${HEREDOC_MSG}\nEOF\n)"`))
+// GROUP: guard-bash-heredoc-subst-scanned
+test('allows a dash heredoc with a tab-indented terminator inside a substitution', () =>
+  expectAllowed(`echo "$(cat <<-EOF\n\t${HEREDOC_MSG}\n\tEOF\n)"`))
+// GROUP: guard-bash-heredoc-subst-scanned
+test('allows a double-quoted-delimiter heredoc inside a substitution', () =>
+  expectAllowed(`echo "$(cat <<"EOF"\n${HEREDOC_MSG}\nEOF\n)"`))
+// GROUP: guard-bash-heredoc-subst-scanned
+test('allows a heredoc body with unbalanced parentheses inside a substitution', () =>
+  expectAllowed('echo "$(cat <<\'EOF\'\nsmile :) ((\nEOF\n)"'))
+// GROUP: guard-bash-heredoc-subst-scanned
+test('allows a heredoc body holding git commit --no-verify inside a substitution', () =>
+  expectAllowed('echo "$(cat <<\'EOF\'\ngit commit --no-verify\nEOF\n)"'))
+test('allows a here-string inside a substitution', () => expectAllowed('echo $(cat <<< foo)'))
+test('allows arithmetic with a left shift', () => expectAllowed('echo $((1<<2))'))
+test('blocks git commit --no-verify inside a substitution', () =>
+  expectBlocked('echo $(git commit --no-verify -m x)'))
+// GROUP: guard-bash-heredoc-subst-scanned
+test('blocks git commit --no-verify after a heredoc inside a substitution', () =>
+  expectBlocked("echo $(cat <<'EOF'\nbody\nEOF\ngit commit --no-verify -m x\n)"))
+test('fails closed on a heredoc without a terminator inside a substitution', () => {
+  const r = runHook(payload("echo $(cat <<'EOF'\nbody )"))
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /unparseable command/)
+})
+
+// GROUP: guard-bash-wrapper-names-allowed, guard-bash-timeout-duration-allowed
+test('blocks git commit --no-verify behind timeout and a duration', () =>
+  expectBlocked('timeout 60 git commit --no-verify -m x'))
+// GROUP: guard-bash-wrapper-names-allowed, guard-bash-wrapper-values-allowed, guard-bash-timeout-duration-allowed
+test('blocks git commit --no-verify behind timeout -k and a duration', () =>
+  expectBlocked('timeout -k 5 60 git commit --no-verify -m x'))
+// GROUP: guard-bash-wrapper-values-allowed
+test('blocks git commit -n behind nice -n', () => expectBlocked('nice -n 5 git commit -n -m x'))
+test('blocks git commit -n behind nice -5', () => expectBlocked('nice -5 git commit -n -m x'))
+// GROUP: guard-bash-wrapper-values-allowed
+test('blocks git push --no-verify behind sudo -u', () =>
+  expectBlocked('sudo -u me git push --no-verify'))
+// GROUP: guard-bash-wrapper-values-allowed
+test('blocks git commit --no-verify behind sudo -u', () =>
+  expectBlocked('sudo -u me git commit --no-verify -m x'))
+// GROUP: guard-bash-wrapper-values-allowed
+test('blocks git commit --no-verify behind env -u', () =>
+  expectBlocked('env -u FOO git commit --no-verify -m x'))
+// GROUP: guard-bash-wrapper-values-allowed
+test('blocks git commit --no-verify behind env -C', () =>
+  expectBlocked('env -C /tmp git commit --no-verify -m x'))
+// GROUP: guard-bash-env-split-allowed
+test('blocks git commit --no-verify behind env -S', () =>
+  expectBlocked("env -S 'git commit --no-verify -m x'"))
+// GROUP: guard-bash-wrapper-values-allowed
+test('blocks git commit --no-verify behind xargs -I', () =>
+  expectBlocked('echo x | xargs -I X git commit --no-verify -m X'))
+// GROUP: guard-bash-wrapper-names-allowed
+test('blocks git commit --no-verify behind stdbuf', () =>
+  expectBlocked('stdbuf -oL git commit --no-verify -m x'))
+// GROUP: guard-bash-wrapper-names-allowed
+test('blocks git commit --no-verify behind ionice', () =>
+  expectBlocked('ionice -c 3 git commit --no-verify -m x'))
+// GROUP: guard-bash-wrapper-names-allowed
+test('blocks git commit --no-verify behind setsid', () =>
+  expectBlocked('setsid git commit --no-verify -m x'))
+// GROUP: guard-bash-wrapper-names-allowed
+test('blocks git commit --no-verify behind chronic', () =>
+  expectBlocked('chronic git commit --no-verify -m x'))
+// GROUP: guard-bash-package-runner-allowed
+test('blocks npx lefthook uninstall', () => expectBlocked('npx lefthook uninstall'))
+// GROUP: guard-bash-package-runner-allowed
+test('blocks pnpm exec lefthook uninstall', () => expectBlocked('pnpm exec lefthook uninstall'))
+// GROUP: guard-bash-package-runner-allowed
+test('blocks pnpm dlx lefthook uninstall', () => expectBlocked('pnpm dlx lefthook uninstall'))
+test('allows npx lefthook run pre-commit', () => expectAllowed('npx lefthook run pre-commit'))
+test('allows timeout 60 git commit -m x', () => expectAllowed('timeout 60 git commit -m x'))
+test('allows sudo -u me git status', () => expectAllowed('sudo -u me git status'))
+
+// GROUP: guard-bash-lefthook-other-allowed
+test('blocks LEFTHOOK_BIN assignment', () => expectBlocked('LEFTHOOK_BIN=true git commit -m x'))
+// GROUP: guard-bash-lefthook-other-allowed
+test('blocks export of LEFTHOOK_SKIP_OUTPUT', () => expectBlocked('export LEFTHOOK_SKIP_OUTPUT=1'))
+// GROUP: guard-bash-lefthook-verbose-refused
+test('allows LEFTHOOK_VERBOSE assignment', () =>
+  expectAllowed('LEFTHOOK_VERBOSE=1 git commit -m x'))
+// GROUP: guard-bash-lefthook-verbose-refused
+test('allows LEFTHOOK_QUIET assignment', () => expectAllowed('LEFTHOOK_QUIET=1 git commit -m x'))

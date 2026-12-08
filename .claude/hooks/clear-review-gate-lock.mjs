@@ -1,6 +1,7 @@
 // clear-review-gate-lock.mjs — the only route that clears the review-gate lock after a push (/fullpush step 11).
-// Clears .claude/review-gate.lock only when the branch's upstream ref equals HEAD and the upstream
-// ref was last updated after the lock's mtime, i.e. a push of HEAD happened after the round armed it.
+// Clears .claude/review-gate.lock only when refs/remotes/origin/<current branch> equals HEAD and that
+// ref's newest reflog entry (the push time, not the commit time) is in a later second than the lock's
+// mtime. The remote is always `origin`; a detached HEAD keeps the lock.
 // Exit 0: no lock, or lock cleared. Exit 1: lock kept (reason on stderr); git failures keep the lock.
 // guard-bash.js refuses every other lock delete.
 
@@ -35,12 +36,14 @@ try {
   if (!existsSync(lock)) process.exit(0)
   const lockMs = statSync(lock).mtimeMs
   const head = git('rev-parse', 'HEAD')
-  const upstreamRef = git('rev-parse', '--symbolic-full-name', '@{upstream}')
-  const upstream = git('rev-parse', upstreamRef)
-  if (head !== upstream) keep(`HEAD ${head} is not pushed (${upstreamRef} is ${upstream}).`)
-  const pushedSec = Number(git('log', '-g', '-1', '--format=%ct', upstreamRef))
-  if (!Number.isFinite(pushedSec)) keep(`no reflog time for ${upstreamRef}.`)
-  if (pushedSec * 1000 <= lockMs) keep(`${upstreamRef} was updated before the lock was set.`)
+  const pushedRef = `refs/remotes/origin/${git('symbolic-ref', '--short', 'HEAD')}`
+  const pushed = git('rev-parse', '--verify', pushedRef)
+  if (head !== pushed) keep(`HEAD ${head} is not pushed (${pushedRef} is ${pushed}).`)
+  const entry = git('log', '-g', '-1', '--date=unix', '--format=%gd', pushedRef)
+  const pushedSec = Number(/@\{(\d+)\}$/.exec(entry)?.[1])
+  if (!Number.isFinite(pushedSec)) keep(`no reflog time for ${pushedRef}.`)
+  if (pushedSec <= Math.floor(lockMs / 1000))
+    keep(`${pushedRef} was updated before the lock was set.`)
   rmSync(lock, { force: true })
   process.exit(0)
 } catch (err) {

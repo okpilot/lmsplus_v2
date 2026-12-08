@@ -36,7 +36,22 @@
         "allows cat of the lock with 2>&1",
         "allows ls of the lock",
         "allows the clear-review-gate-lock script",
-        "allows a heredoc commit message that quotes blocked commands"
+        "allows a heredoc commit message that quotes blocked commands",
+        "allows git commit -m with a heredoc substitution whose body holds an apostrophe",
+        "allows gh pr create --body with a heredoc substitution whose body holds an apostrophe",
+        "allows an unquoted heredoc substitution whose body holds an apostrophe",
+        "allows an unquoted-delimiter heredoc inside a substitution",
+        "allows a dash heredoc with a tab-indented terminator inside a substitution",
+        "allows a double-quoted-delimiter heredoc inside a substitution",
+        "allows a heredoc body with unbalanced parentheses inside a substitution",
+        "allows a heredoc body holding git commit --no-verify inside a substitution",
+        "allows a here-string inside a substitution",
+        "allows arithmetic with a left shift",
+        "allows npx lefthook run pre-commit",
+        "allows timeout 60 git commit -m x",
+        "allows sudo -u me git status",
+        "allows LEFTHOOK_VERBOSE assignment",
+        "allows LEFTHOOK_QUIET assignment"
       ],
       "note": "Forces the allow path to exit 2 instead of 0 — a benign command is blocked too."
     },
@@ -47,7 +62,21 @@
       "expectRed": [
         "blocks git commit --no-verify",
         "blocks git push --no-verify",
-        "blocks an abbreviated --no-ver flag"
+        "blocks an abbreviated --no-ver flag",
+        "blocks git commit --no-verify inside a substitution",
+        "blocks git commit --no-verify after a heredoc inside a substitution",
+        "blocks git commit --no-verify behind timeout and a duration",
+        "blocks git commit --no-verify behind timeout -k and a duration",
+        "blocks git push --no-verify behind sudo -u",
+        "blocks git commit --no-verify behind sudo -u",
+        "blocks git commit --no-verify behind env -u",
+        "blocks git commit --no-verify behind env -C",
+        "blocks git commit --no-verify behind env -S",
+        "blocks git commit --no-verify behind xargs -I",
+        "blocks git commit --no-verify behind stdbuf",
+        "blocks git commit --no-verify behind ionice",
+        "blocks git commit --no-verify behind setsid",
+        "blocks git commit --no-verify behind chronic"
       ],
       "note": "git --no-verify is no longer refused."
     },
@@ -62,20 +91,27 @@
       "id": "guard-bash-short-n-allowed",
       "find": "if (a[k] === 'n') return true",
       "replace": "if (a[k] === 'n') return false",
-      "expectRed": ["blocks git commit -n -m", "blocks clustered git commit -nm"],
+      "expectRed": [
+        "blocks git commit -n -m",
+        "blocks clustered git commit -nm",
+        "blocks git commit -n behind nice -n",
+        "blocks git commit -n behind nice -5"
+      ],
       "note": "git commit -n (alone or clustered) is no longer refused."
     },
     {
       "id": "guard-bash-lefthook-env-allowed",
-      "find": "if (/^LEFTHOOK(?:_EXCLUDE|_CONFIG)?$/.test(name)) {",
+      "find": "if (name.startsWith('LEFTHOOK') && !LEFTHOOK_HARMLESS.has(name)) {",
       "replace": "if (false) {",
       "expectRed": [
         "blocks LEFTHOOK=0 env prefix",
         "blocks LEFTHOOK_EXCLUDE env prefix",
         "blocks export LEFTHOOK=0",
-        "blocks LEFTHOOK_CONFIG env prefix"
+        "blocks LEFTHOOK_CONFIG env prefix",
+        "blocks LEFTHOOK_BIN assignment",
+        "blocks export of LEFTHOOK_SKIP_OUTPUT"
       ],
-      "note": "LEFTHOOK, LEFTHOOK_EXCLUDE and LEFTHOOK_CONFIG assignments are no longer refused."
+      "note": "LEFTHOOK* assignments are no longer refused."
     },
     {
       "id": "guard-bash-hookspath-allowed",
@@ -86,9 +122,14 @@
     },
     {
       "id": "guard-bash-lefthook-uninstall-allowed",
-      "find": "cmd.argv.slice(1).includes('uninstall')",
-      "replace": "cmd.argv.slice(1).includes('uninstallX')",
-      "expectRed": ["blocks lefthook uninstall"],
+      "find": ").includes('uninstall')",
+      "replace": ").includes('uninstallX')",
+      "expectRed": [
+        "blocks lefthook uninstall",
+        "blocks npx lefthook uninstall",
+        "blocks pnpm exec lefthook uninstall",
+        "blocks pnpm dlx lefthook uninstall"
+      ],
       "note": "lefthook uninstall is no longer refused."
     },
     {
@@ -146,6 +187,93 @@
         "fails closed on a 1.1MB payload ending in a destructive command after a no-op prefix"
       ],
       "note": "The >1MB refusal allows instead of blocking. Padding in front of a destructive command is how a denylist gets bypassed, so this is the branch that must never fail open. Reddens all three >1MB tests."
+    },
+    {
+      "id": "guard-bash-heredoc-subst-scanned",
+      "find": "c === '<' && s[i + 1] === '<' && s[i + 2] !== '<' && s[i - 1] !== '<'",
+      "replace": "false",
+      "expectRed": [
+        "allows git commit -m with a heredoc substitution whose body holds an apostrophe",
+        "allows gh pr create --body with a heredoc substitution whose body holds an apostrophe",
+        "allows an unquoted heredoc substitution whose body holds an apostrophe",
+        "allows an unquoted-delimiter heredoc inside a substitution",
+        "allows a dash heredoc with a tab-indented terminator inside a substitution",
+        "allows a double-quoted-delimiter heredoc inside a substitution",
+        "fails closed on a heredoc without a terminator inside a substitution"
+      ],
+      "note": "A heredoc body inside $(...) is scanned for quotes and parentheses instead of skipped."
+    },
+    {
+      "id": "guard-bash-wrapper-values-allowed",
+      "find": "if (valued?.has(opt)) w.shift()",
+      "replace": "if (false) w.shift()",
+      "expectRed": [
+        "blocks git commit --no-verify behind timeout -k and a duration",
+        "blocks git commit -n behind nice -n",
+        "blocks git push --no-verify behind sudo -u",
+        "blocks git commit --no-verify behind sudo -u",
+        "blocks git commit --no-verify behind env -u",
+        "blocks git commit --no-verify behind env -C",
+        "blocks git commit --no-verify behind xargs -I",
+        "blocks git commit --no-verify behind ionice"
+      ],
+      "note": "The value of a wrapper option (sudo -u X, env -u X, nice -n N, xargs -I X) is taken for the command name."
+    },
+    {
+      "id": "guard-bash-env-split-allowed",
+      "find": "name === 'env' && (opt === '-S' || opt === '--split-string') && w[0]",
+      "replace": "false",
+      "expectRed": ["blocks git commit --no-verify behind env -S"],
+      "note": "The string given to env -S is not split into command words."
+    },
+    {
+      "id": "guard-bash-timeout-duration-allowed",
+      "find": "if (name === 'timeout') w.shift()",
+      "replace": "if (false) w.shift()",
+      "expectRed": [
+        "blocks git commit --no-verify behind timeout and a duration",
+        "blocks git commit --no-verify behind timeout -k and a duration"
+      ],
+      "note": "The duration word after timeout is taken for the command name."
+    },
+    {
+      "id": "guard-bash-wrapper-names-allowed",
+      "find": "  'timeout',\n  'stdbuf',\n  'ionice',\n  'setsid',\n  'chronic',\n])",
+      "replace": "])",
+      "expectRed": [
+        "blocks git commit --no-verify behind timeout and a duration",
+        "blocks git commit --no-verify behind timeout -k and a duration",
+        "blocks git commit --no-verify behind stdbuf",
+        "blocks git commit --no-verify behind ionice",
+        "blocks git commit --no-verify behind setsid",
+        "blocks git commit --no-verify behind chronic"
+      ],
+      "note": "timeout, stdbuf, ionice, setsid and chronic are no longer stripped as wrappers."
+    },
+    {
+      "id": "guard-bash-package-runner-allowed",
+      "find": "if (!PACKAGE_RUNNERS.has(name)) return []",
+      "replace": "return []",
+      "expectRed": [
+        "blocks npx lefthook uninstall",
+        "blocks pnpm exec lefthook uninstall",
+        "blocks pnpm dlx lefthook uninstall"
+      ],
+      "note": "lefthook uninstall behind npx, pnpm exec or pnpm dlx is no longer refused."
+    },
+    {
+      "id": "guard-bash-lefthook-other-allowed",
+      "find": "if (name.startsWith('LEFTHOOK') && !LEFTHOOK_HARMLESS.has(name)) {",
+      "replace": "if (/^LEFTHOOK(?:_EXCLUDE|_CONFIG)?$/.test(name)) {",
+      "expectRed": ["blocks LEFTHOOK_BIN assignment", "blocks export of LEFTHOOK_SKIP_OUTPUT"],
+      "note": "Only LEFTHOOK, LEFTHOOK_EXCLUDE and LEFTHOOK_CONFIG are refused; other LEFTHOOK* names pass."
+    },
+    {
+      "id": "guard-bash-lefthook-verbose-refused",
+      "find": "!LEFTHOOK_HARMLESS.has(name)",
+      "replace": "true",
+      "expectRed": ["allows LEFTHOOK_VERBOSE assignment", "allows LEFTHOOK_QUIET assignment"],
+      "note": "LEFTHOOK_VERBOSE and LEFTHOOK_QUIET are refused too."
     }
   ],
   "notEncoded": [

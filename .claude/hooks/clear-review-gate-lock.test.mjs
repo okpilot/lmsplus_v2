@@ -109,3 +109,93 @@ test('keeps the lock and exits 1 when git fails', () => {
   assert.equal(r.status, 1)
   assert.equal(existsSync(path.join(base, '.claude', 'review-gate.lock')), true)
 })
+
+// ---- #1901 fixup 1 ----
+const SCRATCH_REMOTE = (repo) => path.join(path.dirname(repo), 'remote.git')
+
+function makeBranchRepo({ commitDate } = {}) {
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), 'clear-lock-')))
+  dirs.push(base)
+  const repo = path.join(base, 'repo')
+  execFileSync('git', ['init', '-q', '--bare', path.join(base, 'remote.git')])
+  execFileSync('git', ['init', '-q', '-b', 'master', repo])
+  mkdirSync(path.join(repo, '.claude'))
+  const env = commitDate
+    ? { ...process.env, GIT_COMMITTER_DATE: commitDate, GIT_AUTHOR_DATE: commitDate }
+    : process.env
+  execFileSync(
+    'git',
+    [
+      '-C',
+      repo,
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t',
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      'i',
+    ],
+    { stdio: 'pipe', env },
+  )
+  git(repo, 'remote', 'add', 'origin', SCRATCH_REMOTE(repo))
+  git(repo, 'push', '-q', '-u', 'origin', 'master')
+  return repo
+}
+
+// GROUP: clear-review-gate-lock-commit-time-used
+test('clears the lock when the pushed commit is older than the lock but the push is newer', () => {
+  const past = new Date(Date.now() - 3_600_000).toISOString()
+  const repo = makeBranchRepo({ commitDate: past })
+  git(repo, 'checkout', '-q', '-b', 'work')
+  setLock(repo, -100)
+  git(repo, 'push', '-q', '-u', 'origin', 'work')
+  const r = run(repo)
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(existsSync(lock(repo)), false)
+})
+
+// GROUP: clear-review-gate-lock-upstream-ref-used
+test('clears the lock for a branch tracking origin/master that was pushed to origin/<branch>', () => {
+  const repo = makeBranchRepo()
+  git(repo, 'checkout', '-q', '--track', '-b', 'feat/x', 'origin/master')
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'work')
+  setLock(repo, -100)
+  git(repo, 'push', '-q', 'origin', 'feat/x')
+  const r = run(repo)
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(existsSync(lock(repo)), false)
+})
+
+// GROUP: clear-review-gate-lock-always-passes
+test('keeps the lock for a branch tracking origin/master that was never pushed', () => {
+  const repo = makeBranchRepo()
+  git(repo, 'checkout', '-q', '--track', '-b', 'feat/x', 'origin/master')
+  setLock(repo, -100)
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.equal(existsSync(lock(repo)), true)
+})
+
+// GROUP: clear-review-gate-lock-always-passes
+test('keeps the lock when origin/<branch> equals HEAD but was updated before the lock', () => {
+  const repo = makeBranchRepo()
+  git(repo, 'checkout', '-q', '-b', 'feat/x')
+  git(repo, 'push', '-q', 'origin', 'feat/x')
+  setLock(repo, 100)
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.equal(existsSync(lock(repo)), true)
+})
+
+// GROUP: clear-review-gate-lock-always-passes
+test('keeps the lock on a detached HEAD', () => {
+  const repo = makeBranchRepo()
+  git(repo, 'checkout', '-q', '--detach')
+  setLock(repo, -100)
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.equal(existsSync(lock(repo)), true)
+})

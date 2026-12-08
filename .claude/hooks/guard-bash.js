@@ -9,15 +9,20 @@
  * never received a payload and silently allowed everything.)
  * Reference pattern: .claude/hooks/review-gate.js (stdin accumulate + parse on 'end').
  *
- * Commit-gate bypass refusals (#1901, Bash tool only; an MCP terminal or editor never reaches this
- * hook). The command is split into simple commands (quotes, heredocs, $(...) and backticks handled);
- * each is refused when it: passes --no-verify (or a prefix >= --no-v) to git; runs git commit with a
- * short flag cluster containing n; assigns LEFTHOOK, LEFTHOOK_EXCLUDE or LEFTHOOK_CONFIG; sets
- * core.hooksPath (git -c, git config, GIT_CONFIG_*); runs git clean -x/-X or lefthook uninstall;
- * deletes, moves, truncates or redirects into .claude/review-gate.lock (or its directory, or a glob
- * matching it). The lock is cleared only by .claude/hooks/clear-review-gate-lock.mjs.
- * An unterminated quote or unbalanced substitution is refused as an unparseable command.
- * Variable-indirected targets (`rm "$L"`) and interpreters (`node -e`) are not seen.
+ * Commit-gate bypass refusals (#1901): a heuristic for the Bash tool only; an MCP terminal or editor
+ * never reaches this hook. The command is split into simple commands (quotes, heredocs, $(...) and
+ * backticks handled; wrappers such as sudo, env, timeout, nice, xargs skipped with their option
+ * values); each is refused when it: passes --no-verify (or a prefix >= --no-v) to git; runs git
+ * commit with a short flag cluster containing n; assigns any LEFTHOOK* name except LEFTHOOK_VERBOSE
+ * and LEFTHOOK_QUIET; sets core.hooksPath (git -c, git config, GIT_CONFIG_*); runs git clean -x/-X
+ * or lefthook uninstall (also via npx, pnpm exec, pnpm dlx); deletes, moves, truncates or redirects
+ * into .claude/review-gate.lock (or its directory, or a glob matching it). The lock is cleared only
+ * by .claude/hooks/clear-review-gate-lock.mjs.
+ * An unterminated quote or unbalanced substitution (including a heredoc inside it with no
+ * terminator) is refused as an unparseable command.
+ * Not covered: variable indirection (`rm "$L"`), `$'\x..'` escapes, git aliases and GIT_CONFIG_*
+ * other than core.hooksPath, `git update-ref` of a remote-tracking ref, `git stash --all`, globs
+ * other than review-gate*, interpreters (`node -e`).
  */
 
 // ---- #1901: shell-style split into simple commands + per-command refusals ----
@@ -45,12 +50,70 @@ const WRAPPERS = new Set([
   'nice',
   'env',
   'xargs',
+  'timeout',
+  'stdbuf',
+  'ionice',
+  'setsid',
+  'chronic',
 ])
+const WRAPPER_VALUE_OPTS = {
+  sudo: new Set(['-u', '-g', '-C', '-h', '-p', '-r', '-t', '-U', '-D', '-T', '-R']),
+  env: new Set(['-u', '-C', '--unset', '--chdir']),
+  xargs: new Set(['-I', '-n', '-L', '-P', '-s', '-d', '-E', '-a']),
+  nice: new Set(['-n', '--adjustment']),
+  ionice: new Set(['-c', '-n', '-t', '-p', '-P', '-u']),
+  stdbuf: new Set(['-i', '-o', '-e']),
+  timeout: new Set(['-k', '-s', '--kill-after', '--signal']),
+}
+const PACKAGE_RUNNERS = new Set(['npx', 'pnpx', 'bunx', 'pnpm', 'npm', 'yarn', 'bun'])
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh'])
 
-/** Index of the `)` matching the `(` at `open`; quotes are skipped. */
+/** Reads the `<<[-]WORD` delimiter at `i` (on the `<<`); `end` is the index after it. */
+function readHeredocDelim(src, i) {
+  let k = i + 2
+  const strip = src[k] === '-'
+  if (strip) k++
+  while (' \t'.includes(src[k] ?? 'x')) k++
+  let delim = ''
+  let quoted = false
+  while (k < src.length && !/[\s;&|()<>]/.test(src[k])) {
+    const c = src[k]
+    if (c === "'" || c === '"') {
+      const e = src.indexOf(c, k + 1)
+      if (e < 0) throw new ParseError('unterminated quote')
+      delim += src.slice(k + 1, e)
+      k = e + 1
+      quoted = true
+    } else if (c === '\\') {
+      delim += src[k + 1] ?? ''
+      k += 2
+      quoted = true
+    } else {
+      delim += c
+      k++
+    }
+  }
+  if (!delim) throw new ParseError('heredoc without delimiter')
+  return { delim, strip, quoted, end: k }
+}
+
+/** Index after the heredoc body starting at `i` (end of input when the terminator line is missing). */
+function skipHeredocBody(src, i, h) {
+  let k = i
+  while (k < src.length) {
+    let e = src.indexOf('\n', k)
+    if (e < 0) e = src.length
+    const line = src.slice(k, e)
+    k = Math.min(e + 1, src.length)
+    if ((h.strip ? line.replace(/^\t+/, '') : line) === h.delim) return k
+  }
+  return k
+}
+
+/** Index of the `)` matching the `(` at `open`; quotes and heredoc bodies are skipped. */
 function matchParen(s, open) {
   let depth = 0
+  const heredocs = []
   for (let i = open; i < s.length; i++) {
     const c = s[i]
     if (c === '\\') i++
@@ -59,6 +122,12 @@ function matchParen(s, open) {
       while (j < s.length && s[j] !== c) j += c === '"' && s[j] === '\\' ? 2 : 1
       if (j >= s.length) throw new ParseError('unterminated quote')
       i = j
+    } else if (c === '<' && s[i + 1] === '<' && s[i + 2] !== '<' && s[i - 1] !== '<') {
+      const h = readHeredocDelim(s, i)
+      if (!/^\d+$/.test(h.delim)) heredocs.push(h)
+      i = h.end - 1
+    } else if (c === '\n' && heredocs.length) {
+      for (const h of heredocs.splice(0)) i = skipHeredocBody(s, i + 1, h) - 1
     } else if (c === '(') depth++
     else if (c === ')' && --depth === 0) return i
   }
@@ -195,32 +264,9 @@ class Parser {
   /** `<<[-]WORD`: read the delimiter; the body is skipped at the next newline. */
   heredoc() {
     this.flush()
-    this.i += 2
-    const { src } = this
-    const strip = src[this.i] === '-'
-    if (strip) this.i++
-    while (' \t'.includes(src[this.i] ?? 'x')) this.i++
-    let delim = ''
-    let quoted = false
-    while (this.i < src.length && !/[\s;&|()<>]/.test(src[this.i])) {
-      const c = src[this.i]
-      if (c === "'" || c === '"') {
-        const e = src.indexOf(c, this.i + 1)
-        if (e < 0) throw new ParseError('unterminated quote')
-        delim += src.slice(this.i + 1, e)
-        this.i = e + 1
-        quoted = true
-      } else if (c === '\\') {
-        delim += src[this.i + 1] ?? ''
-        this.i += 2
-        quoted = true
-      } else {
-        delim += c
-        this.i++
-      }
-    }
-    if (!delim) throw new ParseError('heredoc without delimiter')
-    this.heredocs.push({ delim, strip, quoted })
+    const { end, ...h } = readHeredocDelim(this.src, this.i)
+    this.i = end
+    this.heredocs.push(h)
   }
 
   skipHeredocBodies() {
@@ -303,6 +349,24 @@ class Parser {
 
 const base = (p) => p.slice(p.lastIndexOf('/') + 1)
 
+/** Drops `name`'s options (and their values) from the front of `w`. */
+function skipWrapperOptions(name, w) {
+  const valued = WRAPPER_VALUE_OPTS[name]
+  while (w[0]?.text.startsWith('-')) {
+    const opt = w.shift().text
+    if (valued?.has(opt)) w.shift()
+    else if (name === 'env' && (opt === '-S' || opt === '--split-string') && w[0]) {
+      const split = w
+        .shift()
+        .text.split(/\s+/)
+        .filter(Boolean)
+        .map((text) => ({ text, assign: /^[A-Za-z_][A-Za-z0-9_]*=/.test(text) }))
+      w.unshift(...split)
+    }
+  }
+  if (name === 'timeout') w.shift()
+}
+
 /** Leading `NAME=value` words and the argv behind them, wrappers (env, sudo, then, ...) stripped. */
 function simple(cmd) {
   const assigns = []
@@ -310,8 +374,7 @@ function simple(cmd) {
   for (;;) {
     while (w[0]?.assign) assigns.push(w.shift().text)
     if (!w[0] || !WRAPPERS.has(base(w[0].text))) break
-    w.shift()
-    while (w[0]?.text.startsWith('-')) w.shift()
+    skipWrapperOptions(base(w.shift().text), w)
   }
   return { assigns, argv: w.map((x) => x.text), redirs: cmd.redirs }
 }
@@ -358,6 +421,7 @@ const COMMIT_VALUE_LONG = new Set([
 ])
 const FIND_ACTIONS = new Set(['-delete', '-exec', '-execdir', '-ok'])
 const ENV_BUILTINS = new Set(['export', 'env', 'declare', 'typeset', 'readonly', 'local'])
+const LEFTHOOK_HARMLESS = new Set(['LEFTHOOK_VERBOSE', 'LEFTHOOK_QUIET'])
 const LOCK_REASON =
   'Refusing to delete, move or truncate the review-gate lock (use clear-review-gate-lock.mjs)'
 
@@ -444,7 +508,7 @@ function assignRefusal(text) {
   const eq = text.indexOf('=')
   if (eq <= 0) return null
   const name = text.slice(0, eq)
-  if (/^LEFTHOOK(?:_EXCLUDE|_CONFIG)?$/.test(name)) {
+  if (name.startsWith('LEFTHOOK') && !LEFTHOOK_HARMLESS.has(name)) {
     return `Refusing ${name} assignment (skips or redirects the commit gate)`
   }
   if (name.startsWith('GIT_CONFIG') && HOOKSPATH.test(text.slice(eq))) return HOOKSPATH_REASON
@@ -461,6 +525,17 @@ function lockRefusal(name, cmd) {
   return null
 }
 
+/** Arguments lefthook receives from `name args` (direct, or via npx / pnpm exec / pnpm dlx ...), else []. */
+function lefthookArgs(name, args) {
+  if (name === 'lefthook') return args
+  if (!PACKAGE_RUNNERS.has(name)) return []
+  const i = args.findIndex((a) => base(a) === 'lefthook')
+  const head = args.slice(0, i)
+  return i >= 0 && head.every((a) => a.startsWith('-') || ['exec', 'dlx', 'x', 'run'].includes(a))
+    ? args.slice(i + 1)
+    : []
+}
+
 /** Reason to refuse `cmd`, or null. */
 function simpleRefusal(cmd) {
   const name = base(cmd.argv[0] ?? '')
@@ -473,7 +548,7 @@ function simpleRefusal(cmd) {
     const r = gitRefusal(cmd.argv.slice(1))
     if (r) return r
   }
-  if (name === 'lefthook' && cmd.argv.slice(1).includes('uninstall')) {
+  if (lefthookArgs(name, cmd.argv.slice(1)).includes('uninstall')) {
     return 'Refusing lefthook uninstall'
   }
   return lockRefusal(name, cmd)
