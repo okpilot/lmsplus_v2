@@ -396,7 +396,7 @@ test('refuses to arm and writes no lock when git cannot resolve the root', () =>
   }
 })
 
-// GROUP: root-fallback-restored, edit-failure-allows
+// GROUP: root-fallback-restored, edit-failure-allows, nonexempt-refusal-allows
 test('blocks an Edit of a non-exempt path when git cannot resolve the root', () => {
   const dir = makeDir()
   try {
@@ -460,7 +460,7 @@ test('refuses to arm and writes no lock when git prints no common dir', () => {
   }
 })
 
-// GROUP: empty-gitdir-accepted
+// GROUP: empty-gitdir-accepted, nonexempt-refusal-allows
 test('blocks an in-project non-exempt Edit when git prints no common dir', () => {
   const dir = makeDir()
   try {
@@ -495,7 +495,7 @@ test('allows a lock-exempt in-project Edit when git cannot resolve the root', ()
   }
 })
 
-// GROUP: worktree-prefix-kept
+// GROUP: worktree-prefix-kept, nonexempt-refusal-allows
 test('blocks a guarded worktree Edit when git cannot resolve the root', () => {
   const dir = makeDir()
   try {
@@ -527,12 +527,24 @@ test('allows a lock-exempt worktree Edit when git cannot resolve the root', () =
   }
 })
 
-// GROUP: root-fallback-restored, edit-failure-allows
+// GROUP: root-fallback-restored, edit-failure-allows, missing-path-allowed
 test('blocks an Edit with no file_path when git cannot resolve the root', () => {
   const dir = makeDir()
   try {
     const r = runUnresolvable(dir, JSON.stringify({ tool_name: 'Edit', tool_input: {} }))
     assert.equal(r.status, 2)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: exempt-module-missing-allows
+test('blocks an in-project Edit when git cannot resolve the root and the exempt-path module is missing', () => {
+  const dir = makeDir()
+  try {
+    const r = runUnresolvable(dir, payload(path.join(dir, 'docs', 'x.md')), { exempt: false })
+    assert.equal(r.status, 2)
+    assert.match(r.stderr, /cannot resolve the lock root/)
   } finally {
     cleanup(dir)
   }

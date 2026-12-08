@@ -106,15 +106,18 @@ export function addWorktree(dir, name, branch) {
 /**
  * Hook copy inside a non-git temp dir, spawned WITHOUT REVIEW_GATE_ROOT, so git cannot resolve the
  * root. `gitShim` (sh script body) replaces `git` on PATH: omit for plain "not a repository".
+ * `exempt: false` omits review-gate-exempt.js from the copy.
  */
-export function runUnresolvable(dir, stdin, { gitShim, timeout = TIMEOUT_MS } = {}) {
+export function runUnresolvable(dir, stdin, { gitShim, timeout = TIMEOUT_MS, exempt = true } = {}) {
   mkdirSync(path.join(dir, '.claude', 'hooks'), { recursive: true })
   const copy = path.join(dir, '.claude', 'hooks', 'review-gate.js')
   copyFileSync(HOOK, copy)
-  copyFileSync(
-    path.join(path.dirname(HOOK), 'review-gate-exempt.js'),
-    path.join(dir, '.claude', 'hooks', 'review-gate-exempt.js'),
-  )
+  if (exempt) {
+    copyFileSync(
+      path.join(path.dirname(HOOK), 'review-gate-exempt.js'),
+      path.join(dir, '.claude', 'hooks', 'review-gate-exempt.js'),
+    )
+  }
   const env = { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(dir) }
   for (const k of ['REVIEW_GATE_ROOT', 'GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE']) delete env[k]
   if (gitShim) {
