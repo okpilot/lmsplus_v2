@@ -60,6 +60,7 @@ function refsRepo(prefix, verdict) {
 /** Create `branch` off master with `file` committed; returns its sha. HEAD ends on `back`. */
 function commitOn(git, repoDir, branch, file, content, back = 'master') {
   git(['checkout', '-q', '-B', branch, 'master'])
+  mkdirSync(path.dirname(join(repoDir, file)), { recursive: true })
   writeFileSync(join(repoDir, file), content)
   git(['add', '-A'])
   git(['commit', '-qm', `add ${file}`])
@@ -263,6 +264,71 @@ test('exits 1 without calling the auditor when one stdin line among good ones is
   )
   assert.equal(r.status, 1)
   assert.equal(existsSync(capture), false)
+})
+
+const CAP = 3000
+const bigLines = (tag, n = CAP + 500) =>
+  `${Array.from({ length: n }, (_, i) => `-- ${tag} line ${i}`).join('\n')}\n`
+
+// GROUP: run-security-auditor-always-passes, run-security-auditor-per-ref-budget
+test("audits every pushed ref when the first ref's security diff alone exceeds the line cap", () => {
+  const { built, git, capture, repoDir } = refsRepo('sec-aud-r8h-', VERDICT_APPROVED)
+  const s1 = commitOn(git, repoDir, 'B1', 'supabase/migrations/big.sql', bigLines('refone'))
+  const s2 = commitOn(
+    git,
+    repoDir,
+    'B2',
+    'supabase/migrations/small.sql',
+    'select distinctive_second_ref_marker;\n',
+  )
+  const r = runHookAndCleanup(
+    built,
+    {},
+    { input: pushLine('refs/heads/B1', s1) + pushLine('refs/heads/B2', s2) },
+  )
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(readFileSync(capture, 'utf8'), /distinctive_second_ref_marker/)
+})
+
+// GROUP: run-security-auditor-always-passes, run-security-auditor-per-ref-stat
+test('audits an over-cap ref with no security file by its stat while another ref has a security diff', () => {
+  const { built, git, capture, repoDir } = refsRepo('sec-aud-r8h2-', VERDICT_APPROVED)
+  const s1 = commitOn(git, repoDir, 'B1', 'big.ts', bigLines('refone').replaceAll('-- ', '// '))
+  const s2 = commitOn(
+    git,
+    repoDir,
+    'B2',
+    'supabase/migrations/small.sql',
+    'select distinctive_second_ref_marker;\n',
+  )
+  const r = runHookAndCleanup(
+    built,
+    {},
+    { input: pushLine('refs/heads/B1', s1) + pushLine('refs/heads/B2', s2) },
+  )
+  assert.equal(r.status, 0, r.stderr)
+  const prompt = readFileSync(capture, 'utf8')
+  assert.match(prompt, /^ ?big\.ts +\|/m)
+  assert.match(prompt, /distinctive_second_ref_marker/)
+})
+
+// GROUP: run-security-auditor-always-passes, run-security-auditor-per-ref-share
+test('keeps the filtered prompt within the line cap across refs', () => {
+  const { built, git, capture, repoDir } = refsRepo('sec-aud-r8h3-', VERDICT_APPROVED)
+  const s1 = commitOn(git, repoDir, 'B1', 'supabase/migrations/one.sql', bigLines('refone'))
+  const s2 = commitOn(git, repoDir, 'B2', 'supabase/migrations/two.sql', bigLines('reftwo'))
+  const r = runHookAndCleanup(
+    built,
+    {},
+    { input: pushLine('refs/heads/B1', s1) + pushLine('refs/heads/B2', s2) },
+  )
+  assert.equal(r.status, 0, r.stderr)
+  const prompt = readFileSync(capture, 'utf8')
+  const diffLines = prompt.match(/^\+-- ref(one|two) line \d+$/gm) ?? []
+  assert.ok(diffLines.length > 0, 'filtered diff content reached the prompt')
+  assert.ok(diffLines.length <= CAP + 20, `diff lines ${diffLines.length} exceed cap`)
+  assert.match(prompt, /^\+-- refone line 0$/m)
+  assert.match(prompt, /^\+-- reftwo line 0$/m)
 })
 
 // GROUP: run-security-auditor-use-stdin-dropped

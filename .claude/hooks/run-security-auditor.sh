@@ -82,7 +82,7 @@ while IFS= read -r line; do
   [ -n "$REF_DIFF" ] && ANY_DIFF=1
   RANGES+=("$RANGE")
   RANGE_REFS+=("$lref")
-  DIFF_FULL+="# ref $lref $lsha
+  DIFF_FULL+="# ref $lref $RANGE
 $REF_DIFF
 "
 done <<<"$PUSH_LINES"
@@ -106,6 +106,7 @@ echo "[security-auditor] Auditing changes before push ($DIFF_LINES lines)..."
 if [ "$DIFF_LINES" -gt "$MAX_DIFF_LINES" ]; then
   echo "[security-auditor] Diff too large ($DIFF_LINES lines). Filtering to security-sensitive files..."
   DIFF=""
+  SHARE=$((MAX_DIFF_LINES / ${#RANGES[@]}))
   for i in "${!RANGES[@]}"; do
     r="${RANGES[$i]}"
     FILTER_RC=0
@@ -119,45 +120,33 @@ if [ "$DIFF_LINES" -gt "$MAX_DIFF_LINES" ]; then
       exit 1
     fi
     if [ -n "$PART" ]; then
-      DIFF+="# ref ${RANGE_REFS[$i]} $r
-$PART
-"
-    fi
-  done
-
-  # If filtered diff is still too large, truncate
-  FILTERED_LINES=$(printf '%s' "$DIFF" | wc -l)
-  if [ "$FILTERED_LINES" -gt "$MAX_DIFF_LINES" ]; then
-    echo "[security-auditor] Filtered diff still large ($FILTERED_LINES lines). Truncating to $MAX_DIFF_LINES lines."
-    # Use awk instead of head to avoid SIGPIPE (exit 141) under `set -o pipefail`.
-    # `head -n` closes its stdin once the limit is reached, which causes the
-    # upstream `printf` to receive SIGPIPE and abort the script.
-    DIFF=$(printf '%s' "$DIFF" | awk -v max="$MAX_DIFF_LINES" 'NR <= max')
-    DIFF="$DIFF
-... (truncated — $FILTERED_LINES total lines, showing first $MAX_DIFF_LINES)"
-  fi
-
-  if [ -z "$DIFF" ]; then
-    echo "[security-auditor] No security-sensitive files changed. Running stat-only audit..."
-    for i in "${!RANGES[@]}"; do
-      r="${RANGES[$i]}"
+      PART_LINES=$(printf '%s\n' "$PART" | wc -l)
+      if [ "$PART_LINES" -gt "$SHARE" ]; then
+        echo "[security-auditor] Filtered diff of ${RANGE_REFS[$i]} still large ($PART_LINES lines). Truncating to $SHARE lines."
+        # Use awk instead of head to avoid SIGPIPE (exit 141) under `set -o pipefail`.
+        PART=$(printf '%s\n' "$PART" | awk -v max="$SHARE" 'NR <= max')
+        PART="$PART
+... (truncated ${RANGE_REFS[$i]} — $PART_LINES total lines, showing first $SHARE)"
+      fi
+    else
       STAT_RC=0
       PART=$(git diff --no-textconv --no-ext-diff --no-color "$r" --stat 2>/dev/null) || STAT_RC=$?
       if [ "$STAT_RC" -ne 0 ]; then
         echo "[security-auditor] stat of '$r' failed (exit $STAT_RC) — BLOCKING." >&2
         exit 1
       fi
-      if [ -n "$PART" ]; then
-        DIFF+="# ref ${RANGE_REFS[$i]} $r
+    fi
+    if [ -n "$PART" ]; then
+      DIFF+="# ref ${RANGE_REFS[$i]} $r
 $PART
 "
-      fi
-    done
-    if [ -z "$DIFF" ]; then
-      echo "[security-auditor] ${RANGES[*]} filtered to no security-sensitive file and its stat is" >&2
-      echo "  empty, so there is nothing to audit for a diff of $DIFF_LINES lines. BLOCKING." >&2
-      exit 1
     fi
+  done
+
+  if [ -z "$DIFF" ]; then
+    echo "[security-auditor] ${RANGES[*]} filtered to no security-sensitive file and its stat is" >&2
+    echo "  empty, so there is nothing to audit for a diff of $DIFF_LINES lines. BLOCKING." >&2
+    exit 1
   fi
 else
   DIFF="$DIFF_FULL"
