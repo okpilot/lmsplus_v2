@@ -453,6 +453,20 @@ test('reports BLOCKED when an early BLOCKED line precedes a pipe-buffer-sized bo
   assert.match(r.stdout, /BLOCKED verdict found/)
 })
 
+// GROUP: run-security-auditor-always-passes, run-security-auditor-approved-pipe
+// MUTATION: restoring `printf '%s\n' "$transcript" | grep -qE '^[[:space:]]*APPROVED...'` reads an
+// early APPROVED line on a transcript larger than the pipe buffer as no match and blocks the push.
+test('approves when an early APPROVED line precedes a pipe-buffer-sized body with no BLOCKED line', () => {
+  const r = spawnSync('bash', [HOOK, '--parse-verdict'], {
+    input: `APPROVED\n${OVERSIZE_FILLER}\n`,
+    encoding: 'utf8',
+    timeout: TIMEOUT_MS,
+    maxBuffer: 16 * 1024 * 1024,
+  })
+  assertUsable('run-security-auditor.sh --parse-verdict', r, TIMEOUT_MS)
+  assert.equal(r.status, 0)
+})
+
 const LARGE_SECRET_CONTENT = `base\nsk_live_FAKE_TEST_KEY_1234567890\n${OVERSIZE_FILLER}\n`
 
 // CONTROL: red

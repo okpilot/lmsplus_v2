@@ -272,6 +272,15 @@
       "note": "printf pipe into grep -q: on a transcript larger than the pipe buffer the early match makes printf take SIGPIPE, pipefail turns the pipeline into 141, the BLOCKED check reads as no match and a later APPROVED line approves the push."
     },
     {
+      "id": "run-security-auditor-approved-pipe",
+      "find": "  if grep -qE '^[[:space:]]*APPROVED[[:space:]]*$' <<<\"$transcript\"; then",
+      "replace": "  if printf '%s\\n' \"$transcript\" | grep -qE '^[[:space:]]*APPROVED[[:space:]]*$'; then",
+      "expectRed": [
+        "approves when an early APPROVED line precedes a pipe-buffer-sized body with no BLOCKED line"
+      ],
+      "note": "printf pipe into grep -q: on a transcript larger than the pipe buffer the early match makes printf take SIGPIPE, pipefail turns the pipeline into 141, the APPROVED check reads as no match and a genuine approval fails closed."
+    },
+    {
       "id": "run-security-auditor-failed-scan-pipe",
       "find": "\n  if grep -qE '^\\+.*(eyJ|sk_live_|service_role|-----BEGIN)' <<<\"$DIFF_FULL\"; then",
       "replace": "\n  if printf '%s' \"$DIFF_FULL\" | grep -qE '^\\+.*(eyJ|sk_live_|service_role|-----BEGIN)'; then",
