@@ -237,8 +237,8 @@
     },
     {
       "id": "run-security-auditor-stdin-pipe",
-      "find": "OUTPUT=$(\"$TIMEOUT_BIN\" -k 10",
-      "replace": "OUTPUT=$(cat \"$TMPFILE\" | \"$TIMEOUT_BIN\" -k 10",
+      "find": "OUTPUT=$(\"$TIMEOUT_BIN\" -k 10 \"$AUDIT_TIMEOUT_SECS\" env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u ANTHROPIC_DEFAULT_SONNET_MODEL claude --print \\\n  --model sonnet \\\n  --allowedTools \"Read\" \\\n  --no-session-persistence < \"$TMPFILE\" 2>&1)",
+      "replace": "OUTPUT=$(cat \"$TMPFILE\" | \"$TIMEOUT_BIN\" -k 10 \"$AUDIT_TIMEOUT_SECS\" env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u ANTHROPIC_DEFAULT_SONNET_MODEL claude --print \\\n  --model sonnet \\\n  --allowedTools \"Read\" \\\n  --no-session-persistence 2>&1)",
       "expectRed": [
         "blocks on a BLOCKED verdict from a CLI that never reads a prompt larger than the pipe buffer",
         "approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer"
