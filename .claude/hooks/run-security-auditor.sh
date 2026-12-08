@@ -9,11 +9,11 @@ set -euo pipefail
 # token stands alone on a line; otherwise exit 1 (fail closed).
 parse_verdict() {
   local transcript="$1"
-  if printf '%s\n' "$transcript" | grep -qE '^[[:space:]]*BLOCKED'; then
+  if grep -qE '^[[:space:]]*BLOCKED' <<<"$transcript"; then
     echo "[security-auditor] BLOCKED verdict found. Push blocked."
     return 1
   fi
-  if printf '%s\n' "$transcript" | grep -qE '^[[:space:]]*APPROVED[[:space:]]*$'; then
+  if grep -qE '^[[:space:]]*APPROVED[[:space:]]*$' <<<"$transcript"; then
     return 0
   fi
   echo "[security-auditor] No deterministic APPROVED verdict found. Failing closed — push blocked."
@@ -140,30 +140,27 @@ OUTPUT=$("$TIMEOUT_BIN" -k 10 "$AUDIT_TIMEOUT_SECS" env -u CLAUDECODE -u CLAUDE_
     ISSUES=0
 
     # Check for .env files in diff
-    if printf '%s' "$DIFF_FULL" | grep -q '^\+\+\+ b/.*\.env'; then
+    if grep -q '^\+\+\+ b/.*\.env' <<<"$DIFF_FULL"; then
       echo "[CRITICAL] .env file being committed!"
       ISSUES=$((ISSUES + 1))
     fi
 
     # Check for hardcoded secrets
-    if printf '%s' "$DIFF_FULL" | grep -qE '^\+.*(eyJ|sk_live_|service_role|-----BEGIN)'; then
+    if grep -qE '^\+.*(eyJ|sk_live_|service_role|-----BEGIN)' <<<"$DIFF_FULL"; then
       echo "[CRITICAL] Potential secret/credential in diff!"
       ISSUES=$((ISSUES + 1))
     fi
 
     # Check for SELECT * on questions
-    if printf '%s' "$DIFF_FULL" | grep -qE "^\+.*select\('\*'\).*questions|^\+.*SELECT \* FROM questions"; then
+    if grep -qE "^\+.*select\('\*'\).*questions|^\+.*SELECT \* FROM questions" <<<"$DIFF_FULL"; then
       echo "[CRITICAL] Direct SELECT * on questions table (answer exposure risk)!"
       ISSUES=$((ISSUES + 1))
     fi
 
     # Check for adminClient in added lines of app/ files
-    if printf '%s' "$DIFF_FULL" | grep -E '^\+.*adminClient' | grep -v '^\+\+\+' | grep -q 'adminClient'; then
-      # Verify it's in an app/ file by checking surrounding file headers
-      if printf '%s' "$DIFF_FULL" | awk '/^\+\+\+ b\/apps\/web\/app\/.*\.tsx?/{found=1} /^\+\+\+ b\//{if(!/apps\/web\/app\//)found=0} found && /^\+[^+]/ && /adminClient/{print; exit}' | grep -q 'adminClient'; then
-        echo "[HIGH] adminClient used in app/ code!"
-        ISSUES=$((ISSUES + 1))
-      fi
+    if awk '/^\+\+\+ b\/apps\/web\/app\/.*\.tsx?/{found=1} /^\+\+\+ b\//{if(!/apps\/web\/app\//)found=0} found && /^\+[^+]/ && /adminClient/{print; exit}' <<<"$DIFF_FULL" | grep -q 'adminClient'; then
+      echo "[HIGH] adminClient used in app/ code!"
+      ISSUES=$((ISSUES + 1))
     fi
 
     if [ "$ISSUES" -gt 0 ]; then
@@ -176,20 +173,20 @@ OUTPUT=$("$TIMEOUT_BIN" -k 10 "$AUDIT_TIMEOUT_SECS" env -u CLAUDECODE -u CLAUDE_
   # Same diagnostic scan as the timeout branch, and the same contract: it can add a block reason,
   # never remove one. Finding nothing falls through to fail_closed_no_llm_output, which exits 1.
   ISSUES=0
-  if printf '%s' "$DIFF_FULL" | grep -q '^\+\+\+ b/.*\.env'; then
+  if grep -q '^\+\+\+ b/.*\.env' <<<"$DIFF_FULL"; then
     echo "[CRITICAL] .env file being committed!"
     ISSUES=$((ISSUES + 1))
   fi
-  if printf '%s' "$DIFF_FULL" | grep -qE '^\+.*(eyJ|sk_live_|service_role|-----BEGIN)'; then
+  if grep -qE '^\+.*(eyJ|sk_live_|service_role|-----BEGIN)' <<<"$DIFF_FULL"; then
     echo "[CRITICAL] Potential secret/credential in diff!"
     ISSUES=$((ISSUES + 1))
   fi
-  if printf '%s' "$DIFF_FULL" | grep -qE "^\+.*select\('\*'\).*questions|^\+.*SELECT \* FROM questions"; then
+  if grep -qE "^\+.*select\('\*'\).*questions|^\+.*SELECT \* FROM questions" <<<"$DIFF_FULL"; then
     echo "[CRITICAL] Direct SELECT * on questions table (answer exposure risk)!"
     ISSUES=$((ISSUES + 1))
   fi
   # Check for adminClient in added lines of app/ files
-  if printf '%s' "$DIFF_FULL" | awk '/^\+\+\+ b\/apps\/web\/app\/.*\.tsx?/{found=1} /^\+\+\+ b\//{if(!/apps\/web\/app\//)found=0} found && /^\+[^+]/ && /adminClient/{print; exit}' | grep -q 'adminClient'; then
+  if awk '/^\+\+\+ b\/apps\/web\/app\/.*\.tsx?/{found=1} /^\+\+\+ b\//{if(!/apps\/web\/app\//)found=0} found && /^\+[^+]/ && /adminClient/{print; exit}' <<<"$DIFF_FULL" | grep -q 'adminClient'; then
     echo "[HIGH] adminClient used in app/ code!"
     ISSUES=$((ISSUES + 1))
   fi

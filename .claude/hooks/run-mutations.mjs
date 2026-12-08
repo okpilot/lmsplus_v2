@@ -62,7 +62,7 @@
 //   - `expectRed` is compared as an EXACT SET. A mutation that reddens a superset of the named
 //     tests is reported MISMATCH, not CAUGHT — §7 calls a comment naming fewer tests than it
 //     actually breaks "under-specific", and silently passing it would launder that defect;
-//   - an unexpected red (`also went red:`) and a red baseline (under its data file's first FAULT) print their TAP diagnostic lines;
+//   - an unexpected red (`also went red:`) and a red baseline (under the first FAULT of its data file that carries one) print their TAP diagnostic lines;
 //   - the worktree is built from HEAD by default, so an UNCOMMITTED edit to a target or a suite is
 //     not what gets graded. The run measures the committed tree; that is what a commit message
 //     claims about. `--staged` is the stated exception: it builds the worktree from a commit made
@@ -169,7 +169,7 @@ export function parseTap(text) {
 function addDiagLine(points, text) {
   if (/^(duration_ms|location):/.test(text)) return
   text = text.replace(
-    /(?:\/[^\s/()'"]+)*\/run-mutations-(?:baseline-)?[A-Za-z0-9]{6}(?=[/\s:)'"]|$)/g,
+    /(?:\/[^\s/()'"]+)*\/run-mutations-(?:baseline-)?[A-Za-z0-9]{6}(?![A-Za-z0-9_-]|\.[A-Za-z0-9])/g,
     '<scratch>',
   )
   points[points.length - 1].diag.push(text)

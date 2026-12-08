@@ -239,3 +239,16 @@ test('parseTap adds no -- separator when the later duplicate-named point has no 
   )
   assert.deepEqual(tap.diagByName.get('same name'), ["error: 'first'"])
 })
+
+// GROUP: scrub-regex-reverted, diag-capture-dropped, diag-block-skip-dropped
+test('parseTap replaces a scratch path ended by punctuation, and keeps a sentence-final dot', () => {
+  const root = '/tmp/run-mutations-aB3xYz'
+  for (const end of [',', ']', ';', '>', '`']) {
+    assert.equal(
+      diagOfLine(`a ${root}${end} b`),
+      `error: 'a <scratch>${end} b'`,
+      `terminator ${JSON.stringify(end)}`,
+    )
+  }
+  assert.equal(diagOfLine(`failed in ${root}.`), "error: 'failed in <scratch>.'")
+})

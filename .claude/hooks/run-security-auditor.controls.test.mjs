@@ -21,6 +21,7 @@ import test from 'node:test'
 import {
   commitInit,
   gitFactory,
+  HOOK,
   initBareRemote,
   initShimScratch,
   KILL_AFTER_TIMEOUT_SHIM,
@@ -28,6 +29,7 @@ import {
   TIMEOUT_MS,
   TIMEOUT_SHIM,
 } from './run-security-auditor.testkit.mjs'
+import { assertUsable } from './spawn.testkit.mjs'
 
 /** The default committed change — no secret, no `.env`, no `SELECT *`, no `adminClient`. */
 const DEFAULT_COMMITTED_CONTENT = 'base\nchanged\n'
@@ -427,4 +429,45 @@ test('approves on an APPROVED verdict from a CLI that never reads a prompt large
   assert.equal(r.status, 0)
   assert.match(r.stdout, /Push approved/)
   assert.doesNotMatch(r.stdout, /Agent failed/)
+})
+
+// Transcript/diff bigger than the pipe buffer, on ONE line: a `printf | grep -q` reader exits at
+// the first match and SIGPIPEs the writer; pipefail then reports "no match".
+const OVERSIZE_FILLER = 'x'.repeat(300_000)
+
+// GROUP: run-security-auditor-verdict-pipe
+// MUTATION: restoring `printf '%s\n' "$transcript" | grep -qE '^[[:space:]]*BLOCKED'` skips the
+// BLOCKED branch on a transcript larger than the pipe buffer; the later APPROVED line then wins.
+test('reports BLOCKED when an early BLOCKED line precedes a pipe-buffer-sized body and a later APPROVED line', () => {
+  const r = spawnSync('bash', [HOOK, '--parse-verdict'], {
+    input: `BLOCKED: x\n${OVERSIZE_FILLER}\nAPPROVED\n`,
+    encoding: 'utf8',
+    timeout: TIMEOUT_MS,
+    maxBuffer: 16 * 1024 * 1024,
+  })
+  assertUsable('run-security-auditor.sh --parse-verdict', r, TIMEOUT_MS)
+  assert.equal(r.status, 1)
+  assert.match(r.stdout, /BLOCKED verdict found/)
+})
+
+const LARGE_SECRET_CONTENT = `base\nsk_live_FAKE_TEST_KEY_1234567890\n${OVERSIZE_FILLER}\n`
+
+// CONTROL: red
+// GROUP: run-security-auditor-always-passes, run-security-auditor-failed-scan-pipe
+// MUTATION: restoring the `printf | grep -q` secret check in the agent-failed branch drops the
+// [CRITICAL] line when the diff is larger than the pipe buffer.
+test('names the secret in the agent-failed branch when the diff is larger than the pipe buffer', () => {
+  const r = runHookWithShim(CLI_FAILURE_SHIM, LARGE_SECRET_CONTENT)
+  assert.notEqual(r.status, 0)
+  assert.match(r.stdout, /\[CRITICAL\] Potential secret\/credential in diff!/)
+})
+
+// CONTROL: red
+// GROUP: run-security-auditor-always-passes, run-security-auditor-timeout-scan-pipe
+// MUTATION: restoring the `printf | grep -q` secret check in the timeout branch drops the
+// [CRITICAL] line when the diff is larger than the pipe buffer.
+test('names the secret in the timeout branch when the diff is larger than the pipe buffer', () => {
+  const r = runHookWithShim(TIMEOUT_SHIM, LARGE_SECRET_CONTENT)
+  assert.notEqual(r.status, 0)
+  assert.match(r.stdout, /\[CRITICAL\] Potential secret\/credential in diff!/)
 })

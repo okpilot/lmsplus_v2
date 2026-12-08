@@ -244,6 +244,33 @@
         "approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer"
       ],
       "note": "Feeds the prompt through `cat | CLI`: a CLI that exits without reading stdin gives `cat` SIGPIPE, pipefail makes the pipeline exit 141 and the hook reports 'Agent failed' instead of the CLI's verdict."
+    },
+    {
+      "id": "run-security-auditor-verdict-pipe",
+      "find": "  if grep -qE '^[[:space:]]*BLOCKED' <<<\"$transcript\"; then",
+      "replace": "  if printf '%s\\n' \"$transcript\" | grep -qE '^[[:space:]]*BLOCKED'; then",
+      "expectRed": [
+        "reports BLOCKED when an early BLOCKED line precedes a pipe-buffer-sized body and a later APPROVED line"
+      ],
+      "note": "printf pipe into grep -q: on a transcript larger than the pipe buffer the early match makes printf take SIGPIPE, pipefail turns the pipeline into 141, the BLOCKED check reads as no match and a later APPROVED line approves the push."
+    },
+    {
+      "id": "run-security-auditor-failed-scan-pipe",
+      "find": "\n  if grep -qE '^\\+.*(eyJ|sk_live_|service_role|-----BEGIN)' <<<\"$DIFF_FULL\"; then",
+      "replace": "\n  if printf '%s' \"$DIFF_FULL\" | grep -qE '^\\+.*(eyJ|sk_live_|service_role|-----BEGIN)'; then",
+      "expectRed": [
+        "names the secret in the agent-failed branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "The agent-failed diagnostic secret scan reads through a printf pipe: on a diff larger than the pipe buffer the scan misses the secret and the reason line is dropped."
+    },
+    {
+      "id": "run-security-auditor-timeout-scan-pipe",
+      "find": "\n    if grep -qE '^\\+.*(eyJ|sk_live_|service_role|-----BEGIN)' <<<\"$DIFF_FULL\"; then",
+      "replace": "\n    if printf '%s' \"$DIFF_FULL\" | grep -qE '^\\+.*(eyJ|sk_live_|service_role|-----BEGIN)'; then",
+      "expectRed": [
+        "names the secret in the timeout branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "Same as the agent-failed scan, in the timeout branch."
     }
   ]
 }
