@@ -108,7 +108,8 @@
         "refuses to arm and writes no lock when git prints no common dir",
         "blocks an in-project non-exempt Edit when git prints no common dir",
         "blocks an Edit with no file_path when git cannot resolve the root",
-        "blocks a guarded worktree Edit when git cannot resolve the root"
+        "blocks a guarded worktree Edit when git cannot resolve the root",
+        "blocks an in-project Edit when git cannot resolve the root and the exempt-path module is missing"
       ],
       "note": "The root comes from the hook's own location — a worktree copy of the hook looks for the lock in the worktree and finds none."
     },
@@ -176,7 +177,8 @@
         "keeps the lock when plan-critic is dispatched and git cannot resolve the root",
         "fails closed within the bound when git hangs",
         "blocks an Edit with no file_path when git cannot resolve the root",
-        "blocks a guarded worktree Edit when git cannot resolve the root"
+        "blocks a guarded worktree Edit when git cannot resolve the root",
+        "blocks an in-project Edit when git cannot resolve the root and the exempt-path module is missing"
       ],
       "note": "A git failure falls back to the hook's own location: a worktree copy arms or checks a lock the commit gate never reads."
     },
@@ -195,7 +197,8 @@
         "blocks an Edit of a non-exempt path when git cannot resolve the root",
         "blocks an in-project non-exempt Edit when git prints no common dir",
         "blocks an Edit with no file_path when git cannot resolve the root",
-        "blocks a guarded worktree Edit when git cannot resolve the root"
+        "blocks a guarded worktree Edit when git cannot resolve the root",
+        "blocks an in-project Edit when git cannot resolve the root and the exempt-path module is missing"
       ],
       "note": "An Edit with an unresolvable root is allowed instead of refused."
     },
@@ -250,8 +253,8 @@
     },
     {
       "id": "missing-path-allowed",
-      "find": "if (typeof rawPath !== string || !rawPath) refuseWithoutRoot()",
-      "replace": "if (typeof rawPath !== string || !rawPath) process.exit(0)",
+      "find": "if (typeof rawPath !== 'string' || !rawPath) refuseWithoutRoot()",
+      "replace": "if (typeof rawPath !== 'string' || !rawPath) process.exit(0)",
       "expectRed": ["blocks an Edit with no file_path when git cannot resolve the root"],
       "note": "An Edit with no file_path is allowed when git fails."
     },
