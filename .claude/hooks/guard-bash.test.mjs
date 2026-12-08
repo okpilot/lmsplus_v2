@@ -343,3 +343,65 @@ test('blocks git config --add core.hooksPath x', () =>
   expectBlocked('git config --add core.hooksPath x'))
 test('blocks git config --replace-all core.hooksPath x', () =>
   expectBlocked('git config --replace-all core.hooksPath x'))
+
+// ---- #1901 fixup 3 ----
+// GROUP: guard-bash-continuation-skipped
+test('blocks --no-verify after a line continuation behind &&', () =>
+  expectBlocked('echo a && \\\n  git commit --no-verify -m y'))
+// GROUP: guard-bash-continuation-skipped
+test('blocks a LEFTHOOK assignment after a line continuation', () =>
+  expectBlocked('echo a && \\\nLEFTHOOK=0 git commit -m y'))
+test('blocks git commit -n split by a continuation inside the command name', () =>
+  expectBlocked('gi\\\nt commit -n -m x'))
+test('blocks git commit -n after a continuation between words', () =>
+  expectBlocked('git \\\n commit -n'))
+test('blocks -n after a continuation inside a double-quoted message', () =>
+  expectBlocked('git commit -m "a\\\nb" -n'))
+test('allows a backslash-newline inside a single-quoted message', () =>
+  expectAllowed("git commit -m 'a\\\nb'"))
+test('allows a continuation before a commit message flag', () =>
+  expectAllowed('git commit \\\n  -m "x"'))
+test('allows a backslash at the end of input', () => expectAllowed('echo x \\'))
+test('blocks git commit -n after a continuation inside a substitution', () =>
+  expectBlocked('echo "$(echo a && \\\n git commit -n -m x)"'))
+
+// GROUP: guard-bash-taskset-wrapper
+test('blocks git commit -n behind taskset -c', () =>
+  expectBlocked('taskset -c 0-3 git commit -n -m y'))
+// GROUP: guard-bash-taskset-wrapper
+test('blocks git commit -n behind taskset -c with an attached list', () =>
+  expectBlocked('taskset -c0-3 git commit -n -m y'))
+// GROUP: guard-bash-taskset-wrapper
+test('blocks git commit -n behind taskset --cpu-list=', () =>
+  expectBlocked('taskset --cpu-list=0-3 git commit -n -m y'))
+// GROUP: guard-bash-taskset-wrapper
+test('blocks git commit -n behind taskset with a mask', () =>
+  expectBlocked('taskset 0x3 git commit -n -m y'))
+// GROUP: guard-bash-unbuffer-wrapper
+test('blocks git commit -n behind unbuffer', () => expectBlocked('unbuffer git commit -n -m y'))
+test('allows taskset -p on a pid', () => expectAllowed('taskset -p 0x3 1234'))
+test('allows taskset -c on a harmless command', () => expectAllowed('taskset -c 0-3 ls'))
+
+// GROUP: guard-bash-arith-no-heredoc
+test('allows arithmetic with a left shift by a name', () => expectAllowed('echo $((a<<b))'))
+// GROUP: guard-bash-arith-no-heredoc
+test('allows arithmetic with a spaced left shift', () => expectAllowed('echo $((1 << n))'))
+test('blocks git commit -n after an arithmetic left shift', () =>
+  expectBlocked('echo $((a<<b)) && git commit -n -m x'))
+test('blocks git commit -n inside a substitution within arithmetic', () =>
+  expectBlocked('echo $(( $(git commit -n -m x) + 1 ))'))
+test('blocks git commit -n inside a backtick within arithmetic', () =>
+  expectBlocked('echo $(( `git commit -n -m x` + 1 ))'))
+test('blocks git commit -n inside a subshell substitution', () =>
+  expectBlocked('echo $((git commit -n -m x) | cat)'))
+
+// GROUP: guard-bash-lock-glob-dir
+test('allows rm of a glob in an unrelated directory', () => expectAllowed('rm -f /tmp/foo/*.lock'))
+test('blocks rm of a ./review-* glob', () => expectBlocked('rm ./review-*'))
+test('blocks rm of a ./*.lock glob', () => expectBlocked('rm -f ./*.lock'))
+test('blocks rm of an absolute .claude/*.lock glob', () =>
+  expectBlocked('rm -f /abs/.claude/*.lock'))
+test('blocks rm of a glob under a globbed .claude directory', () =>
+  expectBlocked('rm -f .cl*/review-*'))
+test('allows rm -f *', () => expectAllowed('rm -f *'))
+test('blocks rm of a bare review-* glob', () => expectBlocked('rm review-*'))

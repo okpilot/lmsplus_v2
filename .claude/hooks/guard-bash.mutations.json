@@ -57,7 +57,16 @@
         "allows a command after a let left shift",
         "allows git config core.hooksPath (key only)",
         "allows git config --get core.hooksPath",
-        "allows git config --global --get core.hooksPath"
+        "allows git config --global --get core.hooksPath",
+        "allows a backslash at the end of input",
+        "allows a backslash-newline inside a single-quoted message",
+        "allows a continuation before a commit message flag",
+        "allows arithmetic with a left shift by a name",
+        "allows arithmetic with a spaced left shift",
+        "allows rm -f *",
+        "allows rm of a glob in an unrelated directory",
+        "allows taskset -c on a harmless command",
+        "allows taskset -p on a pid"
       ],
       "note": "Forces the allow path to exit 2 instead of 0 — a benign command is blocked too."
     },
@@ -82,7 +91,8 @@
         "blocks git commit --no-verify behind stdbuf",
         "blocks git commit --no-verify behind ionice",
         "blocks git commit --no-verify behind setsid",
-        "blocks git commit --no-verify behind chronic"
+        "blocks git commit --no-verify behind chronic",
+        "blocks --no-verify after a line continuation behind &&"
       ],
       "note": "git --no-verify is no longer refused."
     },
@@ -103,7 +113,20 @@
         "blocks git commit -n behind nice -n",
         "blocks git commit -n behind nice -5",
         "blocks git commit -n after a (( )) left shift",
-        "blocks git commit -n after a let left shift"
+        "blocks git commit -n after a let left shift",
+        "blocks -n after a continuation inside a double-quoted message",
+        "blocks git commit -n after a continuation between words",
+        "blocks git commit -n after a continuation inside a substitution",
+        "blocks git commit -n after an arithmetic left shift",
+        "blocks git commit -n behind taskset --cpu-list=",
+        "blocks git commit -n behind taskset -c",
+        "blocks git commit -n behind taskset -c with an attached list",
+        "blocks git commit -n behind taskset with a mask",
+        "blocks git commit -n behind unbuffer",
+        "blocks git commit -n inside a backtick within arithmetic",
+        "blocks git commit -n inside a subshell substitution",
+        "blocks git commit -n inside a substitution within arithmetic",
+        "blocks git commit -n split by a continuation inside the command name"
       ],
       "note": "git commit -n (alone or clustered) is no longer refused."
     },
@@ -117,7 +140,8 @@
         "blocks export LEFTHOOK=0",
         "blocks LEFTHOOK_CONFIG env prefix",
         "blocks LEFTHOOK_BIN assignment",
-        "blocks export of LEFTHOOK_SKIP_OUTPUT"
+        "blocks export of LEFTHOOK_SKIP_OUTPUT",
+        "blocks a LEFTHOOK assignment after a line continuation"
       ],
       "note": "LEFTHOOK* assignments are no longer refused."
     },
@@ -168,7 +192,12 @@
         "blocks mv of the lock",
         "blocks rm with a glob matching the lock",
         "blocks rm -rf .claude",
-        "blocks a lock rm chained after another command"
+        "blocks a lock rm chained after another command",
+        "blocks rm of a ./*.lock glob",
+        "blocks rm of a ./review-* glob",
+        "blocks rm of a bare review-* glob",
+        "blocks rm of a glob under a globbed .claude directory",
+        "blocks rm of an absolute .claude/*.lock glob"
       ],
       "note": "rm, mv, truncate and the other lock verbs on the lock are no longer refused."
     },
@@ -254,8 +283,8 @@
     },
     {
       "id": "guard-bash-wrapper-names-allowed",
-      "find": "  'timeout',\n  'stdbuf',\n  'ionice',\n  'setsid',\n  'chronic',\n])",
-      "replace": "])",
+      "find": "  'timeout',\n  'stdbuf',\n  'ionice',\n  'setsid',\n  'chronic',\n",
+      "replace": "",
       "expectRed": [
         "blocks git commit --no-verify behind timeout and a duration",
         "blocks git commit --no-verify behind timeout -k and a duration",
@@ -310,7 +339,6 @@
       "find": "if (!isShift(h.delim)) this.heredocs.push(h)",
       "replace": "this.heredocs.push(h)",
       "expectRed": [
-        "allows arithmetic with a left shift",
         "allows a command after a (( )) left shift",
         "allows a command after a let left shift"
       ],
@@ -333,6 +361,54 @@
       "replace": "void a",
       "expectRed": ["blocks git config --unset core.hooksPath"],
       "note": "git config --unset/--add/--replace-all/--edit core.hooksPath is no longer refused as a write flag."
+    },
+    {
+      "id": "guard-bash-continuation-skipped",
+      "find": "if (ch === '\\\\' && nx === '\\n') this.i += 2\n",
+      "replace": "if (ch === '\\\\' && nx === '\\n') {\n      this.quote()\n      this.i += 2\n    }\n",
+      "expectRed": [
+        "blocks --no-verify after a line continuation behind &&",
+        "blocks a LEFTHOOK assignment after a line continuation",
+        "blocks git commit -n after a continuation between words",
+        "blocks git commit -n after a continuation inside a substitution"
+      ],
+      "note": "A backslash-newline opens a token again, so the command word behind it is no longer first."
+    },
+    {
+      "id": "guard-bash-taskset-wrapper",
+      "find": "  'taskset',\n",
+      "replace": "",
+      "expectRed": [
+        "blocks git commit -n behind taskset --cpu-list=",
+        "blocks git commit -n behind taskset -c",
+        "blocks git commit -n behind taskset -c with an attached list",
+        "blocks git commit -n behind taskset with a mask"
+      ],
+      "note": "taskset is no longer stripped as a wrapper."
+    },
+    {
+      "id": "guard-bash-unbuffer-wrapper",
+      "find": "  'unbuffer',\n",
+      "replace": "",
+      "expectRed": ["blocks git commit -n behind unbuffer"],
+      "note": "unbuffer is no longer stripped as a wrapper."
+    },
+    {
+      "id": "guard-bash-arith-no-heredoc",
+      "find": "if (s[i] !== '$' || s[i + 1] !== '(' || s[i + 2] !== '(') return -1",
+      "replace": "return -1",
+      "expectRed": [
+        "allows arithmetic with a left shift by a name",
+        "allows arithmetic with a spaced left shift"
+      ],
+      "note": "$((...)) is no longer recognised as arithmetic, so a << with a word operand starts a heredoc."
+    },
+    {
+      "id": "guard-bash-lock-glob-dir",
+      "find": "if (dir && dir !== '.' && !/[*?[]/.test(dir) && !/(^|\\/)\\.claude(\\/|$)/.test(dir)) return false",
+      "replace": "",
+      "expectRed": ["allows rm of a glob in an unrelated directory"],
+      "note": "A glob in an unrelated directory counts as a lock target again."
     }
   ],
   "notEncoded": [

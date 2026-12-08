@@ -11,7 +11,7 @@
  *
  * Commit-gate bypass refusals (#1901): a heuristic for the Bash tool only; an MCP terminal or editor
  * never reaches this hook. The command is split into simple commands (quotes, heredocs, $(...) and
- * backticks handled; wrappers such as sudo, env, timeout, nice, xargs skipped with their option
+ * backticks handled; wrappers such as sudo, env, timeout, nice, xargs, taskset skipped with their option
  * values); each is refused when it: passes --no-verify (or a prefix >= --no-v) to git; runs git
  * commit with a short flag cluster containing n; assigns any LEFTHOOK* name except LEFTHOOK_VERBOSE
  * and LEFTHOOK_QUIET; sets core.hooksPath (git -c, git config, GIT_CONFIG_*); runs git clean -x/-X
@@ -22,11 +22,18 @@
  * `list`, or the key alone). An unterminated quote, unbalanced substitution or heredoc with no
  * terminator is refused as an unparseable command; a digit-only `<<` delimiter is a shift, so
  * `x<<n` with a word delimiter and no `n` line is refused.
- * Not covered: variable indirection (`rm "$L"`), `$'\x..'` escapes, git aliases and GIT_CONFIG_*
- * other than core.hooksPath, `git update-ref` of a remote-tracking ref, `git stash --all`, globs
- * other than review-gate*, interpreters (`node -e`), shells fed by `-c --`, stdin or a pipe, brace
- * expansion, long wrapper options and `exec -a`, `git` behind package runners (lefthook behind
- * them is covered).
+ * Refuses only the spellings listed above; any other spelling is not covered, e.g. variable
+ * indirection (`rm "$L"`), `$'\x..'` escapes, git aliases and GIT_CONFIG_* other than
+ * core.hooksPath, `git update-ref` of a remote-tracking ref, `git stash --all`, a lock path fed to
+ * `xargs` by a pipe, prefix commands other than the listed wrappers (flock, chrt, doas, ...),
+ * writes to `.git/hooks/*` or `lefthook-local.yml`, `include.path`/`includeIf`, a `case` pattern
+ * `)` inside `$()`, `${VAR:=...}`/`read` assignments, interpreters (`node -e`), shells fed by
+ * `-c --`, stdin or a pipe, brace expansion, long wrapper options and `exec -a`, `git` behind
+ * package runners (lefthook behind them is covered).
+ * A glob word is a lock target unless its directory part is non-empty, not `.`, holds no glob
+ * character and has no `.claude` segment. `$((...))` with adjacent closing parentheses is
+ * arithmetic: `<<` is a shift there. Known false positive: `<<` with a word operand inside
+ * standalone `(( ))` or `for ((...))`.
  */
 
 // ---- #1901: shell-style split into simple commands + per-command refusals ----
@@ -59,6 +66,8 @@ const WRAPPERS = new Set([
   'ionice',
   'setsid',
   'chronic',
+  'taskset',
+  'unbuffer',
 ])
 const WRAPPER_VALUE_OPTS = {
   sudo: new Set(['-u', '-g', '-C', '-h', '-p', '-r', '-t', '-U', '-D', '-T', '-R']),
@@ -117,8 +126,15 @@ function skipHeredocBody(src, i, h) {
   return k
 }
 
-/** Index of the `)` matching the `(` at `open`; quotes and heredoc bodies are skipped. */
-function matchParen(s, open) {
+/** Index of the `)` closing `$((` at `i` when it is arithmetic (both `)` adjacent), else -1. */
+function arithClose(s, i) {
+  if (s[i] !== '$' || s[i + 1] !== '(' || s[i + 2] !== '(') return -1
+  const j = matchParen(s, i + 2, true)
+  return s[j + 1] === ')' ? j + 1 : -1
+}
+
+/** Index of the `)` matching the `(` at `open`; quotes and heredoc bodies are skipped. `arith`: `<<` is a shift. */
+function matchParen(s, open, arith = false) {
   let depth = 0
   const heredocs = []
   for (let i = open; i < s.length; i++) {
@@ -129,7 +145,9 @@ function matchParen(s, open) {
       while (j < s.length && s[j] !== c) j += c === '"' && s[j] === '\\' ? 2 : 1
       if (j >= s.length) throw new ParseError('unterminated quote')
       i = j
-    } else if (c === '<' && s[i + 1] === '<' && s[i + 2] !== '<' && s[i - 1] !== '<') {
+    } else if (c === '$' && arithClose(s, i) >= 0) {
+      i = arithClose(s, i)
+    } else if (!arith && c === '<' && s[i + 1] === '<' && s[i + 2] !== '<' && s[i - 1] !== '<') {
       const h = readHeredocDelim(s, i)
       if (!isShift(h.delim)) heredocs.push(h)
       i = h.end - 1
@@ -208,9 +226,14 @@ class Parser {
     for (let i = 0; i < text.length; i++) {
       if (text[i] === '\\') i++
       else if (text[i] === '$' && text[i + 1] === '(') {
-        const e = matchParen(text, i + 1)
-        this.nested(text.slice(i + 2, e))
-        i = e
+        const a = arithClose(text, i)
+        if (a >= 0) this.substitutions(text.slice(i + 3, a - 1))
+        else {
+          const e = matchParen(text, i + 1)
+          this.nested(text.slice(i + 2, e))
+          i = e
+        }
+        if (a >= 0) i = a
       } else if (text[i] === '`') {
         const e = matchBacktick(text, i)
         this.nested(text.slice(i + 1, e))
@@ -223,9 +246,12 @@ class Parser {
   substitution() {
     const { src, i } = this
     const backtick = src[i] === '`'
-    const e = backtick ? matchBacktick(src, i) : matchParen(src, i + 1)
+    const a = arithClose(src, i)
+    let e = a
+    if (a < 0) e = backtick ? matchBacktick(src, i) : matchParen(src, i + 1)
     this.quote()
-    this.nested(src.slice(i + (backtick ? 1 : 2), e))
+    if (a >= 0) this.substitutions(src.slice(i + 3, a - 1))
+    else this.nested(src.slice(i + (backtick ? 1 : 2), e))
     this.add(src.slice(i, e + 1))
     this.i = e + 1
   }
@@ -324,9 +350,10 @@ class Parser {
   step(ch) {
     const { src } = this
     const nx = src[this.i + 1]
-    if (ch === '\\') {
+    if (ch === '\\' && nx === '\n') this.i += 2
+    else if (ch === '\\') {
       this.quote()
-      if (nx !== '\n') this.add(nx ?? '')
+      this.add(nx ?? '')
       this.i += 2
     } else if (ch === "'") this.single()
     else if (ch === '"') this.double()
@@ -362,8 +389,25 @@ class Parser {
 
 const base = (p) => p.slice(p.lastIndexOf('/') + 1)
 
+/** Drops taskset's options and mask; `-p` (pid mode) leaves no command. */
+function skipTaskset(w) {
+  let cpuList = false
+  let pid = false
+  while (w[0]?.text.startsWith('-')) {
+    const opt = w.shift().text
+    if (/^-[A-Za-z]*p/.test(opt) || opt === '--pid') pid = true
+    if (opt === '--cpu-list' || /^-[A-Za-z]*c$/.test(opt)) {
+      cpuList = true
+      w.shift()
+    } else if (opt.startsWith('--cpu-list=') || /^-[A-Za-z]*c/.test(opt)) cpuList = true
+  }
+  if (pid) w.length = 0
+  else if (!cpuList) w.shift()
+}
+
 /** Drops `name`'s options (and their values) from the front of `w`. */
 function skipWrapperOptions(name, w) {
+  if (name === 'taskset') return skipTaskset(w)
   const valued = WRAPPER_VALUE_OPTS[name]
   while (w[0]?.text.startsWith('-')) {
     const opt = w.shift().text
@@ -466,6 +510,7 @@ function isLockTarget(raw) {
   const dir = slash < 0 ? '' : p.slice(0, slash)
   const name = p.slice(slash + 1)
   if (!globMatchesLock(name)) return false
+  if (dir && dir !== '.' && !/[*?[]/.test(dir) && !/(^|\/)\.claude(\/|$)/.test(dir)) return false
   return /(^|\/)\.claude$|[*?[]/.test(dir) || /[a-z]/i.test(name.replace(/\[[^\]]*\]/g, ''))
 }
 
