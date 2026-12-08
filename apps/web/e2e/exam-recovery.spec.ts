@@ -25,6 +25,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { findAuthUserByEmail } from './helpers/auth-users'
 import { readServerAnsweredCount } from './helpers/quiz-session'
 import { SESSION_ID_URL } from './helpers/quiz-session-id'
+import { subjectTrigger } from './helpers/subject-trigger'
 import { getAdminClient, TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json' })
@@ -67,9 +68,9 @@ async function startMETExam(page: Page): Promise<void> {
   await expect(examModeButton).toHaveAttribute('aria-pressed', 'true')
 
   // Select MET (code 050)
-  const subjectTrigger = page.locator('[data-testid="subject-trigger"]')
-  await subjectTrigger.waitFor({ state: 'visible', timeout: 5_000 })
-  await subjectTrigger.click()
+  const trigger = subjectTrigger(page, 'Practice Exam')
+  await trigger.waitFor({ state: 'visible', timeout: 5_000 })
+  await trigger.click()
   const metOption = page
     .locator('[data-testid="subject-option"]')
     .filter({ hasText: '050' })

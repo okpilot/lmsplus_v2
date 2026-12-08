@@ -9,6 +9,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { isServerActionPost, readServerAnsweredCount } from './helpers/quiz-session'
 import { resetStudentQuizSessions, SESSION_ID_URL } from './helpers/quiz-session-id'
+import { subjectTrigger } from './helpers/subject-trigger'
 import { TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json', viewport: { width: 1280, height: 900 } })
@@ -20,7 +21,8 @@ async function startMetExam(page: Page): Promise<void> {
   const examMode = page.getByRole('button', { name: 'Practice Exam', exact: true })
   await expect(examMode).toBeEnabled({ timeout: 10_000 })
   await examMode.click()
-  await page.locator('[data-testid="subject-trigger"]').click()
+  await expect(examMode).toHaveAttribute('aria-pressed', 'true')
+  await subjectTrigger(page, 'Practice Exam').click()
   await page.locator('[data-testid="subject-option"]').filter({ hasText: '050' }).first().click()
   await page.getByRole('button', { name: 'Start Practice Exam' }).click()
   await page.waitForURL(SESSION_ID_URL, { timeout: 15_000 })
