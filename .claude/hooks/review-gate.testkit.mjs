@@ -111,6 +111,10 @@ export function runUnresolvable(dir, stdin, { gitShim, timeout = TIMEOUT_MS } = 
   mkdirSync(path.join(dir, '.claude', 'hooks'), { recursive: true })
   const copy = path.join(dir, '.claude', 'hooks', 'review-gate.js')
   copyFileSync(HOOK, copy)
+  copyFileSync(
+    path.join(path.dirname(HOOK), 'review-gate-exempt.js'),
+    path.join(dir, '.claude', 'hooks', 'review-gate-exempt.js'),
+  )
   const env = { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(dir) }
   for (const k of ['REVIEW_GATE_ROOT', 'GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE']) delete env[k]
   if (gitShim) {

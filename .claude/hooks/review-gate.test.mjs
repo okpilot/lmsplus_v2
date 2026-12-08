@@ -444,6 +444,68 @@ test('fails closed within the bound when git hangs', () => {
   }
 })
 
+// GROUP: empty-gitdir-accepted
+test('refuses to arm and writes no lock when git prints no common dir', () => {
+  const dir = makeDir()
+  try {
+    const input = JSON.stringify({
+      tool_name: 'Agent',
+      tool_input: { subagent_type: 'semantic-reviewer' },
+    })
+    const r = runUnresolvable(dir, input, { gitShim: 'exit 0' })
+    assert.equal(r.status, 2)
+    assert.equal(isArmed(dir), false)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: empty-gitdir-accepted
+test('blocks an in-project non-exempt Edit when git prints no common dir', () => {
+  const dir = makeDir()
+  try {
+    const r = runUnresolvable(dir, payload(path.join(dir, 'apps', 'web', 'lib', 'foo.ts')), {
+      gitShim: 'exit 0',
+    })
+    assert.equal(r.status, 2)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: outside-project-refused
+test('allows an Edit outside the hook checkout when git cannot resolve the root', () => {
+  const dir = makeDir()
+  try {
+    const r = runUnresolvable(dir, payload(path.join(tmpdir(), 'review-gate-outside-x.txt')))
+    assert.equal(r.status, 0)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: exempt-refused-on-failure
+test('allows a lock-exempt in-project Edit when git cannot resolve the root', () => {
+  const dir = makeDir()
+  try {
+    const r = runUnresolvable(dir, payload(path.join(dir, 'docs', 'x.md')))
+    assert.equal(r.status, 0)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: root-fallback-restored, edit-failure-allows
+test('blocks an Edit with no file_path when git cannot resolve the root', () => {
+  const dir = makeDir()
+  try {
+    const r = runUnresolvable(dir, JSON.stringify({ tool_name: 'Edit', tool_input: {} }))
+    assert.equal(r.status, 2)
+  } finally {
+    cleanup(dir)
+  }
+})
+
 // --- Notebook payloads ---
 
 // GROUP: review-gate-ignores-notebook-path, review-gate-always-passes
