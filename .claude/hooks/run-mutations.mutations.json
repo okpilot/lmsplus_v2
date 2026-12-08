@@ -542,7 +542,7 @@
     },
     {
       "id": "drop-fault-isolation",
-      "find": "  let res\n  try {\n    res = await runMutation({ root, data, mut, base, ref })\n  } catch (err) {\n    return {\n      outcome: 'fault',\n      lines: [`  FAULT     ${mut.id}`, `    ${err.message}`],\n      result: null,\n    }\n  }\n",
+      "find": "  let res\n  try {\n    res = await runMutation({ root, data, mut, base, ref })\n  } catch (err) {\n    return {\n      outcome: 'fault',\n      lines: [`  FAULT     ${mut.id}`, `    ${err.message}`],\n      result: null,\n      diagLines: err.baselineDiag ?? [],\n    }\n  }\n",
       "replace": "  const res = await runMutation({ root, data, mut, base, ref })\n",
       "expectRed": [
         "a suite test red with NO mutation applied is a FAULT, not CAUGHT",
