@@ -92,3 +92,113 @@ test('fails closed on a 1.1MB payload ending in a destructive command after a no
   assert.equal(r.status, 2)
   assert.match(r.stderr, /exceeds 1MB/)
 })
+
+// ---- #1901: commit-gate bypass routes ----
+const payload = (command) => JSON.stringify({ tool_input: { command } })
+const OLD_STEP_11 =
+  'rm -f "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/review-gate.lock"'
+
+function expectBlocked(command) {
+  const r = runHook(payload(command))
+  assert.equal(r.status, 2, `expected block: ${command}\n${r.stderr}`)
+  assert.match(r.stderr, /BLOCKED/)
+}
+function expectAllowed(command) {
+  const r = runHook(payload(command))
+  assert.equal(r.status, 0, `expected allow: ${command}\n${r.stderr}`)
+}
+
+// GROUP: guard-bash-no-verify-allowed
+test('blocks git commit --no-verify', () => expectBlocked('git commit --no-verify -m x'))
+// GROUP: guard-bash-no-verify-allowed
+test('blocks git push --no-verify', () => expectBlocked('git push --no-verify origin b'))
+// GROUP: guard-bash-no-verify-prefix-allowed
+test('blocks an abbreviated --no-ver flag', () => expectBlocked('git commit --no-ver -m x'))
+
+// GROUP: guard-bash-short-n-allowed
+test('blocks git commit -n -m', () => expectBlocked('git commit -n -m x'))
+// GROUP: guard-bash-short-n-allowed
+test('blocks clustered git commit -nm', () => expectBlocked('git commit -nm x'))
+
+// GROUP: guard-bash-lefthook-env-allowed
+test('blocks LEFTHOOK=0 env prefix', () => expectBlocked('LEFTHOOK=0 git commit -m x'))
+// GROUP: guard-bash-lefthook-env-allowed
+test('blocks LEFTHOOK_EXCLUDE env prefix', () =>
+  expectBlocked('LEFTHOOK_EXCLUDE=review-gate-lock git commit -m x'))
+// GROUP: guard-bash-lefthook-env-allowed
+test('blocks export LEFTHOOK=0', () => expectBlocked('export LEFTHOOK=0'))
+// GROUP: guard-bash-lefthook-env-allowed
+test('blocks LEFTHOOK_CONFIG env prefix', () => expectBlocked('LEFTHOOK_CONFIG=x git commit -m x'))
+
+// GROUP: guard-bash-hookspath-allowed
+test('blocks git -c core.hooksPath override', () =>
+  expectBlocked('git -c core.hooksPath=/dev/null commit -m x'))
+// GROUP: guard-bash-hookspath-allowed
+test('blocks git config core.hooksPath', () => expectBlocked('git config core.hooksPath x'))
+// GROUP: guard-bash-lefthook-uninstall-allowed
+test('blocks lefthook uninstall', () => expectBlocked('lefthook uninstall'))
+// GROUP: guard-bash-clean-x-allowed
+test('blocks git clean -fdX', () => expectBlocked('git clean -fdX'))
+
+// GROUP: guard-bash-lock-target-allowed
+test('blocks rm -f of the lock', () => expectBlocked('rm -f .claude/review-gate.lock'))
+// GROUP: guard-bash-lock-target-allowed
+test('blocks rm of a quoted absolute lock path', () =>
+  expectBlocked('rm "/abs/path/.claude/review-gate.lock"'))
+// GROUP: guard-bash-lock-target-allowed
+test('blocks rm -f of a quoted absolute lock path', () =>
+  expectBlocked('rm -f "/abs/p/.claude/review-gate.lock"'))
+// GROUP: guard-bash-lock-target-allowed
+test('blocks the former step-11 rm command', () => expectBlocked(OLD_STEP_11))
+// GROUP: guard-bash-redirect-target-allowed
+test('blocks truncating the lock with : >', () => expectBlocked(': > .claude/review-gate.lock'))
+// GROUP: guard-bash-lock-target-allowed
+test('blocks truncate -s0 on the lock', () =>
+  expectBlocked('truncate -s0 .claude/review-gate.lock'))
+// GROUP: guard-bash-lock-target-allowed
+test('blocks mv of the lock', () => expectBlocked('mv .claude/review-gate.lock /tmp/x'))
+// GROUP: guard-bash-lock-target-allowed
+test('blocks rm with a glob matching the lock', () => expectBlocked('rm .claude/review-gate.*'))
+// GROUP: guard-bash-lock-target-allowed
+test('blocks find -delete on the lock', () =>
+  expectBlocked('find .claude -name review-gate.lock -delete'))
+// GROUP: guard-bash-lock-target-allowed
+test('blocks rm -rf .claude', () => expectBlocked('rm -rf .claude'))
+// GROUP: guard-bash-lock-target-allowed
+test('blocks a lock rm chained after another command', () =>
+  expectBlocked('echo hi; rm -f .claude/review-gate.lock'))
+
+// GROUP: guard-bash-unterminated-quote-allowed
+test('fails closed on an unterminated quote (unparseable command)', () => {
+  const r = runHook(payload('git commit -m "oops'))
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /unparseable command/)
+})
+
+test('allows --no-verify inside a quoted commit message', () =>
+  expectAllowed('git commit -m "use --no-verify never"'))
+test('allows --no-verify inside a gh pr create body', () =>
+  expectAllowed('gh pr create --body "git commit --no-verify"'))
+test('allows LEFTHOOK=0 inside a commit message', () =>
+  expectAllowed('git commit -m "docs: LEFTHOOK=0 skip"'))
+test('allows LEFTHOOK=0 inside an echo string', () => expectAllowed('echo "LEFTHOOK=0 is bad"'))
+test('allows a commit message containing n-th', () =>
+  expectAllowed('git commit -m "fix: n-th item"'))
+test('allows -n inside a quoted commit message', () => expectAllowed('git commit -m "a -n b"'))
+test('allows git commit -am with -n inside the message value', () =>
+  expectAllowed('git commit -am "x -n"'))
+test('allows git commit --amend -m', () => expectAllowed('git commit --amend -m x'))
+test('allows reading $LEFTHOOK', () => expectAllowed('echo $LEFTHOOK'))
+test('allows git log --no-walk', () => expectAllowed('git log --no-walk'))
+test('allows git log --grep=commit -n 3', () => expectAllowed('git log --grep=commit -n 3'))
+test('allows head -n 5', () => expectAllowed('head -n 5 f'))
+test('allows git clean -n', () => expectAllowed('git clean -n'))
+test('allows cat of the lock', () => expectAllowed('cat .claude/review-gate.lock'))
+test('allows cat of the lock with 2>&1', () => expectAllowed('cat .claude/review-gate.lock 2>&1'))
+test('allows ls of the lock', () => expectAllowed('ls .claude/review-gate.lock'))
+test('allows the clear-review-gate-lock script', () =>
+  expectAllowed('node .claude/hooks/clear-review-gate-lock.mjs'))
+test('allows a heredoc commit message that quotes blocked commands', () =>
+  expectAllowed(
+    "git commit -F - <<'EOF'\nfix: docs\n\ngit commit -n\nrm .claude/review-gate.lock\nEOF",
+  ))
