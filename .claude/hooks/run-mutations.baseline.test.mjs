@@ -154,7 +154,7 @@ test('a baseline run with no TAP plan names the baseline target', () => {
 })
 
 // MUTATION: drop the diagnostic lines from the baseline-red FAULT message in baselineFor.
-// GROUP: baseline-diag-dropped
+// GROUP: baseline-diag-dropped, diag-capture-dropped, diag-block-skip-dropped
 test('a red baseline FAULT prints the diagnostic of the red test', () => {
   const dir = buildRepo({
     suiteSource: `${head}test('always red', () => assert.fail('baseline-cause-marker'))\n${readsTarget}`,
@@ -166,7 +166,7 @@ test('a red baseline FAULT prints the diagnostic of the red test', () => {
   assert.match(`${r.stdout}${r.stderr}`, /baseline-cause-marker/)
 })
 
-// GROUP: dup-print
+// GROUP: dup-print, diag-capture-dropped, baseline-diag-dropped, diag-block-skip-dropped
 test('a red baseline diagnostic prints once per data file, under the first mutation in input order', () => {
   const dir = buildRepo({
     suiteSource: `${head}test('always red', () => assert.fail('dup-cause-marker'))\n${readsTarget}`,

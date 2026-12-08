@@ -85,12 +85,21 @@
         "baseline runs once per data file, not per mutation",
         "scratch checkout resolves root node_modules",
         "a green baseline still grades CAUGHT normally",
+        "a red baseline FAULT prints the diagnostic of the red test",
+        "a red baseline diagnostic prints once per data file, under the first mutation in input order",
         "parseTap returns the YAML diagnostic lines of a failing leaf and none for a passing test",
         "parseTap attributes a nested failure diagnostic to the leaf, not to the aggregate parent",
         "parseTap keeps both diagnostic blocks of duplicate leaf names, separated by a -- line",
         "parseTap treats a `not ok` line inside a YAML error body as text, not as a test point",
         "the MISMATCH report prints the diagnostic lines of an unexpected red",
         "the MISMATCH report truncates a diagnostic at 20 lines with a (N more lines) tail",
+        "parseTap ends a diagnostic block only at the `...` of the block indent, not at a deeper one",
+        "parseTap replaces the mutation and baseline scratch-root paths in a diagnostic with <scratch>",
+        "parseTap leaves a TODO point out of the diagnostics of a same-named real failure",
+        "parseTap adds no -- separator after a duplicate-named block that carries no diagnostic",
+        "parseTap keeps the character before a scratch path and the file:// prefix, replacing only the path",
+        "parseTap leaves a non-scratch run-mutations-* file path unchanged",
+        "parseTap adds no -- separator when the later duplicate-named point has no diagnostic",
         "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
         "grades every mutation after a stale-anchor fault, not just those before it",
@@ -108,12 +117,7 @@
         "a survivor still fails the run when another entry was rewritten",
         "a normal run never writes to the data file",
         "a name the suite reddened twice is written once",
-        "two data files sharing a mutation id each get their own observed set",
-        "a red baseline FAULT prints the diagnostic of the red test",
-        "parseTap ends a diagnostic block only at the `...` of the block indent, not at a deeper one",
-        "parseTap replaces the mutation and baseline scratch-root paths in a diagnostic with <scratch>",
-        "parseTap leaves a TODO point out of the diagnostics of a same-named real failure",
-        "parseTap adds no -- separator after a duplicate-named block that carries no diagnostic"
+        "two data files sharing a mutation id each get their own observed set"
       ],
       "note": "Inverting the core filter reddens every parseTap case. Every name it reddens is listed rather than the one the comment names — an exact-set comparison will not accept a subset. Anchor RE-POINTED in the same commit that reformatted its target: the SKIP-filter fix turned a one-line `.filter(...)` into a four-line form and orphaned this entry at count=0. Caught by implementation-critic BEFORE commit; uncaught it would have aborted the whole run at exit 2. expectRed WIDENED after the harness's own run reported MISMATCH: a test added later in the same branch also reddens under this break. Recorded rather than trimmed — a superset means the claim was under-specific (§7), and exact-set comparison is what surfaced it. expectRed widened again when the isAggregate SKIP test landed — THIRD occurrence of a new test invalidating existing entries on this branch, which is the maintenance pressure `--update-expected` is recorded in the spec to absorb."
     },
@@ -270,6 +274,8 @@
         "scratch checkout resolves root node_modules",
         "a green baseline still grades CAUGHT normally",
         "a baseline run with no TAP plan names the baseline target",
+        "a red baseline FAULT prints the diagnostic of the red test",
+        "a red baseline diagnostic prints once per data file, under the first mutation in input order",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
         "grades every mutation after a stale-anchor fault, not just those before it",
         "exits 2 when a batch carries both a fault and a survivor, not 1",
@@ -288,8 +294,7 @@
         "reports a diagnostic when the index has unresolved conflicts under --staged",
         "defaults to the run mode with no flags",
         "reads the value of the --scratch option",
-        "a normal run never writes to the data file",
-        "a red baseline FAULT prints the diagnostic of the red test"
+        "a normal run never writes to the data file"
       ],
       "note": "The bare command would print ids and exit 0 without running a mutation — indistinguishable from a fully caught run. expectRed WIDENED after the harness's own run reported MISMATCH: a test added later in the same branch also reddens under this break. Recorded rather than trimmed — a superset means the claim was under-specific (§7), and exact-set comparison is what surfaced it. WIDENED when the spawned-process tests joined the suite list: those tests run the WHOLE harness against a temp repo, so a break in core decision logic reddens them too. That coupling is real, not noise — if this break ships, the end-to-end harness IS broken — and the exact-set comparison is what surfaced it rather than passing a superset as CAUGHT."
     },
@@ -298,6 +303,7 @@
       "find": "  opts[a.slice(2)] = value\n  return { i: i + 1 }",
       "replace": "  opts[a.slice(2)] = value\n  return { i }",
       "expectRed": [
+        "a red baseline diagnostic prints once per data file, under the first mutation in input order",
         "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
         "indexCommit succeeds with no git identity configured anywhere",
@@ -494,6 +500,8 @@
         "scratch checkout resolves root node_modules",
         "a green baseline still grades CAUGHT normally",
         "a baseline run with no TAP plan names the baseline target",
+        "a red baseline FAULT prints the diagnostic of the red test",
+        "a red baseline diagnostic prints once per data file, under the first mutation in input order",
         "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
         "grades a run that finished on its own, whether it passed or failed",
@@ -504,8 +512,7 @@
         "a survivor still fails the run when another entry was rewritten",
         "a normal run never writes to the data file",
         "a name the suite reddened twice is written once",
-        "two data files sharing a mutation id each get their own observed set",
-        "a red baseline FAULT prints the diagnostic of the red test"
+        "two data files sharing a mutation id each get their own observed set"
       ],
       "note": "An explicit error:null is dereferenced; truthiness is what unifies the two absent shapes."
     },
@@ -546,6 +553,8 @@
       "replace": "  const res = await runMutation({ root, data, mut, base, ref })\n",
       "expectRed": [
         "a suite test red with NO mutation applied is a FAULT, not CAUGHT",
+        "a red baseline FAULT prints the diagnostic of the red test",
+        "a red baseline diagnostic prints once per data file, under the first mutation in input order",
         "grades every mutation after a stale-anchor fault, not just those before it"
       ],
       "note": "Without the catch the first fault unwinds to main()'s handler and the summary is never printed."
@@ -575,6 +584,8 @@
         "baseline runs once per data file, not per mutation",
         "scratch checkout resolves root node_modules",
         "a green baseline still grades CAUGHT normally",
+        "a red baseline FAULT prints the diagnostic of the red test",
+        "a red baseline diagnostic prints once per data file, under the first mutation in input order",
         "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
         "grades every mutation after a stale-anchor fault, not just those before it",
@@ -584,8 +595,7 @@
         "a survivor still fails the run when another entry was rewritten",
         "a normal run never writes to the data file",
         "a name the suite reddened twice is written once",
-        "two data files sharing a mutation id each get their own observed set",
-        "a red baseline FAULT prints the diagnostic of the red test"
+        "two data files sharing a mutation id each get their own observed set"
       ],
       "note": "Pins the timeout OPTION on the real spawnSync call, which no other recipe reaches — the rest drive assertSpawnUsable with synthetic results. Shrinking rather than deleting: deleting it needs a HANGING fixture, and a suite that hangs is the one thing a suite cannot be asked to do."
     },
@@ -1128,6 +1138,8 @@
         "scratch checkout resolves root node_modules",
         "a green baseline still grades CAUGHT normally",
         "a baseline run with no TAP plan names the baseline target",
+        "a red baseline FAULT prints the diagnostic of the red test",
+        "a red baseline diagnostic prints once per data file, under the first mutation in input order",
         "runPool returns results in input order even when they complete out of order",
         "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
@@ -1141,8 +1153,7 @@
         "a survivor still fails the run when another entry was rewritten",
         "a normal run never writes to the data file",
         "a name the suite reddened twice is written once",
-        "two data files sharing a mutation id each get their own observed set",
-        "a red baseline FAULT prints the diagnostic of the red test"
+        "two data files sharing a mutation id each get their own observed set"
       ],
       "note": "`results = new Array(tasks.length)` pre-allocates tasks.length holes; push then APPENDS past them instead of filling them, so every `results[i]` gradeScoped reads for i < tasks.length stays undefined and every multi-mutation end-to-end test that reads a per-mutation result breaks — not only runPool's own unit test."
     },
@@ -1241,7 +1252,8 @@
         "a suite test red with NO mutation applied is a FAULT, not CAUGHT",
         "baseline runs once per data file, not per mutation",
         "a baseline run with no TAP plan names the baseline target",
-        "a red baseline FAULT prints the diagnostic of the red test"
+        "a red baseline FAULT prints the diagnostic of the red test",
+        "a red baseline diagnostic prints once per data file, under the first mutation in input order"
       ],
       "note": "Without the baseline, a test already red lands in the mutated run's failing set and grades CAUGHT."
     },
@@ -1257,6 +1269,8 @@
       "find": "  points[points.length - 1].diag.push(text)\n",
       "replace": "  void text\n",
       "expectRed": [
+        "a red baseline FAULT prints the diagnostic of the red test",
+        "a red baseline diagnostic prints once per data file, under the first mutation in input order",
         "parseTap returns the YAML diagnostic lines of a failing leaf and none for a passing test",
         "parseTap attributes a nested failure diagnostic to the leaf, not to the aggregate parent",
         "parseTap keeps both diagnostic blocks of duplicate leaf names, separated by a -- line",
@@ -1266,7 +1280,9 @@
         "parseTap replaces the mutation and baseline scratch-root paths in a diagnostic with <scratch>",
         "parseTap leaves a TODO point out of the diagnostics of a same-named real failure",
         "parseTap adds no -- separator after a duplicate-named block that carries no diagnostic",
-        "a red baseline FAULT prints the diagnostic of the red test"
+        "parseTap keeps the character before a scratch path and the file:// prefix, replacing only the path",
+        "parseTap leaves a non-scratch run-mutations-* file path unchanged",
+        "parseTap adds no -- separator when the later duplicate-named point has no diagnostic"
       ]
     },
     {
@@ -1291,14 +1307,18 @@
       "find": "  text = text.replace(\n    /(?:\\/[^\\s/()'\"]+)*\\/run-mutations-(?:baseline-)?[A-Za-z0-9]{6}(?=[/\\s:)'\"]|$)/g,\n    '<scratch>',\n  )\n",
       "replace": "",
       "expectRed": [
-        "parseTap replaces the mutation and baseline scratch-root paths in a diagnostic with <scratch>"
+        "parseTap replaces the mutation and baseline scratch-root paths in a diagnostic with <scratch>",
+        "parseTap keeps the character before a scratch path and the file:// prefix, replacing only the path"
       ]
     },
     {
       "id": "baseline-diag-dropped",
       "find": "            const diag = names.flatMap((n) => diagReportLines(n, diagByName.get(n) ?? []))\n",
       "replace": "            const diag = []\n",
-      "expectRed": ["a red baseline FAULT prints the diagnostic of the red test"]
+      "expectRed": [
+        "a red baseline FAULT prints the diagnostic of the red test",
+        "a red baseline diagnostic prints once per data file, under the first mutation in input order"
+      ]
     },
     {
       "id": "dup-print",
@@ -1330,7 +1350,21 @@
       "find": "    if (body === '---' && indent > 0 && points.length > 0) {\n      diagIndent = indent\n      continue\n    }\n",
       "replace": "",
       "expectRed": [
-        "parseTap treats a `not ok` line inside a YAML error body as text, not as a test point"
+        "a red baseline FAULT prints the diagnostic of the red test",
+        "a red baseline diagnostic prints once per data file, under the first mutation in input order",
+        "parseTap returns the YAML diagnostic lines of a failing leaf and none for a passing test",
+        "parseTap attributes a nested failure diagnostic to the leaf, not to the aggregate parent",
+        "parseTap keeps both diagnostic blocks of duplicate leaf names, separated by a -- line",
+        "parseTap treats a `not ok` line inside a YAML error body as text, not as a test point",
+        "the MISMATCH report prints the diagnostic lines of an unexpected red",
+        "the MISMATCH report truncates a diagnostic at 20 lines with a (N more lines) tail",
+        "parseTap ends a diagnostic block only at the `...` of the block indent, not at a deeper one",
+        "parseTap replaces the mutation and baseline scratch-root paths in a diagnostic with <scratch>",
+        "parseTap leaves a TODO point out of the diagnostics of a same-named real failure",
+        "parseTap adds no -- separator after a duplicate-named block that carries no diagnostic",
+        "parseTap keeps the character before a scratch path and the file:// prefix, replacing only the path",
+        "parseTap leaves a non-scratch run-mutations-* file path unchanged",
+        "parseTap adds no -- separator when the later duplicate-named point has no diagnostic"
       ]
     }
   ],
