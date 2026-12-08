@@ -276,6 +276,60 @@
         "names the secret in the timeout branch when the diff is larger than the pipe buffer"
       ],
       "note": "Same as the agent-failed scan, in the timeout branch."
+    },
+    {
+      "id": "run-security-auditor-timeout-env-pipe",
+      "find": "\n    if grep -q '^\\+\\+\\+ b/.*\\.env' <<<\"$DIFF_FULL\"; then",
+      "replace": "\n    if printf '%s' \"$DIFF_FULL\" | grep -q '^\\+\\+\\+ b/.*\\.env'; then",
+      "expectRed": [
+        "names the .env finding in the timeout branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "Restores the printf pipe on the timeout branch's .env scan; SIGPIPE under pipefail drops the finding on an oversize diff."
+    },
+    {
+      "id": "run-security-auditor-timeout-select-pipe",
+      "find": "\n    if grep -qE \"^\\+.*select\\('\\*'\\).*questions|^\\+.*SELECT \\* FROM questions\" <<<\"$DIFF_FULL\"; then",
+      "replace": "\n    if printf '%s' \"$DIFF_FULL\" | grep -qE \"^\\+.*select\\('\\*'\\).*questions|^\\+.*SELECT \\* FROM questions\"; then",
+      "expectRed": [
+        "names the SELECT * finding in the timeout branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "Restores the printf pipe on the timeout branch's SELECT * scan; SIGPIPE under pipefail drops the finding on an oversize diff."
+    },
+    {
+      "id": "run-security-auditor-timeout-admin-pipe",
+      "find": "\n    if awk '/^\\+\\+\\+ b\\/apps\\/web\\/app\\/.*\\.tsx?/{found=1} /^\\+\\+\\+ b\\//{if(!/apps\\/web\\/app\\//)found=0} found && /^\\+[^+]/ && /adminClient/{print; exit}' <<<\"$DIFF_FULL\" | grep -q 'adminClient'; then",
+      "replace": "\n    if printf '%s' \"$DIFF_FULL\" | awk '/^\\+\\+\\+ b\\/apps\\/web\\/app\\/.*\\.tsx?/{found=1} /^\\+\\+\\+ b\\//{if(!/apps\\/web\\/app\\//)found=0} found && /^\\+[^+]/ && /adminClient/{print; exit}' | grep -q 'adminClient'; then",
+      "expectRed": [
+        "names the adminClient finding in the timeout branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "Restores the printf pipe on the timeout branch's adminClient scan; SIGPIPE under pipefail drops the finding on an oversize diff."
+    },
+    {
+      "id": "run-security-auditor-failed-env-pipe",
+      "find": "\n  if grep -q '^\\+\\+\\+ b/.*\\.env' <<<\"$DIFF_FULL\"; then",
+      "replace": "\n  if printf '%s' \"$DIFF_FULL\" | grep -q '^\\+\\+\\+ b/.*\\.env'; then",
+      "expectRed": [
+        "names the .env finding in the agent-failed branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "Restores the printf pipe on the agent-failed branch's .env scan; SIGPIPE under pipefail drops the finding on an oversize diff."
+    },
+    {
+      "id": "run-security-auditor-failed-select-pipe",
+      "find": "\n  if grep -qE \"^\\+.*select\\('\\*'\\).*questions|^\\+.*SELECT \\* FROM questions\" <<<\"$DIFF_FULL\"; then",
+      "replace": "\n  if printf '%s' \"$DIFF_FULL\" | grep -qE \"^\\+.*select\\('\\*'\\).*questions|^\\+.*SELECT \\* FROM questions\"; then",
+      "expectRed": [
+        "names the SELECT * finding in the agent-failed branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "Restores the printf pipe on the agent-failed branch's SELECT * scan; SIGPIPE under pipefail drops the finding on an oversize diff."
+    },
+    {
+      "id": "run-security-auditor-failed-admin-pipe",
+      "find": "\n  if awk '/^\\+\\+\\+ b\\/apps\\/web\\/app\\/.*\\.tsx?/{found=1} /^\\+\\+\\+ b\\//{if(!/apps\\/web\\/app\\//)found=0} found && /^\\+[^+]/ && /adminClient/{print; exit}' <<<\"$DIFF_FULL\" | grep -q 'adminClient'; then",
+      "replace": "\n  if printf '%s' \"$DIFF_FULL\" | awk '/^\\+\\+\\+ b\\/apps\\/web\\/app\\/.*\\.tsx?/{found=1} /^\\+\\+\\+ b\\//{if(!/apps\\/web\\/app\\//)found=0} found && /^\\+[^+]/ && /adminClient/{print; exit}' | grep -q 'adminClient'; then",
+      "expectRed": [
+        "names the adminClient finding in the agent-failed branch when the diff is larger than the pipe buffer"
+      ],
+      "note": "Restores the printf pipe on the agent-failed branch's adminClient scan; SIGPIPE under pipefail drops the finding on an oversize diff."
     }
   ]
 }

@@ -16,7 +16,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 import {
   commitInit,
@@ -58,7 +58,10 @@ function buildUpstreamRepo(prefix, shimBody, files, textconv = false) {
   const branch = git(['branch', '--show-current']).stdout.trim()
   git(['push', '-q', '-u', 'origin', branch])
   if (textconv) git(['config', 'diff.hide.textconv', 'sh -c true'])
-  for (const [name, content] of Object.entries(files)) writeFileSync(join(repoDir, name), content)
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(repoDir, name)), { recursive: true })
+    writeFileSync(join(repoDir, name), content)
+  }
   git(['add', '-A'])
   git(['commit', '-qm', 'leak'])
   const upstreamRef = git(['rev-parse', '--abbrev-ref', '@{upstream}']).stdout.trim()
@@ -470,4 +473,82 @@ test('names the secret in the timeout branch when the diff is larger than the pi
   const r = runHookWithShim(TIMEOUT_SHIM, LARGE_SECRET_CONTENT)
   assert.notEqual(r.status, 0)
   assert.match(r.stdout, /\[CRITICAL\] Potential secret\/credential in diff!/)
+})
+
+// CONTROL: red
+// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-timeout, run-security-auditor-timeout-env-pipe
+// MUTATION: restoring the `printf | ...` pipe on the timeout branch's `.env` header check drops the
+// [CRITICAL] line when the diff is larger than the pipe buffer.
+test('names the .env finding in the timeout branch when the diff is larger than the pipe buffer', () => {
+  const built = buildUpstreamRepo('sec-aud-oversize-env-', TIMEOUT_SHIM, {
+    '.env': `FOO=bar\n${OVERSIZE_FILLER}\n`,
+  })
+  const r = runHookAndCleanup(built)
+  assert.notEqual(r.status, 0)
+  assert.match(r.stdout, /\[CRITICAL\] \.env file being committed!/)
+})
+
+// CONTROL: red
+// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-timeout, run-security-auditor-timeout-select-pipe
+// MUTATION: restoring the `printf | ...` pipe on the timeout branch's `SELECT *` check drops the
+// [CRITICAL] line when the diff is larger than the pipe buffer.
+test('names the SELECT * finding in the timeout branch when the diff is larger than the pipe buffer', () => {
+  const r = runHookWithShim(TIMEOUT_SHIM, `SELECT * FROM questions\n${OVERSIZE_FILLER}\n`)
+  assert.notEqual(r.status, 0)
+  assert.match(
+    r.stdout,
+    /\[CRITICAL\] Direct SELECT \* on questions table \(answer exposure risk\)!/,
+  )
+})
+
+// CONTROL: red
+// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-timeout, run-security-auditor-timeout-admin-pipe
+// MUTATION: restoring the `printf | ...` pipe on the timeout branch's `adminClient` awk check drops the
+// [HIGH] line when the diff is larger than the pipe buffer.
+test('names the adminClient finding in the timeout branch when the diff is larger than the pipe buffer', () => {
+  const built = buildUpstreamRepo('sec-aud-oversize-admin-', TIMEOUT_SHIM, {
+    'apps/web/app/x.ts': `adminClient.from('x')\n${OVERSIZE_FILLER}\n`,
+  })
+  const r = runHookAndCleanup(built)
+  assert.notEqual(r.status, 0)
+  assert.match(r.stdout, /\[HIGH\] adminClient used in app\/ code!/)
+})
+
+// CONTROL: red
+// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-cli-failure, run-security-auditor-failed-env-pipe
+// MUTATION: restoring the `printf | ...` pipe on the agent-failed branch's `.env` header check drops the
+// [CRITICAL] line when the diff is larger than the pipe buffer.
+test('names the .env finding in the agent-failed branch when the diff is larger than the pipe buffer', () => {
+  const built = buildUpstreamRepo('sec-aud-oversize-env-', CLI_FAILURE_SHIM, {
+    '.env': `FOO=bar\n${OVERSIZE_FILLER}\n`,
+  })
+  const r = runHookAndCleanup(built)
+  assert.notEqual(r.status, 0)
+  assert.match(r.stdout, /\[CRITICAL\] \.env file being committed!/)
+})
+
+// CONTROL: red
+// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-cli-failure, run-security-auditor-failed-select-pipe
+// MUTATION: restoring the `printf | ...` pipe on the agent-failed branch's `SELECT *` check drops the
+// [CRITICAL] line when the diff is larger than the pipe buffer.
+test('names the SELECT * finding in the agent-failed branch when the diff is larger than the pipe buffer', () => {
+  const r = runHookWithShim(CLI_FAILURE_SHIM, `SELECT * FROM questions\n${OVERSIZE_FILLER}\n`)
+  assert.notEqual(r.status, 0)
+  assert.match(
+    r.stdout,
+    /\[CRITICAL\] Direct SELECT \* on questions table \(answer exposure risk\)!/,
+  )
+})
+
+// CONTROL: red
+// GROUP: run-security-auditor-always-passes, run-security-auditor-fallback-scan-cli-failure, run-security-auditor-failed-admin-pipe
+// MUTATION: restoring the `printf | ...` pipe on the agent-failed branch's `adminClient` awk check drops the
+// [HIGH] line when the diff is larger than the pipe buffer.
+test('names the adminClient finding in the agent-failed branch when the diff is larger than the pipe buffer', () => {
+  const built = buildUpstreamRepo('sec-aud-oversize-admin-', CLI_FAILURE_SHIM, {
+    'apps/web/app/x.ts': `adminClient.from('x')\n${OVERSIZE_FILLER}\n`,
+  })
+  const r = runHookAndCleanup(built)
+  assert.notEqual(r.status, 0)
+  assert.match(r.stdout, /\[HIGH\] adminClient used in app\/ code!/)
 })
