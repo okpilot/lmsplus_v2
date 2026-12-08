@@ -1570,7 +1570,7 @@ function loadScoped(root, files, ref, staged) {
  * Run `tasks` (zero-arg thunks returning a Promise) with at most `jobs` in flight at once.
  * Resolves to their results in INPUT order regardless of COMPLETION order.
  *
- * This is the whole reason R2 (byte-identical output for any `jobs`) holds: a task never prints
+ * This is the whole reason R2 (the same report lines in the same order for any `jobs`; diagnostic text a suite prints may differ run to run) holds: a task never prints
  * — `gradeOne` returns lines, it does not emit them — so concurrency changes only WHEN work
  * happens, never in what order it is reported. `gradeScoped` prints from this array afterward.
  */
@@ -1645,7 +1645,7 @@ function tallyGradeResults(results, owners, onResult) {
  * Dangling-id validation runs for EVERY file up front, before any task is built — a stale
  * reference is caught before a single mutation runs, whatever `jobs` is. Grading itself runs
  * through `runPool`, so up to `jobs` mutations run at once; printing happens afterward, walking
- * the results in INPUT (data-file/mutation) order, so the report reads identically at any `jobs`.
+ * the results in INPUT (data-file/mutation) order, so the report has the same lines in the same order at any `jobs`.
  */
 async function gradeScoped(scoped, { root, base, ref, readSuite, onResult, jobs }) {
   assertNoDanglingIds(scoped, root, readSuite)

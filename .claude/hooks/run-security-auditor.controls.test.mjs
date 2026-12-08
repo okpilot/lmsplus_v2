@@ -453,7 +453,7 @@ test('reports BLOCKED when an early BLOCKED line precedes a pipe-buffer-sized bo
   assert.match(r.stdout, /BLOCKED verdict found/)
 })
 
-// GROUP: run-security-auditor-always-passes, run-security-auditor-approved-pipe
+// GROUP: run-security-auditor-approved-pipe
 // MUTATION: restoring `printf '%s\n' "$transcript" | grep -qE '^[[:space:]]*APPROVED...'` reads an
 // early APPROVED line on a transcript larger than the pipe buffer as no match and blocks the push.
 test('approves when an early APPROVED line precedes a pipe-buffer-sized body with no BLOCKED line', () => {
