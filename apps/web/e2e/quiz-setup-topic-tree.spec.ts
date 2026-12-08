@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { subjectTrigger } from './helpers/subject-trigger'
 
 test.use({ storageState: 'e2e/.auth/user.json' })
 
@@ -7,7 +8,7 @@ test.describe('Quiz setup topic tree', () => {
   async function openStudySubject(page: import('@playwright/test').Page) {
     await page.goto('/app/quiz')
     await page.getByRole('button', { name: 'Study', exact: true }).click()
-    const trigger = page.getByTestId('subject-trigger')
+    const trigger = subjectTrigger(page, 'Study')
     await trigger.waitFor({ state: 'visible' })
     await trigger.click()
     await page.getByTestId('subject-option').first().click()
