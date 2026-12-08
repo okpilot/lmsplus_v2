@@ -24,6 +24,8 @@ export function isNearUtcRollover(now: Date): boolean {
  * the current time is inside the margin before midnight UTC; it does not detect a sitting seeded on
  * an earlier UTC day — suites that reuse a sitting seeded in `beforeAll` also call
  * `skipIfSeededDayEnded`.
+ *
+ * `createSittingRpc` (without a date), `seedSitting`, and `seedSittingFor` (without `scheduledAt`) call it themselves.
  */
 export function skipNearUtcRollover(): void {
   test.skip(isNearUtcRollover(new Date()), 'UTC day rollover window')
