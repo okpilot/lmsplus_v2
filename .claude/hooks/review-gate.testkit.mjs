@@ -1,7 +1,16 @@
 // Shared fixtures for the review-gate suite (review-gate.test.mjs).
 // Not a suite itself, no ci.yml step of its own; pattern: guard-agent-brief.testkit.mjs.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -92,4 +101,31 @@ export function addWorktree(dir, name, branch) {
   const wt = path.join(dir, '.claude', 'worktrees', name)
   gitIn(dir, 'worktree', 'add', '-q', '-b', branch, wt)
   return wt
+}
+
+/**
+ * Hook copy inside a non-git temp dir, spawned WITHOUT REVIEW_GATE_ROOT, so git cannot resolve the
+ * root. `gitShim` (sh script body) replaces `git` on PATH: omit for plain "not a repository".
+ * `exempt: false` omits review-gate-exempt.js from the copy.
+ */
+export function runUnresolvable(dir, stdin, { gitShim, timeout = TIMEOUT_MS, exempt = true } = {}) {
+  mkdirSync(path.join(dir, '.claude', 'hooks'), { recursive: true })
+  const copy = path.join(dir, '.claude', 'hooks', 'review-gate.js')
+  copyFileSync(HOOK, copy)
+  if (exempt) {
+    copyFileSync(
+      path.join(path.dirname(HOOK), 'review-gate-exempt.js'),
+      path.join(dir, '.claude', 'hooks', 'review-gate-exempt.js'),
+    )
+  }
+  const env = { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(dir) }
+  for (const k of ['REVIEW_GATE_ROOT', 'GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE']) delete env[k]
+  if (gitShim) {
+    const bin = path.join(dir, 'shim-bin')
+    mkdirSync(bin, { recursive: true })
+    writeFileSync(path.join(bin, 'git'), `#!/bin/sh\n${gitShim}\n`)
+    chmodSync(path.join(bin, 'git'), 0o755)
+    env.PATH = `${bin}${path.delimiter}${env.PATH}`
+  }
+  return runNode('review-gate.js', [copy], { input: stdin, cwd: dir, timeout, env })
 }
