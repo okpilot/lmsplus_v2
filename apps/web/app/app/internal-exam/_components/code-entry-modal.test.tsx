@@ -206,10 +206,12 @@ describe('CodeEntryModal', () => {
 
     await userEvent.type(input, '{Backspace}9')
 
-    expect(
-      screen.queryByRole('button', { name: /save quiz for later and start exam/i }),
-    ).not.toBeInTheDocument()
-    expect(screen.queryByText('Another session is active')).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: /save quiz for later and start exam/i }),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByText('Another session is active')).not.toBeInTheDocument()
+    })
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
     await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith('/app/quiz/session/sess-new'))
     expect(mockStartInternalExam).toHaveBeenLastCalledWith({ code: 'ABCD2349' })
@@ -598,10 +600,12 @@ describe('CodeEntryModal', () => {
 
     await userEvent.click(checkbox())
 
-    expect(
-      screen.queryByRole('button', { name: /save quiz for later and start exam/i }),
-    ).not.toBeInTheDocument()
-    expect(screen.queryByText('Another session is active')).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: /save quiz for later and start exam/i }),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByText('Another session is active')).not.toBeInTheDocument()
+    })
   })
 
   it('does not start when the declaration is unticked and the form is submitted', async () => {
