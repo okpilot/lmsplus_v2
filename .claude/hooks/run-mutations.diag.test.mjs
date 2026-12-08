@@ -66,6 +66,7 @@ test('parseTap keeps both diagnostic blocks of duplicate leaf names, separated b
   assert.deepEqual(tap.diagByName.get('same name'), ["error: 'first'", '--', "error: 'second'"])
 })
 
+// GROUP: diag-block-skip-dropped
 test('parseTap treats a `not ok` line inside a YAML error body as text, not as a test point', () => {
   const tap = parseTap(
     [
@@ -196,4 +197,45 @@ test('parseTap adds no -- separator after a duplicate-named block that carries n
     ].join('\n'),
   )
   assert.deepEqual(tap.diagByName.get('same name'), ["error: 'second'"])
+})
+
+const diagOfLine = (line) =>
+  parseTap(
+    ['TAP version 13', 'not ok 1 - real', ...block('', [`error: '${line}'`]), '1..1'].join('\n'),
+  ).diagByName.get('real')[0]
+
+// GROUP: scrub-regex-reverted
+test('parseTap keeps the character before a scratch path and the file:// prefix, replacing only the path', () => {
+  assert.equal(
+    diagOfLine('at f (/tmp/run-mutations-aB3xYz/x.mjs:1:2)'),
+    "error: 'at f (<scratch>/x.mjs:1:2)'",
+  )
+  assert.equal(
+    diagOfLine('at file:///tmp/run-mutations-aB3xYz/x.mjs:1:2'),
+    "error: 'at file://<scratch>/x.mjs:1:2'",
+  )
+  assert.equal(
+    diagOfLine('at /private/var/folders/ab/T/run-mutations-aB3xYz/x.mjs:1:2'),
+    "error: 'at <scratch>/x.mjs:1:2'",
+  )
+})
+
+// GROUP: scrub-regex-reverted
+test('parseTap leaves a non-scratch run-mutations-* file path unchanged', () => {
+  const path = '.claude/hooks/run-mutations-helper.mjs'
+  assert.equal(diagOfLine(`at ${path}:3:4`), `error: 'at ${path}:3:4'`)
+})
+
+// GROUP: separator-on-empty
+test('parseTap adds no -- separator when the later duplicate-named point has no diagnostic', () => {
+  const tap = parseTap(
+    [
+      'TAP version 13',
+      'not ok 1 - same name',
+      ...block('', ["error: 'first'"]),
+      'not ok 2 - same name',
+      '1..2',
+    ].join('\n'),
+  )
+  assert.deepEqual(tap.diagByName.get('same name'), ["error: 'first'"])
 })

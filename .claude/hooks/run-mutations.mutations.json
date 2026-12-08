@@ -1288,7 +1288,7 @@
     },
     {
       "id": "scrub-dropped",
-      "find": "  text = text.replace(/\\S*?\\/run-mutations-(?:baseline-)?[A-Za-z0-9]{6}/g, '<scratch>')\n",
+      "find": "  text = text.replace(\n    /(?:\\/[^\\s/()'\"]+)*\\/run-mutations-(?:baseline-)?[A-Za-z0-9]{6}(?=[/\\s:)'\"]|$)/g,\n    '<scratch>',\n  )\n",
       "replace": "",
       "expectRed": [
         "parseTap replaces the mutation and baseline scratch-root paths in a diagnostic with <scratch>"
@@ -1299,6 +1299,39 @@
       "find": "            const diag = names.flatMap((n) => diagReportLines(n, diagByName.get(n) ?? []))\n",
       "replace": "            const diag = []\n",
       "expectRed": ["a red baseline FAULT prints the diagnostic of the red test"]
+    },
+    {
+      "id": "dup-print",
+      "find": "    if (diagLines?.length && !diagPrinted.has(data)) {\n",
+      "replace": "    if (diagLines?.length) {\n",
+      "expectRed": [
+        "a red baseline diagnostic prints once per data file, under the first mutation in input order"
+      ]
+    },
+    {
+      "id": "scrub-regex-reverted",
+      "find": "    /(?:\\/[^\\s/()'\"]+)*\\/run-mutations-(?:baseline-)?[A-Za-z0-9]{6}(?=[/\\s:)'\"]|$)/g,\n",
+      "replace": "    /\\S*?\\/run-mutations-(?:baseline-)?[A-Za-z0-9]{6}/g,\n",
+      "expectRed": [
+        "parseTap keeps the character before a scratch path and the file:// prefix, replacing only the path",
+        "parseTap leaves a non-scratch run-mutations-* file path unchanged"
+      ]
+    },
+    {
+      "id": "separator-on-empty",
+      "find": "prev?.length && p.diag.length ? [...prev, '--', ...p.diag]",
+      "replace": "prev?.length ? [...prev, '--', ...p.diag]",
+      "expectRed": [
+        "parseTap adds no -- separator when the later duplicate-named point has no diagnostic"
+      ]
+    },
+    {
+      "id": "diag-block-skip-dropped",
+      "find": "    if (body === '---' && indent > 0 && points.length > 0) {\n      diagIndent = indent\n      continue\n    }\n",
+      "replace": "",
+      "expectRed": [
+        "parseTap treats a `not ok` line inside a YAML error body as text, not as a test point"
+      ]
     }
   ],
   "notEncoded": [

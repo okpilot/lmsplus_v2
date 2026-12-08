@@ -165,3 +165,31 @@ test('a red baseline FAULT prints the diagnostic of the red test', () => {
   assert.match(`${r.stdout}${r.stderr}`, /baseline red: always red/)
   assert.match(`${r.stdout}${r.stderr}`, /baseline-cause-marker/)
 })
+
+// GROUP: dup-print
+test('a red baseline diagnostic prints once per data file, under the first mutation in input order', () => {
+  const dir = buildRepo({
+    suiteSource: `${head}test('always red', () => assert.fail('dup-cause-marker'))\n${readsTarget}`,
+    mutations: [
+      mut('first-mut', ['always red']),
+      mut('second-mut', ['always red']),
+      mut('third-mut', ['always red']),
+    ],
+  })
+  const r = runNode('harness, red baseline, three mutations', [HARNESS, '--jobs', '3'], {
+    cwd: dir,
+    env,
+  })
+  assert.equal(r.status, 2, `stdout:\n${r.stdout}\nstderr:\n${r.stderr}`)
+  const out = `${r.stdout}${r.stderr}`
+  const markerLines = out.split('\n').filter((l) => l.includes('dup-cause-marker'))
+  assert.equal(markerLines.length, 1, `out:\n${out}`)
+  assert.match(markerLines[0], /^ {4,}\S/)
+  const at = (id) => out.search(new RegExp(`FAULT\\s+${id}`))
+  assert.ok(at('first-mut') >= 0, out)
+  assert.ok(at('second-mut') > at('first-mut'), out)
+  assert.ok(at('third-mut') > at('second-mut'), out)
+  const m = out.indexOf('dup-cause-marker')
+  assert.ok(m > at('first-mut') && m < at('second-mut'), `diag not under first FAULT:\n${out}`)
+  assert.equal((out.match(/baseline red: always red/g) ?? []).length, 3)
+})

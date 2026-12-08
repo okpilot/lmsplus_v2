@@ -168,7 +168,10 @@ export function parseTap(text) {
 /** Append one YAML line to the latest point's `diag`; timing and location lines are noise. */
 function addDiagLine(points, text) {
   if (/^(duration_ms|location):/.test(text)) return
-  text = text.replace(/\S*?\/run-mutations-(?:baseline-)?[A-Za-z0-9]{6}/g, '<scratch>')
+  text = text.replace(
+    /(?:\/[^\s/()'"]+)*\/run-mutations-(?:baseline-)?[A-Za-z0-9]{6}(?=[/\s:)'"]|$)/g,
+    '<scratch>',
+  )
   points[points.length - 1].diag.push(text)
 }
 
@@ -178,7 +181,10 @@ function collectDiag(points, failed) {
   points.forEach((p, i) => {
     if (p.ok || p.directive || !failed.includes(p.name) || isAggregate(points, i)) return
     const prev = byName.get(p.name)
-    byName.set(p.name, prev?.length ? [...prev, '--', ...p.diag] : [...p.diag])
+    byName.set(
+      p.name,
+      prev?.length && p.diag.length ? [...prev, '--', ...p.diag] : [...(prev ?? []), ...p.diag],
+    )
   })
   return byName
 }
@@ -1079,7 +1085,9 @@ function baselineFor(data, { root, base, ref }) {
           if (failed.length) {
             const names = [...new Set(failed)]
             const diag = names.flatMap((n) => diagReportLines(n, diagByName.get(n) ?? []))
-            throw new Error([`baseline red: ${names.join(', ')}`, ...diag].join('\n'))
+            throw Object.assign(new Error(`baseline red: ${names.join(', ')}`), {
+              baselineDiag: diag,
+            })
           }
         } finally {
           cleanupWorktree(root, wt)
@@ -1231,6 +1239,7 @@ async function gradeOne({ root, data, mut, base, ref }) {
       outcome: 'fault',
       lines: [`  FAULT     ${mut.id}`, `    ${err.message}`],
       result: null,
+      diagLines: err.baselineDiag ?? [],
     }
   }
   // `res.failed` is the raw TAP list, so it can repeat a name; the SET is what an `expectRed`
@@ -1604,14 +1613,19 @@ function tallyGradeResults(results, owners, onResult) {
   let bad = 0
   let faults = 0
   let currentFile = null
+  const diagPrinted = new Set()
   for (let i = 0; i < results.length; i++) {
     const { file, data } = owners[i]
     if (file !== currentFile) {
       console.log(`\n${file.basename}${DATA_SUFFIX}  → ${data.target}`)
       currentFile = file
     }
-    const { outcome, lines, result } = results[i]
+    const { outcome, lines, result, diagLines } = results[i]
     for (const line of lines) console.log(line)
+    if (diagLines?.length && !diagPrinted.has(data)) {
+      for (const line of diagLines) console.log(line)
+    }
+    if (diagLines?.length) diagPrinted.add(data)
     if (outcome === 'caught') caught++
     else if (outcome === 'bad') bad++
     else faults++
