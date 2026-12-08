@@ -203,6 +203,7 @@ describe('CodeEntryModal', () => {
     await userEvent.type(input, 'ABCD2345')
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
     await screen.findByRole('button', { name: /save quiz for later and start exam/i })
+    await waitFor(() => expect(input).toBeEnabled())
 
     await userEvent.type(input, '{Backspace}9')
 
@@ -234,9 +235,11 @@ describe('CodeEntryModal', () => {
     await userEvent.type(input, 'ABCD2345')
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: /save quiz for later and start exam/i }),
-    )
+    const offer = await screen.findByRole('button', {
+      name: /save quiz for later and start exam/i,
+    })
+    await waitFor(() => expect(input).toBeEnabled())
+    await userEvent.click(offer)
 
     await waitFor(() => expect(input).toBeDisabled())
   })
@@ -600,12 +603,10 @@ describe('CodeEntryModal', () => {
 
     await userEvent.click(checkbox())
 
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('button', { name: /save quiz for later and start exam/i }),
-      ).not.toBeInTheDocument()
-      expect(screen.queryByText('Another session is active')).not.toBeInTheDocument()
-    })
+    expect(
+      screen.queryByRole('button', { name: /save quiz for later and start exam/i }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Another session is active')).not.toBeInTheDocument()
   })
 
   it('does not start when the declaration is unticked and the form is submitted', async () => {
