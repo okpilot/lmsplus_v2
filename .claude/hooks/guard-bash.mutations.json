@@ -82,7 +82,8 @@
         "allows cp of the lock to a temp file",
         "allows ln -s into .claude",
         "allows ln of the lock to a temp file",
-        "allows the argument count inside $()"
+        "allows the argument count inside $()",
+        "allows bash -E with a script"
       ],
       "note": "Forces the allow path to exit 2 instead of 0 — a benign command is blocked too."
     },
@@ -451,6 +452,13 @@
         "allows an apostrophe in a comment inside $()"
       ],
       "note": "A # comment inside $(...) is no longer skipped, so a quote in it opens a string."
+    },
+    {
+      "id": "guard-bash-shell-c-uppercase",
+      "find": "/^-[A-Za-z]*c[A-Za-z]*$/",
+      "replace": "/^-[a-z]*c[a-z]*$/",
+      "expectRed": ["blocks git commit -n inside bash -Ec"],
+      "note": "The shell -c cluster match is lowercase-only again, so bash -Ec hides its command string."
     }
   ],
   "notEncoded": [

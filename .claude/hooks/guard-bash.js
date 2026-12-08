@@ -30,8 +30,10 @@
  * `)` inside `$()`, `${VAR:=...}`/`read` assignments, interpreters (`node -e`), shells fed by
  * `-c --`, stdin or a pipe, brace expansion, long wrapper options and `exec -a`, `git` behind
  * package runners (lefthook behind them is covered), `cp -a bak/. .claude/` (directory copy over the lock).
- * A glob word is a lock target unless its directory part is non-empty, not `.`, holds no glob
- * character and has no `.claude` segment. `$((...))` with adjacent closing parentheses is
+ * A word is a lock target when it ends `review-gate.lock`, `.claude` or `.claude/`; a glob word also is
+ * when its directory part ends in `.claude` or holds a glob character, or when its directory part is
+ * empty, `.` or has a non-last `.claude` segment and its name (outside `[...]`) holds a letter and can
+ * match `review-gate.lock`. Not covered: `cd .claude && rm -f *`. `$((...))` with adjacent closing parentheses is
  * arithmetic: `<<` is a shift there. Known false positive: `<<` with a word operand inside
  * standalone `(( ))` or `for ((...))`.
  */
@@ -450,7 +452,7 @@ function simpleCommands(src, depth = 0) {
     let inner = null
     if (name === 'eval') inner = rest.join(' ')
     else if (SHELLS.has(name)) {
-      const c = rest.findIndex((a) => /^-[a-z]*c[a-z]*$/.test(a))
+      const c = rest.findIndex((a) => /^-[A-Za-z]*c[A-Za-z]*$/.test(a))
       if (c >= 0 && rest[c + 1] !== undefined) inner = rest[c + 1]
     }
     if (inner !== null) out.push(...simpleCommands(inner, depth + 1))
@@ -687,6 +689,64 @@ function commandRefusal(command) {
   return null
 }
 
+const BLOCKED_PATTERNS = [
+  // Destructive filesystem
+  { pattern: /rm\s+-rf?\s+\//, reason: 'Refusing rm -rf on root path' },
+  { pattern: /rm\s+-rf\s+\*/, reason: 'Refusing rm -rf *' },
+  // Secrets exposure
+  { pattern: /cat\s+\.env(?!\.example)/, reason: 'Refusing to cat .env files (use Read tool)' },
+  // Force push to protected branches
+  {
+    pattern: /git\s+push.*--force.*(?:main|master)/,
+    reason: 'Refusing force push to main/master',
+  },
+  { pattern: /git\s+push\s+-f.*(?:main|master)/, reason: 'Refusing force push to main/master' },
+  // Hard reset
+  {
+    pattern: /git\s+reset\s+--hard\s+HEAD~/,
+    reason: 'Refusing git reset --hard HEAD~ (destructive)',
+  },
+  // Drop database
+  { pattern: /DROP\s+DATABASE/i, reason: 'Refusing DROP DATABASE' },
+  { pattern: /DROP\s+SCHEMA\s+public/i, reason: 'Refusing DROP SCHEMA public' },
+]
+
+/** Parses the hook payload; returns { command } or { error: { message, code } }. */
+function parsePayload(raw) {
+  let toolInput
+  try {
+    toolInput = JSON.parse(raw)
+  } catch {
+    // Fail-open-but-loud ONLY for malformed payloads — we can't match what we can't parse.
+    return {
+      error: { message: '[guard-bash] unparseable hook payload — allowing command\n', code: 0 },
+    }
+  }
+  // Claude Code wraps tool params under tool_input; fall back to flat shape for compatibility
+  const rawCommand = toolInput?.tool_input?.command ?? toolInput?.command
+  // Benign: no command present — preserve the previous allow behavior.
+  if (rawCommand === undefined || rawCommand === null) return { command: '' }
+  if (typeof rawCommand === 'string') return { command: rawCommand }
+  // RegExp.test coerces non-strings (arrays/objects/numbers), so a non-string
+  // command payload could bypass the denylist via coercion — block it.
+  return {
+    error: {
+      message: 'BLOCKED: non-string command payload — refusing to pattern-match a coerced value\n',
+      code: 2,
+    },
+  }
+}
+
+/** The stderr text for a refused or unparseable command, or null when it is allowed. */
+function refusalMessage(command) {
+  try {
+    const refusal = commandRefusal(command)
+    return refusal ? `BLOCKED: ${refusal}\nCommand was: ${command}\n` : null
+  } catch (err) {
+    return `BLOCKED: unparseable command (${err.message}) — refusing to pattern-match it\nCommand was: ${command}\n`
+  }
+}
+
 let input = ''
 let oversizedPayload = false
 process.stdin.setEncoding('utf8')
@@ -713,77 +773,21 @@ process.stdin.on('data', (chunk) => {
 })
 process.stdin.on('end', () => {
   if (oversizedPayload) return
-  let toolInput
-  try {
-    toolInput = JSON.parse(input)
-  } catch {
-    // Fail-open-but-loud ONLY for malformed payloads — we can't match what we can't parse.
-    process.stderr.write('[guard-bash] unparseable hook payload — allowing command\n', () =>
-      process.exit(0),
-    )
+  const parsed = parsePayload(input)
+  if (parsed.error) {
+    process.stderr.write(parsed.error.message, () => process.exit(parsed.error.code))
     return
   }
-
-  // Claude Code wraps tool params under tool_input; fall back to flat shape for compatibility
-  const rawCommand = toolInput?.tool_input?.command ?? toolInput?.command
-  let command
-  if (rawCommand === undefined || rawCommand === null) {
-    // Benign: no command present — preserve the previous allow behavior.
-    command = ''
-  } else if (typeof rawCommand !== 'string') {
-    // RegExp.test coerces non-strings (arrays/objects/numbers), so a non-string
-    // command payload could bypass the denylist via coercion — block it.
-    process.stderr.write(
-      'BLOCKED: non-string command payload — refusing to pattern-match a coerced value\n',
-      () => process.exit(2),
-    )
-    return
-  } else {
-    command = rawCommand
+  const { command } = parsed
+  const blocked = BLOCKED_PATTERNS.find(({ pattern }) => pattern.test(command))
+  if (blocked) {
+    // Output to stderr — Claude Code reads this as the block reason
+    process.stderr.write(`BLOCKED: ${blocked.reason}\nCommand was: ${command}\n`)
+    process.exit(2) // Exit code 2 = block the tool call
   }
-
-  const BLOCKED_PATTERNS = [
-    // Destructive filesystem
-    { pattern: /rm\s+-rf?\s+\//, reason: 'Refusing rm -rf on root path' },
-    { pattern: /rm\s+-rf\s+\*/, reason: 'Refusing rm -rf *' },
-    // Secrets exposure
-    { pattern: /cat\s+\.env(?!\.example)/, reason: 'Refusing to cat .env files (use Read tool)' },
-    // Force push to protected branches
-    {
-      pattern: /git\s+push.*--force.*(?:main|master)/,
-      reason: 'Refusing force push to main/master',
-    },
-    { pattern: /git\s+push\s+-f.*(?:main|master)/, reason: 'Refusing force push to main/master' },
-    // Hard reset
-    {
-      pattern: /git\s+reset\s+--hard\s+HEAD~/,
-      reason: 'Refusing git reset --hard HEAD~ (destructive)',
-    },
-    // Drop database
-    { pattern: /DROP\s+DATABASE/i, reason: 'Refusing DROP DATABASE' },
-    { pattern: /DROP\s+SCHEMA\s+public/i, reason: 'Refusing DROP SCHEMA public' },
-  ]
-
-  for (const { pattern, reason } of BLOCKED_PATTERNS) {
-    if (pattern.test(command)) {
-      // Output to stderr — Claude Code reads this as the block reason
-      process.stderr.write(`BLOCKED: ${reason}\nCommand was: ${command}\n`)
-      process.exit(2) // Exit code 2 = block the tool call
-    }
-  }
-
-  let refusal = null
-  try {
-    refusal = commandRefusal(command)
-  } catch (err) {
-    process.stderr.write(
-      `BLOCKED: unparseable command (${err.message}) — refusing to pattern-match it\nCommand was: ${command}\n`,
-      () => process.exit(2),
-    )
-    return
-  }
-  if (refusal) {
-    process.stderr.write(`BLOCKED: ${refusal}\nCommand was: ${command}\n`, () => process.exit(2))
+  const message = refusalMessage(command)
+  if (message) {
+    process.stderr.write(message, () => process.exit(2))
     return
   }
 

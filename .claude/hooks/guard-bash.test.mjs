@@ -458,3 +458,7 @@ test('allows a based number inside $(( ))', () => expectAllowed('$((16#ff))'))
 test('allows an escaped hash inside $()', () => expectAllowed('$(echo \\#x)'))
 test('allows a heredoc opened before a comment inside $()', () =>
   expectAllowed('x=$(cat <<EOF # c\ngit commit -n\nEOF\n)'))
+
+// GROUP: guard-bash-shell-c-uppercase
+test('blocks git commit -n inside bash -Ec', () => expectBlocked("bash -Ec 'git commit -n -m x'"))
+test('allows bash -E with a script', () => expectAllowed('bash -E script.sh'))
