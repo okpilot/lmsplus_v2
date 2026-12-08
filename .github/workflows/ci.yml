@@ -142,6 +142,9 @@ jobs:
       - name: Review-gate lock pre-commit guard — unit test
         run: node --test .claude/hooks/check-review-gate-lock.test.mjs
 
+      - name: Review-gate lock clearing script — unit test
+        run: node --test .claude/hooks/clear-review-gate-lock.test.mjs
+
       - name: Review-gate exempt-path predicate — unit test
         run: node --test .claude/hooks/review-gate-exempt.test.mjs
 

@@ -8,7 +8,485 @@
  * (There is no $CLAUDE_TOOL_INPUT argv — the previous argv-based version
  * never received a payload and silently allowed everything.)
  * Reference pattern: .claude/hooks/review-gate.js (stdin accumulate + parse on 'end').
+ *
+ * Commit-gate bypass refusals (#1901, Bash tool only; an MCP terminal or editor never reaches this
+ * hook). The command is split into simple commands (quotes, heredocs, $(...) and backticks handled);
+ * each is refused when it: passes --no-verify (or a prefix >= --no-v) to git; runs git commit with a
+ * short flag cluster containing n; assigns LEFTHOOK, LEFTHOOK_EXCLUDE or LEFTHOOK_CONFIG; sets
+ * core.hooksPath (git -c, git config, GIT_CONFIG_*); runs git clean -x/-X or lefthook uninstall;
+ * deletes, moves, truncates or redirects into .claude/review-gate.lock (or its directory, or a glob
+ * matching it). The lock is cleared only by .claude/hooks/clear-review-gate-lock.mjs.
+ * An unterminated quote or unbalanced substitution is refused as an unparseable command.
+ * Variable-indirected targets (`rm "$L"`) and interpreters (`node -e`) are not seen.
  */
+
+// ---- #1901: shell-style split into simple commands + per-command refusals ----
+class ParseError extends Error {}
+
+const MAX_NESTING = 8
+const LOCK_NAME = 'review-gate.lock'
+const WRAPPERS = new Set([
+  '!',
+  '{',
+  '}',
+  'if',
+  'then',
+  'else',
+  'elif',
+  'do',
+  'while',
+  'until',
+  'time',
+  'command',
+  'builtin',
+  'exec',
+  'sudo',
+  'nohup',
+  'nice',
+  'env',
+  'xargs',
+])
+const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh'])
+
+/** Index of the `)` matching the `(` at `open`; quotes are skipped. */
+function matchParen(s, open) {
+  let depth = 0
+  for (let i = open; i < s.length; i++) {
+    const c = s[i]
+    if (c === '\\') i++
+    else if (c === "'" || c === '"') {
+      let j = i + 1
+      while (j < s.length && s[j] !== c) j += c === '"' && s[j] === '\\' ? 2 : 1
+      if (j >= s.length) throw new ParseError('unterminated quote')
+      i = j
+    } else if (c === '(') depth++
+    else if (c === ')' && --depth === 0) return i
+  }
+  throw new ParseError('unbalanced parenthesis')
+}
+
+/** Index of the backtick closing the one at `open`. */
+function matchBacktick(s, open) {
+  for (let i = open + 1; i < s.length; i++) {
+    if (s[i] === '\\') i++
+    else if (s[i] === '`') return i
+  }
+  throw new ParseError('unterminated backtick')
+}
+
+class Parser {
+  constructor(src, depth) {
+    if (depth > MAX_NESTING) throw new ParseError('nesting too deep')
+    this.src = src
+    this.depth = depth
+    this.i = 0
+    this.cmds = []
+    this.words = []
+    this.redirs = []
+    this.tok = null
+    this.pending = null
+    this.heredocs = []
+  }
+
+  open() {
+    this.tok ??= { text: '', prefix: '', quoted: false }
+    return this.tok
+  }
+
+  quote() {
+    this.open().quoted = true
+  }
+
+  add(s) {
+    const t = this.open()
+    t.text += s
+    if (!t.quoted) t.prefix += s
+  }
+
+  flush() {
+    const t = this.tok
+    this.tok = null
+    if (!t) return
+    if (this.pending) {
+      this.redirs.push({ kind: this.pending, target: t.text })
+      this.pending = null
+    } else this.words.push({ text: t.text, assign: /^[A-Za-z_][A-Za-z0-9_]*=/.test(t.prefix) })
+  }
+
+  endCommand() {
+    this.flush()
+    this.pending = null
+    if (this.words.length || this.redirs.length) {
+      this.cmds.push({ words: this.words, redirs: this.redirs })
+    }
+    this.words = []
+    this.redirs = []
+  }
+
+  nested(s) {
+    this.cmds.push(...new Parser(s, this.depth + 1).parse())
+  }
+
+  /** Run every `$(...)` / backtick in `text` as its own command list. */
+  substitutions(text) {
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === '\\') i++
+      else if (text[i] === '$' && text[i + 1] === '(') {
+        const e = matchParen(text, i + 1)
+        this.nested(text.slice(i + 2, e))
+        i = e
+      } else if (text[i] === '`') {
+        const e = matchBacktick(text, i)
+        this.nested(text.slice(i + 1, e))
+        i = e
+      }
+    }
+  }
+
+  /** `$(...)`, `<(...)`, `>(...)` or a backtick pair at `i`: scan it as its own commands. */
+  substitution() {
+    const { src, i } = this
+    const backtick = src[i] === '`'
+    const e = backtick ? matchBacktick(src, i) : matchParen(src, i + 1)
+    this.quote()
+    this.nested(src.slice(i + (backtick ? 1 : 2), e))
+    this.add(src.slice(i, e + 1))
+    this.i = e + 1
+  }
+
+  single() {
+    const e = this.src.indexOf("'", this.i + 1)
+    if (e < 0) throw new ParseError('unterminated single quote')
+    this.quote()
+    this.add(this.src.slice(this.i + 1, e))
+    this.i = e + 1
+  }
+
+  ansiC() {
+    this.quote()
+    let j = this.i + 2
+    while (j < this.src.length && this.src[j] !== "'") j += this.src[j] === '\\' ? 2 : 1
+    if (j >= this.src.length) throw new ParseError('unterminated $-quote')
+    this.add(this.src.slice(this.i + 2, j))
+    this.i = j + 1
+  }
+
+  double() {
+    const { src } = this
+    this.quote()
+    this.i++
+    while (this.i < src.length && src[this.i] !== '"') {
+      const c = src[this.i]
+      if (c === '\\') {
+        const nx = src[this.i + 1] ?? ''
+        if (!'$`"\\\n'.includes(nx)) this.add('\\')
+        this.add(nx === '\n' ? '' : nx)
+        this.i += 2
+      } else if (c === '`' || (c === '$' && src[this.i + 1] === '(')) this.substitution()
+      else {
+        this.add(c)
+        this.i++
+      }
+    }
+    if (this.i >= src.length) throw new ParseError('unterminated double quote')
+    this.i++
+  }
+
+  /** `<<[-]WORD`: read the delimiter; the body is skipped at the next newline. */
+  heredoc() {
+    this.flush()
+    this.i += 2
+    const { src } = this
+    const strip = src[this.i] === '-'
+    if (strip) this.i++
+    while (' \t'.includes(src[this.i] ?? 'x')) this.i++
+    let delim = ''
+    let quoted = false
+    while (this.i < src.length && !/[\s;&|()<>]/.test(src[this.i])) {
+      const c = src[this.i]
+      if (c === "'" || c === '"') {
+        const e = src.indexOf(c, this.i + 1)
+        if (e < 0) throw new ParseError('unterminated quote')
+        delim += src.slice(this.i + 1, e)
+        this.i = e + 1
+        quoted = true
+      } else if (c === '\\') {
+        delim += src[this.i + 1] ?? ''
+        this.i += 2
+        quoted = true
+      } else {
+        delim += c
+        this.i++
+      }
+    }
+    if (!delim) throw new ParseError('heredoc without delimiter')
+    this.heredocs.push({ delim, strip, quoted })
+  }
+
+  skipHeredocBodies() {
+    const { src } = this
+    for (const h of this.heredocs) {
+      let body = ''
+      while (this.i < src.length) {
+        let e = src.indexOf('\n', this.i)
+        if (e < 0) e = src.length
+        const line = src.slice(this.i, e)
+        this.i = Math.min(e + 1, src.length)
+        if ((h.strip ? line.replace(/^\t+/, '') : line) === h.delim) break
+        body += `${line}\n`
+      }
+      if (!h.quoted) this.substitutions(body)
+    }
+    this.heredocs = []
+  }
+
+  redirect(ch) {
+    const t = this.tok
+    if (t && !t.quoted && /^\d+$/.test(t.text)) this.tok = null
+    else this.flush()
+    const { src } = this
+    this.i++
+    if (ch === '<') {
+      if ('<&>'.includes(src[this.i] ?? 'x')) this.i++
+      this.pending = 'in'
+      return
+    }
+    if ('>|&'.includes(src[this.i] ?? 'x')) this.i++
+    this.pending = 'out'
+  }
+
+  operator(ch) {
+    this.endCommand()
+    this.i++
+    if ((ch === '&' || ch === '|') && (this.src[this.i] === ch || this.src[this.i] === '&'))
+      this.i++
+    if (ch === '\n') this.skipHeredocBodies()
+  }
+
+  step(ch) {
+    const { src } = this
+    const nx = src[this.i + 1]
+    if (ch === '\\') {
+      this.quote()
+      if (nx !== '\n') this.add(nx ?? '')
+      this.i += 2
+    } else if (ch === "'") this.single()
+    else if (ch === '"') this.double()
+    else if (ch === '$' && nx === "'") this.ansiC()
+    else if (ch === '`' || (ch === '$' && nx === '(')) this.substitution()
+    else if ((ch === '<' || ch === '>') && nx === '(') this.substitution()
+    else if (ch === '<' && nx === '<' && src[this.i + 2] !== '<') this.heredoc()
+    else if (ch === '<' || ch === '>') this.redirect(ch)
+    else if (ch === '&' && nx === '>') {
+      this.flush()
+      this.i += src[this.i + 2] === '>' ? 3 : 2
+      this.pending = 'out'
+    } else if (';&|()\n'.includes(ch)) this.operator(ch)
+    else if (' \t\r'.includes(ch)) {
+      this.flush()
+      this.i++
+    } else if (ch === '#' && !this.tok) {
+      const e = src.indexOf('\n', this.i)
+      this.i = e < 0 ? src.length : e
+    } else {
+      this.add(ch)
+      this.i++
+    }
+  }
+
+  parse() {
+    while (this.i < this.src.length) this.step(this.src[this.i])
+    this.endCommand()
+    return this.cmds
+  }
+}
+
+const base = (p) => p.slice(p.lastIndexOf('/') + 1)
+
+/** Leading `NAME=value` words and the argv behind them, wrappers (env, sudo, then, ...) stripped. */
+function simple(cmd) {
+  const assigns = []
+  const w = [...cmd.words]
+  for (;;) {
+    while (w[0]?.assign) assigns.push(w.shift().text)
+    if (!w[0] || !WRAPPERS.has(base(w[0].text))) break
+    w.shift()
+    while (w[0]?.text.startsWith('-')) w.shift()
+  }
+  return { assigns, argv: w.map((x) => x.text), redirs: cmd.redirs }
+}
+
+/** Simple commands of `src`, including those inside eval / `sh -c` strings. */
+function simpleCommands(src, depth = 0) {
+  const out = []
+  for (const raw of new Parser(src, depth).parse()) {
+    const cmd = simple(raw)
+    out.push(cmd)
+    const name = base(cmd.argv[0] ?? '')
+    const rest = cmd.argv.slice(1)
+    let inner = null
+    if (name === 'eval') inner = rest.join(' ')
+    else if (SHELLS.has(name)) {
+      const c = rest.findIndex((a) => /^-[a-z]*c[a-z]*$/.test(a))
+      if (c >= 0 && rest[c + 1] !== undefined) inner = rest[c + 1]
+    }
+    if (inner !== null) out.push(...simpleCommands(inner, depth + 1))
+  }
+  return out
+}
+
+const HOOKSPATH = /core\.hookspath/i
+const LOCK_VERBS = new Set(['rm', 'unlink', 'mv', 'truncate', 'cp', 'ln', 'shred', 'tee', 'dd'])
+const GIT_GLOBAL_WITH_ARG = new Set([
+  '-C',
+  '--git-dir',
+  '--work-tree',
+  '--namespace',
+  '--exec-path',
+])
+const COMMIT_VALUE_LONG = new Set([
+  '--message',
+  '--file',
+  '--author',
+  '--date',
+  '--template',
+  '--reuse-message',
+  '--reedit-message',
+  '--fixup',
+  '--squash',
+  '--cleanup',
+])
+const FIND_ACTIONS = new Set(['-delete', '-exec', '-execdir', '-ok'])
+const ENV_BUILTINS = new Set(['export', 'env', 'declare', 'typeset', 'readonly', 'local'])
+const LOCK_REASON =
+  'Refusing to delete, move or truncate the review-gate lock (use clear-review-gate-lock.mjs)'
+
+function globMatchesLock(pattern) {
+  let re = ''
+  for (let k = 0; k < pattern.length; k++) {
+    const c = pattern[k]
+    const close = pattern.indexOf(']', k + 1)
+    if (c === '*') re += '.*'
+    else if (c === '?') re += '.'
+    else if (c === '[' && close > 0) {
+      re += pattern.slice(k, close + 1).replace(/^\[!/, '[^')
+      k = close
+    } else re += c.replace(/[.+^${}()|\\\][]/g, '\\$&')
+  }
+  try {
+    return new RegExp(`^${re}$`).test(LOCK_NAME)
+  } catch {
+    return false
+  }
+}
+
+/** True when `raw` names the review-gate lock, its directory, or a glob matching the lock. */
+function isLockTarget(raw) {
+  const p = raw.replace(/^of=/, '')
+  if (p.endsWith(LOCK_NAME) || /(^|\/)\.claude\/?$/.test(p)) return true
+  if (!/[*?[]/.test(p)) return false
+  const slash = p.lastIndexOf('/')
+  const dir = slash < 0 ? '' : p.slice(0, slash)
+  const name = p.slice(slash + 1)
+  if (!globMatchesLock(name)) return false
+  return /(^|\/)\.claude$|[*?[]/.test(dir) || /[a-z]/i.test(name.replace(/\[[^\]]*\]/g, ''))
+}
+
+const isNoVerify = (a) => {
+  const flag = a.split('=')[0]
+  return flag.length >= 6 && '--no-verify'.startsWith(flag)
+}
+
+/** True when `git commit` arguments carry a short flag cluster containing `n`. */
+function commitSkipsHooks(args) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if (a === '--') return false
+    if (COMMIT_VALUE_LONG.has(a)) i++
+    else if (/^-[a-zA-Z]+$/.test(a)) {
+      for (let k = 1; k < a.length; k++) {
+        if (a[k] === 'n') return true
+        if (!'mFCctuS'.includes(a[k])) continue
+        if (k === a.length - 1 && 'mFCct'.includes(a[k])) i++
+        break
+      }
+    }
+  }
+  return false
+}
+
+const HOOKSPATH_REASON = 'Refusing core.hooksPath override (bypasses the commit gate)'
+
+function gitRefusal(args) {
+  let i = 0
+  while (i < args.length && args[i].startsWith('-')) {
+    const a = args[i]
+    if (a === '-c' || a === '--config-env') {
+      if (HOOKSPATH.test(args[i + 1] ?? '')) return HOOKSPATH_REASON
+      i += 2
+    } else if (HOOKSPATH.test(a)) return HOOKSPATH_REASON
+    else i += GIT_GLOBAL_WITH_ARG.has(a) ? 2 : 1
+  }
+  const sub = args[i]
+  const rest = args.slice(i + 1)
+  if (args.some(isNoVerify)) return 'Refusing --no-verify (skips the commit gate)'
+  if (sub === 'config' && rest.some((a) => HOOKSPATH.test(a))) return HOOKSPATH_REASON
+  if (sub === 'commit' && commitSkipsHooks(rest)) {
+    return 'Refusing git commit -n (skips the commit gate)'
+  }
+  if (sub === 'clean' && rest.some((a) => /^-[a-zA-Z]*[xX]/.test(a))) {
+    return 'Refusing git clean -x/-X (deletes ignored files such as the review-gate lock)'
+  }
+  return null
+}
+
+function assignRefusal(text) {
+  const eq = text.indexOf('=')
+  if (eq <= 0) return null
+  const name = text.slice(0, eq)
+  if (/^LEFTHOOK(?:_EXCLUDE|_CONFIG)?$/.test(name)) {
+    return `Refusing ${name} assignment (skips or redirects the commit gate)`
+  }
+  if (name.startsWith('GIT_CONFIG') && HOOKSPATH.test(text.slice(eq))) return HOOKSPATH_REASON
+  return null
+}
+
+function lockRefusal(name, cmd) {
+  const args = cmd.argv.slice(1)
+  if (LOCK_VERBS.has(name) && args.some(isLockTarget)) return LOCK_REASON
+  if (name === 'find' && args.some(isLockTarget) && args.some((a) => FIND_ACTIONS.has(a))) {
+    return LOCK_REASON
+  }
+  if (cmd.redirs.some((r) => r.kind === 'out' && isLockTarget(r.target))) return LOCK_REASON
+  return null
+}
+
+/** Reason to refuse `cmd`, or null. */
+function simpleRefusal(cmd) {
+  const name = base(cmd.argv[0] ?? '')
+  const assigned = ENV_BUILTINS.has(name) ? [...cmd.assigns, ...cmd.argv.slice(1)] : cmd.assigns
+  for (const a of assigned) {
+    const r = assignRefusal(a)
+    if (r) return r
+  }
+  if (name === 'git') {
+    const r = gitRefusal(cmd.argv.slice(1))
+    if (r) return r
+  }
+  if (name === 'lefthook' && cmd.argv.slice(1).includes('uninstall')) {
+    return 'Refusing lefthook uninstall'
+  }
+  return lockRefusal(name, cmd)
+}
+
+/** First refusal reason for `command`, or null. Throws ParseError on an unparseable command. */
+function commandRefusal(command) {
+  for (const cmd of simpleCommands(command)) {
+    const r = simpleRefusal(cmd)
+    if (r) return r
+  }
+  return null
+}
 
 let input = ''
 let oversizedPayload = false
@@ -93,6 +571,21 @@ process.stdin.on('end', () => {
       process.stderr.write(`BLOCKED: ${reason}\nCommand was: ${command}\n`)
       process.exit(2) // Exit code 2 = block the tool call
     }
+  }
+
+  let refusal = null
+  try {
+    refusal = commandRefusal(command)
+  } catch (err) {
+    process.stderr.write(
+      `BLOCKED: unparseable command (${err.message}) — refusing to pattern-match it\nCommand was: ${command}\n`,
+      () => process.exit(2),
+    )
+    return
+  }
+  if (refusal) {
+    process.stderr.write(`BLOCKED: ${refusal}\nCommand was: ${command}\n`, () => process.exit(2))
+    return
   }
 
   process.exit(0) // Allow

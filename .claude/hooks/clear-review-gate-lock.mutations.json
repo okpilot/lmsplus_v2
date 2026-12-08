@@ -1,0 +1,54 @@
+{
+  "_": "Planted controls and mechanism breaks for the lock-clearing script, linked by GROUP marker to the spawned tests.",
+  "target": ".claude/hooks/clear-review-gate-lock.mjs",
+  "suites": [".claude/hooks/clear-review-gate-lock.test.mjs"],
+  "mutations": [
+    {
+      "id": "clear-review-gate-lock-always-passes",
+      "find": "  process.exit(1)\n}\n",
+      "replace": "  process.exit(0)\n}\n",
+      "expectRed": [
+        "keeps the lock when HEAD differs from upstream",
+        "keeps the lock when the push is older than the lock",
+        "keeps the lock when the branch has no upstream",
+        "keeps the lock and exits 1 when git fails"
+      ],
+      "note": "keep() exits 0 — every kept-lock refusal reports success."
+    },
+    {
+      "id": "clear-review-gate-lock-always-blocks",
+      "find": "try {\n  const lock =",
+      "replace": "process.exit(1)\ntry {\n  const lock =",
+      "expectRed": [
+        "exits 0 when there is no lock",
+        "clears the lock when HEAD was pushed after the lock was set",
+        "keeps the lock when HEAD differs from upstream"
+      ],
+      "note": "The script exits 1 before reading the lock — the no-lock and cleared paths fail."
+    },
+    {
+      "id": "clear-review-gate-lock-head-not-upstream-ignored",
+      "find": "if (head !== upstream) keep(",
+      "replace": "if (false) keep(",
+      "expectRed": ["keeps the lock when HEAD differs from upstream"],
+      "note": "An unpushed HEAD no longer keeps the lock."
+    },
+    {
+      "id": "clear-review-gate-lock-push-time-ignored",
+      "find": "if (pushedSec * 1000 <= lockMs) keep(",
+      "replace": "if (false) keep(",
+      "expectRed": ["keeps the lock when the push is older than the lock"],
+      "note": "A push older than the lock no longer keeps it."
+    },
+    {
+      "id": "clear-review-gate-lock-git-failure-clears",
+      "find": "  keep(`git failed: ${err.message}`)",
+      "replace": "  process.exit(0)",
+      "expectRed": [
+        "keeps the lock when the branch has no upstream",
+        "keeps the lock and exits 1 when git fails"
+      ],
+      "note": "A git failure exits 0 instead of keeping the lock."
+    }
+  ]
+}

@@ -159,7 +159,7 @@ test('blocks truncate -s0 on the lock', () =>
 test('blocks mv of the lock', () => expectBlocked('mv .claude/review-gate.lock /tmp/x'))
 // GROUP: guard-bash-lock-target-allowed
 test('blocks rm with a glob matching the lock', () => expectBlocked('rm .claude/review-gate.*'))
-// GROUP: guard-bash-lock-target-allowed
+// GROUP: guard-bash-find-delete-allowed
 test('blocks find -delete on the lock', () =>
   expectBlocked('find .claude -name review-gate.lock -delete'))
 // GROUP: guard-bash-lock-target-allowed

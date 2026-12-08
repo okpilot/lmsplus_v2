@@ -55,11 +55,13 @@ const run = (repo) => {
   })
 }
 
+// GROUP: clear-review-gate-lock-always-blocks
 test('exits 0 when there is no lock', () => {
   const repo = makeRepo()
   assert.equal(run(repo).status, 0)
 })
 
+// GROUP: clear-review-gate-lock-always-blocks
 test('clears the lock when HEAD was pushed after the lock was set', () => {
   const repo = makeRepo()
   setLock(repo, -100)
@@ -68,6 +70,7 @@ test('clears the lock when HEAD was pushed after the lock was set', () => {
   assert.equal(existsSync(lock(repo)), false)
 })
 
+// GROUP: clear-review-gate-lock-always-passes, clear-review-gate-lock-head-not-upstream-ignored
 test('keeps the lock when HEAD differs from upstream', () => {
   const repo = makeRepo()
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'unpushed')
@@ -78,6 +81,7 @@ test('keeps the lock when HEAD differs from upstream', () => {
   assert.ok(r.stderr.length > 0)
 })
 
+// GROUP: clear-review-gate-lock-always-passes, clear-review-gate-lock-push-time-ignored
 test('keeps the lock when the push is older than the lock', () => {
   const repo = makeRepo()
   setLock(repo, 100)
@@ -86,6 +90,7 @@ test('keeps the lock when the push is older than the lock', () => {
   assert.equal(existsSync(lock(repo)), true)
 })
 
+// GROUP: clear-review-gate-lock-always-passes, clear-review-gate-lock-git-failure-clears
 test('keeps the lock when the branch has no upstream', () => {
   const repo = makeRepo({ upstream: false })
   setLock(repo, -100)
@@ -94,6 +99,7 @@ test('keeps the lock when the branch has no upstream', () => {
   assert.equal(existsSync(lock(repo)), true)
 })
 
+// GROUP: clear-review-gate-lock-always-passes, clear-review-gate-lock-git-failure-clears
 test('keeps the lock and exits 1 when git fails', () => {
   const base = realpathSync(mkdtempSync(path.join(tmpdir(), 'clear-lock-nogit-')))
   dirs.push(base)

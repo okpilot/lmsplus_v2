@@ -17,8 +17,124 @@
       "id": "guard-bash-always-blocks",
       "find": "process.exit(0) // Allow",
       "replace": "process.exit(2) // Allow",
-      "expectRed": ["allows a benign command with exit 0"],
+      "expectRed": [
+        "allows a benign command with exit 0",
+        "allows --no-verify inside a quoted commit message",
+        "allows --no-verify inside a gh pr create body",
+        "allows LEFTHOOK=0 inside a commit message",
+        "allows LEFTHOOK=0 inside an echo string",
+        "allows a commit message containing n-th",
+        "allows -n inside a quoted commit message",
+        "allows git commit -am with -n inside the message value",
+        "allows git commit --amend -m",
+        "allows reading $LEFTHOOK",
+        "allows git log --no-walk",
+        "allows git log --grep=commit -n 3",
+        "allows head -n 5",
+        "allows git clean -n",
+        "allows cat of the lock",
+        "allows cat of the lock with 2>&1",
+        "allows ls of the lock",
+        "allows the clear-review-gate-lock script",
+        "allows a heredoc commit message that quotes blocked commands"
+      ],
       "note": "Forces the allow path to exit 2 instead of 0 — a benign command is blocked too."
+    },
+    {
+      "id": "guard-bash-no-verify-allowed",
+      "find": "if (args.some(isNoVerify)) return 'Refusing --no-verify (skips the commit gate)'",
+      "replace": "if (false) return 'Refusing --no-verify (skips the commit gate)'",
+      "expectRed": [
+        "blocks git commit --no-verify",
+        "blocks git push --no-verify",
+        "blocks an abbreviated --no-ver flag"
+      ],
+      "note": "git --no-verify is no longer refused."
+    },
+    {
+      "id": "guard-bash-no-verify-prefix-allowed",
+      "find": "return flag.length >= 6 && '--no-verify'.startsWith(flag)",
+      "replace": "return flag === '--no-verify'",
+      "expectRed": ["blocks an abbreviated --no-ver flag"],
+      "note": "Only the full --no-verify spelling is refused; git accepts any unambiguous prefix."
+    },
+    {
+      "id": "guard-bash-short-n-allowed",
+      "find": "if (a[k] === 'n') return true",
+      "replace": "if (a[k] === 'n') return false",
+      "expectRed": ["blocks git commit -n -m", "blocks clustered git commit -nm"],
+      "note": "git commit -n (alone or clustered) is no longer refused."
+    },
+    {
+      "id": "guard-bash-lefthook-env-allowed",
+      "find": "if (/^LEFTHOOK(?:_EXCLUDE|_CONFIG)?$/.test(name)) {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "blocks LEFTHOOK=0 env prefix",
+        "blocks LEFTHOOK_EXCLUDE env prefix",
+        "blocks export LEFTHOOK=0",
+        "blocks LEFTHOOK_CONFIG env prefix"
+      ],
+      "note": "LEFTHOOK, LEFTHOOK_EXCLUDE and LEFTHOOK_CONFIG assignments are no longer refused."
+    },
+    {
+      "id": "guard-bash-hookspath-allowed",
+      "find": "const HOOKSPATH = /core\\.hookspath/i",
+      "replace": "const HOOKSPATH = /core\\.hookspathX/i",
+      "expectRed": ["blocks git -c core.hooksPath override", "blocks git config core.hooksPath"],
+      "note": "core.hooksPath overrides (git -c, git config) are no longer refused."
+    },
+    {
+      "id": "guard-bash-lefthook-uninstall-allowed",
+      "find": "cmd.argv.slice(1).includes('uninstall')",
+      "replace": "cmd.argv.slice(1).includes('uninstallX')",
+      "expectRed": ["blocks lefthook uninstall"],
+      "note": "lefthook uninstall is no longer refused."
+    },
+    {
+      "id": "guard-bash-clean-x-allowed",
+      "find": "rest.some((a) => /^-[a-zA-Z]*[xX]/.test(a))",
+      "replace": "rest.some((a) => /^-[a-zA-Z]*[Q]/.test(a))",
+      "expectRed": ["blocks git clean -fdX"],
+      "note": "git clean -x/-X is no longer refused."
+    },
+    {
+      "id": "guard-bash-lock-target-allowed",
+      "find": "if (LOCK_VERBS.has(name) && args.some(isLockTarget)) return LOCK_REASON",
+      "replace": "if (false) return LOCK_REASON",
+      "expectRed": [
+        "blocks rm -f of the lock",
+        "blocks rm of a quoted absolute lock path",
+        "blocks rm -f of a quoted absolute lock path",
+        "blocks the former step-11 rm command",
+        "blocks truncate -s0 on the lock",
+        "blocks mv of the lock",
+        "blocks rm with a glob matching the lock",
+        "blocks rm -rf .claude",
+        "blocks a lock rm chained after another command"
+      ],
+      "note": "rm, mv, truncate and the other lock verbs on the lock are no longer refused."
+    },
+    {
+      "id": "guard-bash-find-delete-allowed",
+      "find": "args.some((a) => FIND_ACTIONS.has(a))",
+      "replace": "false",
+      "expectRed": ["blocks find -delete on the lock"],
+      "note": "find with -delete or -exec on the lock is no longer refused."
+    },
+    {
+      "id": "guard-bash-redirect-target-allowed",
+      "find": "if (cmd.redirs.some((r) => r.kind === 'out' && isLockTarget(r.target))) return LOCK_REASON",
+      "replace": "if (false) return LOCK_REASON",
+      "expectRed": ["blocks truncating the lock with : >"],
+      "note": "A redirection into the lock is no longer refused."
+    },
+    {
+      "id": "guard-bash-unterminated-quote-allowed",
+      "find": "if (this.i >= src.length) throw new ParseError('unterminated double quote')",
+      "replace": "if (false) throw new ParseError('unterminated double quote')",
+      "expectRed": ["fails closed on an unterminated quote (unparseable command)"],
+      "note": "An unterminated double quote is parsed as if closed instead of refused as unparseable."
     },
     {
       "id": "guard-bash-oversize-allowed",
@@ -33,6 +149,10 @@
     }
   ],
   "notEncoded": [
+    {
+      "claim": "commitSkipsHooks: drop the `i++` that skips the value of a trailing -m/-F/-C/-c/-t",
+      "why": "No fixture reaches it: the test messages are single tokens that are not short-flag clusters, so skipping or not skipping them gives the same verdict. A fixture such as `git commit -m -n` would pin it."
+    },
     {
       "claim": "guard-bash.test.mjs 'fails closed on an oversized payload whose valid JSON carries a blocked command': drop the `if (oversizedPayload) return` short-circuit in the 'end' handler",
       "why": "Unreachable: a >1MB valid-JSON payload exits 2 before the 'end' handler runs — `process.stdin.destroy()` plus the `process.exit(2)` queued in the stderr-write callback end the process first. The short-circuit is defensive depth; no fixture reddens its removal. The size branch is graded by guard-bash-oversize-allowed."
