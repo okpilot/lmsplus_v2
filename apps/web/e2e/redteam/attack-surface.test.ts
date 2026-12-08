@@ -150,8 +150,8 @@ describe('sixCellRowIdsOutsideLegacy', () => {
 })
 
 describe('the real attack-surface matrix', () => {
-  // Every committed row is 6-cell, so this validates no real row until the first 7-cell row lands;
-  // validateRow's rules are pinned by the validateMatrixRows fixtures below.
+  // 7-cell rows (with a Technique cell) are validated against the closed rules; 6-cell legacy
+  // rows are skipped. validateRow's rules are also pinned by the fixtures below.
   it('has zero validation errors', () => {
     const markdown = fs.readFileSync(MATRIX_PATH, 'utf8')
     const techniques = readStringArray(TECHNIQUES_PATH)

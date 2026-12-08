@@ -2,10 +2,11 @@
  * Red Team: get_daily_subjects(p_days) — caller self-scope and active-user gate
  * (mig 20261002000100). SECURITY INVOKER; student_responses carries two permissive SELECT
  * policies (students_read_responses, instructors_read_students), so RLS alone lets an
- * admin read every same-org student's responses (instructors: none since #1925). The body's
+ * admin read every same-org student's responses (instructors: none; see QA in
+ * staff-direct-reads-admin-only.spec.ts). The body's
  * `sr.student_id = auth.uid()` is the only self-scope.
  *
- * GD — same-org instructor/admin with zero own responses gets no rows (victim has rows).
+ * GD — same-org admin with zero own responses gets no rows (victim has rows).
  * GE — cross-org admin with zero own responses gets no rows.
  * GF — soft-deleted caller holding a live JWT is rejected ('user not found or inactive').
  * Anon EXECUTE: covered by anon-function-execute-denied.spec.ts (Vector FS, OpenAPI-derived).
@@ -15,12 +16,7 @@ import { expect, test } from '@playwright/test'
 import { getAdminClient } from '../helpers/supabase'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { seedVictimResponses } from './helpers/seed-responses'
-import {
-  seedCrossOrgAdmin,
-  seedRedTeamAdmin,
-  seedRedTeamInstructor,
-  seedRedTeamStudent,
-} from './helpers/seed-users'
+import { seedCrossOrgAdmin, seedRedTeamAdmin, seedRedTeamStudent } from './helpers/seed-users'
 
 const WINDOW_DAYS = 365
 
@@ -66,42 +62,26 @@ test.describe('Red Team: get_daily_subjects scope', () => {
     victimClient = await createAuthenticatedClient(victim.email, victim.password)
   })
 
-  test('GD: same-org instructor and admin read none of the victim practised subjects', async () => {
+  test('GD: a same-org admin reads none of the victim practised subjects', async () => {
     // Control: the victim's own call returns rows, so an empty result below is isolation.
     const own = await dailySubjects(victimClient)
     expectVictimRows(own, victimSubjectIds)
 
-    const instructor = await seedRedTeamInstructor()
     const orgAdmin = await seedRedTeamAdmin()
-    for (const caller of [
-      {
-        id: instructor.instructorUserId,
-        email: instructor.email,
-        password: instructor.password,
-        directRows: 0,
-      },
-      {
-        id: orgAdmin.adminUserId,
-        email: orgAdmin.email,
-        password: orgAdmin.password,
-        directRows: 1,
-      },
-    ]) {
-      expect(await ownResponseCount(caller.id)).toBe(0)
-      const client = await createAuthenticatedClient(caller.email, caller.password)
+    expect(await ownResponseCount(orgAdmin.adminUserId)).toBe(0)
+    const client = await createAuthenticatedClient(orgAdmin.email, orgAdmin.password)
 
-      // Control (admin): RLS (instructors_read_students) DOES expose the victim's rows, so the
-      // RPC's explicit student_id filter is the only guard under test. Instructor: none (#1925).
-      const { data: direct, error: directErr } = await client
-        .from('student_responses')
-        .select('id')
-        .eq('student_id', victimUserId)
-        .limit(1)
-      expect(directErr).toBeNull()
-      expect((direct ?? []).length).toBe(caller.directRows)
+    // Control: RLS (instructors_read_students) DOES expose the victim's rows to an admin, so the
+    // RPC's explicit student_id filter is the only guard under test.
+    const { data: direct, error: directErr } = await client
+      .from('student_responses')
+      .select('id')
+      .eq('student_id', victimUserId)
+      .limit(1)
+    expect(directErr).toBeNull()
+    expect((direct ?? []).length).toBe(1)
 
-      expect(await dailySubjects(client)).toHaveLength(0)
-    }
+    expect(await dailySubjects(client)).toHaveLength(0)
   })
 
   test('GE: cross-org admin reads none of the victim practised subjects', async () => {

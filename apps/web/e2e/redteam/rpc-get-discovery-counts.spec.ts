@@ -9,7 +9,7 @@
  *       before its soft-delete and drops out after.
  *   JT  student_responses over-scope — a same-org admin (RLS lets them read the victim's
  *       responses) gets n_unseen == n_all everywhere. Control: the admin reads a victim response
- *       directly, and the victim's own n_unseen is below n_all. An instructor reads none (#1925).
+ *       directly, and the victim's own n_unseen is below n_all. (Instructors: QA in staff-direct-reads-admin-only.spec.ts.)
  *
  * Hermetic (code-style.md §7): questions are setupEoFixtures rows (E2E_REDTEAM_EO_MARKER),
  * soft-deleted in afterAll. Victim responses are the append-only seedVictimResponses rows.
@@ -19,7 +19,7 @@ import { expect, test } from '@playwright/test'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { seedVictimResponses } from './helpers/seed-responses'
-import { seedRedTeamAdmin, seedRedTeamInstructor } from './helpers/seed-users'
+import { seedRedTeamAdmin } from './helpers/seed-users'
 import { cleanupEoFixtures, type EoFixtures, setupEoFixtures } from './helpers/start-quiz-fixtures'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
@@ -207,17 +207,6 @@ test.describe('Red Team: get_discovery_counts (#1602)', () => {
       .limit(1)
     expect(readErr).toBeNull()
     expect(readable?.length).toBe(1)
-
-    // #1925: the same read by an instructor returns nothing.
-    const instructor = await seedRedTeamInstructor()
-    const instructorClient = await createAuthenticatedClient(instructor.email, instructor.password)
-    const { data: hidden, error: hiddenErr } = await instructorClient
-      .from('student_responses')
-      .select('question_id')
-      .eq('student_id', victimResponses.victimUserId)
-      .limit(1)
-    expect(hiddenErr).toBeNull()
-    expect(hidden).toEqual([])
 
     // CONTROL: the victim's own unseen count is below n_all somewhere.
     const victim = await rpcCounts(fx.studentClient)
