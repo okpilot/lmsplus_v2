@@ -132,12 +132,12 @@ describe('createSittingRpc rollover guard', () => {
   })
 
   it('skips near the UTC rollover before creating a sitting scheduled for now', async () => {
-    await createSittingRpc(client, 'inv-1')
+    mockSkip.mockImplementationOnce(() => {
+      throw new Error('skipped')
+    })
+    await expect(createSittingRpc(client, 'inv-1')).rejects.toThrow('skipped')
     expect(mockSkip).toHaveBeenCalledTimes(1)
-    expect(rpc).toHaveBeenCalledTimes(1)
-    expect(mockSkip.mock.invocationCallOrder[0]).toBeLessThan(
-      rpc.mock.invocationCallOrder[0] as number,
-    )
+    expect(rpc).not.toHaveBeenCalled()
   })
 
   it('does not skip for an explicit date and schedules that date', async () => {
