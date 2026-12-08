@@ -17,7 +17,7 @@ const block = (indent, lines) => [
   `${indent}  ...`,
 ]
 
-// GROUP: diag-capture-dropped, diag-block-skip-dropped
+// GROUP: diag-capture-dropped, diag-block-skip-dropped, diag-noise-filter-dropped
 test('parseTap returns the YAML diagnostic lines of a failing leaf and none for a passing test', () => {
   const tap = parseTap(
     [
@@ -33,7 +33,7 @@ test('parseTap returns the YAML diagnostic lines of a failing leaf and none for 
   assert.equal(tap.diagByName.has('stays green'), false)
 })
 
-// GROUP: diag-capture-dropped, diag-block-skip-dropped
+// GROUP: diag-capture-dropped, diag-block-skip-dropped, diag-noise-filter-dropped
 test('parseTap attributes a nested failure diagnostic to the leaf, not to the aggregate parent', () => {
   const tap = parseTap(
     [
@@ -51,7 +51,7 @@ test('parseTap attributes a nested failure diagnostic to the leaf, not to the ag
   assert.equal(tap.diagByName.has('outer group'), false)
 })
 
-// GROUP: diag-capture-dropped, diag-block-skip-dropped
+// GROUP: diag-capture-dropped, diag-block-skip-dropped, diag-noise-filter-dropped
 test('parseTap keeps both diagnostic blocks of duplicate leaf names, separated by a -- line', () => {
   const tap = parseTap(
     [
@@ -109,7 +109,7 @@ test('the MISMATCH report prints the diagnostic lines of an unexpected red', () 
   assert.ok(out.lines.includes("      error: 'kaboom cause'"))
 })
 
-// GROUP: diag-capture-dropped, diag-print-dropped, diag-block-skip-dropped
+// GROUP: diag-capture-dropped, diag-print-dropped, diag-block-skip-dropped, diag-noise-filter-dropped, diag-cap-dropped, diag-cap-tail-dropped
 test('the MISMATCH report truncates a diagnostic at 20 lines with a (N more lines) tail', () => {
   const many = Array.from({ length: 25 }, (_, i) => `line${i}: v`)
   const out = grade(
@@ -121,7 +121,7 @@ test('the MISMATCH report truncates a diagnostic at 20 lines with a (N more line
   assert.ok(out.lines.includes('      … (5 more lines)'))
 })
 
-// GROUP: diag-end-any-indent, diag-capture-dropped, diag-block-skip-dropped
+// GROUP: diag-end-any-indent, diag-capture-dropped, diag-block-skip-dropped, diag-noise-filter-dropped
 test('parseTap ends a diagnostic block only at the `...` of the block indent, not at a deeper one', () => {
   const tap = parseTap(
     [
@@ -148,7 +148,7 @@ test('parseTap ends a diagnostic block only at the `...` of the block indent, no
   ])
 })
 
-// GROUP: scrub-dropped, diag-capture-dropped, diag-block-skip-dropped
+// GROUP: scrub-dropped, diag-capture-dropped, diag-block-skip-dropped, diag-noise-filter-dropped
 test('parseTap replaces the mutation and baseline scratch-root paths in a diagnostic with <scratch>', () => {
   const diagOf = (path) =>
     parseTap(
@@ -169,7 +169,7 @@ test('parseTap replaces the mutation and baseline scratch-root paths in a diagno
   assert.deepEqual(c, ["error: 'cannot open <scratch>/target.mjs in <scratch>'"])
 })
 
-// GROUP: diag-capture-dropped, diag-block-skip-dropped
+// GROUP: diag-capture-dropped, diag-block-skip-dropped, diag-noise-filter-dropped, diag-directive-skip-dropped
 test('parseTap leaves a TODO point out of the diagnostics of a same-named real failure', () => {
   const tap = parseTap(
     [
@@ -185,7 +185,7 @@ test('parseTap leaves a TODO point out of the diagnostics of a same-named real f
   assert.deepEqual(tap.diagByName.get('same name'), ["error: 'real failure'"])
 })
 
-// GROUP: diag-capture-dropped, diag-block-skip-dropped
+// GROUP: diag-capture-dropped, diag-block-skip-dropped, diag-noise-filter-dropped
 test('parseTap adds no -- separator after a duplicate-named block that carries no diagnostic', () => {
   const tap = parseTap(
     [
@@ -204,7 +204,7 @@ const diagOfLine = (line) =>
     ['TAP version 13', 'not ok 1 - real', ...block('', [`error: '${line}'`]), '1..1'].join('\n'),
   ).diagByName.get('real')[0]
 
-// GROUP: scrub-regex-reverted, diag-capture-dropped, scrub-dropped, diag-block-skip-dropped
+// GROUP: scrub-regex-reverted, diag-capture-dropped, scrub-dropped, diag-block-skip-dropped, diag-noise-filter-dropped
 test('parseTap keeps the character before a scratch path and the file:// prefix, replacing only the path', () => {
   assert.equal(
     diagOfLine('at f (/tmp/run-mutations-aB3xYz/x.mjs:1:2)'),
@@ -220,13 +220,13 @@ test('parseTap keeps the character before a scratch path and the file:// prefix,
   )
 })
 
-// GROUP: scrub-regex-reverted, diag-capture-dropped, diag-block-skip-dropped
+// GROUP: scrub-regex-reverted, diag-capture-dropped, diag-block-skip-dropped, diag-noise-filter-dropped
 test('parseTap leaves a non-scratch run-mutations-* file path unchanged', () => {
   const path = '.claude/hooks/run-mutations-helper.mjs'
   assert.equal(diagOfLine(`at ${path}:3:4`), `error: 'at ${path}:3:4'`)
 })
 
-// GROUP: separator-on-empty, diag-capture-dropped, diag-block-skip-dropped
+// GROUP: separator-on-empty, diag-capture-dropped, diag-block-skip-dropped, diag-noise-filter-dropped
 test('parseTap adds no -- separator when the later duplicate-named point has no diagnostic', () => {
   const tap = parseTap(
     [
@@ -240,7 +240,7 @@ test('parseTap adds no -- separator when the later duplicate-named point has no 
   assert.deepEqual(tap.diagByName.get('same name'), ["error: 'first'"])
 })
 
-// GROUP: scrub-regex-reverted, scrub-dropped, invert-failed-filter, diag-capture-dropped, diag-block-skip-dropped
+// GROUP: scrub-regex-reverted, scrub-dropped, invert-failed-filter, diag-capture-dropped, diag-block-skip-dropped, diag-noise-filter-dropped
 test('parseTap replaces a scratch path ended by punctuation, and keeps a sentence-final dot', () => {
   const root = '/tmp/run-mutations-aB3xYz'
   for (const end of [',', ']', ';', '>', '`']) {

@@ -1376,7 +1376,18 @@
       "find": "  if (/^(duration_ms|location):/.test(text)) return\n",
       "replace": "",
       "expectRed": [
-        "parseTap returns the YAML diagnostic lines of a failing leaf and none for a passing test"
+        "parseTap returns the YAML diagnostic lines of a failing leaf and none for a passing test",
+        "parseTap attributes a nested failure diagnostic to the leaf, not to the aggregate parent",
+        "parseTap keeps both diagnostic blocks of duplicate leaf names, separated by a -- line",
+        "the MISMATCH report truncates a diagnostic at 20 lines with a (N more lines) tail",
+        "parseTap ends a diagnostic block only at the `...` of the block indent, not at a deeper one",
+        "parseTap replaces the mutation and baseline scratch-root paths in a diagnostic with <scratch>",
+        "parseTap leaves a TODO point out of the diagnostics of a same-named real failure",
+        "parseTap adds no -- separator after a duplicate-named block that carries no diagnostic",
+        "parseTap keeps the character before a scratch path and the file:// prefix, replacing only the path",
+        "parseTap leaves a non-scratch run-mutations-* file path unchanged",
+        "parseTap adds no -- separator when the later duplicate-named point has no diagnostic",
+        "parseTap replaces a scratch path ended by punctuation, and keeps a sentence-final dot"
       ],
       "note": "Timing and location lines are per-run noise; without the filter every diagnostic carries them and no two runs of a failure compare equal."
     },
