@@ -41,4 +41,4 @@ paths:
 13. **Single-active-session invariant** — at most ONE active (`ended_at IS NULL AND deleted_at IS NULL`) `quiz_sessions` row per student, across all modes: a global partial unique index plus each start RPC raising `another_session_active`. Structural complement to rule 1. See `docs/security.md` §11d.
 14. **Route Handler reads** — client-initiated reads are GET Route Handlers meeting every requirement in `docs/security.md` § Route Handler reads. A Route Handler never mutates, except `apps/web/app/auth/**` handlers and webhooks, and `GET /api/internal-exam/entry-status` (only write: the `private.close_expired_sittings` call its RPC makes; docs/security.md § Route Handler reads item 1).
 ## When the security-auditor agent runs
-On every `git push` via Lefthook pre-push hook. Blocks on CRITICAL and HIGH findings. See `.claude/agents/security-auditor.md` for full checklist.
+On every `git push` via Lefthook pre-push hook. Blocks on CRITICAL and HIGH findings. Audits the whole branch of each pushed ref. See `.claude/agents/security-auditor.md` for full checklist.

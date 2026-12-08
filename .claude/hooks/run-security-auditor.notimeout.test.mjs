@@ -54,7 +54,8 @@ test('exits 1 naming `timeout` when no timeout binary is on PATH', () => {
     const git = gitFactory(repoDir)
     commitInit(git)
     git(['remote', 'add', 'origin', remoteDir])
-    git(['push', '-q', '-u', 'origin', git(['branch', '--show-current']).stdout.trim()])
+    git(['branch', '-M', 'master'])
+    git(['push', '-q', '-u', 'origin', 'master'])
     writeFileSync(join(repoDir, 'file.txt'), 'base\nchanged\n')
     git(['add', '-A'])
     git(['commit', '-qm', 'change'])
@@ -64,6 +65,7 @@ test('exits 1 naming `timeout` when no timeout binary is on PATH', () => {
       cwd: repoDir,
       encoding: 'utf8',
       timeout: TIMEOUT_MS,
+      input: `refs/heads/master ${git(['rev-parse', 'HEAD']).stdout.trim()} refs/heads/master ${'0'.repeat(40)}\n`,
       env: { ...process.env, PATH: `${shimDir}:${bin}` },
     })
     assertUsable('run-security-auditor.sh', r, TIMEOUT_MS)

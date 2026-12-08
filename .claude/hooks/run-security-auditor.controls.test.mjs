@@ -35,8 +35,8 @@ import { assertUsable } from './spawn.testkit.mjs'
 const DEFAULT_COMMITTED_CONTENT = 'base\nchanged\n'
 
 /**
- * Build a repo with a real `origin` upstream so `@{upstream}` resolves, then a COMMITTED change on
- * top — the hook's `"$REMOTE_REF"...HEAD` diff is a commit-to-commit comparison, not a
+ * Build a repo with a real `origin` upstream with `master` pushed, then a COMMITTED change on
+ * top — the hook's `"$RANGE"` diff is a commit-to-commit comparison, not a
  * working-tree one, so content must land in a real commit to be visible on it at all. Without an
  * upstream the hook blocks before the LLM call, so every fixture here has one.
  *
@@ -55,8 +55,8 @@ function buildUpstreamRepo(prefix, shimBody, files, textconv = false) {
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
-  const branch = git(['branch', '--show-current']).stdout.trim()
-  git(['push', '-q', '-u', 'origin', branch])
+  git(['branch', '-M', 'master'])
+  git(['push', '-q', '-u', 'origin', 'master'])
   if (textconv) git(['config', 'diff.hide.textconv', 'sh -c true'])
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(repoDir, name)), { recursive: true })
@@ -64,7 +64,7 @@ function buildUpstreamRepo(prefix, shimBody, files, textconv = false) {
   }
   git(['add', '-A'])
   git(['commit', '-qm', 'leak'])
-  const upstreamRef = git(['rev-parse', '--abbrev-ref', '@{upstream}']).stdout.trim()
+  const upstreamRef = 'origin/master'
   return { scratch, shimDir, repoDir, upstreamRef }
 }
 
@@ -89,7 +89,7 @@ function runHookWithShim(shimBody, committedContent = DEFAULT_COMMITTED_CONTENT)
 }
 
 /**
- * Build an upstream repo where a COMMITTED `secret.txt` is hidden from the `"$REMOTE_REF"...HEAD`
+ * Build an upstream repo where a COMMITTED `secret.txt` is hidden from the `"$RANGE"`
  * diff by a local `diff.hide.textconv` driver. `file.txt` also changes so the overall diff isn't
  * emptied outright.
  *
@@ -166,7 +166,7 @@ const SECRET_COMMITTED_CONTENT = 'base\nsk_live_FAKE_TEST_KEY_1234567890\n'
 // secret token — used to prove the LLM receives the unmasked diff content.
 const DIFF_VALIDATING_SHIM = `#!/usr/bin/env bash
 stdin=$(cat)
-if printf '%s' "$stdin" | grep -q 'sk_live_FAKE_TEST_KEY'; then
+if printf '%s' "$stdin" | sed '/^# secret-pattern candidates/,$d' | grep -q 'sk_live_FAKE_TEST_KEY'; then
   printf 'APPROVED\\n'
   exit 0
 else
@@ -245,7 +245,7 @@ test('blocks the push via the fallback scan when the CLI fails and a secret is i
 
 // CONTROL: red
 // GROUP: run-security-auditor-always-passes, run-security-auditor-textconv-upstream
-// MUTATION: dropping --no-textconv from the "$REMOTE_REF"...HEAD diff call lets a local
+// MUTATION: dropping --no-textconv from the "$RANGE" diff call lets a local
 // textconv driver empty a leaking file's diff, hiding its secret from the fallback scan.
 test('fallback scan still finds a secret a textconv driver hides on the upstream diff', () => {
   const built = setupUpstreamShimRepo(TIMEOUT_SHIM)
@@ -257,7 +257,7 @@ test('fallback scan still finds a secret a textconv driver hides on the upstream
 
 // CONTROL: red
 // GROUP: run-security-auditor-always-passes, run-security-auditor-extdiff-upstream
-// MUTATION: dropping --no-ext-diff from the "$REMOTE_REF"...HEAD diff call lets GIT_EXTERNAL_DIFF
+// MUTATION: dropping --no-ext-diff from the "$RANGE" diff call lets GIT_EXTERNAL_DIFF
 // hide every added line from the fallback scan.
 test('fallback scan still finds a secret GIT_EXTERNAL_DIFF hides on the upstream diff', () => {
   const built = setupShimRepo(TIMEOUT_SHIM, SECRET_COMMITTED_CONTENT)
@@ -298,8 +298,8 @@ function setupLargeTextconvUpstreamShimRepo(shimBody) {
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
-  const branch = git(['branch', '--show-current']).stdout.trim()
-  git(['push', '-q', '-u', 'origin', branch])
+  git(['branch', '-M', 'master'])
+  git(['push', '-q', '-u', 'origin', 'master'])
   // Local textconv driver — never committed (mirrors the attacker's own machine config)
   git(['config', 'diff.hide.textconv', 'sh -c true'])
   // Large file: >3000 lines triggers the hook's large-diff filtered-pathspec branch
@@ -313,7 +313,7 @@ function setupLargeTextconvUpstreamShimRepo(shimBody) {
   )
   git(['add', '-A'])
   git(['commit', '-qm', 'large diff with secret'])
-  const upstreamRef = git(['rev-parse', '--abbrev-ref', '@{upstream}']).stdout.trim()
+  const upstreamRef = 'origin/master'
   return { scratch, shimDir, repoDir, upstreamRef }
 }
 
@@ -331,8 +331,8 @@ function setupLargeExtDiffUpstreamShimRepo(shimBody) {
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
-  const branch = git(['branch', '--show-current']).stdout.trim()
-  git(['push', '-q', '-u', 'origin', branch])
+  git(['branch', '-M', 'master'])
+  git(['push', '-q', '-u', 'origin', 'master'])
   // Large file: >3000 lines triggers the hook's large-diff filtered-pathspec branch
   const bigContent = `${Array.from({ length: 3001 }, (_, i) => `dummy line ${i + 1}`).join('\n')}\n`
   writeFileSync(join(repoDir, 'bigfile.txt'), bigContent)
@@ -344,7 +344,7 @@ function setupLargeExtDiffUpstreamShimRepo(shimBody) {
   )
   git(['add', '-A'])
   git(['commit', '-qm', 'large diff with secret'])
-  const upstreamRef = git(['rev-parse', '--abbrev-ref', '@{upstream}']).stdout.trim()
+  const upstreamRef = 'origin/master'
   return { scratch, shimDir, repoDir, upstreamRef }
 }
 

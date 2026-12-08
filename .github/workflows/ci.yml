@@ -60,6 +60,9 @@ jobs:
       - name: Security auditor — diff-failure fail-closed unit test
         run: node --test .claude/hooks/run-security-auditor.diff-fail.test.mjs
 
+      - name: Security auditor — pushed-ref scope tests
+        run: node --test .claude/hooks/run-security-auditor.refs.test.mjs
+
       - name: Soft-delete column guard
         run: node .claude/hooks/check-soft-delete-guard.mjs
 

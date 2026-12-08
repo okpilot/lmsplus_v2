@@ -6,7 +6,15 @@
 // this file exists so neither suite has to import the other to reach these helpers.
 
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -41,7 +49,13 @@ export function initShimScratch(prefix, shimBody) {
 
 /** Run `git args` in `cwd`; throws on a kill, a spawn failure or a non-zero exit. */
 function runFixtureGit(args, cwd) {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8', timeout: TIMEOUT_MS })
+  // LEFTHOOK=0: fixture commits never run an installed lefthook hook.
+  const r = spawnSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    timeout: TIMEOUT_MS,
+    env: { ...process.env, LEFTHOOK: '0' },
+  })
   assertUsable(`git ${args.join(' ')}`, r, TIMEOUT_MS)
   // assertUsable never reads exit codes.
   if (r.status !== 0) {
@@ -69,25 +83,58 @@ export function commitInit(git, message = 'init') {
   git(['commit', '-qm', message])
 }
 
+export const ZERO_SHA = '0'.repeat(40)
+
+/** One git pre-push stdin line: `<local ref> <local sha> <remote ref> <remote sha>`. */
+export function pushLine(lref, lsha, rref = lref, rsha = ZERO_SHA) {
+  return `${lref} ${lsha} ${rref} ${rsha}\n`
+}
+
+/** Pin the default branch to `master`, push it to `origin`, and branch `feature` off it. */
+export function masterBase(git) {
+  // A suite may copy `lefthook.yml` + the hook into the repo later; keep them out of `add -A`.
+  const gitDir = git(['rev-parse', '--absolute-git-dir']).stdout.trim()
+  appendFileSync(
+    join(gitDir, 'info', 'exclude'),
+    'lefthook.yml\n.claude/hooks/run-security-auditor.sh\n',
+  )
+  git(['branch', '-M', 'master'])
+  git(['push', '-q', 'origin', 'master'])
+  git(['checkout', '-q', '-b', 'feature'])
+}
+
 /**
- * Spawn the real hook against a prepared repo, with no arguments — the way lefthook's pre-push
- * command runs it. Removes the scratch dir when done, success or failure.
+ * Spawn the real hook with no arguments and git's pre-push stdin on `input` — the way lefthook's
+ * pre-push command runs it (`use_stdin: true`). Default `input` = a push line for HEAD, computed
+ * before the scratch dir is removed. Removes the scratch dir when done, success or failure.
  *
  * @param {{scratch: string, shimDir: string, repoDir: string}} built  a setup*Repo() result
  * @param {Record<string, string>} [extraEnv]  additional env vars for the hook's own process
+ * @param {{input?: string}} [opts]  git's pre-push stdin
  */
-export function runHookAndCleanup({ scratch, shimDir, repoDir }, extraEnv = {}) {
+export function runHookAndCleanup({ scratch, shimDir, repoDir }, extraEnv = {}, { input } = {}) {
   try {
+    let stdin = input
+    if (stdin === undefined) {
+      const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repoDir, encoding: 'utf8' })
+      stdin = head.status === 0 ? pushLine('refs/heads/HEAD', head.stdout.trim()) : ''
+    }
     const r = spawnSync('bash', [HOOK], {
       cwd: repoDir,
       encoding: 'utf8',
       timeout: TIMEOUT_MS,
+      input: stdin,
       env: { ...process.env, PATH: `${shimDir}:${process.env.PATH}`, ...extraEnv },
     })
     assertUsable('run-security-auditor.sh', r, TIMEOUT_MS)
     return r
   } finally {
-    rmSync(scratch, { recursive: true, force: true })
+    // A test may read the shim's `prompt.txt` capture after the run: defer removal to exit.
+    if (existsSync(join(scratch, 'prompt.txt'))) {
+      process.once('exit', () => rmSync(scratch, { recursive: true, force: true }))
+    } else {
+      rmSync(scratch, { recursive: true, force: true })
+    }
   }
 }
 

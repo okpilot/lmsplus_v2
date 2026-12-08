@@ -177,7 +177,7 @@ Lefthook enforces mechanical gates (blocking). Command list is DATA in `.claude/
 not enumerate it here (`.claude/pipeline.test.mjs` fails if it and `lefthook.yml` disagree).
 - **pre-commit:** mechanical guards. While the review-gate lock is set, a commit touching a non-exempt path is refused. The unit suite runs at `/fullpush` step 4, the integration tier only in CI.
 - **commit-msg:** conventional commit format; the review-gate lock refusal (the same guard as pre-commit, which runs here on every commit including an empty-index one); an existing `docs/decisions.md` line is never edited except to append a marker (Decision 86) — escape hatch: `Ledger-edit-ok: <N|header> — <reason>` trailer.
-- **pre-push:** security-auditor + dep audit — FAIL-CLOSED: LLM audit failure/timeout, no `timeout` on PATH, missing `run-security-auditor.sh`, or a failed diff against the remote ref (push scope unestablishable) all BLOCK the push, no fallback approval.
+- **pre-push:** security-auditor + dep audit — FAIL-CLOSED: LLM audit failure/timeout, no `timeout` on PATH, missing `run-security-auditor.sh`, an unparseable ref line on stdin, or a pushed ref whose branch diff cannot be computed (origin/master or merge-base unresolvable) all BLOCK the push, no fallback approval. Scope: each pushed ref's whole branch (merge-base with origin/master); a deletion audits nothing.
 
 Everything else (review, docs, tests) runs through subagents for visibility.
 

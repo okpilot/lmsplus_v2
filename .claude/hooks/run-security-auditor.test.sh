@@ -126,7 +126,7 @@ run_case "APPROVED with leading whitespace approves" 0 \
   APPROVED"
 
 # Echoes a tmpdir holding a repo with a real `origin` upstream, one committed change on top of the
-# pushed base, and an empty shim/ for `claude`. Without an upstream the hook blocks before the LLM call.
+# pushed base, and an empty shim/ for `claude`. The hook diffs `origin/master...<pushed sha>`.
 make_shim_repo() {
   local tmpdir
   tmpdir="$(mktemp -d)"
@@ -142,8 +142,9 @@ make_shim_repo() {
     git add -A
     git commit -qm init
     git remote add origin "$tmpdir/remote.git"
-    git push -q -u origin "$(git branch --show-current)"
-    # Committed change → non-empty `"$REMOTE_REF"...HEAD` diff
+    git branch -M master
+    git push -q -u origin master
+    # Committed change → non-empty `origin/master...HEAD` diff
     echo "changed" >> file.txt
     git commit -qam change
   ) >/dev/null 2>&1
@@ -153,7 +154,9 @@ make_shim_repo() {
 report_full_script_case() {
   local name="$1" tmpdir="$2" expected="$3" want_substring="$4"
   local output actual=0
-  output="$(cd "$tmpdir/repo" && PATH="$tmpdir/shim:$PATH" bash "$HOOK" 2>&1)" || actual=$?
+  local sha
+  sha="$(cd "$tmpdir/repo" && git rev-parse HEAD)"
+  output="$(cd "$tmpdir/repo" && printf 'refs/heads/master %s refs/heads/master %s\n' "$sha" "$(printf '0%.0s' $(seq 40))" | PATH="$tmpdir/shim:$PATH" bash "$HOOK" 2>&1)" || actual=$?
   rm -rf "$tmpdir"
   if [ "$actual" -eq "$expected" ] && printf '%s' "$output" | grep -q "$want_substring"; then
     echo "PASS: $name (exit $actual)"

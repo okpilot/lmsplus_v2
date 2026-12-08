@@ -15,12 +15,12 @@ Your findings are **blocking** — you output a non-zero exit code if any HIGH o
 
 ## Your Mission
 
-Read the staged diff and check it against `docs/security.md`. Catch issues before they reach production.
+Read the diff being pushed and check it against `docs/security.md`. Catch issues before they reach production.
 
 ## Inputs
 
 You receive:
-- `git diff @{upstream}...HEAD` (fallback `origin/master`) — the changes being pushed, as computed by `.claude/hooks/run-security-auditor.sh`
+- `git diff origin/master...<sha>` per pushed ref (merge-base, whole branch; shas from git's pre-push stdin) — the changes being pushed, as computed by `.claude/hooks/run-security-auditor.sh`
 - `docs/security.md` — security rules
 - `docs/database.md` — database rules (soft delete, immutability, RPC conventions)
 
@@ -32,6 +32,7 @@ You receive:
 
 1. **Secret / credential exposure**
    - Any string matching: `eyJ` (JWT), `sk_live_`, `service_role`, `SUPABASE_SERVICE_ROLE`, `-----BEGIN`, API key patterns
+   - The trailing key-like-lines section (path + line) is candidates only: apply the rules above; a test fixture, placeholder or example value is not a finding.
    - `.env` files committed (any file named `.env`, `.env.local`, `.env.production`, etc.)
    - Supabase URL or keys hardcoded in source files
 
