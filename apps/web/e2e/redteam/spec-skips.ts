@@ -11,6 +11,11 @@ const SKIP_CALLEES = new Set([
   'describe.skip',
 ])
 
+/** Matches a skip word, or a unicode escape that TS may resolve to one. */
+const SKIP_PREFILTER = new RegExp(
+  String.raw`\b(?:${[...new Set([...SKIP_CALLEES].map((c) => c.slice(c.lastIndexOf('.') + 1)))].join('|')})\b|\\u`,
+)
+
 /** Binary operators whose right operand runs only on some inputs. */
 const CONDITIONAL_OPERATORS = new Set([
   ts.SyntaxKind.AmpersandAmpersandToken,
@@ -53,8 +58,7 @@ function isStaticSkip(call: ts.CallExpression): boolean {
 
 /** True when the spec source holds a static skip. */
 function hasStaticSkip(source: string): boolean {
-  // Every SKIP_CALLEES name ends in `.skip` or `.fixme`.
-  if (!/\b(?:skip|fixme)\b/.test(source)) return false
+  if (!SKIP_PREFILTER.test(source)) return false
   const file = ts.createSourceFile(
     'spec.ts',
     source,

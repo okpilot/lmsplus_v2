@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { VALID_ROW } from './matrix-fixtures'
 import { skippedSpecRowIds } from './spec-skips'
 
@@ -189,5 +189,24 @@ describe('skippedSpecRowIds', () => {
         () => false,
       ),
     ).toEqual([])
+  })
+
+  it('reads each spec once when several rows point at it', () => {
+    const readSpec = vi.fn(() => skipped)
+    const rows = [blockedRow(), blockedRow()]
+    expect(skippedSpecRowIds(rows, readSpec)).toEqual(['ZZ', 'ZZ'])
+    expect(readSpec).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['skip', String.raw`test.\u0073kip('x', () => {})`],
+    ['fixme', String.raw`test.\u0066ixme('x', () => {})`],
+    ['describe.skip', String.raw`test.describe.\u0073kip('x', () => {})`],
+  ])('flags a %s written with a unicode escape', (_name, source) => {
+    expect(skippedSpecRowIds([blockedRow()], () => source)).toEqual(['ZZ'])
+  })
+
+  it('accepts a spec with no skip word and no unicode escape', () => {
+    expect(skippedSpecRowIds([blockedRow()], () => "test('x', () => {})")).toEqual([])
   })
 })
