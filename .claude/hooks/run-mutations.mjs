@@ -20,10 +20,13 @@
 //                                                               scoped to data files that touch
 //                                                               what is staged (plain run only)
 //         [--jobs N]                                            run up to N mutations concurrently
-//                                                               (default 1). Output, exit code and
-//                                                               `onResult` order are IDENTICAL for
-//                                                               any N — see `runPool`. Not valid
-//                                                               with `--list`/`--coverage`.
+//                                                               (default 1). Report lines, exit code
+//                                                               and `onResult` order are the same for
+//                                                               any N, given the same per-mutation
+//                                                               verdicts (diagnostic text a suite
+//                                                               prints may differ run to run) — see
+//                                                               `runPool`. Not valid with
+//                                                               `--list`/`--coverage`.
 //         [--scratch <dir>]                                     where worktrees are made
 //
 // `--staged` exists because a pre-commit gate built on the plain run grades the last COMMIT: a
@@ -62,6 +65,7 @@
 //   - `expectRed` is compared as an EXACT SET. A mutation that reddens a superset of the named
 //     tests is reported MISMATCH, not CAUGHT — §7 calls a comment naming fewer tests than it
 //     actually breaks "under-specific", and silently passing it would launder that defect;
+//   - an unexpected red (`also went red:`) and a red baseline (under the first FAULT of its data file that carries one) print their TAP diagnostic lines;
 //   - the worktree is built from HEAD by default, so an UNCOMMITTED edit to a target or a suite is
 //     not what gets graded. The run measures the committed tree; that is what a commit message
 //     claims about. `--staged` is the stated exception: it builds the worktree from a commit made
@@ -112,36 +116,20 @@ const DATA_SUFFIX = '.mutations.json'
  */
 export function parseTap(text) {
   const points = []
-  let sawPlan = false
+  const state = { diagIndent: null, sawPlan: false }
   for (const raw of String(text).split('\n')) {
     const line = raw.replace(/\r$/, '')
     const indent = line.length - line.trimStart().length
     const body = line.trimStart()
+    if (consumeDiagLine(state, points, { line, indent, body })) continue
     if (/^\d+\.\.\d+$/.test(body)) {
-      if (indent === 0) sawPlan = true
+      if (indent === 0) state.sawPlan = true
       continue
     }
-    const m = /^(not )?ok(?:\s+(\d+))?(?:\s+-)?\s*(.*)$/.exec(body)
-    if (!m) continue
-    let name = m[3].trim()
-    let directive = null
-    // A TAP directive suffixes the description. `# TODO` marks an EXPECTED failure, so a
-    // `not ok ... # TODO` is not a red test; `# SKIP` never ran at all. Folding either into
-    // the failing set invents a catch the mutation did not earn.
-    const d = /\s*#\s*(SKIP|TODO)\b(.*)$/i.exec(name)
-    if (d) {
-      directive = d[1].toUpperCase()
-      name = name.slice(0, d.index).trim()
-    }
-    points.push({
-      ok: !m[1],
-      number: m[2] ? Number(m[2]) : null,
-      name,
-      depth: Math.floor(indent / 4),
-      directive,
-    })
+    const point = parsePoint(body, indent)
+    if (point) points.push(point)
   }
-  if (!sawPlan) {
+  if (!state.sawPlan) {
     throw new Error('TAP stream carried no top-level plan line (1..N) — the run did not complete')
   }
   const failed = points
@@ -150,7 +138,69 @@ export function parseTap(text) {
         !p.ok && p.directive !== 'TODO' && p.directive !== 'SKIP' && !isAggregate(points, i),
     )
     .map((p) => p.name)
-  return { points, failed, plan: sawPlan }
+  return { points, failed, plan: state.sawPlan, diagByName: collectDiag(points, failed) }
+}
+
+/** In-block YAML state: true when `line` belongs to a `---` … `...` block (opening it if it starts one). */
+function consumeDiagLine(state, points, { line, indent, body }) {
+  if (state.diagIndent !== null) {
+    if (body === '...' && indent === state.diagIndent) state.diagIndent = null
+    else addDiagLine(points, line.slice(state.diagIndent))
+    return true
+  }
+  if (body === '---' && indent > 0 && points.length > 0) {
+    state.diagIndent = indent
+    return true
+  }
+  return false
+}
+
+/** One `ok` / `not ok` line -> a point, or null when `body` is not a test point. */
+function parsePoint(body, indent) {
+  const m = /^(not )?ok(?:\s+(\d+))?(?:\s+-)?\s*(.*)$/.exec(body)
+  if (!m) return null
+  let name = m[3].trim()
+  let directive = null
+  // A TAP directive suffixes the description. `# TODO` marks an EXPECTED failure, so a
+  // `not ok ... # TODO` is not a red test; `# SKIP` never ran at all. Folding either into
+  // the failing set invents a catch the mutation did not earn.
+  const d = /\s*#\s*(SKIP|TODO)\b(.*)$/i.exec(name)
+  if (d) {
+    directive = d[1].toUpperCase()
+    name = name.slice(0, d.index).trim()
+  }
+  return {
+    ok: !m[1],
+    number: m[2] ? Number(m[2]) : null,
+    name,
+    depth: Math.floor(indent / 4),
+    directive,
+    diag: [],
+  }
+}
+
+/** Append one YAML line to the latest point's `diag`; timing and location lines are noise. */
+function addDiagLine(points, text) {
+  if (/^(duration_ms|location):/.test(text)) return
+  text = text.replace(
+    /(?:\/[^\s/()'"]+)*\/run-mutations-(?:baseline-)?[A-Za-z0-9]{6}(?![A-Za-z0-9_-]|\.[A-Za-z0-9])/g,
+    '<scratch>',
+  )
+  points[points.length - 1].diag.push(text)
+}
+
+/** Leaf name -> diagnostic lines of its failing points; a repeated name joins blocks with `--`. */
+function collectDiag(points, failed) {
+  const byName = new Map()
+  points.forEach((p, i) => {
+    if (p.ok || p.directive || !failed.includes(p.name) || isAggregate(points, i)) return
+    const prev = byName.get(p.name)
+    byName.set(
+      p.name,
+      prev?.length && p.diag.length ? [...prev, '--', ...p.diag] : [...(prev ?? []), ...p.diag],
+    )
+  })
+  return byName
 }
 
 /**
@@ -963,7 +1013,12 @@ function finishMutation(mut, r) {
   } catch (err) {
     throw new Error(`mutation ${mut.id}: ${err.message}\n${(r.stderr || '').trim()}`)
   }
-  return { id: mut.id, ...compareResult(mut.expectRed, tap.failed), failed: tap.failed }
+  return {
+    id: mut.id,
+    ...compareResult(mut.expectRed, tap.failed),
+    failed: tap.failed,
+    diagByName: tap.diagByName,
+  }
 }
 
 /**
@@ -1022,32 +1077,33 @@ const baselines = new WeakMap()
  * Each data file's suites run once, unmutated; a red test there means the run cannot grade
  * (a mutation's CAUGHT would include tests the mutation did not break). Memoized per data file.
  */
-function baselineFor(data, { root, base, ref }) {
-  if (!baselines.has(data)) {
-    baselines.set(
-      data,
-      (async () => {
-        const wt = mkdtempSync(join(base, 'run-mutations-baseline-'))
-        try {
-          prepareScratch(root, wt, ref)
-          const r = await runSuiteIn(wt, data)
-          assertSpawnUsable(`baseline for ${data.target}`, r, SUITE_TIMEOUT_MS)
-          let failed
-          try {
-            ;({ failed } = parseTap(r.stdout ?? ''))
-          } catch (err) {
-            throw new Error(
-              `baseline for ${data.target}: ${err.message}\n${(r.stderr || '').trim()}`,
-            )
-          }
-          if (failed.length) throw new Error(`baseline red: ${[...new Set(failed)].join(', ')}`)
-        } finally {
-          cleanupWorktree(root, wt)
-        }
-      })(),
-    )
-  }
+function baselineFor(data, ctx) {
+  if (!baselines.has(data)) baselines.set(data, gradeBaseline(data, ctx))
   return baselines.get(data)
+}
+
+async function gradeBaseline(data, { root, base, ref }) {
+  const wt = mkdtempSync(join(base, 'run-mutations-baseline-'))
+  try {
+    prepareScratch(root, wt, ref)
+    const r = await runSuiteIn(wt, data)
+    assertSpawnUsable(`baseline for ${data.target}`, r, SUITE_TIMEOUT_MS)
+    let parsed
+    try {
+      parsed = parseTap(r.stdout ?? '')
+    } catch (err) {
+      throw new Error(`baseline for ${data.target}: ${err.message}\n${(r.stderr || '').trim()}`)
+    }
+    if (parsed.failed.length) throw baselineRedError(parsed.failed, parsed.diagByName)
+  } finally {
+    cleanupWorktree(root, wt)
+  }
+}
+
+function baselineRedError(failed, diagByName) {
+  const names = [...new Set(failed)]
+  const diag = names.flatMap((n) => diagReportLines(n, diagByName.get(n) ?? []))
+  return Object.assign(new Error(`baseline red: ${names.join(', ')}`), { baselineDiag: diag })
 }
 
 /**
@@ -1163,7 +1219,7 @@ function modeCoverage(root, guard) {
 }
 
 /**
- * Run ONE mutation. Returns `{ outcome, lines, result }` — never throws, never prints.
+ * Run ONE mutation. Returns `{ outcome, lines, result }` (a fault also `diagLines`: the baseline diagnostic, printed once per data file) — never throws, never prints.
  *
  * `outcome` is 'caught' | 'bad' | 'fault'. `lines` is the report `gradeScoped` prints, in order,
  * once every mutation in the batch has a verdict — printing here would interleave across
@@ -1191,13 +1247,31 @@ async function gradeOne({ root, data, mut, base, ref }) {
       outcome: 'fault',
       lines: [`  FAULT     ${mut.id}`, `    ${err.message}`],
       result: null,
+      diagLines: err.baselineDiag ?? [],
     }
   }
   // `res.failed` is the raw TAP list, so it can repeat a name; the SET is what an `expectRed`
   // means, and is what `--update-expected` would write.
   const result = { id: mut.id, status: res.status, observed: [...new Set(res.failed)] }
+  return { ...formatGradeResult(mut, res), result }
+}
+
+const MAX_DIAG_LINES = 20
+
+/** Diagnostic lines of one red test, indented under its title; capped at MAX_DIAG_LINES. */
+function diagReportLines(title, diag) {
+  const out = [`    ${title}:`]
+  for (const l of diag.slice(0, MAX_DIAG_LINES)) out.push(`      ${l}`)
+  if (diag.length > MAX_DIAG_LINES) {
+    out.push(`      … (${diag.length - MAX_DIAG_LINES} more lines)`)
+  }
+  return out
+}
+
+/** Pure report for one graded mutation: `{ outcome, lines }`. */
+export function formatGradeResult(mut, res) {
   if (res.status === 'CAUGHT') {
-    return { outcome: 'caught', lines: [`  CAUGHT    ${mut.id}`], result }
+    return { outcome: 'caught', lines: [`  CAUGHT    ${mut.id}`] }
   }
   const lines = [`  ${res.status.padEnd(9)} ${mut.id}`]
   lines.push(`    expected red : ${mut.expectRed.join(' | ') || '(none)'}`)
@@ -1205,8 +1279,12 @@ async function gradeOne({ root, data, mut, base, ref }) {
   if (res.missing.length > 0) lines.push(`    never went red: ${res.missing.join(' | ')}`)
   if (res.unexpected.length > 0) {
     lines.push(`    also went red: ${res.unexpected.join(' | ')} — the claim is under-specific`)
+    for (const title of res.unexpected) {
+      const diag = res.diagByName?.get(title)
+      if (diag?.length) lines.push(...diagReportLines(title, diag))
+    }
   }
-  return { outcome: 'bad', lines, result }
+  return { outcome: 'bad', lines }
 }
 
 /**
@@ -1495,7 +1573,7 @@ function loadScoped(root, files, ref, staged) {
  * Run `tasks` (zero-arg thunks returning a Promise) with at most `jobs` in flight at once.
  * Resolves to their results in INPUT order regardless of COMPLETION order.
  *
- * This is the whole reason R2 (byte-identical output for any `jobs`) holds: a task never prints
+ * This is the whole reason R2 (the same report lines in the same order for any `jobs`; diagnostic text a suite prints may differ run to run) holds: a task never prints
  * — `gradeOne` returns lines, it does not emit them — so concurrency changes only WHEN work
  * happens, never in what order it is reported. `gradeScoped` prints from this array afterward.
  */
@@ -1543,14 +1621,19 @@ function tallyGradeResults(results, owners, onResult) {
   let bad = 0
   let faults = 0
   let currentFile = null
+  const diagPrinted = new Set()
   for (let i = 0; i < results.length; i++) {
     const { file, data } = owners[i]
     if (file !== currentFile) {
       console.log(`\n${file.basename}${DATA_SUFFIX}  → ${data.target}`)
       currentFile = file
     }
-    const { outcome, lines, result } = results[i]
+    const { outcome, lines, result, diagLines } = results[i]
     for (const line of lines) console.log(line)
+    if (diagLines?.length && !diagPrinted.has(data)) {
+      for (const line of diagLines) console.log(line)
+    }
+    if (diagLines?.length) diagPrinted.add(data)
     if (outcome === 'caught') caught++
     else if (outcome === 'bad') bad++
     else faults++
@@ -1565,7 +1648,7 @@ function tallyGradeResults(results, owners, onResult) {
  * Dangling-id validation runs for EVERY file up front, before any task is built — a stale
  * reference is caught before a single mutation runs, whatever `jobs` is. Grading itself runs
  * through `runPool`, so up to `jobs` mutations run at once; printing happens afterward, walking
- * the results in INPUT (data-file/mutation) order, so the report reads identically at any `jobs`.
+ * the results in INPUT (data-file/mutation) order, so the report has the same lines in the same order at any `jobs`.
  */
 async function gradeScoped(scoped, { root, base, ref, readSuite, onResult, jobs }) {
   assertNoDanglingIds(scoped, root, readSuite)
