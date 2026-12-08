@@ -176,12 +176,15 @@ describe('CodeEntryModal', () => {
       session: { sessionId: 'blocker-1', subjectName: 'Meteorology' },
     })
     renderModal()
-    await userEvent.type(screen.getByTestId('code-input'), 'ABCD2345')
+    const input = screen.getByTestId('code-input')
+    await userEvent.type(input, 'ABCD2345')
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: /save quiz for later and start exam/i }),
-    )
+    const offer = await screen.findByRole('button', {
+      name: /save quiz for later and start exam/i,
+    })
+    await waitFor(() => expect(input).toBeEnabled())
+    await userEvent.click(offer)
 
     await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith('/app/quiz/session/sess-abc'))
     expect(mockStartInternalExam).toHaveBeenCalledTimes(2)
@@ -207,12 +210,10 @@ describe('CodeEntryModal', () => {
 
     await userEvent.type(input, '{Backspace}9')
 
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('button', { name: /save quiz for later and start exam/i }),
-      ).not.toBeInTheDocument()
-      expect(screen.queryByText('Another session is active')).not.toBeInTheDocument()
-    })
+    expect(
+      screen.queryByRole('button', { name: /save quiz for later and start exam/i }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Another session is active')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
     await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith('/app/quiz/session/sess-new'))
     expect(mockStartInternalExam).toHaveBeenLastCalledWith({ code: 'ABCD2349' })
@@ -407,11 +408,14 @@ describe('CodeEntryModal', () => {
     })
     mockSaveBlocking.mockReturnValue(new Promise(() => {}))
     const { onOpenChange } = renderModal()
-    await userEvent.type(screen.getByTestId('code-input'), 'ABCD2345')
+    const input = screen.getByTestId('code-input')
+    await userEvent.type(input, 'ABCD2345')
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
-    await userEvent.click(
-      await screen.findByRole('button', { name: /save quiz for later and start exam/i }),
-    )
+    const offer = await screen.findByRole('button', {
+      name: /save quiz for later and start exam/i,
+    })
+    await waitFor(() => expect(input).toBeEnabled())
+    await userEvent.click(offer)
 
     await waitFor(() => expect(screen.getByRole('button', { name: /cancel/i })).toBeDisabled())
     await userEvent.click(screen.getByTestId('dialog-dismiss'))
@@ -570,9 +574,12 @@ describe('CodeEntryModal', () => {
     await typeCode()
     await userEvent.click(checkbox())
     await userEvent.click(startButton())
-    await userEvent.click(
-      await screen.findByRole('button', { name: /save quiz for later and start exam/i }),
-    )
+    const input = screen.getByTestId('code-input')
+    const offer = await screen.findByRole('button', {
+      name: /save quiz for later and start exam/i,
+    })
+    await waitFor(() => expect(input).toBeEnabled())
+    await userEvent.click(offer)
     await waitFor(() => expect(mockStartInternalExam).toHaveBeenCalledTimes(2))
     expect(mockStartInternalExam).toHaveBeenNthCalledWith(1, {
       code: 'ABCD2345',
