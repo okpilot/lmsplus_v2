@@ -1,5 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanupSittingFixtures, type SittingTrack } from './exam-sitting-seed'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { mockSkip } = vi.hoisted(() => ({ mockSkip: vi.fn() }))
+vi.mock('../../helpers/utc-rollover', () => ({ skipNearUtcRollover: mockSkip }))
+
+import { cleanupSittingFixtures, createSittingRpc, type SittingTrack } from './exam-sitting-seed'
 
 type Call = { table: string; method: string; args: unknown[] }
 type Result = { data: unknown; error: { message: string } | null }
@@ -39,6 +44,7 @@ const liveEntries: Result = { data: [{ id: 'e1' }, { id: 'e2' }], error: null }
 
 beforeEach(() => {
   vi.restoreAllMocks()
+  mockSkip.mockReset()
   vi.spyOn(console, 'log').mockImplementation(() => {})
 })
 
@@ -109,5 +115,42 @@ describe('cleanupSittingFixtures codes step', () => {
     expect(calls.some((c) => c.table === 'exam_sitting_entries' && c.method === 'update')).toBe(
       true,
     )
+  })
+})
+
+describe('createSittingRpc rollover guard', () => {
+  const rpc = vi.fn()
+  const client = { rpc } as unknown as SupabaseClient
+
+  beforeEach(() => {
+    rpc.mockReset()
+    rpc.mockResolvedValue({ data: [{ sitting_id: 'sit-1' }], error: null })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('skips near the UTC rollover before creating a sitting scheduled for now', async () => {
+    mockSkip.mockImplementationOnce(() => {
+      throw new Error('skipped')
+    })
+    await expect(createSittingRpc(client, 'inv-1')).rejects.toThrow('skipped')
+    expect(mockSkip).toHaveBeenCalledTimes(1)
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('does not skip for an explicit date and schedules that date', async () => {
+    const when = new Date('2031-03-04T05:06:07.000Z')
+    await createSittingRpc(client, 'inv-1', when)
+    expect(mockSkip).not.toHaveBeenCalled()
+    expect(rpc.mock.calls[0]?.[1]).toMatchObject({ p_scheduled_at: '2031-03-04T05:06:07.000Z' })
+  })
+
+  it('schedules the current time when no date is given', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2030-01-02T03:04:05.000Z'))
+    await createSittingRpc(client, 'inv-1')
+    expect(rpc.mock.calls[0]?.[1]).toMatchObject({ p_scheduled_at: '2030-01-02T03:04:05.000Z' })
   })
 })
