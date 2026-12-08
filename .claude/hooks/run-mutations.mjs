@@ -118,7 +118,7 @@ export function parseTap(text) {
     const line = raw.replace(/\r$/, '')
     const indent = line.length - line.trimStart().length
     const body = line.trimStart()
-    if (consumeDiagLine(state, points, line, indent, body)) continue
+    if (consumeDiagLine(state, points, { line, indent, body })) continue
     if (/^\d+\.\.\d+$/.test(body)) {
       if (indent === 0) state.sawPlan = true
       continue
@@ -139,7 +139,7 @@ export function parseTap(text) {
 }
 
 /** In-block YAML state: true when `line` belongs to a `---` … `...` block (opening it if it starts one). */
-function consumeDiagLine(state, points, line, indent, body) {
+function consumeDiagLine(state, points, { line, indent, body }) {
   if (state.diagIndent !== null) {
     if (body === '...' && indent === state.diagIndent) state.diagIndent = null
     else addDiagLine(points, line.slice(state.diagIndent))
@@ -1216,7 +1216,7 @@ function modeCoverage(root, guard) {
 }
 
 /**
- * Run ONE mutation. Returns `{ outcome, lines, result }` — never throws, never prints.
+ * Run ONE mutation. Returns `{ outcome, lines, result }` (a fault also `diagLines`: the baseline diagnostic, printed once per data file) — never throws, never prints.
  *
  * `outcome` is 'caught' | 'bad' | 'fault'. `lines` is the report `gradeScoped` prints, in order,
  * once every mutation in the batch has a verdict — printing here would interleave across
