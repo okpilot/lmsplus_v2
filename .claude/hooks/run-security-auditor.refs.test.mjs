@@ -331,6 +331,161 @@ test('keeps the filtered prompt within the line cap across refs', () => {
   assert.match(prompt, /^\+-- reftwo line 0$/m)
 })
 
+// Filtered mode: key-like added lines from ANY file reach the prompt under a candidates section.
+const HEADER = /^# secret-pattern candidates/m
+const filler = (n = CAP + 500) => bigLines('refone', n).replaceAll('-- ', '// ')
+
+/** Commit `files` ({path: content}) on `branch` off master; returns the sha. */
+function commitFiles(git, repoDir, branch, files) {
+  git(['checkout', '-q', '-B', branch, 'master'])
+  for (const [file, content] of Object.entries(files)) {
+    mkdirSync(path.dirname(join(repoDir, file)), { recursive: true })
+    writeFileSync(join(repoDir, file), content)
+  }
+  git(['add', '-A'])
+  git(['commit', '-qm', `add ${Object.keys(files).join(',')}`])
+  const sha = git(['rev-parse', 'HEAD']).stdout.trim()
+  git(['checkout', '-q', 'master'])
+  return sha
+}
+
+/** Run the hook on one pushed branch holding `files`; returns the captured prompt. */
+function promptFor(prefix, files) {
+  const { built, git, capture, repoDir } = refsRepo(prefix, VERDICT_APPROVED)
+  const sha = commitFiles(git, repoDir, 'B', files)
+  const r = runHookAndCleanup(built, {}, { input: pushLine('refs/heads/B', sha) })
+  assert.equal(r.status, 0, r.stderr)
+  return readFileSync(capture, 'utf8')
+}
+
+/** The candidates section of `prompt`, asserting it exists. */
+function section(prompt) {
+  const at = prompt.search(HEADER)
+  assert.ok(at >= 0, 'candidates section present')
+  return prompt.slice(at)
+}
+
+const KEY = 'const k = "sk_live_abc123"'
+
+// GROUP: run-security-auditor-secret-lines-dropped
+test('shows the LLM a key-like line from a non-security file when the diff is filtered', () => {
+  const prompt = promptFor('sec-aud-k1-', { 'big.ts': `${filler()}${KEY}\n` })
+  const sec = section(prompt)
+  assert.match(sec, /^\+\+\+ b\/big\.ts$/m)
+  assert.match(sec, /^\+const k = "sk_live_abc123"$/m)
+})
+
+// GROUP: run-security-auditor-secret-lines-dropped
+test('shows a real-length JWT from a non-security file when the diff is filtered', () => {
+  const jwt =
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwicm9sZSI6InNlcnZpY2Vfcm9sZSJ9'
+  const prompt = promptFor('sec-aud-k0-', { 'big.ts': `${filler()}const j = "${jwt}"\n` })
+  assert.ok(section(prompt).includes(jwt))
+})
+
+// GROUP: run-security-auditor-secret-lines-dropped
+test('shows a quoted JSON password key from a non-security file when the diff is filtered', () => {
+  const prompt = promptFor('sec-aud-k2b-', {
+    'big.ts': `${filler()}  "password": "hunter2hunter2",\n`,
+  })
+  assert.match(section(prompt), /^\+ {2}"password": "hunter2hunter2",$/m)
+})
+
+test('does not add the secret-pattern section when the diff is under the cap', () => {
+  const prompt = promptFor('sec-aud-k2-', { 'small.ts': `${KEY}\n` })
+  assert.doesNotMatch(prompt, HEADER)
+  assert.equal(prompt.split('sk_live_abc123').length - 1, 1)
+})
+
+// GROUP: run-security-auditor-secret-cap-dropped
+test('caps the secret-pattern section at 200 lines with a notice for the rest', () => {
+  const hits = Array.from({ length: 300 }, (_, i) => `const password${i} = "valuevalue${i}"`)
+  const prompt = promptFor('sec-aud-k3-', { 'big.ts': `${filler()}${hits.join('\n')}\n` })
+  const sec = section(prompt)
+  const shown = sec.match(/^\+const password\d+ = /gm) ?? []
+  assert.ok(shown.length > 0, 'some hits shown')
+  assert.equal(shown.length, 200)
+  assert.match(sec, /^\.\.\. \(100 more\)$/m)
+})
+
+// GROUP: run-security-auditor-secret-priority-dropped
+test('shows a high-confidence key even after more than 200 generic hits', () => {
+  const hits = Array.from({ length: 300 }, (_, i) => `const password${i} = "valuevalue${i}"`)
+  const prompt = promptFor('sec-aud-k3b-', {
+    'big.ts': `${filler()}${hits.join('\n')}\nconst a = "sk_live_zzz999"\n`,
+  })
+  assert.match(section(prompt), /sk_live_zzz999/)
+})
+
+// GROUP: run-security-auditor-secret-quoted-path-dropped
+test('shows a key-like line from a path git quotes, after a security file in the same ref', () => {
+  const prompt = promptFor('sec-aud-k4-', {
+    'supabase/migrations/a.sql': 'select 1;\n',
+    'a"b.ts': `${filler()}${KEY}\n`,
+  })
+  const sec = section(prompt)
+  assert.ok(sec.includes('+++ b/a\\"b.ts'), 'quoted path header shown')
+  assert.match(sec, /^\+const k = "sk_live_abc123"$/m)
+})
+
+// GROUP: run-security-auditor-secret-lines-dropped
+test('shows key-like lines from both a security file and a non-security file', () => {
+  const prompt = promptFor('sec-aud-k5-', {
+    'supabase/migrations/a.sql': '-- sk_live_secfile99\n',
+    'big.tsx': `${filler()}const t = "sk_live_tsxfile99"\n`,
+  })
+  assert.match(prompt, /sk_live_secfile99/)
+  assert.match(section(prompt), /sk_live_tsxfile99/)
+})
+
+test('adds no secret-pattern section for a filtered diff without key-like lines', () => {
+  const prompt = promptFor('sec-aud-k6-', { 'big.ts': filler() })
+  assert.doesNotMatch(prompt, HEADER)
+})
+
+// GROUP: run-security-auditor-secret-truncate-dropped
+test('truncates a key-like line longer than 200 characters in the section', () => {
+  const long = `const token = "${'a'.repeat(300)}"`
+  const prompt = promptFor('sec-aud-k7-', { 'big.ts': `${filler()}${long}\n` })
+  const line = section(prompt)
+    .split('\n')
+    .find((l) => l.includes('aaaaaaaaaa'))
+  assert.ok(line, 'long hit shown')
+  assert.ok(line.length <= 201, `line length ${line.length}`)
+  assert.ok(line.endsWith('…'))
+})
+
+// GROUP: run-security-auditor-secret-hunk-state-dropped
+test('shows an added line whose content starts with "++" and a later hit under the right path', () => {
+  const prompt = promptFor('sec-aud-k8-', {
+    'big.ts': `${filler()}++ const k = "sk_live_abc123"\nconst o = "sk_test_second1"\n`,
+  })
+  const sec = section(prompt)
+  assert.match(sec, /sk_live_abc123/)
+  assert.match(sec, /sk_test_second1/)
+  assert.doesNotMatch(sec, /^\+\+\+ b\/\?$/m)
+  assert.match(sec, /^\+\+\+ b\/big\.ts$/m)
+})
+
+// GROUP: run-security-auditor-tty-stdin-passes
+test('exits 1 and names pre-push when stdin is a terminal', (t) => {
+  if (!existsSync('/usr/bin/script')) return t.skip('script(1) unavailable')
+  const { built } = refsRepo('sec-aud-tty-', VERDICT_APPROVED)
+  try {
+    const r = spawnSync('script', ['-qec', `bash ${HOOK}`, '/dev/null'], {
+      cwd: built.repoDir,
+      encoding: 'utf8',
+      timeout: TIMEOUT_MS,
+      env: { ...process.env, PATH: `${built.shimDir}:${process.env.PATH}` },
+    })
+    assertUsable('script bash hook', r, TIMEOUT_MS)
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(r.stdout + r.stderr, /must be run by git pre-push/)
+  } finally {
+    rmSync(built.scratch, { recursive: true, force: true })
+  }
+})
+
 // GROUP: run-security-auditor-use-stdin-dropped
 test('lefthook.yml gives pre-push security-auditor use_stdin: true and audit none', () => {
   const yml = readFileSync(join(ROOT, 'lefthook.yml'), 'utf8')

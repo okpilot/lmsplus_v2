@@ -148,6 +148,39 @@ $PART
     echo "  empty, so there is nothing to audit for a diff of $DIFF_LINES lines. BLOCKING." >&2
     exit 1
   fi
+
+  SECRET_RC=0
+  SECRET_LINES=$(awk '
+/^di[f]f --[a-z]+ /{path="?";inh=0;next}
+!inh && /^\+\+\+ /{
+  p=$0
+  if (p ~ /^\+\+\+ "b\//) { sub(/^\+\+\+ "b\//,"",p); sub(/"$/,"",p) }
+  else if (p ~ /^\+\+\+ b\//) { sub(/^\+\+\+ b\//,"",p) }
+  else p="?"
+  path=p; next }
+/^@@ /{inh=1;next}
+inh && /^\+/{
+  l=$0; hi=0; ge=0
+  if (l ~ /eyJ[A-Za-z0-9_-]{8}[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{8}/ || l ~ /(sk_live_|rk_live_|sk_test_|sb_secret_|whsec_)/ || l ~ /AKIA[0-9A-Z]{16}/ || l ~ /gh[pousr]_[A-Za-z0-9]{20}/ || l ~ /xox[abp]-/ || l ~ /-----BEGIN [A-Z ]*PRIVATE KEY/) hi=1
+  else { t=tolower(l); if (t ~ /(password|passwd|secret|token|api[_-]?key|private[_-]?key)[a-z0-9_]*["\047]?[[:space:]]*[:=][[:space:]]*["\047][^"\047]{8}[^"\047]*["\047]/) ge=1 }
+  if (hi||ge) {
+    s="+++ b/" path "\n" (length(l)>200 ? substr(l,1,200) "…" : l)
+    if (hi) H[++nh]=s; else G[++ng]=s
+  }
+}
+function emit(s){ if (n<200) {print s; n++} else more++ }
+END{ for(i=1;i<=nh;i++)emit(H[i]); for(i=1;i<=ng;i++)emit(G[i])
+  if(more>0) print "... (" more " more)" }
+' <<<"$DIFF_FULL") || SECRET_RC=$?
+  if [ "$SECRET_RC" -ne 0 ]; then
+    echo "[security-auditor] secret-pattern scan failed (exit $SECRET_RC) — BLOCKING." >&2
+    exit 1
+  fi
+  if [ -n "$SECRET_LINES" ]; then
+    DIFF+="# secret-pattern candidates (path + line only, from all files)
+$SECRET_LINES
+"
+  fi
 else
   DIFF="$DIFF_FULL"
 fi

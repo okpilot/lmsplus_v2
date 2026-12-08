@@ -32,6 +32,7 @@ You receive:
 
 1. **Secret / credential exposure**
    - Any string matching: `eyJ` (JWT), `sk_live_`, `service_role`, `SUPABASE_SERVICE_ROLE`, `-----BEGIN`, API key patterns
+   - A trailing section of key-like added lines (path + line) is candidates only: BLOCK only a real live credential.
    - `.env` files committed (any file named `.env`, `.env.local`, `.env.production`, etc.)
    - Supabase URL or keys hardcoded in source files
 

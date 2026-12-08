@@ -575,6 +575,55 @@
         "keeps the filtered prompt within the line cap across refs"
       ],
       "note": "One cap shared first-come across refs: a first ref whose security diff fills the cap leaves later refs unaudited."
+    },
+    {
+      "id": "run-security-auditor-secret-lines-dropped",
+      "find": "  if [ -n \"$SECRET_LINES\" ]; then",
+      "replace": "  if false; then",
+      "expectRed": ["TBD"],
+      "note": "The candidates section is never appended to the prompt."
+    },
+    {
+      "id": "run-security-auditor-secret-cap-dropped",
+      "find": "if (n<200) {print s; n++} else more++",
+      "replace": "print s",
+      "expectRed": ["TBD"],
+      "note": "The 200-line cap and the notice are removed."
+    },
+    {
+      "id": "run-security-auditor-secret-priority-dropped",
+      "find": "for(i=1;i<=nh;i++)emit(H[i]); for(i=1;i<=ng;i++)emit(G[i])",
+      "replace": "for(i=1;i<=ng;i++)emit(G[i]); for(i=1;i<=nh;i++)emit(H[i])",
+      "expectRed": ["TBD"],
+      "note": "Generic hits are emitted before high-confidence ones, so the cap can drop a real key."
+    },
+    {
+      "id": "run-security-auditor-secret-quoted-path-dropped",
+      "find": "if (p ~ /^\\+\\+\\+ \"b\\//) {",
+      "replace": "if (0) {",
+      "expectRed": ["TBD"],
+      "note": "A git-quoted path header is not parsed."
+    },
+    {
+      "id": "run-security-auditor-secret-truncate-dropped",
+      "find": "(length(l)>200 ? substr(l,1,200) \"…\" : l)",
+      "replace": "l",
+      "expectRed": ["TBD"],
+      "note": "Long candidate lines are not truncated."
+    },
+    {
+      "id": "run-security-auditor-secret-hunk-state-dropped",
+      "find": "!inh && /^\\+\\+\\+ /{",
+      "replace": "/^\\+\\+\\+ /{",
+      "expectRed": ["TBD"],
+      "note": "An added line starting with ++ is read as a file header."
+    },
+    {
+      "id": "run-security-auditor-tty-stdin-passes",
+      "find": "if [ -t 0 ]; then",
+      "replace": "if [ -t 0 ]; then\n  exit 0",
+      "expectRed": ["TBD"],
+      "note": "A terminal stdin approves the push instead of blocking."
     }
   ]
 }
