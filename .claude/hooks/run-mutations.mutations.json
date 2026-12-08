@@ -8,7 +8,8 @@
     ".claude/hooks/run-mutations.staged.test.mjs",
     ".claude/hooks/run-mutations.scope.test.mjs",
     ".claude/hooks/run-mutations.jobs.test.mjs",
-    ".claude/hooks/run-mutations.baseline.test.mjs"
+    ".claude/hooks/run-mutations.baseline.test.mjs",
+    ".claude/hooks/run-mutations.diag.test.mjs"
   ],
   "mutations": [
     {
@@ -31,7 +32,10 @@
       "id": "aggregate-always-false",
       "find": "function isAggregate(points, i) {",
       "replace": "function isAggregate(points, i) {\n  return false",
-      "expectRed": ["reports the failing subtest and not the parent that merely propagates it"],
+      "expectRed": [
+        "parseTap attributes a nested failure diagnostic to the leaf, not to the aggregate parent",
+        "reports the failing subtest and not the parent that merely propagates it"
+      ],
       "note": "Without leaf-only reporting an exact-set comparison is unsatisfiable for any suite using subtests."
     },
     {
@@ -77,6 +81,12 @@
         "baseline runs once per data file, not per mutation",
         "scratch checkout resolves root node_modules",
         "a green baseline still grades CAUGHT normally",
+        "parseTap returns the YAML diagnostic lines of a failing leaf and none for a passing test",
+        "parseTap attributes a nested failure diagnostic to the leaf, not to the aggregate parent",
+        "parseTap keeps both diagnostic blocks of duplicate leaf names, separated by a -- line",
+        "parseTap treats a `not ok` line inside a YAML error body as text, not as a test point",
+        "the MISMATCH report prints the diagnostic lines of an unexpected red",
+        "the MISMATCH report truncates a diagnostic at 20 lines with a (N more lines) tail",
         "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
         "grades every mutation after a stale-anchor fault, not just those before it",
@@ -114,7 +124,11 @@
       "id": "superset-is-caught",
       "find": "  if (missing.length === 0 && unexpected.length === 0) {",
       "replace": "  if (missing.length === 0) {",
-      "expectRed": ["reports MISMATCH when the break reddens more tests than the claim names"],
+      "expectRed": [
+        "the MISMATCH report prints the diagnostic lines of an unexpected red",
+        "the MISMATCH report truncates a diagnostic at 20 lines with a (N more lines) tail",
+        "reports MISMATCH when the break reddens more tests than the claim names"
+      ],
       "note": "This is the exact-set decision itself. Weakening it here launders the under-specific claim code-style.md §7 forbids."
     },
     {
@@ -1223,6 +1237,27 @@
       "replace": "",
       "expectRed": ["scratch checkout resolves root node_modules"],
       "note": "Without the link the suite is red at baseline and every mutation FAULTs."
+    },
+    {
+      "id": "diag-capture-dropped",
+      "find": "  points[points.length - 1].diag.push(text)\n",
+      "replace": "  void text\n",
+      "expectRed": [
+        "parseTap returns the YAML diagnostic lines of a failing leaf and none for a passing test",
+        "parseTap attributes a nested failure diagnostic to the leaf, not to the aggregate parent",
+        "parseTap keeps both diagnostic blocks of duplicate leaf names, separated by a -- line",
+        "the MISMATCH report prints the diagnostic lines of an unexpected red",
+        "the MISMATCH report truncates a diagnostic at 20 lines with a (N more lines) tail"
+      ]
+    },
+    {
+      "id": "diag-print-dropped",
+      "find": "      if (diag?.length) lines.push(...diagReportLines(title, diag))\n",
+      "replace": "      void diag\n",
+      "expectRed": [
+        "the MISMATCH report prints the diagnostic lines of an unexpected red",
+        "the MISMATCH report truncates a diagnostic at 20 lines with a (N more lines) tail"
+      ]
     }
   ],
   "notEncoded": [

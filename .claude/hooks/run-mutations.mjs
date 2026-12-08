@@ -62,6 +62,7 @@
 //   - `expectRed` is compared as an EXACT SET. A mutation that reddens a superset of the named
 //     tests is reported MISMATCH, not CAUGHT — §7 calls a comment naming fewer tests than it
 //     actually breaks "under-specific", and silently passing it would launder that defect;
+//   - an unexpected red prints its TAP diagnostic lines (`also went red:`), so a flake names its cause;
 //   - the worktree is built from HEAD by default, so an UNCOMMITTED edit to a target or a suite is
 //     not what gets graded. The run measures the committed tree; that is what a commit message
 //     claims about. `--staged` is the stated exception: it builds the worktree from a commit made
@@ -113,10 +114,20 @@ const DATA_SUFFIX = '.mutations.json'
 export function parseTap(text) {
   const points = []
   let sawPlan = false
+  let diagIndent = null
   for (const raw of String(text).split('\n')) {
     const line = raw.replace(/\r$/, '')
     const indent = line.length - line.trimStart().length
     const body = line.trimStart()
+    if (diagIndent !== null) {
+      if (body === '...') diagIndent = null
+      else addDiagLine(points, line.slice(diagIndent))
+      continue
+    }
+    if (body === '---' && indent > 0 && points.length > 0) {
+      diagIndent = indent
+      continue
+    }
     if (/^\d+\.\.\d+$/.test(body)) {
       if (indent === 0) sawPlan = true
       continue
@@ -139,6 +150,7 @@ export function parseTap(text) {
       name,
       depth: Math.floor(indent / 4),
       directive,
+      diag: [],
     })
   }
   if (!sawPlan) {
@@ -150,7 +162,24 @@ export function parseTap(text) {
         !p.ok && p.directive !== 'TODO' && p.directive !== 'SKIP' && !isAggregate(points, i),
     )
     .map((p) => p.name)
-  return { points, failed, plan: sawPlan }
+  return { points, failed, plan: sawPlan, diagByName: collectDiag(points, failed) }
+}
+
+/** Append one YAML line to the latest point's `diag`; timing and location lines are noise. */
+function addDiagLine(points, text) {
+  if (/^(duration_ms|location):/.test(text)) return
+  points[points.length - 1].diag.push(text)
+}
+
+/** Leaf name -> diagnostic lines of its failing points; a repeated name joins blocks with `--`. */
+function collectDiag(points, failed) {
+  const byName = new Map()
+  points.forEach((p, i) => {
+    if (p.ok || !failed.includes(p.name) || isAggregate(points, i)) return
+    const prev = byName.get(p.name)
+    byName.set(p.name, prev ? [...prev, '--', ...p.diag] : [...p.diag])
+  })
+  return byName
 }
 
 /**
@@ -963,7 +992,12 @@ function finishMutation(mut, r) {
   } catch (err) {
     throw new Error(`mutation ${mut.id}: ${err.message}\n${(r.stderr || '').trim()}`)
   }
-  return { id: mut.id, ...compareResult(mut.expectRed, tap.failed), failed: tap.failed }
+  return {
+    id: mut.id,
+    ...compareResult(mut.expectRed, tap.failed),
+    failed: tap.failed,
+    diagByName: tap.diagByName,
+  }
 }
 
 /**
@@ -1196,8 +1230,25 @@ async function gradeOne({ root, data, mut, base, ref }) {
   // `res.failed` is the raw TAP list, so it can repeat a name; the SET is what an `expectRed`
   // means, and is what `--update-expected` would write.
   const result = { id: mut.id, status: res.status, observed: [...new Set(res.failed)] }
+  return { ...formatGradeResult(mut, res), result }
+}
+
+const MAX_DIAG_LINES = 20
+
+/** Diagnostic lines of one unexpected red, indented under its title; capped at MAX_DIAG_LINES. */
+function diagReportLines(title, diag) {
+  const out = [`    ${title}:`]
+  for (const l of diag.slice(0, MAX_DIAG_LINES)) out.push(`      ${l}`)
+  if (diag.length > MAX_DIAG_LINES) {
+    out.push(`      … (${diag.length - MAX_DIAG_LINES} more lines)`)
+  }
+  return out
+}
+
+/** Pure report for one graded mutation: `{ outcome, lines }`. */
+export function formatGradeResult(mut, res) {
   if (res.status === 'CAUGHT') {
-    return { outcome: 'caught', lines: [`  CAUGHT    ${mut.id}`], result }
+    return { outcome: 'caught', lines: [`  CAUGHT    ${mut.id}`] }
   }
   const lines = [`  ${res.status.padEnd(9)} ${mut.id}`]
   lines.push(`    expected red : ${mut.expectRed.join(' | ') || '(none)'}`)
@@ -1205,8 +1256,12 @@ async function gradeOne({ root, data, mut, base, ref }) {
   if (res.missing.length > 0) lines.push(`    never went red: ${res.missing.join(' | ')}`)
   if (res.unexpected.length > 0) {
     lines.push(`    also went red: ${res.unexpected.join(' | ')} — the claim is under-specific`)
+    for (const title of res.unexpected) {
+      const diag = res.diagByName?.get(title)
+      if (diag?.length) lines.push(...diagReportLines(title, diag))
+    }
   }
-  return { outcome: 'bad', lines, result }
+  return { outcome: 'bad', lines }
 }
 
 /**

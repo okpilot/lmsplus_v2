@@ -17,6 +17,7 @@ const block = (indent, lines) => [
   `${indent}  ...`,
 ]
 
+// GROUP: diag-capture-dropped
 test('parseTap returns the YAML diagnostic lines of a failing leaf and none for a passing test', () => {
   const tap = parseTap(
     [
@@ -32,6 +33,7 @@ test('parseTap returns the YAML diagnostic lines of a failing leaf and none for 
   assert.equal(tap.diagByName.has('stays green'), false)
 })
 
+// GROUP: diag-capture-dropped
 test('parseTap attributes a nested failure diagnostic to the leaf, not to the aggregate parent', () => {
   const tap = parseTap(
     [
@@ -49,6 +51,7 @@ test('parseTap attributes a nested failure diagnostic to the leaf, not to the ag
   assert.equal(tap.diagByName.has('outer group'), false)
 })
 
+// GROUP: diag-capture-dropped
 test('parseTap keeps both diagnostic blocks of duplicate leaf names, separated by a -- line', () => {
   const tap = parseTap(
     [
@@ -87,6 +90,7 @@ const grade = (tapLines, expectRed) => {
   return harness.formatGradeResult({ id: 'm1', expectRed }, res)
 }
 
+// GROUP: diag-capture-dropped, diag-print-dropped
 test('the MISMATCH report prints the diagnostic lines of an unexpected red', () => {
   const out = grade(
     [
@@ -104,6 +108,7 @@ test('the MISMATCH report prints the diagnostic lines of an unexpected red', () 
   assert.ok(out.lines.includes("      error: 'kaboom cause'"))
 })
 
+// GROUP: diag-capture-dropped, diag-print-dropped
 test('the MISMATCH report truncates a diagnostic at 20 lines with a (N more lines) tail', () => {
   const many = Array.from({ length: 25 }, (_, i) => `line${i}: v`)
   const out = grade(
