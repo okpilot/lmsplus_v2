@@ -50,7 +50,8 @@
         "exits 1 with \"push scope\" when the pushed ref shares no merge base with origin/master",
         "exits 1 with \"push scope\" when origin/master is absent",
         "exits 1 with \"push scope\" when the pushed sha is not a commit",
-        "exits 1 without calling the auditor when one stdin line among good ones is unparseable"
+        "exits 1 without calling the auditor when one stdin line among good ones is unparseable",
+        "exits 1 and names pre-push when stdin is a terminal"
       ],
       "note": "Shadows the `exit` builtin with a function that always exits 0 — every blocking exit in the script, whichever of the four routes reaches it (the terminal BLOCKED exit, fail_closed_no_llm_output, and the two fallback-scan branches), is defeated at once. Chosen over patching only the terminal exit because the guard has multiple independent fail-closed exits (Decision 79) and this is the one mutation that represents 'the guard never blocks', matching what code-reviewer's controls.test.mjs requires every CONTROL: red test in a suite to link to under a single `<base>-always-passes` id. Shadowing `exit` neutralises every blocking exit, so it reddens EVERY test asserting a non-zero status — including every diff-fail and refs-suite blocking test."
     },
@@ -74,6 +75,17 @@
         "audits every pushed ref when the first ref's security diff alone exceeds the line cap",
         "audits an over-cap ref with no security file by its stat while another ref has a security diff",
         "keeps the filtered prompt within the line cap across refs",
+        "shows the LLM a key-like line from a non-security file when the diff is filtered",
+        "shows a real-length JWT from a non-security file when the diff is filtered",
+        "shows a quoted JSON password key from a non-security file when the diff is filtered",
+        "does not add the secret-pattern section when the diff is under the cap",
+        "caps the secret-pattern section at 200 lines with a notice for the rest",
+        "shows a high-confidence key even after more than 200 generic hits",
+        "shows a key-like line from a path git quotes, after a security file in the same ref",
+        "shows key-like lines from both a security file and a non-security file",
+        "adds no secret-pattern section for a filtered diff without key-like lines",
+        "truncates a key-like line longer than 200 characters in the section",
+        "shows an added line whose content starts with \"++\" and a later hit under the right path",
         "a real git push through lefthook audits the pushed branch, not HEAD",
         "a real no-op push and branch-deletion push through lefthook exit 0 without an audit"
       ],
@@ -383,6 +395,17 @@
         "audits every pushed ref when the first ref's security diff alone exceeds the line cap",
         "audits an over-cap ref with no security file by its stat while another ref has a security diff",
         "keeps the filtered prompt within the line cap across refs",
+        "shows the LLM a key-like line from a non-security file when the diff is filtered",
+        "shows a real-length JWT from a non-security file when the diff is filtered",
+        "shows a quoted JSON password key from a non-security file when the diff is filtered",
+        "does not add the secret-pattern section when the diff is under the cap",
+        "caps the secret-pattern section at 200 lines with a notice for the rest",
+        "shows a high-confidence key even after more than 200 generic hits",
+        "shows a key-like line from a path git quotes, after a security file in the same ref",
+        "shows key-like lines from both a security file and a non-security file",
+        "adds no secret-pattern section for a filtered diff without key-like lines",
+        "truncates a key-like line longer than 200 characters in the section",
+        "shows an added line whose content starts with \"++\" and a later hit under the right path",
         "a real git push through lefthook audits the pushed branch, not HEAD"
       ],
       "note": "The pushed shas on stdin are ignored: every ref is audited as HEAD, so a pushed branch that is not checked out is never audited."
@@ -430,6 +453,17 @@
         "audits every pushed ref when the first ref's security diff alone exceeds the line cap",
         "audits an over-cap ref with no security file by its stat while another ref has a security diff",
         "keeps the filtered prompt within the line cap across refs",
+        "shows the LLM a key-like line from a non-security file when the diff is filtered",
+        "shows a real-length JWT from a non-security file when the diff is filtered",
+        "shows a quoted JSON password key from a non-security file when the diff is filtered",
+        "does not add the secret-pattern section when the diff is under the cap",
+        "caps the secret-pattern section at 200 lines with a notice for the rest",
+        "shows a high-confidence key even after more than 200 generic hits",
+        "shows a key-like line from a path git quotes, after a security file in the same ref",
+        "shows key-like lines from both a security file and a non-security file",
+        "adds no secret-pattern section for a filtered diff without key-like lines",
+        "truncates a key-like line longer than 200 characters in the section",
+        "shows an added line whose content starts with \"++\" and a later hit under the right path",
         "a real git push through lefthook audits the pushed branch, not HEAD",
         "a real no-op push and branch-deletion push through lefthook exit 0 without an audit"
       ],
@@ -545,6 +579,17 @@
         "audits every pushed ref when the first ref's security diff alone exceeds the line cap",
         "audits an over-cap ref with no security file by its stat while another ref has a security diff",
         "keeps the filtered prompt within the line cap across refs",
+        "shows the LLM a key-like line from a non-security file when the diff is filtered",
+        "shows a real-length JWT from a non-security file when the diff is filtered",
+        "shows a quoted JSON password key from a non-security file when the diff is filtered",
+        "does not add the secret-pattern section when the diff is under the cap",
+        "caps the secret-pattern section at 200 lines with a notice for the rest",
+        "shows a high-confidence key even after more than 200 generic hits",
+        "shows a key-like line from a path git quotes, after a security file in the same ref",
+        "shows key-like lines from both a security file and a non-security file",
+        "adds no secret-pattern section for a filtered diff without key-like lines",
+        "truncates a key-like line longer than 200 characters in the section",
+        "shows an added line whose content starts with \"++\" and a later hit under the right path",
         "a real git push through lefthook audits the pushed branch, not HEAD"
       ],
       "note": "Models lefthook delivering no stdin (`use_stdin: true` removed): the hook reads no ref lines, treats the push as a no-op and approves it. lefthook.yml itself is graded by the static AC8 test and the real-lefthook AC9 tests."
@@ -562,7 +607,15 @@
       "replace": "      PART=\"\"\n",
       "expectRed": [
         "LLM receives no ANSI escapes from the --stat summary under color.ui=always (stat path)",
-        "audits an over-cap ref with no security file by its stat while another ref has a security diff"
+        "audits an over-cap ref with no security file by its stat while another ref has a security diff",
+        "shows the LLM a key-like line from a non-security file when the diff is filtered",
+        "shows a real-length JWT from a non-security file when the diff is filtered",
+        "shows a quoted JSON password key from a non-security file when the diff is filtered",
+        "caps the secret-pattern section at 200 lines with a notice for the rest",
+        "shows a high-confidence key even after more than 200 generic hits",
+        "adds no secret-pattern section for a filtered diff without key-like lines",
+        "truncates a key-like line longer than 200 characters in the section",
+        "shows an added line whose content starts with \"++\" and a later hit under the right path"
       ],
       "note": "A ref with no security-path file in filtered mode contributes nothing instead of its stat."
     },
@@ -580,49 +633,63 @@
       "id": "run-security-auditor-secret-lines-dropped",
       "find": "  if [ -n \"$SECRET_LINES\" ]; then",
       "replace": "  if false; then",
-      "expectRed": ["TBD"],
+      "expectRed": [
+        "shows the LLM a key-like line from a non-security file when the diff is filtered",
+        "shows a real-length JWT from a non-security file when the diff is filtered",
+        "shows a quoted JSON password key from a non-security file when the diff is filtered",
+        "caps the secret-pattern section at 200 lines with a notice for the rest",
+        "shows a high-confidence key even after more than 200 generic hits",
+        "shows a key-like line from a path git quotes, after a security file in the same ref",
+        "shows key-like lines from both a security file and a non-security file",
+        "truncates a key-like line longer than 200 characters in the section",
+        "shows an added line whose content starts with \"++\" and a later hit under the right path"
+      ],
       "note": "The candidates section is never appended to the prompt."
     },
     {
       "id": "run-security-auditor-secret-cap-dropped",
       "find": "if (n<200) {print s; n++} else more++",
       "replace": "print s",
-      "expectRed": ["TBD"],
+      "expectRed": ["caps the secret-pattern section at 200 lines with a notice for the rest"],
       "note": "The 200-line cap and the notice are removed."
     },
     {
       "id": "run-security-auditor-secret-priority-dropped",
       "find": "for(i=1;i<=nh;i++)emit(H[i]); for(i=1;i<=ng;i++)emit(G[i])",
       "replace": "for(i=1;i<=ng;i++)emit(G[i]); for(i=1;i<=nh;i++)emit(H[i])",
-      "expectRed": ["TBD"],
+      "expectRed": ["shows a high-confidence key even after more than 200 generic hits"],
       "note": "Generic hits are emitted before high-confidence ones, so the cap can drop a real key."
     },
     {
       "id": "run-security-auditor-secret-quoted-path-dropped",
       "find": "if (p ~ /^\\+\\+\\+ \"b\\//) {",
       "replace": "if (0) {",
-      "expectRed": ["TBD"],
+      "expectRed": [
+        "shows a key-like line from a path git quotes, after a security file in the same ref"
+      ],
       "note": "A git-quoted path header is not parsed."
     },
     {
       "id": "run-security-auditor-secret-truncate-dropped",
       "find": "(length(l)>200 ? substr(l,1,200) \"…\" : l)",
       "replace": "l",
-      "expectRed": ["TBD"],
+      "expectRed": ["truncates a key-like line longer than 200 characters in the section"],
       "note": "Long candidate lines are not truncated."
     },
     {
       "id": "run-security-auditor-secret-hunk-state-dropped",
       "find": "!inh && /^\\+\\+\\+ /{",
       "replace": "/^\\+\\+\\+ /{",
-      "expectRed": ["TBD"],
+      "expectRed": [
+        "shows an added line whose content starts with \"++\" and a later hit under the right path"
+      ],
       "note": "An added line starting with ++ is read as a file header."
     },
     {
       "id": "run-security-auditor-tty-stdin-passes",
       "find": "if [ -t 0 ]; then",
       "replace": "if [ -t 0 ]; then\n  exit 0",
-      "expectRed": ["TBD"],
+      "expectRed": ["exits 1 and names pre-push when stdin is a terminal"],
       "note": "A terminal stdin approves the push instead of blocking."
     }
   ]
