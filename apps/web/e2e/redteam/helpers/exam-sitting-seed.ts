@@ -1,18 +1,25 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { makeSittingE2eMaterials } from '../../helpers/exam-sitting-markers'
 import type { getAdminClient } from '../../helpers/supabase'
+import { skipNearUtcRollover } from '../../helpers/utc-rollover'
 import { E2E_REDTEAM_SIT_SUBJECT_PREFIX } from './seed-markers'
 
 type Admin = ReturnType<typeof getAdminClient>
 
-/** Creates a marked sitting through the admin RPC; returns its id. */
+/**
+ * Creates a marked sitting through the admin RPC; returns its id.
+ * An omitted `scheduledAt` means now: the call skips the test (the whole suite when called from
+ * `beforeAll`) in the margin before 00:00 UTC. An explicit date is not guarded.
+ */
 export async function createSittingRpc(
   adminClient: SupabaseClient,
   invigilatorId: string,
-  scheduledAt: Date = new Date(),
+  scheduledAt?: Date,
 ): Promise<string> {
+  if (scheduledAt === undefined) skipNearUtcRollover()
+  const when = scheduledAt ?? new Date()
   const { data, error } = await adminClient.rpc('create_exam_sitting', {
-    p_scheduled_at: scheduledAt.toISOString(),
+    p_scheduled_at: when.toISOString(),
     p_mode: 'remote',
     p_invigilator_id: invigilatorId,
     p_permitted_materials: makeSittingE2eMaterials(),
