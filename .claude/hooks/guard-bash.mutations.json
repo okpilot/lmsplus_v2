@@ -144,7 +144,8 @@
         "blocks git commit -n inside a subshell substitution",
         "blocks git commit -n inside a substitution within arithmetic",
         "blocks git commit -n split by a continuation inside the command name",
-        "blocks git commit -n on the line after a comment inside $()"
+        "blocks git commit -n on the line after a comment inside $()",
+        "blocks git commit -n inside bash -Ec"
       ],
       "note": "git commit -n (alone or clustered) is no longer refused."
     },
