@@ -11,6 +11,11 @@ const SKIP_CALLEES = new Set([
   'describe.skip',
 ])
 
+/** Matches a skip word, or a unicode escape that TS may resolve to one. */
+const SKIP_PREFILTER = new RegExp(
+  String.raw`\b(?:${[...new Set([...SKIP_CALLEES].map((c) => c.slice(c.lastIndexOf('.') + 1)))].join('|')})\b|\\u`,
+)
+
 /** Binary operators whose right operand runs only on some inputs. */
 const CONDITIONAL_OPERATORS = new Set([
   ts.SyntaxKind.AmpersandAmpersandToken,
@@ -53,6 +58,7 @@ function isStaticSkip(call: ts.CallExpression): boolean {
 
 /** True when the spec source holds a static skip. */
 function hasStaticSkip(source: string): boolean {
+  if (!SKIP_PREFILTER.test(source)) return false
   const file = ts.createSourceFile(
     'spec.ts',
     source,
@@ -74,9 +80,18 @@ export function skippedSpecRowIds(
   readSpec: (name: string) => string,
   specFileExists: (name: string) => boolean = () => true,
 ): string[] {
+  const verdicts = new Map<string, boolean>()
+  const skipped = (name: string): boolean => {
+    let verdict = verdicts.get(name)
+    if (verdict === undefined) {
+      verdict = hasStaticSkip(readSpec(name))
+      verdicts.set(name, verdict)
+    }
+    return verdict
+  }
   return rows
     .filter((r) => r.length === 7 && r[4]?.trim() !== 'GAP')
     .filter((r) => specFileExists((r[3] ?? '').trim()))
-    .filter((r) => hasStaticSkip(readSpec((r[3] ?? '').trim())))
+    .filter((r) => skipped((r[3] ?? '').trim()))
     .map((r) => (r[0] ?? '').trim())
 }
