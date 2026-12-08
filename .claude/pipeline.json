@@ -182,7 +182,8 @@
         ".claude/hooks/run-security-auditor.config.test.mjs",
         ".claude/hooks/run-security-auditor.prompt-config.test.mjs",
         ".claude/hooks/run-security-auditor.notimeout.test.mjs",
-        ".claude/hooks/run-security-auditor.diff-fail.test.mjs"
+        ".claude/hooks/run-security-auditor.diff-fail.test.mjs",
+        ".claude/hooks/run-security-auditor.refs.test.mjs"
       ]
     },
     ".claude/hooks/check-review-gate-lock.mjs": {
