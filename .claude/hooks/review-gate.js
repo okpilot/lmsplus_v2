@@ -10,7 +10,7 @@
 // Any session's plan-critic dispatch clears it; a lock no push clears blocks every session until deleted or the next plan-critic dispatch.
 // Blocks non-exempt paths under the project folder, including every `.claude/worktrees/*` checkout.
 // A failed lock write is logged to stderr and leaves the lock unset.
-// git failure or timeout: no lock is written; a non-exempt project Edit/Write is refused. Only the hook's own checkout is gated then.
+// git failure or timeout: no lock is written; a non-exempt Edit/Write under the hook's checkout (worktrees included) is refused.
 // Paths are compared as spelled: files outside the project folder, and a path reaching the project
 // through a symlink, are not gated here.
 // Early warning only: a Bash, MCP terminal, Monitor or editor write never reaches this matcher. The enforcing gate is lefthook `review-gate-lock` (check-review-gate-lock.mjs).
@@ -116,7 +116,10 @@ function scopeWithoutRoot(rawPath) {
   } catch {
     refuseWithoutRoot()
   }
-  const hookRel = path.relative(hookCheckout, filePath).split(path.sep).join('/')
+  const hookRel = path
+    .relative(checkoutRoot(filePath, hookCheckout), filePath)
+    .split(path.sep)
+    .join('/')
   if (isExemptWhileLocked(hookRel)) process.exit(0)
   return refuseWithoutRoot()
 }

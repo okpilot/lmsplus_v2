@@ -495,6 +495,38 @@ test('allows a lock-exempt in-project Edit when git cannot resolve the root', ()
   }
 })
 
+// GROUP: worktree-prefix-kept
+test('blocks a guarded worktree Edit when git cannot resolve the root', () => {
+  const dir = makeDir()
+  try {
+    const target = path.join(
+      dir,
+      '.claude',
+      'worktrees',
+      'x',
+      '.claude',
+      'agents',
+      'security-auditor.md',
+    )
+    const r = runUnresolvable(dir, payload(target))
+    assert.equal(r.status, 2)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// GROUP: worktree-prefix-kept
+test('allows a lock-exempt worktree Edit when git cannot resolve the root', () => {
+  const dir = makeDir()
+  try {
+    const target = path.join(dir, '.claude', 'worktrees', 'x', 'apps', 'web', 'e2e', 'foo.spec.ts')
+    const r = runUnresolvable(dir, payload(target))
+    assert.equal(r.status, 0)
+  } finally {
+    cleanup(dir)
+  }
+})
+
 // GROUP: root-fallback-restored, edit-failure-allows
 test('blocks an Edit with no file_path when git cannot resolve the root', () => {
   const dir = makeDir()
