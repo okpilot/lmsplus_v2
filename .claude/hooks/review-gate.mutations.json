@@ -56,7 +56,7 @@
         "sets the lock when a conditional agent is dispatched",
         "arms on a gate-round dispatch where the same fixture leaves a tests-first dispatch unarmed",
         "sets the lock again when the next round dispatches a reviewer",
-        "sets the lock beside the hook when git cannot resolve the repo"
+        "refuses to arm and writes no lock when git cannot resolve the root"
       ],
       "note": "A gate-round or conditional dispatch writes no lock — the round never locks edits."
     },
@@ -123,13 +123,6 @@
       "note": "A failed lock update is swallowed with no stderr signal."
     },
     {
-      "id": "review-gate-fallback-root-wrong",
-      "find": "return path.join(__dirname, '..', '..')",
-      "replace": "return path.join(__dirname, '..')",
-      "expectRed": ["sets the lock beside the hook when git cannot resolve the repo"],
-      "note": "Without git, the root resolves to .claude/ — pipeline.json is not found and no dispatch sets the lock."
-    },
-    {
       "id": "review-gate-empty-path-allowed",
       "find": "  if (typeof rawPath !== 'string' || !rawPath) {\n",
       "replace": "  if (false) {\n",
@@ -161,6 +154,27 @@
         "blocks (exit 2, not 1) an armed edit when the sibling review-gate-exempt.js is missing"
       ],
       "note": "The unreadable-module catch exits 0 instead of 2 — a missing sibling lets every edit through while a round is open."
+    },
+    {
+      "id": "root-fallback-restored",
+      "find": "    return null\n  }\n}\n\nlet cachedRoot",
+      "replace": "    return path.join(__dirname, '..', '..')\n  }\n}\n\nlet cachedRoot",
+      "expectRed": ["refuses to arm and writes no lock when git cannot resolve the root"],
+      "note": "A git failure falls back to the hook's own location: a worktree copy arms or checks a lock the commit gate never reads."
+    },
+    {
+      "id": "git-timeout-dropped",
+      "find": ", timeout: GIT_TIMEOUT_MS },",
+      "replace": " },",
+      "expectRed": ["fails closed within the bound when git hangs"],
+      "note": "A hung git blocks the hook until the harness kills it, with no verdict."
+    },
+    {
+      "id": "edit-failure-allows",
+      "find": "const EXIT_REFUSED = 2",
+      "replace": "const EXIT_REFUSED = 0",
+      "expectRed": ["blocks an Edit of a non-exempt path when git cannot resolve the root"],
+      "note": "An Edit with an unresolvable root is allowed instead of refused."
     }
   ]
 }
