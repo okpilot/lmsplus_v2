@@ -75,6 +75,7 @@
         "audits every pushed ref when the first ref's security diff alone exceeds the line cap",
         "audits an over-cap ref with no security file by its stat while another ref has a security diff",
         "keeps the filtered prompt within the line cap across refs",
+        "truncates the stat of an over-cap ref with no security path to its share of the cap",
         "shows the LLM a key-like line from a non-security file when the diff is filtered",
         "shows a real-length JWT from a non-security file when the diff is filtered",
         "shows a quoted JSON password key from a non-security file when the diff is filtered",
@@ -395,6 +396,7 @@
         "audits every pushed ref when the first ref's security diff alone exceeds the line cap",
         "audits an over-cap ref with no security file by its stat while another ref has a security diff",
         "keeps the filtered prompt within the line cap across refs",
+        "truncates the stat of an over-cap ref with no security path to its share of the cap",
         "shows the LLM a key-like line from a non-security file when the diff is filtered",
         "shows a real-length JWT from a non-security file when the diff is filtered",
         "shows a quoted JSON password key from a non-security file when the diff is filtered",
@@ -453,6 +455,7 @@
         "audits every pushed ref when the first ref's security diff alone exceeds the line cap",
         "audits an over-cap ref with no security file by its stat while another ref has a security diff",
         "keeps the filtered prompt within the line cap across refs",
+        "truncates the stat of an over-cap ref with no security path to its share of the cap",
         "shows the LLM a key-like line from a non-security file when the diff is filtered",
         "shows a real-length JWT from a non-security file when the diff is filtered",
         "shows a quoted JSON password key from a non-security file when the diff is filtered",
@@ -579,6 +582,7 @@
         "audits every pushed ref when the first ref's security diff alone exceeds the line cap",
         "audits an over-cap ref with no security file by its stat while another ref has a security diff",
         "keeps the filtered prompt within the line cap across refs",
+        "truncates the stat of an over-cap ref with no security path to its share of the cap",
         "shows the LLM a key-like line from a non-security file when the diff is filtered",
         "shows a real-length JWT from a non-security file when the diff is filtered",
         "shows a quoted JSON password key from a non-security file when the diff is filtered",
@@ -608,6 +612,7 @@
       "expectRed": [
         "LLM receives no ANSI escapes from the --stat summary under color.ui=always (stat path)",
         "audits an over-cap ref with no security file by its stat while another ref has a security diff",
+        "truncates the stat of an over-cap ref with no security path to its share of the cap",
         "shows the LLM a key-like line from a non-security file when the diff is filtered",
         "shows a real-length JWT from a non-security file when the diff is filtered",
         "shows a quoted JSON password key from a non-security file when the diff is filtered",
@@ -689,7 +694,9 @@
       "id": "run-security-auditor-per-ref-stat-untruncated",
       "find": "if [ \"$STAT_LINES\" -gt \"$SHARE\" ]; then",
       "replace": "if false; then",
-      "expectRed": [],
+      "expectRed": [
+        "truncates the stat of an over-cap ref with no security path to its share of the cap"
+      ],
       "note": "The stat fallback of a ref is not cut to the ref's share of the cap."
     },
     {
