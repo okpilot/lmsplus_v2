@@ -195,7 +195,7 @@
 | GA | submit_vfr_rt_exam_answers-diagram-forged-placement | HIGH | rpc-finish-vfr-rt-forged-progress.spec.ts | BLOCKED |  | input-injection |
 | GB | **`loadVfrRtExamQuestions` foreign-session replay — RETIRED.** The Server Action is removed; the questions are read in the server render. | HIGH | — (deleted, #1547) | RETIRED — action removed by #1547 | ID kept so it is never reused (`legacy-row-ids.json`). RPC-level foreign-session gate covered by row DO. VFR RT foreign-session redirect covered by row IN. |
 | GC | session-page-rsc-vfr-rt-mid-exam-key-strip | HIGH | rsc-vfr-rt-exam-questions-key-strip.spec.ts | BLOCKED |  | answer-oracle |
-| GD | get_daily_subjects-same-org-instructor-admin-self-scope | HIGH | rpc-daily-subjects-scope.spec.ts | BLOCKED |  | rls-bypass |
+| GD | get_daily_subjects-same-org-admin-self-scope | HIGH | rpc-daily-subjects-scope.spec.ts | BLOCKED |  | rls-bypass |
 | GE | get_daily_subjects-cross-org-admin-isolation | HIGH | rpc-daily-subjects-scope.spec.ts | BLOCKED |  | cross-tenant |
 | GF | get_daily_subjects-soft-deleted-caller-gate | MEDIUM | rpc-daily-subjects-scope.spec.ts | BLOCKED |  | sibling-guard-gap |
 | GG | quiz-progress-rpcs-foreign-session | HIGH | rpc-quiz-progress-isolation.spec.ts | BLOCKED |  | idor |
