@@ -89,7 +89,9 @@
       "replace": "  return root\n",
       "expectRed": [
         "allows a docs edit inside a .claude/worktrees/ checkout when the gate is armed",
-        "allows an armed edit of a .testkit.mjs or .mutations.json under a worktree own .claude/hooks"
+        "allows an armed edit of a .testkit.mjs or .mutations.json under a worktree own .claude/hooks",
+        "blocks a guarded worktree Edit when git cannot resolve the root",
+        "allows a lock-exempt worktree Edit when git cannot resolve the root"
       ],
       "note": "Drops the worktree carve-out, so a worktree path resolves its exempt directories against the MAIN checkout root — the worktree's own docs/ no longer matches and is blocked."
     },
@@ -105,7 +107,8 @@
         "fails closed within the bound when git hangs",
         "refuses to arm and writes no lock when git prints no common dir",
         "blocks an in-project non-exempt Edit when git prints no common dir",
-        "blocks an Edit with no file_path when git cannot resolve the root"
+        "blocks an Edit with no file_path when git cannot resolve the root",
+        "blocks a guarded worktree Edit when git cannot resolve the root"
       ],
       "note": "The root comes from the hook's own location — a worktree copy of the hook looks for the lock in the worktree and finds none."
     },
@@ -172,7 +175,8 @@
         "blocks an Edit of a non-exempt path when git cannot resolve the root",
         "keeps the lock when plan-critic is dispatched and git cannot resolve the root",
         "fails closed within the bound when git hangs",
-        "blocks an Edit with no file_path when git cannot resolve the root"
+        "blocks an Edit with no file_path when git cannot resolve the root",
+        "blocks a guarded worktree Edit when git cannot resolve the root"
       ],
       "note": "A git failure falls back to the hook's own location: a worktree copy arms or checks a lock the commit gate never reads."
     },
@@ -190,7 +194,8 @@
       "expectRed": [
         "blocks an Edit of a non-exempt path when git cannot resolve the root",
         "blocks an in-project non-exempt Edit when git prints no common dir",
-        "blocks an Edit with no file_path when git cannot resolve the root"
+        "blocks an Edit with no file_path when git cannot resolve the root",
+        "blocks a guarded worktree Edit when git cannot resolve the root"
       ],
       "note": "An Edit with an unresolvable root is allowed instead of refused."
     },
@@ -227,8 +232,21 @@
       "id": "exempt-refused-on-failure",
       "find": "if (isExemptWhileLocked(hookRel)) process.exit(0)",
       "replace": "if (false) process.exit(0)",
-      "expectRed": ["allows a lock-exempt in-project Edit when git cannot resolve the root"],
+      "expectRed": [
+        "allows a lock-exempt in-project Edit when git cannot resolve the root",
+        "allows a lock-exempt worktree Edit when git cannot resolve the root"
+      ],
       "note": "A lock-exempt in-project path is refused when git fails."
+    },
+    {
+      "id": "worktree-prefix-kept",
+      "find": "checkoutRoot(filePath, hookCheckout)",
+      "replace": "hookCheckout",
+      "expectRed": [
+        "blocks a guarded worktree Edit when git cannot resolve the root",
+        "allows a lock-exempt worktree Edit when git cannot resolve the root"
+      ],
+      "note": "A worktree path keeps its .claude/worktrees prefix when git fails, so it is judged against the wrong relative path."
     }
   ]
 }
