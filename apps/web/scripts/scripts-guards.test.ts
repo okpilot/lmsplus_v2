@@ -93,4 +93,20 @@ describe('apps/web/scripts', () => {
     )
     expect(violations).toEqual([])
   })
+
+  it('guards each seed script with isLocalSupabaseUrl( before the first createClient(', () => {
+    for (const f of ['seed-eval.ts', 'seed-e2e.ts', 'seed-test-user.ts', 'dev-login.ts']) {
+      const code = stripComments(readFileSync(join(DIR, f), 'utf8'))
+      const guard = code.indexOf('isLocalSupabaseUrl(')
+      const client = code.indexOf('createClient(')
+      expect(guard, `${f}: isLocalSupabaseUrl( call`).toBeGreaterThanOrEqual(0)
+      expect(client, `${f}: createClient(`).toBeGreaterThanOrEqual(0)
+      expect(guard, `${f}: guard precedes createClient(`).toBeLessThan(client)
+    }
+  })
+
+  it('has no prefix local-URL guard in next.config.ts', () => {
+    const file = join(DIR, '..', 'next.config.ts')
+    expect(findViolations(readFileSync(file, 'utf8'), 'next.config.ts')).toEqual([])
+  })
 })
