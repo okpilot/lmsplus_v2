@@ -17,7 +17,7 @@
 import { resolve } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
-import { isLocalSupabaseUrl } from './content-assertions'
+import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 
 config({ path: resolve(__dirname, '../.env.local') })
 
@@ -30,7 +30,7 @@ if (!SERVICE_ROLE_KEY) {
 }
 
 if (!isLocalSupabaseUrl(SUPABASE_URL)) {
-  console.error(`Refusing to seed against non-local Supabase URL: ${SUPABASE_URL}`)
+  console.error(`Refusing to seed against non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}`)
   process.exit(1)
 }
 

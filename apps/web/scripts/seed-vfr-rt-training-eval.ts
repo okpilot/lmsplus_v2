@@ -28,7 +28,7 @@ import { enrolStudent } from '@repo/db/enrol-students'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { RWY_2709_IMAGE_REF } from '../app/app/quiz/session/_components/diagrams/rwy-2709-layout'
-import { isLocalSupabaseUrl } from './content-assertions'
+import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 import { assertDiagramConfig } from './diagram-content'
 import { findAuthUserIdByEmail } from './find-auth-user'
 import { assertOrderingItems, buildOrderingItems } from './ordering-content'
@@ -47,7 +47,7 @@ if (!SERVICE_ROLE_KEY) {
 const isLocal = isLocalSupabaseUrl(SUPABASE_URL)
 if (!isLocal && !process.argv.includes('--force-remote')) {
   console.error(
-    `Refusing to seed against non-local Supabase URL: ${SUPABASE_URL}\nPass --force-remote to override.`,
+    `Refusing to seed against non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}\nPass --force-remote to override.`,
   )
   process.exit(1)
 }

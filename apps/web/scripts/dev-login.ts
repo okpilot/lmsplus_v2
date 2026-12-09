@@ -6,6 +6,7 @@ import { createClient } from '@supabase/supabase-js'
  * Defaults to pilot.oleksandr@proton.me
  */
 import { config } from 'dotenv'
+import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 
 config({ path: resolve(__dirname, '../.env.local') })
 
@@ -14,6 +15,13 @@ const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
 if (!url || !serviceKey) {
   console.error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local')
+  process.exit(1)
+}
+
+if (!isLocalSupabaseUrl(url)) {
+  console.error(
+    `Refusing to generate a login link against non-local Supabase URL: ${urlHostForLog(url)}`,
+  )
   process.exit(1)
 }
 

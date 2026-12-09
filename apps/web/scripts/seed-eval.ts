@@ -11,6 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
+import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 
 function loadEnv() {
   const envPath = resolve(__dirname, '../.env.local')
@@ -33,6 +34,11 @@ const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
 
 if (!serviceKey) {
   console.error('Missing SUPABASE_SERVICE_ROLE_KEY')
+  process.exit(1)
+}
+
+if (!isLocalSupabaseUrl(url)) {
+  console.error(`Refusing to seed against non-local Supabase URL: ${urlHostForLog(url)}`)
   process.exit(1)
 }
 
