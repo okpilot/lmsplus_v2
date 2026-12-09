@@ -526,6 +526,23 @@ test('refuses git commit --no-verify after 40 nested arithmetic expansions withi
   assert.match(r.stderr, /no-verify/)
 })
 
+// GROUP: guard-bash-arith-rescan
+test('refuses 40 nested non-adjacent $(( openers within the timeout', () => {
+  const nested = `${'$(( '.repeat(40)}true${' ) )'.repeat(40)}`
+  const r = runHook(payload(`echo ${nested}; git commit -n -m x`))
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /unparseable command/)
+})
+
+// GROUP: guard-bash-push-no-verify-reason
+test('names the pre-push gate when git push --no-verify is refused', () => {
+  for (const cmd of ['git push --no-verify', 'git -C x push --no-verify']) {
+    const r = runHook(payload(cmd))
+    assert.equal(r.status, 2, cmd)
+    assert.match(r.stderr, /pre-push gate/, cmd)
+  }
+})
+
 // GROUP: guard-bash-eval-unscanned
 // GROUP: guard-bash-no-verify-allowed
 test('blocks git commit --no-verify inside eval', () =>
