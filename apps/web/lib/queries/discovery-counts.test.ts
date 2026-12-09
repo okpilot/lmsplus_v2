@@ -2,11 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---- Mocks ----------------------------------------------------------------
 
-const { clientHolder, mockGetSubjects, mockGetTrees } = vi.hoisted(() => ({
-  clientHolder: { current: undefined as unknown },
-  mockGetSubjects: vi.fn(),
-  mockGetTrees: vi.fn(),
-}))
+const { clientHolder, mockGetSubjects, mockGetTrees, mockCapture, mockRethrow } = vi.hoisted(
+  () => ({
+    mockCapture: vi.fn(),
+    mockRethrow: vi.fn(),
+    clientHolder: { current: undefined as unknown },
+    mockGetSubjects: vi.fn(),
+    mockGetTrees: vi.fn(),
+  }),
+)
+
+vi.mock('@sentry/nextjs', () => ({ captureException: mockCapture }))
+vi.mock('next/navigation', () => ({ unstable_rethrow: mockRethrow }))
 
 vi.mock('@repo/db/server', () => ({
   createServerSupabaseClient: async () => clientHolder.current,
@@ -324,5 +331,57 @@ describe('getDiscoveryCounts', () => {
     mockGetTrees.mockRejectedValue(new Error('trees failed'))
 
     await expect(getDiscoveryCounts()).rejects.toThrow('trees failed')
+  })
+
+  describe('Sentry reporting', () => {
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    })
+
+    it('reports a get_discovery_counts error once and returns no counts', async () => {
+      useRows(null, { firstCall: { data: null, error: { message: 'boom' } } })
+
+      expect(await getDiscoveryCounts()).toEqual({})
+      expect(mockCapture).toHaveBeenCalledTimes(1)
+      const captured = mockCapture.mock.calls[0]?.[0]
+      expect(captured).toBeInstanceOf(Error)
+      expect((captured as Error).message).toContain('boom')
+    })
+
+    it('reports a malformed row once with an Error and returns no counts', async () => {
+      useRows([row({ n_all: 2 }), row({ n_all: 'abc' })])
+
+      expect(await getDiscoveryCounts()).toEqual({})
+      expect(mockCapture).toHaveBeenCalledTimes(1)
+      expect(mockCapture.mock.calls[0]?.[0]).toBeInstanceOf(Error)
+    })
+
+    it('reports the thrown error once when the count read rejects', async () => {
+      const err = new Error('network')
+      clientHolder.current = { rpc: vi.fn().mockRejectedValue(err) }
+
+      expect(await getDiscoveryCounts()).toEqual({})
+      expect(mockCapture).toHaveBeenCalledTimes(1)
+      expect(mockCapture).toHaveBeenCalledWith(err)
+    })
+
+    it('reports nothing when the count read succeeds', async () => {
+      useRows([row({ n_all: 2 })])
+
+      await getDiscoveryCounts()
+
+      expect(mockCapture).not.toHaveBeenCalled()
+    })
+
+    it('rejects with a Next control-flow error without reporting it', async () => {
+      const flow = new Error('NEXT_REDIRECT')
+      mockRethrow.mockImplementation(() => {
+        throw flow
+      })
+      clientHolder.current = { rpc: vi.fn().mockRejectedValue(flow) }
+
+      await expect(getDiscoveryCounts()).rejects.toBe(flow)
+      expect(mockCapture).not.toHaveBeenCalled()
+    })
   })
 })
