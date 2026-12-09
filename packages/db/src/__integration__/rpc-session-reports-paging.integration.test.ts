@@ -101,4 +101,35 @@ describe('get_session_reports paging clamp', () => {
       expect(Number(rows[0]?.total_count)).toBe(SESSION_COUNT)
     }
   })
+
+  it('p_limit 5000 returns at most 1000 rows when more sessions exist', async () => {
+    const email = `student-rep-cap-${fixtureSuffix()}@test.local`
+    const bigId = await createTestUser({ admin, orgId, email, password: PASSWORD, role: 'student' })
+    userIds.push(bigId)
+    const base = Date.now() - 7_200_000
+    const rows = Array.from({ length: 1001 }, (_, i) => ({
+      organization_id: orgId,
+      student_id: bigId,
+      mode: 'quick_quiz' as const,
+      config: { question_ids: [] },
+      total_questions: 3,
+      correct_count: 2,
+      score_percentage: 66.67,
+      started_at: new Date(base + i * 1000).toISOString(),
+      ended_at: new Date(base + i * 1000 + 500).toISOString(),
+    }))
+    const { error } = await admin.from('quiz_sessions').insert(rows)
+    if (error) throw new Error(`seed cap sessions: ${error.message}`)
+    const big = await getAuthenticatedClient({ email, password: PASSWORD })
+    const { data, error: rpcError } = await big.rpc('get_session_reports', {
+      p_sort: 'started_at',
+      p_dir: 'desc',
+      p_limit: 5000,
+      p_offset: 0,
+    })
+    expect(rpcError).toBeNull()
+    const out = requireRpcRows<Row>(data, 'get_session_reports')
+    expect(out).toHaveLength(1000)
+    expect(Number(out[0]?.total_count)).toBe(1001)
+  }, 180_000)
 })

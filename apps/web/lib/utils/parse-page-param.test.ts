@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parsePageParam } from './parse-page-param'
-
-const MAX_PAGE = 1_000_000
+import { MAX_PAGE, parsePageParam } from './parse-page-param'
 
 describe('parsePageParam', () => {
   it('returns the parsed integer for a valid numeric string', () => {
