@@ -27,7 +27,7 @@ import {
   setSessionStartedAt,
 } from './helpers/quiz-session-id'
 import { readUserId } from './helpers/recovery-code'
-import { subjectTrigger } from './helpers/subject-trigger'
+import { selectMode, subjectTrigger } from './helpers/subject-trigger'
 import {
   ensureLoginTestUser,
   LOGIN_TEST_EMAIL,
@@ -88,7 +88,7 @@ async function openStrangerContext(browser: Browser): Promise<Page> {
 async function pressStartQuiz(page: Page): Promise<void> {
   await page.goto('/app/quiz')
   await expect(page.getByRole('heading', { name: 'Quiz' })).toBeVisible()
-  await page.getByRole('button', { name: 'Study', exact: true }).click()
+  await selectMode(page, 'Study')
   await subjectTrigger(page, 'Study').click()
   await page.locator('[data-testid="subject-option"]').first().click()
   await page.getByRole('button', { name: 'All' }).click()

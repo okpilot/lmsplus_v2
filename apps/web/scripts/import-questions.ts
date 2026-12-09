@@ -16,7 +16,7 @@ import type { ImportQuestion } from '@repo/db/import-schema'
 import { ImportFileSchema } from '@repo/db/import-schema'
 import type { Database, Json } from '@repo/db/types'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { isLocalSupabaseUrl } from './content-assertions'
+import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 import { findAuthUserIdByEmail } from './find-auth-user'
 import { parseImportArgs } from './parse-import-args'
 
@@ -92,7 +92,7 @@ function createAdminClient(): AdminClient {
   const isLocal = isLocalSupabaseUrl(url)
   if (!isLocal && !process.argv.includes('--force-remote')) {
     console.error(
-      `Refusing to run against non-local Supabase URL: ${url}\nPass --force-remote to override this safety check.`,
+      `Refusing to run against non-local Supabase URL: ${urlHostForLog(url)}\nPass --force-remote to override this safety check.`,
     )
     process.exit(1)
   }

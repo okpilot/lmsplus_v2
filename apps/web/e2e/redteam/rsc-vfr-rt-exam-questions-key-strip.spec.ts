@@ -13,6 +13,7 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import { CONSENT_COOKIE } from '../../lib/consent/versions'
+import { selectMode } from '../helpers/subject-trigger'
 import { cleanupStudentActiveSessions, getAdminClient } from '../helpers/supabase'
 import {
   ATTACKER_EMAIL,
@@ -61,9 +62,7 @@ async function signIn(
 /** Starts the exam through the UI. */
 async function startExam(page: Page) {
   await page.goto('/app/vfr-rt')
-  const examMode = page.getByRole('button', { name: 'Practice Exam', exact: true })
-  await expect(examMode).toBeEnabled({ timeout: 15_000 })
-  await examMode.click()
+  await selectMode(page, 'Practice Exam')
   await page.getByRole('button', { name: 'Start VFR RT Mock Exam' }).click()
   await page.waitForURL(/\/app\/quiz\/session/, { timeout: 20_000 })
 }

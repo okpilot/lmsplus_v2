@@ -144,7 +144,7 @@ describe('next.config — security headers', () => {
   })
 
   describe('CSP in production with local Supabase URL (E2E CI)', () => {
-    // When NEXT_PUBLIC_SUPABASE_URL starts with http://localhost, production builds
+    // When NEXT_PUBLIC_SUPABASE_URL is http with hostname localhost or 127.0.0.1, production builds
     // targeting a local Supabase instance (e.g., E2E CI) must allow localhost in CSP.
     // This is controlled by the `allowLocal` flag: isDev || isLocalSupabase.
 
@@ -304,4 +304,46 @@ describe('next.config — build-time JWKS', () => {
     expect(config.env?.SUPABASE_BUILD_JWKS).toBe('')
     expect(fetchBuildJwksSpy).not.toHaveBeenCalled()
   })
+})
+
+describe('next.config — CSP local Supabase hostname match', () => {
+  beforeEach(() => {
+    vi.resetModules()
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  const directive = (csp: string, name: string) =>
+    csp.split(';').find((d) => d.trim().startsWith(`${name} `)) ?? ''
+
+  it.each([
+    'http://localhost.example.com',
+    'http://localhost.attacker.test:54321',
+    'http://localhost@evil.com',
+    'http://localhost-x.com',
+    'https://localhost:54321',
+    'http://[::1]:54321',
+  ])('omits localhost from img-src and connect-src for %s', async (url) => {
+    const csp = await getCspForEnv('production', { NEXT_PUBLIC_SUPABASE_URL: url })
+    for (const name of ['img-src', 'connect-src']) {
+      const d = directive(csp, name)
+      expect(d.trim(), name).toMatch(new RegExp(`^${name} \\S`))
+      expect(d, name).not.toContain('localhost')
+      expect(d, name).not.toContain('127.0.0.1')
+    }
+  })
+
+  it.each(['http://127.0.0.1:54321', 'http://localhost:54321'])(
+    'allows http localhost and 127.0.0.1 in img-src and connect-src for %s',
+    async (url) => {
+      const csp = await getCspForEnv('production', { NEXT_PUBLIC_SUPABASE_URL: url })
+      for (const name of ['img-src', 'connect-src']) {
+        const d = directive(csp, name)
+        expect(d, name).toContain('http://localhost:*')
+        expect(d, name).toContain('http://127.0.0.1:*')
+      }
+    },
+  )
 })

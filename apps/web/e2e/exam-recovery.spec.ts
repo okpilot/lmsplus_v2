@@ -25,7 +25,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { findAuthUserByEmail } from './helpers/auth-users'
 import { readServerAnsweredCount } from './helpers/quiz-session'
 import { SESSION_ID_URL } from './helpers/quiz-session-id'
-import { subjectTrigger } from './helpers/subject-trigger'
+import { selectMode, subjectTrigger } from './helpers/subject-trigger'
 import { getAdminClient, TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json' })
@@ -61,11 +61,7 @@ async function startMETExam(page: Page): Promise<void> {
   }
 
   // Switch to Practice Exam mode
-  const examModeButton = page.getByRole('button', { name: 'Practice Exam', exact: true })
-  await examModeButton.waitFor({ state: 'visible', timeout: 10_000 })
-  await expect(examModeButton).not.toBeDisabled()
-  await examModeButton.click()
-  await expect(examModeButton).toHaveAttribute('aria-pressed', 'true')
+  await selectMode(page, 'Practice Exam')
 
   // Select MET (code 050)
   const trigger = subjectTrigger(page, 'Practice Exam')

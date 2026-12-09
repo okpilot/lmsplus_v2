@@ -21,7 +21,7 @@ import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { signInAsAdmin } from './helpers/admin-supabase'
 import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
 import { issueSittingCodeFor } from './helpers/sitting-code'
-import { subjectTrigger } from './helpers/subject-trigger'
+import { selectMode, subjectTrigger } from './helpers/subject-trigger'
 import {
   cleanupInternalExamStudentActiveSessions,
   INTERNAL_EXAM_STUDENT_EMAIL,
@@ -61,9 +61,7 @@ async function runPracticeExamToCompletion(page: Page): Promise<void> {
   await page.goto('/app/quiz')
   await expect(page.getByRole('heading', { name: 'Quiz' })).toBeVisible()
 
-  const examMode = page.getByRole('button', { name: 'Practice Exam', exact: true })
-  await examMode.click()
-  await expect(examMode).toHaveAttribute('aria-pressed', 'true')
+  await selectMode(page, 'Practice Exam')
   await subjectTrigger(page, 'Practice Exam').click()
   await page.locator('[data-testid="subject-option"]').filter({ hasText: '050' }).first().click()
   await expect(page.getByText('Practice Exam Parameters')).toBeVisible({ timeout: 5_000 })

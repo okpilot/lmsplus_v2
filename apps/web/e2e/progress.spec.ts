@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { SESSION_ID_URL } from './helpers/quiz-session-id'
-import { subjectTrigger } from './helpers/subject-trigger'
+import { selectMode, subjectTrigger } from './helpers/subject-trigger'
 import { cleanupStudentActiveSessions, TEST_EMAIL } from './helpers/supabase'
 
 // Use saved auth state from setup
@@ -30,11 +30,7 @@ test('progress page updates after completing a quiz', async ({ page }) => {
   // 2. Complete a quiz with 10 questions (smallest preset)
   await page.goto('/app/quiz')
   // The quiz page defaults to Discovery (flashcards) — switch to the scored Study quiz.
-  await page.getByRole('button', { name: 'Study', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Study', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  await selectMode(page, 'Study')
   const trigger = subjectTrigger(page, 'Study')
   await trigger.waitFor({ state: 'visible' })
   await trigger.click()
