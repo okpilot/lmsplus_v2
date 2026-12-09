@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { parsePageParam } from './parse-page-param'
 
+const MAX_PAGE = 1_000_000
+
 describe('parsePageParam', () => {
   it('returns the parsed integer for a valid numeric string', () => {
     expect(parsePageParam('3')).toBe(3)
@@ -42,12 +44,14 @@ describe('parsePageParam', () => {
     expect(parsePageParam('999')).toBe(999)
   })
 
-  it('keeps Number.MAX_SAFE_INTEGER', () => {
-    expect(parsePageParam('9007199254740991')).toBe(Number.MAX_SAFE_INTEGER)
+  it('keeps MAX_PAGE', () => {
+    expect(parsePageParam(String(MAX_PAGE))).toBe(MAX_PAGE)
   })
 
-  it('caps a page above Number.MAX_SAFE_INTEGER', () => {
-    expect(parsePageParam('1000000000000000000000')).toBe(Number.MAX_SAFE_INTEGER)
+  it('caps a page above MAX_PAGE', () => {
+    expect(parsePageParam(String(MAX_PAGE + 1))).toBe(MAX_PAGE)
+    expect(parsePageParam('9007199254740991')).toBe(MAX_PAGE)
+    expect(parsePageParam('1000000000000000000000')).toBe(MAX_PAGE)
   })
 
   it('reads exponent notation as its leading integer', () => {
