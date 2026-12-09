@@ -462,10 +462,50 @@
     },
     {
       "id": "guard-bash-lock-glob-dir",
-      "find": "if (dir && dir !== '.' && !/[*?[]/.test(dir) && !/(^|\\/)\\.claude(\\/|$)/.test(dir)) return false",
+      "find": "if (dir && dir !== '.' && !isClaudeDirCandidate(dir) && !/(^|\\/)\\.claude(\\/|$)/.test(dir)) return false",
       "replace": "",
       "expectRed": ["allows rm of a glob in an unrelated directory"],
       "note": "A glob in an unrelated directory counts as a lock target again."
+    },
+    {
+      "id": "guard-bash-glob-dir-any-segment",
+      "find": "!isClaudeDirCandidate(dir) && !/(^|\\/)\\.claude(\\/|$)/.test(dir)) return false",
+      "replace": "!/[*?[]/.test(dir) && !/(^|\\/)\\.claude(\\/|$)/.test(dir)) return false",
+      "expectRed": ["allows rm -rf packages/*/dist/*", "allows rm -rf apps/*/.turbo/*"],
+      "note": "Any glob directory part counts as a lock-directory candidate again."
+    },
+    {
+      "id": "guard-bash-glob-dot-led-dropped",
+      "find": "segment.startsWith('.') && ",
+      "replace": "",
+      "expectRed": ["allows rm -f */*.lock"],
+      "note": "A bare glob last segment counts as able to match .claude again."
+    },
+    {
+      "id": "guard-bash-glob-dot-candidate",
+      "find": "return /[*?[]/.test(segment) && segment.startsWith('.') && globMatches(segment, '.claude')",
+      "replace": "return false",
+      "expectRed": [
+        "blocks rm -f .c*/*.lock",
+        "blocks rm -f .*/*",
+        "blocks rm -f .*//*",
+        "blocks rm of a glob under a globbed .claude directory"
+      ],
+      "note": "Only a literal .claude last segment is a candidate."
+    },
+    {
+      "id": "guard-bash-glob-star-run-linear",
+      "find": "if (pattern[k - 1] !== '*') re += '.*'",
+      "replace": "re += '.*'",
+      "expectRed": ["blocks rm of the lock after a 40-star glob word"],
+      "note": "A run of stars compiles to nested quantifiers again and the hook exceeds its timeout."
+    },
+    {
+      "id": "guard-bash-ionice-t-consumes",
+      "find": "ionice: new Set(['-c', '-n', '-p', '-P', '-u'])",
+      "replace": "ionice: new Set(['-c', '-n', '-t', '-p', '-P', '-u'])",
+      "expectRed": ["blocks ionice -t git commit -n"],
+      "note": "ionice -t consumes the next word again."
     },
     {
       "id": "guard-bash-cp-destination-only",

@@ -435,6 +435,7 @@ test('blocks rm of a ./review-* glob', () => expectBlocked('rm ./review-*'))
 test('blocks rm of a ./*.lock glob', () => expectBlocked('rm -f ./*.lock'))
 test('blocks rm of an absolute .claude/*.lock glob', () =>
   expectBlocked('rm -f /abs/.claude/*.lock'))
+// GROUP: guard-bash-glob-dot-candidate
 test('blocks rm of a glob under a globbed .claude directory', () =>
   expectBlocked('rm -f .cl*/review-*'))
 test('allows rm -f *', () => expectAllowed('rm -f *'))

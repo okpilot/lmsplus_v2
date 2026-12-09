@@ -31,9 +31,12 @@
  * writes to `.git/hooks/*` or `lefthook-local.yml`, `include.path`/`includeIf`, a `case` pattern
  * `)` inside `$()`, `${VAR:=...}`/`read` assignments, interpreters (`node -e`), shells fed by
  * `-c --`, stdin or a pipe, brace expansion, long wrapper options and `exec -a`, `git` behind
- * package runners (lefthook behind them is covered), `cp -a bak/. .claude/` (directory copy over the lock).
+ * package runners (lefthook behind them is covered, except after a runner option value such as `--filter web` or as a version spec such as `lefthook@1`), `cp -a bak/. .claude/` (directory copy over the lock),
+ * attached `env -S'...'`/`--split-string=`, `time` options (`-o`, `-f`), git global options outside `GIT_GLOBAL_WITH_ARG` (e.g. `--attr-source`),
+ * a glob directory reaching `.claude` through `..` segments, a lock reached only through `find -iname`/`-regex` with no `.claude` or lock-name word,
+ * a shell with `dotglob` or `GLOBIGNORE` set.
  * A word is a lock target when it ends `review-gate.lock`, or is or ends in a `.claude` or `.claude/` path segment; a glob word also is
- * when its directory part is or ends in a `.claude` path segment or holds a glob character, or when its directory part is
+ * when its directory part is or ends in a `.claude` path segment or its last segment is a dot-led glob that can match `.claude`, or when its directory part is
  * empty, `.` or has a non-last `.claude` segment and its name (outside `[...]`) holds a letter and can
  * match `review-gate.lock`. Not covered: `cd .claude && rm -f *`. `$((...))` with adjacent closing parentheses is
  * arithmetic: `<<` is a shift there. Known false positive: `<<` with a word operand inside
@@ -78,7 +81,7 @@ const WRAPPER_VALUE_OPTS = {
   env: new Set(['-u', '-C', '--unset', '--chdir']),
   xargs: new Set(['-I', '-n', '-L', '-P', '-s', '-d', '-E', '-a']),
   nice: new Set(['-n', '--adjustment']),
-  ionice: new Set(['-c', '-n', '-t', '-p', '-P', '-u']),
+  ionice: new Set(['-c', '-n', '-p', '-P', '-u']),
   stdbuf: new Set(['-i', '-o', '-e']),
   timeout: new Set(['-k', '-s', '--kill-after', '--signal']),
 }
@@ -515,23 +518,31 @@ const LEFTHOOK_HARMLESS = new Set(['LEFTHOOK_VERBOSE', 'LEFTHOOK_QUIET'])
 const LOCK_REASON =
   'Refusing to delete, move or truncate the review-gate lock (use clear-review-gate-lock.mjs)'
 
-function globMatchesLock(pattern) {
+function globMatches(pattern, target) {
   let re = ''
   for (let k = 0; k < pattern.length; k++) {
     const c = pattern[k]
     const close = pattern.indexOf(']', k + 1)
-    if (c === '*') re += '.*'
-    else if (c === '?') re += '.'
+    if (c === '*') {
+      if (pattern[k - 1] !== '*') re += '.*'
+    } else if (c === '?') re += '.'
     else if (c === '[' && close > 0) {
       re += pattern.slice(k, close + 1).replace(/^\[!/, '[^')
       k = close
     } else re += c.replace(/[.+^${}()|\\\][]/g, '\\$&')
   }
   try {
-    return new RegExp(`^${re}$`).test(LOCK_NAME)
+    return new RegExp(`^${re}$`).test(target)
   } catch {
     return false
   }
+}
+
+/** True when a glob directory's last segment is `.claude` or a dot-led glob that can match it. */
+function isClaudeDirCandidate(dir) {
+  const segment = dir.split('/').filter(Boolean).at(-1) ?? ''
+  if (segment === '.claude') return true
+  return /[*?[]/.test(segment) && segment.startsWith('.') && globMatches(segment, '.claude')
 }
 
 /** True when `raw` names the review-gate lock, its directory, or a glob matching the lock. */
@@ -542,9 +553,14 @@ function isLockTarget(raw) {
   const slash = p.lastIndexOf('/')
   const dir = slash < 0 ? '' : p.slice(0, slash)
   const name = p.slice(slash + 1)
-  if (!globMatchesLock(name)) return false
-  if (dir && dir !== '.' && !/[*?[]/.test(dir) && !/(^|\/)\.claude(\/|$)/.test(dir)) return false
-  return /(^|\/)\.claude$|[*?[]/.test(dir) || /[a-z]/i.test(name.replace(/\[[^\]]*\]/g, ''))
+  if (!globMatches(name, LOCK_NAME)) return false
+  if (dir && dir !== '.' && !isClaudeDirCandidate(dir) && !/(^|\/)\.claude(\/|$)/.test(dir))
+    return false
+  return (
+    /(^|\/)\.claude$/.test(dir) ||
+    isClaudeDirCandidate(dir) ||
+    /[a-z]/i.test(name.replace(/\[[^\]]*\]/g, ''))
+  )
 }
 
 const isNoVerify = (a) => {
@@ -630,7 +646,7 @@ function assignRefusal(text) {
 function namesLock(p) {
   const n = p.slice(p.lastIndexOf('/') + 1)
   if (n === LOCK_NAME) return true
-  return /[*?[]/.test(n) && globMatchesLock(n) && /[a-z]/i.test(n.replace(/\[[^\]]*\]/g, ''))
+  return /[*?[]/.test(n) && globMatches(n, LOCK_NAME) && /[a-z]/i.test(n.replace(/\[[^\]]*\]/g, ''))
 }
 
 const isClaudeDir = (p) => /(^|\/)\.claude\/?$/.test(p)
