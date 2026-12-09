@@ -144,7 +144,7 @@ describe('next.config — security headers', () => {
   })
 
   describe('CSP in production with local Supabase URL (E2E CI)', () => {
-    // When the NEXT_PUBLIC_SUPABASE_URL URL is http with hostname localhost or 127.0.0.1, production builds
+    // When NEXT_PUBLIC_SUPABASE_URL is http with hostname localhost or 127.0.0.1, production builds
     // targeting a local Supabase instance (e.g., E2E CI) must allow localhost in CSP.
     // This is controlled by the `allowLocal` flag: isDev || isLocalSupabase.
 
