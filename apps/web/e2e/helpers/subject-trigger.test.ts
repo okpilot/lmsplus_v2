@@ -35,12 +35,39 @@ function blankComments(src: string): string {
   )
 }
 
+function blankStrings(src: string): string {
+  return src.replace(STRING_OR_COMMENT, (m) =>
+    m.length > 1 && /^['"`]/.test(m) ? m[0] + m.slice(1, -1).replace(/[^\n]/g, ' ') + m.at(-1) : m,
+  )
+}
+
+const OPENERS: Record<string, string> = { '(': ')', '{': '}', '[': ']' }
+const CLOSERS: Record<string, string> = { ')': '(', '}': '{', ']': '[' }
+
+function isExemptByEnclosure(blank: string, at: number): boolean {
+  const depth: Record<string, number> = { '(': 0, '{': 0, '[': 0 }
+  for (let i = at - 1; i >= 0; i--) {
+    const ch = blank[i] ?? ''
+    const opened = CLOSERS[ch]
+    if (opened) depth[opened] = (depth[opened] ?? 0) + 1
+    else if (ch in OPENERS) {
+      if ((depth[ch] ?? 0) > 0) depth[ch] = (depth[ch] ?? 0) - 1
+      else {
+        const before = blank.slice(0, i).trimEnd()
+        if (ch === '(' && /(?<![\w$.])expect$/.test(before)) return true
+        if (ch === '{' && (before.endsWith('=>') || before.endsWith(')'))) return false
+      }
+    }
+  }
+  return false
+}
+
 function scanModeButtons(src: string): number[] {
   const clean = blankComments(src)
+  const blank = blankStrings(clean)
   return [...clean.matchAll(MODE_BUTTON)].flatMap((m) => {
     const at = m.index ?? 0
-    const stmt = clean.slice(clean.lastIndexOf(';', at - 1) + 1, at)
-    return stmt.includes('expect(') ? [] : [clean.slice(0, at).split('\n').length]
+    return isExemptByEnclosure(blank, at) ? [] : [clean.slice(0, at).split('\n').length]
   })
 }
 
