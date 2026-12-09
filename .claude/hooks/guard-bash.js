@@ -38,9 +38,9 @@
  * a shell with `dotglob` or `GLOBIGNORE` set, `function NAME { ...; }` bodies, `eval --`, a quoted or escaped
  * `NAME=value` after `env`/`sudo`, `trap` command strings, a glob naming the `.claude` directory itself
  * (`rm -rf .claude*`), a `sudo`/`xargs` short cluster ending in a value option (`sudo -iu root`),
- * `touch -d` on the lock (the clear script reads its mtime). Refused as unparseable: `$'...'` holding an
+ * `touch -d` on the lock (the clear script reads its mtime), `git diff`/`log`/`show` `--output`/`-o` onto the lock, `find -exec`, `watch`, `script -c` or `parallel` running git, `rsync --delete*`/`--remove-source-files`, `trash-put`, `gio trash`. Refused as unparseable: `$'...'` holding an
  * escaped quote (`\'`) inside `$(...)`. Refused though harmless: `git config --get-urlmatch` or
- * `--get-color` on core.hooksPath, and a `git commit --trailer` or `--pathspec-from-file` value starting `-n`.
+ * `--get-color` on core.hooksPath, a `git commit --trailer` or `--pathspec-from-file` value starting `-n`, and a path ending in a `.claude` segment outside the repo (`rm -rf ~/.claude`).
  * `--no-verify` is not refused after the read-only subcommands named in `GIT_READ_SUBS`.
  * A word is a lock target when it ends `review-gate.lock`, or is or ends in a `.claude` or `.claude/` path segment; a glob word also is
  * when its directory part is or ends in a `.claude` path segment or its last segment is a dot-led glob that can match `.claude`, or when its directory part is
