@@ -124,7 +124,7 @@ if (isRemoteTarget && !FORCE_REMOTE) {
 // rather than print `[REMOTE]` over a local write.
 if (FORCE_REMOTE && !isRemoteTarget) {
   console.error(
-    `--force-remote was passed but the resolved Supabase URL is LOCAL: ${SUPABASE_URL}\n` +
+    `--force-remote was passed but the resolved Supabase URL is LOCAL: ${urlHostForLog(SUPABASE_URL)}\n` +
       'The flag grants permission; it does not change the target. Source apps/web/.env.remote first.',
   )
   process.exit(1)
@@ -998,7 +998,7 @@ async function softDeleteForReplace(
   // Disclosure, not detection: a hostname check cannot see through an SSH tunnel, so print the
   // target and exactly what is about to be soft-deleted before mutating.
   console.log(
-    `  ${scope.rel}: --replace soft-deleting ${matched.length} row(s) on ${SUPABASE_URL} — ${matched.map((r) => r.question_number).join(', ')}`,
+    `  ${scope.rel}: --replace soft-deleting ${matched.length} row(s) on ${urlHostForLog(SUPABASE_URL)} — ${matched.map((r) => r.question_number).join(', ')}`,
   )
   // ensureBank's restore path clears deleted_at and deleted_by together, so stamp both here.
   const { data: removed, error } = await db
@@ -1512,7 +1512,9 @@ async function runSyncContent(
   let changed = 0
   for (const { entry, planned } of plans) changed += await writeSyncPlan(entry, planned)
   console.log('\nVFR RT content sync complete.')
-  console.log(`  Target:   ${SUPABASE_URL}${isRemoteTarget ? '  [REMOTE]' : '  [local]'}`)
+  console.log(
+    `  Target:   ${urlHostForLog(SUPABASE_URL)}${isRemoteTarget ? '  [REMOTE]' : '  [local]'}`,
+  )
   console.log(`  Mode:     ${SYNC_APPLY ? 'APPLIED' : 'DRY RUN (pass --apply to write)'}`)
   console.log(`  Changed:  ${changed}`)
   console.log('  No audit_events row was written — this is a service-role script write.')
@@ -1977,7 +1979,7 @@ async function main(): Promise<void> {
 
   console.log('\nVFR RT content import complete.')
   console.log(
-    `  Target:   ${SUPABASE_URL}${isRemoteTarget ? '  [REMOTE]' : '  [local]'}${REPLACE ? '  [--replace]' : ''}`,
+    `  Target:   ${urlHostForLog(SUPABASE_URL)}${isRemoteTarget ? '  [REMOTE]' : '  [local]'}${REPLACE ? '  [--replace]' : ''}`,
   )
   console.log(`  Org:      ${ORG_NAME} (${orgId})`)
   console.log(`  Bank:     ${bank.name} (${bank.id})`)

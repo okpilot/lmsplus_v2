@@ -579,7 +579,7 @@ Configure in `apps/web/next.config.ts`:
 ```ts
 const isDev = process.env.NODE_ENV !== 'production'
 
-function isLocalSupabaseUrl(raw: string | undefined): boolean {
+function isLocalHttpSupabaseUrl(raw: string | undefined): boolean {
   if (!raw) return false
   try {
     const { protocol, hostname } = new URL(raw)
@@ -590,7 +590,7 @@ function isLocalSupabaseUrl(raw: string | undefined): boolean {
 }
 
 // Allow http localhost / 127.0.0.1 in production builds that target local Supabase (E2E CI)
-const isLocalSupabase = isLocalSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL)
+const isLocalSupabase = isLocalHttpSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL)
 const allowLocal = isDev || isLocalSupabase
 
 const securityHeaders = [

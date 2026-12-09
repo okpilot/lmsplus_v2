@@ -138,4 +138,22 @@ describe('apps/web/scripts', () => {
       }
     }
   })
+
+  it('interpolates a url-named expression only as urlHostForLog(...) in every script line', () => {
+    const hits: string[] = []
+    const files = scriptFiles(DIR).filter(
+      (p) => !p.slice(DIR.length + 1).includes('/') && !p.endsWith('content-assertions.ts'),
+    )
+    for (const p of files) {
+      const code = stripComments(readFileSync(p, 'utf8'))
+      code.split('\n').forEach((line, i) => {
+        for (const m of line.matchAll(/\$\{([^}]*)\}/g)) {
+          const expr = (m[1] ?? '').trim()
+          if (/url/i.test(expr) && !expr.startsWith('urlHostForLog('))
+            hits.push(`${p.slice(DIR.length + 1)}:${i + 1}: ${m[0]}`)
+        }
+      })
+    }
+    expect(hits).toEqual([])
+  })
 })

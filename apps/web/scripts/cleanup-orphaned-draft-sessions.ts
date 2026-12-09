@@ -145,7 +145,9 @@ async function main(): Promise<void> {
   // (and abortable) before any soft-delete lands rather than after.
   const scope = FORCE_REMOTE ? '  [REMOTE]' : '  [local]'
   const cutoffNote = CUTOFF ? `  cutoff<${CUTOFF}` : ''
-  console.log(`Target: ${SUPABASE_URL}${scope}${DRY_RUN ? '  [DRY-RUN]' : ''}${cutoffNote}`)
+  console.log(
+    `Target: ${urlHostForLog(SUPABASE_URL)}${scope}${DRY_RUN ? '  [DRY-RUN]' : ''}${cutoffNote}`,
+  )
   for (let i = 0; i < ids.length; i += CHUNK) {
     count += await processChunk(ids.slice(i, i + CHUNK))
   }
