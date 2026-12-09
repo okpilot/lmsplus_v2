@@ -329,6 +329,7 @@ describe('next.config — CSP local Supabase hostname match', () => {
     const csp = await getCspForEnv('production', { NEXT_PUBLIC_SUPABASE_URL: url })
     for (const name of ['img-src', 'connect-src']) {
       const d = directive(csp, name)
+      expect(d.trim(), name).toMatch(new RegExp(`^${name} \\S`))
       expect(d, name).not.toContain('localhost')
       expect(d, name).not.toContain('127.0.0.1')
     }

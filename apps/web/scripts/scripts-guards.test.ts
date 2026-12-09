@@ -77,6 +77,60 @@ describe('scan function fixtures', () => {
   })
 })
 
+const URL_INTERPOLATION_NOT_HOST = /\$\{\s*(?!urlHostForLog\()[^}]*url[^}]*\}/i
+
+function refusalLogViolations(code: string, file: string): string[] {
+  const refusals = code.split('\n').filter((l) => /Refusing/.test(l))
+  if (refusals.length === 0) return [`${file}: no Refusing line`]
+  return refusals
+    .filter((l) => URL_INTERPOLATION_NOT_HOST.test(l))
+    .map((l) => `${file}: ${l.trim()}`)
+}
+
+function urlInterpolationViolations(code: string, file: string): string[] {
+  const hits: string[] = []
+  code.split('\n').forEach((line, i) => {
+    for (const m of line.matchAll(/\$\{([^}]*)\}/g)) {
+      const expr = (m[1] ?? '').trim()
+      if (/url/i.test(expr) && !expr.startsWith('urlHostForLog('))
+        hits.push(`${file}:${i + 1}: ${m[0]}`)
+    }
+  })
+  return hits
+}
+
+describe('log-check fixtures', () => {
+  it('flags a raw SUPABASE_URL interpolation in a Refusing line', () => {
+    const src = `console.error(\`Refusing to seed: \${SUPABASE_URL}\`)`
+    expect(refusalLogViolations(src, 'a.ts')).toHaveLength(1)
+  })
+  it('flags a raw url interpolation in a Refusing line', () => {
+    const src = `console.error(\`Refusing to seed: \${url}\`)`
+    expect(refusalLogViolations(src, 'a.ts')).toHaveLength(1)
+  })
+  it('passes a urlHostForLog-wrapped Refusing line', () => {
+    const src = `console.error(\`Refusing to seed: \${urlHostForLog(SUPABASE_URL)}\`)`
+    expect(refusalLogViolations(src, 'a.ts')).toEqual([])
+  })
+  it('flags a file with no Refusing line', () => {
+    expect(refusalLogViolations('const a = 1', 'a.ts')).toHaveLength(1)
+  })
+  it('flags raw url and SUPABASE_URL interpolations in a non-refusal log', () => {
+    expect(urlInterpolationViolations(`console.log(\`at \${url}\`)`, 'a.ts')).toHaveLength(1)
+    expect(urlInterpolationViolations(`console.log(\`at \${SUPABASE_URL}\`)`, 'a.ts')).toHaveLength(
+      1,
+    )
+  })
+  it('passes a urlHostForLog-wrapped interpolation', () => {
+    expect(
+      urlInterpolationViolations(`console.log(\`at \${urlHostForLog(url)}\`)`, 'a.ts'),
+    ).toEqual([])
+  })
+  it('ignores an interpolation that is not url-named', () => {
+    expect(urlInterpolationViolations(`console.log(\`n=\${count}\`)`, 'a.ts')).toEqual([])
+  })
+})
+
 describe('apps/web/scripts', () => {
   it('defines isLocalSupabaseUrl only in content-assertions.ts', () => {
     const definers = scriptFiles(DIR)
@@ -131,29 +185,17 @@ describe('apps/web/scripts', () => {
       const code = stripComments(readFileSync(join(DIR, f), 'utf8'))
       expect(code, `${f}: imports urlHostForLog`).toMatch(/\burlHostForLog\b[^(]/)
       expect(code, `${f}: calls urlHostForLog(`).toContain('urlHostForLog(')
-      const refusals = code.split('\n').filter((l) => /Refusing/.test(l))
-      expect(refusals.length, `${f}: has a Refusing line`).toBeGreaterThan(0)
-      for (const l of refusals) {
-        expect(l, `${f}: ${l.trim()}`).not.toMatch(/\$\{\s*(?!urlHostForLog\()[^}]*[Uu]rl[^}]*\}/)
-      }
+      expect(refusalLogViolations(code, f)).toEqual([])
     }
   })
 
   it('interpolates a url-named expression only as urlHostForLog(...) in every script line', () => {
-    const hits: string[] = []
     const files = scriptFiles(DIR).filter(
       (p) => !p.slice(DIR.length + 1).includes('/') && !p.endsWith('content-assertions.ts'),
     )
-    for (const p of files) {
-      const code = stripComments(readFileSync(p, 'utf8'))
-      code.split('\n').forEach((line, i) => {
-        for (const m of line.matchAll(/\$\{([^}]*)\}/g)) {
-          const expr = (m[1] ?? '').trim()
-          if (/url/i.test(expr) && !expr.startsWith('urlHostForLog('))
-            hits.push(`${p.slice(DIR.length + 1)}:${i + 1}: ${m[0]}`)
-        }
-      })
-    }
+    const hits = files.flatMap((p) =>
+      urlInterpolationViolations(stripComments(readFileSync(p, 'utf8')), p.slice(DIR.length + 1)),
+    )
     expect(hits).toEqual([])
   })
 })
