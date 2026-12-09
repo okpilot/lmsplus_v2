@@ -24,14 +24,24 @@ function flags(line: string): boolean {
   return !isCommentOnly(line) && TEST_ID_TOKEN.test(line)
 }
 
-const MODE_BUTTON = /getByRole\('button'[^\n]*name:\s*'(Discovery|Study|Practice Exam)'/
+const MODE_BUTTON =
+  /getByRole\(\s*(['"])button\1\s*,\s*\{[^}]*?name:\s*(['"])(Discovery|Study|Practice Exam)\2/g
 
-function flagsModeButton(line: string): boolean {
-  return !isCommentOnly(line) && MODE_BUTTON.test(line) && !line.includes('expect(')
+const STRING_OR_COMMENT = /(['"`])(?:\\.|(?!\1)[^\\\n])*\1|\/\/[^\n]*|\/\*[\s\S]*?\*\//g
+
+function blankComments(src: string): string {
+  return src.replace(STRING_OR_COMMENT, (m) =>
+    m.startsWith('//') || m.startsWith('/*') ? m.replace(/[^\n]/g, ' ') : m,
+  )
 }
 
 function scanModeButtons(src: string): number[] {
-  return src.split('\n').flatMap((line, i) => (flagsModeButton(line) ? [i + 1] : []))
+  const clean = blankComments(src)
+  return [...clean.matchAll(MODE_BUTTON)].flatMap((m) => {
+    const at = m.index ?? 0
+    const stmt = clean.slice(clean.lastIndexOf(';', at - 1) + 1, at)
+    return stmt.includes('expect(') ? [] : [clean.slice(0, at).split('\n').length]
+  })
 }
 
 describe('subject-trigger e2e locator', () => {
@@ -65,27 +75,25 @@ describe('subject-trigger e2e locator', () => {
     const offenders = walk(E2E_DIR)
       .filter((f) => f !== HELPER && f !== SELF)
       .flatMap((f) =>
-        readFileSync(f, 'utf8')
-          .split('\n')
-          .flatMap((line, i) =>
-            flagsModeButton(line) ? [`${path.relative(E2E_DIR, f)}:${i + 1}`] : [],
-          ),
+        scanModeButtons(readFileSync(f, 'utf8')).map((n) => `${path.relative(E2E_DIR, f)}:${n}`),
       )
     expect(offenders).toEqual([])
   })
 
   it('mode-button guard flags clicks and allows expect lines and comments', () => {
-    expect(flagsModeButton(`await page.getByRole('button', { name: 'Study' }).click()`)).toBe(true)
+    expect(scanModeButtons(`await page.getByRole('button', { name: 'Study' }).click()`)).toEqual([
+      1,
+    ])
     expect(
-      flagsModeButton(`const b = page.getByRole('button', { name: 'Practice Exam', exact: true })`),
-    ).toBe(true)
+      scanModeButtons(`const b = page.getByRole('button', { name: 'Practice Exam', exact: true })`),
+    ).toEqual([1])
     expect(
-      flagsModeButton(
+      scanModeButtons(
         `await expect(page.getByRole('button', { name: 'Discovery' })).toBeVisible()`,
       ),
-    ).toBe(false)
-    expect(flagsModeButton(`// page.getByRole('button', { name: 'Study' })`)).toBe(false)
-    expect(flagsModeButton(`page.getByRole('button', { name: 'Start' })`)).toBe(false)
+    ).toEqual([])
+    expect(scanModeButtons(`// page.getByRole('button', { name: 'Study' })`)).toEqual([])
+    expect(scanModeButtons(`page.getByRole('button', { name: 'Start' })`)).toEqual([])
   })
 
   it('guard ignores import paths and flags each test-id spelling', () => {

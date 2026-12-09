@@ -15,6 +15,8 @@ export async function selectMode(page: Page, mode: QuizModeLabel): Promise<void>
   const button = page
     .getByRole('group', { name: 'Mode' })
     .getByRole('button', { name: mode, exact: true })
-  await button.click()
-  await expect(button).toHaveAttribute('aria-pressed', 'true')
+  await expect(async () => {
+    await button.click({ timeout: 5_000 })
+    await expect(button).toHaveAttribute('aria-pressed', 'true', { timeout: 2_000 })
+  }).toPass({ timeout: 15_000 })
 }

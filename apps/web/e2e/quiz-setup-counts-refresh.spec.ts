@@ -156,11 +156,12 @@ test.describe('Quiz setup counts refresh', () => {
     await expect(page).toHaveURL(/\/app\/quiz$/)
     await selectMode(page, 'Discovery')
 
-    // The restored page remounts and a late router.refresh() can re-render it: retry the whole sequence.
     await expect(async () => {
       await pickFirstSubject(page, 'Discovery')
-      await page.getByRole('switch', { name: 'Flagged questions' }).click()
+      const flagged = page.getByRole('switch', { name: 'Flagged questions' })
+      await flagged.setChecked(true)
+      await expect(flagged).toBeChecked()
       await expect.poll(() => selectedCount(page), { timeout: 15_000 }).toBe(before + 1)
-    }).toPass()
+    }).toPass({ timeout: 60_000 })
   })
 })
