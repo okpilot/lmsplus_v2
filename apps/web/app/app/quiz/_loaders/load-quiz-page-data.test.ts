@@ -163,6 +163,18 @@ describe('loadQuizPageData', () => {
     expect(unhandled).not.toHaveBeenCalled()
   })
 
+  it('raises no unhandled rejection when the setup preload rejects', async () => {
+    const unhandled = vi.fn()
+    process.on('unhandledRejection', unhandled)
+    mockLoadQuizSetupPreload.mockRejectedValue(new Error('NEXT_REDIRECT'))
+
+    await expect(loadQuizPageData('user-1')).resolves.toBeDefined()
+    await new Promise((r) => setTimeout(r, 10))
+    process.off('unhandledRejection', unhandled)
+
+    expect(unhandled).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['redirect', () => redirect('/auth/login')],
     ['notFound', () => notFound()],

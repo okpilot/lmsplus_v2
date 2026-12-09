@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockSubjects, mockTrees, mockCounts } = vi.hoisted(() => ({
+const { mockSubjects, mockTrees, mockCounts, mockCapture, mockRethrow } = vi.hoisted(() => ({
+  mockCapture: vi.fn(),
+  mockRethrow: vi.fn(),
   mockSubjects: vi.fn(),
   mockTrees: vi.fn(),
   mockCounts: vi.fn(),
 }))
 
+vi.mock('@sentry/nextjs', () => ({ captureException: mockCapture }))
+vi.mock('next/navigation', () => ({ unstable_rethrow: mockRethrow }))
 vi.mock('./quiz-subject-queries', () => ({ getSubjectsWithCounts: () => mockSubjects() }))
 vi.mock('./quiz-topic-trees', () => ({ getAllTopicTrees: () => mockTrees() }))
 vi.mock('./discovery-counts', () => ({ getDiscoveryCounts: () => mockCounts() }))
@@ -73,5 +77,53 @@ describe('loadQuizSetupPreload', () => {
       discoveryCounts: {},
     })
     expect(errorSpy).toHaveBeenCalledWith('[quizSetupPreload] subjects failed:', expect.any(Error))
+  })
+
+  it('reports a topic trees failure to Sentry with the original error', async () => {
+    const err = new Error('trees down')
+    mockTrees.mockRejectedValue(err)
+
+    const preload = await loadQuizSetupPreload()
+
+    expect(preload.topicsBySubject).toEqual({})
+    expect(mockCapture).toHaveBeenCalledTimes(1)
+    expect(mockCapture).toHaveBeenCalledWith(err)
+  })
+
+  it('reports a counts failure to Sentry with the original error', async () => {
+    const err = new Error('counts down')
+    mockCounts.mockRejectedValue(err)
+
+    await loadQuizSetupPreload()
+
+    expect(mockCapture).toHaveBeenCalledTimes(1)
+    expect(mockCapture).toHaveBeenCalledWith(err)
+  })
+
+  it('logs but does not report a subjects failure to Sentry', async () => {
+    mockSubjects.mockRejectedValue(new Error('subjects down'))
+
+    await loadQuizSetupPreload()
+
+    expect(errorSpy).toHaveBeenCalledWith('[quizSetupPreload] subjects failed:', expect.any(Error))
+    expect(mockCapture).not.toHaveBeenCalled()
+  })
+
+  it('rejects with a Next control-flow error without logging or reporting it', async () => {
+    const flow = new Error('NEXT_REDIRECT')
+    mockRethrow.mockImplementation(() => {
+      throw flow
+    })
+    mockTrees.mockRejectedValue(flow)
+
+    await expect(loadQuizSetupPreload()).rejects.toBe(flow)
+    expect(mockCapture).not.toHaveBeenCalled()
+    expect(errorSpy).not.toHaveBeenCalled()
+  })
+
+  it('reports nothing to Sentry when every read succeeds', async () => {
+    await loadQuizSetupPreload()
+
+    expect(mockCapture).not.toHaveBeenCalled()
   })
 })
