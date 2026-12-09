@@ -90,8 +90,19 @@ describe('loadQuizSetupPreload', () => {
     expect(mockCapture).toHaveBeenCalledWith(err)
   })
 
-  it('reports a counts failure to Sentry with the original error', async () => {
-    const err = new Error('counts down')
+  it('logs a counts failure without reporting it to Sentry and falls back to empty counts', async () => {
+    mockCounts.mockRejectedValue(new Error('counts down'))
+
+    const preload = await loadQuizSetupPreload()
+
+    expect(preload.discoveryCounts).toEqual({})
+    expect(errorSpy).toHaveBeenCalledWith('[quizSetupPreload] counts failed:', expect.any(Error))
+    expect(mockCapture).not.toHaveBeenCalled()
+  })
+
+  it('reports once when the topic trees and the counts reject with the same error', async () => {
+    const err = new Error('shared down')
+    mockTrees.mockRejectedValue(err)
     mockCounts.mockRejectedValue(err)
 
     await loadQuizSetupPreload()
