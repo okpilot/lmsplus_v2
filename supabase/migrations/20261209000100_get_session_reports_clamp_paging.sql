@@ -1,5 +1,4 @@
 -- get_session_reports clamps p_limit (1..1000, default 10) and p_offset (>= 0) (#1974).
--- Body copied from 20261017000500 plus the clamp block; SET search_path restates 20261026000100's public, pg_temp.
 -- CREATE OR REPLACE keeps grants.
 
 CREATE OR REPLACE FUNCTION public.get_session_reports(
