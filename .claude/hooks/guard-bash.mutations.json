@@ -98,8 +98,8 @@
     },
     {
       "id": "guard-bash-no-verify-allowed",
-      "find": "if (args.some(isNoVerify)) return 'Refusing --no-verify (skips the commit gate)'",
-      "replace": "if (false) return 'Refusing --no-verify (skips the commit gate)'",
+      "find": "if (args.some(isNoVerify)) {",
+      "replace": "if (false) {",
       "expectRed": [
         "blocks git commit --no-verify",
         "blocks git push --no-verify",
@@ -120,9 +120,17 @@
         "blocks git commit --no-verify behind chronic",
         "blocks --no-verify after a line continuation behind &&",
         "refuses git commit --no-verify after 40 nested arithmetic expansions within the timeout",
-        "blocks git commit --no-verify inside eval"
+        "blocks git commit --no-verify inside eval",
+        "names the pre-push gate when git push --no-verify is refused"
       ],
-      "note": "git --no-verify is no longer refused. Includes the eval-wrapped form."
+      "note": "git --no-verify is no longer refused. Includes the eval-wrapped form and the push reason."
+    },
+    {
+      "id": "guard-bash-push-no-verify-reason",
+      "find": "return sub === 'push'",
+      "replace": "return false",
+      "expectRed": ["names the pre-push gate when git push --no-verify is refused"],
+      "note": "A refused git push --no-verify always carries the commit-gate reason."
     },
     {
       "id": "guard-bash-no-verify-prefix-allowed",
@@ -575,12 +583,13 @@
     },
     {
       "id": "guard-bash-arith-rescan",
-      "find": "} else if (close >= 0) {\n      i = close",
-      "replace": "} else if (close >= 0) {\n      i = arithClose(s, i)",
+      "find": "const hit = arithCache.map.get(i)\n  if (hit !== undefined) return hit\n",
+      "replace": "",
       "expectRed": [
-        "refuses git commit --no-verify after 40 nested arithmetic expansions within the timeout"
+        "refuses git commit --no-verify after 40 nested arithmetic expansions within the timeout",
+        "refuses 40 nested non-adjacent $(( openers within the timeout"
       ],
-      "note": "The arithmetic close is scanned a second time at the reuse site; nested expansions exceed the test timeout (NO VERDICT)."
+      "note": "The arithmetic close is not memoised per (source, index); nested expansions rescan exponentially and exceed the test timeout (NO VERDICT)."
     },
     {
       "id": "guard-bash-eval-unscanned",

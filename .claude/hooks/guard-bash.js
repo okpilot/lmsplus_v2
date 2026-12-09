@@ -33,7 +33,8 @@
  * `-c --`, stdin or a pipe, brace expansion, long wrapper options and `exec -a`, `git` behind
  * package runners (lefthook behind them is covered, except after a runner option value such as `--filter web` or as a version spec such as `lefthook@1`), `cp -a bak/. .claude/` (directory copy over the lock),
  * attached `env -S'...'`/`--split-string=`, `time` options (`-o`, `-f`), git global options outside `GIT_GLOBAL_WITH_ARG` (e.g. `--attr-source`),
- * a glob directory reaching `.claude` through `..` segments, a lock reached only through `find -iname`/`-regex` with no `.claude` or lock-name word,
+ * a glob directory reaching `.claude` through `.` or `..` segments, `NAME+=` assignments (`LEFTHOOK+=0`), `printf -v` or bare `export` of a name starting LEFTHOOK or GIT_CONFIG,
+ * `sed -i` or `install` on the lock, a lock reached only through `find -iname`/`-regex` with no `.claude` or lock-name word,
  * a shell with `dotglob` or `GLOBIGNORE` set.
  * A word is a lock target when it ends `review-gate.lock`, or is or ends in a `.claude` or `.claude/` path segment; a glob word also is
  * when its directory part is or ends in a `.claude` path segment or its last segment is a dot-led glob that can match `.claude`, or when its directory part is
@@ -134,10 +135,16 @@ function skipHeredocBody(src, i, h) {
 }
 
 /** Index of the `)` closing `$((` at `i` when it is arithmetic (both `)` adjacent), else -1. */
+let arithCache = { src: null, map: new Map() }
 function arithClose(s, i) {
   if (s[i] !== '$' || s[i + 1] !== '(' || s[i + 2] !== '(') return -1
+  if (arithCache.src !== s) arithCache = { src: s, map: new Map() }
+  const hit = arithCache.map.get(i)
+  if (hit !== undefined) return hit
   const j = matchParen(s, i + 2, true)
-  return s[j + 1] === ')' ? j + 1 : -1
+  const r = s[j + 1] === ')' ? j + 1 : -1
+  arithCache.map.set(i, r)
+  return r
 }
 
 /** Index of the `)` matching the `(` at `open`; quotes and heredoc bodies are skipped. `arith`: `<<` is a shift. */
@@ -620,7 +627,11 @@ function gitRefusal(args) {
   }
   const sub = args[i]
   const rest = args.slice(i + 1)
-  if (args.some(isNoVerify)) return 'Refusing --no-verify (skips the commit gate)'
+  if (args.some(isNoVerify)) {
+    return sub === 'push'
+      ? 'Refusing --no-verify (skips the pre-push gate)'
+      : 'Refusing --no-verify (skips the commit gate)'
+  }
   if (sub === 'config' && configWritesHooksPath(rest)) return HOOKSPATH_REASON
   if (sub === 'commit' && commitSkipsHooks(rest)) {
     return 'Refusing git commit -n (skips the commit gate)'
