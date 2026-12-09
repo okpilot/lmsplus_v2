@@ -83,7 +83,11 @@
         "allows ln -s into .claude",
         "allows ln of the lock to a temp file",
         "allows the argument count inside $()",
-        "allows bash -E with a script"
+        "allows bash -E with a script",
+        "allows an n inside the attached value of -m",
+        "allows -n as the value of -m",
+        "allows an n inside the attached value of -S",
+        "allows an n inside the attached value of -u"
       ],
       "note": "Forces the allow path to exit 2 instead of 0 — a benign command is blocked too."
     },
@@ -109,7 +113,8 @@
         "blocks git commit --no-verify behind ionice",
         "blocks git commit --no-verify behind setsid",
         "blocks git commit --no-verify behind chronic",
-        "blocks --no-verify after a line continuation behind &&"
+        "blocks --no-verify after a line continuation behind &&",
+        "refuses git commit --no-verify after 40 nested arithmetic expansions within the timeout"
       ],
       "note": "git --no-verify is no longer refused."
     },
