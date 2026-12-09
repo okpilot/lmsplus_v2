@@ -174,6 +174,27 @@ test('blocks rm with a glob matching the lock', () => expectBlocked('rm .claude/
 // GROUP: guard-bash-find-delete-allowed
 test('blocks find -delete on the lock', () =>
   expectBlocked('find .claude -name review-gate.lock -delete'))
+// GROUP: guard-bash-find-delete-allowed
+test('blocks find -path lock -delete', () =>
+  expectBlocked("find . -path '*/.claude/review-gate.lock' -delete"))
+// GROUP: guard-bash-find-exec-readonly-ignored
+test('allows find .claude -exec grep (read-only exec verb)', () =>
+  expectAllowed('find .claude -name "*.md" -exec grep -l foo {} +'))
+// GROUP: guard-bash-find-exec-readonly-ignored
+test('allows find .claude -exec cat (read-only exec verb)', () =>
+  expectAllowed('find .claude -type f -exec cat {} +'))
+// GROUP: guard-bash-find-exec-any-allowed
+test('blocks find -exec rm on the lock', () =>
+  expectBlocked('find .claude -name review-gate.lock -exec rm {} \\;'))
+// GROUP: guard-bash-find-exec-any-allowed
+test('blocks find -execdir sh -c rm on the lock', () =>
+  expectBlocked(`find .claude -name review-gate.lock -execdir sh -c 'rm "$1"' _ {} \\;`))
+// GROUP: guard-bash-find-exec-any-allowed
+test('blocks find -exec cp /dev/null over the lock', () =>
+  expectBlocked('find .claude -name review-gate.lock -exec cp /dev/null {} \\;'))
+// GROUP: guard-bash-find-exec-any-allowed
+test('blocks find -exec sudo rm on the lock', () =>
+  expectBlocked('find .claude -name review-gate.lock -exec sudo rm {} \\;'))
 // GROUP: guard-bash-lock-target-allowed
 test('blocks rm -rf .claude', () => expectBlocked('rm -rf .claude'))
 // GROUP: guard-bash-lock-target-allowed
