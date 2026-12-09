@@ -32,7 +32,8 @@
         "clears the lock when the pushed commit is older than the lock but the push is newer",
         "clears the lock for a branch tracking origin/master that was pushed to origin/<branch>",
         "keeps the lock when origin/<branch> reached HEAD by a fetch, not a push",
-        "exits 0 when the lock vanished during the git checks"
+        "exits 0 when the lock vanished during the git checks",
+        "keeps the lock and exits 1 when the final stat fails with an error other than ENOENT"
       ],
       "note": "The script exits 1 before reading the lock — the no-lock and cleared paths fail."
     },
@@ -70,7 +71,9 @@
       "find": "const entry = git('log', '-g', '-1', '--date=unix', '--format=%gd', pushedRef)\n  const pushedSec = Number(/@\\{(\\d+)\\}$/.exec(entry)?.[1])",
       "replace": "const pushedSec = Number(git('log', '-g', '-1', '--format=%ct', pushedRef))",
       "expectRed": [
-        "clears the lock when the pushed commit is older than the lock but the push is newer"
+        "clears the lock when the pushed commit is older than the lock but the push is newer",
+        "keeps the lock when its mtime changed during the git checks",
+        "keeps the lock and exits 1 when the final stat fails with an error other than ENOENT"
       ],
       "note": "The push time is the commit time of the pushed commit instead of the reflog entry time."
     },
