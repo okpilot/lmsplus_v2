@@ -132,4 +132,56 @@ describe('subject-trigger e2e locator', () => {
       scanModeButtons(`const u = 'http://x'\npage.getByRole('button', { name: 'Study' })`),
     ).toEqual([2])
   })
+
+  it('mode-button guard flags a raw click after an earlier expect in a semicolon-free file', () => {
+    expect(
+      scanModeButtons(
+        `await expect(page.getByRole('heading', { name: 'Quiz' })).toBeVisible()\nawait page.getByRole('button', { name: 'Study', exact: true }).click()`,
+      ),
+    ).toEqual([2])
+  })
+
+  it('mode-button guard flags a raw click inside an expect(...).toPass callback body', () => {
+    expect(
+      scanModeButtons(
+        `await expect(async () => {\n  await page.getByRole('button', { name: 'Study' }).click()\n}).toPass()`,
+      ),
+    ).toEqual([2])
+  })
+
+  it('mode-button guard keeps a locator inside an expect filter argument allowed', () => {
+    expect(
+      scanModeButtons(
+        `expect(x.filter({ has: page.getByRole('button', { name: 'Study' }) })).toBeVisible()`,
+      ),
+    ).toEqual([])
+  })
+
+  it('mode-button guard ignores expect( spelled inside a string before a raw click', () => {
+    expect(
+      scanModeButtons(
+        `const s = 'expect('\nawait page.getByRole('button', { name: 'Study' }).click()`,
+      ),
+    ).toEqual([2])
+  })
+
+  it('mode-button guard flags a locator inside expect.poll', () => {
+    expect(
+      scanModeButtons(
+        `await expect.poll(() => page.getByRole('button', { name: 'Study' }).isVisible()).toBe(true)`,
+      ),
+    ).toEqual([1])
+  })
+
+  it('selectMode source asserts the button reaches aria-pressed true', () => {
+    const src = readFileSync(HELPER, 'utf8')
+    expect(src).toMatch(/toHaveAttribute\(\s*'aria-pressed',\s*'true'/)
+  })
+
+  it('selectMode source waits for the button to be enabled before the retry loop', () => {
+    const src = readFileSync(HELPER, 'utf8')
+    const enabled = src.search(/toBeEnabled\(\{\s*timeout:\s*10_000\s*\}\)/)
+    expect(enabled).toBeGreaterThan(-1)
+    expect(enabled).toBeLessThan(src.indexOf('toPass'))
+  })
 })
