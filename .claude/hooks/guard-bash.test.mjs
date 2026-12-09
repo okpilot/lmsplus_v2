@@ -119,6 +119,18 @@ test('blocks an abbreviated --no-ver flag', () => expectBlocked('git commit --no
 test('blocks git commit -n -m', () => expectBlocked('git commit -n -m x'))
 // GROUP: guard-bash-short-n-allowed
 test('blocks clustered git commit -nm', () => expectBlocked('git commit -nm x'))
+// GROUP: guard-bash-short-n-allowed
+test('blocks a short cluster with an attached message value', () =>
+  expectBlocked('git commit -nmfirst123'))
+// GROUP: guard-bash-short-n-allowed
+test('blocks a short cluster with a quoted attached message value', () =>
+  expectBlocked("git commit -nm'fix: thing 2'"))
+// GROUP: guard-bash-short-value-stops-scan
+test('allows an n inside the attached value of -m', () => expectAllowed('git commit -mn1'))
+test('allows -n as the value of -m', () => expectAllowed('git commit -m -n'))
+// GROUP: guard-bash-short-value-stops-scan
+test('allows an n inside the attached value of -S', () => expectAllowed('git commit -Sn1 -m x'))
+test('allows an n inside the attached value of -u', () => expectAllowed('git commit -un -m x'))
 
 // GROUP: guard-bash-lefthook-env-allowed
 test('blocks LEFTHOOK=0 env prefix', () => expectBlocked('LEFTHOOK=0 git commit -m x'))
@@ -234,7 +246,6 @@ test('allows a here-string inside a substitution', () => expectAllowed('echo $(c
 test('allows arithmetic with a left shift', () => expectAllowed('echo $((1<<2))'))
 test('blocks git commit --no-verify inside a substitution', () =>
   expectBlocked('echo $(git commit --no-verify -m x)'))
-// GROUP: guard-bash-heredoc-subst-scanned
 test('blocks git commit --no-verify after a heredoc inside a substitution', () =>
   expectBlocked("echo $(cat <<'EOF'\nbody\nEOF\ngit commit --no-verify -m x\n)"))
 test('fails closed on a heredoc without a terminator inside a substitution', () => {
@@ -439,6 +450,9 @@ test('blocks cp -t with an attached directory', () =>
   expectBlocked('cp -t.claude /tmp/review-gate.lock'))
 test('blocks cp --target-directory .claude of a lock-named file', () =>
   expectBlocked('cp --target-directory .claude /tmp/review-gate.lock'))
+// GROUP: guard-bash-cp-attached-target-directory
+test('blocks cp --target-directory=.claude of a lock-named source', () =>
+  expectBlocked('cp review-gate.lock --target-directory=.claude'))
 test('blocks cp after -- over the lock', () =>
   expectBlocked('cp -- /dev/null .claude/review-gate.lock'))
 test('blocks cp -S X over the lock', () =>
@@ -462,3 +476,10 @@ test('allows a heredoc opened before a comment inside $()', () =>
 // GROUP: guard-bash-shell-c-uppercase
 test('blocks git commit -n inside bash -Ec', () => expectBlocked("bash -Ec 'git commit -n -m x'"))
 test('allows bash -E with a script', () => expectAllowed('bash -E script.sh'))
+
+test('refuses git commit --no-verify after 40 nested arithmetic expansions within the timeout', () => {
+  const nested = `${'$(('.repeat(40)}1${'))'.repeat(40)}`
+  const r = runHook(payload(`echo ${nested}; git commit --no-verify`))
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /no-verify/)
+})
