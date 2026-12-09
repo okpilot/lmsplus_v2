@@ -578,8 +578,18 @@ Configure in `apps/web/next.config.ts`:
 
 ```ts
 const isDev = process.env.NODE_ENV !== 'production'
-// Allow localhost connections in production builds that target local Supabase (E2E CI)
-const isLocalSupabase = process.env.NEXT_PUBLIC_SUPABASE_URL?.startsWith('http://localhost')
+function isLocalHttpSupabaseUrl(raw: string | undefined): boolean {
+  if (!raw) return false
+  try {
+    const { protocol, hostname } = new URL(raw)
+    return protocol === 'http:' && (hostname === 'localhost' || hostname === '127.0.0.1')
+  } catch {
+    return false
+  }
+}
+
+// Allow http localhost / 127.0.0.1 in production builds that target local Supabase (E2E CI)
+const isLocalSupabase = isLocalHttpSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL)
 const allowLocal = isDev || isLocalSupabase
 
 const securityHeaders = [
@@ -603,7 +613,8 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline'",
       `img-src 'self' data: blob: https://*.supabase.co${allowLocal ? ' http://localhost:* http://127.0.0.1:*' : ''}`,
       "font-src 'self'",
-      `connect-src 'self' https://*.supabase.co wss://*.supabase.co${allowLocal ? ' http://localhost:* http://127.0.0.1:* ws://localhost:*' : ''}`,
+      `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.ingest.sentry.io https://*.ingest.de.sentry.io${allowLocal ? ' http://localhost:* http://127.0.0.1:* ws://localhost:*' : ''}`,
+      "worker-src 'self' blob:",
       "frame-ancestors 'none'",
     ].join('; '),
   },
