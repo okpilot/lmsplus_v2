@@ -343,6 +343,9 @@ describe('getDiscoveryCounts', () => {
 
       expect(await getDiscoveryCounts()).toEqual({})
       expect(mockCapture).toHaveBeenCalledTimes(1)
+      const captured = mockCapture.mock.calls[0]?.[0]
+      expect(captured).toBeInstanceOf(Error)
+      expect((captured as Error).message).toContain('boom')
     })
 
     it('reports a malformed row once with an Error and returns no counts', async () => {
