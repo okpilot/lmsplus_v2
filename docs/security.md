@@ -578,7 +578,6 @@ Configure in `apps/web/next.config.ts`:
 
 ```ts
 const isDev = process.env.NODE_ENV !== 'production'
-
 function isLocalHttpSupabaseUrl(raw: string | undefined): boolean {
   if (!raw) return false
   try {
@@ -614,7 +613,8 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline'",
       `img-src 'self' data: blob: https://*.supabase.co${allowLocal ? ' http://localhost:* http://127.0.0.1:*' : ''}`,
       "font-src 'self'",
-      `connect-src 'self' https://*.supabase.co wss://*.supabase.co${allowLocal ? ' http://localhost:* http://127.0.0.1:* ws://localhost:*' : ''}`,
+      `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.ingest.sentry.io https://*.ingest.de.sentry.io${allowLocal ? ' http://localhost:* http://127.0.0.1:* ws://localhost:*' : ''}`,
+      "worker-src 'self' blob:",
       "frame-ancestors 'none'",
     ].join('; '),
   },
