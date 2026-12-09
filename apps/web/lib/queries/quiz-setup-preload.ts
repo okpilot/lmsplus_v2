@@ -31,16 +31,18 @@ function pick<T>(source: Record<string, T>, ids: ReadonlySet<string>): Record<st
 
 /**
  * Everything the setup form can show without a request: topic trees and Discovery counts
- * of the subjects the picker lists. A failed read is logged, reported to Sentry (the subjects
- * read is reported by `SubjectsSection`) and left empty, so the form falls back to the per-subject
- * actions. Argument-free and `cache()`d so the page's warm-up and `SubjectsSection` share one
- * invocation. Rejects only with a Next control-flow error.
+ * of the subjects the picker lists. A failed read is logged and left empty, so the form falls
+ * back to the per-subject actions. The topic-tree read is reported here; the subjects read by
+ * `SubjectsSection`; the counts read reports nothing here (it rejects only with the subjects or
+ * topic-tree error; a failed `get_discovery_counts` read is reported in `fetchDiscoveryRows`).
+ * Argument-free and `cache()`d so the page's warm-up and `SubjectsSection` share one invocation.
+ * Rejects only with a Next control-flow error.
  */
 export const loadQuizSetupPreload = cache(async (): Promise<QuizSetupPreload> => {
   const [subjects, trees, counts] = await Promise.all([
     settle('subjects', getSubjectsWithCounts, { fallback: [], report: false }),
     settle('topic trees', getAllTopicTrees, { fallback: {} }),
-    settle('counts', getDiscoveryCounts, { fallback: {} }),
+    settle('counts', getDiscoveryCounts, { fallback: {}, report: false }),
   ])
   const ids = new Set(subjects.map((s) => s.id))
   return { topicsBySubject: pick(trees, ids), discoveryCounts: counts }
