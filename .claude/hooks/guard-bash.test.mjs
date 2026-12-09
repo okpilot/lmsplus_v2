@@ -583,3 +583,42 @@ test('blocks dd of= a glob onto the lock', () =>
 test('blocks &> onto the lock', () => expectBlocked(': &> .claude/review-gate.lock'))
 // GROUP: guard-bash-amp-redirect-unread
 test('blocks &>> onto the lock', () => expectBlocked(': &>> .claude/review-gate.lock'))
+
+// ---- #1901 round 14: read-only git subcommands, mv into .claude ----
+// GROUP: guard-bash-read-subs-ignored, guard-bash-no-verify-allowed
+test('allows --no-verify as a git grep pattern after --', () =>
+  expectAllowed('git grep -n -- --no-verify'))
+// GROUP: guard-bash-read-subs-ignored, guard-bash-no-verify-allowed
+test('allows --no-verify as a git grep -e pattern', () =>
+  expectAllowed('git grep -n -e --no-verify'))
+// GROUP: guard-bash-read-subs-ignored, guard-bash-no-verify-allowed
+test('allows git log --grep --no-verify', () =>
+  expectAllowed('git log --oneline --grep --no-verify'))
+// GROUP: guard-bash-no-verify-allowed
+test('blocks git merge --no-verify', () => expectBlocked('git merge --no-verify x'))
+// GROUP: guard-bash-no-verify-allowed
+test('blocks git ci --no-verify (unknown sub)', () => expectBlocked('git ci --no-verify'))
+// GROUP: guard-bash-no-verify-allowed
+test('blocks git -C x commit --no-verify', () => expectBlocked('git -C x commit --no-verify'))
+// GROUP: guard-bash-read-subs-ignored, guard-bash-no-verify-allowed
+test('blocks git commit --no-verify chained after a git grep', () =>
+  expectBlocked('git grep -n --no-verify; git commit --no-verify -m x'))
+
+// GROUP: guard-bash-mv-any-target
+test('allows mv of a file into .claude/', () => expectAllowed('mv /tmp/settings.json .claude/'))
+// GROUP: guard-bash-mv-any-target
+test('allows mv of a file into .claude/agents/', () =>
+  expectAllowed('mv /tmp/a.md .claude/agents/'))
+// GROUP: guard-bash-lock-target-allowed
+test('blocks mv of the .claude dir away', () => expectBlocked('mv .claude /tmp/x'))
+// GROUP: guard-bash-lock-target-allowed
+test('blocks mv of the .claude/ dir away', () => expectBlocked('mv .claude/ /tmp/x'))
+// GROUP: guard-bash-lock-target-allowed
+test('blocks mv onto the lock', () => expectBlocked('mv /tmp/x .claude/review-gate.lock'))
+// GROUP: guard-bash-lock-target-allowed
+test('blocks mv of a file named review-gate.lock into .claude/', () =>
+  expectBlocked('mv /tmp/review-gate.lock .claude/'))
+// GROUP: guard-bash-lock-target-allowed
+test('blocks mv -t /tmp of the lock', () => expectBlocked('mv -t /tmp .claude/review-gate.lock'))
+// GROUP: guard-bash-lock-target-allowed
+test('blocks mv of a glob matching the lock', () => expectBlocked('mv .c*/review-gate.lock /tmp/x'))
