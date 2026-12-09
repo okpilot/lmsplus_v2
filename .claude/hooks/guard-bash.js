@@ -17,7 +17,7 @@
  * and LEFTHOOK_QUIET; sets core.hooksPath (git -c, git config, GIT_CONFIG_*); runs git clean -x/-X
  * or lefthook uninstall (also via the runner forms `lefthookArgs` accepts); names .claude/review-gate.lock
  * (or its directory, or a glob matching it) as the target of a `LOCK_VERBS` command, a `COPY_VERBS`
- * destination naming the lock, or `.claude` with a lock-named source, `find` with `-delete`, or an `-exec`/`-execdir`/`-ok`/`-okdir` running a command outside `FIND_READONLY_EXEC`,
+ * destination naming the lock, `.claude` with a lock-named source, a `mv` source naming the lock or `.claude`, a `mv` destination naming the lock, `find` with `-delete`, or an `-exec`/`-execdir`/`-ok`/`-okdir` running a command outside `FIND_READONLY_EXEC`,
  * or a write redirect. The lock is cleared by
  * .claude/hooks/clear-review-gate-lock.mjs after a push or by a plan-critic dispatch.
  * `git config` naming core.hooksPath is allowed only as an explicit read (--get*, --list, `get`,
@@ -32,7 +32,7 @@
  * `)` inside `$()`, `${VAR:=...}`/`read` assignments, interpreters (`node -e`), shells fed by
  * `-c --`, stdin or a pipe, brace expansion, long wrapper options and `exec -a`, `git` behind
  * package runners (lefthook behind them is covered, except after a runner option value such as `--filter web` or as a version spec such as `lefthook@1`), `cp -a bak/. .claude/` (directory copy over the lock),
- * attached `env -S'...'`/`--split-string=`, `time` options (`-o`, `-f`), git global options outside `GIT_GLOBAL_WITH_ARG` (e.g. `--attr-source`),
+ * attached `env -S'...'`/`--split-string=`, `time` options (`-o`, `-f`), git global options outside `GIT_GLOBAL_WITH_ARG` (e.g. `--attr-source`), `--no-verify` when such an option takes a value spelled like a read-only subcommand (`git --attr-source log commit --no-verify`),
  * a glob directory reaching `.claude` through `.` or `..` segments, `NAME+=` assignments (`LEFTHOOK+=0`), `printf -v` or bare `export` of a name starting LEFTHOOK or GIT_CONFIG,
  * `sed -i` or `install` on the lock, a lock reached only through `find -iname`/`-regex` with no `.claude` or lock-name word,
  * a shell with `dotglob` or `GLOBIGNORE` set, `function NAME { ...; }` bodies, `eval --`, a quoted or escaped
@@ -40,7 +40,7 @@
  * (`rm -rf .claude*`), a `sudo`/`xargs` short cluster ending in a value option (`sudo -iu root`),
  * `touch -d` on the lock (the clear script reads its mtime), `git diff`/`log`/`show` `--output`/`-o` onto the lock, `find -exec`, `watch`, `script -c` or `parallel` running git, `rsync --delete*`/`--remove-source-files`, `trash-put`, `gio trash`. Refused as unparseable: `$'...'` holding an
  * escaped quote (`\'`) inside `$(...)`. Refused though harmless: `git config --get-urlmatch` or
- * `--get-color` on core.hooksPath, a `git commit --trailer` or `--pathspec-from-file` value starting `-n`, and a path ending in a `.claude` segment outside the repo (`rm -rf ~/.claude`).
+ * `--get-color` on core.hooksPath, a `git commit --trailer` or `--pathspec-from-file` value starting `-n`, a path ending in a `.claude` segment outside the repo (`rm -rf ~/.claude`), `x=$(echo "$(echo "it's")")` (a quote inside nested quoted `$(...)`) and `git clean -nX`.
  * `--no-verify` is not refused after the read-only subcommands named in `GIT_READ_SUBS`.
  * A word is a lock target when it ends `review-gate.lock`, or is or ends in a `.claude` or `.claude/` path segment; a glob word also is
  * when its directory part is or ends in a `.claude` path segment or its last segment is a dot-led glob that can match `.claude`, or when its directory part is
