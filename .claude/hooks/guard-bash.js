@@ -35,13 +35,15 @@
  * attached `env -S'...'`/`--split-string=`, `time` options (`-o`, `-f`), git global options outside `GIT_GLOBAL_WITH_ARG` (e.g. `--attr-source`),
  * a glob directory reaching `.claude` through `.` or `..` segments, `NAME+=` assignments (`LEFTHOOK+=0`), `printf -v` or bare `export` of a name starting LEFTHOOK or GIT_CONFIG,
  * `sed -i` or `install` on the lock, a lock reached only through `find -iname`/`-regex` with no `.claude` or lock-name word,
- * a shell with `dotglob` or `GLOBIGNORE` set.
+ * a shell with `dotglob` or `GLOBIGNORE` set, `function NAME { ...; }` bodies, `eval --`, a quoted or escaped
+ * `NAME=value` after `env`/`sudo`, `trap` command strings.
  * A word is a lock target when it ends `review-gate.lock`, or is or ends in a `.claude` or `.claude/` path segment; a glob word also is
  * when its directory part is or ends in a `.claude` path segment or its last segment is a dot-led glob that can match `.claude`, or when its directory part is
  * empty, `.` or has a non-last `.claude` segment and its name (outside `[...]`) holds a letter and can
  * match `review-gate.lock`. Not covered: `cd .claude && rm -f *`. `$((...))` with adjacent closing parentheses is
- * arithmetic: `<<` is a shift there. Known false positive: `<<` with a word operand inside
- * standalone `(( ))` or `for ((...))`.
+ * arithmetic: `<<` is a shift there. A `<<` with a word operand inside standalone `(( ))`,
+ * `for ((...))` or `$[ ]` is read as a heredoc: with no terminator line the command is refused;
+ * the lines up to a matching terminator are not checked.
  */
 
 // ---- #1901: shell-style split into simple commands + per-command refusals ----
