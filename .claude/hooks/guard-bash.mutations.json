@@ -805,6 +805,60 @@
       "replace": "this.i += src[this.i + 2] === '>' ? 3 : 2\n      this.pending = null",
       "expectRed": ["blocks &> onto the lock", "blocks &>> onto the lock"],
       "note": "The target after `&>` / `&>>` is no longer read as a redirect target, so a write onto the lock is not refused."
+    },
+    {
+      "id": "guard-bash-mv-sources-allowed",
+      "find": "copyOperands(args).sources.some(isLockTarget) || copyOverwritesLock(args)",
+      "replace": "false || copyOverwritesLock(args)",
+      "expectRed": [
+        "blocks mv of the lock",
+        "blocks mv of the .claude dir away",
+        "blocks mv of the .claude/ dir away",
+        "blocks mv -t /tmp of the lock",
+        "blocks mv of a glob matching the lock"
+      ],
+      "note": "mv no longer treats its sources as lock targets, so moving the lock or the .claude directory away is not refused."
+    },
+    {
+      "id": "guard-bash-mv-overwrite-allowed",
+      "find": "copyOperands(args).sources.some(isLockTarget) || copyOverwritesLock(args)",
+      "replace": "copyOperands(args).sources.some(isLockTarget) || false",
+      "expectRed": ["blocks mv onto the lock"],
+      "note": "mv no longer checks the destination for a lock overwrite, so moving a file onto the lock is not refused."
+    },
+    {
+      "id": "guard-bash-copy-overwrite-allowed",
+      "find": "if (COPY_VERBS.has(name) && copyOverwritesLock(args)) return LOCK_REASON",
+      "replace": "if (false) return LOCK_REASON",
+      "expectRed": [
+        "blocks cp over the lock",
+        "blocks cp -T over the lock",
+        "blocks cp with several sources over the lock",
+        "blocks ln -sf over the lock",
+        "blocks cp of a lock-named file into .claude",
+        "blocks cp -t .claude of a lock-named file",
+        "blocks cp -t with an attached directory",
+        "blocks cp --target-directory .claude of a lock-named file",
+        "blocks cp --target-directory=.claude of a lock-named source",
+        "blocks cp after -- over the lock",
+        "blocks cp -S X over the lock"
+      ],
+      "note": "cp and ln no longer refuse an overwrite of the lock."
+    },
+    {
+      "id": "guard-bash-mv-refusal-allowed",
+      "find": "return copyOperands(args).sources.some(isLockTarget) || copyOverwritesLock(args)",
+      "replace": "return false",
+      "expectRed": [
+        "blocks mv of the lock",
+        "blocks mv of the .claude dir away",
+        "blocks mv of the .claude/ dir away",
+        "blocks mv -t /tmp of the lock",
+        "blocks mv of a glob matching the lock",
+        "blocks mv onto the lock",
+        "blocks mv of a file named review-gate.lock into .claude/"
+      ],
+      "note": "mvRefusal never refuses, so every mv of the lock is allowed, including a lock-named file moved into .claude/ that both halves refuse."
     }
   ],
   "notEncoded": [

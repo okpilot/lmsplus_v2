@@ -167,7 +167,7 @@ test('blocks truncating the lock with : >', () => expectBlocked(': > .claude/rev
 // GROUP: guard-bash-lock-target-allowed
 test('blocks truncate -s0 on the lock', () =>
   expectBlocked('truncate -s0 .claude/review-gate.lock'))
-// GROUP: guard-bash-lock-target-allowed
+// GROUP: guard-bash-mv-sources-allowed, guard-bash-mv-refusal-allowed
 test('blocks mv of the lock', () => expectBlocked('mv .claude/review-gate.lock /tmp/x'))
 // GROUP: guard-bash-lock-target-allowed
 test('blocks rm with a glob matching the lock', () => expectBlocked('rm .claude/review-gate.*'))
@@ -477,27 +477,38 @@ test('allows ln -s into .claude', () => expectAllowed('ln -s x .claude'))
 // GROUP: guard-bash-cp-destination-only
 test('allows ln of the lock to a temp file', () =>
   expectAllowed('ln .claude/review-gate.lock /tmp/x'))
+// GROUP: guard-bash-copy-overwrite-allowed
 test('blocks cp over the lock', () => expectBlocked('cp /dev/null .claude/review-gate.lock'))
+// GROUP: guard-bash-copy-overwrite-allowed
 test('blocks cp -T over the lock', () => expectBlocked('cp -T /dev/null .claude/review-gate.lock'))
+// GROUP: guard-bash-copy-overwrite-allowed
 test('blocks cp with several sources over the lock', () =>
   expectBlocked('cp a b /dev/null .claude/review-gate.lock'))
+// GROUP: guard-bash-copy-overwrite-allowed
 test('blocks ln -sf over the lock', () =>
   expectBlocked('ln -sf /dev/null .claude/review-gate.lock'))
+// GROUP: guard-bash-copy-overwrite-allowed
 test('blocks cp of a lock-named file into .claude', () =>
   expectBlocked('cp /tmp/review-gate.lock .claude/'))
+// GROUP: guard-bash-copy-overwrite-allowed
 test('blocks cp -t .claude of a lock-named file', () =>
   expectBlocked('cp -t .claude /tmp/review-gate.lock'))
+// GROUP: guard-bash-copy-overwrite-allowed
 test('blocks cp -t with an attached directory', () =>
   expectBlocked('cp -t.claude /tmp/review-gate.lock'))
+// GROUP: guard-bash-copy-overwrite-allowed
 test('blocks cp --target-directory .claude of a lock-named file', () =>
   expectBlocked('cp --target-directory .claude /tmp/review-gate.lock'))
-// GROUP: guard-bash-cp-attached-target-directory
+// GROUP: guard-bash-cp-attached-target-directory, guard-bash-copy-overwrite-allowed
 test('blocks cp --target-directory=.claude of a lock-named source', () =>
   expectBlocked('cp review-gate.lock --target-directory=.claude'))
+// GROUP: guard-bash-copy-overwrite-allowed
 test('blocks cp after -- over the lock', () =>
   expectBlocked('cp -- /dev/null .claude/review-gate.lock'))
+// GROUP: guard-bash-copy-overwrite-allowed
 test('blocks cp -S X over the lock', () =>
   expectBlocked('cp -S .bak /dev/null .claude/review-gate.lock'))
+// GROUP: guard-bash-mv-sources-allowed, guard-bash-mv-refusal-allowed
 test('blocks mv of the lock', () => expectBlocked('mv .claude/review-gate.lock /tmp'))
 
 // GROUP: guard-bash-paren-comment
@@ -609,16 +620,16 @@ test('allows mv of a file into .claude/', () => expectAllowed('mv /tmp/settings.
 // GROUP: guard-bash-mv-any-target
 test('allows mv of a file into .claude/agents/', () =>
   expectAllowed('mv /tmp/a.md .claude/agents/'))
-// GROUP: guard-bash-lock-target-allowed
+// GROUP: guard-bash-mv-sources-allowed, guard-bash-mv-refusal-allowed
 test('blocks mv of the .claude dir away', () => expectBlocked('mv .claude /tmp/x'))
-// GROUP: guard-bash-lock-target-allowed
+// GROUP: guard-bash-mv-sources-allowed, guard-bash-mv-refusal-allowed
 test('blocks mv of the .claude/ dir away', () => expectBlocked('mv .claude/ /tmp/x'))
-// GROUP: guard-bash-lock-target-allowed
+// GROUP: guard-bash-mv-overwrite-allowed, guard-bash-mv-refusal-allowed
 test('blocks mv onto the lock', () => expectBlocked('mv /tmp/x .claude/review-gate.lock'))
-// GROUP: guard-bash-lock-target-allowed
+// GROUP: guard-bash-mv-refusal-allowed
 test('blocks mv of a file named review-gate.lock into .claude/', () =>
   expectBlocked('mv /tmp/review-gate.lock .claude/'))
-// GROUP: guard-bash-lock-target-allowed
+// GROUP: guard-bash-mv-sources-allowed, guard-bash-mv-refusal-allowed
 test('blocks mv -t /tmp of the lock', () => expectBlocked('mv -t /tmp .claude/review-gate.lock'))
-// GROUP: guard-bash-lock-target-allowed
+// GROUP: guard-bash-mv-sources-allowed, guard-bash-mv-refusal-allowed
 test('blocks mv of a glob matching the lock', () => expectBlocked('mv .c*/review-gate.lock /tmp/x'))
