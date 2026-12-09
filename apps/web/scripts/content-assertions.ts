@@ -78,3 +78,12 @@ export function isLocalSupabaseUrl(url: string): boolean {
   }
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]'
 }
+
+/** Host of `url` for log lines; never userinfo, path or query. */
+export function urlHostForLog(url: string): string {
+  try {
+    return new URL(url).host
+  } catch {
+    return 'unparseable URL'
+  }
+}

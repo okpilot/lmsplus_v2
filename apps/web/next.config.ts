@@ -2,10 +2,12 @@ import { withSentryConfig } from '@sentry/nextjs/config'
 import type { NextConfig } from 'next'
 import { PHASE_PRODUCTION_BUILD } from 'next/constants'
 import { fetchBuildJwks } from './lib/auth/fetch-build-jwks'
+// biome-ignore lint/style/noRestrictedImports: build-time config only; pure host predicate, not bundled into the app
+import { isLocalSupabaseUrl } from './scripts/content-assertions'
 
 const isDev = process.env.NODE_ENV !== 'production'
 // Allow localhost connections in production builds that target local Supabase (E2E CI)
-const isLocalSupabase = process.env.NEXT_PUBLIC_SUPABASE_URL?.startsWith('http://localhost')
+const isLocalSupabase = isLocalSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')
 const allowLocal = isDev || isLocalSupabase
 
 const securityHeaders = [

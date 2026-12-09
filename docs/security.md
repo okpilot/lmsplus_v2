@@ -577,9 +577,11 @@ export const adminClient = createClient(
 Configure in `apps/web/next.config.ts`:
 
 ```ts
+import { isLocalSupabaseUrl } from './scripts/content-assertions'
+
 const isDev = process.env.NODE_ENV !== 'production'
 // Allow localhost connections in production builds that target local Supabase (E2E CI)
-const isLocalSupabase = process.env.NEXT_PUBLIC_SUPABASE_URL?.startsWith('http://localhost')
+const isLocalSupabase = isLocalSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')
 const allowLocal = isDev || isLocalSupabase
 
 const securityHeaders = [
