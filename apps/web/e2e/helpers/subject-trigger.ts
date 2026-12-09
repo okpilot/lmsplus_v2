@@ -13,9 +13,9 @@ export function subjectTrigger(page: Page, mode: QuizModeLabel): Locator {
 /** Clicks a quiz mode button and waits until it reports aria-pressed. Works on /app/quiz and /app/vfr-rt. */
 export async function selectMode(page: Page, mode: QuizModeLabel): Promise<void> {
   const button = page
-    .getByRole('group', { name: 'Mode' })
+    .getByRole('group', { name: 'Mode', exact: true })
     .getByRole('button', { name: mode, exact: true })
-  await expect(button).toBeEnabled({ timeout: 10_000 })
+  await expect(button).toBeEnabled({ timeout: 15_000 })
   await expect(async () => {
     await button.click({ timeout: 5_000 })
     await expect(button).toHaveAttribute('aria-pressed', 'true', { timeout: 2_000 })

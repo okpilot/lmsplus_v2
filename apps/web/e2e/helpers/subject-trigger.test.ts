@@ -48,6 +48,8 @@ function isExemptByEnclosure(blank: string, at: number): boolean {
   const depth: Record<string, number> = { '(': 0, '{': 0, '[': 0 }
   for (let i = at - 1; i >= 0; i--) {
     const ch = blank[i] ?? ''
+    if (ch === '>' && blank[i - 1] === '=' && !depth['('] && !depth['{'] && !depth['['])
+      return false
     const opened = CLOSERS[ch]
     if (opened) depth[opened] = (depth[opened] ?? 0) + 1
     else if (ch in OPENERS) {
