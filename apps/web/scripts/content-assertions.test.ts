@@ -11,6 +11,7 @@ import {
   isLocalSupabaseUrl,
   requireRecord,
   requireText,
+  urlHostForLog,
 } from './content-assertions'
 
 describe('requireText', () => {
@@ -156,5 +157,21 @@ describe('isLocalSupabaseUrl', () => {
 
   it.each(['', 'localhost:54321', 'not a url'])('refuses the unparseable input %j', (url) => {
     expect(isLocalSupabaseUrl(url)).toBe(false)
+  })
+})
+
+describe('urlHostForLog', () => {
+  it('returns only the host, dropping userinfo, path and query', () => {
+    expect(urlHostForLog('https://user:secret@db.example.com:5432/path?token=abc')).toBe(
+      'db.example.com:5432',
+    )
+  })
+
+  it('returns a placeholder for an unparseable URL without echoing it', () => {
+    expect(urlHostForLog('not-a-url-secret')).toBe('unparseable URL')
+  })
+
+  it('returns a placeholder when the URL has no host', () => {
+    expect(urlHostForLog('localhost:54321')).toBe('unparseable URL')
   })
 })

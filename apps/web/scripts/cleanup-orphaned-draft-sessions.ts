@@ -35,7 +35,7 @@ import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { PRACTICE_MODES } from '../lib/constants/exam-modes'
 import { fetchAllRows } from '../lib/supabase-paginate'
-import { isLocalSupabaseUrl } from './content-assertions'
+import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 
 config({ path: resolve(__dirname, '../.env.local') })
 
@@ -49,7 +49,7 @@ if (!SERVICE_ROLE_KEY) {
 const FORCE_REMOTE = process.argv.includes('--force-remote')
 const isLocal = isLocalSupabaseUrl(SUPABASE_URL)
 if (!isLocal && !FORCE_REMOTE) {
-  console.error(`Refusing non-local URL without --force-remote: ${SUPABASE_URL}`)
+  console.error(`Refusing non-local URL without --force-remote: ${urlHostForLog(SUPABASE_URL)}`)
   process.exit(1)
 }
 

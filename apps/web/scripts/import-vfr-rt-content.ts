@@ -78,6 +78,7 @@ import {
   isLocalSupabaseUrl,
   requireRecord,
   requireText,
+  urlHostForLog,
 } from './content-assertions'
 import { assertDiagramConfig, type DiagramLabel, type DiagramZone } from './diagram-content'
 import {
@@ -114,7 +115,7 @@ const FORCE_REMOTE = process.argv.includes('--force-remote')
 const isRemoteTarget = !isLocalSupabaseUrl(SUPABASE_URL)
 if (isRemoteTarget && !FORCE_REMOTE) {
   console.error(
-    `Refusing to import against non-local Supabase URL: ${SUPABASE_URL}\nPass --force-remote to override.`,
+    `Refusing to import against non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}\nPass --force-remote to override.`,
   )
   process.exit(1)
 }
@@ -140,7 +141,9 @@ if (REPLACE && FORCE_REMOTE) {
   process.exit(1)
 }
 if (REPLACE && isRemoteTarget) {
-  console.error(`Refusing --replace against a non-local Supabase URL: ${SUPABASE_URL}`)
+  console.error(
+    `Refusing --replace against a non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}`,
+  )
   process.exit(1)
 }
 // Pruning (soft-deleting live rows that NO file in this run authors) is opt-in, because the

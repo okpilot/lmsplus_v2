@@ -109,4 +109,33 @@ describe('apps/web/scripts', () => {
     const file = join(DIR, '..', 'next.config.ts')
     expect(findViolations(readFileSync(file, 'utf8'), 'next.config.ts')).toEqual([])
   })
+
+  it('does not import content-assertions in next.config.ts', () => {
+    const file = join(DIR, '..', 'next.config.ts')
+    expect(stripComments(readFileSync(file, 'utf8'))).not.toMatch(/content-assertions/)
+  })
+
+  it('logs only urlHostForLog(...) in each refusal of a non-local URL', () => {
+    const files = [
+      'cleanup-orphaned-draft-sessions.ts',
+      'import-questions.ts',
+      'import-vfr-rt-content.ts',
+      'seed-admin-eval.ts',
+      'seed-dashboard-eval.ts',
+      'seed-internal-exam-eval.ts',
+      'seed-invigilation-eval.ts',
+      'seed-quiz-setup-eval.ts',
+      'seed-vfr-rt-training-eval.ts',
+    ]
+    for (const f of files) {
+      const code = stripComments(readFileSync(join(DIR, f), 'utf8'))
+      expect(code, `${f}: imports urlHostForLog`).toMatch(/\burlHostForLog\b[^(]/)
+      expect(code, `${f}: calls urlHostForLog(`).toContain('urlHostForLog(')
+      const refusals = code.split('\n').filter((l) => /Refusing/.test(l))
+      expect(refusals.length, `${f}: has a Refusing line`).toBeGreaterThan(0)
+      for (const l of refusals) {
+        expect(l, `${f}: ${l.trim()}`).not.toMatch(/\$\{\s*(?!urlHostForLog\()[^}]*[Uu]rl[^}]*\}/)
+      }
+    }
+  })
 })

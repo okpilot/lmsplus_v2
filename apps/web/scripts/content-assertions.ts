@@ -82,7 +82,7 @@ export function isLocalSupabaseUrl(url: string): boolean {
 /** Host of `url` for log lines; never userinfo, path or query. */
 export function urlHostForLog(url: string): string {
   try {
-    return new URL(url).host
+    return new URL(url).host || 'unparseable URL'
   } catch {
     return 'unparseable URL'
   }

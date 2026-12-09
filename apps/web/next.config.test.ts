@@ -144,7 +144,7 @@ describe('next.config — security headers', () => {
   })
 
   describe('CSP in production with local Supabase URL (E2E CI)', () => {
-    // When the NEXT_PUBLIC_SUPABASE_URL hostname is localhost, 127.0.0.1 or [::1], production builds
+    // When the NEXT_PUBLIC_SUPABASE_URL URL is http with hostname localhost or 127.0.0.1, production builds
     // targeting a local Supabase instance (e.g., E2E CI) must allow localhost in CSP.
     // This is controlled by the `allowLocal` flag: isDev || isLocalSupabase.
 
@@ -323,6 +323,8 @@ describe('next.config — CSP local Supabase hostname match', () => {
     'http://localhost.attacker.test:54321',
     'http://localhost@evil.com',
     'http://localhost-x.com',
+    'https://localhost:54321',
+    'http://[::1]:54321',
   ])('omits localhost from img-src and connect-src for %s', async (url) => {
     const csp = await getCspForEnv('production', { NEXT_PUBLIC_SUPABASE_URL: url })
     for (const name of ['img-src', 'connect-src']) {
@@ -332,7 +334,7 @@ describe('next.config — CSP local Supabase hostname match', () => {
     }
   })
 
-  it.each(['http://127.0.0.1:54321', 'http://localhost:54321', 'https://localhost:54321'])(
+  it.each(['http://127.0.0.1:54321', 'http://localhost:54321'])(
     'allows http localhost and 127.0.0.1 in img-src and connect-src for %s',
     async (url) => {
       const csp = await getCspForEnv('production', { NEXT_PUBLIC_SUPABASE_URL: url })
