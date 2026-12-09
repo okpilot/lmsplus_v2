@@ -114,8 +114,9 @@ async function fetchDiscoveryRows(): Promise<DiscoveryCountRow[] | null> {
       orderColumns: ['subject_id', 'topic_id', 'subtopic_id'],
     })
     if (error) {
-      console.error('[getDiscoveryCounts] get_discovery_counts error:', error.message)
-      Sentry.captureException(error)
+      const message = `[getDiscoveryCounts] get_discovery_counts error: ${error.message}`
+      console.error(message)
+      Sentry.captureException(new Error(message))
       return null
     }
     const rows = data.filter(isDiscoveryCountRow)

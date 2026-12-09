@@ -33,8 +33,8 @@ function pick<T>(source: Record<string, T>, ids: ReadonlySet<string>): Record<st
  * Everything the setup form can show without a request: topic trees and Discovery counts
  * of the subjects the picker lists. A failed read is logged and left empty, so the form falls
  * back to the per-subject actions. The topic-tree read is reported here; the subjects read by
- * `SubjectsSection`; the counts read reports nothing here (it rejects only with the subjects or
- * topic-tree error; a failed `get_discovery_counts` read is reported in `fetchDiscoveryRows`).
+ * `SubjectsSection`; the counts read's own RPC failure is reported in
+ * `fetchDiscoveryRows`; any other counts rejection is logged here and not reported.
  * Argument-free and `cache()`d so the page's warm-up and `SubjectsSection` share one invocation.
  * Rejects only with a Next control-flow error.
  */
