@@ -24,6 +24,11 @@ function flags(line: string): boolean {
   return !isCommentOnly(line) && TEST_ID_TOKEN.test(line)
 }
 
+// Known limits:
+// K1 expect(async function (): Promise<void> { ... }) around a click: not flagged
+// K2 multi-line template literal holding expect( before a raw click: not flagged
+// K3 regex or backtick name, getByText, hasText: not flagged
+// K4 expect.soft( around, or a const holding, a mode-button locator: flagged
 const MODE_BUTTON =
   /getByRole\(\s*(['"])button\1\s*,\s*\{[^}]*?name:\s*(['"])(Discovery|Study|Practice Exam)\2/g
 
