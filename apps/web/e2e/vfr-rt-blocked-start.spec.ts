@@ -15,6 +15,7 @@ import {
   SESSION_ID_URL,
   sessionIdFromUrl,
 } from './helpers/quiz-session-id'
+import { selectMode } from './helpers/subject-trigger'
 import { getAdminClient, TEST_EMAIL, TEST_PASSWORD } from './helpers/supabase'
 import { getEgmontOrgId } from './redteam/helpers/seed-core'
 import { cleanupVfrRtPool, seedVfrRtPool, type VfrRtPool } from './redteam/helpers/seed-vfr-rt-pool'
@@ -70,10 +71,7 @@ test.describe('VFR RT page with an open practice quiz', () => {
     const subject = await readSessionSubjectName(oldId)
 
     await page.goto('/app/vfr-rt')
-    const examMode = page.getByRole('button', { name: 'Practice Exam', exact: true })
-    await expect(examMode).toBeEnabled({ timeout: 10_000 })
-    await examMode.click()
-    await expect(examMode).toHaveAttribute('aria-pressed', 'true')
+    await selectMode(page, 'Practice Exam')
     await page.getByRole('button', { name: 'Start VFR RT Mock Exam' }).click()
 
     await expect(page.getByText(`Your ${subject} quiz is still open.`)).toBeVisible({

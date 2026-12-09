@@ -1,17 +1,13 @@
 import { expect, type Page } from '@playwright/test'
 import { SESSION_ID_URL } from './quiz-session-id'
-import { subjectTrigger } from './subject-trigger'
+import { selectMode, subjectTrigger } from './subject-trigger'
 import { getAdminClient, TEST_EMAIL } from './supabase'
 
 /** Starts a Study quiz on the first subject: every question, or the `preset` count button. Returns the quiz length. */
 export async function startStudyQuiz(page: Page, preset?: number): Promise<number> {
   await page.goto('/app/quiz')
   await expect(page.getByRole('heading', { name: 'Quiz' })).toBeVisible()
-  await page.getByRole('button', { name: 'Study', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Study', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  await selectMode(page, 'Study')
   const trigger = subjectTrigger(page, 'Study')
   await trigger.waitFor({ state: 'visible' })
   await trigger.click()

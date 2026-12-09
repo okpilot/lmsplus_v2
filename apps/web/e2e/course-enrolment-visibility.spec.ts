@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { enrolStudent, GRANDFATHER_COURSE_IDS } from '@repo/db/enrol-students'
 import { ensureNoConsentUser, removeNoConsentUser } from './helpers/no-consent-user'
-import { subjectTrigger } from './helpers/subject-trigger'
+import { selectMode, subjectTrigger } from './helpers/subject-trigger'
 import { ensureConsentRecords, getAdminClient } from './helpers/supabase'
 
 const NONE_EMAIL = 'e2e-enrol-none@lmsplus.local'
@@ -57,7 +57,7 @@ async function login(page: Page, email: string) {
 const ERROR_HEADING = 'Something went wrong'
 
 async function openStudySubjectPicker(page: Page) {
-  await page.getByRole('button', { name: 'Study', exact: true }).click()
+  await selectMode(page, 'Study')
   const trigger = subjectTrigger(page, 'Study')
   await trigger.waitFor({ state: 'visible' })
   await trigger.click()

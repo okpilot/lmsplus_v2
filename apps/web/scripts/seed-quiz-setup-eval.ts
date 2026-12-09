@@ -16,7 +16,7 @@ import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
-import { isLocalSupabaseUrl } from './content-assertions'
+import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 import { findAuthUserIdByEmail } from './find-auth-user'
 
 config({ path: resolve(__dirname, '../.env.local') })
@@ -32,7 +32,7 @@ if (!SERVICE_ROLE_KEY) {
 const isLocal = isLocalSupabaseUrl(SUPABASE_URL)
 if (!isLocal && !process.argv.includes('--force-remote')) {
   console.error(
-    `Refusing to seed against non-local Supabase URL: ${SUPABASE_URL}\nPass --force-remote to override.`,
+    `Refusing to seed against non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}\nPass --force-remote to override.`,
   )
   process.exit(1)
 }

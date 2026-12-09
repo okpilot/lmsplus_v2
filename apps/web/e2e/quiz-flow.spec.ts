@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { SESSION_ID_URL } from './helpers/quiz-session-id'
-import { subjectTrigger } from './helpers/subject-trigger'
+import { selectMode, subjectTrigger } from './helpers/subject-trigger'
 import { cleanupStudentActiveSessions, TEST_EMAIL } from './helpers/supabase'
 
 // Use saved auth state from setup
@@ -17,11 +17,7 @@ test('quiz flow: configure → answer questions → view results → dashboard',
   await expect(page.getByRole('heading', { name: 'Quiz' })).toBeVisible()
 
   // The quiz page defaults to Discovery (flashcards) — switch to the scored Study quiz.
-  await page.getByRole('button', { name: 'Study', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Study', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  await selectMode(page, 'Study')
 
   // 2. Select the first subject from the collapsible panel
   const trigger = subjectTrigger(page, 'Study')
