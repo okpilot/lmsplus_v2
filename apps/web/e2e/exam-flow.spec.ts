@@ -27,7 +27,7 @@
  */
 
 import { expect, test } from '@playwright/test'
-import { subjectTrigger } from './helpers/subject-trigger'
+import { selectMode, subjectTrigger } from './helpers/subject-trigger'
 
 // Reuse the shared student auth session created by auth.setup.ts
 test.use({ storageState: 'e2e/.auth/user.json' })
@@ -80,13 +80,7 @@ test.describe('practice exam — auto-submit on timer expiry', () => {
     // ── 3. Switch to Practice Exam mode ────────────────────────────────────
     // The ModeToggle renders three buttons: "Discovery", "Study" and "Practice Exam".
     // "Practice Exam" is disabled unless examSubjects.length > 0.
-    const examModeButton = page.getByRole('button', { name: 'Practice Exam', exact: true })
-    await examModeButton.waitFor({ state: 'visible', timeout: 10_000 })
-    await expect(examModeButton).not.toBeDisabled()
-    await examModeButton.click()
-
-    // Verify the mode switched (button is now aria-pressed=true)
-    await expect(examModeButton).toHaveAttribute('aria-pressed', 'true')
+    await selectMode(page, 'Practice Exam')
 
     // ── 4. Select Meteorology (MET — 60s timer per seed) ───────────────────
     // ExamConfigForm renders a SubjectSelect with data-testid="subject-trigger"
