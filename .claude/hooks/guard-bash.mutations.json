@@ -585,11 +585,8 @@
       "id": "guard-bash-arith-rescan",
       "find": "const hit = arithCache.map.get(i)\n  if (hit !== undefined) return hit\n",
       "replace": "",
-      "expectRed": [
-        "refuses git commit --no-verify after 40 nested arithmetic expansions within the timeout",
-        "refuses 40 nested non-adjacent $(( openers within the timeout"
-      ],
-      "note": "The arithmetic close is not memoised per (source, index); nested expansions rescan exponentially and exceed the test timeout (NO VERDICT)."
+      "expectRed": ["refuses 40 nested non-adjacent $(( openers within the timeout"],
+      "note": "The arithmetic close is not memoised per (source, index); nested expansions rescan exponentially and exceed the test timeout (NO VERDICT). Pins only the non-adjacent 40-deep `$((` test; the adjacent-shape test stays as a regression test because that shape is linear without the cache."
     },
     {
       "id": "guard-bash-eval-unscanned",
@@ -616,8 +613,12 @@
       "id": "guard-bash-git-global-arg-unskipped",
       "find": "else i += GIT_GLOBAL_WITH_ARG.has(a) ? 2 : 1",
       "replace": "else i += 1",
-      "expectRed": ["blocks git -C dir commit -n", "blocks git -C dir config core.hooksPath"],
-      "note": "The value of a git global option (-C <dir>) is read as the subcommand, hiding the real one."
+      "expectRed": [
+        "names the pre-push gate when git push --no-verify is refused",
+        "blocks git -C dir commit -n",
+        "blocks git -C dir config core.hooksPath"
+      ],
+      "note": "The value of a git global option (-C <dir>) is read as the subcommand, hiding the real one; `git -C x push --no-verify` in the push-reason test then reports the commit-gate reason, because the subcommand reads as `x` instead of `push`."
     }
   ],
   "notEncoded": [
