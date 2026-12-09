@@ -32,8 +32,8 @@
  * `)` inside `$()`, `${VAR:=...}`/`read` assignments, interpreters (`node -e`), shells fed by
  * `-c --`, stdin or a pipe, brace expansion, long wrapper options and `exec -a`, `git` behind
  * package runners (lefthook behind them is covered), `cp -a bak/. .claude/` (directory copy over the lock).
- * A word is a lock target when it ends `review-gate.lock`, `.claude` or `.claude/`; a glob word also is
- * when its directory part ends in `.claude` or holds a glob character, or when its directory part is
+ * A word is a lock target when it ends `review-gate.lock`, or is or ends in a `.claude` or `.claude/` path segment; a glob word also is
+ * when its directory part is or ends in a `.claude` path segment or holds a glob character, or when its directory part is
  * empty, `.` or has a non-last `.claude` segment and its name (outside `[...]`) holds a letter and can
  * match `review-gate.lock`. Not covered: `cd .claude && rm -f *`. `$((...))` with adjacent closing parentheses is
  * arithmetic: `<<` is a shift there. Known false positive: `<<` with a word operand inside
