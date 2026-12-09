@@ -93,7 +93,12 @@
         "allows an escaped hash inside $()",
         "allows a heredoc opened before a comment inside $()",
         "allows bash -E with a script",
-        "allows git commit -n text in a quoted heredoc body"
+        "allows git commit -n text in a quoted heredoc body",
+        "allows --no-verify as a git grep pattern after --",
+        "allows --no-verify as a git grep -e pattern",
+        "allows git log --grep --no-verify",
+        "allows mv of a file into .claude/",
+        "allows mv of a file into .claude/agents/"
       ],
       "note": "Forces the allow path to exit 2 instead of 0 — a benign command is blocked too, so every allows test fails, rm globs included. Also covers the allows git commit -n text in a quoted heredoc body test."
     },
@@ -121,8 +126,12 @@
         "blocks git commit --no-verify behind chronic",
         "blocks --no-verify after a line continuation behind &&",
         "refuses git commit --no-verify after 40 nested arithmetic expansions within the timeout",
+        "names the pre-push gate when git push --no-verify is refused",
         "blocks git commit --no-verify inside eval",
-        "names the pre-push gate when git push --no-verify is refused"
+        "blocks git merge --no-verify",
+        "blocks git ci --no-verify (unknown sub)",
+        "blocks git -C x commit --no-verify",
+        "blocks git commit --no-verify chained after a git grep"
       ],
       "note": "git --no-verify is no longer refused. Includes the eval-wrapped form and the push reason."
     },
@@ -762,7 +771,17 @@
         "blocks git commit -n inside $() in an unquoted heredoc body",
         "blocks dd of= a glob onto the lock",
         "blocks &> onto the lock",
-        "blocks &>> onto the lock"
+        "blocks &>> onto the lock",
+        "blocks git merge --no-verify",
+        "blocks git ci --no-verify (unknown sub)",
+        "blocks git -C x commit --no-verify",
+        "blocks git commit --no-verify chained after a git grep",
+        "blocks mv of the .claude dir away",
+        "blocks mv of the .claude/ dir away",
+        "blocks mv onto the lock",
+        "blocks mv of a file named review-gate.lock into .claude/",
+        "blocks mv -t /tmp of the lock",
+        "blocks mv of a glob matching the lock"
       ],
       "note": "The refusal path exits 1 instead of 2: the refusal text reaches stderr but the tool call proceeds. The red set is every test that asserts exit 2 through refusalMessage (114 tests, filled by --update-expected); the BLOCKED_PATTERNS exit is pinned by guard-bash-always-passes."
     },
