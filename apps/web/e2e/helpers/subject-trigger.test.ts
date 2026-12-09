@@ -176,6 +176,14 @@ describe('subject-trigger e2e locator', () => {
     ).toEqual([2])
   })
 
+  it('mode-button guard flags a raw click inside an arrow-function argument of expect', () => {
+    expect(
+      scanModeButtons(
+        `await expect(async () => page.getByRole('button', { name: 'Study' }).click()).toPass()`,
+      ),
+    ).toEqual([1])
+  })
+
   it('mode-button guard keeps a locator inside an expect filter argument allowed', () => {
     expect(
       scanModeButtons(
@@ -207,7 +215,7 @@ describe('subject-trigger e2e locator', () => {
 
   it('selectMode source waits for the button to be enabled before the retry loop', () => {
     const src = readFileSync(HELPER, 'utf8')
-    const enabled = src.search(/toBeEnabled\(\{\s*timeout:\s*10_000\s*\}\)/)
+    const enabled = src.search(/toBeEnabled\(\{\s*timeout:\s*15_000\s*\}\)/)
     expect(enabled).toBeGreaterThan(-1)
     expect(enabled).toBeLessThan(src.indexOf('toPass'))
   })
