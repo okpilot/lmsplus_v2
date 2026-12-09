@@ -229,10 +229,32 @@
     },
     {
       "id": "guard-bash-find-delete-allowed",
-      "find": "args.some((a) => FIND_ACTIONS.has(a))",
-      "replace": "false",
-      "expectRed": ["blocks find -delete on the lock"],
-      "note": "find with -delete or -exec on the lock is no longer refused."
+      "find": "if (args.includes('-delete')) return true",
+      "replace": "",
+      "expectRed": ["blocks find -delete on the lock", "blocks find -path lock -delete"],
+      "note": "find -delete on the lock is no longer refused."
+    },
+    {
+      "id": "guard-bash-find-exec-readonly-ignored",
+      "find": "!FIND_READONLY_EXEC.has(base(args[i + 1] ?? ''))",
+      "replace": "!false",
+      "expectRed": [
+        "allows find .claude -exec grep (read-only exec verb)",
+        "allows find .claude -exec cat (read-only exec verb)"
+      ],
+      "note": "Every find -exec on a lock-targeting find is refused, read-only verbs included."
+    },
+    {
+      "id": "guard-bash-find-exec-any-allowed",
+      "find": "(a, i) => FIND_EXEC.has(a) && ",
+      "replace": "(a, i) => false && ",
+      "expectRed": [
+        "blocks find -exec rm on the lock",
+        "blocks find -execdir sh -c rm on the lock",
+        "blocks find -exec cp /dev/null over the lock",
+        "blocks find -exec sudo rm on the lock"
+      ],
+      "note": "find -exec/-execdir/-ok/-okdir on the lock is never refused."
     },
     {
       "id": "guard-bash-redirect-target-allowed",

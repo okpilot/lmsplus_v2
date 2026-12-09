@@ -17,7 +17,7 @@
  * and LEFTHOOK_QUIET; sets core.hooksPath (git -c, git config, GIT_CONFIG_*); runs git clean -x/-X
  * or lefthook uninstall (also via the runner forms `lefthookArgs` accepts); names .claude/review-gate.lock
  * (or its directory, or a glob matching it) as the target of a `LOCK_VERBS` command, a `COPY_VERBS`
- * destination naming the lock, or `.claude` with a lock-named source, `find` with a `FIND_ACTIONS` action,
+ * destination naming the lock, or `.claude` with a lock-named source, `find` with `-delete`, or an `-exec`/`-execdir`/`-ok`/`-okdir` running a command outside `FIND_READONLY_EXEC`,
  * or a write redirect. The lock is cleared by
  * .claude/hooks/clear-review-gate-lock.mjs after a push or by a plan-critic dispatch.
  * `git config` naming core.hooksPath is allowed only as an explicit read (--get*, --list, `get`,
@@ -488,7 +488,28 @@ const COMMIT_VALUE_LONG = new Set([
   '--squash',
   '--cleanup',
 ])
-const FIND_ACTIONS = new Set(['-delete', '-exec', '-execdir', '-ok'])
+const FIND_EXEC = new Set(['-exec', '-execdir', '-ok', '-okdir'])
+const FIND_READONLY_EXEC = new Set([
+  'grep',
+  'egrep',
+  'fgrep',
+  'rg',
+  'cat',
+  'head',
+  'tail',
+  'wc',
+  'ls',
+  'stat',
+  'file',
+  'diff',
+  'md5sum',
+  'sha256sum',
+  'basename',
+  'dirname',
+  'echo',
+  'printf',
+  'test',
+])
 const ENV_BUILTINS = new Set(['export', 'env', 'declare', 'typeset', 'readonly', 'local'])
 const LEFTHOOK_HARMLESS = new Set(['LEFTHOOK_VERBOSE', 'LEFTHOOK_QUIET'])
 const LOCK_REASON =
@@ -646,13 +667,18 @@ function copyOverwritesLock(args) {
   return namesLock(dest) || (isClaudeDir(dest) && sources.some(namesLock))
 }
 
+/** True when a `find` naming the lock has -delete or an exec action running a command outside FIND_READONLY_EXEC. */
+function findRefusal(args) {
+  if (!args.some(isLockTarget)) return false
+  if (args.includes('-delete')) return true
+  return args.some((a, i) => FIND_EXEC.has(a) && !FIND_READONLY_EXEC.has(base(args[i + 1] ?? '')))
+}
+
 function lockRefusal(name, cmd) {
   const args = cmd.argv.slice(1)
   if (LOCK_VERBS.has(name) && args.some(isLockTarget)) return LOCK_REASON
   if (COPY_VERBS.has(name) && copyOverwritesLock(args)) return LOCK_REASON
-  if (name === 'find' && args.some(isLockTarget) && args.some((a) => FIND_ACTIONS.has(a))) {
-    return LOCK_REASON
-  }
+  if (name === 'find' && findRefusal(args)) return LOCK_REASON
   if (cmd.redirs.some((r) => r.kind === 'out' && isLockTarget(r.target))) return LOCK_REASON
   return null
 }

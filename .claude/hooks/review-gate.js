@@ -7,7 +7,7 @@
 //
 // Lock: .claude/review-gate.lock (gitignored). Present = set. One lock for every session and branch.
 // /fullpush step 11 runs clear-review-gate-lock.mjs after the push succeeds (.claude/skills/review-gate/agent-workflow.md § Pre-Push Review Gate).
-// Any session's plan-critic dispatch clears it; a lock no push clears blocks every session until clear-review-gate-lock.mjs clears it after a push, or a plan-critic dispatch.
+// Any session's plan-critic dispatch clears it; otherwise it stays set for every session until clear-review-gate-lock.mjs clears it after a push.
 // Blocks non-exempt paths under the project folder, including every `.claude/worktrees/*` checkout.
 // A failed lock write is logged to stderr and leaves the lock unset.
 // git failure or timeout: no lock is written; a non-exempt Edit/Write under the hook's checkout (worktrees included) is refused.
