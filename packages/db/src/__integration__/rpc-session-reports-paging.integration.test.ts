@@ -121,15 +121,18 @@ describe('get_session_reports paging clamp', () => {
     const { error } = await admin.from('quiz_sessions').insert(rows)
     if (error) throw new Error(`seed cap sessions: ${error.message}`)
     const big = await getAuthenticatedClient({ email, password: PASSWORD })
-    const { data, error: rpcError } = await big.rpc('get_session_reports', {
-      p_sort: 'started_at',
-      p_dir: 'desc',
-      p_limit: 5000,
-      p_offset: 0,
-    })
+    const {
+      data,
+      count,
+      error: rpcError,
+    } = await big.rpc(
+      'get_session_reports',
+      { p_sort: 'started_at', p_dir: 'desc', p_limit: 5000, p_offset: 0 },
+      { count: 'exact' },
+    )
     expect(rpcError).toBeNull()
+    expect(count).toBe(1000)
     const out = requireRpcRows<Row>(data, 'get_session_reports')
-    expect(out).toHaveLength(1000)
     expect(Number(out[0]?.total_count)).toBe(1001)
   }, 180_000)
 })
