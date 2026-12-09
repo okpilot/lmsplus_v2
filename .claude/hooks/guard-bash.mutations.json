@@ -5,8 +5,8 @@
   "mutations": [
     {
       "id": "guard-bash-always-passes",
-      "find": "process.exit(2) // Exit code 2 = block the tool call",
-      "replace": "process.exit(0) // Exit code 2 = block the tool call",
+      "find": "process.exit(2),\n    ) // Exit code 2 = block the tool call",
+      "replace": "process.exit(0),\n    ) // Exit code 2 = block the tool call",
       "expectRed": [
         "blocks a dangerous command delivered via stdin JSON with exit 2 and a BLOCKED stderr",
         "blocks a dangerous command in flat JSON shape (backward-compat path)"

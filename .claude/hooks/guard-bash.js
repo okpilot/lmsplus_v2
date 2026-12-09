@@ -353,6 +353,11 @@ class Parser {
     if (ch === '\n') this.skipHeredocBodies()
   }
 
+  skipComment() {
+    const e = this.src.indexOf('\n', this.i)
+    this.i = e < 0 ? this.src.length : e
+  }
+
   step(ch) {
     const { src } = this
     const nx = src[this.i + 1]
@@ -376,10 +381,8 @@ class Parser {
     else if (' \t\r'.includes(ch)) {
       this.flush()
       this.i++
-    } else if (ch === '#' && !this.tok) {
-      const e = src.indexOf('\n', this.i)
-      this.i = e < 0 ? src.length : e
-    } else {
+    } else if (ch === '#' && !this.tok) this.skipComment()
+    else {
       this.add(ch)
       this.i++
     }
@@ -783,8 +786,10 @@ process.stdin.on('end', () => {
   const blocked = BLOCKED_PATTERNS.find(({ pattern }) => pattern.test(command))
   if (blocked) {
     // Output to stderr — Claude Code reads this as the block reason
-    process.stderr.write(`BLOCKED: ${blocked.reason}\nCommand was: ${command}\n`)
-    process.exit(2) // Exit code 2 = block the tool call
+    process.stderr.write(`BLOCKED: ${blocked.reason}\nCommand was: ${command}\n`, () =>
+      process.exit(2),
+    ) // Exit code 2 = block the tool call
+    return
   }
   const message = refusalMessage(command)
   if (message) {
