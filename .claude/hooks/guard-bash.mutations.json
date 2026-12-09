@@ -488,6 +488,15 @@
       "replace": "target = args[++i] ?? ''",
       "expectRed": ["blocks cp --target-directory=.claude of a lock-named source"],
       "note": "An attached --target-directory=DIR value is ignored."
+    },
+    {
+      "id": "guard-bash-arith-rescan",
+      "find": "} else if (close >= 0) {\n      i = close",
+      "replace": "} else if (close >= 0) {\n      i = arithClose(s, i)",
+      "expectRed": [
+        "refuses git commit --no-verify after 40 nested arithmetic expansions within the timeout"
+      ],
+      "note": "The arithmetic close is scanned a second time at the reuse site; nested expansions exceed the test timeout (NO VERDICT)."
     }
   ],
   "notEncoded": [

@@ -15,7 +15,9 @@
         "keeps the lock for a branch tracking origin/master that was never pushed",
         "keeps the lock when origin/<branch> equals HEAD but was updated before the lock",
         "keeps the lock on a detached HEAD",
-        "keeps the lock when origin/<branch> reached HEAD by a fetch, not a push"
+        "keeps the lock when origin/<branch> reached HEAD by a fetch, not a push",
+        "keeps the lock when its mtime changed during the git checks",
+        "keeps the lock and exits 1 when the final stat fails with an error other than ENOENT"
       ],
       "note": "keep() exits 0 — every kept-lock refusal reports success."
     },
@@ -29,7 +31,8 @@
         "keeps the lock when HEAD differs from upstream",
         "clears the lock when the pushed commit is older than the lock but the push is newer",
         "clears the lock for a branch tracking origin/master that was pushed to origin/<branch>",
-        "keeps the lock when origin/<branch> reached HEAD by a fetch, not a push"
+        "keeps the lock when origin/<branch> reached HEAD by a fetch, not a push",
+        "exits 0 when the lock vanished during the git checks"
       ],
       "note": "The script exits 1 before reading the lock — the no-lock and cleared paths fail."
     },
@@ -87,6 +90,29 @@
       "replace": "void subject",
       "expectRed": ["keeps the lock when origin/<branch> reached HEAD by a fetch, not a push"],
       "note": "A fast-forward by git fetch counts as a push."
+    },
+    {
+      "id": "clear-review-gate-lock-final-mtime-ignored",
+      "find": "if (statSync(lock).mtimeMs !== lockMs) keep(",
+      "replace": "if (false) keep(",
+      "expectRed": ["keeps the lock when its mtime changed during the git checks"],
+      "note": "A lock changed during the git checks no longer keeps it."
+    },
+    {
+      "id": "clear-review-gate-lock-final-enoent-kept",
+      "find": "    if (err.code === 'ENOENT') process.exit(0)\n",
+      "replace": "",
+      "expectRed": ["exits 0 when the lock vanished during the git checks"],
+      "note": "A lock that vanished during the git checks keeps exit 1 instead of 0."
+    },
+    {
+      "id": "clear-review-gate-lock-final-stat-error-clears",
+      "find": "    keep(`lock stat failed: ${err.message}`)",
+      "replace": "    process.exit(0)",
+      "expectRed": [
+        "keeps the lock and exits 1 when the final stat fails with an error other than ENOENT"
+      ],
+      "note": "A final stat error other than ENOENT exits 0 instead of keeping the lock."
     }
   ]
 }

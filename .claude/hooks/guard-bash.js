@@ -15,8 +15,10 @@
  * values); each is refused when it: passes --no-verify (or a prefix >= --no-v) to git; runs git
  * commit with a short flag cluster containing n; assigns any LEFTHOOK* name except LEFTHOOK_VERBOSE
  * and LEFTHOOK_QUIET; sets core.hooksPath (git -c, git config, GIT_CONFIG_*); runs git clean -x/-X
- * or lefthook uninstall (also via npx, pnpm exec, pnpm dlx); deletes, moves, truncates or redirects
- * into .claude/review-gate.lock (or its directory, or a glob matching it). The lock is cleared by
+ * or lefthook uninstall (also via the runner forms `lefthookArgs` accepts); names .claude/review-gate.lock
+ * (or its directory, or a glob matching it) as the target of a `LOCK_VERBS` command, a `COPY_VERBS`
+ * destination naming the lock, or `.claude` with a lock-named source, `find` with a `FIND_ACTIONS` action,
+ * or a write redirect. The lock is cleared by
  * .claude/hooks/clear-review-gate-lock.mjs after a push or by a plan-critic dispatch.
  * `git config` naming core.hooksPath is allowed only as an explicit read (--get*, --list, `get`,
  * `list`, or the key alone). An unterminated quote, unbalanced substitution or heredoc with no
