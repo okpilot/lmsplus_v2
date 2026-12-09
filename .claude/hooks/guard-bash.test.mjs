@@ -477,6 +477,7 @@ test('allows a heredoc opened before a comment inside $()', () =>
 test('blocks git commit -n inside bash -Ec', () => expectBlocked("bash -Ec 'git commit -n -m x'"))
 test('allows bash -E with a script', () => expectAllowed('bash -E script.sh'))
 
+// GROUP: guard-bash-arith-rescan
 test('refuses git commit --no-verify after 40 nested arithmetic expansions within the timeout', () => {
   const nested = `${'$(('.repeat(40)}1${'))'.repeat(40)}`
   const r = runHook(payload(`echo ${nested}; git commit --no-verify`))

@@ -223,3 +223,52 @@ test('keeps the lock when origin/<branch> reached HEAD by a fetch, not a push', 
   assert.match(r.stderr, /not a push/)
   assert.equal(existsSync(lock(repo)), true)
 })
+
+// ---- #1901 CR round 2: the final re-stat ----
+// A `git` shim first on PATH runs the real git, then mutates the lock when argv holds `%gd` (the
+// script's last git call).
+function runWithShim(repo, mutation) {
+  const realGit = execFileSync('sh', ['-c', 'command -v git']).toString().trim()
+  const bin = path.join(path.dirname(repo), 'shim-bin')
+  mkdirSync(bin, { recursive: true })
+  const shim = path.join(bin, 'git')
+  writeFileSync(
+    shim,
+    `#!/bin/sh\n"${realGit}" "$@"\nrc=$?\ncase "$*" in *%gd*) ${mutation} ;; esac\nexit $rc\n`,
+    { mode: 0o755 },
+  )
+  assert.equal(existsSync(SCRIPT), true, 'clear-review-gate-lock.mjs must exist')
+  return runNode('clear-review-gate-lock.mjs', [SCRIPT], {
+    cwd: repo,
+    timeout: 15_000,
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, REVIEW_GATE_ROOT: repo },
+  })
+}
+
+// GROUP: clear-review-gate-lock-final-mtime-ignored
+test('keeps the lock when its mtime changed during the git checks', () => {
+  const repo = makeRepo()
+  setLock(repo, -100)
+  const r = runWithShim(repo, `touch -d 2000-01-01 "${lock(repo)}"`)
+  assert.equal(r.status, 1, r.stderr)
+  assert.equal(existsSync(lock(repo)), true)
+})
+
+// GROUP: clear-review-gate-lock-final-enoent-kept
+test('exits 0 when the lock vanished during the git checks', () => {
+  const repo = makeRepo()
+  setLock(repo, -100)
+  const r = runWithShim(repo, `rm -f "${lock(repo)}"`)
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(existsSync(lock(repo)), false)
+})
+
+// GROUP: clear-review-gate-lock-final-stat-error-clears
+test('keeps the lock and exits 1 when the final stat fails with an error other than ENOENT', () => {
+  const repo = makeRepo()
+  setLock(repo, -100)
+  const dot = path.join(repo, '.claude')
+  const r = runWithShim(repo, `rm -rf "${dot}" && touch "${dot}"`)
+  assert.equal(r.status, 1, r.stderr)
+  assert.ok(r.stderr.length > 0)
+})
