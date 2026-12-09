@@ -30,6 +30,10 @@ function flagsModeButton(line: string): boolean {
   return !isCommentOnly(line) && MODE_BUTTON.test(line) && !line.includes('expect(')
 }
 
+function scanModeButtons(src: string): number[] {
+  return src.split('\n').flatMap((line, i) => (flagsModeButton(line) ? [i + 1] : []))
+}
+
 describe('subject-trigger e2e locator', () => {
   it('helper source exports subjectTrigger filtered to visible elements', () => {
     expect(existsSync(HELPER)).toBe(true)
@@ -91,5 +95,33 @@ describe('subject-trigger e2e locator', () => {
     expect(flags(`page.locator('[data-testid="subject-trigger"]')`)).toBe(true)
     expect(flags('const id = `subject-trigger`')).toBe(true)
     expect(flags(`// page.getByTestId('subject-trigger')`)).toBe(false)
+  })
+
+  it('mode-button source scan flags multi-line, double-quoted and reordered locators and allows expect statements', () => {
+    expect(
+      scanModeButtons(`await page.getByRole('button', {\n  name: 'Study',\n}).click()`),
+    ).toEqual([1])
+    expect(scanModeButtons(`await page.getByRole("button", { name: "Study" }).click()`)).toEqual([
+      1,
+    ])
+    expect(
+      scanModeButtons(`await page.getByRole('button', { exact: true, name: 'Study' }).click()`),
+    ).toEqual([1])
+    expect(
+      scanModeButtons(
+        `await expect(\n  page.getByRole('button', { name: 'Study' })\n).toHaveAttribute('aria-pressed', 'true')`,
+      ),
+    ).toEqual([])
+    expect(
+      scanModeButtons(
+        `expect(x.filter({ has: page.getByRole('button', { name: 'Study' }) })).toBeVisible()`,
+      ),
+    ).toEqual([])
+    expect(scanModeButtons(`const a = 1\n// page.getByRole('button', { name: 'Study' })`)).toEqual(
+      [],
+    )
+    expect(
+      scanModeButtons(`const u = 'http://x'\npage.getByRole('button', { name: 'Study' })`),
+    ).toEqual([2])
   })
 })
