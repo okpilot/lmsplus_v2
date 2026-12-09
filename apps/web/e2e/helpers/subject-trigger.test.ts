@@ -24,6 +24,12 @@ function flags(line: string): boolean {
   return !isCommentOnly(line) && TEST_ID_TOKEN.test(line)
 }
 
+const MODE_BUTTON = /getByRole\('button'[^\n]*name:\s*'(Discovery|Study|Practice Exam)'/
+
+function flagsModeButton(line: string): boolean {
+  return !isCommentOnly(line) && MODE_BUTTON.test(line) && !line.includes('expect(')
+}
+
 describe('subject-trigger e2e locator', () => {
   it('helper source exports subjectTrigger filtered to visible elements', () => {
     expect(existsSync(HELPER)).toBe(true)
@@ -43,6 +49,39 @@ describe('subject-trigger e2e locator', () => {
           .flatMap((line, i) => (flags(line) ? [`${path.relative(E2E_DIR, f)}:${i + 1}`] : [])),
       )
     expect(offenders).toEqual([])
+  })
+
+  it('selectMode source clicks the mode button and awaits aria-pressed', () => {
+    const src = readFileSync(HELPER, 'utf8')
+    expect(src).toMatch(/export (async )?function selectMode\(/)
+    expect(src).toContain('aria-pressed')
+  })
+
+  it('no e2e file clicks a quiz mode button outside selectMode (assertion lines excepted)', () => {
+    const offenders = walk(E2E_DIR)
+      .filter((f) => f !== HELPER && f !== SELF)
+      .flatMap((f) =>
+        readFileSync(f, 'utf8')
+          .split('\n')
+          .flatMap((line, i) =>
+            flagsModeButton(line) ? [`${path.relative(E2E_DIR, f)}:${i + 1}`] : [],
+          ),
+      )
+    expect(offenders).toEqual([])
+  })
+
+  it('mode-button guard flags clicks and allows expect lines and comments', () => {
+    expect(flagsModeButton(`await page.getByRole('button', { name: 'Study' }).click()`)).toBe(true)
+    expect(
+      flagsModeButton(`const b = page.getByRole('button', { name: 'Practice Exam', exact: true })`),
+    ).toBe(true)
+    expect(
+      flagsModeButton(
+        `await expect(page.getByRole('button', { name: 'Discovery' })).toBeVisible()`,
+      ),
+    ).toBe(false)
+    expect(flagsModeButton(`// page.getByRole('button', { name: 'Study' })`)).toBe(false)
+    expect(flagsModeButton(`page.getByRole('button', { name: 'Start' })`)).toBe(false)
   })
 
   it('guard ignores import paths and flags each test-id spelling', () => {
