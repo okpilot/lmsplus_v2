@@ -208,3 +208,7 @@ export const E2E_REDTEAM_STAFF_READS_MARKER = '[E2E_REDTEAM_STAFF_READS]'
 export const E2E_REDTEAM_SETTLE_MARKER = '[E2E_REDTEAM_SETTLE]'
 // settle scope spec (Vectors QO, QP, #1939): written into fixture quiz_sessions as `config.e2e_marker`.
 export const E2E_REDTEAM_SETTLE_SCOPE_MARKER = '[E2E_REDTEAM_SETTLE_SCOPE]'
+// get_session_reports paging clamp spec (Vector QS, #1974): written into fixture quiz_sessions as `config.e2e_marker`.
+export const E2E_REDTEAM_QS_MARKER = '[E2E_REDTEAM_QS]'
+export const E2E_REDTEAM_QS_STUDENT_EMAIL = 'redteam-qs-paging-student@lmsplus.local'
+export const E2E_REDTEAM_QS_STUDENT_PASSWORD = 'redteam-qs-paging-student-2026!'

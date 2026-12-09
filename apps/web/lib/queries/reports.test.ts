@@ -24,6 +24,7 @@ vi.mock('./answered-item-counts', () => ({
   fetchAnsweredItemCounts: (...args: unknown[]) => mockFetchAnsweredItemCounts(...args),
 }))
 
+import { parsePageParam } from '@/lib/utils/parse-page-param'
 import { getSessionReports } from './reports'
 
 const DEFAULT_OPTS = { page: 1, sort: 'date' as const, dir: 'desc' as const }
@@ -163,6 +164,15 @@ describe('getSessionReports', () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.sessions[0]!.subjectCode).toBeNull()
+  })
+
+  it('keeps p_offset within INT range for a huge ?page', async () => {
+    mockRpc.mockResolvedValue({ data: [makeRpcRow()], error: null })
+
+    await getSessionReports({ page: parsePageParam('999999999999999'), sort: 'date', dir: 'desc' })
+
+    const args = mockRpc.mock.calls[0]?.[1] as { p_offset: number }
+    expect(args.p_offset).toBeLessThanOrEqual(2_147_483_647)
   })
 
   it('passes correct RPC parameters for page 2', async () => {

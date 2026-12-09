@@ -19,6 +19,7 @@ vi.mock('@repo/db/admin', () => ({
 
 // ---- Subject under test ---------------------------------------------------
 
+import { parsePageParam } from '@/lib/utils/parse-page-param'
 import { getDashboardKpis, getDashboardStudents, getRecentSessions, getWeakTopics } from './queries'
 import { type DashboardFilters, STUDENTS_PAGE_SIZE } from './types'
 
@@ -306,6 +307,15 @@ describe('getDashboardStudents', () => {
       'get_admin_dashboard_students',
       expect.objectContaining({ p_limit: STUDENTS_PAGE_SIZE, p_offset: 2 * STUDENTS_PAGE_SIZE }),
     )
+  })
+
+  it('keeps p_offset within INT range for a huge ?page', async () => {
+    mockStudentsRpc([])
+
+    await getDashboardStudents({ ...BASE_FILTERS, page: parsePageParam('999999999999999') })
+
+    const args = mockAuthRpc.mock.calls[0]?.[1] as { p_offset: number }
+    expect(args.p_offset).toBeLessThanOrEqual(2_147_483_647)
   })
 })
 
