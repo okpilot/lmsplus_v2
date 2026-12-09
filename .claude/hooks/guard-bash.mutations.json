@@ -87,7 +87,9 @@
         "allows an n inside the attached value of -m",
         "allows -n as the value of -m",
         "allows an n inside the attached value of -S",
-        "allows an n inside the attached value of -u"
+        "allows an n inside the attached value of -u",
+        "allows find .claude -exec grep (read-only exec verb)",
+        "allows find .claude -exec cat (read-only exec verb)"
       ],
       "note": "Forces the allow path to exit 2 instead of 0 — a benign command is blocked too."
     },
