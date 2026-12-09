@@ -141,14 +141,15 @@ function matchParen(s, open, arith = false) {
   const heredocs = []
   for (let i = open; i < s.length; i++) {
     const c = s[i]
+    const close = c === '$' ? arithClose(s, i) : -1
     if (c === '\\') i++
     else if (c === "'" || c === '"') {
       let j = i + 1
       while (j < s.length && s[j] !== c) j += c === '"' && s[j] === '\\' ? 2 : 1
       if (j >= s.length) throw new ParseError('unterminated quote')
       i = j
-    } else if (c === '$' && arithClose(s, i) >= 0) {
-      i = arithClose(s, i)
+    } else if (close >= 0) {
+      i = close
     } else if (!arith && c === '#' && (i === open + 1 || /[\s;&|()]/.test(s[i - 1]))) {
       const e = s.indexOf('\n', i)
       i = e < 0 ? s.length : e - 1
@@ -531,7 +532,7 @@ function commitSkipsHooks(args) {
     const a = args[i]
     if (a === '--') return false
     if (COMMIT_VALUE_LONG.has(a)) i++
-    else if (/^-[a-zA-Z]+$/.test(a)) {
+    else if (/^-[a-zA-Z]/.test(a)) {
       for (let k = 1; k < a.length; k++) {
         if (a[k] === 'n') return true
         if (!'mFCctuS'.includes(a[k])) continue

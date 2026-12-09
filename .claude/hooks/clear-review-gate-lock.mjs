@@ -3,7 +3,6 @@
 // ref's newest reflog entry is a push (subject `update by push`; the push time, not the commit time)
 // in a later second than the lock's mtime. The remote is always `origin`; a detached HEAD keeps the lock.
 // Exit 0: no lock, or lock cleared. Exit 1: lock kept (reason on stderr); git failures keep the lock.
-// guard-bash.js refuses every other lock delete.
 
 import { execFileSync } from 'node:child_process'
 import { existsSync, rmSync, statSync } from 'node:fs'
@@ -46,6 +45,12 @@ try {
   if (!Number.isFinite(pushedSec)) keep(`no reflog time for ${pushedRef}.`)
   if (pushedSec <= Math.floor(lockMs / 1000))
     keep(`${pushedRef} was updated before the lock was set.`)
+  try {
+    if (statSync(lock).mtimeMs !== lockMs) keep('the lock changed during the check.')
+  } catch (err) {
+    if (err.code === 'ENOENT') process.exit(0)
+    keep(`lock stat failed: ${err.message}`)
+  }
   rmSync(lock, { force: true })
   process.exit(0)
 } catch (err) {

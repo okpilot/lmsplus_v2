@@ -27,7 +27,7 @@ pre-commit:
     # While a review round is open, refuse a commit unless the index is non-empty AND every staged
     # path is exempt per `isExemptWhileLocked` (.claude/hooks/review-gate-exempt.js), the predicate
     # review-gate.js applies to an edit. A plan-critic dispatch clears the lock.
-    # Outside the gate: a commit that skips lefthook's hooks or changes the gate's own inputs (hook files, lefthook.yml/lefthook-local.yml, the lock file) in the working tree. guard-bash.js refuses the Bash-tool routes.
+    # Outside the gate: a commit that skips lefthook's hooks or changes the gate's own inputs (hook files, lefthook.yml/lefthook-local.yml, the lock file) in the working tree.
     # NO glob. lefthook skips a command when nothing is staged; the `commit-msg` copy runs on every commit.
     # Commands run alphabetically by name, not in file order; a failure does not stop the rest (no piped: true).
     review-gate-lock:

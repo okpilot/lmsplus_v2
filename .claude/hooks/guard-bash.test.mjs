@@ -127,8 +127,8 @@ test('blocks a short cluster with a quoted attached message value', () =>
   expectBlocked("git commit -nm'fix: thing 2'"))
 // GROUP: guard-bash-short-value-stops-scan
 test('allows an n inside the attached value of -m', () => expectAllowed('git commit -mn1'))
+// GROUP: guard-bash-short-value-skips-next-arg
 test('allows -n as the value of -m', () => expectAllowed('git commit -m -n'))
-// GROUP: guard-bash-short-value-stops-scan
 test('allows an n inside the attached value of -S', () => expectAllowed('git commit -Sn1 -m x'))
 test('allows an n inside the attached value of -u', () => expectAllowed('git commit -un -m x'))
 

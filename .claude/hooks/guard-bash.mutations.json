@@ -145,7 +145,9 @@
         "blocks git commit -n inside a substitution within arithmetic",
         "blocks git commit -n split by a continuation inside the command name",
         "blocks git commit -n on the line after a comment inside $()",
-        "blocks git commit -n inside bash -Ec"
+        "blocks git commit -n inside bash -Ec",
+        "blocks a short cluster with an attached message value",
+        "blocks a short cluster with a quoted attached message value"
       ],
       "note": "git commit -n (alone or clustered) is no longer refused."
     },
@@ -460,13 +462,30 @@
       "replace": "/^-[a-z]*c[a-z]*$/",
       "expectRed": ["blocks git commit -n inside bash -Ec"],
       "note": "The shell -c cluster match is lowercase-only again, so bash -Ec hides its command string."
+    },
+    {
+      "id": "guard-bash-short-value-skips-next-arg",
+      "find": "if (k === a.length - 1 && 'mFCct'.includes(a[k])) i++",
+      "replace": "if (k === a.length - 1 && 'mFCct'.includes(a[k])) i += 0",
+      "expectRed": ["allows -n as the value of -m"],
+      "note": "A trailing -m/-F/-C/-c/-t no longer consumes the next argument, so a following -n value counts as -n."
+    },
+    {
+      "id": "guard-bash-short-value-stops-scan",
+      "find": "'mFCctuS'.includes(a[k])",
+      "replace": "'FCctuS'.includes(a[k])",
+      "expectRed": ["allows an n inside the attached value of -m", "allows -n as the value of -m"],
+      "note": "-m no longer ends the cluster scan, so an n in its value counts as -n."
+    },
+    {
+      "id": "guard-bash-cp-attached-target-directory",
+      "find": "target = val ?? args[++i] ?? ''",
+      "replace": "target = args[++i] ?? ''",
+      "expectRed": ["blocks cp --target-directory=.claude of a lock-named source"],
+      "note": "An attached --target-directory=DIR value is ignored."
     }
   ],
   "notEncoded": [
-    {
-      "claim": "commitSkipsHooks: drop the `i++` that skips the value of a trailing -m/-F/-C/-c/-t",
-      "why": "No fixture reaches it: the test messages are single tokens that are not short-flag clusters, so skipping or not skipping them gives the same verdict. A fixture such as `git commit -m -n` would pin it."
-    },
     {
       "claim": "guard-bash.test.mjs 'fails closed on an oversized payload whose valid JSON carries a blocked command': drop the `if (oversizedPayload) return` short-circuit in the 'end' handler",
       "why": "Unreachable: a >1MB valid-JSON payload exits 2 before the 'end' handler runs — `process.stdin.destroy()` plus the `process.exit(2)` queued in the stderr-write callback end the process first. The short-circuit is defensive depth; no fixture reddens its removal. The size branch is graded by guard-bash-oversize-allowed."
