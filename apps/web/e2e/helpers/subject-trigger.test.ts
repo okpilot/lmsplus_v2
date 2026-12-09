@@ -226,4 +226,11 @@ describe('subject-trigger e2e locator', () => {
     expect(enabled).toBeGreaterThan(-1)
     expect(enabled).toBeLessThan(src.indexOf('toPass'))
   })
+
+  it('selectMode source clicks the mode button inside its retry loop', () => {
+    const src = readFileSync(HELPER, 'utf8')
+    expect(blankComments(src)).toMatch(
+      /expect\(\s*async[\s\S]*?button\.click\([\s\S]*?\)\.toPass\(/,
+    )
+  })
 })
