@@ -308,6 +308,8 @@ test('blocks git commit --no-verify behind stdbuf', () =>
 // GROUP: guard-bash-wrapper-names-allowed
 test('blocks git commit --no-verify behind ionice', () =>
   expectBlocked('ionice -c 3 git commit --no-verify -m x'))
+// GROUP: guard-bash-ionice-t-consumes
+test('blocks ionice -t git commit -n', () => expectBlocked('ionice -t git commit -n -m x'))
 // GROUP: guard-bash-wrapper-names-allowed
 test('blocks git commit --no-verify behind setsid', () =>
   expectBlocked('setsid git commit --no-verify -m x'))
@@ -437,6 +439,23 @@ test('blocks rm of a glob under a globbed .claude directory', () =>
   expectBlocked('rm -f .cl*/review-*'))
 test('allows rm -f *', () => expectAllowed('rm -f *'))
 test('blocks rm of a bare review-* glob', () => expectBlocked('rm review-*'))
+
+// GROUP: guard-bash-glob-star-run-linear
+test('blocks rm of the lock after a 40-star glob word', () =>
+  expectBlocked(`rm ${'*'.repeat(40)}z; rm .claude/review-gate.lock`))
+
+// GROUP: guard-bash-glob-dir-any-segment
+test('allows rm -rf packages/*/dist/*', () => expectAllowed('rm -rf packages/*/dist/*'))
+// GROUP: guard-bash-glob-dir-any-segment
+test('allows rm -rf apps/*/.turbo/*', () => expectAllowed('rm -rf apps/*/.turbo/*'))
+// GROUP: guard-bash-glob-dot-led-dropped
+test('allows rm -f */*.lock', () => expectAllowed('rm -f */*.lock'))
+// GROUP: guard-bash-glob-dot-candidate
+test('blocks rm -f .c*/*.lock', () => expectBlocked('rm -f .c*/*.lock'))
+// GROUP: guard-bash-glob-dot-candidate
+test('blocks rm -f .*/*', () => expectBlocked('rm -f .*/*'))
+// GROUP: guard-bash-glob-dot-candidate
+test('blocks rm -f .*//*', () => expectBlocked('rm -f .*//*'))
 
 // GROUP: guard-bash-cp-destination-only
 test('allows cp of a file into the .claude directory', () => expectAllowed('cp foo.json .claude/'))
