@@ -469,10 +469,10 @@
     },
     {
       "id": "guard-bash-glob-dir-any-segment",
-      "find": "!isClaudeDirCandidate(dir) && !/(^|\\/)\\.claude(\\/|$)/.test(dir))",
-      "replace": "!/[*?[]/.test(dir) && !/(^|\\/)\\.claude(\\/|$)/.test(dir))",
+      "find": "  if (segment === '.claude') return true",
+      "replace": "  if (/[*?[]/.test(dir)) return true",
       "expectRed": ["allows rm -rf packages/*/dist/*", "allows rm -rf apps/*/.turbo/*"],
-      "note": "Any glob directory part counts as a lock-directory candidate again."
+      "note": "Any glob character in the directory part counts as a lock-directory candidate again, at its source in isClaudeDirCandidate."
     },
     {
       "id": "guard-bash-glob-dot-led-dropped",
