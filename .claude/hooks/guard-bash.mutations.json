@@ -99,7 +99,7 @@
     },
     {
       "id": "guard-bash-no-verify-allowed",
-      "find": "if (args.some(isNoVerify)) {",
+      "find": "if (!GIT_READ_SUBS.has(sub) && args.some(isNoVerify)) {",
       "replace": "if (false) {",
       "expectRed": [
         "blocks git commit --no-verify",
@@ -237,7 +237,6 @@
         "blocks rm -f of a quoted absolute lock path",
         "blocks the former step-11 rm command",
         "blocks truncate -s0 on the lock",
-        "blocks mv of the lock",
         "blocks rm with a glob matching the lock",
         "blocks rm -rf .claude",
         "blocks a lock rm chained after another command",
@@ -252,7 +251,25 @@
         "blocks rm -f .*//*",
         "blocks dd of= a glob onto the lock"
       ],
-      "note": "rm, mv, truncate and the other lock verbs on the lock are no longer refused. The 40-star word and dot-led glob-directory cases are unblocked too. blocks dd of= a glob onto the lock also goes red."
+      "note": "rm, truncate and the other lock verbs on the lock are no longer refused. The 40-star word and dot-led glob-directory cases are unblocked too. blocks dd of= a glob onto the lock also goes red."
+    },
+    {
+      "id": "guard-bash-read-subs-ignored",
+      "find": "!GIT_READ_SUBS.has(sub) &&",
+      "replace": "true &&",
+      "expectRed": [
+        "allows --no-verify as a git grep pattern after --",
+        "allows --no-verify as a git grep -e pattern",
+        "allows git log --grep --no-verify"
+      ],
+      "note": "--no-verify is refused after read-only git subcommands too, so a git grep or git log argument of that spelling is blocked."
+    },
+    {
+      "id": "guard-bash-mv-any-target",
+      "find": "copyOperands(args).sources.some(isLockTarget) || copyOverwritesLock(args)",
+      "replace": "args.some(isLockTarget)",
+      "expectRed": ["allows mv of a file into .claude/"],
+      "note": "mv tests every operand as a lock target again, so moving a file into .claude/ is refused."
     },
     {
       "id": "guard-bash-find-delete-allowed",

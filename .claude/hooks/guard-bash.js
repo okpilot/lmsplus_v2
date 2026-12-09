@@ -36,7 +36,12 @@
  * a glob directory reaching `.claude` through `.` or `..` segments, `NAME+=` assignments (`LEFTHOOK+=0`), `printf -v` or bare `export` of a name starting LEFTHOOK or GIT_CONFIG,
  * `sed -i` or `install` on the lock, a lock reached only through `find -iname`/`-regex` with no `.claude` or lock-name word,
  * a shell with `dotglob` or `GLOBIGNORE` set, `function NAME { ...; }` bodies, `eval --`, a quoted or escaped
- * `NAME=value` after `env`/`sudo`, `trap` command strings.
+ * `NAME=value` after `env`/`sudo`, `trap` command strings, a glob naming the `.claude` directory itself
+ * (`rm -rf .claude*`), a `sudo`/`xargs` short cluster ending in a value option (`sudo -iu root`),
+ * `touch -d` on the lock (the clear script reads its mtime). Refused as unparseable: `$'...'` holding an
+ * escaped quote (`\'`) inside `$(...)`. Refused though harmless: `git config --get-urlmatch` or
+ * `--get-color` on core.hooksPath, and a `git commit --trailer` or `--pathspec-from-file` value starting `-n`.
+ * `--no-verify` is not refused after the read-only subcommands named in `GIT_READ_SUBS`.
  * A word is a lock target when it ends `review-gate.lock`, or is or ends in a `.claude` or `.claude/` path segment; a glob word also is
  * when its directory part is or ends in a `.claude` path segment or its last segment is a dot-led glob that can match `.claude`, or when its directory part is
  * empty, `.` or has a non-last `.claude` segment and its name (outside `[...]`) holds a letter and can
@@ -479,7 +484,18 @@ function simpleCommands(src, depth = 0) {
 }
 
 const HOOKSPATH = /core\.hookspath/i
-const LOCK_VERBS = new Set(['rm', 'unlink', 'mv', 'truncate', 'shred', 'tee', 'dd'])
+const LOCK_VERBS = new Set(['rm', 'unlink', 'truncate', 'shred', 'tee', 'dd'])
+/** Git subcommands that only read; `--no-verify` after one is a search or log argument. */
+const GIT_READ_SUBS = new Set([
+  'grep',
+  'log',
+  'show',
+  'diff',
+  'shortlog',
+  'blame',
+  'rev-list',
+  'reflog',
+])
 const COPY_VERBS = new Set(['cp', 'ln'])
 const GIT_GLOBAL_WITH_ARG = new Set([
   '-C',
@@ -629,7 +645,7 @@ function gitRefusal(args) {
   }
   const sub = args[i]
   const rest = args.slice(i + 1)
-  if (args.some(isNoVerify)) {
+  if (!GIT_READ_SUBS.has(sub) && args.some(isNoVerify)) {
     return sub === 'push'
       ? 'Refusing --no-verify (skips the pre-push gate)'
       : 'Refusing --no-verify (skips the commit gate)'
@@ -703,9 +719,15 @@ function findRefusal(args) {
   return args.some((a, i) => FIND_EXEC.has(a) && !FIND_READONLY_EXEC.has(base(args[i + 1] ?? '')))
 }
 
+/** True when `mv args` moves the lock or the `.claude` directory away, or writes onto the lock. */
+function mvRefusal(args) {
+  return copyOperands(args).sources.some(isLockTarget) || copyOverwritesLock(args)
+}
+
 function lockRefusal(name, cmd) {
   const args = cmd.argv.slice(1)
   if (LOCK_VERBS.has(name) && args.some(isLockTarget)) return LOCK_REASON
+  if (name === 'mv' && mvRefusal(args)) return LOCK_REASON
   if (COPY_VERBS.has(name) && copyOverwritesLock(args)) return LOCK_REASON
   if (name === 'find' && findRefusal(args)) return LOCK_REASON
   if (cmd.redirs.some((r) => r.kind === 'out' && isLockTarget(r.target))) return LOCK_REASON
