@@ -624,7 +624,7 @@
       "id": "guard-bash-refusal-exit-nonblocking",
       "find": "message, () => process.exit(2))",
       "replace": "message, () => process.exit(1))",
-      "expectRed": [],
+      "expectRed": ["blocks git commit --no-verify"],
       "note": "The refusal path exits 1 instead of 2: the refusal text reaches stderr but the tool call proceeds."
     },
     {
