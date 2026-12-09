@@ -17,7 +17,7 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import { CONSENT_COOKIE } from '../../lib/consent/versions'
-import { subjectTrigger } from '../helpers/subject-trigger'
+import { selectMode, subjectTrigger } from '../helpers/subject-trigger'
 import { cleanupStudentActiveSessions, getAdminClient } from '../helpers/supabase'
 import { E2E_REDTEAM_HZ_MARKER } from './helpers/seed-markers'
 import {
@@ -44,7 +44,7 @@ async function captureActions(page: Page): Promise<Captured> {
   const watch = watchServerActions(page)
   await page.goto('/app/quiz')
   await expect(page.getByRole('heading', { name: 'Quiz' })).toBeVisible({ timeout: 15_000 })
-  await page.getByRole('button', { name: 'Study', exact: true }).click()
+  await selectMode(page, 'Study')
   const trigger = subjectTrigger(page, 'Study')
   await trigger.waitFor({ state: 'visible' })
   await trigger.click()

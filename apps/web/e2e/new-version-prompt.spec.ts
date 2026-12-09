@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { startStudyQuiz, submitFirstOption } from './helpers/quiz-session'
 import { resetStudentQuizSessions, SESSION_ID_URL } from './helpers/quiz-session-id'
-import { subjectTrigger } from './helpers/subject-trigger'
+import { selectMode, subjectTrigger } from './helpers/subject-trigger'
 import { TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json' })
@@ -149,7 +149,7 @@ async function openDialog(page: Page, current: { value: string }) {
 async function startStudyQuizClientSide(page: Page) {
   await page.locator('a[href="/app/quiz"]:visible').first().click()
   await expect(page.getByRole('heading', { name: 'Quiz' })).toBeVisible()
-  await page.getByRole('button', { name: 'Study', exact: true }).click()
+  await selectMode(page, 'Study')
   const trigger = subjectTrigger(page, 'Study')
   await trigger.waitFor({ state: 'visible' })
   await trigger.click()

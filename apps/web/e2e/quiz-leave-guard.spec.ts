@@ -10,7 +10,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { acceptBeforeUnload } from './helpers/before-unload'
 import { readServerAnsweredCount, startStudyQuiz, submitFirstOption } from './helpers/quiz-session'
 import { resetStudentQuizSessions, SESSION_ID_URL } from './helpers/quiz-session-id'
-import { subjectTrigger } from './helpers/subject-trigger'
+import { selectMode, subjectTrigger } from './helpers/subject-trigger'
 import { TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json', viewport: { width: 1280, height: 900 } })
@@ -19,10 +19,7 @@ const OPTION = '[data-testid^="option-"]'
 
 async function startMetExam(page: Page): Promise<void> {
   await page.goto('/app/quiz')
-  const examMode = page.getByRole('button', { name: 'Practice Exam', exact: true })
-  await expect(examMode).toBeEnabled({ timeout: 10_000 })
-  await examMode.click()
-  await expect(examMode).toHaveAttribute('aria-pressed', 'true')
+  await selectMode(page, 'Practice Exam')
   await subjectTrigger(page, 'Practice Exam').click()
   await page.locator('[data-testid="subject-option"]').filter({ hasText: '050' }).first().click()
   await page.getByRole('button', { name: 'Start Practice Exam' }).click()

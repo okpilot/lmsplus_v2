@@ -4,7 +4,7 @@ import {
   isServerActionPost,
   readServerAnsweredCount,
 } from './helpers/quiz-session'
-import { subjectTrigger } from './helpers/subject-trigger'
+import { selectMode, subjectTrigger } from './helpers/subject-trigger'
 import { cleanupStudentActiveSessions, TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json' })
@@ -26,9 +26,7 @@ async function startPracticeExam(page: Page): Promise<void> {
   ) {
     throw new Error('a practice exam is already in progress: cleanup did not run')
   }
-  const examMode = page.getByRole('button', { name: 'Practice Exam', exact: true })
-  await examMode.click()
-  await expect(examMode).toHaveAttribute('aria-pressed', 'true')
+  await selectMode(page, 'Practice Exam')
   await subjectTrigger(page, 'Practice Exam').click()
   await page.locator('[data-testid="subject-option"]').filter({ hasText: '050' }).first().click()
   await page.getByRole('button', { name: 'Start Practice Exam' }).click()
