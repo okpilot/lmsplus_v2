@@ -116,9 +116,10 @@
         "blocks git commit --no-verify behind setsid",
         "blocks git commit --no-verify behind chronic",
         "blocks --no-verify after a line continuation behind &&",
-        "refuses git commit --no-verify after 40 nested arithmetic expansions within the timeout"
+        "refuses git commit --no-verify after 40 nested arithmetic expansions within the timeout",
+        "blocks git commit --no-verify inside eval"
       ],
-      "note": "git --no-verify is no longer refused."
+      "note": "git --no-verify is no longer refused. Includes the eval-wrapped form."
     },
     {
       "id": "guard-bash-no-verify-prefix-allowed",
@@ -154,9 +155,10 @@
         "blocks git commit -n on the line after a comment inside $()",
         "blocks git commit -n inside bash -Ec",
         "blocks a short cluster with an attached message value",
-        "blocks a short cluster with a quoted attached message value"
+        "blocks a short cluster with a quoted attached message value",
+        "blocks git -C dir commit -n"
       ],
-      "note": "git commit -n (alone or clustered) is no longer refused."
+      "note": "git commit -n (alone or clustered) is no longer refused. Includes -n after git -C <dir>."
     },
     {
       "id": "guard-bash-lefthook-env-allowed",
@@ -184,9 +186,13 @@
         "blocks git config unset core.hooksPath",
         "blocks git config set core.hooksPath x",
         "blocks git config --add core.hooksPath x",
-        "blocks git config --replace-all core.hooksPath x"
+        "blocks git config --replace-all core.hooksPath x",
+        "blocks GIT_CONFIG_KEY_0=core.hooksPath assignment",
+        "blocks git --config-env=core.hooksPath=HP commit",
+        "blocks git --config-env core.hooksPath=HP commit",
+        "blocks git -C dir config core.hooksPath"
       ],
-      "note": "core.hooksPath overrides (git -c, git config) are no longer refused."
+      "note": "core.hooksPath overrides (git -c, git config) are no longer refused. Includes GIT_CONFIG_* assignments, --config-env and git -C forms."
     },
     {
       "id": "guard-bash-lefthook-uninstall-allowed",
@@ -401,9 +407,10 @@
       "expectRed": [
         "blocks git config core.hooksPath",
         "blocks git config unset core.hooksPath",
-        "blocks git config set core.hooksPath x"
+        "blocks git config set core.hooksPath x",
+        "blocks git -C dir config core.hooksPath"
       ],
-      "note": "git config naming core.hooksPath is allowed in every form that carries no write flag."
+      "note": "git config naming core.hooksPath is allowed in every form that carries no write flag. Includes git -C <dir> config."
     },
     {
       "id": "guard-bash-hookspath-write-refused",
@@ -521,6 +528,34 @@
         "refuses git commit --no-verify after 40 nested arithmetic expansions within the timeout"
       ],
       "note": "The arithmetic close is scanned a second time at the reuse site; nested expansions exceed the test timeout (NO VERDICT)."
+    },
+    {
+      "id": "guard-bash-eval-unscanned",
+      "find": "if (name === 'eval') inner = rest.join(' ')",
+      "replace": "if (name === 'eval_') inner = rest.join(' ')",
+      "expectRed": ["blocks git commit --no-verify inside eval"],
+      "note": "eval arguments are not rescanned as a command."
+    },
+    {
+      "id": "guard-bash-git-config-env-assign-allowed",
+      "find": "name.startsWith('GIT_CONFIG') &&",
+      "replace": "name.startsWith('GIT_CONFIG_NONE') &&",
+      "expectRed": ["blocks GIT_CONFIG_KEY_0=core.hooksPath assignment"],
+      "note": "GIT_CONFIG_* env assignments naming core.hooksPath are no longer refused."
+    },
+    {
+      "id": "guard-bash-attached-hookspath-allowed",
+      "find": "} else if (HOOKSPATH.test(a)) return HOOKSPATH_REASON",
+      "replace": "} else if (false) return HOOKSPATH_REASON",
+      "expectRed": ["blocks git --config-env=core.hooksPath=HP commit"],
+      "note": "The attached --config-env=core.hooksPath form is no longer refused."
+    },
+    {
+      "id": "guard-bash-git-global-arg-unskipped",
+      "find": "else i += GIT_GLOBAL_WITH_ARG.has(a) ? 2 : 1",
+      "replace": "else i += 1",
+      "expectRed": ["blocks git -C dir commit -n", "blocks git -C dir config core.hooksPath"],
+      "note": "The value of a git global option (-C <dir>) is read as the subcommand, hiding the real one."
     }
   ],
   "notEncoded": [

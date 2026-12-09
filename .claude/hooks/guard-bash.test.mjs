@@ -505,3 +505,32 @@ test('refuses git commit --no-verify after 40 nested arithmetic expansions withi
   assert.equal(r.status, 2)
   assert.match(r.stderr, /no-verify/)
 })
+
+// GROUP: guard-bash-eval-unscanned
+// GROUP: guard-bash-no-verify-allowed
+test('blocks git commit --no-verify inside eval', () =>
+  expectBlocked("eval 'git commit --no-verify -m x'"))
+
+// GROUP: guard-bash-git-config-env-assign-allowed
+// GROUP: guard-bash-hookspath-allowed
+test('blocks GIT_CONFIG_KEY_0=core.hooksPath assignment', () =>
+  expectBlocked(
+    'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m x',
+  ))
+
+// GROUP: guard-bash-attached-hookspath-allowed
+// GROUP: guard-bash-hookspath-allowed
+test('blocks git --config-env=core.hooksPath=HP commit', () =>
+  expectBlocked('git --config-env=core.hooksPath=HP commit'))
+// GROUP: guard-bash-hookspath-allowed
+test('blocks git --config-env core.hooksPath=HP commit', () =>
+  expectBlocked('git --config-env core.hooksPath=HP commit'))
+
+// GROUP: guard-bash-git-global-arg-unskipped
+// GROUP: guard-bash-short-n-allowed
+test('blocks git -C dir commit -n', () => expectBlocked('git -C /repo commit -n -m x'))
+// GROUP: guard-bash-git-global-arg-unskipped
+// GROUP: guard-bash-hookspath-allowed
+// GROUP: guard-bash-hookspath-read-widened
+test('blocks git -C dir config core.hooksPath', () =>
+  expectBlocked('git -C /repo config core.hooksPath /dev/null'))
