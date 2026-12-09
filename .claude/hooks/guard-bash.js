@@ -16,8 +16,8 @@
  * commit with a short flag cluster containing n; assigns any LEFTHOOK* name except LEFTHOOK_VERBOSE
  * and LEFTHOOK_QUIET; sets core.hooksPath (git -c, git config, GIT_CONFIG_*); runs git clean -x/-X
  * or lefthook uninstall (also via npx, pnpm exec, pnpm dlx); deletes, moves, truncates or redirects
- * into .claude/review-gate.lock (or its directory, or a glob matching it). The lock is cleared only
- * by .claude/hooks/clear-review-gate-lock.mjs.
+ * into .claude/review-gate.lock (or its directory, or a glob matching it). The lock is cleared by
+ * .claude/hooks/clear-review-gate-lock.mjs after a push or by a plan-critic dispatch.
  * `git config` naming core.hooksPath is allowed only as an explicit read (--get*, --list, `get`,
  * `list`, or the key alone). An unterminated quote, unbalanced substitution or heredoc with no
  * terminator is refused as an unparseable command; a digit-only `<<` delimiter is a shift, so
