@@ -108,7 +108,7 @@ function expectAllowed(command) {
   assert.equal(r.status, 0, `expected allow: ${command}\n${r.stderr}`)
 }
 
-// GROUP: guard-bash-no-verify-allowed
+// GROUP: guard-bash-no-verify-allowed, guard-bash-refusal-exit-nonblocking
 test('blocks git commit --no-verify', () => expectBlocked('git commit --no-verify -m x'))
 // GROUP: guard-bash-no-verify-allowed
 test('blocks git push --no-verify', () => expectBlocked('git push --no-verify origin b'))
@@ -132,7 +132,7 @@ test('allows -n as the value of -m', () => expectAllowed('git commit -m -n'))
 test('allows an n inside the attached value of -S', () => expectAllowed('git commit -Sn1 -m x'))
 test('allows an n inside the attached value of -u', () => expectAllowed('git commit -un -m x'))
 
-// GROUP: guard-bash-lefthook-env-allowed
+// GROUP: guard-bash-lefthook-env-allowed, guard-bash-refusal-exit-nonblocking
 test('blocks LEFTHOOK=0 env prefix', () => expectBlocked('LEFTHOOK=0 git commit -m x'))
 // GROUP: guard-bash-lefthook-env-allowed
 test('blocks LEFTHOOK_EXCLUDE env prefix', () =>
@@ -145,14 +145,14 @@ test('blocks LEFTHOOK_CONFIG env prefix', () => expectBlocked('LEFTHOOK_CONFIG=x
 // GROUP: guard-bash-hookspath-allowed
 test('blocks git -c core.hooksPath override', () =>
   expectBlocked('git -c core.hooksPath=/dev/null commit -m x'))
-// GROUP: guard-bash-hookspath-allowed
+// GROUP: guard-bash-hookspath-allowed, guard-bash-refusal-exit-nonblocking
 test('blocks git config core.hooksPath', () => expectBlocked('git config core.hooksPath x'))
 // GROUP: guard-bash-lefthook-uninstall-allowed
 test('blocks lefthook uninstall', () => expectBlocked('lefthook uninstall'))
 // GROUP: guard-bash-clean-x-allowed
 test('blocks git clean -fdX', () => expectBlocked('git clean -fdX'))
 
-// GROUP: guard-bash-lock-target-allowed
+// GROUP: guard-bash-lock-target-allowed, guard-bash-refusal-exit-nonblocking
 test('blocks rm -f of the lock', () => expectBlocked('rm -f .claude/review-gate.lock'))
 // GROUP: guard-bash-lock-target-allowed
 test('blocks rm of a quoted absolute lock path', () =>
@@ -201,7 +201,7 @@ test('blocks rm -rf .claude', () => expectBlocked('rm -rf .claude'))
 test('blocks a lock rm chained after another command', () =>
   expectBlocked('echo hi; rm -f .claude/review-gate.lock'))
 
-// GROUP: guard-bash-unterminated-quote-allowed
+// GROUP: guard-bash-unterminated-quote-allowed, guard-bash-refusal-exit-nonblocking
 test('fails closed on an unterminated quote (unparseable command)', () => {
   const r = runHook(payload('git commit -m "oops'))
   assert.equal(r.status, 2)
@@ -570,3 +570,16 @@ test('blocks git -C dir commit -n', () => expectBlocked('git -C /repo commit -n 
 // GROUP: guard-bash-hookspath-read-widened
 test('blocks git -C dir config core.hooksPath', () =>
   expectBlocked('git -C /repo config core.hooksPath /dev/null'))
+
+// GROUP: guard-bash-heredoc-body-unscanned
+test('blocks git commit -n inside $() in an unquoted heredoc body', () =>
+  expectBlocked('cat <<EOF\n$(git commit -n -m x)\nEOF'))
+test('allows git commit -n text in a quoted heredoc body', () =>
+  expectAllowed("cat <<'EOF'\n$(git commit -n -m x)\nEOF"))
+// GROUP: guard-bash-dd-of-unstripped
+test('blocks dd of= a glob onto the lock', () =>
+  expectBlocked('dd if=/dev/null of=.claude/review-gate.l*'))
+// GROUP: guard-bash-amp-redirect-unread
+test('blocks &> onto the lock', () => expectBlocked(': &> .claude/review-gate.lock'))
+// GROUP: guard-bash-amp-redirect-unread
+test('blocks &>> onto the lock', () => expectBlocked(': &>> .claude/review-gate.lock'))

@@ -619,6 +619,34 @@
         "blocks git -C dir config core.hooksPath"
       ],
       "note": "The value of a git global option (-C <dir>) is read as the subcommand, hiding the real one; `git -C x push --no-verify` in the push-reason test then reports the commit-gate reason, because the subcommand reads as `x` instead of `push`."
+    },
+    {
+      "id": "guard-bash-refusal-exit-nonblocking",
+      "find": "message, () => process.exit(2))",
+      "replace": "message, () => process.exit(1))",
+      "expectRed": [],
+      "note": "The refusal path exits 1 instead of 2: the refusal text reaches stderr but the tool call proceeds."
+    },
+    {
+      "id": "guard-bash-heredoc-body-unscanned",
+      "find": "if (!h.quoted) this.substitutions(body)",
+      "replace": "void h",
+      "expectRed": ["blocks git commit -n inside $() in an unquoted heredoc body"],
+      "note": "A command substitution inside an unquoted heredoc body is no longer scanned, so `git commit -n` in it is not refused."
+    },
+    {
+      "id": "guard-bash-dd-of-unstripped",
+      "find": "raw.replace(/^of=/, '')",
+      "replace": "raw",
+      "expectRed": ["blocks dd of= a glob onto the lock"],
+      "note": "The `of=` prefix stays on the lock-target operand, so a glob matching the lock (`of=.claude/review-gate.l*`) no longer matches. The literal `.lock` form stays refused through endsWith."
+    },
+    {
+      "id": "guard-bash-amp-redirect-unread",
+      "find": "this.i += src[this.i + 2] === '>' ? 3 : 2\n      this.pending = 'out'",
+      "replace": "this.i += src[this.i + 2] === '>' ? 3 : 2\n      this.pending = null",
+      "expectRed": ["blocks &> onto the lock", "blocks &>> onto the lock"],
+      "note": "The target after `&>` / `&>>` is no longer read as a redirect target, so a write onto the lock is not refused."
     }
   ],
   "notEncoded": [
