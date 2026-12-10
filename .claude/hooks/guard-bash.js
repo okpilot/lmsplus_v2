@@ -39,7 +39,7 @@
  * `NAME=value` after `env`/`sudo`, `trap` command strings, a glob naming the `.claude` directory itself
  * (`rm -rf .claude*`), a `sudo`/`xargs` short cluster ending in a value option (`sudo -iu root`),
  * `touch -d` on the lock (the clear script reads its mtime), `git diff`/`log`/`show` `--output`/`-o` onto the lock, `find -exec`, `watch`, `script -c` or `parallel` running git, `rsync --delete*`/`--remove-source-files`, `trash-put`, `gio trash`. Refused as unparseable: `$'...'` holding an
- * escaped quote (`\'`) inside `$(...)`. Refused though harmless: `git config --get-urlmatch` or
+ * escaped quote (`\'`) inside `$(...)`. Refused though harmless: `-c` after a script operand (`bash args.sh -c '...'` passes it to the script) when the `-c` string holds a refused command, `git config --get-urlmatch` or
  * `--get-color` on core.hooksPath, a `git commit --trailer` or `--pathspec-from-file` value starting `-n`, a path ending in a `.claude` segment outside the repo (`rm -rf ~/.claude`), `x=$(echo "$(echo "it's")")` (a quote inside nested quoted `$(...)`) and `git clean -nX`.
  * `--no-verify` is not refused after the read-only subcommands named in `GIT_READ_SUBS`.
  * A word is a lock target when it ends `review-gate.lock`, or is or ends in a `.claude` or `.claude/` path segment; a glob word also is

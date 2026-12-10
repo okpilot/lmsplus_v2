@@ -859,6 +859,19 @@
         "blocks mv of a file named review-gate.lock into .claude/"
       ],
       "note": "mvRefusal never refuses, so every mv of the lock is allowed, including a lock-named file moved into .claude/ that both halves refuse."
+    },
+    {
+      "id": "guard-bash-parse-failure-allowed",
+      "find": "return `BLOCKED: unparseable command (${err.message}) — refusing to pattern-match it\\nCommand was: ${command}\\n`",
+      "replace": "return null",
+      "expectRed": [
+        "fails closed on an unterminated quote (unparseable command)",
+        "fails closed on a heredoc without a terminator inside a substitution",
+        "fails closed on a top-level heredoc without a terminator",
+        "fails closed on a top-level heredoc without a body",
+        "refuses 40 nested non-adjacent $(( openers within the timeout"
+      ],
+      "note": "A command that fails to parse is allowed instead of refused."
     }
   ],
   "notEncoded": [

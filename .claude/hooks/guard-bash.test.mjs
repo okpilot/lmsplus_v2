@@ -201,7 +201,7 @@ test('blocks rm -rf .claude', () => expectBlocked('rm -rf .claude'))
 test('blocks a lock rm chained after another command', () =>
   expectBlocked('echo hi; rm -f .claude/review-gate.lock'))
 
-// GROUP: guard-bash-unterminated-quote-allowed, guard-bash-refusal-exit-nonblocking
+// GROUP: guard-bash-unterminated-quote-allowed, guard-bash-refusal-exit-nonblocking, guard-bash-parse-failure-allowed
 test('fails closed on an unterminated quote (unparseable command)', () => {
   const r = runHook(payload('git commit -m "oops'))
   assert.equal(r.status, 2)
@@ -269,6 +269,7 @@ test('blocks git commit --no-verify inside a substitution', () =>
   expectBlocked('echo $(git commit --no-verify -m x)'))
 test('blocks git commit --no-verify after a heredoc inside a substitution', () =>
   expectBlocked("echo $(cat <<'EOF'\nbody\nEOF\ngit commit --no-verify -m x\n)"))
+// GROUP: guard-bash-parse-failure-allowed
 test('fails closed on a heredoc without a terminator inside a substitution', () => {
   const r = runHook(payload("echo $(cat <<'EOF'\nbody )"))
   assert.equal(r.status, 2)
@@ -343,10 +344,10 @@ const failsClosed = (command) => {
   assert.match(r.stderr, /unparseable command/)
 }
 
-// GROUP: guard-bash-heredoc-terminator-required
+// GROUP: guard-bash-heredoc-terminator-required, guard-bash-parse-failure-allowed
 test('fails closed on a top-level heredoc without a terminator', () =>
   failsClosed('cat <<EOF\nfoo'))
-// GROUP: guard-bash-heredoc-body-required
+// GROUP: guard-bash-heredoc-body-required, guard-bash-parse-failure-allowed
 test('fails closed on a top-level heredoc without a body', () => failsClosed('cat <<EOF'))
 test('allows a terminated top-level heredoc', () => expectAllowed('cat <<EOF\nfoo\nEOF'))
 test('blocks git commit -n after a (( )) left shift', () =>
@@ -536,7 +537,7 @@ test('refuses git commit --no-verify after 40 nested arithmetic expansions withi
   assert.match(r.stderr, /no-verify/)
 })
 
-// GROUP: guard-bash-arith-rescan
+// GROUP: guard-bash-arith-rescan, guard-bash-parse-failure-allowed
 test('refuses 40 nested non-adjacent $(( openers within the timeout', () => {
   const nested = `${'$(( '.repeat(40)}true${' ) )'.repeat(40)}`
   const r = runHook(payload(`echo ${nested}; git commit -n -m x`))
