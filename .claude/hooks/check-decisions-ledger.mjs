@@ -65,7 +65,7 @@ const TRAILER_RE = /^Ledger-edit-ok:\s*(\S+)\s*[—:-]\s*(.+?)\s*$/
 export const SCISSORS_RE = /^\S -{24} >8 -{24}$/
 
 /** Reasons that assert nothing. */
-export const EMPTY_REASONS = new Set([
+const EMPTY_REASONS = new Set([
   'false positive',
   'falsepositive',
   'noise',
