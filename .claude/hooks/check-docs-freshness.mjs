@@ -15,12 +15,14 @@
 //
 // Base: default `git merge-base origin/master HEAD` (unresolvable = exit 2, no fallback);
 // `--base <ref>` diffs merge-base(<ref>, HEAD)...HEAD. Waivers: non-merge commits in `<base>..HEAD`.
+// Demand = HEAD manifest + base manifest (a glob removed on the branch still demands). File contents are
+// read from the working tree; CI checks out the commit.
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { argv, chdir, exit } from 'node:process'
 import { pathToFileURL } from 'node:url'
-import { EMPTY_REASONS, trailerBlock } from './check-decisions-ledger.mjs'
+import { EMPTY_REASONS, readAtTree, trailerBlock } from './check-decisions-ledger.mjs'
 
 const MAX_BUFFER = 64 * 1024 * 1024
 const ORIGIN_REF = 'origin/master'
@@ -156,8 +158,8 @@ const isUseServer = (text) => /^(['"])use server\1/.test(firstCodeLine(text))
 /** Tracked feature files: app pages, route handlers, 'use server' modules under apps/web. */
 export function featureFiles(paths, readText) {
   return paths.filter((p) => {
-    if (/^apps\/web\/app\/(?:.*\/)?(?:page\.tsx|route\.ts)$/.test(p)) return true
-    if (!p.startsWith('apps/web/') || !/\.tsx?$/.test(p) || /\.test\./.test(p)) return false
+    if (/^apps\/web\/app\/(?:.*\/)?(?:page|route)\.(?:ts|tsx|js|jsx)$/.test(p)) return true
+    if (!p.startsWith('apps/web/') || !/\.tsx?$/.test(p) || isTestPath(p)) return false
     return isUseServer(readText(p))
   })
 }
@@ -214,7 +216,7 @@ function demandMap(manifest, paths) {
   return demands
 }
 
-function checkChange({ manifest, changed, messages }) {
+function checkChange({ manifest, baseManifest, changed, messages }) {
   const findings = []
   const waivers = new Map()
   for (const message of messages) {
@@ -223,17 +225,28 @@ function checkChange({ manifest, changed, messages }) {
     findings.push(...parsed.problems)
   }
   const slugs = new Set(manifest.pages.map((p) => p.slug))
+  const baseSlugs = new Set((baseManifest?.pages ?? []).map((p) => p.slug))
   for (const slug of waivers.keys()) {
-    if (!slugs.has(slug) && slug !== MIGRATIONS) {
+    if (!slugs.has(slug) && !baseSlugs.has(slug) && slug !== MIGRATIONS) {
       findings.push(
         `Docs-unchanged names unknown page "${slug}" (not a page slug nor "${MIGRATIONS}")`,
       )
     }
   }
   const changedSet = new Set(changed)
-  for (const [slug, paths] of demandMap(manifest, changed)) {
+  const demands = demandMap(manifest, changed)
+  for (const [slug, paths] of demandMap(baseManifest ?? { pages: [] }, changed)) {
+    demands.set(slug, [...new Set([...(demands.get(slug) ?? []), ...paths])])
+  }
+  for (const [slug, paths] of demands) {
     const updated = slug !== MIGRATIONS && changedSet.has(`${DOCS_DIR}${slug}.md`)
     if (updated || waivers.has(slug)) continue
+    if (slug !== MIGRATIONS && !slugs.has(slug)) {
+      findings.push(
+        `page ${slug} was removed from the manifest: delete or update \`${slug}.md\`, or add trailer \`Docs-unchanged: ${slug} — <reason>\``,
+      )
+      continue
+    }
     const remedy =
       slug === MIGRATIONS
         ? `add a commit trailer "Docs-unchanged: ${MIGRATIONS} — <reason>", or add the migration to a page's covers`
@@ -310,7 +323,8 @@ function globFindings(manifest, tracked) {
     ...manifest.exempt.map((e) => ({ g: e.path, owner: 'exempt' })),
   ]
   return globs
-    .filter(({ g }) => !tracked.some((t) => globToRegExp(g).test(t)))
+    .map((entry) => ({ ...entry, re: globToRegExp(entry.g) }))
+    .filter(({ re }) => !tracked.some((t) => re.test(t)))
     .map(({ g, owner }) => `stale glob in ${owner}: "${g}" matches no tracked file`)
 }
 
@@ -336,13 +350,18 @@ export function main(args) {
   const messages = rangeMessages(explicit ? args[1] : base)
   const { manifest, errors } = parseManifest(readFileSync(MANIFEST_PATH, 'utf8'))
   const findings = [...errors]
+  const baseText = readAtTree(base, MANIFEST_PATH)
+  const baseManifest = baseText === null ? null : parseManifest(baseText).manifest
+  if (baseText !== null && baseManifest === null) {
+    throw new Error(`${MANIFEST_PATH} at the base commit is unusable (not JSON or wrong shape)`)
+  }
   if (manifest && errors.length === 0) {
     const tracked = trackedFiles()
     findings.push(
       ...structureFindings(manifest, tracked),
       ...globFindings(manifest, tracked),
       ...coverageFindings(manifest, tracked),
-      ...checkChange({ manifest, changed: changedPaths(base), messages }),
+      ...checkChange({ manifest, baseManifest, changed: changedPaths(base), messages }),
     )
   }
   if (findings.length === 0) return 0

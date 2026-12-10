@@ -334,7 +334,7 @@ function refExists(ref) {
 
 /** `path` at tree-ish `ref`, or `null` when `ref` doesn't resolve (unborn HEAD, no parent on
  *  a root commit) or `path` is not in that tree. A git error propagates — never read as absent. */
-function readAtTree(ref, path) {
+export function readAtTree(ref, path) {
   if (!refExists(ref)) return null
   const listing = git(['ls-tree', ref, '--', path]).toString('utf8')
   if (listing.trim() === '') return null

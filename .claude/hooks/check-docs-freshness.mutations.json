@@ -3,7 +3,8 @@
   "target": ".claude/hooks/check-docs-freshness.mjs",
   "suites": [
     ".claude/hooks/check-docs-freshness.test.mjs",
-    ".claude/hooks/check-docs-freshness.repo.test.mjs"
+    ".claude/hooks/check-docs-freshness.repo.test.mjs",
+    ".claude/hooks/check-docs-freshness.base-manifest.test.mjs"
   ],
   "mutations": [
     {
@@ -11,6 +12,10 @@
       "find": "    exit(main(argv.slice(2)))",
       "replace": "    const code = main(argv.slice(2))\n    exit(code === 1 ? 0 : code)",
       "expectRed": [
+        "B1 removing a cover glob while editing the file it covered at base exits 1 naming the page",
+        "B2b page removed from the manifest with its .md kept unchanged exits 1 saying removed from the manifest",
+        "B5 uncovered route.js and page.ts exit 1 as coverage findings",
+        "B7 punctuation-padded empty reason in a Docs-unchanged trailer exits 1",
         "A1 manifest error exits 1: field of wrong type (title not a string)",
         "A1 manifest error exits 1: duplicate slug",
         "A1 manifest error exits 1: reserved slug migrations",
@@ -44,6 +49,12 @@
       "find": "    exit(main(argv.slice(2)))",
       "replace": "    const code = main(argv.slice(2))\n    exit(code === 0 ? 1 : code)",
       "expectRed": [
+        "B1 removing a cover glob with the page .md changed exits 0",
+        "B1 removing a cover glob with a Docs-unchanged trailer exits 0",
+        "B2 deleting a page from the manifest with its .md while editing a covered file exits 0",
+        "B3 base without pages.json runs on the HEAD manifest only",
+        "B4b base manifest with a field error the branch fixes still supplies demand and exits 0 when satisfied",
+        "B6 a use-server file named *.spec.ts under apps/web needs no cover",
         "A10 clean baseline with no branch changes exits 0",
         "A3 non-feature ts file and test file need no cover (exit 0)",
         "A3 feature file matched by a cover exits 0",
@@ -113,7 +124,7 @@
     },
     {
       "id": "stale-glob-check-dropped",
-      "find": "    .filter(({ g }) => !tracked.some((t) => globToRegExp(g).test(t)))",
+      "find": "    .filter(({ re }) => !tracked.some((t) => re.test(t)))",
       "replace": "    .filter(() => false)",
       "expectRed": [
         "A2 cover glob matching no tracked file exits 1",
@@ -126,6 +137,7 @@
       "find": "    .filter((f) => !res.some((re) => re.test(f)))",
       "replace": "    .filter(() => false)",
       "expectRed": [
+        "B5 uncovered route.js and page.ts exit 1 as coverage findings",
         "A3 uncovered page.tsx exits 1",
         "A3 uncovered route.ts exits 1",
         "A3 uncovered use server file exits 1",
@@ -145,6 +157,8 @@
       "find": "    if (updated || waivers.has(slug)) continue",
       "replace": "    continue",
       "expectRed": [
+        "B1 removing a cover glob while editing the file it covered at base exits 1 naming the page",
+        "B2b page removed from the manifest with its .md kept unchanged exits 1 saying removed from the manifest",
         "A4 covered change without page .md or trailer exits 1 naming path, slug and remedies",
         "A4 manifest-only edit does not satisfy the page",
         "A4 explicit --base <ref> works without origin/master",
@@ -171,7 +185,7 @@
     },
     {
       "id": "unknown-slug-check-dropped",
-      "find": "    if (!slugs.has(slug) && slug !== MIGRATIONS) {",
+      "find": "    if (!slugs.has(slug) && !baseSlugs.has(slug) && slug !== MIGRATIONS) {",
       "replace": "    if (false) {",
       "expectRed": ["A5 trailer naming an unknown slug exits 1 even with no required page"],
       "note": "unknown trailer slug"
@@ -199,6 +213,47 @@
       "replace": "    return git(['rev-parse', 'HEAD']).trim()",
       "expectRed": ["A9 origin/master missing and no --base exits 2"],
       "note": "fail-closed base"
+    },
+    {
+      "id": "base-manifest-demand-dropped",
+      "find": "demandMap(baseManifest ?? { pages: [] }, changed)",
+      "replace": "demandMap({ pages: [] }, changed)",
+      "expectRed": [
+        "B1 removing a cover glob while editing the file it covered at base exits 1 naming the page",
+        "B2b page removed from the manifest with its .md kept unchanged exits 1 saying removed from the manifest"
+      ],
+      "note": "change check: base manifest demand"
+    },
+    {
+      "id": "feature-regex-ts-only",
+      "find": "(?:page|route)\\.(?:ts|tsx|js|jsx)$/",
+      "replace": "(?:page\\.tsx|route\\.ts)$/",
+      "expectRed": ["B5 uncovered route.js and page.ts exit 1 as coverage findings"],
+      "note": "feature regex: ts/tsx only"
+    },
+    {
+      "id": "feature-files-spec-not-ignored",
+      "find": "|| isTestPath(p)) return false",
+      "replace": "|| /\\.test\\./.test(p)) return false",
+      "expectRed": ["B6 a use-server file named *.spec.ts under apps/web needs no cover"],
+      "note": "feature files: .spec. not ignored"
+    },
+    {
+      "id": "base-manifest-parse-fault-swallowed",
+      "find": "if (baseText !== null && baseManifest === null) {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "B4 unparseable base pages.json exits 2",
+        "B4 wrong-shape base pages.json exits 2"
+      ],
+      "note": "unusable base manifest swallowed"
+    },
+    {
+      "id": "docs-empty-reasons-dropped",
+      "find": "|| EMPTY_REASONS.has(bare)) {",
+      "replace": ") {",
+      "expectRed": ["B7 punctuation-padded empty reason in a Docs-unchanged trailer exits 1"],
+      "note": "trailer: empty-reason set"
     }
   ]
 }
