@@ -21,7 +21,7 @@ Reply directly to all CodeRabbit and CI reviewer (`github-actions[bot]`) review 
      --jq '.[] | select(.user.login == "coderabbitai[bot]" or (.user.login == "github-actions[bot]" and ((.body // "") | startswith("<!-- claude-review-verdict -->")))) | {id, state, body: (if ((.body // "") | startswith("<!-- claude-review-verdict -->")) then .body else ((.body // "") | split("\n")[0:5] | join(" ")) end)}'
    ```
 
-4. For each **inline comment** (from step 2), reply directly on the comment thread:
+4. Run step 6 for each LOGIN first. Reply once on each row it returns (step 2 is context only), directly on the comment thread:
    ```bash
    gh api repos/{owner}/{repo}/pulls/NUMBER/comments/COMMENT_ID/replies \
      -f body="Fixed in COMMIT_SHA. Brief description of what was done."
@@ -44,12 +44,14 @@ Reply directly to all CodeRabbit and CI reviewer (`github-actions[bot]`) review 
 
 6. List unanswered threads, once per LOGIN (`coderabbitai[bot]`, `github-actions[bot]`); zero rows for both = done:
    ```bash
+   set -o pipefail
    gh api "repos/{owner}/{repo}/pulls/NUMBER/comments" --paginate | jq -s --arg who 'LOGIN' '
      add
      | (map(select(.in_reply_to_id != null and .user.type != "Bot") | .in_reply_to_id)) as $answered
      | map(select(.user.login == $who and .in_reply_to_id == null and ((.id | IN($answered[])) | not)))
      | .[] | {id, path, line, first: (.body | split("\n")[0][:100])}'
    ```
+   A non-zero exit is a failed check, not zero rows.
 
 ## Rules
 
