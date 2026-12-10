@@ -31,10 +31,11 @@ const MANIFEST_PATH = `${DOCS_DIR}pages.json`
 const MIGRATIONS = 'migrations'
 const MIGRATIONS_GLOB = 'supabase/migrations/**'
 const MIN_REASON = 20
-const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/
+const SLUG = '[a-z0-9]+(?:-[a-z0-9]+)*'
+const SLUG_RE = new RegExp(`^${SLUG}$`)
 const SECTIONS = new Set(['start', 'students', 'admin', 'account', 'planned'])
 const STATUSES = new Set(['live', 'planned'])
-const TRAILER_RE = /^Docs-unchanged:\s*([a-z0-9][a-z0-9-]*)\s*[—:-]\s*(.+?)\s*$/
+const TRAILER_RE = new RegExp(`^Docs-unchanged:\\s*(${SLUG})(?:\\s*[—:]\\s*|\\s+-\\s+)(.+?)\\s*$`)
 const PREFIX = '✖ docs-freshness guard'
 
 // ---------------------------------------------------------------- pure
@@ -180,7 +181,7 @@ function sanitisePages(manifest) {
 }
 
 /** Slugs (plus `migrations`) whose `.md` or waiver the changed `paths` demand. */
-export function requiredPages(manifest, paths) {
+export function requiredPages(manifest, paths, withMigrations = true) {
   const required = new Set()
   const covers = sanitisePages(manifest).map((p) => ({
     slug: p.slug,
@@ -191,7 +192,7 @@ export function requiredPages(manifest, paths) {
     if (isTestPath(path) || path.startsWith(DOCS_DIR)) continue
     const hits = covers.filter((c) => c.res.some((re) => re.test(path)))
     for (const h of hits) required.add(h.slug)
-    if (hits.length === 0 && migrations.test(path)) required.add(MIGRATIONS)
+    if (withMigrations && hits.length === 0 && migrations.test(path)) required.add(MIGRATIONS)
   }
   return required
 }
@@ -205,7 +206,7 @@ export function parseDocsWaivers(message) {
     if (!m) {
       if (/^Docs-unchanged\b/i.test(line)) {
         problems.push(
-          `Docs-unchanged line is malformed (want "Docs-unchanged: <slug> — <reason>", lowercase slug): "${line}"`,
+          `Docs-unchanged line is malformed: "${line}" (want "Docs-unchanged: <slug> — <reason>")`,
         )
       }
       continue
@@ -227,10 +228,10 @@ export function parseDocsWaivers(message) {
 }
 
 /** Required slug -> the changed paths that demand it. */
-function demandMap(manifest, paths) {
+function demandMap(manifest, paths, withMigrations = true) {
   const demands = new Map()
   for (const path of paths) {
-    for (const slug of requiredPages(manifest, [path])) {
+    for (const slug of requiredPages(manifest, [path], withMigrations)) {
       if (!demands.has(slug)) demands.set(slug, [])
       demands.get(slug).push(path)
     }
@@ -238,42 +239,55 @@ function demandMap(manifest, paths) {
   return demands
 }
 
-function checkChange({ manifest, baseManifest, changed, messages }) {
-  const findings = []
+function collectWaivers(messages) {
   const waivers = new Map()
+  const problems = []
   for (const message of messages) {
     const parsed = parseDocsWaivers(message)
     for (const [slug, reason] of parsed.waivers) waivers.set(slug, reason)
-    findings.push(...parsed.problems)
+    problems.push(...parsed.problems)
   }
-  const slugs = new Set(manifest.pages.map((p) => p.slug))
-  const baseSlugs = new Set(sanitisePages(baseManifest).map((p) => p.slug))
-  for (const slug of waivers.keys()) {
-    if (!slugs.has(slug) && !baseSlugs.has(slug) && slug !== MIGRATIONS) {
-      findings.push(
-        `Docs-unchanged names unknown page "${slug}" (not a page slug nor "${MIGRATIONS}")`,
-      )
-    }
-  }
-  const changedSet = new Set(changed)
+  return { waivers, problems }
+}
+
+function unknownWaiverFindings(waivers, manifest, baseManifest) {
+  const known = new Set([...manifest.pages, ...sanitisePages(baseManifest)].map((p) => p.slug))
+  return [...waivers.keys()]
+    .filter((slug) => !known.has(slug) && slug !== MIGRATIONS)
+    .map(
+      (slug) => `Docs-unchanged names unknown page "${slug}" (not a page slug nor "${MIGRATIONS}")`,
+    )
+}
+
+/** HEAD demand plus base-manifest page demand; `migrations` comes from the HEAD manifest only. */
+function mergedDemands(manifest, baseManifest, changed) {
   const demands = demandMap(manifest, changed)
-  for (const [slug, paths] of demandMap(baseManifest ?? { pages: [] }, changed)) {
+  for (const [slug, paths] of demandMap(baseManifest ?? { pages: [] }, changed, false)) {
     demands.set(slug, [...new Set([...(demands.get(slug) ?? []), ...paths])])
   }
-  for (const [slug, paths] of demands) {
+  return demands
+}
+
+function staleFinding(slug, paths, slugs) {
+  if (slug !== MIGRATIONS && !slugs.has(slug)) {
+    return `page ${slug} was removed from the manifest: delete or update \`${slug}.md\`, or add trailer \`Docs-unchanged: ${slug} — <reason>\``
+  }
+  const remedy =
+    slug === MIGRATIONS
+      ? `add a commit trailer "Docs-unchanged: ${MIGRATIONS} — <reason>", or add the migration to a page's covers`
+      : `update ${DOCS_DIR}${slug}.md, or add a commit trailer "Docs-unchanged: ${slug} — <reason>"`
+  return `page "${slug}" is stale: ${paths.join(', ')} changed — ${remedy}`
+}
+
+function checkChange({ manifest, baseManifest, changed, messages }) {
+  const { waivers, problems } = collectWaivers(messages)
+  const findings = [...problems, ...unknownWaiverFindings(waivers, manifest, baseManifest)]
+  const changedSet = new Set(changed)
+  const slugs = new Set(manifest.pages.map((p) => p.slug))
+  for (const [slug, paths] of mergedDemands(manifest, baseManifest, changed)) {
     const updated = slug !== MIGRATIONS && changedSet.has(`${DOCS_DIR}${slug}.md`)
     if (updated || waivers.has(slug)) continue
-    if (slug !== MIGRATIONS && !slugs.has(slug)) {
-      findings.push(
-        `page ${slug} was removed from the manifest: delete or update \`${slug}.md\`, or add trailer \`Docs-unchanged: ${slug} — <reason>\``,
-      )
-      continue
-    }
-    const remedy =
-      slug === MIGRATIONS
-        ? `add a commit trailer "Docs-unchanged: ${MIGRATIONS} — <reason>", or add the migration to a page's covers`
-        : `update ${DOCS_DIR}${slug}.md, or add a commit trailer "Docs-unchanged: ${slug} — <reason>"`
-    findings.push(`page "${slug}" is stale: ${paths.join(', ')} changed — ${remedy}`)
+    findings.push(staleFinding(slug, paths, slugs))
   }
   return findings
 }
@@ -361,13 +375,29 @@ function coverageFindings(manifest, tracked) {
     .map((f) => `feature file ${f} is covered by no page and no exempt entry in ${MANIFEST_PATH}`)
 }
 
-export function main(args) {
+function argsError(args) {
   if (args.length > 0 && !(args[0] === '--base' && args[1] && args.length === 2)) {
-    console.error(`${PREFIX}: usage: [--base <ref>]`)
-    return 2
+    return `${PREFIX}: usage: [--base <ref>]`
   }
   if (args[0] === '--base' && args[1].startsWith('-')) {
-    console.error(`${PREFIX}: --base value must be a ref, not an option: ${args[1]}`)
+    return `${PREFIX}: --base value must be a ref, not an option: ${args[1]}`
+  }
+  return null
+}
+
+function readBaseManifest(base) {
+  const baseText = readAtTree(base, MANIFEST_PATH)
+  const baseManifest = baseText === null ? null : parseManifest(baseText).manifest
+  if (baseText !== null && baseManifest === null) {
+    throw new Error(`${MANIFEST_PATH} at the base commit is unusable (not JSON or wrong shape)`)
+  }
+  return baseManifest
+}
+
+export function main(args) {
+  const usage = argsError(args)
+  if (usage) {
+    console.error(usage)
     return 2
   }
   chdir(git(['rev-parse', '--show-toplevel']).trim())
@@ -376,11 +406,7 @@ export function main(args) {
   const messages = rangeMessages(explicit ? args[1] : base)
   const { manifest, errors } = parseManifest(readFileSync(MANIFEST_PATH, 'utf8'))
   const findings = [...errors]
-  const baseText = readAtTree(base, MANIFEST_PATH)
-  const baseManifest = baseText === null ? null : parseManifest(baseText).manifest
-  if (baseText !== null && baseManifest === null) {
-    throw new Error(`${MANIFEST_PATH} at the base commit is unusable (not JSON or wrong shape)`)
-  }
+  const baseManifest = readBaseManifest(base)
   if (manifest && errors.length === 0) {
     const tracked = trackedFiles()
     findings.push(

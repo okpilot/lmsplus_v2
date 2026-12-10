@@ -6,7 +6,8 @@
     ".claude/hooks/check-docs-freshness.repo.test.mjs",
     ".claude/hooks/check-docs-freshness.manifest.test.mjs",
     ".claude/hooks/check-docs-freshness.base-manifest.test.mjs",
-    ".claude/hooks/check-docs-freshness.waiver-format.test.mjs"
+    ".claude/hooks/check-docs-freshness.waiver-format.test.mjs",
+    ".claude/hooks/check-docs-freshness.round3.test.mjs"
   ],
   "mutations": [
     {
@@ -43,6 +44,10 @@
         "A6 deletion of a covered file requires the page",
         "A8 uncovered migration change exits 1 naming migrations",
         "A8 migration change with an unrelated page .md change still exits 1",
+        "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
+        "D3 trailer with an en dash separator exits 1 saying malformed",
+        "D5 lowercase trailer key exits 1 with malformed and the expected form",
+        "D6 manifest page slug with a trailing hyphen exits 1",
         "C1 malformed Docs-unchanged line (en dash separator) exits 1 saying malformed",
         "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed",
         "C4 uncovered use-server file with a leading BOM exits 1",
@@ -70,6 +75,8 @@
         "A4 trailer in an earlier branch commit waives a later commit",
         "A7 test-file-only change under a covered dir requires no page",
         "A8 migration change with a migrations trailer exits 0",
+        "D1 new migration mapped to a page whose .md changed, no trailer, exits 0",
+        "D4 trailer with a spaced hyphen separator waives roles-permissions and exits 0",
         "C2 trailer with no space before the em dash parses the slug and exits 0",
         "C3 base page with a string covers, fixed on the branch, exits 0",
         "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
@@ -180,7 +187,8 @@
         "A6 rename out of a covered path requires the source page",
         "A6 deletion of a covered file requires the page",
         "A8 uncovered migration change exits 1 naming migrations",
-        "A8 migration change with an unrelated page .md change still exits 1"
+        "A8 migration change with an unrelated page .md change still exits 1",
+        "D2 trailer with no separator exits 1 saying malformed and does not waive roles"
       ],
       "note": "check 4: change check"
     },
@@ -200,8 +208,8 @@
     },
     {
       "id": "unknown-slug-check-dropped",
-      "find": "    if (!slugs.has(slug) && !baseSlugs.has(slug) && slug !== MIGRATIONS) {",
-      "replace": "    if (false) {",
+      "find": ".filter((slug) => !known.has(slug) && slug !== MIGRATIONS)",
+      "replace": ".filter(() => false)",
       "expectRed": ["A5 trailer naming an unknown slug exits 1 even with no required page"],
       "note": "unknown trailer slug"
     },
@@ -214,7 +222,7 @@
     },
     {
       "id": "migrations-pseudo-slug-dropped",
-      "find": "    if (hits.length === 0 && migrations.test(path)) required.add(MIGRATIONS)",
+      "find": "    if (withMigrations && hits.length === 0 && migrations.test(path)) required.add(MIGRATIONS)",
       "replace": "    if (false) required.add(MIGRATIONS)",
       "expectRed": [
         "A8 uncovered migration change exits 1 naming migrations",
@@ -231,8 +239,8 @@
     },
     {
       "id": "base-manifest-demand-dropped",
-      "find": "demandMap(baseManifest ?? { pages: [] }, changed)",
-      "replace": "demandMap({ pages: [] }, changed)",
+      "find": "demandMap(baseManifest ?? { pages: [] }, changed, false)",
+      "replace": "demandMap({ pages: [] }, changed, false)",
       "expectRed": [
         "B1 removing a cover glob while editing the file it covered at base exits 1 naming the page",
         "B2b page removed from the manifest with its .md kept unchanged exits 1 saying removed from the manifest"
@@ -275,6 +283,9 @@
       "find": "      if (/^Docs-unchanged\\b/i.test(line)) {",
       "replace": "      if (false) {",
       "expectRed": [
+        "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
+        "D3 trailer with an en dash separator exits 1 saying malformed",
+        "D5 lowercase trailer key exits 1 with malformed and the expected form",
         "C1 malformed Docs-unchanged line (en dash separator) exits 1 saying malformed",
         "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed"
       ],
@@ -282,9 +293,11 @@
     },
     {
       "id": "slug-greedy",
-      "find": "Docs-unchanged:\\s*([a-z0-9][a-z0-9-]*)\\s*",
-      "replace": "Docs-unchanged:\\s*(\\S+)\\s*",
+      "find": "Docs-unchanged:\\\\s*(${SLUG})(?:\\\\s*[—:]\\\\s*|\\\\s+-\\\\s+)",
+      "replace": "Docs-unchanged:\\\\s*(\\\\S+)\\\\s*[—:-]\\\\s*",
       "expectRed": [
+        "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
+        "D3 trailer with an en dash separator exits 1 saying malformed",
         "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed",
         "C2 trailer with no space before the em dash parses the slug and exits 0"
       ],
@@ -317,6 +330,39 @@
       "replace": "/^apps\\/web\\/content\\/docs\\/[^/]+\\.md$/",
       "expectRed": ["C6 nested orphan .md under the docs dir exits 1"],
       "note": "orphan check: top level only"
+    },
+    {
+      "id": "migrations-from-base-manifest",
+      "find": "demandMap(baseManifest ?? { pages: [] }, changed, false)",
+      "replace": "demandMap(baseManifest ?? { pages: [] }, changed)",
+      "expectRed": ["D1 new migration mapped to a page whose .md changed, no trailer, exits 0"],
+      "note": "change check: base manifest adds migrations demand"
+    },
+    {
+      "id": "slug-backtracks-on-hyphen",
+      "find": "(?:\\\\s*[—:]\\\\s*|\\\\s+-\\\\s+)",
+      "replace": "\\\\s*[—:-]\\\\s*",
+      "expectRed": [
+        "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
+        "D3 trailer with an en dash separator exits 1 saying malformed"
+      ],
+      "note": "trailer: hyphen separator without spaces"
+    },
+    {
+      "id": "spaced-hyphen-separator-rejected",
+      "find": "|\\\\s+-\\\\s+)",
+      "replace": ")",
+      "expectRed": [
+        "D4 trailer with a spaced hyphen separator waives roles-permissions and exits 0"
+      ],
+      "note": "trailer: spaced hyphen separator rejected"
+    },
+    {
+      "id": "slug-manifest-trailer-split",
+      "find": "const SLUG_RE = new RegExp(`^${SLUG}$`)",
+      "replace": "const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/",
+      "expectRed": ["D6 manifest page slug with a trailing hyphen exits 1"],
+      "note": "manifest slug format differs from trailer slug"
     }
   ]
 }
