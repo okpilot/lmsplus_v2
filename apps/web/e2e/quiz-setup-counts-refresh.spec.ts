@@ -9,7 +9,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { seedStudentFlag, softDeleteStudentFlags } from './helpers/flags'
 import { submitFirstOption } from './helpers/quiz-session'
 import { resetStudentQuizSessions, SESSION_ID_URL } from './helpers/quiz-session-id'
-import { type QuizModeLabel, subjectTrigger } from './helpers/subject-trigger'
+import { type QuizModeLabel, selectMode, subjectTrigger } from './helpers/subject-trigger'
 import { getAdminClient, TEST_EMAIL } from './helpers/supabase'
 
 test.use({ storageState: 'e2e/.auth/user.json', viewport: { width: 1280, height: 900 } })
@@ -60,7 +60,7 @@ async function seedFirstSubjectFlag(page: Page): Promise<void> {
 async function startStudyQuiz(page: Page): Promise<void> {
   await page.goto('/app/quiz')
   await expect(page.getByRole('heading', { name: 'Quiz' })).toBeVisible()
-  await page.getByRole('button', { name: 'Study', exact: true }).click()
+  await selectMode(page, 'Study')
   await pickFirstSubject(page, 'Study')
   await page.getByRole('button', { name: 'All' }).click()
   await page.getByRole('button', { name: 'Start Quiz' }).click()
@@ -154,10 +154,14 @@ test.describe('Quiz setup counts refresh', () => {
     // The report replaces the session entry: one Back lands on the setup page.
     await page.goBack()
     await expect(page).toHaveURL(/\/app\/quiz$/)
+    await selectMode(page, 'Discovery')
 
-    // The restored page remounts: pick the same subject and filter on the restored payload.
-    await pickFirstSubject(page, 'Discovery')
-    await page.getByRole('switch', { name: 'Flagged questions' }).click()
-    await expect.poll(() => selectedCount(page), { timeout: 15_000 }).toBe(before + 1)
+    await expect(async () => {
+      await pickFirstSubject(page, 'Discovery')
+      const flagged = page.getByRole('switch', { name: 'Flagged questions' })
+      await flagged.setChecked(true)
+      await expect(flagged).toBeChecked()
+      await expect.poll(() => selectedCount(page), { timeout: 5_000 }).toBe(before + 1)
+    }).toPass({ timeout: 30_000 })
   })
 })

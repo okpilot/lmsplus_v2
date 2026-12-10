@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
 import { createClient } from '@supabase/supabase-js'
+import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 import { findAuthUserIdByEmail } from './find-auth-user'
 
 // Load .env.local from apps/web/ (sibling of this scripts/ folder)
@@ -35,6 +36,10 @@ async function main() {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !serviceKey) {
     throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY')
+  }
+
+  if (!isLocalSupabaseUrl(url)) {
+    throw new Error(`Refusing to seed against non-local Supabase URL: ${urlHostForLog(url)}`)
   }
 
   const admin = createClient(url, serviceKey, {

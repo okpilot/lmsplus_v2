@@ -1,4 +1,6 @@
 import { createServerSupabaseClient } from '@repo/db/server'
+import * as Sentry from '@sentry/nextjs'
+import { unstable_rethrow } from 'next/navigation'
 import { cache } from 'react'
 import { fetchAllRpcRows } from '@/lib/supabase-rpc'
 import { filterSetKey } from './filtered-count-keys'
@@ -112,20 +114,26 @@ async function fetchDiscoveryRows(): Promise<DiscoveryCountRow[] | null> {
       orderColumns: ['subject_id', 'topic_id', 'subtopic_id'],
     })
     if (error) {
-      console.error('[getDiscoveryCounts] get_discovery_counts error:', error.message)
+      const message = `[getDiscoveryCounts] get_discovery_counts error: ${error.message}`
+      console.error(message)
+      Sentry.captureException(new Error(message))
       return null
     }
     const rows = data.filter(isDiscoveryCountRow)
     if (rows.length !== data.length) {
-      console.error(`[getDiscoveryCounts] ${data.length - rows.length} malformed row(s)`)
+      const message = `[getDiscoveryCounts] ${data.length - rows.length} malformed row(s)`
+      console.error(message)
+      Sentry.captureException(new Error(message))
       return null
     }
     return rows
   } catch (err) {
+    unstable_rethrow(err)
     console.error(
       '[getDiscoveryCounts] count read threw:',
       err instanceof Error ? err.message : err,
     )
+    Sentry.captureException(err)
     return null
   }
 }
@@ -136,8 +144,9 @@ async function fetchDiscoveryRows(): Promise<DiscoveryCountRow[] | null> {
  * the setup form needs no request on subject change or filter toggle. Argument-free on
  * purpose: `cache()` keys by argument reference, and the subject ids come from the
  * already-cached `getSubjectsWithCounts()`. One `get_discovery_counts` read (paged past the
- * row cap); a failed `get_discovery_counts` read or any malformed row returns `{}` (the client uses
- * the per-subject action); a failed subject or topic-tree read rejects.
+ * row cap); a failed `get_discovery_counts` read or any malformed row is reported to Sentry and
+ * returns `{}` (the client uses the per-subject action); a failed subject or topic-tree read,
+ * or a Next control-flow error, rejects.
  */
 export const getDiscoveryCounts = cache(
   async (): Promise<Record<string, Record<string, FilteredCounts>>> => {

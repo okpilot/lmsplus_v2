@@ -16,7 +16,7 @@ export async function findAuthUserByEmail(admin: ReturnType<typeof getAdminClien
   for (let page = 1; page <= MAX_AUTH_USER_PAGES; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: AUTH_USERS_PER_PAGE })
     if (error) throw new Error(`Could not list users: ${error.message}`)
-    const match = data.users.find((u) => u.email === email)
+    const match = data.users.find((u) => u.email?.toLowerCase() === email.toLowerCase())
     if (match) return match
     if (data.users.length < AUTH_USERS_PER_PAGE) return undefined
   }

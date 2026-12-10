@@ -34,6 +34,19 @@ function buildFillerPage(count: number) {
 }
 
 describe('findAuthUserByEmail', () => {
+  it('finds a stored lowercase email when called with a mixed-case email', async () => {
+    const admin = buildAdminMock(() => ({
+      data: { users: [{ id: 'match-id', email: 'target@lmsplus.local' }] },
+    }))
+
+    const result = await findAuthUserByEmail(
+      admin as unknown as Parameters<typeof findAuthUserByEmail>[0],
+      'Target@LmsPlus.Local',
+    )
+
+    expect(result).toEqual({ id: 'match-id', email: 'target@lmsplus.local' })
+  })
+
   it('returns the matching user found on page 1', async () => {
     const admin = buildAdminMock(() => ({
       data: { users: [{ id: 'match-id', email: 'target@lmsplus.local' }] },

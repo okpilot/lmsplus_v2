@@ -46,10 +46,11 @@ async function loadSavedOrDegrade(
  */
 export async function loadQuizPageData(userId: string): Promise<QuizPageData> {
   // Preload the cache()d reads SubjectsSection uses later; the no-op catch only prevents
-  // an unhandled rejection when that section never renders. loadQuizSetupPreload never rejects.
+  // an unhandled rejection when that section never renders. loadQuizSetupPreload rejects only
+  // with a Next control-flow error.
   getSubjectsWithCounts().catch(() => {})
   getMockExamSubjects().catch(() => {})
-  void loadQuizSetupPreload()
+  loadQuizSetupPreload().catch(() => {})
 
   const [{ drafts }, saved, examResult, practiceResult] = await Promise.all([
     loadDrafts(),

@@ -77,6 +77,60 @@ describe('scan function fixtures', () => {
   })
 })
 
+const URL_INTERPOLATION_NOT_HOST = /\$\{\s*(?!urlHostForLog\()[^}]*url[^}]*\}/i
+
+function refusalLogViolations(code: string, file: string): string[] {
+  const refusals = code.split('\n').filter((l) => /Refusing/.test(l))
+  if (refusals.length === 0) return [`${file}: no Refusing line`]
+  return refusals
+    .filter((l) => URL_INTERPOLATION_NOT_HOST.test(l))
+    .map((l) => `${file}: ${l.trim()}`)
+}
+
+function urlInterpolationViolations(code: string, file: string): string[] {
+  const hits: string[] = []
+  code.split('\n').forEach((line, i) => {
+    for (const m of line.matchAll(/\$\{([^}]*)\}/g)) {
+      const expr = (m[1] ?? '').trim()
+      if (/url/i.test(expr) && !expr.startsWith('urlHostForLog('))
+        hits.push(`${file}:${i + 1}: ${m[0]}`)
+    }
+  })
+  return hits
+}
+
+describe('log-check fixtures', () => {
+  it('flags a raw SUPABASE_URL interpolation in a Refusing line', () => {
+    const src = `console.error(\`Refusing to seed: \${SUPABASE_URL}\`)`
+    expect(refusalLogViolations(src, 'a.ts')).toHaveLength(1)
+  })
+  it('flags a raw url interpolation in a Refusing line', () => {
+    const src = `console.error(\`Refusing to seed: \${url}\`)`
+    expect(refusalLogViolations(src, 'a.ts')).toHaveLength(1)
+  })
+  it('passes a urlHostForLog-wrapped Refusing line', () => {
+    const src = `console.error(\`Refusing to seed: \${urlHostForLog(SUPABASE_URL)}\`)`
+    expect(refusalLogViolations(src, 'a.ts')).toEqual([])
+  })
+  it('flags a file with no Refusing line', () => {
+    expect(refusalLogViolations('const a = 1', 'a.ts')).toHaveLength(1)
+  })
+  it('flags raw url and SUPABASE_URL interpolations in a non-refusal log', () => {
+    expect(urlInterpolationViolations(`console.log(\`at \${url}\`)`, 'a.ts')).toHaveLength(1)
+    expect(urlInterpolationViolations(`console.log(\`at \${SUPABASE_URL}\`)`, 'a.ts')).toHaveLength(
+      1,
+    )
+  })
+  it('passes a urlHostForLog-wrapped interpolation', () => {
+    expect(
+      urlInterpolationViolations(`console.log(\`at \${urlHostForLog(url)}\`)`, 'a.ts'),
+    ).toEqual([])
+  })
+  it('ignores an interpolation that is not url-named', () => {
+    expect(urlInterpolationViolations(`console.log(\`n=\${count}\`)`, 'a.ts')).toEqual([])
+  })
+})
+
 describe('apps/web/scripts', () => {
   it('defines isLocalSupabaseUrl only in content-assertions.ts', () => {
     const definers = scriptFiles(DIR)
@@ -92,5 +146,56 @@ describe('apps/web/scripts', () => {
       findViolations(readFileSync(p, 'utf8'), p.slice(DIR.length + 1)),
     )
     expect(violations).toEqual([])
+  })
+
+  it('guards each seed script with isLocalSupabaseUrl( before the first createClient(', () => {
+    for (const f of ['seed-eval.ts', 'seed-e2e.ts', 'seed-test-user.ts', 'dev-login.ts']) {
+      const code = stripComments(readFileSync(join(DIR, f), 'utf8'))
+      const guard = code.indexOf('isLocalSupabaseUrl(')
+      const client = code.indexOf('createClient(')
+      expect(guard, `${f}: isLocalSupabaseUrl( call`).toBeGreaterThanOrEqual(0)
+      expect(client, `${f}: createClient(`).toBeGreaterThanOrEqual(0)
+      expect(guard, `${f}: guard precedes createClient(`).toBeLessThan(client)
+    }
+  })
+
+  it('has no prefix local-URL guard in next.config.ts', () => {
+    const file = join(DIR, '..', 'next.config.ts')
+    expect(findViolations(readFileSync(file, 'utf8'), 'next.config.ts')).toEqual([])
+  })
+
+  it('does not import content-assertions in next.config.ts', () => {
+    const file = join(DIR, '..', 'next.config.ts')
+    expect(stripComments(readFileSync(file, 'utf8'))).not.toMatch(/content-assertions/)
+  })
+
+  it('logs only urlHostForLog(...) in each refusal of a non-local URL', () => {
+    const files = [
+      'cleanup-orphaned-draft-sessions.ts',
+      'import-questions.ts',
+      'import-vfr-rt-content.ts',
+      'seed-admin-eval.ts',
+      'seed-dashboard-eval.ts',
+      'seed-internal-exam-eval.ts',
+      'seed-invigilation-eval.ts',
+      'seed-quiz-setup-eval.ts',
+      'seed-vfr-rt-training-eval.ts',
+    ]
+    for (const f of files) {
+      const code = stripComments(readFileSync(join(DIR, f), 'utf8'))
+      expect(code, `${f}: imports urlHostForLog`).toMatch(/\burlHostForLog\b[^(]/)
+      expect(code, `${f}: calls urlHostForLog(`).toContain('urlHostForLog(')
+      expect(refusalLogViolations(code, f)).toEqual([])
+    }
+  })
+
+  it('interpolates a url-named expression only as urlHostForLog(...) in every script line', () => {
+    const files = scriptFiles(DIR).filter(
+      (p) => !p.slice(DIR.length + 1).includes('/') && !p.endsWith('content-assertions.ts'),
+    )
+    const hits = files.flatMap((p) =>
+      urlInterpolationViolations(stripComments(readFileSync(p, 'utf8')), p.slice(DIR.length + 1)),
+    )
+    expect(hits).toEqual([])
   })
 })

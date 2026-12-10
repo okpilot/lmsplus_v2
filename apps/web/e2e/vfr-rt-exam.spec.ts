@@ -10,6 +10,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { readServerAnsweredCount } from './helpers/quiz-session'
 import { readSessionRow, SESSION_ID_URL, sessionIdFromUrl } from './helpers/quiz-session-id'
+import { selectMode } from './helpers/subject-trigger'
 import {
   cleanupStudentActiveSessions,
   getAdminClient,
@@ -32,10 +33,7 @@ const MC_OPTION = '[data-testid^="option-"]'
 
 async function startExam(page: Page): Promise<void> {
   await page.goto('/app/vfr-rt')
-  const examMode = page.getByRole('button', { name: 'Practice Exam', exact: true })
-  await expect(examMode).toBeEnabled({ timeout: 10_000 })
-  await examMode.click()
-  await expect(examMode).toHaveAttribute('aria-pressed', 'true')
+  await selectMode(page, 'Practice Exam')
   await page.getByRole('button', { name: 'Start VFR RT Mock Exam' }).click()
   await page.waitForURL(SESSION_ID_URL, { timeout: 20_000 })
   await expect(page.getByText(/Question \d/).first()).toBeVisible({ timeout: 15_000 })
@@ -233,9 +231,7 @@ test.describe('VFR RT mock exam', () => {
     // The exam cannot be discarded; the way back in is Start again, which returns the open exam.
     await page.goto('/app/vfr-rt')
     await expect(page.getByRole('button', { name: 'Discard' })).toHaveCount(0)
-    const examMode = page.getByRole('button', { name: 'Practice Exam', exact: true })
-    await expect(examMode).toBeEnabled({ timeout: 10_000 })
-    await examMode.click()
+    await selectMode(page, 'Practice Exam')
     await page.getByRole('button', { name: 'Start VFR RT Mock Exam' }).click()
     await page.waitForURL(sessionUrl, { timeout: 20_000 })
     await expect(page.getByText(/Question \d/).first()).toBeVisible({ timeout: 15_000 })
