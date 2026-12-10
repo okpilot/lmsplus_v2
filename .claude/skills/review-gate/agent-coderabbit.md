@@ -5,7 +5,7 @@
 ## Purpose
 CodeRabbit reviews the PR diff on GitHub. Catches: observability gaps on `.select('id')` chains, runtime guard omissions on RPC casts, cleanup ordering, helper hoisting, error-path consistency.
 
-Triage runtime: `/coderabbit`. Reply runtime: `/replycoderabbit`. This file is binding.
+Triage runtime: `/coderabbit`. Reply runtime: `/replycoderabbit`. `/coderabbit` and `/replycoderabbit` also cover the CI reviewer's (`github-actions[bot]`) inline threads. This file is binding.
 
 ## Trigger Conditions
 Runs on every push to an open PR. Nothing local invokes it and no internal round waits on it — its findings arrive after the pre-push gate has already ended.
@@ -67,7 +67,7 @@ review loop.
 ## Handling Results
 
 ### DO
-- Triage via `/coderabbit`; reply via `/replycoderabbit` AFTER the fix is pushed — CR verifies against the remote, so an unpushed SHA leaves the finding open.
+- Triage via `/coderabbit`; reply via `/replycoderabbit` (CodeRabbit and CI reviewer threads) AFTER the fix is pushed — CR verifies against the remote, so an unpushed SHA leaves the finding open.
 - Verify the factual premise of every finding against source before triaging (§ Verify Before Acting).
 - Give every finding a terminal disposition — APPLIED, DEFERRED with a filed issue, or SKIPPED with a written reason.
 - For DEFER, file a GitHub Issue with the CR comment context.

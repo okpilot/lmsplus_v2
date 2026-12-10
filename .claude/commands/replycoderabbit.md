@@ -1,4 +1,4 @@
-Reply directly to all CodeRabbit review comments on the current PR, inline on the exact comment thread.
+Reply directly to all CodeRabbit and CI reviewer (`github-actions[bot]`) review comments on the current PR, inline on the exact comment thread.
 
 > **RULE 0 — NO PROSE.** State what is true; delete the rest. No justification, no precedent, no archaeology — that is what `git log` is for. Every sentence is a claim that can be false, so fewer sentences means fewer defects. If a fact is derivable, ship the command, not the paragraph. Evidence is not prose: a skip reason, an `EVIDENCE:` line, a finding's stated basis or a required status/summary stays wherever a rule asks for it.
 
@@ -9,10 +9,10 @@ Reply directly to all CodeRabbit review comments on the current PR, inline on th
    gh pr list --head $(git branch --show-current) --state open --json number,url --jq '.[0]'
    ```
 
-2. Fetch all CodeRabbit inline comments and extract their IDs:
+2. Fetch all CodeRabbit and CI reviewer inline comments and extract their IDs:
    ```bash
    gh api repos/{owner}/{repo}/pulls/NUMBER/comments --paginate \
-     --jq '.[] | select(.user.login == "coderabbitai[bot]") | {id, path, body: (.body | split("\n")[0:3] | join(" "))}'
+     --jq '.[] | select(.user.login == "coderabbitai[bot]" or .user.login == "github-actions[bot]") | {id, path, body: (.body | split("\n")[0:3] | join(" "))}'
    ```
 
 3. Also fetch the review body for any "outside diff range" comments:
@@ -42,15 +42,20 @@ Reply directly to all CodeRabbit review comments on the current PR, inline on th
    ..."
    ```
 
+6. List unanswered threads, once per LOGIN (`coderabbitai[bot]`, `github-actions[bot]`); zero rows for both = done:
+   ```bash
+   gh api "repos/{owner}/{repo}/pulls/NUMBER/comments" --paginate | jq -s --arg who 'LOGIN' '
+     add
+     | (map(select(.in_reply_to_id != null and .user.type != "Bot") | .in_reply_to_id)) as $answered
+     | map(select(.user.login == $who and .in_reply_to_id == null and ((.id | IN($answered[])) | not)))
+     | .[] | {id, path, line, first: (.body | split("\n")[0][:100])}'
+   ```
+
 ## Rules
 
 - **Always reply inline** when the comment has a comment ID from the pulls/comments endpoint. Use the `/replies` sub-endpoint.
-- **Never** leave a CodeRabbit comment without a response — every finding gets a reply.
+- **Never** leave a CodeRabbit or CI reviewer comment without a response — every finding gets a reply.
 - **Reference the fix commit** hash in every reply so reviewers can verify.
 - If a finding was **not fixed** (skipped or deferred), still reply explaining the decision.
 - Run all reply API calls in parallel when possible for speed.
-- Verify replies posted by checking for your comments afterward:
-  ```bash
-  gh api repos/{owner}/{repo}/pulls/NUMBER/comments --paginate \
-    --jq '.[] | select(.user.login != "coderabbitai[bot]") | {id, path, body: (.body[:80])}'
-  ```
+- Run step 6; expect zero rows.

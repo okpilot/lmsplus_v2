@@ -1,4 +1,4 @@
-Triage CodeRabbit review comments on the current PR and decide what to fix, skip, or defer to GitHub Issues.
+Triage CodeRabbit and CI reviewer (`github-actions[bot]`) review comments on the current PR and decide what to fix, skip, or defer to GitHub Issues.
 
 > **RULE 0 — NO PROSE.** State what is true; delete the rest. No justification, no precedent, no archaeology — that is what `git log` is for. Every sentence is a claim that can be false, so fewer sentences means fewer defects. If a fact is derivable, ship the command, not the paragraph. Evidence is not prose: a skip reason, an `EVIDENCE:` line, a finding's stated basis or a required status/summary stays wherever a rule asks for it.
 
@@ -14,7 +14,8 @@ Load the `review-gate` skill first.
 2. Fetch all CodeRabbit signals (run these three `gh api` calls in parallel):
    ```bash
    # Inline review comments (file-level)
-   gh api repos/{owner}/{repo}/pulls/NUMBER/comments --paginate --jq '.[] | select(.user.login == "coderabbitai[bot]") | {type:"inline", id, path, body}'
+   gh api repos/{owner}/{repo}/pulls/NUMBER/comments --paginate --jq '.[] | select(.user.login == "coderabbitai[bot]" or .user.login == "github-actions[bot]") | {type:"inline", id, path, body}'
+   # `github-actions[bot]` inline comments are the CI reviewer's findings (Severity CRITICAL/ISSUE/SUGGESTION); triage them like CR findings.
 
    # PR-level comments (summary, walkthrough, general remarks)
    gh api repos/{owner}/{repo}/issues/NUMBER/comments --paginate --jq '.[] | select(.user.login == "coderabbitai[bot]") | {type:"pr", id, body}'
@@ -58,7 +59,7 @@ Load the `review-gate` skill first.
      proposed citation is current, recompute any count, and establish any asserted extent.
 
 4. For each comment, extract:
-   - **Severity**: Trivial / Minor / Major (from CodeRabbit's own labels — but verify against source)
+   - **Severity**: Trivial / Minor / Major (from CodeRabbit's own labels; CI reviewer findings: the `Severity:` label in the body — but verify against source)
    - **Category**: Bug, Security, Refactor, Test, Docs, UX, Nitpick
    - **File + lines** affected
    - **One-line summary** of the issue
