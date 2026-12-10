@@ -1,3 +1,3 @@
 # Organisation
 
-Schools will have their own organisation settings. Planned: #2018.
+Each organisation will have its own settings. Planned: #2018.

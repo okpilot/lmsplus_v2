@@ -4,7 +4,9 @@
   "suites": [
     ".claude/hooks/check-docs-freshness.test.mjs",
     ".claude/hooks/check-docs-freshness.repo.test.mjs",
-    ".claude/hooks/check-docs-freshness.base-manifest.test.mjs"
+    ".claude/hooks/check-docs-freshness.manifest.test.mjs",
+    ".claude/hooks/check-docs-freshness.base-manifest.test.mjs",
+    ".claude/hooks/check-docs-freshness.waiver-format.test.mjs"
   ],
   "mutations": [
     {
@@ -40,7 +42,12 @@
         "A6 rename out of a covered path requires the source page",
         "A6 deletion of a covered file requires the page",
         "A8 uncovered migration change exits 1 naming migrations",
-        "A8 migration change with an unrelated page .md change still exits 1"
+        "A8 migration change with an unrelated page .md change still exits 1",
+        "C1 malformed Docs-unchanged line (en dash separator) exits 1 saying malformed",
+        "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed",
+        "C4 uncovered use-server file with a leading BOM exits 1",
+        "C4 uncovered use-server .mjs file exits 1",
+        "C6 nested orphan .md under the docs dir exits 1"
       ],
       "note": "blocking exit forced to 0"
     },
@@ -62,7 +69,10 @@
         "A4 covered change with a valid Docs-unchanged trailer exits 0",
         "A4 trailer in an earlier branch commit waives a later commit",
         "A7 test-file-only change under a covered dir requires no page",
-        "A8 migration change with a migrations trailer exits 0"
+        "A8 migration change with a migrations trailer exits 0",
+        "C2 trailer with no space before the em dash parses the slug and exits 0",
+        "C3 base page with a string covers, fixed on the branch, exits 0",
+        "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
       ],
       "note": "clean exit forced to 1"
     },
@@ -119,7 +129,10 @@
       "id": "orphan-md-check-dropped",
       "find": "    if (!slugs.has(md.slice(DOCS_DIR.length, -3))) {",
       "replace": "    if (false) {",
-      "expectRed": ["A1 manifest error exits 1: orphan .md"],
+      "expectRed": [
+        "A1 manifest error exits 1: orphan .md",
+        "C6 nested orphan .md under the docs dir exits 1"
+      ],
       "note": "manifest: orphan .md"
     },
     {
@@ -141,7 +154,9 @@
         "A3 uncovered page.tsx exits 1",
         "A3 uncovered route.ts exits 1",
         "A3 uncovered use server file exits 1",
-        "A3 uncovered use server after comments exits 1"
+        "A3 uncovered use server after comments exits 1",
+        "C4 uncovered use-server file with a leading BOM exits 1",
+        "C4 uncovered use-server .mjs file exits 1"
       ],
       "note": "check 3: coverage"
     },
@@ -233,8 +248,8 @@
     },
     {
       "id": "feature-files-spec-not-ignored",
-      "find": "|| isTestPath(p)) return false",
-      "replace": "|| /\\.test\\./.test(p)) return false",
+      "find": "      isTestPath(p)\n    )",
+      "replace": "      /\\.test\\./.test(p)\n    )",
       "expectRed": ["B6 a use-server file named *.spec.ts under apps/web needs no cover"],
       "note": "feature files: .spec. not ignored"
     },
@@ -254,6 +269,54 @@
       "replace": ") {",
       "expectRed": ["B7 punctuation-padded empty reason in a Docs-unchanged trailer exits 1"],
       "note": "trailer: empty-reason set"
+    },
+    {
+      "id": "malformed-trailer-silent",
+      "find": "      if (/^Docs-unchanged\\b/i.test(line)) {",
+      "replace": "      if (false) {",
+      "expectRed": [
+        "C1 malformed Docs-unchanged line (en dash separator) exits 1 saying malformed",
+        "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed"
+      ],
+      "note": "trailer: malformed Docs-unchanged line silent"
+    },
+    {
+      "id": "slug-greedy",
+      "find": "Docs-unchanged:\\s*([a-z0-9][a-z0-9-]*)\\s*",
+      "replace": "Docs-unchanged:\\s*(\\S+)\\s*",
+      "expectRed": [
+        "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed",
+        "C2 trailer with no space before the em dash parses the slug and exits 0"
+      ],
+      "note": "trailer: greedy slug"
+    },
+    {
+      "id": "base-covers-type-unguarded",
+      "find": "covers: Array.isArray(p.covers) ? p.covers.filter(isString) : [],",
+      "replace": "covers: p.covers,",
+      "expectRed": ["C3 base page with a string covers, fixed on the branch, exits 0"],
+      "note": "base demand: covers type unguarded"
+    },
+    {
+      "id": "use-server-ts-only",
+      "find": "!/\\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs)$/.test(p)",
+      "replace": "!/\\.tsx?$/.test(p)",
+      "expectRed": ["C4 uncovered use-server .mjs file exits 1"],
+      "note": "'use server' scan: ts/tsx only"
+    },
+    {
+      "id": "base-dash-option-accepted",
+      "find": "if (args[0] === '--base' && args[1].startsWith('-')) {",
+      "replace": "if (false) {",
+      "expectRed": ["C5 --base value starting with a dash exits 2 naming --base"],
+      "note": "--base: option-like value accepted"
+    },
+    {
+      "id": "orphan-top-level-only",
+      "find": "/^apps\\/web\\/content\\/docs\\/.+\\.md$/",
+      "replace": "/^apps\\/web\\/content\\/docs\\/[^/]+\\.md$/",
+      "expectRed": ["C6 nested orphan .md under the docs dir exits 1"],
+      "note": "orphan check: top level only"
     }
   ]
 }

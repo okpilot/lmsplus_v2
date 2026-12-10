@@ -34,7 +34,7 @@ const MIN_REASON = 20
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/
 const SECTIONS = new Set(['start', 'students', 'admin', 'account', 'planned'])
 const STATUSES = new Set(['live', 'planned'])
-const TRAILER_RE = /^Docs-unchanged:\s*(\S+)\s*[—:-]\s*(.+?)\s*$/
+const TRAILER_RE = /^Docs-unchanged:\s*([a-z0-9][a-z0-9-]*)\s*[—:-]\s*(.+?)\s*$/
 const PREFIX = '✖ docs-freshness guard'
 
 // ---------------------------------------------------------------- pure
@@ -159,17 +159,32 @@ const isUseServer = (text) => /^(['"])use server\1/.test(firstCodeLine(text))
 export function featureFiles(paths, readText) {
   return paths.filter((p) => {
     if (/^apps\/web\/app\/(?:.*\/)?(?:page|route)\.(?:ts|tsx|js|jsx)$/.test(p)) return true
-    if (!p.startsWith('apps/web/') || !/\.tsx?$/.test(p) || isTestPath(p)) return false
+    if (
+      !p.startsWith('apps/web/') ||
+      !/\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs)$/.test(p) ||
+      isTestPath(p)
+    )
+      return false
     return isUseServer(readText(p))
   })
+}
+
+/** Base-manifest pages that are objects with a string slug; `covers` keeps its string entries. */
+function sanitisePages(manifest) {
+  return (Array.isArray(manifest?.pages) ? manifest.pages : [])
+    .filter((p) => typeof p === 'object' && p !== null && isString(p.slug))
+    .map((p) => ({
+      slug: p.slug,
+      covers: Array.isArray(p.covers) ? p.covers.filter(isString) : [],
+    }))
 }
 
 /** Slugs (plus `migrations`) whose `.md` or waiver the changed `paths` demand. */
 export function requiredPages(manifest, paths) {
   const required = new Set()
-  const covers = manifest.pages.map((p) => ({
+  const covers = sanitisePages(manifest).map((p) => ({
     slug: p.slug,
-    res: (p.covers ?? []).map(globToRegExp),
+    res: p.covers.map(globToRegExp),
   }))
   const migrations = globToRegExp(MIGRATIONS_GLOB)
   for (const path of paths) {
@@ -187,7 +202,14 @@ export function parseDocsWaivers(message) {
   const problems = []
   for (const line of trailerBlock(message)) {
     const m = TRAILER_RE.exec(line)
-    if (!m) continue
+    if (!m) {
+      if (/^Docs-unchanged\b/i.test(line)) {
+        problems.push(
+          `Docs-unchanged line is malformed (want "Docs-unchanged: <slug> — <reason>", lowercase slug): "${line}"`,
+        )
+      }
+      continue
+    }
     const [, slug, reason] = m
     const bare = reason
       .toLowerCase()
@@ -225,7 +247,7 @@ function checkChange({ manifest, baseManifest, changed, messages }) {
     findings.push(...parsed.problems)
   }
   const slugs = new Set(manifest.pages.map((p) => p.slug))
-  const baseSlugs = new Set((baseManifest?.pages ?? []).map((p) => p.slug))
+  const baseSlugs = new Set(sanitisePages(baseManifest).map((p) => p.slug))
   for (const slug of waivers.keys()) {
     if (!slugs.has(slug) && !baseSlugs.has(slug) && slug !== MIGRATIONS) {
       findings.push(
@@ -303,7 +325,7 @@ const trackedFiles = () => git(['ls-files', '-z']).split('\0').filter(Boolean)
 function structureFindings(manifest, tracked) {
   const findings = []
   const slugs = new Set(manifest.pages.map((p) => p.slug))
-  const mds = new Set(tracked.filter((p) => /^apps\/web\/content\/docs\/[^/]+\.md$/.test(p)))
+  const mds = new Set(tracked.filter((p) => /^apps\/web\/content\/docs\/.+\.md$/.test(p)))
   for (const slug of slugs) {
     if (!mds.has(`${DOCS_DIR}${slug}.md`)) {
       findings.push(`page "${slug}" has no ${DOCS_DIR}${slug}.md (missing)`)
@@ -342,6 +364,10 @@ function coverageFindings(manifest, tracked) {
 export function main(args) {
   if (args.length > 0 && !(args[0] === '--base' && args[1] && args.length === 2)) {
     console.error(`${PREFIX}: usage: [--base <ref>]`)
+    return 2
+  }
+  if (args[0] === '--base' && args[1].startsWith('-')) {
+    console.error(`${PREFIX}: --base value must be a ref, not an option: ${args[1]}`)
     return 2
   }
   chdir(git(['rev-parse', '--show-toplevel']).trim())

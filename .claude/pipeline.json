@@ -158,7 +158,8 @@
         ".claude/hooks/check-docs-freshness.test.mjs",
         ".claude/hooks/check-docs-freshness.repo.test.mjs",
         ".claude/hooks/check-docs-freshness.manifest.test.mjs",
-        ".claude/hooks/check-docs-freshness.base-manifest.test.mjs"
+        ".claude/hooks/check-docs-freshness.base-manifest.test.mjs",
+        ".claude/hooks/check-docs-freshness.waiver-format.test.mjs"
       ]
     },
     ".claude/hooks/guard-bash.js": {
