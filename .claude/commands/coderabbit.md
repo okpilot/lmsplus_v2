@@ -1,4 +1,4 @@
-Triage CodeRabbit review comments on the current PR and decide what to fix, skip, or defer to GitHub Issues.
+Triage CodeRabbit and CI reviewer (`github-actions[bot]`) review comments on the current PR and decide what to fix, skip, or defer to GitHub Issues.
 
 > **RULE 0 — NO PROSE.** State what is true; delete the rest. No justification, no precedent, no archaeology — that is what `git log` is for. Every sentence is a claim that can be false, so fewer sentences means fewer defects. If a fact is derivable, ship the command, not the paragraph. Evidence is not prose: a skip reason, an `EVIDENCE:` line, a finding's stated basis or a required status/summary stays wherever a rule asks for it.
 
@@ -11,16 +11,18 @@ Load the `review-gate` skill first.
    gh pr list --head $(git branch --show-current) --state open --json number,url --jq '.[0]'
    ```
 
-2. Fetch all CodeRabbit signals (run these three `gh api` calls in parallel):
+2. Fetch all CodeRabbit and CI reviewer signals (run these three `gh api` calls in parallel):
    ```bash
    # Inline review comments (file-level)
-   gh api repos/{owner}/{repo}/pulls/NUMBER/comments --paginate --jq '.[] | select(.user.login == "coderabbitai[bot]") | {type:"inline", id, path, body}'
+   gh api repos/{owner}/{repo}/pulls/NUMBER/comments --paginate --jq '.[] | select(.user.login == "coderabbitai[bot]" or .user.login == "github-actions[bot]") | {type:"inline", id, path, body}'
+   # `github-actions[bot]` inline comments are the CI reviewer's findings (Severity CRITICAL/ISSUE/SUGGESTION); triage them like CR findings.
 
    # PR-level comments (summary, walkthrough, general remarks)
    gh api repos/{owner}/{repo}/issues/NUMBER/comments --paginate --jq '.[] | select(.user.login == "coderabbitai[bot]") | {type:"pr", id, body}'
 
    # Review metadata (approve/request-changes state + review body)
-   gh api repos/{owner}/{repo}/pulls/NUMBER/reviews --paginate --jq '.[] | select(.user.login == "coderabbitai[bot]") | {type:"review", id, state, submitted_at, body}'
+   gh api repos/{owner}/{repo}/pulls/NUMBER/reviews --paginate --jq '.[] | select(.user.login == "coderabbitai[bot]" or (.user.login == "github-actions[bot]" and ((.body // "") | startswith("<!-- claude-review-verdict -->")))) | {type:"review", id, state, submitted_at, body}'
+   # CI verdict body: one finding per line after the `<!-- claude-review-verdict -->` marker, plus an optional `Not reviewed:` line; triage a line with no inline thread like an outside-diff finding.
    ```
 
 2a. **ALWAYS extract the "Outside diff range comments" (MANDATORY — do not skip).**
@@ -44,9 +46,9 @@ Load the `review-gate` skill first.
      nests additional remarks) so nothing is left untriaged.
 
 3. **Investigate each comment against the source code** (MANDATORY — applies equally to inline AND outside-diff comments):
-   - Do NOT triage based on CodeRabbit's severity labels, category tags, or summary alone
+   - Do NOT triage based on the reviewer's severity labels, category tags, or summary alone
    - For every comment: read the actual file and lines referenced, verify the claim is true
-   - Check whether the thing CodeRabbit says is missing actually exists somewhere else in the codebase (grep for it)
+   - Check whether the thing the reviewer says is missing actually exists somewhere else in the codebase (grep for it)
    - Check whether the suggestion contradicts an existing project rule or decision
    - Only after reading the source can you assign a verdict — never skip or dismiss based on labels
    - **Verifying the FILE PATH is not verifying the CLAIM.** A finding can cite a correct path and
@@ -58,7 +60,7 @@ Load the `review-gate` skill first.
      proposed citation is current, recompute any count, and establish any asserted extent.
 
 4. For each comment, extract:
-   - **Severity**: Trivial / Minor / Major (from CodeRabbit's own labels — but verify against source)
+   - **Severity**: Trivial / Minor / Major (from CodeRabbit's own labels; CI reviewer findings: the leading CRITICAL / ISSUE / SUGGESTION token — but verify against source)
    - **Category**: Bug, Security, Refactor, Test, Docs, UX, Nitpick
    - **File + lines** affected
    - **One-line summary** of the issue
@@ -72,8 +74,8 @@ Load the `review-gate` skill first.
 
 7. After user approval:
    - For FIX NOW items: plan and implement fixes (use subagents for multi-file changes)
-   - For DEFER items: create GitHub Issues with CodeRabbit's context (`gh issue create`)
-   - For SKIP items: optionally reply to the CodeRabbit comment explaining why
+   - For DEFER items: create GitHub Issues with the reviewer's context (`gh issue create`)
+   - For SKIP items: reply to the comment with the reason (`/replycoderabbit`)
 
 ## Triage guidelines
 
@@ -96,6 +98,6 @@ Every deferred issue carries effort (S/M/L) + priority (P0–P2) + acceptance cr
 originating finding.
 
 ### Skip if:
-- False positive (CodeRabbit misread the code)
+- False positive (the reviewer misread the code)
 - Already handled by existing defense-in-depth
 - Disagree with the suggestion (explain why)
