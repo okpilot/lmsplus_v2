@@ -8,7 +8,8 @@
     ".claude/hooks/check-docs-freshness.base-manifest.test.mjs",
     ".claude/hooks/check-docs-freshness.waiver-format.test.mjs",
     ".claude/hooks/check-docs-freshness.round3.test.mjs",
-    ".claude/hooks/check-docs-freshness.round4.test.mjs"
+    ".claude/hooks/check-docs-freshness.round4.test.mjs",
+    ".claude/hooks/check-docs-freshness.round5.test.mjs"
   ],
   "mutations": [
     {
@@ -53,6 +54,7 @@
         "E3 malformed waiver in an early commit still fails after a later valid waiver",
         "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
         "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
+        "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer",
         "C1 malformed Docs-unchanged line (en dash separator) exits 1 saying malformed",
         "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed",
         "C4 uncovered use-server file with a leading BOM exits 1",
@@ -87,6 +89,7 @@
         "E7 prose line mentioning Docs-unchanged outside the trailer paragraph stays silent",
         "E8 waiver line after a scissors cut is not reported as outside the paragraph",
         "E8 waiver line prefixed with \\# is not reported as outside the paragraph",
+        "F2 invalid waiver in a later commit is dropped when an earlier commit waived the slug validly",
         "C2 trailer with no space before the em dash parses the slug and exits 0",
         "C3 base page with a string covers, fixed on the branch, exits 0",
         "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
@@ -200,7 +203,8 @@
         "A8 migration change with an unrelated page .md change still exits 1",
         "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
         "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
-        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
+        "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer"
       ],
       "note": "check 4: change check"
     },
@@ -259,7 +263,8 @@
         "B2b page removed from the manifest with its .md kept unchanged exits 1 saying removed from the manifest",
         "E4 migration covered at base, glob removed, page .md changed, exits 0",
         "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
-        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
+        "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer"
       ],
       "note": "change check: base manifest demand"
     },
@@ -399,7 +404,8 @@
       "find": "  const open = problems.filter((p) => p.slug === null || !waivers.has(p.slug))",
       "replace": "  const open = problems",
       "expectRed": [
-        "E2 unusable waiver in an early commit is dropped when a later commit waives the same slug"
+        "E2 unusable waiver in an early commit is dropped when a later commit waives the same slug",
+        "F2 invalid waiver in a later commit is dropped when an earlier commit waived the slug validly"
       ],
       "note": "waiver problem kept after a later valid waiver for its slug"
     },
@@ -437,6 +443,15 @@
       "replace": "  const cut = -1",
       "expectRed": ["E8 waiver line after a scissors cut is not reported as outside the paragraph"],
       "note": "outside-paragraph lines ignore the scissors cut"
+    },
+    {
+      "id": "removed-page-remedy-offers-trailer",
+      "find": "delete \\`${slug}.md\\``",
+      "replace": "delete or update \\`${slug}.md\\`, or add trailer \\`Docs-unchanged: ${slug} — <reason>\\``",
+      "expectRed": [
+        "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer"
+      ],
+      "note": "removed-page finding offers a remedy that leaves the orphan check failing"
     }
   ]
 }

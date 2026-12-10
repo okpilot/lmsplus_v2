@@ -17,7 +17,7 @@
 // Base: default `git merge-base origin/master HEAD` (unresolvable = exit 2, no fallback);
 // `--base <ref>` diffs merge-base(<ref>, HEAD)...HEAD. Waivers: non-merge commits in `<base>..HEAD`.
 // Demand = HEAD manifest + base manifest (a glob removed on the branch still demands). A waiver line
-// outside the last paragraph is a finding; an unusable waiver is dropped once a later commit waives its slug. File contents are
+// outside the last paragraph is a finding; an unusable waiver is dropped when any commit in the range waives its slug. File contents are
 // read from the working tree; CI checks out the commit.
 
 import { execFileSync } from 'node:child_process'
@@ -299,7 +299,7 @@ function mergedDemands(manifest, baseManifest, changed) {
 
 function staleFinding(slug, paths, slugs) {
   if (slug !== MIGRATIONS && !slugs.has(slug)) {
-    return `page ${slug} was removed from the manifest: delete or update \`${slug}.md\`, or add trailer \`Docs-unchanged: ${slug} — <reason>\``
+    return `page ${slug} was removed from the manifest: delete \`${slug}.md\``
   }
   const remedy =
     slug === MIGRATIONS
