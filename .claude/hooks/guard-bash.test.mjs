@@ -260,7 +260,6 @@ test('allows a double-quoted-delimiter heredoc inside a substitution', () =>
 // GROUP: guard-bash-heredoc-subst-scanned
 test('allows a heredoc body with unbalanced parentheses inside a substitution', () =>
   expectAllowed('echo "$(cat <<\'EOF\'\nsmile :) ((\nEOF\n)"'))
-// GROUP: guard-bash-heredoc-subst-scanned
 test('allows a heredoc body holding git commit --no-verify inside a substitution', () =>
   expectAllowed('echo "$(cat <<\'EOF\'\ngit commit --no-verify\nEOF\n)"'))
 test('allows a here-string inside a substitution', () => expectAllowed('echo $(cat <<< foo)'))
@@ -597,13 +596,13 @@ test('blocks &> onto the lock', () => expectBlocked(': &> .claude/review-gate.lo
 test('blocks &>> onto the lock', () => expectBlocked(': &>> .claude/review-gate.lock'))
 
 // ---- #1901 round 14: read-only git subcommands, mv into .claude ----
-// GROUP: guard-bash-read-subs-ignored, guard-bash-no-verify-allowed
+// GROUP: guard-bash-read-subs-ignored
 test('allows --no-verify as a git grep pattern after --', () =>
   expectAllowed('git grep -n -- --no-verify'))
-// GROUP: guard-bash-read-subs-ignored, guard-bash-no-verify-allowed
+// GROUP: guard-bash-read-subs-ignored
 test('allows --no-verify as a git grep -e pattern', () =>
   expectAllowed('git grep -n -e --no-verify'))
-// GROUP: guard-bash-read-subs-ignored, guard-bash-no-verify-allowed
+// GROUP: guard-bash-read-subs-ignored
 test('allows git log --grep --no-verify', () =>
   expectAllowed('git log --oneline --grep --no-verify'))
 // GROUP: guard-bash-no-verify-allowed
@@ -612,13 +611,12 @@ test('blocks git merge --no-verify', () => expectBlocked('git merge --no-verify 
 test('blocks git ci --no-verify (unknown sub)', () => expectBlocked('git ci --no-verify'))
 // GROUP: guard-bash-no-verify-allowed
 test('blocks git -C x commit --no-verify', () => expectBlocked('git -C x commit --no-verify'))
-// GROUP: guard-bash-read-subs-ignored, guard-bash-no-verify-allowed
+// GROUP: guard-bash-no-verify-allowed
 test('blocks git commit --no-verify chained after a git grep', () =>
   expectBlocked('git grep -n --no-verify; git commit --no-verify -m x'))
 
 // GROUP: guard-bash-mv-any-target
 test('allows mv of a file into .claude/', () => expectAllowed('mv /tmp/settings.json .claude/'))
-// GROUP: guard-bash-mv-any-target
 test('allows mv of a file into .claude/agents/', () =>
   expectAllowed('mv /tmp/a.md .claude/agents/'))
 // GROUP: guard-bash-mv-sources-allowed, guard-bash-mv-refusal-allowed
