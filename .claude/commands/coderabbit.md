@@ -22,7 +22,7 @@ Load the `review-gate` skill first.
 
    # Review metadata (approve/request-changes state + review body)
    gh api repos/{owner}/{repo}/pulls/NUMBER/reviews --paginate --jq '.[] | select(.user.login == "coderabbitai[bot]" or (.user.login == "github-actions[bot]" and ((.body // "") | startswith("<!-- claude-review-verdict -->")))) | {type:"review", id, state, submitted_at, body}'
-   # CI verdict body: one finding per line plus an optional `Not reviewed:` line; triage a line with no inline thread like an outside-diff finding.
+   # CI verdict body: one finding per line after the `<!-- claude-review-verdict -->` marker, plus an optional `Not reviewed:` line; triage a line with no inline thread like an outside-diff finding.
    ```
 
 2a. **ALWAYS extract the "Outside diff range comments" (MANDATORY — do not skip).**

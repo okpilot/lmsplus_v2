@@ -30,7 +30,7 @@ Reply directly to all CodeRabbit and CI reviewer (`github-actions[bot]`) review 
    - Keep replies concise — one sentence describing the fix
    - If the finding was skipped, explain why (e.g., "False positive — the guard already exists at line X")
 
-5. For **outside-diff-range comments, and CI verdict-body lines with no inline thread (including `Not reviewed:`)** (mentioned in the review body from step 3, not addressable inline), post a single **general PR comment** that addresses all of them:
+5. For **outside-diff-range comments, and CI verdict lines after the `<!-- claude-review-verdict -->` marker with no inline thread (including `Not reviewed:`)** (mentioned in the review body from step 3, not addressable inline), post a single **general PR comment** that addresses all of them:
    ```bash
    gh api repos/{owner}/{repo}/issues/NUMBER/comments \
      -f body="## Addressing outside-diff review comments
