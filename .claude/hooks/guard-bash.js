@@ -38,7 +38,8 @@
  * a shell with `dotglob` or `GLOBIGNORE` set, `function NAME { ...; }` bodies, `eval --`, a quoted or escaped
  * `NAME=value` after `env`/`sudo`, `trap` command strings, a glob naming the `.claude` directory itself
  * (`rm -rf .claude*`), a `sudo`/`xargs` short cluster ending in a value option (`sudo -iu root`),
- * `touch -d` on the lock (the clear script reads its mtime), `git diff`/`log`/`show` `--output`/`-o` onto the lock, `find -exec`, `watch`, `script -c` or `parallel` running git, `rsync --delete*`/`--remove-source-files`, `trash-put`, `gio trash`. Refused as unparseable: `$'...'` holding an
+ * `touch` on the lock (the clear script reads its mtime), `git clean -e`/`--exclude` with a `!` pattern re-including the lock,
+ * a `.claude` path ending in more than one `/` (`rm -rf .claude//`), `gzip`/`bzip2`/`xz`, `rename`, `zip -m`, `tar --remove-files`, `git diff`/`log`/`show` `--output`/`-o` onto the lock, `find -exec`, `watch`, `script -c` or `parallel` running git, `rsync --delete*`/`--remove-source-files`, `trash-put`, `gio trash`. Refused as unparseable: `$'...'` holding an
  * escaped quote (`\'`) inside `$(...)`. Refused though harmless: `-c` after a script operand (`bash args.sh -c '...'` passes it to the script) when the `-c` string holds a refused command, `git config --get-urlmatch` or
  * `--get-color` on core.hooksPath, a `git commit --trailer` or `--pathspec-from-file` value starting `-n`, a path ending in a `.claude` segment outside the repo (`rm -rf ~/.claude`), `x=$(echo "$(echo "it's")")` (a quote inside nested quoted `$(...)`) and `git clean -nX`.
  * `--no-verify` is not refused after the read-only subcommands named in `GIT_READ_SUBS`.
