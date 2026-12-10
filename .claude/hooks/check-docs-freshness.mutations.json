@@ -7,7 +7,8 @@
     ".claude/hooks/check-docs-freshness.manifest.test.mjs",
     ".claude/hooks/check-docs-freshness.base-manifest.test.mjs",
     ".claude/hooks/check-docs-freshness.waiver-format.test.mjs",
-    ".claude/hooks/check-docs-freshness.round3.test.mjs"
+    ".claude/hooks/check-docs-freshness.round3.test.mjs",
+    ".claude/hooks/check-docs-freshness.round4.test.mjs"
   ],
   "mutations": [
     {
@@ -48,6 +49,10 @@
         "D3 trailer with an en dash separator exits 1 saying malformed",
         "D5 lowercase trailer key exits 1 with malformed and the expected form",
         "D6 manifest page slug with a trailing hyphen exits 1",
+        "E1 waiver in its own paragraph before Co-Authored-By exits 1 saying trailer paragraph",
+        "E3 malformed waiver in an early commit still fails after a later valid waiver",
+        "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
         "C1 malformed Docs-unchanged line (en dash separator) exits 1 saying malformed",
         "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed",
         "C4 uncovered use-server file with a leading BOM exits 1",
@@ -77,6 +82,11 @@
         "A8 migration change with a migrations trailer exits 0",
         "D1 new migration mapped to a page whose .md changed, no trailer, exits 0",
         "D4 trailer with a spaced hyphen separator waives roles-permissions and exits 0",
+        "E2 unusable waiver in an early commit is dropped when a later commit waives the same slug",
+        "E4 migration covered at base, glob removed, page .md changed, exits 0",
+        "E7 prose line mentioning Docs-unchanged outside the trailer paragraph stays silent",
+        "E8 waiver line after a scissors cut is not reported as outside the paragraph",
+        "E8 waiver line prefixed with \\# is not reported as outside the paragraph",
         "C2 trailer with no space before the em dash parses the slug and exits 0",
         "C3 base page with a string covers, fixed on the branch, exits 0",
         "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
@@ -188,7 +198,9 @@
         "A6 deletion of a covered file requires the page",
         "A8 uncovered migration change exits 1 naming migrations",
         "A8 migration change with an unrelated page .md change still exits 1",
-        "D2 trailer with no separator exits 1 saying malformed and does not waive roles"
+        "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
+        "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
       ],
       "note": "check 4: change check"
     },
@@ -226,7 +238,8 @@
       "replace": "    if (false) required.add(MIGRATIONS)",
       "expectRed": [
         "A8 uncovered migration change exits 1 naming migrations",
-        "A8 migration change with an unrelated page .md change still exits 1"
+        "A8 migration change with an unrelated page .md change still exits 1",
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
       ],
       "note": "migrations pseudo-slug"
     },
@@ -243,7 +256,10 @@
       "replace": "demandMap({ pages: [] }, changed, false)",
       "expectRed": [
         "B1 removing a cover glob while editing the file it covered at base exits 1 naming the page",
-        "B2b page removed from the manifest with its .md kept unchanged exits 1 saying removed from the manifest"
+        "B2b page removed from the manifest with its .md kept unchanged exits 1 saying removed from the manifest",
+        "E4 migration covered at base, glob removed, page .md changed, exits 0",
+        "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
       ],
       "note": "change check: base manifest demand"
     },
@@ -286,6 +302,7 @@
         "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
         "D3 trailer with an en dash separator exits 1 saying malformed",
         "D5 lowercase trailer key exits 1 with malformed and the expected form",
+        "E3 malformed waiver in an early commit still fails after a later valid waiver",
         "C1 malformed Docs-unchanged line (en dash separator) exits 1 saying malformed",
         "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed"
       ],
@@ -335,8 +352,12 @@
       "id": "migrations-from-base-manifest",
       "find": "demandMap(baseManifest ?? { pages: [] }, changed, false)",
       "replace": "demandMap(baseManifest ?? { pages: [] }, changed)",
-      "expectRed": ["D1 new migration mapped to a page whose .md changed, no trailer, exits 0"],
-      "note": "change check: base manifest adds migrations demand"
+      "expectRed": [
+        "A8 uncovered migration change exits 1 naming migrations",
+        "A8 migration change with an unrelated page .md change still exits 1",
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
+      ],
+      "note": "change check: base-manifest pass includes migrations paths, cancelling the migrations demand"
     },
     {
       "id": "slug-backtracks-on-hyphen",
@@ -363,6 +384,59 @@
       "replace": "const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/",
       "expectRed": ["D6 manifest page slug with a trailing hyphen exits 1"],
       "note": "manifest slug format differs from trailer slug"
+    },
+    {
+      "id": "waiver-outside-trailer-silent",
+      "find": "  const problems = outsideTrailerProblems(message)",
+      "replace": "  const problems = []",
+      "expectRed": [
+        "E1 waiver in its own paragraph before Co-Authored-By exits 1 saying trailer paragraph"
+      ],
+      "note": "waiver line outside the trailer paragraph silent"
+    },
+    {
+      "id": "superseded-waiver-problem-kept",
+      "find": "  const open = problems.filter((p) => p.slug === null || !waivers.has(p.slug))",
+      "replace": "  const open = problems",
+      "expectRed": [
+        "E2 unusable waiver in an early commit is dropped when a later commit waives the same slug"
+      ],
+      "note": "waiver problem kept after a later valid waiver for its slug"
+    },
+    {
+      "id": "migrations-demand-ignores-base-pages",
+      "find": "  const left = (demands.get(MIGRATIONS) ?? []).filter((path) => !covered.has(path))",
+      "replace": "  const left = demands.get(MIGRATIONS) ?? []",
+      "expectRed": [
+        "E4 migration covered at base, glob removed, page .md changed, exits 0",
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
+      ],
+      "note": "migrations demand ignores paths a base page covers"
+    },
+    {
+      "id": "migrations-demand-slug-level-drop",
+      "find": "  const left = (demands.get(MIGRATIONS) ?? []).filter((path) => !covered.has(path))",
+      "replace": "  const left = covered.size > 0 ? [] : (demands.get(MIGRATIONS) ?? [])",
+      "expectRed": [
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
+      ],
+      "note": "migrations demand dropped for every path when any base page covers one"
+    },
+    {
+      "id": "outside-trailer-loose-match",
+      "find": "    .map((line) => TRAILER_RE.exec(line))",
+      "replace": "    .map((line) => (/^Docs-unchanged\\b/.test(line) ? [line, 'prose'] : null))",
+      "expectRed": [
+        "E7 prose line mentioning Docs-unchanged outside the trailer paragraph stays silent"
+      ],
+      "note": "outside-paragraph match accepts any Docs-unchanged prose"
+    },
+    {
+      "id": "outside-trailer-ignores-scissors",
+      "find": "  const cut = lines.findIndex((line) => SCISSORS_RE.test(line))",
+      "replace": "  const cut = -1",
+      "expectRed": ["E8 waiver line after a scissors cut is not reported as outside the paragraph"],
+      "note": "outside-paragraph lines ignore the scissors cut"
     }
   ]
 }

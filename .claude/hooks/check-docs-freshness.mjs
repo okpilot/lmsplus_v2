@@ -11,18 +11,20 @@
 //   2 every `covers` / `exempt.path` glob matches >= 1 tracked file
 //   3 every feature file (page.tsx, route.ts, 'use server' module under apps/web) is covered or exempt
 //   4 every page covering a changed path has its `.md` in the branch diff or a waiver trailer
-//     `Docs-unchanged: <slug> — <reason>`; `migrations` (uncovered supabase/migrations/**) takes the trailer only
+//     `Docs-unchanged: <slug> — <reason>`; `migrations` (supabase/migrations/** paths no page covers at HEAD
+//     or base) takes the trailer only
 //
 // Base: default `git merge-base origin/master HEAD` (unresolvable = exit 2, no fallback);
 // `--base <ref>` diffs merge-base(<ref>, HEAD)...HEAD. Waivers: non-merge commits in `<base>..HEAD`.
-// Demand = HEAD manifest + base manifest (a glob removed on the branch still demands). File contents are
+// Demand = HEAD manifest + base manifest (a glob removed on the branch still demands). A waiver line
+// outside the last paragraph is a finding; an unusable waiver is dropped once a later commit waives its slug. File contents are
 // read from the working tree; CI checks out the commit.
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { argv, chdir, exit } from 'node:process'
 import { pathToFileURL } from 'node:url'
-import { EMPTY_REASONS, readAtTree, trailerBlock } from './check-decisions-ledger.mjs'
+import { EMPTY_REASONS, readAtTree, SCISSORS_RE, trailerBlock } from './check-decisions-ledger.mjs'
 
 const MAX_BUFFER = 64 * 1024 * 1024
 const ORIGIN_REF = 'origin/master'
@@ -197,17 +199,37 @@ export function requiredPages(manifest, paths, withMigrations = true) {
   return required
 }
 
-/** `Docs-unchanged:` trailers of one message. An unusable waiver is a problem, never a waiver. */
+/** Lines of `message` outside `trailerBlock(message)`, after the same scissors cut and `#` drop. */
+function outsideTrailerLines(message) {
+  const lines = message.split('\n')
+  const cut = lines.findIndex((line) => SCISSORS_RE.test(line))
+  const kept = (cut === -1 ? lines : lines.slice(0, cut)).filter((line) => !line.startsWith('#'))
+  while (kept.length > 0 && kept[kept.length - 1] === '') kept.pop()
+  return kept.slice(0, kept.length - trailerBlock(message).length)
+}
+
+function outsideTrailerProblems(message) {
+  return outsideTrailerLines(message)
+    .map((line) => TRAILER_RE.exec(line))
+    .filter(Boolean)
+    .map((m) => ({
+      slug: m[1],
+      text: `Docs-unchanged: ${m[1]} is not in the trailer paragraph (put it next to Co-Authored-By)`,
+    }))
+}
+
+/** `Docs-unchanged:` trailers of one message. An unusable waiver is a problem (`{slug, text}`), never a waiver. */
 export function parseDocsWaivers(message) {
   const waivers = new Map()
-  const problems = []
+  const problems = outsideTrailerProblems(message)
   for (const line of trailerBlock(message)) {
     const m = TRAILER_RE.exec(line)
     if (!m) {
       if (/^Docs-unchanged\b/i.test(line)) {
-        problems.push(
-          `Docs-unchanged line is malformed: "${line}" (want "Docs-unchanged: <slug> — <reason>")`,
-        )
+        problems.push({
+          slug: null,
+          text: `Docs-unchanged line is malformed: "${line}" (want "Docs-unchanged: <slug> — <reason>")`,
+        })
       }
       continue
     }
@@ -217,9 +239,10 @@ export function parseDocsWaivers(message) {
       .replace(/[^a-z ]/g, '')
       .trim()
     if (reason.replace(/\s/g, '').length < MIN_REASON || EMPTY_REASONS.has(bare)) {
-      problems.push(
-        `Docs-unchanged(${slug}): the reason must say why the page stays true (>= ${MIN_REASON} chars, not a bare "${reason}")`,
-      )
+      problems.push({
+        slug,
+        text: `Docs-unchanged(${slug}): the reason must say why the page stays true (>= ${MIN_REASON} chars, not a bare "${reason}")`,
+      })
       continue
     }
     waivers.set(slug, reason)
@@ -247,7 +270,8 @@ function collectWaivers(messages) {
     for (const [slug, reason] of parsed.waivers) waivers.set(slug, reason)
     problems.push(...parsed.problems)
   }
-  return { waivers, problems }
+  const open = problems.filter((p) => p.slug === null || !waivers.has(p.slug))
+  return { waivers, problems: open.map((p) => p.text) }
 }
 
 function unknownWaiverFindings(waivers, manifest, baseManifest) {
@@ -259,12 +283,17 @@ function unknownWaiverFindings(waivers, manifest, baseManifest) {
     )
 }
 
-/** HEAD demand plus base-manifest page demand; `migrations` comes from the HEAD manifest only. */
+/** HEAD demand plus base-manifest page demand; a `migrations` path a base page demands is removed from it. */
 function mergedDemands(manifest, baseManifest, changed) {
   const demands = demandMap(manifest, changed)
+  const covered = new Set()
   for (const [slug, paths] of demandMap(baseManifest ?? { pages: [] }, changed, false)) {
     demands.set(slug, [...new Set([...(demands.get(slug) ?? []), ...paths])])
+    for (const path of paths) covered.add(path)
   }
+  const left = (demands.get(MIGRATIONS) ?? []).filter((path) => !covered.has(path))
+  if (left.length > 0) demands.set(MIGRATIONS, left)
+  else demands.delete(MIGRATIONS)
   return demands
 }
 
