@@ -18,7 +18,7 @@ Reply directly to all CodeRabbit and CI reviewer (`github-actions[bot]`) review 
 3. Also fetch the review body for any "outside diff range" comments:
    ```bash
    gh api repos/{owner}/{repo}/pulls/NUMBER/reviews --paginate \
-     --jq '.[] | select(.user.login == "coderabbitai[bot]") | {id, state, body: (.body | split("\n")[0:5] | join(" "))}'
+     --jq '.[] | select(.user.login == "coderabbitai[bot]" or (.user.login == "github-actions[bot]" and ((.body // "") | startswith("<!-- claude-review-verdict -->")))) | {id, state, body: (if ((.body // "") | startswith("<!-- claude-review-verdict -->")) then .body else ((.body // "") | split("\n")[0:5] | join(" ")) end)}'
    ```
 
 4. For each **inline comment** (from step 2), reply directly on the comment thread:
@@ -30,7 +30,7 @@ Reply directly to all CodeRabbit and CI reviewer (`github-actions[bot]`) review 
    - Keep replies concise — one sentence describing the fix
    - If the finding was skipped, explain why (e.g., "False positive — the guard already exists at line X")
 
-5. For **outside-diff-range comments** (mentioned in the review body from step 3, not addressable inline), post a single **general PR comment** that addresses all of them:
+5. For **outside-diff-range comments, and CI verdict-body lines with no inline thread (including `Not reviewed:`)** (mentioned in the review body from step 3, not addressable inline), post a single **general PR comment** that addresses all of them:
    ```bash
    gh api repos/{owner}/{repo}/issues/NUMBER/comments \
      -f body="## Addressing outside-diff review comments
