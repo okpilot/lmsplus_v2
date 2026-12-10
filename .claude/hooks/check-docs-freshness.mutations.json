@@ -1,0 +1,204 @@
+{
+  "_": "expectRed sets derived by running each mutation against all suites and reading the TAP failures (code-style.md §7).",
+  "target": ".claude/hooks/check-docs-freshness.mjs",
+  "suites": [
+    ".claude/hooks/check-docs-freshness.test.mjs",
+    ".claude/hooks/check-docs-freshness.repo.test.mjs"
+  ],
+  "mutations": [
+    {
+      "id": "check-docs-freshness-always-passes",
+      "find": "    exit(main(argv.slice(2)))",
+      "replace": "    const code = main(argv.slice(2))\n    exit(code === 1 ? 0 : code)",
+      "expectRed": [
+        "A1 manifest error exits 1: field of wrong type (title not a string)",
+        "A1 manifest error exits 1: duplicate slug",
+        "A1 manifest error exits 1: reserved slug migrations",
+        "A1 manifest error exits 1: live page without covers",
+        "A1 manifest error exits 1: bad section enum",
+        "A1 manifest error exits 1: page without .md",
+        "A1 manifest error exits 1: orphan .md",
+        "A1 manifest error exits 1: exempt reason shorter than 20 chars",
+        "A1 unparseable manifest JSON never exits 0",
+        "A2 cover glob matching no tracked file exits 1",
+        "A2 exempt glob matching no tracked file exits 1",
+        "A3 uncovered page.tsx exits 1",
+        "A3 uncovered route.ts exits 1",
+        "A3 uncovered use server file exits 1",
+        "A3 uncovered use server after comments exits 1",
+        "A4 covered change without page .md or trailer exits 1 naming path, slug and remedies",
+        "A4 manifest-only edit does not satisfy the page",
+        "A4 explicit --base <ref> works without origin/master",
+        "A5 trailer reason shorter than 20 chars exits 1",
+        "A5 trailer with an empty-set reason exits 1",
+        "A5 trailer naming an unknown slug exits 1 even with no required page",
+        "A6 rename out of a covered path requires the source page",
+        "A6 deletion of a covered file requires the page",
+        "A8 uncovered migration change exits 1 naming migrations",
+        "A8 migration change with an unrelated page .md change still exits 1"
+      ],
+      "note": "blocking exit forced to 0"
+    },
+    {
+      "id": "check-docs-freshness-always-blocks",
+      "find": "    exit(main(argv.slice(2)))",
+      "replace": "    const code = main(argv.slice(2))\n    exit(code === 0 ? 1 : code)",
+      "expectRed": [
+        "A10 clean baseline with no branch changes exits 0",
+        "A3 non-feature ts file and test file need no cover (exit 0)",
+        "A3 feature file matched by a cover exits 0",
+        "A4 covered change with the page .md changed exits 0",
+        "A4 covered change with a valid Docs-unchanged trailer exits 0",
+        "A4 trailer in an earlier branch commit waives a later commit",
+        "A7 test-file-only change under a covered dir requires no page",
+        "A8 migration change with a migrations trailer exits 0"
+      ],
+      "note": "clean exit forced to 1"
+    },
+    {
+      "id": "glob-double-star-slash-needs-a-dir",
+      "find": "        re += '(?:.*/)?'",
+      "replace": "        re += '(?:.*/)'",
+      "expectRed": ["globToRegExp: root-level **/page.tsx matches a root file (**/ = zero dirs)"],
+      "note": "`**/` stops matching zero directories"
+    },
+    {
+      "id": "glob-star-crosses-slash",
+      "find": "    } else if (c === '*') re += '[^/]*'",
+      "replace": "    } else if (c === '*') re += '.*'",
+      "expectRed": ["globToRegExp: * does not cross /"],
+      "note": "`*` crosses `/`"
+    },
+    {
+      "id": "exempt-reason-length-dropped",
+      "find": "  if (!isString(entry.reason) || entry.reason.replace(/\\s/g, '').length < MIN_REASON) {",
+      "replace": "  if (!isString(entry.reason)) {",
+      "expectRed": ["A1 manifest error exits 1: exempt reason shorter than 20 chars"],
+      "note": "manifest: exempt reason length"
+    },
+    {
+      "id": "duplicate-slug-check-dropped",
+      "find": "    if (seen.has(page.slug)) errors.push(",
+      "replace": "    if (false) errors.push(",
+      "expectRed": ["A1 manifest error exits 1: duplicate slug"],
+      "note": "manifest: duplicate slug"
+    },
+    {
+      "id": "reserved-slug-check-dropped",
+      "find": "    if (page.slug === MIGRATIONS) errors.push(",
+      "replace": "    if (false) errors.push(",
+      "expectRed": ["A1 manifest error exits 1: reserved slug migrations"],
+      "note": "manifest: reserved slug"
+    },
+    {
+      "id": "live-page-covers-check-dropped",
+      "find": "  if (page.status === 'live' && Array.isArray(page.covers) && page.covers.length === 0) {",
+      "replace": "  if (false) {",
+      "expectRed": ["A1 manifest error exits 1: live page without covers"],
+      "note": "manifest: live page needs covers"
+    },
+    {
+      "id": "page-without-md-check-dropped",
+      "find": "    if (!mds.has(`${DOCS_DIR}${slug}.md`)) {",
+      "replace": "    if (false) {",
+      "expectRed": ["A1 manifest error exits 1: page without .md"],
+      "note": "manifest: page without .md"
+    },
+    {
+      "id": "orphan-md-check-dropped",
+      "find": "    if (!slugs.has(md.slice(DOCS_DIR.length, -3))) {",
+      "replace": "    if (false) {",
+      "expectRed": ["A1 manifest error exits 1: orphan .md"],
+      "note": "manifest: orphan .md"
+    },
+    {
+      "id": "stale-glob-check-dropped",
+      "find": "    .filter(({ g }) => !tracked.some((t) => globToRegExp(g).test(t)))",
+      "replace": "    .filter(() => false)",
+      "expectRed": [
+        "A2 cover glob matching no tracked file exits 1",
+        "A2 exempt glob matching no tracked file exits 1"
+      ],
+      "note": "check 2: stale glob"
+    },
+    {
+      "id": "coverage-check-dropped",
+      "find": "    .filter((f) => !res.some((re) => re.test(f)))",
+      "replace": "    .filter(() => false)",
+      "expectRed": [
+        "A3 uncovered page.tsx exits 1",
+        "A3 uncovered route.ts exits 1",
+        "A3 uncovered use server file exits 1",
+        "A3 uncovered use server after comments exits 1"
+      ],
+      "note": "check 3: coverage"
+    },
+    {
+      "id": "use-server-comment-lines-not-skipped",
+      "find": "    if (line === '' || line.startsWith('//')) continue",
+      "replace": "    if (line === '') continue",
+      "expectRed": ["A3 uncovered use server after comments exits 1"],
+      "note": "'use server' detection: // lines skipped"
+    },
+    {
+      "id": "change-check-dropped",
+      "find": "    if (updated || waivers.has(slug)) continue",
+      "replace": "    continue",
+      "expectRed": [
+        "A4 covered change without page .md or trailer exits 1 naming path, slug and remedies",
+        "A4 manifest-only edit does not satisfy the page",
+        "A4 explicit --base <ref> works without origin/master",
+        "A6 rename out of a covered path requires the source page",
+        "A6 deletion of a covered file requires the page",
+        "A8 uncovered migration change exits 1 naming migrations",
+        "A8 migration change with an unrelated page .md change still exits 1"
+      ],
+      "note": "check 4: change check"
+    },
+    {
+      "id": "test-files-not-ignored",
+      "find": "    if (isTestPath(path) || path.startsWith(DOCS_DIR)) continue",
+      "replace": "    if (path.startsWith(DOCS_DIR)) continue",
+      "expectRed": ["A7 test-file-only change under a covered dir requires no page"],
+      "note": "check 4: tests ignored"
+    },
+    {
+      "id": "trailer-reason-length-dropped",
+      "find": "    if (reason.replace(/\\s/g, '').length < MIN_REASON || EMPTY_REASONS.has(bare)) {",
+      "replace": "    if (EMPTY_REASONS.has(bare)) {",
+      "expectRed": ["A5 trailer reason shorter than 20 chars exits 1"],
+      "note": "trailer reason length"
+    },
+    {
+      "id": "unknown-slug-check-dropped",
+      "find": "    if (!slugs.has(slug) && slug !== MIGRATIONS) {",
+      "replace": "    if (false) {",
+      "expectRed": ["A5 trailer naming an unknown slug exits 1 even with no required page"],
+      "note": "unknown trailer slug"
+    },
+    {
+      "id": "rename-source-side-dropped",
+      "find": "    paths.push(...tokens.slice(i + 1, i + 1 + n))",
+      "replace": "    paths.push(tokens[i + n])",
+      "expectRed": ["A6 rename out of a covered path requires the source page"],
+      "note": "rename: source path ignored"
+    },
+    {
+      "id": "migrations-pseudo-slug-dropped",
+      "find": "    if (hits.length === 0 && migrations.test(path)) required.add(MIGRATIONS)",
+      "replace": "    if (false) required.add(MIGRATIONS)",
+      "expectRed": [
+        "A8 uncovered migration change exits 1 naming migrations",
+        "A8 migration change with an unrelated page .md change still exits 1"
+      ],
+      "note": "migrations pseudo-slug"
+    },
+    {
+      "id": "origin-master-fallback-instead-of-fault",
+      "find": "    throw new Error(`${ORIGIN_REF} does not resolve — run \\`git fetch origin\\``)",
+      "replace": "    return git(['rev-parse', 'HEAD']).trim()",
+      "expectRed": ["A9 origin/master missing and no --base exits 2"],
+      "note": "fail-closed base"
+    }
+  ]
+}

@@ -17,6 +17,7 @@ const LIST = 'apps/web/app/app/admin/students/list.ts'
 const STUDENTS_MD = 'apps/web/content/docs/students.md'
 
 // CONTROL: green
+// GROUP: check-docs-freshness-always-blocks
 test('A10 clean baseline with no branch changes exits 0', () =>
   withRepo((r) => {
     baseline(r)
@@ -78,6 +79,7 @@ const A1 = [
   ],
 ]
 for (const [name, mutate, extra, pattern] of A1) {
+  // GROUP: check-docs-freshness-always-passes, exempt-reason-length-dropped, duplicate-slug-check-dropped, reserved-slug-check-dropped, live-page-covers-check-dropped, page-without-md-check-dropped, orphan-md-check-dropped
   test(`A1 manifest error exits 1: ${name}`, () =>
     withRepo((r) => {
       baseline(r, { mutate, extra })
@@ -88,6 +90,7 @@ for (const [name, mutate, extra, pattern] of A1) {
     }))
 }
 
+// GROUP: check-docs-freshness-always-passes
 test('A1 unparseable manifest JSON never exits 0', () =>
   withRepo((r) => {
     baseline(r)
@@ -98,6 +101,7 @@ test('A1 unparseable manifest JSON never exits 0', () =>
   }))
 
 // ---- A2 stale globs
+// GROUP: check-docs-freshness-always-passes, stale-glob-check-dropped
 test('A2 cover glob matching no tracked file exits 1', () =>
   withRepo((r) => {
     baseline(r, { mutate: (m) => m.pages[0].covers.push('apps/web/app/nothing-here/**') })
@@ -106,6 +110,7 @@ test('A2 cover glob matching no tracked file exits 1', () =>
     assert.match(res.stderr, /nothing-here/)
   }))
 
+// GROUP: check-docs-freshness-always-passes, stale-glob-check-dropped
 test('A2 exempt glob matching no tracked file exits 1', () =>
   withRepo((r) => {
     baseline(r, {
@@ -136,6 +141,7 @@ const FEATURES = [
   ],
 ]
 for (const [name, path, body] of FEATURES) {
+  // GROUP: check-docs-freshness-always-passes, coverage-check-dropped, use-server-comment-lines-not-skipped
   test(`A3 uncovered ${name} exits 1`, () =>
     withRepo((r) => {
       baseline(r, { extra: { [path]: body } })
@@ -145,6 +151,7 @@ for (const [name, path, body] of FEATURES) {
     }))
 }
 
+// GROUP: check-docs-freshness-always-blocks
 test('A3 non-feature ts file and test file need no cover (exit 0)', () =>
   withRepo((r) => {
     baseline(r, {
@@ -158,6 +165,7 @@ test('A3 non-feature ts file and test file need no cover (exit 0)', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
+// GROUP: check-docs-freshness-always-blocks
 test('A3 feature file matched by a cover exits 0', () =>
   withRepo((r) => {
     baseline(r, {
@@ -168,6 +176,8 @@ test('A3 feature file matched by a cover exits 0', () =>
   }))
 
 // ---- A4 change check
+// CONTROL: red
+// GROUP: check-docs-freshness-always-passes, change-check-dropped
 test('A4 covered change without page .md or trailer exits 1 naming path, slug and remedies', () =>
   withRepo((r) => {
     baseline(r)
@@ -180,6 +190,7 @@ test('A4 covered change without page .md or trailer exits 1 naming path, slug an
     assert.match(res.stderr, /Docs-unchanged/)
   }))
 
+// GROUP: check-docs-freshness-always-blocks
 test('A4 covered change with the page .md changed exits 0', () =>
   withRepo((r) => {
     baseline(r)
@@ -190,6 +201,7 @@ test('A4 covered change with the page .md changed exits 0', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
+// GROUP: check-docs-freshness-always-passes, change-check-dropped
 test('A4 manifest-only edit does not satisfy the page', () =>
   withRepo((r) => {
     baseline(r)
@@ -217,6 +229,7 @@ test('A4 manifest-only edit does not satisfy the page', () =>
     assert.equal(res.status, 1, res.stderr)
   }))
 
+// GROUP: check-docs-freshness-always-blocks
 test('A4 covered change with a valid Docs-unchanged trailer exits 0', () =>
   withRepo((r) => {
     baseline(r)
@@ -226,6 +239,7 @@ test('A4 covered change with a valid Docs-unchanged trailer exits 0', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
+// GROUP: check-docs-freshness-always-blocks
 test('A4 trailer in an earlier branch commit waives a later commit', () =>
   withRepo((r) => {
     baseline(r)
@@ -237,6 +251,7 @@ test('A4 trailer in an earlier branch commit waives a later commit', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
+// GROUP: check-docs-freshness-always-passes, change-check-dropped
 test('A4 explicit --base <ref> works without origin/master', () =>
   withRepo((r) => {
     baseline(r, { origin: false })
@@ -248,6 +263,7 @@ test('A4 explicit --base <ref> works without origin/master', () =>
   }))
 
 // ---- A5 trailer validation
+// GROUP: check-docs-freshness-always-passes, trailer-reason-length-dropped
 test('A5 trailer reason shorter than 20 chars exits 1', () =>
   withRepo((r) => {
     baseline(r)
@@ -257,6 +273,7 @@ test('A5 trailer reason shorter than 20 chars exits 1', () =>
     assert.equal(res.status, 1, res.stderr)
   }))
 
+// GROUP: check-docs-freshness-always-passes
 test('A5 trailer with an empty-set reason exits 1', () =>
   withRepo((r) => {
     baseline(r)
@@ -266,6 +283,7 @@ test('A5 trailer with an empty-set reason exits 1', () =>
     assert.equal(res.status, 1, res.stderr)
   }))
 
+// GROUP: check-docs-freshness-always-passes, unknown-slug-check-dropped
 test('A5 trailer naming an unknown slug exits 1 even with no required page', () =>
   withRepo((r) => {
     baseline(r)
@@ -277,6 +295,7 @@ test('A5 trailer naming an unknown slug exits 1 even with no required page', () 
   }))
 
 // ---- A6 rename and deletion
+// GROUP: check-docs-freshness-always-passes, change-check-dropped, rename-source-side-dropped
 test('A6 rename out of a covered path requires the source page', () =>
   withRepo((r) => {
     baseline(r)
@@ -287,6 +306,7 @@ test('A6 rename out of a covered path requires the source page', () =>
     assert.match(res.stderr, /students/)
   }))
 
+// GROUP: check-docs-freshness-always-passes, change-check-dropped
 test('A6 deletion of a covered file requires the page', () =>
   withRepo((r) => {
     baseline(r)
@@ -297,6 +317,7 @@ test('A6 deletion of a covered file requires the page', () =>
   }))
 
 // ---- A7 tests ignored
+// GROUP: check-docs-freshness-always-blocks, test-files-not-ignored
 test('A7 test-file-only change under a covered dir requires no page', () =>
   withRepo((r) => {
     baseline(r, {
@@ -313,6 +334,7 @@ test('A7 test-file-only change under a covered dir requires no page', () =>
   }))
 
 // ---- A8 migrations pseudo-slug
+// GROUP: check-docs-freshness-always-passes, change-check-dropped, migrations-pseudo-slug-dropped
 test('A8 uncovered migration change exits 1 naming migrations', () =>
   withRepo((r) => {
     baseline(r)
@@ -324,6 +346,7 @@ test('A8 uncovered migration change exits 1 naming migrations', () =>
     assert.ok(res.stderr.includes('supabase/migrations/002_more.sql'), res.stderr)
   }))
 
+// GROUP: check-docs-freshness-always-blocks
 test('A8 migration change with a migrations trailer exits 0', () =>
   withRepo((r) => {
     baseline(r)
@@ -333,6 +356,7 @@ test('A8 migration change with a migrations trailer exits 0', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
+// GROUP: check-docs-freshness-always-passes, change-check-dropped, migrations-pseudo-slug-dropped
 test('A8 migration change with an unrelated page .md change still exits 1', () =>
   withRepo((r) => {
     baseline(r)
@@ -345,6 +369,7 @@ test('A8 migration change with an unrelated page .md change still exits 1', () =
   }))
 
 // ---- A9 fail-closed
+// GROUP: origin-master-fallback-instead-of-fault
 test('A9 origin/master missing and no --base exits 2', () =>
   withRepo((r) => {
     baseline(r, { origin: false })

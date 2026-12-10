@@ -65,7 +65,7 @@ const TRAILER_RE = /^Ledger-edit-ok:\s*(\S+)\s*[—:-]\s*(.+?)\s*$/
 const SCISSORS_RE = /^\S -{24} >8 -{24}$/
 
 /** Reasons that assert nothing. */
-const EMPTY_REASONS = new Set([
+export const EMPTY_REASONS = new Set([
   'false positive',
   'falsepositive',
   'noise',
@@ -210,7 +210,7 @@ export function checkImmutability(oldLedger, newLedger) {
 
 /** A message's trailer paragraph: truncated at a `-v` scissors line, `#`-comments dropped,
  *  then lines after the last blank line. */
-function trailerBlock(message) {
+export function trailerBlock(message) {
   const lines = message.split('\n')
   const cut = lines.findIndex((line) => SCISSORS_RE.test(line))
   const scoped = cut === -1 ? lines : lines.slice(0, cut)

@@ -1,0 +1,226 @@
+{
+  "pages": [
+    {
+      "slug": "overview",
+      "title": "Overview",
+      "section": "start",
+      "status": "live",
+      "issues": [],
+      "covers": ["apps/web/app/app/page.tsx"]
+    },
+    {
+      "slug": "roles",
+      "title": "Roles",
+      "section": "start",
+      "status": "live",
+      "issues": [],
+      "covers": [
+        "apps/web/lib/auth/require-admin.ts",
+        "apps/web/lib/auth/require-staff.ts",
+        "apps/web/lib/auth/instructor-landing.ts"
+      ]
+    },
+    {
+      "slug": "roadmap",
+      "title": "Roadmap",
+      "section": "start",
+      "status": "planned",
+      "issues": [],
+      "covers": []
+    },
+    {
+      "slug": "dashboard",
+      "title": "Dashboard",
+      "section": "students",
+      "status": "live",
+      "issues": [],
+      "covers": [
+        "apps/web/app/app/dashboard/**",
+        "apps/web/lib/queries/dashboard*.ts",
+        "apps/web/lib/dashboard/**"
+      ]
+    },
+    {
+      "slug": "quiz",
+      "title": "Quiz",
+      "section": "students",
+      "status": "live",
+      "issues": [],
+      "covers": [
+        "apps/web/app/app/quiz/**",
+        "apps/web/lib/queries/load-session-questions.ts",
+        "apps/web/lib/queries/load-quiz-session-state.ts"
+      ]
+    },
+    {
+      "slug": "progress",
+      "title": "Progress",
+      "section": "students",
+      "status": "live",
+      "issues": [],
+      "covers": ["apps/web/app/app/progress/**"]
+    },
+    {
+      "slug": "reports",
+      "title": "Reports",
+      "section": "students",
+      "status": "live",
+      "issues": [],
+      "covers": ["apps/web/app/app/reports/**"]
+    },
+    {
+      "slug": "internal-exam",
+      "title": "Internal exam",
+      "section": "students",
+      "status": "live",
+      "issues": [],
+      "covers": ["apps/web/app/app/internal-exam/**", "apps/web/app/api/internal-exam/**"]
+    },
+    {
+      "slug": "vfr-rt",
+      "title": "VFR RT",
+      "section": "students",
+      "status": "live",
+      "issues": [],
+      "covers": ["apps/web/app/app/vfr-rt/**", "apps/web/app/app/vfr-rt-exam/**"]
+    },
+    {
+      "slug": "my-settings",
+      "title": "My settings",
+      "section": "students",
+      "status": "live",
+      "issues": [],
+      "covers": ["apps/web/app/app/settings/**"]
+    },
+    {
+      "slug": "admin-dashboard",
+      "title": "Admin dashboard",
+      "section": "admin",
+      "status": "live",
+      "issues": [],
+      "covers": ["apps/web/app/app/admin/dashboard/**"]
+    },
+    {
+      "slug": "students",
+      "title": "Students",
+      "section": "admin",
+      "status": "live",
+      "issues": [],
+      "covers": ["apps/web/app/app/admin/students/**"]
+    },
+    {
+      "slug": "questions",
+      "title": "Questions",
+      "section": "admin",
+      "status": "live",
+      "issues": [],
+      "covers": ["apps/web/app/app/admin/questions/**"]
+    },
+    {
+      "slug": "syllabus",
+      "title": "Syllabus",
+      "section": "admin",
+      "status": "live",
+      "issues": [],
+      "covers": ["apps/web/app/app/admin/syllabus/**"]
+    },
+    {
+      "slug": "exam-config",
+      "title": "Exam configuration",
+      "section": "admin",
+      "status": "live",
+      "issues": [],
+      "covers": ["apps/web/app/app/admin/exam-config/**", "supabase/migrations/*exam_config*"]
+    },
+    {
+      "slug": "internal-exams",
+      "title": "Internal exams",
+      "section": "admin",
+      "status": "live",
+      "issues": [],
+      "covers": ["apps/web/app/app/admin/internal-exams/**", "supabase/migrations/*internal_exam*"]
+    },
+    {
+      "slug": "invigilation",
+      "title": "Invigilation",
+      "section": "admin",
+      "status": "live",
+      "issues": [],
+      "covers": [
+        "apps/web/app/app/invigilation/**",
+        "apps/web/app/api/invigilation/**",
+        "supabase/migrations/*invigilat*"
+      ]
+    },
+    {
+      "slug": "login-passwords",
+      "title": "Login and passwords",
+      "section": "account",
+      "status": "live",
+      "issues": [],
+      "covers": ["apps/web/app/page.tsx", "apps/web/app/auth/**"]
+    },
+    {
+      "slug": "consent-legal",
+      "title": "Consent, privacy and terms",
+      "section": "account",
+      "status": "live",
+      "issues": [],
+      "covers": [
+        "apps/web/app/consent/**",
+        "apps/web/app/legal/**",
+        "supabase/migrations/*user_consents*"
+      ]
+    },
+    {
+      "slug": "organisation",
+      "title": "Organisation",
+      "section": "planned",
+      "status": "planned",
+      "issues": [2018],
+      "covers": []
+    },
+    {
+      "slug": "roles-permissions",
+      "title": "Roles and permissions",
+      "section": "planned",
+      "status": "planned",
+      "issues": [2019],
+      "covers": []
+    },
+    {
+      "slug": "user-management",
+      "title": "User management",
+      "section": "planned",
+      "status": "planned",
+      "issues": [2020],
+      "covers": []
+    },
+    {
+      "slug": "my-account-security",
+      "title": "My account security",
+      "section": "planned",
+      "status": "planned",
+      "issues": [2021],
+      "covers": []
+    },
+    {
+      "slug": "instructor-tools",
+      "title": "Instructor tools",
+      "section": "planned",
+      "status": "planned",
+      "issues": [2022],
+      "covers": []
+    }
+  ],
+  "exempt": [
+    {
+      "path": "apps/web/app/app/admin/page.tsx",
+      "reason": "Root admin page only redirects to the admin dashboard and has no feature UI."
+    },
+    {
+      "path": "apps/web/app/api/version/route.ts",
+      "reason": "Deployment version endpoint for stale-deploy checks, not a user-facing feature."
+    }
+  ]
+}

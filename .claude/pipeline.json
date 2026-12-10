@@ -152,6 +152,14 @@
         ".claude/hooks/check-decisions-ledger.base.test.mjs"
       ]
     },
+    ".claude/hooks/check-docs-freshness.mjs": {
+      "base": "check-docs-freshness",
+      "suites": [
+        ".claude/hooks/check-docs-freshness.test.mjs",
+        ".claude/hooks/check-docs-freshness.repo.test.mjs",
+        ".claude/hooks/check-docs-freshness.manifest.test.mjs"
+      ]
+    },
     ".claude/hooks/guard-bash.js": {
       "base": "guard-bash",
       "suites": [".claude/hooks/guard-bash.test.mjs"]

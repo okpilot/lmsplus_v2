@@ -1,0 +1,361 @@
+#!/usr/bin/env node
+
+// Mechanical guard (#2023): every in-app docs page declares the code it `covers`; a branch that
+// changes covered code must change the page's `.md` or carry a `Docs-unchanged:` trailer.
+//
+// Usage:  node .claude/hooks/check-docs-freshness.mjs [--base <ref>]
+// Exit:   0 = clean   1 = at least one finding   2 = the check COULD NOT RUN (BLOCKING)
+//
+// Checks (all run, findings accumulate):
+//   1 manifest `apps/web/content/docs/pages.json` is valid; every page has `<slug>.md`, no orphan `.md`
+//   2 every `covers` / `exempt.path` glob matches >= 1 tracked file
+//   3 every feature file (page.tsx, route.ts, 'use server' module under apps/web) is covered or exempt
+//   4 every page covering a changed path has its `.md` in the branch diff or a waiver trailer
+//     `Docs-unchanged: <slug> — <reason>`; `migrations` (uncovered supabase/migrations/**) takes the trailer only
+//
+// Base: default `git merge-base origin/master HEAD` (unresolvable = exit 2, no fallback);
+// `--base <ref>` diffs merge-base(<ref>, HEAD)...HEAD. Waivers: non-merge commits in `<base>..HEAD`.
+
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { argv, chdir, exit } from 'node:process'
+import { pathToFileURL } from 'node:url'
+import { EMPTY_REASONS, trailerBlock } from './check-decisions-ledger.mjs'
+
+const MAX_BUFFER = 64 * 1024 * 1024
+const ORIGIN_REF = 'origin/master'
+const DOCS_DIR = 'apps/web/content/docs/'
+const MANIFEST_PATH = `${DOCS_DIR}pages.json`
+const MIGRATIONS = 'migrations'
+const MIGRATIONS_GLOB = 'supabase/migrations/**'
+const MIN_REASON = 20
+const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/
+const SECTIONS = new Set(['start', 'students', 'admin', 'account', 'planned'])
+const STATUSES = new Set(['live', 'planned'])
+const TRAILER_RE = /^Docs-unchanged:\s*(\S+)\s*[—:-]\s*(.+?)\s*$/
+const PREFIX = '✖ docs-freshness guard'
+
+// ---------------------------------------------------------------- pure
+
+/** `**` + `/` = zero or more dirs, `**` = anything, `*` = any chars but `/`, `?` = one char but `/`. */
+export function globToRegExp(glob) {
+  let re = ''
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i]
+    if (c === '*' && glob[i + 1] === '*') {
+      if (glob[i + 2] === '/') {
+        re += '(?:.*/)?'
+        i += 2
+      } else {
+        re += '.*'
+        i += 1
+      }
+    } else if (c === '*') re += '[^/]*'
+    else if (c === '?') re += '[^/]'
+    else re += c.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')
+  }
+  return new RegExp(`^${re}$`)
+}
+
+const isString = (v) => typeof v === 'string'
+const isStringArray = (v) => Array.isArray(v) && v.every(isString)
+
+function pageErrors(page, i, seen) {
+  const where = `pages[${i}]`
+  if (typeof page !== 'object' || page === null) return [`${where} is not an object`]
+  const errors = []
+  for (const f of ['slug', 'title', 'section', 'status']) {
+    if (!isString(page[f])) errors.push(`${where}.${f} must be a string`)
+  }
+  if (!Array.isArray(page.issues) || !page.issues.every(Number.isInteger)) {
+    errors.push(`${where}.issues must be an array of integers`)
+  }
+  if (!isStringArray(page.covers)) errors.push(`${where}.covers must be an array of strings`)
+  if (isString(page.slug)) {
+    if (!SLUG_RE.test(page.slug)) errors.push(`${where}.slug "${page.slug}" is not a valid slug`)
+    if (page.slug === MIGRATIONS) errors.push(`slug "${MIGRATIONS}" is reserved`)
+    if (seen.has(page.slug)) errors.push(`duplicate slug "${page.slug}" (slugs must be unique)`)
+    seen.add(page.slug)
+  }
+  if (isString(page.section) && !SECTIONS.has(page.section)) {
+    errors.push(`${where}.section "${page.section}" is not one of ${[...SECTIONS].join(', ')}`)
+  }
+  if (isString(page.status) && !STATUSES.has(page.status)) {
+    errors.push(`${where}.status "${page.status}" is not live or planned`)
+  }
+  if (page.status === 'live' && Array.isArray(page.covers) && page.covers.length === 0) {
+    errors.push(`${where} ("${page.slug}") is live and needs at least one covers glob`)
+  }
+  return errors
+}
+
+function exemptErrors(entry, i) {
+  const where = `exempt[${i}]`
+  if (typeof entry !== 'object' || entry === null) return [`${where} is not an object`]
+  const errors = []
+  if (!isString(entry.path)) errors.push(`${where}.path must be a string`)
+  if (!isString(entry.reason) || entry.reason.replace(/\s/g, '').length < MIN_REASON) {
+    errors.push(`${where}.reason must be a string of at least ${MIN_REASON} characters`)
+  }
+  return errors
+}
+
+/** Parse + validate manifest text. `{manifest, errors}`; `manifest` is null when unusable. */
+export function parseManifest(text) {
+  let data
+  try {
+    data = JSON.parse(text)
+  } catch (err) {
+    return { manifest: null, errors: [`${MANIFEST_PATH} is not valid JSON: ${err.message}`] }
+  }
+  if (typeof data !== 'object' || data === null) {
+    return { manifest: null, errors: [`${MANIFEST_PATH} must be an object`] }
+  }
+  if (!Array.isArray(data.pages) || !Array.isArray(data.exempt)) {
+    return { manifest: null, errors: [`${MANIFEST_PATH} needs "pages" and "exempt" arrays`] }
+  }
+  const seen = new Set()
+  const errors = [
+    ...data.pages.flatMap((p, i) => pageErrors(p, i, seen)),
+    ...data.exempt.flatMap(exemptErrors),
+  ]
+  return { manifest: data, errors }
+}
+
+const isTestPath = (p) =>
+  /\.(?:test|spec)\./.test(p.split('/').pop()) || p.startsWith('apps/web/e2e/')
+
+/** First non-blank, non-comment line of a source file (`//` lines and block comments skipped). */
+function firstCodeLine(text) {
+  let inBlock = false
+  for (const raw of text.split('\n')) {
+    let line = raw.replace(/\r$/, '').trim()
+    if (inBlock) {
+      const end = line.indexOf('*/')
+      if (end === -1) continue
+      inBlock = false
+      line = line.slice(end + 2).trim()
+    }
+    while (line.startsWith('/*')) {
+      const end = line.indexOf('*/', 2)
+      if (end === -1) {
+        inBlock = true
+        line = ''
+        break
+      }
+      line = line.slice(end + 2).trim()
+    }
+    if (line === '' || line.startsWith('//')) continue
+    return line
+  }
+  return ''
+}
+
+const isUseServer = (text) => /^(['"])use server\1/.test(firstCodeLine(text))
+
+/** Tracked feature files: app pages, route handlers, 'use server' modules under apps/web. */
+export function featureFiles(paths, readText) {
+  return paths.filter((p) => {
+    if (/^apps\/web\/app\/(?:.*\/)?(?:page\.tsx|route\.ts)$/.test(p)) return true
+    if (!p.startsWith('apps/web/') || !/\.tsx?$/.test(p) || /\.test\./.test(p)) return false
+    return isUseServer(readText(p))
+  })
+}
+
+/** Slugs (plus `migrations`) whose `.md` or waiver the changed `paths` demand. */
+export function requiredPages(manifest, paths) {
+  const required = new Set()
+  const covers = manifest.pages.map((p) => ({
+    slug: p.slug,
+    res: (p.covers ?? []).map(globToRegExp),
+  }))
+  const migrations = globToRegExp(MIGRATIONS_GLOB)
+  for (const path of paths) {
+    if (isTestPath(path) || path.startsWith(DOCS_DIR)) continue
+    const hits = covers.filter((c) => c.res.some((re) => re.test(path)))
+    for (const h of hits) required.add(h.slug)
+    if (hits.length === 0 && migrations.test(path)) required.add(MIGRATIONS)
+  }
+  return required
+}
+
+/** `Docs-unchanged:` trailers of one message. An unusable waiver is a problem, never a waiver. */
+export function parseDocsWaivers(message) {
+  const waivers = new Map()
+  const problems = []
+  for (const line of trailerBlock(message)) {
+    const m = TRAILER_RE.exec(line)
+    if (!m) continue
+    const [, slug, reason] = m
+    const bare = reason
+      .toLowerCase()
+      .replace(/[^a-z ]/g, '')
+      .trim()
+    if (reason.replace(/\s/g, '').length < MIN_REASON || EMPTY_REASONS.has(bare)) {
+      problems.push(
+        `Docs-unchanged(${slug}): the reason must say why the page stays true (>= ${MIN_REASON} chars, not a bare "${reason}")`,
+      )
+      continue
+    }
+    waivers.set(slug, reason)
+  }
+  return { waivers, problems }
+}
+
+/** Required slug -> the changed paths that demand it. */
+function demandMap(manifest, paths) {
+  const demands = new Map()
+  for (const path of paths) {
+    for (const slug of requiredPages(manifest, [path])) {
+      if (!demands.has(slug)) demands.set(slug, [])
+      demands.get(slug).push(path)
+    }
+  }
+  return demands
+}
+
+function checkChange({ manifest, changed, messages }) {
+  const findings = []
+  const waivers = new Map()
+  for (const message of messages) {
+    const parsed = parseDocsWaivers(message)
+    for (const [slug, reason] of parsed.waivers) waivers.set(slug, reason)
+    findings.push(...parsed.problems)
+  }
+  const slugs = new Set(manifest.pages.map((p) => p.slug))
+  for (const slug of waivers.keys()) {
+    if (!slugs.has(slug) && slug !== MIGRATIONS) {
+      findings.push(
+        `Docs-unchanged names unknown page "${slug}" (not a page slug nor "${MIGRATIONS}")`,
+      )
+    }
+  }
+  const changedSet = new Set(changed)
+  for (const [slug, paths] of demandMap(manifest, changed)) {
+    const updated = slug !== MIGRATIONS && changedSet.has(`${DOCS_DIR}${slug}.md`)
+    if (updated || waivers.has(slug)) continue
+    const remedy =
+      slug === MIGRATIONS
+        ? `add a commit trailer "Docs-unchanged: ${MIGRATIONS} — <reason>", or add the migration to a page's covers`
+        : `update ${DOCS_DIR}${slug}.md, or add a commit trailer "Docs-unchanged: ${slug} — <reason>"`
+    findings.push(`page "${slug}" is stale: ${paths.join(', ')} changed — ${remedy}`)
+  }
+  return findings
+}
+
+// ---------------------------------------------------------------- git-facing
+
+function git(args) {
+  return execFileSync('git', args, { maxBuffer: MAX_BUFFER }).toString('utf8')
+}
+
+function refExists(ref) {
+  try {
+    git(['rev-parse', '--verify', '--quiet', ref])
+    return true
+  } catch (err) {
+    if (err.status === 1 && !err.signal) return false
+    throw err
+  }
+}
+
+function originMergeBase() {
+  if (!refExists(ORIGIN_REF)) {
+    throw new Error(`${ORIGIN_REF} does not resolve — run \`git fetch origin\``)
+  }
+  return git(['merge-base', ORIGIN_REF, 'HEAD']).trim()
+}
+
+function rangeMessages(ref) {
+  return git(['log', '--no-merges', '--format=%B%x00', `${ref}..HEAD`])
+    .split('\0')
+    .filter((m) => m.trim() !== '')
+}
+
+/** Changed paths of `<base>...HEAD`, both sides of a rename or copy. */
+function changedPaths(base) {
+  const tokens = git(['diff', '--name-status', '-M', '-z', `${base}...HEAD`]).split('\0')
+  const paths = []
+  for (let i = 0; i < tokens.length && tokens[i] !== ''; ) {
+    const status = tokens[i][0]
+    const n = status === 'R' || status === 'C' ? 2 : 1
+    paths.push(...tokens.slice(i + 1, i + 1 + n))
+    i += 1 + n
+  }
+  return paths
+}
+
+const trackedFiles = () => git(['ls-files', '-z']).split('\0').filter(Boolean)
+
+function structureFindings(manifest, tracked) {
+  const findings = []
+  const slugs = new Set(manifest.pages.map((p) => p.slug))
+  const mds = new Set(tracked.filter((p) => /^apps\/web\/content\/docs\/[^/]+\.md$/.test(p)))
+  for (const slug of slugs) {
+    if (!mds.has(`${DOCS_DIR}${slug}.md`)) {
+      findings.push(`page "${slug}" has no ${DOCS_DIR}${slug}.md (missing)`)
+    }
+  }
+  for (const md of mds) {
+    if (!slugs.has(md.slice(DOCS_DIR.length, -3))) {
+      findings.push(`${md} has no manifest entry (orphan)`)
+    }
+  }
+  return findings
+}
+
+function globFindings(manifest, tracked) {
+  const globs = [
+    ...manifest.pages.flatMap((p) => p.covers.map((g) => ({ g, owner: `page "${p.slug}"` }))),
+    ...manifest.exempt.map((e) => ({ g: e.path, owner: 'exempt' })),
+  ]
+  return globs
+    .filter(({ g }) => !tracked.some((t) => globToRegExp(g).test(t)))
+    .map(({ g, owner }) => `stale glob in ${owner}: "${g}" matches no tracked file`)
+}
+
+function coverageFindings(manifest, tracked) {
+  const res = [
+    ...manifest.pages.flatMap((p) => p.covers),
+    ...manifest.exempt.map((e) => e.path),
+  ].map(globToRegExp)
+  const read = (p) => readFileSync(p, 'utf8')
+  return featureFiles(tracked, read)
+    .filter((f) => !res.some((re) => re.test(f)))
+    .map((f) => `feature file ${f} is covered by no page and no exempt entry in ${MANIFEST_PATH}`)
+}
+
+export function main(args) {
+  if (args.length > 0 && !(args[0] === '--base' && args[1] && args.length === 2)) {
+    console.error(`${PREFIX}: usage: [--base <ref>]`)
+    return 2
+  }
+  chdir(git(['rev-parse', '--show-toplevel']).trim())
+  const explicit = args[0] === '--base'
+  const base = explicit ? git(['merge-base', args[1], 'HEAD']).trim() : originMergeBase()
+  const messages = rangeMessages(explicit ? args[1] : base)
+  const { manifest, errors } = parseManifest(readFileSync(MANIFEST_PATH, 'utf8'))
+  const findings = [...errors]
+  if (manifest && errors.length === 0) {
+    const tracked = trackedFiles()
+    findings.push(
+      ...structureFindings(manifest, tracked),
+      ...globFindings(manifest, tracked),
+      ...coverageFindings(manifest, tracked),
+      ...checkChange({ manifest, changed: changedPaths(base), messages }),
+    )
+  }
+  if (findings.length === 0) return 0
+  console.error(`${PREFIX}: in-app docs are out of date or the manifest is invalid\n`)
+  for (const f of findings) console.error(`  ${f}`)
+  return 1
+}
+
+if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) {
+  try {
+    exit(main(argv.slice(2)))
+  } catch (err) {
+    console.error(`${PREFIX}: check could not run — BLOCKING: ${err.message}`)
+    exit(2)
+  }
+}

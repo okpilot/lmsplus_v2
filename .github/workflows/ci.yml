@@ -175,6 +175,21 @@ jobs:
       - name: Decisions-ledger guard — --base (branch-range) tests
         run: node --test .claude/hooks/check-decisions-ledger.base.test.mjs
 
+      # Docs-freshness guard (#2023): covered code changed => its docs page changed or a
+      # Docs-unchanged trailer in the non-merge commits of the range.
+      - name: Docs-freshness guard (PR commits, #2023)
+        if: github.event_name == 'pull_request'
+        run: node .claude/hooks/check-docs-freshness.mjs --base ${{ github.event.pull_request.base.sha }}
+
+      - name: Docs-freshness guard — unit test
+        run: node --test .claude/hooks/check-docs-freshness.test.mjs
+
+      - name: Docs-freshness guard — git-facing tests
+        run: node --test .claude/hooks/check-docs-freshness.repo.test.mjs
+
+      - name: Docs-freshness guard — real-manifest mapping tests
+        run: node --test .claude/hooks/check-docs-freshness.manifest.test.mjs
+
       # Prose-paths guard (code-style.md §9/§10: a file path written in prose must resolve).
       # `--all` here, NOT the staged mode the pre-commit hook uses: CI grades the whole worktree
       # against `.claude/prose-paths.json`, so a path that was already broken before this guard

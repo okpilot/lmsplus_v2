@@ -6,7 +6,8 @@
     ".claude/commands/",
     ".claude/skills/",
     ".spec-workflow/steering/",
-    ".github/"
+    ".github/",
+    "apps/web/content/docs/"
   ],
   "files": [
     "docs/security.md",
