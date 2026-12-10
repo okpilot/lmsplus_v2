@@ -1,0 +1,121 @@
+{
+  "_": "Planted controls and mechanism breaks for the lock-clearing script, linked by GROUP marker to the spawned tests.",
+  "target": ".claude/hooks/clear-review-gate-lock.mjs",
+  "suites": [".claude/hooks/clear-review-gate-lock.test.mjs"],
+  "mutations": [
+    {
+      "id": "clear-review-gate-lock-always-passes",
+      "find": "  process.exit(1)\n}\n",
+      "replace": "  process.exit(0)\n}\n",
+      "expectRed": [
+        "keeps the lock when HEAD differs from upstream",
+        "keeps the lock when the push is older than the lock",
+        "keeps the lock when the branch has no upstream",
+        "keeps the lock and exits 1 when git fails",
+        "keeps the lock for a branch tracking origin/master that was never pushed",
+        "keeps the lock when origin/<branch> equals HEAD but was updated before the lock",
+        "keeps the lock on a detached HEAD",
+        "keeps the lock when origin/<branch> reached HEAD by a fetch, not a push",
+        "keeps the lock when its mtime changed during the git checks",
+        "keeps the lock and exits 1 when the final stat fails with an error other than ENOENT"
+      ],
+      "note": "keep() exits 0 — every kept-lock refusal reports success."
+    },
+    {
+      "id": "clear-review-gate-lock-always-blocks",
+      "find": "try {\n  const lock =",
+      "replace": "process.exit(1)\ntry {\n  const lock =",
+      "expectRed": [
+        "exits 0 when there is no lock",
+        "clears the lock when HEAD was pushed after the lock was set",
+        "keeps the lock when HEAD differs from upstream",
+        "clears the lock when the pushed commit is older than the lock but the push is newer",
+        "clears the lock for a branch tracking origin/master that was pushed to origin/<branch>",
+        "keeps the lock when origin/<branch> reached HEAD by a fetch, not a push",
+        "exits 0 when the lock vanished during the git checks",
+        "keeps the lock and exits 1 when the final stat fails with an error other than ENOENT"
+      ],
+      "note": "The script exits 1 before reading the lock — the no-lock and cleared paths fail."
+    },
+    {
+      "id": "clear-review-gate-lock-head-not-upstream-ignored",
+      "find": "if (head !== pushed) keep(",
+      "replace": "if (false) keep(",
+      "expectRed": ["keeps the lock when HEAD differs from upstream"],
+      "note": "An unpushed HEAD no longer keeps the lock."
+    },
+    {
+      "id": "clear-review-gate-lock-push-time-ignored",
+      "find": "if (pushedSec <= Math.floor(lockMs / 1000))",
+      "replace": "if (false)",
+      "expectRed": [
+        "keeps the lock when the push is older than the lock",
+        "keeps the lock when origin/<branch> equals HEAD but was updated before the lock"
+      ],
+      "note": "A push older than the lock no longer keeps it."
+    },
+    {
+      "id": "clear-review-gate-lock-git-failure-clears",
+      "find": "  keep(`git failed: ${err.message}`)",
+      "replace": "  process.exit(0)",
+      "expectRed": [
+        "keeps the lock when the branch has no upstream",
+        "keeps the lock and exits 1 when git fails",
+        "keeps the lock for a branch tracking origin/master that was never pushed",
+        "keeps the lock on a detached HEAD"
+      ],
+      "note": "A git failure exits 0 instead of keeping the lock."
+    },
+    {
+      "id": "clear-review-gate-lock-commit-time-used",
+      "find": "const entry = git('log', '-g', '-1', '--date=unix', '--format=%gd', pushedRef)\n  const pushedSec = Number(/@\\{(\\d+)\\}$/.exec(entry)?.[1])",
+      "replace": "const pushedSec = Number(git('log', '-g', '-1', '--format=%ct', pushedRef))",
+      "expectRed": [
+        "clears the lock when the pushed commit is older than the lock but the push is newer",
+        "keeps the lock when its mtime changed during the git checks",
+        "keeps the lock and exits 1 when the final stat fails with an error other than ENOENT"
+      ],
+      "note": "The push time is the commit time of the pushed commit instead of the reflog entry time."
+    },
+    {
+      "id": "clear-review-gate-lock-upstream-ref-used",
+      "find": "const pushedRef = `refs/remotes/origin/${git('symbolic-ref', '--short', 'HEAD')}`",
+      "replace": "const pushedRef = git('rev-parse', '--symbolic-full-name', '@{upstream}')",
+      "expectRed": [
+        "clears the lock for a branch tracking origin/master that was pushed to origin/<branch>",
+        "keeps the lock for a branch tracking origin/master that was never pushed"
+      ],
+      "note": "The pushed ref is the branch upstream instead of origin/<current branch>."
+    },
+    {
+      "id": "clear-review-gate-lock-push-subject-ignored",
+      "find": "if (!subject.startsWith('update by push')) keep(`the last update of ${pushedRef} was not a push.`)",
+      "replace": "void subject",
+      "expectRed": ["keeps the lock when origin/<branch> reached HEAD by a fetch, not a push"],
+      "note": "A fast-forward by git fetch counts as a push."
+    },
+    {
+      "id": "clear-review-gate-lock-final-mtime-ignored",
+      "find": "if (statSync(lock).mtimeMs !== lockMs) keep(",
+      "replace": "if (false) keep(",
+      "expectRed": ["keeps the lock when its mtime changed during the git checks"],
+      "note": "A lock changed during the git checks no longer keeps it."
+    },
+    {
+      "id": "clear-review-gate-lock-final-enoent-kept",
+      "find": "    if (err.code === 'ENOENT') process.exit(0)\n",
+      "replace": "",
+      "expectRed": ["exits 0 when the lock vanished during the git checks"],
+      "note": "A lock that vanished during the git checks keeps exit 1 instead of 0."
+    },
+    {
+      "id": "clear-review-gate-lock-final-stat-error-clears",
+      "find": "    keep(`lock stat failed: ${err.message}`)",
+      "replace": "    process.exit(0)",
+      "expectRed": [
+        "keeps the lock and exits 1 when the final stat fails with an error other than ENOENT"
+      ],
+      "note": "A final stat error other than ENOENT exits 0 instead of keeping the lock."
+    }
+  ]
+}

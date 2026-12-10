@@ -5,8 +5,8 @@
   "mutations": [
     {
       "id": "guard-bash-always-passes",
-      "find": "process.exit(2) // Exit code 2 = block the tool call",
-      "replace": "process.exit(0) // Exit code 2 = block the tool call",
+      "find": "process.exit(2),\n    ) // Exit code 2 = block the tool call",
+      "replace": "process.exit(0),\n    ) // Exit code 2 = block the tool call",
       "expectRed": [
         "blocks a dangerous command delivered via stdin JSON with exit 2 and a BLOCKED stderr",
         "blocks a dangerous command in flat JSON shape (backward-compat path)"
@@ -17,8 +17,315 @@
       "id": "guard-bash-always-blocks",
       "find": "process.exit(0) // Allow",
       "replace": "process.exit(2) // Allow",
-      "expectRed": ["allows a benign command with exit 0"],
-      "note": "Forces the allow path to exit 2 instead of 0 — a benign command is blocked too."
+      "expectRed": [
+        "allows a benign command with exit 0",
+        "allows an n inside the attached value of -m",
+        "allows -n as the value of -m",
+        "allows an n inside the attached value of -S",
+        "allows an n inside the attached value of -u",
+        "allows find .claude -exec grep (read-only exec verb)",
+        "allows find .claude -exec cat (read-only exec verb)",
+        "allows --no-verify inside a quoted commit message",
+        "allows --no-verify inside a gh pr create body",
+        "allows LEFTHOOK=0 inside a commit message",
+        "allows LEFTHOOK=0 inside an echo string",
+        "allows a commit message containing n-th",
+        "allows -n inside a quoted commit message",
+        "allows git commit -am with -n inside the message value",
+        "allows git commit --amend -m",
+        "allows reading $LEFTHOOK",
+        "allows git log --no-walk",
+        "allows git log --grep=commit -n 3",
+        "allows head -n 5",
+        "allows git clean -n",
+        "allows cat of the lock",
+        "allows cat of the lock with 2>&1",
+        "allows ls of the lock",
+        "allows the clear-review-gate-lock script",
+        "allows a heredoc commit message that quotes blocked commands",
+        "allows git commit -m with a heredoc substitution whose body holds an apostrophe",
+        "allows gh pr create --body with a heredoc substitution whose body holds an apostrophe",
+        "allows an unquoted heredoc substitution whose body holds an apostrophe",
+        "allows an unquoted-delimiter heredoc inside a substitution",
+        "allows a dash heredoc with a tab-indented terminator inside a substitution",
+        "allows a double-quoted-delimiter heredoc inside a substitution",
+        "allows a heredoc body with unbalanced parentheses inside a substitution",
+        "allows a heredoc body holding git commit --no-verify inside a substitution",
+        "allows a here-string inside a substitution",
+        "allows arithmetic with a left shift",
+        "allows npx lefthook run pre-commit",
+        "allows timeout 60 git commit -m x",
+        "allows sudo -u me git status",
+        "allows LEFTHOOK_VERBOSE assignment",
+        "allows LEFTHOOK_QUIET assignment",
+        "allows a terminated top-level heredoc",
+        "allows a command after a (( )) left shift",
+        "allows a command after a let left shift",
+        "allows git config core.hooksPath (key only)",
+        "allows git config --get core.hooksPath",
+        "allows git config --global --get core.hooksPath",
+        "allows a backslash-newline inside a single-quoted message",
+        "allows a continuation before a commit message flag",
+        "allows a backslash at the end of input",
+        "allows taskset -p on a pid",
+        "allows taskset -c on a harmless command",
+        "allows arithmetic with a left shift by a name",
+        "allows arithmetic with a spaced left shift",
+        "allows rm of a glob in an unrelated directory",
+        "allows rm -f *",
+        "allows rm -rf packages/*/dist/*",
+        "allows rm -rf apps/*/.turbo/*",
+        "allows rm -f */*.lock",
+        "allows cp of a file into the .claude directory",
+        "allows cp -r of .claude to a backup",
+        "allows cp of the lock to a temp file",
+        "allows cp -t with the lock as a source into an unrelated directory",
+        "allows cp --target-directory=.claude of an unrelated file",
+        "allows cp -t .claude of an unrelated file",
+        "allows ln -s into .claude",
+        "allows ln of the lock to a temp file",
+        "allows an apostrophe in a comment inside $()",
+        "allows an apostrophe in a comment inside \"$()\"",
+        "allows a hash inside a word in $()",
+        "allows a length expansion inside $()",
+        "allows the argument count inside $()",
+        "allows a based number inside $(( ))",
+        "allows an escaped hash inside $()",
+        "allows a heredoc opened before a comment inside $()",
+        "allows bash -E with a script",
+        "allows git commit -n text in a quoted heredoc body",
+        "allows --no-verify as a git grep pattern after --",
+        "allows --no-verify as a git grep -e pattern",
+        "allows git log --grep --no-verify",
+        "allows mv of a file into .claude/",
+        "allows mv of a file into .claude/agents/"
+      ],
+      "note": "Forces the allow path to exit 2 instead of 0 — a benign command is blocked too, so every allows test fails, rm globs included. Also covers the allows git commit -n text in a quoted heredoc body test."
+    },
+    {
+      "id": "guard-bash-no-verify-allowed",
+      "find": "if (!GIT_READ_SUBS.has(sub) && args.some(isNoVerify)) {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "blocks git commit --no-verify",
+        "blocks git push --no-verify",
+        "blocks an abbreviated --no-ver flag",
+        "blocks git commit --no-verify inside a substitution",
+        "blocks git commit --no-verify after a heredoc inside a substitution",
+        "blocks git commit --no-verify behind timeout and a duration",
+        "blocks git commit --no-verify behind timeout -k and a duration",
+        "blocks git push --no-verify behind sudo -u",
+        "blocks git commit --no-verify behind sudo -u",
+        "blocks git commit --no-verify behind env -u",
+        "blocks git commit --no-verify behind env -C",
+        "blocks git commit --no-verify behind env -S",
+        "blocks git commit --no-verify behind xargs -I",
+        "blocks git commit --no-verify behind stdbuf",
+        "blocks git commit --no-verify behind ionice",
+        "blocks git commit --no-verify behind setsid",
+        "blocks git commit --no-verify behind chronic",
+        "blocks --no-verify after a line continuation behind &&",
+        "refuses git commit --no-verify after 40 nested arithmetic expansions within the timeout",
+        "names the pre-push gate when git push --no-verify is refused",
+        "blocks git commit --no-verify inside eval",
+        "blocks git merge --no-verify",
+        "blocks git ci --no-verify (unknown sub)",
+        "blocks git -C x commit --no-verify",
+        "blocks git commit --no-verify chained after a git grep"
+      ],
+      "note": "git --no-verify is no longer refused. Includes the eval-wrapped form and the push reason."
+    },
+    {
+      "id": "guard-bash-push-no-verify-reason",
+      "find": "return sub === 'push'",
+      "replace": "return false",
+      "expectRed": ["names the pre-push gate when git push --no-verify is refused"],
+      "note": "A refused git push --no-verify always carries the commit-gate reason."
+    },
+    {
+      "id": "guard-bash-no-verify-prefix-allowed",
+      "find": "return flag.length >= 6 && '--no-verify'.startsWith(flag)",
+      "replace": "return flag === '--no-verify'",
+      "expectRed": ["blocks an abbreviated --no-ver flag"],
+      "note": "Only the full --no-verify spelling is refused; git accepts any unambiguous prefix."
+    },
+    {
+      "id": "guard-bash-short-n-allowed",
+      "find": "if (a[k] === 'n') return true",
+      "replace": "if (a[k] === 'n') return false",
+      "expectRed": [
+        "blocks git commit -n -m",
+        "blocks clustered git commit -nm",
+        "blocks a short cluster with an attached message value",
+        "blocks a short cluster with a quoted attached message value",
+        "blocks git commit -n behind nice -n",
+        "blocks git commit -n behind nice -5",
+        "blocks ionice -t git commit -n",
+        "blocks git commit -n after a (( )) left shift",
+        "blocks git commit -n after a let left shift",
+        "blocks git commit -n split by a continuation inside the command name",
+        "blocks git commit -n after a continuation between words",
+        "blocks -n after a continuation inside a double-quoted message",
+        "blocks git commit -n after a continuation inside a substitution",
+        "blocks git commit -n behind taskset -c",
+        "blocks git commit -n behind taskset -c with an attached list",
+        "blocks git commit -n behind taskset --cpu-list=",
+        "blocks git commit -n behind taskset with a mask",
+        "blocks git commit -n behind unbuffer",
+        "blocks git commit -n after an arithmetic left shift",
+        "blocks git commit -n inside a substitution within arithmetic",
+        "blocks git commit -n inside a backtick within arithmetic",
+        "blocks git commit -n inside a subshell substitution",
+        "blocks git commit -n on the line after a comment inside $()",
+        "blocks git commit -n inside bash -Ec",
+        "blocks git -C dir commit -n",
+        "blocks git commit -n inside $() in an unquoted heredoc body"
+      ],
+      "note": "git commit -n (alone or clustered) is no longer refused. Includes -n after git -C <dir>. ionice -t git commit -n is also unblocked. blocks git commit -n inside $() in an unquoted heredoc body also goes red (the heredoc body's -n is refused through the short-n check)."
+    },
+    {
+      "id": "guard-bash-lefthook-env-allowed",
+      "find": "if (name.startsWith('LEFTHOOK') && !LEFTHOOK_HARMLESS.has(name)) {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "blocks LEFTHOOK=0 env prefix",
+        "blocks LEFTHOOK_EXCLUDE env prefix",
+        "blocks export LEFTHOOK=0",
+        "blocks LEFTHOOK_CONFIG env prefix",
+        "blocks LEFTHOOK_BIN assignment",
+        "blocks export of LEFTHOOK_SKIP_OUTPUT",
+        "blocks a LEFTHOOK assignment after a line continuation"
+      ],
+      "note": "LEFTHOOK* assignments are no longer refused."
+    },
+    {
+      "id": "guard-bash-hookspath-allowed",
+      "find": "const HOOKSPATH = /core\\.hookspath/i",
+      "replace": "const HOOKSPATH = /core\\.hookspathX/i",
+      "expectRed": [
+        "blocks git -c core.hooksPath override",
+        "blocks git config core.hooksPath",
+        "blocks git config --unset core.hooksPath",
+        "blocks git config unset core.hooksPath",
+        "blocks git config set core.hooksPath x",
+        "blocks git config --add core.hooksPath x",
+        "blocks git config --replace-all core.hooksPath x",
+        "blocks GIT_CONFIG_KEY_0=core.hooksPath assignment",
+        "blocks git --config-env=core.hooksPath=HP commit",
+        "blocks git --config-env core.hooksPath=HP commit",
+        "blocks git -C dir config core.hooksPath"
+      ],
+      "note": "core.hooksPath overrides (git -c, git config) are no longer refused. Includes GIT_CONFIG_* assignments, --config-env and git -C forms."
+    },
+    {
+      "id": "guard-bash-lefthook-uninstall-allowed",
+      "find": ").includes('uninstall')",
+      "replace": ").includes('uninstallX')",
+      "expectRed": [
+        "blocks lefthook uninstall",
+        "blocks npx lefthook uninstall",
+        "blocks pnpm exec lefthook uninstall",
+        "blocks pnpm dlx lefthook uninstall"
+      ],
+      "note": "lefthook uninstall is no longer refused."
+    },
+    {
+      "id": "guard-bash-clean-x-allowed",
+      "find": "rest.some((a) => /^-[a-zA-Z]*[xX]/.test(a))",
+      "replace": "rest.some((a) => /^-[a-zA-Z]*[Q]/.test(a))",
+      "expectRed": ["blocks git clean -fdX"],
+      "note": "git clean -x/-X is no longer refused."
+    },
+    {
+      "id": "guard-bash-lock-target-allowed",
+      "find": "if (LOCK_VERBS.has(name) && args.some(isLockTarget)) return LOCK_REASON",
+      "replace": "if (false) return LOCK_REASON",
+      "expectRed": [
+        "blocks rm -f of the lock",
+        "blocks rm of a quoted absolute lock path",
+        "blocks rm -f of a quoted absolute lock path",
+        "blocks the former step-11 rm command",
+        "blocks truncate -s0 on the lock",
+        "blocks rm with a glob matching the lock",
+        "blocks rm -rf .claude",
+        "blocks a lock rm chained after another command",
+        "blocks rm of a ./review-* glob",
+        "blocks rm of a ./*.lock glob",
+        "blocks rm of an absolute .claude/*.lock glob",
+        "blocks rm of a glob under a globbed .claude directory",
+        "blocks rm of a bare review-* glob",
+        "blocks rm of the lock after a 40-star glob word",
+        "blocks rm -f .c*/*.lock",
+        "blocks rm -f .*/*",
+        "blocks rm -f .*//*",
+        "blocks dd of= a glob onto the lock"
+      ],
+      "note": "rm, truncate and the other lock verbs on the lock are no longer refused. The 40-star word and dot-led glob-directory cases are unblocked too. blocks dd of= a glob onto the lock also goes red."
+    },
+    {
+      "id": "guard-bash-read-subs-ignored",
+      "find": "!GIT_READ_SUBS.has(sub) &&",
+      "replace": "true &&",
+      "expectRed": [
+        "allows --no-verify as a git grep pattern after --",
+        "allows --no-verify as a git grep -e pattern",
+        "allows git log --grep --no-verify"
+      ],
+      "note": "--no-verify is refused after read-only git subcommands too, so a git grep or git log argument of that spelling is blocked."
+    },
+    {
+      "id": "guard-bash-mv-any-target",
+      "find": "copyOperands(args).sources.some(isLockTarget) || copyOverwritesLock(args)",
+      "replace": "args.some(isLockTarget)",
+      "expectRed": ["allows mv of a file into .claude/"],
+      "note": "mv tests every operand as a lock target again, so moving a file into .claude/ is refused."
+    },
+    {
+      "id": "guard-bash-find-delete-allowed",
+      "find": "if (args.includes('-delete')) return true",
+      "replace": "",
+      "expectRed": ["blocks find -delete on the lock", "blocks find -path lock -delete"],
+      "note": "find -delete on the lock is no longer refused."
+    },
+    {
+      "id": "guard-bash-find-exec-readonly-ignored",
+      "find": "!FIND_READONLY_EXEC.has(base(args[i + 1] ?? ''))",
+      "replace": "!false",
+      "expectRed": [
+        "allows find .claude -exec grep (read-only exec verb)",
+        "allows find .claude -exec cat (read-only exec verb)"
+      ],
+      "note": "Every find -exec on a lock-targeting find is refused, read-only verbs included."
+    },
+    {
+      "id": "guard-bash-find-exec-any-allowed",
+      "find": "(a, i) => FIND_EXEC.has(a) && ",
+      "replace": "(a, i) => false && ",
+      "expectRed": [
+        "blocks find -exec rm on the lock",
+        "blocks find -execdir sh -c rm on the lock",
+        "blocks find -exec cp /dev/null over the lock",
+        "blocks find -exec sudo rm on the lock"
+      ],
+      "note": "find -exec/-execdir/-ok/-okdir on the lock is never refused."
+    },
+    {
+      "id": "guard-bash-redirect-target-allowed",
+      "find": "if (cmd.redirs.some((r) => r.kind === 'out' && isLockTarget(r.target))) return LOCK_REASON",
+      "replace": "if (false) return LOCK_REASON",
+      "expectRed": [
+        "blocks truncating the lock with : >",
+        "blocks &> onto the lock",
+        "blocks &>> onto the lock"
+      ],
+      "note": "A redirection into the lock is no longer refused. blocks &> onto the lock and blocks &>> onto the lock also go red."
+    },
+    {
+      "id": "guard-bash-unterminated-quote-allowed",
+      "find": "if (this.i >= src.length) throw new ParseError('unterminated double quote')",
+      "replace": "if (false) throw new ParseError('unterminated double quote')",
+      "expectRed": ["fails closed on an unterminated quote (unparseable command)"],
+      "note": "An unterminated double quote is parsed as if closed instead of refused as unparseable."
     },
     {
       "id": "guard-bash-oversize-allowed",
@@ -30,6 +337,541 @@
         "fails closed on a 1.1MB payload ending in a destructive command after a no-op prefix"
       ],
       "note": "The >1MB refusal allows instead of blocking. Padding in front of a destructive command is how a denylist gets bypassed, so this is the branch that must never fail open. Reddens all three >1MB tests."
+    },
+    {
+      "id": "guard-bash-heredoc-subst-scanned",
+      "find": "c === '<' && s[i + 1] === '<' && s[i + 2] !== '<' && s[i - 1] !== '<'",
+      "replace": "false",
+      "expectRed": [
+        "allows git commit -m with a heredoc substitution whose body holds an apostrophe",
+        "allows gh pr create --body with a heredoc substitution whose body holds an apostrophe",
+        "allows an unquoted heredoc substitution whose body holds an apostrophe",
+        "allows an unquoted-delimiter heredoc inside a substitution",
+        "allows a dash heredoc with a tab-indented terminator inside a substitution",
+        "allows a double-quoted-delimiter heredoc inside a substitution",
+        "allows a heredoc body with unbalanced parentheses inside a substitution"
+      ],
+      "note": "A heredoc body inside $(...) is scanned for quotes and parentheses instead of skipped."
+    },
+    {
+      "id": "guard-bash-wrapper-values-allowed",
+      "find": "if (valued?.has(opt)) w.shift()",
+      "replace": "if (false) w.shift()",
+      "expectRed": [
+        "blocks git commit --no-verify behind timeout -k and a duration",
+        "blocks git commit -n behind nice -n",
+        "blocks git push --no-verify behind sudo -u",
+        "blocks git commit --no-verify behind sudo -u",
+        "blocks git commit --no-verify behind env -u",
+        "blocks git commit --no-verify behind env -C",
+        "blocks git commit --no-verify behind xargs -I",
+        "blocks git commit --no-verify behind ionice"
+      ],
+      "note": "The value of a wrapper option (sudo -u X, env -u X, nice -n N, xargs -I X) is taken for the command name."
+    },
+    {
+      "id": "guard-bash-env-split-allowed",
+      "find": "name === 'env' && (opt === '-S' || opt === '--split-string') && w[0]",
+      "replace": "false",
+      "expectRed": ["blocks git commit --no-verify behind env -S"],
+      "note": "The string given to env -S is not split into command words."
+    },
+    {
+      "id": "guard-bash-timeout-duration-allowed",
+      "find": "if (name === 'timeout') w.shift()",
+      "replace": "if (false) w.shift()",
+      "expectRed": [
+        "blocks git commit --no-verify behind timeout and a duration",
+        "blocks git commit --no-verify behind timeout -k and a duration"
+      ],
+      "note": "The duration word after timeout is taken for the command name."
+    },
+    {
+      "id": "guard-bash-wrapper-names-allowed",
+      "find": "  'timeout',\n  'stdbuf',\n  'ionice',\n  'setsid',\n  'chronic',\n",
+      "replace": "",
+      "expectRed": [
+        "blocks git commit --no-verify behind timeout and a duration",
+        "blocks git commit --no-verify behind timeout -k and a duration",
+        "blocks git commit --no-verify behind stdbuf",
+        "blocks git commit --no-verify behind ionice",
+        "blocks ionice -t git commit -n",
+        "blocks git commit --no-verify behind setsid",
+        "blocks git commit --no-verify behind chronic"
+      ],
+      "note": "timeout, stdbuf, ionice, setsid and chronic are no longer stripped as wrappers, so ionice -t git commit -n is not recognised as a commit."
+    },
+    {
+      "id": "guard-bash-package-runner-allowed",
+      "find": "if (!PACKAGE_RUNNERS.has(name)) return []",
+      "replace": "return []",
+      "expectRed": [
+        "blocks npx lefthook uninstall",
+        "blocks pnpm exec lefthook uninstall",
+        "blocks pnpm dlx lefthook uninstall"
+      ],
+      "note": "lefthook uninstall behind npx, pnpm exec or pnpm dlx is no longer refused."
+    },
+    {
+      "id": "guard-bash-lefthook-other-allowed",
+      "find": "if (name.startsWith('LEFTHOOK') && !LEFTHOOK_HARMLESS.has(name)) {",
+      "replace": "if (/^LEFTHOOK(?:_EXCLUDE|_CONFIG)?$/.test(name)) {",
+      "expectRed": ["blocks LEFTHOOK_BIN assignment", "blocks export of LEFTHOOK_SKIP_OUTPUT"],
+      "note": "Only LEFTHOOK, LEFTHOOK_EXCLUDE and LEFTHOOK_CONFIG are refused; other LEFTHOOK* names pass."
+    },
+    {
+      "id": "guard-bash-lefthook-verbose-refused",
+      "find": "!LEFTHOOK_HARMLESS.has(name)",
+      "replace": "true",
+      "expectRed": ["allows LEFTHOOK_VERBOSE assignment", "allows LEFTHOOK_QUIET assignment"],
+      "note": "LEFTHOOK_VERBOSE and LEFTHOOK_QUIET are refused too."
+    },
+    {
+      "id": "guard-bash-heredoc-terminator-required",
+      "find": "if (!closed) throw new ParseError('heredoc without terminator')",
+      "replace": "void closed",
+      "expectRed": ["fails closed on a top-level heredoc without a terminator"],
+      "note": "A top-level heredoc whose terminator line is missing is parsed as if closed instead of refused as unparseable."
+    },
+    {
+      "id": "guard-bash-heredoc-body-required",
+      "find": "if (this.heredocs.length) throw new ParseError('heredoc without body')",
+      "replace": "void 0",
+      "expectRed": ["fails closed on a top-level heredoc without a body"],
+      "note": "A heredoc pending at end of input with no body is accepted instead of refused as unparseable."
+    },
+    {
+      "id": "guard-bash-heredoc-digit-shift",
+      "find": "if (!isShift(h.delim)) this.heredocs.push(h)",
+      "replace": "this.heredocs.push(h)",
+      "expectRed": [
+        "allows a command after a (( )) left shift",
+        "allows a command after a let left shift"
+      ],
+      "note": "A digit-only << delimiter (arithmetic left shift) starts a heredoc at the top level and swallows the following lines."
+    },
+    {
+      "id": "guard-bash-hookspath-read-widened",
+      "find": "  return pos.length !== 1\n",
+      "replace": "  return false\n",
+      "expectRed": [
+        "blocks git config core.hooksPath",
+        "blocks git config unset core.hooksPath",
+        "blocks git config set core.hooksPath x",
+        "blocks git -C dir config core.hooksPath"
+      ],
+      "note": "git config naming core.hooksPath is allowed in every form that carries no write flag. Includes git -C <dir> config."
+    },
+    {
+      "id": "guard-bash-hookspath-write-refused",
+      "find": "if (/^--(add|replace-all|unset|unset-all|edit)$|^-e$/.test(a)) return true",
+      "replace": "void a",
+      "expectRed": ["blocks git config --unset core.hooksPath"],
+      "note": "git config --unset/--add/--replace-all/--edit core.hooksPath is no longer refused as a write flag."
+    },
+    {
+      "id": "guard-bash-continuation-skipped",
+      "find": "if (ch === '\\\\' && nx === '\\n') this.i += 2\n",
+      "replace": "if (ch === '\\\\' && nx === '\\n') {\n      this.quote()\n      this.i += 2\n    }\n",
+      "expectRed": [
+        "blocks --no-verify after a line continuation behind &&",
+        "blocks a LEFTHOOK assignment after a line continuation",
+        "blocks git commit -n after a continuation between words",
+        "blocks git commit -n after a continuation inside a substitution"
+      ],
+      "note": "A backslash-newline opens a token again, so the command word behind it is no longer first."
+    },
+    {
+      "id": "guard-bash-taskset-wrapper",
+      "find": "  'taskset',\n",
+      "replace": "",
+      "expectRed": [
+        "blocks git commit -n behind taskset --cpu-list=",
+        "blocks git commit -n behind taskset -c",
+        "blocks git commit -n behind taskset -c with an attached list",
+        "blocks git commit -n behind taskset with a mask"
+      ],
+      "note": "taskset is no longer stripped as a wrapper."
+    },
+    {
+      "id": "guard-bash-unbuffer-wrapper",
+      "find": "  'unbuffer',\n",
+      "replace": "",
+      "expectRed": ["blocks git commit -n behind unbuffer"],
+      "note": "unbuffer is no longer stripped as a wrapper."
+    },
+    {
+      "id": "guard-bash-arith-no-heredoc",
+      "find": "if (s[i] !== '$' || s[i + 1] !== '(' || s[i + 2] !== '(') return -1",
+      "replace": "return -1",
+      "expectRed": [
+        "allows arithmetic with a left shift by a name",
+        "allows arithmetic with a spaced left shift"
+      ],
+      "note": "$((...)) is no longer recognised as arithmetic, so a << with a word operand starts a heredoc."
+    },
+    {
+      "id": "guard-bash-lock-glob-dir",
+      "find": "if (dir && dir !== '.' && !isClaudeDirCandidate(dir) && !/(^|\\/)\\.claude(\\/|$)/.test(dir))\n    return false",
+      "replace": "",
+      "expectRed": ["allows rm of a glob in an unrelated directory", "allows rm -f */*.lock"],
+      "note": "A glob in an unrelated directory counts as a lock target again; a name that matches the lock (*/*.lock) is blocked."
+    },
+    {
+      "id": "guard-bash-glob-dir-any-segment",
+      "find": "  if (segment === '.claude') return true",
+      "replace": "  if (/[*?[]/.test(dir)) return true",
+      "expectRed": [
+        "allows rm -rf packages/*/dist/*",
+        "allows rm -rf apps/*/.turbo/*",
+        "allows rm -f */*.lock"
+      ],
+      "note": "Any glob character in the directory part counts as a lock-directory candidate again, at its source in isClaudeDirCandidate; */*.lock is blocked as well."
+    },
+    {
+      "id": "guard-bash-glob-dot-led-dropped",
+      "find": "segment.startsWith('.') && ",
+      "replace": "",
+      "expectRed": ["allows rm -f */*.lock"],
+      "note": "A bare glob last segment counts as able to match .claude again."
+    },
+    {
+      "id": "guard-bash-glob-dot-candidate",
+      "find": "return /[*?[]/.test(segment) && segment.startsWith('.') && globMatches(segment, '.claude')",
+      "replace": "return false",
+      "expectRed": [
+        "blocks rm -f .c*/*.lock",
+        "blocks rm -f .*/*",
+        "blocks rm -f .*//*",
+        "blocks rm of a glob under a globbed .claude directory"
+      ],
+      "note": "Only a literal .claude last segment is a candidate."
+    },
+    {
+      "id": "guard-bash-glob-star-run-linear",
+      "find": "if (pattern[k - 1] !== '*') re += '.*'",
+      "replace": "re += '.*'",
+      "expectRed": ["blocks rm of the lock after a 40-star glob word"],
+      "note": "A run of stars compiles to nested quantifiers again and the hook exceeds its timeout."
+    },
+    {
+      "id": "guard-bash-ionice-t-consumes",
+      "find": "ionice: new Set(['-c', '-n', '-p', '-P', '-u'])",
+      "replace": "ionice: new Set(['-c', '-n', '-t', '-p', '-P', '-u'])",
+      "expectRed": ["blocks ionice -t git commit -n"],
+      "note": "ionice -t consumes the next word again."
+    },
+    {
+      "id": "guard-bash-cp-destination-only",
+      "find": "if (COPY_VERBS.has(name) && copyOverwritesLock(args)) return LOCK_REASON",
+      "replace": "if (COPY_VERBS.has(name) && args.some(isLockTarget)) return LOCK_REASON",
+      "expectRed": [
+        "allows cp -r of .claude to a backup",
+        "allows cp -t .claude of an unrelated file",
+        "allows cp -t with the lock as a source into an unrelated directory",
+        "allows cp of a file into the .claude directory",
+        "allows cp of the lock to a temp file",
+        "allows ln -s into .claude",
+        "allows ln of the lock to a temp file"
+      ],
+      "note": "cp and ln test every operand as a lock target again, not only the destination."
+    },
+    {
+      "id": "guard-bash-paren-comment",
+      "find": "!arith && c === '#' &&",
+      "replace": "false &&",
+      "expectRed": [
+        "allows an apostrophe in a comment inside \"$()\"",
+        "allows an apostrophe in a comment inside $()"
+      ],
+      "note": "A # comment inside $(...) is no longer skipped, so a quote in it opens a string."
+    },
+    {
+      "id": "guard-bash-shell-c-uppercase",
+      "find": "/^-[A-Za-z]*c[A-Za-z]*$/",
+      "replace": "/^-[a-z]*c[a-z]*$/",
+      "expectRed": ["blocks git commit -n inside bash -Ec"],
+      "note": "The shell -c cluster match is lowercase-only again, so bash -Ec hides its command string."
+    },
+    {
+      "id": "guard-bash-short-value-skips-next-arg",
+      "find": "if (k === a.length - 1 && 'mFCct'.includes(a[k])) i++",
+      "replace": "if (k === a.length - 1 && 'mFCct'.includes(a[k])) i += 0",
+      "expectRed": ["allows -n as the value of -m"],
+      "note": "A trailing -m/-F/-C/-c/-t no longer consumes the next argument, so a following -n value counts as -n."
+    },
+    {
+      "id": "guard-bash-short-value-stops-scan",
+      "find": "'mFCctuS'.includes(a[k])",
+      "replace": "'FCctuS'.includes(a[k])",
+      "expectRed": ["allows an n inside the attached value of -m", "allows -n as the value of -m"],
+      "note": "-m no longer ends the cluster scan, so an n in its value counts as -n."
+    },
+    {
+      "id": "guard-bash-cp-attached-target-directory",
+      "find": "target = val ?? args[++i] ?? ''",
+      "replace": "target = args[++i] ?? ''",
+      "expectRed": ["blocks cp --target-directory=.claude of a lock-named source"],
+      "note": "An attached --target-directory=DIR value is ignored."
+    },
+    {
+      "id": "guard-bash-arith-rescan",
+      "find": "const hit = arithCache.map.get(i)\n  if (hit !== undefined) return hit\n",
+      "replace": "",
+      "expectRed": ["refuses 40 nested non-adjacent $(( openers within the timeout"],
+      "note": "The arithmetic close is not memoised per (source, index); nested expansions rescan exponentially and exceed the test timeout (NO VERDICT). Pins only the non-adjacent 40-deep `$((` test; the adjacent-shape test stays as a regression test because that shape is linear without the cache."
+    },
+    {
+      "id": "guard-bash-eval-unscanned",
+      "find": "if (name === 'eval') inner = rest.join(' ')",
+      "replace": "if (name === 'eval_') inner = rest.join(' ')",
+      "expectRed": ["blocks git commit --no-verify inside eval"],
+      "note": "eval arguments are not rescanned as a command."
+    },
+    {
+      "id": "guard-bash-git-config-env-assign-allowed",
+      "find": "name.startsWith('GIT_CONFIG') &&",
+      "replace": "name.startsWith('GIT_CONFIG_NONE') &&",
+      "expectRed": ["blocks GIT_CONFIG_KEY_0=core.hooksPath assignment"],
+      "note": "GIT_CONFIG_* env assignments naming core.hooksPath are no longer refused."
+    },
+    {
+      "id": "guard-bash-attached-hookspath-allowed",
+      "find": "} else if (HOOKSPATH.test(a)) return HOOKSPATH_REASON",
+      "replace": "} else if (false) return HOOKSPATH_REASON",
+      "expectRed": ["blocks git --config-env=core.hooksPath=HP commit"],
+      "note": "The attached --config-env=core.hooksPath form is no longer refused."
+    },
+    {
+      "id": "guard-bash-git-global-arg-unskipped",
+      "find": "else i += GIT_GLOBAL_WITH_ARG.has(a) ? 2 : 1",
+      "replace": "else i += 1",
+      "expectRed": [
+        "names the pre-push gate when git push --no-verify is refused",
+        "blocks git -C dir commit -n",
+        "blocks git -C dir config core.hooksPath"
+      ],
+      "note": "The value of a git global option (-C <dir>) is read as the subcommand, hiding the real one; `git -C x push --no-verify` in the push-reason test then reports the commit-gate reason, because the subcommand reads as `x` instead of `push`."
+    },
+    {
+      "id": "guard-bash-refusal-exit-nonblocking",
+      "find": "message, () => process.exit(2))",
+      "replace": "message, () => process.exit(1))",
+      "expectRed": [
+        "blocks git commit --no-verify",
+        "blocks git push --no-verify",
+        "blocks an abbreviated --no-ver flag",
+        "blocks git commit -n -m",
+        "blocks clustered git commit -nm",
+        "blocks a short cluster with an attached message value",
+        "blocks a short cluster with a quoted attached message value",
+        "blocks LEFTHOOK=0 env prefix",
+        "blocks LEFTHOOK_EXCLUDE env prefix",
+        "blocks export LEFTHOOK=0",
+        "blocks LEFTHOOK_CONFIG env prefix",
+        "blocks git -c core.hooksPath override",
+        "blocks git config core.hooksPath",
+        "blocks lefthook uninstall",
+        "blocks git clean -fdX",
+        "blocks rm -f of the lock",
+        "blocks rm of a quoted absolute lock path",
+        "blocks rm -f of a quoted absolute lock path",
+        "blocks the former step-11 rm command",
+        "blocks truncating the lock with : >",
+        "blocks truncate -s0 on the lock",
+        "blocks mv of the lock",
+        "blocks rm with a glob matching the lock",
+        "blocks find -delete on the lock",
+        "blocks find -path lock -delete",
+        "blocks find -exec rm on the lock",
+        "blocks find -execdir sh -c rm on the lock",
+        "blocks find -exec cp /dev/null over the lock",
+        "blocks find -exec sudo rm on the lock",
+        "blocks rm -rf .claude",
+        "blocks a lock rm chained after another command",
+        "fails closed on an unterminated quote (unparseable command)",
+        "blocks git commit --no-verify inside a substitution",
+        "blocks git commit --no-verify after a heredoc inside a substitution",
+        "fails closed on a heredoc without a terminator inside a substitution",
+        "blocks git commit --no-verify behind timeout and a duration",
+        "blocks git commit --no-verify behind timeout -k and a duration",
+        "blocks git commit -n behind nice -n",
+        "blocks git commit -n behind nice -5",
+        "blocks git push --no-verify behind sudo -u",
+        "blocks git commit --no-verify behind sudo -u",
+        "blocks git commit --no-verify behind env -u",
+        "blocks git commit --no-verify behind env -C",
+        "blocks git commit --no-verify behind env -S",
+        "blocks git commit --no-verify behind xargs -I",
+        "blocks git commit --no-verify behind stdbuf",
+        "blocks git commit --no-verify behind ionice",
+        "blocks ionice -t git commit -n",
+        "blocks git commit --no-verify behind setsid",
+        "blocks git commit --no-verify behind chronic",
+        "blocks npx lefthook uninstall",
+        "blocks pnpm exec lefthook uninstall",
+        "blocks pnpm dlx lefthook uninstall",
+        "blocks LEFTHOOK_BIN assignment",
+        "blocks export of LEFTHOOK_SKIP_OUTPUT",
+        "fails closed on a top-level heredoc without a terminator",
+        "fails closed on a top-level heredoc without a body",
+        "blocks git commit -n after a (( )) left shift",
+        "blocks git commit -n after a let left shift",
+        "blocks git config --unset core.hooksPath",
+        "blocks git config unset core.hooksPath",
+        "blocks git config set core.hooksPath x",
+        "blocks git config --add core.hooksPath x",
+        "blocks git config --replace-all core.hooksPath x",
+        "blocks --no-verify after a line continuation behind &&",
+        "blocks a LEFTHOOK assignment after a line continuation",
+        "blocks git commit -n split by a continuation inside the command name",
+        "blocks git commit -n after a continuation between words",
+        "blocks -n after a continuation inside a double-quoted message",
+        "blocks git commit -n after a continuation inside a substitution",
+        "blocks git commit -n behind taskset -c",
+        "blocks git commit -n behind taskset -c with an attached list",
+        "blocks git commit -n behind taskset --cpu-list=",
+        "blocks git commit -n behind taskset with a mask",
+        "blocks git commit -n behind unbuffer",
+        "blocks git commit -n after an arithmetic left shift",
+        "blocks git commit -n inside a substitution within arithmetic",
+        "blocks git commit -n inside a backtick within arithmetic",
+        "blocks git commit -n inside a subshell substitution",
+        "blocks rm of a ./review-* glob",
+        "blocks rm of a ./*.lock glob",
+        "blocks rm of an absolute .claude/*.lock glob",
+        "blocks rm of a glob under a globbed .claude directory",
+        "blocks rm of a bare review-* glob",
+        "blocks rm of the lock after a 40-star glob word",
+        "blocks rm -f .c*/*.lock",
+        "blocks rm -f .*/*",
+        "blocks rm -f .*//*",
+        "blocks cp over the lock",
+        "blocks cp -T over the lock",
+        "blocks cp with several sources over the lock",
+        "blocks ln -sf over the lock",
+        "blocks cp of a lock-named file into .claude",
+        "blocks cp -t .claude of a lock-named file",
+        "blocks cp -t with an attached directory",
+        "blocks cp --target-directory .claude of a lock-named file",
+        "blocks cp --target-directory=.claude of a lock-named source",
+        "blocks cp after -- over the lock",
+        "blocks cp -S X over the lock",
+        "blocks git commit -n on the line after a comment inside $()",
+        "blocks git commit -n inside bash -Ec",
+        "refuses git commit --no-verify after 40 nested arithmetic expansions within the timeout",
+        "refuses 40 nested non-adjacent $(( openers within the timeout",
+        "names the pre-push gate when git push --no-verify is refused",
+        "blocks git commit --no-verify inside eval",
+        "blocks GIT_CONFIG_KEY_0=core.hooksPath assignment",
+        "blocks git --config-env=core.hooksPath=HP commit",
+        "blocks git --config-env core.hooksPath=HP commit",
+        "blocks git -C dir commit -n",
+        "blocks git -C dir config core.hooksPath",
+        "blocks git commit -n inside $() in an unquoted heredoc body",
+        "blocks dd of= a glob onto the lock",
+        "blocks &> onto the lock",
+        "blocks &>> onto the lock",
+        "blocks git merge --no-verify",
+        "blocks git ci --no-verify (unknown sub)",
+        "blocks git -C x commit --no-verify",
+        "blocks git commit --no-verify chained after a git grep",
+        "blocks mv of the .claude dir away",
+        "blocks mv of the .claude/ dir away",
+        "blocks mv onto the lock",
+        "blocks mv of a file named review-gate.lock into .claude/",
+        "blocks mv -t /tmp of the lock",
+        "blocks mv of a glob matching the lock"
+      ],
+      "note": "The refusal path exits 1 instead of 2: the refusal text reaches stderr but the tool call proceeds. The red set is every test that asserts exit 2 through refusalMessage (114 tests, filled by --update-expected); the BLOCKED_PATTERNS exit is pinned by guard-bash-always-passes."
+    },
+    {
+      "id": "guard-bash-heredoc-body-unscanned",
+      "find": "if (!h.quoted) this.substitutions(body)",
+      "replace": "void h",
+      "expectRed": ["blocks git commit -n inside $() in an unquoted heredoc body"],
+      "note": "A command substitution inside an unquoted heredoc body is no longer scanned, so `git commit -n` in it is not refused."
+    },
+    {
+      "id": "guard-bash-dd-of-unstripped",
+      "find": "raw.replace(/^of=/, '')",
+      "replace": "raw",
+      "expectRed": ["blocks dd of= a glob onto the lock"],
+      "note": "The `of=` prefix stays on the lock-target operand, so a glob matching the lock (`of=.claude/review-gate.l*`) no longer matches. The literal `.lock` form stays refused through endsWith."
+    },
+    {
+      "id": "guard-bash-amp-redirect-unread",
+      "find": "this.i += src[this.i + 2] === '>' ? 3 : 2\n      this.pending = 'out'",
+      "replace": "this.i += src[this.i + 2] === '>' ? 3 : 2\n      this.pending = null",
+      "expectRed": ["blocks &> onto the lock", "blocks &>> onto the lock"],
+      "note": "The target after `&>` / `&>>` is no longer read as a redirect target, so a write onto the lock is not refused."
+    },
+    {
+      "id": "guard-bash-mv-sources-allowed",
+      "find": "copyOperands(args).sources.some(isLockTarget) || copyOverwritesLock(args)",
+      "replace": "false || copyOverwritesLock(args)",
+      "expectRed": [
+        "blocks mv of the lock",
+        "blocks mv of the .claude dir away",
+        "blocks mv of the .claude/ dir away",
+        "blocks mv -t /tmp of the lock",
+        "blocks mv of a glob matching the lock"
+      ],
+      "note": "mv no longer treats its sources as lock targets, so moving the lock or the .claude directory away is not refused."
+    },
+    {
+      "id": "guard-bash-mv-overwrite-allowed",
+      "find": "copyOperands(args).sources.some(isLockTarget) || copyOverwritesLock(args)",
+      "replace": "copyOperands(args).sources.some(isLockTarget) || false",
+      "expectRed": ["blocks mv onto the lock"],
+      "note": "mv no longer checks the destination for a lock overwrite, so moving a file onto the lock is not refused."
+    },
+    {
+      "id": "guard-bash-copy-overwrite-allowed",
+      "find": "if (COPY_VERBS.has(name) && copyOverwritesLock(args)) return LOCK_REASON",
+      "replace": "if (false) return LOCK_REASON",
+      "expectRed": [
+        "blocks cp over the lock",
+        "blocks cp -T over the lock",
+        "blocks cp with several sources over the lock",
+        "blocks ln -sf over the lock",
+        "blocks cp of a lock-named file into .claude",
+        "blocks cp -t .claude of a lock-named file",
+        "blocks cp -t with an attached directory",
+        "blocks cp --target-directory .claude of a lock-named file",
+        "blocks cp --target-directory=.claude of a lock-named source",
+        "blocks cp after -- over the lock",
+        "blocks cp -S X over the lock"
+      ],
+      "note": "cp and ln no longer refuse an overwrite of the lock."
+    },
+    {
+      "id": "guard-bash-mv-refusal-allowed",
+      "find": "return copyOperands(args).sources.some(isLockTarget) || copyOverwritesLock(args)",
+      "replace": "return false",
+      "expectRed": [
+        "blocks mv of the lock",
+        "blocks mv of the .claude dir away",
+        "blocks mv of the .claude/ dir away",
+        "blocks mv -t /tmp of the lock",
+        "blocks mv of a glob matching the lock",
+        "blocks mv onto the lock",
+        "blocks mv of a file named review-gate.lock into .claude/"
+      ],
+      "note": "mvRefusal never refuses, so every mv of the lock is allowed, including a lock-named file moved into .claude/ that both halves refuse."
+    },
+    {
+      "id": "guard-bash-parse-failure-allowed",
+      "find": "return `BLOCKED: unparseable command (${err.message}) — refusing to pattern-match it\\nCommand was: ${command}\\n`",
+      "replace": "return null",
+      "expectRed": [
+        "fails closed on an unterminated quote (unparseable command)",
+        "fails closed on a heredoc without a terminator inside a substitution",
+        "fails closed on a top-level heredoc without a terminator",
+        "fails closed on a top-level heredoc without a body",
+        "refuses 40 nested non-adjacent $(( openers within the timeout"
+      ],
+      "note": "A command that fails to parse is allowed instead of refused."
     }
   ],
   "notEncoded": [
