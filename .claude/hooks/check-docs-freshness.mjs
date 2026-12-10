@@ -24,7 +24,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { argv, chdir, exit } from 'node:process'
 import { pathToFileURL } from 'node:url'
-import { EMPTY_REASONS, readAtTree, SCISSORS_RE, trailerBlock } from './check-decisions-ledger.mjs'
+import { readAtTree, SCISSORS_RE, trailerBlock } from './check-decisions-ledger.mjs'
 
 const MAX_BUFFER = 64 * 1024 * 1024
 const ORIGIN_REF = 'origin/master'
@@ -33,6 +33,7 @@ const MANIFEST_PATH = `${DOCS_DIR}pages.json`
 const MIGRATIONS = 'migrations'
 const MIGRATIONS_GLOB = 'supabase/migrations/**'
 const MIN_REASON = 20
+const letterCount = (s) => (s.match(/[a-zA-Z]/g) ?? []).length
 const SLUG = '[a-z0-9]+(?:-[a-z0-9]+)*'
 const SLUG_RE = new RegExp(`^${SLUG}$`)
 const SECTIONS = new Set(['start', 'students', 'admin', 'account', 'planned'])
@@ -99,8 +100,8 @@ function exemptErrors(entry, i) {
   if (typeof entry !== 'object' || entry === null) return [`${where} is not an object`]
   const errors = []
   if (!isString(entry.path)) errors.push(`${where}.path must be a string`)
-  if (!isString(entry.reason) || entry.reason.replace(/\s/g, '').length < MIN_REASON) {
-    errors.push(`${where}.reason must be a string of at least ${MIN_REASON} characters`)
+  if (!isString(entry.reason) || letterCount(entry.reason) < MIN_REASON) {
+    errors.push(`${where}.reason must be a string of at least ${MIN_REASON} letters`)
   }
   return errors
 }
@@ -128,7 +129,9 @@ export function parseManifest(text) {
 }
 
 const isTestPath = (p) =>
-  /\.(?:test|spec)\./.test(p.split('/').pop()) || p.startsWith('apps/web/e2e/')
+  /\.(?:test|spec|testkit)\./.test(p.split('/').pop()) ||
+  p.startsWith('apps/web/e2e/') ||
+  p.split('/').some((seg) => ['_test', '__fixtures__', '__integration__'].includes(seg))
 
 /** First non-blank, non-comment line of a source file (`//` lines and block comments skipped). */
 function firstCodeLine(text) {
@@ -234,14 +237,10 @@ export function parseDocsWaivers(message) {
       continue
     }
     const [, slug, reason] = m
-    const bare = reason
-      .toLowerCase()
-      .replace(/[^a-z ]/g, '')
-      .trim()
-    if (reason.replace(/\s/g, '').length < MIN_REASON || EMPTY_REASONS.has(bare)) {
+    if (letterCount(reason) < MIN_REASON) {
       problems.push({
         slug,
-        text: `Docs-unchanged(${slug}): the reason must say why the page stays true (>= ${MIN_REASON} chars, not a bare "${reason}")`,
+        text: `Docs-unchanged(${slug}): the reason must say why the page stays true (at least ${MIN_REASON} letters, not "${reason}")`,
       })
       continue
     }

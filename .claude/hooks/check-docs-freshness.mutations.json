@@ -9,7 +9,8 @@
     ".claude/hooks/check-docs-freshness.waiver-format.test.mjs",
     ".claude/hooks/check-docs-freshness.round3.test.mjs",
     ".claude/hooks/check-docs-freshness.round4.test.mjs",
-    ".claude/hooks/check-docs-freshness.round5.test.mjs"
+    ".claude/hooks/check-docs-freshness.round5.test.mjs",
+    ".claude/hooks/check-docs-freshness.round6.test.mjs"
   ],
   "mutations": [
     {
@@ -55,6 +56,9 @@
         "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
         "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
         "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer",
+        "G1 waiver reason of 20 punctuation characters exits 1 naming students",
+        "G2 waiver reason with 14 letters padded past 20 characters exits 1",
+        "G5 manifest exempt reason of 20 punctuation characters exits 1",
         "C1 malformed Docs-unchanged line (en dash separator) exits 1 saying malformed",
         "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed",
         "C4 uncovered use-server file with a leading BOM exits 1",
@@ -90,6 +94,11 @@
         "E8 waiver line after a scissors cut is not reported as outside the paragraph",
         "E8 waiver line prefixed with \\# is not reported as outside the paragraph",
         "F2 invalid waiver in a later commit is dropped when an earlier commit waived the slug validly",
+        "G3 waiver reason with enough letters exits 0",
+        "G4 test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change",
         "C2 trailer with no space before the em dash parses the slug and exits 0",
         "C3 base page with a string covers, fixed on the branch, exits 0",
         "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
@@ -112,9 +121,12 @@
     },
     {
       "id": "exempt-reason-length-dropped",
-      "find": "  if (!isString(entry.reason) || entry.reason.replace(/\\s/g, '').length < MIN_REASON) {",
+      "find": "  if (!isString(entry.reason) || letterCount(entry.reason) < MIN_REASON) {",
       "replace": "  if (!isString(entry.reason)) {",
-      "expectRed": ["A1 manifest error exits 1: exempt reason shorter than 20 chars"],
+      "expectRed": [
+        "A1 manifest error exits 1: exempt reason shorter than 20 chars",
+        "G5 manifest exempt reason of 20 punctuation characters exits 1"
+      ],
       "note": "manifest: exempt reason length"
     },
     {
@@ -212,14 +224,26 @@
       "id": "test-files-not-ignored",
       "find": "    if (isTestPath(path) || path.startsWith(DOCS_DIR)) continue",
       "replace": "    if (path.startsWith(DOCS_DIR)) continue",
-      "expectRed": ["A7 test-file-only change under a covered dir requires no page"],
+      "expectRed": [
+        "A7 test-file-only change under a covered dir requires no page",
+        "G4 test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change"
+      ],
       "note": "check 4: tests ignored"
     },
     {
       "id": "trailer-reason-length-dropped",
-      "find": "    if (reason.replace(/\\s/g, '').length < MIN_REASON || EMPTY_REASONS.has(bare)) {",
-      "replace": "    if (EMPTY_REASONS.has(bare)) {",
-      "expectRed": ["A5 trailer reason shorter than 20 chars exits 1"],
+      "find": "    if (letterCount(reason) < MIN_REASON) {",
+      "replace": "    if (false) {",
+      "expectRed": [
+        "B7 punctuation-padded empty reason in a Docs-unchanged trailer exits 1",
+        "A5 trailer reason shorter than 20 chars exits 1",
+        "A5 trailer with an empty-set reason exits 1",
+        "G1 waiver reason of 20 punctuation characters exits 1 naming students",
+        "G2 waiver reason with 14 letters padded past 20 characters exits 1"
+      ],
       "note": "trailer reason length"
     },
     {
@@ -291,13 +315,6 @@
         "B4 wrong-shape base pages.json exits 2"
       ],
       "note": "unusable base manifest swallowed"
-    },
-    {
-      "id": "docs-empty-reasons-dropped",
-      "find": "|| EMPTY_REASONS.has(bare)) {",
-      "replace": ") {",
-      "expectRed": ["B7 punctuation-padded empty reason in a Docs-unchanged trailer exits 1"],
-      "note": "trailer: empty-reason set"
     },
     {
       "id": "malformed-trailer-silent",
@@ -452,6 +469,44 @@
         "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer"
       ],
       "note": "removed-page finding offers a remedy that leaves the orphan check failing"
+    },
+    {
+      "id": "reason-length-counts-punctuation",
+      "find": "    if (letterCount(reason) < MIN_REASON) {",
+      "replace": "    if (reason.replace(/\\s/g, '').length < MIN_REASON) {",
+      "expectRed": [
+        "B7 punctuation-padded empty reason in a Docs-unchanged trailer exits 1",
+        "G1 waiver reason of 20 punctuation characters exits 1 naming students",
+        "G2 waiver reason with 14 letters padded past 20 characters exits 1"
+      ],
+      "note": "trailer reason counts non-letters"
+    },
+    {
+      "id": "exempt-reason-counts-punctuation",
+      "find": "letterCount(entry.reason) < MIN_REASON) {",
+      "replace": "entry.reason.replace(/\\s/g, '').length < MIN_REASON) {",
+      "expectRed": ["G5 manifest exempt reason of 20 punctuation characters exits 1"],
+      "note": "exempt reason counts non-letters"
+    },
+    {
+      "id": "test-support-dirs-not-ignored",
+      "find": "  p.split('/').some((seg) => ['_test', '__fixtures__', '__integration__'].includes(seg))",
+      "replace": "  false",
+      "expectRed": [
+        "G4 test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change"
+      ],
+      "note": "test-support dirs"
+    },
+    {
+      "id": "testkit-basename-not-ignored",
+      "find": "/\\.(?:test|spec|testkit)\\./.test(",
+      "replace": "/\\.(?:test|spec)\\./.test(",
+      "expectRed": [
+        "G4 test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change"
+      ],
+      "note": "test-support basename .testkit."
     }
   ]
 }
