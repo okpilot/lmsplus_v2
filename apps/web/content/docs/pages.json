@@ -119,7 +119,8 @@
         "apps/web/lib/constants/exam-modes.ts",
         "apps/web/lib/constants/report-paths.ts",
         "apps/web/lib/utils/score-color.ts",
-        "apps/web/lib/utils/ended-label.ts"
+        "apps/web/lib/utils/ended-label.ts",
+        "apps/web/lib/constants/flag-fetch-timeout.ts"
       ]
     },
     {
@@ -353,7 +354,9 @@
         "apps/web/lib/email/templates/recovery-code.ts",
         "apps/web/lib/design/email-colours.ts",
         "apps/web/next.config.ts",
-        "apps/web/lib/auth/get-session-user.ts"
+        "apps/web/lib/auth/get-session-user.ts",
+        "apps/web/lib/auth/build-jwks.ts",
+        "apps/web/lib/auth/fetch-build-jwks.ts"
       ]
     },
     {
@@ -586,10 +589,6 @@
       "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
     },
     {
-      "path": "apps/web/lib/constants/flag-fetch-timeout.ts",
-      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
-    },
-    {
       "path": "apps/web/lib/utils/after-page-load.ts",
       "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
     },
@@ -640,14 +639,6 @@
     {
       "path": "apps/web/lib/audit/record-auth-event.ts",
       "reason": "Writes audit log rows in the background; no user sees or controls them."
-    },
-    {
-      "path": "apps/web/lib/auth/build-jwks.ts",
-      "reason": "Session token verification plumbing; the sign-in rules users see live in the proxy and auth routes."
-    },
-    {
-      "path": "apps/web/lib/auth/fetch-build-jwks.ts",
-      "reason": "Session token verification plumbing; the sign-in rules users see live in the proxy and auth routes."
     },
     {
       "path": "apps/web/lib/design/build-tokens-css.ts",

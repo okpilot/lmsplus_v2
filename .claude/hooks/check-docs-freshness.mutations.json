@@ -303,7 +303,7 @@
         "K5 test files and _test fixtures under apps/web need no cover",
         "K7 non-spec e2e helper under apps/web/e2e needs no cover"
       ],
-      "note": "scope: .spec. not ignored"
+      "note": "scope: test-path exclusion narrowed to .test."
     },
     {
       "id": "base-manifest-parse-fault-swallowed",
