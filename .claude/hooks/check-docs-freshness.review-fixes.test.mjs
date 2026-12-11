@@ -36,19 +36,6 @@ test('J1 base manifest with a field error keeps its demand: LIST edited, covers 
     assert.ok(res.stderr.includes('students'), res.stderr)
   }))
 
-// GROUP: check-docs-freshness-always-passes, coverage-check-dropped, use-server-prologue-first-line-only
-test('J2 a use-server file with a use-strict prologue first and no cover exits 1 naming the file', () =>
-  withRepo((r) => {
-    baseline(r, {
-      extra: {
-        'apps/web/lib/x-actions.ts': "'use strict'\n'use server'\nexport const a = 1\n",
-      },
-    })
-    const res = runGuard(r)
-    assert.equal(res.status, 1, res.stderr)
-    assert.ok(res.stderr.includes('apps/web/lib/x-actions.ts'), res.stderr)
-  }))
-
 // GROUP: check-docs-freshness-always-blocks, waiver-crlf-not-normalised
 test('J3 a CRLF commit message with a valid Docs-unchanged trailer exits 0', () =>
   withRepo((r) => {

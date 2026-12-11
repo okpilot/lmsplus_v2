@@ -6,7 +6,42 @@
       "section": "start",
       "status": "live",
       "issues": [],
-      "covers": ["apps/web/app/app/page.tsx"]
+      "covers": [
+        "apps/web/app/app/page.tsx",
+        "apps/web/app/layout.tsx",
+        "apps/web/app/error.tsx",
+        "apps/web/app/global-error.tsx",
+        "apps/web/app/not-found.tsx",
+        "apps/web/app/_components/error-screen.tsx",
+        "apps/web/app/_components/new-version-*.tsx",
+        "apps/web/app/_components/theme-provider.tsx",
+        "apps/web/app/_hooks/**",
+        "apps/web/app/app/layout.tsx",
+        "apps/web/app/app/loading.tsx",
+        "apps/web/app/app/error.tsx",
+        "apps/web/app/app/admin/error.tsx",
+        "apps/web/app/app/admin/not-found.tsx",
+        "apps/web/app/app/_lib/**",
+        "apps/web/app/app/_hooks/use-sign-out.ts",
+        "apps/web/app/app/_components/active-user-gate.tsx",
+        "apps/web/app/app/_components/app-shell.tsx",
+        "apps/web/app/app/_components/bottom-tab-bar.tsx",
+        "apps/web/app/app/_components/mobile-nav.tsx",
+        "apps/web/app/app/_components/more-sheet.tsx",
+        "apps/web/app/app/_components/nav-*",
+        "apps/web/app/app/_components/phone-top-bar.tsx",
+        "apps/web/app/app/_components/sidebar-*",
+        "apps/web/app/app/_components/sign-out-button.tsx",
+        "apps/web/app/app/_components/split-tabs.ts",
+        "apps/web/app/app/_components/theme-*",
+        "apps/web/app/app/_components/use-tab-*",
+        "apps/web/app/app/_components/use-theme-switch.ts",
+        "apps/web/app/app/_components/user-chip.tsx",
+        "apps/web/app/app/_components/user-context.tsx",
+        "apps/web/app/app/_components/wordmark.tsx",
+        "apps/web/lib/deployment-version.ts",
+        "apps/web/lib/stale-deployment.ts"
+      ]
     },
     {
       "slug": "roles",
@@ -17,7 +52,11 @@
       "covers": [
         "apps/web/lib/auth/require-admin.ts",
         "apps/web/lib/auth/require-staff.ts",
-        "apps/web/lib/auth/instructor-landing.ts"
+        "apps/web/lib/auth/instructor-landing.ts",
+        "apps/web/app/app/admin/layout.tsx",
+        "apps/web/lib/auth/get-caller-profile.ts",
+        "apps/web/lib/constants/roles.ts",
+        "apps/web/lib/auth/verify-session-user.ts"
       ]
     },
     {
@@ -37,7 +76,10 @@
       "covers": [
         "apps/web/app/app/dashboard/**",
         "apps/web/lib/queries/dashboard*.ts",
-        "apps/web/lib/dashboard/**"
+        "apps/web/lib/dashboard/**",
+        "apps/web/lib/queries/analytics.ts",
+        "apps/web/lib/queries/my-courses.ts",
+        "apps/web/lib/utils/mastery-tone.ts"
       ]
     },
     {
@@ -49,7 +91,34 @@
       "covers": [
         "apps/web/app/app/quiz/**",
         "apps/web/lib/queries/load-session-questions.ts",
-        "apps/web/lib/queries/load-quiz-session-state.ts"
+        "apps/web/lib/queries/load-quiz-session-state.ts",
+        "apps/web/app/app/_types/session.ts",
+        "apps/web/app/app/_components/answer-options.tsx",
+        "apps/web/app/app/_components/format-clock.ts",
+        "apps/web/app/app/_components/markdown-text.tsx",
+        "apps/web/app/app/_components/question-card.tsx",
+        "apps/web/app/app/_components/session-timer.tsx",
+        "apps/web/app/app/_components/zoomable-image.tsx",
+        "apps/web/app/_components/history-guard.tsx",
+        "apps/web/lib/history-guard.ts",
+        "apps/web/lib/session-deadline.ts",
+        "apps/web/lib/queries/quiz-*.ts",
+        "apps/web/lib/queries/report-*.ts",
+        "apps/web/lib/queries/load-session-*.ts",
+        "apps/web/lib/queries/restored-feedback*.ts",
+        "apps/web/lib/queries/discovery-counts.ts",
+        "apps/web/lib/queries/filtered-count-keys.ts",
+        "apps/web/lib/queries/flagged-questions.ts",
+        "apps/web/lib/queries/load-saved-quizzes.ts",
+        "apps/web/lib/queries/question-stats.ts",
+        "apps/web/lib/queries/study-queries.ts",
+        "apps/web/lib/queries/exam-subjects.ts",
+        "apps/web/lib/queries/resolve-subject-info.ts",
+        "apps/web/lib/queries/load-vfr-rt-exam-questions.ts",
+        "apps/web/lib/constants/exam-modes.ts",
+        "apps/web/lib/constants/report-paths.ts",
+        "apps/web/lib/utils/score-color.ts",
+        "apps/web/lib/utils/ended-label.ts"
       ]
     },
     {
@@ -58,7 +127,11 @@
       "section": "students",
       "status": "live",
       "issues": [],
-      "covers": ["apps/web/app/app/progress/**"]
+      "covers": [
+        "apps/web/app/app/progress/**",
+        "apps/web/lib/queries/progress.ts",
+        "apps/web/lib/utils/mastery-tone.ts"
+      ]
     },
     {
       "slug": "reports",
@@ -66,7 +139,14 @@
       "section": "students",
       "status": "live",
       "issues": [],
-      "covers": ["apps/web/app/app/reports/**"]
+      "covers": [
+        "apps/web/app/app/reports/**",
+        "apps/web/lib/queries/reports.ts",
+        "apps/web/lib/queries/answered-item-counts.ts",
+        "apps/web/lib/utils/score-color.ts",
+        "apps/web/lib/constants/exam-modes.ts",
+        "apps/web/lib/constants/report-paths.ts"
+      ]
     },
     {
       "slug": "internal-exam",
@@ -74,7 +154,21 @@
       "section": "students",
       "status": "live",
       "issues": [],
-      "covers": ["apps/web/app/app/internal-exam/**", "apps/web/app/api/internal-exam/**"]
+      "covers": [
+        "apps/web/app/app/internal-exam/**",
+        "apps/web/app/api/internal-exam/**",
+        "apps/web/lib/queries/quiz-report*.ts",
+        "apps/web/lib/queries/report-diagram-label-helpers.ts",
+        "apps/web/lib/queries/report-ordering-helpers.ts",
+        "apps/web/lib/queries/report-question-builder.ts",
+        "apps/web/lib/queries/resolve-subject-info.ts",
+        "apps/web/lib/utils/sitting-status.ts",
+        "apps/web/lib/utils/sitting-mode-label.ts",
+        "apps/web/lib/utils/ended-label.ts",
+        "apps/web/lib/constants/exam-modes.ts",
+        "apps/web/lib/constants/report-paths.ts",
+        "apps/web/lib/design/email-colours.ts"
+      ]
     },
     {
       "slug": "vfr-rt",
@@ -82,7 +176,17 @@
       "section": "students",
       "status": "live",
       "issues": [],
-      "covers": ["apps/web/app/app/vfr-rt/**", "apps/web/app/app/vfr-rt-exam/**"]
+      "covers": [
+        "apps/web/app/app/vfr-rt/**",
+        "apps/web/app/app/vfr-rt-exam/**",
+        "apps/web/lib/queries/vfr-rt-*.ts",
+        "apps/web/lib/queries/load-vfr-rt-exam-questions.ts",
+        "apps/web/lib/queries/exam-subjects.ts",
+        "apps/web/lib/queries/quiz-query-types.ts",
+        "apps/web/lib/queries/quiz-question-counts.ts",
+        "apps/web/lib/queries/quiz-subject-queries.ts",
+        "apps/web/lib/queries/quiz-topic-trees.ts"
+      ]
     },
     {
       "slug": "my-settings",
@@ -90,7 +194,15 @@
       "section": "students",
       "status": "live",
       "issues": [],
-      "covers": ["apps/web/app/app/settings/**"]
+      "covers": [
+        "apps/web/app/app/settings/**",
+        "apps/web/lib/queries/profile.ts",
+        "apps/web/lib/gdpr/**",
+        "apps/web/lib/auth/finish-self-password-change.ts",
+        "apps/web/lib/auth/is-session-expired-error.ts",
+        "apps/web/lib/auth/password-pending-marker.ts",
+        "apps/web/components/auth/password-toggle.tsx"
+      ]
     },
     {
       "slug": "admin-dashboard",
@@ -98,7 +210,25 @@
       "section": "admin",
       "status": "live",
       "issues": [],
-      "covers": ["apps/web/app/app/admin/dashboard/**"]
+      "covers": [
+        "apps/web/app/app/admin/dashboard/**",
+        "apps/web/lib/queries/quiz-report.ts",
+        "apps/web/lib/queries/quiz-report-types.ts",
+        "apps/web/lib/queries/quiz-report-diagram-types.ts",
+        "apps/web/lib/queries/quiz-report-helpers.ts",
+        "apps/web/lib/queries/quiz-report-session.ts",
+        "apps/web/lib/queries/report-diagram-label-helpers.ts",
+        "apps/web/lib/queries/report-ordering-helpers.ts",
+        "apps/web/lib/queries/report-question-builder.ts",
+        "apps/web/lib/queries/report-extensions.ts",
+        "apps/web/lib/queries/resolve-subject-info.ts",
+        "apps/web/lib/queries/admin-*.ts",
+        "apps/web/lib/queries/answered-item-counts.ts",
+        "apps/web/lib/utils/mastery-tone.ts",
+        "apps/web/lib/utils/score-color.ts",
+        "apps/web/lib/constants/exam-modes.ts",
+        "apps/web/lib/utils/ended-label.ts"
+      ]
     },
     {
       "slug": "students",
@@ -106,7 +236,16 @@
       "section": "admin",
       "status": "live",
       "issues": [],
-      "covers": ["apps/web/app/app/admin/students/**"]
+      "covers": [
+        "apps/web/app/app/admin/students/**",
+        "apps/web/lib/gdpr/**",
+        "apps/web/lib/email/templates/login-instructions.ts",
+        "apps/web/lib/auth/set-password-link.ts",
+        "apps/web/lib/auth/recovery-code.ts",
+        "apps/web/lib/auth/email-otp-config.ts",
+        "apps/web/lib/design/email-colours.ts",
+        "apps/web/lib/email/resend.ts"
+      ]
     },
     {
       "slug": "questions",
@@ -138,7 +277,30 @@
       "section": "admin",
       "status": "live",
       "issues": [],
-      "covers": ["apps/web/app/app/admin/internal-exams/**", "supabase/migrations/*internal_exam*"]
+      "covers": [
+        "apps/web/app/app/admin/internal-exams/**",
+        "supabase/migrations/*internal_exam*",
+        "apps/web/lib/queries/quiz-report.ts",
+        "apps/web/lib/queries/quiz-report-types.ts",
+        "apps/web/lib/queries/quiz-report-diagram-types.ts",
+        "apps/web/lib/queries/quiz-report-helpers.ts",
+        "apps/web/lib/queries/quiz-report-session.ts",
+        "apps/web/lib/queries/report-diagram-label-helpers.ts",
+        "apps/web/lib/queries/report-ordering-helpers.ts",
+        "apps/web/lib/queries/report-question-builder.ts",
+        "apps/web/lib/queries/report-extensions.ts",
+        "apps/web/lib/queries/resolve-subject-info.ts",
+        "apps/web/lib/queries/admin-*.ts",
+        "apps/web/lib/queries/answered-item-counts.ts",
+        "apps/web/lib/utils/sitting-status.ts",
+        "apps/web/lib/utils/sitting-mode-label.ts",
+        "apps/web/lib/utils/ended-label.ts",
+        "apps/web/lib/email/format-expiry.ts",
+        "apps/web/lib/email/templates/internal-exam-code.ts",
+        "apps/web/lib/email/templates/sitting-*.ts",
+        "apps/web/lib/design/email-colours.ts",
+        "apps/web/lib/email/resend.ts"
+      ]
     },
     {
       "slug": "invigilation",
@@ -149,7 +311,22 @@
       "covers": [
         "apps/web/app/app/invigilation/**",
         "apps/web/app/api/invigilation/**",
-        "supabase/migrations/*invigilat*"
+        "supabase/migrations/*invigilat*",
+        "apps/web/lib/queries/quiz-report.ts",
+        "apps/web/lib/queries/quiz-report-types.ts",
+        "apps/web/lib/queries/quiz-report-diagram-types.ts",
+        "apps/web/lib/queries/quiz-report-helpers.ts",
+        "apps/web/lib/queries/quiz-report-session.ts",
+        "apps/web/lib/queries/report-diagram-label-helpers.ts",
+        "apps/web/lib/queries/report-ordering-helpers.ts",
+        "apps/web/lib/queries/report-question-builder.ts",
+        "apps/web/lib/queries/report-extensions.ts",
+        "apps/web/lib/queries/resolve-subject-info.ts",
+        "apps/web/lib/queries/admin-*.ts",
+        "apps/web/lib/utils/sitting-status.ts",
+        "apps/web/lib/utils/sitting-mode-label.ts",
+        "apps/web/lib/utils/ended-label.ts",
+        "apps/web/lib/session-deadline.ts"
       ]
     },
     {
@@ -158,7 +335,26 @@
       "section": "account",
       "status": "live",
       "issues": [],
-      "covers": ["apps/web/app/page.tsx", "apps/web/app/auth/**"]
+      "covers": [
+        "apps/web/app/page.tsx",
+        "apps/web/app/auth/**",
+        "apps/web/app/_components/login-form.tsx",
+        "apps/web/components/auth/**",
+        "apps/web/proxy.ts",
+        "apps/web/lib/auth/require-auth-user.ts",
+        "apps/web/lib/auth/guard-route-request.ts",
+        "apps/web/lib/auth/safe-next-path.ts",
+        "apps/web/lib/auth/recovery-*.ts",
+        "apps/web/lib/auth/set-password-link.ts",
+        "apps/web/lib/auth/new-password-schema.ts",
+        "apps/web/lib/auth/email-otp-config.ts",
+        "apps/web/lib/auth/finish-self-password-change.ts",
+        "apps/web/lib/auth/is-session-expired-error.ts",
+        "apps/web/lib/auth/password-pending-marker.ts",
+        "apps/web/lib/email/templates/recovery-code.ts",
+        "apps/web/lib/design/email-colours.ts",
+        "apps/web/lib/email/resend.ts"
+      ]
     },
     {
       "slug": "consent-legal",
@@ -169,7 +365,10 @@
       "covers": [
         "apps/web/app/consent/**",
         "apps/web/app/legal/**",
-        "supabase/migrations/*user_consents*"
+        "supabase/migrations/*user_consents*",
+        "apps/web/lib/consent/**",
+        "apps/web/proxy.ts",
+        "apps/web/lib/auth/guard-route-request.ts"
       ]
     },
     {
@@ -221,6 +420,254 @@
     {
       "path": "apps/web/app/api/version/route.ts",
       "reason": "Deployment version endpoint for stale-deploy checks, not a user-facing feature."
+    },
+    {
+      "path": "apps/web/*.md",
+      "reason": "Contributor and agent notes for the web app, not shipped to users."
+    },
+    {
+      "path": "apps/web/.gitignore",
+      "reason": "Build, lint, test or deploy configuration for the web app, with no user-facing behaviour."
+    },
+    {
+      "path": "apps/web/components.json",
+      "reason": "Build, lint, test or deploy configuration for the web app, with no user-facing behaviour."
+    },
+    {
+      "path": "apps/web/css.d.ts",
+      "reason": "Build, lint, test or deploy configuration for the web app, with no user-facing behaviour."
+    },
+    {
+      "path": "apps/web/next.config.ts",
+      "reason": "Build, lint, test or deploy configuration for the web app, with no user-facing behaviour."
+    },
+    {
+      "path": "apps/web/package.json",
+      "reason": "Build, lint, test or deploy configuration for the web app, with no user-facing behaviour."
+    },
+    {
+      "path": "apps/web/playwright.config.ts",
+      "reason": "Build, lint, test or deploy configuration for the web app, with no user-facing behaviour."
+    },
+    {
+      "path": "apps/web/postcss.config.mjs",
+      "reason": "Build, lint, test or deploy configuration for the web app, with no user-facing behaviour."
+    },
+    {
+      "path": "apps/web/vercel.json",
+      "reason": "Build, lint, test or deploy configuration for the web app, with no user-facing behaviour."
+    },
+    {
+      "path": "apps/web/tsconfig*.json",
+      "reason": "Build, lint, test or deploy configuration for the web app, with no user-facing behaviour."
+    },
+    {
+      "path": "apps/web/vitest*.ts",
+      "reason": "Build, lint, test or deploy configuration for the web app, with no user-facing behaviour."
+    },
+    {
+      "path": "apps/web/instrumentation*.ts",
+      "reason": "Sentry and runtime instrumentation bootstrap; error monitoring has no user-facing behaviour."
+    },
+    {
+      "path": "apps/web/sentry*.ts",
+      "reason": "Sentry monitoring configuration and scrubbing; error monitoring has no user-facing behaviour."
+    },
+    {
+      "path": "apps/web/app/favicon.ico",
+      "reason": "Browser tab icon asset with no feature behaviour of its own."
+    },
+    {
+      "path": "apps/web/app/globals.css",
+      "reason": "Global stylesheet shared by every page, with no feature behaviour of its own."
+    },
+    {
+      "path": "apps/web/app/tokens.css",
+      "reason": "Generated design token stylesheet shared by every page, with no feature behaviour of its own."
+    },
+    {
+      "path": "apps/web/app/_components/vercel-insights.tsx",
+      "reason": "Loads Vercel analytics in the background; users never see or control it."
+    },
+    {
+      "path": "apps/web/components/ui/**",
+      "reason": "Shared UI primitive used across many pages, with no feature behaviour of its own."
+    },
+    {
+      "path": "apps/web/components/kit/**",
+      "reason": "Shared UI primitive used across many pages, with no feature behaviour of its own."
+    },
+    {
+      "path": "apps/web/components/sortable-table-head.tsx",
+      "reason": "Shared UI primitive used across many pages, with no feature behaviour of its own."
+    },
+    {
+      "path": "apps/web/app/app/_components/filter-select.tsx",
+      "reason": "Shared UI primitive used across many pages, with no feature behaviour of its own."
+    },
+    {
+      "path": "apps/web/app/app/_components/pagination-bar.tsx",
+      "reason": "Shared UI primitive used across many pages, with no feature behaviour of its own."
+    },
+    {
+      "path": "apps/web/components/admin/**",
+      "reason": "Shared admin layout primitives (card, section, row menu) with no feature behaviour of their own."
+    },
+    {
+      "path": "apps/web/app/app/_components/session-runner.tsx",
+      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+    },
+    {
+      "path": "apps/web/app/app/_components/active-session.tsx",
+      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+    },
+    {
+      "path": "apps/web/app/app/_components/session-answer-block.tsx",
+      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+    },
+    {
+      "path": "apps/web/app/app/_components/session-progress-bar.tsx",
+      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+    },
+    {
+      "path": "apps/web/app/app/_components/session-summary.tsx",
+      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+    },
+    {
+      "path": "apps/web/app/app/_components/feedback-panel.tsx",
+      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+    },
+    {
+      "path": "apps/web/app/app/_hooks/use-session-state.ts",
+      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+    },
+    {
+      "path": "apps/web/app/app/_hooks/session-operations.ts",
+      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+    },
+    {
+      "path": "apps/web/app/app/_hooks/use-refresh-on-interval.ts",
+      "reason": "Generic React hook shared by several pages; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/app/app/_hooks/use-scoped-selection.ts",
+      "reason": "Generic React hook shared by several pages; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/app/app/_hooks/use-search-box.ts",
+      "reason": "Generic React hook shared by several pages; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/app/app/_hooks/use-update-search-params.ts",
+      "reason": "Generic React hook shared by several pages; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/action-result.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/rpc-error-match.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/supabase-paginate.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/supabase-rpc.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/utils.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/constants/flag-fetch-timeout.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/utils/after-page-load.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/utils/escape-like.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/utils/format-correct-fraction.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/utils/format-utc.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/utils/initials.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/utils/is-empty-node.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/utils/parse-page-param.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/utils/past-end-page.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/utils/quote-or-value.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/utils/with-minimum-duration.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/utils/with-timeout.ts",
+      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
+    },
+    {
+      "path": "apps/web/lib/translator-dom-guard.ts",
+      "reason": "Guards the page against browser translator DOM rewrites; it has no feature behaviour of its own."
+    },
+    {
+      "path": "apps/web/lib/audit/record-auth-event.ts",
+      "reason": "Writes audit log rows in the background; no user sees or controls them."
+    },
+    {
+      "path": "apps/web/lib/auth/build-jwks.ts",
+      "reason": "Session token verification plumbing; the sign-in rules users see live in the proxy and auth routes."
+    },
+    {
+      "path": "apps/web/lib/auth/fetch-build-jwks.ts",
+      "reason": "Session token verification plumbing; the sign-in rules users see live in the proxy and auth routes."
+    },
+    {
+      "path": "apps/web/lib/auth/get-session-user.ts",
+      "reason": "Session token verification plumbing; the sign-in rules users see live in the proxy and auth routes."
+    },
+    {
+      "path": "apps/web/lib/design/**",
+      "reason": "Design token maths and colour palettes, with no feature behaviour of their own."
+    },
+    {
+      "path": "apps/web/lib/grading/**",
+      "reason": "Answer normalisation copy used only by offline content authoring scripts, not by any page."
+    },
+    {
+      "path": "apps/web/lib/integration-support/**",
+      "reason": "Integration test harness and fixtures, never loaded by the running app."
+    },
+    {
+      "path": "apps/web/lib/test-support/**",
+      "reason": "Unit test helpers and mocks, never loaded by the running app."
+    },
+    {
+      "path": "apps/web/scripts/**",
+      "reason": "Developer scripts for seeding, content import and local setup, run offline and never by the app."
     }
   ]
 }

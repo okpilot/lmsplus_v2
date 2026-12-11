@@ -79,25 +79,6 @@ test('C3b base pages with a null entry and a numeric slug, fixed on the branch, 
     assert.equal(res.status, 0, res.stderr)
   }))
 
-const USE_SERVER = "'use server'\nexport async function a() {}\n"
-
-test('C4 uncovered use-server file with a leading BOM exits 1', () =>
-  withRepo((r) => {
-    baseline(r, { extra: { 'apps/web/lib/bom-actions.ts': `﻿${USE_SERVER}` } })
-    const res = runGuard(r)
-    assert.equal(res.status, 1, res.stderr)
-    assert.ok(res.stderr.includes('apps/web/lib/bom-actions.ts'), res.stderr)
-  }))
-
-// GROUP: use-server-ts-only
-test('C4 uncovered use-server .mjs file exits 1', () =>
-  withRepo((r) => {
-    baseline(r, { extra: { 'apps/web/lib/x.mjs': USE_SERVER } })
-    const res = runGuard(r)
-    assert.equal(res.status, 1, res.stderr)
-    assert.ok(res.stderr.includes('apps/web/lib/x.mjs'), res.stderr)
-  }))
-
 // GROUP: base-dash-option-accepted
 test('C5 --base value starting with a dash exits 2 naming --base', () =>
   withRepo((r) => {

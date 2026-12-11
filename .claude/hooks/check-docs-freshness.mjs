@@ -9,7 +9,7 @@
 // Checks (all run, findings accumulate):
 //   1 manifest `apps/web/content/docs/pages.json` is valid; every page has `<slug>.md`, no orphan `.md`
 //   2 every `covers` / `exempt.path` glob matches >= 1 tracked file
-//   3 every feature file (page.tsx, route.ts, 'use server' module under apps/web) is covered or exempt
+//   3 every tracked non-test file under apps/web (docs content excluded) is covered or exempt
 //   4 every page covering a changed path has its `.md` in the branch diff or a waiver trailer
 //     `Docs-unchanged: <slug> — <reason>`; `migrations` (supabase/migrations/** paths no page covers at HEAD
 //     or base) takes the trailer only
@@ -17,15 +17,13 @@
 // Base: default `git merge-base origin/master HEAD` (unresolvable = exit 2, no fallback);
 // `--base <ref>` diffs merge-base(<ref>, HEAD)...HEAD. Waivers: non-merge commits in `<base>..HEAD`.
 // Demand = HEAD manifest + base manifest (a glob removed on the branch still demands). A waiver line
-// outside the last paragraph is a finding; an unusable waiver is dropped when any commit in the range waives its slug. File contents are
-// read from the working tree; CI checks out the commit.
+// outside the last paragraph is a finding; an unusable waiver is dropped when any commit in the range waives its slug.
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { argv, chdir, exit } from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { readAtTree, SCISSORS_RE, trailerBlock } from './check-decisions-ledger.mjs'
-import { declaresUseServer } from './check-file-size-guard.mjs'
 
 const MAX_BUFFER = 64 * 1024 * 1024
 const ORIGIN_REF = 'origin/master'
@@ -134,20 +132,9 @@ const isTestPath = (p) =>
   p.startsWith('apps/web/e2e/') ||
   p.split('/').some((seg) => ['_test', '__fixtures__', '__integration__'].includes(seg))
 
-const isUseServer = declaresUseServer
-
-/** Tracked feature files: app pages, route handlers, 'use server' modules under apps/web. */
-export function featureFiles(paths, readText) {
-  return paths.filter((p) => {
-    if (/^apps\/web\/app\/(?:.*\/)?(?:page|route)\.(?:ts|tsx|js|jsx)$/.test(p)) return true
-    if (
-      !p.startsWith('apps/web/') ||
-      !/\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs)$/.test(p) ||
-      isTestPath(p)
-    )
-      return false
-    return isUseServer(readText(p))
-  })
+/** Tracked non-test files under apps/web, docs content excluded. */
+export function scopedFiles(paths) {
+  return paths.filter((p) => p.startsWith('apps/web/') && !p.startsWith(DOCS_DIR) && !isTestPath(p))
 }
 
 /** Base-manifest pages that are objects with a string slug; `covers` keeps its string entries. */
@@ -373,10 +360,9 @@ function coverageFindings(manifest, tracked) {
     ...manifest.pages.flatMap((p) => p.covers),
     ...manifest.exempt.map((e) => e.path),
   ].map(globToRegExp)
-  const read = (p) => readFileSync(p, 'utf8')
-  return featureFiles(tracked, read)
+  return scopedFiles(tracked)
     .filter((f) => !res.some((re) => re.test(f)))
-    .map((f) => `feature file ${f} is covered by no page and no exempt entry in ${MANIFEST_PATH}`)
+    .map((f) => `file ${f} is covered by no page and no exempt entry in ${MANIFEST_PATH}`)
 }
 
 function argsError(args) {

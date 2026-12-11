@@ -129,16 +129,6 @@ test('A2 exempt glob matching no tracked file exits 1', () =>
 const FEATURES = [
   ['page.tsx', 'apps/web/app/app/orphan/page.tsx', 'export default function P() {}\n'],
   ['route.ts', 'apps/web/app/api/orphan/route.ts', 'export function GET() {}\n'],
-  [
-    'use server file',
-    'apps/web/lib/orphan-actions.ts',
-    "'use server'\nexport async function a() {}\n",
-  ],
-  [
-    'use server after comments',
-    'apps/web/lib/orphan2.ts',
-    '/*\n * header\n */\n// note\n\n"use server"\nexport async function a() {}\n',
-  ],
 ]
 for (const [name, path, body] of FEATURES) {
   // GROUP: check-docs-freshness-always-passes, coverage-check-dropped
@@ -150,20 +140,6 @@ for (const [name, path, body] of FEATURES) {
       assert.ok(res.stderr.includes(path), res.stderr)
     }))
 }
-
-// GROUP: check-docs-freshness-always-blocks
-test('A3 non-feature ts file and test file need no cover (exit 0)', () =>
-  withRepo((r) => {
-    baseline(r, {
-      extra: {
-        'apps/web/lib/plain.ts': 'export const a = 1\n',
-        'apps/web/lib/mentions.ts': "// 'use server' is mentioned\nexport const b = 1\n",
-        'apps/web/lib/x.test.ts': "'use server'\n",
-      },
-    })
-    const res = runGuard(r)
-    assert.equal(res.status, 0, res.stderr)
-  }))
 
 // GROUP: check-docs-freshness-always-blocks
 test('A3 feature file matched by a cover exits 0', () =>
