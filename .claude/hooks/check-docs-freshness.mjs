@@ -18,6 +18,7 @@
 // `--base <ref>` diffs merge-base(<ref>, HEAD)...HEAD. Waivers: non-merge commits in `<base>..HEAD`.
 // Demand = HEAD manifest + base manifest (a glob removed on the branch still demands). A waiver line
 // outside the last paragraph is a finding; an unusable waiver is dropped when any commit in the range waives its slug.
+// `pages.json` is read from the working tree; CI checks out the commit.
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'

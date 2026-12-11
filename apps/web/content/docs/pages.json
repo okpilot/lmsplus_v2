@@ -166,8 +166,7 @@
         "apps/web/lib/utils/sitting-mode-label.ts",
         "apps/web/lib/utils/ended-label.ts",
         "apps/web/lib/constants/exam-modes.ts",
-        "apps/web/lib/constants/report-paths.ts",
-        "apps/web/lib/design/email-colours.ts"
+        "apps/web/lib/constants/report-paths.ts"
       ]
     },
     {
@@ -366,7 +365,10 @@
         "supabase/migrations/*user_consents*",
         "apps/web/lib/consent/**",
         "apps/web/proxy.ts",
-        "apps/web/lib/auth/guard-route-request.ts"
+        "apps/web/lib/auth/guard-route-request.ts",
+        "apps/web/sentry*.ts",
+        "apps/web/instrumentation*.ts",
+        "apps/web/app/_components/vercel-insights.tsx"
       ]
     },
     {
@@ -464,14 +466,6 @@
       "reason": "Build, lint, test or deploy configuration for the web app, with no user-facing behaviour."
     },
     {
-      "path": "apps/web/instrumentation*.ts",
-      "reason": "Sentry and runtime instrumentation bootstrap; error monitoring has no user-facing behaviour."
-    },
-    {
-      "path": "apps/web/sentry*.ts",
-      "reason": "Sentry monitoring configuration and scrubbing; error monitoring has no user-facing behaviour."
-    },
-    {
       "path": "apps/web/app/favicon.ico",
       "reason": "Browser tab icon asset with no feature behaviour of its own."
     },
@@ -482,10 +476,6 @@
     {
       "path": "apps/web/app/tokens.css",
       "reason": "Generated design token stylesheet shared by every page, with no feature behaviour of its own."
-    },
-    {
-      "path": "apps/web/app/_components/vercel-insights.tsx",
-      "reason": "Loads Vercel analytics in the background; users never see or control it."
     },
     {
       "path": "apps/web/components/ui/**",
@@ -513,35 +503,35 @@
     },
     {
       "path": "apps/web/app/app/_components/session-runner.tsx",
-      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
     },
     {
       "path": "apps/web/app/app/_components/active-session.tsx",
-      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
     },
     {
       "path": "apps/web/app/app/_components/session-answer-block.tsx",
-      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
     },
     {
       "path": "apps/web/app/app/_components/session-progress-bar.tsx",
-      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
     },
     {
       "path": "apps/web/app/app/_components/session-summary.tsx",
-      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
     },
     {
       "path": "apps/web/app/app/_components/feedback-panel.tsx",
-      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
     },
     {
       "path": "apps/web/app/app/_hooks/use-session-state.ts",
-      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
     },
     {
       "path": "apps/web/app/app/_hooks/session-operations.ts",
-      "reason": "Session runner piece that no route renders; only its own unit tests import it."
+      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
     },
     {
       "path": "apps/web/app/app/_hooks/use-scoped-selection.ts",
