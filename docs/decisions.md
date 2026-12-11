@@ -323,3 +323,8 @@
 ## 328 — 2026-12-14 — Figure marks act like pen on paper: line width scales with zoom, no halo; the four ink colours stay the same in both themes; marks live in client state only and are never saved; the eraser removes whole marks. #2119
 ## 329 — 2026-12-14 — Quiz tool windows stack by open order: the window opened or clicked last is on top (z = `--z-index-tools` + rank); all stay below overlay 30. #2114
 ## 330 — 2026-12-14 — Quiz protractor and dividers are chart tools: drawn on the figure inside the viewer, they move and scale with its zoom and pan; one of each; their viewer buttons switch them on and off; handles are solid red (--tool-handle), no pulses or highlights; dividers head stays 60 px above the tip midpoint. #2126
+## 331 — 2026-12-14 — The docs-freshness guard accepts page status `building`; it needs at least one covers glob, like `live`. #2023
+## 332 — 2026-12-14 — The in-app docs live at admin-only `/app/docs` and `/app/docs/<slug>`, outside `app/app/admin`; `layout.tsx` and each `page.tsx` (including `generateMetadata`) call `requireAdmin()` first; the screen uses the fullscreen shell. #2023
+## 333 — 2026-12-14 — New tokens for the docs screens: `highlight`, `leading-prose`, breakpoint `wide` (75rem; extends decision 190's sm/lg/tiny), `docs-header-h`, `docs-anchor-offset` and `docs-anchor-offset-wide`. #2023
+## 334 — 2026-12-14 — New surfaces for the docs screens: `Sheet`, `Prose` (inside decision 188's reading width), `Highlight`, `StatusText` tones `progress` and `pending`, `Table` `interactive`. #2023
+## 335 — 2026-12-14 — The Roadmap page lists planned features from `pages.json`: the directive `<!-- planned-pages -->` in `roadmap.md` expands to a table before parsing, so the list is rendered and searchable. #2023

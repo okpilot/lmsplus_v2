@@ -1,7 +1,7 @@
 // Covers: the first statement `await requireAdmin()` in the default export of page/layout/template/default,
 // and in each exported HTTP-method function of route; route variable/specifier exports of a method are rejected.
 // Exported generateMetadata/generateViewport must also await it first; metadata file conventions are banned here.
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
@@ -16,6 +16,7 @@ const METADATA_FILE =
 type Kind = 'page' | 'route'
 
 function guardFiles(dir: string): string[] {
+  if (!existsSync(dir)) return []
   const entries = readdirSync(dir, { withFileTypes: true })
   const own = entries
     .filter((e) => e.isFile() && GUARD_FILE.test(e.name))
@@ -206,23 +207,35 @@ describe('guard checker controls', () => {
   })
 })
 
-const files = guardFiles(ADMIN_DIR).map((f) => relative(ADMIN_DIR, f))
+const ROOTS = [ADMIN_DIR, join(ADMIN_DIR, '..', 'docs')]
 
-describe('admin pages and route handlers', () => {
-  it('discovers the admin pages including the root page', () => {
+describe.each(ROOTS)('admin-only pages and route handlers under %s', (root) => {
+  const files = guardFiles(root).map((f) => relative(root, f))
+
+  it('discovers the pages including the root page and layout', () => {
     expect(files.filter((f) => f.endsWith('page.tsx')).length).toBeGreaterThan(0)
     expect(files).toContain('page.tsx')
     expect(files).toContain('layout.tsx')
   })
 
   it.each(files)('%s awaits requireAdmin() as the first statement of its entry point', (file) => {
-    const source = readFileSync(join(ADMIN_DIR, file), 'utf8')
+    const source = readFileSync(join(root, file), 'utf8')
     const kind: Kind = /^route\./.test(basename(file)) ? 'route' : 'page'
 
     expect(guardsFirst(source, kind)).toBe(true)
   })
 
-  it('has no metadata file conventions under the admin segment', () => {
-    expect(allFiles(ADMIN_DIR).filter((f) => METADATA_FILE.test(basename(f)))).toEqual([])
+  it('has no metadata file conventions under the segment', () => {
+    expect(allFiles(root).filter((f) => METADATA_FILE.test(basename(f)))).toEqual([])
+  })
+})
+
+describe('docs root discovery', () => {
+  const docsFiles = guardFiles(ROOTS[1] as string).map((f) => relative(ROOTS[1] as string, f))
+
+  it('finds the docs layout, index page and [slug] page', () => {
+    expect(docsFiles).toContain('layout.tsx')
+    expect(docsFiles).toContain('page.tsx')
+    expect(docsFiles).toContain(join('[slug]', 'page.tsx'))
   })
 })
