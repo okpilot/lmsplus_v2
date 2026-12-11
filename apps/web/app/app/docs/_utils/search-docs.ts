@@ -35,11 +35,19 @@ export function splitMatches(text: string, needle: string): SnippetPart[] {
   return parts
 }
 
+function excerptStart(text: string, rawStart: number, at: number): number {
+  if (rawStart === 0) return 0
+  const next = text.indexOf(' ', rawStart)
+  if (next !== -1 && next < at) return next + 1
+  const previous = text.lastIndexOf(' ', at - 1)
+  return previous === -1 ? at : previous + 1
+}
+
 /** The text near the first match, or the start of the text when only the heading matches. */
 function excerpt(text: string, needle: string): string {
   const at = Math.max(text.toLowerCase().indexOf(needle), 0)
   const rawStart = Math.max(at - BEFORE, 0)
-  const start = rawStart === 0 ? 0 : text.indexOf(' ', rawStart) + 1
+  const start = excerptStart(text, rawStart, at)
   const end = Math.min(at + needle.length + AFTER, text.length)
   return `${start > 0 ? '… ' : ''}${text.slice(start, end)}${end < text.length ? ' …' : ''}`
 }

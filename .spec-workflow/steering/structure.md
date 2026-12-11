@@ -20,6 +20,7 @@ lmsplusv2/                          # Monorepo root (Turborepo + pnpm)
 │       │   │   │   ├── students/   # Student manager (CRUD)
 │       │   │   │   └── syllabus/   # Syllabus manager (CRUD)
 │       │   │   ├── dashboard/      # Student dashboard
+│       │   │   ├── docs/           # In-app docs (admin-only)
 │       │   │   ├── internal-exam/  # Student internal exam entry (code-based)
 │       │   │   ├── quiz/           # Quiz trainer (core feature)
 │       │   │   │   ├── _components/

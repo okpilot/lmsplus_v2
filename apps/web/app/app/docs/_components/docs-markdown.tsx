@@ -45,7 +45,7 @@ const COMPONENTS: Components = {
 export function DocsMarkdown({ children }: Readonly<{ children: string }>) {
   return (
     <Prose>
-      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={COMPONENTS}>
+      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={COMPONENTS} skipHtml>
         {children}
       </ReactMarkdown>
     </Prose>

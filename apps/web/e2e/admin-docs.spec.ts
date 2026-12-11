@@ -32,6 +32,36 @@ test.describe('Admin docs — layout', () => {
     )
   })
 
+  test('the pager walks to the next page and a reload keeps the page and section', async ({
+    page,
+  }) => {
+    await page.goto('/app/docs/overview#who-can-use-it')
+    const toc = page.getByRole('complementary', { name: 'On this page' })
+    await page
+      .getByRole('navigation', { name: 'Previous and next page' })
+      .getByRole('link', { name: /^Next:/ })
+      .click()
+    await expect(page).not.toHaveURL(/\/app\/docs\/overview/, { timeout: 30000 })
+    await expect(page).toHaveURL(/\/app\/docs\/[a-z0-9-]+$/)
+    const url = page.url()
+    await page.reload()
+    await expect(page).toHaveURL(url)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0)
+    await expect(toc).toBeVisible()
+  })
+
+  test('a reload on a section link keeps the section current', async ({ page }) => {
+    await page.goto('/app/docs/overview#who-can-use-it')
+    await page.reload()
+    await expect(page).toHaveURL(SECTION_URL)
+    await expect(
+      page
+        .getByRole('complementary', { name: 'On this page' })
+        .getByRole('link', { name: 'Who can use it' }),
+    ).toHaveAttribute('aria-current', 'location')
+  })
+
   test('shows an unknown page as not found', async ({ page }) => {
     await page.goto('/app/docs/nope')
     await expect(page.getByRole('heading', { name: /not found/i }).first()).toBeVisible()

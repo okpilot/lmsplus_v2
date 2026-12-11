@@ -78,6 +78,28 @@ describe('searchDocs', () => {
     expect(snippet.length).toBeLessThan(text.length)
   })
 
+  it('starts the excerpt at the match when no space precedes it', () => {
+    const text = `${'x'.repeat(60)}keyword tail`
+    const [hit] = searchDocs(
+      [entry({ slug: 'p', sections: [{ id: 's', heading: 'H', text }] })],
+      'keyword',
+    )
+    const snippet = hit?.sections[0]?.snippet.map((part) => part.text).join('') ?? ''
+    expect(snippet).toContain('keyword')
+    expect(snippet.startsWith('… keyword')).toBe(true)
+  })
+
+  it('starts the excerpt after the last space before a match inside a long word', () => {
+    const text = `${'x'.repeat(30)} ${'y'.repeat(40)}keyword tail`
+    const [hit] = searchDocs(
+      [entry({ slug: 'p', sections: [{ id: 's', heading: 'H', text }] })],
+      'keyword',
+    )
+    const snippet = hit?.sections[0]?.snippet.map((part) => part.text).join('') ?? ''
+    expect(snippet).toContain('keyword')
+    expect(snippet.startsWith('… y')).toBe(true)
+  })
+
   it('keeps a short section text whole', () => {
     const [hit] = searchDocs(
       [entry({ slug: 'p', sections: [{ id: 's', heading: 'H', text: 'the exam day' }] })],

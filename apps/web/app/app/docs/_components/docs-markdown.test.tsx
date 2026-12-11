@@ -26,6 +26,12 @@ describe('DocsMarkdown', () => {
     expect(container.querySelector('b')).toBeNull()
   })
 
+  it('renders nothing for an HTML comment', () => {
+    const { container } = render(<DocsMarkdown>{'a\n\n<!-- hidden -->\n\nb'}</DocsMarkdown>)
+    expect(container.textContent).not.toContain('hidden')
+    expect(container.textContent).not.toContain('<!--')
+  })
+
   it('renders a table', () => {
     render(<DocsMarkdown>{'| A | B |\n| - | - |\n| 1 | 2 |'}</DocsMarkdown>)
     expect(screen.getByRole('table')).toBeInTheDocument()
