@@ -22,6 +22,14 @@
  * Vector IM — a soft-deleted admin with a live token. `requireAdmin()`'s
  * `deleted_at IS NULL` profile read is the only render gate left. Control arm:
  * the same session receives admin markup before the soft-delete.
+ *
+ * Vector QT — docs routes render gate (`/app/docs`, `/app/docs/roles`). A non-admin gets no docs
+ * markup, also under a forged router state tree. Covered by the `targets` loop in the test
+ * "IL: a non-admin never receives admin page output, including via a forged router state tree
+ * that skips the admin layout".
+ *
+ * Vector QU — the docs search index reaches admins only. Covered by the test
+ * "IL: the docs search index reaches the admin only".
  */
 import { type Browser, type BrowserContext, expect, test } from '@playwright/test'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
