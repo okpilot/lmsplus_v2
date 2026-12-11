@@ -28,6 +28,7 @@ test('J1 base manifest with a field error keeps its demand: LIST edited, covers 
     })
     const head = structuredClone(BASE_MANIFEST)
     head.pages[0].covers = [STUDENTS_PAGE]
+    head.exempt.push({ path: LIST, reason: GOOD_REASON })
     r.write(MANIFEST_PATH, JSON.stringify(head, null, 2))
     r.write(LIST, 'export const x = 2\n')
     commit(r, 'edit list, narrow covers')

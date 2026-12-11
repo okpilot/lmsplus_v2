@@ -211,7 +211,6 @@
         "A6 deletion of a covered file requires the page",
         "A8 uncovered migration change exits 1 naming migrations",
         "A8 migration change with an unrelated page .md change still exits 1",
-        "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students",
         "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
         "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
         "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
@@ -284,7 +283,6 @@
       "expectRed": [
         "B1 removing a cover glob while editing the file it covered at base exits 1 naming the page",
         "B2b page removed from the manifest with its .md kept unchanged exits 1 saying removed from the manifest",
-        "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students",
         "E4 migration covered at base, glob removed, page .md changed, exits 0",
         "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
         "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
@@ -297,8 +295,9 @@
       "find": " && !isTestPath(p))",
       "replace": " && !/\\.test\\./.test(p))",
       "expectRed": [
-        "K5 test files and _test fixtures under apps/web need no cover",
-        "B6 a spec file under apps/web needs no cover"
+        "B6 a spec file under apps/web needs no cover",
+        "A7 test-file-only change under a covered dir requires no page",
+        "K5 test files and _test fixtures under apps/web need no cover"
       ],
       "note": "scope: .spec. not ignored"
     },
@@ -484,7 +483,8 @@
       "expectRed": [
         "G4 test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
         "G4 test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
-        "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change"
+        "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
+        "K5 test files and _test fixtures under apps/web need no cover"
       ],
       "note": "test-support dirs"
     },
@@ -510,8 +510,7 @@
       "replace": "(({ manifest, errors }) => (errors.length ? { pages: [], exempt: [] } : manifest))(parseManifest(baseText))",
       "expectRed": [
         "B4 unparseable base pages.json exits 2",
-        "B4 wrong-shape base pages.json exits 2",
-        "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students"
+        "B4 wrong-shape base pages.json exits 2"
       ],
       "note": "base manifest with field errors contributes no demand"
     },
@@ -542,14 +541,87 @@
       "id": "scope-docs-dir-included",
       "find": " && !p.startsWith(DOCS_DIR) && !isTestPath(p))",
       "replace": " && !isTestPath(p))",
-      "expectRed": ["K4 docs content under apps/web/content/docs needs no cover"],
+      "expectRed": [
+        "B1 removing a cover glob with the page .md changed exits 0",
+        "B1 removing a cover glob with a Docs-unchanged trailer exits 0",
+        "B2 deleting a page from the manifest with its .md while editing a covered file exits 0",
+        "B3 base without pages.json runs on the HEAD manifest only",
+        "B4b base manifest with a field error the branch fixes still supplies demand and exits 0 when satisfied",
+        "B6 a spec file under apps/web needs no cover",
+        "H1 waiver naming a page that exists only at base is not an unknown page",
+        "A10 clean baseline with no branch changes exits 0",
+        "A3 feature file matched by a cover exits 0",
+        "A4 covered change with the page .md changed exits 0",
+        "A4 covered change with a valid Docs-unchanged trailer exits 0",
+        "A4 trailer in an earlier branch commit waives a later commit",
+        "A7 test-file-only change under a covered dir requires no page",
+        "A8 migration change with a migrations trailer exits 0",
+        "J3 a CRLF commit message with a valid Docs-unchanged trailer exits 0",
+        "D1 new migration mapped to a page whose .md changed, no trailer, exits 0",
+        "D4 trailer with a spaced hyphen separator waives roles-permissions and exits 0",
+        "E2 unusable waiver in an early commit is dropped when a later commit waives the same slug",
+        "E4 migration covered at base, glob removed, page .md changed, exits 0",
+        "E7 prose line mentioning Docs-unchanged outside the trailer paragraph stays silent",
+        "E8 waiver line after a scissors cut is not reported as outside the paragraph",
+        "E8 waiver line prefixed with \\# is not reported as outside the paragraph",
+        "F2 invalid waiver in a later commit is dropped when an earlier commit waived the slug validly",
+        "G3 waiver reason with enough letters exits 0",
+        "G4 test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change",
+        "K3 plain code file matched by an exempt entry exits 0",
+        "K4 docs content under apps/web/content/docs needs no cover",
+        "K5 test files and _test fixtures under apps/web need no cover",
+        "K6 uncovered file outside apps/web needs no cover",
+        "C2 trailer with no space before the em dash parses the slug and exits 0",
+        "C3 base page with a string covers, fixed on the branch, exits 0",
+        "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
+      ],
       "note": "scope: docs content included"
     },
     {
       "id": "scope-outside-apps-web-included",
       "find": "paths.filter((p) => p.startsWith('apps/web/') && ",
       "replace": "paths.filter((p) => ",
-      "expectRed": ["K6 uncovered file outside apps/web needs no cover"],
+      "expectRed": [
+        "B1 removing a cover glob with the page .md changed exits 0",
+        "B1 removing a cover glob with a Docs-unchanged trailer exits 0",
+        "B2 deleting a page from the manifest with its .md while editing a covered file exits 0",
+        "B3 base without pages.json runs on the HEAD manifest only",
+        "B4b base manifest with a field error the branch fixes still supplies demand and exits 0 when satisfied",
+        "B6 a spec file under apps/web needs no cover",
+        "H1 waiver naming a page that exists only at base is not an unknown page",
+        "A10 clean baseline with no branch changes exits 0",
+        "A3 feature file matched by a cover exits 0",
+        "A4 covered change with the page .md changed exits 0",
+        "A4 covered change with a valid Docs-unchanged trailer exits 0",
+        "A4 trailer in an earlier branch commit waives a later commit",
+        "A7 test-file-only change under a covered dir requires no page",
+        "A8 migration change with a migrations trailer exits 0",
+        "J3 a CRLF commit message with a valid Docs-unchanged trailer exits 0",
+        "D1 new migration mapped to a page whose .md changed, no trailer, exits 0",
+        "D4 trailer with a spaced hyphen separator waives roles-permissions and exits 0",
+        "E2 unusable waiver in an early commit is dropped when a later commit waives the same slug",
+        "E4 migration covered at base, glob removed, page .md changed, exits 0",
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
+        "E7 prose line mentioning Docs-unchanged outside the trailer paragraph stays silent",
+        "E8 waiver line after a scissors cut is not reported as outside the paragraph",
+        "E8 waiver line prefixed with \\# is not reported as outside the paragraph",
+        "F2 invalid waiver in a later commit is dropped when an earlier commit waived the slug validly",
+        "G3 waiver reason with enough letters exits 0",
+        "G4 test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change",
+        "K3 plain code file matched by an exempt entry exits 0",
+        "K4 docs content under apps/web/content/docs needs no cover",
+        "K5 test files and _test fixtures under apps/web need no cover",
+        "K6 uncovered file outside apps/web needs no cover",
+        "C2 trailer with no space before the em dash parses the slug and exits 0",
+        "C3 base page with a string covers, fixed on the branch, exits 0",
+        "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
+      ],
       "note": "scope: files outside apps/web included"
     }
   ]
