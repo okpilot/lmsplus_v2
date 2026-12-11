@@ -10,7 +10,8 @@
     ".claude/hooks/check-docs-freshness.round3.test.mjs",
     ".claude/hooks/check-docs-freshness.round4.test.mjs",
     ".claude/hooks/check-docs-freshness.round5.test.mjs",
-    ".claude/hooks/check-docs-freshness.round6.test.mjs"
+    ".claude/hooks/check-docs-freshness.round6.test.mjs",
+    ".claude/hooks/check-docs-freshness.base-slug-waiver.test.mjs"
   ],
   "mutations": [
     {
@@ -78,6 +79,7 @@
         "B3 base without pages.json runs on the HEAD manifest only",
         "B4b base manifest with a field error the branch fixes still supplies demand and exits 0 when satisfied",
         "B6 a use-server file named *.spec.ts under apps/web needs no cover",
+        "H1 waiver naming a page that exists only at base is not an unknown page",
         "A10 clean baseline with no branch changes exits 0",
         "A3 non-feature ts file and test file need no cover (exit 0)",
         "A3 feature file matched by a cover exits 0",
@@ -507,6 +509,13 @@
         "G4 test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change"
       ],
       "note": "test-support basename .testkit."
+    },
+    {
+      "id": "base-slugs-not-known",
+      "find": ", ...sanitisePages(baseManifest)",
+      "replace": "",
+      "expectRed": ["H1 waiver naming a page that exists only at base is not an unknown page"],
+      "note": "known-slug set drops base-manifest slugs"
     }
   ]
 }
