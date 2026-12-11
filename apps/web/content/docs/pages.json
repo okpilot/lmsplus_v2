@@ -186,7 +186,8 @@
         "apps/web/lib/queries/quiz-query-types.ts",
         "apps/web/lib/queries/quiz-question-counts.ts",
         "apps/web/lib/queries/quiz-subject-queries.ts",
-        "apps/web/lib/queries/quiz-topic-trees.ts"
+        "apps/web/lib/queries/quiz-topic-trees.ts",
+        "apps/web/lib/queries/load-session-question-row.ts"
       ]
     },
     {
@@ -202,7 +203,8 @@
         "apps/web/lib/auth/finish-self-password-change.ts",
         "apps/web/lib/auth/is-session-expired-error.ts",
         "apps/web/lib/auth/password-pending-marker.ts",
-        "apps/web/components/auth/password-toggle.tsx"
+        "apps/web/components/auth/password-toggle.tsx",
+        "apps/web/lib/audit/record-auth-event.ts"
       ]
     },
     {
@@ -228,7 +230,9 @@
         "apps/web/lib/utils/mastery-tone.ts",
         "apps/web/lib/utils/score-color.ts",
         "apps/web/lib/constants/exam-modes.ts",
-        "apps/web/lib/utils/ended-label.ts"
+        "apps/web/lib/utils/ended-label.ts",
+        "apps/web/app/app/quiz/report/_components/staff-extensions.tsx",
+        "apps/web/app/app/quiz/report/_components/staff-report-breakdown.tsx"
       ]
     },
     {
@@ -244,7 +248,8 @@
         "apps/web/lib/auth/set-password-link.ts",
         "apps/web/lib/auth/recovery-code.ts",
         "apps/web/lib/auth/email-otp-config.ts",
-        "apps/web/lib/design/email-colours.ts"
+        "apps/web/lib/design/email-colours.ts",
+        "apps/web/lib/audit/record-auth-event.ts"
       ]
     },
     {
@@ -298,7 +303,9 @@
         "apps/web/lib/email/format-expiry.ts",
         "apps/web/lib/email/templates/internal-exam-code.ts",
         "apps/web/lib/email/templates/sitting-*.ts",
-        "apps/web/lib/design/email-colours.ts"
+        "apps/web/lib/design/email-colours.ts",
+        "apps/web/app/app/quiz/report/_components/staff-extensions.tsx",
+        "apps/web/app/app/quiz/report/_components/staff-report-breakdown.tsx"
       ]
     },
     {
@@ -326,7 +333,9 @@
         "apps/web/lib/utils/sitting-mode-label.ts",
         "apps/web/lib/utils/ended-label.ts",
         "apps/web/lib/session-deadline.ts",
-        "apps/web/app/app/_hooks/use-refresh-on-interval.ts"
+        "apps/web/app/app/_hooks/use-refresh-on-interval.ts",
+        "apps/web/app/app/quiz/report/_components/staff-extensions.tsx",
+        "apps/web/app/app/quiz/report/_components/staff-report-breakdown.tsx"
       ]
     },
     {
@@ -356,7 +365,9 @@
         "apps/web/next.config.ts",
         "apps/web/lib/auth/get-session-user.ts",
         "apps/web/lib/auth/build-jwks.ts",
-        "apps/web/lib/auth/fetch-build-jwks.ts"
+        "apps/web/lib/auth/fetch-build-jwks.ts",
+        "apps/web/lib/auth/verify-session-user.ts",
+        "apps/web/lib/audit/record-auth-event.ts"
       ]
     },
     {
@@ -635,10 +646,6 @@
     {
       "path": "apps/web/lib/translator-dom-guard.ts",
       "reason": "Guards the page against browser translator DOM rewrites; it has no feature behaviour of its own."
-    },
-    {
-      "path": "apps/web/lib/audit/record-auth-event.ts",
-      "reason": "Writes audit log rows in the background; no user sees or controls them."
     },
     {
       "path": "apps/web/lib/design/build-tokens-css.ts",
