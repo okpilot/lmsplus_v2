@@ -28,25 +28,13 @@ test('J1 base manifest with a field error keeps its demand: LIST edited, covers 
     })
     const head = structuredClone(BASE_MANIFEST)
     head.pages[0].covers = [STUDENTS_PAGE]
+    head.exempt.push({ path: LIST, reason: GOOD_REASON })
     r.write(MANIFEST_PATH, JSON.stringify(head, null, 2))
     r.write(LIST, 'export const x = 2\n')
     commit(r, 'edit list, narrow covers')
     const res = runGuard(r)
     assert.equal(res.status, 1, res.stderr)
     assert.ok(res.stderr.includes('students'), res.stderr)
-  }))
-
-// GROUP: check-docs-freshness-always-passes, coverage-check-dropped, use-server-prologue-first-line-only
-test('J2 a use-server file with a use-strict prologue first and no cover exits 1 naming the file', () =>
-  withRepo((r) => {
-    baseline(r, {
-      extra: {
-        'apps/web/lib/x-actions.ts': "'use strict'\n'use server'\nexport const a = 1\n",
-      },
-    })
-    const res = runGuard(r)
-    assert.equal(res.status, 1, res.stderr)
-    assert.ok(res.stderr.includes('apps/web/lib/x-actions.ts'), res.stderr)
   }))
 
 // GROUP: check-docs-freshness-always-blocks, waiver-crlf-not-normalised

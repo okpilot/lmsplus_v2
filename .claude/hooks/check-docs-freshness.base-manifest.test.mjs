@@ -1,5 +1,5 @@
 // Run: node --test .claude/hooks/check-docs-freshness.base-manifest.test.mjs
-// Base-manifest demand, feature regex, test-file exclusion (#2023 round 1). Acceptance criteria B1-B7 in the test names.
+// Base-manifest demand, test-file exclusion (#2023 round 1). Acceptance criteria B1-B7 in the test names.
 
 import assert from 'node:assert/strict'
 import { rmSync } from 'node:fs'
@@ -39,11 +39,14 @@ const writeManifest = (r, mutate) => {
   mutate(m)
   r.write(MANIFEST_PATH, JSON.stringify(m, null, 2))
 }
+const exemptList = (m) => m.exempt.push({ path: LIST, reason: GOOD_REASON })
 const narrowStudents = (m) => {
   m.pages[0].covers = [STUDENTS_PAGE]
+  exemptList(m)
 }
 const dropStudents = (m) => {
   m.pages = m.pages.filter((p) => p.slug !== 'students')
+  exemptList(m)
 }
 const remove = (r, ...paths) => {
   for (const p of paths) rmSync(join(r.dir, p))
@@ -158,7 +161,7 @@ test('B4b base manifest with a field error the branch fixes still supplies deman
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: feature-regex-ts-only
+// GROUP: check-docs-freshness-always-passes, coverage-check-dropped
 test('B5 uncovered route.js and page.ts exit 1 as coverage findings', () =>
   withRepo((r) => {
     baseline(r, {
@@ -173,11 +176,11 @@ test('B5 uncovered route.js and page.ts exit 1 as coverage findings', () =>
     assert.ok(res.stderr.includes('apps/web/app/y/page.ts'), res.stderr)
   }))
 
-// GROUP: feature-files-spec-not-ignored
-test('B6 a use-server file named *.spec.ts under apps/web needs no cover', () =>
+// GROUP: scope-test-files-not-ignored
+test('B6 a spec file under apps/web needs no cover', () =>
   withRepo((r) => {
     baseline(r, {
-      extra: { 'apps/web/app/z/thing.spec.ts': "'use server'\nexport const a = 1\n" },
+      extra: { 'apps/web/app/z/thing.spec.ts': 'export const a = 1\n' },
     })
     const res = runGuard(r)
     assert.equal(res.status, 0, res.stderr)

@@ -214,6 +214,9 @@ jobs:
       - name: Docs-freshness guard — review-fix tests
         run: node --test .claude/hooks/check-docs-freshness.review-fixes.test.mjs
 
+      - name: Docs-freshness guard — scope tests
+        run: node --test .claude/hooks/check-docs-freshness.scope.test.mjs
+
       # Prose-paths guard (code-style.md §9/§10: a file path written in prose must resolve).
       # `--all` here, NOT the staged mode the pre-commit hook uses: CI grades the whole worktree
       # against `.claude/prose-paths.json`, so a path that was already broken before this guard
