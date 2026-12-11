@@ -211,6 +211,7 @@
         "A6 deletion of a covered file requires the page",
         "A8 uncovered migration change exits 1 naming migrations",
         "A8 migration change with an unrelated page .md change still exits 1",
+        "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students",
         "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
         "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
         "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
@@ -283,6 +284,7 @@
       "expectRed": [
         "B1 removing a cover glob while editing the file it covered at base exits 1 naming the page",
         "B2b page removed from the manifest with its .md kept unchanged exits 1 saying removed from the manifest",
+        "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students",
         "E4 migration covered at base, glob removed, page .md changed, exits 0",
         "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
         "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
@@ -510,7 +512,8 @@
       "replace": "(({ manifest, errors }) => (errors.length ? { pages: [], exempt: [] } : manifest))(parseManifest(baseText))",
       "expectRed": [
         "B4 unparseable base pages.json exits 2",
-        "B4 wrong-shape base pages.json exits 2"
+        "B4 wrong-shape base pages.json exits 2",
+        "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students"
       ],
       "note": "base manifest with field errors contributes no demand"
     },
