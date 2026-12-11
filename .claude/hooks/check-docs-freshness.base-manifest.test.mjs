@@ -1,5 +1,5 @@
 // Run: node --test .claude/hooks/check-docs-freshness.base-manifest.test.mjs
-// Base-manifest demand, feature regex, test-file exclusion (#2023 round 1). Acceptance criteria B1-B7 in the test names.
+// Base-manifest demand, test-file exclusion (#2023 round 1). Acceptance criteria B1-B7 in the test names.
 
 import assert from 'node:assert/strict'
 import { rmSync } from 'node:fs'

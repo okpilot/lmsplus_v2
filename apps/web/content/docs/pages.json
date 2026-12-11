@@ -40,7 +40,8 @@
         "apps/web/app/app/_components/user-context.tsx",
         "apps/web/app/app/_components/wordmark.tsx",
         "apps/web/lib/deployment-version.ts",
-        "apps/web/lib/stale-deployment.ts"
+        "apps/web/lib/stale-deployment.ts",
+        "apps/web/app/api/version/route.ts"
       ]
     },
     {
@@ -350,7 +351,9 @@
         "apps/web/lib/auth/is-session-expired-error.ts",
         "apps/web/lib/auth/password-pending-marker.ts",
         "apps/web/lib/email/templates/recovery-code.ts",
-        "apps/web/lib/design/email-colours.ts"
+        "apps/web/lib/design/email-colours.ts",
+        "apps/web/next.config.ts",
+        "apps/web/lib/auth/get-session-user.ts"
       ]
     },
     {
@@ -368,7 +371,8 @@
         "apps/web/lib/auth/guard-route-request.ts",
         "apps/web/sentry*.ts",
         "apps/web/instrumentation*.ts",
-        "apps/web/app/_components/vercel-insights.tsx"
+        "apps/web/app/_components/vercel-insights.tsx",
+        "apps/web/next.config.ts"
       ]
     },
     {
@@ -418,10 +422,6 @@
       "reason": "Root admin page only redirects to the admin dashboard and has no feature UI."
     },
     {
-      "path": "apps/web/app/api/version/route.ts",
-      "reason": "Deployment version endpoint for stale-deploy checks, not a user-facing feature."
-    },
-    {
       "path": "apps/web/*.md",
       "reason": "Contributor and agent notes for the web app, not shipped to users."
     },
@@ -435,10 +435,6 @@
     },
     {
       "path": "apps/web/css.d.ts",
-      "reason": "Build, lint, test or deploy configuration for the web app, with no user-facing behaviour."
-    },
-    {
-      "path": "apps/web/next.config.ts",
       "reason": "Build, lint, test or deploy configuration for the web app, with no user-facing behaviour."
     },
     {
@@ -627,10 +623,6 @@
     },
     {
       "path": "apps/web/lib/auth/fetch-build-jwks.ts",
-      "reason": "Session token verification plumbing; the sign-in rules users see live in the proxy and auth routes."
-    },
-    {
-      "path": "apps/web/lib/auth/get-session-user.ts",
       "reason": "Session token verification plumbing; the sign-in rules users see live in the proxy and auth routes."
     },
     {
