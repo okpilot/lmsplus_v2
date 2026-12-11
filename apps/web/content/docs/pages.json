@@ -47,7 +47,9 @@
         "apps/web/lib/queries/my-courses.ts",
         "apps/web/lib/dashboard/resolve-course.ts",
         "apps/web/lib/utils/format-utc.ts",
-        "apps/web/lib/utils/initials.ts"
+        "apps/web/lib/utils/initials.ts",
+        "apps/web/app/app/docs/**",
+        "apps/web/lib/docs/pages.ts"
       ]
     },
     {
@@ -70,9 +72,9 @@
       "slug": "roadmap",
       "title": "Roadmap",
       "section": "start",
-      "status": "planned",
+      "status": "live",
       "issues": [],
-      "covers": []
+      "covers": ["apps/web/lib/docs/roadmap-list.ts"]
     },
     {
       "slug": "dashboard",
@@ -913,6 +915,14 @@
     {
       "path": "apps/web/components/kit/kbd.tsx",
       "reason": "Shared UI primitive used across many pages, with no feature behaviour of its own."
+    },
+    {
+      "path": "apps/web/components/kit/highlight.tsx",
+      "reason": "Generic kit text components; the docs screens are covered by overview."
+    },
+    {
+      "path": "apps/web/components/kit/prose.tsx",
+      "reason": "Generic kit text components; the docs screens are covered by overview."
     },
     {
       "path": "apps/web/components/kit/status-note.tsx",
