@@ -45,7 +45,9 @@
         "apps/web/app/_components/history-guard.tsx",
         "apps/web/lib/history-guard.ts",
         "apps/web/lib/queries/my-courses.ts",
-        "apps/web/lib/dashboard/resolve-course.ts"
+        "apps/web/lib/dashboard/resolve-course.ts",
+        "apps/web/lib/utils/format-utc.ts",
+        "apps/web/lib/utils/initials.ts"
       ]
     },
     {
@@ -123,7 +125,10 @@
         "apps/web/lib/constants/report-paths.ts",
         "apps/web/lib/utils/score-color.ts",
         "apps/web/lib/utils/ended-label.ts",
-        "apps/web/lib/constants/flag-fetch-timeout.ts"
+        "apps/web/lib/constants/flag-fetch-timeout.ts",
+        "apps/web/lib/utils/with-timeout.ts",
+        "apps/web/lib/utils/format-correct-fraction.ts",
+        "apps/web/lib/utils/parse-page-param.ts"
       ]
     },
     {
@@ -150,7 +155,9 @@
         "apps/web/lib/queries/answered-item-counts.ts",
         "apps/web/lib/utils/score-color.ts",
         "apps/web/lib/constants/exam-modes.ts",
-        "apps/web/lib/constants/report-paths.ts"
+        "apps/web/lib/constants/report-paths.ts",
+        "apps/web/lib/utils/format-correct-fraction.ts",
+        "apps/web/lib/utils/parse-page-param.ts"
       ]
     },
     {
@@ -213,14 +220,76 @@
         "apps/web/app/app/quiz/report/_components/short-answer-report.tsx",
         "apps/web/app/app/quiz/report/_utils/report-context.ts",
         "apps/web/app/app/quiz/report/_utils/report-view-logic.ts",
-        "apps/web/app/app/quiz/session/_utils/clear-active-session-by-id.ts",
-        "apps/web/app/app/quiz/session/_utils/quiz-device-id.ts",
-        "apps/web/app/app/quiz/session/_utils/quiz-session-storage.ts",
-        "apps/web/app/app/quiz/session/_utils/quiz-session-validators.ts",
         "apps/web/lib/queries/load-saved-quizzes.ts",
         "apps/web/lib/queries/report-question-answered.ts",
         "apps/web/lib/session-deadline.ts",
-        "apps/web/lib/utils/score-color.ts"
+        "apps/web/lib/utils/score-color.ts",
+        "apps/web/app/app/quiz/session/**",
+        "apps/web/app/app/_components/answer-options.tsx",
+        "apps/web/app/app/_components/format-clock.ts",
+        "apps/web/app/app/_components/question-card.tsx",
+        "apps/web/app/app/_components/session-timer.tsx",
+        "apps/web/app/app/_types/session.ts",
+        "apps/web/app/app/quiz/_components/comments-skeleton.tsx",
+        "apps/web/app/app/quiz/_components/comments-tab.tsx",
+        "apps/web/app/app/quiz/_components/delete-saved-quiz-button.tsx",
+        "apps/web/app/app/quiz/_components/exam-countdown-timer.tsx",
+        "apps/web/app/app/quiz/_components/explanation-tab.tsx",
+        "apps/web/app/app/quiz/_components/filter-pill.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/confirm-panel.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/dialog-body.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/dialog-confirms.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/dialog-footer.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/dialog-summary.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/expired-notice.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/finish-quiz-dialog-helpers.ts",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/use-finish-quiz-dialog.ts",
+        "apps/web/app/app/quiz/_components/question-grid-squares.tsx",
+        "apps/web/app/app/quiz/_components/question-grid.tsx",
+        "apps/web/app/app/quiz/_components/question-tabs.tsx",
+        "apps/web/app/app/quiz/_components/statistics-tab.tsx",
+        "apps/web/app/app/quiz/_hooks/use-auto-submit-countdown.ts",
+        "apps/web/app/app/quiz/_hooks/use-grid-window.ts",
+        "apps/web/app/app/quiz/_hooks/use-navigation-guard.ts",
+        "apps/web/app/app/quiz/_hooks/use-question-stats.ts",
+        "apps/web/app/app/quiz/_utils/scroll-panel-to-current.ts",
+        "apps/web/app/app/quiz/actions/_discard-guard.ts",
+        "apps/web/app/app/quiz/actions/check-answer-helpers.ts",
+        "apps/web/app/app/quiz/actions/check-answer.ts",
+        "apps/web/app/app/quiz/actions/check-non-mc-answer-dispatch.ts",
+        "apps/web/app/app/quiz/actions/check-non-mc-answer.ts",
+        "apps/web/app/app/quiz/actions/comment-queries.ts",
+        "apps/web/app/app/quiz/actions/comments.ts",
+        "apps/web/app/app/quiz/actions/discard.ts",
+        "apps/web/app/app/quiz/actions/end-discovery.ts",
+        "apps/web/app/app/quiz/actions/fetch-stats.ts",
+        "apps/web/app/app/quiz/actions/finish.ts",
+        "apps/web/app/app/quiz/actions/non-mc-feedback-map.ts",
+        "apps/web/app/app/quiz/actions/resume-and-refresh.ts",
+        "apps/web/app/app/quiz/session-types.ts",
+        "apps/web/app/app/quiz/types.ts",
+        "apps/web/lib/constants/flag-fetch-timeout.ts",
+        "apps/web/lib/history-guard.ts",
+        "apps/web/lib/queries/discovery-counts.ts",
+        "apps/web/lib/queries/filtered-count-keys.ts",
+        "apps/web/lib/queries/flagged-questions.ts",
+        "apps/web/lib/queries/load-quiz-session-state.ts",
+        "apps/web/lib/queries/load-session-diagram-guards.ts",
+        "apps/web/lib/queries/load-session-question-row.ts",
+        "apps/web/lib/queries/load-session-questions.ts",
+        "apps/web/lib/queries/load-vfr-rt-exam-questions.ts",
+        "apps/web/lib/queries/question-stats.ts",
+        "apps/web/lib/queries/quiz-query-types.ts",
+        "apps/web/lib/queries/quiz-question-counts.ts",
+        "apps/web/lib/queries/quiz-session-seed.ts",
+        "apps/web/lib/queries/quiz-subject-queries.ts",
+        "apps/web/lib/queries/quiz-topic-trees.ts",
+        "apps/web/lib/queries/restored-feedback-map.ts",
+        "apps/web/lib/queries/restored-feedback.ts",
+        "apps/web/lib/utils/format-correct-fraction.ts",
+        "apps/web/lib/utils/parse-page-param.ts",
+        "apps/web/lib/utils/with-timeout.ts"
       ]
     },
     {
@@ -327,10 +396,6 @@
         "apps/web/app/app/quiz/report/_utils/report-view-logic.ts",
         "apps/web/app/app/quiz/report/report-view.tsx",
         "apps/web/app/app/quiz/session-types.ts",
-        "apps/web/app/app/quiz/session/_utils/clear-active-session-by-id.ts",
-        "apps/web/app/app/quiz/session/_utils/quiz-device-id.ts",
-        "apps/web/app/app/quiz/session/_utils/quiz-session-storage.ts",
-        "apps/web/app/app/quiz/session/_utils/quiz-session-validators.ts",
         "apps/web/app/app/quiz/types.ts",
         "apps/web/lib/constants/exam-modes.ts",
         "apps/web/lib/constants/flag-fetch-timeout.ts",
@@ -353,7 +418,57 @@
         "apps/web/lib/queries/resolve-subject-info.ts",
         "apps/web/lib/session-deadline.ts",
         "apps/web/lib/utils/ended-label.ts",
-        "apps/web/lib/utils/score-color.ts"
+        "apps/web/lib/utils/score-color.ts",
+        "apps/web/app/app/quiz/session/**",
+        "apps/web/app/app/_components/answer-options.tsx",
+        "apps/web/app/app/_components/format-clock.ts",
+        "apps/web/app/app/_components/question-card.tsx",
+        "apps/web/app/app/_components/session-timer.tsx",
+        "apps/web/app/app/quiz/_components/comments-skeleton.tsx",
+        "apps/web/app/app/quiz/_components/comments-tab.tsx",
+        "apps/web/app/app/quiz/_components/delete-saved-quiz-button.tsx",
+        "apps/web/app/app/quiz/_components/exam-countdown-timer.tsx",
+        "apps/web/app/app/quiz/_components/explanation-tab.tsx",
+        "apps/web/app/app/quiz/_components/filter-pill.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/confirm-panel.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/dialog-body.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/dialog-confirms.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/dialog-footer.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/dialog-summary.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/expired-notice.tsx",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/finish-quiz-dialog-helpers.ts",
+        "apps/web/app/app/quiz/_components/finish-quiz-dialog/use-finish-quiz-dialog.ts",
+        "apps/web/app/app/quiz/_components/question-grid-squares.tsx",
+        "apps/web/app/app/quiz/_components/question-grid.tsx",
+        "apps/web/app/app/quiz/_components/question-tabs.tsx",
+        "apps/web/app/app/quiz/_components/statistics-tab.tsx",
+        "apps/web/app/app/quiz/_hooks/use-auto-submit-countdown.ts",
+        "apps/web/app/app/quiz/_hooks/use-grid-window.ts",
+        "apps/web/app/app/quiz/_hooks/use-navigation-guard.ts",
+        "apps/web/app/app/quiz/_hooks/use-question-stats.ts",
+        "apps/web/app/app/quiz/_utils/scroll-panel-to-current.ts",
+        "apps/web/app/app/quiz/actions/check-answer-helpers.ts",
+        "apps/web/app/app/quiz/actions/check-answer.ts",
+        "apps/web/app/app/quiz/actions/check-non-mc-answer-dispatch.ts",
+        "apps/web/app/app/quiz/actions/check-non-mc-answer.ts",
+        "apps/web/app/app/quiz/actions/comment-queries.ts",
+        "apps/web/app/app/quiz/actions/comments.ts",
+        "apps/web/app/app/quiz/actions/end-discovery.ts",
+        "apps/web/app/app/quiz/actions/fetch-stats.ts",
+        "apps/web/app/app/quiz/actions/finish.ts",
+        "apps/web/app/app/quiz/actions/non-mc-feedback-map.ts",
+        "apps/web/app/app/quiz/actions/resume-and-refresh.ts",
+        "apps/web/lib/history-guard.ts",
+        "apps/web/lib/queries/load-quiz-session-state.ts",
+        "apps/web/lib/queries/load-session-questions.ts",
+        "apps/web/lib/queries/question-stats.ts",
+        "apps/web/lib/queries/quiz-session-seed.ts",
+        "apps/web/lib/queries/restored-feedback-map.ts",
+        "apps/web/lib/queries/restored-feedback.ts",
+        "apps/web/lib/utils/format-correct-fraction.ts",
+        "apps/web/lib/utils/parse-page-param.ts",
+        "apps/web/lib/utils/with-timeout.ts"
       ]
     },
     {
@@ -423,7 +538,9 @@
         "apps/web/app/app/quiz/report/_utils/report-context.ts",
         "apps/web/app/app/quiz/report/_utils/report-view-logic.ts",
         "apps/web/lib/constants/report-paths.ts",
-        "apps/web/lib/queries/report-question-answered.ts"
+        "apps/web/lib/queries/report-question-answered.ts",
+        "apps/web/lib/utils/format-correct-fraction.ts",
+        "apps/web/lib/utils/parse-page-param.ts"
       ]
     },
     {
@@ -441,7 +558,10 @@
         "apps/web/lib/auth/email-otp-config.ts",
         "apps/web/lib/design/email-colours.ts",
         "apps/web/lib/audit/record-auth-event.ts",
-        "apps/web/lib/utils/escape-like.ts"
+        "apps/web/lib/utils/escape-like.ts",
+        "apps/web/lib/utils/quote-or-value.ts",
+        "apps/web/lib/utils/past-end-page.ts",
+        "apps/web/lib/utils/parse-page-param.ts"
       ]
     },
     {
@@ -454,7 +574,9 @@
         "apps/web/app/app/admin/questions/**",
         "apps/web/lib/utils/escape-like.ts",
         "apps/web/app/app/admin/syllabus/queries.ts",
-        "apps/web/app/app/admin/syllabus/types.ts"
+        "apps/web/app/app/admin/syllabus/types.ts",
+        "apps/web/lib/utils/parse-page-param.ts",
+        "apps/web/lib/utils/past-end-page.ts"
       ]
     },
     {
@@ -532,7 +654,11 @@
         "apps/web/lib/constants/exam-modes.ts",
         "apps/web/lib/constants/report-paths.ts",
         "apps/web/lib/queries/report-question-answered.ts",
-        "apps/web/lib/utils/score-color.ts"
+        "apps/web/lib/utils/score-color.ts",
+        "apps/web/lib/utils/format-correct-fraction.ts",
+        "apps/web/lib/utils/parse-page-param.ts",
+        "apps/web/lib/utils/past-end-page.ts",
+        "apps/web/lib/utils/quote-or-value.ts"
       ]
     },
     {
@@ -610,7 +736,9 @@
         "apps/web/lib/email/templates/internal-exam-code.ts",
         "apps/web/lib/email/templates/sitting-code.ts",
         "apps/web/lib/queries/report-question-answered.ts",
-        "apps/web/lib/utils/score-color.ts"
+        "apps/web/lib/utils/score-color.ts",
+        "apps/web/lib/utils/format-correct-fraction.ts",
+        "apps/web/lib/utils/parse-page-param.ts"
       ]
     },
     {
@@ -643,7 +771,8 @@
         "apps/web/lib/auth/fetch-build-jwks.ts",
         "apps/web/lib/auth/verify-session-user.ts",
         "apps/web/lib/audit/record-auth-event.ts",
-        "apps/web/lib/utils/escape-like.ts"
+        "apps/web/lib/utils/escape-like.ts",
+        "apps/web/lib/utils/with-minimum-duration.ts"
       ]
     },
     {
@@ -880,39 +1009,7 @@
       "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
     },
     {
-      "path": "apps/web/lib/utils/format-correct-fraction.ts",
-      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
-    },
-    {
-      "path": "apps/web/lib/utils/format-utc.ts",
-      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
-    },
-    {
-      "path": "apps/web/lib/utils/initials.ts",
-      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
-    },
-    {
       "path": "apps/web/lib/utils/is-empty-node.ts",
-      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
-    },
-    {
-      "path": "apps/web/lib/utils/parse-page-param.ts",
-      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
-    },
-    {
-      "path": "apps/web/lib/utils/past-end-page.ts",
-      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
-    },
-    {
-      "path": "apps/web/lib/utils/quote-or-value.ts",
-      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
-    },
-    {
-      "path": "apps/web/lib/utils/with-minimum-duration.ts",
-      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
-    },
-    {
-      "path": "apps/web/lib/utils/with-timeout.ts",
       "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
     },
     {
