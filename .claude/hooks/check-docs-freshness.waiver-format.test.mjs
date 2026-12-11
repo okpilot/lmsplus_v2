@@ -63,7 +63,7 @@ test('C3 base page with a string covers, fixed on the branch, exits 0', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: base-covers-type-unguarded
+// GROUP: base-null-slug-entries-kept
 test('C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0', () =>
   withRepo((r) => {
     baseline(r, {

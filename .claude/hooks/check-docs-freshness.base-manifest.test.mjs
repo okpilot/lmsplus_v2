@@ -183,7 +183,7 @@ test('B6 a use-server file named *.spec.ts under apps/web needs no cover', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: trailer-reason-length-dropped
+// GROUP: trailer-reason-length-dropped, reason-length-counts-punctuation
 test('B7 punctuation-padded empty reason in a Docs-unchanged trailer exits 1', () =>
   withRepo((r) => {
     baseline(r)

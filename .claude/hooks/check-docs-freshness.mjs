@@ -25,6 +25,7 @@ import { readFileSync } from 'node:fs'
 import { argv, chdir, exit } from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { readAtTree, SCISSORS_RE, trailerBlock } from './check-decisions-ledger.mjs'
+import { declaresUseServer } from './check-file-size-guard.mjs'
 
 const MAX_BUFFER = 64 * 1024 * 1024
 const ORIGIN_REF = 'origin/master'
@@ -133,33 +134,7 @@ const isTestPath = (p) =>
   p.startsWith('apps/web/e2e/') ||
   p.split('/').some((seg) => ['_test', '__fixtures__', '__integration__'].includes(seg))
 
-/** First non-blank, non-comment line of a source file (`//` lines and block comments skipped). */
-function firstCodeLine(text) {
-  let inBlock = false
-  for (const raw of text.split('\n')) {
-    let line = raw.replace(/\r$/, '').trim()
-    if (inBlock) {
-      const end = line.indexOf('*/')
-      if (end === -1) continue
-      inBlock = false
-      line = line.slice(end + 2).trim()
-    }
-    while (line.startsWith('/*')) {
-      const end = line.indexOf('*/', 2)
-      if (end === -1) {
-        inBlock = true
-        line = ''
-        break
-      }
-      line = line.slice(end + 2).trim()
-    }
-    if (line === '' || line.startsWith('//')) continue
-    return line
-  }
-  return ''
-}
-
-const isUseServer = (text) => /^(['"])use server\1/.test(firstCodeLine(text))
+const isUseServer = declaresUseServer
 
 /** Tracked feature files: app pages, route handlers, 'use server' modules under apps/web. */
 export function featureFiles(paths, readText) {
@@ -222,7 +197,8 @@ function outsideTrailerProblems(message) {
 }
 
 /** `Docs-unchanged:` trailers of one message. An unusable waiver is a problem (`{slug, text}`), never a waiver. */
-export function parseDocsWaivers(message) {
+export function parseDocsWaivers(rawMessage) {
+  const message = rawMessage.replace(/\r\n/g, '\n')
   const waivers = new Map()
   const problems = outsideTrailerProblems(message)
   for (const line of trailerBlock(message)) {

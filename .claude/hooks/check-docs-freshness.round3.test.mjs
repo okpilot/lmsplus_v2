@@ -49,6 +49,7 @@ test('D1 new migration mapped to a page whose .md changed, no trailer, exits 0',
     assert.equal(res.status, 0, res.stderr)
   }))
 
+// GROUP: slug-backtracks-on-hyphen
 test('D2 trailer with no separator exits 1 saying malformed and does not waive roles', () =>
   withRepo((r) => {
     baseline(r, { mutate: withRoles, extra: rolesFiles })
@@ -60,6 +61,7 @@ test('D2 trailer with no separator exits 1 saying malformed and does not waive r
     assert.ok(res.stderr.includes(ROLES), res.stderr)
   }))
 
+// GROUP: slug-backtracks-on-hyphen
 test('D3 trailer with an en dash separator exits 1 saying malformed', () =>
   withRepo((r) => {
     baseline(r, { mutate: withRoles, extra: rolesFiles })
@@ -70,6 +72,7 @@ test('D3 trailer with an en dash separator exits 1 saying malformed', () =>
     assert.match(res.stderr, /malformed/)
   }))
 
+// GROUP: spaced-hyphen-separator-rejected
 test('D4 trailer with a spaced hyphen separator waives roles-permissions and exits 0', () =>
   withRepo((r) => {
     baseline(r, { mutate: withRoles, extra: rolesFiles })
@@ -90,6 +93,7 @@ test('D5 lowercase trailer key exits 1 with malformed and the expected form', ()
     assert.ok(res.stderr.includes('Docs-unchanged: <slug> — <reason>'), res.stderr)
   }))
 
+// GROUP: slug-manifest-trailer-split
 test('D6 manifest page slug with a trailing hyphen exits 1', () =>
   withRepo((r) => {
     baseline(r, {

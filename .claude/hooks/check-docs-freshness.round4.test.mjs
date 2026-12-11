@@ -31,6 +31,7 @@ const dropFooGlob = (m) => {
   m.pages[0].covers = m.pages[0].covers.filter((c) => c !== FOO_GLOB)
 }
 
+// GROUP: waiver-outside-trailer-silent
 test('E1 waiver in its own paragraph before Co-Authored-By exits 1 saying trailer paragraph', () =>
   withRepo((r) => {
     baseline(r)
@@ -42,6 +43,7 @@ test('E1 waiver in its own paragraph before Co-Authored-By exits 1 saying traile
     assert.match(res.stderr, /students/)
   }))
 
+// GROUP: superseded-waiver-problem-kept
 test('E2 unusable waiver in an early commit is dropped when a later commit waives the same slug', () =>
   withRepo((r) => {
     baseline(r)
@@ -65,6 +67,7 @@ test('E3 malformed waiver in an early commit still fails after a later valid wai
     assert.match(res.stderr, /malformed/)
   }))
 
+// GROUP: migrations-demand-ignores-base-pages
 test('E4 migration covered at base, glob removed, page .md changed, exits 0', () =>
   withRepo((r) => {
     baseline(r, { mutate: withFooGlob })
@@ -87,6 +90,7 @@ test('E5 migration covered at base, glob removed, page .md unchanged, exits 1 na
     assert.match(res.stderr, /students/)
   }))
 
+// GROUP: migrations-demand-ignores-base-pages, migrations-demand-slug-level-drop, migrations-from-base-manifest
 test('E6 with a second migration no page covers, exits 1 naming migrations and only that path', () =>
   withRepo((r) => {
     baseline(r, { mutate: withFooGlob })
@@ -102,6 +106,7 @@ test('E6 with a second migration no page covers, exits 1 naming migrations and o
     assert.ok(!res.stderr.includes(FOO), res.stderr)
   }))
 
+// GROUP: outside-trailer-loose-match
 test('E7 prose line mentioning Docs-unchanged outside the trailer paragraph stays silent', () =>
   withRepo((r) => {
     baseline(r)
@@ -114,6 +119,7 @@ test('E7 prose line mentioning Docs-unchanged outside the trailer paragraph stay
     assert.equal(res.status, 0, res.stderr)
   }))
 
+// GROUP: outside-trailer-ignores-scissors
 test('E8 waiver line after a scissors cut is not reported as outside the paragraph', () =>
   withRepo((r) => {
     baseline(r)

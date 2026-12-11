@@ -17,12 +17,14 @@ function waiverRun(reason) {
   })
 }
 
+// GROUP: reason-length-counts-punctuation
 test('G1 waiver reason of 20 punctuation characters exits 1 naming students', () => {
   const res = waiverRun('....................')
   assert.equal(res.status, 1, res.stderr)
   assert.ok(res.stderr.includes('students'), res.stderr)
 })
 
+// GROUP: reason-length-counts-punctuation
 test('G2 waiver reason with 14 letters padded past 20 characters exits 1', () => {
   const res = waiverRun('n/a n/a n/a n/a n/a n/a n/a')
   assert.equal(res.status, 1, res.stderr)
@@ -39,6 +41,7 @@ for (const path of [
   'apps/web/app/app/admin/students/__integration__/fixture.ts',
   'apps/web/app/app/admin/students/a.testkit.ts',
 ]) {
+  // GROUP: test-support-dirs-not-ignored, testkit-basename-not-ignored
   test(`G4 test-support path ${path} alone demands no page change`, () =>
     withRepo((r) => {
       baseline(r)
@@ -49,6 +52,7 @@ for (const path of [
     }))
 }
 
+// GROUP: exempt-reason-counts-punctuation
 test('G5 manifest exempt reason of 20 punctuation characters exits 1', () =>
   withRepo((r) => {
     baseline(r, {

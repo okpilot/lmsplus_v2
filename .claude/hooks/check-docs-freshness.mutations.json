@@ -11,7 +11,8 @@
     ".claude/hooks/check-docs-freshness.round4.test.mjs",
     ".claude/hooks/check-docs-freshness.round5.test.mjs",
     ".claude/hooks/check-docs-freshness.round6.test.mjs",
-    ".claude/hooks/check-docs-freshness.base-slug-waiver.test.mjs"
+    ".claude/hooks/check-docs-freshness.base-slug-waiver.test.mjs",
+    ".claude/hooks/check-docs-freshness.review-fixes.test.mjs"
   ],
   "mutations": [
     {
@@ -48,6 +49,8 @@
         "A6 deletion of a covered file requires the page",
         "A8 uncovered migration change exits 1 naming migrations",
         "A8 migration change with an unrelated page .md change still exits 1",
+        "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students",
+        "J2 a use-server file with a use-strict prologue first and no cover exits 1 naming the file",
         "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
         "D3 trailer with an en dash separator exits 1 saying malformed",
         "D5 lowercase trailer key exits 1 with malformed and the expected form",
@@ -88,6 +91,7 @@
         "A4 trailer in an earlier branch commit waives a later commit",
         "A7 test-file-only change under a covered dir requires no page",
         "A8 migration change with a migrations trailer exits 0",
+        "J3 a CRLF commit message with a valid Docs-unchanged trailer exits 0",
         "D1 new migration mapped to a page whose .md changed, no trailer, exits 0",
         "D4 trailer with a spaced hyphen separator waives roles-permissions and exits 0",
         "E2 unusable waiver in an early commit is dropped when a later commit waives the same slug",
@@ -189,17 +193,11 @@
         "A3 uncovered route.ts exits 1",
         "A3 uncovered use server file exits 1",
         "A3 uncovered use server after comments exits 1",
+        "J2 a use-server file with a use-strict prologue first and no cover exits 1 naming the file",
         "C4 uncovered use-server file with a leading BOM exits 1",
         "C4 uncovered use-server .mjs file exits 1"
       ],
       "note": "check 3: coverage"
-    },
-    {
-      "id": "use-server-comment-lines-not-skipped",
-      "find": "    if (line === '' || line.startsWith('//')) continue",
-      "replace": "    if (line === '') continue",
-      "expectRed": ["A3 uncovered use server after comments exits 1"],
-      "note": "'use server' detection: // lines skipped"
     },
     {
       "id": "change-check-dropped",
@@ -215,6 +213,7 @@
         "A6 deletion of a covered file requires the page",
         "A8 uncovered migration change exits 1 naming migrations",
         "A8 migration change with an unrelated page .md change still exits 1",
+        "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students",
         "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
         "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
         "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
@@ -287,6 +286,7 @@
       "expectRed": [
         "B1 removing a cover glob while editing the file it covered at base exits 1 naming the page",
         "B2b page removed from the manifest with its .md kept unchanged exits 1 saying removed from the manifest",
+        "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students",
         "E4 migration covered at base, glob removed, page .md changed, exits 0",
         "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
         "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
@@ -516,6 +516,43 @@
       "replace": "",
       "expectRed": ["H1 waiver naming a page that exists only at base is not an unknown page"],
       "note": "known-slug set drops base-manifest slugs"
+    },
+    {
+      "id": "base-field-error-demand-dropped",
+      "find": "parseManifest(baseText).manifest",
+      "replace": "(({ manifest, errors }) => (errors.length ? { pages: [], exempt: [] } : manifest))(parseManifest(baseText))",
+      "expectRed": [
+        "B4 unparseable base pages.json exits 2",
+        "B4 wrong-shape base pages.json exits 2",
+        "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students"
+      ],
+      "note": "base manifest with field errors contributes no demand"
+    },
+    {
+      "id": "use-server-prologue-first-line-only",
+      "find": "const isUseServer = declaresUseServer",
+      "replace": "const isUseServer = (t) => /^(['\"])use server\\1/.test(t.trimStart())",
+      "expectRed": [
+        "A3 uncovered use server after comments exits 1",
+        "J2 a use-server file with a use-strict prologue first and no cover exits 1 naming the file"
+      ],
+      "note": "'use server' detection reads the first line only"
+    },
+    {
+      "id": "waiver-crlf-not-normalised",
+      "find": "const message = rawMessage.replace(/\\r\\n/g, '\\n')",
+      "replace": "const message = rawMessage",
+      "expectRed": ["J3 a CRLF commit message with a valid Docs-unchanged trailer exits 0"],
+      "note": "waiver parsing keeps CRLF"
+    },
+    {
+      "id": "base-null-slug-entries-kept",
+      "find": "    .filter((p) => typeof p === 'object' && p !== null && isString(p.slug))",
+      "replace": "    .filter(() => true)",
+      "expectRed": [
+        "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
+      ],
+      "note": "base pages: null / non-string-slug entries kept"
     }
   ]
 }

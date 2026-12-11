@@ -15,6 +15,7 @@ import {
 
 const LIST = 'apps/web/app/app/admin/students/list.ts'
 
+// GROUP: removed-page-remedy-offers-trailer
 test('F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer', () =>
   withRepo((r) => {
     baseline(r)
@@ -29,6 +30,7 @@ test('F1 removed page with kept .md exits 1 telling to delete the .md, not to ad
     assert.ok(!res.stderr.includes('Docs-unchanged: students'), res.stderr)
   }))
 
+// GROUP: superseded-waiver-problem-kept
 test('F2 invalid waiver in a later commit is dropped when an earlier commit waived the slug validly', () =>
   withRepo((r) => {
     baseline(r)

@@ -141,7 +141,7 @@ const FEATURES = [
   ],
 ]
 for (const [name, path, body] of FEATURES) {
-  // GROUP: check-docs-freshness-always-passes, coverage-check-dropped, use-server-comment-lines-not-skipped
+  // GROUP: check-docs-freshness-always-passes, coverage-check-dropped
   test(`A3 uncovered ${name} exits 1`, () =>
     withRepo((r) => {
       baseline(r, { extra: { [path]: body } })
@@ -334,7 +334,7 @@ test('A7 test-file-only change under a covered dir requires no page', () =>
   }))
 
 // ---- A8 migrations pseudo-slug
-// GROUP: check-docs-freshness-always-passes, change-check-dropped, migrations-pseudo-slug-dropped
+// GROUP: check-docs-freshness-always-passes, change-check-dropped, migrations-pseudo-slug-dropped, migrations-from-base-manifest
 test('A8 uncovered migration change exits 1 naming migrations', () =>
   withRepo((r) => {
     baseline(r)
@@ -356,7 +356,7 @@ test('A8 migration change with a migrations trailer exits 0', () =>
     assert.equal(res.status, 0, res.stderr)
   }))
 
-// GROUP: check-docs-freshness-always-passes, change-check-dropped, migrations-pseudo-slug-dropped
+// GROUP: check-docs-freshness-always-passes, change-check-dropped, migrations-pseudo-slug-dropped, migrations-from-base-manifest
 test('A8 migration change with an unrelated page .md change still exits 1', () =>
   withRepo((r) => {
     baseline(r)

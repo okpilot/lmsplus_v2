@@ -1,3 +1,3 @@
 # Reports
 
-The reports page lists your finished quizzes and exams.
+The reports page lists your finished quizzes and practice exams.
