@@ -62,7 +62,7 @@ const TRAILER_RE = /^Ledger-edit-ok:\s*(\S+)\s*[—:-]\s*(.+?)\s*$/
 
 // `git commit -v` / core.commentChar default: everything from this line on is the diff git
 // appended for editing convenience, never part of the message.
-const SCISSORS_RE = /^\S -{24} >8 -{24}$/
+export const SCISSORS_RE = /^\S -{24} >8 -{24}$/
 
 /** Reasons that assert nothing. */
 const EMPTY_REASONS = new Set([
@@ -210,7 +210,7 @@ export function checkImmutability(oldLedger, newLedger) {
 
 /** A message's trailer paragraph: truncated at a `-v` scissors line, `#`-comments dropped,
  *  then lines after the last blank line. */
-function trailerBlock(message) {
+export function trailerBlock(message) {
   const lines = message.split('\n')
   const cut = lines.findIndex((line) => SCISSORS_RE.test(line))
   const scoped = cut === -1 ? lines : lines.slice(0, cut)
@@ -334,7 +334,7 @@ function refExists(ref) {
 
 /** `path` at tree-ish `ref`, or `null` when `ref` doesn't resolve (unborn HEAD, no parent on
  *  a root commit) or `path` is not in that tree. A git error propagates — never read as absent. */
-function readAtTree(ref, path) {
+export function readAtTree(ref, path) {
   if (!refExists(ref)) return null
   const listing = git(['ls-tree', ref, '--', path]).toString('utf8')
   if (listing.trim() === '') return null

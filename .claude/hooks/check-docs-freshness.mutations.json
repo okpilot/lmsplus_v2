@@ -1,0 +1,558 @@
+{
+  "_": "expectRed sets derived by running each mutation against all suites and reading the TAP failures (code-style.md §7).",
+  "target": ".claude/hooks/check-docs-freshness.mjs",
+  "suites": [
+    ".claude/hooks/check-docs-freshness.test.mjs",
+    ".claude/hooks/check-docs-freshness.repo.test.mjs",
+    ".claude/hooks/check-docs-freshness.manifest.test.mjs",
+    ".claude/hooks/check-docs-freshness.base-manifest.test.mjs",
+    ".claude/hooks/check-docs-freshness.waiver-format.test.mjs",
+    ".claude/hooks/check-docs-freshness.round3.test.mjs",
+    ".claude/hooks/check-docs-freshness.round4.test.mjs",
+    ".claude/hooks/check-docs-freshness.round5.test.mjs",
+    ".claude/hooks/check-docs-freshness.round6.test.mjs",
+    ".claude/hooks/check-docs-freshness.base-slug-waiver.test.mjs",
+    ".claude/hooks/check-docs-freshness.review-fixes.test.mjs"
+  ],
+  "mutations": [
+    {
+      "id": "check-docs-freshness-always-passes",
+      "find": "    exit(main(argv.slice(2)))",
+      "replace": "    const code = main(argv.slice(2))\n    exit(code === 1 ? 0 : code)",
+      "expectRed": [
+        "B1 removing a cover glob while editing the file it covered at base exits 1 naming the page",
+        "B2b page removed from the manifest with its .md kept unchanged exits 1 saying removed from the manifest",
+        "B5 uncovered route.js and page.ts exit 1 as coverage findings",
+        "B7 punctuation-padded empty reason in a Docs-unchanged trailer exits 1",
+        "A1 manifest error exits 1: field of wrong type (title not a string)",
+        "A1 manifest error exits 1: duplicate slug",
+        "A1 manifest error exits 1: reserved slug migrations",
+        "A1 manifest error exits 1: live page without covers",
+        "A1 manifest error exits 1: bad section enum",
+        "A1 manifest error exits 1: page without .md",
+        "A1 manifest error exits 1: orphan .md",
+        "A1 manifest error exits 1: exempt reason shorter than 20 chars",
+        "A1 unparseable manifest JSON never exits 0",
+        "A2 cover glob matching no tracked file exits 1",
+        "A2 exempt glob matching no tracked file exits 1",
+        "A3 uncovered page.tsx exits 1",
+        "A3 uncovered route.ts exits 1",
+        "A3 uncovered use server file exits 1",
+        "A3 uncovered use server after comments exits 1",
+        "A4 covered change without page .md or trailer exits 1 naming path, slug and remedies",
+        "A4 manifest-only edit does not satisfy the page",
+        "A4 explicit --base <ref> works without origin/master",
+        "A5 trailer reason shorter than 20 chars exits 1",
+        "A5 trailer with an empty-set reason exits 1",
+        "A5 trailer naming an unknown slug exits 1 even with no required page",
+        "A6 rename out of a covered path requires the source page",
+        "A6 deletion of a covered file requires the page",
+        "A8 uncovered migration change exits 1 naming migrations",
+        "A8 migration change with an unrelated page .md change still exits 1",
+        "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students",
+        "J2 a use-server file with a use-strict prologue first and no cover exits 1 naming the file",
+        "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
+        "D3 trailer with an en dash separator exits 1 saying malformed",
+        "D5 lowercase trailer key exits 1 with malformed and the expected form",
+        "D6 manifest page slug with a trailing hyphen exits 1",
+        "E1 waiver in its own paragraph before Co-Authored-By exits 1 saying trailer paragraph",
+        "E3 malformed waiver in an early commit still fails after a later valid waiver",
+        "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
+        "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer",
+        "G1 waiver reason of 20 punctuation characters exits 1 naming students",
+        "G2 waiver reason with 14 letters padded past 20 characters exits 1",
+        "G5 manifest exempt reason of 20 punctuation characters exits 1",
+        "C1 malformed Docs-unchanged line (en dash separator) exits 1 saying malformed",
+        "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed",
+        "C4 uncovered use-server file with a leading BOM exits 1",
+        "C4 uncovered use-server .mjs file exits 1",
+        "C6 nested orphan .md under the docs dir exits 1"
+      ],
+      "note": "blocking exit forced to 0"
+    },
+    {
+      "id": "check-docs-freshness-always-blocks",
+      "find": "    exit(main(argv.slice(2)))",
+      "replace": "    const code = main(argv.slice(2))\n    exit(code === 0 ? 1 : code)",
+      "expectRed": [
+        "B1 removing a cover glob with the page .md changed exits 0",
+        "B1 removing a cover glob with a Docs-unchanged trailer exits 0",
+        "B2 deleting a page from the manifest with its .md while editing a covered file exits 0",
+        "B3 base without pages.json runs on the HEAD manifest only",
+        "B4b base manifest with a field error the branch fixes still supplies demand and exits 0 when satisfied",
+        "B6 a use-server file named *.spec.ts under apps/web needs no cover",
+        "H1 waiver naming a page that exists only at base is not an unknown page",
+        "A10 clean baseline with no branch changes exits 0",
+        "A3 non-feature ts file and test file need no cover (exit 0)",
+        "A3 feature file matched by a cover exits 0",
+        "A4 covered change with the page .md changed exits 0",
+        "A4 covered change with a valid Docs-unchanged trailer exits 0",
+        "A4 trailer in an earlier branch commit waives a later commit",
+        "A7 test-file-only change under a covered dir requires no page",
+        "A8 migration change with a migrations trailer exits 0",
+        "J3 a CRLF commit message with a valid Docs-unchanged trailer exits 0",
+        "D1 new migration mapped to a page whose .md changed, no trailer, exits 0",
+        "D4 trailer with a spaced hyphen separator waives roles-permissions and exits 0",
+        "E2 unusable waiver in an early commit is dropped when a later commit waives the same slug",
+        "E4 migration covered at base, glob removed, page .md changed, exits 0",
+        "E7 prose line mentioning Docs-unchanged outside the trailer paragraph stays silent",
+        "E8 waiver line after a scissors cut is not reported as outside the paragraph",
+        "E8 waiver line prefixed with \\# is not reported as outside the paragraph",
+        "F2 invalid waiver in a later commit is dropped when an earlier commit waived the slug validly",
+        "G3 waiver reason with enough letters exits 0",
+        "G4 test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change",
+        "C2 trailer with no space before the em dash parses the slug and exits 0",
+        "C3 base page with a string covers, fixed on the branch, exits 0",
+        "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
+      ],
+      "note": "clean exit forced to 1"
+    },
+    {
+      "id": "glob-double-star-slash-needs-a-dir",
+      "find": "        re += '(?:.*/)?'",
+      "replace": "        re += '(?:.*/)'",
+      "expectRed": ["globToRegExp: root-level **/page.tsx matches a root file (**/ = zero dirs)"],
+      "note": "`**/` stops matching zero directories"
+    },
+    {
+      "id": "glob-star-crosses-slash",
+      "find": "    } else if (c === '*') re += '[^/]*'",
+      "replace": "    } else if (c === '*') re += '.*'",
+      "expectRed": ["globToRegExp: * does not cross /"],
+      "note": "`*` crosses `/`"
+    },
+    {
+      "id": "exempt-reason-length-dropped",
+      "find": "  if (!isString(entry.reason) || letterCount(entry.reason) < MIN_REASON) {",
+      "replace": "  if (!isString(entry.reason)) {",
+      "expectRed": [
+        "A1 manifest error exits 1: exempt reason shorter than 20 chars",
+        "G5 manifest exempt reason of 20 punctuation characters exits 1"
+      ],
+      "note": "manifest: exempt reason length"
+    },
+    {
+      "id": "duplicate-slug-check-dropped",
+      "find": "    if (seen.has(page.slug)) errors.push(",
+      "replace": "    if (false) errors.push(",
+      "expectRed": ["A1 manifest error exits 1: duplicate slug"],
+      "note": "manifest: duplicate slug"
+    },
+    {
+      "id": "reserved-slug-check-dropped",
+      "find": "    if (page.slug === MIGRATIONS) errors.push(",
+      "replace": "    if (false) errors.push(",
+      "expectRed": ["A1 manifest error exits 1: reserved slug migrations"],
+      "note": "manifest: reserved slug"
+    },
+    {
+      "id": "live-page-covers-check-dropped",
+      "find": "  if (page.status === 'live' && Array.isArray(page.covers) && page.covers.length === 0) {",
+      "replace": "  if (false) {",
+      "expectRed": ["A1 manifest error exits 1: live page without covers"],
+      "note": "manifest: live page needs covers"
+    },
+    {
+      "id": "page-without-md-check-dropped",
+      "find": "    if (!mds.has(`${DOCS_DIR}${slug}.md`)) {",
+      "replace": "    if (false) {",
+      "expectRed": ["A1 manifest error exits 1: page without .md"],
+      "note": "manifest: page without .md"
+    },
+    {
+      "id": "orphan-md-check-dropped",
+      "find": "    if (!slugs.has(md.slice(DOCS_DIR.length, -3))) {",
+      "replace": "    if (false) {",
+      "expectRed": [
+        "A1 manifest error exits 1: orphan .md",
+        "C6 nested orphan .md under the docs dir exits 1"
+      ],
+      "note": "manifest: orphan .md"
+    },
+    {
+      "id": "stale-glob-check-dropped",
+      "find": "    .filter(({ re }) => !tracked.some((t) => re.test(t)))",
+      "replace": "    .filter(() => false)",
+      "expectRed": [
+        "A2 cover glob matching no tracked file exits 1",
+        "A2 exempt glob matching no tracked file exits 1"
+      ],
+      "note": "check 2: stale glob"
+    },
+    {
+      "id": "coverage-check-dropped",
+      "find": "    .filter((f) => !res.some((re) => re.test(f)))",
+      "replace": "    .filter(() => false)",
+      "expectRed": [
+        "B5 uncovered route.js and page.ts exit 1 as coverage findings",
+        "A3 uncovered page.tsx exits 1",
+        "A3 uncovered route.ts exits 1",
+        "A3 uncovered use server file exits 1",
+        "A3 uncovered use server after comments exits 1",
+        "J2 a use-server file with a use-strict prologue first and no cover exits 1 naming the file",
+        "C4 uncovered use-server file with a leading BOM exits 1",
+        "C4 uncovered use-server .mjs file exits 1"
+      ],
+      "note": "check 3: coverage"
+    },
+    {
+      "id": "change-check-dropped",
+      "find": "    if (updated || waivers.has(slug)) continue",
+      "replace": "    continue",
+      "expectRed": [
+        "B1 removing a cover glob while editing the file it covered at base exits 1 naming the page",
+        "B2b page removed from the manifest with its .md kept unchanged exits 1 saying removed from the manifest",
+        "A4 covered change without page .md or trailer exits 1 naming path, slug and remedies",
+        "A4 manifest-only edit does not satisfy the page",
+        "A4 explicit --base <ref> works without origin/master",
+        "A6 rename out of a covered path requires the source page",
+        "A6 deletion of a covered file requires the page",
+        "A8 uncovered migration change exits 1 naming migrations",
+        "A8 migration change with an unrelated page .md change still exits 1",
+        "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students",
+        "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
+        "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
+        "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer"
+      ],
+      "note": "check 4: change check"
+    },
+    {
+      "id": "test-files-not-ignored",
+      "find": "    if (isTestPath(path) || path.startsWith(DOCS_DIR)) continue",
+      "replace": "    if (path.startsWith(DOCS_DIR)) continue",
+      "expectRed": [
+        "A7 test-file-only change under a covered dir requires no page",
+        "G4 test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change"
+      ],
+      "note": "check 4: tests ignored"
+    },
+    {
+      "id": "trailer-reason-length-dropped",
+      "find": "    if (letterCount(reason) < MIN_REASON) {",
+      "replace": "    if (false) {",
+      "expectRed": [
+        "B7 punctuation-padded empty reason in a Docs-unchanged trailer exits 1",
+        "A5 trailer reason shorter than 20 chars exits 1",
+        "A5 trailer with an empty-set reason exits 1",
+        "G1 waiver reason of 20 punctuation characters exits 1 naming students",
+        "G2 waiver reason with 14 letters padded past 20 characters exits 1"
+      ],
+      "note": "trailer reason length"
+    },
+    {
+      "id": "unknown-slug-check-dropped",
+      "find": ".filter((slug) => !known.has(slug) && slug !== MIGRATIONS)",
+      "replace": ".filter(() => false)",
+      "expectRed": ["A5 trailer naming an unknown slug exits 1 even with no required page"],
+      "note": "unknown trailer slug"
+    },
+    {
+      "id": "rename-source-side-dropped",
+      "find": "    paths.push(...tokens.slice(i + 1, i + 1 + n))",
+      "replace": "    paths.push(tokens[i + n])",
+      "expectRed": ["A6 rename out of a covered path requires the source page"],
+      "note": "rename: source path ignored"
+    },
+    {
+      "id": "migrations-pseudo-slug-dropped",
+      "find": "    if (withMigrations && hits.length === 0 && migrations.test(path)) required.add(MIGRATIONS)",
+      "replace": "    if (false) required.add(MIGRATIONS)",
+      "expectRed": [
+        "A8 uncovered migration change exits 1 naming migrations",
+        "A8 migration change with an unrelated page .md change still exits 1",
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
+      ],
+      "note": "migrations pseudo-slug"
+    },
+    {
+      "id": "origin-master-fallback-instead-of-fault",
+      "find": "    throw new Error(`${ORIGIN_REF} does not resolve — run \\`git fetch origin\\``)",
+      "replace": "    return git(['rev-parse', 'HEAD']).trim()",
+      "expectRed": ["A9 origin/master missing and no --base exits 2"],
+      "note": "fail-closed base"
+    },
+    {
+      "id": "base-manifest-demand-dropped",
+      "find": "demandMap(baseManifest ?? { pages: [] }, changed, false)",
+      "replace": "demandMap({ pages: [] }, changed, false)",
+      "expectRed": [
+        "B1 removing a cover glob while editing the file it covered at base exits 1 naming the page",
+        "B2b page removed from the manifest with its .md kept unchanged exits 1 saying removed from the manifest",
+        "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students",
+        "E4 migration covered at base, glob removed, page .md changed, exits 0",
+        "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
+        "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer"
+      ],
+      "note": "change check: base manifest demand"
+    },
+    {
+      "id": "feature-regex-ts-only",
+      "find": "(?:page|route)\\.(?:ts|tsx|js|jsx)$/",
+      "replace": "(?:page\\.tsx|route\\.ts)$/",
+      "expectRed": ["B5 uncovered route.js and page.ts exit 1 as coverage findings"],
+      "note": "feature regex: ts/tsx only"
+    },
+    {
+      "id": "feature-files-spec-not-ignored",
+      "find": "      isTestPath(p)\n    )",
+      "replace": "      /\\.test\\./.test(p)\n    )",
+      "expectRed": ["B6 a use-server file named *.spec.ts under apps/web needs no cover"],
+      "note": "feature files: .spec. not ignored"
+    },
+    {
+      "id": "base-manifest-parse-fault-swallowed",
+      "find": "if (baseText !== null && baseManifest === null) {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "B4 unparseable base pages.json exits 2",
+        "B4 wrong-shape base pages.json exits 2"
+      ],
+      "note": "unusable base manifest swallowed"
+    },
+    {
+      "id": "malformed-trailer-silent",
+      "find": "      if (/^Docs-unchanged\\b/i.test(line)) {",
+      "replace": "      if (false) {",
+      "expectRed": [
+        "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
+        "D3 trailer with an en dash separator exits 1 saying malformed",
+        "D5 lowercase trailer key exits 1 with malformed and the expected form",
+        "E3 malformed waiver in an early commit still fails after a later valid waiver",
+        "C1 malformed Docs-unchanged line (en dash separator) exits 1 saying malformed",
+        "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed"
+      ],
+      "note": "trailer: malformed Docs-unchanged line silent"
+    },
+    {
+      "id": "slug-greedy",
+      "find": "Docs-unchanged:\\\\s*(${SLUG})(?:\\\\s*[—:]\\\\s*|\\\\s+-\\\\s+)",
+      "replace": "Docs-unchanged:\\\\s*(\\\\S+)\\\\s*[—:-]\\\\s*",
+      "expectRed": [
+        "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
+        "D3 trailer with an en dash separator exits 1 saying malformed",
+        "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed",
+        "C2 trailer with no space before the em dash parses the slug and exits 0"
+      ],
+      "note": "trailer: greedy slug"
+    },
+    {
+      "id": "base-covers-type-unguarded",
+      "find": "covers: Array.isArray(p.covers) ? p.covers.filter(isString) : [],",
+      "replace": "covers: p.covers,",
+      "expectRed": ["C3 base page with a string covers, fixed on the branch, exits 0"],
+      "note": "base demand: covers type unguarded"
+    },
+    {
+      "id": "use-server-ts-only",
+      "find": "!/\\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs)$/.test(p)",
+      "replace": "!/\\.tsx?$/.test(p)",
+      "expectRed": ["C4 uncovered use-server .mjs file exits 1"],
+      "note": "'use server' scan: ts/tsx only"
+    },
+    {
+      "id": "base-dash-option-accepted",
+      "find": "if (args[0] === '--base' && args[1].startsWith('-')) {",
+      "replace": "if (false) {",
+      "expectRed": ["C5 --base value starting with a dash exits 2 naming --base"],
+      "note": "--base: option-like value accepted"
+    },
+    {
+      "id": "orphan-top-level-only",
+      "find": "/^apps\\/web\\/content\\/docs\\/.+\\.md$/",
+      "replace": "/^apps\\/web\\/content\\/docs\\/[^/]+\\.md$/",
+      "expectRed": ["C6 nested orphan .md under the docs dir exits 1"],
+      "note": "orphan check: top level only"
+    },
+    {
+      "id": "migrations-from-base-manifest",
+      "find": "demandMap(baseManifest ?? { pages: [] }, changed, false)",
+      "replace": "demandMap(baseManifest ?? { pages: [] }, changed)",
+      "expectRed": [
+        "A8 uncovered migration change exits 1 naming migrations",
+        "A8 migration change with an unrelated page .md change still exits 1",
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
+      ],
+      "note": "change check: base-manifest pass includes migrations paths, cancelling the migrations demand"
+    },
+    {
+      "id": "slug-backtracks-on-hyphen",
+      "find": "(?:\\\\s*[—:]\\\\s*|\\\\s+-\\\\s+)",
+      "replace": "\\\\s*[—:-]\\\\s*",
+      "expectRed": [
+        "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
+        "D3 trailer with an en dash separator exits 1 saying malformed"
+      ],
+      "note": "trailer: hyphen separator without spaces"
+    },
+    {
+      "id": "spaced-hyphen-separator-rejected",
+      "find": "|\\\\s+-\\\\s+)",
+      "replace": ")",
+      "expectRed": [
+        "D4 trailer with a spaced hyphen separator waives roles-permissions and exits 0"
+      ],
+      "note": "trailer: spaced hyphen separator rejected"
+    },
+    {
+      "id": "slug-manifest-trailer-split",
+      "find": "const SLUG_RE = new RegExp(`^${SLUG}$`)",
+      "replace": "const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/",
+      "expectRed": ["D6 manifest page slug with a trailing hyphen exits 1"],
+      "note": "manifest slug format differs from trailer slug"
+    },
+    {
+      "id": "waiver-outside-trailer-silent",
+      "find": "  const problems = outsideTrailerProblems(message)",
+      "replace": "  const problems = []",
+      "expectRed": [
+        "E1 waiver in its own paragraph before Co-Authored-By exits 1 saying trailer paragraph"
+      ],
+      "note": "waiver line outside the trailer paragraph silent"
+    },
+    {
+      "id": "superseded-waiver-problem-kept",
+      "find": "  const open = problems.filter((p) => p.slug === null || !waivers.has(p.slug))",
+      "replace": "  const open = problems",
+      "expectRed": [
+        "E2 unusable waiver in an early commit is dropped when a later commit waives the same slug",
+        "F2 invalid waiver in a later commit is dropped when an earlier commit waived the slug validly"
+      ],
+      "note": "waiver problem kept after a later valid waiver for its slug"
+    },
+    {
+      "id": "migrations-demand-ignores-base-pages",
+      "find": "  const left = (demands.get(MIGRATIONS) ?? []).filter((path) => !covered.has(path))",
+      "replace": "  const left = demands.get(MIGRATIONS) ?? []",
+      "expectRed": [
+        "E4 migration covered at base, glob removed, page .md changed, exits 0",
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
+      ],
+      "note": "migrations demand ignores paths a base page covers"
+    },
+    {
+      "id": "migrations-demand-slug-level-drop",
+      "find": "  const left = (demands.get(MIGRATIONS) ?? []).filter((path) => !covered.has(path))",
+      "replace": "  const left = covered.size > 0 ? [] : (demands.get(MIGRATIONS) ?? [])",
+      "expectRed": [
+        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
+      ],
+      "note": "migrations demand dropped for every path when any base page covers one"
+    },
+    {
+      "id": "outside-trailer-loose-match",
+      "find": "    .map((line) => TRAILER_RE.exec(line))",
+      "replace": "    .map((line) => (/^Docs-unchanged\\b/.test(line) ? [line, 'prose'] : null))",
+      "expectRed": [
+        "E7 prose line mentioning Docs-unchanged outside the trailer paragraph stays silent"
+      ],
+      "note": "outside-paragraph match accepts any Docs-unchanged prose"
+    },
+    {
+      "id": "outside-trailer-ignores-scissors",
+      "find": "  const cut = lines.findIndex((line) => SCISSORS_RE.test(line))",
+      "replace": "  const cut = -1",
+      "expectRed": ["E8 waiver line after a scissors cut is not reported as outside the paragraph"],
+      "note": "outside-paragraph lines ignore the scissors cut"
+    },
+    {
+      "id": "removed-page-remedy-offers-trailer",
+      "find": "delete \\`${slug}.md\\``",
+      "replace": "delete or update \\`${slug}.md\\`, or add trailer \\`Docs-unchanged: ${slug} — <reason>\\``",
+      "expectRed": [
+        "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer"
+      ],
+      "note": "removed-page finding offers a remedy that leaves the orphan check failing"
+    },
+    {
+      "id": "reason-length-counts-punctuation",
+      "find": "    if (letterCount(reason) < MIN_REASON) {",
+      "replace": "    if (reason.replace(/\\s/g, '').length < MIN_REASON) {",
+      "expectRed": [
+        "B7 punctuation-padded empty reason in a Docs-unchanged trailer exits 1",
+        "G1 waiver reason of 20 punctuation characters exits 1 naming students",
+        "G2 waiver reason with 14 letters padded past 20 characters exits 1"
+      ],
+      "note": "trailer reason counts non-letters"
+    },
+    {
+      "id": "exempt-reason-counts-punctuation",
+      "find": "letterCount(entry.reason) < MIN_REASON) {",
+      "replace": "entry.reason.replace(/\\s/g, '').length < MIN_REASON) {",
+      "expectRed": ["G5 manifest exempt reason of 20 punctuation characters exits 1"],
+      "note": "exempt reason counts non-letters"
+    },
+    {
+      "id": "test-support-dirs-not-ignored",
+      "find": "  p.split('/').some((seg) => ['_test', '__fixtures__', '__integration__'].includes(seg))",
+      "replace": "  false",
+      "expectRed": [
+        "G4 test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
+        "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change"
+      ],
+      "note": "test-support dirs"
+    },
+    {
+      "id": "testkit-basename-not-ignored",
+      "find": "/\\.(?:test|spec|testkit)\\./.test(",
+      "replace": "/\\.(?:test|spec)\\./.test(",
+      "expectRed": [
+        "G4 test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change"
+      ],
+      "note": "test-support basename .testkit."
+    },
+    {
+      "id": "base-slugs-not-known",
+      "find": ", ...sanitisePages(baseManifest)",
+      "replace": "",
+      "expectRed": ["H1 waiver naming a page that exists only at base is not an unknown page"],
+      "note": "known-slug set drops base-manifest slugs"
+    },
+    {
+      "id": "base-field-error-demand-dropped",
+      "find": "parseManifest(baseText).manifest",
+      "replace": "(({ manifest, errors }) => (errors.length ? { pages: [], exempt: [] } : manifest))(parseManifest(baseText))",
+      "expectRed": [
+        "B4 unparseable base pages.json exits 2",
+        "B4 wrong-shape base pages.json exits 2",
+        "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students"
+      ],
+      "note": "base manifest with field errors contributes no demand"
+    },
+    {
+      "id": "use-server-prologue-first-line-only",
+      "find": "const isUseServer = declaresUseServer",
+      "replace": "const isUseServer = (t) => /^(['\"])use server\\1/.test(t.trimStart())",
+      "expectRed": [
+        "A3 uncovered use server after comments exits 1",
+        "J2 a use-server file with a use-strict prologue first and no cover exits 1 naming the file"
+      ],
+      "note": "'use server' detection reads the first line only"
+    },
+    {
+      "id": "waiver-crlf-not-normalised",
+      "find": "const message = rawMessage.replace(/\\r\\n/g, '\\n')",
+      "replace": "const message = rawMessage",
+      "expectRed": ["J3 a CRLF commit message with a valid Docs-unchanged trailer exits 0"],
+      "note": "waiver parsing keeps CRLF"
+    },
+    {
+      "id": "base-null-slug-entries-kept",
+      "find": "    .filter((p) => typeof p === 'object' && p !== null && isString(p.slug))",
+      "replace": "    .filter(() => true)",
+      "expectRed": [
+        "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
+      ],
+      "note": "base pages: null / non-string-slug entries kept"
+    }
+  ]
+}
