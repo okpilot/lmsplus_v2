@@ -13,7 +13,8 @@
     ".claude/hooks/check-docs-freshness.round6.test.mjs",
     ".claude/hooks/check-docs-freshness.base-slug-waiver.test.mjs",
     ".claude/hooks/check-docs-freshness.review-fixes.test.mjs",
-    ".claude/hooks/check-docs-freshness.scope.test.mjs"
+    ".claude/hooks/check-docs-freshness.scope.test.mjs",
+    ".claude/hooks/check-docs-freshness.status.test.mjs"
   ],
   "mutations": [
     {
@@ -153,10 +154,24 @@
     },
     {
       "id": "live-page-covers-check-dropped",
-      "find": "  if (page.status === 'live' && Array.isArray(page.covers) && page.covers.length === 0) {",
-      "replace": "  if (false) {",
+      "find": "    (page.status === 'live' || page.status === 'building') &&\n    Array.isArray(page.covers) &&\n    page.covers.length === 0\n  ) {",
+      "replace": "    false &&\n    Array.isArray(page.covers) &&\n    page.covers.length === 0\n  ) {",
       "expectRed": ["A1 manifest error exits 1: live page without covers"],
       "note": "manifest: live page needs covers"
+    },
+    {
+      "id": "status-building-dropped",
+      "find": "new Set(['live', 'building', 'planned'])",
+      "replace": "new Set(['live', 'planned'])",
+      "expectRed": [],
+      "note": "manifest: building is a valid status"
+    },
+    {
+      "id": "building-covers-not-required",
+      "find": "(page.status === 'live' || page.status === 'building') &&",
+      "replace": "page.status === 'live' &&",
+      "expectRed": [],
+      "note": "manifest: building page needs covers"
     },
     {
       "id": "page-without-md-check-dropped",

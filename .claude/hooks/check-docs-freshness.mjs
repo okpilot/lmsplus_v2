@@ -7,7 +7,7 @@
 // Exit:   0 = clean   1 = at least one finding   2 = the check COULD NOT RUN (BLOCKING)
 //
 // Checks (all run, findings accumulate):
-//   1 manifest `apps/web/content/docs/pages.json` is valid; every page has `<slug>.md`, no orphan `.md`
+//   1 manifest `apps/web/content/docs/pages.json` is valid (status live|building|planned; live and building need covers); every page has `<slug>.md`, no orphan `.md`
 //   2 every `covers` / `exempt.path` glob matches >= 1 tracked file
 //   3 every tracked non-test file under apps/web (docs content excluded) is covered or exempt
 //   4 every page covering a changed path has its `.md` in the branch diff or a waiver trailer
@@ -37,7 +37,7 @@ const letterCount = (s) => (s.match(/[a-zA-Z]/g) ?? []).length
 const SLUG = '[a-z0-9]+(?:-[a-z0-9]+)*'
 const SLUG_RE = new RegExp(`^${SLUG}$`)
 const SECTIONS = new Set(['start', 'students', 'admin', 'account', 'planned'])
-const STATUSES = new Set(['live', 'planned'])
+const STATUSES = new Set(['live', 'building', 'planned'])
 const TRAILER_RE = new RegExp(`^Docs-unchanged:\\s*(${SLUG})(?:\\s*[—:]\\s*|\\s+-\\s+)(.+?)\\s*$`)
 const PREFIX = '✖ docs-freshness guard'
 
@@ -87,10 +87,14 @@ function pageErrors(page, i, seen) {
     errors.push(`${where}.section "${page.section}" is not one of ${[...SECTIONS].join(', ')}`)
   }
   if (isString(page.status) && !STATUSES.has(page.status)) {
-    errors.push(`${where}.status "${page.status}" is not live or planned`)
+    errors.push(`${where}.status "${page.status}" is not live, building or planned`)
   }
-  if (page.status === 'live' && Array.isArray(page.covers) && page.covers.length === 0) {
-    errors.push(`${where} ("${page.slug}") is live and needs at least one covers glob`)
+  if (
+    (page.status === 'live' || page.status === 'building') &&
+    Array.isArray(page.covers) &&
+    page.covers.length === 0
+  ) {
+    errors.push(`${where} ("${page.slug}") is ${page.status} and needs at least one covers glob`)
   }
   return errors
 }
