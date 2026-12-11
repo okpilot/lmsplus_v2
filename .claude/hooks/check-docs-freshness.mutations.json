@@ -79,6 +79,7 @@
         "B2 deleting a page from the manifest with its .md while editing a covered file exits 0",
         "B3 base without pages.json runs on the HEAD manifest only",
         "B4b base manifest with a field error the branch fixes still supplies demand and exits 0 when satisfied",
+        "B6 a spec file under apps/web needs no cover",
         "H1 waiver naming a page that exists only at base is not an unknown page",
         "A10 clean baseline with no branch changes exits 0",
         "A3 file matched by a cover exits 0",
@@ -101,14 +102,14 @@
         "G4 test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
         "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
         "G4 test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change",
-        "C2 trailer with no space before the em dash parses the slug and exits 0",
-        "C3 base page with a string covers, fixed on the branch, exits 0",
-        "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0",
         "K3 plain code file matched by an exempt entry exits 0",
         "K4 docs content under apps/web/content/docs needs no cover",
         "K5 test files and _test fixtures under apps/web need no cover",
         "K6 uncovered file outside apps/web needs no cover",
-        "B6 a spec file under apps/web needs no cover"
+        "K7 non-spec e2e helper under apps/web/e2e needs no cover",
+        "C2 trailer with no space before the em dash parses the slug and exits 0",
+        "C3 base page with a string covers, fixed on the branch, exits 0",
+        "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
       ],
       "note": "clean exit forced to 1"
     },
@@ -299,7 +300,8 @@
       "expectRed": [
         "B6 a spec file under apps/web needs no cover",
         "A7 test-file-only change under a covered dir requires no page",
-        "K5 test files and _test fixtures under apps/web need no cover"
+        "K5 test files and _test fixtures under apps/web need no cover",
+        "K7 non-spec e2e helper under apps/web/e2e needs no cover"
       ],
       "note": "scope: .spec. not ignored"
     },
@@ -584,6 +586,7 @@
         "K4 docs content under apps/web/content/docs needs no cover",
         "K5 test files and _test fixtures under apps/web need no cover",
         "K6 uncovered file outside apps/web needs no cover",
+        "K7 non-spec e2e helper under apps/web/e2e needs no cover",
         "C2 trailer with no space before the em dash parses the slug and exits 0",
         "C3 base page with a string covers, fixed on the branch, exits 0",
         "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
@@ -628,6 +631,7 @@
         "K4 docs content under apps/web/content/docs needs no cover",
         "K5 test files and _test fixtures under apps/web need no cover",
         "K6 uncovered file outside apps/web needs no cover",
+        "K7 non-spec e2e helper under apps/web/e2e needs no cover",
         "C2 trailer with no space before the em dash parses the slug and exits 0",
         "C3 base page with a string covers, fixed on the branch, exits 0",
         "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
