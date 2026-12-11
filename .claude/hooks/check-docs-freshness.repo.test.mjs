@@ -142,7 +142,7 @@ for (const [name, path, body] of FEATURES) {
 }
 
 // GROUP: check-docs-freshness-always-blocks
-test('A3 feature file matched by a cover exits 0', () =>
+test('A3 file matched by a cover exits 0', () =>
   withRepo((r) => {
     baseline(r, {
       extra: { 'apps/web/app/app/admin/students/actions.ts': "'use server'\nexport const a = 1\n" },

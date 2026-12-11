@@ -243,8 +243,7 @@
         "apps/web/lib/auth/set-password-link.ts",
         "apps/web/lib/auth/recovery-code.ts",
         "apps/web/lib/auth/email-otp-config.ts",
-        "apps/web/lib/design/email-colours.ts",
-        "apps/web/lib/email/resend.ts"
+        "apps/web/lib/design/email-colours.ts"
       ]
     },
     {
@@ -298,8 +297,7 @@
         "apps/web/lib/email/format-expiry.ts",
         "apps/web/lib/email/templates/internal-exam-code.ts",
         "apps/web/lib/email/templates/sitting-*.ts",
-        "apps/web/lib/design/email-colours.ts",
-        "apps/web/lib/email/resend.ts"
+        "apps/web/lib/design/email-colours.ts"
       ]
     },
     {
@@ -326,7 +324,8 @@
         "apps/web/lib/utils/sitting-status.ts",
         "apps/web/lib/utils/sitting-mode-label.ts",
         "apps/web/lib/utils/ended-label.ts",
-        "apps/web/lib/session-deadline.ts"
+        "apps/web/lib/session-deadline.ts",
+        "apps/web/app/app/_hooks/use-refresh-on-interval.ts"
       ]
     },
     {
@@ -352,8 +351,7 @@
         "apps/web/lib/auth/is-session-expired-error.ts",
         "apps/web/lib/auth/password-pending-marker.ts",
         "apps/web/lib/email/templates/recovery-code.ts",
-        "apps/web/lib/design/email-colours.ts",
-        "apps/web/lib/email/resend.ts"
+        "apps/web/lib/design/email-colours.ts"
       ]
     },
     {
@@ -546,10 +544,6 @@
       "reason": "Session runner piece that no route renders; only its own unit tests import it."
     },
     {
-      "path": "apps/web/app/app/_hooks/use-refresh-on-interval.ts",
-      "reason": "Generic React hook shared by several pages; the pages that call it own the feature."
-    },
-    {
       "path": "apps/web/app/app/_hooks/use-scoped-selection.ts",
       "reason": "Generic React hook shared by several pages; the pages that call it own the feature."
     },
@@ -650,7 +644,35 @@
       "reason": "Session token verification plumbing; the sign-in rules users see live in the proxy and auth routes."
     },
     {
-      "path": "apps/web/lib/design/**",
+      "path": "apps/web/lib/design/build-tokens-css.ts",
+      "reason": "Design token maths and colour palettes, with no feature behaviour of their own."
+    },
+    {
+      "path": "apps/web/lib/design/colour-dark.ts",
+      "reason": "Design token maths and colour palettes, with no feature behaviour of their own."
+    },
+    {
+      "path": "apps/web/lib/design/colour-light.ts",
+      "reason": "Design token maths and colour palettes, with no feature behaviour of their own."
+    },
+    {
+      "path": "apps/web/lib/design/colour.ts",
+      "reason": "Design token maths and colour palettes, with no feature behaviour of their own."
+    },
+    {
+      "path": "apps/web/lib/design/contrast.ts",
+      "reason": "Design token maths and colour palettes, with no feature behaviour of their own."
+    },
+    {
+      "path": "apps/web/lib/design/fluid.ts",
+      "reason": "Design token maths and colour palettes, with no feature behaviour of their own."
+    },
+    {
+      "path": "apps/web/lib/design/mix.ts",
+      "reason": "Design token maths and colour palettes, with no feature behaviour of their own."
+    },
+    {
+      "path": "apps/web/lib/design/scale.ts",
       "reason": "Design token maths and colour palettes, with no feature behaviour of their own."
     },
     {
@@ -668,6 +690,10 @@
     {
       "path": "apps/web/scripts/**",
       "reason": "Developer scripts for seeding, content import and local setup, run offline and never by the app."
+    },
+    {
+      "path": "apps/web/lib/email/resend.ts",
+      "reason": "Email transport and retry handling; the pages that send an email own what it says."
     }
   ]
 }
