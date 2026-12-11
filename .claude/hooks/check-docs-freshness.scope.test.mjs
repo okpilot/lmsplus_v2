@@ -70,3 +70,11 @@ test('K6 uncovered file outside apps/web needs no cover', () =>
     const res = runGuard(r)
     assert.equal(res.status, 0, res.stderr)
   }))
+
+// GROUP: e2e-dir-not-ignored
+test('K7 non-spec e2e helper under apps/web/e2e needs no cover', () =>
+  withRepo((r) => {
+    baseline(r, { extra: { 'apps/web/e2e/helpers/x.ts': PLAIN } })
+    const res = runGuard(r)
+    assert.equal(res.status, 0, res.stderr)
+  }))

@@ -478,7 +478,23 @@
       "reason": "Shared UI primitive used across many pages, with no feature behaviour of its own."
     },
     {
-      "path": "apps/web/components/kit/**",
+      "path": "apps/web/components/kit/inset-panel.tsx",
+      "reason": "Shared UI primitive used across many pages, with no feature behaviour of its own."
+    },
+    {
+      "path": "apps/web/components/kit/kbd.tsx",
+      "reason": "Shared UI primitive used across many pages, with no feature behaviour of its own."
+    },
+    {
+      "path": "apps/web/components/kit/status-note.tsx",
+      "reason": "Shared UI primitive used across many pages, with no feature behaviour of its own."
+    },
+    {
+      "path": "apps/web/components/kit/status-text.tsx",
+      "reason": "Shared UI primitive used across many pages, with no feature behaviour of its own."
+    },
+    {
+      "path": "apps/web/components/kit/subject-code.tsx",
       "reason": "Shared UI primitive used across many pages, with no feature behaviour of its own."
     },
     {
@@ -494,7 +510,15 @@
       "reason": "Shared UI primitive used across many pages, with no feature behaviour of its own."
     },
     {
-      "path": "apps/web/components/admin/**",
+      "path": "apps/web/components/admin/list-card.tsx",
+      "reason": "Shared admin layout primitives (card, section, row menu) with no feature behaviour of their own."
+    },
+    {
+      "path": "apps/web/components/admin/row-menu.tsx",
+      "reason": "Shared admin layout primitives (card, section, row menu) with no feature behaviour of their own."
+    },
+    {
+      "path": "apps/web/components/admin/section.tsx",
       "reason": "Shared admin layout primitives (card, section, row menu) with no feature behaviour of their own."
     },
     {
@@ -658,7 +682,7 @@
       "reason": "Design token maths and colour palettes, with no feature behaviour of their own."
     },
     {
-      "path": "apps/web/lib/grading/**",
+      "path": "apps/web/lib/grading/normalize-answer.ts",
       "reason": "Answer normalisation copy used only by offline content authoring scripts, not by any page."
     },
     {

@@ -491,6 +491,13 @@
       "note": "test-support dirs"
     },
     {
+      "id": "e2e-dir-not-ignored",
+      "find": "  p.startsWith('apps/web/e2e/') ||\n",
+      "replace": "",
+      "expectRed": ["K7 non-spec e2e helper under apps/web/e2e needs no cover"],
+      "note": "e2e dir excluded from scope"
+    },
+    {
       "id": "testkit-basename-not-ignored",
       "find": "/\\.(?:test|spec|testkit)\\./.test(",
       "replace": "/\\.(?:test|spec)\\./.test(",

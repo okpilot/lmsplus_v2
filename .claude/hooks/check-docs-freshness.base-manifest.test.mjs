@@ -180,7 +180,7 @@ test('B5 uncovered route.js and page.ts exit 1 as coverage findings', () =>
 test('B6 a spec file under apps/web needs no cover', () =>
   withRepo((r) => {
     baseline(r, {
-      extra: { 'apps/web/app/z/thing.spec.ts': "'use server'\nexport const a = 1\n" },
+      extra: { 'apps/web/app/z/thing.spec.ts': 'export const a = 1\n' },
     })
     const res = runGuard(r)
     assert.equal(res.status, 0, res.stderr)
