@@ -41,7 +41,10 @@
         "apps/web/app/app/_components/wordmark.tsx",
         "apps/web/lib/deployment-version.ts",
         "apps/web/lib/stale-deployment.ts",
-        "apps/web/app/api/version/route.ts"
+        "apps/web/app/api/version/route.ts",
+        "apps/web/app/_components/history-guard.tsx",
+        "apps/web/lib/history-guard.ts",
+        "apps/web/lib/queries/my-courses.ts"
       ]
     },
     {
@@ -91,7 +94,6 @@
       "issues": [],
       "covers": [
         "apps/web/app/app/quiz/**",
-        "apps/web/lib/queries/load-session-questions.ts",
         "apps/web/lib/queries/load-quiz-session-state.ts",
         "apps/web/app/app/_types/session.ts",
         "apps/web/app/app/_components/answer-options.tsx",
@@ -187,7 +189,8 @@
         "apps/web/lib/queries/quiz-question-counts.ts",
         "apps/web/lib/queries/quiz-subject-queries.ts",
         "apps/web/lib/queries/quiz-topic-trees.ts",
-        "apps/web/lib/queries/load-session-question-row.ts"
+        "apps/web/lib/queries/load-session-question-row.ts",
+        "apps/web/lib/queries/load-session-diagram-guards.ts"
       ]
     },
     {
@@ -249,7 +252,8 @@
         "apps/web/lib/auth/recovery-code.ts",
         "apps/web/lib/auth/email-otp-config.ts",
         "apps/web/lib/design/email-colours.ts",
-        "apps/web/lib/audit/record-auth-event.ts"
+        "apps/web/lib/audit/record-auth-event.ts",
+        "apps/web/lib/utils/escape-like.ts"
       ]
     },
     {
@@ -258,7 +262,7 @@
       "section": "admin",
       "status": "live",
       "issues": [],
-      "covers": ["apps/web/app/app/admin/questions/**"]
+      "covers": ["apps/web/app/app/admin/questions/**", "apps/web/lib/utils/escape-like.ts"]
     },
     {
       "slug": "syllabus",
@@ -305,7 +309,8 @@
         "apps/web/lib/email/templates/sitting-*.ts",
         "apps/web/lib/design/email-colours.ts",
         "apps/web/app/app/quiz/report/_components/staff-extensions.tsx",
-        "apps/web/app/app/quiz/report/_components/staff-report-breakdown.tsx"
+        "apps/web/app/app/quiz/report/_components/staff-report-breakdown.tsx",
+        "apps/web/lib/utils/escape-like.ts"
       ]
     },
     {
@@ -367,7 +372,8 @@
         "apps/web/lib/auth/build-jwks.ts",
         "apps/web/lib/auth/fetch-build-jwks.ts",
         "apps/web/lib/auth/verify-session-user.ts",
-        "apps/web/lib/audit/record-auth-event.ts"
+        "apps/web/lib/audit/record-auth-event.ts",
+        "apps/web/lib/utils/escape-like.ts"
       ]
     },
     {
@@ -601,10 +607,6 @@
     },
     {
       "path": "apps/web/lib/utils/after-page-load.ts",
-      "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
-    },
-    {
-      "path": "apps/web/lib/utils/escape-like.ts",
       "reason": "Plain helper with no user-facing behaviour of its own; the pages that call it own the feature."
     },
     {
