@@ -116,6 +116,16 @@ describe('SidebarNav', () => {
     expect(within(nav).queryByRole('link', { name: 'Students' })).not.toBeInTheDocument()
   })
 
+  it('shows the Docs link to admins', () => {
+    const nav = renderNav({ userRole: 'admin' })
+    expect(within(nav).getByRole('link', { name: 'Docs' })).toHaveAttribute('href', '/app/docs')
+  })
+
+  it.each(['student', 'instructor'])('hides the Docs link from a %s', (userRole) => {
+    const nav = renderNav({ userRole })
+    expect(within(nav).queryByRole('link', { name: 'Docs' })).not.toBeInTheDocument()
+  })
+
   it('renders the footer', () => {
     renderNav()
     expect(screen.getByTestId('sidebar-footer')).toBeInTheDocument()

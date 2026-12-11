@@ -84,6 +84,24 @@ describe('AppShell', () => {
     expect(screen.getByText('Session content')).toBeInTheDocument()
   })
 
+  it.each(['/app/docs', '/app/docs/overview'])('renders %s in fullscreen mode', (path) => {
+    mockUsePathname.mockReturnValue(path)
+    render(<AppShell>Docs content</AppShell>)
+
+    expect(screen.queryByTestId('sidebar-nav')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('phone-top-bar')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('mobile-nav')).not.toBeInTheDocument()
+    expect(screen.getByText('Docs content')).toBeInTheDocument()
+  })
+
+  it.each(['/app/admin/docs', '/app/docsx'])('keeps the sidebar on %s', (path) => {
+    mockUsePathname.mockReturnValue(path)
+    render(<AppShell>Other content</AppShell>)
+
+    expect(screen.getByTestId('sidebar-nav')).toBeInTheDocument()
+    expect(screen.getByTestId('mobile-nav')).toBeInTheDocument()
+  })
+
   it('renders children in both normal and fullscreen modes', () => {
     mockUsePathname.mockReturnValue('/app/dashboard')
     const { rerender } = render(<AppShell>Normal child</AppShell>)

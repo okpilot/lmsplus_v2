@@ -86,6 +86,8 @@ const SIMPLE: ReadonlyArray<readonly [string, string, string]> = [
   ['breakpoint-sm', '40rem', 'AC1 breakpoint'],
   ['breakpoint-lg', '64rem', 'AC1 breakpoint'],
   ['breakpoint-tiny', '23.4375rem', 'AC1 breakpoint'],
+  ['breakpoint-wide', '75rem', 'AC1 breakpoint'],
+  ['leading-prose', '1.75', 'leading role'],
 ]
 
 describe('AC1 scale records', () => {
@@ -115,6 +117,14 @@ describe('AC1 scale records', () => {
 
   it('CONTAINERS gains the seven new keys', () => {
     for (const k of Object.keys(CONTAINERS)) expect(Object.keys(scale.CONTAINERS)).toContain(k)
+  })
+
+  it('LEADING holds the prose line height', () => {
+    expect(scale.LEADING).toEqual({ prose: 1.75 })
+  })
+
+  it('BREAKPOINTS wide is 75rem', () => {
+    expect(scale.BREAKPOINTS.wide).toBe('75rem')
   })
 
   it('BREAKPOINTS lg equals DESKTOP_FROM', () => {

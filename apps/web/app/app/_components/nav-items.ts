@@ -11,6 +11,7 @@ export type NavItem = {
     | 'settings'
     | 'clipboard-check'
     | 'shield-check'
+    | 'help-circle'
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -29,6 +30,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   { href: '/app/admin/students', label: 'Students', icon: 'users' },
   { href: '/app/admin/exam-config', label: 'Exam Config', icon: 'clipboard-check' },
   { href: '/app/admin/internal-exams', label: 'Internal Exams', icon: 'shield-check' },
+  { href: '/app/docs', label: 'Docs', icon: 'help-circle' },
 ]
 
 export const INVIGILATOR_NAV_ITEMS: NavItem[] = [

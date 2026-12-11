@@ -56,6 +56,17 @@ describe('useTabBarModel', () => {
     expect(labels).not.toContain('Exam invigilation')
   })
 
+  it('includes Docs for admins', () => {
+    const { result } = renderHook(() => useTabBarModel('/app/dashboard', { userRole: 'admin' }, 30))
+    expect(result.current.visible.map((i) => i.label)).toContain('Docs')
+  })
+
+  it.each(['student', 'instructor'])('hides Docs from a %s', (userRole) => {
+    const { result } = renderHook(() => useTabBarModel('/app/dashboard', { userRole }, 30))
+    const all = [...result.current.visible, ...result.current.hidden]
+    expect(all.map((i) => i.label)).not.toContain('Docs')
+  })
+
   it('resolves the active tab on a sitting sub-path', () => {
     const { result } = renderHook(() =>
       useTabBarModel('/app/invigilation/abc', { userRole: 'instructor' }, 20),

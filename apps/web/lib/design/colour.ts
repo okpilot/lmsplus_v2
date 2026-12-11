@@ -112,6 +112,7 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ['foreground', 'popover', TEXT],
   ['foreground', 'overlay', TEXT],
   ['foreground', 'muted', TEXT],
+  ['foreground', 'highlight', TEXT],
   ['card-foreground', 'card', TEXT],
   ['popover-foreground', 'popover', TEXT],
   ['secondary-foreground', 'secondary', TEXT],

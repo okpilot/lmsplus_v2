@@ -52,6 +52,7 @@ describe('settled colour values', () => {
     ['info-solid', 'oklch(0.72 0.12 195)', 'oklch(0.7 0.1 195)'],
     ['info-foreground', 'oklch(0.2 0.01 195)', 'oklch(0.2 0.01 195)'],
     ['series-2', 'oklch(0.55 0.19 258)', 'oklch(0.7 0.15 258)'],
+    ['highlight', 'oklch(0.93 0.11 95)', 'oklch(0.42 0.09 95)'],
   ]
   for (const [name, light, dark] of pins) {
     it(`${name} is ${light} in light and ${dark} in dark`, () => {

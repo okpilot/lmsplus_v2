@@ -42,6 +42,8 @@ export const LIGHT = {
   // destructive = danger text shade; foreground is white on it
   destructive: DANGER,
   'destructive-foreground': 'oklch(0.99 0 0)',
+  // search match fill under foreground text (kit/highlight)
+  highlight: 'oklch(0.93 0.11 95)',
   data: 'oklch(0.61 0.009 255)',
   'data-strong': 'oklch(0.4 0.009 255)',
   'data-goal': 'oklch(0.59 0.15 150)',

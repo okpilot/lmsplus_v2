@@ -15,6 +15,7 @@ import {
   ICON_SIZES,
   ICON_SPACING_KEYS,
   LAYOUT,
+  LEADING,
   OPACITY,
   RADIUS,
   RADIUS_KEYS,
@@ -110,6 +111,7 @@ function themeDecls(): Decl[] {
   out.push(['--tracking-*', 'initial'], ['--font-weight-*', 'initial'])
   for (const [k, v] of Object.entries(TRACKING)) out.push([`--tracking-${k}`, v])
   for (const [k, v] of Object.entries(FONT_WEIGHTS)) out.push([`--font-weight-${k}`, v])
+  for (const [k, v] of Object.entries(LEADING)) out.push([`--leading-${k}`, v])
   out.push(...spacingDecls())
   out.push(...widthDecls())
   out.push(['--radius-*', 'initial'])

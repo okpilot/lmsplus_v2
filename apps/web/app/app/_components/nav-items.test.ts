@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ADMIN_NAV_ITEMS,
   INVIGILATOR_NAV_ITEMS,
   isActivePath,
   NAV_ITEMS,
@@ -94,5 +95,19 @@ describe('INVIGILATOR_NAV_ITEMS', () => {
   it('stays out of the student navigation list and sidebar groups', () => {
     const hrefs = [...NAV_ITEMS, ...SIDEBAR_GROUPS.flatMap((g) => g.items)].map((i) => i.href)
     expect(hrefs).not.toContain('/app/invigilation')
+  })
+})
+
+describe('ADMIN_NAV_ITEMS', () => {
+  it('ends with the Docs item', () => {
+    expect(ADMIN_NAV_ITEMS.at(-1)).toEqual({
+      href: '/app/docs',
+      label: 'Docs',
+      icon: 'help-circle',
+    })
+  })
+
+  it('still starts with the admin Dashboard item', () => {
+    expect(ADMIN_NAV_ITEMS[0]?.href).toBe('/app/admin/dashboard')
   })
 })

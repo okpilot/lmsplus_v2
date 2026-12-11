@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { ROW_CLASS, RowIcon, SidebarItem } from './sidebar-item'
 
 const ITEM = { href: '/app/quiz', label: 'Quiz', icon: 'file-question' } as const
@@ -41,6 +41,20 @@ describe('SidebarItem', () => {
     expect(link.className).toMatch(/(?<![\w-])text-caption(?![\w-])/)
     expect(link.className).not.toContain('text-[13px]')
     expect(link.querySelector('svg')?.getAttribute('class')).toContain('size-icon-nav')
+  })
+})
+
+describe('SidebarItem onClick', () => {
+  it('calls onClick when the link is clicked', () => {
+    const onClick = vi.fn()
+    render(<SidebarItem item={ITEM} active={false} onClick={onClick} />)
+    fireEvent.click(screen.getByRole('link', { name: 'Quiz' }))
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders and clicks without error when onClick is absent', () => {
+    render(<SidebarItem item={ITEM} active={false} />)
+    expect(() => fireEvent.click(screen.getByRole('link', { name: 'Quiz' }))).not.toThrow()
   })
 })
 

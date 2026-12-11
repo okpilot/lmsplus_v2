@@ -1,3 +1,4 @@
+import { CircleHelp } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -11,9 +12,10 @@ type IconName =
   | 'settings'
   | 'clipboard-check'
   | 'shield-check'
+  | 'help-circle'
 type NavIconProps = { name: IconName; className?: string }
 
-const ICON_PATHS: Record<IconName, ReactNode> = {
+const ICON_PATHS: Record<Exclude<IconName, 'help-circle'>, ReactNode> = {
   home: (
     <>
       <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
@@ -81,6 +83,9 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
 }
 
 export function NavIcon({ name, className = 'size-icon-lg' }: Readonly<NavIconProps>) {
+  if (name === 'help-circle') {
+    return <CircleHelp className={cn('stroke-icon', className)} aria-hidden="true" />
+  }
   const paths = ICON_PATHS[name]
   if (!paths) return null
   return (
