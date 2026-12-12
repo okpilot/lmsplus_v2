@@ -906,7 +906,7 @@ async function findLiveNumbersInScope(scope: ReplaceScope): Promise<string[]> {
         // Not `.select('*')` on `questions`. Nothing was exposed — `head: true` returns no rows,
         // and this is a service-role script, not a student path, so security.md rule 1 ("never
         // SELECT * questions FOR STUDENTS") was not actually breached. But the ban is written
-        // without that qualifier in `.coderabbit.yaml`, and it is enforced by REVIEWERS reading
+        // without that qualifier in `.github/review/security-rules.md`, and it is enforced by REVIEWERS reading
         // the call shape — there is no mechanical guard, though the pre-push security-auditor does look —
         // so the bare `*` costs a review round every
         // time. A named column is free and the count does not care which.

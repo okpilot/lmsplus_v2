@@ -1169,7 +1169,7 @@ async function seed() {
   const { count, error: countErr } = await db
     .from('questions')
     // Named column, not `*` — see import-vfr-rt-content.ts's count leg. head:true returns no rows
-    // so nothing is exposed, but the ban in .coderabbit.yaml carries no exemption and is enforced
+    // so nothing is exposed, but the ban in .github/review/security-rules.md carries no exemption and is enforced
     // by reviewers reading the call shape.
     .select('id', { count: 'exact', head: true })
     .is('deleted_at', null)

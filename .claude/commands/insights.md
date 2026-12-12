@@ -11,7 +11,6 @@ Weekly self-review: analyse project health and audit the agent system.
    - **Test-writer**: verify mock patterns still match codebase (Supabase client shape, auth helpers)
    - **Doc-updater**: confirm watched file list matches actual doc files in repo; note any unresolved steering drift
    - **Security-auditor**: compare checklist in agent definition vs rules in `docs/security.md`
-   - **CodeRabbit**: spot-check last 3 rules in `code-style.md` against `.coderabbit.yaml` path_instructions
    - **Inline guard waivers** — live waivers, never a count (the quoting set is OPEN, §10 cl.2):
      `git grep -n -e 'prose-path-ok:' | grep -v "git grep -n -e"`
      Quotations of the command, re-derive with:
@@ -41,4 +40,3 @@ Weekly self-review: analyse project health and audit the agent system.
 | red-team | ✅/⚠️ | date | summary |
 | security-auditor | ✅/⚠️ | date | summary |
 | plan-critic | ✅/⚠️ | date | summary |
-| coderabbit-sync | ✅/⚠️ | date | summary |

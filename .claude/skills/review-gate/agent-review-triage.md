@@ -1,16 +1,15 @@
-# Agent Rules — coderabbit (cloud PR bot)
+# Agent Rules — review triage (CI reviewer)
 
-> External LLM reviewer on the pushed PR | Trigger: every push to an open PR | Non-blocking locally; a standing `CHANGES_REQUESTED` blocks the merge
+> `github-actions[bot]` reviewer on the pushed PR (`claude-review.yml`) | Trigger: every push to an open PR | A standing `CHANGES_REQUESTED` blocks the merge
 
 ## Purpose
-CodeRabbit reviews the PR diff on GitHub for files in `.coderabbit.yaml` `path_filters` includes. Catches: observability gaps on `.select('id')` chains, runtime guard omissions on RPC casts, cleanup ordering, helper hoisting, error-path consistency.
+The CI reviewer reviews the PR diff on GitHub against `.claude/rules/code-style.md`, `docs/security.md` and `.github/review/security-rules.md`. Catches: observability gaps on `.select('id')` chains, runtime guard omissions on RPC casts, cleanup ordering, helper hoisting, error-path consistency.
 
-Triage runtime: `/coderabbit`. Reply runtime: `/replycoderabbit`. `/coderabbit` and `/replycoderabbit` also cover the CI reviewer's (`github-actions[bot]`) inline threads. This file is binding.
+Triage runtime: `/reviewtriage`. Reply runtime: `/replyreview`. This file is binding.
 
 ## Trigger Conditions
 Runs on every push to an open PR. Nothing local invokes it and no internal round waits on it — its findings arrive after the pre-push gate has already ended.
-- **Silence is not a pass.** A review can be absent through a commit-count auto-pause or an entitlement gate, with no error emitted. Confirm a review exists for the CURRENT head SHA before reading an absence of findings as clean.
-- **A rate limit is a pause, not a pass.** No review on HEAD because the limit was reached means wait for the reset, never merge.
+- **Silence is not a pass.** Confirm a verdict review exists for the CURRENT head SHA before reading an absence of findings as clean.
 
 ## Apply-vs-Defer
 
@@ -18,9 +17,8 @@ The triage table below decides class; verdict is bound by `agent-workflow.md § 
 
 ## Verify Before Acting — MANDATORY GATE
 
-A CodeRabbit finding is a HYPOTHESIS, never an observation. CR sees only a diff — it does not trace
-a `CREATE OR REPLACE` chain, does not know which directories are frozen, and often reasons from a
-superseded definition. Confirm the factual premise against source before ANY edit, including
+A reviewer finding is a HYPOTHESIS, never an observation. It may not trace
+a `CREATE OR REPLACE` chain, know which directories are frozen, or avoid a superseded definition. Confirm the factual premise against source before ANY edit, including
 "obviously right" ones (same defect class as an unverified comment, `code-style.md` §10 — worse,
 since the finding arrives pre-argued and reads as already-checked).
 
@@ -32,7 +30,7 @@ since the finding arrives pre-argued and reads as already-checked).
 | "file X writes / reads column Y" | `grep` the column in that file. Absence is proof; do not infer from the filename. |
 | "constraint / index / policy Z enforces W" | Read the constraint body. Which constraint carries a rule is frequently NOT the one its name suggests. |
 | "this is a type error" / "this is a syntax error" | Run a **scoped** type-check that actually INCLUDES the file (see `agent-workflow.md § Plan Validation`). A green `tsc` from a config that excludes the path proves nothing. |
-| "cite X instead" | Verify X exists AND is current. CR has proposed citing `packages/db/migrations/`, which is FROZEN and carries false history. |
+| "cite X instead" | Verify X exists AND is current. The reviewer has proposed citing `packages/db/migrations/`, which is FROZEN and carries false history. |
 | A count, total, line number, or an EXTENT quantifier (`most`, `every`, `neither`) | Recompute the count; establish the extent against a case that could falsify it (`code-style.md` §10 cl.7). Line numbers drift; prefer citing a grep-able predicate. |
 
 ### Which may be applied on the strength of a green test
@@ -57,8 +55,7 @@ Severity labels (`trivial`, `minor`, `major`, `critical`, `nitpick`, `potential_
 
 ## Where the Loop Stops
 
-CodeRabbit does not converge. Cloud CR on the pushed PR is the authoritative gate on security-path PRs
-(`.coderabbit.yaml` includes); otherwise the CI reviewer is. Never merge on `CHANGES_REQUESTED`, and bind the verdict to the CURRENT head SHA: a `CHANGES_REQUESTED` on a
+The CI reviewer on the pushed PR is the authoritative gate. Never merge on `CHANGES_REQUESTED`, and bind the verdict to the CURRENT head SHA: a `CHANGES_REQUESTED` on a
 superseded commit is cleared by a later review on HEAD.
 
 Its findings land after the pre-push gate has ended, so they are out of scope for this branch's
@@ -67,16 +64,16 @@ review loop.
 ## Handling Results
 
 ### DO
-- Triage via `/coderabbit`; reply via `/replycoderabbit` (CodeRabbit and CI reviewer threads) AFTER the fix is pushed — CR verifies against the remote, so an unpushed SHA leaves the finding open.
+- Triage via `/reviewtriage`; reply via `/replyreview` AFTER the fix is pushed — an unpushed SHA leaves the finding open.
 - Verify the factual premise of every finding against source before triaging (§ Verify Before Acting).
 - Give every finding a terminal disposition — APPLIED, DEFERRED with a filed issue, or SKIPPED with a written reason.
-- For DEFER, file a GitHub Issue with the CR comment context.
+- For DEFER, file a GitHub Issue with the finding's context.
 - Treat `nitpick`/`trivial` findings with the same source-reading rigour as `potential_issue`/`major`.
 - When SKIPPING, give a concrete reason.
 
 ### NEVER
-- Trust CodeRabbit's severity label as a triage shortcut — read the code.
-- Apply every finding to make CodeRabbit silent — refactor-induced bugs creep in.
+- Trust a severity label as a triage shortcut — read the code.
+- Apply every finding to make the reviewer silent — refactor-induced bugs creep in.
 - Skip a finding as "just a nit" — `nitpick`/`trivial` findings have been genuine rule violations.
 - Merge on a standing `CHANGES_REQUESTED`, or read an absent review as an approval.
 - Bypass the skip-with-reason requirement — every skip needs a one-line rationale.
@@ -84,7 +81,7 @@ review loop.
 
 ## Common Pitfalls Observed
 
-Patterns observed triaging cloud CR — findings it catches that our internal agents miss, and its own failure modes. An open list; add as new ones surface.
+Patterns observed triaging reviewer findings — what it catches that internal agents miss, and its failure modes. An open list; add as new ones surface.
 
 1. **Service-role cleanup discarding `.select('id')` result.** §5 requires logging on
    `data?.length > 0` even where zero rows is valid.
@@ -92,27 +89,27 @@ Patterns observed triaging cloud CR — findings it catches that our internal ag
 3. **Silent failure paths on cleanup.** `.update(...)` without `{ error }` destructure in afterEach.
 4. **`.clear()` of an in-memory ID set unreachable on cleanup throw.** Needs try/finally.
 5. **Helper functions defined inside a `for`-loop iteration.** Hoist out, pass as parameter.
-6. **CR flags a Postgres guard "missing" without tracing the supersession chain** (EVERY form,
+6. **The reviewer flags a Postgres guard "missing" without tracing the supersession chain** (EVERY form,
    `agent-workflow.md`). Trace to the LATEST definition for the MATCHING SIGNATURE.
    `packages/db/migrations/` is FROZEN with false history — recheck against `supabase/migrations/`.
-7. **CR proposes a fix CONTRADICTING a documented rule/decision — verify first.** Check
+7. **The reviewer proposes a fix CONTRADICTING a documented rule/decision — verify first.** Check
    `code-style.md`/`security.md`/`agent-*.md` before applying any guard-removing or
-   value-relocating suggestion (cloud CR too). The contradiction may live in a code comment, not a
+   value-relocating suggestion (the CI reviewer too). The contradiction may live in a code comment, not a
    rules file. For CSS layout/sizing, MEASURE (localhost repro + `getBoundingClientRect`), don't
    reason about the cascade.
-8. **CR can fabricate a construct that doesn't exist** — duplicate declaration, phantom import,
+8. **The reviewer can fabricate a construct that doesn't exist** — duplicate declaration, phantom import,
    non-existent call site, any severity. Before acting on a claimed SYNTAX/TYPE error, grep for the
    construct and check `tsc` is green under a config that INCLUDES the file (`apps/web/tsconfig.json`
    excludes integration tests; `apps/web/e2e/**` has none, except non-spec `e2e/redteam/*.ts` under `tsconfig.e2e-lib.json`; `apps/web/scripts/**` uses
    `tsconfig.scripts.json` but not every script passes `<Database>` — derive via
    `grep -rlE 'createClient<\s*Database' apps/web/scripts/`). A green suite proves nothing unless a
-   test loads the file. Mirror risk: CR can also assert ABSENCE of a guard that exists — grep either way.
+   test loads the file. Mirror risk: the reviewer can also assert ABSENCE of a guard that exists — grep either way.
    **And a referent OUTSIDE repo-grep visibility** — an issue or PR number, a ticket, a dashboard.
-   CR reads the repository, so it may call a live `#1026` "unsupported" or "stale". Watch the
+   The reviewer reads the repository, so it may call a live `#1026` "unsupported" or "stale". Watch the
    FRAMING, not just the word "exist", and resolve it in the right namespace: `gh issue view <N>`,
    `gh pr view <N>` — confirming the referent exists AND that its subject matches the citation.
-9. **A CR DISPOSITION suggestion is highest-risk to adopt verbatim — diff against 2-3 existing
+9. **A reviewer DISPOSITION suggestion is highest-risk to adopt verbatim — diff against 2-3 existing
    implementations first.** Disposition = the behavioural policy a fix encodes (return-on-error,
-   fallback value, validation posture, retry-vs-fail); CR sees only the diff, not the convention,
+   fallback value, validation posture, retry-vs-fail); the reviewer sees only the diff, not the convention,
    and can invert the codebase's. Find 2-3 nearest same-operation implementations, match their
-   disposition, record any divergence in the CR reply.
+   disposition, record any divergence in the reviewer reply.

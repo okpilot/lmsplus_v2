@@ -15,7 +15,7 @@
         "blocks a production target reached through an exempt directory via ..",
         "blocks a production file whose path contains apps/web/e2e/ below another directory",
         "blocks a production edit in any worktree under .claude/worktrees while locked",
-        "allows a root .coderabbit.yaml edit but blocks a nested one while armed",
+        "allows a root .claude/md-allowlist.json edit but blocks a nested one while armed",
         "blocks an armed edit when the hook runs from an agent worktree copy",
         "blocks a NotebookEdit of a production path while the gate is armed",
         "blocks an armed edit of the enforcement file .claude/hooks/review-gate.js",

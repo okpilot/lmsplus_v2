@@ -213,12 +213,6 @@
       ]
     },
     {
-      "id": "yaml-not-graded-whole-file",
-      "find": "  if (ext === '.yaml' || ext === '.yml') {",
-      "replace": "  if (false) {",
-      "expectRed": ["grades a yaml file whole, not only its comment lines"]
-    },
-    {
       "id": "spec-tree-not-excluded",
       "find": "  if (path.startsWith(SPEC_PREFIX)) return false",
       "replace": "  if (false) return false",
@@ -569,10 +563,7 @@
       "id": "unknown-extension-falls-through-to-markdown",
       "find": "  if (COMMENT_EXT.has(ext)) return commentProse(content)\n  return []",
       "replace": "  if (COMMENT_EXT.has(ext)) return commentProse(content)\n  return markdownProse(content)",
-      "expectRed": [
-        "treats a file with no prose form as carrying none",
-        "grades a yaml file whole, not only its comment lines"
-      ]
+      "expectRed": ["treats a file with no prose form as carrying none"]
     },
     {
       "id": "run-log-not-excluded",

@@ -112,7 +112,6 @@ const EXPECTED_ROLES = {
   'code-review-skill': 'gate-round',
   'e2e-writer': 'gate-round',
   'red-team': 'conditional',
-  'coderabbit-sync': 'conditional',
   'plan-critic': 'pre-execution',
   'security-auditor': 'pre-push',
   'test-author': 'tests-first',
@@ -215,7 +214,6 @@ const TOP_LEVEL_KEYS = [
   'order',
   'securityPaths',
   'redTeamExtraPaths',
-  'coderabbitSyncTriggers',
   'modelLiteralSites',
   'hooks',
   'guards',
@@ -249,70 +247,23 @@ unusedAliases.length === 0
   ? pass('every model alias is referenced by an agent or a model-literal site')
   : fail(`unreferenced model alias(es): ${unusedAliases.join(', ')}`)
 
-const trackedFiles = (p) => {
+const trackedMatches = (p) => {
   try {
     return execFileSync('git', ['-C', ROOT, 'ls-files', '-z', '--', `:(glob)${p}`], {
       encoding: 'utf8',
     })
       .split('\0')
-      .filter(Boolean)
+      .filter(Boolean).length
   } catch (err) {
     fail(`git ls-files failed for declared path ${p}: ${err.message}`)
     return null
   }
 }
-const trackedMatches = (p) => trackedFiles(p)?.length ?? null
-
-{
-  const lines = readFileSync(join(ROOT, '.coderabbit.yaml'), 'utf8').split('\n')
-  const start = lines.findIndex((l) => /^\s*path_filters:\s*(#.*)?$/.test(l))
-  if (start === -1) fail('.coderabbit.yaml has no path_filters block')
-  else {
-    const indent = lines[start].match(/^\s*/)[0].length
-    const includes = []
-    const excludes = []
-    for (let i = start + 1; i < lines.length; i++) {
-      const l = lines[i]
-      if (l.trim() !== '' && l.match(/^\s*/)[0].length <= indent) break
-      const m = l.match(/^\s*-\s*(?:"([^"]*)"|'([^']*)'|([^#]*?))\s*(?:#.*)?$/)
-      const v = m && (m[1] ?? m[2] ?? m[3])?.trim()
-      if (v?.startsWith('!')) excludes.push(v.slice(1))
-      else if (v) includes.push(v)
-    }
-    for (const p of [...spec.securityPaths, ...spec.redTeamExtraPaths])
-      includes.includes(p)
-        ? pass(`coderabbit path_filters includes: ${p}`)
-        : fail(`.coderabbit.yaml path_filters lacks include: ${p}`)
-    for (const p of new Set([...includes, ...spec.securityPaths, ...spec.redTeamExtraPaths])) {
-      const n = trackedMatches(p)
-      if (n === null) continue
-      n > 0
-        ? pass(`coderabbit include matches a tracked file: ${p}`)
-        : fail(`coderabbit include matches no tracked file: ${p}`)
-    }
-    const included = new Set()
-    for (const p of new Set([...includes, ...spec.securityPaths, ...spec.redTeamExtraPaths]))
-      for (const f of trackedFiles(p) ?? []) included.add(f)
-    for (const x of excludes) {
-      const hidden = (trackedFiles(x) ?? []).filter((f) => included.has(f))
-      hidden.length === 0
-        ? pass(`coderabbit exclude hides no included file: !${x}`)
-        : fail(`coderabbit exclude !${x} hides included file(s): ${hidden.slice(0, 3).join(', ')}`)
-    }
-  }
-}
-
-for (const t of spec.coderabbitSyncTriggers) {
-  if (t.includes('*')) {
-    const dir = t.slice(0, t.lastIndexOf('/'))
-    existsSync(join(ROOT, dir))
-      ? pass(`glob trigger's directory exists: ${dir}/`)
-      : fail(`glob trigger's directory does not exist: ${dir}/`)
-    continue
-  }
-  existsSync(join(ROOT, t))
-    ? pass(`coderabbit-sync trigger exists: ${t}`)
-    : fail(`coderabbit-sync trigger does not exist: ${t}`)
+for (const p of [...spec.securityPaths, ...spec.redTeamExtraPaths]) {
+  const matches = p.includes('*') ? trackedMatches(p) : null
+  if (p.includes('*') && matches === null) continue
+  const found = p.includes('*') ? matches > 0 : existsSync(join(ROOT, p))
+  found ? pass(`declared path exists: ${p}`) : fail(`declared path does not exist: ${p}`)
 }
 
 const REQUIRED_ORDER = ['gate-round', 'fix-loop', 'conditional', 'spec-tasks']

@@ -5,7 +5,7 @@
 // Policy files under .claude/ and the DENY files are not exempt; a new hook file is protected by default.
 //
 // EXEMPT: a `.md` in any directory, a basename ending `.test.{ts,tsx,mjs,sh}`,
-// `.claude/{rules,skills,commands,agents}/`, `docs/`, `apps/web/e2e/`, a `.coderabbit.yaml` and the baselines
+// `.claude/{rules,skills,commands,agents}/`, `docs/`, `apps/web/e2e/` and the baselines
 // `.claude/{limits,prose-paths,md-allowlist,test-guard-baseline}.json` at the checkout root (ratchet files a pre-commit guard
 // makes a test or doc edit re-record), and a `.testkit.mjs` or `.mutations.json` under the checkout's own `.claude/hooks/`.
 
@@ -18,7 +18,6 @@ const EXEMPT_DIRS = [
   'apps/web/e2e/',
 ]
 const EXEMPT_FILES = [
-  '.coderabbit.yaml',
   '.claude/limits.json',
   '.claude/prose-paths.json',
   '.claude/md-allowlist.json',

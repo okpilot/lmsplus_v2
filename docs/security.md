@@ -689,7 +689,7 @@ Client-initiated reads (after render, on interaction or focus, polling) are GET 
   Scope: the whole branch of each pushed ref (`origin/master...<sha>`, shas from git's pre-push stdin via `use_stdin: true` in `lefthook.yml`); the hook never fetches, so origin/master freshness relies on `git fetch origin` (/fullpush step 5).
 - GitHub secret scanning with push protection: `gh api repos/okpilot/lmsplus_v2 -q .security_and_analysis`.
 - `Secret Scan` CI check (gitleaks, `.gitleaks.toml` custom rules; every PR (its commits) and every push to master).
-- CodeRabbit's `no-secrets` custom check (`.coderabbit.yaml`) on PRs it reviews.
+- The CI reviewer's `no-secrets` check (`.github/review/security-rules.md`) on every PR.
 
 ---
 

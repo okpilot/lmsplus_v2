@@ -129,7 +129,7 @@ test('a skill agent whose tools omit Skill blocks', () =>
     assert.match(stderr, /code-review-skill: tools/)
   }))
 
-// GROUP: pipeline-coderabbit-include-always-passes
+// GROUP: pipeline-glob-check-always-passes
 test('a security path glob matching no tracked file blocks', () =>
   withWorktree(({ wt }) => {
     const path = join(wt, '.claude/pipeline.json')
@@ -154,33 +154,7 @@ test('a declared glob git ls-files rejects blocks', () =>
     const { status, stdout, stderr } = run(wt)
     assert.equal(status, 1)
     assert.match(stderr, /git ls-files failed/)
-    assert.doesNotMatch(stdout, /coderabbit include matches a tracked file: \.\.\/outside/)
-  }))
-
-// GROUP: pipeline-coderabbit-include-always-passes
-test('a !-exclude hiding a security path blocks', () =>
-  withWorktree(({ wt }) => {
-    editCr(wt, (lines) => {
-      const [s] = filtersRange(lines)
-      lines.splice(s + 1, 0, '    - "!apps/web/app/auth/**"')
-      return lines
-    })
-    const { status, stderr } = run(wt)
-    assert.equal(status, 1)
-    assert.match(stderr, /!apps\/web\/app\/auth\/\*\*/)
-  }))
-
-// GROUP: pipeline-coderabbit-include-always-passes
-test('a !-exclude hiding a package.json include blocks', () =>
-  withWorktree(({ wt }) => {
-    editCr(wt, (lines) => {
-      const [s] = filtersRange(lines)
-      lines.splice(s + 1, 0, '    - "!package.json"')
-      return lines
-    })
-    const { status, stderr } = run(wt)
-    assert.equal(status, 1)
-    assert.match(stderr, /!package\.json/)
+    assert.doesNotMatch(stdout, /declared path exists: \.\.\/outside/)
   }))
 
 // GROUP: pipeline-supabase-cli-ignores-mismatch
@@ -223,91 +197,4 @@ test('a non x.y.z supabaseCli in pipeline.json blocks', () =>
     const { status, stderr } = run(wt)
     assert.equal(status, 1)
     assert.match(stderr, /supabaseCli must be an exact x\.y\.z version/)
-  }))
-
-// --- CodeRabbit path_filters include checks (#2047) ---
-// Mutations edit .coderabbit.yaml in the worktree; a no-op edit (include absent) leaves exit 0 and fails the assertion.
-
-const CR_PATH = '.coderabbit.yaml'
-const unq = (l) =>
-  l
-    .trim()
-    .replace(/^-\s*/, '')
-    .replace(/^(["'])(.*)\1$/, '$2')
-
-/** Lines of the reviews.path_filters block: [start, end) indexes into `lines`. */
-function filtersRange(lines) {
-  const start = lines.findIndex((l) => /^\s*path_filters:\s*$/.test(l))
-  assert.notEqual(start, -1, 'path_filters block missing')
-  const indent = lines[start].match(/^\s*/)[0].length
-  let end = start + 1
-  while (
-    end < lines.length &&
-    (lines[end].trim() === '' || lines[end].match(/^\s*/)[0].length > indent)
-  )
-    end++
-  return [start, end]
-}
-
-function editCr(wt, fn) {
-  const path = join(wt, CR_PATH)
-  const lines = readFileSync(path, 'utf8').split('\n')
-  writeFileSync(path, fn(lines).join('\n'))
-}
-
-const ROUTE = 'apps/web/app/**/route.ts'
-
-// GROUP: pipeline-coderabbit-include-always-passes
-test('a securityPaths entry missing from the coderabbit path_filters includes blocks', () =>
-  withWorktree(({ wt }) => {
-    editCr(wt, (lines) => {
-      const [s, e] = filtersRange(lines)
-      return lines.filter((l, i) => !(i > s && i < e && unq(l) === ROUTE))
-    })
-    const { status, stderr } = run(wt)
-    assert.equal(status, 1)
-    assert.match(stderr, /apps\/web\/app\/\*\*\/route\.ts/)
-  }))
-
-// GROUP: pipeline-coderabbit-include-always-passes
-test('a security path present only under path_instructions blocks', () =>
-  withWorktree(({ wt }) => {
-    editCr(wt, (lines) => {
-      const [s, e] = filtersRange(lines)
-      const kept = lines.filter((l, i) => !(i > s && i < e && unq(l) === ROUTE))
-      if (!kept.some((l) => /^\s*-\s*path:/.test(l) && l.includes(ROUTE)))
-        kept.push('  path_instructions:', `    - path: "${ROUTE}"`, '      instructions: x')
-      return kept
-    })
-    const { status, stderr } = run(wt)
-    assert.equal(status, 1)
-    assert.match(stderr, /apps\/web\/app\/\*\*\/route\.ts/)
-  }))
-
-// GROUP: pipeline-coderabbit-include-always-passes
-test('a path_filters include matching no tracked file blocks', () =>
-  withWorktree(({ wt }) => {
-    editCr(wt, (lines) => {
-      const [s] = filtersRange(lines)
-      lines.splice(s + 1, 0, '    - "apps/web/no-such-dir-2047/**"')
-      return lines
-    })
-    const { status, stderr } = run(wt)
-    assert.equal(status, 1)
-    assert.match(stderr, /no-such-dir-2047/)
-  }))
-
-// GROUP: pipeline-coderabbit-include-always-passes
-test('a !-prefixed path_filters line does not count as an include', () =>
-  withWorktree(({ wt }) => {
-    editCr(wt, (lines) => {
-      const [s, e] = filtersRange(lines)
-      const i = lines.findIndex((l, k) => k > s && k < e && unq(l) === ROUTE)
-      if (i === -1) lines.splice(s + 1, 0, `    - "!${ROUTE}"`)
-      else lines[i] = lines[i].replace(ROUTE, `!${ROUTE}`)
-      return lines
-    })
-    const { status, stderr } = run(wt)
-    assert.equal(status, 1)
-    assert.match(stderr, /apps\/web\/app\/\*\*\/route\.ts/)
   }))

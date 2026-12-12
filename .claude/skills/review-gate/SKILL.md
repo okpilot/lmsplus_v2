@@ -1,6 +1,6 @@
 ---
 name: review-gate
-description: Orchestrator-only rules for planning, the pre-push review gate, finding triage and rule edits. Load before planning a multi-file change, dispatching any gate agent (plan-critic, reviewers, red-team, coderabbit-sync, security-auditor), triaging findings, or editing a rule or its mirrors.
+description: Orchestrator-only rules for planning, the pre-push review gate, finding triage and rule edits. Load before planning a multi-file change, dispatching any gate agent (plan-critic, reviewers, red-team, security-auditor), triaging findings, or editing a rule or its mirrors.
 ---
 
 # Review gate — orchestrator rules
@@ -18,6 +18,5 @@ The orchestrator loads this skill; subagent definitions cite individual files in
 | `agent-test-writer.md` | handling test-writer output |
 | `agent-e2e-writer.md` | handling e2e-writer output |
 | `agent-red-team.md` | red-team trigger and results |
-| `agent-coderabbit-sync.md` | coderabbit-sync trigger and results |
-| `agent-coderabbit.md` | triaging cloud CodeRabbit findings |
+| `agent-review-triage.md` | triaging CI reviewer findings |
 | `agent-security-auditor.md` | pre-push auditor results |
