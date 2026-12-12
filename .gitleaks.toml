@@ -16,6 +16,23 @@ regex = '''eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]*(c2VydmljZV9yb2xl|InNlcnZpY2V
 tags = ["supabase"]
 
 [[rules]]
+id = "supabase-access-token"
+description = "Supabase personal access token"
+regex = '''sbp_[a-f0-9]{40}'''
+keywords = ["sbp_"]
+tags = ["supabase"]
+
+[[rules]]
+id = "supabase-secret-key"
+description = "Supabase secret API key"
+regex = '''sb_secret_[A-Za-z0-9_-]{20,}'''
+keywords = ["sb_secret_"]
+tags = ["supabase"]
+
+[rules.allowlist]
+regexes = ['''sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz''']
+
+[[rules]]
 id = "env-file-committed"
 description = ".env file other than .env.example"
 path = '''(^|/)\.env(\.[\w.-]+)?$'''

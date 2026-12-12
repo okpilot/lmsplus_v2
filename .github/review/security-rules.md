@@ -337,7 +337,7 @@ Flag if any security header is removed or weakened.
 Scan for leaked secrets in the diff:
 - Patterns: eyJ (JWT), sk_live_, service_role, sbp_, -----BEGIN, SUPABASE_SERVICE_ROLE
 - .env files committed
-- Any added `gitleaks:allow` comment and any `.gitleaks.toml`/`.gitleaksignore` change.
+- Any added `gitleaks:allow` comment and any `.gitleaks.toml`/`.gitleaksignore`/`.github/workflows/secret-scan.yml` change.
 - NEXT_PUBLIC_ env vars containing secret keys
 - Hardcoded Supabase URLs or API keys in source files
 In test files, ignore only explicit fake placeholder values
