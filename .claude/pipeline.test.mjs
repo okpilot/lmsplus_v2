@@ -249,18 +249,19 @@ unusedAliases.length === 0
   ? pass('every model alias is referenced by an agent or a model-literal site')
   : fail(`unreferenced model alias(es): ${unusedAliases.join(', ')}`)
 
-const trackedMatches = (p) => {
+const trackedFiles = (p) => {
   try {
     return execFileSync('git', ['-C', ROOT, 'ls-files', '-z', '--', `:(glob)${p}`], {
       encoding: 'utf8',
     })
       .split('\0')
-      .filter(Boolean).length
+      .filter(Boolean)
   } catch (err) {
     fail(`git ls-files failed for declared path ${p}: ${err.message}`)
     return null
   }
 }
+const trackedMatches = (p) => trackedFiles(p)?.length ?? null
 
 {
   const lines = readFileSync(join(ROOT, '.coderabbit.yaml'), 'utf8').split('\n')
@@ -269,12 +270,14 @@ const trackedMatches = (p) => {
   else {
     const indent = lines[start].match(/^\s*/)[0].length
     const includes = []
+    const excludes = []
     for (let i = start + 1; i < lines.length; i++) {
       const l = lines[i]
       if (l.trim() !== '' && l.match(/^\s*/)[0].length <= indent) break
       const m = l.match(/^\s*-\s*(?:"([^"]*)"|'([^']*)'|([^#]*?))\s*(?:#.*)?$/)
       const v = m && (m[1] ?? m[2] ?? m[3])?.trim()
-      if (v && !v.startsWith('!')) includes.push(v)
+      if (v?.startsWith('!')) excludes.push(v.slice(1))
+      else if (v) includes.push(v)
     }
     for (const p of [...spec.securityPaths, ...spec.redTeamExtraPaths])
       includes.includes(p)
@@ -286,6 +289,15 @@ const trackedMatches = (p) => {
       n > 0
         ? pass(`coderabbit include matches a tracked file: ${p}`)
         : fail(`coderabbit include matches no tracked file: ${p}`)
+    }
+    const included = new Set()
+    for (const p of new Set([...includes, ...spec.securityPaths, ...spec.redTeamExtraPaths]))
+      for (const f of trackedFiles(p) ?? []) included.add(f)
+    for (const x of excludes) {
+      const hidden = (trackedFiles(x) ?? []).filter((f) => included.has(f))
+      hidden.length === 0
+        ? pass(`coderabbit exclude hides no included file: !${x}`)
+        : fail(`coderabbit exclude !${x} hides included file(s): ${hidden.slice(0, 3).join(', ')}`)
     }
   }
 }

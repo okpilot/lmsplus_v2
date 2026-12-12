@@ -12,7 +12,7 @@ tags = ["supabase"]
 [[rules]]
 id = "supabase-service-role-jwt"
 description = "JWT literal with role service_role"
-regex = '''eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]*(c2VydmljZV9yb2xl|InNlcnZpY2Vfcm9sZS)[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{10,}'''
+regex = '''eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]*(c2VydmljZV9yb2xl|InNlcnZpY2Vfcm9sZS|zZXJ2aWNlX3JvbGU)[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{10,}'''
 tags = ["supabase"]
 
 [[rules]]

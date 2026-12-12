@@ -3,7 +3,7 @@
 > External LLM reviewer on the pushed PR | Trigger: every push to an open PR | Non-blocking locally; a standing `CHANGES_REQUESTED` blocks the merge
 
 ## Purpose
-CodeRabbit reviews the PR diff on GitHub. Catches: observability gaps on `.select('id')` chains, runtime guard omissions on RPC casts, cleanup ordering, helper hoisting, error-path consistency.
+CodeRabbit reviews the PR diff on GitHub for files in `.coderabbit.yaml` `path_filters` includes. Catches: observability gaps on `.select('id')` chains, runtime guard omissions on RPC casts, cleanup ordering, helper hoisting, error-path consistency.
 
 Triage runtime: `/coderabbit`. Reply runtime: `/replycoderabbit`. `/coderabbit` and `/replycoderabbit` also cover the CI reviewer's (`github-actions[bot]`) inline threads. This file is binding.
 

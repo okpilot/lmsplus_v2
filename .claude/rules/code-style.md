@@ -795,7 +795,7 @@ expect(row.actor_role).toBe('admin')
 
 ---
 ## 8. Enforcement of these rules
-Enforcers: Biome (`pnpm lint`), CodeRabbit (`.coderabbit.yaml`), SonarCloud S6759, semantic-reviewer.
+Enforcers: Biome (`pnpm lint`), CodeRabbit (`.coderabbit.yaml`), SonarCloud S6759, semantic-reviewer. CodeRabbit only on `.coderabbit.yaml` `path_filters` includes.
 - Page files with logic instead of composition — CodeRabbit
 - Components with direct Supabase queries (no Server Component pattern) — CodeRabbit
 - Functions longer than 30 lines, including a pre-existing one the diff makes longer (EXCEPTION: React render/return bodies of pure JSX composition, no branching/data-transform — allowed up to 35 lines; see §3) — CodeRabbit (>50 lines: Biome `complexity/noExcessiveLinesPerFunction`)

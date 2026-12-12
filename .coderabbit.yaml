@@ -31,10 +31,6 @@ reviews:
     - "!**/pnpm-lock.yaml"
     # Generated from apps/web/lib/design (pnpm tokens:css); review the source.
     - "!apps/web/app/tokens.css"
-    # The red-team attack-surface map. Reviewing it burns a
-    # cloud review on markdownlint nits (blank-line-after-heading, list spacing).
-    # Excluded deliberately.
-    - "!apps/web/e2e/redteam/attack-surface.md"
     # Includes limit review to these paths: .claude/pipeline.json securityPaths + redTeamExtraPaths + CR-only security surface.
     - "supabase/migrations/**"
     - "packages/db/src/**"
@@ -52,7 +48,12 @@ reviews:
     - ".claude/rules/security.md"
     - ".claude/agents/security-auditor.md"
     - "lefthook.yml"
-    - "package.json"
+    - "**/package.json"
+    - "supabase/config.toml"
+    - "apps/web/lib/email/**"
+    - "apps/web/app/**/*.ts"
+    - "apps/web/app/app/admin/**/page.tsx"
+    - "apps/web/app/app/admin/**/layout.tsx"
     - "apps/web/next.config.ts"
     - ".gitleaks.toml"
     - ".gitleaksignore"

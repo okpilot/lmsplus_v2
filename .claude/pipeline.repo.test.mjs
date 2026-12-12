@@ -157,6 +157,32 @@ test('a declared glob git ls-files rejects blocks', () =>
     assert.doesNotMatch(stdout, /coderabbit include matches a tracked file: \.\.\/outside/)
   }))
 
+// GROUP: pipeline-coderabbit-include-always-passes
+test('a !-exclude hiding a security path blocks', () =>
+  withWorktree(({ wt }) => {
+    editCr(wt, (lines) => {
+      const [s] = filtersRange(lines)
+      lines.splice(s + 1, 0, '    - "!apps/web/app/auth/**"')
+      return lines
+    })
+    const { status, stderr } = run(wt)
+    assert.equal(status, 1)
+    assert.match(stderr, /!apps\/web\/app\/auth\/\*\*/)
+  }))
+
+// GROUP: pipeline-coderabbit-include-always-passes
+test('a !-exclude hiding a package.json include blocks', () =>
+  withWorktree(({ wt }) => {
+    editCr(wt, (lines) => {
+      const [s] = filtersRange(lines)
+      lines.splice(s + 1, 0, '    - "!package.json"')
+      return lines
+    })
+    const { status, stderr } = run(wt)
+    assert.equal(status, 1)
+    assert.match(stderr, /!package\.json/)
+  }))
+
 // GROUP: pipeline-supabase-cli-ignores-mismatch
 test('a workflow supabase/setup-cli version differing from supabaseCli blocks', () =>
   withWorktree(({ wt }) => {
