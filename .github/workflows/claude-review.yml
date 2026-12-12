@@ -89,8 +89,8 @@ jobs:
             - `docs/database.md` — the binding schema and RPC reference
             - `.github/review/security-rules.md` — per-path security checks; a violation is CRITICAL
 
-            If `.github/review/security-rules.md` is absent on disk (the PR adds it), read it from
-            the PR diff patch (`mcp__github__get_pull_request_files`).
+            If `.github/review/security-rules.md` is absent on disk, write
+            `Not reviewed: .github/review/security-rules.md absent on base` and apply `docs/security.md`.
 
             These files are the rules. Nothing here restates them, and nothing here supersedes them.
 

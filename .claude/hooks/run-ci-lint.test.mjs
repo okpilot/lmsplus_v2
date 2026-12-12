@@ -121,9 +121,10 @@ test('package.json lint:ci script runs run-ci-lint.mjs', () => {
   assert.equal(s, 'node .claude/hooks/run-ci-lint.mjs')
 })
 
-test('ci.yml lint job runs this suite', () => {
+test('ci.yml lint job runs this suite and the security-rules-mirror suite', () => {
   const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
   assert.match(ci, /node --test \.claude\/hooks\/run-ci-lint\.test\.mjs/)
+  assert.match(ci, /node --test \.claude\/hooks\/security-rules-mirror\.test\.mjs/)
 })
 
 test('the shared run-step parser lives in ci-run-steps.mjs and controls.test.mjs imports it', () => {

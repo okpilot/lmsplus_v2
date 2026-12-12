@@ -314,10 +314,11 @@ Database migration (SECURITY AUDIT), continued. Enforce:
   question_comments_select_visible_question / question_comments_insert_visible_question.
   Flag a new subject-scoped read path missing the filter.
 
-## `**/.env*`
+## `**/.env*` except `.env.example`
 
 CRITICAL: .env files must NEVER be committed. Block this PR immediately.
 Check for leaked secrets: API keys, service role keys, database URLs.
+`.env.example`: placeholders only; flag a real-looking value.
 
 ## `apps/web/next.config.ts`
 
@@ -399,3 +400,4 @@ Hard-delete-by-design (docs/database.md §3): quiz_drafts,
 exam_config_distributions, question_comments — the last of these DOES have a
 deleted_at column, so it is absent from the set above by policy, not by oversight;
 the column is an unused safety net and §3 records the exception.
+Teardown exceptions (docs/database.md §3): hard DELETE in `packages/db/src/__integration__/**` and `apps/web/e2e/helpers/**` fixture teardown is allowed.
