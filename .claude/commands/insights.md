@@ -33,7 +33,6 @@ Weekly self-review: analyse project health and audit the agent system.
 
 | Agent | Status | Last Finding | Notable |
 |-------|--------|-------------|---------|
-| semantic-reviewer | ✅/⚠️ | date | summary |
 | code-review (skill) | ✅/⚠️ | date | summary |
 | test-writer | ✅/⚠️ | date | summary |
 | doc-updater | ✅/⚠️ | date | summary |

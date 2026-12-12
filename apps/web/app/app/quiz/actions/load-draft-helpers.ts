@@ -69,7 +69,7 @@ function toFeedbackEntry(e: unknown): AnswerFeedback | null {
         ? { questionType: 'dialog_fill', blanks: r.blanks as DialogBlankResult[], ...base }
         : null
     case 'ordering':
-      // Sibling-validator parity (agent-semantic-reviewer.md, count=3): mirror the
+      // Sibling-validator parity (`.claude/agents/code-review-skill.md § Repo checks`, count=3): mirror the
       // ordering branch of isValidFeedbackEntry (sessionStorage rehydrate) + the
       // removed draft save union that wrote these legacy rows (.min(2) + unique) — a correctOrder array of ≥2
       // unique non-empty strings (an ordering question always has ≥2 items, and the
@@ -86,7 +86,7 @@ function toFeedbackEntry(e: unknown): AnswerFeedback | null {
         ? { questionType: 'ordering', correctOrder: r.correctOrder as string[], ...base }
         : null
     case 'diagram_label':
-      // Sibling-validator parity (agent-semantic-reviewer.md, count=3): reuse the
+      // Sibling-validator parity (`.claude/agents/code-review-skill.md § Repo checks`, count=3): reuse the
       // shared isDiagramMappingArray guard (presence + shape + bounds) so an
       // empty/absent mapping doesn't silently pass and discard the draft's feedback.
       return isDiagramMappingArray(r.correctMapping)

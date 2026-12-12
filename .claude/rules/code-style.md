@@ -794,7 +794,7 @@ expect(row.actor_role).toBe('admin')
 
 ---
 ## 8. Enforcement of these rules
-Enforcers: Biome (`pnpm lint`), the CI reviewer (`claude-review.yml`), SonarCloud S6759, semantic-reviewer.
+Enforcers: Biome (`pnpm lint`), the CI reviewer (`claude-review.yml`), SonarCloud S6759, code-review (skill).
 - Page files with logic instead of composition — the CI reviewer
 - Components with direct Supabase queries (no Server Component pattern) — the CI reviewer
 - Functions longer than 30 lines, including a pre-existing one the diff makes longer (EXCEPTION: React render/return bodies of pure JSX composition, no branching/data-transform — allowed up to 35 lines; see §3) — the CI reviewer (>50 lines: Biome `complexity/noExcessiveLinesPerFunction`)
@@ -807,8 +807,8 @@ Enforcers: Biome (`pnpm lint`), the CI reviewer (`claude-review.yml`), SonarClou
 - Date/time display via `toLocale*String` or `Intl.DateTimeFormat` outside `formatUtc` (`apps/web/lib/utils/format-utc.ts`) in non-test `apps/web/{app,components,lib}` files — Biome `biome-plugins/no-locale-date-format.grit` (does not see `globalThis.Intl…`, a destructured `DateTimeFormat`, `Date#toString` or a `${date}` template; also flags `Number`/`Array#toLocaleString` and `Intl.DateTimeFormat().resolvedOptions()` — use `Intl.NumberFormat`, or `// biome-ignore` with a reason)
 - `useEffect` used for data fetching (hydration guards are exempt — see Section 6) — the CI reviewer
 - Missing tests for new utility functions — test-writer
-- `.select()` reads that destructure only `{ data }` without checking `{ error }` (see Section 5 — `.single()` PGRST116 no-rows is an allowed exception) — semantic-reviewer
-- Array-valued fields in fan-out/dispatch functions guarded with `Array.isArray(...)`, not a bare truthy/length check (see Section 5) — semantic-reviewer
+- `.select()` reads that destructure only `{ data }` without checking `{ error }` (see Section 5 — `.single()` PGRST116 no-rows is an allowed exception) — code-review (skill)
+- Array-valued fields in fan-out/dispatch functions guarded with `Array.isArray(...)`, not a bare truthy/length check (see Section 5) — code-review (skill)
 ---
 ## 9. Critical Lifecycle Rule: File Renames & Documentation
 **When renaming core files** (e.g., `middleware.ts` → `proxy.ts`), **always grep all docs for stale references before committing**. Pattern to check:

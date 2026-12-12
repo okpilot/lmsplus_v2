@@ -19,7 +19,7 @@ export const HOOK = path.join(path.dirname(fileURLToPath(import.meta.url)), 'rev
 
 const FIXTURE_PIPELINE = JSON.stringify({
   agents: {
-    'semantic-reviewer': { role: 'gate-round' },
+    'doc-updater': { role: 'gate-round' },
     'red-team': { role: 'conditional' },
     'plan-critic': { role: 'pre-execution' },
     'test-author': { role: 'tests-first' },

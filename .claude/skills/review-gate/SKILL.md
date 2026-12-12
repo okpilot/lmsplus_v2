@@ -12,7 +12,6 @@ The orchestrator loads this skill; subagent definitions cite individual files in
 | `agent-workflow.md` | planning, plan validation, the gate loop, finding validation, apply-vs-defer, PR/push batching, rule-mirror sync, delegation |
 | `agent-critic.md` | dispatching plan-critic; loop round discipline |
 | `agent-code-review.md` | dispatching code-review (skill) |
-| `agent-semantic-reviewer.md` | handling semantic-reviewer results |
 | `agent-doc-updater.md` | applying doc-updater edits |
 | `agent-test-author.md` | dispatching test-author before Execute; handling its output |
 | `agent-test-writer.md` | handling test-writer output |

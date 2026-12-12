@@ -23,7 +23,7 @@ State what is true. Delete the rest.
 2. **NEVER explore the codebase yourself when subagents can do it** — Explore agents (Sonnet) do it. Reading one known file or a simple symbol grep is exempt (§ When NOT to use subagents).
 3. **ALWAYS delegate execution** — parallel when independent; worktree isolation for risky changes.
 4. **ALWAYS read every subagent result first** — no fire-and-forget.
-5. **ALWAYS run the pre-push review gate** — once per branch; every round: code-review, semantic-reviewer, doc-updater, test-writer; e2e-writer when triggered. No exemption.
+5. **ALWAYS run the pre-push review gate** — once per branch; every round: code-review, doc-updater, test-writer; e2e-writer when triggered. No exemption.
 
 ### Your workflow for any non-trivial task:
 ```
@@ -154,8 +154,7 @@ Load the `review-gate` skill before planning a multi-file change, dispatching an
 ONE loop per BRANCH over `git diff origin/master...HEAD`. A commit triggers no review round.
 
 **Every round** — ONE parallel batch:
-- **code-review (skill)** (opus) — `subagent_type: code-review-skill`, `isolation: "worktree"`
-- **semantic-reviewer** (sonnet) — logic/security/consistency
+- **code-review (skill)** (opus) — `subagent_type: code-review-skill`, `isolation: "worktree"`; logic/security/consistency + repo checks
 - **doc-updater** (haiku) — reports doc edits; YOU apply them
 - **test-writer** (sonnet) — Vitest `*.test.*` files
 - **e2e-writer** (sonnet) — when the diff touches `apps/web/app/**`, `apps/web/components/**` or `apps/web/proxy.ts`; Playwright specs under `apps/web/e2e/` outside `redteam/`

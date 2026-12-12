@@ -243,7 +243,7 @@
   - _Requirements: NFR-Security_
 
 - [ ] **E.3 Pre-push review gate**
-  - Run `git fetch origin || abort`, then `git diff origin/master...HEAD -- . ':(exclude).claude/agent-memory' || abort`, per `.claude/skills/review-gate/agent-workflow.md § Pre-Push Review Gate`. Every round = `code-review (skill)` (`subagent_type: code-review-skill`, isolated worktree, opus) + semantic-reviewer + doc-updater + test-writer + e2e-writer when triggered. Stop on the first round with no APPLY-worthy finding.
+  - Run `git fetch origin || abort`, then `git diff origin/master...HEAD -- . ':(exclude).claude/agent-memory' || abort`, per `.claude/skills/review-gate/agent-workflow.md § Pre-Push Review Gate`. Every round = `code-review (skill)` (`subagent_type: code-review-skill`, isolated worktree, opus) + doc-updater + test-writer + e2e-writer when triggered. Stop on the first round with no APPLY-worthy finding.
   - _Requirements: workflow_
 
 - [ ] **E.4 Update spec `tasks.md` checkboxes `[x]` after each task completion**

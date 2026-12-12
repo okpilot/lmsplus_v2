@@ -73,7 +73,7 @@ test('blocks a production edit after a review round until plan-critic is dispatc
 test('sets the lock when a gate-round agent is dispatched', () => {
   const dir = makeDir()
   try {
-    assert.equal(dispatch(dir, 'semantic-reviewer').status, 0)
+    assert.equal(dispatch(dir, 'doc-updater').status, 0)
     assert.equal(isArmed(dir), true)
     assert.equal(prodEdit(dir).status, 2)
   } finally {
@@ -108,7 +108,7 @@ test('arms on a gate-round dispatch where the same fixture leaves a tests-first 
   try {
     dispatch(dir, 'test-author')
     assert.equal(isArmed(dir), false)
-    dispatch(dir, 'semantic-reviewer')
+    dispatch(dir, 'doc-updater')
     assert.equal(isArmed(dir), true)
   } finally {
     cleanup(dir)
@@ -136,7 +136,7 @@ test('the real pipeline.json gives test-author the tests-first role, which is no
 test('clears the lock when plan-critic is dispatched after a round', () => {
   const dir = makeDir()
   try {
-    dispatch(dir, 'semantic-reviewer')
+    dispatch(dir, 'doc-updater')
     assert.equal(dispatch(dir, 'plan-critic').status, 0)
     assert.equal(prodEdit(dir).status, 0)
   } finally {
@@ -148,9 +148,9 @@ test('clears the lock when plan-critic is dispatched after a round', () => {
 test('sets the lock again when the next round dispatches a reviewer', () => {
   const dir = makeDir()
   try {
-    dispatch(dir, 'semantic-reviewer')
+    dispatch(dir, 'doc-updater')
     dispatch(dir, 'plan-critic')
-    dispatch(dir, 'semantic-reviewer')
+    dispatch(dir, 'doc-updater')
     assert.equal(prodEdit(dir).status, 2)
   } finally {
     cleanup(dir)
@@ -373,7 +373,7 @@ test('logs a failed lock update and leaves the lock unset when pipeline.json is 
   const dir = makeDir()
   try {
     writeFileSync(path.join(dir, '.claude', 'pipeline.json'), '{', 'utf8')
-    const r = dispatch(dir, 'semantic-reviewer')
+    const r = dispatch(dir, 'doc-updater')
     assert.equal(r.status, 0)
     assert.match(r.stderr, /state update failed/)
     assert.equal(isArmed(dir), false)
@@ -388,7 +388,7 @@ test('refuses to arm and writes no lock when git cannot resolve the root', () =>
   try {
     const input = JSON.stringify({
       tool_name: 'Agent',
-      tool_input: { subagent_type: 'semantic-reviewer' },
+      tool_input: { subagent_type: 'doc-updater' },
     })
     const r = runUnresolvable(dir, input)
     assert.equal(r.status, 2)
@@ -436,7 +436,7 @@ test('fails closed within the bound when git hangs', () => {
   try {
     const input = JSON.stringify({
       tool_name: 'Agent',
-      tool_input: { subagent_type: 'semantic-reviewer' },
+      tool_input: { subagent_type: 'doc-updater' },
     })
     const r = runUnresolvable(dir, input, { gitShim: 'exec sleep 60', timeout: 20_000 })
     assert.equal(r.status, 2)
@@ -453,7 +453,7 @@ test('refuses to arm and writes no lock when git prints no common dir', () => {
   try {
     const input = JSON.stringify({
       tool_name: 'Agent',
-      tool_input: { subagent_type: 'semantic-reviewer' },
+      tool_input: { subagent_type: 'doc-updater' },
     })
     const r = runUnresolvable(dir, input, { gitShim: 'exit 0' })
     assert.equal(r.status, 2)
