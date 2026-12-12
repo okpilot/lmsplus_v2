@@ -89,6 +89,18 @@
       "find": "if (process.env.CI) {",
       "replace": "if (false) {",
       "expectRed": ["F5: --all exits 2 under CI when no merge-base resolves"]
+    },
+    {
+      "id": "check-weak-assertions-ts-as-tsx",
+      "find": "rel.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS",
+      "replace": "ts.ScriptKind.TSX",
+      "expectRed": ["placeholder"]
+    },
+    {
+      "id": "check-weak-assertions-tsx-as-ts",
+      "find": "rel.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS",
+      "replace": "ts.ScriptKind.TS",
+      "expectRed": ["placeholder"]
     }
   ]
 }
