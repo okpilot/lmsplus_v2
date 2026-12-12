@@ -54,6 +54,7 @@
       "md-allowlist",
       "soft-delete-guard",
       "test-cleanup-guards",
+      "weak-assertions",
       "design-tokens-guard",
       "type-check"
     ],
@@ -113,6 +114,13 @@
       "suites": [
         ".claude/hooks/check-test-cleanup-guards.test.mjs",
         ".claude/hooks/check-test-cleanup-guards.repo.test.mjs"
+      ]
+    },
+    ".claude/hooks/check-weak-assertions.mjs": {
+      "base": "check-weak-assertions",
+      "suites": [
+        ".claude/hooks/check-weak-assertions.test.mjs",
+        ".claude/hooks/check-weak-assertions.repo.test.mjs"
       ]
     },
     ".claude/hooks/check-prose-paths.mjs": {

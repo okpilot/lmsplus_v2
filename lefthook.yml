@@ -48,6 +48,10 @@ pre-commit:
     test-cleanup-guards:
       glob: "*.ts"
       run: node .claude/hooks/check-test-cleanup-guards.mjs --staged {staged_files}
+    # Weak-only unit tests (#2048); ratcheted by .claude/weak-assertion-baseline.json.
+    weak-assertions:
+      glob: "*.{ts,tsx}"
+      run: node .claude/hooks/check-weak-assertions.mjs --staged {staged_files}
     # Every Tailwind class is a design token (#1433). Rules and allowlist live in the guard.
     # Staged mode skips the stale-allowlist check; CI runs the whole tree.
     design-tokens-guard:
