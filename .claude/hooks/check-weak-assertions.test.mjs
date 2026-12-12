@@ -168,10 +168,20 @@ test('blocks a weak JSX-using test in a .tsx file', () => {
   assert.match(r.stderr, /jsx weak/)
 })
 
-// GROUP: check-weak-assertions-tsx-as-ts
 test('reports exactly the weak test, by title, in a .tsx file with nested JSX', () => {
   const body = `const App = () => (\n  <section>\n    <Item<string> key="a" render={(v: string) => <b>{v}</b>} />\n    <p>hi</p>\n  </section>\n)\n${one(['expect(App).toBeDefined()'], 'tsx weak')}${one(['expect(App).toBeDefined()', 'expect(1).toBe(1)'], 'tsx strong')}`
   const r = blocks(staged(body, 'apps/web/components/x.test.tsx'))
   assert.match(r.stderr, /tsx weak/)
   assert.doesNotMatch(r.stderr, /tsx strong/)
+})
+
+// GROUP: check-weak-assertions-tsx-as-ts
+test('parses .tsx as TSX: weak-looking call inside JSX text is not a test, while the same body in .ts is', () => {
+  const body = `const el = <div>\n  it('jsx text', () => { expect(1).toBeDefined() })\n</div>\n`
+  const tsx = staged(body, 'apps/web/components/x.test.tsx')
+  assert.equal(tsx.status, 0, tsx.stderr)
+  assert.doesNotMatch(tsx.stderr, /jsx text/)
+  const ts = staged(body, 'apps/web/lib/x.test.ts')
+  assert.equal(ts.status, 1, ts.stderr)
+  assert.match(ts.stderr, /jsx text/)
 })
