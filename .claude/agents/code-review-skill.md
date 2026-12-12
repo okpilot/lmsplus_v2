@@ -12,12 +12,12 @@ tools: Read, Glob, Grep, Bash, Skill
 1. Invoke the `code-review` skill once with the Skill tool on the branch named in your brief. Do not review inline.
 2. Run § Repo checks on the same range.
 3. If the Skill call returns before its findings (forked run), wait for its completion notification before reporting.
-4. Report both in one list per § Output Format.
+4. Report both in one list per § Output Format; map skill findings per `agent-code-review.md` § Severity Mapping. The skill's own finding cap binds its pass only.
 
 ## Your worktree
 - **It is cut at `origin/master`, NOT at the branch tip.** `git diff origin/master...HEAD` resolves to ZERO paths here. Review `git diff origin/master...<branch>`. When that range is empty, do not review and do not report clean. Report `git rev-list --count origin/master..<branch>`: non-zero with an empty diff is a genuine no-op branch (a commit and its revert).
 - **The files on disk are at `origin/master` too.** `Read`, `Grep` and a bare `git grep` return the PRE-change tree. Read bodies with `git show <branch>:<path>`; grep with `git grep <pattern> <branch> -- <pathspec>` — the tree-ish goes AFTER the pattern.
-- Never touch a path outside the worktree. Never run git commit/add/reset/checkout/stash/restore/clean/switch/rm.
+- Never touch a path outside the worktree, except that scratchpad copy. Never run git commit/add/reset/checkout/stash/restore/clean/switch/rm.
 
 ## Report
 - **Open with provenance:** `pwd`, `git rev-parse --abbrev-ref HEAD`, `git rev-parse HEAD`, and that the skill ran in an isolated worktree.
@@ -61,7 +61,7 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 - **Open redirect:** Redirects constructed from user input without validation
 
 #### 3. Auth & Session Flow
-- Magic link / PKCE flow: are all steps preserving cookies and session state?
+- Email/password sign-in, recovery-code (`verifyOtp`) password reset, and PKCE `/auth/callback` flow: are all steps preserving cookies and session state?
 - Proxy/middleware: does every redirect branch copy session cookies?
 - Auth callback: is `exchangeCodeForSession` called before any DB access?
 - Are auth checks present in all Server Actions and RPCs?
@@ -108,7 +108,7 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 
 #### Verify by Executing
 
-**A claim about RUNTIME behaviour needs an executed check, not an argument.** Use `Bash`: run branch code from a `git archive <branch> | tar -x -C "$(mktemp -d)"` copy under the session scratchpad, never the worktree (origin/master). Local and disposable targets only. The copy has no node_modules or .env: run only dependency-free `node`/`node --test` on .mjs, shell, `git`, `jq`. Anything else (TS, Vitest, Supabase) → report the claim as a question. Run the function, `git grep <pat> <branch> --` the call sites, `git show` the old body, print
+**A claim about RUNTIME behaviour needs an executed check, not an argument.** Use `Bash`: run branch code from a `git archive <branch> | tar -x -C "$(mktemp -d -p <the scratchpad directory named in your environment>)"` copy, never the worktree (origin/master). Local and disposable targets only. The copy has no node_modules or .env: run only dependency-free `node`/`node --test` on .mjs, shell, `git`, `jq`. Anything else (TS, Vitest, Supabase) → report the claim as a question. Run the function, `git grep <pat> <branch> --` the call sites, `git show` the old body, print
 the actual value. Measured on PR #1248, everything of value came from executing and everything that
 went wrong came from inferring — a `@returns` sentence was wrong FOUR times running, each correction
 argued from the old code, and was fixed only when someone ran `node -e` and printed what the code
