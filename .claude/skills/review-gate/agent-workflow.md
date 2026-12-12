@@ -132,7 +132,7 @@ each round: WAIT for every agent LAUNCHED ─► validate every finding
             (§ Finding Validation) ─► ONE pooled triage table ─► ONE fixup commit
             ─► re-run.  The fixup commit triggers no review round on its own.
     ▼
-STOP on the FIRST round carrying no APPLY-worthy finding. No minimum, no floor.
+STOP on the FIRST round carrying no APPLY-worthy finding. No minimum, no floor; non-security branches stop after round 2 per `agent-critic.md` § Loop Round Discipline.
     └─► an APPLY finding EXTENDS the loop by one round; a skip-with-reason does not
     ▼
 then ONCE per branch, in this order:

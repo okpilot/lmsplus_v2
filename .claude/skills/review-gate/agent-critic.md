@@ -7,6 +7,7 @@ CRITICAL, ISSUE, SUGGESTION. No additional levels.
 ## Loop Round Discipline
 Governs every reviewer in the pre-push gate. NOT plan-critic, which runs ONCE (§ Model tier).
 - A *clean round* = zero APPLY-worthy findings (CRITICAL/ISSUE, or a SUGGESTION chosen to apply). **Stop on the FIRST clean round.** No minimum, no floor.
+- **Round cap — non-security branches.** A branch whose diff touches no `securityPaths` or `redTeamExtraPaths` (`.claude/pipeline.json`) stops after round 2. A round-2 finding the orchestrator's triage rates CRITICAL or security-relevant still extends the loop; every other open finding gets an issue. A fixup with no executable change starts no round and does not count. Security branches: no cap.
 - **Extend on finding; not on skip.** An APPLY finding **extends the loop by one round**: fix it, run one more round to confirm nothing new. Cannot stop *on* a round that still carries an APPLY verdict. A validated skip-with-reason neither extends nor blocks.
 - **A fixup with NO executable change starts NO round.** Scope by CONTENT, not extension. Covers an `.md`-only fix, a `//`-comment-only fix in a source file, and any mix. FAIL CLOSED: anything this derivation does not prove inert starts the round. Derive it, do not judge it — both steps, in order:
   ```
