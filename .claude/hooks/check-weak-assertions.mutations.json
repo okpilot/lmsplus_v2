@@ -33,7 +33,8 @@
         "the failure message names the fix",
         "blocks a weak test in a .ts file after a generic arrow function",
         "blocks a weak test in a .ts file after an angle-bracket cast",
-        "blocks a weak JSX-using test in a .tsx file"
+        "blocks a weak JSX-using test in a .tsx file",
+        "reports exactly the weak test, by title, in a .tsx file with nested JSX"
       ]
     },
     {
@@ -94,13 +95,16 @@
       "id": "check-weak-assertions-ts-as-tsx",
       "find": "rel.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS",
       "replace": "ts.ScriptKind.TSX",
-      "expectRed": ["placeholder"]
+      "expectRed": [
+        "blocks a weak test in a .ts file after a generic arrow function",
+        "blocks a weak test in a .ts file after an angle-bracket cast"
+      ]
     },
     {
       "id": "check-weak-assertions-tsx-as-ts",
       "find": "rel.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS",
       "replace": "ts.ScriptKind.TS",
-      "expectRed": ["placeholder"]
+      "expectRed": ["the committed baseline exists and the live tree passes --all"]
     }
   ]
 }
