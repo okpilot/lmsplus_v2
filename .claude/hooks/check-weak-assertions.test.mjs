@@ -146,3 +146,24 @@ test('the failure message names the fix', () => {
   assert.match(r.stderr, /toEqual/)
   assert.match(r.stderr, /toHaveBeenCalledWith/)
 })
+
+// GROUP: check-weak-assertions-always-passes
+test('blocks a weak test in a .ts file after a generic arrow function', () => {
+  const body = `const f = async <T>(x: string) => x\nconst g = <T>(x: T): T => {\n  return x\n}\n${one(['expect(x).toBeDefined()'], 'after generic')}`
+  const r = blocks(staged(body))
+  assert.match(r.stderr, /after generic/)
+})
+
+// GROUP: check-weak-assertions-always-passes
+test('blocks a weak test in a .ts file after an angle-bracket cast', () => {
+  const body = `const v = <Foo>expr\n${one(['expect(x).toBeDefined()'], 'after cast')}`
+  const r = blocks(staged(body))
+  assert.match(r.stderr, /after cast/)
+})
+
+// GROUP: check-weak-assertions-always-passes
+test('blocks a weak JSX-using test in a .tsx file', () => {
+  const body = `const el = <div>hi</div>\n${one(['expect(el).toBeDefined()'], 'jsx weak')}`
+  const r = blocks(staged(body, 'apps/web/components/x.test.tsx'))
+  assert.match(r.stderr, /jsx weak/)
+})
