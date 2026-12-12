@@ -137,6 +137,11 @@ test('a security path glob matching no tracked file blocks', () =>
     const anchor = '"apps/web/app/**/route.ts"'
     assertSingleOccurrence(text, anchor, 'pipeline-repo-glob-matches-nothing')
     writeFileSync(path, text.replace(anchor, '"apps/web/app/**/no-such-file.ts"'))
+    editCr(wt, (lines) =>
+      lines.map((l) =>
+        unq(l) === ROUTE ? l.replace(ROUTE, 'apps/web/app/**/no-such-file.ts') : l,
+      ),
+    )
     const { status, stderr } = run(wt)
     assert.equal(status, 1)
     assert.match(stderr, /no-such-file\.ts/)

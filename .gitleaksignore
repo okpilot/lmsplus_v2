@@ -1,0 +1,10 @@
+32d212a13e206b7b54c406237fa0c56200e40511:apps/web/app/auth/set-password/actions.test.ts:generic-api-key:31
+4acef5d7648344d936eb649f369f613cd560619d:.claude/hooks/check-secrets.repo.test.mjs:stripe-access-token:169
+576f2d273789be82ae2f76a7ba1285ce016b9c1b:apps/web/app/app/admin/students/actions/deliver-login-instructions.test.ts:generic-api-key:30
+576f2d273789be82ae2f76a7ba1285ce016b9c1b:apps/web/lib/email/templates/login-instructions.test.ts:generic-api-key:7
+77f59721492023ae6d3b35433dd2f20ad0902511:apps/web/app/auth/set-password/actions.test.ts:generic-api-key:31
+947282611c95a1046c070ef74dcaacf9911b63a3:packages/db/src/__integration__/setup.ts:generic-api-key:4
+947282611c95a1046c070ef74dcaacf9911b63a3:packages/db/src/__integration__/setup.ts:generic-api-key:5
+f8d806f807c22d8253def938ae48a056bace4ef7:apps/web/app/app/admin/students/actions/deliver-login-instructions.test.ts:generic-api-key:28
+f8d806f807c22d8253def938ae48a056bace4ef7:apps/web/lib/email/templates/login-instructions.test.ts:generic-api-key:7
+fe3af60dbf1aeda8c348a1838c3a84f7cab2e41b:.claude/hooks/check-secrets.test.mjs:stripe-access-token:232

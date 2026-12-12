@@ -23,6 +23,4 @@ path = '''(^|/)\.env(\.[\w.-]+)?$'''
 [allowlist]
 paths = [
   '''(^|/)\.env\.example$''',
-  '''\.(test|spec)\.(ts|tsx|mjs)$''',
-  '''^packages/db/src/__integration__/setup\.ts$''',
 ]
