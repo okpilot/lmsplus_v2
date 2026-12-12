@@ -121,7 +121,8 @@
         "a security path present only under path_instructions blocks",
         "a path_filters include matching no tracked file blocks",
         "a !-prefixed path_filters line does not count as an include",
-        "a security path glob matching no tracked file blocks"
+        "a security path glob matching no tracked file blocks",
+        "a declared glob git ls-files rejects blocks"
       ],
       "note": "The path_filters include check is skipped — a missing, path_instructions-only, unmatched or !-prefixed include would no longer fail."
     }
