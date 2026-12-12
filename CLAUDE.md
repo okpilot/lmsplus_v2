@@ -38,7 +38,7 @@ State what is true. Delete the rest.
 8a. Tests first → test-author writes failing tests from the approved plan; EVIDENCE: the failing run. Skip only when the plan records `Tests first: SKIP — <reason>`.
 9. Execute → parallel subagents; the implementer never edits test-author's tests (`// GROUP:` markers excepted); a commit triggers no review round, but while the review-gate lock is set the commit gate refuses a commit touching a non-exempt path or an empty index until plan-critic is dispatched
 10. Pre-push gate → ONE loop over the branch diff (§ Pre-push review gate)
-11. Fix → ONE pooled fixup commit per round → re-run → stop on first clean round
+11. Fix → ONE pooled fixup commit per round → re-run → stop on first clean round; non-security branches stop after round 2 per `agent-critic.md` § Loop Round Discipline
 12. Conditionals → red-team / coderabbit-sync if the branch diff triggers them
 13. Tasks → update TaskCreate status
 14. /fullpush → push
@@ -162,13 +162,13 @@ ONE loop per BRANCH over `git diff origin/master...HEAD`. A commit triggers no r
 
 **Async.** WAIT for a completion notification from every agent LAUNCHED, read ALL results, validate each finding, then ONE pooled triage table and ONE fixup commit. Never edit a file while an agent that can write it is in flight.
 
-**Stop on the FIRST round with no APPLY-worthy finding.** No ceiling.
+**Stop on the FIRST round with no APPLY-worthy finding;** non-security branches stop after round 2 per `agent-critic.md` § Loop Round Discipline.
 
 ONCE per branch, after the loop:
 - **red-team** (opus) — when the diff touches a security path (`supabase/migrations/**`, `packages/db/src/**`, `apps/web/app/app/quiz/actions/**`, `apps/web/app/auth/**`, `apps/web/app/**/route.ts`, `apps/web/proxy.ts`, `docs/security.md`, `apps/web/e2e/redteam/`)
 - **coderabbit-sync** (haiku) — when the branch diff matches `.claude/skills/review-gate/agent-coderabbit-sync.md § Trigger Conditions`
 
-**Triage discipline.** Fix every validated CRITICAL and ISSUE. Every finding needs a terminal disposition per `wrapup.md`.
+**Triage discipline.** Fix every validated CRITICAL and ISSUE, except one deferred at the round-2 cap. Every finding needs a terminal disposition per `wrapup.md`.
 
 plan-critic runs ONCE per plan, before user approval.
 
