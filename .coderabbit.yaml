@@ -39,6 +39,7 @@ reviews:
     - "apps/web/app/**/route.ts"
     - "apps/web/proxy.ts"
     - "docs/security.md"
+    - ".github/review/security-rules.md"
     - "apps/web/e2e/redteam/**"
     - "apps/web/app/**/actions/**"
     - "apps/web/app/**/*actions.ts"

@@ -78,7 +78,8 @@
     "apps/web/app/auth/**",
     "apps/web/app/**/route.ts",
     "apps/web/proxy.ts",
-    "docs/security.md"
+    "docs/security.md",
+    ".github/review/security-rules.md"
   ],
   "redTeamExtraPaths": ["apps/web/e2e/redteam/**"],
 

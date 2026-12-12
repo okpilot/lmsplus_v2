@@ -1,11 +1,10 @@
 name: Claude Review
 
-# Reviews the PR against this repository's own rule files. Unlike the CodeRabbit config, which
-# must carry inline copies of every rule because it cannot follow a pointer, this reviewer reads
-# `.claude/rules/code-style.md` and `docs/security.md` from the checkout — so a merged rule change
-# takes effect with no sync step. The checkout is the PR's BASE branch (below); the PR's
-# own diff/files reach the reviewer only through the PR tools — except the head copies of files the
-# diff tools return with no patch, which the step before Review writes under `.pr-head/`.
+# Reviews the PR against this repository's own rule files, read from the checkout:
+# `.claude/rules/code-style.md`, `docs/security.md`, `.github/review/security-rules.md`.
+# The checkout is the PR's BASE branch (below); the PR's own diff/files reach the reviewer only
+# through the PR tools — except the head copies of files the diff tools return with no patch,
+# which the step before Review writes under `.pr-head/`.
 #
 # BLOCKING via a dismissable REQUEST_CHANGES review (Decision 78).
 #
@@ -88,6 +87,10 @@ jobs:
             - `docs/security.md` — the binding security reference
             - `.claude/rules/security.md` — its quick summary
             - `docs/database.md` — the binding schema and RPC reference
+            - `.github/review/security-rules.md` — per-path security checks; a violation is CRITICAL
+
+            If `.github/review/security-rules.md` is absent on disk (the PR adds it), read it from
+            the PR diff patch (`mcp__github__get_pull_request_files`).
 
             These files are the rules. Nothing here restates them, and nothing here supersedes them.
 
@@ -102,7 +105,7 @@ jobs:
 
             ## What already runs
 
-            Biome, `tsc`, the lefthook guards and CodeRabbit already run on this PR. Never comment
+            Biome, `tsc`, the lefthook guards and Secret Scan (gitleaks) already run on this PR. Never comment
             on formatting or anything a linter would reject.
 
             ## Files without a diff patch
