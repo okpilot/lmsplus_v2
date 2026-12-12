@@ -276,7 +276,7 @@ export function classify(tok, line, index, isIgnored) {
   // particular member exists, and matching it against the tree would grade the wrong claim.
   if (GLOB.test(t)) return 'glob'
   // `packages/db/migrations/**` is FROZEN (2026-07-11) and carries false history. Prose cites
-  // it precisely to warn readers off it — `.claude/skills/review-gate/agent-coderabbit.md` does exactly this — so
+  // it precisely to warn readers off it — `.claude/skills/review-gate/agent-review-triage.md` does exactly this — so
   // the citation is correct even though nothing there is current.
   if (t.startsWith('packages/db/migrations')) return 'frozen-historical'
   if (t.startsWith('node_modules/') || t.includes('/node_modules/')) return 'node_modules'
@@ -324,7 +324,7 @@ const COMMENT_EXT = new Set(['.mjs', '.cjs', '.js', '.ts', '.mts', '.sh', '.yaml
 const COMMENT_RE = /^\s*(?:\/\/|#|\*|\/\*)/
 
 /** The prose corpus: rule and doc prose. */
-const CORPUS = ['CLAUDE.md', '.coderabbit.yaml', '.claude/', 'docs/', '.spec-workflow/']
+const CORPUS = ['CLAUDE.md', '.claude/', 'docs/', '.spec-workflow/', '.github/review/']
 
 /**
  * A dated append-only log: history cannot be corrected into a pointer. Excluded by exact path,
@@ -426,17 +426,8 @@ export function inCorpus(path) {
   return CORPUS.some((root) => (root.endsWith('/') ? path.startsWith(root) : path === root))
 }
 
-/**
- * Prose lines of one corpus file. ONE deviation from `proseLines`: `.yaml`/`.yml` is graded
- * WHOLE-FILE. A path in a yaml string is not data: `.coderabbit.yaml`'s `path_instructions` are
- * hand-written prose addressed to a reviewer and they name files by path. Re-derive the surface
- * with `node .claude/hooks/measure-prose-paths.mjs`.
- */
+/** Prose lines of one corpus file. Re-derive the surface with `node .claude/hooks/measure-prose-paths.mjs`. */
 export function prosePathLines(path, content) {
-  const ext = extOf(path)
-  if (ext === '.yaml' || ext === '.yml') {
-    return content.split('\n').map((text, i) => ({ n: i + 1, text }))
-  }
   return proseLines(path, content)
 }
 
@@ -811,7 +802,7 @@ function reportFindings({ scopedProblems, fresh, stale, baseline }) {
   // question the reader did not ask.
   if (fresh.length > 0 || scopedProblems.length > 0) {
     console.error(
-      'Searched: CLAUDE.md, .coderabbit.yaml, .claude/**, docs/**, .spec-workflow/steering/**',
+      'Searched: CLAUDE.md, .claude/**, docs/**, .spec-workflow/steering/**, .github/review/**',
     )
     console.error(`Excluded: ${SPEC_PREFIX}**, *.json, code/data lines, globs,`)
     console.error('  placeholders, URLs, npm specifiers, gitignored artifacts, frozen migrations')

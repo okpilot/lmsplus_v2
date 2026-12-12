@@ -636,23 +636,7 @@
   "notEncoded": [
     {
       "claim": "update.test.mjs 'the lefthook glob reaches every extension the rules can match': drop `sql` (or `ts`/`tsx`) from the file-size-guard glob in lefthook.yml",
-      "why": "The mutation edits lefthook.yml, not this file's `target` (check-file-size-guard.mjs). A data file carries ONE top-level target, so a config-file mutation cannot be expressed. Third such claim in this suite family (lefthook.yml, .coderabbit.yaml, limits.json) — a per-mutation target override now meets the rule of three and is worth its own change."
-    },
-    {
-      "claim": "update.test.mjs '.coderabbit.yaml pins each cap to the same RULE KIND as limits.json': compare the two as SETS of numbers instead of per-kind pairs",
-      "why": "The mutation edits the TEST's own comparison, not the target guard. The harness mutates `target` only, so a claim about an assertion's own vacuity is outside what it can grade. The vacuity was proven by executing the swap when the test was written."
-    },
-    {
-      "claim": "update.test.mjs tone_instructions folded-scalar assertion: change the field to an inline value of any length",
-      "why": "The mutation edits .coderabbit.yaml, not this file's `target`. Same single-target limitation as the lefthook row above."
-    },
-    {
-      "claim": "update.test.mjs tone_instructions MUTATION A (blank-line guard): restore the pre-fix 928-char value, whose internal blank line fires the blank-line assertion before the length check",
-      "why": "The mutation edits .coderabbit.yaml, not this file's `target`. Written as `MUTATION A` rather than `MUTATION:`, so the claim counter does not see it — declared here so the comment does not imply coverage the harness cannot give."
-    },
-    {
-      "claim": "update.test.mjs tone_instructions MUTATION B (length guard): replace with a >250-char value carrying no internal blank line, which bypasses the blank-line guard and fires the length assertion",
-      "why": "The mutation edits .coderabbit.yaml, not this file's `target`. Same token-form and single-target limitations as MUTATION A above."
+      "why": "The mutation edits lefthook.yml, not this file's `target` (check-file-size-guard.mjs). A data file carries ONE top-level target, so a config-file mutation cannot be expressed. Second such claim in this suite family (lefthook.yml, limits.json)."
     },
     {
       "claim": "test.mjs 'test files are relaxed to 500, not exempt from every limit': restore the blanket basename EXCLUSION",

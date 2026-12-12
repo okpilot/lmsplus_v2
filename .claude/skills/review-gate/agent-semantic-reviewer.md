@@ -2,7 +2,7 @@
 > Model: sonnet | Trigger: pre-push review gate — every round | Blocking: on CRITICAL/ISSUE
 
 ## Purpose
-Deep logic and security review at CodeRabbit depth: logic bugs, security gaps (answer exposure, auth bypass, RLS holes), behavioral inconsistencies, data flow errors, query correctness, architectural violations.
+Deep logic and security review at CI reviewer depth: logic bugs, security gaps (answer exposure, auth bypass, RLS holes), behavioral inconsistencies, data flow errors, query correctness, architectural violations.
 
 ## Severity Levels
 | Level | Meaning | Action |

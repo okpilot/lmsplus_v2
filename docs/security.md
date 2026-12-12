@@ -688,7 +688,8 @@ Client-initiated reads (after render, on interaction or focus, polling) are GET 
   runs only when the LLM call times out or fails: `grep -n 's[k]_live_' .claude/hooks/run-security-auditor.sh`.
   Scope: the whole branch of each pushed ref (`origin/master...<sha>`, shas from git's pre-push stdin via `use_stdin: true` in `lefthook.yml`); the hook never fetches, so origin/master freshness relies on `git fetch origin` (/fullpush step 5).
 - GitHub secret scanning with push protection: `gh api repos/okpilot/lmsplus_v2 -q .security_and_analysis`.
-- CodeRabbit's `no-secrets` custom check (`.coderabbit.yaml`).
+- `Secret Scan` CI check (gitleaks, `.gitleaks.toml` custom rules; every PR (its commits), every push to master, weekly, manual). `.gitleaksignore` holds history-only fingerprints of test fixtures. PR scans use master's `.gitleaks.toml`/`.gitleaksignore`; inline `gitleaks:allow` is ignored. A new false positive is allowlisted by path or regex in `.gitleaks.toml` (master's copy applies to PR scans), never by a `.gitleaksignore` fingerprint.
+- The CI reviewer's `no-secrets` check (`.github/review/security-rules.md`) on every PR into master. Fork and Dependabot PRs get no CI reviewer run (no secret).
 
 ---
 

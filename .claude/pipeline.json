@@ -34,11 +34,6 @@
       "write": true,
       "role": "gate-round"
     },
-    "coderabbit-sync": {
-      "model": "haiku",
-      "write": false,
-      "role": "conditional"
-    },
     "plan-critic": {
       "model": "sonnet",
       "write": false,
@@ -78,19 +73,14 @@
     "apps/web/app/auth/**",
     "apps/web/app/**/route.ts",
     "apps/web/proxy.ts",
-    "docs/security.md"
+    "docs/security.md",
+    ".github/review/security-rules.md",
+    ".github/workflows/secret-scan.yml",
+    ".gitleaks.toml",
+    ".gitleaksignore",
+    ".github/workflows/claude-review.yml"
   ],
   "redTeamExtraPaths": ["apps/web/e2e/redteam/**"],
-
-  "coderabbitSyncTriggers": [
-    ".claude/rules/code-style.md",
-    ".claude/rules/security.md",
-    "docs/security.md",
-    ".claude/agents/security-auditor.md",
-    "biome.json",
-    "CLAUDE.md",
-    ".claude/hooks/*.mjs"
-  ],
 
   "modelLiteralSites": [
     { "path": ".claude/hooks/run-security-auditor.sh", "flag": "--model", "expects": "sonnet" },

@@ -14,6 +14,11 @@ Run when the branch diff includes changes to either: the canonical security-path
 - `apps/web/app/**/route.ts` — Route Handlers
 - `apps/web/proxy.ts` — middleware/proxy
 - `docs/security.md` — security rules
+- `.github/review/security-rules.md` — CI reviewer per-path security rules
+- `.github/workflows/secret-scan.yml` — secret-scan / reviewer workflow or config
+- `.gitleaks.toml` — secret-scan / reviewer workflow or config
+- `.gitleaksignore` — secret-scan / reviewer workflow or config
+- `.github/workflows/claude-review.yml` — secret-scan / reviewer workflow or config
 - `apps/web/e2e/redteam/` — red-team specs themselves (this agent's extra path — not part of the canonical set)
 
 Runs ONCE per branch, after the review loop ends — and only when the above paths are in the branch diff.
@@ -32,7 +37,7 @@ Runs ONCE per branch, after the review loop ends — and only when the above pat
 - A run with no proven exploit: commit any new specs and rows as a fixup; the review round set re-runs on the re-diffed branch. No new files: no fixup, no re-run.
 - Red-team's own specs and rows, and a proven exploit's fix, never re-trigger red-team.
 - After each red-team run, check `git status --porcelain --untracked-files=all` and reject any path under `apps/web/e2e/redteam/` other than `*.spec.ts`, `helpers/**` and `attack-surface.md`, or outside it — the agent's write scope is brief-enforced, not hook-enforced.
-- A security bug found downstream of a PASSED red-team run (by CodeRabbit, security-auditor, CI, or in production) gets a `MISSED` row plus a spec, filed in the PR that fixes it.
+- A security bug found downstream of a PASSED red-team run (by the CI reviewer, security-auditor, CI, or in production) gets a `MISSED` row plus a spec, filed in the PR that fixes it.
 - Agent-directed rules (migration read, soft-delete guard exemption, vector-ID allocation, re-lettering): `.claude/agents/red-team.md`.
 
 ### NEVER

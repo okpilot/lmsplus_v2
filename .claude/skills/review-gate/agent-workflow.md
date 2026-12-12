@@ -138,10 +138,10 @@ STOP on the FIRST round carrying no APPLY-worthy finding. No minimum, no floor; 
 then ONCE per branch, in this order:
     red-team (if the branch diff matches § Red-Team Agent Trigger) — attacks the local stack
             ├─► NO proven exploit, new specs/rows: commit as a fixup ─► the review round re-runs
-                  on the re-diffed branch (a fresh loop) ─► coderabbit-sync (if triggered)
-            ├─► NO proven exploit, no new files: ─► coderabbit-sync (if triggered)
+                  on the re-diffed branch (a fresh loop)
+            ├─► NO proven exploit, no new files: ─► done
             └─► PROVEN exploit: fixup (spec + prod fix) ─► the review round re-runs on the
-                  re-diffed branch (a fresh loop) ─► coderabbit-sync; `/fullpush` 7b confirms the
+                  re-diffed branch (a fresh loop); `/fullpush` 7b confirms the
                   spec now passes
           red-team's own specs + rows, and an exploit's fix, never re-trigger red-team
     ▼
@@ -151,7 +151,7 @@ update spec tasks.md ([ ] → [x]) ▼ /fullpush ▼ push (security-auditor, fai
 **`.claude/hooks/review-gate.js` writes the gate state** on dispatch: a gate-round/conditional agent sets one repo-wide lock, a plan-critic dispatch clears it. While set, lefthook `review-gate-lock` (`.claude/hooks/check-review-gate-lock.mjs`) is the gate for `git commit`. The gate sees only a commit that runs lefthook's `pre-commit`/`commit-msg` hooks from the committed configuration; a commit made without running them (`--no-verify`, `LEFTHOOK=0`/`LEFTHOOK_EXCLUDE`, or a command that creates commits without invoking hooks) or a change to the gate's own inputs in the working tree (the hook files, `lefthook.yml`/`lefthook-local.yml`, the lock file) is outside it. guard-bash.js refuses (Bash tool only) the listed spellings of `--no-verify`, `LEFTHOOK*`/`core.hooksPath` overrides and a lock delete (its header lists what is not covered, e.g. `rm "$L"`); the lock is cleared by `clear-review-gate-lock.mjs` after a push or by a plan-critic dispatch. `check-review-gate-lock.mjs` is wired at `pre-commit` and `commit-msg`; the `commit-msg` copy is what refuses an empty-index commit (`--amend -m`, `--allow-empty`), because lefthook skips `pre-commit` when nothing is staged. A commit whose staged paths are all exempt (`.claude/hooks/review-gate-exempt.js`) passes; any other is refused. `review-gate.js` additionally blocks a production Edit/Write/NotebookEdit as early warning; a write made through Bash, an MCP terminal tool, Monitor or an editor never reaches a PreToolUse matcher and is caught at the commit instead. After the push succeeds, `/fullpush` step 11 runs `node "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/hooks/clear-review-gate-lock.mjs"` (run it in the pushed checkout; the script must exist in the main checkout's working tree), which keeps the lock unless HEAD was pushed after the lock was set; a blocked or failed push leaves it set.
 
 ### Red-Team Agent Trigger (conditional)
-After the review loop ends, check whether the BRANCH DIFF includes any of these paths: `supabase/migrations/**`, `packages/db/src/**`, `apps/web/app/app/quiz/actions/**`, `apps/web/app/auth/**`, `apps/web/app/**/route.ts`, `apps/web/proxy.ts`, `docs/security.md`.
+After the review loop ends, check whether the BRANCH DIFF includes any of these paths: `supabase/migrations/**`, `packages/db/src/**`, `apps/web/app/app/quiz/actions/**`, `apps/web/app/auth/**`, `apps/web/app/**/route.ts`, `apps/web/proxy.ts`, `docs/security.md`, `.github/review/security-rules.md`, `.github/workflows/secret-scan.yml`, `.gitleaks.toml`, `.gitleaksignore`, `.github/workflows/claude-review.yml`.
 `agent-red-team.md` adds ONE path for its own trigger — `apps/web/e2e/redteam/` — and `/fullpush` step 7b honours it too; a spec-only change runs the agent while matching nothing above.
 If yes, run red-team (opus) — maps changes to specs, then attacks the local stack: chases every new/changed primitive through the whole app, and for each proven exploit writes + runs a failing spec under `apps/web/e2e/redteam/` as evidence. Unproven gaps still get a coverage-gap report. If it flags affected specs, run `pnpm --filter @repo/web e2e:redteam`.
 
@@ -210,13 +210,13 @@ Any false → apply.
 If you file a deferral, the issue body must contain:
 - **Effort estimate** — S (< 30 LOC) / M (30-150 LOC) / L (150+ LOC).
 - **Priority** — P0 (security/correctness blocker) / P1 (important) / P2 (nice-to-have).
-- **Acceptance criteria** — a developer should be able to start the work without re-reading the original CR comment or chat history.
-- **Source link** — the originating finding (CR comment URL, semantic-reviewer report, etc.) so the rationale is recoverable.
+- **Acceptance criteria** — a developer should be able to start the work without re-reading the original review comment or chat history.
+- **Source link** — the originating finding (review comment URL, semantic-reviewer report, etc.) so the rationale is recoverable.
 If you can't articulate effort + priority + acceptance now, apply the fix instead.
 ### "Won't do" is a valid verdict at file time
 If, while writing the deferral, you realize you wouldn't pick this up in the next 2 sprints, **don't file** — close the finding as "won't do" with a one-line reason. Better than letting an issue age forever.
 ### Pre-push gate
-Before push, every reviewer/CR finding must be in one of these terminal states:
+Before push, every reviewer finding must be in one of these terminal states:
 - **APPLIED** in a commit on this branch.
 - **DEFERRED** with a filed GitHub issue carrying effort + priority + acceptance.
 - **SKIPPED** with a written reason that establishes the finding is wrong on the merits (false positive, contradicts codebase pattern, etc.). "I don't want to do this" is not a skip reason.
@@ -250,15 +250,15 @@ Collect ALL findings from ALL of a round's reviewers into **ONE fixup commit**, 
 2. Everything the work touches → one branch — and a migration drags unrelated code through a prod-deploy gate.
 
 ## Push Batching — a push is NOT free (MANDATORY)
-> Every push costs a full CI run (E2E, Red Team, Integration, Migration Test, Lighthouse, CodeQL, SonarCloud) plus one cloud CodeRabbit review. Median PR CI minutes: `gh run list --event pull_request --limit 100 --json headSha,startedAt,updatedAt --jq 'group_by(.headSha)|map((map(.updatedAt|fromdate)|max)-(map(.startedAt|fromdate)|min))|sort|.[length/2|floor]/60'`. Cost is in the PIPELINE, not the diff.
+> Every push costs a full CI run (E2E, Red Team, Integration, Migration Test, Lighthouse, CodeQL, SonarCloud). Median PR CI minutes: `gh run list --event pull_request --limit 100 --json headSha,startedAt,updatedAt --jq 'group_by(.headSha)|map((map(.updatedAt|fromdate)|max)-(map(.startedAt|fromdate)|min))|sort|.[length/2|floor]/60'`. Cost is in the PIPELINE, not the diff.
 `PR Batching` above governs how many ISSUES go in a PR. This governs how many times you PUSH it.
 ### The rule
-- **Batch every pending change into ONE push.** Before pushing: is anything else nearly ready? A second push minutes later doubles the CI bill and burns a second cloud review on a diff the first had already mostly seen.
-- **After pushing a fix for cloud-CR findings, STOP committing to that branch** until the new review returns.
+- **Batch every pending change into ONE push.** Before pushing: is anything else nearly ready? A second push minutes later doubles the CI bill and burns a second CI review on a diff the first had already mostly seen.
+- **After pushing a fix for CI reviewer findings, STOP committing to that branch** until the new review returns.
 - **Never push a docs-only, config-only or process-only follow-up onto an open PR** unless required for THAT PR to become mergeable. Park it on a separate branch until something else needs CI.
 - Diff size is not the cost — if a change does not move the PR toward merge, it does not justify a pipeline run.
 ### Anti-pattern (what this rule exists to stop)
-Push the CR fix → notice a doc nit → commit it → push again → full CI + a second cloud review for a change that could not have affected mergeability. Hold the process commit on its own branch instead.
+Push the fix → notice a doc nit → commit it → push again → full CI + a second CI review for a change that could not have affected mergeability. Hold the process commit on its own branch instead.
 ### Interaction with the docs-before-push rule
 `/fullpush` step 7b requires docs, rules and mirrors committed BEFORE the push — same reason: land them in the FIRST push so there is no second one.
 
@@ -269,13 +269,13 @@ A commit adding a hard rule to `docs/security.md`, `.claude/rules/security.md`, 
 **A sweep declared complete states the command and pastes its output.** Where the rule has a mechanical enforcer — a hook, a test harness, a CI script — run THAT as the sweep and paste its summary; where the enforcer grades, paste both `node .claude/hooks/run-mutations.mjs` and `--coverage`.
 
 ## Rule-Mirror Sync — restatements across the mirror set (MANDATORY on rule edits)
-A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/review-gate/*.md` or `CLAUDE.md` must update every stale restatement **in the same commit**. Enumerate the mirror set from this table, never from memory or a count.
+A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/review-gate/*.md`, `CLAUDE.md`, `docs/security.md` or `.claude/agents/security-auditor.md` must update every stale restatement **in the same commit**. Enumerate the mirror set from this table, never from memory or a count.
 
 | Mirror | Why it holds inline text |
 |---|---|
 | `docs/security.md` | the binding reference |
 | `.claude/rules/*.md` | `security.md` loads on matching paths (its `paths:` frontmatter) |
-| `.coderabbit.yaml` | CodeRabbit cannot follow a pointer |
+| `.github/review/security-rules.md` | the CI reviewer's per-path security rules |
 | `.claude/agents/*.md` | `security-auditor.md` is the BLOCKING pre-push gate |
 | `.claude/commands/*.md` | slash commands restate gate lists |
 | `.claude/skills/**/*.md` (recursive), incl. `.claude/skills/review-gate/*.md` | loaded as write-time guidance; enumerate at sweep time with `find .claude/skills -name '*.md'` |

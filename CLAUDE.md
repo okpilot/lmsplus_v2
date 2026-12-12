@@ -39,7 +39,7 @@ State what is true. Delete the rest.
 9. Execute → parallel subagents; the implementer never edits test-author's tests (`// GROUP:` markers excepted); a commit triggers no review round, but while the review-gate lock is set the commit gate refuses a commit touching a non-exempt path or an empty index until plan-critic is dispatched
 10. Pre-push gate → ONE loop over the branch diff (§ Pre-push review gate)
 11. Fix → ONE pooled fixup commit per round → re-run → stop on first clean round; non-security branches stop after round 2 per `agent-critic.md` § Loop Round Discipline
-12. Conditionals → red-team / coderabbit-sync if the branch diff triggers them
+12. Conditionals → red-team if the branch diff triggers it
 13. Tasks → update TaskCreate status
 14. /fullpush → push
 ```
@@ -165,8 +165,7 @@ ONE loop per BRANCH over `git diff origin/master...HEAD`. A commit triggers no r
 **Stop on the FIRST round with no APPLY-worthy finding;** non-security branches stop after round 2 per `agent-critic.md` § Loop Round Discipline.
 
 ONCE per branch, after the loop:
-- **red-team** (opus) — when the diff touches a security path (`supabase/migrations/**`, `packages/db/src/**`, `apps/web/app/app/quiz/actions/**`, `apps/web/app/auth/**`, `apps/web/app/**/route.ts`, `apps/web/proxy.ts`, `docs/security.md`, `apps/web/e2e/redteam/`)
-- **coderabbit-sync** (haiku) — when the branch diff matches `.claude/skills/review-gate/agent-coderabbit-sync.md § Trigger Conditions`
+- **red-team** (opus) — when the diff touches a security path (`supabase/migrations/**`, `packages/db/src/**`, `apps/web/app/app/quiz/actions/**`, `apps/web/app/auth/**`, `apps/web/app/**/route.ts`, `apps/web/proxy.ts`, `docs/security.md`, `.github/review/security-rules.md`, `.github/workflows/secret-scan.yml`, `.gitleaks.toml`, `.gitleaksignore`, `.github/workflows/claude-review.yml`, `apps/web/e2e/redteam/`)
 
 **Triage discipline.** Fix every validated CRITICAL and ISSUE, except one deferred at the round-2 cap. Every finding needs a terminal disposition per `wrapup.md`.
 
@@ -178,6 +177,7 @@ not enumerate it here (`.claude/pipeline.test.mjs` fails if it and `lefthook.yml
 - **pre-commit:** mechanical guards. While the review-gate lock is set, a commit touching a non-exempt path is refused. The unit suite runs at `/fullpush` step 4, the integration tier only in CI.
 - **commit-msg:** conventional commit format; the review-gate lock refusal (the same guard as pre-commit, which runs here on every commit including an empty-index one); an existing `docs/decisions.md` line is never edited except to append a marker (Decision 86) — escape hatch: `Ledger-edit-ok: <N|header> — <reason>` trailer.
 - **CI `lint` (pull_request only):** docs-freshness guard (`.claude/hooks/check-docs-freshness.mjs`) — a change to covered code needs its page `.md` changed or trailer `Docs-unchanged: <page> — <reason>`.
+- **CI `Secret Scan` (every PR, push to master, weekly, manual):** gitleaks, `.gitleaks.toml` + `.gitleaksignore`.
 - **pre-push:** security-auditor + dep audit — FAIL-CLOSED: LLM audit failure/timeout, no `timeout` on PATH, missing `run-security-auditor.sh`, an unparseable ref line on stdin, or a pushed ref whose branch diff cannot be computed (origin/master or merge-base unresolvable) all BLOCK the push, no fallback approval. Scope: each pushed ref's whole branch (merge-base with origin/master); a deletion audits nothing.
 
 Everything else (review, docs, tests) runs through subagents for visibility.

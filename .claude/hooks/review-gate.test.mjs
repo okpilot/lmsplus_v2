@@ -322,12 +322,15 @@ test('blocks a production edit in any worktree under .claude/worktrees while loc
 })
 
 // GROUP: review-gate-always-passes
-test('allows a root .coderabbit.yaml edit but blocks a nested one while armed', () => {
+test('allows a root .claude/md-allowlist.json edit but blocks a nested one while armed', () => {
   const dir = makeDir()
   try {
     arm(dir)
-    assert.equal(runHook(payload(path.join(dir, '.coderabbit.yaml')), dir).status, 0)
-    assert.equal(runHook(payload(path.join(dir, 'vendor', '.coderabbit.yaml')), dir).status, 2)
+    assert.equal(runHook(payload(path.join(dir, '.claude', 'md-allowlist.json')), dir).status, 0)
+    assert.equal(
+      runHook(payload(path.join(dir, 'vendor', '.claude', 'md-allowlist.json')), dir).status,
+      2,
+    )
   } finally {
     cleanup(dir)
   }

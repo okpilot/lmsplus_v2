@@ -112,7 +112,6 @@ const EXPECTED_ROLES = {
   'code-review-skill': 'gate-round',
   'e2e-writer': 'gate-round',
   'red-team': 'conditional',
-  'coderabbit-sync': 'conditional',
   'plan-critic': 'pre-execution',
   'security-auditor': 'pre-push',
   'test-author': 'tests-first',
@@ -215,7 +214,6 @@ const TOP_LEVEL_KEYS = [
   'order',
   'securityPaths',
   'redTeamExtraPaths',
-  'coderabbitSyncTriggers',
   'modelLiteralSites',
   'hooks',
   'guards',
@@ -266,19 +264,6 @@ for (const p of [...spec.securityPaths, ...spec.redTeamExtraPaths]) {
   if (p.includes('*') && matches === null) continue
   const found = p.includes('*') ? matches > 0 : existsSync(join(ROOT, p))
   found ? pass(`declared path exists: ${p}`) : fail(`declared path does not exist: ${p}`)
-}
-
-for (const t of spec.coderabbitSyncTriggers) {
-  if (t.includes('*')) {
-    const dir = t.slice(0, t.lastIndexOf('/'))
-    existsSync(join(ROOT, dir))
-      ? pass(`glob trigger's directory exists: ${dir}/`)
-      : fail(`glob trigger's directory does not exist: ${dir}/`)
-    continue
-  }
-  existsSync(join(ROOT, t))
-    ? pass(`coderabbit-sync trigger exists: ${t}`)
-    : fail(`coderabbit-sync trigger does not exist: ${t}`)
 }
 
 const REQUIRED_ORDER = ['gate-round', 'fix-loop', 'conditional', 'spec-tasks']

@@ -35,7 +35,6 @@ import {
   parseWaiver,
   pathKey,
   proseLines,
-  prosePathLines,
   resolves,
   stagedPaths,
   staleBaselineEntries,
@@ -227,14 +226,6 @@ test('names a slash-joined filename list and a migration timestamp reference', (
 })
 
 // ---------------------------------------------------------------- prose extraction
-
-test('grades a yaml file whole, not only its comment lines', () => {
-  // MUTATION: delete prosePathLines's `.yaml`/`.yml` branch → `.coderabbit.yaml`'s
-  // path_instructions, which are hand-written prose inside yaml STRINGS, drop out of scope.
-  assert.equal(prosePathLines('.coderabbit.yaml', '- path: docs/x.md').length, 1)
-  assert.equal(prosePathLines('docs/a.md', 'see docs/x.md').length, 1)
-  assert.deepEqual(prosePathLines('.claude/data.json', '{ "a": "docs/x.md" }'), [])
-})
 
 // ---------------------------------------------------------------- corpus
 

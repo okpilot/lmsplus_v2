@@ -23,7 +23,7 @@ description: Board sync rules and field IDs for the "LMS Plus v2 — Build Plan"
 | Work type | `tech-debt`, `testing`, `bug`, `enhancement`, `feature`, `documentation`, `security` |
 | Not engineering work | `ops`, `product-decision` |
 | Priority (stale-exempt) | `P0 - Critical` |
-| Applied by automation | `stale` (by `stale-issues.yml`), `coderabbit` |
+| Applied by automation | `stale` (by `stale-issues.yml`) |
 | GitHub defaults, mostly unused | `duplicate`, `good first issue`, `help wanted`, `invalid`, `question`, `wontfix` |
 `gh label list` is the source of truth if the label set has moved. `ops` marks work no PR can close — infra, DNS, vendor tiers, tokens, compliance, production script runs. `product-decision` marks work blocked on scoping rather than engineering capacity. **Both excluded when counting the engineering backlog.**
 

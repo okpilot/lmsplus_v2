@@ -213,10 +213,10 @@
       ]
     },
     {
-      "id": "yaml-not-graded-whole-file",
-      "find": "  if (ext === '.yaml' || ext === '.yml') {",
-      "replace": "  if (false) {",
-      "expectRed": ["grades a yaml file whole, not only its comment lines"]
+      "id": "ci-reviewer-rules-not-in-corpus",
+      "find": ", '.spec-workflow/', '.github/review/']",
+      "replace": ", '.spec-workflow/']",
+      "expectRed": ["grades a citation in the CI reviewer rules"]
     },
     {
       "id": "spec-tree-not-excluded",
@@ -328,6 +328,7 @@
         "blocks a commit that stages a citation of a file that is not there",
         "scopes a finding to the staged files, but --all grades the whole worktree",
         "grades the INDEX, not the working tree",
+        "grades a citation in the CI reviewer rules",
         "ignores a citation in a spec but grades one in steering",
         "blocks a citation into a gitignored notes tree, even of a note on local disk",
         "treats an absent baseline as empty and blocks, rather than passing",
@@ -499,6 +500,7 @@
         "scopes a finding to the staged files, but --all grades the whole worktree",
         "reports a stale baseline row even when its file is not staged",
         "grades the INDEX, not the working tree",
+        "grades a citation in the CI reviewer rules",
         "ignores a citation in a spec but grades one in steering",
         "blocks a citation into a gitignored notes tree, even of a note on local disk",
         "treats an absent baseline as empty and blocks, rather than passing",
@@ -569,10 +571,7 @@
       "id": "unknown-extension-falls-through-to-markdown",
       "find": "  if (COMMENT_EXT.has(ext)) return commentProse(content)\n  return []",
       "replace": "  if (COMMENT_EXT.has(ext)) return commentProse(content)\n  return markdownProse(content)",
-      "expectRed": [
-        "treats a file with no prose form as carrying none",
-        "grades a yaml file whole, not only its comment lines"
-      ]
+      "expectRed": ["treats a file with no prose form as carrying none"]
     },
     {
       "id": "run-log-not-excluded",

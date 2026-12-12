@@ -21,7 +21,6 @@ const EXEMPT = [
   '.claude/agents/a.txt',
   'docs/schema.sql',
   'apps/web/e2e/a.spec.ts',
-  '.coderabbit.yaml',
   '.claude/limits.json',
   '.claude/prose-paths.json',
   '.claude/md-allowlist.json',
@@ -33,7 +32,6 @@ const BLOCKED = [
   'apps/web/lib/foo.ts',
   'src/x.testkit.mjs',
   'src/x.mutations.json',
-  'a/.coderabbit.yaml',
   'x/.claude/limits.json',
   'x/.claude/prose-paths.json',
   'x/.claude/md-allowlist.json',
@@ -63,13 +61,13 @@ const BLOCKED = [
   '',
 ]
 
-// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-coderabbit-not-exempt, review-gate-exempt-files-unanchored, review-gate-e2e-always-blocks, review-gate-baselines-not-exempt, review-gate-test-suffix-ts-dropped, review-gate-test-suffix-tsx-dropped, review-gate-test-suffix-mjs-dropped, review-gate-test-suffix-sh-dropped
+// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-exempt-files-unanchored, review-gate-e2e-always-blocks, review-gate-baselines-not-exempt, review-gate-test-suffix-ts-dropped, review-gate-test-suffix-tsx-dropped, review-gate-test-suffix-mjs-dropped, review-gate-test-suffix-sh-dropped
 for (const p of EXEMPT)
   test(`isExemptWhileLocked: ${JSON.stringify(p)} is exempt`, () => {
     assert.equal(isExemptWhileLocked(p), true)
   })
 
-// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-coderabbit-not-exempt, review-gate-exempt-files-unanchored, review-gate-exempt-dirs-nested, review-gate-test-suffix-unrestricted, review-gate-test-regex-unanchored, review-gate-deny-set-dropped, review-gate-exempt-dotdot-allowed
+// GROUP: review-gate-exempt-dirs-unanchored, review-gate-test-substring-absolute, review-gate-hooks-suffixes-unscoped, review-gate-hooks-dir-prefix-no-sep, review-gate-claude-wholly-exempt, review-gate-exempt-files-unanchored, review-gate-exempt-dirs-nested, review-gate-test-suffix-unrestricted, review-gate-test-regex-unanchored, review-gate-deny-set-dropped, review-gate-exempt-dotdot-allowed
 for (const p of BLOCKED)
   test(`isExemptWhileLocked: ${JSON.stringify(p)} is not exempt`, () => {
     assert.equal(isExemptWhileLocked(p), false)

@@ -192,6 +192,21 @@ test('ignores a citation outside the corpus roots', () =>
     assert.equal(run(r).status, 0)
   }))
 
+// GROUP: ci-reviewer-rules-not-in-corpus, new-findings-never-block
+test('grades a citation in the CI reviewer rules', () =>
+  withRepo((r) => {
+    r.write('docs/a.md', 'intro\n')
+    r.git('add', '-A')
+    r.git('commit', '-qm', 'init')
+    r.write('.github/review/x.md', `${DEAD}\n`)
+    r.git('add', '-A')
+    // MUTATION: drop `.github/review/` from CORPUS → the CI reviewer rules are never graded.
+    const res = run(r)
+    // GROUP: new-findings-never-block
+    assert.equal(res.status, 1)
+    assert.match(res.stderr, /\.github\/review\/x\.md/)
+  }))
+
 // GROUP: spec-tree-not-excluded, new-findings-never-block
 test('ignores a citation in a spec but grades one in steering', () =>
   withRepo((r) => {

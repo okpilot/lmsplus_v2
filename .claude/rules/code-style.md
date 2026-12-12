@@ -7,7 +7,6 @@ paths:
   - "docs/**"
   - ".github/**"
   - "CLAUDE.md"
-  - ".coderabbit.yaml"
   - ".mcp.json"
   - "biome.json"
   - "codecov.yml"
@@ -270,8 +269,8 @@ function ActivePracticeBanner({ session }: ActivePracticeProps) { ... }
 export function QuestionCard({ prompt }: Readonly<{ prompt: string }>) { ... }
 function ActivePracticeBanner({ session }: Readonly<ActivePracticeProps>) { ... }
 ```
-Applies to every React function component, including `page.tsx`/`layout.tsx` default exports (their `params`/`searchParams`/`children` props), `_components/*.tsx`, and `apps/web/components/**`. SonarCloud S6759 scans all `.tsx` as the comprehensive enforcer; the `.coderabbit.yaml` mirror covers the `page.tsx`, `layout.tsx`, `_components/*.tsx`, and `apps/web/components/**` blocks.
-Enforced by Biome plugin `biome-plugins/readonly-props.grit` (error; tests excluded), SonarCloud `typescript:S6759` and CodeRabbit. Plugin limits: generic components, `memo`/`forwardRef` wrappers `function` expressions and variable-typed arrows (`const X: FC<P> =`) are not checked; a `Readonly<...>` alias still needs `Readonly<Props>` at the parameter.
+Applies to every React function component, including `page.tsx`/`layout.tsx` default exports (their `params`/`searchParams`/`children` props), `_components/*.tsx`, and `apps/web/components/**`. SonarCloud S6759 scans all `.tsx` as the comprehensive enforcer.
+Enforced by Biome plugin `biome-plugins/readonly-props.grit` (error; tests excluded), SonarCloud `typescript:S6759` and the CI reviewer. Plugin limits: generic components, `memo`/`forwardRef` wrappers `function` expressions and variable-typed arrows (`const X: FC<P> =`) are not checked; a `Readonly<...>` alias still needs `Readonly<Props>` at the parameter.
 ### No `any`
 Use `unknown` with narrowing, or define the correct type.
 ```ts
@@ -795,21 +794,21 @@ expect(row.actor_role).toBe('admin')
 
 ---
 ## 8. Enforcement of these rules
-Enforcers: Biome (`pnpm lint`), CodeRabbit (`.coderabbit.yaml`), SonarCloud S6759, semantic-reviewer.
-- Page files with logic instead of composition — CodeRabbit
-- Components with direct Supabase queries (no Server Component pattern) — CodeRabbit
-- Functions longer than 30 lines, including a pre-existing one the diff makes longer (EXCEPTION: React render/return bodies of pure JSX composition, no branching/data-transform — allowed up to 35 lines; see §3) — CodeRabbit (>50 lines: Biome `complexity/noExcessiveLinesPerFunction`)
-- Functions with >3 parameters — Biome `complexity/useMaxParams`, CodeRabbit
-- Nesting deeper than 3 levels — CodeRabbit
+Enforcers: Biome (`pnpm lint`), the CI reviewer (`claude-review.yml`), SonarCloud S6759, semantic-reviewer.
+- Page files with logic instead of composition — the CI reviewer
+- Components with direct Supabase queries (no Server Component pattern) — the CI reviewer
+- Functions longer than 30 lines, including a pre-existing one the diff makes longer (EXCEPTION: React render/return bodies of pure JSX composition, no branching/data-transform — allowed up to 35 lines; see §3) — the CI reviewer (>50 lines: Biome `complexity/noExcessiveLinesPerFunction`)
+- Functions with >3 parameters — Biome `complexity/useMaxParams`
+- Nesting deeper than 3 levels — the CI reviewer
 - `any` types — Biome
-- Non-null assertions without a comment (not in `*.test.*` or `*.spec.*` files — biome.json override) — CodeRabbit
-- Barrel `index.ts` files — Biome `performance/noBarrelFile` (value re-exports), CodeRabbit
-- Component props not wrapped in `Readonly<…>` (ERROR — see Section 5) — Biome `biome-plugins/readonly-props.grit`, CodeRabbit, SonarCloud `typescript:S6759`
+- Non-null assertions without a comment (not in `*.test.*` or `*.spec.*` files — biome.json override) — the CI reviewer
+- Barrel `index.ts` files — Biome `performance/noBarrelFile` (value re-exports)
+- Component props not wrapped in `Readonly<…>` (ERROR — see Section 5) — Biome `biome-plugins/readonly-props.grit`, SonarCloud `typescript:S6759`
 - Date/time display via `toLocale*String` or `Intl.DateTimeFormat` outside `formatUtc` (`apps/web/lib/utils/format-utc.ts`) in non-test `apps/web/{app,components,lib}` files — Biome `biome-plugins/no-locale-date-format.grit` (does not see `globalThis.Intl…`, a destructured `DateTimeFormat`, `Date#toString` or a `${date}` template; also flags `Number`/`Array#toLocaleString` and `Intl.DateTimeFormat().resolvedOptions()` — use `Intl.NumberFormat`, or `// biome-ignore` with a reason)
-- `useEffect` used for data fetching (hydration guards are exempt — see Section 6) — CodeRabbit
+- `useEffect` used for data fetching (hydration guards are exempt — see Section 6) — the CI reviewer
 - Missing tests for new utility functions — test-writer
-- `.select()` reads that destructure only `{ data }` without checking `{ error }` (see Section 5 — `.single()` PGRST116 no-rows is an allowed exception) — semantic-reviewer, CodeRabbit
-- Array-valued fields in fan-out/dispatch functions guarded with `Array.isArray(...)`, not a bare truthy/length check (see Section 5) — semantic-reviewer, CodeRabbit
+- `.select()` reads that destructure only `{ data }` without checking `{ error }` (see Section 5 — `.single()` PGRST116 no-rows is an allowed exception) — semantic-reviewer
+- Array-valued fields in fan-out/dispatch functions guarded with `Array.isArray(...)`, not a bare truthy/length check (see Section 5) — semantic-reviewer
 ---
 ## 9. Critical Lifecycle Rule: File Renames & Documentation
 **When renaming core files** (e.g., `middleware.ts` → `proxy.ts`), **always grep all docs for stale references before committing**. Pattern to check:
