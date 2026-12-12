@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["fra1"],
-  "ignoreCommand": "git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- ':(top)' ':(top,exclude).claude/**' ':(top,exclude)docs/**' ':(top,exclude).spec-workflow/**' ':(top,exclude,glob)*.md' ':(top,exclude).github/**' ':(top,exclude).coderabbit.yaml' || exit 1",
+  "ignoreCommand": "[ \"$VERCEL_GIT_PREVIOUS_SHA\" != \"$VERCEL_GIT_COMMIT_SHA\" ] && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- ':(top)' ':(top,exclude).claude/**' ':(top,exclude)docs/**' ':(top,exclude).spec-workflow/**' ':(top,exclude,glob)*.md' ':(top,exclude).github/**' ':(top,exclude).coderabbit.yaml' || exit 1",
   "git": {
     "deploymentEnabled": {
       "master": true,
