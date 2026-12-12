@@ -305,3 +305,4 @@
 ## 310 — 2026-12-10 — In-app docs pages declare `covers`; the docs-freshness guard (CI `lint`) fails a branch that changes covered code without the page `.md` or a `Docs-unchanged` trailer. #2023
 ## 311 — 2026-12-11 — The docs-freshness guard requires every tracked non-test apps/web file (docs content excluded) to be covered by a page or exempt with a reason; feature code is covered by every page whose screen shows its output, cross-cutting code (auth, roles, consent, app shell, error screens, theme, date display) by the pages that document that concern. #2029
 ## 312 — 2026-12-12 — Non-security branches stop the review loop after round 2; CRITICAL/security findings still extend it; security branches uncapped. #2045
+## 313 — 2026-12-12 — Vercel skips the production build when only `.claude/`, `docs/`, `.spec-workflow/`, `.github/`, `.coderabbit.yaml` or root `*.md` changed; a same-commit redeploy builds. #2052
