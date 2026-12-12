@@ -17,6 +17,10 @@
         "exits 2 on an unknown flag",
         "exits 2 with no flag",
         "exits 2 on an unreadable or invalid baseline",
+        "F1: --all fails when the baseline gains a row absent at the merge-base",
+        "F3: assert.deepEqual counts as a strong assertion; assert.ok does not",
+        "F4: a tagged-template it.each whose body is weak-only is flagged",
+        "F5: --all exits 2 under CI when no merge-base resolves",
         "blocks a test whose only assertion is toBeDefined and names file and title",
         "blocks each weak matcher used alone",
         "blocks a test whose assertions are all weak, several of them",
@@ -31,7 +35,7 @@
     },
     {
       "id": "check-weak-assertions-always-blocks",
-      "find": "return fresh.length || stale.length ? 1 : 0",
+      "find": "return fresh.length || stale.length || grown.length ? 1 : 0",
       "replace": "return 1",
       "expectRed": [
         "a clean tree passes --all with no baseline rows",
@@ -39,6 +43,8 @@
         "a baseline row survives a change of line number",
         "--staged skips the stale-row check",
         "the committed baseline exists and the live tree passes --all",
+        "F2: --all passes when the baseline only shrinks against the merge-base",
+        "F3: assert.deepEqual counts as a strong assertion; assert.ok does not",
         "blocks .not.toBeNull and .not.toBeUndefined but passes other negations",
         "toHaveBeenCalled with arguments is not a weak matcher shape; no-arg is",
         "passes a test with one strong assertion next to weak ones",
@@ -73,13 +79,13 @@
       "id": "check-weak-assertions-drop-growth-check",
       "find": "Object.keys(baseline).filter((k) => k !== '_' && base[k] === undefined)",
       "replace": "[]",
-      "expectRed": []
+      "expectRed": ["F1: --all fails when the baseline gains a row absent at the merge-base"]
     },
     {
       "id": "check-weak-assertions-ci-fail-closed-dropped",
       "find": "if (process.env.CI) {",
       "replace": "if (false) {",
-      "expectRed": []
+      "expectRed": ["F5: --all exits 2 under CI when no merge-base resolves"]
     }
   ]
 }
