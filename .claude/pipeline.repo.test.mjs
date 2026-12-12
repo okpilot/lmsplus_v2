@@ -129,7 +129,7 @@ test('a skill agent whose tools omit Skill blocks', () =>
     assert.match(stderr, /code-review-skill: tools/)
   }))
 
-// GROUP: pipeline-glob-check-always-passes
+// GROUP: pipeline-coderabbit-include-always-passes
 test('a security path glob matching no tracked file blocks', () =>
   withWorktree(({ wt }) => {
     const path = join(wt, '.claude/pipeline.json')
@@ -137,11 +137,6 @@ test('a security path glob matching no tracked file blocks', () =>
     const anchor = '"apps/web/app/**/route.ts"'
     assertSingleOccurrence(text, anchor, 'pipeline-repo-glob-matches-nothing')
     writeFileSync(path, text.replace(anchor, '"apps/web/app/**/no-such-file.ts"'))
-    editCr(wt, (lines) =>
-      lines.map((l) =>
-        unq(l) === ROUTE ? l.replace(ROUTE, 'apps/web/app/**/no-such-file.ts') : l,
-      ),
-    )
     const { status, stderr } = run(wt)
     assert.equal(status, 1)
     assert.match(stderr, /no-such-file\.ts/)
@@ -159,7 +154,7 @@ test('a declared glob git ls-files rejects blocks', () =>
     const { status, stdout, stderr } = run(wt)
     assert.equal(status, 1)
     assert.match(stderr, /git ls-files failed/)
-    assert.doesNotMatch(stdout, /declared path exists: \.\.\/outside/)
+    assert.doesNotMatch(stdout, /coderabbit include matches a tracked file: \.\.\/outside/)
   }))
 
 // GROUP: pipeline-supabase-cli-ignores-mismatch

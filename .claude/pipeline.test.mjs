@@ -261,12 +261,6 @@ const trackedMatches = (p) => {
     return null
   }
 }
-for (const p of [...spec.securityPaths, ...spec.redTeamExtraPaths]) {
-  const matches = p.includes('*') ? trackedMatches(p) : null
-  if (p.includes('*') && matches === null) continue
-  const found = p.includes('*') ? matches > 0 : existsSync(join(ROOT, p))
-  found ? pass(`declared path exists: ${p}`) : fail(`declared path does not exist: ${p}`)
-}
 
 {
   const lines = readFileSync(join(ROOT, '.coderabbit.yaml'), 'utf8').split('\n')
@@ -286,7 +280,7 @@ for (const p of [...spec.securityPaths, ...spec.redTeamExtraPaths]) {
       includes.includes(p)
         ? pass(`coderabbit path_filters includes: ${p}`)
         : fail(`.coderabbit.yaml path_filters lacks include: ${p}`)
-    for (const p of includes) {
+    for (const p of new Set([...includes, ...spec.securityPaths, ...spec.redTeamExtraPaths])) {
       const n = trackedMatches(p)
       if (n === null) continue
       n > 0

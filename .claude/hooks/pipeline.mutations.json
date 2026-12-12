@@ -27,13 +27,6 @@
       "note": "The final blocking exit, dropped: every mismatch still prints FAIL, but the process exits 0 regardless — a lefthook.yml/pipeline.json mismatch, a stray frontmatter `memory:` key, or a tracked agent-memory file would no longer fail the CI step."
     },
     {
-      "id": "pipeline-glob-check-always-passes",
-      "find": "const found = p.includes('*') ? matches > 0 : existsSync(join(ROOT, p))",
-      "replace": "const found = true",
-      "expectRed": ["a security path glob matching no tracked file blocks"],
-      "note": "Every declared path counts as found — a securityPaths glob matching no tracked file would no longer fail the check."
-    },
-    {
       "id": "pipeline-always-blocks",
       "find": "if (failed > 0) process.exit(1)",
       "replace": "process.exit(1)",
@@ -127,7 +120,8 @@
         "a securityPaths entry missing from the coderabbit path_filters includes blocks",
         "a security path present only under path_instructions blocks",
         "a path_filters include matching no tracked file blocks",
-        "a !-prefixed path_filters line does not count as an include"
+        "a !-prefixed path_filters line does not count as an include",
+        "a security path glob matching no tracked file blocks"
       ],
       "note": "The path_filters include check is skipped — a missing, path_instructions-only, unmatched or !-prefixed include would no longer fail."
     }
