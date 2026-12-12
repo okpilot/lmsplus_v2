@@ -20,7 +20,5 @@ id = "env-file-committed"
 description = ".env file other than .env.example"
 path = '''(^|/)\.env(\.[\w.-]+)?$'''
 
-[allowlist]
-paths = [
-  '''(^|/)\.env\.example$''',
-]
+[rules.allowlist]
+paths = ['''(^|/)\.env\.example$''']

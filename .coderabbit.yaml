@@ -55,6 +55,14 @@ reviews:
     - "package.json"
     - "apps/web/next.config.ts"
     - ".gitleaks.toml"
+    - ".gitleaksignore"
+    - ".coderabbit.yaml"
+    - ".claude/pipeline.json"
+    - ".claude/hooks/run-security-auditor.sh"
+    - ".env.example"
+    - "apps/web/lib/audit/**"
+    - "apps/web/lib/consent/**"
+    - "apps/web/lib/gdpr/**"
 
   auto_review:
     enabled: true

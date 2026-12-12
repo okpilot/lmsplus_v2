@@ -62,7 +62,7 @@
 ## 67 — 2026-09-14 — Mutation-test claims ("N mutations caught") become data in `<guard>.mutations.json`, replayed by `run-mutations.mjs` against a throwaway worktree, instead of an unverifiable sentence in a commit message. #1276
 ## 68 — 2026-09-14 — `.claude/hooks/check-prose-claims.mjs` blocks a `.claude/limits.json` cap value being restated in prose, ratcheted against `.claude/prose-claims.json`. #1279 Superseded by 146.
 ## 69 — 2026-06-09 — `question-images` stays a public-read Storage bucket; org-private storage is deferred as a P1 gate (#814) that must land before a second organization is onboarded. #1284
-## 70 — 2026-09-15 — RULE 0 — NO PROSE (state what is true, delete the rest) outranks every other rule in the corpus and is mirrored as a CodeRabbit `path_instructions` entry. #1284
+## 70 — 2026-09-15 — RULE 0 — NO PROSE (state what is true, delete the rest) outranks every other rule in the corpus and is mirrored as a CodeRabbit `path_instructions` entry. #1284 Amended by 313.
 ## 71 — 2026-09-16 — `.claude/hooks/check-prose-paths.mjs` blocks a file path written in prose that does not resolve on disk, ratcheted against `.claude/prose-paths.json`. #1295
 ## 72 — 2026-09-17 — The injected rules corpus (`CLAUDE.md` + `.claude/rules/**`) is cut ~37% by deleting archaeology, precedent and duplication first, before further guard-building. #1299 Amended by 145.
 ## 73 — 2026-09-17 — LLM review runs once per branch on the branch diff before push, not once per commit; round 1 dispatches the full reviewer roster, stopping on the first round with no APPLY-worthy finding, capped at 3 rounds. #1301 Amended by 74, 77, 143.
