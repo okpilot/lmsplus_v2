@@ -4,6 +4,9 @@ Triage CodeRabbit and CI reviewer (`github-actions[bot]`) review comments on the
 
 Load the `review-gate` skill first.
 
+A non-security PR (no diff path in `.coderabbit.yaml` `reviews.path_filters` includes) has no CodeRabbit threads; handle CI reviewer threads only.
+
+
 ## What to do
 
 1. Find the open PR for the current branch:

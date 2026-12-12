@@ -268,6 +268,34 @@ for (const p of [...spec.securityPaths, ...spec.redTeamExtraPaths]) {
   found ? pass(`declared path exists: ${p}`) : fail(`declared path does not exist: ${p}`)
 }
 
+{
+  const lines = readFileSync(join(ROOT, '.coderabbit.yaml'), 'utf8').split('\n')
+  const start = lines.findIndex((l) => /^\s*path_filters:\s*(#.*)?$/.test(l))
+  if (start === -1) fail('.coderabbit.yaml has no path_filters block')
+  else {
+    const indent = lines[start].match(/^\s*/)[0].length
+    const includes = []
+    for (let i = start + 1; i < lines.length; i++) {
+      const l = lines[i]
+      if (l.trim() !== '' && l.match(/^\s*/)[0].length <= indent) break
+      const m = l.match(/^\s*-\s*(?:"([^"]*)"|'([^']*)'|([^#]*?))\s*(?:#.*)?$/)
+      const v = m && (m[1] ?? m[2] ?? m[3])?.trim()
+      if (v && !v.startsWith('!')) includes.push(v)
+    }
+    for (const p of [...spec.securityPaths, ...spec.redTeamExtraPaths])
+      includes.includes(p)
+        ? pass(`coderabbit path_filters includes: ${p}`)
+        : fail(`.coderabbit.yaml path_filters lacks include: ${p}`)
+    for (const p of includes) {
+      const n = trackedMatches(p)
+      if (n === null) continue
+      n > 0
+        ? pass(`coderabbit include matches a tracked file: ${p}`)
+        : fail(`coderabbit include matches no tracked file: ${p}`)
+    }
+  }
+}
+
 for (const t of spec.coderabbitSyncTriggers) {
   if (t.includes('*')) {
     const dir = t.slice(0, t.lastIndexOf('/'))

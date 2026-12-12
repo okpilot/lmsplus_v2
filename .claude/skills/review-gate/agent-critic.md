@@ -22,7 +22,7 @@ Governs every reviewer in the pre-push gate. NOT plan-critic, which runs ONCE (�
       | grep -Ev '^[+-][[:space:]]*(//|\*|/\*|\*/|--)' | grep -Ev '^[+-][[:space:]]*$'
   done
   ```
-  Both steps empty → commit, run the `/fullpush` checks, push; cloud CodeRabbit and Claude Review cover the prose. Any output from either → the round runs as normal.
+  Both steps empty → commit, run the `/fullpush` checks, push; Claude Review covers the prose. Any output from either → the round runs as normal.
 - **Wording-refinement findings are bounded to ONE round — a FALSE claim is not a wording finding.**
   - **Refinement** — prose is true but could be clearer. If a round returns a refinement on prose the PREVIOUS round just rewrote, LOG IT AND STOP.
   - **False claim** — prose asserts something the code does not do. **Never bounded**, whatever round it lands on. Same for an enumeration standing in for a derivation of an OPEN set (code-style.md §10 cl.2): a rule violation, never refinement; the test is whether the set can gain a member.

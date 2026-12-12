@@ -1,0 +1,28 @@
+title = "LMS Plus gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "next-public-secret-env"
+description = "NEXT_PUBLIC_ variable carrying a service role or secret"
+regex = '''NEXT_PUBLIC_\w*(SERVICE_ROLE|SECRET)\w*'''
+tags = ["supabase"]
+
+[[rules]]
+id = "supabase-service-role-jwt"
+description = "JWT literal with role service_role"
+regex = '''eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]*(c2VydmljZV9yb2xl|InNlcnZpY2Vfcm9sZS)[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{10,}'''
+tags = ["supabase"]
+
+[[rules]]
+id = "env-file-committed"
+description = ".env file other than .env.example"
+path = '''(^|/)\.env(\.[\w.-]+)?$'''
+
+[allowlist]
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''\.(test|spec)\.(ts|tsx|mjs)$''',
+  '''^packages/db/src/__integration__/setup\.ts$''',
+]

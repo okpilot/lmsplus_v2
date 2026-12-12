@@ -18,7 +18,11 @@
         "a declared glob git ls-files rejects blocks",
         "a workflow supabase/setup-cli version differing from supabaseCli blocks",
         "a package.json supabase script pinning the CLI only in a comment blocks",
-        "a non x.y.z supabaseCli in pipeline.json blocks"
+        "a non x.y.z supabaseCli in pipeline.json blocks",
+        "a securityPaths entry missing from the coderabbit path_filters includes blocks",
+        "a security path present only under path_instructions blocks",
+        "a path_filters include matching no tracked file blocks",
+        "a !-prefixed path_filters line does not count as an include"
       ],
       "note": "The final blocking exit, dropped: every mismatch still prints FAIL, but the process exits 0 regardless — a lefthook.yml/pipeline.json mismatch, a stray frontmatter `memory:` key, or a tracked agent-memory file would no longer fail the CI step."
     },
@@ -114,6 +118,18 @@
       "replace": "false",
       "expectRed": ["a non x.y.z supabaseCli in pipeline.json blocks"],
       "note": "Drops the exact x.y.z check on supabaseCli; a loose version such as 2.78 would pass."
+    },
+    {
+      "id": "pipeline-coderabbit-include-always-passes",
+      "find": "if (start === -1) fail('.coderabbit.yaml has no path_filters block')",
+      "replace": "if (true) pass('path_filters check skipped')",
+      "expectRed": [
+        "a securityPaths entry missing from the coderabbit path_filters includes blocks",
+        "a security path present only under path_instructions blocks",
+        "a path_filters include matching no tracked file blocks",
+        "a !-prefixed path_filters line does not count as an include"
+      ],
+      "note": "The path_filters include check is skipped — a missing, path_instructions-only, unmatched or !-prefixed include would no longer fail."
     }
   ]
 }

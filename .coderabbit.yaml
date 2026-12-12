@@ -34,15 +34,27 @@ reviews:
     # The red-team attack-surface map. Reviewing it burns a
     # cloud review on markdownlint nits (blank-line-after-heading, list spacing).
     # Excluded deliberately.
-    #
-    # NOT excluded, on purpose: docs/**, .claude/rules/** and .claude/agents/**.
-    # Those are prose too, but they are the BINDING rule surfaces — a wrong
-    # sentence there propagates into future work. On PR #1174 the two most
-    # valuable findings of the whole run came from exactly these files: a
-    # security-auditor checklist that contradicted itself (it blocks pushes, so
-    # it would have emitted false CRITICALs) and a docs/security.md claim about
-    # WITH CHECK that was flatly wrong. Widen this exclusion and you lose those.
     - "!apps/web/e2e/redteam/attack-surface.md"
+    # Includes limit review to these paths: .claude/pipeline.json securityPaths + redTeamExtraPaths + CR-only security surface.
+    - "supabase/migrations/**"
+    - "packages/db/src/**"
+    - "apps/web/app/app/quiz/actions/**"
+    - "apps/web/app/auth/**"
+    - "apps/web/app/**/route.ts"
+    - "apps/web/proxy.ts"
+    - "docs/security.md"
+    - "apps/web/e2e/redteam/**"
+    - "apps/web/app/**/actions/**"
+    - "apps/web/app/**/*actions.ts"
+    - "apps/web/lib/auth/**"
+    - "apps/web/lib/queries/**"
+    - ".github/workflows/**"
+    - ".claude/rules/security.md"
+    - ".claude/agents/security-auditor.md"
+    - "lefthook.yml"
+    - "package.json"
+    - "apps/web/next.config.ts"
+    - ".gitleaks.toml"
 
   auto_review:
     enabled: true

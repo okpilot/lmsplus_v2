@@ -57,8 +57,8 @@ Severity labels (`trivial`, `minor`, `major`, `critical`, `nitpick`, `potential_
 
 ## Where the Loop Stops
 
-CodeRabbit does not converge. Cloud CR on the pushed PR is the authoritative gate — never merge on
-`CHANGES_REQUESTED`, and bind the verdict to the CURRENT head SHA: a `CHANGES_REQUESTED` on a
+CodeRabbit does not converge. Cloud CR on the pushed PR is the authoritative gate on security-path PRs
+(`.coderabbit.yaml` includes); otherwise the CI reviewer is. Never merge on `CHANGES_REQUESTED`, and bind the verdict to the CURRENT head SHA: a `CHANGES_REQUESTED` on a
 superseded commit is cleared by a later review on HEAD.
 
 Its findings land after the pre-push gate has ended, so they are out of scope for this branch's
