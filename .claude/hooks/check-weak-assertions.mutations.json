@@ -1,0 +1,91 @@
+{
+  "_": "Controls grade the spawned CLI exit code: always-passes forces the blocking exit to 0, always-blocks forces every run to exit 1; the other two drop one mechanism each.",
+  "target": ".claude/hooks/check-weak-assertions.mjs",
+  "suites": [
+    ".claude/hooks/check-weak-assertions.test.mjs",
+    ".claude/hooks/check-weak-assertions.repo.test.mjs"
+  ],
+  "mutations": [
+    {
+      "id": "check-weak-assertions-always-passes",
+      "find": "process.exit(main())",
+      "replace": "{\n  const realExit = process.exit\n  process.exit = () => {\n    throw new Error('exit')\n  }\n  try {\n    main()\n  } catch {}\n  realExit(0)\n}",
+      "expectRed": [
+        "a weak finding absent from the baseline fails --all",
+        "a second test with the same title is a new finding, keyed by occurrence",
+        "a stale baseline row fails --all",
+        "exits 2 on an unknown flag",
+        "exits 2 with no flag",
+        "exits 2 on an unreadable or invalid baseline",
+        "F1: --all fails when the baseline gains a row absent at the merge-base",
+        "F3: assert.deepEqual counts as a strong assertion; assert.ok does not",
+        "F4: a tagged-template it.each whose body is weak-only is flagged",
+        "F5: --all exits 2 under CI when no merge-base resolves",
+        "blocks a test whose only assertion is toBeDefined and names file and title",
+        "blocks each weak matcher used alone",
+        "blocks a test whose assertions are all weak, several of them",
+        "blocks .not.toBeNull and .not.toBeUndefined but passes other negations",
+        "toHaveBeenCalled with arguments is not a weak matcher shape; no-arg is",
+        "counts a waitFor / vi.waitFor callback with a strong expect as strong",
+        "covers it, test, it.each, test.each and .only/.skip/.concurrent forms",
+        "covers tests inside nested describe blocks and in .tsx files",
+        "reports only the weak test when a sibling test is strong",
+        "the failure message names the fix"
+      ]
+    },
+    {
+      "id": "check-weak-assertions-always-blocks",
+      "find": "return fresh.length || stale.length || grown.length ? 1 : 0",
+      "replace": "return 1",
+      "expectRed": [
+        "a clean tree passes --all with no baseline rows",
+        "a baselined finding passes --all and --staged",
+        "a baseline row survives a change of line number",
+        "--staged skips the stale-row check",
+        "the committed baseline exists and the live tree passes --all",
+        "F2: --all passes when the baseline only shrinks against the merge-base",
+        "F3: assert.deepEqual counts as a strong assertion; assert.ok does not",
+        "blocks .not.toBeNull and .not.toBeUndefined but passes other negations",
+        "toHaveBeenCalled with arguments is not a weak matcher shape; no-arg is",
+        "passes a test with one strong assertion next to weak ones",
+        "passes every strong matcher kind",
+        "counts calls to assert* and expect* helpers as strong",
+        "counts a waitFor / vi.waitFor callback with a strong expect as strong",
+        "a test with no assertions is not this guard finding",
+        "ignores e2e, worktrees, node_modules and non-test files"
+      ]
+    },
+    {
+      "id": "check-weak-assertions-drop-not-handling",
+      "find": "if (m.negated && WEAK_WHEN_NOT.has(m.matcher)) return",
+      "replace": "if (false && WEAK_WHEN_NOT.has(m.matcher)) return",
+      "expectRed": [
+        "the committed baseline exists and the live tree passes --all",
+        "blocks each weak matcher used alone",
+        "blocks .not.toBeNull and .not.toBeUndefined but passes other negations"
+      ]
+    },
+    {
+      "id": "check-weak-assertions-drop-noarg-check",
+      "find": "!m.negated && m.args.length === 0",
+      "replace": "!m.negated",
+      "expectRed": [
+        "the committed baseline exists and the live tree passes --all",
+        "toHaveBeenCalled with arguments is not a weak matcher shape; no-arg is",
+        "passes every strong matcher kind"
+      ]
+    },
+    {
+      "id": "check-weak-assertions-drop-growth-check",
+      "find": "Object.keys(baseline).filter((k) => k !== '_' && base[k] === undefined)",
+      "replace": "[]",
+      "expectRed": ["F1: --all fails when the baseline gains a row absent at the merge-base"]
+    },
+    {
+      "id": "check-weak-assertions-ci-fail-closed-dropped",
+      "find": "if (process.env.CI) {",
+      "replace": "if (false) {",
+      "expectRed": ["F5: --all exits 2 under CI when no merge-base resolves"]
+    }
+  ]
+}
