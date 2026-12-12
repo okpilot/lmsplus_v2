@@ -68,6 +68,18 @@
         "toHaveBeenCalled with arguments is not a weak matcher shape; no-arg is",
         "passes every strong matcher kind"
       ]
+    },
+    {
+      "id": "check-weak-assertions-drop-growth-check",
+      "find": "Object.keys(baseline).filter((k) => k !== '_' && base[k] === undefined)",
+      "replace": "[]",
+      "expectRed": []
+    },
+    {
+      "id": "check-weak-assertions-ci-fail-closed-dropped",
+      "find": "if (process.env.CI) {",
+      "replace": "if (false) {",
+      "expectRed": []
     }
   ]
 }

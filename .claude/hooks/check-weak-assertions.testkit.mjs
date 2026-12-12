@@ -46,3 +46,16 @@ export function staged(body, rel = UNIT) {
 /** Wrap `lines` in one test titled `t`. */
 export const one = (lines, title = 't', kw = 'it') =>
   `${kw}('${title}', async () => {\n${lines.map((l) => `  ${l}`).join('\n')}\n})\n`
+
+/**
+ * Commit the current index on master (plus `baselineBody` at the baseline path when non-null),
+ * point origin/master at it, then continue on branch `feat`.
+ */
+export function withMergeBase(repo, baselineBody) {
+  if (baselineBody !== null) repo.write(BASELINE, baselineBody)
+  repo.git('add', '-A')
+  repo.git('symbolic-ref', 'HEAD', 'refs/heads/master')
+  repo.git('commit', '-q', '--allow-empty', '-m', 'base')
+  repo.git('update-ref', 'refs/remotes/origin/master', 'HEAD')
+  repo.git('symbolic-ref', 'HEAD', 'refs/heads/feat')
+}

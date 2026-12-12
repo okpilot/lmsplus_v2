@@ -7,7 +7,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { BASELINE, GUARD, one, run, UNIT, withRepo } from './check-weak-assertions.testkit.mjs'
+import {
+  BASELINE,
+  GUARD,
+  one,
+  run,
+  UNIT,
+  withMergeBase,
+  withRepo,
+} from './check-weak-assertions.testkit.mjs'
 import { runNode } from './spawn.testkit.mjs'
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..')
@@ -194,4 +202,71 @@ test('the committed baseline exists and the live tree passes --all', () => {
   assert.ok(existsSync(join(ROOT, BASELINE)))
   const r = run({ dir: ROOT }, ['--all'])
   assert.equal(r.status, 0, r.stderr)
+})
+
+// ---------------------------------------------------------------- fixup r1
+
+// CONTROL: red
+// GROUP: check-weak-assertions-always-passes, check-weak-assertions-drop-growth-check
+test('F1: --all fails when the baseline gains a row absent at the merge-base', () => {
+  withRepo((repo) => {
+    repo.write(UNIT, WEAK)
+    withMergeBase(repo, '{"_":"empty"}\n')
+    assert.equal(run(repo, ['--update-baseline']).status, 0)
+    repo.git('add', '-A')
+    assert.equal(rows(repo.dir).length, 1)
+    const r = run(repo, ['--all'])
+    assert.equal(r.status, 1, r.stderr)
+    assert.match(r.stderr, /grew/)
+  })
+})
+
+// CONTROL: green
+// GROUP: check-weak-assertions-always-blocks
+test('F2: --all passes when the baseline only shrinks against the merge-base', () => {
+  withRepo((repo) => {
+    repo.write(UNIT, WEAK + WEAK)
+    repo.git('add', '-A')
+    assert.equal(run(repo, ['--update-baseline']).status, 0)
+    withMergeBase(repo, readFileSync(join(repo.dir, BASELINE), 'utf8'))
+    repo.write(UNIT, WEAK)
+    repo.git('add', '-A')
+    assert.equal(run(repo, ['--update-baseline']).status, 0)
+    const r = run(repo, ['--all'])
+    assert.equal(r.status, 0, r.stderr)
+  })
+})
+
+/** `--staged` run over `body` with an empty committed-style baseline in the index. */
+function stagedWithBaseline(body) {
+  return withRepo((repo) => {
+    repo.write(UNIT, body)
+    repo.write(BASELINE, '{"_":"empty"}\n')
+    repo.git('add', '-A')
+    return run(repo, ['--staged', UNIT])
+  })
+}
+
+// GROUP: check-weak-assertions-always-passes, check-weak-assertions-always-blocks
+test('F3: assert.deepEqual counts as a strong assertion; assert.ok does not', () => {
+  const strong = stagedWithBaseline(one(['expect(x).toBeDefined()', 'assert.deepEqual(a, b)']))
+  assert.equal(strong.status, 0, strong.stderr)
+  const weak = stagedWithBaseline(one(['expect(x).toBeDefined()', 'assert.ok(y)']))
+  assert.equal(weak.status, 1, weak.stderr)
+})
+
+// GROUP: check-weak-assertions-always-passes
+test('F4: a tagged-template it.each whose body is weak-only is flagged', () => {
+  const src =
+    "it.each`\n  a | b\n  ${1} | ${2}\n`('t', async () => {\n  expect(x).toBeDefined()\n})\n"
+  const r = stagedWithBaseline(src)
+  assert.equal(r.status, 1, r.stderr)
+})
+
+// GROUP: check-weak-assertions-always-passes, check-weak-assertions-ci-fail-closed-dropped
+test('F5: --all exits 2 under CI when no merge-base resolves', () => {
+  baselined((repo) => {
+    const r = run(repo, ['--all'], { CI: '1' })
+    assert.equal(r.status, 2, r.stderr)
+  })
 })

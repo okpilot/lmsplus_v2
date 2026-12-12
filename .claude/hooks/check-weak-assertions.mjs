@@ -18,7 +18,9 @@
 // that test is flagged; a weak matcher inside a nested callback counts like any other assertion; a
 // test whose callback is not an inline function is skipped; a title that is not a literal is keyed
 // by its source text; occurrence index drifts when same-titled tests are reordered or removed;
-// `.not.toBeDefined()` and `.not.toBeTruthy()` count weak; `.not.toHaveBeenCalled()` counts strong.
+// `.not.toBeDefined()` and `.not.toBeTruthy()` count weak; `.not.toHaveBeenCalled()` counts strong;
+// `assert.<m>` counts strong except `assert.ok`; bare `assert(x)` counts strong (helper name);
+// baseline key embeds the path: a rename counts as growth.
 // Baseline `.claude/weak-assertion-baseline.json`, key `W1:<path>@<sha16 of trimmed title>#<n>`
 // (n = index among same-titled tests in the file). Enforcement never writes it; staged mode skips
 // the stale-row check.
@@ -80,6 +82,7 @@ function testRoot(expr) {
   for (;;) {
     if (ts.isCallExpression(cur)) cur = cur.expression
     else if (ts.isPropertyAccessExpression(cur)) cur = cur.expression
+    else if (ts.isTaggedTemplateExpression(cur)) cur = cur.tag
     else break
   }
   return ts.isIdentifier(cur) && TEST_FNS.has(cur.text) ? cur.text : null
@@ -109,6 +112,13 @@ function matcherOf(call) {
   return { matcher: pa.name.text, negated, args: call.arguments }
 }
 
+/** Root identifier text of a property chain like assert.strict.equal, else null. */
+function rootIdent(e) {
+  let cur = e
+  while (ts.isPropertyAccessExpression(cur)) cur = cur.expression
+  return ts.isIdentifier(cur) ? cur.text : null
+}
+
 const calleeName = (c) =>
   ts.isIdentifier(c.expression)
     ? c.expression.text
@@ -128,6 +138,8 @@ function classify(call) {
   const name = calleeName(call)
   if (!name) return null
   const e = call.expression
+  if (ts.isPropertyAccessExpression(e) && e.name.text !== 'ok' && rootIdent(e) === 'assert')
+    return 'strong'
   if (
     ts.isPropertyAccessExpression(e) &&
     ts.isIdentifier(e.expression) &&
@@ -224,10 +236,10 @@ function scan(paths, staged) {
 function readBaseline(staged) {
   let raw
   if (staged) {
+    if (absentFromIndex(BASELINE)) return {}
     try {
       raw = git(['show', `:${BASELINE}`])
     } catch (e) {
-      if (absentFromIndex(BASELINE)) return {}
       console.error(`✖ weak-assertions: cannot read ${BASELINE} from the index (${e.message})`)
       process.exit(2)
     }
@@ -239,6 +251,40 @@ function readBaseline(staged) {
     return j
   } catch (e) {
     console.error(`✖ weak-assertions: cannot read ${BASELINE} (${e.message})`)
+    process.exit(2)
+  }
+}
+
+/** Baseline at the merge-base with origin/master: null = unknown or absent (skip), else its rows. */
+function mergeBaseBaseline() {
+  const fail = (why) => {
+    if (process.env.CI) {
+      console.error(`✖ weak-assertions: cannot read the merge-base baseline (${why})`)
+      process.exit(2)
+    }
+    return null
+  }
+  let mb
+  let listed
+  try {
+    let head = 'HEAD'
+    try {
+      git(['rev-parse', '--verify', 'HEAD'])
+    } catch {
+      head = 'origin/master' // unborn HEAD: nothing committed past the base
+    }
+    mb = git(['merge-base', 'origin/master', head]).trim()
+    listed = git(['ls-tree', mb, '--', BASELINE])
+  } catch (e) {
+    return fail(e.message)
+  }
+  if (!listed.trim()) return null
+  try {
+    const j = JSON.parse(git(['show', `${mb}:${BASELINE}`]))
+    if (j === null || typeof j !== 'object' || Array.isArray(j)) throw new Error('not an object')
+    return j
+  } catch (e) {
+    console.error(`✖ weak-assertions: cannot read ${BASELINE} at the merge-base (${e.message})`)
     process.exit(2)
   }
 }
@@ -291,6 +337,12 @@ function main() {
   const fresh = findings.filter((f) => baseline[f.key] === undefined)
   const stale =
     mode === '--all' ? Object.keys(baseline).filter((k) => k !== '_' && !live.has(k)) : []
+  const base = mode === '--all' ? mergeBaseBaseline() : null
+  const grown = base ? Object.keys(baseline).filter((k) => k !== '_' && base[k] === undefined) : []
+  if (grown.length)
+    console.error(
+      `✖ weak-assertions: baseline grew by ${grown.length} row(s) vs the merge-base: ${grown.join(', ')}. The baseline is shrink-only; fix the finding.`,
+    )
   for (const f of fresh) console.error(`✖ ${MSG(`${f.path}:${f.line}`, f.title)}`)
   if (stale.length) {
     console.error(`✖ weak-assertions: ${stale.length} stale baseline row(s) — re-record:`)
@@ -300,7 +352,7 @@ function main() {
   console.error(
     `[weak-assertions] ${mode}: W1 ${findings.length} (${findings.length - fresh.length} baselined), stale ${stale.length}`,
   )
-  return fresh.length || stale.length ? 1 : 0
+  return fresh.length || stale.length || grown.length ? 1 : 0
 }
 
 process.exit(main())
