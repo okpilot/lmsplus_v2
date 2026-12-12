@@ -213,6 +213,12 @@
       ]
     },
     {
+      "id": "ci-reviewer-rules-not-in-corpus",
+      "find": ", '.spec-workflow/', '.github/review/']",
+      "replace": ", '.spec-workflow/']",
+      "expectRed": ["grades a citation in the CI reviewer rules"]
+    },
+    {
       "id": "spec-tree-not-excluded",
       "find": "  if (path.startsWith(SPEC_PREFIX)) return false",
       "replace": "  if (false) return false",

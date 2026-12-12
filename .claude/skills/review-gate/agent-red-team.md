@@ -14,6 +14,7 @@ Run when the branch diff includes changes to either: the canonical security-path
 - `apps/web/app/**/route.ts` — Route Handlers
 - `apps/web/proxy.ts` — middleware/proxy
 - `docs/security.md` — security rules
+- `.github/review/security-rules.md` — CI reviewer per-path security rules
 - `apps/web/e2e/redteam/` — red-team specs themselves (this agent's extra path — not part of the canonical set)
 
 Runs ONCE per branch, after the review loop ends — and only when the above paths are in the branch diff.

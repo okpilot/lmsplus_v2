@@ -324,7 +324,7 @@ const COMMENT_EXT = new Set(['.mjs', '.cjs', '.js', '.ts', '.mts', '.sh', '.yaml
 const COMMENT_RE = /^\s*(?:\/\/|#|\*|\/\*)/
 
 /** The prose corpus: rule and doc prose. */
-const CORPUS = ['CLAUDE.md', '.claude/', 'docs/', '.spec-workflow/']
+const CORPUS = ['CLAUDE.md', '.claude/', 'docs/', '.spec-workflow/', '.github/review/']
 
 /**
  * A dated append-only log: history cannot be corrected into a pointer. Excluded by exact path,
@@ -801,7 +801,9 @@ function reportFindings({ scopedProblems, fresh, stale, baseline }) {
   // maintenance — the scan found nothing — so printing what was searched there answers a
   // question the reader did not ask.
   if (fresh.length > 0 || scopedProblems.length > 0) {
-    console.error('Searched: CLAUDE.md, .claude/**, docs/**, .spec-workflow/steering/**')
+    console.error(
+      'Searched: CLAUDE.md, .claude/**, docs/**, .spec-workflow/steering/**, .github/review/**',
+    )
     console.error(`Excluded: ${SPEC_PREFIX}**, *.json, code/data lines, globs,`)
     console.error('  placeholders, URLs, npm specifiers, gitignored artifacts, frozen migrations')
   }

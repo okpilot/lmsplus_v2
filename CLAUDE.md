@@ -165,7 +165,7 @@ ONE loop per BRANCH over `git diff origin/master...HEAD`. A commit triggers no r
 **Stop on the FIRST round with no APPLY-worthy finding;** non-security branches stop after round 2 per `agent-critic.md` § Loop Round Discipline.
 
 ONCE per branch, after the loop:
-- **red-team** (opus) — when the diff touches a security path (`supabase/migrations/**`, `packages/db/src/**`, `apps/web/app/app/quiz/actions/**`, `apps/web/app/auth/**`, `apps/web/app/**/route.ts`, `apps/web/proxy.ts`, `docs/security.md`, `apps/web/e2e/redteam/`)
+- **red-team** (opus) — when the diff touches a security path (`supabase/migrations/**`, `packages/db/src/**`, `apps/web/app/app/quiz/actions/**`, `apps/web/app/auth/**`, `apps/web/app/**/route.ts`, `apps/web/proxy.ts`, `docs/security.md`, `.github/review/security-rules.md`, `apps/web/e2e/redteam/`)
 
 **Triage discipline.** Fix every validated CRITICAL and ISSUE, except one deferred at the round-2 cap. Every finding needs a terminal disposition per `wrapup.md`.
 

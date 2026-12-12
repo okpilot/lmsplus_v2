@@ -1,6 +1,6 @@
 # Security rules
 
-Per-path security checks. For each changed file, apply every block whose glob matches. A violation is CRITICAL. Adds to `docs/security.md` and `docs/database.md`, which stay binding.
+Per-path security checks. For each changed file, apply every block whose glob matches; the `## Check` sections apply to every changed file. A violation is CRITICAL. Adds to `docs/security.md` and `docs/database.md`, which stay binding.
 
 ## `apps/web/app/**/route.ts`
 
@@ -12,7 +12,7 @@ Route Handler. Enforce (code-style.md §6 R2/R5, docs/security.md Route Handler 
 - Sanitized errors, never error.message.
 - No CORS headers; Cache-Control private, no-store; no force-static.
 
-## `apps/web/app/**/actions.ts`
+## `apps/web/app/**/actions.ts`, `apps/web/app/**/actions/**/*.ts` (excluding `*.test.ts`)
 
 Server Action file. Enforce:
 - 'use server' directive at top of file.
@@ -140,8 +140,8 @@ Database migration (SECURITY AUDIT). Enforce:
   denial mechanism — the absence of a permitting policy is.)
 - SECURITY DEFINER functions: auth.uid() check + SET search_path = public, pg_temp (trigger functions with EXECUTE revoked from PUBLIC, anon and authenticated: search_path only).
 - Audit-event INSERT subqueries: every INSERT INTO audit_events block inside a
-  SECURITY DEFINER function must filter deleted_at IS NULL on any user/session/
-  question/membership FK lookup used to populate actor_id, actor_role, or
+  SECURITY DEFINER function must filter deleted_at IS NULL on any user, session,
+  question or membership FK lookup used to populate actor_id, actor_role, or
   session-derived columns. The outer auth guard does not cover these independent
   subqueries. Flag any INSERT INTO audit_events subquery missing AND deleted_at IS NULL.
 - Multi-policy RLS table reads: when a SECURITY INVOKER/DEFINER function reads a
@@ -332,6 +332,7 @@ Flag if any security header is removed or weakened.
 Scan for leaked secrets in the diff:
 - Patterns: eyJ (JWT), sk_live_, service_role, sbp_, -----BEGIN, SUPABASE_SERVICE_ROLE
 - .env files committed
+- Any added `gitleaks:allow` comment and any `.gitleaks.toml`/`.gitleaksignore` change.
 - NEXT_PUBLIC_ env vars containing secret keys
 - Hardcoded Supabase URLs or API keys in source files
 In test files, ignore only explicit fake placeholder values
