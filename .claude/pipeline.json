@@ -12,11 +12,6 @@
   "skillTools": ["Skill"],
 
   "agents": {
-    "semantic-reviewer": {
-      "model": "sonnet",
-      "write": false,
-      "role": "gate-round"
-    },
     "doc-updater": {
       "model": "haiku",
       "write": false,

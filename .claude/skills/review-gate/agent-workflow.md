@@ -123,7 +123,7 @@ Three-dot (merge-base). ABORT on a non-zero EXIT CODE from fetch, base resolutio
 ```
 Execute ▼ commit — a commit triggers no review round
     ▼  (pre-push, per BRANCH)
-ROUND   code-review (skill) + semantic-reviewer + doc-updater + test-writer
+ROUND   code-review (skill) + doc-updater + test-writer
         + e2e-writer (conditional, trigger in agent-e2e-writer.md) — ONE parallel batch, every
         round, all on the branch diff.  code-review (skill) is the built-in /code-review skill,
         dispatched as subagent_type code-review-skill in an isolated worktree on opus.
@@ -211,7 +211,7 @@ If you file a deferral, the issue body must contain:
 - **Effort estimate** — S (< 30 LOC) / M (30-150 LOC) / L (150+ LOC).
 - **Priority** — P0 (security/correctness blocker) / P1 (important) / P2 (nice-to-have).
 - **Acceptance criteria** — a developer should be able to start the work without re-reading the original review comment or chat history.
-- **Source link** — the originating finding (review comment URL, semantic-reviewer report, etc.) so the rationale is recoverable.
+- **Source link** — the originating finding (review comment URL, code-review (skill) report, etc.) so the rationale is recoverable.
 If you can't articulate effort + priority + acceptance now, apply the fix instead.
 ### "Won't do" is a valid verdict at file time
 If, while writing the deferral, you realize you wouldn't pick this up in the next 2 sprints, **don't file** — close the finding as "won't do" with a one-line reason. Better than letting an issue age forever.
@@ -296,7 +296,7 @@ A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/review-gate/*
 
 ## Orchestrator Role
 ### DO
-- Run the pre-push gate once per branch (§ Pre-Push Review Gate) — every round dispatches code-review (skill), semantic-reviewer, doc-updater and test-writer, plus e2e-writer when triggered, in ONE parallel batch; WAIT for a completion notification from every agent LAUNCHED before acting.
+- Run the pre-push gate once per branch (§ Pre-Push Review Gate) — every round dispatches code-review (skill), doc-updater and test-writer, plus e2e-writer when triggered, in ONE parallel batch; WAIT for a completion notification from every agent LAUNCHED before acting.
 - Read all results before starting any fixes.
 - Validate every ISSUE/CRITICAL finding before fixing.
 - Report findings to the user in a summary table: agent / severity / count / status.
@@ -312,7 +312,7 @@ A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/review-gate/*
 - Edit a file while an agent that can write it is in flight — in every round, test-writer and e2e-writer hold Write/Edit on disjoint paths, and post-loop red-team holds it alone on `apps/web/e2e/redteam/**`; Bash still writes for every agent, so this is a live collision, silent and gateless.
 - Jump to fix a reviewer finding without validating the claim first.
 - Present "0 critical" as if that means clean — report every severity.
-- Push with any unresolved CRITICAL, BLOCKING, or ISSUE finding.
+- Push with any unresolved CRITICAL, BLOCKING, or ISSUE finding, except an ISSUE deferred with a filed issue at the round-2 cap.
 - Push with failing tests.
 - Characterize findings as "latent", "safe today", or "forward-looking" to justify skipping them.
 - Finish a task without updating `tasks.md` in the spec.

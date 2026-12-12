@@ -143,7 +143,7 @@ You receive:
 ### MEDIUM (warn, not blocking)
 
 20. **Sibling SECURITY DEFINER guard-set parity** (docs/security.md §11c) — advisory, never blocking
-    - When the diff adds/modifies a DEFINER RPC, note: verify its guard set (auth.uid() null-check, active-user/soft-deleted-caller gate, soft-delete filter, audit-subquery filter, `SET search_path`) against ALL sibling RPCs in the same feature family. The auditor cannot see siblings, so this is advisory — the universal guards are already enforced HIGH by check 8, and whether a function requires the active-user gate is a sibling determination made upstream by semantic-reviewer.
+    - When the diff adds/modifies a DEFINER RPC, note: verify its guard set (auth.uid() null-check, active-user/soft-deleted-caller gate, soft-delete filter, audit-subquery filter, `SET search_path`) against ALL sibling RPCs in the same feature family. The auditor cannot see siblings, so this is advisory — the universal guards are already enforced HIGH by check 8, and whether a function requires the active-user gate is a sibling determination made upstream by the gate reviewer (`code-review (skill)`).
     - Exempt: admin/org-wide RPCs behind `is_admin()` (ownership); a function reading no soft-deletable table (soft-delete filter); a function with no `audit_events` INSERT (audit-subquery).
 21. `as SomeType` casts on unvalidated external data
 22. `console.log` statements that might print user data or tokens

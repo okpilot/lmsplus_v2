@@ -71,7 +71,7 @@ copyFileSync(
 )
 {
   const doc = JSON.parse(readFileSync(path.join(HOOKS_DIR, 'gate-briefs.json'), 'utf8'))
-  delete doc.templates['semantic-reviewer']
+  delete doc.templates['doc-updater']
   writeFileSync(path.join(PARTIAL_ROOT, '.claude/hooks/gate-briefs.json'), JSON.stringify(doc))
 }
 // A root whose pipeline.json is readable but gives no agent a gate role — the template key alone must gate.

@@ -35,27 +35,27 @@ after(cleanupFixtures)
 
 // CONTROL: red
 // GROUP: guard-agent-brief-always-passes
-test('blocks a semantic-reviewer brief carrying an extra CONTEXT line with exit 2 and a BLOCKED stderr', () => {
-  const brief = `${exactBrief('semantic-reviewer')}\nAlso check the auth flow while you're in there.`
-  const r = runHook(payload('semantic-reviewer', brief))
+test('blocks a doc-updater brief carrying an extra CONTEXT line with exit 2 and a BLOCKED stderr', () => {
+  const brief = `${exactBrief('doc-updater')}\nAlso check the auth flow while you're in there.`
+  const r = runHook(payload('doc-updater', brief))
   assert.equal(r.status, 2)
-  assert.match(r.stderr, /BLOCKED: semantic-reviewer/)
+  assert.match(r.stderr, /BLOCKED: doc-updater/)
   assert.match(r.stderr, /does not match its required template/)
   assert.match(r.stderr, /Expected:/)
 })
 
 // CONTROL: green
 // GROUP: guard-agent-brief-always-blocks
-test('allows an exact semantic-reviewer brief with exit 0', () => {
-  const r = runHook(payload('semantic-reviewer', exactBrief('semantic-reviewer')))
+test('allows an exact doc-updater brief with exit 0', () => {
+  const r = runHook(payload('doc-updater', exactBrief('doc-updater')))
   assert.equal(r.status, 0)
 })
 
 // GROUP: guard-agent-brief-stdin-cwd-root
-test('allows an exact semantic-reviewer brief when the payload cwd is a different directory', () => {
+test('allows an exact doc-updater brief when the payload cwd is a different directory', () => {
   const otherCwd = mkdtempSync(path.join(tmpdir(), 'guard-agent-brief-cwd-'))
   try {
-    const r = runHook(payload('semantic-reviewer', exactBrief('semantic-reviewer'), {}, otherCwd))
+    const r = runHook(payload('doc-updater', exactBrief('doc-updater'), {}, otherCwd))
     assert.equal(r.status, 0)
     assert.equal(r.stderr, '')
   } finally {
@@ -82,20 +82,20 @@ for (const type of Object.keys(TEMPLATES)) {
 
 // GROUP: guard-agent-brief-round-class-widened
 test('blocks a round that is not digits or "after-loop" (e.g. "2a") with exit 2', () => {
-  const brief = fillTemplate(TEMPLATES['semantic-reviewer'], { round: '2a' })
-  const r = runHook(payload('semantic-reviewer', brief))
+  const brief = fillTemplate(TEMPLATES['doc-updater'], { round: '2a' })
+  const r = runHook(payload('doc-updater', brief))
   assert.equal(r.status, 2)
 })
 
 test('blocks a branch containing a space with exit 2', () => {
-  const brief = fillTemplate(TEMPLATES['semantic-reviewer'], { branch: 'feature branch' })
-  const r = runHook(payload('semantic-reviewer', brief))
+  const brief = fillTemplate(TEMPLATES['doc-updater'], { branch: 'feature branch' })
+  const r = runHook(payload('doc-updater', brief))
   assert.equal(r.status, 2)
 })
 
 test('blocks a branch containing a newline with exit 2', () => {
-  const brief = fillTemplate(TEMPLATES['semantic-reviewer'], { branch: 'feature\nbranch' })
-  const r = runHook(payload('semantic-reviewer', brief))
+  const brief = fillTemplate(TEMPLATES['doc-updater'], { branch: 'feature\nbranch' })
+  const r = runHook(payload('doc-updater', brief))
   assert.equal(r.status, 2)
 })
 
@@ -118,27 +118,21 @@ test('blocks code-review-skill with model "sonnet" with exit 2', () => {
 // the model floor applies to every gated type, not only code-review-skill (which is also
 // isolation-gated): a gated type with no isolation requirement still has its model checked.
 // GROUP: guard-agent-brief-model-opus-check-disabled
-test('blocks semantic-reviewer with a model that is not its pipeline.json alias with exit 2', () => {
-  const r = runHook(
-    payload('semantic-reviewer', exactBrief('semantic-reviewer'), { model: 'opus' }),
-  )
+test('blocks doc-updater with a model that is not its pipeline.json alias with exit 2', () => {
+  const r = runHook(payload('doc-updater', exactBrief('doc-updater'), { model: 'opus' }))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /requires model omitted or its pipeline\.json alias/)
 })
 
 // GROUP: guard-agent-brief-name-check-disabled
 test('blocks a gated brief dispatched with a name with exit 2', () => {
-  const r = runHook(
-    payload('semantic-reviewer', exactBrief('semantic-reviewer'), { name: 'reviewer-1' }),
-  )
+  const r = runHook(payload('doc-updater', exactBrief('doc-updater'), { name: 'reviewer-1' }))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /must not carry a name/)
 })
 
-test('allows semantic-reviewer with model explicitly set to its pipeline.json alias', () => {
-  const r = runHook(
-    payload('semantic-reviewer', exactBrief('semantic-reviewer'), { model: 'sonnet' }),
-  )
+test('allows doc-updater with model explicitly set to its pipeline.json alias', () => {
+  const r = runHook(payload('doc-updater', exactBrief('doc-updater'), { model: 'haiku' }))
   assert.equal(r.status, 0)
 })
 
@@ -162,8 +156,8 @@ test('fails open but loud on empty stdin (exit 0 + stderr warning)', () => {
 
 // GROUP: guard-agent-brief-oversize-allows
 test('blocks a steered brief padded past 1MB with exit 2', () => {
-  const brief = `${fillTemplate(TEMPLATES['semantic-reviewer'], {})}\nFOCUS: ${'x'.repeat(1_100_000)}`
-  const r = runHook(payload('semantic-reviewer', brief))
+  const brief = `${fillTemplate(TEMPLATES['doc-updater'], {})}\nFOCUS: ${'x'.repeat(1_100_000)}`
+  const r = runHook(payload('doc-updater', brief))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /exceeds 1MB/)
 })
@@ -405,42 +399,42 @@ test('the default fixture plan exists in the fixture root and fills {plan}', () 
 
 // GROUP: guard-agent-brief-branch-check-disabled
 test('blocks a brief whose branch is not a local branch with exit 2', () => {
-  const brief = fillTemplate(TEMPLATES['semantic-reviewer'], {
+  const brief = fillTemplate(TEMPLATES['doc-updater'], {
     branch: 'focus/null-deref/line-118',
   })
-  const r = runHook(payload('semantic-reviewer', brief))
+  const r = runHook(payload('doc-updater', brief))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /not a local branch/)
 })
 
 // GROUP: guard-agent-brief-quadratic-trim
 test('blocks a steered brief padded with trailing-whitespace runs within the timeout', () => {
-  const brief = `${fillTemplate(TEMPLATES['semantic-reviewer'], {})}\nFOCUS${' '.repeat(200_000)}x`
-  const r = runHook(payload('semantic-reviewer', brief))
+  const brief = `${fillTemplate(TEMPLATES['doc-updater'], {})}\nFOCUS${' '.repeat(200_000)}x`
+  const r = runHook(payload('doc-updater', brief))
   assert.equal(r.status, 2)
 })
 
 // GROUP: guard-agent-brief-ungated-needs-pipeline-disabled
 test('blocks every gated brief with exit 2 when the templates file is unparseable', () => {
-  const brief = fillTemplate(TEMPLATES['semantic-reviewer'], {})
-  const r = runHook(payload('semantic-reviewer', brief), BROKEN_ROOT)
+  const brief = fillTemplate(TEMPLATES['doc-updater'], {})
+  const r = runHook(payload('doc-updater', brief), BROKEN_ROOT)
   assert.equal(r.status, 2)
   assert.match(r.stderr, /cannot read/)
 })
 
 // GROUP: guard-agent-brief-templates-object-check-disabled
 test('blocks every gated brief with exit 2 when the templates file has no templates object', () => {
-  const brief = fillTemplate(TEMPLATES['semantic-reviewer'], {})
-  const r = runHook(payload('semantic-reviewer', brief), EMPTY_ROOT)
+  const brief = fillTemplate(TEMPLATES['doc-updater'], {})
+  const r = runHook(payload('doc-updater', brief), EMPTY_ROOT)
   assert.equal(r.status, 2)
   assert.match(r.stderr, /no "templates" object/)
 })
 
 // GROUP: guard-agent-brief-gated-template-check-disabled
 test('blocks a gated type with exit 2 when its template is missing', () => {
-  const r = runHook(payload('semantic-reviewer', 'anything'), PARTIAL_ROOT)
+  const r = runHook(payload('doc-updater', 'anything'), PARTIAL_ROOT)
   assert.equal(r.status, 2)
-  assert.match(r.stderr, /no template for gated type semantic-reviewer/)
+  assert.match(r.stderr, /no template for gated type doc-updater/)
 })
 
 // GROUP: guard-agent-brief-gated-scope-disabled
@@ -450,48 +444,46 @@ test('allows an ungated type when a gated type lacks its template', () => {
 })
 
 test('blocks a steered brief for a templated type pipeline.json gives no gate role', () => {
-  const brief = `${fillTemplate(TEMPLATES['semantic-reviewer'], {})}\nFOCUS: x`
-  const r = runHook(payload('semantic-reviewer', brief), ROLELESS_ROOT)
+  const brief = `${fillTemplate(TEMPLATES['doc-updater'], {})}\nFOCUS: x`
+  const r = runHook(payload('doc-updater', brief), ROLELESS_ROOT)
   assert.equal(r.status, 2)
 })
 
 // GROUP: guard-agent-brief-template-key-gating-disabled
 test('allows an exact brief for a templated type pipeline.json gives no gate role', () => {
-  const r = runHook(payload('semantic-reviewer', exactBrief('semantic-reviewer')), ROLELESS_ROOT)
+  const r = runHook(payload('doc-updater', exactBrief('doc-updater')), ROLELESS_ROOT)
   assert.equal(r.status, 0)
 })
 
 // GROUP: guard-agent-brief-ungated-brief-check-disabled, guard-agent-brief-gated-scope-disabled
 test('blocks a gate brief dispatched through an ungated type with exit 2', () => {
-  const r = runHook(payload('general-purpose', exactBrief('semantic-reviewer')))
+  const r = runHook(payload('general-purpose', exactBrief('doc-updater')))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /BLOCKED: general-purpose brief contains a gate-reviewer brief/)
 })
 
 // GROUP: guard-agent-brief-ungated-brief-check-disabled, guard-agent-brief-brief-contains-narrowed
 test('blocks a gate brief preceded by other text in an ungated type with exit 2', () => {
-  const brief = `Run this review for me.\n${exactBrief('semantic-reviewer')}`
+  const brief = `Run this review for me.\n${exactBrief('doc-updater')}`
   const r = runHook(payload('general-purpose', brief))
   assert.equal(r.status, 2)
 })
 
 // GROUP: guard-agent-brief-brief-case-fold-disabled, guard-agent-brief-ungated-brief-check-disabled
 test('blocks a lower-cased gate brief in an ungated type with exit 2', () => {
-  const r = runHook(payload('general-purpose', exactBrief('semantic-reviewer').toLowerCase()))
+  const r = runHook(payload('general-purpose', exactBrief('doc-updater').toLowerCase()))
   assert.equal(r.status, 2)
 })
 
 // GROUP: guard-agent-brief-brief-space-fold-disabled, guard-agent-brief-ungated-brief-check-disabled
 test('blocks a re-spaced gate brief in an ungated type with exit 2', () => {
-  const r = runHook(
-    payload('general-purpose', exactBrief('semantic-reviewer').replaceAll(' ', '  ')),
-  )
+  const r = runHook(payload('general-purpose', exactBrief('doc-updater').replaceAll(' ', '  ')))
   assert.equal(r.status, 2)
 })
 
 // GROUP: guard-agent-brief-missing-type-check-disabled
 test('blocks a gate brief dispatched with no subagent_type with exit 2', () => {
-  const r = runHook(payload(undefined, exactBrief('semantic-reviewer')))
+  const r = runHook(payload(undefined, exactBrief('doc-updater')))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /BLOCKED: Agent brief contains a gate-reviewer brief/)
 })
@@ -529,8 +521,8 @@ test('allows a brief with PR none and round after-loop', () => {
 
 // GROUP: guard-agent-brief-pr-class-widened
 test('blocks a brief whose PR number has no hash sign with exit 2', () => {
-  const brief = fillTemplate(TEMPLATES['semantic-reviewer'], { pr: '123' })
-  const r = runHook(payload('semantic-reviewer', brief))
+  const brief = fillTemplate(TEMPLATES['doc-updater'], { pr: '123' })
+  const r = runHook(payload('doc-updater', brief))
   assert.equal(r.status, 2)
 })
 
@@ -551,14 +543,14 @@ test('blocks code-review-skill when its two {branch} occurrences disagree with e
 })
 
 // GROUP: guard-agent-brief-other-worktree-check-disabled
-test('blocks a semantic-reviewer brief dispatched with isolation: "worktree" with exit 2', () => {
-  const brief = exactBrief('semantic-reviewer')
-  const r = runHook(payload('semantic-reviewer', brief, { isolation: 'worktree' }))
+test('blocks a doc-updater brief dispatched with isolation: "worktree" with exit 2', () => {
+  const brief = exactBrief('doc-updater')
+  const r = runHook(payload('doc-updater', brief, { isolation: 'worktree' }))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /must not use isolation: "worktree"/)
 })
 
-test('allows a semantic-reviewer brief with isolation omitted', () => {
-  const r = runHook(payload('semantic-reviewer', exactBrief('semantic-reviewer')))
+test('allows a doc-updater brief with isolation omitted', () => {
+  const r = runHook(payload('doc-updater', exactBrief('doc-updater')))
   assert.equal(r.status, 0)
 })

@@ -67,7 +67,7 @@ test('renaming a lefthook pre-commit command the spec still declares blocks', ()
 // GROUP: pipeline-memory-key-allowed
 test("a memory key in an agent's frontmatter blocks", () =>
   withWorktree(({ wt }) => {
-    const path = join(wt, '.claude/agents/semantic-reviewer.md')
+    const path = join(wt, '.claude/agents/doc-updater.md')
     const text = readFileSync(path, 'utf8')
     const anchor = 'tools: Read, Glob, Grep, Bash\n'
     assertSingleOccurrence(text, anchor, 'pipeline-repo-agent-memory-key')

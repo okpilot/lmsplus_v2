@@ -22,13 +22,13 @@
         "blocks a gate brief sent to an ungated agent id with exit 2",
         "blocks a gate brief sent to a plain agent name with exit 2",
         "blocks a SendMessage to a plain agent name with exit 2 when the templates file has no templates object",
-        "blocks a semantic-reviewer brief carrying an extra CONTEXT line with exit 2 and a BLOCKED stderr",
+        "blocks a doc-updater brief carrying an extra CONTEXT line with exit 2 and a BLOCKED stderr",
         "blocks a round that is not digits or \"after-loop\" (e.g. \"2a\") with exit 2",
         "blocks a branch containing a space with exit 2",
         "blocks a branch containing a newline with exit 2",
         "blocks code-review-skill without isolation: worktree with exit 2",
         "blocks code-review-skill with model \"sonnet\" with exit 2",
-        "blocks semantic-reviewer with a model that is not its pipeline.json alias with exit 2",
+        "blocks doc-updater with a model that is not its pipeline.json alias with exit 2",
         "blocks a gated brief dispatched with a name with exit 2",
         "blocks a test-author brief that is not its filled template with exit 2",
         "blocks the test-author template dispatched through an ungated type with exit 2",
@@ -54,7 +54,7 @@
         "blocks a call with no subagent_type with exit 2 when the templates file has no templates object",
         "blocks a brief whose PR number has no hash sign with exit 2",
         "blocks code-review-skill when its two {branch} occurrences disagree with exit 2",
-        "blocks a semantic-reviewer brief dispatched with isolation: \"worktree\" with exit 2"
+        "blocks a doc-updater brief dispatched with isolation: \"worktree\" with exit 2"
       ],
       "note": "Forces the block() branch to exit 0 instead of 2 — a mismatched brief is logged as BLOCKED on stderr but no longer stops the tool call. Reddens every test asserting exit 2, not only the control — Agent-brief and SendMessage blocks alike, since both route through this one shared exit call."
     },
@@ -66,18 +66,17 @@
         "allows a SendMessage sent to a plain agent name with exit 0",
         "allows a SendMessage sent to \"main\" with exit 0",
         "allows a SendMessage whose to resolves to an ungated agent type",
-        "allows an exact semantic-reviewer brief with exit 0",
-        "allows an exact semantic-reviewer brief when the payload cwd is a different directory",
+        "allows an exact doc-updater brief with exit 0",
+        "allows an exact doc-updater brief when the payload cwd is a different directory",
         "allows a non-gated subagent_type with any prompt",
         "allows general-purpose with any prompt",
-        "allows semantic-reviewer's exact template brief with exit 0",
         "allows doc-updater's exact template brief with exit 0",
         "allows red-team's exact template brief with exit 0",
         "allows test-writer's exact template brief with exit 0",
         "allows e2e-writer's exact template brief with exit 0",
         "allows test-author's exact template brief with exit 0",
         "allows code-review-skill's exact template brief with exit 0",
-        "allows semantic-reviewer with model explicitly set to its pipeline.json alias",
+        "allows doc-updater with model explicitly set to its pipeline.json alias",
         "allows code-review-skill with model omitted (undefined defaults to opus)",
         "allows test-author's exact filled template brief with exit 0",
         "allows a test-author brief whose plan is a nested path under .work/",
@@ -86,7 +85,7 @@
         "allows an exact brief for a templated type pipeline.json gives no gate role",
         "allows a call with no subagent_type and an ordinary prompt",
         "allows a brief with PR none and round after-loop",
-        "allows a semantic-reviewer brief with isolation omitted"
+        "allows a doc-updater brief with isolation omitted"
       ],
       "note": "Forces the allow() path to exit 2 instead of 0 — every non-blocked brief (the exact-match control, every gated type's own exact brief, and every non-gated type) is blocked too, Agent and SendMessage alike."
     },
@@ -112,7 +111,7 @@
       "replace": "if (false) return 'model'",
       "expectRed": [
         "blocks code-review-skill with model \"sonnet\" with exit 2",
-        "blocks semantic-reviewer with a model that is not its pipeline.json alias with exit 2",
+        "blocks doc-updater with a model that is not its pipeline.json alias with exit 2",
         "blocks a test-author brief with a model other than sonnet with exit 2"
       ],
       "note": "Disables the model-floor check for every gated type — a model that disagrees with the dispatched type's own pipeline.json alias is no longer blocked on that basis, for code-review-skill or any other gated type."
@@ -123,7 +122,7 @@
       "replace": "} else if (false) {",
       "expectRed": [
         "blocks a test-author brief dispatched with isolation: \"worktree\" with exit 2",
-        "blocks a semantic-reviewer brief dispatched with isolation: \"worktree\" with exit 2"
+        "blocks a doc-updater brief dispatched with isolation: \"worktree\" with exit 2"
       ],
       "note": "Disables the non-code-review-skill worktree-forbidden check only — a gated type other than code-review-skill dispatched with isolation: \"worktree\" is no longer blocked on that basis."
     },
@@ -391,7 +390,7 @@
         "blocks a gate brief sent to an ungated agent id with exit 2",
         "blocks a gate brief sent to a plain agent name with exit 2",
         "blocks a SendMessage to a plain agent name with exit 2 when the templates file has no templates object",
-        "allows an exact semantic-reviewer brief when the payload cwd is a different directory",
+        "allows an exact doc-updater brief when the payload cwd is a different directory",
         "fails open but loud on unparseable stdin (exit 0 + unparseable warning)",
         "fails open but loud on empty stdin (exit 0 + stderr warning)",
         "allows a test-author brief whose plan is a nested path under .work/",

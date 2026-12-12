@@ -17,7 +17,7 @@ Before doing anything else, answer these questions honestly. Do NOT skip any. Pr
 4. **Are there any unresolved CRITICAL, BLOCKING, or ISSUE findings** from any agent or reviewer? A finding deferred with a filed issue is resolved.
 5. **Did the pre-push review gate reach a CLEAN round or the round-2 cap?** (`.claude/skills/review-gate/agent-workflow.md § Pre-Push Review Gate`.) Run `git fetch origin` (ABORT if it fails) — `origin/master` only advances on fetch, and a stale one shifts the review scope, see `.claude/skills/review-gate/agent-workflow.md` § "Always diff against `origin/master`, never the bare local `master`". Then account for the loop, not for commits:
    - **Which rounds ran**, and on what range — every reviewer reads `git diff origin/master...HEAD`.
-   - **Every round launched, in ONE parallel batch**: semantic-reviewer, doc-updater, test-writer, code-review (skill) — the built-in `/code-review` skill, dispatched as `subagent_type: code-review-skill` in an isolated worktree on opus — and e2e-writer (sonnet, conditional on the diff touching `apps/web/app/**`, `apps/web/components/**` or `apps/web/proxy.ts`). They are ASYNC, so "ran" means the completion notification arrived and the result was read, not that it was dispatched.
+   - **Every round launched, in ONE parallel batch**: doc-updater, test-writer, code-review (skill) — the built-in `/code-review` skill, dispatched as `subagent_type: code-review-skill` in an isolated worktree on opus — and e2e-writer (sonnet, conditional on the diff touching `apps/web/app/**`, `apps/web/components/**` or `apps/web/proxy.ts`). They are ASYNC, so "ran" means the completion notification arrived and the result was read, not that it was dispatched.
    - **What each round's pooled triage concluded** — one table per round, every finding at a terminal verdict.
    - **The FINAL round carried no APPLY-worthy finding, or the loop stopped at the round-2 cap** (`agent-critic.md` § Loop Round Discipline; name the issues filed). Any other round that still carries one is not a stopping round.
    - The conditionals run ONCE per branch after the loop ends — red-team (opus, the attacker: attacks the local stack and writes+runs a failing spec per proven exploit) if the branch diff touches security paths. A proven exploit's prod fix re-enters the round loop; step 7b confirms its spec passes.
@@ -116,7 +116,6 @@ After answering the checklist:
 ```
 | Reviewer               | Rounds | Severity | Count | Status      |
 |------------------------|--------|----------|-------|-------------|
-| semantic-reviewer      | 1-N    | ...      | ...   | fixed/clean |
 | doc-updater            | 1-N    | ...      | ...   | clean       |
 | test-writer            | 1-N    | ...      | ...   | added N     |
 | code-review (skill)    | 1-N    | ...      | ...   | fixed/clean |

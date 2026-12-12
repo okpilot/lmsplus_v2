@@ -27,7 +27,7 @@ mkdirSync(SUBAGENTS_DIR, { recursive: true })
 writeFileSync(
   path.join(SUBAGENTS_DIR, `agent-${GATED_AGENT_ID}.meta.json`),
   JSON.stringify({
-    agentType: 'semantic-reviewer',
+    agentType: 'doc-updater',
     description: 'x',
     toolUseId: 't1',
     spawnDepth: 1,
@@ -134,7 +134,7 @@ test('blocks a SendMessage to a gated agent id written in upper case with exit 2
 
 // GROUP: guard-agent-brief-sendmessage-brief-check-disabled, guard-agent-brief-gated-scope-disabled
 test('blocks a gate brief sent to an ungated agent id with exit 2', () => {
-  const r = runHook(sendPayload(UNGATED_AGENT_ID, {}, exactBrief('semantic-reviewer')))
+  const r = runHook(sendPayload(UNGATED_AGENT_ID, {}, exactBrief('doc-updater')))
   assert.equal(r.status, 2)
   assert.match(r.stderr, /contains a gate-reviewer brief/)
 })

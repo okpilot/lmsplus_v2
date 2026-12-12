@@ -2,7 +2,7 @@
 > Model: **opus** — named exception to `agent-critic.md § Model tier` | Dispatched as a subagent in an isolated worktree | Trigger: pre-push review gate — every round | Blocking: on CRITICAL/ISSUE
 
 ## Purpose
-A reviewer over the branch diff running a prompt we do not own. Reports correctness defects — inverted conditions, off-by-one, null dereference, missing `await`, dropped error handling, removed guards, broken callers of changed functions, races — each with a concrete scenario in which the code misbehaves.
+The gate's one reviewer over the branch diff. First pass runs a prompt we do not own; second pass runs the repo checks (`.claude/agents/code-review-skill.md § Repo checks`): logic bugs, security gaps (answer exposure, auth bypass, RLS holes), behavioral inconsistencies, query correctness, architectural violations. Reports correctness defects — inverted conditions, off-by-one, null dereference, missing `await`, dropped error handling, removed guards, broken callers of changed functions, races — each with a concrete scenario in which the code misbehaves.
 
 Write it as `code-review (skill)` in every roster.
 
@@ -20,13 +20,20 @@ Write it as `code-review (skill)` in every roster.
 - Its brief is its template in `.claude/hooks/gate-briefs.json`; `guard-agent-brief.js` blocks any other, the brief sent to any other recipient, and a dispatch without `isolation: "worktree"` or with a model other than its `.claude/pipeline.json` alias.
 
 ## Severity Mapping
-Its own labels are ADVISORY. Map to the gate's vocabulary before triaging:
+The skill pass's own labels are ADVISORY. Map to the gate's vocabulary before triaging; repo-check findings carry CRITICAL/ISSUE/SUGGESTION/GOOD directly:
 
 | What the finding carries | Gate severity |
 |---|---|
 | Security gap or data-loss path | CRITICAL |
 | A concrete scenario in which the code misbehaves | ISSUE |
 | No scenario named, or a style preference | SUGGESTION |
+
+| Level | Action |
+|---|---|
+| CRITICAL | Exploitable security gap or data-loss bug. Fix immediately; re-run on the fix. |
+| ISSUE | Real bug or gap, even if not triggerable today. Fix now; defer only a non-security-branch ISSUE at the round-2 cap (`agent-critic.md` § Loop Round Discipline). |
+| SUGGESTION | Fix if under 10 lines; else `agent-workflow.md § Apply-vs-Defer Discipline`. |
+| GOOD | Acknowledge in summary. |
 
 ## Handling Results
 ### DO
@@ -36,8 +43,11 @@ Its own labels are ADVISORY. Map to the gate's vocabulary before triaging:
 - Give every skip a concrete written reason.
 
 ### NEVER
+- Defer an ISSUE, except a non-security-branch ISSUE at the round-2 cap (`agent-critic.md` § Loop Round Discipline).
+- Characterize an ISSUE as "latent", "not triggerable today" or "safe because of current usage"; "the UI prevents this path" and "needs only a future code change" do not dismiss one.
+- Push with an unresolved CRITICAL, or an ISSUE not deferred at the round-2 cap.
 - Invoke the skill from the orchestrator's own context. The author then reviews the author.
 - Record a round as clean on an EMPTY range — verify the range resolved to the branch's paths first.
 - Read a prose report as a failed dispatch.
-- Trust its severity label as a triage shortcut — read the code.
+- Trust a skill-pass severity label as a triage shortcut — read the code.
 - Quote the skill's built-in prompt as binding text. We do not own it and it can change under us.

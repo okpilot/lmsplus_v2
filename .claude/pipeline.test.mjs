@@ -94,19 +94,12 @@ const CORE = Object.entries(spec.agents)
   .filter(([, a]) => a.role === 'gate-round')
   .map(([n]) => n)
   .sort()
-const EXPECTED_CORE = [
-  'code-review-skill',
-  'doc-updater',
-  'e2e-writer',
-  'semantic-reviewer',
-  'test-writer',
-]
+const EXPECTED_CORE = ['code-review-skill', 'doc-updater', 'e2e-writer', 'test-writer']
 JSON.stringify(CORE) === JSON.stringify(EXPECTED_CORE)
   ? pass(`gate-round is exactly: ${CORE.join(', ')} (${CORE.length})`)
   : fail(`gate-round is [${CORE.join(', ')}], expected [${EXPECTED_CORE.join(', ')}]`)
 
 const EXPECTED_ROLES = {
-  'semantic-reviewer': 'gate-round',
   'doc-updater': 'gate-round',
   'test-writer': 'gate-round',
   'code-review-skill': 'gate-round',
