@@ -34,7 +34,8 @@
         "blocks a weak test in a .ts file after a generic arrow function",
         "blocks a weak test in a .ts file after an angle-bracket cast",
         "blocks a weak JSX-using test in a .tsx file",
-        "reports exactly the weak test, by title, in a .tsx file with nested JSX"
+        "reports exactly the weak test, by title, in a .tsx file with nested JSX",
+        "parses .tsx as TSX: weak-looking call inside JSX text is not a test, while the same body in .ts is"
       ]
     },
     {
@@ -56,7 +57,8 @@
         "counts calls to assert* and expect* helpers as strong",
         "counts a waitFor / vi.waitFor callback with a strong expect as strong",
         "a test with no assertions is not this guard finding",
-        "ignores e2e, worktrees, node_modules and non-test files"
+        "ignores e2e, worktrees, node_modules and non-test files",
+        "parses .tsx as TSX: weak-looking call inside JSX text is not a test, while the same body in .ts is"
       ]
     },
     {
@@ -97,14 +99,18 @@
       "replace": "ts.ScriptKind.TSX",
       "expectRed": [
         "blocks a weak test in a .ts file after a generic arrow function",
-        "blocks a weak test in a .ts file after an angle-bracket cast"
+        "blocks a weak test in a .ts file after an angle-bracket cast",
+        "parses .tsx as TSX: weak-looking call inside JSX text is not a test, while the same body in .ts is"
       ]
     },
     {
       "id": "check-weak-assertions-tsx-as-ts",
       "find": "rel.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS",
       "replace": "ts.ScriptKind.TS",
-      "expectRed": ["the committed baseline exists and the live tree passes --all"]
+      "expectRed": [
+        "the committed baseline exists and the live tree passes --all",
+        "parses .tsx as TSX: weak-looking call inside JSX text is not a test, while the same body in .ts is"
+      ]
     }
   ]
 }
