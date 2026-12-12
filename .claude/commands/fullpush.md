@@ -33,7 +33,7 @@ Before doing anything else, answer these questions honestly. Do NOT skip any. Pr
     Check, and fix now if any is missing:
     - `docs/` — anything the change makes inaccurate (database.md matrices, security.md rules,
       decisions.md entry for a real decision).
-    - `.claude/rules/*.md`, `.claude/skills/review-gate/*.md` — the rule text itself.
+    - `.claude/rules/*.md`, `.claude/skills/review-gate/*.md`, `docs/security.md`, `.claude/agents/security-auditor.md` — the rule text itself.
     - **The mirror set for that rule — every row of the table in `.claude/skills/review-gate/agent-workflow.md § Rule-Mirror Sync`, including the executable `.claude/hooks/*.sh` mirrors and `package.json`.** A rule lives in more than one place and the copies
       do not auto-track: `docs/security.md`, `.claude/rules/*.md`, `.github/review/security-rules.md`,
       `.claude/agents/*.md`, `.claude/commands/*.md`, `.claude/skills/**/*.md` (RECURSIVE — a nested

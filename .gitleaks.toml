@@ -30,6 +30,7 @@ keywords = ["sb_secret_"]
 tags = ["supabase"]
 
 [rules.allowlist]
+# Supabase CLI local demo key (public; printed by `supabase status`).
 regexes = ['''sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz''']
 
 [[rules]]
