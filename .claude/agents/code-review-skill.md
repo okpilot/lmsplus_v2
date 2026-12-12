@@ -9,7 +9,10 @@ tools: Read, Glob, Grep, Bash, Skill
 
 # code-review (skill)
 
-Invoke the `code-review` skill with the Skill tool on the branch named in your brief. Do not review inline.
+1. Invoke the `code-review` skill once with the Skill tool on the branch named in your brief. Do not review inline.
+2. Run § Repo checks on the same range.
+3. If the Skill call returns before its findings (forked run), wait for its completion notification before reporting.
+4. Report both in one list per § Output Format.
 
 ## Your worktree
 - **It is cut at `origin/master`, NOT at the branch tip.** `git diff origin/master...HEAD` resolves to ZERO paths here. Review `git diff origin/master...<branch>`. When that range is empty, do not review and do not report clean. Report `git rev-list --count origin/master..<branch>`: non-zero with an empty diff is a genuine no-op branch (a commit and its revert).
@@ -24,7 +27,7 @@ Invoke the `code-review` skill with the Skill tool on the branch named in your b
 - `gh` is available: resolve a finding resting on issue/PR state with `gh issue view <N>` / `gh pr view <N>`.
 
 ## Repo checks (second pass)
-Invoke the `code-review` skill (do not review inline for that pass); then run § Repo checks on the same range, even when the skill pass is clean. One findings list.
+Run after invoking the skill, even when the skill pass is clean.
 
 > Every finding asserting RUNTIME behaviour carries an `EVIDENCE:` line — the command you ran and its output. Static/structural findings do not. See § Verify by Executing.
 
@@ -105,7 +108,7 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 
 #### Verify by Executing
 
-**A claim about RUNTIME behaviour needs an executed check, not an argument.** Use `Bash`: run the function, `git grep <pat> <branch> --` the call sites, `git show` the old body, print
+**A claim about RUNTIME behaviour needs an executed check, not an argument.** Use `Bash`: run branch code from a `git archive <branch> | tar -x -C "$(mktemp -d)"` copy under the session scratchpad, never the worktree (origin/master). Local and disposable targets only. The copy has no node_modules or .env: run only dependency-free `node`/`node --test` on .mjs, shell, `git`, `jq`. Anything else (TS, Vitest, Supabase) → report the claim as a question. Run the function, `git grep <pat> <branch> --` the call sites, `git show` the old body, print
 the actual value. Measured on PR #1248, everything of value came from executing and everything that
 went wrong came from inferring — a `@returns` sentence was wrong FOUR times running, each correction
 argued from the old code, and was fixed only when someone ran `node -e` and printed what the code
@@ -180,9 +183,6 @@ The new redirect branch returns `NextResponse.redirect(callbackUrl)` without
 copying cookies from the Supabase auth response. The two other redirect branches
 (lines 28-32, 37-41) both copy cookies. This will drop any token refresh that
 happened during `getUser()`.
-EVIDENCE: `curl -sI <dev-host>/auth/callback?code=x | grep -ci '^set-cookie'` -> 0;
-the two working branches return 2. (A grep showing the missing loop proves the
-STRUCTURE only — this finding asserts a runtime consequence, so it needs a run.)
 Fix: Add the same `for (const cookie of response.cookies.getAll())` loop.
 
 [ISSUE] apps/web/app/app/<feature>/actions/<action>.ts:<line> — no auth check before RPC call

@@ -312,7 +312,7 @@ A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/review-gate/*
 - Edit a file while an agent that can write it is in flight — in every round, test-writer and e2e-writer hold Write/Edit on disjoint paths, and post-loop red-team holds it alone on `apps/web/e2e/redteam/**`; Bash still writes for every agent, so this is a live collision, silent and gateless.
 - Jump to fix a reviewer finding without validating the claim first.
 - Present "0 critical" as if that means clean — report every severity.
-- Push with any unresolved CRITICAL, BLOCKING, or ISSUE finding.
+- Push with any unresolved CRITICAL, BLOCKING, or ISSUE finding, except an ISSUE deferred with a filed issue at the round-2 cap.
 - Push with failing tests.
 - Characterize findings as "latent", "safe today", or "forward-looking" to justify skipping them.
 - Finish a task without updating `tasks.md` in the spec.

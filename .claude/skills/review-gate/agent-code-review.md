@@ -31,7 +31,7 @@ The skill pass's own labels are ADVISORY. Map to the gate's vocabulary before tr
 | Level | Action |
 |---|---|
 | CRITICAL | Exploitable security gap or data-loss bug. Fix immediately; re-run on the fix. |
-| ISSUE | Real bug or gap, even if not triggerable today. Fix now; no deferral. |
+| ISSUE | Real bug or gap, even if not triggerable today. Fix now; defer only a non-security-branch ISSUE at the round-2 cap (`agent-critic.md` § Loop Round Discipline). |
 | SUGGESTION | Fix if under 10 lines; else `agent-workflow.md § Apply-vs-Defer Discipline`. |
 | GOOD | Acknowledge in summary. |
 
@@ -43,9 +43,9 @@ The skill pass's own labels are ADVISORY. Map to the gate's vocabulary before tr
 - Give every skip a concrete written reason.
 
 ### NEVER
-- Defer an ISSUE.
+- Defer an ISSUE, except a non-security-branch ISSUE at the round-2 cap (`agent-critic.md` § Loop Round Discipline).
 - Characterize an ISSUE as "latent", "not triggerable today" or "safe because of current usage"; "the UI prevents this path" and "needs only a future code change" do not dismiss one.
-- Push with an unresolved CRITICAL or ISSUE.
+- Push with an unresolved CRITICAL, or an ISSUE not deferred at the round-2 cap.
 - Invoke the skill from the orchestrator's own context. The author then reviews the author.
 - Record a round as clean on an EMPTY range — verify the range resolved to the branch's paths first.
 - Read a prose report as a failed dispatch.
