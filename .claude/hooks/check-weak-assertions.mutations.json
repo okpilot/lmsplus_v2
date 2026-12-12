@@ -30,7 +30,10 @@
         "covers it, test, it.each, test.each and .only/.skip/.concurrent forms",
         "covers tests inside nested describe blocks and in .tsx files",
         "reports only the weak test when a sibling test is strong",
-        "the failure message names the fix"
+        "the failure message names the fix",
+        "blocks a weak test in a .ts file after a generic arrow function",
+        "blocks a weak test in a .ts file after an angle-bracket cast",
+        "blocks a weak JSX-using test in a .tsx file"
       ]
     },
     {
