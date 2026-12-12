@@ -27,9 +27,8 @@ jobs:
     name: Claude Review
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Job-level so `env.CLAUDE_CODE_OAUTH_TOKEN` is testable in `if:`, as sonarcloud.yml does with
-    # SONAR_TOKEN. Fork PRs never receive it and skip loudly below. NOT sonarcloud's fail-closed branch: that exists because a silently-skipped
-    # required check reports green. This one is not a required check, so skipping is a correct end state.
+    # Job-level so `env.CLAUDE_CODE_OAUTH_TOKEN` is testable in `if:`.
+    # Token absent: fork and dependabot PRs skip with a notice; any other PR fails.
     env:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
     steps:
@@ -233,8 +232,14 @@ jobs:
             --allowedTools "mcp__github_inline_comment__create_inline_comment,mcp__github__get_pull_request_diff,mcp__github__get_pull_request_files,mcp__github__create_and_submit_pull_request_review,Read,Grep,Glob"
             --disallowedTools "Bash,Read(.claude-pr/**),Read(//proc/**),Read(//sys/**),Read(~/.claude/**),Read(//home/runner/work/_temp/**),Read(//home/runner/work/_actions/**),Read(//tmp/**),Read(//etc/**)"
 
+      - name: Fail without reviewer token
+        if: env.CLAUDE_CODE_OAUTH_TOKEN == '' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
+        run: |
+          echo "::error::CLAUDE_CODE_OAUTH_TOKEN secret not configured"
+          exit 1
+
       - name: Skip notice
-        if: env.CLAUDE_CODE_OAUTH_TOKEN == ''
+        if: env.CLAUDE_CODE_OAUTH_TOKEN == '' && (github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login == 'dependabot[bot]')
         run: echo "::notice::Claude review skipped — CLAUDE_CODE_OAUTH_TOKEN secret not configured"
 
       - name: Supersede older verdicts

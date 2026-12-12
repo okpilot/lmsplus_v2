@@ -74,7 +74,11 @@
     "apps/web/app/**/route.ts",
     "apps/web/proxy.ts",
     "docs/security.md",
-    ".github/review/security-rules.md"
+    ".github/review/security-rules.md",
+    ".github/workflows/secret-scan.yml",
+    ".gitleaks.toml",
+    ".gitleaksignore",
+    ".github/workflows/claude-review.yml"
   ],
   "redTeamExtraPaths": ["apps/web/e2e/redteam/**"],
 

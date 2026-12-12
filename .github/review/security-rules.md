@@ -27,6 +27,11 @@ Server Action file. Enforce:
 - For ANY DELETE or UPDATE expected to mutate rows (RLS-scoped, admin-context, or test-cleanup),
   chain .select('id') and verify data?.length. Supabase returns 200 OK with zero rows when the
   filter matches nothing or RLS blocks — no error is thrown.
+- Reserved void reasons (docs/security.md §11b "Sitting codes"): `void_internal_exam_code` and
+  `void_sitting_code` refuse an exact match for a system token in `RESERVED_VOID_REASONS`
+  (`packages/db/src/schema.ts`) with `invalid_input`; notice readers key on `sitting_cancelled`.
+  `checkSittingCode` (`apps/web/app/app/admin/internal-exams/actions/sitting-code-guard.ts`) is
+  the app-side pre-check.
 
 ## `**/*.ts`
 
@@ -314,11 +319,11 @@ Database migration (SECURITY AUDIT), continued. Enforce:
   question_comments_select_visible_question / question_comments_insert_visible_question.
   Flag a new subject-scoped read path missing the filter.
 
-## `**/.env*` except `.env.example`
+## `**/.env*`
 
-CRITICAL: .env files must NEVER be committed. Block this PR immediately.
-Check for leaked secrets: API keys, service role keys, database URLs.
 `.env.example`: placeholders only; flag a real-looking value.
+Any other `.env*` file: CRITICAL, never committed. Block this PR immediately.
+Check for leaked secrets: API keys, service role keys, database URLs.
 
 ## `apps/web/next.config.ts`
 

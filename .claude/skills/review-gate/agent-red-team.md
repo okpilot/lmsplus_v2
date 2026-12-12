@@ -15,6 +15,10 @@ Run when the branch diff includes changes to either: the canonical security-path
 - `apps/web/proxy.ts` — middleware/proxy
 - `docs/security.md` — security rules
 - `.github/review/security-rules.md` — CI reviewer per-path security rules
+- `.github/workflows/secret-scan.yml` — secret-scan / reviewer workflow or config
+- `.gitleaks.toml` — secret-scan / reviewer workflow or config
+- `.gitleaksignore` — secret-scan / reviewer workflow or config
+- `.github/workflows/claude-review.yml` — secret-scan / reviewer workflow or config
 - `apps/web/e2e/redteam/` — red-team specs themselves (this agent's extra path — not part of the canonical set)
 
 Runs ONCE per branch, after the review loop ends — and only when the above paths are in the branch diff.
