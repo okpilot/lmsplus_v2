@@ -27,7 +27,7 @@ User approves → Tests first (test-author) → Execute
 ### Requirement Interview (runs AFTER root cause check, BEFORE drafting the plan)
 Surface requirement ambiguities as explicit questions before drafting the plan.
 **Template** (3-5 questions): scope boundaries; behavioral ambiguities; priority trade-offs.
-**Auto-skip when ANY apply:** single-file bug fix with clear repro and single root cause; user says "skip interview"; zero ambiguities found (state which of the three categories were checked and found unambiguous).
+**Auto-skip when ANY apply:** a fixup after a review round; single-file bug fix with clear repro and single root cause; user says "skip interview"; zero ambiguities found (state which of the three categories were checked and found unambiguous).
 Answers feed the plan draft (and the spec's requirements section, if one exists). On by default for every change except a single-file edit under 10 lines — never skipped silently: state "No ambiguities identified" or ask.
 ### What each validation step does:
 
