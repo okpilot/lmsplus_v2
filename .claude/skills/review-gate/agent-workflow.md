@@ -5,12 +5,12 @@
 ---
 
 ## Plan Validation Pipeline (runs BEFORE any code is written)
-For any multi-file change, the orchestrator must validate the plan before executing it. This is where most defects are cheapest to catch.
+For every change except a single-file edit under 10 lines, the orchestrator must validate the plan before executing it. This is where most defects are cheapest to catch.
 
 ```
 User request ▼ Explore (subagents map relevant code) ▼ Root cause check (is the described fix the RIGHT fix?)
     ▼
-Requirement interview (if multi-file — skip conditions below)
+Requirement interview (every change except a single-file edit under 10 lines — skip conditions below)
     ▼
 Draft plan (files to change, approach, risks)
     ├─► Impact analysis / Contract check / Pattern scan / Doc-schema check / Security surface
@@ -28,7 +28,7 @@ User approves → Tests first (test-author) → Execute
 Surface requirement ambiguities as explicit questions before drafting the plan.
 **Template** (3-5 questions): scope boundaries; behavioral ambiguities; priority trade-offs.
 **Auto-skip when ANY apply:** single-file bug fix with clear repro and single root cause; user says "skip interview"; zero ambiguities found (state which of the three categories were checked and found unambiguous).
-Answers feed the plan draft (and the spec's requirements section, if one exists). On by default for multi-file changes — never skipped silently: state "No ambiguities identified" or ask.
+Answers feed the plan draft (and the spec's requirements section, if one exists). On by default for every change except a single-file edit under 10 lines — never skipped silently: state "No ambiguities identified" or ask.
 ### What each validation step does:
 
 | Step | What to check | How | Blocker if... |
@@ -58,9 +58,9 @@ Run plan-critic (sonnet) via the Agent tool after validation, before presenting 
 **Skip condition:** single-file changes under 10 lines, except a fixup after a review round.
 **Timeout:** warn past 60s for plans up to 10 files, 120s beyond.
 ### DO
-- Run validation for EVERY multi-file change. No shortcuts.
-- Run the interview for every multi-file change unless auto-skip conditions apply.
-- Run plan-critic on every multi-file plan before user approval.
+- Run validation for every change except a single-file edit under 10 lines. No shortcuts.
+- Run the interview for every change except a single-file edit under 10 lines unless auto-skip conditions apply.
+- Run plan-critic on every plan before user approval.
 - Include test updates in the plan, not as an afterthought.
 - Use Explore agents for impact analysis — don't guess who calls a function.
 - Block execution if a validation step reveals a conflict. Revise the plan first.
@@ -69,7 +69,7 @@ Run plan-critic (sonnet) via the Agent tool after validation, before presenting 
 ### NEVER
 - Skip validation because the change "seems simple."
 - Skip the interview silently — state "No ambiguities identified" or present questions.
-- Skip plan-critic for multi-file changes.
+- Skip plan-critic for every change except a single-file edit under 10 lines.
 - Proceed to execution with unresolved plan-critic ISSUE/CRITICAL findings.
 - Implement first and fix tests/docs later — plan them together.
 - Guess at existing behavior — read the code and tests to verify.

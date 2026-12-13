@@ -28,6 +28,7 @@ Before any change in any area (frontend, backend, UI/UX, DB, CI, tooling): read 
 - Supabase (Postgres/Auth/Storage) — `packages/db/` | Email/password auth (not magic link)
 - Biome (lint/format) | Vitest (tests) | Playwright (E2E)
 - Commands: `pnpm dev` · `build` · `test` · `lint` · `check` (lint + format) · `check-types` · `tokens:css` (regenerates `apps/web/app/tokens.css`)
+- Migration edited in place: `pnpm supabase db push --local` skips it — `pnpm supabase db reset` + re-seed before local integration/E2E.
 
 ## Critical rules
 - page.tsx: composition only, no logic
@@ -70,5 +71,5 @@ Before any change in any area (frontend, backend, UI/UX, DB, CI, tooling): read 
 ## Pointers
 - `docs/decisions.md` — confirmed decisions | `docs/database.md` — schema + RPC (binding) | `docs/security.md` — security rules (binding)
 - `.claude/rules/code-style.md` — file size limits, component rules (binding) | `.claude/rules/security.md` — security summary
-- Skills: `review-gate` (pipeline, gate, triage, QA pipeline, push protocol) · `tdd` (tests first) · `supabase-rls` (migrations, policies, RPCs, local migrations) · `nextjs-patterns` (apps/web code) · `github-projects` (board sync) · `dependency-bump` (dep bumps, Dependabot, Next.js upgrade, `pnpm.overrides`)
+- Skills: `review-gate` (pipeline, gate, triage, QA pipeline) · `tdd` (tests first) · `supabase-rls` (migrations, policies, RPCs, local migrations) · `nextjs-patterns` (apps/web code) · `github-projects` (board sync) · `dependency-bump` (dep bumps, Dependabot, Next.js upgrade, `pnpm.overrides`)
 - `/review` after feature complete; `/insights` weekly

@@ -22,6 +22,7 @@ Run § Approach Check first; its evidence may come from any file in the repo. Th
 You receive:
 - The validated plan text (including "Files to change", "Files affected", "Risks", and "Validation" sections)
 - The source files referenced in the plan — read them to verify the plan's assumptions
+- Sources (official docs + industry practice) the plan cites
 
 ## Approach Check (run FIRST)
 
