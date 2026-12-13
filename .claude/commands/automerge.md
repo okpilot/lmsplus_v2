@@ -14,21 +14,21 @@ Load the `review-gate` skill first. Load the `github-projects` skill.
 
 ## The pipeline (binding)
 
-Run every stage per `.claude/skills/review-gate/agent-workflow.md` § Plan Validation Pipeline, § Pre-Push Review Gate and § Apply-vs-Defer Discipline, and `.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline. Command-specific:
+Run every stage per `.claude/skills/review-gate/agent-workflow.md` § Plan Validation Pipeline, § Pre-Push Review Gate, § Apply-vs-Defer Discipline and § Spec Artifact Rules, and `.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline. Command-specific:
 
-3. **Interview** — in autonomous mode, ask the user only when an ambiguity genuinely blocks correctness.
-6. **Plan-critic** — an ISSUE or CRITICAL you cannot resolve is NOT self-resolved: stop that item and leave it for the user in the handoff report.
-7. **Approval** — the active `/goal` IS the approval. Do not block on user sign-off; record assumptions in the plan and proceed.
-9. **Commit** — the authoritative stage-to-command enumeration of hooks is `.claude/pipeline.json` `hooks`; unit tests do NOT run pre-commit (`/fullpush` runs them). End messages with the `Co-Authored-By` trailer.
-13. **Red-team, ONCE per branch** — if the BRANCH DIFF matches `.claude/skills/review-gate/agent-workflow.md § Red-Team Agent Trigger` or the extra path in `.claude/skills/review-gate/agent-red-team.md § Trigger Conditions`.
+- **Interview** — in autonomous mode, ask the user only when an ambiguity genuinely blocks correctness.
+- **Plan-critic** — an ISSUE or CRITICAL you cannot resolve is NOT self-resolved: stop that item and leave it for the user in the handoff report.
+- **Approval** — the active `/goal` IS the approval. Do not block on user sign-off; record assumptions in the plan and proceed.
+- **Commit** — the authoritative stage-to-command enumeration of hooks is `.claude/pipeline.json` `hooks`; unit tests do NOT run pre-commit (`/fullpush` runs them). End messages with the `Co-Authored-By` trailer.
+- **Red-team, ONCE per branch** — if the BRANCH DIFF matches `.claude/skills/review-gate/agent-workflow.md § Red-Team Agent Trigger` or the extra path in `.claude/skills/review-gate/agent-red-team.md § Trigger Conditions`.
 
 ## Pre-push gate
 
 The review loop (`.claude/skills/review-gate/agent-workflow.md` § Pre-Push Review Gate) is the pre-push gate and reads the full branch diff; there is no separate PR-level sweep.
 
-15. **`/fullpush`** — run the full self-audit + read-only lint + check-types + full test suite + build, plus conditional migration / e2e / **mandatory red-team** when those paths changed.
-16. **Push** — NEVER push to `master`; always a feature branch + PR. The pre-push hook (security-auditor + dep audit) must pass — NEVER bypass it. After every successful push, with no further round pending, run `/fullpush` step 11.
-17. **Open the PR** — descriptive title + body (summary, verification, deferred follow-ups). End the body with the Claude Code attribution line.
+- **`/fullpush`** — run the full self-audit + read-only lint + check-types + full test suite + build, plus conditional migration / e2e / **mandatory red-team** when those paths changed.
+- **Push** — NEVER push to `master`; always a feature branch + PR. The pre-push hook (security-auditor + dep audit) must pass — NEVER bypass it. After every successful push, with no further round pending, run `/fullpush` § Actions step 11.
+- **Open the PR** — descriptive title + body (summary, verification, deferred follow-ups). End the body with the Claude Code attribution line.
 
 ## Merge policy — ✅ MERGE WHEN, AND ONLY WHEN, ALL HOLD
 

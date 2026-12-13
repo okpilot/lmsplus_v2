@@ -55,7 +55,7 @@ Run through each item. Report pass/fail with brief notes.
 
 **Agent pipeline:**
 - **Agent findings resolved** — every ISSUE/CRITICAL from the review gate's rounds got fixed? No orphans?
-- **Non-blocking findings surfaced** — list ALL SUGGESTION/WARNING/non-blocking findings from every reviewer in every round (including plan-critic). Each reaches one of the three terminal states in `.claude/skills/review-gate/agent-workflow.md` § Apply-vs-Defer Discipline > Pre-push gate; "Noted" is not one.
+- **Non-blocking findings surfaced** — list ALL SUGGESTION/WARNING/non-blocking findings from every reviewer in every round (including plan-critic). The user sees each finding and picks its disposition; each reaches one of the three terminal states in `.claude/skills/review-gate/agent-workflow.md` § Apply-vs-Defer Discipline > Pre-push gate; "Noted" is not one.
 - **Review-gate completeness** — for each branch, per `.claude/skills/review-gate/agent-workflow.md` § Pre-Push Review Gate and `.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline: every round launched the full batch on `git diff origin/master...HEAD` after `git fetch origin` (abort on failure); each round pooled ONE triage and ONE fixup commit; the loop ended on a round with no APPLY-worthy finding or at the cap; red-team ran when the BRANCH DIFF matched § Red-Team Agent Trigger or `.claude/skills/review-gate/agent-red-team.md` § Trigger Conditions.
 - **Tests first** — test-author ran before execute with an `EVIDENCE:` line, or the plan records `Tests first: SKIP — <reason>`.
 - **Fixup commits re-read** — per `.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline: every round's fixup commit was read by the NEXT round, and nothing was edited after the final round.
