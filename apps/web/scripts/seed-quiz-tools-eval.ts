@@ -185,7 +185,7 @@ async function ensureMetRefs(): Promise<MetRefs> {
   return { subjectId: met.id, topicId, subtopicId: await ensureSubtopic(topicId) }
 }
 
-/** Inserts QT-001..QT-012 when missing; always sets the chart URL. Returns ids in order. */
+/** Inserts QT-001..QT-012 when missing; a re-run restores chart, status and refs. Returns ids in order. */
 async function seedQuestions(ctx: Ctx, refs: MetRefs): Promise<string[]> {
   const ids: string[] = []
   for (let i = 1; i <= QUESTION_POOL; i++) {
@@ -202,7 +202,13 @@ async function seedQuestions(ctx: Ctx, refs: MetRefs): Promise<string[]> {
     if (found) {
       const { error } = await db
         .from('questions')
-        .update({ question_image_url: ctx.chartUrl })
+        .update({
+          question_image_url: ctx.chartUrl,
+          status: 'active',
+          subject_id: refs.subjectId,
+          topic_id: refs.topicId,
+          subtopic_id: refs.subtopicId,
+        })
         .eq('id', found.id)
       if (error) throw new Error(`Question image ${num}: ${error.message}`)
       ids.push(found.id)
@@ -328,7 +334,7 @@ async function seedSavedSession(ctx: Ctx, subjectId: string, questionIds: string
     subject_id: subjectId,
     total_questions: ids.length,
     config: { question_ids: ids, seed: SEED_MARKER },
-    pinned_question_ids: ids,
+    pinned_question_ids: [],
     current_index: 1,
     ended_at: null,
     deleted_at: now,
@@ -350,18 +356,19 @@ async function seedVfrRt(ctx: Ctx): Promise<{ withChart: number; diagram: number
   return { withChart: ids.length, diagram: pool.diagramIds.length }
 }
 
-async function warnOnForeignQuestions(subjectId: string): Promise<void> {
+async function warnOnForeignQuestions(orgId: string, subjectId: string): Promise<void> {
   const { count, error } = await db
     .from('questions')
     .select('id', { count: 'exact', head: true })
+    .eq('organization_id', orgId)
     .eq('subject_id', subjectId)
     .eq('status', 'active')
     .is('deleted_at', null)
-    .not('question_number', 'like', 'QT-%')
+    .or('question_number.is.null,question_number.not.like.QT-*')
   if (error) throw new Error(`Foreign question count: ${error.message}`)
   if (count) {
     console.warn(
-      `  WARN: ${count} active MET questions without the chart exist; study/quick quiz may draw them. Run after a fresh db reset.`,
+      `  WARN: ${count} active MET questions without the chart in this org; study/quick quiz may draw them. Run after a fresh db reset.`,
     )
   }
 }
@@ -393,7 +400,7 @@ async function seed() {
   const refs = await ensureMetRefs()
   const questionIds = await seedQuestions(ctx, refs)
   console.log(`  MET questions: ${questionIds.length} (QT-*, all with the chart)`)
-  await warnOnForeignQuestions(refs.subjectId)
+  await warnOnForeignQuestions(ctx.orgId, refs.subjectId)
   const cfgId = await replaceExamConfig(ctx, refs)
   console.log(`  Exam config: ${cfgId} (enabled, ${TOTAL_QUESTIONS}Q / 30min / 70%)`)
   await seedExamCode(ctx, refs.subjectId)
