@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react()],
   test: {
+    expect: { requireAssertions: true },
     environment: 'jsdom',
     globals: true,
     // Restore every vi.spyOn spy to its original before each test. A per-test

@@ -281,17 +281,17 @@ describe.each(MC_CORPORA)('the authored MC corpus in %s', (name, file, expectedC
   it('ships every question ready to import', () => {
     for (const [i, item] of questions.entries()) {
       const num = (item as { num?: string }).num ?? `#${i}`
-      assertMcItem(item, `${name} (${num})`)
+      expect(() => assertMcItem(item, `${name} (${num})`)).not.toThrow()
     }
   })
 
   it('spreads the answer key so the pool cannot be guessed', () => {
-    for (const item of questions) assertMcItem(item, name)
+    for (const item of questions) expect(() => assertMcItem(item, name)).not.toThrow()
     // PARTIALLY VACUOUS for two of the three rows, by design of the gate rather than by
     // oversight: `emergency` (11) and `posrep` (5) sit under MIN_CORPUS_FOR_KEY_BALANCE, so
     // this call returns immediately for them. The union block below is what actually covers
     // their keys — do not delete it thinking this case already does.
-    assertMcKeyBalance(questions as AuthoredMcQuestion[], name)
+    expect(() => assertMcKeyBalance(questions as AuthoredMcQuestion[], name)).not.toThrow()
   })
 })
 
@@ -333,11 +333,11 @@ describe('the Part 3 multiple_choice pools taken together', () => {
   })
 
   it('spreads the answer key across the whole topic, not just within each subarea', () => {
-    for (const item of union) assertMcItem(item, 'Part 3 MC union')
+    for (const item of union) expect(() => assertMcItem(item, 'Part 3 MC union')).not.toThrow()
     // Non-vacuous where the per-file cases are not: 36 clears the corpus floor, so this really
     // does exercise the skew maths. Forcing every key onto one id here fails; doing the same to
     // emergency or posrep alone does not.
-    assertMcKeyBalance(union as AuthoredMcQuestion[], 'Part 3 MC union')
+    expect(() => assertMcKeyBalance(union as AuthoredMcQuestion[], 'Part 3 MC union')).not.toThrow()
   })
 })
 

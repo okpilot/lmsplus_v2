@@ -363,12 +363,15 @@ describe('useAnswerHandler — onAnswerRecorded callback', () => {
 
   it('works correctly when onAnswerRecorded is not provided', async () => {
     mockCheckAnswer.mockResolvedValue(SUCCESS_RESULT)
-    const { result } = renderAnswerHandler()
+    const { result, getAnswers } = renderAnswerHandler()
 
     // Must not reject when the optional callback is absent
     await act(async () => {
       await result.current.handleSelectAnswer(OPT_A)
     })
+
+    expect(result.current.error).toBeNull()
+    expect(getAnswers().get(Q1_ID)?.selectedOptionId).toBe(OPT_A)
   })
 
   it('keeps the confirmed answer when the checkpoint callback throws', async () => {
@@ -473,11 +476,14 @@ describe('useAnswerHandler — onAnswerReverted callback', () => {
 
   it('does not throw when onAnswerReverted is not provided and checkAnswer fails', async () => {
     mockCheckAnswer.mockRejectedValue(new Error('network error'))
-    const { result } = renderAnswerHandler()
+    const { result, getAnswers } = renderAnswerHandler()
 
     await act(async () => {
       await result.current.handleSelectAnswer(OPT_A)
     })
+
+    expect(result.current.error).toBe('Failed to check answer. Please try again.')
+    expect(getAnswers().size).toBe(0)
   })
 
   it('keeps the error message and does not rethrow when the revert callback throws', async () => {
