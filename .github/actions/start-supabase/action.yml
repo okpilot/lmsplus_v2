@@ -48,3 +48,8 @@ runs:
       if: always()
       shell: bash
       run: docker logout public.ecr.aws
+
+    - name: Show port 54322 holders
+      if: failure()
+      shell: bash
+      run: sudo ss -tanp 'sport = :54322' || true

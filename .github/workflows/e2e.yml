@@ -346,8 +346,6 @@ jobs:
         if: ${{ !success() }}
         run: |
           docker ps -a --format 'table {{.Names}}\t{{.Status}}' | grep -i supabase || true
-          ss -tanp 'sport = :54322' || true
-          sysctl net.ipv4.ip_local_reserved_ports || true
           for name in $(docker ps -a --format '{{.Names}}' | grep -E '^supabase_(kong|rest|auth|db)_'); do
             echo "::group::${name} (restarts/OOMKilled: $(docker inspect --format '{{.RestartCount}} {{.State.OOMKilled}}' "$name"))"
             case "$name" in
