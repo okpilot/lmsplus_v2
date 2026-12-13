@@ -14,7 +14,7 @@ Load the `review-gate` skill first.
 
 ## The pipeline
 
-Run `/automerge`'s `## The pipeline` and `## Pre-push gate` unchanged. Invoking `/autonomerge` approves building and pushing only; this command never merges; with no active goal the orchestrator still asks.
+Run `/automerge`'s `## The pipeline` and `## Pre-push gate`, with the Approval stage replaced by: invoking `/autonomerge` approves building and pushing only; with no active goal the orchestrator still asks; this command never merges.
 
 ## Merge policy — 🛑 DO NOT MERGE
 

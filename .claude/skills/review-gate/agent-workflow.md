@@ -142,7 +142,7 @@ then ONCE per branch, in this order:
                   on the re-diffed branch (a fresh loop)
             ├─► NO proven exploit, no new files: ─► done
             └─► PROVEN exploit: fixup (spec + prod fix) ─► the review round re-runs on the
-                  re-diffed branch (a fresh loop); `/fullpush` 7b confirms the
+                  re-diffed branch (a fresh loop); `/fullpush` § Actions step 7b confirms the
                   spec now passes
           red-team's own specs + rows, and an exploit's fix, never re-trigger red-team
     ▼
@@ -161,7 +161,7 @@ If yes, run red-team (opus) — maps changes to specs, then attacks the local st
 § Pre-Push Review Gate is the one review pass, on every branch whatever its commit count. Cross-commit defects are only visible here: a test assertion against prod code from another commit, a doc matrix against an earlier schema change, an error-handling pattern split across commits.
 
 ## Always diff against `origin/master`, never the bare local `master`
-**Staleness is not safe in one direction.** Usually over-reports, but can also HIDE a security path: if this branch REVERTS a change that landed upstream after the stale ref, the file is identical at both ends and drops out of the diff — the floor reads "no security path" and `/fullpush` 7b skips the MANDATORY red-team run.
+**Staleness is not safe in one direction.** Usually over-reports, but can also HIDE a security path: if this branch REVERTS a change that landed upstream after the stale ref, the file is identical at both ends and drops out of the diff — the floor reads "no security path" and `/fullpush` § Actions step 7b skips the MANDATORY red-team run.
 **Pick the right range form — NOT interchangeable.** Three-dot `origin/master...HEAD` for any DIFF (merge-base compare). Two-dot `origin/master..HEAD` only for COMMIT ENUMERATION (`git log`, `git rev-list --count`). Both need a freshly fetched base — `git fetch origin` first, every time.
 **Fail closed on an unresolvable base or a failed fetch** — a failed fetch usually leaves `origin/master` RESOLVABLE at its old value, so a resolvable-ref check alone does not catch it. Abort on a non-zero EXIT CODE from fetch, base resolution, or the diff — NOT on an empty result (a diff returning zero paths is a legitimate no-op; only an errored command means the scope is unknown).
 **Do NOT "solve" this by fast-forwarding local `master`** — `git fetch origin master:master` is refused whenever `master` is checked out in ANY worktree and on a non-fast-forward. Use `origin/master` in the revision expression instead. If a tool genuinely requires a local branch name: `git fetch origin master`, ABORT if it fails, compare `git rev-parse master origin/master`, **hard-stop if they differ or either fails to resolve**.
