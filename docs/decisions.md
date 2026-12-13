@@ -309,3 +309,4 @@
 ## 314 — 2026-12-12 — CodeRabbit is removed. The CI reviewer (`claude-review.yml`) applies `.github/review/security-rules.md` on every PR into master; `Secret Scan` (gitleaks) runs on every PR, push to master, weekly and manual; RULE 0 has no PR-level mirror. #2047
 ## 315 — 2026-12-12 — One gate reviewer: `code-review (skill)` (opus, worktree) carries the repo checks; semantic-reviewer is removed. #2047
 ## 316 — 2026-12-13 — TDD loop: execute agents follow .claude/skills/tdd. #2048
+## 317 — 2026-12-13 — PR mutation report: Stryker mutates changed lines of security-path TS on each PR (unit tests, 12 min cap), one PR comment, never blocks merge. #2061

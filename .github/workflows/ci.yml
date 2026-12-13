@@ -122,6 +122,13 @@ jobs:
       - name: PR head-file fetcher — unit test
         run: node --test .github/scripts/pr-head-files.test.mjs
 
+      # not a guard, no pipeline.json `guards` entry
+      - name: Mutation ranges — unit test
+        run: node --test .github/scripts/mutation-ranges.test.mjs
+
+      - name: Mutation report — unit test
+        run: node --test .github/scripts/mutation-report.test.mjs
+
       # Shared spawn-verdict helpers, imported by guard suites elsewhere in this job.
       - name: Spawn verdict helpers — unit test
         run: node --test .claude/hooks/spawn.testkit.test.mjs

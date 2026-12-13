@@ -881,6 +881,10 @@
       "reason": "Build, lint, test or deploy configuration for the web app, with no user-facing behaviour."
     },
     {
+      "path": "apps/web/stryker*.json",
+      "reason": "Build, lint, test or deploy configuration for the web app, with no user-facing behaviour."
+    },
+    {
       "path": "apps/web/app/favicon.ico",
       "reason": "Browser tab icon asset with no feature behaviour of its own."
     },

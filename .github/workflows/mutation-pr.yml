@@ -1,0 +1,174 @@
+name: Mutation PR
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'apps/web/app/app/quiz/actions/**'
+      - 'apps/web/app/auth/**'
+      - 'apps/web/app/**/route.ts'
+      - 'apps/web/proxy.ts'
+      - 'packages/db/src/**'
+      - 'apps/web/stryker.conf.json'
+      - 'packages/db/stryker.conf.json'
+      - '.github/workflows/mutation-pr.yml'
+      - '.github/scripts/mutation-*.mjs'
+  workflow_dispatch:
+    inputs:
+      web_mutate:
+        description: 'Stryker --mutate value for apps/web (replaces the computed ranges)'
+        type: string
+        default: ''
+      db_mutate:
+        description: 'Stryker --mutate value for packages/db (replaces the computed ranges)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+  PNPM_VERSION: '9.15.0'
+  NODE_OPTIONS: --max-old-space-size=4096
+
+jobs:
+  mutate:
+    name: Mutate ${{ matrix.label }}
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: web
+            pkg: apps/web
+            filter: '@repo/web'
+          - label: db
+            pkg: packages/db
+            filter: '@repo/db'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Compute ranges
+        id: ranges
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PKG: ${{ matrix.pkg }}
+          LABEL: ${{ matrix.label }}
+          EVENT_NAME: ${{ github.event_name }}
+          WEB_MUTATE: ${{ inputs.web_mutate }}
+          DB_MUTATE: ${{ inputs.db_mutate }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$LABEL" = "web" ]; then RANGES="$WEB_MUTATE"; else RANGES="$DB_MUTATE"; fi
+          else
+            RANGES="$(node .github/scripts/mutation-ranges.mjs "$PKG" "origin/$BASE_REF")"
+          fi
+          echo "ranges=$RANGES" >> "$GITHUB_OUTPUT"
+
+      - name: Stryker
+        if: steps.ranges.outputs.ranges != ''
+        continue-on-error: true
+        shell: bash
+        env:
+          RANGES: ${{ steps.ranges.outputs.ranges }}
+          FILTER: ${{ matrix.filter }}
+        run: timeout 12m pnpm --filter "$FILTER" exec stryker run --mutate "$RANGES"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: mutation-${{ matrix.label }}
+          path: ${{ matrix.pkg }}/reports/mutation/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  report:
+    name: Report
+    needs: mutate
+    if: always() && needs.mutate.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        continue-on-error: true
+        with:
+          pattern: mutation-*
+          path: mutation
+
+      - name: Build report
+        shell: bash
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          node .github/scripts/mutation-report.mjs --run-url "$RUN_URL" --head-sha "$HEAD_SHA" \
+            web=mutation/mutation-web/mutation.json db=mutation/mutation-db/mutation.json > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mutation-report-md
+          path: report.md
+          retention-days: 14
+
+  comment:
+    name: Comment
+    needs: report
+    if: >-
+      always() && needs.report.result == 'success' && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: mutation-report-md
+
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- mutation-report -->';
+            const body = fs.readFileSync('report.md', 'utf8').slice(0, 65000);
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number, per_page: 100,
+            });
+            const existing = comments.find(
+              (c) => c.user?.login === 'github-actions[bot]' && c.body?.startsWith(marker),
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
