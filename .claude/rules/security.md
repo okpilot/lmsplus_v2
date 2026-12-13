@@ -16,7 +16,6 @@ paths:
   - ".mcp.json"
   - ".claudeignore"
   - "commitlint.config.js"
-  - "sonar-project.properties"
   - "CLAUDE.md"
   - ".github/review/security-rules.md"
   - ".spec-workflow/**"

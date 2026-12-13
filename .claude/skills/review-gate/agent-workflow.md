@@ -250,7 +250,7 @@ Collect ALL findings from ALL of a round's reviewers into **ONE fixup commit**, 
 2. Everything the work touches → one branch — and a migration drags unrelated code through a prod-deploy gate.
 
 ## Push Batching — a push is NOT free (MANDATORY)
-> Every push costs a full CI run (E2E, Red Team, Integration, Migration Test, CodeQL, SonarCloud). Median PR CI minutes: `gh run list --event pull_request --limit 100 --json headSha,startedAt,updatedAt --jq 'group_by(.headSha)|map((map(.updatedAt|fromdate)|max)-(map(.startedAt|fromdate)|min))|sort|.[length/2|floor]/60'`. Cost is in the PIPELINE, not the diff.
+> Every push costs a full CI run (E2E, Red Team, Integration, Migration Test, CodeQL). Median PR CI minutes: `gh run list --event pull_request --limit 100 --json headSha,startedAt,updatedAt --jq 'group_by(.headSha)|map((map(.updatedAt|fromdate)|max)-(map(.startedAt|fromdate)|min))|sort|.[length/2|floor]/60'`. Cost is in the PIPELINE, not the diff.
 `PR Batching` above governs how many ISSUES go in a PR. This governs how many times you PUSH it.
 ### The rule
 - **Batch every pending change into ONE push.** Before pushing: is anything else nearly ready? A second push minutes later doubles the CI bill and burns a second CI review on a diff the first had already mostly seen.
