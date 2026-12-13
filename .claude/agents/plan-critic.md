@@ -67,18 +67,14 @@ A "yes" is CRITICAL only when you NAME the simpler route and show evidence for i
 
 Before flagging a missing pattern (e.g., "missing AND deleted_at IS NULL", "missing SET search_path", "missing auth.uid() check") on a Postgres function:
 
-1. Do NOT read the function definition only from files in the current diff.
-2. Grep the entire migration directory — `supabase/migrations/YYYYMMDDHHMMSS_*.sql`, sorted chronologically by timestamp prefix; the SOLE source of truth (`packages/db/migrations/` is frozen/historical as of 2026-07-11 — never read or cite it for current SQL) — for EVERY supersession form below:
-   - `CREATE OR REPLACE FUNCTION <name>(<arg types>)`
-   - `DROP FUNCTION … CREATE FUNCTION <name>(<arg types>)` — a later migration may redefine a function this way, which a `CREATE OR REPLACE`-only grep silently misses.
-   - `ALTER FUNCTION <name>(<arg types>) …` — changes function-level ATTRIBUTES in place (`SET search_path`, `SECURITY DEFINER`/`INVOKER`, `OWNER TO`) without touching the body, so a body-only trace reports a stale attribute as current.
-   - `DROP TRIGGER <name> ON <table>` + `CREATE TRIGGER <name> … ON <table>` — when the guard you are about to flag is enforced by a trigger rather than in the body.
-   - When the invariant lives OUTSIDE the function — `ALTER TABLE … DROP CONSTRAINT` / `ADD CONSTRAINT`, `DROP INDEX`, `CREATE [UNIQUE] INDEX` — trace those to their latest state too: an `ON CONFLICT` arbiter or a replay branch is only reachable while its backing index exists.
+Read `.claude/skills/review-gate/agent-workflow.md` § "For any task that locates a DB object's current definition, name EVERY supersession form" for every supersession form before flagging a missing guard.
 
-   Match the **signature**, not just the name: an overloaded function has a different body per argument list, so a name-only search can land on an overload that is not the one being reviewed — or on one that no longer exists (`.claude/skills/code-style/docs-and-comments.md` §10).
+1. Do NOT read the function definition only from files in the current diff.
+2. Grep the entire migration directory — `supabase/migrations/YYYYMMDDHHMMSS_*.sql`, sorted chronologically by timestamp prefix; the SOLE source of truth (`packages/db/migrations/` is frozen/historical as of 2026-07-11 — never read or cite it for current SQL) — for EVERY supersession form:
+   - `ALTER FUNCTION <name>(<arg types>) …` — changes function-level ATTRIBUTES in place (`SET search_path`, `SECURITY DEFINER`/`INVOKER`, `OWNER TO`) without touching the body, so a body-only trace reports a stale attribute as current.
 3. Read the LAST (most recent) definition in that directory — that is the binding body.
 4. If the latest definition already contains the pattern, do NOT report it as missing.
-5. If the pattern you are about to flag is enforced OUTSIDE the function body — an RLS policy, a trigger, a CHECK/UNIQUE constraint — trace that object's supersession chain too before flagging; for a policy that means `DROP POLICY <name> ON <table>` + `CREATE POLICY <name> ON <table> …` AND `ALTER POLICY <name> ON <table>`, the latter replacing a predicate in place — so a DROP/CREATE-only grep reports a stale one as current. Canonical statement of EVERY supersession form: `.claude/skills/review-gate/agent-workflow.md` § "For any task that locates a DB object's current definition, name EVERY supersession form". It does NOT cover a bare GRANT — for that see `.claude/skills/code-style/docs-and-comments.md` §10.
+5. If the pattern you are about to flag is enforced OUTSIDE the function body — an RLS policy, a trigger, a CHECK/UNIQUE constraint — trace that object's supersession chain too before flagging. The canonical section does NOT cover a bare GRANT — for that see `.claude/skills/code-style/docs-and-comments.md` §10.
 
 This prevents false positives where the fix landed in a later migration than the one in the current diff.
 
