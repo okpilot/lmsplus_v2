@@ -30,13 +30,13 @@ Governs every reviewer in the pre-push gate. NOT plan-critic, which runs ONCE (�
   - **This is an ORCHESTRATOR duty.** A fresh critic has no memory of prior rounds.
 - **Model tier — EVERY subagent runs Sonnet (or Haiku for mechanical checks), with TWO named exceptions: `code-review (skill)` and `red-team` (the attacker — it exploits, it does not review) run opus (`agent-code-review.md`, `agent-red-team.md`). Otherwise Opus is the orchestrator, plus the CI reviewer (`.github/workflows/claude-review.yml`, Decision 78), which is not a subagent. No other security-path exception: a security diff needing Opus-grade REVIEW is read by the orchestrator.**
   - Opus is ~1.67x-2.5x Sonnet, not 5-10x. Dropping tier saves ~40-60%. Re-verify current rates before quoting.
-  - **Never run critic ROUNDS on plan PROSE.** plan-critic runs ONCE per plan, skipped for single-file changes under 10 lines, except a fixup after a review round.
+  - **Never run critic ROUNDS on plan PROSE.** plan-critic runs ONCE per plan, skipped for single-file changes under 10 lines that are not a fixup after a review round.
   - **Prefer "execute / grep / diff and report the output" over "analyse and assess".** `code-review-skill.md § Verify by Executing` requires an `EVIDENCE:` line on any runtime claim. plan-critic stays read-only by design — grep / `git show` / `git diff` only.
   - **The backstop:** the orchestrator validates every finding before acting (`agent-workflow.md § Finding Validation`).
   - Sonnet is the floor for review work; Haiku stays for mechanical checks (doc-updater).
 ## Handling Results
 ### DO
-- Run plan-critic on every plan except a single-file edit under 10 lines, except a fixup after a review round, after validation and before user approval.
+- Run plan-critic on every plan except a single-file edit under 10 lines that is not a fixup after a review round, after validation and before user approval.
 - Fix all ISSUE and CRITICAL findings before proceeding to execution.
 - Run plan-critic **ONCE** per plan — no rounds, no ceiling. Fix APPLY-worthy findings and proceed. A redraft severe enough to be a different plan gets its own single run.
 - Treat SUGGESTION findings as non-blocking — note in the summary, do not gate.
@@ -45,8 +45,8 @@ Governs every reviewer in the pre-push gate. NOT plan-critic, which runs ONCE (�
 - Report critic findings in the gate's pooled triage table (agent / severity / count / status).
 - Trace the supersession chain — EVERY form, enumerated in `agent-workflow.md` § "name EVERY supersession form" — to the latest definition FOR THE MATCHING SIGNATURE before flagging a missing-pattern finding on a Postgres function (see "Pre-Flag Verification" in `plan-critic.md`, `code-review-skill.md`).
 ### NEVER
-- Plan-critic may be skipped for single-file changes under 10 lines, except a fixup after a review round.
+- Plan-critic may be skipped for single-file changes under 10 lines that are not a fixup after a review round.
 - Re-run plan-critic on the same plan to chase a clean round — it runs ONCE.
 - Punt a finding to another reviewer — up to five run in one round, so "someone else will catch it" is how a finding reaches nobody. Every finding gets a terminal disposition in the round's pooled triage.
 - Let critics modify code or plans directly. Critics report findings; the orchestrator changes.
-- Run plan-critic on single-file changes under 10 lines, except a fixup after a review round.
+- Run plan-critic on single-file changes under 10 lines that are not a fixup after a review round.
