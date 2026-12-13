@@ -170,10 +170,42 @@ describe('angle mode', () => {
     expect(s.result).toBe('1')
   })
 
-  it('leaves input and result unchanged when the angle changes', () => {
-    const before = typeThenEquals('2+3')
-    const after = calculatorReducer(before, { type: 'setAngle', angle: 'RAD' })
-    expect(after).toMatchObject({ input: '2+3', result: '5', angle: 'RAD' })
+  it('clears the display and keeps ans and memory when the angle changes after a result', () => {
+    const deg = { ...typeThenEquals('sin(30)'), memory: 3 }
+    expect(deg.result).toBe('0.5')
+    const rad = calculatorReducer(deg, { type: 'setAngle', angle: 'RAD' })
+    expect(rad).toMatchObject({
+      input: '',
+      result: null,
+      status: 'editing',
+      angle: 'RAD',
+      ans: 0.5,
+      memory: 3,
+    })
+    expect(typeThenEquals('Ans', rad).result).toBe('0.5')
+  })
+
+  it('shows the earlier result as Ans after the angle changes', () => {
+    const s = typeThenEquals('+1', typeThenEquals('5'))
+    expect(s.result).toBe('6')
+    const rad = calculatorReducer(s, { type: 'setAngle', angle: 'RAD' })
+    expect(rad).toMatchObject({ input: '', result: null })
+    expect(typeThenEquals('Ans', rad).result).toBe('6')
+  })
+
+  it('clears typed input when the angle changes while editing', () => {
+    const s = calculatorReducer(withInput('2+3'), { type: 'setAngle', angle: 'RAD' })
+    expect(s).toMatchObject({ input: '', result: null, angle: 'RAD', status: 'editing' })
+  })
+
+  it('clears an error display when the angle changes', () => {
+    const s = calculatorReducer(typeThenEquals('1÷0'), { type: 'setAngle', angle: 'RAD' })
+    expect(s).toMatchObject({ input: '', result: null, status: 'editing', angle: 'RAD' })
+  })
+
+  it('returns the same state when the angle is already the current one', () => {
+    const s = typeThenEquals('2+3')
+    expect(calculatorReducer(s, { type: 'setAngle', angle: 'DEG' })).toBe(s)
   })
 })
 
@@ -389,17 +421,9 @@ describe('negate after an operator or opening bracket', () => {
   })
 })
 
-describe('angle change on a result', () => {
-  it('recomputes the shown result in the new angle mode', () => {
-    const deg = typeThenEquals('sin(30)')
-    expect(deg.result).toBe('0.5')
-    const rad = calculatorReducer(deg, { type: 'setAngle', angle: 'RAD' })
-    expect(rad).toMatchObject({ status: 'result', result: '-0.9880316241', angle: 'RAD' })
-  })
-
-  it('starts a fresh input when a digit follows the recomputed result', () => {
-    const rad = calculatorReducer(typeThenEquals('sin(30)'), { type: 'setAngle', angle: 'RAD' })
-    expect(type('4', rad).input).toBe('4')
+describe('minus after a result', () => {
+  it('prefixes Ans when the unicode minus follows a result', () => {
+    expect(type('−', typeThenEquals('2+3'))).toMatchObject({ input: 'Ans−', status: 'editing' })
   })
 })
 

@@ -33,7 +33,7 @@ export const INITIAL_CALCULATOR_STATE: CalculatorState = {
 }
 
 const LIMIT = 1e100
-const ANS_PREFIX_OPERATORS = ['+', '-', '×', '÷', '*', '/', '^', '²', '⁻¹']
+const ANS_PREFIX_OPERATORS = ['+', '-', '−', '×', '÷', '*', '/', '^', '²', '⁻¹']
 const LAST_TOKEN = /(?:a?(?:sin|cos|tan)|log|ln)\($|Ans$|⁻¹$|[\s\S]$/u
 const OPERAND_OPENERS = ['-', '−', '+', '×', '*', '÷', '/', '^', '(', '√']
 const DMS_MARKER = /[°'"]/u
@@ -84,11 +84,8 @@ function equals(state: CalculatorState): CalculatorState {
 }
 
 function setAngle(state: CalculatorState, angle: AngleMode): CalculatorState {
-  const next = { ...state, angle }
-  if (state.status !== 'result') return next
-  const r = evaluateExpression(state.input, next)
-  if (!r.ok) return failure(next, r.error)
-  return { ...next, ans: r.value, result: render(r.value, state.resultFormat) }
+  if (angle === state.angle) return state
+  return { ...state, angle, input: '', result: null, status: 'editing' }
 }
 
 function toggleDms(state: CalculatorState): CalculatorState {

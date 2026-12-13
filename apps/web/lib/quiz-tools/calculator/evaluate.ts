@@ -113,7 +113,8 @@ function fromRadians(p: Parser, x: number): number {
 }
 
 function snap(p: Parser, v: number): number {
-  return p.ctx.angle === 'DEG' && Math.abs(v) < 1e-15 ? 0 : v
+  if (p.ctx.angle !== 'DEG') return v
+  return Math.abs(v) < 1e-15 ? 0 : Number(v.toPrecision(15))
 }
 
 function tangent(p: Parser, x: number): number {
@@ -241,16 +242,22 @@ function divide(p: Parser, a: number, b: number): number {
   return b === 0 ? fail(p) : check(p, a / b)
 }
 
-function parseTerm(p: Parser): number {
+function parseImplicit(p: Parser): number {
   let left = parseUnary(p)
   for (;;) {
     const t = peek(p)
-    if (accept(p, '×')) left = check(p, left * parseUnary(p))
-    else if (accept(p, '÷')) left = divide(p, left, parseUnary(p))
-    else if (startsPrimary(t)) {
-      if (t?.kind === 'num' && p.tokens[p.pos - 1]?.kind === 'num') throw new SyntaxFail()
-      left = check(p, left * parseUnary(p))
-    } else return left
+    if (!startsPrimary(t)) return left
+    if (t?.kind === 'num' && p.tokens[p.pos - 1]?.kind === 'num') throw new SyntaxFail()
+    left = check(p, left * parseUnary(p))
+  }
+}
+
+function parseTerm(p: Parser): number {
+  let left = parseImplicit(p)
+  for (;;) {
+    if (accept(p, '×')) left = check(p, left * parseImplicit(p))
+    else if (accept(p, '÷')) left = divide(p, left, parseImplicit(p))
+    else return left
   }
 }
 

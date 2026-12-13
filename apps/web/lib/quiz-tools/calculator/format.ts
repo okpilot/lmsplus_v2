@@ -3,13 +3,13 @@ function stripTrailingZeros(text: string): string {
   return text.replace(/0+$/u, '').replace(/\.$/u, '')
 }
 
-/** Rounds to 10 significant digits; scientific when the exponent is >= 10 or < -9. */
+/** Rounds to 10 significant digits; scientific as m×10^n when the exponent is >= 10 or < -9. */
 export function formatNumber(value: number): string {
   if (value === 0) return '0'
   if (!Number.isFinite(value)) return String(value)
   const [mantissa = '', exponentText = '0'] = value.toExponential(9).split('e')
   const exponent = Number(exponentText)
-  if (exponent >= 10 || exponent < -9) return `${stripTrailingZeros(mantissa)}e${exponent}`
+  if (exponent >= 10 || exponent < -9) return `${stripTrailingZeros(mantissa)}×10^${exponent}`
   return stripTrailingZeros(value.toFixed(9 - exponent))
 }
 

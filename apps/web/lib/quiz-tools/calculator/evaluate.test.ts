@@ -57,8 +57,20 @@ describe('evaluateExpression implicit multiplication', () => {
     expect(value('3sin(30)')).toBeCloseTo(1.5, 8)
   })
 
-  it('treats implicit multiplication as same level as division, left-associative', () => {
-    expect(value('1÷2π')).toBeCloseTo(1.570796327, 8)
+  it('binds implicit multiplication tighter than division', () => {
+    expect(value('1÷2π')).toBeCloseTo(0.1591549431, 8)
+  })
+
+  it('keeps a leading minus outside an implicit product', () => {
+    expect(value('-2π')).toBeCloseTo(-6.283185307, 8)
+  })
+
+  it('multiplies 2×3(4) to 24', () => {
+    expect(value('2×3(4)')).toBeCloseTo(24, 8)
+  })
+
+  it('binds power tighter than implicit multiplication', () => {
+    expect(value('2^2π')).toBeCloseTo(12.566370614, 8)
   })
 
   it('multiplies a number by memory', () => {
@@ -287,5 +299,15 @@ describe('evaluateExpression identity operands', () => {
 
   it('computes 7÷1 as 7', () => {
     expect(evaluateExpression('7÷1', DEG)).toEqual({ ok: true, value: 7 })
+  })
+})
+
+describe('evaluateExpression scientific notation round trip', () => {
+  it.each([
+    ['1.5×10^12', 1.5e12],
+    ['5×1.5×10^12', 7.5e12],
+    ['-2.5×10^-12', -2.5e-12],
+  ])('reads %s back as %d', (input, expected) => {
+    expect(value(input)).toBeCloseTo(expected, 8)
   })
 })
