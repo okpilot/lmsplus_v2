@@ -23,20 +23,21 @@ identify flows a real user drives through the browser, and write specs covering 
 - everything else → `--project=e2e`
 
 ## What every new spec must have
-1. **Lifecycle** (`code-style.md` §7 Lifecycle Integration Test) — entry → in-progress → exit →
+1. **Lifecycle** (`.claude/skills/code-style/testing.md` §7 Lifecycle Integration Test) — entry → in-progress → exit →
    post-exit state, not just a flag toggled on in isolation.
-2. **Reload mid-flow** (`code-style.md` §7 Refresh / Reload Test) — for any stateful UI, an
+2. **Reload mid-flow** (`.claude/skills/code-style/testing.md` §7 Refresh / Reload Test) — for any stateful UI, an
    explicit `page.reload()` mid-spec asserting resume, not just a fresh-load test.
-3. **Hermeticity** (`code-style.md` §7 E2E Spec Hermiticity) — a stable marker constant exported
+3. **Hermeticity** (`.claude/skills/code-style/testing.md` §7 E2E Spec Hermiticity) — a stable marker constant exported
    from a shared helper module, test-created rows carrying the marker in a queryable column, a
    single `afterEach` calling a shared cleanup helper, soft-delete over hard-delete unless the
    table is documented hard-delete-by-design in `docs/database.md` §3, a zero-row no-op check on
    the cleanup mutation. A new or changed helper needs a Vitest unit test covering its error paths —
    `test-writer` owns `*.test.*`: report the helper path as a finding, do not write the test.
-4. **URL assertions** (`code-style.md` §7 Assert URL on Router-Navigation Mocks) — assert the
+4. **URL assertions** (`.claude/skills/code-style/testing.md` §7 Assert URL on Router-Navigation Mocks) — assert the
    destination path/URL on every navigation, not just that navigation happened.
 
 ## What to check before writing specs
+0. Read `.claude/skills/code-style/testing.md` before writing a test.
 1. Read the branch diff for new/changed pages, components, Server Actions with user-facing effect.
 2. Check if a spec already exists for the flow — extend it, don't replace.
 3. Read `apps/web/e2e/helpers/` for existing marker-constant and cleanup patterns — reuse, don't reinvent.

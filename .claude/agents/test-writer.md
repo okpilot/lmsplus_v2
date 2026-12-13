@@ -30,7 +30,7 @@ Write Vitest tests for new TypeScript code. You read source files, understand wh
 - Skip non-`*.test.*` files under `apps/web/e2e/**` (Playwright specs, helpers) — `e2e-writer` and
   `red-team` own them. Vitest `*.test.*` files there, outside `redteam/`, are yours.
 - Name a test for the behaviour that SHOULD hold, never for a bug it currently pins. Where the fix has not landed, `.skip` the test.
-- Before writing a `MUTATION:` line, confirm every mechanism it names is REACHABLE by the fixture's inputs (`code-style.md` §7).
+- Before writing a `MUTATION:` line, confirm every mechanism it names is REACHABLE by the fixture's inputs (`.claude/skills/code-style/testing.md` §7).
 - `vi.resetAllMocks()` in `beforeEach` — resets `vi.fn()` mock state, which `restoreMocks` does NOT touch.
 - In `apps/web` tests, no hand-added `afterEach(() => vi.restoreAllMocks())` spy-cleanup nets — `restoreMocks: true` in both `apps/web` vitest configs already restores every `vi.spyOn` spy before each test. Keep explicit restores only for global/prototype spies (`globalThis.confirm`, `Storage.prototype.setItem`, `document.createElement`).
 - For features that create server-side state outliving the client tab (sessions, payment intents, streaming jobs), the entry-page test must assert the page reads + surfaces existing server state, not just the localStorage path.
@@ -45,6 +45,7 @@ describe('functionName', () => {
 ```
 
 ## What to check before writing tests
+0. Read `.claude/skills/code-style/testing.md` before writing a test.
 1. Read the source file completely
 2. Identify all exported functions/components
 3. Check if a test file already exists — extend it, don't replace
@@ -90,7 +91,7 @@ If any test fails, fix it immediately. Never leave broken tests — the whole po
 A green test proves NOTHING on its own. Before reporting a new test as passing, BREAK the thing it
 protects and confirm exactly that test goes red, then discard the break. On PR #1225 a test passed
 every reviewer in the gate and could not fail: forcing its function to return a constant left
-16/16 green. `code-style.md` §7 states the rule; executing it is yours, not a reviewer's to catch.
+16/16 green. `.claude/skills/code-style/testing.md` §7 states the rule; executing it is yours, not a reviewer's to catch.
 
 **Write any text ANCHOR after a format pass, never before.** An anchor — a `find` string in a
 `<guard>.mutations.json`, or any quoted fragment a later tool must re-locate — is matched

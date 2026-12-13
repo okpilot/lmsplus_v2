@@ -200,7 +200,7 @@ Apply inline when ANY hold:
 - < 30 LOC, same-pattern-as-existing-code.
 - Context is already loaded — re-loading later costs more than the fix.
 - The finding is from any reviewer in the pre-push gate, or from plan-critic (pre-push triage is cheaper than post-push).
-- The finding addresses a project-rule violation (`code-style.md`, `security.md`, `agent-*.md` under `.claude/skills/review-gate/`) — not deferrable, except at the round-2 cap.
+- The finding addresses a project-rule violation (the `code-style` skill (`.claude/skills/code-style/`), `security.md`, `agent-*.md` under `.claude/skills/review-gate/`) — not deferrable, except at the round-2 cap.
 ### When to DEFER (exception — requires all three)
 A finding open at the round-2 cap is deferred regardless (`agent-critic.md` § Loop Round Discipline).
 File a GitHub Issue and defer only when ALL hold:
