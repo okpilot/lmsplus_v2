@@ -81,7 +81,7 @@ lmsplusv2/                          # Monorepo root (Turborepo + pnpm)
 ├── .claude/                        # Claude Code agent system
 │   ├── agents/                     # Agent definitions
 │   ├── rules/                      # Binding rules (code-style, security)
-│   ├── skills/                     # Skills (review-gate, github-projects, nextjs-patterns, supabase-rls, redteam, tdd, dependency-bump)
+│   ├── skills/                     # Skills (review-gate, github-projects, nextjs-patterns, supabase-rls, redteam, tdd, dependency-bump, code-style)
 │   └── commands/                   # Custom slash commands
 │
 ├── .work/                          # Gitignored working notes (plans, handovers, triage)

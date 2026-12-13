@@ -1,0 +1,58 @@
+---
+name: code-style
+description: Code style rules for this repo. Load before writing or reviewing TS/TSX, React components, Server Actions, Route Handlers, tests (Vitest unit, integration test, Playwright E2E, red-team spec), migrations, docs or code comments, or before renaming a file.
+---
+
+# Code Style Rules — LMS Plus v2
+Enforcers per rule: § 8. Violations are warnings (non-blocking) or errors (blocking on merge).
+
+## Files
+- [components.md](components.md) — §1–4: file size limits, component rules, function rules, file and folder organisation. Read before writing or reviewing a component, a function or a new file.
+- [typescript.md](typescript.md) — §5: TypeScript rules, Supabase and PostgREST read/write shapes. Read before writing or reviewing TS/TSX.
+- [nextjs.md](nextjs.md) — §6: Next.js App Router patterns R1–R6, `useEffect`, refs, Server Action ordering. Read before writing or reviewing `apps/web` pages, components, hooks, Server Actions or Route Handlers.
+- [testing.md](testing.md) — §7: testing rules. Read before writing or reviewing a unit, integration, E2E or red-team test, or a guard.
+- [docs-and-comments.md](docs-and-comments.md) — §9–10: file renames, comment accuracy. Read before renaming a file or writing a doc, comment or commit message.
+- `.claude/rules/security.md` rules 15–24: the security-adjacent §5 and §6 rules (rows below). Loads by `paths:`.
+
+## §N map
+Source comments cite `code-style.md §N`; find §N here.
+
+| § | Rule | File |
+|---|---|---|
+| §1 | File Size Limits | [components.md](components.md) |
+| §2 | Component Rules | [components.md](components.md) |
+| §3 | Function Rules | [components.md](components.md) |
+| §4 | File and Folder Organisation | [components.md](components.md) |
+| §5 | TypeScript Rules | [typescript.md](typescript.md) |
+| §5 | No Type Casting Unvalidated External Data | `.claude/rules/security.md` rule 15 |
+| §5 | Soft-Delete Filter Requires the Column to Exist | `.claude/rules/security.md` rule 16 |
+| §5 | Destructure Supabase Mutation Results | `.claude/rules/security.md` rule 17 |
+| §5 | Destructure SELECT Query Results Too | `.claude/rules/security.md` rule 18 |
+| §5 | `ON CONFLICT` Requires a UNIQUE Inference Target — Validate at Execution, Not Apply | `.claude/rules/security.md` rule 19 |
+| §5 | Sanitize Error Messages Returned to Callers | `.claude/rules/security.md` rule 20 |
+| §5 | Escape Dynamic Values in HTML/SVG/XML Templates | `.claude/rules/security.md` rule 21 |
+| §5 | Log Every Error Path, Including Rollbacks | `.claude/rules/security.md` rule 22 |
+| §5 | No Hardcoded Supabase URLs | `.claude/rules/security.md` rule 23 |
+| §6 | Next.js App Router Patterns | [nextjs.md](nextjs.md) |
+| §6 | Re-throw Redirect Errors in Server Component Catch Blocks | `.claude/rules/security.md` rule 24 |
+| §7 | Testing Rules | [testing.md](testing.md) |
+| §8 | Enforcement of these rules | [SKILL.md](SKILL.md) |
+| §9 | Critical Lifecycle Rule: File Renames & Documentation | [docs-and-comments.md](docs-and-comments.md) |
+| §10 | Comment Accuracy — any claim, not just SQL | [docs-and-comments.md](docs-and-comments.md) |
+
+## 8. Enforcement of these rules
+Enforcers: Biome (`pnpm lint`), the CI reviewer (`claude-review.yml`), code-review (skill).
+- Page files with logic instead of composition — the CI reviewer
+- Components with direct Supabase queries (no Server Component pattern) — the CI reviewer
+- Functions longer than 30 lines, including a pre-existing one the diff makes longer (EXCEPTION: React render/return bodies of pure JSX composition, no branching/data-transform — allowed up to 35 lines; see §3) — the CI reviewer (>50 lines: Biome `complexity/noExcessiveLinesPerFunction`)
+- Functions with >3 parameters — Biome `complexity/useMaxParams`
+- Nesting deeper than 3 levels — the CI reviewer
+- `any` types — Biome
+- Non-null assertions without a comment (not in `*.test.*` or `*.spec.*` files — biome.json override) — the CI reviewer
+- Barrel `index.ts` files — Biome `performance/noBarrelFile` (value re-exports)
+- Component props not wrapped in `Readonly<…>` (ERROR — see Section 5) — Biome `biome-plugins/readonly-props.grit`
+- Date/time display via `toLocale*String` or `Intl.DateTimeFormat` outside `formatUtc` (`apps/web/lib/utils/format-utc.ts`) in non-test `apps/web/{app,components,lib}` files — Biome `biome-plugins/no-locale-date-format.grit` (does not see `globalThis.Intl…`, a destructured `DateTimeFormat`, `Date#toString` or a `${date}` template; also flags `Number`/`Array#toLocaleString` and `Intl.DateTimeFormat().resolvedOptions()` — use `Intl.NumberFormat`, or `// biome-ignore` with a reason)
+- `useEffect` used for data fetching (hydration guards are exempt — see Section 6) — the CI reviewer
+- Missing tests for new utility functions — test-writer
+- `.select()` reads that destructure only `{ data }` without checking `{ error }` (see `.claude/rules/security.md` rule 18 — `.single()` PGRST116 no-rows is an allowed exception) — code-review (skill)
+- Array-valued fields in fan-out/dispatch functions guarded with `Array.isArray(...)`, not a bare truthy/length check (see Section 5) — code-review (skill)

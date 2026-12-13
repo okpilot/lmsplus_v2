@@ -1,6 +1,6 @@
 ---
 name: review-gate
-description: Orchestrator-only rules for planning, the pre-push review gate, finding triage and rule edits. Load before planning any change other than a single-file edit under 10 lines, dispatching any gate agent (plan-critic, reviewers, red-team, security-auditor), triaging findings, or editing a rule or its mirrors.
+description: Orchestrator-only rules for planning, the pre-push review gate, finding triage and rule edits. Load before planning any change other than a single-file edit under 10 lines that is not a fixup after a review round, dispatching any gate agent (plan-critic, reviewers, red-team, security-auditor), triaging findings, or editing a rule or its mirrors.
 ---
 
 # Review gate — orchestrator rules

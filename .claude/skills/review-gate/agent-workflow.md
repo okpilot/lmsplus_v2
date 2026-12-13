@@ -5,7 +5,7 @@
 ---
 
 ## Plan Validation Pipeline (runs BEFORE any code is written)
-For every change except a single-file edit under 10 lines, the orchestrator must validate the plan before executing it. This is where most defects are cheapest to catch.
+For every change except a single-file edit under 10 lines that is not a fixup after a review round, the orchestrator must validate the plan before executing it. This is where most defects are cheapest to catch.
 
 ```
 User request ▼ Explore (subagents map relevant code) ▼ Root cause check (is the described fix the RIGHT fix?)
@@ -16,7 +16,7 @@ Draft plan (files to change, approach, risks)
     ├─► Impact analysis / Contract check / Pattern scan / Doc-schema check / Security surface
     │     (table below — What each validation step does)
     ▼
-Validated plan (affected files, test updates, doc updates, risks) ▼ Plan-critic review — ONE run (skip for single-file < 10 lines, except a fixup after a review round)
+Validated plan (affected files, test updates, doc updates, risks) ▼ Plan-critic review — ONE run (skip for single-file < 10 lines that are not a fixup after a review round)
     ├─► fix APPLY findings ─► proceed. No rounds: a plan is prose (agent-critic.md § Model tier)
     └─► unresolvable ISSUE or CRITICAL ─► STOP, hand off to the user (§ NEVER forbids
           executing with either one open — not CRITICAL alone)
@@ -27,8 +27,8 @@ User approves → Tests first (test-author) → Execute
 ### Requirement Interview (runs AFTER root cause check, BEFORE drafting the plan)
 Surface requirement ambiguities as explicit questions before drafting the plan.
 **Template** (3-5 questions): scope boundaries; behavioral ambiguities; priority trade-offs.
-**Auto-skip when ANY apply:** single-file bug fix with clear repro and single root cause; user says "skip interview"; zero ambiguities found (state which of the three categories were checked and found unambiguous).
-Answers feed the plan draft (and the spec's requirements section, if one exists). On by default for every change except a single-file edit under 10 lines — never skipped silently: state "No ambiguities identified" or ask.
+**Auto-skip when ANY apply:** a fixup after a review round; single-file bug fix with clear repro and single root cause; user says "skip interview"; zero ambiguities found (state which of the three categories were checked and found unambiguous).
+Answers feed the plan draft (and the spec's requirements section, if one exists). On by default for every change except a single-file edit under 10 lines — never skipped silently: state the auto-skip condition that applies, or "No ambiguities identified", or ask.
 ### What each validation step does:
 
 | Step | What to check | How | Blocker if... |
@@ -55,10 +55,10 @@ Run plan-critic (sonnet) via the Agent tool after validation, before presenting 
 **Inputs:** the validated plan text, plus the source files in "Files to change" / "Files affected" and its `Sources:`.
 **Approach first:** plan-critic re-challenges the approach before details (`plan-critic.md § Approach Check`).
 **One run, not rounds.** plan-critic runs **ONCE**. Fix APPLY-worthy findings and proceed; an unresolvable ISSUE or CRITICAL escalates to the user instead of another round. A heavy redraft is a new plan with its own single run. `agent-critic.md § Loop Round Discipline` governs the pre-push gate's reviewers, not plan-critic.
-**Skip condition:** single-file changes under 10 lines, except a fixup after a review round.
+**Skip condition:** single-file changes under 10 lines that are not a fixup after a review round.
 **Timeout:** warn past 60s for plans up to 10 files, 120s beyond.
 ### DO
-- Run validation for every change except a single-file edit under 10 lines. No shortcuts.
+- Run validation for every change except a single-file edit under 10 lines that is not a fixup after a review round. No shortcuts.
 - Run the interview for every change except a single-file edit under 10 lines unless auto-skip conditions apply.
 - Run plan-critic on every plan before user approval.
 - Include test updates in the plan, not as an afterthought.
@@ -68,8 +68,8 @@ Run plan-critic (sonnet) via the Agent tool after validation, before presenting 
 - A wrong test: sharpen its acceptance criterion in the plan, re-approve the plan, re-dispatch test-author with its template.
 ### NEVER
 - Skip validation because the change "seems simple."
-- Skip the interview silently — state "No ambiguities identified" or present questions.
-- Skip plan-critic for every change except a single-file edit under 10 lines.
+- Skip the interview silently — state the auto-skip condition that applies, "No ambiguities identified", or present questions.
+- Skip plan-critic for every change except a single-file edit under 10 lines that is not a fixup after a review round.
 - Proceed to execution with unresolved plan-critic ISSUE/CRITICAL findings.
 - Implement first and fix tests/docs later — plan them together.
 - Guess at existing behavior — read the code and tests to verify.
@@ -319,7 +319,7 @@ Everything else (review, docs, tests) runs through subagents for visibility.
 - Re-run the gate's reviewers after a round's fixup commit lands — that is the next ROUND, not a commit-triggered re-run.
 - After all agents report clean, update `tasks.md` in the active spec (`[ ]` → `[x]`) for every completed task.
 ### NEVER
-- **NEVER start without a plan** — every change except a single-file edit under 10 lines needs Plan Mode first.
+- **NEVER start without a plan** — every change except a single-file edit under 10 lines that is not a fixup after a review round needs Plan Mode first.
 - **NEVER explore the codebase yourself when subagents can do it** — Explore agents (Sonnet) do it. Reading one known file or a simple symbol grep is exempt (§ When NOT to use subagents).
 - Skip the gate, or drop a reviewer from a round. Branch size is never the criterion; there is no exemption.
 - Run a round on an UNCHANGED artifact to chase a clean result — a round follows a FIX, never a wish.
