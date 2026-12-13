@@ -2,6 +2,7 @@
 // CLI: node mutation-report.mjs --run-url <u> --head-sha <sha> <label>=<json path> ...
 
 import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const MARKER = '<!-- mutation-report -->'
@@ -16,7 +17,11 @@ function cell(text) {
 function replacementCell(replacement) {
   const text = String(replacement ?? '')
   const cut = text.length > REPLACEMENT_MAX ? `${text.slice(0, REPLACEMENT_MAX)}…` : text
-  return `\`${cell(cut)}\``
+  const text2 = cut.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
+  const longest = Math.max(0, ...(text2.match(/`+/g) ?? []).map((r) => r.length))
+  const fence = '`'.repeat(longest + 1)
+  const pad = text2.startsWith('`') || text2.endsWith('`') ? ' ' : ''
+  return `${fence}${pad}${text2}${pad}${fence}`
 }
 
 function collect(report) {
@@ -44,7 +49,9 @@ function score(c) {
   return valid === 0 ? 'n/a' : (((c.Killed + c.Timeout) / valid) * 100).toFixed(2)
 }
 
-function summaryRow(label, parsed) {
+function summaryRow(label, parsed, status) {
+  if (status === 'none') return `| ${label} | nothing to mutate | | | | |`
+  if (status === 'failed') return `| ${label} | failed or timed out | | | | |`
   if (!parsed) return `| ${label} | no report | | | | |`
   const c = parsed.counts
   return `| ${label} | ${c.Killed} | ${c.Survived} | ${c.NoCoverage} | ${c.Timeout} | ${score(c)} |`
@@ -81,7 +88,14 @@ export function buildReport(entries, { runUrl, headSha, cap = 50 } = {}) {
   const sorted = [...entries].sort((a, b) => cmp(a.label, b.label))
   const parsed = sorted.map((e) => ({
     label: e.label,
-    data: e.report && typeof e.report === 'object' && e.report.files ? collect(e.report) : null,
+    status: e.status,
+    data:
+      e.status !== 'none' &&
+      e.status !== 'failed' &&
+      e.report?.files &&
+      typeof e.report === 'object'
+        ? collect(e.report)
+        : null,
   }))
   const head = [
     MARKER,
@@ -91,7 +105,7 @@ export function buildReport(entries, { runUrl, headSha, cap = 50 } = {}) {
     '',
     '| Package | Killed | Survived | NoCoverage | Timeout | Score % |',
     '|---|---|---|---|---|---|',
-    ...parsed.map((p) => summaryRow(p.label, p.data)),
+    ...parsed.map((p) => summaryRow(p.label, p.data, p.status)),
     '',
   ]
   const rows = sortRows(
@@ -118,6 +132,17 @@ function readReport(path) {
   }
 }
 
+const STATUSES = new Set(['none', 'ran', 'failed'])
+
+function readStatus(jsonPath) {
+  try {
+    const v = readFileSync(join(dirname(jsonPath), 'status.txt'), 'utf8').trim()
+    return STATUSES.has(v) ? v : undefined
+  } catch {
+    return undefined
+  }
+}
+
 function parseArgs(argv) {
   const opts = { runUrl: '', headSha: '', entries: [] }
   for (let i = 0; i < argv.length; i += 1) {
@@ -125,7 +150,12 @@ function parseArgs(argv) {
     else if (argv[i] === '--head-sha') opts.headSha = argv[++i] ?? ''
     else if (argv[i].includes('=')) {
       const at = argv[i].indexOf('=')
-      opts.entries.push({ label: argv[i].slice(0, at), report: readReport(argv[i].slice(at + 1)) })
+      const path = argv[i].slice(at + 1)
+      opts.entries.push({
+        label: argv[i].slice(0, at),
+        report: readReport(path),
+        status: readStatus(path),
+      })
     }
   }
   return opts

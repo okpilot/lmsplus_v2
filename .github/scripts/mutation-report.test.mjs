@@ -74,13 +74,24 @@ test('AC2: NoCoverage mutants get a row', () => {
   assert.ok(out.split('\n').some((l) => l.includes('a.ts:7') && l.includes('NoCoverage')))
 })
 
-test('AC2: pipe, backtick and newline in replacement are escaped', () => {
-  const r = rep({ 'a.ts': [mutant('Survived', 1, { replacement: 'x | y `z`\nline2' })] })
+test('AC2: pipe and newline in replacement are escaped', () => {
+  const r = rep({ 'a.ts': [mutant('Survived', 1, { replacement: 'x | y\nline2' })] })
   const out = buildReport([{ label: 'web', report: r }], OPTS)
   const rows = out.split('\n').filter((l) => l.includes('a.ts:1'))
   assert.equal(rows.length, 1, 'newline must not split the row')
   assert.ok(!rows[0].includes('x | y'), 'raw pipe must be escaped')
-  assert.ok(!rows[0].includes('`z`'), 'raw backticks inside must be escaped')
+  assert.ok(rows[0].includes('x \\| y line2'), rows[0])
+})
+
+test('B1: replacement of two backticks renders in a three-backtick code span in 5 cells', () => {
+  const r = rep({ 'a.ts': [mutant('Survived', 1, { replacement: '``' })] })
+  const out = buildReport([{ label: 'web', report: r }], OPTS)
+  const row = out.split('\n').find((l) => l.includes('a.ts:1'))
+  assert.ok(row, out)
+  assert.ok(row.includes('``` `` ```'), row)
+  assert.ok(!row.includes('\\`'), 'no backslash-escaped backticks')
+  const cells = row.split(/(?<!\\)\|/).slice(1, -1)
+  assert.equal(cells.length, 5, row)
 })
 
 test('AC2: replacement over 200 chars is truncated with an ellipsis', () => {
@@ -195,4 +206,63 @@ test('AC9: rows sorted by label, path, line, mutator; same input gives identical
 test('AC10: missing headSha gives "head: unknown"', () => {
   const out = buildReport([{ label: 'web', report: null }], { runUrl: 'u', cap: 10 })
   assert.ok(out.split('\n').includes('head: unknown'))
+})
+
+const statusRow = (out, label) => out.split('\n').find((l) => l.includes(label) && l.includes('|'))
+
+test('S1: status none gives a "nothing to mutate" row', () => {
+  const out = buildReport([{ label: 'db', report: null, status: 'none' }], OPTS)
+  assert.ok(statusRow(out, 'db')?.includes('nothing to mutate'), out)
+  assert.ok(!out.includes('no report'))
+})
+
+test('S2: status failed gives "failed or timed out" even when a report exists', () => {
+  const r = rep({ 'a.ts': [mutant('Killed', 1)] })
+  const out = buildReport([{ label: 'web', report: r, status: 'failed' }], OPTS)
+  assert.ok(statusRow(out, 'web')?.includes('failed or timed out'), out)
+})
+
+test('S3: status ran or absent with no report gives "no report"', () => {
+  for (const status of ['ran', undefined]) {
+    const out = buildReport([{ label: 'db', report: {}, status }], OPTS)
+    assert.ok(statusRow(out, 'db')?.includes('no report'), String(status))
+  }
+})
+
+test('S4: absent status with a valid report gives the normal counts row', () => {
+  const r = rep({ 'a.ts': [mutant('Killed', 1), mutant('Survived', 2)] })
+  const out = buildReport([{ label: 'web', report: r }], OPTS)
+  const row = statusRow(out, 'web')
+  assert.ok(row?.includes('50.00'), out)
+  assert.ok(!out.includes('failed or timed out') && !out.includes('nothing to mutate'))
+})
+
+test('S5: CLI reads status.txt beside each JSON; unknown value is treated as absent', () => {
+  const mk = (name, status, json) => {
+    const d = mkdtempSync(join(tmpdir(), 'mut-'))
+    if (status !== null) writeFileSync(join(d, 'status.txt'), status)
+    const f = join(d, 'mutation.json')
+    if (json) writeFileSync(f, JSON.stringify(json))
+    return `${name}=${f}`
+  }
+  const valid = rep({ 'a.ts': [mutant('Killed', 1)] })
+  const res = spawnSync(
+    'node',
+    [
+      CLI,
+      '--run-url',
+      'https://x.test/1',
+      '--head-sha',
+      'sha1',
+      mk('none1', 'none\n', null),
+      mk('fail1', 'failed\n', valid),
+      mk('bogus1', 'bogus\n', null),
+    ],
+    { encoding: 'utf8' },
+  )
+  assert.equal(res.status, 0, res.stderr)
+  const line = (l) => res.stdout.split('\n').find((x) => x.includes(l) && x.includes('|'))
+  assert.ok(line('none1')?.includes('nothing to mutate'), res.stdout)
+  assert.ok(line('fail1')?.includes('failed or timed out'), res.stdout)
+  assert.ok(line('bogus1')?.includes('no report'), res.stdout)
 })

@@ -18,8 +18,11 @@ function inWebScope(rel) {
 }
 
 function inScope(pkg, rel) {
+  return inScopeIgnoringGlob(pkg, rel) && !GLOB_META.test(rel)
+}
+
+function inScopeIgnoringGlob(pkg, rel) {
   if (!rel.endsWith('.ts') || rel.endsWith('.test.ts') || rel.endsWith('.d.ts')) return false
-  if (GLOB_META.test(rel)) return false
   if (pkg === 'apps/web') return inWebScope(rel)
   if (pkg === 'packages/db') return rel.startsWith('src/') && !DB_EXCLUDED.test(rel)
   return false
@@ -38,6 +41,19 @@ function parseHunk(header) {
   const start = Number(m[1])
   const newCount = m[2] === undefined ? 1 : Number(m[2])
   return { start, newCount }
+}
+
+export function skippedPaths(diffText, pkg) {
+  const out = new Set()
+  let prev = ''
+  for (const line of diffText.split('\n')) {
+    if (line.startsWith('+++ ') && prev.startsWith('--- ')) {
+      const rel = newPath(line, pkg)
+      if (rel !== null && GLOB_META.test(rel) && inScopeIgnoringGlob(pkg, rel)) out.add(rel)
+    }
+    prev = line
+  }
+  return [...out].sort()
 }
 
 export function changedRanges(diffText, pkg) {
@@ -68,5 +84,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
   })
+  for (const path of skippedPaths(diff, pkg)) {
+    process.stderr.write(`::warning::not mutated (glob metacharacter in path): ${path}\n`)
+  }
   process.stdout.write(`${changedRanges(diff, pkg).join(',')}\n`)
 }

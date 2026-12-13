@@ -81,24 +81,32 @@ jobs:
           DB_MUTATE: ${{ inputs.db_mutate }}
         run: |
           set -euo pipefail
+          mkdir -p "$PKG/reports/mutation"
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             if [ "$LABEL" = "web" ]; then RANGES="$WEB_MUTATE"; else RANGES="$DB_MUTATE"; fi
           else
             RANGES="$(node .github/scripts/mutation-ranges.mjs "$PKG" "origin/$BASE_REF")"
           fi
+          if [ -z "$RANGES" ]; then echo none > "$PKG/reports/mutation/status.txt"; fi
           echo "ranges=$RANGES" >> "$GITHUB_OUTPUT"
 
       - name: Stryker
+        id: stryker
         if: steps.ranges.outputs.ranges != ''
         continue-on-error: true
         shell: bash
         env:
           RANGES: ${{ steps.ranges.outputs.ranges }}
           FILTER: ${{ matrix.filter }}
-        run: timeout 12m pnpm --filter "$FILTER" exec stryker run --mutate "$RANGES"
+          PKG: ${{ matrix.pkg }}
+        run: |
+          rc=0
+          timeout 12m pnpm --filter "$FILTER" exec stryker run --mutate "$RANGES" || rc=$?
+          if [ "$rc" -eq 0 ]; then echo ran; else echo failed; fi > "$PKG/reports/mutation/status.txt"
+          exit "$rc"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: mutation-${{ matrix.label }}
           path: ${{ matrix.pkg }}/reports/mutation/
@@ -108,7 +116,7 @@ jobs:
   report:
     name: Report
     needs: mutate
-    if: always() && needs.mutate.result != 'skipped'
+    if: ${{ !cancelled() && needs.mutate.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -142,8 +150,8 @@ jobs:
     name: Comment
     needs: report
     if: >-
-      always() && needs.report.result == 'success' && github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      ${{ !cancelled() && needs.report.result == 'success' && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { changedRanges } from './mutation-ranges.mjs'
+import { changedRanges, skippedPaths } from './mutation-ranges.mjs'
 
 function diff(path, hunks, { oldPath = path } = {}) {
   return `diff --git a/${oldPath} b/${path}\n--- a/${oldPath}\n+++ b/${path}\n${hunks.join('\n')}\n`
@@ -115,4 +115,16 @@ test('R7: in-scope path with a glob metacharacter is skipped', () => {
     const p = `apps/web/app/auth/a${ch}b.ts`
     assert.deepEqual(changedRanges(diff(p, ['@@ -1 +1 @@', '+x']), WEB), [], ch)
   }
+})
+
+test('G1: skippedPaths lists in-scope R7 paths, sorted and unique; out-of-scope ones are not listed', () => {
+  const h = ['@@ -1 +1 @@', '+x']
+  const d =
+    diff('apps/web/app/auth/b[1].ts', h) +
+    diff('apps/web/app/auth/a(1).ts', h) +
+    diff('apps/web/app/auth/b[1].ts', ['@@ -9 +9 @@', '+y']) +
+    diff('apps/web/lib/out[1].ts', h) +
+    diff('apps/web/app/auth/ok.ts', h)
+  assert.deepEqual(skippedPaths(d, WEB), ['app/auth/a(1).ts', 'app/auth/b[1].ts'])
+  assert.deepEqual(skippedPaths(d, DB), [])
 })
