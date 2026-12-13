@@ -94,7 +94,7 @@ const CORE = Object.entries(spec.agents)
   .filter(([, a]) => a.role === 'gate-round')
   .map(([n]) => n)
   .sort()
-const EXPECTED_CORE = ['code-review-skill', 'doc-updater', 'e2e-writer', 'test-writer']
+const EXPECTED_CORE = ['code-review-skill', 'doc-updater', 'test-writer']
 JSON.stringify(CORE) === JSON.stringify(EXPECTED_CORE)
   ? pass(`gate-round is exactly: ${CORE.join(', ')} (${CORE.length})`)
   : fail(`gate-round is [${CORE.join(', ')}], expected [${EXPECTED_CORE.join(', ')}]`)
@@ -103,7 +103,6 @@ const EXPECTED_ROLES = {
   'doc-updater': 'gate-round',
   'test-writer': 'gate-round',
   'code-review-skill': 'gate-round',
-  'e2e-writer': 'gate-round',
   'red-team': 'conditional',
   'plan-critic': 'pre-execution',
   'security-auditor': 'pre-push',
@@ -180,7 +179,7 @@ const writers = Object.entries(spec.agents)
   .filter(([, a]) => a.write)
   .map(([n]) => n)
   .sort()
-const EXPECTED_WRITERS = ['e2e-writer', 'red-team', 'test-author', 'test-writer']
+const EXPECTED_WRITERS = ['red-team', 'test-author', 'test-writer']
 JSON.stringify(writers) === JSON.stringify(EXPECTED_WRITERS)
   ? pass(`write-capable agents are exactly: ${writers.join(', ')}`)
   : fail(
@@ -551,6 +550,34 @@ pinsCli('pnpm dlx supabase@latest # supabase@2.78.1', '2.78.1')
 pinsCli('npx supabase@2.78.10 x', '2.78.1')
   ? fail('pinsCli accepts supabase@2.78.10 for 2.78.1')
   : pass('pinsCli rejects a longer version with the wanted one as prefix')
+
+const briefs = JSON.parse(readFileSync(join(ROOT, '.claude/hooks/gate-briefs.json'), 'utf8'))
+'e2e-writer' in briefs.templates
+  ? fail('gate-briefs.json still has an e2e-writer template')
+  : pass('gate-briefs.json has no e2e-writer template')
+
+const TW_CONSTRAINTS =
+  'CONSTRAINTS: Write only co-located `*.test.*` files and files under `apps/web/e2e/`, excluding `apps/web/e2e/redteam/`. Never run git commit/add/reset/stash/restore/clean/switch/rm; `git checkout HEAD -- <file>` only on a file you changed. Ignore `.claude/worktrees/**`.'
+briefs.templates['test-writer']?.includes(TW_CONSTRAINTS)
+  ? pass('test-writer brief names the test and e2e write scopes')
+  : fail(
+      'test-writer brief CONSTRAINTS do not name both the co-located test and apps/web/e2e scopes',
+    )
+
+existsSync(join(ROOT, '.claude/agents/e2e-writer.md'))
+  ? fail('.claude/agents/e2e-writer.md still exists')
+  : pass('.claude/agents/e2e-writer.md is deleted')
+
+const twBody = readFileSync(join(ROOT, '.claude/agents/test-writer.md'), 'utf8')
+;/tier 2 skipped: no trigger path in diff/.test(twBody) && /apps\/web\/e2e\/redteam\//.test(twBody)
+  ? pass('test-writer.md carries the tier-2 skip line and the redteam exclusion')
+  : fail(
+      'test-writer.md lacks the "tier 2 skipped: no trigger path in diff" line or the redteam exclusion',
+    )
+
+existsSync(join(ROOT, '.claude/skills/review-gate/agent-e2e-writer.md'))
+  ? fail('review-gate/agent-e2e-writer.md still exists')
+  : pass('review-gate/agent-e2e-writer.md is deleted')
 
 console.log(`\nResults: ${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)
