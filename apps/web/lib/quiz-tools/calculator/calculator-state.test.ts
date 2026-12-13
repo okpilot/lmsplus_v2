@@ -36,6 +36,7 @@ describe('initial state', () => {
       memory: 0,
       angle: 'DEG',
       resultFormat: 'decimal',
+      shift: false,
     })
   })
 })
@@ -452,5 +453,44 @@ describe('inverse trig results in degrees', () => {
     const s = typeThenEquals('Ans-30', typeThenEquals('asin(0.5)'))
     expect(s.result).toBe('0')
     expect(s.ans).toBe(0)
+  })
+})
+
+describe('shift applies to the next key only', () => {
+  const shifted = (): CalculatorState => calculatorReducer(INIT, { type: 'shift' })
+
+  it('turns shift on with one press and off with a second press', () => {
+    expect(shifted().shift).toBe(true)
+    expect(calculatorReducer(shifted(), { type: 'shift' }).shift).toBe(false)
+  })
+
+  it('ends shift when equals is pressed on empty input', () => {
+    expect(calculatorReducer(shifted(), { type: 'equals' }).shift).toBe(false)
+  })
+
+  it('returns a new state object with shift off when equals changes nothing', () => {
+    const before = shifted()
+    const after = calculatorReducer(before, { type: 'equals' })
+    expect(after).not.toBe(before)
+    expect(after).toEqual({ ...INIT, shift: false })
+  })
+
+  it('ends shift when a key is inserted', () => {
+    const s = calculatorReducer(shifted(), { type: 'insert', text: '7' })
+    expect(s.input).toBe('7')
+    expect(s.shift).toBe(false)
+  })
+
+  it('ends shift when degrees-minutes-seconds is toggled while editing', () => {
+    const s = calculatorReducer(calculatorReducer(withInput('5'), { type: 'shift' }), {
+      type: 'toggleDms',
+    })
+    expect(s.shift).toBe(false)
+  })
+
+  it('ends shift when the angle is set to the current mode', () => {
+    const s = calculatorReducer(shifted(), { type: 'setAngle', angle: INIT.angle })
+    expect(s.angle).toBe('DEG')
+    expect(s.shift).toBe(false)
   })
 })

@@ -11,8 +11,10 @@ export type CalculatorState = {
   memory: number
   angle: AngleMode
   resultFormat: ResultFormat
+  shift: boolean
 }
 export type CalculatorAction =
+  | { type: 'shift' }
   | { type: 'insert'; text: string }
   | { type: 'delete' }
   | { type: 'clear' }
@@ -30,6 +32,7 @@ export const INITIAL_CALCULATOR_STATE: CalculatorState = {
   memory: 0,
   angle: 'DEG',
   resultFormat: 'decimal',
+  shift: false,
 }
 
 const ANS_PREFIX_OPERATORS = ['+', '-', '−', '×', '÷', '*', '/', '^', '²', '⁻¹']
@@ -152,10 +155,7 @@ function memory(state: CalculatorState, op: 'M+' | 'M-' | 'MR' | 'MC'): Calculat
   return accumulate(state, op === 'M+' ? 1 : -1)
 }
 
-export function calculatorReducer(
-  state: CalculatorState,
-  action: CalculatorAction,
-): CalculatorState {
+function applyAction(state: CalculatorState, action: CalculatorAction): CalculatorState {
   switch (action.type) {
     case 'insert':
       return insert(state, action.text)
@@ -173,5 +173,16 @@ export function calculatorReducer(
       return setAngle(state, action.angle)
     case 'memory':
       return memory(state, action.op)
+    case 'shift':
+      return { ...state, shift: !state.shift }
   }
+}
+
+/** SHIFT applies to the next key only: any other action ends it. */
+export function calculatorReducer(
+  state: CalculatorState,
+  action: CalculatorAction,
+): CalculatorState {
+  const next = applyAction(state, action)
+  return state.shift && action.type !== 'shift' ? { ...next, shift: false } : next
 }

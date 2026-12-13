@@ -1,6 +1,6 @@
 import type { CalculatorAction } from '@/lib/quiz-tools/calculator/calculator-state'
 
-export type KeyCmd = CalculatorAction | { type: 'shift' } | { type: 'angle' }
+export type KeyCmd = CalculatorAction | { type: 'angle' }
 export type KeyKind = 'digit' | 'operator' | 'function' | 'equals' | 'control' | 'toggle'
 export type KeyDef = {
   id: string

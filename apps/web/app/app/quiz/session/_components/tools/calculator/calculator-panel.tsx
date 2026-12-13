@@ -1,6 +1,6 @@
 'use client'
 
-import { type Dispatch, useState } from 'react'
+import type { Dispatch } from 'react'
 import { Button } from '@/components/ui/button'
 import type {
   CalculatorAction,
@@ -70,20 +70,15 @@ function CalcKey({ cell, shift, state, onPress }: Readonly<CalcKeyProps>) {
 
 /**
  * Display plus keypad. Input state is owned by the caller so it survives question changes.
- * SHIFT stays on until the calculator state changes, so any key, typed or clicked, ends it.
+ * SHIFT lives in the calculator state and applies to the next key only.
  */
 export function CalculatorPanel({
   state,
   dispatch,
 }: Readonly<{ state: CalculatorState; dispatch: Dispatch<CalculatorAction> }>) {
-  const [shiftBase, setShiftBase] = useState<CalculatorState | null>(null)
-  const shift = shiftBase === state
+  const shift = state.shift
 
   const press = (cmd: KeyCmd) => {
-    if (cmd.type === 'shift') {
-      setShiftBase(shift ? null : state)
-      return
-    }
     dispatch(
       cmd.type === 'angle'
         ? { type: 'setAngle', angle: state.angle === 'DEG' ? 'RAD' : 'DEG' }

@@ -41,4 +41,10 @@ describe('CalculatorPanel', () => {
     render(<Harness />)
     expect(screen.getByTestId('calculator-keypad')).toHaveClass('grid-cols-5')
   })
+
+  it('uses the plain sin key after SHIFT was ended by =', () => {
+    render(<Harness />)
+    press('SHIFT', '=', 'Sine')
+    expect(screen.getByTestId('calculator-input')).toHaveTextContent(/^sin\($/)
+  })
 })
