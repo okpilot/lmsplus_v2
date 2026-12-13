@@ -16,6 +16,12 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Reserve Supabase ports
+      # Ports 54320-54329 sit in the default ephemeral range; image-pull connections can take one as a source port.
+      shell: bash
+      run: |
+        sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+        sysctl net.ipv4.ip_local_reserved_ports
     - name: Log in to ECR Public
       # Authenticated pulls lift ECR Public's anonymous 500 GB/month data cap.
       shell: bash
@@ -42,3 +48,8 @@ runs:
       if: always()
       shell: bash
       run: docker logout public.ecr.aws
+
+    - name: Show port 54322 holders
+      if: failure()
+      shell: bash
+      run: sudo ss -tanp 'sport = :54322' || true
