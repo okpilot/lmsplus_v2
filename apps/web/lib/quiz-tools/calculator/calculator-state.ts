@@ -1,0 +1,168 @@
+import { type AngleMode, evaluateExpression, MAX_INPUT_LENGTH } from './evaluate'
+import { formatDms, formatNumber } from './format'
+
+export type CalculatorStatus = 'editing' | 'result' | 'error'
+export type ResultFormat = 'decimal' | 'dms'
+export type CalculatorState = {
+  input: string
+  result: string | null
+  status: CalculatorStatus
+  ans: number
+  memory: number
+  angle: AngleMode
+  resultFormat: ResultFormat
+}
+export type CalculatorAction =
+  | { type: 'insert'; text: string }
+  | { type: 'delete' }
+  | { type: 'clear' }
+  | { type: 'equals' }
+  | { type: 'toggleDms' }
+  | { type: 'negate' }
+  | { type: 'setAngle'; angle: AngleMode }
+  | { type: 'memory'; op: 'M+' | 'M-' | 'MR' | 'MC' }
+
+export const INITIAL_CALCULATOR_STATE: CalculatorState = {
+  input: '',
+  result: null,
+  status: 'editing',
+  ans: 0,
+  memory: 0,
+  angle: 'DEG',
+  resultFormat: 'decimal',
+}
+
+const LIMIT = 1e100
+const ANS_PREFIX_OPERATORS = ['+', '-', '×', '÷', '*', '/', '^', '²', '⁻¹']
+const LAST_TOKEN = /(?:a?(?:sin|cos|tan)|log|ln)\($|Ans$|⁻¹$|[\s\S]$/u
+const DMS_MARKER = /[°'"]/u
+const NON_DMS_OUTPUT = /sin|cos|tan|log|ln|√|÷|\^|⁻¹/u
+
+function render(ans: number, format: ResultFormat): string {
+  return format === 'dms' ? formatDms(ans) : formatNumber(ans)
+}
+
+function formatFor(input: string): ResultFormat {
+  return DMS_MARKER.test(input) && !NON_DMS_OUTPUT.test(input) ? 'dms' : 'decimal'
+}
+
+function failure(state: CalculatorState, error: 'syntax' | 'math'): CalculatorState {
+  return { ...state, status: 'error', result: error === 'syntax' ? 'Syntax ERROR' : 'Math ERROR' }
+}
+
+function insert(state: CalculatorState, text: string): CalculatorState {
+  const prefixed =
+    state.status === 'result' && ANS_PREFIX_OPERATORS.some((op) => text.startsWith(op))
+  const base = state.status === 'result' ? (prefixed ? 'Ans' : '') : state.input
+  const input = base + text
+  if (input.length > MAX_INPUT_LENGTH) return state
+  return { ...state, input, status: 'editing', result: null }
+}
+
+function deleteLast(state: CalculatorState): CalculatorState {
+  return {
+    ...state,
+    input: state.input.replace(LAST_TOKEN, ''),
+    status: 'editing',
+    result: null,
+  }
+}
+
+function equals(state: CalculatorState): CalculatorState {
+  if (state.input === '' || state.status === 'result') return state
+  const r = evaluateExpression(state.input, state)
+  if (!r.ok) return failure(state, r.error)
+  const resultFormat = formatFor(state.input)
+  return {
+    ...state,
+    ans: r.value,
+    resultFormat,
+    result: render(r.value, resultFormat),
+    status: 'result',
+  }
+}
+
+function toggleDms(state: CalculatorState): CalculatorState {
+  if (state.status !== 'result') return state
+  const resultFormat = state.resultFormat === 'dms' ? 'decimal' : 'dms'
+  return { ...state, resultFormat, result: render(state.ans, resultFormat) }
+}
+
+function unwrapNegation(input: string): string | null {
+  if (!input.startsWith('-(') || !input.endsWith(')')) return null
+  let depth = 0
+  for (let i = 1; i < input.length; i += 1) {
+    if (input[i] === '(') depth += 1
+    else if (input[i] === ')') depth -= 1
+    if (depth === 0) return i === input.length - 1 ? input.slice(2, -1) : null
+  }
+  return null
+}
+
+function negatedInput(input: string): string {
+  if (input === '') return '-'
+  if (input === '-') return ''
+  return unwrapNegation(input) ?? `-(${input})`
+}
+
+function negate(state: CalculatorState): CalculatorState {
+  if (state.status === 'result') {
+    const ans = state.ans === 0 ? 0 : -state.ans
+    return { ...state, ans, input: 'Ans', result: render(ans, state.resultFormat) }
+  }
+  const input = negatedInput(state.input)
+  if (input.length > MAX_INPUT_LENGTH) return state
+  return { ...state, input, status: 'editing', result: null }
+}
+
+function accumulate(state: CalculatorState, sign: 1 | -1): CalculatorState {
+  if (state.input === '') return state
+  const fromInput = state.status !== 'result'
+  let value = state.ans
+  if (fromInput) {
+    const r = evaluateExpression(state.input, state)
+    if (!r.ok) return failure(state, r.error)
+    value = r.value
+  }
+  const memory = state.memory + sign * value
+  if (!Number.isFinite(memory) || Math.abs(memory) >= LIMIT) return failure(state, 'math')
+  const resultFormat = fromInput ? formatFor(state.input) : state.resultFormat
+  return {
+    ...state,
+    memory,
+    ans: value,
+    resultFormat,
+    result: render(value, resultFormat),
+    status: 'result',
+  }
+}
+
+function memory(state: CalculatorState, op: 'M+' | 'M-' | 'MR' | 'MC'): CalculatorState {
+  if (op === 'MC') return { ...state, memory: 0 }
+  if (op === 'MR') return insert(state, 'M')
+  return accumulate(state, op === 'M+' ? 1 : -1)
+}
+
+export function calculatorReducer(
+  state: CalculatorState,
+  action: CalculatorAction,
+): CalculatorState {
+  switch (action.type) {
+    case 'insert':
+      return insert(state, action.text)
+    case 'delete':
+      return deleteLast(state)
+    case 'clear':
+      return { ...state, input: '', result: null, status: 'editing' }
+    case 'equals':
+      return equals(state)
+    case 'toggleDms':
+      return toggleDms(state)
+    case 'negate':
+      return negate(state)
+    case 'setAngle':
+      return { ...state, angle: action.angle }
+    case 'memory':
+      return memory(state, action.op)
+  }
+}

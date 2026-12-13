@@ -1,0 +1,244 @@
+import { describe, expect, it } from 'vitest'
+import { type EvalContext, evaluateExpression, MAX_INPUT_LENGTH } from './evaluate'
+
+const DEG: EvalContext = { angle: 'DEG', ans: 0, memory: 0 }
+const RAD: EvalContext = { angle: 'RAD', ans: 0, memory: 0 }
+
+function value(input: string, ctx: EvalContext = DEG): number {
+  const r = evaluateExpression(input, ctx)
+  if (!r.ok) throw new Error(`expected ok for ${input}, got ${r.error}`)
+  return r.value
+}
+
+describe('evaluateExpression precedence and operators', () => {
+  it.each([
+    ['2+3×4', 14],
+    ['(2+3)×4', 20],
+    ['10-4-3', 3],
+    ['8÷4÷2', 1],
+    ['2*3/4', 1.5],
+    ['2^3^2', 512],
+    ['-2^2', -4],
+    ['2^-2', 0.25],
+    ['2×-3', -6],
+    ['5²', 25],
+    ['-3²', -9],
+    ['2^3²', 512],
+    ['2−1', 1],
+    ['2 + 3', 5],
+  ])('evaluates %s to %d', (input, expected) => {
+    expect(evaluateExpression(input, DEG)).toEqual({ ok: true, value: expected })
+  })
+
+  it('pins the sqrt and square postfix order', () => {
+    expect(value('√9²')).toBeCloseTo(9, 8)
+  })
+
+  it('treats 2^3⁻¹ as the cube root of 2', () => {
+    expect(value('2^3⁻¹')).toBeCloseTo(1.25992105, 8)
+  })
+})
+
+describe('evaluateExpression implicit multiplication', () => {
+  it.each([
+    ['3(4)', 12],
+    ['(1)(2)', 2],
+    ['2(3)4', 24],
+    ['2√9', 6],
+  ])('multiplies %s implicitly to %d', (input, expected) => {
+    expect(value(input)).toBeCloseTo(expected, 8)
+  })
+
+  it('multiplies a number by pi', () => {
+    expect(value('2π')).toBeCloseTo(6.283185307, 8)
+  })
+
+  it('multiplies a number by a function', () => {
+    expect(value('3sin(30)')).toBeCloseTo(1.5, 8)
+  })
+
+  it('treats implicit multiplication as same level as division, left-associative', () => {
+    expect(value('1÷2π')).toBeCloseTo(1.570796327, 8)
+  })
+
+  it('multiplies a number by memory', () => {
+    expect(value('2M', { ...DEG, memory: 5 })).toBeCloseTo(10, 8)
+  })
+})
+
+describe('evaluateExpression trig', () => {
+  it.each([
+    ['sin(30)', 0.5],
+    ['tan(45)', 1],
+    ['asin(1)', 90],
+    ['acos(0)', 90],
+    ['atan(1)', 45],
+  ])('computes %s in degrees', (input, expected) => {
+    expect(value(input)).toBeCloseTo(expected, 8)
+  })
+
+  it('snaps cos(90) to exactly zero in degrees', () => {
+    expect(value('cos(90)')).toBe(0)
+  })
+
+  it('computes radian trig', () => {
+    expect(value('sin(π÷2)', RAD)).toBeCloseTo(1, 8)
+    expect(value('atan(1)', RAD)).toBeCloseTo(0.7853981634, 8)
+    expect(value('cos(π)', RAD)).toBeCloseTo(-1, 8)
+  })
+})
+
+describe('evaluateExpression functions and constants', () => {
+  it.each([
+    ['log(1000)', 3],
+    ['ln(e)', 1],
+    ['10^2', 100],
+    ['e^1', 2.718281828],
+    ['√16', 4],
+    ['√(9)×2', 6],
+    ['sin(30', 0.5],
+    ['(2', 2],
+    ['π', 3.141592654],
+    ['e', 2.718281828],
+  ])('evaluates %s to %d', (input, expected) => {
+    expect(value(input)).toBeCloseTo(expected, 8)
+  })
+
+  it('reads Ans and M', () => {
+    expect(value('Ans×2', { ...DEG, ans: 4 })).toBe(8)
+    expect(value('M+1', { ...DEG, memory: 5 })).toBe(6)
+  })
+
+  it('parses 1e5 as a product of constants, not scientific notation', () => {
+    expect(value('1e5')).toBeCloseTo(1 * Math.E * 5, 8)
+  })
+})
+
+describe('evaluateExpression math errors', () => {
+  it.each([
+    '1÷0',
+    '0÷0',
+    'ln(0)',
+    'log(-1)',
+    '√(-1)',
+    'acos(2)',
+    'asin(-1.5)',
+    '0^0',
+    '(-8)^(1÷3)',
+    'tan(90)',
+    'tan(-90)',
+    'tan(270)',
+    '10^99×10',
+    'atan(1÷0)',
+    '0⁻¹',
+    '1÷0⁻¹',
+  ])('reports a math error for %s', (input) => {
+    expect(evaluateExpression(input, DEG)).toEqual({ ok: false, error: 'math' })
+  })
+
+  it('accepts the 1e99 boundary', () => {
+    expect(evaluateExpression('10^99', DEG)).toEqual({ ok: true, value: 1e99 })
+  })
+})
+
+describe('evaluateExpression syntax errors', () => {
+  it.each([
+    '',
+    '2+',
+    '×3',
+    ')',
+    '()',
+    '2++3',
+    'sin30',
+    'abc',
+    '2 3',
+    '1.2.3',
+    '.',
+    '+3',
+    '1÷0+',
+    '⁻',
+    '¹',
+    '51°30"',
+    '51°30',
+    '51°2',
+    "51'30°",
+    '51°°',
+    '°',
+    '15"20',
+    '51°30\'15"20',
+    '1'.repeat(MAX_INPUT_LENGTH + 1),
+    '('.repeat(MAX_INPUT_LENGTH + 1),
+  ])('reports a syntax error for %j', (input) => {
+    expect(evaluateExpression(input, DEG)).toEqual({ ok: false, error: 'syntax' })
+  })
+
+  it('accepts an input exactly at the length cap', () => {
+    const r = evaluateExpression('1'.repeat(MAX_INPUT_LENGTH), DEG)
+    expect(r.ok === false && r.error === 'syntax').toBe(false)
+  })
+
+  it('exports the cap as 256', () => {
+    expect(MAX_INPUT_LENGTH).toBe(256)
+  })
+})
+
+describe('evaluateExpression never throws or returns non-finite values', () => {
+  const inputs = [
+    '2+3×4',
+    '1÷0',
+    '0÷0',
+    'ln(0)',
+    '(-8)^(1÷3)',
+    'tan(90)',
+    '10^99×10',
+    '10^400',
+    '',
+    ')',
+    'abc',
+    '1'.repeat(300),
+    '('.repeat(300),
+    '0⁻¹',
+    '√(-1)',
+  ]
+  it.each(inputs)('returns a finite value or an error for %j', (input) => {
+    const r = evaluateExpression(input, DEG)
+    if (r.ok) {
+      expect(Number.isFinite(r.value)).toBe(true)
+    } else {
+      expect(['syntax', 'math']).toContain(r.error)
+    }
+  })
+})
+
+describe('evaluateExpression degrees-minutes-seconds', () => {
+  it.each([
+    ['51°30\'15"', 51.5041666667],
+    ["51°30'", 51.5],
+    ['51°', 51],
+    ["30'", 0.5],
+    ['15"', 0.0041666667],
+    ["0°90'", 1.5],
+    ["-51°30'", -51.5],
+    ["51°30'+0°45'", 52.25],
+    ["2×51°30'", 103],
+    ['sin(30°)', 0.5],
+    ['51°(2)', 102],
+  ])('reads %s as %d decimal degrees', (input, expected) => {
+    expect(value(input)).toBeCloseTo(expected, 8)
+  })
+
+  it('reads degrees-minutes-seconds the same in radian mode', () => {
+    expect(value("51°30'", RAD)).toBeCloseTo(51.5, 8)
+  })
+})
+
+describe('evaluateExpression reciprocal', () => {
+  it.each([
+    ['5⁻¹', 0.2],
+    ['(2+2)⁻¹', 0.25],
+    ['4²⁻¹', 0.0625],
+    ['-2⁻¹', -0.5],
+  ])('computes %s as %d', (input, expected) => {
+    expect(value(input)).toBeCloseTo(expected, 8)
+  })
+})
