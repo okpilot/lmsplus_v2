@@ -308,3 +308,4 @@
 ## 313 — 2026-12-12 — Vercel skips the production build when only `.claude/`, `docs/`, `.spec-workflow/`, `.github/`, `.coderabbit.yaml` or root `*.md` changed; a same-commit redeploy builds. #2052
 ## 314 — 2026-12-12 — CodeRabbit is removed. The CI reviewer (`claude-review.yml`) applies `.github/review/security-rules.md` on every PR into master; `Secret Scan` (gitleaks) runs on every PR, push to master, weekly and manual; RULE 0 has no PR-level mirror. #2047
 ## 315 — 2026-12-12 — One gate reviewer: `code-review (skill)` (opus, worktree) carries the repo checks; semantic-reviewer is removed. #2047
+## 316 — 2026-12-13 — TDD loop: execute agents follow .claude/skills/tdd.
