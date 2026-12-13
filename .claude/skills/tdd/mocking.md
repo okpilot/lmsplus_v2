@@ -2,9 +2,9 @@
 
 Adapted from mattpocock/skills `skills/engineering/tdd` (MIT, see [LICENSE](LICENSE)).
 
-Mock at system boundaries only: external APIs, the Supabase client (unit tier; integration tier uses the local stack), time/randomness, file system.
+Test rules: `.claude/rules/code-style.md` § 7 wins on any conflict.
 
-Do not mock your own modules or internal collaborators.
+Mock at system boundaries by default: external APIs, the Supabase client (unit tier; integration tier uses the local stack), time/randomness, file system.
 
 ## Design for mockability
 

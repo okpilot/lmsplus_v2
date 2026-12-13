@@ -21,7 +21,7 @@ test("user can checkout with valid cart", async () => {
 
 ## Bad
 
-Implementation-detail tests: mock internal collaborators or test private methods; they break on a refactor with no behaviour change.
+Implementation-detail tests: test private methods; they break on a refactor with no behaviour change.
 
 Tautological tests:
 

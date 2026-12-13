@@ -368,7 +368,7 @@ Flag non-obvious consequences before they become tech debt — never execute sil
 
 ## Delegation Protocol
 Every subagent prompt must be self-contained and unambiguous. Use this template for all subagent dispatches.
-**Execute briefs name the test-author test files as read-only.** SendMessage to test-author is blocked by `guard-agent-brief.js`; a wrong test goes back through the plan (`agent-test-author.md`). Execute briefs also name `.claude/skills/tdd/SKILL.md` (+ `tests.md`, `mocking.md`) as required reading.
+**Execute briefs name the test-author test files as read-only.** SendMessage to test-author is blocked by `guard-agent-brief.js`; a wrong test goes back through the plan (`agent-test-author.md`). Execute briefs also name `.claude/skills/tdd/SKILL.md` as required reading.
 ### Template
 
 ```

@@ -25,13 +25,13 @@ Seam = the public boundary the criterion names: Server Action, Route Handler, RP
 |---|---|
 | Vitest unit, co-located `x.test.ts` | pure logic, components, Server Actions with the Supabase client mocked at the boundary |
 | `*.integration.test.ts`, local stack | RPCs, RLS, migrations, grants; new app-layer `.from()`/`.rpc()` sites ("New Supabase Query Sites Require an Integration Test (HARD)"), in addition to the unit row |
-| Playwright, `apps/web/e2e/` (`redteam/` for attacks) | browser flows, security boundaries |
+| Playwright, `apps/web/e2e/` (never `redteam/`, red-team only) | browser flows, security boundaries |
 
 Test rules: `.claude/rules/code-style.md` § 7 wins on any conflict.
 
 ## Anti-patterns
 
-- Implementation-coupled: mocks internal collaborators or tests private functions.
+- Implementation-coupled: tests private functions.
 - Tautological: expected value recomputed as the code computes it. Use a literal or worked example.
 - Mock drift: mock shape the real dependency never returns. Take shapes from `packages/db/src/types.ts` or the RPC's SQL.
 - Horizontal slicing: all tests, then all code.
