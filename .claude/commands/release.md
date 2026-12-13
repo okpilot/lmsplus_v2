@@ -5,10 +5,11 @@ Release master to production: migrations, then Vercel deploy.
 Input: `vX.Y.Z`.
 
 1. `git fetch origin`
-2. `git push origin origin/master:refs/heads/production` (fast-forward only; never force).
-3. `gh release create vX.Y.Z --draft --target "$(git rev-parse origin/production)" --generate-notes`
-4. Edit the draft notes (`gh release edit vX.Y.Z --notes-file …`): list every migration in the release that drops or renames (contract step: no fast rollback).
-5. Report the `Release` run; the user approves the `production` environment. After the run is green: `gh release edit vX.Y.Z --draft=false`.
+2. `gh workflow run lighthouse.yml --ref master`, then `gh run watch` that run. A failed run: report it to the user before the push.
+3. `git push origin origin/master:refs/heads/production` (fast-forward only; never force).
+4. `gh release create vX.Y.Z --draft --target "$(git rev-parse origin/production)" --generate-notes`
+5. Edit the draft notes (`gh release edit vX.Y.Z --notes-file …`): list every migration in the release that drops or renames (contract step: no fast rollback).
+6. Report the Lighthouse category scores and the `Release` run; the user approves the `production` environment. After the run is green: `gh release edit vX.Y.Z --draft=false`.
 
 Hotfix: merge the fix to master, then release.
 

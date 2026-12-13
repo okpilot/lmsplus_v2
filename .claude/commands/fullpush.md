@@ -129,7 +129,7 @@ After answering the checklist:
 ## What this gate does NOT cover (left to CI on purpose)
 
 These run in CI and are intentionally not replicated locally — they are slow/infra-heavy quality gates, not "broken code" checks:
-- Lighthouse performance audit (`lighthouse.yml`)
+- Lighthouse performance audit (`lighthouse.yml`, run by `/release`)
 - SonarCloud + CodeQL deep static/security analysis (`sonarcloud.yml`, `codeql.yml`)
 - Codecov patch-coverage threshold (`ci.yml`, `coverage-trend.yml`)
 - Dead-code / unused-export scan (`dead-code.yml`)
