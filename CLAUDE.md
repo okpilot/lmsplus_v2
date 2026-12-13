@@ -71,5 +71,10 @@ Before any change in any area (frontend, backend, UI/UX, DB, CI, tooling): read 
 ## Pointers
 - `docs/decisions.md` — confirmed decisions | `docs/database.md` — schema + RPC (binding) | `docs/security.md` — security rules (binding)
 - `.claude/rules/code-style.md` — file size limits, component rules (binding) | `.claude/rules/security.md` — security summary
-- Skills: `review-gate` (pipeline, gate, triage, QA pipeline) · `tdd` (tests first) · `supabase-rls` (migrations, policies, RPCs, local migrations) · `nextjs-patterns` (apps/web code) · `github-projects` (board sync) · `dependency-bump` (dep bumps, Dependabot, Next.js upgrade, `pnpm.overrides`)
+- Skills (Read the file before the work it covers):
+  - `.claude/skills/review-gate/agent-workflow.md` — pipeline, gate, triage, § QA pipeline incl. `Docs-unchanged:` / `Ledger-edit-ok:` trailers
+  - `.claude/skills/tdd/SKILL.md` — tests first
+  - `.claude/skills/supabase-rls/SKILL.md` — migrations, policies, RPCs, § Local migrations
+  - `.claude/skills/nextjs-patterns/SKILL.md` — apps/web code | `.claude/skills/github-projects/SKILL.md` — board sync
+  - `.claude/skills/dependency-bump/SKILL.md` — dep bumps; read before any bump
 - `/review` after feature complete; `/insights` weekly

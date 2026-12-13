@@ -52,7 +52,7 @@ Validation: ✓ Impact [N callers, conflicts] ✓ Contracts [N test files, M nee
 
 ### Plan-Critic Review (runs AFTER plan validation, BEFORE user approval)
 Run plan-critic (sonnet) via the Agent tool after validation, before presenting the plan to the user.
-**Inputs:** the validated plan text, plus the source files in "Files to change" / "Files affected".
+**Inputs:** the validated plan text, plus the source files in "Files to change" / "Files affected" and its `Sources:`.
 **Approach first:** plan-critic re-challenges the approach before details (`plan-critic.md § Approach Check`).
 **One run, not rounds.** plan-critic runs **ONCE**. Fix APPLY-worthy findings and proceed; an unresolvable ISSUE or CRITICAL escalates to the user instead of another round. A heavy redraft is a new plan with its own single run. `agent-critic.md § Loop Round Discipline` governs the pre-push gate's reviewers, not plan-critic.
 **Skip condition:** single-file changes under 10 lines, except a fixup after a review round.
@@ -271,7 +271,7 @@ A commit adding a hard rule to `docs/security.md`, `.claude/rules/security.md`, 
 **A sweep declared complete states the command and pastes its output.** Where the rule has a mechanical enforcer — a hook, a test harness, a CI script — run THAT as the sweep and paste its summary; where the enforcer grades, paste both `node .claude/hooks/run-mutations.mjs` and `--coverage`.
 
 ## Rule-Mirror Sync — restatements across the mirror set (MANDATORY on rule edits)
-A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/**/*.md`, `.claude/skills/review-gate/*.md`, `CLAUDE.md`, `docs/security.md` or `.claude/agents/security-auditor.md` must update every stale restatement **in the same commit**. Enumerate the mirror set from this table, never from memory or a count.
+A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/**/*.md`, `CLAUDE.md`, `docs/security.md` or `.claude/agents/security-auditor.md` must update every stale restatement **in the same commit**. Enumerate the mirror set from this table, never from memory or a count.
 
 | Mirror | Why it holds inline text |
 |---|---|
@@ -280,7 +280,7 @@ A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/**/*.md`, `.c
 | `.github/review/security-rules.md` | the CI reviewer's per-path security rules |
 | `.claude/agents/*.md` | `security-auditor.md` is the BLOCKING pre-push gate |
 | `.claude/commands/*.md` | slash commands restate gate lists |
-| `.claude/skills/**/*.md` (recursive), incl. `.claude/skills/review-gate/*.md` | loaded as write-time guidance; enumerate at sweep time with `find .claude/skills -name '*.md'` |
+| `.claude/skills/**/*.md` (recursive) | loaded as write-time guidance; enumerate at sweep time with `find .claude/skills -name '*.md'` |
 | `.spec-workflow/specs/**` — TRACKED specs with open tasks only (`git ls-files .spec-workflow/specs`) | `§ Spec-as-context rule` makes an approved spec the source of truth over chat history, so a cap restated in one that still has open tasks is a live mirror. A spec whose tasks are all `[x]` is a historical record — leave it |
 | `.spec-workflow/steering/**` | ALWAYS live — steering docs are re-read at planning time and are never superseded the way a completed spec is. `structure.md` and `tech.md` restate layout and stack mechanics, and both went stale in this very slice |
 | `.claude/hooks/*.sh` | **executable mirrors** — `run-security-auditor.sh` pins the auditor's `--model` sonnet literal, a restatement of the `agent-critic.md` model-tier rule that `.claude/pipeline.json` `modelLiteralSites` asserts. Not `.md`, so doc-shaped greps miss them |
@@ -303,7 +303,7 @@ not enumerate it here (`.claude/pipeline.test.mjs` fails if it and `lefthook.yml
 - **commit-msg:** conventional commit format; the review-gate lock refusal (the same guard as pre-commit, which runs here on every commit including an empty-index one); an existing `docs/decisions.md` line is never edited except to append a marker (Decision 86) — escape hatch: `Ledger-edit-ok: <N|header> — <reason>` trailer.
 - **CI `lint` (pull_request only):** docs-freshness guard (`.claude/hooks/check-docs-freshness.mjs`) — a change to covered code needs its page `.md` changed or trailer `Docs-unchanged: <page> — <reason>`.
 - **CI `Secret Scan` (every PR, push to master, weekly, manual):** gitleaks, `.gitleaks.toml` + `.gitleaksignore`.
-- **CI `Mutation PR` (pull_request, security-path TS changes):** Stryker on changed lines; one PR comment; survivors triaged by /automerge and /autonomerge.
+- **CI `Mutation PR` (pull_request to master; paths in `.github/workflows/mutation-pr.yml`):** Stryker on changed lines; one PR comment; survivors triaged by /automerge and /autonomerge.
 - **pre-push:** security-auditor + dep audit — FAIL-CLOSED: LLM audit failure/timeout, no `timeout` on PATH, missing `run-security-auditor.sh`, an unparseable ref line on stdin, or a pushed ref whose branch diff cannot be computed (origin/master or merge-base unresolvable) all BLOCK the push, no fallback approval. Scope: each pushed ref's whole branch (merge-base with origin/master); a deletion audits nothing.
 
 Everything else (review, docs, tests) runs through subagents for visibility.
@@ -311,6 +311,7 @@ Everything else (review, docs, tests) runs through subagents for visibility.
 ## Orchestrator Role
 ### DO
 - Run the pre-push gate once per branch (§ Pre-Push Review Gate) — every round dispatches code-review (skill), doc-updater and test-writer, plus e2e-writer when triggered, in ONE parallel batch; WAIT for a completion notification from every agent LAUNCHED before acting.
+- **ALWAYS delegate execution** — parallel when independent; worktree isolation for risky changes.
 - Read all results before starting any fixes.
 - Validate every ISSUE/CRITICAL finding before fixing.
 - Report findings to the user in a summary table: agent / severity / count / status.
@@ -320,7 +321,6 @@ Everything else (review, docs, tests) runs through subagents for visibility.
 ### NEVER
 - **NEVER start without a plan** — every change except a single-file edit under 10 lines needs Plan Mode first.
 - **NEVER explore the codebase yourself when subagents can do it** — Explore agents (Sonnet) do it. Reading one known file or a simple symbol grep is exempt (§ When NOT to use subagents).
-- **ALWAYS delegate execution** — parallel when independent; worktree isolation for risky changes.
 - Skip the gate, or drop a reviewer from a round. Branch size is never the criterion; there is no exemption.
 - Run a round on an UNCHANGED artifact to chase a clean result — a round follows a FIX, never a wish.
 - Treat a commit as a review trigger. Commits are free; only a round reads them.
