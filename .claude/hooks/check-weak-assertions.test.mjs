@@ -146,3 +146,42 @@ test('the failure message names the fix', () => {
   assert.match(r.stderr, /toEqual/)
   assert.match(r.stderr, /toHaveBeenCalledWith/)
 })
+
+// GROUP: check-weak-assertions-always-passes, check-weak-assertions-ts-as-tsx
+test('blocks a weak test in a .ts file after a generic arrow function', () => {
+  const body = `const f = async <T>(x: string) => x\nconst g = <T>(x: T): T => {\n  return x\n}\n${one(['expect(x).toBeDefined()'], 'after generic')}`
+  const r = blocks(staged(body))
+  assert.match(r.stderr, /after generic/)
+})
+
+// GROUP: check-weak-assertions-always-passes, check-weak-assertions-ts-as-tsx
+test('blocks a weak test in a .ts file after an angle-bracket cast', () => {
+  const body = `const v = <Foo>expr\n${one(['expect(x).toBeDefined()'], 'after cast')}`
+  const r = blocks(staged(body))
+  assert.match(r.stderr, /after cast/)
+})
+
+// GROUP: check-weak-assertions-always-passes
+test('blocks a weak JSX-using test in a .tsx file', () => {
+  const body = `const el = <div>hi</div>\n${one(['expect(el).toBeDefined()'], 'jsx weak')}`
+  const r = blocks(staged(body, 'apps/web/components/x.test.tsx'))
+  assert.match(r.stderr, /jsx weak/)
+})
+
+test('reports exactly the weak test, by title, in a .tsx file with nested JSX', () => {
+  const body = `const App = () => (\n  <section>\n    <Item<string> key="a" render={(v: string) => <b>{v}</b>} />\n    <p>hi</p>\n  </section>\n)\n${one(['expect(App).toBeDefined()'], 'tsx weak')}${one(['expect(App).toBeDefined()', 'expect(1).toBe(1)'], 'tsx strong')}`
+  const r = blocks(staged(body, 'apps/web/components/x.test.tsx'))
+  assert.match(r.stderr, /tsx weak/)
+  assert.doesNotMatch(r.stderr, /tsx strong/)
+})
+
+// GROUP: check-weak-assertions-tsx-as-ts
+test('parses .tsx as TSX: weak-looking call inside JSX text is not a test, while the same body in .ts is', () => {
+  const body = `const el = <div>\n  it('jsx text', () => { expect(1).toBeDefined() })\n</div>\n`
+  const tsx = staged(body, 'apps/web/components/x.test.tsx')
+  assert.equal(tsx.status, 0, tsx.stderr)
+  assert.doesNotMatch(tsx.stderr, /jsx text/)
+  const ts = staged(body, 'apps/web/lib/x.test.ts')
+  assert.equal(ts.status, 1, ts.stderr)
+  assert.match(ts.stderr, /jsx text/)
+})

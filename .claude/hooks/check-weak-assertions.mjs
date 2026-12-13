@@ -170,7 +170,13 @@ function isWeakOnly(fn) {
 const sha16 = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16)
 
 function analyze(rel, text) {
-  const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const sf = ts.createSourceFile(
+    rel,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    rel.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  )
   const lines = text.split('\n')
   const seen = new Map()
   const found = []
