@@ -44,7 +44,7 @@ export function ToolWindow({
   const root = useRef<HTMLDivElement>(null)
   const desktop = useIsDesktop()
   useToolWindowPos({ root, pos, desktop, onMove })
-  const drag = useTitleBarDrag({ root, pos, onMove })
+  const drag = useTitleBarDrag({ root, pos, desktop, onMove })
 
   useEffect(() => {
     const target = root.current?.querySelector<HTMLElement>('[data-autofocus]') ?? root.current
@@ -72,12 +72,12 @@ export function ToolWindow({
       style={desktop && pos ? { left: pos.x, top: pos.y } : undefined}
       className={cn(
         FLOATING_SURFACE,
-        'fixed inset-0 z-tools flex flex-col outline-none sm:inset-auto sm:rounded-sheet sm:shadow-overlay data-highlight:ring-focus data-highlight:ring-ring',
+        'fixed inset-0 z-tools flex flex-col outline-none sm:inset-auto sm:rounded-sheet sm:shadow-overlay sm:max-h-(--dialog-max-h) data-highlight:ring-focus data-highlight:ring-ring',
         widthClass,
       )}
     >
       <ToolTitleBar titleId={titleId} title={title} drag={drag} onClose={onClose} />
-      {children}
+      <div className="min-h-0 overflow-y-auto">{children}</div>
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useQuizTools } from '../../_hooks/tools/use-quiz-tools'
 import { QuizToolsHost } from './quiz-tools-host'
@@ -289,5 +290,72 @@ describe('QuizToolsHost dragging', () => {
     })
     expect(Number.parseFloat(dialog().style.left)).toBeLessThanOrEqual(400)
     expect(Number.parseFloat(dialog().style.top)).toBeLessThanOrEqual(260)
+  })
+})
+
+describe('QuizToolsHost native button activation', () => {
+  const key = (name: string) => screen.getByRole('button', { name })
+
+  it('closes the window on Enter with focus on the Close button', async () => {
+    render(<Harness />)
+    fireEvent.click(toggle())
+    key('Close').focus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('inserts 7 once and does not evaluate on Enter with focus on keypad 7', async () => {
+    render(<Harness />)
+    fireEvent.click(toggle())
+    key('7').focus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByTestId('calculator-input')).toHaveTextContent(/^7$/)
+    expect(screen.getByTestId('calculator-result')).not.toHaveTextContent('7')
+  })
+
+  it('inserts 7 once on Space with focus on keypad 7', async () => {
+    render(<Harness />)
+    fireEvent.click(toggle())
+    key('7').focus()
+    await userEvent.keyboard(' ')
+    expect(screen.getByTestId('calculator-input')).toHaveTextContent(/^7$/)
+  })
+
+  it('evaluates once on Enter with focus on keypad =', async () => {
+    render(<Harness />)
+    fireEvent.click(toggle())
+    typeIn('2', '+', '3')
+    key('=').focus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByTestId('calculator-result')).toHaveTextContent(/^5$/)
+  })
+
+  it('evaluates on Enter with focus on the window root', () => {
+    render(<Harness />)
+    fireEvent.click(toggle())
+    typeIn('2', '+', '3')
+    dialog().focus()
+    typeIn('Enter')
+    expect(screen.getByTestId('calculator-result')).toHaveTextContent('5')
+  })
+})
+
+describe('QuizToolsHost title bar below sm', () => {
+  it('stores no position when the title bar is dragged on a small screen', () => {
+    render(<Harness />)
+    fireEvent.click(toggle())
+    act(() => tools.moveCalculator({ x: 100, y: 100 }))
+    closeViaButton()
+    stubMedia(false)
+    fireEvent.click(toggle())
+    const title = screen.getByRole('heading', { name: 'Calculator' })
+    fireEvent.pointerDown(title, { pointerId: 1, clientX: 200, clientY: 200 })
+    fireEvent.pointerMove(title, { pointerId: 1, clientX: 240, clientY: 230 })
+    fireEvent.pointerUp(title, { pointerId: 1, clientX: 240, clientY: 230 })
+    closeViaButton()
+    stubMedia(true)
+    fireEvent.click(toggle())
+    expect(dialog().style.left).toBe('100px')
+    expect(dialog().style.top).toBe('100px')
   })
 })

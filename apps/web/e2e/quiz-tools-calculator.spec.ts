@@ -46,8 +46,13 @@ test.describe('Quiz calculator', () => {
     await page.mouse.up()
     const moved = await dialog.boundingBox()
     expect(moved).not.toEqual(start)
-    expect(moved?.x).toBeGreaterThanOrEqual(-(moved?.width ?? 0))
-    expect(moved?.y).toBeGreaterThanOrEqual(0)
+    const viewport = page.viewportSize()
+    const barAfter = await bar.boundingBox()
+    if (!moved || !viewport || !barAfter) throw new Error('calculator window not measurable')
+    expect(moved.x).toBeGreaterThanOrEqual(0)
+    expect(moved.y).toBeGreaterThanOrEqual(0)
+    expect(moved.x + moved.width).toBeLessThanOrEqual(viewport.width)
+    expect(moved.y + barAfter.height).toBeLessThanOrEqual(viewport.height)
     expect(await column.boundingBox()).toEqual(before)
 
     await dialog.focus()
@@ -71,5 +76,21 @@ test.describe('Quiz calculator', () => {
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     await expect(toggle).toBeFocused()
+  })
+
+  test('keeps = reachable and Close visible when the short-screen window body scrolls', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 })
+    await startStudyQuiz(page, 3)
+    await page.getByRole('button', { name: 'Calculator' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Calculator' })
+    await expect(dialog).toBeVisible()
+    const equals = dialog.getByRole('button', { name: '=', exact: true })
+    await equals.scrollIntoViewIfNeeded()
+    await expect(equals).toBeInViewport()
+    await expect(dialog.getByRole('button', { name: 'Close' })).toBeInViewport()
+    await equals.click()
+    await expect(dialog).toBeVisible()
   })
 })

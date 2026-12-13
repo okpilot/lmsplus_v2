@@ -10,13 +10,14 @@ type DragStart = { pointerId: number; dx: number; dy: number }
 export function useTitleBarDrag(a: {
   root: RefObject<HTMLElement | null>
   pos: Pt | undefined
+  desktop: boolean
   onMove: (pos: Pt) => void
 }) {
-  const { root, pos, onMove } = a
+  const { root, pos, desktop, onMove } = a
   const drag = useRef<DragStart | null>(null)
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
-    if (e.button !== 0 || !root.current) return
+    if (!desktop || e.button !== 0 || !root.current) return
     if (e.target instanceof Element && e.target.closest('button')) return
     const r = root.current.getBoundingClientRect()
     const origin = pos ?? { x: r.left, y: r.top }
