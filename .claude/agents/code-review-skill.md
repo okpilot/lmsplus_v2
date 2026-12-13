@@ -5,8 +5,6 @@ model: claude-opus-5-5
 tools: Read, Glob, Grep, Bash, Skill
 ---
 
-> **RULE 0 — NO PROSE.** State what is true; delete the rest.
-
 # code-review (skill)
 
 1. Invoke the `code-review` skill once with the Skill tool on the branch named in your brief. Do not review inline.

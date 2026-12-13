@@ -5,8 +5,6 @@ description: Next.js App Router patterns for this repo — data fetching, Server
 
 # Next.js App Router Patterns — LMS Plus v2
 
-> **RULE 0 — NO PROSE.** State what is true; delete the rest. No justification, no precedent, no archaeology — that is what `git log` is for. Every sentence is a claim that can be false, so fewer sentences means fewer defects. If a fact is derivable, ship the command, not the paragraph. Evidence is not prose: a skip reason, an `EVIDENCE:` line, a finding's stated basis or a required status/summary stays wherever a rule asks for it.
-
 ## Data fetching
 R1: server-initiated reads happen in Server Components.
 R2: client-initiated reads (after render, interaction, focus, polling) go through a GET Route Handler per `docs/security.md` § Route Handler reads; never a Server Action. Existing Server Action reads (first: #1527) migrate when next reworked; editing one does not require migrating it.
