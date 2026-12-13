@@ -376,7 +376,7 @@ TASK: [action verb + scope]
 OBJECTIVE: [why it matters, connects to user's goal]
 DONE WHEN: [measurable exit criteria]
 CONSTRAINTS: [what NOT to do, file boundaries, limits, security rules]
-CONTEXT: [file paths, type signatures, patterns to follow, related tests]
+CONTEXT: [file paths, type signatures, patterns to follow, related tests; execute briefs: .claude/skills/tdd/SKILL.md]
 ```
 
 ### The TERMINAL MESSAGE is the whole report — nothing else reaches the orchestrator
