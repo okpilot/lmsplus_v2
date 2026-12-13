@@ -235,7 +235,7 @@ No in-flight findings at push time.
 > Pipeline cost is per-PR; review cost is per risk surface. Median PR CI minutes: see § Push Batching.
 **Default: SPLIT.** Group work into the fewest PRs that each carry **one merge gate and one risk surface** — not the fewest PRs overall.
 ### Hard split triggers — each forces its own PR
-- **Migration work** — auto-deploys on merge, user-gated. Migrations deploying together may share one PR; NON-migration work must not ride along behind that prod-deploy approval.
+- **Migration work** — deploys on the next release, user-gated. Migrations deploying together may share one PR; NON-migration work must not ride along behind that prod-deploy approval.
 - **A security path** (`§ Red-Team Agent Trigger` set) — makes red-team mandatory and pulls the whole branch under the security-auditor's closest scrutiny; unrelated work should not ride behind that.
 - **A change superseding an issue's stated acceptance criteria** — needs its own argument in its own PR body.
 - **A shared component whose change fans out to several surfaces** — blast radius, not diff size, is what reviewers must hold in mind.

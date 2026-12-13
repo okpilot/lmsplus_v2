@@ -305,8 +305,9 @@
 ## 310 — 2026-12-10 — In-app docs pages declare `covers`; the docs-freshness guard (CI `lint`) fails a branch that changes covered code without the page `.md` or a `Docs-unchanged` trailer. #2023
 ## 311 — 2026-12-11 — The docs-freshness guard requires every tracked non-test apps/web file (docs content excluded) to be covered by a page or exempt with a reason; feature code is covered by every page whose screen shows its output, cross-cutting code (auth, roles, consent, app shell, error screens, theme, date display) by the pages that document that concern. #2029
 ## 312 — 2026-12-12 — Non-security branches stop the review loop after round 2; CRITICAL/security findings still extend it; security branches uncapped. #2045
-## 313 — 2026-12-12 — Vercel skips the production build when only `.claude/`, `docs/`, `.spec-workflow/`, `.github/`, `.coderabbit.yaml` or root `*.md` changed; a same-commit redeploy builds. #2052
+## 313 — 2026-12-12 — Vercel skips the production build when only `.claude/`, `docs/`, `.spec-workflow/`, `.github/`, `.coderabbit.yaml` or root `*.md` changed; a same-commit redeploy builds. #2052 Superseded by 318.
 ## 314 — 2026-12-12 — CodeRabbit is removed. The CI reviewer (`claude-review.yml`) applies `.github/review/security-rules.md` on every PR into master; `Secret Scan` (gitleaks) runs on every PR, push to master, weekly and manual; RULE 0 has no PR-level mirror. #2047
 ## 315 — 2026-12-12 — One gate reviewer: `code-review (skill)` (opus, worktree) carries the repo checks; semantic-reviewer is removed. #2047
 ## 316 — 2026-12-13 — TDD loop: execute agents follow .claude/skills/tdd. #2048
 ## 317 — 2026-12-13 — PR mutation report: Stryker mutates changed lines on each PR that changes security-path TS (unit tests, 12 min cap), one PR comment; /automerge and /autonomerge triage each surviving mutant before merge. #2061
+## 318 — 2026-12-13 — Releases: push to `production` (fast-forward from master, tag vX.Y.Z) runs `release.yml`: migrations, then `vercel deploy --prod`; merge to master deploys nothing; migrations expand/contract (drop/rename one release after the app stops using it). Supersedes 313. #2066
