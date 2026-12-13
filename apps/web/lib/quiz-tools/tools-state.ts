@@ -1,0 +1,205 @@
+import {
+  addMark,
+  type FigureMarks,
+  type Mark,
+  type NewMark,
+  type Pt,
+  redoMark,
+  sanitiseMark,
+  undoMark,
+} from './figure-marks'
+
+export type ToolId = 'calculator' | 'flightComputer' | 'plotter' | 'dividers'
+export type WindowToolId = 'calculator' | 'flightComputer'
+export type FcSide = 'calculator' | 'wind'
+export type FcDisc =
+  | 'calc-rear'
+  | 'calc-inner'
+  | 'calc-cursor'
+  | 'wind-rear'
+  | 'wind-inner'
+  | 'wind-overlay'
+
+type PencilBase = { id: number; side: FcSide; layer: FcDisc | 'fixed' }
+export type PencilMark =
+  | (PencilBase & { kind: 'dot'; x: number; y: number })
+  | (PencilBase & { kind: 'line'; x1: number; y1: number; x2: number; y2: number })
+  | (PencilBase & { kind: 'path'; pts: [number, number][] })
+
+export type NewPencilMark = PencilMark extends infer M
+  ? M extends PencilMark
+    ? Omit<M, 'id'>
+    : never
+  : never
+
+export interface PlotterPose {
+  x: number
+  y: number
+  rotation: number
+}
+export interface DividersPose {
+  x: number
+  y: number
+  rotation: number
+  spread: number
+}
+
+export interface ToolsState {
+  open: ToolId[]
+  viewerOpen: boolean
+  draw: boolean
+  card: { minimised: boolean; optionsShown: boolean; pos: Pt | undefined }
+  windows: Partial<Record<WindowToolId, Pt>>
+  calculator: unknown
+  flightComputer: {
+    side: FcSide
+    rotations: Partial<Record<FcDisc, number>>
+    pencil: PencilMark[]
+  }
+  plotter: PlotterPose | undefined
+  dividers: DividersPose | undefined
+  figures: Record<string, FigureMarks>
+  nextId: number
+}
+
+export const initialToolsState: ToolsState = {
+  open: [],
+  viewerOpen: false,
+  draw: false,
+  card: { minimised: false, optionsShown: true, pos: undefined },
+  windows: {},
+  calculator: undefined,
+  flightComputer: { side: 'wind', rotations: {}, pencil: [] },
+  plotter: undefined,
+  dividers: undefined,
+  figures: {},
+  nextId: 1,
+}
+
+export type ToolsAction =
+  | { type: 'tool/open'; tool: ToolId }
+  | { type: 'tool/focus'; tool: ToolId }
+  | { type: 'tool/close'; tool: ToolId }
+  | { type: 'viewer/open' }
+  | { type: 'viewer/close' }
+  | { type: 'draw/set'; on: boolean }
+  | { type: 'card/set'; minimised?: boolean; optionsShown?: boolean }
+  | { type: 'card/move'; pos: Pt }
+  | { type: 'window/move'; tool: WindowToolId; pos: Pt }
+  | { type: 'calculator/set'; value: unknown }
+  | { type: 'fc/side'; side: FcSide }
+  | { type: 'fc/rotate'; disc: FcDisc; angle: number }
+  | { type: 'fc/pencil-add'; mark: NewPencilMark }
+  | { type: 'fc/pencil-clear' }
+  | { type: 'plotter/set'; pose: PlotterPose }
+  | { type: 'dividers/set'; pose: DividersPose }
+  | { type: 'marks/add'; questionId: string; mark: NewMark }
+  | { type: 'marks/undo'; questionId: string }
+  | { type: 'marks/redo'; questionId: string }
+  | { type: 'marks/clear'; questionId: string }
+
+function toFront(s: ToolsState, tool: ToolId): ToolsState {
+  return { ...s, open: [...s.open.filter((t) => t !== tool), tool] }
+}
+
+function setFigure(s: ToolsState, questionId: string, next: FigureMarks | undefined): ToolsState {
+  if (next === s.figures[questionId]) return s
+  if (!next) return s
+  return { ...s, figures: { ...s.figures, [questionId]: next } }
+}
+
+function addFigureMark(s: ToolsState, questionId: string, mark: NewMark): ToolsState {
+  const clean = sanitiseMark({ ...mark, id: s.nextId } as Mark)
+  if (!clean) return s
+  return {
+    ...setFigure(s, questionId, addMark(s.figures[questionId], clean)),
+    nextId: s.nextId + 1,
+  }
+}
+
+function clearFigure(s: ToolsState, questionId: string): ToolsState {
+  const f = s.figures[questionId]
+  if (!f || (f.marks.length === 0 && f.redo.length === 0)) return s
+  return setFigure(s, questionId, { marks: [], redo: [] })
+}
+
+function addPencil(s: ToolsState, mark: NewPencilMark): ToolsState {
+  const pencil = [...s.flightComputer.pencil, { ...mark, id: s.nextId } as PencilMark]
+  return { ...s, nextId: s.nextId + 1, flightComputer: { ...s.flightComputer, pencil } }
+}
+
+function reduceTools(s: ToolsState, a: ToolsAction): ToolsState | undefined {
+  switch (a.type) {
+    case 'tool/open':
+      return toFront(s, a.tool)
+    case 'tool/focus':
+      return s.open.includes(a.tool) ? toFront(s, a.tool) : s
+    case 'tool/close':
+      return s.open.includes(a.tool) ? { ...s, open: s.open.filter((t) => t !== a.tool) } : s
+    case 'viewer/open':
+      return { ...s, viewerOpen: true }
+    case 'viewer/close':
+      return { ...s, viewerOpen: false, draw: false }
+    case 'draw/set':
+      return s.viewerOpen ? { ...s, draw: a.on } : s
+    case 'card/set':
+      return {
+        ...s,
+        card: {
+          ...s.card,
+          minimised: a.minimised ?? s.card.minimised,
+          optionsShown: a.optionsShown ?? s.card.optionsShown,
+        },
+      }
+    case 'card/move':
+      return { ...s, card: { ...s.card, pos: a.pos } }
+    case 'window/move':
+      return { ...s, windows: { ...s.windows, [a.tool]: a.pos } }
+    case 'calculator/set':
+      return { ...s, calculator: a.value }
+    default:
+      return undefined
+  }
+}
+
+function reduceTrays(s: ToolsState, a: ToolsAction): ToolsState | undefined {
+  switch (a.type) {
+    case 'fc/side':
+      return { ...s, flightComputer: { ...s.flightComputer, side: a.side } }
+    case 'fc/rotate':
+      return {
+        ...s,
+        flightComputer: {
+          ...s.flightComputer,
+          rotations: { ...s.flightComputer.rotations, [a.disc]: a.angle },
+        },
+      }
+    case 'fc/pencil-add':
+      return addPencil(s, a.mark)
+    case 'fc/pencil-clear':
+      return { ...s, flightComputer: { ...s.flightComputer, pencil: [] } }
+    case 'plotter/set':
+      return { ...s, plotter: a.pose }
+    case 'dividers/set':
+      return { ...s, dividers: a.pose }
+    default:
+      return undefined
+  }
+}
+
+export function toolsReducer(s: ToolsState, a: ToolsAction): ToolsState {
+  const base = reduceTools(s, a) ?? reduceTrays(s, a)
+  if (base) return base
+  switch (a.type) {
+    case 'marks/add':
+      return addFigureMark(s, a.questionId, a.mark)
+    case 'marks/undo':
+      return setFigure(s, a.questionId, undoMark(s.figures[a.questionId]))
+    case 'marks/redo':
+      return setFigure(s, a.questionId, redoMark(s.figures[a.questionId]))
+    case 'marks/clear':
+      return clearFigure(s, a.questionId)
+    default:
+      return s
+  }
+}
