@@ -47,8 +47,7 @@ export function ToolWindow({
   const drag = useTitleBarDrag({ root, pos, desktop, onMove })
 
   useEffect(() => {
-    const target = root.current?.querySelector<HTMLElement>('[data-autofocus]') ?? root.current
-    target?.focus({ preventScroll: true })
+    root.current?.focus({ preventScroll: true })
   }, [])
 
   const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
@@ -77,7 +76,7 @@ export function ToolWindow({
       )}
     >
       <ToolTitleBar titleId={titleId} title={title} drag={drag} onClose={onClose} />
-      <div className="min-h-0 overflow-y-auto">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto max-sm:flex max-sm:flex-col">{children}</div>
     </div>
   )
 }

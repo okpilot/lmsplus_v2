@@ -93,4 +93,18 @@ test.describe('Quiz calculator', () => {
     await equals.click()
     await expect(dialog).toBeVisible()
   })
+
+  test('fills the phone screen with the keypad: = is at least 44 px tall and the last row ends at the bottom', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await startStudyQuiz(page, 3)
+    await page.getByRole('button', { name: 'Calculator' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Calculator' })
+    await expect(dialog).toBeVisible()
+    const equals = await dialog.getByRole('button', { name: '=', exact: true }).boundingBox()
+    if (!equals) throw new Error('= key not measurable')
+    expect(equals.height).toBeGreaterThanOrEqual(44)
+    expect(844 - (equals.y + equals.height)).toBeLessThanOrEqual(24)
+  })
 })
