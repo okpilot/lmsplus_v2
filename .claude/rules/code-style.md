@@ -624,7 +624,7 @@ question-card.tsx
 question-card.test.tsx     ← same folder
 ```
 ### No Weak-Only Tests
-A test needs ≥1 strong assertion (`toEqual`, `toBe`, `toHaveBeenCalledWith(...)`); `toBeDefined`/`toBeTruthy`/`toBeFalsy`/`.not.toBeNull`/`.not.toBeUndefined`/no-arg `toHaveBeenCalled`/`toBeCalled` alone fail `.claude/hooks/check-weak-assertions.mjs`; baseline only shrinks.
+A test needs ≥1 strong assertion (`toEqual`, `toBe`, `toHaveBeenCalledWith(...)`); `toBeDefined`/`toBeTruthy`/`toBeFalsy`/`.not.toBeNull`/`.not.toBeUndefined`/no-arg `toHaveBeenCalled`/`toBeCalled` alone fail `.claude/hooks/check-weak-assertions.mjs`; baseline only shrinks. Vitest `expect.requireAssertions` is on in all four configs; a test with no assertion fails.
 
 ### One Test File Per Source File
 Do not put all tests in a single `__tests__` folder.

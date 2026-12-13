@@ -6,6 +6,7 @@ import { defineConfig } from 'vitest/config'
 // separate file glob from the unit suite so the two never overlap.
 export default defineConfig({
   test: {
+    expect: { requireAssertions: true },
     environment: 'node',
     globals: true,
     // Restore every vi.spyOn spy to its original before each test, mirroring the

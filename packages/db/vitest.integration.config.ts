@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
+    expect: { requireAssertions: true },
     // No pool override: each test file runs in its own worker (default `forks`
     // pool), so module-level state in shared helpers (e.g. the `suffix` in
     // src/__integration__/vfr-rt-helpers.ts) is initialised per-file. All those
