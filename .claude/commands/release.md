@@ -6,7 +6,7 @@ Input: `vX.Y.Z`.
 
 1. `git fetch origin`
 2. `git push origin origin/master:refs/heads/production` (fast-forward only; never force).
-3. `gh release create vX.Y.Z --draft --target production --generate-notes`
+3. `gh release create vX.Y.Z --draft --target "$(git rev-parse origin/production)" --generate-notes`
 4. Edit the draft notes (`gh release edit vX.Y.Z --notes-file …`): list every migration in the release that drops or renames (contract step: no fast rollback).
 5. Report the `Release` run; the user approves the `production` environment. After the run is green: `gh release edit vX.Y.Z --draft=false`.
 

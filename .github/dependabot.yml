@@ -38,20 +38,6 @@ updates:
   # overlapping PRs at once. Consolidating to the root entry makes every
   # workspace-wide dependency move atomically with a synced lockfile.
   - package-ecosystem: npm
-    directory: /.github/release-cli
-    schedule:
-      interval: weekly
-      day: monday
-    commit-message:
-      prefix: "chore"
-    labels:
-      - tech-debt
-    groups:
-      release-cli:
-        patterns:
-          - "*"
-
-  - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
@@ -111,3 +97,17 @@ updates:
     ignore:
       - dependency-name: "lefthook"
         versions: [">=2.2.3"]
+
+  - package-ecosystem: npm
+    directory: /.github/release-cli
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "chore"
+    labels:
+      - tech-debt
+    groups:
+      release-cli:
+        patterns:
+          - "*"

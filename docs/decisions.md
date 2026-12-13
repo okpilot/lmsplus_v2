@@ -310,4 +310,4 @@
 ## 315 — 2026-12-12 — One gate reviewer: `code-review (skill)` (opus, worktree) carries the repo checks; semantic-reviewer is removed. #2047
 ## 316 — 2026-12-13 — TDD loop: execute agents follow .claude/skills/tdd. #2048
 ## 317 — 2026-12-13 — PR mutation report: Stryker mutates changed lines on each PR that changes security-path TS (unit tests, 12 min cap), one PR comment; /automerge and /autonomerge triage each surviving mutant before merge. #2061
-## 318 — 2026-12-13 — Releases: push to `production` (fast-forward from master, tag vX.Y.Z) runs `release.yml`: migrations, then `vercel deploy --prod`; merge to master deploys nothing; migrations expand/contract (drop/rename one release after the app stops using it). Supersedes 313. #2066
+## 318 — 2026-12-13 — Releases: push to `production` (fast-forward from master, tag vX.Y.Z) runs `release.yml`: migrations, then `vercel deploy --prod`; merge to master deploys nothing; migrations expand/contract (drop/rename one release after the app stops using it). The `release` job keeps GitHub's 360-minute default (Decision 213). Supersedes 313. #2066
