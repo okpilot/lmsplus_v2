@@ -144,7 +144,7 @@
       "find": "  'apps/web/e2e/',\n",
       "replace": "",
       "expectRed": ["isExemptWhileLocked: \"apps/web/e2e/a.spec.ts\" is exempt"],
-      "note": "Removes the apps/web/e2e/ allowance — e2e-writer and red-team specs are refused while locked."
+      "note": "Removes the apps/web/e2e/ allowance — test-writer and red-team specs are refused while locked."
     },
     {
       "id": "review-gate-exempt-dotdot-allowed",

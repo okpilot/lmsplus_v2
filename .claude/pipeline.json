@@ -24,11 +24,6 @@
     },
     "test-author": { "model": "sonnet", "write": true, "role": "tests-first" },
     "red-team": { "model": "opus", "write": true, "role": "conditional" },
-    "e2e-writer": {
-      "model": "sonnet",
-      "write": true,
-      "role": "gate-round"
-    },
     "plan-critic": {
       "model": "sonnet",
       "write": false,

@@ -109,8 +109,8 @@ Plans, task lists, handovers, triage and eval notes go in `.work/` (gitignored).
 ### Every agent dispatch is ASYNCHRONOUS — the diagram is a data dependency, not a clock
 `Agent` returns an id immediately; the agent runs in the BACKGROUND and notifies you when done. Nothing makes the diagram below happen in the order it is drawn.
 - **"Complete" means every completion notification from the agents LAUNCHED is RECEIVED, never merely dispatched.** Read every result before triaging — a partial pool biases the triage.
-- **Never edit a file while an agent that can write it is in flight.** The loser's change vanishes with no error, no conflict, no failing gate. In every round, **test-writer** and **e2e-writer** hold Write/Edit on disjoint paths (test-writer scoped to Vitest `*.test.*` files; e2e-writer scoped to non-`*.test.*` files under `apps/web/e2e/**` excluding `redteam/`); **doc-updater** has no Write/Edit; every agent still keeps `Bash`, which can write. A round runs up to five concurrently — this is the gate's sharpest edge. The collision set is every launched agent except `code-review (skill)`, which runs with its cwd in an isolated worktree, so its writes land there and not in the main tree. That is NOT a read-only guarantee — it keeps `Bash` like every agent — and the exemption holds only while it is dispatched the way `agent-code-review.md § Dispatch` mandates. **red-team** (opus) runs ALONE after the loop ends, once per branch — it holds Write/Edit scoped to `apps/web/e2e/redteam/**` only, never concurrent with a review round.
-- **After every writer in the batch has landed, run `git status --porcelain --untracked-files=all` and reject any path outside the UNION of their scopes** (`git status` cannot attribute a path to one of two concurrent writers) (`§ Finding Validation` — an artifact check, not the agent's self-report) before trusting it as that round's/that post-loop run's output.
+- **Never edit a file while an agent that can write it is in flight.** The loser's change vanishes with no error, no conflict, no failing gate. In every round, **test-writer** holds Write/Edit (co-located `*.test.*` files and `apps/web/e2e/**` excluding `redteam/`); **doc-updater** has no Write/Edit; every agent still keeps `Bash`, which can write. A round runs up to three concurrently — this is the gate's sharpest edge. The collision set is every launched agent except `code-review (skill)`, which runs with its cwd in an isolated worktree, so its writes land there and not in the main tree. That is NOT a read-only guarantee — it keeps `Bash` like every agent — and the exemption holds only while it is dispatched the way `agent-code-review.md § Dispatch` mandates. **red-team** (opus) runs ALONE after the loop ends, once per branch — it holds Write/Edit scoped to `apps/web/e2e/redteam/**` only, never concurrent with a review round.
+- **After every writer in the batch has landed, run `git status --porcelain --untracked-files=all` and reject any path outside the writer's scope** (`§ Finding Validation` — an artifact check, not the agent's self-report) before trusting it as that round's/that post-loop run's output.
 
 ### The gate — ONE loop over the branch diff, not a cycle per commit
 Commits inside a branch are scratch history; squash-merge discards them. Review the artifact that lands.
@@ -125,7 +125,7 @@ Three-dot (merge-base). ABORT on a non-zero EXIT CODE from fetch, base resolutio
 Execute ▼ commit — a commit triggers no review round
     ▼  (pre-push, per BRANCH)
 ROUND   code-review (skill) + doc-updater + test-writer
-        + e2e-writer (conditional, trigger in agent-e2e-writer.md) — ONE parallel batch, every
+        — ONE parallel batch, every
         round, all on the branch diff.  code-review (skill) is the built-in /code-review skill,
         dispatched as subagent_type code-review-skill in an isolated worktree on opus.
     ▼
@@ -246,7 +246,7 @@ Mechanical or test-only work, over disjoint files, sharing no migration, no memb
 ### Splitting is SEQUENCING, not deferring
 Pieces are built in order, in the same run. Only a deferral if a piece is left unbuilt — say so in the PR body.
 ### Batch the fixups too (UNCHANGED by the split default)
-Collect ALL findings from ALL of a round's reviewers into **ONE fixup commit**, not one per finding. test-writer's and e2e-writer's specs ride the same commit (`agent-test-writer.md`, `agent-e2e-writer.md`). red-team's proven-exploit spec + the prod fix ride together as their own fixup commit, post-loop. The fixup commit triggers no review round by itself — the next ROUND is what re-reads it.
+Collect ALL findings from ALL of a round's reviewers into **ONE fixup commit**, not one per finding. test-writer's tests and specs ride the same commit (`agent-test-writer.md`). red-team's proven-exploit spec + the prod fix ride together as their own fixup commit, post-loop. The fixup commit triggers no review round by itself — the next ROUND is what re-reads it.
 ### Anti-patterns — there are TWO, in opposite directions
 1. One issue → one branch → full pipeline → merge → repeat — crawls on a multi-issue mechanical run.
 2. Everything the work touches → one branch — and a migration drags unrelated code through a prod-deploy gate.
@@ -310,7 +310,7 @@ Everything else (review, docs, tests) runs through subagents for visibility.
 
 ## Orchestrator Role
 ### DO
-- Run the pre-push gate once per branch (§ Pre-Push Review Gate) — every round dispatches code-review (skill), doc-updater and test-writer, plus e2e-writer when triggered, in ONE parallel batch; WAIT for a completion notification from every agent LAUNCHED before acting.
+- Run the pre-push gate once per branch (§ Pre-Push Review Gate) — every round dispatches code-review (skill), doc-updater and test-writer in ONE parallel batch; WAIT for a completion notification from every agent LAUNCHED before acting.
 - **ALWAYS delegate execution** — parallel when independent; worktree isolation for risky changes.
 - Read all results before starting any fixes.
 - Validate every ISSUE/CRITICAL finding before fixing.
@@ -326,7 +326,7 @@ Everything else (review, docs, tests) runs through subagents for visibility.
 - Treat a commit as a review trigger. Commits are free; only a round reads them.
 - Start fixing before every LAUNCHED agent has reported — async, dispatching is not reporting.
 - Fire-and-forget agents without reading results.
-- Edit a file while an agent that can write it is in flight — in every round, test-writer and e2e-writer hold Write/Edit on disjoint paths, and post-loop red-team holds it alone on `apps/web/e2e/redteam/**`; Bash still writes for every agent, so this is a live collision, silent and gateless.
+- Edit a file while an agent that can write it is in flight — in every round, test-writer holds Write/Edit, and post-loop red-team holds it alone on `apps/web/e2e/redteam/**`; Bash still writes for every agent, so this is a live collision, silent and gateless.
 - Jump to fix a reviewer finding without validating the claim first.
 - Present "0 critical" as if that means clean — report every severity.
 - Push with any unresolved CRITICAL, BLOCKING, or ISSUE finding, except an ISSUE deferred with a filed issue at the round-2 cap.
