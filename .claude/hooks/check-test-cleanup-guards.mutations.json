@@ -1,6 +1,7 @@
 {
   "_": "Controls grade the spawned CLI exit code: always-passes forces the blocking exit to 0, always-blocks forces every run to exit 1.",
   "target": ".claude/hooks/check-test-cleanup-guards.mjs",
+  "ciShards": 4,
   "suites": [
     ".claude/hooks/check-test-cleanup-guards.test.mjs",
     ".claude/hooks/check-test-cleanup-guards.repo.test.mjs"

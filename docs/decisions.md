@@ -311,4 +311,5 @@
 ## 316 — 2026-12-13 — TDD loop: execute agents follow .claude/skills/tdd. #2048
 ## 317 — 2026-12-13 — PR mutation report: Stryker mutates changed lines on each PR that changes security-path TS (unit tests, 12 min cap), one PR comment; /automerge and /autonomerge triage each surviving mutant before merge. #2061
 ## 318 — 2026-12-13 — Releases: push to `production` (fast-forward from master, tag vX.Y.Z) runs `release.yml`: migrations, then `vercel deploy --prod`; merge to master deploys nothing; migrations expand/contract (drop/rename one release after the app stops using it). The `release` job keeps GitHub's 360-minute default (Decision 213). Supersedes 313. #2066
-## 319 — 2026-12-13 — SonarCloud and Codecov removed: static analysis = CodeQL + Biome; coverage floor = Vitest thresholds; test strength = mutation testing. #2078
+## 319 — 2026-12-13 — CI splits a guard's mutations across `ciShards` runners (`--shard N/M`); every guard still runs on every PR. #2078
+## 320 — 2026-12-13 — SonarCloud and Codecov removed: static analysis = CodeQL + Biome; coverage floor = Vitest thresholds; test strength = mutation testing. #2078
