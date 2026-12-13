@@ -10,7 +10,7 @@ Load the `review-gate` and `github-projects` skills.
 5. **Create spec** — if 3+ files affected, create a spec via spec-workflow MCP (`spec-workflow-guide`). Skip for small changes.
 6. **Break into steps** — ordered by dependency, identify files to create vs modify
 7. **Run plan validation** — impact analysis, contract check, pattern scan, doc/schema check, security surface (see `.claude/skills/review-gate/agent-workflow.md § Plan Validation`)
-8. **Plan-critic review** — run plan-critic agent to challenge the plan: approach first (`plan-critic.md § Approach Check`), then details. Skip for single-file changes under 10 lines that are not a fixup after a review round.
+8. **Plan-critic review** — run plan-critic per `.claude/skills/review-gate/agent-workflow.md` § Plan-Critic Review.
 9. **Present to user** — concise plan with files, risks, validation results and Sources. Confirm before executing.
 10. **Tests first** — after approval, save the plan under `.work/`, then test-author writes failing tests from it (`.claude/skills/review-gate/agent-test-author.md`); a plan with no behaviour change records `Tests first: SKIP — <reason>`.
 11. **Flag blockers** — dependencies, open questions, or risks that need resolution before work starts.

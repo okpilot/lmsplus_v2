@@ -142,26 +142,26 @@ then ONCE per branch, in this order:
                   on the re-diffed branch (a fresh loop)
             ├─► NO proven exploit, no new files: ─► done
             └─► PROVEN exploit: fixup (spec + prod fix) ─► the review round re-runs on the
-                  re-diffed branch (a fresh loop); `/fullpush` 7b confirms the
+                  re-diffed branch (a fresh loop); `/fullpush` § Actions step 7b confirms the
                   spec now passes
           red-team's own specs + rows, and an exploit's fix, never re-trigger red-team
     ▼
 update spec tasks.md ([ ] → [x]) ▼ /fullpush ▼ push (security-auditor, fail-closed)
 ```
 **Never re-run to chase a clean round; always re-run after a fix.** A round reads a CHANGED artifact or it buys nothing.
-**Triage discipline.** Fix every validated CRITICAL and ISSUE, except one deferred at the round-2 cap. Every finding needs a terminal disposition per `.claude/commands/wrapup.md`.
-**`.claude/hooks/review-gate.js` writes the gate state** on dispatch: a gate-round/conditional agent sets one repo-wide lock, a plan-critic dispatch clears it. While set, lefthook `review-gate-lock` (`.claude/hooks/check-review-gate-lock.mjs`) is the gate for `git commit`. The gate sees only a commit that runs lefthook's `pre-commit`/`commit-msg` hooks from the committed configuration; a commit made without running them (`--no-verify`, `LEFTHOOK=0`/`LEFTHOOK_EXCLUDE`, or a command that creates commits without invoking hooks) or a change to the gate's own inputs in the working tree (the hook files, `lefthook.yml`/`lefthook-local.yml`, the lock file) is outside it. guard-bash.js refuses (Bash tool only) the listed spellings of `--no-verify`, `LEFTHOOK*`/`core.hooksPath` overrides and a lock delete (its header lists what is not covered, e.g. `rm "$L"`); the lock is cleared by `clear-review-gate-lock.mjs` after a push or by a plan-critic dispatch. `check-review-gate-lock.mjs` is wired at `pre-commit` and `commit-msg`; the `commit-msg` copy is what refuses an empty-index commit (`--amend -m`, `--allow-empty`), because lefthook skips `pre-commit` when nothing is staged. A commit whose staged paths are all exempt (`.claude/hooks/review-gate-exempt.js`) passes; any other is refused. `review-gate.js` additionally blocks a production Edit/Write/NotebookEdit as early warning; a write made through Bash, an MCP terminal tool, Monitor or an editor never reaches a PreToolUse matcher and is caught at the commit instead. After the push succeeds, `/fullpush` step 11 runs `node "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/hooks/clear-review-gate-lock.mjs"` (run it in the pushed checkout; the script must exist in the main checkout's working tree), which keeps the lock unless HEAD was pushed after the lock was set; a blocked or failed push leaves it set.
+**Triage discipline.** Fix every validated CRITICAL and ISSUE, except one deferred at the round-2 cap. Every finding needs a terminal disposition per § Apply-vs-Defer Discipline > Pre-push gate.
+**`.claude/hooks/review-gate.js` writes the gate state** on dispatch: a gate-round/conditional agent sets one repo-wide lock, a plan-critic dispatch clears it. While set, lefthook `review-gate-lock` (`.claude/hooks/check-review-gate-lock.mjs`) is the gate for `git commit`. The gate sees only a commit that runs lefthook's `pre-commit`/`commit-msg` hooks from the committed configuration; a commit made without running them (`--no-verify`, `LEFTHOOK=0`/`LEFTHOOK_EXCLUDE`, or a command that creates commits without invoking hooks) or a change to the gate's own inputs in the working tree (the hook files, `lefthook.yml`/`lefthook-local.yml`, the lock file) is outside it. guard-bash.js refuses (Bash tool only) the listed spellings of `--no-verify`, `LEFTHOOK*`/`core.hooksPath` overrides and a lock delete (its header lists what is not covered, e.g. `rm "$L"`); the lock is cleared by `clear-review-gate-lock.mjs` after a push or by a plan-critic dispatch. `check-review-gate-lock.mjs` is wired at `pre-commit` and `commit-msg`; the `commit-msg` copy is what refuses an empty-index commit (`--amend -m`, `--allow-empty`), because lefthook skips `pre-commit` when nothing is staged. A commit whose staged paths are all exempt (`.claude/hooks/review-gate-exempt.js`) passes; any other is refused. `review-gate.js` additionally blocks a production Edit/Write/NotebookEdit as early warning; a write made through Bash, an MCP terminal tool, Monitor or an editor never reaches a PreToolUse matcher and is caught at the commit instead. After the push succeeds, `/fullpush` § Actions step 11 runs `node "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/hooks/clear-review-gate-lock.mjs"` (run it in the pushed checkout; the script must exist in the main checkout's working tree), which keeps the lock unless HEAD was pushed after the lock was set; a blocked or failed push leaves it set.
 
 ### Red-Team Agent Trigger (conditional)
 After the review loop ends, check whether the BRANCH DIFF includes any of these paths: `supabase/migrations/**`, `packages/db/src/**`, `apps/web/app/app/quiz/actions/**`, `apps/web/app/auth/**`, `apps/web/app/**/route.ts`, `apps/web/proxy.ts`, `docs/security.md`, `.github/review/security-rules.md`, `.github/workflows/secret-scan.yml`, `.gitleaks.toml`, `.gitleaksignore`, `.github/workflows/claude-review.yml`.
-`agent-red-team.md` adds ONE path for its own trigger — `apps/web/e2e/redteam/` — and `/fullpush` step 7b honours it too; a spec-only change runs the agent while matching nothing above.
+`agent-red-team.md` adds ONE path for its own trigger — `apps/web/e2e/redteam/` — and `/fullpush` § Actions step 7b honours it too; a spec-only change runs the agent while matching nothing above.
 If yes, run red-team (opus) — maps changes to specs, then attacks the local stack: chases every new/changed primitive through the whole app, and for each proven exploit writes + runs a failing spec under `apps/web/e2e/redteam/` as evidence. Unproven gaps still get a coverage-gap report. If it flags affected specs, run `pnpm --filter @repo/web e2e:redteam`.
 
 ## The branch diff is the review artifact
 § Pre-Push Review Gate is the one review pass, on every branch whatever its commit count. Cross-commit defects are only visible here: a test assertion against prod code from another commit, a doc matrix against an earlier schema change, an error-handling pattern split across commits.
 
 ## Always diff against `origin/master`, never the bare local `master`
-**Staleness is not safe in one direction.** Usually over-reports, but can also HIDE a security path: if this branch REVERTS a change that landed upstream after the stale ref, the file is identical at both ends and drops out of the diff — the floor reads "no security path" and `/fullpush` 7b skips the MANDATORY red-team run.
+**Staleness is not safe in one direction.** Usually over-reports, but can also HIDE a security path: if this branch REVERTS a change that landed upstream after the stale ref, the file is identical at both ends and drops out of the diff — the floor reads "no security path" and `/fullpush` § Actions step 7b skips the MANDATORY red-team run.
 **Pick the right range form — NOT interchangeable.** Three-dot `origin/master...HEAD` for any DIFF (merge-base compare). Two-dot `origin/master..HEAD` only for COMMIT ENUMERATION (`git log`, `git rev-list --count`). Both need a freshly fetched base — `git fetch origin` first, every time.
 **Fail closed on an unresolvable base or a failed fetch** — a failed fetch usually leaves `origin/master` RESOLVABLE at its old value, so a resolvable-ref check alone does not catch it. Abort on a non-zero EXIT CODE from fetch, base resolution, or the diff — NOT on an empty result (a diff returning zero paths is a legitimate no-op; only an errored command means the scope is unknown).
 **Do NOT "solve" this by fast-forwarding local `master`** — `git fetch origin master:master` is refused whenever `master` is checked out in ANY worktree and on a non-fast-forward. Use `origin/master` in the revision expression instead. If a tool genuinely requires a local branch name: `git fetch origin master`, ABORT if it fails, compare `git rev-parse master origin/master`, **hard-stop if they differ or either fails to resolve**.
@@ -262,7 +262,7 @@ Collect ALL findings from ALL of a round's reviewers into **ONE fixup commit**, 
 ### Anti-pattern (what this rule exists to stop)
 Push the fix → notice a doc nit → commit it → push again → full CI + a second CI review for a change that could not have affected mergeability. Hold the process commit on its own branch instead.
 ### Interaction with the docs-before-push rule
-`/fullpush` step 7b requires docs, rules and mirrors committed BEFORE the push — same reason: land them in the FIRST push so there is no second one.
+`/fullpush` self-audit item 7b requires docs, rules and mirrors committed BEFORE the push — same reason: land them in the FIRST push so there is no second one.
 
 ---
 
@@ -279,7 +279,7 @@ A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/**/*.md`, `CL
 | `.claude/rules/*.md` | `security.md` loads on matching paths (its `paths:` frontmatter) |
 | `.github/review/security-rules.md` | the CI reviewer's per-path security rules |
 | `.claude/agents/*.md` | `security-auditor.md` is the BLOCKING pre-push gate |
-| `.claude/commands/*.md` | slash commands restate gate lists |
+| `.claude/commands/*.md` | slash commands restate some gate rules (e.g. `fullpush.md` § Actions 7b red-team path set, `wrapup.md` red-team write scope) |
 | `.claude/skills/**/*.md` (recursive) | loaded as write-time guidance; enumerate at sweep time with `find .claude/skills -name '*.md'` |
 | `.spec-workflow/specs/**` — TRACKED specs with open tasks only (`git ls-files .spec-workflow/specs`) | `§ Spec-as-context rule` makes an approved spec the source of truth over chat history, so a cap restated in one that still has open tasks is a live mirror. A spec whose tasks are all `[x]` is a historical record — leave it |
 | `.spec-workflow/steering/**` | ALWAYS live — steering docs are re-read at planning time and are never superseded the way a completed spec is. `structure.md` and `tech.md` restate layout and stack mechanics, and both went stale in this very slice |
@@ -288,7 +288,7 @@ A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/**/*.md`, `CL
 | any OTHER binding doc that re-states the mechanics — notably `docs/database.md` | a CLASS, not a path. Enumerate by asking "what else asserts this claim?" |
 
 **Grep is a FIRST PASS, not the sweep.** Grep every fixed path for old and new wording — a phrase-grep cannot find a PARAPHRASE, so read the affected section and its mirrors end-to-end when a change retires a CLAIM rather than a string. A restatement that merely POINTS at the rule needs no edit; one that RE-STATES the mechanics does.
-**The file that DEFINES the rule is a mirror of itself.** Editing one clause of a `.claude/rules/*.md` or `.claude/agents/*.md` file leaves its OTHER clauses restating the old claim — read that file end-to-end before committing. A phrase-grep finds the canonical string; only the full read catches a same-file paraphrase.
+**The file that DEFINES the rule is a mirror of itself.** Editing one clause of a `.claude/rules/*.md`, `.claude/skills/**/*.md` or `.claude/agents/*.md` file leaves its OTHER clauses restating the old claim — read that file end-to-end before committing. A phrase-grep finds the canonical string; only the full read catches a same-file paraphrase.
 **Write the mirror from the canonical TEXT, then diff it clause by clause** — never from memory. Re-read every mirror when the canonical changes.
 **Sweep completeness — done when it passes these checks, not when run:**
 1. Walk every reported hit to a terminal disposition — APPLIED or SKIPPED-with-reason — before committing.
@@ -299,7 +299,7 @@ A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/**/*.md`, `CL
 ## QA pipeline
 Lefthook enforces mechanical gates (blocking). Command list is DATA in `.claude/pipeline.json` — do
 not enumerate it here (`.claude/pipeline.test.mjs` fails if it and `lefthook.yml` disagree).
-- **pre-commit:** mechanical guards. While the review-gate lock is set, a commit touching a non-exempt path is refused. The unit suite runs at `/fullpush` step 4, the integration tier only in CI.
+- **pre-commit:** mechanical guards. While the review-gate lock is set, a commit touching a non-exempt path is refused. The unit suite runs at `/fullpush` § Actions step 4, the integration tier only in CI.
 - **commit-msg:** conventional commit format; the review-gate lock refusal (the same guard as pre-commit, which runs here on every commit including an empty-index one); an existing `docs/decisions.md` line is never edited except to append a marker (Decision 86) — escape hatch: `Ledger-edit-ok: <N|header> — <reason>` trailer.
 - **CI `lint` (pull_request only):** docs-freshness guard (`.claude/hooks/check-docs-freshness.mjs`) — a change to covered code needs its page `.md` changed or trailer `Docs-unchanged: <page> — <reason>`.
 - **CI `Secret Scan` (every PR, push to master, weekly, manual):** gitleaks, `.gitleaks.toml` + `.gitleaksignore`.

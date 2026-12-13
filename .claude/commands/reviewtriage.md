@@ -57,19 +57,11 @@ Load the `review-gate` skill first.
 - Real bug (wrong output, crash, data loss)
 - Security gap (auth bypass, injection, DoS, answer exposure)
 - Violates a rule in the `code-style` skill (`.claude/skills/code-style/`) or `security.md`
-- **Any finding fixable in < 10 lines, regardless of category** — a one-line doc typo doesn't need a GitHub Issue, just fix it
+- Any finding the default-APPLY rule covers (`.claude/skills/review-gate/agent-workflow.md` § Apply-vs-Defer Discipline > When to APPLY)
 
 ### Defer if:
 
-`.claude/skills/review-gate/agent-workflow.md § Apply-vs-Defer Discipline` is binding here and **default is APPLY**. DEFER
-requires **all three** of: ≥ 30 LOC estimated (code + tests + docs), a genuinely separate concern
-that could stand as its own PR, and a design decision this PR does not establish. A finding that
-meets only one — "it's just a UX enhancement", "it's only a coverage gap", "it's a big doc rewrite" —
-is an APPLY, not a defer. Each of these used to be listed here as an independent defer criterion;
-they are not, and the looser list is what let deferrals accumulate.
-
-Every deferred issue carries effort (S/M/L) + priority (P0–P2) + acceptance criteria + a link to the
-originating finding.
+`.claude/skills/review-gate/agent-workflow.md` § Apply-vs-Defer Discipline is binding here: default APPLY; DEFER criteria and the deferred-issue contents are in § When to DEFER and § What every deferred issue must include.
 
 ### Skip if:
 - False positive (the reviewer misread the code)
