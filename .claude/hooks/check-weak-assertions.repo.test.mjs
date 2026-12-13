@@ -198,6 +198,7 @@ test('mutations file grades always-passes, always-blocks and both mechanism muta
     assert.ok(ids.includes(id), id)
 })
 
+// GROUP: check-weak-assertions-tsx-as-ts
 test('the committed baseline exists and the live tree passes --all', () => {
   assert.ok(existsSync(join(ROOT, BASELINE)))
   const r = run({ dir: ROOT }, ['--all'])
