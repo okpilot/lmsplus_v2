@@ -11,7 +11,7 @@
 - Re-run the command. Each failure must be an assertion failure for the behaviour the acceptance criterion states — not a syntax or fixture error; a module-not-found error is valid only for a module the plan creates.
 - Check every acceptance criterion maps to a test, or the agent says it cannot test it.
 - Commit the tests before dispatching a worktree-isolated implementer; otherwise they ride the execute or fixup commit.
-- Name the test files read-only in every execute brief.
+- Name the test files read-only in every execute brief. The implementer works from the RED set per `.claude/skills/tdd/SKILL.md`.
 - Mutation entries (`*.mutations.json`) and their `// GROUP:` marker lines are written after execute, by the implementer.
 - A wrong test: sharpen its acceptance criterion in the plan, have the revised plan re-approved, then re-dispatch test-author with the same template.
 ### NEVER
