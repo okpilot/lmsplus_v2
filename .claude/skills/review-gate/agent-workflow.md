@@ -58,7 +58,7 @@ Run plan-critic (sonnet) via the Agent tool after validation, before presenting 
 **Skip condition:** single-file changes under 10 lines, except a fixup after a review round.
 **Timeout:** warn past 60s for plans up to 10 files, 120s beyond.
 ### DO
-- Run validation for every change except a single-file edit under 10 lines. No shortcuts.
+- Run validation for every change except a single-file edit under 10 lines, except a fixup after a review round. No shortcuts.
 - Run the interview for every change except a single-file edit under 10 lines unless auto-skip conditions apply.
 - Run plan-critic on every plan before user approval.
 - Include test updates in the plan, not as an afterthought.
@@ -69,7 +69,7 @@ Run plan-critic (sonnet) via the Agent tool after validation, before presenting 
 ### NEVER
 - Skip validation because the change "seems simple."
 - Skip the interview silently — state "No ambiguities identified" or present questions.
-- Skip plan-critic for every change except a single-file edit under 10 lines.
+- Skip plan-critic for every change except a single-file edit under 10 lines, except a fixup after a review round.
 - Proceed to execution with unresolved plan-critic ISSUE/CRITICAL findings.
 - Implement first and fix tests/docs later — plan them together.
 - Guess at existing behavior — read the code and tests to verify.

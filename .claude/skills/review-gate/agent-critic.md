@@ -36,7 +36,7 @@ Governs every reviewer in the pre-push gate. NOT plan-critic, which runs ONCE (�
   - Sonnet is the floor for review work; Haiku stays for mechanical checks (doc-updater).
 ## Handling Results
 ### DO
-- Run plan-critic on every plan except a single-file edit under 10 lines, after validation and before user approval.
+- Run plan-critic on every plan except a single-file edit under 10 lines, except a fixup after a review round, after validation and before user approval.
 - Fix all ISSUE and CRITICAL findings before proceeding to execution.
 - Run plan-critic **ONCE** per plan — no rounds, no ceiling. Fix APPLY-worthy findings and proceed. A redraft severe enough to be a different plan gets its own single run.
 - Treat SUGGESTION findings as non-blocking — note in the summary, do not gate.
