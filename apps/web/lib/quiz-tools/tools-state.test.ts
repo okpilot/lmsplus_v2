@@ -1,0 +1,474 @@
+import { describe, expect, it } from 'vitest'
+import {
+  initialToolsState,
+  type ToolId,
+  type ToolsAction,
+  type ToolsState,
+  toolsReducer,
+} from './tools-state'
+
+const run = (s: ToolsState, ...as: ToolsAction[]) => as.reduce(toolsReducer, s)
+const open = (...tools: ToolId[]): ToolsState => ({ ...initialToolsState, open: tools })
+const seg = { colour: 'red', kind: 'line', a: { x: 0.1, y: 0.1 }, b: { x: 0.9, y: 0.9 } } as const
+
+describe('initialToolsState', () => {
+  it('starts with everything closed and empty', () => {
+    expect(initialToolsState).toEqual({
+      open: [],
+      viewerOpen: false,
+      draw: false,
+      card: { minimised: false, optionsShown: true, pos: undefined },
+      windows: {},
+      calculator: undefined,
+      flightComputer: { side: 'wind', rotations: {}, pencil: [] },
+      plotter: undefined,
+      dividers: undefined,
+      figures: {},
+      nextId: 1,
+    })
+  })
+})
+
+describe('tool open, focus, close', () => {
+  it('opens a closed tool at the front', () => {
+    expect(run(open('plotter'), { type: 'tool/open', tool: 'dividers' }).open).toEqual([
+      'plotter',
+      'dividers',
+    ])
+  })
+
+  it('moves an already-open tool to the front without duplicating it', () => {
+    const s = run(open('plotter', 'dividers', 'calculator'), { type: 'tool/open', tool: 'plotter' })
+    expect(s.open).toEqual(['dividers', 'calculator', 'plotter'])
+  })
+
+  it('focus moves an open tool to the front', () => {
+    expect(run(open('plotter', 'dividers'), { type: 'tool/focus', tool: 'plotter' }).open).toEqual([
+      'dividers',
+      'plotter',
+    ])
+  })
+
+  it('focus and close on an absent tool return the same state', () => {
+    const s = open('plotter')
+    expect(toolsReducer(s, { type: 'tool/focus', tool: 'dividers' })).toBe(s)
+    expect(toolsReducer(s, { type: 'tool/close', tool: 'dividers' })).toBe(s)
+  })
+
+  it('close removes the tool and keeps the order of the others', () => {
+    expect(
+      run(open('plotter', 'dividers', 'calculator'), { type: 'tool/close', tool: 'dividers' }).open,
+    ).toEqual(['plotter', 'calculator'])
+  })
+
+  it('keeps poses and tool state across close and reopen', () => {
+    const calc = { display: '42' }
+    const s = run(
+      initialToolsState,
+      { type: 'tool/open', tool: 'calculator' },
+      { type: 'tool/open', tool: 'flightComputer' },
+      { type: 'tool/open', tool: 'plotter' },
+      { type: 'tool/open', tool: 'dividers' },
+      { type: 'window/move', tool: 'calculator', pos: { x: 5, y: 6 } },
+      { type: 'plotter/set', pose: { x: 1, y: 2, rotation: 3 } },
+      { type: 'dividers/set', pose: { x: 4, y: 5, rotation: 6, spread: 7 } },
+      { type: 'calculator/set', value: calc },
+      { type: 'fc/rotate', disc: 'calc-inner', angle: 33 },
+    )
+    const after = run(
+      s,
+      { type: 'tool/close', tool: 'calculator' },
+      { type: 'tool/close', tool: 'flightComputer' },
+      { type: 'tool/close', tool: 'plotter' },
+      { type: 'tool/close', tool: 'dividers' },
+      { type: 'tool/open', tool: 'calculator' },
+    )
+    expect(after.windows).toEqual({ calculator: { x: 5, y: 6 } })
+    expect(after.plotter).toEqual({ x: 1, y: 2, rotation: 3 })
+    expect(after.dividers).toEqual({ x: 4, y: 5, rotation: 6, spread: 7 })
+    expect(after.calculator).toBe(calc)
+    expect(after.flightComputer.rotations).toEqual({ 'calc-inner': 33 })
+  })
+})
+
+describe('viewer and draw', () => {
+  it('viewer/open sets viewerOpen', () => {
+    expect(toolsReducer(initialToolsState, { type: 'viewer/open' }).viewerOpen).toBe(true)
+  })
+
+  it('viewer/close clears viewerOpen and draw and leaves card, open and figures alone', () => {
+    const s = run(
+      open('plotter'),
+      { type: 'card/set', minimised: true },
+      { type: 'marks/add', questionId: 'q', mark: seg },
+      { type: 'viewer/open' },
+      { type: 'draw/set', on: true },
+    )
+    expect(s.draw).toBe(true)
+    const closed = toolsReducer(s, { type: 'viewer/close' })
+    expect(closed.viewerOpen).toBe(false)
+    expect(closed.draw).toBe(false)
+    expect(closed.card).toBe(s.card)
+    expect(closed.open).toBe(s.open)
+    expect(closed.figures).toBe(s.figures)
+  })
+
+  it('draw/set is ignored while the viewer is closed and toggles while it is open', () => {
+    expect(toolsReducer(initialToolsState, { type: 'draw/set', on: true })).toBe(initialToolsState)
+    const v = toolsReducer(initialToolsState, { type: 'viewer/open' })
+    const on = toolsReducer(v, { type: 'draw/set', on: true })
+    expect(on.draw).toBe(true)
+    expect(toolsReducer(on, { type: 'draw/set', on: false }).draw).toBe(false)
+  })
+})
+
+describe('card and window placement', () => {
+  it('card/set merges minimised and optionsShown independently', () => {
+    const a = toolsReducer(initialToolsState, { type: 'card/set', minimised: true })
+    expect(a.card).toEqual({ minimised: true, optionsShown: true, pos: undefined })
+    const b = toolsReducer(a, { type: 'card/set', optionsShown: false })
+    expect(b.card).toEqual({ minimised: true, optionsShown: false, pos: undefined })
+  })
+
+  it('card/move sets the card position', () => {
+    expect(
+      toolsReducer(initialToolsState, { type: 'card/move', pos: { x: 3, y: 4 } }).card.pos,
+    ).toEqual({
+      x: 3,
+      y: 4,
+    })
+  })
+
+  it('window/move sets one tool and leaves the other untouched', () => {
+    const s = run(
+      initialToolsState,
+      { type: 'window/move', tool: 'calculator', pos: { x: 1, y: 2 } },
+      { type: 'window/move', tool: 'flightComputer', pos: { x: 9, y: 8 } },
+      { type: 'window/move', tool: 'calculator', pos: { x: 5, y: 5 } },
+    )
+    expect(s.windows).toEqual({ calculator: { x: 5, y: 5 }, flightComputer: { x: 9, y: 8 } })
+  })
+})
+
+describe('calculator slot', () => {
+  it('stores the value by reference', () => {
+    const value = { anything: [1, 2] }
+    expect(toolsReducer(initialToolsState, { type: 'calculator/set', value }).calculator).toBe(
+      value,
+    )
+  })
+})
+
+describe('flight computer and poses', () => {
+  it('stores side and per-disc rotation as given', () => {
+    const s = run(
+      initialToolsState,
+      { type: 'fc/side', side: 'calculator' },
+      { type: 'fc/rotate', disc: 'calc-rear', angle: 400 },
+      { type: 'fc/rotate', disc: 'wind-inner', angle: -20 },
+    )
+    expect(s.flightComputer.side).toBe('calculator')
+    expect(s.flightComputer.rotations).toEqual({ 'calc-rear': 400, 'wind-inner': -20 })
+  })
+
+  it('assigns unique pencil ids from nextId and clears all pencil marks', () => {
+    const s = run(
+      initialToolsState,
+      {
+        type: 'fc/pencil-add',
+        mark: { side: 'wind', layer: 'fixed', kind: 'dot', x: 0.1, y: 0.2 },
+      },
+      {
+        type: 'fc/pencil-add',
+        mark: {
+          side: 'calculator',
+          layer: 'calc-inner',
+          kind: 'path',
+          pts: [
+            [0, 0],
+            [0.1, 0.1],
+          ],
+        },
+      },
+    )
+    expect(s.flightComputer.pencil.map((p) => p.id)).toEqual([1, 2])
+    expect(s.nextId).toBe(3)
+    expect(toolsReducer(s, { type: 'fc/pencil-clear' }).flightComputer.pencil).toEqual([])
+  })
+
+  it('stores plotter and dividers poses', () => {
+    const s = run(
+      initialToolsState,
+      { type: 'plotter/set', pose: { x: 1, y: 2, rotation: 30 } },
+      { type: 'dividers/set', pose: { x: 3, y: 4, rotation: 5, spread: 20 } },
+    )
+    expect(s.plotter).toEqual({ x: 1, y: 2, rotation: 30 })
+    expect(s.dividers).toEqual({ x: 3, y: 4, rotation: 5, spread: 20 })
+  })
+})
+
+describe('figure marks', () => {
+  it('adds marks in order with unique ids across questions, clearing redo and sanitising', () => {
+    const s = run(
+      initialToolsState,
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/add', questionId: 'B', mark: seg },
+      { type: 'marks/add', questionId: 'A', mark: { ...seg, a: { x: -4, y: 0.5 } } },
+    )
+    const a = s.figures.A!.marks
+    expect(a.map((m) => m.id)).toEqual([1, 3])
+    expect(s.figures.B!.marks.map((m) => m.id)).toEqual([2])
+    expect(a[1]).toEqual({
+      id: 3,
+      colour: 'red',
+      kind: 'line',
+      a: { x: 0, y: 0.5 },
+      b: { x: 0.9, y: 0.9 },
+    })
+  })
+
+  it('clears redo when a new mark is added', () => {
+    const s = run(
+      initialToolsState,
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/undo', questionId: 'A' },
+    )
+    expect(s.figures.A!.redo.length).toBe(1)
+    expect(
+      toolsReducer(s, { type: 'marks/add', questionId: 'A', mark: seg }).figures.A!.redo,
+    ).toEqual([])
+  })
+
+  it('drops a non-finite mark and an empty pen mark without changing state', () => {
+    expect(
+      toolsReducer(initialToolsState, {
+        type: 'marks/add',
+        questionId: 'A',
+        mark: { ...seg, b: { x: Number.NaN, y: 0 } },
+      }),
+    ).toBe(initialToolsState)
+    expect(
+      toolsReducer(initialToolsState, {
+        type: 'marks/add',
+        questionId: 'A',
+        mark: { colour: 'blue', kind: 'pen', points: [] },
+      }),
+    ).toBe(initialToolsState)
+  })
+
+  it('undo moves the last mark to redo and redo restores it', () => {
+    const added = run(
+      initialToolsState,
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/add', questionId: 'A', mark: seg },
+    )
+    const undone = toolsReducer(added, { type: 'marks/undo', questionId: 'A' })
+    expect(undone.figures.A!.marks.map((m) => m.id)).toEqual([1])
+    expect(undone.figures.A!.redo.map((m) => m.id)).toEqual([2])
+    const redone = toolsReducer(undone, { type: 'marks/redo', questionId: 'A' })
+    expect(redone.figures.A).toEqual(added.figures.A)
+  })
+
+  it('undo and redo on an unknown or empty question return the same state and add no key', () => {
+    const s = toolsReducer(initialToolsState, { type: 'marks/add', questionId: 'A', mark: seg })
+    expect(toolsReducer(s, { type: 'marks/undo', questionId: 'ghost' })).toBe(s)
+    expect(toolsReducer(s, { type: 'marks/redo', questionId: 'ghost' })).toBe(s)
+    expect(toolsReducer(s, { type: 'marks/redo', questionId: 'A' })).toBe(s)
+    expect(Object.keys(s.figures)).toEqual(['A'])
+  })
+
+  it('leaves another question reference-identical when drawing, undoing or clearing', () => {
+    const base = run(
+      initialToolsState,
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/add', questionId: 'B', mark: seg },
+    )
+    const a = base.figures.A
+    expect(a).toBeTruthy()
+    const afterAll = run(
+      base,
+      { type: 'marks/add', questionId: 'B', mark: seg },
+      { type: 'marks/undo', questionId: 'B' },
+      { type: 'marks/clear', questionId: 'B' },
+    )
+    expect(afterAll.figures.A).toBe(a)
+  })
+
+  it('clear empties marks and redo for that question only', () => {
+    const s = run(
+      initialToolsState,
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/undo', questionId: 'A' },
+      { type: 'marks/add', questionId: 'B', mark: seg },
+      { type: 'marks/clear', questionId: 'A' },
+    )
+    expect(s.figures.A).toEqual({ marks: [], redo: [] })
+    expect(s.figures.B!.marks.length).toBe(1)
+  })
+
+  it('clear drops redo entries even when no marks remain', () => {
+    const s = run(
+      initialToolsState,
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/undo', questionId: 'A' },
+      { type: 'marks/clear', questionId: 'A' },
+    )
+    expect(s.figures.A).toEqual({ marks: [], redo: [] })
+  })
+
+  it('clear on an unknown or already-empty question returns the same state', () => {
+    const s = run(
+      initialToolsState,
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/clear', questionId: 'A' },
+    )
+    expect(toolsReducer(s, { type: 'marks/clear', questionId: 'A' })).toBe(s)
+    expect(toolsReducer(s, { type: 'marks/clear', questionId: 'ghost' })).toBe(s)
+    expect(Object.keys(s.figures)).toEqual(['A'])
+  })
+})
+
+describe('reducer invariants', () => {
+  it('keeps open free of duplicates and figures keyed only by dispatched question ids', () => {
+    const tools: ToolId[] = ['calculator', 'flightComputer', 'plotter', 'dividers']
+    const qs = ['q1', 'q2', 'q3']
+    let seed = 0x9e3779b9
+    const next = () => {
+      seed = (seed + 0x6d2b79f5) | 0
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+    const rnd = (n: number) => Math.floor(next() * n)
+    const seen = new Set<string>()
+    let s = initialToolsState
+    const used = new Set<string>()
+    for (let i = 0; i < 500; i++) {
+      const t = tools[rnd(4)]!
+      const q = qs[rnd(3)]!
+      const choices: ToolsAction[] = [
+        { type: 'tool/open', tool: t },
+        { type: 'tool/focus', tool: t },
+        { type: 'tool/close', tool: t },
+        { type: 'card/move', pos: { x: rnd(100), y: rnd(100) } },
+        { type: 'marks/add', questionId: q, mark: seg },
+        { type: 'marks/undo', questionId: q },
+        { type: 'marks/redo', questionId: q },
+        { type: 'marks/clear', questionId: q },
+      ]
+      const a = choices[rnd(choices.length)]!
+      seen.add(a.type)
+      if (a.type === 'marks/add') used.add(a.questionId)
+      s = toolsReducer(s, a)
+      expect(new Set(s.open).size).toBe(s.open.length)
+    }
+    expect([...seen].sort()).toEqual([
+      'card/move',
+      'marks/add',
+      'marks/clear',
+      'marks/redo',
+      'marks/undo',
+      'tool/close',
+      'tool/focus',
+      'tool/open',
+    ])
+    expect(used.size).toBeGreaterThan(0)
+    expect(Object.keys(s.figures).sort()).toEqual([...used].sort())
+  }, 30_000)
+})
+
+describe('pencil mark sanitising', () => {
+  const base = { side: 'wind', layer: 'fixed' } as const
+  const add = (mark: Parameters<typeof toolsReducer>[1] extends infer A ? A : never) =>
+    toolsReducer(initialToolsState, mark)
+  const pencil = (mark: Extract<ToolsAction, { type: 'fc/pencil-add' }>['mark']) =>
+    add({ type: 'fc/pencil-add', mark })
+
+  it('drops a dot with a non-finite coordinate and keeps nextId', () => {
+    const s = pencil({ ...base, kind: 'dot', x: Number.NaN, y: 0 })
+    expect(s).toBe(initialToolsState)
+    expect(s.nextId).toBe(1)
+  })
+
+  it('drops a line with a non-finite coordinate and keeps nextId', () => {
+    const s = pencil({ ...base, kind: 'line', x1: 0, y1: 0, x2: Number.POSITIVE_INFINITY, y2: 0 })
+    expect(s).toBe(initialToolsState)
+    expect(s.nextId).toBe(1)
+  })
+
+  it('drops a path with no points', () => {
+    const s = pencil({ ...base, kind: 'path', pts: [] })
+    expect(s).toBe(initialToolsState)
+    expect(s.nextId).toBe(1)
+  })
+
+  it('drops a path containing a non-finite point', () => {
+    const s = pencil({
+      ...base,
+      kind: 'path',
+      pts: [
+        [Number.NaN, 0],
+        [0.1, 0.1],
+      ],
+    })
+    expect(s).toBe(initialToolsState)
+  })
+
+  it('clamps dot, line and path coordinates to -0.5..0.5', () => {
+    const dot = pencil({ ...base, kind: 'dot', x: 0.9, y: -0.9 })
+    const line = pencil({ ...base, kind: 'line', x1: -2, y1: 0.1, x2: 0.7, y2: -0.6 })
+    const path = pencil({
+      ...base,
+      kind: 'path',
+      pts: [
+        [0.8, 0.2],
+        [-0.9, -0.1],
+      ],
+    })
+    expect(dot.flightComputer.pencil).toEqual([{ ...base, id: 1, kind: 'dot', x: 0.5, y: -0.5 }])
+    expect(line.flightComputer.pencil).toEqual([
+      { ...base, id: 1, kind: 'line', x1: -0.5, y1: 0.1, x2: 0.5, y2: -0.5 },
+    ])
+    expect(path.flightComputer.pencil).toEqual([
+      {
+        ...base,
+        id: 1,
+        kind: 'path',
+        pts: [
+          [0.5, 0.2],
+          [-0.5, -0.1],
+        ],
+      },
+    ])
+  })
+})
+
+describe('non-finite numbers in poses and placement', () => {
+  const NaN_ = Number.NaN
+  const Inf = Number.POSITIVE_INFINITY
+  const s = initialToolsState
+  const pose = { x: 1, y: 2, rotation: 3 }
+  const dpose = { x: 1, y: 2, rotation: 3, spread: 4 }
+
+  it.each<[string, ToolsAction]>([
+    ['fc/rotate NaN angle', { type: 'fc/rotate', disc: 'wind-inner', angle: NaN_ }],
+    ['plotter NaN rotation', { type: 'plotter/set', pose: { ...pose, rotation: NaN_ } }],
+    ['plotter -Infinity x', { type: 'plotter/set', pose: { ...pose, x: -Inf } }],
+    ['dividers Infinity spread', { type: 'dividers/set', pose: { ...dpose, spread: Inf } }],
+    ['dividers NaN y', { type: 'dividers/set', pose: { ...dpose, y: NaN_ } }],
+    ['card/move NaN x', { type: 'card/move', pos: { x: NaN_, y: 0 } }],
+    ['window/move Infinity y', { type: 'window/move', tool: 'calculator', pos: { x: 0, y: Inf } }],
+  ])('ignores %s and returns the same state', (_name, action) => {
+    expect(toolsReducer(s, action)).toBe(s)
+  })
+
+  it('window/move with a non-finite position creates no windows entry', () => {
+    const out = toolsReducer(s, {
+      type: 'window/move',
+      tool: 'flightComputer',
+      pos: { x: NaN_, y: 1 },
+    })
+    expect(Object.keys(out.windows)).toEqual([])
+  })
+})
