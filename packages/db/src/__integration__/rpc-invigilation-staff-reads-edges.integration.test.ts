@@ -9,6 +9,15 @@ const admin = getAdminClient()
 const PW = 'test-pass-123'
 const DAY = 86_400_000
 
+// Deadlock with parallel integration workers; Postgres aborts the whole transaction, so a retry starts clean.
+const psqlTx = (sql: string): ReturnType<typeof psql> => {
+  let res = psql(`BEGIN; ${sql} COMMIT;`)
+  for (let attempt = 1; attempt < 3 && res.err.includes('deadlock detected'); attempt++) {
+    res = psql(`BEGIN; ${sql} COMMIT;`)
+  }
+  return res
+}
+
 type Row = Record<string, unknown>
 type Res = { data: unknown; error: { message: string } | null }
 type Client = Awaited<ReturnType<typeof getAuthenticatedClient>>
@@ -378,7 +387,7 @@ describe('RPC: invigilation staff reads — edges', () => {
     const control = await sitting(-1)
     const fn = `fx_e8_trip_${suffix.replaceAll('-', '_')}`
     const ids = `'${main}', '${control}'`
-    const setup = psql(
+    const setup = psqlTx(
       `CREATE FUNCTION public.${fn}() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'fx_e8_write_attempted'; END $f$; CREATE TRIGGER ${fn}_s BEFORE UPDATE ON public.exam_sittings FOR EACH ROW WHEN (NEW.id IN (${ids})) EXECUTE FUNCTION public.${fn}(); CREATE TRIGGER ${fn}_a BEFORE INSERT ON public.audit_events FOR EACH ROW WHEN (NEW.resource_id IN (${ids})) EXECUTE FUNCTION public.${fn}();`,
     )
     let failure: unknown
@@ -411,7 +420,7 @@ describe('RPC: invigilation staff reads — edges', () => {
     } catch (e) {
       failure = e
     }
-    const teardown = psql(
+    const teardown = psqlTx(
       `DROP TRIGGER IF EXISTS ${fn}_s ON public.exam_sittings; DROP TRIGGER IF EXISTS ${fn}_a ON public.audit_events; DROP FUNCTION IF EXISTS public.${fn}();`,
     )
     if (failure) throw failure
