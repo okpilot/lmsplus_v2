@@ -41,9 +41,9 @@ const DIAGRAM_ZONES = [
 const DIAGRAM_LABELS = ['Upwind Leg', 'Crosswind Leg', 'Downwind Leg', 'Base Leg (unused)'].map(
   (text) => ({ id: deriveLabelId(text), text }),
 )
-const DIAGRAM_ANSWER = [0, 1, 2].map((i) => ({
-  zone_id: DIAGRAM_ZONES[i].id,
-  label_id: DIAGRAM_LABELS[i].id,
+const DIAGRAM_ANSWER = DIAGRAM_ZONES.slice(0, 3).map((zone, i) => ({
+  zone_id: zone.id,
+  label_id: DIAGRAM_LABELS[i]?.id,
 }))
 const DIAGRAM_CONFIG = {
   image_ref: DIAGRAM_IMAGE_REF,
@@ -98,7 +98,8 @@ export function buildPart3Rows(
 ): Array<{ type: Part3Type; row: Record<string, unknown> }> {
   return subtopics.flatMap((sub) => {
     const types =
-      TYPES_BY_SUBTOPIC[sub.code] ?? Array(VFR_RT_P3_PER_SUBTOPIC).fill('multiple_choice')
+      TYPES_BY_SUBTOPIC[sub.code] ??
+      Array<Part3Type>(VFR_RT_P3_PER_SUBTOPIC).fill('multiple_choice')
     return types.map((type, i) => ({
       type,
       row: {
