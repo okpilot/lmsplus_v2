@@ -3,7 +3,6 @@ name: redteam
 description: Run the red team test suite and report results
 ---
 
-
 # /redteam — Red Team Test Suite
 
 Run the adversarial security test suite against local Supabase.
