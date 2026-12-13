@@ -63,13 +63,11 @@ lmsplusv2/
   §13.
 - **Sentry**: Error tracking and performance monitoring. Source map upload during build.
 - **Vercel**: Hosting with Skew Protection (7-day max age). Serverless functions for Server Actions.
-- **SonarCloud**: Static analysis with 80% new-code coverage gate.
-- **Codecov**: Coverage reporting with per-package flags (web, db).
 
 ### Monitoring & Dashboard Technologies
 
 - **Error tracking**: Sentry (`@sentry/nextjs` v11) with error boundaries and trace sampling (rates: `apps/web/sentry-traces-sampler.ts`).
-- **CI dashboards**: GitHub Actions for all pipelines. Codecov and SonarCloud dashboards for coverage/quality.
+- **CI dashboards**: GitHub Actions for all pipelines.
 - **Lighthouse CI**: Performance/accessibility audits, manual dispatch before release (min scores: a11y 0.9, best-practices 0.9, SEO 0.85).
 - **State management**: React Server Components (server state) + React hooks (client state). No Redux or external state library.
 
@@ -84,7 +82,7 @@ lmsplusv2/
 ### Code Quality Tools
 
 - **Lint & format**: Biome v2.6.9 (`biome.json`). Single binary replacing ESLint + Prettier. Rules: `noUnusedVariables`, `noUnusedImports`, `noExplicitAny`, `noVar` (all error). Formatting: 2-space indent, 100-char line width, single quotes, no semicolons, trailing commas.
-- **Static analysis**: SonarCloud (CI), GitHub CodeQL (weekly + on PRs), Biome's 450+ built-in rules.
+- **Static analysis**: GitHub CodeQL (weekly + on PRs), Biome's 450+ built-in rules.
 - **Testing**:
   - **Unit/integration**: Vitest with v8 coverage provider. 2000+ tests across 165+ files. Co-located with source files (no `__tests__/` directories). A second **app-layer DB integration tier** (`apps/web/vitest.integration.config.ts`, `*.integration.test.ts`) runs the real `apps/web` query code against a real local Postgres under RLS — closing the mocked-client schema blind spot (#925).
   - **E2E**: Playwright (17 specs covering login, quiz flow, admin tools, internal exams, settings, consent).
@@ -114,9 +112,8 @@ lmsplusv2/
 - **Target platform**: Vercel Pro (serverless, edge network). Skew Protection enabled with 7-day max age.
 - **Distribution**: SaaS -- users access via `https://lmsplus.app`.
 - **CI/CD pipelines** (GitHub Actions):
-  - `ci.yml`: lint, type-check, coverage (Vitest + v8), Codecov upload, dependency audit -- every PR + push to master
+  - `ci.yml`: lint, type-check, coverage (Vitest + v8), dependency audit -- every PR + push to master
   - `e2e.yml`: migration test (`supabase db reset --no-seed`), integration tests, Playwright E2E -- PRs + master + nightly
-  - `sonarcloud.yml`: SonarCloud static analysis -- PRs + master
   - `lighthouse.yml`: Lighthouse CI audits (3 runs, min scores enforced) -- `workflow_dispatch` only
   - `redteam.yml`: red-team security tests -- branches touching security-sensitive paths
   - `codeql.yml`: GitHub CodeQL for JS/TS -- PRs + master + weekly Monday 05:30 UTC
