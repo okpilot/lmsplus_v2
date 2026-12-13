@@ -1481,6 +1481,16 @@
       "replace": "",
       "expectRed": ["--shard 2/2 of a one-mutation guard exits 2 and spawns no suite"],
       "note": "An empty shard must exit 2."
+    },
+    {
+      "id": "buildgradetasks-shard-filter-dropped",
+      "find": "shard ? shardSlice(data.mutations, shard.n, shard.m) : data.mutations",
+      "replace": "data.mutations",
+      "expectRed": [
+        "--shard 1/2 of a two-mutation guard grades only the first mutation",
+        "--shard 2/2 of a two-mutation guard grades only the second mutation"
+      ],
+      "note": "A shard must grade only its own slice."
     }
   ],
   "notEncoded": [

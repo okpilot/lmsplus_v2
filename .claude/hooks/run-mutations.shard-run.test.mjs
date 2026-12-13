@@ -26,8 +26,8 @@ after(() => {
   for (const d of dirs) rmSync(d, { recursive: true, force: true })
 })
 
-/** A committed repo whose one data file holds ONE mutation that the suite catches. */
-function oneMutationRepo() {
+/** A committed repo whose one data file holds `ids.length` mutations the suite catches. */
+function mutationRepo(ids) {
   const dir = mkdtempSync(join(tmpdir(), 'rm-shard-run-'))
   dirs.push(dir)
   const g = (args) => {
@@ -35,14 +35,18 @@ function oneMutationRepo() {
     assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`)
   }
   g(['init', '-q', '.'])
-  writeFileSync(join(dir, 'target.mjs'), "export const f = () => 'one'\n")
+  const names = ['one', 'two']
+  writeFileSync(
+    join(dir, 'target.mjs'),
+    ids.map((_, i) => `export const f${i} = () => '${names[i]}'\n`).join(''),
+  )
   writeFileSync(
     join(dir, 'target.test.mjs'),
     [
       "import assert from 'node:assert/strict'",
       "import test from 'node:test'",
-      "import { f } from './target.mjs'",
-      "test('one', () => { assert.equal(f(), 'one') })",
+      `import { ${ids.map((_, i) => `f${i}`).join(', ')} } from './target.mjs'`,
+      ...ids.map((_, i) => `test('${names[i]}', () => { assert.equal(f${i}(), '${names[i]}') })`),
       '',
     ].join('\n'),
   )
@@ -52,13 +56,21 @@ function oneMutationRepo() {
     JSON.stringify({
       target: 'target.mjs',
       suites: ['target.test.mjs'],
-      mutations: [{ id: 'm-one', find: "'one'", replace: "'ONE'", expectRed: ['one'] }],
+      mutations: ids.map((id, i) => ({
+        id,
+        find: `'${names[i]}'`,
+        replace: `'${names[i].toUpperCase()}'`,
+        expectRed: [names[i]],
+      })),
     }),
   )
   g(['add', '-A'])
   g(['-c', 'user.email=test@test', '-c', 'user.name=test', 'commit', '-q', '-m', 'init'])
   return dir
 }
+
+const oneMutationRepo = () => mutationRepo(['m-one'])
+const twoMutationRepo = () => mutationRepo(['m-one', 'm-two'])
 
 const run = (dir, shard) =>
   runNode('harness', [HARNESS, '--guard', 'solo', '--shard', shard], { cwd: dir, env })
@@ -75,4 +87,24 @@ test('--shard 2/2 of a one-mutation guard exits 2 and spawns no suite', () => {
 test('--shard 1/1 of a one-mutation guard still grades it and exits 0', () => {
   const r = run(oneMutationRepo(), '1/1')
   assert.equal(r.status, 0, `stdout:\n${r.stdout}\nstderr:\n${r.stderr}`)
+})
+
+// MUTATION: replace `shard ? shardSlice(data.mutations, shard.n, shard.m) : data.mutations` in modeRun with `data.mutations` → every shard grades every mutation.
+// GROUP: buildgradetasks-shard-filter-dropped
+test('--shard 1/2 of a two-mutation guard grades only the first mutation', () => {
+  const r = run(twoMutationRepo(), '1/2')
+  assert.equal(r.status, 0, `stdout:\n${r.stdout}\nstderr:\n${r.stderr}`)
+  assert.match(r.stdout, /CAUGHT\s+m-one/)
+  assert.doesNotMatch(r.stdout, /m-two/)
+  assert.match(r.stdout, /shard 1\/2: 1 of 2 mutations run/)
+})
+
+// MUTATION: replace `shard ? shardSlice(data.mutations, shard.n, shard.m) : data.mutations` in modeRun with `data.mutations` → every shard grades every mutation.
+// GROUP: buildgradetasks-shard-filter-dropped
+test('--shard 2/2 of a two-mutation guard grades only the second mutation', () => {
+  const r = run(twoMutationRepo(), '2/2')
+  assert.equal(r.status, 0, `stdout:\n${r.stdout}\nstderr:\n${r.stderr}`)
+  assert.match(r.stdout, /CAUGHT\s+m-two/)
+  assert.doesNotMatch(r.stdout, /m-one/)
+  assert.match(r.stdout, /shard 2\/2: 1 of 2 mutations run/)
 })
