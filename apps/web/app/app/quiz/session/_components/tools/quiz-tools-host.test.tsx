@@ -304,13 +304,24 @@ describe('QuizToolsHost native button activation', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('inserts 7 once and does not evaluate on Enter with focus on keypad 7', async () => {
+  it('evaluates the entry once on Enter after clicking keypad 7', async () => {
     render(<Harness />)
     fireEvent.click(toggle())
-    key('7').focus()
+    await userEvent.click(key('7'))
     await userEvent.keyboard('{Enter}')
     expect(screen.getByTestId('calculator-input')).toHaveTextContent(/^7$/)
-    expect(screen.getByTestId('calculator-result')).not.toHaveTextContent('7')
+    expect(screen.getByTestId('calculator-result')).toHaveTextContent(/^7$/)
+  })
+
+  it('evaluates 1+2 to 3 on Enter with focus on the clicked keypad 2, without inserting another 2', async () => {
+    render(<Harness />)
+    fireEvent.click(toggle())
+    await userEvent.click(key('1'))
+    await userEvent.click(key('+'))
+    await userEvent.click(key('2'))
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByTestId('calculator-result')).toHaveTextContent(/^3$/)
+    expect(screen.getByTestId('calculator-input')).toHaveTextContent(/^1\+2$/)
   })
 
   it('inserts 7 once on Space with focus on keypad 7', async () => {

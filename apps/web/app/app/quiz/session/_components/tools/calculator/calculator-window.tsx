@@ -9,7 +9,8 @@ import { CalculatorPanel } from './calculator-panel'
 /** The calculator as a non-modal window (floating from `sm`, full screen below). */
 export function CalculatorWindow({ tools }: Readonly<{ tools: QuizTools }>) {
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) return
+    const native = e.target instanceof HTMLButtonElement && !e.target.hasAttribute('data-calc-key')
+    if (e.key === 'Enter' && native) return
     const action = keyToAction(e)
     if (!action) return
     e.preventDefault()

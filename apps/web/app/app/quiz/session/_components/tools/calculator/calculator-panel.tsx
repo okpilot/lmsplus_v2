@@ -39,6 +39,7 @@ function CalcKey({ cell, shift, state, onPress }: Readonly<CalcKeyProps>) {
   return (
     <Button
       type="button"
+      data-calc-key=""
       variant={style.variant}
       aria-label={second?.aria ?? def.aria}
       aria-pressed={pressed}

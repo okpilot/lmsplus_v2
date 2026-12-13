@@ -20,8 +20,9 @@ function place(root: HTMLElement): Pt {
 }
 
 /**
- * Desktop only. Places the window once, left of the question column or in the
- * bottom-right corner, and pulls it back into view when the viewport shrinks.
+ * Desktop only. Places an unplaced window left of the question column or in the
+ * bottom-right corner. Clamps a stored position into view on mount, when
+ * desktop turns true, and when the viewport shrinks.
  */
 export function useToolWindowPos(a: {
   root: RefObject<HTMLElement | null>
@@ -32,8 +33,14 @@ export function useToolWindowPos(a: {
   const { root, pos, desktop, onMove } = a
 
   useLayoutEffect(() => {
-    if (pos || !desktop || !root.current) return
-    onMove(place(root.current))
+    if (!desktop || !root.current) return
+    if (!pos) {
+      onMove(place(root.current))
+      return
+    }
+    const r = root.current.getBoundingClientRect()
+    const next = clampWindowPos({ pos, size: { w: r.width, h: r.height }, viewport: viewport() })
+    if (next.x !== pos.x || next.y !== pos.y) onMove(next)
   }, [root, pos, desktop, onMove])
 
   useEffect(() => {
