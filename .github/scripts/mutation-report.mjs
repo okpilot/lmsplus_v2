@@ -10,18 +10,25 @@ const BUDGET = 60000
 const REPLACEMENT_MAX = 200
 const SURVIVOR_STATUSES = new Set(['Survived', 'NoCoverage'])
 
+const entity = (c) => `&#${c.charCodeAt(0)};`
+
+function escapeCell(text) {
+  return String(text)
+    .replace(/\r?\n/g, ' ')
+    .replace(/[!-/:-@[-`{-~]/g, entity)
+}
+
+// Location and mutator cells keep `.` and `/` literal so paths stay readable.
 function cell(text) {
-  return text.replace(/\|/g, '\\|').replace(/`/g, '\\`').replace(/\r?\n/g, ' ')
+  return String(text)
+    .replace(/\r?\n/g, ' ')
+    .replace(/[!-\-:-@[-`{-~]/g, entity)
 }
 
 function replacementCell(replacement) {
   const text = String(replacement ?? '')
   const cut = text.length > REPLACEMENT_MAX ? `${text.slice(0, REPLACEMENT_MAX)}…` : text
-  const text2 = cut.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
-  const longest = Math.max(0, ...(text2.match(/`+/g) ?? []).map((r) => r.length))
-  const fence = '`'.repeat(longest + 1)
-  const pad = text2.startsWith('`') || text2.endsWith('`') ? ' ' : ''
-  return `${fence}${pad}${text2}${pad}${fence}`
+  return `<code>${escapeCell(cut)}</code>`
 }
 
 function collect(report) {

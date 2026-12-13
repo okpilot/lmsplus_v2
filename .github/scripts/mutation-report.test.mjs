@@ -55,7 +55,7 @@ test('AC1: CompileError, RuntimeError and Ignored are excluded from score; 0 val
   assert.ok(buildReport([{ label: 'db', report: none }], OPTS).includes('n/a'))
 })
 
-test('AC2: survivor row has label, path:line, mutator, status and replacement in backticks', () => {
+test('AC2: survivor row has label, path:line, mutator, status and replacement in a code element', () => {
   const r = rep({
     'app/auth/x.ts': [
       mutant('Survived', 42, { mutatorName: 'EqualityOperator', replacement: 'a !== b' }),
@@ -64,7 +64,7 @@ test('AC2: survivor row has label, path:line, mutator, status and replacement in
   const out = buildReport([{ label: 'web', report: r }], OPTS)
   const row = out.split('\n').find((l) => l.includes('app/auth/x.ts:42'))
   assert.ok(row, out)
-  for (const s of ['web', 'EqualityOperator', 'Survived', '`a !== b`'])
+  for (const s of ['web', 'EqualityOperator', 'Survived', '<code>a &#33;&#61;&#61; b</code>'])
     assert.ok(row.includes(s), s)
 })
 
@@ -74,24 +74,73 @@ test('AC2: NoCoverage mutants get a row', () => {
   assert.ok(out.split('\n').some((l) => l.includes('a.ts:7') && l.includes('NoCoverage')))
 })
 
-test('AC2: pipe and newline in replacement are escaped', () => {
-  const r = rep({ 'a.ts': [mutant('Survived', 1, { replacement: 'x | y\nline2' })] })
+const rowFor = (replacement, path = 'a.ts', line = 1) => {
+  const r = rep({ [path]: [mutant('Survived', line, { replacement })] })
   const out = buildReport([{ label: 'web', report: r }], OPTS)
-  const rows = out.split('\n').filter((l) => l.includes('a.ts:1'))
-  assert.equal(rows.length, 1, 'newline must not split the row')
-  assert.ok(!rows[0].includes('x | y'), 'raw pipe must be escaped')
-  assert.ok(rows[0].includes('x \\| y line2'), rows[0])
+  const rows = out.split('\n').filter((l) => l.startsWith('|') && l.includes(`:${line}`))
+  assert.equal(rows.length, 1, out)
+  return { row: rows[0], cells: rows[0].split('|').slice(1, -1) }
+}
+
+test('H1: pipe and newline in replacement become an entity and a space in 5 cells', () => {
+  const { row, cells } = rowFor('x | y\nline2')
+  assert.ok(row.includes('<code>x &#124; y line2</code>'), row)
+  assert.equal(cells.length, 5, row)
 })
 
-test('B1: replacement of two backticks renders in a three-backtick code span in 5 cells', () => {
-  const r = rep({ 'a.ts': [mutant('Survived', 1, { replacement: '``' })] })
-  const out = buildReport([{ label: 'web', report: r }], OPTS)
-  const row = out.split('\n').find((l) => l.includes('a.ts:1'))
-  assert.ok(row, out)
-  assert.ok(row.includes('``` `` ```'), row)
-  assert.ok(!row.includes('\\`'), 'no backslash-escaped backticks')
-  const cells = row.split(/(?<!\\)\|/).slice(1, -1)
+test('H2: replacement of two backticks renders as entities in a code element in 5 cells', () => {
+  const { row, cells } = rowFor('``')
+  assert.ok(row.includes('<code>&#96;&#96;</code>'), row)
   assert.equal(cells.length, 5, row)
+})
+
+test('H3: angle brackets and ampersands become entities', () => {
+  const { row } = rowFor('a < b && c')
+  assert.ok(row.includes('<code>a &#60; b &#38;&#38; c</code>'), row)
+})
+
+test('H4: backslash, plus and pipe become entities with no backslash escaping', () => {
+  const { row } = rowFor('\\d+\\|')
+  assert.ok(row.includes('<code>&#92;d&#43;&#92;&#124;</code>'), row)
+})
+
+test('H5: markdown punctuation is entity-encoded with no literal markup characters', () => {
+  const { cells } = rowFor('*a* [b](c) @u #1')
+  const cell = cells[4]
+  assert.ok(cell.includes('&#42;a&#42; &#91;b&#93;&#40;c&#41; &#64;u &#35;1'), cell)
+  const inner = cell.replace(/<\/?code>/g, '').replace(/&#\d+;/g, '')
+  for (const ch of ['*', '[', '(', '@', '#']) assert.ok(!inner.includes(ch), ch)
+})
+
+test('H6: pipe in path becomes an entity, location ends with the line, 5 cells', () => {
+  const { cells } = rowFor('true', 'app/x|y.ts', 3)
+  assert.equal(cells.length, 5)
+  assert.ok(cells[1].includes('&#124;'), cells[1])
+  assert.ok(cells[1].trim().endsWith(':3'), cells[1])
+})
+
+test('H6b: punctuation in the mutator becomes an entity while dot and slash in the path stay', () => {
+  const r = rep({ 'app/x.ts': [mutant('Survived', 5, { mutatorName: 'Foo-Bar*' })] })
+  const out = buildReport([{ label: 'web', report: r }], OPTS)
+  const row = out.split('\n').find((l) => l.includes(':5'))
+  assert.ok(row?.includes('Foo&#45;Bar&#42;'), row)
+  assert.ok(row?.includes('app/x.ts:5'), row)
+})
+
+test('H7: 200-char pipe-only replacements keep output at most 65000 chars at cap 200', () => {
+  const r = rep({
+    'a/very/long/path/name.ts': Array.from({ length: 500 }, (_, i) =>
+      mutant('Survived', i + 1, { replacement: '|'.repeat(300) }),
+    ),
+  })
+  const out = buildReport(
+    [
+      { label: 'web', report: r },
+      { label: 'db', report: r },
+    ],
+    { ...OPTS, cap: 200 },
+  )
+  assert.ok(out.length <= 65000, String(out.length))
 })
 
 test('AC2: replacement over 200 chars is truncated with an ellipsis', () => {
