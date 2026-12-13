@@ -113,3 +113,7 @@ apps/web/scripts/seed-907-pagination-eval.ts
 .work/
 .spec-workflow/specs/*
 !.spec-workflow/specs/vfr-rt-slovenia-mock-exam/
+
+# Stryker
+.stryker-tmp/
+**/reports/mutation/
