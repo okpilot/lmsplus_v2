@@ -20,7 +20,7 @@ Run every stage. Do not skip stages to save time — the gates exist to prevent 
 
 1. **Explore** — delegate codebase mapping to Explore subagents. Keep your context clean.
 2. **Root cause** — verify the described fix is the RIGHT fix before planning.
-3. **Interview** — surface scope/behavioral/priority ambiguities. Auto-skip per `.claude/skills/review-gate/agent-workflow.md` only when truly unambiguous; state "No ambiguities identified" explicitly. In autonomous mode, ask the user only when an ambiguity genuinely blocks correctness.
+3. **Interview** — surface scope/behavioral/priority ambiguities. Auto-skip per `.claude/skills/review-gate/agent-workflow.md` only when truly unambiguous; state the auto-skip condition that applies or "No ambiguities identified" explicitly. In autonomous mode, ask the user only when an ambiguity genuinely blocks correctness.
 4. **Spec** — create one via spec-workflow MCP if the change spans 3+ files or introduces a new pattern; skip for refactors/bug-fixes/<3 files (use a validated plan instead).
 5. **Plan + validate** — impact analysis, contract check, pattern scan, doc/schema check, security surface (`.claude/skills/review-gate/agent-workflow.md § Plan Validation`).
 6. **Plan-critic** — run the plan-critic agent **ONCE** (skip only for single-file <10-line changes that are not a fixup after a review round). Fix its APPLY findings and proceed; there is no round floor and no ceiling (`.claude/skills/review-gate/agent-critic.md § Model tier`). Resolve CRITICAL directly; an ISSUE **or** CRITICAL you cannot resolve is NOT self-resolved — stop that item and leave it for the user in the handoff report. Both, because `.claude/skills/review-gate/agent-workflow.md` § NEVER forbids executing with either one still open.

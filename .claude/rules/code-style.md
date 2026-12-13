@@ -456,8 +456,8 @@ Any HTML/SVG/XML template-literal builder must escape caller-supplied or DB-deri
 // ❌ WRONG — DB-derived value interpolated raw into SVG markup
 return `<text x="10" y="20">${question.prompt}</text>`
 
-// ✅ CORRECT — escape at the interpolation site. esc() is a local HTML-entity escaper, not a shared export —
-// copy the inline pattern from an existing builder (seed-quiz-setup-eval.ts or email/templates/internal-exam-code.ts).
+// ✅ CORRECT — escape at the interpolation site. esc() is an HTML-entity escaper —
+// apps/web/lib/email/templates/internal-exam-code.ts exports `esc`; apps/web/scripts/seed-quiz-setup-eval.ts defines a local `esc`.
 return `<text x="10" y="20">${esc(question.prompt)}</text>`
 ```
 ### Log Every Error Path, Including Rollbacks

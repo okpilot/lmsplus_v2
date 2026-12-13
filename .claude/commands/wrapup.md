@@ -67,7 +67,7 @@ Run through each item. Report pass/fail with brief notes.
 **Spec workflow:**
 - **Spec artifacts** — if a spec was created this session, is it up-to-date with what was actually implemented? Any deviations not recorded?
 - **Steering drift** — did doc-updater report any DRIFT findings? Were they resolved (steering doc updated or code fixed)?
-- **Interview phase** — for every change except a single-file edit under 10 lines, was the requirement interview run or explicitly skipped with "No ambiguities identified"?
+- **Interview phase** — for every change except a single-file edit under 10 lines, was the requirement interview run or explicitly skipped with a stated auto-skip condition or "No ambiguities identified"?
 
 **Task tracking:**
 - **Task persistence** — if TaskCreate was used, are all tasks marked completed or properly noted as in-progress for next session?
