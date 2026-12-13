@@ -357,11 +357,15 @@ jobs:
           done
 
   e2e-tests:
-    name: E2E Tests (Playwright)
+    name: E2E shard ${{ matrix.shard }}/3
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     # Nothing bounded this before: the 2026-08-19 apt stall ran 54 min and stopped only
     # because a human cancelled it (GitHub's default job timeout is 6 h). Normal wall-clock
-    # here is ~7-9 min (the Playwright suite), so 30 leaves wide headroom while capping a stall.
+    # here is ~7-9 min per shard, so 30 leaves wide headroom while capping a stall.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -448,27 +452,79 @@ jobs:
         run: pnpm build
 
       - name: Save Next.js build cache
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && matrix.shard == 1
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/.next/cache
           key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
 
       - name: Run Playwright tests
-        run: pnpm --filter @repo/web e2e
+        env:
+          PLAYWRIGHT_BLOB: '1'
+        run: pnpm --filter @repo/web e2e --shard=${{ matrix.shard }}/3
 
-      - name: Upload Playwright report
+      - name: Upload blob report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: playwright-report
-          path: apps/web/playwright-report/
-          retention-days: 14
+          name: blob-report-${{ matrix.shard }}
+          path: apps/web/blob-report/
+          retention-days: 7
 
       - name: Upload test results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: test-results
+          name: test-results-${{ matrix.shard }}
           path: apps/web/test-results/
           retention-days: 7
+
+  e2e-report:
+    name: E2E Tests (Playwright)
+    needs: e2e-tests
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Download blob reports
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: blob-report-*
+          path: apps/web/all-blob-reports
+          merge-multiple: true
+
+      - name: Merge reports
+        continue-on-error: true
+        run: pnpm --filter @repo/web exec playwright merge-reports --reporter html ./all-blob-reports
+
+      - name: Upload Playwright report
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report/
+          retention-days: 14
+
+      - name: Verdict
+        if: always()
+        env:
+          SHARDS: ${{ needs.e2e-tests.result }}
+        run: |
+          echo "e2e-tests: $SHARDS"
+          [ "$SHARDS" = "success" ]
