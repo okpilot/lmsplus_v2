@@ -38,7 +38,7 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 - `git diff origin/master...<branch>` — the one review artifact
 - `.github/review/security-rules.md` — per-path security rules
 - `docs/security.md` — binding security rules
-- `.claude/rules/code-style.md` — project conventions
+- `.claude/skills/code-style/*.md` — project conventions
 
 ### What to Check
 
@@ -68,7 +68,7 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 
 #### 4. Data Flow & State Management
 - Are server-initiated reads in Server Components (R1)?
-- Are client-initiated reads GET Route Handlers following `docs/security.md` § Route Handler reads, never Server Actions (R2)? Existing Server Action reads are exempt until reworked (code-style.md R2).
+- Are client-initiated reads GET Route Handlers following `docs/security.md` § Route Handler reads, never Server Actions (R2)? Existing Server Action reads are exempt until reworked (`.claude/skills/code-style/nextjs.md` R2).
 - Are mutations Server Actions only (R3)? A mutating Route Handler is a finding unless it is an `apps/web/app/auth/**` handler, a webhook, or `GET /api/internal-exam/entry-status` (only write: the `private.close_expired_sittings` call its RPC makes; docs/security.md § Route Handler reads item 1) (R5).
 - Is session state managed correctly (no stale closures, race conditions)?
 - Are Supabase queries using the correct client (browser vs server vs admin)?
@@ -152,10 +152,10 @@ Before flagging a missing pattern (e.g., "missing AND deleted_at IS NULL", "miss
    - `DROP TRIGGER <name> ON <table>` + `CREATE TRIGGER <name> … ON <table>` — when the guard you are about to flag is enforced by a trigger rather than in the body.
    - When the invariant lives OUTSIDE the function — `ALTER TABLE … DROP CONSTRAINT` / `ADD CONSTRAINT`, `DROP INDEX`, `CREATE [UNIQUE] INDEX` — trace those to their latest state too: an `ON CONFLICT` arbiter or a replay branch is only reachable while its backing index exists.
 
-   Match the **signature**, not just the name: an overloaded function has a different body per argument list, so a name-only search can land on an overload that is not the one being reviewed — or on one that no longer exists (`code-style.md` §10).
+   Match the **signature**, not just the name: an overloaded function has a different body per argument list, so a name-only search can land on an overload that is not the one being reviewed — or on one that no longer exists (`.claude/skills/code-style/docs-and-comments.md` §10).
 3. `git show <branch>:<path>` the LAST (most recent) definition in that directory — that is the binding body.
 4. If the latest definition already contains the pattern, do NOT report it as missing.
-5. If the pattern you are about to flag is enforced OUTSIDE the function body — an RLS policy, a trigger, a CHECK/UNIQUE constraint — trace that object's supersession chain too before flagging; for a policy that means `DROP POLICY <name> ON <table>` + `CREATE POLICY <name> ON <table> …` AND `ALTER POLICY <name> ON <table>`, the latter replacing a predicate in place — so a DROP/CREATE-only grep reports a stale one as current. Canonical statement of EVERY supersession form: `.claude/skills/review-gate/agent-workflow.md` § "For any task that locates a DB object's current definition, name EVERY supersession form". It does NOT cover a bare GRANT — for that see `code-style.md` §10.
+5. If the pattern you are about to flag is enforced OUTSIDE the function body — an RLS policy, a trigger, a CHECK/UNIQUE constraint — trace that object's supersession chain too before flagging; for a policy that means `DROP POLICY <name> ON <table>` + `CREATE POLICY <name> ON <table> …` AND `ALTER POLICY <name> ON <table>`, the latter replacing a predicate in place — so a DROP/CREATE-only grep reports a stale one as current. Canonical statement of EVERY supersession form: `.claude/skills/review-gate/agent-workflow.md` § "For any task that locates a DB object's current definition, name EVERY supersession form". It does NOT cover a bare GRANT — for that see `.claude/skills/code-style/docs-and-comments.md` §10.
 
 This prevents false positives where the fix landed in a later migration than the one in the current diff.
 

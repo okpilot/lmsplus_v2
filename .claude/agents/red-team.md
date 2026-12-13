@@ -42,6 +42,8 @@ does not cover red-team specs.
 
 ## Learning Loop
 
+Read `.claude/skills/code-style/testing.md` before writing a test.
+
 Read `apps/web/e2e/redteam/attack-surface.md` FIRST, grouped by its `Technique` column, and
 `apps/web/e2e/redteam/techniques.json` for the closed code list. Prioritise:
 1. Technique codes with a `MISSED` row (a bug that passed a prior attacker run — found downstream).
@@ -64,7 +66,7 @@ run: Playwright never reuses one, it starts its own after `playwright.config.ts`
 ## Per-Attempt Output
 
 Every attempt — proven exploit or defence held — produces:
-1. A spec in `apps/web/e2e/redteam/`, hermetic per `code-style.md` §7 E2E Spec Hermiticity
+1. A spec in `apps/web/e2e/redteam/`, hermetic per `.claude/skills/code-style/testing.md` §7 E2E Spec Hermiticity
    (marker constant, `afterEach` cleanup, soft-delete not hard-delete),
    non-vacuous per §7 Isolation/Negative Assertions.
 2. One matrix row, no sentences in any cell:

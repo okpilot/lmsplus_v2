@@ -27,7 +27,7 @@ Seam = the public boundary the criterion names: Server Action, Route Handler, RP
 | `*.integration.test.ts`, local stack | RPCs, RLS, migrations, grants; new app-layer `.from()`/`.rpc()` sites ("New Supabase Query Sites Require an Integration Test (HARD)"), in addition to the unit row |
 | Playwright, `apps/web/e2e/` (never `redteam/`, red-team only) | browser flows, security boundaries |
 
-Test rules: `.claude/rules/code-style.md` § 7 wins on any conflict.
+Test rules: `.claude/skills/code-style/testing.md` wins on any conflict.
 
 ## Anti-patterns
 

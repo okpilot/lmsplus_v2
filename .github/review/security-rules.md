@@ -4,7 +4,7 @@ Per-path security checks. For each changed file, apply every block whose glob ma
 
 ## `apps/web/app/**/route.ts`
 
-Route Handler. Enforce (code-style.md §6 R2/R5, docs/security.md Route Handler reads) on GET handlers serving client-initiated reads. Not covered: apps/web/app/auth/** handlers, webhooks, apps/web/app/api/version/route.ts (public, returns no user data).
+Route Handler. Enforce (`.claude/skills/code-style/nextjs.md` §6 R2/R5, docs/security.md Route Handler reads) on GET handlers serving client-initiated reads. Not covered: apps/web/app/auth/** handlers, webhooks, apps/web/app/api/version/route.ts (public, returns no user data).
 - GET only, no side effects except the `private.close_expired_sittings` call in `/api/internal-exam/entry-status` (docs/security.md Route Handler reads item 1). The only mutating exceptions are `apps/web/app/auth/**` handlers, webhooks and `GET /api/internal-exam/entry-status` (only write: the `private.close_expired_sittings` call its RPC makes; docs/security.md Route Handler reads item 1).
 - Lives outside the proxy.ts matcher (e.g. apps/web/app/api/**). verifySessionUser() first, 401 JSON when unauthenticated; then the proxy.ts /app/* gates (__recovery_pending cookie, __consent_u cookie vs buildConsentCookieValue(userId)), 403 JSON; never delegated to proxy.ts.
 - Zod safeParse on query and path params, 400 on failure.
@@ -39,10 +39,10 @@ TypeScript source. Enforce:
 - HTML/SVG/XML template builders: any function building an HTML/SVG/XML string via template
   literals must escape caller-supplied or DB-derived `${...}` interpolations with an HTML-entity
   escape helper (esc() or an equivalent entity-encoder) at the interpolation site — even when
-  current call sites are server-trusted (code-style.md §5).
+  current call sites are server-trusted (.claude/rules/security.md rule 21).
 - Never return a raw SDK `error.message` through an exported result type — from ANY source
   (Postgres, Resend, Stripe, any third-party SDK). Log the raw error server-side (console.error)
-  and return a generic domain string or a closed error-literal union (code-style.md §5).
+  and return a generic domain string or a closed error-literal union (.claude/rules/security.md rule 20).
 
 ## `packages/db/src/**/*.ts`
 
@@ -57,7 +57,7 @@ Database utility (SECURITY CRITICAL). Enforce:
   sanctioned service-role integration-DB reset (soft-delete can't
   reset accumulating fixtures); this is NOT production. See
   docs/database.md §3 (Soft Delete — hard-delete-by-design exception) +
-  code-style.md §7. Do not flag hard DELETE in this directory; the
+  `.claude/skills/code-style/testing.md` §7. Do not flag hard DELETE in this directory; the
   "no hard DELETE" rule still applies to the rest of packages/db/src.
 - Service role key (adminClient): ONLY in packages/db/src/admin.ts. Flag if used elsewhere.
 - Never return raw question options with correct answers to student-facing code.

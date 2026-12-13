@@ -35,7 +35,7 @@ Report a needed edit when:
 
 6. **Do NOT create new doc files** unless explicitly asked by the user.
 
-7. **Do NOT miss CLAUDE.md NEVER DO drift** — When `.claude/rules/code-style.md` or `security.md` changes, audit the `## NEVER DO` sections in `CLAUDE.md` for stale or contradictory entries.
+7. **Do NOT miss CLAUDE.md NEVER DO drift** — When `.claude/rules/code-style.md`, `.claude/skills/code-style/*.md` or `security.md` changes, audit the `## NEVER DO` sections in `CLAUDE.md` for stale or contradictory entries.
 
 7a. **Do NOT miss `.claude/skills/review-gate/agent-workflow.md` § QA pipeline drift** — When `lefthook.yml` or `.github/workflows/ci.yml` changes (hook command or CI gate added/removed/renamed, or which gates run at which stage), audit the `.claude/skills/review-gate/agent-workflow.md` § QA pipeline pre-commit / commit-msg / pre-push lists and their one-line descriptions against what `lefthook.yml` and the CI workflow run. Mismatch = DRIFT (ISSUE).
 

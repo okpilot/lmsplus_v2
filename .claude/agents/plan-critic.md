@@ -77,10 +77,10 @@ Before flagging a missing pattern (e.g., "missing AND deleted_at IS NULL", "miss
    - `DROP TRIGGER <name> ON <table>` + `CREATE TRIGGER <name> … ON <table>` — when the guard you are about to flag is enforced by a trigger rather than in the body.
    - When the invariant lives OUTSIDE the function — `ALTER TABLE … DROP CONSTRAINT` / `ADD CONSTRAINT`, `DROP INDEX`, `CREATE [UNIQUE] INDEX` — trace those to their latest state too: an `ON CONFLICT` arbiter or a replay branch is only reachable while its backing index exists.
 
-   Match the **signature**, not just the name: an overloaded function has a different body per argument list, so a name-only search can land on an overload that is not the one being reviewed — or on one that no longer exists (`code-style.md` §10).
+   Match the **signature**, not just the name: an overloaded function has a different body per argument list, so a name-only search can land on an overload that is not the one being reviewed — or on one that no longer exists (`.claude/skills/code-style/docs-and-comments.md` §10).
 3. Read the LAST (most recent) definition in that directory — that is the binding body.
 4. If the latest definition already contains the pattern, do NOT report it as missing.
-5. If the pattern you are about to flag is enforced OUTSIDE the function body — an RLS policy, a trigger, a CHECK/UNIQUE constraint — trace that object's supersession chain too before flagging; for a policy that means `DROP POLICY <name> ON <table>` + `CREATE POLICY <name> ON <table> …` AND `ALTER POLICY <name> ON <table>`, the latter replacing a predicate in place — so a DROP/CREATE-only grep reports a stale one as current. Canonical statement of EVERY supersession form: `.claude/skills/review-gate/agent-workflow.md` § "For any task that locates a DB object's current definition, name EVERY supersession form". It does NOT cover a bare GRANT — for that see `code-style.md` §10.
+5. If the pattern you are about to flag is enforced OUTSIDE the function body — an RLS policy, a trigger, a CHECK/UNIQUE constraint — trace that object's supersession chain too before flagging; for a policy that means `DROP POLICY <name> ON <table>` + `CREATE POLICY <name> ON <table> …` AND `ALTER POLICY <name> ON <table>`, the latter replacing a predicate in place — so a DROP/CREATE-only grep reports a stale one as current. Canonical statement of EVERY supersession form: `.claude/skills/review-gate/agent-workflow.md` § "For any task that locates a DB object's current definition, name EVERY supersession form". It does NOT cover a bare GRANT — for that see `.claude/skills/code-style/docs-and-comments.md` §10.
 
 This prevents false positives where the fix landed in a later migration than the one in the current diff.
 
@@ -125,6 +125,6 @@ If no issues found:
 
 1. **Do NOT modify the plan itself** — you review and report findings. The orchestrator revises the plan. You are invoked **ONCE** per plan (`.claude/skills/review-gate/agent-critic.md § Model tier`, 2026-08-24) — do not expect or request a further round; report everything you have in this run. If the plan is redrafted so heavily that it is a different plan, that redraft gets its own single run.
 2. **Do NOT execute code or make file changes** — you are read-only.
-3. **Do NOT check code style** — The CI reviewer (code-style.md §3/§4) and Biome handle it. You check logic, contracts, and assumptions.
+3. **Do NOT check code style** — The CI reviewer (`.claude/skills/code-style/components.md` §3/§4) and Biome handle it. You check logic, contracts, and assumptions.
 4. **Do NOT run for single-file changes under 10 lines that are not a fixup after a review round** — the orchestrator skips you for trivial changes.
 5. **Do NOT re-check what plan validation already verified** — except § Approach Check, which re-asks whether the approach is right whatever validation concluded — focus on assumptions the validation steps might miss (wrong return types, missed callers at the code level, incorrect defaults).

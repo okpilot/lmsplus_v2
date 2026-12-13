@@ -42,7 +42,7 @@ Load the `review-gate` skill first.
    - **One-line summary** of the issue
 
 5. Triage into three buckets:
-   - **FIX NOW** — real bugs, security issues, rule violations from `code-style.md` / `security.md`
+   - **FIX NOW** — real bugs, security issues, rule violations from the `code-style` skill (`.claude/skills/code-style/`) / `security.md`
    - **DEFER** — valid improvements that don't block merge (create GitHub Issues)
    - **SKIP** — false positives, already handled, or disagree with reasoning
 
@@ -58,7 +58,7 @@ Load the `review-gate` skill first.
 ### Fix now if:
 - Real bug (wrong output, crash, data loss)
 - Security gap (auth bypass, injection, DoS, answer exposure)
-- Violates a rule in `code-style.md` or `security.md`
+- Violates a rule in the `code-style` skill (`.claude/skills/code-style/`) or `security.md`
 - **Any finding fixable in < 10 lines, regardless of category** — a one-line doc typo doesn't need a GitHub Issue, just fix it
 
 ### Defer if:

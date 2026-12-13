@@ -3,7 +3,7 @@
 > `github-actions[bot]` reviewer on the pushed PR (`claude-review.yml`) | Trigger: every push to an open PR | A standing `CHANGES_REQUESTED` blocks the merge
 
 ## Purpose
-The CI reviewer reviews the PR diff on GitHub against `.claude/rules/code-style.md`, `docs/security.md` and `.github/review/security-rules.md`. Catches: observability gaps on `.select('id')` chains, runtime guard omissions on RPC casts, cleanup ordering, helper hoisting, error-path consistency.
+The CI reviewer reviews the PR diff on GitHub against `.claude/skills/code-style/*.md`, `docs/security.md` and `.github/review/security-rules.md`. Catches: observability gaps on `.select('id')` chains, runtime guard omissions on RPC casts, cleanup ordering, helper hoisting, error-path consistency.
 
 Triage runtime: `/reviewtriage`. Reply runtime: `/replyreview`. This file is binding.
 
@@ -19,7 +19,7 @@ The triage table below decides class; verdict is bound by `agent-workflow.md § 
 
 A reviewer finding is a HYPOTHESIS, never an observation. It may not trace
 a `CREATE OR REPLACE` chain, know which directories are frozen, or avoid a superseded definition. Confirm the factual premise against source before ANY edit, including
-"obviously right" ones (same defect class as an unverified comment, `code-style.md` §10 — worse,
+"obviously right" ones (same defect class as an unverified comment, `.claude/skills/code-style/docs-and-comments.md` §10 — worse,
 since the finding arrives pre-argued and reads as already-checked).
 
 ### Which claims REQUIRE source verification (not optional, not "if unsure")
@@ -31,7 +31,7 @@ since the finding arrives pre-argued and reads as already-checked).
 | "constraint / index / policy Z enforces W" | Read the constraint body. Which constraint carries a rule is frequently NOT the one its name suggests. |
 | "this is a type error" / "this is a syntax error" | Run a **scoped** type-check that actually INCLUDES the file (see `agent-workflow.md § Plan Validation`). A green `tsc` from a config that excludes the path proves nothing. |
 | "cite X instead" | Verify X exists AND is current. The reviewer has proposed citing `packages/db/migrations/`, which is FROZEN and carries false history. |
-| A count, total, line number, or an EXTENT quantifier (`most`, `every`, `neither`) | Recompute the count; establish the extent against a case that could falsify it (`code-style.md` §10 cl.7). Line numbers drift; prefer citing a grep-able predicate. |
+| A count, total, line number, or an EXTENT quantifier (`most`, `every`, `neither`) | Recompute the count; establish the extent against a case that could falsify it (`.claude/skills/code-style/docs-and-comments.md` §10 cl.7). Line numbers drift; prefer citing a grep-able predicate. |
 
 ### Which may be applied on the strength of a green test
 
@@ -47,7 +47,7 @@ Severity labels (`trivial`, `minor`, `major`, `critical`, `nitpick`, `potential_
 | Class | What it looks like | Verdict |
 |---|---|---|
 | **Real safety** | Missing error path, missing runtime guard on `as unknown as T` cast, unhandled rejection, race condition, leak, silent zero-row no-op | **APPLY** |
-| **Project rule alignment** | Violates a rule in `code-style.md` or `security.md` (e.g. §5 mutation `{ error }` destructure, §5 cast guard pairing, §10 audit-event subquery soft-delete filter) | **APPLY** |
+| **Project rule alignment** | Violates a rule in the `code-style` skill (`.claude/skills/code-style/`) or `security.md` (e.g. §5 mutation `{ error }` destructure, §5 cast guard pairing, §10 audit-event subquery soft-delete filter) | **APPLY** |
 | **Readability that aids a future reader** | Helper hoisted out of a loop, name clarifies a non-obvious branch, comment explains a hidden invariant | **APPLY if < 10 lines** |
 | **Aesthetic preference** | Pure style choice with no observable behaviour change; prefers a different but equivalent shape | **SKIP with reason** |
 | **Contradicts the codebase pattern** | Suggestion would diverge from how 5+ similar files do the same thing (codebase consistency wins) | **SKIP with reason** |
@@ -93,7 +93,7 @@ Patterns observed triaging reviewer findings — what it catches that internal a
    `agent-workflow.md`). Trace to the LATEST definition for the MATCHING SIGNATURE.
    `packages/db/migrations/` is FROZEN with false history — recheck against `supabase/migrations/`.
 7. **The reviewer proposes a fix CONTRADICTING a documented rule/decision — verify first.** Check
-   `code-style.md`/`security.md`/`agent-*.md` before applying any guard-removing or
+   `.claude/skills/code-style/*.md`/`security.md`/`agent-*.md` before applying any guard-removing or
    value-relocating suggestion (the CI reviewer too). The contradiction may live in a code comment, not a
    rules file. For CSS layout/sizing, MEASURE (localhost repro + `getBoundingClientRect`), don't
    reason about the cascade.

@@ -70,7 +70,7 @@ Before any change in any area (frontend, backend, UI/UX, DB, CI, tooling): read 
 
 ## Pointers
 - `docs/decisions.md` — confirmed decisions | `docs/database.md` — schema + RPC (binding) | `docs/security.md` — security rules (binding)
-- `.claude/rules/code-style.md` — file size limits, component rules (binding) | `.claude/rules/security.md` — security summary
+- `.claude/skills/code-style/SKILL.md` — file size limits, component rules (binding; on demand) | `.claude/rules/security.md` — security summary
 - Skills (Read the file before the work it covers):
   - `.claude/skills/review-gate/agent-workflow.md` — pipeline, gate, triage, § QA pipeline incl. `Docs-unchanged:` / `Ledger-edit-ok:` trailers
   - `.claude/skills/tdd/SKILL.md` — tests first
