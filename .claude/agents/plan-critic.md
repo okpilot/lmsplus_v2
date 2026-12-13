@@ -67,10 +67,8 @@ A "yes" is CRITICAL only when you NAME the simpler route and show evidence for i
 
 Before flagging a missing pattern (e.g., "missing AND deleted_at IS NULL", "missing SET search_path", "missing auth.uid() check") on a Postgres function:
 
-Read `.claude/skills/review-gate/agent-workflow.md` § "For any task that locates a DB object's current definition, name EVERY supersession form" for every supersession form before flagging a missing guard.
-
 1. Do NOT read the function definition only from files in the current diff.
-2. Grep the entire migration directory — `supabase/migrations/YYYYMMDDHHMMSS_*.sql`, sorted chronologically by timestamp prefix; the SOLE source of truth (`packages/db/migrations/` is frozen/historical as of 2026-07-11 — never read or cite it for current SQL) — for EVERY supersession form:
+2. Grep the entire migration directory — `supabase/migrations/YYYYMMDDHHMMSS_*.sql`, sorted chronologically by timestamp prefix; the SOLE source of truth (`packages/db/migrations/` is frozen/historical as of 2026-07-11 — never read or cite it for current SQL) — for EVERY supersession form named in `.claude/skills/review-gate/agent-workflow.md` § "For any task that locates a DB object's current definition, name EVERY supersession form" (Read it first), matching the signature `<name>(<arg types>)`, not just the name. Also:
    - `ALTER FUNCTION <name>(<arg types>) …` — changes function-level ATTRIBUTES in place (`SET search_path`, `SECURITY DEFINER`/`INVOKER`, `OWNER TO`) without touching the body, so a body-only trace reports a stale attribute as current.
 3. Read the LAST (most recent) definition in that directory — that is the binding body.
 4. If the latest definition already contains the pattern, do NOT report it as missing.
