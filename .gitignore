@@ -117,3 +117,6 @@ apps/web/scripts/seed-907-pagination-eval.ts
 # Stryker
 .stryker-tmp/
 **/reports/mutation/
+
+# Vitest blob reports
+.vitest/
