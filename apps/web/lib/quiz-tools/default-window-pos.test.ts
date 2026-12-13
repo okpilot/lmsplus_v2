@@ -23,6 +23,16 @@ describe('defaultWindowPos', () => {
     expect(pos).toEqual({ x: 156, y: 100 })
   })
 
+  it('keeps the bottom of a tall window inside a short viewport when it sits left', () => {
+    const pos = defaultWindowPos({
+      column: rect(500, 900, 130, 590),
+      rail: rect(924, 944),
+      viewport: { w: 1024, h: 600 },
+      size: { w: 320, h: 520 },
+    })
+    expect(pos).toEqual({ x: 156, y: 80 })
+  })
+
   it('stays left when the window exactly reaches the inset', () => {
     // x = 424 - 24 - 320 = 80 = inset
     const pos = defaultWindowPos({

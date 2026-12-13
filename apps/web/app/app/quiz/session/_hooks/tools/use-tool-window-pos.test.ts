@@ -12,6 +12,16 @@ function stubRoot() {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('useToolWindowPos stored position', () => {
+  it('pulls a stored position back so the window bottom stays in the viewport', () => {
+    vi.stubGlobal('innerWidth', 900)
+    vi.stubGlobal('innerHeight', 700)
+    const onMove = vi.fn()
+    renderHook(() =>
+      useToolWindowPos({ root: stubRoot(), pos: { x: 100, y: 600 }, desktop: true, onMove }),
+    )
+    expect(onMove).toHaveBeenCalledWith({ x: 100, y: 220 })
+  })
+
   it('clamps a stored position beyond the right edge so the title bar stays in the viewport', () => {
     vi.stubGlobal('innerWidth', 900)
     vi.stubGlobal('innerHeight', 700)

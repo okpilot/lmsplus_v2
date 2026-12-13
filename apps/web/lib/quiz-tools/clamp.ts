@@ -16,7 +16,11 @@ export function clampWindowPos(a: { pos: Pt; size: Size; viewport: Size }): Pt {
   const grab = Math.min(MIN_GRAB_W, size.w, viewport.w)
   return {
     x: within(finiteOr0(a.pos.x), grab - size.w, viewport.w - grab),
-    y: within(finiteOr0(a.pos.y), 0, Math.max(0, viewport.h - TITLE_BAR_H)),
+    y: within(
+      finiteOr0(a.pos.y),
+      0,
+      Math.max(0, Math.min(viewport.h - TITLE_BAR_H, viewport.h - size.h)),
+    ),
   }
 }
 

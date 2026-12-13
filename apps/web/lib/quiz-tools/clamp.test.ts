@@ -15,8 +15,38 @@ describe('clampWindowPos', () => {
   it('pulls a far bottom-right position back inside the viewport', () => {
     expect(clampWindowPos({ pos: { x: 1000, y: 1000 }, size, viewport })).toEqual({
       x: 311,
-      y: 627,
+      y: 267,
     })
+  })
+
+  it('keeps the bottom of a window that fits inside the viewport', () => {
+    expect(
+      clampWindowPos({
+        pos: { x: 100, y: 300 },
+        size: { w: 320, h: 520 },
+        viewport: { w: 1024, h: 600 },
+      }),
+    ).toEqual({ x: 100, y: 80 })
+  })
+
+  it('pins the top of a window taller than the viewport at 0', () => {
+    expect(
+      clampWindowPos({
+        pos: { x: 100, y: 300 },
+        size: { w: 320, h: 700 },
+        viewport: { w: 1024, h: 600 },
+      }),
+    ).toEqual({ x: 100, y: 0 })
+  })
+
+  it('keeps the title-bar-only bound when the window size is unmeasured', () => {
+    expect(
+      clampWindowPos({
+        pos: { x: 10, y: 1000 },
+        size: { w: 0, h: 0 },
+        viewport,
+      }),
+    ).toEqual({ x: 10, y: 627 })
   })
 
   it('leaves an on-screen position unchanged', () => {
