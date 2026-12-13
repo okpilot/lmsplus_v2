@@ -47,6 +47,6 @@ Governs every reviewer in the pre-push gate. NOT plan-critic, which runs ONCE (�
 ### NEVER
 - Plan-critic may be skipped for single-file changes under 10 lines that are not a fixup after a review round.
 - Re-run plan-critic on the same plan to chase a clean round — it runs ONCE.
-- Punt a finding to another reviewer — up to five run in one round, so "someone else will catch it" is how a finding reaches nobody. Every finding gets a terminal disposition in the round's pooled triage.
+- Punt a finding to another reviewer — up to three run in one round, so "someone else will catch it" is how a finding reaches nobody. Every finding gets a terminal disposition in the round's pooled triage.
 - Let critics modify code or plans directly. Critics report findings; the orchestrator changes.
 - Run plan-critic on single-file changes under 10 lines that are not a fixup after a review round.

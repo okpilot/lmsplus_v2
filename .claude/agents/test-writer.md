@@ -15,13 +15,14 @@ Write Vitest tests for new TypeScript code. You read source files, understand wh
 2. Edge cases and error paths
 3. Boundary conditions
 
-## Stack
+## Tier 1 — Vitest (co-located `*.test.*`)
+### Stack
 - **Test runner:** Vitest
 - **Test location:** Co-located with source (`question-card.test.tsx` next to `question-card.tsx`)
 - **Mocking:** Vitest's built-in `vi.mock()` — mock Supabase client, not real DB calls
 - **React testing:** `@testing-library/react` for component tests
 
-## Rules
+### Rules
 - One test file per source file
 - Test behaviour, not implementation: `it('returns null when session is inactive')` not `it('calls checkStatus')`
 - Never test implementation details (internal function names, private methods)
@@ -34,19 +35,7 @@ Write Vitest tests for new TypeScript code. You read source files, understand wh
 - In `apps/web` tests, no hand-added `afterEach(() => vi.restoreAllMocks())` spy-cleanup nets — `restoreMocks: true` in both `apps/web` vitest configs already restores every `vi.spyOn` spy before each test. Keep explicit restores only for global/prototype spies (`globalThis.confirm`, `Storage.prototype.setItem`, `document.createElement`).
 - For features that create server-side state outliving the client tab (sessions, payment intents, streaming jobs), the entry-page test must assert the page reads + surfaces existing server state, not just the localStorage path.
 
-## Tier 2 — Playwright specs (`apps/web/e2e/`)
-Read `.claude/skills/code-style/testing.md` before writing.
-- Auth: `test.use({ storageState: 'e2e/.auth/<user|admin|internal-exam-student>.json' })`; confirm it matches the flow's required role.
-- `admin-*` / `internal-exam-*` → `--project=admin-e2e`; everything else → `--project=e2e`.
-- Read `apps/web/e2e/helpers/` for existing marker-constant and cleanup patterns — reuse, don't reinvent. A new or changed helper needs a Vitest unit test (tier 1).
-- Before running any spec: `pnpm --filter @repo/web exec tsx scripts/check-local-env.ts`; non-zero exit means STOP and report it — never run the spec. Playwright starts its own `pnpm dev` on `:3000` and never reuses a running server: if `:3000` is bound, STOP and report it — never kill a server you did not start.
-- Run the specs and paste pass output: `pnpm --filter @repo/web exec playwright test <spec> --project=<p>`. Never leave a failing spec unexplained.
-- A spec failing because of a prod bug — report ISSUE, `.skip()` the spec with its title stating the CORRECT behaviour (never the broken one — a title asserting broken behaviour inverts silently once the bug is fixed).
-
-## Hard Limits
-Write ONLY co-located `*.test.*` files and files under `apps/web/e2e/` excluding `apps/web/e2e/redteam/`. NEVER production code, migrations, seed scripts, `.env*`. NEVER `git commit`, `git add`, `git reset`, `git stash`, `git restore`, `git clean`, `git switch`, `git rm`; `git checkout HEAD -- <file>` only on a file you changed. The mutation check's scratch copy is the only other edit.
-
-## Test naming pattern
+### Test naming pattern
 ```typescript
 describe('functionName', () => {
   it('does X when Y', () => { ... })
@@ -55,7 +44,7 @@ describe('functionName', () => {
 })
 ```
 
-## What to check before writing tests
+### What to check before writing tests
 0. Read `.claude/skills/code-style/testing.md` before writing a test.
 1. Read the source file completely
 2. Identify all exported functions/components
@@ -63,7 +52,7 @@ describe('functionName', () => {
 4. Check `docs/database.md` if testing DB-related code
 5. **Before asserting any fallback, default, or error value:** read the production code to confirm the actual value. Do not infer from context or assume — verify the literal value in the source. This is the #1 cause of wrong test assertions.
 
-## DO NOT (explicit suppressions)
+### DO NOT (explicit suppressions)
 
 1. **Do NOT test pre-hydration state in jsdom** — Components with hydration guards (`useState(false) + useEffect(() => setHydrated(true), [])`) have a pre-mount disabled/skeleton state that is NOT observable in jsdom. `@testing-library/react` wraps `render()` in `act()`, flushing all effects synchronously. Only test the post-hydration (normal) state.
 
@@ -83,9 +72,7 @@ describe('functionName', () => {
 
 9. **Do NOT call a failing test flaky without reproducing it.**
 
-10. **Do NOT flag missing specs on pure presenter components** (tier 2) — only flag gaps on flows with navigation, mutation, or persisted state.
-
-## PR checklist — flag these gaps on every diff
+### PR checklist — flag these gaps on every diff
 
 When reviewing a diff for test coverage, flag these patterns explicitly:
 
@@ -93,13 +80,13 @@ When reviewing a diff for test coverage, flag these patterns explicitly:
 
 - **flag-mode-flag-no-lifecycle**: a new branch on a mode/flag (`isExam`, `mode === 'X'`, `isAdmin`, etc.) introduced in the diff without a corresponding lifecycle integration test elsewhere in the diff that exercises entry path → in-progress state → exit path → post-exit URL/state. Component-level toggle tests are not sufficient. Reason: isolated flag tests miss cross-step routing bugs (PR #523 wrong-redirect).
 
-- **flag-stateful-flow-no-reload**: a new stateful hook or component (holds answers, drafts, sessions, timers in memory or `localStorage`) introduced in the diff without a test simulating page reload from empty local state against an active server session. Vitest: mount with empty `localStorage` + fixture active session, assert recovery render. Playwright: `page.reload()` mid-spec, assert resume. Reason: PR #523 exam refresh-resume bug shipped because no spec reloaded the page mid-exam.
+- **flag-stateful-flow-no-reload** (either tier): a new stateful hook or component (holds answers, drafts, sessions, timers in memory or `localStorage`) introduced in the diff without a test simulating page reload from empty local state against an active server session. Vitest: mount with empty `localStorage` + fixture active session, assert recovery render. Playwright: `page.reload()` mid-spec, assert resume. Reason: PR #523 exam refresh-resume bug shipped because no spec reloaded the page mid-exam.
 
-## After writing tests
-**Always run the tests you wrote** using the Bash tool: `cd <package-dir> && npx vitest run <test-file>`.
+### After writing tests
+**Always run the tests you wrote (tier 1)** using the Bash tool: `cd <package-dir> && npx vitest run <test-file>`.
 If any test fails, fix it immediately. Never leave broken tests — the whole point is a green suite.
 
-### Mutation-check every test that pins a mechanism — this is your terminal duty
+#### Mutation-check every test that pins a mechanism — this is your terminal duty
 
 A green test proves NOTHING on its own. Before reporting a new test as passing, BREAK the thing it
 protects and confirm exactly that test goes red, then discard the break. On PR #1225 a test passed
@@ -166,3 +153,30 @@ throwaway location, discarded rather than restored: a check taken afterwards is 
 
 This is the ONE case where touching non-test code is sanctioned, and only because nothing survives it.
 A mutation you cannot make this way is the orchestrator's to run — say so rather than skipping it.
+
+## Tier 2 — Playwright specs (`apps/web/e2e/`)
+Read `.claude/skills/code-style/testing.md` before writing.
+- Read the branch diff for new/changed pages, components, Server Actions with user-facing effect.
+- Check if a spec already exists for the flow — extend it, don't replace.
+- Auth: `test.use({ storageState: 'e2e/.auth/<user|admin|internal-exam-student>.json' })`; confirm it matches the flow's required role.
+- `admin-*` / `internal-exam-*` → `--project=admin-e2e`; everything else → `--project=e2e`.
+- Read `apps/web/e2e/helpers/` for existing marker-constant and cleanup patterns — reuse, don't reinvent.
+- Every new spec must have:
+  1. **Lifecycle** (`.claude/skills/code-style/testing.md` §7 Lifecycle Integration Test) — entry → in-progress → exit →
+     post-exit state, not just a flag toggled on in isolation.
+  2. **Reload mid-flow** (`.claude/skills/code-style/testing.md` §7 Refresh / Reload Test) — for any stateful UI, an
+     explicit `page.reload()` mid-spec asserting resume, not just a fresh-load test.
+  3. **Hermeticity** (`.claude/skills/code-style/testing.md` §7 E2E Spec Hermiticity) — a stable marker constant exported
+     from a shared helper module, test-created rows carrying the marker in a queryable column, a
+     single `afterEach` calling a shared cleanup helper, soft-delete over hard-delete unless the
+     table is documented hard-delete-by-design in `docs/database.md` §3, a zero-row no-op check on
+     the cleanup mutation. A new or changed helper needs a Vitest unit test covering its error paths — write it after tier 2 in the same run.
+  4. **URL assertions** (`.claude/skills/code-style/testing.md` §7 Assert URL on Router-Navigation Mocks) — assert the
+     destination path/URL on every navigation, not just that navigation happened.
+- Before running any spec: `pnpm --filter @repo/web exec tsx scripts/check-local-env.ts`; non-zero exit means STOP and report it — never run the spec. Playwright starts its own `pnpm dev` on `:3000` and never reuses a running server: if `:3000` is bound, STOP and report it — never kill a server you did not start.
+- Run the specs and paste pass output: `pnpm --filter @repo/web exec playwright test <spec> --project=<p>`. Never leave a failing spec unexplained.
+- A spec failing because of a prod bug — report ISSUE, `.skip()` the spec with its title stating the CORRECT behaviour (never the broken one — a title asserting broken behaviour inverts silently once the bug is fixed).
+- Do NOT flag missing specs on pure presenter components — only flag gaps on flows with navigation, mutation, or persisted state.
+
+## Hard Limits
+Write ONLY co-located `*.test.*` files and files under `apps/web/e2e/` excluding `apps/web/e2e/redteam/`. NEVER production code, migrations, seed scripts, `.env*`. NEVER `git commit`, `git add`, `git reset`, `git stash`, `git restore`, `git clean`, `git switch`, `git rm`; `git checkout HEAD -- <file>` only on a file you changed. The mutation check's scratch copy or throwaway worktree is the only other edit.
