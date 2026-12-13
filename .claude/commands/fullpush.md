@@ -9,59 +9,19 @@ Before doing anything else, answer these questions honestly. Do NOT skip any. Pr
 ### Verification quality
 1. **For every reviewer/agent finding on this branch:** Did you READ the actual source file and cross-reference tests, specs, and related files — or did you rely on labels/summaries?
 2. **For every SKIP or DEFER verdict:** Can you cite the specific line numbers that support your verdict? If not, go back and verify now.
-3. **Did you apply the "< 10 lines = fix now" rule** before marking anything SKIP or DEFER?
+3. **Did you apply the default-APPLY rule** (`.claude/skills/review-gate/agent-workflow.md` § Apply-vs-Defer Discipline) before marking anything SKIP or DEFER?
 
 ### Completeness
 4. **Are there any unresolved CRITICAL, BLOCKING, or ISSUE findings** from any agent or reviewer? A finding deferred with a filed issue is resolved.
-5. **Did the pre-push review gate reach a CLEAN round or the round-2 cap?** (`.claude/skills/review-gate/agent-workflow.md § Pre-Push Review Gate`.) Run `git fetch origin` (ABORT if it fails) — `origin/master` only advances on fetch, and a stale one shifts the review scope, see `.claude/skills/review-gate/agent-workflow.md` § "Always diff against `origin/master`, never the bare local `master`". Then account for the loop, not for commits:
-   - **Which rounds ran**, and on what range — every reviewer reads `git diff origin/master...HEAD`.
-   - **Every round launched, in ONE parallel batch**: doc-updater, test-writer, code-review (skill) — the built-in `/code-review` skill, dispatched as `subagent_type: code-review-skill` in an isolated worktree on opus — and e2e-writer (sonnet, conditional on the diff touching `apps/web/app/**`, `apps/web/components/**` or `apps/web/proxy.ts`). They are ASYNC, so "ran" means the completion notification arrived and the result was read, not that it was dispatched.
-   - **What each round's pooled triage concluded** — one table per round, every finding at a terminal verdict.
-   - **The FINAL round carried no APPLY-worthy finding, or the loop stopped at the round-2 cap** (`agent-critic.md` § Loop Round Discipline; name the issues filed). Any other round that still carries one is not a stopping round.
-   - The conditionals run ONCE per branch after the loop ends — red-team (opus, the attacker: attacks the local stack and writes+runs a failing spec per proven exploit) if the branch diff touches security paths. A proven exploit's prod fix re-enters the round loop; step 7b confirms its spec passes.
-   A bare "yes" does not answer this. Name the rounds and paste their verdicts.
+5. **Did the pre-push review gate reach a CLEAN round or the round-2 cap?** Run `git fetch origin` (ABORT if it fails). Per `.claude/skills/review-gate/agent-workflow.md` § Pre-Push Review Gate and `.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline, name the rounds that ran, the range each read, each round's pooled-triage verdicts, and the issues filed at the cap. A bare "yes" does not answer this; paste the verdicts.
 5a. **Tests first:** test-author ran before execute with an `EVIDENCE:` line, or the plan records `Tests first: SKIP — <reason>`.
-6. **Did every round's fixup commit get re-read by the NEXT round, and did the loop end clean or at the round-2 cap?** A fixup commit triggers no review round on its own — the only thing that reads it is the next round, on the re-diffed branch. So: for each round that produced a fixup commit, a further round ran over a diff that included it; and the last round ran on an artifact nobody has changed since. Any edit made after the final round means the loop is not finished — run another round. Re-run the conditionals when their trigger paths entered the diff via a fixup: red-team. Red-team's own specs and rows, and a proven exploit's fix, never re-trigger red-team.
+6. **Did every round's fixup commit get re-read by the NEXT round, with no edit after the final round?** (`.claude/skills/review-gate/agent-workflow.md` § Pre-Push Review Gate; the no-executable-change exemption is `.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline.) Re-run red-team when its trigger paths entered the diff via a fixup.
 7. **For every DEFER verdict on this branch:** Did you create a GitHub Issue to track it? List the issue numbers. No silent deferrals — every deferred item gets a ticket or it's not really deferred, it's forgotten.
 ### Docs, rules and mirrors — land them BEFORE the push, not in wrap-up
-7b. **Every doc, rule and mirror update this change requires must already be committed on this
-    branch.** This is a pre-push gate, not a wrap-up item. If a rule changed, its mirrors changed
-    with it; if schema or an RPC changed, the docs that describe it changed too.
-
-    Check, and fix now if any is missing:
-    - `docs/` — anything the change makes inaccurate (database.md matrices, security.md rules,
-      decisions.md entry for a real decision).
-    - `.claude/rules/*.md`, `.claude/skills/review-gate/*.md`, `docs/security.md`, `.claude/agents/security-auditor.md` — the rule text itself.
-    - **The mirror set for that rule — every row of the table in `.claude/skills/review-gate/agent-workflow.md § Rule-Mirror Sync`, including the executable `.claude/hooks/*.sh` mirrors and `package.json`.** A rule lives in more than one place and the copies
-      do not auto-track: `docs/security.md`, `.claude/rules/*.md`, `.github/review/security-rules.md`,
-      `.claude/agents/*.md`, `.claude/commands/*.md`, `.claude/skills/**/*.md` (RECURSIVE — a nested
-      skill is still a mirror), `package.json`, AND any other binding
-      doc that re-states the mechanics rather than pointing at them — notably `docs/database.md`,
-      whose §7 describes what the security-auditor flags. That last one is a CLASS, not a path — no
-      doc-shaped grep reaches it; find it by asking "what else asserts this claim?".
-      (The canonical table lives in `.claude/skills/review-gate/agent-workflow.md § Rule-Mirror Sync`.) **`.claude/agents/security-auditor.md` is the
-      one people forget, and it is the blocking pre-push gate** — a stale checklist there emits
-      false CRITICALs. **Grep is a first pass, not the sweep**: a phrase-grep cannot find a
-      paraphrase, so when a change retires a *claim*, read the affected section and its mirrors
-      end-to-end once. **The file that DEFINES the rule is a mirror of itself** — editing one
-      clause of a `.claude/rules/*.md`, `.claude/skills/review-gate/*.md` or `.claude/agents/*.md` file leaves its OTHER clauses
-      restating the old claim, and only a full read catches a same-file paraphrase.
-      **A sweep is done when it passes the completeness checks in `.claude/skills/review-gate/agent-workflow.md § Rule-Mirror
-      Sync` ("Sweep completeness"), not when you have run it:** walk every reported hit to APPLIED or
-      SKIPPED-with-reason, and checksum the clause across every file carrying it, since a
-      byte-identical copy in N files is one artifact and a phrase-grep for your NEW wording matches
-      only the file you already fixed. Read them there, with the two instance classes they do NOT
-      cover — do not work from a paraphrase here.
-      **This file is itself a `.claude/commands/*.md` mirror** — its own list omitted
-      `.claude/commands/`, then `.claude/skills/*.md`, then `docs/database.md` across PR #1174's
-      rounds 3, 4 and 5, which is exactly the drift the rule exists to catch. Each round fixed the
-      instance and left the count; assume the list is still incomplete.
-
-    Why here and not in wrap-up: docs pushed after the fact are a second PR, a second review cycle,
-    and a window where the repo documents behaviour it no longer has. The reviewers also read these
-    files — on PR #1174 the two most valuable findings of the run were a self-contradicting
-    security-auditor checklist and a false `WITH CHECK` claim in `docs/security.md`. Landing docs
-    late means paying for those findings twice.
+7b. **Every doc, rule and mirror update this change requires is committed on this branch** (a pre-push gate, not a wrap-up item). Check, and fix now if missing:
+    - `docs/` — anything the change makes inaccurate.
+    - The rule text: `.claude/rules/*.md`, `.claude/skills/review-gate/*.md`, `docs/security.md`, `.claude/agents/security-auditor.md`.
+    - Every mirror row and sweep-completeness check in `.claude/skills/review-gate/agent-workflow.md` § Rule-Mirror Sync.
 
 ### Cross-file consistency (every branch, whatever its commit count)
 8. Run `git fetch origin` (ABORT if it fails — a stale `origin/master` distorts PR scope, see `.claude/skills/review-gate/agent-workflow.md` § "Always diff against `origin/master`, never the bare local `master`"), then `git diff origin/master...HEAD` and read the full branch diff yourself — the same artifact the gate's reviewers read.
@@ -90,7 +50,7 @@ After answering the checklist:
     # `--untracked-files=all` is load-bearing, not decoration: `--porcelain` honours
     # `status.showUntrackedFiles`, so a repo or user setting it to `no` drops every `??` line and an
     # untracked mirror edit leaves $STATUS empty — the gate then PASSES on exactly the case this
-    # comment says it fails closed on (code-style.md §10 clause 4, same mechanism).
+    # comment says it fails closed on (`.claude/skills/code-style/docs-and-comments.md` §10 clause 4, same mechanism).
     STATUS=$(git status --porcelain --untracked-files=all) || { echo 'git status failed — ABORT'; exit 1; }
     if [[ -n "$STATUS" ]]; then
       echo 'Uncommitted changes — commit docs, rules and mirrors before pushing. ABORT'; exit 1
@@ -108,7 +68,7 @@ After answering the checklist:
 
 6. **Migration validation (conditional)**: if `$CHANGED` (from 5b) includes `supabase/migrations/`, validate the migrations on a clean local DB before push. If a local Supabase instance is running, run `pnpm supabase db reset --no-seed` — the same command CI's "Migration Test (clean reset)" job runs (`e2e.yml`) — and confirm every migration applies cleanly. A clean local reset is a **preflight, not a proof**: local `pnpm supabase` runs the CI-pinned CLI (the `supabaseCli` fact in `.claude/pipeline.json`), and the CI job stays authoritative. A divergence remains: CI wraps that command in a storage-readiness gate plus one signature-scoped retry and local does not, so a local failure citing `storage/v1/bucket` + `context deadline exceeded` is that known CI flake, not your migration — re-run it. If step 7/7b will run locally after this reset, re-seed first (`tsx scripts/seed-e2e.ts`, after the local grant-fix if needed) — the reset leaves the DB empty and an E2E run against it fails spuriously. If no local instance is up, do NOT silently skip — print a loud `⚠️ MIGRATIONS CHANGED — VALIDATE ON A CLEAN DB BEFORE MERGE` and tell the user (CI's migration test is otherwise the first place a bad migration surfaces).
 7. **E2E (conditional)**: if `$CHANGED` (from 5b) includes `apps/web/e2e/` (excluding `redteam/`), run the web Playwright suite (`pnpm --filter @repo/web e2e`) with `:3000` free — Playwright starts its own server and never reuses a running one.
-7b. **Red Team (MANDATORY when touched — do NOT skip)**: if `$CHANGED` (from 5b) includes `apps/web/e2e/redteam/**` (red-team spec changes) OR `apps/web/e2e/helpers/**` (red-team specs import them) OR any security path (the canonical set from `.claude/skills/review-gate/agent-workflow.md § Red-Team Agent Trigger`: `supabase/migrations/**`, `packages/db/src/**`, `apps/web/app/app/quiz/actions/**`, `apps/web/app/auth/**`, `apps/web/app/**/route.ts`, `apps/web/proxy.ts`, `docs/security.md`, `.github/review/security-rules.md`, `.github/workflows/secret-scan.yml`, `.gitleaks.toml`, `.gitleaksignore`, `.github/workflows/claude-review.yml`), run `pnpm --filter @repo/web e2e:redteam` locally, with `:3000` free, and confirm **all specs pass** before pushing. `Red Team Specs` is a **required** status check — a local failure means a blocked PR. The `e2e` script in step 7 does NOT include the `redteam` project, so this is a separate run. If the local Supabase stack is down, bring it up (`pnpm supabase start`, re-seed via `scripts/seed-e2e.ts`) — do NOT skip with a warning and rely on review+lint+type. PR #769 shipped 2 runtime-failing red-team specs precisely because this step was skipped on the assumption that review caught runtime behavior. It does not.
+7b. **Red Team (MANDATORY when touched — do NOT skip)**: if `$CHANGED` (from 5b) includes `apps/web/e2e/redteam/**` (red-team spec changes) OR `apps/web/e2e/helpers/**` (red-team specs import them) OR any security path (the shared set in `.claude/skills/review-gate/agent-workflow.md § Red-Team Agent Trigger`: `supabase/migrations/**`, `packages/db/src/**`, `apps/web/app/app/quiz/actions/**`, `apps/web/app/auth/**`, `apps/web/app/**/route.ts`, `apps/web/proxy.ts`, `docs/security.md`, `.github/review/security-rules.md`, `.github/workflows/secret-scan.yml`, `.gitleaks.toml`, `.gitleaksignore`, `.github/workflows/claude-review.yml`), run `pnpm --filter @repo/web e2e:redteam` locally, with `:3000` free, and confirm **all specs pass** before pushing. `Red Team Specs` is a **required** status check — a local failure means a blocked PR. The `e2e` script in step 7 does NOT include the `redteam` project, so this is a separate run. If the local Supabase stack is down, bring it up (`pnpm supabase start`, re-seed via `scripts/seed-e2e.ts`) — do NOT skip with a warning and rely on review+lint+type.
 8. **Show the review-gate findings summary table** for this BRANCH — every reviewer the gate ran, across every round.
 
 ```
@@ -133,7 +93,3 @@ These run in CI and are intentionally not replicated locally — they are slow/i
 - Weekly coverage trend (`coverage-trend.yml`)
 
 The local gate ensures the code compiles, lints, type-checks, passes unit tests, and builds — i.e. that it is not *broken*. What it does NOT establish, in three distinct senses: **integration tests** never run here at all (step 4 is unit-only — `vitest.config.ts` excludes `**/*.integration.test.ts`; CI's `integration-tests` job runs them first); **migrations** are only a preflight even when step 6 does fire — CI's clean-reset job is authoritative, so never read a green local reset as "migrations pass"; and **E2E and red-team** are full checks but run only when their own trigger paths change (steps 7 and 7b — 7b's trigger set is the broader one, and it is not labelled `(conditional)` though it is). The CI-only checks above track quality/perf trends and are fine to surface post-push.
-
-## Why this exists
-
-This command was created because Claude drifts toward lazy triage — relying on severity labels instead of reading source code, inventing justifications for SKIP/DEFER, and missing spec/test/code conflicts. This checklist forces verification before the push, not after.
