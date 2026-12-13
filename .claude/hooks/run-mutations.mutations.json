@@ -981,8 +981,8 @@
     },
     {
       "id": "staged-empty-scope-exits-zero",
-      "find": "    )\n    return 0\n  }\n  const { caught, bad, faults, total } = await gradeScoped(scoped, {",
-      "replace": "    )\n    return 2\n  }\n  const { caught, bad, faults, total } = await gradeScoped(scoped, {",
+      "find": "nothing to grade',\n    )\n    return 0\n  }",
+      "replace": "nothing to grade',\n    )\n    return 2\n  }",
       "expectRed": [
         "a data file on disk but absent from the index never becomes a --staged candidate",
         "a --staged run exits 0 when nothing staged is in the scope of any guard"
