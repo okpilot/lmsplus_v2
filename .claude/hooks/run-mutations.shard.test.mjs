@@ -21,6 +21,7 @@ test('parseShard accepts N/M and returns numbers', () => {
   assert.deepEqual(parseShard('1/1'), { shard: { n: 1, m: 1 } })
 })
 
+// GROUP: shard-n-gt-m-bound-dropped
 test('parseShard rejects a malformed or out-of-range value', () => {
   for (const bad of ['0/4', '5/4', '2', 'a/b', '2/0', '1.5/4', '-1/4', '']) {
     assert.match(
@@ -41,11 +42,13 @@ test('parseArgs defaults shard to null', () => {
   assert.equal(parseArgs(['--guard', 'check-file-size-guard']).shard, null)
 })
 
+// GROUP: shard-n-gt-m-bound-dropped
 test('parseArgs returns an error for an invalid --shard value', () => {
   assert.match(parseArgs(['--guard', 'g', '--shard', '5/4']).error ?? '', /--shard must be/)
   assert.match(parseArgs(['--guard', 'g', '--shard', 'a/b']).error ?? '', /--shard must be/)
 })
 
+// GROUP: shard-without-guard-clause-dropped
 test('parseArgs rejects --shard without --guard', () => {
   assert.match(parseArgs(['--shard', '1/2']).error ?? '', /--shard only applies/)
 })
@@ -59,6 +62,7 @@ for (const mode of ['--list', '--coverage', '--update-expected', '--staged']) {
   })
 }
 
+// GROUP: shardslice-predicate-always-true
 test('shardSlice: for M in 1..5 shards are disjoint, cover every item, keep index order', () => {
   const items = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
   for (let m = 1; m <= 5; m++) {
@@ -96,6 +100,7 @@ test('validateDataFile accepts ciShards 1 and 4 and its absence', () => {
   assert.deepEqual(validateDataFile(validData()), [])
 })
 
+// GROUP: ciShards-integer-check-dropped
 test('validateDataFile rejects ciShards 0, -1, 1.5 and "2"', () => {
   for (const bad of [0, -1, 1.5, '2']) {
     assert.match(

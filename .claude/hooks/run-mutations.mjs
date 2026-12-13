@@ -29,7 +29,8 @@
 //                                                               `--list`/`--coverage`.
 //         [--shard N/M]                                         with `--guard`: grade the mutations
 //                                                               whose 0-based index i has
-//                                                               i % M == N-1. Plain run only.
+//                                                               i % M == N-1. Plain run only. A
+//                                                               shard with no mutations exits 2.
 //         [--scratch <dir>]                                     where worktrees are made
 //
 // `--staged` exists because a pre-commit gate built on the plain run grades the last COMMIT: a
@@ -42,7 +43,8 @@
 //
 // Exit:   0 = every encoded mutation was CAUGHT
 //         1 = at least one SURVIVED or MISMATCHed — a finding about the TESTS
-//         2 = NO TRUSTWORTHY VERDICT — a finding about the HARNESS. Covers a fault in ANY
+//         2 = NO TRUSTWORTHY VERDICT — a finding about the HARNESS. Also an empty `--shard` slice.
+//             Covers a fault in ANY
 //             single mutation (the batch still grades the rest and reports how many it could
 //             not), and the cases with nothing to grade at all — EXCEPT one: under `--staged`,
 //             a staged set touching no data file, target, suite, or reachable import/literal
@@ -1737,6 +1739,12 @@ async function modeRun({
       '\nnothing staged touches a data file, its target, a suite, or a file reachable from them — nothing to grade',
     )
     return 0
+  }
+  const emptySlice =
+    shard && scoped.find((s) => shardSlice(s.data.mutations, shard.n, shard.m).length === 0)
+  if (emptySlice) {
+    console.error(`shard ${shard.n}/${shard.m} of ${emptySlice.file.basename} has no mutations`)
+    return 2
   }
   const { caught, bad, faults, total } = await gradeScoped(scoped, {
     root,
