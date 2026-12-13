@@ -70,7 +70,7 @@ lmsplusv2/
 
 - **Error tracking**: Sentry (`@sentry/nextjs` v11) with error boundaries and trace sampling (rates: `apps/web/sentry-traces-sampler.ts`).
 - **CI dashboards**: GitHub Actions for all pipelines. Codecov and SonarCloud dashboards for coverage/quality.
-- **Lighthouse CI**: Performance/accessibility audits on PRs (min scores: a11y 0.9, best-practices 0.9, SEO 0.85).
+- **Lighthouse CI**: Performance/accessibility audits, manual dispatch before release (min scores: a11y 0.9, best-practices 0.9, SEO 0.85).
 - **State management**: React Server Components (server state) + React hooks (client state). No Redux or external state library.
 
 ## Development Environment
@@ -117,7 +117,7 @@ lmsplusv2/
   - `ci.yml`: lint, type-check, coverage (Vitest + v8), Codecov upload, dependency audit -- every PR + push to master
   - `e2e.yml`: migration test (`supabase db reset --no-seed`), integration tests, Playwright E2E -- PRs + master + nightly
   - `sonarcloud.yml`: SonarCloud static analysis -- PRs + master
-  - `lighthouse.yml`: Lighthouse CI audits (3 runs, min scores enforced) -- PRs + master
+  - `lighthouse.yml`: Lighthouse CI audits (3 runs, min scores enforced) -- `workflow_dispatch` only
   - `redteam.yml`: red-team security tests -- branches touching security-sensitive paths
   - `codeql.yml`: GitHub CodeQL for JS/TS -- PRs + master + weekly Monday 05:30 UTC
   - `dependabot.yml`: weekly dependency updates (Actions + npm), `tech-debt` label, conventional commit prefixes
