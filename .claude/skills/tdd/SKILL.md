@@ -35,3 +35,5 @@ Test rules: `.claude/rules/code-style.md` § 7 wins on any conflict.
 - Tautological: expected value recomputed as the code computes it. Use a literal or worked example.
 - Mock drift: mock shape the real dependency never returns. Take shapes from `packages/db/src/types.ts` or the RPC's SQL.
 - Horizontal slicing: all tests, then all code.
+
+Before local integration/E2E runs: `supabase-rls` skill § Local migrations.

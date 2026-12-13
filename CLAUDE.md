@@ -53,9 +53,10 @@ Before any change in any area (frontend, backend, UI/UX, DB, CI, tooling): read 
 - **NEVER** create `__tests__/` folders — co-locate tests with source
 
 ## NEVER DO — Workflow hard stops
-- Every non-trivial change follows the `review-gate` skill pipeline — load the `review-gate` skill before planning a multi-file change, dispatching any gate agent, triaging findings, or editing a rule or its mirrors.
+- Every non-trivial change follows the `review-gate` skill pipeline — load the `review-gate` skill before planning any change other than a single-file edit under 10 lines, dispatching any gate agent, triaging findings, or editing a rule or its mirrors.
 - Orchestrator plans/reviews — does NOT write code directly unless < 10 lines, single file.
-- **NEVER** skip plan-critic for multi-file plans — run after validation, before user approval
+- **NEVER** skip plan + plan-critic — every change except a single-file edit under 10 lines (fixup after a review round: always)
+- Explore and execute via subagents (parallel when independent); read every subagent result before acting.
 - **NEVER** execute before tests first (test-author), unless the plan records `Tests first: SKIP — <reason>`
 - **NEVER** skip the pre-push gate, or drop an agent from a round — branch size never exempts
 - **NEVER** run a review round on an UNCHANGED artifact to chase a clean result — a round follows a FIX

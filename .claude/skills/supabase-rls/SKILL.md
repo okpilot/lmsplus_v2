@@ -1,6 +1,6 @@
 ---
 name: supabase-rls
-description: Supabase RLS and SECURITY DEFINER patterns for this repo. Load when writing or reviewing migrations, policies or RPCs.
+description: Supabase RLS and SECURITY DEFINER patterns for this repo. Load when writing or reviewing migrations, policies or RPCs, running local integration/E2E tests, `supabase db push --local` or `db reset`.
 ---
 
 # Supabase RLS Patterns — LMS Plus v2
