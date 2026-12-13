@@ -27,7 +27,7 @@ function refuse(msg) {
   process.stderr.write(
     `BLOCKED: ${msg}\n` +
       'Plan the fixup (validated findings, proposed fix per finding), then dispatch plan-critic.\n' +
-      'The plan-critic dispatch clears the lock; /fullpush step 11 clears it after a push.\n',
+      'The plan-critic dispatch clears the lock; /fullpush § Actions step 11 clears it after a push.\n',
   )
   process.exit(1)
 }
