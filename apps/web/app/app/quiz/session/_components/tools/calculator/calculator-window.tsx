@@ -16,6 +16,8 @@ export function CalculatorWindow({ tools }: Readonly<{ tools: QuizTools }>) {
   }
   return (
     <ToolWindow
+      toolId="calculator"
+      highlight={tools.highlight}
       titleId="quiz-calculator-title"
       title="Calculator"
       pos={tools.calculatorPos}

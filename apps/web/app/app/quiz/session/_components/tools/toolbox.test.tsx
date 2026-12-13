@@ -7,32 +7,36 @@ function setup(calculatorOpen: boolean) {
     calculatorOpen,
     openCalculator: vi.fn(),
     closeCalculator: vi.fn(),
+    focusCalculator: vi.fn(),
   } as unknown as React.ComponentProps<typeof QuizToolbox>['tools']
   render(<QuizToolbox tools={tools} />)
   return tools
 }
 
 describe('QuizToolbox', () => {
-  it('shows an unpressed Calculator button while the window is closed', () => {
+  it('shows a collapsed dialog-opening Calculator button without aria-pressed while closed', () => {
     setup(false)
     const btn = screen.getByRole('button', { name: 'Calculator' })
-    expect(btn).toHaveAttribute('aria-pressed', 'false')
     expect(btn).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(btn).toHaveAttribute('aria-expanded', 'false')
+    expect(btn).not.toHaveAttribute('aria-pressed')
   })
 
   it('opens the calculator when clicked while closed', () => {
     const tools = setup(false)
     fireEvent.click(screen.getByRole('button', { name: 'Calculator' }))
     expect(tools.openCalculator).toHaveBeenCalledOnce()
-    expect(tools.closeCalculator).not.toHaveBeenCalled()
+    expect(tools.focusCalculator).not.toHaveBeenCalled()
   })
 
-  it('shows a pressed button and closes the calculator on click while open', () => {
+  it('shows an expanded button and brings the calculator forward on click while open', () => {
     const tools = setup(true)
     const btn = screen.getByRole('button', { name: 'Calculator' })
-    expect(btn).toHaveAttribute('aria-pressed', 'true')
+    expect(btn).toHaveAttribute('aria-expanded', 'true')
+    expect(btn).not.toHaveAttribute('aria-pressed')
     fireEvent.click(btn)
-    expect(tools.closeCalculator).toHaveBeenCalledOnce()
+    expect(tools.focusCalculator).toHaveBeenCalledOnce()
+    expect(tools.closeCalculator).not.toHaveBeenCalled()
     expect(tools.openCalculator).not.toHaveBeenCalled()
   })
 })

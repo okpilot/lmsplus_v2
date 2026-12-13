@@ -49,6 +49,7 @@ function stubMedia(desktop: boolean) {
 
 const toggle = () => screen.getByRole('button', { name: 'Calculator' })
 const dialog = () => screen.getByRole('dialog', { name: 'Calculator' })
+const closeViaButton = () => fireEvent.click(screen.getByRole('button', { name: 'Close' }))
 const typeIn = (...keys: string[]) => {
   for (const key of keys) fireEvent.keyDown(dialog(), { key })
 }
@@ -74,15 +75,44 @@ describe('QuizToolsHost window', () => {
     fireEvent.click(toggle())
     expect(dialog()).not.toHaveAttribute('aria-modal')
     expect(dialog()).toHaveAttribute('data-quiz-tool')
-    expect(toggle()).toHaveAttribute('aria-pressed', 'true')
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('closes on a second click of the toolbox button', () => {
+  it('stays open on a second click of the toolbox button and shows it is expanded', () => {
     render(<Harness />)
     fireEvent.click(toggle())
     fireEvent.click(toggle())
+    expect(dialog()).toBeInTheDocument()
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('moves focus into the open window and highlights it when the toolbox button is clicked again', () => {
+    render(<Harness />)
+    fireEvent.click(toggle())
+    screen.getByRole('button', { name: 'elsewhere' }).focus()
+    expect(dialog().contains(document.activeElement)).toBe(false)
+    fireEvent.click(toggle())
+    expect(dialog().contains(document.activeElement)).toBe(true)
+    expect(dialog()).toHaveAttribute('data-highlight')
+  })
+
+  it('keeps the calculator input and result when the toolbox button is clicked while open', () => {
+    render(<Harness />)
+    fireEvent.click(toggle())
+    typeIn('2', '+', '3', 'Enter')
+    fireEvent.click(toggle())
+    expect(screen.getByTestId('calculator-result')).toHaveTextContent('5')
+    expect(screen.getByTestId('calculator-input')).toHaveTextContent('2+3')
+  })
+
+  it('closes with the Close button, collapses the toolbox button and returns focus to it', () => {
+    render(<Harness />)
+    toggle().focus()
+    fireEvent.click(toggle())
+    closeViaButton()
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(toggle()).toHaveAttribute('aria-pressed', 'false')
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+    expect(document.activeElement).toBe(toggle())
   })
 
   it('moves focus into the window on open', () => {
@@ -159,7 +189,7 @@ describe('QuizToolsHost state', () => {
     render(<Harness />)
     fireEvent.click(toggle())
     typeIn('2', '+', '3', 'Enter')
-    fireEvent.click(toggle())
+    closeViaButton()
     fireEvent.click(toggle())
     expect(screen.getByTestId('calculator-result')).toHaveTextContent('5')
   })
@@ -168,7 +198,7 @@ describe('QuizToolsHost state', () => {
     render(<Harness />)
     fireEvent.click(toggle())
     act(() => tools.moveCalculator({ x: 120, y: 90 }))
-    fireEvent.click(toggle())
+    closeViaButton()
     fireEvent.click(toggle())
     expect(dialog().style.left).toBe('120px')
     expect(dialog().style.top).toBe('90px')
