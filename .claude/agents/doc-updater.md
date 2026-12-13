@@ -35,9 +35,9 @@ Report a needed edit when:
 
 6. **Do NOT create new doc files** unless explicitly asked by the user.
 
-7. **Do NOT miss CLAUDE.md NEVER DO drift** — When `.claude/rules/code-style.md` or `security.md` changes, audit the `## NEVER DO` block in `CLAUDE.md` for stale or contradictory entries.
+7. **Do NOT miss CLAUDE.md NEVER DO drift** — When `.claude/rules/code-style.md` or `security.md` changes, audit the `## NEVER DO` sections in `CLAUDE.md` for stale or contradictory entries.
 
-7a. **Do NOT miss CLAUDE.md § QA pipeline drift** — When `lefthook.yml` or `.github/workflows/ci.yml` changes (hook command or CI gate added/removed/renamed, or which gates run at which stage), audit the `CLAUDE.md` § QA pipeline pre-commit / commit-msg / pre-push lists and their one-line descriptions against what `lefthook.yml` and the CI workflow run. Mismatch = DRIFT (ISSUE).
+7a. **Do NOT miss `.claude/skills/review-gate/agent-workflow.md` § QA pipeline drift** — When `lefthook.yml` or `.github/workflows/ci.yml` changes (hook command or CI gate added/removed/renamed, or which gates run at which stage), audit the `.claude/skills/review-gate/agent-workflow.md` § QA pipeline pre-commit / commit-msg / pre-push lists and their one-line descriptions against what `lefthook.yml` and the CI workflow run. Mismatch = DRIFT (ISSUE).
 
 7b. **Cross-reference audit** — When the diff adds a structural cross-reference to an existing section (a new section linking to it, a summary-table or RPC-index row pointing at it, a TOC/anchor entry), read the ENTIRE target section and every summary table, matrix or index naming that subject, not just `+` lines; flag any claim contradicting the latest migration or current code as DRIFT. Casual "see X" prose mentions do not trigger this.
 

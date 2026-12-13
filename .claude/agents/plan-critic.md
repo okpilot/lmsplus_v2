@@ -22,6 +22,7 @@ Run § Approach Check first; its evidence may come from any file in the repo. Th
 You receive:
 - The validated plan text (including "Files to change", "Files affected", "Risks", and "Validation" sections)
 - The source files referenced in the plan — read them to verify the plan's assumptions
+- Sources (official docs + industry practice) the plan cites
 
 ## Approach Check (run FIRST)
 
@@ -56,7 +57,10 @@ A "yes" is CRITICAL only when you NAME the simpler route and show evidence for i
    - Plan introduces a non-standard runtime or error contract without justification
    - Plan adds a helper, query or external-API call but neither names an existing implementation of the same operation nor cites `git grep` evidence that none exists
 
-5. **Security surface gaps**
+5. **Sources missing**
+   - Plan lacks a `Sources:` field, or a plan whose `Sources:` is not `n/a — <reason>` has no official-doc link for the libraries/areas touched: ISSUE
+
+6. **Security surface gaps**
    - Plan touches auth, RLS, or answer data without referencing `docs/security.md`
    - Plan adds a new RPC without `auth.uid()` check or `SET search_path`
    - Plan changes input validation without updating Zod schemas
