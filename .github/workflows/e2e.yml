@@ -364,8 +364,7 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     # Nothing bounded this before: the 2026-08-19 apt stall ran 54 min and stopped only
-    # because a human cancelled it (GitHub's default job timeout is 6 h). Normal wall-clock
-    # here is ~7-9 min per shard, so 30 leaves wide headroom while capping a stall.
+    # because a human cancelled it (GitHub's default job timeout is 6 h). 30 caps a stall.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -483,7 +482,7 @@ jobs:
     name: E2E Tests (Playwright)
     needs: e2e-tests
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -514,6 +513,7 @@ jobs:
         run: pnpm --filter @repo/web exec playwright merge-reports --reporter html ./all-blob-reports
 
       - name: Upload Playwright report
+        if: always()
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
