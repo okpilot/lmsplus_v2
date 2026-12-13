@@ -1,4 +1,4 @@
-import { type AngleMode, evaluateExpression, MAX_INPUT_LENGTH } from './evaluate'
+import { type AngleMode, evaluateExpression, LIMIT, MAX_INPUT_LENGTH } from './evaluate'
 import { formatDms, formatNumber } from './format'
 
 export type CalculatorStatus = 'editing' | 'result' | 'error'
@@ -32,7 +32,6 @@ export const INITIAL_CALCULATOR_STATE: CalculatorState = {
   resultFormat: 'decimal',
 }
 
-const LIMIT = 1e100
 const ANS_PREFIX_OPERATORS = ['+', '-', '−', '×', '÷', '*', '/', '^', '²', '⁻¹']
 const LAST_TOKEN = /(?:a?(?:sin|cos|tan)|log|ln)\($|Ans$|⁻¹$|[\s\S]$/u
 const OPERAND_OPENERS = ['-', '−', '+', '×', '*', '÷', '/', '^', '(', '√']

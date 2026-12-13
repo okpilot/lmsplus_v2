@@ -971,4 +971,14 @@ describe('QuizSession', () => {
     const flagBtn = screen.getByRole('button', { name: 'Flag question' })
     expect(flagBtn).toHaveAttribute('aria-pressed', 'false')
   })
+
+  it('keeps the calculator input and result when the student moves to the next question', async () => {
+    render(<QuizSession sessionId="sess-1" questions={QUESTIONS} userId="test-user-id" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    const calc = screen.getByRole('dialog', { name: 'Calculator' })
+    for (const key of ['2', '+', '3', 'Enter']) fireEvent.keyDown(calc, { key })
+    fireEvent.click(await screen.findByRole('button', { name: /Next/ }))
+    expect(screen.getByTestId('question-text')).toHaveTextContent('What is drag?')
+    expect(screen.getByTestId('calculator-result')).toHaveTextContent('5')
+  })
 })

@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest'
+import { clampWindowPos } from './clamp'
+import { defaultWindowPos } from './default-window-pos'
+
+const size = { w: 320, h: 400 }
+const viewport = { w: 1280, h: 900 }
+const rect = (left: number, right: number, top = 100, bottom = 800) => ({
+  left,
+  right,
+  top,
+  bottom,
+})
+
+describe('defaultWindowPos', () => {
+  it('sits left of the question column with the column-to-rail gap and the column top', () => {
+    // gap 24; inset = 1280 - 1200 = 80; x = 500 - 24 - 320 = 156
+    const pos = defaultWindowPos({
+      column: rect(500, 900),
+      rail: rect(924, 1200),
+      viewport,
+      size,
+    })
+    expect(pos).toEqual({ x: 156, y: 100 })
+  })
+
+  it('stays left when the window exactly reaches the inset', () => {
+    // x = 424 - 24 - 320 = 80 = inset
+    const pos = defaultWindowPos({
+      column: rect(424, 900),
+      rail: rect(924, 1200),
+      viewport,
+      size,
+    })
+    expect(pos).toEqual({ x: 80, y: 100 })
+  })
+
+  it('moves to the bottom-right corner when it is one pixel short of the inset', () => {
+    const pos = defaultWindowPos({
+      column: rect(423, 900),
+      rail: rect(924, 1200),
+      viewport,
+      size,
+    })
+    expect(pos).toEqual({ x: 1280 - 320 - 80, y: 900 - 400 - 80 })
+  })
+
+  it('goes to the corner when the rail is stacked with the column', () => {
+    const pos = defaultWindowPos({
+      column: rect(16, 900),
+      rail: rect(16, 1264, 820, 1000),
+      viewport,
+      size,
+    })
+    expect(pos).toEqual({ x: 1280 - 320 - 16, y: 900 - 400 - 16 })
+  })
+
+  it('uses a 16px inset when the rail touches the viewport edge', () => {
+    // inset 16; x = 400 - 24 - 320 = 56 >= 16
+    const pos = defaultWindowPos({
+      column: rect(400, 900),
+      rail: rect(924, 1280),
+      viewport,
+      size,
+    })
+    expect(pos).toEqual({ x: 56, y: 100 })
+  })
+
+  it('returns a clamped position when the viewport is smaller than the window', () => {
+    const small = { w: 300, h: 200 }
+    const pos = defaultWindowPos({
+      column: rect(10, 280),
+      rail: rect(290, 300),
+      viewport: small,
+      size,
+    })
+    expect(pos).toEqual(clampWindowPos({ pos, size, viewport: small }))
+    expect(pos.y).toBe(0)
+  })
+})

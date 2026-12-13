@@ -10,6 +10,7 @@ vi.mock('../../_components/question-tabs', () => ({
 vi.mock('./quiz-question-card', () => ({
   QuizQuestionCard: () => <div data-testid="question-card" />,
 }))
+vi.mock('./tools/quiz-tools-host', () => ({ QuizToolsHost: () => null }))
 vi.mock('./quiz-session-grid', () => ({
   QuizSessionGrid: () => <div data-testid="session-grid" />,
 }))
@@ -35,6 +36,7 @@ function makeSession(isExam: boolean): Session {
       flaggedIds: [],
     },
     highlightedOptionId: null,
+    tools: { calculatorOpen: false },
   } as unknown as Session
 }
 

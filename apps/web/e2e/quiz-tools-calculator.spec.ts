@@ -1,0 +1,75 @@
+/**
+ * E2E — Calculator window in the quiz runner (quiz tools PR 4).
+ *
+ * Auth: the shared student (user.json). Hermetic via resetStudentQuizSessions (soft-delete).
+ */
+
+import { expect, test } from '@playwright/test'
+import { startStudyQuiz } from './helpers/quiz-session'
+import { resetStudentQuizSessions } from './helpers/quiz-session-id'
+import { TEST_EMAIL } from './helpers/supabase'
+
+test.use({ storageState: 'e2e/.auth/user.json', viewport: { width: 1280, height: 900 } })
+
+test.describe('Quiz calculator', () => {
+  test.setTimeout(90_000)
+
+  test.beforeEach(async () => {
+    await resetStudentQuizSessions(TEST_EMAIL)
+  })
+  test.afterEach(async () => {
+    await resetStudentQuizSessions(TEST_EMAIL)
+  })
+
+  test('opens, drags, calculates, survives Next, closes on Escape without moving the layout', async ({
+    page,
+  }) => {
+    await startStudyQuiz(page, 3)
+    const column = page.locator('[data-quiz-column]')
+    const before = await column.boundingBox()
+    expect(before).not.toBeNull()
+
+    const toggle = page.getByRole('button', { name: 'Calculator' })
+    await toggle.click()
+    const dialog = page.getByRole('dialog', { name: 'Calculator' })
+    await expect(dialog).toBeVisible()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(await column.boundingBox()).toEqual(before)
+
+    const start = await dialog.boundingBox()
+    const bar = page.getByRole('heading', { name: 'Calculator' })
+    const barBox = await bar.boundingBox()
+    if (!start || !barBox) throw new Error('calculator window not measurable')
+    await page.mouse.move(barBox.x + 10, barBox.y + 10)
+    await page.mouse.down()
+    await page.mouse.move(barBox.x - 60, barBox.y + 70, { steps: 5 })
+    await page.mouse.up()
+    const moved = await dialog.boundingBox()
+    expect(moved).not.toEqual(start)
+    expect(moved?.x).toBeGreaterThanOrEqual(-(moved?.width ?? 0))
+    expect(moved?.y).toBeGreaterThanOrEqual(0)
+    expect(await column.boundingBox()).toEqual(before)
+
+    await dialog.focus()
+    await page.keyboard.type('2+3')
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('calculator-result')).toHaveText('5')
+
+    const tab = page.getByRole('tab', { selected: true })
+    const tabName = await tab.first().textContent()
+    await page.keyboard.press('q')
+    await page.keyboard.press('e')
+    await expect(tab.first()).toHaveText(tabName ?? '')
+    await expect(page.getByText('Question 1 of 3')).toBeVisible()
+
+    await page.getByRole('button', { name: /Next/ }).click()
+    await expect(page.getByText('Question 2 of 3')).toBeVisible()
+    await expect(dialog).toBeVisible()
+    await expect(page.getByTestId('calculator-result')).toHaveText('5')
+
+    await dialog.focus()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(toggle).toBeFocused()
+  })
+})

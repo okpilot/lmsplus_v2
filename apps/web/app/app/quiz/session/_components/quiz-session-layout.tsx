@@ -16,11 +16,12 @@ type QuizSessionLayoutProps = {
 export function QuizSessionLayout({ tabs, question, panel }: Readonly<QuizSessionLayoutProps>) {
   return (
     <div className="flex flex-col gap-stack lg:grid lg:grid-cols-(--layout-session) lg:items-start lg:gap-0">
-      <div className="space-y-stack lg:col-start-2">
+      <div data-quiz-column="" className="space-y-stack lg:col-start-2">
         {tabs}
         {question}
       </div>
       <aside
+        data-quiz-rail=""
         aria-label="Question navigator"
         className="order-first lg:order-none lg:sticky lg:top-(--session-header-h) lg:col-start-3 lg:ml-section lg:w-rail"
       >

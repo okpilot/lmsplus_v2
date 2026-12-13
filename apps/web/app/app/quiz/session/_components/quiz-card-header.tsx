@@ -1,4 +1,5 @@
 import { Flag, Pin } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 
 type QuizCardHeaderProps = {
@@ -11,9 +12,11 @@ type QuizCardHeaderProps = {
   isPinned: boolean
   onToggleFlag: () => void
   onTogglePin: () => void
+  /** Tool buttons (calculator), shown before Flag and Pin. */
+  toolbox?: ReactNode
 }
 
-/** The question card's top row: counter and code left, Flag and Pin toggles right. */
+/** The question card's top row: counter and code left, tools, Flag and Pin toggles right. */
 export function QuizCardHeader({
   currentIndex,
   totalQuestions,
@@ -24,6 +27,7 @@ export function QuizCardHeader({
   isPinned,
   onToggleFlag,
   onTogglePin,
+  toolbox,
 }: Readonly<QuizCardHeaderProps>) {
   return (
     <div className="flex items-center justify-between gap-3">
@@ -36,6 +40,7 @@ export function QuizCardHeader({
         )}
       </div>
       <div className="flex items-center gap-2">
+        {toolbox}
         {canFlag && (
           <Button
             type="button"

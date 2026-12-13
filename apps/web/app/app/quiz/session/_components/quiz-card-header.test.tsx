@@ -73,3 +73,20 @@ describe('QuizCardHeader', () => {
     expect(screen.getByRole('button', { name: 'Flag question' })).toBeDisabled()
   })
 })
+
+describe('QuizCardHeader toolbox slot', () => {
+  it('renders the toolbox before Flag and Pin', () => {
+    renderHeader({ toolbox: <button type="button">Toolbox slot</button> })
+    const slot = screen.getByRole('button', { name: 'Toolbox slot' })
+    const flag = screen.getByRole('button', { name: 'Flag question' })
+    expect(slot.compareDocumentPosition(flag) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+
+  it('renders the toolbox when flagging is not allowed', () => {
+    renderHeader({ canFlag: false, toolbox: <button type="button">Toolbox slot</button> })
+    expect(screen.getByRole('button', { name: 'Toolbox slot' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Flag question' })).toBeNull()
+  })
+})

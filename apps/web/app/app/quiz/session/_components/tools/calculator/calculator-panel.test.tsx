@@ -1,0 +1,44 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { useReducer } from 'react'
+import { describe, expect, it } from 'vitest'
+import {
+  calculatorReducer,
+  INITIAL_CALCULATOR_STATE,
+} from '@/lib/quiz-tools/calculator/calculator-state'
+import { CalculatorPanel } from './calculator-panel'
+
+function Harness() {
+  const [state, dispatch] = useReducer(calculatorReducer, INITIAL_CALCULATOR_STATE)
+  return <CalculatorPanel state={state} dispatch={dispatch} />
+}
+
+const press = (...names: string[]) => {
+  for (const n of names) fireEvent.click(screen.getByRole('button', { name: n }))
+}
+
+describe('CalculatorPanel', () => {
+  it('builds the expression on the display from keypad clicks', () => {
+    render(<Harness />)
+    press('2', '+', '3')
+    expect(screen.getByTestId('calculator-input')).toHaveTextContent('2+3')
+  })
+
+  it('shows the result after =', () => {
+    render(<Harness />)
+    press('2', '+', '3', '=')
+    expect(screen.getByTestId('calculator-result')).toHaveTextContent('5')
+  })
+
+  it('deletes one token with DEL and clears with AC', () => {
+    render(<Harness />)
+    press('2', '+', '3', 'DEL')
+    expect(screen.getByTestId('calculator-input')).toHaveTextContent('2+')
+    press('AC')
+    expect(screen.getByTestId('calculator-input')).toHaveTextContent('')
+  })
+
+  it('lays the keypad out on five columns', () => {
+    render(<Harness />)
+    expect(screen.getByTestId('calculator-keypad')).toHaveClass('grid-cols-5')
+  })
+})

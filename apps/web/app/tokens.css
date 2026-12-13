@@ -458,6 +458,7 @@
   --z-index-sticky: 10;
   --z-index-scrim: 15;
   --z-index-nav: 20;
+  --z-index-tools: 25;
   --z-index-overlay: 30;
   --z-index-dropdown: 40;
   --z-index-toast: 50;

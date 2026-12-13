@@ -127,11 +127,18 @@ describe('colour contrast', () => {
 
 describe('layers', () => {
   it('stacks menus above dialogs and the reload banner above toasts', () => {
-    const { sticky, scrim, nav, overlay, dropdown, toast, banner } = Z_INDEX
-    expect([sticky, scrim, nav, overlay, dropdown, toast, banner]).toEqual(
-      [sticky, scrim, nav, overlay, dropdown, toast, banner].toSorted((a, b) => a - b),
+    const { sticky, scrim, nav, tools, overlay, dropdown, toast, banner } = Z_INDEX
+    expect([sticky, scrim, nav, tools, overlay, dropdown, toast, banner]).toEqual(
+      [sticky, scrim, nav, tools, overlay, dropdown, toast, banner].toSorted((a, b) => a - b),
     )
+    expect(Z_INDEX.tools).toBe(25)
     expect(Z_INDEX.banner).toBeGreaterThan(Z_INDEX.toast)
-    expect(new Set(Object.values(Z_INDEX)).size).toBe(7)
+    expect(new Set(Object.values(Z_INDEX)).size).toBe(8)
+  })
+})
+
+describe('tools layer token', () => {
+  it('emits --z-index-tools: 25 in the committed tokens.css', () => {
+    expect(readFileSync(CSS_PATH, 'utf8')).toContain('--z-index-tools: 25;')
   })
 })

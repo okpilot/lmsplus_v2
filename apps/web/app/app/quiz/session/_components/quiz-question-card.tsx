@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
 import type { QuestionTab } from '../../_components/question-tabs'
@@ -19,6 +20,7 @@ type QuizQuestionCardProps = {
   pendingOptionId: string | null
   onSelectionChange: (id: string | null) => void
   keyboardHighlightedId: string | null
+  toolbox?: ReactNode
 }
 
 // The answer is recorded optimistically before the per-answer RPC resolves (#886), so Submit stays
@@ -44,6 +46,7 @@ export function QuizQuestionCard({
   pendingOptionId,
   onSelectionChange,
   keyboardHighlightedId,
+  toolbox,
 }: Readonly<QuizQuestionCardProps>) {
   return (
     <Card>
@@ -58,6 +61,7 @@ export function QuizQuestionCard({
           isPinned={s.isPinned}
           onToggleFlag={onToggleFlag}
           onTogglePin={s.togglePin}
+          toolbox={toolbox}
         />
       </CardContent>
       <CardContent>

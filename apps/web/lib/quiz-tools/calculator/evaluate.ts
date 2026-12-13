@@ -9,7 +9,7 @@ type Parser = { tokens: Token[]; pos: number; ctx: EvalContext; math: boolean }
 
 class SyntaxFail extends Error {}
 
-const LIMIT = 1e100
+export const LIMIT = 1e100
 const FUNCTIONS = ['asin', 'acos', 'atan', 'sin', 'cos', 'tan', 'log', 'ln']
 const SYMBOLS = [
   '⁻¹',
@@ -112,13 +112,29 @@ function fromRadians(p: Parser, x: number): number {
   return p.ctx.angle === 'DEG' ? Number(((x * 180) / Math.PI).toPrecision(15)) : x
 }
 
-function snap(p: Parser, v: number): number {
-  return Math.abs(v) < 1e-15 ? 0 : Number(v.toPrecision(15))
+const AXIS_TOLERANCE = 1e-14
+
+/** True when `q` is within tolerance of an integer. */
+function nearInteger(q: number): boolean {
+  return Math.abs(q - Math.round(q)) < AXIS_TOLERANCE
+}
+
+/** Zeroes a tiny result only when the angle is a non-zero multiple of π/2. */
+function snap(v: number, rad: number): number {
+  const q = rad / (Math.PI / 2)
+  const onAxis = Math.round(q) !== 0 && nearInteger(q)
+  return onAxis && Math.abs(v) < 1e-15 ? 0 : Number(v.toPrecision(15))
+}
+
+function isTangentPole(p: Parser, x: number): boolean {
+  if (p.ctx.angle === 'DEG') return Number((((x % 180) + 180) % 180).toPrecision(14)) === 90
+  return nearInteger(x / Math.PI - 0.5)
 }
 
 function tangent(p: Parser, x: number): number {
-  if (p.ctx.angle === 'DEG' && ((x % 180) + 180) % 180 === 90) return fail(p)
-  return snap(p, Math.tan(toRadians(p, x)))
+  if (isTangentPole(p, x)) return fail(p)
+  const rad = toRadians(p, x)
+  return snap(Math.tan(rad), rad)
 }
 
 function logarithm(p: Parser, x: number, fn: (v: number) => number): number {
@@ -132,9 +148,9 @@ function inverse(p: Parser, x: number, fn: (v: number) => number): number {
 function applyFunction(p: Parser, name: string, x: number): number {
   switch (name) {
     case 'sin':
-      return snap(p, Math.sin(toRadians(p, x)))
+      return snap(Math.sin(toRadians(p, x)), toRadians(p, x))
     case 'cos':
-      return snap(p, Math.cos(toRadians(p, x)))
+      return snap(Math.cos(toRadians(p, x)), toRadians(p, x))
     case 'tan':
       return tangent(p, x)
     case 'asin':
