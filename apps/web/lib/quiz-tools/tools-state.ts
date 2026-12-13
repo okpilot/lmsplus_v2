@@ -20,7 +20,10 @@ export type FcDisc =
   | 'wind-inner'
   | 'wind-overlay'
 
+export const PENCIL_BOUND = 0.5
+
 type PencilBase = { id: number; side: FcSide; layer: FcDisc | 'fixed' }
+/** Coordinates in the disc frame, centred, -PENCIL_BOUND..PENCIL_BOUND. */
 export type PencilMark =
   | (PencilBase & { kind: 'dot'; x: number; y: number })
   | (PencilBase & { kind: 'line'; x1: number; y1: number; x2: number; y2: number })
@@ -98,6 +101,8 @@ export type ToolsAction =
   | { type: 'marks/redo'; questionId: string }
   | { type: 'marks/clear'; questionId: string }
 
+const finitePt = (p: Pt): boolean => Number.isFinite(p.x) && Number.isFinite(p.y)
+
 function toFront(s: ToolsState, tool: ToolId): ToolsState {
   return { ...s, open: [...s.open.filter((t) => t !== tool), tool] }
 }
@@ -123,7 +128,33 @@ function clearFigure(s: ToolsState, questionId: string): ToolsState {
   return setFigure(s, questionId, { marks: [], redo: [] })
 }
 
-function addPencil(s: ToolsState, mark: NewPencilMark): ToolsState {
+const clampPencil = (n: number): number => Math.max(-PENCIL_BOUND, Math.min(PENCIL_BOUND, n))
+
+function sanitisePencil(mark: NewPencilMark): NewPencilMark | undefined {
+  switch (mark.kind) {
+    case 'dot':
+      if (!Number.isFinite(mark.x) || !Number.isFinite(mark.y)) return undefined
+      return { ...mark, x: clampPencil(mark.x), y: clampPencil(mark.y) }
+    case 'line':
+      if (![mark.x1, mark.y1, mark.x2, mark.y2].every(Number.isFinite)) return undefined
+      return {
+        ...mark,
+        x1: clampPencil(mark.x1),
+        y1: clampPencil(mark.y1),
+        x2: clampPencil(mark.x2),
+        y2: clampPencil(mark.y2),
+      }
+    case 'path':
+      if (mark.pts.length < 1 || !mark.pts.every((p) => p.every(Number.isFinite))) return undefined
+      return { ...mark, pts: mark.pts.map(([x, y]) => [clampPencil(x), clampPencil(y)]) }
+    default:
+      return undefined
+  }
+}
+
+function addPencil(s: ToolsState, raw: NewPencilMark): ToolsState {
+  const mark = sanitisePencil(raw)
+  if (!mark) return s
   const pencil = [...s.flightComputer.pencil, { ...mark, id: s.nextId } as PencilMark]
   return { ...s, nextId: s.nextId + 1, flightComputer: { ...s.flightComputer, pencil } }
 }
@@ -152,8 +183,10 @@ function reduceTools(s: ToolsState, a: ToolsAction): ToolsState | undefined {
         },
       }
     case 'card/move':
+      if (!finitePt(a.pos)) return s
       return { ...s, card: { ...s.card, pos: a.pos } }
     case 'window/move':
+      if (!finitePt(a.pos)) return s
       return { ...s, windows: { ...s.windows, [a.tool]: a.pos } }
     case 'calculator/set':
       return { ...s, calculator: a.value }
@@ -167,6 +200,7 @@ function reduceTrays(s: ToolsState, a: ToolsAction): ToolsState | undefined {
     case 'fc/side':
       return { ...s, flightComputer: { ...s.flightComputer, side: a.side } }
     case 'fc/rotate':
+      if (!Number.isFinite(a.angle)) return s
       return {
         ...s,
         flightComputer: {
@@ -179,8 +213,10 @@ function reduceTrays(s: ToolsState, a: ToolsAction): ToolsState | undefined {
     case 'fc/pencil-clear':
       return { ...s, flightComputer: { ...s.flightComputer, pencil: [] } }
     case 'plotter/set':
+      if (!Object.values(a.pose).every(Number.isFinite)) return s
       return { ...s, plotter: a.pose }
     case 'dividers/set':
+      if (!Object.values(a.pose).every(Number.isFinite)) return s
       return { ...s, dividers: a.pose }
     default:
       return undefined

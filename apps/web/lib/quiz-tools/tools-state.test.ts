@@ -307,6 +307,16 @@ describe('figure marks', () => {
     expect(s.figures.B!.marks.length).toBe(1)
   })
 
+  it('clear drops redo entries even when no marks remain', () => {
+    const s = run(
+      initialToolsState,
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/undo', questionId: 'A' },
+      { type: 'marks/clear', questionId: 'A' },
+    )
+    expect(s.figures.A).toEqual({ marks: [], redo: [] })
+  })
+
   it('clear on an unknown or already-empty question returns the same state', () => {
     const s = run(
       initialToolsState,
@@ -366,4 +376,99 @@ describe('reducer invariants', () => {
     expect(used.size).toBeGreaterThan(0)
     expect(Object.keys(s.figures).sort()).toEqual([...used].sort())
   }, 30_000)
+})
+
+describe('pencil mark sanitising', () => {
+  const base = { side: 'wind', layer: 'fixed' } as const
+  const add = (mark: Parameters<typeof toolsReducer>[1] extends infer A ? A : never) =>
+    toolsReducer(initialToolsState, mark)
+  const pencil = (mark: Extract<ToolsAction, { type: 'fc/pencil-add' }>['mark']) =>
+    add({ type: 'fc/pencil-add', mark })
+
+  it('drops a dot with a non-finite coordinate and keeps nextId', () => {
+    const s = pencil({ ...base, kind: 'dot', x: Number.NaN, y: 0 })
+    expect(s).toBe(initialToolsState)
+    expect(s.nextId).toBe(1)
+  })
+
+  it('drops a line with a non-finite coordinate and keeps nextId', () => {
+    const s = pencil({ ...base, kind: 'line', x1: 0, y1: 0, x2: Number.POSITIVE_INFINITY, y2: 0 })
+    expect(s).toBe(initialToolsState)
+    expect(s.nextId).toBe(1)
+  })
+
+  it('drops a path with no points', () => {
+    const s = pencil({ ...base, kind: 'path', pts: [] })
+    expect(s).toBe(initialToolsState)
+    expect(s.nextId).toBe(1)
+  })
+
+  it('drops a path containing a non-finite point', () => {
+    const s = pencil({
+      ...base,
+      kind: 'path',
+      pts: [
+        [Number.NaN, 0],
+        [0.1, 0.1],
+      ],
+    })
+    expect(s).toBe(initialToolsState)
+  })
+
+  it('clamps dot, line and path coordinates to -0.5..0.5', () => {
+    const dot = pencil({ ...base, kind: 'dot', x: 0.9, y: -0.9 })
+    const line = pencil({ ...base, kind: 'line', x1: -2, y1: 0.1, x2: 0.7, y2: -0.6 })
+    const path = pencil({
+      ...base,
+      kind: 'path',
+      pts: [
+        [0.8, 0.2],
+        [-0.9, -0.1],
+      ],
+    })
+    expect(dot.flightComputer.pencil).toEqual([{ ...base, id: 1, kind: 'dot', x: 0.5, y: -0.5 }])
+    expect(line.flightComputer.pencil).toEqual([
+      { ...base, id: 1, kind: 'line', x1: -0.5, y1: 0.1, x2: 0.5, y2: -0.5 },
+    ])
+    expect(path.flightComputer.pencil).toEqual([
+      {
+        ...base,
+        id: 1,
+        kind: 'path',
+        pts: [
+          [0.5, 0.2],
+          [-0.5, -0.1],
+        ],
+      },
+    ])
+  })
+})
+
+describe('non-finite numbers in poses and placement', () => {
+  const NaN_ = Number.NaN
+  const Inf = Number.POSITIVE_INFINITY
+  const s = initialToolsState
+  const pose = { x: 1, y: 2, rotation: 3 }
+  const dpose = { x: 1, y: 2, rotation: 3, spread: 4 }
+
+  it.each<[string, ToolsAction]>([
+    ['fc/rotate NaN angle', { type: 'fc/rotate', disc: 'wind-inner', angle: NaN_ }],
+    ['plotter NaN rotation', { type: 'plotter/set', pose: { ...pose, rotation: NaN_ } }],
+    ['plotter -Infinity x', { type: 'plotter/set', pose: { ...pose, x: -Inf } }],
+    ['dividers Infinity spread', { type: 'dividers/set', pose: { ...dpose, spread: Inf } }],
+    ['dividers NaN y', { type: 'dividers/set', pose: { ...dpose, y: NaN_ } }],
+    ['card/move NaN x', { type: 'card/move', pos: { x: NaN_, y: 0 } }],
+    ['window/move Infinity y', { type: 'window/move', tool: 'calculator', pos: { x: 0, y: Inf } }],
+  ])('ignores %s and returns the same state', (_name, action) => {
+    expect(toolsReducer(s, action)).toBe(s)
+  })
+
+  it('window/move with a non-finite position creates no windows entry', () => {
+    const out = toolsReducer(s, {
+      type: 'window/move',
+      tool: 'flightComputer',
+      pos: { x: NaN_, y: 1 },
+    })
+    expect(Object.keys(out.windows)).toEqual([])
+  })
 })

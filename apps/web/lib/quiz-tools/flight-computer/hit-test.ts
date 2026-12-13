@@ -1,16 +1,8 @@
 import type { Pt } from '../figure-marks'
-import type { FcSide } from '../tools-state'
+import type { FcDisc, FcSide } from '../tools-state'
 import masksJson from './data/masks.json'
 
-export type MaskKey =
-  | 'calc-rear'
-  | 'calc-inner'
-  | 'calc-cursor'
-  | 'calc-center'
-  | 'wind-rear'
-  | 'wind-inner'
-  | 'wind-overlay'
-  | 'wind-center'
+export type MaskKey = FcDisc | 'calc-center' | 'wind-center'
 
 export const SIDE_DISCS: Record<FcSide, readonly MaskKey[]> = {
   calculator: ['calc-rear', 'calc-inner', 'calc-cursor', 'calc-center'],
@@ -33,6 +25,7 @@ const masks: Record<string, { n: number; bits: string } | undefined> = masksJson
 export function hitTest(k: MaskKey, p: Pt, rotationDeg: number): boolean {
   const m = masks[k]
   if (!m) return false
+  if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(rotationDeg)) return false
   const d = toDiscFrame(p.x, p.y, rotationDeg)
   const px = Math.floor((d.x + 0.5) * m.n)
   const py = Math.floor((d.y + 0.5) * m.n)

@@ -193,3 +193,25 @@ describe('shipped data', () => {
     expect(offenders).toEqual([])
   })
 })
+
+describe('hitTest non-finite input', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it.each<[string, number, number, number]>([
+    ['NaN x', Number.NaN, 0.5, 0],
+    ['NaN y', 0.5, Number.NaN, 0],
+    ['Infinity x', Number.POSITIVE_INFINITY, 0.5, 0],
+    ['NaN rotation', 0.5, 0.5, Number.NaN],
+    ['Infinity rotation', 0.5, 0.5, Number.POSITIVE_INFINITY],
+  ])('returns false without decoding a mask for %s', (_n, x, y, rot) => {
+    const spy = vi.spyOn(globalThis, 'atob')
+    expect(hitTest('wind-rear', { x, y }, rot)).toBe(false)
+    expect(spy).toHaveBeenCalledTimes(0)
+  })
+
+  it('still hits a finite point inside the disc', () => {
+    expect(hitTest('wind-rear', { x: 0.5, y: 0.5 }, 0)).toBe(true)
+  })
+})
