@@ -179,6 +179,7 @@ describe('apps/web/scripts', () => {
       'seed-internal-exam-eval.ts',
       'seed-invigilation-eval.ts',
       'seed-quiz-setup-eval.ts',
+      'seed-quiz-tools-eval.ts',
       'seed-vfr-rt-training-eval.ts',
     ]
     for (const f of files) {
