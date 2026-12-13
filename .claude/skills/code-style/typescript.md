@@ -41,7 +41,7 @@ function processData(data: unknown) {
 const userId = session.user!.id
 
 // ✅ CORRECT — justified with why it's safe
-// Middleware guarantees session exists on /app/* routes
+// proxy.ts guarantees session exists on /app/* routes
 const userId = session.user!.id
 ```
 - No Type Casting Unvalidated External Data → `.claude/rules/security.md` rule 15

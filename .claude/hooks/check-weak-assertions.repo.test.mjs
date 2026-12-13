@@ -182,8 +182,8 @@ test('ci.yml runs the --all step and both suites', () => {
   assert.match(ci, /node --test \.claude\/hooks\/check-weak-assertions\.repo\.test\.mjs/)
 })
 
-test('code-style.md test section points at the guard', () => {
-  assert.match(read('.claude/rules/code-style.md'), /check-weak-assertions/)
+test('code-style/testing.md points at the guard', () => {
+  assert.match(read('.claude/skills/code-style/testing.md'), /check-weak-assertions/)
 })
 
 test('mutations file grades always-passes, always-blocks and both mechanism mutations', () => {

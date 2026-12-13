@@ -3,7 +3,7 @@
 > `github-actions[bot]` reviewer on the pushed PR (`claude-review.yml`) | Trigger: every push to an open PR | A standing `CHANGES_REQUESTED` blocks the merge
 
 ## Purpose
-The CI reviewer reviews the PR diff on GitHub against `.claude/rules/code-style.md`, `docs/security.md` and `.github/review/security-rules.md`. Catches: observability gaps on `.select('id')` chains, runtime guard omissions on RPC casts, cleanup ordering, helper hoisting, error-path consistency.
+The CI reviewer reviews the PR diff on GitHub against `.claude/skills/code-style/*.md`, `docs/security.md` and `.github/review/security-rules.md`. Catches: observability gaps on `.select('id')` chains, runtime guard omissions on RPC casts, cleanup ordering, helper hoisting, error-path consistency.
 
 Triage runtime: `/reviewtriage`. Reply runtime: `/replyreview`. This file is binding.
 
@@ -93,7 +93,7 @@ Patterns observed triaging reviewer findings — what it catches that internal a
    `agent-workflow.md`). Trace to the LATEST definition for the MATCHING SIGNATURE.
    `packages/db/migrations/` is FROZEN with false history — recheck against `supabase/migrations/`.
 7. **The reviewer proposes a fix CONTRADICTING a documented rule/decision — verify first.** Check
-   `code-style.md`/`security.md`/`agent-*.md` before applying any guard-removing or
+   `.claude/skills/code-style/*.md`/`security.md`/`agent-*.md` before applying any guard-removing or
    value-relocating suggestion (the CI reviewer too). The contradiction may live in a code comment, not a
    rules file. For CSS layout/sizing, MEASURE (localhost repro + `getBoundingClientRect`), don't
    reason about the cascade.

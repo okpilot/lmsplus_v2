@@ -39,10 +39,10 @@ TypeScript source. Enforce:
 - HTML/SVG/XML template builders: any function building an HTML/SVG/XML string via template
   literals must escape caller-supplied or DB-derived `${...}` interpolations with an HTML-entity
   escape helper (esc() or an equivalent entity-encoder) at the interpolation site — even when
-  current call sites are server-trusted (code-style.md §5).
+  current call sites are server-trusted (.claude/rules/security.md rule 21).
 - Never return a raw SDK `error.message` through an exported result type — from ANY source
   (Postgres, Resend, Stripe, any third-party SDK). Log the raw error server-side (console.error)
-  and return a generic domain string or a closed error-literal union (code-style.md §5).
+  and return a generic domain string or a closed error-literal union (.claude/rules/security.md rule 20).
 
 ## `packages/db/src/**/*.ts`
 

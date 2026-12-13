@@ -2,7 +2,7 @@
 
 Adapted from mattpocock/skills `skills/engineering/tdd` (MIT, see [LICENSE](LICENSE)).
 
-Test rules: `.claude/rules/code-style.md` § 7 wins on any conflict.
+Test rules: `.claude/skills/code-style/testing.md` wins on any conflict.
 
 Mock at system boundaries by default: external APIs, the Supabase client (unit tier; integration tier uses the local stack), time/randomness, file system.
 

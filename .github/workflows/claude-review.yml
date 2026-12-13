@@ -1,7 +1,7 @@
 name: Claude Review
 
 # Reviews the PR against this repository's own rule files, read from the checkout:
-# `.claude/rules/code-style.md`, `docs/security.md`, `.github/review/security-rules.md`.
+# `.claude/skills/code-style/`, `docs/security.md`, `.github/review/security-rules.md`.
 # The checkout is the PR's BASE branch (below); the PR's own diff/files reach the reviewer only
 # through the PR tools — except the head copies of files the diff tools return with no patch,
 # which the step before Review writes under `.pr-head/`.
@@ -82,7 +82,7 @@ jobs:
 
             ## Read before reviewing
 
-            - `.claude/rules/code-style.md` — code rules
+            - `.claude/skills/code-style/SKILL.md` and every file it links — code rules
             - `docs/security.md` — the binding security reference
             - `.claude/rules/security.md` — its quick summary
             - `docs/database.md` — the binding schema and RPC reference

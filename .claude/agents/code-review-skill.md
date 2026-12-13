@@ -38,7 +38,7 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 - `git diff origin/master...<branch>` — the one review artifact
 - `.github/review/security-rules.md` — per-path security rules
 - `docs/security.md` — binding security rules
-- `.claude/rules/code-style.md` — project conventions
+- `.claude/skills/code-style/*.md` — project conventions
 
 ### What to Check
 
