@@ -104,7 +104,7 @@ lmsplusv2/
     `.claude/pipeline.test.mjs` fails if it disagrees with `lefthook.yml` in either direction.
     Read it there. (Unit tests run in CI, not pre-commit.)
   - `commit-msg`: the stage's command list is DATA in `.claude/pipeline.json`, same as pre-commit
-    above. What they enforce: CLAUDE.md § QA pipeline.
+    above. What they enforce: `.claude/skills/review-gate/agent-workflow.md` § QA pipeline.
   - `pre-push` (parallel): security-auditor agent + `pnpm audit --audit-level=high`
 
 ## Deployment & Distribution

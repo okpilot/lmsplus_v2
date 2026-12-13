@@ -682,6 +682,8 @@ Client-initiated reads (after render, on interaction or focus, polling) are GET 
 
 **`.gitignore`:** `.env*` except `.env.example`, plus `*.pem` and `*.key`. Derive: `git check-ignore -v <path>`.
 
+- **NEVER** commit `.env*` files — `.gitignore` ignores them (except `.env.example`); no pre-commit hook scans for secrets
+
 **No pre-commit secret scan.** Pushes are checked by:
 - the pre-push security-auditor (`.claude/hooks/run-security-auditor.sh`), fail-closed. An LLM review, not
   a scan: above `MAX_DIFF_LINES` in total it reviews, per pushed ref, only security-path globs (a ref with none: its stat), each ref truncated to an equal share of the cap, plus up to 200 added lines per push from any file that match a key-like pattern (path + line only). Unquoted values (`SECRET_KEY=abc…`) match no pattern. Its secret-literal grep

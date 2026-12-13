@@ -120,3 +120,9 @@ USING (organization_id = (
   SELECT organization_id FROM users WHERE id = (select auth.uid())
 ))
 ```
+
+## Local migrations
+`pnpm supabase db push --local` skips migrations already in the ledger — editing one in place is a
+silent no-op. Run `pnpm supabase db reset` + re-seed before local integration/E2E. Only `migration-test`
+CI runs `db reset`; others just `supabase start`; re-derive via
+`grep -rn 'db reset\|supabase start' .github/`.

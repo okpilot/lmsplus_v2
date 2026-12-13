@@ -9,7 +9,7 @@
 # NOTE: Code review, doc updates, and test writing are NOT here. A commit triggers
 # no review round. They run as Claude Code subagents (Agent tool) in ONE pre-push loop over
 # the branch diff, so findings flow back into the conversation before the push.
-# See CLAUDE.md § Pre-push review gate.
+# See .claude/skills/review-gate/agent-workflow.md § Pre-Push Review Gate.
 # ============================================================================
 
 assert_lefthook_installed: true

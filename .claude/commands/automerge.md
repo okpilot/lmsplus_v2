@@ -14,7 +14,7 @@ Load the `review-gate` skill first. Load the `github-projects` skill.
 
 ---
 
-## The pipeline (binding — follow `CLAUDE.md` and `.claude/skills/review-gate/agent-workflow.md` exactly)
+## The pipeline (binding — follow `.claude/skills/review-gate/agent-workflow.md` exactly)
 
 Run every stage. Do not skip stages to save time — the gates exist to prevent 24-hour review cycles.
 
