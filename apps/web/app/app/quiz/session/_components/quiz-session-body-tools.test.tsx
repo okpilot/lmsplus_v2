@@ -26,8 +26,6 @@ function makeSession(patch: { isExam: boolean; isDiscovery?: boolean }): Session
       calculatorOpen: false,
       openCalculator: vi.fn(),
       closeCalculator: vi.fn(),
-      focusCalculator: vi.fn(),
-      highlight: false,
       moveCalculator: vi.fn(),
     },
     ui: {

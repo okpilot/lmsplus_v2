@@ -33,7 +33,12 @@ test.describe('Quiz calculator', () => {
     await toggle.click()
     const dialog = page.getByRole('dialog', { name: 'Calculator' })
     await expect(dialog).toBeVisible()
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await toggle.click()
+    await expect(dialog).toBeHidden()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await toggle.click()
+    await expect(dialog).toBeVisible()
     expect(await column.boundingBox()).toEqual(before)
 
     const start = await dialog.boundingBox()

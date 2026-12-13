@@ -11,8 +11,6 @@ import { ToolTitleBar } from './tool-title-bar'
 
 type ToolWindowProps = {
   toolId: string
-  /** Brief ring shown when the launcher brings the open window to the front. */
-  highlight?: boolean
   titleId: string
   title: string
   pos: Pt | undefined
@@ -31,7 +29,6 @@ type ToolWindowProps = {
  */
 export function ToolWindow({
   toolId,
-  highlight = false,
   titleId,
   title,
   pos,
@@ -66,12 +63,11 @@ export function ToolWindow({
       aria-labelledby={titleId}
       tabIndex={-1}
       data-quiz-tool={toolId}
-      data-highlight={highlight ? '' : undefined}
       onKeyDown={handleKeyDown}
       style={desktop && pos ? { left: pos.x, top: pos.y } : undefined}
       className={cn(
         FLOATING_SURFACE,
-        'fixed inset-0 z-tools flex flex-col outline-none sm:inset-auto sm:rounded-sheet sm:shadow-overlay sm:max-h-(--dialog-max-h) data-highlight:ring-focus data-highlight:ring-ring',
+        'fixed inset-0 z-tools flex flex-col outline-none sm:inset-auto sm:rounded-sheet sm:shadow-overlay sm:max-h-(--dialog-max-h)',
         widthClass,
       )}
     >

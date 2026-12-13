@@ -6,17 +6,16 @@ import type { QuizTools } from '../../_hooks/tools/use-quiz-tools'
 
 /** Tool buttons for the question card header. */
 export function QuizToolbox({ tools }: Readonly<{ tools: QuizTools }>) {
-  const { calculatorOpen, openCalculator, focusCalculator } = tools
+  const { calculatorOpen, openCalculator, closeCalculator } = tools
   return (
     <Button
       type="button"
-      variant="ghost"
+      variant="toggle"
       size="icon"
       data-testid="toolbox-calculator"
       aria-label="Calculator"
-      aria-haspopup="dialog"
-      aria-expanded={calculatorOpen}
-      onClick={calculatorOpen ? focusCalculator : openCalculator}
+      aria-pressed={calculatorOpen}
+      onClick={(e) => (calculatorOpen ? closeCalculator() : openCalculator(e.currentTarget))}
     >
       <Calculator />
     </Button>
