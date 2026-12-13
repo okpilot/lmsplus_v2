@@ -323,11 +323,15 @@ describe('reducer invariants', () => {
   it('keeps open free of duplicates and figures keyed only by dispatched question ids', () => {
     const tools: ToolId[] = ['calculator', 'flightComputer', 'plotter', 'dividers']
     const qs = ['q1', 'q2', 'q3']
-    let seed = 12345
-    const rnd = (n: number) => {
-      seed = (seed * 1103515245 + 12345) % 2147483648
-      return seed % n
+    let seed = 0x9e3779b9
+    const next = () => {
+      seed = (seed + 0x6d2b79f5) | 0
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
     }
+    const rnd = (n: number) => Math.floor(next() * n)
+    const seen = new Set<string>()
     let s = initialToolsState
     const used = new Set<string>()
     for (let i = 0; i < 500; i++) {
@@ -344,10 +348,21 @@ describe('reducer invariants', () => {
         { type: 'marks/clear', questionId: q },
       ]
       const a = choices[rnd(choices.length)]!
+      seen.add(a.type)
       if (a.type === 'marks/add') used.add(a.questionId)
       s = toolsReducer(s, a)
       expect(new Set(s.open).size).toBe(s.open.length)
     }
+    expect([...seen].sort()).toEqual([
+      'card/move',
+      'marks/add',
+      'marks/clear',
+      'marks/redo',
+      'marks/undo',
+      'tool/close',
+      'tool/focus',
+      'tool/open',
+    ])
     expect(used.size).toBeGreaterThan(0)
     expect(Object.keys(s.figures).sort()).toEqual([...used].sort())
   }, 30_000)
