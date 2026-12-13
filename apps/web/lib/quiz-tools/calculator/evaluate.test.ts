@@ -311,3 +311,30 @@ describe('evaluateExpression scientific notation round trip', () => {
     expect(value(input)).toBeCloseTo(expected, 8)
   })
 })
+
+describe('evaluateExpression angle snapping in radians', () => {
+  it.each([
+    ['sin(π)', 0],
+    ['cos(π÷2)', 0],
+  ])('snaps %s to exactly %d', (input, expected) => {
+    expect(evaluateExpression(input, RAD)).toEqual({ ok: true, value: expected })
+  })
+
+  it('keeps sin(1) unchanged in radians', () => {
+    expect(value('sin(1)', RAD)).toBeCloseTo(0.8414709848, 9)
+  })
+
+  it('returns asin(1) as pi over two in radians', () => {
+    expect(value('asin(1)', RAD)).toBeCloseTo(1.570796327, 8)
+  })
+})
+
+describe('evaluateExpression inverse trig snapping in degrees', () => {
+  it('returns exactly 30 for asin(0.5)', () => {
+    expect(evaluateExpression('asin(0.5)', DEG)).toEqual({ ok: true, value: 30 })
+  })
+
+  it('returns exactly 60 for acos(0.5)', () => {
+    expect(evaluateExpression('acos(0.5)', DEG)).toEqual({ ok: true, value: 60 })
+  })
+})

@@ -109,11 +109,10 @@ function toRadians(p: Parser, x: number): number {
 }
 
 function fromRadians(p: Parser, x: number): number {
-  return p.ctx.angle === 'DEG' ? (x * 180) / Math.PI : x
+  return p.ctx.angle === 'DEG' ? Number(((x * 180) / Math.PI).toPrecision(15)) : x
 }
 
 function snap(p: Parser, v: number): number {
-  if (p.ctx.angle !== 'DEG') return v
   return Math.abs(v) < 1e-15 ? 0 : Number(v.toPrecision(15))
 }
 

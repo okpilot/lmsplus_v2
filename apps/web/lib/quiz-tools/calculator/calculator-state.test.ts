@@ -432,3 +432,25 @@ describe('degrees-minutes-seconds power', () => {
     expect(typeThenEquals('2°^2')).toMatchObject({ result: '4', resultFormat: 'decimal' })
   })
 })
+
+describe('degrees-minutes-seconds division and square output format', () => {
+  it.each([
+    ['30°/2', '15'],
+    ['30°²', '900'],
+    ['30°÷2', '15'],
+  ])('shows %s as the decimal %s', (input, expected) => {
+    expect(typeThenEquals(input)).toMatchObject({ result: expected, resultFormat: 'decimal' })
+  })
+})
+
+describe('inverse trig results in degrees', () => {
+  it('gives exactly 60 as ans for cos⁻¹ of 0.5', () => {
+    expect(typeThenEquals('acos(0.5)').ans).toBe(60)
+  })
+
+  it('subtracts 30 from the asin(0.5) answer to exactly zero', () => {
+    const s = typeThenEquals('Ans-30', typeThenEquals('asin(0.5)'))
+    expect(s.result).toBe('0')
+    expect(s.ans).toBe(0)
+  })
+})

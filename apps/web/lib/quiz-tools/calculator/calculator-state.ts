@@ -37,7 +37,7 @@ const ANS_PREFIX_OPERATORS = ['+', '-', '−', '×', '÷', '*', '/', '^', '²', 
 const LAST_TOKEN = /(?:a?(?:sin|cos|tan)|log|ln)\($|Ans$|⁻¹$|[\s\S]$/u
 const OPERAND_OPENERS = ['-', '−', '+', '×', '*', '÷', '/', '^', '(', '√']
 const DMS_MARKER = /[°'"]/u
-const NON_DMS_OUTPUT = /sin|cos|tan|log|ln|√|÷|\^|⁻¹/u
+const NON_DMS_OUTPUT = /sin|cos|tan|log|ln|√|÷|\/|²|\^|⁻¹/u
 
 function render(ans: number, format: ResultFormat): string {
   return format === 'dms' ? formatDms(ans) : formatNumber(ans)
