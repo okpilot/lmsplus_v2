@@ -96,8 +96,7 @@ lmsplusv2/                          # Monorepo root (Turborepo + pnpm)
 ├── biome.json                      # Biome lint + format config
 ├── turbo.json                      # Turborepo pipeline config
 ├── lefthook.yml                    # Git hooks (pre-commit, commit-msg, pre-push)
-├── pnpm-workspace.yaml             # pnpm workspace definition
-└── sonar-project.properties        # SonarCloud configuration
+└── pnpm-workspace.yaml             # pnpm workspace definition
 ```
 
 ### Feature folder anatomy
