@@ -1,41 +1,28 @@
-name: DB Deploy
+name: Release
 
-# Auto-applies Supabase migrations to production on merge to master.
-#
-# Why: PR #652 (2026-05-20) shipped app code that called a new RPC, but the
-# migration introducing that RPC was never applied to prod — exam-config page
-# 500'd until the migration was applied manually. Issue #654 tracks closing
-# this gap permanently.
-#
-# Behavior:
-#   - Triggers only when supabase/migrations/** changes on master.
-#   - Dry-runs first to surface what will apply (visible in workflow logs).
-#   - Then applies via `supabase db push`. Idempotent: already-applied migrations
-#     are skipped via the remote migration_history table.
-#   - Fails loudly if remote has migrations not in the local tree — indicates
-#     drift that should not be silently reconciled (see PR #641 incident).
+# Push to `production`: apply migrations to the prod DB, then `vercel deploy --prod`.
+# A migration failure stops the run before the deploy. Merge to master deploys nothing.
+# Drift (remote has migrations not in the local tree) fails loudly; see PR #641.
 
 on:
   push:
-    branches: [master]
-    paths:
-      - 'supabase/migrations/**'
+    branches: [production]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # Serialize migration pushes — never run two at once against the same prod DB.
-  group: db-deploy-prod
+  group: release-prod
   cancel-in-progress: false
 
 env:
   SUPABASE_PROJECT_REF: uepvblipahxizozxvwjn
 
 jobs:
-  push:
-    name: Apply migrations to prod
+  release:
+    name: Migrate and deploy prod
+    if: github.ref == 'refs/heads/production'
     runs-on: ubuntu-latest
     # No timeout-minutes: Decision 213.
     environment: production
@@ -43,6 +30,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Check Vercel secrets
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::$name is not set. Add it under Settings → Environments → production (or repo secrets) before re-running." >&2
+              exit 1
+            fi
+          done
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+
+      - name: Install Vercel CLI
+        run: npm ci --ignore-scripts --prefix .github/release-cli && .github/release-cli/node_modules/.bin/vercel --version
 
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
@@ -80,3 +87,12 @@ jobs:
         # `--include-all` skipped intentionally — push only files in supabase/migrations
         # whose version_number is missing from remote migration_history.
         run: supabase db push --yes --db-url "$DB_URL"
+
+      - name: Deploy to Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          unset DB_URL
+          .github/release-cli/node_modules/.bin/vercel deploy --prod --yes

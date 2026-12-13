@@ -7,6 +7,6 @@ This directory stopped mirroring `supabase/migrations/` and is **frozen as of 20
 
 **NEVER read, edit, or cite this directory for current SQL.** No file in it may be treated as a current function definition, schema statement, or guard set.
 
-The sole source of truth is **`supabase/migrations/`** — the only directory CI tests (`e2e.yml` clean-reset migration test) and the only directory `db-deploy.yml` deploys to production.
+The sole source of truth is **`supabase/migrations/`** — the only directory CI tests (`e2e.yml` clean-reset migration test) and the only directory `release.yml` deploys to production.
 
 This directory is retained verbatim for historical reference only. Nothing is added to it and nothing in it changes (this README is the single exception, added at freeze time).

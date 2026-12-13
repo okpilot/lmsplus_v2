@@ -1,0 +1,7 @@
+{
+  "name": "release-cli",
+  "private": true,
+  "dependencies": {
+    "vercel": "69.1.0"
+  }
+}

@@ -160,7 +160,7 @@ test('a declared glob git ls-files rejects blocks', () =>
 // GROUP: pipeline-supabase-cli-ignores-mismatch
 test('a workflow supabase/setup-cli version differing from supabaseCli blocks', () =>
   withWorktree(({ wt }) => {
-    const path = join(wt, '.github/workflows/db-deploy.yml')
+    const path = join(wt, '.github/workflows/release.yml')
     const text = readFileSync(path, 'utf8')
     const anchor = '          version: 2.78.1\n'
     assertSingleOccurrence(text, anchor, 'pipeline-repo-setup-cli-version-mismatch')

@@ -22,7 +22,7 @@ All the same rules bind: never push to `master`, never `--no-verify`, never amen
 
 ## Merge policy — 🛑 DO NOT MERGE
 
-**Migration PRs are the permanent reason this gate exists:** a PR touching `supabase/migrations/**` auto-deploys to the PRODUCTION database via `db-deploy.yml` the moment it merges to master — such PRs are ALWAYS user-gated, even if this command's no-merge rule is ever loosened.
+**Migration PRs are the permanent reason this gate exists:** a PR touching `supabase/migrations/**` reaches the PRODUCTION database on the next release (`release.yml`, behind the `production` environment approval) — such PRs are ALWAYS user-gated, even if this command's no-merge rule is ever loosened.
 
 After the PR is open, **do everything `/automerge` does to reach a mergeable state, but never merge it:**
 
