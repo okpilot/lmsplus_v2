@@ -39,10 +39,17 @@ jobs:
         run: |
           for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
             if [ -z "${!name:-}" ]; then
-              echo "::error::$name secret is not set on the production environment. Add it under Settings → Environments → production before re-running." >&2
+              echo "::error::$name is not set. Add it under Settings → Environments → production (or repo secrets) before re-running." >&2
               exit 1
             fi
           done
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+
+      - name: Install Vercel CLI
+        run: npm ci --ignore-scripts --prefix .github/release-cli && .github/release-cli/node_modules/.bin/vercel --version
 
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
@@ -86,4 +93,6 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: npx --yes vercel@69.1.0 deploy --prod --yes --token "$VERCEL_TOKEN"
+        run: |
+          unset DB_URL
+          .github/release-cli/node_modules/.bin/vercel deploy --prod --yes

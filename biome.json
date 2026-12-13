@@ -15,6 +15,7 @@
       "!**/coverage",
       "!**/*.lock",
       "!**/pnpm-lock.yaml",
+      "!.github/release-cli/package-lock.json",
       "!**/.turbo",
       "!**/next-env.d.ts",
       "!**/app/tokens.css"
