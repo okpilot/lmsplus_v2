@@ -339,3 +339,72 @@ describe('negate on a result', () => {
     expect(s.ans).toBe(0)
   })
 })
+
+describe('negate after an operator or opening bracket', () => {
+  const press = (input: string) => calculatorReducer(withInput(input), { type: 'negate' })
+
+  it('evaluates 5×, ±, 3 to -15', () => {
+    const s = run([
+      { type: 'insert', text: '5×' },
+      { type: 'negate' },
+      { type: 'insert', text: '3' },
+      { type: 'equals' },
+    ])
+    expect(s.result).toBe('-15')
+  })
+
+  it('restores 5× when ± is pressed twice after it', () => {
+    expect(
+      run([{ type: 'insert', text: '5×' }, { type: 'negate' }, { type: 'negate' }]).input,
+    ).toBe('5×')
+  })
+
+  it('evaluates (, ±, 2, ) to -2', () => {
+    const s = run([
+      { type: 'insert', text: '(' },
+      { type: 'negate' },
+      { type: 'insert', text: '2)' },
+      { type: 'equals' },
+    ])
+    expect(s.result).toBe('-2')
+  })
+
+  it('evaluates ±, 4 from empty input to -4', () => {
+    const s = run([{ type: 'negate' }, { type: 'insert', text: '4' }, { type: 'equals' }])
+    expect(s.result).toBe('-4')
+  })
+
+  it.each([
+    ['5+', '5+-'],
+    ['5÷', '5÷-'],
+    ['2^', '2^-'],
+    ['√', '√-'],
+    ['5-', '5--'],
+  ])('appends a minus after %j giving %j', (input, expected) => {
+    expect(press(input).input).toBe(expected)
+  })
+
+  it('removes the appended minus after a minus operator on the second press', () => {
+    expect(press('5--').input).toBe('5-')
+  })
+})
+
+describe('angle change on a result', () => {
+  it('recomputes the shown result in the new angle mode', () => {
+    const deg = typeThenEquals('sin(30)')
+    expect(deg.result).toBe('0.5')
+    const rad = calculatorReducer(deg, { type: 'setAngle', angle: 'RAD' })
+    expect(rad).toMatchObject({ status: 'result', result: '-0.9880316241', angle: 'RAD' })
+  })
+
+  it('starts a fresh input when a digit follows the recomputed result', () => {
+    const rad = calculatorReducer(typeThenEquals('sin(30)'), { type: 'setAngle', angle: 'RAD' })
+    expect(type('4', rad).input).toBe('4')
+  })
+})
+
+describe('degrees-minutes-seconds power', () => {
+  it('shows a decimal result for 2°^2', () => {
+    expect(typeThenEquals('2°^2')).toMatchObject({ result: '4', resultFormat: 'decimal' })
+  })
+})

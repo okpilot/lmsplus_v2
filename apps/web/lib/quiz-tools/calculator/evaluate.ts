@@ -100,8 +100,12 @@ function startsPrimary(t: Token | undefined): boolean {
   return ['π', 'e', 'Ans', 'M', '(', '√', ...FUNCTIONS].includes(t.sym)
 }
 
+function degToRad(deg: number): number {
+  return ((((deg % 360) + 360) % 360) * Math.PI) / 180
+}
+
 function toRadians(p: Parser, x: number): number {
-  return p.ctx.angle === 'DEG' ? (x * Math.PI) / 180 : x
+  return p.ctx.angle === 'DEG' ? degToRad(x) : x
 }
 
 function fromRadians(p: Parser, x: number): number {
@@ -194,8 +198,10 @@ function parseSymbol(p: Parser, sym: string): number {
     case '(':
       return parseGroup(p)
     case '√': {
+      const neg = accept(p, '-')
       const x = parsePrimary(p)
-      return x < 0 ? fail(p) : Math.sqrt(x)
+      const v = neg ? -x : x
+      return v < 0 ? fail(p) : Math.sqrt(v)
     }
     default:
       if (FUNCTIONS.includes(sym)) return parseCall(p, sym)

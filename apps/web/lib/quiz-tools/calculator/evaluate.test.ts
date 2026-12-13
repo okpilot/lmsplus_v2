@@ -242,3 +242,50 @@ describe('evaluateExpression reciprocal', () => {
     expect(value(input)).toBeCloseTo(expected, 8)
   })
 })
+
+describe('evaluateExpression degree reduction', () => {
+  it.each([
+    ['cos(810)', 0],
+    ['sin(1800)', 0],
+    ['sin(390)', 0.5],
+    ['sin(-330)', 0.5],
+  ])('computes %s in degrees as %d', (input, expected) => {
+    expect(value(input)).toBeCloseTo(expected, 12)
+  })
+
+  it.each(['cos(810)', 'sin(1800)'])('returns exactly zero for %s in degrees', (input) => {
+    expect(value(input)).toBe(0)
+  })
+
+  it('reports a math error for tan(450) in degrees', () => {
+    expect(evaluateExpression('tan(450)', DEG)).toEqual({ ok: false, error: 'math' })
+  })
+
+  it('computes sin of a degrees-minutes-seconds angle in radian mode as radians', () => {
+    expect(value('sin(30°)', RAD)).toBeCloseTo(-0.9880316241, 8)
+  })
+})
+
+describe('evaluateExpression square root of a negative operand', () => {
+  it('reports a math error for √-4', () => {
+    expect(evaluateExpression('√-4', DEG)).toEqual({ ok: false, error: 'math' })
+  })
+
+  it('computes √4 as 2', () => {
+    expect(evaluateExpression('√4', DEG)).toEqual({ ok: true, value: 2 })
+  })
+
+  it('computes -√4 as -2', () => {
+    expect(evaluateExpression('-√4', DEG)).toEqual({ ok: true, value: -2 })
+  })
+})
+
+describe('evaluateExpression identity operands', () => {
+  it('computes 1⁻¹ as 1', () => {
+    expect(evaluateExpression('1⁻¹', DEG)).toEqual({ ok: true, value: 1 })
+  })
+
+  it('computes 7÷1 as 7', () => {
+    expect(evaluateExpression('7÷1', DEG)).toEqual({ ok: true, value: 7 })
+  })
+})

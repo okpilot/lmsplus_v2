@@ -43,6 +43,11 @@ describe('formatDms', () => {
     expect(formatDms(value)).toBe(expected)
   })
 
+  it('uses plain number format from 1e9 and keeps degrees-minutes-seconds below it', () => {
+    expect(formatDms(1e9)).toBe(formatNumber(1e9))
+    expect(formatDms(999999999)).toBe(`999999999°0'0"`)
+  })
+
   it('falls back to plain number format for huge values', () => {
     expect(formatDms(1e99)).toBe('1e99')
   })
