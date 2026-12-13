@@ -132,6 +132,7 @@ These run in CI and are intentionally not replicated locally — they are slow/i
 - Lighthouse performance audit (`lighthouse.yml`, run by `/release`)
 - CodeQL deep static/security analysis (`codeql.yml`)
 - Dead-code / unused-export scan (`dead-code.yml`)
+- Weekly coverage trend (`coverage-trend.yml`)
 
 The local gate ensures the code compiles, lints, type-checks, passes unit tests, and builds — i.e. that it is not *broken*. What it does NOT establish, in three distinct senses: **integration tests** never run here at all (step 4 is unit-only — `vitest.config.ts` excludes `**/*.integration.test.ts`; CI's `integration-tests` job runs them first); **migrations** are only a preflight even when step 6 does fire — CI's clean-reset job is authoritative, so never read a green local reset as "migrations pass"; and **E2E and red-team** are full checks but run only when their own trigger paths change (steps 7 and 7b — 7b's trigger set is the broader one, and it is not labelled `(conditional)` though it is). The CI-only checks above track quality/perf trends and are fine to surface post-push.
 
