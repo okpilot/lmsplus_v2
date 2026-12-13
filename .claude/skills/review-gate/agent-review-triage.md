@@ -19,7 +19,7 @@ The triage table below decides class; verdict is bound by `agent-workflow.md § 
 
 A reviewer finding is a HYPOTHESIS, never an observation. It may not trace
 a `CREATE OR REPLACE` chain, know which directories are frozen, or avoid a superseded definition. Confirm the factual premise against source before ANY edit, including
-"obviously right" ones (same defect class as an unverified comment, `code-style.md` §10 — worse,
+"obviously right" ones (same defect class as an unverified comment, `.claude/skills/code-style/docs-and-comments.md` §10 — worse,
 since the finding arrives pre-argued and reads as already-checked).
 
 ### Which claims REQUIRE source verification (not optional, not "if unsure")
@@ -31,7 +31,7 @@ since the finding arrives pre-argued and reads as already-checked).
 | "constraint / index / policy Z enforces W" | Read the constraint body. Which constraint carries a rule is frequently NOT the one its name suggests. |
 | "this is a type error" / "this is a syntax error" | Run a **scoped** type-check that actually INCLUDES the file (see `agent-workflow.md § Plan Validation`). A green `tsc` from a config that excludes the path proves nothing. |
 | "cite X instead" | Verify X exists AND is current. The reviewer has proposed citing `packages/db/migrations/`, which is FROZEN and carries false history. |
-| A count, total, line number, or an EXTENT quantifier (`most`, `every`, `neither`) | Recompute the count; establish the extent against a case that could falsify it (`code-style.md` §10 cl.7). Line numbers drift; prefer citing a grep-able predicate. |
+| A count, total, line number, or an EXTENT quantifier (`most`, `every`, `neither`) | Recompute the count; establish the extent against a case that could falsify it (`.claude/skills/code-style/docs-and-comments.md` §10 cl.7). Line numbers drift; prefer citing a grep-able predicate. |
 
 ### Which may be applied on the strength of a green test
 

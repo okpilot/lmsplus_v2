@@ -267,7 +267,7 @@ Push the fix → notice a doc nit → commit it → push again → full CI + a s
 ---
 
 ## Call-Site Sweep — a new rule covers existing code (MANDATORY on rule promotion)
-A commit adding a hard rule to `docs/security.md`, `.claude/rules/security.md`, `code-style.md`, `.claude/skills/code-style/*.md` or `biome.json` schedules a one-time repo sweep for EVERY existing instance the rule forbids — not only the call sites in the diff. Each site is fixed in the same session (≤10 lines) or gets a GitHub issue. A scope clause in the rule itself (e.g. "never in a sweep") overrides this.
+A commit adding a hard rule to `docs/security.md`, `.claude/rules/security.md`, `.claude/skills/code-style/*.md` or `biome.json` schedules a one-time repo sweep for EVERY existing instance the rule forbids — not only the call sites in the diff. Each site is fixed in the same session (≤10 lines) or gets a GitHub issue. A scope clause in the rule itself (e.g. "never in a sweep") overrides this.
 **A sweep declared complete states the command and pastes its output.** Where the rule has a mechanical enforcer — a hook, a test harness, a CI script — run THAT as the sweep and paste its summary; where the enforcer grades, paste both `node .claude/hooks/run-mutations.mjs` and `--coverage`.
 
 ## Rule-Mirror Sync — restatements across the mirror set (MANDATORY on rule edits)
@@ -390,7 +390,7 @@ Flag non-obvious consequences before they become tech debt — never execute sil
 
 ## Delegation Protocol
 Every subagent prompt must be self-contained and unambiguous. Use this template for all subagent dispatches.
-**Execute briefs name the test-author test files as read-only.** SendMessage to test-author is blocked by `guard-agent-brief.js`; a wrong test goes back through the plan (`agent-test-author.md`). Execute briefs also name `.claude/skills/tdd/SKILL.md` as required reading.
+**Execute briefs name the test-author test files as read-only.** SendMessage to test-author is blocked by `guard-agent-brief.js`; a wrong test goes back through the plan (`agent-test-author.md`). Execute briefs also name `.claude/skills/tdd/SKILL.md` as required reading, and the `.claude/skills/code-style/` files for the code touched.
 ### Template
 
 ```
@@ -398,7 +398,7 @@ TASK: [action verb + scope]
 OBJECTIVE: [why it matters, connects to user's goal]
 DONE WHEN: [measurable exit criteria]
 CONSTRAINTS: [what NOT to do, file boundaries, limits, security rules]
-CONTEXT: [file paths, type signatures, patterns to follow, related tests; execute briefs: .claude/skills/tdd/SKILL.md]
+CONTEXT: [file paths, type signatures, patterns to follow, related tests; execute briefs: .claude/skills/tdd/SKILL.md, .claude/skills/code-style/ files for the code touched]
 ```
 
 ### The TERMINAL MESSAGE is the whole report — nothing else reaches the orchestrator
@@ -411,7 +411,7 @@ A bare prohibition invites the agent to reason around it.
 ### Prefer executable verification over analysis
 Write prompts that say **"execute / grep / diff and report the output"**, not "analyse and assess" — within what the target agent's own definition permits. plan-critic is read-only (`.claude/agents/plan-critic.md` § DO NOT), so its asks stay at grep / `git show` / `git diff`; only an agent allowed to run code gets asked to run it.
 ### A dispatch prompt states no derived number — it ships the derivation
-A WORLD-STATE count, total or extent computed while writing the prompt is stale by the time the agent reads it, and the agent then reasons from your figure instead of from the tree. Same defect as `code-style.md` §10 cl.7, one artifact further out. Navigation aids are not claims — a path or a `lines ~X-Y` range tells the agent where to look, and is what the template's `CONTEXT:` section is for.
+A WORLD-STATE count, total or extent computed while writing the prompt is stale by the time the agent reads it, and the agent then reasons from your figure instead of from the tree. Same defect as `.claude/skills/code-style/docs-and-comments.md` §10 cl.7, one artifact further out. Navigation aids are not claims — a path or a `lines ~X-Y` range tells the agent where to look, and is what the template's `CONTEXT:` section is for.
 > ❌ "the corpus has 302 `expectRed` arrays — confirm each still renders"
 > ✅ "run `node .claude/hooks/run-mutations.mjs --coverage` and report the count it prints"
 ### Litmus test

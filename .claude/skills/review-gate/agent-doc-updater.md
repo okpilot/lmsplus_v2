@@ -35,7 +35,7 @@ Keeps project documentation in sync with code changes: schema changes, new RPCs,
 | `.spec-workflow/steering/*.md` | Code change contradicts a steering doc statement |
 
 ## File Rename Protocol
-When the agent detects a renamed file (e.g., `middleware.ts` → `proxy.ts`), it must grep all docs for stale references. This is documented in `code-style.md` Section 9 and the agent enforces it.
+When the agent detects a renamed file (e.g., `middleware.ts` → `proxy.ts`), it must grep all docs for stale references. This is documented in `.claude/skills/code-style/docs-and-comments.md` Section 9 and the agent enforces it.
 
 ## Cross-Reference Audit Rule
 

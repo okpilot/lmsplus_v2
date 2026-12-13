@@ -23,4 +23,4 @@ paths:
   - ".spec-workflow/**"
 ---
 # Code Style Rules — moved
-Rules: `.claude/skills/code-style/SKILL.md` (§N → file map there). Security-adjacent rules: `.claude/rules/security.md` rules 15–24.
+Before writing or reviewing code, Read `.claude/skills/code-style/SKILL.md` and the file its §N map names for that code. Security-adjacent rules: `.claude/rules/security.md` rules 15–24.
