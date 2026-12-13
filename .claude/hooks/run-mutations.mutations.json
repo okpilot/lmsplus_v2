@@ -1,5 +1,6 @@
 {
   "target": ".claude/hooks/run-mutations.mjs",
+  "ciShards": 2,
   "suites": [
     ".claude/hooks/run-mutations.test.mjs",
     ".claude/hooks/run-mutations.spawn.test.mjs",
@@ -9,7 +10,9 @@
     ".claude/hooks/run-mutations.scope.test.mjs",
     ".claude/hooks/run-mutations.jobs.test.mjs",
     ".claude/hooks/run-mutations.baseline.test.mjs",
-    ".claude/hooks/run-mutations.diag.test.mjs"
+    ".claude/hooks/run-mutations.diag.test.mjs",
+    ".claude/hooks/run-mutations.shard.test.mjs",
+    ".claude/hooks/run-mutations.shard-run.test.mjs"
   ],
   "mutations": [
     {
@@ -100,8 +103,12 @@
         "parseTap keeps the character before a scratch path and the file:// prefix, replacing only the path",
         "parseTap leaves a non-scratch run-mutations-* file path unchanged",
         "parseTap adds no -- separator when the later duplicate-named point has no diagnostic",
+        "parseTap replaces a scratch path ended by punctuation, and keeps a sentence-final dot",
         "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
+        "--shard 1/1 of a one-mutation guard still grades it and exits 0",
+        "--shard 1/2 of a two-mutation guard grades only the first mutation",
+        "--shard 2/2 of a two-mutation guard grades only the second mutation",
         "grades every mutation after a stale-anchor fault, not just those before it",
         "a --staged run grades a file that is only staged, not committed",
         "reads the names of the tests that failed",
@@ -117,8 +124,7 @@
         "a survivor still fails the run when another entry was rewritten",
         "a normal run never writes to the data file",
         "a name the suite reddened twice is written once",
-        "two data files sharing a mutation id each get their own observed set",
-        "parseTap replaces a scratch path ended by punctuation, and keeps a sentence-final dot"
+        "two data files sharing a mutation id each get their own observed set"
       ],
       "note": "Inverting the core filter reddens every parseTap case. Every name it reddens is listed rather than the one the comment names — an exact-set comparison will not accept a subset. Anchor RE-POINTED in the same commit that reformatted its target: the SKIP-filter fix turned a one-line `.filter(...)` into a four-line form and orphaned this entry at count=0. Caught by implementation-critic BEFORE commit; uncaught it would have aborted the whole run at exit 2. expectRed WIDENED after the harness's own run reported MISMATCH: a test added later in the same branch also reddens under this break. Recorded rather than trimmed — a superset means the claim was under-specific (§7), and exact-set comparison is what surfaced it. expectRed widened again when the isAggregate SKIP test landed — THIRD occurrence of a new test invalidating existing entries on this branch, which is the maintenance pressure `--update-expected` is recorded in the spec to absorb."
     },
@@ -252,6 +258,9 @@
         "a green baseline still grades CAUGHT normally",
         "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
+        "--shard 1/1 of a one-mutation guard still grades it and exits 0",
+        "--shard 1/2 of a two-mutation guard grades only the first mutation",
+        "--shard 2/2 of a two-mutation guard grades only the second mutation",
         "grades every mutation after a stale-anchor fault, not just those before it",
         "a --staged run grades a file that is only staged, not committed",
         "accepts an anchor that occurs exactly once",
@@ -278,6 +287,9 @@
         "a red baseline FAULT prints the diagnostic of the red test",
         "a red baseline diagnostic prints once per data file, under the first mutation in input order",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
+        "--shard 2/2 of a one-mutation guard exits 2 and spawns no suite",
+        "--shard 1/2 of a two-mutation guard grades only the first mutation",
+        "--shard 2/2 of a two-mutation guard grades only the second mutation",
         "grades every mutation after a stale-anchor fault, not just those before it",
         "exits 2 when a batch carries both a fault and a survivor, not 1",
         "refuses to report success when there was nothing at all to grade",
@@ -312,6 +324,18 @@
         "parseArgs returns an error when --jobs has an invalid value",
         "parseArgs rejects --jobs combined with --list",
         "parseArgs rejects --jobs combined with --coverage",
+        "--shard 2/2 of a one-mutation guard exits 2 and spawns no suite",
+        "--shard 1/1 of a one-mutation guard still grades it and exits 0",
+        "--shard 1/2 of a two-mutation guard grades only the first mutation",
+        "--shard 2/2 of a two-mutation guard grades only the second mutation",
+        "parseArgs propagates --shard N/M with --guard to the shard field",
+        "parseArgs defaults shard to null",
+        "parseArgs returns an error for an invalid --shard value",
+        "parseArgs rejects --shard without --guard",
+        "parseArgs rejects --shard combined with --list",
+        "parseArgs rejects --shard combined with --coverage",
+        "parseArgs rejects --shard combined with --update-expected",
+        "parseArgs rejects --shard combined with --staged",
         "a dangling GROUP id makes coverage mode exit non-zero, not merely print",
         "reports the claim sites a suite carries and the entries excused from encoding",
         "a --staged run grades a file that is only staged, not committed",
@@ -505,6 +529,9 @@
         "a red baseline diagnostic prints once per data file, under the first mutation in input order",
         "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
+        "--shard 1/1 of a one-mutation guard still grades it and exits 0",
+        "--shard 1/2 of a two-mutation guard grades only the first mutation",
+        "--shard 2/2 of a two-mutation guard grades only the second mutation",
         "grades a run that finished on its own, whether it passed or failed",
         "grades every mutation after a stale-anchor fault, not just those before it",
         "a --staged run grades a file that is only staged, not committed",
@@ -589,6 +616,9 @@
         "a red baseline diagnostic prints once per data file, under the first mutation in input order",
         "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
+        "--shard 1/1 of a one-mutation guard still grades it and exits 0",
+        "--shard 1/2 of a two-mutation guard grades only the first mutation",
+        "--shard 2/2 of a two-mutation guard grades only the second mutation",
         "grades every mutation after a stale-anchor fault, not just those before it",
         "a --staged run grades a file that is only staged, not committed",
         "--update-expected rewrites a MISMATCH from the set actually observed",
@@ -730,6 +760,7 @@
       "find": "const MODE_FLAGS = new Set(['--list', '--coverage', '--update-expected'])",
       "replace": "const MODE_FLAGS = new Set(['--list', '--coverage'])",
       "expectRed": [
+        "parseArgs rejects --shard combined with --update-expected",
         "reads --update-expected as a mode",
         "takes --update-expected together with --guard, which is an option and not a mode",
         "--update-expected rewrites a MISMATCH from the set actually observed",
@@ -748,19 +779,22 @@
       "find": "  if (parsed.mode === 'update-expected') {",
       "replace": "  if (parsed.mode !== 'coverage' && parsed.mode !== 'list') {",
       "expectRed": [
+        "a --staged run still selects a data file deleted from the working tree but present in the index",
+        "indexCommit succeeds with no git identity configured anywhere",
+        "--shard 2/2 of a one-mutation guard exits 2 and spawns no suite",
+        "--shard 1/2 of a two-mutation guard grades only the first mutation",
+        "--shard 2/2 of a two-mutation guard grades only the second mutation",
         "a dangling GROUP id committed but not on disk still stops the grading run",
         "a --staged run grades a file that is only staged, not committed",
         "a staged run scopes to data files that touch what is staged, not every file on disk",
         "a --staged run grades the data file as staged, not an unstaged-only edit sitting on top",
         "a guard whose suite is absent at the ref is scoped out, not a fault",
+        "a data file on disk but absent from the index never becomes a --staged candidate",
+        "a --staged --guard naming a data file absent from the index refuses to run, not silently 0",
         "a --staged run exits 0 when nothing staged is in the scope of any guard",
         "reports a diagnostic when HEAD is unborn under --staged",
         "reports a diagnostic when the index has unresolved conflicts under --staged",
-        "a normal run never writes to the data file",
-        "a --staged run still selects a data file deleted from the working tree but present in the index",
-        "indexCommit succeeds with no git identity configured anywhere",
-        "a data file on disk but absent from the index never becomes a --staged candidate",
-        "a --staged --guard naming a data file absent from the index refuses to run, not silently 0"
+        "a normal run never writes to the data file"
       ]
     },
     {
@@ -910,19 +944,20 @@
       "find": "  if (BOOLEAN_FLAGS.has(a)) {\n    opts[a.slice(2)] = true\n    return { i }\n  }",
       "replace": "  if (false) {\n    opts[a.slice(2)] = true\n    return { i }\n  }",
       "expectRed": [
+        "a --staged run still selects a data file deleted from the working tree but present in the index",
+        "indexCommit succeeds with no git identity configured anywhere",
+        "parseArgs rejects --shard combined with --staged",
         "rejects --staged combined with a mode flag",
         "accepts --staged alone, with no mode flag",
         "a --staged run grades a file that is only staged, not committed",
         "a staged run scopes to data files that touch what is staged, not every file on disk",
         "a --staged run grades the data file as staged, not an unstaged-only edit sitting on top",
         "a guard whose suite is absent at the ref is scoped out, not a fault",
+        "a data file on disk but absent from the index never becomes a --staged candidate",
+        "a --staged --guard naming a data file absent from the index refuses to run, not silently 0",
         "a --staged run exits 0 when nothing staged is in the scope of any guard",
         "reports a diagnostic when HEAD is unborn under --staged",
-        "reports a diagnostic when the index has unresolved conflicts under --staged",
-        "a --staged run still selects a data file deleted from the working tree but present in the index",
-        "indexCommit succeeds with no git identity configured anywhere",
-        "a data file on disk but absent from the index never becomes a --staged candidate",
-        "a --staged --guard naming a data file absent from the index refuses to run, not silently 0"
+        "reports a diagnostic when the index has unresolved conflicts under --staged"
       ],
       "note": "Dropping the BOOLEAN_FLAGS.has(a) branch makes --staged fall through to the unknown-flag error path, so every caller that passes --staged exits 2 with a usage error instead of grading the index."
     },
@@ -978,8 +1013,8 @@
     },
     {
       "id": "staged-empty-scope-exits-zero",
-      "find": "    )\n    return 0\n  }\n  const { caught, bad, faults, total } = await gradeScoped(scoped, {",
-      "replace": "    )\n    return 2\n  }\n  const { caught, bad, faults, total } = await gradeScoped(scoped, {",
+      "find": "nothing to grade',\n    )\n    return 0\n  }",
+      "replace": "nothing to grade',\n    )\n    return 2\n  }",
       "expectRed": [
         "a data file on disk but absent from the index never becomes a --staged candidate",
         "a --staged run exits 0 when nothing staged is in the scope of any guard"
@@ -1145,6 +1180,9 @@
         "grading with --jobs 1 and --jobs 3 produces byte-identical output and the same exit code",
         "a --staged run still selects a data file deleted from the working tree but present in the index",
         "indexCommit succeeds with no git identity configured anywhere",
+        "--shard 1/1 of a one-mutation guard still grades it and exits 0",
+        "--shard 1/2 of a two-mutation guard grades only the first mutation",
+        "--shard 2/2 of a two-mutation guard grades only the second mutation",
         "grades every mutation after a stale-anchor fault, not just those before it",
         "a --staged run grades a file that is only staged, not committed",
         "a --staged run grades the data file as staged, not an unstaged-only edit sitting on top",
@@ -1417,6 +1455,60 @@
         "parseTap leaves a TODO point out of the diagnostics of a same-named real failure"
       ],
       "note": "A TODO or SKIP point sharing a name with a real failure must not leak its diagnostic into that failure."
+    },
+    {
+      "id": "shard-n-gt-m-bound-dropped",
+      "find": "!match || n < 1 || n > m",
+      "replace": "!match || n < 1",
+      "expectRed": [
+        "parseShard rejects a malformed or out-of-range value",
+        "parseArgs returns an error for an invalid --shard value"
+      ],
+      "note": "--shard 5/4 must be refused."
+    },
+    {
+      "id": "shardslice-predicate-always-true",
+      "find": "(_, i) => i % m === n - 1",
+      "replace": "(_, i) => i >= 0",
+      "expectRed": [
+        "--shard 2/2 of a one-mutation guard exits 2 and spawns no suite",
+        "--shard 1/2 of a two-mutation guard grades only the first mutation",
+        "--shard 2/2 of a two-mutation guard grades only the second mutation",
+        "shardSlice: for M in 1..5 shards are disjoint, cover every item, keep index order",
+        "shardSlice: an empty shard returns an empty list"
+      ],
+      "note": "Every shard must hold only its own slice."
+    },
+    {
+      "id": "shard-without-guard-clause-dropped",
+      "find": " || !opts.guard)",
+      "replace": ")",
+      "expectRed": ["parseArgs rejects --shard without --guard"],
+      "note": "--shard needs --guard."
+    },
+    {
+      "id": "ciShards-integer-check-dropped",
+      "find": "Number.isInteger(obj.ciShards) && ",
+      "replace": "",
+      "expectRed": ["validateDataFile rejects ciShards 0, -1, 1.5 and \"2\""],
+      "note": "ciShards 1.5 must be rejected."
+    },
+    {
+      "id": "empty-shard-exit-dropped",
+      "find": "if (emptySlice) {\n    console.error(`shard ${shard.n}/${shard.m} of ${emptySlice.file.basename} has no mutations`)\n    return 2\n  }\n",
+      "replace": "",
+      "expectRed": ["--shard 2/2 of a one-mutation guard exits 2 and spawns no suite"],
+      "note": "An empty shard must exit 2."
+    },
+    {
+      "id": "buildgradetasks-shard-filter-dropped",
+      "find": "shard ? shardSlice(data.mutations, shard.n, shard.m) : data.mutations",
+      "replace": "data.mutations",
+      "expectRed": [
+        "--shard 1/2 of a two-mutation guard grades only the first mutation",
+        "--shard 2/2 of a two-mutation guard grades only the second mutation"
+      ],
+      "note": "A shard must grade only its own slice."
     }
   ],
   "notEncoded": [

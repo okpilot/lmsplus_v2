@@ -281,6 +281,7 @@ test('defaults to the run mode with no flags', () => {
     scratch: null,
     staged: false,
     jobs: 1,
+    shard: null,
   })
 })
 
@@ -293,6 +294,7 @@ test('reads the value of an option flag', () => {
     scratch: null,
     staged: false,
     jobs: 1,
+    shard: null,
   })
 })
 
@@ -303,6 +305,7 @@ test('reads --update-expected as a mode', () => {
     scratch: null,
     staged: false,
     jobs: 1,
+    shard: null,
   })
 })
 
@@ -313,6 +316,7 @@ test('takes --update-expected together with --guard, which is an option and not 
     scratch: null,
     staged: false,
     jobs: 1,
+    shard: null,
   })
 })
 
@@ -429,6 +433,7 @@ test('reads the value of the --scratch option', () => {
     scratch: '/tmp/my-scratch',
     staged: false,
     jobs: 1,
+    shard: null,
   })
 })
 

@@ -27,6 +27,10 @@
 //                                                               prints may differ run to run) — see
 //                                                               `runPool`. Not valid with
 //                                                               `--list`/`--coverage`.
+//         [--shard N/M]                                         with `--guard`: grade the mutations
+//                                                               whose 0-based index i has
+//                                                               i % M == N-1. Plain run only. A
+//                                                               shard with no mutations exits 2.
 //         [--scratch <dir>]                                     where worktrees are made
 //
 // `--staged` exists because a pre-commit gate built on the plain run grades the last COMMIT: a
@@ -39,7 +43,8 @@
 //
 // Exit:   0 = every encoded mutation was CAUGHT
 //         1 = at least one SURVIVED or MISMATCHed — a finding about the TESTS
-//         2 = NO TRUSTWORTHY VERDICT — a finding about the HARNESS. Covers a fault in ANY
+//         2 = NO TRUSTWORTHY VERDICT — a finding about the HARNESS. Also an empty `--shard` slice.
+//             Covers a fault in ANY
 //             single mutation (the batch still grades the rest and reports how many it could
 //             not), and the cases with nothing to grade at all — EXCEPT one: under `--staged`,
 //             a staged set touching no data file, target, suite, or reachable import/literal
@@ -93,7 +98,7 @@ const SUITE_TIMEOUT_MS = 300_000
 
 /** Mode flags. Options (`--guard`, `--scratch`) take a value and are NOT modes. */
 const MODE_FLAGS = new Set(['--list', '--coverage', '--update-expected'])
-const OPTION_FLAGS = new Set(['--guard', '--scratch', '--jobs'])
+const OPTION_FLAGS = new Set(['--guard', '--scratch', '--jobs', '--shard'])
 /** Boolean flags: present or absent, never take a value. */
 const BOOLEAN_FLAGS = new Set(['--staged'])
 
@@ -413,6 +418,9 @@ export function validateDataFile(obj, label = '<data>') {
     return [at('top level must be an object')]
   }
   if (!isNonEmptyString(obj.target)) problems.push(at('`target` must be a non-empty string'))
+  if (obj.ciShards !== undefined && !(Number.isInteger(obj.ciShards) && obj.ciShards >= 1)) {
+    problems.push(at('`ciShards` must be an integer >= 1'))
+  }
   if (!Array.isArray(obj.suites) || obj.suites.length === 0) {
     problems.push(at('`suites` must be a non-empty array'))
   } else if (!obj.suites.every(isNonEmptyString)) {
@@ -504,8 +512,8 @@ export function assertSingleOccurrence(source, find, id) {
   return count
 }
 
-/** The three ways a flag set names more than one run: two modes, `--staged` or `--jobs` on a
- * non-run mode. */
+/** The ways a flag set names more than one run: two modes, `--staged`, `--jobs` or `--shard` on a
+ * non-run mode; `--shard` also needs `--guard`. */
 function modeConflict(modes, opts) {
   // Two modes both pass the unknown-flag gate, then whichever branch is tested first wins and
   // the other request is dropped with no diagnostic at exit 0 — the collision
@@ -527,6 +535,12 @@ function modeConflict(modes, opts) {
   if (opts.jobs !== null && (modes.includes('--list') || modes.includes('--coverage'))) {
     return { error: '--jobs only applies to a grading run (no --list or --coverage)' }
   }
+  if (opts.shard !== null && (modes.length > 0 || opts.staged || !opts.guard)) {
+    return {
+      error:
+        '--shard only applies to a plain run with --guard (no --list, --coverage, --update-expected or --staged)',
+    }
+  }
   return null
 }
 
@@ -537,6 +551,22 @@ export function parseJobs(value) {
     return { error: `--jobs must be a positive integer (got ${JSON.stringify(value)})` }
   }
   return { jobs: n }
+}
+
+/** Parse `--shard`'s value `N/M` (integers, 1 <= N <= M): `{ shard: { n, m } }` or an arg error. */
+export function parseShard(value) {
+  const match = /^(\d+)\/(\d+)$/.exec(value)
+  const n = match ? Number(match[1]) : 0
+  const m = match ? Number(match[2]) : 0
+  if (!match || n < 1 || n > m) {
+    return { error: `--shard must be N/M with integers 1 <= N <= M (got ${JSON.stringify(value)})` }
+  }
+  return { shard: { n, m } }
+}
+
+/** Items whose 0-based index i has i % m == n - 1, in index order. */
+export function shardSlice(items, n, m) {
+  return items.filter((_, i) => i % m === n - 1)
 }
 
 /**
@@ -565,10 +595,10 @@ function readFlag(args, i, modes, opts) {
   return { i: i + 1 }
 }
 
-/** Parse argv. Returns `{ error }` or `{ mode, guard, scratch, staged, jobs }`. */
+/** Parse argv. Returns `{ error }` or `{ mode, guard, scratch, staged, jobs, shard }`. */
 export function parseArgs(args) {
   const modes = []
-  const opts = { guard: null, scratch: null, staged: false, jobs: null }
+  const opts = { guard: null, scratch: null, staged: false, jobs: null, shard: null }
   for (let i = 0; i < args.length; i++) {
     const read = readFlag(args, i, modes, opts)
     if (read.error) return { error: read.error }
@@ -576,6 +606,8 @@ export function parseArgs(args) {
   }
   const jobsResult = parseJobs(opts.jobs ?? '1')
   if (jobsResult.error) return { error: jobsResult.error }
+  const shardResult = opts.shard === null ? { shard: null } : parseShard(opts.shard)
+  if (shardResult.error) return { error: shardResult.error }
   const clash = modeConflict(modes, opts)
   if (clash) return clash
   return {
@@ -584,6 +616,7 @@ export function parseArgs(args) {
     scratch: opts.scratch,
     staged: opts.staged,
     jobs: jobsResult.jobs,
+    shard: shardResult.shard,
   }
 }
 
@@ -1603,11 +1636,12 @@ function assertNoDanglingIds(scoped, root, readSuite) {
 }
 
 /** Flatten every `scoped` data file's mutations into one grading-task list, paired with owners. */
-function buildGradeTasks(scoped, { root, base, ref }) {
+function buildGradeTasks(scoped, { root, base, ref, shard = null }) {
   const tasks = []
   const owners = []
   for (const { file, data } of scoped) {
-    for (const mut of data.mutations) {
+    const muts = shard ? shardSlice(data.mutations, shard.n, shard.m) : data.mutations
+    for (const mut of muts) {
       tasks.push(() => gradeOne({ root, data, mut, base, ref }))
       owners.push({ file, data })
     }
@@ -1650,9 +1684,9 @@ function tallyGradeResults(results, owners, onResult) {
  * through `runPool`, so up to `jobs` mutations run at once; printing happens afterward, walking
  * the results in INPUT (data-file/mutation) order, so the report has the same lines in the same order at any `jobs`.
  */
-async function gradeScoped(scoped, { root, base, ref, readSuite, onResult, jobs }) {
+async function gradeScoped(scoped, { root, base, ref, readSuite, onResult, jobs, shard = null }) {
   assertNoDanglingIds(scoped, root, readSuite)
-  const { tasks, owners } = buildGradeTasks(scoped, { root, base, ref })
+  const { tasks, owners } = buildGradeTasks(scoped, { root, base, ref, shard })
   const results = await runPool(tasks, jobs)
   const { caught, bad, faults } = tallyGradeResults(results, owners, onResult)
   return { caught, bad, faults, total: results.length }
@@ -1688,14 +1722,29 @@ function resolveRunScope(root, guard, scratch, staged) {
  *                        null for a plain run. Never called for a fault, which has no observed set.
  * @param opts.staged     grade the INDEX instead of HEAD, scoped to data files touching what is staged
  * @param opts.jobs       run up to this many mutations concurrently (default 1)
+ * @param opts.shard      `{ n, m }`: grade only the n-th of m slices of each file's mutations
  */
-async function modeRun({ root, guard, scratch, onResult = null, staged = false, jobs = 1 }) {
+async function modeRun({
+  root,
+  guard,
+  scratch,
+  onResult = null,
+  staged = false,
+  jobs = 1,
+  shard = null,
+}) {
   const { ref, base, scoped } = resolveRunScope(root, guard, scratch, staged)
   if (scoped.length === 0) {
     console.log(
       '\nnothing staged touches a data file, its target, a suite, or a file reachable from them — nothing to grade',
     )
     return 0
+  }
+  const emptySlice =
+    shard && scoped.find((s) => shardSlice(s.data.mutations, shard.n, shard.m).length === 0)
+  if (emptySlice) {
+    console.error(`shard ${shard.n}/${shard.m} of ${emptySlice.file.basename} has no mutations`)
+    return 2
   }
   const { caught, bad, faults, total } = await gradeScoped(scoped, {
     root,
@@ -1704,9 +1753,13 @@ async function modeRun({ root, guard, scratch, onResult = null, staged = false, 
     readSuite: committedSuiteAt(ref),
     onResult,
     jobs,
+    shard,
   })
+  const sliceNote = shard
+    ? `shard ${shard.n}/${shard.m}: ${total} of ${scoped.reduce((t, s) => t + s.data.mutations.length, 0)} mutations run`
+    : null
   console.log(
-    `\n${total} mutations run, ${caught} caught, ${bad} survived-or-mismatched, ${faults} could not be graded`,
+    `\n${sliceNote ?? `${total} mutations run`}, ${caught} caught, ${bad} survived-or-mismatched, ${faults} could not be graded`,
   )
   // Order matters and is NOT arbitrary. A fault outranks a survivor: exit 1 says "your TESTS have
   // a hole", exit 2 says "this RUN proves nothing". A batch with one of each is the second, and
@@ -1720,7 +1773,7 @@ export async function main(args) {
   if (parsed.error) {
     console.error(`✖ mutation harness: ${parsed.error} — BLOCKING`)
     console.error('  usage: run-mutations.mjs [--list | --coverage | --update-expected] [--staged]')
-    console.error('           [--guard <basename>] [--scratch <dir>] [--jobs <N>]')
+    console.error('           [--guard <basename>] [--scratch <dir>] [--jobs <N>] [--shard <N/M>]')
     // Said here, not only in the file header, because the people who need it are authoring
     // `<guard>.mutations.json` and will never open this source file.
     console.error(
@@ -1743,6 +1796,7 @@ export async function main(args) {
     scratch: parsed.scratch,
     staged: parsed.staged,
     jobs: parsed.jobs,
+    shard: parsed.shard,
   })
 }
 
