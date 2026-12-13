@@ -73,7 +73,6 @@
         "allows doc-updater's exact template brief with exit 0",
         "allows red-team's exact template brief with exit 0",
         "allows test-writer's exact template brief with exit 0",
-        "allows e2e-writer's exact template brief with exit 0",
         "allows test-author's exact template brief with exit 0",
         "allows code-review-skill's exact template brief with exit 0",
         "allows doc-updater with model explicitly set to its pipeline.json alias",
