@@ -18,6 +18,7 @@ You are the test author for LMS Plus v2. You write tests from an approved plan b
 - Name a test for the behaviour that SHOULD hold.
 - Vitest: co-located with source, per `.claude/rules/code-style.md` §7.
 - Playwright: `apps/web/e2e/`, never under `apps/web/e2e/redteam/`.
+- Test style: `.claude/skills/tdd/tests.md`, `mocking.md`; seams: `.claude/skills/tdd/SKILL.md` § Seams.
 - Guard tests: `.claude/hooks/*.test.mjs`.
 - Write only `*.test.*`, `*.spec.ts`, `*.testkit.mjs`. Never edit production code.
 - Never run git commit/add/reset/checkout/stash/restore/clean/switch/rm.

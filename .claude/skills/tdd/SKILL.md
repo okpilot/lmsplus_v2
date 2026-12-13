@@ -5,7 +5,7 @@ description: Test-driven development loop (red -> green) for every behaviour cha
 
 # Test-Driven Development
 
-Adapted from mattpocock/skills `skills/engineering/tdd` (MIT). Read [tests.md](tests.md) and [mocking.md](mocking.md) before the loop.
+Adapted from mattpocock/skills `skills/engineering/tdd` (MIT, see [LICENSE](LICENSE)). Read [tests.md](tests.md) and [mocking.md](mocking.md) before the loop.
 
 ## Loop
 
@@ -19,15 +19,15 @@ Done: every criterion has a passing test; `pnpm lint`, `pnpm check-types` and th
 
 ## Seams
 
-Seam = the public boundary the criterion names: Server Action, Route Handler, RPC, query helper, component output, page flow. No test below a seam.
+Seam = the public boundary the criterion names: Server Action, Route Handler, RPC, query helper, component output, page flow. New `_hooks/`/`_utils/` files and new `lib/` utilities are seams: "New Hooks and Utilities Must Ship With Tests".
 
 | Tier | Seam |
 |---|---|
 | Vitest unit, co-located `x.test.ts` | pure logic, components, Server Actions with the Supabase client mocked at the boundary |
-| `*.integration.test.ts`, local stack | RPCs, RLS, migrations, grants |
+| `*.integration.test.ts`, local stack | RPCs, RLS, migrations, grants; new app-layer `.from()`/`.rpc()` sites ("New Supabase Query Sites Require an Integration Test (HARD)"), in addition to the unit row |
 | Playwright, `apps/web/e2e/` (`redteam/` for attacks) | browser flows, security boundaries |
 
-Assertion strength: `.claude/rules/code-style.md` § 7.
+Test rules: `.claude/rules/code-style.md` § 7 wins on any conflict.
 
 ## Anti-patterns
 

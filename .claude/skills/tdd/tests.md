@@ -1,6 +1,6 @@
 # Good and Bad Tests
 
-Adapted from mattpocock/skills `skills/engineering/tdd` (MIT).
+Adapted from mattpocock/skills `skills/engineering/tdd` (MIT, see [LICENSE](LICENSE)).
 
 ## Good
 
@@ -21,31 +21,7 @@ test("user can checkout with valid cart", async () => {
 
 ## Bad
 
-Implementation-detail tests:
-
-```typescript
-test("checkout calls paymentService.process", async () => {
-  await checkout(cart, payment);
-  expect(mockPayment.process).toHaveBeenCalledWith(cart.total);
-});
-```
-
-- Mocks internal collaborators; tests private methods.
-- Asserts call counts or order.
-- Breaks on a refactor with no behaviour change.
-
-Bypassing the interface:
-
-```typescript
-// BAD
-await createUser({ name: "Alice" });
-const row = await db.query("SELECT * FROM users WHERE name = ?", ["Alice"]);
-expect(row).toBeDefined();
-
-// GOOD
-const user = await createUser({ name: "Alice" });
-expect((await getUser(user.id)).name).toBe("Alice");
-```
+Implementation-detail tests: mock internal collaborators or test private methods; they break on a refactor with no behaviour change.
 
 Tautological tests:
 
