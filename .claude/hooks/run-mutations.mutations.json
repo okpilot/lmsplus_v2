@@ -1,5 +1,6 @@
 {
   "target": ".claude/hooks/run-mutations.mjs",
+  "ciShards": 2,
   "suites": [
     ".claude/hooks/run-mutations.test.mjs",
     ".claude/hooks/run-mutations.spawn.test.mjs",
@@ -9,7 +10,8 @@
     ".claude/hooks/run-mutations.scope.test.mjs",
     ".claude/hooks/run-mutations.jobs.test.mjs",
     ".claude/hooks/run-mutations.baseline.test.mjs",
-    ".claude/hooks/run-mutations.diag.test.mjs"
+    ".claude/hooks/run-mutations.diag.test.mjs",
+    ".claude/hooks/run-mutations.shard.test.mjs"
   ],
   "mutations": [
     {

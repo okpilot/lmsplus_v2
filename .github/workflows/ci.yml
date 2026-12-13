@@ -297,6 +297,7 @@ jobs:
           .claude/hooks/run-mutations.jobs.test.mjs
           .claude/hooks/run-mutations.baseline.test.mjs
           .claude/hooks/run-mutations.diag.test.mjs
+          .claude/hooks/run-mutations.shard.test.mjs
 
       # Pipeline spec invariant (Decision 62): .claude/pipeline.json is the single
       # source for each agent's model and tools, for the phase order, and
@@ -331,7 +332,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5 # measured max 0.5 min
     outputs:
-      guards: ${{ steps.list.outputs.guards }}
+      entries: ${{ steps.list.outputs.entries }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -344,7 +345,8 @@ jobs:
       # Derives the guard list from the directory, never a hand-maintained list, so a new
       # `.claude/hooks/<base>.mutations.json` is picked up automatically. Fails closed on an
       # empty list or a name that would misbehave once interpolated into a job `name:` or
-      # passed as the `--guard` CLI arg.
+      # passed as the `--guard` CLI arg. Each guard yields `ciShards` entries (data-file key,
+      # default 1); a non-integer or < 1 value fails closed.
       - name: List mutation guards
         id: list
         run: |
@@ -360,23 +362,33 @@ jobs:
             console.error("no .mutations.json data files found under " + dir);
             process.exit(1);
           }
+          const entries = [];
+          for (const n of names) {
+            const data = JSON.parse(fs.readFileSync(dir + "/" + n + suffix, "utf8"));
+            const m = data.ciShards === undefined ? 1 : data.ciShards;
+            if (!Number.isInteger(m) || m < 1) {
+              console.error("ciShards must be an integer >= 1: " + n);
+              process.exit(1);
+            }
+            for (let i = 1; i <= m; i++) entries.push({ guard: n, shard: i + "/" + m });
+          }
           const bad = names.find((n) => !/^[a-z0-9][a-z0-9.-]*$/.test(n));
           if (bad) {
             console.error("guard name fails ^[a-z0-9][a-z0-9.-]*$: " + bad);
             process.exit(1);
           }
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, "guards=" + JSON.stringify(names) + "\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "entries=" + JSON.stringify(entries) + "\n");
           '
 
   mutation-harness:
-    name: Mutation Harness (${{ matrix.guard }})
+    name: Mutation Harness (${{ matrix.entry.guard }} ${{ matrix.entry.shard }})
     needs: mutation-plan
     runs-on: ubuntu-latest
-    timeout-minutes: 40 # check-test-cleanup-guards est. ~20 min on CI (32 mutations × ~150 s / 4 jobs)
+    timeout-minutes: 40 # long pole: check-test-cleanup-guards 1025 s / 4 shards
     strategy:
       fail-fast: false
       matrix:
-        guard: ${{ fromJSON(needs.mutation-plan.outputs.guards) }}
+        entry: ${{ fromJSON(needs.mutation-plan.outputs.entries) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -397,8 +409,9 @@ jobs:
       - name: Run encoded mutations for this guard
         timeout-minutes: 35
         env:
-          GUARD: ${{ matrix.guard }}
-        run: node .claude/hooks/run-mutations.mjs --guard "$GUARD" --jobs 4
+          GUARD: ${{ matrix.entry.guard }}
+          SHARD: ${{ matrix.entry.shard }}
+        run: node .claude/hooks/run-mutations.mjs --guard "$GUARD" --shard "$SHARD" --jobs 4
 
   # Required status check ("Lint & Format" — branch protection). Aggregates the jobs the
   # mutation-harness run was split into, so a skipped/cancelled dependency still fails the gate.
