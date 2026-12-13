@@ -68,7 +68,7 @@ apps/web/.claude/
 # session neutralised a nested repo by renaming its .git rather than removing it, leaving ~549
 # untracked files under apps/web/. Two costs, and the second is the dangerous one:
 #   1. `git add -A apps/web` stages all of them.
-#   2. `/fullpush` step 5b aborts the push on ANY untracked path (`git status --porcelain
+#   2. `/fullpush` § Actions step 5b aborts the push on ANY untracked path (`git status --porcelain
 #      --untracked-files=all`). That gate exists to catch an untracked MIRROR edit — a rule or
 #      doc file written but never `git add`ed. Permanent debris makes it fire every time, so the
 #      only way to push is to look past it, which is exactly how a real untracked mirror edit

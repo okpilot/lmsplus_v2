@@ -1,4 +1,4 @@
-// clear-review-gate-lock.mjs — the only route that clears the review-gate lock after a push (/fullpush step 11).
+// clear-review-gate-lock.mjs — the only route that clears the review-gate lock after a push (/fullpush § Actions step 11).
 // Clears .claude/review-gate.lock only when refs/remotes/origin/<current branch> equals HEAD and that
 // ref's newest reflog entry is a push (subject `update by push`; the push time, not the commit time)
 // in a later second than the lock's mtime. The remote is always `origin`; a detached HEAD keeps the lock.

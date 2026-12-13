@@ -7,7 +7,7 @@ description: Dependency bump rules for this repo. Load for any dependency bump, 
 
 Dep-bump commit: run `pnpm check-types --force` (bypasses turbo cache). Next.js bump: also run
 `pnpm --filter @repo/web dev` once, commit whatever it rewrites (`apps/web/AGENTS.md` or
-`apps/web/CLAUDE.md`) — a modified tracked file aborts `/fullpush` step 5b
+`apps/web/CLAUDE.md`) — a modified tracked file aborts `/fullpush` § Actions step 5b
 (`git status --porcelain --untracked-files=all`). Check `git status` broadly, not just one path.
 
 Also audit `package.json` `pnpm.overrides` each dep bump: drop pins once removal conditions are
