@@ -106,6 +106,16 @@ describe('useQuizTools marks', () => {
     expect(result.current.figures.q1?.marks).toEqual([])
   })
 
+  it('restores the cleared marks of one question with undo', () => {
+    const { result } = renderHook(() => useQuizTools())
+    act(() => result.current.openViewer())
+    act(() => result.current.addMark('q1', line))
+    act(() => result.current.addMark('q1', line))
+    act(() => result.current.clearMarks('q1'))
+    act(() => result.current.undoMarks('q1'))
+    expect(result.current.figures.q1?.marks.map((m) => m.id)).toEqual([1, 2])
+  })
+
   it('turns Draw on and off and drops it when the viewer closes, keeping the ink choice', () => {
     const { result } = renderHook(() => useQuizTools())
     act(() => result.current.openViewer())

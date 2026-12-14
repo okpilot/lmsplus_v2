@@ -100,6 +100,10 @@ function createDrawHandlers(o: { current: Options }) {
     stroke = next
     schedule()
   }
+  /** Bubbles from the stage and the tool windows: another pointer going down ends the stroke. */
+  const onAnyPointerDown = (e: PointerEvent<HTMLElement>) => {
+    if (e.button === 0 && stroke && stroke.id !== e.pointerId) stop()
+  }
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
     if (!stroke || stroke.id !== e.pointerId) return
     stroke = refreshRect(stroke, o.current)
@@ -123,6 +127,7 @@ function createDrawHandlers(o: { current: Options }) {
 
   return {
     cancel: stop,
+    onAnyPointerDown,
     handlers: {
       onPointerDown,
       onPointerMove,
@@ -147,5 +152,5 @@ export function useDrawPointer(options: Options & { drawing: boolean }) {
     if (!options.drawing) api.cancel()
     return api.cancel
   }, [options.drawing, api])
-  return api.handlers
+  return { handlers: api.handlers, onAnyPointerDown: api.onAnyPointerDown }
 }

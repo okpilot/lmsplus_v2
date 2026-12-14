@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import * as figureMarks from './figure-marks'
 import {
   addMark,
   type FigureMarks,
@@ -26,26 +27,30 @@ describe('MARK_COLOURS', () => {
 
 describe('addMark', () => {
   it('creates the figure for a first mark', () => {
-    expect(addMark(undefined, line(1))).toEqual({ marks: [line(1)], redo: [] })
+    expect(addMark(undefined, line(1))).toEqual({ marks: [line(1)], past: [[]], future: [] })
   })
 
-  it('appends the mark and clears redo', () => {
-    const f: FigureMarks = { marks: [line(1)], redo: [line(2)] }
-    expect(addMark(f, line(3))).toEqual({ marks: [line(1), line(3)], redo: [] })
-    expect(f).toEqual({ marks: [line(1)], redo: [line(2)] })
+  it('appends the mark, records the earlier marks as an undo step and clears redo', () => {
+    const f: FigureMarks = { marks: [line(1)], past: [], future: [[line(1), line(2)]] }
+    expect(addMark(f, line(3))).toEqual({
+      marks: [line(1), line(3)],
+      past: [[line(1)]],
+      future: [],
+    })
+    expect(f).toEqual({ marks: [line(1)], past: [], future: [[line(1), line(2)]] })
   })
 })
 
 describe('undoMark and redoMark', () => {
-  it('undo moves the last mark to redo and redo restores it', () => {
-    const f: FigureMarks = { marks: [line(1), line(2)], redo: [] }
+  it('undo restores the previous marks and redo restores the undone ones', () => {
+    const f: FigureMarks = { marks: [line(1), line(2)], past: [[line(1)]], future: [] }
     const undone = undoMark(f)
-    expect(undone).toEqual({ marks: [line(1)], redo: [line(2)] })
+    expect(undone).toEqual({ marks: [line(1)], past: [], future: [[line(1), line(2)]] })
     expect(redoMark(undone)).toEqual(f)
   })
 
   it('returns the same reference when there is nothing to undo or redo', () => {
-    const empty: FigureMarks = { marks: [], redo: [] }
+    const empty: FigureMarks = { marks: [], past: [], future: [] }
     expect(undoMark(empty)).toBe(empty)
     expect(redoMark(empty)).toBe(empty)
     expect(undoMark(undefined)).toBe(undefined)
@@ -112,6 +117,14 @@ describe('sanitiseMark', () => {
 
   it('keeps an in-range mark as given', () => {
     expect(sanitiseMark(line(7))).toEqual(line(7))
+  })
+})
+
+describe('clamp01', () => {
+  it('is exported and limits a number to 0..1', () => {
+    const c = figureMarks.clamp01 as (n: number) => number
+    expect(typeof c).toBe('function')
+    expect([c(-3), c(0.4), c(7)]).toEqual([0, 0.4, 1])
   })
 })
 

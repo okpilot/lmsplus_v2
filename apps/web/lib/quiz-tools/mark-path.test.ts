@@ -134,6 +134,43 @@ describe('finishMark', () => {
     expect(m).toEqual({ colour: 'red', kind: 'line', a: { x: 0.5, y: 0.5 }, b: { x: 0.7, y: 0.5 } })
   })
 
+  it('drops an ellipse dragged only vertically', () => {
+    expect(
+      finishMark({ colour: 'red', kind: 'ellipse', a: { x: 0.5, y: 0.2 }, b: { x: 0.5, y: 0.7 } }),
+    ).toBeNull()
+  })
+
+  it('drops an ellipse dragged only horizontally', () => {
+    expect(
+      finishMark({ colour: 'red', kind: 'ellipse', a: { x: 0.2, y: 0.5 }, b: { x: 0.7, y: 0.5 } }),
+    ).toBeNull()
+  })
+
+  it('keeps an ellipse that is large enough on both axes', () => {
+    const m = finishMark({
+      colour: 'red',
+      kind: 'ellipse',
+      a: { x: 0.2, y: 0.2 },
+      b: { x: 0.4, y: 0.3 },
+    })
+    expect(m).toEqual({
+      colour: 'red',
+      kind: 'ellipse',
+      a: { x: 0.2, y: 0.2 },
+      b: { x: 0.4, y: 0.3 },
+    })
+  })
+
+  it('keeps a rectangle dragged only vertically', () => {
+    const m = finishMark({
+      colour: 'red',
+      kind: 'rect',
+      a: { x: 0.5, y: 0.2 },
+      b: { x: 0.5, y: 0.7 },
+    })
+    expect(m).toEqual({ colour: 'red', kind: 'rect', a: { x: 0.5, y: 0.2 }, b: { x: 0.5, y: 0.7 } })
+  })
+
   it('caps a pen stroke at MAX_PEN_POINTS', () => {
     const points = Array.from({ length: MAX_PEN_POINTS + 50 }, (_, i) => ({ x: i / 5000, y: 0.1 }))
     const m = finishMark({ colour: 'red', kind: 'pen', points })

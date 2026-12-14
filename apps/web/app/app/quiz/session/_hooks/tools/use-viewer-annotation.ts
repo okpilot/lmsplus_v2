@@ -1,6 +1,6 @@
 'use client'
 
-import { type KeyboardEvent, type RefObject, useRef } from 'react'
+import { type KeyboardEvent, type RefObject, useRef, useState } from 'react'
 import type { Mark } from '@/lib/quiz-tools/figure-marks'
 import { type DraftApi, useDrawPointer } from './use-draw-pointer'
 import type { QuizTools } from './use-quiz-tools'
@@ -15,9 +15,14 @@ export function useViewerAnnotation(a: {
   surfaceRef: RefObject<HTMLElement | null>
 }) {
   const { questionId, tools, surfaceRef } = a
-  const { draw, ink, figures, addMark, undoMarks, redoMarks, clearMarks, setDraw, setInk } = tools
+  const { draw, ink, figures, addMark, undoMarks, redoMarks, clearMarks, setInk } = tools
+  const [liveText, setLiveText] = useState('')
+  const setDraw = (on: boolean) => {
+    tools.setDraw(on)
+    setLiveText(on ? 'Drawing on' : 'Drawing off')
+  }
   const draftRef = useRef<DraftApi>(null)
-  const drawHandlers = useDrawPointer({
+  const { handlers: drawHandlers, onAnyPointerDown } = useDrawPointer({
     drawing: draw,
     surfaceRef,
     draft: draftRef,
@@ -40,16 +45,18 @@ export function useViewerAnnotation(a: {
   return {
     draw,
     setDraw,
+    liveText,
     marks,
     draftRef,
     drawHandlers,
+    onAnyPointerDown,
     onKeyDown,
     bar: {
       ink,
       onInk: setInk,
-      canUndo: marks.length > 0,
-      canRedo: (fig?.redo.length ?? 0) > 0,
-      canClear: marks.length > 0 || (fig?.redo.length ?? 0) > 0,
+      canUndo: (fig?.past.length ?? 0) > 0,
+      canRedo: (fig?.future.length ?? 0) > 0,
+      canClear: marks.length > 0,
       onUndo,
       onRedo,
       onClear: () => clearMarks(questionId),

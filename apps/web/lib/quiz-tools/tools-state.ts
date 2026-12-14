@@ -1,5 +1,6 @@
 import {
   addMark,
+  clearMarks,
   type FigureMarks,
   type Mark,
   type MarkColour,
@@ -135,9 +136,7 @@ function addFigureMark(s: ToolsState, questionId: string, mark: NewMark): ToolsS
 }
 
 function clearFigure(s: ToolsState, questionId: string): ToolsState {
-  const f = s.figures[questionId]
-  if (!f || (f.marks.length === 0 && f.redo.length === 0)) return s
-  return setFigure(s, questionId, { marks: [], redo: [] })
+  return setFigure(s, questionId, clearMarks(s.figures[questionId]))
 }
 
 const clampPencil = (n: number): number => Math.max(-PENCIL_BOUND, Math.min(PENCIL_BOUND, n))

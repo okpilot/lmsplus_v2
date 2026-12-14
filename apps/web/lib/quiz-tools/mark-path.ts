@@ -1,4 +1,4 @@
-import { MAX_PEN_POINTS, type NewMark, type Pt } from './figure-marks'
+import { clamp01, MAX_PEN_POINTS, type NewMark, type Pt } from './figure-marks'
 
 /** A shape smaller than this (normalised) in both axes is a stray click. */
 export const MIN_SHAPE_SIZE = 0.003
@@ -36,14 +36,12 @@ export interface NormRect {
   height: number
 }
 
-const within01 = (n: number): number => Math.min(1, Math.max(0, n))
-
 /** Client point to 0..1 of `rect`, clamped. A zero-size rect has no coordinates. */
 export function toNormalised(client: Pt, rect: NormRect): Pt | null {
   if (rect.width <= 0 || rect.height <= 0) return null
   return {
-    x: within01((client.x - rect.left) / rect.width),
-    y: within01((client.y - rect.top) / rect.height),
+    x: clamp01((client.x - rect.left) / rect.width),
+    y: clamp01((client.y - rect.top) / rect.height),
   }
 }
 
@@ -63,6 +61,12 @@ export function finishMark(draft: NewMark): NewMark | null {
     const points = draft.points.length === 1 ? [first, first] : draft.points
     return { ...draft, points: points.slice(0, MAX_PEN_POINTS) }
   }
+  if (
+    draft.kind === 'ellipse' &&
+    (Math.abs(draft.b.x - draft.a.x) < MIN_SHAPE_SIZE ||
+      Math.abs(draft.b.y - draft.a.y) < MIN_SHAPE_SIZE)
+  )
+    return null
   const small =
     Math.abs(draft.b.x - draft.a.x) < MIN_SHAPE_SIZE &&
     Math.abs(draft.b.y - draft.a.y) < MIN_SHAPE_SIZE

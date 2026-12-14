@@ -74,7 +74,11 @@ export function FigureViewerBody({
   )
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: delegates zoom keys from the focusable toolbar and stage inside it
-    <div className="flex min-h-0 flex-1 flex-col" onKeyDown={(e) => ann.onKeyDown(e, onKeyDown)}>
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      onKeyDown={(e) => ann.onKeyDown(e, onKeyDown)}
+      onPointerDown={ann.onAnyPointerDown}
+    >
       <FigureToolbar
         zoom={fv.view.z}
         onZoomIn={fv.zoomIn}
@@ -87,7 +91,7 @@ export function FigureViewerBody({
       />
       {ann.draw && <FigureAnnotationBar {...ann.bar} />}
       <span className="sr-only" aria-live="polite">
-        {ann.draw ? 'Drawing on' : 'Drawing off'}
+        {ann.liveText}
       </span>
       <div className="relative flex min-h-0 flex-1">
         <FigureStage

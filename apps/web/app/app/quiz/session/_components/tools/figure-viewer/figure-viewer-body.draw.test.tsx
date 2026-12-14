@@ -232,14 +232,47 @@ describe('drawing in the figure viewer', () => {
     expect(marks()).toHaveLength(1)
   })
 
-  it('ignores a second pointer while one stroke is active', async () => {
+  it('cancels the stroke when a second pointer goes down and adds no mark when the first lifts', async () => {
     const { stage } = await openDrawing()
     ptr(stage, 'pointerdown', 100, 100, 1)
+    ptr(stage, 'pointermove', 200, 150, 1)
     ptr(stage, 'pointerdown', 500, 300, 2)
     ptr(stage, 'pointermove', 520, 320, 2)
     ptr(stage, 'pointerup', 520, 320, 2)
-    expect(marks()).toHaveLength(0)
     ptr(stage, 'pointerup', 150, 150, 1)
+    expect(marks()).toHaveLength(0)
+  })
+
+  it('removes the unfinished stroke from the marks layer when a second pointer goes down', async () => {
+    const { stage } = await openDrawing()
+    ptr(stage, 'pointerdown', 100, 100, 1)
+    ptr(stage, 'pointermove', 200, 150, 1)
+    const layer = screen.getByTestId('figure-marks')
+    const draftD = () =>
+      [...layer.querySelectorAll('[data-draft] path')].map((p) => p.getAttribute('d') ?? '')
+    expect(draftD().some((d) => d !== '')).toBe(true)
+    ptr(stage, 'pointerdown', 500, 300, 2)
+    expect(draftD()).toEqual(['', ''])
+    expect(marks()).toHaveLength(0)
+  })
+
+  it('cancels the stroke when a second finger goes down on the question card', async () => {
+    const { stage } = await openDrawing()
+    const card = document.querySelector('[data-quiz-tool]') as HTMLElement
+    ptr(stage, 'pointerdown', 100, 100, 1)
+    ptr(stage, 'pointermove', 200, 150, 1)
+    ptr(card, 'pointerdown', 20, 20, 2)
+    ptr(stage, 'pointerup', 200, 150, 1)
+    expect(marks()).toHaveLength(0)
+  })
+
+  it('draws a normal stroke after a cancelled one', async () => {
+    const { stage } = await openDrawing()
+    ptr(stage, 'pointerdown', 100, 100, 1)
+    ptr(stage, 'pointerdown', 500, 300, 2)
+    ptr(stage, 'pointerup', 500, 300, 2)
+    ptr(stage, 'pointerup', 100, 100, 1)
+    drag(stage, [100, 100], [300, 200])
     expect(marks()).toHaveLength(1)
   })
 
@@ -285,6 +318,83 @@ describe('drawing in the figure viewer', () => {
     expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Clear all marks' }))
     expect(marks()).toHaveLength(0)
+  })
+
+  it('enables Undo after Clear and Undo restores the cleared marks in the layer', async () => {
+    const { user, stage } = await openDrawing()
+    drag(stage, [100, 100], [300, 200])
+    drag(stage, [120, 120], [320, 220])
+    await user.click(screen.getByRole('button', { name: 'Clear all marks' }))
+    expect(marks()).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(marks()).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Clear all marks' })).toBeEnabled()
+  })
+
+  it('draws no mark for an ellipse dragged only vertically', async () => {
+    const { stage } = await openDrawing()
+    choose('Ellipse')
+    drag(stage, [400, 100], [400, 300])
+    expect(marks()).toHaveLength(0)
+  })
+
+  it('toggles Draw once for a held D key', async () => {
+    const { stage } = await openDrawing()
+    const toggle = screen.getByTestId('draw-toggle')
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.keyDown(stage, { key: 'd' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    for (let i = 0; i < 5; i++) fireEvent.keyDown(stage, { key: 'd', repeat: true })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('still calls preventDefault on a repeated D key', async () => {
+    const { stage } = await openDrawing()
+    const e = new KeyboardEvent('keydown', {
+      key: 'd',
+      repeat: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    act(() => {
+      stage.dispatchEvent(e)
+    })
+    expect(e.defaultPrevented).toBe(true)
+    expect(screen.getByTestId('draw-toggle')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('keeps undoing on a repeated Ctrl+Z', async () => {
+    const { stage } = await openDrawing()
+    drag(stage, [100, 100], [300, 200])
+    drag(stage, [120, 120], [320, 220])
+    fireEvent.keyDown(stage, { key: 'z', ctrlKey: true, repeat: true })
+    fireEvent.keyDown(stage, { key: 'z', ctrlKey: true, repeat: true })
+    expect(marks()).toHaveLength(0)
+  })
+
+  it.each(['input', 'textarea'])(
+    'ignores D and Ctrl+Z typed in a %s outside the card',
+    async (tag) => {
+      const { stage } = await openDrawing()
+      drag(stage, [100, 100], [300, 200])
+      const field = document.createElement(tag)
+      stage.appendChild(field)
+      expect(field.closest('[data-quiz-tool]')).toBeNull()
+      fireEvent.keyDown(field, { key: 'd' })
+      fireEvent.keyDown(field, { key: 'z', ctrlKey: true })
+      expect(screen.getByTestId('draw-toggle')).toHaveAttribute('aria-pressed', 'true')
+      expect(marks()).toHaveLength(1)
+    },
+  )
+
+  it('still handles D and Ctrl+Z on the stage itself', async () => {
+    const { stage } = await openDrawing()
+    drag(stage, [100, 100], [300, 200])
+    fireEvent.keyDown(stage, { key: 'z', ctrlKey: true })
+    expect(marks()).toHaveLength(0)
+    fireEvent.keyDown(stage, { key: 'd' })
+    expect(screen.getByTestId('draw-toggle')).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('toggles Draw with D from the stage and undoes with Ctrl+Z and redoes with Ctrl+Shift+Z', async () => {
@@ -346,11 +456,38 @@ describe('drawing in the figure viewer', () => {
     expect(marks()).toHaveLength(1)
   })
 
-  it('announces Drawing on and Drawing off', async () => {
-    const { user } = await openDrawing()
+  const liveText = () =>
+    [...document.querySelectorAll('[aria-live]')].map((n) => n.textContent ?? '').join('|')
+
+  it('announces nothing when the viewer opens', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(screen.getByRole('button', { name: 'Figure button' }))
+    expect(liveText()).not.toMatch(/Drawing/)
+    expect(screen.queryByText(/^Drawing (on|off)$/)).toBeNull()
+  })
+
+  it('announces Drawing on and Drawing off when the toolbar Draw button toggles', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(screen.getByRole('button', { name: 'Figure button' }))
+    await user.click(screen.getByTestId('draw-toggle'))
     expect(screen.getByText('Drawing on')).toBeInTheDocument()
+    expect(liveText()).toContain('Drawing on')
     await user.click(screen.getByTestId('draw-toggle'))
     expect(screen.getByText('Drawing off')).toBeInTheDocument()
+    expect(liveText()).toContain('Drawing off')
+  })
+
+  it('announces Drawing on and Drawing off when the D key toggles', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(screen.getByRole('button', { name: 'Figure button' }))
+    const stage = screen.getByTestId('figure-stage')
+    fireEvent.keyDown(stage, { key: 'd' })
+    expect(liveText()).toContain('Drawing on')
+    fireEvent.keyDown(stage, { key: 'd' })
+    expect(liveText()).toContain('Drawing off')
   })
 })
 
