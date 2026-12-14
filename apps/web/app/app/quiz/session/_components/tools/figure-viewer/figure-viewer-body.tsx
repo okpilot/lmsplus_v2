@@ -19,7 +19,7 @@ export function FigureViewerBody({ imageUrl, tools, examTimer }: Readonly<Figure
   const stageRef = useRef<HTMLDivElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)
   const fv = useFigureView({ stageRef, surfaceRef })
-  const { onKeyDown, ...handlers } = useFigureGestures({
+  const { onKeyDown, stageHandlers } = useFigureGestures({
     stageRef,
     getView: fv.getView,
     stage: fv.stage,
@@ -43,7 +43,7 @@ export function FigureViewerBody({ imageUrl, tools, examTimer }: Readonly<Figure
         base={fv.base}
         stageRef={stageRef}
         surfaceRef={surfaceRef}
-        handlers={handlers}
+        handlers={stageHandlers}
         onNatural={fv.setNatural}
       />
     </div>

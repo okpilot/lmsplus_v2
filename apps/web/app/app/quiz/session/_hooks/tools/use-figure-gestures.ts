@@ -97,12 +97,14 @@ function createHandlers(o: { current: Options }) {
   }
 
   return {
-    onPointerDown,
-    onPointerMove,
-    onPointerUp: onPointerEnd,
-    onPointerCancel: onPointerEnd,
-    onLostPointerCapture: onPointerEnd,
     onKeyDown,
+    stageHandlers: {
+      onPointerDown,
+      onPointerMove,
+      onPointerUp: onPointerEnd,
+      onPointerCancel: onPointerEnd,
+      onLostPointerCapture: onPointerEnd,
+    },
   }
 }
 

@@ -13,12 +13,14 @@ function Harness() {
   const ref = { current: null as HTMLDivElement | null }
   const g = useFigureGestures({ stageRef: ref, getView: () => view, stage, base, set })
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: test stage receives gesture and key events
     <div
       ref={(el) => {
         ref.current = el
       }}
       data-testid="stage"
-      {...g}
+      onKeyDown={g.onKeyDown}
+      {...g.stageHandlers}
     >
       <button type="button" data-testid="outside" />
       <div data-quiz-tool="calculator">

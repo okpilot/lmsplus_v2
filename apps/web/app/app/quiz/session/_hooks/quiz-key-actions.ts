@@ -25,6 +25,15 @@ export function isToolTarget(el: EventTarget | null): boolean {
   return el instanceof HTMLElement && el.closest('[data-quiz-tool]') !== null
 }
 
+/** True for a control (button, link, summary) outside the answer options — it owns its Enter. */
+export function isInteractiveNonOption(el: EventTarget | null): boolean {
+  if (!(el instanceof HTMLElement)) return false
+  return (
+    el.closest('button, a[href], [role="button"], [role="link"], summary') !== null &&
+    el.closest('[data-answer-option]') === null
+  )
+}
+
 /**
  * Maps a keydown key to a quiz-runner action, or null when the key is not a
  * shortcut. The q/e/c/s tab shortcuts are suppressed in exam mode (no tabs there).

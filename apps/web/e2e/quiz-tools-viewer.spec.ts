@@ -7,7 +7,7 @@
  */
 
 import { expect, type Page, test } from '@playwright/test'
-import { startStudyQuiz } from './helpers/quiz-session'
+import { readServerAnsweredCount, startStudyQuiz } from './helpers/quiz-session'
 import { resetStudentQuizSessions } from './helpers/quiz-session-id'
 import { getAdminClient, TEST_EMAIL } from './helpers/supabase'
 
@@ -181,6 +181,32 @@ test.describe('Quiz figure viewer', () => {
     await expect(calc).toBeHidden()
     await expect(viewer).toBeVisible()
     await expect(viewer.getByTestId('viewer-calculator')).toBeFocused()
+  })
+
+  test('desktop: Enter on a focused control activates it; arrows then Enter after Next still answers', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await startStudyQuiz(page, 10, '050')
+    const figure = reachFigureQuestion(page)
+    await page.keyboard.press('ArrowDown')
+    await figure.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog', { name: 'Figure viewer' })).toBeVisible()
+    expect(await readServerAnsweredCount()).toBe(0)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog', { name: 'Figure viewer' })).toBeHidden()
+
+    await page.getByRole('button', { name: 'Next ›' }).click()
+    const label =
+      (await page
+        .getByText(/Question \d+ of/)
+        .first()
+        .textContent()) ?? ''
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect.poll(readServerAnsweredCount).toBe(1)
+    await expect(page.getByText(label, { exact: true }).first()).toBeVisible()
   })
 
   test.describe('phone', () => {
