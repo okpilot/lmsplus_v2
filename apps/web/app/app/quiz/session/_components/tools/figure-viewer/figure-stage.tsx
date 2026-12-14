@@ -2,7 +2,7 @@
 
 import { type ComponentProps, memo, type ReactNode, type RefObject } from 'react'
 import type { Size } from '@/lib/quiz-tools/clamp'
-import { surfaceTransform, type View } from '@/lib/quiz-tools/figure-view'
+import { DEFAULT_IMAGE_SIZE, surfaceTransform, type View } from '@/lib/quiz-tools/figure-view'
 
 type FigureStageProps = {
   imageUrl: string
@@ -18,11 +18,10 @@ type FigureStageProps = {
   drawing?: boolean
 }
 
-/** An image with no intrinsic size (a size-less SVG) renders at 300x150 (HTML default object size). */
 function loadedSize(el: HTMLImageElement): Size {
   return el.naturalWidth > 0 && el.naturalHeight > 0
     ? { w: el.naturalWidth, h: el.naturalHeight }
-    : { w: 300, h: 150 }
+    : DEFAULT_IMAGE_SIZE
 }
 
 /** The figure, sized by zoom (layout, not CSS scale) and moved by translate. Memoised: the calculator drag never re-renders it. */

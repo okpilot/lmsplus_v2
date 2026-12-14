@@ -3,53 +3,66 @@ import { MAX_PEN_POINTS } from './figure-marks'
 import { appendPenPoint, finishMark, markPathD, toNormalised } from './mark-path'
 
 const nums = (d: string): number[] => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number)
+const size = { w: 1000, h: 300 }
 const rect = { left: 100, top: 50, width: 400, height: 200 }
 
 describe('markPathD', () => {
   it('draws a pen mark as a polyline through every point', () => {
-    const d = markPathD({
-      colour: 'red',
-      kind: 'pen',
-      points: [
-        { x: 0.1, y: 0.1 },
-        { x: 0.2, y: 0.3 },
-        { x: 0.4, y: 0.2 },
-      ],
-    })
+    const d = markPathD(
+      {
+        colour: 'red',
+        kind: 'pen',
+        points: [
+          { x: 0.1, y: 0.1 },
+          { x: 0.2, y: 0.3 },
+          { x: 0.4, y: 0.2 },
+        ],
+      },
+      size,
+    )
     expect(d.startsWith('M')).toBe(true)
-    expect(nums(d)).toEqual([0.1, 0.1, 0.2, 0.3, 0.4, 0.2])
+    expect(nums(d)).toEqual([100, 30, 200, 90, 400, 60])
   })
 
   it('draws a line as one straight segment from a to b', () => {
-    const d = markPathD({
-      colour: 'blue',
-      kind: 'line',
-      a: { x: 0.1, y: 0.2 },
-      b: { x: 0.8, y: 0.9 },
-    })
-    expect(nums(d)).toEqual([0.1, 0.2, 0.8, 0.9])
+    const d = markPathD(
+      {
+        colour: 'blue',
+        kind: 'line',
+        a: { x: 0.1, y: 0.2 },
+        b: { x: 0.8, y: 0.9 },
+      },
+      size,
+    )
+    expect(nums(d)).toEqual([100, 60, 800, 270])
     expect(d).not.toMatch(/A/)
   })
 
   it('draws a rectangle through its four corners and closes it', () => {
-    const d = markPathD({
-      colour: 'green',
-      kind: 'rect',
-      a: { x: 0.1, y: 0.2 },
-      b: { x: 0.5, y: 0.6 },
-    })
+    const d = markPathD(
+      {
+        colour: 'green',
+        kind: 'rect',
+        a: { x: 0.1, y: 0.2 },
+        b: { x: 0.5, y: 0.6 },
+      },
+      size,
+    )
     expect(d).toMatch(/Z/i)
     const xs = new Set(nums(d))
-    expect([...xs].sort()).toEqual([0.1, 0.2, 0.5, 0.6])
+    expect([...xs].sort((p, q) => p - q)).toEqual([60, 100, 180, 500])
   })
 
   it('draws an ellipse as two arcs', () => {
-    const d = markPathD({
-      colour: 'black',
-      kind: 'ellipse',
-      a: { x: 0.1, y: 0.2 },
-      b: { x: 0.5, y: 0.6 },
-    })
+    const d = markPathD(
+      {
+        colour: 'black',
+        kind: 'ellipse',
+        a: { x: 0.1, y: 0.2 },
+        b: { x: 0.5, y: 0.6 },
+      },
+      size,
+    )
     expect(d.match(/A/g)).toHaveLength(2)
   })
 })

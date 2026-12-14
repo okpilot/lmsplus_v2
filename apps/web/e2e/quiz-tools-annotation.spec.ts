@@ -105,7 +105,7 @@ test.describe('Quiz figure annotation', () => {
       const stroke = await marks
         .last()
         .locator('path')
-        .nth(1)
+        .first()
         .evaluate((p) => (p as SVGPathElement).style.stroke)
       expect(stroke).toBe(`var(--ink-${colour.toLowerCase()})`)
     }
@@ -252,11 +252,59 @@ test.describe('Quiz figure annotation', () => {
     const viewer = await openDraw(page)
     const r = await box(surfaceOf(viewer))
     await page.mouse.click(r.x + r.width * 0.5, r.y + r.height * 0.5)
-    const ink = viewer.getByTestId('figure-mark').first().locator('path').nth(1)
+    const ink = viewer.getByTestId('figure-mark').first().locator('path').first()
     const d = (await ink.getAttribute('d')) ?? ''
     const pts = d.match(/-?\d*\.?\d+/g) ?? []
     expect(pts.slice(0, 2)).toEqual(pts.slice(-2))
     expect(await ink.evaluate((p) => getComputedStyle(p).strokeLinecap)).toBe('round')
+  })
+
+  test('desktop: ink is 3 px at 100%, scales with zoom like pen on paper and has the same thickness on both axes', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await startStudyQuiz(page, 10, '050')
+    const viewer = await openDraw(page)
+    const surface = surfaceOf(viewer)
+    const marks = viewer.getByTestId('figure-mark')
+    await viewer.getByRole('button', { name: 'Line', exact: true }).click()
+    const r = await box(surface)
+    await page.mouse.move(r.x + r.width * 0.2, r.y + r.height * 0.3)
+    await page.mouse.down()
+    await page.mouse.move(r.x + r.width * 0.8, r.y + r.height * 0.3, { steps: 6 })
+    await page.mouse.up()
+    await page.mouse.move(r.x + r.width * 0.3, r.y + r.height * 0.2)
+    await page.mouse.down()
+    await page.mouse.move(r.x + r.width * 0.3, r.y + r.height * 0.8, { steps: 6 })
+    await page.mouse.up()
+    await expect(marks).toHaveCount(2)
+    const rendered = (i: number) =>
+      marks
+        .nth(i)
+        .locator('path')
+        .first()
+        .evaluate((p) => {
+          const path = p as SVGPathElement
+          const m = path.getScreenCTM()
+          const sw = Number.parseFloat(getComputedStyle(path).strokeWidth)
+          return { x: (m?.a ?? 0) * sw, y: (m?.d ?? 0) * sw }
+        })
+    const at1 = await rendered(0)
+    expect(at1.x).toBeGreaterThanOrEqual(2.5)
+    expect(at1.x).toBeLessThanOrEqual(3.5)
+    const zoomIn = viewer.getByRole('button', { name: 'Zoom in' })
+    for (let i = 0; i < 6; i++) await zoomIn.click()
+    const stage = viewer.getByTestId('figure-stage')
+    await expect
+      .poll(async () => Number(await stage.getAttribute('data-zoom')))
+      .toBeGreaterThanOrEqual(3.8)
+    const z = Number(await stage.getAttribute('data-zoom'))
+    const horizontal = await rendered(0)
+    const vertical = await rendered(1)
+    expect(Math.abs(horizontal.x - 3 * z)).toBeLessThanOrEqual(1)
+    expect(Math.abs(vertical.x - 3 * z)).toBeLessThanOrEqual(1)
+    expect(Math.abs(horizontal.x - horizontal.y)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(vertical.x - vertical.y)).toBeLessThanOrEqual(0.5)
   })
 
   test('phone 390x844 with touch: Draw, timer and Close stay in row 1, targets are tall enough, touch draws without scrolling the page', async ({

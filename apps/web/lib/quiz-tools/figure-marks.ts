@@ -42,6 +42,19 @@ export function clearMarks(f: FigureMarks | undefined): FigureMarks | undefined 
   return { marks: [], past: [...f.past, f.marks], future: [] }
 }
 
+/** Removes the marks with these ids as one undoable step. No match: nothing changes. */
+export function eraseMarks(
+  f: FigureMarks | undefined,
+  ids: readonly number[],
+): FigureMarks | undefined {
+  if (!f?.marks.some((m) => ids.includes(m.id))) return f
+  return {
+    marks: f.marks.filter((m) => !ids.includes(m.id)),
+    past: [...f.past, f.marks],
+    future: [],
+  }
+}
+
 /** Most points a pen mark keeps. */
 export const MAX_PEN_POINTS = 2000
 

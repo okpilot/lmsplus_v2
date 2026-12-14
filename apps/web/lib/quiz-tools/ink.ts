@@ -8,8 +8,6 @@ export const INK_COLOURS: Record<MarkColour, string> = {
   black: 'var(--ink-black)',
 }
 
-export const INK_HALO = 'var(--ink-halo)'
-
 export const INK_LABEL: Record<MarkColour, string> = {
   red: 'Red',
   blue: 'Blue',
@@ -17,15 +15,18 @@ export const INK_LABEL: Record<MarkColour, string> = {
   black: 'Black',
 }
 
-export const SHAPES: readonly MarkKind[] = ['pen', 'line', 'rect', 'ellipse']
+/** A mark shape, or the eraser that removes whole marks. */
+export type ToolChoice = MarkKind | 'eraser'
 
-export const SHAPE_LABEL: Record<MarkKind, string> = {
+export const SHAPES: readonly ToolChoice[] = ['pen', 'line', 'rect', 'ellipse', 'eraser']
+
+export const SHAPE_LABEL: Record<ToolChoice, string> = {
   pen: 'Pen',
   line: 'Line',
   rect: 'Rectangle',
   ellipse: 'Ellipse',
+  eraser: 'Eraser',
 }
 
-/** Stroke widths in screen px (`non-scaling-stroke`). Named here so the numbers live in one file. */
+/** Stroke width in base px: on screen it is this times the zoom, like pen on paper. */
 export const INK_WIDTH = 3
-export const HALO_WIDTH = 6

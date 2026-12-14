@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DARK } from './colour-dark'
 import { LIGHT } from './colour-light'
@@ -16,12 +18,16 @@ describe('figure ink colours', () => {
     expect(contrastRatio(v, CHART_TINT)).toBeGreaterThanOrEqual(3)
   })
 
-  it.each([...INKS, 'ink-halo'])('%s is the same in light and dark', (name) => {
+  it.each(INKS)('%s is the same in light and dark', (name) => {
     expect(get(LIGHT, name)).not.toBe('')
     expect(get(DARK, name)).toBe(get(LIGHT, name))
   })
 
-  it('makes the halo white', () => {
-    expect(get(LIGHT, 'ink-halo')).toBe(WHITE)
+  it('defines no halo token in either theme', () => {
+    expect(Object.keys(LIGHT).filter((k) => k.includes('halo'))).toEqual([])
+    expect(Object.keys(DARK).filter((k) => k.includes('halo'))).toEqual([])
+    expect(readFileSync(resolve(__dirname, '../../app/tokens.css'), 'utf8')).not.toContain(
+      'ink-halo',
+    )
   })
 })

@@ -66,4 +66,41 @@ describe('FigureAnnotationBar', () => {
     expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Clear all marks' })).toBeDisabled()
   })
+
+  it('offers the Eraser as a fifth shape tool that shows pressed when chosen', async () => {
+    const p = setup()
+    const group = screen.getByRole('group', { name: 'Shape' })
+    expect(within(group).getAllByRole('button')).toHaveLength(5)
+    for (const name of ['Pen', 'Line', 'Rectangle', 'Ellipse', 'Eraser'])
+      expect(within(group).getByRole('button', { name })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Eraser' })).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(screen.getByRole('button', { name: 'Eraser' }))
+    expect(p.onInk).toHaveBeenCalledWith({ shape: 'eraser' })
+  })
+
+  it('shows the Eraser as pressed and the pen as not pressed while it is chosen', () => {
+    render(
+      <FigureAnnotationBar
+        ink={{ shape: 'eraser', colour: 'red' }}
+        onInk={vi.fn()}
+        canUndo
+        canRedo
+        canClear
+        onUndo={vi.fn()}
+        onRedo={vi.fn()}
+        onClear={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Eraser' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Pen' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('draws Clear all marks with a bin icon, not the eraser icon', () => {
+    setup()
+    const clear = screen.getByRole('button', { name: 'Clear all marks' })
+    expect(clear.querySelector('svg')?.getAttribute('class')).toContain('lucide-trash-2')
+    expect(clear.querySelector('.lucide-eraser')).toBeNull()
+    const eraser = screen.getByRole('button', { name: 'Eraser' })
+    expect(eraser.querySelector('svg')?.getAttribute('class')).toContain('lucide-eraser')
+  })
 })

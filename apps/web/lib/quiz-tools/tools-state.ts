@@ -1,16 +1,17 @@
 import {
   addMark,
   clearMarks,
+  eraseMarks,
   type FigureMarks,
   type Mark,
   type MarkColour,
-  type MarkKind,
   type NewMark,
   type Pt,
   redoMark,
   sanitiseMark,
   undoMark,
 } from './figure-marks'
+import type { ToolChoice } from './ink'
 
 export type ToolId = 'calculator' | 'flightComputer' | 'plotter' | 'dividers'
 export type WindowToolId = 'calculator' | 'flightComputer'
@@ -27,7 +28,7 @@ export const PENCIL_BOUND = 0.5
 export const MAX_MARKS_PER_FIGURE = 500
 
 export interface InkState {
-  shape: MarkKind
+  shape: ToolChoice
   colour: MarkColour
 }
 
@@ -97,7 +98,7 @@ export type ToolsAction =
   | { type: 'viewer/open' }
   | { type: 'viewer/close' }
   | { type: 'draw/set'; on: boolean }
-  | { type: 'ink/set'; shape?: MarkKind; colour?: MarkColour }
+  | { type: 'ink/set'; shape?: ToolChoice; colour?: MarkColour }
   | { type: 'card/set'; minimised?: boolean; open?: boolean }
   | { type: 'card/move'; pos: Pt }
   | { type: 'window/move'; tool: WindowToolId; pos: Pt }
@@ -112,6 +113,7 @@ export type ToolsAction =
   | { type: 'marks/undo'; questionId: string }
   | { type: 'marks/redo'; questionId: string }
   | { type: 'marks/clear'; questionId: string }
+  | { type: 'marks/erase'; questionId: string; ids: readonly number[] }
 
 const finitePt = (p: Pt): boolean => Number.isFinite(p.x) && Number.isFinite(p.y)
 
@@ -248,6 +250,8 @@ export function toolsReducer(s: ToolsState, a: ToolsAction): ToolsState {
       return setFigure(s, a.questionId, redoMark(s.figures[a.questionId]))
     case 'marks/clear':
       return clearFigure(s, a.questionId)
+    case 'marks/erase':
+      return setFigure(s, a.questionId, eraseMarks(s.figures[a.questionId], a.ids))
     default:
       return s
   }

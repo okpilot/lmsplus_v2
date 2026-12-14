@@ -575,3 +575,33 @@ describe('marks/add pen cap', () => {
     expect(stored && stored.kind === 'pen' ? stored.points : null).toEqual(points.slice(0, 2000))
   })
 })
+
+describe('marks/erase', () => {
+  const three = () =>
+    run(
+      initialToolsState,
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/add', questionId: 'A', mark: seg },
+    )
+
+  it('removes the ids, Undo restores them in order and Redo erases again', () => {
+    const erased = toolsReducer(three(), { type: 'marks/erase', questionId: 'A', ids: [1, 3] })
+    expect(erased.figures.A!.marks.map((m) => m.id)).toEqual([2])
+    const undone = toolsReducer(erased, { type: 'marks/undo', questionId: 'A' })
+    expect(undone.figures.A!.marks.map((m) => m.id)).toEqual([1, 2, 3])
+    const redone = toolsReducer(undone, { type: 'marks/redo', questionId: 'A' })
+    expect(redone.figures.A!.marks.map((m) => m.id)).toEqual([2])
+  })
+
+  it('returns the same state for unknown ids or an unknown question', () => {
+    const s = three()
+    expect(toolsReducer(s, { type: 'marks/erase', questionId: 'A', ids: [99] })).toBe(s)
+    expect(toolsReducer(s, { type: 'marks/erase', questionId: 'ghost', ids: [1] })).toBe(s)
+  })
+
+  it('accepts the eraser as the chosen tool and keeps the colour', () => {
+    const s = toolsReducer(initialToolsState, { type: 'ink/set', shape: 'eraser' })
+    expect(s.ink).toEqual({ shape: 'eraser', colour: 'red' })
+  })
+})

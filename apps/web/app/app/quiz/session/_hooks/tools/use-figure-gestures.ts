@@ -24,13 +24,14 @@ type Options = {
   stage: Size
   base: Size
   set: (v: View) => void
-  /** Draw mode: the stage gets `drawHandlers` instead of pan and pinch; the wheel does nothing. */
+  /** Draw mode: `drawHandlers` run beside the pinch (one pointer draws, never pans); the wheel zooms. */
   drawing?: boolean
   drawHandlers?: StageHandlers
+  /** Called after a wheel zoom, e.g. to keep a stroke in progress under the pointer. */
+  onWheelZoom?: () => void
 }
 
 type StageHandlers = ReturnType<typeof createHandlers>['stageHandlers']
-const NO_HANDLERS: StageHandlers = {} as StageHandlers
 
 const dist = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y)
 const mid = (a: Pt, b: Pt): Pt => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
@@ -82,7 +83,7 @@ function createHandlers(o: { current: Options }) {
     if (first && second) {
       const d0 = dist(first[1], second[1]) || 1
       gesture = { kind: 'pinch', d0, mid0: mid(first[1], second[1]), v0 }
-    } else if (first) {
+    } else if (first && !o.current.drawing) {
       gesture = { kind: 'pan', id: first[0], start: first[1], v0 }
     } else {
       gesture = null
@@ -113,6 +114,7 @@ function createHandlers(o: { current: Options }) {
   return {
     onKeyDown: makeKeyDown(o),
     reset,
+    count: () => pointers.size,
     stageHandlers: {
       onPointerDown,
       onPointerMove,
@@ -121,6 +123,30 @@ function createHandlers(o: { current: Options }) {
       onLostPointerCapture: onPointerEnd,
     },
   }
+}
+
+type Pan = ReturnType<typeof createHandlers>
+const HANDLER_KEYS = [
+  'onPointerDown',
+  'onPointerMove',
+  'onPointerUp',
+  'onPointerCancel',
+  'onLostPointerCapture',
+] as const
+
+/**
+ * Draw mode: `pan` tracks every pointer, so a second one starts a pinch; the draw handlers see
+ * a pointer down only when it is the only one. They never see a pointer that joins another.
+ */
+function createDrawStage(pan: Pan, o: { current: Options }): StageHandlers {
+  const out = { ...pan.stageHandlers }
+  for (const k of HANDLER_KEYS)
+    out[k] = (e: PointerEvent<HTMLElement>) => {
+      pan.stageHandlers[k](e)
+      if (k === 'onPointerDown' && pan.count() !== 1) return
+      o.current.drawHandlers?.[k]?.(e)
+    }
+  return out
 }
 
 /**
@@ -138,13 +164,13 @@ export function useFigureGestures(options: Options) {
     if (!el) return
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
-      const { getView, stage, base, set, drawing } = latest.current
-      if (drawing) return
+      const { getView, stage, base, set, onWheelZoom } = latest.current
       const r = el.getBoundingClientRect()
       const at = { x: e.clientX - r.left, y: e.clientY - r.top }
       const dy =
         e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * stage.h : e.deltaY
       set(zoomAt({ view: getView(), factor: Math.exp(-dy * 0.0015), at, stage, base }))
+      onWheelZoom?.()
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
@@ -155,6 +181,7 @@ export function useFigureGestures(options: Options) {
   // Pointers seen while drawing never reach `pan`; drop stale ones when the mode flips.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `drawing` is the trigger, not a read
   useLayoutEffect(() => reset(), [options.drawing, reset])
-  const stageHandlers = options.drawing ? (options.drawHandlers ?? NO_HANDLERS) : pan.stageHandlers
+  const drawStage = useMemo(() => createDrawStage(pan, latest), [pan])
+  const stageHandlers = options.drawing ? drawStage : pan.stageHandlers
   return { onKeyDown: pan.onKeyDown, stageHandlers }
 }

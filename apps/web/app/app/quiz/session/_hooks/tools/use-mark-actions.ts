@@ -27,5 +27,10 @@ export function useMarkActions(dispatch: Dispatch<ToolsAction>) {
     (questionId: string) => dispatch({ type: 'marks/clear', questionId }),
     [dispatch],
   )
-  return { setDraw, setInk, addMark, undoMarks, redoMarks, clearMarks }
+  const eraseMarks = useCallback(
+    (questionId: string, ids: readonly number[]) =>
+      dispatch({ type: 'marks/erase', questionId, ids }),
+    [dispatch],
+  )
+  return { setDraw, setInk, addMark, undoMarks, redoMarks, clearMarks, eraseMarks }
 }

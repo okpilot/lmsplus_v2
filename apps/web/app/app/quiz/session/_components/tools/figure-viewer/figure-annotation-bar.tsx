@@ -1,10 +1,10 @@
 'use client'
 
-import { Circle, Eraser, Minus, Pencil, Redo2, Square, Undo2 } from 'lucide-react'
+import { Circle, Eraser, Minus, Pencil, Redo2, Square, Trash2, Undo2 } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { Button } from '@/components/ui/button'
-import { MARK_COLOURS, type MarkKind } from '@/lib/quiz-tools/figure-marks'
-import { INK_COLOURS, INK_LABEL, SHAPE_LABEL, SHAPES } from '@/lib/quiz-tools/ink'
+import { MARK_COLOURS } from '@/lib/quiz-tools/figure-marks'
+import { INK_COLOURS, INK_LABEL, SHAPE_LABEL, SHAPES, type ToolChoice } from '@/lib/quiz-tools/ink'
 import type { InkState } from '@/lib/quiz-tools/tools-state'
 
 type FigureAnnotationBarProps = {
@@ -18,11 +18,12 @@ type FigureAnnotationBarProps = {
   onClear: () => void
 }
 
-const SHAPE_ICON: Record<MarkKind, ComponentType> = {
+const SHAPE_ICON: Record<ToolChoice, ComponentType> = {
   pen: Pencil,
   line: Minus,
   rect: Square,
   ellipse: Circle,
+  eraser: Eraser,
 }
 
 type InkProps = Pick<FigureAnnotationBarProps, 'ink' | 'onInk'>
@@ -81,7 +82,7 @@ function HistoryGroup(p: Readonly<HistoryProps>) {
   const items = [
     { label: 'Undo', Icon: Undo2, on: p.canUndo, click: p.onUndo },
     { label: 'Redo', Icon: Redo2, on: p.canRedo, click: p.onRedo },
-    { label: 'Clear all marks', Icon: Eraser, on: p.canClear, click: p.onClear },
+    { label: 'Clear all marks', Icon: Trash2, on: p.canClear, click: p.onClear },
   ]
   return (
     <div className="flex items-center gap-1">
@@ -102,7 +103,7 @@ function HistoryGroup(p: Readonly<HistoryProps>) {
   )
 }
 
-/** Second toolbar row, shown while Draw is on: shape, colour, Undo, Redo, Clear. */
+/** Second toolbar row, shown while Draw is on: shape or Eraser, colour, Undo, Redo, Clear. */
 export function FigureAnnotationBar({
   ink,
   onInk,

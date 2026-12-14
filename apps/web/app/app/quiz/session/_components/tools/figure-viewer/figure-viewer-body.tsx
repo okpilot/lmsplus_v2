@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useRef } from 'react'
+import { DEFAULT_IMAGE_SIZE } from '@/lib/quiz-tools/figure-view'
 import { useFigureGestures } from '../../../_hooks/tools/use-figure-gestures'
 import { useFigureView } from '../../../_hooks/tools/use-figure-view'
 import { useIsDesktop } from '../../../_hooks/tools/use-is-desktop'
@@ -58,7 +59,9 @@ export function FigureViewerBody({
   const stageRef = useRef<HTMLDivElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)
   const fv = useFigureView({ stageRef, surfaceRef })
-  const ann = useViewerAnnotation({ questionId, tools, surfaceRef })
+  // The surface stays hidden until the image reports its size; marks and hit tests still need a size.
+  const markBase = fv.base.w > 0 ? fv.base : DEFAULT_IMAGE_SIZE
+  const ann = useViewerAnnotation({ questionId, tools, surfaceRef, base: markBase })
   const { onKeyDown, stageHandlers } = useFigureGestures({
     stageRef,
     getView: fv.getView,
@@ -67,10 +70,11 @@ export function FigureViewerBody({
     set: fv.set,
     drawing: ann.draw,
     drawHandlers: ann.drawHandlers,
+    onWheelZoom: ann.resync,
   })
   const overlay = useMemo(
-    () => <FigureMarksLayer marks={ann.marks} draftRef={ann.draftRef} />,
-    [ann.marks, ann.draftRef],
+    () => <FigureMarksLayer marks={ann.marks} base={markBase} draftRef={ann.draftRef} />,
+    [ann.marks, markBase, ann.draftRef],
   )
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: delegates zoom keys from the focusable toolbar and stage inside it

@@ -194,12 +194,12 @@ function DrawHarness({ drawing }: Readonly<{ drawing: boolean }>) {
 }
 
 describe('figure gestures while drawing', () => {
-  it('does not zoom on the wheel but still stops the page from scrolling', () => {
+  it('zooms on the wheel and stops the page from scrolling', () => {
     const { getByTestId } = render(<DrawHarness drawing />)
     const e = new WheelEvent('wheel', { deltaY: -100, cancelable: true, bubbles: true })
     getByTestId('stage').dispatchEvent(e)
     expect(e.defaultPrevented).toBe(true)
-    expect(set).not.toHaveBeenCalled()
+    expect(lastView().z).toBeCloseTo(Math.exp(0.15), 5)
   })
 
   it('does not pan with one pointer', () => {
@@ -211,12 +211,26 @@ describe('figure gestures while drawing', () => {
     expect(set).not.toHaveBeenCalled()
   })
 
-  it('does not pinch-zoom with two pointers', () => {
+  it('pinch-zooms with two pointers', () => {
     const { getByTestId } = render(<DrawHarness drawing />)
     const s = getByTestId('stage')
     pointer(s, 'pointerdown', 1, 350, 300)
     pointer(s, 'pointerdown', 2, 450, 300)
     pointer(s, 'pointermove', 2, 550, 300)
+    expect(lastView().z).toBeCloseTo(2, 5)
+  })
+
+  it('does not pan with the remaining pointer after a pinch until all pointers are up', () => {
+    view = { z: 2, tx: 0, ty: 0 }
+    const { getByTestId } = render(<DrawHarness drawing />)
+    const s = getByTestId('stage')
+    pointer(s, 'pointerdown', 1, 350, 300)
+    pointer(s, 'pointerdown', 2, 450, 300)
+    pointer(s, 'pointermove', 2, 550, 300)
+    expect(set).toHaveBeenCalled()
+    pointer(s, 'pointerup', 2, 550, 300)
+    set.mockClear()
+    pointer(s, 'pointermove', 1, 300, 300)
     expect(set).not.toHaveBeenCalled()
   })
 

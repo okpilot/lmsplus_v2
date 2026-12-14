@@ -1,29 +1,25 @@
 'use client'
 
-import {
-  type PointerEvent,
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from 'react'
+import { type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { NewMark, Pt } from '@/lib/quiz-tools/figure-marks'
 import { appendPenPoint, finishMark, type NormRect, toNormalised } from '@/lib/quiz-tools/mark-path'
-import type { InkState } from '@/lib/quiz-tools/tools-state'
 import { isToolTarget } from '../quiz-key-actions'
+import { createEraseHandlers } from './erase-handlers'
+import {
+  type ClientPt,
+  type GestureHandlers,
+  inside,
+  type PointerOptions,
+  pointsOf,
+  readRect,
+  toPt,
+} from './stage-pointer'
 
-/** Paints the stroke in progress without React state. */
-export type DraftApi = { setDraft: (mark: NewMark | null) => void }
+export type { DraftApi } from './stage-pointer'
 
-type Options = {
-  surfaceRef: RefObject<HTMLElement | null>
-  draft: RefObject<DraftApi | null>
-  ink: InkState
-  onCommit: (mark: NewMark) => void
-}
+type Options = PointerOptions
 
-type Stroke = { id: number; mark: NewMark; rect: NormRect; minStep: number }
+type Stroke = { id: number; mark: NewMark; rect: NormRect; minStep: number; last: Pt }
 
 /** Screen distance between two pen points, in CSS px. */
 const PEN_STEP_PX = 2
@@ -33,35 +29,23 @@ function grow(mark: NewMark, p: Pt, minStep: number): NewMark {
   return { ...mark, b: p }
 }
 
-function pointsOf(e: PointerEvent<HTMLElement>): { clientX: number; clientY: number }[] {
-  const co =
-    typeof e.nativeEvent.getCoalescedEvents === 'function' ? e.nativeEvent.getCoalescedEvents() : []
-  return co.length > 0 ? co : [e]
-}
-
-function readRect(o: Options): NormRect | null {
-  const r = o.surfaceRef.current?.getBoundingClientRect()
-  return r ? { left: r.left, top: r.top, width: r.width, height: r.height } : null
-}
-
-function inside(e: { clientX: number; clientY: number }, r: NormRect): boolean {
-  return (
-    e.clientX >= r.left &&
-    e.clientX <= r.left + r.width &&
-    e.clientY >= r.top &&
-    e.clientY <= r.top + r.height
-  )
-}
-
 function beginStroke(e: PointerEvent<HTMLElement>, o: Options): Stroke | null {
   const rect = readRect(o)
   if (!rect || !inside(e, rect)) return null
   const p = toNormalised({ x: e.clientX, y: e.clientY }, rect)
   if (!p) return null
   const { shape, colour } = o.ink
+  if (shape === 'eraser') return null
   const mark: NewMark =
     shape === 'pen' ? { kind: 'pen', colour, points: [p] } : { kind: shape, colour, a: p, b: p }
-  return { id: e.pointerId, mark, rect, minStep: PEN_STEP_PX / Math.max(rect.width, rect.height) }
+  const last = { x: e.clientX, y: e.clientY }
+  return {
+    id: e.pointerId,
+    mark,
+    rect,
+    last,
+    minStep: PEN_STEP_PX / Math.max(rect.width, rect.height),
+  }
 }
 
 /** Re-reads the surface rect once per handler call; the figure may have zoomed since. */
@@ -71,22 +55,42 @@ function refreshRect(s: Stroke, o: Options): Stroke {
   return { ...s, rect, minStep: PEN_STEP_PX / Math.max(rect.width, rect.height) }
 }
 
-const norm = (e: { clientX: number; clientY: number }, s: Stroke): Pt | null =>
-  toNormalised({ x: e.clientX, y: e.clientY }, s.rect)
+const norm = (e: ClientPt, s: Stroke): Pt | null => toNormalised(toPt(e), s.rect)
 
-function createDrawHandlers(o: { current: Options }) {
+function extend(s: Stroke, points: ClientPt[]): Stroke {
+  let out = s
+  for (const ev of points) {
+    const p = norm(ev, out)
+    if (p) out = { ...out, mark: grow(out.mark, p, out.minStep), last: toPt(ev) }
+  }
+  return out
+}
+
+/** Puts the end of the stroke back under the last pointer position, after a zoom. */
+function withLast(s: Stroke): Stroke {
+  const p = norm({ clientX: s.last.x, clientY: s.last.y }, s)
+  return p ? { ...s, mark: grow(s.mark, p, s.minStep) } : s
+}
+
+function finished(s: Stroke, e: ClientPt): NewMark | null {
+  const p = norm(e, s)
+  return finishMark(p ? grow(s.mark, p, s.minStep) : s.mark)
+}
+
+function createDrawHandlers(o: { current: Options }): GestureHandlers & { resync: () => void } {
   let stroke: Stroke | null = null
   let frame = 0
 
   const paint = () => {
     frame = 0
+    if (stroke) stroke = withLast(refreshRect(stroke, o.current))
     o.current.draft.current?.setDraft(stroke?.mark ?? null)
   }
   const schedule = () => {
     if (frame === 0) frame = requestAnimationFrame(paint)
   }
   const stop = () => {
-    if (frame !== 0) cancelAnimationFrame(frame)
+    cancelAnimationFrame(frame)
     frame = 0
     stroke = null
     o.current.draft.current?.setDraft(null)
@@ -106,18 +110,12 @@ function createDrawHandlers(o: { current: Options }) {
   }
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
     if (!stroke || stroke.id !== e.pointerId) return
-    stroke = refreshRect(stroke, o.current)
-    for (const ev of pointsOf(e)) {
-      const p = norm(ev, stroke)
-      if (p) stroke = { ...stroke, mark: grow(stroke.mark, p, stroke.minStep) }
-    }
+    stroke = extend(refreshRect(stroke, o.current), pointsOf(e))
     schedule()
   }
   const onPointerUp = (e: PointerEvent<HTMLElement>) => {
     if (!stroke || stroke.id !== e.pointerId) return
-    const s = refreshRect(stroke, o.current)
-    const p = norm(e, s)
-    const done = finishMark(p ? grow(s.mark, p, s.minStep) : s.mark)
+    const done = finished(refreshRect(stroke, o.current), e)
     stop()
     if (done) o.current.onCommit(done)
   }
@@ -128,6 +126,7 @@ function createDrawHandlers(o: { current: Options }) {
   return {
     cancel: stop,
     onAnyPointerDown,
+    resync: () => stroke && schedule(),
     handlers: {
       onPointerDown,
       onPointerMove,
@@ -138,19 +137,56 @@ function createDrawHandlers(o: { current: Options }) {
   }
 }
 
+type Handlers = GestureHandlers['handlers']
+const HANDLER_KEYS = [
+  'onPointerDown',
+  'onPointerMove',
+  'onPointerUp',
+  'onPointerCancel',
+  'onLostPointerCapture',
+] as const
+
+/** Every handler goes to both gesture kinds; each ignores pointers it does not own. */
+function merge(a: Handlers, b: Handlers): Handlers {
+  const out = {} as Handlers
+  for (const k of HANDLER_KEYS)
+    out[k] = (e) => {
+      a[k](e)
+      b[k](e)
+    }
+  return out
+}
+
+function createHandlers(o: { current: Options }) {
+  const draw = createDrawHandlers(o)
+  const erase = createEraseHandlers(o)
+  return {
+    handlers: merge(draw.handlers, erase.handlers),
+    onAnyPointerDown: (e: PointerEvent<HTMLElement>) => {
+      draw.onAnyPointerDown(e)
+      erase.onAnyPointerDown(e)
+    },
+    cancel: () => {
+      draw.cancel()
+      erase.cancel()
+    },
+    resync: draw.resync,
+  }
+}
+
 /**
- * Stage handlers that draw. The stroke lives in a closure and is painted through `draft`
- * (ref + rAF); React state changes once, at pointerup. Handlers are stable.
+ * Stage handlers that draw or erase. The stroke lives in a closure and is painted through
+ * `draft` (ref + rAF); React state changes once, at pointerup. Handlers are stable.
  */
 export function useDrawPointer(options: Options & { drawing: boolean }) {
   const latest = useRef(options)
   useLayoutEffect(() => {
     latest.current = options
   })
-  const api = useMemo(() => createDrawHandlers(latest), [])
+  const api = useMemo(() => createHandlers(latest), [])
   useEffect(() => {
     if (!options.drawing) api.cancel()
     return api.cancel
   }, [options.drawing, api])
-  return { handlers: api.handlers, onAnyPointerDown: api.onAnyPointerDown }
+  return { handlers: api.handlers, onAnyPointerDown: api.onAnyPointerDown, resync: api.resync }
 }

@@ -1,3 +1,4 @@
+import type { Size } from './clamp'
 import { clamp01, MAX_PEN_POINTS, type NewMark, type Pt } from './figure-marks'
 
 /** A shape smaller than this (normalised) in both axes is a stray click. */
@@ -15,17 +16,20 @@ function ellipseD(a: Pt, b: Pt): string {
   return `M ${num(cx - rx)} ${num(cy)} ${arc} ${num(cx + rx)} ${num(cy)} ${arc} ${num(cx - rx)} ${num(cy)}Z`
 }
 
-/** SVG path `d` for a mark, in the 0..1 figure box. */
-export function markPathD(m: NewMark): string {
+/** SVG path `d` for a mark, in the figure's base-pixel box (`size`). */
+export function markPathD(m: NewMark, size: Size): string {
+  const sc = (p: Pt): Pt => ({ x: p.x * size.w, y: p.y * size.h })
   switch (m.kind) {
     case 'pen':
-      return m.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${at(p)}`).join(' ')
+      return m.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${at(sc(p))}`).join(' ')
     case 'line':
-      return `M${at(m.a)} L${at(m.b)}`
-    case 'rect':
-      return `M${at(m.a)} H${num(m.b.x)} V${num(m.b.y)} H${num(m.a.x)} Z`
+      return `M${at(sc(m.a))} L${at(sc(m.b))}`
+    case 'rect': {
+      const [a, b] = [sc(m.a), sc(m.b)]
+      return `M${at(a)} H${num(b.x)} V${num(b.y)} H${num(a.x)} Z`
+    }
     case 'ellipse':
-      return ellipseD(m.a, m.b)
+      return ellipseD(sc(m.a), sc(m.b))
   }
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as figureMarks from './figure-marks'
 import {
   addMark,
+  eraseMarks,
   type FigureMarks,
   MARK_COLOURS,
   MAX_PEN_POINTS,
@@ -137,5 +138,28 @@ describe('pen point cap', () => {
     const points = Array.from({ length: 10000 }, (_, i) => ({ x: (i % 100) / 100, y: 0.5 }))
     const m = sanitiseMark({ id: 1, colour: 'red', kind: 'pen', points })
     expect(m && m.kind === 'pen' ? m.points : null).toEqual(points.slice(0, 2000))
+  })
+})
+
+describe('eraseMarks', () => {
+  const f: FigureMarks = { marks: [line(1), line(2), line(3)], past: [], future: [[line(1)]] }
+
+  it('removes the ids as one undo step and clears redo', () => {
+    expect(eraseMarks(f, [1, 3])).toEqual({
+      marks: [line(2)],
+      past: [[line(1), line(2), line(3)]],
+      future: [],
+    })
+  })
+
+  it('undo restores the erased marks with the same ids and order', () => {
+    const erased = eraseMarks(f, [1, 3])
+    expect(undoMark(erased)?.marks).toEqual([line(1), line(2), line(3)])
+  })
+
+  it('returns the same reference when no id matches', () => {
+    expect(eraseMarks(f, [42])).toBe(f)
+    expect(eraseMarks(f, [])).toBe(f)
+    expect(eraseMarks(undefined, [1])).toBe(undefined)
   })
 })

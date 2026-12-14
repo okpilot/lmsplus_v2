@@ -159,7 +159,7 @@ describe('drawing in the figure viewer', () => {
     for (const name of ['Pen', 'Line', 'Rectangle', 'Ellipse']) {
       choose(name)
       drag(stage, [100, 100], [300, 250])
-      ds.push(marks().at(-1)?.querySelectorAll('path')[1]?.getAttribute('d') ?? '')
+      ds.push(marks().at(-1)?.querySelectorAll('path')[0]?.getAttribute('d') ?? '')
     }
     expect(new Set(ds).size).toBe(4)
     expect(ds[3]?.match(/A/g)).toHaveLength(2)
@@ -178,7 +178,7 @@ describe('drawing in the figure viewer', () => {
       ptr(stage, 'pointermove', x as number, y as number)
     }
     ptr(stage, 'pointerup', 350, 260)
-    const d = marks()[0]?.querySelectorAll('path')[1]?.getAttribute('d') ?? ''
+    const d = marks()[0]?.querySelectorAll('path')[0]?.getAttribute('d') ?? ''
     expect((d.match(/[ML]/g) ?? []).length).toBeGreaterThanOrEqual(5)
   })
 
@@ -201,7 +201,7 @@ describe('drawing in the figure viewer', () => {
     await user.click(screen.getByRole('button', { name: 'Blue' }))
     expect(screen.getByRole('button', { name: 'Blue' })).toHaveAttribute('aria-pressed', 'true')
     drag(stage, [100, 100], [300, 200])
-    expect(marks()[0]?.querySelectorAll('path')[1]?.style.stroke).toBe('var(--ink-blue)')
+    expect(marks()[0]?.querySelectorAll('path')[0]?.style.stroke).toBe('var(--ink-blue)')
     await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: 'Figure button' }))
     await user.click(screen.getByTestId('draw-toggle'))
@@ -252,7 +252,7 @@ describe('drawing in the figure viewer', () => {
       [...layer.querySelectorAll('[data-draft] path')].map((p) => p.getAttribute('d') ?? '')
     expect(draftD().some((d) => d !== '')).toBe(true)
     ptr(stage, 'pointerdown', 500, 300, 2)
-    expect(draftD()).toEqual(['', ''])
+    expect(draftD()).toEqual([''])
     expect(marks()).toHaveLength(0)
   })
 
@@ -276,12 +276,79 @@ describe('drawing in the figure viewer', () => {
     expect(marks()).toHaveLength(1)
   })
 
-  it('zooms with the plus key but not with the wheel while Draw is on', async () => {
+  it('zooms with the wheel while Draw stays on', async () => {
     const { stage } = await openDrawing()
     fireEvent.wheel(stage, { deltaY: -200 })
-    expect(stage).toHaveAttribute('data-zoom', '1')
-    fireEvent.keyDown(stage, { key: '+' })
     expect(Number(stage.getAttribute('data-zoom'))).toBeGreaterThan(1)
+    expect(screen.getByTestId('draw-toggle')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('commits a stroke in progress with its end point under the pointer after a wheel zoom', async () => {
+    const { stage } = await openDrawing()
+    choose('Line')
+    let box: Box = { left: 0, top: 0, width: 800, height: 400 }
+    mockSurfaceRect(() => box)
+    ptr(stage, 'pointerdown', 200, 100)
+    ptr(stage, 'pointermove', 600, 300)
+    fireEvent.wheel(stage, { deltaY: -200 })
+    expect(Number(stage.getAttribute('data-zoom'))).toBeGreaterThan(1)
+    box = { left: 0, top: 0, width: 1600, height: 800 }
+    ptr(stage, 'pointerup', 600, 300)
+    const g = marks()[0]
+    const b = JSON.parse(g?.getAttribute('data-mark-b') ?? 'null')
+    expect(marks()).toHaveLength(1)
+    expect(b.x).toBeCloseTo(0.375, 2)
+    expect(b.y).toBeCloseTo(0.375, 2)
+  })
+
+  it('pinch-zooms with two pointers while Draw is on and adds no mark', async () => {
+    const { stage } = await openDrawing()
+    ptr(stage, 'pointerdown', 350, 200, 1)
+    ptr(stage, 'pointerdown', 450, 200, 2)
+    ptr(stage, 'pointermove', 550, 200, 2)
+    expect(Number(stage.getAttribute('data-zoom'))).toBeGreaterThan(1.5)
+    ptr(stage, 'pointerup', 550, 200, 2)
+    ptr(stage, 'pointerup', 350, 200, 1)
+    expect(marks()).toHaveLength(0)
+  })
+
+  it('clears the draft of a stroke that a second finger turns into a pinch', async () => {
+    const { stage } = await openDrawing()
+    ptr(stage, 'pointerdown', 100, 100, 1)
+    ptr(stage, 'pointermove', 200, 150, 1)
+    ptr(stage, 'pointerdown', 300, 150, 2)
+    ptr(stage, 'pointermove', 500, 150, 2)
+    const draft = [...screen.getByTestId('figure-marks').querySelectorAll('[data-draft] path')]
+    expect(draft.map((p) => p.getAttribute('d') ?? '')).toEqual([''])
+    expect(Number(stage.getAttribute('data-zoom'))).toBeGreaterThan(1)
+  })
+
+  it('neither draws nor pans with the remaining pointer after a pinch until all pointers are up', async () => {
+    const { stage } = await openDrawing()
+    ptr(stage, 'pointerdown', 350, 200, 1)
+    ptr(stage, 'pointerdown', 450, 200, 2)
+    ptr(stage, 'pointermove', 550, 200, 2)
+    const zoom = stage.getAttribute('data-zoom')
+    expect(Number(zoom)).toBeGreaterThan(1.5)
+    ptr(stage, 'pointerup', 550, 200, 2)
+    ptr(stage, 'pointermove', 300, 150, 1)
+    ptr(stage, 'pointerup', 300, 150, 1)
+    expect(marks()).toHaveLength(0)
+    drag(stage, [100, 100], [300, 200])
+    expect(marks()).toHaveLength(1)
+  })
+
+  it('starts no stroke from a third pointer while another stays down', async () => {
+    const { stage } = await openDrawing()
+    ptr(stage, 'pointerdown', 350, 200, 1)
+    ptr(stage, 'pointerdown', 450, 200, 2)
+    ptr(stage, 'pointermove', 550, 200, 2)
+    expect(Number(stage.getAttribute('data-zoom'))).toBeGreaterThan(1.5)
+    ptr(stage, 'pointerup', 550, 200, 2)
+    ptr(stage, 'pointerdown', 100, 100, 3)
+    ptr(stage, 'pointermove', 300, 200, 3)
+    ptr(stage, 'pointerup', 300, 200, 3)
+    expect(marks()).toHaveLength(0)
   })
 
   it('does not start a stroke from the question card', async () => {
