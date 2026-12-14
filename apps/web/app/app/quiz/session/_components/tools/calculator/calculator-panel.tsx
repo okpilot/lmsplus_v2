@@ -41,7 +41,7 @@ function CalcKey({ cell, shift, state, onPress }: Readonly<CalcKeyProps>) {
       type="button"
       data-calc-key=""
       variant={style.variant}
-      aria-label={second?.aria ?? def.aria}
+      aria-label={second?.aria ?? (def.id === 'angle' ? `${def.aria}, ${state.angle}` : def.aria)}
       aria-pressed={pressed}
       style={
         cell.span

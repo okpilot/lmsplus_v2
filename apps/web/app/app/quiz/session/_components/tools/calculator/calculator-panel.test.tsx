@@ -60,4 +60,11 @@ describe('CalculatorPanel', () => {
     press('2', 'SHIFT', 'e to the power')
     expect(screen.getByTestId('calculator-input')).toHaveTextContent('2×e^')
   })
+
+  it('names the angle key with the current unit and updates it after pressing', () => {
+    render(<Harness />)
+    expect(screen.getByRole('button', { name: 'Angle unit, DEG' })).toBeInTheDocument()
+    press('Angle unit, DEG')
+    expect(screen.getByRole('button', { name: 'Angle unit, RAD' }).textContent).toBe('RAD')
+  })
 })

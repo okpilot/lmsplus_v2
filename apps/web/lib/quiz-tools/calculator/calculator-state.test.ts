@@ -573,9 +573,28 @@ describe('power key after a number', () => {
     expect(s.input).toBe('210^')
   })
 
-  it('removes the 10^ token with DEL after the key', () => {
+  it('removes the whole 10 and caret with DEL after the key, keeping the multiplication sign and the 10', () => {
     const s = run([{ type: 'insert', text: '2' }, power10, { type: 'delete' }])
-    expect(s.input).toBe('2×')
+    expect(s.input).toBe('2×10')
+  })
+
+  it('removes only the caret with DEL after typed digits and a caret', () => {
+    const s = run(
+      ['2', '1', '0', '^'].map((text) => ({ type: 'insert', text }) as CalculatorAction),
+    )
+    expect(run([{ type: 'delete' }], s).input).toBe('210')
+  })
+
+  it('removes only the caret with DEL after the constant e and a caret', () => {
+    const s = run(['e', '^'].map((text) => ({ type: 'insert', text }) as CalculatorAction))
+    expect(s.input).toBe('e^')
+    expect(run([{ type: 'delete' }], s).input).toBe('e')
+  })
+
+  it('removes only the caret with DEL after the constant e then the e to the power key', () => {
+    const s = run([{ type: 'insert', text: 'e' }, powerE])
+    expect(s.input).toBe('ee^')
+    expect(run([{ type: 'delete' }], s).input).toBe('ee')
   })
 
   it('ends shift after the key', () => {
