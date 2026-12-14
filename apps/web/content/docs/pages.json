@@ -98,6 +98,7 @@
       "covers": [
         "apps/web/app/app/quiz/**",
         "apps/web/lib/quiz-tools/**",
+        "apps/web/public/quiz-tools/**",
         "apps/web/lib/queries/load-quiz-session-state.ts",
         "apps/web/app/app/_types/session.ts",
         "apps/web/app/app/_components/answer-options.tsx",
@@ -170,6 +171,7 @@
       "covers": [
         "apps/web/app/app/internal-exam/**",
         "apps/web/lib/quiz-tools/**",
+        "apps/web/public/quiz-tools/**",
         "apps/web/app/api/internal-exam/**",
         "apps/web/lib/queries/quiz-report*.ts",
         "apps/web/lib/queries/report-diagram-label-helpers.ts",
@@ -303,6 +305,7 @@
       "covers": [
         "apps/web/app/app/vfr-rt/**",
         "apps/web/lib/quiz-tools/**",
+        "apps/web/public/quiz-tools/**",
         "apps/web/app/app/vfr-rt-exam/**",
         "apps/web/lib/queries/vfr-rt-*.ts",
         "apps/web/lib/queries/load-vfr-rt-exam-questions.ts",
