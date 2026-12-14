@@ -476,6 +476,15 @@ describe('pencil mark sanitising', () => {
     expect(s.nextId).toBe(1)
   })
 
+  it('keeps at most 2000 points of a longer path', () => {
+    const pts: [number, number][] = Array.from({ length: 5000 }, (_, i) => [i / 5000, 0.5])
+    const s = pencil({ ...base, kind: 'path', pts })
+    const m = s.flightComputer.pencil.wind.marks.at(-1)
+    expect(m).toBeDefined()
+    if (m?.kind !== 'path') throw new Error('expected a path mark')
+    expect(m.pts).toHaveLength(2000)
+  })
+
   it('drops a path with no points', () => {
     const s = pencil({ ...base, kind: 'path', pts: [] })
     expect(s).toBe(initialToolsState)

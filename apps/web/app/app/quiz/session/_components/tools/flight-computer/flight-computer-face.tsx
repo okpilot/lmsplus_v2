@@ -22,7 +22,7 @@ type FaceProps = {
 const rotationOf = (r: Partial<Record<FcDisc, number>>, k: MaskKey): number =>
   (r as Partial<Record<MaskKey, number>>)[k] ?? 0
 
-/** One side's discs, bottom to top, with a marks layer over every turning disc. */
+/** One side's discs, bottom to top, each turning disc's marks right above its image, the fixed marks above the top image. */
 function Side({
   side,
   shown,
@@ -32,10 +32,22 @@ function Side({
 >) {
   const { zoom, size, rotations, marks } = rest
   const mine = marks.filter((m) => m.side === side)
-  const layers = ['fixed', ...FC_LAYERS[side].filter(isDraggable)] as (FcDisc | 'fixed')[]
+  const stack = FC_LAYERS[side]
+  const marksOf = (l: FcDisc | 'fixed') => (
+    <FcMarksLayer
+      key={`marks-${l}`}
+      layer={l}
+      rotation={l === 'fixed' ? 0 : rotationOf(rotations, l)}
+      marks={mine.filter((m) => m.layer === l)}
+    />
+  )
   return (
-    <div className={cn('absolute inset-0', !shown && 'hidden')} aria-hidden={!shown}>
-      {FC_LAYERS[side].map((k) => (
+    <div
+      data-fc-side={side}
+      className={cn('absolute inset-0', !shown && 'hidden')}
+      aria-hidden={!shown}
+    >
+      {stack.flatMap((k, i) => [
         // biome-ignore lint/performance/noImgElement: static WebP discs, turned by CSS
         <img
           key={k}
@@ -50,16 +62,10 @@ function Side({
           data-rotation={rotationOf(rotations, k)}
           className="pointer-events-none absolute inset-0 size-full select-none will-change-transform"
           style={{ transform: rotateStyle(rotationOf(rotations, k)) }}
-        />
-      ))}
-      {layers.map((l) => (
-        <FcMarksLayer
-          key={l}
-          layer={l}
-          rotation={l === 'fixed' ? 0 : rotationOf(rotations, l)}
-          marks={mine.filter((m) => m.layer === l)}
-        />
-      ))}
+        />,
+        ...(isDraggable(k) ? [marksOf(k as FcDisc)] : []),
+        ...(i === stack.length - 1 ? [marksOf('fixed')] : []),
+      ])}
     </div>
   )
 }

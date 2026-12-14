@@ -34,6 +34,16 @@ export function createPanGesture(o: { current: PanOptions }): Gesture {
     if (d && restore) paint(d.from)
   }
 
+  /** A wheel zoom during the drag changed the view: restart the drag from it at the pointer. */
+  const rebase = (d: Drag, e: PointerEvent<HTMLElement>) => {
+    const v = o.current.view
+    if (v.z === d.from.z && v.fx === d.from.fx && v.fy === d.from.fy) return
+    d.from = v
+    d.live = v
+    d.x = e.clientX
+    d.y = e.clientY
+  }
+
   const onDown = (e: PointerEvent<HTMLElement>) => {
     const rect = o.current.clipRef.current?.getBoundingClientRect()
     if (e.button !== 0 || !o.current.enabled || !rect) return
@@ -45,6 +55,7 @@ export function createPanGesture(o: { current: PanOptions }): Gesture {
   const onMove = (e: PointerEvent<HTMLElement>) => {
     const d = drag
     if (!d || d.id !== e.pointerId) return
+    rebase(d, e)
     d.live = clampView({
       z: d.from.z,
       fx: d.from.fx + (e.clientX - d.x) / d.size,
@@ -59,6 +70,7 @@ export function createPanGesture(o: { current: PanOptions }): Gesture {
   const onUp = (e: PointerEvent<HTMLElement>) => {
     const d = drag
     if (!d || d.id !== e.pointerId) return
+    rebase(d, e)
     stop(false)
     if (d.live.fx !== d.from.fx || d.live.fy !== d.from.fy) o.current.onView(d.live)
   }

@@ -3,6 +3,7 @@ import {
   clearMarks,
   eraseMarks,
   type FigureMarks,
+  MAX_PEN_POINTS,
   type Mark,
   type MarkColour,
   type MarkHistory,
@@ -176,9 +177,11 @@ function sanitisePencil(mark: NewPencilMark): NewPencilMark | undefined {
         x2: clampPencil(mark.x2),
         y2: clampPencil(mark.y2),
       }
-    case 'path':
-      if (mark.pts.length < 1 || !mark.pts.every((p) => p.every(Number.isFinite))) return undefined
-      return { ...mark, pts: mark.pts.map(([x, y]) => [clampPencil(x), clampPencil(y)]) }
+    case 'path': {
+      const pts = mark.pts.slice(0, MAX_PEN_POINTS)
+      if (pts.length < 1 || !pts.every((p) => p.every(Number.isFinite))) return undefined
+      return { ...mark, pts: pts.map(([x, y]) => [clampPencil(x), clampPencil(y)]) }
+    }
     default:
       return undefined
   }

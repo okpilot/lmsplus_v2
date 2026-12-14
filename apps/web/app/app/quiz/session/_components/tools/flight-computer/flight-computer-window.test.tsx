@@ -562,3 +562,70 @@ describe('flight computer pan at zoom 1', () => {
     expect(btn('Pan').getAttribute('aria-pressed')).toBe('true')
   })
 })
+
+describe('flight computer face layer order', () => {
+  it.each(['wind', 'calculator'])(
+    'draws each disc marks directly after its image and the fixed marks directly after the topmost image on the %s side',
+    (side) => {
+      open()
+      const sideEl = face().querySelector(`[data-fc-side="${side}"]`)
+      expect(sideEl).toBeInstanceOf(HTMLElement)
+      const imgs = [...(sideEl?.querySelectorAll<HTMLElement>('img[data-fc-layer]') ?? [])]
+      expect(imgs.length).toBeGreaterThan(2)
+      const top = imgs.at(-1)
+      expect(top).toBeDefined()
+      if (!top) throw new Error('no images')
+      expect(top.getAttribute('data-fc-layer')).toBe(`${side === 'wind' ? 'wind' : 'calc'}-center`)
+      for (const img of imgs.slice(0, -1)) {
+        const next = img.nextElementSibling
+        expect(next?.tagName.toLowerCase()).toBe('svg')
+        expect(next?.getAttribute('data-fc-marks')).toBe(img.getAttribute('data-fc-layer'))
+      }
+      const after = top.nextElementSibling
+      expect(after?.tagName.toLowerCase()).toBe('svg')
+      expect(after?.getAttribute('data-fc-marks')).toBe('fixed')
+    },
+  )
+})
+
+describe('flight computer pan with a wheel zoom mid-drag', () => {
+  function zoomedTo() {
+    open()
+    const [cx, cy] = at(0.5, 0.5)
+    for (let i = 0; i < 3; i++) fireEvent.wheel(clip(), { deltaY: -200, clientX: cx, clientY: cy })
+    fireEvent.click(btn('Pan'))
+    return [cx, cy] as const
+  }
+
+  it('keeps the zoom of a wheel turn made during a pan and pans only by the movement after it', () => {
+    const [cx, cy] = zoomedTo()
+    const z0 = view().z
+    expect(z0).toBeGreaterThan(1)
+    expect(z0).toBeLessThan(4)
+    ptr(clip(), 'pointerdown', cx, cy)
+    ptr(clip(), 'pointermove', cx - 20, cy - 20)
+    flush()
+    fireEvent.wheel(clip(), { deltaY: -200, clientX: cx, clientY: cy })
+    const post = view()
+    expect(post.z).toBeGreaterThan(z0)
+    ptr(clip(), 'pointermove', cx - 30, cy - 30)
+    ptr(clip(), 'pointermove', cx - 50, cy - 50)
+    flush()
+    ptr(clip(), 'pointerup', cx - 50, cy - 50)
+    const end = view()
+    expect(end.z).toBeCloseTo(post.z, 6)
+    expect(end.fx).toBeCloseTo(post.fx - 20 / FACE.width, 3)
+    expect(end.fy).toBeCloseTo(post.fy - 20 / FACE.height, 3)
+  })
+
+  it('keeps the wheel zoom when the pointer is released with no move after the wheel', () => {
+    const [cx, cy] = zoomedTo()
+    ptr(clip(), 'pointerdown', cx, cy)
+    ptr(clip(), 'pointermove', cx - 20, cy - 20)
+    flush()
+    fireEvent.wheel(clip(), { deltaY: -200, clientX: cx, clientY: cy })
+    const post = view()
+    ptr(clip(), 'pointerup', cx - 20, cy - 20)
+    expect(view()).toEqual(post)
+  })
+})

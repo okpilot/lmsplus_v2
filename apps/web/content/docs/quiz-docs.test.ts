@@ -13,4 +13,12 @@ describe('quiz docs', () => {
     expect(text).toContain('Drag to move the figure when Draw is off.')
     expect(text).not.toContain('you can also move the figure by dragging')
   })
+
+  it.each(['internal-exam.md', 'vfr-rt.md'])(
+    'says the flight computer is for computer and tablet only in %s',
+    (file) => {
+      const text = readFileSync(join(__dirname, file), 'utf8')
+      expect(text).toContain('A flight computer is also available (computer and tablet only).')
+    },
+  )
 })
