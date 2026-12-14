@@ -1,4 +1,5 @@
 import type { CalculatorState } from '@/lib/quiz-tools/calculator/calculator-state'
+import { isLongResult } from '@/lib/quiz-tools/calculator/format'
 import { cn } from '@/lib/utils'
 
 function Indicator({ on, children }: Readonly<{ on: boolean; children: string }>) {
@@ -14,6 +15,7 @@ export function CalculatorDisplay({
 }: Readonly<{ state: CalculatorState; shift?: boolean }>) {
   const showResult = state.status !== 'editing' && state.result !== null
   const idleText = state.input === '' ? '0' : ''
+  const resultText = showResult ? state.result : idleText
   return (
     <div className="mx-2 mt-2 flex flex-col gap-1 rounded-card bg-field-fill px-3 py-2 ring-surface ring-border">
       <div className="flex gap-3" aria-hidden>
@@ -40,11 +42,12 @@ export function CalculatorDisplay({
           data-testid="calculator-result"
           aria-live="polite"
           className={cn(
-            'flex h-10 justify-end overflow-hidden text-title tabular-nums',
+            'flex h-10 justify-end overflow-hidden tabular-nums',
+            isLongResult(resultText ?? '') ? 'text-heading' : 'text-title',
             state.status === 'error' ? 'text-destructive' : 'text-foreground',
           )}
         >
-          <span className="shrink-0 whitespace-nowrap">{showResult ? state.result : idleText}</span>
+          <span className="shrink-0 whitespace-nowrap">{resultText}</span>
         </output>
       </div>
     </div>

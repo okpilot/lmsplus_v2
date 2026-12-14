@@ -41,4 +41,18 @@ describe('CalculatorDisplay', () => {
     show({ input: '1÷0', result: 'Math ERROR', status: 'error' })
     expect(screen.getByTestId('calculator-result')).toHaveTextContent('Math ERROR')
   })
+
+  it('shrinks the result to the heading size when it is long', () => {
+    show({ input: '1÷300000000', result: '0.000000003333333333', status: 'result' })
+    const result = screen.getByTestId('calculator-result')
+    expect(result).toHaveClass('text-heading')
+    expect(result).not.toHaveClass('text-title')
+  })
+
+  it('keeps the result at the title size when it is short', () => {
+    show({ input: '2+3', result: '5', status: 'result' })
+    const result = screen.getByTestId('calculator-result')
+    expect(result).toHaveClass('text-title')
+    expect(result).not.toHaveClass('text-heading')
+  })
 })

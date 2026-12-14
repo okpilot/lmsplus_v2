@@ -150,4 +150,30 @@ test.describe('Quiz calculator', () => {
     if (!header || !box) throw new Error('header or calculator window not measurable')
     expect(box.y).toBeGreaterThanOrEqual(header.y + header.height)
   })
+
+  test('fits long results and the error message inside the result line', async ({ page }) => {
+    await startStudyQuiz(page, 10)
+    await page.getByRole('button', { name: 'Calculator' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Calculator' })
+    await expect(dialog).toBeVisible()
+    await dialog.focus()
+    const result = page.getByTestId('calculator-result')
+    const cases: [string, string][] = [
+      ['1/3/100000000', '0'],
+      ['-1.234567891*10^-99', '-'],
+      ['123456789*7000', '8'],
+      ['1+', 'S'],
+    ]
+    for (const [expression, firstChar] of cases) {
+      await page.keyboard.press('Delete')
+      await page.keyboard.type(expression)
+      await page.keyboard.press('Enter')
+      await expect(result).toHaveText(new RegExp(`^${firstChar}`))
+      const fit = await result.evaluate((output) => {
+        const span = output.querySelector('span') ?? output
+        return { scroll: span.scrollWidth, client: output.clientWidth }
+      })
+      expect(fit.scroll).toBeLessThanOrEqual(fit.client)
+    }
+  })
 })
