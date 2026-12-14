@@ -146,6 +146,24 @@ describe('clampDividers', () => {
     const out = clampDividers({ x: 0.9, y: 0.3, rotation: 0, spread: 1.2 }, 0.667)
     expect(out.x).toBeCloseTo(0.5, 9)
     expect(out.y).toBeCloseTo(0.3, 9)
+    expect(out.spread).toBeCloseTo(1, 9)
     inside(out, 0.667)
+  })
+
+  it('keeps the angle and shrinks the spread to the figure when a 45 degree pair is too tall', () => {
+    const out = clampDividers({ x: 0.5, y: 0.25, rotation: 45, spread: 0.8 }, 0.5)
+    expect(out.rotation).toBeCloseTo(45, 9)
+    expect(out.spread).toBeCloseTo(0.5 / Math.sin(Math.PI / 4), 9)
+    inside(out, 0.5)
+  })
+
+  it.each([
+    [{ x: 0.5, y: 0.3, rotation: 30, spread: 1.5 }, 0.5],
+    [{ x: 0.5, y: 0.3, rotation: 45, spread: 0.9 }, 0.6],
+  ])('keeps the angle and both tips inside for an oversize pair %j', (pose, aspect) => {
+    const out = clampDividers(pose, aspect)
+    expect(out.rotation).toBeCloseTo(pose.rotation, 9)
+    expect(out.spread).toBeLessThan(pose.spread)
+    inside(out, aspect)
   })
 })

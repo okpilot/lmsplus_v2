@@ -75,6 +75,12 @@ function move(s: State, e: Ev) {
 }
 
 function lift(s: State, e: Ev) {
+  if (s.drag && !s.drag.el.isConnected) {
+    stopFrame(s)
+    s.drag = null
+    s.o.current.paint(null)
+    return
+  }
   const d = s.drag
   if (!d || d.id !== e.pointerId) return
   stopFrame(s)
@@ -95,6 +101,12 @@ function abort(s: State, e: Ev) {
 
 /** After a render: the painted drag follows a changed zoom. */
 function follow(s: State) {
+  if (s.drag && !s.drag.el.isConnected) {
+    stopFrame(s)
+    s.drag = null
+    s.o.current.paint(null)
+    return
+  }
   const f = s.o.current.frame()
   if (!s.drag?.live || !f) return
   s.drag.live = liveAtWidth(s.drag.live, f.w)

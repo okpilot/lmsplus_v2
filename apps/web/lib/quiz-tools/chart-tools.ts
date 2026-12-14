@@ -120,17 +120,19 @@ export function dividersInside(pose: DividersPose, aspect: number): boolean {
 const fitMid = (mid: number, half: number, extent: number): number =>
   2 * half > extent ? extent / 2 : Math.min(extent - half, Math.max(half, mid))
 
-/** The pose moved so both tips lie inside the figure; spread and rotation are kept where they fit. `aspect` is height over width. */
+/** The pose moved so both tips lie inside the figure; rotation is kept, spread is capped to fit. `aspect` is height over width. */
 export function clampDividers(pose: DividersPose, aspect: number): DividersPose {
   if (dividersInside(pose, aspect)) return pose
   const r = pose.rotation * RAD
-  const half = pose.spread / 2
-  const moved = {
+  const c = Math.abs(Math.cos(r))
+  const s = Math.abs(Math.sin(r))
+  const maxSpread = Math.min(c > 0 ? 1 / c : Infinity, s > 0 ? aspect / s : Infinity)
+  const spread = Math.min(pose.spread, maxSpread)
+  const half = spread / 2
+  return {
     ...pose,
-    x: fitMid(pose.x, Math.abs(Math.cos(r)) * half, 1),
-    y: fitMid(pose.y, Math.abs(Math.sin(r)) * half, aspect),
+    spread,
+    x: fitMid(pose.x, c * half, 1),
+    y: fitMid(pose.y, s * half, aspect),
   }
-  const { a, b } = dividersGeometry(moved, 1)
-  const size = { w: 1, h: aspect }
-  return dividersFromTips(clampTip(a, size), clampTip(b, size), moved, 1)
 }
