@@ -113,3 +113,73 @@ describe('figure toolbar question toggle', () => {
     expect(screen.getByRole('button', { name: 'Question' })).toHaveAttribute('data-card-toggle')
   })
 })
+
+describe('figure toolbar flight computer button', () => {
+  function setupFc(flightComputerOpen: boolean, desktop = true) {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: desktop,
+      media: q,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    const p = {
+      zoom: 1,
+      onZoomIn: vi.fn(),
+      onZoomOut: vi.fn(),
+      onFit: vi.fn(),
+      card: { open: true, onToggle: vi.fn() },
+      tools: {
+        calculatorOpen: false,
+        openCalculator: vi.fn(),
+        closeCalculator: vi.fn(),
+        flightComputerOpen,
+        toggleFlightComputer: vi.fn(),
+      },
+    }
+    render(
+      <Dialog open>
+        <FigureToolbar {...p} />
+      </Dialog>,
+    )
+    return p
+  }
+  const fc = () => screen.getByRole('button', { name: 'Flight computer' })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows an unpressed button while closed and a pressed one while open', () => {
+    setupFc(false)
+    expect(fc()).toHaveAttribute('aria-pressed', 'false')
+    cleanup()
+    setupFc(true)
+    expect(fc()).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('toggles the flight computer with the clicked button on each click', async () => {
+    const p = setupFc(true)
+    await userEvent.click(fc())
+    await userEvent.click(fc())
+    expect(p.tools.toggleFlightComputer).toHaveBeenNthCalledWith(1, fc())
+    expect(p.tools.toggleFlightComputer).toHaveBeenCalledTimes(2)
+  })
+
+  it('marks the button for tests and for focus return', () => {
+    setupFc(false)
+    expect(fc()).toHaveAttribute('data-testid', 'viewer-flight-computer')
+    expect(fc()).toHaveAttribute('data-fc-toggle')
+  })
+
+  it('shows no Flight computer button below sm', () => {
+    setupFc(false, false)
+    expect(screen.queryByRole('button', { name: 'Flight computer' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'How to use the tools' })).toBeInTheDocument()
+  })
+
+  it('shows the how-to-use help button', () => {
+    setupFc(false)
+    expect(screen.getByRole('button', { name: 'How to use the tools' })).toHaveAttribute(
+      'data-testid',
+      'tool-help',
+    )
+  })
+})

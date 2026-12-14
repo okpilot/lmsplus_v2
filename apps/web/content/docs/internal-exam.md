@@ -2,6 +2,6 @@
 
 An internal exam is an organisation exam that you start with a code from your instructor.
 
-A calculator is available in an internal exam.
+A calculator is available in an internal exam. A flight computer is also available.
 
 Click the figure of a question to open it in a large viewer (full screen on a phone). A diagram-labelling question does not open the viewer. The exam timer stays visible. You can answer from the card in the viewer. You can draw on the figure with the Draw button. The Eraser removes a mark you touch. Marks are not saved and are not seen by anyone else.

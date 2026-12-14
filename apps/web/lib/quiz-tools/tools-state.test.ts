@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { FC_FIT } from './flight-computer/fc-view'
 import {
   initialToolsState,
   type ToolId,
@@ -21,7 +22,13 @@ describe('initialToolsState', () => {
       card: { minimised: false, open: undefined, pos: undefined },
       windows: {},
       calculator: undefined,
-      flightComputer: { side: 'wind', rotations: {}, pencil: [] },
+      flightComputer: {
+        side: 'wind',
+        rotations: {},
+        pencil: { marks: [], past: [], future: [] },
+        size: undefined,
+        view: FC_FIT,
+      },
       plotter: undefined,
       dividers: undefined,
       figures: {},
@@ -194,9 +201,9 @@ describe('flight computer and poses', () => {
         },
       },
     )
-    expect(s.flightComputer.pencil.map((p) => p.id)).toEqual([1, 2])
+    expect(s.flightComputer.pencil.marks.map((p) => p.id)).toEqual([1, 2])
     expect(s.nextId).toBe(3)
-    expect(toolsReducer(s, { type: 'fc/pencil-clear' }).flightComputer.pencil).toEqual([])
+    expect(toolsReducer(s, { type: 'fc/pencil-clear' }).flightComputer.pencil.marks).toEqual([])
   })
 
   it('stores plotter and dividers poses', () => {
@@ -481,11 +488,13 @@ describe('pencil mark sanitising', () => {
         [-0.9, -0.1],
       ],
     })
-    expect(dot.flightComputer.pencil).toEqual([{ ...base, id: 1, kind: 'dot', x: 0.5, y: -0.5 }])
-    expect(line.flightComputer.pencil).toEqual([
+    expect(dot.flightComputer.pencil.marks).toEqual([
+      { ...base, id: 1, kind: 'dot', x: 0.5, y: -0.5 },
+    ])
+    expect(line.flightComputer.pencil.marks).toEqual([
       { ...base, id: 1, kind: 'line', x1: -0.5, y1: 0.1, x2: 0.5, y2: -0.5 },
     ])
-    expect(path.flightComputer.pencil).toEqual([
+    expect(path.flightComputer.pencil.marks).toEqual([
       {
         ...base,
         id: 1,
@@ -603,5 +612,99 @@ describe('marks/erase', () => {
   it('accepts the eraser as the chosen tool and keeps the colour', () => {
     const s = toolsReducer(initialToolsState, { type: 'ink/set', shape: 'eraser' })
     expect(s.ink).toEqual({ shape: 'eraser', colour: 'red' })
+  })
+})
+
+describe('flight computer pencil history', () => {
+  const dot = (x: number): ToolsAction => ({
+    type: 'fc/pencil-add',
+    mark: { side: 'wind', layer: 'fixed', kind: 'dot', x, y: 0 },
+  })
+  const two = () => run(initialToolsState, dot(0.1), dot(0.2))
+  const xs = (s: ToolsState) =>
+    s.flightComputer.pencil.marks.map((m) => (m.kind === 'dot' ? m.x : Number.NaN))
+
+  it('undo removes the last mark and keeps it for redo', () => {
+    const s = run(two(), { type: 'fc/undo' })
+    expect(xs(s)).toEqual([0.1])
+    expect(s.flightComputer.pencil.future).toHaveLength(1)
+  })
+
+  it('redo restores the undone mark', () => {
+    expect(xs(run(two(), { type: 'fc/undo' }, { type: 'fc/redo' }))).toEqual([0.1, 0.2])
+  })
+
+  it('a new mark after undo discards the redo history', () => {
+    const s = run(two(), { type: 'fc/undo' }, dot(0.3))
+    expect(xs(s)).toEqual([0.1, 0.3])
+    expect(s.flightComputer.pencil.future).toEqual([])
+  })
+
+  it('clear is one undoable step', () => {
+    const cleared = run(two(), { type: 'fc/pencil-clear' })
+    expect(xs(cleared)).toEqual([])
+    expect(xs(run(cleared, { type: 'fc/undo' }))).toEqual([0.1, 0.2])
+  })
+
+  it('undo and redo with nothing to do return the same state', () => {
+    const s = two()
+    expect(toolsReducer(initialToolsState, { type: 'fc/undo' })).toBe(initialToolsState)
+    expect(toolsReducer(s, { type: 'fc/redo' })).toBe(s)
+  })
+
+  it('ignores a mark once 500 marks exist', () => {
+    let s = initialToolsState
+    for (let i = 0; i < 500; i++) s = toolsReducer(s, dot(0.1))
+    expect(s.flightComputer.pencil.marks).toHaveLength(500)
+    expect(toolsReducer(s, dot(0.2))).toBe(s)
+  })
+})
+
+describe('flight computer size and view', () => {
+  it('clamps the face size to 260..4000', () => {
+    const size = (n: number) =>
+      run(initialToolsState, { type: 'fc/size', size: n }).flightComputer.size
+    expect([size(100), size(300), size(9000)]).toEqual([260, 300, 4000])
+  })
+
+  it('stores a view with its zoom clamped to 1..4', () => {
+    const v = run(initialToolsState, { type: 'fc/view', view: { z: 9, fx: 0, fy: 0 } })
+    expect(v.flightComputer.view.z).toBe(4)
+    const low = run(initialToolsState, { type: 'fc/view', view: { z: 0.2, fx: 0, fy: 0 } })
+    expect(low.flightComputer.view.z).toBe(1)
+  })
+
+  it('ignores a non-finite size or view', () => {
+    const sized = run(initialToolsState, { type: 'fc/size', size: 400 })
+    expect(toolsReducer(sized, { type: 'fc/size', size: Number.NaN })).toBe(sized)
+    const viewed = run(initialToolsState, { type: 'fc/view', view: { z: 2, fx: 0, fy: 0 } })
+    expect(
+      toolsReducer(viewed, {
+        type: 'fc/view',
+        view: { z: 2, fx: Number.POSITIVE_INFINITY, fy: 0 },
+      }),
+    ).toBe(viewed)
+  })
+
+  it('keeps size, view and marks when the window closes and reopens', () => {
+    const s = run(
+      open('flightComputer'),
+      { type: 'fc/size', size: 400 },
+      { type: 'fc/view', view: { z: 2, fx: 0, fy: 0 } },
+      { type: 'fc/pencil-add', mark: { side: 'wind', layer: 'fixed', kind: 'dot', x: 0, y: 0 } },
+    )
+    const again = run(
+      s,
+      { type: 'tool/close', tool: 'flightComputer' },
+      { type: 'tool/open', tool: 'flightComputer' },
+    )
+    expect(again.flightComputer).toEqual(s.flightComputer)
+  })
+})
+
+describe('focus on the front window', () => {
+  it('returns the same state when the tool is already in front', () => {
+    const s = open('calculator', 'flightComputer')
+    expect(toolsReducer(s, { type: 'tool/focus', tool: 'flightComputer' })).toBe(s)
   })
 })

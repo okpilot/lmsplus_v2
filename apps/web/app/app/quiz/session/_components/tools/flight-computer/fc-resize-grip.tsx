@@ -1,0 +1,33 @@
+import type { PointerEvent } from 'react'
+import { FC_SIZE_MIN } from '@/lib/quiz-tools/flight-computer/fc-view'
+
+const GRIP_STROKE = 1.2
+
+/** Bottom-right corner grip. The gesture lives in `useFcResize`. */
+export function FcResizeGrip({
+  handlers,
+  size,
+}: Readonly<{ handlers: Record<string, (e: PointerEvent<HTMLElement>) => void>; size: number }>) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a draggable corner grip, not a rule between sections
+    <div
+      role="separator"
+      aria-label="Resize flight computer"
+      aria-orientation="horizontal"
+      aria-valuenow={size}
+      aria-valuemin={FC_SIZE_MIN}
+      tabIndex={-1}
+      {...handlers}
+      className="absolute right-0 bottom-0 grid size-10 cursor-nwse-resize touch-none place-items-end justify-items-end p-1 text-muted-foreground"
+    >
+      <svg viewBox="0 0 10 10" className="size-3" aria-hidden>
+        <path
+          d="M9 3 3 9M9 6 6 9"
+          fill="none"
+          stroke="currentColor"
+          style={{ strokeWidth: GRIP_STROKE, strokeLinecap: 'round' }}
+        />
+      </svg>
+    </div>
+  )
+}

@@ -1,0 +1,460 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useQuizTools } from '../../../_hooks/tools/use-quiz-tools'
+import { QuizToolsHost } from '../quiz-tools-host'
+import { QuizToolbox } from '../toolbox'
+
+let tools: ReturnType<typeof useQuizTools>
+let frames: Map<number, FrameRequestCallback>
+let nextFrame: number
+
+const flush = () => {
+  const run = [...frames.values()]
+  frames.clear()
+  act(() => {
+    for (const f of run) f(0)
+  })
+}
+
+function Harness() {
+  tools = useQuizTools()
+  return (
+    <>
+      <QuizToolbox tools={tools} />
+      <QuizToolsHost tools={tools} />
+    </>
+  )
+}
+
+// One shared rect: 320 x 320 at (100, 100). Face fraction (fx, fy) maps to (100 + 320 fx, 100 + 320 fy).
+const FACE = { left: 100, top: 100, width: 320, height: 320 }
+const at = (fx: number, fy: number): [number, number] => [
+  FACE.left + FACE.width * fx,
+  FACE.top + FACE.height * fy,
+]
+
+beforeEach(() => {
+  frames = new Map()
+  nextFrame = 1
+  vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: true,
+    media: q,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    frames.set(nextFrame, cb)
+    return nextFrame++
+  })
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id))
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true })
+  Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true })
+  Element.prototype.setPointerCapture = vi.fn()
+  Element.prototype.releasePointerCapture = vi.fn()
+  Element.prototype.hasPointerCapture = vi.fn(() => true)
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+    () =>
+      ({
+        ...FACE,
+        right: FACE.left + FACE.width,
+        bottom: FACE.top + FACE.height,
+        x: FACE.left,
+        y: FACE.top,
+      }) as DOMRect,
+  )
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+function ptr(el: Element, type: string, x: number, y: number, id = 1, button = 0) {
+  const e = new MouseEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    clientX: x,
+    clientY: y,
+    button,
+  })
+  Object.defineProperty(e, 'pointerId', { value: id })
+  Object.defineProperty(e, 'pointerType', { value: 'mouse' })
+  act(() => {
+    el.dispatchEvent(e)
+  })
+}
+
+const fcToggle = () => screen.getByRole('button', { name: 'Flight computer' })
+const dialog = () => screen.getByRole('dialog', { name: 'Flight computer' })
+const face = () => screen.getByTestId('fc-face')
+const clip = () => screen.getByTestId('fc-clip')
+const btn = (name: string | RegExp) => screen.getByRole('button', { name })
+const prefix = () => (face().getAttribute('data-side') === 'wind' ? 'wind' : 'calc')
+const rearName = () => `${prefix()}-rear`
+const layer = (name: string) => {
+  const el = dialog().querySelector<HTMLElement>(`[data-fc-layer="${name}"]`)
+  if (!el) throw new Error(`no layer ${name}`)
+  return el
+}
+const marks = () => dialog().querySelectorAll('[data-fc-mark]')
+const rotation = (name: string) => Number(layer(name).getAttribute('data-rotation'))
+const view = () => ({
+  z: Number(clip().getAttribute('data-zoom')),
+  fx: Number(clip().getAttribute('data-fx')),
+  fy: Number(clip().getAttribute('data-fy')),
+})
+
+function open() {
+  render(<Harness />)
+  fireEvent.click(fcToggle())
+}
+
+/** Drag the rear ring from its left edge to the top: a clockwise quarter turn about the dial centre. */
+function turnQuarter(up = true) {
+  const [x0, y0] = at(0.06, 0.5)
+  ptr(face(), 'pointerdown', x0, y0)
+  const [x1, y1] = at(0.1, 0.25)
+  ptr(face(), 'pointermove', x1, y1)
+  const [x2, y2] = at(0.25, 0.1)
+  ptr(face(), 'pointermove', x2, y2)
+  const [x3, y3] = at(0.5, 0.06)
+  ptr(face(), 'pointermove', x3, y3)
+  flush()
+  if (up) ptr(face(), 'pointerup', x3, y3)
+}
+
+function stroke(from: [number, number], to: [number, number], steps = 4, id = 1) {
+  ptr(face(), 'pointerdown', from[0], from[1], id)
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps
+    ptr(face(), 'pointermove', from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, id)
+  }
+  flush()
+}
+
+describe('flight computer disc turning', () => {
+  it('turns the ring under the pointer by the pointer angle and commits it on pointerup', () => {
+    open()
+    turnQuarter()
+    expect(Math.abs(rotation(rearName()) - 90)).toBeLessThanOrEqual(2)
+  })
+
+  it('keeps the committed rotation until pointerup while the disc image turns live', () => {
+    open()
+    const before = layer(rearName()).style.transform
+    turnQuarter(false)
+    expect(layer(rearName()).style.transform).not.toBe(before)
+    expect(rotation(rearName())).toBe(0)
+    const [x, y] = at(0.5, 0.06)
+    ptr(face(), 'pointerup', x, y)
+    expect(Math.abs(rotation(rearName()) - 90)).toBeLessThanOrEqual(2)
+  })
+
+  it('commits nothing and restores the disc on pointercancel', () => {
+    open()
+    const before = layer(rearName()).style.transform
+    turnQuarter(false)
+    const [x, y] = at(0.5, 0.06)
+    ptr(face(), 'pointercancel', x, y)
+    flush()
+    expect(rotation(rearName())).toBe(0)
+    expect(layer(rearName()).style.transform).toBe(before)
+  })
+
+  it('turns nothing when the drag starts on the centre grommet', () => {
+    open()
+    const [x, y] = at(0.5, 0.5)
+    ptr(face(), 'pointerdown', x, y)
+    ptr(face(), 'pointermove', x + 40, y + 10)
+    ptr(face(), 'pointermove', x + 80, y + 40)
+    flush()
+    ptr(face(), 'pointerup', x + 80, y + 40)
+    const turned = [...dialog().querySelectorAll('[data-fc-layer]')].map((l) =>
+      l.getAttribute('data-rotation'),
+    )
+    expect(turned.every((r) => Number(r) === 0)).toBe(true)
+  })
+
+  it('turns nothing on a drag that starts with a secondary button', () => {
+    open()
+    const [x0, y0] = at(0.06, 0.5)
+    ptr(face(), 'pointerdown', x0, y0, 1, 2)
+    const [x1, y1] = at(0.5, 0.06)
+    ptr(face(), 'pointermove', x1, y1)
+    flush()
+    ptr(face(), 'pointerup', x1, y1)
+    expect(rotation(rearName())).toBe(0)
+  })
+
+  it('never turns a disc on a wheel anywhere on the window', () => {
+    open()
+    fireEvent.wheel(layer(rearName()), { deltaY: -300 })
+    fireEvent.wheel(dialog(), { deltaY: 300 })
+    fireEvent.wheel(btn('Pencil'), { deltaY: -300 })
+    const turned = [...dialog().querySelectorAll('[data-fc-layer]')].map((l) =>
+      l.getAttribute('data-rotation'),
+    )
+    expect(turned.every((r) => Number(r) === 0)).toBe(true)
+  })
+})
+
+describe('flight computer pencil', () => {
+  it('shows a live draft while drawing and commits one mark on pointerup', () => {
+    open()
+    fireEvent.click(btn('Pencil'))
+    stroke(at(0.06, 0.5), at(0.3, 0.7))
+    expect(marks()).toHaveLength(0)
+    expect(dialog().querySelector('[data-fc-draft]')?.getAttribute('d')).not.toBe('')
+    const [x, y] = at(0.3, 0.7)
+    ptr(face(), 'pointerup', x, y)
+    expect(marks()).toHaveLength(1)
+  })
+
+  it('does not turn a disc while the pencil is on', () => {
+    open()
+    fireEvent.click(btn('Pencil'))
+    stroke(at(0.06, 0.5), at(0.5, 0.06))
+    const [x, y] = at(0.5, 0.06)
+    ptr(face(), 'pointerup', x, y)
+    expect(rotation(rearName())).toBe(0)
+  })
+
+  it('discards the stroke on pointercancel', () => {
+    open()
+    fireEvent.click(btn('Pencil'))
+    stroke(at(0.06, 0.5), at(0.3, 0.7))
+    const [x, y] = at(0.3, 0.7)
+    ptr(face(), 'pointercancel', x, y)
+    flush()
+    expect(marks()).toHaveLength(0)
+    expect(dialog().querySelector('[data-fc-draft]')?.getAttribute('d') ?? '').toBe('')
+  })
+
+  it('makes a dot from a tap', () => {
+    open()
+    fireEvent.click(btn('Pencil'))
+    const [x, y] = at(0.06, 0.5)
+    ptr(face(), 'pointerdown', x, y)
+    ptr(face(), 'pointerup', x, y)
+    expect(marks()).toHaveLength(1)
+  })
+
+  it('cancels the stroke when a second pointer goes down and adds no mark when both lift', () => {
+    open()
+    fireEvent.click(btn('Pencil'))
+    stroke(at(0.06, 0.5), at(0.3, 0.7))
+    const [sx, sy] = at(0.7, 0.3)
+    ptr(face(), 'pointerdown', sx, sy, 2)
+    ptr(face(), 'pointerup', sx, sy, 2)
+    const [x, y] = at(0.3, 0.7)
+    ptr(face(), 'pointerup', x, y, 1)
+    expect(marks()).toHaveLength(0)
+  })
+
+  it('starts no stroke from a secondary-button pointerdown', () => {
+    open()
+    fireEvent.click(btn('Pencil'))
+    const [x0, y0] = at(0.06, 0.5)
+    ptr(face(), 'pointerdown', x0, y0, 1, 2)
+    const [x1, y1] = at(0.3, 0.7)
+    ptr(face(), 'pointermove', x1, y1)
+    flush()
+    ptr(face(), 'pointerup', x1, y1)
+    expect(marks()).toHaveLength(0)
+  })
+
+  it('draws a straight line as one mark with its end points', () => {
+    open()
+    fireEvent.click(btn('Straight line'))
+    stroke(at(0.06, 0.5), at(0.3, 0.7))
+    const [x, y] = at(0.3, 0.7)
+    ptr(face(), 'pointerup', x, y)
+    const m = dialog().querySelector('[data-fc-mark]')
+    expect(
+      ['x1', 'y1', 'x2', 'y2'].map((a) => Number.isFinite(Number(m?.getAttribute(a)))),
+    ).toEqual([true, true, true, true])
+  })
+
+  it('draws marks in the constant magenta ink with no vector-effect', () => {
+    open()
+    fireEvent.click(btn('Straight line'))
+    stroke(at(0.06, 0.5), at(0.3, 0.7))
+    const [x, y] = at(0.3, 0.7)
+    ptr(face(), 'pointerup', x, y)
+    const m = dialog().querySelector<SVGElement>('[data-fc-mark]')
+    expect(m?.getAttribute('stroke') ?? m?.style.stroke).toBe('var(--ink-magenta)')
+    expect(dialog().innerHTML).not.toContain('vector-effect')
+  })
+
+  it('turns the marks of a disc with it and keeps the stored points', () => {
+    open()
+    fireEvent.click(btn('Straight line'))
+    stroke(at(0.06, 0.5), at(0.06, 0.7))
+    const [ux, uy] = at(0.06, 0.7)
+    ptr(face(), 'pointerup', ux, uy)
+    fireEvent.click(btn('Straight line'))
+    const svg = dialog().querySelector<SVGElement>(`svg[data-fc-marks="${rearName()}"]`)
+    const before = dialog().querySelector('[data-fc-mark]')?.getAttribute('x1')
+    expect(svg?.querySelectorAll('[data-fc-mark]')).toHaveLength(1)
+    turnQuarter()
+    expect(Math.abs(rotation(rearName()) - 90)).toBeLessThanOrEqual(2)
+    expect(svg?.style.transform).toBe(layer(rearName()).style.transform)
+    expect(dialog().querySelector('[data-fc-mark]')?.getAttribute('x1')).toBe(before)
+  })
+
+  it('undoes, redoes, drops redo on a new mark, and clears as one undoable step', () => {
+    open()
+    fireEvent.click(btn('Pencil'))
+    const draw = () => {
+      stroke(at(0.06, 0.5), at(0.3, 0.7))
+      const [x, y] = at(0.3, 0.7)
+      ptr(face(), 'pointerup', x, y)
+    }
+    draw()
+    fireEvent.click(btn('Undo'))
+    expect(marks()).toHaveLength(0)
+    expect(btn('Redo')).toBeEnabled()
+    fireEvent.click(btn('Redo'))
+    expect(marks()).toHaveLength(1)
+    fireEvent.click(btn('Undo'))
+    draw()
+    expect(btn('Redo')).toBeDisabled()
+    draw()
+    fireEvent.click(btn('Clear pencil marks'))
+    expect(marks()).toHaveLength(0)
+    fireEvent.click(btn('Undo'))
+    expect(marks()).toHaveLength(2)
+  })
+
+  it('keeps the marks after the window closes and reopens', () => {
+    open()
+    fireEvent.click(btn('Pencil'))
+    stroke(at(0.06, 0.5), at(0.3, 0.7))
+    const [x, y] = at(0.3, 0.7)
+    ptr(face(), 'pointerup', x, y)
+    fireEvent.click(fcToggle())
+    fireEvent.click(fcToggle())
+    expect(marks()).toHaveLength(1)
+  })
+})
+
+describe('flight computer pan', () => {
+  function zoomedIn() {
+    open()
+    const [cx, cy] = at(0.5, 0.5)
+    for (let i = 0; i < 40; i++) fireEvent.wheel(clip(), { deltaY: -500, clientX: cx, clientY: cy })
+    fireEvent.click(btn('Pan'))
+  }
+
+  it('commits the pan once on pointerup, not during the drag', () => {
+    zoomedIn()
+    const start = view()
+    const [x, y] = at(0.5, 0.5)
+    ptr(clip(), 'pointerdown', x, y)
+    ptr(clip(), 'pointermove', x - 15, y - 15)
+    ptr(clip(), 'pointermove', x - 30, y - 30)
+    ptr(clip(), 'pointermove', x - 45, y - 45)
+    flush()
+    expect(view()).toEqual(start)
+    ptr(clip(), 'pointerup', x - 45, y - 45)
+    expect([view().fx, view().fy]).not.toEqual([start.fx, start.fy])
+  })
+
+  it('commits nothing on pointercancel', () => {
+    zoomedIn()
+    const start = view()
+    const [x, y] = at(0.5, 0.5)
+    ptr(clip(), 'pointerdown', x, y)
+    ptr(clip(), 'pointermove', x - 30, y - 30)
+    flush()
+    ptr(clip(), 'pointercancel', x - 30, y - 30)
+    flush()
+    expect(view()).toEqual(start)
+  })
+})
+
+describe('flight computer resize', () => {
+  const grip = () => screen.getByRole('separator', { name: 'Resize flight computer' })
+  const size = () => dialog().getAttribute('data-size')
+
+  it('shows the live size in --fc-size and commits data-size once on pointerup', () => {
+    open()
+    expect(size()).toBe('320')
+    const [x, y] = at(1, 1)
+    ptr(grip(), 'pointerdown', x, y)
+    ptr(grip(), 'pointermove', x + 20, y + 20)
+    ptr(grip(), 'pointermove', x + 40, y + 40)
+    ptr(grip(), 'pointermove', x + 60, y + 60)
+    flush()
+    expect(dialog().style.getPropertyValue('--fc-size')).toBe('380px')
+    expect(size()).toBe('320')
+    ptr(grip(), 'pointerup', x + 60, y + 60)
+    expect(size()).toBe('380')
+  })
+
+  it('does not shrink below 260 px', () => {
+    open()
+    const [x, y] = at(1, 1)
+    ptr(grip(), 'pointerdown', x, y)
+    ptr(grip(), 'pointermove', x - 100, y - 100)
+    ptr(grip(), 'pointermove', x - 300, y - 300)
+    flush()
+    ptr(grip(), 'pointerup', x - 300, y - 300)
+    expect(size()).toBe('260')
+  })
+
+  it('commits nothing and restores --fc-size on pointercancel', () => {
+    open()
+    const [x, y] = at(1, 1)
+    ptr(grip(), 'pointerdown', x, y)
+    ptr(grip(), 'pointermove', x + 30, y + 30)
+    ptr(grip(), 'pointermove', x + 60, y + 60)
+    flush()
+    ptr(grip(), 'pointercancel', x + 60, y + 60)
+    flush()
+    expect(size()).toBe('320')
+    expect(dialog().style.getPropertyValue('--fc-size')).toBe('320px')
+  })
+
+  it('keeps the size and zoom after closing and reopening', () => {
+    open()
+    const [x, y] = at(1, 1)
+    ptr(grip(), 'pointerdown', x, y)
+    ptr(grip(), 'pointermove', x + 30, y + 30)
+    ptr(grip(), 'pointermove', x + 60, y + 60)
+    flush()
+    ptr(grip(), 'pointerup', x + 60, y + 60)
+    fireEvent.wheel(clip(), { deltaY: -300 })
+    const z = view().z
+    fireEvent.click(fcToggle())
+    fireEvent.click(fcToggle())
+    expect([size(), view().z]).toEqual(['380', z])
+  })
+})
+
+describe('flight computer first placement', () => {
+  it('opens inside the viewport at the calculator rule position', () => {
+    open()
+    expect([dialog().style.left, dialog().style.top]).toEqual(['944px', '564px'])
+  })
+
+  it('opens the calculator and the flight computer both inside the viewport', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('button', { name: 'Calculator' }))
+    fireEvent.click(fcToggle())
+    const inside = ['Calculator', 'Flight computer'].map((n) => {
+      const d = screen.getByRole('dialog', { name: n })
+      const x = Number.parseFloat(d.style.left)
+      const y = Number.parseFloat(d.style.top)
+      return x >= 0 && y >= 0 && x + 320 <= 1280 && y + 320 <= 900
+    })
+    expect(inside).toEqual([true, true])
+  })
+})

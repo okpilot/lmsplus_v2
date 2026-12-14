@@ -162,3 +162,39 @@ function ToolWindowHarness({ pos }: Readonly<{ pos: { x: number; y: number } }>)
     </ToolWindow>
   )
 }
+
+describe('tool window stacking', () => {
+  function Stacked({ stack, onFront }: Readonly<{ stack: number; onFront: () => void }>) {
+    return (
+      <ToolWindow
+        toolId="t"
+        titleId="tid"
+        title="Win"
+        pos={{ x: 1, y: 1 }}
+        widthClass="sm:w-80"
+        onMove={vi.fn()}
+        onClose={vi.fn()}
+        stack={stack}
+        onFront={onFront}
+      >
+        <button type="button">inside</button>
+      </ToolWindow>
+    )
+  }
+
+  it('raises its z-index above the tools layer by its stack rank', () => {
+    stubMatchMedia(true)
+    render(<Stacked stack={2} onFront={vi.fn()} />)
+    expect(screen.getByRole('dialog', { name: 'Win' }).style.zIndex).toBe(
+      'calc(var(--z-index-tools) + 2)',
+    )
+  })
+
+  it('asks to come to the front when the pointer goes down on its content', () => {
+    stubMatchMedia(true)
+    const onFront = vi.fn()
+    render(<Stacked stack={0} onFront={onFront} />)
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'inside' }))
+    expect(onFront).toHaveBeenCalledTimes(1)
+  })
+})
