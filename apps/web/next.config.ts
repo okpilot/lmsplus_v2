@@ -49,6 +49,11 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   devIndicators: { position: 'bottom-right' },
   experimental: { agentUpgrade: false },
+  // lib/docs/pages.ts reads content/docs at runtime.
+  outputFileTracingIncludes: {
+    '/app/docs': ['./content/docs/**/*'],
+    '/app/docs/*': ['./content/docs/**/*'],
+  },
   async headers() {
     return [
       { source: '/(.*)', headers: securityHeaders },
