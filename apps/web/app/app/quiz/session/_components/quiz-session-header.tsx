@@ -38,7 +38,10 @@ export function QuizSessionHeader({
     // still anchors to this element. NOTE: sm:sticky relies on no
     // `overflow: hidden/auto/clip` on any scroll-container ancestor — if a parent
     // gains an overflow value, the header will silently stop pinning.
-    <div className="relative flex items-center justify-between gap-3 border-b border-border bg-background px-gutter py-2 sm:sticky sm:top-0 sm:z-nav">
+    <div
+      data-session-header
+      className="relative flex items-center justify-between gap-3 border-b border-border bg-background px-gutter py-2 sm:sticky sm:top-0 sm:z-nav"
+    >
       <ModeHeading isExam={isExam} examMode={examMode} mode={mode} subjectName={subjectName} />
       {!isExam && <DesktopTabs activeTab={activeTab} onTabChange={onTabChange} />}
       <HeaderControls {...rest} />

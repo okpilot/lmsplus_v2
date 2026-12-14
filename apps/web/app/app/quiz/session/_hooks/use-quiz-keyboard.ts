@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { QuestionTab } from '../../_components/question-tabs'
-import { isTypingTarget, nextHighlight, quizKeyAction } from './quiz-key-actions'
+import { isToolTarget, isTypingTarget, nextHighlight, quizKeyAction } from './quiz-key-actions'
 
 type UseQuizKeyboardOpts = {
   /** Current question's option ids, in display order. */
@@ -39,7 +39,7 @@ export function useQuizKeyboard(opts: UseQuizKeyboardOpts) {
   // The keydown listener attaches once; the Effect Event reads the latest props/state so it
   // never needs re-binding (and so Enter sees the current highlight, not a stale one).
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
-    if (opts.enabled === false || isTypingTarget(e.target)) return
+    if (opts.enabled === false || isTypingTarget(e.target) || isToolTarget(e.target)) return
     if (e.altKey || e.ctrlKey || e.metaKey) return
     const action = quizKeyAction(e.key, { isExam: opts.isExam })
     if (!action) return

@@ -6,6 +6,8 @@ import type { useQuizSession } from '../_hooks/use-quiz-session'
 import { QuizQuestionCard } from './quiz-question-card'
 import { QuizSessionGrid } from './quiz-session-grid'
 import { QuizSessionLayout } from './quiz-session-layout'
+import { QuizToolsHost } from './tools/quiz-tools-host'
+import { QuizToolbox } from './tools/toolbox'
 
 type QuizSessionBodyProps = {
   props: Readonly<QuizSessionProps>
@@ -14,7 +16,7 @@ type QuizSessionBodyProps = {
 
 /** The question card beside the navigator panel. */
 export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProps>) {
-  const { s, isDiscovery, ui, flags, highlightedOptionId } = session
+  const { s, isDiscovery, ui, flags, highlightedOptionId, tools } = session
   const total = props.questions.length
   return (
     <div className="px-gutter py-section">
@@ -39,6 +41,7 @@ export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProp
             pendingOptionId={ui.pendingOptionId}
             onSelectionChange={ui.handleSelectionChange}
             keyboardHighlightedId={highlightedOptionId}
+            toolbox={<QuizToolbox tools={tools} />}
           />
         }
         panel={
@@ -51,6 +54,7 @@ export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProp
           />
         }
       />
+      <QuizToolsHost tools={tools} />
     </div>
   )
 }

@@ -1,0 +1,45 @@
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { useQuizTools } from './use-quiz-tools'
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+describe('useQuizTools', () => {
+  it('starts with the calculator closed', () => {
+    const { result } = renderHook(() => useQuizTools())
+    expect(result.current.calculatorOpen).toBe(false)
+  })
+
+  it('reports the calculator open after openCalculator', () => {
+    const { result } = renderHook(() => useQuizTools())
+    act(() => result.current.openCalculator())
+    expect(result.current.calculatorOpen).toBe(true)
+  })
+
+  it('returns focus to the element that opened the calculator when it closes', () => {
+    const opener = document.createElement('button')
+    const other = document.createElement('button')
+    document.body.append(opener, other)
+    const { result } = renderHook(() => useQuizTools())
+    opener.focus()
+    act(() => result.current.openCalculator())
+    other.focus()
+    act(() => result.current.closeCalculator())
+    expect(result.current.calculatorOpen).toBe(false)
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('returns focus to an explicitly passed opener that was not focused at open', () => {
+    const opener = document.createElement('button')
+    const other = document.createElement('button')
+    document.body.append(opener, other)
+    const { result } = renderHook(() => useQuizTools())
+    other.focus()
+    act(() => result.current.openCalculator(opener))
+    act(() => result.current.closeCalculator())
+    expect(result.current.calculatorOpen).toBe(false)
+    expect(document.activeElement).toBe(opener)
+  })
+})

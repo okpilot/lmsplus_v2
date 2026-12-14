@@ -204,6 +204,7 @@ export const Z_INDEX = {
   sticky: 10,
   scrim: 15,
   nav: 20,
+  tools: 25,
   overlay: 30,
   dropdown: 40,
   toast: 50,

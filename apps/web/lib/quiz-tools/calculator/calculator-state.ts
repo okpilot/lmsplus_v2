@@ -1,4 +1,4 @@
-import { type AngleMode, evaluateExpression, MAX_INPUT_LENGTH } from './evaluate'
+import { type AngleMode, evaluateExpression, LIMIT, MAX_INPUT_LENGTH } from './evaluate'
 import { formatDms, formatNumber } from './format'
 
 export type CalculatorStatus = 'editing' | 'result' | 'error'
@@ -11,9 +11,14 @@ export type CalculatorState = {
   memory: number
   angle: AngleMode
   resultFormat: ResultFormat
+  shift: boolean
+  /** Text the last power key inserted; DEL removes it whole while it is fresh. */
+  powerTail: string | null
 }
 export type CalculatorAction =
+  | { type: 'shift' }
   | { type: 'insert'; text: string }
+  | { type: 'power'; base: '10' | 'e' }
   | { type: 'delete' }
   | { type: 'clear' }
   | { type: 'equals' }
@@ -30,12 +35,14 @@ export const INITIAL_CALCULATOR_STATE: CalculatorState = {
   memory: 0,
   angle: 'DEG',
   resultFormat: 'decimal',
+  shift: false,
+  powerTail: null,
 }
 
-const LIMIT = 1e100
 const ANS_PREFIX_OPERATORS = ['+', '-', '−', '×', '÷', '*', '/', '^', '²', '⁻¹']
 const LAST_TOKEN = /(?:a?(?:sin|cos|tan)|log|ln)\($|Ans$|⁻¹$|[\s\S]$/u
 const OPERAND_OPENERS = ['-', '−', '+', '×', '*', '÷', '/', '^', '(', '√']
+const NUMBER_END = /[\d.°'"]$/u
 const DMS_MARKER = /[°'"]/u
 const NON_DMS_OUTPUT = /sin|cos|tan|log|ln|√|÷|\/|²|\^|⁻¹/u
 
@@ -60,10 +67,23 @@ function insert(state: CalculatorState, text: string): CalculatorState {
   return { ...state, input, status: 'editing', result: null }
 }
 
+/** 10ˣ / eˣ key: after a number or angle marker the power multiplies it, as on the Casio. */
+function power(state: CalculatorState, base: '10' | 'e'): CalculatorState {
+  const multiplies = state.status !== 'result' && NUMBER_END.test(state.input)
+  const tail = `${multiplies ? '×' : ''}${base}^`
+  const next = insert(state, tail)
+  return next === state ? state : { ...next, powerTail: tail }
+}
+
 function deleteLast(state: CalculatorState): CalculatorState {
+  const { powerTail } = state
+  const input =
+    powerTail && state.input.endsWith(powerTail)
+      ? state.input.slice(0, -powerTail.length)
+      : state.input.replace(LAST_TOKEN, '')
   return {
     ...state,
-    input: state.input.replace(LAST_TOKEN, ''),
+    input,
     status: 'editing',
     result: null,
   }
@@ -85,11 +105,12 @@ function equals(state: CalculatorState): CalculatorState {
 
 function setAngle(state: CalculatorState, angle: AngleMode): CalculatorState {
   if (angle === state.angle) return state
-  return { ...state, angle, input: '', result: null, status: 'editing' }
+  if (state.status === 'editing') return { ...state, angle }
+  return { ...state, angle, input: '', result: null, status: 'result', resultFormat: 'decimal' }
 }
 
 function toggleDms(state: CalculatorState): CalculatorState {
-  if (state.status !== 'result') return state
+  if (state.status !== 'result' || state.result === null) return state
   const resultFormat = state.resultFormat === 'dms' ? 'decimal' : 'dms'
   return { ...state, resultFormat, result: render(state.ans, resultFormat) }
 }
@@ -116,7 +137,7 @@ function negatedInput(input: string): string {
 }
 
 function negate(state: CalculatorState): CalculatorState {
-  if (state.status === 'result') {
+  if (state.status === 'result' && state.result !== null) {
     const ans = state.ans === 0 ? 0 : -state.ans
     return { ...state, ans, input: 'Ans', result: render(ans, state.resultFormat) }
   }
@@ -153,13 +174,12 @@ function memory(state: CalculatorState, op: 'M+' | 'M-' | 'MR' | 'MC'): Calculat
   return accumulate(state, op === 'M+' ? 1 : -1)
 }
 
-export function calculatorReducer(
-  state: CalculatorState,
-  action: CalculatorAction,
-): CalculatorState {
+function applyAction(state: CalculatorState, action: CalculatorAction): CalculatorState {
   switch (action.type) {
     case 'insert':
       return insert(state, action.text)
+    case 'power':
+      return power(state, action.base)
     case 'delete':
       return deleteLast(state)
     case 'clear':
@@ -174,5 +194,23 @@ export function calculatorReducer(
       return setAngle(state, action.angle)
     case 'memory':
       return memory(state, action.op)
+    case 'shift':
+      return { ...state, shift: !state.shift }
+  }
+}
+
+/** SHIFT applies to the next key only: any other action ends it. */
+export function calculatorReducer(
+  state: CalculatorState,
+  action: CalculatorAction,
+): CalculatorState {
+  const next = applyAction(state, action)
+  const clearShift = state.shift && action.type !== 'shift'
+  const clearTail = next.powerTail !== null && action.type !== 'power' && action.type !== 'shift'
+  if (!clearShift && !clearTail) return next
+  return {
+    ...next,
+    ...(clearShift && { shift: false }),
+    ...(clearTail && { powerTail: null }),
   }
 }

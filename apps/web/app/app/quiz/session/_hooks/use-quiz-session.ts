@@ -2,6 +2,7 @@
 
 import { effectiveLimitSeconds } from '@/lib/session-deadline'
 import type { QuizSessionProps } from '../../session-types'
+import { useQuizTools } from './tools/use-quiz-tools'
 import { useFlaggedQuestions } from './use-flagged-questions'
 import { useQuizRunnerUI } from './use-quiz-runner-ui'
 import { useQuizState } from './use-quiz-state'
@@ -16,6 +17,7 @@ export function useQuizSession(props: Readonly<QuizSessionProps>) {
   const takenOver = useTakenOver(props.sessionId)
   const ui = useQuizRunnerUI(s, { isDiscovery, questions: props.questions, takenOver })
   const flags = useFlaggedQuestions(props.initialFlaggedIds ?? [])
+  const tools = useQuizTools()
   const timer = useQuizTimer(
     props.startedAt,
     s.setShowFinishDialog,
@@ -35,5 +37,5 @@ export function useQuizSession(props: Readonly<QuizSessionProps>) {
     activeTab: ui.effectiveTab,
   })
 
-  return { s, isDiscovery, ui, flags, timer, highlightedOptionId, takenOver }
+  return { s, isDiscovery, ui, flags, timer, highlightedOptionId, takenOver, tools }
 }

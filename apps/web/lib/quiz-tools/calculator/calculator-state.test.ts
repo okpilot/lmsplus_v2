@@ -36,6 +36,7 @@ describe('initial state', () => {
       memory: 0,
       angle: 'DEG',
       resultFormat: 'decimal',
+      shift: false,
     })
   })
 })
@@ -170,37 +171,69 @@ describe('angle mode', () => {
     expect(s.result).toBe('1')
   })
 
-  it('clears the display and keeps ans and memory when the angle changes after a result', () => {
-    const deg = { ...typeThenEquals('sin(30)'), memory: 3 }
-    expect(deg.result).toBe('0.5')
-    const rad = calculatorReducer(deg, { type: 'setAngle', angle: 'RAD' })
-    expect(rad).toMatchObject({
-      input: '',
-      result: null,
-      status: 'editing',
-      angle: 'RAD',
-      ans: 0.5,
-      memory: 3,
+  it('keeps typed input when the angle changes while editing', () => {
+    const s = calculatorReducer(withInput('sin(30)'), { type: 'setAngle', angle: 'RAD' })
+    expect(s).toMatchObject({ input: 'sin(30)', angle: 'RAD', status: 'editing', result: null })
+  })
+
+  describe('after a result or error', () => {
+    const setRad = (s: CalculatorState) => calculatorReducer(s, { type: 'setAngle', angle: 'RAD' })
+
+    it('clears the display and keeps Ans when the angle changes after a result', () => {
+      const before = typeThenEquals('sin(30)')
+      expect(before.result).toBe('0.5')
+      const after = setRad(before)
+      expect(after).toMatchObject({
+        input: '',
+        result: null,
+        status: 'result',
+        angle: 'RAD',
+        resultFormat: 'decimal',
+      })
+      expect(after.ans).toBeCloseTo(0.5, 10)
     })
-    expect(typeThenEquals('Ans', rad).result).toBe('0.5')
-  })
 
-  it('shows the earlier result as Ans after the angle changes', () => {
-    const s = typeThenEquals('+1', typeThenEquals('5'))
-    expect(s.result).toBe('6')
-    const rad = calculatorReducer(s, { type: 'setAngle', angle: 'RAD' })
-    expect(rad).toMatchObject({ input: '', result: null })
-    expect(typeThenEquals('Ans', rad).result).toBe('6')
-  })
+    it('starts a fresh number when a digit follows the angle change', () => {
+      const s = type('7', setRad(typeThenEquals('sin(30)')))
+      expect(s).toMatchObject({ input: '7', status: 'editing' })
+    })
 
-  it('clears typed input when the angle changes while editing', () => {
-    const s = calculatorReducer(withInput('2+3'), { type: 'setAngle', angle: 'RAD' })
-    expect(s).toMatchObject({ input: '', result: null, angle: 'RAD', status: 'editing' })
-  })
+    it('chains Ans when an operator follows the angle change', () => {
+      const s = run(
+        [{ type: 'insert', text: '×' }, { type: 'insert', text: '2' }, { type: 'equals' }],
+        setRad(typeThenEquals('2+3')),
+      )
+      expect(s).toMatchObject({ input: 'Ans×2' })
+      expect(Number(s.result)).toBeCloseTo(10, 10)
+    })
 
-  it('clears an error display when the angle changes', () => {
-    const s = calculatorReducer(typeThenEquals('1÷0'), { type: 'setAngle', angle: 'RAD' })
-    expect(s).toMatchObject({ input: '', result: null, status: 'editing', angle: 'RAD' })
+    it('does nothing on equals right after the angle change', () => {
+      const s = setRad(typeThenEquals('2+3'))
+      expect(calculatorReducer(s, { type: 'equals' })).toBe(s)
+    })
+
+    it('clears the display and keeps Ans when the angle changes after an error', () => {
+      const before = typeThenEquals('1÷0', withInput('', { ans: 9 }))
+      expect(before.status).toBe('error')
+      const after = setRad(before)
+      expect(after).toMatchObject({ input: '', result: null, status: 'result', ans: 9 })
+    })
+
+    it('leaves an empty editing input after DEL following the angle change', () => {
+      const s = calculatorReducer(setRad(typeThenEquals('2+3')), { type: 'delete' })
+      expect(s).toMatchObject({ input: '', status: 'editing' })
+    })
+
+    it('resets a DMS result format to decimal when the angle changes', () => {
+      const before = typeThenEquals("30°15'")
+      expect(before.resultFormat).toBe('dms')
+      expect(setRad(before).resultFormat).toBe('decimal')
+    })
+
+    it('ignores the DMS toggle after the angle change', () => {
+      const s = setRad(typeThenEquals("30°15'"))
+      expect(calculatorReducer(s, { type: 'toggleDms' })).toBe(s)
+    })
   })
 
   it('returns the same state when the angle is already the current one', () => {
@@ -452,5 +485,231 @@ describe('inverse trig results in degrees', () => {
     const s = typeThenEquals('Ans-30', typeThenEquals('asin(0.5)'))
     expect(s.result).toBe('0')
     expect(s.ans).toBe(0)
+  })
+})
+
+describe('shift applies to the next key only', () => {
+  const shifted = (): CalculatorState => calculatorReducer(INIT, { type: 'shift' })
+
+  it('turns shift on with one press and off with a second press', () => {
+    expect(shifted().shift).toBe(true)
+    expect(calculatorReducer(shifted(), { type: 'shift' }).shift).toBe(false)
+  })
+
+  it('ends shift when equals is pressed on empty input', () => {
+    expect(calculatorReducer(shifted(), { type: 'equals' }).shift).toBe(false)
+  })
+
+  it('returns a new state object with shift off when equals changes nothing', () => {
+    const before = shifted()
+    const after = calculatorReducer(before, { type: 'equals' })
+    expect(after).not.toBe(before)
+    expect(after).toEqual({ ...INIT, shift: false })
+  })
+
+  it('ends shift when a key is inserted', () => {
+    const s = calculatorReducer(shifted(), { type: 'insert', text: '7' })
+    expect(s.input).toBe('7')
+    expect(s.shift).toBe(false)
+  })
+
+  it('ends shift when degrees-minutes-seconds is toggled while editing', () => {
+    const s = calculatorReducer(calculatorReducer(withInput('5'), { type: 'shift' }), {
+      type: 'toggleDms',
+    })
+    expect(s.shift).toBe(false)
+  })
+
+  it('ends shift when the angle is set to the current mode', () => {
+    const s = calculatorReducer(shifted(), { type: 'setAngle', angle: INIT.angle })
+    expect(s.angle).toBe('DEG')
+    expect(s.shift).toBe(false)
+  })
+})
+
+describe('power key after a number', () => {
+  const power10: CalculatorAction = { type: 'power', base: '10' }
+  const powerE: CalculatorAction = { type: 'power', base: 'e' }
+
+  it('multiplies 2 by 10 cubed when 10ˣ follows the digit 2', () => {
+    const s = run([
+      { type: 'insert', text: '2' },
+      power10,
+      { type: 'insert', text: '3' },
+      { type: 'equals' },
+    ])
+    expect(s).toMatchObject({ input: '2×10^3', result: '2000' })
+  })
+
+  it('multiplies a decimal by a power of ten', () => {
+    const s = run([
+      { type: 'insert', text: '1.5' },
+      power10,
+      { type: 'insert', text: '2' },
+      { type: 'equals' },
+    ])
+    expect(s.result).toBe('150')
+  })
+
+  it('inserts the multiplication sign after a decimal point', () => {
+    expect(run([{ type: 'insert', text: '3.' }, power10]).input).toBe('3.×10^')
+  })
+
+  it.each(['30°', `30°15'`, `30°15'20"`])(
+    'inserts the multiplication sign after the angle marker in %s',
+    (text) => {
+      expect(run([{ type: 'insert', text }, power10]).input).toBe(`${text}×10^`)
+    },
+  )
+
+  it('inserts 10^ alone on empty input', () => {
+    const s = run([power10, { type: 'insert', text: '3' }, { type: 'equals' }])
+    expect(s).toMatchObject({ input: '10^3', result: '1000' })
+  })
+
+  it('inserts no multiplication sign after a closing bracket', () => {
+    const s = run([
+      { type: 'insert', text: '(2+1)' },
+      power10,
+      { type: 'insert', text: '2' },
+      { type: 'equals' },
+    ])
+    expect(s).toMatchObject({ input: '(2+1)10^2', result: '300' })
+  })
+
+  it('inserts no multiplication sign after a superscript square', () => {
+    expect(run([{ type: 'insert', text: '3²' }, power10]).input).toBe('3²10^')
+  })
+
+  it('inserts no multiplication sign after π', () => {
+    expect(run([{ type: 'insert', text: 'π' }, power10]).input).toBe('π10^')
+  })
+
+  it('inserts e^ with the multiplication sign after a digit', () => {
+    expect(run([{ type: 'insert', text: '2' }, powerE]).input).toBe('2×e^')
+  })
+
+  it('inserts e^ alone after an operator', () => {
+    expect(run([{ type: 'insert', text: '2+' }, powerE]).input).toBe('2+e^')
+  })
+
+  it('starts a new 10^ after a result', () => {
+    const s = run([{ type: 'insert', text: '2+3' }, { type: 'equals' }, power10])
+    expect(s).toMatchObject({ input: '10^', status: 'editing' })
+  })
+
+  it('keeps typed digits and caret as one number', () => {
+    const s = run(
+      ['2', '1', '0', '^'].map((text) => ({ type: 'insert', text }) as CalculatorAction),
+    )
+    expect(s.input).toBe('210^')
+  })
+
+  it('removes the whole multiplication sign, 10 and caret with DEL right after the 10ˣ key', () => {
+    const s = run([{ type: 'insert', text: '2' }, power10, { type: 'delete' }])
+    expect(s.input).toBe('2')
+  })
+
+  it('removes the whole 10 and caret with DEL after the 10ˣ key on an empty input', () => {
+    expect(run([power10, { type: 'delete' }]).input).toBe('')
+  })
+
+  it('removes the whole multiplication sign and e caret with DEL right after the eˣ key', () => {
+    const s = run([{ type: 'insert', text: '2' }, powerE, { type: 'delete' }])
+    expect(s.input).toBe('2')
+  })
+
+  it('removes the whole template with DEL after SHIFT follows the 10ˣ key', () => {
+    const s = run([{ type: 'insert', text: '2' }, power10, { type: 'shift' }, { type: 'delete' }])
+    expect(s.input).toBe('2')
+  })
+
+  it('removes one character at a time with DEL once a digit follows the 10ˣ key', () => {
+    const s = run([{ type: 'insert', text: '2' }, power10, { type: 'insert', text: '3' }])
+    const once = run([{ type: 'delete' }], s)
+    expect(once.input).toBe('2×10^')
+    expect(run([{ type: 'delete' }], once).input).toBe('2×10')
+  })
+
+  it('keeps the power template fresh only until the next non-shift action', () => {
+    const s = run([{ type: 'insert', text: '2' }, power10, { type: 'insert', text: '3' }])
+    expect(s.powerTail).toBeNull()
+  })
+
+  it('records the inserted template after the 10ˣ key', () => {
+    expect(run([{ type: 'insert', text: '2' }, power10]).powerTail).toBe('×10^')
+  })
+
+  it('starts with no fresh power template', () => {
+    expect(INIT.powerTail).toBeNull()
+  })
+
+  it('clears the fresh power template on a no-op action, giving a new state', () => {
+    const s = run([{ type: 'insert', text: '2' }, power10])
+    const after = calculatorReducer(s, { type: 'setAngle', angle: s.angle })
+    expect(after).not.toBe(s)
+    expect(after).toMatchObject({ input: '2×10^', powerTail: null })
+  })
+
+  it('keeps the same state when the power key is rejected by the length cap', () => {
+    const s = withInput('1'.repeat(255))
+    const after = calculatorReducer(s, power10)
+    expect(after).toBe(s)
+    expect(after.powerTail).toBeNull()
+  })
+
+  it('removes only the caret with DEL after typed digits and a caret', () => {
+    const s = run(
+      ['2', '1', '0', '^'].map((text) => ({ type: 'insert', text }) as CalculatorAction),
+    )
+    expect(run([{ type: 'delete' }], s).input).toBe('210')
+  })
+
+  it('removes only the caret with DEL after the constant e and a caret', () => {
+    const s = run(['e', '^'].map((text) => ({ type: 'insert', text }) as CalculatorAction))
+    expect(s.input).toBe('e^')
+    expect(run([{ type: 'delete' }], s).input).toBe('e')
+  })
+
+  it('removes the whole e caret with DEL after the constant e then the e to the power key', () => {
+    const s = run([{ type: 'insert', text: 'e' }, powerE])
+    expect(s.input).toBe('ee^')
+    expect(run([{ type: 'delete' }], s).input).toBe('e')
+  })
+
+  it('ends shift after the key', () => {
+    const s = run([{ type: 'shift' }, power10])
+    expect(s).toMatchObject({ input: '10^', shift: false })
+  })
+})
+
+describe('negate after an angle switch cleared the result', () => {
+  const afterAngleSwitch = (): CalculatorState =>
+    run([
+      ...[{ type: 'insert', text: '2+3' }, { type: 'equals' }].map((a) => a as CalculatorAction),
+      { type: 'setAngle', angle: 'RAD' },
+    ])
+
+  it('starts a negative number on the blank display and keeps ans', () => {
+    const s = calculatorReducer(afterAngleSwitch(), { type: 'negate' })
+    expect(s).toMatchObject({ input: '-', status: 'editing', ans: 5 })
+  })
+
+  it('evaluates 7 after the sign to -7', () => {
+    const s = run(
+      [{ type: 'negate' }, { type: 'insert', text: '7' }, { type: 'equals' }],
+      afterAngleSwitch(),
+    )
+    expect(s.result).toBe('-7')
+  })
+
+  it('still negates a live result into Ans', () => {
+    const s = calculatorReducer(typeThenEquals('2+3'), { type: 'negate' })
+    expect(s).toMatchObject({ input: 'Ans', result: '-5' })
+  })
+
+  it('starts a negative number after all-clear', () => {
+    const s = run([{ type: 'clear' }, { type: 'negate' }])
+    expect(s.input).toBe('-')
   })
 })

@@ -20,6 +20,11 @@ export function isTypingTarget(el: EventTarget | null): boolean {
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable
 }
 
+/** True when the event originated inside a floating tool window (calculator) — it owns its keys. */
+export function isToolTarget(el: EventTarget | null): boolean {
+  return el instanceof HTMLElement && el.closest('[data-quiz-tool]') !== null
+}
+
 /**
  * Maps a keydown key to a quiz-runner action, or null when the key is not a
  * shortcut. The q/e/c/s tab shortcuts are suppressed in exam mode (no tabs there).

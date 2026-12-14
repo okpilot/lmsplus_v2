@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type EvalContext, evaluateExpression, MAX_INPUT_LENGTH } from './evaluate'
+import { type EvalContext, evaluateExpression, LIMIT, MAX_INPUT_LENGTH } from './evaluate'
 
 const DEG: EvalContext = { angle: 'DEG', ans: 0, memory: 0 }
 const RAD: EvalContext = { angle: 'RAD', ans: 0, memory: 0 }
@@ -105,13 +105,13 @@ describe('evaluateExpression functions and constants', () => {
     ['log(1000)', 3],
     ['ln(e)', 1],
     ['10^2', 100],
-    ['e^1', 2.718281828],
+    ['e^1', Math.E],
     ['√16', 4],
     ['√(9)×2', 6],
     ['sin(30', 0.5],
     ['(2', 2],
-    ['π', 3.141592654],
-    ['e', 2.718281828],
+    ['π', Math.PI],
+    ['e', Math.E],
   ])('evaluates %s to %d', (input, expected) => {
     expect(value(input)).toBeCloseTo(expected, 8)
   })
@@ -336,5 +336,45 @@ describe('evaluateExpression inverse trig snapping in degrees', () => {
 
   it('returns exactly 60 for acos(0.5)', () => {
     expect(evaluateExpression('acos(0.5)', DEG)).toEqual({ ok: true, value: 60 })
+  })
+})
+
+describe('evaluateExpression tangent poles and axis snapping (#2110)', () => {
+  it('exports the overflow limit', () => {
+    expect(LIMIT).toBe(1e100)
+  })
+
+  it('reports a math error for tan(90.0000000000001) in degrees', () => {
+    expect(evaluateExpression('tan(90.0000000000001)', DEG)).toEqual({ ok: false, error: 'math' })
+  })
+
+  it('reports a math error for tan(π÷2) in radians', () => {
+    expect(evaluateExpression('tan(π÷2)', RAD)).toEqual({ ok: false, error: 'math' })
+  })
+
+  it('keeps tan(1.5707963268) finite in radians', () => {
+    expect(evaluateExpression('tan(1.5707963268)', RAD).ok).toBe(true)
+  })
+
+  it('keeps sin(1×10^-16) unchanged in radians', () => {
+    expect(value('sin(1×10^-16)', RAD)).toBe(1e-16)
+  })
+
+  it.each([
+    ['sin(180)', DEG],
+    ['sin(π)', RAD],
+    ['cos(90)', DEG],
+    ['cos(π÷2)', RAD],
+    ['tan(180)', DEG],
+  ])('snaps %s to exactly zero on the axis', (input, ctx) => {
+    expect(evaluateExpression(input, ctx)).toEqual({ ok: true, value: 0 })
+  })
+
+  it('does not snap sin(3.141592654) to zero in radians', () => {
+    expect(value('sin(3.141592654)', RAD)).toBeCloseTo(-4.1e-10, 11)
+  })
+
+  it('does not snap sin(3.1415926536) to zero in radians', () => {
+    expect(value('sin(3.1415926536)', RAD)).toBeCloseTo(-1.02e-11, 13)
   })
 })

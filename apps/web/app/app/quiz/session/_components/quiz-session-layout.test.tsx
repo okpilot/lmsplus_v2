@@ -25,4 +25,12 @@ describe('QuizSessionLayout', () => {
     expect(aside).toHaveClass('order-first', 'lg:order-none', 'lg:sticky')
     expect(aside).toContainElement(screen.getByText('grid'))
   })
+
+  it('marks the question column and the navigator rail for tool placement', () => {
+    const { container } = render(<QuizSessionLayout question={<p>q</p>} panel={<p>grid</p>} />)
+    const column = container.querySelector('[data-quiz-column]')
+    const rail = container.querySelector('[data-quiz-rail]')
+    expect(column).toContainElement(screen.getByText('q'))
+    expect(rail).toBe(screen.getByRole('complementary', { name: 'Question navigator' }))
+  })
 })
