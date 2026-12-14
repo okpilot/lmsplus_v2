@@ -682,3 +682,34 @@ describe('power key after a number', () => {
     expect(s).toMatchObject({ input: '10^', shift: false })
   })
 })
+
+describe('negate after an angle switch cleared the result', () => {
+  const afterAngleSwitch = (): CalculatorState =>
+    run([
+      ...[{ type: 'insert', text: '2+3' }, { type: 'equals' }].map((a) => a as CalculatorAction),
+      { type: 'setAngle', angle: 'RAD' },
+    ])
+
+  it('starts a negative number on the blank display and keeps ans', () => {
+    const s = calculatorReducer(afterAngleSwitch(), { type: 'negate' })
+    expect(s).toMatchObject({ input: '-', status: 'editing', ans: 5 })
+  })
+
+  it('evaluates 7 after the sign to -7', () => {
+    const s = run(
+      [{ type: 'negate' }, { type: 'insert', text: '7' }, { type: 'equals' }],
+      afterAngleSwitch(),
+    )
+    expect(s.result).toBe('-7')
+  })
+
+  it('still negates a live result into Ans', () => {
+    const s = calculatorReducer(typeThenEquals('2+3'), { type: 'negate' })
+    expect(s).toMatchObject({ input: 'Ans', result: '-5' })
+  })
+
+  it('starts a negative number after all-clear', () => {
+    const s = run([{ type: 'clear' }, { type: 'negate' }])
+    expect(s.input).toBe('-')
+  })
+})

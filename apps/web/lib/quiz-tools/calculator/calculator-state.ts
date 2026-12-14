@@ -137,7 +137,7 @@ function negatedInput(input: string): string {
 }
 
 function negate(state: CalculatorState): CalculatorState {
-  if (state.status === 'result') {
+  if (state.status === 'result' && state.result !== null) {
     const ans = state.ans === 0 ? 0 : -state.ans
     return { ...state, ans, input: 'Ans', result: render(ans, state.resultFormat) }
   }
