@@ -91,6 +91,7 @@ describe('useQuizTools viewer', () => {
     function headerCalculator(parent: HTMLElement = document.body) {
       const b = document.createElement('button')
       b.setAttribute('data-testid', 'toolbox-calculator')
+      b.setAttribute('data-calculator-toggle', '')
       parent.append(b)
       return b
     }
@@ -140,6 +141,7 @@ describe('useQuizTools viewer', () => {
       headerCalculator(wrap)
       const viewerBtn = document.createElement('button')
       viewerBtn.setAttribute('data-testid', 'viewer-calculator')
+      viewerBtn.setAttribute('data-calculator-toggle', '')
       document.body.append(viewerBtn)
       const gone = button()
       const { result } = renderHook(() => useQuizTools())

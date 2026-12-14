@@ -34,17 +34,17 @@ export function useQuizTools() {
 
   const openCalculator = useCallback((from?: HTMLElement) => {
     const active = document.activeElement
-    opener.current = from ?? (active instanceof HTMLElement ? active : null)
+    opener.current =
+      from ?? (active instanceof HTMLElement && active !== document.body ? active : null)
     focusOnMount.current = true
     dispatchTools({ type: 'tool/open', tool: 'calculator' })
   }, [])
   const closeCalculator = useCallback(() => {
     dispatchTools({ type: 'tool/close', tool: 'calculator' })
-    const find = (sel: string) => document.querySelector<HTMLElement>(sel)
     if (focusIfVisible(opener.current)) return
-    if (focusIfVisible(find('[data-testid="toolbox-calculator"]'))) return
-    if (focusIfVisible(find('[data-testid="viewer-calculator"]'))) return
-    focusIfVisible(find('[data-figure-stage]'))
+    const toggles = Array.from(document.querySelectorAll<HTMLElement>('[data-calculator-toggle]'))
+    if (toggles.some(focusIfVisible)) return
+    focusIfVisible(document.querySelector<HTMLElement>('[data-figure-stage]'))
   }, [])
   const openViewer = useCallback((from?: HTMLElement) => {
     const active = document.activeElement

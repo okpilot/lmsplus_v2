@@ -209,6 +209,30 @@ test.describe('Quiz figure viewer', () => {
     await expect(page.getByText(label, { exact: true }).first()).toBeVisible()
   })
 
+  test('desktop: reload mid-viewer returns to the same question with the viewer closed and reopens at fit zoom', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await startStudyQuiz(page, 10, '050')
+    const figure = reachFigureQuestion(page)
+    await figure.click()
+    const viewer = page.getByRole('dialog', { name: 'Figure viewer' })
+    await expect(viewer).toBeVisible()
+    await viewer.getByRole('button', { name: 'Zoom in' }).click()
+    await expect(viewer.getByTestId('figure-stage')).toHaveAttribute('data-zoom', '1.25')
+    const urlBefore = page.url()
+
+    await page.reload()
+    await expect(reachFigureQuestion(page)).toBeVisible()
+    await expect(page).toHaveURL(urlBefore)
+    await expect(page.getByRole('dialog', { name: 'Figure viewer' })).toBeHidden()
+
+    await reachFigureQuestion(page).click()
+    await expect(
+      page.getByRole('dialog', { name: 'Figure viewer' }).getByTestId('figure-stage'),
+    ).toHaveAttribute('data-zoom', '1')
+  })
+
   test.describe('phone', () => {
     test.use({ hasTouch: true })
 
