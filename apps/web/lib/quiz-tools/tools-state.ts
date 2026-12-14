@@ -14,7 +14,13 @@ import {
   sanitiseMark,
   undoMark,
 } from './figure-marks'
-import { clampView, FC_FIT, FC_SIZE_MAX, FC_SIZE_MIN, type FcView } from './flight-computer/fc-view'
+import {
+  clampView,
+  FC_FACE_FLOOR,
+  FC_FIT,
+  FC_SIZE_MAX,
+  type FcView,
+} from './flight-computer/fc-view'
 import type { ToolChoice } from './ink'
 
 export type ToolId = 'calculator' | 'flightComputer' | 'plotter' | 'dividers'
@@ -282,7 +288,7 @@ function reduceTrays(s: ToolsState, a: ToolsAction): ToolsState | undefined {
       return setPencil(s, s.flightComputer.side, redoMark(visiblePencil(s)))
     case 'fc/size':
       if (!Number.isFinite(a.size)) return s
-      return setFc(s, { size: Math.min(FC_SIZE_MAX, Math.max(FC_SIZE_MIN, a.size)) })
+      return setFc(s, { size: Math.min(FC_SIZE_MAX, Math.max(FC_FACE_FLOOR, a.size)) })
     case 'fc/view':
       if (![a.view.z, a.view.fx, a.view.fy].every(Number.isFinite)) return s
       return setFc(s, { view: clampView(a.view) })

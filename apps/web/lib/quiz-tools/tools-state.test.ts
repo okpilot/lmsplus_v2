@@ -743,10 +743,16 @@ describe('flight computer pencil history', () => {
 })
 
 describe('flight computer size and view', () => {
-  it('clamps the face size to 260..4000', () => {
+  it('clamps the face size to 160..4000', () => {
     const size = (n: number) =>
       run(initialToolsState, { type: 'fc/size', size: n }).flightComputer.size
-    expect([size(100), size(300), size(9000)]).toEqual([260, 300, 4000])
+    expect([size(100), size(300), size(9000)]).toEqual([160, 300, 4000])
+  })
+
+  it('keeps a face size between the floor 160 and 260 as dragged', () => {
+    const size = (n: number) =>
+      run(initialToolsState, { type: 'fc/size', size: n }).flightComputer.size
+    expect([size(100), size(200), size(300), size(9000)]).toEqual([160, 200, 300, 4000])
   })
 
   it('stores a view with its zoom clamped to 1..4', () => {

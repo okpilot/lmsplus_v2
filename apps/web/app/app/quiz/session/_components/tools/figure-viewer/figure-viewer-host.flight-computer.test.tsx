@@ -89,6 +89,20 @@ describe('flight computer in the figure viewer', () => {
     expect(screen.queryByRole('dialog', { name: 'Figure viewer' })).toBeNull()
   })
 
+  it('closes only the calculator on Escape with focus inside the back calculator window', async () => {
+    const user = await openBoth()
+    const calc = screen.getByRole('dialog', { name: 'Calculator' })
+    const inside = calc.querySelector('button') as HTMLElement
+    inside.focus()
+    expect(calc.contains(document.activeElement)).toBe(true)
+    await user.keyboard('{Escape}')
+    expect([
+      screen.queryByRole('dialog', { name: 'Calculator' }) === null,
+      screen.queryByRole('dialog', { name: 'Flight computer' }) !== null,
+      screen.queryByRole('dialog', { name: 'Figure viewer' }) !== null,
+    ]).toEqual([true, true, true])
+  })
+
   it('brings a clicked window above the other one inside the viewer', async () => {
     await openBoth()
     expect(rank('Flight computer')).toBeGreaterThan(rank('Calculator'))
