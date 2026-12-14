@@ -1,5 +1,6 @@
 import {
   clampCentre,
+  clampDividers,
   clampTip,
   type DividersGeo,
   dividersFromTips,
@@ -55,6 +56,10 @@ function dividersLive(pose: DividersPose, w: number, geo?: DividersGeo): Live {
   return { tool: 'dividers', w, pose, geo: geo ?? dividersGeometry(pose, w) }
 }
 
+function liveClamped(pose: DividersPose, frame: Frame): Live {
+  return dividersLive(clampDividers(pose, frame.h / frame.w), frame.w)
+}
+
 /** The same drag at another zoom: positions come from the stored chart-unit pose. */
 export function liveAtWidth(live: Live, w: number): Live {
   return live.tool === 'plotter' ? plotterLive(live.pose, w) : dividersLive(live.pose, w)
@@ -85,7 +90,7 @@ function moveTip(part: 'tip-a' | 'tip-b', p0: DividersPose, start: Ctx): Track {
   return (c) => {
     const { w, h } = c.frame
     const k = w / start.frame.w
-    const tip = clampTip(sub(pointer(c), scale(grab, k)), { w, h })
+    const tip = clampTip(sub(pointer(c), grab), { w, h })
     const other = scale(g0[fixed], k)
     const tips = moving === 'a' ? { a: tip, b: other } : { a: other, b: tip }
     const pose = dividersFromTips(tips.a, tips.b, p0, w)
@@ -98,16 +103,15 @@ function moveHinge(p0: DividersPose, start: Ctx): Track {
   const grab = sub(pointer(start), g0.hinge)
   const head = sub(g0.hinge, scale(p0, start.frame.w))
   return (c) => {
-    const { w, h } = c.frame
+    const { w } = c.frame
     const mid = sub(sub(pointer(c), grab), head)
-    const centre = clampCentre({ x: mid.x / w, y: mid.y / w }, h / w)
-    return dividersLive({ ...p0, ...centre }, w)
+    return liveClamped({ ...p0, x: mid.x / w, y: mid.y / w }, c.frame)
   }
 }
 
 function turnDividers(p0: DividersPose, start: Ctx): Track {
   const rotation = turnTrack(p0, p0.rotation, start)
-  return (c) => dividersLive({ ...p0, rotation: rotation(c) }, c.frame.w)
+  return (c) => liveClamped({ ...p0, rotation: rotation(c) }, c.frame)
 }
 
 /** The track a drag that starts on `part` follows; it maps each pointer position to the live pose. */

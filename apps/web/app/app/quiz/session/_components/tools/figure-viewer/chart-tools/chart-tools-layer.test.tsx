@@ -504,3 +504,76 @@ describe('hiding a tool mid-drag', () => {
     expect(onDividers).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('dividers keep their spread at the figure edge', () => {
+  const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.hypot(a.x - b.x, a.y - b.y)
+  const expectInside = (pose: Parameters<typeof dividersGeometry>[0]) => {
+    const g = dividersGeometry(pose, 800)
+    for (const t of [g.a, g.b]) {
+      expect(t.x).toBeGreaterThanOrEqual(-1e-9)
+      expect(t.x).toBeLessThanOrEqual(800 + 1e-9)
+      expect(t.y).toBeGreaterThanOrEqual(-1e-9)
+      expect(t.y).toBeLessThanOrEqual(400 + 1e-9)
+    }
+  }
+
+  it('keeps the spread when a hinge drag pushes a tip past the right edge', () => {
+    const { onDividers } = setup()
+    const hinge = part('hinge')
+    const g = dividersGeometry(DIVIDERS, 800)
+    ptr(hinge, 'pointerdown', g.hinge.x, g.hinge.y)
+    ptr(hinge, 'pointermove', g.hinge.x + 100, g.hinge.y)
+    ptr(hinge, 'pointermove', g.hinge.x + 300, g.hinge.y)
+    ptr(hinge, 'pointermove', g.hinge.x + 380, g.hinge.y)
+    flush()
+    expect(dist(pt('tip-a'), pt('tip-b'))).toBeCloseTo(DIVIDERS.spread * 800, 4)
+    ptr(hinge, 'pointerup', g.hinge.x + 380, g.hinge.y)
+    expect(onDividers).toHaveBeenCalledTimes(1)
+    const pose = onDividers.mock.calls[0]?.[0]
+    expect(pose.spread).toBeCloseTo(DIVIDERS.spread, 6)
+    expectInside(pose)
+  })
+
+  it('keeps the spread when a knob turn would swing a tip outside', () => {
+    const near = { x: 0.5, y: 0.05, rotation: 0, spread: 0.2 }
+    const { onDividers } = setup({ dividers: near })
+    const knob = part('knob')
+    const g = dividersGeometry(near, 800)
+    ptr(knob, 'pointerdown', g.knob.x, g.knob.y)
+    ptr(knob, 'pointermove', 420, 60)
+    ptr(knob, 'pointermove', 460, 45)
+    ptr(knob, 'pointermove', 490, 40)
+    flush()
+    ptr(knob, 'pointerup', 490, 40)
+    expect(onDividers).toHaveBeenCalledTimes(1)
+    const pose = onDividers.mock.calls[0]?.[0]
+    expect(pose.rotation).toBeCloseTo(90, 0)
+    expect(pose.spread).toBeCloseTo(near.spread, 6)
+    expectInside(pose)
+  })
+})
+
+describe('tip drag through a zoom', () => {
+  it('keeps the tip the same pixels from the pointer when the chart is zoomed mid-drag', () => {
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const width = Number(this.getAttribute('width') ?? 800)
+      const height = Number(this.getAttribute('height') ?? 400)
+      return { left: 0, top: 0, width, height, right: width, bottom: height, x: 0, y: 0 } as DOMRect
+    }
+    const { rerender, props } = setup()
+    const tip = part('tip-a')
+    const g = dividersGeometry(DIVIDERS, 800)
+    ptr(tip, 'pointerdown', g.a.x + 15, g.a.y)
+    rerender(<ChartToolsLayer {...props} z={2} />)
+    const P = { x: 900, y: 300 }
+    ptr(tip, 'pointermove', P.x - 20, P.y - 20)
+    ptr(tip, 'pointermove', P.x - 10, P.y - 10)
+    ptr(tip, 'pointermove', P.x, P.y)
+    flush()
+    expect(pt('tip-a').x).toBeCloseTo(P.x - 15, 0)
+    expect(pt('tip-a').y).toBeCloseTo(P.y, 0)
+    expect(pt('tip-b').x).toBeCloseTo(g.b.x * 2, 0)
+    expect(pt('tip-b').y).toBeCloseTo(g.b.y * 2, 0)
+  })
+})

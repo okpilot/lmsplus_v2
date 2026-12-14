@@ -15,7 +15,7 @@ export const TOOL_HELP: readonly HelpSection[] = [
   {
     id: 'protractor',
     heading: 'Protractor',
-    text: 'In the figure viewer, the Protractor button shows or hides it. Drag it to put its centre on your start point. Drag the red N to turn it until its lines follow the meridians. Read the course where your line crosses the scale.',
+    text: 'In the figure viewer, the Protractor button shows or hides it. Drag its frosted edge to put its centre on your start point. Drag the red N to turn it until its lines follow the meridians. Read the course where your line crosses the scale.',
   },
   {
     id: 'dividers',

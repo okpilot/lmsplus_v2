@@ -103,3 +103,34 @@ export function clampCentre(p: Point, aspect: number): Point {
 export function clampTip(p: Point, size: Size): Point {
   return { x: within(p.x, size.w), y: within(p.y, size.h) }
 }
+
+const EDGE_TOLERANCE = 1e-9
+
+/** Both tips of a pose (image widths) inside the figure, within a rounding tolerance. */
+export function dividersInside(pose: DividersPose, aspect: number): boolean {
+  const { a, b } = dividersGeometry(pose, 1)
+  const ok = (p: Point) =>
+    p.x >= -EDGE_TOLERANCE &&
+    p.x <= 1 + EDGE_TOLERANCE &&
+    p.y >= -EDGE_TOLERANCE &&
+    p.y <= aspect + EDGE_TOLERANCE
+  return ok(a) && ok(b)
+}
+
+const fitMid = (mid: number, half: number, extent: number): number =>
+  2 * half > extent ? extent / 2 : Math.min(extent - half, Math.max(half, mid))
+
+/** The pose moved so both tips lie inside the figure; spread and rotation are kept where they fit. `aspect` is height over width. */
+export function clampDividers(pose: DividersPose, aspect: number): DividersPose {
+  if (dividersInside(pose, aspect)) return pose
+  const r = pose.rotation * RAD
+  const half = pose.spread / 2
+  const moved = {
+    ...pose,
+    x: fitMid(pose.x, Math.abs(Math.cos(r)) * half, 1),
+    y: fitMid(pose.y, Math.abs(Math.sin(r)) * half, aspect),
+  }
+  const { a, b } = dividersGeometry(moved, 1)
+  const size = { w: 1, h: aspect }
+  return dividersFromTips(clampTip(a, size), clampTip(b, size), moved, 1)
+}

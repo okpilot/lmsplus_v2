@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   clampCentre,
+  clampDividers,
   DEFAULT_DIVIDERS,
   DEFAULT_PROTRACTOR,
   dividersFromTips,
@@ -109,5 +110,42 @@ describe('clampCentre', () => {
   it('pulls a centre outside the figure back to its edge', () => {
     expect(clampCentre({ x: -2, y: 9 }, 0.5)).toEqual({ x: 0, y: 0.5 })
     expect(clampCentre({ x: 4, y: -1 }, 0.5)).toEqual({ x: 1, y: 0 })
+  })
+})
+
+describe('clampDividers', () => {
+  const EPS = 1e-9
+  const inside = (
+    p: { x: number; y: number; rotation: number; spread: number },
+    aspect: number,
+  ) => {
+    const g = dividersGeometry(p, 1)
+    for (const t of [g.a, g.b]) {
+      expect(t.x).toBeGreaterThanOrEqual(-EPS)
+      expect(t.x).toBeLessThanOrEqual(1 + EPS)
+      expect(t.y).toBeGreaterThanOrEqual(-EPS)
+      expect(t.y).toBeLessThanOrEqual(aspect + EPS)
+    }
+  }
+
+  it('shifts the midpoint and keeps spread and rotation when a tip would leave the figure', () => {
+    const out = clampDividers({ x: 0.95, y: 0.3, rotation: 0, spread: 0.16 }, 0.667)
+    expect(out.spread).toBeCloseTo(0.16, 9)
+    expect(out.rotation).toBeCloseTo(0, 9)
+    expect(out.x).toBeCloseTo(0.92, 9)
+    expect(out.y).toBeCloseTo(0.3, 9)
+    inside(out, 0.667)
+  })
+
+  it('returns a pose already inside the figure unchanged', () => {
+    const p = { x: 0.5, y: 0.25, rotation: 30, spread: 0.2 }
+    expect(clampDividers(p, 0.667)).toEqual(p)
+  })
+
+  it('centres the axis the dividers are too wide for and keeps the other axis', () => {
+    const out = clampDividers({ x: 0.9, y: 0.3, rotation: 0, spread: 1.2 }, 0.667)
+    expect(out.x).toBeCloseTo(0.5, 9)
+    expect(out.y).toBeCloseTo(0.3, 9)
+    inside(out, 0.667)
   })
 })
