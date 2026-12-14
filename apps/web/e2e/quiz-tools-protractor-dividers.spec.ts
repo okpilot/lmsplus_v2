@@ -92,7 +92,7 @@ test.describe('Quiz protractor and dividers', () => {
     await page.mouse.move(s0.x + s0.width / 2, s0.y + s0.height / 2)
     await page.mouse.wheel(0, -300)
     const stage = viewer.getByTestId('figure-stage')
-    expect(Number(await stage.getAttribute('data-zoom'))).toBeGreaterThan(1)
+    await expect.poll(async () => Number(await stage.getAttribute('data-zoom'))).toBeGreaterThan(1)
     await page.mouse.move(s0.x + 5, s0.y + 5)
     await page.mouse.down()
     await page.mouse.move(s0.x + 45, s0.y + 35, { steps: 4 })
