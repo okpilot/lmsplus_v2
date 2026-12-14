@@ -114,4 +114,16 @@ test.describe('Quiz calculator', () => {
     expect(equals.height).toBeGreaterThanOrEqual(44)
     expect(844 - (equals.y + equals.height)).toBeLessThanOrEqual(24)
   })
+
+  test('opens below the sticky session header after the page was scrolled', async ({ page }) => {
+    await startStudyQuiz(page, 10)
+    await page.evaluate(() => window.scrollTo(0, 400))
+    await page.getByRole('button', { name: 'Calculator' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Calculator' })
+    await expect(dialog).toBeVisible()
+    const header = await page.locator('[data-session-header]').boundingBox()
+    const box = await dialog.boundingBox()
+    if (!header || !box) throw new Error('header or calculator window not measurable')
+    expect(box.y).toBeGreaterThanOrEqual(header.y + header.height)
+  })
 })

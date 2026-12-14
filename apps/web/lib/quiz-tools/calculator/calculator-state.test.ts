@@ -494,3 +494,92 @@ describe('shift applies to the next key only', () => {
     expect(s.shift).toBe(false)
   })
 })
+
+describe('power key after a number', () => {
+  const power10: CalculatorAction = { type: 'power', base: '10' }
+  const powerE: CalculatorAction = { type: 'power', base: 'e' }
+
+  it('multiplies 2 by 10 cubed when 10ˣ follows the digit 2', () => {
+    const s = run([
+      { type: 'insert', text: '2' },
+      power10,
+      { type: 'insert', text: '3' },
+      { type: 'equals' },
+    ])
+    expect(s).toMatchObject({ input: '2×10^3', result: '2000' })
+  })
+
+  it('multiplies a decimal by a power of ten', () => {
+    const s = run([
+      { type: 'insert', text: '1.5' },
+      power10,
+      { type: 'insert', text: '2' },
+      { type: 'equals' },
+    ])
+    expect(s.result).toBe('150')
+  })
+
+  it('inserts the multiplication sign after a decimal point', () => {
+    expect(run([{ type: 'insert', text: '3.' }, power10]).input).toBe('3.×10^')
+  })
+
+  it.each(['30°', `30°15'`, `30°15'20"`])(
+    'inserts the multiplication sign after the angle marker in %s',
+    (text) => {
+      expect(run([{ type: 'insert', text }, power10]).input).toBe(`${text}×10^`)
+    },
+  )
+
+  it('inserts 10^ alone on empty input', () => {
+    const s = run([power10, { type: 'insert', text: '3' }, { type: 'equals' }])
+    expect(s).toMatchObject({ input: '10^3', result: '1000' })
+  })
+
+  it('inserts no multiplication sign after a closing bracket', () => {
+    const s = run([
+      { type: 'insert', text: '(2+1)' },
+      power10,
+      { type: 'insert', text: '2' },
+      { type: 'equals' },
+    ])
+    expect(s).toMatchObject({ input: '(2+1)10^2', result: '300' })
+  })
+
+  it('inserts no multiplication sign after a superscript square', () => {
+    expect(run([{ type: 'insert', text: '3²' }, power10]).input).toBe('3²10^')
+  })
+
+  it('inserts no multiplication sign after π', () => {
+    expect(run([{ type: 'insert', text: 'π' }, power10]).input).toBe('π10^')
+  })
+
+  it('inserts e^ with the multiplication sign after a digit', () => {
+    expect(run([{ type: 'insert', text: '2' }, powerE]).input).toBe('2×e^')
+  })
+
+  it('inserts e^ alone after an operator', () => {
+    expect(run([{ type: 'insert', text: '2+' }, powerE]).input).toBe('2+e^')
+  })
+
+  it('starts a new 10^ after a result', () => {
+    const s = run([{ type: 'insert', text: '2+3' }, { type: 'equals' }, power10])
+    expect(s).toMatchObject({ input: '10^', status: 'editing' })
+  })
+
+  it('keeps typed digits and caret as one number', () => {
+    const s = run(
+      ['2', '1', '0', '^'].map((text) => ({ type: 'insert', text }) as CalculatorAction),
+    )
+    expect(s.input).toBe('210^')
+  })
+
+  it('removes the 10^ token with DEL after the key', () => {
+    const s = run([{ type: 'insert', text: '2' }, power10, { type: 'delete' }])
+    expect(s.input).toBe('2×')
+  })
+
+  it('ends shift after the key', () => {
+    const s = run([{ type: 'shift' }, power10])
+    expect(s).toMatchObject({ input: '10^', shift: false })
+  })
+})

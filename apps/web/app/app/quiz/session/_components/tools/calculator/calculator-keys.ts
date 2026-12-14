@@ -76,7 +76,7 @@ const KEY_LIST: KeyDef[] = [
     shift: {
       label: '10ˣ',
       aria: 'Ten to the power',
-      cmd: ins('10^'),
+      cmd: { type: 'power', base: '10' },
     },
   }),
   fn({
@@ -87,7 +87,7 @@ const KEY_LIST: KeyDef[] = [
     shift: {
       label: 'eˣ',
       aria: 'e to the power',
-      cmd: ins('e^'),
+      cmd: { type: 'power', base: 'e' },
     },
   }),
   fn({ id: 'pi', label: 'π', text: 'π', aria: 'Pi' }),

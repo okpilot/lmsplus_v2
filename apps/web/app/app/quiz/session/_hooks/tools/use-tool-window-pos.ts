@@ -15,8 +15,16 @@ function place(root: HTMLElement): Pt {
   const edge = { left: w, right: w, top: 0, bottom: h }
   const column = document.querySelector('[data-quiz-column]')?.getBoundingClientRect() ?? edge
   const rail = document.querySelector('[data-quiz-rail]')?.getBoundingClientRect() ?? edge
+  const minTop =
+    document.querySelector('[data-session-header]')?.getBoundingClientRect().bottom ?? 0
   const r = root.getBoundingClientRect()
-  return defaultWindowPos({ column, rail, viewport: { w, h }, size: { w: r.width, h: r.height } })
+  return defaultWindowPos({
+    column,
+    rail,
+    viewport: { w, h },
+    size: { w: r.width, h: r.height },
+    minTop,
+  })
 }
 
 /**

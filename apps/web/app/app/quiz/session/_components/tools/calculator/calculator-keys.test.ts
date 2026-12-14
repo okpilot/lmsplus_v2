@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { keyToAction } from './calculator-keys'
+import { KEYS, keyToAction } from './calculator-keys'
 
 const ev = (key: string, mods: Partial<KeyboardEventInit> = {}) =>
   new KeyboardEvent('keydown', { key, ...mods })
@@ -32,5 +32,15 @@ describe('keyToAction', () => {
 
   it.each(['q', 'e', 'ArrowLeft', 'ArrowDown'])('does not handle %s', (k) => {
     expect(keyToAction(ev(k))).toBeNull()
+  })
+})
+
+describe('power keys', () => {
+  it('10ˣ uses the power action', () => {
+    expect(KEYS.log?.shift?.cmd).toEqual({ type: 'power', base: '10' })
+  })
+
+  it('eˣ uses the power action', () => {
+    expect(KEYS.ln?.shift?.cmd).toEqual({ type: 'power', base: 'e' })
   })
 })

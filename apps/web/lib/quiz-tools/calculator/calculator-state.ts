@@ -16,6 +16,7 @@ export type CalculatorState = {
 export type CalculatorAction =
   | { type: 'shift' }
   | { type: 'insert'; text: string }
+  | { type: 'power'; base: '10' | 'e' }
   | { type: 'delete' }
   | { type: 'clear' }
   | { type: 'equals' }
@@ -36,8 +37,9 @@ export const INITIAL_CALCULATOR_STATE: CalculatorState = {
 }
 
 const ANS_PREFIX_OPERATORS = ['+', '-', '−', '×', '÷', '*', '/', '^', '²', '⁻¹']
-const LAST_TOKEN = /(?:a?(?:sin|cos|tan)|log|ln)\($|Ans$|⁻¹$|[\s\S]$/u
+const LAST_TOKEN = /(?:a?(?:sin|cos|tan)|log|ln)\($|(?:10|e)\^$|Ans$|⁻¹$|[\s\S]$/u
 const OPERAND_OPENERS = ['-', '−', '+', '×', '*', '÷', '/', '^', '(', '√']
+const NUMBER_END = /[\d.°'"]$/u
 const DMS_MARKER = /[°'"]/u
 const NON_DMS_OUTPUT = /sin|cos|tan|log|ln|√|÷|\/|²|\^|⁻¹/u
 
@@ -60,6 +62,12 @@ function insert(state: CalculatorState, text: string): CalculatorState {
   const input = base + text
   if (input.length > MAX_INPUT_LENGTH) return state
   return { ...state, input, status: 'editing', result: null }
+}
+
+/** 10ˣ / eˣ key: after a number or angle marker the power multiplies it, as on the Casio. */
+function power(state: CalculatorState, base: '10' | 'e'): CalculatorState {
+  const multiplies = state.status !== 'result' && NUMBER_END.test(state.input)
+  return insert(state, `${multiplies ? '×' : ''}${base}^`)
 }
 
 function deleteLast(state: CalculatorState): CalculatorState {
@@ -159,6 +167,8 @@ function applyAction(state: CalculatorState, action: CalculatorAction): Calculat
   switch (action.type) {
     case 'insert':
       return insert(state, action.text)
+    case 'power':
+      return power(state, action.base)
     case 'delete':
       return deleteLast(state)
     case 'clear':

@@ -47,4 +47,17 @@ describe('CalculatorPanel', () => {
     press('SHIFT', '=', 'Sine')
     expect(screen.getByTestId('calculator-input')).toHaveTextContent(/^sin\($/)
   })
+
+  it('multiplies a typed number by 10 to the power from the 10ˣ key', () => {
+    render(<Harness />)
+    press('2', 'SHIFT', 'Ten to the power', '3', '=')
+    expect(screen.getByTestId('calculator-input')).toHaveTextContent('2×10^3')
+    expect(screen.getByTestId('calculator-result')).toHaveTextContent('2000')
+  })
+
+  it('multiplies a typed number by e to the power from the eˣ key', () => {
+    render(<Harness />)
+    press('2', 'SHIFT', 'e to the power')
+    expect(screen.getByTestId('calculator-input')).toHaveTextContent('2×e^')
+  })
 })

@@ -87,3 +87,49 @@ describe('defaultWindowPos', () => {
     expect(pos.y).toBe(0)
   })
 })
+
+describe('defaultWindowPos under a sticky header', () => {
+  it('moves a window above the header down to the header bottom', () => {
+    const pos = defaultWindowPos({
+      column: rect(500, 900, -300, 800),
+      rail: rect(924, 1200),
+      viewport,
+      size,
+      minTop: 56,
+    })
+    expect(pos).toEqual({ x: 156, y: 56 })
+  })
+
+  it('keeps the column top when it is already below the header', () => {
+    const pos = defaultWindowPos({
+      column: rect(500, 900, 80, 800),
+      rail: rect(924, 1200),
+      viewport,
+      size,
+      minTop: 56,
+    })
+    expect(pos).toEqual({ x: 156, y: 80 })
+  })
+
+  it('lets the viewport bottom win over the header when the window is tall', () => {
+    const pos = defaultWindowPos({
+      column: rect(500, 900, -300, 590),
+      rail: rect(924, 1200),
+      viewport: { w: 1280, h: 600 },
+      size: { w: 320, h: 560 },
+      minTop: 56,
+    })
+    expect(pos).toEqual({ x: 156, y: 40 })
+  })
+
+  it('keeps the corner position below the header', () => {
+    const pos = defaultWindowPos({
+      column: rect(16, 900),
+      rail: rect(16, 1264, 820, 1000),
+      viewport: { w: 1280, h: 450 },
+      size,
+      minTop: 56,
+    })
+    expect(pos).toEqual({ x: 1280 - 320 - 16, y: 50 })
+  })
+})
