@@ -525,9 +525,10 @@ describe('pencil mark sanitising', () => {
     expect(dot.flightComputer.pencil.wind.marks).toEqual([
       { ...base, id: 1, kind: 'dot', x: 0.5, y: -0.5 },
     ])
-    expect(line.flightComputer.pencil.wind.marks).toEqual([
-      { ...base, id: 1, kind: 'line', x1: -0.5, y1: 0.1, x2: 0.5, y2: -0.5 },
-    ])
+    const [lineMark] = line.flightComputer.pencil.wind.marks
+    if (lineMark?.kind !== 'line') throw new Error('expected a line mark')
+    expect([lineMark.x1, lineMark.y1, lineMark.x2]).toEqual([-0.5, 0.1, 0.5])
+    expect(lineMark.y2).toBeCloseTo(-29 / 60, 9)
     expect(path.flightComputer.pencil.wind.marks).toEqual([
       {
         ...base,
@@ -539,6 +540,53 @@ describe('pencil mark sanitising', () => {
         ],
       },
     ])
+  })
+
+  const storedLine = (x1: number, y1: number, x2: number, y2: number) => {
+    const m = pencil({ ...base, kind: 'line', x1, y1, x2, y2 }).flightComputer.pencil.wind.marks.at(
+      -1,
+    )
+    if (m?.kind !== 'line') throw new Error('expected a line mark')
+    return m
+  }
+
+  it('keeps the angle of a line whose end lies past the right edge', () => {
+    const m = storedLine(0, 0, 1, 0.25)
+    expect([m.x1, m.y1]).toEqual([0, 0])
+    expect(m.x2).toBeCloseTo(0.5, 9)
+    expect(m.y2).toBeCloseTo(0.125, 9)
+  })
+
+  it('keeps the angle of a line whose end lies past the lower-left corner', () => {
+    const m = storedLine(0, 0, -1, -0.5)
+    expect([m.x1, m.y1]).toEqual([0, 0])
+    expect(m.x2).toBeCloseTo(-0.5, 9)
+    expect(m.y2).toBeCloseTo(-0.25, 9)
+  })
+
+  it('stores a line inside the bound with exactly its own values', () => {
+    expect(storedLine(0.1, 0.2, -0.3, 0.45)).toEqual({
+      ...base,
+      id: 1,
+      kind: 'line',
+      x1: 0.1,
+      y1: 0.2,
+      x2: -0.3,
+      y2: 0.45,
+    })
+  })
+
+  it('moves a start outside the bound to the edge and keeps an inside end', () => {
+    const m = storedLine(0.75, 0, 0, 0)
+    expect([m.x1, m.y1, m.x2, m.y2]).toEqual([0.5, 0, 0, 0])
+  })
+
+  it('keeps the angle of a line with both ends outside the bound', () => {
+    const m = storedLine(-1, 0.2, 1, 0.4)
+    expect(m.x1).toBeCloseTo(-0.5, 9)
+    expect(m.y1).toBeCloseTo(0.2, 9)
+    expect(m.x2).toBeCloseTo(0.5, 9)
+    expect(m.y2).toBeCloseTo(1 / 3, 9)
   })
 })
 

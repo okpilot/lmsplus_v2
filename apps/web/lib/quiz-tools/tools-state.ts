@@ -1,3 +1,4 @@
+import { clipSegment } from '@/lib/quiz-tools/mark-path'
 import {
   addMark,
   clearMarks,
@@ -170,12 +171,16 @@ function sanitisePencil(mark: NewPencilMark): NewPencilMark | undefined {
       return { ...mark, x: clampPencil(mark.x), y: clampPencil(mark.y) }
     case 'line':
       if (![mark.x1, mark.y1, mark.x2, mark.y2].every(Number.isFinite)) return undefined
-      return {
-        ...mark,
-        x1: clampPencil(mark.x1),
-        y1: clampPencil(mark.y1),
-        x2: clampPencil(mark.x2),
-        y2: clampPencil(mark.y2),
+      if ([mark.x1, mark.y1, mark.x2, mark.y2].every((n) => Math.abs(n) <= PENCIL_BOUND))
+        return mark
+      {
+        const x1 = clampPencil(mark.x1)
+        const y1 = clampPencil(mark.y1)
+        const end = clipSegment(
+          { x: x1 + PENCIL_BOUND, y: y1 + PENCIL_BOUND },
+          { x: mark.x2 + PENCIL_BOUND, y: mark.y2 + PENCIL_BOUND },
+        )
+        return { ...mark, x1, y1, x2: end.x - PENCIL_BOUND, y2: end.y - PENCIL_BOUND }
       }
     case 'path': {
       if (mark.pts.length < 1 || !mark.pts.every((p) => p.every(Number.isFinite))) return undefined
