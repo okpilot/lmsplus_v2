@@ -1,4 +1,5 @@
 import { clipSegment } from '@/lib/quiz-tools/mark-path'
+import { normaliseDividers, normalisePlotter } from './chart-tools'
 import {
   addMark,
   clearMarks,
@@ -292,12 +293,14 @@ function reduceTrays(s: ToolsState, a: ToolsAction): ToolsState | undefined {
     case 'fc/view':
       if (![a.view.z, a.view.fx, a.view.fy].every(Number.isFinite)) return s
       return setFc(s, { view: clampView(a.view) })
-    case 'plotter/set':
-      if (!Object.values(a.pose).every(Number.isFinite)) return s
-      return { ...s, plotter: a.pose }
-    case 'dividers/set':
-      if (!Object.values(a.pose).every(Number.isFinite)) return s
-      return { ...s, dividers: a.pose }
+    case 'plotter/set': {
+      const plotter = normalisePlotter(a.pose)
+      return plotter ? { ...s, plotter } : s
+    }
+    case 'dividers/set': {
+      const dividers = normaliseDividers(a.pose)
+      return dividers ? { ...s, dividers } : s
+    }
     default:
       return undefined
   }

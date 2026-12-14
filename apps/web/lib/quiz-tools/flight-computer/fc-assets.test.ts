@@ -78,7 +78,7 @@ describe('flight computer brand check', () => {
 
   it('names no brand in a public/quiz-tools file name', () => {
     const names = walk(join(web, 'public/quiz-tools')).map((f) => f.split('/').pop() ?? '')
-    expect(names).toHaveLength(16)
+    expect(names).toHaveLength(18)
     expect(names.filter((n) => BRAND.test(n))).toEqual([])
   })
 

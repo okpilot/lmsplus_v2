@@ -227,10 +227,10 @@ describe('flight computer and poses', () => {
     const s = run(
       initialToolsState,
       { type: 'plotter/set', pose: { x: 1, y: 2, rotation: 30 } },
-      { type: 'dividers/set', pose: { x: 3, y: 4, rotation: 5, spread: 20 } },
+      { type: 'dividers/set', pose: { x: 3, y: 4, rotation: 5, spread: 2 } },
     )
     expect(s.plotter).toEqual({ x: 1, y: 2, rotation: 30 })
-    expect(s.dividers).toEqual({ x: 3, y: 4, rotation: 5, spread: 20 })
+    expect(s.dividers).toEqual({ x: 3, y: 4, rotation: 5, spread: 2 })
   })
 })
 
@@ -861,5 +861,72 @@ describe('flight computer pencil history per side', () => {
     const next = toolsReducer(s, mark('calculator', 0.3))
     expect(next.flightComputer.pencil.wind.marks).toHaveLength(500)
     expect(xsOf(next, 'calculator')).toEqual([0.3])
+  })
+})
+
+describe('chart tool poses', () => {
+  const P = { x: 0.4, y: 0.2, rotation: 30 }
+  const D = { x: 0.6, y: 0.3, rotation: 10, spread: 0.16 }
+
+  it('stores a finite plotter pose and a finite dividers pose', () => {
+    expect(run(initialToolsState, { type: 'plotter/set', pose: P }).plotter).toEqual(P)
+    expect(run(initialToolsState, { type: 'dividers/set', pose: D }).dividers).toEqual(D)
+  })
+
+  it.each([
+    ['NaN x', { ...P, x: Number.NaN }],
+    ['infinite rotation', { ...P, rotation: Number.POSITIVE_INFINITY }],
+    ['x above 10', { ...P, x: 10.5 }],
+    ['y below -10', { ...P, y: -10.5 }],
+  ])('rejects a plotter pose with %s', (_n, pose) => {
+    expect(toolsReducer(initialToolsState, { type: 'plotter/set', pose })).toBe(initialToolsState)
+  })
+
+  it.each([
+    ['NaN spread', { ...D, spread: Number.NaN }],
+    ['negative spread', { ...D, spread: -0.01 }],
+    ['spread above 10', { ...D, spread: 10.5 }],
+    ['y above 10', { ...D, y: 11 }],
+  ])('rejects a dividers pose with %s', (_n, pose) => {
+    expect(toolsReducer(initialToolsState, { type: 'dividers/set', pose })).toBe(initialToolsState)
+  })
+
+  it('accepts the bounds themselves: spread 0 and spread 10', () => {
+    expect(
+      run(initialToolsState, { type: 'dividers/set', pose: { ...D, spread: 0 } }).dividers?.spread,
+    ).toBe(0)
+    expect(
+      run(initialToolsState, { type: 'dividers/set', pose: { ...D, spread: 10 } }).dividers?.spread,
+    ).toBe(10)
+  })
+
+  it.each([
+    [370, 10],
+    [-90, 270],
+    [720, 0],
+  ])('normalises plotter rotation %s to %s', (given, want) => {
+    const s = run(initialToolsState, { type: 'plotter/set', pose: { ...P, rotation: given } })
+    expect(s.plotter?.rotation).toBeCloseTo(want, 6)
+  })
+
+  it('normalises dividers rotation into [0, 360)', () => {
+    const s = run(initialToolsState, { type: 'dividers/set', pose: { ...D, rotation: -45 } })
+    expect(s.dividers?.rotation).toBeCloseTo(315, 6)
+  })
+
+  it('opens and closes each chart tool without touching its pose', () => {
+    const posed = run(
+      initialToolsState,
+      { type: 'plotter/set', pose: P },
+      { type: 'dividers/set', pose: D },
+    )
+    for (const tool of ['plotter', 'dividers'] as const) {
+      const opened = toolsReducer(posed, { type: 'tool/open', tool })
+      expect(opened.open).toEqual([tool])
+      const closed = toolsReducer(opened, { type: 'tool/close', tool })
+      expect(closed.open).toEqual([])
+      expect(closed.plotter).toEqual(P)
+      expect(closed.dividers).toEqual(D)
+    }
   })
 })

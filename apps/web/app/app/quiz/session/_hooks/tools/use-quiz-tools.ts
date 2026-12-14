@@ -6,7 +6,13 @@ import {
   INITIAL_CALCULATOR_STATE,
 } from '@/lib/quiz-tools/calculator/calculator-state'
 import type { Pt } from '@/lib/quiz-tools/figure-marks'
-import { initialToolsState, type ToolsAction, toolsReducer } from '@/lib/quiz-tools/tools-state'
+import {
+  type DividersPose,
+  initialToolsState,
+  type PlotterPose,
+  type ToolsAction,
+  toolsReducer,
+} from '@/lib/quiz-tools/tools-state'
 import { useMarkActions } from './use-mark-actions'
 import { focusIfReachable, focusIfVisible, useWindowTools } from './use-window-tools'
 
@@ -46,6 +52,30 @@ function useViewerActions(dispatch: Dispatch<ToolsAction>) {
   return { openViewer, closeViewer, dismissViewer }
 }
 
+/** Protractor and dividers: shown on the chart while the viewer is open; poses outlive hiding them. */
+function useChartToolActions(open: readonly string[], dispatch: Dispatch<ToolsAction>) {
+  const toggleChartTool = useCallback(
+    (tool: 'plotter' | 'dividers') =>
+      dispatch({ type: open.includes(tool) ? 'tool/close' : 'tool/open', tool }),
+    [open, dispatch],
+  )
+  const setPlotter = useCallback(
+    (pose: PlotterPose) => dispatch({ type: 'plotter/set', pose }),
+    [dispatch],
+  )
+  const setDividers = useCallback(
+    (pose: DividersPose) => dispatch({ type: 'dividers/set', pose }),
+    [dispatch],
+  )
+  return {
+    plotterOpen: open.includes('plotter'),
+    dividersOpen: open.includes('dividers'),
+    toggleChartTool,
+    setPlotter,
+    setDividers,
+  }
+}
+
 /**
  * Tool UI state for the whole quiz page. Lives above the per-question body, so the
  * calculator keeps its input, memory and angle mode across question navigation.
@@ -56,6 +86,7 @@ export function useQuizTools() {
   const cardActions = useCardActions(dispatchTools)
   const markActions = useMarkActions(dispatchTools)
   const viewerActions = useViewerActions(dispatchTools)
+  const chartTools = useChartToolActions(tools.open, dispatchTools)
   const windows = useWindowTools({ open: tools.open, dispatch: dispatchTools })
   const moveCalculator = useCallback((pos: Pt) => {
     dispatchTools({ type: 'window/move', tool: 'calculator', pos })
@@ -80,6 +111,9 @@ export function useQuizTools() {
     ink: tools.ink,
     figures: tools.figures,
     ...markActions,
+    ...chartTools,
+    plotter: tools.plotter,
+    dividers: tools.dividers,
     calc,
     dispatchCalc,
     moveCalculator,

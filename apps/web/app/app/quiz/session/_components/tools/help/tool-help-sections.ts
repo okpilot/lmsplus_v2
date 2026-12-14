@@ -1,6 +1,6 @@
 export type HelpSection = { id: string; heading: string; text: string; desktopOnly?: true }
 
-/** One card for every tool. Protractor and Dividers rows arrive with those tools. */
+/** One card for every tool. */
 export const TOOL_HELP: readonly HelpSection[] = [
   {
     id: 'windows',
@@ -10,7 +10,17 @@ export const TOOL_HELP: readonly HelpSection[] = [
   {
     id: 'chart',
     heading: 'Chart',
-    text: 'Wheel or pinch zooms. Drag empty chart to pan. Fit resets. On a tablet turn Draw off to pan.',
+    text: 'Wheel or pinch zooms. Drag empty chart to pan. Fit resets. On a tablet turn Draw off to pan. With Draw on, dragging a tool moves the tool; dragging empty chart draws.',
+  },
+  {
+    id: 'protractor',
+    heading: 'Protractor',
+    text: 'In the figure viewer, the Protractor button shows or hides it. Drag its centre or frosted edge to put its centre on your start point. Drag the red N to turn it until its lines follow the meridians. Read the course where your line crosses the scale.',
+  },
+  {
+    id: 'dividers',
+    heading: 'Dividers',
+    text: 'In the figure viewer, the Dividers button shows or hides them. Drag each tip onto a point. Drag the hinge to move both tips; drag the red knob to turn them. Lay them on the scale bar to read the distance.',
   },
   {
     id: 'flight-computer',

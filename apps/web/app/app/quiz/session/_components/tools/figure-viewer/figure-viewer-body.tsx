@@ -1,6 +1,7 @@
 'use client'
 
 import { type PointerEvent, type RefObject, useLayoutEffect, useMemo, useRef } from 'react'
+import type { Size } from '@/lib/quiz-tools/clamp'
 import { DEFAULT_IMAGE_SIZE } from '@/lib/quiz-tools/figure-view'
 import { useFigureGestures } from '../../../_hooks/tools/use-figure-gestures'
 import { useFigureView } from '../../../_hooks/tools/use-figure-view'
@@ -8,6 +9,7 @@ import { useIsDesktop } from '../../../_hooks/tools/use-is-desktop'
 import type { QuizTools } from '../../../_hooks/tools/use-quiz-tools'
 import { useViewerAnnotation } from '../../../_hooks/tools/use-viewer-annotation'
 import type { useQuizSession } from '../../../_hooks/use-quiz-session'
+import { ChartToolsLayer } from './chart-tools/chart-tools-layer'
 import { FigureAnnotationBar } from './figure-annotation-bar'
 import { FigureCard } from './figure-card'
 import { FigureCardBody } from './figure-card-body'
@@ -61,6 +63,47 @@ function useCancelGesture(
   }, [ref, handler])
 }
 
+type OverlayArgs = {
+  ann: Pick<ReturnType<typeof useViewerAnnotation>, 'marks' | 'draftRef'>
+  base: Size
+  z: number
+  tools: QuizTools
+}
+
+/** Marks, then the protractor and dividers, drawn inside the zoomed surface. */
+function useFigureOverlay({ ann, base, z, tools }: OverlayArgs) {
+  const { plotter, dividers, plotterOpen, dividersOpen, setPlotter, setDividers } = tools
+  return useMemo(
+    () => (
+      <>
+        <FigureMarksLayer marks={ann.marks} base={base} draftRef={ann.draftRef} />
+        <ChartToolsLayer
+          base={base}
+          z={z}
+          plotter={plotter}
+          dividers={dividers}
+          plotterOpen={plotterOpen}
+          dividersOpen={dividersOpen}
+          onPlotter={setPlotter}
+          onDividers={setDividers}
+        />
+      </>
+    ),
+    [
+      ann.marks,
+      ann.draftRef,
+      base,
+      z,
+      plotter,
+      dividers,
+      plotterOpen,
+      dividersOpen,
+      setPlotter,
+      setDividers,
+    ],
+  )
+}
+
 /** Toolbar and stage. Mounted per question, so zoom and pan reset when the figure changes. */
 export function FigureViewerBody({
   imageUrl,
@@ -90,10 +133,7 @@ export function FigureViewerBody({
     onWheelZoom: ann.resync,
   })
   useCancelGesture(cancelGestureRef, ann.onAnyPointerDown)
-  const overlay = useMemo(
-    () => <FigureMarksLayer marks={ann.marks} base={markBase} draftRef={ann.draftRef} />,
-    [ann.marks, markBase, ann.draftRef],
-  )
+  const overlay = useFigureOverlay({ ann, base: markBase, z: fv.view.z, tools })
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: delegates zoom keys from the focusable toolbar and stage inside it
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={(e) => ann.onKeyDown(e, onKeyDown)}>

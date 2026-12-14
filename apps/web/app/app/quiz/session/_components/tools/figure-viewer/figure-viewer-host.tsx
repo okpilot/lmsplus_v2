@@ -56,7 +56,7 @@ export function FigureViewerHost({
         <DialogOverlay />
         <DialogPrimitive.Popup
           initialFocus={initialFocus}
-          onPointerDown={(e) => cancelGestureRef.current?.(e)}
+          onPointerDownCapture={(e) => cancelGestureRef.current?.(e)}
           className="fixed inset-0 z-overlay flex flex-col overflow-hidden bg-popover text-popover-foreground outline-none sm:inset-6 sm:rounded-sheet sm:shadow-overlay sm:ring-surface sm:ring-border"
         >
           <DialogTitle className="sr-only">Figure viewer</DialogTitle>

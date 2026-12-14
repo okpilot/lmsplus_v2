@@ -1,6 +1,6 @@
 'use client'
 
-import { Calculator, Disc3 } from 'lucide-react'
+import { Angle, Calculator, Disc3, DraftingCompass } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useIsDesktop } from '../../../_hooks/tools/use-is-desktop'
 import type { QuizTools } from '../../../_hooks/tools/use-quiz-tools'
@@ -9,12 +9,22 @@ export type ViewerToolProps = Pick<
   QuizTools,
   'calculatorOpen' | 'openCalculator' | 'closeCalculator'
 > &
-  Partial<Pick<QuizTools, 'flightComputerOpen' | 'toggleFlightComputer'>>
+  Partial<
+    Pick<
+      QuizTools,
+      | 'flightComputerOpen'
+      | 'toggleFlightComputer'
+      | 'plotterOpen'
+      | 'dividersOpen'
+      | 'toggleChartTool'
+    >
+  >
 
-/** Calculator and Flight computer toggles of the viewer toolbar; the flight computer is not on a phone. */
+/** Calculator, Flight computer, Protractor and Dividers toggles of the viewer toolbar; the flight computer is not on a phone. */
 export function ViewerToolToggles({ tools }: Readonly<{ tools: ViewerToolProps }>) {
   const { calculatorOpen, openCalculator, closeCalculator } = tools
   const { flightComputerOpen, toggleFlightComputer } = tools
+  const { plotterOpen, dividersOpen, toggleChartTool } = tools
   const desktop = useIsDesktop()
   return (
     <>
@@ -43,6 +53,32 @@ export function ViewerToolToggles({ tools }: Readonly<{ tools: ViewerToolProps }
         >
           <Disc3 />
         </Button>
+      )}
+      {toggleChartTool && (
+        <>
+          <Button
+            type="button"
+            variant="toggle"
+            size="icon-sm"
+            aria-label="Protractor"
+            data-testid="viewer-protractor"
+            aria-pressed={plotterOpen ?? false}
+            onClick={() => toggleChartTool('plotter')}
+          >
+            <Angle />
+          </Button>
+          <Button
+            type="button"
+            variant="toggle"
+            size="icon-sm"
+            aria-label="Dividers"
+            data-testid="viewer-dividers"
+            aria-pressed={dividersOpen ?? false}
+            onClick={() => toggleChartTool('dividers')}
+          >
+            <DraftingCompass />
+          </Button>
+        </>
       )}
     </>
   )
