@@ -8,10 +8,10 @@ export function viewerAllowed(a: {
   takenOver: boolean
   connectionBlocked: boolean
   discoveryConfirmOpen: boolean
-  hasFigure: boolean
+  canOpenFigure: boolean
 }): boolean {
   return (
-    a.hasFigure &&
+    a.canOpenFigure &&
     !(a.showFinishDialog || a.takenOver || a.connectionBlocked || a.discoveryConfirmOpen)
   )
 }

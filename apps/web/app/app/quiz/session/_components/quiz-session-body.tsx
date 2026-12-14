@@ -68,7 +68,7 @@ export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProp
           }
         />
         <QuizToolsHost tools={tools} viewerVisible={session.viewerVisible} />
-        {imageUrl && (
+        {session.viewerAllowed && imageUrl && (
           <FigureViewerHost
             session={session}
             imageUrl={imageUrl}

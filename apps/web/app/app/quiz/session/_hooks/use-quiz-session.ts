@@ -33,7 +33,8 @@ export function useQuizSession(props: Readonly<QuizSessionProps>) {
     takenOver,
     connectionBlocked,
     discoveryConfirmOpen: ui.leave.discoveryConfirmOpen,
-    hasFigure: Boolean(s.question?.question_image_url),
+    canOpenFigure:
+      Boolean(s.question?.question_image_url) && s.question?.question_type !== 'diagram_label',
   })
   const viewerVisible = tools.viewerOpen && canViewFigure
   useViewerGuard({ open: tools.viewerOpen, allowed: canViewFigure, close: tools.dismissViewer })

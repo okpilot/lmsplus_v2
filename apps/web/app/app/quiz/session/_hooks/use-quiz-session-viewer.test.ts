@@ -106,4 +106,29 @@ describe('useQuizSession figure viewer', () => {
     expect(result.current.viewerVisible).toBe(false)
     expect(lastEnabled()).toBe(true)
   })
+
+  it('does not show the viewer on a diagram_label question that has an image', () => {
+    const { result } = run({
+      question: { options: [], question_image_url: 'x', question_type: 'diagram_label' },
+    })
+    act(() => result.current.tools.openViewer())
+    expect(result.current.viewerAllowed).toBe(false)
+    expect(result.current.viewerVisible).toBe(false)
+    expect(lastEnabled()).toBe(true)
+  })
+
+  it('hides an open viewer when the question switches to a diagram_label question with an image', () => {
+    const { result, rerender } = run()
+    act(() => result.current.tools.openViewer())
+    expect(result.current.viewerVisible).toBe(true)
+    m.state.mockReturnValue({
+      question: { options: [], question_image_url: 'x', question_type: 'diagram_label' },
+      currentIndex: 1,
+      isExam: false,
+      showFinishDialog: false,
+    })
+    rerender()
+    expect(result.current.viewerVisible).toBe(false)
+    expect(lastEnabled()).toBe(true)
+  })
 })
