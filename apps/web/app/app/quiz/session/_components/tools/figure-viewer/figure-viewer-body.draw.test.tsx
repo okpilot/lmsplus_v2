@@ -372,8 +372,11 @@ describe('drawing in the figure viewer', () => {
 
   it('undoes, redoes and clears with the buttons and disables them when idle', async () => {
     const { user, stage } = await openDrawing()
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Clear all marks' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'Clear all marks' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     drag(stage, [100, 100], [300, 200])
     drag(stage, [120, 120], [320, 220])
     await user.click(screen.getByRole('button', { name: 'Undo' }))
@@ -382,7 +385,7 @@ describe('drawing in the figure viewer', () => {
     expect(marks()).toHaveLength(2)
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     drag(stage, [140, 140], [340, 240])
-    expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Redo' })).toHaveAttribute('aria-disabled', 'true')
     await user.click(screen.getByRole('button', { name: 'Clear all marks' }))
     expect(marks()).toHaveLength(0)
   })
@@ -393,10 +396,16 @@ describe('drawing in the figure viewer', () => {
     drag(stage, [120, 120], [320, 220])
     await user.click(screen.getByRole('button', { name: 'Clear all marks' }))
     expect(marks()).toHaveLength(0)
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Undo' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     expect(marks()).toHaveLength(2)
-    expect(screen.getByRole('button', { name: 'Clear all marks' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Clear all marks' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
   })
 
   it('draws no mark for an ellipse dragged only vertically', async () => {

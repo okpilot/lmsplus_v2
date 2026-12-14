@@ -14,6 +14,8 @@ export type EraseStroke = {
   tolPx: number
   start: Pt
   last: Pt
+  /** Where the next sweep segment starts; undefined after the rect changed. */
+  sweepFrom: Pt | undefined
   dragging: boolean
   touched: number[]
   tapHit: number | undefined
@@ -42,6 +44,7 @@ export function beginErase(a: {
     tolPx: tolFor(rect, base),
     start: client,
     last: client,
+    sweepFrom: client,
     dragging: false,
     touched: [],
     tapHit: undefined,
@@ -66,13 +69,17 @@ export function extendErase(a: {
   base: Size
 }): EraseStroke {
   const { to, rect, base } = a
+  const moved = ['left', 'top', 'width', 'height'].some(
+    (k) => rect[k as keyof NormRect] !== a.s.rect[k as keyof NormRect],
+  )
   const s = { ...a.s, rect, tolPx: tolFor(rect, base) }
+  const anchor = moved ? undefined : s.sweepFrom
   const dragging = s.dragging || Math.hypot(to.x - s.start.x, to.y - s.start.y) >= TAP_PX
-  if (!dragging) return { ...s, last: to }
-  const from = s.dragging ? s.last : s.start
+  if (!dragging) return { ...s, last: to, sweepFrom: anchor }
   const touched = new Set(s.touched)
-  for (const q of sample(from, to, s.tolPx / 2)) for (const id of hitsAt(s, q)) touched.add(id)
-  return { ...s, dragging, last: to, touched: [...touched] }
+  for (const q of anchor ? sample(anchor, to, s.tolPx / 2) : [to])
+    for (const id of hitsAt(s, q)) touched.add(id)
+  return { ...s, dragging, last: to, sweepFrom: to, touched: [...touched] }
 }
 
 /** Ids to erase at pointerup: every touched mark after a drag, the topmost one under a tap. */

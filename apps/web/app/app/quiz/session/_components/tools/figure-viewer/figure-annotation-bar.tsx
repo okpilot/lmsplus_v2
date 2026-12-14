@@ -94,6 +94,8 @@ function HistoryGroup(p: Readonly<HistoryProps>) {
           size="icon"
           aria-label={label}
           disabled={!on}
+          focusableWhenDisabled
+          className="aria-disabled:opacity-disabled"
           onClick={click}
         >
           <Icon />

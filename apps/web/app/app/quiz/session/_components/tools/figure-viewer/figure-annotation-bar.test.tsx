@@ -60,11 +60,14 @@ describe('FigureAnnotationBar', () => {
     ]).toEqual([1, 1, 1])
   })
 
-  it('disables Undo, Redo and Clear when they have nothing to do', () => {
+  it('marks Undo, Redo and Clear unavailable but focusable when they have nothing to do', () => {
     setup({ canUndo: false, canRedo: false, canClear: false })
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Clear all marks' })).toBeDisabled()
+    for (const name of ['Undo', 'Redo', 'Clear all marks']) {
+      const b = screen.getByRole('button', { name })
+      expect(b).toHaveAttribute('aria-disabled', 'true')
+      expect(b).not.toHaveAttribute('disabled')
+      expect(b.className).toContain('aria-disabled:opacity-disabled')
+    }
   })
 
   it('offers the Eraser as a fifth shape tool that shows pressed when chosen', async () => {

@@ -73,3 +73,39 @@ describe('erase gesture', () => {
     })
   })
 })
+
+describe('erase after the figure rect changes mid-gesture', () => {
+  const mark = [line(1, [400, 150], [400, 250])]
+  const zoomed = { left: -400, top: 0, width: 2400, height: 400 }
+  const moveIn = (s: ReturnType<typeof start>, r: typeof rect, x: number, y: number) =>
+    extendErase({ s, to: { x, y }, rect: r, base })
+
+  it('does not erase a mark the old segment crosses only under the new rect after a zoom', () => {
+    let s = start(mark, 100, 350)
+    s = moveIn(s, rect, 120, 350)
+    expect(s.dragging).toBe(true)
+    s = moveIn(s, zoomed, 1000, 200)
+    expect(erasedIds(s)).toEqual([])
+  })
+
+  it('does not erase from the start point when the rect changes during the tap phase', () => {
+    let s = start(mark, 100, 350)
+    s = moveIn(s, zoomed, 101, 350)
+    expect(s.dragging).toBe(false)
+    s = moveIn(s, zoomed, 1000, 200)
+    expect(s.dragging).toBe(true)
+    expect(erasedIds(s)).toEqual([])
+  })
+
+  it('still erases a mark crossed by a fast drag when the rect is unchanged', () => {
+    const s = moveIn(start(mark, 100, 350), rect, 700, 100)
+    expect(erasedIds(s)).toEqual([1])
+  })
+
+  it('keeps the tap hit when the rect changes and the pointer is released as a tap', () => {
+    let s = start(mark, 400, 200)
+    s = moveIn(s, zoomed, 401, 200)
+    expect(s.dragging).toBe(false)
+    expect(erasedIds(s)).toEqual([1])
+  })
+})

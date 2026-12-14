@@ -193,6 +193,24 @@ test.describe('Quiz figure annotation', () => {
     await expect(viewer).toBeHidden()
   })
 
+  // Regression: passes on HEAD under the default headless shell (focus/keydown differs from full Chrome).
+  test('desktop: Control+z after Clear all marks restores the mark and D still turns Draw off', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await startStudyQuiz(page, 10, '050')
+    const viewer = await openDraw(page)
+    const marks = viewer.getByTestId('figure-mark')
+    await dragFrac(page, surfaceOf(viewer), 0.2, 0.5)
+    await expect(marks).toHaveCount(1)
+    await viewer.getByRole('button', { name: 'Clear all marks' }).click()
+    await expect(marks).toHaveCount(0)
+    await page.keyboard.press('Control+z')
+    await expect(marks).toHaveCount(1)
+    await page.keyboard.press('d')
+    await expect(viewer.getByTestId('draw-toggle')).toHaveAttribute('aria-pressed', 'false')
+  })
+
   test('desktop: dragging the card or the calculator never draws', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await startStudyQuiz(page, 10, '050')
