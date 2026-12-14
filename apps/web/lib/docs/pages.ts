@@ -159,7 +159,7 @@ export async function buildDocSearchIndex(): Promise<DocSearchEntry[]> {
       return {
         slug: page.slug,
         title: page.title,
-        summary,
+        summary: plainText(summary),
         sections: sections.map(({ id, heading, body }) => ({ id, heading, text: plainText(body) })),
       }
     }),

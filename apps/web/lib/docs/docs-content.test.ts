@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { parseDocMarkdown } from './pages'
 
 const DOCS_DIR = join(__dirname, '..', '..', 'content', 'docs')
 
@@ -45,5 +46,21 @@ describe('docs content facts', () => {
 
     expect(slugs.length).toBeGreaterThan(0)
     expect(files).toEqual(slugs)
+  })
+
+  it('gives every section of every page a non-empty id that is unique within the page', () => {
+    const manifest = JSON.parse(read('pages.json') || '{"pages":[]}') as {
+      pages: { slug: string }[]
+    }
+    expect(manifest.pages.length).toBeGreaterThan(0)
+
+    const problems = manifest.pages.flatMap((page) => {
+      const ids = parseDocMarkdown(read(`${page.slug}.md`)).sections.map((s) => s.id)
+      const empty = ids.includes('') ? [`${page.slug}: empty id`] : []
+      const dupes = ids.filter((id, i) => ids.indexOf(id) !== i).map((id) => `${page.slug}: ${id}`)
+      return [...empty, ...dupes]
+    })
+
+    expect(problems).toEqual([])
   })
 })
