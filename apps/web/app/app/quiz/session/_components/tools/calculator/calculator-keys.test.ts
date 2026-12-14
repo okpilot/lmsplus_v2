@@ -13,6 +13,10 @@ describe('keyToAction', () => {
     expect(keyToAction(ev(k))).toMatchObject({ type: 'insert' })
   })
 
+  it('inserts a decimal point for the comma key', () => {
+    expect(keyToAction(ev(','))).toEqual({ type: 'insert', text: '.' })
+  })
+
   it.each(['Enter', '='])('evaluates on %s', (k) => {
     expect(keyToAction(ev(k))).toEqual({ type: 'equals' })
   })

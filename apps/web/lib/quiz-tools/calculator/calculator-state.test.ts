@@ -171,37 +171,28 @@ describe('angle mode', () => {
     expect(s.result).toBe('1')
   })
 
-  it('clears the display and keeps ans and memory when the angle changes after a result', () => {
-    const deg = { ...typeThenEquals('sin(30)'), memory: 3 }
-    expect(deg.result).toBe('0.5')
-    const rad = calculatorReducer(deg, { type: 'setAngle', angle: 'RAD' })
-    expect(rad).toMatchObject({
-      input: '',
-      result: null,
-      status: 'editing',
+  it('keeps typed input when the angle changes while editing', () => {
+    const s = calculatorReducer(withInput('sin(30)'), { type: 'setAngle', angle: 'RAD' })
+    expect(s).toMatchObject({ input: 'sin(30)', angle: 'RAD', status: 'editing', result: null })
+  })
+
+  it('keeps input, result and status when the angle changes after a result', () => {
+    const before = typeThenEquals('sin(30)')
+    expect(before.result).toBe('0.5')
+    const after = calculatorReducer(before, { type: 'setAngle', angle: 'RAD' })
+    expect(after).toMatchObject({
+      input: before.input,
+      result: before.result,
+      status: before.status,
       angle: 'RAD',
-      ans: 0.5,
-      memory: 3,
     })
-    expect(typeThenEquals('Ans', rad).result).toBe('0.5')
   })
 
-  it('shows the earlier result as Ans after the angle changes', () => {
-    const s = typeThenEquals('+1', typeThenEquals('5'))
-    expect(s.result).toBe('6')
-    const rad = calculatorReducer(s, { type: 'setAngle', angle: 'RAD' })
-    expect(rad).toMatchObject({ input: '', result: null })
-    expect(typeThenEquals('Ans', rad).result).toBe('6')
-  })
-
-  it('clears typed input when the angle changes while editing', () => {
-    const s = calculatorReducer(withInput('2+3'), { type: 'setAngle', angle: 'RAD' })
-    expect(s).toMatchObject({ input: '', result: null, angle: 'RAD', status: 'editing' })
-  })
-
-  it('clears an error display when the angle changes', () => {
-    const s = calculatorReducer(typeThenEquals('1÷0'), { type: 'setAngle', angle: 'RAD' })
-    expect(s).toMatchObject({ input: '', result: null, status: 'editing', angle: 'RAD' })
+  it('keeps an error display when the angle changes', () => {
+    const before = typeThenEquals('1÷0')
+    expect(before.status).toBe('error')
+    const after = calculatorReducer(before, { type: 'setAngle', angle: 'RAD' })
+    expect(after).toMatchObject({ input: before.input, status: 'error', angle: 'RAD' })
   })
 
   it('returns the same state when the angle is already the current one', () => {
@@ -573,9 +564,57 @@ describe('power key after a number', () => {
     expect(s.input).toBe('210^')
   })
 
-  it('removes the whole 10 and caret with DEL after the key, keeping the multiplication sign and the 10', () => {
+  it('removes the whole multiplication sign, 10 and caret with DEL right after the 10ˣ key', () => {
     const s = run([{ type: 'insert', text: '2' }, power10, { type: 'delete' }])
-    expect(s.input).toBe('2×10')
+    expect(s.input).toBe('2')
+  })
+
+  it('removes the whole 10 and caret with DEL after the 10ˣ key on an empty input', () => {
+    expect(run([power10, { type: 'delete' }]).input).toBe('')
+  })
+
+  it('removes the whole multiplication sign and e caret with DEL right after the eˣ key', () => {
+    const s = run([{ type: 'insert', text: '2' }, powerE, { type: 'delete' }])
+    expect(s.input).toBe('2')
+  })
+
+  it('removes the whole template with DEL after SHIFT follows the 10ˣ key', () => {
+    const s = run([{ type: 'insert', text: '2' }, power10, { type: 'shift' }, { type: 'delete' }])
+    expect(s.input).toBe('2')
+  })
+
+  it('removes one character at a time with DEL once a digit follows the 10ˣ key', () => {
+    const s = run([{ type: 'insert', text: '2' }, power10, { type: 'insert', text: '3' }])
+    const once = run([{ type: 'delete' }], s)
+    expect(once.input).toBe('2×10^')
+    expect(run([{ type: 'delete' }], once).input).toBe('2×10')
+  })
+
+  it('keeps the power template fresh only until the next non-shift action', () => {
+    const s = run([{ type: 'insert', text: '2' }, power10, { type: 'insert', text: '3' }])
+    expect(s.powerTail).toBeNull()
+  })
+
+  it('records the inserted template after the 10ˣ key', () => {
+    expect(run([{ type: 'insert', text: '2' }, power10]).powerTail).toBe('×10^')
+  })
+
+  it('starts with no fresh power template', () => {
+    expect(INIT.powerTail).toBeNull()
+  })
+
+  it('clears the fresh power template on a no-op action, giving a new state', () => {
+    const s = run([{ type: 'insert', text: '2' }, power10])
+    const after = calculatorReducer(s, { type: 'setAngle', angle: s.angle })
+    expect(after).not.toBe(s)
+    expect(after).toMatchObject({ input: '2×10^', powerTail: null })
+  })
+
+  it('keeps the same state when the power key is rejected by the length cap', () => {
+    const s = withInput('1'.repeat(255))
+    const after = calculatorReducer(s, power10)
+    expect(after).toBe(s)
+    expect(after.powerTail).toBeNull()
   })
 
   it('removes only the caret with DEL after typed digits and a caret', () => {
@@ -591,10 +630,10 @@ describe('power key after a number', () => {
     expect(run([{ type: 'delete' }], s).input).toBe('e')
   })
 
-  it('removes only the caret with DEL after the constant e then the e to the power key', () => {
+  it('removes the whole e caret with DEL after the constant e then the e to the power key', () => {
     const s = run([{ type: 'insert', text: 'e' }, powerE])
     expect(s.input).toBe('ee^')
-    expect(run([{ type: 'delete' }], s).input).toBe('ee')
+    expect(run([{ type: 'delete' }], s).input).toBe('e')
   })
 
   it('ends shift after the key', () => {

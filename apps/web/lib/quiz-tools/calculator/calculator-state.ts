@@ -12,6 +12,8 @@ export type CalculatorState = {
   angle: AngleMode
   resultFormat: ResultFormat
   shift: boolean
+  /** Text the last power key inserted; DEL removes it whole while it is fresh. */
+  powerTail: string | null
 }
 export type CalculatorAction =
   | { type: 'shift' }
@@ -34,6 +36,7 @@ export const INITIAL_CALCULATOR_STATE: CalculatorState = {
   angle: 'DEG',
   resultFormat: 'decimal',
   shift: false,
+  powerTail: null,
 }
 
 const ANS_PREFIX_OPERATORS = ['+', '-', '−', '×', '÷', '*', '/', '^', '²', '⁻¹']
@@ -67,13 +70,20 @@ function insert(state: CalculatorState, text: string): CalculatorState {
 /** 10ˣ / eˣ key: after a number or angle marker the power multiplies it, as on the Casio. */
 function power(state: CalculatorState, base: '10' | 'e'): CalculatorState {
   const multiplies = state.status !== 'result' && NUMBER_END.test(state.input)
-  return insert(state, `${multiplies ? '×' : ''}${base}^`)
+  const tail = `${multiplies ? '×' : ''}${base}^`
+  const next = insert(state, tail)
+  return next === state ? state : { ...next, powerTail: tail }
 }
 
 function deleteLast(state: CalculatorState): CalculatorState {
+  const { powerTail } = state
+  const input =
+    powerTail && state.input.endsWith(powerTail)
+      ? state.input.slice(0, -powerTail.length)
+      : state.input.replace(LAST_TOKEN, '')
   return {
     ...state,
-    input: state.input.replace(LAST_TOKEN, ''),
+    input,
     status: 'editing',
     result: null,
   }
@@ -95,7 +105,7 @@ function equals(state: CalculatorState): CalculatorState {
 
 function setAngle(state: CalculatorState, angle: AngleMode): CalculatorState {
   if (angle === state.angle) return state
-  return { ...state, angle, input: '', result: null, status: 'editing' }
+  return { ...state, angle }
 }
 
 function toggleDms(state: CalculatorState): CalculatorState {
@@ -194,5 +204,12 @@ export function calculatorReducer(
   action: CalculatorAction,
 ): CalculatorState {
   const next = applyAction(state, action)
-  return state.shift && action.type !== 'shift' ? { ...next, shift: false } : next
+  const clearShift = state.shift && action.type !== 'shift'
+  const clearTail = next.powerTail !== null && action.type !== 'power' && action.type !== 'shift'
+  if (!clearShift && !clearTail) return next
+  return {
+    ...next,
+    ...(clearShift && { shift: false }),
+    ...(clearTail && { powerTail: null }),
+  }
 }

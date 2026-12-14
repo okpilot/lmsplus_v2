@@ -142,6 +142,7 @@ const TYPED: Record<string, string> = {
   ')': ')',
   '^': '^',
   '.': '.',
+  ',': '.',
 }
 
 /** Maps a typed key to a calculator action; null when the key is not a calculator key. */
