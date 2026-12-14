@@ -163,6 +163,24 @@ test.describe('Quiz figure viewer', () => {
     await expect(page.getByTestId('toolbox-calculator')).toBeFocused()
   })
 
+  test('desktop: Escape in the calculator opened from the header leaves focus on the viewer Calculator button', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await startStudyQuiz(page, 10, '050')
+    await page.getByTestId('toolbox-calculator').click()
+    const calc = page.getByRole('dialog', { name: 'Calculator' })
+    await expect(calc).toBeVisible()
+    await reachFigureQuestion(page).click()
+    const viewer = page.getByRole('dialog', { name: 'Figure viewer' })
+    await expect(viewer).toBeVisible()
+    await expect.poll(() => calc.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(calc).toBeHidden()
+    await expect(viewer).toBeVisible()
+    await expect(viewer.getByTestId('viewer-calculator')).toBeFocused()
+  })
+
   test.describe('phone', () => {
     test.use({ hasTouch: true })
 

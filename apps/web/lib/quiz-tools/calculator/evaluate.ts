@@ -128,13 +128,29 @@ function snap(v: number, rad: number): number {
 
 function isTangentPole(p: Parser, x: number): boolean {
   if (p.ctx.angle === 'DEG') return Number((((x % 180) + 180) % 180).toPrecision(14)) === 90
-  return nearInteger(x / Math.PI - 0.5)
+  return Math.abs(x) < RAD_POLE_TEST_LIMIT && nearInteger(x / Math.PI - 0.5)
 }
 
 function tangent(p: Parser, x: number): number {
   if (isTangentPole(p, x)) return fail(p)
   const rad = toRadians(p, x)
   return snap(Math.tan(rad), rad)
+}
+
+const DEG_INPUT_LIMIT = 9e9
+const RAD_INPUT_LIMIT = 157079632.7
+/** Beyond this the spacing of x/π makes the 1e-14 pole test meaningless. */
+const RAD_POLE_TEST_LIMIT = 100
+
+/** Trigonometric input range (Casio fx-991ES): DEG |x| < 9e9, RAD |x| < 157079632.7. */
+function trigInRange(p: Parser, x: number): boolean {
+  return Math.abs(x) < (p.ctx.angle === 'DEG' ? DEG_INPUT_LIMIT : RAD_INPUT_LIMIT)
+}
+
+function trigonometric(p: Parser, x: number, fn: (rad: number) => number): number {
+  if (!trigInRange(p, x)) return fail(p)
+  const rad = toRadians(p, x)
+  return snap(fn(rad), rad)
 }
 
 function logarithm(p: Parser, x: number, fn: (v: number) => number): number {
@@ -148,11 +164,11 @@ function inverse(p: Parser, x: number, fn: (v: number) => number): number {
 function applyFunction(p: Parser, name: string, x: number): number {
   switch (name) {
     case 'sin':
-      return snap(Math.sin(toRadians(p, x)), toRadians(p, x))
+      return trigonometric(p, x, Math.sin)
     case 'cos':
-      return snap(Math.cos(toRadians(p, x)), toRadians(p, x))
+      return trigonometric(p, x, Math.cos)
     case 'tan':
-      return tangent(p, x)
+      return trigInRange(p, x) ? tangent(p, x) : fail(p)
     case 'asin':
       return inverse(p, x, Math.asin)
     case 'acos':

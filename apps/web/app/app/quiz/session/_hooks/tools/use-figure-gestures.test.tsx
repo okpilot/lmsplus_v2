@@ -42,7 +42,14 @@ function pointer(el: Element, type: string, id: number, x: number, y: number) {
   el.dispatchEvent(e)
 }
 
+const PATCHED = [
+  [Element.prototype, 'setPointerCapture'],
+  [Element.prototype, 'getBoundingClientRect'],
+] as const
+let saved: Array<PropertyDescriptor | undefined>
+
 beforeEach(() => {
+  saved = PATCHED.map(([proto, m]) => Object.getOwnPropertyDescriptor(proto, m))
   view = INITIAL_VIEW
   set.mockReset()
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
@@ -57,6 +64,11 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  PATCHED.forEach(([proto, m], i) => {
+    const d = saved[i]
+    if (d) Object.defineProperty(proto, m, d)
+    else delete (proto as unknown as Record<string, unknown>)[m]
+  })
 })
 
 describe('figure gestures', () => {

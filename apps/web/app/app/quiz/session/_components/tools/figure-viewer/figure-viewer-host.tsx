@@ -16,7 +16,8 @@ type FigureViewerHostProps = {
 
 /** Focus the open calculator, else the figure stage. */
 const initialFocus = () =>
-  document.querySelector<HTMLElement>('[data-quiz-tool="calculator"], [data-figure-stage]')
+  document.querySelector<HTMLElement>('[data-quiz-tool="calculator"]') ??
+  document.querySelector<HTMLElement>('[data-figure-stage]')
 
 /**
  * Full-screen modal over the quiz. No transform or animation on the popup: a transformed

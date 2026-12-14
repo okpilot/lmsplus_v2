@@ -55,6 +55,19 @@ describe('useQuizTools viewer', () => {
     expect(document.activeElement).toBe(other)
   })
 
+  it('returns focus to the figure button when the outside wrapper is still aria-hidden at close', () => {
+    const wrap = document.createElement('div')
+    wrap.setAttribute('aria-hidden', 'true')
+    wrap.setAttribute('data-base-ui-inert', '')
+    document.body.append(wrap)
+    const fig = document.createElement('button')
+    wrap.append(fig)
+    const { result } = renderHook(() => useQuizTools())
+    act(() => result.current.openViewer(fig))
+    act(() => result.current.closeViewer())
+    expect(document.activeElement).toBe(fig)
+  })
+
   it('keeps the calculator position across viewer open and close', () => {
     const { result } = renderHook(() => useQuizTools())
     act(() => result.current.moveCalculator({ x: 120, y: 80 }))
@@ -88,6 +101,41 @@ describe('useQuizTools viewer', () => {
       toolbarBtn.remove()
       act(() => result.current.closeCalculator())
       expect(document.activeElement).toBe(header)
+    })
+
+    it.each([
+      ['aria-hidden', 'aria-hidden', 'true'],
+      ['data-base-ui-inert', 'data-base-ui-inert', ''],
+    ])('does not focus the header Calculator button under a %s wrapper', (_n, attr, val) => {
+      const wrap = document.createElement('div')
+      document.body.append(wrap)
+      const header = headerCalculator(wrap)
+      const other = button()
+      const toolbarBtn = button()
+      const { result } = renderHook(() => useQuizTools())
+      openFromViewerThenCloseViewer(result, toolbarBtn)
+      toolbarBtn.remove()
+      wrap.setAttribute(attr, val)
+      other.focus()
+      act(() => result.current.closeCalculator())
+      expect(document.activeElement).not.toBe(header)
+      expect(document.activeElement).toBe(other)
+    })
+
+    it('focuses the viewer toolbar Calculator button when the opener and the header are unreachable', () => {
+      const wrap = document.createElement('div')
+      wrap.setAttribute('aria-hidden', 'true')
+      document.body.append(wrap)
+      headerCalculator(wrap)
+      const viewerBtn = document.createElement('button')
+      viewerBtn.setAttribute('data-testid', 'viewer-calculator')
+      document.body.append(viewerBtn)
+      const gone = button()
+      const { result } = renderHook(() => useQuizTools())
+      act(() => result.current.openCalculator(gone))
+      gone.remove()
+      act(() => result.current.closeCalculator())
+      expect(document.activeElement).toBe(viewerBtn)
     })
 
     it('does not focus the header Calculator button when it sits under an inert subtree', () => {

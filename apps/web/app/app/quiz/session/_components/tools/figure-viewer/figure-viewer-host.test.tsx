@@ -1,8 +1,17 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useQuizTools } from '../../../_hooks/tools/use-quiz-tools'
 import { FigureViewerHost } from './figure-viewer-host'
+
+// Real ToolWindow focuses itself on mount and would mask the host's initialFocus.
+vi.mock('../calculator/calculator-window', () => ({
+  CalculatorWindow: () => (
+    <div data-quiz-tool="calculator" role="dialog" aria-label="Calculator" tabIndex={-1}>
+      <input aria-label="calc-input" />
+    </div>
+  ),
+}))
 
 beforeEach(() => {
   vi.stubGlobal('matchMedia', (q: string) => ({
@@ -122,5 +131,37 @@ describe('figure viewer host', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(0)
     expect(push).toHaveBeenCalledTimes(0)
     expect(window.history.length).toBe(before)
+  })
+
+  it('moves focus into the open calculator window when the viewer opens', async () => {
+    function CalcOpen() {
+      const tools = useQuizTools()
+      const session = { tools, viewerVisible: tools.viewerOpen }
+      return (
+        <>
+          <button type="button" onClick={() => tools.openCalculator()}>
+            Header calc
+          </button>
+          <button type="button" onClick={(e) => tools.openViewer(e.currentTarget)}>
+            Figure button
+          </button>
+          <FigureViewerHost
+            session={session as never}
+            imageUrl="https://example.com/f.png"
+            questionId="q1"
+          />
+        </>
+      )
+    }
+    const user = userEvent.setup()
+    render(<CalcOpen />)
+    await user.click(screen.getByRole('button', { name: 'Header calc' }))
+    await user.click(screen.getByRole('button', { name: 'Figure button' }))
+    await waitFor(() => {
+      const calc = document.querySelector('[data-quiz-tool="calculator"]')
+      expect(calc).not.toBeNull()
+      expect(calc?.contains(document.activeElement)).toBe(true)
+    })
+    expect(document.activeElement?.closest('[data-figure-stage]')).toBeNull()
   })
 })

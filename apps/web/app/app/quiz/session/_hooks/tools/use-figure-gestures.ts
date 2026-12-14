@@ -5,6 +5,7 @@ import {
   type PointerEvent,
   type RefObject,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
 } from 'react'
@@ -111,7 +112,9 @@ function createHandlers(o: { current: Options }) {
  */
 export function useFigureGestures(options: Options) {
   const latest = useRef(options)
-  latest.current = options
+  useLayoutEffect(() => {
+    latest.current = options
+  })
 
   useEffect(() => {
     const el = options.stageRef.current

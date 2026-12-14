@@ -1,9 +1,18 @@
 'use client'
 
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import type { Size } from '@/lib/quiz-tools/clamp'
 import type { Pt } from '@/lib/quiz-tools/figure-marks'
 import {
+  clampView,
   fitSize,
   INITIAL_VIEW,
   surfaceTransform,
@@ -36,6 +45,21 @@ function useStageSize(stageRef: RefObject<HTMLElement | null>): Size {
     return () => ro.disconnect()
   }, [stageRef])
   return stage
+}
+
+/** Re-clamps the view when the stage or the fitted base size changes. */
+function useReclamp(a: {
+  latest: RefObject<View>
+  stage: Size
+  base: Size
+  commit: (v: View) => void
+}) {
+  const { latest, stage, base, commit } = a
+  useLayoutEffect(() => {
+    const v = latest.current
+    const c = clampView({ view: v, stage, base })
+    if (c.z !== v.z || c.tx !== v.tx || c.ty !== v.ty) commit(c)
+  }, [latest, stage, base, commit])
 }
 
 /**
@@ -85,6 +109,7 @@ export function useFigureView(a: {
     },
     [commit],
   )
+  useReclamp({ latest, stage, base, commit })
   const getView = useCallback(() => latest.current, [])
   const zoomBy = useCallback(
     (factor: number, at?: Pt) => {

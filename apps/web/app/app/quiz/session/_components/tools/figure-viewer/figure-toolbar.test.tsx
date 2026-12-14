@@ -65,6 +65,14 @@ describe('figure toolbar', () => {
     expect(p.tools.openCalculator).toHaveBeenCalledWith(toggle)
   })
 
+  it('marks the Calculator toggle with the viewer-calculator test id', () => {
+    setup()
+    expect(screen.getByRole('button', { name: 'Calculator' })).toHaveAttribute(
+      'data-testid',
+      'viewer-calculator',
+    )
+  })
+
   it('closes the calculator on a second click and reports it pressed', async () => {
     const p = setup({ calculatorOpen: true })
     const toggle = screen.getByRole('button', { name: 'Calculator' })

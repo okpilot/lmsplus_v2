@@ -1,9 +1,11 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { INITIAL_VIEW } from '@/lib/quiz-tools/figure-view'
+import { clampView, INITIAL_VIEW } from '@/lib/quiz-tools/figure-view'
 import { useFigureView } from './use-figure-view'
 
 let frames: FrameRequestCallback[]
+let size = { width: 800, height: 600 }
+let fire: (() => void) | null = null
 const flush = () =>
   act(() => {
     const run = frames
@@ -13,6 +15,8 @@ const flush = () =>
 
 beforeEach(() => {
   frames = []
+  size = { width: 800, height: 600 }
+  fire = null
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
   vi.stubGlobal('cancelAnimationFrame', vi.fn())
   vi.stubGlobal(
@@ -20,10 +24,8 @@ beforeEach(() => {
     class {
       constructor(private cb: ResizeObserverCallback) {}
       observe() {
-        this.cb(
-          [{ contentRect: { width: 800, height: 600 } } as ResizeObserverEntry],
-          this as never,
-        )
+        fire = () => this.cb([{ contentRect: { ...size } } as ResizeObserverEntry], this as never)
+        fire()
       }
       disconnect() {}
     },
@@ -76,5 +78,24 @@ describe('figure view hook', () => {
     })
     flush()
     expect(hook.result.current.view).toEqual({ z: 2, tx: 10, ty: 0 })
+  })
+
+  it('re-clamps a zoomed view when the stage changes from landscape to portrait', () => {
+    const stage = document.createElement('div')
+    const surface = document.createElement('div')
+    const hook = renderHook(() =>
+      useFigureView({ stageRef: { current: stage }, surfaceRef: { current: surface } }),
+    )
+    act(() => hook.result.current.setNatural({ w: 2000, h: 1000 }))
+    act(() => hook.result.current.set({ z: 3, tx: 100000, ty: 100000 }))
+    flush()
+    const before = hook.result.current.view
+    size = { width: 300, height: 700 }
+    act(() => fire?.())
+    flush()
+    const { view, stage: s, base } = hook.result.current
+    const expected = clampView({ view: before, stage: s, base })
+    expect(expected).not.toEqual(before)
+    expect(view).toEqual(expected)
   })
 })

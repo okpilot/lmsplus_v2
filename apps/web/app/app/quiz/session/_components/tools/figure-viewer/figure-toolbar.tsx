@@ -56,6 +56,7 @@ export function FigureToolbar({
         variant="toggle"
         size="icon-sm"
         aria-label="Calculator"
+        data-testid="viewer-calculator"
         aria-pressed={calculatorOpen}
         onClick={(e) => (calculatorOpen ? closeCalculator() : openCalculator(e.currentTarget))}
       >
