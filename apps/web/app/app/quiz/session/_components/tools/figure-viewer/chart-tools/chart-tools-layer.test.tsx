@@ -388,3 +388,119 @@ describe('dividers gestures', () => {
     expect(after.b.y).toBeCloseTo(10, 6)
   })
 })
+
+describe('hinge drag through a zoom', () => {
+  const fitRectToSvg = () => {
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const width = Number(this.getAttribute('width') ?? 800)
+      const height = Number(this.getAttribute('height') ?? 400)
+      return { left: 0, top: 0, width, height, right: width, bottom: height, x: 0, y: 0 } as DOMRect
+    }
+  }
+
+  it('keeps the hinge under the pointer when the chart is zoomed mid-drag', () => {
+    fitRectToSvg()
+    const { onDividers, rerender, props } = setup()
+    const hinge = part('hinge')
+    const g = dividersGeometry(DIVIDERS, 800)
+    ptr(hinge, 'pointerdown', g.hinge.x + 3, g.hinge.y - 2)
+    rerender(<ChartToolsLayer {...props} z={2} />)
+    const P = { x: 900, y: 300 }
+    ptr(hinge, 'pointermove', P.x - 20, P.y - 20)
+    ptr(hinge, 'pointermove', P.x - 10, P.y - 10)
+    ptr(hinge, 'pointermove', P.x, P.y)
+    flush()
+    expect(pt('hinge').x).toBeCloseTo(P.x - 3, 0)
+    expect(pt('hinge').y).toBeCloseTo(P.y + 2, 0)
+    ptr(hinge, 'pointerup', P.x, P.y)
+    expect(onDividers).toHaveBeenCalledTimes(1)
+    const pose = onDividers.mock.calls[0]?.[0]
+    expect(pose.x).toBeCloseTo((P.x - 3) / 1600, 3)
+    expect(pose.y).toBeCloseTo((P.y + 2 + 60) / 1600, 3)
+  })
+
+  it('moves the midpoint by the pointer delta over the width when not zoomed', () => {
+    fitRectToSvg()
+    const { onDividers } = setup()
+    const hinge = part('hinge')
+    const g = dividersGeometry(DIVIDERS, 800)
+    ptr(hinge, 'pointerdown', g.hinge.x, g.hinge.y)
+    ptr(hinge, 'pointermove', g.hinge.x + 10, g.hinge.y + 5)
+    ptr(hinge, 'pointermove', g.hinge.x + 30, g.hinge.y + 15)
+    ptr(hinge, 'pointerup', g.hinge.x + 40, g.hinge.y + 20)
+    const pose = onDividers.mock.calls[0]?.[0]
+    expect(pose.x).toBeCloseTo(DIVIDERS.x + 40 / 800, 6)
+    expect(pose.y).toBeCloseTo(DIVIDERS.y + 20 / 800, 6)
+  })
+})
+
+describe('stored poses outside the figure', () => {
+  it('draws a stored protractor below the figure at the bottom edge', () => {
+    setup({ plotter: { x: 0.5, y: 1.4, rotation: 0 } })
+    expect(translate(protractor())).toEqual({ x: 400, y: 0.5 * 800, r: 0 })
+  })
+
+  it('draws both tips of stored dividers inside the figure', () => {
+    setup({ dividers: { x: 0.5, y: 1.4, rotation: 0, spread: 0.2 } })
+    for (const name of ['tip-a', 'tip-b']) {
+      const p = pt(name)
+      expect(p.x).toBeGreaterThanOrEqual(0)
+      expect(p.x).toBeLessThanOrEqual(800)
+      expect(p.y).toBeGreaterThanOrEqual(0)
+      expect(p.y).toBeLessThanOrEqual(400)
+    }
+    expect(pt('tip-a')).not.toEqual(pt('tip-b'))
+  })
+
+  it('starts a drag on a clamped protractor from the drawn position', () => {
+    setup({ plotter: { x: 0.5, y: 1.4, rotation: 0 } })
+    const band = part('band')
+    ptr(band, 'pointerdown', 100, 100)
+    ptr(band, 'pointermove', 105, 95)
+    ptr(band, 'pointermove', 108, 92)
+    ptr(band, 'pointermove', 110, 90)
+    flush()
+    expect(translate(protractor())).toEqual({ x: 410, y: 390, r: 0 })
+  })
+})
+
+describe('hiding a tool mid-drag', () => {
+  it('drops the stale drag so the next press on another tool works', () => {
+    const { onPlotter, onDividers, rerender, props } = setup()
+    const g = dividersGeometry(DIVIDERS, 800)
+    const knob = part('knob')
+    ptr(knob, 'pointerdown', g.knob.x, g.knob.y, 7)
+    ptr(knob, 'pointermove', g.knob.x + 20, g.knob.y + 20, 7)
+    expect(frames.size).toBe(1)
+    rerender(<ChartToolsLayer {...props} dividersOpen={false} />)
+    const band = part('band')
+    ptr(band, 'pointerdown', 100, 100, 8)
+    expect(frames.size).toBe(0)
+    ptr(band, 'pointermove', 110, 105, 8)
+    ptr(band, 'pointermove', 130, 110, 8)
+    ptr(band, 'pointermove', 150, 120, 8)
+    flush()
+    expect(translate(protractor())).toEqual({ x: 370, y: 220, r: 0 })
+    ptr(band, 'pointerup', 150, 120, 8)
+    expect(onPlotter).toHaveBeenCalledTimes(1)
+    expect(onDividers).not.toHaveBeenCalled()
+  })
+
+  it('still ignores a second pointer while the first drag element is shown', () => {
+    const { onPlotter, onDividers } = setup()
+    const g = dividersGeometry(DIVIDERS, 800)
+    const knob = part('knob')
+    ptr(knob, 'pointerdown', g.knob.x, g.knob.y, 1)
+    const band = part('band')
+    ptr(band, 'pointerdown', 100, 100, 2)
+    ptr(band, 'pointermove', 200, 200, 2)
+    ptr(band, 'pointerup', 200, 200, 2)
+    flush()
+    expect(translate(protractor())).toEqual({ x: 320, y: 200, r: 0 })
+    expect(onPlotter).not.toHaveBeenCalled()
+    ptr(knob, 'pointermove', g.knob.x + 20, g.knob.y + 20, 1)
+    ptr(knob, 'pointermove', g.knob.x + 60, g.knob.y + 60, 1)
+    ptr(knob, 'pointerup', g.knob.x + 60, g.knob.y + 60, 1)
+    expect(onDividers).toHaveBeenCalledTimes(1)
+  })
+})

@@ -96,11 +96,11 @@ function moveTip(part: 'tip-a' | 'tip-b', p0: DividersPose, start: Ctx): Track {
 function moveHinge(p0: DividersPose, start: Ctx): Track {
   const g0 = dividersGeometry(p0, start.frame.w)
   const grab = sub(pointer(start), g0.hinge)
+  const head = sub(g0.hinge, scale(p0, start.frame.w))
   return (c) => {
     const { w, h } = c.frame
-    const k = w / start.frame.w
-    const d = sub(sub(pointer(c), scale(grab, k)), scale(g0.hinge, k))
-    const centre = clampCentre({ x: p0.x + d.x / w, y: p0.y + d.y / w }, h / w)
+    const mid = sub(sub(pointer(c), grab), head)
+    const centre = clampCentre({ x: mid.x / w, y: mid.y / w }, h / w)
     return dividersLive({ ...p0, ...centre }, w)
   }
 }

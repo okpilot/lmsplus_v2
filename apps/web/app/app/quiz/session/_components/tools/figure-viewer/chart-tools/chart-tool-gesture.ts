@@ -19,7 +19,14 @@ export type GestureOptions = {
 }
 
 type Client = Ctx['client']
-type Drag = { id: number; start: Client; last: Client; track: Track; live: Live | null }
+type Drag = {
+  id: number
+  el: Element
+  start: Client
+  last: Client
+  track: Track
+  live: Live | null
+}
 
 const clientOf = (e: { clientX: number; clientY: number }): Client => ({
   clientX: e.clientX,
@@ -42,12 +49,16 @@ function evaluate(s: State, d: Drag, client: Client): Live | null {
 
 function press(s: State, part: PartName, e: Ev) {
   e.stopPropagation()
+  if (s.drag && !s.drag.el.isConnected) {
+    stopFrame(s)
+    s.drag = null
+  }
   const f = s.o.current.frame()
   if (e.button !== 0 || (s.drag && s.drag.id !== e.pointerId) || !f) return
   const start = clientOf(e)
   const track = s.o.current.begin(part, { client: start, frame: f })
   e.currentTarget.setPointerCapture(e.pointerId)
-  s.drag = { id: e.pointerId, start, last: start, track, live: null }
+  s.drag = { id: e.pointerId, el: e.currentTarget, start, last: start, track, live: null }
 }
 
 function move(s: State, e: Ev) {
