@@ -1,6 +1,7 @@
 import { QuestionCard } from '@/app/app/_components/question-card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import type { QuestionTab } from '../../_components/question-tabs'
+import { canOpenFigure } from '../_hooks/tools/use-viewer-guard'
 import type { QuizState } from '../_hooks/use-quiz-state'
 import { AnswerDock } from './answer-dock'
 import { AnswerInput } from './answer-input'
@@ -44,9 +45,6 @@ export function QuizMainPanel({
   // never gives. `question_text` still holds that scene for the admin question list (the column
   // is NOT NULL) — it just stops reaching the student. See scripts/dialog-fill-content.ts R7.
   const showsQuestionCard = s.question.question_type !== 'dialog_fill'
-  // diagram_label is an answer surface, not a figure to inspect.
-  const canOpenFigure =
-    s.question.question_type !== 'diagram_label' && Boolean(s.question.question_image_url)
 
   return (
     <div className="space-y-stack">
@@ -54,7 +52,7 @@ export function QuizMainPanel({
         <QuestionCard
           questionText={s.question.question_text}
           questionImageUrl={s.question.question_image_url}
-          onOpenFigure={canOpenFigure ? onOpenFigure : undefined}
+          onOpenFigure={canOpenFigure(s.question) ? onOpenFigure : undefined}
         />
       )}
       {s.error && (

@@ -1,7 +1,7 @@
 'use client'
 
 import { GripHorizontal, Minus, Plus, X } from 'lucide-react'
-import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { FLOATING_SURFACE } from '@/components/ui/floating-surface'
 import type { Pt } from '@/lib/quiz-tools/figure-marks'
@@ -22,12 +22,26 @@ type FigureCardProps = {
   children: ReactNode
 }
 
-/** Phone panel: Escape closes the panel only, never the viewer. */
-function closeOnEscape(e: KeyboardEvent<HTMLElement>, onClose: () => void) {
-  if (e.key !== 'Escape') return
-  e.preventDefault()
-  e.stopPropagation()
-  onClose()
+/** Phone Escape closes the panel only, never the viewer. Docked answer events follow the DOM, not the React tree. */
+function usePhoneEscape(
+  root: RefObject<HTMLElement | null>,
+  desktop: boolean,
+  onClose: () => void,
+) {
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  useEffect(() => {
+    const el = root.current
+    if (desktop || !el) return
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      e.preventDefault()
+      onCloseRef.current()
+    }
+    el.addEventListener('keydown', onKeyDown)
+    return () => el.removeEventListener('keydown', onKeyDown)
+  }, [root, desktop])
 }
 
 /**
@@ -60,6 +74,8 @@ export function FigureCard({
     if (!desktop) root.current?.focus({ preventScroll: true })
   }, [desktop])
 
+  usePhoneEscape(root, desktop, onClose)
+
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would add form semantics and layout quirks to a floating card
     <div
@@ -68,7 +84,6 @@ export function FigureCard({
       aria-label="Question"
       tabIndex={desktop ? undefined : -1}
       data-quiz-tool="question-card"
-      onKeyDown={(e) => !desktop && closeOnEscape(e, onClose)}
       style={desktop ? { left: pos?.x ?? 0, top: pos?.y ?? 0 } : undefined}
       className={cn(
         FLOATING_SURFACE,
