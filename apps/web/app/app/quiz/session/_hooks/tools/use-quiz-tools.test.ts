@@ -74,3 +74,47 @@ describe('useQuizTools question card', () => {
     expect(result.current.card).toEqual({ minimised: true, open: false, pos: { x: 12, y: 34 } })
   })
 })
+
+describe('useQuizTools marks', () => {
+  const line = {
+    colour: 'red',
+    kind: 'line',
+    a: { x: 0.1, y: 0.1 },
+    b: { x: 0.9, y: 0.9 },
+  } as const
+
+  it('keeps the marks of each question across viewer close, reopen and question change', () => {
+    const { result } = renderHook(() => useQuizTools())
+    act(() => result.current.openViewer())
+    act(() => result.current.addMark('q1', line))
+    act(() => result.current.closeViewer())
+    act(() => result.current.openViewer())
+    expect(result.current.figures.q1?.marks).toHaveLength(1)
+    expect(result.current.figures.q2).toBeUndefined()
+  })
+
+  it('undoes, redoes and clears the marks of one question', () => {
+    const { result } = renderHook(() => useQuizTools())
+    act(() => result.current.openViewer())
+    act(() => result.current.addMark('q1', line))
+    act(() => result.current.addMark('q1', line))
+    act(() => result.current.undoMarks('q1'))
+    expect(result.current.figures.q1?.marks).toHaveLength(1)
+    act(() => result.current.redoMarks('q1'))
+    expect(result.current.figures.q1?.marks).toHaveLength(2)
+    act(() => result.current.clearMarks('q1'))
+    expect(result.current.figures.q1?.marks).toEqual([])
+  })
+
+  it('turns Draw on and off and drops it when the viewer closes, keeping the ink choice', () => {
+    const { result } = renderHook(() => useQuizTools())
+    act(() => result.current.openViewer())
+    act(() => result.current.setDraw(true))
+    act(() => result.current.setInk({ colour: 'blue', shape: 'ellipse' }))
+    expect(result.current.draw).toBe(true)
+    act(() => result.current.closeViewer())
+    act(() => result.current.openViewer())
+    expect(result.current.draw).toBe(false)
+    expect(result.current.ink).toEqual({ colour: 'blue', shape: 'ellipse' })
+  })
+})

@@ -24,7 +24,13 @@ type Options = {
   stage: Size
   base: Size
   set: (v: View) => void
+  /** Draw mode: the stage gets `drawHandlers` instead of pan and pinch; the wheel does nothing. */
+  drawing?: boolean
+  drawHandlers?: StageHandlers
 }
+
+type StageHandlers = ReturnType<typeof createHandlers>['stageHandlers']
+const NO_HANDLERS: StageHandlers = {} as StageHandlers
 
 const dist = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y)
 const mid = (a: Pt, b: Pt): Pt => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
@@ -123,7 +129,8 @@ export function useFigureGestures(options: Options) {
     if (!el) return
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
-      const { getView, stage, base, set } = latest.current
+      const { getView, stage, base, set, drawing } = latest.current
+      if (drawing) return
       const r = el.getBoundingClientRect()
       const at = { x: e.clientX - r.left, y: e.clientY - r.top }
       const dy =
@@ -134,5 +141,7 @@ export function useFigureGestures(options: Options) {
     return () => el.removeEventListener('wheel', onWheel)
   }, [options.stageRef])
 
-  return useMemo(() => createHandlers(latest), [])
+  const pan = useMemo(() => createHandlers(latest), [])
+  const stageHandlers = options.drawing ? (options.drawHandlers ?? NO_HANDLERS) : pan.stageHandlers
+  return { onKeyDown: pan.onKeyDown, stageHandlers }
 }

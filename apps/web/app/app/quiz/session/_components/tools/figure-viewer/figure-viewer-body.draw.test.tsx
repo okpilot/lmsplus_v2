@@ -1,0 +1,355 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as figureView from '@/lib/quiz-tools/figure-view'
+import { useQuizTools } from '../../../_hooks/tools/use-quiz-tools'
+import { FigureViewerHost } from './figure-viewer-host'
+
+vi.mock('@/lib/quiz-tools/figure-view', async (orig) => {
+  const a = await orig<typeof import('@/lib/quiz-tools/figure-view')>()
+  return { ...a, surfaceTransform: vi.fn(a.surfaceTransform) }
+})
+
+const card = (id: string, index: number) => ({
+  s: {
+    currentIndex: index,
+    question: { id, question_text: 'Stem', question_type: 'multiple_choice' },
+    existingAnswer: null,
+    answering: false,
+    isExam: false,
+    error: null,
+    handleSelectAnswer: vi.fn(),
+  },
+  ui: { pendingOptionId: null },
+})
+
+let setQuestion: (id: string) => void = () => {}
+function Harness() {
+  const tools = useQuizTools()
+  const [q, setQ] = useState('q1')
+  setQuestion = setQ
+  const session = { ...card(q, q === 'q1' ? 0 : 1), tools, viewerVisible: tools.viewerOpen }
+  return (
+    <>
+      <button type="button" onClick={(e) => tools.openViewer(e.currentTarget)}>
+        Figure button
+      </button>
+      <FigureViewerHost
+        session={session as never}
+        imageUrl="https://example.com/f.png"
+        questionId={q}
+      />
+    </>
+  )
+}
+
+const PROTO = Element.prototype as unknown as Record<string, unknown>
+let savedRect: unknown
+beforeEach(() => {
+  savedRect = PROTO.getBoundingClientRect
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: true,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  )
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    cb(0)
+    return 1
+  })
+  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  Element.prototype.setPointerCapture = vi.fn()
+  Element.prototype.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 800, height: 400, right: 800, bottom: 400, x: 0, y: 0 }) as DOMRect
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  PROTO.getBoundingClientRect = savedRect
+})
+
+function ptr(el: Element, type: string, x: number, y: number, id = 1) {
+  const e = new MouseEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    clientX: x,
+    clientY: y,
+    button: 0,
+  })
+  Object.defineProperty(e, 'pointerId', { value: id })
+  Object.defineProperty(e, 'pointerType', { value: 'mouse' })
+  act(() => {
+    el.dispatchEvent(e)
+  })
+}
+
+async function openDrawing() {
+  const user = userEvent.setup()
+  render(<Harness />)
+  await user.click(screen.getByRole('button', { name: 'Figure button' }))
+  await user.click(screen.getByTestId('draw-toggle'))
+  return { user, stage: screen.getByTestId('figure-stage') }
+}
+
+const drag = (stage: Element, from: [number, number], to: [number, number], id = 1) => {
+  ptr(stage, 'pointerdown', from[0], from[1], id)
+  ptr(stage, 'pointermove', (from[0] + to[0]) / 2, (from[1] + to[1]) / 2, id)
+  ptr(stage, 'pointermove', to[0], to[1], id)
+  ptr(stage, 'pointerup', to[0], to[1], id)
+}
+const marks = () => screen.queryAllByTestId('figure-mark')
+const choose = (name: string) => act(() => screen.getByRole('button', { name }).click())
+
+describe('drawing in the figure viewer', () => {
+  it('turns the Draw toggle and the Drawing tools bar on and off together', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(screen.getByRole('button', { name: 'Figure button' }))
+    const toggle = screen.getByTestId('draw-toggle')
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('toolbar', { name: 'Drawing tools' })).toBeNull()
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('toolbar', { name: 'Drawing tools' })).toBeInTheDocument()
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('toolbar', { name: 'Drawing tools' })).toBeNull()
+  })
+
+  it('adds exactly one mark for one drag with Draw on', async () => {
+    const { stage } = await openDrawing()
+    drag(stage, [100, 100], [300, 200])
+    expect(marks()).toHaveLength(1)
+  })
+
+  it('adds no mark and leaves the marks layer empty when Draw is off', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(screen.getByRole('button', { name: 'Figure button' }))
+    drag(screen.getByTestId('figure-stage'), [100, 100], [300, 200])
+    expect(screen.getByTestId('figure-marks')).toBeInTheDocument()
+    expect(marks()).toHaveLength(0)
+  })
+
+  it('stores a line between 25% and 75% of the figure as normalised coordinates', async () => {
+    const { stage } = await openDrawing()
+    choose('Line')
+    drag(stage, [200, 100], [600, 300])
+    const g = marks()[0]
+    const a = JSON.parse(g?.getAttribute('data-mark-a') ?? 'null')
+    const b = JSON.parse(g?.getAttribute('data-mark-b') ?? 'null')
+    expect(a.x).toBeCloseTo(0.25, 2)
+    expect(a.y).toBeCloseTo(0.25, 2)
+    expect(b.x).toBeCloseTo(0.75, 2)
+    expect(b.y).toBeCloseTo(0.75, 2)
+  })
+
+  it('gives each shape its own path', async () => {
+    const { stage } = await openDrawing()
+    const ds: string[] = []
+    for (const name of ['Pen', 'Line', 'Rectangle', 'Ellipse']) {
+      choose(name)
+      drag(stage, [100, 100], [300, 250])
+      ds.push(marks().at(-1)?.querySelectorAll('path')[1]?.getAttribute('d') ?? '')
+    }
+    expect(new Set(ds).size).toBe(4)
+    expect(ds[3]?.match(/A/g)).toHaveLength(2)
+  })
+
+  it('keeps at least five points of a pen drag through five points', async () => {
+    const { stage } = await openDrawing()
+    ptr(stage, 'pointerdown', 100, 100)
+    for (const [x, y] of [
+      [150, 120],
+      [200, 160],
+      [250, 200],
+      [300, 230],
+      [350, 260],
+    ]) {
+      ptr(stage, 'pointermove', x as number, y as number)
+    }
+    ptr(stage, 'pointerup', 350, 260)
+    const d = marks()[0]?.querySelectorAll('path')[1]?.getAttribute('d') ?? ''
+    expect((d.match(/[ML]/g) ?? []).length).toBeGreaterThanOrEqual(5)
+  })
+
+  it('draws a dot for a pen click without movement', async () => {
+    const { stage } = await openDrawing()
+    ptr(stage, 'pointerdown', 400, 200)
+    ptr(stage, 'pointerup', 400, 200)
+    expect(marks()).toHaveLength(1)
+  })
+
+  it('discards a shape smaller than the minimum', async () => {
+    const { stage } = await openDrawing()
+    choose('Rectangle')
+    drag(stage, [400, 200], [401, 200])
+    expect(marks()).toHaveLength(0)
+  })
+
+  it('draws the next mark in the chosen colour and keeps colour and shape after close and reopen', async () => {
+    const { user, stage } = await openDrawing()
+    await user.click(screen.getByRole('button', { name: 'Blue' }))
+    expect(screen.getByRole('button', { name: 'Blue' })).toHaveAttribute('aria-pressed', 'true')
+    drag(stage, [100, 100], [300, 200])
+    expect(marks()[0]?.querySelectorAll('path')[1]?.style.stroke).toBe('var(--ink-blue)')
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Figure button' }))
+    await user.click(screen.getByTestId('draw-toggle'))
+    expect(screen.getByRole('button', { name: 'Blue' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Pen' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('neither re-renders the stage nor changes state while a stroke is in progress', async () => {
+    const { stage } = await openDrawing()
+    const spy = vi.mocked(figureView.surfaceTransform)
+    ptr(stage, 'pointerdown', 100, 100)
+    const before = spy.mock.calls.length
+    for (let i = 1; i <= 8; i++) ptr(stage, 'pointermove', 100 + i * 20, 100 + i * 10)
+    expect(spy.mock.calls.length).toBe(before)
+    expect(marks()).toHaveLength(0)
+    ptr(stage, 'pointerup', 260, 180)
+    expect(marks()).toHaveLength(1)
+  })
+
+  it('commits nothing on pointercancel and nothing more on a late lostpointercapture', async () => {
+    const { stage } = await openDrawing()
+    ptr(stage, 'pointerdown', 100, 100)
+    ptr(stage, 'pointermove', 200, 200)
+    ptr(stage, 'pointercancel', 200, 200)
+    expect(marks()).toHaveLength(0)
+    drag(stage, [100, 100], [300, 200])
+    ptr(stage, 'lostpointercapture', 300, 200)
+    expect(marks()).toHaveLength(1)
+  })
+
+  it('ignores a second pointer while one stroke is active', async () => {
+    const { stage } = await openDrawing()
+    ptr(stage, 'pointerdown', 100, 100, 1)
+    ptr(stage, 'pointerdown', 500, 300, 2)
+    ptr(stage, 'pointermove', 520, 320, 2)
+    ptr(stage, 'pointerup', 520, 320, 2)
+    expect(marks()).toHaveLength(0)
+    ptr(stage, 'pointerup', 150, 150, 1)
+    expect(marks()).toHaveLength(1)
+  })
+
+  it('zooms with the plus key but not with the wheel while Draw is on', async () => {
+    const { stage } = await openDrawing()
+    fireEvent.wheel(stage, { deltaY: -200 })
+    expect(stage).toHaveAttribute('data-zoom', '1')
+    fireEvent.keyDown(stage, { key: '+' })
+    expect(Number(stage.getAttribute('data-zoom'))).toBeGreaterThan(1)
+  })
+
+  it('does not start a stroke from the question card', async () => {
+    const { stage } = await openDrawing()
+    const card = document.querySelector('[data-quiz-tool]') as HTMLElement
+    expect(card).not.toBeNull()
+    ptr(card, 'pointerdown', 100, 100)
+    ptr(stage, 'pointermove', 300, 200)
+    ptr(stage, 'pointerup', 300, 200)
+    expect(marks()).toHaveLength(0)
+  })
+
+  it('drops an unfinished stroke when Draw is switched off', async () => {
+    const { user, stage } = await openDrawing()
+    ptr(stage, 'pointerdown', 100, 100)
+    ptr(stage, 'pointermove', 300, 200)
+    await user.click(screen.getByTestId('draw-toggle'))
+    ptr(stage, 'pointerup', 300, 200)
+    expect(marks()).toHaveLength(0)
+  })
+
+  it('undoes, redoes and clears with the buttons and disables them when idle', async () => {
+    const { user, stage } = await openDrawing()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Clear all marks' })).toBeDisabled()
+    drag(stage, [100, 100], [300, 200])
+    drag(stage, [120, 120], [320, 220])
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(marks()).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(marks()).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    drag(stage, [140, 140], [340, 240])
+    expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Clear all marks' }))
+    expect(marks()).toHaveLength(0)
+  })
+
+  it('toggles Draw with D from the stage and undoes with Ctrl+Z and redoes with Ctrl+Shift+Z', async () => {
+    const { stage } = await openDrawing()
+    drag(stage, [100, 100], [300, 200])
+    const z = new KeyboardEvent('keydown', {
+      key: 'z',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    act(() => {
+      stage.dispatchEvent(z)
+    })
+    expect(z.defaultPrevented).toBe(true)
+    expect(marks()).toHaveLength(0)
+    const y = new KeyboardEvent('keydown', {
+      key: 'Z',
+      ctrlKey: true,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    act(() => {
+      stage.dispatchEvent(y)
+    })
+    expect(y.defaultPrevented).toBe(true)
+    expect(marks()).toHaveLength(1)
+    fireEvent.keyDown(stage, { key: 'd' })
+    expect(screen.getByTestId('draw-toggle')).toHaveAttribute('aria-pressed', 'false')
+    act(() => {
+      stage.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true }),
+      )
+    })
+    expect(marks()).toHaveLength(0)
+  })
+
+  it('ignores D and Ctrl+Z coming from the question card', async () => {
+    const { stage } = await openDrawing()
+    drag(stage, [100, 100], [300, 200])
+    const card = document.querySelector('[data-quiz-tool]') as HTMLElement
+    expect(card).not.toBeNull()
+    fireEvent.keyDown(card, { key: 'd' })
+    fireEvent.keyDown(card, { key: 'z', ctrlKey: true })
+    expect(screen.getByTestId('draw-toggle')).toHaveAttribute('aria-pressed', 'true')
+    expect(marks()).toHaveLength(1)
+  })
+
+  it('keeps marks per question across a question change and a viewer reopen', async () => {
+    const { user, stage } = await openDrawing()
+    drag(stage, [100, 100], [300, 200])
+    act(() => setQuestion('q2'))
+    expect(marks()).toHaveLength(0)
+    act(() => setQuestion('q1'))
+    expect(marks()).toHaveLength(1)
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Figure button' }))
+    expect(marks()).toHaveLength(1)
+  })
+
+  it('announces Drawing on and Drawing off', async () => {
+    const { user } = await openDrawing()
+    expect(screen.getByText('Drawing on')).toBeInTheDocument()
+    await user.click(screen.getByTestId('draw-toggle'))
+    expect(screen.getByText('Drawing off')).toBeInTheDocument()
+  })
+})

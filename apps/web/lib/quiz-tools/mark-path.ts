@@ -1,0 +1,71 @@
+import type { NewMark, Pt } from './figure-marks'
+
+export const MAX_PEN_POINTS = 2000
+/** A shape smaller than this (normalised) in both axes is a stray click. */
+export const MIN_SHAPE_SIZE = 0.003
+
+const num = (n: number): string => String(Number(n.toFixed(5)))
+const at = (p: Pt): string => `${num(p.x)} ${num(p.y)}`
+
+function ellipseD(a: Pt, b: Pt): string {
+  const cx = (a.x + b.x) / 2
+  const cy = (a.y + b.y) / 2
+  const rx = Math.abs(b.x - a.x) / 2
+  const ry = Math.abs(b.y - a.y) / 2
+  const arc = `A ${num(rx)} ${num(ry)} 0 1 0`
+  return `M ${num(cx - rx)} ${num(cy)} ${arc} ${num(cx + rx)} ${num(cy)} ${arc} ${num(cx - rx)} ${num(cy)}Z`
+}
+
+/** SVG path `d` for a mark, in the 0..1 figure box. */
+export function markPathD(m: NewMark): string {
+  switch (m.kind) {
+    case 'pen':
+      return m.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${at(p)}`).join(' ')
+    case 'line':
+      return `M${at(m.a)} L${at(m.b)}`
+    case 'rect':
+      return `M${at(m.a)} H${num(m.b.x)} V${num(m.b.y)} H${num(m.a.x)} Z`
+    case 'ellipse':
+      return ellipseD(m.a, m.b)
+  }
+}
+
+export interface NormRect {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+const within01 = (n: number): number => Math.min(1, Math.max(0, n))
+
+/** Client point to 0..1 of `rect`, clamped. A zero-size rect has no coordinates. */
+export function toNormalised(client: Pt, rect: NormRect): Pt | null {
+  if (rect.width <= 0 || rect.height <= 0) return null
+  return {
+    x: within01((client.x - rect.left) / rect.width),
+    y: within01((client.y - rect.top) / rect.height),
+  }
+}
+
+/** Adds `p` unless it is within `minStep` (normalised) of the last point or the cap is reached. */
+export function appendPenPoint(points: Pt[], p: Pt, minStep: number): Pt[] {
+  if (points.length >= MAX_PEN_POINTS) return points
+  const last = points.at(-1)
+  if (last && Math.hypot(p.x - last.x, p.y - last.y) < minStep) return points
+  return [...points, p]
+}
+
+/** The mark to store for a finished stroke, or null when it is empty or too small. */
+export function finishMark(draft: NewMark): NewMark | null {
+  if (draft.kind === 'pen') {
+    const first = draft.points[0]
+    if (!first) return null
+    const points = draft.points.length === 1 ? [first, first] : draft.points
+    return { ...draft, points: points.slice(0, MAX_PEN_POINTS) }
+  }
+  const small =
+    Math.abs(draft.b.x - draft.a.x) < MIN_SHAPE_SIZE &&
+    Math.abs(draft.b.y - draft.a.y) < MIN_SHAPE_SIZE
+  return small ? null : draft
+}

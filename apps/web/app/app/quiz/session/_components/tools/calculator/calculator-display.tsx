@@ -1,5 +1,7 @@
+'use client'
+
+import { useLayoutEffect, useRef } from 'react'
 import type { CalculatorState } from '@/lib/quiz-tools/calculator/calculator-state'
-import { isLongResult } from '@/lib/quiz-tools/calculator/format'
 import { cn } from '@/lib/utils'
 
 function Indicator({ on, children }: Readonly<{ on: boolean; children: string }>) {
@@ -8,12 +10,18 @@ function Indicator({ on, children }: Readonly<{ on: boolean; children: string }>
   )
 }
 
-/** Indicator row, input line and result line at fixed heights. */
+/** Casio layout: input top-left, result bottom-right; both lines keep one size and height in every state. */
 export function CalculatorDisplay({
   state,
   shift = false,
 }: Readonly<{ state: CalculatorState; shift?: boolean }>) {
   const showResult = state.status !== 'editing' && state.result !== null
+  const inputLine = useRef<HTMLDivElement>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll to the end whenever the input text changes
+  useLayoutEffect(() => {
+    const el = inputLine.current
+    if (el) el.scrollLeft = el.scrollWidth
+  }, [state.input])
   const idleText = state.input === '' ? '0' : ''
   const resultText = showResult ? state.result : idleText
   return (
@@ -25,25 +33,18 @@ export function CalculatorDisplay({
         <Indicator on={state.resultFormat === 'dms' && state.status === 'result'}>DMS</Indicator>
       </div>
       <div className="flex flex-col justify-end">
-        <div className="flex h-10 flex-col justify-end">
-          <div
-            data-testid="calculator-input"
-            className={cn(
-              'flex justify-end overflow-hidden tabular-nums',
-              showResult
-                ? 'h-6 text-body text-muted-foreground'
-                : 'h-10 text-title text-foreground',
-            )}
-          >
-            <span className="shrink-0 whitespace-nowrap">{state.input}</span>
-          </div>
+        <div
+          ref={inputLine}
+          data-testid="calculator-input"
+          className="flex h-10 justify-start overflow-hidden text-heading text-foreground tabular-nums"
+        >
+          <span className="shrink-0 whitespace-nowrap">{state.input}</span>
         </div>
         <output
           data-testid="calculator-result"
           aria-live="polite"
           className={cn(
-            'flex h-10 justify-end overflow-hidden tabular-nums',
-            isLongResult(resultText ?? '') ? 'text-heading' : 'text-title',
+            'flex h-10 justify-end-safe overflow-hidden text-heading tabular-nums',
             state.status === 'error' ? 'text-destructive' : 'text-foreground',
           )}
         >

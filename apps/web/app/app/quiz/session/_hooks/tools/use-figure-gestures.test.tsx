@@ -169,3 +169,69 @@ describe('figure gestures', () => {
     expect(set).toHaveBeenCalledTimes(0)
   })
 })
+
+function DrawHarness({ drawing }: Readonly<{ drawing: boolean }>) {
+  const ref = { current: null as HTMLDivElement | null }
+  const g = useFigureGestures({
+    stageRef: ref,
+    getView: () => view,
+    stage,
+    base,
+    set,
+    drawing,
+  } as never)
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: test stage receives gesture and key events
+    <div
+      ref={(el) => {
+        ref.current = el
+      }}
+      data-testid="stage"
+      onKeyDown={g.onKeyDown}
+      {...g.stageHandlers}
+    />
+  )
+}
+
+describe('figure gestures while drawing', () => {
+  it('does not zoom on the wheel but still stops the page from scrolling', () => {
+    const { getByTestId } = render(<DrawHarness drawing />)
+    const e = new WheelEvent('wheel', { deltaY: -100, cancelable: true, bubbles: true })
+    getByTestId('stage').dispatchEvent(e)
+    expect(e.defaultPrevented).toBe(true)
+    expect(set).not.toHaveBeenCalled()
+  })
+
+  it('does not pan with one pointer', () => {
+    view = { z: 2, tx: 0, ty: 0 }
+    const { getByTestId } = render(<DrawHarness drawing />)
+    const s = getByTestId('stage')
+    pointer(s, 'pointerdown', 1, 400, 300)
+    pointer(s, 'pointermove', 1, 360, 300)
+    expect(set).not.toHaveBeenCalled()
+  })
+
+  it('does not pinch-zoom with two pointers', () => {
+    const { getByTestId } = render(<DrawHarness drawing />)
+    const s = getByTestId('stage')
+    pointer(s, 'pointerdown', 1, 350, 300)
+    pointer(s, 'pointerdown', 2, 450, 300)
+    pointer(s, 'pointermove', 2, 550, 300)
+    expect(set).not.toHaveBeenCalled()
+  })
+
+  it('still zooms with the plus key', () => {
+    const { getByTestId } = render(<DrawHarness drawing />)
+    fireEvent.keyDown(getByTestId('stage'), { key: '+' })
+    expect(lastView().z).toBeGreaterThan(1)
+  })
+
+  it('pans again once drawing is off', () => {
+    view = { z: 2, tx: 0, ty: 0 }
+    const { getByTestId } = render(<DrawHarness drawing={false} />)
+    const s = getByTestId('stage')
+    pointer(s, 'pointerdown', 1, 400, 300)
+    pointer(s, 'pointermove', 1, 360, 300)
+    expect(lastView()).toEqual({ z: 2, tx: -40, ty: 0 })
+  })
+})

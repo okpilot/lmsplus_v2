@@ -176,4 +176,51 @@ test.describe('Quiz calculator', () => {
       expect(fit.scroll).toBeLessThanOrEqual(fit.client)
     }
   })
+
+  test('keeps the input line and font sizes unchanged between idle, editing, result and error', async ({
+    page,
+  }) => {
+    await startStudyQuiz(page, 10)
+    await page.getByRole('button', { name: 'Calculator' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Calculator' })
+    await expect(dialog).toBeVisible()
+    await dialog.focus()
+    const input = page.getByTestId('calculator-input')
+    const result = page.getByTestId('calculator-result')
+    const size = (l: typeof input) => l.evaluate((el) => getComputedStyle(el).fontSize)
+    const idleSize = await size(input)
+    expect(await size(result)).toBe(idleSize)
+    const textLeftGap = (l: typeof input) =>
+      l.evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const cs = getComputedStyle(el)
+        const edge = el.getBoundingClientRect().left + Number.parseFloat(cs.paddingLeft)
+        return Math.abs(range.getBoundingClientRect().left - edge)
+      })
+    await page.keyboard.type('123')
+    expect(await textLeftGap(input)).toBeLessThanOrEqual(2)
+    const before = await input.boundingBox()
+    await page.keyboard.press('Enter')
+    await expect(result).toHaveText('123')
+    expect(await input.boundingBox()).toEqual(before)
+    expect(await size(input)).toBe(idleSize)
+    const ib = await input.boundingBox()
+    const rb = await result.boundingBox()
+    if (!ib || !rb) throw new Error('not measurable')
+    expect(ib.y).toBeLessThan(rb.y)
+    expect(await textLeftGap(input)).toBeLessThanOrEqual(2)
+    for (const expression of ['1/0', '-1/300000000']) {
+      await page.keyboard.press('Delete')
+      await page.keyboard.type(expression)
+      await page.keyboard.press('Enter')
+      expect(await size(input)).toBe(idleSize)
+      expect(await size(result)).toBe(idleSize)
+    }
+    const long = await result.evaluate((output) => {
+      const span = output.querySelector('span') ?? output
+      return { scroll: span.scrollWidth, client: output.clientWidth }
+    })
+    expect(long.scroll).toBeLessThanOrEqual(long.client)
+  })
 })

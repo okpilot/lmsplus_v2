@@ -45,3 +45,5 @@ export function sanitiseMark(m: Mark): Mark | null {
   if (!finite(m.a) || !finite(m.b)) return null
   return { ...m, a: clampPt(m.a), b: clampPt(m.b) }
 }
+
+export type MarkKind = Mark['kind']

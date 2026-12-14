@@ -17,6 +17,7 @@ describe('initialToolsState', () => {
       open: [],
       viewerOpen: false,
       draw: false,
+      ink: { shape: 'pen', colour: 'red' },
       card: { minimised: false, open: undefined, pos: undefined },
       windows: {},
       calculator: undefined,
@@ -472,5 +473,44 @@ describe('non-finite numbers in poses and placement', () => {
       pos: { x: NaN_, y: 1 },
     })
     expect(Object.keys(out.windows)).toEqual([])
+  })
+})
+
+describe('ink and figure marks (annotation)', () => {
+  const viewer = (): ToolsState => run(initialToolsState, { type: 'viewer/open' })
+
+  it('starts with the red pen', () => {
+    expect((initialToolsState as ToolsState & { ink: unknown }).ink).toEqual({
+      shape: 'pen',
+      colour: 'red',
+    })
+  })
+
+  it('sets the shape and the colour independently', () => {
+    const s = run(
+      viewer(),
+      { type: 'ink/set', shape: 'rect' } as never,
+      { type: 'ink/set', colour: 'blue' } as never,
+    )
+    expect((s as ToolsState & { ink: unknown }).ink).toEqual({ shape: 'rect', colour: 'blue' })
+  })
+
+  it('keeps ink and every figure mark when the viewer closes', () => {
+    const s = run(
+      viewer(),
+      { type: 'ink/set', colour: 'green' } as never,
+      { type: 'marks/add', questionId: 'q1', mark: seg },
+      { type: 'viewer/close' },
+    )
+    expect((s as ToolsState & { ink: { colour: string } }).ink.colour).toBe('green')
+    expect(s.figures.q1?.marks).toHaveLength(1)
+  })
+
+  it('ignores a mark beyond 500 per figure', () => {
+    let s = viewer()
+    for (let i = 0; i < 500; i++) s = run(s, { type: 'marks/add', questionId: 'q1', mark: seg })
+    expect(s.figures.q1?.marks).toHaveLength(500)
+    const over = run(s, { type: 'marks/add', questionId: 'q1', mark: seg })
+    expect(over).toBe(s)
   })
 })

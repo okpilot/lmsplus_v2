@@ -2,6 +2,8 @@ import {
   addMark,
   type FigureMarks,
   type Mark,
+  type MarkColour,
+  type MarkKind,
   type NewMark,
   type Pt,
   redoMark,
@@ -21,6 +23,12 @@ export type FcDisc =
   | 'wind-overlay'
 
 export const PENCIL_BOUND = 0.5
+export const MAX_MARKS_PER_FIGURE = 500
+
+export interface InkState {
+  shape: MarkKind
+  colour: MarkColour
+}
 
 type PencilBase = { id: number; side: FcSide; layer: FcDisc | 'fixed' }
 /** Coordinates in the disc frame, centred, -PENCIL_BOUND..PENCIL_BOUND. */
@@ -51,6 +59,7 @@ export interface ToolsState {
   open: ToolId[]
   viewerOpen: boolean
   draw: boolean
+  ink: InkState
   card: { minimised: boolean; open: boolean | undefined; pos: Pt | undefined }
   windows: Partial<Record<WindowToolId, Pt>>
   calculator: unknown
@@ -69,6 +78,7 @@ export const initialToolsState: ToolsState = {
   open: [],
   viewerOpen: false,
   draw: false,
+  ink: { shape: 'pen', colour: 'red' },
   card: { minimised: false, open: undefined, pos: undefined },
   windows: {},
   calculator: undefined,
@@ -86,6 +96,7 @@ export type ToolsAction =
   | { type: 'viewer/open' }
   | { type: 'viewer/close' }
   | { type: 'draw/set'; on: boolean }
+  | { type: 'ink/set'; shape?: MarkKind; colour?: MarkColour }
   | { type: 'card/set'; minimised?: boolean; open?: boolean }
   | { type: 'card/move'; pos: Pt }
   | { type: 'window/move'; tool: WindowToolId; pos: Pt }
@@ -114,6 +125,7 @@ function setFigure(s: ToolsState, questionId: string, next: FigureMarks | undefi
 }
 
 function addFigureMark(s: ToolsState, questionId: string, mark: NewMark): ToolsState {
+  if ((s.figures[questionId]?.marks.length ?? 0) >= MAX_MARKS_PER_FIGURE) return s
   const clean = sanitiseMark({ ...mark, id: s.nextId } as Mark)
   if (!clean) return s
   return {
@@ -173,6 +185,8 @@ function reduceTools(s: ToolsState, a: ToolsAction): ToolsState | undefined {
       return { ...s, viewerOpen: false, draw: false }
     case 'draw/set':
       return s.viewerOpen ? { ...s, draw: a.on } : s
+    case 'ink/set':
+      return { ...s, ink: { shape: a.shape ?? s.ink.shape, colour: a.colour ?? s.ink.colour } }
     case 'card/set':
       return {
         ...s,
