@@ -51,4 +51,25 @@ describe('erase gesture', () => {
     s = move(s, 700, 300)
     expect(erasedIds(s)).toEqual([1])
   })
+
+  describe('drag past the figure edge', () => {
+    const edge = [line(1, [792, 160], [792, 240])]
+
+    it('erases nothing when the pointer stays far outside the figure', () => {
+      let s = start(edge, 400, 390)
+      s = move(s, 400, 600)
+      s = move(s, 1000, 600)
+      s = move(s, 1000, 200)
+      expect(s.dragging).toBe(true)
+      expect(erasedIds(s)).toEqual([])
+    })
+
+    it('still erases a mark the pointer passes 9 px outside the figure edge', () => {
+      let s = start(edge, 400, 390)
+      s = move(s, 400, 600)
+      s = move(s, 801, 600)
+      s = move(s, 801, 200)
+      expect(erasedIds(s)).toEqual([1])
+    })
+  })
 })

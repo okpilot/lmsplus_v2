@@ -40,13 +40,19 @@ export interface NormRect {
   height: number
 }
 
-/** Client point to 0..1 of `rect`, clamped. A zero-size rect has no coordinates. */
-export function toNormalised(client: Pt, rect: NormRect): Pt | null {
+/** Client point as a fraction of `rect`, not clamped: outside the rect it is below 0 or above 1. */
+export function toNormalisedUnclamped(client: Pt, rect: NormRect): Pt | null {
   if (rect.width <= 0 || rect.height <= 0) return null
   return {
-    x: clamp01((client.x - rect.left) / rect.width),
-    y: clamp01((client.y - rect.top) / rect.height),
+    x: (client.x - rect.left) / rect.width,
+    y: (client.y - rect.top) / rect.height,
   }
+}
+
+/** Client point to 0..1 of `rect`, clamped. A zero-size rect has no coordinates. */
+export function toNormalised(client: Pt, rect: NormRect): Pt | null {
+  const p = toNormalisedUnclamped(client, rect)
+  return p && { x: clamp01(p.x), y: clamp01(p.y) }
 }
 
 /** Adds `p` unless it is within `minStep` (normalised) of the last point or the cap is reached. */

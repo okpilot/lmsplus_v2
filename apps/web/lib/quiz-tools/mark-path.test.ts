@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_PEN_POINTS } from './figure-marks'
-import { appendPenPoint, finishMark, markPathD, toNormalised } from './mark-path'
+import {
+  appendPenPoint,
+  finishMark,
+  markPathD,
+  toNormalised,
+  toNormalisedUnclamped,
+} from './mark-path'
 
 const nums = (d: string): number[] => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number)
 const size = { w: 1000, h: 300 }
@@ -80,6 +86,19 @@ describe('toNormalised', () => {
 
   it('returns null for a zero-size rect', () => {
     expect(toNormalised({ x: 1, y: 1 }, { left: 0, top: 0, width: 0, height: 10 })).toBeNull()
+  })
+})
+
+describe('toNormalisedUnclamped', () => {
+  it('passes a point outside the rect through below 0 and above 1', () => {
+    expect(toNormalisedUnclamped({ x: 0, y: 350 }, rect)).toEqual({ x: -0.25, y: 1.5 })
+    expect(toNormalisedUnclamped({ x: 600, y: 50 }, rect)).toEqual({ x: 1.25, y: 0 })
+  })
+
+  it('returns null for a zero-size rect', () => {
+    expect(
+      toNormalisedUnclamped({ x: 1, y: 1 }, { left: 0, top: 0, width: 0, height: 10 }),
+    ).toBeNull()
   })
 })
 
