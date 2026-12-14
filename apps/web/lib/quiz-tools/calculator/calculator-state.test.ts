@@ -176,23 +176,26 @@ describe('angle mode', () => {
     expect(s).toMatchObject({ input: 'sin(30)', angle: 'RAD', status: 'editing', result: null })
   })
 
-  it('keeps input, result and status when the angle changes after a result', () => {
+  it('returns to editing with the input kept when the angle changes after a result', () => {
     const before = typeThenEquals('sin(30)')
     expect(before.result).toBe('0.5')
     const after = calculatorReducer(before, { type: 'setAngle', angle: 'RAD' })
     expect(after).toMatchObject({
-      input: before.input,
-      result: before.result,
-      status: before.status,
+      input: 'sin(30)',
+      result: null,
+      status: 'editing',
       angle: 'RAD',
+      ans: 0.5,
     })
+    const recomputed = calculatorReducer(after, { type: 'equals' })
+    expect(Number(recomputed.result)).toBeCloseTo(-0.98803162409286, 10)
   })
 
-  it('keeps an error display when the angle changes', () => {
+  it('returns to editing with the input kept when the angle changes after an error', () => {
     const before = typeThenEquals('1÷0')
     expect(before.status).toBe('error')
     const after = calculatorReducer(before, { type: 'setAngle', angle: 'RAD' })
-    expect(after).toMatchObject({ input: before.input, status: 'error', angle: 'RAD' })
+    expect(after).toMatchObject({ input: '1÷0', result: null, status: 'editing', angle: 'RAD' })
   })
 
   it('returns the same state when the angle is already the current one', () => {

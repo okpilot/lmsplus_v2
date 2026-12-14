@@ -105,7 +105,8 @@ function equals(state: CalculatorState): CalculatorState {
 
 function setAngle(state: CalculatorState, angle: AngleMode): CalculatorState {
   if (angle === state.angle) return state
-  return { ...state, angle }
+  if (state.status === 'editing') return { ...state, angle }
+  return { ...state, angle, status: 'editing', result: null }
 }
 
 function toggleDms(state: CalculatorState): CalculatorState {
