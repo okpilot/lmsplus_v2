@@ -9,6 +9,7 @@ import {
   HEAD_HEIGHT,
   PROTRACTOR_BAND,
   PROTRACTOR_UNITS,
+  ROTATE_CURSOR,
 } from './chart-tools'
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
@@ -88,11 +89,49 @@ describe('dividersFromTips', () => {
   })
 
   it('takes the rotation from the line between the tips', () => {
+    const dy = 100 * Math.tan((60 * Math.PI) / 180)
+    const back = dividersFromTips({ x: 100, y: 100 }, { x: 200, y: 100 + dy }, pose(0.2), 1000)
+    expect(back.rotation).toBeCloseTo(60, 6)
+    expect(back.spread).toBeCloseTo(0.2, 6)
+    expect(back.x).toBeCloseTo(0.15, 6)
+    expect(back.y).toBeCloseTo((100 + dy / 2) / 1000, 6)
+  })
+
+  it('keeps the line rotation when it is exactly 90 degrees from the previous one', () => {
     const back = dividersFromTips({ x: 100, y: 100 }, { x: 100, y: 300 }, pose(0.2), 1000)
     expect(back.rotation).toBeCloseTo(90, 6)
-    expect(back.spread).toBeCloseTo(0.2, 6)
-    expect(back.x).toBeCloseTo(0.1, 6)
-    expect(back.y).toBeCloseTo(0.2, 6)
+  })
+
+  it('turns the line by 180 when it is more than 90 degrees from the previous rotation', () => {
+    const t = (100 * Math.PI) / 180
+    const b = { x: 100 + 200 * Math.cos(t), y: 100 + 200 * Math.sin(t) }
+    const back = dividersFromTips({ x: 100, y: 100 }, b, pose(0.2, 0), 1000)
+    expect(((back.rotation % 360) + 360) % 360).toBeCloseTo(280, 6)
+  })
+
+  it('keeps the head above the tips when one tip is pulled across the other', () => {
+    const back = dividersFromTips(
+      { x: 500, y: 300 },
+      { x: 400, y: 300 },
+      { x: 0.45, y: 0.3, rotation: 0, spread: 0.1 },
+      1000,
+    )
+    expect(back.rotation).toBeCloseTo(0, 6)
+    expect(back.spread).toBeCloseTo(0.1, 6)
+    expect(back.x).toBeCloseTo(0.45, 6)
+    expect(back.y).toBeCloseTo(0.3, 6)
+    const g = dividersGeometry(back, 1000)
+    expect(g.hinge.y).toBeLessThan(Math.min(g.a.y, g.b.y))
+  })
+
+  it('follows a line at 180 degrees when the previous rotation is 180', () => {
+    const back = dividersFromTips(
+      { x: 500, y: 300 },
+      { x: 400, y: 300 },
+      { x: 0.45, y: 0.3, rotation: 180, spread: 0.1 },
+      1000,
+    )
+    expect(back.rotation).toBeCloseTo(180, 6)
   })
 
   it('keeps the previous rotation when the tips are closer than the minimum spread', () => {
@@ -165,5 +204,13 @@ describe('clampDividers', () => {
     expect(out.rotation).toBeCloseTo(pose.rotation, 9)
     expect(out.spread).toBeLessThan(pose.spread)
     inside(out, aspect)
+  })
+})
+
+describe('rotate cursor', () => {
+  it('is the rotate image with its hotspot at the centre and a grab fallback', () => {
+    expect(ROTATE_CURSOR).toContain('rotate-cursor.svg')
+    expect(ROTATE_CURSOR).toContain('12 12')
+    expect(ROTATE_CURSOR).toMatch(/, grab$/)
   })
 })

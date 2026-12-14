@@ -7,6 +7,7 @@ import {
   LEG_EDGE_WIDTH,
   LEG_WIDTH,
   NEEDLE_WIDTH,
+  ROTATE_CURSOR,
   SHADOW_FILTER,
   STEM_WIDTH,
   TIP_HIT_RADIUS,
@@ -49,7 +50,7 @@ const KNOB = {
   fill: 'var(--tool-handle)',
   stroke: 'var(--tool-plastic)',
   strokeWidth: HANDLE_STROKE,
-  cursor: 'grab',
+  cursor: ROTATE_CURSOR,
 } as const
 const TIP = { fill: 'none', cursor: 'crosshair' } as const
 

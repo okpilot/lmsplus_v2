@@ -72,3 +72,23 @@ describe('chart tool sources', () => {
     expect(all).toContain('var(--tool-handle)')
   })
 })
+
+describe('rotate cursor art', () => {
+  const file = join(__dirname, '../../public/quiz-tools/rotate-cursor.svg')
+  const text = () => (existsSync(file) ? readFileSync(file, 'utf8') : '')
+
+  it('is committed and no larger than 2 KB', () => {
+    expect(existsSync(file)).toBe(true)
+    expect(statSync(file).size).toBeLessThanOrEqual(2048)
+  })
+
+  it('is a 24 by 24 image with a viewBox and no text, scripts, links or foreign content', () => {
+    const t = text()
+    expect(t).toMatch(/<svg\b[^>]*\bwidth="24"/)
+    expect(t).toMatch(/<svg\b[^>]*\bheight="24"/)
+    expect(t).toMatch(/<svg\b[^>]*\bviewBox="/)
+    for (const bad of ['<text', '<script', 'href', '<foreignObject']) {
+      expect(t.includes(bad)).toBe(false)
+    }
+  })
+})

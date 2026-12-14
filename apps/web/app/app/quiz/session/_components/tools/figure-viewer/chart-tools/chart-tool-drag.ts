@@ -87,13 +87,15 @@ function moveTip(part: 'tip-a' | 'tip-b', p0: DividersPose, start: Ctx): Track {
   const [moving, fixed] = part === 'tip-a' ? (['a', 'b'] as const) : (['b', 'a'] as const)
   const g0 = dividersGeometry(p0, start.frame.w)
   const grab = sub(pointer(start), g0[moving])
+  let prev = p0
   return (c) => {
     const { w, h } = c.frame
     const k = w / start.frame.w
     const tip = clampTip(sub(pointer(c), grab), { w, h })
     const other = scale(g0[fixed], k)
     const tips = moving === 'a' ? { a: tip, b: other } : { a: other, b: tip }
-    const pose = dividersFromTips(tips.a, tips.b, p0, w)
+    const pose = dividersFromTips(tips.a, tips.b, prev, w)
+    prev = pose
     return dividersLive(pose, w, { ...dividersGeometry(pose, w), ...tips })
   }
 }

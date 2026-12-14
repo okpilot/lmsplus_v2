@@ -7,6 +7,7 @@ import {
   HANDLE_STROKE,
   PROTRACTOR_BAND,
   PROTRACTOR_UNITS,
+  ROTATE_CURSOR,
   SHADOW_OFFSET,
   STEM_WIDTH,
 } from '@/lib/quiz-tools/chart-tools'
@@ -35,7 +36,7 @@ const HANDLE_STYLE = {
   fill: 'var(--tool-handle)',
   stroke: 'var(--tool-plastic)',
   strokeWidth: HANDLE_STROKE,
-  cursor: 'grab',
+  cursor: ROTATE_CURSOR,
 } as const
 const LETTER_STYLE = {
   fill: 'var(--tool-plastic)',

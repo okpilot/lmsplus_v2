@@ -13,6 +13,8 @@ export const KNOB_GAP = 30
 export const HANDLE_GAP = 26
 export const HANDLE_RADIUS = 13
 export const TIP_HIT_RADIUS = 20
+/** Cursor over the turn handles; hotspot at the image centre. */
+export const ROTATE_CURSOR = "url('/quiz-tools/rotate-cursor.svg') 12 12, grab"
 export const CENTRE_HIT_RADIUS = 20
 /** Tips closer than this keep the previous rotation. */
 export const MIN_SPREAD_PX = 8
@@ -84,12 +86,20 @@ export function dividersGeometry(pose: DividersPose, w: number): DividersGeo {
   }
 }
 
-/** Pose from two tips in surface px; rotation is kept when the tips nearly touch. */
+const turnBetweenDeg = (from: number, to: number): number => {
+  const d = Math.abs(normaliseDegrees(to - from))
+  return d > 180 ? 360 - d : d
+}
+
+/** Pose from two tips in surface px; the legs are identical, so rotation is the line angle or its opposite, whichever is nearer `prev` (a flip only when more than 90 degrees away). Kept when the tips nearly touch. */
 // biome-ignore lint/complexity/useMaxParams: positional (a, b, prev, w) is the API the tests pin
 export function dividersFromTips(a: Point, b: Point, prev: DividersPose, w: number): DividersPose {
   const [dx, dy] = [b.x - a.x, b.y - a.y]
   const dist = Math.hypot(dx, dy)
-  const rotation = dist < MIN_SPREAD_PX ? prev.rotation : normaliseDegrees(Math.atan2(dy, dx) / RAD)
+  const theta = normaliseDegrees(Math.atan2(dy, dx) / RAD)
+  const near = turnBetweenDeg(theta, prev.rotation) <= 90
+  const rotation =
+    dist < MIN_SPREAD_PX ? prev.rotation : near ? theta : normaliseDegrees(theta + 180)
   return { x: (a.x + b.x) / 2 / w, y: (a.y + b.y) / 2 / w, rotation, spread: dist / w }
 }
 

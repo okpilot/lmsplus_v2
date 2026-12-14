@@ -123,7 +123,7 @@ test.describe('Quiz protractor and dividers', () => {
     const viewer = await openViewer(page)
     await viewer.getByRole('button', { name: 'Protractor' }).click()
     await viewer.getByTestId('draw-toggle').click()
-    const t = await box(viewer.getByTestId('chart-protractor'))
+    const t = await box(viewer.locator('[data-part="band"]'))
     const cx = t.x + t.width / 2
     const cy = t.y + t.height / 2
     const partAt = (x: number, y: number) =>

@@ -638,3 +638,77 @@ describe('a drag whose element is gone', () => {
     expect(pt('hinge').y).toBeCloseTo(g.hinge.y + 30, 6)
   })
 })
+
+describe('cursors on the tool parts', () => {
+  const cursor = (name: string) => (part(name) as SVGElement).style.cursor
+
+  it('shows the rotate cursor on the protractor turn handle and move on band and centre', () => {
+    setup({ dividersOpen: false })
+    expect(cursor('turn')).toContain('rotate-cursor.svg')
+    expect(cursor('turn')).toMatch(/, grab$/)
+    expect(cursor('band')).toBe('move')
+    expect(cursor('centre')).toBe('move')
+  })
+
+  it('shows the rotate cursor on the dividers knob and crosshair on the tips', () => {
+    setup({ plotterOpen: false })
+    expect(cursor('knob')).toContain('rotate-cursor.svg')
+    expect(cursor('knob')).toMatch(/, grab$/)
+    expect(cursor('tip-a')).toBe('crosshair')
+    expect(cursor('tip-b')).toBe('crosshair')
+  })
+})
+
+describe('dividers tip pulled across the other tip', () => {
+  const head = () => {
+    const a = pt('tip-a')
+    const b = pt('tip-b')
+    const h = pt('hinge')
+    return (Math.atan2(h.y - (a.y + b.y) / 2, h.x - (a.x + b.x) / 2) * 180) / Math.PI
+  }
+  const turn = (from: number, to: number) => ((((to - from) % 360) + 540) % 360) - 180
+
+  it('keeps the head above both tips through every move and after the commit', () => {
+    const { onDividers } = setup({ plotterOpen: false })
+    const g = dividersGeometry(DIVIDERS, 800)
+    const tip = part('tip-b')
+    const dir = Math.sign(g.b.x - g.a.x) || 1
+    ptr(tip, 'pointerdown', g.b.x, g.b.y)
+    let x = g.b.x
+    for (let i = 0; i < 14; i++) {
+      x -= dir * 25
+      ptr(tip, 'pointermove', x, g.b.y)
+      flush()
+      expect(pt('tip-b').x).toBeCloseTo(x, 6)
+      expect(pt('hinge').y).toBeLessThan(Math.min(pt('tip-a').y, pt('tip-b').y))
+    }
+    expect(Math.sign(pt('tip-b').x - pt('tip-a').x)).toBe(-dir)
+    ptr(tip, 'pointerup', x, g.b.y)
+    expect(onDividers).toHaveBeenCalledTimes(1)
+    const after = dividersGeometry(onDividers.mock.calls[0]?.[0], 800)
+    expect(after.hinge.y).toBeLessThan(Math.min(after.a.y, after.b.y))
+  })
+
+  it('turns the head continuously when a tip swings half a circle around the other', () => {
+    setup({ plotterOpen: false })
+    const g = dividersGeometry(DIVIDERS, 800)
+    const tip = part('tip-b')
+    const r = Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y)
+    const phi0 = Math.atan2(g.b.y - g.a.y, g.b.x - g.a.x)
+    const start = head()
+    ptr(tip, 'pointerdown', g.b.x, g.b.y)
+    let prev = start
+    let total = 0
+    for (let i = 1; i <= 12; i++) {
+      const phi = phi0 + (i * Math.PI) / 12
+      ptr(tip, 'pointermove', g.a.x + r * Math.cos(phi), g.a.y + r * Math.sin(phi))
+      flush()
+      const now = head()
+      expect(Math.abs(turn(prev, now))).toBeLessThan(30)
+      total += turn(prev, now)
+      prev = now
+    }
+    expect(Math.abs(total)).toBeGreaterThan(170)
+    expect(Math.abs(total)).toBeLessThan(190)
+  })
+})
