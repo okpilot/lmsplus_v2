@@ -95,3 +95,20 @@ describe('ToolHelp', () => {
     expect(screen.queryByTestId('tool-help-card')).toBeNull()
   })
 })
+
+describe('ToolHelp resize hint', () => {
+  const sectionText = (heading: string) => {
+    const t = card().textContent ?? ''
+    const start = t.indexOf(heading)
+    const next = SECTIONS.map((n) => t.indexOf(n, start + heading.length)).filter((i) => i > 0)
+    return t.slice(start, Math.min(...next))
+  }
+
+  it('puts the resize hint under Flight computer and not under Windows', async () => {
+    stubDesktop(true)
+    render(<ToolHelp />)
+    await userEvent.click(trigger())
+    expect(sectionText('Windows')).not.toContain('resize')
+    expect(sectionText('Flight computer')).toContain('Drag the corner to resize')
+  })
+})

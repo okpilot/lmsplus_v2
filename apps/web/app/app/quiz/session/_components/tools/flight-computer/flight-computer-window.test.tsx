@@ -458,3 +458,107 @@ describe('flight computer first placement', () => {
     expect(inside).toEqual([true, true])
   })
 })
+
+function setViewport(w: number, h: number) {
+  Object.defineProperty(window, 'innerWidth', { value: w, configurable: true })
+  Object.defineProperty(window, 'innerHeight', { value: h, configurable: true })
+}
+const resizeWindow = (w: number, h: number) => {
+  setViewport(w, h)
+  act(() => {
+    window.dispatchEvent(new Event('resize'))
+  })
+}
+const cssSize = () => Number.parseFloat(dialog().style.getPropertyValue('--fc-size'))
+const gripEl = () => screen.getByRole('separator', { name: 'Resize flight computer' })
+
+function dragGrip(dx: number) {
+  const [x, y] = at(1, 1)
+  ptr(gripEl(), 'pointerdown', x, y)
+  ptr(gripEl(), 'pointermove', x + dx / 3, y + dx / 3)
+  ptr(gripEl(), 'pointermove', x + (2 * dx) / 3, y + (2 * dx) / 3)
+  ptr(gripEl(), 'pointermove', x + dx, y + dx)
+  flush()
+  ptr(gripEl(), 'pointerup', x + dx, y + dx)
+}
+
+describe('flight computer fits the viewport', () => {
+  it('shrinks the face on a short viewport, keeps the stored size, and restores it when the viewport grows', () => {
+    open()
+    dragGrip(380)
+    expect(dialog().getAttribute('data-size')).toBe('700')
+    expect(cssSize()).toBe(700)
+    resizeWindow(1024, 500)
+    expect(cssSize()).toBeLessThan(500)
+    expect(cssSize()).toBeGreaterThanOrEqual(160)
+    expect(dialog().getAttribute('data-size')).toBe('700')
+    resizeWindow(1280, 900)
+    expect(cssSize()).toBe(700)
+  })
+
+  it('lets the resize grip go below 260 px when the viewport is too short for it', () => {
+    setViewport(1024, 200)
+    open()
+    const min = Number(gripEl().getAttribute('aria-valuemin'))
+    const max = Number(gripEl().getAttribute('aria-valuemax'))
+    expect(min).toBeLessThanOrEqual(max)
+    expect(min).toBeLessThan(260)
+    dragGrip(-300)
+    expect(dialog().getAttribute('data-size')).toBe(String(min))
+  })
+})
+
+describe('flight computer pencil history per side', () => {
+  const drawOne = () => {
+    if (btn('Pencil').getAttribute('aria-pressed') !== 'true') fireEvent.click(btn('Pencil'))
+    stroke(at(0.06, 0.5), at(0.3, 0.7))
+    const [x, y] = at(0.3, 0.7)
+    ptr(face(), 'pointerup', x, y)
+  }
+  const flip = () => fireEvent.click(btn(/^Flip to/))
+
+  it('keeps wind marks when the calculator side is undone or cleared, and shows them again on flipping back', () => {
+    open()
+    drawOne()
+    expect(marks()).toHaveLength(1)
+    flip()
+    expect(btn('Undo')).toBeDisabled()
+    expect(btn('Clear pencil marks')).toBeDisabled()
+    drawOne()
+    expect(btn('Undo')).toBeEnabled()
+    fireEvent.click(btn('Clear pencil marks'))
+    expect(btn('Clear pencil marks')).toBeDisabled()
+    flip()
+    expect(face().getAttribute('data-side')).toBe('wind')
+    expect(marks()).toHaveLength(1)
+    expect(btn('Undo')).toBeEnabled()
+    fireEvent.click(btn('Undo'))
+    expect(marks()).toHaveLength(0)
+  })
+})
+
+describe('flight computer pan at zoom 1', () => {
+  const zoomIn = () => {
+    const [cx, cy] = at(0.5, 0.5)
+    for (let i = 0; i < 40; i++) fireEvent.wheel(clip(), { deltaY: -500, clientX: cx, clientY: cy })
+  }
+
+  it('shows Pan as not pressed once the zoom returns to 1', () => {
+    open()
+    zoomIn()
+    fireEvent.click(btn('Pan'))
+    expect(btn('Pan').getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(btn(/^fit/i))
+    expect(view().z).toBe(1)
+    expect(btn('Pan').getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('resumes Pan when zooming back in', () => {
+    open()
+    zoomIn()
+    fireEvent.click(btn('Pan'))
+    fireEvent.click(btn(/^fit/i))
+    zoomIn()
+    expect(btn('Pan').getAttribute('aria-pressed')).toBe('true')
+  })
+})

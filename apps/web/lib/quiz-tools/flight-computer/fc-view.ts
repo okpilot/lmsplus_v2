@@ -29,10 +29,21 @@ export function zoomView(v: FcView, z: number, at: { x: number; y: number }, siz
   })
 }
 
-/** Face size limits: at least FC_SIZE_MIN, at most what fits the viewport minus `margin`. */
+/** Smallest face a short viewport may force. */
+export const FC_FACE_FLOOR = 160
+/** Window height minus face when the window has no layout box (jsdom, not laid out). */
+export const FC_CHROME_FALLBACK = 120
+
+/** Largest face that fits the viewport minus `margin`, never below FC_FACE_FLOOR. */
 export function maxFaceSize(vp: { w: number; h: number }, chromeH: number, margin: number): number {
-  return Math.max(FC_SIZE_MIN, Math.min(vp.w - FC_PAD - 2 * margin, vp.h - chromeH - 2 * margin))
+  return Math.max(FC_FACE_FLOOR, Math.min(vp.w - FC_PAD - 2 * margin, vp.h - chromeH - 2 * margin))
 }
+
+/** Drag range of the face size: FC_SIZE_MIN unless `max` is smaller. */
+export const faceRange = (max: number): { min: number; max: number } => ({
+  min: Math.min(FC_SIZE_MIN, max),
+  max,
+})
 
 const WHEEL_RATE = 0.0015
 const WHEEL_UNIT: Record<number, number> = { 0: 1, 1: 16, 2: 400 }

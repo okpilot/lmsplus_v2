@@ -70,7 +70,8 @@ export interface ToolsState {
   flightComputer: {
     side: FcSide
     rotations: Partial<Record<FcDisc, number>>
-    pencil: MarkHistory<PencilMark>
+    /** Marks and undo history of each side; Undo, Redo and Clear act on the visible side. */
+    pencil: Record<FcSide, MarkHistory<PencilMark>>
     /** Face px; undefined = default size. */
     size: number | undefined
     view: FcView
@@ -92,7 +93,10 @@ export const initialToolsState: ToolsState = {
   flightComputer: {
     side: 'wind',
     rotations: {},
-    pencil: { marks: [], past: [], future: [] },
+    pencil: {
+      wind: { marks: [], past: [], future: [] },
+      calculator: { marks: [], past: [], future: [] },
+    },
     size: undefined,
     view: FC_FIT,
   },
@@ -183,15 +187,27 @@ function sanitisePencil(mark: NewPencilMark): NewPencilMark | undefined {
 function addPencil(s: ToolsState, raw: NewPencilMark): ToolsState {
   const mark = sanitisePencil(raw)
   if (!mark) return s
-  if (s.flightComputer.pencil.marks.length >= MAX_MARKS_PER_FIGURE) return s
-  const pencil = addMark(s.flightComputer.pencil, { ...mark, id: s.nextId } as PencilMark)
-  return { ...s, nextId: s.nextId + 1, flightComputer: { ...s.flightComputer, pencil } }
+  const history = s.flightComputer.pencil[mark.side]
+  if (history.marks.length >= MAX_MARKS_PER_FIGURE) return s
+  const next = addMark(history, { ...mark, id: s.nextId } as PencilMark)
+  return {
+    ...setPencil(s, mark.side, next),
+    nextId: s.nextId + 1,
+  }
 }
 
-function setPencil(s: ToolsState, pencil: MarkHistory<PencilMark> | undefined): ToolsState {
-  if (!pencil || pencil === s.flightComputer.pencil) return s
-  return { ...s, flightComputer: { ...s.flightComputer, pencil } }
+function setPencil(
+  s: ToolsState,
+  side: FcSide,
+  history: MarkHistory<PencilMark> | undefined,
+): ToolsState {
+  if (!history || history === s.flightComputer.pencil[side]) return s
+  return setFc(s, { pencil: { ...s.flightComputer.pencil, [side]: history } })
 }
+
+/** The history of the visible side. */
+const visiblePencil = (s: ToolsState): MarkHistory<PencilMark> =>
+  s.flightComputer.pencil[s.flightComputer.side]
 
 function setFc(s: ToolsState, patch: Partial<ToolsState['flightComputer']>): ToolsState {
   return { ...s, flightComputer: { ...s.flightComputer, ...patch } }
@@ -251,11 +267,11 @@ function reduceTrays(s: ToolsState, a: ToolsAction): ToolsState | undefined {
     case 'fc/pencil-add':
       return addPencil(s, a.mark)
     case 'fc/pencil-clear':
-      return setPencil(s, clearMarks(s.flightComputer.pencil))
+      return setPencil(s, s.flightComputer.side, clearMarks(visiblePencil(s)))
     case 'fc/undo':
-      return setPencil(s, undoMark(s.flightComputer.pencil))
+      return setPencil(s, s.flightComputer.side, undoMark(visiblePencil(s)))
     case 'fc/redo':
-      return setPencil(s, redoMark(s.flightComputer.pencil))
+      return setPencil(s, s.flightComputer.side, redoMark(visiblePencil(s)))
     case 'fc/size':
       if (!Number.isFinite(a.size)) return s
       return setFc(s, { size: Math.min(FC_SIZE_MAX, Math.max(FC_SIZE_MIN, a.size)) })

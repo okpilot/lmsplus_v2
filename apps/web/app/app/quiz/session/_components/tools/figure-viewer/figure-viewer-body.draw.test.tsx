@@ -266,6 +266,28 @@ describe('drawing in the figure viewer', () => {
     expect(marks()).toHaveLength(0)
   })
 
+  it('cancels the stroke when a second finger goes down on the calculator window', async () => {
+    const { user, stage } = await openDrawing()
+    await user.click(screen.getByRole('button', { name: 'Calculator' }))
+    const calc = screen.getByRole('dialog', { name: 'Calculator' })
+    ptr(stage, 'pointerdown', 100, 100, 1)
+    ptr(stage, 'pointermove', 200, 150, 1)
+    ptr(calc, 'pointerdown', 20, 20, 2)
+    ptr(stage, 'pointerup', 200, 150, 1)
+    expect(marks()).toHaveLength(0)
+  })
+
+  it('cancels the stroke when a second finger goes down and moves on the stage', async () => {
+    const { stage } = await openDrawing()
+    ptr(stage, 'pointerdown', 100, 100, 1)
+    ptr(stage, 'pointermove', 200, 150, 1)
+    ptr(stage, 'pointerdown', 500, 300, 2)
+    ptr(stage, 'pointermove', 520, 320, 2)
+    ptr(stage, 'pointerup', 520, 320, 2)
+    ptr(stage, 'pointerup', 200, 150, 1)
+    expect(marks()).toHaveLength(0)
+  })
+
   it('draws a normal stroke after a cancelled one', async () => {
     const { stage } = await openDrawing()
     ptr(stage, 'pointerdown', 100, 100, 1)

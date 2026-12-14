@@ -1,5 +1,4 @@
 import type { PointerEvent } from 'react'
-import { FC_SIZE_MIN } from '@/lib/quiz-tools/flight-computer/fc-view'
 
 const GRIP_STROKE = 1.2
 
@@ -7,7 +6,12 @@ const GRIP_STROKE = 1.2
 export function FcResizeGrip({
   handlers,
   size,
-}: Readonly<{ handlers: Record<string, (e: PointerEvent<HTMLElement>) => void>; size: number }>) {
+  range,
+}: Readonly<{
+  handlers: Record<string, (e: PointerEvent<HTMLElement>) => void>
+  size: number
+  range: { min: number; max: number }
+}>) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a draggable corner grip, not a rule between sections
     <div
@@ -15,7 +19,8 @@ export function FcResizeGrip({
       aria-label="Resize flight computer"
       aria-orientation="horizontal"
       aria-valuenow={size}
-      aria-valuemin={FC_SIZE_MIN}
+      aria-valuemin={range.min}
+      aria-valuemax={range.max}
       tabIndex={-1}
       {...handlers}
       className="absolute right-0 bottom-0 grid size-10 cursor-nwse-resize touch-none place-items-end justify-items-end p-1 text-muted-foreground"

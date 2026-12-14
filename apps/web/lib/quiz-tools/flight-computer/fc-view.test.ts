@@ -83,3 +83,15 @@ describe('maxFaceSize', () => {
     )
   })
 })
+
+describe('maxFaceSize on a short viewport', () => {
+  it('fits a 360 px tall viewport after chrome and margin but never below 160', () => {
+    const s = maxFaceSize({ w: 1024, h: 360 }, 150, 8)
+    expect(s).toBeLessThanOrEqual(360 - 150 - 16)
+    expect(s).toBeGreaterThanOrEqual(160)
+  })
+
+  it('leaves a large viewport unchanged by the floor', () => {
+    expect(maxFaceSize({ w: 1600, h: 1200 }, 120, 8)).toBeGreaterThanOrEqual(600)
+  })
+})

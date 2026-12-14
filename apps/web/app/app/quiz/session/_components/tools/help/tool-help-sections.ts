@@ -5,7 +5,7 @@ export const TOOL_HELP: readonly HelpSection[] = [
   {
     id: 'windows',
     heading: 'Windows',
-    text: 'Drag the title bar to move. Drag the corner to resize. A tool button opens and closes its tool; X also closes a window. Click a window to bring it to the front.',
+    text: 'Drag the title bar to move. A tool button opens and closes its tool; X also closes a window. Click a window to bring it to the front.',
   },
   {
     id: 'chart',
@@ -16,7 +16,7 @@ export const TOOL_HELP: readonly HelpSection[] = [
     id: 'flight-computer',
     heading: 'Flight computer',
     desktopOnly: true,
-    text: 'Drag a disc to turn it. Wheel or + and - zoom. The hand moves the face when zoomed in. Pencil and line mark the face in magenta; marks turn with their disc. Undo, Redo and the bin change the marks.',
+    text: 'Drag a disc to turn it. Drag the corner to resize. Wheel or + and - zoom. The hand moves the face when zoomed in. Pencil and line mark the face in magenta; marks turn with their disc. Undo, Redo and the bin change the marks.',
   },
   {
     id: 'calculator',

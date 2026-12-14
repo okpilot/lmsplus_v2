@@ -12,8 +12,8 @@ import { useFcWindow } from './use-fc-window'
 /** The flight computer as a non-modal floating window (computer and tablet only). */
 export function FlightComputerWindow({ tools }: Readonly<{ tools: QuizTools }>) {
   const w = useFcWindow(tools)
-  const { fc, size, act, refs } = w
-  const { view, pencil } = fc
+  const { fc, size, act, refs, pencil } = w
+  const { view } = fc
   return (
     <ToolWindow
       toolId="flightComputer"
@@ -26,7 +26,7 @@ export function FlightComputerWindow({ tools }: Readonly<{ tools: QuizTools }>) 
       stack={tools.stackRank('flightComputer')}
       onFront={() => tools.focusTool('flightComputer')}
       rootRef={refs.root}
-      dataAttrs={{ 'data-size': size }}
+      dataAttrs={{ 'data-size': fc.size ?? size }}
       className="sm:max-h-none"
       style={
         { '--fc-size': `${size}px`, width: `calc(var(--fc-size) + ${FC_PAD}px)` } as CSSProperties
@@ -50,7 +50,7 @@ export function FlightComputerWindow({ tools }: Readonly<{ tools: QuizTools }>) 
               size={size}
               zoom={view.z}
               rotations={fc.rotations}
-              marks={pencil.marks}
+              marks={w.marks}
               mode={w.effective}
               handlers={w.pointer.faceHandlers}
             />
@@ -58,7 +58,7 @@ export function FlightComputerWindow({ tools }: Readonly<{ tools: QuizTools }>) 
         </div>
         <FlightComputerControls
           zoom={view.z}
-          mode={w.mode}
+          mode={w.effective}
           side={fc.side}
           canUndo={pencil.past.length > 0}
           canRedo={pencil.future.length > 0}
@@ -71,7 +71,7 @@ export function FlightComputerWindow({ tools }: Readonly<{ tools: QuizTools }>) 
           onSide={act.side}
         />
       </div>
-      <FcResizeGrip handlers={w.resize} size={size} />
+      <FcResizeGrip handlers={w.resize} size={size} range={w.range} />
     </ToolWindow>
   )
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef } from 'react'
+import { type PointerEvent, type RefObject, useLayoutEffect, useMemo, useRef } from 'react'
 import { DEFAULT_IMAGE_SIZE } from '@/lib/quiz-tools/figure-view'
 import { useFigureGestures } from '../../../_hooks/tools/use-figure-gestures'
 import { useFigureView } from '../../../_hooks/tools/use-figure-view'
@@ -22,6 +22,8 @@ type FigureViewerBodyProps = {
   tools: QuizTools
   session: Pick<ReturnType<typeof useQuizSession>, 's' | 'ui'>
   examTimer?: ViewerTimerProps
+  /** Set to the handler that cancels a stroke or erase when another pointer goes down. */
+  cancelGestureRef?: RefObject<((e: PointerEvent<HTMLElement>) => void) | null>
 }
 
 type ViewerCardProps = Pick<FigureViewerBodyProps, 'tools' | 'session'> & { desktop: boolean }
@@ -45,6 +47,20 @@ function ViewerCard({ tools, session, desktop }: Readonly<ViewerCardProps>) {
   )
 }
 
+/** Publishes the handler that ends a stroke or erase to the host, which sees every pointerdown. */
+function useCancelGesture(
+  ref: FigureViewerBodyProps['cancelGestureRef'],
+  handler: (e: PointerEvent<HTMLElement>) => void,
+) {
+  useLayoutEffect(() => {
+    if (!ref) return
+    ref.current = handler
+    return () => {
+      ref.current = null
+    }
+  }, [ref, handler])
+}
+
 /** Toolbar and stage. Mounted per question, so zoom and pan reset when the figure changes. */
 export function FigureViewerBody({
   imageUrl,
@@ -52,6 +68,7 @@ export function FigureViewerBody({
   tools,
   session,
   examTimer,
+  cancelGestureRef,
 }: Readonly<FigureViewerBodyProps>) {
   const desktop = useIsDesktop()
   const { card } = tools
@@ -72,17 +89,14 @@ export function FigureViewerBody({
     drawHandlers: ann.drawHandlers,
     onWheelZoom: ann.resync,
   })
+  useCancelGesture(cancelGestureRef, ann.onAnyPointerDown)
   const overlay = useMemo(
     () => <FigureMarksLayer marks={ann.marks} base={markBase} draftRef={ann.draftRef} />,
     [ann.marks, markBase, ann.draftRef],
   )
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: delegates zoom keys from the focusable toolbar and stage inside it
-    <div
-      className="flex min-h-0 flex-1 flex-col"
-      onKeyDown={(e) => ann.onKeyDown(e, onKeyDown)}
-      onPointerDown={ann.onAnyPointerDown}
-    >
+    <div className="flex min-h-0 flex-1 flex-col" onKeyDown={(e) => ann.onKeyDown(e, onKeyDown)}>
       <FigureToolbar
         zoom={fv.view.z}
         onZoomIn={fv.zoomIn}

@@ -1,34 +1,25 @@
 import type { PointerEvent, RefObject } from 'react'
 import type { Pt } from '@/lib/quiz-tools/figure-marks'
-import { FC_PAD, FC_SIZE_MIN, maxFaceSize } from '@/lib/quiz-tools/flight-computer/fc-view'
-
-const MARGIN = 8
+import { FC_PAD, faceRange, maxFaceSize } from '@/lib/quiz-tools/flight-computer/fc-view'
+import { type Box, boundsOf, chromeOf, FC_MARGIN as MARGIN } from './fc-bounds'
 
 export type ResizeOptions = {
   rootRef: RefObject<HTMLElement | null>
-  /** Committed face size, px. */
+  /** Rendered face size, px: the committed size cut to the viewport. */
   size: number
   /** Committed window position. */
   pos: Pt | undefined
   onCommit: (size: number, pos: Pt) => void
 }
 
-type Box = { l: number; t: number; w: number; h: number }
 type Live = { size: number; pos: Pt }
 type Drag = { id: number; x: number; y: number; size: number; chrome: number; at: Pt; live: Live }
-
-/** The viewer's dialog when the window sits inside it, else the viewport. */
-function boundsOf(root: HTMLElement): Box {
-  const r = root.parentElement?.closest('[role="dialog"]')?.getBoundingClientRect()
-  return r
-    ? { l: r.left, t: r.top, w: r.width, h: r.height }
-    : { l: 0, t: 0, w: window.innerWidth, h: window.innerHeight }
-}
 
 function liveOf(d: Drag, e: { clientX: number; clientY: number }, box: Box): Live {
   const max = maxFaceSize({ w: box.w, h: box.h }, d.chrome, MARGIN)
   const mean = (e.clientX - d.x + (e.clientY - d.y)) / 2
-  const size = Math.round(Math.min(max, Math.max(FC_SIZE_MIN, d.size + mean)))
+  const range = faceRange(max)
+  const size = Math.round(Math.min(range.max, Math.max(range.min, d.size + mean)))
   const [w, h] = [size + FC_PAD, d.chrome + size]
   return {
     size,
@@ -70,7 +61,15 @@ export function createResizeGesture(o: { current: ResizeOptions }) {
     const at = { x: r.left, y: r.top }
     const { size } = o.current
     const live = { size, pos: at }
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, size, chrome: r.height - size, at, live }
+    drag = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      size,
+      chrome: chromeOf(root, size),
+      at,
+      live,
+    }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   const onMove = (e: PointerEvent<HTMLElement>) => {
