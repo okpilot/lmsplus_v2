@@ -13,6 +13,19 @@ vi.mock('../calculator/calculator-window', () => ({
   ),
 }))
 
+const cardFixture = {
+  s: {
+    currentIndex: 0,
+    question: { id: 'q1', question_text: 'Stem', question_type: 'multiple_choice' },
+    existingAnswer: null,
+    answering: false,
+    isExam: false,
+    error: null,
+    handleSelectAnswer: vi.fn(),
+  },
+  ui: { pendingOptionId: null },
+}
+
 beforeEach(() => {
   vi.stubGlobal('matchMedia', (q: string) => ({
     matches: true,
@@ -36,7 +49,7 @@ afterEach(() => {
 
 function Harness({ allowed = true }: Readonly<{ allowed?: boolean }>) {
   const tools = useQuizTools()
-  const session = { tools, viewerVisible: tools.viewerOpen && allowed }
+  const session = { ...cardFixture, tools, viewerVisible: tools.viewerOpen && allowed }
   return (
     <>
       <button type="button" onClick={(e) => tools.openViewer(e.currentTarget)}>
@@ -136,7 +149,7 @@ describe('figure viewer host', () => {
   it('moves focus into the open calculator window when the viewer opens', async () => {
     function CalcOpen() {
       const tools = useQuizTools()
-      const session = { tools, viewerVisible: tools.viewerOpen }
+      const session = { ...cardFixture, tools, viewerVisible: tools.viewerOpen }
       return (
         <>
           <button type="button" onClick={() => tools.openCalculator()}>

@@ -4,4 +4,4 @@ An internal exam is an organisation exam that you start with a code from your in
 
 A calculator is available in an internal exam.
 
-Click the figure of a question to open it in a large viewer (full screen on a phone). A diagram-labelling question does not open the viewer. The exam timer stays visible.
+Click the figure of a question to open it in a large viewer (full screen on a phone). A diagram-labelling question does not open the viewer. The exam timer stays visible. You can answer from the card in the viewer; the timer stays visible.

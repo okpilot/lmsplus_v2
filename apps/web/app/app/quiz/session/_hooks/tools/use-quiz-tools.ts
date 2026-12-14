@@ -1,12 +1,12 @@
 'use client'
 
-import { useCallback, useReducer, useRef } from 'react'
+import { type Dispatch, useCallback, useReducer, useRef } from 'react'
 import {
   calculatorReducer,
   INITIAL_CALCULATOR_STATE,
 } from '@/lib/quiz-tools/calculator/calculator-state'
 import type { Pt } from '@/lib/quiz-tools/figure-marks'
-import { initialToolsState, toolsReducer } from '@/lib/quiz-tools/tools-state'
+import { initialToolsState, type ToolsAction, toolsReducer } from '@/lib/quiz-tools/tools-state'
 
 /** Focus `el` only when it is still on the page and not inside an inert subtree (modal open). */
 function focusIfReachable(el: HTMLElement | null): boolean {
@@ -21,6 +21,23 @@ function focusIfVisible(el: HTMLElement | null): boolean {
   return focusIfReachable(el)
 }
 
+/** Question-card setters. `setCardOpen(false)` returns focus to the viewer's Question toggle. */
+function useCardActions(dispatch: Dispatch<ToolsAction>) {
+  const moveCard = useCallback((pos: Pt) => dispatch({ type: 'card/move', pos }), [dispatch])
+  const setCardMinimised = useCallback(
+    (minimised: boolean) => dispatch({ type: 'card/set', minimised }),
+    [dispatch],
+  )
+  const setCardOpen = useCallback(
+    (open: boolean) => {
+      dispatch({ type: 'card/set', open })
+      if (!open) focusIfVisible(document.querySelector<HTMLElement>('[data-card-toggle]'))
+    },
+    [dispatch],
+  )
+  return { moveCard, setCardMinimised, setCardOpen }
+}
+
 /**
  * Tool UI state for the whole quiz page. Lives above the per-question body, so the
  * calculator keeps its input, memory and angle mode across question navigation.
@@ -28,6 +45,7 @@ function focusIfVisible(el: HTMLElement | null): boolean {
 export function useQuizTools() {
   const [tools, dispatchTools] = useReducer(toolsReducer, initialToolsState)
   const [calc, dispatchCalc] = useReducer(calculatorReducer, INITIAL_CALCULATOR_STATE)
+  const cardActions = useCardActions(dispatchTools)
   const opener = useRef<HTMLElement | null>(null)
   const viewerOpener = useRef<HTMLElement | null>(null)
   const focusOnMount = useRef(false)
@@ -71,6 +89,8 @@ export function useQuizTools() {
     calculatorOpen: tools.open.includes('calculator'),
     viewerOpen: tools.viewerOpen,
     calculatorPos: tools.windows.calculator,
+    card: tools.card,
+    ...cardActions,
     calc,
     dispatchCalc,
     openCalculator,

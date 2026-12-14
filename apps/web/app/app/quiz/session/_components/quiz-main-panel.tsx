@@ -2,6 +2,7 @@ import { QuestionCard } from '@/app/app/_components/question-card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import type { QuestionTab } from '../../_components/question-tabs'
 import type { QuizState } from '../_hooks/use-quiz-state'
+import { AnswerDock } from './answer-dock'
 import { AnswerInput } from './answer-input'
 import { QuizTabContent } from './quiz-tab-content'
 
@@ -61,11 +62,13 @@ export function QuizMainPanel({
           <AlertDescription>{s.error}</AlertDescription>
         </Alert>
       )}
-      <AnswerInput
-        s={s}
-        onSelectionChange={onSelectionChange}
-        keyboardHighlightedId={keyboardHighlightedId}
-      />
+      <AnswerDock>
+        <AnswerInput
+          s={s}
+          onSelectionChange={onSelectionChange}
+          keyboardHighlightedId={keyboardHighlightedId}
+        />
+      </AnswerDock>
     </div>
   )
 }

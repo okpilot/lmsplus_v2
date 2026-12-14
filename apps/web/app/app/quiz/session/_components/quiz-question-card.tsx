@@ -4,9 +4,10 @@ import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
 import type { QuestionTab } from '../../_components/question-tabs'
 import type { QuizState } from '../_hooks/use-quiz-state'
 import { canFlagQuestion } from '../_utils/can-flag-question'
+import { slotAction } from '../_utils/slot-action'
 import { QuizCardHeader } from './quiz-card-header'
 import { QuizMainPanel } from './quiz-main-panel'
-import { QuizNavBar, type QuizSlotAction } from './quiz-nav-bar'
+import { QuizNavBar } from './quiz-nav-bar'
 
 type QuizQuestionCardProps = {
   s: QuizState
@@ -22,16 +23,6 @@ type QuizQuestionCardProps = {
   keyboardHighlightedId: string | null
   toolbox?: ReactNode
   onOpenFigure?: (from: HTMLElement) => void
-}
-
-// The answer is recorded optimistically before the per-answer RPC resolves (#886), so Submit stays
-// mounted while `answering` — else it unmounts before its spinner paints.
-function slotAction(s: QuizState, activeTab: QuestionTab): QuizSlotAction {
-  const isMc = s.question?.question_type === 'multiple_choice'
-  if (isMc && s.answering) return 'submit'
-  if (s.existingAnswer) return 'next'
-  if (isMc && activeTab === 'question') return 'submit'
-  return 'none'
 }
 
 /** Counter and toggles, the question with its answers, then Previous and the action slot. */

@@ -58,3 +58,19 @@ describe('useQuizTools', () => {
     expect(document.activeElement).toBe(viewerToggle)
   })
 })
+
+describe('useQuizTools question card', () => {
+  it('starts with the card expanded and unplaced', () => {
+    const { result } = renderHook(() => useQuizTools())
+    expect(result.current.card.minimised).toBe(false)
+    expect(result.current.card.pos).toBeUndefined()
+  })
+
+  it('keeps card minimised, shown state and position after they are set', () => {
+    const { result } = renderHook(() => useQuizTools())
+    act(() => result.current.setCardMinimised(true))
+    act(() => result.current.setCardOpen(false))
+    act(() => result.current.moveCard({ x: 12, y: 34 }))
+    expect(result.current.card).toEqual({ minimised: true, open: false, pos: { x: 12, y: 34 } })
+  })
+})

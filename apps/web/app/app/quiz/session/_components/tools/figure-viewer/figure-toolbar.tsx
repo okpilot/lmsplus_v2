@@ -1,6 +1,6 @@
 'use client'
 
-import { Calculator, Maximize, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Calculator, ClipboardList, Maximize, X, ZoomIn, ZoomOut } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { DialogClose } from '@/components/ui/dialog'
@@ -12,17 +12,20 @@ type FigureToolbarProps = {
   onZoomOut: () => void
   onFit: () => void
   tools: Pick<QuizTools, 'calculatorOpen' | 'openCalculator' | 'closeCalculator'>
+  /** The question card: shown or hidden. */
+  card: { open: boolean; onToggle: () => void }
   /** Exam countdown, shown beside the buttons. */
   timer?: ReactNode
 }
 
-/** Top bar of the figure viewer: zoom, Fit, Calculator, optional exam timer, Close. */
+/** Top bar of the figure viewer: zoom, Fit, Calculator, Question, optional exam timer, Close. */
 export function FigureToolbar({
   zoom,
   onZoomIn,
   onZoomOut,
   onFit,
   tools,
+  card,
   timer,
 }: Readonly<FigureToolbarProps>) {
   const { calculatorOpen, openCalculator, closeCalculator } = tools
@@ -62,6 +65,17 @@ export function FigureToolbar({
         onClick={(e) => (calculatorOpen ? closeCalculator() : openCalculator(e.currentTarget))}
       >
         <Calculator />
+      </Button>
+      <Button
+        type="button"
+        variant="toggle"
+        size="icon-sm"
+        aria-label="Question"
+        data-card-toggle=""
+        aria-pressed={card.open}
+        onClick={card.onToggle}
+      >
+        <ClipboardList />
       </Button>
       <div className="ml-auto flex items-center gap-3">
         {timer}

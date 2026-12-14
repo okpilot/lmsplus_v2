@@ -6,12 +6,13 @@ import { FigureToolbar } from './figure-toolbar'
 
 afterEach(cleanup)
 
-function setup(over: { calculatorOpen?: boolean } = {}) {
+function setup(over: { calculatorOpen?: boolean; cardOpen?: boolean } = {}) {
   const p = {
     zoom: 1.5,
     onZoomIn: vi.fn(),
     onZoomOut: vi.fn(),
     onFit: vi.fn(),
+    card: { open: over.cardOpen ?? true, onToggle: vi.fn() },
     tools: {
       calculatorOpen: over.calculatorOpen ?? false,
       openCalculator: vi.fn(),
@@ -84,5 +85,31 @@ describe('figure toolbar', () => {
   it('has a Close button', () => {
     setup()
     expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled()
+  })
+})
+
+describe('figure toolbar question toggle', () => {
+  it('shows a pressed Question toggle while the card is shown', () => {
+    setup({ cardOpen: true })
+    expect(screen.getByRole('button', { name: 'Question' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('shows an unpressed Question toggle while the card is hidden', () => {
+    setup({ cardOpen: false })
+    expect(screen.getByRole('button', { name: 'Question' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+  })
+
+  it('calls card onToggle once when the Question toggle is clicked', async () => {
+    const p = setup()
+    await userEvent.click(screen.getByRole('button', { name: 'Question' }))
+    expect(p.card.onToggle).toHaveBeenCalledTimes(1)
+  })
+
+  it('marks the Question toggle so focus can return to it', () => {
+    setup()
+    expect(screen.getByRole('button', { name: 'Question' })).toHaveAttribute('data-card-toggle')
   })
 })

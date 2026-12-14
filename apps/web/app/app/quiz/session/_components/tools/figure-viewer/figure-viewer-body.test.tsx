@@ -11,6 +11,19 @@ vi.mock('@/lib/quiz-tools/figure-view', async (orig) => {
   return { ...a, surfaceTransform: vi.fn(a.surfaceTransform) }
 })
 
+const cardFixture = {
+  s: {
+    currentIndex: 0,
+    question: { id: 'q1', question_text: 'Stem', question_type: 'multiple_choice' },
+    existingAnswer: null,
+    answering: false,
+    isExam: false,
+    error: null,
+    handleSelectAnswer: vi.fn(),
+  },
+  ui: { pendingOptionId: null },
+}
+
 beforeEach(() => {
   vi.stubGlobal('matchMedia', (q: string) => ({
     matches: true,
@@ -38,7 +51,7 @@ function Harness() {
   const tools = useQuizTools()
   const [, setN] = useState(0)
   bump = () => setN((n) => n + 1)
-  const session = { tools, viewerVisible: tools.viewerOpen }
+  const session = { ...cardFixture, tools, viewerVisible: tools.viewerOpen }
   return (
     <>
       <button type="button" onClick={(e) => tools.openViewer(e.currentTarget)}>

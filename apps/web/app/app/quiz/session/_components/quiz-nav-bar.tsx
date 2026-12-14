@@ -1,5 +1,5 @@
-import { BusyLabel } from '@/components/ui/busy-label'
 import { Button } from '@/components/ui/button'
+import { SubmitAnswerButton } from './submit-answer-button'
 
 /** The card's action slot: Submit (with a ghost Next) before an MC answer, a primary Next after, else a ghost Next. */
 export type QuizSlotAction = 'submit' | 'next' | 'none'
@@ -43,15 +43,12 @@ function ActionSlot({
   return (
     <div className="flex gap-2">
       {skip}
-      <Button
-        type="button"
-        data-testid="submit-answer"
-        onClick={onSubmit}
-        disabled={!canSubmit || submitting}
-        aria-busy={submitting || undefined}
-      >
-        <BusyLabel busy={submitting}>{isExam ? 'Confirm Answer' : 'Submit Answer'}</BusyLabel>
-      </Button>
+      <SubmitAnswerButton
+        canSubmit={canSubmit}
+        submitting={submitting}
+        isExam={isExam}
+        onSubmit={onSubmit}
+      />
     </div>
   )
 }

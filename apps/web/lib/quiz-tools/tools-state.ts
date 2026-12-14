@@ -51,7 +51,7 @@ export interface ToolsState {
   open: ToolId[]
   viewerOpen: boolean
   draw: boolean
-  card: { minimised: boolean; optionsShown: boolean; pos: Pt | undefined }
+  card: { minimised: boolean; open: boolean | undefined; pos: Pt | undefined }
   windows: Partial<Record<WindowToolId, Pt>>
   calculator: unknown
   flightComputer: {
@@ -69,7 +69,7 @@ export const initialToolsState: ToolsState = {
   open: [],
   viewerOpen: false,
   draw: false,
-  card: { minimised: false, optionsShown: true, pos: undefined },
+  card: { minimised: false, open: undefined, pos: undefined },
   windows: {},
   calculator: undefined,
   flightComputer: { side: 'wind', rotations: {}, pencil: [] },
@@ -86,7 +86,7 @@ export type ToolsAction =
   | { type: 'viewer/open' }
   | { type: 'viewer/close' }
   | { type: 'draw/set'; on: boolean }
-  | { type: 'card/set'; minimised?: boolean; optionsShown?: boolean }
+  | { type: 'card/set'; minimised?: boolean; open?: boolean }
   | { type: 'card/move'; pos: Pt }
   | { type: 'window/move'; tool: WindowToolId; pos: Pt }
   | { type: 'calculator/set'; value: unknown }
@@ -179,7 +179,7 @@ function reduceTools(s: ToolsState, a: ToolsAction): ToolsState | undefined {
         card: {
           ...s.card,
           minimised: a.minimised ?? s.card.minimised,
-          optionsShown: a.optionsShown ?? s.card.optionsShown,
+          open: a.open ?? s.card.open,
         },
       }
     case 'card/move':
