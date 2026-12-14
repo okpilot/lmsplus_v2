@@ -14,6 +14,15 @@ export type PanOptions = {
 
 type Drag = { id: number; x: number; y: number; from: FcView; live: FcView; size: number }
 
+/** A wheel zoom during the drag changed the view: restart the drag from it at the pointer. */
+function rebase(d: Drag, e: PointerEvent<HTMLElement>, v: FcView) {
+  if (v.z === d.from.z && v.fx === d.from.fx && v.fy === d.from.fy) return
+  d.from = v
+  d.live = v
+  d.x = e.clientX
+  d.y = e.clientY
+}
+
 /**
  * Drag the zoomed face. The live view goes to the zoom box's transform (ref + rAF);
  * the reducer gets one `onView` on pointerup. Cancel puts the committed view back.
@@ -34,28 +43,18 @@ export function createPanGesture(o: { current: PanOptions }): Gesture {
     if (d && restore) paint(d.from)
   }
 
-  /** A wheel zoom during the drag changed the view: restart the drag from it at the pointer. */
-  const rebase = (d: Drag, e: PointerEvent<HTMLElement>) => {
-    const v = o.current.view
-    if (v.z === d.from.z && v.fx === d.from.fx && v.fy === d.from.fy) return
-    d.from = v
-    d.live = v
-    d.x = e.clientX
-    d.y = e.clientY
-  }
-
   const onDown = (e: PointerEvent<HTMLElement>) => {
     const rect = o.current.clipRef.current?.getBoundingClientRect()
     if (e.button !== 0 || !o.current.enabled || !rect) return
     if (drag) return stop(true)
-    const from = o.current.view
+    const { view: from } = o.current
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from, live: from, size: rect.width }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   const onMove = (e: PointerEvent<HTMLElement>) => {
     const d = drag
     if (!d || d.id !== e.pointerId) return
-    rebase(d, e)
+    rebase(d, e, o.current.view)
     d.live = clampView({
       z: d.from.z,
       fx: d.from.fx + (e.clientX - d.x) / d.size,
@@ -70,9 +69,10 @@ export function createPanGesture(o: { current: PanOptions }): Gesture {
   const onUp = (e: PointerEvent<HTMLElement>) => {
     const d = drag
     if (!d || d.id !== e.pointerId) return
-    rebase(d, e)
-    stop(false)
-    if (d.live.fx !== d.from.fx || d.live.fy !== d.from.fy) o.current.onView(d.live)
+    rebase(d, e, o.current.view)
+    const moved = d.live.fx !== d.from.fx || d.live.fy !== d.from.fy
+    stop(!moved)
+    if (moved) o.current.onView(d.live)
   }
   const onCancel = (e: PointerEvent<HTMLElement>) => {
     if (drag && drag.id === e.pointerId) stop(true)

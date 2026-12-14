@@ -629,3 +629,83 @@ describe('flight computer pan with a wheel zoom mid-drag', () => {
     expect(view()).toEqual(post)
   })
 })
+
+describe('flight computer gesture that ends where it began', () => {
+  it('repaints the face to the committed view when a pan returns to its start before pointerup', () => {
+    open()
+    const [cx, cy] = at(0.5, 0.5)
+    for (let i = 0; i < 40; i++) fireEvent.wheel(clip(), { deltaY: -500, clientX: cx, clientY: cy })
+    fireEvent.click(btn('Pan'))
+    const committed = view()
+    const inner = () => clip().firstElementChild as HTMLElement
+    const before = inner().style.transform
+    ptr(clip(), 'pointerdown', cx, cy)
+    ptr(clip(), 'pointermove', cx - 30, cy - 30)
+    flush()
+    expect(inner().style.transform).not.toBe(before)
+    ptr(clip(), 'pointermove', cx, cy)
+    ptr(clip(), 'pointerup', cx, cy)
+    expect(inner().style.transform).toBe(before)
+    expect(view()).toEqual(committed)
+  })
+
+  it('repaints the disc to its start angle when a turn returns to its start before pointerup', () => {
+    open()
+    const before = layer(rearName()).style.transform
+    const [x0, y0] = at(0.06, 0.5)
+    ptr(face(), 'pointerdown', x0, y0)
+    const [x1, y1] = at(0.1, 0.25)
+    ptr(face(), 'pointermove', x1, y1)
+    const [x2, y2] = at(0.5, 0.06)
+    ptr(face(), 'pointermove', x2, y2)
+    flush()
+    expect(layer(rearName()).style.transform).not.toBe(before)
+    ptr(face(), 'pointermove', x0, y0)
+    ptr(face(), 'pointerup', x0, y0)
+    const deg = (t: string) => Number.parseFloat(/rotate\((-?[\d.]+)deg\)/.exec(t)?.[1] ?? '0')
+    expect(deg(layer(rearName()).style.transform)).toBe(deg(before))
+    expect(rotation(rearName())).toBe(0)
+  })
+})
+
+describe('flight computer resize grip keyboard', () => {
+  const grip = () => screen.getByRole('separator', { name: 'Resize flight computer' })
+  const size = () => Number(dialog().getAttribute('data-size'))
+  const key = (k: string) => fireEvent.keyDown(grip(), { key: k })
+  const num = (a: string) => Number(grip().getAttribute(a))
+
+  it('is focusable with the keyboard', () => {
+    open()
+    expect(grip().getAttribute('tabindex')).toBe('0')
+  })
+
+  it('grows the window by 16 px on ArrowUp and shrinks it by 16 px on ArrowDown', () => {
+    open()
+    key('ArrowUp')
+    expect(size()).toBe(336)
+    expect(num('aria-valuenow')).toBe(336)
+    key('ArrowDown')
+    key('ArrowDown')
+    expect(size()).toBe(304)
+    expect(num('aria-valuenow')).toBe(304)
+  })
+
+  it('jumps to the minimum on Home and the maximum on End', () => {
+    open()
+    key('Home')
+    expect(size()).toBe(num('aria-valuemin'))
+    expect(num('aria-valuenow')).toBe(num('aria-valuemin'))
+    key('End')
+    expect(size()).toBe(num('aria-valuemax'))
+    expect(num('aria-valuenow')).toBe(num('aria-valuemax'))
+  })
+
+  it('keeps the window inside the viewport after End', () => {
+    open()
+    key('End')
+    const left = Number.parseFloat(dialog().style.left)
+    const top = Number.parseFloat(dialog().style.top)
+    expect(left + size() + 16).toBeLessThanOrEqual(1280 - 8)
+    expect(top + 120 + size()).toBeLessThanOrEqual(900 - 8)
+  })
+})

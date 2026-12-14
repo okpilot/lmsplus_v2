@@ -112,3 +112,29 @@ describe('ToolHelp resize hint', () => {
     expect(sectionText('Flight computer')).toContain('Drag the corner to resize')
   })
 })
+
+describe('ToolHelp tablet wording', () => {
+  const section = (text: string, name: string) => {
+    const i = text.indexOf(name)
+    const next = SECTIONS.map((n) => text.indexOf(n, i + name.length)).filter((j) => j > i)
+    return text.slice(i, next.length ? Math.min(...next) : undefined)
+  }
+
+  it('tells a tablet user to turn Draw off to pan a chart', async () => {
+    stubDesktop(true)
+    render(<ToolHelp />)
+    await userEvent.click(trigger())
+    const chart = section(card().textContent ?? '', 'Chart')
+    expect(chart).toContain('turn Draw off to pan')
+    expect(chart).not.toContain('pinch and pan')
+  })
+
+  it('names the minus button on the question card', async () => {
+    stubDesktop(true)
+    render(<ToolHelp />)
+    await userEvent.click(trigger())
+    const qc = section(card().textContent ?? '', 'Question card')
+    expect(qc).toContain('minus button')
+    expect(qc).not.toContain('arrow')
+  })
+})

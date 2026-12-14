@@ -1,4 +1,4 @@
-import type { PointerEvent } from 'react'
+import type { useFcResize } from './use-fc-resize'
 
 const GRIP_STROKE = 1.2
 
@@ -8,7 +8,7 @@ export function FcResizeGrip({
   size,
   range,
 }: Readonly<{
-  handlers: Record<string, (e: PointerEvent<HTMLElement>) => void>
+  handlers: ReturnType<typeof useFcResize>
   size: number
   range: { min: number; max: number }
 }>) {
@@ -21,9 +21,9 @@ export function FcResizeGrip({
       aria-valuenow={size}
       aria-valuemin={range.min}
       aria-valuemax={range.max}
-      tabIndex={-1}
+      tabIndex={0}
       {...handlers}
-      className="absolute right-0 bottom-0 grid size-10 cursor-nwse-resize touch-none place-items-end justify-items-end p-1 text-muted-foreground"
+      className="absolute right-0 bottom-0 grid size-10 cursor-nwse-resize touch-none place-items-end justify-items-end p-1 text-muted-foreground outline-none focus-visible:ring-focus focus-visible:ring-ring"
     >
       <svg viewBox="0 0 10 10" className="size-3" aria-hidden>
         <path

@@ -17,5 +17,6 @@ export function useFcResize(options: ResizeOptions) {
     onPointerUp: g.onUp,
     onPointerCancel: g.onCancel,
     onLostPointerCapture: g.onCancel,
+    onKeyDown: g.onKey,
   }
 }

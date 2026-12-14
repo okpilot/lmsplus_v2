@@ -10,7 +10,7 @@ export const TOOL_HELP: readonly HelpSection[] = [
   {
     id: 'chart',
     heading: 'Chart',
-    text: 'Wheel or pinch zooms. Drag empty chart to pan. Fit resets. On a tablet turn Draw off to pinch and pan.',
+    text: 'Wheel or pinch zooms. Drag empty chart to pan. Fit resets. On a tablet turn Draw off to pan.',
   },
   {
     id: 'flight-computer',
@@ -26,6 +26,6 @@ export const TOOL_HELP: readonly HelpSection[] = [
   {
     id: 'question-card',
     heading: 'Question card',
-    text: 'Drag the title to move it. The arrow folds it.',
+    text: 'Drag the title to move it. The minus button folds it.',
   },
 ]

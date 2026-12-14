@@ -59,6 +59,7 @@ export function useFcWindow(tools: QuizTools) {
   const resize = useFcResize({
     rootRef: refs.root,
     size,
+    range,
     pos: tools.flightComputerPos,
     onCommit: act.resize,
   })

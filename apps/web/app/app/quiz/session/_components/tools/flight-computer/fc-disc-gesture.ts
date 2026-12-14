@@ -73,6 +73,7 @@ export function createDiscGesture(o: { current: FacePointerOptions }): Gesture {
     if (!g || g.id !== e.pointerId) return
     stop(false)
     if (g.angle !== g.start) o.current.onRotate(g.disc, g.angle)
+    else paint(g.disc, g.start)
   }
   const onCancel = (e: PointerEvent<HTMLElement>) => {
     if (grab && grab.id === e.pointerId) stop(true)
