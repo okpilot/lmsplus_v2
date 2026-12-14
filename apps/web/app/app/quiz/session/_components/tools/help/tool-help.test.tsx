@@ -53,7 +53,8 @@ describe('ToolHelp', () => {
       'Dividers',
       'Flight computer',
     ])
-    expect(text).toContain('Drag its frosted edge to put its centre on your start point.')
+    expect(text).toContain('Drag its centre or frosted edge to put its centre on your start point.')
+    expect(text).not.toContain('Drag its frosted edge to put')
     expect(text).not.toContain('Drag it to put its centre')
     expect(text).toContain('Drag the red N to turn it')
     expect(text).toContain('drag the red knob to turn them')

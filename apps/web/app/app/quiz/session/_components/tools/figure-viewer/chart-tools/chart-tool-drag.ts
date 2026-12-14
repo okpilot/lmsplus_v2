@@ -10,7 +10,7 @@ import {
 import { angleAbout, turnBetween } from '@/lib/quiz-tools/flight-computer/fc-gesture'
 import type { DividersPose, PlotterPose } from '@/lib/quiz-tools/tools-state'
 
-export type PartName = 'band' | 'turn' | 'tip-a' | 'tip-b' | 'hinge' | 'knob'
+export type PartName = 'band' | 'centre' | 'turn' | 'tip-a' | 'tip-b' | 'hinge' | 'knob'
 export type Placement = Point & { rotation: number }
 /** The layer's surface: client position of its top-left corner and size in px. */
 export type Frame = { left: number; top: number; w: number; h: number }
@@ -118,6 +118,7 @@ function turnDividers(p0: DividersPose, start: Ctx): Track {
 export function beginDrag(part: PartName, poses: Poses, start: Ctx): Track {
   switch (part) {
     case 'band':
+    case 'centre':
       return moveProtractor(poses.plotter, start)
     case 'turn':
       return turnProtractor(poses.plotter, start)

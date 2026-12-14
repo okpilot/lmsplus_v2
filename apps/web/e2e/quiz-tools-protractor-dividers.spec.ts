@@ -126,12 +126,19 @@ test.describe('Quiz protractor and dividers', () => {
     const t = await box(viewer.getByTestId('chart-protractor'))
     const cx = t.x + t.width / 2
     const cy = t.y + t.height / 2
-    const hit = await page.evaluate(
-      ([x, y]) =>
-        document.elementFromPoint(x as number, y as number)?.closest('[data-part]') !== null,
-      [cx, cy],
-    )
-    expect(hit).toBe(false)
+    const partAt = (x: number, y: number) =>
+      page.evaluate(
+        ([px, py]) =>
+          (
+            document.elementFromPoint(px as number, py as number)?.closest('[data-part]') as
+              | HTMLElement
+              | null
+              | undefined
+          )?.dataset.part ?? null,
+        [x, y],
+      )
+    expect(await partAt(cx, cy)).toBe('centre')
+    expect(await partAt(cx - 20, cy - 20)).toBeNull()
     await page.mouse.move(cx - 20, cy - 20)
     await page.mouse.down()
     await page.mouse.move(cx + 20, cy + 20, { steps: 4 })

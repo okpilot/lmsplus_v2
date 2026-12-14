@@ -1,5 +1,6 @@
 import type { ComponentProps, Ref } from 'react'
 import {
+  CENTRE_HIT_RADIUS,
   HANDLE_FONT,
   HANDLE_GAP,
   HANDLE_RADIUS,
@@ -22,10 +23,11 @@ type ProtractorProps = {
   /** Image width in surface px. */
   w: number
   gRef: Ref<SVGGElement>
-  bind: (part: 'band' | 'turn') => Handlers
+  bind: (part: 'band' | 'centre' | 'turn') => Handlers
 }
 
 const BAND_STYLE = { fill: 'var(--tool-plastic)', fillOpacity: 0.8, cursor: 'move' } as const
+const CENTRE_STYLE = { fill: 'transparent', cursor: 'move' } as const
 const TINT_STYLE = { fill: 'var(--tool-plastic)', fillOpacity: 0.14 } as const
 const SHADOW_STYLE = { fill: 'var(--ink-black)', fillOpacity: 0.16 } as const
 const STEM_STYLE = { stroke: 'var(--tool-handle)', strokeWidth: STEM_WIDTH } as const
@@ -76,7 +78,7 @@ function TurnHandle({ half, bind }: Readonly<{ half: number; bind: ProtractorPro
   )
 }
 
-/** A clear square protractor: frosted band to move it, red handle to turn it. Only the band takes pointers. */
+/** A clear square protractor: frosted band or centre zone to move it, red handle to turn it. Only those and the handle take pointers. */
 export function ProtractorTool({ pose, w, gRef, bind }: Readonly<ProtractorProps>) {
   const size = PROTRACTOR_UNITS * w
   const half = size / 2
@@ -119,6 +121,15 @@ export function ProtractorTool({ pose, w, gRef, bind }: Readonly<ProtractorProps
         width={size}
         height={size}
         pointerEvents="none"
+      />
+      <circle
+        data-part="centre"
+        cx={0}
+        cy={0}
+        r={CENTRE_HIT_RADIUS}
+        pointerEvents="all"
+        style={CENTRE_STYLE}
+        {...bind('centre')}
       />
       <TurnHandle half={half} bind={bind} />
     </g>

@@ -13,6 +13,7 @@ export const KNOB_GAP = 30
 export const HANDLE_GAP = 26
 export const HANDLE_RADIUS = 13
 export const TIP_HIT_RADIUS = 20
+export const CENTRE_HIT_RADIUS = 20
 /** Tips closer than this keep the previous rotation. */
 export const MIN_SPREAD_PX = 8
 /** Largest stored position and spread, in image widths. */

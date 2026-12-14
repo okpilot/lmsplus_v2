@@ -22,11 +22,12 @@ describe('quiz docs', () => {
     },
   )
 
-  it('says the protractor moves by its frosted edge', () => {
+  it('says the protractor moves by its centre or frosted edge', () => {
     const text = readFileSync(join(__dirname, 'quiz.md'), 'utf8')
     expect(text).toContain(
-      'Drag the frosted edge of the protractor to move it and the red N to turn it.',
+      'Drag the centre or the frosted edge of the protractor to move it and the red N to turn it.',
     )
+    expect(text).not.toContain('Drag the frosted edge of the protractor')
     expect(text).not.toContain('Drag the protractor to move it')
   })
 })

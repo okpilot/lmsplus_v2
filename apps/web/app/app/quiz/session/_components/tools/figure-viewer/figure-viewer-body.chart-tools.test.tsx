@@ -191,6 +191,15 @@ describe('chart tools in the figure viewer', () => {
     expect(marks()).toHaveLength(1)
   })
 
+  it('moves the tool and adds no mark when a drag starts on its centre with Draw on', async () => {
+    const { user } = await openViewer()
+    await user.click(screen.getByTestId('draw-toggle'))
+    const before = tf()
+    dragOn(part('centre'), [100, 100], [180, 160])
+    expect(tf()).not.toBe(before)
+    expect(marks()).toHaveLength(0)
+  })
+
   it('erases nothing and moves the tool when an eraser drag starts on it', async () => {
     const { user, stage } = await openViewer()
     await user.click(screen.getByTestId('draw-toggle'))

@@ -159,7 +159,7 @@ describe('chart tools layer', () => {
     expect(document.querySelector('[data-quiz-tool]')).toBeNull()
   })
 
-  it.each(['band', 'turn', 'tip-a', 'tip-b', 'hinge', 'knob'])(
+  it.each(['band', 'centre', 'turn', 'tip-a', 'tip-b', 'hinge', 'knob'])(
     'takes pointers on the %s',
     (name) => {
       setup()
@@ -175,11 +175,38 @@ describe('chart tools layer', () => {
     expect(protractor().querySelector('[data-part="band"]')?.getAttribute('pointer-events')).toBe(
       'all',
     )
-    expect(protractor().querySelector('[data-part="centre"]')).toBeNull()
+  })
+
+  it.each([1, 2])('puts a 20 px move circle at the protractor centre at zoom %s', (z) => {
+    setup({ z })
+    const centre = part('centre')
+    expect(protractor()).toContainElement(centre as HTMLElement)
+    expect(num(centre, 'r')).toBe(20)
+    expect(Number(centre.getAttribute('cx') ?? 0)).toBe(0)
+    expect(Number(centre.getAttribute('cy') ?? 0)).toBe(0)
+    expect(centre.getAttribute('pointer-events')).toBe('all')
+    expect((centre as SVGElement).style.fill).toBe('transparent')
   })
 })
 
 describe('protractor gestures', () => {
+  it('moves by the pointer delta and commits once when a drag starts on the centre', () => {
+    const { onPlotter } = setup()
+    const centre = part('centre')
+    ptr(centre, 'pointerdown', 320, 200)
+    ptr(centre, 'pointermove', 340, 210)
+    ptr(centre, 'pointermove', 370, 220)
+    flush()
+    expect(translate(protractor())).toEqual({ x: 370, y: 220, r: 0 })
+    expect(onPlotter).not.toHaveBeenCalled()
+    ptr(centre, 'pointerup', 370, 220)
+    expect(onPlotter).toHaveBeenCalledTimes(1)
+    const pose = onPlotter.mock.calls[0]?.[0]
+    expect(pose.x).toBeCloseTo(370 / 800, 6)
+    expect(pose.y).toBeCloseTo(220 / 800, 6)
+    expect(pose.rotation).toBeCloseTo(0, 6)
+  })
+
   it('moves while dragging without any dispatch, then commits the new pose once on release', () => {
     const { onPlotter } = setup()
     const band = part('band')
@@ -223,7 +250,7 @@ describe('protractor gestures', () => {
       </div>,
     )
     expect(container.querySelector('[data-part="band"]')).not.toBeNull()
-    for (const name of ['band', 'turn', 'tip-a', 'hinge', 'knob']) {
+    for (const name of ['band', 'centre', 'turn', 'tip-a', 'hinge', 'knob']) {
       ptr(container.querySelector(`[data-part="${name}"]`) as Element, 'pointerdown', 50, 50)
     }
     expect(outer).not.toHaveBeenCalled()
