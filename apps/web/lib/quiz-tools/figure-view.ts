@@ -15,6 +15,9 @@ export const INITIAL_VIEW: View = { z: 1, tx: 0, ty: 0 }
 
 const within = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n))
 
+/** An image with no intrinsic size renders at 300x150 (HTML default object size). */
+export const DEFAULT_IMAGE_SIZE: Size = { w: 300, h: 150 }
+
 /** The image at zoom 1: contained in the stage. */
 export function fitSize(a: { natural: Size; stage: Size }): Size {
   const { natural, stage } = a

@@ -45,3 +45,19 @@ describe('FigureStage', () => {
     expect(spy.mock.calls.length).toBe(after)
   })
 })
+
+describe('FigureStage annotation', () => {
+  it('renders the overlay inside the zoomed surface after the image', () => {
+    render(<FigureStage {...props} overlay={<svg data-testid="overlay-probe" />} />)
+    const surface = screen.getByRole('img').parentElement
+    expect(surface?.lastElementChild).toBe(screen.getByTestId('overlay-probe'))
+  })
+
+  it('marks the stage as drawing and shows a crosshair instead of the grab cursor', () => {
+    render(<FigureStage {...props} drawing />)
+    const stage = screen.getByTestId('figure-stage')
+    expect(stage).toHaveAttribute('data-drawing')
+    expect(stage).toHaveClass('cursor-crosshair')
+    expect(stage).not.toHaveClass('cursor-grab')
+  })
+})

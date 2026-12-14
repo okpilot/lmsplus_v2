@@ -320,3 +320,4 @@
 ## 325 — 2026-12-13 — RULE 0 lives in CLAUDE.md; copies stay only where a reader may not load CLAUDE.md (docs/security.md, docs/database.md, docs/decisions.md header, .claude/agents/security-auditor.md). #2050
 ## 326 — 2026-12-13 — test-writer and e2e-writer merge into one gate agent `test-writer`; the e2e tier runs only when the diff touches apps/web/app/**, apps/web/components/** or apps/web/proxy.ts. #2048
 ## 327 — 2026-12-13 — Quiz tool windows (calculator) sit at `--z-index-tools: 25`, above nav 20 and below overlay 30, so the takeover, connection, finish and discard dialogs stay above them. #2114
+## 328 — 2026-12-14 — Figure marks act like pen on paper: line width scales with zoom, no halo; the four ink colours stay the same in both themes; marks live in client state only and are never saved; the eraser removes whole marks. #2119

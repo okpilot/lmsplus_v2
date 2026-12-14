@@ -55,6 +55,7 @@ export function FigureViewerHost({
           <DialogTitle className="sr-only">Figure viewer</DialogTitle>
           <FigureViewerBody
             key={questionId}
+            questionId={questionId}
             imageUrl={imageUrl}
             tools={tools}
             session={session}

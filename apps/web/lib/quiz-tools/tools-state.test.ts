@@ -17,6 +17,7 @@ describe('initialToolsState', () => {
       open: [],
       viewerOpen: false,
       draw: false,
+      ink: { shape: 'pen', colour: 'red' },
       card: { minimised: false, open: undefined, pos: undefined },
       windows: {},
       calculator: undefined,
@@ -235,9 +236,9 @@ describe('figure marks', () => {
       { type: 'marks/add', questionId: 'A', mark: seg },
       { type: 'marks/undo', questionId: 'A' },
     )
-    expect(s.figures.A!.redo.length).toBe(1)
+    expect(s.figures.A!.future.length).toBe(1)
     expect(
-      toolsReducer(s, { type: 'marks/add', questionId: 'A', mark: seg }).figures.A!.redo,
+      toolsReducer(s, { type: 'marks/add', questionId: 'A', mark: seg }).figures.A!.future,
     ).toEqual([])
   })
 
@@ -266,7 +267,7 @@ describe('figure marks', () => {
     )
     const undone = toolsReducer(added, { type: 'marks/undo', questionId: 'A' })
     expect(undone.figures.A!.marks.map((m) => m.id)).toEqual([1])
-    expect(undone.figures.A!.redo.map((m) => m.id)).toEqual([2])
+    expect(undone.figures.A!.future.map((step) => step.map((m) => m.id))).toEqual([[1, 2]])
     const redone = toolsReducer(undone, { type: 'marks/redo', questionId: 'A' })
     expect(redone.figures.A).toEqual(added.figures.A)
   })
@@ -296,7 +297,7 @@ describe('figure marks', () => {
     expect(afterAll.figures.A).toBe(a)
   })
 
-  it('clear empties marks and redo for that question only', () => {
+  it('clear empties the marks and the redo steps of that question only', () => {
     const s = run(
       initialToolsState,
       { type: 'marks/add', questionId: 'A', mark: seg },
@@ -305,18 +306,70 @@ describe('figure marks', () => {
       { type: 'marks/add', questionId: 'B', mark: seg },
       { type: 'marks/clear', questionId: 'A' },
     )
-    expect(s.figures.A).toEqual({ marks: [], redo: [] })
+    expect(s.figures.A!.marks).toEqual([])
+    expect(s.figures.A!.future).toEqual([])
     expect(s.figures.B!.marks.length).toBe(1)
   })
 
-  it('clear drops redo entries even when no marks remain', () => {
+  it('clear on a figure with no marks is a no-op even when redo steps remain', () => {
     const s = run(
       initialToolsState,
       { type: 'marks/add', questionId: 'A', mark: seg },
       { type: 'marks/undo', questionId: 'A' },
+    )
+    expect(s.figures.A!.future).toHaveLength(1)
+    expect(toolsReducer(s, { type: 'marks/clear', questionId: 'A' })).toBe(s)
+  })
+
+  it('undo after clear restores every cleared mark with the same ids in the same order', () => {
+    const drawn = run(
+      initialToolsState,
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/add', questionId: 'A', mark: { ...seg, colour: 'blue' } },
+      { type: 'marks/add', questionId: 'A', mark: { ...seg, colour: 'green' } },
+    )
+    const cleared = toolsReducer(drawn, { type: 'marks/clear', questionId: 'A' })
+    expect(cleared.figures.A!.marks).toEqual([])
+    const restored = toolsReducer(cleared, { type: 'marks/undo', questionId: 'A' })
+    expect(restored.figures.A!.marks).toEqual(drawn.figures.A!.marks)
+    expect(restored.figures.A!.marks.map((m) => m.id)).toEqual([1, 2, 3])
+  })
+
+  it('redo after undoing a clear clears the marks again', () => {
+    const s = run(
+      initialToolsState,
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/clear', questionId: 'A' },
+      { type: 'marks/undo', questionId: 'A' },
+    )
+    expect(s.figures.A!.marks).toHaveLength(2)
+    expect(toolsReducer(s, { type: 'marks/redo', questionId: 'A' }).figures.A!.marks).toEqual([])
+  })
+
+  it('a new mark after clear drops the redo step', () => {
+    const s = run(
+      initialToolsState,
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/clear', questionId: 'A' },
+      { type: 'marks/undo', questionId: 'A' },
       { type: 'marks/clear', questionId: 'A' },
     )
-    expect(s.figures.A).toEqual({ marks: [], redo: [] })
+    const next = toolsReducer(s, { type: 'marks/add', questionId: 'A', mark: seg })
+    expect(next.figures.A!.future).toEqual([])
+    expect(toolsReducer(next, { type: 'marks/redo', questionId: 'A' })).toBe(next)
+  })
+
+  it('undo can step back through a clear and then through earlier marks', () => {
+    const s = run(
+      initialToolsState,
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/clear', questionId: 'A' },
+      { type: 'marks/undo', questionId: 'A' },
+      { type: 'marks/undo', questionId: 'A' },
+    )
+    expect(s.figures.A!.marks.map((m) => m.id)).toEqual([1])
   })
 
   it('clear on an unknown or already-empty question returns the same state', () => {
@@ -472,5 +525,83 @@ describe('non-finite numbers in poses and placement', () => {
       pos: { x: NaN_, y: 1 },
     })
     expect(Object.keys(out.windows)).toEqual([])
+  })
+})
+
+describe('ink and figure marks (annotation)', () => {
+  const viewer = (): ToolsState => run(initialToolsState, { type: 'viewer/open' })
+
+  it('starts with the red pen', () => {
+    expect(initialToolsState.ink).toEqual({
+      shape: 'pen',
+      colour: 'red',
+    })
+  })
+
+  it('sets the shape and the colour independently', () => {
+    const s = run(viewer(), { type: 'ink/set', shape: 'rect' }, { type: 'ink/set', colour: 'blue' })
+    expect(s.ink).toEqual({ shape: 'rect', colour: 'blue' })
+  })
+
+  it('keeps ink and every figure mark when the viewer closes', () => {
+    const s = run(
+      viewer(),
+      { type: 'ink/set', colour: 'green' },
+      { type: 'marks/add', questionId: 'q1', mark: seg },
+      { type: 'viewer/close' },
+    )
+    expect(s.ink.colour).toBe('green')
+    expect(s.figures.q1?.marks).toHaveLength(1)
+  })
+
+  it('ignores a mark beyond 500 per figure', () => {
+    let s = viewer()
+    for (let i = 0; i < 500; i++) s = run(s, { type: 'marks/add', questionId: 'q1', mark: seg })
+    expect(s.figures.q1?.marks).toHaveLength(500)
+    const over = run(s, { type: 'marks/add', questionId: 'q1', mark: seg })
+    expect(over).toBe(s)
+  })
+})
+
+describe('marks/add pen cap', () => {
+  it('stores 2000 points for a 10000-point pen mark', () => {
+    const points = Array.from({ length: 10000 }, (_, i) => ({ x: (i % 100) / 100, y: 0.5 }))
+    const s = run(initialToolsState, {
+      type: 'marks/add',
+      questionId: 'A',
+      mark: { colour: 'red', kind: 'pen', points },
+    })
+    const stored = s.figures.A?.marks[0]
+    expect(stored && stored.kind === 'pen' ? stored.points : null).toEqual(points.slice(0, 2000))
+  })
+})
+
+describe('marks/erase', () => {
+  const three = () =>
+    run(
+      initialToolsState,
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/add', questionId: 'A', mark: seg },
+      { type: 'marks/add', questionId: 'A', mark: seg },
+    )
+
+  it('removes the ids, Undo restores them in order and Redo erases again', () => {
+    const erased = toolsReducer(three(), { type: 'marks/erase', questionId: 'A', ids: [1, 3] })
+    expect(erased.figures.A!.marks.map((m) => m.id)).toEqual([2])
+    const undone = toolsReducer(erased, { type: 'marks/undo', questionId: 'A' })
+    expect(undone.figures.A!.marks.map((m) => m.id)).toEqual([1, 2, 3])
+    const redone = toolsReducer(undone, { type: 'marks/redo', questionId: 'A' })
+    expect(redone.figures.A!.marks.map((m) => m.id)).toEqual([2])
+  })
+
+  it('returns the same state for unknown ids or an unknown question', () => {
+    const s = three()
+    expect(toolsReducer(s, { type: 'marks/erase', questionId: 'A', ids: [99] })).toBe(s)
+    expect(toolsReducer(s, { type: 'marks/erase', questionId: 'ghost', ids: [1] })).toBe(s)
+  })
+
+  it('accepts the eraser as the chosen tool and keeps the colour', () => {
+    const s = toolsReducer(initialToolsState, { type: 'ink/set', shape: 'eraser' })
+    expect(s.ink).toEqual({ shape: 'eraser', colour: 'red' })
   })
 })

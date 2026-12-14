@@ -12,36 +12,67 @@ export type Mark =
 
 export type NewMark = Mark extends infer M ? (M extends Mark ? Omit<M, 'id'> : never) : never
 
+/** `past` and `future` are snapshots of `marks`; the Mark objects are shared. */
 export interface FigureMarks {
   marks: Mark[]
-  redo: Mark[]
+  past: Mark[][]
+  future: Mark[][]
 }
 
+/** Most undo steps kept per figure. */
+export const MAX_UNDO_STEPS = 100
+const capPast = (p: Mark[][]): Mark[][] => p.slice(-MAX_UNDO_STEPS)
+
 export function addMark(f: FigureMarks | undefined, m: Mark): FigureMarks {
-  return { marks: [...(f?.marks ?? []), m], redo: [] }
+  const marks = f?.marks ?? []
+  return { marks: [...marks, m], past: capPast([...(f?.past ?? []), marks]), future: [] }
 }
 
 export function undoMark(f: FigureMarks | undefined): FigureMarks | undefined {
-  const last = f?.marks.at(-1)
-  if (!f || !last) return f
-  return { marks: f.marks.slice(0, -1), redo: [...f.redo, last] }
+  const prev = f?.past.at(-1)
+  if (!f || !prev) return f
+  return { marks: prev, past: f.past.slice(0, -1), future: [...f.future, f.marks] }
 }
 
 export function redoMark(f: FigureMarks | undefined): FigureMarks | undefined {
-  const last = f?.redo.at(-1)
-  if (!f || !last) return f
-  return { marks: [...f.marks, last], redo: f.redo.slice(0, -1) }
+  const next = f?.future.at(-1)
+  if (!f || !next) return f
+  return { marks: next, past: [...f.past, f.marks], future: f.future.slice(0, -1) }
 }
 
-const clamp01 = (n: number): number => Math.min(1, Math.max(0, n))
+/** Removes every mark as one undoable step. No marks: nothing changes. */
+export function clearMarks(f: FigureMarks | undefined): FigureMarks | undefined {
+  if (!f || f.marks.length === 0) return f
+  return { marks: [], past: capPast([...f.past, f.marks]), future: [] }
+}
+
+/** Removes the marks with these ids as one undoable step. No match: nothing changes. */
+export function eraseMarks(
+  f: FigureMarks | undefined,
+  ids: readonly number[],
+): FigureMarks | undefined {
+  if (!f?.marks.some((m) => ids.includes(m.id))) return f
+  return {
+    marks: f.marks.filter((m) => !ids.includes(m.id)),
+    past: capPast([...f.past, f.marks]),
+    future: [],
+  }
+}
+
+/** Most points a pen mark keeps. */
+export const MAX_PEN_POINTS = 2000
+
+export const clamp01 = (n: number): number => Math.min(1, Math.max(0, n))
 const finite = (p: Pt): boolean => Number.isFinite(p.x) && Number.isFinite(p.y)
 const clampPt = (p: Pt): Pt => ({ x: clamp01(p.x), y: clamp01(p.y) })
 
 export function sanitiseMark(m: Mark): Mark | null {
   if (m.kind === 'pen') {
     if (m.points.length === 0 || !m.points.every(finite)) return null
-    return { ...m, points: m.points.map(clampPt) }
+    return { ...m, points: m.points.slice(0, MAX_PEN_POINTS).map(clampPt) }
   }
   if (!finite(m.a) || !finite(m.b)) return null
   return { ...m, a: clampPt(m.a), b: clampPt(m.b) }
 }
+
+export type MarkKind = Mark['kind']

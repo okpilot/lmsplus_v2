@@ -1,27 +1,54 @@
 'use client'
 
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
+import { DEFAULT_IMAGE_SIZE } from '@/lib/quiz-tools/figure-view'
 import { useFigureGestures } from '../../../_hooks/tools/use-figure-gestures'
 import { useFigureView } from '../../../_hooks/tools/use-figure-view'
 import { useIsDesktop } from '../../../_hooks/tools/use-is-desktop'
 import type { QuizTools } from '../../../_hooks/tools/use-quiz-tools'
+import { useViewerAnnotation } from '../../../_hooks/tools/use-viewer-annotation'
 import type { useQuizSession } from '../../../_hooks/use-quiz-session'
+import { FigureAnnotationBar } from './figure-annotation-bar'
 import { FigureCard } from './figure-card'
 import { FigureCardBody } from './figure-card-body'
+import { FigureMarksLayer } from './figure-marks-layer'
 import { FigureStage } from './figure-stage'
 import { FigureToolbar } from './figure-toolbar'
 import { ViewerTimer, type ViewerTimerProps } from './viewer-timer'
 
 type FigureViewerBodyProps = {
   imageUrl: string
+  questionId: string
   tools: QuizTools
   session: Pick<ReturnType<typeof useQuizSession>, 's' | 'ui'>
   examTimer?: ViewerTimerProps
 }
 
+type ViewerCardProps = Pick<FigureViewerBodyProps, 'tools' | 'session'> & { desktop: boolean }
+
+function ViewerCard({ tools, session, desktop }: Readonly<ViewerCardProps>) {
+  const { card } = tools
+  if (!session.s.question) return null
+  return (
+    <FigureCard
+      questionNumber={session.s.currentIndex + 1}
+      summary={session.s.question.question_text}
+      pos={card.pos}
+      minimised={card.minimised}
+      desktop={desktop}
+      onMove={tools.moveCard}
+      onMinimised={tools.setCardMinimised}
+      onClose={() => tools.setCardOpen(false)}
+    >
+      <FigureCardBody s={session.s} ui={session.ui} />
+    </FigureCard>
+  )
+}
+
 /** Toolbar and stage. Mounted per question, so zoom and pan reset when the figure changes. */
 export function FigureViewerBody({
   imageUrl,
+  questionId,
   tools,
   session,
   examTimer,
@@ -32,16 +59,30 @@ export function FigureViewerBody({
   const stageRef = useRef<HTMLDivElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)
   const fv = useFigureView({ stageRef, surfaceRef })
+  // The surface stays hidden until the image reports its size; marks and hit tests still need a size.
+  const markBase = fv.base.w > 0 ? fv.base : DEFAULT_IMAGE_SIZE
+  const ann = useViewerAnnotation({ questionId, tools, surfaceRef, base: markBase })
   const { onKeyDown, stageHandlers } = useFigureGestures({
     stageRef,
     getView: fv.getView,
     stage: fv.stage,
     base: fv.base,
     set: fv.set,
+    drawing: ann.draw,
+    drawHandlers: ann.drawHandlers,
+    onWheelZoom: ann.resync,
   })
+  const overlay = useMemo(
+    () => <FigureMarksLayer marks={ann.marks} base={markBase} draftRef={ann.draftRef} />,
+    [ann.marks, markBase, ann.draftRef],
+  )
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: delegates zoom keys from the focusable toolbar and stage inside it
-    <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      onKeyDown={(e) => ann.onKeyDown(e, onKeyDown)}
+      onPointerDown={ann.onAnyPointerDown}
+    >
       <FigureToolbar
         zoom={fv.view.z}
         onZoomIn={fv.zoomIn}
@@ -49,8 +90,13 @@ export function FigureViewerBody({
         onFit={fv.fit}
         tools={tools}
         card={{ open: cardOpen, onToggle: () => tools.setCardOpen(!cardOpen) }}
+        draw={{ on: ann.draw, onToggle: () => ann.setDraw(!ann.draw) }}
         timer={examTimer && <ViewerTimer {...examTimer} />}
       />
+      {ann.draw && <FigureAnnotationBar {...ann.bar} />}
+      <span className="sr-only" aria-live="polite">
+        {ann.liveText}
+      </span>
       <div className="relative flex min-h-0 flex-1">
         <FigureStage
           imageUrl={imageUrl}
@@ -60,21 +106,10 @@ export function FigureViewerBody({
           surfaceRef={surfaceRef}
           handlers={stageHandlers}
           onNatural={fv.setNatural}
+          overlay={overlay}
+          drawing={ann.draw}
         />
-        {cardOpen && session.s.question && (
-          <FigureCard
-            questionNumber={session.s.currentIndex + 1}
-            summary={session.s.question.question_text}
-            pos={card.pos}
-            minimised={card.minimised}
-            desktop={desktop}
-            onMove={tools.moveCard}
-            onMinimised={tools.setCardMinimised}
-            onClose={() => tools.setCardOpen(false)}
-          >
-            <FigureCardBody s={session.s} ui={session.ui} />
-          </FigureCard>
-        )}
+        {cardOpen && <ViewerCard tools={tools} session={session} desktop={desktop} />}
       </div>
     </div>
   )

@@ -23,8 +23,3 @@ export function formatDms(value: number): string {
   const seconds = stripTrailingZeros(((total % 6000) / 100).toFixed(2))
   return `${sign}${degrees}°${minutes}'${seconds}"`
 }
-
-/** True when a result is too wide for the title-size result line. */
-export function isLongResult(text: string): boolean {
-  return text.length > 12
-}

@@ -1,13 +1,17 @@
 import {
   addMark,
+  clearMarks,
+  eraseMarks,
   type FigureMarks,
   type Mark,
+  type MarkColour,
   type NewMark,
   type Pt,
   redoMark,
   sanitiseMark,
   undoMark,
 } from './figure-marks'
+import type { ToolChoice } from './ink'
 
 export type ToolId = 'calculator' | 'flightComputer' | 'plotter' | 'dividers'
 export type WindowToolId = 'calculator' | 'flightComputer'
@@ -21,6 +25,12 @@ export type FcDisc =
   | 'wind-overlay'
 
 export const PENCIL_BOUND = 0.5
+export const MAX_MARKS_PER_FIGURE = 500
+
+export interface InkState {
+  shape: ToolChoice
+  colour: MarkColour
+}
 
 type PencilBase = { id: number; side: FcSide; layer: FcDisc | 'fixed' }
 /** Coordinates in the disc frame, centred, -PENCIL_BOUND..PENCIL_BOUND. */
@@ -51,6 +61,7 @@ export interface ToolsState {
   open: ToolId[]
   viewerOpen: boolean
   draw: boolean
+  ink: InkState
   card: { minimised: boolean; open: boolean | undefined; pos: Pt | undefined }
   windows: Partial<Record<WindowToolId, Pt>>
   calculator: unknown
@@ -69,6 +80,7 @@ export const initialToolsState: ToolsState = {
   open: [],
   viewerOpen: false,
   draw: false,
+  ink: { shape: 'pen', colour: 'red' },
   card: { minimised: false, open: undefined, pos: undefined },
   windows: {},
   calculator: undefined,
@@ -86,6 +98,7 @@ export type ToolsAction =
   | { type: 'viewer/open' }
   | { type: 'viewer/close' }
   | { type: 'draw/set'; on: boolean }
+  | { type: 'ink/set'; shape?: ToolChoice; colour?: MarkColour }
   | { type: 'card/set'; minimised?: boolean; open?: boolean }
   | { type: 'card/move'; pos: Pt }
   | { type: 'window/move'; tool: WindowToolId; pos: Pt }
@@ -100,6 +113,7 @@ export type ToolsAction =
   | { type: 'marks/undo'; questionId: string }
   | { type: 'marks/redo'; questionId: string }
   | { type: 'marks/clear'; questionId: string }
+  | { type: 'marks/erase'; questionId: string; ids: readonly number[] }
 
 const finitePt = (p: Pt): boolean => Number.isFinite(p.x) && Number.isFinite(p.y)
 
@@ -114,6 +128,7 @@ function setFigure(s: ToolsState, questionId: string, next: FigureMarks | undefi
 }
 
 function addFigureMark(s: ToolsState, questionId: string, mark: NewMark): ToolsState {
+  if ((s.figures[questionId]?.marks.length ?? 0) >= MAX_MARKS_PER_FIGURE) return s
   const clean = sanitiseMark({ ...mark, id: s.nextId } as Mark)
   if (!clean) return s
   return {
@@ -123,9 +138,7 @@ function addFigureMark(s: ToolsState, questionId: string, mark: NewMark): ToolsS
 }
 
 function clearFigure(s: ToolsState, questionId: string): ToolsState {
-  const f = s.figures[questionId]
-  if (!f || (f.marks.length === 0 && f.redo.length === 0)) return s
-  return setFigure(s, questionId, { marks: [], redo: [] })
+  return setFigure(s, questionId, clearMarks(s.figures[questionId]))
 }
 
 const clampPencil = (n: number): number => Math.max(-PENCIL_BOUND, Math.min(PENCIL_BOUND, n))
@@ -173,6 +186,8 @@ function reduceTools(s: ToolsState, a: ToolsAction): ToolsState | undefined {
       return { ...s, viewerOpen: false, draw: false }
     case 'draw/set':
       return s.viewerOpen ? { ...s, draw: a.on } : s
+    case 'ink/set':
+      return { ...s, ink: { shape: a.shape ?? s.ink.shape, colour: a.colour ?? s.ink.colour } }
     case 'card/set':
       return {
         ...s,
@@ -235,6 +250,8 @@ export function toolsReducer(s: ToolsState, a: ToolsAction): ToolsState {
       return setFigure(s, a.questionId, redoMark(s.figures[a.questionId]))
     case 'marks/clear':
       return clearFigure(s, a.questionId)
+    case 'marks/erase':
+      return setFigure(s, a.questionId, eraseMarks(s.figures[a.questionId], a.ids))
     default:
       return s
   }

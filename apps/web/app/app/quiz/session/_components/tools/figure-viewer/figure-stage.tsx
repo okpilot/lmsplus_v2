@@ -1,8 +1,8 @@
 'use client'
 
-import { type ComponentProps, memo, type RefObject } from 'react'
+import { type ComponentProps, memo, type ReactNode, type RefObject } from 'react'
 import type { Size } from '@/lib/quiz-tools/clamp'
-import { surfaceTransform, type View } from '@/lib/quiz-tools/figure-view'
+import { DEFAULT_IMAGE_SIZE, surfaceTransform, type View } from '@/lib/quiz-tools/figure-view'
 
 type FigureStageProps = {
   imageUrl: string
@@ -12,13 +12,16 @@ type FigureStageProps = {
   surfaceRef: RefObject<HTMLDivElement | null>
   handlers: Omit<ComponentProps<'div'>, 'children' | 'ref' | 'style' | 'className'>
   onNatural?: (natural: Size) => void
+  /** Drawn inside the zoomed surface after the image (the marks layer). */
+  overlay?: ReactNode
+  /** Draw mode: crosshair cursor. */
+  drawing?: boolean
 }
 
-/** An image with no intrinsic size (a size-less SVG) renders at 300x150 (HTML default object size). */
 function loadedSize(el: HTMLImageElement): Size {
   return el.naturalWidth > 0 && el.naturalHeight > 0
     ? { w: el.naturalWidth, h: el.naturalHeight }
-    : { w: 300, h: 150 }
+    : DEFAULT_IMAGE_SIZE
 }
 
 /** The figure, sized by zoom (layout, not CSS scale) and moved by translate. Memoised: the calculator drag never re-renders it. */
@@ -30,6 +33,8 @@ export const FigureStage = memo(function FigureStage({
   surfaceRef,
   handlers,
   onNatural,
+  overlay,
+  drawing = false,
 }: Readonly<FigureStageProps>) {
   return (
     <div
@@ -38,8 +43,9 @@ export const FigureStage = memo(function FigureStage({
       data-testid="figure-stage"
       data-figure-stage
       data-zoom={String(Number(view.z.toFixed(2)))}
+      data-drawing={drawing ? '' : undefined}
       style={{ touchAction: 'none' }}
-      className="relative min-h-0 min-w-0 flex-1 cursor-grab overflow-hidden bg-muted select-none outline-none active:cursor-grabbing"
+      className={`relative min-h-0 min-w-0 flex-1 overflow-hidden bg-muted select-none outline-none ${drawing ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
       {...handlers}
     >
       <div
@@ -64,6 +70,7 @@ export const FigureStage = memo(function FigureStage({
           onLoad={(e) => onNatural?.(loadedSize(e.currentTarget))}
           className="pointer-events-none size-full"
         />
+        {overlay}
       </div>
     </div>
   )

@@ -45,6 +45,10 @@
   --series-2: oklch(0.55 0.19 258);
   --series-3: oklch(0.55 0.009 255);
   --series-4: oklch(0.635 0.009 255);
+  --ink-red: oklch(0.62 0.23 27);
+  --ink-blue: oklch(0.54 0.23 262);
+  --ink-green: oklch(0.57 0.18 150);
+  --ink-black: oklch(0.2 0.012 255);
   --primary-hover: oklch(0.5220 0.1748 258.00);
   --primary-pressed: oklch(0.5080 0.1672 258.00);
   --secondary-hover: oklch(0.8762 0.0083 255.00);
@@ -121,6 +125,10 @@
   --series-2: oklch(0.7 0.15 258);
   --series-3: oklch(0.72 0.019 260);
   --series-4: oklch(0.6 0.019 260);
+  --ink-red: oklch(0.62 0.23 27);
+  --ink-blue: oklch(0.54 0.23 262);
+  --ink-green: oklch(0.57 0.18 150);
+  --ink-black: oklch(0.2 0.012 255);
   --primary-hover: oklch(0.5220 0.1748 258.00);
   --primary-pressed: oklch(0.5080 0.1672 258.00);
   --secondary-hover: oklch(0.3556 0.0124 260.00);
@@ -236,6 +244,10 @@
   --color-series-2: var(--series-2);
   --color-series-3: var(--series-3);
   --color-series-4: var(--series-4);
+  --color-ink-red: var(--ink-red);
+  --color-ink-blue: var(--ink-blue);
+  --color-ink-green: var(--ink-green);
+  --color-ink-black: var(--ink-black);
   --color-primary-hover: var(--primary-hover);
   --color-primary-pressed: var(--primary-pressed);
   --color-secondary-hover: var(--secondary-hover);

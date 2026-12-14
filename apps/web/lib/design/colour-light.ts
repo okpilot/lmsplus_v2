@@ -49,6 +49,11 @@ export const LIGHT = {
   'series-2': 'oklch(0.55 0.19 258)',
   'series-3': 'oklch(0.55 0.009 255)',
   'series-4': 'oklch(0.635 0.009 255)',
+  // Marks on the figure: constant in both themes (the figure stays light).
+  'ink-red': 'oklch(0.62 0.23 27)',
+  'ink-blue': 'oklch(0.54 0.23 262)',
+  'ink-green': 'oklch(0.57 0.18 150)',
+  'ink-black': 'oklch(0.2 0.012 255)',
 } as const
 
 export type ColourName = keyof typeof LIGHT
