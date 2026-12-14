@@ -14,6 +14,13 @@ type FigureStageProps = {
   onNatural?: (natural: Size) => void
 }
 
+/** An image with no intrinsic size (a size-less SVG) renders at 300x150 (HTML default object size). */
+function loadedSize(el: HTMLImageElement): Size {
+  return el.naturalWidth > 0 && el.naturalHeight > 0
+    ? { w: el.naturalWidth, h: el.naturalHeight }
+    : { w: 300, h: 150 }
+}
+
 /** The figure, sized by zoom (layout, not CSS scale) and moved by translate. Memoised: the calculator drag never re-renders it. */
 export const FigureStage = memo(function FigureStage({
   imageUrl,
@@ -54,9 +61,7 @@ export const FigureStage = memo(function FigureStage({
           src={imageUrl}
           alt="Question figure"
           draggable={false}
-          onLoad={(e) =>
-            onNatural?.({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })
-          }
+          onLoad={(e) => onNatural?.(loadedSize(e.currentTarget))}
           className="pointer-events-none size-full"
         />
       </div>

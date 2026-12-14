@@ -22,7 +22,7 @@ import { useQuizSession } from './use-quiz-session'
 
 function run(over: Record<string, unknown> = {}, props: Record<string, unknown> = {}) {
   m.state.mockReturnValue({
-    question: { options: [] },
+    question: { options: [], question_image_url: 'x' },
     currentIndex: 0,
     isExam: false,
     showFinishDialog: false,
@@ -82,5 +82,28 @@ describe('useQuizSession figure viewer', () => {
     act(() => result.current.tools.openViewer())
     expect(result.current.viewerAllowed).toBe(false)
     expect(result.current.viewerVisible).toBe(false)
+  })
+
+  it('closes the open viewer and resumes shortcuts when the next question has no figure', () => {
+    const { result, rerender } = run()
+    act(() => result.current.tools.openViewer())
+    expect(result.current.tools.viewerOpen).toBe(true)
+    m.state.mockReturnValue({
+      question: { options: [], question_image_url: null },
+      currentIndex: 1,
+      isExam: false,
+      showFinishDialog: false,
+    })
+    rerender()
+    expect(result.current.viewerAllowed).toBe(false)
+    expect(result.current.tools.viewerOpen).toBe(false)
+    expect(lastEnabled()).toBe(true)
+  })
+
+  it('does not show the viewer on a question without a figure', () => {
+    const { result } = run({ question: { options: [], question_image_url: null } })
+    act(() => result.current.tools.openViewer())
+    expect(result.current.viewerVisible).toBe(false)
+    expect(lastEnabled()).toBe(true)
   })
 })

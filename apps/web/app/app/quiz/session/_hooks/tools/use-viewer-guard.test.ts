@@ -7,6 +7,7 @@ const ok = {
   takenOver: false,
   connectionBlocked: false,
   discoveryConfirmOpen: false,
+  hasFigure: true,
 }
 
 describe('viewerAllowed', () => {
@@ -20,6 +21,10 @@ describe('viewerAllowed', () => {
       expect(viewerAllowed({ ...ok, [key]: true })).toBe(false)
     },
   )
+
+  it('refuses the viewer when the question has no figure', () => {
+    expect(viewerAllowed({ ...ok, hasFigure: false })).toBe(false)
+  })
 })
 
 describe('useViewerGuard', () => {

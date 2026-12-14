@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -65,5 +65,37 @@ describe('figure viewer body', () => {
     act(() => bump())
     act(() => bump())
     expect(spy.mock.calls.length).toBe(after)
+  })
+
+  it('fits a figure with no intrinsic size as a 2:1 image and shows it', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private cb: ResizeObserverCallback) {}
+        observe() {
+          this.cb(
+            [{ contentRect: { width: 800, height: 600 } } as ResizeObserverEntry],
+            this as unknown as ResizeObserver,
+          )
+        }
+        disconnect() {}
+        unobserve() {}
+      },
+    )
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(screen.getByRole('button', { name: 'Figure button' }))
+    const stage = screen.getByTestId('figure-stage')
+    const img = stage.querySelector('img') as HTMLImageElement
+    const surface = img.parentElement as HTMLElement
+    expect(surface).not.toBeVisible()
+    Object.defineProperty(img, 'naturalWidth', { value: 0, configurable: true })
+    Object.defineProperty(img, 'naturalHeight', { value: 0, configurable: true })
+    fireEvent.load(img)
+    expect(surface).toBeVisible()
+    const width = Number.parseFloat(surface.style.width)
+    const height = Number.parseFloat(surface.style.height)
+    expect(height).toBeGreaterThan(0)
+    expect(width).toBe(height * 2)
   })
 })

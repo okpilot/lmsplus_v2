@@ -8,8 +8,12 @@ export function viewerAllowed(a: {
   takenOver: boolean
   connectionBlocked: boolean
   discoveryConfirmOpen: boolean
+  hasFigure: boolean
 }): boolean {
-  return !(a.showFinishDialog || a.takenOver || a.connectionBlocked || a.discoveryConfirmOpen)
+  return (
+    a.hasFigure &&
+    !(a.showFinishDialog || a.takenOver || a.connectionBlocked || a.discoveryConfirmOpen)
+  )
 }
 
 /** Closes an open viewer as soon as it stops being allowed. */

@@ -33,7 +33,9 @@ export function useQuizSession(props: Readonly<QuizSessionProps>) {
     takenOver,
     connectionBlocked,
     discoveryConfirmOpen: ui.leave.discoveryConfirmOpen,
+    hasFigure: Boolean(s.question?.question_image_url),
   })
+  const viewerVisible = tools.viewerOpen && canViewFigure
   useViewerGuard({ open: tools.viewerOpen, allowed: canViewFigure, close: tools.dismissViewer })
 
   const { highlightedOptionId } = useUnblockedQuizKeyboard({
@@ -41,8 +43,7 @@ export function useQuizSession(props: Readonly<QuizSessionProps>) {
     currentIndex: s.currentIndex,
     isExam: s.isExam,
     // Pause shortcuts while the finish, Discovery leave or takeover dialog is open; lightweight popovers (the keyboard legend) stay live — no destructive action, Escape-dismissable.
-    enabled:
-      !s.showFinishDialog && !ui.leave.discoveryConfirmOpen && !takenOver && !tools.viewerOpen,
+    enabled: !s.showFinishDialog && !ui.leave.discoveryConfirmOpen && !takenOver && !viewerVisible,
     onNavigate: s.navigate,
     onConfirm: s.handleSelectAnswer,
     onTab: ui.setActiveTab,
@@ -59,6 +60,6 @@ export function useQuizSession(props: Readonly<QuizSessionProps>) {
     takenOver,
     tools,
     viewerAllowed: canViewFigure,
-    viewerVisible: tools.viewerOpen && canViewFigure,
+    viewerVisible,
   }
 }
