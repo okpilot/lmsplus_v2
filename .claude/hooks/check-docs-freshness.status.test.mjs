@@ -38,6 +38,7 @@ test('G2 building page with empty covers exits 1 naming building and covers', ()
   }))
 
 // CONTROL: green
+// GROUP: check-docs-freshness-always-blocks
 test('G3 planned page with empty covers exits 0', () =>
   withRepo((r) => {
     baseline(r, { extra: EXTRA, mutate: withStatus('planned', []) })
