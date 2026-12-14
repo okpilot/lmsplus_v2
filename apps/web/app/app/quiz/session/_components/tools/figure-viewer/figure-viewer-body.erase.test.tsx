@@ -249,9 +249,11 @@ describe('erasing marks in the figure viewer', () => {
   it('keeps Redo available when an erase touched marks that were already gone', async () => {
     const { stage } = await threeLines()
     sweep(stage, 280, 310)
+    const redo = screen.getByRole('button', { name: 'Redo' })
+    expect(redo).toHaveAttribute('aria-disabled', 'true')
     fireEvent.keyDown(stage, { key: 'z', ctrlKey: true })
     ptr(stage, 'pointerup', 200, 310)
-    expect(screen.getByRole('button', { name: 'Redo' })).toBeEnabled()
+    expect(redo).not.toHaveAttribute('aria-disabled', 'true')
   })
 
   it('draws again after choosing the Pen following an erase', async () => {

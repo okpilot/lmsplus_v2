@@ -26,7 +26,7 @@ const tolFor = (rect: NormRect, base: Size): number =>
 
 function hitsAt(s: EraseStroke, client: Pt): number[] {
   const p = toNormalisedUnclamped(client, s.rect)
-  return p ? hitMarks(s.marks, p, s.tolPx, s.rect) : []
+  return p ? hitMarks({ marks: s.marks, p, tolPx: s.tolPx, size: s.rect }) : []
 }
 
 export function beginErase(a: {

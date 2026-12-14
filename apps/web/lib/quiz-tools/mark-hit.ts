@@ -63,13 +63,17 @@ function distToSeg(p: Pt, [a, b]: Seg): number {
 }
 
 /** Ids of the marks whose outline lies within `tolPx` of `p` (0..1), in `marks` order. */
-// biome-ignore lint/complexity/useMaxParams: four positional arguments are the specified API
-export function hitMarks(
-  marks: readonly Mark[],
-  p: Pt,
-  tolPx: number,
-  size: { width: number; height: number },
-): number[] {
+export function hitMarks({
+  marks,
+  p,
+  tolPx,
+  size,
+}: {
+  marks: readonly Mark[]
+  p: Pt
+  tolPx: number
+  size: { width: number; height: number }
+}): number[] {
   const q = { x: p.x * size.width, y: p.y * size.height }
   return marks
     .filter((m) => segments(m, size).some((s) => distToSeg(q, s) <= tolPx))

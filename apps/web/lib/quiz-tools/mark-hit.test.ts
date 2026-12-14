@@ -5,7 +5,8 @@ import { hitMarks } from './mark-hit'
 const size = { width: 800, height: 400 }
 const TOL = 10
 const px = (x: number, y: number) => ({ x: x / size.width, y: y / size.height })
-const hit = (marks: Mark[], x: number, y: number, tol = TOL) => hitMarks(marks, px(x, y), tol, size)
+const hit = (marks: Mark[], x: number, y: number, tol = TOL) =>
+  hitMarks({ marks, p: px(x, y), tolPx: tol, size })
 
 const pen = (id: number, pts: Array<[number, number]>): Mark => ({
   id,
