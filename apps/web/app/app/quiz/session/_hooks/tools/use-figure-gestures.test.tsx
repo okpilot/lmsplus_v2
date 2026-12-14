@@ -74,6 +74,18 @@ describe('figure gestures', () => {
     expect(lastView().z).toBeCloseTo(Math.exp(0.15), 5)
   })
 
+  it.each([
+    ['pixels', 0, -100],
+    ['lines', 1, -100 / 16],
+    ['pages', 2, -100 / 600],
+  ])('zooms equally for the same distance in %s', (_name, deltaMode, deltaY) => {
+    const { getByTestId } = render(<Harness />)
+    getByTestId('stage').dispatchEvent(
+      new WheelEvent('wheel', { deltaY, deltaMode, cancelable: true, bubbles: true }),
+    )
+    expect(lastView().z).toBeCloseTo(Math.exp(0.15), 5)
+  })
+
   it('zooms out on wheel down but never below 100%', () => {
     const { getByTestId } = render(<Harness />)
     getByTestId('stage').dispatchEvent(

@@ -9,8 +9,10 @@ import type { Pt } from '@/lib/quiz-tools/figure-marks'
 import { initialToolsState, toolsReducer } from '@/lib/quiz-tools/tools-state'
 
 /** Focus `el` only when it is still on the page and not inside an inert subtree (modal open). */
-function focusIfReachable(el: HTMLElement | null) {
-  if (el?.isConnected && !el.closest('[inert]')) el.focus()
+function focusIfReachable(el: HTMLElement | null): boolean {
+  if (!el?.isConnected || el.closest('[inert]')) return false
+  el.focus()
+  return true
 }
 
 /**
@@ -30,7 +32,8 @@ export function useQuizTools() {
   }, [])
   const closeCalculator = useCallback(() => {
     dispatchTools({ type: 'tool/close', tool: 'calculator' })
-    focusIfReachable(opener.current)
+    if (focusIfReachable(opener.current)) return
+    focusIfReachable(document.querySelector<HTMLElement>('[data-testid="toolbox-calculator"]'))
   }, [])
   const openViewer = useCallback((from?: HTMLElement) => {
     const active = document.activeElement

@@ -62,4 +62,49 @@ describe('useQuizTools viewer', () => {
     act(() => result.current.closeViewer())
     expect(result.current.calculatorPos).toEqual({ x: 120, y: 80 })
   })
+
+  describe('calculator close after the viewer closed', () => {
+    function headerCalculator(parent: HTMLElement = document.body) {
+      const b = document.createElement('button')
+      b.setAttribute('data-testid', 'toolbox-calculator')
+      parent.append(b)
+      return b
+    }
+
+    function openFromViewerThenCloseViewer(
+      result: { current: ReturnType<typeof useQuizTools> },
+      viewerCalcButton: HTMLButtonElement,
+    ) {
+      act(() => result.current.openViewer(button()))
+      act(() => result.current.openCalculator(viewerCalcButton))
+      act(() => result.current.closeViewer())
+    }
+
+    it('focuses the header Calculator button when the viewer toolbar opener is gone', () => {
+      const header = headerCalculator()
+      const toolbarBtn = button()
+      const { result } = renderHook(() => useQuizTools())
+      openFromViewerThenCloseViewer(result, toolbarBtn)
+      toolbarBtn.remove()
+      act(() => result.current.closeCalculator())
+      expect(document.activeElement).toBe(header)
+    })
+
+    it('does not focus the header Calculator button when it sits under an inert subtree', () => {
+      const wrap = document.createElement('div')
+      document.body.append(wrap)
+      const header = headerCalculator(wrap)
+      const other = button()
+      other.focus()
+      const toolbarBtn = button()
+      const { result } = renderHook(() => useQuizTools())
+      openFromViewerThenCloseViewer(result, toolbarBtn)
+      toolbarBtn.remove()
+      wrap.setAttribute('inert', '')
+      other.focus()
+      act(() => result.current.closeCalculator())
+      expect(document.activeElement).not.toBe(header)
+      expect(document.activeElement).toBe(other)
+    })
+  })
 })

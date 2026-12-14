@@ -1,8 +1,9 @@
 /**
  * E2E — Figure viewer in the quiz runner (quiz tools PR 5).
  *
- * Auth: the shared student (user.json). Hermetic via resetStudentQuizSessions (soft-delete).
- * Needs a seeded subject whose questions include a figure.
+ * Auth: the shared student (user.json). Sessions reset via resetStudentQuizSessions (soft-delete).
+ * beforeAll gives the marker SVG only to subject-050 questions without a figure; existing figures
+ * are kept. afterAll nulls the marker rows only.
  */
 
 import { expect, type Page, test } from '@playwright/test'
@@ -42,7 +43,25 @@ test.describe('Quiz figure viewer', () => {
       .from('questions')
       .update({ question_image_url: `${SVG_MARKER},${encodeURIComponent(FIGURE_SVG)}` })
       .eq('subject_id', subject.id)
+      .is('question_image_url', null)
     if (error) throw new Error(`seed figures: ${error.message}`)
+    const { count: withoutFigure, error: countError } = await admin
+      .from('questions')
+      .select('id', { count: 'exact', head: true })
+      .eq('subject_id', subject.id)
+      .eq('status', 'active')
+      .is('deleted_at', null)
+      .is('question_image_url', null)
+    if (countError) throw new Error(`count figureless: ${countError.message}`)
+    expect(withoutFigure).toBe(0)
+    const { count: total, error: totalError } = await admin
+      .from('questions')
+      .select('id', { count: 'exact', head: true })
+      .eq('subject_id', subject.id)
+      .eq('status', 'active')
+      .is('deleted_at', null)
+    if (totalError) throw new Error(`count 050: ${totalError.message}`)
+    expect(total).toBeGreaterThanOrEqual(10)
   })
   test.afterAll(clearFigureMarkers)
   test.beforeEach(async () => {
@@ -118,6 +137,30 @@ test.describe('Quiz figure viewer', () => {
     await figure.click()
     await toggle.click()
     expect(await page.getByRole('dialog', { name: 'Calculator' }).boundingBox()).toEqual(moved)
+  })
+
+  test('desktop: closing the calculator after the viewer returns focus to the header Calculator button', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await startStudyQuiz(page, 10, '050')
+    await reachFigureQuestion(page).click()
+    const viewer = page.getByRole('dialog', { name: 'Figure viewer' })
+    await viewer.getByRole('button', { name: 'Calculator' }).click()
+    const calc = page.getByRole('dialog', { name: 'Calculator' })
+    await expect(calc).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(calc).toBeHidden()
+    await viewer.getByRole('button', { name: 'Calculator' }).click()
+    await expect(calc).toBeVisible()
+    await viewer
+      .getByRole('toolbar', { name: 'Figure tools' })
+      .getByRole('button', { name: 'Close', exact: true })
+      .click()
+    await expect(viewer).toBeHidden()
+    await expect(calc).toBeVisible()
+    await calc.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(page.getByTestId('toolbox-calculator')).toBeFocused()
   })
 
   test.describe('phone', () => {

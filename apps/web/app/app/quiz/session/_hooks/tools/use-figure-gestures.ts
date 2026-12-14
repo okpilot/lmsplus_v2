@@ -121,7 +121,9 @@ export function useFigureGestures(options: Options) {
       const { getView, stage, base, set } = latest.current
       const r = el.getBoundingClientRect()
       const at = { x: e.clientX - r.left, y: e.clientY - r.top }
-      set(zoomAt({ view: getView(), factor: Math.exp(-e.deltaY * 0.0015), at, stage, base }))
+      const dy =
+        e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * stage.h : e.deltaY
+      set(zoomAt({ view: getView(), factor: Math.exp(-dy * 0.0015), at, stage, base }))
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
