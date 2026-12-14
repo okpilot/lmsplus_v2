@@ -1,5 +1,4 @@
 import { notFound } from 'next/navigation'
-import { ProseP } from '@/components/kit/prose'
 import { StatusText } from '@/components/kit/status-text'
 import { EmptyNote } from '@/components/ui/empty'
 import { Heading } from '@/components/ui/heading'
@@ -55,7 +54,9 @@ function DocHeader({ meta, summary }: Readonly<{ meta: DocPageMeta; summary: str
     <header className="border-b border-border">
       <div className={`${COLUMN} gap-stack`}>
         <Heading level={1}>{meta.title}</Heading>
-        <ProseP className="text-muted-foreground">{summary}</ProseP>
+        <div className="text-muted-foreground">
+          <DocsMarkdown>{summary}</DocsMarkdown>
+        </div>
         <DocStatusLine status={meta.status} issues={meta.issues} />
       </div>
     </header>

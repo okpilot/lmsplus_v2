@@ -137,11 +137,12 @@ test.describe('Docs — access', () => {
     await context.close()
   })
 
-  test('an instructor is bounced to the dashboard', async ({ browser }) => {
+  test('an instructor is sent away from the docs', async ({ browser }) => {
     await ensureInstructorTestUser()
     const page = await signInAsInstructor(browser)
     await page.goto('/app/docs')
-    await expect(page).toHaveURL('/app/dashboard', { timeout: 10_000 })
+    await expect(page).toHaveURL('/app/invigilation', { timeout: 10_000 })
+    await expect(page.getByRole('navigation', { name: 'Docs pages' })).toHaveCount(0)
     await page.context().close()
   })
 })
