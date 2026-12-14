@@ -123,6 +123,7 @@ export function AnswerOptions({
             variant="bare"
             type="button"
             data-testid={`option-${option.id}`}
+            data-answer-option=""
             data-selected={isSelected && !showResult ? 'true' : undefined}
             data-result={result}
             data-kb-highlighted={isKeyboardHighlighted ? 'true' : undefined}

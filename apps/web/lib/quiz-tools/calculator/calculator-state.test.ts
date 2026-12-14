@@ -646,9 +646,14 @@ describe('power key after a number', () => {
 
   it('clears the fresh power template on a no-op action, giving a new state', () => {
     const s = run([{ type: 'insert', text: '2' }, power10])
-    const after = calculatorReducer(s, { type: 'setAngle', angle: s.angle })
+    const after = calculatorReducer(s, { type: 'memory', op: 'MC' })
     expect(after).not.toBe(s)
     expect(after).toMatchObject({ input: '2×10^', powerTail: null })
+  })
+
+  it('keeps the fresh power template on a same-angle setAngle', () => {
+    const s = run([{ type: 'insert', text: '2' }, power10])
+    expect(calculatorReducer(s, { type: 'setAngle', angle: s.angle }).powerTail).toBe('×10^')
   })
 
   it('keeps the same state when the power key is rejected by the length cap', () => {
@@ -680,6 +685,26 @@ describe('power key after a number', () => {
   it('ends shift after the key', () => {
     const s = run([{ type: 'shift' }, power10])
     expect(s).toMatchObject({ input: '10^', shift: false })
+  })
+
+  it('removes the whole eˣ template with DEL after the angle unit changes', () => {
+    const s = run([
+      { type: 'insert', text: '5' },
+      powerE,
+      { type: 'setAngle', angle: 'RAD' },
+      { type: 'delete' },
+    ])
+    expect(s.input).toBe('5')
+  })
+
+  it('removes the whole eˣ template with DEL after the DMS toggle', () => {
+    const s = run([
+      { type: 'insert', text: '5' },
+      powerE,
+      { type: 'toggleDms' },
+      { type: 'delete' },
+    ])
+    expect(s.input).toBe('5')
   })
 })
 

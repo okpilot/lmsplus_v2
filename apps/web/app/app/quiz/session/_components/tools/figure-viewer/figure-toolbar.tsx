@@ -1,0 +1,76 @@
+'use client'
+
+import { Calculator, Maximize, X, ZoomIn, ZoomOut } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { DialogClose } from '@/components/ui/dialog'
+import type { QuizTools } from '../../../_hooks/tools/use-quiz-tools'
+
+type FigureToolbarProps = {
+  zoom: number
+  onZoomIn: () => void
+  onZoomOut: () => void
+  onFit: () => void
+  tools: Pick<QuizTools, 'calculatorOpen' | 'openCalculator' | 'closeCalculator'>
+  /** Exam countdown, shown beside the buttons. */
+  timer?: ReactNode
+}
+
+/** Top bar of the figure viewer: zoom, Fit, Calculator, optional exam timer, Close. */
+export function FigureToolbar({
+  zoom,
+  onZoomIn,
+  onZoomOut,
+  onFit,
+  tools,
+  timer,
+}: Readonly<FigureToolbarProps>) {
+  const { calculatorOpen, openCalculator, closeCalculator } = tools
+  return (
+    <div
+      role="toolbar"
+      aria-label="Figure tools"
+      className="flex min-h-control-lg shrink-0 flex-wrap items-center gap-1 border-b border-border bg-popover px-2 py-1"
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Zoom out"
+        onClick={onZoomOut}
+      >
+        <ZoomOut />
+      </Button>
+      <span className="min-w-10 text-center text-caption text-muted-foreground tabular-nums">
+        {Math.round(zoom * 100)}%
+      </span>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label="Zoom in" onClick={onZoomIn}>
+        <ZoomIn />
+      </Button>
+      <Button type="button" variant="ghost" size="sm" aria-label="Fit to screen" onClick={onFit}>
+        <Maximize />
+        <span className="max-sm:hidden">Fit</span>
+      </Button>
+      <Button
+        type="button"
+        variant="toggle"
+        size="icon-sm"
+        aria-label="Calculator"
+        data-testid="viewer-calculator"
+        data-calculator-toggle=""
+        aria-pressed={calculatorOpen}
+        onClick={(e) => (calculatorOpen ? closeCalculator() : openCalculator(e.currentTarget))}
+      >
+        <Calculator />
+      </Button>
+      <div className="ml-auto flex items-center gap-3">
+        {timer}
+        <DialogClose
+          render={<Button type="button" variant="ghost" size="icon" aria-label="Close" />}
+        >
+          <X />
+        </DialogClose>
+      </div>
+    </div>
+  )
+}

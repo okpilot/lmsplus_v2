@@ -3,15 +3,20 @@ import { SESSION_ID_URL } from './quiz-session-id'
 import { selectMode, subjectTrigger } from './subject-trigger'
 import { getAdminClient, TEST_EMAIL } from './supabase'
 
-/** Starts a Study quiz on the first subject: every question, or the `preset` count button. Returns the quiz length. */
-export async function startStudyQuiz(page: Page, preset?: number): Promise<number> {
+/** Starts a Study quiz on the first subject (or the one whose option text contains `subject`, e.g. its code): every question, or the `preset` count button. Returns the quiz length. */
+export async function startStudyQuiz(
+  page: Page,
+  preset?: number,
+  subject?: string,
+): Promise<number> {
   await page.goto('/app/quiz')
   await expect(page.getByRole('heading', { name: 'Quiz' })).toBeVisible()
   await selectMode(page, 'Study')
   const trigger = subjectTrigger(page, 'Study')
   await trigger.waitFor({ state: 'visible' })
   await trigger.click()
-  await page.locator('[data-testid="subject-option"]').first().click()
+  const options = page.locator('[data-testid="subject-option"]')
+  await (subject ? options.filter({ hasText: subject }) : options).first().click()
   await page.getByRole('button', { name: preset ? String(preset) : 'All', exact: !!preset }).click()
   const text = await page.getByText(/of \d+ selected/).textContent()
   const available = Number(text?.match(/of (\d+) selected/)?.[1] ?? 0)

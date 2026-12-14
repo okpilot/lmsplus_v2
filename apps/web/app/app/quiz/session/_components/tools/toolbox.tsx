@@ -13,6 +13,7 @@ export function QuizToolbox({ tools }: Readonly<{ tools: QuizTools }>) {
       variant="toggle"
       size="icon"
       data-testid="toolbox-calculator"
+      data-calculator-toggle=""
       aria-label="Calculator"
       aria-pressed={calculatorOpen}
       onClick={(e) => (calculatorOpen ? closeCalculator() : openCalculator(e.currentTarget))}

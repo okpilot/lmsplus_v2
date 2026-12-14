@@ -6,6 +6,7 @@ import type { useQuizSession } from '../_hooks/use-quiz-session'
 import { QuizQuestionCard } from './quiz-question-card'
 import { QuizSessionGrid } from './quiz-session-grid'
 import { QuizSessionLayout } from './quiz-session-layout'
+import { FigureViewerHost } from './tools/figure-viewer/figure-viewer-host'
 import { QuizToolsHost } from './tools/quiz-tools-host'
 import { QuizToolbox } from './tools/toolbox'
 
@@ -16,8 +17,17 @@ type QuizSessionBodyProps = {
 
 /** The question card beside the navigator panel. */
 export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProps>) {
-  const { s, isDiscovery, ui, flags, highlightedOptionId, tools } = session
+  const { s, isDiscovery, ui, flags, highlightedOptionId, tools, timer } = session
   const total = props.questions.length
+  const imageUrl = s.question?.question_image_url
+  const examTimer =
+    s.isExam && props.timeLimitSeconds
+      ? {
+          timeLimitSeconds: props.timeLimitSeconds,
+          extraSeconds: props.extraSeconds,
+          startedAt: timer.timerStart,
+        }
+      : undefined
   return (
     <div className="px-gutter py-section">
       <QuizSessionLayout
@@ -42,6 +52,7 @@ export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProp
             onSelectionChange={ui.handleSelectionChange}
             keyboardHighlightedId={highlightedOptionId}
             toolbox={<QuizToolbox tools={tools} />}
+            onOpenFigure={session.viewerAllowed ? tools.openViewer : undefined}
           />
         }
         panel={
@@ -54,7 +65,15 @@ export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProp
           />
         }
       />
-      <QuizToolsHost tools={tools} />
+      <QuizToolsHost tools={tools} viewerVisible={session.viewerVisible} />
+      {imageUrl && (
+        <FigureViewerHost
+          session={session}
+          imageUrl={imageUrl}
+          questionId={s.questionId}
+          examTimer={examTimer}
+        />
+      )}
     </div>
   )
 }

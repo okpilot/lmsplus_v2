@@ -206,7 +206,12 @@ export function calculatorReducer(
 ): CalculatorState {
   const next = applyAction(state, action)
   const clearShift = state.shift && action.type !== 'shift'
-  const clearTail = next.powerTail !== null && action.type !== 'power' && action.type !== 'shift'
+  const clearTail =
+    next.powerTail !== null &&
+    action.type !== 'power' &&
+    action.type !== 'shift' &&
+    action.type !== 'setAngle' &&
+    action.type !== 'toggleDms'
   if (!clearShift && !clearTail) return next
   return {
     ...next,

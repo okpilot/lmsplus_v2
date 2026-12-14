@@ -1,6 +1,6 @@
 'use client'
 
-import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
 import { FLOATING_SURFACE } from '@/components/ui/floating-surface'
 import type { Pt } from '@/lib/quiz-tools/figure-marks'
 import { wrapTarget } from '@/lib/quiz-tools/focus-wrap'
@@ -21,6 +21,8 @@ type ToolWindowProps = {
   onClose: () => void
   /** Keys pressed with focus inside the window; Escape is handled here. */
   onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void
+  /** Read once on mount: true takes focus. Default: no focus. */
+  focusOnMount?: () => boolean
   children: ReactNode
 }
 
@@ -40,6 +42,7 @@ export function ToolWindow({
   onMove,
   onClose,
   onKeyDown,
+  focusOnMount,
   children,
 }: Readonly<ToolWindowProps>) {
   const root = useRef<HTMLDivElement>(null)
@@ -47,13 +50,21 @@ export function ToolWindow({
   useToolWindowPos({ root, pos, desktop, onMove })
   const drag = useTitleBarDrag({ root, pos, desktop, onMove })
 
+  // A committed position replaces the drag transform in the same commit.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `pos` is the trigger, not a read value
+  useLayoutEffect(() => {
+    if (root.current) root.current.style.transform = ''
+  }, [pos])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read once on mount
   useEffect(() => {
-    root.current?.focus({ preventScroll: true })
+    if (focusOnMount?.()) root.current?.focus({ preventScroll: true })
   }, [])
 
   const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape') {
       e.preventDefault()
+      e.stopPropagation()
       onClose()
       return
     }

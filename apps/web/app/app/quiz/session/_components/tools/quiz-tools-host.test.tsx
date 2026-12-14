@@ -55,9 +55,16 @@ const typeIn = (...keys: string[]) => {
   for (const key of keys) fireEvent.keyDown(dialog(), { key })
 }
 
+const CAPTURE_METHODS = ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const
+let savedCapture: Array<[(typeof CAPTURE_METHODS)[number], PropertyDescriptor | undefined]>
+
 beforeEach(() => {
   outsideKeys = []
   stubMedia(true)
+  savedCapture = CAPTURE_METHODS.map((m) => [
+    m,
+    Object.getOwnPropertyDescriptor(HTMLElement.prototype, m),
+  ])
   Object.assign(HTMLElement.prototype, {
     setPointerCapture: vi.fn(),
     releasePointerCapture: vi.fn(),
@@ -67,6 +74,11 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  for (const [m, d] of savedCapture) {
+    if (d) Object.defineProperty(HTMLElement.prototype, m, d)
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[m]
+  }
 })
 
 describe('QuizToolsHost window', () => {

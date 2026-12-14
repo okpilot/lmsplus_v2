@@ -378,3 +378,28 @@ describe('evaluateExpression tangent poles and axis snapping (#2110)', () => {
     expect(value('sin(3.1415926536)', RAD)).toBeCloseTo(-1.02e-11, 13)
   })
 })
+
+describe('evaluateExpression trigonometric input range', () => {
+  it.each([['sin(157079633)'], ['cos(157079633)'], ['tan(157079633)']])(
+    'reports a math error for %s in radians',
+    (input) => {
+      expect(evaluateExpression(input, RAD)).toEqual({ ok: false, error: 'math' })
+    },
+  )
+
+  it.each([['sin(9×10^9)'], ['cos(9×10^9)'], ['tan(9×10^9)']])(
+    'reports a math error for %s in degrees',
+    (input) => {
+      expect(evaluateExpression(input, DEG)).toEqual({ ok: false, error: 'math' })
+    },
+  )
+
+  it.each([['1000000'], ['122925461']])(
+    'computes tan(%s) in radians as Math.tan to 10 significant figures',
+    (arg) => {
+      const expected = Math.tan(Number(arg))
+      const got = value(`tan(${arg})`, RAD)
+      expect(Math.abs(got - expected) / Math.abs(expected)).toBeLessThan(1e-10)
+    },
+  )
+})

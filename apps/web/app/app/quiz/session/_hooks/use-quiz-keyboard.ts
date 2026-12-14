@@ -2,7 +2,13 @@
 
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { QuestionTab } from '../../_components/question-tabs'
-import { isToolTarget, isTypingTarget, nextHighlight, quizKeyAction } from './quiz-key-actions'
+import {
+  isInteractiveNonOption,
+  isToolTarget,
+  isTypingTarget,
+  nextHighlight,
+  quizKeyAction,
+} from './quiz-key-actions'
 
 type UseQuizKeyboardOpts = {
   /** Current question's option ids, in display order. */
@@ -52,10 +58,11 @@ export function useQuizKeyboard(opts: UseQuizKeyboardOpts) {
       case 'highlight':
         if (!onQuestionTab) break
         e.preventDefault()
+        if (isInteractiveNonOption(e.target) && e.target instanceof HTMLElement) e.target.blur()
         setHighlightedIndex((i) => nextHighlight(i, action.delta, opts.optionIds.length))
         break
       case 'confirm': {
-        if (!onQuestionTab) break
+        if (!onQuestionTab || isInteractiveNonOption(e.target)) break
         const id = opts.optionIds[highlightedIndex]
         if (id) {
           e.preventDefault()

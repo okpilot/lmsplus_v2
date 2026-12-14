@@ -10,6 +10,7 @@ type DragHandlers = {
   onPointerMove: (e: PointerEvent<HTMLElement>) => void
   onPointerUp: () => void
   onPointerCancel: () => void
+  onLostPointerCapture: () => void
 }
 
 /** Drag handle with the window title and the Close button. */
