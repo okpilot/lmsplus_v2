@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest'
+import {
+  clampCentre,
+  DEFAULT_DIVIDERS,
+  DEFAULT_PROTRACTOR,
+  dividersFromTips,
+  dividersGeometry,
+  HEAD_HEIGHT,
+  PROTRACTOR_BAND,
+  PROTRACTOR_UNITS,
+} from './chart-tools'
+
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+  Math.hypot(a.x - b.x, a.y - b.y)
+const mid = (a: { x: number; y: number }, b: { x: number; y: number }) => ({
+  x: (a.x + b.x) / 2,
+  y: (a.y + b.y) / 2,
+})
+const pose = (spread: number, rotation = 0) => ({ x: 0.5, y: 0.25, rotation, spread })
+
+describe('chart tool constants', () => {
+  it('sizes the protractor as 0.32 of the image width with a band of 12/128', () => {
+    expect(PROTRACTOR_UNITS).toBe(0.32)
+    expect(PROTRACTOR_BAND).toBeCloseTo(12 / 128, 10)
+    expect(HEAD_HEIGHT).toBe(60)
+  })
+
+  it('places the default protractor and dividers as fractions of the image', () => {
+    expect(DEFAULT_PROTRACTOR(0.5)).toEqual({ x: 0.4, y: 0.25, rotation: 0 })
+    expect(DEFAULT_DIVIDERS(0.5)).toEqual({ x: 0.6, y: 0.275, rotation: 0, spread: 0.16 })
+  })
+})
+
+describe('dividersGeometry', () => {
+  it('puts the tips on either side of the pose centre by the spread in image widths', () => {
+    const w = 800
+    const g = dividersGeometry(pose(0.16), w)
+    expect(g.a.x).toBeCloseTo(0.5 * w - 0.08 * w, 6)
+    expect(g.b.x).toBeCloseTo(0.5 * w + 0.08 * w, 6)
+    expect(g.a.y).toBeCloseTo(0.25 * w, 6)
+    expect(g.b.y).toBeCloseTo(0.25 * w, 6)
+  })
+
+  it.each([0, 0.05, 0.16, 3])(
+    'keeps the head 60 px above the tip midpoint at spread %s',
+    (spread) => {
+      for (const w of [300, 1200, 2400]) {
+        const g = dividersGeometry(pose(spread), w)
+        const m = mid(g.a, g.b)
+        expect(dist(g.hinge, m)).toBeCloseTo(60, 6)
+        expect(g.hinge.x).toBeCloseTo(m.x, 6)
+        expect(g.hinge.y).toBeCloseTo(m.y - 60, 6)
+      }
+    },
+  )
+
+  it('turns the head with the rotation and keeps it 60 px from the midpoint', () => {
+    const g = dividersGeometry(pose(0.2, 90), 1000)
+    const m = mid(g.a, g.b)
+    expect(g.hinge.x).toBeCloseTo(m.x + 60, 6)
+    expect(g.hinge.y).toBeCloseTo(m.y, 6)
+  })
+
+  it('puts the knob 30 px beyond the hinge on the same axis', () => {
+    const g = dividersGeometry(pose(0.16), 800)
+    const m = mid(g.a, g.b)
+    expect(dist(g.knob, g.hinge)).toBeCloseTo(30, 6)
+    expect(dist(g.knob, m)).toBeCloseTo(90, 6)
+  })
+
+  it('does not cap the spread below the sanity bound of 10 image widths', () => {
+    const g = dividersGeometry(pose(8), 100)
+    expect(dist(g.a, g.b)).toBeCloseTo(800, 6)
+  })
+})
+
+describe('dividersFromTips', () => {
+  it('reads the pose back from the tips', () => {
+    const w = 800
+    const prev = pose(0.16)
+    const g = dividersGeometry(prev, w)
+    const back = dividersFromTips(g.a, g.b, prev, w)
+    expect(back.x).toBeCloseTo(prev.x, 6)
+    expect(back.y).toBeCloseTo(prev.y, 6)
+    expect(back.spread).toBeCloseTo(prev.spread, 6)
+    expect(back.rotation % 360).toBeCloseTo(0, 6)
+  })
+
+  it('takes the rotation from the line between the tips', () => {
+    const back = dividersFromTips({ x: 100, y: 100 }, { x: 100, y: 300 }, pose(0.2), 1000)
+    expect(back.rotation).toBeCloseTo(90, 6)
+    expect(back.spread).toBeCloseTo(0.2, 6)
+    expect(back.x).toBeCloseTo(0.1, 6)
+    expect(back.y).toBeCloseTo(0.2, 6)
+  })
+
+  it('keeps the previous rotation when the tips are closer than the minimum spread', () => {
+    const prev = pose(0.1, 37)
+    const back = dividersFromTips({ x: 400, y: 100 }, { x: 403, y: 100 }, prev, 1000)
+    expect(back.rotation).toBeCloseTo(37, 6)
+  })
+})
+
+describe('clampCentre', () => {
+  it('leaves a centre inside the figure alone', () => {
+    expect(clampCentre({ x: 0.3, y: 0.2 }, 0.5)).toEqual({ x: 0.3, y: 0.2 })
+  })
+
+  it('pulls a centre outside the figure back to its edge', () => {
+    expect(clampCentre({ x: -2, y: 9 }, 0.5)).toEqual({ x: 0, y: 0.5 })
+    expect(clampCentre({ x: 4, y: -1 }, 0.5)).toEqual({ x: 1, y: 0 })
+  })
+})

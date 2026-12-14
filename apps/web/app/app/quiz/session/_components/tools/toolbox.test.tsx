@@ -108,3 +108,12 @@ describe('QuizToolbox flight computer button', () => {
     )
   })
 })
+
+describe('QuizToolbox chart tools', () => {
+  it('has no Protractor or Dividers button because the question card holds no chart', () => {
+    setup(false)
+    expect(screen.getByRole('button', { name: 'Calculator' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Protractor' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Dividers' })).toBeNull()
+  })
+})

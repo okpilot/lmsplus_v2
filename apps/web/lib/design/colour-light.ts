@@ -55,6 +55,10 @@ export const LIGHT = {
   'ink-green': 'oklch(0.57 0.18 150)',
   'ink-black': 'oklch(0.2 0.012 255)',
   'ink-magenta': 'oklch(0.6 0.244 359)',
+  // Chart tools (protractor, dividers): constant in both themes, like the ink.
+  'tool-handle': 'oklch(0.577 0.245 27.325)',
+  'tool-plastic': 'oklch(1 0 0)',
+  'tool-steel': 'oklch(0.82 0.01 255)',
 } as const
 
 export type ColourName = keyof typeof LIGHT

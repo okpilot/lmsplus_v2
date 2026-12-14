@@ -5,10 +5,27 @@ import { DARK } from './colour-dark'
 import { LIGHT } from './colour-light'
 import { contrastRatio } from './contrast'
 
-const INKS = ['ink-red', 'ink-blue', 'ink-green', 'ink-black', 'ink-magenta'] as const
+const INKS = [
+  'ink-red',
+  'ink-blue',
+  'ink-green',
+  'ink-black',
+  'ink-magenta',
+  'tool-handle',
+] as const
 const CHART_TINT = 'oklch(0.96 0.01 255)'
 const WHITE = 'oklch(1 0 0)'
 const get = (t: Record<string, string>, k: string): string => t[k] ?? ''
+
+describe('chart tool tokens', () => {
+  it.each(['tool-handle', 'tool-plastic', 'tool-steel'])(
+    '%s is defined and identical in both themes',
+    (name) => {
+      expect(get(LIGHT, name)).not.toBe('')
+      expect(get(DARK, name)).toBe(get(LIGHT, name))
+    },
+  )
+})
 
 describe('figure ink colours', () => {
   it.each(INKS)('%s has at least 3:1 contrast on white and on the chart tint', (name) => {

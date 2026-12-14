@@ -1,0 +1,65 @@
+'use client'
+
+import { useRef } from 'react'
+import { DEFAULT_DIVIDERS, DEFAULT_PROTRACTOR } from '@/lib/quiz-tools/chart-tools'
+import type { Size } from '@/lib/quiz-tools/clamp'
+import type { DividersPose, PlotterPose } from '@/lib/quiz-tools/tools-state'
+import { DividersTool } from './dividers-tool'
+import { ProtractorTool } from './protractor-tool'
+import { useChartToolGestures } from './use-chart-tool-gestures'
+
+type ChartToolsLayerProps = {
+  /** Fitted figure size in px; the layer is `base` times `z` and moves with the figure surface. */
+  base: Size
+  z: number
+  /** Last committed poses in chart units; undefined = default placement. */
+  plotter: PlotterPose | undefined
+  dividers: DividersPose | undefined
+  plotterOpen: boolean
+  dividersOpen: boolean
+  onPlotter: (pose: PlotterPose) => void
+  onDividers: (pose: DividersPose) => void
+}
+
+/**
+ * Protractor and dividers drawn on the chart, inside the zoomed figure surface. Pixels here are screen
+ * pixels, so a tool keeps its chart position through zoom and pan with no maths.
+ */
+export function ChartToolsLayer(props: Readonly<ChartToolsLayerProps>) {
+  const { base, z, plotterOpen, dividersOpen } = props
+  const svgRef = useRef<SVGSVGElement>(null)
+  const plotterRef = useRef<SVGGElement>(null)
+  const dividersRef = useRef<SVGGElement>(null)
+  const size = { w: base.w * z, h: base.h * z }
+  const aspect = base.h / base.w
+  const poses = {
+    plotter: props.plotter ?? DEFAULT_PROTRACTOR(aspect),
+    dividers: props.dividers ?? DEFAULT_DIVIDERS(aspect),
+  }
+  const bind = useChartToolGestures({
+    svgRef,
+    plotterRef,
+    dividersRef,
+    size,
+    poses,
+    onPlotter: props.onPlotter,
+    onDividers: props.onDividers,
+  })
+  return (
+    <svg
+      ref={svgRef}
+      aria-hidden
+      data-testid="chart-tools"
+      width={size.w}
+      height={size.h}
+      className="pointer-events-none absolute inset-0 size-full overflow-visible select-none"
+    >
+      {plotterOpen && (
+        <ProtractorTool pose={poses.plotter} w={size.w} gRef={plotterRef} bind={bind} />
+      )}
+      {dividersOpen && (
+        <DividersTool pose={poses.dividers} w={size.w} gRef={dividersRef} bind={bind} />
+      )}
+    </svg>
+  )
+}

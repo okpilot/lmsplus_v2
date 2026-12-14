@@ -19,7 +19,15 @@ afterEach(() => {
 
 const trigger = () => screen.getByRole('button', { name: 'How to use the tools' })
 const card = () => screen.getByTestId('tool-help-card')
-const SECTIONS = ['Windows', 'Chart', 'Flight computer', 'Calculator', 'Question card']
+const SECTIONS = [
+  'Windows',
+  'Chart',
+  'Protractor',
+  'Dividers',
+  'Flight computer',
+  'Calculator',
+  'Question card',
+]
 
 function order(text: string, names: string[]): string[] {
   return names.filter((n) => text.includes(n)).sort((a, b) => text.indexOf(a) - text.indexOf(b))
@@ -34,12 +42,23 @@ describe('ToolHelp', () => {
     expect(order(card().textContent ?? '', SECTIONS)).toEqual(SECTIONS)
   })
 
-  it('lists no Protractor or Dividers section', async () => {
+  it('lists the Protractor and Dividers sections between Chart and Flight computer with their instructions', async () => {
     stubDesktop(true)
     render(<ToolHelp />)
     await userEvent.click(trigger())
-    expect(card().textContent).not.toMatch(/Protractor|Dividers/)
-    expect(card().textContent).toContain('Drag the title bar to move.')
+    const text = card().textContent ?? ''
+    expect(order(text, ['Chart', 'Protractor', 'Dividers', 'Flight computer'])).toEqual([
+      'Chart',
+      'Protractor',
+      'Dividers',
+      'Flight computer',
+    ])
+    expect(text).toContain('Drag the red N to turn it')
+    expect(text).toContain('drag the red knob to turn them')
+    expect(text).toContain(
+      'With Draw on, dragging a tool moves the tool; dragging empty chart draws.',
+    )
+    expect(text).toContain('Drag the title bar to move.')
   })
 
   it('omits the Flight computer section below sm', async () => {
@@ -49,6 +68,8 @@ describe('ToolHelp', () => {
     expect(order(card().textContent ?? '', SECTIONS)).toEqual([
       'Windows',
       'Chart',
+      'Protractor',
+      'Dividers',
       'Calculator',
       'Question card',
     ])

@@ -201,7 +201,7 @@ describe('brand names in flight computer files', () => {
       const p = join(d, n)
       return statSync(p).isDirectory() ? walk(p) : [p]
     })
-  const BRAND = /cr-?3|jeppesen|\basa\b|pooley/i
+  const BRAND = /cr-?3|jeppesen|\basa\b|pooley|\bpp-?1\b/i
 
   it('keeps brand names out of the public file names and the flight computer source folders', () => {
     const src = walk(join(web, 'app/app/quiz/session/_components/tools/flight-computer')).filter(
@@ -211,6 +211,29 @@ describe('brand names in flight computer files', () => {
     const pub = walk(join(web, 'public/quiz-tools'))
     const offenders = [...src, ...pub].filter(
       (f) => BRAND.test(f) || (!f.endsWith('.webp') && BRAND.test(readFileSync(f, 'utf8'))),
+    )
+    expect(offenders).toEqual([])
+  })
+})
+
+describe('brand names in chart tool files', () => {
+  const web = join(__dirname, '../../..')
+  const walk = (d: string): string[] =>
+    readdirSync(d).flatMap((n) => {
+      const p = join(d, n)
+      return statSync(p).isDirectory() ? walk(p) : [p]
+    })
+  const BRAND = /cr-?3|jeppesen|\basa\b|pooley|\bpp-?1\b/i
+
+  it('keeps brand names out of the chart tool source folder and the protractor art', () => {
+    const src = walk(
+      join(web, 'app/app/quiz/session/_components/tools/figure-viewer/chart-tools'),
+    ).filter((f) => !/\.test\.tsx?$/.test(f))
+    expect(src.length).toBeGreaterThan(0)
+    const art = join(web, 'public/quiz-tools/protractor.svg')
+    expect(readFileSync(art, 'utf8')).toContain('<svg')
+    const offenders = [...src, art].filter(
+      (f) => BRAND.test(f) || BRAND.test(readFileSync(f, 'utf8')),
     )
     expect(offenders).toEqual([])
   })

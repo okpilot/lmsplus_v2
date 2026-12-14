@@ -2,6 +2,6 @@
 
 VFR RT training and mock exams help you prepare for the radiotelephony test.
 
-A calculator is available in VFR RT training and exams. A flight computer is also available (computer and tablet only).
+A calculator is available in VFR RT training and exams. A flight computer is also available (computer and tablet only). A protractor and dividers are also available on a figure in the viewer.
 
 Click the figure of a question to open it in a large viewer (full screen on a phone). A diagram-labelling question does not open the viewer. The exam timer stays visible. You can answer from the card in the viewer. You can draw on the figure with the Draw button. The Eraser removes a mark you touch. Marks are not saved and are not seen by anyone else.
