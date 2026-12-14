@@ -19,9 +19,13 @@ export interface FigureMarks {
   future: Mark[][]
 }
 
+/** Most undo steps kept per figure. */
+export const MAX_UNDO_STEPS = 100
+const capPast = (p: Mark[][]): Mark[][] => p.slice(-MAX_UNDO_STEPS)
+
 export function addMark(f: FigureMarks | undefined, m: Mark): FigureMarks {
   const marks = f?.marks ?? []
-  return { marks: [...marks, m], past: [...(f?.past ?? []), marks], future: [] }
+  return { marks: [...marks, m], past: capPast([...(f?.past ?? []), marks]), future: [] }
 }
 
 export function undoMark(f: FigureMarks | undefined): FigureMarks | undefined {
@@ -39,7 +43,7 @@ export function redoMark(f: FigureMarks | undefined): FigureMarks | undefined {
 /** Removes every mark as one undoable step. No marks: nothing changes. */
 export function clearMarks(f: FigureMarks | undefined): FigureMarks | undefined {
   if (!f || f.marks.length === 0) return f
-  return { marks: [], past: [...f.past, f.marks], future: [] }
+  return { marks: [], past: capPast([...f.past, f.marks]), future: [] }
 }
 
 /** Removes the marks with these ids as one undoable step. No match: nothing changes. */
@@ -50,7 +54,7 @@ export function eraseMarks(
   if (!f?.marks.some((m) => ids.includes(m.id))) return f
   return {
     marks: f.marks.filter((m) => !ids.includes(m.id)),
-    past: [...f.past, f.marks],
+    past: capPast([...f.past, f.marks]),
     future: [],
   }
 }

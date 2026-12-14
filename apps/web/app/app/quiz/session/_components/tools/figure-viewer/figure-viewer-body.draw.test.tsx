@@ -611,3 +611,54 @@ describe('drawing hit area and live surface rect', () => {
     expect(b.y).toBeCloseTo(0.375, 2)
   })
 })
+
+describe('line and rectangle dragged past the figure edge', () => {
+  let queued: FrameRequestCallback[] = []
+  const flush = () => {
+    const run = queued
+    queued = []
+    act(() => {
+      for (const cb of run) cb(0)
+    })
+  }
+  beforeEach(() => {
+    queued = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => queued.push(cb))
+  })
+
+  const secondPoint = (d: string) => {
+    const n = (d.match(/-?\d*\.?\d+/g) ?? []).map(Number)
+    return { x: n[2] ?? Number.NaN, y: n[3] ?? Number.NaN }
+  }
+
+  it('keeps the slope of a line dragged past the right edge in the draft and the stored mark', async () => {
+    const { stage } = await openDrawing()
+    choose('Line')
+    ptr(stage, 'pointerdown', 400, 200)
+    ptr(stage, 'pointermove', 1200, 300)
+    flush()
+    const layer = screen.getByTestId('figure-marks')
+    const vb = (layer.getAttribute('viewBox') ?? '').split(' ').map(Number)
+    const d = layer.querySelector('[data-draft] path')?.getAttribute('d') ?? ''
+    const p = secondPoint(d)
+    const draft = { x: p.x / (vb[2] ?? 1), y: p.y / (vb[3] ?? 1) }
+    expect(draft.x).toBeCloseTo(1, 4)
+    expect((draft.y - 0.5) / (draft.x - 0.5)).toBeCloseTo(0.25, 4)
+    ptr(stage, 'pointerup', 1200, 300)
+    const b = JSON.parse(marks()[0]?.getAttribute('data-mark-b') ?? 'null')
+    expect(b.x).toBe(1)
+    expect((b.y - 0.5) / (b.x - 0.5)).toBeCloseTo(0.25, 9)
+    expect(draft.x).toBeCloseTo(b.x, 4)
+    expect(draft.y).toBeCloseTo(b.y, 4)
+  })
+
+  it('clamps a rectangle dragged past the right edge on each axis separately', async () => {
+    const { stage } = await openDrawing()
+    choose('Rectangle')
+    ptr(stage, 'pointerdown', 400, 200)
+    ptr(stage, 'pointermove', 1200, 300)
+    ptr(stage, 'pointerup', 1200, 300)
+    const b = JSON.parse(marks()[0]?.getAttribute('data-mark-b') ?? 'null')
+    expect(b).toEqual({ x: 1, y: 0.75 })
+  })
+})

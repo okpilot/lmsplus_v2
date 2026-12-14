@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_PEN_POINTS } from './figure-marks'
+import * as markPath from './mark-path'
 import {
   appendPenPoint,
   finishMark,
@@ -207,5 +208,40 @@ describe('finishMark', () => {
     const points = Array.from({ length: MAX_PEN_POINTS + 50 }, (_, i) => ({ x: i / 5000, y: 0.1 }))
     const m = finishMark({ colour: 'red', kind: 'pen', points })
     expect(m && m.kind === 'pen' ? m.points.length : -1).toBe(MAX_PEN_POINTS)
+  })
+})
+
+describe('clipSegment', () => {
+  const clip = (a: [number, number], b: [number, number]) =>
+    markPath.clipSegment({ x: a[0], y: a[1] }, { x: b[0], y: b[1] })
+
+  it('ends a segment on the right edge keeping its slope when the end lies beyond it', () => {
+    const r = clip([0.5, 0.5], [2.5, 1.0])
+    expect(r.x).toBe(1)
+    expect(r.y).toBeCloseTo(0.625, 9)
+    expect((r.y - 0.5) / (r.x - 0.5)).toBeCloseTo(0.25, 9)
+  })
+
+  it('returns an end point inside the figure unchanged', () => {
+    const b = { x: 0.7, y: 0.2 }
+    expect(markPath.clipSegment({ x: 0.5, y: 0.5 }, b)).toEqual(b)
+  })
+
+  it('returns an end point exactly on the edge unchanged', () => {
+    expect(clip([0.5, 0.5], [1, 0.75])).toEqual({ x: 1, y: 0.75 })
+  })
+
+  it('returns the start point when it lies on the edge and the end points outward', () => {
+    expect(clip([1, 0.5], [2, 0.5])).toEqual({ x: 1, y: 0.5 })
+  })
+
+  it('ends on the corner when both axes cross at the same distance', () => {
+    expect(clip([0.5, 0.5], [1.5, 1.5])).toEqual({ x: 1, y: 1 })
+  })
+
+  it('clips on the first edge crossed when the end lies beyond a corner', () => {
+    const r = clip([0.5, 0.5], [3, 1.5])
+    expect(r.x).toBe(1)
+    expect(r.y).toBeCloseTo(0.7, 9)
   })
 })

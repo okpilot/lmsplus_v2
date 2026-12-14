@@ -2,7 +2,14 @@
 
 import { type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { NewMark, Pt } from '@/lib/quiz-tools/figure-marks'
-import { appendPenPoint, finishMark, type NormRect, toNormalised } from '@/lib/quiz-tools/mark-path'
+import {
+  appendPenPoint,
+  clipSegment,
+  finishMark,
+  type NormRect,
+  toNormalised,
+  toNormalisedUnclamped,
+} from '@/lib/quiz-tools/mark-path'
 import { isToolTarget } from '../quiz-key-actions'
 import { createEraseHandlers } from './erase-handlers'
 import {
@@ -26,6 +33,7 @@ const PEN_STEP_PX = 2
 
 function grow(mark: NewMark, p: Pt, minStep: number): NewMark {
   if (mark.kind === 'pen') return { ...mark, points: appendPenPoint(mark.points, p, minStep) }
+  if (mark.kind === 'line') return { ...mark, b: clipSegment(mark.a, p) }
   return { ...mark, b: p }
 }
 
@@ -55,7 +63,9 @@ function refreshRect(s: Stroke, o: Options): Stroke {
   return { ...s, rect, minStep: PEN_STEP_PX / Math.max(rect.width, rect.height) }
 }
 
-const norm = (e: ClientPt, s: Stroke): Pt | null => toNormalised(toPt(e), s.rect)
+/** A line keeps the unclamped point so `grow` can clip it along its direction. */
+const norm = (e: ClientPt, s: Stroke): Pt | null =>
+  s.mark.kind === 'line' ? toNormalisedUnclamped(toPt(e), s.rect) : toNormalised(toPt(e), s.rect)
 
 function extend(s: Stroke, points: ClientPt[]): Stroke {
   let out = s

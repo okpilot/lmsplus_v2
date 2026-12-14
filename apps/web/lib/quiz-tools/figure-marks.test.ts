@@ -163,3 +163,37 @@ describe('eraseMarks', () => {
     expect(eraseMarks(undefined, [1])).toBe(undefined)
   })
 })
+
+describe('undo history cap', () => {
+  const hist = (n: number) =>
+    Array.from({ length: n }, (_, i): Mark[] => (i === 0 ? [] : [line(i)]))
+  const full = (): FigureMarks => ({ marks: [line(999)], past: hist(100), future: [] })
+
+  it('keeps only the last 100 undo steps after 150 marks and undoes exactly 100 times', () => {
+    let f: FigureMarks | undefined
+    for (let i = 1; i <= 150; i++) f = addMark(f, line(i))
+    expect(f?.past.length).toBe(100)
+    for (let i = 0; i < 100; i++) f = undoMark(f)
+    expect(f?.marks).toEqual([line(1), ...Array.from({ length: 49 }, (_, i) => line(i + 2))])
+    const stuck = undoMark(f)
+    expect(stuck).toBe(f)
+  })
+
+  it('drops the oldest step when clearing at 100 undo steps', () => {
+    const f = full()
+    const c = figureMarks.clearMarks(f)
+    expect(c?.past.length).toBe(100)
+    expect(c?.past[0]).toEqual(f.past[1])
+    expect(c?.past[99]).toEqual(f.marks)
+    expect(c?.marks).toEqual([])
+  })
+
+  it('drops the oldest step when erasing at 100 undo steps', () => {
+    const f = full()
+    const e = eraseMarks(f, [999])
+    expect(e?.past.length).toBe(100)
+    expect(e?.past[0]).toEqual(f.past[1])
+    expect(e?.past[99]).toEqual(f.marks)
+    expect(e?.marks).toEqual([])
+  })
+})

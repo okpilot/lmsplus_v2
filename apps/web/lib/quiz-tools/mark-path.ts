@@ -55,6 +55,29 @@ export function toNormalised(client: Pt, rect: NormRect): Pt | null {
   return p && { x: clamp01(p.x), y: clamp01(p.y) }
 }
 
+const inUnit = (n: number): boolean => n >= 0 && n <= 1
+
+/** Parameter at which a→b leaves 0..1 on one axis; Infinity when it stays inside. */
+function exitT(a: number, b: number): number {
+  if (inUnit(b)) return Number.POSITIVE_INFINITY
+  return ((b > 1 ? 1 : 0) - a) / (b - a)
+}
+
+/**
+ * The end of segment a→b cut where it leaves the 0..1 box (Liang-Barsky), keeping its
+ * direction. `b` inside: unchanged. `a` outside the box: `b` clamped per axis.
+ */
+export function clipSegment(a: Pt, b: Pt): Pt {
+  if (inUnit(b.x) && inUnit(b.y)) return b
+  if (!inUnit(a.x) || !inUnit(a.y)) return { x: clamp01(b.x), y: clamp01(b.y) }
+  const tx = exitT(a.x, b.x)
+  const ty = exitT(a.y, b.y)
+  const t = Math.max(0, Math.min(tx, ty))
+  const axis = (from: number, to: number, ta: number): number =>
+    ta === t ? (to > 1 ? 1 : 0) : clamp01(from + t * (to - from))
+  return { x: axis(a.x, b.x, tx), y: axis(a.y, b.y, ty) }
+}
+
 /** Adds `p` unless it is within `minStep` (normalised) of the last point or the cap is reached. */
 export function appendPenPoint(points: Pt[], p: Pt, minStep: number): Pt[] {
   if (points.length >= MAX_PEN_POINTS) return points
