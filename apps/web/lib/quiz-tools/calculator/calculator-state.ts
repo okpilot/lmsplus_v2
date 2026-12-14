@@ -106,11 +106,11 @@ function equals(state: CalculatorState): CalculatorState {
 function setAngle(state: CalculatorState, angle: AngleMode): CalculatorState {
   if (angle === state.angle) return state
   if (state.status === 'editing') return { ...state, angle }
-  return { ...state, angle, status: 'editing', result: null }
+  return { ...state, angle, input: '', result: null, status: 'result', resultFormat: 'decimal' }
 }
 
 function toggleDms(state: CalculatorState): CalculatorState {
-  if (state.status !== 'result') return state
+  if (state.status !== 'result' || state.result === null) return state
   const resultFormat = state.resultFormat === 'dms' ? 'decimal' : 'dms'
   return { ...state, resultFormat, result: render(state.ans, resultFormat) }
 }

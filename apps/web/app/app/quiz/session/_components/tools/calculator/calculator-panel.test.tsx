@@ -67,4 +67,13 @@ describe('CalculatorPanel', () => {
     press('Angle unit, DEG')
     expect(screen.getByRole('button', { name: 'Angle unit, RAD' }).textContent).toBe('RAD')
   })
+
+  it('clears the old result from the display when the angle unit changes', () => {
+    render(<Harness />)
+    press('2', '+', '3', '=')
+    expect(screen.getByTestId('calculator-result')).toHaveTextContent('5')
+    press('Angle unit, DEG')
+    expect(screen.getByTestId('calculator-input')).toHaveTextContent(/^$/)
+    expect(screen.getByTestId('calculator-result').textContent).not.toContain('5')
+  })
 })

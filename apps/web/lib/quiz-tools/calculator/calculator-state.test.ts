@@ -176,26 +176,64 @@ describe('angle mode', () => {
     expect(s).toMatchObject({ input: 'sin(30)', angle: 'RAD', status: 'editing', result: null })
   })
 
-  it('returns to editing with the input kept when the angle changes after a result', () => {
-    const before = typeThenEquals('sin(30)')
-    expect(before.result).toBe('0.5')
-    const after = calculatorReducer(before, { type: 'setAngle', angle: 'RAD' })
-    expect(after).toMatchObject({
-      input: 'sin(30)',
-      result: null,
-      status: 'editing',
-      angle: 'RAD',
-      ans: 0.5,
-    })
-    const recomputed = calculatorReducer(after, { type: 'equals' })
-    expect(Number(recomputed.result)).toBeCloseTo(-0.98803162409286, 10)
-  })
+  describe('after a result or error', () => {
+    const setRad = (s: CalculatorState) => calculatorReducer(s, { type: 'setAngle', angle: 'RAD' })
 
-  it('returns to editing with the input kept when the angle changes after an error', () => {
-    const before = typeThenEquals('1÷0')
-    expect(before.status).toBe('error')
-    const after = calculatorReducer(before, { type: 'setAngle', angle: 'RAD' })
-    expect(after).toMatchObject({ input: '1÷0', result: null, status: 'editing', angle: 'RAD' })
+    it('clears the display and keeps Ans when the angle changes after a result', () => {
+      const before = typeThenEquals('sin(30)')
+      expect(before.result).toBe('0.5')
+      const after = setRad(before)
+      expect(after).toMatchObject({
+        input: '',
+        result: null,
+        status: 'result',
+        angle: 'RAD',
+        resultFormat: 'decimal',
+      })
+      expect(after.ans).toBeCloseTo(0.5, 10)
+    })
+
+    it('starts a fresh number when a digit follows the angle change', () => {
+      const s = type('7', setRad(typeThenEquals('sin(30)')))
+      expect(s).toMatchObject({ input: '7', status: 'editing' })
+    })
+
+    it('chains Ans when an operator follows the angle change', () => {
+      const s = run(
+        [{ type: 'insert', text: '×' }, { type: 'insert', text: '2' }, { type: 'equals' }],
+        setRad(typeThenEquals('2+3')),
+      )
+      expect(s).toMatchObject({ input: 'Ans×2' })
+      expect(Number(s.result)).toBeCloseTo(10, 10)
+    })
+
+    it('does nothing on equals right after the angle change', () => {
+      const s = setRad(typeThenEquals('2+3'))
+      expect(calculatorReducer(s, { type: 'equals' })).toBe(s)
+    })
+
+    it('clears the display and keeps Ans when the angle changes after an error', () => {
+      const before = typeThenEquals('1÷0', withInput('', { ans: 9 }))
+      expect(before.status).toBe('error')
+      const after = setRad(before)
+      expect(after).toMatchObject({ input: '', result: null, status: 'result', ans: 9 })
+    })
+
+    it('leaves an empty editing input after DEL following the angle change', () => {
+      const s = calculatorReducer(setRad(typeThenEquals('2+3')), { type: 'delete' })
+      expect(s).toMatchObject({ input: '', status: 'editing' })
+    })
+
+    it('resets a DMS result format to decimal when the angle changes', () => {
+      const before = typeThenEquals("30°15'")
+      expect(before.resultFormat).toBe('dms')
+      expect(setRad(before).resultFormat).toBe('decimal')
+    })
+
+    it('ignores the DMS toggle after the angle change', () => {
+      const s = setRad(typeThenEquals("30°15'"))
+      expect(calculatorReducer(s, { type: 'toggleDms' })).toBe(s)
+    })
   })
 
   it('returns the same state when the angle is already the current one', () => {
