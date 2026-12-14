@@ -40,7 +40,7 @@ export function createPanGesture(o: { current: PanOptions }): Gesture {
     frame = 0
     const d = drag
     drag = null
-    if (d && restore) paint(d.from)
+    if (d && restore) paint(o.current.view)
   }
 
   const onDown = (e: PointerEvent<HTMLElement>) => {

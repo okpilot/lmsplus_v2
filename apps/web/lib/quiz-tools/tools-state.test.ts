@@ -503,6 +503,14 @@ describe('pencil mark sanitising', () => {
     expect(s).toBe(initialToolsState)
   })
 
+  it('drops a longer path whose non-finite point lies beyond the 2000-point cap', () => {
+    const pts: [number, number][] = Array.from({ length: 5000 }, (_, i) => [i / 10000, 0.1])
+    pts[4000] = [Number.NaN, 0.1]
+    const s = pencil({ ...base, kind: 'path', pts })
+    expect(s).toBe(initialToolsState)
+    expect(s.nextId).toBe(1)
+  })
+
   it('clamps dot, line and path coordinates to -0.5..0.5', () => {
     const dot = pencil({ ...base, kind: 'dot', x: 0.9, y: -0.9 })
     const line = pencil({ ...base, kind: 'line', x1: -2, y1: 0.1, x2: 0.7, y2: -0.6 })

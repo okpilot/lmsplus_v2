@@ -45,15 +45,15 @@ export function useFcPointer(face: FacePointerOptions, pan: PanOptions) {
     const panning = createPanGesture(panLatest)
     return { disc, pencil, panning, face: merge([disc, pencil]), clip: merge([panning]) }
   }, [])
-  // A mode change or an unmount drops a gesture in progress.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `mode` is the trigger, not a read value
+  // A mode change, a side flip or an unmount drops a gesture in progress.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `mode` and `side` are triggers, not a read value
   useEffect(
     () => () => {
       gestures.disc.cancel()
       gestures.pencil.cancel()
       gestures.panning.cancel()
     },
-    [face.mode, gestures],
+    [face.mode, face.side, gestures],
   )
   return { faceHandlers: gestures.face, clipHandlers: gestures.clip }
 }

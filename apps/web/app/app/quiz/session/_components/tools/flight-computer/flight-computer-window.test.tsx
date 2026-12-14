@@ -709,3 +709,113 @@ describe('flight computer resize grip keyboard', () => {
     expect(top + 120 + size()).toBeLessThanOrEqual(900 - 8)
   })
 })
+
+describe('flight computer gestures broken by another change', () => {
+  const inner = () => clip().firstElementChild as HTMLElement
+  const allRotations = () =>
+    [...dialog().querySelectorAll('[data-fc-layer]')].map((l) => l.getAttribute('data-rotation'))
+  const flip = () => fireEvent.click(btn(/^Flip to/))
+
+  it('repaints a cancelled pan to the view committed by a wheel turn made during it', () => {
+    open()
+    const [cx, cy] = at(0.5, 0.5)
+    for (let i = 0; i < 3; i++) fireEvent.wheel(clip(), { deltaY: -200, clientX: cx, clientY: cy })
+    fireEvent.click(btn('Pan'))
+    expect(view().z).toBeGreaterThan(1)
+    ptr(clip(), 'pointerdown', cx, cy)
+    ptr(clip(), 'pointermove', cx - 20, cy - 20)
+    flush()
+    const beforeWheel = inner().style.transform
+    fireEvent.wheel(clip(), { deltaY: -200, clientX: cx, clientY: cy })
+    const committed = inner().style.transform
+    expect(committed).not.toBe(beforeWheel)
+    ptr(clip(), 'pointercancel', cx - 20, cy - 20)
+    flush()
+    expect(inner().style.transform).toBe(committed)
+  })
+
+  it('adds no turn when the face moves under a held disc and the pointer returns to the same screen point', () => {
+    // Face rect depends on the view: scaled about the clip origin, offset by the view's fx/fy.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      let r = { ...FACE }
+      if (this.getAttribute('data-testid') === 'fc-face') {
+        const c = clip()
+        const z = Number(c.getAttribute('data-zoom'))
+        const fx = Number(c.getAttribute('data-fx'))
+        const fy = Number(c.getAttribute('data-fy'))
+        r = {
+          left: FACE.left - (z - 1) * FACE.width * (fx - 0.25),
+          top: FACE.top - (z - 1) * FACE.height * (fy - 0.25),
+          width: FACE.width * z,
+          height: FACE.height * z,
+        }
+      }
+      return {
+        ...r,
+        right: r.left + r.width,
+        bottom: r.top + r.height,
+        x: r.left,
+        y: r.top,
+      } as DOMRect
+    })
+    open()
+    const [cx, cy] = at(0.5, 0.5)
+    for (let i = 0; i < 2; i++) fireEvent.wheel(clip(), { deltaY: -200, clientX: cx, clientY: cy })
+    expect(view().z).toBeGreaterThan(1)
+    const start = allRotations()
+    const scaled = face().getBoundingClientRect()
+    const x0 = scaled.left + scaled.width * 0.06
+    const y0 = scaled.top + scaled.height * 0.5
+    ptr(face(), 'pointerdown', x0, y0)
+    for (let i = 0; i < 40; i++) fireEvent.wheel(clip(), { deltaY: 500, clientX: cx, clientY: cy })
+    expect(view().z).toBe(1)
+    const after = face().getBoundingClientRect()
+    expect([after.left, after.top, after.width]).not.toEqual([
+      scaled.left,
+      scaled.top,
+      scaled.width,
+    ])
+    ptr(face(), 'pointermove', x0, y0)
+    flush()
+    ptr(face(), 'pointerup', x0, y0)
+    expect(allRotations()).toEqual(start)
+  })
+
+  it('adds no pencil mark on either side when the side is flipped mid-stroke', () => {
+    open()
+    fireEvent.click(btn('Pencil'))
+    expect(marks()).toHaveLength(0)
+    stroke(at(0.06, 0.5), at(0.3, 0.7))
+    flip()
+    const [x, y] = at(0.3, 0.7)
+    ptr(face(), 'pointerup', x, y)
+    flush()
+    expect(btn('Undo')).toBeDisabled()
+    expect(marks()).toHaveLength(0)
+    expect(dialog().querySelector('[data-fc-draft]')?.getAttribute('d') ?? '').toBe('')
+    flip()
+    expect(face().getAttribute('data-side')).toBe('wind')
+    expect(marks()).toHaveLength(0)
+    expect(btn('Undo')).toBeDisabled()
+  })
+
+  it('leaves every disc unturned when the side is flipped mid-grab', () => {
+    open()
+    const start = allRotations()
+    const [x0, y0] = at(0.06, 0.5)
+    ptr(face(), 'pointerdown', x0, y0)
+    const [x1, y1] = at(0.1, 0.25)
+    ptr(face(), 'pointermove', x1, y1)
+    const [x2, y2] = at(0.5, 0.06)
+    ptr(face(), 'pointermove', x2, y2)
+    flush()
+    flip()
+    ptr(face(), 'pointerup', x2, y2)
+    flush()
+    expect(allRotations()).toEqual(start)
+    flip()
+    expect(allRotations()).toEqual(start)
+  })
+})

@@ -178,8 +178,8 @@ function sanitisePencil(mark: NewPencilMark): NewPencilMark | undefined {
         y2: clampPencil(mark.y2),
       }
     case 'path': {
+      if (mark.pts.length < 1 || !mark.pts.every((p) => p.every(Number.isFinite))) return undefined
       const pts = mark.pts.slice(0, MAX_PEN_POINTS)
-      if (pts.length < 1 || !pts.every((p) => p.every(Number.isFinite))) return undefined
       return { ...mark, pts: pts.map(([x, y]) => [clampPencil(x), clampPencil(y)]) }
     }
     default:
