@@ -31,6 +31,18 @@ describe('renderPlannedTable', () => {
     expect(table).not.toMatch(/\[A \| B\]/)
   })
 
+  it('escapes a backslash before a pipe so the pipe stays inside the cell', () => {
+    const lines = renderPlannedTable([{ title: 'A\\|B', slug: 's', issues: [] }]).split('\n')
+
+    expect(lines[2]).toBe('| [A\\\\\\|B](/app/docs/s) |  |')
+  })
+
+  it('escapes a trailing backslash so it cannot swallow the closing bracket', () => {
+    const lines = renderPlannedTable([{ title: 'C\\', slug: 's', issues: [] }]).split('\n')
+
+    expect(lines[2]).toBe('| [C\\\\](/app/docs/s) |  |')
+  })
+
   it('says no feature is planned for zero rows', () => {
     expect(renderPlannedTable([]).trim()).toBe('No feature is planned.')
   })

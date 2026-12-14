@@ -92,7 +92,7 @@ describe('roadmap planned list', () => {
 
     const page = JSON.stringify(await getDocPage('roadmap'))
 
-    for (const p of planned) expect(page).toContain(p.title.replace(/\|/g, '\\|'))
+    for (const p of planned) expect(page).toContain(p.title.replace(/[\\|]/g, '\\$&'))
   })
 
   it('lists a planned page added to the manifest, in the page and in the search index', async () => {

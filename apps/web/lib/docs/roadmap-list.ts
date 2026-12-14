@@ -4,7 +4,7 @@ export type PlannedRow = { title: string; slug: string; issues: number[] }
 
 const PLANNED_DIRECTIVE = /^<!-- planned-pages -->[ \t]*$/m
 
-const escapeCell = (text: string) => text.replace(/\|/g, '\\|')
+const escapeCell = (text: string) => text.replace(/[\\|]/g, '\\$&')
 
 /** Markdown table of planned features: title linked to its docs page, issue links. */
 export function renderPlannedTable(rows: PlannedRow[]): string {
