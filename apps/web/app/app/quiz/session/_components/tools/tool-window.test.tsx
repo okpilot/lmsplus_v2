@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useQuizTools } from '../../_hooks/tools/use-quiz-tools'
 import { QuizToolsHost } from './quiz-tools-host'
+import { ToolWindow } from './tool-window'
 import { QuizToolbox } from './toolbox'
 
 function Harness() {
@@ -14,13 +15,17 @@ function Harness() {
   )
 }
 
-beforeEach(() => {
+function stubMatchMedia(matches: boolean) {
   vi.stubGlobal('matchMedia', (q: string) => ({
-    matches: false,
+    matches,
     media: q,
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }))
+}
+
+beforeEach(() => {
+  stubMatchMedia(false)
 })
 afterEach(() => {
   cleanup()
@@ -49,15 +54,6 @@ describe('calculator window body', () => {
     expect(body?.contains(screen.getByRole('heading', { name: 'Calculator' }))).toBe(false)
   })
 })
-
-function stubDesktop(desktop: boolean) {
-  vi.stubGlobal('matchMedia', (q: string) => ({
-    matches: desktop,
-    media: q,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }))
-}
 
 function focusables(dialog: HTMLElement): HTMLElement[] {
   return Array.from(
@@ -119,7 +115,7 @@ describe('calculator window modality below sm', () => {
 
 describe('calculator window on desktop', () => {
   it('stays non-modal and does not trap Tab', () => {
-    stubDesktop(true)
+    stubMatchMedia(true)
     const dialog = openCalculator()
     expect(dialog.hasAttribute('aria-modal')).toBe(false)
     const list = focusables(dialog)
@@ -129,3 +125,40 @@ describe('calculator window on desktop', () => {
     expect(document.activeElement).toBe(last)
   })
 })
+
+describe('calculator window drag transform', () => {
+  it('clears the drag transform when a new position commits', () => {
+    stubMatchMedia(true)
+    const { rerender } = render(<ToolWindowHarness pos={{ x: 10, y: 10 }} />)
+    const dialog = screen.getByRole('dialog', { name: 'Win' })
+    dialog.style.transform = 'translate3d(50px, 30px, 0)'
+    rerender(<ToolWindowHarness pos={{ x: 60, y: 40 }} />)
+    expect(dialog.style.transform).toBe('')
+    expect(dialog.style.left).toBe('60px')
+    expect(dialog.style.top).toBe('40px')
+  })
+
+  it('sets no inline left/top on a phone even with a stored position', () => {
+    stubMatchMedia(false)
+    render(<ToolWindowHarness pos={{ x: 60, y: 40 }} />)
+    const dialog = screen.getByRole('dialog', { name: 'Win' })
+    expect(dialog.style.left).toBe('')
+    expect(dialog.style.top).toBe('')
+  })
+})
+
+function ToolWindowHarness({ pos }: Readonly<{ pos: { x: number; y: number } }>) {
+  return (
+    <ToolWindow
+      toolId="t"
+      titleId="tid"
+      title="Win"
+      pos={pos}
+      widthClass="sm:w-80"
+      onMove={vi.fn()}
+      onClose={vi.fn()}
+    >
+      <div />
+    </ToolWindow>
+  )
+}

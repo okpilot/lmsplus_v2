@@ -21,6 +21,7 @@ type QuizQuestionCardProps = {
   onSelectionChange: (id: string | null) => void
   keyboardHighlightedId: string | null
   toolbox?: ReactNode
+  onOpenFigure?: (from: HTMLElement) => void
 }
 
 // The answer is recorded optimistically before the per-answer RPC resolves (#886), so Submit stays
@@ -47,6 +48,7 @@ export function QuizQuestionCard({
   onSelectionChange,
   keyboardHighlightedId,
   toolbox,
+  onOpenFigure,
 }: Readonly<QuizQuestionCardProps>) {
   return (
     <Card>
@@ -71,6 +73,7 @@ export function QuizQuestionCard({
           userId={userId}
           onSelectionChange={onSelectionChange}
           keyboardHighlightedId={keyboardHighlightedId}
+          onOpenFigure={onOpenFigure}
         />
       </CardContent>
       <CardContent>

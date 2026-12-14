@@ -11,6 +11,8 @@ type QuizMainPanelProps = {
   userId: string
   onSelectionChange?: (id: string | null) => void
   keyboardHighlightedId?: string | null
+  /** Opens the figure viewer; withheld when the viewer is not allowed. */
+  onOpenFigure?: (from: HTMLElement) => void
 }
 
 export function QuizMainPanel({
@@ -19,6 +21,7 @@ export function QuizMainPanel({
   userId,
   onSelectionChange,
   keyboardHighlightedId,
+  onOpenFigure,
 }: Readonly<QuizMainPanelProps>) {
   if (!s.question) return null
 
@@ -40,6 +43,9 @@ export function QuizMainPanel({
   // never gives. `question_text` still holds that scene for the admin question list (the column
   // is NOT NULL) — it just stops reaching the student. See scripts/dialog-fill-content.ts R7.
   const showsQuestionCard = s.question.question_type !== 'dialog_fill'
+  // diagram_label is an answer surface, not a figure to inspect.
+  const canOpenFigure =
+    s.question.question_type !== 'diagram_label' && Boolean(s.question.question_image_url)
 
   return (
     <div className="space-y-stack">
@@ -47,6 +53,7 @@ export function QuizMainPanel({
         <QuestionCard
           questionText={s.question.question_text}
           questionImageUrl={s.question.question_image_url}
+          onOpenFigure={canOpenFigure ? onOpenFigure : undefined}
         />
       )}
       {s.error && (

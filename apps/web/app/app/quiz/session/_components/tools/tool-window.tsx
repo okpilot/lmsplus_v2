@@ -1,6 +1,6 @@
 'use client'
 
-import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
 import { FLOATING_SURFACE } from '@/components/ui/floating-surface'
 import type { Pt } from '@/lib/quiz-tools/figure-marks'
 import { wrapTarget } from '@/lib/quiz-tools/focus-wrap'
@@ -47,6 +47,12 @@ export function ToolWindow({
   useToolWindowPos({ root, pos, desktop, onMove })
   const drag = useTitleBarDrag({ root, pos, desktop, onMove })
 
+  // A committed position replaces the drag transform in the same commit.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `pos` is the trigger, not a read value
+  useLayoutEffect(() => {
+    if (root.current) root.current.style.transform = ''
+  }, [pos])
+
   useEffect(() => {
     root.current?.focus({ preventScroll: true })
   }, [])
@@ -54,6 +60,7 @@ export function ToolWindow({
   const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape') {
       e.preventDefault()
+      e.stopPropagation()
       onClose()
       return
     }

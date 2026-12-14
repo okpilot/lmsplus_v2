@@ -3,3 +3,7 @@
 A quiz lets you practise questions, study a topic or take a timed exam.
 
 The Calculator button in the question card header opens and closes a scientific calculator. On a computer, drag its title bar to move it. Its input is kept between questions.
+
+## Figure viewer
+
+Click the figure of a question to open it in a full-screen viewer. Zoom with the mouse wheel, a two-finger pinch or the + and − buttons. The keys + − 0 also zoom and fit. Drag to move the figure. The Fit button shows the whole figure again. The Calculator button in the viewer opens the calculator over the figure. Press Esc to close the calculator, then Esc again to close the viewer.
