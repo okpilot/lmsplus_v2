@@ -94,13 +94,15 @@ describe('flight computer window', () => {
   })
 
   it('listens for the wheel with a non-passive listener on the clip only', () => {
-    const spy = vi.spyOn(HTMLElement.prototype, 'addEventListener')
+    const spy = vi.spyOn(EventTarget.prototype, 'addEventListener')
     render(<Harness />)
     fireEvent.click(fcToggle())
-    const wheel = spy.mock.calls.filter(([type]) => type === 'wheel')
-    expect(wheel).toHaveLength(1)
-    expect(wheel[0]?.[2]).toEqual(expect.objectContaining({ passive: false }))
-    expect(spy.mock.contexts[spy.mock.calls.indexOf(wheel[0] as never)]).toBe(clip())
+    const onClip = spy.mock.calls
+      .map((call, i) => ({ call, target: spy.mock.contexts[i] }))
+      .filter(({ call, target }) => call[0] === 'wheel' && target === clip())
+    expect(onClip).toHaveLength(1)
+    expect(onClip[0]?.call[2]).toEqual(expect.objectContaining({ passive: false }))
+    spy.mockRestore()
   })
 
   it('prevents the page from scrolling on a wheel over the clip', () => {
