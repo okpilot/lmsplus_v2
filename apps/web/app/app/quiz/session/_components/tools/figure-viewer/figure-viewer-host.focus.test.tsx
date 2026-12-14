@@ -6,6 +6,19 @@ import { useQuizTools } from '../../../_hooks/tools/use-quiz-tools'
 import { QuizToolsHost } from '../quiz-tools-host'
 import { FigureViewerHost } from './figure-viewer-host'
 
+const cardFixture = {
+  s: {
+    currentIndex: 0,
+    question: { id: 'q1', question_text: 'Stem', question_type: 'multiple_choice' },
+    existingAnswer: null,
+    answering: false,
+    isExam: false,
+    error: null,
+    handleSelectAnswer: vi.fn(),
+  },
+  ui: { pendingOptionId: null },
+}
+
 beforeEach(() => {
   vi.stubGlobal('matchMedia', (q: string) => ({
     matches: true,
@@ -30,7 +43,7 @@ afterEach(() => {
 function Harness() {
   const tools = useQuizTools()
   const [allowed, setAllowed] = useState(true)
-  const session = { tools, viewerVisible: tools.viewerOpen && allowed }
+  const session = { ...cardFixture, tools, viewerVisible: tools.viewerOpen && allowed }
   return (
     <>
       <button type="button" onClick={() => tools.openCalculator()}>

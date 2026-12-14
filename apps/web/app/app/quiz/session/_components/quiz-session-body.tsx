@@ -3,6 +3,7 @@
 import { QuestionTabs } from '../../_components/question-tabs'
 import type { QuizSessionProps } from '../../session-types'
 import type { useQuizSession } from '../_hooks/use-quiz-session'
+import { AnswerDockProvider } from './answer-dock'
 import { QuizQuestionCard } from './quiz-question-card'
 import { QuizSessionGrid } from './quiz-session-grid'
 import { QuizSessionLayout } from './quiz-session-layout'
@@ -29,51 +30,53 @@ export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProp
         }
       : undefined
   return (
-    <div className="px-gutter py-section">
-      <QuizSessionLayout
-        tabs={
-          !s.isExam && (
-            <div className="lg:hidden">
-              <QuestionTabs activeTab={ui.activeTab} onTabChange={ui.setActiveTab} />
-            </div>
-          )
-        }
-        question={
-          <QuizQuestionCard
-            s={s}
-            activeTab={ui.effectiveTab}
-            userId={props.userId}
-            totalQuestions={total}
-            examMode={props.examMode}
-            isFlagged={flags.isFlagged(s.questionId)}
-            flagLoading={flags.isToggling(s.questionId)}
-            onToggleFlag={() => flags.toggleFlag(s.questionId)}
-            pendingOptionId={ui.pendingOptionId}
-            onSelectionChange={ui.handleSelectionChange}
-            keyboardHighlightedId={highlightedOptionId}
-            toolbox={<QuizToolbox tools={tools} />}
-            onOpenFigure={session.viewerAllowed ? tools.openViewer : undefined}
-          />
-        }
-        panel={
-          <QuizSessionGrid
-            s={s}
-            isDiscovery={isDiscovery}
-            totalQuestions={total}
-            flaggedIds={flags.flaggedIds}
-            feedbackMap={ui.feedbackMap}
-          />
-        }
-      />
-      <QuizToolsHost tools={tools} viewerVisible={session.viewerVisible} />
-      {imageUrl && (
-        <FigureViewerHost
-          session={session}
-          imageUrl={imageUrl}
-          questionId={s.questionId}
-          examTimer={examTimer}
+    <AnswerDockProvider>
+      <div className="px-gutter py-section">
+        <QuizSessionLayout
+          tabs={
+            !s.isExam && (
+              <div className="lg:hidden">
+                <QuestionTabs activeTab={ui.activeTab} onTabChange={ui.setActiveTab} />
+              </div>
+            )
+          }
+          question={
+            <QuizQuestionCard
+              s={s}
+              activeTab={ui.effectiveTab}
+              userId={props.userId}
+              totalQuestions={total}
+              examMode={props.examMode}
+              isFlagged={flags.isFlagged(s.questionId)}
+              flagLoading={flags.isToggling(s.questionId)}
+              onToggleFlag={() => flags.toggleFlag(s.questionId)}
+              pendingOptionId={ui.pendingOptionId}
+              onSelectionChange={ui.handleSelectionChange}
+              keyboardHighlightedId={highlightedOptionId}
+              toolbox={<QuizToolbox tools={tools} />}
+              onOpenFigure={session.viewerAllowed ? tools.openViewer : undefined}
+            />
+          }
+          panel={
+            <QuizSessionGrid
+              s={s}
+              isDiscovery={isDiscovery}
+              totalQuestions={total}
+              flaggedIds={flags.flaggedIds}
+              feedbackMap={ui.feedbackMap}
+            />
+          }
         />
-      )}
-    </div>
+        <QuizToolsHost tools={tools} viewerVisible={session.viewerVisible} />
+        {session.viewerAllowed && imageUrl && (
+          <FigureViewerHost
+            session={session}
+            imageUrl={imageUrl}
+            questionId={s.questionId}
+            examTimer={examTimer}
+          />
+        )}
+      </div>
+    </AnswerDockProvider>
   )
 }

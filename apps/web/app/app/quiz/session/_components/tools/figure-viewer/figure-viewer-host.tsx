@@ -8,7 +8,7 @@ import { FigureViewerBody } from './figure-viewer-body'
 import type { ViewerTimerProps } from './viewer-timer'
 
 type FigureViewerHostProps = {
-  session: Pick<ReturnType<typeof useQuizSession>, 'tools' | 'viewerVisible'>
+  session: Pick<ReturnType<typeof useQuizSession>, 'tools' | 'viewerVisible' | 's' | 'ui'>
   imageUrl: string
   questionId: string
   examTimer?: ViewerTimerProps
@@ -57,6 +57,7 @@ export function FigureViewerHost({
             key={questionId}
             imageUrl={imageUrl}
             tools={tools}
+            session={session}
             examTimer={examTimer}
           />
           {tools.calculatorOpen && <CalculatorWindow tools={tools} />}

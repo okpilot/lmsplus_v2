@@ -3,7 +3,7 @@
 import { effectiveLimitSeconds } from '@/lib/session-deadline'
 import type { QuizSessionProps } from '../../session-types'
 import { useQuizTools } from './tools/use-quiz-tools'
-import { useViewerGuard, viewerAllowed } from './tools/use-viewer-guard'
+import { canOpenFigure, useViewerGuard, viewerAllowed } from './tools/use-viewer-guard'
 import { useConnectionBlocked } from './use-connection-state'
 import { useFlaggedQuestions } from './use-flagged-questions'
 import { useQuizRunnerUI } from './use-quiz-runner-ui'
@@ -33,7 +33,7 @@ export function useQuizSession(props: Readonly<QuizSessionProps>) {
     takenOver,
     connectionBlocked,
     discoveryConfirmOpen: ui.leave.discoveryConfirmOpen,
-    hasFigure: Boolean(s.question?.question_image_url),
+    canOpenFigure: canOpenFigure(s.question),
   })
   const viewerVisible = tools.viewerOpen && canViewFigure
   useViewerGuard({ open: tools.viewerOpen, allowed: canViewFigure, close: tools.dismissViewer })

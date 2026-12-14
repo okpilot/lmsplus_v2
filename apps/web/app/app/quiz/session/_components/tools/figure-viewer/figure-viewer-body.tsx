@@ -3,7 +3,11 @@
 import { useRef } from 'react'
 import { useFigureGestures } from '../../../_hooks/tools/use-figure-gestures'
 import { useFigureView } from '../../../_hooks/tools/use-figure-view'
+import { useIsDesktop } from '../../../_hooks/tools/use-is-desktop'
 import type { QuizTools } from '../../../_hooks/tools/use-quiz-tools'
+import type { useQuizSession } from '../../../_hooks/use-quiz-session'
+import { FigureCard } from './figure-card'
+import { FigureCardBody } from './figure-card-body'
 import { FigureStage } from './figure-stage'
 import { FigureToolbar } from './figure-toolbar'
 import { ViewerTimer, type ViewerTimerProps } from './viewer-timer'
@@ -11,11 +15,20 @@ import { ViewerTimer, type ViewerTimerProps } from './viewer-timer'
 type FigureViewerBodyProps = {
   imageUrl: string
   tools: QuizTools
+  session: Pick<ReturnType<typeof useQuizSession>, 's' | 'ui'>
   examTimer?: ViewerTimerProps
 }
 
 /** Toolbar and stage. Mounted per question, so zoom and pan reset when the figure changes. */
-export function FigureViewerBody({ imageUrl, tools, examTimer }: Readonly<FigureViewerBodyProps>) {
+export function FigureViewerBody({
+  imageUrl,
+  tools,
+  session,
+  examTimer,
+}: Readonly<FigureViewerBodyProps>) {
+  const desktop = useIsDesktop()
+  const { card } = tools
+  const cardOpen = card.open ?? desktop
   const stageRef = useRef<HTMLDivElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)
   const fv = useFigureView({ stageRef, surfaceRef })
@@ -35,17 +48,34 @@ export function FigureViewerBody({ imageUrl, tools, examTimer }: Readonly<Figure
         onZoomOut={fv.zoomOut}
         onFit={fv.fit}
         tools={tools}
+        card={{ open: cardOpen, onToggle: () => tools.setCardOpen(!cardOpen) }}
         timer={examTimer && <ViewerTimer {...examTimer} />}
       />
-      <FigureStage
-        imageUrl={imageUrl}
-        view={fv.view}
-        base={fv.base}
-        stageRef={stageRef}
-        surfaceRef={surfaceRef}
-        handlers={stageHandlers}
-        onNatural={fv.setNatural}
-      />
+      <div className="relative flex min-h-0 flex-1">
+        <FigureStage
+          imageUrl={imageUrl}
+          view={fv.view}
+          base={fv.base}
+          stageRef={stageRef}
+          surfaceRef={surfaceRef}
+          handlers={stageHandlers}
+          onNatural={fv.setNatural}
+        />
+        {cardOpen && session.s.question && (
+          <FigureCard
+            questionNumber={session.s.currentIndex + 1}
+            summary={session.s.question.question_text}
+            pos={card.pos}
+            minimised={card.minimised}
+            desktop={desktop}
+            onMove={tools.moveCard}
+            onMinimised={tools.setCardMinimised}
+            onClose={() => tools.setCardOpen(false)}
+          >
+            <FigureCardBody s={session.s} ui={session.ui} />
+          </FigureCard>
+        )}
+      </div>
     </div>
   )
 }

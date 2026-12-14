@@ -17,7 +17,7 @@ describe('initialToolsState', () => {
       open: [],
       viewerOpen: false,
       draw: false,
-      card: { minimised: false, optionsShown: true, pos: undefined },
+      card: { minimised: false, open: undefined, pos: undefined },
       windows: {},
       calculator: undefined,
       flightComputer: { side: 'wind', rotations: {}, pencil: [] },
@@ -123,11 +123,13 @@ describe('viewer and draw', () => {
 })
 
 describe('card and window placement', () => {
-  it('card/set merges minimised and optionsShown independently', () => {
+  it('card/set merges minimised and open independently and starts with open undefined', () => {
+    expect(initialToolsState.card.open).toBeUndefined()
+    expect('optionsShown' in initialToolsState.card).toBe(false)
     const a = toolsReducer(initialToolsState, { type: 'card/set', minimised: true })
-    expect(a.card).toEqual({ minimised: true, optionsShown: true, pos: undefined })
-    const b = toolsReducer(a, { type: 'card/set', optionsShown: false })
-    expect(b.card).toEqual({ minimised: true, optionsShown: false, pos: undefined })
+    expect(a.card).toEqual({ minimised: true, open: undefined, pos: undefined })
+    const b = toolsReducer(a, { type: 'card/set', open: false })
+    expect(b.card).toEqual({ minimised: true, open: false, pos: undefined })
   })
 
   it('card/move sets the card position', () => {

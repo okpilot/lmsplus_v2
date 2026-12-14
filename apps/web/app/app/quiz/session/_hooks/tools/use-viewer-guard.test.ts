@@ -7,7 +7,7 @@ const ok = {
   takenOver: false,
   connectionBlocked: false,
   discoveryConfirmOpen: false,
-  hasFigure: true,
+  canOpenFigure: true,
 }
 
 describe('viewerAllowed', () => {
@@ -22,8 +22,8 @@ describe('viewerAllowed', () => {
     },
   )
 
-  it('refuses the viewer when the question has no figure', () => {
-    expect(viewerAllowed({ ...ok, hasFigure: false })).toBe(false)
+  it('refuses the viewer when the question cannot open a figure', () => {
+    expect(viewerAllowed({ ...ok, canOpenFigure: false })).toBe(false)
   })
 })
 
