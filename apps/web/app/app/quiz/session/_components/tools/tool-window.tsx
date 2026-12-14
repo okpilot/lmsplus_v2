@@ -3,6 +3,7 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
 import { FLOATING_SURFACE } from '@/components/ui/floating-surface'
 import type { Pt } from '@/lib/quiz-tools/figure-marks'
+import { wrapTarget } from '@/lib/quiz-tools/focus-wrap'
 import { cn } from '@/lib/utils'
 import { useIsDesktop } from '../../_hooks/tools/use-is-desktop'
 import { useTitleBarDrag } from '../../_hooks/tools/use-title-bar-drag'
@@ -23,9 +24,12 @@ type ToolWindowProps = {
   children: ReactNode
 }
 
+const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+
 /**
- * Non-modal tool window. From `sm`: fixed, draggable by the title bar, clamped to the
- * viewport. Below `sm`: full screen. Escape closes it only with focus inside.
+ * Tool window. Non-modal from `sm`; modal below `sm`. From `sm`: fixed, draggable by the
+ * title bar, clamped to the viewport. Below `sm`: full screen, `aria-modal`, Tab wraps
+ * inside. Escape closes it only with focus inside.
  */
 export function ToolWindow({
   toolId,
@@ -53,6 +57,17 @@ export function ToolWindow({
       onClose()
       return
     }
+    if (e.key === 'Tab' && !desktop && root.current) {
+      const list = Array.from(root.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (el) => !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true',
+      )
+      const target = wrapTarget(list, document.activeElement, e.shiftKey)
+      if (target) {
+        e.preventDefault()
+        target.focus()
+        return
+      }
+    }
     onKeyDown?.(e)
   }
 
@@ -61,6 +76,7 @@ export function ToolWindow({
       ref={root}
       role="dialog"
       aria-labelledby={titleId}
+      aria-modal={!desktop || undefined}
       tabIndex={-1}
       data-quiz-tool={toolId}
       onKeyDown={handleKeyDown}

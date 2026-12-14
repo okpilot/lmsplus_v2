@@ -122,7 +122,7 @@ describe('defaultWindowPos under a sticky header', () => {
     expect(pos).toEqual({ x: 156, y: 40 })
   })
 
-  it('keeps the corner position below the header', () => {
+  it('lets the viewport bottom win over the header at the corner', () => {
     const pos = defaultWindowPos({
       column: rect(16, 900),
       rail: rect(16, 1264, 820, 1000),
