@@ -76,4 +76,15 @@ describe('CalculatorPanel', () => {
     expect(screen.getByTestId('calculator-input')).toHaveTextContent(/^$/)
     expect(screen.getByTestId('calculator-result').textContent).not.toContain('5')
   })
+
+  it('shows the D to DMS key as pressed only while a DMS result is on the display', () => {
+    render(<Harness />)
+    const dms = () => screen.getByRole('button', { name: 'Toggle degrees-minutes-seconds' })
+    press('3', '0', 'Decimal point', '2', '5', '=')
+    expect(dms()).toHaveAttribute('aria-pressed', 'false')
+    press('Toggle degrees-minutes-seconds')
+    expect(dms()).toHaveAttribute('aria-pressed', 'true')
+    press('5')
+    expect(dms()).toHaveAttribute('aria-pressed', 'false')
+  })
 })

@@ -35,7 +35,11 @@ function CalcKey({ cell, shift, state, onPress }: Readonly<CalcKeyProps>) {
   const second = shift ? def.shift : undefined
   const style = KIND_STYLE[def.kind]
   const pressed =
-    def.id === 'shift' ? shift : def.id === 'dms' ? state.resultFormat === 'dms' : undefined
+    def.id === 'shift'
+      ? shift
+      : def.id === 'dms'
+        ? state.status === 'result' && state.resultFormat === 'dms'
+        : undefined
   return (
     <Button
       type="button"
