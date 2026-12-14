@@ -144,7 +144,8 @@ test.describe('Quiz figure viewer', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await startStudyQuiz(page, 10, '050')
-    await reachFigureQuestion(page).click()
+    const figureButton = reachFigureQuestion(page)
+    await figureButton.click()
     const viewer = page.getByRole('dialog', { name: 'Figure viewer' })
     await viewer.getByRole('button', { name: 'Calculator' }).click()
     const calc = page.getByRole('dialog', { name: 'Calculator' })
@@ -159,6 +160,7 @@ test.describe('Quiz figure viewer', () => {
       .click()
     await expect(viewer).toBeHidden()
     await expect(calc).toBeVisible()
+    await expect(figureButton).toBeFocused()
     await calc.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(page.getByTestId('toolbox-calculator')).toBeFocused()
   })

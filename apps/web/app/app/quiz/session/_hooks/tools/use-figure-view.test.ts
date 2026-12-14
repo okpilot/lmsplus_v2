@@ -98,4 +98,15 @@ describe('figure view hook', () => {
     expect(expected).not.toEqual(before)
     expect(view).toEqual(expected)
   })
+
+  it('applies the view synchronously when the animation frame fires', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { hook } = setup()
+    act(() => hook.result.current.set({ z: 2, tx: 7, ty: 0 }))
+    const run = frames
+    frames = []
+    for (const f of run) f(0)
+    expect(hook.result.current.view).toEqual({ z: 2, tx: 7, ty: 0 })
+    err.mockRestore()
+  })
 })

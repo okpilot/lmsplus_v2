@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { flushSync } from 'react-dom'
 import type { Size } from '@/lib/quiz-tools/clamp'
 import type { Pt } from '@/lib/quiz-tools/figure-marks'
 import {
@@ -104,7 +105,7 @@ export function useFigureView(a: {
       if (frame.current !== null) return
       frame.current = requestAnimationFrame(() => {
         frame.current = null
-        commit(latest.current)
+        flushSync(() => commit(latest.current))
       })
     },
     [commit],

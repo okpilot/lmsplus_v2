@@ -30,10 +30,12 @@ export function useQuizTools() {
   const [calc, dispatchCalc] = useReducer(calculatorReducer, INITIAL_CALCULATOR_STATE)
   const opener = useRef<HTMLElement | null>(null)
   const viewerOpener = useRef<HTMLElement | null>(null)
+  const focusOnMount = useRef(false)
 
   const openCalculator = useCallback((from?: HTMLElement) => {
     const active = document.activeElement
     opener.current = from ?? (active instanceof HTMLElement ? active : null)
+    focusOnMount.current = true
     dispatchTools({ type: 'tool/open', tool: 'calculator' })
   }, [])
   const closeCalculator = useCallback(() => {
@@ -53,6 +55,14 @@ export function useQuizTools() {
     dispatchTools({ type: 'viewer/close' })
     focusIfReachable(viewerOpener.current)
   }, [])
+  const dismissViewer = useCallback(() => {
+    dispatchTools({ type: 'viewer/close' })
+  }, [])
+  const consumeFocusOnMount = useCallback(() => {
+    const v = focusOnMount.current
+    focusOnMount.current = false
+    return v
+  }, [])
   const moveCalculator = useCallback((pos: Pt) => {
     dispatchTools({ type: 'window/move', tool: 'calculator', pos })
   }, [])
@@ -68,6 +78,8 @@ export function useQuizTools() {
     moveCalculator,
     openViewer,
     closeViewer,
+    dismissViewer,
+    consumeFocusOnMount,
   }
 }
 

@@ -16,7 +16,10 @@ type FigureViewerHostProps = {
 
 /** Focus the open calculator, else the figure stage. */
 const initialFocus = () =>
-  document.querySelector<HTMLElement>('[data-quiz-tool="calculator"]') ??
+  document
+    .querySelector<HTMLElement>('[data-figure-stage]')
+    ?.closest('[role="dialog"]')
+    ?.querySelector<HTMLElement>('[data-quiz-tool="calculator"]') ??
   document.querySelector<HTMLElement>('[data-figure-stage]')
 
 /**

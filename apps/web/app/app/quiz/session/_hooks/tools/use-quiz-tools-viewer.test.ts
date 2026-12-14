@@ -30,6 +30,17 @@ describe('useQuizTools viewer', () => {
     expect(document.activeElement).toBe(fig)
   })
 
+  it('dismisses the viewer without moving focus to the figure button', () => {
+    const fig = button()
+    const other = button()
+    const { result } = renderHook(() => useQuizTools())
+    act(() => result.current.openViewer(fig))
+    other.focus()
+    act(() => result.current.dismissViewer())
+    expect(result.current.viewerOpen).toBe(false)
+    expect(document.activeElement).toBe(other)
+  })
+
   it('does not focus an opener that left the document', () => {
     const fig = button()
     const other = button()
@@ -153,6 +164,30 @@ describe('useQuizTools viewer', () => {
       act(() => result.current.closeCalculator())
       expect(document.activeElement).not.toBe(header)
       expect(document.activeElement).toBe(other)
+    })
+  })
+
+  describe('focus on calculator mount', () => {
+    it('asks for focus once after the user opens the calculator', () => {
+      const { result } = renderHook(() => useQuizTools())
+      act(() => result.current.openCalculator())
+      expect(result.current.consumeFocusOnMount()).toBe(true)
+      expect(result.current.consumeFocusOnMount()).toBe(false)
+    })
+
+    it('does not ask for focus when the calculator was never opened', () => {
+      const { result } = renderHook(() => useQuizTools())
+      expect(result.current.consumeFocusOnMount()).toBe(false)
+    })
+
+    it('does not ask for focus when the viewer opens or closes with the calculator open', () => {
+      const { result } = renderHook(() => useQuizTools())
+      act(() => result.current.openCalculator())
+      result.current.consumeFocusOnMount()
+      act(() => result.current.openViewer(button()))
+      expect(result.current.consumeFocusOnMount()).toBe(false)
+      act(() => result.current.closeViewer())
+      expect(result.current.consumeFocusOnMount()).toBe(false)
     })
   })
 })

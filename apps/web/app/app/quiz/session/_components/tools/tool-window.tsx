@@ -21,6 +21,8 @@ type ToolWindowProps = {
   onClose: () => void
   /** Keys pressed with focus inside the window; Escape is handled here. */
   onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void
+  /** Read once on mount: true takes focus. Default: no focus. */
+  focusOnMount?: () => boolean
   children: ReactNode
 }
 
@@ -40,6 +42,7 @@ export function ToolWindow({
   onMove,
   onClose,
   onKeyDown,
+  focusOnMount,
   children,
 }: Readonly<ToolWindowProps>) {
   const root = useRef<HTMLDivElement>(null)
@@ -53,8 +56,9 @@ export function ToolWindow({
     if (root.current) root.current.style.transform = ''
   }, [pos])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read once on mount
   useEffect(() => {
-    root.current?.focus({ preventScroll: true })
+    if (focusOnMount?.()) root.current?.focus({ preventScroll: true })
   }, [])
 
   const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {

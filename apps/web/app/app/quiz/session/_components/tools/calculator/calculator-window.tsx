@@ -26,6 +26,7 @@ export function CalculatorWindow({ tools }: Readonly<{ tools: QuizTools }>) {
       onMove={tools.moveCalculator}
       onClose={tools.closeCalculator}
       onKeyDown={onKeyDown}
+      focusOnMount={tools.consumeFocusOnMount}
     >
       <CalculatorPanel state={tools.calc} dispatch={tools.dispatchCalc} />
     </ToolWindow>

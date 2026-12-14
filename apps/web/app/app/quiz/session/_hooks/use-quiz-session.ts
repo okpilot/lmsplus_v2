@@ -34,7 +34,7 @@ export function useQuizSession(props: Readonly<QuizSessionProps>) {
     connectionBlocked,
     discoveryConfirmOpen: ui.leave.discoveryConfirmOpen,
   })
-  useViewerGuard({ open: tools.viewerOpen, allowed: canViewFigure, close: tools.closeViewer })
+  useViewerGuard({ open: tools.viewerOpen, allowed: canViewFigure, close: tools.dismissViewer })
 
   const { highlightedOptionId } = useUnblockedQuizKeyboard({
     optionIds: s.question?.options.map((o) => o.id) ?? [],
