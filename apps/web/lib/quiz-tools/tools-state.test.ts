@@ -514,3 +514,16 @@ describe('ink and figure marks (annotation)', () => {
     expect(over).toBe(s)
   })
 })
+
+describe('marks/add pen cap', () => {
+  it('stores 2000 points for a 10000-point pen mark', () => {
+    const points = Array.from({ length: 10000 }, (_, i) => ({ x: (i % 100) / 100, y: 0.5 }))
+    const s = run(initialToolsState, {
+      type: 'marks/add',
+      questionId: 'A',
+      mark: { colour: 'red', kind: 'pen', points },
+    })
+    const stored = s.figures.A?.marks[0]
+    expect(stored && stored.kind === 'pen' ? stored.points : null).toEqual(points.slice(0, 2000))
+  })
+})

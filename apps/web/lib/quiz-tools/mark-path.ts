@@ -1,6 +1,5 @@
-import type { NewMark, Pt } from './figure-marks'
+import { MAX_PEN_POINTS, type NewMark, type Pt } from './figure-marks'
 
-export const MAX_PEN_POINTS = 2000
 /** A shape smaller than this (normalised) in both axes is a stray click. */
 export const MIN_SHAPE_SIZE = 0.003
 

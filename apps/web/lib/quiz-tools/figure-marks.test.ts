@@ -3,6 +3,7 @@ import {
   addMark,
   type FigureMarks,
   MARK_COLOURS,
+  MAX_PEN_POINTS,
   type Mark,
   redoMark,
   sanitiseMark,
@@ -111,5 +112,17 @@ describe('sanitiseMark', () => {
 
   it('keeps an in-range mark as given', () => {
     expect(sanitiseMark(line(7))).toEqual(line(7))
+  })
+})
+
+describe('pen point cap', () => {
+  it('exports a cap of 2000 pen points', () => {
+    expect(MAX_PEN_POINTS).toBe(2000)
+  })
+
+  it('keeps only the first 2000 points of a 10000-point pen mark', () => {
+    const points = Array.from({ length: 10000 }, (_, i) => ({ x: (i % 100) / 100, y: 0.5 }))
+    const m = sanitiseMark({ id: 1, colour: 'red', kind: 'pen', points })
+    expect(m && m.kind === 'pen' ? m.points : null).toEqual(points.slice(0, 2000))
   })
 })

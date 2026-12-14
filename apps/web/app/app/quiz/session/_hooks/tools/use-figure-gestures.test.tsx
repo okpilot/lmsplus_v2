@@ -235,3 +235,32 @@ describe('figure gestures while drawing', () => {
     expect(lastView()).toEqual({ z: 2, tx: -40, ty: 0 })
   })
 })
+
+describe('figure gestures after a drawing session', () => {
+  it('pans, not pinches, after drawing is toggled on and off mid-touch', () => {
+    view = { z: 2, tx: 0, ty: 0 }
+    const { getByTestId, rerender } = render(<DrawHarness drawing={false} />)
+    const s = getByTestId('stage')
+    pointer(s, 'pointerdown', 1, 300, 300)
+    rerender(<DrawHarness drawing />)
+    rerender(<DrawHarness drawing={false} />)
+    pointer(s, 'pointerdown', 2, 400, 300)
+    set.mockClear()
+    pointer(s, 'pointermove', 2, 410, 300)
+    expect(lastView()).toEqual({ z: 2, tx: 10, ty: 0 })
+  })
+
+  it('pans, not pinches, when the first pointer lifts during drawing before drawing ends', () => {
+    view = { z: 2, tx: 0, ty: 0 }
+    const { getByTestId, rerender } = render(<DrawHarness drawing={false} />)
+    const s = getByTestId('stage')
+    pointer(s, 'pointerdown', 1, 300, 300)
+    rerender(<DrawHarness drawing />)
+    pointer(s, 'pointerup', 1, 300, 300)
+    rerender(<DrawHarness drawing={false} />)
+    pointer(s, 'pointerdown', 2, 400, 300)
+    set.mockClear()
+    pointer(s, 'pointermove', 2, 410, 300)
+    expect(lastView()).toEqual({ z: 2, tx: 10, ty: 0 })
+  })
+})

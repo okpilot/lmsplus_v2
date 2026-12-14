@@ -52,6 +52,20 @@ function gestureView(g: Gesture, pointers: Map<number, Pt>, o: Options): View | 
   return clampView({ view, stage, base })
 }
 
+function makeKeyDown(o: { current: Options }) {
+  return (e: KeyboardEvent<HTMLElement>) => {
+    if (isToolTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) return
+    const { getView, stage, base, set } = o.current
+    const at = { x: stage.w / 2, y: stage.h / 2 }
+    const zoom = (factor: number) => set(zoomAt({ view: getView(), factor, at, stage, base }))
+    if (e.key === '+' || e.key === '=') zoom(ZOOM_STEP)
+    else if (e.key === '-') zoom(1 / ZOOM_STEP)
+    else if (e.key === '0') set(INITIAL_VIEW)
+    else return
+    e.preventDefault()
+  }
+}
+
 function createHandlers(o: { current: Options }) {
   const pointers = new Map<number, Pt>()
   let gesture: Gesture | null = null
@@ -90,20 +104,15 @@ function createHandlers(o: { current: Options }) {
   const onPointerEnd = (e: PointerEvent<HTMLElement>) => {
     if (pointers.delete(e.pointerId)) seed()
   }
-  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    if (isToolTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) return
-    const { getView, stage, base, set } = o.current
-    const at = { x: stage.w / 2, y: stage.h / 2 }
-    const zoom = (factor: number) => set(zoomAt({ view: getView(), factor, at, stage, base }))
-    if (e.key === '+' || e.key === '=') zoom(ZOOM_STEP)
-    else if (e.key === '-') zoom(1 / ZOOM_STEP)
-    else if (e.key === '0') set(INITIAL_VIEW)
-    else return
-    e.preventDefault()
+  /** Forgets the pointers and the gesture, e.g. after another handler set owned the stage. */
+  const reset = () => {
+    pointers.clear()
+    gesture = null
   }
 
   return {
-    onKeyDown,
+    onKeyDown: makeKeyDown(o),
+    reset,
     stageHandlers: {
       onPointerDown,
       onPointerMove,
@@ -142,6 +151,10 @@ export function useFigureGestures(options: Options) {
   }, [options.stageRef])
 
   const pan = useMemo(() => createHandlers(latest), [])
+  const { reset } = pan
+  // Pointers seen while drawing never reach `pan`; drop stale ones when the mode flips.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `drawing` is the trigger, not a read
+  useLayoutEffect(() => reset(), [options.drawing, reset])
   const stageHandlers = options.drawing ? (options.drawHandlers ?? NO_HANDLERS) : pan.stageHandlers
   return { onKeyDown: pan.onKeyDown, stageHandlers }
 }

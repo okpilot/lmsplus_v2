@@ -353,3 +353,57 @@ describe('drawing in the figure viewer', () => {
     expect(screen.getByText('Drawing off')).toBeInTheDocument()
   })
 })
+
+type Box = { left: number; top: number; width: number; height: number }
+const toRect = (b: Box) =>
+  ({ ...b, right: b.left + b.width, bottom: b.top + b.height, x: b.left, y: b.top }) as DOMRect
+
+function mockSurfaceRect(get: () => Box) {
+  const surface = document.querySelector('img')?.parentElement as HTMLElement
+  expect(surface).toBeInstanceOf(HTMLElement)
+  Element.prototype.getBoundingClientRect = function (this: Element) {
+    return surface.contains(this)
+      ? toRect(get())
+      : toRect({ left: 0, top: 0, width: 800, height: 400 })
+  }
+}
+
+describe('drawing hit area and live surface rect', () => {
+  it('adds no mark for a click on the stage margin outside the figure and a dot for a click on it', async () => {
+    const { stage } = await openDrawing()
+    mockSurfaceRect(() => ({ left: 200, top: 100, width: 400, height: 200 }))
+    ptr(stage, 'pointerdown', 10, 10)
+    ptr(stage, 'pointerup', 10, 10)
+    expect(marks()).toHaveLength(0)
+    ptr(stage, 'pointerdown', 300, 200)
+    ptr(stage, 'pointerup', 300, 200)
+    expect(marks()).toHaveLength(1)
+  })
+
+  it('draws at every stage point when the zoomed figure covers the whole stage', async () => {
+    const { stage } = await openDrawing()
+    mockSurfaceRect(() => ({ left: -1200, top: -600, width: 3200, height: 1600 }))
+    ptr(stage, 'pointerdown', 10, 10)
+    ptr(stage, 'pointerup', 10, 10)
+    ptr(stage, 'pointerdown', 790, 390)
+    ptr(stage, 'pointerup', 790, 390)
+    expect(marks()).toHaveLength(2)
+  })
+
+  it('normalises the line end point against the figure rect at pointer up when the figure zooms mid-stroke', async () => {
+    const { stage } = await openDrawing()
+    choose('Line')
+    let box: Box = { left: 0, top: 0, width: 800, height: 400 }
+    mockSurfaceRect(() => box)
+    ptr(stage, 'pointerdown', 200, 100)
+    ptr(stage, 'pointermove', 600, 300)
+    box = { left: 0, top: 0, width: 1600, height: 800 }
+    ptr(stage, 'pointerup', 600, 300)
+    const g = marks()[0]
+    const a = JSON.parse(g?.getAttribute('data-mark-a') ?? 'null')
+    const b = JSON.parse(g?.getAttribute('data-mark-b') ?? 'null')
+    expect(a.x).toBeCloseTo(0.25, 2)
+    expect(b.x).toBeCloseTo(0.375, 2)
+    expect(b.y).toBeCloseTo(0.375, 2)
+  })
+})

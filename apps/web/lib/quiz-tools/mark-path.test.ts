@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { appendPenPoint, finishMark, MAX_PEN_POINTS, markPathD, toNormalised } from './mark-path'
+import { MAX_PEN_POINTS } from './figure-marks'
+import { appendPenPoint, finishMark, markPathD, toNormalised } from './mark-path'
 
 const nums = (d: string): number[] => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number)
 const rect = { left: 100, top: 50, width: 400, height: 200 }

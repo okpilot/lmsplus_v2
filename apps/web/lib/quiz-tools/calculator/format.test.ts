@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { formatDms, formatNumber, isLongResult } from './format'
+import * as format from './format'
+import { formatDms, formatNumber } from './format'
 
 describe('formatNumber', () => {
   it.each([
@@ -55,14 +56,8 @@ describe('formatDms', () => {
   })
 })
 
-describe('isLongResult', () => {
-  it.each([
-    ['8.64197523×10^11', true],
-    ['0.000000003333333333', true],
-    ['-0.000000003333333333', true],
-    ['123456789012', false],
-    ['5', false],
-  ])('classifies %s as long: %s', (text, expected) => {
-    expect(isLongResult(text)).toBe(expected)
+describe('calculator format module', () => {
+  it('exports no isLongResult helper', () => {
+    expect(Object.keys(format).sort()).toEqual(['formatDms', 'formatNumber'])
   })
 })
