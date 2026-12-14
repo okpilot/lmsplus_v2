@@ -24,7 +24,7 @@ test.describe('Quiz calculator', () => {
   test('opens, drags, calculates, survives Next, closes on Escape without moving the layout', async ({
     page,
   }) => {
-    await startStudyQuiz(page, 3)
+    const total = await startStudyQuiz(page, 10)
     const column = page.locator('[data-quiz-column]')
     const before = await column.boundingBox()
     expect(before).not.toBeNull()
@@ -65,15 +65,17 @@ test.describe('Quiz calculator', () => {
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('calculator-result')).toHaveText('5')
 
-    const tab = page.getByRole('tab', { selected: true })
+    const tab = page
+      .getByRole('group', { name: 'Question view' })
+      .getByRole('button', { pressed: true })
     const tabName = await tab.first().textContent()
     await page.keyboard.press('q')
     await page.keyboard.press('e')
     await expect(tab.first()).toHaveText(tabName ?? '')
-    await expect(page.getByText('Question 1 of 3')).toBeVisible()
+    await expect(page.getByText(`Question 1 of ${total}`)).toBeVisible()
 
-    await page.getByRole('button', { name: /Next/ }).click()
-    await expect(page.getByText('Question 2 of 3')).toBeVisible()
+    await page.getByRole('button', { name: /^Next/ }).click()
+    await expect(page.getByText(`Question 2 of ${total}`)).toBeVisible()
     await expect(dialog).toBeVisible()
     await expect(page.getByTestId('calculator-result')).toHaveText('5')
 
@@ -87,14 +89,14 @@ test.describe('Quiz calculator', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 844, height: 390 })
-    await startStudyQuiz(page, 3)
+    await startStudyQuiz(page, 10)
     await page.getByRole('button', { name: 'Calculator' }).click()
     const dialog = page.getByRole('dialog', { name: 'Calculator' })
     await expect(dialog).toBeVisible()
     const equals = dialog.getByRole('button', { name: '=', exact: true })
     await equals.scrollIntoViewIfNeeded()
     await expect(equals).toBeInViewport()
-    await expect(dialog.getByRole('button', { name: 'Close' })).toBeInViewport()
+    await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeInViewport()
     await equals.click()
     await expect(dialog).toBeVisible()
   })
@@ -103,7 +105,7 @@ test.describe('Quiz calculator', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await startStudyQuiz(page, 3)
+    await startStudyQuiz(page, 10)
     await page.getByRole('button', { name: 'Calculator' }).click()
     const dialog = page.getByRole('dialog', { name: 'Calculator' })
     await expect(dialog).toBeVisible()
