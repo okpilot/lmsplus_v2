@@ -85,6 +85,30 @@ test.describe('Quiz calculator', () => {
     await expect(toggle).toBeFocused()
   })
 
+  test('resumes the same quiz after a reload with the calculator closed and cleared', async ({
+    page,
+  }) => {
+    const total = await startStudyQuiz(page, 10)
+    const sessionUrl = page.url()
+    const toggle = page.getByRole('button', { name: 'Calculator' })
+    await toggle.click()
+    const dialog = page.getByRole('dialog', { name: 'Calculator' })
+    await dialog.focus()
+    await page.keyboard.type('2+3')
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('calculator-result')).toHaveText('5')
+
+    await page.reload()
+    await expect(page).toHaveURL(sessionUrl)
+    await expect(page.getByText(`Question 1 of ${total}`)).toBeVisible({ timeout: 10_000 })
+    await expect(dialog).toBeHidden()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+
+    await toggle.click()
+    await expect(dialog).toBeVisible()
+    await expect(page.getByTestId('calculator-result')).toHaveText('0')
+  })
+
   test('keeps = reachable and Close visible when the short-screen window body scrolls', async ({
     page,
   }) => {
