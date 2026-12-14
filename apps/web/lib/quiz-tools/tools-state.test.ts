@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { FC_FIT } from './flight-computer/fc-view'
 import {
   initialToolsState,
   type ToolId,
@@ -21,7 +22,16 @@ describe('initialToolsState', () => {
       card: { minimised: false, open: undefined, pos: undefined },
       windows: {},
       calculator: undefined,
-      flightComputer: { side: 'wind', rotations: {}, pencil: [] },
+      flightComputer: {
+        side: 'wind',
+        rotations: {},
+        pencil: {
+          wind: { marks: [], past: [], future: [] },
+          calculator: { marks: [], past: [], future: [] },
+        },
+        size: undefined,
+        view: FC_FIT,
+      },
       plotter: undefined,
       dividers: undefined,
       figures: {},
@@ -194,9 +204,23 @@ describe('flight computer and poses', () => {
         },
       },
     )
-    expect(s.flightComputer.pencil.map((p) => p.id)).toEqual([1, 2])
+    expect(
+      [...s.flightComputer.pencil.wind.marks, ...s.flightComputer.pencil.calculator.marks].map(
+        (p) => p.id,
+      ),
+    ).toEqual([1, 2])
     expect(s.nextId).toBe(3)
-    expect(toolsReducer(s, { type: 'fc/pencil-clear' }).flightComputer.pencil).toEqual([])
+    const cleared = toolsReducer(toolsReducer(s, { type: 'fc/pencil-clear' }), {
+      type: 'fc/side',
+      side: 'calculator',
+    })
+    expect(
+      [
+        ...cleared.flightComputer.pencil.wind.marks,
+        ...toolsReducer(cleared, { type: 'fc/pencil-clear' }).flightComputer.pencil.calculator
+          .marks,
+      ].length,
+    ).toBe(0)
   })
 
   it('stores plotter and dividers poses', () => {
@@ -452,6 +476,15 @@ describe('pencil mark sanitising', () => {
     expect(s.nextId).toBe(1)
   })
 
+  it('keeps at most 2000 points of a longer path', () => {
+    const pts: [number, number][] = Array.from({ length: 5000 }, (_, i) => [i / 5000, 0.5])
+    const s = pencil({ ...base, kind: 'path', pts })
+    const m = s.flightComputer.pencil.wind.marks.at(-1)
+    expect(m).toBeDefined()
+    if (m?.kind !== 'path') throw new Error('expected a path mark')
+    expect(m.pts).toHaveLength(2000)
+  })
+
   it('drops a path with no points', () => {
     const s = pencil({ ...base, kind: 'path', pts: [] })
     expect(s).toBe(initialToolsState)
@@ -470,6 +503,14 @@ describe('pencil mark sanitising', () => {
     expect(s).toBe(initialToolsState)
   })
 
+  it('drops a longer path whose non-finite point lies beyond the 2000-point cap', () => {
+    const pts: [number, number][] = Array.from({ length: 5000 }, (_, i) => [i / 10000, 0.1])
+    pts[4000] = [Number.NaN, 0.1]
+    const s = pencil({ ...base, kind: 'path', pts })
+    expect(s).toBe(initialToolsState)
+    expect(s.nextId).toBe(1)
+  })
+
   it('clamps dot, line and path coordinates to -0.5..0.5', () => {
     const dot = pencil({ ...base, kind: 'dot', x: 0.9, y: -0.9 })
     const line = pencil({ ...base, kind: 'line', x1: -2, y1: 0.1, x2: 0.7, y2: -0.6 })
@@ -481,11 +522,14 @@ describe('pencil mark sanitising', () => {
         [-0.9, -0.1],
       ],
     })
-    expect(dot.flightComputer.pencil).toEqual([{ ...base, id: 1, kind: 'dot', x: 0.5, y: -0.5 }])
-    expect(line.flightComputer.pencil).toEqual([
-      { ...base, id: 1, kind: 'line', x1: -0.5, y1: 0.1, x2: 0.5, y2: -0.5 },
+    expect(dot.flightComputer.pencil.wind.marks).toEqual([
+      { ...base, id: 1, kind: 'dot', x: 0.5, y: -0.5 },
     ])
-    expect(path.flightComputer.pencil).toEqual([
+    const [lineMark] = line.flightComputer.pencil.wind.marks
+    if (lineMark?.kind !== 'line') throw new Error('expected a line mark')
+    expect([lineMark.x1, lineMark.y1, lineMark.x2]).toEqual([-0.5, 0.1, 0.5])
+    expect(lineMark.y2).toBeCloseTo(-29 / 60, 9)
+    expect(path.flightComputer.pencil.wind.marks).toEqual([
       {
         ...base,
         id: 1,
@@ -496,6 +540,53 @@ describe('pencil mark sanitising', () => {
         ],
       },
     ])
+  })
+
+  const storedLine = (x1: number, y1: number, x2: number, y2: number) => {
+    const m = pencil({ ...base, kind: 'line', x1, y1, x2, y2 }).flightComputer.pencil.wind.marks.at(
+      -1,
+    )
+    if (m?.kind !== 'line') throw new Error('expected a line mark')
+    return m
+  }
+
+  it('keeps the angle of a line whose end lies past the right edge', () => {
+    const m = storedLine(0, 0, 1, 0.25)
+    expect([m.x1, m.y1]).toEqual([0, 0])
+    expect(m.x2).toBeCloseTo(0.5, 9)
+    expect(m.y2).toBeCloseTo(0.125, 9)
+  })
+
+  it('keeps the angle of a line whose end lies past the lower-left corner', () => {
+    const m = storedLine(0, 0, -1, -0.5)
+    expect([m.x1, m.y1]).toEqual([0, 0])
+    expect(m.x2).toBeCloseTo(-0.5, 9)
+    expect(m.y2).toBeCloseTo(-0.25, 9)
+  })
+
+  it('stores a line inside the bound with exactly its own values', () => {
+    expect(storedLine(0.1, 0.2, -0.3, 0.45)).toEqual({
+      ...base,
+      id: 1,
+      kind: 'line',
+      x1: 0.1,
+      y1: 0.2,
+      x2: -0.3,
+      y2: 0.45,
+    })
+  })
+
+  it('moves a start outside the bound to the edge and keeps an inside end', () => {
+    const m = storedLine(0.75, 0, 0, 0)
+    expect([m.x1, m.y1, m.x2, m.y2]).toEqual([0.5, 0, 0, 0])
+  })
+
+  it('keeps the angle of a line with both ends outside the bound', () => {
+    const m = storedLine(-1, 0.2, 1, 0.4)
+    expect(m.x1).toBeCloseTo(-0.5, 9)
+    expect(m.y1).toBeCloseTo(0.2, 9)
+    expect(m.x2).toBeCloseTo(0.5, 9)
+    expect(m.y2).toBeCloseTo(1 / 3, 9)
   })
 })
 
@@ -603,5 +694,172 @@ describe('marks/erase', () => {
   it('accepts the eraser as the chosen tool and keeps the colour', () => {
     const s = toolsReducer(initialToolsState, { type: 'ink/set', shape: 'eraser' })
     expect(s.ink).toEqual({ shape: 'eraser', colour: 'red' })
+  })
+})
+
+describe('flight computer pencil history', () => {
+  const dot = (x: number): ToolsAction => ({
+    type: 'fc/pencil-add',
+    mark: { side: 'wind', layer: 'fixed', kind: 'dot', x, y: 0 },
+  })
+  const two = () => run(initialToolsState, dot(0.1), dot(0.2))
+  const xs = (s: ToolsState) =>
+    s.flightComputer.pencil.wind.marks.map((m) => (m.kind === 'dot' ? m.x : Number.NaN))
+
+  it('undo removes the last mark and keeps it for redo', () => {
+    const s = run(two(), { type: 'fc/undo' })
+    expect(xs(s)).toEqual([0.1])
+    expect(s.flightComputer.pencil.wind.future).toHaveLength(1)
+  })
+
+  it('redo restores the undone mark', () => {
+    expect(xs(run(two(), { type: 'fc/undo' }, { type: 'fc/redo' }))).toEqual([0.1, 0.2])
+  })
+
+  it('a new mark after undo discards the redo history', () => {
+    const s = run(two(), { type: 'fc/undo' }, dot(0.3))
+    expect(xs(s)).toEqual([0.1, 0.3])
+    expect(s.flightComputer.pencil.wind.future).toEqual([])
+  })
+
+  it('clear is one undoable step', () => {
+    const cleared = run(two(), { type: 'fc/pencil-clear' })
+    expect(xs(cleared)).toEqual([])
+    expect(xs(run(cleared, { type: 'fc/undo' }))).toEqual([0.1, 0.2])
+  })
+
+  it('undo and redo with nothing to do return the same state', () => {
+    const s = two()
+    expect(toolsReducer(initialToolsState, { type: 'fc/undo' })).toBe(initialToolsState)
+    expect(toolsReducer(s, { type: 'fc/redo' })).toBe(s)
+  })
+
+  it('ignores a mark once 500 marks exist', () => {
+    let s = initialToolsState
+    for (let i = 0; i < 500; i++) s = toolsReducer(s, dot(0.1))
+    expect(s.flightComputer.pencil.wind.marks).toHaveLength(500)
+    expect(toolsReducer(s, dot(0.2))).toBe(s)
+  })
+})
+
+describe('flight computer size and view', () => {
+  it('clamps the face size to 160..4000', () => {
+    const size = (n: number) =>
+      run(initialToolsState, { type: 'fc/size', size: n }).flightComputer.size
+    expect([size(100), size(300), size(9000)]).toEqual([160, 300, 4000])
+  })
+
+  it('keeps a face size between the floor 160 and 260 as dragged', () => {
+    const size = (n: number) =>
+      run(initialToolsState, { type: 'fc/size', size: n }).flightComputer.size
+    expect([size(100), size(200), size(300), size(9000)]).toEqual([160, 200, 300, 4000])
+  })
+
+  it('stores a view with its zoom clamped to 1..4', () => {
+    const v = run(initialToolsState, { type: 'fc/view', view: { z: 9, fx: 0, fy: 0 } })
+    expect(v.flightComputer.view.z).toBe(4)
+    const low = run(initialToolsState, { type: 'fc/view', view: { z: 0.2, fx: 0, fy: 0 } })
+    expect(low.flightComputer.view.z).toBe(1)
+  })
+
+  it('ignores a non-finite size or view', () => {
+    const sized = run(initialToolsState, { type: 'fc/size', size: 400 })
+    expect(toolsReducer(sized, { type: 'fc/size', size: Number.NaN })).toBe(sized)
+    const viewed = run(initialToolsState, { type: 'fc/view', view: { z: 2, fx: 0, fy: 0 } })
+    expect(
+      toolsReducer(viewed, {
+        type: 'fc/view',
+        view: { z: 2, fx: Number.POSITIVE_INFINITY, fy: 0 },
+      }),
+    ).toBe(viewed)
+  })
+
+  it('keeps size, view and marks when the window closes and reopens', () => {
+    const s = run(
+      open('flightComputer'),
+      { type: 'fc/size', size: 400 },
+      { type: 'fc/view', view: { z: 2, fx: 0, fy: 0 } },
+      { type: 'fc/pencil-add', mark: { side: 'wind', layer: 'fixed', kind: 'dot', x: 0, y: 0 } },
+    )
+    const again = run(
+      s,
+      { type: 'tool/close', tool: 'flightComputer' },
+      { type: 'tool/open', tool: 'flightComputer' },
+    )
+    expect(again.flightComputer).toEqual(s.flightComputer)
+  })
+})
+
+describe('focus on the front window', () => {
+  it('returns the same state when the tool is already in front', () => {
+    const s = open('calculator', 'flightComputer')
+    expect(toolsReducer(s, { type: 'tool/focus', tool: 'flightComputer' })).toBe(s)
+  })
+})
+
+describe('flight computer pencil history per side', () => {
+  const mark = (side: 'wind' | 'calculator', x: number): ToolsAction => ({
+    type: 'fc/pencil-add',
+    mark: {
+      side,
+      layer: side === 'wind' ? 'fixed' : 'calc-inner',
+      kind: 'dot',
+      x,
+      y: 0,
+    },
+  })
+  const xsOf = (s: ToolsState, side: 'wind' | 'calculator') =>
+    s.flightComputer.pencil[side].marks.map((m) => (m.kind === 'dot' ? m.x : Number.NaN))
+
+  it('undo and clear on the calculator side leave the wind marks alone', () => {
+    const s = run(
+      initialToolsState,
+      mark('wind', 0.1),
+      mark('calculator', 0.2),
+      { type: 'fc/side', side: 'calculator' },
+      { type: 'fc/undo' },
+    )
+    expect(xsOf(s, 'calculator')).toEqual([])
+    expect(xsOf(s, 'wind')).toEqual([0.1])
+    const cleared = run(
+      initialToolsState,
+      mark('wind', 0.1),
+      mark('calculator', 0.2),
+      { type: 'fc/side', side: 'calculator' },
+      { type: 'fc/pencil-clear' },
+    )
+    expect(xsOf(cleared, 'wind')).toEqual([0.1])
+    expect(xsOf(cleared, 'calculator')).toEqual([])
+  })
+
+  it('undo is a no-op on a side with no marks even when the other side has some', () => {
+    const s = run(initialToolsState, mark('wind', 0.1), { type: 'fc/side', side: 'calculator' })
+    expect(toolsReducer(s, { type: 'fc/undo' })).toBe(s)
+  })
+
+  it('a mark added to the hidden side does not enable undo on the visible side', () => {
+    const s = run(initialToolsState, mark('calculator', 0.2))
+    expect(s.flightComputer.pencil.wind.past).toEqual([])
+    expect(toolsReducer(s, { type: 'fc/undo' })).toBe(s)
+  })
+
+  it('flipping back shows the wind marks and undo removes them', () => {
+    const s = run(
+      initialToolsState,
+      mark('wind', 0.1),
+      { type: 'fc/side', side: 'calculator' },
+      { type: 'fc/side', side: 'wind' },
+      { type: 'fc/undo' },
+    )
+    expect(xsOf(s, 'wind')).toEqual([])
+    expect(s.flightComputer.pencil.wind.future).toHaveLength(1)
+  })
+
+  it('counts the 500-mark cap on each side separately', () => {
+    let s = initialToolsState
+    for (let i = 0; i < 500; i++) s = toolsReducer(s, mark('wind', 0.1))
+    const next = toolsReducer(s, mark('calculator', 0.3))
+    expect(next.flightComputer.pencil.wind.marks).toHaveLength(500)
+    expect(xsOf(next, 'calculator')).toEqual([0.3])
   })
 })

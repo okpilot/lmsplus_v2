@@ -1,17 +1,18 @@
 'use client'
 
-import { Calculator, ClipboardList, Maximize, PenLine, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { ClipboardList, Maximize, PenLine, X, ZoomIn, ZoomOut } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { DialogClose } from '@/components/ui/dialog'
-import type { QuizTools } from '../../../_hooks/tools/use-quiz-tools'
+import { ToolHelp } from '../help/tool-help'
+import { type ViewerToolProps, ViewerToolToggles } from './viewer-tool-toggles'
 
 type FigureToolbarProps = {
   zoom: number
   onZoomIn: () => void
   onZoomOut: () => void
   onFit: () => void
-  tools: Pick<QuizTools, 'calculatorOpen' | 'openCalculator' | 'closeCalculator'>
+  tools: ViewerToolProps
   /** The question card: shown or hidden. */
   card: { open: boolean; onToggle: () => void }
   /** Drawing on the figure: the Draw toggle. */
@@ -31,7 +32,6 @@ export function FigureToolbar({
   draw,
   timer,
 }: Readonly<FigureToolbarProps>) {
-  const { calculatorOpen, openCalculator, closeCalculator } = tools
   return (
     <div
       role="toolbar"
@@ -57,18 +57,7 @@ export function FigureToolbar({
         <Maximize />
         <span className="max-sm:hidden">Fit</span>
       </Button>
-      <Button
-        type="button"
-        variant="toggle"
-        size="icon-sm"
-        aria-label="Calculator"
-        data-testid="viewer-calculator"
-        data-calculator-toggle=""
-        aria-pressed={calculatorOpen}
-        onClick={(e) => (calculatorOpen ? closeCalculator() : openCalculator(e.currentTarget))}
-      >
-        <Calculator />
-      </Button>
+      <ViewerToolToggles tools={tools} />
       <Button
         type="button"
         variant="toggle"
@@ -93,6 +82,7 @@ export function FigureToolbar({
           <PenLine />
         </Button>
       )}
+      <ToolHelp />
       <div className="ml-auto flex items-center gap-3">
         {timer}
         <DialogClose

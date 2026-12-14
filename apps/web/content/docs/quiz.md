@@ -2,8 +2,10 @@
 
 A quiz lets you practise questions, study a topic or take a timed exam.
 
-The Calculator button in the question card header opens and closes a scientific calculator. On a computer, drag its title bar to move it. Its input is kept between questions.
+The Calculator and Flight computer buttons in the question card header open and close their windows. A window you click comes to the front. The Calculator is a scientific calculator. On a computer, drag its title bar to move it. Its input is kept between questions.
 
 ## Figure viewer
 
 Click the figure of a question to open it in a large viewer (full screen on a phone). A diagram-labelling question does not open the viewer. Zoom with the mouse wheel, a two-finger pinch or the + and − buttons. The keys + - 0 also zoom and fit. Drag to move the figure when Draw is off. The Fit button shows the whole figure again. The Calculator button in the viewer opens the calculator over the figure. Press Esc to close the calculator, then Esc again to close the viewer. The Question button in the viewer shows a small card with the question and its answers. Drag the card by its title; the minus button folds it to its title bar; answer and press Submit there. On a phone the card opens full screen. The Draw button turns drawing on. Choose pen, line, rectangle or ellipse and a colour, then drag on the figure. Eraser removes a mark you touch; Undo, Redo and the bin (clear all) change your marks. The D key turns Draw on or off; Ctrl+Z undoes and Ctrl+Shift+Z redoes. The mouse wheel and a two-finger pinch zoom the figure while Draw is on. Marks stay until you reload the page or finish the quiz; they are not saved.
+
+The Flight computer button (computer and tablet only) opens a flight computer in a window; click it again or use the X to close it. Drag a disc to turn it. Drag the corner to resize. Zoom with the mouse wheel or the + and − buttons. The hand button moves the face when zoomed in. The pencil and line buttons mark the face in magenta; marks turn with their disc. Undo, Redo and the bin change your marks. The window keeps its size, zoom, position and marks when you close it. The ? button shows how to use the tools.

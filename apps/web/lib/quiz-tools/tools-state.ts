@@ -1,16 +1,26 @@
+import { clipSegment } from '@/lib/quiz-tools/mark-path'
 import {
   addMark,
   clearMarks,
   eraseMarks,
   type FigureMarks,
+  MAX_PEN_POINTS,
   type Mark,
   type MarkColour,
+  type MarkHistory,
   type NewMark,
   type Pt,
   redoMark,
   sanitiseMark,
   undoMark,
 } from './figure-marks'
+import {
+  clampView,
+  FC_FACE_FLOOR,
+  FC_FIT,
+  FC_SIZE_MAX,
+  type FcView,
+} from './flight-computer/fc-view'
 import type { ToolChoice } from './ink'
 
 export type ToolId = 'calculator' | 'flightComputer' | 'plotter' | 'dividers'
@@ -68,7 +78,11 @@ export interface ToolsState {
   flightComputer: {
     side: FcSide
     rotations: Partial<Record<FcDisc, number>>
-    pencil: PencilMark[]
+    /** Marks and undo history of each side; Undo, Redo and Clear act on the visible side. */
+    pencil: Record<FcSide, MarkHistory<PencilMark>>
+    /** Face px; undefined = default size. */
+    size: number | undefined
+    view: FcView
   }
   plotter: PlotterPose | undefined
   dividers: DividersPose | undefined
@@ -84,7 +98,16 @@ export const initialToolsState: ToolsState = {
   card: { minimised: false, open: undefined, pos: undefined },
   windows: {},
   calculator: undefined,
-  flightComputer: { side: 'wind', rotations: {}, pencil: [] },
+  flightComputer: {
+    side: 'wind',
+    rotations: {},
+    pencil: {
+      wind: { marks: [], past: [], future: [] },
+      calculator: { marks: [], past: [], future: [] },
+    },
+    size: undefined,
+    view: FC_FIT,
+  },
   plotter: undefined,
   dividers: undefined,
   figures: {},
@@ -107,6 +130,10 @@ export type ToolsAction =
   | { type: 'fc/rotate'; disc: FcDisc; angle: number }
   | { type: 'fc/pencil-add'; mark: NewPencilMark }
   | { type: 'fc/pencil-clear' }
+  | { type: 'fc/undo' }
+  | { type: 'fc/redo' }
+  | { type: 'fc/size'; size: number }
+  | { type: 'fc/view'; view: FcView }
   | { type: 'plotter/set'; pose: PlotterPose }
   | { type: 'dividers/set'; pose: DividersPose }
   | { type: 'marks/add'; questionId: string; mark: NewMark }
@@ -150,16 +177,22 @@ function sanitisePencil(mark: NewPencilMark): NewPencilMark | undefined {
       return { ...mark, x: clampPencil(mark.x), y: clampPencil(mark.y) }
     case 'line':
       if (![mark.x1, mark.y1, mark.x2, mark.y2].every(Number.isFinite)) return undefined
-      return {
-        ...mark,
-        x1: clampPencil(mark.x1),
-        y1: clampPencil(mark.y1),
-        x2: clampPencil(mark.x2),
-        y2: clampPencil(mark.y2),
+      if ([mark.x1, mark.y1, mark.x2, mark.y2].every((n) => Math.abs(n) <= PENCIL_BOUND))
+        return mark
+      {
+        const x1 = clampPencil(mark.x1)
+        const y1 = clampPencil(mark.y1)
+        const end = clipSegment(
+          { x: x1 + PENCIL_BOUND, y: y1 + PENCIL_BOUND },
+          { x: mark.x2 + PENCIL_BOUND, y: mark.y2 + PENCIL_BOUND },
+        )
+        return { ...mark, x1, y1, x2: end.x - PENCIL_BOUND, y2: end.y - PENCIL_BOUND }
       }
-    case 'path':
+    case 'path': {
       if (mark.pts.length < 1 || !mark.pts.every((p) => p.every(Number.isFinite))) return undefined
-      return { ...mark, pts: mark.pts.map(([x, y]) => [clampPencil(x), clampPencil(y)]) }
+      const pts = mark.pts.slice(0, MAX_PEN_POINTS)
+      return { ...mark, pts: pts.map(([x, y]) => [clampPencil(x), clampPencil(y)]) }
+    }
     default:
       return undefined
   }
@@ -168,8 +201,30 @@ function sanitisePencil(mark: NewPencilMark): NewPencilMark | undefined {
 function addPencil(s: ToolsState, raw: NewPencilMark): ToolsState {
   const mark = sanitisePencil(raw)
   if (!mark) return s
-  const pencil = [...s.flightComputer.pencil, { ...mark, id: s.nextId } as PencilMark]
-  return { ...s, nextId: s.nextId + 1, flightComputer: { ...s.flightComputer, pencil } }
+  const history = s.flightComputer.pencil[mark.side]
+  if (history.marks.length >= MAX_MARKS_PER_FIGURE) return s
+  const next = addMark(history, { ...mark, id: s.nextId } as PencilMark)
+  return {
+    ...setPencil(s, mark.side, next),
+    nextId: s.nextId + 1,
+  }
+}
+
+function setPencil(
+  s: ToolsState,
+  side: FcSide,
+  history: MarkHistory<PencilMark> | undefined,
+): ToolsState {
+  if (!history || history === s.flightComputer.pencil[side]) return s
+  return setFc(s, { pencil: { ...s.flightComputer.pencil, [side]: history } })
+}
+
+/** The history of the visible side. */
+const visiblePencil = (s: ToolsState): MarkHistory<PencilMark> =>
+  s.flightComputer.pencil[s.flightComputer.side]
+
+function setFc(s: ToolsState, patch: Partial<ToolsState['flightComputer']>): ToolsState {
+  return { ...s, flightComputer: { ...s.flightComputer, ...patch } }
 }
 
 function reduceTools(s: ToolsState, a: ToolsAction): ToolsState | undefined {
@@ -177,7 +232,7 @@ function reduceTools(s: ToolsState, a: ToolsAction): ToolsState | undefined {
     case 'tool/open':
       return toFront(s, a.tool)
     case 'tool/focus':
-      return s.open.includes(a.tool) ? toFront(s, a.tool) : s
+      return s.open.includes(a.tool) && s.open.at(-1) !== a.tool ? toFront(s, a.tool) : s
     case 'tool/close':
       return s.open.includes(a.tool) ? { ...s, open: s.open.filter((t) => t !== a.tool) } : s
     case 'viewer/open':
@@ -226,7 +281,17 @@ function reduceTrays(s: ToolsState, a: ToolsAction): ToolsState | undefined {
     case 'fc/pencil-add':
       return addPencil(s, a.mark)
     case 'fc/pencil-clear':
-      return { ...s, flightComputer: { ...s.flightComputer, pencil: [] } }
+      return setPencil(s, s.flightComputer.side, clearMarks(visiblePencil(s)))
+    case 'fc/undo':
+      return setPencil(s, s.flightComputer.side, undoMark(visiblePencil(s)))
+    case 'fc/redo':
+      return setPencil(s, s.flightComputer.side, redoMark(visiblePencil(s)))
+    case 'fc/size':
+      if (!Number.isFinite(a.size)) return s
+      return setFc(s, { size: Math.min(FC_SIZE_MAX, Math.max(FC_FACE_FLOOR, a.size)) })
+    case 'fc/view':
+      if (![a.view.z, a.view.fx, a.view.fy].every(Number.isFinite)) return s
+      return setFc(s, { view: clampView(a.view) })
     case 'plotter/set':
       if (!Object.values(a.pose).every(Number.isFinite)) return s
       return { ...s, plotter: a.pose }

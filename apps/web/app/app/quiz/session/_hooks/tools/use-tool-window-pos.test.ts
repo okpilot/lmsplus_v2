@@ -1,4 +1,5 @@
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useToolWindowPos } from './use-tool-window-pos'
 
@@ -56,5 +57,72 @@ describe('useToolWindowPos stored position', () => {
     expect(onMove.mock.calls).toEqual([])
     rerender({ desktop: true })
     expect(onMove).toHaveBeenCalledWith({ x: 836, y: 100 })
+  })
+})
+
+function setViewport(w: number, h: number) {
+  vi.stubGlobal('innerWidth', w)
+  vi.stubGlobal('innerHeight', h)
+  act(() => {
+    window.dispatchEvent(new Event('resize'))
+  })
+}
+
+function mountHarness(start: { x: number; y: number }) {
+  const root = stubRoot()
+  return renderHook(
+    (p: { desktop: boolean }) => {
+      const [pos, setPos] = useState(start)
+      useToolWindowPos({ root, pos, desktop: p.desktop, onMove: setPos })
+      return { pos, drag: setPos }
+    },
+    { initialProps: { desktop: true } },
+  )
+}
+
+describe('useToolWindowPos restores the chosen position', () => {
+  it('returns the window to its chosen position when the viewport grows back', () => {
+    vi.stubGlobal('innerWidth', 900)
+    vi.stubGlobal('innerHeight', 903)
+    const { result } = mountHarness({ x: 100, y: 376 })
+    setViewport(900, 460)
+    expect(result.current.pos).toEqual({ x: 100, y: 0 })
+    setViewport(900, 903)
+    expect(result.current.pos).toEqual({ x: 100, y: 376 })
+  })
+
+  it('restores a dragged position, not the original one, when the viewport grows back', () => {
+    vi.stubGlobal('innerWidth', 900)
+    vi.stubGlobal('innerHeight', 903)
+    const { result } = mountHarness({ x: 100, y: 376 })
+    act(() => result.current.drag({ x: 150, y: 200 }))
+    setViewport(900, 460)
+    expect(result.current.pos.y).toBe(0)
+    setViewport(900, 903)
+    expect(result.current.pos).toEqual({ x: 150, y: 200 })
+  })
+
+  it('keeps a position dragged to the top edge when the viewport grows back', () => {
+    vi.stubGlobal('innerWidth', 900)
+    vi.stubGlobal('innerHeight', 903)
+    const { result } = mountHarness({ x: 100, y: 376 })
+    setViewport(900, 460)
+    expect(result.current.pos.y).toBe(0)
+    act(() => result.current.drag({ x: 100, y: 200 }))
+    act(() => result.current.drag({ x: 100, y: 0 }))
+    setViewport(900, 903)
+    expect(result.current.pos).toEqual({ x: 100, y: 0 })
+  })
+
+  it('restores the chosen position after the screen toggles from desktop width and back', () => {
+    vi.stubGlobal('innerWidth', 900)
+    vi.stubGlobal('innerHeight', 903)
+    const { result, rerender } = mountHarness({ x: 100, y: 376 })
+    setViewport(900, 460)
+    expect(result.current.pos.y).toBe(0)
+    rerender({ desktop: false })
+    rerender({ desktop: true })
+    setViewport(900, 903)
+    expect(result.current.pos).toEqual({ x: 100, y: 376 })
   })
 })

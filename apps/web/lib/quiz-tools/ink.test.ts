@@ -25,3 +25,13 @@ describe('ink', () => {
     expect(Object.keys(ink).filter((k) => /halo/i.test(k))).toEqual([])
   })
 })
+
+describe('pencil ink', () => {
+  it('uses the constant magenta ink variable', () => {
+    expect(ink.PENCIL_COLOUR).toBe('var(--ink-magenta)')
+  })
+
+  it('has a named width that is a positive number', () => {
+    expect(ink.PENCIL_WIDTH).toBeGreaterThan(0)
+  })
+})

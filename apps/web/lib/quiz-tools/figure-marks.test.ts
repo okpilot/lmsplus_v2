@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as figureMarks from './figure-marks'
 import {
   addMark,
+  clearMarks,
   eraseMarks,
   type FigureMarks,
   MARK_COLOURS,
@@ -11,6 +12,7 @@ import {
   sanitiseMark,
   undoMark,
 } from './figure-marks'
+import type { PencilMark } from './tools-state'
 
 const line = (id: number): Mark => ({
   id,
@@ -195,5 +197,26 @@ describe('undo history cap', () => {
     expect(e?.past[0]).toEqual(f.past[1])
     expect(e?.past[99]).toEqual(f.marks)
     expect(e?.marks).toEqual([])
+  })
+})
+
+describe('mark history on pencil marks', () => {
+  const dot = (id: number): PencilMark => ({
+    id,
+    side: 'wind',
+    layer: 'fixed',
+    kind: 'dot',
+    x: 0.1,
+    y: 0.2,
+  })
+
+  it('adds, undoes, redoes and clears pencil marks with the same history functions', () => {
+    const one = addMark(undefined, dot(1))
+    const two = addMark(one, dot(2))
+    expect(two.marks.map((m) => m.id)).toEqual([1, 2])
+    const undone = undoMark(two)
+    expect(undone?.marks.map((m) => m.id)).toEqual([1])
+    expect(redoMark(undone)?.marks.map((m) => m.id)).toEqual([1, 2])
+    expect(clearMarks(two)?.marks).toEqual([])
   })
 })

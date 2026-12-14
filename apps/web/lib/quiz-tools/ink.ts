@@ -30,3 +30,7 @@ export const SHAPE_LABEL: Record<ToolChoice, string> = {
 
 /** Stroke width in base px: on screen it is this times the zoom, like pen on paper. */
 export const INK_WIDTH = 3
+
+/** Flight computer pencil: constant magenta, in face units (about 2 px at the 320 px face). */
+export const PENCIL_COLOUR = 'var(--ink-magenta)'
+export const PENCIL_WIDTH = 0.006

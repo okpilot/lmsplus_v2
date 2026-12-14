@@ -49,6 +49,7 @@
   --ink-blue: oklch(0.54 0.23 262);
   --ink-green: oklch(0.57 0.18 150);
   --ink-black: oklch(0.2 0.012 255);
+  --ink-magenta: oklch(0.6 0.244 359);
   --primary-hover: oklch(0.5220 0.1748 258.00);
   --primary-pressed: oklch(0.5080 0.1672 258.00);
   --secondary-hover: oklch(0.8762 0.0083 255.00);
@@ -129,6 +130,7 @@
   --ink-blue: oklch(0.54 0.23 262);
   --ink-green: oklch(0.57 0.18 150);
   --ink-black: oklch(0.2 0.012 255);
+  --ink-magenta: oklch(0.6 0.244 359);
   --primary-hover: oklch(0.5220 0.1748 258.00);
   --primary-pressed: oklch(0.5080 0.1672 258.00);
   --secondary-hover: oklch(0.3556 0.0124 260.00);
@@ -248,6 +250,7 @@
   --color-ink-blue: var(--ink-blue);
   --color-ink-green: var(--ink-green);
   --color-ink-black: var(--ink-black);
+  --color-ink-magenta: var(--ink-magenta);
   --color-primary-hover: var(--primary-hover);
   --color-primary-pressed: var(--primary-pressed);
   --color-secondary-hover: var(--secondary-hover);

@@ -194,6 +194,28 @@ describe('shipped data', () => {
   })
 })
 
+describe('brand names in flight computer files', () => {
+  const web = join(__dirname, '../../..')
+  const walk = (d: string): string[] =>
+    readdirSync(d).flatMap((n) => {
+      const p = join(d, n)
+      return statSync(p).isDirectory() ? walk(p) : [p]
+    })
+  const BRAND = /cr-?3|jeppesen|\basa\b|pooley/i
+
+  it('keeps brand names out of the public file names and the flight computer source folders', () => {
+    const src = walk(join(web, 'app/app/quiz/session/_components/tools/flight-computer')).filter(
+      (f) => !/\.test\.tsx?$/.test(f),
+    )
+    expect(src.length).toBeGreaterThan(0)
+    const pub = walk(join(web, 'public/quiz-tools'))
+    const offenders = [...src, ...pub].filter(
+      (f) => BRAND.test(f) || (!f.endsWith('.webp') && BRAND.test(readFileSync(f, 'utf8'))),
+    )
+    expect(offenders).toEqual([])
+  })
+})
+
 describe('hitTest non-finite input', () => {
   afterEach(() => {
     vi.restoreAllMocks()

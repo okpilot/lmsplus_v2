@@ -2,6 +2,7 @@
 
 import { type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { NewMark, Pt } from '@/lib/quiz-tools/figure-marks'
+import { PEN_STEP_PX } from '@/lib/quiz-tools/flight-computer/fc-gesture'
 import {
   appendPenPoint,
   clipSegment,
@@ -27,9 +28,6 @@ export type { DraftApi } from './stage-pointer'
 type Options = PointerOptions
 
 type Stroke = { id: number; mark: NewMark; rect: NormRect; minStep: number; last: Pt }
-
-/** Screen distance between two pen points, in CSS px. */
-const PEN_STEP_PX = 2
 
 function grow(mark: NewMark, p: Pt, minStep: number): NewMark {
   if (mark.kind === 'pen') return { ...mark, points: appendPenPoint(mark.points, p, minStep) }

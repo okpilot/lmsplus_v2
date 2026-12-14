@@ -204,6 +204,18 @@ describe('erasing marks in the figure viewer', () => {
     expect(ids()).toEqual(['1', '2', '3'])
   })
 
+  it('restores every mark and removes none when a second finger goes down on the calculator window mid-erase', async () => {
+    const { user, stage } = await threeLines()
+    await user.click(screen.getByRole('button', { name: 'Calculator' }))
+    const calc = screen.getByRole('dialog', { name: 'Calculator' })
+    sweep(stage, 30, 170)
+    expect(hiddenIds()).toEqual(['1', '2'])
+    ptr(calc, 'pointerdown', 20, 20, 2)
+    expect(hiddenIds()).toEqual([])
+    ptr(stage, 'pointerup', 200, 170, 1)
+    expect(ids()).toEqual(['1', '2', '3'])
+  })
+
   it('restores every mark and removes none when Draw is switched off mid-erase', async () => {
     const { user, stage } = await threeLines()
     sweep(stage, 30, 170)

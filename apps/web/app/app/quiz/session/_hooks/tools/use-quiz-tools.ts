@@ -8,19 +8,7 @@ import {
 import type { Pt } from '@/lib/quiz-tools/figure-marks'
 import { initialToolsState, type ToolsAction, toolsReducer } from '@/lib/quiz-tools/tools-state'
 import { useMarkActions } from './use-mark-actions'
-
-/** Focus `el` only when it is still on the page and not inside an inert subtree (modal open). */
-function focusIfReachable(el: HTMLElement | null): boolean {
-  if (!el?.isConnected || el.closest('[inert]')) return false
-  el.focus()
-  return true
-}
-
-/** Stricter: also rejects nodes Base UI's modal marks `aria-hidden` / `data-base-ui-inert`. */
-function focusIfVisible(el: HTMLElement | null): boolean {
-  if (el?.closest('[aria-hidden="true"],[data-base-ui-inert]')) return false
-  return focusIfReachable(el)
-}
+import { focusIfReachable, focusIfVisible, useWindowTools } from './use-window-tools'
 
 /** Question-card setters. `setCardOpen(false)` returns focus to the viewer's Question toggle. */
 function useCardActions(dispatch: Dispatch<ToolsAction>) {
@@ -68,34 +56,22 @@ export function useQuizTools() {
   const cardActions = useCardActions(dispatchTools)
   const markActions = useMarkActions(dispatchTools)
   const viewerActions = useViewerActions(dispatchTools)
-  const opener = useRef<HTMLElement | null>(null)
-  const focusOnMount = useRef(false)
-
-  const openCalculator = useCallback((from?: HTMLElement) => {
-    const active = document.activeElement
-    opener.current =
-      from ?? (active instanceof HTMLElement && active !== document.body ? active : null)
-    focusOnMount.current = true
-    dispatchTools({ type: 'tool/open', tool: 'calculator' })
-  }, [])
-  const closeCalculator = useCallback(() => {
-    dispatchTools({ type: 'tool/close', tool: 'calculator' })
-    if (focusIfVisible(opener.current)) return
-    const toggles = Array.from(document.querySelectorAll<HTMLElement>('[data-calculator-toggle]'))
-    if (toggles.some(focusIfVisible)) return
-    focusIfVisible(document.querySelector<HTMLElement>('[data-figure-stage]'))
-  }, [])
-  const consumeFocusOnMount = useCallback(() => {
-    const v = focusOnMount.current
-    focusOnMount.current = false
-    return v
-  }, [])
+  const windows = useWindowTools({ open: tools.open, dispatch: dispatchTools })
   const moveCalculator = useCallback((pos: Pt) => {
     dispatchTools({ type: 'window/move', tool: 'calculator', pos })
   }, [])
 
+  const moveFlightComputer = useCallback((pos: Pt) => {
+    dispatchTools({ type: 'window/move', tool: 'flightComputer', pos })
+  }, [])
+
   return {
     calculatorOpen: tools.open.includes('calculator'),
+    flightComputerOpen: tools.open.includes('flightComputer'),
+    flightComputerPos: tools.windows.flightComputer,
+    flightComputer: tools.flightComputer,
+    dispatchTools,
+    moveFlightComputer,
     viewerOpen: tools.viewerOpen,
     calculatorPos: tools.windows.calculator,
     card: tools.card,
@@ -106,11 +82,9 @@ export function useQuizTools() {
     ...markActions,
     calc,
     dispatchCalc,
-    openCalculator,
-    closeCalculator,
     moveCalculator,
+    ...windows,
     ...viewerActions,
-    consumeFocusOnMount,
   }
 }
 

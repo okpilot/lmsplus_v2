@@ -57,4 +57,5 @@ export const DARK: Record<ColourName, string> = {
   'ink-blue': 'oklch(0.54 0.23 262)',
   'ink-green': 'oklch(0.57 0.18 150)',
   'ink-black': 'oklch(0.2 0.012 255)',
+  'ink-magenta': 'oklch(0.6 0.244 359)',
 }
