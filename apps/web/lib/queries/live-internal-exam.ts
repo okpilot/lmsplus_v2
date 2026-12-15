@@ -4,10 +4,14 @@ type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 
 /**
  * Session id of the caller's live internal exam, or null (get_live_internal_exam, #1397).
- * Fails closed: an RPC error, an unexpected payload or a row without an id throws.
+ * With a signal, expiry is an RPC error. Fails closed: an RPC error, an unexpected payload or a row without an id throws.
  */
-export async function getLiveInternalExamId(supabase: SupabaseClient): Promise<string | null> {
-  const { data, error } = await supabase.rpc('get_live_internal_exam')
+export async function getLiveInternalExamId(
+  supabase: SupabaseClient,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const query = supabase.rpc('get_live_internal_exam')
+  const { data, error } = await (signal ? query.abortSignal(signal) : query)
   if (error) {
     console.error('[hasLiveInternalExam] RPC error:', error.message)
     throw new Error('Failed to check the live exam')

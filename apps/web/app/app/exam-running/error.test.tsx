@@ -15,7 +15,9 @@ describe('ExamRunningError', () => {
     const error = new Error('boom')
     render(<ExamRunningError error={error} retry={vi.fn()} />)
     expect(mockBoundary).toHaveBeenCalledWith(error)
-    expect(screen.getByText('An unexpected error occurred.')).toBeInTheDocument()
+    expect(
+      screen.getByText('If the exam does not open, contact your invigilator.'),
+    ).toBeInTheDocument()
   })
 
   it('calls retry when Try again is pressed', async () => {

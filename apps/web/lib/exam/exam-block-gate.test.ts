@@ -53,6 +53,15 @@ describe('checkExamBlockGate', () => {
     },
   )
 
+  it('logs a non-array payload and lets the request pass', async () => {
+    lookup(Promise.resolve({ data: { session_id: SESSION_ID }, error: null }))
+
+    const res = await run('/app/dashboard')
+
+    expect(res).toBeNull()
+    expect(console.error).toHaveBeenCalledWith('[examBlockGate] unexpected payload: object')
+  })
+
   it('redirects a HEAD request the same as a GET request', async () => {
     liveExam()
 

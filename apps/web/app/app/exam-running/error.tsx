@@ -21,7 +21,7 @@ export default function ExamRunningError({
         </Button>
       }
     >
-      An unexpected error occurred.
+      If the exam does not open, contact your invigilator.
     </ErrorScreen>
   )
 }

@@ -48,7 +48,11 @@ export async function checkExamBlockGate(opts: {
       console.error(`[examBlockGate] lookup error: ${error.message}`)
       return null
     }
-    live = Array.isArray(data) && data.length > 0
+    if (!Array.isArray(data)) {
+      console.error(`[examBlockGate] unexpected payload: ${typeof data}`)
+      return null
+    }
+    live = data.length > 0
   } catch (error) {
     console.error(
       `[examBlockGate] lookup failed: ${error instanceof Error ? error.message : String(error)}`,

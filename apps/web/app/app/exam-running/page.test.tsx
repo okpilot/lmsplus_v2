@@ -50,6 +50,14 @@ describe('ExamRunningPage', () => {
     expect(control.getAttribute('href')).toBe(`/app/quiz/session/${SESSION_ID}`)
   })
 
+  it('passes an AbortSignal to the lookup', async () => {
+    mockGetId.mockResolvedValue(SESSION_ID)
+
+    await ExamRunningPage()
+
+    expect(mockGetId.mock.calls[0]?.[1]).toBeInstanceOf(AbortSignal)
+  })
+
   it('redirects to the dashboard when no exam is live', async () => {
     mockGetId.mockResolvedValue(null)
 

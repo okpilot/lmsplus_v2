@@ -98,3 +98,41 @@ describe('getLiveInternalExamId', () => {
     },
   )
 })
+
+describe('getLiveInternalExamId with a signal', () => {
+  it('passes the signal to the RPC builder and returns the id', async () => {
+    const abortSignal = vi.fn().mockResolvedValue({ data: [{ session_id: 's-1' }], error: null })
+    mockRpc.mockReturnValue({ abortSignal })
+    const signal = new AbortController().signal
+
+    await expect(getLiveInternalExamId(client, signal)).resolves.toBe('s-1')
+    expect(abortSignal).toHaveBeenCalledWith(signal)
+  })
+
+  it('throws and logs when the aborted call returns an error', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const abortSignal = vi
+      .fn()
+      .mockResolvedValue({ data: null, error: { message: 'AbortError: timed out' } })
+    mockRpc.mockReturnValue({ abortSignal })
+
+    await expect(getLiveInternalExamId(client, AbortSignal.abort())).rejects.toThrow(
+      'Failed to check the live exam',
+    )
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[hasLiveInternalExam] RPC error:',
+      'AbortError: timed out',
+    )
+    errorSpy.mockRestore()
+  })
+
+  it('does not call abortSignal without a signal', async () => {
+    const abortSignal = vi.fn()
+    mockRpc.mockReturnValue(
+      Object.assign(Promise.resolve({ data: [], error: null }), { abortSignal }),
+    )
+
+    await expect(getLiveInternalExamId(client)).resolves.toBeNull()
+    expect(abortSignal).not.toHaveBeenCalled()
+  })
+})

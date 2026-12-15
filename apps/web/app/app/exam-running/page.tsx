@@ -18,7 +18,7 @@ import { SignOutButton } from '../_components/sign-out-button'
 export default async function ExamRunningPage() {
   await requireAuthUser()
   const supabase = await createServerSupabaseClient()
-  const sessionId = await getLiveInternalExamId(supabase)
+  const sessionId = await getLiveInternalExamId(supabase, AbortSignal.timeout(10_000))
   if (!sessionId) redirect('/app/dashboard')
 
   return (
