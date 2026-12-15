@@ -324,8 +324,34 @@ describe('degrees-minutes-seconds display', () => {
     expect(typeThenEquals(`51°30'÷0°15'`)).toMatchObject({ result: '206', resultFormat: 'decimal' })
   })
 
-  it('returns the identical state when toggling while editing', () => {
-    const s = withInput('2+3')
+  it('shows the typed value in degrees-minutes-seconds when toggled while editing, then back to decimal', () => {
+    const dms = calculatorReducer(withInput('12.5'), { type: 'toggleDms' })
+    expect(dms).toMatchObject({
+      status: 'result',
+      ans: 12.5,
+      result: `12°30'0"`,
+      resultFormat: 'dms',
+    })
+    expect(calculatorReducer(dms, { type: 'toggleDms' }).result).toBe('12.5')
+  })
+
+  it('shows a marked expression in degrees-minutes-seconds when toggled while editing', () => {
+    expect(calculatorReducer(withInput("51°30'+0°45'"), { type: 'toggleDms' })).toMatchObject({
+      status: 'result',
+      result: `52°15'0"`,
+      resultFormat: 'dms',
+    })
+  })
+
+  it('reports a syntax error when toggled while editing an incomplete expression', () => {
+    expect(calculatorReducer(withInput('2+'), { type: 'toggleDms' })).toMatchObject({
+      status: 'error',
+      result: 'Syntax ERROR',
+    })
+  })
+
+  it('returns the identical state when toggling an empty input while editing', () => {
+    const s = withInput('')
     expect(calculatorReducer(s, { type: 'toggleDms' })).toBe(s)
   })
 

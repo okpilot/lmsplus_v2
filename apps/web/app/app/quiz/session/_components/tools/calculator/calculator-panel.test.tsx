@@ -87,4 +87,14 @@ describe('CalculatorPanel', () => {
     press('5')
     expect(dms()).toHaveAttribute('aria-pressed', 'false')
   })
+
+  it('shows the typed value in degrees-minutes-seconds when the D to DMS key is pressed without =', () => {
+    render(<Harness />)
+    press('1', '2', 'Decimal point', '5', 'Toggle degrees-minutes-seconds')
+    expect(screen.getByTestId('calculator-result')).toHaveTextContent(`12°30'0"`)
+    expect(screen.getByRole('button', { name: 'Toggle degrees-minutes-seconds' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
 })
