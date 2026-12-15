@@ -86,6 +86,7 @@ export type FilteredCountState = {
   filteredBySubtopic: Record<string, number> | null
   isFilterPending: boolean
   authError: boolean
+  countError: boolean
   refetch: (
     subjectId: string,
     topicIds: string[],

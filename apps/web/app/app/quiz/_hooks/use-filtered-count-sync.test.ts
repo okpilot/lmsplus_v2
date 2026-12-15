@@ -63,6 +63,7 @@ function makeFc(): ReturnType<typeof useFilteredCount> {
     filteredBySubtopic: null as Record<string, number> | null,
     isFilterPending: false,
     authError: false,
+    countError: false,
   } as unknown as ReturnType<typeof useFilteredCount>
 }
 

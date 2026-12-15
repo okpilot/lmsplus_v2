@@ -64,6 +64,7 @@ function buildMockFilteredCount(overrides?: Record<string, unknown>) {
     filteredBySubtopic: null,
     isFilterPending: false,
     authError: false,
+    countError: false,
     refetch: vi.fn(),
     reset: vi.fn(),
     ...overrides,
@@ -242,5 +243,15 @@ describe('useStudyConfig — authError propagation', () => {
     ;(useFilteredCount as Mock).mockReturnValue(buildMockFilteredCount({ authError: true }))
     const { result } = renderHook(() => useStudyConfig(DEFAULT_ARGS))
     expect(result.current.authError).toBe(true)
+  })
+})
+
+// ---- countError propagation ----------------------------------------------
+
+describe('useStudyConfig — countError propagation', () => {
+  it('surfaces the countError flag', () => {
+    ;(useFilteredCount as Mock).mockReturnValue(buildMockFilteredCount({ countError: true }))
+    const { result } = renderHook(() => useStudyConfig(DEFAULT_ARGS))
+    expect(result.current.countError).toBe(true)
   })
 })

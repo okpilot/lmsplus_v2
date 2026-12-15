@@ -21,6 +21,7 @@ type SettleRefs = {
   inFlightKey: { current: string | null }
   setCounts: (counts: FilteredCounts) => void
   setAuthError: (value: boolean) => void
+  setCountError: (value: boolean) => void
   setIsFilterPending: (value: boolean) => void
 }
 type Settle = SettleRefs & { gen: number; key: string }
@@ -63,11 +64,16 @@ function settleCounts(ctx: Settle, request: Promise<CountResult>) {
         ctx.setAuthError(true)
         return
       }
+      if ('error' in result && result.error === 'failed') {
+        ctx.setCountError(true)
+        return
+      }
       ctx.lastKey.current = ctx.key
       ctx.setCounts(result)
     })
     .catch((error: unknown) => {
       console.error('[useFilteredCount] count request failed:', error)
+      if (current()) ctx.setCountError(true)
     })
     .finally(() => {
       if (!current()) return
@@ -84,6 +90,7 @@ export function useFilteredCount(preload?: PreloadPromise): FilteredCountState {
   const [counts, setCounts] = useState<FilteredCounts | null>(null)
   const [isFilterPending, setIsFilterPending] = useState(false)
   const [authError, setAuthError] = useState(false)
+  const [countError, setCountError] = useState(false)
   const filterGeneration = useRef(0)
   const lastKey = useRef<string | null>(null)
   const inFlightKey = useRef<string | null>(null)
@@ -95,6 +102,7 @@ export function useFilteredCount(preload?: PreloadPromise): FilteredCountState {
     inFlightKey,
     setCounts,
     setAuthError,
+    setCountError,
     setIsFilterPending,
   }))
 
@@ -105,6 +113,7 @@ export function useFilteredCount(preload?: PreloadPromise): FilteredCountState {
     setCounts(null)
     setIsFilterPending(false)
     setAuthError(false)
+    setCountError(false)
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `setup.resolved` is the trigger that re-runs the current selection when a refreshed preload lands
@@ -117,10 +126,10 @@ export function useFilteredCount(preload?: PreloadPromise): FilteredCountState {
       filters: QuestionFilterValue[],
       calcMode: CalcMode = 'all',
       imageMode: ImageMode = 'all',
-      // Study/Discovery passes 'multiple_choice' so the count matches the MC-only
-      // fetch; the quiz/exam paths omit it (type-agnostic count) (#1008).
+      // Study/Discovery passes 'multiple_choice' (MC-only fetch); quiz/exam omit it (#1008).
       questionType?: 'multiple_choice',
     ) {
+      setCountError(false)
       const query =
         subjectId && toCountQuery({ subjectId, filters, calcMode, imageMode, questionType })
       if (!query) return
@@ -160,6 +169,7 @@ export function useFilteredCount(preload?: PreloadPromise): FilteredCountState {
     filteredBySubtopic: counts?.bySubtopic ?? null,
     isFilterPending,
     authError,
+    countError,
     refetch,
     reset,
   }
