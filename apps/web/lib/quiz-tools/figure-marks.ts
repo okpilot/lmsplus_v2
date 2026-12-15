@@ -73,12 +73,13 @@ export function eraseMarks<T extends { id: number }>(
 export const MAX_PEN_POINTS = 2000
 
 export const clamp01 = (n: number): number => Math.min(1, Math.max(0, n))
-const finite = (p: Pt): boolean => Number.isFinite(p.x) && Number.isFinite(p.y)
+const finite = (p: Pt): boolean =>
+  p != null && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.y)
 const clampPt = (p: Pt): Pt => ({ x: clamp01(p.x), y: clamp01(p.y) })
 
 export function sanitiseMark(m: Mark): Mark | null {
   if (m.kind === 'pen') {
-    if (m.points.length === 0 || !m.points.every(finite)) return null
+    if (!Array.isArray(m.points) || m.points.length === 0 || !m.points.every(finite)) return null
     return { ...m, points: m.points.slice(0, MAX_PEN_POINTS).map(clampPt) }
   }
   if (!finite(m.a) || !finite(m.b)) return null
