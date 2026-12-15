@@ -406,40 +406,6 @@ describe('negate on a result', () => {
 })
 
 describe('negate after an operator or opening bracket', () => {
-  it('DEL removes the whole ·10^ piece', () => {
-    const s = run([
-      { type: 'insert', text: '2' },
-      { type: 'power', base: '10' },
-      { type: 'insert', text: '3' },
-      { type: 'delete' },
-    ])
-    expect(s.input).toBe('2·10^')
-    expect(calculatorReducer(s, { type: 'delete' }).input).toBe('2')
-  })
-
-  it('DEL removes the whole ·e^ piece', () => {
-    const s = run([
-      { type: 'insert', text: '2' },
-      { type: 'power', base: 'e' },
-      { type: 'insert', text: '1' },
-      { type: 'delete' },
-      { type: 'delete' },
-    ])
-    expect(s.input).toBe('2')
-  })
-
-  it('never leaves a lone · after DEL following 8÷2 and 10ˣ', () => {
-    const s = run([
-      { type: 'insert', text: '8÷2' },
-      { type: 'power', base: '10' },
-      { type: 'insert', text: '3' },
-      { type: 'delete' },
-      { type: 'delete' },
-      { type: 'insert', text: '5' },
-    ])
-    expect(s.input).toBe('8÷25')
-  })
-
   const press = (input: string) => calculatorReducer(withInput(input), { type: 'negate' })
 
   it('evaluates 5×, ±, 3 to -15', () => {
@@ -678,11 +644,34 @@ describe('power key after a number', () => {
     expect(s.input).toBe('2')
   })
 
-  it('removes one character at a time with DEL once a digit follows the 10ˣ key', () => {
+  it('removes the digit, then the whole ·10^ piece, with DEL once a digit follows the 10ˣ key', () => {
     const s = run([{ type: 'insert', text: '2' }, power10, { type: 'insert', text: '3' }])
     const once = run([{ type: 'delete' }], s)
     expect(once.input).toBe('2·10^')
     expect(run([{ type: 'delete' }], once).input).toBe('2')
+  })
+
+  it('removes the digit, then the whole ·e^ piece, with DEL once a digit follows the eˣ key', () => {
+    const s = run([
+      { type: 'insert', text: '2' },
+      { type: 'power', base: 'e' },
+      { type: 'insert', text: '1' },
+      { type: 'delete' },
+      { type: 'delete' },
+    ])
+    expect(s.input).toBe('2')
+  })
+
+  it('gives 8÷25 when 5 follows two DELs after 8÷2, 10ˣ, 3', () => {
+    const s = run([
+      { type: 'insert', text: '8÷2' },
+      { type: 'power', base: '10' },
+      { type: 'insert', text: '3' },
+      { type: 'delete' },
+      { type: 'delete' },
+      { type: 'insert', text: '5' },
+    ])
+    expect(s.input).toBe('8÷25')
   })
 
   it('keeps the power template fresh only until the next non-shift action', () => {
