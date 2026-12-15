@@ -28,7 +28,7 @@ import {
 
 const KEY = 'const k = "sk_live_hist2002"'
 const HEADING =
-  /^# key-like lines added by a pushed commit and not in the net diff at this path, and \.env paths a pushed commit touches \(stays in the pushed history; a real credential here is CRITICAL\)$/m
+  /^# key-like lines added by a pushed commit and not in the net diff at this path, and \.env paths a pushed commit adds or modifies \(stays in the pushed history; a real credential here is CRITICAL\)$/m
 
 const capturingShim = (capture, exitCode = 0, verdict = 'APPROVED') =>
   `#!/usr/bin/env bash\n{ printf '%s\\n' "$@"; cat; } > "${capture}" 2>/dev/null\nif [ ${exitCode} != 0 ]; then echo "simulated claude CLI failure" >&2; exit ${exitCode}; fi\nprintf '## Security Audit Findings\\n\\n--- VERDICT ---\\n${verdict}\\n'\n`
@@ -379,8 +379,20 @@ test('shows a history key that sits past column 200 of a long line', () => {
     .split('\n')
     .find((l) => l.includes('sk_live_far2002'))
   assert.ok(line, 'key visible in the history section')
-  assert.ok(line.length <= 202, `line length ${line.length}`)
-  assert.ok(line.startsWith('…'))
+  assert.ok(line.length <= 203, `line length ${line.length}`)
+  assert.ok(line.startsWith('+…'))
+})
+
+// GROUP: run-security-auditor-secret-window-dropped
+test('blocks via the fallback scan when the CLI fails and the only key sits past column 200 of a long line', () => {
+  const r = histRepo('sec-aud-h13b-', { cliExit: 1 })
+  const sha = buildBranch(r.git, r.repoDir, [
+    { 'a.ts': `const pad = "${PAD}"; const k = "sk_live_far2002"\n` },
+    { 'a.ts': null, 'other.ts': 'export const o = 1\n' },
+  ])
+  const res = run(r, sha)
+  assert.equal(res.status, 1)
+  assert.match(res.stdout, /Found \d+ issue\(s\) in fallback scan/)
 })
 
 // GROUP: run-security-auditor-secret-full-line-key-dropped
@@ -422,6 +434,26 @@ test('audits a push whose net diff is empty because a .env.local was added and d
   const prompt = readFileSync(r.capture, 'utf8')
   assert.match(historySection(prompt), /^\+\+\+ b\/cfg\/\.env\.local$/m)
   assert.doesNotMatch(prompt, /barvalue99/)
+})
+
+// GROUP: run-security-auditor-env-listing-dropped
+test('lists prod.env, .envrc and .env-prod added then deleted, and not src/env.ts or x.environment.ts', () => {
+  const r = histRepo('sec-aud-h16b-')
+  const names = ['prod.env', '.envrc', 'cfg/.env-prod', 'src/env.ts', 'x.environment.ts']
+  const add = {}
+  const del = {}
+  for (const n of names) {
+    add[n] = 'FOO=barvalue99\n'
+    del[n] = null
+  }
+  const sha = buildBranch(r.git, r.repoDir, [add, del])
+  const res = run(r, sha)
+  assert.equal(res.status, 0, res.stderr)
+  const section = historySection(readFileSync(r.capture, 'utf8'))
+  for (const n of ['prod.env', '.envrc', 'cfg/.env-prod'])
+    assert.match(section, new RegExp(`^\\+\\+\\+ b/${n.replace(/\./g, '\\.')}$`, 'm'))
+  assert.doesNotMatch(section, /src\/env\.ts|x\.environment\.ts/)
+  assert.doesNotMatch(section, /barvalue99/)
 })
 
 // GROUP: run-security-auditor-env-listing-dropped

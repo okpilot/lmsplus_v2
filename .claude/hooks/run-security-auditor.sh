@@ -77,7 +77,7 @@ inh && substr($0,1,ats-1)==pre{
   }
 }
 function lo(a){ if (!ms || a<ms) ms=a }
-function win(l,m,  n,b){ n=length(l); if (n<=200) return l; if (m<=160) return substr(l,1,200) "…"; b=m-40; return "…" substr(l,b,200) (b+199<n ? "…" : "") }
+function win(l,m,  n,b){ n=length(l); if (n<=200) return l; if (m<=160) return substr(l,1,200) "…"; b=m-40; return "+…" substr(l,b,200) (b+199<n ? "…" : "") }
 function emit(s){ if (n<max) {print s; n++} else more++ }
 END{ for(i=1;i<=nh;i++)emit(H[i]); for(i=1;i<=ng;i++)emit(G[i])
   if(more>0) print "... (" more " more)" }
@@ -167,7 +167,7 @@ if [ "$HIST_SCAN_RC" -ne 0 ]; then
   exit 1
 fi
 
-ENV_RE='(^|/)\.env(\.[A-Za-z0-9_.-]+)?$'
+ENV_RE='(^|/)[A-Za-z0-9_.-]*\.env(rc|[-_.][A-Za-z0-9_.-]+)?$'
 ENV_EXAMPLE_RE='(^|/)\.env\.example$'
 ENV_SEEN=$'\n'
 ENV_LINES=""
@@ -265,7 +265,7 @@ else
 fi
 
 if [ -n "$HIST_LINES" ]; then
-  DIFF+="# key-like lines added by a pushed commit and not in the net diff at this path, and .env paths a pushed commit touches (stays in the pushed history; a real credential here is CRITICAL)
+  DIFF+="# key-like lines added by a pushed commit and not in the net diff at this path, and .env paths a pushed commit adds or modifies (stays in the pushed history; a real credential here is CRITICAL)
 $HIST_LINES
 "
 fi

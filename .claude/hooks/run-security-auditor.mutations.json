@@ -194,7 +194,7 @@
       "expectRed": [
         "keeps a key line in the net diff under an external diff driver instead of listing it as history"
       ],
-      "note": "Drops --no-ext-diff from DIFF_FLAGS — GIT_EXTERNAL_DIFF then drops every added line from the net diff (`git log -p` ignores external drivers), so the fallback scan finds nothing and the history section lists the key. Also reddens the large-diff GIT_EXTERNAL_DIFF test: the net diff empties, so the filtered path never runs."
+      "note": "Drops --no-ext-diff from DIFF_FLAGS — GIT_EXTERNAL_DIFF then drops every added line from the net diff, so the fallback scan finds nothing and the history section lists the key."
     },
     {
       "id": "run-security-auditor-textconv-filtered-large-diff",
@@ -944,7 +944,7 @@
     },
     {
       "id": "run-security-auditor-secret-window-dropped",
-      "find": "if (m<=160) return substr(l,1,200) \"…\"; b=m-40; return \"…\" substr(l,b,200) (b+199<n ? \"…\" : \"\")",
+      "find": "if (m<=160) return substr(l,1,200) \"…\"; b=m-40; return \"+…\" substr(l,b,200) (b+199<n ? \"…\" : \"\")",
       "replace": "return substr(l,1,200) \"…\"",
       "expectRed": ["shows a history key that sits past column 200 of a long line"],
       "note": "A long line is always cut at its first 200 characters, so a key past column 200 never reaches the prompt."
