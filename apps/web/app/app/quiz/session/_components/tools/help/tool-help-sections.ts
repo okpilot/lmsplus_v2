@@ -31,7 +31,7 @@ export const TOOL_HELP: readonly HelpSection[] = [
   {
     id: 'calculator',
     heading: 'Calculator',
-    text: 'Type or click. Enter is =. Use the degree, minute and second keys. The D⇄DMS key shows the answer in degrees, minutes and seconds; press it again for decimal.',
+    text: 'Type or click. Enter is =. Use the degree, minute and second keys. The D⇄DMS key switches the answer between decimal and degrees, minutes and seconds.',
   },
   {
     id: 'question-card',
