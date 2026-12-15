@@ -83,7 +83,8 @@ function historySection(prompt) {
 
 const KEY_THEN_GONE = [{ 'a.ts': `${KEY}\n` }, { 'a.ts': null, 'other.ts': 'export const o = 1\n' }]
 
-// GROUP: run-security-auditor-history-dropped
+// CONTROL: green
+// GROUP: run-security-auditor-history-dropped, run-security-auditor-always-blocks
 test('shows the LLM the path and line of a key added in one pushed commit and removed in the next', () => {
   const r = histRepo('sec-aud-h1-')
   const sha = buildBranch(r.git, r.repoDir, KEY_THEN_GONE)
@@ -150,7 +151,6 @@ test('audits a push whose net diff is empty because a key was added and fully re
   assert.match(historySection(readFileSync(r.capture, 'utf8')), /^\+const k = "sk_live_hist2002"$/m)
 })
 
-// CONTROL: green
 // GROUP: run-security-auditor-history-empty-skip
 test('skips the audit when the net diff is empty and no pushed commit added a key-like line', () => {
   const r = histRepo('sec-aud-h4b-')
@@ -332,4 +332,33 @@ test('leaves no temp file behind after an approved audit, a CLI failure or a git
       rmSync(tmpRoot, { recursive: true, force: true })
     }
   }
+})
+
+// GROUP: run-security-auditor-extdiff-upstream
+test('keeps a key line in the net diff under an external diff driver instead of listing it as history', () => {
+  const r = histRepo('sec-aud-h11-')
+  const sha = buildBranch(r.git, r.repoDir, [
+    { 'a.ts': `${KEY}\n` },
+    { 'other.ts': 'export const o = 1\n' },
+  ])
+  const res = run(r, sha, { GIT_EXTERNAL_DIFF: 'true' })
+  assert.equal(res.status, 0, res.stderr)
+  const prompt = readFileSync(r.capture, 'utf8')
+  assert.equal(prompt.split(KEY).length - 1, 1, 'key appears once, in the net diff')
+  assert.doesNotMatch(prompt, HEADING)
+})
+
+// GROUP: run-security-auditor-ref-lines-ignored
+test('keeps a key line in the net diff of a pushed branch that is not HEAD instead of listing it as history', () => {
+  const r = histRepo('sec-aud-h12-')
+  const sha = buildBranch(r.git, r.repoDir, [
+    { 'a.ts': `${KEY}\n` },
+    { 'other.ts': 'export const o = 1\n' },
+  ])
+  r.git(['checkout', '-q', '-b', 'A', 'master'])
+  const res = run(r, sha)
+  assert.equal(res.status, 0, res.stderr)
+  const prompt = readFileSync(r.capture, 'utf8')
+  assert.equal(prompt.split(KEY).length - 1, 1, 'key appears once, in the net diff')
+  assert.doesNotMatch(prompt, HEADING)
 })
