@@ -10,7 +10,6 @@ const cls = (name: string) =>
   new RegExp(`(?<![\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`)
 
 const SITES: Array<[string, string, string]> = [
-  [`${A}_components/feedback-panel.tsx`, 'space-y-3', 'space-y-stack'],
   [`${A}admin/dashboard/_components/student-table-shell.tsx`, 'space-y-3', 'space-y-stack'],
   [
     `${A}admin/dashboard/students/[id]/_components/session-history-table.tsx`,
@@ -38,7 +37,6 @@ const SITES: Array<[string, string, string]> = [
   [`${A}_components/question-card.tsx`, 'space-y-4', 'space-y-stack'],
   [`${A}admin/dashboard/_components/weak-topics-list.tsx`, 'space-y-4', 'space-y-stack'],
   [`${A}quiz/session/_components/quiz-main-panel.tsx`, 'space-y-4', 'space-y-stack'],
-  [`${A}_components/session-summary.tsx`, 'space-y-6', 'space-y-section'],
   [
     `${A}admin/dashboard/sessions/[id]/_components/admin-report-card.tsx`,
     'space-y-6',

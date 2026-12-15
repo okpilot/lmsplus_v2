@@ -35,33 +35,3 @@ export type SessionQuestion = {
   // Null for every other type.
   diagram_config: DiagramConfigPublic | null
 }
-
-export type AnswerResult =
-  | {
-      success: true
-      isCorrect: boolean
-      correctOptionId: string
-      explanationText: string | null
-      explanationImageUrl: string | null
-    }
-  | { success: false; error: string }
-
-export type CompleteResult =
-  | { success: true; totalQuestions: number; correctCount: number; scorePercentage: number }
-  | { success: false; error: string }
-
-export type SubmitInput = {
-  sessionId: string
-  questionId: string
-  selectedOptionId: string
-  responseTimeMs: number
-}
-
-export type SessionState = 'answering' | 'feedback' | 'complete'
-
-export type UseSessionStateOpts = {
-  sessionId: string
-  questions: SessionQuestion[]
-  onSubmitAnswer: (input: SubmitInput) => Promise<AnswerResult>
-  onComplete: (input: { sessionId: string }) => Promise<CompleteResult>
-}
