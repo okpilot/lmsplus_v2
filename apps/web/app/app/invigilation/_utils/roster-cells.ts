@@ -31,7 +31,7 @@ export function lastActivityText(row: Pick<RosterRow, 'lastActivity'>): string {
   )
 }
 
-/** The access code to show; null when the RPC withholds it (non-admin, voided, expired unconsumed) or the status hides it. */
+/** The access code to show; null when the RPC withholds it (voided, expired unconsumed) or the status hides it. */
 export function visibleCode(row: Pick<RosterRow, 'status' | 'code'>): string | null {
   return showsCode(row) ? row.code : null
 }

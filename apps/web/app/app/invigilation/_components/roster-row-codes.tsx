@@ -3,7 +3,7 @@ import { CopyCodeButton } from '../../admin/internal-exams/sittings/_components/
 import { showsSentMarker, validityCaption, visibleCode } from '../_utils/roster-cells'
 import type { RosterRow } from '../queries'
 
-/** Subject; the access code (admins), validity and sent marker (all staff). */
+/** Subject; the access code, validity and sent marker. */
 export function RosterRowCodes({ row }: Readonly<{ row: RosterRow }>) {
   const code = visibleCode(row)
   const validity = validityCaption(row)

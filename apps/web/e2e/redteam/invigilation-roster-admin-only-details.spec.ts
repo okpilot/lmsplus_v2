@@ -2,12 +2,13 @@
  * Red Team Spec: list_invigilation_roster admin-only email and access code (Vector QB, #1916)
  *
  * QB-1: instructor I invigilates a sitting with three entries for student S: a live code, a voided
- * code, an expired unconsumed code. Expected: I gets email = NULL and code = NULL on every row, while
- * code_expires_at / code_emailed_at stay populated. CONTROL: the org admin reads the same sitting and
- * gets S's email on every row and the live code on the live row; voided and expired codes stay NULL.
+ * code, an expired unconsumed code. Expected: I gets email = NULL on every row, the live code on the
+ * live row, code = NULL on the voided and expired rows; code_expires_at / code_emailed_at stay
+ * populated. CONTROL: the org admin reads the same sitting and gets S's email on every row and the
+ * live code on the live row; voided and expired codes stay NULL.
  *
  * QB-2: admin A2 invigilates a sitting; A2 is demoted to instructor mid-session (live JWT).
- * Expected: after demotion A2 still reads the roster (invigilator) but email and code are NULL.
+ * Expected: after demotion A2 still reads the roster (invigilator): email NULL, the live code visible.
  * CONTROL: before demotion A2 gets the email and the live code.
  *
  * Hermetic: sittings/subjects carry the sitting E2E prefixes; afterEach restores A2's role and
@@ -57,7 +58,7 @@ function byEntry(rows: Row[], entryId: string, label: string): Row {
   return r as Row
 }
 
-test.describe('Red Team: roster email and code are admin-only (QB)', () => {
+test.describe('Red Team: roster email is admin-only; the code goes to the invigilator (QB)', () => {
   let admin: Admin
   let orgId: string
   let egmontAdmin: SupabaseClient
@@ -130,7 +131,7 @@ test.describe('Red Team: roster email and code are admin-only (QB)', () => {
     return entryId
   }
 
-  test('QB-1: an invigilating instructor never receives email or code; the admin does', async () => {
+  test('QB-1: an invigilating instructor receives the live code but never the email; the admin gets both', async () => {
     const sid = await createSittingRpc(egmontAdmin, insId)
     track.sittingIds.push(sid)
     const live = randomCode()
@@ -152,17 +153,18 @@ test.describe('Red Team: roster email and code are admin-only (QB)', () => {
 
     const iRows = await roster(ins, sid, 'instructor')
     expect(iRows, 'instructor rows').toHaveLength(3)
+    expect(byEntry(iRows, liveId, 'instructor').code, 'instructor live code').toBe(live)
+    expect(byEntry(iRows, voidedId, 'instructor').code, 'instructor voided code').toBeNull()
+    expect(byEntry(iRows, expiredId, 'instructor').code, 'instructor expired code').toBeNull()
     for (const r of iRows) {
       expect(r.email, 'instructor email').toBeNull()
-      expect(r.code, 'instructor code').toBeNull()
       expect(typeof r.code_expires_at, 'instructor code_expires_at').toBe('string')
       expect(typeof r.code_emailed_at, 'instructor code_emailed_at').toBe('string')
     }
-    expect(JSON.stringify(iRows), 'instructor payload').not.toContain(live)
     expect(JSON.stringify(iRows), 'instructor payload').not.toContain(STU.email)
   })
 
-  test('QB-2: an admin demoted to instructor mid-session loses email and code', async () => {
+  test('QB-2: an admin demoted to instructor mid-session loses the email and keeps the live code', async () => {
     skipNearUtcRollover()
     const sid = await insertSittingRow(admin, { orgId, adminId: a2Id, scheduledAt: new Date() })
     track.sittingIds.push(sid)
@@ -184,7 +186,7 @@ test.describe('Red Team: roster email and code are admin-only (QB)', () => {
 
     const after = byEntry(await roster(a2, sid, 'A2 demoted'), liveId, 'A2 demoted')
     expect(after.email, 'A2 demoted email').toBeNull()
-    expect(after.code, 'A2 demoted code').toBeNull()
+    expect(after.code, 'A2 demoted code').toBe(live)
     expect(typeof after.code_expires_at, 'A2 demoted code_expires_at').toBe('string')
   })
 })
