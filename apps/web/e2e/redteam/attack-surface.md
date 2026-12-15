@@ -469,6 +469,7 @@
 | QX | live-internal-exam-student-ends-live-state | HIGH | live-exam-history-closure.spec.ts | BLOCKED | #1397 | auth-bypass |
 | QY | live-internal-exam-exportMyData-action-replay | MEDIUM | live-exam-gdpr-export.spec.ts | BLOCKED | #1397 | sibling-guard-gap |
 | QZ | live-internal-exam-start-discovery-incorrect-filter-empty-draw-history-oracle | HIGH | live-exam-discovery-history-oracle.spec.ts | BLOCKED | #1397 | answer-oracle |
+| RA | questions-explanation-columns-direct-select-during-live-internal-exam | HIGH | live-exam-direct-explanation-read.spec.ts | BLOCKED | #1397 | answer-oracle |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
