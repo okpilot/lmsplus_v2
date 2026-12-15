@@ -49,6 +49,8 @@
         "blocks via the fallback scan when the CLI times out and the only key is in the pushed history",
         "exits 1 and never calls the auditor when reading the pushed commit history fails",
         "leaves no temp file behind after an approved audit, a CLI failure or a git log failure",
+        "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local",
+        "exits 1 when listing the .env paths of the pushed commits fails",
         "exits 1 naming `timeout` when no timeout binary is on PATH",
         "exits 1 when the auditor blocks a pushed branch that is not HEAD",
         "exits 1 without calling the auditor on an unparseable stdin line (3 fields)",
@@ -92,6 +94,12 @@
         "leaves no temp file behind after an approved audit, a CLI failure or a git log failure",
         "keeps a key line in the net diff under an external diff driver instead of listing it as history",
         "keeps a key line in the net diff of a pushed branch that is not HEAD instead of listing it as history",
+        "shows a history key that sits past column 200 of a long line",
+        "lists a removed long line when the net diff holds a long line with the same first 200 characters",
+        "shows a Supabase personal access token added in one pushed commit and removed in the next",
+        "audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only",
+        "lists a .env.production that only a merge commit added and a later commit deleted",
+        "gives the LLM a b/-prefixed net diff under diff.noprefix=true",
         "LLM receives no ANSI escapes from the filtered diff under color.ui=always (large diff path)",
         "LLM receives a b/-prefixed diff under diff.noprefix=true (large diff path)",
         "LLM receives no ANSI escapes from the --stat summary under color.ui=always (stat path)",
@@ -162,7 +170,8 @@
         "names the SELECT * finding in the agent-failed branch when the diff is larger than the pipe buffer",
         "names the adminClient finding in the agent-failed branch when the diff is larger than the pipe buffer",
         "blocks via the fallback scan when the CLI fails and the only key is in the pushed history",
-        "leaves no temp file behind after an approved audit, a CLI failure or a git log failure"
+        "leaves no temp file behind after an approved audit, a CLI failure or a git log failure",
+        "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local"
       ],
       "note": "Forces the CLI-failure branch's fallback-scan exit to 0 instead of 1 — a secret found in the diff after a CLI failure still prints 'Found N issue(s)' but approves the push anyway."
     },
@@ -314,7 +323,8 @@
       "replace": "  echo \"[security-auditor] No diff to audit. Skipping.\"\n  exit 1\n",
       "expectRed": [
         "exits 0 when the diff succeeds and is empty",
-        "skips the audit when the net diff is empty and no pushed commit added a key-like line"
+        "skips the audit when the net diff is empty and no pushed commit added a key-like line",
+        "does not list .env.example and skips the audit when it is the only history file"
       ],
       "note": "A genuine no-op push — the upstream diff SUCCEEDED and is empty — blocks instead of skipping. Pins the one exit-0 path: without it, no push can ever pass."
     },
@@ -503,6 +513,14 @@
         "leaves no temp file behind after an approved audit, a CLI failure or a git log failure",
         "keeps a key line in the net diff under an external diff driver instead of listing it as history",
         "keeps a key line in the net diff of a pushed branch that is not HEAD instead of listing it as history",
+        "shows a history key that sits past column 200 of a long line",
+        "lists a removed long line when the net diff holds a long line with the same first 200 characters",
+        "shows a Supabase personal access token added in one pushed commit and removed in the next",
+        "audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only",
+        "does not list .env.example and skips the audit when it is the only history file",
+        "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local",
+        "lists a .env.production that only a merge commit added and a later commit deleted",
+        "gives the LLM a b/-prefixed net diff under diff.noprefix=true",
         "exits 1 naming `timeout` when no timeout binary is on PATH",
         "LLM receives no ANSI escapes from the filtered diff under color.ui=always (large diff path)",
         "LLM receives a b/-prefixed diff under diff.noprefix=true (large diff path)",
@@ -645,6 +663,15 @@
         "leaves no temp file behind after an approved audit, a CLI failure or a git log failure",
         "keeps a key line in the net diff under an external diff driver instead of listing it as history",
         "keeps a key line in the net diff of a pushed branch that is not HEAD instead of listing it as history",
+        "shows a history key that sits past column 200 of a long line",
+        "lists a removed long line when the net diff holds a long line with the same first 200 characters",
+        "shows a Supabase personal access token added in one pushed commit and removed in the next",
+        "audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only",
+        "does not list .env.example and skips the audit when it is the only history file",
+        "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local",
+        "lists a .env.production that only a merge commit added and a later commit deleted",
+        "exits 1 when listing the .env paths of the pushed commits fails",
+        "gives the LLM a b/-prefixed net diff under diff.noprefix=true",
         "exits 1 naming `timeout` when no timeout binary is on PATH",
         "LLM receives no ANSI escapes from the filtered diff under color.ui=always (large diff path)",
         "LLM receives a b/-prefixed diff under diff.noprefix=true (large diff path)",
@@ -772,7 +799,10 @@
       "id": "run-security-auditor-secret-truncate-dropped",
       "find": "n=length(l); if (n<=200) return l;",
       "replace": "n=length(l); return l;",
-      "expectRed": ["truncates a key-like line longer than 200 characters in the section"],
+      "expectRed": [
+        "shows a history key that sits past column 200 of a long line",
+        "truncates a key-like line longer than 200 characters in the section"
+      ],
       "note": "Long candidate lines are not truncated."
     },
     {
@@ -840,7 +870,10 @@
         "caps the history section at 50 hits, keeps the high-confidence key and prints a notice",
         "shows a removed key when over 200 key lines of the history are still in the net diff",
         "shows a history key from a file the pushed branch marks -diff in .gitattributes",
-        "leaves no temp file behind after an approved audit, a CLI failure or a git log failure"
+        "leaves no temp file behind after an approved audit, a CLI failure or a git log failure",
+        "shows a history key that sits past column 200 of a long line",
+        "lists a removed long line when the net diff holds a long line with the same first 200 characters",
+        "shows a Supabase personal access token added in one pushed commit and removed in the next"
       ],
       "note": "The pushed commits are never read, so a key added and removed inside the push never reaches the prompt."
     },
@@ -863,7 +896,9 @@
       "find": "if [ \"$ANY_DIFF\" -eq 0 ] && [ -z \"$HIST_LINES\" ]; then",
       "replace": "if [ \"$ANY_DIFF\" -eq 0 ]; then",
       "expectRed": [
-        "audits a push whose net diff is empty because a key was added and fully reverted"
+        "audits a push whose net diff is empty because a key was added and fully reverted",
+        "audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only",
+        "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local"
       ],
       "note": "An empty net diff skips the audit even when a pushed commit added a key."
     },
@@ -883,7 +918,8 @@
       "replace": "    :\n",
       "expectRed": [
         "blocks via the fallback scan when the CLI fails and the only key is in the pushed history",
-        "blocks via the fallback scan when the CLI times out and the only key is in the pushed history"
+        "blocks via the fallback scan when the CLI times out and the only key is in the pushed history",
+        "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local"
       ],
       "note": "The fallback scan does not read the history hits."
     },
@@ -936,7 +972,9 @@
       "find": "ENV_LINES+=\"+++ b/$p\"$'\\n'",
       "replace": ":",
       "expectRed": [
-        "audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only"
+        "audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only",
+        "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local",
+        "lists a .env.production that only a merge commit added and a later commit deleted"
       ],
       "note": "No .env path of the pushed commits is listed or counted for the empty-diff decision."
     },
