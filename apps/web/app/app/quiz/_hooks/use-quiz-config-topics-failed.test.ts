@@ -22,6 +22,7 @@ vi.mock('./use-filtered-count', () => ({
     filteredBySubtopic: null,
     isFilterPending: false,
     authError: false,
+    countError: false,
     refetch: vi.fn(),
     reset: vi.fn(),
   }),

@@ -98,6 +98,7 @@ function buildMockConfig(overrides: Record<string, unknown> = {}) {
     loading: false,
     error: null,
     authError: false,
+    countError: false,
     isPending: false,
     handleSubjectChange: vi.fn(),
     handleStart: mockHandleStart,
@@ -299,6 +300,15 @@ describe('VfrRtConfigForm — error display', () => {
     mockUseQuizConfig.mockReturnValue(buildMockConfig({ authError: true }))
     renderForm()
     expect(screen.getByRole('alert')).toHaveTextContent(/session expired/i)
+  })
+
+  it('renders a count-failure alert and disables Start practice when the count failed', () => {
+    mockUseQuizConfig.mockReturnValue(buildMockConfig({ countError: true, availableCount: 10 }))
+    renderForm()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "We couldn't count the questions. Please refresh the page.",
+    )
+    expect(screen.getByRole('button', { name: /start practice/i })).toBeDisabled()
   })
 
   it('does not render an error alert when there is no error', () => {

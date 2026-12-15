@@ -74,6 +74,7 @@ export function useStudyConfig({ userId, subjects, preload }: StudyConfigOptions
     filteredByTopic: st.hasActiveFilters ? fc.filteredByTopic : null,
     filteredBySubtopic: st.hasActiveFilters ? fc.filteredBySubtopic : null,
     authError: fc.authError,
+    countError: fc.countError,
     isPending: topicTree.isPending || fc.isFilterPending,
     handleSubjectChange: st.handleSubjectChange,
     loading,

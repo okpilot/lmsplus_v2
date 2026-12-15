@@ -73,6 +73,7 @@ export function useQuizConfig({
     loading,
     error,
     authError: fc.authError,
+    countError: st.hasActiveFilters && fc.countError,
     isPending: topicTree.isPending || fc.isFilterPending,
     handleSubjectChange: st.handleSubjectChange,
     handleStart,

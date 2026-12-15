@@ -31,6 +31,11 @@ function ConfigErrors({ config }: Readonly<{ config: Config }>) {
       {config.authError && (
         <FieldError role="alert">Session expired. Please refresh the page.</FieldError>
       )}
+      {config.countError && (
+        <FieldError role="alert">
+          We couldn&apos;t count the questions. Please refresh the page.
+        </FieldError>
+      )}
     </>
   )
 }

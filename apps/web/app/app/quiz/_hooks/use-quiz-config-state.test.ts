@@ -11,6 +11,7 @@ function buildMockFc(): ReturnType<typeof useFilteredCount> {
     filteredBySubtopic: null,
     isFilterPending: false,
     authError: false,
+    countError: false,
     refetch: vi.fn(),
     reset: vi.fn(),
   }

@@ -177,6 +177,7 @@ function buildDefaultConfig() {
     loading: false,
     error: null as string | null,
     authError: false,
+    countError: false,
     isPending: false,
     handleSubjectChange: vi.fn(),
     handleStart: vi.fn(),
@@ -394,6 +395,15 @@ describe('QuizConfigForm', () => {
     const alert = screen.getByRole('alert')
     expect(alert).toBeInTheDocument()
     expect(alert).toHaveTextContent('Session expired. Please refresh the page.')
+  })
+
+  it('shows a count-failure alert and disables Start Quiz when countError is true', () => {
+    mockUseQuizConfig.mockReturnValue(makeDefaultConfig({ subjectId: 'sub-1', countError: true }))
+    render(<QuizConfigForm userId="test-user-id" subjects={SUBJECTS} examSubjects={[]} />)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "We couldn't count the questions. Please refresh the page.",
+    )
+    expect(screen.getByRole('button', { name: 'Start Quiz' })).toBeDisabled()
   })
 
   it('does not render a role="alert" element when there are no errors in study mode', () => {

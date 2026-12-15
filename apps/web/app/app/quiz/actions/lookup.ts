@@ -44,7 +44,7 @@ const FilteredCountSchema = z.object({
   questionType: z.enum(['multiple_choice']).optional(),
 })
 
-export type FilteredCountResult = FilteredCounts & { error?: 'auth' }
+export type FilteredCountResult = FilteredCounts & { error?: 'auth' | 'failed' }
 
 export async function getFilteredCount(input: unknown): Promise<FilteredCountResult> {
   const empty: FilteredCountResult = { count: 0, byTopic: {}, bySubtopic: {} }
@@ -56,7 +56,7 @@ export async function getFilteredCount(input: unknown): Promise<FilteredCountRes
     parsed = FilteredCountSchema.parse(input)
   } catch {
     console.error('[getFilteredCount] Invalid input')
-    return empty
+    return { ...empty, error: 'failed' }
   }
   const { subjectId, topicIds, subtopicIds, filters, calcMode, imageMode, questionType } = parsed
 
@@ -74,9 +74,14 @@ export async function getFilteredCount(input: unknown): Promise<FilteredCountRes
   })
   if (error) {
     console.error('[getFilteredCount] get_filtered_question_counts error:', error.message)
-    return empty
+    Sentry.captureException(error)
+    return { ...empty, error: 'failed' }
   }
-  if (!Array.isArray(data)) return empty
+  if (!Array.isArray(data)) {
+    console.error('[getFilteredCount] get_filtered_question_counts returned non-array data')
+    Sentry.captureException(new Error('get_filtered_question_counts returned non-array data'))
+    return { ...empty, error: 'failed' }
+  }
 
   return sumFilteredCountRows(data)
 }

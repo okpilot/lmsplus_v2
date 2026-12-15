@@ -65,6 +65,7 @@ function buildMockFilteredCount(overrides?: Partial<ReturnType<typeof useFiltere
     filteredBySubtopic: null,
     isFilterPending: false,
     authError: false,
+    countError: false,
     refetch: mockFcRefetch,
     reset: mockFcReset,
     ...overrides,
@@ -655,5 +656,25 @@ describe('useQuizConfig — initialTopics seeding', () => {
       }),
     )
     expect(useTopicTree).toHaveBeenCalledWith([], true)
+  })
+})
+
+// ---- countError passthrough ----------------------------------------------
+
+describe('useQuizConfig — countError', () => {
+  it('is true when a filter is active and useFilteredCount reports a count error', async () => {
+    ;(useFilteredCount as Mock).mockReturnValue(buildMockFilteredCount({ countError: true }))
+    const { result } = renderHook(() => useQuizConfig({ subjects: SUBJECTS }))
+    await act(async () => {
+      result.current.setFilters(['unseen'] as QuestionFilterValue[])
+    })
+    expect(result.current.countError).toBe(true)
+  })
+
+  it('is false when no filter is active even if useFilteredCount reports a count error', () => {
+    ;(useFilteredCount as Mock).mockReturnValue(buildMockFilteredCount({ countError: true }))
+    const { result } = renderHook(() => useQuizConfig({ subjects: SUBJECTS }))
+    expect(result.current.filters).toEqual(['all'])
+    expect(result.current.countError).toBe(false)
   })
 })
