@@ -5,6 +5,7 @@ import { safeNextPath } from '@/lib/auth/safe-next-path'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 import { checkConsentGate } from '@/lib/consent/consent-gate'
 import { CONSENT_COOKIE } from '@/lib/consent/versions'
+import { checkExamBlockGate } from '@/lib/exam/exam-block-gate'
 
 /** Sets `next` on a redirect target when a validated path is present, otherwise leaves the URL bare. */
 function withNext(url: URL, next: string | null): URL {
@@ -94,6 +95,23 @@ function consentGate({ request, user, redirectWithCookies }: GateInput): Respons
   })
 }
 
+async function examGate({
+  request,
+  supabase,
+  user,
+  redirectWithCookies,
+}: GateInput): Promise<Response | null> {
+  const { pathname } = request.nextUrl
+  if (!pathname.startsWith('/app') || !user) return null
+  return checkExamBlockGate({
+    method: request.method,
+    pathname,
+    supabase,
+    requestUrl: request.url,
+    redirectWithCookies,
+  })
+}
+
 /**
  * Redirect authenticated users away from the login page to the dashboard, or to the path they
  * originally requested (e.g. from an emailed /app/... link). Error messages (e.g. expired
@@ -126,9 +144,14 @@ export async function proxy(request: NextRequest): Promise<Response> {
     redirectWithCookies: makeRedirectWithCookies(response),
   }
 
-  // Order matters: recovery, auth, consent, login page.
+  // Order matters: recovery, auth, consent, exam block, login page.
   return (
-    recoveryGate(input) ?? authGate(input) ?? consentGate(input) ?? loginPageGate(input) ?? response
+    recoveryGate(input) ??
+    authGate(input) ??
+    consentGate(input) ??
+    (await examGate(input)) ??
+    loginPageGate(input) ??
+    response
   )
 }
 

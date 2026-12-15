@@ -5,3 +5,5 @@ An internal exam is an organisation exam that you start with a code from your ad
 A calculator is available in an internal exam. A flight computer is also available (computer and tablet only). A protractor and dividers are also available on a figure in the viewer.
 
 Click the figure of a question to open it in a large viewer (full screen on a phone). A diagram-labelling question does not open the viewer. The exam timer stays visible. You can answer from the card in the viewer. You can draw on the figure with the Draw button. The Eraser removes a mark you touch. Marks are not saved and are not seen by anyone else.
+
+The app is closed while an internal exam runs. Every page shows "You have an exam running." To return to the exam, select Return to exam.

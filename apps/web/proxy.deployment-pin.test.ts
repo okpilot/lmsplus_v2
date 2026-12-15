@@ -14,6 +14,10 @@ vi.mock('@/lib/auth/verify-session-user', () => ({
   verifySessionUser: mockVerifySessionUser,
 }))
 
+vi.mock('@/lib/exam/exam-block-gate', () => ({
+  checkExamBlockGate: vi.fn(async () => null),
+}))
+
 const mockFrom = vi.fn()
 // A plain object that stands in for the session-refreshed supabase NextResponse
 const MOCK_SESSION_RESPONSE = {

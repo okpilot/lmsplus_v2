@@ -10,6 +10,12 @@ vi.mock('@/lib/auth/verify-session-user', () => ({
   verifySessionUser: mockVerifySessionUser,
 }))
 
+const { mockExamBlockGate } = vi.hoisted(() => ({ mockExamBlockGate: vi.fn() }))
+
+vi.mock('@/lib/exam/exam-block-gate', () => ({
+  checkExamBlockGate: mockExamBlockGate,
+}))
+
 const mockFrom = vi.fn()
 // A plain object that stands in for the session-refreshed supabase NextResponse
 const MOCK_SESSION_RESPONSE = {
@@ -58,6 +64,7 @@ describe('proxy', () => {
     // Reset the shared mock's headers each test so a header set by one test can never
     // leak into another (e.g. if a proxy() call throws before a try/finally cleanup runs).
     MOCK_SESSION_RESPONSE.headers = new Headers()
+    mockExamBlockGate.mockResolvedValue(null)
   })
 
   it('redirects unauthenticated requests for /app/dashboard to /', async () => {
@@ -310,5 +317,110 @@ describe('proxy', () => {
 
       expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/app/dashboard')
     })
+  })
+})
+
+describe('proxy exam block gate', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    MOCK_SESSION_RESPONSE.headers = new Headers()
+    mockExamBlockGate.mockResolvedValue(null)
+  })
+
+  it('returns the exam block redirect for a consented request to an /app page', async () => {
+    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
+    const blocked = new Response(null, {
+      status: 307,
+      headers: { location: 'http://localhost:3000/app/exam-running' },
+    })
+    mockExamBlockGate.mockResolvedValue(blocked)
+
+    const response = await proxy(makeConsentedRequest('/app/dashboard'))
+
+    expect(response).toBe(blocked)
+  })
+
+  it('hands the gate the method, the path and the session client of the request', async () => {
+    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
+    const request = makeConsentedRequest('/app/reports')
+
+    await proxy(request)
+
+    expect(mockExamBlockGate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'GET',
+        pathname: '/app/reports',
+        requestUrl: 'http://localhost:3000/app/reports',
+        supabase: expect.objectContaining({ from: mockFrom }),
+      }),
+    )
+  })
+
+  it('returns the session response when the gate lets the request pass', async () => {
+    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
+
+    const response = await proxy(makeConsentedRequest('/app/dashboard'))
+
+    expect(response).toBe(MOCK_SESSION_RESPONSE)
+    expect(mockExamBlockGate).toHaveBeenCalledTimes(1)
+  })
+
+  it('forwards a POST method to the gate so a Server Action request can pass', async () => {
+    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
+    const request = new NextRequest(new URL('/app/dashboard', 'http://localhost:3000'), {
+      method: 'POST',
+    })
+    request.cookies.set(CONSENT_COOKIE, buildConsentCookieValue('user-1'))
+
+    await proxy(request)
+
+    expect(mockExamBlockGate).toHaveBeenCalledWith(expect.objectContaining({ method: 'POST' }))
+  })
+
+  it('keeps the consent redirect ahead of the exam block', async () => {
+    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
+
+    const response = await proxy(makeRequest('/app/dashboard'))
+
+    expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/auth/consent-refresh')
+    expect(mockExamBlockGate).not.toHaveBeenCalled()
+  })
+
+  it('keeps the recovery redirect ahead of the exam block', async () => {
+    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
+    const request = makeConsentedRequest('/app/dashboard')
+    request.cookies.set('__recovery_pending', '1')
+
+    const response = await proxy(request)
+
+    expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/auth/reset-password')
+    expect(mockExamBlockGate).not.toHaveBeenCalled()
+  })
+
+  it('does not run the gate for an unauthenticated /app request', async () => {
+    mockVerifySessionUser.mockResolvedValue(null)
+
+    const response = await proxy(makeRequest('/app/dashboard'))
+
+    expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/')
+    expect(mockExamBlockGate).not.toHaveBeenCalled()
+  })
+
+  it('sends an authenticated root request to the dashboard without running the gate', async () => {
+    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
+
+    const response = await proxy(makeRequest('/'))
+
+    expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/app/dashboard')
+    expect(mockExamBlockGate).not.toHaveBeenCalled()
+  })
+
+  it('does not run the gate for an /auth route', async () => {
+    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
+
+    const response = await proxy(makeRequest('/auth/consent-refresh'))
+
+    expect(response).toBe(MOCK_SESSION_RESPONSE)
+    expect(mockExamBlockGate).not.toHaveBeenCalled()
   })
 })

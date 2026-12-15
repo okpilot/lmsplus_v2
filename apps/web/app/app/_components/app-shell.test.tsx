@@ -38,6 +38,15 @@ describe('AppShell', () => {
     expect(screen.getByText('Page content')).toBeInTheDocument()
   })
 
+  it('renders the exam-running page without the sidebar or phone strip', () => {
+    mockUsePathname.mockReturnValue('/app/exam-running')
+    render(<AppShell>Exam running</AppShell>)
+
+    expect(screen.getByText('Exam running')).toBeInTheDocument()
+    expect(screen.queryByTestId('sidebar-nav')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('phone-top-bar')).not.toBeInTheDocument()
+  })
+
   it('renders no top bar landmark on desktop', () => {
     mockUsePathname.mockReturnValue('/app/dashboard')
     render(<AppShell>Content</AppShell>)

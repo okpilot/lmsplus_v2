@@ -559,6 +559,7 @@ While the caller has a live exam, old answers and explanations are closed in the
 - `get_report_explanations` is the student report's only explanation read; `get_question_authoring_fields` returns both explanation columns to admins; the admin list does not select them.
 - `get_live_internal_exam()` (student caller; no row for staff): the GDPR export and `getQuestionStats` refuse while it returns a row and fail closed on an RPC error.
 - Mock and VFR RT exams close nothing except the explanations in `get_quiz_questions`. A staff account with an own live internal exam loses its own history reads and the comment list while it runs.
+- Block screen: `apps/web/proxy.ts` redirects GET and HEAD of `/app/**` to `/app/exam-running` while `get_live_internal_exam()` returns a row. It is not the security boundary: the database closures above are.
 
 **Limits:** the student's own account only. Not covered: notes, screenshots or an export made before the exam, pages the browser already holds, another person's account. A live internal exam without a valid time limit stays live until staff end it.
 
