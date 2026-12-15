@@ -10,7 +10,8 @@ import { SittingActions } from './sitting-actions'
 
 const SID = '00000000-0000-4000-a000-0000000000a1'
 const CAPTION = 'Can start on its UTC day.'
-const CLOSE_TEXT = '2 unstarted codes will be voided.'
+const CLOSE_TEXT =
+  '2 exams have not started: they will be marked absent. 2 unstarted codes will be voided.'
 const REMINDER = 'All started exams are finished. Close the sitting?'
 
 type Props = Parameters<typeof SittingActions>[0]
@@ -21,7 +22,8 @@ function ui(over: Partial<Props> = {}) {
       status="open"
       notDue={false}
       running={0}
-      finished={1}
+      started={1}
+      notStarted={2}
       unstartedCodes={2}
       {...over}
     />,
@@ -79,7 +81,7 @@ describe('SittingActions', () => {
   })
 
   it('open with running exams: Close is disabled with the reason and no reminder', () => {
-    ui({ running: 3, finished: 1 })
+    ui({ running: 3, started: 1 })
     expect(screen.getByRole('button', { name: 'Close sitting' })).toBeDisabled()
     expect(screen.getByText('3 students are still writing.')).toBeInTheDocument()
     expect(screen.queryByText(REMINDER)).not.toBeInTheDocument()
@@ -93,26 +95,36 @@ describe('SittingActions', () => {
   it('open, all started exams finished: shows the reminder, the unused codes and an enabled Close', () => {
     ui()
     expect(screen.getByText(REMINDER)).toBeInTheDocument()
-    expect(screen.getByText('2 codes are not used yet.')).toBeInTheDocument()
+    expect(screen.getByText('2 exams have not started.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Close sitting' })).toBeEnabled()
     expect(screen.queryByText(/still writing/)).not.toBeInTheDocument()
   })
 
-  it('reminder omits the unused-codes line at 0 unstarted codes', () => {
-    ui({ unstartedCodes: 0 })
+  it('reminder omits the not-started line at 0 not-started exams', () => {
+    ui({ notStarted: 0 })
     expect(screen.getByText(REMINDER)).toBeInTheDocument()
-    expect(screen.queryByText(/not used yet/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/not started/)).not.toBeInTheDocument()
+  })
+
+  it('reminder uses the singular for one not-started exam', () => {
+    ui({ notStarted: 1 })
+    expect(screen.getByText('1 exam has not started.')).toBeInTheDocument()
+  })
+
+  it('reminder counts exams without a code, not codes', () => {
+    ui({ notStarted: 3, unstartedCodes: 0 })
+    expect(screen.getByText('3 exams have not started.')).toBeInTheDocument()
   })
 
   it('open, nobody started: no reminder, no reason, Close enabled', () => {
-    ui({ finished: 0 })
+    ui({ started: 0 })
     expect(screen.queryByText(REMINDER)).not.toBeInTheDocument()
     expect(screen.queryByText(/still writing/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Close sitting' })).toBeEnabled()
   })
 
   it('scheduled: no reminder and no reason', () => {
-    ui({ status: 'scheduled', running: 2, finished: 1 })
+    ui({ status: 'scheduled', running: 2, started: 1 })
     expect(screen.queryByText(REMINDER)).not.toBeInTheDocument()
     expect(screen.queryByText(/still writing/)).not.toBeInTheDocument()
   })

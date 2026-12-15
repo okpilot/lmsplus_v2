@@ -10,7 +10,7 @@ import {
   sittingFailure,
 } from './sitting-action-result'
 
-type Data = { codesVoided: number; attemptsRunning: number; absentCount: number }
+type Data = { codesVoided: number; absentCount: number }
 
 export async function closeSitting(input: unknown): Promise<SittingActionResult<Data>> {
   const parsed = ExamSittingIdSchema.safeParse(input)
@@ -19,14 +19,16 @@ export async function closeSitting(input: unknown): Promise<SittingActionResult<
   const { data, error } = await supabase.rpc('close_exam_sitting', {
     p_sitting_id: parsed.data.sittingId,
   })
-  if (error) return sittingFailure(error.message, 'Failed to close sitting')
+  if (error) {
+    if (error.message === 'attempts_running') revalidateSitting(parsed.data.sittingId)
+    return sittingFailure(error.message, 'Failed to close sitting')
+  }
   const row = firstRow(data)
   if (!row) return { success: false, error: 'Failed to close sitting' }
   revalidateSitting(parsed.data.sittingId)
   return {
     success: true,
     codesVoided: num(row, 'codes_voided'),
-    attemptsRunning: num(row, 'attempts_running'),
     absentCount: num(row, 'absent_count'),
   }
 }

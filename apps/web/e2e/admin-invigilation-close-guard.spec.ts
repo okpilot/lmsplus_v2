@@ -30,7 +30,7 @@ test.describe('Close is blocked while an exam runs', () => {
     await endSittingSessions(sittingId)
     await page.reload()
     await expect(page.getByText('All started exams are finished. Close the sitting?')).toBeVisible()
-    await expect(page.getByText('2 codes are not used yet.')).toBeVisible()
+    await expect(page.getByText('2 exams have not started.')).toBeVisible()
     await expect(page.getByText(/still writing/)).toHaveCount(0)
     await page.getByRole('button', { name: 'Close sitting' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Close sitting' }).click()

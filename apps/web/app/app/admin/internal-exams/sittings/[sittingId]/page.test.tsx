@@ -85,6 +85,33 @@ describe('SittingPage', () => {
     })
   })
 
+  describe('live refresh', () => {
+    type Tree = { props: { children: { props: { children: unknown[] } } } }
+    const refresh = async (status: string, dayEnded = false) => {
+      const sitting = await m.load()
+      m.load.mockResolvedValue({
+        ...sitting,
+        summary: { ...sitting.summary, status, dayEnded },
+      })
+      const el = (await SittingPage(params(SID) as never)) as unknown as Tree
+      return (
+        el.props.children.props.children as { type: { name?: string }; props: unknown }[]
+      ).find((c) => c?.type?.name === 'LiveRefresh')?.props as { enabled: boolean } | undefined
+    }
+
+    it('polls while the sitting is open', async () => {
+      expect(await refresh('open')).toEqual({ enabled: true })
+    })
+
+    it.each(['scheduled', 'closed', 'cancelled'])('does not poll while %s', async (status) => {
+      expect(await refresh(status)).toEqual({ enabled: false })
+    })
+
+    it('does not poll once the day has ended', async () => {
+      expect(await refresh('open', true)).toEqual({ enabled: false })
+    })
+  })
+
   it('is composition only: no filtering, mapping or branching on data', () => {
     const src = readFileSync(`${__dirname}/page.tsx`, 'utf8')
     expect(src).not.toMatch(/\.(filter|map|reduce|sort)\(/)

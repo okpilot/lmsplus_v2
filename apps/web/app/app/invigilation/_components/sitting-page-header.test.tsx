@@ -4,7 +4,11 @@ import type { SittingView } from '../[sittingId]/load-sitting-view'
 
 vi.mock('../actions/add-sitting-incident', () => ({ addSittingIncident: vi.fn() }))
 vi.mock('./sitting-actions', () => ({
-  SittingActions: (p: { sittingId: string }) => <p>actions-{p.sittingId}</p>,
+  SittingActions: (p: { sittingId: string; started: number; notStarted: number }) => (
+    <p data-started={p.started} data-not-started={p.notStarted}>
+      actions-{p.sittingId}
+    </p>
+  ),
 }))
 
 import { SittingPageHeader } from './sitting-page-header'
@@ -55,6 +59,30 @@ describe('SittingPageHeader', () => {
     render(<SittingPageHeader view={{ degraded: true, sitting: null, roster: null, poll: true }} />)
     expect(screen.getByText('Sitting')).toBeInTheDocument()
     expect(screen.queryByText(/actions-/)).not.toBeInTheDocument()
+  })
+})
+
+describe('SittingPageHeader start counts', () => {
+  const withRows = (...statuses: string[]) =>
+    ({
+      degraded: false,
+      sitting: detail('open'),
+      roster: { rows: statuses.map((status) => ({ status })), totalCount: statuses.length },
+      poll: false,
+    }) as unknown as SittingView
+
+  it('passes the started and not-started counts of the roster rows', () => {
+    render(<SittingPageHeader view={withRows('voided_attempt', 'no_code', 'expired', 'voided')} />)
+    const actions = screen.getByText('actions-s1')
+    expect(actions).toHaveAttribute('data-started', '1')
+    expect(actions).toHaveAttribute('data-not-started', '3')
+  })
+
+  it('passes 0 and 0 for an empty roster', () => {
+    render(<SittingPageHeader view={withRows()} />)
+    const actions = screen.getByText('actions-s1')
+    expect(actions).toHaveAttribute('data-started', '0')
+    expect(actions).toHaveAttribute('data-not-started', '0')
   })
 })
 

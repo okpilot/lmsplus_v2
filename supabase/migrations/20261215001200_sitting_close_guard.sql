@@ -1,4 +1,4 @@
--- A sitting cannot be closed by hand while a started exam in it is running (user decision 2026-12-15; reverses Decision 275, amends 244). #1397
+-- A sitting cannot be closed by hand while a started exam in it is running (user decision 2026-12-15; amends Decision 275). #1397
 -- One running predicate: private.sitting_running_count. Manual close raises attempts_running; the automatic close never raises.
 CREATE OR REPLACE FUNCTION private.sitting_running_count(p_sitting_id uuid)
 RETURNS int

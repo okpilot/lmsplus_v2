@@ -83,7 +83,9 @@ test.describe('Invigilator start and close', () => {
     await page.goto(`/app/invigilation/${sittingId}`)
     await page.getByRole('button', { name: 'Close sitting' }).click()
     const dialog = page.getByRole('alertdialog')
-    await expect(dialog).toContainText('2 unstarted codes will be voided.')
+    await expect(dialog).toContainText(
+      '2 exams have not started: they will be marked absent. 2 unstarted codes will be voided.',
+    )
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(page.getByText(/^Open · /)).toBeVisible()
     await page.getByRole('button', { name: 'Close sitting' }).click()

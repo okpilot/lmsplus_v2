@@ -1,3 +1,4 @@
+import { LiveRefresh } from '@/app/app/invigilation/_components/live-refresh'
 import { requireAdmin } from '@/lib/auth/require-admin'
 import { PendingNoticesBanner } from '../_components/pending-notices-banner'
 import { PeopleSection } from '../_components/people-section'
@@ -30,6 +31,7 @@ export default async function SittingPage({ params, searchParams }: Readonly<Pag
           notDue={notDue}
           dayEnded={summary.dayEnded}
         />
+        <LiveRefresh enabled={summary.status === 'open' && !summary.dayEnded} />
         <PendingNoticesBanner count={summary.pendingRemovalNotices} sittingId={sitting.id} />
         <ResultBanner />
         <SittingCounts summary={summary} />

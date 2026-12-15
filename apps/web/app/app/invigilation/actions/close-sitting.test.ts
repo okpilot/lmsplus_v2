@@ -59,14 +59,33 @@ describe('closeSitting (staff)', () => {
     expect(mockRpc).not.toHaveBeenCalled()
   })
 
-  it.each(TOKENS)('maps token %s via SITTING_RPC_ERRORS, logs, no revalidate', async (token) => {
-    mockRpc.mockResolvedValue({ data: null, error: { message: token } })
+  it.each(TOKENS.filter((t) => t !== 'attempts_running'))(
+    'maps token %s via SITTING_RPC_ERRORS, logs, no revalidate',
+    async (token) => {
+      mockRpc.mockResolvedValue({ data: null, error: { message: token } })
+      expect(await closeSitting({ sittingId: SID })).toEqual({
+        success: false,
+        error: SITTING_RPC_ERRORS[token],
+      })
+      expect(console.error).toHaveBeenCalled()
+      expect(mockRevalidatePath).not.toHaveBeenCalled()
+    },
+  )
+
+  it('maps attempts_running and revalidates the staff and admin paths', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'attempts_running' } })
     expect(await closeSitting({ sittingId: SID })).toEqual({
       success: false,
-      error: SITTING_RPC_ERRORS[token],
+      error: SITTING_RPC_ERRORS.attempts_running,
     })
-    expect(console.error).toHaveBeenCalled()
-    expect(mockRevalidatePath).not.toHaveBeenCalled()
+    for (const p of [
+      '/app/invigilation',
+      `/app/invigilation/${SID}`,
+      '/app/admin/internal-exams',
+      `/app/admin/internal-exams/sittings/${SID}`,
+    ]) {
+      expect(mockRevalidatePath).toHaveBeenCalledWith(p)
+    }
   })
 
   it('returns the fallback for an unknown error and never the raw message', async () => {
@@ -82,7 +101,6 @@ describe('closeSitting (staff)', () => {
     expect(await closeSitting({ sittingId: SID })).toEqual({
       success: true,
       codesVoided: 4,
-      attemptsRunning: 1,
       absentCount: 2,
     })
     for (const p of [
@@ -100,7 +118,6 @@ describe('closeSitting (staff)', () => {
     expect(await closeSitting({ sittingId: SID })).toEqual({
       success: true,
       codesVoided: 0,
-      attemptsRunning: 0,
       absentCount: 0,
     })
   })
