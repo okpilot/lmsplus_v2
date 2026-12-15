@@ -7,7 +7,8 @@
     ".claude/hooks/run-security-auditor.prompt-config.test.mjs",
     ".claude/hooks/run-security-auditor.notimeout.test.mjs",
     ".claude/hooks/run-security-auditor.diff-fail.test.mjs",
-    ".claude/hooks/run-security-auditor.refs.test.mjs"
+    ".claude/hooks/run-security-auditor.refs.test.mjs",
+    ".claude/hooks/run-security-auditor.attrs.test.mjs"
   ],
   "mutations": [
     {
@@ -705,6 +706,22 @@
       "replace": "if [ -t 0 ]; then\n  exit 0",
       "expectRed": ["exits 1 and names pre-push when stdin is a terminal"],
       "note": "A terminal stdin approves the push instead of blocking."
+    },
+    {
+      "id": "run-security-auditor-attr-source-unexported",
+      "find": "export GIT_ATTR_SOURCE\n",
+      "replace": "",
+      "expectRed": ["shows the LLM a secret line in a .ts file the pushed branch marks -diff"],
+      "note": "The pushed branch's .gitattributes hides diff lines from the audit."
+    },
+    {
+      "id": "run-security-auditor-attr-probe-ignored",
+      "find": "rev-parse --git-dir >/dev/null 2>&1 || {",
+      "replace": "rev-parse --git-dir >/dev/null 2>&1 || true || {",
+      "expectRed": [
+        "exits 1 naming git 2.41 and never calls the auditor when git lacks --attr-source"
+      ],
+      "note": "A git without --attr-source passes the probe."
     }
   ]
 }
