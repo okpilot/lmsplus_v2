@@ -149,6 +149,7 @@
       "find": "git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$RANGE\" 2>/dev/null",
       "replace": "git diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$RANGE\" 2>/dev/null",
       "expectRed": [
+        "fallback scan still finds a secret a textconv driver hides on the upstream diff",
         "shows the LLM a secret line a local textconv driver would hide on the upstream diff"
       ],
       "note": "Drops --no-textconv from the per-ref \"$RANGE\" diff — a local diff.hide.textconv driver then empties a committed secret from DIFF_FULL, so the fallback scan finds nothing."
@@ -168,6 +169,7 @@
       "find": "    PART=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$r\" -- \\\n",
       "replace": "    PART=$(git diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$r\" -- \\\n",
       "expectRed": [
+        "LLM receives the secret from the filtered diff under a textconv driver (large diff path)",
         "shows the LLM a migration secret a local textconv driver would hide on the filtered diff"
       ],
       "note": "Drops --no-textconv from the large-diff filtered-pathspec call — a local textconv driver then hides the SQL file's content from the filtered DIFF sent to the LLM, which sees no secret and the validating shim returns BLOCKED."
