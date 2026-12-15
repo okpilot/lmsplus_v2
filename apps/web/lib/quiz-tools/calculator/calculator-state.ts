@@ -112,7 +112,9 @@ function setAngle(state: CalculatorState, angle: AngleMode): CalculatorState {
 function toggleDms(state: CalculatorState): CalculatorState {
   if (state.status === 'editing') {
     const r = equals(state)
-    return r.status === 'result' ? { ...r, resultFormat: 'dms', result: render(r.ans, 'dms') } : r
+    if (r.status !== 'result') return r
+    const resultFormat = r.resultFormat === 'dms' ? 'decimal' : 'dms'
+    return { ...r, resultFormat, result: render(r.ans, resultFormat) }
   }
   if (state.status !== 'result' || state.result === null) return state
   const resultFormat = state.resultFormat === 'dms' ? 'decimal' : 'dms'
@@ -214,7 +216,8 @@ export function calculatorReducer(
     next.powerTail !== null &&
     action.type !== 'power' &&
     action.type !== 'shift' &&
-    action.type !== 'setAngle'
+    action.type !== 'setAngle' &&
+    action.type !== 'toggleDms'
   if (!clearShift && !clearTail) return next
   return {
     ...next,

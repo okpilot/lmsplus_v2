@@ -335,11 +335,20 @@ describe('degrees-minutes-seconds display', () => {
     expect(calculatorReducer(dms, { type: 'toggleDms' }).result).toBe('12.5')
   })
 
-  it('shows a marked expression in degrees-minutes-seconds when toggled while editing', () => {
+  it('shows a marked expression in decimal when toggled while editing, the other format from what equals shows', () => {
     expect(calculatorReducer(withInput("51°30'+0°45'"), { type: 'toggleDms' })).toMatchObject({
       status: 'result',
-      result: `52°15'0"`,
-      resultFormat: 'dms',
+      result: '52.25',
+      resultFormat: 'decimal',
+    })
+  })
+
+  it('converts a typed degrees-minutes angle to decimal when toggled while editing', () => {
+    expect(calculatorReducer(withInput("51°30'"), { type: 'toggleDms' })).toMatchObject({
+      status: 'result',
+      ans: 51.5,
+      result: '51.5',
+      resultFormat: 'decimal',
     })
   })
 
@@ -659,6 +668,18 @@ describe('power key after a number', () => {
   it('removes the whole 10 and caret with DEL after the 10ˣ key on an empty input', () => {
     expect(run([power10, { type: 'delete' }]).input).toBe('')
   })
+
+  it.each([
+    ['eˣ', powerE],
+    ['10ˣ', power10],
+  ])(
+    'clears the whole template with DEL after the %s key then a failed degrees toggle',
+    (_n, key) => {
+      const toggled = run([key, { type: 'toggleDms' }])
+      expect(toggled.status).toBe('error')
+      expect(run([key, { type: 'toggleDms' }, { type: 'delete' }]).input).toBe('')
+    },
+  )
 
   it('removes the whole multiplication sign and e caret with DEL right after the eˣ key', () => {
     const s = run([{ type: 'insert', text: '2' }, powerE, { type: 'delete' }])
