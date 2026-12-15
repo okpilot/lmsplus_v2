@@ -324,8 +324,43 @@ describe('degrees-minutes-seconds display', () => {
     expect(typeThenEquals(`51°30'÷0°15'`)).toMatchObject({ result: '206', resultFormat: 'decimal' })
   })
 
-  it('returns the identical state when toggling while editing', () => {
-    const s = withInput('2+3')
+  it('shows the typed value in degrees-minutes-seconds when toggled while editing, then back to decimal', () => {
+    const dms = calculatorReducer(withInput('12.5'), { type: 'toggleDms' })
+    expect(dms).toMatchObject({
+      status: 'result',
+      ans: 12.5,
+      result: `12°30'0"`,
+      resultFormat: 'dms',
+    })
+    expect(calculatorReducer(dms, { type: 'toggleDms' }).result).toBe('12.5')
+  })
+
+  it('shows a marked expression in decimal when toggled while editing, the other format from what equals shows', () => {
+    expect(calculatorReducer(withInput("51°30'+0°45'"), { type: 'toggleDms' })).toMatchObject({
+      status: 'result',
+      result: '52.25',
+      resultFormat: 'decimal',
+    })
+  })
+
+  it('converts a typed degrees-minutes angle to decimal when toggled while editing', () => {
+    expect(calculatorReducer(withInput("51°30'"), { type: 'toggleDms' })).toMatchObject({
+      status: 'result',
+      ans: 51.5,
+      result: '51.5',
+      resultFormat: 'decimal',
+    })
+  })
+
+  it('reports a syntax error when toggled while editing an incomplete expression', () => {
+    expect(calculatorReducer(withInput('2+'), { type: 'toggleDms' })).toMatchObject({
+      status: 'error',
+      result: 'Syntax ERROR',
+    })
+  })
+
+  it('returns the identical state when toggling an empty input while editing', () => {
+    const s = withInput('')
     expect(calculatorReducer(s, { type: 'toggleDms' })).toBe(s)
   })
 
@@ -633,6 +668,18 @@ describe('power key after a number', () => {
   it('removes the whole 10 and caret with DEL after the 10ˣ key on an empty input', () => {
     expect(run([power10, { type: 'delete' }]).input).toBe('')
   })
+
+  it.each([
+    ['eˣ', powerE],
+    ['10ˣ', power10],
+  ])(
+    'clears the whole template with DEL after the %s key then a failed degrees toggle',
+    (_n, key) => {
+      const toggled = run([key, { type: 'toggleDms' }])
+      expect(toggled.status).toBe('error')
+      expect(run([key, { type: 'toggleDms' }, { type: 'delete' }]).input).toBe('')
+    },
+  )
 
   it('removes the whole multiplication sign and e caret with DEL right after the eˣ key', () => {
     const s = run([{ type: 'insert', text: '2' }, powerE, { type: 'delete' }])
