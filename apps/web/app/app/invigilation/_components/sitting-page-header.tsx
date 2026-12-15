@@ -34,6 +34,7 @@ function headerActions(view: SittingView) {
           status={s.status}
           notDue={s.notDue}
           running={s.running}
+          finished={s.finished}
           unstartedCodes={s.unstartedCodes}
         />
       )}

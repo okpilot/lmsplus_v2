@@ -20,6 +20,7 @@ export const SITTING_RPC_ERRORS: Record<string, string> = {
   sitting_not_due:
     'Too early: a sitting can start from its UTC day. Edit the date to run it earlier.',
   sitting_not_open: 'This sitting is not open.',
+  attempts_running: 'An exam in this sitting is still running.',
   sitting_has_attempts: 'A candidate has already taken an exam in this sitting.',
   scheduled_in_past: 'The sitting date must be today or later (UTC).',
   invigilator_not_found:

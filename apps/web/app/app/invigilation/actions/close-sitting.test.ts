@@ -15,6 +15,7 @@ const RPC = 'close_exam_sitting'
 const FALLBACK = 'Failed to close sitting'
 const TOKENS = [
   'admin_not_found',
+  'attempts_running',
   'not_admin',
   'not_authenticated',
   'sitting_closed',

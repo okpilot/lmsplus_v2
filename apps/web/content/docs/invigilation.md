@@ -3,3 +3,5 @@
 Invigilators watch an exam sitting, admit students, add notes and end or extend attempts.
 
 Open a student's row to see the exam code and copy it. An administrator sees the codes of all sittings. An invigilator sees the codes of their own sittings only.
+
+A sitting cannot be closed while a student is still writing. When all started exams are finished, the page asks whether to close the sitting.

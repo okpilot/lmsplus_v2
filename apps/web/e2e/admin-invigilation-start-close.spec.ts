@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { endSittingSessions } from './helpers/end-sitting-sessions'
 import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
 import { seedSitting } from './helpers/exam-sitting-seed'
 import { signInAsInstructor } from './helpers/instructor-sign-in'
@@ -65,7 +66,7 @@ test.describe('Invigilator start and close', () => {
     await page.context().close()
   })
 
-  test('close dialog states running and unstarted counts; cancel keeps open; confirm closes', async ({
+  test('close dialog states the unstarted count; cancel keeps open; confirm closes', async ({
     browser,
   }) => {
     const { userId } = await ensureInstructorTestUser()
@@ -77,13 +78,12 @@ test.describe('Invigilator start and close', () => {
         { name: 'E2E StartClose Waiting', entries: [{ state: 'live' }, { state: 'live' }] },
       ],
     })
+    await endSittingSessions(sittingId)
     const page = await signInAsInstructor(browser)
     await page.goto(`/app/invigilation/${sittingId}`)
     await page.getByRole('button', { name: 'Close sitting' }).click()
     const dialog = page.getByRole('alertdialog')
-    await expect(dialog).toContainText(
-      '1 candidate is still writing — they keep their time. 2 unstarted codes will be voided.',
-    )
+    await expect(dialog).toContainText('2 unstarted codes will be voided.')
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(page.getByText(/^Open · /)).toBeVisible()
     await page.getByRole('button', { name: 'Close sitting' }).click()

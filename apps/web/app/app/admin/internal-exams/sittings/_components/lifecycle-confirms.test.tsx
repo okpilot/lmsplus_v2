@@ -112,11 +112,11 @@ describe('LifecycleConfirms', () => {
     expect(m.toastSuccess).not.toHaveBeenCalled()
   })
 
-  it('closes the sitting and toasts voided, running and absent counts', async () => {
+  it('closes the sitting and toasts voided and absent counts', async () => {
     m.close.mockResolvedValue({
       success: true,
       codesVoided: 1,
-      attemptsRunning: 2,
+      attemptsRunning: 0,
       absentCount: 4,
     })
     ui('close')
@@ -125,7 +125,7 @@ describe('LifecycleConfirms', () => {
     expect(m.refresh).not.toHaveBeenCalled()
     expect(m.close).toHaveBeenCalledWith({ sittingId: 'sit-1' })
     expect(m.toastSuccess).toHaveBeenCalledWith('Sitting closed.', {
-      description: '1 code voided, 2 running, 4 absent.',
+      description: '1 code voided, 4 absent.',
     })
   })
 

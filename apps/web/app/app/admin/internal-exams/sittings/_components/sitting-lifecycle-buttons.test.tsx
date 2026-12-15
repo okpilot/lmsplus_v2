@@ -32,7 +32,7 @@ const sitting = (status: string) => ({
   invigilatorActive: true,
 })
 const summary = {
-  attemptsRunning: 2,
+  attemptsRunning: 0,
   entriesNotStarted: 3,
   studentsNotStarted: 2,
   entriesWithoutCode: 0,
@@ -64,6 +64,25 @@ describe('SittingLifecycleButtons', () => {
     ui('open')
     expect(screen.getByRole('button', { name: 'Close sitting' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Start sitting' })).not.toBeInTheDocument()
+  })
+
+  it('disables Close sitting with the reason while attempts run', () => {
+    render(
+      <SittingLifecycleButtons
+        sitting={sitting('open') as never}
+        summary={{ ...summary, attemptsRunning: 2 } as never}
+        notDue={false}
+        dayEnded={false}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Close sitting' })).toBeDisabled()
+    expect(screen.getByText('2 students are still writing.')).toBeInTheDocument()
+  })
+
+  it('shows no reason when no attempt runs', () => {
+    ui('open')
+    expect(screen.getByRole('button', { name: 'Close sitting' })).toBeEnabled()
+    expect(screen.queryByText(/still writing/)).not.toBeInTheDocument()
   })
 
   it('disables Start sitting when the sitting is not yet due', () => {
@@ -156,7 +175,7 @@ describe('SittingLifecycleButtons', () => {
     ui('open')
     await user.click(screen.getByRole('button', { name: 'Close sitting' }))
     expect(await screen.findByText('Close sitting?')).toBeInTheDocument()
-    expect(screen.getByText(/2 attempts running will continue to the end\./)).toBeInTheDocument()
+    expect(screen.queryByText(/will continue to the end/)).not.toBeInTheDocument()
     expect(screen.getByText(/3 exams \(2 students\) have not started/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Keep open' })).toBeInTheDocument()
   })

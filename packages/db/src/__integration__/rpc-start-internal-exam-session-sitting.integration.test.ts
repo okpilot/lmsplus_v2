@@ -572,7 +572,7 @@ describe('RPC: start_internal_exam_session sitting redeem gate (#1777)', () => {
       for (const r of rs) expect(r.error?.code, JSON.stringify(r.error)).not.toBe('40P01')
     }
 
-    it('AC-RACE: redeem || Close ends started or code_voided, never consumed after close', async () => {
+    it('AC-RACE: redeem || Close ends started with attempts_running, or code_voided with Close ok', async () => {
       const s = await student('race-close')
       for (let i = 0; i < RACE_N; i++) {
         const w = await world(s, { day: 0, state: 'open' })
@@ -582,7 +582,7 @@ describe('RPC: start_internal_exam_session sitting redeem gate (#1777)', () => {
         ])
         noDeadlock(r, c)
         expect(['ok', 'code_voided']).toContain(msg(r))
-        expect(msg(c)).toBe('ok')
+        expect(msg(c)).toBe(msg(r) === 'ok' ? 'attempts_running' : 'ok')
         expect((await codeRow(w.id)).consumed_at !== null).toBe(msg(r) === 'ok')
         await resetSessions(s.id)
       }

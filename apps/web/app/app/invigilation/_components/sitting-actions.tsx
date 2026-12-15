@@ -1,6 +1,10 @@
 'use client'
 
-import { START_CONFIRM_TEXT } from '@/app/app/admin/internal-exams/sittings/_utils/copy'
+import {
+  START_CONFIRM_TEXT,
+  stillWritingText,
+} from '@/app/app/admin/internal-exams/sittings/_utils/copy'
+import { plural } from '@/app/app/admin/internal-exams/sittings/_utils/plural'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import type { SittingStatus } from '@/lib/utils/sitting-status'
@@ -15,6 +19,7 @@ type Props = {
   status: SittingStatus
   notDue: boolean
   running: number
+  finished: number
   unstartedCodes: number
 }
 
@@ -46,12 +51,26 @@ function StartControl({ notDue, c }: Readonly<{ notDue: boolean; c: Controls }>)
 
 function CloseControl({
   running,
+  finished,
   unstartedCodes,
   c,
-}: Readonly<{ running: number; unstartedCodes: number; c: Controls }>) {
+}: Readonly<{ running: number; finished: number; unstartedCodes: number; c: Controls }>) {
   return (
     <>
-      <Button variant="destructive" onClick={() => c.open('close')}>
+      {running > 0 && (
+        <p className="text-caption text-muted-foreground">{stillWritingText(running)}</p>
+      )}
+      {running === 0 && finished > 0 && (
+        <div className="text-caption text-muted-foreground">
+          <p>All started exams are finished. Close the sitting?</p>
+          {unstartedCodes > 0 && (
+            <p>
+              {plural(unstartedCodes, 'code')} {unstartedCodes === 1 ? 'is' : 'are'} not used yet.
+            </p>
+          )}
+        </div>
+      )}
+      <Button variant="destructive" disabled={running > 0} onClick={() => c.open('close')}>
         Close sitting
       </Button>
       {c.confirm === 'close' && (
@@ -59,7 +78,7 @@ function CloseControl({
           open
           onOpenChange={(o) => (o ? c.open('close') : c.dismiss())}
           title="Close sitting?"
-          description={closeDialogText({ running, unstarted: unstartedCodes })}
+          description={closeDialogText({ unstarted: unstartedCodes })}
           confirmLabel="Close sitting"
           pending={c.pending}
           error={c.error}
@@ -75,6 +94,7 @@ export function SittingActions({
   status,
   notDue,
   running,
+  finished,
   unstartedCodes,
 }: Readonly<Props>) {
   const c = useConfirmAction((which: ConfirmWhich) =>
@@ -86,7 +106,7 @@ export function SittingActions({
       {status === 'scheduled' ? (
         <StartControl notDue={notDue} c={c} />
       ) : (
-        <CloseControl running={running} unstartedCodes={unstartedCodes} c={c} />
+        <CloseControl running={running} finished={finished} unstartedCodes={unstartedCodes} c={c} />
       )}
     </div>
   )

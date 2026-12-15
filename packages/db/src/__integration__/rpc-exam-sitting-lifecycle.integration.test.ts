@@ -159,6 +159,8 @@ async function buildWorld(tag: string) {
     clients,
     userIds,
     bUserIds,
+    /** Extra org A student, removed by teardown. */
+    student: (t: string) => mk(orgA, t, 'student', userIds),
     async teardown() {
       const errors: unknown[] = []
       let orgsClean = true
@@ -510,7 +512,7 @@ describe('RPC: start, close, cancel exam sitting', () => {
     expect((await w.sittingRow(staleB)).status).toBe('open')
   })
 
-  it('AC-29: Close voids unused codes, counts running and absent, leaves consumed codes alone', async () => {
+  it('AC-29: Close with a running attempt is attempts_running and changes nothing; after the attempt finishes it voids unused codes and counts absent', async () => {
     const id = await w.sitting({ day: 0, state: 'open' })
     const eUnused = await w.enter(id, w.s1, w.subA)
     const eRunning = await w.enter(id, w.s2, w.subA)
@@ -521,13 +523,24 @@ describe('RPC: start, close, cancel exam sitting', () => {
     const cRunning = await w.code(eRunning, { consumedBy: running })
     const cDone = await w.code(eDone, { consumedBy: done })
 
+    expectToken(await close(id), 'attempts_running')
+    expect(await w.sittingRow(id)).toMatchObject({ status: 'open', closed_at: null })
+    expect((await w.codeRow(unused)).voided_at).toBeNull()
+    expect(await w.audits('exam_sitting.closed', id)).toHaveLength(0)
+
+    const fin = await w.clients.s2.rpc('finish_quiz_session', {
+      p_session_id: running,
+      p_device_id: null,
+    })
+    expect(fin.error).toBeNull()
+
     const row = rowOf(must(await close(id), 'close'))
 
-    expect(row).toMatchObject({ codes_voided: 1, attempts_running: 1, absent_count: 1 })
+    expect(row).toMatchObject({ codes_voided: 1, attempts_running: 0, absent_count: 1 })
     expect(row.closed_at).toBeTruthy()
     expect(await w.audits('exam_sitting.closed', id).then((a) => a[0]?.metadata)).toMatchObject({
       codes_voided: 1,
-      attempts_running: 1,
+      attempts_running: 0,
       absent_count: 1,
       automatic: false,
     })
@@ -540,18 +553,63 @@ describe('RPC: start, close, cancel exam sitting', () => {
     )
     expect(voidAudits).toHaveLength(1)
     expect(voidAudits[0]?.metadata.reason).toBe('sitting_closed')
-    const fin = await w.clients.s2.rpc('finish_quiz_session', {
-      p_session_id: running,
-      p_device_id: null,
-    })
-    expect(fin.error).toBeNull()
-    const sessionRow = await admin
-      .from('quiz_sessions')
-      .select('ended_at')
-      .eq('id', running)
-      .single()
-    expect(sessionRow.error).toBeNull()
-    expect(sessionRow.data?.ended_at).toEqual(expect.any(String))
+  })
+
+  it('AC-29: Close is attempts_running for an admin and an invigilator alike', async () => {
+    for (const client of [w.clients.a1, w.clients.i1]) {
+      const id = await w.sitting({ day: 0, state: 'open', invigilator: w.i1 })
+      const entry = await w.enter(id, w.s1, w.subA)
+      await w.code(entry, { consumedBy: await w.session(w.s1, w.subA, { ended: false }) })
+      expectToken(await client.rpc('close_exam_sitting', { p_sitting_id: id }), 'attempts_running')
+      expect((await w.sittingRow(id)).status).toBe('open')
+      await w.resetSessions()
+    }
+  })
+
+  it('AC-29: Close works once the running attempt is ended by staff or past its deadline', async () => {
+    for (const how of ['ended', 'deadline'] as const) {
+      const id = await w.sitting({ day: 0, state: 'open' })
+      const entry = await w.enter(id, w.s1, w.subA)
+      const session = await w.session(w.s1, w.subA, { ended: false })
+      await w.code(entry, { consumedBy: session })
+      expectToken(await close(id), 'attempts_running')
+      const patch =
+        how === 'ended'
+          ? { ended_at: new Date().toISOString() }
+          : { time_limit_seconds: 60, started_at: new Date(Date.now() - 600_000).toISOString() }
+      must(await admin.from('quiz_sessions').update(patch).eq('id', session).select('id'), how)
+      expect(rowOf(must(await close(id), `close after ${how}`)).attempts_running).toBe(0)
+      await w.resetSessions()
+    }
+  })
+
+  it('AC-29: more than 25 overdue unsettled attempts do not block Close', async () => {
+    const id = await w.sitting({ day: 0, state: 'open' })
+    const students: string[] = []
+    for (let i = 0; i < 26; i++) students.push(await w.student(`ov${i}`))
+    for (const student of students) {
+      const entry = await w.enter(id, student, w.subA)
+      const session = await w.session(student, w.subA, { ended: false })
+      must(
+        await admin
+          .from('quiz_sessions')
+          .update({ time_limit_seconds: 60 })
+          .eq('id', session)
+          .select('id'),
+        'overdue',
+      )
+      await w.code(entry, { consumedBy: session })
+    }
+    expect(rowOf(must(await close(id), 'close')).attempts_running).toBe(0)
+    expect((await w.sittingRow(id)).status).toBe('closed')
+  }, 120_000)
+
+  it('AC-29: the automatic close of a day-ended sitting with a running attempt does not raise', async () => {
+    const id = await w.sitting({ day: -2, state: 'open', invigilator: w.i1 })
+    const entry = await w.enter(id, w.s1, w.subA)
+    await w.code(entry, { consumedBy: await w.session(w.s1, w.subA, { ended: false }) })
+    must(await w.clients.i1.rpc('get_invigilation_sitting', { p_sitting_id: id }), 'lazy close')
+    expect(await w.sittingRow(id)).toMatchObject({ status: 'closed', ended_automatically: true })
   })
 
   it('AC-29: Close of a scheduled sitting is sitting_not_open and a second Close is sitting_closed', async () => {
