@@ -57,6 +57,14 @@ fi
 
 git rev-parse --verify -q 'origin/master^{commit}' >/dev/null 2>&1 || scope_fail "'origin/master' does not resolve"
 
+# The pushed branch's .gitattributes (-diff, binary) must not hide diff lines: read attributes from the empty tree.
+GIT_ATTR_SOURCE=$(git hash-object -t tree /dev/null)
+export GIT_ATTR_SOURCE
+git --attr-source="$GIT_ATTR_SOURCE" rev-parse --git-dir >/dev/null 2>&1 || {
+  echo "[security-auditor] git >= 2.41 is required (--attr-source); this git ignores GIT_ATTR_SOURCE. BLOCKING." >&2
+  exit 1
+}
+
 # Each distinct non-delete pushed sha: audit the WHOLE branch (origin/master...sha).
 ZERO_RE='^0+$'
 SHA_RE='^([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$'
