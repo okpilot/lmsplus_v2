@@ -261,7 +261,11 @@ describe('getFilteredCount — aggregation from grouped rpc rows', () => {
       expect.stringContaining('[getFilteredCount]'),
       'rpc boom',
     )
-    expect(mockCapture).toHaveBeenCalledWith(rpcError)
+    expect(mockCapture).toHaveBeenCalledWith(expect.any(Error))
+    const captured = mockCapture.mock.calls[0]?.[0]
+    expect(captured).toBeInstanceOf(Error)
+    expect((captured as Error).message).toContain('get_filtered_question_counts error')
+    expect((captured as Error).message).toContain('rpc boom')
     consoleSpy.mockRestore()
   })
 

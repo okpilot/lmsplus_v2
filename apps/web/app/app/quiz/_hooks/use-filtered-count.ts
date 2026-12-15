@@ -126,8 +126,7 @@ export function useFilteredCount(preload?: PreloadPromise): FilteredCountState {
       filters: QuestionFilterValue[],
       calcMode: CalcMode = 'all',
       imageMode: ImageMode = 'all',
-      // Study/Discovery passes 'multiple_choice' so the count matches the MC-only
-      // fetch; the quiz/exam paths omit it (type-agnostic count) (#1008).
+      // Study/Discovery passes 'multiple_choice' (MC-only fetch); quiz/exam omit it (#1008).
       questionType?: 'multiple_choice',
     ) {
       setCountError(false)

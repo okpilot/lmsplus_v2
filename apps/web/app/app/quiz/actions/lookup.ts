@@ -46,42 +46,49 @@ const FilteredCountSchema = z.object({
 
 export type FilteredCountResult = FilteredCounts & { error?: 'auth' | 'failed' }
 
+const FAILED: FilteredCountResult = { count: 0, byTopic: {}, bySubtopic: {}, error: 'failed' }
+
+async function countFromRpc(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+  p: z.infer<typeof FilteredCountSchema>,
+): Promise<FilteredCountResult> {
+  // undefined → null to RPC = unconstrained (whole subject pool); [] → empty array = match nothing (topic_id = ANY('{}') is always false).
+  // p_calc_mode / p_has_image are literal enums the RPC reads directly ('all' = unrestricted via CASE ELSE) — pass them through without stripping.
+  // p_question_type: 'multiple_choice' on the Study/Discovery path, omitted (SQL DEFAULT NULL, no restriction) on the quiz/exam paths (#1008).
+  const { data, error } = await supabase.rpc('get_filtered_question_counts', {
+    p_subject_id: p.subjectId,
+    p_topic_ids: p.topicIds ?? null,
+    p_subtopic_ids: p.subtopicIds ?? null,
+    p_filters: p.filters.filter((f) => f !== 'all'),
+    p_calc_mode: p.calcMode,
+    p_has_image: p.imageMode,
+    p_question_type: p.questionType,
+  })
+  if (error) {
+    console.error('[getFilteredCount] get_filtered_question_counts error:', error.message)
+    Sentry.captureException(
+      new Error(`[getFilteredCount] get_filtered_question_counts error: ${error.message}`),
+    )
+    return FAILED
+  }
+  if (!Array.isArray(data)) {
+    console.error('[getFilteredCount] get_filtered_question_counts returned non-array data')
+    Sentry.captureException(new Error('get_filtered_question_counts returned non-array data'))
+    return FAILED
+  }
+  return sumFilteredCountRows(data)
+}
+
 export async function getFilteredCount(input: unknown): Promise<FilteredCountResult> {
-  const empty: FilteredCountResult = { count: 0, byTopic: {}, bySubtopic: {} }
   const supabase = await createServerSupabaseClient()
-  if (!(await verifySessionUser(supabase))) return { ...empty, error: 'auth' }
+  if (!(await verifySessionUser(supabase))) return { ...FAILED, error: 'auth' }
 
   let parsed: z.infer<typeof FilteredCountSchema>
   try {
     parsed = FilteredCountSchema.parse(input)
   } catch {
     console.error('[getFilteredCount] Invalid input')
-    return { ...empty, error: 'failed' }
+    return FAILED
   }
-  const { subjectId, topicIds, subtopicIds, filters, calcMode, imageMode, questionType } = parsed
-
-  // undefined → null to RPC = unconstrained (whole subject pool); [] → empty array = match nothing (topic_id = ANY('{}') is always false).
-  // p_calc_mode / p_has_image are literal enums the RPC reads directly ('all' = unrestricted via CASE ELSE) — pass them through without stripping.
-  // p_question_type: 'multiple_choice' on the Study/Discovery path, omitted (SQL DEFAULT NULL, no restriction) on the quiz/exam paths (#1008).
-  const { data, error } = await supabase.rpc('get_filtered_question_counts', {
-    p_subject_id: subjectId,
-    p_topic_ids: topicIds ?? null,
-    p_subtopic_ids: subtopicIds ?? null,
-    p_filters: filters.filter((f) => f !== 'all'),
-    p_calc_mode: calcMode,
-    p_has_image: imageMode,
-    p_question_type: questionType,
-  })
-  if (error) {
-    console.error('[getFilteredCount] get_filtered_question_counts error:', error.message)
-    Sentry.captureException(error)
-    return { ...empty, error: 'failed' }
-  }
-  if (!Array.isArray(data)) {
-    console.error('[getFilteredCount] get_filtered_question_counts returned non-array data')
-    Sentry.captureException(new Error('get_filtered_question_counts returned non-array data'))
-    return { ...empty, error: 'failed' }
-  }
-
-  return sumFilteredCountRows(data)
+  return countFromRpc(supabase, parsed)
 }
