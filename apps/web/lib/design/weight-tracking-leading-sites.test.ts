@@ -9,7 +9,6 @@ const A = 'app/app/'
 const U = 'components/ui/'
 
 const LABEL_STRONG = [
-  `${A}_components/feedback-panel.tsx`,
   `${A}_components/question-card.tsx`,
   `${A}admin/dashboard/_components/weak-topics-list.tsx`,
   `${A}admin/internal-exams/_components/attempts-table.tsx`,

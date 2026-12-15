@@ -1,7 +1,6 @@
 {
   "_": "W1 weak-only tests, grandfathered. SHRINK-ONLY: enforced by .claude/hooks/check-weak-assertions.mjs, whose enforcement path never writes this file. Regenerate with --update-baseline and REVIEW THE DIFF.",
   "W1:apps/web/app/app/_components/bottom-tab-bar.test.tsx@93586c41da768c6d#0": "it('places the sheet after the More button in DOM order', async () => {",
-  "W1:apps/web/app/app/_components/session-answer-block.test.tsx@abc38eefbe0c90fb#0": "it('renders FeedbackPanel when state is feedback and feedbackData is present', () => {",
   "W1:apps/web/app/app/admin/dashboard/sessions/[id]/_components/admin-report-card-extensions.test.tsx@a7b11f666abbcbac#0": "it('places the extensions block between the result summary and the breakdown', () => {",
   "W1:apps/web/app/app/admin/exam-config/_components/config-form-dialog.test.tsx@e41a64f0981da153#0": "it('renders the dialog title with subject code and name', () => {",
   "W1:apps/web/app/app/admin/exam-config/_components/config-form-dialog.test.tsx@6b9736b24aec22f6#0": "it('shows distribution total and totalQuestions in the summary line', () => {",
