@@ -40,7 +40,7 @@ export const INITIAL_CALCULATOR_STATE: CalculatorState = {
 }
 
 const ANS_PREFIX_OPERATORS = ['+', '-', '−', '×', '÷', '*', '/', '^', '²', '⁻¹']
-const LAST_TOKEN = /(?:a?(?:sin|cos|tan)|log|ln)\($|Ans$|⁻¹$|[\s\S]$/u
+const LAST_TOKEN = /·(?:10|e)\^$|(?:a?(?:sin|cos|tan)|log|ln)\($|Ans$|⁻¹$|[\s\S]$/u
 const OPERAND_OPENERS = ['-', '−', '+', '×', '*', '÷', '/', '^', '(', '√']
 const NUMBER_END = /[\d.°'"]$/u
 const DMS_MARKER = /[°'"]/u
@@ -70,7 +70,7 @@ function insert(state: CalculatorState, text: string): CalculatorState {
 /** 10ˣ / eˣ key: after a number or angle marker the power multiplies it, as on the Casio. */
 function power(state: CalculatorState, base: '10' | 'e'): CalculatorState {
   const multiplies = state.status !== 'result' && NUMBER_END.test(state.input)
-  const tail = `${multiplies ? '×' : ''}${base}^`
+  const tail = `${multiplies ? '·' : ''}${base}^`
   const next = insert(state, tail)
   return next === state ? state : { ...next, powerTail: tail }
 }
