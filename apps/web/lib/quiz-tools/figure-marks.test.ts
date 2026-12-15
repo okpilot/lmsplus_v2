@@ -118,6 +118,16 @@ describe('sanitiseMark', () => {
     expect(sanitiseMark({ id: 1, colour: 'green', kind: 'pen', points: [] })).toBe(null)
   })
 
+  it('drops marks with null points without throwing', () => {
+    const bad = [
+      { id: 1, colour: 'red', kind: 'pen', points: [null] },
+      { id: 1, colour: 'red', kind: 'pen', points: null },
+      { ...line(7), a: null },
+      { ...line(7), b: null },
+    ] as unknown as Parameters<typeof sanitiseMark>[0][]
+    for (const m of bad) expect(sanitiseMark(m)).toBe(null)
+  })
+
   it('keeps an in-range mark as given', () => {
     expect(sanitiseMark(line(7))).toEqual(line(7))
   })

@@ -143,7 +143,8 @@ export type ToolsAction =
   | { type: 'marks/clear'; questionId: string }
   | { type: 'marks/erase'; questionId: string; ids: readonly number[] }
 
-const finitePt = (p: Pt): boolean => Number.isFinite(p.x) && Number.isFinite(p.y)
+const finitePt = (p: Pt): boolean =>
+  p != null && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.y)
 
 function toFront(s: ToolsState, tool: ToolId): ToolsState {
   return { ...s, open: [...s.open.filter((t) => t !== tool), tool] }
@@ -191,6 +192,7 @@ function sanitisePencil(mark: NewPencilMark): NewPencilMark | undefined {
       }
     case 'path': {
       if (
+        !Array.isArray(mark.pts) ||
         mark.pts.length < 1 ||
         !mark.pts.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))
       )

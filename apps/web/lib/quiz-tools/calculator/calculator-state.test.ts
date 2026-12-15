@@ -406,16 +406,38 @@ describe('negate on a result', () => {
 })
 
 describe('negate after an operator or opening bracket', () => {
-  it('negates the next operand after the 10ˣ glue sign', () => {
+  it('DEL removes the whole ·10^ piece', () => {
     const s = run([
       { type: 'insert', text: '2' },
       { type: 'power', base: '10' },
       { type: 'insert', text: '3' },
+      { type: 'delete' },
     ])
-    let cur = s
-    for (let i = 0; i < 4; i++) cur = calculatorReducer(cur, { type: 'delete' })
-    expect(cur.input).toBe('2·')
-    expect(calculatorReducer(cur, { type: 'negate' }).input).toBe('2·-')
+    expect(s.input).toBe('2·10^')
+    expect(calculatorReducer(s, { type: 'delete' }).input).toBe('2')
+  })
+
+  it('DEL removes the whole ·e^ piece', () => {
+    const s = run([
+      { type: 'insert', text: '2' },
+      { type: 'power', base: 'e' },
+      { type: 'insert', text: '1' },
+      { type: 'delete' },
+      { type: 'delete' },
+    ])
+    expect(s.input).toBe('2')
+  })
+
+  it('never leaves a lone · after DEL following 8÷2 and 10ˣ', () => {
+    const s = run([
+      { type: 'insert', text: '8÷2' },
+      { type: 'power', base: '10' },
+      { type: 'insert', text: '3' },
+      { type: 'delete' },
+      { type: 'delete' },
+      { type: 'insert', text: '5' },
+    ])
+    expect(s.input).toBe('8÷25')
   })
 
   const press = (input: string) => calculatorReducer(withInput(input), { type: 'negate' })
@@ -660,7 +682,7 @@ describe('power key after a number', () => {
     const s = run([{ type: 'insert', text: '2' }, power10, { type: 'insert', text: '3' }])
     const once = run([{ type: 'delete' }], s)
     expect(once.input).toBe('2·10^')
-    expect(run([{ type: 'delete' }], once).input).toBe('2·10')
+    expect(run([{ type: 'delete' }], once).input).toBe('2')
   })
 
   it('keeps the power template fresh only until the next non-shift action', () => {

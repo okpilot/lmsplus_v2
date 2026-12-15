@@ -485,6 +485,19 @@ describe('pencil mark sanitising', () => {
     expect(m.pts).toHaveLength(2000)
   })
 
+  it('ignores a path with null pts without throwing', () => {
+    const s = pencil({ ...base, kind: 'path', pts: null as unknown as [number, number][] })
+    expect(s).toBe(initialToolsState)
+  })
+
+  it('ignores a null card or window position without throwing', () => {
+    const nul = null as unknown as { x: number; y: number }
+    expect(toolsReducer(initialToolsState, { type: 'card/move', pos: nul })).toBe(initialToolsState)
+    expect(
+      toolsReducer(initialToolsState, { type: 'window/move', tool: 'calculator', pos: nul }),
+    ).toBe(initialToolsState)
+  })
+
   it('drops a path with no points', () => {
     const s = pencil({ ...base, kind: 'path', pts: [] })
     expect(s).toBe(initialToolsState)

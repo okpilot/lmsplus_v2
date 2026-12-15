@@ -438,7 +438,13 @@ describe('evaluateExpression glued power sign', () => {
     expect(r.ok).toBe(false)
   })
 
-  it('multiplies 2·3 to 6', () => {
-    expect(evaluateExpression('2·3', DEG)).toEqual({ ok: true, value: 6 })
+  it.each(['2·3', '8÷2·-3', '2·-10^2'])('rejects %s as a syntax error', (input) => {
+    expect(evaluateExpression(input, DEG)).toEqual({ ok: false, error: 'syntax' })
+  })
+
+  it('still reads 1÷1.5·10^-3', () => {
+    const r = evaluateExpression('1÷1.5·10^-3', DEG)
+    if (!r.ok) throw new Error(r.error)
+    expect(r.value).toBeCloseTo(666.666666667, 6)
   })
 })

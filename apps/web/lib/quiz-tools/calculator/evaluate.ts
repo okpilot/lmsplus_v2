@@ -274,10 +274,20 @@ function divide(p: Parser, a: number, b: number): number {
   return b === 0 ? fail(p) : check(p, a / b)
 }
 
+function startsGluedPower(p: Parser): boolean {
+  const base = p.tokens[p.pos + 1]
+  const isBase =
+    (base?.kind === 'num' && base.value === 10) || (base?.kind === 'sym' && base.sym === 'e')
+  const caret = p.tokens[p.pos + 2]
+  return isBase && caret?.kind === 'sym' && caret.sym === '^'
+}
+
 function parseImplicit(p: Parser): number {
   let left = parseUnary(p)
   for (;;) {
-    if (accept(p, '·')) {
+    if (peekSym(p) === '·') {
+      if (!startsGluedPower(p)) throw new SyntaxFail()
+      p.pos += 1
       left = check(p, left * parseUnary(p))
       continue
     }
