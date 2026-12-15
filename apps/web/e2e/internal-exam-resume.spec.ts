@@ -3,8 +3,8 @@
  *
  * Covers: a student starts an internal exam, reloads the browser tab mid-flow,
  * and the same /app/quiz/session/<id> URL reopens the exam with its answers from
- * the server. With nothing left in the browser, the recovery banner on
- * /app/internal-exam links to that URL.
+ * the server. With nothing left in the browser, /app/internal-exam shows
+ * /app/exam-running, whose Return to exam link opens that URL.
  *
  * Seed dependency: apps/web/scripts/seed-exam-eval.ts. Assumes admin
  * (admin@lmsplus.local) and the dedicated internal-exam student fixture
@@ -118,7 +118,7 @@ test.describe('internal exam — refresh resume', () => {
     }
   })
 
-  test('navigating to /app/internal-exam mid-session shows the recovery banner', async ({
+  test('navigating to /app/internal-exam mid-session shows the exam-running screen', async ({
     context: adminCtx,
   }) => {
     const code = await issueCode()
@@ -129,20 +129,17 @@ test.describe('internal exam — refresh resume', () => {
       const sessionUrl = page.url()
 
       // Leave nothing in the browser so only the server-side active session remains.
-      // The /app/internal-exam page must surface a banner.
       await page.evaluate(() => {
         localStorage.clear()
         sessionStorage.clear()
       })
 
       await page.goto('/app/internal-exam')
-      await expect(page.getByRole('heading', { name: 'Internal Exam' })).toBeVisible()
-      await expect(page.getByTestId('internal-exam-recovery-banner')).toBeVisible({
-        timeout: 10_000,
-      })
+      await expect(page).toHaveURL(/\/app\/exam-running$/)
+      await expect(page.getByText('You have an exam running.')).toBeVisible()
 
-      // The Resume link opens the exam's own session URL.
-      await page.getByTestId('resume-internal-exam-link').click()
+      // Return to exam opens the exam's own session URL.
+      await page.getByRole('link', { name: 'Return to exam' }).click()
       await page.waitForURL(SESSION_ID_URL, { timeout: 10_000 })
       expect(page.url()).toBe(sessionUrl)
       await expect(page.getByText(/Question \d/)).toBeVisible({ timeout: 10_000 })

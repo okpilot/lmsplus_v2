@@ -53,7 +53,7 @@ lmsplusv2/                          # Monorepo root (Turborepo + pnpm)
 │       ├── scripts/                # Import and seed scripts
 │       ├── e2e/                    # Playwright E2E specs
 │       │   └── redteam/            # Security red-team specs
-│       └── proxy.ts                # Next.js middleware (auth/consent gating)
+│       └── proxy.ts                # Next.js middleware (auth/consent/exam-block gating)
 │
 ├── packages/
 │   ├── db/                         # Database package

@@ -5,6 +5,7 @@ import { safeNextPath } from '@/lib/auth/safe-next-path'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 import { checkConsentGate } from '@/lib/consent/consent-gate'
 import { CONSENT_COOKIE } from '@/lib/consent/versions'
+import { checkExamBlockGate } from '@/lib/exam/exam-block-gate'
 
 /** Sets `next` on a redirect target when a validated path is present, otherwise leaves the URL bare. */
 function withNext(url: URL, next: string | null): URL {
@@ -44,7 +45,85 @@ function forwardAntiCacheHeaders(source: NextResponse, target: NextResponse): vo
   }
 }
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
+type ProxySupabase = ReturnType<typeof createMiddlewareSupabaseClient>['supabase']
+type Redirect = (url: URL) => Response
+
+function makeRedirectWithCookies(response: NextResponse): Redirect {
+  return (url) => {
+    const redirect = NextResponse.redirect(url)
+    for (const cookie of response.cookies.getAll()) {
+      redirect.cookies.set(cookie)
+    }
+    forwardAntiCacheHeaders(response, redirect)
+    applySecurityHeaders(redirect)
+    return redirect
+  }
+}
+
+type GateInput = {
+  request: NextRequest
+  supabase: ProxySupabase
+  user: { id: string } | null
+  redirectWithCookies: Redirect
+}
+
+/** Recovery sessions can only access /auth/reset-password — block everything else. */
+function recoveryGate({ request, user, redirectWithCookies }: GateInput): Response | null {
+  const recoveryPending = request.cookies.get('__recovery_pending')?.value === '1'
+  if (recoveryPending && user) {
+    return redirectWithCookies(new URL('/auth/reset-password', request.url))
+  }
+  return null
+}
+
+/** Protect /app/* routes — redirect to login, carrying the requested path so login can return to it. */
+function authGate({ request, user, redirectWithCookies }: GateInput): Response | null {
+  if (!request.nextUrl.pathname.startsWith('/app') || user) return null
+  const next = safeNextPath(request.nextUrl.pathname + request.nextUrl.search)
+  return redirectWithCookies(withNext(new URL('/', request.url), next))
+}
+
+function consentGate({ request, user, redirectWithCookies }: GateInput): Response | null {
+  const { pathname, search } = request.nextUrl
+  if (!pathname.startsWith('/app') || !user) return null
+  return checkConsentGate({
+    userId: user.id,
+    cookieValue: request.cookies.get(CONSENT_COOKIE)?.value,
+    nextPath: safeNextPath(pathname + search),
+    requestUrl: request.url,
+    redirectWithCookies,
+  })
+}
+
+async function examGate({
+  request,
+  supabase,
+  user,
+  redirectWithCookies,
+}: GateInput): Promise<Response | null> {
+  const { pathname } = request.nextUrl
+  if (!pathname.startsWith('/app') || !user) return null
+  return checkExamBlockGate({
+    method: request.method,
+    pathname,
+    supabase,
+    requestUrl: request.url,
+    redirectWithCookies,
+  })
+}
+
+/**
+ * Redirect authenticated users away from the login page to the dashboard, or to the path they
+ * originally requested (e.g. from an emailed /app/... link). Error messages (e.g. expired
+ * recovery links) are preserved.
+ */
+function loginPageGate({ request, user, redirectWithCookies }: GateInput): Response | null {
+  const { pathname, searchParams } = request.nextUrl
+  if (pathname !== '/' || !user || searchParams.has('error')) return null
+  const next = safeNextPath(searchParams.get('next'))
+  return redirectWithCookies(new URL(next ?? '/app/dashboard', request.url))
+}
+
 export async function proxy(request: NextRequest): Promise<Response> {
   // Cast needed: @playwright/test causes a duplicate next.js install with incompatible internal types
   const { supabase, response } = createMiddlewareSupabaseClient(
@@ -58,53 +137,22 @@ export async function proxy(request: NextRequest): Promise<Response> {
   // Expire a leftover legacy deployment-pin cookie; nothing sets one any more.
   if (request.cookies.has('__vdpl')) response.cookies.delete('__vdpl')
 
-  const { pathname } = request.nextUrl
-
-  function redirectWithCookies(url: URL) {
-    const redirect = NextResponse.redirect(url)
-    for (const cookie of response.cookies.getAll()) {
-      redirect.cookies.set(cookie)
-    }
-    forwardAntiCacheHeaders(response, redirect)
-    applySecurityHeaders(redirect)
-    return redirect
+  const input: GateInput = {
+    request,
+    supabase,
+    user,
+    redirectWithCookies: makeRedirectWithCookies(response),
   }
 
-  // Recovery sessions can only access /auth/reset-password — block everything else
-  const recoveryPending = request.cookies.get('__recovery_pending')?.value === '1'
-  if (recoveryPending && user) {
-    return redirectWithCookies(new URL('/auth/reset-password', request.url))
-  }
-
-  // Protect /app/* routes — redirect to login if not authenticated, carrying the
-  // originally-requested path so login can return the student to it afterwards.
-  if (pathname.startsWith('/app') && !user) {
-    const next = safeNextPath(pathname + request.nextUrl.search)
-    return redirectWithCookies(withNext(new URL('/', request.url), next))
-  }
-
-  // Consent gate — requires auth on /app/*.
-  if (pathname.startsWith('/app') && user) {
-    const nextPath = safeNextPath(pathname + request.nextUrl.search)
-    const consentResponse = checkConsentGate({
-      userId: user.id,
-      cookieValue: request.cookies.get(CONSENT_COOKIE)?.value,
-      nextPath,
-      requestUrl: request.url,
-      redirectWithCookies,
-    })
-    if (consentResponse) return consentResponse
-  }
-
-  // Redirect authenticated users away from login page to dashboard, or to the
-  // path they originally requested (e.g. from an emailed /app/... link).
-  // But preserve error messages (e.g. expired recovery links)
-  if (pathname === '/' && user && !request.nextUrl.searchParams.has('error')) {
-    const next = safeNextPath(request.nextUrl.searchParams.get('next'))
-    return redirectWithCookies(new URL(next ?? '/app/dashboard', request.url))
-  }
-
-  return response
+  // Order matters: recovery, auth, consent, exam block, login page.
+  return (
+    recoveryGate(input) ??
+    authGate(input) ??
+    consentGate(input) ??
+    (await examGate(input)) ??
+    loginPageGate(input) ??
+    response
+  )
 }
 
 export const config = {
