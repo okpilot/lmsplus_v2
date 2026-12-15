@@ -35,6 +35,19 @@ import { assertUsable } from './spawn.testkit.mjs'
 const DEFAULT_COMMITTED_CONTENT = 'base\nchanged\n'
 
 /**
+ * Bind the `hide` textconv driver to `pattern` on the attacker's own machine: the driver in the
+ * repo's local config, the attribute in `.git/info/attributes`. Neither is ever committed.
+ *
+ * @param {string} repoDir  the test's temp repo
+ * @param {string} pattern  attribute pattern the driver applies to (e.g. `secret.txt`)
+ */
+function bindLocalTextconvDriver(repoDir, pattern) {
+  gitFactory(repoDir)(['config', 'diff.hide.textconv', 'sh -c true'])
+  mkdirSync(join(repoDir, '.git', 'info'), { recursive: true })
+  writeFileSync(join(repoDir, '.git', 'info', 'attributes'), `${pattern} diff=hide\n`)
+}
+
+/**
  * Build a repo with a real `origin` upstream with `master` pushed, then a COMMITTED change on
  * top — the hook's `"$RANGE"` diff is a commit-to-commit comparison, not a
  * working-tree one, so content must land in a real commit to be visible on it at all. Without an
@@ -44,20 +57,20 @@ const DEFAULT_COMMITTED_CONTENT = 'base\nchanged\n'
  * @param {string} shimBody     a full shebang script written to the shim's `claude` executable
  * @param {Record<string, string>} files  path -> content committed on top of the pushed base
  * @param {boolean} [textconv]  also hide `secret.txt` behind a local, never-committed
- *                              `diff.hide.textconv` driver, mirroring an attacker's own machine
+ *                              `diff.hide.textconv` driver and `.git/info/attributes` entry,
+ *                              mirroring an attacker's own machine
  */
 function buildUpstreamRepo(prefix, shimBody, files, textconv = false) {
   const { scratch, shimDir, repoDir } = initShimScratch(prefix, shimBody)
   const remoteDir = join(scratch, 'remote.git')
   mkdirSync(remoteDir, { recursive: true })
-  if (textconv) writeFileSync(join(repoDir, '.gitattributes'), 'secret.txt diff=hide\n')
   initBareRemote(remoteDir)
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
   git(['branch', '-M', 'master'])
   git(['push', '-q', '-u', 'origin', 'master'])
-  if (textconv) git(['config', 'diff.hide.textconv', 'sh -c true'])
+  if (textconv) bindLocalTextconvDriver(repoDir, 'secret.txt')
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(repoDir, name)), { recursive: true })
     writeFileSync(join(repoDir, name), content)
@@ -292,16 +305,14 @@ function setupLargeTextconvUpstreamShimRepo(shimBody) {
   const { scratch, shimDir, repoDir } = initShimScratch('sec-aud-large-tc-', shimBody)
   const remoteDir = join(scratch, 'remote.git')
   mkdirSync(remoteDir, { recursive: true })
-  // .gitattributes must be committed before the diff that includes the SQL file
-  writeFileSync(join(repoDir, '.gitattributes'), '*.sql diff=hide\n')
   initBareRemote(remoteDir)
   const git = gitFactory(repoDir)
   commitInit(git)
   git(['remote', 'add', 'origin', remoteDir])
   git(['branch', '-M', 'master'])
   git(['push', '-q', '-u', 'origin', 'master'])
-  // Local textconv driver — never committed (mirrors the attacker's own machine config)
-  git(['config', 'diff.hide.textconv', 'sh -c true'])
+  // Local driver and attribute — never committed (mirrors the attacker's own machine config)
+  bindLocalTextconvDriver(repoDir, '*.sql')
   // Large file: >3000 lines triggers the hook's large-diff filtered-pathspec branch
   const bigContent = `${Array.from({ length: 3001 }, (_, i) => `dummy line ${i + 1}`).join('\n')}\n`
   writeFileSync(join(repoDir, 'bigfile.txt'), bigContent)

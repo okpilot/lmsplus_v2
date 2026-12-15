@@ -7,7 +7,8 @@
     ".claude/hooks/run-security-auditor.prompt-config.test.mjs",
     ".claude/hooks/run-security-auditor.notimeout.test.mjs",
     ".claude/hooks/run-security-auditor.diff-fail.test.mjs",
-    ".claude/hooks/run-security-auditor.refs.test.mjs"
+    ".claude/hooks/run-security-auditor.refs.test.mjs",
+    ".claude/hooks/run-security-auditor.attrs.test.mjs"
   ],
   "mutations": [
     {
@@ -15,6 +16,9 @@
       "find": "set -euo pipefail",
       "replace": "set -euo pipefail\n\nexit() { command exit 0; }",
       "expectRed": [
+        "blocks via the fallback scan when the CLI fails and the branch marks the secret file -diff",
+        "blocks via the fallback scan when the CLI fails and the branch marks the secret file binary",
+        "exits 1 naming git 2.41 and never calls the auditor when git lacks --attr-source",
         "fallback scan still finds a secret color.ui=always hides on the upstream diff",
         "fallback scan still finds a .env file diff.noprefix=true hides on the upstream diff",
         "blocks the push when the security audit returns a BLOCKED verdict",
@@ -60,6 +64,11 @@
       "find": "  echo \"[security-auditor] Push approved.\"\n  exit 0\n",
       "replace": "  echo \"[security-auditor] Push approved.\"\n  exit 1\n",
       "expectRed": [
+        "shows the LLM a secret line in a .ts file the pushed branch marks -diff",
+        "shows the LLM a secret line in a .ts file the pushed branch marks binary",
+        "shows the secret-pattern section a key line from a -diff file when the diff is over the line cap",
+        "shows the LLM a secret line a local textconv driver would hide on the upstream diff",
+        "shows the LLM a migration secret a local textconv driver would hide on the filtered diff",
         "approves the push when the security audit returns a clean APPROVED verdict",
         "LLM receives the secret from the filtered diff under a textconv driver (large diff path)",
         "LLM receives the secret from the filtered diff under GIT_EXTERNAL_DIFF (large diff path)",
@@ -125,6 +134,8 @@
       "find": "  if [ \"$ISSUES\" -gt 0 ]; then\n    echo \"[security-auditor] Found $ISSUES issue(s) in fallback scan. Push blocked.\"\n    exit 1\n  fi",
       "replace": "  if [ \"$ISSUES\" -gt 0 ]; then\n    echo \"[security-auditor] Found $ISSUES issue(s) in fallback scan. Push blocked.\"\n    exit 0\n  fi",
       "expectRed": [
+        "blocks via the fallback scan when the CLI fails and the branch marks the secret file -diff",
+        "blocks via the fallback scan when the CLI fails and the branch marks the secret file binary",
         "blocks the push via the fallback scan when the CLI fails and a secret is in the diff",
         "names the secret in the agent-failed branch when the diff is larger than the pipe buffer",
         "names the .env finding in the agent-failed branch when the diff is larger than the pipe buffer",
@@ -138,7 +149,8 @@
       "find": "git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$RANGE\" 2>/dev/null",
       "replace": "git diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$RANGE\" 2>/dev/null",
       "expectRed": [
-        "fallback scan still finds a secret a textconv driver hides on the upstream diff"
+        "fallback scan still finds a secret a textconv driver hides on the upstream diff",
+        "shows the LLM a secret line a local textconv driver would hide on the upstream diff"
       ],
       "note": "Drops --no-textconv from the per-ref \"$RANGE\" diff — a local diff.hide.textconv driver then empties a committed secret from DIFF_FULL, so the fallback scan finds nothing."
     },
@@ -157,7 +169,8 @@
       "find": "    PART=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$r\" -- \\\n",
       "replace": "    PART=$(git diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$r\" -- \\\n",
       "expectRed": [
-        "LLM receives the secret from the filtered diff under a textconv driver (large diff path)"
+        "LLM receives the secret from the filtered diff under a textconv driver (large diff path)",
+        "shows the LLM a migration secret a local textconv driver would hide on the filtered diff"
       ],
       "note": "Drops --no-textconv from the large-diff filtered-pathspec call — a local textconv driver then hides the SQL file's content from the filtered DIFF sent to the LLM, which sees no secret and the validating shim returns BLOCKED."
     },
@@ -417,6 +430,13 @@
       "find": "  RANGE=\"origin/master...$lsha\"\n",
       "replace": "  RANGE=\"$rsha...$lsha\"\n",
       "expectRed": [
+        "shows the LLM a secret line in a .ts file the pushed branch marks -diff",
+        "blocks via the fallback scan when the CLI fails and the branch marks the secret file -diff",
+        "shows the LLM a secret line in a .ts file the pushed branch marks binary",
+        "blocks via the fallback scan when the CLI fails and the branch marks the secret file binary",
+        "shows the secret-pattern section a key line from a -diff file when the diff is over the line cap",
+        "shows the LLM a secret line a local textconv driver would hide on the upstream diff",
+        "shows the LLM a migration secret a local textconv driver would hide on the filtered diff",
         "fallback scan still finds a secret color.ui=always hides on the upstream diff",
         "fallback scan still finds a .env file diff.noprefix=true hides on the upstream diff",
         "blocks the push when the security audit returns a BLOCKED verdict",
@@ -530,6 +550,14 @@
       "find": "PUSH_LINES=$(cat)\n",
       "replace": "PUSH_LINES=$(cat >/dev/null)\n",
       "expectRed": [
+        "shows the LLM a secret line in a .ts file the pushed branch marks -diff",
+        "blocks via the fallback scan when the CLI fails and the branch marks the secret file -diff",
+        "shows the LLM a secret line in a .ts file the pushed branch marks binary",
+        "blocks via the fallback scan when the CLI fails and the branch marks the secret file binary",
+        "shows the secret-pattern section a key line from a -diff file when the diff is over the line cap",
+        "exits 1 naming git 2.41 and never calls the auditor when git lacks --attr-source",
+        "shows the LLM a secret line a local textconv driver would hide on the upstream diff",
+        "shows the LLM a migration secret a local textconv driver would hide on the filtered diff",
         "fallback scan still finds a secret color.ui=always hides on the upstream diff",
         "fallback scan still finds a .env file diff.noprefix=true hides on the upstream diff",
         "blocks the push when the security audit returns a BLOCKED verdict",
@@ -610,6 +638,7 @@
       "find": "      PART=$(git diff --no-textconv --no-ext-diff --no-color \"$r\" --stat 2>/dev/null) || STAT_RC=$?\n",
       "replace": "      PART=\"\"\n",
       "expectRed": [
+        "shows the secret-pattern section a key line from a -diff file when the diff is over the line cap",
         "LLM receives no ANSI escapes from the --stat summary under color.ui=always (stat path)",
         "audits an over-cap ref with no security file by its stat while another ref has a security diff",
         "truncates the stat of an over-cap ref with no security path to its share of the cap",
@@ -639,6 +668,7 @@
       "find": "  if [ -n \"$SECRET_LINES\" ]; then",
       "replace": "  if false; then",
       "expectRed": [
+        "shows the secret-pattern section a key line from a -diff file when the diff is over the line cap",
         "shows the LLM a key-like line from a non-security file when the diff is filtered",
         "shows a real-length JWT from a non-security file when the diff is filtered",
         "shows a quoted JSON password key from a non-security file when the diff is filtered",
@@ -705,6 +735,28 @@
       "replace": "if [ -t 0 ]; then\n  exit 0",
       "expectRed": ["exits 1 and names pre-push when stdin is a terminal"],
       "note": "A terminal stdin approves the push instead of blocking."
+    },
+    {
+      "id": "run-security-auditor-attr-source-unexported",
+      "find": "export GIT_ATTR_SOURCE\n",
+      "replace": "",
+      "expectRed": [
+        "shows the LLM a secret line in a .ts file the pushed branch marks -diff",
+        "blocks via the fallback scan when the CLI fails and the branch marks the secret file -diff",
+        "shows the LLM a secret line in a .ts file the pushed branch marks binary",
+        "blocks via the fallback scan when the CLI fails and the branch marks the secret file binary",
+        "shows the secret-pattern section a key line from a -diff file when the diff is over the line cap"
+      ],
+      "note": "The pushed branch's .gitattributes hides diff lines from the audit."
+    },
+    {
+      "id": "run-security-auditor-attr-probe-ignored",
+      "find": "rev-parse --git-dir >/dev/null 2>&1 || {",
+      "replace": "rev-parse --git-dir >/dev/null 2>&1 || true || {",
+      "expectRed": [
+        "exits 1 naming git 2.41 and never calls the auditor when git lacks --attr-source"
+      ],
+      "note": "A git without --attr-source passes the probe."
     }
   ]
 }
