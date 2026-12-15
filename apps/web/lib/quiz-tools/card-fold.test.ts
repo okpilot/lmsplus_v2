@@ -15,6 +15,21 @@ describe('foldAnchor', () => {
       edge: 580,
     })
   })
+
+  it('anchors the bottom edge of a tall card whose top is above the midline but whose centre is below', () => {
+    expect(foldAnchor({ top: 364, height: 420, containerH: 800 })).toEqual({
+      anchor: 'bottom',
+      edge: 784,
+    })
+  })
+
+  it('folds a full-height card to the bottom and restores it to the top', () => {
+    const fold = foldAnchor({ top: 0, height: 600, containerH: 600 })
+    expect(fold).toEqual({ anchor: 'bottom', edge: 600 })
+    expect(foldedTop({ fold, height: 40, containerH: 600 })).toBe(560)
+    const back = foldAnchor({ top: 560, height: 40, containerH: 600 })
+    expect(foldedTop({ fold: back, height: 600, containerH: 600 })).toBe(0)
+  })
 })
 
 describe('foldedTop', () => {

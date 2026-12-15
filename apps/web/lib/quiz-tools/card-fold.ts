@@ -7,9 +7,9 @@ export interface Fold {
 
 const within = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n))
 
-/** The card edge that stays fixed when the card folds or restores: top edge above the container midline, else bottom edge. */
+/** The card edge that stays fixed when the card folds or restores: top edge when the card's centre is above the container midline, else bottom edge. */
 export function foldAnchor(a: { top: number; height: number; containerH: number }): Fold {
-  return a.top < a.containerH / 2
+  return a.top + a.height / 2 < a.containerH / 2
     ? { anchor: 'top', edge: a.top }
     : { anchor: 'bottom', edge: a.top + a.height }
 }
