@@ -100,6 +100,8 @@ Admin routes (`/app/admin` and `/app/admin/*`) are checked in two placements of 
 
 The layout does not gate its sibling page: Next renders them in one flight, and a soft navigation with a forged `Next-Router-State-Tree` renders only the page, skipping the layouts above it (red-team IL, `apps/web/e2e/redteam/admin-render-gate.spec.ts`). The per-page `requireAdmin()` is what keeps static page headings out of a non-admin response. Both calls share one verification per render (React `cache()`).
 
+**Docs routes:** `/app/docs` and `/app/docs/*`: `app/app/docs/layout.tsx` and each `page.tsx` (including `generateMetadata`) call `requireAdmin()` first; the search index (`buildDocSearchIndex`) is built in the layout after the check, so a non-admin response carries none of it. `proxy.ts` does no role lookup. Guard: `admin-pages-guard.test.ts` covers the docs root.
+
 A layout or page check does not protect a **Server Action**: it is reachable by a direct POST, and only the action's own `requireAdmin()` (Layer 2) stops it.
 
 **Layer 2 — Data placement (`apps/web/lib/auth/require-admin.ts`):**

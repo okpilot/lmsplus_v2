@@ -22,6 +22,14 @@
  * Vector IM — a soft-deleted admin with a live token. `requireAdmin()`'s
  * `deleted_at IS NULL` profile read is the only render gate left. Control arm:
  * the same session receives admin markup before the soft-delete.
+ *
+ * Vector QT — docs routes render gate (`/app/docs`, `/app/docs/roles`). A non-admin gets no docs
+ * markup, also under a forged router state tree. Covered by the `targets` loop in the test
+ * "IL: a non-admin never receives admin page output, including via a forged router state tree
+ * that skips the admin layout".
+ *
+ * Vector QU — the docs search index reaches admins only. Covered by the test
+ * "IL: the docs search index reaches the admin only".
  */
 import { type Browser, type BrowserContext, expect, test } from '@playwright/test'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
@@ -49,7 +57,19 @@ const VICTIM_FULL_NAME = 'Red Team redteam-victim'
 const ATTACKER_SHELL_NAME = 'Red Team redteam-attacker'
 
 type Credentials = { email: string; password: string; userId: string }
-type Target = { path: string; marker: string; mountedFrom: string[] }
+type Segment = string | [paramName: string, cacheKey: string, type: 'd', staticSiblings: null]
+type Target = {
+  path: string
+  marker: string
+  parent: 'admin' | 'docs'
+  mountedFrom: Segment[]
+}
+
+/** Dynamic `[slug]` segment as Next 16.5 serialises it (`DynamicSegmentTuple`, app-router-types.d.ts). */
+const slugSegment = (value: string): Segment => ['slug', value, 'd', null]
+
+/** A sentence of the Roles page: on /app/docs/overview only the docs search index carries it. */
+const SEARCH_INDEX_ONLY_PHRASE = 'A student cannot open an Admin page'
 
 async function signIn(browser: Browser, creds: Credentials): Promise<BrowserContext> {
   const context = await browser.newContext({ storageState: undefined })
@@ -68,11 +88,11 @@ async function signIn(browser: Browser, creds: Credentials): Promise<BrowserCont
   return context
 }
 
-/** FlightRouterState claiming `segments` (under /app/admin) is the mounted page. */
-function forgedTree(segments: string[]): string {
+/** FlightRouterState claiming `segments` (under /app/<parent>) is the mounted page. */
+function forgedTree(parent: 'admin' | 'docs', segments: Segment[]): string {
   let node: unknown = ['__PAGE__', {}]
   for (const seg of [...segments].reverse()) node = [seg, { children: node }]
-  const tree = ['', { children: ['app', { children: ['admin', { children: node }] }] }]
+  const tree = ['', { children: ['app', { children: [parent, { children: node }] }] }]
   return encodeURIComponent(JSON.stringify(tree))
 }
 
@@ -91,9 +111,9 @@ async function fetchBody(
   return { status: res.status(), body: await res.text(), location: res.headers().location ?? '' }
 }
 
-function rscHeaders(mountedFrom?: string[]): Record<string, string> {
+function rscHeaders(target?: Pick<Target, 'parent' | 'mountedFrom'>): Record<string, string> {
   const h: Record<string, string> = { RSC: '1' }
-  if (mountedFrom) h['Next-Router-State-Tree'] = forgedTree(mountedFrom)
+  if (target) h['Next-Router-State-Tree'] = forgedTree(target.parent, target.mountedFrom)
   return h
 }
 
@@ -162,31 +182,68 @@ test.describe('admin render gate without the proxy role check', () => {
       {
         path: '/app/admin/students?search=redteam-victim',
         marker: VICTIM_FULL_NAME,
+        parent: 'admin',
         mountedFrom: ['syllabus'],
       },
       {
         path: `/app/admin/dashboard/students/${victimUserId}`,
         marker: VICTIM_FULL_NAME,
+        parent: 'admin',
         mountedFrom: ['dashboard'],
       },
-      { path: '/app/admin/questions', marker: 'Question Editor', mountedFrom: ['syllabus'] },
-      { path: '/app/admin/syllabus', marker: 'Syllabus Manager', mountedFrom: ['questions'] },
-      { path: '/app/admin/exam-config', marker: 'Exam Configuration', mountedFrom: ['syllabus'] },
-      { path: '/app/admin/internal-exams', marker: 'Internal Exams', mountedFrom: ['syllabus'] },
+      {
+        path: '/app/admin/questions',
+        marker: 'Question Editor',
+        parent: 'admin',
+        mountedFrom: ['syllabus'],
+      },
+      {
+        path: '/app/admin/syllabus',
+        marker: 'Syllabus Manager',
+        parent: 'admin',
+        mountedFrom: ['questions'],
+      },
+      {
+        path: '/app/admin/exam-config',
+        marker: 'Exam Configuration',
+        parent: 'admin',
+        mountedFrom: ['syllabus'],
+      },
+      {
+        path: '/app/admin/internal-exams',
+        marker: 'Internal Exams',
+        parent: 'admin',
+        mountedFrom: ['syllabus'],
+      },
       {
         path: '/app/admin/dashboard',
         marker: 'Weakest Subject',
+        parent: 'admin',
         mountedFrom: ['syllabus'],
       },
       {
         path: `/app/admin/dashboard/sessions/${examId}`,
         marker: 'Session Report',
+        parent: 'admin',
         mountedFrom: ['syllabus'],
       },
       {
         path: `/app/admin/internal-exams/report?session=${examId}`,
         marker: VICTIM_FULL_NAME,
+        parent: 'admin',
         mountedFrom: ['syllabus'],
+      },
+      {
+        path: '/app/docs',
+        marker: 'The menu shows the pages that you can use.',
+        parent: 'docs',
+        mountedFrom: [slugSegment('roles')],
+      },
+      {
+        path: '/app/docs/roles',
+        marker: 'The server checks the role on each Admin page',
+        parent: 'docs',
+        mountedFrom: [],
       },
     ]
   })
@@ -214,7 +271,7 @@ test.describe('admin render gate without the proxy role check', () => {
     try {
       for (const t of targets) {
         // Control: the admin's forged partial-render request still renders the page.
-        const adminForged = await fetchBody(adminCtx, t.path, rscHeaders(t.mountedFrom))
+        const adminForged = await fetchBody(adminCtx, t.path, rscHeaders(t))
         expect(adminForged.status, `admin forged RSC ${t.path} -> ${adminForged.location}`).toBe(
           200,
         )
@@ -227,7 +284,7 @@ test.describe('admin render gate without the proxy role check', () => {
         expect(studentFull.body, `control: full RSC ${t.path} renders the /app shell`).toContain(
           ATTACKER_SHELL_NAME,
         )
-        const studentForged = await fetchBody(studentCtx, t.path, rscHeaders(t.mountedFrom))
+        const studentForged = await fetchBody(studentCtx, t.path, rscHeaders(t))
         expect(studentForged.body, `control: forged RSC ${t.path} skips the layouts`).not.toContain(
           ATTACKER_SHELL_NAME,
         )
@@ -246,13 +303,59 @@ test.describe('admin render gate without the proxy role check', () => {
           )
         }
 
-        const instructorForged = await fetchBody(instructorCtx, t.path, rscHeaders(t.mountedFrom))
+        const instructorForged = await fetchBody(instructorCtx, t.path, rscHeaders(t))
         const instructorLabel = `instructor forged RSC ${t.path} -> ${instructorForged.location}`
         expect(instructorForged.status, instructorLabel).toBe(200)
         expect(instructorForged.body, instructorLabel).not.toContain(t.marker)
         expect(instructorForged.body, instructorLabel).toMatch(
           /NEXT_REDIRECT;(?:replace|push);\/app\/dashboard;/,
         )
+      }
+    } finally {
+      await adminCtx.close()
+      await studentCtx.close()
+      await instructorCtx.close()
+    }
+  })
+
+  test('IL: the docs search index reaches the admin only', async ({ browser }) => {
+    const { attackerUserId } = await seedRedTeamUsers()
+    const instructor = await seedRedTeamInstructor()
+    const adminCtx = await signIn(browser, adminCreds)
+    const studentCtx = await signIn(browser, {
+      email: ATTACKER_EMAIL,
+      password: ATTACKER_PASSWORD,
+      userId: attackerUserId,
+    })
+    const instructorCtx = await signIn(browser, {
+      email: instructor.email,
+      password: instructor.password,
+      userId: instructor.instructorUserId,
+    })
+    const docsOverview = { parent: 'docs', mountedFrom: [] } as const
+    try {
+      // Control: the admin's full render of a docs page carries the index.
+      const adminFull = await fetchBody(adminCtx, '/app/docs/overview', rscHeaders())
+      expect(adminFull.body, 'control: admin full RSC carries the search index').toContain(
+        SEARCH_INDEX_ONLY_PHRASE,
+      )
+      for (const [who, ctx] of [
+        ['student', studentCtx],
+        ['instructor', instructorCtx],
+      ] as const) {
+        for (const path of ['/app/docs/overview', '/app/dashboard']) {
+          const responses = [
+            ['html', await fetchBody(ctx, path)],
+            ['rsc', await fetchBody(ctx, path, rscHeaders())],
+            ['forged rsc', await fetchBody(ctx, path, rscHeaders(docsOverview))],
+          ] as const
+          for (const [label, res] of responses) {
+            expect(
+              res.body,
+              `${who} ${label} ${path} must not carry the search index`,
+            ).not.toContain(SEARCH_INDEX_ONLY_PHRASE)
+          }
+        }
       }
     } finally {
       await adminCtx.close()
@@ -335,14 +438,15 @@ test.describe('admin render gate without the proxy role check', () => {
         userId: throwawayAdminId,
       })
       try {
-        const sample = targets.slice(0, 3)
+        const docsTarget = targets.find((t) => t.parent === 'docs')
+        const sample = [...targets.slice(0, 3), ...(docsTarget ? [docsTarget] : [])]
         for (const t of sample) {
-          const before = await fetchBody(ctx, t.path, rscHeaders(t.mountedFrom))
+          const before = await fetchBody(ctx, t.path, rscHeaders(t))
           expect(before.body, `control: active admin forged RSC ${t.path}`).toContain(t.marker)
         }
         await softDeleteUser(throwawayAdminId)
         for (const t of sample) {
-          for (const headers of [{}, rscHeaders(), rscHeaders(t.mountedFrom)]) {
+          for (const headers of [{}, rscHeaders(), rscHeaders(t)]) {
             const after = await fetchBody(ctx, t.path, headers)
             const label = `soft-deleted admin ${t.path} ${JSON.stringify(Object.keys(headers))}`
             expect(after.status, label).toBe(200)

@@ -26,12 +26,22 @@ describe('layout tokens (AC 1)', () => {
     ['spacing-icon-lg', '1.25rem'],
     ['spacing-icon-xl', '1.5rem'],
     ['container-field', '28ch'],
+    ['docs-header-h', '3.5rem'],
   ]
   for (const [name, value] of exact) {
     it(`--${name} is ${value}`, () => {
       expect(decl(name)).toBe(value)
     })
   }
+
+  it('docs anchor offsets clear the docs header; the narrow one also clears the on-this-page bar', () => {
+    expect(decl('docs-anchor-offset')).toBe(
+      'calc(var(--docs-header-h) + var(--spacing-control-lg) + var(--spacing-stack-lg))',
+    )
+    expect(decl('docs-anchor-offset-wide')).toBe(
+      'calc(var(--docs-header-h) + var(--spacing-stack-lg))',
+    )
+  })
 
   it('pool-bottom clears the safe area and the reload banner, not a tab bar', () => {
     expect(decl('pool-bottom')).toContain('safe-area-inset-bottom')

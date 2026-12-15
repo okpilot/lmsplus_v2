@@ -1,6 +1,6 @@
 # Internal exam
 
-An internal exam is an organisation exam that you start with a code from your instructor.
+An internal exam is an organisation exam that you start with a code from your administrator.
 
 A calculator is available in an internal exam. A flight computer is also available (computer and tablet only). A protractor and dividers are also available on a figure in the viewer.
 

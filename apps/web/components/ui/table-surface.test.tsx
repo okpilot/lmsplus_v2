@@ -18,6 +18,29 @@ describe('Table surface', () => {
     expect(container.querySelector('[data-slot="table-scroller"]')).toBeNull()
   })
 
+  it('is interactive by default: the table carries no static marker', () => {
+    const { container } = render(<Table />)
+    expect(container.querySelector('table')).not.toHaveAttribute('data-static')
+  })
+
+  it('marks a non-interactive table static', () => {
+    const { container } = render(<Table interactive={false} />)
+    expect(container.querySelector('table')).toHaveAttribute('data-static')
+  })
+
+  it('row hover is switched off inside a static table', () => {
+    const { container } = render(
+      <table>
+        <tbody>
+          <TableRow />
+        </tbody>
+      </table>,
+    )
+    expect((container.querySelector('tr') as HTMLElement).className).toContain(
+      'in-data-static:hover:bg-transparent',
+    )
+  })
+
   it('header has bg-muted and neutralises row hover', () => {
     const { container } = render(
       <table>

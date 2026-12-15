@@ -347,3 +347,13 @@ describe('next.config — CSP local Supabase hostname match', () => {
     },
   )
 })
+
+describe('next.config — docs file tracing', () => {
+  it('includes the docs content files in the bundle of both docs routes', async () => {
+    const config = await loadConfig('production')
+    expect(config.outputFileTracingIncludes).toEqual({
+      '/app/docs': ['./content/docs/**/*'],
+      '/app/docs/*': ['./content/docs/**/*'],
+    })
+  })
+})

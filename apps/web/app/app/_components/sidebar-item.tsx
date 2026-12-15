@@ -27,11 +27,14 @@ export function RowIcon({ paths }: Readonly<{ paths: string[] }>) {
   )
 }
 
-export function SidebarItem({ item, active }: Readonly<{ item: NavItem; active: boolean }>) {
+type SidebarItemProps = { item: NavItem; active: boolean; onClick?: () => void }
+
+export function SidebarItem({ item, active, onClick }: Readonly<SidebarItemProps>) {
   return (
     <Link
       href={item.href}
       aria-current={active ? 'page' : undefined}
+      onClick={onClick}
       className={`flex items-center transition-colors ${ROW_BASE} ${active ? NAV_ACTIVE : INACTIVE}`}
     >
       {item.icon && <NavIcon name={item.icon} className="size-icon-nav" />}

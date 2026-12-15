@@ -46,6 +46,8 @@ export const DARK: Record<ColourName, string> = {
   // destructive is lighter than danger so the /20 tint passes over muted and accent; foreground is the dark text colour on it
   destructive: DESTRUCTIVE,
   'destructive-foreground': 'oklch(0.2 0.01 25)',
+  // search match fill under foreground text (kit/highlight)
+  highlight: 'oklch(0.42 0.09 95)',
   data: 'oklch(0.6 0.019 260)',
   'data-strong': 'oklch(0.88 0.008 260)',
   'data-goal': 'oklch(0.7 0.12 150)',

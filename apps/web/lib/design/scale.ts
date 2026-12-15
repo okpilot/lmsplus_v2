@@ -42,6 +42,9 @@ export const TRACKING = { logo: '-0.055em', code: '0.1em', normal: '0em' } as co
 
 export const FONT_WEIGHTS = { normal: 400, medium: 500, semibold: 600 } as const
 
+// Line heights outside the type roles -> `leading-<k>`. prose: running text in kit/prose.
+export const LEADING = { prose: 1.75 } as const
+
 // Border, ring and outline widths. Consumed as `ring-focus`, `border-emphasis`, ...
 export const WIDTHS = {
   ring: { focus: '2px', select: '2px', surface: '1px' },
@@ -166,6 +169,11 @@ export const LAYOUT = {
     'minmax(0, 1fr) minmax(0, var(--container-reading)) minmax(calc(var(--spacing-rail) + var(--spacing-section)), 1fr)',
   'layout-saved-row': 'minmax(0, 1fr) var(--spacing-progress) auto',
   'session-header-h': '3.375rem',
+  // Docs: top bar height; anchor offset below the top bar plus the narrow "On this page" bar (hidden from `wide`).
+  'docs-header-h': '3.5rem',
+  'docs-anchor-offset':
+    'calc(var(--docs-header-h) + var(--spacing-control-lg) + var(--spacing-stack-lg))',
+  'docs-anchor-offset-wide': 'calc(var(--docs-header-h) + var(--spacing-stack-lg))',
   'panel-max': 'calc(100dvh - var(--session-header-h) - 2 * var(--spacing-section))',
   'layout-distribution': '1fr 80px 80px',
   'layout-label-value': 'auto 1fr',
@@ -233,8 +241,14 @@ export const STATE = { hover: '8%', pressed: '12%' }
 export const DESKTOP_FROM = '64rem'
 export const CONTROL_HEIGHT = { phone: '44px', desktop: '36px' }
 
-// Breakpoints are sm, lg, tiny only; tokens.css resets the stock namespace, so md/xl/2xl compile to nothing.
-export const BREAKPOINTS = { sm: '40rem', lg: DESKTOP_FROM, tiny: '23.4375rem' } as const
+// Breakpoints are sm, lg, tiny, wide only; tokens.css resets the stock namespace, so md/xl/2xl compile to nothing.
+// wide (1200px): the docs layout shows its right "On this page" column.
+export const BREAKPOINTS = {
+  sm: '40rem',
+  lg: DESKTOP_FROM,
+  tiny: '23.4375rem',
+  wide: '75rem',
+} as const
 
 export const typeSize = (role: TypeRole) => fluid(role.min, role.max)
 export const spacingValue = ([min, max]: readonly [number, number]) => fluid(min, max)

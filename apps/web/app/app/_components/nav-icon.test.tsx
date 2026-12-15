@@ -48,6 +48,12 @@ describe('NavIcon', () => {
     expect(container.querySelector('svg')).toBeInTheDocument()
   })
 
+  it('renders an SVG for the help-circle icon', () => {
+    const { container } = render(<NavIcon name="help-circle" />)
+    expect(container.querySelector('svg')).toBeInTheDocument()
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  })
+
   it('applies the supplied className to the shield-check SVG', () => {
     const { container } = render(<NavIcon name="shield-check" className="h-6 w-6" />)
     expect(container.querySelector('svg')).toHaveClass('h-6', 'w-6')

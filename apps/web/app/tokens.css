@@ -38,6 +38,7 @@
   --info-foreground: oklch(0.2 0.01 195);
   --destructive: oklch(0.5 0.17 25);
   --destructive-foreground: oklch(0.99 0 0);
+  --highlight: oklch(0.93 0.11 95);
   --data: oklch(0.61 0.009 255);
   --data-strong: oklch(0.4 0.009 255);
   --data-goal: oklch(0.59 0.15 150);
@@ -122,6 +123,7 @@
   --info-foreground: oklch(0.2 0.01 195);
   --destructive: oklch(0.88 0.08 25);
   --destructive-foreground: oklch(0.2 0.01 25);
+  --highlight: oklch(0.42 0.09 95);
   --data: oklch(0.6 0.019 260);
   --data-strong: oklch(0.88 0.008 260);
   --data-goal: oklch(0.7 0.12 150);
@@ -245,6 +247,7 @@
   --color-info-foreground: var(--info-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-highlight: var(--highlight);
   --color-data: var(--data);
   --color-data-strong: var(--data-strong);
   --color-data-goal: var(--data-goal);
@@ -352,6 +355,7 @@
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
+  --leading-prose: 1.75;
   --spacing-inline: 0.5rem;
   --spacing-stack: clamp(0.625rem, 0.5739rem + 0.2273vw, 0.75rem);
   --spacing-card: clamp(1rem, 0.7955rem + 0.9091vw, 1.5rem);
@@ -440,6 +444,9 @@
   --layout-session: minmax(0, 1fr) minmax(0, var(--container-reading)) minmax(calc(var(--spacing-rail) + var(--spacing-section)), 1fr);
   --layout-saved-row: minmax(0, 1fr) var(--spacing-progress) auto;
   --session-header-h: 3.375rem;
+  --docs-header-h: 3.5rem;
+  --docs-anchor-offset: calc(var(--docs-header-h) + var(--spacing-control-lg) + var(--spacing-stack-lg));
+  --docs-anchor-offset-wide: calc(var(--docs-header-h) + var(--spacing-stack-lg));
   --panel-max: calc(100dvh - var(--session-header-h) - 2 * var(--spacing-section));
   --layout-distribution: 1fr 80px 80px;
   --layout-label-value: auto 1fr;
@@ -472,6 +479,7 @@
   --breakpoint-sm: 40rem;
   --breakpoint-lg: 64rem;
   --breakpoint-tiny: 23.4375rem;
+  --breakpoint-wide: 75rem;
   --radius-*: initial;
   --radius-control: 0.5rem;
   --radius-card: 0.75rem;

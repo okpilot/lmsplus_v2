@@ -4,7 +4,12 @@ import type * as React from 'react'
 
 import { cn } from '@/lib/utils'
 
-function Table({ className, ...props }: Readonly<React.ComponentProps<'table'>>) {
+type TableProps = React.ComponentProps<'table'> & {
+  /** False for a read-only table: rows do not highlight on hover. */
+  interactive?: boolean
+}
+
+function Table({ className, interactive = true, ...props }: Readonly<TableProps>) {
   return (
     <div
       data-slot="table-container"
@@ -12,6 +17,7 @@ function Table({ className, ...props }: Readonly<React.ComponentProps<'table'>>)
     >
       <table
         data-slot="table"
+        data-static={interactive ? undefined : ''}
         className={cn('w-full caption-bottom text-body', className)}
         {...props}
       />
@@ -54,7 +60,7 @@ function TableRow({ className, ...props }: Readonly<React.ComponentProps<'tr'>>)
     <tr
       data-slot="table-row"
       className={cn(
-        'border-b transition-colors hover:bg-muted data-[state=selected]:bg-muted',
+        'border-b transition-colors hover:bg-muted in-data-static:hover:bg-transparent data-[state=selected]:bg-muted',
         className,
       )}
       {...props}

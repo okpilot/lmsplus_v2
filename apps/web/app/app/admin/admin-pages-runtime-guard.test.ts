@@ -1,6 +1,6 @@
 // Covers: every admin page.tsx default export rejects with the admin-check error before rendering.
 // Complements the static AST check in admin-pages-guard.test.ts.
-import { readdirSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -14,6 +14,7 @@ const ADMIN_DIR = __dirname
 const SENTINEL = new Error('admin check failed')
 
 function pageFiles(dir: string): string[] {
+  if (!existsSync(dir)) return []
   const entries = readdirSync(dir, { withFileTypes: true })
   const own = entries
     .filter((e) => e.isFile() && e.name === 'page.tsx')
@@ -23,20 +24,25 @@ function pageFiles(dir: string): string[] {
   )
 }
 
-const pages = pageFiles(ADMIN_DIR)
-  .sort()
-  .map((abs) => [relative(ADMIN_DIR, abs), abs] as const)
+const ROOTS = [ADMIN_DIR, join(ADMIN_DIR, '..', 'docs')]
 
 type PageModule = {
-  default: (props: { params: Promise<{ id: string }>; searchParams: Promise<object> }) => unknown
+  default: (props: {
+    params: Promise<{ id: string; slug: string }>
+    searchParams: Promise<object>
+  }) => unknown
 }
 
-describe('admin pages runtime guard', () => {
+describe.each(ROOTS)('admin-only pages runtime guard under %s', (root) => {
+  const pages = pageFiles(root)
+    .sort()
+    .map((abs) => [relative(root, abs), abs] as const)
+
   beforeEach(() => {
     vi.resetAllMocks()
   })
 
-  it('discovers the admin pages including the root page', () => {
+  it('discovers the pages including the root page', () => {
     expect(pages.length).toBeGreaterThan(0)
     expect(pages.map(([rel]) => rel)).toContain('page.tsx')
   })
@@ -49,7 +55,7 @@ describe('admin pages runtime guard', () => {
     await expect(
       Promise.resolve(
         mod.default({
-          params: Promise.resolve({ id: '00000000-0000-4000-8000-000000000000' }),
+          params: Promise.resolve({ id: '00000000-0000-4000-8000-000000000000', slug: 'overview' }),
           searchParams: Promise.resolve({}),
         }),
       ),

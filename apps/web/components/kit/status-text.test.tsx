@@ -25,6 +25,23 @@ describe('StatusText', () => {
     expect(container.querySelector('svg')).toHaveClass('text-danger')
   })
 
+  it('adds an info-coloured symbol for progress', () => {
+    const { container } = render(<StatusText label="In progress" tone="progress" />)
+    expect(container.querySelector('svg')).toHaveClass('text-info')
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('adds a muted symbol for pending', () => {
+    const { container } = render(<StatusText label="Planned" tone="pending" />)
+    expect(container.querySelector('svg')).toHaveClass('text-muted-foreground')
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('draws no symbol for neutral', () => {
+    const { container } = render(<StatusText label="Plain" tone="neutral" />)
+    expect(container.querySelector('svg')).toBeNull()
+  })
+
   it('hides the symbol from assistive tech and leaves the label text only', () => {
     const { container } = render(<StatusText label="Passed" tone="success" />)
     expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
