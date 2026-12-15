@@ -406,6 +406,17 @@ describe('negate on a result', () => {
 })
 
 describe('negate after an operator or opening bracket', () => {
+  it('negates the next operand after the 10ˣ glue sign', () => {
+    const s = run([
+      { type: 'insert', text: '2' },
+      { type: 'power', base: '10' },
+      { type: 'insert', text: '3' },
+    ])
+    let cur = s
+    while (cur.input !== '2·') cur = calculatorReducer(cur, { type: 'delete' })
+    expect(calculatorReducer(cur, { type: 'negate' }).input).toBe('2·-')
+  })
+
   const press = (input: string) => calculatorReducer(withInput(input), { type: 'negate' })
 
   it('evaluates 5×, ±, 3 to -15', () => {

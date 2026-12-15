@@ -41,7 +41,7 @@ export const INITIAL_CALCULATOR_STATE: CalculatorState = {
 
 const ANS_PREFIX_OPERATORS = ['+', '-', '−', '×', '÷', '*', '/', '^', '²', '⁻¹']
 const LAST_TOKEN = /(?:a?(?:sin|cos|tan)|log|ln)\($|Ans$|⁻¹$|[\s\S]$/u
-const OPERAND_OPENERS = ['-', '−', '+', '×', '*', '÷', '/', '^', '(', '√']
+const OPERAND_OPENERS = ['-', '−', '+', '×', '*', '÷', '/', '^', '(', '√', '·']
 const NUMBER_END = /[\d.°'"]$/u
 const DMS_MARKER = /[°'"]/u
 const NON_DMS_OUTPUT = /sin|cos|tan|log|ln|√|÷|\/|²|\^|⁻¹/u
