@@ -85,3 +85,30 @@ describe('reportStartFailure', () => {
     expect(state.inFlight.current).toBe(false)
   })
 })
+
+describe('reportStartFailure ordering', () => {
+  it('sets the offer, the message and the loading state in one synchronous block', async () => {
+    mockGetActivePracticeSession.mockResolvedValue({
+      success: true,
+      session: { sessionId: 'blocker-1', subjectName: 'Air Law' },
+    })
+    const seenAtMicrotask: Array<{ error: unknown; loading: unknown; inFlight: boolean }> = []
+    const state = makeState()
+    state.setBlocked.mockImplementation(() => {
+      queueMicrotask(() => {
+        seenAtMicrotask.push({
+          error: state.setError.mock.calls.at(-1)?.[0] ?? null,
+          loading: state.setLoading.mock.calls.at(-1)?.[0] ?? null,
+          inFlight: state.inFlight.current,
+        })
+      })
+    })
+
+    await reportStartFailure(state, { error: 'Another session is active', blocked: true })
+
+    expect(state.setBlocked).toHaveBeenCalledTimes(1)
+    expect(seenAtMicrotask).toEqual([
+      { error: 'Another session is active', loading: false, inFlight: false },
+    ])
+  })
+})

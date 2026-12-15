@@ -67,8 +67,9 @@ describe('useCodeEntryStart', () => {
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/app/quiz/session/sess-2'))
   })
 
-  it('starts once when invoked twice in the same tick', () => {
-    mockStartInternalExam.mockReturnValue(new Promise(() => {}))
+  it('starts once when invoked twice in the same tick', async () => {
+    let settle: (v: { success: false; error: string }) => void = () => {}
+    mockStartInternalExam.mockReturnValue(new Promise((resolve) => (settle = resolve)))
     const { result } = renderHook(() => useCodeEntryStart('ABCD2345'))
 
     act(() => {
@@ -77,6 +78,7 @@ describe('useCodeEntryStart', () => {
     })
 
     expect(mockStartInternalExam).toHaveBeenCalledTimes(1)
+    await act(async () => settle({ success: false, error: 'done' }))
   })
 
   it('offers to save the blocking practice quiz when the start is blocked', async () => {
