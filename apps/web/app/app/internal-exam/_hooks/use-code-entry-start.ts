@@ -59,13 +59,15 @@ export function useCodeEntryStart(code: string, declarationVersion?: Declaration
     blockedStart.setOffer(null)
   }
 
+  // The code input and Cancel stay disabled until the transition ends: show nothing before.
+  const blocked = toBlockedStartState(blockedStart, start)
   return {
-    error,
+    error: isPending ? null : error,
     setError,
     // Pending while the blocking quiz is being saved: the offer then re-runs this start.
     isPending: isPending || blockedStart.saving,
     start,
     reset,
-    blocked: toBlockedStartState(blockedStart, start),
+    blocked: isPending ? { ...blocked, offer: null } : blocked,
   }
 }
