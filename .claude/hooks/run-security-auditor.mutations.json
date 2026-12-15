@@ -52,6 +52,7 @@
         "blocks via the fallback scan when the CLI fails and the only key sits past column 200 of a long line",
         "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local",
         "exits 1 when listing the .env paths of the pushed commits fails",
+        "exits 1 and never calls the auditor when the awk of the history scan fails",
         "exits 1 naming `timeout` when no timeout binary is on PATH",
         "exits 1 when the auditor blocks a pushed branch that is not HEAD",
         "exits 1 without calling the auditor on an unparseable stdin line (3 fields)",
@@ -101,6 +102,9 @@
         "audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only",
         "lists prod.env, .envrc and .env-prod added then deleted, and not src/env.ts or x.environment.ts",
         "lists a .env.production that only a merge commit added and a later commit deleted",
+        "lists a .env path once when it is changed in two pushed commits",
+        "lists a key line and a deleted .env.local of the same push together in the section",
+        "does not list a .env file that a pushed commit only deletes from master",
         "gives the LLM a b/-prefixed net diff under diff.noprefix=true",
         "LLM receives no ANSI escapes from the filtered diff under color.ui=always (large diff path)",
         "LLM receives a b/-prefixed diff under diff.noprefix=true (large diff path)",
@@ -525,6 +529,9 @@
         "does not list .env.example and skips the audit when it is the only history file",
         "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local",
         "lists a .env.production that only a merge commit added and a later commit deleted",
+        "lists a .env path once when it is changed in two pushed commits",
+        "lists a key line and a deleted .env.local of the same push together in the section",
+        "does not list a .env file that a pushed commit only deletes from master",
         "gives the LLM a b/-prefixed net diff under diff.noprefix=true",
         "exits 1 naming `timeout` when no timeout binary is on PATH",
         "LLM receives no ANSI escapes from the filtered diff under color.ui=always (large diff path)",
@@ -678,6 +685,10 @@
         "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local",
         "lists a .env.production that only a merge commit added and a later commit deleted",
         "exits 1 when listing the .env paths of the pushed commits fails",
+        "exits 1 and never calls the auditor when the awk of the history scan fails",
+        "lists a .env path once when it is changed in two pushed commits",
+        "lists a key line and a deleted .env.local of the same push together in the section",
+        "does not list a .env file that a pushed commit only deletes from master",
         "gives the LLM a b/-prefixed net diff under diff.noprefix=true",
         "exits 1 naming `timeout` when no timeout binary is on PATH",
         "LLM receives no ANSI escapes from the filtered diff under color.ui=always (large diff path)",
@@ -881,7 +892,8 @@
         "shows a history key that sits past column 200 of a long line",
         "blocks via the fallback scan when the CLI fails and the only key sits past column 200 of a long line",
         "lists a removed long line when the net diff holds a long line with the same first 200 characters",
-        "shows a Supabase personal access token added in one pushed commit and removed in the next"
+        "shows a Supabase personal access token added in one pushed commit and removed in the next",
+        "lists a key line and a deleted .env.local of the same push together in the section"
       ],
       "note": "The pushed commits are never read, so a key added and removed inside the push never reaches the prompt."
     },
@@ -907,7 +919,8 @@
         "audits a push whose net diff is empty because a key was added and fully reverted",
         "audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only",
         "lists prod.env, .envrc and .env-prod added then deleted, and not src/env.ts or x.environment.ts",
-        "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local"
+        "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local",
+        "lists a .env path once when it is changed in two pushed commits"
       ],
       "note": "An empty net diff skips the audit even when a pushed commit added a key."
     },
@@ -988,7 +1001,9 @@
         "audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only",
         "lists prod.env, .envrc and .env-prod added then deleted, and not src/env.ts or x.environment.ts",
         "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local",
-        "lists a .env.production that only a merge commit added and a later commit deleted"
+        "lists a .env.production that only a merge commit added and a later commit deleted",
+        "lists a .env path once when it is changed in two pushed commits",
+        "lists a key line and a deleted .env.local of the same push together in the section"
       ],
       "note": "No .env path of the pushed commits is listed or counted for the empty-diff decision."
     },
@@ -1035,7 +1050,15 @@
       "id": "run-security-auditor-env-filter-dropped",
       "find": "  [[ \"$p\" =~ $ENV_RE ]] || continue\n",
       "replace": "",
-      "expectRed": ["PLACEHOLDER"],
+      "expectRed": [
+        "does not list a key line in the history section when the net diff still adds it",
+        "skips the audit when the net diff is empty and no pushed commit added a key-like line",
+        "keeps a key line in the net diff under an external diff driver instead of listing it as history",
+        "keeps a key line in the net diff of a pushed branch that is not HEAD instead of listing it as history",
+        "lists prod.env, .envrc and .env-prod added then deleted, and not src/env.ts or x.environment.ts",
+        "does not list a .env file that a pushed commit only deletes from master",
+        "truncates the stat of an over-cap ref with no security path to its share of the cap"
+      ],
       "note": "Every pushed path is listed, not only .env paths."
     },
     {
