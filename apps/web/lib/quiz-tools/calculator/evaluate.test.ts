@@ -403,3 +403,42 @@ describe('evaluateExpression trigonometric input range', () => {
     },
   )
 })
+
+describe('evaluateExpression glued power sign', () => {
+  it('divides by the whole 1.5·10^-3 when the glue sign follows ÷', () => {
+    const r = evaluateExpression('1÷1.5·10^-3', DEG)
+    if (!r.ok) throw new Error(r.error)
+    expect(r.value).toBeCloseTo(666.6666667, 6)
+  })
+
+  it('keeps typed × at the same level as ÷', () => {
+    expect(evaluateExpression('8÷2×10^2', DEG)).toEqual({ ok: true, value: 400 })
+  })
+
+  it('binds · tighter than ÷', () => {
+    const r = evaluateExpression('8÷2·10^2', DEG)
+    if (!r.ok) throw new Error(r.error)
+    expect(r.value).toBeCloseTo(0.04, 10)
+  })
+
+  it('leaves implicit multiplication after π unchanged', () => {
+    const r = evaluateExpression('8÷π10^2', DEG)
+    if (!r.ok) throw new Error(r.error)
+    expect(r.value).toBeCloseTo(0.0254647909, 9)
+  })
+
+  it('reads 2·e^1 as 2 times e', () => {
+    const r = evaluateExpression('2·e^1', DEG)
+    if (!r.ok) throw new Error(r.error)
+    expect(r.value).toBeCloseTo(5.436563657, 8)
+  })
+
+  it('rejects an input that starts with ·', () => {
+    const r = evaluateExpression('·2', DEG)
+    expect(r.ok).toBe(false)
+  })
+
+  it('multiplies 2·3 to 6', () => {
+    expect(evaluateExpression('2·3', DEG)).toEqual({ ok: true, value: 6 })
+  })
+})

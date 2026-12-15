@@ -531,6 +531,26 @@ describe('power key after a number', () => {
   const power10: CalculatorAction = { type: 'power', base: '10' }
   const powerE: CalculatorAction = { type: 'power', base: 'e' }
 
+  it('divides by the whole scientific number when 10ˣ follows a decimal after ÷', () => {
+    const s = run([
+      { type: 'insert', text: '1÷1.5' },
+      power10,
+      { type: 'insert', text: '-3' },
+      { type: 'equals' },
+    ])
+    expect(s.result).toBe('666.6666667')
+  })
+
+  it('evaluates 2·e^1 typed after the eˣ key to 5.436563657', () => {
+    const s = run([
+      { type: 'insert', text: '2' },
+      powerE,
+      { type: 'insert', text: '1' },
+      { type: 'equals' },
+    ])
+    expect(s.result).toBe('5.436563657')
+  })
+
   it('multiplies 2 by 10 cubed when 10ˣ follows the digit 2', () => {
     const s = run([
       { type: 'insert', text: '2' },
@@ -538,7 +558,7 @@ describe('power key after a number', () => {
       { type: 'insert', text: '3' },
       { type: 'equals' },
     ])
-    expect(s).toMatchObject({ input: '2×10^3', result: '2000' })
+    expect(s).toMatchObject({ input: '2·10^3', result: '2000' })
   })
 
   it('multiplies a decimal by a power of ten', () => {
@@ -552,13 +572,13 @@ describe('power key after a number', () => {
   })
 
   it('inserts the multiplication sign after a decimal point', () => {
-    expect(run([{ type: 'insert', text: '3.' }, power10]).input).toBe('3.×10^')
+    expect(run([{ type: 'insert', text: '3.' }, power10]).input).toBe('3.·10^')
   })
 
   it.each(['30°', `30°15'`, `30°15'20"`])(
     'inserts the multiplication sign after the angle marker in %s',
     (text) => {
-      expect(run([{ type: 'insert', text }, power10]).input).toBe(`${text}×10^`)
+      expect(run([{ type: 'insert', text }, power10]).input).toBe(`${text}·10^`)
     },
   )
 
@@ -586,7 +606,7 @@ describe('power key after a number', () => {
   })
 
   it('inserts e^ with the multiplication sign after a digit', () => {
-    expect(run([{ type: 'insert', text: '2' }, powerE]).input).toBe('2×e^')
+    expect(run([{ type: 'insert', text: '2' }, powerE]).input).toBe('2·e^')
   })
 
   it('inserts e^ alone after an operator', () => {
@@ -627,8 +647,8 @@ describe('power key after a number', () => {
   it('removes one character at a time with DEL once a digit follows the 10ˣ key', () => {
     const s = run([{ type: 'insert', text: '2' }, power10, { type: 'insert', text: '3' }])
     const once = run([{ type: 'delete' }], s)
-    expect(once.input).toBe('2×10^')
-    expect(run([{ type: 'delete' }], once).input).toBe('2×10')
+    expect(once.input).toBe('2·10^')
+    expect(run([{ type: 'delete' }], once).input).toBe('2·10')
   })
 
   it('keeps the power template fresh only until the next non-shift action', () => {
@@ -637,7 +657,7 @@ describe('power key after a number', () => {
   })
 
   it('records the inserted template after the 10ˣ key', () => {
-    expect(run([{ type: 'insert', text: '2' }, power10]).powerTail).toBe('×10^')
+    expect(run([{ type: 'insert', text: '2' }, power10]).powerTail).toBe('·10^')
   })
 
   it('starts with no fresh power template', () => {
@@ -648,12 +668,12 @@ describe('power key after a number', () => {
     const s = run([{ type: 'insert', text: '2' }, power10])
     const after = calculatorReducer(s, { type: 'memory', op: 'MC' })
     expect(after).not.toBe(s)
-    expect(after).toMatchObject({ input: '2×10^', powerTail: null })
+    expect(after).toMatchObject({ input: '2·10^', powerTail: null })
   })
 
   it('keeps the fresh power template on a same-angle setAngle', () => {
     const s = run([{ type: 'insert', text: '2' }, power10])
-    expect(calculatorReducer(s, { type: 'setAngle', angle: s.angle }).powerTail).toBe('×10^')
+    expect(calculatorReducer(s, { type: 'setAngle', angle: s.angle }).powerTail).toBe('·10^')
   })
 
   it('keeps the same state when the power key is rejected by the length cap', () => {

@@ -16,6 +16,7 @@ const SYMBOLS = [
   '+',
   '-',
   '×',
+  '·',
   '÷',
   '^',
   '²',
@@ -276,6 +277,10 @@ function divide(p: Parser, a: number, b: number): number {
 function parseImplicit(p: Parser): number {
   let left = parseUnary(p)
   for (;;) {
+    if (accept(p, '·')) {
+      left = check(p, left * parseUnary(p))
+      continue
+    }
     const t = peek(p)
     if (!startsPrimary(t)) return left
     if (t?.kind === 'num' && p.tokens[p.pos - 1]?.kind === 'num') throw new SyntaxFail()

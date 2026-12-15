@@ -190,7 +190,11 @@ function sanitisePencil(mark: NewPencilMark): NewPencilMark | undefined {
         return { ...mark, x1, y1, x2: end.x - PENCIL_BOUND, y2: end.y - PENCIL_BOUND }
       }
     case 'path': {
-      if (mark.pts.length < 1 || !mark.pts.every((p) => p.every(Number.isFinite))) return undefined
+      if (
+        mark.pts.length < 1 ||
+        !mark.pts.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))
+      )
+        return undefined
       const pts = mark.pts.slice(0, MAX_PEN_POINTS)
       return { ...mark, pts: pts.map(([x, y]) => [clampPencil(x), clampPencil(y)]) }
     }

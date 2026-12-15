@@ -70,7 +70,7 @@ function insert(state: CalculatorState, text: string): CalculatorState {
 /** 10ˣ / eˣ key: after a number or angle marker the power multiplies it, as on the Casio. */
 function power(state: CalculatorState, base: '10' | 'e'): CalculatorState {
   const multiplies = state.status !== 'result' && NUMBER_END.test(state.input)
-  const tail = `${multiplies ? '×' : ''}${base}^`
+  const tail = `${multiplies ? '·' : ''}${base}^`
   const next = insert(state, tail)
   return next === state ? state : { ...next, powerTail: tail }
 }

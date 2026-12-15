@@ -491,6 +491,38 @@ describe('pencil mark sanitising', () => {
     expect(s.nextId).toBe(1)
   })
 
+  it.each([
+    ['a one-number point', [[0.1]]],
+    ['an empty point', [[]]],
+    ['a three-number point', [[1, 2, 3]]],
+  ])('drops the whole path when it contains %s', (_name, pts) => {
+    const s = pencil({ ...base, kind: 'path', pts: pts as unknown as [number, number][] })
+    expect(s).toBe(initialToolsState)
+    expect(s.nextId).toBe(1)
+  })
+
+  it.each([
+    ['a null point', [null]],
+    ['a point holding null', [[null]]],
+  ])('drops a path with %s without throwing', (_name, pts) => {
+    const s = pencil({ ...base, kind: 'path', pts: pts as unknown as [number, number][] })
+    expect(s).toBe(initialToolsState)
+  })
+
+  it('keeps a path of valid two-number points', () => {
+    const s = pencil({
+      ...base,
+      kind: 'path',
+      pts: [
+        [1, 2],
+        [3, 4],
+      ],
+    })
+    const m = s.flightComputer.pencil.wind.marks.at(-1)
+    if (m?.kind !== 'path') throw new Error('expected a path mark')
+    expect(m.pts).toHaveLength(2)
+  })
+
   it('drops a path containing a non-finite point', () => {
     const s = pencil({
       ...base,
