@@ -473,6 +473,10 @@
 | RB | list_invigilation_roster-live-code-unassigned-instructor-cross-org-admin-candidate-anon | HIGH | invigilation-roster-code-reach.spec.ts | BLOCKED | #1916 | idor |
 | RC | internal_exam_codes-direct-select-assigned-invigilator | HIGH | invigilation-roster-code-reach.spec.ts | BLOCKED | #1916 | rls-bypass |
 | RD | start_internal_exam_session-invigilator-redeems-candidate-code-from-roster | HIGH | invigilation-roster-code-reach.spec.ts | BLOCKED | #1916 | idor |
+| RE | proxy-exam-block-gate-GET-HEAD-dot-segment-rsc-prefetch-method-override-matched-path-header | MEDIUM | exam-block-gate.spec.ts | BLOCKED | #1397 | auth-bypass |
+| RF | proxy-exam-block-gate-POST-PUT-PATCH-DELETE-quiz-report-old-answers | HIGH | exam-block-gate.spec.ts | BLOCKED | #1397 | answer-oracle |
+| RG | proxy-exam-block-gate-exempt-quiz-session-ended-id | MEDIUM | exam-block-gate.spec.ts | BLOCKED | #1397 | sibling-guard-gap |
+| RH | proxy-exam-block-gate-exempt-admin-invigilation-student | MEDIUM | exam-block-gate.spec.ts | BLOCKED | #1397 | privilege-escalation |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
