@@ -444,7 +444,7 @@
 | PV | quiz_sessions-end_actor-direct-write-invigilator-owner-admin-and-end-rpc-replay | MEDIUM | exam-end-actor-forgery.spec.ts | BLOCKED | #1778 | mass-assignment |
 | PZ | internal-exam-report-end_reason_text-notice-peer-student-page-and-postgrest | MEDIUM | exam-end-reason-report-idor.spec.ts | BLOCKED | #1778 | idor |
 | QA | instructors_read_sessions-instructors_read_students-same-org-instructor-direct-read | HIGH | staff-direct-reads-admin-only.spec.ts | BLOCKED | #1925 | rls-bypass |
-| QB | list_invigilation_roster-email-code-instructor-invigilator-demoted-admin-live-jwt-voided-expired-code | HIGH | invigilation-roster-admin-only-details.spec.ts | BLOCKED | #1916 | privilege-escalation |
+| QB | list_invigilation_roster-email-admin-only-code-invigilator-demoted-admin-live-jwt-voided-expired-code | HIGH | invigilation-roster-admin-only-details.spec.ts | BLOCKED | #1916 | privilege-escalation |
 | QC | get_invigilation_report_session-list_invigilation_report_answers-list_invigilation_report_questions-get_invigilation_report_answer_keys-owner-foreign-instructor-cross-org-reassigned-away-non-exam-session | HIGH | invigilation-attempt-report-scope.spec.ts | BLOCKED | #1924 | idor |
 | QD | get_invigilation_report_answer_keys-list_invigilation_report_questions-running-attempt-unanswered-question-voided-attempt-score-only | HIGH | invigilation-attempt-report-scope.spec.ts | BLOCKED | #1924 | answer-oracle |
 | QE | GET-api-internal-exam-session-status-anon-recovery-pending-foreign-or-missing-consent-bad-query-POST | MEDIUM | internal-exam-session-status-route.spec.ts | BLOCKED | #1778 | auth-bypass |
@@ -470,6 +470,9 @@
 | QY | live-internal-exam-exportMyData-action-replay | MEDIUM | live-exam-gdpr-export.spec.ts | BLOCKED | #1397 | sibling-guard-gap |
 | QZ | live-internal-exam-start-discovery-incorrect-filter-empty-draw-history-oracle | HIGH | live-exam-discovery-history-oracle.spec.ts | BLOCKED | #1397 | answer-oracle |
 | RA | questions-explanation-columns-direct-select-during-live-internal-exam | HIGH | live-exam-direct-explanation-read.spec.ts | BLOCKED | #1397 | answer-oracle |
+| RB | list_invigilation_roster-live-code-unassigned-instructor-cross-org-admin-candidate-anon | HIGH | invigilation-roster-code-reach.spec.ts | BLOCKED | #1916 | idor |
+| RC | internal_exam_codes-direct-select-assigned-invigilator | HIGH | invigilation-roster-code-reach.spec.ts | BLOCKED | #1916 | rls-bypass |
+| RD | start_internal_exam_session-invigilator-redeems-candidate-code-from-roster | HIGH | invigilation-roster-code-reach.spec.ts | BLOCKED | #1916 | idor |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 

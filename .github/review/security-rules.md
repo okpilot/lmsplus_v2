@@ -210,7 +210,8 @@ Database migration (SECURITY AUDIT), continued. Enforce:
 - Plaintext exam codes (docs/security.md §11b "Plaintext code storage", "Sitting codes"):
   flag `internal_exam_codes.code` in a student-callable RPC's result, in any `audit_events`
   metadata, or in an issue/preview RPC result. Admin-gated reads (e.g. `list_exam_sitting_roster`)
-  may return it.
+  may return it; `list_invigilation_roster` may return it to an admin or the sitting's assigned
+  invigilator, nothing wider.
 - Sitting lock and redeem-gate order (docs/security.md §11b): flag a sitting writer that touches
   `internal_exam_codes` without first locking its `exam_sittings` row (`private.sitting_lock()`
   FOR UPDATE; FOR SHARE inline in `start_internal_exam_session` and via

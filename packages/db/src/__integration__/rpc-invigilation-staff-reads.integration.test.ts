@@ -536,7 +536,7 @@ describe('RPC: invigilation staff reads', () => {
     if (cleanupErr) throw new Error(`bulk cleanup: ${cleanupErr}`)
   }, 240_000)
 
-  it('AC10: roster exposes exactly the contract columns, no code or answer data, and counts saved answers', async () => {
+  it('AC10: roster exposes exactly the contract columns, no answer data, and counts saved answers', async () => {
     const s = await sitting({ day: 0, state: 'open', inv: uid.i1 })
     const entry = await enter(s, uid.s1, subA)
     const sess = await session(uid.s1, subA, { ended: false })
@@ -560,7 +560,7 @@ describe('RPC: invigilation staff reads', () => {
     expect(Number(data[0]?.answered_count)).toBe(2)
     expect(data[0]?.session_id).toBe(sess)
     const json = JSON.stringify(data)
-    expect(json).not.toContain(secret)
+    expect(data[0]?.code).toBe(secret)
     for (const q of [q1, q2, q3]) expect(json).not.toContain(q)
   })
 
@@ -728,7 +728,7 @@ describe('RPC: invigilation staff reads', () => {
   })
 
   describe('open roster details (#1916)', () => {
-    it('AC1: admin gets code and email; the assigned instructor gets NULL for both on the same rows', async () => {
+    it('AC1: admin gets code and email; the assigned instructor gets the code and NULL email on the same rows', async () => {
       const s = await sitting({ day: 0, state: 'open', inv: uid.i1 })
       const e = await enter(s, uid.s1, subA)
       const text = `ICA${suffix}${++n}`
@@ -738,9 +738,34 @@ describe('RPC: invigilation staff reads', () => {
       expect(a[0]?.code).toBe(text)
       expect(String(a[0]?.email)).toContain('@test.local')
       expect(i[0]?.entry_id).toBe(a[0]?.entry_id)
-      expect(i[0]?.code).toBeNull()
+      expect(i[0]?.code).toBe(text)
       expect(i[0]?.email).toBeNull()
-      expect(JSON.stringify(i)).not.toContain(text)
+      expect(JSON.stringify(i)).not.toContain('@test.local')
+    })
+
+    it('AC1b: the assigned instructor gets the code of a waiting, a ready and a running entry', async () => {
+      const waiting = await sitting({ day: 1, inv: uid.i1 })
+      const ew = await enter(waiting, uid.s1, subA)
+      const tw = `ICW${suffix}${++n}`
+      await code(ew, { text: tw })
+      const open = await sitting({ day: 0, state: 'open', inv: uid.i1 })
+      const er = await enter(open, uid.s1, subA)
+      const tr = `ICR${suffix}${++n}`
+      await code(er, { text: tr })
+      const eu = await enter(open, uid.s2, subA)
+      const tu = `ICU${suffix}${++n}`
+      await code(eu, { text: tu, session: await session(uid.s2, subA, { ended: false }) })
+      const rw = mustRows(await roster('i1', waiting), 'waiting roster')
+      expect(rw[0]?.status).toBe('waiting')
+      expect(rw[0]?.code).toBe(tw)
+      const ro = mustRows(await roster('i1', open), 'open roster')
+      const ready = ro.find((r) => r.entry_id === er)
+      const running = ro.find((r) => r.entry_id === eu)
+      expect(ready?.status).toBe('ready')
+      expect(ready?.code).toBe(tr)
+      expect(running?.status).toBe('running')
+      expect(running?.code).toBe(tu)
+      for (const r of [...rw, ...ro]) expect(r.email).toBeNull()
     })
 
     it('AC2: validity and sent-at columns are visible to the instructor', async () => {
@@ -752,16 +777,19 @@ describe('RPC: invigilation staff reads', () => {
       expect('code_emailed_at' in (i[0] as Row)).toBe(true)
     })
 
-    it('AC3: a voided or expired-unconsumed code is NULL even for the admin', async () => {
+    it('AC3: a voided or expired-unconsumed code is NULL for the admin and the instructor', async () => {
       const s = await sitting({ day: 0, state: 'open', inv: uid.i1 })
       const ev = await enter(s, uid.s1, subA)
       const ee = await enter(s, uid.s2, subA)
       await code(ev, { voided: true, text: `ICV${suffix}${++n}` })
       await code(ee, { expired: true, text: `ICE${suffix}${++n}` })
       const a = mustRows(await roster('a1', s), 'admin roster')
-      expect(a).toHaveLength(2)
-      for (const r of a) expect(r.code).toBeNull()
-      expect(JSON.stringify(a)).not.toMatch(/IC[VE]/)
+      const i = mustRows(await roster('i1', s), 'instructor roster')
+      for (const rows of [a, i]) {
+        expect(rows).toHaveLength(2)
+        for (const r of rows) expect(r.code).toBeNull()
+        expect(JSON.stringify(rows)).not.toMatch(/IC[VE]/)
+      }
     })
 
     it('AC4: a consumed code stays visible to the admin after it expires', async () => {

@@ -70,10 +70,17 @@ describe('roster row details (#1916)', () => {
     expect(screen.queryByText(/^Sent /)).not.toBeInTheDocument()
   })
 
-  it('shows an instructor neither email nor code', async () => {
-    renderAs('instructor', row({ email: null, code: null }))
+  it('shows an instructor the code and its copy button but no email', async () => {
+    renderAs('instructor', row({ email: null }))
     await expand()
     expect(screen.queryByText('run@example.com')).not.toBeInTheDocument()
+    expect(screen.getByText('ABCD-1234')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /copy/i })).toBeInTheDocument()
+  })
+
+  it('shows an instructor no code and no copy button when the row has none', async () => {
+    renderAs('instructor', row({ email: null, code: null }))
+    await expand()
     expect(screen.queryByText('ABCD-1234')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /copy/i })).not.toBeInTheDocument()
   })
@@ -90,12 +97,12 @@ describe('roster row details (#1916)', () => {
     expect(screen.queryByText('ABCD-1234')).not.toBeInTheDocument()
   })
 
-  it('shows an instructor validity and the sent marker but no code', async () => {
-    renderAs('instructor', row({ email: null, code: null }))
+  it('shows an instructor validity, the sent marker and the code', async () => {
+    renderAs('instructor', row({ email: null }))
     await expand()
     expect(screen.getByText(/^Valid until /)).toBeInTheDocument()
     expect(screen.getByText(/^Sent /)).toBeInTheDocument()
-    expect(screen.queryByText('ABCD-1234')).not.toBeInTheDocument()
+    expect(screen.getByText('ABCD-1234')).toBeInTheDocument()
   })
 
   it('shows Expired with the date for an expired row', async () => {
