@@ -413,7 +413,8 @@ describe('negate after an operator or opening bracket', () => {
       { type: 'insert', text: '3' },
     ])
     let cur = s
-    while (cur.input !== '2·') cur = calculatorReducer(cur, { type: 'delete' })
+    for (let i = 0; i < 4; i++) cur = calculatorReducer(cur, { type: 'delete' })
+    expect(cur.input).toBe('2·')
     expect(calculatorReducer(cur, { type: 'negate' }).input).toBe('2·-')
   })
 
