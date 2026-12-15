@@ -961,38 +961,6 @@
       "reason": "Shared admin layout primitives (card, section, row menu) with no feature behaviour of their own."
     },
     {
-      "path": "apps/web/app/app/_components/session-runner.tsx",
-      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
-    },
-    {
-      "path": "apps/web/app/app/_components/active-session.tsx",
-      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
-    },
-    {
-      "path": "apps/web/app/app/_components/session-answer-block.tsx",
-      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
-    },
-    {
-      "path": "apps/web/app/app/_components/session-progress-bar.tsx",
-      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
-    },
-    {
-      "path": "apps/web/app/app/_components/session-summary.tsx",
-      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
-    },
-    {
-      "path": "apps/web/app/app/_components/feedback-panel.tsx",
-      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
-    },
-    {
-      "path": "apps/web/app/app/_hooks/use-session-state.ts",
-      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
-    },
-    {
-      "path": "apps/web/app/app/_hooks/session-operations.ts",
-      "reason": "Session runner chain that no route reaches; only tests use it. Deletion: #2030."
-    },
-    {
       "path": "apps/web/app/app/_hooks/use-scoped-selection.ts",
       "reason": "Generic React hook shared by several pages; the pages that call it own the feature."
     },
