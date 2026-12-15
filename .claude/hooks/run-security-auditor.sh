@@ -59,16 +59,25 @@ FNR==1{path="?";inh=0}
   path=p; next }
 /^@@+ /{inh=1; ats=length($1); pre=""; for(k=1;k<ats;k++) pre=pre "+"; next}
 inh && substr($0,1,ats-1)==pre{
-  l="+" substr($0,ats); hi=0; ge=0
-  if (l ~ /eyJ[A-Za-z0-9_-]{8}[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{8}/ || l ~ /(sk_live_|rk_live_|sk_test_|sb_secret_|whsec_)/ || l ~ /AKIA[0-9A-Z]{16}/ || l ~ /gh[pousr]_[A-Za-z0-9]{20}/ || l ~ /xox[abp]-/ || l ~ /-----BEGIN [A-Z ]*PRIVATE KEY/) hi=1
-  else { t=tolower(l); if (t ~ /(password|passwd|secret|token|api[_-]?key|private[_-]?key)[a-z0-9_]*["\047]?[[:space:]]*[:=][[:space:]]*["\047][^"\047]{8}[^"\047]*["\047]/) ge=1 }
+  l="+" substr($0,ats); hi=0; ge=0; ms=0
+  if (match(l,/eyJ[A-Za-z0-9_-]{8}[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{8}/)) { hi=1; lo(RSTART) }
+  if (match(l,/(sk_live_|rk_live_|sk_test_|sb_secret_|whsec_)/)) { hi=1; lo(RSTART) }
+  if (match(l,/AKIA[0-9A-Z]{16}/)) { hi=1; lo(RSTART) }
+  if (match(l,/gh[pousr]_[A-Za-z0-9]{20}/)) { hi=1; lo(RSTART) }
+  if (match(l,/xox[abp]-/)) { hi=1; lo(RSTART) }
+  if (match(l,/-----BEGIN [A-Z ]*PRIVATE KEY/)) { hi=1; lo(RSTART) }
+  if (match(l,/sbp_[a-f0-9]{40}/)) { hi=1; lo(RSTART) }
+  if (!hi) { t=tolower(l); if (match(t,/(password|passwd|secret|token|api[_-]?key|private[_-]?key)[a-z0-9_]*["\047]?[[:space:]]*[:=][[:space:]]*["\047][^"\047]{8}[^"\047]*["\047]/)) { ge=1; lo(RSTART) } }
   if (hi||ge) {
-    s="+++ b/" path "\n" (length(l)>200 ? substr(l,1,200) "…" : l)
-    if (mode=="hist") { if (!(s in SEEN)) { SEEN[s]=1; if (hi) H[++nh]=s; else G[++ng]=s } }
-    else if (hist) SEEN[s]=1
+    key="+++ b/" path "\n" l
+    s="+++ b/" path "\n" win(l,ms)
+    if (mode=="hist") { if (!(key in SEEN)) { SEEN[key]=1; if (hi) H[++nh]=s; else G[++ng]=s } }
+    else if (hist) SEEN[key]=1
     else { if (hi) H[++nh]=s; else G[++ng]=s }
   }
 }
+function lo(a){ if (!ms || a<ms) ms=a }
+function win(l,m,  n,b){ n=length(l); if (n<=200) return l; if (m<=160) return substr(l,1,200) "…"; b=m-40; return "…" substr(l,b,200) (b+199<n ? "…" : "") }
 function emit(s){ if (n<max) {print s; n++} else more++ }
 END{ for(i=1;i<=nh;i++)emit(H[i]); for(i=1;i<=ng;i++)emit(G[i])
   if(more>0) print "... (" more " more)" }
@@ -108,7 +117,8 @@ SEEN=" "
 ANY_DIFF=0
 DIFF_FULL=""
 HIST_FILE=$(mktemp)
-trap 'rm -f "${HIST_FILE:-}" "${NET_FILE:-}" "${TMPFILE:-}"' EXIT
+ENV_FILE=$(mktemp)
+trap 'rm -f "${HIST_FILE:-}" "${ENV_FILE:-}" "${NET_FILE:-}" "${TMPFILE:-}"' EXIT
 while IFS= read -r line; do
   [ -z "${line//[[:space:]]/}" ] && continue
   read -r lref lsha rref rsha extra <<<"$line"
@@ -130,6 +140,12 @@ while IFS= read -r line; do
     echo "[security-auditor] reading the commits of '$lsha' failed (exit $HIST_RC) — BLOCKING." >&2
     exit 1
   fi
+  ENV_RC=0
+  git log --cc --no-renames --name-only -z --diff-filter=d --no-show-signature --format= "origin/master..$lsha" >>"$ENV_FILE" 2>/dev/null || ENV_RC=$?
+  if [ "$ENV_RC" -ne 0 ]; then
+    echo "[security-auditor] listing the files of the commits of '$lsha' failed (exit $ENV_RC) — BLOCKING." >&2
+    exit 1
+  fi
   RANGES+=("$RANGE")
   RANGE_REFS+=("$lref")
   DIFF_FULL+="# ref $lref $RANGE
@@ -149,6 +165,22 @@ HIST_LINES=$(secret_lines 50 hist=1 mode=net "$NET_FILE" mode=hist "$HIST_FILE")
 if [ "$HIST_SCAN_RC" -ne 0 ]; then
   echo "[security-auditor] pushed-history secret-pattern scan failed (exit $HIST_SCAN_RC) — BLOCKING." >&2
   exit 1
+fi
+
+ENV_RE='(^|/)\.env(\.[A-Za-z0-9_.-]+)?$'
+ENV_EXAMPLE_RE='(^|/)\.env\.example$'
+ENV_SEEN=$'\n'
+ENV_LINES=""
+while IFS= read -r -d '' p; do
+  [[ "$p" =~ $ENV_RE ]] || continue
+  [[ "$p" =~ $ENV_EXAMPLE_RE ]] && continue
+  case "$ENV_SEEN" in *$'\n'"$p"$'\n'*) continue ;; esac
+  ENV_SEEN+="$p"$'\n'
+  ENV_LINES+="+++ b/$p"$'\n'
+done <"$ENV_FILE"
+if [ -n "$ENV_LINES" ]; then
+  HIST_LINES="${HIST_LINES:+$HIST_LINES
+}${ENV_LINES%$'\n'}"
 fi
 
 if [ "$ANY_DIFF" -eq 0 ] && [ -z "$HIST_LINES" ]; then
@@ -233,7 +265,7 @@ else
 fi
 
 if [ -n "$HIST_LINES" ]; then
-  DIFF+="# added in a pushed commit, no longer in the net diff (stays in the pushed history; a real credential here is CRITICAL)
+  DIFF+="# key-like lines added by a pushed commit and not in the net diff at this path, and .env paths a pushed commit touches (stays in the pushed history; a real credential here is CRITICAL)
 $HIST_LINES
 "
 fi

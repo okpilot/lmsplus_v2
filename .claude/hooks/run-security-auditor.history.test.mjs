@@ -28,7 +28,7 @@ import {
 
 const KEY = 'const k = "sk_live_hist2002"'
 const HEADING =
-  /^# added in a pushed commit, no longer in the net diff \(stays in the pushed history; a real credential here is CRITICAL\)$/m
+  /^# key-like lines added by a pushed commit and not in the net diff at this path, and \.env paths a pushed commit touches \(stays in the pushed history; a real credential here is CRITICAL\)$/m
 
 const capturingShim = (capture, exitCode = 0, verdict = 'APPROVED') =>
   `#!/usr/bin/env bash\n{ printf '%s\\n' "$@"; cat; } > "${capture}" 2>/dev/null\nif [ ${exitCode} != 0 ]; then echo "simulated claude CLI failure" >&2; exit ${exitCode}; fi\nprintf '## Security Audit Findings\\n\\n--- VERDICT ---\\n${verdict}\\n'\n`
@@ -361,4 +361,122 @@ test('keeps a key line in the net diff of a pushed branch that is not HEAD inste
   const prompt = readFileSync(r.capture, 'utf8')
   assert.equal(prompt.split(KEY).length - 1, 1, 'key appears once, in the net diff')
   assert.doesNotMatch(prompt, HEADING)
+})
+
+const PAD = 'p'.repeat(250)
+const SBP = `sbp_${'a1'.repeat(20)}`
+
+// GROUP: run-security-auditor-secret-window-dropped
+test('shows a history key that sits past column 200 of a long line', () => {
+  const r = histRepo('sec-aud-h13-')
+  const sha = buildBranch(r.git, r.repoDir, [
+    { 'a.ts': `const pad = "${PAD}"; const k = "sk_live_far2002"\n` },
+    { 'a.ts': null, 'other.ts': 'export const o = 1\n' },
+  ])
+  const res = run(r, sha)
+  assert.equal(res.status, 0, res.stderr)
+  const line = historySection(readFileSync(r.capture, 'utf8'))
+    .split('\n')
+    .find((l) => l.includes('sk_live_far2002'))
+  assert.ok(line, 'key visible in the history section')
+  assert.ok(line.length <= 202, `line length ${line.length}`)
+  assert.ok(line.startsWith('…'))
+})
+
+// GROUP: run-security-auditor-secret-full-line-key-dropped
+test('lists a removed long-line key when the net diff holds a long line with the same first 200 characters', () => {
+  const r = histRepo('sec-aud-h14-')
+  const sha = buildBranch(r.git, r.repoDir, [
+    { 'a.ts': `const pad = "${PAD}"; const k = "sk_live_old2002"\n` },
+    { 'a.ts': `const pad = "${PAD}"; const k = "sk_live_new2002"\n` },
+  ])
+  const res = run(r, sha)
+  assert.equal(res.status, 0, res.stderr)
+  const prompt = readFileSync(r.capture, 'utf8')
+  assert.match(prompt, /sk_live_new2002/)
+  assert.match(historySection(prompt), /sk_live_old2002/)
+})
+
+// GROUP: run-security-auditor-sbp-dropped
+test('shows a Supabase personal access token added in one pushed commit and removed in the next', () => {
+  const r = histRepo('sec-aud-h15-')
+  const sha = buildBranch(r.git, r.repoDir, [
+    { 'a.ts': `const t = "${SBP}"\n` },
+    { 'a.ts': null, 'other.ts': 'export const o = 1\n' },
+  ])
+  const res = run(r, sha)
+  assert.equal(res.status, 0, res.stderr)
+  assert.match(historySection(readFileSync(r.capture, 'utf8')), new RegExp(SBP))
+})
+
+// GROUP: run-security-auditor-env-listing-dropped
+test('audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only', () => {
+  const r = histRepo('sec-aud-h16-')
+  const sha = buildBranch(r.git, r.repoDir, [
+    { 'cfg/.env.local': 'FOO=barvalue99\n' },
+    { 'cfg/.env.local': null },
+  ])
+  assert.equal(r.git(['diff', '--stat', `origin/master...${sha}`]).stdout.trim(), '')
+  const res = run(r, sha)
+  assert.equal(res.status, 0, res.stderr)
+  assert.doesNotMatch(res.stdout, /No diff to audit/)
+  const prompt = readFileSync(r.capture, 'utf8')
+  assert.match(historySection(prompt), /^\+\+\+ b\/cfg\/\.env\.local$/m)
+  assert.doesNotMatch(prompt, /barvalue99/)
+})
+
+// GROUP: run-security-auditor-env-listing-dropped
+test('does not list .env.example and skips the audit when it is the only history file', () => {
+  const r = histRepo('sec-aud-h17-')
+  const sha = buildBranch(r.git, r.repoDir, [
+    { '.env.example': 'FOO=\n' },
+    { '.env.example': null },
+  ])
+  const res = run(r, sha)
+  assert.equal(res.status, 0, res.stderr)
+  assert.match(res.stdout, /No diff to audit/)
+  assert.equal(existsSync(r.capture), false)
+})
+
+// GROUP: run-security-auditor-env-listing-dropped, run-security-auditor-always-passes
+test('blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local', () => {
+  const r = histRepo('sec-aud-h18-', { cliExit: 1 })
+  const sha = buildBranch(r.git, r.repoDir, [{ '.env.local': 'FOO=bar\n' }, { '.env.local': null }])
+  const res = run(r, sha)
+  assert.equal(res.status, 1)
+  assert.match(res.stdout, /\[CRITICAL\] \.env file being committed/)
+})
+
+// GROUP: run-security-auditor-env-listing-cc-dropped
+test('lists a .env.production that only a merge commit added and a later commit deleted', () => {
+  const r = histRepo('sec-aud-h19-')
+  const { git, repoDir } = r
+  for (const n of ['X1', 'X2']) {
+    git(['checkout', '-q', '-B', n, 'master'])
+    commitFiles(git, repoDir, { [`${n.toLowerCase()}.ts`]: `export const ${n} = 1\n` })
+  }
+  git(['checkout', '-q', '-B', 'B', 'master'])
+  git(['merge', '-q', '--no-ff', '--no-commit', 'X1', 'X2'])
+  writeFileSync(join(repoDir, '.env.production'), 'FOO=bar\n')
+  git(['add', '-A'])
+  git(['commit', '-qm', 'octopus'])
+  commitFiles(git, repoDir, { '.env.production': null })
+  const sha = git(['rev-parse', 'HEAD']).stdout.trim()
+  const res = run(r, sha)
+  assert.equal(res.status, 0, res.stderr)
+  assert.match(historySection(readFileSync(r.capture, 'utf8')), /^\+\+\+ b\/\.env\.production$/m)
+})
+
+// GROUP: run-security-auditor-env-listing-dropped
+test('exits 1 when listing the .env paths of the pushed commits fails', () => {
+  const r = histRepo('sec-aud-h20-')
+  const sha = buildBranch(r.git, r.repoDir, [{ '.env.local': 'FOO=bar\n' }, { '.env.local': null }])
+  writeFileSync(
+    join(r.built.shimDir, 'git'),
+    `#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in --name-only) echo "simulated listing failure" >&2; exit 1;; esac; done\nexec "${realGit()}" "$@"\n`,
+  )
+  chmodSync(join(r.built.shimDir, 'git'), 0o755)
+  const res = run(r, sha)
+  assert.equal(res.status, 1)
+  assert.equal(existsSync(r.capture), false)
 })
