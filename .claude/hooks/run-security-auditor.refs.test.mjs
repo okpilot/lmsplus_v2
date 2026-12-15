@@ -489,7 +489,8 @@ test('exits 1 and names pre-push when stdin is a terminal', (t) => {
   if (!existsSync('/usr/bin/script')) return t.skip('script(1) unavailable')
   const { built } = refsRepo('sec-aud-tty-', VERDICT_APPROVED)
   try {
-    const r = spawnSync('script', ['-qec', `bash ${HOOK}`, '/dev/null'], {
+    const quoted = `'${HOOK.replaceAll("'", "'\\''")}'`
+    const r = spawnSync('script', ['-qec', `bash ${quoted}`, '/dev/null'], {
       cwd: built.repoDir,
       encoding: 'utf8',
       timeout: TIMEOUT_MS,
