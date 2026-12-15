@@ -25,7 +25,7 @@ const isAt = (a: Pt | undefined, b: Pt | null): boolean => !!a && !!b && a.x ===
  * Desktop only. Places an unplaced card at the bottom-right of its container, keeps a stored
  * position inside it (mount, container or card resize) and holds the anchored edge fixed
  * while the card folds. Commits only when the position changes. A card still at its default
- * placement follows the corner on resize.
+ * placement follows the corner on resize, fold and restore.
  */
 export function useCardPlacement(a: {
   root: RefObject<HTMLElement | null>
@@ -47,7 +47,7 @@ export function useCardPlacement(a: {
       const host = container.current
       if (!el || !host || host.clientWidth === 0 || host.clientHeight === 0) return
       const { pos: current, onMove: commit } = latest.current
-      const atDefault = !withFold && isAt(current, auto.current)
+      const atDefault = isAt(current, auto.current)
       const next = targetPos({
         pos: atDefault ? undefined : current,
         size: { w: el.offsetWidth, h: el.offsetHeight },
