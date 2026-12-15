@@ -103,6 +103,7 @@ function buildDefaultConfig(overrides: Record<string, unknown> = {}) {
     filteredByTopic: null as Record<string, number> | null,
     filteredBySubtopic: null as Record<string, number> | null,
     authError: false,
+    countError: false,
     isPending: false,
     handleSubjectChange: vi.fn(),
     loading: false,
@@ -214,6 +215,17 @@ describe('StudyConfigForm', () => {
       render(<StudyConfigForm userId={USER_ID} subjects={SUBJECTS} />)
       expect(screen.getByRole('alert')).toHaveTextContent(
         'Session expired. Please refresh the page.',
+      )
+      expect(screen.getByRole('button', { name: 'Start discovery' })).toBeDisabled()
+    })
+
+    it('shows a count-failure alert and disables the button when countError is true', () => {
+      mockUseStudyConfig.mockReturnValue(
+        buildDefaultConfig({ subjectId: 'sub-1', countError: true }),
+      )
+      render(<StudyConfigForm userId={USER_ID} subjects={SUBJECTS} />)
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        "We couldn't count the questions. Please refresh the page.",
       )
       expect(screen.getByRole('button', { name: 'Start discovery' })).toBeDisabled()
     })

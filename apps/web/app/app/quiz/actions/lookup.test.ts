@@ -14,6 +14,9 @@ vi.mock('@repo/db/server', () => ({
 vi.mock('@/lib/auth/verify-session-user', () => ({ verifySessionUser: mockVerifySessionUser }))
 
 const mockRequireAuthUser = vi.hoisted(() => vi.fn())
+const mockCapture = vi.hoisted(() => vi.fn())
+
+vi.mock('@sentry/nextjs', () => ({ captureException: mockCapture }))
 
 vi.mock('@/lib/auth/require-auth-user', () => ({
   requireAuthUser: mockRequireAuthUser,
@@ -72,7 +75,7 @@ describe('getFilteredCount — auth and validation', () => {
     setupAuthenticatedUser()
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const result = await getFilteredCount({ subjectId: 'not-a-uuid', filters: ['all'] })
-    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {} })
+    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {}, error: 'failed' })
     expect(consoleSpy).toHaveBeenCalledWith('[getFilteredCount] Invalid input')
     consoleSpy.mockRestore()
   })
@@ -81,7 +84,7 @@ describe('getFilteredCount — auth and validation', () => {
     setupAuthenticatedUser()
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const result = await getFilteredCount({ subjectId: SUBJECT_ID, filters: ['random'] })
-    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {} })
+    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {}, error: 'failed' })
     expect(consoleSpy).toHaveBeenCalledWith('[getFilteredCount] Invalid input')
     consoleSpy.mockRestore()
   })
@@ -94,7 +97,7 @@ describe('getFilteredCount — auth and validation', () => {
       topicIds: ['bad-id'],
       filters: ['all'],
     })
-    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {} })
+    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {}, error: 'failed' })
     expect(consoleSpy).toHaveBeenCalledWith('[getFilteredCount] Invalid input')
     consoleSpy.mockRestore()
   })
@@ -191,7 +194,7 @@ describe('getFilteredCount — aggregation from grouped rpc rows', () => {
       filters: ['all'],
       calcMode: 'sometimes',
     })
-    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {} })
+    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {}, error: 'failed' })
     expect(consoleSpy).toHaveBeenCalledWith('[getFilteredCount] Invalid input')
     consoleSpy.mockRestore()
   })
@@ -228,7 +231,7 @@ describe('getFilteredCount — aggregation from grouped rpc rows', () => {
       filters: ['all'],
       imageMode: 'sometimes',
     })
-    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {} })
+    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {}, error: 'failed' })
     expect(consoleSpy).toHaveBeenCalledWith('[getFilteredCount] Invalid input')
     consoleSpy.mockRestore()
   })
@@ -245,28 +248,53 @@ describe('getFilteredCount — aggregation from grouped rpc rows', () => {
     )
   })
 
-  it('returns empty result and logs when the rpc returns an error', async () => {
+  it('returns a failed result, logs and reports to Sentry when the rpc returns an error', async () => {
     setupAuthenticatedUser()
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    mockRpc.mockResolvedValueOnce({ data: null, error: { message: 'rpc boom' } })
+    const rpcError = { message: 'rpc boom' }
+    mockRpc.mockResolvedValueOnce({ data: null, error: rpcError })
 
     const result = await getFilteredCount({ subjectId: SUBJECT_ID, filters: ['all'] })
 
-    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {} })
+    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {}, error: 'failed' })
     expect(consoleSpy).toHaveBeenCalledWith(
       expect.stringContaining('[getFilteredCount]'),
       'rpc boom',
     )
+    expect(mockCapture).toHaveBeenCalledWith(expect.any(Error))
+    const captured = mockCapture.mock.calls[0]?.[0]
+    expect(captured).toBeInstanceOf(Error)
+    expect((captured as Error).message).toContain('get_filtered_question_counts error')
+    expect((captured as Error).message).toContain('rpc boom')
     consoleSpy.mockRestore()
   })
 
-  it('returns empty result when the rpc data is not an array', async () => {
+  it('returns a failed result when the rpc data is not an array', async () => {
     setupAuthenticatedUser()
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     mockRpc.mockResolvedValueOnce({ data: null, error: null })
 
     const result = await getFilteredCount({ subjectId: SUBJECT_ID, filters: ['all'] })
 
-    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {} })
+    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {}, error: 'failed' })
+    consoleSpy.mockRestore()
+  })
+
+  it('returns the summed counts with no error key when the rpc succeeds', async () => {
+    setupAuthenticatedUser()
+    mockRpc.mockResolvedValueOnce({
+      data: [{ topic_id: TOPIC_ID, subtopic_id: SUBTOPIC_ID, n: 4 }],
+      error: null,
+    })
+
+    const result = await getFilteredCount({ subjectId: SUBJECT_ID, filters: ['all'] })
+
+    expect(result).toEqual({
+      count: 4,
+      byTopic: { [TOPIC_ID]: 4 },
+      bySubtopic: { [SUBTOPIC_ID]: 4 },
+    })
+    expect('error' in result).toBe(false)
   })
 
   it('excludes malformed rows from aggregation totals', async () => {
@@ -334,7 +362,7 @@ describe('getFilteredCount — questionType (MC-aware Study/Discovery count)', (
       filters: ['all'],
       questionType: 'short_answer',
     })
-    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {} })
+    expect(result).toEqual({ count: 0, byTopic: {}, bySubtopic: {}, error: 'failed' })
     expect(consoleSpy).toHaveBeenCalledWith('[getFilteredCount] Invalid input')
     // Invalid client input must be rejected at the Zod boundary before any RPC call.
     expect(mockRpc).not.toHaveBeenCalled()

@@ -16,6 +16,7 @@ function makeConfig(over: Partial<Record<string, unknown>> = {}): Config {
     loading: false,
     isPending: false,
     authError: false,
+    countError: false,
     error: null,
     handleStart: vi.fn(),
     blocked: { offer: null, saving: false, error: null, onAccept: vi.fn() },
@@ -32,6 +33,13 @@ describe('VfrRtPracticeSections', () => {
   it('shows the session-expired alert on an auth error', () => {
     render(<VfrRtPracticeSections config={makeConfig({ authError: true })} />)
     expect(screen.getByRole('alert')).toHaveTextContent('Session expired')
+  })
+
+  it('shows the count-failure alert when the count failed', () => {
+    render(<VfrRtPracticeSections config={makeConfig({ countError: true })} />)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "We couldn't count the questions. Please refresh the page.",
+    )
   })
 
   it('shows the config error message', () => {
