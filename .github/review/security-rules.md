@@ -183,8 +183,8 @@ Database migration (SECURITY AUDIT). Enforce:
   (b) get_vfr_rt_exam_questions and get_vfr_rt_exam_results reading questions via the
   same frozen config.question_ids, with IDs derived server-side from the caller-owned
   session row, never from client input; (c) get_report_correct_options,
-  get_admin_report_correct_options, get_report_answer_keys, and
-  get_admin_report_answer_keys, and finish_quiz_session's results join, reading questions via
+  get_admin_report_correct_options, get_report_answer_keys,
+  get_admin_report_answer_keys, get_report_explanations, and finish_quiz_session's results join, reading questions via
   quiz_session_answers.question_id — a write-once FK on the immutable, append-only
   quiz_session_answers table. quiz_sessions.config.question_ids is write-once via
   trg_quiz_sessions_immutable_columns (mig 079); quiz_session_answers.question_id via the

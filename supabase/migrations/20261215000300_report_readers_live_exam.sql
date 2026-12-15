@@ -40,6 +40,8 @@ BEGIN
 
   -- Ownership verified above via EXISTS on quiz_sessions.
   -- This SECURITY DEFINER function bypasses RLS — do not remove the guard.
+  -- No q.deleted_at filter: §15 (c) carve-out via the write-once quiz_session_answers.question_id
+  -- (docs/security.md §15; docs/database.md §3 "Scoring Soft-Deleted Questions").
   RETURN QUERY
   SELECT DISTINCT ON (sa.question_id)
     sa.question_id,
@@ -87,6 +89,8 @@ BEGIN
   END IF;
 
   -- short_answer: ONE row per question.
+  -- No q.deleted_at filter: §15 (c) carve-out via the write-once quiz_session_answers.question_id
+  -- (docs/security.md §15; docs/database.md §3 "Scoring Soft-Deleted Questions").
   RETURN QUERY
   SELECT DISTINCT ON (q.id)
     q.id              AS question_id,
@@ -192,6 +196,8 @@ BEGIN
 
   -- Ownership verified above via EXISTS on quiz_sessions.
   -- This SECURITY DEFINER function bypasses RLS — do not remove the guard.
+  -- No q.deleted_at filter: §15 (c) carve-out via the write-once quiz_session_answers.question_id
+  -- (docs/security.md §15; docs/database.md §3 "Scoring Soft-Deleted Questions").
   RETURN QUERY
   SELECT DISTINCT ON (sa.question_id)
     sa.question_id,
