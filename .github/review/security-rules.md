@@ -305,8 +305,9 @@ Database migration (SECURITY AUDIT), continued. Enforce:
   'live_exam_in_progress' while private.live_exam_mode() = 'internal_exam', after the
   ownership and ended guard (get_quiz_progress returns answers [] instead); a NEW
   student-owned history table gets a RESTRICTIVE SELECT on
-  (select private.live_exam_mode()) IS DISTINCT FROM 'internal_exam'; an authenticated
-  client never selects explanation_text or explanation_image_url from questions.
+  (select private.live_exam_mode()) IS DISTINCT FROM 'internal_exam' (questions carries
+  questions_select_not_live_internal_exam); an authenticated client never selects
+  explanation_text or explanation_image_url from questions.
 - Enrolment gate (docs/security.md § 3, bullet "Enrolment gate"; Decisions 162/165/167): student
   reads of easa_subjects, easa_topics, easa_subtopics, questions and exam_configs are
   AND-ed with an AS RESTRICTIVE *_select_enrolled policy over

@@ -8,6 +8,8 @@ const TABLE_COLUMNS = "'student_id','user_id','session_id','actor_id'"
 const ANSWER_BODY =
   'quiz_session_progress|quiz_session_answers|student_responses|quiz_drafts|fsrs_cards|question_comments|correct_option_id|explanation_|selected_option|_answer_feedback'
 
+const ANSWER_COLUMNS = "'explanation_text','correct_option_id'"
+
 /** Tables and views that `authenticated` can SELECT and that name a student or session. */
 const EXEMPT_TABLES: Record<string, string> = {
   course_enrolments: 'no answer data',
@@ -70,7 +72,7 @@ describe('live-exam closure catalog', () => {
       AND EXISTS (
         SELECT 1 FROM pg_attribute a
         WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
-          AND a.attname IN (${TABLE_COLUMNS}))
+          AND a.attname IN (${TABLE_COLUMNS}, ${ANSWER_COLUMNS}))
     ORDER BY 1`)
 
   const functions = rows<{ name: string; closed: boolean }>(`
@@ -85,6 +87,10 @@ describe('live-exam closure catalog', () => {
   it('finds the catalog (non-vacuity)', () => {
     expect(tables.length).toBeGreaterThan(10)
     expect(functions.length).toBeGreaterThan(10)
+  })
+
+  it('derives the questions table and closes it for a live internal exam', () => {
+    expect(tables.find((t) => t.name === 'questions')?.closed).toBe(true)
   })
 
   it('closes every student table or view that is not exempt', () => {

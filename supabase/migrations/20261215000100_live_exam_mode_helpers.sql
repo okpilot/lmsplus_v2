@@ -1,6 +1,7 @@
--- #1397: the caller's live exam, read by the policies and RPCs of 20261215000200..000700.
+-- #1397: the caller's live exam, read by the policies and RPCs of 20261215000200..001000.
 -- private.live_exam_mode() is the only copy of the "live" predicate: an exam-mode session that is
 -- neither ended nor deleted and not past its deadline (a NULL time limit never expires).
+-- No auth.uid() raise: RLS policies evaluate it, and a NULL uid matches no session, so it returns NULL.
 
 CREATE OR REPLACE FUNCTION private.live_exam_mode()
 RETURNS text
