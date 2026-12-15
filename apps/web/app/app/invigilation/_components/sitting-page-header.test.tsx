@@ -4,8 +4,13 @@ import type { SittingView } from '../[sittingId]/load-sitting-view'
 
 vi.mock('../actions/add-sitting-incident', () => ({ addSittingIncident: vi.fn() }))
 vi.mock('./sitting-actions', () => ({
-  SittingActions: (p: { sittingId: string; started: number; notStarted: number }) => (
-    <p data-started={p.started} data-not-started={p.notStarted}>
+  SittingActions: (p: {
+    sittingId: string
+    started: number
+    notStarted: number
+    running: number
+  }) => (
+    <p data-started={p.started} data-not-started={p.notStarted} data-running={p.running}>
       actions-{p.sittingId}
     </p>
   ),
@@ -76,6 +81,20 @@ describe('SittingPageHeader start counts', () => {
     const actions = screen.getByText('actions-s1')
     expect(actions).toHaveAttribute('data-started', '1')
     expect(actions).toHaveAttribute('data-not-started', '3')
+  })
+
+  it('passes 1 running for count 0 and one running roster row', () => {
+    const v = withRows('running') as unknown as { sitting: { running: number } }
+    v.sitting = { ...v.sitting, running: 0 }
+    render(<SittingPageHeader view={v as never} />)
+    expect(screen.getByText('actions-s1')).toHaveAttribute('data-running', '1')
+  })
+
+  it('passes the sitting count when the roster has no running row', () => {
+    const v = withRows('finished') as unknown as { sitting: { running: number } }
+    v.sitting = { ...v.sitting, running: 2 }
+    render(<SittingPageHeader view={v as never} />)
+    expect(screen.getByText('actions-s1')).toHaveAttribute('data-running', '2')
   })
 
   it('passes 0 and 0 for an empty roster', () => {

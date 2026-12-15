@@ -8,6 +8,7 @@ import { MenuItem, MenuSeparator } from '@/components/ui/menu'
 import { useSittingUi } from '../_hooks/sitting-ui-context'
 import { stillWritingText } from '../_utils/copy'
 import { SITTING_BASE, type SittingRow, type SittingSummary } from '../types'
+import { CheckAgainButton } from './check-again-button'
 import { type Confirm, LifecycleConfirms } from './lifecycle-confirms'
 
 type Props = { sitting: SittingRow; summary: SittingSummary; notDue: boolean; dayEnded: boolean }
@@ -40,9 +41,12 @@ export function SittingLifecycleButtons({ sitting, summary, notDue, dayEnded }: 
       {sitting.status === 'open' && (
         <>
           {summary.attemptsRunning > 0 && (
-            <p className="text-caption text-muted-foreground">
-              {stillWritingText(summary.attemptsRunning)}
-            </p>
+            <>
+              <p className="text-caption text-muted-foreground">
+                {stillWritingText(summary.attemptsRunning)}
+              </p>
+              <CheckAgainButton />
+            </>
           )}
           <Button disabled={summary.attemptsRunning > 0} onClick={() => setConfirm('close')}>
             Close sitting

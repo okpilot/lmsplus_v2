@@ -35,7 +35,7 @@ function headerActions(view: SittingView) {
           sittingId={s.id}
           status={s.status}
           notDue={s.notDue}
-          running={s.running}
+          running={Math.max(s.running, counts.running)}
           started={counts.started}
           notStarted={counts.notStarted}
           unstartedCodes={s.unstartedCodes}

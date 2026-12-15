@@ -79,6 +79,41 @@ describe('SittingLifecycleButtons', () => {
     expect(screen.getByText('2 students are still writing.')).toBeInTheDocument()
   })
 
+  describe('Check again', () => {
+    const running = (n: number) =>
+      render(
+        <SittingLifecycleButtons
+          sitting={sitting('open') as never}
+          summary={{ ...summary, attemptsRunning: n } as never}
+          notDue={false}
+          dayEnded={false}
+        />,
+      )
+
+    it('shows only while attempts run', () => {
+      running(0)
+      expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument()
+    })
+
+    it('refreshes the page on click and keeps Close disabled', async () => {
+      const user = userEvent.setup()
+      running(2)
+      await user.click(screen.getByRole('button', { name: 'Check again' }))
+      expect(m.refresh).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole('button', { name: 'Close sitting' })).toBeDisabled()
+    })
+
+    it('is disabled while the refresh is pending', async () => {
+      const user = userEvent.setup()
+      m.refresh.mockImplementation(() => new Promise(() => {}))
+      running(2)
+      await user.click(screen.getByRole('button', { name: 'Check again' }))
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Check again' })).toBeDisabled(),
+      )
+    })
+  })
+
   it('shows no reason when no attempt runs', () => {
     ui('open')
     expect(screen.getByRole('button', { name: 'Close sitting' })).toBeEnabled()
