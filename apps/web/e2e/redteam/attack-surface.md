@@ -470,6 +470,9 @@
 | QY | live-internal-exam-exportMyData-action-replay | MEDIUM | live-exam-gdpr-export.spec.ts | BLOCKED | #1397 | sibling-guard-gap |
 | QZ | live-internal-exam-start-discovery-incorrect-filter-empty-draw-history-oracle | HIGH | live-exam-discovery-history-oracle.spec.ts | BLOCKED | #1397 | answer-oracle |
 | RA | questions-explanation-columns-direct-select-during-live-internal-exam | HIGH | live-exam-direct-explanation-read.spec.ts | BLOCKED | #1397 | answer-oracle |
+| RB | list_invigilation_roster-live-code-unassigned-instructor-cross-org-admin-candidate-anon | HIGH | invigilation-roster-code-reach.spec.ts | BLOCKED | #1916 | idor |
+| RC | internal_exam_codes-direct-select-assigned-invigilator | HIGH | invigilation-roster-code-reach.spec.ts | BLOCKED | #1916 | rls-bypass |
+| RD | start_internal_exam_session-invigilator-redeems-candidate-code-from-roster | HIGH | invigilation-roster-code-reach.spec.ts | BLOCKED | #1916 | idor |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
