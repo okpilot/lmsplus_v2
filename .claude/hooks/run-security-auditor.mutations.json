@@ -49,6 +49,7 @@
         "blocks via the fallback scan when the CLI times out and the only key is in the pushed history",
         "exits 1 and never calls the auditor when reading the pushed commit history fails",
         "leaves no temp file behind after an approved audit, a CLI failure or a git log failure",
+        "blocks via the fallback scan when the CLI fails and the only key sits past column 200 of a long line",
         "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local",
         "exits 1 when listing the .env paths of the pushed commits fails",
         "exits 1 naming `timeout` when no timeout binary is on PATH",
@@ -98,6 +99,7 @@
         "lists a removed long line when the net diff holds a long line with the same first 200 characters",
         "shows a Supabase personal access token added in one pushed commit and removed in the next",
         "audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only",
+        "lists prod.env, .envrc and .env-prod added then deleted, and not src/env.ts or x.environment.ts",
         "lists a .env.production that only a merge commit added and a later commit deleted",
         "gives the LLM a b/-prefixed net diff under diff.noprefix=true",
         "LLM receives no ANSI escapes from the filtered diff under color.ui=always (large diff path)",
@@ -171,6 +173,7 @@
         "names the adminClient finding in the agent-failed branch when the diff is larger than the pipe buffer",
         "blocks via the fallback scan when the CLI fails and the only key is in the pushed history",
         "leaves no temp file behind after an approved audit, a CLI failure or a git log failure",
+        "blocks via the fallback scan when the CLI fails and the only key sits past column 200 of a long line",
         "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local"
       ],
       "note": "Forces the CLI-failure branch's fallback-scan exit to 0 instead of 1 — a secret found in the diff after a CLI failure still prints 'Found N issue(s)' but approves the push anyway."
@@ -514,9 +517,11 @@
         "keeps a key line in the net diff under an external diff driver instead of listing it as history",
         "keeps a key line in the net diff of a pushed branch that is not HEAD instead of listing it as history",
         "shows a history key that sits past column 200 of a long line",
+        "blocks via the fallback scan when the CLI fails and the only key sits past column 200 of a long line",
         "lists a removed long line when the net diff holds a long line with the same first 200 characters",
         "shows a Supabase personal access token added in one pushed commit and removed in the next",
         "audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only",
+        "lists prod.env, .envrc and .env-prod added then deleted, and not src/env.ts or x.environment.ts",
         "does not list .env.example and skips the audit when it is the only history file",
         "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local",
         "lists a .env.production that only a merge commit added and a later commit deleted",
@@ -664,9 +669,11 @@
         "keeps a key line in the net diff under an external diff driver instead of listing it as history",
         "keeps a key line in the net diff of a pushed branch that is not HEAD instead of listing it as history",
         "shows a history key that sits past column 200 of a long line",
+        "blocks via the fallback scan when the CLI fails and the only key sits past column 200 of a long line",
         "lists a removed long line when the net diff holds a long line with the same first 200 characters",
         "shows a Supabase personal access token added in one pushed commit and removed in the next",
         "audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only",
+        "lists prod.env, .envrc and .env-prod added then deleted, and not src/env.ts or x.environment.ts",
         "does not list .env.example and skips the audit when it is the only history file",
         "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local",
         "lists a .env.production that only a merge commit added and a later commit deleted",
@@ -872,6 +879,7 @@
         "shows a history key from a file the pushed branch marks -diff in .gitattributes",
         "leaves no temp file behind after an approved audit, a CLI failure or a git log failure",
         "shows a history key that sits past column 200 of a long line",
+        "blocks via the fallback scan when the CLI fails and the only key sits past column 200 of a long line",
         "lists a removed long line when the net diff holds a long line with the same first 200 characters",
         "shows a Supabase personal access token added in one pushed commit and removed in the next"
       ],
@@ -898,6 +906,7 @@
       "expectRed": [
         "audits a push whose net diff is empty because a key was added and fully reverted",
         "audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only",
+        "lists prod.env, .envrc and .env-prod added then deleted, and not src/env.ts or x.environment.ts",
         "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local"
       ],
       "note": "An empty net diff skips the audit even when a pushed commit added a key."
@@ -919,6 +928,7 @@
       "expectRed": [
         "blocks via the fallback scan when the CLI fails and the only key is in the pushed history",
         "blocks via the fallback scan when the CLI times out and the only key is in the pushed history",
+        "blocks via the fallback scan when the CLI fails and the only key sits past column 200 of a long line",
         "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local"
       ],
       "note": "The fallback scan does not read the history hits."
@@ -946,7 +956,10 @@
       "id": "run-security-auditor-secret-window-dropped",
       "find": "if (m<=160) return substr(l,1,200) \"…\"; b=m-40; return \"+…\" substr(l,b,200) (b+199<n ? \"…\" : \"\")",
       "replace": "return substr(l,1,200) \"…\"",
-      "expectRed": ["shows a history key that sits past column 200 of a long line"],
+      "expectRed": [
+        "shows a history key that sits past column 200 of a long line",
+        "blocks via the fallback scan when the CLI fails and the only key sits past column 200 of a long line"
+      ],
       "note": "A long line is always cut at its first 200 characters, so a key past column 200 never reaches the prompt."
     },
     {
@@ -973,6 +986,7 @@
       "replace": ":",
       "expectRed": [
         "audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only",
+        "lists prod.env, .envrc and .env-prod added then deleted, and not src/env.ts or x.environment.ts",
         "blocks via the fallback scan when the CLI fails and the only trace is a deleted .env.local",
         "lists a .env.production that only a merge commit added and a later commit deleted"
       ],
