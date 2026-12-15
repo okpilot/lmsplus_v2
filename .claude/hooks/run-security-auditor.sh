@@ -97,6 +97,8 @@ git --attr-source="$GIT_ATTR_SOURCE" rev-parse --git-dir >/dev/null 2>&1 || {
   exit 1
 }
 
+DIFF_FLAGS=(--no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/)
+
 # Each distinct non-delete pushed sha: audit the WHOLE branch (origin/master...sha).
 ZERO_RE='^0+$'
 SHA_RE='^([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$'
@@ -119,11 +121,11 @@ while IFS= read -r line; do
   SEEN="$SEEN$lsha "
   RANGE="origin/master...$lsha"
   REF_RC=0
-  REF_DIFF=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ "$RANGE" 2>/dev/null) || REF_RC=$?
+  REF_DIFF=$(git diff "${DIFF_FLAGS[@]}" "$RANGE" 2>/dev/null) || REF_RC=$?
   [ "$REF_RC" -ne 0 ] && scope_fail "no diff for '$RANGE' (exit $REF_RC)"
   [ -n "$REF_DIFF" ] && ANY_DIFF=1
   HIST_RC=0
-  git log -p --cc --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ --format= "origin/master..$lsha" >>"$HIST_FILE" 2>/dev/null || HIST_RC=$?
+  git log -p --cc "${DIFF_FLAGS[@]}" --format= "origin/master..$lsha" >>"$HIST_FILE" 2>/dev/null || HIST_RC=$?
   if [ "$HIST_RC" -ne 0 ]; then
     echo "[security-auditor] reading the commits of '$lsha' failed (exit $HIST_RC) — BLOCKING." >&2
     exit 1
@@ -167,7 +169,7 @@ if [ "$DIFF_LINES" -gt "$MAX_DIFF_LINES" ]; then
   for i in "${!RANGES[@]}"; do
     r="${RANGES[$i]}"
     FILTER_RC=0
-    PART=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ "$r" -- \
+    PART=$(git diff "${DIFF_FLAGS[@]}" "$r" -- \
       '*.env*' '**/migrations/**' '**/admin.*' '**/auth/**' \
       '**/middleware.*' '**/proxy.*' '**/actions.*' '**/route.ts' \
       '**/server.ts' '**/*schema*' '**/*security*' '**/next.config.*' \

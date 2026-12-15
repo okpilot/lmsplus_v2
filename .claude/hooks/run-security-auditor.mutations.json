@@ -147,8 +147,8 @@
     },
     {
       "id": "run-security-auditor-textconv-upstream",
-      "find": "git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$RANGE\" 2>/dev/null",
-      "replace": "git diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$RANGE\" 2>/dev/null",
+      "find": "DIFF_FLAGS=(--no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/)",
+      "replace": "DIFF_FLAGS=(--no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/)",
       "expectRed": [
         "fallback scan still finds a secret a textconv driver hides on the upstream diff",
         "shows the LLM a secret line a local textconv driver would hide on the upstream diff"
@@ -157,8 +157,8 @@
     },
     {
       "id": "run-security-auditor-extdiff-upstream",
-      "find": "git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$RANGE\" 2>/dev/null",
-      "replace": "git diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \"$RANGE\" 2>/dev/null",
+      "find": "DIFF_FLAGS=(--no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/)",
+      "replace": "DIFF_FLAGS=(--no-textconv --no-color --src-prefix=a/ --dst-prefix=b/)",
       "expectRed": [
         "fallback scan still finds a secret GIT_EXTERNAL_DIFF hides on the upstream diff",
         "LLM receives the secret from the filtered diff under GIT_EXTERNAL_DIFF (large diff path)"
@@ -167,7 +167,7 @@
     },
     {
       "id": "run-security-auditor-textconv-filtered-large-diff",
-      "find": "    PART=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$r\" -- \\\n",
+      "find": "    PART=$(git diff \"${DIFF_FLAGS[@]}\" \"$r\" -- \\\n",
       "replace": "    PART=$(git diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$r\" -- \\\n",
       "expectRed": [
         "LLM receives the secret from the filtered diff under a textconv driver (large diff path)",
@@ -177,7 +177,7 @@
     },
     {
       "id": "run-security-auditor-extdiff-filtered-large-diff",
-      "find": "    PART=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$r\" -- \\\n",
+      "find": "    PART=$(git diff \"${DIFF_FLAGS[@]}\" \"$r\" -- \\\n",
       "replace": "    PART=$(git diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \"$r\" -- \\\n",
       "expectRed": [
         "LLM receives the secret from the filtered diff under GIT_EXTERNAL_DIFF (large diff path)"
@@ -186,8 +186,8 @@
     },
     {
       "id": "run-security-auditor-color-upstream",
-      "find": "git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$RANGE\" 2>/dev/null",
-      "replace": "git diff --no-textconv --no-ext-diff --src-prefix=a/ --dst-prefix=b/ \"$RANGE\" 2>/dev/null",
+      "find": "DIFF_FLAGS=(--no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/)",
+      "replace": "DIFF_FLAGS=(--no-textconv --no-ext-diff --src-prefix=a/ --dst-prefix=b/)",
       "expectRed": [
         "fallback scan still finds a secret color.ui=always hides on the upstream diff"
       ],
@@ -195,7 +195,7 @@
     },
     {
       "id": "run-security-auditor-noprefix-upstream",
-      "find": "git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$RANGE\" 2>/dev/null",
+      "find": "git diff \"${DIFF_FLAGS[@]}\" \"$RANGE\" 2>/dev/null",
       "replace": "git diff --no-textconv --no-ext-diff --no-color \"$RANGE\" 2>/dev/null",
       "expectRed": [
         "fallback scan still finds a .env file diff.noprefix=true hides on the upstream diff"
@@ -204,7 +204,7 @@
     },
     {
       "id": "run-security-auditor-color-filtered-large-diff",
-      "find": "    PART=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$r\" -- \\\n",
+      "find": "    PART=$(git diff \"${DIFF_FLAGS[@]}\" \"$r\" -- \\\n",
       "replace": "    PART=$(git diff --no-textconv --no-ext-diff --src-prefix=a/ --dst-prefix=b/ \"$r\" -- \\\n",
       "expectRed": [
         "LLM receives no ANSI escapes from the filtered diff under color.ui=always (large diff path)"
@@ -213,7 +213,7 @@
     },
     {
       "id": "run-security-auditor-noprefix-filtered-large-diff",
-      "find": "    PART=$(git diff --no-textconv --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ \"$r\" -- \\\n",
+      "find": "    PART=$(git diff \"${DIFF_FLAGS[@]}\" \"$r\" -- \\\n",
       "replace": "    PART=$(git diff --no-textconv --no-ext-diff --no-color \"$r\" -- \\\n",
       "expectRed": ["LLM receives a b/-prefixed diff under diff.noprefix=true (large diff path)"],
       "note": "Drops --src-prefix=a/ --dst-prefix=b/ from the large-diff filtered-pathspec call — a local `diff.noprefix true` then strips the `b/` prefix from the diff sent to the LLM, and the validating shim returns BLOCKED."
