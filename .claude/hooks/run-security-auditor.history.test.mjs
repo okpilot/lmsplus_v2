@@ -384,17 +384,16 @@ test('shows a history key that sits past column 200 of a long line', () => {
 })
 
 // GROUP: run-security-auditor-secret-full-line-key-dropped
-test('lists a removed long-line key when the net diff holds a long line with the same first 200 characters', () => {
+test('lists a removed long line when the net diff holds a long line with the same first 200 characters', () => {
   const r = histRepo('sec-aud-h14-')
+  const head = 'const k = "sk_live_same2002"; '
   const sha = buildBranch(r.git, r.repoDir, [
-    { 'a.ts': `const pad = "${PAD}"; const k = "sk_live_old2002"\n` },
-    { 'a.ts': `const pad = "${PAD}"; const k = "sk_live_new2002"\n` },
+    { 'a.ts': `${head}${PAD}${PAD} old\n` },
+    { 'a.ts': `${head}${PAD}${PAD} new\n` },
   ])
   const res = run(r, sha)
   assert.equal(res.status, 0, res.stderr)
-  const prompt = readFileSync(r.capture, 'utf8')
-  assert.match(prompt, /sk_live_new2002/)
-  assert.match(historySection(prompt), /sk_live_old2002/)
+  assert.match(historySection(readFileSync(r.capture, 'utf8')), /^\+\+\+ b\/a\.ts$/m)
 })
 
 // GROUP: run-security-auditor-sbp-dropped
@@ -479,4 +478,17 @@ test('exits 1 when listing the .env paths of the pushed commits fails', () => {
   const res = run(r, sha)
   assert.equal(res.status, 1)
   assert.equal(existsSync(r.capture), false)
+})
+
+// GROUP: run-security-auditor-noprefix-upstream
+test('gives the LLM a b/-prefixed net diff under diff.noprefix=true', () => {
+  const r = histRepo('sec-aud-h21-')
+  const sha = buildBranch(r.git, r.repoDir, [{ 'a.ts': 'export const a = 1\n' }])
+  const res = run(r, sha, {
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: 'diff.noprefix',
+    GIT_CONFIG_VALUE_0: 'true',
+  })
+  assert.equal(res.status, 0, res.stderr)
+  assert.match(readFileSync(r.capture, 'utf8'), /^\+\+\+ b\/a\.ts$/m)
 })

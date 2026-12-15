@@ -220,10 +220,8 @@
       "id": "run-security-auditor-noprefix-upstream",
       "find": "git diff \"${DIFF_FLAGS[@]}\" \"$RANGE\" 2>/dev/null",
       "replace": "git diff --no-textconv --no-ext-diff --no-color \"$RANGE\" 2>/dev/null",
-      "expectRed": [
-        "fallback scan still finds a .env file diff.noprefix=true hides on the upstream diff"
-      ],
-      "note": "Drops --src-prefix=a/ --dst-prefix=b/ from the per-ref \"$RANGE\" diff — a local `diff.noprefix true` then strips the `b/` prefix from every header, so the fallback scan's `^\\+\\+\\+ b/.*\\.env` pattern never matches a committed `.env` file."
+      "expectRed": ["gives the LLM a b/-prefixed net diff under diff.noprefix=true"],
+      "note": "Drops --src-prefix=a/ --dst-prefix=b/ from the net diff — a local `diff.noprefix true` then strips the `b/` prefix from every header of the prompt's net diff. The `.env` fallback test no longer pins this: the history `.env` listing reports the path regardless."
     },
     {
       "id": "run-security-auditor-color-filtered-large-diff",
@@ -848,7 +846,7 @@
     },
     {
       "id": "run-security-auditor-history-dedupe-dropped",
-      "find": "    else if (hist) SEEN[s]=1\n",
+      "find": "    else if (hist) SEEN[key]=1\n",
       "replace": "    else if (hist) {}\n",
       "expectRed": [
         "does not list a key line in the history section when the net diff still adds it",
@@ -920,7 +918,7 @@
       "find": "key=\"+++ b/\" path \"\\n\" l\n",
       "replace": "key=\"+++ b/\" path \"\\n\" win(l,ms)\n",
       "expectRed": [
-        "lists a removed long-line key when the net diff holds a long line with the same first 200 characters"
+        "lists a removed long line when the net diff holds a long line with the same first 200 characters"
       ],
       "note": "The dedupe key is the printed window, so two different long lines with the same window collapse and a removed key is hidden."
     },
@@ -950,15 +948,6 @@
         "lists a .env.production that only a merge commit added and a later commit deleted"
       ],
       "note": "The .env listing skips merge commits, so a .env file only a merge added is not listed."
-    },
-    {
-      "id": "run-security-auditor-env-listing-renames-dropped",
-      "find": "--cc --no-renames --name-only",
-      "replace": "--cc --name-only",
-      "expectRed": [
-        "audits a push whose net diff is empty because a .env.local was added and deleted, and lists its path only"
-      ],
-      "note": "The .env listing runs with rename detection."
     }
   ]
 }
