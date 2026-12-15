@@ -8,7 +8,8 @@
     ".claude/hooks/run-security-auditor.notimeout.test.mjs",
     ".claude/hooks/run-security-auditor.diff-fail.test.mjs",
     ".claude/hooks/run-security-auditor.refs.test.mjs",
-    ".claude/hooks/run-security-auditor.attrs.test.mjs"
+    ".claude/hooks/run-security-auditor.attrs.test.mjs",
+    ".claude/hooks/run-security-auditor.history.test.mjs"
   ],
   "mutations": [
     {
@@ -683,7 +684,7 @@
     },
     {
       "id": "run-security-auditor-secret-cap-dropped",
-      "find": "if (n<200) {print s; n++} else more++",
+      "find": "if (n<max) {print s; n++} else more++",
       "replace": "print s",
       "expectRed": ["caps the secret-pattern section at 200 lines with a notice for the rest"],
       "note": "The 200-line cap and the notice are removed."
@@ -757,6 +758,55 @@
         "exits 1 naming git 2.41 and never calls the auditor when git lacks --attr-source"
       ],
       "note": "A git without --attr-source passes the probe."
+    },
+    {
+      "id": "run-security-auditor-history-dropped",
+      "find": "--format= \"origin/master..$lsha\"",
+      "replace": "--format= \"origin/master..$lsha\" --max-count=0",
+      "expectRed": ["placeholder"],
+      "note": "The pushed commits are never read, so a key added and removed inside the push never reaches the prompt."
+    },
+    {
+      "id": "run-security-auditor-history-dedupe-dropped",
+      "find": "    else if (hist) SEEN[s]=1\n",
+      "replace": "    else if (hist) {}\n",
+      "expectRed": ["placeholder"],
+      "note": "Net-diff lines are not loaded, so history hits repeat lines the net diff already shows and fill the cap."
+    },
+    {
+      "id": "run-security-auditor-history-empty-skip",
+      "find": "if [ \"$ANY_DIFF\" -eq 0 ] && [ -z \"$HIST_LINES\" ]; then",
+      "replace": "if [ \"$ANY_DIFF\" -eq 0 ]; then",
+      "expectRed": ["placeholder"],
+      "note": "An empty net diff skips the audit even when a pushed commit added a key."
+    },
+    {
+      "id": "run-security-auditor-history-log-fail-passes",
+      "find": "    echo \"[security-auditor] reading the commits of '$lsha' failed (exit $HIST_RC) — BLOCKING.\" >&2\n    exit 1\n",
+      "replace": "    exit 0\n",
+      "expectRed": ["placeholder"],
+      "note": "A failing git log approves the push."
+    },
+    {
+      "id": "run-security-auditor-history-fallback-dropped",
+      "find": "    DIFF_FULL+=\"$HIST_LINES\n\"\n",
+      "replace": "    :\n",
+      "expectRed": ["placeholder"],
+      "note": "The fallback scan does not read the history hits."
+    },
+    {
+      "id": "run-security-auditor-history-merge-dropped",
+      "find": "git log -p --cc ",
+      "replace": "git log -p ",
+      "expectRed": ["placeholder"],
+      "note": "Merge commits show no diff, so a key in a conflict resolution or an octopus merge is not read."
+    },
+    {
+      "id": "run-security-auditor-history-cap-dropped",
+      "find": "secret_lines 50 hist=1",
+      "replace": "secret_lines 100000 hist=1",
+      "expectRed": ["placeholder"],
+      "note": "The 50-hit cap on the history section is removed."
     }
   ]
 }
