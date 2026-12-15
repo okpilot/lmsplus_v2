@@ -20,18 +20,23 @@ export function selectPageAnswers(
 }
 
 // Precondition: the caller has passed the session ownership + ended_at guard
-// (loadReportSession); without it this direct SELECT would expose options and
-// explanations mid-session. options carries no answer key — `correct` is stripped at the DB
+// (loadReportSession); without it this direct SELECT would expose options mid-session.
+// options carries no answer key — `correct` is stripped at the DB
 // write layer (#823); the report's correct option comes from get_report_correct_options.
+// The explanation columns are not selected: they come from get_report_explanations (#1397).
 // No deleted_at filter here: the tenant_isolation SELECT policy on questions (RLS)
 // already excludes soft-deleted rows, so a soft-deleted question is absent from the report.
 export function selectPageQuestions(supabase: SupabaseClient, questionIds: string[]) {
   return supabase
     .from('questions')
-    .select(
-      'id, question_text, question_number, options, explanation_text, explanation_image_url, question_image_url, question_type',
-    )
+    .select('id, question_text, question_number, options, question_image_url, question_type')
     .in('id', questionIds)
+}
+
+// Both explanation columns of every answered question in the session (one row per question).
+// The RPC refuses while the caller has a live internal exam (live_exam_in_progress).
+export function fetchExplanations(supabase: SupabaseClient, sessionId: string) {
+  return supabase.rpc('get_report_explanations', { p_session_id: sessionId })
 }
 
 // Non-MC answer keys (short_answer canonical, dialog_fill per-blank, ordering

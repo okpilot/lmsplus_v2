@@ -32,6 +32,8 @@ import { PAGE_SIZE } from './quiz-report'
 import { getQuizReportQuestions } from './quiz-report-questions'
 
 /** Builds a fluent chain stub: from().select().eq()...returns().maybeSingle() */
+const selectArgs: unknown[] = []
+
 function buildChain(returnValue: unknown) {
   const awaitable = {
     // biome-ignore lint/suspicious/noThenProperty: intentional thenable for Supabase chain mock
@@ -41,7 +43,10 @@ function buildChain(returnValue: unknown) {
   const terminalProxy = new Proxy(awaitable as Record<string, unknown>, {
     get(target, prop) {
       if (prop === 'then') return target.then
-      return (..._args: unknown[]) => terminalProxy
+      return (...args: unknown[]) => {
+        if (prop === 'select') selectArgs.push(args[0])
+        return terminalProxy
+      }
     },
   })
   return terminalProxy
@@ -59,10 +64,12 @@ function mockFromSequence(...responses: unknown[]) {
 function mockRpcByName(map: {
   correct?: { data: unknown; error?: unknown }
   keys?: { data: unknown; error?: unknown }
+  expl?: { data: unknown; error?: unknown }
 }) {
   mockRpc.mockImplementation((name: string) => {
     if (name === 'get_report_correct_options') return Promise.resolve(map.correct ?? { data: [] })
     if (name === 'get_report_answer_keys') return Promise.resolve(map.keys ?? { data: [] })
+    if (name === 'get_report_explanations') return Promise.resolve(map.expl ?? { data: [] })
     return Promise.resolve({ data: [] })
   })
 }
@@ -117,7 +124,6 @@ const questionsData = [
       { id: 'opt-a', text: 'Upward force' },
       { id: 'opt-b', text: 'Downward force' },
     ],
-    explanation_text: 'Lift acts upward.',
     question_image_url: null,
   },
   {
@@ -129,7 +135,6 @@ const questionsData = [
       { id: 'opt-c', text: 'Forward force' },
       { id: 'opt-d', text: 'Opposing force' },
     ],
-    explanation_text: null,
     question_image_url: null,
   },
 ]
@@ -139,8 +144,14 @@ const correctOptionsData = [
   { question_id: 'q2', correct_option_id: 'opt-d' },
 ]
 
+const explanationsData = [
+  { question_id: 'q1', explanation_text: 'Lift acts upward.', explanation_image_url: null },
+  { question_id: 'q2', explanation_text: null, explanation_image_url: null },
+]
+
 beforeEach(() => {
   vi.clearAllMocks()
+  selectArgs.length = 0
 })
 
 describe('getQuizReportQuestions', () => {
@@ -167,7 +178,7 @@ describe('getQuizReportQuestions', () => {
       { data: questionsData },
     )
     mockFetchAllRows.mockResolvedValueOnce({ data: orderRows, error: null })
-    mockRpcByName({ correct: { data: correctOptionsData } })
+    mockRpcByName({ correct: { data: correctOptionsData }, expl: { data: explanationsData } })
 
     const result = await getQuizReportQuestions({ sessionId: 'sess-1', page: 1 })
     expect(result.ok).toBe(true)
@@ -262,7 +273,6 @@ describe('getQuizReportQuestions', () => {
             question_number: '050-01-001',
             question_type: 'multiple_choice',
             options: [{ id: 'opt-a', text: 'Upward force' }],
-            explanation_text: null,
           },
         ],
       },
@@ -322,7 +332,6 @@ describe('getQuizReportQuestions', () => {
           { id: 'opt-a', text: 'Upward force', correct: true },
           { id: 'opt-b', text: 'Downward force', correct: false },
         ],
-        explanation_text: null,
       },
     ]
     mockFromSequence(
@@ -344,7 +353,7 @@ describe('getQuizReportQuestions', () => {
     expect(options[1]).not.toHaveProperty('correct')
   })
 
-  it('maps explanationImageUrl when present on the question row', async () => {
+  it('maps explanationImageUrl when present on the explanations row', async () => {
     const questionsWithImage = [
       {
         id: 'q1',
@@ -352,8 +361,6 @@ describe('getQuizReportQuestions', () => {
         question_number: '050-01-001',
         question_type: 'multiple_choice',
         options: [{ id: 'opt-a', text: 'Upward force' }],
-        explanation_text: 'Lift is perpendicular to relative wind.',
-        explanation_image_url: 'https://cdn.example.com/lift-diagram.png',
       },
     ]
     mockFromSequence(
@@ -362,17 +369,29 @@ describe('getQuizReportQuestions', () => {
       { data: questionsWithImage },
     )
     mockFetchAllRows.mockResolvedValueOnce({ data: [{ question_id: 'q1' }], error: null })
-    mockRpcByName({ correct: { data: [correctOptionsData[0]] } })
+    mockRpcByName({
+      correct: { data: [correctOptionsData[0]] },
+      expl: {
+        data: [
+          {
+            question_id: 'q1',
+            explanation_text: 'Lift is perpendicular to relative wind.',
+            explanation_image_url: 'https://cdn.example.com/lift-diagram.png',
+          },
+        ],
+      },
+    })
 
     const result = await getQuizReportQuestions({ sessionId: 'sess-1', page: 1 })
     expect(result.ok).toBe(true)
     if (!result.ok) return
+    expect(result.questions[0]?.explanationText).toBe('Lift is perpendicular to relative wind.')
     expect(result.questions[0]?.explanationImageUrl).toBe(
       'https://cdn.example.com/lift-diagram.png',
     )
   })
 
-  it('sets explanationImageUrl to null when explanation_image_url is null on the question row', async () => {
+  it('sets explanationImageUrl to null when explanation_image_url is null on the explanations row', async () => {
     const questionsNoImage = [
       {
         id: 'q1',
@@ -380,8 +399,6 @@ describe('getQuizReportQuestions', () => {
         question_number: '050-01-001',
         question_type: 'multiple_choice',
         options: [{ id: 'opt-a', text: 'Upward force' }],
-        explanation_text: 'Some explanation',
-        explanation_image_url: null,
       },
     ]
     mockFromSequence(
@@ -390,12 +407,96 @@ describe('getQuizReportQuestions', () => {
       { data: questionsNoImage },
     )
     mockFetchAllRows.mockResolvedValueOnce({ data: [{ question_id: 'q1' }], error: null })
-    mockRpcByName({ correct: { data: [correctOptionsData[0]] } })
+    mockRpcByName({
+      correct: { data: [correctOptionsData[0]] },
+      expl: {
+        data: [
+          { question_id: 'q1', explanation_text: 'Some explanation', explanation_image_url: null },
+        ],
+      },
+    })
 
     const result = await getQuizReportQuestions({ sessionId: 'sess-1', page: 1 })
     expect(result.ok).toBe(true)
     if (!result.ok) return
+    expect(result.questions[0]?.explanationText).toBe('Some explanation')
     expect(result.questions[0]?.explanationImageUrl).toBeNull()
+  })
+
+  it('reads the explanations from get_report_explanations, not from the questions table', async () => {
+    mockFromSequence(
+      { data: { id: 'sess-1', ended_at: sessionRow.ended_at } },
+      { data: answersData },
+      { data: questionsData },
+    )
+    mockFetchAllRows.mockResolvedValueOnce({ data: orderRows, error: null })
+    mockRpcByName({ correct: { data: correctOptionsData }, expl: { data: explanationsData } })
+
+    await getQuizReportQuestions({ sessionId: 'sess-1', page: 1 })
+
+    expect(mockRpc).toHaveBeenCalledWith('get_report_explanations', { p_session_id: 'sess-1' })
+    const questionColumns = selectArgs.map(String).find((c) => c.includes('question_text'))
+    expect(questionColumns).toBeDefined()
+    expect(questionColumns).not.toContain('explanation_text')
+    expect(questionColumns).not.toContain('explanation_image_url')
+  })
+
+  it('sets the explanation to null for a question the explanations RPC did not return', async () => {
+    mockFromSequence(
+      { data: { id: 'sess-1', ended_at: sessionRow.ended_at } },
+      { data: answersData },
+      { data: questionsData },
+    )
+    mockFetchAllRows.mockResolvedValueOnce({ data: orderRows, error: null })
+    mockRpcByName({ correct: { data: correctOptionsData }, expl: { data: [] } })
+
+    const result = await getQuizReportQuestions({ sessionId: 'sess-1', page: 1 })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.questions.map((q) => q.explanationText)).toEqual([null, null])
+    expect(result.questions.map((q) => q.explanationImageUrl)).toEqual([null, null])
+  })
+
+  it.each([
+    ['live_exam_in_progress', { message: 'live_exam_in_progress' }],
+    ['a transport failure', { message: 'fetch failed' }],
+  ])(
+    'returns the load failure and logs when the explanations RPC errors with %s',
+    async (_label, error) => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      mockFromSequence(
+        { data: { id: 'sess-1', ended_at: sessionRow.ended_at } },
+        { data: answersData },
+        { data: questionsData },
+      )
+      mockFetchAllRows.mockResolvedValueOnce({ data: orderRows, error: null })
+      mockRpcByName({ correct: { data: correctOptionsData }, expl: { data: null, error } })
+
+      const result = await getQuizReportQuestions({ sessionId: 'sess-1', page: 1 })
+
+      expect(result).toEqual({ ok: false, error: 'Failed to load questions' })
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[getQuizReportQuestions] Explanations RPC error:',
+        error.message,
+      )
+      errorSpy.mockRestore()
+    },
+  )
+
+  it('returns the load failure when the explanations RPC returns a non-array', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockFromSequence(
+      { data: { id: 'sess-1', ended_at: sessionRow.ended_at } },
+      { data: answersData },
+      { data: questionsData },
+    )
+    mockFetchAllRows.mockResolvedValueOnce({ data: orderRows, error: null })
+    mockRpcByName({ correct: { data: correctOptionsData }, expl: { data: null } })
+
+    const result = await getQuizReportQuestions({ sessionId: 'sess-1', page: 1 })
+
+    expect(result).toEqual({ ok: false, error: 'Failed to load questions' })
+    errorSpy.mockRestore()
   })
 
   it.each([
@@ -427,8 +528,6 @@ describe('getQuizReportQuestions', () => {
             question_number: '050-01-001',
             question_type: 'multiple_choice',
             options: [{ id: 'opt-a', text: 'Upward force' }],
-            explanation_text: null,
-            explanation_image_url: null,
           },
         ],
       },
@@ -486,7 +585,6 @@ describe('getQuizReportQuestions', () => {
         question_number: '050-01-001',
         question_type: 'multiple_choice',
         options: [{ id: 'opt-a', text: 'Upward force' }],
-        explanation_text: null,
       },
       {
         id: 'q2',
@@ -494,7 +592,6 @@ describe('getQuizReportQuestions', () => {
         question_number: '092-02-001',
         question_type: 'dialog_fill',
         options: [],
-        explanation_text: null,
       },
     ]
     mockFromSequence(

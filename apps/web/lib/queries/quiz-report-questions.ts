@@ -5,6 +5,7 @@ import { PAGE_SIZE } from './quiz-report'
 import { buildAnswerKeyMap, buildDistinctQuestionOrder } from './quiz-report-helpers'
 import {
   fetchAnswerKeys,
+  fetchExplanations,
   selectPageAnswers,
   selectPageQuestions,
 } from './quiz-report-questions-fetch'
@@ -38,15 +39,22 @@ function pageWindow(orderedIds: string[], page: number): string[] | null {
 }
 
 type PageRows = { answers: AnswerRow[]; questionMap: Map<string, QuestionRow> }
+type PageQuestionRow = Omit<QuestionRow, 'explanation_text' | 'explanation_image_url'>
+type ExplanationRow = {
+  question_id: string
+  explanation_text: string | null
+  explanation_image_url: string | null
+}
 
 async function loadPageRows(
   supabase: SupabaseClient,
   sessionId: string,
   pageQuestionIds: string[],
 ): Promise<PageRows | Failure> {
-  const [answersResult, questionsResult] = await Promise.all([
+  const [answersResult, questionsResult, explanationsResult] = await Promise.all([
     selectPageAnswers(supabase, sessionId, pageQuestionIds),
     selectPageQuestions(supabase, pageQuestionIds),
+    fetchExplanations(supabase, sessionId),
   ])
   if (answersResult.error) return failed('Answers query error:', answersResult.error.message)
   const answers = Array.isArray(answersResult.data) ? (answersResult.data as AnswerRow[]) : []
@@ -54,9 +62,28 @@ async function loadPageRows(
 
   if (questionsResult.error) return failed('Questions query error:', questionsResult.error.message)
   const questions = Array.isArray(questionsResult.data)
-    ? (questionsResult.data as QuestionRow[])
+    ? (questionsResult.data as PageQuestionRow[])
     : []
-  return { answers, questionMap: new Map(questions.map((q) => [q.id, q])) }
+  const explanations = toPageResult<ExplanationRow>(
+    explanationsResult.data,
+    explanationsResult.error,
+    'get_report_explanations',
+  )
+  if (explanations.error) return failed('Explanations RPC error:', explanations.error.message)
+  const explanationByQuestion = new Map((explanations.data ?? []).map((e) => [e.question_id, e]))
+  return {
+    answers,
+    questionMap: new Map(
+      questions.map((q) => [
+        q.id,
+        {
+          ...q,
+          explanation_text: explanationByQuestion.get(q.id)?.explanation_text ?? null,
+          explanation_image_url: explanationByQuestion.get(q.id)?.explanation_image_url ?? null,
+        },
+      ]),
+    ),
+  }
 }
 
 type AnswerKeys = {

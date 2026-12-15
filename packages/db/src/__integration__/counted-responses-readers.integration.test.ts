@@ -41,6 +41,7 @@ const QSA = [
   'get_invigilation_report_answer_keys',
   'get_report_answer_keys',
   'get_report_correct_options',
+  'get_report_explanations',
   'get_vfr_rt_exam_results',
   'list_invigilation_report_answers',
   'list_invigilation_report_questions',

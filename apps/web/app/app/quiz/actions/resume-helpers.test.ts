@@ -54,13 +54,17 @@ type FakeClient = Parameters<typeof loadResumeContext>[0]
 /** Build a client that returns `draftResult` from the draft query, and (if
  *  provided) `sessionResult` from the subsequent session query. Both use
  *  `.maybeSingle()` as the terminal. */
-function makeLoadClient(draftResult: unknown, sessionResult?: unknown): FakeClient {
+function makeLoadClient(
+  draftResult: unknown,
+  sessionResult?: unknown,
+  rpcResult: unknown = { data: [], error: null },
+): FakeClient {
   const fromFn = vi.fn()
   fromFn.mockImplementationOnce(() => buildChain(draftResult, 'maybeSingle'))
   if (sessionResult !== undefined) {
     fromFn.mockImplementationOnce(() => buildChain(sessionResult, 'maybeSingle'))
   }
-  return { from: fromFn } as unknown as FakeClient
+  return { from: fromFn, rpc: vi.fn().mockResolvedValue(rpcResult) } as unknown as FakeClient
 }
 
 // ---- Fixtures ---------------------------------------------------------------
@@ -110,6 +114,34 @@ describe('loadResumeContext', () => {
     expect(result.ok).toBe(false)
     if (result.ok) throw new Error('expected failure')
     expect(result.error).toBe('Saved quiz not found.')
+  })
+
+  it('names the live internal exam when no draft is found and one is live', async () => {
+    const client = makeLoadClient({ data: null, error: null }, undefined, {
+      data: [{ session_id: 'x' }],
+      error: null,
+    })
+    const result = await loadResumeContext(client, DRAFT_ID, USER_ID)
+    expect(result).toEqual({ ok: false, error: 'An internal exam is running. Finish it first.' })
+    expect(client.rpc).toHaveBeenCalledWith('get_live_internal_exam')
+  })
+
+  it('rejects with the live-exam check error when the check fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const client = makeLoadClient({ data: null, error: null }, undefined, {
+      data: null,
+      error: { message: 'boom' },
+    })
+    await expect(loadResumeContext(client, DRAFT_ID, USER_ID)).rejects.toThrow()
+  })
+
+  it('does not run the live-exam check when the draft exists', async () => {
+    const client = makeLoadClient(
+      { data: DRAFT_ROW, error: null },
+      { data: QUICK_QUIZ_SESSION, error: null },
+    )
+    await loadResumeContext(client, DRAFT_ID, USER_ID)
+    expect(client.rpc).not.toHaveBeenCalled()
   })
 
   it('returns failure when the draft has no question ids', async () => {

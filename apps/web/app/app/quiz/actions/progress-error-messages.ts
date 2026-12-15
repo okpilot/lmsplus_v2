@@ -7,6 +7,7 @@
 
 import { matchRpcError, type RpcErrorPattern } from '@/lib/rpc-error-match'
 
+export const LIVE_EXAM_IN_PROGRESS = 'An internal exam is running. Finish it first.'
 const NOT_FOUND = 'This session could not be found.'
 export const NOT_ENROLLED = 'You are not enrolled in this course.'
 export const NOT_ENROLLED_TOKEN = 'not_enrolled'
@@ -34,6 +35,7 @@ export const PROGRESS_ERROR_MESSAGES: Record<string, string> = {
   session_ended: 'This session has already ended.',
   session_saved: 'This quiz was saved for later. Resume it from your saved quizzes.',
   session_not_saved: 'This quiz is not in your saved quizzes.',
+  live_exam_in_progress: LIVE_EXAM_IN_PROGRESS,
   saved_quiz_limit_reached: SAVED_QUIZ_LIMIT,
   another_session_active: 'You already have an active session. Finish, save or discard it first.',
   unsupported_session_mode: NO_FEATURE,

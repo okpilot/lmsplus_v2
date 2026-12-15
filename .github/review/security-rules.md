@@ -299,6 +299,14 @@ Database migration (SECURITY AUDIT), continued. Enforce:
   'another_session_active' (the deployed pattern in the 20260629
   *_single_active_guard migrations, e.g. start_exam_session); flag a new start
   RPC missing either.
+- Live-exam read closure (docs/security.md §4 "Live-Exam Read Closure", #1397): a NEW or
+  modified student reader of old answers, reports or explanations (get_report_*,
+  get_vfr_rt_exam_results, finish_quiz_session on an ended session) raises
+  'live_exam_in_progress' while private.live_exam_mode() = 'internal_exam', after the
+  ownership and ended guard (get_quiz_progress returns answers [] instead); a NEW
+  student-owned history table gets a RESTRICTIVE SELECT on
+  (select private.live_exam_mode()) IS DISTINCT FROM 'internal_exam'; an authenticated
+  client never selects explanation_text or explanation_image_url from questions.
 - Enrolment gate (docs/security.md § 3, bullet "Enrolment gate"; Decisions 162/165/167): student
   reads of easa_subjects, easa_topics, easa_subtopics, questions and exam_configs are
   AND-ed with an AS RESTRICTIVE *_select_enrolled policy over

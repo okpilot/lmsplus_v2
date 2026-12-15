@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---- Mocks ----------------------------------------------------------------
 
-const { mockVerifySessionUser, mockFrom } = vi.hoisted(() => ({
+const { mockVerifySessionUser, mockFrom, mockRpc } = vi.hoisted(() => ({
   mockVerifySessionUser: vi.fn(),
   mockFrom: vi.fn(),
+  mockRpc: vi.fn(),
 }))
 
-const mockClient = vi.hoisted(() => ({ from: mockFrom }))
+const mockClient = vi.hoisted(() => ({ from: mockFrom, rpc: mockRpc }))
 
 vi.mock('@repo/db/server', () => ({
   createServerSupabaseClient: async () => mockClient,
@@ -123,7 +124,41 @@ describe('deleteDraft', () => {
 
   it('returns success when the draft is already gone and the caller is active', async () => {
     setupZeroRowDelete({ data: { id: USER_ID }, error: null })
+    mockRpc.mockResolvedValue({ data: [], error: null })
     expect(await deleteDraft({ draftId: DRAFT_ID })).toEqual({ success: true })
+    expect(mockRpc).toHaveBeenCalledWith('get_live_internal_exam')
+  })
+
+  it('returns failure when the delete changes no rows and an internal exam is live', async () => {
+    setupZeroRowDelete({ data: { id: USER_ID }, error: null })
+    mockRpc.mockResolvedValue({ data: [{ session_id: 'x' }], error: null })
+    expect(await deleteDraft({ draftId: DRAFT_ID })).toEqual({ success: false })
+  })
+
+  it('returns failure when the delete changes no rows and the live-exam check fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    setupZeroRowDelete({ data: { id: USER_ID }, error: null })
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
+    expect(await deleteDraft({ draftId: DRAFT_ID })).toEqual({ success: false })
+  })
+
+  it('does not run the live-exam check when the delete removed a row', async () => {
+    setupAuthenticatedUser()
+    const chain = mockChain()
+    const secondEq = vi
+      .fn()
+      .mockReturnValue({ select: selectRows({ data: [{ id: DRAFT_ID }], error: null }) })
+    ;(chain.eq as ReturnType<typeof vi.fn>).mockReturnValue({ eq: secondEq })
+    mockFrom.mockReturnValue(chain)
+    await deleteDraft({ draftId: DRAFT_ID })
+    expect(mockRpc).not.toHaveBeenCalled()
+  })
+
+  it('skips the live-exam check for a deactivated caller', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    setupZeroRowDelete({ data: null, error: null })
+    await deleteDraft({ draftId: DRAFT_ID })
+    expect(mockRpc).not.toHaveBeenCalled()
   })
 
   it('returns failure when the delete changes no rows and the caller is deactivated', async () => {

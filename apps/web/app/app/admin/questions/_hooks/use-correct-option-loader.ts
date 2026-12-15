@@ -18,16 +18,25 @@ type Args = {
    * hook's `open` — can supply it without a render-order cycle.
    */
   getSetCorrectOptionId: () => (value: CorrectOptionId) => void
+  /** Seeds both explanation fields the same way (#1397). */
+  getSetExplanation: () => (text: string, imageUrl: string | null) => void
 }
 
 /**
  * Manages the edit dialog's open state plus the on-demand fetch of the
- * REVOKE-gated MC answer key (#823). The key is absent from the list query, so
- * it is fetched in the open transition (trigger click) — NOT useEffect — and
- * seeded BEFORE opening so the radio renders already-selected (no unselected
- * flash). New questions open instantly with no fetch.
+ * REVOKE-gated MC answer key (#823) and both explanation columns (#1397). They are
+ * absent from the list query, so they are fetched in the open transition (trigger
+ * click) — NOT useEffect — and seeded BEFORE opening so the radio renders
+ * already-selected (no unselected flash). New questions open instantly with no
+ * fetch. A failed load does not open the dialog: a save would overwrite the
+ * stored explanation with the empty fields.
  */
-export function useCorrectOptionLoader({ questionId, isEdit, getSetCorrectOptionId }: Args) {
+export function useCorrectOptionLoader({
+  questionId,
+  isEdit,
+  getSetCorrectOptionId,
+  getSetExplanation,
+}: Args) {
   const [open, setOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
 
@@ -42,17 +51,17 @@ export function useCorrectOptionLoader({ questionId, isEdit, getSetCorrectOption
       return
     }
     startTransition(async () => {
-      const setCorrectOptionId = getSetCorrectOptionId()
       try {
-        const { correctOptionId } = await getCorrectOption(questionId)
-        setCorrectOptionId(toCorrectOptionId(correctOptionId))
+        const loaded = await getCorrectOption(questionId)
+        // explanation_text is NOT NULL: null means the read returned no row.
+        if (loaded.explanationText === null) throw new Error('question not loaded')
+        getSetCorrectOptionId()(toCorrectOptionId(loaded.correctOptionId))
+        getSetExplanation()(loaded.explanationText, loaded.explanationImageUrl)
       } catch (err) {
-        // A network/infra failure reaching the Server Action can reject. Open the
-        // dialog anyway (degraded) so editing isn't blocked — the admin re-selects
-        // the correct answer, which the Zod schema requires before save.
+        // A failed read or a network/infra failure reaching the Server Action.
         console.error('[useCorrectOptionLoader] getCorrectOption failed:', err)
-        toast.error('Could not load the saved correct answer — please re-select it.')
-        setCorrectOptionId('')
+        toast.error('Could not load the question — please try again.')
+        return
       }
       setOpen(true)
     })

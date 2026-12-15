@@ -113,3 +113,13 @@ describe('resumeQuizSession', () => {
     expect(mockRpc).not.toHaveBeenCalled()
   })
 })
+
+describe('resumeQuizSession live-exam check', () => {
+  it('ends in the generic message when the load throws', async () => {
+    mockLoad.mockRejectedValue(new Error('Failed to check the live exam'))
+    expect(await resumeQuizSession({ draftId: DRAFT })).toEqual({
+      success: false,
+      error: 'Something went wrong. Please try again.',
+    })
+  })
+})

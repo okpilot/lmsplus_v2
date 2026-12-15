@@ -328,3 +328,4 @@
 ## 333 — 2026-12-14 — New tokens for the docs screens: `highlight`, `leading-prose`, breakpoint `wide` (75rem; extends decision 190's sm/lg/tiny), `docs-header-h`, `docs-anchor-offset` and `docs-anchor-offset-wide`. #2023
 ## 334 — 2026-12-14 — New surfaces for the docs screens: `Sheet`, `Prose` (inside decision 188's reading width), `Highlight`, `StatusText` tones `progress` and `pending`, `Table` `interactive`. #2023
 ## 335 — 2026-12-14 — The Roadmap page lists planned features from `pages.json`: the directive `<!-- planned-pages -->` in `roadmap.md` expands to a table before parsing, so the list is rendered and searchable. #2023
+## 336 — 2026-12-15 — A live internal exam closes the student's old answers, reports and explanations in the database (`private.live_exam_mode`, `live_exam_in_progress`, RESTRICTIVE `*_not_live_internal_exam` SELECT policies); mock and VFR RT exams withhold only the explanations in `get_quiz_questions`. #1397

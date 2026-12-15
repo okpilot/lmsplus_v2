@@ -22,6 +22,8 @@ type AuthoringRow = {
   dialog_template: string | null
   blanks_config: unknown
   correct_option_id: string | null
+  explanation_text: string | null
+  explanation_image_url: string | null
 }
 
 describe('RPC: get_question_authoring_fields exposes correct_option_id to admins only', () => {
@@ -187,6 +189,17 @@ describe('RPC: get_question_authoring_fields exposes correct_option_id to admins
     // Non-vacuity: the row exists and carries the seeded key.
     expect(rows).toHaveLength(1)
     expect(rows[0]?.correct_option_id).toBe('c')
+  })
+
+  it('returns both explanation columns to an admin caller', async () => {
+    const { data, error } = await adminClient.rpc('get_question_authoring_fields', {
+      p_question_id: mcQuestionId,
+    })
+    expect(error).toBeNull()
+    const rows = requireRpcRows<AuthoringRow>(data, 'get_question_authoring_fields')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.explanation_text).toBe('Explanation')
+    expect(rows[0]?.explanation_image_url).toBeNull()
   })
 
   it('returns a NULL correct_option_id for a non-MC question', async () => {

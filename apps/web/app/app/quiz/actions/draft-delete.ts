@@ -3,6 +3,7 @@
 import { createServerSupabaseClient } from '@repo/db/server'
 import { z } from 'zod'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
+import { hasLiveInternalExam } from '@/lib/queries/live-internal-exam'
 import { resolveZeroRowWrite } from './_caller-active'
 
 const DeleteDraftInput = z.object({
@@ -47,13 +48,16 @@ export async function deleteDraft(raw: unknown): Promise<{ success: boolean }> {
       return { success: false }
     }
     if (data?.length) return { success: true }
-    // Zero rows: already deleted, or RLS refused a deactivated caller.
-    return resolveZeroRowWrite(supabase, {
+    // Zero rows: already deleted, RLS refused a deactivated caller, or a live internal
+    // exam hides the draft (#1397).
+    const settled = await resolveZeroRowWrite(supabase, {
       userId: user.id,
       tag: 'deleteDraft',
       whenActive: { success: true },
       whenInactive: { success: false },
     })
+    if (settled.success && (await hasLiveInternalExam(supabase))) return { success: false }
+    return settled
   } catch (err) {
     console.error('[deleteDraft] Uncaught error:', err)
     return { success: false }

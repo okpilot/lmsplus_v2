@@ -446,7 +446,7 @@ The `correct_option_id` column is **protected by two layers:**
 All question serving for active sessions must go through a Postgres function that strips the `correct` field:
 
 ```sql
--- Latest definition: supabase/migrations/20260702000300_get_quiz_questions_diagram_label.sql
+-- Latest definition: supabase/migrations/20261215000200_get_quiz_questions_live_exam.sql
 -- (supabase/migrations/ is the sole source of truth; packages/db/migrations/ is frozen/historical.
 --  Snippet below is abridged — the current body also returns question_type, dialog_template,
 --  blanks_safe, ordering_items_shuffled, diagram_config_public.)
@@ -541,11 +541,26 @@ Study Mode is a **self-paced MC flashcard practice surface** where students requ
 3. Soft-delete + status filters — `q.deleted_at IS NULL AND q.status = 'active'` (required; see note below)
 4. Type filter — `q.question_type = 'multiple_choice'`
 5. Options returned in **stored order** (no shuffle — the answer is visible anyway)
-6. **Mid-exam answer-oracle guard** — the single-active-session check (§11d): any live (`ended_at IS NULL AND deleted_at IS NULL`) session of a mode other than `discovery`, exam modes included, raises `another_session_active` before the payload is returned. Deny-by-default (`qs.mode <> 'discovery'`), so a future exam-like mode is blocked automatically. The caller's own `discovery` row is excluded so a restart replaces it (soft-deletes it) instead of self-tripping. The `unique_violation` handler also raises `another_session_active` (no replay branch). Red-team coverage: Vectors JA (mock_exam), JI (quick_quiz), JJ (internal_exam, vfr_rt_exam, smart_review). An empty draw returns `session_id` null before this check and has no side effect.
+6. **Mid-exam answer-oracle guard** — the single-active-session check (§11d): any live (`ended_at IS NULL AND deleted_at IS NULL`) session of a mode other than `discovery`, exam modes included, raises `another_session_active` before the payload is returned. Deny-by-default (`qs.mode <> 'discovery'`), so a future exam-like mode is blocked automatically. The caller's own `discovery` row is excluded so a restart replaces it (soft-deletes it) instead of self-tripping. The `unique_violation` handler also raises `another_session_active` (no replay branch). While `private.live_exam_mode() = 'internal_exam'` the same token is raised before the draw (mig `20261215000900`, #1397), so an empty draw cannot answer for the closed history. Red-team coverage: Vectors JA (mock_exam), JI (quick_quiz), JJ (internal_exam, vfr_rt_exam, smart_review). An empty draw returns `session_id` null before this check and has no side effect.
 
 **§15 carve-out does NOT apply.** `start_discovery` draws by filter, not from an immutable, write-once boundary (§15), so the soft-delete filter and `status='active'` guard are **REQUIRED** — a caller must not be able to surface a soft-deleted or retired question's answer key.
 
 **Why it's safe:** The privilege layer (`REVOKE SELECT (correct_option_id)`) still prevents accidental exposure via direct PostgREST reads (42501). `start_discovery` is the *intended* path for answer keys in this context. The single-active-session check (item 6) ensures the keys can never be read while a graded exam is in progress, so the immediate-feedback design has no exam-integrity impact. Outside an exam, students requesting questions they already know the answer to is the intended behavior — not a failure mode.
+
+### Live-Exam Read Closure (#1397)
+
+While the caller has a live exam, old answers and explanations are closed in the database. `private.live_exam_mode()` is the only copy of the predicate: the caller's `quiz_sessions` row with `ended_at IS NULL AND deleted_at IS NULL AND mode NOT IN ('smart_review','quick_quiz','discovery')`, not past `private.session_deadline` (a NULL limit never expires); else NULL.
+
+- `get_quiz_questions`: `explanation_text` and `explanation_image_url` are NULL while `live_exam_mode() IS NOT NULL` (any exam mode).
+- `get_report_correct_options`, `get_report_answer_keys`, `get_report_explanations`, `get_vfr_rt_exam_results`, and `finish_quiz_session` on an already-ended session: raise `live_exam_in_progress` while `live_exam_mode() = 'internal_exam'`, after the ownership and ended guard.
+- RESTRICTIVE SELECT `*_not_live_internal_exam` on `quiz_session_answers`, `fsrs_cards`, `quiz_drafts`, `question_comments`, `quiz_session_progress` and `student_responses`. `student_responses` closes the caller's own rows only (admin reads of other students stay); the others close every row for the caller. Write `(select private.live_exam_mode())` so it evaluates once per statement. A new student-owned history table gets the same policy.
+- `start_discovery`: raises `another_session_active` while `live_exam_mode() = 'internal_exam'`, before the draw.
+- `get_quiz_progress`: `answers` is `[]` for an ended, saved or discarded session while `live_exam_mode() = 'internal_exam'`; status, mode and index stay; the live exam's own answers stay.
+- `get_report_explanations` is the student report's only explanation read; `get_question_authoring_fields` returns both explanation columns to admins; the admin list does not select them.
+- `get_live_internal_exam()` (student caller; no row for staff): the GDPR export and `getQuestionStats` refuse while it returns a row and fail closed on an RPC error.
+- Mock and VFR RT exams close nothing except the explanations in `get_quiz_questions`. A staff account with an own live internal exam loses its own history reads and the comment list while it runs.
+
+**Limits:** the student's own account only. Not covered: notes, screenshots or an export made before the exam, pages the browser already holds, another person's account. A live internal exam without a valid time limit stays live until staff end it.
 
 ---
 
@@ -936,6 +951,7 @@ SECURITY DEFINER functions accrue defensive guards over time, one migration at a
 | Mode / whitelist | `IF v_mode NOT IN (...) THEN RAISE` (fail-closed `NOT IN`) |
 | Soft-delete filter | `AND deleted_at IS NULL` on every SELECT of a soft-deletable table (docs/security.md §15; exceptions: write-once column, syllabus parents — §15 (d); group member counts — §15 (e); sitting reads of `users` — §15 (f); cancelled sittings — §15 (g); own-row reads of the edit/delete writers named in §15 (h)) |
 | **Active-user / soft-deleted-caller gate** | `PERFORM 1 FROM users WHERE id = <uid> AND deleted_at IS NULL; IF NOT FOUND THEN RAISE 'user not found or inactive'` — or fold `AND deleted_at IS NULL` into a `SELECT … INTO` on `users` with a `NOT FOUND` guard (existing gates stay inline; a new function may instead call `(select private.is_active_user())`, Decision 151). Progressively added by the mig-076 family (076/078/085/087/088/095b/095c/099/100/103/104/105/106 — an as-of list, not a census; the set is OPEN and later migrations keep joining it, e.g. `20260824000200`/`20260824000300`, so re-derive per the sweep paragraph below rather than reading this as complete). It closes the "deactivated account with a still-valid JWT" window. Note the token spelling splits by RPC family and BOTH are correct. Each family is an OPEN set — over twenty migrations apiece and still growing — so DERIVE membership rather than reading any list as complete: `grep -rln "RAISE EXCEPTION 'user not found or inactive'" supabase/migrations/` for the space-separated form, and the same grep with `'user_not_found_or_inactive'` for the underscore form. As of 2026-09-01 the space-separated form covers the exam-session / report / batch-submit family plus the internal-exam student reads and the analytics readers (`20260824000200` / `20260824000300`); the underscore form covers the VFR-RT / quiz-question-serving family. Match the family you are editing. |
+| Live-exam read guard (#1397) | Student history readers (`get_report_*`, `get_vfr_rt_exam_results`, `finish_quiz_session` on an ended session) raise `live_exam_in_progress` while `private.live_exam_mode() = 'internal_exam'`, after the ownership and ended guard (`get_quiz_progress` returns `answers: []` instead); student history tables carry a RESTRICTIVE SELECT on `(select private.live_exam_mode())` (§4 "Live-Exam Read Closure") |
 | Enrolment scope | SECURITY DEFINER readers keyed by raw ids filter `subject_id IN (SELECT private.accessible_subject_ids())` (`get_quiz_questions`); functions that insert into or revive `quiz_sessions` are gated by `trg_quiz_sessions_enforce_enrolment` / `_revive`; session- and caller-keyed readers are not re-checked (Decision 162). Classified by `definer-enrolment-classification.integration.test.ts` |
 | Ownership / identity scope | `WHERE <owner_col> = (select auth.uid())`, or `WHERE <owner_col> = p_student_id` PAIRED WITH an `auth.uid() = p_student_id` guard — the guard alone validates only the parameter (".claude/rules/security.md" rule 11 "Multiple Permissive RLS SELECT Policies"; docs/security.md §3 Row Level Security) |
 | Org / config-membership | `q.organization_id = v_caller_org_id`, config-membership checks |
@@ -979,6 +995,8 @@ SECURITY DEFINER functions accrue defensive guards over time, one migration at a
 **One-RPC starts (#1548, mig `20261020000100`):** `start_practice_quiz` (SECURITY INVOKER) delegates every guard to `start_quiz_session` except the auth null-check (`Not authenticated`) and the active-user gate on the empty-draw path (`user not found or inactive`), which it carries itself. `start_discovery` (SECURITY DEFINER) carries the auth null-check, the active-user gate `user_not_found_or_inactive`, the `another_session_active` pre-check, `SET search_path = public, pg_temp`, audit `actor_role` from the cached role read and the own-org scope; the `another_session_active` check is also the active-exam deny, so it has no `active_exam_session` token. It has no replay branch: the `unique_violation` handler always raises `another_session_active`, so a concurrent second start fails instead of sharing the winner's session.
 
 **Behavioral consequence:** a student can no longer run a practice/Discovery quiz and an exam simultaneously. See `docs/decisions.md` Decision 49 and §4 item 6.
+
+**Read side (#1397):** a live internal exam also closes the caller's old answers, reports and explanations in the database — §4 "Live-Exam Read Closure". Every new reader of a student's history (RPC or table) carries the same guard.
 
 ---
 

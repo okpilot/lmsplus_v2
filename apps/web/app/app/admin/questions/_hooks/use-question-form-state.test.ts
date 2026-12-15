@@ -31,9 +31,7 @@ const MOCK_QUESTION: QuestionRow = {
   subtopic: { name: 'Cloud types' },
   options: QUESTION_OPTIONS,
   correct_option_id: 'a',
-  explanation_text: 'METAR is a weather report.',
   question_image_url: 'https://example.com/image.png',
-  explanation_image_url: null,
   lo_reference: 'LO-1.2',
   has_calculations: true,
   created_at: '2026-01-01T00:00:00Z',
@@ -57,7 +55,7 @@ describe('useQuestionFormState', () => {
       expect(state.loReference).toBe('LO-1.2')
       expect(state.questionText).toBe('What is METAR?')
       expect(state.options).toEqual(QUESTION_OPTIONS)
-      expect(state.explanationText).toBe('METAR is a weather report.')
+      expect(state.explanationText).toBe('')
       expect(state.questionImageUrl).toBe('https://example.com/image.png')
       expect(state.explanationImageUrl).toBeNull()
       expect(state.difficulty).toBe('easy')
