@@ -1959,7 +1959,13 @@ $$;
 
 No args; returns `(session_id uuid)`: one row for a student caller with a live internal exam, else no row. A staff caller (`users.role` not `student`) gets no row. `SECURITY DEFINER`, `STABLE`, `SET search_path = public, pg_temp`; raises `not_authenticated`, `user not found or inactive`; built on `private.live_exam_mode()`. `REVOKE EXECUTE … FROM PUBLIC, anon`; `GRANT EXECUTE … TO authenticated` (mig `20261215000100`).
 
-**Used by:** `apps/web/lib/queries/live-internal-exam.ts` (`hasLiveInternalExam`) from the GDPR export (`exportMyData`) and `getQuestionStats`; both refuse while it returns a row and fail closed on an RPC error.
+**Used by:** `apps/web/lib/queries/live-internal-exam.ts` (`getLiveInternalExamId`, `hasLiveInternalExam`; both throw on an RPC error or an unexpected payload):
+- `exportMyData` (`gdpr-actions.ts`): live exam returns `success: false`; error returns `Failed to export data`.
+- `getQuestionStats` (`question-stats.ts`): live exam throws; error throws.
+- `resume-helpers.ts`: a missing draft with a live exam returns `LIVE_EXAM_IN_PROGRESS`; error throws.
+- `deleteDraft` (`draft-delete.ts`): after a successful settle, a live exam returns `success: false`; error returns `success: false`.
+- `apps/web/lib/exam/exam-block-gate.ts` (the `proxy.ts` gate, calls the RPC directly): live exam redirects to `/app/exam-running`; error, timeout (2 s) or non-array payload logs and passes (fails open).
+- `apps/web/app/app/exam-running/page.tsx` (`getLiveInternalExamId` with a 10 s `AbortSignal`): live exam shows the screen, none redirects to `/app/dashboard`; error or timeout throws to `error.tsx` (fails closed).
 
 #### `private.live_exam_mode` — the live-exam predicate (#1397)
 

@@ -1,22 +1,22 @@
 /**
- * Red Team Spec: the manual-close guard `attempts_running` (Vectors RE, RF, RG, RH, RI, #1397)
+ * Red Team Spec: the manual-close guard `attempts_running` (Vectors RI, RJ, RK, RL, RM, #1397)
  *
  * Fixture: an open sitting invigilated by instructor D with one running attempt and one unused code.
  *
- * RE (rls-bypass): the org admin and D write exam_sittings (close, soft-delete, back-date), the
+ * RI (rls-bypass): the org admin and D write exam_sittings (close, soft-delete, back-date), the
  *   entry, the code and the session directly over PostgREST. Expected: nothing changes.
  *   CONTROL: the same back-date by service role makes a staff read close a sibling sitting while
  *   its attempt runs.
- * RF (enumeration): a non-invigilator instructor, a cross-org admin and the student call
+ * RJ (enumeration): a non-invigilator instructor, a cross-org admin and the student call
  *   close_exam_sitting. Expected: never `attempts_running`; no side effect.
  *   CONTROL: D gets `attempts_running`, also with no side effect.
- * RG (mass-assignment): the attempt's owner writes it out of the running count.
+ * RK (mass-assignment): the attempt's owner writes it out of the running count.
  *   Expected: D's close stays `attempts_running`.
  *   CONTROL: the same deleted_at written by service role lets D close.
- * RH (sibling-guard-gap): the admin removes the running entry or candidate, voids the code, cancels
+ * RL (sibling-guard-gap): the admin removes the running entry or candidate, voids the code, cancels
  *   or re-dates the sitting. Expected: every call is refused and close stays `attempts_running`.
  *   CONTROL: the same calls succeed on a sitting without an attempt.
- * RI (sibling-guard-gap): both closeSitting Server Actions are replayed past the disabled button.
+ * RM (sibling-guard-gap): both closeSitting Server Actions are replayed past the disabled button.
  *   Expected: refused with the running reason for staff of the sitting, without it for others.
  *   CONTROL: the same replays close the sittings once the attempts ended.
  *
@@ -122,7 +122,7 @@ async function stateOf(admin: Admin, f: Fixture) {
   }
 }
 
-test.describe('Red Team: sitting close guard (RE, RF, RG, RH, RI)', () => {
+test.describe('Red Team: sitting close guard (RI, RJ, RK, RL, RM)', () => {
   test.setTimeout(180_000)
 
   let admin: Admin
@@ -285,7 +285,7 @@ test.describe('Red Team: sitting close guard (RE, RF, RG, RH, RI)', () => {
     if (errors.length > 0) throw new Error(`cleanup: ${errors.join('; ')}`)
   })
 
-  test('RE: staff direct writes cannot end a sitting or its running attempt', async () => {
+  test('RI: staff direct writes cannot end a sitting or its running attempt', async () => {
     const f = await runningSitting(0)
     const before = await stateOf(admin, f)
     expectIntact(before)
@@ -341,7 +341,7 @@ test.describe('Red Team: sitting close guard (RE, RF, RG, RH, RI)', () => {
     ])
   })
 
-  test('RF: only staff of the sitting learn that an attempt is running', async () => {
+  test('RJ: only staff of the sitting learn that an attempt is running', async () => {
     const f = await runningSitting(0)
     const before = await stateOf(admin, f)
     expectIntact(before)
@@ -357,7 +357,7 @@ test.describe('Red Team: sitting close guard (RE, RF, RG, RH, RI)', () => {
     expect(await stateOf(admin, f)).toEqual(before)
   })
 
-  test('RG: the student cannot write a running attempt out of the running count', async () => {
+  test('RK: the student cannot write a running attempt out of the running count', async () => {
     const f = await runningSitting(0)
     const before = await stateOf(admin, f)
     expectIntact(before)
@@ -390,7 +390,7 @@ test.describe('Red Team: sitting close guard (RE, RF, RG, RH, RI)', () => {
     expect(await close(insD, f.sid)).toBe('closed')
   })
 
-  test('RH: no sibling admin RPC takes a running attempt out of its open sitting', async () => {
+  test('RL: no sibling admin RPC takes a running attempt out of its open sitting', async () => {
     const f = await runningSitting(0)
     const before = await stateOf(admin, f)
     expectIntact(before)
@@ -459,7 +459,7 @@ test.describe('Red Team: sitting close guard (RE, RF, RG, RH, RI)', () => {
     expect(Date.parse(moved.data?.[0]?.old_scheduled_at)).toBeLessThan(Date.parse(to))
   })
 
-  test('RI: replayed close actions are refused while an attempt runs', async ({ browser }) => {
+  test('RM: replayed close actions are refused while an attempt runs', async ({ browser }) => {
     const targets = [await runningSitting(0), await runningSitting(1)] as const
     const before = [await stateOf(admin, targets[0]), await stateOf(admin, targets[1])]
     for (const s of before) expectIntact(s)

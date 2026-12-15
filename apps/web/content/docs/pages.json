@@ -173,6 +173,8 @@
       "issues": [],
       "covers": [
         "apps/web/app/app/internal-exam/**",
+        "apps/web/app/app/exam-running/**",
+        "apps/web/lib/exam/**",
         "apps/web/lib/quiz-tools/**",
         "apps/web/public/quiz-tools/**",
         "apps/web/app/api/internal-exam/**",

@@ -9,7 +9,8 @@ import { SidebarNav } from './sidebar-nav'
 export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   const pathname = usePathname()
   const segments = pathname.split('/')
-  const isFullscreen = segments.includes('session') || segments[2] === 'docs'
+  const isFullscreen =
+    segments.includes('session') || segments[2] === 'docs' || segments[2] === 'exam-running'
 
   if (isFullscreen) {
     return <div className="min-h-screen">{children}</div>
