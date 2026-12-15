@@ -22,6 +22,7 @@ const CLASSIFIED: Record<string, string[]> = {
     'finish_quiz_session',
     'get_report_answer_keys',
     'get_report_correct_options',
+    'get_report_explanations',
     'get_invigilation_report_answer_keys',
     'get_restored_feedback',
     'get_session_reports',

@@ -2578,6 +2578,12 @@ export type Database = {
           unstarted_codes: number
         }[]
       }
+      get_live_internal_exam: {
+        Args: never
+        Returns: {
+          session_id: string
+        }[]
+      }
       get_pending_removal_notices: {
         Args: { p_sitting_id: string }
         Returns: {
@@ -2598,6 +2604,8 @@ export type Database = {
           canonical_answer: string
           correct_option_id: string
           dialog_template: string
+          explanation_image_url: string
+          explanation_text: string
         }[]
       }
       get_question_counts: {
@@ -2660,6 +2668,14 @@ export type Database = {
         Args: { p_session_id: string }
         Returns: {
           correct_option_id: string
+          question_id: string
+        }[]
+      }
+      get_report_explanations: {
+        Args: { p_session_id: string }
+        Returns: {
+          explanation_image_url: string
+          explanation_text: string
           question_id: string
         }[]
       }

@@ -1,5 +1,6 @@
 import { createServerSupabaseClient } from '@repo/db/server'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
+import { hasLiveInternalExam } from './live-internal-exam'
 
 export type QuestionStats = {
   timesSeen: number
@@ -12,6 +13,10 @@ export async function getQuestionStats(questionId: string): Promise<QuestionStat
   const supabase = await createServerSupabaseClient()
   const user = await verifySessionUser(supabase)
   if (!user) throw new Error('Not authenticated')
+  // A live internal exam closes the answer history (#1397): refuse instead of returning zeros.
+  if (await hasLiveInternalExam(supabase)) {
+    throw new Error('Statistics are unavailable while an internal exam is running')
+  }
 
   const rows = await fetchResponses(supabase, user.id, questionId)
   const total = rows.length

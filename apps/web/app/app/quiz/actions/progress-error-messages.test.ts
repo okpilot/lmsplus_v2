@@ -38,6 +38,12 @@ describe('mapProgressRpcError', () => {
     expect(isDisplayableProgressError(msg)).toBe(true)
   })
 
+  it('tells the student to finish the running internal exam first', () => {
+    const msg = mapProgressRpcError('live_exam_in_progress', 'fallback')
+    expect(msg).toBe('An internal exam is running. Finish it first.')
+    expect(isDisplayableProgressError(msg)).toBe(true)
+  })
+
   it('does not imply answers are lost when the time limit has passed', () => {
     const msg = mapProgressRpcError('session_expired', 'fallback')
     expect(msg).toMatch(/time limit/i)

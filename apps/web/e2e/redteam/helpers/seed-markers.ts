@@ -212,3 +212,6 @@ export const E2E_REDTEAM_SETTLE_SCOPE_MARKER = '[E2E_REDTEAM_SETTLE_SCOPE]'
 export const E2E_REDTEAM_QS_MARKER = '[E2E_REDTEAM_QS]'
 export const E2E_REDTEAM_QS_STUDENT_EMAIL = 'redteam-qs-paging-student@lmsplus.local'
 export const E2E_REDTEAM_QS_STUDENT_PASSWORD = 'redteam-qs-paging-student-2026!'
+// live internal exam closure specs (#1397): written into fixture quiz_sessions and quiz_drafts as
+// `config.e2e_marker` / `session_config.e2e_marker`, and as the fixture comment body.
+export const E2E_REDTEAM_LIVE_EXAM_MARKER = '[E2E_REDTEAM_LIVE_EXAM]'

@@ -30,6 +30,10 @@ export function QuestionFormDialog({ tree, question, trigger }: Readonly<Props>)
     questionId: question?.id,
     isEdit,
     getSetCorrectOptionId: () => h.setCorrectOptionId,
+    getSetExplanation: () => (text, imageUrl) => {
+      h.setExplanationText(text)
+      h.setExplanationImageUrl(imageUrl)
+    },
   })
   const { state: s, handlers: h } = useQuestionFormState(question, open)
 

@@ -464,6 +464,12 @@
 | QS | get_session_reports-p_limit-null-negative-5000-p_offset-null-negative-direct-rpc | MEDIUM | rpc-session-reports-paging-clamp.spec.ts | BLOCKED | #1974 | input-injection |
 | QT | admin-render-gate-docs-routes-forged-router-state-tree-slug-tuple-non-admin | HIGH | admin-render-gate.spec.ts | BLOCKED | #2023 | auth-bypass |
 | QU | docs-search-index-in-layout-payload-non-admin-full-and-forged-rsc | MEDIUM | admin-render-gate.spec.ts | BLOCKED | #2023 | auth-bypass |
+| QV | live-internal-exam-ended-session-answer-readers | HIGH | live-exam-history-closure.spec.ts | BLOCKED | #1397 | answer-oracle |
+| QW | live-internal-exam-direct-history-table-reads | HIGH | live-exam-history-closure.spec.ts | BLOCKED | #1397 | rls-bypass |
+| QX | live-internal-exam-student-ends-live-state | HIGH | live-exam-history-closure.spec.ts | BLOCKED | #1397 | auth-bypass |
+| QY | live-internal-exam-exportMyData-action-replay | MEDIUM | live-exam-gdpr-export.spec.ts | BLOCKED | #1397 | sibling-guard-gap |
+| QZ | live-internal-exam-start-discovery-incorrect-filter-empty-draw-history-oracle | HIGH | live-exam-discovery-history-oracle.spec.ts | BLOCKED | #1397 | answer-oracle |
+| RA | questions-explanation-columns-direct-select-during-live-internal-exam | HIGH | live-exam-direct-explanation-read.spec.ts | BLOCKED | #1397 | answer-oracle |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 

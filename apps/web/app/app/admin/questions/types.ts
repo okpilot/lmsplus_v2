@@ -4,9 +4,9 @@ export type QuestionOption = {
 }
 
 // Admin-only type. The MC answer key lives in correct_option_id (#823), NOT
-// inside options[] — options carries only {id, text}. The key is REVOKE-gated
-// and never returned by the admin list query; it is fetched on demand via
-// get_question_authoring_fields() when the edit dialog opens.
+// inside options[] — options carries only {id, text}. The key and both explanation
+// columns are never returned by the admin list query; they are fetched on demand via
+// get_question_authoring_fields() when the edit dialog opens (#1397).
 // Never use QuestionRow in student-facing queries — use get_quiz_questions() RPC instead.
 export type QuestionRow = {
   id: string
@@ -23,9 +23,7 @@ export type QuestionRow = {
   options: QuestionOption[]
   // REVOKE-gated (#823): null on the admin list query; fetched separately for the edit form.
   correct_option_id: 'a' | 'b' | 'c' | 'd' | null
-  explanation_text: string
   question_image_url: string | null
-  explanation_image_url: string | null
   lo_reference: string | null
   has_calculations: boolean
   created_at: string

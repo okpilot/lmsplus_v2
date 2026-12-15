@@ -3,6 +3,8 @@
 import type { createServerSupabaseClient } from '@repo/db/server'
 import { z } from 'zod'
 import { PRACTICE_MODES } from '@/lib/constants/exam-modes'
+import { hasLiveInternalExam } from '@/lib/queries/live-internal-exam'
+import { LIVE_EXAM_IN_PROGRESS } from './progress-error-messages'
 
 type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 
@@ -94,7 +96,13 @@ async function loadDraftForResume(
     console.error('[resumeQuizSession] Draft lookup error:', draftErr.message)
     return { ok: false, error: 'Failed to resume this saved quiz.' }
   }
-  if (!draft) return { ok: false, error: 'Saved quiz not found.' }
+  if (!draft) {
+    // A live internal exam hides the draft (#1397).
+    if (await hasLiveInternalExam(supabase)) {
+      return { ok: false, error: LIVE_EXAM_IN_PROGRESS }
+    }
+    return { ok: false, error: 'Saved quiz not found.' }
+  }
   if (!draft.question_ids || draft.question_ids.length === 0) {
     return { ok: false, error: 'This saved quiz has no questions.' }
   }

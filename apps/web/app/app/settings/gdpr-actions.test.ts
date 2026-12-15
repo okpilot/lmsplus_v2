@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---- Mocks ----------------------------------------------------------------
 
-const { mockGetUser, mockFrom, mockCollectUserData } = vi.hoisted(() => ({
+const { mockGetUser, mockFrom, mockRpc, mockCollectUserData } = vi.hoisted(() => ({
   mockGetUser: vi.fn(),
   mockFrom: vi.fn(),
+  mockRpc: vi.fn(),
   mockCollectUserData: vi.fn(),
 }))
 
@@ -12,6 +13,7 @@ vi.mock('@repo/db/server', () => ({
   createServerSupabaseClient: async () => ({
     auth: { getUser: mockGetUser },
     from: mockFrom,
+    rpc: mockRpc,
   }),
 }))
 
@@ -58,6 +60,7 @@ function mockAuthenticatedUser() {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  mockRpc.mockResolvedValue({ data: [], error: null })
 })
 
 describe('exportMyData', () => {

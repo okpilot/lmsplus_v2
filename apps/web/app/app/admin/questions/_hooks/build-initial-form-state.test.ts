@@ -26,9 +26,7 @@ const POPULATED_QUESTION: QuestionRow = {
     { id: 'd', text: 'Drag' },
   ],
   correct_option_id: 'b',
-  explanation_text: 'Lift opposes weight.',
   question_image_url: 'https://cdn.example.com/q.png',
-  explanation_image_url: 'https://cdn.example.com/e.png',
   lo_reference: 'LO-1.2.3',
   has_calculations: true,
   created_at: '2026-06-12T00:00:00Z',
@@ -63,12 +61,16 @@ describe('buildInitialFormState', () => {
     expect(state.loReference).toBe('LO-1.2.3')
     expect(state.questionText).toBe('What keeps a wing aloft?')
     expect(state.options).toEqual(POPULATED_QUESTION.options)
-    expect(state.explanationText).toBe('Lift opposes weight.')
     expect(state.questionImageUrl).toBe('https://cdn.example.com/q.png')
-    expect(state.explanationImageUrl).toBe('https://cdn.example.com/e.png')
     expect(state.difficulty).toBe('hard')
     expect(state.status).toBe('active')
     expect(state.hasCalculations).toBe(true)
+  })
+
+  it('starts the explanation fields empty: the open-time call seeds them', () => {
+    const state = buildInitialFormState(POPULATED_QUESTION, 'b')
+    expect(state.explanationText).toBe('')
+    expect(state.explanationImageUrl).toBeNull()
   })
 
   it('uses the explicit initial correct-option id, not the row', () => {

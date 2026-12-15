@@ -183,8 +183,8 @@ Database migration (SECURITY AUDIT). Enforce:
   (b) get_vfr_rt_exam_questions and get_vfr_rt_exam_results reading questions via the
   same frozen config.question_ids, with IDs derived server-side from the caller-owned
   session row, never from client input; (c) get_report_correct_options,
-  get_admin_report_correct_options, get_report_answer_keys, and
-  get_admin_report_answer_keys, and finish_quiz_session's results join, reading questions via
+  get_admin_report_correct_options, get_report_answer_keys,
+  get_admin_report_answer_keys, get_report_explanations, and finish_quiz_session's results join, reading questions via
   quiz_session_answers.question_id — a write-once FK on the immutable, append-only
   quiz_session_answers table. quiz_sessions.config.question_ids is write-once via
   trg_quiz_sessions_immutable_columns (mig 079); quiz_session_answers.question_id via the
@@ -299,6 +299,15 @@ Database migration (SECURITY AUDIT), continued. Enforce:
   'another_session_active' (the deployed pattern in the 20260629
   *_single_active_guard migrations, e.g. start_exam_session); flag a new start
   RPC missing either.
+- Live-exam read closure (docs/security.md §4 "Live-Exam Read Closure", #1397): a NEW or
+  modified student reader of old answers, reports or explanations (get_report_*,
+  get_vfr_rt_exam_results, finish_quiz_session on an ended session) raises
+  'live_exam_in_progress' while private.live_exam_mode() = 'internal_exam', after the
+  ownership and ended guard (get_quiz_progress returns answers [] instead); a NEW
+  student-owned history table gets a RESTRICTIVE SELECT on
+  (select private.live_exam_mode()) IS DISTINCT FROM 'internal_exam' (questions carries
+  questions_select_not_live_internal_exam); an authenticated client never selects
+  explanation_text or explanation_image_url from questions.
 - Enrolment gate (docs/security.md § 3, bullet "Enrolment gate"; Decisions 162/165/167): student
   reads of easa_subjects, easa_topics, easa_subtopics, questions and exam_configs are
   AND-ed with an AS RESTRICTIVE *_select_enrolled policy over

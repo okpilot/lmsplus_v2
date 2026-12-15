@@ -3,6 +3,7 @@
 import { createServerSupabaseClient } from '@repo/db/server'
 import { collectUserData } from '@/lib/gdpr/collect-user-data'
 import type { GdprExportPayload } from '@/lib/gdpr/types'
+import { hasLiveInternalExam } from '@/lib/queries/live-internal-exam'
 
 type ExportResult = { success: true; data: GdprExportPayload } | { success: false; error: string }
 
@@ -15,6 +16,13 @@ export async function exportMyData(): Promise<ExportResult> {
   if (authError || !user) return { success: false, error: 'Not authenticated' }
 
   try {
+    // No partial export: a live internal exam closes the history the export reads (#1397).
+    if (await hasLiveInternalExam(supabase)) {
+      return {
+        success: false,
+        error: 'Data export is unavailable while an internal exam is running',
+      }
+    }
     const data = await collectUserData(supabase, user.id)
     return { success: true, data }
   } catch (err) {

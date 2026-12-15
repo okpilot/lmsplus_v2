@@ -10,8 +10,7 @@ type Supabase = Awaited<ReturnType<typeof requireAdmin>>['supabase']
 const QUESTION_COLUMNS = `
       id, question_number, question_text, difficulty, status,
       subject_id, topic_id, subtopic_id,
-      options, explanation_text,
-      question_image_url, explanation_image_url,
+      options, question_image_url,
       lo_reference, has_calculations, created_at, updated_at,
       easa_subjects(code, name),
       easa_topics(name),

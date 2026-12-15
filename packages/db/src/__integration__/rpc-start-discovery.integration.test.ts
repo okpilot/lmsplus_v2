@@ -403,6 +403,67 @@ describe('RPC: start_discovery (#1548)', () => {
     expect(await activeSessions()).toHaveLength(1)
   })
 
+  describe('live internal exam (#1397)', () => {
+    const insertExam = async (over: Record<string, unknown>) => {
+      const { error } = await admin.from('quiz_sessions').insert({
+        organization_id: orgId,
+        student_id: studentId,
+        mode: 'internal_exam',
+        subject_id: refs.subjectId,
+        time_limit_seconds: 3600,
+        ...over,
+      })
+      if (error) throw new Error(`insertExam: ${error.message}`)
+    }
+    const empty = () => ({ p_subject_id: refsEmpty.subjectId, p_filters: ['incorrect'] })
+
+    it('raises another_session_active on an empty draw, before the draw', async () => {
+      await insertExam({})
+      const { data, error } = await start(studentClient, empty())
+      expect(error?.message).toContain('another_session_active')
+      expect(data).toBeNull()
+    })
+
+    it('raises another_session_active on a non-empty draw', async () => {
+      await insertExam({})
+      const { error } = await start(studentClient)
+      expect(error?.message).toContain('another_session_active')
+    })
+
+    it('keeps today empty result on an empty draw while the exam is overdue and not ended', async () => {
+      await insertExam({
+        time_limit_seconds: 60,
+        started_at: new Date(Date.now() - 2 * 3600_000).toISOString(),
+      })
+      const { data, error } = await start(studentClient, empty())
+      expect(error).toBeNull()
+      expect(requireRpcResult<DiscoveryResult>(data, 'overdue exam, empty draw')).toEqual({
+        session_id: null,
+        questions: [],
+        flagged_ids: [],
+      })
+    })
+
+    it('keeps today empty result on an empty draw while a quick_quiz is live', async () => {
+      await insertLiveSession('quick_quiz')
+      const { data, error } = await start(studentClient, empty())
+      expect(error).toBeNull()
+      expect(
+        requireRpcResult<DiscoveryResult>(data, 'quick_quiz, empty draw').session_id,
+      ).toBeNull()
+    })
+
+    it('keeps the empty result with no live session', async () => {
+      const { data, error } = await start(studentClient, empty())
+      expect(error).toBeNull()
+      expect(requireRpcResult<DiscoveryResult>(data, 'no session, empty draw')).toEqual({
+        session_id: null,
+        questions: [],
+        flagged_ids: [],
+      })
+    })
+  })
+
   it("ignores the 'all' sentinel in p_filters", async () => {
     const all = requireRpcResult<DiscoveryResult>(
       (await start(studentClient, { p_filters: ['all'] })).data,

@@ -410,6 +410,21 @@ describe('getQuizReportQuestions — non-MC report (app-layer integration)', () 
     expect(sa.isCorrect).toBe(true)
   })
 
+  it('delivers the explanations through get_report_explanations (#1397)', async () => {
+    await signInAs(nmEmail, nmPassword)
+
+    const r = await getQuizReportQuestions({ sessionId: nmSessionId, page: 1 })
+    expect(r.ok).toBe(true)
+    if (!r.ok) throw new Error(r.error)
+
+    expect(new Map(r.questions.map((q) => [q.questionId, q.explanationText]))).toEqual(
+      new Map([
+        [shortAnswerId, 'SA explanation'],
+        [dialogFillId, 'DF explanation'],
+      ]),
+    )
+  })
+
   it('collapses the dialog question to one entry with per-blank canonicals', async () => {
     await signInAs(nmEmail, nmPassword)
 

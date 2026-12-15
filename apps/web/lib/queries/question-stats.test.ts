@@ -1,15 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockVerifySessionUser, mockFrom, mockClient, mockCreateClient } = vi.hoisted(() => {
-  const mockFrom = vi.fn()
-  const mockClient = { from: mockFrom }
-  return {
-    mockVerifySessionUser: vi.fn(),
-    mockFrom,
-    mockClient,
-    mockCreateClient: vi.fn(async () => mockClient),
-  }
-})
+const { mockVerifySessionUser, mockFrom, mockRpc, mockClient, mockCreateClient } = vi.hoisted(
+  () => {
+    const mockFrom = vi.fn()
+    const mockRpc = vi.fn()
+    const mockClient = { from: mockFrom, rpc: mockRpc }
+    return {
+      mockVerifySessionUser: vi.fn(),
+      mockFrom,
+      mockRpc,
+      mockClient,
+      mockCreateClient: vi.fn(async () => mockClient),
+    }
+  },
+)
 
 vi.mock('@/lib/auth/verify-session-user', () => ({
   verifySessionUser: (client: unknown) => mockVerifySessionUser(client),
@@ -40,6 +44,7 @@ describe('getQuestionStats', () => {
     vi.resetAllMocks()
     mockCreateClient.mockImplementation(async () => mockClient)
     mockVerifySessionUser.mockResolvedValue({ id: 'user-1' })
+    mockRpc.mockResolvedValue({ data: [], error: null })
   })
 
   it('returns stats for the verified session user on a single client', async () => {

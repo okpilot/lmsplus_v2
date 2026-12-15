@@ -213,6 +213,31 @@ test.describe('Admin Question Editor', () => {
     await expect(page.getByText('Question updated')).toBeVisible({ timeout: 10_000 })
   })
 
+  test('edit dialog loads the stored explanation on open, also after a reload', async ({
+    page,
+  }) => {
+    const explanation = page
+      .locator('[role="dialog"]')
+      .getByPlaceholder('Explain the correct answer...')
+
+    await page.getByLabel('Edit question').first().click()
+    await expect(page.getByText('Edit Question')).toBeVisible()
+    await expect(explanation).not.toHaveValue('')
+    const stored = await explanation.inputValue()
+    // The dialog ignores a close while its load transition is pending.
+    await expect(async () => {
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toBeHidden({ timeout: 1_000 })
+    }).toPass({ timeout: 10_000 })
+
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Question Editor' })).toBeVisible()
+    await page.getByLabel('Edit question').first().click()
+    await expect(page.getByText('Edit Question')).toBeVisible()
+    await expect(explanation).toHaveValue(stored)
+    await expect(page).toHaveURL(/\/app\/admin\/questions$/)
+  })
+
   // ── Section 5: Row selection and bulk actions ───────────────────────
 
   test('selects rows and performs bulk status change', async ({ page }) => {

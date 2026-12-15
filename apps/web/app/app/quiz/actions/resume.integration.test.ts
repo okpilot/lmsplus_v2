@@ -308,6 +308,10 @@ describe('resumeQuizSession (app-layer integration)', () => {
         subject_id: refs.subjectId,
         config: { question_ids: questionIds },
         total_questions: questionIds.length,
+        // Past its deadline but not ended: still the active session, no longer "live" for
+        // private.live_exam_mode(), so the student's drafts stay readable (#1397).
+        time_limit_seconds: 60,
+        started_at: new Date(Date.now() - 600_000).toISOString(),
       })
       .select('id')
       .single()
@@ -375,6 +379,10 @@ describe('resumeQuizSession (app-layer integration)', () => {
         subject_id: refs.subjectId,
         config: { question_ids: questionIds },
         total_questions: questionIds.length,
+        // Past its deadline but not ended: still the active session, no longer "live" for
+        // private.live_exam_mode(), so the student's drafts stay readable (#1397).
+        time_limit_seconds: 60,
+        started_at: new Date(Date.now() - 600_000).toISOString(),
       })
       .select('id')
       .single()
