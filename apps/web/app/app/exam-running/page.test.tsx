@@ -2,11 +2,15 @@ import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const SESSION_ID = '00000000-0000-4000-a000-0000000000a1'
-const { mockRpc, mockRedirect } = vi.hoisted(() => ({ mockRpc: vi.fn(), mockRedirect: vi.fn() }))
+const { mockGetId, mockRedirect } = vi.hoisted(() => ({
+  mockGetId: vi.fn(),
+  mockRedirect: vi.fn(),
+}))
 
 vi.mock('@repo/db/server', () => ({
-  createServerSupabaseClient: async () => ({ rpc: mockRpc }),
+  createServerSupabaseClient: async () => ({}),
 }))
+vi.mock('@/lib/queries/live-internal-exam', () => ({ getLiveInternalExamId: mockGetId }))
 vi.mock('next/navigation', () => ({ redirect: mockRedirect }))
 vi.mock('@/lib/auth/require-auth-user', () => ({
   requireAuthUser: async () => ({ id: 'u1', email: null }),
@@ -26,7 +30,7 @@ describe('ExamRunningPage', () => {
   })
 
   it('tells the student an exam is running and shows how to get help', async () => {
-    mockRpc.mockResolvedValue({ data: [{ session_id: SESSION_ID }], error: null })
+    mockGetId.mockResolvedValue(SESSION_ID)
 
     render(await ExamRunningPage())
 
@@ -38,7 +42,7 @@ describe('ExamRunningPage', () => {
   })
 
   it('links the Return to exam button to the live exam session', async () => {
-    mockRpc.mockResolvedValue({ data: [{ session_id: SESSION_ID }], error: null })
+    mockGetId.mockResolvedValue(SESSION_ID)
 
     render(await ExamRunningPage())
 
@@ -47,9 +51,16 @@ describe('ExamRunningPage', () => {
   })
 
   it('redirects to the dashboard when no exam is live', async () => {
-    mockRpc.mockResolvedValue({ data: [], error: null })
+    mockGetId.mockResolvedValue(null)
 
     await expect(ExamRunningPage()).rejects.toThrow('NEXT_REDIRECT:/app/dashboard')
     expect(mockRedirect).toHaveBeenCalledWith('/app/dashboard')
+  })
+
+  it('throws when the lookup fails', async () => {
+    mockGetId.mockRejectedValue(new Error('Failed to check the live exam'))
+
+    await expect(ExamRunningPage()).rejects.toThrow('Failed to check the live exam')
+    expect(mockRedirect).not.toHaveBeenCalled()
   })
 })

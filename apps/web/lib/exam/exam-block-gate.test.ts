@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkExamBlockGate } from './exam-block-gate'
 
 const SESSION_ID = '00000000-0000-4000-a000-0000000000a1'
+const mockAbortSignal = vi.fn()
 const mockRpc = vi.fn()
 const redirectWithCookies = vi.fn(
   (url: URL) => new Response(null, { status: 307, headers: { location: url.toString() } }),
@@ -17,8 +18,13 @@ function run(pathname: string, method = 'GET') {
   })
 }
 
+function lookup(result: Promise<unknown>) {
+  mockAbortSignal.mockReturnValue(result)
+  mockRpc.mockReturnValue({ abortSignal: mockAbortSignal })
+}
+
 function liveExam() {
-  mockRpc.mockResolvedValue({ data: [{ session_id: SESSION_ID }], error: null })
+  lookup(Promise.resolve({ data: [{ session_id: SESSION_ID }], error: null }))
 }
 
 describe('checkExamBlockGate', () => {
@@ -93,7 +99,7 @@ describe('checkExamBlockGate', () => {
   })
 
   it('passes a student with no live exam through', async () => {
-    mockRpc.mockResolvedValue({ data: [], error: null })
+    lookup(Promise.resolve({ data: [], error: null }))
 
     const res = await run('/app/dashboard')
 
@@ -103,7 +109,7 @@ describe('checkExamBlockGate', () => {
   })
 
   it('logs a lookup error and lets the request pass', async () => {
-    mockRpc.mockResolvedValue({ data: null, error: { message: 'boom', code: 'XX000' } })
+    lookup(Promise.resolve({ data: null, error: { message: 'boom' } }))
 
     const res = await run('/app/dashboard')
 
@@ -112,11 +118,37 @@ describe('checkExamBlockGate', () => {
   })
 
   it('logs a thrown lookup and lets the request pass', async () => {
-    mockRpc.mockRejectedValue(new Error('network down'))
+    lookup(Promise.reject(new Error('network down')))
 
     const res = await run('/app/dashboard')
 
     expect(res).toBeNull()
     expect(console.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('bounds the lookup with an abort signal', async () => {
+    liveExam()
+
+    await run('/app/dashboard')
+
+    expect(mockAbortSignal).toHaveBeenCalledWith(expect.any(AbortSignal))
+  })
+
+  it('logs an aborted lookup returned as an error and lets the request pass', async () => {
+    lookup(Promise.resolve({ data: null, error: { message: 'AbortError: timed out' } }))
+
+    const res = await run('/app/dashboard')
+
+    expect(res).toBeNull()
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('timed out'))
+  })
+
+  it('logs an aborted lookup that throws and lets the request pass', async () => {
+    lookup(Promise.reject(new DOMException('timed out', 'TimeoutError')))
+
+    const res = await run('/app/dashboard')
+
+    expect(res).toBeNull()
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('timed out'))
   })
 })

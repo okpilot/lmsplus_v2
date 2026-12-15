@@ -154,9 +154,7 @@ test.describe('exam block screen', () => {
     }
   })
 
-  test('keeps Back and Forward on the exam-running screen and the exam, with no loop', async ({
-    browser,
-  }) => {
+  test('keeps Back on the exam and opens the finish dialog, with no loop', async ({ browser }) => {
     const context = await studentContext(browser)
     try {
       const page = await context.newPage()
@@ -167,14 +165,12 @@ test.describe('exam block screen', () => {
       await expect(page).toHaveURL(EXAM_RUNNING)
       await page.getByRole('link', { name: 'Return to exam' }).click()
       await expect(page).toHaveURL(examUrl)
+      await expect(page.getByText(/Question \d/)).toBeVisible()
 
       await page.goBack()
-      await expect(page).toHaveURL(EXAM_RUNNING)
-      await expect(page.getByText('You have an exam running.')).toBeVisible()
 
-      await page.goForward()
       await expect(page).toHaveURL(examUrl)
-      await expect(page.getByText(/Question \d/)).toBeVisible()
+      await expect(page.getByRole('dialog')).toBeVisible()
     } finally {
       await context.close()
     }

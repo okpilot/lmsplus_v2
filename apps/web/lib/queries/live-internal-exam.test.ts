@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { hasLiveInternalExam } from './live-internal-exam'
+import { getLiveInternalExamId, hasLiveInternalExam } from './live-internal-exam'
 
 const mockRpc = vi.fn()
 const client = { rpc: mockRpc } as unknown as Parameters<typeof hasLiveInternalExam>[0]
@@ -43,6 +43,58 @@ describe('hasLiveInternalExam', () => {
       await expect(hasLiveInternalExam(client)).rejects.toThrow('Failed to check the live exam')
       expect(errorSpy).toHaveBeenCalledTimes(1)
       errorSpy.mockRestore()
+    },
+  )
+})
+
+describe('getLiveInternalExamId', () => {
+  it('returns the session id of the first row', async () => {
+    mockRpc.mockResolvedValue({
+      data: [{ session_id: 's-1' }, { session_id: 's-2' }],
+      error: null,
+    })
+
+    await expect(getLiveInternalExamId(client)).resolves.toBe('s-1')
+    expect(mockRpc).toHaveBeenCalledWith('get_live_internal_exam')
+  })
+
+  it('returns null when the RPC returns no row', async () => {
+    mockRpc.mockResolvedValue({ data: [], error: null })
+
+    await expect(getLiveInternalExamId(client)).resolves.toBeNull()
+  })
+
+  it('throws and logs when the RPC errors', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'boom' } })
+
+    await expect(getLiveInternalExamId(client)).rejects.toThrow('Failed to check the live exam')
+    expect(errorSpy).toHaveBeenCalledWith('[hasLiveInternalExam] RPC error:', 'boom')
+    errorSpy.mockRestore()
+  })
+
+  it.each([null, { session_id: 's-1' }, 'x'])(
+    'throws when the payload is not an array (%j)',
+    async (data) => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      mockRpc.mockResolvedValue({ data, error: null })
+
+      await expect(getLiveInternalExamId(client)).rejects.toThrow('Failed to check the live exam')
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[hasLiveInternalExam] Unexpected payload:',
+        typeof data,
+      )
+      errorSpy.mockRestore()
+    },
+  )
+
+  it.each([{}, { session_id: null }, { session_id: 7 }])(
+    'throws when a row has no string session id (%j)',
+    async (row) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      mockRpc.mockResolvedValue({ data: [row], error: null })
+
+      await expect(getLiveInternalExamId(client)).rejects.toThrow('Failed to check the live exam')
     },
   )
 })

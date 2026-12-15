@@ -12,9 +12,7 @@ export const EXAM_RUNNING_PATH = '/app/exam-running'
 export const LIVE_EXAM_LOOKUP_TIMEOUT_MS = 2000
 
 type LookupResult = { data: unknown; error: { message: string } | null }
-type LookupCall = PromiseLike<LookupResult> & {
-  abortSignal?: (signal: AbortSignal) => PromiseLike<LookupResult>
-}
+type LookupCall = { abortSignal: (signal: AbortSignal) => PromiseLike<LookupResult> }
 
 function isExempt(pathname: string): boolean {
   return EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
@@ -43,10 +41,9 @@ export async function checkExamBlockGate(opts: {
 
   let live: boolean
   try {
-    const call = supabase.rpc('get_live_internal_exam')
-    const { data, error } = await (call.abortSignal
-      ? call.abortSignal(AbortSignal.timeout(LIVE_EXAM_LOOKUP_TIMEOUT_MS))
-      : call)
+    const { data, error } = await supabase
+      .rpc('get_live_internal_exam')
+      .abortSignal(AbortSignal.timeout(LIVE_EXAM_LOOKUP_TIMEOUT_MS))
     if (error) {
       console.error(`[examBlockGate] lookup error: ${error.message}`)
       return null

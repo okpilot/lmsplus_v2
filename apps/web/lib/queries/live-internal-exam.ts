@@ -3,10 +3,10 @@ import type { createServerSupabaseClient } from '@repo/db/server'
 type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 
 /**
- * True while the caller has a live internal exam (get_live_internal_exam, #1397).
- * Fails closed: an RPC error or an unexpected payload throws, so the caller refuses.
+ * Session id of the caller's live internal exam, or null (get_live_internal_exam, #1397).
+ * Fails closed: an RPC error, an unexpected payload or a row without an id throws.
  */
-export async function hasLiveInternalExam(supabase: SupabaseClient): Promise<boolean> {
+export async function getLiveInternalExamId(supabase: SupabaseClient): Promise<string | null> {
   const { data, error } = await supabase.rpc('get_live_internal_exam')
   if (error) {
     console.error('[hasLiveInternalExam] RPC error:', error.message)
@@ -16,5 +16,16 @@ export async function hasLiveInternalExam(supabase: SupabaseClient): Promise<boo
     console.error('[hasLiveInternalExam] Unexpected payload:', typeof data)
     throw new Error('Failed to check the live exam')
   }
-  return data.length > 0
+  if (data.length === 0) return null
+  const sessionId: unknown = data[0]?.session_id
+  if (typeof sessionId !== 'string') {
+    console.error('[hasLiveInternalExam] Unexpected payload:', typeof sessionId)
+    throw new Error('Failed to check the live exam')
+  }
+  return sessionId
+}
+
+/** True while the caller has a live internal exam. Fails closed like getLiveInternalExamId. */
+export async function hasLiveInternalExam(supabase: SupabaseClient): Promise<boolean> {
+  return (await getLiveInternalExamId(supabase)) !== null
 }
