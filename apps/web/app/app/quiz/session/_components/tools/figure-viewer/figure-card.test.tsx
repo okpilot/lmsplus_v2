@@ -8,6 +8,9 @@ const CONTAINER = { left: 0, top: 0, width: 800, height: 600 }
 const CARD_W = 300
 const CARD_H = 200
 const FOLDED_H = 40
+const TALL_H = 420
+
+let cardH = CARD_H
 
 let frames: Map<number, FrameRequestCallback>
 let next: number
@@ -19,7 +22,7 @@ const flush = () => {
 
 function rectOf(el: HTMLElement) {
   if (el.getAttribute('data-quiz-tool') === 'question-card') {
-    const h = el.querySelector('[aria-label="Restore question"]') ? FOLDED_H : CARD_H
+    const h = el.querySelector('[aria-label="Restore question"]') ? FOLDED_H : cardH
     return { left: 0, top: 0, width: CARD_W, height: h }
   }
   return CONTAINER
@@ -28,6 +31,7 @@ function rectOf(el: HTMLElement) {
 let resizeCallbacks: ResizeObserverCallback[]
 
 beforeEach(() => {
+  cardH = CARD_H
   frames = new Map()
   next = 1
   resizeCallbacks = []
@@ -230,6 +234,20 @@ describe('figure card fold', () => {
     rerender({ minimised: true })
     expect(p.onMove).toHaveBeenCalledTimes(1)
     expect(p.onMove).toHaveBeenCalledWith({ x: 100, y: 380 + CARD_H - FOLDED_H })
+  })
+})
+
+describe('figure card fold of a tall card', () => {
+  it('keeps the bottom edge of a tall card whose top is above the midline and centre below, and restores its top', async () => {
+    cardH = TALL_H
+    const { p, rerender } = mount({ pos: { x: 100, y: 100 } })
+    await userEvent.click(screen.getByRole('button', { name: 'Minimise question' }))
+    rerender({ minimised: true })
+    expect(p.onMove).toHaveBeenLastCalledWith({ x: 100, y: 100 + TALL_H - FOLDED_H })
+    rerender({ minimised: true, pos: { x: 100, y: 100 + TALL_H - FOLDED_H } })
+    await userEvent.click(screen.getByRole('button', { name: 'Restore question' }))
+    rerender({ minimised: false, pos: { x: 100, y: 100 + TALL_H - FOLDED_H } })
+    expect(p.onMove).toHaveBeenLastCalledWith({ x: 100, y: 100 })
   })
 })
 
