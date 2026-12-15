@@ -258,7 +258,7 @@ test('blocks the push via the fallback scan when the CLI fails and a secret is i
 
 // CONTROL: red
 // GROUP: run-security-auditor-always-passes, run-security-auditor-textconv-upstream
-// MUTATION: dropping --no-textconv from the "$RANGE" diff call lets a local
+// MUTATION: dropping --no-textconv from `DIFF_FLAGS` lets a local
 // textconv driver empty a leaking file's diff, hiding its secret from the fallback scan.
 test('fallback scan still finds a secret a textconv driver hides on the upstream diff', () => {
   const built = setupUpstreamShimRepo(TIMEOUT_SHIM)
@@ -269,9 +269,7 @@ test('fallback scan still finds a secret a textconv driver hides on the upstream
 })
 
 // CONTROL: red
-// GROUP: run-security-auditor-always-passes, run-security-auditor-extdiff-upstream
-// MUTATION: dropping --no-ext-diff from the "$RANGE" diff call lets GIT_EXTERNAL_DIFF
-// hide every added line from the fallback scan.
+// GROUP: run-security-auditor-always-passes
 test('fallback scan still finds a secret GIT_EXTERNAL_DIFF hides on the upstream diff', () => {
   const built = setupShimRepo(TIMEOUT_SHIM, SECRET_COMMITTED_CONTENT)
   const extEnv = { ...process.env, GIT_EXTERNAL_DIFF: 'true' }

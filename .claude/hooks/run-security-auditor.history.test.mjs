@@ -109,7 +109,7 @@ test('does not list a key line in the history section when the net diff still ad
   assert.doesNotMatch(prompt, HEADING)
 })
 
-// GROUP: run-security-auditor-history-dedupe-dropped
+// GROUP: run-security-auditor-history-dropped
 test('shows a removed file key line when the same line is still present in another file of the net diff', () => {
   const r = histRepo('sec-aud-h3-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -125,7 +125,7 @@ test('shows a removed file key line when the same line is still present in anoth
   assert.match(section, /^\+const k = "sk_live_hist2002"$/m)
 })
 
-// GROUP: run-security-auditor-history-dedupe-dropped
+// GROUP: run-security-auditor-history-dropped
 test('lists a key line once when it is added and removed in two separate pushed commits', () => {
   const r = histRepo('sec-aud-h3b-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -140,7 +140,7 @@ test('lists a key line once when it is added and removed in two separate pushed 
   assert.equal(section.split(KEY).length - 1, 1)
 })
 
-// GROUP: run-security-auditor-history-empty-skip, run-security-auditor-always-passes
+// GROUP: run-security-auditor-history-empty-skip
 test('audits a push whose net diff is empty because a key was added and fully reverted', () => {
   const r = histRepo('sec-aud-h4-')
   const sha = buildBranch(r.git, r.repoDir, [{ 'a.ts': `${KEY}\n` }, { 'a.ts': null }])
@@ -151,7 +151,7 @@ test('audits a push whose net diff is empty because a key was added and fully re
   assert.match(historySection(readFileSync(r.capture, 'utf8')), /^\+const k = "sk_live_hist2002"$/m)
 })
 
-// GROUP: run-security-auditor-history-empty-skip
+// GROUP: run-security-auditor-noop-blocks
 test('skips the audit when the net diff is empty and no pushed commit added a key-like line', () => {
   const r = histRepo('sec-aud-h4b-')
   const sha = buildBranch(r.git, r.repoDir, [{ 'a.ts': 'export const a = 1\n' }, { 'a.ts': null }])
@@ -240,7 +240,7 @@ test('shows a key in an extra file of an octopus merge commit that a later commi
   assert.match(section, /sk_live_hist2002/)
 })
 
-// GROUP: run-security-auditor-history-merge-dropped
+// GROUP: run-security-auditor-history-dropped
 test('does not list lines that arrive only by merging origin/master into the pushed branch', () => {
   const r = histRepo('sec-aud-h7c-')
   const { git, repoDir } = r
@@ -279,7 +279,7 @@ test('caps the history section at 50 hits, keeps the high-confidence key and pri
   assert.match(section, /^\.\.\. \(\d+ more\)$/m)
 })
 
-// GROUP: run-security-auditor-history-cap-dropped, run-security-auditor-history-dedupe-dropped
+// GROUP: run-security-auditor-history-dedupe-dropped
 test('shows a removed key when over 200 key lines of the history are still in the net diff', () => {
   const r = histRepo('sec-aud-h8b-')
   const netLines = `${Array.from({ length: 250 }, (_, i) => `const n${i} = "sk_live_net${i}"`).join('\n')}\n`
