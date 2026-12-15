@@ -456,7 +456,7 @@ test('lists prod.env, .envrc and .env-prod added then deleted, and not src/env.t
   assert.doesNotMatch(section, /barvalue99/)
 })
 
-// GROUP: run-security-auditor-env-listing-dropped
+// GROUP: run-security-auditor-env-example-listed
 test('does not list .env.example and skips the audit when it is the only history file', () => {
   const r = histRepo('sec-aud-h17-')
   const sha = buildBranch(r.git, r.repoDir, [
@@ -498,7 +498,7 @@ test('lists a .env.production that only a merge commit added and a later commit 
   assert.match(historySection(readFileSync(r.capture, 'utf8')), /^\+\+\+ b\/\.env\.production$/m)
 })
 
-// GROUP: run-security-auditor-env-listing-dropped
+// GROUP: run-security-auditor-env-log-fail-passes, run-security-auditor-always-passes
 test('exits 1 when listing the .env paths of the pushed commits fails', () => {
   const r = histRepo('sec-aud-h20-')
   const sha = buildBranch(r.git, r.repoDir, [{ '.env.local': 'FOO=bar\n' }, { '.env.local': null }])
@@ -510,6 +510,61 @@ test('exits 1 when listing the .env paths of the pushed commits fails', () => {
   const res = run(r, sha)
   assert.equal(res.status, 1)
   assert.equal(existsSync(r.capture), false)
+})
+
+// GROUP: run-security-auditor-history-scan-fail-passes, run-security-auditor-always-passes
+test('exits 1 and never calls the auditor when the awk of the history scan fails', () => {
+  const r = histRepo('sec-aud-h21-')
+  const sha = buildBranch(r.git, r.repoDir, KEY_THEN_GONE)
+  const realAwk = spawnSync('sh', ['-c', 'command -v awk'], { encoding: 'utf8' }).stdout.trim()
+  writeFileSync(
+    join(r.built.shimDir, 'awk'),
+    `#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in hist=1) echo "simulated awk failure" >&2; exit 1;; esac; done\nexec "${realAwk}" "$@"\n`,
+  )
+  chmodSync(join(r.built.shimDir, 'awk'), 0o755)
+  const res = run(r, sha)
+  assert.equal(res.status, 1)
+  assert.equal(existsSync(r.capture), false)
+})
+
+// GROUP: run-security-auditor-env-dedupe-dropped, run-security-auditor-always-blocks
+test('lists a .env path once when it is changed in two pushed commits', () => {
+  const r = histRepo('sec-aud-h22-')
+  const sha = buildBranch(r.git, r.repoDir, [
+    { '.env.local': 'FOO=barvalue99\n' },
+    { '.env.local': 'FOO=barvalue98\n' },
+    { '.env.local': null },
+  ])
+  const res = run(r, sha)
+  assert.equal(res.status, 0, res.stderr)
+  const section = historySection(readFileSync(r.capture, 'utf8'))
+  assert.equal(section.match(/^\+\+\+ b\/\.env\.local$/gm)?.length, 1)
+})
+
+// GROUP: run-security-auditor-history-join-dropped
+test('lists a key line and a deleted .env.local of the same push together in the section', () => {
+  const r = histRepo('sec-aud-h23-')
+  const sha = buildBranch(r.git, r.repoDir, [
+    { 'a.ts': `${KEY}\n`, '.env.local': 'FOO=barvalue99\n' },
+    { 'a.ts': null, '.env.local': null, 'other.ts': 'export const o = 1\n' },
+  ])
+  const res = run(r, sha)
+  assert.equal(res.status, 0, res.stderr)
+  const section = historySection(readFileSync(r.capture, 'utf8'))
+  assert.match(section, /^\+\+\+ b\/a\.ts$/m)
+  assert.match(section, /^\+const k = "sk_live_hist2002"$/m)
+  assert.match(section, /^\+\+\+ b\/\.env\.local$/m)
+})
+
+// GROUP: run-security-auditor-env-diff-filter-dropped
+test('does not list a .env file that a pushed commit only deletes from master', () => {
+  const r = histRepo('sec-aud-h24-', { baseFiles: { '.env.local': 'FOO=barvalue99\n' } })
+  const sha = buildBranch(r.git, r.repoDir, [
+    { '.env.local': null, 'other.ts': 'export const o = 1\n' },
+  ])
+  const res = run(r, sha)
+  assert.equal(res.status, 0, res.stderr)
+  assert.doesNotMatch(readFileSync(r.capture, 'utf8'), HEADING)
 })
 
 // GROUP: run-security-auditor-noprefix-upstream

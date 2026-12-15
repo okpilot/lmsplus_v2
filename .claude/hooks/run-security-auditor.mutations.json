@@ -1000,6 +1000,59 @@
         "lists a .env.production that only a merge commit added and a later commit deleted"
       ],
       "note": "The .env listing skips merge commits, so a .env file only a merge added is not listed."
+    },
+    {
+      "id": "run-security-auditor-env-log-fail-passes",
+      "find": "    echo \"[security-auditor] listing the files of the commits of '$lsha' failed (exit $ENV_RC) — BLOCKING.\" >&2\n    exit 1\n",
+      "replace": "    exit 0\n",
+      "expectRed": ["exits 1 when listing the .env paths of the pushed commits fails"],
+      "note": "A failing .env listing approves the push."
+    },
+    {
+      "id": "run-security-auditor-history-scan-fail-passes",
+      "find": "  echo \"[security-auditor] pushed-history secret-pattern scan failed (exit $HIST_SCAN_RC) — BLOCKING.\" >&2\n  exit 1\n",
+      "replace": "  exit 0\n",
+      "expectRed": ["exits 1 and never calls the auditor when the awk of the history scan fails"],
+      "note": "A failing history scan approves the push."
+    },
+    {
+      "id": "run-security-auditor-env-example-listed",
+      "find": "  [[ \"$p\" =~ $ENV_EXAMPLE_RE ]] && continue\n",
+      "replace": "",
+      "expectRed": [
+        "does not list .env.example and skips the audit when it is the only history file"
+      ],
+      "note": ".env.example is listed like a real .env file."
+    },
+    {
+      "id": "run-security-auditor-env-dedupe-dropped",
+      "find": "  case \"$ENV_SEEN\" in *$'\\n'\"$p\"$'\\n'*) continue ;; esac\n",
+      "replace": "",
+      "expectRed": ["lists a .env path once when it is changed in two pushed commits"],
+      "note": "A .env path changed in two commits is listed twice."
+    },
+    {
+      "id": "run-security-auditor-env-filter-dropped",
+      "find": "  [[ \"$p\" =~ $ENV_RE ]] || continue\n",
+      "replace": "",
+      "expectRed": ["PLACEHOLDER"],
+      "note": "Every pushed path is listed, not only .env paths."
+    },
+    {
+      "id": "run-security-auditor-history-join-dropped",
+      "find": "  HIST_LINES=\"${HIST_LINES:+$HIST_LINES\n}${ENV_LINES%$'\\n'}\"\n",
+      "replace": "  HIST_LINES=\"${ENV_LINES%$'\\n'}\"\n",
+      "expectRed": [
+        "lists a key line and a deleted .env.local of the same push together in the section"
+      ],
+      "note": "Key lines are lost when .env paths are present."
+    },
+    {
+      "id": "run-security-auditor-env-diff-filter-dropped",
+      "find": " --diff-filter=d",
+      "replace": "",
+      "expectRed": ["does not list a .env file that a pushed commit only deletes from master"],
+      "note": "A .env file a pushed commit only deletes is listed."
     }
   ]
 }
