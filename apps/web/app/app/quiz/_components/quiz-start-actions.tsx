@@ -55,6 +55,11 @@ function StartAlerts({ config, exam }: Readonly<ModeProps>) {
       {!isExam && config.authError && (
         <FieldError role="alert">Session expired. Please refresh the page.</FieldError>
       )}
+      {!isExam && config.countError && (
+        <FieldError role="alert">
+          We couldn&apos;t count the questions. Please refresh the page.
+        </FieldError>
+      )}
     </>
   )
 }
@@ -81,7 +86,8 @@ function ModeStartButton({
         config.availableCount === 0 ||
         config.loading ||
         config.isPending ||
-        config.authError
+        config.authError ||
+        config.countError
       }
       loading={config.loading}
       label="Start Quiz"

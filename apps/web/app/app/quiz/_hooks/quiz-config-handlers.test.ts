@@ -12,6 +12,7 @@ function makeFilteredCount(overrides: Partial<FilteredCountState> = {}): Filtere
     filteredBySubtopic: null,
     isFilterPending: false,
     authError: false,
+    countError: false,
     refetch: vi.fn(),
     reset: vi.fn(),
     ...overrides,

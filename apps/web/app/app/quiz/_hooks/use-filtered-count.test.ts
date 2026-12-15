@@ -611,3 +611,125 @@ describe('useFilteredCount — rejected count request', () => {
     expect(result.current.isFilterPending).toBe(false)
   })
 })
+
+// ---- count failure (#1968) ---------------------------------------------------
+
+describe('useFilteredCount — count failure', () => {
+  const FAILED = { count: 0, byTopic: {}, bySubtopic: {}, error: 'failed' }
+  let errorSpy: ReturnType<typeof vi.spyOn>
+  beforeEach(() => {
+    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  })
+  afterEach(() => {
+    errorSpy.mockRestore()
+  })
+
+  it('sets countError and keeps filteredCount null when the server reports a failed count', async () => {
+    mockGetFilteredCount.mockResolvedValue(FAILED)
+    const { result } = renderHook(() => useFilteredCount())
+    await act(async () => {
+      result.current.refetch(SUBJECT_ID, TOPIC_IDS, [], ['unseen'])
+    })
+    expect(result.current.countError).toBe(true)
+    expect(result.current.filteredCount).toBeNull()
+    expect(result.current.isFilterPending).toBe(false)
+  })
+
+  it('sets countError when the count request rejects', async () => {
+    mockGetFilteredCount.mockRejectedValueOnce(new Error('network'))
+    const { result } = renderHook(() => useFilteredCount())
+    await act(async () => {
+      result.current.refetch(SUBJECT_ID, TOPIC_IDS, [], ['unseen'])
+    })
+    expect(result.current.countError).toBe(true)
+  })
+
+  it('clears countError on the next refetch', async () => {
+    mockGetFilteredCount.mockResolvedValueOnce(FAILED)
+    const { result } = renderHook(() => useFilteredCount())
+    await act(async () => {
+      result.current.refetch(SUBJECT_ID, TOPIC_IDS, [], ['unseen'])
+    })
+    expect(result.current.countError).toBe(true)
+
+    mockGetFilteredCount.mockResolvedValueOnce({ count: 7, byTopic: {}, bySubtopic: {} })
+    await act(async () => {
+      result.current.refetch(SUBJECT_ID, TOPIC_IDS, [], ['incorrect'])
+    })
+    expect(result.current.countError).toBe(false)
+    expect(result.current.filteredCount).toBe(7)
+  })
+
+  it('clears countError on reset', async () => {
+    mockGetFilteredCount.mockResolvedValueOnce(FAILED)
+    const { result } = renderHook(() => useFilteredCount())
+    await act(async () => {
+      result.current.refetch(SUBJECT_ID, TOPIC_IDS, [], ['unseen'])
+    })
+    expect(result.current.countError).toBe(true)
+    act(() => {
+      result.current.reset()
+    })
+    expect(result.current.countError).toBe(false)
+  })
+
+  it('sends a new request when the same selection is refetched after a failed count', async () => {
+    mockGetFilteredCount.mockResolvedValueOnce(FAILED)
+    const { result } = renderHook(() => useFilteredCount())
+    await act(async () => {
+      result.current.refetch(SUBJECT_ID, TOPIC_IDS, [], ['unseen'])
+    })
+    mockGetFilteredCount.mockResolvedValueOnce({ count: 3, byTopic: {}, bySubtopic: {} })
+    await act(async () => {
+      result.current.refetch(SUBJECT_ID, TOPIC_IDS, [], ['unseen'])
+    })
+    expect(mockGetFilteredCount).toHaveBeenCalledTimes(2)
+    expect(result.current.countError).toBe(false)
+    expect(result.current.filteredCount).toBe(3)
+  })
+
+  it('does not set countError when a superseded request returns a failed count', async () => {
+    let resolveFirst!: (v: unknown) => void
+    const firstFetch = new Promise((res) => {
+      resolveFirst = res
+    })
+    mockGetFilteredCount
+      .mockReturnValueOnce(firstFetch)
+      .mockResolvedValueOnce({ count: 5, byTopic: {}, bySubtopic: {} })
+    const { result } = renderHook(() => useFilteredCount())
+    act(() => {
+      result.current.refetch(SUBJECT_ID, TOPIC_IDS, [], ['unseen'])
+    })
+    await act(async () => {
+      result.current.refetch(SUBJECT_ID, TOPIC_IDS, [], ['incorrect'])
+    })
+    expect(result.current.filteredCount).toBe(5)
+    await act(async () => {
+      resolveFirst(FAILED)
+    })
+    expect(result.current.countError).toBe(false)
+    expect(result.current.filteredCount).toBe(5)
+  })
+
+  it('does not set countError when a superseded request rejects', async () => {
+    let rejectFirst!: (e: unknown) => void
+    const firstFetch = new Promise((_, rej) => {
+      rejectFirst = rej
+    })
+    mockGetFilteredCount
+      .mockReturnValueOnce(firstFetch)
+      .mockResolvedValueOnce({ count: 5, byTopic: {}, bySubtopic: {} })
+    const { result } = renderHook(() => useFilteredCount())
+    act(() => {
+      result.current.refetch(SUBJECT_ID, TOPIC_IDS, [], ['unseen'])
+    })
+    await act(async () => {
+      result.current.refetch(SUBJECT_ID, TOPIC_IDS, [], ['incorrect'])
+    })
+    await act(async () => {
+      rejectFirst(new Error('late'))
+    })
+    expect(result.current.countError).toBe(false)
+    expect(result.current.filteredCount).toBe(5)
+  })
+})

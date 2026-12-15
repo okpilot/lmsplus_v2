@@ -105,7 +105,11 @@ export function VfrRtConfigForm({
         {!isExam && (
           <StartButton
             disabled={
-              config.availableCount === 0 || config.loading || config.isPending || config.authError
+              config.availableCount === 0 ||
+              config.loading ||
+              config.isPending ||
+              config.authError ||
+              config.countError
             }
             loading={config.loading}
             label="Start Practice"
