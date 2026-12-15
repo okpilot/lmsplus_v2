@@ -99,3 +99,37 @@ test('exits 1 naming git 2.41 and never calls the auditor when git lacks --attr-
   assert.match(`${r.stdout}${r.stderr}`, /2\.41/)
   assert.equal(existsSync(capture), false)
 })
+
+/** A textconv driver bound in .git/info/attributes (local, outside any branch) that empties every diff it touches. */
+function bindLocalHidingDriver(git, repoDir, pattern) {
+  git(['config', 'diff.hide.textconv', 'sh -c true'])
+  mkdirSync(join(repoDir, '.git', 'info'), { recursive: true })
+  writeFileSync(join(repoDir, '.git', 'info', 'attributes'), `${pattern} diff=hide\n`)
+}
+
+// GROUP: run-security-auditor-textconv-upstream
+test('shows the LLM a secret line a local textconv driver would hide on the upstream diff', () => {
+  const { built, git, capture, repoDir } = attrsRepo('sec-aud-a5-')
+  bindLocalHidingDriver(git, repoDir, 'a.txt')
+  const sha = commitBranch(git, repoDir, { 'a.txt': `${PLANTED}\n` })
+  const r = runHookAndCleanup(built, {}, { input: pushLine('refs/heads/B', sha) })
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(readFileSync(capture, 'utf8'), /^\+const k = "sk_live_attrs2003"$/m)
+})
+
+// GROUP: run-security-auditor-textconv-filtered-large-diff
+test('shows the LLM a migration secret a local textconv driver would hide on the filtered diff', () => {
+  const { built, git, capture, repoDir } = attrsRepo('sec-aud-a6-')
+  bindLocalHidingDriver(git, repoDir, '*.sql')
+  const filler = `${Array.from({ length: 3500 }, (_, i) => `dummy line ${i}`).join('\n')}\n`
+  const sha = commitBranch(git, repoDir, {
+    'big.txt': filler,
+    'supabase/migrations/001_init.sql': `${PLANTED}\n`,
+  })
+  const r = runHookAndCleanup(built, {}, { input: pushLine('refs/heads/B', sha) })
+  assert.equal(r.status, 0, r.stderr)
+  const prompt = readFileSync(capture, 'utf8')
+  const candidates = prompt.search(/^# secret-pattern candidates/m)
+  const filtered = candidates >= 0 ? prompt.slice(0, candidates) : prompt
+  assert.match(filtered, /^\+const k = "sk_live_attrs2003"$/m)
+})
