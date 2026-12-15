@@ -66,6 +66,9 @@ jobs:
       - name: Security auditor — gitattributes tests
         run: node --test .claude/hooks/run-security-auditor.attrs.test.mjs
 
+      - name: Security auditor — pushed-history tests
+        run: node --test .claude/hooks/run-security-auditor.history.test.mjs
+
       - name: Soft-delete column guard
         run: node .claude/hooks/check-soft-delete-guard.mjs
 

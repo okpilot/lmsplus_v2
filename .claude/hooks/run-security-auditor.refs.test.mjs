@@ -71,7 +71,7 @@ function commitOn(git, repoDir, branch, file, content, back = 'master') {
 
 const realGit = () => spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim()
 
-// GROUP: run-security-auditor-always-passes, run-security-auditor-ref-lines-ignored
+// GROUP: run-security-auditor-base-is-remote-sha
 test('audits the pushed branch even when HEAD is a different, clean branch', () => {
   const { built, git, capture, repoDir } = refsRepo('sec-aud-r1-', VERDICT_APPROVED)
   const sha = commitOn(git, repoDir, 'B', 'leak-b.ts', 'const k = "AKIAIOSFODNN7EXAMPLE"\n')
@@ -82,7 +82,7 @@ test('audits the pushed branch even when HEAD is a different, clean branch', () 
   assert.match(readFileSync(capture, 'utf8'), /leak-b\.ts/)
 })
 
-// GROUP: run-security-auditor-always-passes, run-security-auditor-ref-lines-ignored
+// GROUP: run-security-auditor-always-passes
 test('exits 1 when the auditor blocks a pushed branch that is not HEAD', () => {
   const { built, git, repoDir } = refsRepo('sec-aud-r1b-', VERDICT_BLOCKED)
   const sha = commitOn(git, repoDir, 'B', 'leak-b.ts', 'const k = "AKIAIOSFODNN7EXAMPLE"\n')
