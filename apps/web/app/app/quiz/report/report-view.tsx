@@ -45,7 +45,13 @@ export async function QuizReportView({ sessionId, pageParam, namespace }: Readon
 
   if (!questionsResult.ok) redirect(namespaceHome(namespace))
 
-  redirectOnPageOverflow(basePath, sessionId, page, questionsResult.totalCount, PAGE_SIZE)
+  redirectOnPageOverflow({
+    basePath,
+    sessionId,
+    page,
+    totalCount: questionsResult.totalCount,
+    pageSize: PAGE_SIZE,
+  })
 
   const ctx = getReportContext(summary.mode, summary.subjectCode)
 

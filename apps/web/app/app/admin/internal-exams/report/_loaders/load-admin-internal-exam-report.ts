@@ -41,13 +41,14 @@ export async function loadAdminInternalExamReport(opts: {
   if (summary.mode !== 'internal_exam') redirect(`/app/admin/dashboard/sessions/${sessionId}`)
   if (!result.ok) redirect(backUrl)
 
-  redirectOnPageOverflow(
-    '/app/admin/internal-exams/report',
+  redirectOnPageOverflow({
+    basePath: '/app/admin/internal-exams/report',
     sessionId,
     page,
-    result.totalCount,
-    PAGE_SIZE,
-  )
+    totalCount: result.totalCount,
+    pageSize: PAGE_SIZE,
+    sittingId,
+  })
 
   const extensions = await getAdminReportExtensions(sessionId)
 
