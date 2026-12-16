@@ -5,9 +5,11 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
-  utimesSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -41,11 +43,13 @@ function makeRepo({ upstream = true } = {}) {
   return repo
 }
 const lock = (repo) => path.join(repo, '.claude', 'review-gate.lock')
-function setLock(repo, offsetSec) {
-  writeFileSync(lock(repo), '')
-  const t = Date.now() / 1000 + offsetSec
-  utimesSync(lock(repo), t, t)
+const currentBranch = (repo) => git(repo, 'symbolic-ref', '--short', 'HEAD').trim()
+// One line `<branch>\t<epoch ms>`; the branch defaults to the checked-out one.
+const lockLine = (branch, offsetSec) => `${branch}\t${Date.now() + offsetSec * 1000}\n`
+function setLock(repo, offsetSec, branch = currentBranch(repo)) {
+  writeFileSync(lock(repo), lockLine(branch, offsetSec))
 }
+const lockText = (repo) => readFileSync(lock(repo), 'utf8')
 const run = (repo) => {
   assert.equal(existsSync(SCRIPT), true, 'clear-review-gate-lock.mjs must exist')
   return runNode('clear-review-gate-lock.mjs', [SCRIPT], {
@@ -104,7 +108,7 @@ test('keeps the lock and exits 1 when git fails', () => {
   const base = realpathSync(mkdtempSync(path.join(tmpdir(), 'clear-lock-nogit-')))
   dirs.push(base)
   mkdirSync(path.join(base, '.claude'))
-  writeFileSync(path.join(base, '.claude', 'review-gate.lock'), '')
+  writeFileSync(path.join(base, '.claude', 'review-gate.lock'), lockLine('work', -100))
   const r = run(base)
   assert.equal(r.status, 1)
   assert.equal(existsSync(path.join(base, '.claude', 'review-gate.lock')), true)
@@ -194,7 +198,7 @@ test('keeps the lock when origin/<branch> equals HEAD but was updated before the
 test('keeps the lock on a detached HEAD', () => {
   const repo = makeBranchRepo()
   git(repo, 'checkout', '-q', '--detach')
-  setLock(repo, -100)
+  setLock(repo, -100, 'master')
   const r = run(repo)
   assert.equal(r.status, 1)
   assert.equal(existsSync(lock(repo)), true)
@@ -227,14 +231,14 @@ test('keeps the lock when origin/<branch> reached HEAD by a fetch, not a push', 
 // ---- #1901 CR round 2: the final re-stat ----
 // A `git` shim first on PATH runs the real git, then mutates the lock when argv holds `%gd` (the
 // script's last git call).
-function runWithShim(repo, mutation) {
+function runWithShim(repo, mutation, trigger = '*%gd*') {
   const realGit = execFileSync('sh', ['-c', 'command -v git']).toString().trim()
   const bin = path.join(path.dirname(repo), 'shim-bin')
   mkdirSync(bin, { recursive: true })
   const shim = path.join(bin, 'git')
   writeFileSync(
     shim,
-    `#!/bin/sh\n"${realGit}" "$@"\nrc=$?\ncase "$*" in *%gd*) ${mutation} ;; esac\nexit $rc\n`,
+    `#!/bin/sh\n"${realGit}" "$@"\nrc=$?\ncase "$*" in ${trigger}) ${mutation} ;; esac\nexit $rc\n`,
     { mode: 0o755 },
   )
   assert.equal(existsSync(SCRIPT), true, 'clear-review-gate-lock.mjs must exist')
@@ -246,12 +250,12 @@ function runWithShim(repo, mutation) {
 }
 
 // GROUP: clear-review-gate-lock-final-mtime-ignored
-test('keeps the lock when its mtime changed during the git checks', () => {
+test('keeps the lock when its content changed during the git checks', () => {
   const repo = makeRepo()
   setLock(repo, -100)
-  const r = runWithShim(repo, `touch -d 2000-01-01 "${lock(repo)}"`)
+  const r = runWithShim(repo, `printf 'fix/late\\t1\\n' >> "${lock(repo)}"`)
   assert.equal(r.status, 1, r.stderr)
-  assert.equal(existsSync(lock(repo)), true)
+  assert.match(lockText(repo), /^work\t\d+\nfix\/late\t1\n$/)
 })
 
 // GROUP: clear-review-gate-lock-final-enoent-kept
@@ -271,4 +275,198 @@ test('keeps the lock and exits 1 when the final stat fails with an error other t
   const r = runWithShim(repo, `rm -rf "${dot}" && touch "${dot}"`)
   assert.equal(r.status, 1, r.stderr)
   assert.ok(r.stderr.length > 0)
+})
+
+// ---- #2006: the lock records the branch that armed it ----
+const other = 'fix/other'
+const withOther = (repo, name = other) => {
+  git(repo, 'branch', name)
+  return repo
+}
+
+// GROUP: clear-review-gate-lock-branch-ignored
+test('keeps a lock armed for another branch and names that branch', () => {
+  const repo = withOther(makeRepo())
+  const text = lockLine(other, -100)
+  writeFileSync(lock(repo), text)
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /fix\/other/)
+  assert.doesNotMatch(r.stderr, /plan-critic/)
+  assert.equal(lockText(repo), text)
+})
+
+// GROUP: clear-review-gate-lock-other-lines-dropped
+test('removes only the pushed branch line and names the branches that stay locked', () => {
+  const repo = withOther(makeRepo())
+  const keep = lockLine(other, -100)
+  writeFileSync(lock(repo), keep + lockLine('work', -100))
+  const r = run(repo)
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(lockText(repo), keep)
+  assert.match(r.stdout, /fix\/other/)
+  assert.deepEqual(readdirSync(path.join(repo, '.claude')), ['review-gate.lock'])
+})
+
+test('removes every line of the pushed branch and keeps the other branches', () => {
+  const repo = withOther(makeRepo())
+  const keep = lockLine(other, -100)
+  writeFileSync(lock(repo), lockLine('work', -200) + keep + lockLine('work', -100))
+  const r = run(repo)
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(lockText(repo), keep)
+})
+
+test('keeps the lock when the newest line of the pushed branch is newer than the push', () => {
+  const repo = makeRepo()
+  const text = lockLine('work', -100) + lockLine('work', 100)
+  writeFileSync(lock(repo), text)
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.equal(lockText(repo), text)
+})
+
+test('keeps the lock when its only line for the pushed branch was recorded after the push', () => {
+  const repo = withOther(makeRepo())
+  const text = lockLine(other, -100) + lockLine('work', 100)
+  writeFileSync(lock(repo), text)
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.equal(lockText(repo), text)
+})
+
+test('keeps an empty lock and says to dispatch plan-critic', () => {
+  const repo = makeRepo()
+  writeFileSync(lock(repo), '')
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /plan-critic/)
+  assert.equal(lockText(repo), '')
+})
+
+test('keeps a lock in the old format and says to dispatch plan-critic', () => {
+  const repo = makeRepo()
+  writeFileSync(lock(repo), 'not a lock line\n')
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /plan-critic/)
+  assert.equal(lockText(repo), 'not a lock line\n')
+})
+
+test('a push never clears the ? line of a brief without a branch', () => {
+  const repo = makeRepo()
+  const unknown = lockLine('?', -100)
+  writeFileSync(lock(repo), unknown + lockLine('work', -100))
+  const r = run(repo)
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(lockText(repo), unknown)
+})
+
+test('keeps the lock when only a ? line exists, whatever branch was pushed', () => {
+  const repo = makeRepo()
+  const text = lockLine('?', -100)
+  writeFileSync(lock(repo), text)
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /plan-critic/)
+  assert.equal(lockText(repo), text)
+})
+
+test('keeps a line appended during the git checks and removes nothing', () => {
+  const repo = makeRepo()
+  writeFileSync(lock(repo), lockLine('work', -100))
+  const before = lockText(repo)
+  const r = runWithShim(repo, `printf 'work\\t99999999999999\\n' >> "${lock(repo)}"`)
+  assert.equal(r.status, 1, r.stderr)
+  assert.equal(lockText(repo), `${before}work\t99999999999999\n`)
+})
+
+// GROUP: clear-review-gate-lock-gone-line-kept
+test('a pushed branch line clears with a gone branch line, the gone branch is named', () => {
+  const repo = makeRepo()
+  writeFileSync(lock(repo), lockLine('fix/gone', -100) + lockLine('work', -100))
+  const r = run(repo)
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(existsSync(lock(repo)), false)
+  assert.match(r.stdout, /fix\/gone/)
+})
+
+// GROUP: clear-review-gate-lock-gone-line-kept
+test('drops a gone branch line and keeps an existing other branch when the own branch was pushed', () => {
+  const repo = withOther(makeRepo())
+  const keep = lockLine(other, -100)
+  writeFileSync(lock(repo), lockLine('fix/gone', -100) + keep + lockLine('work', -100))
+  const r = run(repo)
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(lockText(repo), keep)
+})
+
+// GROUP: clear-review-gate-lock-no-own-line-writes
+test('keeps a lock of gone branches only, whatever branch is checked out, and advises plan-critic', () => {
+  const repo = makeRepo()
+  const text = lockLine('fix/gone', -100) + lockLine('fix/gone2', -50)
+  writeFileSync(lock(repo), text)
+  const ino = statSync(lock(repo)).ino
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /plan-critic/)
+  assert.match(r.stderr, /fix\/gone/)
+  assert.equal(lockText(repo), text)
+  assert.equal(statSync(lock(repo)).ino, ino)
+})
+
+// GROUP: clear-review-gate-lock-no-own-line-writes
+test('keeps the lock of a renamed branch when the script runs on the new name', () => {
+  const repo = makeRepo()
+  const text = lockLine('work', -100)
+  writeFileSync(lock(repo), text)
+  git(repo, 'branch', '-m', 'work', 'renamed')
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /plan-critic/)
+  assert.equal(lockText(repo), text)
+})
+
+// GROUP: clear-review-gate-lock-no-own-line-writes
+test('does not rewrite a lock that holds only an existing other branch', () => {
+  const repo = withOther(makeRepo())
+  writeFileSync(lock(repo), lockLine(other, -100))
+  const ino = statSync(lock(repo)).ino
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.equal(statSync(lock(repo)).ino, ino)
+})
+
+// GROUP: clear-review-gate-lock-no-own-line-writes
+test('keeps a gone line and an existing other branch without an own line, naming both', () => {
+  const repo = withOther(makeRepo())
+  const text = lockLine('fix/gone', -100) + lockLine(other, -100)
+  writeFileSync(lock(repo), text)
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /fix\/other/)
+  assert.match(r.stderr, /Leave it/)
+  assert.match(r.stderr, /Dispatch plan-critic for the gone, \? or unparsable lines: fix\/gone/)
+  assert.equal(lockText(repo), text)
+})
+
+// GROUP: clear-review-gate-lock-no-own-line-writes
+test('keeps a gone line and the ? line without an own line, exit 1', () => {
+  const repo = makeRepo()
+  const text = lockLine('fix/gone', -100) + lockLine('?', -100)
+  writeFileSync(lock(repo), text)
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /plan-critic/)
+  assert.equal(lockText(repo), text)
+})
+
+// GROUP: clear-review-gate-lock-show-ref-fault-gone
+test('keeps the lock unchanged when show-ref fails with a status other than 1', () => {
+  const repo = makeRepo()
+  const text = lockLine('fix/gone', -100) + lockLine('work', -100)
+  writeFileSync(lock(repo), text)
+  const r = runWithShim(repo, 'exit 128', '*show-ref*')
+  assert.equal(r.status, 1)
+  assert.equal(lockText(repo), text)
 })
