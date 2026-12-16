@@ -19,7 +19,6 @@ const ResponseSchema = z.array(
 type Live = { rows: AvailableInternalExam[]; map: Map<string, LiveEntryStatus> }
 
 function rowNeedsPolling(r: AvailableInternalExam): boolean {
-  if (r.sitting === null) return false
   return r.sitting.status === 'scheduled' || r.sitting.status === 'open'
 }
 

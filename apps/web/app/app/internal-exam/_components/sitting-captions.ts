@@ -15,25 +15,6 @@ export function sittingWhen(iso: string): string | null {
   return formatUtc(d, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-export function formatAbsolute(iso: string): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return formatUtc(d, { dateStyle: 'medium', timeStyle: 'short' })
-}
-
-export function formatRelative(iso: string, now: Date = new Date()): string {
-  const target = new Date(iso)
-  if (Number.isNaN(target.getTime())) return ''
-  const diffMs = target.getTime() - now.getTime()
-  if (diffMs <= 0) return 'expired'
-  const minutes = Math.round(diffMs / 60_000)
-  if (minutes < 60) return `in ${minutes} min`
-  const hours = Math.round(minutes / 60)
-  if (hours < 48) return `in ${hours} h`
-  const days = Math.round(hours / 24)
-  return `in ${days} d`
-}
-
 /**
  * `scheduled` and `open` are the only statuses reachable here: `list_my_active_internal_exam_codes`
  * (mig 20261129000300) needs a live `exam_sittings` row and `voided_at IS NULL`, and close and

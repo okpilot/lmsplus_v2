@@ -13,7 +13,7 @@ import {
   SESSION_ID_URL,
   sessionIdFromUrl,
 } from './helpers/quiz-session-id'
-import { insertLegacyCodeFor, seedSittingFor } from './helpers/sitting-code'
+import { seedSittingFor } from './helpers/sitting-code'
 import {
   cleanupInternalExamStudentActiveSessions,
   getAdminClient,
@@ -203,18 +203,4 @@ test.describe('internal exam declaration', () => {
       expect(await page.evaluate(() => window.scrollY)).toBe(0)
     })
   }
-
-  test('legacy row dialog keeps the default width and shows no briefing or checkbox', async ({
-    browser,
-  }) => {
-    await insertLegacyCodeFor({
-      studentEmail: INTERNAL_EXAM_STUDENT_EMAIL,
-      subjectFragment: SUBJECT,
-    })
-    const page = await openDialog(browser, 1280, 900)
-    await expect(page.getByRole('checkbox')).toHaveCount(0)
-    await expect(page.getByText('Permitted materials')).toHaveCount(0)
-    const box = await page.locator('[data-slot="dialog-content"]').boundingBox()
-    expect(box?.width ?? Number.POSITIVE_INFINITY).toBeLessThan(42 * REM)
-  })
 })

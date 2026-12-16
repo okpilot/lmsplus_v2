@@ -14,7 +14,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { LoadingButton } from '@/components/ui/loading-button'
-import { cn } from '@/lib/utils'
 import type { SittingMode } from '@/lib/utils/sitting-mode-label'
 import { CODE_LENGTH, sanitize, useCodeEntryForm } from '../_hooks/use-code-entry-form'
 import type { useCodeEntryStart } from '../_hooks/use-code-entry-start'
@@ -89,13 +88,12 @@ function CodeField({
 }
 
 function ModalFooter({
-  sitting,
   pending,
   canStart,
   onCancel,
-}: Readonly<{ sitting: boolean; pending: boolean; canStart: boolean; onCancel: () => void }>) {
+}: Readonly<{ pending: boolean; canStart: boolean; onCancel: () => void }>) {
   return (
-    <DialogFooter className={cn(sitting && 'mx-0 mb-0')}>
+    <DialogFooter className="mx-0 mb-0">
       <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
         Cancel
       </Button>
@@ -106,9 +104,9 @@ function ModalFooter({
   )
 }
 
-function ModalHeader({ row, sitting }: Readonly<{ row: AvailableInternalExam; sitting: boolean }>) {
+function ModalHeader({ row }: Readonly<{ row: AvailableInternalExam }>) {
   return (
-    <DialogHeader className={cn(sitting && 'p-dialog-pad pb-0')}>
+    <DialogHeader className="p-dialog-pad pb-0">
       <DialogTitle>Enter internal exam code</DialogTitle>
       <DialogDescription>
         {row.subjectShort ? `${row.subjectShort} — ` : ''}
@@ -134,7 +132,6 @@ function ModalBody({
   pending: boolean
   field: React.ReactNode
 }>) {
-  if (row.sitting === null) return field
   return (
     <div className="min-h-0 flex-1 space-y-stack overflow-y-auto p-dialog-pad">
       <Briefing row={row} />
@@ -155,12 +152,10 @@ function CodeEntryForm({
   row,
   form,
   inputRef,
-  isSitting,
 }: Readonly<{
   row: AvailableInternalExam
   form: ReturnType<typeof useCodeEntryForm>
   inputRef: Ref<HTMLInputElement>
-  isSitting: boolean
 }>) {
   const field = (
     <CodeField
@@ -175,7 +170,7 @@ function CodeEntryForm({
   return (
     <form
       onSubmit={form.handleSubmit}
-      className={cn(isSitting ? 'flex min-h-0 flex-1 flex-col' : 'space-y-stack')}
+      className="flex min-h-0 flex-1 flex-col"
       data-testid="code-entry-form"
       noValidate
     >
@@ -188,7 +183,6 @@ function CodeEntryForm({
         field={field}
       />
       <ModalFooter
-        sitting={isSitting}
         pending={form.isPending}
         canStart={form.canStart}
         onCancel={() => form.handleClose(false)}
@@ -203,19 +197,15 @@ function CodeEntryDialog({
   row,
 }: Readonly<Props & { row: AvailableInternalExam }>) {
   const form = useCodeEntryForm(row, onOpenChange)
-  const isSitting = row.sitting !== null
   const inputRef = useRef<HTMLInputElement>(null)
   return (
     <Dialog open={open} onOpenChange={form.handleClose}>
       <DialogContent
         initialFocus={focusCodeInput(inputRef)}
-        className={cn(
-          isSitting &&
-            'flex max-h-(--dialog-max-h) flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog-wide',
-        )}
+        className="flex max-h-(--dialog-max-h) flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog-wide"
       >
-        <ModalHeader row={row} sitting={isSitting} />
-        <CodeEntryForm row={row} form={form} inputRef={inputRef} isSitting={isSitting} />
+        <ModalHeader row={row} />
+        <CodeEntryForm row={row} form={form} inputRef={inputRef} />
       </DialogContent>
     </Dialog>
   )
