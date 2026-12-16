@@ -28,7 +28,7 @@ import { _resetConnectionState } from '../_utils/connection-state'
 import { resendAcceptedAnswer, sendAnswerSave } from '../_utils/progress-sync-saves'
 import { _resetRefusedSave, skipRefusedSave } from '../_utils/refused-save'
 import { _resetSessionTakeover } from '../_utils/session-takeover'
-import { _resetUnsavedAnswers } from '../_utils/unsaved-answers'
+import { _resetUnsavedAnswers, settleAnswerSend, trackAnswerSend } from '../_utils/unsaved-answers'
 import { _resetWithReconnect } from '../_utils/with-reconnect'
 import { buildExamAnswerHandlers } from './exam-answer-handlers'
 import { buildHandleSave, buildHandleSubmit } from './quiz-submit-handlers'
@@ -201,5 +201,22 @@ describe('Finish after a save that threw may have replaced the stored answer', (
 
     expect(deps.setError).toHaveBeenLastCalledWith(UNSAVED)
     expect(mockHandleSaveSession).not.toHaveBeenCalled()
+  })
+
+  it('stops when the re-send of a failed first save threw and the student continued without it', async () => {
+    const input = { questionId: Q1, answer: { selectedOptionId: 'b' } }
+    trackAnswerSend({ sessionId: SESSION, questionId: Q1, input })
+    settleAnswerSend({ sessionId: SESSION, questionId: Q1, input, settled: false })
+    serverStores(() => Promise.resolve(TRANSIENT))
+    const { deps } = setup()
+
+    const finish = buildHandleSubmit(deps)()
+    await vi.advanceTimersByTimeAsync(6000)
+    skipRefusedSave()
+    await vi.advanceTimersByTimeAsync(10)
+    await finish
+
+    expect(deps.setError).toHaveBeenLastCalledWith(UNSAVED)
+    expect(mockHandleSubmitSession).not.toHaveBeenCalled()
   })
 })

@@ -146,6 +146,10 @@ export async function resendUnsavedAnswers(opts: ResendOpts): Promise<void> {
         interactive: !accepted,
         onSuccess: () => {},
         onMappedError: opts.onMappedError,
+        // A thrown re-send of an accepted answer repeats what the server holds.
+        onThrown: accepted
+          ? undefined
+          : () => markAnswerUncertain({ sessionId, questionId, input }),
       })
       recordOutcome({ sessionId, questionId, input }, outcome)
       if (outcome === 'saved') opts.onSaved?.(questionId)
