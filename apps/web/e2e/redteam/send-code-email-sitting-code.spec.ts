@@ -27,6 +27,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import { CONSENT_COOKIE } from '../../lib/consent/versions'
 import { getAdminClient } from '../helpers/supabase'
+import { skipIfSeededDayEnded, skipNearUtcRollover } from '../helpers/utc-rollover'
 import {
   cleanupSittingFixtures,
   createSittingRpc,
@@ -140,7 +141,13 @@ test.describe('Red Team: codes-tab Send email refuses a sitting code once its si
   let entryId: string
   let target: { id: string; code: string }
   let control: { id: string; code: string }
+  let seededAt: Date
   const track: SittingTrack = { sittingIds: [], subjectIds: [], adminId: '' }
+
+  test.beforeEach(() => {
+    skipNearUtcRollover()
+    skipIfSeededDayEnded(seededAt)
+  })
 
   test.beforeAll(async ({ browser }) => {
     admin = getAdminClient()
@@ -156,6 +163,7 @@ test.describe('Red Team: codes-tab Send email refuses a sitting code once its si
 
     const egmontAdmin: SupabaseClient = await createAuthenticatedClient(ADMIN_EMAIL, ADMIN_PASSWORD)
     sittingId = await createSittingRpc(egmontAdmin, adminUserId)
+    seededAt = new Date()
     track.sittingIds.push(sittingId)
     entryId = await insertEntry(admin, { orgId, sittingId, userId: studentId, subjectId })
 

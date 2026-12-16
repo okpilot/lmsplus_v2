@@ -18,6 +18,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import { CONSENT_COOKIE } from '../../lib/consent/versions'
 import { getAdminClient } from '../helpers/supabase'
+import { skipIfSeededDayEnded, skipNearUtcRollover } from '../helpers/utc-rollover'
 import {
   cleanupSittingFixtures,
   createSittingRpc,
@@ -142,6 +143,7 @@ test.describe('Red Team: sendSittingNotices skips a deactivated student (NQ)', (
   let studentIds: string[] = []
   let codeA: string
   let codeB: string
+  let seededAt: Date
   const track: SittingTrack = { sittingIds: [], subjectIds: [], adminId: '' }
 
   const invoke = (arg: Record<string, unknown>) =>
@@ -152,6 +154,11 @@ test.describe('Red Team: sendSittingNotices skips a deactivated student (NQ)', (
       origin: BASE_URL,
       arg,
     })
+
+  test.beforeEach(() => {
+    skipNearUtcRollover()
+    skipIfSeededDayEnded(seededAt)
+  })
 
   test.beforeAll(async ({ browser }) => {
     admin = getAdminClient()
@@ -167,6 +174,7 @@ test.describe('Red Team: sendSittingNotices skips a deactivated student (NQ)', (
 
     const egmont = await createAuthenticatedClient(ADMIN_EMAIL, ADMIN_PASSWORD)
     decoyId = await createSittingRpc(egmont, a.adminUserId)
+    seededAt = new Date()
     track.sittingIds.push(decoyId)
     sittingId = await createSittingRpc(egmont, a.adminUserId)
     track.sittingIds.push(sittingId)

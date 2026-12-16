@@ -18,6 +18,7 @@ import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import { CONSENT_COOKIE } from '../../lib/consent/versions'
 import { randomCode } from '../helpers/code-gen'
 import { getAdminClient } from '../helpers/supabase'
+import { skipIfSeededDayEnded, skipNearUtcRollover } from '../helpers/utc-rollover'
 import {
   cleanupSittingFixtures,
   createSittingRpc,
@@ -105,6 +106,7 @@ test.describe('Red Team: extendAttempt Server Action replay (QL)', () => {
   let headers: Record<string, string>
   let actionId: string
   const contexts: Record<string, BrowserContext> = {}
+  let seededAt: Date
   const track: SittingTrack = { sittingIds: [], subjectIds: [], adminId: '' }
   const sessionIds: string[] = []
 
@@ -157,6 +159,11 @@ test.describe('Red Team: extendAttempt Server Action replay (QL)', () => {
       arg,
     })
 
+  test.beforeEach(() => {
+    skipNearUtcRollover()
+    skipIfSeededDayEnded(seededAt)
+  })
+
   test.beforeAll(async ({ browser }) => {
     admin = getAdminClient()
     const att = await seedRedTeamUsers()
@@ -176,6 +183,7 @@ test.describe('Red Team: extendAttempt Server Action replay (QL)', () => {
     const stu2 = await upsertUser(admin, STU_2.email, STU_2.password, orgId)
     egmont = await createAuthenticatedClient(ADMIN_EMAIL, ADMIN_PASSWORD)
     ;({ sid: s1, sessionId: a1 } = await runningAttempt(insDId, stu1))
+    seededAt = new Date()
     ;({ sid: s2, sessionId: a2 } = await runningAttempt(insBId, stu2))
 
     contexts.admin = await signedInContext(browser, adminId, {
