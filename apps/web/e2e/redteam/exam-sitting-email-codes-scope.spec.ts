@@ -18,6 +18,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import { CONSENT_COOKIE } from '../../lib/consent/versions'
 import { getAdminClient } from '../helpers/supabase'
+import { skipIfSeededDayEnded, skipNearUtcRollover } from '../helpers/utc-rollover'
 import {
   cleanupSittingFixtures,
   createSittingRpc,
@@ -93,6 +94,7 @@ test.describe('Red Team: sitting code email actions scope (NN)', () => {
   let studentIds: string[] = []
   let codeA: string
   let codeB: string
+  let seededAt: Date
   const track: SittingTrack = { sittingIds: [], subjectIds: [], adminId: '' }
 
   const invoke = (ctx: BrowserContext, id: string, arg: Record<string, unknown>) =>
@@ -103,6 +105,11 @@ test.describe('Red Team: sitting code email actions scope (NN)', () => {
       origin: BASE_URL,
       arg,
     })
+
+  test.beforeEach(() => {
+    skipNearUtcRollover()
+    skipIfSeededDayEnded(seededAt)
+  })
 
   test.beforeAll(async ({ browser }) => {
     admin = getAdminClient()
@@ -120,6 +127,7 @@ test.describe('Red Team: sitting code email actions scope (NN)', () => {
 
     egmontAdmin = await createAuthenticatedClient(ADMIN_EMAIL, ADMIN_PASSWORD)
     emptySittingId = await createSittingRpc(egmontAdmin, a.adminUserId)
+    seededAt = new Date()
     track.sittingIds.push(emptySittingId)
     sittingId = await createSittingRpc(egmontAdmin, a.adminUserId)
     track.sittingIds.push(sittingId)

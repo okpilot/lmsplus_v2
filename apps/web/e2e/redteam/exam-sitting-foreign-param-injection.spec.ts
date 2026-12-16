@@ -17,6 +17,7 @@
 import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAdminClient } from '../helpers/supabase'
+import { skipIfSeededDayEnded, skipNearUtcRollover } from '../helpers/utc-rollover'
 import {
   cleanupSittingFixtures,
   createSittingRpc,
@@ -80,7 +81,13 @@ test.describe('Red Team: foreign ids in own sitting (ND)', () => {
   let ownGroupId: string
   let sittingId: string
   const groupIds: string[] = []
+  let seededAt: Date
   const track: SittingTrack = { sittingIds: [], subjectIds: [], adminId: '' }
+
+  test.beforeEach(() => {
+    skipNearUtcRollover()
+    skipIfSeededDayEnded(seededAt)
+  })
 
   test.beforeAll(async () => {
     admin = getAdminClient()
@@ -103,6 +110,7 @@ test.describe('Red Team: foreign ids in own sitting (ND)', () => {
     )
     crossAdmin = await createAuthenticatedClient(cross.email, cross.password)
     sittingId = await createSittingRpc(crossAdmin, cross.adminUserId)
+    seededAt = new Date()
     track.sittingIds.push(sittingId)
   })
 
