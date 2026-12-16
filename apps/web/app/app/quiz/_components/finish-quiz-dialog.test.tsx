@@ -888,4 +888,34 @@ describe('FinishQuizDialog — one decision point during the unanswered warning'
     expect(busy[0]).toBeDisabled()
     expect(screen.getByRole('button', { name: /go back/i })).toBeDisabled()
   })
+
+  it('focuses Go back when the submit warning opens, announces it, and Enter does not submit', async () => {
+    const onSubmit = vi.fn()
+    renderDialog({ onSubmit, answeredCount: 3, totalQuestions: 5 })
+    const dialogEl = screen.getByRole('dialog')
+    await vi.waitFor(() => expect(document.activeElement).toBe(dialogEl))
+    screen.getByRole('button', { name: /submit quiz/i }).focus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent(/2 questions are unanswered/i)
+    expect(screen.getByRole('alert')).not.toContainElement(
+      screen.getByRole('button', { name: /go back/i }),
+    )
+    expect(screen.getByRole('button', { name: /go back/i })).toHaveFocus()
+    expect(onSubmit).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.queryByText(/unanswered/i)).not.toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('focuses Cancel when the discard warning opens and Enter does not discard', async () => {
+    const onDiscard = vi.fn()
+    renderDialog({ onDiscard })
+    const dialogEl = screen.getByRole('dialog')
+    await vi.waitFor(() => expect(document.activeElement).toBe(dialogEl))
+    screen.getByRole('button', { name: /discard quiz/i }).focus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: /^cancel$/i })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(onDiscard).not.toHaveBeenCalled()
+  })
 })
