@@ -9,6 +9,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -408,6 +409,16 @@ test('deletes a lock of gone branches only, whatever branch is checked out', () 
   assert.equal(r.status, 0, r.stderr)
   assert.equal(existsSync(lock(repo)), false)
   assert.match(r.stdout, /fix\/gone/)
+})
+
+// GROUP: clear-review-gate-lock-rewrite-without-gone
+test('does not rewrite a lock that holds only an existing other branch', () => {
+  const repo = withOther(makeRepo())
+  writeFileSync(lock(repo), lockLine(other, -100))
+  const ino = statSync(lock(repo)).ino
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.equal(statSync(lock(repo)).ino, ino)
 })
 
 // GROUP: clear-review-gate-lock-gone-line-kept

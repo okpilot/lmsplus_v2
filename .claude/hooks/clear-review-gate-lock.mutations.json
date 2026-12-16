@@ -192,6 +192,13 @@
       "note": "A line of a branch that no longer exists locally stays in the lock."
     },
     {
+      "id": "clear-review-gate-lock-rewrite-without-gone",
+      "find": "if (gone.length > 0) commit(lock, original, live, gone)",
+      "replace": "commit(lock, original, live, gone)",
+      "expectRed": ["does not rewrite a lock that holds only an existing other branch"],
+      "note": "The no-own-line path rewrites the lock when no branch is gone."
+    },
+    {
       "id": "clear-review-gate-lock-show-ref-fault-gone",
       "find": "    if (err.status === 1) return false\n    throw err",
       "replace": "    return false",
