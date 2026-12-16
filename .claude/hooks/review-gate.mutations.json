@@ -32,7 +32,10 @@
         "blocks an armed edit of .claude/x.testkit.mjs, outside any .claude/hooks directory",
         "blocks an armed edit of .claude/hooks-extra/x.testkit.mjs, outside any .claude/hooks directory",
         "blocks an armed .testkit.mjs edit outside .claude/hooks inside a worktree",
-        "blocks (exit 2, not 1) an armed edit when the sibling review-gate-exempt.js is missing"
+        "blocks (exit 2, not 1) an armed edit when the sibling review-gate-exempt.js is missing",
+        "records ? and still locks when the brief names no branch",
+        "records ? and still locks when the dispatch carries no prompt",
+        "blocks a production edit on any branch while another branch armed the lock"
       ],
       "note": "Forces the block helper to exit 0 instead of 2 — the reason is printed but the edit is no longer blocked."
     },
@@ -43,19 +46,28 @@
       "expectRed": [
         "allows any edit when no gate state exists",
         "leaves the lock unarmed when a tests-first agent (test-author) is dispatched",
-        "clears the lock when plan-critic is dispatched after a round"
+        "clears the lock when plan-critic is dispatched after a round",
+        "removes every branch line when plan-critic is dispatched"
       ],
       "note": "The early no-lock return blocks instead of allowing — an edit with no lock is refused."
     },
     {
       "id": "review-gate-no-arm",
-      "find": "fs.writeFileSync(LOCK, '')",
+      "find": "fs.appendFileSync(LOCK, `${briefBranch(prompt)}\\t${Date.now()}\\n`)",
       "replace": "void LOCK",
       "expectRed": [
         "sets the lock when a gate-round agent is dispatched",
         "sets the lock when a conditional agent is dispatched",
         "arms on a gate-round dispatch where the same fixture leaves a tests-first dispatch unarmed",
-        "sets the lock again when the next round dispatches a reviewer"
+        "sets the lock again when the next round dispatches a reviewer",
+        "records the brief branch and the dispatch time for every arming brief template",
+        "adds a line for a second branch and keeps the first branch line",
+        "refreshes the recorded time of a branch armed again and keeps other branches",
+        "records ? and still locks when the brief names no branch",
+        "records ? and still locks when the dispatch carries no prompt",
+        "blocks a production edit on any branch while another branch armed the lock",
+        "removes every branch line when plan-critic is dispatched",
+        "writes the brief branch to the main checkout lock when a worktree copy of the hook handles the dispatch"
       ],
       "note": "A gate-round or conditional dispatch writes no lock — the round never locks edits."
     },
@@ -63,7 +75,10 @@
       "id": "review-gate-no-unlock",
       "find": "fs.rmSync(LOCK, { force: true })",
       "replace": "void LOCK",
-      "expectRed": ["clears the lock when plan-critic is dispatched after a round"],
+      "expectRed": [
+        "clears the lock when plan-critic is dispatched after a round",
+        "removes every branch line when plan-critic is dispatched"
+      ],
       "note": "A plan-critic dispatch leaves the lock in place — edits stay blocked."
     },
     {
@@ -72,7 +87,8 @@
       "replace": "fs.writeFileSync(LOCK, '')",
       "expectRed": [
         "clears the lock when plan-critic is dispatched after a round",
-        "writes no state when plan-critic is dispatched before any round"
+        "writes no state when plan-critic is dispatched before any round",
+        "removes every branch line when plan-critic is dispatched"
       ],
       "note": "A plan-critic dispatch sets the lock instead of clearing it."
     },
@@ -89,9 +105,9 @@
       "replace": "  return root\n",
       "expectRed": [
         "allows a docs edit inside a .claude/worktrees/ checkout when the gate is armed",
-        "allows an armed edit of a .testkit.mjs or .mutations.json under a worktree own .claude/hooks",
         "blocks a guarded worktree Edit when git cannot resolve the root",
-        "allows a lock-exempt worktree Edit when git cannot resolve the root"
+        "allows a lock-exempt worktree Edit when git cannot resolve the root",
+        "allows an armed edit of a .testkit.mjs or .mutations.json under a worktree own .claude/hooks"
       ],
       "note": "Drops the worktree carve-out, so a worktree path resolves its exempt directories against the MAIN checkout root — the worktree's own docs/ no longer matches and is blocked."
     },
@@ -107,9 +123,10 @@
         "fails closed within the bound when git hangs",
         "refuses to arm and writes no lock when git prints no common dir",
         "blocks an in-project non-exempt Edit when git prints no common dir",
-        "blocks an Edit with no file_path when git cannot resolve the root",
         "blocks a guarded worktree Edit when git cannot resolve the root",
-        "blocks an in-project Edit when git cannot resolve the root and the exempt-path module is missing"
+        "blocks an Edit with no file_path when git cannot resolve the root",
+        "blocks an in-project Edit when git cannot resolve the root and the exempt-path module is missing",
+        "writes the brief branch to the main checkout lock when a worktree copy of the hook handles the dispatch"
       ],
       "note": "The root comes from the hook's own location — a worktree copy of the hook looks for the lock in the worktree and finds none."
     },
@@ -176,8 +193,8 @@
         "blocks an Edit of a non-exempt path when git cannot resolve the root",
         "keeps the lock when plan-critic is dispatched and git cannot resolve the root",
         "fails closed within the bound when git hangs",
-        "blocks an Edit with no file_path when git cannot resolve the root",
         "blocks a guarded worktree Edit when git cannot resolve the root",
+        "blocks an Edit with no file_path when git cannot resolve the root",
         "blocks an in-project Edit when git cannot resolve the root and the exempt-path module is missing"
       ],
       "note": "A git failure falls back to the hook's own location: a worktree copy arms or checks a lock the commit gate never reads."
@@ -196,8 +213,8 @@
       "expectRed": [
         "blocks an Edit of a non-exempt path when git cannot resolve the root",
         "blocks an in-project non-exempt Edit when git prints no common dir",
-        "blocks an Edit with no file_path when git cannot resolve the root",
         "blocks a guarded worktree Edit when git cannot resolve the root",
+        "blocks an Edit with no file_path when git cannot resolve the root",
         "blocks an in-project Edit when git cannot resolve the root and the exempt-path module is missing"
       ],
       "note": "An Edit with an unresolvable root is allowed instead of refused."
@@ -277,6 +294,18 @@
         "blocks a guarded worktree Edit when git cannot resolve the root"
       ],
       "note": "A non-exempt in-project path is allowed when git fails."
+    },
+    {
+      "id": "review-gate-branch-not-recorded",
+      "find": "fs.appendFileSync(LOCK, `${briefBranch(prompt)}\\t",
+      "replace": "fs.appendFileSync(LOCK, `?\\t",
+      "expectRed": [
+        "records the brief branch and the dispatch time for every arming brief template",
+        "adds a line for a second branch and keeps the first branch line",
+        "refreshes the recorded time of a branch armed again and keeps other branches",
+        "writes the brief branch to the main checkout lock when a worktree copy of the hook handles the dispatch"
+      ],
+      "note": "Every arming dispatch records `?` instead of the brief branch."
     }
   ]
 }

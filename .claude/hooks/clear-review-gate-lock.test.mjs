@@ -5,9 +5,10 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
-  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -41,11 +42,13 @@ function makeRepo({ upstream = true } = {}) {
   return repo
 }
 const lock = (repo) => path.join(repo, '.claude', 'review-gate.lock')
-function setLock(repo, offsetSec) {
-  writeFileSync(lock(repo), '')
-  const t = Date.now() / 1000 + offsetSec
-  utimesSync(lock(repo), t, t)
+const currentBranch = (repo) => git(repo, 'symbolic-ref', '--short', 'HEAD').trim()
+// One line `<branch>\t<epoch ms>`; the branch defaults to the checked-out one.
+const lockLine = (branch, offsetSec) => `${branch}\t${Date.now() + offsetSec * 1000}\n`
+function setLock(repo, offsetSec, branch = currentBranch(repo)) {
+  writeFileSync(lock(repo), lockLine(branch, offsetSec))
 }
+const lockText = (repo) => readFileSync(lock(repo), 'utf8')
 const run = (repo) => {
   assert.equal(existsSync(SCRIPT), true, 'clear-review-gate-lock.mjs must exist')
   return runNode('clear-review-gate-lock.mjs', [SCRIPT], {
@@ -104,7 +107,7 @@ test('keeps the lock and exits 1 when git fails', () => {
   const base = realpathSync(mkdtempSync(path.join(tmpdir(), 'clear-lock-nogit-')))
   dirs.push(base)
   mkdirSync(path.join(base, '.claude'))
-  writeFileSync(path.join(base, '.claude', 'review-gate.lock'), '')
+  writeFileSync(path.join(base, '.claude', 'review-gate.lock'), lockLine('work', -100))
   const r = run(base)
   assert.equal(r.status, 1)
   assert.equal(existsSync(path.join(base, '.claude', 'review-gate.lock')), true)
@@ -194,7 +197,7 @@ test('keeps the lock when origin/<branch> equals HEAD but was updated before the
 test('keeps the lock on a detached HEAD', () => {
   const repo = makeBranchRepo()
   git(repo, 'checkout', '-q', '--detach')
-  setLock(repo, -100)
+  setLock(repo, -100, 'master')
   const r = run(repo)
   assert.equal(r.status, 1)
   assert.equal(existsSync(lock(repo)), true)
@@ -246,12 +249,12 @@ function runWithShim(repo, mutation) {
 }
 
 // GROUP: clear-review-gate-lock-final-mtime-ignored
-test('keeps the lock when its mtime changed during the git checks', () => {
+test('keeps the lock when its content changed during the git checks', () => {
   const repo = makeRepo()
   setLock(repo, -100)
-  const r = runWithShim(repo, `touch -d 2000-01-01 "${lock(repo)}"`)
+  const r = runWithShim(repo, `printf 'fix/late\\t1\\n' >> "${lock(repo)}"`)
   assert.equal(r.status, 1, r.stderr)
-  assert.equal(existsSync(lock(repo)), true)
+  assert.match(lockText(repo), /^work\t\d+\nfix\/late\t1\n$/)
 })
 
 // GROUP: clear-review-gate-lock-final-enoent-kept
@@ -271,4 +274,103 @@ test('keeps the lock and exits 1 when the final stat fails with an error other t
   const r = runWithShim(repo, `rm -rf "${dot}" && touch "${dot}"`)
   assert.equal(r.status, 1, r.stderr)
   assert.ok(r.stderr.length > 0)
+})
+
+// ---- #2006: the lock records the branch that armed it ----
+const other = 'fix/other'
+
+// GROUP: clear-review-gate-lock-branch-ignored
+test('keeps a lock armed for another branch and names that branch', () => {
+  const repo = makeRepo()
+  const text = lockLine(other, -100)
+  writeFileSync(lock(repo), text)
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /fix\/other/)
+  assert.equal(lockText(repo), text)
+})
+
+// GROUP: clear-review-gate-lock-other-lines-dropped
+test('removes only the pushed branch line and names the branches that stay locked', () => {
+  const repo = makeRepo()
+  const keep = lockLine(other, -100)
+  writeFileSync(lock(repo), keep + lockLine('work', -100))
+  const r = run(repo)
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(lockText(repo), keep)
+  assert.match(r.stdout, /fix\/other/)
+  assert.deepEqual(readdirSync(path.join(repo, '.claude')), ['review-gate.lock'])
+})
+
+test('removes every line of the pushed branch and keeps the other branches', () => {
+  const repo = makeRepo()
+  const keep = lockLine(other, -100)
+  writeFileSync(lock(repo), lockLine('work', -200) + keep + lockLine('work', -100))
+  const r = run(repo)
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(lockText(repo), keep)
+})
+
+test('keeps the lock when the newest line of the pushed branch is newer than the push', () => {
+  const repo = makeRepo()
+  const text = lockLine('work', -100) + lockLine('work', 100)
+  writeFileSync(lock(repo), text)
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.equal(lockText(repo), text)
+})
+
+test('keeps the lock when its only line for the pushed branch was recorded after the push', () => {
+  const repo = makeRepo()
+  const text = lockLine(other, -100) + lockLine('work', 100)
+  writeFileSync(lock(repo), text)
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.equal(lockText(repo), text)
+})
+
+test('keeps an empty lock and says to dispatch plan-critic', () => {
+  const repo = makeRepo()
+  writeFileSync(lock(repo), '')
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /plan-critic/)
+  assert.equal(lockText(repo), '')
+})
+
+test('keeps a lock in the old format and says to dispatch plan-critic', () => {
+  const repo = makeRepo()
+  writeFileSync(lock(repo), 'not a lock line\n')
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /plan-critic/)
+  assert.equal(lockText(repo), 'not a lock line\n')
+})
+
+test('a push never clears the ? line of a brief without a branch', () => {
+  const repo = makeRepo()
+  const unknown = lockLine('?', -100)
+  writeFileSync(lock(repo), unknown + lockLine('work', -100))
+  const r = run(repo)
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(lockText(repo), unknown)
+})
+
+test('keeps the lock when only a ? line exists, whatever branch was pushed', () => {
+  const repo = makeRepo()
+  const text = lockLine('?', -100)
+  writeFileSync(lock(repo), text)
+  const r = run(repo)
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /plan-critic/)
+  assert.equal(lockText(repo), text)
+})
+
+test('keeps a line appended during the git checks and removes nothing', () => {
+  const repo = makeRepo()
+  writeFileSync(lock(repo), lockLine('work', -100))
+  const before = lockText(repo)
+  const r = runWithShim(repo, `printf 'work\\t99999999999999\\n' >> "${lock(repo)}"`)
+  assert.equal(r.status, 1, r.stderr)
+  assert.equal(lockText(repo), `${before}work\t99999999999999\n`)
 })
