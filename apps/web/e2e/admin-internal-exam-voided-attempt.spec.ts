@@ -1,13 +1,13 @@
 /**
  * E2E — a voided internal-exam attempt shows "Voided" and no score; the admin report shows the no-answers line instead of a breakdown (#1781).
- * Lifecycle: student starts a legacy-code attempt -> admin voids the code mid-attempt ->
+ * Lifecycle: student starts a sitting-code attempt -> admin voids the code mid-attempt ->
  * student My Reports row, student report, admin Attempts row and admin report all show Voided; the student report has no breakdown.
  * Seed: apps/web/scripts/seed-e2e.ts. Auth: admin storage; the student gets its own context.
  */
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { signInAsAdmin } from './helpers/admin-supabase'
 import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
-import { insertLegacyCodeFor } from './helpers/sitting-code'
+import { issueSittingCodeFor } from './helpers/sitting-code'
 import {
   cleanupInternalExamStudentActiveSessions,
   getAdminClient,
@@ -40,6 +40,7 @@ async function startAttempt(page: Page, code: string): Promise<void> {
   await page.goto('/app/internal-exam')
   await page.getByTestId('start-button').first().click()
   await page.getByTestId('code-input').fill(code)
+  await page.getByRole('checkbox', { name: /I have read and accept these conditions\./i }).click()
   await page.getByRole('button', { name: 'Start exam' }).click()
   await page.waitForURL(/\/app\/quiz\/session/, { timeout: 15_000 })
   await expect(page.getByText(/Question \d/)).toBeVisible({ timeout: 10_000 })
@@ -127,7 +128,7 @@ test.describe('internal exam — voided attempt', () => {
     page: adminPage,
     context: adminCtx,
   }) => {
-    const code = await insertLegacyCodeFor({
+    const { code } = await issueSittingCodeFor({
       studentEmail: INTERNAL_EXAM_STUDENT_EMAIL,
       subjectFragment: SUBJECT_LABEL_FRAGMENT,
     })

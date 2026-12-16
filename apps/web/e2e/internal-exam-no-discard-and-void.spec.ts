@@ -25,7 +25,7 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { signInAsAdmin } from './helpers/admin-supabase'
 import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
-import { insertLegacyCodeFor, issueSittingCodeFor } from './helpers/sitting-code'
+import { issueSittingCodeFor } from './helpers/sitting-code'
 import {
   cleanupInternalExamStudentActiveSessions,
   INTERNAL_EXAM_STUDENT_EMAIL,
@@ -70,7 +70,7 @@ async function startInternalExamAsStudent(page: Page, code: string): Promise<voi
   const declaration = page.getByRole('checkbox', {
     name: /I have read and accept these conditions\./i,
   })
-  if ((await declaration.count()) > 0) await declaration.click()
+  await declaration.click()
   await page.getByRole('button', { name: 'Start exam' }).click()
   await page.waitForURL(/\/app\/quiz\/session/, { timeout: 15_000 })
   await expect(page.getByText(/Question \d/)).toBeVisible({ timeout: 10_000 })
@@ -86,8 +86,8 @@ test.describe('internal exam — no-discard + admin void', () => {
     await cleanupE2eExamSittings()
   })
 
-  // The void test uses a legacy code. A consumed sitting code keeps Void only while its attempt
-  // is still running (decision 264); that exception is covered by void-code.test.ts.
+  // A consumed sitting code keeps Void only while its attempt is still running (decision 264);
+  // test (b) voids it mid-session.
   test.afterEach(async () => {
     const errors: string[] = []
     try {
@@ -95,7 +95,7 @@ test.describe('internal exam — no-discard + admin void', () => {
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e))
     }
-    // Voids a redeemed legacy code (ends its session), then soft-deletes legacy codes.
+    // Ends the student's running sessions and retires leftover legacy codes.
     try {
       await cleanupInternalExamStudentActiveSessions(await signInAsAdmin())
     } catch (e) {
@@ -140,10 +140,7 @@ test.describe('internal exam — no-discard + admin void', () => {
     page: adminPage,
     context: adminCtx,
   }) => {
-    const code = await insertLegacyCodeFor({
-      studentEmail: INTERNAL_EXAM_STUDENT_EMAIL,
-      subjectFragment: SUBJECT_LABEL_FRAGMENT,
-    })
+    const code = await issueCode()
 
     const { context: studentCtx, page } = await openStudentContext(adminCtx.browser())
     try {

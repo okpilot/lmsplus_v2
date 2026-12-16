@@ -32,8 +32,8 @@ export function Briefing({ row }: Readonly<Props>) {
       {briefing && <Field label="Questions" value={String(briefing.totalQuestions)} />}
       {briefing && <Field label="Time limit" value={formatTimeLimit(briefing.timeLimitSeconds)} />}
       {briefing && <Field label="Pass mark" value={`${briefing.passMark}%`} />}
-      {sitting?.mode && <Field label="Mode" value={sittingModeLabel(sitting.mode)} />}
-      <Field label="Permitted materials" value={sitting?.permittedMaterials ?? 'None'} />
+      {sitting.mode && <Field label="Mode" value={sittingModeLabel(sitting.mode)} />}
+      <Field label="Permitted materials" value={sitting.permittedMaterials ?? 'None'} />
     </dl>
   )
 }

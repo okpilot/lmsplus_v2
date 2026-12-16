@@ -1,5 +1,6 @@
 'use client'
 
+import { useId } from 'react'
 import {
   START_CONFIRM_TEXT,
   stillWritingText,
@@ -26,12 +27,21 @@ type Props = {
 type Controls = ReturnType<typeof useConfirmAction>
 
 function StartControl({ notDue, c }: Readonly<{ notDue: boolean; c: Controls }>) {
+  const captionId = useId()
   return (
     <>
-      <Button disabled={notDue} onClick={() => c.open('start')}>
+      <Button
+        disabled={notDue}
+        aria-describedby={notDue ? captionId : undefined}
+        onClick={() => c.open('start')}
+      >
         Start sitting
       </Button>
-      {notDue && <p className="text-caption text-muted-foreground">Can start on its UTC day.</p>}
+      {notDue && (
+        <p id={captionId} className="text-caption text-muted-foreground">
+          Can start on its UTC day.
+        </p>
+      )}
       {c.confirm === 'start' && (
         <ConfirmDialog
           open
@@ -62,20 +72,29 @@ function CloseControl({
   unstartedCodes: number
   c: Controls
 }>) {
+  const textId = useId()
+  const hasText = running > 0 || started > 0
   return (
     <>
+      <Button
+        variant="destructive"
+        disabled={running > 0}
+        aria-describedby={hasText ? textId : undefined}
+        onClick={() => c.open('close')}
+      >
+        Close sitting
+      </Button>
       {running > 0 && (
-        <p className="text-caption text-muted-foreground">{stillWritingText(running)}</p>
+        <p id={textId} className="text-caption text-muted-foreground">
+          {stillWritingText(running)}
+        </p>
       )}
       {running === 0 && started > 0 && (
-        <div className="text-caption text-muted-foreground">
+        <div id={textId} className="text-caption text-muted-foreground">
           <p>All started exams are finished. Close the sitting?</p>
           {notStarted > 0 && <p>{notStartedText(notStarted)}.</p>}
         </div>
       )}
-      <Button variant="destructive" disabled={running > 0} onClick={() => c.open('close')}>
-        Close sitting
-      </Button>
       {c.confirm === 'close' && (
         <ConfirmDialog
           open

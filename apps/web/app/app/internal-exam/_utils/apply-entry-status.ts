@@ -8,8 +8,8 @@ export function applyEntryStatus(
   live: Map<string, LiveEntryStatus>,
 ): AvailableInternalExam[] {
   return rows.flatMap((row) => {
-    const current = row.sitting?.status
-    if (!row.sitting || (current !== 'scheduled' && current !== 'open')) return [row]
+    const current = row.sitting.status
+    if (current !== 'scheduled' && current !== 'open') return [row]
     const status = live.get(row.id)
     if (!status) return []
     return [

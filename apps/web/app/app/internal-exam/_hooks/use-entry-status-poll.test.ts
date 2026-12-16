@@ -21,17 +21,16 @@ const URL = '/api/internal-exam/entry-status'
 
 function row(
   id: string,
-  sitting: { status: string; admitted: boolean; scheduledAt?: string } | null,
+  sitting: { status: string; admitted: boolean; scheduledAt?: string },
 ): AvailableInternalExam {
   return {
     id,
     subjectId: 's',
     subjectName: 'Air Law',
     subjectShort: '010',
-    expiresAt: '2026-11-29T23:00:00.000Z',
     issuedAt: '2026-11-29T09:00:00.000Z',
-    admitted: sitting?.admitted ?? true,
-    sitting: sitting && {
+    admitted: sitting.admitted,
+    sitting: {
       id: `sit-${id}`,
       scheduledAt: sitting.scheduledAt ?? new Date().toISOString(),
       mode: 'remote',
@@ -130,7 +129,7 @@ describe('useEntryStatusPoll', () => {
     })
     await tick()
     const signal = (mockFetch.mock.calls[0] as [string, RequestInit])[1].signal as AbortSignal
-    rerender({ rows: [row(ID_A, null)] })
+    rerender({ rows: [row(ID_A, { status: 'closed', admitted: false })] })
     expect(signal.aborted).toBe(true)
     expect(vi.getTimerCount()).toBe(0)
   })
@@ -230,10 +229,8 @@ describe('useEntryStatusPoll', () => {
     expect(mockRefresh).not.toHaveBeenCalled()
   })
 
-  it('stays disabled with no rows, and with only legacy rows', async () => {
-    for (const rows of [[] as AvailableInternalExam[], [row(ID_A, null)]]) {
-      renderHook(() => useEntryStatusPoll(rows, false))
-    }
+  it('stays disabled with no rows', async () => {
+    renderHook(() => useEntryStatusPoll([] as AvailableInternalExam[], false))
     await tick(MS * 3)
     expect(mockFetch).not.toHaveBeenCalled()
     expect(vi.getTimerCount()).toBe(0)
@@ -327,7 +324,7 @@ describe('useEntryStatusPoll', () => {
       initialProps: { rows: PENDING() },
     })
     await tick()
-    rerender({ rows: [row(ID_A, null)] })
+    rerender({ rows: [row(ID_A, { status: 'closed', admitted: false })] })
     expect(vi.getTimerCount()).toBe(0)
     rerender({ rows: PENDING() })
     await tick()

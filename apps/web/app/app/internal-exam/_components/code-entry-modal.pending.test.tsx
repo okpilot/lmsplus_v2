@@ -58,24 +58,31 @@ vi.mock('@/components/ui/dialog', () => ({
 import type { AvailableInternalExam } from '../queries'
 import { CodeEntryModal } from './code-entry-modal'
 
-const LEGACY_ROW: AvailableInternalExam = {
-  id: 'code-legacy',
+const BASE_ROW: AvailableInternalExam = {
+  id: 'code-base',
   subjectId: 'subj-1',
   subjectName: 'Air Law',
   subjectShort: 'ALW',
-  expiresAt: '2026-11-29T23:00:00.000Z',
   issuedAt: '2026-11-29T09:00:00.000Z',
   admitted: true,
-  briefing: null,
-  sitting: null,
+  briefing: { totalQuestions: 20, timeLimitSeconds: 3600, passMark: 75 },
+  sitting: {
+    id: 'sit-1',
+    scheduledAt: '2026-11-29T09:00:00.000Z',
+    mode: 'remote',
+    status: 'open',
+    permittedMaterials: 'Calculator',
+  },
 }
 
-function renderModal(row: AvailableInternalExam = LEGACY_ROW, open = true) {
+function renderModal(row: AvailableInternalExam = BASE_ROW, open = true) {
   const onOpenChange = vi.fn()
   const utils = render(<CodeEntryModal open={open} onOpenChange={onOpenChange} row={row} />)
   return { ...utils, onOpenChange }
 }
 
+const checkbox = () =>
+  screen.getByRole('checkbox', { name: /I have read and accept these conditions\./i })
 const startButton = () => screen.getByRole('button', { name: /start exam/i })
 
 // Own file: a never-settling start in another case keeps every later transition in this worker pending.
@@ -99,6 +106,7 @@ describe('CodeEntryModal blocked start timing', () => {
     renderModal()
     const input = screen.getByTestId('code-input') as HTMLInputElement
     await userEvent.type(input, 'ABCD2345')
+    await userEvent.click(checkbox())
 
     const violations: string[] = []
     const observer = new MutationObserver(() => {
@@ -133,6 +141,7 @@ describe('CodeEntryModal blocked start timing', () => {
     renderModal()
     const input = screen.getByTestId('code-input')
     await userEvent.type(input, 'ABCD2345')
+    await userEvent.click(checkbox())
     await userEvent.click(startButton())
     const offer = await screen.findByRole('button', {
       name: /save quiz for later and start exam/i,

@@ -81,7 +81,7 @@ describe('PersonExamItem sent line', () => {
 })
 
 describe('PersonExamItem view-attempt row link', () => {
-  const REPORT = '/app/admin/internal-exams/report?session=sess-1'
+  const REPORT = '/app/admin/internal-exams/report?session=sess-1&sitting=sit-1'
 
   it('shows no code, sent line or copy button on a finished row, and links to the attempt report', () => {
     ui({

@@ -13,9 +13,10 @@
  * PostgREST client, bypassing the Server Action) return DISTINCT tokens, so the unified message is
  * doing the hiding rather than the signal being absent.
  *
- * Hermetic: dedicated throwaway students; the three fixture codes and the absent code are fixed and
- * carry E2E_REDTEAM_NL_CODE_PREFIX; beforeAll upserts the fixtures by `code` (a leftover soft-deleted
- * row is revived, no value is burned); afterAll soft-deletes them and the prober's sessions.
+ * Hermetic: dedicated throwaway students; the two foreign fixture codes and the absent code are fixed
+ * and carry E2E_REDTEAM_NL_CODE_PREFIX; beforeAll upserts them by `code` (a leftover soft-deleted
+ * row is revived, no value is burned) and issues the prober's own code from an open sitting;
+ * afterAll soft-deletes the codes, the prober's sessions and the sitting fixtures.
  */
 
 import { expect, type Page, test } from '@playwright/test'
@@ -23,6 +24,13 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import { CONSENT_COOKIE } from '../../lib/consent/versions'
 import { ensureConsentRecords, getAdminClient } from '../helpers/supabase'
+import { skipIfSeededDayEnded, skipNearUtcRollover } from '../helpers/utc-rollover'
+import {
+  admitEntriesAsService,
+  cleanupSittingFixtures,
+  createSittingRpc,
+  type SittingTrack,
+} from './helpers/exam-sitting-seed'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { getEgmontOrgId, getOrCreateOtherOrg, upsertUser } from './helpers/seed-core'
 import {
@@ -32,8 +40,14 @@ import {
   E2E_REDTEAM_NL_PROBER_EMAIL,
   E2E_REDTEAM_NL_PROBER_PASSWORD,
 } from './helpers/seed-markers'
-import { pickSubjectWithQuestions } from './helpers/seed-quiz'
-import { VICTIM_EMAIL, VICTIM_PASSWORD } from './helpers/seed-users'
+import { ensureExamConfig, pickSubjectWithQuestions } from './helpers/seed-quiz'
+import {
+  ADMIN_EMAIL,
+  ADMIN_PASSWORD,
+  seedRedTeamAdmin,
+  VICTIM_EMAIL,
+  VICTIM_PASSWORD,
+} from './helpers/seed-users'
 import { signInViaForm } from './server-action-capture'
 
 type Admin = ReturnType<typeof getAdminClient>
@@ -46,7 +60,6 @@ const FALLBACK = 'Failed to start internal exam.'
 const BASE_URL = 'http://localhost:3000'
 
 /** Fixed 8-character marked codes the code-entry input keeps verbatim (alphabet has no I/O/0/1). */
-const OWN_CODE = `${E2E_REDTEAM_NL_CODE_PREFIX}PRB2`
 const SAME_ORG_FOREIGN_CODE = `${E2E_REDTEAM_NL_CODE_PREFIX}FRN3`
 const CROSS_ORG_CODE = `${E2E_REDTEAM_NL_CODE_PREFIX}XRG4`
 /** Never inserted. */
@@ -65,7 +78,9 @@ test.describe('Red Team: internal-exam code existence is not disclosed to a prob
   let victimId: string
   let crossOrgOwnerId: string
   let proberRpc: SupabaseClient
-  /** The prober's own live code — never submitted, it only makes the modal reachable. */
+  let seededAt: Date
+  const track: SittingTrack = { sittingIds: [], subjectIds: [], adminId: '' }
+  /** The prober's own live sitting code — never submitted, it only makes the modal reachable. */
   let ownCode = ''
   /** Live, owned by another student in the prober's org. */
   let sameOrgForeignCode = ''
@@ -74,6 +89,41 @@ test.describe('Red Team: internal-exam code existence is not disclosed to a prob
   /** No such row. */
   let missingCode = ''
   const codeIds = new Set<string>()
+
+  /** Issues the prober's own code from an open sitting with an admitted entry. */
+  async function issueOwnCode(adminClient: SupabaseClient, adminId: string): Promise<string> {
+    const sittingId = await createSittingRpc(adminClient, adminId)
+    track.sittingIds.push(sittingId)
+    const start = await adminClient.rpc('start_exam_sitting', { p_sitting_id: sittingId })
+    if (start.error) throw new Error(`start sitting: ${start.error.message}`)
+    const add = await adminClient.rpc('add_exam_sitting_candidates', {
+      p_sitting_id: sittingId,
+      p_user_ids: [proberId],
+    })
+    if (add.error) throw new Error(`add candidates: ${add.error.message}`)
+    const ent = await adminClient.rpc('add_exam_sitting_entries', {
+      p_sitting_id: sittingId,
+      p_user_ids: [proberId],
+      p_subject_ids: [subjectId],
+    })
+    if (ent.error) throw new Error(`add entries: ${ent.error.message}`)
+    const iss = await adminClient.rpc('issue_sitting_exam_codes', { p_sitting_id: sittingId })
+    if (iss.error) throw new Error(`issue: ${iss.error.message}`)
+    await admitEntriesAsService(admin, sittingId)
+    const { data, error } = await admin
+      .from('internal_exam_codes')
+      .select(
+        'id, code, exam_sitting_entries!internal_exam_codes_sitting_entry_fkey!inner(sitting_id)',
+      )
+      .eq('exam_sitting_entries.sitting_id', sittingId)
+      .eq('student_id', proberId)
+      .is('voided_at', null)
+      .is('deleted_at', null)
+      .single()
+    if (error || !data) throw new Error(`own code: ${error?.message}`)
+    codeIds.add(data.id)
+    return data.code
+  }
 
   /** Upserts by `code`: a leftover row is reset to a clean live state. */
   async function seedCode(opts: {
@@ -124,6 +174,7 @@ test.describe('Red Team: internal-exam code existence is not disclosed to a prob
       await page.getByTestId('start-button').first().click({ timeout: 2_000 })
       await expect(form).toBeVisible({ timeout: 2_000 })
     }).toPass({ timeout: 30_000 })
+    await page.getByTestId('declaration-checkbox').click()
     await page.getByTestId('code-input').fill(code)
     await page.getByRole('button', { name: 'Start exam' }).click()
     const alert = form.getByRole('alert').first()
@@ -132,6 +183,7 @@ test.describe('Red Team: internal-exam code existence is not disclosed to a prob
   }
 
   test.beforeAll(async () => {
+    skipNearUtcRollover()
     admin = getAdminClient()
     orgId = await getEgmontOrgId(admin)
     otherOrgId = await getOrCreateOtherOrg(admin)
@@ -151,9 +203,16 @@ test.describe('Red Team: internal-exam code existence is not disclosed to a prob
     )
 
     // easa_subjects is shared reference data (no organization_id), so the cross-org code reuses it.
-    subjectId = (await pickSubjectWithQuestions(admin, { orgId })).subjectId
-
-    ownCode = await seedCode({ code: OWN_CODE, owner: proberId, org: orgId, subject: subjectId })
+    const picked = await pickSubjectWithQuestions(admin, { orgId })
+    subjectId = picked.subjectId
+    await ensureExamConfig(orgId, subjectId, picked.topicId)
+    const seededAdmin = await seedRedTeamAdmin()
+    track.adminId = seededAdmin.adminUserId
+    seededAt = new Date()
+    ownCode = await issueOwnCode(
+      await createAuthenticatedClient(ADMIN_EMAIL, ADMIN_PASSWORD),
+      seededAdmin.adminUserId,
+    )
     sameOrgForeignCode = await seedCode({
       code: SAME_ORG_FOREIGN_CODE,
       owner: victimId,
@@ -208,12 +267,18 @@ test.describe('Red Team: internal-exam code existence is not disclosed to a prob
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e))
     }
+    try {
+      await cleanupSittingFixtures(admin, track)
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
     if (errors.length > 0) throw new Error(`NL afterAll: ${errors.join('; ')}`)
   })
 
   test('NL1: the code-entry form shows one message for a foreign, a cross-org and an absent code', async ({
     browser,
   }) => {
+    skipIfSeededDayEnded(seededAt)
     // Non-vacuous: both foreign codes really are live rows the RPC's lookup can find, and the
     // missing one really is absent — otherwise all three probes would agree trivially.
     const { data: live, error: liveErr } = await admin

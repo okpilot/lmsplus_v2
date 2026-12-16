@@ -31,11 +31,16 @@ const ROW: AvailableInternalExam = {
   subjectId: 'subj-1',
   subjectName: 'Air Law',
   subjectShort: '010',
-  expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
   issuedAt: new Date().toISOString(),
   admitted: true,
   briefing: null,
-  sitting: null,
+  sitting: {
+    id: 'sit-1',
+    scheduledAt: '2026-05-01T09:30:00.000Z',
+    mode: 'remote',
+    status: 'open',
+    permittedMaterials: null,
+  } as AvailableInternalExam['sitting'],
 }
 
 describe('AvailableTab', () => {
@@ -64,12 +69,10 @@ describe('AvailableTab', () => {
     expect(screen.queryByText('SECRETXX')).toBeNull()
   })
 
-  it('shows the absolute and relative expiry times', () => {
+  it('never renders an Expires line on an available row', () => {
     render(<AvailableTab rows={[ROW]} />)
-    // relative: "in N min" or "in N h"
-    expect(screen.getByText(/in \d+/)).toBeInTheDocument()
-    // absolute: includes "Expires"
-    expect(screen.getByText(/Expires/)).toBeInTheDocument()
+    expect(screen.getByText(/010 — Air Law/)).toBeInTheDocument()
+    expect(screen.queryByText(/Expires/)).not.toBeInTheDocument()
   })
 
   it('opens the code-entry modal when Start is clicked', async () => {
@@ -215,23 +218,10 @@ describe('AvailableTab', () => {
       expect(screen.queryByText(/reload/)).not.toBeInTheDocument()
     })
 
-    it('shows no caption for a legacy row even when admitted is false', () => {
-      render(<AvailableTab rows={[{ ...ROW, admitted: false }]} />)
-      expect(screen.getByTestId('start-button')).toBeEnabled()
-      expect(screen.queryByText(/Waiting for your invigilator/)).not.toBeInTheDocument()
-    })
-
     it('shows no Expires line on a sitting row', () => {
       render(<AvailableTab rows={[SITTING_ROW('open')]} />)
       expect(screen.getByTestId('start-button')).toBeInTheDocument()
       expect(screen.queryByText(/Expires/)).not.toBeInTheDocument()
-    })
-
-    it('keeps the legacy row with an Expires line and Start enabled', () => {
-      render(<AvailableTab rows={[ROW]} />)
-      expect(screen.getByText(/Expires/)).toBeInTheDocument()
-      expect(screen.getByTestId('start-button')).toBeEnabled()
-      expect(screen.queryByText(/invigilator starts/)).not.toBeInTheDocument()
     })
   })
 })

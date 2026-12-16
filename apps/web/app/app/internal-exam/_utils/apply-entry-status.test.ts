@@ -8,7 +8,6 @@ function sittingRow(id: string, over: Partial<AvailableInternalExam> = {}): Avai
     subjectId: `subj-${id}`,
     subjectName: 'Air Law',
     subjectShort: '010',
-    expiresAt: '2026-11-29T23:00:00.000Z',
     issuedAt: '2026-11-29T09:00:00.000Z',
     admitted: false,
     briefing: 'brief',
@@ -22,8 +21,6 @@ function sittingRow(id: string, over: Partial<AvailableInternalExam> = {}): Avai
     ...over,
   } as unknown as AvailableInternalExam
 }
-
-const legacy = (id: string) => sittingRow(id, { sitting: null })
 
 describe('applyEntryStatus', () => {
   it('overwrites only status and admitted for a present id', () => {
@@ -50,11 +47,6 @@ describe('applyEntryStatus', () => {
       new Map([['b', { admitted: false, sittingStatus: 'open' as const }]]),
     )
     expect(out.map((r) => r.id)).toEqual(['b'])
-  })
-
-  it('keeps a legacy row (sitting null) even when absent from live', () => {
-    const out = applyEntryStatus([legacy('l')], new Map())
-    expect(out).toEqual([legacy('l')])
   })
 
   it('keeps a sitting row with null status unchanged when absent from live', () => {
