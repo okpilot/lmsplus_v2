@@ -16,6 +16,7 @@
 import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAdminClient } from '../helpers/supabase'
+import { skipIfSeededDayEnded, skipNearUtcRollover } from '../helpers/utc-rollover'
 import {
   cleanupSittingFixtures,
   createSittingRpc,
@@ -57,12 +58,18 @@ test.describe('Red Team: pending notices skip a student who left the org (NW)', 
   let studentId: string
   let sittingId: string
   const codeIds: string[] = []
+  let seededAt: Date
   const track: SittingTrack = { sittingIds: [], subjectIds: [], adminId: '' }
 
   async function setStudent(patch: { organization_id?: string; deleted_at?: string | null }) {
     const { data, error } = await admin.from('users').update(patch).eq('id', studentId).select('id')
     if (error || data?.length !== 1) throw new Error(`student: ${error?.message ?? '0 rows'}`)
   }
+
+  test.beforeEach(() => {
+    skipNearUtcRollover()
+    skipIfSeededDayEnded(seededAt)
+  })
 
   test.beforeAll(async () => {
     admin = getAdminClient()
@@ -80,6 +87,7 @@ test.describe('Red Team: pending notices skip a student who left the org (NW)', 
 
     egmont = await createAuthenticatedClient(ADMIN_EMAIL, ADMIN_PASSWORD)
     sittingId = await createSittingRpc(egmont, a.adminUserId)
+    seededAt = new Date()
     track.sittingIds.push(sittingId)
     const add = await egmont.rpc('add_exam_sitting_candidates', {
       p_sitting_id: sittingId,

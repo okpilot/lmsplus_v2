@@ -28,6 +28,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import { CONSENT_COOKIE } from '../../lib/consent/versions'
 import { getAdminClient } from '../helpers/supabase'
+import { skipIfSeededDayEnded, skipNearUtcRollover } from '../helpers/utc-rollover'
 import {
   cleanupSittingFixtures,
   createSittingRpc,
@@ -128,7 +129,13 @@ test.describe('Red Team: codes-tab void Server Action guard (NF)', () => {
   let entryId: string
   let forge: { id: string; code: string }
   let flip: { id: string; code: string }
+  let seededAt: Date
   const track: SittingTrack = { sittingIds: [], subjectIds: [], adminId: '' }
+
+  test.beforeEach(() => {
+    skipNearUtcRollover()
+    skipIfSeededDayEnded(seededAt)
+  })
 
   test.beforeAll(async ({ browser }) => {
     admin = getAdminClient()
@@ -144,6 +151,7 @@ test.describe('Red Team: codes-tab void Server Action guard (NF)', () => {
 
     const egmontAdmin: SupabaseClient = await createAuthenticatedClient(ADMIN_EMAIL, ADMIN_PASSWORD)
     const sittingId = await createSittingRpc(egmontAdmin, adminUserId)
+    seededAt = new Date()
     track.sittingIds.push(sittingId)
     // No code is issued for this entry, so uq_internal_exam_codes_live_entry stays free for the
     // flip below. The composite FK needs (entry id, org, subject, user) to match the code's row.
