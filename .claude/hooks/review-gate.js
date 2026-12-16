@@ -5,9 +5,9 @@
 //   PostToolUse Agent     a gate-round/conditional dispatch sets the lock; a plan-critic dispatch clears it. Exits 0, or 2 when the lock root cannot be resolved.
 //   PreToolUse Edit|Write|NotebookEdit blocks (exit 2) a non-exempt path while the lock is set.
 //
-// Lock: .claude/review-gate.lock (gitignored). Present = set. One lock for every session and branch.
+// Lock: .claude/review-gate.lock (gitignored). Present = set, for every session and branch. Each arming dispatch appends one line `<branch>\t<epoch ms>`; the branch is read from the brief (`?` when absent). The clear script takes the newest line per branch.
 // /fullpush § Actions step 11 runs clear-review-gate-lock.mjs after the push succeeds (.claude/skills/review-gate/agent-workflow.md § Pre-Push Review Gate).
-// Any session's plan-critic dispatch clears it; otherwise it stays set for every session until clear-review-gate-lock.mjs clears it after a push.
+// Any session's plan-critic dispatch removes the whole file; otherwise clear-review-gate-lock.mjs removes the pushed branch's lines after a push.
 // Blocks non-exempt paths under the project folder, including every `.claude/worktrees/*` checkout.
 // A failed lock write is logged to stderr and leaves the lock unset.
 // git failure or timeout: no lock is written; a non-exempt Edit/Write under the hook's checkout (worktrees included) is refused.
@@ -84,8 +84,14 @@ function isArmingRole(subagentType, root) {
   return ARMING_ROLES.has(pipeline.agents?.[subagentType]?.role)
 }
 
+/** The branch a gate brief names (`branch <name>. Run ` in every arming template of gate-briefs.json); `?` when none. */
+function briefBranch(prompt) {
+  const m = typeof prompt === 'string' ? /\bbranch ([A-Za-z0-9._/-]+)\. Run /.exec(prompt) : null
+  return m ? m[1] : '?'
+}
+
 /** Apply an accepted Agent dispatch to the lock. */
-function onAgent(subagentType) {
+function onAgent(subagentType, prompt) {
   const root = requireRoot('lock unchanged', EXIT_UNRESOLVED)
   const LOCK = path.join(root, '.claude', 'review-gate.lock')
   if (subagentType === 'plan-critic') {
@@ -93,7 +99,7 @@ function onAgent(subagentType) {
     return
   }
   if (!isArmingRole(subagentType, root)) return
-  fs.writeFileSync(LOCK, '')
+  fs.appendFileSync(LOCK, `${briefBranch(prompt)}\t${Date.now()}\n`)
 }
 
 /** Exit 2 with `reason`. */
@@ -176,7 +182,7 @@ process.stdin.on('end', () => {
   }
   if (parsed?.tool_name === 'Agent') {
     try {
-      onAgent(parsed.tool_input?.subagent_type)
+      onAgent(parsed.tool_input?.subagent_type, parsed.tool_input?.prompt)
     } catch (err) {
       process.stderr.write(`[review-gate] state update failed: ${err.message}\n`)
     }

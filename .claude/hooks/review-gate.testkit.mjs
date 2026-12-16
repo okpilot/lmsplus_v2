@@ -7,6 +7,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -50,8 +51,47 @@ export function makeRepo() {
 
 const lockPath = (dir) => path.join(dir, '.claude', 'review-gate.lock')
 
-/** Set the lock. */
-export const arm = (dir) => writeFileSync(lockPath(dir), '')
+/** Set the lock; `entries` ([branch, epoch ms] pairs) become `<branch>\t<ms>` lines, none = empty file. */
+export const arm = (dir, ...entries) =>
+  writeFileSync(lockPath(dir), entries.map(([b, ms]) => `${b}\t${ms}\n`).join(''))
+
+/** Raw lock content, or null when there is no lock. */
+export const readLock = (dir) =>
+  existsSync(lockPath(dir)) ? readFileSync(lockPath(dir), 'utf8') : null
+
+/** Lock lines as {branch, ms}. */
+export const lockEntries = (dir) =>
+  (readLock(dir) ?? '')
+    .split('\n')
+    .filter((l) => l !== '')
+    .map((l) => {
+      const [branch, ms] = l.split('\t')
+      return { branch, ms: Number(ms) }
+    })
+
+const BRIEFS = path.join(path.dirname(HOOK), 'gate-briefs.json')
+const PIPELINE = path.join(path.dirname(HOOK), '..', 'pipeline.json')
+
+/** Template briefs from the real gate-briefs.json, filled for `branch`. */
+export function briefFor(type, branch) {
+  const t = JSON.parse(readFileSync(BRIEFS, 'utf8')).templates[type]
+  return t
+    .replaceAll('{round}', '1')
+    .replaceAll('{pr}', 'none')
+    .replaceAll('{plan}', '.work/plan-1.md')
+    .replaceAll('{branch}', branch)
+}
+
+/** Agent types that have a brief template and whose real pipeline role arms the lock. */
+export function armingTemplateTypes() {
+  const agents = JSON.parse(readFileSync(PIPELINE, 'utf8')).agents
+  const types = Object.keys(JSON.parse(readFileSync(BRIEFS, 'utf8')).templates)
+  return types.filter((t) => ['gate-round', 'conditional'].includes(agents[t]?.role))
+}
+
+/** Replace the fixture pipeline.json with the real one. */
+export const useRealPipeline = (dir) =>
+  writeFileSync(path.join(dir, '.claude', 'pipeline.json'), readFileSync(PIPELINE, 'utf8'), 'utf8')
 
 export const isArmed = (dir) => existsSync(lockPath(dir))
 
@@ -86,9 +126,10 @@ export function notebookPayload(notebookPath) {
   })
 }
 
-/** Run a PostToolUse Agent event for `subagentType` (none when omitted). */
-export function dispatch(dir, subagentType) {
+/** Run a PostToolUse Agent event for `subagentType` (none when omitted) with an optional brief `prompt`. */
+export function dispatch(dir, subagentType, prompt) {
   const toolInput = subagentType ? { subagent_type: subagentType } : {}
+  if (prompt !== undefined) toolInput.prompt = prompt
   return runHook(JSON.stringify({ tool_name: 'Agent', tool_input: toolInput }), dir)
 }
 
