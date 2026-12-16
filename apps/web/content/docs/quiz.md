@@ -4,7 +4,7 @@ A quiz lets you practise questions, study a topic or take a timed exam.
 
 In a timed exam, the text "Answer saved" under a question shows that the exam has saved your answer. It does not show if the answer is right.
 
-To change a multiple-choice answer, select Change Answer, select a different answer, and select Confirm Answer. Your saved answer counts until you confirm the new one. To keep the saved answer, select Keep saved answer.
+In a timed exam, to change a multiple-choice answer, select Change Answer, select a different answer, and select Confirm Answer. Your saved answer counts until you confirm the new one. To keep the saved answer, select Keep saved answer.
 
 The Calculator and Flight computer buttons in the question card header open and close their windows. A window you click comes to the front. The Calculator is a scientific calculator. On a computer, drag its title bar to move it. Its input is kept between questions.
 

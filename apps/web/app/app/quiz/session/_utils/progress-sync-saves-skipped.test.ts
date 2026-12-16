@@ -67,9 +67,8 @@ describe('a sent-again stored answer', () => {
     expect(failedAnswers(SESSION)).toMatchObject([{ questionId: Q1, accepted: true }])
 
     mockFire.mockResolvedValue('failed')
-    await expect(
-      resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn() }),
-    ).resolves.toBe(false)
+    await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn() })
+    expect(failedAnswers(SESSION)).toMatchObject([{ questionId: Q1, accepted: true }])
     expect(mockFire.mock.calls[1]?.[0].interactive).toBe(false)
   })
 

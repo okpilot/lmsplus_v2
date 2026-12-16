@@ -23,10 +23,9 @@ export function buildExamAnswerHandlers(deps: {
 }) {
   const { recordAnswer, getQuestionId, rollback, markSaved, markSaving, clearSaving } = deps
 
-  /** The server refused the new answer for good: the stored one is what counts. */
+  /** The server refused the new answer, or may have stored it: the stored one is put back and no saved mark is shown. */
   function onRejected(questionId: string) {
-    const stored = rollback(questionId)
-    if (stored) markSaved(questionId, stored)
+    rollback(questionId)
   }
 
   /** The student continued without the save: the stored answer is sent again, by question id. */

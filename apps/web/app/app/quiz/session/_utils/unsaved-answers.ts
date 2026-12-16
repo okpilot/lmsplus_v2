@@ -81,3 +81,8 @@ export function failedAnswers(
     .filter(([, entry]) => entry.failed)
     .map(([questionId, entry]) => ({ questionId, input: entry.input, accepted: entry.accepted }))
 }
+
+/** The failed answers that Finish and Save for Later must not go past: a failed send of an answer the server already stored is not one. */
+export function blockingAnswers(sessionId: string) {
+  return failedAnswers(sessionId).filter((answer) => !answer.accepted)
+}

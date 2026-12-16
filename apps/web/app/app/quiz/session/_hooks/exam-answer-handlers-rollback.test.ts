@@ -3,7 +3,6 @@ import { buildExamAnswerHandlers } from './exam-answer-handlers'
 
 const recordAnswer = vi.fn()
 const rollback = vi.fn()
-const dropAnswer = vi.fn()
 const getQuestionId = vi.fn()
 const markSaved = vi.fn()
 const markSaving = vi.fn()
@@ -19,6 +18,7 @@ beforeEach(() => {
 describe('buildExamAnswerHandlers — a refused change', () => {
   it('puts the old answer back on the changed question when the server refuses the new one', async () => {
     recordAnswer.mockReturnValue(true)
+    rollback.mockReturnValue({ selectedOptionId: 'opt-a', responseTimeMs: 5 })
     getQuestionId.mockReturnValue('q1')
     const onRecorded = vi.fn(async () => {
       getQuestionId.mockReturnValue('q2')
@@ -28,7 +28,6 @@ describe('buildExamAnswerHandlers — a refused change', () => {
       recordAnswer,
       getQuestionId,
       rollback,
-      dropAnswer,
       markSaved,
       markSaving,
       clearSaving,
@@ -39,6 +38,6 @@ describe('buildExamAnswerHandlers — a refused change', () => {
     await flush()
     expect(rollback).toHaveBeenCalledWith('q1')
     expect(rollback).toHaveBeenCalledTimes(1)
-    expect(dropAnswer).not.toHaveBeenCalled()
+    expect(markSaved).not.toHaveBeenCalled()
   })
 })

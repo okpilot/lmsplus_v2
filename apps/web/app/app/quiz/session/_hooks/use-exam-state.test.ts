@@ -239,22 +239,64 @@ describe('useExamPipeline — submission metadata forwarding', () => {
 // ---- navigation forwarding -----------------------------------------------
 
 describe('useExamPipeline — navigation forwarding', () => {
-  it('forwards navigateTo to the runner and closes an open change', () => {
-    const navigateTo = vi.fn()
-    const opts = { ...makeOpts(), navigateTo }
+  const threeQuestions = Array.from({ length: 3 }, (_, i) => ({
+    id: `q-${i}`,
+  })) as unknown as QuizStateOpts['questions']
+  const optsAt = (index: number) => ({
+    ...makeOpts({ questions: threeQuestions }),
+    currentIndexRef: { current: index },
+    navigateTo: vi.fn(),
+    navigate: vi.fn(),
+  })
+
+  it('forwards navigateTo to another question and closes an open change', () => {
+    const opts = optsAt(0)
     const { result } = renderHook(() => useExamPipeline(opts))
-    result.current.navigateTo(3)
-    expect(navigateTo).toHaveBeenCalledWith(3)
+    result.current.navigateTo(2)
+    expect(opts.navigateTo).toHaveBeenCalledWith(2)
     expect(mockCloseChange).toHaveBeenCalledOnce()
   })
 
-  it('forwards navigate to the runner and closes an open change', () => {
-    const navigate = vi.fn()
-    const opts = { ...makeOpts(), navigate }
+  it('forwards navigate to another question and closes an open change', () => {
+    const opts = optsAt(1)
     const { result } = renderHook(() => useExamPipeline(opts))
     result.current.navigate(-1)
-    expect(navigate).toHaveBeenCalledWith(-1)
+    expect(opts.navigate).toHaveBeenCalledWith(-1)
     expect(mockCloseChange).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    [
+      'navigate(+1) on the last question',
+      2,
+      (r: ReturnType<typeof useExamPipeline>) => r.navigate(1),
+    ],
+    [
+      'navigate(-1) on the first question',
+      0,
+      (r: ReturnType<typeof useExamPipeline>) => r.navigate(-1),
+    ],
+    [
+      'navigateTo the current question',
+      1,
+      (r: ReturnType<typeof useExamPipeline>) => r.navigateTo(1),
+    ],
+    [
+      'navigateTo past the last question',
+      1,
+      (r: ReturnType<typeof useExamPipeline>) => r.navigateTo(3),
+    ],
+    [
+      'navigateTo before the first question',
+      1,
+      (r: ReturnType<typeof useExamPipeline>) => r.navigateTo(-1),
+    ],
+  ])('keeps an open change open on %s, and still forwards the call', (_name, index, act) => {
+    const opts = optsAt(index)
+    const { result } = renderHook(() => useExamPipeline(opts))
+    act(result.current)
+    expect(mockCloseChange).not.toHaveBeenCalled()
+    expect(opts.navigate.mock.calls.length + opts.navigateTo.mock.calls.length).toBe(1)
   })
 })
 
@@ -349,13 +391,13 @@ describe('useExamPipeline — non-MC handlers', () => {
 })
 
 describe('useExamPipeline — rejected re-sent answers', () => {
-  it('lets the submit hook put the stored answer back for a rejected one', () => {
+  it('lets the submit hook put the stored answer back for a rejected one, with no saved mark', () => {
     renderHook(() => useExamPipeline(makeOpts()))
     mockRollback.mockReturnValue({ selectedOptionId: 'opt-a', responseTimeMs: 1 })
     const callArg = mockUseQuizSubmit.mock.calls[0]?.[0] as { onRejected: (q: string) => void }
     callArg.onRejected(Q1)
     expect(mockRollback).toHaveBeenCalledWith(Q1)
-    expect(mockMarkSaved).toHaveBeenCalledWith(Q1, { selectedOptionId: 'opt-a', responseTimeMs: 1 })
+    expect(mockMarkSaved).not.toHaveBeenCalled()
   })
 })
 

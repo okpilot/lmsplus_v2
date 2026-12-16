@@ -248,16 +248,16 @@ describe('useExamAnswerBuffer — recordAnswer', () => {
   })
 })
 
-// ---- dropAnswer -------------------------------------------------------------
+// ---- rollback ---------------------------------------------------------------
 
-describe('useExamAnswerBuffer — dropAnswer', () => {
+describe('useExamAnswerBuffer — rollback without a stored answer', () => {
   it('removes the answer and lets the question be answered again', () => {
     const { result } = renderHook(() => useExamAnswerBuffer(makeOpts(Q1)))
     act(() => {
       result.current.recordAnswer({ selectedOptionId: 'opt-a' })
     })
     act(() => {
-      result.current.dropAnswer(Q1)
+      result.current.rollback(Q1)
     })
     expect(result.current.answers.has(Q1)).toBe(false)
     expect(result.current.answersRef.current.has(Q1)).toBe(false)
@@ -292,17 +292,19 @@ describe('useExamAnswerBuffer — saved ids', () => {
     expect(result.current.savedIds.has(Q1)).toBe(true)
   })
 
-  it('forgets a saved answer when it is dropped, and does not restore it on a new answer', async () => {
+  it('clears the saved mark on rollback and sets none for a new answer on a question with no stored answer', async () => {
     const { result } = renderHook(() =>
-      useExamAnswerBuffer({ ...makeOpts(Q1), initialAnswers: loaded }),
+      useExamAnswerBuffer({ ...makeOpts(Q2), initialAnswers: loaded }),
     )
     expect(result.current.savedIds.has(Q1)).toBe(true)
-    act(() => result.current.dropAnswer(Q1))
+    act(() => {
+      result.current.rollback(Q1)
+    })
     expect(result.current.savedIds.has(Q1)).toBe(false)
     await act(async () => {
       await result.current.recordAnswer({ selectedOptionId: 'opt-b' })
     })
-    expect(result.current.answers.get(Q1)?.selectedOptionId).toBe('opt-b')
-    expect(result.current.savedIds.has(Q1)).toBe(false)
+    expect(result.current.answers.get(Q2)?.selectedOptionId).toBe('opt-b')
+    expect(result.current.savedIds.has(Q2)).toBe(false)
   })
 })

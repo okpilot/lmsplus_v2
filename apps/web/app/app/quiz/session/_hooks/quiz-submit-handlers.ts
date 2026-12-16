@@ -6,7 +6,7 @@ import { getConnectionStatus } from '../_utils/connection-state'
 import { resendUnsavedAnswers } from '../_utils/progress-sync-saves'
 import { runnerToken } from '../_utils/runner-exit'
 import { isTakenOver } from '../_utils/session-takeover'
-import { failedAnswers, whenAnswersSettled } from '../_utils/unsaved-answers'
+import { blockingAnswers, failedAnswers, whenAnswersSettled } from '../_utils/unsaved-answers'
 import { whenQueueIdle } from '../_utils/with-reconnect'
 import { handleDiscardSession, handleSaveSession, handleSubmitSession } from './quiz-submit'
 
@@ -153,12 +153,12 @@ export function buildHandleSubmit(
 const UNSAVED_ANSWERS_ERROR =
   'Some answers have not saved yet. Check your connection and try again.'
 
-/** Waits for pending answer saves, sends each failed one once, waits again; stops the action when one is still failed or the server sent a message. */
+/** Waits for pending answer saves, sends each failed one once, waits again; stops the action when a first-time answer is still failed (any failed answer when signed out or taken over) or the server sent a message. */
 async function resendOrStop(deps: BaseDeps, shared: ReturnType<ReturnType<typeof buildSharedFor>>) {
   const { sessionId } = deps
   let mapped: string | null = null
   await whenAnswersSettled(sessionId)
-  const resent = await resendUnsavedAnswers({
+  await resendUnsavedAnswers({
     sessionId,
     onMappedError: (m) => {
       mapped = m
@@ -168,9 +168,12 @@ async function resendOrStop(deps: BaseDeps, shared: ReturnType<ReturnType<typeof
     onSkipped: deps.onSkipped,
   })
   await whenAnswersSettled(sessionId)
-  if (resent && failedAnswers(sessionId).length === 0 && mapped === null) return true
+  // A failed send of an answer the server holds does not stop the action, unless the session is out.
+  const sessionOut = isTakenOver(sessionId) || getConnectionStatus() === 'signed-out'
+  const left = sessionOut ? failedAnswers(sessionId) : blockingAnswers(sessionId)
+  if (left.length === 0 && mapped === null) return true
   // The takeover and sign-in overlays already explain why; no message behind them.
-  if (!isTakenOver(sessionId) && getConnectionStatus() !== 'signed-out') {
+  if (!sessionOut) {
     shared.setError(mapped ?? UNSAVED_ANSWERS_ERROR)
   }
   shared.setSubmitting(false)

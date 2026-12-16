@@ -160,6 +160,10 @@ test.describe('practice exam — refresh recovery', () => {
     await expect(page).toHaveURL(sessionUrl)
     await expect(page.getByText(/Question 1 of/)).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('button[data-testid^="option-"]').first()).toBeDisabled()
+    await expect(page.locator('button[data-testid^="option-"]').nth(1)).toHaveAttribute(
+      'data-selected',
+      'true',
+    )
     await expect(page.getByText('Practice Exam in progress')).toHaveCount(0)
     // The countdown resolves to a real clock value after the reload, never the '--:--' placeholder.
     await expect(

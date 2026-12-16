@@ -131,8 +131,8 @@ type ResendOpts = {
   onSkipped?: (questionId: string) => Promise<unknown>
 }
 
-/** Re-sends the answer saves that failed once; true when none is left unsaved. */
-export async function resendUnsavedAnswers(opts: ResendOpts): Promise<boolean> {
+/** Re-sends the answer saves that failed once; the caller reads what is still failed. */
+export async function resendUnsavedAnswers(opts: ResendOpts): Promise<void> {
   const { sessionId } = opts
   await Promise.all(
     failedAnswers(sessionId).map(async ({ questionId, input, accepted }) => {
@@ -154,7 +154,6 @@ export async function resendUnsavedAnswers(opts: ResendOpts): Promise<boolean> {
       }
     }),
   )
-  return failedAnswers(sessionId).length === 0
 }
 
 type RunnerSaveDeps = SaveHandlers & {

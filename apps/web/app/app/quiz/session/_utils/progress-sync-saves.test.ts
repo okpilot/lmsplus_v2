@@ -14,7 +14,7 @@ import {
   sendPositionSave,
 } from './progress-sync-saves'
 import { _resetQuizDeviceId } from './quiz-device-id'
-import { _resetUnsavedAnswers } from './unsaved-answers'
+import { _resetUnsavedAnswers, failedAnswers } from './unsaved-answers'
 
 const SESSION = '00000000-0000-4000-a000-000000000001'
 const QID = '00000000-0000-4000-a000-000000000011'
@@ -164,23 +164,25 @@ describe('resendUnsavedAnswers', () => {
     (mockFire.mock.calls[n]?.[0] as { input: unknown } | undefined)?.input
   const resend = () => resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn() })
 
-  it('re-sends a failed answer save with the same input and resolves true when it lands', async () => {
+  it('re-sends a failed answer save with the same input and leaves nothing failed when it lands', async () => {
     mockFire.mockResolvedValueOnce('failed')
     send('a')
     await settle()
     const original = sentInput(0)
     expect(original).toBeDefined()
     mockFire.mockResolvedValueOnce('saved')
-    await expect(resend()).resolves.toBe(true)
+    await resend()
+    expect(failedAnswers(SESSION)).toEqual([])
     expect(mockFire).toHaveBeenCalledTimes(2)
     expect(sentInput(1)).toBe(original)
   })
 
-  it('resolves false when the re-sent save fails again', async () => {
+  it('leaves the answer failed when the re-sent save fails again', async () => {
     mockFire.mockResolvedValue('failed')
     send('a')
     await settle()
-    await expect(resend()).resolves.toBe(false)
+    await resend()
+    expect(failedAnswers(SESSION)).toHaveLength(1)
     expect(mockFire).toHaveBeenCalledTimes(2)
   })
 
@@ -193,7 +195,7 @@ describe('resendUnsavedAnswers', () => {
       ...handlers,
     })
 
-  it('re-sends failed answers for two questions with their own inputs and resolves true when both land', async () => {
+  it('re-sends failed answers for two questions with their own inputs and leaves nothing failed when both land', async () => {
     mockFire.mockResolvedValueOnce('failed').mockResolvedValueOnce('failed')
     send('a')
     sendSecond()
@@ -201,27 +203,30 @@ describe('resendUnsavedAnswers', () => {
     const [first, second] = [sentInput(0), sentInput(1)]
     expect(first).not.toEqual(second)
     mockFire.mockResolvedValue('saved')
-    await expect(resend()).resolves.toBe(true)
+    await resend()
+    expect(failedAnswers(SESSION)).toEqual([])
     expect(mockFire).toHaveBeenCalledTimes(4)
     expect(sentInput(2)).toBe(first)
     expect(sentInput(3)).toBe(second)
   })
 
-  it('resolves false when one of two re-sent answers still fails', async () => {
+  it('leaves one answer failed when one of two re-sent answers still fails', async () => {
     mockFire.mockResolvedValueOnce('failed').mockResolvedValueOnce('failed')
     send('a')
     sendSecond()
     await settle()
     mockFire.mockResolvedValueOnce('saved').mockResolvedValueOnce('failed')
-    await expect(resend()).resolves.toBe(false)
+    await resend()
+    expect(failedAnswers(SESSION)).toHaveLength(1)
     expect(mockFire).toHaveBeenCalledTimes(4)
   })
 
-  it('does not re-send an answer the server rejected and resolves true', async () => {
+  it('does not re-send an answer the server rejected and leaves nothing failed', async () => {
     mockFire.mockResolvedValueOnce('rejected')
     send('a')
     await settle()
-    await expect(resend()).resolves.toBe(true)
+    await resend()
+    expect(failedAnswers(SESSION)).toEqual([])
     expect(mockFire).toHaveBeenCalledTimes(1)
   })
 
@@ -230,17 +235,19 @@ describe('resendUnsavedAnswers', () => {
     send('a')
     await settle()
     mockFire.mockResolvedValueOnce('saved')
-    await expect(resend()).resolves.toBe(true)
+    await resend()
+    expect(failedAnswers(SESSION)).toEqual([])
     expect(mockFire).toHaveBeenCalledTimes(2)
   })
 
-  it('resolves true when the re-send itself is rejected', async () => {
+  it('leaves nothing failed when the re-send itself is rejected', async () => {
     mockFire.mockResolvedValueOnce('failed')
     send('a')
     await settle()
     mockFire.mockResolvedValueOnce('rejected')
-    await expect(resend()).resolves.toBe(true)
-    await expect(resend()).resolves.toBe(true)
+    await resend()
+    await resend()
+    expect(failedAnswers(SESSION)).toEqual([])
     expect(mockFire).toHaveBeenCalledTimes(2)
   })
 
@@ -268,9 +275,14 @@ describe('resendUnsavedAnswers', () => {
     },
   )
 
-  it('resolves true and sends nothing when no answer save failed', async () => {
-    await expect(resend()).resolves.toBe(true)
+  it('sends nothing when no answer save failed', async () => {
+    await resend()
+    expect(failedAnswers(SESSION)).toEqual([])
     expect(mockFire).not.toHaveBeenCalled()
+  })
+
+  it('resolves with no value', async () => {
+    await expect(resend()).resolves.toBeUndefined()
   })
 
   it('does not re-send an answer save that landed', async () => {

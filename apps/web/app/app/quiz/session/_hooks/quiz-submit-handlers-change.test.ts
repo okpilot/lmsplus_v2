@@ -131,7 +131,7 @@ describe('a changed answer the student continued without', () => {
     expect(mockSaveAnswer.mock.calls.every(([i]) => i.questionId === Q1)).toBe(true)
   })
 
-  it('stops Finish with the unsaved message after one more send and no second prompt', async () => {
+  it('sends the stored answer once more, then Finish goes ahead without the unsaved message', async () => {
     mockSaveAnswer.mockResolvedValue({ success: false, error: 'Could not save progress' })
     const { handlers, deps } = setup()
     await changeThenSkip(handlers)
@@ -142,8 +142,8 @@ describe('a changed answer the student continued without', () => {
 
     expect(mockSaveAnswer.mock.calls.length).toBe(before + 1)
     expect(getConnectionStatus()).not.toBe('save-failed')
-    expect(deps.setError).toHaveBeenLastCalledWith(UNSAVED)
-    expect(mockHandleSubmitSession).not.toHaveBeenCalled()
+    expect(deps.setError).not.toHaveBeenCalledWith(UNSAVED)
+    expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
   })
 
   it('lets Finish submit once the stored answer lands again', async () => {

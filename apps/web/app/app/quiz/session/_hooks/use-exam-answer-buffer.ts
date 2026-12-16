@@ -137,8 +137,6 @@ export function useExamAnswerBuffer(opts: UseExamAnswerBufferOpts) {
     [isChanging, closeChange, stored.rollback],
   )
 
-  const dropAnswer = useCallback((questionId: string) => write(questionId, undefined), [write])
-
   return {
     answers: stored.answers,
     answersRef,
@@ -146,7 +144,6 @@ export function useExamAnswerBuffer(opts: UseExamAnswerBufferOpts) {
     markSaved: stored.markSaved,
     recordAnswer,
     rollback,
-    dropAnswer,
     savingIds: saving.savingIds,
     markSaving: saving.markSaving,
     clearSaving: saving.clearSaving,

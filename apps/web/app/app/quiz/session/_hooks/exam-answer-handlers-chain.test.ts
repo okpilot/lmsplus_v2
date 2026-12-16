@@ -31,11 +31,12 @@ beforeEach(() => {
 })
 
 describe('buildExamAnswerHandlers — refused change with a stored answer', () => {
-  it('shows the stored answer as saved again and frees the question', async () => {
+  it('puts the stored answer back without a saved mark and frees the question', async () => {
     rollback.mockReturnValue({ selectedOptionId: 'opt-a' })
     await build(async () => 'rejected').handleSelectAnswer('opt-b')
     await flush()
-    expect(markSaved).toHaveBeenCalledWith('q1', { selectedOptionId: 'opt-a' })
+    expect(rollback).toHaveBeenCalledWith('q1')
+    expect(markSaved).not.toHaveBeenCalled()
     expect(clearSaving).toHaveBeenCalledWith('q1')
     expect(resendAccepted).not.toHaveBeenCalled()
   })

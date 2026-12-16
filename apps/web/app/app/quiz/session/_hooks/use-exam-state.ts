@@ -8,10 +8,6 @@ import { buildExamAnswerHandlers, pickExamSubmitControls } from './exam-answer-h
 import { useExamAnswerBuffer } from './use-exam-answer-buffer'
 import { useQuizSubmit } from './use-quiz-submit'
 
-/**
- * Exam-mode answer pipeline: buffers answers locally (no per-answer RPC),
- * delegates Finish, Save and Discard to useQuizSubmit.
- */
 type Buffer = ReturnType<typeof useExamAnswerBuffer>
 
 /** Counts opened and kept changes: the answer control and the keyboard highlight start over on each. */
@@ -26,6 +22,18 @@ function useChangeCount(buffer: Buffer) {
     setChangeCount((n) => n + 1)
   }
   return { changeCount, startChange, keepSaved }
+}
+
+/** True when `target` is a question of the quiz other than the one on screen: only then does an open change close. */
+function movesToAnotherQuestion(
+  opts: Readonly<{ currentIndexRef: React.RefObject<number>; quizOpts: QuizStateOpts }>,
+  target: number,
+) {
+  return (
+    target >= 0 &&
+    target < opts.quizOpts.questions.length &&
+    target !== opts.currentIndexRef.current
+  )
 }
 
 function useExamAnswerHandlers(
@@ -55,6 +63,10 @@ function useExamAnswerHandlers(
   })
 }
 
+/**
+ * Exam-mode answer pipeline: buffers answers locally (no per-answer RPC),
+ * delegates Finish, Save and Discard to useQuizSubmit.
+ */
 export function useExamPipeline(opts: {
   quizOpts: QuizStateOpts
   getQuestionId: () => string
@@ -112,11 +124,11 @@ export function useExamPipeline(opts: {
     answering: false,
     ...answerHandlers,
     navigateTo: (idx: number) => {
-      closeChange()
+      if (movesToAnotherQuestion(opts, idx)) closeChange()
       opts.navigateTo(idx)
     },
     navigate: (delta: number) => {
-      closeChange()
+      if (movesToAnotherQuestion(opts, opts.currentIndexRef.current + delta)) closeChange()
       opts.navigate(delta)
     },
     ...pickExamSubmitControls(submit),

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   _resetUnsavedAnswers,
+  blockingAnswers,
   clearUnsavedAnswers,
   failedAnswers,
   settleAnswerSend,
@@ -18,6 +19,16 @@ describe('unsaved answers — re-send of an accepted answer', () => {
     trackAnswerSend({ sessionId: S, questionId: 'q', input, accepted: true })
     settleAnswerSend({ sessionId: S, questionId: 'q', input, settled: false })
     expect(failedAnswers(S)).toEqual([{ questionId: 'q', input, accepted: true }])
+  })
+
+  it('lists only the failed answers that are not accepted as blocking', () => {
+    const input = { a: 1 }
+    trackAnswerSend({ sessionId: S, questionId: 'q1', input, accepted: true })
+    settleAnswerSend({ sessionId: S, questionId: 'q1', input, settled: false })
+    expect(blockingAnswers(S)).toEqual([])
+    trackAnswerSend({ sessionId: S, questionId: 'q2', input })
+    settleAnswerSend({ sessionId: S, questionId: 'q2', input, settled: false })
+    expect(blockingAnswers(S)).toEqual([{ questionId: 'q2', input, accepted: undefined }])
   })
 
   it('forgets every entry of a session on clear and keeps other sessions', () => {
