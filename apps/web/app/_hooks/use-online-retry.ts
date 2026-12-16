@@ -1,6 +1,6 @@
 import { useRef, useState, useTransition } from 'react'
 
-const CHECK_TIMEOUT_MS = 5000
+const CHECK_TIMEOUT_MS = 15_000
 
 async function isOnline(): Promise<boolean> {
   try {

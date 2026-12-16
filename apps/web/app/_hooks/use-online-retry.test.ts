@@ -37,10 +37,12 @@ describe('useOnlineRetry', () => {
 
   it('checks the version route without cache and with a timeout', async () => {
     mockFetch.mockResolvedValue({ ok: true })
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout')
     const { result } = renderHook(() => useOnlineRetry(vi.fn()))
 
     await act(() => result.current.retry())
 
+    expect(timeoutSpy).toHaveBeenCalledWith(15_000)
     expect(mockFetch).toHaveBeenCalledWith(
       '/api/version',
       expect.objectContaining({ cache: 'no-store', signal: expect.any(AbortSignal) }),
