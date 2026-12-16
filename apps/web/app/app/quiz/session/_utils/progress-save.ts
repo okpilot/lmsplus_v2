@@ -72,16 +72,17 @@ export function buildPositionInput(opts: PositionInputOpts) {
 
 type SaveKind = 'answer' | 'position'
 
-export type SaveOutcome = 'saved' | 'rejected' | 'failed'
+export type SaveOutcome = 'saved' | 'rejected' | 'skipped' | 'failed'
 
 /**
  * Fire-and-forget progress save. Never throws or rejects; callers may ignore the result. Resolves:
  * - 'saved': the save succeeded.
  * - 'rejected': the server refused this input for good; re-sending cannot change it. A mapped
  *   failure goes to onMappedError.
+ * - 'skipped': the student chose Continue without it; the save is not stored.
  * - 'failed': anything else (transient failure, throw, taken-over session, signed-out user). A
  *   taken-over session and a signed-out user warn nothing; other failures console.warn.
- * An answer save carries a refused-save hold (refused-save.ts): a transient failure (unmapped refusal or a thrown save) is retried or held,
+ * An answer save carries a refused-save hold (refused-save.ts) unless `interactive` is false: a transient failure (unmapped refusal or a thrown save) is retried or held,
  * with the save queue, until the student picks Try again or Continue without it.
  */
 export async function fireProgressSave(opts: {
@@ -90,10 +91,13 @@ export async function fireProgressSave(opts: {
   input: unknown
   onSuccess: () => void
   onMappedError: (message: string) => void
+  /** False sends without the refused-save hold. Default true. */
+  interactive?: boolean
 }): Promise<SaveOutcome> {
   if (isTakenOver(opts.sessionId)) return 'failed'
   const save = opts.kind === 'answer' ? saveQuizAnswer : saveQuizPosition
-  const hold = opts.kind === 'answer' ? refusedAnswerHold() : undefined
+  const hold =
+    opts.kind === 'answer' && opts.interactive !== false ? refusedAnswerHold() : undefined
   try {
     const r = await withTakeoverCheck(opts.sessionId, () =>
       withReconnect(() => save(opts.input), hold),
@@ -110,12 +114,10 @@ export async function fireProgressSave(opts: {
       return 'rejected'
     }
     console.warn(`[progress-save] ${opts.kind} save failed (best-effort):`, r.error)
-    // Continue without it settles the answer: Finish must not resend it.
-    if (hold?.skipped) return 'rejected'
+    if (hold?.skipped) return 'skipped'
     return r.error === INVALID_INPUT ? 'rejected' : 'failed'
   } catch (err) {
     console.warn(`[progress-save] ${opts.kind} save failed (best-effort):`, err)
-    // Continue without it settles the answer: Finish must not resend it.
-    return hold?.skipped ? 'rejected' : 'failed'
+    return hold?.skipped ? 'skipped' : 'failed'
   }
 }

@@ -61,7 +61,7 @@ describe('fireProgressSave with a refused save', () => {
     await vi.advanceTimersByTimeAsync(6000)
     expect(getConnectionStatus()).toBe('save-failed')
     skipRefusedSave()
-    await expect(pending).resolves.toBe('rejected')
+    await expect(pending).resolves.toBe('skipped')
     expect(h.onMappedError).not.toHaveBeenCalled()
   })
 
@@ -93,7 +93,7 @@ describe('fireProgressSave with a refused save', () => {
     await vi.advanceTimersByTimeAsync(6000)
     expect(getConnectionStatus()).toBe('save-failed')
     skipRefusedSave()
-    await expect(pending).resolves.toBe('rejected')
+    await expect(pending).resolves.toBe('skipped')
     expect(h.onMappedError).not.toHaveBeenCalled()
     expect(mockSaveAnswer).toHaveBeenCalledTimes(3)
     vi.useRealTimers()
@@ -123,5 +123,18 @@ describe('fireProgressSave with a refused save', () => {
     await flush()
     expect(getConnectionStatus()).not.toBe('save-failed')
     expect(h.onMappedError).toHaveBeenCalledWith(BAD_ANSWER)
+  })
+})
+
+describe('fireProgressSave — Continue without it', () => {
+  it('reports skipped, not rejected, so a changed answer can fall back to the stored one', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    mockSaveAnswer.mockResolvedValue({ success: false, error: 'Could not save progress' })
+    const h = handlers()
+    const pending = fireProgressSave({ kind: 'answer', sessionId: 's', input: {}, ...h })
+    await vi.advanceTimersByTimeAsync(6000)
+    skipRefusedSave()
+    await expect(pending).resolves.toBe('skipped')
   })
 })
