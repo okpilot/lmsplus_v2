@@ -8,6 +8,8 @@ Click the figure of a question to open it in a large viewer (full screen on a ph
 
 The text "Answer saved" under a question shows that the exam has saved your answer. It does not show if the answer is right.
 
+To change a multiple-choice answer, select Change Answer, select a different answer, and select Confirm Answer. Your saved answer counts until you confirm the new one. To keep the saved answer, select Keep saved answer.
+
 The app is closed while an internal exam runs. Every page except the exam shows "You have an exam running." To return to the exam, select Return to exam.
 
 If the questions do not load, select Try again. Your saved answers are kept. If the exam does not open, contact your invigilator.

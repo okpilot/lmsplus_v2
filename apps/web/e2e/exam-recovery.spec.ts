@@ -147,6 +147,13 @@ test.describe('practice exam — refresh recovery', () => {
     await answerCurrentQuestion(page)
     await expect.poll(readServerAnsweredCount, { timeout: 10_000 }).toBe(1)
 
+    // Change an answer: the new pick is confirmed and the answered count stays 1.
+    await page.getByRole('button', { name: 'Change Answer' }).click()
+    await page.locator('button[data-testid^="option-"]').nth(1).click()
+    await page.getByRole('button', { name: 'Confirm Answer' }).click()
+    await expect(page.getByText('Answer saved')).toBeVisible({ timeout: 10_000 })
+    await expect.poll(readServerAnsweredCount, { timeout: 10_000 }).toBe(1)
+
     // Bug C regression path: reload used to redirect to /app/quiz.
     await page.reload()
 

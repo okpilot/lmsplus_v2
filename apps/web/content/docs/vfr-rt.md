@@ -7,3 +7,5 @@ A calculator is available in VFR RT training and exams. A flight computer is als
 Click the figure of a question to open it in a large viewer (full screen on a phone). A diagram-labelling question does not open the viewer. The exam timer stays visible. You can answer from the card in the viewer. You can draw on the figure with the Draw button. The Eraser removes a mark you touch. Marks are not saved and are not seen by anyone else.
 
 The text "Answer saved" under a question shows that the exam has saved your answer. It does not show if the answer is right.
+
+To change a multiple-choice answer, select Change Answer, select a different answer, and select Confirm Answer. Your saved answer counts until you confirm the new one. To keep the saved answer, select Keep saved answer.
