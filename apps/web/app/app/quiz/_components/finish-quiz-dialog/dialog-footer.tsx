@@ -76,7 +76,7 @@ export function DialogFooter({
   const isSaving = pendingAction === 'save'
   const submitLabel = getSubmitButtonLabel({ isSubmitting, isExam, examLabel, answeredCount })
   return (
-    <div className="mt-6 flex flex-col gap-2">
+    <div className="mt-6 flex flex-col gap-2 empty:hidden">
       {!submitWarningShown && (
         <FooterButton
           onClick={onSubmitClick}

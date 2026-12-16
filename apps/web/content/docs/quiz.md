@@ -2,6 +2,8 @@
 
 A quiz lets you practise questions, study a topic or take a timed exam.
 
+In a timed exam, the text "Answer saved" under a question shows that the exam has saved your answer. It does not show if the answer is right.
+
 The Calculator and Flight computer buttons in the question card header open and close their windows. A window you click comes to the front. The Calculator is a scientific calculator. On a computer, drag its title bar to move it. Its input is kept between questions.
 
 If the questions do not load, select **Try again**. Your saved answers are kept.

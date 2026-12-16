@@ -51,4 +51,25 @@ describe('DialogFooter during the unanswered warning', () => {
     expect(btn(/^save for later$/i)).toBeInTheDocument()
     expect(btn(/^discard quiz$/i)).toBeInTheDocument()
   })
+
+  it('has no children and hides itself in an exam while the warning is up', () => {
+    const { container } = render(
+      <DialogFooter
+        answeredCount={3}
+        submitting={false}
+        isExam
+        examLabel="Internal Exam"
+        canDismiss
+        canDiscard={false}
+        submitWarningShown
+        onSubmitClick={vi.fn()}
+        onSave={vi.fn()}
+        onDiscardOpen={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    const wrapper = container.firstElementChild
+    expect(wrapper?.childElementCount).toBe(0)
+    expect(wrapper).toHaveClass('empty:hidden')
+  })
 })
