@@ -7,6 +7,7 @@ import { useConnectionBlocked } from '../session/_hooks/use-connection-state'
 import type { QuizPendingAction } from '../session/_hooks/use-quiz-submit'
 import { DialogBody } from './finish-quiz-dialog/dialog-body'
 import { DialogFooter } from './finish-quiz-dialog/dialog-footer'
+import { isSubmitWarningShown } from './finish-quiz-dialog/finish-quiz-dialog-helpers'
 import { useFinishQuizDialog } from './finish-quiz-dialog/use-finish-quiz-dialog'
 
 type FinishQuizDialogProps = {
@@ -121,6 +122,7 @@ export function FinishQuizDialog({
           timeExpired={timeExpired}
           canDismiss={canDismiss}
           canDiscard={canDiscard}
+          submitWarningShown={isSubmitWarningShown({ confirmingSubmit, unanswered, timeExpired })}
           onSubmitClick={handleSubmitClick}
           onSave={onSave}
           onDiscardOpen={openDiscardConfirm}

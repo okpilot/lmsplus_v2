@@ -15,6 +15,8 @@ type ConfirmPanelProps = {
   variant: 'warning' | 'destructive'
 }
 
+const focusOnMount = (node: HTMLButtonElement | null) => node?.focus()
+
 export function ConfirmPanel({
   message,
   confirmLabel,
@@ -27,7 +29,7 @@ export function ConfirmPanel({
   const isWarn = variant === 'warning'
   return (
     <Alert tone={isWarn ? 'caution' : 'danger'} className="mt-4">
-      <AlertTitle>{message}</AlertTitle>
+      <AlertTitle role="alert">{message}</AlertTitle>
       <div className="mt-3 flex gap-2">
         <Button
           type="button"
@@ -38,7 +40,13 @@ export function ConfirmPanel({
         >
           {confirmLabel}
         </Button>
-        <Button type="button" variant="outline" onClick={onCancel} disabled={submitting}>
+        <Button
+          ref={focusOnMount}
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={submitting}
+        >
           {isWarn ? 'Go back' : 'Cancel'}
         </Button>
       </div>

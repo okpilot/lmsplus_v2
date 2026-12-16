@@ -269,3 +269,40 @@ describe('useExamAnswerBuffer — dropAnswer', () => {
     expect(result.current.answers.get(Q1)?.selectedOptionId).toBe('opt-b')
   })
 })
+
+describe('useExamAnswerBuffer — saved ids', () => {
+  const loaded = { [Q1]: { selectedOptionId: 'opt-a', responseTimeMs: 5 } }
+
+  it('treats answers loaded from the server as saved and unanswered questions as not', () => {
+    const { result } = renderHook(() =>
+      useExamAnswerBuffer({ ...makeOpts(), initialAnswers: loaded }),
+    )
+    expect(result.current.savedIds.has(Q1)).toBe(true)
+    expect(result.current.savedIds.has(Q2)).toBe(false)
+  })
+
+  it('does not treat a freshly recorded answer as saved until markSaved runs', async () => {
+    const { result } = renderHook(() => useExamAnswerBuffer(makeOpts(Q1)))
+    await act(async () => {
+      await result.current.recordAnswer({ selectedOptionId: 'opt-a' })
+    })
+    expect(result.current.answers.has(Q1)).toBe(true)
+    expect(result.current.savedIds.has(Q1)).toBe(false)
+    act(() => result.current.markSaved(Q1))
+    expect(result.current.savedIds.has(Q1)).toBe(true)
+  })
+
+  it('forgets a saved answer when it is dropped, and does not restore it on a new answer', async () => {
+    const { result } = renderHook(() =>
+      useExamAnswerBuffer({ ...makeOpts(Q1), initialAnswers: loaded }),
+    )
+    expect(result.current.savedIds.has(Q1)).toBe(true)
+    act(() => result.current.dropAnswer(Q1))
+    expect(result.current.savedIds.has(Q1)).toBe(false)
+    await act(async () => {
+      await result.current.recordAnswer({ selectedOptionId: 'opt-b' })
+    })
+    expect(result.current.answers.get(Q1)?.selectedOptionId).toBe('opt-b')
+    expect(result.current.savedIds.has(Q1)).toBe(false)
+  })
+})

@@ -169,3 +169,23 @@ describe('assembleQuizState', () => {
     expect(state.question).toBe(QUESTION)
   })
 })
+
+describe('assembleQuizState — answerSaved', () => {
+  const savedPipeline = () => makePipeline({ savedIds: new Set(['q1']) } as never)
+
+  it('is true in an exam when the server has saved the current question', () => {
+    const state = assembleQuizState(makeInput({ isExam: true, p: savedPipeline() }))
+    expect(state.answerSaved).toBe(true)
+  })
+
+  it('is false in an exam when only another question is saved', () => {
+    const p = makePipeline({ savedIds: new Set(['q2']) } as never)
+    const state = assembleQuizState(makeInput({ isExam: true, questionId: 'q1', p }))
+    expect(state.answerSaved).toBe(false)
+  })
+
+  it('is false outside an exam even when the pipeline holds a saved id', () => {
+    const state = assembleQuizState(makeInput({ isExam: false, p: savedPipeline() }))
+    expect(state.answerSaved).toBe(false)
+  })
+})

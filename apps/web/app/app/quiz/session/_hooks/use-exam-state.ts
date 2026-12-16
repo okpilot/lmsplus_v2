@@ -27,11 +27,12 @@ export function useExamPipeline(opts: {
 
   // initialAnswers flows to both study and exam pipelines (both instantiated in use-quiz-state.ts);
   // p = isExam ? exam : study gates which is surfaced, so seeding the unused pipeline is harmless.
-  const { answers, answersRef, recordAnswer, dropAnswer } = useExamAnswerBuffer({
-    getQuestionId: opts.getQuestionId,
-    getAnswerStartTime: opts.getAnswerStartTime,
-    initialAnswers: opts.quizOpts.initialAnswers,
-  })
+  const { answers, answersRef, recordAnswer, dropAnswer, markSaved, savedIds } =
+    useExamAnswerBuffer({
+      getQuestionId: opts.getQuestionId,
+      getAnswerStartTime: opts.getAnswerStartTime,
+      initialAnswers: opts.quizOpts.initialAnswers,
+    })
 
   const submit = useQuizSubmit({
     userId: opts.quizOpts.userId,
@@ -47,11 +48,13 @@ export function useExamPipeline(opts: {
     recordAnswer,
     getQuestionId: opts.getQuestionId,
     dropAnswer,
+    markSaved,
     onRecorded: opts.onAnswerRecorded,
   })
 
   return {
     answers,
+    savedIds,
     feedback: emptyFeedbackRef.current,
     // Exam answers are buffered locally (no per-answer RPC), so there is never
     // an in-flight answer to show a spinner for.

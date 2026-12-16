@@ -13,9 +13,10 @@ export function buildExamAnswerHandlers(deps: {
   recordAnswer: RecordAnswer
   getQuestionId: () => string
   dropAnswer: (questionId: string) => void
+  markSaved: (questionId: string) => void
   onRecorded?: (draft: Omit<DraftAnswer, 'responseTimeMs'>) => Promise<SaveOutcome | undefined>
 }) {
-  const { recordAnswer, getQuestionId, dropAnswer, onRecorded } = deps
+  const { recordAnswer, getQuestionId, dropAnswer, markSaved, onRecorded } = deps
 
   function record(draft: Omit<DraftAnswer, 'responseTimeMs'>): Promise<boolean> {
     const questionId = getQuestionId()
@@ -23,6 +24,7 @@ export function buildExamAnswerHandlers(deps: {
     if (recorded) {
       void Promise.resolve(onRecorded?.(draft)).then((outcome) => {
         if (outcome === 'rejected') dropAnswer(questionId)
+        else if (outcome === 'saved') markSaved(questionId)
       })
     }
     return Promise.resolve(recorded)
