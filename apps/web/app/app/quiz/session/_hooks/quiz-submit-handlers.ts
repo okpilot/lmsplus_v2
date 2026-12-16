@@ -6,6 +6,7 @@ import { getConnectionStatus } from '../_utils/connection-state'
 import { resendUnsavedAnswers } from '../_utils/progress-sync-saves'
 import { runnerToken } from '../_utils/runner-exit'
 import { isTakenOver } from '../_utils/session-takeover'
+import { failedAnswers, whenAnswersSettled } from '../_utils/unsaved-answers'
 import { whenQueueIdle } from '../_utils/with-reconnect'
 import { handleDiscardSession, handleSaveSession, handleSubmitSession } from './quiz-submit'
 
@@ -27,8 +28,12 @@ type BaseDeps = {
   setError: (e: string | null) => void
   submitted: React.RefObject<boolean>
   inFlight: React.RefObject<boolean>
-  /** Exam only: removes an answer the server rejected from the local buffer. */
-  dropAnswer?: (questionId: string) => void
+  /** Exam only: an answer saved again that the server rejected; the stored one is put back. */
+  onRejected?: (questionId: string) => void
+  /** Exam only: an answer saved again that landed. */
+  onSaved?: (questionId: string) => void
+  /** Exam only: an answer whose save the student continued without. */
+  onSkipped?: (questionId: string) => Promise<unknown>
 }
 
 /** Builds the per-action `{ router, setSubmitting, setError }` bundle handleSubmitSession /
@@ -148,19 +153,24 @@ export function buildHandleSubmit(
 const UNSAVED_ANSWERS_ERROR =
   'Some answers have not saved yet. Check your connection and try again.'
 
-/** Re-sends failed answer saves; stops the save when one still fails or the server sent a message. */
+/** Waits for pending answer saves, sends each failed one once, waits again; stops the action when one is still failed or the server sent a message. */
 async function resendOrStop(deps: BaseDeps, shared: ReturnType<ReturnType<typeof buildSharedFor>>) {
+  const { sessionId } = deps
   let mapped: string | null = null
-  const saved = await resendUnsavedAnswers({
-    sessionId: deps.sessionId,
+  await whenAnswersSettled(sessionId)
+  const resent = await resendUnsavedAnswers({
+    sessionId,
     onMappedError: (m) => {
       mapped = m
     },
-    onRejected: deps.dropAnswer,
+    onRejected: deps.onRejected,
+    onSaved: deps.onSaved,
+    onSkipped: deps.onSkipped,
   })
-  if (saved && mapped === null) return true
+  await whenAnswersSettled(sessionId)
+  if (resent && failedAnswers(sessionId).length === 0 && mapped === null) return true
   // The takeover and sign-in overlays already explain why; no message behind them.
-  if (!isTakenOver(deps.sessionId) && getConnectionStatus() !== 'signed-out') {
+  if (!isTakenOver(sessionId) && getConnectionStatus() !== 'signed-out') {
     shared.setError(mapped ?? UNSAVED_ANSWERS_ERROR)
   }
   shared.setSubmitting(false)

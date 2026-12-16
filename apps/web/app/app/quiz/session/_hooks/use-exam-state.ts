@@ -1,8 +1,9 @@
 import { useRouter } from 'next/navigation'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { QuizStateOpts } from '../../session-types'
 import type { AnswerFeedback, DraftAnswer } from '../../types'
 import type { SaveOutcome } from '../_utils/progress-save'
+import { releaseSkippedAnswer } from '../_utils/unsaved-answers'
 import { buildExamAnswerHandlers, pickExamSubmitControls } from './exam-answer-handlers'
 import { useExamAnswerBuffer } from './use-exam-answer-buffer'
 import { useQuizSubmit } from './use-quiz-submit'
@@ -11,6 +12,49 @@ import { useQuizSubmit } from './use-quiz-submit'
  * Exam-mode answer pipeline: buffers answers locally (no per-answer RPC),
  * delegates Finish, Save and Discard to useQuizSubmit.
  */
+type Buffer = ReturnType<typeof useExamAnswerBuffer>
+
+/** Counts opened and kept changes: the answer control and the keyboard highlight start over on each. */
+function useChangeCount(buffer: Buffer) {
+  const [changeCount, setChangeCount] = useState(0)
+  const startChange = () => {
+    buffer.startChange()
+    setChangeCount((n) => n + 1)
+  }
+  const keepSaved = () => {
+    buffer.keepSaved()
+    setChangeCount((n) => n + 1)
+  }
+  return { changeCount, startChange, keepSaved }
+}
+
+function useExamAnswerHandlers(
+  opts: Readonly<
+    Pick<
+      Parameters<typeof useExamPipeline>[0],
+      'quizOpts' | 'getQuestionId' | 'onAnswerRecorded' | 'resendAccepted'
+    >
+  >,
+  buffer: Buffer,
+) {
+  // A skipped send with no stored answer to fall back to is settled here; Finish must not wait on it.
+  const rollback = (questionId: string) => {
+    const stored = buffer.rollback(questionId)
+    if (!stored) releaseSkippedAnswer(opts.quizOpts.sessionId, questionId)
+    return stored
+  }
+  return buildExamAnswerHandlers({
+    recordAnswer: buffer.recordAnswer,
+    getQuestionId: opts.getQuestionId,
+    rollback,
+    markSaved: buffer.markSaved,
+    markSaving: buffer.markSaving,
+    clearSaving: buffer.clearSaving,
+    onRecorded: opts.onAnswerRecorded,
+    resendAccepted: opts.resendAccepted,
+  })
+}
+
 export function useExamPipeline(opts: {
   quizOpts: QuizStateOpts
   getQuestionId: () => string
@@ -21,47 +65,60 @@ export function useExamPipeline(opts: {
   onAnswerRecorded?: (
     draft: Omit<DraftAnswer, 'responseTimeMs'>,
   ) => Promise<SaveOutcome | undefined>
+  resendAccepted: (
+    questionId: string,
+    draft: Omit<DraftAnswer, 'responseTimeMs'>,
+  ) => Promise<SaveOutcome | undefined>
 }) {
   const router = useRouter()
   const emptyFeedbackRef = useRef<Map<string, AnswerFeedback>>(new Map())
 
   // initialAnswers flows to both study and exam pipelines (both instantiated in use-quiz-state.ts);
   // p = isExam ? exam : study gates which is surfaced, so seeding the unused pipeline is harmless.
-  const { answers, answersRef, recordAnswer, dropAnswer, markSaved, savedIds } =
-    useExamAnswerBuffer({
-      getQuestionId: opts.getQuestionId,
-      getAnswerStartTime: opts.getAnswerStartTime,
-      initialAnswers: opts.quizOpts.initialAnswers,
-    })
+  const buffer = useExamAnswerBuffer({
+    getQuestionId: opts.getQuestionId,
+    getAnswerStartTime: opts.getAnswerStartTime,
+    initialAnswers: opts.quizOpts.initialAnswers,
+  })
+  const { answers, answersRef, savedIds, savingIds, changingId, closeChange } = buffer
+  const { sessionId } = opts.quizOpts
+
+  const { changeCount, startChange, keepSaved } = useChangeCount(buffer)
+  const { onRejected, onSkipped, ...answerHandlers } = useExamAnswerHandlers(opts, buffer)
 
   const submit = useQuizSubmit({
     userId: opts.quizOpts.userId,
-    sessionId: opts.quizOpts.sessionId,
+    sessionId,
     answersRef,
     router,
     isExam: true,
     examMode: opts.quizOpts.examMode,
-    dropAnswer,
-  })
-
-  const handlers = buildExamAnswerHandlers({
-    recordAnswer,
-    getQuestionId: opts.getQuestionId,
-    dropAnswer,
-    markSaved,
-    onRecorded: opts.onAnswerRecorded,
+    onRejected,
+    onSaved: buffer.markSaved,
+    onSkipped,
   })
 
   return {
     answers,
     savedIds,
+    savingIds,
+    changingId,
+    changeCount,
+    startChange,
+    keepSaved,
     feedback: emptyFeedbackRef.current,
     // Exam answers are buffered locally (no per-answer RPC), so there is never
     // an in-flight answer to show a spinner for.
     answering: false,
-    ...handlers,
-    navigateTo: opts.navigateTo,
-    navigate: opts.navigate,
+    ...answerHandlers,
+    navigateTo: (idx: number) => {
+      closeChange()
+      opts.navigateTo(idx)
+    },
+    navigate: (delta: number) => {
+      closeChange()
+      opts.navigate(delta)
+    },
     ...pickExamSubmitControls(submit),
   }
 }

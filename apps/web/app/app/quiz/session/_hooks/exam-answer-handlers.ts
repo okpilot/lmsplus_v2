@@ -4,33 +4,62 @@ import type { useQuizSubmit } from './use-quiz-submit'
 
 type RecordAnswer = (draft: Omit<DraftAnswer, 'responseTimeMs'>) => boolean
 
+type Draft = Omit<DraftAnswer, 'responseTimeMs'>
+
 /**
- * Exam-mode answer handlers: each buffers the answer write-once (no server
- * call, no feedback) and reports it when recorded; a rejected save unlocks it. Names and signatures match
- * the study pipeline's handlers (answer-handler-helpers.ts).
+ * Exam-mode answer handlers: each buffers the answer (no feedback) and reports it when recorded.
+ * A refused or skipped save puts the stored answer back; a skipped one is sent again for ITS
+ * question. Names and signatures match the study pipeline's handlers (answer-handler-helpers.ts).
  */
 export function buildExamAnswerHandlers(deps: {
   recordAnswer: RecordAnswer
   getQuestionId: () => string
-  dropAnswer: (questionId: string) => void
-  markSaved: (questionId: string) => void
-  onRecorded?: (draft: Omit<DraftAnswer, 'responseTimeMs'>) => Promise<SaveOutcome | undefined>
+  rollback: (questionId: string) => DraftAnswer | undefined
+  markSaved: (questionId: string, draft?: Draft) => void
+  markSaving: (questionId: string) => void
+  clearSaving: (questionId: string) => void
+  onRecorded?: (draft: Draft) => Promise<SaveOutcome | undefined>
+  resendAccepted: (questionId: string, draft: Draft) => Promise<SaveOutcome | undefined>
 }) {
-  const { recordAnswer, getQuestionId, dropAnswer, markSaved, onRecorded } = deps
+  const { recordAnswer, getQuestionId, rollback, markSaved, markSaving, clearSaving } = deps
 
-  function record(draft: Omit<DraftAnswer, 'responseTimeMs'>): Promise<boolean> {
+  /** The server refused the new answer for good: the stored one is what counts. */
+  function onRejected(questionId: string) {
+    const stored = rollback(questionId)
+    if (stored) markSaved(questionId, stored)
+  }
+
+  /** The student continued without the save: the stored answer is sent again, by question id. */
+  async function onSkipped(questionId: string) {
+    const stored = rollback(questionId)
+    if (!stored) return
+    if ((await deps.resendAccepted(questionId, stored)) === 'saved') markSaved(questionId, stored)
+  }
+
+  async function settle(questionId: string, draft: Draft) {
+    try {
+      const outcome = await deps.onRecorded?.(draft)
+      if (outcome === 'rejected') onRejected(questionId)
+      else if (outcome === 'skipped') await onSkipped(questionId)
+      else if (outcome === 'saved') markSaved(questionId, draft)
+    } finally {
+      clearSaving(questionId)
+    }
+  }
+
+  function record(draft: Draft): Promise<boolean> {
     const questionId = getQuestionId()
     const recorded = recordAnswer(draft)
     if (recorded) {
-      void Promise.resolve(onRecorded?.(draft)).then((outcome) => {
-        if (outcome === 'rejected') dropAnswer(questionId)
-        else if (outcome === 'saved') markSaved(questionId)
-      })
+      markSaving(questionId)
+      void settle(questionId, draft)
     }
     return Promise.resolve(recorded)
   }
 
   return {
+    onRejected,
+    onSkipped,
     handleSelectAnswer: (optionId: string) => record({ selectedOptionId: optionId }),
     handleTextAnswer: (text: string) => record({ responseText: text }),
     handleDialogFillAnswer: (blankAnswers: { index: number; text: string }[]) =>

@@ -2,12 +2,24 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildExamAnswerHandlers } from './exam-answer-handlers'
 
 const recordAnswer = vi.fn()
-const dropAnswer = vi.fn()
+const rollback = vi.fn()
+const markSaving = vi.fn()
+const clearSaving = vi.fn()
+const resendAccepted = vi.fn()
 const getQuestionId = vi.fn()
 const markSaved = vi.fn()
 
 function build(onRecorded?: Parameters<typeof buildExamAnswerHandlers>[0]['onRecorded']) {
-  return buildExamAnswerHandlers({ recordAnswer, getQuestionId, dropAnswer, markSaved, onRecorded })
+  return buildExamAnswerHandlers({
+    recordAnswer,
+    getQuestionId,
+    rollback,
+    markSaved,
+    markSaving,
+    clearSaving,
+    onRecorded,
+    resendAccepted,
+  })
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
@@ -75,7 +87,7 @@ describe('buildExamAnswerHandlers — refused save', () => {
     })
     expect(await build(onRecorded).handleSelectAnswer('opt-a')).toBe(true)
     await flush()
-    expect(dropAnswer).toHaveBeenCalledWith('q1')
+    expect(rollback).toHaveBeenCalledWith('q1')
   })
 
   it.each(['saved', 'failed', undefined] as const)(
@@ -85,7 +97,7 @@ describe('buildExamAnswerHandlers — refused save', () => {
       getQuestionId.mockReturnValue('q1')
       await build(async () => outcome).handleSelectAnswer('opt-a')
       await flush()
-      expect(dropAnswer).not.toHaveBeenCalled()
+      expect(rollback).not.toHaveBeenCalled()
     },
   )
 
@@ -107,7 +119,7 @@ describe('buildExamAnswerHandlers — saved cue', () => {
     })
     await build(onRecorded).handleSelectAnswer('opt-a')
     await flush()
-    expect(markSaved).toHaveBeenCalledWith('q1')
+    expect(markSaved).toHaveBeenCalledWith('q1', { selectedOptionId: 'opt-a' })
     expect(markSaved).toHaveBeenCalledTimes(1)
   })
 
@@ -131,7 +143,7 @@ describe('buildExamAnswerHandlers — saved cue', () => {
     await build(() => pending).handleSelectAnswer('opt-a')
     await flush()
     expect(markSaved).not.toHaveBeenCalled()
-    expect(dropAnswer).not.toHaveBeenCalled()
+    expect(rollback).not.toHaveBeenCalled()
   })
 
   it('does not mark a locked answer saved', async () => {

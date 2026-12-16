@@ -10,8 +10,13 @@ import type { DraftAnswer } from '../../types'
 // mocks aligned prevents buffer-sync regressions from being silently masked.
 const {
   mockRecordAnswer,
-  mockDropAnswer,
+  mockRollback,
   mockMarkSaved,
+  mockMarkSaving,
+  mockClearSaving,
+  mockStartChange,
+  mockKeepSaved,
+  mockCloseChange,
   mockSavedIds,
   mockAnswers,
   mockAnswersRef,
@@ -20,8 +25,13 @@ const {
   const mockAnswersRef = { current: mockAnswers }
   return {
     mockRecordAnswer: vi.fn(),
-    mockDropAnswer: vi.fn(),
+    mockRollback: vi.fn(),
     mockMarkSaved: vi.fn(),
+    mockMarkSaving: vi.fn(),
+    mockClearSaving: vi.fn(),
+    mockStartChange: vi.fn(),
+    mockKeepSaved: vi.fn(),
+    mockCloseChange: vi.fn(),
     mockSavedIds: new Set<string>(),
     mockAnswers,
     mockAnswersRef,
@@ -33,9 +43,16 @@ vi.mock('./use-exam-answer-buffer', () => ({
     answers: mockAnswers,
     answersRef: mockAnswersRef,
     recordAnswer: mockRecordAnswer,
-    dropAnswer: mockDropAnswer,
+    rollback: mockRollback,
     markSaved: mockMarkSaved,
+    markSaving: mockMarkSaving,
+    clearSaving: mockClearSaving,
     savedIds: mockSavedIds,
+    savingIds: new Set<string>(),
+    changingId: null,
+    startChange: mockStartChange,
+    keepSaved: mockKeepSaved,
+    closeChange: mockCloseChange,
   }),
 }))
 
@@ -104,6 +121,7 @@ function makeOpts(quizOptsOverrides: Partial<QuizStateOpts> = {}) {
     currentIndexRef: { current: 0 },
     navigateTo: vi.fn(),
     navigate: vi.fn(),
+    resendAccepted: vi.fn(),
   }
 }
 
@@ -221,18 +239,22 @@ describe('useExamPipeline — submission metadata forwarding', () => {
 // ---- navigation forwarding -----------------------------------------------
 
 describe('useExamPipeline — navigation forwarding', () => {
-  it('exposes the navigateTo callback unchanged', () => {
+  it('forwards navigateTo to the runner and closes an open change', () => {
     const navigateTo = vi.fn()
     const opts = { ...makeOpts(), navigateTo }
     const { result } = renderHook(() => useExamPipeline(opts))
-    expect(result.current.navigateTo).toBe(navigateTo)
+    result.current.navigateTo(3)
+    expect(navigateTo).toHaveBeenCalledWith(3)
+    expect(mockCloseChange).toHaveBeenCalledOnce()
   })
 
-  it('exposes the navigate callback unchanged', () => {
+  it('forwards navigate to the runner and closes an open change', () => {
     const navigate = vi.fn()
     const opts = { ...makeOpts(), navigate }
     const { result } = renderHook(() => useExamPipeline(opts))
-    expect(result.current.navigate).toBe(navigate)
+    result.current.navigate(-1)
+    expect(navigate).toHaveBeenCalledWith(-1)
+    expect(mockCloseChange).toHaveBeenCalledOnce()
   })
 })
 
@@ -327,10 +349,13 @@ describe('useExamPipeline — non-MC handlers', () => {
 })
 
 describe('useExamPipeline — rejected re-sent answers', () => {
-  it('lets the submit hook drop an answer from the exam buffer', () => {
+  it('lets the submit hook put the stored answer back for a rejected one', () => {
     renderHook(() => useExamPipeline(makeOpts()))
-    const callArg = mockUseQuizSubmit.mock.calls[0]?.[0] as Record<string, unknown>
-    expect(callArg.dropAnswer).toBe(mockDropAnswer)
+    mockRollback.mockReturnValue({ selectedOptionId: 'opt-a', responseTimeMs: 1 })
+    const callArg = mockUseQuizSubmit.mock.calls[0]?.[0] as { onRejected: (q: string) => void }
+    callArg.onRejected(Q1)
+    expect(mockRollback).toHaveBeenCalledWith(Q1)
+    expect(mockMarkSaved).toHaveBeenCalledWith(Q1, { selectedOptionId: 'opt-a', responseTimeMs: 1 })
   })
 })
 
@@ -347,7 +372,7 @@ describe('useExamPipeline — saved answers', () => {
     const { result } = renderHook(() => useExamPipeline({ ...makeOpts(), onAnswerRecorded }))
     await result.current.handleSelectAnswer('opt-a')
     await new Promise((r) => setTimeout(r, 0))
-    expect(mockMarkSaved).toHaveBeenCalledWith(Q1)
+    expect(mockMarkSaved).toHaveBeenCalledWith(Q1, { selectedOptionId: 'opt-a' })
   })
 
   it('does not mark the question saved when the background save is rejected', async () => {

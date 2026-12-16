@@ -22,7 +22,9 @@ export function useQuizSubmit(opts: {
   router: AppRouterInstance
   isExam?: boolean
   examMode?: DbQuizMode
-  dropAnswer?: (questionId: string) => void
+  onRejected?: (questionId: string) => void
+  onSaved?: (questionId: string) => void
+  onSkipped?: (questionId: string) => Promise<unknown>
 }) {
   const submitted = useRef(false)
   // Synchronous one-shot re-entry guard for handleSubmit (multi-source: timer/click/keyboard).

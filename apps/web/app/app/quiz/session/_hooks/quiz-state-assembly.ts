@@ -47,6 +47,33 @@ function submitControls(p: ActivePipeline) {
   }
 }
 
+const noop = () => {}
+const practiceChange = {
+  changing: false,
+  canChange: false,
+  changeCount: 0,
+  startChange: noop,
+  keepSaved: noop,
+}
+
+/** The exam answer-change state of the question on screen; practice never changes an answer. */
+function changeState(input: AssembleQuizStateInput) {
+  const { p, questionId, question, answers } = input
+  if (!input.isExam || !('changingId' in p)) return practiceChange
+  const changing = p.changingId === questionId
+  return {
+    changing,
+    canChange:
+      question?.question_type === 'multiple_choice' &&
+      answers.has(questionId) &&
+      !changing &&
+      !p.savingIds.has(questionId),
+    changeCount: p.changeCount,
+    startChange: p.startChange,
+    keepSaved: p.keepSaved,
+  }
+}
+
 /** Pure assembly of the useQuizState() return shape from already-computed values.
  * No hook calls — every input is a value or a callback the caller derived via hooks. */
 export function assembleQuizState(input: AssembleQuizStateInput) {
@@ -72,6 +99,7 @@ export function assembleQuizState(input: AssembleQuizStateInput) {
     // The finish dialog reports submit/check failures only, never a background save or claim error.
     submitError: p.error ?? null,
     isExam: input.isExam,
+    ...changeState(input),
     answerSaved: input.isExam && 'savedIds' in p && p.savedIds.has(questionId),
     examMode: input.examMode,
     submitting: p.submitting,

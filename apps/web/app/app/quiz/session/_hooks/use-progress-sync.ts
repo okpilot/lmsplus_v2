@@ -20,7 +20,7 @@ export function useProgressSync(opts: QuizStateOpts) {
   const pins = usePinnedQuestions(opts.initialPinnedIds)
   const currentIndexRef = useRef(nav.currentIndex)
   currentIndexRef.current = nav.currentIndex
-  const { saveError, savePosition, saveAnswer } = useProgressSaves({
+  const { saveError, savePosition, saveAnswer, resendAccepted } = useProgressSaves({
     opts,
     currentIndexRef,
     answerStartTime: nav.answerStartTime,
@@ -41,6 +41,7 @@ export function useProgressSync(opts: QuizStateOpts) {
     pinnedQuestions: pins.pinnedQuestions,
     togglePin: (id: string) => savePosition(currentIndexRef.current, pins.togglePin(id), false),
     saveAnswer,
+    resendAccepted,
     saveError,
   }
 }
