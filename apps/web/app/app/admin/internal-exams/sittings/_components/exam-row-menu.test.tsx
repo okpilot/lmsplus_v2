@@ -102,7 +102,7 @@ describe('ExamRowMenu items', () => {
       expect(await items(user)).toEqual(['View attempt'])
       expect(screen.getByRole('menuitem', { name: 'View attempt' }).closest('a')).toHaveAttribute(
         'href',
-        '/app/admin/internal-exams/report?session=sess-1',
+        '/app/admin/internal-exams/report?session=sess-1&sitting=sit-1',
       )
     },
   )

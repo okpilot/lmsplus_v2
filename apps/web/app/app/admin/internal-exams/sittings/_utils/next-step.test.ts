@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { examActions, nextStep } from './next-step'
 
+const SIT = 'sit-1'
 const entry = (status: string, sessionId: string | null = null) =>
   ({ entryId: 'e1', status, sessionId }) as never
 
@@ -10,43 +11,61 @@ describe('nextStep', () => {
     ['expired', 'Re-issue'],
     ['voided', 'Issue new code'],
   ])('offers %s -> %s when editable', (status, label) => {
-    expect(nextStep(entry(status), { editable: true, deactivated: false })?.label).toBe(label)
+    expect(
+      nextStep(entry(status), { editable: true, deactivated: false, sittingId: SIT })?.label,
+    ).toBe(label)
   })
 
   it.each(['finished', 'voided_attempt'])('links %s with a session to View attempt', (status) => {
-    const s = nextStep(entry(status, 'sess-1'), { editable: true, deactivated: false })
+    const s = nextStep(entry(status, 'sess-1'), {
+      editable: true,
+      deactivated: false,
+      sittingId: SIT,
+    })
     expect(s?.label).toBe('View attempt')
-    expect(s?.href).toBe('/app/admin/internal-exams/report?session=sess-1')
+    expect(s?.href).toBe('/app/admin/internal-exams/report?session=sess-1&sitting=sit-1')
   })
 
   it('hides Issue-type steps for a deactivated person', () => {
     for (const status of ['no_code', 'expired', 'voided'])
-      expect(nextStep(entry(status), { editable: true, deactivated: true })).toBeNull()
+      expect(
+        nextStep(entry(status), { editable: true, deactivated: true, sittingId: SIT }),
+      ).toBeNull()
   })
 
   it('keeps View attempt for a deactivated person', () => {
     expect(
-      nextStep(entry('finished', 'sess-1'), { editable: true, deactivated: true })?.label,
+      nextStep(entry('finished', 'sess-1'), { editable: true, deactivated: true, sittingId: SIT })
+        ?.label,
     ).toBe('View attempt')
   })
 
   it('offers only View attempt when the sitting is not editable', () => {
-    expect(nextStep(entry('no_code'), { editable: false, deactivated: false })).toBeNull()
     expect(
-      nextStep(entry('finished', 'sess-1'), { editable: false, deactivated: false })?.label,
+      nextStep(entry('no_code'), { editable: false, deactivated: false, sittingId: SIT }),
+    ).toBeNull()
+    expect(
+      nextStep(entry('finished', 'sess-1'), { editable: false, deactivated: false, sittingId: SIT })
+        ?.label,
     ).toBe('View attempt')
   })
 
   it.each(['waiting', 'ready', 'absent', 'discarded'])('has no next step for %s', (status) => {
-    expect(nextStep(entry(status), { editable: true, deactivated: false })).toBeNull()
+    expect(
+      nextStep(entry(status), { editable: true, deactivated: false, sittingId: SIT }),
+    ).toBeNull()
   })
 
   it('has no next step for a running exam, even with a session', () => {
-    expect(nextStep(entry('running', 'sess-1'), { editable: true, deactivated: false })).toBeNull()
+    expect(
+      nextStep(entry('running', 'sess-1'), { editable: true, deactivated: false, sittingId: SIT }),
+    ).toBeNull()
   })
 
   it('has no View attempt without a session', () => {
-    expect(nextStep(entry('finished'), { editable: true, deactivated: false })).toBeNull()
+    expect(
+      nextStep(entry('finished'), { editable: true, deactivated: false, sittingId: SIT }),
+    ).toBeNull()
   })
 })
 

@@ -51,7 +51,7 @@ export function ExamRowMenu({
     canRemove,
     canEmail: emailable,
   } = examActions(entry, { editable, deactivated })
-  const step = nextStep(entry, { editable, deactivated })
+  const step = nextStep(entry, { editable, deactivated, sittingId })
   if (!step && !codeId && !canRemove) return null
   const dismiss = () => {
     setConfirm(null)
