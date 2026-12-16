@@ -16,6 +16,7 @@ import { type Browser, type BrowserContext, expect, test } from '@playwright/tes
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import { CONSENT_COOKIE } from '../../lib/consent/versions'
 import { getAdminClient } from '../helpers/supabase'
+import { skipIfSeededDayEnded, skipNearUtcRollover } from '../helpers/utc-rollover'
 import {
   cleanupSittingFixtures,
   createSittingRpc,
@@ -87,7 +88,13 @@ test.describe('Red Team: print-codes page IDOR (MZ)', () => {
   let candidateId: string
   let sittingId: string
   let plaintextCode: string
+  let seededAt: Date
   const track: SittingTrack = { sittingIds: [], subjectIds: [], adminId: '' }
+
+  test.beforeEach(() => {
+    skipNearUtcRollover()
+    skipIfSeededDayEnded(seededAt)
+  })
 
   test.beforeAll(async () => {
     admin = getAdminClient()
@@ -113,6 +120,7 @@ test.describe('Red Team: print-codes page IDOR (MZ)', () => {
 
     const client = await createAuthenticatedClient(ADMIN_EMAIL, ADMIN_PASSWORD)
     sittingId = await createSittingRpc(client, a.adminUserId)
+    seededAt = new Date()
     track.sittingIds.push(sittingId)
     const add = await client.rpc('add_exam_sitting_candidates', {
       p_sitting_id: sittingId,

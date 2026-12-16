@@ -16,6 +16,7 @@
 import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAdminClient } from '../helpers/supabase'
+import { skipIfSeededDayEnded, skipNearUtcRollover } from '../helpers/utc-rollover'
 import {
   cleanupSittingFixtures,
   createSittingRpc,
@@ -67,7 +68,13 @@ test.describe('Red Team: void_sitting_code scope (MY)', () => {
   let sittingId: string
   let otherSittingId: string
   let codeId: string
+  let seededAt: Date
   const track: SittingTrack = { sittingIds: [], subjectIds: [], adminId: '' }
+
+  test.beforeEach(() => {
+    skipNearUtcRollover()
+    skipIfSeededDayEnded(seededAt)
+  })
 
   test.beforeAll(async () => {
     admin = getAdminClient()
@@ -111,6 +118,7 @@ test.describe('Red Team: void_sitting_code scope (MY)', () => {
     ]
 
     sittingId = await createSittingRpc(egmontAdmin, ins.instructorUserId)
+    seededAt = new Date()
     track.sittingIds.push(sittingId)
     otherSittingId = await createSittingRpc(egmontAdmin, a.adminUserId)
     track.sittingIds.push(otherSittingId)
