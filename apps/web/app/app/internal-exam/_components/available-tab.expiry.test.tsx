@@ -30,6 +30,7 @@ const ROW: AvailableInternalExam = {
 
 describe('AvailableTab expiry', () => {
   beforeEach(() => {
+    vi.resetAllMocks()
     vi.useFakeTimers({ shouldAdvanceTime: true })
     vi.setSystemTime(T0)
   })

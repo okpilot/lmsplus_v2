@@ -17,7 +17,6 @@ describe('useNow', () => {
   })
   afterEach(() => {
     vi.useRealTimers()
-    vi.restoreAllMocks()
   })
 
   it('returns null on the server render', () => {

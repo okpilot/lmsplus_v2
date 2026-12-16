@@ -38,13 +38,13 @@ const row = (r: AvailableInternalExam, onStart = vi.fn()) => (
 
 describe('AvailableRow expiry clock', () => {
   beforeEach(() => {
+    vi.resetAllMocks()
     vi.useFakeTimers()
     vi.setSystemTime(T0)
   })
   afterEach(() => {
     document.body.replaceChildren()
     vi.useRealTimers()
-    vi.restoreAllMocks()
   })
 
   it('server render shows the absolute expiry and no relative text', () => {
@@ -95,6 +95,12 @@ describe('AvailableRow expiry clock', () => {
     const describedBy = screen.getByTestId('start-button').getAttribute('aria-describedby')
     expect(describedBy).toBeTruthy()
     expect(document.getElementById(describedBy ?? '')).toHaveTextContent(/expired/)
+  })
+
+  it('disables Start at the exact expiry instant', () => {
+    vi.setSystemTime(T0 + 5 * 60_000)
+    render(row(LEGACY))
+    expect(screen.getByTestId('start-button')).toBeDisabled()
   })
 
   it('keeps Start enabled 1 ms before expiry and disables it only once the clock passes expiry', () => {
