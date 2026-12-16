@@ -118,11 +118,13 @@ describe('admin internal-exam report page sitting param', () => {
     await renderPage(false, 0, SIT)
     expect(mockHeaderProps.mock.calls[0]?.[0]).toMatchObject({ sittingId: SIT })
     expect(mockFooterProps.mock.calls[0]?.[0]).toMatchObject({ sittingId: SIT })
+    expect(mockLoad).toHaveBeenCalledWith(expect.objectContaining({ sittingId: SIT }))
   })
 
   it.each([['not-a-uuid'], [[SIT, SIT]], [undefined]])('treats %j as absent', async (value) => {
     await renderPage(false, 0, value)
     expect(mockHeaderProps.mock.calls[0]?.[0].sittingId).toBeUndefined()
     expect(mockFooterProps.mock.calls[0]?.[0].sittingId).toBeUndefined()
+    expect(mockLoad.mock.calls[0]?.[0].sittingId).toBeUndefined()
   })
 })

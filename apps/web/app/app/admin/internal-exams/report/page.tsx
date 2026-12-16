@@ -19,6 +19,7 @@ export default async function AdminInternalExamReportPage({
   const { summary, questions, extensions, totalCount, page } = await loadAdminInternalExamReport({
     sessionId,
     pageParam,
+    sittingId,
   })
 
   return (
