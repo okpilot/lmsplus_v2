@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict'
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -19,11 +20,14 @@ import { fileURLToPath } from 'node:url'
 import {
   addWorktree,
   arm,
+  armingTemplateTypes,
+  briefFor,
   cleanup,
   dispatch,
   gitIn,
   HOOK,
   isArmed,
+  lockEntries,
   makeDir,
   makeRepo,
   notebookPayload,
@@ -32,6 +36,7 @@ import {
   runHook,
   runUnresolvable,
   TIMEOUT_MS,
+  useRealPipeline,
 } from './review-gate.testkit.mjs'
 import { runNode } from './spawn.testkit.mjs'
 
@@ -744,6 +749,152 @@ test('blocks (exit 2, not 1) an armed edit when the sibling review-gate-exempt.j
     const r = runNode('review-gate.js', [copy], { input, cwd: dir, timeout: TIMEOUT_MS, env })
     assert.equal(r.status, 2)
     assert.match(r.stderr, /exempt-path module unreadable/)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+// --- #2006: the lock records the branch that armed it ---
+const BRANCH = 'fix/a.b_c-1'
+
+// GROUP: review-gate-branch-not-recorded
+test('records the brief branch and the dispatch time for every arming brief template', () => {
+  const types = armingTemplateTypes()
+  assert.ok(types.length >= 3, `arming templates: ${types.join(',')}`)
+  for (const type of types) {
+    const dir = makeDir()
+    try {
+      useRealPipeline(dir)
+      const before = Date.now()
+      assert.equal(dispatch(dir, type, briefFor(type, BRANCH)).status, 0)
+      const entries = lockEntries(dir)
+      assert.equal(entries.length, 1, type)
+      assert.equal(entries[0].branch, BRANCH, type)
+      assert.ok(entries[0].ms >= before && entries[0].ms <= Date.now(), type)
+    } finally {
+      cleanup(dir)
+    }
+  }
+})
+
+test('adds a line for a second branch and keeps the first branch line', () => {
+  const dir = makeDir()
+  try {
+    dispatch(dir, 'doc-updater', briefFor('doc-updater', 'fix/one'))
+    dispatch(dir, 'doc-updater', briefFor('doc-updater', 'fix/two'))
+    const branches = lockEntries(dir).map((e) => e.branch)
+    assert.ok(branches.includes('fix/one'))
+    assert.ok(branches.includes('fix/two'))
+  } finally {
+    cleanup(dir)
+  }
+})
+
+test('refreshes the recorded time of a branch armed again and keeps other branches', () => {
+  const dir = makeDir()
+  try {
+    arm(dir, ['fix/one', 1], ['fix/two', 2])
+    const before = Date.now()
+    dispatch(dir, 'doc-updater', briefFor('doc-updater', 'fix/one'))
+    const entries = lockEntries(dir)
+    const newest = Math.max(...entries.filter((e) => e.branch === 'fix/one').map((e) => e.ms))
+    assert.ok(newest >= before, `newest fix/one time ${newest}`)
+    assert.deepEqual(
+      entries.filter((e) => e.branch === 'fix/two'),
+      [{ branch: 'fix/two', ms: 2 }],
+    )
+  } finally {
+    cleanup(dir)
+  }
+})
+
+test('records ? and still locks when the brief names no branch', () => {
+  const dir = makeDir()
+  try {
+    assert.equal(dispatch(dir, 'doc-updater', 'review everything please').status, 0)
+    const entries = lockEntries(dir)
+    assert.equal(entries.length, 1)
+    assert.equal(entries[0].branch, '?')
+    assert.ok(entries[0].ms > 0)
+    assert.equal(prodEdit(dir).status, 2)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+test('records ? and still locks when the dispatch carries no prompt', () => {
+  const dir = makeDir()
+  try {
+    dispatch(dir, 'doc-updater')
+    assert.deepEqual(
+      lockEntries(dir).map((e) => e.branch),
+      ['?'],
+    )
+    assert.equal(prodEdit(dir).status, 2)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+test('blocks a production edit on any branch while another branch armed the lock', () => {
+  const dir = makeDir()
+  try {
+    dispatch(dir, 'doc-updater', briefFor('doc-updater', 'fix/other'))
+    assert.equal(prodEdit(dir).status, 2)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+test('removes every branch line when plan-critic is dispatched', () => {
+  const dir = makeDir()
+  try {
+    dispatch(dir, 'doc-updater', briefFor('doc-updater', 'fix/one'))
+    dispatch(dir, 'doc-updater', briefFor('doc-updater', 'fix/two'))
+    assert.equal(lockEntries(dir).length >= 2, true)
+    assert.equal(dispatch(dir, 'plan-critic').status, 0)
+    assert.equal(isArmed(dir), false)
+    assert.equal(prodEdit(dir).status, 0)
+  } finally {
+    cleanup(dir)
+  }
+})
+
+test('writes the brief branch to the main checkout lock when a worktree copy of the hook handles the dispatch', () => {
+  const dir = makeRepo()
+  try {
+    mkdirSync(path.join(dir, '.claude', 'hooks'))
+    copyFileSync(HOOK, path.join(dir, '.claude', 'hooks', 'review-gate.js'))
+    copyFileSync(
+      path.join(HOOKS_DIR, 'review-gate-exempt.js'),
+      path.join(dir, '.claude', 'hooks', 'review-gate-exempt.js'),
+    )
+    gitIn(
+      dir,
+      'add',
+      '.claude/pipeline.json',
+      '.claude/hooks/review-gate.js',
+      '.claude/hooks/review-gate-exempt.js',
+    )
+    gitIn(dir, 'commit', '-q', '-m', 'hook')
+    const wt = addWorktree(dir, 'agent-y', 'worktree-agent-y')
+    const env = { ...process.env }
+    delete env.REVIEW_GATE_ROOT
+    const copy = path.join(wt, '.claude', 'hooks', 'review-gate.js')
+    const input = JSON.stringify({
+      tool_name: 'Agent',
+      tool_input: {
+        subagent_type: 'doc-updater',
+        prompt: briefFor('doc-updater', 'fix/from-brief'),
+      },
+    })
+    const r = runNode('review-gate.js', [copy], { input, cwd: wt, timeout: TIMEOUT_MS, env })
+    assert.equal(r.status, 0, r.stderr)
+    assert.deepEqual(
+      lockEntries(dir).map((e) => e.branch),
+      ['fix/from-brief'],
+    )
+    assert.equal(existsSync(path.join(wt, '.claude', 'review-gate.lock')), false)
   } finally {
     cleanup(dir)
   }
