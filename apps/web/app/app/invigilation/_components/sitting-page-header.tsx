@@ -29,18 +29,20 @@ function headerActions(view: SittingView) {
   return (
     <>
       {manage}
-      {log && <LogIncidentButton sittingId={s.id} />}
-      {actions && (
-        <SittingActions
-          sittingId={s.id}
-          status={s.status}
-          notDue={s.notDue}
-          running={Math.max(s.running, counts.running)}
-          started={counts.started}
-          notStarted={counts.notStarted}
-          unstartedCodes={s.unstartedCodes}
-        />
-      )}
+      <div className="flex flex-wrap items-start gap-2">
+        {log && <LogIncidentButton sittingId={s.id} />}
+        {actions && (
+          <SittingActions
+            sittingId={s.id}
+            status={s.status}
+            notDue={s.notDue}
+            running={Math.max(s.running, counts.running)}
+            started={counts.started}
+            notStarted={counts.notStarted}
+            unstartedCodes={s.unstartedCodes}
+          />
+        )}
+      </div>
     </>
   )
 }
