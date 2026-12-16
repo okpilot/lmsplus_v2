@@ -1,7 +1,8 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import { useState } from 'react'
+import { useOnlineRetry } from '@/app/_hooks/use-online-retry'
 import type { SessionQuestion } from '@/app/app/_types/session'
 import type { AnswerFeedback } from '@/app/app/quiz/types'
 import type { SessionEntry } from '@/lib/queries/load-quiz-session-state'
@@ -14,16 +15,17 @@ import { QuizSession } from './quiz-session'
 import { SessionLoadError } from './session-load-error'
 
 const INVIGILATOR_HINT = 'If the exam does not open, contact your invigilator.'
+const OFFLINE_MESSAGE = 'Failed to load questions. Check your connection and try again.'
 
 function LoadError({ message, entry }: Readonly<{ message: string; entry: SessionEntry }>) {
   const router = useRouter()
-  const [pending, startTransition] = useTransition()
+  const { retry, pending, offline } = useOnlineRetry(() => router.refresh())
   return (
     <SessionLoadError
-      message={message}
+      message={offline ? OFFLINE_MESSAGE : message}
       hint={entry.mode === 'internal_exam' ? INVIGILATOR_HINT : undefined}
       pending={pending}
-      onRetry={() => startTransition(() => router.refresh())}
+      onRetry={retry}
     />
   )
 }

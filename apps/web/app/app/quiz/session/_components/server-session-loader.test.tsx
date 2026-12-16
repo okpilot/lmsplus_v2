@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockBootstrap, mockPoll, quizProps, mockRefresh } = vi.hoisted(() => ({
   mockRefresh: vi.fn(),
@@ -52,8 +52,16 @@ const ENTRY = {
   },
 }
 
+const mockFetch = vi.fn()
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 beforeEach(() => {
   vi.resetAllMocks()
+  mockFetch.mockResolvedValue({ ok: true })
+  vi.stubGlobal('fetch', mockFetch)
   quizProps.current = null
   mockBootstrap.mockReturnValue({ claimError: null })
   mockPoll.mockImplementation((o: { initialExtraSeconds?: number }) => ({
@@ -264,7 +272,32 @@ describe('ServerSessionLoader — Try again', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
-    expect(mockRefresh).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(1))
+  })
+
+  it('keeps the card and asks for a connection check while the network is down', async () => {
+    mockFetch.mockRejectedValue(new TypeError('Failed to fetch'))
+    render(<ServerSessionLoader userId="u1" entry={ENTRY} runner={FAILED} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Failed to load questions. Check your connection and try again.',
+    )
+    expect(mockRefresh).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+  })
+
+  it('refreshes once the network is back and shows the server error again', async () => {
+    mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    render(<ServerSessionLoader userId="u1" entry={ENTRY} runner={FAILED} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByText(/Check your connection/)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(1))
+    expect(screen.getByRole('alert')).toHaveTextContent(FAILED.error)
   })
 
   it('opens the quiz with the saved answers of the render that loaded the questions', () => {

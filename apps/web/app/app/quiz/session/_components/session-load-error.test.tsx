@@ -14,7 +14,7 @@ describe('SessionLoadError', () => {
     expect(alert).not.toContainElement(button)
   })
 
-  it('fills the viewport height like the sibling error screens', () => {
+  it('fills the viewport height', () => {
     const { container } = render(<SessionLoadError message="Failed" onRetry={vi.fn()} />)
 
     expect(container.firstElementChild).toHaveClass('min-h-dvh')

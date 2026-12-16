@@ -160,12 +160,11 @@ describe('QuizSessionLoader — error state', () => {
   it('renders the error inside a role="alert" element', () => {
     mockUseSessionBootstrap.mockReturnValue({
       ...makeBootstrapBase(),
-      error: 'Something went wrong.',
+      error: 'Questions are unavailable.',
     })
     render(<QuizSessionLoader userId="user-1" />)
     expect(screen.getByRole('alert')).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong.')
-    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong')
+    expect(screen.getByRole('alert')).toHaveTextContent('Questions are unavailable.')
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
