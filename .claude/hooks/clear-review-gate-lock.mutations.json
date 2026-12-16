@@ -25,6 +25,7 @@
         "keeps a lock in the old format and says to dispatch plan-critic",
         "keeps the lock when only a ? line exists, whatever branch was pushed",
         "keeps a line appended during the git checks and removes nothing",
+        "does not rewrite a lock that holds only an existing other branch",
         "drops gone lines, keeps an existing other branch and exits 1 without an own line",
         "drops a gone line and keeps the ? line, exit 1",
         "keeps a line appended during the no-own-line path",
@@ -159,6 +160,7 @@
         "keeps a lock armed for another branch and names that branch",
         "keeps a lock in the old format and says to dispatch plan-critic",
         "keeps the lock when only a ? line exists, whatever branch was pushed",
+        "does not rewrite a lock that holds only an existing other branch",
         "drops gone lines, keeps an existing other branch and exits 1 without an own line",
         "drops a gone line and keeps the ? line, exit 1"
       ],
