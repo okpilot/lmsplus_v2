@@ -33,7 +33,8 @@ export function canonicalReportBasePath(
 
 // Clamp an out-of-range page to the last valid page and redirect there. totalCount is the
 // LIVE answered-question count (not summary.totalQuestions) — partial submissions mean
-// answered < total. sessionId is UUID-validated upstream, so it is safe to interpolate raw.
+// answered < total. sessionId and sittingId are UUID-validated upstream, so they are safe to
+// interpolate raw.
 // Throws (redirects) when page > totalPages; otherwise returns.
 export function redirectOnPageOverflow(opts: {
   basePath: string
