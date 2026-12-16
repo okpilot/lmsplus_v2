@@ -5,7 +5,7 @@
 //   PostToolUse Agent     a gate-round/conditional dispatch sets the lock; a plan-critic dispatch clears it. Exits 0, or 2 when the lock root cannot be resolved.
 //   PreToolUse Edit|Write|NotebookEdit blocks (exit 2) a non-exempt path while the lock is set.
 //
-// Lock: .claude/review-gate.lock (gitignored). Present = set, for every session and branch. Each arming dispatch appends one line `<branch>\t<epoch ms>`; the branch is read from the brief (`?` when absent). Readers take the newest line per branch.
+// Lock: .claude/review-gate.lock (gitignored). Present = set, for every session and branch. Each arming dispatch appends one line `<branch>\t<epoch ms>`; the branch is read from the brief (`?` when absent). Readers take the newest line per branch. The clear script takes the newest line per branch.
 // /fullpush § Actions step 11 runs clear-review-gate-lock.mjs after the push succeeds (.claude/skills/review-gate/agent-workflow.md § Pre-Push Review Gate).
 // Any session's plan-critic dispatch removes the whole file; otherwise clear-review-gate-lock.mjs removes the pushed branch's lines after a push.
 // Blocks non-exempt paths under the project folder, including every `.claude/worktrees/*` checkout.

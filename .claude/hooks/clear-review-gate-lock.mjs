@@ -3,10 +3,11 @@
 // Removes the current branch's lines from .claude/review-gate.lock only when refs/remotes/origin/<current branch> equals HEAD
 // and that ref's newest reflog entry is a push (subject `update by push`; the push time, not the commit time)
 // in a later second than the newest recorded time of the current branch. The remote is always `origin`; a detached HEAD keeps the lock.
-// Other branches' lines stay (named on stdout); the file is deleted when no line remains. `?` lines (brief without a branch)
-// and unparsable lines are never cleared by a push: dispatch plan-critic.
-// Exit 0: no lock, or the current branch's lines removed. Exit 1: lock kept (reason on stderr); git failures keep the lock.
-// Content changed between the first read and the removal: lock kept.
+// Lines of other branches that exist locally stay (named on stdout). Lines of branches whose refs/heads/<branch> is gone
+// (`git show-ref --verify --quiet` exit 1; any other failure keeps the lock) are dropped on every run; the file is deleted when no line remains.
+// `?` lines (brief without a branch) and unparsable lines are never cleared by a push: dispatch plan-critic.
+// Exit 0: no lock, or nothing left after the removals. Exit 1: lock kept (reason on stderr); git failures keep the lock.
+// Content changed before the final re-read: lock kept.
 
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -34,6 +35,16 @@ function lockRoot() {
   return path.dirname(gitDir)
 }
 
+function branchExists(name) {
+  try {
+    git('show-ref', '--verify', '--quiet', `refs/heads/${name}`)
+    return true
+  } catch (err) {
+    if (err.status === 1) return false
+    throw err
+  }
+}
+
 const LINE = /^([^\t]+)\t(\d+)$/
 
 /** Lock lines as { text, branch, ms }; branch is null for an unparsable line. */
@@ -47,20 +58,54 @@ function parse(content) {
     })
 }
 
+/** Final re-read, then delete or replace the lock with `rest`; a changed lock is kept. */
+function commit(lock, original, rest, gone) {
+  let current
+  try {
+    current = readFileSync(lock, 'utf8')
+  } catch (err) {
+    if (err.code === 'ENOENT') process.exit(0)
+    keep(`lock read failed: ${err.message}`)
+  }
+  if (current !== original) keep('the lock changed during the check.')
+  if (rest.length === 0) {
+    rmSync(lock, { force: true })
+  } else {
+    const tmp = `${lock}.${process.pid}.tmp`
+    writeFileSync(tmp, rest.map((l) => `${l.text}\n`).join(''))
+    renameSync(tmp, lock)
+  }
+  if (gone.length > 0)
+    process.stdout.write(`review-gate lock dropped gone branches: ${gone.join(', ')}\n`)
+  if (rest.length > 0) {
+    const names = [...new Set(rest.map((l) => l.branch ?? '?'))]
+    process.stdout.write(`review-gate lock still set for: ${names.join(', ')}\n`)
+  }
+}
+
 try {
   const lock = path.join(lockRoot(), '.claude', 'review-gate.lock')
   if (!existsSync(lock)) process.exit(0)
   const original = readFileSync(lock, 'utf8')
   const lines = parse(original)
   const branch = git('symbolic-ref', '--short', 'HEAD')
-  const own = lines.filter((l) => l.branch === branch)
+  const names = [
+    ...new Set(lines.map((l) => l.branch).filter((b) => b && b !== '?' && b !== branch)),
+  ]
+  const gone = names.filter((b) => !branchExists(b))
+  const live = lines.filter((l) => !gone.includes(l.branch))
+  const own = live.filter((l) => l.branch === branch)
   if (own.length === 0) {
-    const armed = [...new Set(lines.map((l) => l.branch).filter((b) => b && b !== '?'))]
-    if (armed.length > 0)
-      keep(
-        `the lock was armed for ${armed.join(', ')}, not ${branch}. Dispatch plan-critic to clear it.`,
-      )
-    keep('the lock names no branch. Dispatch plan-critic.')
+    if (live.length === 0 && gone.length === 0)
+      keep('the lock names no branch. Dispatch plan-critic.')
+    commit(lock, original, live, gone)
+    if (live.length === 0) process.exit(0)
+    const armed = [...new Set(live.map((l) => l.branch).filter((b) => b && b !== '?'))]
+    const unknown = live.some((l) => l.branch === null || l.branch === '?')
+    if (armed.length === 0) keep('the lock names no branch. Dispatch plan-critic.')
+    keep(
+      `armed for ${armed.join(', ')}, not ${branch}. Leave it: a round or push of ${armed.join(', ')} clears it.${unknown ? ' Dispatch plan-critic for the ? or unparsable lines.' : ''}`,
+    )
   }
   const lockMs = Math.max(...own.map((l) => l.ms))
   const head = git('rev-parse', 'HEAD')
@@ -74,24 +119,12 @@ try {
   if (!Number.isFinite(pushedSec)) keep(`no reflog time for ${pushedRef}.`)
   if (pushedSec <= Math.floor(lockMs / 1000))
     keep(`${pushedRef} was updated before the lock was set.`)
-  let current
-  try {
-    current = readFileSync(lock, 'utf8')
-  } catch (err) {
-    if (err.code === 'ENOENT') process.exit(0)
-    keep(`lock read failed: ${err.message}`)
-  }
-  if (current !== original) keep('the lock changed during the check.')
-  const rest = lines.filter((l) => l.branch !== branch)
-  if (rest.length === 0) {
-    rmSync(lock, { force: true })
-  } else {
-    const tmp = `${lock}.${process.pid}.tmp`
-    writeFileSync(tmp, rest.map((l) => `${l.text}\n`).join(''))
-    renameSync(tmp, lock)
-    const names = [...new Set(rest.map((l) => l.branch ?? '?'))]
-    process.stdout.write(`review-gate lock still set for: ${names.join(', ')}\n`)
-  }
+  commit(
+    lock,
+    original,
+    live.filter((l) => l.branch !== branch),
+    gone,
+  )
   process.exit(0)
 } catch (err) {
   keep(`git failed: ${err.message}`)

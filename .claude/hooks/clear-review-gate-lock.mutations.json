@@ -24,7 +24,11 @@
         "keeps an empty lock and says to dispatch plan-critic",
         "keeps a lock in the old format and says to dispatch plan-critic",
         "keeps the lock when only a ? line exists, whatever branch was pushed",
-        "keeps a line appended during the git checks and removes nothing"
+        "keeps a line appended during the git checks and removes nothing",
+        "drops gone lines, keeps an existing other branch and exits 1 without an own line",
+        "drops a gone line and keeps the ? line, exit 1",
+        "keeps a line appended during the no-own-line path",
+        "keeps the lock unchanged when show-ref fails with a status other than 1"
       ],
       "note": "keep() exits 0 — every kept-lock refusal reports success."
     },
@@ -49,7 +53,13 @@
         "keeps a lock in the old format and says to dispatch plan-critic",
         "a push never clears the ? line of a brief without a branch",
         "keeps the lock when only a ? line exists, whatever branch was pushed",
-        "keeps a line appended during the git checks and removes nothing"
+        "keeps a line appended during the git checks and removes nothing",
+        "a pushed branch line clears with a gone branch line, the gone branch is named",
+        "drops a gone branch line and keeps an existing other branch when the own branch was pushed",
+        "deletes a lock of gone branches only, whatever branch is checked out",
+        "drops gone lines, keeps an existing other branch and exits 1 without an own line",
+        "drops a gone line and keeps the ? line, exit 1",
+        "keeps a line appended during the no-own-line path"
       ],
       "note": "The script exits 1 before reading the lock — the no-lock and cleared paths fail."
     },
@@ -80,7 +90,8 @@
         "keeps the lock when the branch has no upstream",
         "keeps the lock and exits 1 when git fails",
         "keeps the lock for a branch tracking origin/master that was never pushed",
-        "keeps the lock on a detached HEAD"
+        "keeps the lock on a detached HEAD",
+        "keeps the lock unchanged when show-ref fails with a status other than 1"
       ],
       "note": "A git failure exits 0 instead of keeping the lock."
     },
@@ -119,7 +130,8 @@
       "replace": "if (false) keep(",
       "expectRed": [
         "keeps the lock when its content changed during the git checks",
-        "keeps a line appended during the git checks and removes nothing"
+        "keeps a line appended during the git checks and removes nothing",
+        "keeps a line appended during the no-own-line path"
       ],
       "note": "A lock whose content changed during the git checks no longer keeps it."
     },
@@ -141,25 +153,50 @@
     },
     {
       "id": "clear-review-gate-lock-branch-ignored",
-      "find": "const own = lines.filter((l) => l.branch === branch)",
-      "replace": "const own = lines",
+      "find": "const own = live.filter((l) => l.branch === branch)",
+      "replace": "const own = live",
       "expectRed": [
         "keeps a lock armed for another branch and names that branch",
         "keeps a lock in the old format and says to dispatch plan-critic",
-        "keeps the lock when only a ? line exists, whatever branch was pushed"
+        "keeps the lock when only a ? line exists, whatever branch was pushed",
+        "drops gone lines, keeps an existing other branch and exits 1 without an own line",
+        "drops a gone line and keeps the ? line, exit 1"
       ],
       "note": "A line armed for another branch counts as the current branch's line."
     },
     {
       "id": "clear-review-gate-lock-other-lines-dropped",
-      "find": "const rest = lines.filter((l) => l.branch !== branch)",
-      "replace": "const rest = []",
+      "find": "    live.filter((l) => l.branch !== branch),",
+      "replace": "    [],",
       "expectRed": [
         "removes only the pushed branch line and names the branches that stay locked",
         "removes every line of the pushed branch and keeps the other branches",
-        "a push never clears the ? line of a brief without a branch"
+        "a push never clears the ? line of a brief without a branch",
+        "drops a gone branch line and keeps an existing other branch when the own branch was pushed"
       ],
       "note": "A push removes every line, including those of other branches."
+    },
+    {
+      "id": "clear-review-gate-lock-gone-line-kept",
+      "find": "const gone = names.filter((b) => !branchExists(b))",
+      "replace": "const gone = []",
+      "expectRed": [
+        "a pushed branch line clears with a gone branch line, the gone branch is named",
+        "drops a gone branch line and keeps an existing other branch when the own branch was pushed",
+        "deletes a lock of gone branches only, whatever branch is checked out",
+        "drops gone lines, keeps an existing other branch and exits 1 without an own line",
+        "drops a gone line and keeps the ? line, exit 1",
+        "keeps a line appended during the no-own-line path",
+        "keeps the lock unchanged when show-ref fails with a status other than 1"
+      ],
+      "note": "A line of a branch that no longer exists locally stays in the lock."
+    },
+    {
+      "id": "clear-review-gate-lock-show-ref-fault-gone",
+      "find": "    if (err.status === 1) return false\n    throw err",
+      "replace": "    return false",
+      "expectRed": ["keeps the lock unchanged when show-ref fails with a status other than 1"],
+      "note": "A show-ref failure other than exit 1 reads as an absent branch."
     }
   ]
 }
