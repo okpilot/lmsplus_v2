@@ -25,10 +25,11 @@
         "keeps a lock in the old format and says to dispatch plan-critic",
         "keeps the lock when only a ? line exists, whatever branch was pushed",
         "keeps a line appended during the git checks and removes nothing",
+        "keeps a lock of gone branches only, whatever branch is checked out, and advises plan-critic",
+        "keeps the lock of a renamed branch when the script runs on the new name",
         "does not rewrite a lock that holds only an existing other branch",
-        "drops gone lines, keeps an existing other branch and exits 1 without an own line",
-        "drops a gone line and keeps the ? line, exit 1",
-        "keeps a line appended during the no-own-line path",
+        "keeps a gone line and an existing other branch without an own line, naming both",
+        "keeps a gone line and the ? line without an own line, exit 1",
         "keeps the lock unchanged when show-ref fails with a status other than 1"
       ],
       "note": "keep() exits 0 — every kept-lock refusal reports success."
@@ -57,10 +58,10 @@
         "keeps a line appended during the git checks and removes nothing",
         "a pushed branch line clears with a gone branch line, the gone branch is named",
         "drops a gone branch line and keeps an existing other branch when the own branch was pushed",
-        "deletes a lock of gone branches only, whatever branch is checked out",
-        "drops gone lines, keeps an existing other branch and exits 1 without an own line",
-        "drops a gone line and keeps the ? line, exit 1",
-        "keeps a line appended during the no-own-line path"
+        "keeps a lock of gone branches only, whatever branch is checked out, and advises plan-critic",
+        "keeps the lock of a renamed branch when the script runs on the new name",
+        "keeps a gone line and an existing other branch without an own line, naming both",
+        "keeps a gone line and the ? line without an own line, exit 1"
       ],
       "note": "The script exits 1 before reading the lock — the no-lock and cleared paths fail."
     },
@@ -131,8 +132,7 @@
       "replace": "if (false) keep(",
       "expectRed": [
         "keeps the lock when its content changed during the git checks",
-        "keeps a line appended during the git checks and removes nothing",
-        "keeps a line appended during the no-own-line path"
+        "keeps a line appended during the git checks and removes nothing"
       ],
       "note": "A lock whose content changed during the git checks no longer keeps it."
     },
@@ -161,8 +161,8 @@
         "keeps a lock in the old format and says to dispatch plan-critic",
         "keeps the lock when only a ? line exists, whatever branch was pushed",
         "does not rewrite a lock that holds only an existing other branch",
-        "drops gone lines, keeps an existing other branch and exits 1 without an own line",
-        "drops a gone line and keeps the ? line, exit 1"
+        "keeps a gone line and an existing other branch without an own line, naming both",
+        "keeps a gone line and the ? line without an own line, exit 1"
       ],
       "note": "A line armed for another branch counts as the current branch's line."
     },
@@ -185,20 +185,26 @@
       "expectRed": [
         "a pushed branch line clears with a gone branch line, the gone branch is named",
         "drops a gone branch line and keeps an existing other branch when the own branch was pushed",
-        "deletes a lock of gone branches only, whatever branch is checked out",
-        "drops gone lines, keeps an existing other branch and exits 1 without an own line",
-        "drops a gone line and keeps the ? line, exit 1",
-        "keeps a line appended during the no-own-line path",
+        "keeps a lock of gone branches only, whatever branch is checked out, and advises plan-critic",
+        "keeps the lock of a renamed branch when the script runs on the new name",
+        "keeps a gone line and an existing other branch without an own line, naming both",
         "keeps the lock unchanged when show-ref fails with a status other than 1"
       ],
       "note": "A line of a branch that no longer exists locally stays in the lock."
     },
     {
-      "id": "clear-review-gate-lock-rewrite-without-gone",
-      "find": "if (gone.length > 0) commit(lock, original, live, gone)",
-      "replace": "commit(lock, original, live, gone)",
-      "expectRed": ["does not rewrite a lock that holds only an existing other branch"],
-      "note": "The no-own-line path rewrites the lock when no branch is gone."
+      "id": "clear-review-gate-lock-no-own-line-writes",
+      "find": "  if (own.length === 0) {\n",
+      "replace": "  if (own.length === 0) {\n    commit(lock, original, live, gone)\n",
+      "expectRed": [
+        "keeps an empty lock and says to dispatch plan-critic",
+        "keeps a lock of gone branches only, whatever branch is checked out, and advises plan-critic",
+        "keeps the lock of a renamed branch when the script runs on the new name",
+        "does not rewrite a lock that holds only an existing other branch",
+        "keeps a gone line and an existing other branch without an own line, naming both",
+        "keeps a gone line and the ? line without an own line, exit 1"
+      ],
+      "note": "The no-own-line path rewrites the lock."
     },
     {
       "id": "clear-review-gate-lock-show-ref-fault-gone",

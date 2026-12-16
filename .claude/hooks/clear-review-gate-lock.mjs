@@ -4,9 +4,9 @@
 // and that ref's newest reflog entry is a push (subject `update by push`; the push time, not the commit time)
 // in a later second than the newest recorded time of the current branch. The remote is always `origin`; a detached HEAD keeps the lock.
 // Lines of other branches that exist locally stay (named on stdout). Lines of branches whose refs/heads/<branch> is gone
-// (`git show-ref --verify --quiet` exit 1; any other failure keeps the lock) are dropped whenever the lock is written or no line of the current branch exists; the file is deleted when no line remains.
-// `?` lines (brief without a branch) and unparsable lines are never cleared by a push: dispatch plan-critic.
-// Exit 0: no lock, or the lines of the pushed branch or of gone branches removed and nothing blocks the current branch (remaining branches named on stdout). Exit 1: lock kept (reason on stderr); git failures keep the lock.
+// (`git show-ref --verify --quiet` exit 1; any other failure keeps the lock) are dropped only with the current branch's own lines after a verified push; the file is deleted when no line remains.
+// Without a line of the current branch nothing is written. `?` lines (brief without a branch), unparsable lines and gone branches' lines are then never cleared: dispatch plan-critic.
+// Exit 0: no lock, or the current branch's lines (and gone branches' lines) removed (remaining branches named on stdout). Exit 1: lock kept (reason on stderr); git failures keep the lock.
 // Content changed before the final re-read: lock kept.
 
 import { execFileSync } from 'node:child_process'
@@ -96,16 +96,20 @@ try {
   const live = lines.filter((l) => !gone.includes(l.branch))
   const own = live.filter((l) => l.branch === branch)
   if (own.length === 0) {
-    if (live.length === 0 && gone.length === 0)
-      keep('the lock names no branch. Dispatch plan-critic.')
-    if (gone.length > 0) commit(lock, original, live, gone)
-    if (live.length === 0) process.exit(0)
     const armed = [...new Set(live.map((l) => l.branch).filter((b) => b && b !== '?'))]
-    const unknown = live.some((l) => l.branch === null || l.branch === '?')
-    if (armed.length === 0) keep('the lock names no branch. Dispatch plan-critic.')
-    keep(
-      `armed for ${armed.join(', ')}, not ${branch}. Leave it: a round or push of ${armed.join(', ')} clears it.${unknown ? ' Dispatch plan-critic for the ? or unparsable lines.' : ''}`,
-    )
+    const unknown = [
+      ...gone,
+      ...(live.some((l) => l.branch === '?') ? ['?'] : []),
+      ...(live.some((l) => l.branch === null) ? ['unparsable'] : []),
+    ]
+    const parts = []
+    if (armed.length > 0)
+      parts.push(
+        `armed for ${armed.join(', ')}, not ${branch}. Leave it: a round or push of ${armed.join(', ')} clears it.`,
+      )
+    if (unknown.length > 0)
+      parts.push(`Dispatch plan-critic for the gone, ? or unparsable lines: ${unknown.join(', ')}.`)
+    keep(parts.join(' ') || 'the lock names no branch. Dispatch plan-critic.')
   }
   const lockMs = Math.max(...own.map((l) => l.ms))
   const head = git('rev-parse', 'HEAD')
