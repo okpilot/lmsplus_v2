@@ -23,6 +23,8 @@ type UseQuizKeyboardOpts = {
   onTab: (tab: QuestionTab) => void
   /** Visible tab; ↑ / ↓ and Enter act only on the question tab. Resets the highlight when it changes. */
   activeTab?: QuestionTab
+  /** Resets the highlight when this changes (an answer change opens or is kept). */
+  changeCount?: number
 }
 
 /**
@@ -35,12 +37,12 @@ type UseQuizKeyboardOpts = {
 export function useQuizKeyboard(opts: UseQuizKeyboardOpts) {
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
 
-  // Reset the answer highlight on question or tab change. The body doesn't read currentIndex
-  // or activeTab, so biome sees the deps as "unnecessary"; they are the reset triggers.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: currentIndex and activeTab are the reset triggers, not read values
+  // Reset the answer highlight on question, tab or change-count change. The body reads none of
+  // them, so biome sees the deps as "unnecessary"; they are the reset triggers.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: currentIndex, activeTab and changeCount are the reset triggers, not read values
   useEffect(() => {
     setHighlightedIndex(-1)
-  }, [opts.currentIndex, opts.activeTab])
+  }, [opts.currentIndex, opts.activeTab, opts.changeCount])
 
   // The keydown listener attaches once; the Effect Event reads the latest props/state so it
   // never needs re-binding (and so Enter sees the current highlight, not a stale one).

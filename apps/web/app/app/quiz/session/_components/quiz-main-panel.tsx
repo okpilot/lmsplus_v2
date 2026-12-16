@@ -67,7 +67,9 @@ export function QuizMainPanel({
           onSelectionChange={onSelectionChange}
           keyboardHighlightedId={keyboardHighlightedId}
         />
-        {s.isExam && <AnswerSavedCue key={s.questionId} saved={s.answerSaved} />}
+        {s.isExam && (
+          <AnswerSavedCue key={s.questionId} saved={s.answerSaved} changing={s.changing} />
+        )}
       </AnswerDock>
     </div>
   )

@@ -166,3 +166,29 @@ describe('useQuizUI — tab change (#1676)', () => {
     expect(result.current.pendingOptionId).toBeNull()
   })
 })
+
+describe('useQuizUI — change a confirmed answer', () => {
+  it('clears the pick in the same render when the change counter moves', () => {
+    const { result, rerender } = renderUI()
+    act(() => result.current.handleSelectionChange('opt-b'))
+    expect(result.current.pendingOptionId).toBe('opt-b')
+    rerender({
+      feedback: new Map<string, AnswerFeedback>(),
+      currentIndex: 0,
+      changeCount: 1,
+    } as unknown as Parameters<typeof useQuizUI>[0])
+    expect(result.current.pendingOptionId).toBeNull()
+  })
+})
+
+describe('useQuizUI — practice retry after a failed check', () => {
+  it('keeps the pick when the question, tab and change count stay the same', () => {
+    const { result, rerender } = renderUI()
+    act(() => result.current.handleSelectionChange('opt-b'))
+    rerender({
+      feedback: new Map<string, AnswerFeedback>(),
+      currentIndex: 0,
+    } as unknown as Parameters<typeof useQuizUI>[0])
+    expect(result.current.pendingOptionId).toBe('opt-b')
+  })
+})

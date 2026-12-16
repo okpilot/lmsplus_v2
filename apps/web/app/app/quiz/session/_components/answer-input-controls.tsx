@@ -117,14 +117,17 @@ export function McAnswer({
   keyboardHighlightedId,
 }: Readonly<McAnswerProps>) {
   const fb = s.currentFeedback?.questionType === 'multiple_choice' ? s.currentFeedback : null
+  const saved = s.existingAnswer?.selectedOptionId
   return (
     <AnswerOptions
-      key={question.id}
+      // A new change count starts the options over: the local pick is cleared.
+      key={`${question.id}:${s.changeCount}`}
       options={question.options}
       // Options stay clickable mid-RPC (lockedRef prevents re-entry); only a
       // session submit disables them. The card's action slot owns Submit.
       disabled={s.submitting}
-      selectedOptionId={s.existingAnswer?.selectedOptionId ?? null}
+      selectedOptionId={s.changing ? null : (saved ?? null)}
+      savedOptionId={s.changing ? saved : null}
       correctOptionId={fb?.correctOptionId ?? null}
       onSelectionChange={onSelectionChange}
       isExam={s.isExam}

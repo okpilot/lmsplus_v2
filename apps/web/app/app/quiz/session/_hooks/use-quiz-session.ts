@@ -48,6 +48,7 @@ export function useQuizSession(props: Readonly<QuizSessionProps>) {
     onConfirm: s.handleSelectAnswer,
     onTab: ui.setActiveTab,
     activeTab: ui.effectiveTab,
+    changeCount: s.changeCount,
   })
 
   return {

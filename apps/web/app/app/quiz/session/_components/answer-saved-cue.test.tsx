@@ -33,3 +33,11 @@ describe('AnswerSavedCue', () => {
     expect(cue().textContent).toBe('Answer saved')
   })
 })
+
+describe('AnswerSavedCue — while changing', () => {
+  it('says the saved answer counts until a new one is confirmed, and can take focus', () => {
+    render(<AnswerSavedCue saved changing />)
+    expect(cue()).toHaveTextContent('Your saved answer counts until you confirm a new one.')
+    expect(cue()).toHaveAttribute('tabindex', '-1')
+  })
+})

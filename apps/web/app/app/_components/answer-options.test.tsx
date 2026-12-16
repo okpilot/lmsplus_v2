@@ -253,10 +253,10 @@ describe('AnswerOptions', () => {
       // Attempt to switch from the locked selection to another option
       await user.click(screen.getByTestId('option-b'))
       expect(onSelectionChange).not.toHaveBeenCalled()
-      // The original locked selection's exam-locked styling persists on option A
+      // The locked selection keeps its grey look on option A
       const lockedBtn = screen.getByTestId('option-a')
-      expect(lockedBtn.className).toContain('border-primary')
-      expect(lockedBtn.className).toContain('ring-primary')
+      expect(lockedBtn.className).toContain('bg-muted')
+      expect(lockedBtn.className).not.toContain('ring-primary')
       expect(lockedBtn).not.toHaveAttribute('data-result')
       const otherBtn = screen.getByTestId('option-b')
       expect(otherBtn.className).not.toContain('ring-primary')
@@ -380,11 +380,11 @@ describe('AnswerOptions', () => {
       expect(cls).toContain('ring-primary')
     })
 
-    it('gives an exam-locked selected card the same card classes as a selected card', async () => {
+    it('gives an exam-locked card a grey look and a selected card the blue one', async () => {
       const user = userEvent.setup()
       const { unmount } = render(<AnswerOptions options={OPTIONS} disabled={false} />)
       await user.click(screen.getByTestId('option-a'))
-      const selected = screen.getByTestId('option-a').className.split(/\s+/).sort()
+      const selected = screen.getByTestId('option-a').className.split(/\s+/)
       unmount()
       render(
         <AnswerOptions
@@ -395,13 +395,11 @@ describe('AnswerOptions', () => {
           correctOptionId={null}
         />,
       )
-      const locked = screen.getByTestId('option-a').className.split(/\s+/).sort()
-      for (const c of ['border-primary', 'ring-surface', 'ring-primary']) {
-        expect(locked).toContain(c)
-      }
-      expect(locked.filter((c) => c.startsWith('border') || c.startsWith('ring'))).toEqual(
-        selected.filter((c) => c.startsWith('border') || c.startsWith('ring')),
-      )
+      const locked = screen.getByTestId('option-a').className.split(/\s+/)
+      expect(selected).toContain('ring-primary')
+      expect(locked).toContain('bg-muted')
+      expect(locked).not.toContain('ring-primary')
+      expect(locked).not.toContain('border-primary')
     })
 
     it('sets no data-result before a result is shown', () => {

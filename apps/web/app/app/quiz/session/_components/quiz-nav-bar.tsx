@@ -1,8 +1,12 @@
 import { Button } from '@/components/ui/button'
 import { SubmitAnswerButton } from './submit-answer-button'
 
-/** The card's action slot: Submit (with a ghost Next) before an MC answer, a primary Next after, else a ghost Next. */
-export type QuizSlotAction = 'submit' | 'next' | 'none'
+/**
+ * The card's action slot: Submit (with a ghost Next) before an MC answer, a primary Next after, else
+ * a ghost Next. In an exam a confirmed MC answer shows Change Answer beside Next; while changing,
+ * Keep saved answer beside Confirm Answer.
+ */
+export type QuizSlotAction = 'submit' | 'next' | 'none' | 'change' | 'confirm-change'
 
 type QuizNavBarProps = {
   currentIndex: number
@@ -11,22 +15,66 @@ type QuizNavBarProps = {
   canSubmit: boolean
   submitting: boolean
   isExam: boolean
+  /** False while a save of the question is unsettled. */
+  canChange?: boolean
   onPrev: () => void
   onNext: () => void
   onSubmit: () => void
+  onChange?: () => void
+  onKeep?: () => void
 }
 
-function ActionSlot({
+type SlotProps = Omit<QuizNavBarProps, 'currentIndex' | 'totalQuestions' | 'onPrev'> & {
+  isLast: boolean
+}
+
+// Distinct keys: Change Answer and Keep, Next and Confirm must never reuse one DOM button, or
+// focus would stay on a button that now means something else.
+function ChangeSlot({
   action,
+  canChange,
   canSubmit,
   submitting,
-  isExam,
   isLast,
-  onNext,
-  onSubmit,
-}: Readonly<
-  Omit<QuizNavBarProps, 'currentIndex' | 'totalQuestions' | 'onPrev'> & { isLast: boolean }
->) {
+  ...on
+}: Readonly<SlotProps>) {
+  if (action === 'change') {
+    return (
+      <div className="flex gap-2">
+        <Button
+          key="change"
+          type="button"
+          variant="outline"
+          disabled={!canChange}
+          onClick={on.onChange}
+        >
+          Change Answer
+        </Button>
+        <Button key="next" type="button" onClick={on.onNext} disabled={isLast}>
+          Next <span aria-hidden>&rsaquo;</span>
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <div className="flex gap-2">
+      <Button key="keep" type="button" variant="outline" onClick={on.onKeep}>
+        Keep saved answer
+      </Button>
+      <SubmitAnswerButton
+        key="confirm"
+        canSubmit={canSubmit}
+        submitting={submitting}
+        isExam
+        onSubmit={on.onSubmit}
+      />
+    </div>
+  )
+}
+
+function ActionSlot(props: Readonly<SlotProps>) {
+  const { action, canSubmit, submitting, isExam, isLast, onNext, onSubmit } = props
+  if (action === 'change' || action === 'confirm-change') return <ChangeSlot {...props} />
   if (action === 'next') {
     return (
       <Button type="button" onClick={onNext} disabled={isLast}>

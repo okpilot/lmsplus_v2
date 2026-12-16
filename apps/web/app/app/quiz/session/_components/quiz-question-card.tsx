@@ -3,6 +3,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
 import type { QuestionTab } from '../../_components/question-tabs'
 import type { QuizState } from '../_hooks/use-quiz-state'
+import { answerSlotActions } from '../_utils/answer-slot-actions'
 import { canFlagQuestion } from '../_utils/can-flag-question'
 import { slotAction } from '../_utils/slot-action'
 import { QuizCardHeader } from './quiz-card-header'
@@ -78,9 +79,8 @@ export function QuizQuestionCard({
           isExam={s.isExam}
           onPrev={() => s.navigate(-1)}
           onNext={() => s.navigate(1)}
-          onSubmit={async () => {
-            if (pendingOptionId) await s.handleSelectAnswer(pendingOptionId)
-          }}
+          canChange={s.canChange}
+          {...answerSlotActions(s, pendingOptionId)}
         />
       </CardContent>
     </Card>

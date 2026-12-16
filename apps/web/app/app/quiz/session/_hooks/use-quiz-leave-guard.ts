@@ -8,6 +8,8 @@ type Opts = {
   setShowFinishDialog: (open: boolean) => void
   pendingOptionId: string | null
   existingAnswer: unknown
+  /** An exam answer change is open for the question on screen. */
+  changing?: boolean
 }
 
 /**
@@ -21,6 +23,7 @@ export function useQuizLeaveGuard({
   setShowFinishDialog,
   pendingOptionId,
   existingAnswer,
+  changing = false,
 }: Readonly<Opts>) {
   const [discoveryConfirmOpen, setDiscoveryConfirmOpen] = useState(false)
   useQuizNavigationGuard({
@@ -31,7 +34,7 @@ export function useQuizLeaveGuard({
   return {
     discoveryConfirmOpen,
     setDiscoveryConfirmOpen,
-    pendingSelection: pendingOptionId !== null && !existingAnswer,
+    pendingSelection: pendingOptionId !== null && (!existingAnswer || changing),
     openExitConfirm: () => setDiscoveryConfirmOpen(true),
   }
 }

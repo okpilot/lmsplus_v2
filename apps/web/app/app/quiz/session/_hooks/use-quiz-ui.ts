@@ -10,6 +10,8 @@ type UseQuizUIOptions = {
   feedback: FeedbackMapInput
   currentIndex: number
   activeTab?: QuestionTab
+  /** Moves when an answer change opens or is kept; the pick starts over. */
+  changeCount?: number
 }
 
 type UseQuizUIResult = {
@@ -22,6 +24,7 @@ export function useQuizUI({
   feedback,
   currentIndex,
   activeTab,
+  changeCount = 0,
 }: UseQuizUIOptions): UseQuizUIResult {
   const feedbackMap = useMemo(() => {
     const map = new Map<string, { isCorrect: boolean }>()
@@ -35,11 +38,15 @@ export function useQuizUI({
   const [pendingOptionId, setPendingOptionId] = useState<string | null>(null)
   const handleSelectionChange = useCallback((id: string | null) => setPendingOptionId(id), [])
 
-  // Clear pending selection in the same render the question or tab changes: AnswerOptions unmounts
+  // Clear pending selection in the same render the question, tab or change count changes: AnswerOptions unmounts
   // off the Question tab, and an effect would leave one frame where Submit sends the old option.
-  const [resetKey, setResetKey] = useState({ currentIndex, activeTab })
-  if (resetKey.currentIndex !== currentIndex || resetKey.activeTab !== activeTab) {
-    setResetKey({ currentIndex, activeTab })
+  const [resetKey, setResetKey] = useState({ currentIndex, activeTab, changeCount })
+  if (
+    resetKey.currentIndex !== currentIndex ||
+    resetKey.activeTab !== activeTab ||
+    resetKey.changeCount !== changeCount
+  ) {
+    setResetKey({ currentIndex, activeTab, changeCount })
     setPendingOptionId(null)
   }
 
