@@ -33,13 +33,13 @@ export async function loadInternalExamReport(opts: {
 
   if (!questionsResult.ok) redirect('/app/internal-exam?tab=reports')
 
-  redirectOnPageOverflow(
-    '/app/internal-exam/report',
+  redirectOnPageOverflow({
+    basePath: '/app/internal-exam/report',
     sessionId,
     page,
-    questionsResult.totalCount,
-    PAGE_SIZE,
-  )
+    totalCount: questionsResult.totalCount,
+    pageSize: PAGE_SIZE,
+  })
 
   return {
     summary,

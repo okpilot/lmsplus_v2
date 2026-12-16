@@ -145,31 +145,82 @@ describe('canonicalReportBasePath', () => {
 describe('redirectOnPageOverflow', () => {
   it('redirects to the last page when the requested page is past the end', () => {
     // 25 answers / 10 per page = 3 pages; page 5 is out of range → clamp to 3
-    expect(() => redirectOnPageOverflow('/app/quiz/report', VALID_SESSION_ID, 5, 25, 10)).toThrow()
+    expect(() =>
+      redirectOnPageOverflow({
+        basePath: '/app/quiz/report',
+        sessionId: VALID_SESSION_ID,
+        page: 5,
+        totalCount: 25,
+        pageSize: 10,
+      }),
+    ).toThrow()
     expect(mockRedirect).toHaveBeenCalledWith(`/app/quiz/report?session=${VALID_SESSION_ID}&page=3`)
   })
 
   it('does not redirect when the requested page is within range', () => {
-    redirectOnPageOverflow('/app/quiz/report', VALID_SESSION_ID, 2, 25, 10)
+    redirectOnPageOverflow({
+      basePath: '/app/quiz/report',
+      sessionId: VALID_SESSION_ID,
+      page: 2,
+      totalCount: 25,
+      pageSize: 10,
+    })
     expect(mockRedirect).not.toHaveBeenCalled()
   })
 
   it('does not redirect when the requested page equals the last page exactly', () => {
     // 30 answers / 10 per page = 3 pages; page 3 === totalPages → no redirect (strict >)
-    redirectOnPageOverflow('/app/quiz/report', VALID_SESSION_ID, 3, 30, 10)
+    redirectOnPageOverflow({
+      basePath: '/app/quiz/report',
+      sessionId: VALID_SESSION_ID,
+      page: 3,
+      totalCount: 30,
+      pageSize: 10,
+    })
     expect(mockRedirect).not.toHaveBeenCalled()
   })
 
   it('does not redirect on page 1 when there are zero answered questions', () => {
     // Math.max(1, ceil(0/10)) = 1, so page 1 is always valid even with no rows
-    redirectOnPageOverflow('/app/vfr-rt/report', VALID_SESSION_ID, 1, 0, 10)
+    redirectOnPageOverflow({
+      basePath: '/app/vfr-rt/report',
+      sessionId: VALID_SESSION_ID,
+      page: 1,
+      totalCount: 0,
+      pageSize: 10,
+    })
     expect(mockRedirect).not.toHaveBeenCalled()
   })
 
   it('preserves the supplied base path in the redirect target', () => {
-    expect(() => redirectOnPageOverflow('/app/vfr-rt/report', VALID_SESSION_ID, 9, 5, 10)).toThrow()
+    expect(() =>
+      redirectOnPageOverflow({
+        basePath: '/app/vfr-rt/report',
+        sessionId: VALID_SESSION_ID,
+        page: 9,
+        totalCount: 5,
+        pageSize: 10,
+      }),
+    ).toThrow()
     expect(mockRedirect).toHaveBeenCalledWith(
       `/app/vfr-rt/report?session=${VALID_SESSION_ID}&page=1`,
+    )
+  })
+
+  it('keeps the sitting in the redirect URL when a sitting id is supplied', () => {
+    const SITTING = '99999999-8888-4777-8666-555555555555'
+    expect(() =>
+      redirectOnPageOverflow({
+        basePath: '/app/admin/internal-exams/report',
+        sessionId: VALID_SESSION_ID,
+        page: 5,
+        totalCount: 25,
+        pageSize: 10,
+        sittingId: SITTING,
+      }),
+    ).toThrow()
+    expect(mockRedirect).toHaveBeenCalledWith(
+      `/app/admin/internal-exams/report?session=${VALID_SESSION_ID}&page=3&sitting=${SITTING}`,
     )
   })
 })
