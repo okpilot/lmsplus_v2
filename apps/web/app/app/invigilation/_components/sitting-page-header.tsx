@@ -11,24 +11,22 @@ import { LogIncidentButton } from './log-incident-button'
 import { SittingActions } from './sitting-actions'
 
 function headerActions(view: SittingView) {
-  const manage =
+  const manageLink = (className: string) =>
     canManageSitting(view.viewer) && view.sitting ? (
-      <Link
-        href={`${SITTING_BASE}/${view.sitting.id}`}
-        className="text-body underline underline-offset-4"
-      >
+      <Link href={`${SITTING_BASE}/${view.sitting.id}`} className={className}>
         Manage in sitting admin
       </Link>
     ) : null
-  if (view.degraded) return manage
+  const plain = 'text-body underline underline-offset-4'
+  if (view.degraded) return manageLink(plain)
   const s = view.sitting
   const log = canLogIncident(s.status)
   const actions = hasSittingActions(s.status)
   const counts = startCounts(view.roster.rows)
-  if (!log && !actions) return manage
+  if (!log && !actions) return manageLink(plain)
   return (
-    <>
-      {manage}
+    <div className="flex flex-wrap items-start gap-2">
+      {manageLink(`flex h-(--control-h) items-center max-sm:w-full ${plain}`)}
       {log && <LogIncidentButton sittingId={s.id} />}
       {actions && (
         <SittingActions
@@ -41,7 +39,7 @@ function headerActions(view: SittingView) {
           unstartedCodes={s.unstartedCodes}
         />
       )}
-    </>
+    </div>
   )
 }
 
