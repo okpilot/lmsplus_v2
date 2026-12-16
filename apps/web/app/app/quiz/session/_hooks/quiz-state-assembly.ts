@@ -72,6 +72,7 @@ export function assembleQuizState(input: AssembleQuizStateInput) {
     // The finish dialog reports submit/check failures only, never a background save or claim error.
     submitError: p.error ?? null,
     isExam: input.isExam,
+    answerSaved: input.isExam && 'savedIds' in p && p.savedIds.has(questionId),
     examMode: input.examMode,
     submitting: p.submitting,
     pendingAction: p.pendingAction,

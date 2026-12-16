@@ -5,6 +5,7 @@ import { canOpenFigure } from '../_hooks/tools/use-viewer-guard'
 import type { QuizState } from '../_hooks/use-quiz-state'
 import { AnswerDock } from './answer-dock'
 import { AnswerInput } from './answer-input'
+import { AnswerSavedCue } from './answer-saved-cue'
 import { QuizTabContent } from './quiz-tab-content'
 
 type QuizMainPanelProps = {
@@ -66,6 +67,7 @@ export function QuizMainPanel({
           onSelectionChange={onSelectionChange}
           keyboardHighlightedId={keyboardHighlightedId}
         />
+        {s.isExam && <AnswerSavedCue key={s.questionId} saved={s.answerSaved} />}
       </AnswerDock>
     </div>
   )

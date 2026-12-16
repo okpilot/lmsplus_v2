@@ -2,7 +2,11 @@
 
 import type { QuizPendingAction } from '../../session/_hooks/use-quiz-submit'
 import { ConfirmPanel } from './confirm-panel'
-import { getDiscardConfirmMessage, getSubmitConfirmMessage } from './finish-quiz-dialog-helpers'
+import {
+  getDiscardConfirmMessage,
+  getSubmitConfirmMessage,
+  isSubmitWarningShown,
+} from './finish-quiz-dialog-helpers'
 
 type SubmitConfirmProps = {
   confirming: boolean
@@ -25,7 +29,7 @@ export function SubmitConfirm({
   onSubmit,
   onCancel,
 }: Readonly<SubmitConfirmProps>) {
-  if (!confirming || unanswered <= 0 || timeExpired) return null
+  if (!isSubmitWarningShown({ confirmingSubmit: confirming, unanswered, timeExpired })) return null
   return (
     <ConfirmPanel
       message={getSubmitConfirmMessage({ unanswered, isExam })}

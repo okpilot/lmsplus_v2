@@ -8,12 +8,21 @@ import type { DraftAnswer } from '../../types'
 // answersRef.current must alias answers — that's the production invariant
 // (use-exam-answer-buffer keeps the ref pointing at the live Map). Keeping the
 // mocks aligned prevents buffer-sync regressions from being silently masked.
-const { mockRecordAnswer, mockDropAnswer, mockAnswers, mockAnswersRef } = vi.hoisted(() => {
+const {
+  mockRecordAnswer,
+  mockDropAnswer,
+  mockMarkSaved,
+  mockSavedIds,
+  mockAnswers,
+  mockAnswersRef,
+} = vi.hoisted(() => {
   const mockAnswers = new Map<string, DraftAnswer>()
   const mockAnswersRef = { current: mockAnswers }
   return {
     mockRecordAnswer: vi.fn(),
     mockDropAnswer: vi.fn(),
+    mockMarkSaved: vi.fn(),
+    mockSavedIds: new Set<string>(),
     mockAnswers,
     mockAnswersRef,
   }
@@ -25,6 +34,8 @@ vi.mock('./use-exam-answer-buffer', () => ({
     answersRef: mockAnswersRef,
     recordAnswer: mockRecordAnswer,
     dropAnswer: mockDropAnswer,
+    markSaved: mockMarkSaved,
+    savedIds: mockSavedIds,
   }),
 }))
 
@@ -116,6 +127,7 @@ function makeSubmitResult(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.resetAllMocks()
   mockAnswers.clear()
+  mockSavedIds.clear()
   mockAnswersRef.current = mockAnswers
   mockUseQuizSubmit.mockReturnValue(makeSubmitResult())
 })
@@ -319,5 +331,32 @@ describe('useExamPipeline — rejected re-sent answers', () => {
     renderHook(() => useExamPipeline(makeOpts()))
     const callArg = mockUseQuizSubmit.mock.calls[0]?.[0] as Record<string, unknown>
     expect(callArg.dropAnswer).toBe(mockDropAnswer)
+  })
+})
+
+describe('useExamPipeline — saved answers', () => {
+  it('exposes the ids of the answers the server has saved', () => {
+    mockSavedIds.add(Q1)
+    const { result } = renderHook(() => useExamPipeline(makeOpts()))
+    expect(result.current.savedIds).toBe(mockSavedIds)
+  })
+
+  it('marks the question saved once the background save ends saved', async () => {
+    mockRecordAnswer.mockReturnValue(true)
+    const onAnswerRecorded = vi.fn(async () => 'saved' as const)
+    const { result } = renderHook(() => useExamPipeline({ ...makeOpts(), onAnswerRecorded }))
+    await result.current.handleSelectAnswer('opt-a')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(mockMarkSaved).toHaveBeenCalledWith(Q1)
+  })
+
+  it('does not mark the question saved when the background save is rejected', async () => {
+    mockRecordAnswer.mockReturnValue(true)
+    const onAnswerRecorded = vi.fn(async () => 'rejected' as const)
+    const { result } = renderHook(() => useExamPipeline({ ...makeOpts(), onAnswerRecorded }))
+    await result.current.handleSelectAnswer('opt-a')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(onAnswerRecorded).toHaveBeenCalledOnce()
+    expect(mockMarkSaved).not.toHaveBeenCalled()
   })
 })

@@ -137,6 +137,14 @@ export function buildFinishDialogHandlers(deps: {
   }
 }
 
+export function isSubmitWarningShown(opts: {
+  confirmingSubmit: boolean
+  unanswered: number
+  timeExpired?: boolean
+}): boolean {
+  return opts.confirmingSubmit && opts.unanswered > 0 && !opts.timeExpired
+}
+
 export function getSubmitConfirmMessage(opts: { unanswered: number; isExam?: boolean }): string {
   const noun = opts.unanswered === 1 ? 'question is' : 'questions are'
   const fate = opts.isExam ? 'marked wrong' : 'skipped'

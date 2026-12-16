@@ -19,6 +19,7 @@ type DialogFooterProps = {
   timeExpired?: boolean
   canDismiss: boolean
   canDiscard: boolean
+  submitWarningShown: boolean
   onSubmitClick: () => void
   onSave: () => void
   onDiscardOpen: () => void
@@ -65,6 +66,7 @@ export function DialogFooter({
   timeExpired,
   canDismiss,
   canDiscard,
+  submitWarningShown,
   onSubmitClick,
   onSave,
   onDiscardOpen,
@@ -75,13 +77,15 @@ export function DialogFooter({
   const submitLabel = getSubmitButtonLabel({ isSubmitting, isExam, examLabel, answeredCount })
   return (
     <div className="mt-6 flex flex-col gap-2">
-      <FooterButton
-        onClick={onSubmitClick}
-        disabled={submitting || (answeredCount === 0 && !timeExpired)}
-        busy={isSubmitting}
-      >
-        {submitLabel}
-      </FooterButton>
+      {!submitWarningShown && (
+        <FooterButton
+          onClick={onSubmitClick}
+          disabled={submitting || (answeredCount === 0 && !timeExpired)}
+          busy={isSubmitting}
+        >
+          {submitLabel}
+        </FooterButton>
+      )}
       {!isExam && (
         <FooterButton variant="outline" onClick={onSave} disabled={submitting} busy={isSaving}>
           {getSaveButtonLabel({ isSaving })}
@@ -92,7 +96,7 @@ export function DialogFooter({
           {getDiscardButtonLabel({ isExam, examLabel })}
         </FooterButton>
       )}
-      {canDismiss && (
+      {canDismiss && !submitWarningShown && (
         <FooterButton variant="outline" onClick={onClose} disabled={submitting}>
           {getReturnButtonLabel({ isExam, examLabel })}
         </FooterButton>

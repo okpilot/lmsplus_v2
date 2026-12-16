@@ -4,9 +4,10 @@ import { buildExamAnswerHandlers } from './exam-answer-handlers'
 const recordAnswer = vi.fn()
 const dropAnswer = vi.fn()
 const getQuestionId = vi.fn()
+const markSaved = vi.fn()
 
 function build(onRecorded?: Parameters<typeof buildExamAnswerHandlers>[0]['onRecorded']) {
-  return buildExamAnswerHandlers({ recordAnswer, getQuestionId, dropAnswer, onRecorded })
+  return buildExamAnswerHandlers({ recordAnswer, getQuestionId, dropAnswer, markSaved, onRecorded })
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
@@ -93,5 +94,53 @@ describe('buildExamAnswerHandlers — refused save', () => {
     getQuestionId.mockReturnValue('q1')
     const pending = new Promise<'rejected'>(() => {})
     expect(await build(() => pending).handleSelectAnswer('opt-a')).toBe(true)
+  })
+})
+
+describe('buildExamAnswerHandlers — saved cue', () => {
+  it('marks the answered question saved when its save ends saved, even after navigation', async () => {
+    recordAnswer.mockReturnValue(true)
+    getQuestionId.mockReturnValue('q1')
+    const onRecorded = vi.fn(async () => {
+      getQuestionId.mockReturnValue('q2')
+      return 'saved' as const
+    })
+    await build(onRecorded).handleSelectAnswer('opt-a')
+    await flush()
+    expect(markSaved).toHaveBeenCalledWith('q1')
+    expect(markSaved).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['rejected', 'failed', undefined] as const)(
+    'does not mark the question saved when the save ends %s',
+    async (outcome) => {
+      recordAnswer.mockReturnValue(true)
+      getQuestionId.mockReturnValue('q1')
+      const onRecorded = vi.fn(async () => outcome)
+      await build(onRecorded).handleSelectAnswer('opt-a')
+      await flush()
+      expect(onRecorded).toHaveBeenCalledOnce()
+      expect(markSaved).not.toHaveBeenCalled()
+    },
+  )
+
+  it('does not mark the question saved while the save is still running', async () => {
+    recordAnswer.mockReturnValue(true)
+    getQuestionId.mockReturnValue('q1')
+    const pending = new Promise<'saved'>(() => {})
+    await build(() => pending).handleSelectAnswer('opt-a')
+    await flush()
+    expect(markSaved).not.toHaveBeenCalled()
+    expect(dropAnswer).not.toHaveBeenCalled()
+  })
+
+  it('does not mark a locked answer saved', async () => {
+    recordAnswer.mockReturnValue(false)
+    getQuestionId.mockReturnValue('q1')
+    const onRecorded = vi.fn(async () => 'saved' as const)
+    await build(onRecorded).handleSelectAnswer('opt-a')
+    await flush()
+    expect(onRecorded).not.toHaveBeenCalled()
+    expect(markSaved).not.toHaveBeenCalled()
   })
 })

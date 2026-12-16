@@ -274,11 +274,11 @@ describe('FinishQuizDialog', () => {
     expect(screen.queryByText(/are you sure\?/i)).not.toBeInTheDocument()
   })
 
-  it('clears both confirmations when Return to Quiz is clicked during unanswered flow', () => {
+  it('clears the unanswered confirmation when Go back is clicked', () => {
     renderDialog({ answeredCount: 3, totalQuestions: 5 })
     fireEvent.click(screen.getByRole('button', { name: /submit quiz/i }))
     expect(screen.getByText(/unanswered/i)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /return to quiz/i }))
+    fireEvent.click(screen.getByRole('button', { name: /go back/i }))
     expect(screen.queryByText(/unanswered/i)).not.toBeInTheDocument()
   })
 
@@ -504,10 +504,11 @@ describe('FinishQuizDialog', () => {
         onDiscard={vi.fn()}
       />,
     )
-    // Both the inline "Submit anyway" and the main "Submit Quiz" button show "Submitting..."
+    // The warning button is the only one left; it shows "Submitting..." and every button is disabled.
     const submittingBtns = screen.getAllByRole('button', { name: /submitting\.\.\./i })
-    expect(submittingBtns.length).toBeGreaterThanOrEqual(1)
-    expect(submittingBtns[0]).toBeInTheDocument()
+    expect(submittingBtns).toHaveLength(1)
+    expect(submittingBtns[0]).toBeDisabled()
+    expect(screen.getByRole('button', { name: /go back/i })).toBeDisabled()
   })
 
   it('does not mark the "Submit anyway" confirm button busy during an unrelated action', () => {
@@ -814,5 +815,77 @@ describe('FinishQuizDialog floating surface', () => {
     const el = screen.getByRole('dialog', { name: /finish quiz/i })
     expect(el).toHaveClass('ring-surface', 'shadow-overlay')
     expect(el.className).not.toMatch(/(^|\s)border(\s|$)/)
+  })
+})
+
+describe('FinishQuizDialog — one decision point during the unanswered warning', () => {
+  const footerSubmit = () =>
+    screen.queryByRole('button', { name: /^submit (quiz|practice exam)$/i })
+  const footerReturn = () => screen.queryByRole('button', { name: /^return to /i })
+
+  it('shows only Submit anyway and Go back as the choice while the warning is up', () => {
+    renderDialog({ answeredCount: 3, totalQuestions: 5 })
+    expect(footerSubmit()).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^submit quiz$/i }))
+    expect(screen.getByRole('button', { name: /submit anyway/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /go back/i })).toBeInTheDocument()
+    expect(footerSubmit()).toBeNull()
+    expect(footerReturn()).toBeNull()
+  })
+
+  it('hides the exam footer Submit and Return while the warning is up', () => {
+    renderDialog({ isExam: true, examMode: 'mock_exam', answeredCount: 3, totalQuestions: 5 })
+    fireEvent.click(screen.getByRole('button', { name: /^submit practice exam$/i }))
+    expect(screen.getByRole('button', { name: /submit anyway/i })).toBeInTheDocument()
+    expect(footerSubmit()).toBeNull()
+    expect(footerReturn()).toBeNull()
+  })
+
+  it('brings the footer Submit and Return back after Go back', () => {
+    renderDialog({ answeredCount: 3, totalQuestions: 5 })
+    fireEvent.click(screen.getByRole('button', { name: /^submit quiz$/i }))
+    expect(footerSubmit()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /go back/i }))
+    expect(footerSubmit()).toBeInTheDocument()
+    expect(footerReturn()).toBeInTheDocument()
+  })
+
+  it('keeps Save for Later and Discard during the warning', () => {
+    renderDialog({ answeredCount: 3, totalQuestions: 5 })
+    fireEvent.click(screen.getByRole('button', { name: /^submit quiz$/i }))
+    expect(footerSubmit()).toBeNull()
+    expect(screen.getByRole('button', { name: /save for later/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /discard quiz/i })).toBeInTheDocument()
+  })
+
+  it('keeps the footer Submit when time has expired', () => {
+    renderDialog({
+      isExam: true,
+      examMode: 'mock_exam',
+      timeExpired: true,
+      answeredCount: 3,
+      totalQuestions: 5,
+    })
+    expect(screen.queryByText(/unanswered/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^submit practice exam$/i })).toBeInTheDocument()
+  })
+
+  it('shows "Submitting..." on Submit anyway only, with both warning buttons disabled', () => {
+    const base = {
+      open: true,
+      answeredCount: 3,
+      totalQuestions: 5,
+      onSubmit: vi.fn(),
+      onCancel: vi.fn(),
+      onSave: vi.fn(),
+      onDiscard: vi.fn(),
+    }
+    const { rerender } = render(<FinishQuizDialog {...base} submitting={false} />)
+    fireEvent.click(screen.getByRole('button', { name: /^submit quiz$/i }))
+    rerender(<FinishQuizDialog {...base} submitting pendingAction="submit" />)
+    const busy = screen.getAllByRole('button', { name: /submitting\.\.\./i })
+    expect(busy).toHaveLength(1)
+    expect(busy[0]).toBeDisabled()
+    expect(screen.getByRole('button', { name: /go back/i })).toBeDisabled()
   })
 })
