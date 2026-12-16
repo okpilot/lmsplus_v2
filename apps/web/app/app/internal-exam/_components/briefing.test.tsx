@@ -9,7 +9,6 @@ function row(over: Partial<AvailableInternalExam> = {}): AvailableInternalExam {
     subjectId: 'subj-1',
     subjectName: 'Air Law',
     subjectShort: '010',
-    expiresAt: '2026-11-29T23:00:00.000Z',
     issuedAt: '2026-11-29T09:00:00.000Z',
     admitted: true,
     briefing: { totalQuestions: 20, timeLimitSeconds: 3600, passMark: 75 },

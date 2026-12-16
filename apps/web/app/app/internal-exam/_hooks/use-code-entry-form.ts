@@ -22,12 +22,11 @@ type Declaration = ReturnType<typeof declarationFor>
 
 export function canStartExam(input: {
   code: string
-  hasSitting: boolean
   declaration: Declaration | null
   accepted: boolean
 }): boolean {
   if (!ALLOWED_RE.test(input.code)) return false
-  return !input.hasSitting || (input.declaration !== null && input.accepted)
+  return input.declaration !== null && input.accepted
 }
 
 function useAcceptedDeclaration(declaration: Declaration | null) {
@@ -90,11 +89,11 @@ export function useCodeEntryForm(
   onOpenChange: (open: boolean) => void,
 ) {
   const [code, setCode] = useState('')
-  const mode = row.sitting?.mode ?? null
+  const mode = row.sitting.mode
   const declaration = mode ? declarationFor(mode) : null
   const { accepted, setAccepted } = useAcceptedDeclaration(declaration)
   const startState = useCodeEntryStart(code, accepted ? declaration?.version : undefined)
-  const canStart = canStartExam({ code, hasSitting: row.sitting !== null, declaration, accepted })
+  const canStart = canStartExam({ code, declaration, accepted })
   const handlers = useCodeEntryHandlers({
     code,
     canStart,

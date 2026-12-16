@@ -58,16 +58,21 @@ vi.mock('@/components/ui/dialog', () => ({
 import type { AvailableInternalExam } from '../queries'
 import { CodeEntryModal, focusCodeInput } from './code-entry-modal'
 
-const LEGACY_ROW: AvailableInternalExam = {
-  id: 'code-legacy',
+const BASE_ROW: AvailableInternalExam = {
+  id: 'code-base',
   subjectId: 'subj-1',
   subjectName: 'Air Law',
   subjectShort: 'ALW',
-  expiresAt: '2026-11-29T23:00:00.000Z',
   issuedAt: '2026-11-29T09:00:00.000Z',
   admitted: true,
-  briefing: null,
-  sitting: null,
+  briefing: { totalQuestions: 20, timeLimitSeconds: 3600, passMark: 75 },
+  sitting: {
+    id: 'sit-1',
+    scheduledAt: '2026-11-29T09:00:00.000Z',
+    mode: 'remote',
+    status: 'open',
+    permittedMaterials: 'Calculator',
+  },
 }
 
 function sittingRow(
@@ -75,7 +80,7 @@ function sittingRow(
   over: Partial<AvailableInternalExam> = {},
 ): AvailableInternalExam {
   return {
-    ...LEGACY_ROW,
+    ...BASE_ROW,
     id: `code-${mode}`,
     briefing: { totalQuestions: 20, timeLimitSeconds: 3600, passMark: 75 },
     sitting: {
@@ -89,7 +94,7 @@ function sittingRow(
   }
 }
 
-function renderModal(row: AvailableInternalExam = LEGACY_ROW, open = true) {
+function renderModal(row: AvailableInternalExam = BASE_ROW, open = true) {
   const onOpenChange = vi.fn()
   const utils = render(<CodeEntryModal open={open} onOpenChange={onOpenChange} row={row} />)
   return { ...utils, onOpenChange }
@@ -150,9 +155,15 @@ describe('CodeEntryModal', () => {
     renderModal()
     const input = screen.getByTestId('code-input') as HTMLInputElement
     await userEvent.type(input, 'ABCD2345')
+    await userEvent.click(checkbox())
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
 
-    await waitFor(() => expect(mockStartInternalExam).toHaveBeenCalledWith({ code: 'ABCD2345' }))
+    await waitFor(() =>
+      expect(mockStartInternalExam).toHaveBeenCalledWith({
+        code: 'ABCD2345',
+        declarationVersion: 'remote-v1',
+      }),
+    )
   })
 
   it('navigates to /app/quiz/session/<id> on success without writing sessionStorage', async () => {
@@ -161,6 +172,7 @@ describe('CodeEntryModal', () => {
     renderModal()
     const input = screen.getByTestId('code-input') as HTMLInputElement
     await userEvent.type(input, 'ABCD2345')
+    await userEvent.click(checkbox())
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
 
     await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith('/app/quiz/session/sess-abc'))
@@ -178,6 +190,7 @@ describe('CodeEntryModal', () => {
     renderModal()
     const input = screen.getByTestId('code-input')
     await userEvent.type(input, 'ABCD2345')
+    await userEvent.click(checkbox())
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
 
     const offer = await screen.findByRole('button', {
@@ -204,6 +217,7 @@ describe('CodeEntryModal', () => {
     renderModal()
     const input = screen.getByTestId('code-input')
     await userEvent.type(input, 'ABCD2345')
+    await userEvent.click(checkbox())
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
     await screen.findByRole('button', { name: /save quiz for later and start exam/i })
     await waitFor(() => expect(input).toBeEnabled())
@@ -216,7 +230,10 @@ describe('CodeEntryModal', () => {
     expect(screen.queryByText('Another session is active')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
     await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith('/app/quiz/session/sess-new'))
-    expect(mockStartInternalExam).toHaveBeenLastCalledWith({ code: 'ABCD2349' })
+    expect(mockStartInternalExam).toHaveBeenLastCalledWith({
+      code: 'ABCD2349',
+      declarationVersion: 'remote-v1',
+    })
     expect(mockSaveBlocking).not.toHaveBeenCalled()
   })
 
@@ -234,6 +251,7 @@ describe('CodeEntryModal', () => {
     renderModal()
     const input = screen.getByTestId('code-input')
     await userEvent.type(input, 'ABCD2345')
+    await userEvent.click(checkbox())
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
 
     const offer = await screen.findByRole('button', {
@@ -250,6 +268,7 @@ describe('CodeEntryModal', () => {
     renderModal()
     const input = screen.getByTestId('code-input') as HTMLInputElement
     await userEvent.type(input, 'ABCD2345')
+    await userEvent.click(checkbox())
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
 
     await waitFor(() =>
@@ -264,6 +283,7 @@ describe('CodeEntryModal', () => {
     mockStartInternalExam.mockResolvedValue({ success: false, error: 'This code has expired.' })
     renderModal()
     await userEvent.type(screen.getByTestId('code-input'), 'ABCD2345')
+    await userEvent.click(checkbox())
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
 
     const alert = await screen.findByRole('alert')
@@ -290,6 +310,7 @@ describe('CodeEntryModal', () => {
     )
     renderModal()
     await userEvent.type(screen.getByTestId('code-input'), 'ABCD2345')
+    await userEvent.click(checkbox())
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
     await waitFor(() => expect(mockGetActivePracticeSession).toHaveBeenCalled())
     expect(scrollIntoView).not.toHaveBeenCalled()
@@ -318,6 +339,7 @@ describe('CodeEntryModal', () => {
     renderModal()
     const input = screen.getByTestId('code-input') as HTMLInputElement
     await userEvent.type(input, 'ABCD2345')
+    await userEvent.click(checkbox())
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
 
     await waitFor(() =>
@@ -340,6 +362,7 @@ describe('CodeEntryModal', () => {
     renderModal()
     const input = screen.getByTestId('code-input') as HTMLInputElement
     await userEvent.type(input, 'ABCD2345')
+    await userEvent.click(checkbox())
 
     const form = screen.getByTestId('code-entry-form')
     // Dispatch two submit events back-to-back without awaiting the transition.
@@ -359,6 +382,7 @@ describe('CodeEntryModal', () => {
     renderModal()
     const input = screen.getByTestId('code-input') as HTMLInputElement
     await userEvent.type(input, 'ABCD2345')
+    await userEvent.click(checkbox())
 
     const form = screen.getByTestId('code-entry-form')
 
@@ -381,6 +405,7 @@ describe('CodeEntryModal', () => {
     renderModal()
     const input = screen.getByTestId('code-input') as HTMLInputElement
     await userEvent.type(input, 'ABCD2345')
+    await userEvent.click(checkbox())
 
     const form = screen.getByTestId('code-entry-form')
 
@@ -410,6 +435,7 @@ describe('CodeEntryModal', () => {
     const { onOpenChange } = renderModal()
     const input = screen.getByTestId('code-input')
     await userEvent.type(input, 'ABCD2345')
+    await userEvent.click(checkbox())
     await userEvent.click(screen.getByRole('button', { name: /start exam/i }))
     const offer = await screen.findByRole('button', {
       name: /save quiz for later and start exam/i,
@@ -444,20 +470,6 @@ describe('CodeEntryModal', () => {
     await typeCode('ABCD')
     await userEvent.click(checkbox())
     expect(startButton()).toBeDisabled()
-  })
-
-  it('shows no checkbox, briefing or declaration for a legacy row, and starts without a version', async () => {
-    mockStartInternalExam.mockResolvedValue({ success: true, sessionId: 'sess-1' })
-    renderModal(LEGACY_ROW)
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
-    expect(screen.queryByText('Permitted materials')).not.toBeInTheDocument()
-    expect(screen.queryByText(/I am the person named on this account/i)).not.toBeInTheDocument()
-    await typeCode()
-    expect(startButton()).toBeEnabled()
-    await userEvent.click(startButton())
-    await waitFor(() => expect(mockStartInternalExam).toHaveBeenCalledTimes(1))
-    expect(mockStartInternalExam.mock.calls[0]?.[0]).toEqual({ code: 'ABCD2345' })
-    expect(mockStartInternalExam.mock.calls[0]?.[0]).not.toHaveProperty('declarationVersion')
   })
 
   it('shows the 5 remote declaration items including the camera clause', () => {

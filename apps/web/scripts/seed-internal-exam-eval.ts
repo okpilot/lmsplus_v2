@@ -7,10 +7,8 @@
  * - Student user (student@lmsplus.local / student123!)
  * - MET subject + topic + subtopic, 12 ACTIVE questions
  * - An ENABLED exam_config (10 questions, 30-min timer, 70% pass) + one distribution
- * - A pre-issued, unconsumed internal-exam code EXAMTEST for the student
  *
- * So the student can log in, start the internal exam with code EXAMTEST, answer a
- * question, reload mid-exam, and verify the resume prompt reads "Internal Exam".
+ * The admin issues the student's code from a sitting.
  *
  * Run AFTER `pnpm supabase db reset` (repo root). Idempotent (safe to re-run).
  * Usage: cd apps/web && npx tsx scripts/seed-internal-exam-eval.ts
@@ -50,7 +48,6 @@ const ADMIN_PASSWORD = 'admin123!'
 const STUDENT_EMAIL = 'student@lmsplus.local'
 const STUDENT_PASSWORD = 'student123!'
 
-const EXAM_CODE = 'EXAMTEST' // 8 chars, Crockford alphabet (no I/O/0/1)
 const TOTAL_QUESTIONS = 10
 const QUESTION_POOL = 12 // > TOTAL_QUESTIONS so sampling always succeeds
 
@@ -295,40 +292,12 @@ async function seed() {
   }
   console.log(`  Exam config: ${cfg.id} (enabled, ${TOTAL_QUESTIONS}Q / 30min / 70%)`)
 
-  // 7. Pre-issue an internal-exam code for the student (fresh, unconsumed, +7d).
-  // Service-role insert bypasses the RLS no-INSERT policy; reset consumed/voided
-  // state on re-run so the code is always startable.
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
-  const { error: codeErr } = await db.from('internal_exam_codes').upsert(
-    {
-      code: EXAM_CODE,
-      subject_id: met.id,
-      student_id: studentId,
-      issued_by: adminId,
-      organization_id: org.id,
-      expires_at: expiresAt,
-      consumed_at: null,
-      consumed_session_id: null,
-      voided_at: null,
-      voided_by: null,
-      void_reason: null,
-      deleted_at: null,
-    },
-    { onConflict: 'code' },
-  )
-  if (codeErr) throw new Error(`Internal exam code: ${codeErr.message}`)
-
   console.log('\n--- INTERNAL EXAM EVAL READY ---')
   console.log(`\nStudent login: ${STUDENT_EMAIL} / ${STUDENT_PASSWORD}`)
   console.log(`Admin login:   ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`)
-  console.log(`\nInternal exam code (for the student): ${EXAM_CODE}`)
+  console.log('\nThe admin issues a code from a sitting.')
   console.log('\nDev server:  http://localhost:3000')
   console.log('Student entry: http://localhost:3000/app/internal-exam')
-  console.log('\nFlow to test the resume label (#592):')
-  console.log('  1. Log in as the student.')
-  console.log('  2. Go to /app/internal-exam, start the exam with code EXAMTEST.')
-  console.log('  3. Answer a question, then RELOAD the page mid-exam.')
-  console.log('  4. The resume prompt should read "Internal Exam" (not "Practice Exam").\n')
 }
 
 seed().catch((err) => {

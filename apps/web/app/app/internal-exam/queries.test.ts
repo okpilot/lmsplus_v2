@@ -84,6 +84,10 @@ describe('listAvailableInternalExams', () => {
           subject_short: 'ALW',
           expires_at: '2026-05-01T12:00:00.000Z',
           issued_at: '2026-04-29T12:00:00.000Z',
+          sitting_id: 'sit-1',
+          sitting_scheduled_at: '2026-05-01T09:00:00.000Z',
+          sitting_mode: 'remote',
+          sitting_status: 'open',
         },
       ],
       error: null,
@@ -99,9 +103,14 @@ describe('listAvailableInternalExams', () => {
           subjectId: 'sub-1',
           subjectName: 'Air Law',
           subjectShort: 'ALW',
-          expiresAt: '2026-05-01T12:00:00.000Z',
           issuedAt: '2026-04-29T12:00:00.000Z',
-          sitting: null,
+          sitting: {
+            id: 'sit-1',
+            scheduledAt: '2026-05-01T09:00:00.000Z',
+            mode: 'remote',
+            status: 'open',
+            permittedMaterials: null,
+          },
           briefing: null,
           admitted: false,
         },
@@ -126,6 +135,10 @@ describe('listAvailableInternalExams', () => {
           subject_short: 'ALW',
           expires_at: '2026-05-01T12:00:00.000Z',
           issued_at: '2026-04-29T12:00:00.000Z',
+          sitting_id: 'sit-1',
+          sitting_scheduled_at: '2026-05-01T09:00:00.000Z',
+          sitting_mode: 'remote',
+          sitting_status: 'open',
         },
       ],
       error: null,
@@ -146,7 +159,6 @@ describe('listAvailableInternalExams', () => {
         'subjectId',
         'subjectName',
         'subjectShort',
-        'expiresAt',
         'issuedAt',
         'sitting',
         'briefing',
@@ -171,6 +183,10 @@ describe('listAvailableInternalExams', () => {
           subject_short: '',
           expires_at: '2026-05-01T12:00:00.000Z',
           issued_at: '2026-04-29T12:00:00.000Z',
+          sitting_id: 'sit-1',
+          sitting_scheduled_at: '2026-05-01T09:00:00.000Z',
+          sitting_mode: 'remote',
+          sitting_status: 'open',
         },
       ],
       error: null,
@@ -481,21 +497,38 @@ describe('listAvailableInternalExams sitting mapping', () => {
     expect(result.data[0]?.sitting?.status).toBe('open')
   })
 
-  it('maps a legacy code (null sitting_id) to sitting null', async () => {
-    mockRpc.mockResolvedValue({
-      data: [
-        {
-          ...base,
-          sitting_id: null,
-          sitting_scheduled_at: null,
-          sitting_mode: null,
-          sitting_status: null,
-        },
-      ],
-      error: null,
-    })
-    const result = await listAvailableInternalExams()
-    expect(result.data[0]?.sitting).toBeNull()
+  it('omits a row with a null sitting_id and returns the sitting rows of the same response', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      mockRpc.mockResolvedValue({
+        data: [
+          {
+            ...base,
+            id: 'code-legacy',
+            sitting_id: null,
+            sitting_scheduled_at: null,
+            sitting_mode: null,
+            sitting_status: null,
+          },
+          {
+            ...base,
+            id: 'code-sit',
+            sitting_id: 'sit-1',
+            sitting_scheduled_at: '2026-05-01T09:00:00.000Z',
+            sitting_mode: 'remote',
+            sitting_status: 'open',
+          },
+        ],
+        error: null,
+      })
+      const result = await listAvailableInternalExams()
+      expect(result.success).toBe(true)
+      expect(result.data.map((r) => r.id)).toEqual(['code-sit'])
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(JSON.stringify(spy.mock.calls)).not.toMatch(/code-legacy|code-sit|sub-1/)
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it.each([
@@ -506,15 +539,12 @@ describe('listAvailableInternalExams sitting mapping', () => {
     ['true', false],
     [1, false],
   ])('maps admitted %j to %j', async (admitted, expected) => {
-    mockRpc.mockResolvedValue({ data: [{ ...base, admitted }], error: null })
+    mockRpc.mockResolvedValue({
+      data: [{ ...base, admitted, sitting_id: 'sit-1', sitting_mode: 'remote' }],
+      error: null,
+    })
     const result = await listAvailableInternalExams()
     expect(result.data[0]?.admitted).toBe(expected)
-  })
-
-  it('maps a row without sitting columns to sitting null', async () => {
-    mockRpc.mockResolvedValue({ data: [base], error: null })
-    const result = await listAvailableInternalExams()
-    expect(result.data[0]?.sitting).toBeNull()
   })
 })
 
@@ -590,30 +620,6 @@ describe('listAvailableInternalExams briefing and permitted materials', () => {
     await listAvailableInternalExams()
     expect(mockConfigEq).toHaveBeenCalledWith('enabled', true)
     expect(mockConfigIs).toHaveBeenCalledWith('deleted_at', null)
-  })
-
-  it('does not query exam_configs when there are no sitting rows', async () => {
-    mockRpc.mockResolvedValue({
-      data: [{ ...base, sitting_id: null, sitting_mode: null, sitting_status: null }],
-      error: null,
-    })
-    const result = await listAvailableInternalExams()
-    expect(mockFrom).not.toHaveBeenCalled()
-    expect(result.data[0]?.briefing).toBeNull()
-  })
-
-  it('gives a legacy row briefing null even when a config exists for its subject', async () => {
-    mockRpc.mockResolvedValue({
-      data: [
-        { ...base, sitting_id: null, sitting_mode: null, sitting_status: null },
-        { ...base, id: 'code-2' },
-      ],
-      error: null,
-    })
-    mockConfigIn.mockResolvedValue({ data: [CONFIG], error: null })
-    const result = await listAvailableInternalExams()
-    expect(result.data[0]?.briefing).toBeNull()
-    expect(result.data[1]?.briefing).not.toBeNull()
   })
 
   it('gives briefing null when no enabled or enrolled config row is returned', async () => {

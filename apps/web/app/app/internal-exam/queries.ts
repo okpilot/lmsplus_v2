@@ -14,7 +14,6 @@ export type AvailableInternalExam = {
   subjectId: string
   subjectName: string
   subjectShort: string
-  expiresAt: string
   issuedAt: string
   admitted: boolean
   sitting: {
@@ -23,7 +22,7 @@ export type AvailableInternalExam = {
     mode: SittingMode | null
     status: SittingStatus | null
     permittedMaterials: string | null
-  } | null
+  }
   briefing: ExamBriefing | null
 }
 
@@ -60,10 +59,8 @@ function mapSitting(row: {
   sitting_status?: unknown
   permitted_materials?: unknown
 }): AvailableInternalExam['sitting'] {
-  const id = asNullableString(row.sitting_id)
-  if (id === null) return null
   return {
-    id,
+    id: asString(row.sitting_id),
     scheduledAt: asString(row.sitting_scheduled_at),
     mode: asSittingMode(row.sitting_mode),
     status: asSittingStatus(row.sitting_status),
@@ -131,7 +128,6 @@ type AvailableRpcRow = {
   subject_id?: unknown
   subject_name?: unknown
   subject_short?: unknown
-  expires_at?: unknown
   issued_at?: unknown
   admitted?: unknown
   sitting_id?: unknown
@@ -150,14 +146,10 @@ function toAvailableRow(
     subjectId: asString(row.subject_id),
     subjectName: asString(row.subject_name) || 'Unknown subject',
     subjectShort: asString(row.subject_short),
-    expiresAt: asString(row.expires_at),
     issuedAt: asString(row.issued_at),
     admitted: row.admitted === true,
     sitting: mapSitting(row),
-    briefing:
-      asNullableString(row.sitting_id) === null
-        ? null
-        : (briefings.get(asString(row.subject_id)) ?? null),
+    briefing: briefings.get(asString(row.subject_id)) ?? null,
   }
 }
 
@@ -184,12 +176,15 @@ export async function listAvailableInternalExams(): Promise<
   if (!Array.isArray(data)) return { success: true, data: [] }
 
   const sittingRows = data.filter((row) => asNullableString(row.sitting_id) !== null)
+  if (sittingRows.length < data.length) {
+    console.error('[listAvailableInternalExams] dropped a code without a sitting')
+  }
   const briefings = await loadBriefings(
     supabase,
     sittingRows.map((row) => asString(row.subject_id)),
   )
 
-  return { success: true, data: data.map((row) => toAvailableRow(row, briefings)) }
+  return { success: true, data: sittingRows.map((row) => toAvailableRow(row, briefings)) }
 }
 
 /**

@@ -26,11 +26,16 @@ const mk = (id: string, name: string): AvailableInternalExam => ({
   subjectId: `s-${id}`,
   subjectName: name,
   subjectShort: id.toUpperCase(),
-  expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
   issuedAt: new Date().toISOString(),
   admitted: true,
   briefing: null,
-  sitting: null,
+  sitting: {
+    id: 'sit-1',
+    scheduledAt: '2026-11-29T09:00:00.000Z',
+    mode: 'remote',
+    status: 'open',
+    permittedMaterials: null,
+  },
 })
 
 describe('AvailableTab with the real CodeEntryModal', () => {
