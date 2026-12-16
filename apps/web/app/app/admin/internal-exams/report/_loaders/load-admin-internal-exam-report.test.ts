@@ -88,6 +88,16 @@ describe('loadAdminInternalExamReport', () => {
     expect(mockExtensions).not.toHaveBeenCalled()
   })
 
+  it('keeps the sitting in the overflow redirect when a sitting is given', async () => {
+    mockSummary.mockResolvedValue({ mode: 'internal_exam' })
+    mockQuestions.mockResolvedValue({ ok: true, questions: [], totalCount: 25 })
+    await expect(
+      loadAdminInternalExamReport({ sessionId: SESSION_ID, pageParam: '9', sittingId: SITTING_ID }),
+    ).rejects.toThrow(
+      `REDIRECT:/app/admin/internal-exams/report?session=${SESSION_ID}&page=3&sitting=${SITTING_ID}`,
+    )
+  })
+
   it('starts the summary and questions reads before either resolves', async () => {
     const summary = deferred<unknown>()
     mockSummary.mockReturnValue(summary.promise)

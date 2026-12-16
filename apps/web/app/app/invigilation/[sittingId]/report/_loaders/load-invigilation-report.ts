@@ -38,13 +38,13 @@ export async function loadInvigilationReport(opts: {
   ])
   if (!result.ok) redirect(rosterUrl)
 
-  redirectOnPageOverflow(
-    `/app/invigilation/${sittingId}/report`,
+  redirectOnPageOverflow({
+    basePath: `/app/invigilation/${sittingId}/report`,
     sessionId,
     page,
-    result.totalCount,
-    PAGE_SIZE,
-  )
+    totalCount: result.totalCount,
+    pageSize: PAGE_SIZE,
+  })
 
   return { summary, questions: result.questions, totalCount: result.totalCount, page, extensions }
 }
