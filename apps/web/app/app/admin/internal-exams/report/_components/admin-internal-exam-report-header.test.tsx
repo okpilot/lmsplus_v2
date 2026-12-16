@@ -39,4 +39,22 @@ describe('AdminInternalExamReportHeader', () => {
     const link = screen.getByRole('link', { name: 'Internal Exams' })
     expect(link).toHaveAttribute('href', '/app/admin/internal-exams?tab=attempts')
   })
+
+  it('with a sitting, links Internal Exams to the list and Sitting to the sitting', () => {
+    render(<AdminInternalExamReportHeader studentName="Alice Aviator" sittingId="sit-1" />)
+    expect(screen.getByRole('link', { name: 'Internal Exams' })).toHaveAttribute(
+      'href',
+      '/app/admin/internal-exams',
+    )
+    expect(screen.getByRole('link', { name: 'Sitting' })).toHaveAttribute(
+      'href',
+      '/app/admin/internal-exams/sittings/sit-1',
+    )
+    expect(screen.getByText('Alice Aviator')).toBeInTheDocument()
+  })
+
+  it('without a sitting, shows no Sitting segment', () => {
+    render(<AdminInternalExamReportHeader studentName="Alice Aviator" />)
+    expect(screen.queryByText('Sitting')).not.toBeInTheDocument()
+  })
 })

@@ -35,4 +35,11 @@ describe('AdminInternalExamReportFooter', () => {
     const link = screen.getByRole('link', { name: /back to internal exams/i })
     expect(link).toHaveAttribute('href', '/app/admin/internal-exams?tab=attempts')
   })
+
+  it('with a sitting, links Back to sitting to that sitting', () => {
+    render(<AdminInternalExamReportFooter sittingId="sit-1" />)
+    const link = screen.getByRole('link', { name: 'Back to sitting' })
+    expect(link).toHaveAttribute('href', '/app/admin/internal-exams/sittings/sit-1')
+    expect(screen.queryByRole('link', { name: /back to internal exams/i })).not.toBeInTheDocument()
+  })
 })

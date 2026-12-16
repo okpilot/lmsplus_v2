@@ -20,16 +20,19 @@ const ISSUE_LABEL: Record<NeedsCodeStatus, IssueLabel> = {
 
 const ATTEMPT: ReadonlySet<string> = new Set(['finished', 'voided_attempt'])
 
-type Ctx = Readonly<{ editable: boolean; deactivated: boolean }>
+type Ctx = Readonly<{ editable: boolean; deactivated: boolean; sittingId: string }>
 
 /** The one action an exam row offers on its face, or null. */
-export function nextStep(e: RosterEntry, { editable, deactivated }: Ctx): NextStep | null {
+export function nextStep(
+  e: RosterEntry,
+  { editable, deactivated, sittingId }: Ctx,
+): NextStep | null {
   if (ATTEMPT.has(e.status)) {
     return e.sessionId
       ? {
           kind: 'view',
           label: 'View attempt',
-          href: `${SITTING_ROOT}/report?session=${e.sessionId}`,
+          href: `${SITTING_ROOT}/report?session=${e.sessionId}&sitting=${sittingId}`,
         }
       : null
   }
