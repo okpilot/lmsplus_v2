@@ -11,7 +11,13 @@ import {
 } from '@/app/app/admin/internal-exams/sittings/actions/sitting-action-result'
 import { requireStaff } from '@/lib/auth/require-staff'
 
-type Data = { codesVoided: number; attemptsRunning: number; absentCount: number }
+type Data = { codesVoided: number; absentCount: number }
+
+function revalidateAll(sittingId: string) {
+  revalidateSitting(sittingId)
+  revalidatePath('/app/invigilation')
+  revalidatePath(`/app/invigilation/${sittingId}`)
+}
 
 export async function closeSitting(input: unknown): Promise<SittingActionResult<Data>> {
   const parsed = ExamSittingIdSchema.safeParse(input)
@@ -19,16 +25,16 @@ export async function closeSitting(input: unknown): Promise<SittingActionResult<
   const { supabase } = await requireStaff()
   const { sittingId } = parsed.data
   const { data, error } = await supabase.rpc('close_exam_sitting', { p_sitting_id: sittingId })
-  if (error) return sittingFailure(error.message, 'Failed to close sitting')
+  if (error) {
+    if (error.message === 'attempts_running') revalidateAll(sittingId)
+    return sittingFailure(error.message, 'Failed to close sitting')
+  }
   const row = firstRow(data)
   if (!row) return { success: false, error: 'Failed to close sitting' }
-  revalidateSitting(sittingId)
-  revalidatePath('/app/invigilation')
-  revalidatePath(`/app/invigilation/${sittingId}`)
+  revalidateAll(sittingId)
   return {
     success: true,
     codesVoided: num(row, 'codes_voided'),
-    attemptsRunning: num(row, 'attempts_running'),
     absentCount: num(row, 'absent_count'),
   }
 }

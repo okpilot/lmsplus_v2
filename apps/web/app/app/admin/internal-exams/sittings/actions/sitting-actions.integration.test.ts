@@ -116,7 +116,7 @@ describe('sitting Server Actions (app-layer integration)', () => {
     expect((await readSitting(id)).status).toBe('open')
 
     const closed = await closeSitting({ sittingId: id })
-    expect(closed).toEqual({ success: true, codesVoided: 0, attemptsRunning: 0, absentCount: 0 })
+    expect(closed).toEqual({ success: true, codesVoided: 0, absentCount: 0 })
     expect((await readSitting(id)).status).toBe('closed')
   })
 

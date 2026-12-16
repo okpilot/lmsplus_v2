@@ -85,6 +85,11 @@ describe('SittingPage', () => {
     })
   })
 
+  it('does not poll', () => {
+    const src = readFileSync(`${__dirname}/page.tsx`, 'utf8')
+    expect(src).not.toContain('LiveRefresh')
+  })
+
   it('is composition only: no filtering, mapping or branching on data', () => {
     const src = readFileSync(`${__dirname}/page.tsx`, 'utf8')
     expect(src).not.toMatch(/\.(filter|map|reduce|sort)\(/)

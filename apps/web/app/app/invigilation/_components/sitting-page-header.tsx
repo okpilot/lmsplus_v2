@@ -4,6 +4,7 @@ import { SITTING_BASE } from '@/app/app/admin/internal-exams/sittings/types'
 import { PageHeader } from '@/components/ui/heading'
 import { hasSittingActions } from '../_utils/has-sitting-actions'
 import { canLogIncident, canManageSitting } from '../_utils/notes'
+import { startCounts } from '../_utils/start-counts'
 import type { SittingView } from '../[sittingId]/load-sitting-view'
 import { sittingDescription } from '../[sittingId]/sitting-header'
 import { LogIncidentButton } from './log-incident-button'
@@ -23,6 +24,7 @@ function headerActions(view: SittingView) {
   const s = view.sitting
   const log = canLogIncident(s.status)
   const actions = hasSittingActions(s.status)
+  const counts = startCounts(view.roster.rows)
   if (!log && !actions) return manage
   return (
     <>
@@ -33,7 +35,9 @@ function headerActions(view: SittingView) {
           sittingId={s.id}
           status={s.status}
           notDue={s.notDue}
-          running={s.running}
+          running={Math.max(s.running, counts.running)}
+          started={counts.started}
+          notStarted={counts.notStarted}
           unstartedCodes={s.unstartedCodes}
         />
       )}

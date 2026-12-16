@@ -1,12 +1,16 @@
 import { plural } from '@/app/app/admin/internal-exams/sittings/_utils/plural'
 
+export function notStartedText(n: number): string {
+  return `${plural(n, 'exam')} ${n === 1 ? 'has' : 'have'} not started`
+}
+
 export function closeDialogText({
-  running,
+  notStarted,
   unstarted,
-}: Readonly<{ running: number; unstarted: number }>): string {
+}: Readonly<{ notStarted: number; unstarted: number }>): string {
   const parts = [
-    running > 0
-      ? `${plural(running, 'candidate')} ${running === 1 ? 'is' : 'are'} still writing — they keep their time.`
+    notStarted > 0
+      ? `${notStartedText(notStarted)}: ${notStarted === 1 ? 'it' : 'they'} will be marked absent.`
       : '',
     unstarted > 0 ? `${plural(unstarted, 'unstarted code')} will be voided.` : '',
   ].filter(Boolean)

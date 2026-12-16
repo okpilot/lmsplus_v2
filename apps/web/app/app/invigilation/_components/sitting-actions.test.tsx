@@ -11,7 +11,8 @@ import { SittingActions } from './sitting-actions'
 const SID = '00000000-0000-4000-a000-0000000000a1'
 const CAPTION = 'Can start on its UTC day.'
 const CLOSE_TEXT =
-  '3 candidates are still writing — they keep their time. 2 unstarted codes will be voided.'
+  '2 exams have not started: they will be marked absent. 2 unstarted codes will be voided.'
+const REMINDER = 'All started exams are finished. Close the sitting?'
 
 type Props = Parameters<typeof SittingActions>[0]
 function ui(over: Partial<Props> = {}) {
@@ -20,7 +21,9 @@ function ui(over: Partial<Props> = {}) {
       sittingId={SID}
       status="open"
       notDue={false}
-      running={3}
+      running={0}
+      started={1}
+      notStarted={2}
       unstartedCodes={2}
       {...over}
     />,
@@ -75,6 +78,55 @@ describe('SittingActions', () => {
     expect(dialog().getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
     await user.click(dialog().getByRole('button', { name: 'Close sitting' }))
     await waitFor(() => expect(m.close).toHaveBeenCalledWith({ sittingId: SID }))
+  })
+
+  it('open with running exams: Close is disabled with the reason and no reminder', () => {
+    ui({ running: 3, started: 1 })
+    expect(screen.getByRole('button', { name: 'Close sitting' })).toBeDisabled()
+    expect(screen.getByText('3 students are still writing.')).toBeInTheDocument()
+    expect(screen.queryByText(REMINDER)).not.toBeInTheDocument()
+  })
+
+  it('open with one running exam: singular reason', () => {
+    ui({ running: 1 })
+    expect(screen.getByText('1 student is still writing.')).toBeInTheDocument()
+  })
+
+  it('open, all started exams finished: shows the reminder, the unused codes and an enabled Close', () => {
+    ui()
+    expect(screen.getByText(REMINDER)).toBeInTheDocument()
+    expect(screen.getByText('2 exams have not started.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Close sitting' })).toBeEnabled()
+    expect(screen.queryByText(/still writing/)).not.toBeInTheDocument()
+  })
+
+  it('reminder omits the not-started line at 0 not-started exams', () => {
+    ui({ notStarted: 0 })
+    expect(screen.getByText(REMINDER)).toBeInTheDocument()
+    expect(screen.queryByText(/not started/)).not.toBeInTheDocument()
+  })
+
+  it('reminder uses the singular for one not-started exam', () => {
+    ui({ notStarted: 1 })
+    expect(screen.getByText('1 exam has not started.')).toBeInTheDocument()
+  })
+
+  it('reminder counts exams without a code, not codes', () => {
+    ui({ notStarted: 3, unstartedCodes: 0 })
+    expect(screen.getByText('3 exams have not started.')).toBeInTheDocument()
+  })
+
+  it('open, nobody started: no reminder, no reason, Close enabled', () => {
+    ui({ started: 0 })
+    expect(screen.queryByText(REMINDER)).not.toBeInTheDocument()
+    expect(screen.queryByText(/still writing/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Close sitting' })).toBeEnabled()
+  })
+
+  it('scheduled: no reminder and no reason', () => {
+    ui({ status: 'scheduled', running: 2, started: 1 })
+    expect(screen.queryByText(REMINDER)).not.toBeInTheDocument()
+    expect(screen.queryByText(/still writing/)).not.toBeInTheDocument()
   })
 
   it('open: confirm button is busy and the dialog stays open while pending', async () => {

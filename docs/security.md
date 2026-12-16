@@ -819,7 +819,7 @@ CREATE POLICY audit_read_admins ON audit_events
 | `exam_sitting.incident_added` | `add_sitting_incident()`; resource = the sitting; metadata `{incident_id, category}`; never the text |
 | `exam_sitting.incident_edited` | `edit_sitting_incident()`; resource = the sitting; metadata `{incident_id, category}`; never new or previous text; a no-op edit writes none |
 | `exam_sitting.incident_deleted` | `delete_sitting_incident()`; resource = the sitting; metadata `{incident_id}` |
-| `exam_sitting.closed` | `close_exam_sitting()` or lazy auto-close; metadata `{codes_voided, attempts_running, absent_count, automatic}` |
+| `exam_sitting.closed` | `close_exam_sitting()` or lazy auto-close; metadata `{codes_voided, attempts_running, absent_count, automatic}`; `attempts_running` is `private.sitting_running_count` and is 0 for a manual close, which raises `attempts_running` instead of closing while an exam runs (Decision 339) |
 | `exam_sitting.cancelled` | `cancel_exam_sitting()` or lazy auto-cancel of a never-started sitting; metadata `{codes_voided}` plus, when automatic, `{automatic, reason, emailed_codes_pending_notice}` |
 | `exam_sitting.candidates_added` | `add_exam_sitting_candidates()`; metadata `{added, skipped_existing, skipped_deactivated, group_ids}` |
 | `exam_sitting.candidates_removed` | `remove_exam_sitting_candidates()`; metadata `{removed, entries_removed, codes_voided}` |

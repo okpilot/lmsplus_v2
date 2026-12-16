@@ -316,7 +316,7 @@ test('a sitting runs from creation to closing: codes, student attempt, late add,
       ).toBeVisible()
       await confirmDialog(page).getByRole('button', { name: 'Close sitting' }).click()
       await expect(page.getByText('Sitting closed.').first()).toBeVisible()
-      await expect(page.getByText('2 codes voided, 0 running, 2 absent.')).toBeVisible()
+      await expect(page.getByText('2 codes voided, 2 absent.')).toBeVisible()
       await expect(page.getByText(/^Closed · /)).toBeVisible()
       await expect(page.getByRole('button', { name: 'Add people' })).toHaveCount(0)
       await page.reload()

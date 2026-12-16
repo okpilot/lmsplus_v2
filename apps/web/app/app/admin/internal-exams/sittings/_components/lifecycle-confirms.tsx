@@ -120,7 +120,7 @@ function CloseConfirm(props: Readonly<Props>) {
             return {
               tone: 'success',
               title: 'Sitting closed.',
-              detail: `${plural(d.codesVoided, 'code')} voided, ${d.attemptsRunning} running, ${d.absentCount} absent.`,
+              detail: `${plural(d.codesVoided, 'code')} voided, ${d.absentCount} absent.`,
             }
           },
         )

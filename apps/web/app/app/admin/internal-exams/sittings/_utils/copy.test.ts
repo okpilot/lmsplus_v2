@@ -6,25 +6,18 @@ import {
   emailCodesBanner,
   issueSkipText,
   sendNoticesBanner,
+  stillWritingText,
 } from './copy'
 
-const base = { attemptsRunning: 0, entriesNotStarted: 0, studentsNotStarted: 0 }
+const base = { entriesNotStarted: 0, studentsNotStarted: 0 }
 
 describe('closeConfirmText', () => {
   it('always ends with the cannot-reopen line', () => {
     expect(closeConfirmText(base)).toContain('A closed sitting cannot be reopened.')
   })
 
-  it('mentions running attempts', () => {
-    expect(closeConfirmText({ ...base, attemptsRunning: 2 })).toContain(
-      '2 attempts running will continue to the end.',
-    )
-  })
-
-  it('uses the singular for one running attempt', () => {
-    expect(closeConfirmText({ ...base, attemptsRunning: 1 })).toContain(
-      '1 attempt running will continue to the end.',
-    )
+  it('never mentions running attempts', () => {
+    expect(closeConfirmText({ ...base, attemptsRunning: 2 } as never)).not.toContain('running')
   })
 
   it('mentions not-started exams marked absent with codes voided', () => {
@@ -44,6 +37,15 @@ describe('closeConfirmText', () => {
     const t = closeConfirmText(base)
     expect(t).not.toContain('running')
     expect(t).not.toContain('not started')
+  })
+})
+
+describe('stillWritingText', () => {
+  it.each([
+    [1, '1 student is still writing.'],
+    [2, '2 students are still writing.'],
+  ])('says %i running as "%s"', (n, text) => {
+    expect(stillWritingText(n)).toBe(text)
   })
 })
 

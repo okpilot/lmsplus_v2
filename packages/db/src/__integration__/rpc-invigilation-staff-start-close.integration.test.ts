@@ -456,7 +456,7 @@ describe('RPC: staff start and close exam sitting (#1778)', () => {
     expect(await w.sittingRow(sched)).toEqual(bsc)
   })
 
-  it('AC8: an instructor close voids unused codes, leaves a running attempt alive and counts absentees', async () => {
+  it('AC8: an instructor close is attempts_running while an attempt runs, then voids unused codes and counts absentees', async () => {
     const id = await w.sitting({ invigilator: w.u.i1, state: 'open' })
     const eUnused = await w.enter(id, w.u.s1)
     const eRun = await w.enter(id, w.u.s2)
@@ -464,18 +464,19 @@ describe('RPC: staff start and close exam sitting (#1778)', () => {
     const unused = await w.code(eUnused)
     const running = await w.session(w.u.s2, { ended: false })
     const cRun = await w.code(eRun, { consumedBy: running })
-    const row = rowOf(must(await close(w.c.i1, id), 'close'))
-    expect(row).toMatchObject({ codes_voided: 1, attempts_running: 1, absent_count: 2 })
-    expect(await w.codeRow(unused)).toMatchObject({ void_reason: 'sitting_closed' })
-    expect((await w.codeRow(unused)).voided_at).not.toBeNull()
-    expect((await w.codeRow(cRun)).voided_at).toBeNull()
-    const q = await admin.from('quiz_sessions').select('ended_at').eq('id', running).single()
-    expect(q.data?.ended_at).toBeNull()
+    const refused = await close(w.c.i1, id)
+    expect(refused.error?.message).toBe('attempts_running')
+    expect((await w.sittingRow(id)).status).toBe('open')
+    expect((await w.codeRow(unused)).voided_at).toBeNull()
     const fin = await w.c.s2.rpc('finish_quiz_session', {
       p_session_id: running,
       p_device_id: null,
     })
     expect(fin.error).toBeNull()
+    const row = rowOf(must(await close(w.c.i1, id), 'close'))
+    expect(row).toMatchObject({ codes_voided: 1, attempts_running: 0, absent_count: 2 })
+    expect(await w.codeRow(unused)).toMatchObject({ void_reason: 'sitting_closed' })
+    expect((await w.codeRow(unused)).voided_at).not.toBeNull()
     expect((await w.codeRow(cRun)).voided_at).toBeNull()
     await w.resetSessions()
   })

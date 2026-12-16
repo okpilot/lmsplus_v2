@@ -73,6 +73,7 @@ describe('exam sitting function privileges', () => {
     'void_unused_sitting_codes',
     'prune_passed_entries',
     'close_exam_sitting_core',
+    'sitting_running_count',
     'close_expired_sittings',
     'trg_exam_config_sitting_block',
     'insert_internal_exam_code',

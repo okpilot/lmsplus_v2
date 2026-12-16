@@ -19,15 +19,16 @@ function notStartedLine(entries: number, students: number): string {
     : `${counts} have not started: they will be marked absent and their codes voided.`
 }
 
+/** Shown beside a disabled Close button. */
+export function stillWritingText(running: number): string {
+  return `${plural(running, 'student')} ${running === 1 ? 'is' : 'are'} still writing.`
+}
+
 export function closeConfirmText(s: {
-  attemptsRunning: number
   entriesNotStarted: number
   studentsNotStarted: number
 }): string {
   return [
-    s.attemptsRunning > 0
-      ? `${plural(s.attemptsRunning, 'attempt')} running will continue to the end.`
-      : '',
     notStartedLine(s.entriesNotStarted, s.studentsNotStarted),
     'A closed sitting cannot be reopened.',
   ]

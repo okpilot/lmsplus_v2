@@ -3,11 +3,12 @@
  *
  * Attack: per race pair, an admin starts a one-student sitting and issues the code; the student's
  * start_internal_exam_session and the admin's close_exam_sitting are fired concurrently.
- * Expected: each pair ends either with the code consumed, not voided, and close counting one running
- * attempt; or with the code voided unconsumed, no session, and the redeem refused `code_voided` or
- * `sitting_not_open`. Never a code both consumed and voided; never a session started on a refused code.
- * CONTROL: sequential close then redeem raises `code_voided`; sequential redeem then close reports
- * attempts_running 1 with the code consumed.
+ * Expected: each pair ends either with the code consumed, not voided, the sitting open and the close
+ * refused `attempts_running`; or with the code voided unconsumed, no session, and the redeem refused
+ * `code_voided` or `sitting_not_open`. Never a code both consumed and voided; never a session started on a
+ * refused code.
+ * CONTROL: sequential close then redeem raises `code_voided`; sequential redeem then close raises
+ * `attempts_running` with the code consumed and unvoided.
  *
  * Hermetic: throwaway students; sittings carry EXAM_SITTING_E2E_PREFIX; afterEach soft-deletes the
  * created sessions and codes, then cleanupSittingFixtures.
@@ -241,8 +242,7 @@ test.describe('Red Team: sitting code redeem vs Close race (MU)', () => {
     })
     expect(s2.error).toBeNull()
     const close2 = await adminClient.rpc('close_exam_sitting', { p_sitting_id: c2.sittingId })
-    expect(close2.error).toBeNull()
-    expect(close2.data?.[0]).toMatchObject({ codes_voided: 0, attempts_running: 1 })
+    expect(close2.error?.message).toBe('attempts_running')
     const st2 = await codeState(admin, c2.codeId)
     expect(st2).toMatchObject({ consumed: true, voided: false })
     expect(st2.session).toBe(s2.data?.[0]?.session_id)
@@ -272,9 +272,7 @@ test.describe('Red Team: sitting code redeem vs Close race (MU)', () => {
         !s.voided &&
         s.session === start.data?.[0]?.session_id &&
         sessions === 1 &&
-        close.error === null &&
-        close.data?.[0]?.attempts_running === 1 &&
-        close.data?.[0]?.codes_voided === 0
+        close.error?.message === 'attempts_running'
       const refused =
         /^(code_voided|sitting_not_open)$/.test(start.error?.message ?? '') &&
         !s.consumed &&
