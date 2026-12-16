@@ -16,8 +16,21 @@
         "keeps the lock when origin/<branch> equals HEAD but was updated before the lock",
         "keeps the lock on a detached HEAD",
         "keeps the lock when origin/<branch> reached HEAD by a fetch, not a push",
-        "keeps the lock when its mtime changed during the git checks",
-        "keeps the lock and exits 1 when the final stat fails with an error other than ENOENT"
+        "keeps the lock when its content changed during the git checks",
+        "keeps the lock and exits 1 when the final stat fails with an error other than ENOENT",
+        "keeps a lock armed for another branch and names that branch",
+        "keeps the lock when the newest line of the pushed branch is newer than the push",
+        "keeps the lock when its only line for the pushed branch was recorded after the push",
+        "keeps an empty lock and says to dispatch plan-critic",
+        "keeps a lock in the old format and says to dispatch plan-critic",
+        "keeps the lock when only a ? line exists, whatever branch was pushed",
+        "keeps a line appended during the git checks and removes nothing",
+        "keeps a lock of gone branches only, whatever branch is checked out, and advises plan-critic",
+        "keeps the lock of a renamed branch when the script runs on the new name",
+        "does not rewrite a lock that holds only an existing other branch",
+        "keeps a gone line and an existing other branch without an own line, naming both",
+        "keeps a gone line and the ? line without an own line, exit 1",
+        "keeps the lock unchanged when show-ref fails with a status other than 1"
       ],
       "note": "keep() exits 0 — every kept-lock refusal reports success."
     },
@@ -32,8 +45,23 @@
         "clears the lock when the pushed commit is older than the lock but the push is newer",
         "clears the lock for a branch tracking origin/master that was pushed to origin/<branch>",
         "keeps the lock when origin/<branch> reached HEAD by a fetch, not a push",
+        "keeps the lock when its content changed during the git checks",
         "exits 0 when the lock vanished during the git checks",
-        "keeps the lock and exits 1 when the final stat fails with an error other than ENOENT"
+        "keeps the lock and exits 1 when the final stat fails with an error other than ENOENT",
+        "keeps a lock armed for another branch and names that branch",
+        "removes only the pushed branch line and names the branches that stay locked",
+        "removes every line of the pushed branch and keeps the other branches",
+        "keeps an empty lock and says to dispatch plan-critic",
+        "keeps a lock in the old format and says to dispatch plan-critic",
+        "a push never clears the ? line of a brief without a branch",
+        "keeps the lock when only a ? line exists, whatever branch was pushed",
+        "keeps a line appended during the git checks and removes nothing",
+        "a pushed branch line clears with a gone branch line, the gone branch is named",
+        "drops a gone branch line and keeps an existing other branch when the own branch was pushed",
+        "keeps a lock of gone branches only, whatever branch is checked out, and advises plan-critic",
+        "keeps the lock of a renamed branch when the script runs on the new name",
+        "keeps a gone line and an existing other branch without an own line, naming both",
+        "keeps a gone line and the ? line without an own line, exit 1"
       ],
       "note": "The script exits 1 before reading the lock — the no-lock and cleared paths fail."
     },
@@ -50,7 +78,9 @@
       "replace": "if (false)",
       "expectRed": [
         "keeps the lock when the push is older than the lock",
-        "keeps the lock when origin/<branch> equals HEAD but was updated before the lock"
+        "keeps the lock when origin/<branch> equals HEAD but was updated before the lock",
+        "keeps the lock when the newest line of the pushed branch is newer than the push",
+        "keeps the lock when its only line for the pushed branch was recorded after the push"
       ],
       "note": "A push older than the lock no longer keeps it."
     },
@@ -62,7 +92,8 @@
         "keeps the lock when the branch has no upstream",
         "keeps the lock and exits 1 when git fails",
         "keeps the lock for a branch tracking origin/master that was never pushed",
-        "keeps the lock on a detached HEAD"
+        "keeps the lock on a detached HEAD",
+        "keeps the lock unchanged when show-ref fails with a status other than 1"
       ],
       "note": "A git failure exits 0 instead of keeping the lock."
     },
@@ -72,14 +103,15 @@
       "replace": "const pushedSec = Number(git('log', '-g', '-1', '--format=%ct', pushedRef))",
       "expectRed": [
         "clears the lock when the pushed commit is older than the lock but the push is newer",
-        "keeps the lock when its mtime changed during the git checks",
-        "keeps the lock and exits 1 when the final stat fails with an error other than ENOENT"
+        "keeps the lock when its content changed during the git checks",
+        "keeps the lock and exits 1 when the final stat fails with an error other than ENOENT",
+        "keeps a line appended during the git checks and removes nothing"
       ],
       "note": "The push time is the commit time of the pushed commit instead of the reflog entry time."
     },
     {
       "id": "clear-review-gate-lock-upstream-ref-used",
-      "find": "const pushedRef = `refs/remotes/origin/${git('symbolic-ref', '--short', 'HEAD')}`",
+      "find": "const pushedRef = `refs/remotes/origin/${branch}`",
       "replace": "const pushedRef = git('rev-parse', '--symbolic-full-name', '@{upstream}')",
       "expectRed": [
         "clears the lock for a branch tracking origin/master that was pushed to origin/<branch>",
@@ -96,10 +128,13 @@
     },
     {
       "id": "clear-review-gate-lock-final-mtime-ignored",
-      "find": "if (statSync(lock).mtimeMs !== lockMs) keep(",
+      "find": "if (current !== original) keep(",
       "replace": "if (false) keep(",
-      "expectRed": ["keeps the lock when its mtime changed during the git checks"],
-      "note": "A lock changed during the git checks no longer keeps it."
+      "expectRed": [
+        "keeps the lock when its content changed during the git checks",
+        "keeps a line appended during the git checks and removes nothing"
+      ],
+      "note": "A lock whose content changed during the git checks no longer keeps it."
     },
     {
       "id": "clear-review-gate-lock-final-enoent-kept",
@@ -110,12 +145,73 @@
     },
     {
       "id": "clear-review-gate-lock-final-stat-error-clears",
-      "find": "    keep(`lock stat failed: ${err.message}`)",
+      "find": "    keep(`lock read failed: ${err.message}`)",
       "replace": "    process.exit(0)",
       "expectRed": [
         "keeps the lock and exits 1 when the final stat fails with an error other than ENOENT"
       ],
-      "note": "A final stat error other than ENOENT exits 0 instead of keeping the lock."
+      "note": "A final read error other than ENOENT exits 0 instead of keeping the lock."
+    },
+    {
+      "id": "clear-review-gate-lock-branch-ignored",
+      "find": "const own = live.filter((l) => l.branch === branch)",
+      "replace": "const own = live",
+      "expectRed": [
+        "keeps a lock armed for another branch and names that branch",
+        "keeps a lock in the old format and says to dispatch plan-critic",
+        "keeps the lock when only a ? line exists, whatever branch was pushed",
+        "does not rewrite a lock that holds only an existing other branch",
+        "keeps a gone line and an existing other branch without an own line, naming both",
+        "keeps a gone line and the ? line without an own line, exit 1"
+      ],
+      "note": "A line armed for another branch counts as the current branch's line."
+    },
+    {
+      "id": "clear-review-gate-lock-other-lines-dropped",
+      "find": "    live.filter((l) => l.branch !== branch),",
+      "replace": "    [],",
+      "expectRed": [
+        "removes only the pushed branch line and names the branches that stay locked",
+        "removes every line of the pushed branch and keeps the other branches",
+        "a push never clears the ? line of a brief without a branch",
+        "drops a gone branch line and keeps an existing other branch when the own branch was pushed"
+      ],
+      "note": "A push removes every line, including those of other branches."
+    },
+    {
+      "id": "clear-review-gate-lock-gone-line-kept",
+      "find": "const gone = names.filter((b) => !branchExists(b))",
+      "replace": "const gone = []",
+      "expectRed": [
+        "a pushed branch line clears with a gone branch line, the gone branch is named",
+        "drops a gone branch line and keeps an existing other branch when the own branch was pushed",
+        "keeps a lock of gone branches only, whatever branch is checked out, and advises plan-critic",
+        "keeps the lock of a renamed branch when the script runs on the new name",
+        "keeps a gone line and an existing other branch without an own line, naming both",
+        "keeps the lock unchanged when show-ref fails with a status other than 1"
+      ],
+      "note": "A line of a branch that no longer exists locally stays in the lock."
+    },
+    {
+      "id": "clear-review-gate-lock-no-own-line-writes",
+      "find": "  if (own.length === 0) {\n",
+      "replace": "  if (own.length === 0) {\n    commit(lock, original, live, gone)\n",
+      "expectRed": [
+        "keeps an empty lock and says to dispatch plan-critic",
+        "keeps a lock of gone branches only, whatever branch is checked out, and advises plan-critic",
+        "keeps the lock of a renamed branch when the script runs on the new name",
+        "does not rewrite a lock that holds only an existing other branch",
+        "keeps a gone line and an existing other branch without an own line, naming both",
+        "keeps a gone line and the ? line without an own line, exit 1"
+      ],
+      "note": "The no-own-line path rewrites the lock."
+    },
+    {
+      "id": "clear-review-gate-lock-show-ref-fault-gone",
+      "find": "    if (err.status === 1) return false\n    throw err",
+      "replace": "    return false",
+      "expectRed": ["keeps the lock unchanged when show-ref fails with a status other than 1"],
+      "note": "A show-ref failure other than exit 1 reads as an absent branch."
     }
   ]
 }
