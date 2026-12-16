@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useState, useTransition } from 'react'
 import type { SessionQuestion } from '@/app/app/_types/session'
 import type { AnswerFeedback } from '@/app/app/quiz/types'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import type { SessionEntry } from '@/lib/queries/load-quiz-session-state'
 import { useServerSessionBootstrap } from '../_hooks/use-server-session-bootstrap'
 import { useSessionStatusPoll } from '../_hooks/use-session-status-poll'
@@ -11,12 +11,20 @@ import type { SessionRunnerData } from '../_loaders/load-session-entry'
 import { restrictDraftToQuestions } from '../_utils/restrict-draft-to-questions'
 import { toRunnerMode } from '../_utils/session-runner-mode'
 import { QuizSession } from './quiz-session'
+import { SessionLoadError } from './session-load-error'
 
-function LoadError({ message }: Readonly<{ message: string }>) {
+const INVIGILATOR_HINT = 'If the exam does not open, contact your invigilator.'
+
+function LoadError({ message, entry }: Readonly<{ message: string; entry: SessionEntry }>) {
+  const router = useRouter()
+  const [pending, startTransition] = useTransition()
   return (
-    <Alert role="alert" tone="danger" size="compact">
-      <AlertDescription>{message}</AlertDescription>
-    </Alert>
+    <SessionLoadError
+      message={message}
+      hint={entry.mode === 'internal_exam' ? INVIGILATOR_HINT : undefined}
+      pending={pending}
+      onRetry={() => startTransition(() => router.refresh())}
+    />
   )
 }
 
@@ -29,10 +37,10 @@ export function ServerSessionLoader({
   runner,
 }: Readonly<{ userId: string; entry: SessionEntry; runner: SessionRunnerData }>) {
   // An RSC refresh re-runs the question read (re-shuffling ordering items, or failing): the first
-  // successful load sticks; only a failed first load is replaced.
+  // successful load sticks; a failed load is replaced by every newer render.
   const [held, setHeld] = useState(runner)
-  if ('error' in held && !('error' in runner)) setHeld(runner)
-  if ('error' in held) return <LoadError message={held.error} />
+  if ('error' in held && runner !== held) setHeld(runner)
+  if ('error' in held) return <LoadError message={held.error} entry={entry} />
   return <ClaimedSession userId={userId} entry={entry} runner={held} />
 }
 

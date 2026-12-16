@@ -1,6 +1,6 @@
 import { useRouter } from 'next/navigation'
-import { useEffect } from 'react'
-import { clearSessionHandoff } from '../_utils/quiz-session-handoff'
+import { useCallback, useEffect } from 'react'
+import { clearSessionHandoff, type SessionData } from '../_utils/quiz-session-handoff'
 import {
   applyInitialLoad,
   dropCachedSession,
@@ -10,6 +10,17 @@ import {
 import { useBootstrapState } from './use-bootstrap-state'
 
 export type BootstrapState = ReturnType<typeof useSessionBootstrap>
+
+function load(
+  data: SessionData,
+  userId: string,
+  setters: ReturnType<typeof useBootstrapState>['setters'],
+) {
+  loadDiscoverySession(data, userId)
+    .then((r) => applyInitialLoad(r, userId, setters))
+    // Error-path net: a throwing setter must not strand the skeleton.
+    .catch(() => setters.setError('Failed to load questions. Please try again.'))
+}
 
 /** Serves Discovery only; any other handoff, or none, goes back to the quiz hub. */
 export function useSessionBootstrap(userId: string) {
@@ -31,11 +42,15 @@ export function useSessionBootstrap(userId: string) {
     }
     setters.setSession(data)
     // Prefetched or fetched; QuizSession mounts once, after questions and flags settle.
-    loadDiscoverySession(data, userId)
-      .then((r) => applyInitialLoad(r, userId, setters))
-      // Error-path net: a throwing setter must not strand the skeleton.
-      .catch(() => setters.setError('Failed to load questions. Please try again.'))
+    load(data, userId, setters)
   }, [router, userId, setters])
 
-  return state
+  const { session } = state
+  const retry = useCallback(() => {
+    if (!session) return
+    setters.setError(null)
+    load(session, userId, setters)
+  }, [session, userId, setters])
+
+  return { ...state, retry }
 }

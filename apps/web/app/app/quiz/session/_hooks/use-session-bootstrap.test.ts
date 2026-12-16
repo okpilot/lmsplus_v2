@@ -194,6 +194,40 @@ describe('useSessionBootstrap — handoff success path', () => {
   })
 })
 
+describe('useSessionBootstrap — retry after a failed load', () => {
+  it('loads the same session again and shows its questions when retry is called', async () => {
+    mockReadSessionHandoff.mockReturnValue(HANDOFF_DATA)
+    mockLoadSessionQuestions.mockResolvedValueOnce(QUESTIONS_FAILURE)
+    mockLoadSessionQuestions.mockResolvedValueOnce(QUESTIONS_SUCCESS)
+    const { result } = renderHook(() => useSessionBootstrap(USER_ID))
+    await waitFor(() => expect(result.current.error).toBe('RPC error'))
+
+    act(() => {
+      result.current.retry()
+    })
+
+    await waitFor(() => expect(result.current.questions).toEqual([Q1, Q2]))
+    expect(result.current.error).toBeNull()
+    expect(mockLoadSessionQuestions).toHaveBeenCalledTimes(2)
+    expect(mockLoadSessionQuestions).toHaveBeenLastCalledWith(HANDOFF_DATA.questionIds)
+  })
+
+  it('shows the new error when the retry fails again', async () => {
+    mockReadSessionHandoff.mockReturnValue(HANDOFF_DATA)
+    mockLoadSessionQuestions.mockResolvedValueOnce(QUESTIONS_FAILURE)
+    mockLoadSessionQuestions.mockResolvedValueOnce({ success: false, error: 'Second failure' })
+    const { result } = renderHook(() => useSessionBootstrap(USER_ID))
+    await waitFor(() => expect(result.current.error).toBe('RPC error'))
+
+    act(() => {
+      result.current.retry()
+    })
+
+    await waitFor(() => expect(result.current.error).toBe('Second failure'))
+    expect(result.current.questions).toBeNull()
+  })
+})
+
 // ---- Flagged ids (parallel with the questions load) -----------------------
 
 describe('useSessionBootstrap — flagged ids', () => {

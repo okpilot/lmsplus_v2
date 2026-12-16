@@ -26,4 +26,10 @@ describe('ExamRunningError', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(retry).toHaveBeenCalledTimes(1)
   })
+
+  it('centres the card in the full page height like the block card', () => {
+    const { container } = render(<ExamRunningError error={new Error('x')} retry={vi.fn()} />)
+    expect(container.firstElementChild?.className).toContain('min-h-screen')
+    expect(container.firstElementChild?.className).not.toContain('min-h-(--half-screen)')
+  })
 })

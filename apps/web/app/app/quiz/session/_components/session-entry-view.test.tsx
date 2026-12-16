@@ -55,4 +55,21 @@ describe('SessionEntryView', () => {
     })
     expect(screen.queryByTestId('loader')).not.toBeInTheDocument()
   })
+
+  it('swaps to the resume view when a refresh returns a saved session', () => {
+    const { rerender } = render(
+      <SessionEntryView
+        userId="u1"
+        loaded={{ entry: { kind: 'open', ...DATA }, runner: RUNNER }}
+      />,
+    )
+    expect(screen.getByTestId('loader')).toBeInTheDocument()
+
+    rerender(
+      <SessionEntryView userId="u1" loaded={{ entry: { kind: 'saved', ...DATA }, runner: null }} />,
+    )
+
+    expect(screen.getByTestId('saved')).toBeInTheDocument()
+    expect(screen.queryByTestId('loader')).not.toBeInTheDocument()
+  })
 })

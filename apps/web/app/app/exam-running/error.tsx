@@ -15,6 +15,7 @@ export default function ExamRunningError({
 
   return (
     <ErrorScreen
+      className="min-h-screen"
       action={
         <Button type="button" onClick={() => retry()}>
           Try again

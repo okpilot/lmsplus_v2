@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BootstrapState } from '../_hooks/use-session-bootstrap'
 import type { SessionData } from '../_utils/quiz-session-handoff'
@@ -58,6 +59,7 @@ function makeBootstrapBase(): BootstrapState {
     questions: null,
     flaggedIds: [],
     error: null,
+    retry: vi.fn(),
   }
 }
 
@@ -320,5 +322,53 @@ describe('QuizSessionLoader — answer filtering', () => {
     })
     expect(() => render(<QuizSessionLoader userId="user-1" />)).not.toThrow()
     expect(screen.getByTestId('quiz-session')).toBeInTheDocument()
+  })
+})
+
+describe('QuizSessionLoader — Try again', () => {
+  it('offers Try again when the questions cannot load', () => {
+    mockUseSessionBootstrap.mockReturnValue({
+      ...makeBootstrapBase(),
+      session: makeSession(),
+      error: 'Failed to load questions. Please try again.',
+    })
+    render(<QuizSessionLoader userId="user-1" />)
+
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+  })
+
+  it('loads the questions again when Try again is pressed', async () => {
+    const retry = vi.fn()
+    mockUseSessionBootstrap.mockReturnValue({
+      ...makeBootstrapBase(),
+      session: makeSession(),
+      error: 'Failed to load questions. Please try again.',
+      retry,
+    })
+    render(<QuizSessionLoader userId="user-1" />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(retry).toHaveBeenCalledTimes(1)
+  })
+
+  it('mounts the quiz once a retry has loaded the questions', async () => {
+    mockUseSessionBootstrap.mockReturnValue({
+      ...makeBootstrapBase(),
+      session: makeSession(),
+      error: 'Failed to load questions. Please try again.',
+      retry: vi.fn(),
+    })
+    const { rerender } = render(<QuizSessionLoader userId="user-1" />)
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    mockUseSessionBootstrap.mockReturnValue({
+      ...makeBootstrapBase(),
+      session: makeSession(),
+      questions: makeQuestions(),
+    })
+    rerender(<QuizSessionLoader userId="user-1" />)
+
+    expect(screen.getByTestId('quiz-session')).toHaveAttribute('data-session-id', 'sess-abc')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

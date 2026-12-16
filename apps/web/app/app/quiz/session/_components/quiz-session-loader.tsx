@@ -1,10 +1,10 @@
 'use client'
 
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSessionBootstrap } from '../_hooks/use-session-bootstrap'
 import { restrictDraftToQuestions } from '../_utils/restrict-draft-to-questions'
 import { QuizSession } from './quiz-session'
+import { SessionLoadError } from './session-load-error'
 
 function LoaderSkeleton() {
   return (
@@ -28,11 +28,7 @@ export function QuizSessionLoader({ userId }: Readonly<{ userId: string }>) {
   const bs = useSessionBootstrap(userId)
 
   if (bs.error) {
-    return (
-      <Alert role="alert" tone="danger" size="compact">
-        <AlertDescription>{bs.error}</AlertDescription>
-      </Alert>
-    )
+    return <SessionLoadError message={bs.error} onRetry={bs.retry} />
   }
 
   if (!bs.session || !bs.questions) {

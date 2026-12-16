@@ -1,12 +1,15 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockBootstrap, mockPoll, quizProps } = vi.hoisted(() => ({
+const { mockBootstrap, mockPoll, quizProps, mockRefresh } = vi.hoisted(() => ({
+  mockRefresh: vi.fn(),
   mockBootstrap: vi.fn(),
   mockPoll: vi.fn(),
   quizProps: { current: null as Record<string, unknown> | null },
 }))
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mockRefresh }) }))
 vi.mock('../_hooks/use-server-session-bootstrap', () => ({
   useServerSessionBootstrap: (...a: unknown[]) => mockBootstrap(...a),
 }))
@@ -246,4 +249,75 @@ describe('ServerSessionLoader', () => {
     expect(quizProps.current?.questions).toBe(Q)
     expect(quizProps.current?.extraSeconds).toBe(300)
   })
+})
+
+describe('ServerSessionLoader — Try again', () => {
+  const FAILED = { error: 'Failed to load questions. Please try again.' }
+
+  it('offers Try again when the questions cannot load', () => {
+    render(<ServerSessionLoader userId="u1" entry={ENTRY} runner={FAILED} />)
+
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+  })
+
+  it('asks the server for a fresh render once when Try again is pressed', async () => {
+    render(<ServerSessionLoader userId="u1" entry={ENTRY} runner={FAILED} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens the quiz with the saved answers of the render that loaded the questions', () => {
+    const fresh = {
+      ...ENTRY,
+      seed: {
+        answers: { q2: { selectedOptionId: 'c', responseTimeMs: 9 } },
+        pinnedQuestionIds: [],
+        currentIndex: 0,
+      },
+    }
+    const { rerender } = render(<ServerSessionLoader userId="u1" entry={ENTRY} runner={FAILED} />)
+
+    rerender(<ServerSessionLoader userId="u1" entry={fresh} runner={RUNNER} />)
+
+    expect(quizProps.current?.initialAnswers).toEqual({
+      q2: { selectedOptionId: 'c', responseTimeMs: 9 },
+    })
+    expect(quizProps.current?.initialIndex).toBe(0)
+  })
+
+  it('shows the newest error text and an enabled button when the retry fails again', async () => {
+    const { rerender } = render(<ServerSessionLoader userId="u1" entry={ENTRY} runner={FAILED} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    rerender(<ServerSessionLoader userId="u1" entry={ENTRY} runner={{ error: 'Still failing' }} />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Still failing')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+  })
+
+  const INVIGILATOR = 'If the exam does not open, contact your invigilator.'
+
+  it('tells an internal-exam student to contact the invigilator when the questions cannot load', () => {
+    render(
+      <ServerSessionLoader
+        userId="u1"
+        entry={{ ...ENTRY, mode: 'internal_exam', timeLimitSeconds: 600 }}
+        runner={FAILED}
+      />,
+    )
+
+    expect(screen.getByText(INVIGILATOR)).toBeVisible()
+  })
+
+  it.each(['mock_exam', 'vfr_rt_exam', 'quick_quiz'] as const)(
+    'does not mention the invigilator for a %s session',
+    (mode) => {
+      render(<ServerSessionLoader userId="u1" entry={{ ...ENTRY, mode }} runner={FAILED} />)
+
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+      expect(screen.queryByText(INVIGILATOR)).not.toBeInTheDocument()
+    },
+  )
 })

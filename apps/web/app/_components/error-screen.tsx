@@ -8,12 +8,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { cn } from '@/lib/utils'
 
 type ErrorScreenProps = Readonly<{
   title?: string
   children: React.ReactNode
   action: React.ReactNode
   actionClassName?: string
+  className?: string
 }>
 
 export function ErrorScreen({
@@ -21,9 +23,10 @@ export function ErrorScreen({
   children,
   action,
   actionClassName,
+  className,
 }: Readonly<ErrorScreenProps>) {
   return (
-    <div className="grid min-h-(--half-screen) place-items-center px-gutter">
+    <div className={cn('grid min-h-(--half-screen) place-items-center px-gutter', className)}>
       <Empty>
         <EmptyHeader role="alert">
           <EmptyMedia variant="icon">
