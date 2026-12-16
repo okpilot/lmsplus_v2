@@ -18,6 +18,17 @@ describe('ErrorScreen', () => {
     expect(container.firstElementChild?.className).toContain('place-items-center')
   })
 
+  it('merges a caller className into the wrapper in place of the half-screen height', () => {
+    const { container } = render(
+      <ErrorScreen action={null} className="min-h-screen">
+        x
+      </ErrorScreen>,
+    )
+    expect(container.firstElementChild?.className).toContain('min-h-screen')
+    expect(container.firstElementChild?.className).not.toContain('min-h-(--half-screen)')
+    expect(container.firstElementChild?.className).toContain('place-items-center')
+  })
+
   it('uses a caller title instead of the default', () => {
     render(
       <ErrorScreen title="Quiz unavailable" action={null}>

@@ -2,7 +2,8 @@
 
 import { ErrorScreen } from '@/app/_components/error-screen'
 import { useBoundaryError } from '@/app/_hooks/use-boundary-error'
-import { Button } from '@/components/ui/button'
+import { useOnlineRetry } from '@/app/_hooks/use-online-retry'
+import { LoadingButton } from '@/components/ui/loading-button'
 
 export default function ExamRunningError({
   error,
@@ -12,16 +13,19 @@ export default function ExamRunningError({
   retry: () => void
 }>) {
   useBoundaryError(error)
+  const online = useOnlineRetry(retry)
 
   return (
     <ErrorScreen
+      className="min-h-screen"
       action={
-        <Button type="button" onClick={() => retry()}>
+        <LoadingButton type="button" loading={online.pending} onClick={online.retry}>
           Try again
-        </Button>
+        </LoadingButton>
       }
     >
-      If the exam does not open, contact your invigilator.
+      <span className="block">If the exam does not open, contact your invigilator.</span>
+      {online.offline ? <span className="block">Check your connection and try again.</span> : null}
     </ErrorScreen>
   )
 }

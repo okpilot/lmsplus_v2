@@ -2,7 +2,8 @@
 
 import { ErrorScreen } from '@/app/_components/error-screen'
 import { useBoundaryError } from '@/app/_hooks/use-boundary-error'
-import { Button } from '@/components/ui/button'
+import { useOnlineRetry } from '@/app/_hooks/use-online-retry'
+import { LoadingButton } from '@/components/ui/loading-button'
 
 export default function QuizSessionError({
   error,
@@ -12,16 +13,19 @@ export default function QuizSessionError({
   retry: () => void
 }>) {
   useBoundaryError(error)
+  const online = useOnlineRetry(retry)
 
   return (
     <ErrorScreen
+      className="min-h-dvh"
       action={
-        <Button type="button" onClick={() => retry()}>
+        <LoadingButton type="button" loading={online.pending} onClick={online.retry}>
           Try again
-        </Button>
+        </LoadingButton>
       }
     >
-      This quiz could not be loaded.
+      <span className="block">This quiz could not be loaded.</span>
+      {online.offline ? <span className="block">Check your connection and try again.</span> : null}
     </ErrorScreen>
   )
 }
