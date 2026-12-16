@@ -69,6 +69,9 @@ function useStoredAnswers(initial?: Record<string, DraftAnswer>) {
   const answersRef = useRef(answers)
   const acceptedRef = useRef<Map<string, DraftAnswer>>(new Map(answers))
   const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set(Object.keys(initial ?? {})))
+  // In step with `savedIds`, readable by callbacks before the next render.
+  const savedRef = useRef<Set<string>>(new Set(Object.keys(initial ?? {})))
+  const isSaved = useCallback((questionId: string) => savedRef.current.has(questionId), [])
 
   const write = useCallback((questionId: string, answer: DraftAnswer | undefined) => {
     const next = new Map(answersRef.current)
@@ -76,6 +79,7 @@ function useStoredAnswers(initial?: Record<string, DraftAnswer>) {
     else next.delete(questionId)
     answersRef.current = next
     setAnswers(next)
+    savedRef.current.delete(questionId)
     setSavedIds((prev) => withoutId(prev, questionId))
   }, [])
 
@@ -96,15 +100,17 @@ function useStoredAnswers(initial?: Record<string, DraftAnswer>) {
     const stored = saved ?? buffered
     const same = sameDraft(stored, buffered)
     acceptedRef.current.set(questionId, same ? buffered : { ...stored, responseTimeMs: 0 })
-    if (same) setSavedIds((prev) => withId(prev, questionId))
+    if (!same) return
+    savedRef.current.add(questionId)
+    setSavedIds((prev) => withId(prev, questionId))
   }, [])
 
-  return { answers, answersRef, savedIds, write, rollback, markSaved }
+  return { answers, answersRef, savedIds, isSaved, write, rollback, markSaved }
 }
 
 export function useExamAnswerBuffer(opts: UseExamAnswerBufferOpts) {
   const stored = useStoredAnswers(opts.initialAnswers)
-  const { answersRef, write } = stored
+  const { answersRef, write, isSaved } = stored
   const saving = useSavingIds()
   const changing = useChanging({ getQuestionId: opts.getQuestionId, answersRef })
   const { isChanging, closeChange } = changing
@@ -116,17 +122,19 @@ export function useExamAnswerBuffer(opts: UseExamAnswerBufferOpts) {
       if (current) {
         if (!isChanging(questionId)) return false // already locked
         closeChange()
-        // Confirming the saved option again keeps it: nothing to save.
+        // Confirming the option the server holds again keeps it: nothing to save. A stored answer
+        // not known to be saved is written and sent again.
         if (
           draft.selectedOptionId !== undefined &&
-          draft.selectedOptionId === current.selectedOptionId
+          draft.selectedOptionId === current.selectedOptionId &&
+          isSaved(questionId)
         )
           return false
       }
       write(questionId, { ...draft, responseTimeMs: Date.now() - opts.getAnswerStartTime() })
       return true
     },
-    [opts, answersRef, isChanging, closeChange, write],
+    [opts, answersRef, isChanging, closeChange, isSaved, write],
   )
 
   const rollback = useCallback(

@@ -51,7 +51,7 @@ function ChangeSlot({
           Change Answer
         </Button>
         <Button key="next" type="button" onClick={on.onNext} disabled={isLast}>
-          Next <span aria-hidden>&rsaquo;</span>
+          Next &rsaquo;
         </Button>
       </div>
     )

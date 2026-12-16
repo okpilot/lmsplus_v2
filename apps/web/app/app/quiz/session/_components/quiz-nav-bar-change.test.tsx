@@ -25,7 +25,7 @@ function renderBar(o: Record<string, unknown> = {}) {
 describe('QuizNavBar — change a confirmed answer', () => {
   it('shows Change Answer and Next for a confirmed answer and calls onChange', () => {
     const p = renderBar()
-    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Next ›' })).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: 'Change Answer' }))
     expect(p.onChange).toHaveBeenCalledOnce()
   })
@@ -41,7 +41,7 @@ describe('QuizNavBar — change a confirmed answer', () => {
     expect(p.onKeep).toHaveBeenCalledOnce()
     fireEvent.click(screen.getByRole('button', { name: 'Confirm Answer' }))
     expect(p.onSubmit).toHaveBeenCalledOnce()
-    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Next ›' })).toBeNull()
   })
 
   it('disables Confirm Answer while changing without a pick', () => {

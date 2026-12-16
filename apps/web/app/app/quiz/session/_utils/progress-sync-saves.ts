@@ -8,6 +8,7 @@ import {
 import { getQuizDeviceId } from './quiz-device-id'
 import {
   failedAnswers,
+  markAnswerUncertain,
   releaseSkippedAnswer,
   settleAnswerSend,
   skipAnswerSend,
@@ -81,6 +82,7 @@ export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SaveOutcome | unde
     input,
     onSuccess: opts.onSuccess,
     onMappedError: opts.onMappedError,
+    onThrown: () => markAnswerUncertain({ sessionId, questionId, input }),
   }).then((outcome) => {
     recordOutcome({ sessionId, questionId, input }, outcome)
     return outcome

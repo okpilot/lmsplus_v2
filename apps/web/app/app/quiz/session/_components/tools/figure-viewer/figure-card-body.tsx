@@ -42,7 +42,13 @@ function FigureAnswerButtons({
   if (action === 'change') {
     return (
       <div className="flex justify-end">
-        <Button type="button" variant="outline" disabled={!s.canChange} onClick={on.onChange}>
+        <Button
+          key="change"
+          type="button"
+          variant="outline"
+          disabled={!s.canChange}
+          onClick={on.onChange}
+        >
           Change Answer
         </Button>
       </div>
@@ -52,11 +58,12 @@ function FigureAnswerButtons({
   return (
     <div className="flex justify-end gap-2">
       {action === 'confirm-change' && (
-        <Button type="button" variant="outline" onClick={on.onKeep}>
+        <Button key="keep" type="button" variant="outline" onClick={on.onKeep}>
           Keep saved answer
         </Button>
       )}
       <SubmitAnswerButton
+        key={action === 'confirm-change' ? 'confirm' : 'submit'}
         canSubmit={!!pendingOptionId}
         submitting={s.answering}
         isExam={s.isExam}

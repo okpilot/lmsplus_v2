@@ -93,6 +93,8 @@ export async function fireProgressSave(opts: {
   onMappedError: (message: string) => void
   /** False sends without the refused-save hold. Default true. */
   interactive?: boolean
+  /** Called each time the save call itself throws, also on a later try. */
+  onThrown?: () => void
 }): Promise<SaveOutcome> {
   if (isTakenOver(opts.sessionId)) return 'failed'
   const save = opts.kind === 'answer' ? saveQuizAnswer : saveQuizPosition
@@ -100,7 +102,14 @@ export async function fireProgressSave(opts: {
     opts.kind === 'answer' && opts.interactive !== false ? refusedAnswerHold() : undefined
   try {
     const r = await withTakeoverCheck(opts.sessionId, () =>
-      withReconnect(() => save(opts.input), hold),
+      withReconnect(async () => {
+        try {
+          return await save(opts.input)
+        } catch (err) {
+          opts.onThrown?.()
+          throw err
+        }
+      }, hold),
     )
     if (r.success) {
       opts.onSuccess()

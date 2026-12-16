@@ -1,6 +1,6 @@
 function cueText({ saved, changing }: Readonly<{ saved: boolean; changing: boolean }>) {
-  if (changing) return 'Your saved answer counts until you confirm a new one.'
-  return saved ? 'Answer saved' : ''
+  if (!saved) return ''
+  return changing ? 'Your saved answer counts until you confirm a new one.' : 'Answer saved'
 }
 
 export function AnswerSavedCue({

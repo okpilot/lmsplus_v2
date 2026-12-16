@@ -127,7 +127,7 @@ export function McAnswer({
       // session submit disables them. The card's action slot owns Submit.
       disabled={s.submitting}
       selectedOptionId={s.changing ? null : (saved ?? null)}
-      savedOptionId={s.changing ? saved : null}
+      savedOptionId={s.changing && s.answerSaved ? saved : null}
       correctOptionId={fb?.correctOptionId ?? null}
       onSelectionChange={onSelectionChange}
       isExam={s.isExam}

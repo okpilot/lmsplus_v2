@@ -5,6 +5,8 @@ type Entry = {
   accepted?: boolean
   /** The student continued without the send; it waits for the stored answer to be sent again. */
   skipped?: boolean
+  /** A save call of the question threw: the server may hold an answer the screen does not show. */
+  uncertain?: boolean
 }
 
 const entries = new Map<string, Map<string, Entry>>()
@@ -31,8 +33,20 @@ type SendKey = { sessionId: string; questionId: string; input: unknown }
 /** Records `input` as the latest answer send for the question and clears its failed mark. */
 export function trackAnswerSend(opts: SendKey & { accepted?: boolean }): void {
   const forSession = entries.get(opts.sessionId) ?? new Map<string, Entry>()
-  forSession.set(opts.questionId, { input: opts.input, failed: false, accepted: opts.accepted })
+  const uncertain = forSession.get(opts.questionId)?.uncertain
+  forSession.set(opts.questionId, {
+    input: opts.input,
+    failed: false,
+    accepted: opts.accepted,
+    ...(uncertain && { uncertain }),
+  })
   entries.set(opts.sessionId, forSession)
+}
+
+/** Marks the latest send as uncertain: its save call threw. It stays until the entry settles. */
+export function markAnswerUncertain(opts: SendKey): void {
+  const entry = entries.get(opts.sessionId)?.get(opts.questionId)
+  if (entry && entry.input === opts.input) entry.uncertain = true
 }
 
 /** Records how a send ended (`settled`: saved, or rejected for good); ignored unless it is still the latest send for the question. */
@@ -73,16 +87,31 @@ export function whenAnswersSettled(sessionId: string): Promise<void> {
   })
 }
 
-/** The session's answers whose latest save failed. */
-export function failedAnswers(
-  sessionId: string,
-): Array<{ questionId: string; input: unknown; accepted?: boolean }> {
+type FailedAnswer = { questionId: string; input: unknown; accepted?: boolean }
+
+function failedEntries(sessionId: string): Array<FailedAnswer & { uncertain?: boolean }> {
   return [...(entries.get(sessionId) ?? [])]
     .filter(([, entry]) => entry.failed)
-    .map(([questionId, entry]) => ({ questionId, input: entry.input, accepted: entry.accepted }))
+    .map(([questionId, entry]) => ({
+      questionId,
+      input: entry.input,
+      accepted: entry.accepted,
+      uncertain: entry.uncertain,
+    }))
 }
 
-/** The failed answers that Finish and Save for Later must not go past: a failed send of an answer the server already stored is not one. */
-export function blockingAnswers(sessionId: string) {
-  return failedAnswers(sessionId).filter((answer) => !answer.accepted)
+/** The session's answers whose latest save failed. */
+export function failedAnswers(sessionId: string): FailedAnswer[] {
+  return failedEntries(sessionId).map(({ questionId, input, accepted }) => ({
+    questionId,
+    input,
+    accepted,
+  }))
+}
+
+/** The failed answers that Finish and Save for Later must not go past: a failed send of an answer the server already stored is not one, unless a save call of the question threw. */
+export function blockingAnswers(sessionId: string): FailedAnswer[] {
+  return failedEntries(sessionId)
+    .filter((answer) => !answer.accepted || answer.uncertain)
+    .map(({ questionId, input, accepted }) => ({ questionId, input, accepted }))
 }

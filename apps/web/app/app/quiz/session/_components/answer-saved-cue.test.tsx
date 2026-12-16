@@ -40,4 +40,9 @@ describe('AnswerSavedCue — while changing', () => {
     expect(cue()).toHaveTextContent('Your saved answer counts until you confirm a new one.')
     expect(cue()).toHaveAttribute('tabindex', '-1')
   })
+
+  it('says nothing while changing over an answer that is not known to be saved', () => {
+    render(<AnswerSavedCue saved={false} changing />)
+    expect(cue().textContent).toBe('')
+  })
 })
