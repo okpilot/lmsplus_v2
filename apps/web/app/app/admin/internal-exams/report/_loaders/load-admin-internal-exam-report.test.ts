@@ -22,6 +22,8 @@ import { loadAdminInternalExamReport } from './load-admin-internal-exam-report'
 
 const SESSION_ID = '11111111-2222-3333-4444-555555555555'
 const LIST_URL = '/app/admin/internal-exams?tab=attempts'
+const SITTING_ID = '99999999-8888-4777-8666-555555555555'
+const SITTING_URL = `/app/admin/internal-exams/sittings/${SITTING_ID}`
 
 function deferred<T>() {
   let resolve!: (v: T) => void
@@ -121,5 +123,27 @@ describe('loadAdminInternalExamReport', () => {
     await expect(loadAdminInternalExamReport({ sessionId: SESSION_ID })).resolves.toMatchObject({
       extensions: { status: 'failed' },
     })
+  })
+
+  it('redirects to the sitting when the session id is invalid and a sitting is given', async () => {
+    await expect(
+      loadAdminInternalExamReport({ sessionId: 'nope', sittingId: SITTING_ID }),
+    ).rejects.toThrow(`REDIRECT:${SITTING_URL}`)
+  })
+
+  it('redirects to the sitting when the summary is missing and a sitting is given', async () => {
+    mockSummary.mockResolvedValue(null)
+    mockQuestions.mockResolvedValue({ ok: true, questions: [], totalCount: 0 })
+    await expect(
+      loadAdminInternalExamReport({ sessionId: SESSION_ID, sittingId: SITTING_ID }),
+    ).rejects.toThrow(`REDIRECT:${SITTING_URL}`)
+  })
+
+  it('redirects to the sitting when the questions read fails and a sitting is given', async () => {
+    mockSummary.mockResolvedValue({ mode: 'internal_exam' })
+    mockQuestions.mockResolvedValue({ ok: false })
+    await expect(
+      loadAdminInternalExamReport({ sessionId: SESSION_ID, sittingId: SITTING_ID }),
+    ).rejects.toThrow(`REDIRECT:${SITTING_URL}`)
   })
 })

@@ -329,6 +329,17 @@ test('a sitting runs from creation to closing: codes, student attempt, late add,
       await expect(page.getByText('Did not start')).toBeVisible()
     })
 
+    await test.step('Back from the attempt report returns to the sitting', async () => {
+      await page.getByRole('button', { name: `Show exams for ${student.name}` }).click()
+      await page
+        .locator(`a[href="${LIST}/report?session=${sessionId}&sitting=${sittingId}"]`)
+        .click()
+      await expect(page.getByRole('heading', { name: 'Question Breakdown' })).toBeVisible()
+      await page.reload()
+      await page.getByRole('link', { name: 'Back to sitting' }).click()
+      await expect(page).toHaveURL(`${LIST}/sittings/${sittingId}`)
+    })
+
     await test.step('the two unused codes are voided and the attempt is in Attempts', async () => {
       const after = await readSittingCodes(sittingId)
       expect(

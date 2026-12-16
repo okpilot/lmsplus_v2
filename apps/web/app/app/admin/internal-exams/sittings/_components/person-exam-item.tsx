@@ -91,7 +91,7 @@ export function PersonExamItem({
   editable,
   deactivated,
 }: Readonly<Props>) {
-  const step = nextStep(entry, { editable, deactivated })
+  const step = nextStep(entry, { editable, deactivated, sittingId })
   const viewHref = step?.kind === 'view' ? step.href : null
   return (
     <CardListRow className={cn(ROW, viewHref !== null && VIEW_ROW)}>
