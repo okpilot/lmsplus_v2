@@ -39,12 +39,17 @@ describe('SittingPageHeader button alignment', () => {
     expect(group).toContainElement(screen.getByText('actions-s1'))
   })
 
-  it('keeps the Manage in sitting admin link outside the top-aligned group', () => {
+  it('puts the Manage in sitting admin link on the button line', () => {
     render(<SittingPageHeader view={full({ userId: 'u-1', role: 'admin' })} />)
     const link = screen.getByRole('link', { name: 'Manage in sitting admin' })
-    const group = topAligned(screen.getByRole('button', { name: 'Log incident' }))
+    const logIncident = screen.getByRole('button', { name: 'Log incident' })
+    const group = topAligned(logIncident)
     expect(group).not.toBeNull()
-    expect(group).not.toContainElement(link)
+    expect(group).toContainElement(link)
+    expect(
+      link.compareDocumentPosition(logIncident) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(link).toHaveClass('h-(--control-h)')
   })
 
   it('renders no top-aligned actions box in a degraded view without the admin link', () => {
