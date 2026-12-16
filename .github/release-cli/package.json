@@ -2,6 +2,10 @@
   "name": "release-cli",
   "private": true,
   "dependencies": {
+    "@vercel/cli-support": "file:no-cli-support",
     "vercel": "69.1.0"
+  },
+  "overrides": {
+    "@vercel/cli-support": "$@vercel/cli-support"
   }
 }
