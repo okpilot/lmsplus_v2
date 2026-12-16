@@ -1,8 +1,10 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { CardListRow } from '@/components/ui/card'
 import { sittingModeLabel } from '@/lib/utils/sitting-mode-label'
+import { useNow } from '../_hooks/use-now'
 import type { AvailableInternalExam } from '../queries'
 import {
   canStart,
@@ -22,10 +24,14 @@ function SittingCaption({ sitting }: Readonly<{ sitting: SittingInfo }>) {
   return <p className="mt-1 text-caption text-muted-foreground">{caption}</p>
 }
 
-function ExpiryCaption({ expiresAt }: Readonly<{ expiresAt: string }>) {
-  const relative = formatRelative(expiresAt)
+function ExpiryCaption({
+  expiresAt,
+  now,
+  id,
+}: Readonly<{ expiresAt: string; now: number | null; id: string }>) {
+  const relative = now === null ? '' : formatRelative(expiresAt, new Date(now))
   return (
-    <p className="mt-1 text-caption text-muted-foreground">
+    <p id={id} className="mt-1 text-caption text-muted-foreground">
       Expires {formatAbsolute(expiresAt)}
       {relative && (
         <>
@@ -37,14 +43,26 @@ function ExpiryCaption({ expiresAt }: Readonly<{ expiresAt: string }>) {
   )
 }
 
-export function AvailableRow({
+type RowProps = {
+  row: AvailableInternalExam
+  onStart: (row: AvailableInternalExam) => void
+}
+
+function RowLayout({
   row,
   onStart,
-}: Readonly<{ row: AvailableInternalExam; onStart: (row: AvailableInternalExam) => void }>) {
-  const { sitting } = row
-  const open = canStart(sitting?.status, row.admitted)
-  const hint = sittingHint(sitting?.status, row.admitted)
-  const hintId = `available-hint-${row.id}`
+  caption,
+  hint,
+  disabled,
+  describedBy,
+}: Readonly<
+  RowProps & {
+    caption: ReactNode
+    hint?: ReactNode
+    disabled: boolean
+    describedBy: string
+  }
+>) {
   return (
     <CardListRow
       role="listitem"
@@ -56,26 +74,60 @@ export function AvailableRow({
           {row.subjectShort ? `${row.subjectShort} — ` : ''}
           {row.subjectName}
         </p>
-        {sitting ? (
-          <SittingCaption sitting={sitting} />
-        ) : (
-          <ExpiryCaption expiresAt={row.expiresAt} />
-        )}
-        {sitting && (
-          <p id={hintId} className="mt-1 text-caption text-muted-foreground">
-            {hint}
-          </p>
-        )}
+        {caption}
+        {hint}
       </div>
       <Button
         type="button"
         onClick={() => onStart(row)}
-        disabled={sitting !== null && !open}
-        aria-describedby={sitting ? hintId : undefined}
+        disabled={disabled}
+        aria-describedby={describedBy}
         data-testid="start-button"
       >
         Start
       </Button>
     </CardListRow>
+  )
+}
+
+function SittingRow({ row, onStart, sitting }: Readonly<RowProps & { sitting: SittingInfo }>) {
+  const open = canStart(sitting.status, row.admitted)
+  const hintId = `available-hint-${row.id}`
+  return (
+    <RowLayout
+      row={row}
+      onStart={onStart}
+      caption={<SittingCaption sitting={sitting} />}
+      hint={
+        <p id={hintId} className="mt-1 text-caption text-muted-foreground">
+          {sittingHint(sitting.status, row.admitted)}
+        </p>
+      }
+      disabled={!open}
+      describedBy={hintId}
+    />
+  )
+}
+
+function LegacyRow({ row, onStart }: Readonly<RowProps>) {
+  const now = useNow()
+  const expiryId = `available-expiry-${row.id}`
+  const expiresMs = Date.parse(row.expiresAt)
+  return (
+    <RowLayout
+      row={row}
+      onStart={onStart}
+      caption={<ExpiryCaption expiresAt={row.expiresAt} now={now} id={expiryId} />}
+      disabled={now !== null && expiresMs <= now}
+      describedBy={expiryId}
+    />
+  )
+}
+
+export function AvailableRow({ row, onStart }: Readonly<RowProps>) {
+  return row.sitting ? (
+    <SittingRow row={row} onStart={onStart} sitting={row.sitting} />
+  ) : (
+    <LegacyRow row={row} onStart={onStart} />
   )
 }

@@ -21,7 +21,7 @@ export function formatAbsolute(iso: string): string {
   return formatUtc(d, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-export function formatRelative(iso: string, now: Date = new Date()): string {
+export function formatRelative(iso: string, now: Date): string {
   const target = new Date(iso)
   if (Number.isNaN(target.getTime())) return ''
   const diffMs = target.getTime() - now.getTime()
