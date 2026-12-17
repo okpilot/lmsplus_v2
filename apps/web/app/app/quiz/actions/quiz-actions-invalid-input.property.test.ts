@@ -436,7 +436,7 @@ describe('endDiscovery with arbitrary input', () => {
         mockFrom.mockClear()
         const calls: Array<[string, unknown[]]> = []
         mockFrom.mockReturnValue(recordingChain(calls))
-        await endDiscovery(raw)
+        const result = await endDiscovery(raw)
         expect(mockFrom).toHaveBeenCalledWith('quiz_sessions')
         const eqs = calls.filter(([method]) => method === 'eq').map(([, args]) => args)
         expect(eqs).toContainEqual(['student_id', USER_ID])
@@ -447,6 +447,14 @@ describe('endDiscovery with arbitrary input', () => {
         const sessionId = (raw as { sessionId?: string } | undefined)?.sessionId
         if (sessionId) expect(eqs).toContainEqual(['id', sessionId])
         else expect(eqs.some(([column]) => column === 'id')).toBe(false)
+        expect(result).toEqual({ success: true })
+        const updates = calls.filter(([m]) => m === 'update').map(([, args]) => args)
+        expect(updates).toContainEqual([
+          expect.objectContaining({
+            deleted_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+          }),
+        ])
+        expect(calls.some(([m]) => m === 'delete')).toBe(false)
       }),
       { numRuns: NUM_RUNS },
     )
