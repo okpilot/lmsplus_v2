@@ -96,14 +96,22 @@
         "rejects a reason of punctuation padding",
         "rejects a reason of repeated n/a",
         "rejects a reason of 19 letters padded with punctuation",
-        "a punctuation-only waiver reason still blocks the commit"
+        "a punctuation-only waiver reason still blocks the commit",
+        "the unusable-reason problem names the 20-letter floor"
       ]
     },
     {
       "id": "min-reason-lowered",
       "find": "export const MIN_REASON = 20",
       "replace": "export const MIN_REASON = 2",
-      "expectRed": ["rejects a reason of 19 letters padded with punctuation"]
+      "expectRed": [
+        "rejects a reason of 19 letters padded with punctuation",
+        "an unusable waiver reason still blocks the commit",
+        "rejects a Ledger-edit-ok trailer whose reason is too short",
+        "rejects a reason of repeated n/a",
+        "the unusable-reason problem names the 20-letter floor",
+        "an unusable waiver reason is reported as a problem, not silently ignored"
+      ]
     },
     {
       "id": "commitmsg-unborn-branch-dropped",
@@ -134,7 +142,8 @@
         "an edit of a line present at the merge-base fails without a trailer",
         "a staged ledger with no origin/master exits 2",
         "a commit that does not touch the ledger passes with no origin/master",
-        "a waiver carried by an earlier branch commit still covers its edit"
+        "a waiver carried by an earlier branch commit still covers its edit",
+        "a punctuation-only waiver reason still blocks the commit"
       ]
     },
     {
@@ -370,6 +379,12 @@
       "find": "git(['log', '--no-merges', '--format=%B%x00', `${ref}..HEAD`])",
       "replace": "git(['log', '--format=%B%x00', `${ref}..HEAD`])",
       "expectRed": ["a Ledger-edit-ok trailer on a merge commit does not waive"]
+    },
+    {
+      "id": "min-reason-boundary-off-by-one",
+      "find": "    if (letterCount(reason) < MIN_REASON) {",
+      "replace": "    if (letterCount(reason) <= MIN_REASON) {",
+      "expectRed": ["accepts a reason of exactly 20 letters"]
     }
   ]
 }

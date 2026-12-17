@@ -231,7 +231,7 @@ test('accepts the header token', () => {
   assert.equal(waivers.has('header'), true)
 })
 
-// GROUP: waiver-reason-length-check-dropped
+// GROUP: waiver-reason-length-check-dropped, min-reason-lowered
 test('rejects a Ledger-edit-ok trailer whose reason is too short', () => {
   const { problems } = parseWaivers('fix: reword\n\nLedger-edit-ok: 14 — too short\n')
   assert.equal(problems.length, 1)
@@ -263,6 +263,7 @@ test('rejects a reason of 19 letters padded with punctuation', () => {
   assert.equal(problems.length, 1)
 })
 
+// GROUP: min-reason-boundary-off-by-one
 test('accepts a reason of exactly 20 letters', () => {
   const reason = 'abcdefghij, klmnopqrst'
   const { waivers, problems } = parseWaivers(`fix: reword\n\nLedger-edit-ok: 14 — ${reason}\n`)
@@ -270,7 +271,7 @@ test('accepts a reason of exactly 20 letters', () => {
   assert.equal(waivers.get('14'), reason)
 })
 
-// GROUP: waiver-reason-length-check-dropped
+// GROUP: waiver-reason-length-check-dropped, min-reason-lowered, letter-count-counts-punctuation
 test('the unusable-reason problem names the 20-letter floor', () => {
   const { problems } = parseWaivers('fix: reword\n\nLedger-edit-ok: 14 — ....................\n')
   assert.equal(problems.length, 1)
@@ -409,7 +410,7 @@ test('reports a waiver token that matched no finding, without blocking', () => {
   assert.deepEqual(res.unusedWaivers, ['14'])
 })
 
-// GROUP: waiver-reason-length-check-dropped
+// GROUP: waiver-reason-length-check-dropped, min-reason-lowered
 test('an unusable waiver reason is reported as a problem, not silently ignored', () => {
   const res = checkUnit({
     oldText: '# Decisions\n\n## 14 — 2026-03-11 — first.\n',

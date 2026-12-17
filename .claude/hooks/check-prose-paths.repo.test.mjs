@@ -404,7 +404,7 @@ test('a punctuation-only waiver reason does not suppress the finding', () =>
     r.git('commit', '-qm', 'init')
     r.write('docs/a.md', `intro\n${DEAD} <!-- prose-path-ok: .................... -->\n`)
     r.git('add', '-A')
-    // GROUP: waiver-reason-floor-removed, waiver-floor-counts-punctuation
+    // GROUP: waiver-reason-floor-removed, waiver-floor-counts-punctuation, waiver-never-recognised, unusable-waiver-not-reported, check-prose-paths-always-passes
     // MUTATION: count every non-space character instead of letters → twenty dots waive the line.
     const res = run(r)
     assert.equal(res.status, 1)

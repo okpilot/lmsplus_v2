@@ -142,7 +142,7 @@ test('a Ledger-edit-ok trailer waives the edit it names', () =>
     assert.equal(res.status, 0)
   }))
 
-// GROUP: check-decisions-ledger-always-passes, waiver-reason-length-check-dropped
+// GROUP: check-decisions-ledger-always-passes, waiver-reason-length-check-dropped, min-reason-lowered, unborn-head-not-treated-as-absent
 test('an unusable waiver reason still blocks the commit', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)
@@ -160,7 +160,7 @@ test('an unusable waiver reason still blocks the commit', () =>
     assert.match(res.stderr, /unusable Ledger-edit-ok trailer/)
   }))
 
-// GROUP: check-decisions-ledger-always-passes, waiver-reason-length-check-dropped, letter-count-counts-punctuation
+// GROUP: check-decisions-ledger-always-passes, waiver-reason-length-check-dropped, letter-count-counts-punctuation, unborn-head-not-treated-as-absent
 test('a punctuation-only waiver reason still blocks the commit', () =>
   withRepo((r) => {
     r.write('docs/decisions.md', LEDGER_V1)

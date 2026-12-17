@@ -268,23 +268,24 @@ test('rejects a waiver whose reason asserts nothing', () => {
 
 test('rejects a waiver reason of punctuation padding', () => {
   // MUTATION: count every non-space character instead of letters → twenty dots clear the floor.
-  // GROUP: waiver-reason-floor-removed, waiver-floor-counts-punctuation
+  // GROUP: waiver-reason-floor-removed, waiver-floor-counts-punctuation, waiver-never-recognised
   assert.ok(parseWaiver('// prose-path-ok: ....................').problem)
 })
 
 test('rejects a waiver reason of repeated n/a', () => {
   // MUTATION: count every non-space character instead of letters → the repeats clear the floor.
-  // GROUP: waiver-reason-floor-removed, waiver-floor-counts-punctuation
+  // GROUP: waiver-reason-floor-removed, waiver-floor-counts-punctuation, waiver-never-recognised
   assert.ok(parseWaiver('// prose-path-ok: n/a n/a n/a n/a n/a n/a n/a n/a').problem)
 })
 
 test('rejects a waiver reason of 19 letters', () => {
   // MUTATION: drop the floor → 19 letters pass.
-  // GROUP: waiver-reason-floor-removed
+  // GROUP: waiver-reason-floor-removed, waiver-never-recognised, waiver-floor-counts-punctuation
   assert.ok(parseWaiver('// prose-path-ok: abcdefghi, jklmnopqrs').problem)
 })
 
 test('accepts a waiver reason of exactly 20 letters', () => {
+  // GROUP: waiver-never-recognised, waiver-floor-boundary-off-by-one
   const r = parseWaiver('// prose-path-ok: abcdefghij, klmnopqrst')
   assert.equal(r.problem, undefined)
   assert.equal(r.reason, 'abcdefghij, klmnopqrst')

@@ -64,7 +64,7 @@ const TRAILER_RE = /^Ledger-edit-ok:\s*(\S+)\s*[—:-]\s*(.+?)\s*$/
 // appended for editing convenience, never part of the message.
 export const SCISSORS_RE = /^\S -{24} >8 -{24}$/
 
-/** A waiver reason needs at least MIN_REASON letters; punctuation, digits and repeats do not count. */
+/** A waiver reason needs at least MIN_REASON ASCII letters (a-z, A-Z); punctuation, digits and spaces do not count. */
 export const MIN_REASON = 20
 export const letterCount = (s) => (s.match(/[a-zA-Z]/g) ?? []).length
 
