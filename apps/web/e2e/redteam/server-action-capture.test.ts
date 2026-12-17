@@ -79,6 +79,22 @@ describe('postServerAction', () => {
       maxRedirects: 0,
     })
   })
+
+  it('passes the redirect limit through when the caller sets one', async () => {
+    const post = vi.fn().mockResolvedValue({ text: async () => 'body' })
+    await postServerAction(
+      { post },
+      {
+        url: 'http://localhost:3000/p',
+        headers: {},
+        id: 'abc',
+        origin: 'http://localhost:3000',
+        arg: {},
+        maxRedirects: 5,
+      },
+    )
+    expect(post.mock.calls[0]?.[1]).toMatchObject({ maxRedirects: 5 })
+  })
 })
 
 describe('watchServerActions', () => {
