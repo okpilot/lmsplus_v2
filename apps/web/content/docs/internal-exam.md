@@ -10,4 +10,6 @@ The text "Answer saved" under a question shows that the exam has saved your answ
 
 The app is closed while an internal exam runs. Every page except the exam shows "You have an exam running." To return to the exam, select Return to exam.
 
+Your earlier answers and reports stay closed while your exam attempt is open. This is also true after the exam time is over. When the time is over, the screen shows "Your exam time is over." Select Show my result. The app closes your attempt and opens its report.
+
 If the questions do not load, select Try again. Your saved answers are kept. If the exam does not open, contact your invigilator.
