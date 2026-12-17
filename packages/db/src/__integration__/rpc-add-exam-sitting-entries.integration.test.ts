@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished } from 'vitest'
 import { enrolStudent } from '../enrol-students'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
@@ -789,6 +789,16 @@ describe('RPC: add_exam_sitting_entries', () => {
     const sit = await w.sitting({ day: 1 })
     await w.candidate(sit, w.s1)
     const bare = await bareSubject('NOCFG')
+    onTestFinished(async () => {
+      const { data, error } = await admin
+        .from('easa_subjects')
+        .update({ deleted_at: now() })
+        .eq('id', bare)
+        .is('deleted_at', null)
+        .select('id')
+      expect(error).toBeNull()
+      expect(data).toHaveLength(1)
+    })
     const dead = must<{ id: string }>(
       await admin
         .from('easa_subjects')
@@ -808,14 +818,6 @@ describe('RPC: add_exam_sitting_entries', () => {
     expectToken(await add(sit, [w.s1, w.s1], [w.subA, bare]), 'exam_config_required')
     expect(await countOf('exam_sitting_entries', w.orgA, sit)).toBe(0)
     expect(await auditCount(w.orgA, 'exam_sitting.entries_added', sit)).toBe(0)
-    const { data, error } = await admin
-      .from('easa_subjects')
-      .update({ deleted_at: now() })
-      .eq('id', bare)
-      .is('deleted_at', null)
-      .select('id')
-    expect(error).toBeNull()
-    expect(data).toHaveLength(1)
   })
 
   it('AC-13: callers other than an active admin are refused', async () => {
