@@ -5,12 +5,11 @@
  * audit_events table — e.g., impersonating an admin action or poisoning the
  * audit trail with fabricated records.
  *
- * audit_events is declared append-only (no UPDATE, no DELETE) but the question
- * is whether students can INSERT arbitrary rows at all.
+ * audit_events is append-only (no UPDATE, no DELETE) and students cannot INSERT.
  *
- * Status: CONFIRMED GAP (to be verified) — students may be able to INSERT.
- * The fixme test documents the secure expectation. Once an INSERT RLS policy
- * restricting inserts to service-role/RPCs only is applied, remove test.fixme.
+ * Defense: INSERT is denied by the `audit_no_direct_insert` policy
+ * (WITH CHECK false, 20260314000034_audit_events_restrict_insert.sql) and by the
+ * REVOKE in 20260925000300_least_privilege_table_grants.sql.
  */
 
 import { expect, test } from '@playwright/test'
@@ -53,8 +52,8 @@ test.describe('Red Team: Audit Event Forgery', () => {
       metadata: JSON.stringify({ target: 'admin', note: 'red team test — should be rejected' }),
     })
 
-    // DESIRED: RLS should block this INSERT — students must not write audit events.
-    // Currently this may succeed (gap). The test failing means the exploit works.
+    // Denied by `audit_no_direct_insert` (WITH CHECK false) and the REVOKE in
+    // 20260925000300_least_privilege_table_grants.sql. The test failing means the exploit works.
     expect(error).not.toBeNull()
   })
 
@@ -131,7 +130,8 @@ test.describe('Red Team: Audit Event Forgery', () => {
     expect(originalMetadata).toEqual({ marker: E2E_REDTEAM_AUDIT_UPDATE_MARKER })
     await expectAttackerCanRead(targetEventId)
 
-    // Denied at the privilege layer (42501) and by the USING(false) policy.
+    // Denied by the REVOKE (pinned in `authenticated-table-dml-denied.spec.ts`) and by the
+    // `audit_no_update` policy (USING false, 20260311000001_initial_schema.sql).
     const { data: updated, error: updateErr } = await attackerClient
       .from('audit_events')
       .update({ metadata: { tampered: true } })
@@ -153,7 +153,8 @@ test.describe('Red Team: Audit Event Forgery', () => {
     const targetEventId = await seedAttackerAuditEvent(E2E_REDTEAM_AUDIT_DELETE_MARKER)
     await expectAttackerCanRead(targetEventId)
 
-    // Denied at the privilege layer (42501) and by the USING(false) policy.
+    // Denied by the REVOKE (pinned in `authenticated-table-dml-denied.spec.ts`) and by the
+    // `audit_no_delete` policy (USING false, 20260311000001_initial_schema.sql).
     const { data: deleted, error: deleteErr } = await attackerClient
       .from('audit_events')
       .delete()
