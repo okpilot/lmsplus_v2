@@ -57,6 +57,15 @@ describe('fetchActiveQuestionCounts', () => {
     )
   })
 
+  it('keeps the database error as the cause when the read fails', async () => {
+    const cause = { message: 'JWT expired', code: 'PGRST303' }
+    mockRpc.mockResolvedValue({ data: null, error: cause })
+
+    const err = await fetchActiveQuestionCounts(supabase).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).cause).toEqual(cause)
+  })
+
   it('throws when the payload is not an array', async () => {
     mockRpc.mockResolvedValue({ data: { unexpected: 'shape' }, error: null })
 

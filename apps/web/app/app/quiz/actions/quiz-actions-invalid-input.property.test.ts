@@ -32,7 +32,7 @@ import { endDiscovery } from './end-discovery'
 import { fetchQuestionStats } from './fetch-stats'
 import { finishQuizSession } from './finish'
 import { getFlaggedIds, toggleFlag } from './flag'
-import { fetchTopicsWithSubtopics, getFilteredCount } from './lookup'
+import { getFilteredCount } from './lookup'
 import { claimQuizSession, saveQuizAnswer, saveQuizPosition } from './quiz-progress'
 import { resumeQuizSession } from './resume'
 import { resumeSavedQuizAndRefresh } from './resume-and-refresh'
@@ -58,7 +58,6 @@ const actions: Record<string, (raw: unknown) => Promise<unknown>> = {
   finishQuizSession,
   toggleFlag,
   getFlaggedIds,
-  fetchTopicsWithSubtopics,
   getFilteredCount,
   saveQuizAnswer,
   saveQuizPosition,
@@ -199,7 +198,6 @@ const specs: Record<string, Spec> = {
     hostile: { questionId: badUuid, flagged: fc.constantFrom<unknown>(null, 7, 'true', [], {}) },
   },
   getFlaggedIds: { valid: { questionIds: [UUID] }, hostile: { questionIds: badUuidList } },
-  fetchTopicsWithSubtopics: { valid: UUID },
   getFilteredCount: {
     valid: { ...countValid, questionType: 'multiple_choice' },
     hostile: { ...countHostile, questionType: badEnum },
@@ -277,9 +275,8 @@ function hostilePayloads({ valid, hostile, strict }: Spec): fc.Arbitrary<unknown
 // Arbitrary JSON-like values. A plain object here never carries a valid uuid, so every case is invalid.
 const invalidInput = fc.anything({ withNullPrototype: true, withBigInt: true, withDate: true })
 
-// Failure shapes: `{ success: false }`, a count result carrying `error`, or the empty list a lookup returns.
+// Failure shapes: `{ success: false }`, or a count result carrying `error`.
 function isFailure(result: unknown): boolean {
-  if (Array.isArray(result)) return result.length === 0
   if (typeof result !== 'object' || result === null) return false
   const r = result as { success?: unknown; error?: unknown }
   return r.success === false || (r.success === undefined && typeof r.error === 'string')

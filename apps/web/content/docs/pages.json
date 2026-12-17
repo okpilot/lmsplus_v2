@@ -311,6 +311,7 @@
       "issues": [],
       "covers": [
         "apps/web/app/app/vfr-rt/**",
+        "apps/web/app/api/quiz/topics/route.ts",
         "apps/web/lib/quiz-tools/**",
         "apps/web/public/quiz-tools/**",
         "apps/web/app/app/vfr-rt-exam/**",

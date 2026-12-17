@@ -487,6 +487,11 @@
 | RT | GET-/api/quiz/comments-cross-org-and-non-enrolled-question-id | MEDIUM | quiz-comments-route.spec.ts | BLOCKED | #1527 | cross-tenant |
 | RU | GET-/api/quiz/comments-live-internal-exam-outside-proxy-matcher | HIGH | quiz-comments-route.spec.ts | BLOCKED | #1527 | answer-oracle |
 | RV | GET-/api/quiz/comments-soft-deleted-comment-and-soft-deleted-student-live-cookie | MEDIUM | quiz-comments-route.spec.ts | BLOCKED | #1527 | soft-delete-bypass |
+| RW | GET-api-quiz-topics-anon-recovery-pending-foreign-or-missing-consent-bad-query-POST | MEDIUM | quiz-topics-route.spec.ts | BLOCKED | #1981 | auth-bypass |
+| RX | GET-api-quiz-topics-unenrolled-after-login-subject-id | MEDIUM | quiz-topics-route.spec.ts | BLOCKED | #1981 | rls-bypass |
+| RY | GET-api-quiz-topics-soft-deleted-student-live-session | MEDIUM | quiz-topics-route.spec.ts | BLOCKED | #1981 | soft-delete-bypass |
+| RZ | GET-api-quiz-topics-live-internal-exam-outside-proxy-exam-gate | MEDIUM | quiz-topics-route.spec.ts | BLOCKED | #1981 | sibling-guard-gap |
+| SA | GET-api-quiz-topics-cross-org-question-counts | MEDIUM | quiz-topics-route.spec.ts | BLOCKED | #1981 | cross-tenant |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 

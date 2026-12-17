@@ -179,10 +179,9 @@ test.describe('Red Team: Unauthenticated Direct Table SELECT Access', () => {
     expect(error?.message ?? '').toMatch(PERMISSION_DENIED)
   })
 
-  test('unauthenticated client is denied SELECT on easa_topics — fetchTopicsWithSubtopics underlying query blocked (#276 Vector S)', async () => {
-    // fetchTopicsWithSubtopics Server Action (apps/web/app/app/quiz/actions/lookup.ts)
-    // calls requireAuthUser() (redirect guard) then getTopicsWithSubtopics(), which
-    // queries easa_topics. Mig 20260925000300 revokes anon's SELECT on every public
+  test('unauthenticated client is denied SELECT on easa_topics — GET /api/quiz/topics underlying query blocked (#276 Vector S)', async () => {
+    // GET /api/quiz/topics (apps/web/app/api/quiz/topics/route.ts) guards the request,
+    // then calls getTopicsWithSubtopics(), which queries easa_topics. Mig 20260925000300 revokes anon's SELECT on every public
     // table, so an anon client is rejected before RLS is ever evaluated.
     //
     // Non-vacuous: first confirm via admin that the subject's topics exist.
