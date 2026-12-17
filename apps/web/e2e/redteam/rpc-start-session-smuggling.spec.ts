@@ -35,8 +35,9 @@
  *   Attack 1: egmont question IDs are confirmed non-empty via admin query
  *     before the RPC call — a HARD-FAIL guard throws if egmont has no
  *     active questions, so a zero-length smuggle set can never pass vacuously.
- *   Attack 2: the soft-deleted question is confirmed via admin read before
- *     the RPC call, and afterEach verifies exactly one row was actually deleted.
+ *   Attack 2: a control call with the same subject, topic and id succeeds while the
+ *     question is active, so only deleted_at can reject the attack call; the
+ *     soft-deleted state is confirmed via admin read before the attack call.
  *
  * Hermetic cleanup:
  *   - Soft-deleted questions are restored in afterEach (nulling deleted_at).
@@ -254,14 +255,13 @@ test.describe('Vector CU — start_quiz_session question-ID smuggling (issue #62
   // -------------------------------------------------------------------------
   // Sub-vector 2 — soft-deleted question IDs (same org)
   // -------------------------------------------------------------------------
-  test('Attack 2 — soft-deleted question IDs are rejected with invalid_question_ids', async () => {
-    // Borrow an active egmont question and soft-delete it temporarily.
-    // Using a real egmont question (not a sentinel UUID) proves the guard
-    // inspects deleted_at, not just UUID existence — non-vacuous per §7.
+  async function borrowCandidate(): Promise<string> {
     const { data: candidates, error: candErr } = await admin
       .from('questions')
       .select('id')
       .eq('organization_id', egmontOrgId)
+      .eq('subject_id', validSubjectId)
+      .eq('topic_id', validTopicId)
       .eq('status', 'active')
       .is('deleted_at', null)
       .order('id', { ascending: true })
@@ -273,25 +273,23 @@ test.describe('Vector CU — start_quiz_session question-ID smuggling (issue #62
     }
     if (!candidates || candidates.length === 0) {
       throw new Error(
-        'rpc-start-session-smuggling Attack 2: no active egmont questions found — fixture prerequisite not met',
+        'rpc-start-session-smuggling Attack 2: no active egmont question in the valid subject and topic — fixture prerequisite not met',
       )
     }
+    return must(candidates[0], 'candidate question').id
+  }
 
-    const targetId = must(candidates[0], 'candidate question').id
-    borrowedQuestionId = targetId // recorded so afterEach restores it
-
-    // Soft-delete the question (service-role bypasses the trigger).
+  async function softDeleteAndVerify(targetId: string): Promise<void> {
+    // Service-role bypasses the trigger.
     const { data: delData, error: delErr } = await admin
       .from('questions')
       .update({ deleted_at: new Date().toISOString() })
       .eq('id', targetId)
       .select('id')
     expect(delErr).toBeNull()
-    // Non-vacuity (§7): the soft-delete must hit exactly this row so the
-    // subsequent rejection proves the guard, not an empty-set no-op.
+    // The soft-delete must hit exactly this row.
     expect(delData?.length).toBe(1)
 
-    // Confirm the row is now soft-deleted (admin read, bypasses RLS).
     const { data: verifyRow, error: verifyErr } = await admin
       .from('questions')
       .select('id, deleted_at')
@@ -299,10 +297,31 @@ test.describe('Vector CU — start_quiz_session question-ID smuggling (issue #62
       .single()
     expect(verifyErr).toBeNull()
     expect(verifyRow?.deleted_at).not.toBeNull()
+  }
 
-    // Attack: attacker calls start_quiz_session with the soft-deleted UUID.
-    // The question is in the attacker's own org and was active a moment ago —
-    // the only reason for rejection must be the deleted_at IS NULL guard.
+  test('Attack 2 — soft-deleted question IDs are rejected with invalid_question_ids', async () => {
+    // Borrow an active egmont question in the valid subject and topic.
+    const targetId = await borrowCandidate()
+    borrowedQuestionId = targetId // recorded so afterEach restores it
+
+    // Control: the same call succeeds while the question is active, so the id
+    // passes every other guard (org, status, subject, topic, enrolment) and
+    // only deleted_at can reject it below.
+    const { data: control, error: controlErr } = await attackerClient.rpc('start_quiz_session', {
+      p_mode: 'quick_quiz',
+      p_subject_id: validSubjectId,
+      p_topic_id: validTopicId,
+      p_question_ids: [targetId],
+    })
+    expect(controlErr).toBeNull()
+    expect(typeof control).toBe('string')
+    // The control session blocks the attack call (another_session_active) unless closed.
+    await cleanupStudentActiveSessions(ATTACKER_EMAIL)
+
+    await softDeleteAndVerify(targetId)
+
+    // Attack: same call with the soft-deleted UUID. The control call proves
+    // deleted_at IS NULL is the only guard that can reject it.
     const { data, error } = await attackerClient.rpc('start_quiz_session', {
       p_mode: 'quick_quiz',
       p_subject_id: validSubjectId,
