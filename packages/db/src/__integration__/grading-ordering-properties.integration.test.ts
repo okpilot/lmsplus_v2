@@ -66,7 +66,7 @@ describe('check_non_mc_answer ordering properties', () => {
     expect((await grade(CANONICAL)).is_correct).toBe(true)
   })
 
-  it('scores a non-identity permutation as not correct', async () => {
+  it('scores a permutation as correct only when it is the canonical order', async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.shuffledSubarray(CANONICAL, {
