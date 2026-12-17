@@ -5,7 +5,7 @@ import { defaultCardPos, type Fold, foldAnchor, foldedTop } from '@/lib/quiz-too
 import { clampPoint } from '@/lib/quiz-tools/clamp'
 import type { Pt } from '@/lib/quiz-tools/figure-marks'
 
-export const CARD_MARGIN = 16
+const CARD_MARGIN = 16
 
 type Box = { w: number; h: number }
 

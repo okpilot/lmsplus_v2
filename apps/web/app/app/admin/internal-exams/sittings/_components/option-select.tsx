@@ -2,7 +2,7 @@
 
 import { FilterSelect } from '@/app/app/_components/filter-select'
 
-export type SelectOption = { value: string; label: string }
+type SelectOption = { value: string; label: string }
 
 type Props = {
   label: string
