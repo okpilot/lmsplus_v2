@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { createComment, deleteComment } from '../../actions/comments'
 import { CommentsResponseSchema, type QuestionComment } from '../_utils/comments-response'
+import { markRunnerExiting } from '../_utils/runner-exit'
 
 const LOAD_ERROR = 'Failed to load comments.'
 const SIGNED_OUT_ERROR = 'Your session has expired. Reload the page.'
@@ -42,6 +43,7 @@ function settle(r: Fetched, refs: Refs, { setComments, setError }: Sinks) {
   }
   if ((r.status === 403 || refs.unauthorized >= UNAUTHORIZED_LIMIT) && !refs.reloaded) {
     refs.reloaded = true
+    markRunnerExiting()
     window.location.reload()
   }
   setError(r.status === 401 ? SIGNED_OUT_ERROR : LOAD_ERROR)
@@ -60,7 +62,10 @@ async function fetchInto(questionId: string, refs: Refs, sinks: Sinks) {
     refs.unauthorized = 0
     sinks.setError(LOAD_ERROR)
   } finally {
-    if (refs.controller === mine) sinks.done()
+    if (refs.controller === mine) {
+      refs.controller = null
+      sinks.done()
+    }
   }
 }
 
@@ -72,12 +77,13 @@ export function useComments(questionId: string) {
   const [forQuestion, setForQuestion] = useState(questionId)
   const refs = useRef<Refs>({ controller: null, unauthorized: 0, reloaded: false, questionId })
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: questionId re-runs the cleanup to abort the previous question's read
-  useEffect(() => () => refs.current.controller?.abort(), [questionId])
+  useLayoutEffect(() => {
+    refs.current.questionId = questionId
+    return () => refs.current.controller?.abort()
+  }, [questionId])
 
   if (forQuestion !== questionId) {
     setForQuestion(questionId)
-    refs.current.questionId = questionId
     setComments([])
     setError(null)
     setIsLoading(false)
@@ -94,10 +100,17 @@ export function useComments(questionId: string) {
     })
   }
 
+  const applyWrite = (change: (prev: QuestionComment[]) => QuestionComment[]) => {
+    setComments(change)
+    if (refs.current.controller !== null) load()
+  }
+
   const addComment = async (body: string) => {
     const result = await createComment({ questionId, body })
+    if (refs.current.questionId !== questionId) return result.success
     if (result.success) {
-      setComments((prev) => [...prev, result.comment as QuestionComment])
+      const added = result.comment as QuestionComment
+      applyWrite((prev) => (prev.some((c) => c.id === added.id) ? prev : [...prev, added]))
       return true
     }
     setError(result.error)
@@ -106,8 +119,9 @@ export function useComments(questionId: string) {
 
   const removeComment = async (commentId: string) => {
     const result = await deleteComment({ commentId })
+    if (refs.current.questionId !== questionId) return result.success
     if (result.success) {
-      setComments((prev) => prev.filter((c) => c.id !== commentId))
+      applyWrite((prev) => prev.filter((c) => c.id !== commentId))
       return true
     }
     setError(result.error)

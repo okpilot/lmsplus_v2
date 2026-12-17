@@ -99,6 +99,7 @@
       "issues": [],
       "covers": [
         "apps/web/app/app/quiz/**",
+        "apps/web/app/api/quiz/**",
         "apps/web/lib/quiz-tools/**",
         "apps/web/public/quiz-tools/**",
         "apps/web/lib/queries/load-quiz-session-state.ts",

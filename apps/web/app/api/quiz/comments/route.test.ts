@@ -126,4 +126,15 @@ describe('GET /api/quiz/comments', () => {
     expect(res.headers.get('Cache-Control')).toBe(NO_STORE)
     expect(console.error).toHaveBeenCalledWith(expect.any(String), 'boom')
   })
+  it('returns 401 unauthenticated without logging when the read fails with an expired-token code', async () => {
+    m.fetchQuestionComments.mockResolvedValue({
+      data: [],
+      error: { message: 'JWT expired', code: 'PGRST303' },
+    })
+    const res = await GET(request())
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({ error: 'unauthenticated' })
+    expect(res.headers.get('Cache-Control')).toBe(NO_STORE)
+    expect(console.error).not.toHaveBeenCalled()
+  })
 })

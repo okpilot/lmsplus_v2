@@ -2,7 +2,7 @@ import { createServerSupabaseClient } from '@repo/db/server'
 import { cookies } from 'next/headers'
 import { z } from 'zod'
 import { fetchQuestionComments } from '@/app/app/quiz/actions/comment-queries'
-import { guardRouteRequest, NO_STORE } from '@/lib/auth/guard-route-request'
+import { guardRouteRequest, isUnauthenticatedError, NO_STORE } from '@/lib/auth/guard-route-request'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,6 +28,7 @@ export async function GET(request: Request) {
 
   const { data, error } = await fetchQuestionComments(supabase, query.questionId)
   if (error) {
+    if (isUnauthenticatedError(error)) return json({ error: 'unauthenticated' }, 401)
     console.error('[quiz-comments] read failed:', error.message)
     return json({ error: 'server_error' }, 500)
   }
