@@ -29,7 +29,7 @@ async function startMETExam(page: Page): Promise<void> {
   await expect(page.getByText('Practice Exam Parameters')).toBeVisible({ timeout: 5_000 })
   await page.getByRole('button', { name: 'Start Practice Exam' }).click()
   await page.waitForURL(SESSION_ID_URL, { timeout: 15_000 })
-  await expect(page.getByText('Question 1')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText(/Question 1 of/)).toBeVisible({ timeout: 10_000 })
 }
 
 /** Options shuffle: return the data-testid of the option at `position`, never assume which one. */

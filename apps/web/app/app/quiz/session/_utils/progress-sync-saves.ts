@@ -76,16 +76,21 @@ export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SaveOutcome | unde
   if (!input) return Promise.resolve(undefined)
   const { sessionId, questionId } = opts
   trackAnswerSend({ sessionId, questionId, input })
+  let threw = false
   return fireProgressSave({
     kind: 'answer',
     sessionId,
     input,
     onSuccess: opts.onSuccess,
     onMappedError: opts.onMappedError,
-    onThrown: () => markAnswerUncertain({ sessionId, questionId, input }),
+    onThrown: () => {
+      threw = true
+      markAnswerUncertain({ sessionId, questionId, input })
+    },
   }).then((outcome) => {
     recordOutcome({ sessionId, questionId, input }, outcome)
-    return outcome
+    // A rejection after a throw: the server may hold the new answer, so the screen is not rolled back.
+    return outcome === 'rejected' && threw ? undefined : outcome
   })
 }
 
@@ -139,6 +144,7 @@ export async function resendUnsavedAnswers(opts: ResendOpts): Promise<void> {
   await Promise.all(
     failedAnswers(sessionId).map(async ({ questionId, input, accepted }) => {
       trackAnswerSend({ sessionId, questionId, input, accepted })
+      let threw = false
       const outcome = await fireProgressSave({
         kind: 'answer',
         sessionId,
@@ -149,11 +155,14 @@ export async function resendUnsavedAnswers(opts: ResendOpts): Promise<void> {
         // A thrown re-send of an accepted answer repeats what the server holds.
         onThrown: accepted
           ? undefined
-          : () => markAnswerUncertain({ sessionId, questionId, input }),
+          : () => {
+              threw = true
+              markAnswerUncertain({ sessionId, questionId, input })
+            },
       })
       recordOutcome({ sessionId, questionId, input }, outcome)
       if (outcome === 'saved') opts.onSaved?.(questionId)
-      if (outcome === 'rejected') opts.onRejected?.(questionId)
+      if (outcome === 'rejected' && !threw) opts.onRejected?.(questionId)
       if (outcome === 'skipped') {
         await opts.onSkipped?.(questionId)
         releaseSkippedAnswer(sessionId, questionId)

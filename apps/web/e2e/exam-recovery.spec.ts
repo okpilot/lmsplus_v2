@@ -84,7 +84,7 @@ async function startMETExam(page: Page): Promise<void> {
 
   // Wait for session
   await page.waitForURL(SESSION_ID_URL, { timeout: 15_000 })
-  await expect(page.getByText('Question 1')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText(/Question 1 of/)).toBeVisible({ timeout: 10_000 })
 }
 
 /**
