@@ -51,7 +51,7 @@ Enforcers: Biome (`pnpm lint`), the CI reviewer (`claude-review.yml`), code-revi
 - Non-null assertions without a comment (not in `*.test.*` or `*.spec.*` files — biome.json override) — the CI reviewer
 - Barrel `index.ts` files — Biome `performance/noBarrelFile` (value re-exports)
 - Import boundaries (§4 Import Boundaries) — the CI reviewer, code-review (skill)
-- Zod schema `…Schema` and Server Action `…Result` naming (§4 Naming Conventions)
+- Zod schema `…Schema` and Server Action `…Result` naming (§4 Naming Conventions) — the CI reviewer, code-review (skill)
 - Component props not wrapped in `Readonly<…>` (ERROR — see Section 5) — Biome `biome-plugins/readonly-props.grit`
 - Date/time display via `toLocale*String` or `Intl.DateTimeFormat` outside `formatUtc` (`apps/web/lib/utils/format-utc.ts`) in non-test `apps/web/{app,components,lib}` files — Biome `biome-plugins/no-locale-date-format.grit` (does not see `globalThis.Intl…`, a destructured `DateTimeFormat`, `Date#toString` or a `${date}` template; also flags `Number`/`Array#toLocaleString` and `Intl.DateTimeFormat().resolvedOptions()` — use `Intl.NumberFormat`, or `// biome-ignore` with a reason)
 - `useEffect` used for data fetching (hydration guards are exempt — see Section 6) — the CI reviewer
