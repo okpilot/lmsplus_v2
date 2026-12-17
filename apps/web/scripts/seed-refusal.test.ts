@@ -47,7 +47,7 @@ function cleanup() {
   vi.doUnmock('@repo/db/enrol-students')
 }
 
-describe.each(['seed-e2e', 'seed-eval', 'dev-login', 'seed-test-user'])(
+describe.each(['seed-e2e', 'seed-eval', 'dev-login', 'seed-test-user', 'seed-quiz-tools-eval'])(
   '%s local-URL guard',
   (script) => {
     const haltOnExit = script !== 'seed-test-user'
