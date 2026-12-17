@@ -132,15 +132,28 @@ export async function seedFlowSubject(): Promise<FlowSubject> {
   return subject
 }
 
-// Soft-deleted flow subjects accumulate on a long-lived local DB; the lookup returns them all and the config delete is idempotent.
+// Live flow subjects plus soft-deleted ones that still own a config; only subjects with something left to clean.
+// A soft-deleted subject with no config keeps at most soft-deleted topics or subtopics (the subject soft delete is the last write).
 async function findFlowSubjectIds(admin: Admin): Promise<string[]> {
-  const subjects = await admin
+  const live = await admin
     .from('easa_subjects')
     .select('id')
     .like('code', 'E2E-%')
     .eq('name', SUBJECT_NAME)
-  if (subjects.error) fail('subject lookup', subjects.error)
-  return (subjects.data ?? []).map((s) => s.id)
+    .is('deleted_at', null)
+  if (live.error) fail('subject lookup', live.error)
+  const withConfig = await admin
+    .from('exam_configs')
+    .select('subject_id, easa_subjects!inner(code, name)')
+    .eq('easa_subjects.name', SUBJECT_NAME)
+    .like('easa_subjects.code', 'E2E-%')
+  if (withConfig.error) fail('config subject lookup', withConfig.error)
+  return [
+    ...new Set([
+      ...(live.data ?? []).map((s) => s.id),
+      ...(withConfig.data ?? []).map((c) => c.subject_id),
+    ]),
+  ]
 }
 
 async function deleteFlowConfigs(admin: Admin): Promise<void> {
@@ -152,9 +165,11 @@ async function deleteFlowConfigs(admin: Admin): Promise<void> {
 }
 
 async function softDeleteFlowQuestions(admin: Admin): Promise<void> {
+  const { orgId } = await adminIds(admin)
   const res = await admin
     .from('questions')
     .update({ deleted_at: new Date().toISOString() })
+    .eq('organization_id', orgId)
     .like('question_number', `${QUESTION_PREFIX}%`)
     .is('deleted_at', null)
   if (res.error) fail('questions soft delete', res.error)

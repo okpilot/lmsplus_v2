@@ -10,7 +10,7 @@ vi.mock('./admin-supabase', () => ({
 import { cleanupFlowSubject, seedFlowSubject } from './exam-sitting-flow-subject'
 
 type Call = { table: string; method: string; args: unknown[]; chain: number }
-type Spec = { rows?: unknown[]; error?: { message: string } }
+type Spec = { rows?: unknown[]; readRows?: unknown[]; error?: { message: string } }
 
 const SUBJECT_ROW = {
   id: 'subj-1',
@@ -25,7 +25,7 @@ const DEFAULTS: Record<string, Spec> = {
   easa_subjects: { rows: [SUBJECT_ROW] },
   easa_topics: { rows: [{ id: 'topic-1' }] },
   easa_subtopics: { rows: [{ id: 'subtopic-1' }] },
-  exam_configs: { rows: [{ id: 'cfg-1' }] },
+  exam_configs: { rows: [{ id: 'cfg-1' }], readRows: [] },
 }
 
 /** Every chain on a table resolves to its rows (first row after single/maybeSingle) or its error. */
@@ -41,10 +41,12 @@ function fakeAdmin(over: Record<string, Spec> = {}) {
           if (prop === 'then') {
             return (r: (v: unknown) => void) => {
               const spec = specs[table] ?? {}
-              const rows = spec.rows ?? [{ id: `${table}-1` }]
+              const isRead = used[0] === 'select'
+              const rows = (isRead && spec.readRows) || spec.rows || [{ id: `${table}-1` }]
               const single = used.includes('single') || used.includes('maybeSingle')
               const data = single ? (rows[0] ?? null) : rows
-              Promise.resolve({ data: spec.error ? null : data, error: spec.error ?? null }).then(r)
+              const error = isRead && spec.readRows ? null : (spec.error ?? null)
+              Promise.resolve({ data: error ? null : data, error }).then(r)
             }
           }
           return (...args: unknown[]) => {
@@ -209,14 +211,59 @@ describe('cleanupFlowSubject', () => {
     ])
   })
 
-  it('looks the flow subject up without a deleted_at filter, so a soft-deleted one is still found', async () => {
+  it('reads live flow subjects with a deleted_at filter', async () => {
     const calls = fakeAdmin()
     await cleanupFlowSubject()
     const lookups = chainsOf(calls, 'easa_subjects', 'select')
     expect(lookups.length).toBeGreaterThan(0)
     for (const id of lookups) {
-      expect(withChain(calls, id).filter((c) => c.method === 'is')).toEqual([])
+      expect(withChain(calls, id).find((c) => c.method === 'is')?.args).toEqual([
+        'deleted_at',
+        null,
+      ])
     }
+  })
+
+  it('also reads exam_configs through an easa_subjects inner embed filtered on the flow subject', async () => {
+    const calls = fakeAdmin()
+    await cleanupFlowSubject()
+    const [read] = chainsOf(calls, 'exam_configs', 'select')
+    expect(read).toBeDefined()
+    const mine = withChain(calls, read as number)
+    expect(JSON.stringify(mine.find((c) => c.method === 'select')?.args)).toContain(
+      'easa_subjects!inner',
+    )
+    expect(mine.filter((c) => c.method === 'eq').map((c) => c.args)).toContainEqual([
+      'easa_subjects.name',
+      'E2E Flow Subject',
+    ])
+    expect(mine.filter((c) => c.method === 'like').map((c) => c.args)).toContainEqual([
+      'easa_subjects.code',
+      'E2E-%',
+    ])
+  })
+
+  it('deletes the config of a soft-deleted subject found only through the config read, merged and deduped', async () => {
+    const calls = fakeAdmin({
+      exam_configs: {
+        rows: [{ id: 'cfg-1' }],
+        readRows: [{ subject_id: 'subj-2' }, { subject_id: 'subj-1' }],
+      },
+    })
+    await cleanupFlowSubject()
+    const del = on(calls, 'exam_configs', 'delete')[0]?.chain
+    const inCall = withChain(calls, del as number).find((c) => c.method === 'in')
+    expect(inCall?.args).toEqual(['subject_id', ['subj-1', 'subj-2']])
+  })
+
+  it('scopes the question soft delete to the admin org, the E2E-FLOW prefix and live rows', async () => {
+    const calls = fakeAdmin()
+    await cleanupFlowSubject()
+    const [chain] = chainsOf(calls, 'questions', 'update')
+    const mine = withChain(calls, chain as number)
+    expect(mine.find((c) => c.method === 'eq')?.args).toEqual(['organization_id', 'org-1'])
+    expect(mine.find((c) => c.method === 'like')?.args).toEqual(['question_number', 'E2E-FLOW-%'])
+    expect(mine.find((c) => c.method === 'is')?.args).toEqual(['deleted_at', null])
   })
 
   it('removes the config and questions before it soft-deletes subtopics, topics and the subject', async () => {
@@ -249,7 +296,10 @@ describe('cleanupFlowSubject', () => {
   })
 
   it('deletes no config and touches no syllabus row when no flow subject exists', async () => {
-    const calls = fakeAdmin({ easa_subjects: { rows: [] } })
+    const calls = fakeAdmin({
+      easa_subjects: { rows: [] },
+      exam_configs: { rows: [], readRows: [] },
+    })
     await cleanupFlowSubject()
     expect(on(calls, 'exam_configs', 'delete')).toEqual([])
     expect(on(calls, 'questions', 'update')).toHaveLength(1)
@@ -267,8 +317,11 @@ describe('cleanupFlowSubject', () => {
   })
 
   it('still soft-deletes questions and the subject when the config delete fails, then throws', async () => {
-    const calls = fakeAdmin({ exam_configs: { rows: [], error: { message: 'boom' } } })
+    const calls = fakeAdmin({
+      exam_configs: { rows: [], readRows: [{ subject_id: 'subj-2' }], error: { message: 'boom' } },
+    })
     await expect(cleanupFlowSubject()).rejects.toThrow(/boom/)
+    expect(on(calls, 'exam_configs', 'delete')).toHaveLength(1)
     expect(on(calls, 'questions', 'update')).toHaveLength(1)
     expect(on(calls, 'easa_subjects', 'update')).toHaveLength(1)
   })
