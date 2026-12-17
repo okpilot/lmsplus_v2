@@ -132,6 +132,12 @@ describe('GET /api/quiz/session-answer', () => {
     expect(m.from).not.toHaveBeenCalled()
   })
 
+  it('matches an upper-case questionId to the stored lower-case row', async () => {
+    const res = await GET(request(`?sessionId=${SESSION}&questionId=${Q2.toUpperCase()}`))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ status: 'open', answer: { selected: 'b' } })
+  })
+
   it('returns answer null when the session holds no row for a valid questionId', async () => {
     const res = await GET(request(`?sessionId=${SESSION}&questionId=${Q_ABSENT}`))
     expect(res.status).toBe(200)

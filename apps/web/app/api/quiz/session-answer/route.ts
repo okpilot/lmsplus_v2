@@ -48,6 +48,7 @@ export async function GET(request: Request) {
     console.error('[session-answer] progress shape:', progress.error.message)
     return json({ error: 'server_error' }, 500)
   }
-  const row = progress.data.answers.find((a) => a.question_id === query.data.questionId[0])
+  const questionId = query.data.questionId[0].toLowerCase()
+  const row = progress.data.answers.find((a) => a.question_id === questionId)
   return json({ status: progress.data.status, answer: row?.answer ?? null })
 }
