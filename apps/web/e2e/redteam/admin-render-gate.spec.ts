@@ -332,7 +332,7 @@ test.describe('admin render gate without the proxy role check', () => {
       password: instructor.password,
       userId: instructor.instructorUserId,
     })
-    const docsOverview = { parent: 'docs', mountedFrom: [] } as const
+    const docsOverview: Pick<Target, 'parent' | 'mountedFrom'> = { parent: 'docs', mountedFrom: [] }
     try {
       // Control: the admin's full render of a docs page carries the index.
       const adminFull = await fetchBody(adminCtx, '/app/docs/overview', rscHeaders())

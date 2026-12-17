@@ -8,6 +8,7 @@ import {
   makeSittingE2eMaterials,
   makeSittingSeedMaterials,
 } from './exam-sitting-markers'
+import { embedOne } from './narrow'
 import { releaseSeededEnrolments } from './sitting-code'
 import { getAdminClient } from './supabase'
 
@@ -29,7 +30,10 @@ function logDeleted(what: string, data: unknown[] | null) {
  * fixture session whose only link was the code it just deleted.
  */
 async function classifySessions(admin: Admin, orgId: string, sessionIds: string[]) {
-  const found = new Map<string, { id: string; users: { email: unknown } | null }>()
+  const found = new Map<
+    string,
+    { id: string; users: { email: unknown } | { email: unknown }[] | null }
+  >()
   for (const part of chunk(sessionIds, ID_CHUNK)) {
     const rows = await admin
       .from('quiz_sessions')
@@ -45,7 +49,7 @@ async function classifySessions(admin: Admin, orgId: string, sessionIds: string[
     throw new Error(`seed sessions lookup: no session row for ${missing.join(', ')}`)
   }
   const classified = [...found.values()].map((r) => {
-    const email = r.users?.email
+    const email = embedOne(r.users)?.email
     // An unresolved embed is unclassifiable. Routed to the fixture branch, a seeded row is only
     // soft-deleted and `deleteSeededUsers` then fails on the `student_id` FK, burying the cause.
     // `typeof`, not `=== undefined`: a non-string would reach `.startsWith` as a TypeError, which
