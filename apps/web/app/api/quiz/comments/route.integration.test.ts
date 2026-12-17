@@ -97,10 +97,19 @@ describe('GET /api/quiz/comments (app-layer integration)', () => {
       await cleanupTestData({
         admin,
         orgId,
-        userIds: Object.values(people).map((p) => p.id),
+        userIds: people.own ? [people.own.id] : [],
       })
     } catch (e) {
       errors.push(`cleanupTestData: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    try {
+      await cleanupTestData({
+        admin,
+        orgId: otherOrgId,
+        userIds: people.foreign ? [people.foreign.id] : [],
+      })
+    } catch (e) {
+      errors.push(`cleanupTestData other org: ${e instanceof Error ? e.message : String(e)}`)
     }
     if (errors.length === 0) {
       try {
