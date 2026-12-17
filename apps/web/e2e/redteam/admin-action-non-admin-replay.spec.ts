@@ -141,15 +141,13 @@ test.describe('Red Team: admin syllabus action replay (RR)', () => {
   })
 
   test('RR: a student replay of upsertSubject leaves the name unchanged; the admin replay changes it', async () => {
-    // Observed refusal shape, redirects not followed.
+    // Redirects not followed: requireAdmin() answers with a redirect to the dashboard.
     const probe = await studentCtx.request.post(SYLLABUS_URL, {
       headers: buildReplayHeaders(headers, actionId, BASE_URL),
       data: JSON.stringify([arg(`${CODE} probe`)]),
       maxRedirects: 0,
     })
-    console.log(
-      `RR refusal: status=${probe.status()} x-action-redirect=${probe.headers()['x-action-redirect'] ?? ''} location=${probe.headers().location ?? ''}`,
-    )
+    expect(probe.headers()['x-action-redirect']).toContain('/app/dashboard')
     expect(await subjectName(admin, subjectId)).toBe(baseline)
 
     for (const url of [SYLLABUS_URL, DASHBOARD_URL]) {
