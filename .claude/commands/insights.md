@@ -21,8 +21,8 @@ Weekly self-review: analyse project health and audit the agent system.
 3. **Delegation protocol** — review any logged subagent failures. Were they addressed? Any patterns in delegation breakdowns?
 
 ## Part 3 — Synthesis
-5. Update `MEMORY.md` — summarise insights, remove stale entries
-6. Suggest: any new rules to add, any patterns to codify, any tech debt to prioritise
+4. Update `MEMORY.md` — summarise insights, remove stale entries
+5. Suggest: any new rules to add, any patterns to codify, any tech debt to prioritise
 
 ## Output Format
 - 10-15 project health bullet points

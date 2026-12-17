@@ -57,7 +57,7 @@
         "allows a listed basename under any directory",
         "blocks a path matching none of the allowed shapes"
       ],
-      "note": "isAllowed's return-false fallback is what every other branch's `return true` sits above; inverting it makes the guard permit everything, so it reddens every test that expects a real block."
+      "note": "isAllowed's final `return allow.dirs.some((d) => path.startsWith(d))` is what every earlier `return true` sits above; inverting it makes the guard permit everything, so it reddens every test that expects a real block."
     },
     {
       "id": "isstringarray-every-check-dropped",

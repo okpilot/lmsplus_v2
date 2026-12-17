@@ -190,7 +190,7 @@ Fix: Add `if (!(await verifySessionUser(supabase))) return { success: false, err
 Fix: `callbackUrl.searchParams.set('code', searchParams.get('code')!)`
 
 [GOOD] apps/web/app/app/quiz/actions/check-answer.ts — consistent error handling
-All three Server Actions follow the same try/catch pattern with structured
+The Server Action follows the same try/catch pattern with structured
 error returns. Good consistency.
 
 --- VERDICT ---

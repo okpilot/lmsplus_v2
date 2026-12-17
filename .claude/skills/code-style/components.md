@@ -23,18 +23,16 @@ an unsplittable-DDL migration (see the note on the SQL migration rule in `.claud
 A page file should look like this:
 ```tsx
 // app/dashboard/page.tsx — CORRECT: pure composition, no logic
-import { getStudentProgress } from '@/lib/queries/progress'
+import { getProgressData } from '@/lib/queries/progress'
 import { DashboardHeader } from './_components/dashboard-header'
 import { SubjectGrid } from './_components/subject-grid'
-import { DueReviewsBanner } from './_components/due-reviews-banner'
 
 export default async function DashboardPage() {
-  const progress = await getStudentProgress()
+  const subjects = await getProgressData()
   return (
     <main>
       <DashboardHeader />
-      <DueReviewsBanner count={progress.dueCount} />
-      <SubjectGrid subjects={progress.subjects} />
+      <SubjectGrid subjects={subjects} />
     </main>
   )
 }
@@ -203,7 +201,7 @@ Imports: apps/web → packages/*; packages/db and packages/ui never import apps/
 | React component file | `kebab-case.tsx` | `question-card.tsx` |
 | Component export | `PascalCase` | `export function QuestionCard` |
 | Hook file | `use-*.ts` | `use-quiz-session.ts` |
-| Server Action file | `kebab-case.ts` in an `actions/` folder | `check-answer.ts` |
+| Server Action file | `kebab-case.ts` in an `actions/` folder (older folders still hold `actions.ts`) | `check-answer.ts` |
 | Utility file | `kebab-case.ts` | `format-score.ts` |
 | Type file | `types.ts` | per feature folder |
 | Constants | `SCREAMING_SNAKE_CASE` | `MAX_QUIZ_QUESTIONS` |

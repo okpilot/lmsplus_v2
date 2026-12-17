@@ -64,7 +64,7 @@ test('allows a listed basename under any directory', () => {
 // GROUP: isallowed-fallback-inverted
 test('blocks a path matching none of the allowed shapes', () => {
   // NON-VACUITY for the group above: a genuinely unlisted path must still be reportable.
-  // MUTATION: invert isAllowed's final `return false` to `return true` → every path matching
+  // MUTATION: invert isAllowed's final `return allow.dirs.some((d) => path.startsWith(d))` to `return true` → every path matching
   // none of the allowed shapes is nonetheless treated as allowed, and the guard blocks nothing.
   assert.equal(isAllowed('docs/notes.md', ALLOW), false)
 })
