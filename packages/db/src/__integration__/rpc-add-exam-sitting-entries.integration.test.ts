@@ -803,15 +803,19 @@ describe('RPC: add_exam_sitting_entries', () => {
         .single(),
       'dead subject',
     ).id
-    try {
-      expectToken(await add(sit, [w.s1, w.s1], [w.subA, crypto.randomUUID()]), 'subject_not_found')
-      expectToken(await add(sit, [w.s1, w.s1], [w.subA, dead]), 'subject_not_found')
-      expectToken(await add(sit, [w.s1, w.s1], [w.subA, bare]), 'exam_config_required')
-      expect(await countOf('exam_sitting_entries', w.orgA, sit)).toBe(0)
-      expect(await auditCount(w.orgA, 'exam_sitting.entries_added', sit)).toBe(0)
-    } finally {
-      await admin.from('easa_subjects').delete().in('id', [bare, dead])
-    }
+    expectToken(await add(sit, [w.s1, w.s1], [w.subA, crypto.randomUUID()]), 'subject_not_found')
+    expectToken(await add(sit, [w.s1, w.s1], [w.subA, dead]), 'subject_not_found')
+    expectToken(await add(sit, [w.s1, w.s1], [w.subA, bare]), 'exam_config_required')
+    expect(await countOf('exam_sitting_entries', w.orgA, sit)).toBe(0)
+    expect(await auditCount(w.orgA, 'exam_sitting.entries_added', sit)).toBe(0)
+    const { data, error } = await admin
+      .from('easa_subjects')
+      .update({ deleted_at: now() })
+      .eq('id', bare)
+      .is('deleted_at', null)
+      .select('id')
+    expect(error).toBeNull()
+    expect(data).toHaveLength(1)
   })
 
   it('AC-13: callers other than an active admin are refused', async () => {

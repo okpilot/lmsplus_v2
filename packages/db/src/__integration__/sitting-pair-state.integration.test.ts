@@ -645,11 +645,7 @@ describe('private.sitting_pair_state', () => {
         .single(),
       'deleted subject',
     )
-    try {
-      expect(run(x, [w.s1], [sub.id])).toHaveLength(0)
-    } finally {
-      await admin.from('easa_subjects').delete().eq('id', sub.id)
-    }
+    expect(run(x, [w.s1], [sub.id])).toHaveLength(0)
   })
 
   it('AC-5: an org B sitting id never yields entered_here', async () => {

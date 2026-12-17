@@ -105,10 +105,13 @@ describe('courses migration: backfill and subject assignment', () => {
       .single()
     expect(error).toBeNull()
     expect(data?.course_id).toBe(ids.PPL_A)
-    const { error: cleanupError } = await admin
+    const { data: cleaned, error: cleanupError } = await admin
       .from('easa_subjects')
-      .delete()
+      .update({ deleted_at: new Date().toISOString() })
       .eq('id', data?.id as string)
+      .is('deleted_at', null)
+      .select('id')
     expect(cleanupError).toBeNull()
+    expect(cleaned).toHaveLength(1)
   })
 })

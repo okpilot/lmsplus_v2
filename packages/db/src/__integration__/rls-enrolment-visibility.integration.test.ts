@@ -241,7 +241,6 @@ describe('RLS: enrolment-scoped easa_* and questions visibility', () => {
       .from('easa_subjects')
       .insert({ code, name: 'x', short: 'x', sort_order: 99, course_id: vfr })
     expect(error?.code).toBe('42501')
-    await admin.from('easa_subjects').delete().eq('code', code)
   })
 
   it('AC8: an admin can still UPDATE name/code/short/sort_order and INSERT without course_id', async () => {
@@ -262,7 +261,14 @@ describe('RLS: enrolment-scoped easa_* and questions visibility', () => {
       .single()
     expect(ins.error).toBeNull()
     expect(ins.data?.course_id).toBe(ppl)
-    await admin.from('easa_subjects').delete().eq('code', code)
+    const del = await admin
+      .from('easa_subjects')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('code', code)
+      .is('deleted_at', null)
+      .select('id')
+    expect(del.error).toBeNull()
+    expect(del.data).toHaveLength(1)
   })
 
   it('AC9: anon cannot EXECUTE private.accessible_subject_ids(), authenticated can', () => {
