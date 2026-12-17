@@ -483,6 +483,11 @@
 | RL | void_sitting_code-remove_exam_sitting_entries-remove_exam_sitting_candidates-cancel_exam_sitting-update_exam_sitting-running-attempt | MEDIUM | exam-sitting-close-guard.spec.ts | BLOCKED | #1397 | sibling-guard-gap |
 | RM | closeSitting-admin-and-invigilation-server-action-replay-past-disabled-button | MEDIUM | exam-sitting-close-guard.spec.ts | BLOCKED | #1397 | sibling-guard-gap |
 | RR | upsertSubject-server-action-replay-student-captured-admin-headers-admin-syllabus-and-dashboard-urls-redirects-not-followed-and-followed-non-admin | HIGH | admin-action-non-admin-replay.spec.ts | BLOCKED | #1168 | privilege-escalation |
+| RW | GET-api-quiz-topics-anon-recovery-pending-foreign-or-missing-consent-bad-query-POST | MEDIUM | quiz-topics-route.spec.ts | BLOCKED | #1981 | auth-bypass |
+| RX | GET-api-quiz-topics-unenrolled-after-login-subject-id | MEDIUM | quiz-topics-route.spec.ts | BLOCKED | #1981 | rls-bypass |
+| RY | GET-api-quiz-topics-soft-deleted-student-live-session | MEDIUM | quiz-topics-route.spec.ts | BLOCKED | #1981 | soft-delete-bypass |
+| RZ | GET-api-quiz-topics-live-internal-exam-outside-proxy-exam-gate | MEDIUM | quiz-topics-route.spec.ts | BLOCKED | #1981 | sibling-guard-gap |
+| SA | GET-api-quiz-topics-cross-org-question-counts | MEDIUM | quiz-topics-route.spec.ts | BLOCKED | #1981 | cross-tenant |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
