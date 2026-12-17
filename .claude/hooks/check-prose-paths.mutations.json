@@ -239,6 +239,8 @@
       "replace": "  if (false) return false",
       "expectRed": [
         "ignores a citation outside the corpus roots",
+        "grades docs but not the retired .spec-workflow tree",
+        "keeps the retired .spec-workflow tree out of the corpus",
         "ignores a citation in the dated run log"
       ]
     },

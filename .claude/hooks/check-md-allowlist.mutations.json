@@ -14,8 +14,8 @@
     },
     {
       "id": "dirs-branch-dropped",
-      "find": "  if (allow.dirs.some((d) => path.startsWith(d))) return true",
-      "replace": "  if (false) return true",
+      "find": "  return allow.dirs.some((d) => path.startsWith(d))",
+      "replace": "  return false",
       "expectRed": [
         "allows a path under a listed directory prefix",
         "allows staging a new markdown file under a listed directory"
@@ -41,20 +41,21 @@
     },
     {
       "id": "isallowed-fallback-inverted",
-      "find": "  return false\n}",
-      "replace": "  return true\n}",
+      "find": "  return allow.dirs.some((d) => path.startsWith(d))",
+      "replace": "  return true",
       "expectRed": [
-        "allows a listed basename under any directory",
-        "allows a path under a listed directory prefix",
-        "allows an exact listed file but not its sibling",
-        "blocks a new file under a spec directory the .gitignore never re-includes",
-        "blocks a path matching none of the allowed shapes",
-        "blocks renaming an existing file into a disallowed path",
         "blocks staging a new markdown file outside the allowlist",
-        "blocks a staged offender outside the cwd subdirectory when diff.relative is set",
+        "blocks renaming an existing file into a disallowed path",
+        "blocks a new file under .spec-workflow/specs/ even when .gitignore re-includes it",
+        "blocks a new file under a spec directory the .gitignore never re-includes",
         "reads the allowlist from the INDEX, ignoring an unstaged working-tree edit",
         "scopes a finding to the staged additions, but --all grades every tracked path",
-        "--all grades every tracked path even when spawned from a subdirectory"
+        "--all grades every tracked path even when spawned from a subdirectory",
+        "blocks a staged offender outside the cwd subdirectory when diff.relative is set",
+        "allows a path under a listed directory prefix",
+        "allows an exact listed file but not its sibling",
+        "allows a listed basename under any directory",
+        "blocks a path matching none of the allowed shapes"
       ],
       "note": "isAllowed's return-false fallback is what every other branch's `return true` sits above; inverting it makes the guard permit everything, so it reddens every test that expects a real block."
     },
@@ -169,13 +170,14 @@
       "find": "  const offenders = candidates.filter((p) => !isAllowed(p, allow))",
       "replace": "  const offenders = []",
       "expectRed": [
-        "blocks a new file under a spec directory the .gitignore never re-includes",
-        "blocks renaming an existing file into a disallowed path",
         "blocks staging a new markdown file outside the allowlist",
-        "blocks a staged offender outside the cwd subdirectory when diff.relative is set",
+        "blocks renaming an existing file into a disallowed path",
+        "blocks a new file under .spec-workflow/specs/ even when .gitignore re-includes it",
+        "blocks a new file under a spec directory the .gitignore never re-includes",
         "reads the allowlist from the INDEX, ignoring an unstaged working-tree edit",
         "scopes a finding to the staged additions, but --all grades every tracked path",
-        "--all grades every tracked path even when spawned from a subdirectory"
+        "--all grades every tracked path even when spawned from a subdirectory",
+        "blocks a staged offender outside the cwd subdirectory when diff.relative is set"
       ]
     },
     {
