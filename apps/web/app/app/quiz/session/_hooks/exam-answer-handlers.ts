@@ -27,6 +27,8 @@ type ExamAnswerDeps = {
   resendAccepted: (questionId: string, draft: Draft) => Promise<SaveOutcome | undefined>
   /** Settles a skipped send the send again did not track: Finish must not wait on it. */
   release: (questionId: string) => void
+  /** True while a save call of the question threw and nothing settled it since. */
+  isUncertain: (questionId: string) => boolean
 }
 
 /** True when `draft` is an answer the server does not hold yet. */
@@ -72,21 +74,31 @@ function buildEndHandlers(deps: ExamAnswerDeps) {
    * state is set after that send settles, so its own saved mark does not end it.
    */
   async function onSkipped(questionId: string, draft?: Draft) {
+    // First line: nothing below may settle the entry before the flag is read.
+    const uncertain = deps.isUncertain(questionId)
     const current = draft ?? deps.getAnswer(questionId)
-    const stored = rollback(questionId)
+    // An uncertain send may be stored: the screen answer is only given up once the stored one is sent again and saved.
+    const stored = uncertain ? deps.getAccepted(questionId) : rollback(questionId)
+    let certain = !uncertain
     try {
-      if (stored && (await deps.resendAccepted(questionId, stored)) === 'saved') {
-        markSaved(questionId, stored)
+      const resent = stored ? await deps.resendAccepted(questionId, stored) : undefined
+      if (uncertain && resent === 'saved') {
+        certain = true
+        rollback(questionId)
       }
+      if (stored && resent === 'saved') markSaved(questionId, stored)
     } finally {
-      if (isNew(current, stored)) {
-        deps.markAnswerState(questionId, {
-          kind: 'continued',
-          newId: current.selectedOptionId,
-          oldId: stored?.selectedOptionId,
-        })
+      try {
+        if (isNew(current, stored)) {
+          deps.markAnswerState(questionId, {
+            kind: certain ? 'continued' : 'unknown',
+            newId: current.selectedOptionId,
+            oldId: stored?.selectedOptionId,
+          })
+        }
+      } finally {
+        deps.release(questionId)
       }
-      deps.release(questionId)
     }
   }
 

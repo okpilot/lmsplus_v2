@@ -87,9 +87,15 @@ export function whenAnswersSettled(sessionId: string): Promise<void> {
   })
 }
 
-type FailedAnswer = { questionId: string; input: unknown; accepted?: boolean }
+type FailedAnswer = {
+  questionId: string
+  input: unknown
+  accepted?: boolean
+  /** A save call of the question threw and nothing settled it since. */
+  uncertain?: boolean
+}
 
-function failedEntries(sessionId: string): Array<FailedAnswer & { uncertain?: boolean }> {
+function failedEntries(sessionId: string): FailedAnswer[] {
   return [...(entries.get(sessionId) ?? [])]
     .filter(([, entry]) => entry.failed)
     .map(([questionId, entry]) => ({
@@ -102,11 +108,16 @@ function failedEntries(sessionId: string): Array<FailedAnswer & { uncertain?: bo
 
 /** The session's answers whose latest save failed. */
 export function failedAnswers(sessionId: string): FailedAnswer[] {
-  return failedEntries(sessionId).map(({ questionId, input, accepted }) => ({
-    questionId,
-    input,
-    accepted,
-  }))
+  return failedEntries(sessionId)
+}
+
+/**
+ * True while a save call of the question threw and no save settled it since. Keyed by question
+ * only, on purpose: an over-approximation lands on 'unknown', the safe side. Read it before the
+ * entry is settled or released.
+ */
+export function isAnswerUncertain(sessionId: string, questionId: string): boolean {
+  return entries.get(sessionId)?.get(questionId)?.uncertain === true
 }
 
 /** The failed answers that Finish and Save for Later must not go past: a failed send of an answer the server already stored is not one, unless a save call of the question threw. */

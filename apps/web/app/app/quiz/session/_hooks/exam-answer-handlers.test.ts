@@ -24,6 +24,7 @@ function build(onRecorded?: Parameters<typeof buildExamAnswerHandlers>[0]['onRec
     onRecorded,
     resendAccepted,
     release,
+    isUncertain: () => false,
   })
 }
 

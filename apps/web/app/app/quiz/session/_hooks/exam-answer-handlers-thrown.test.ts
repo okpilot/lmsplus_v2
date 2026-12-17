@@ -59,6 +59,7 @@ function setup() {
         onUnknown,
       }),
     release: vi.fn(),
+    isUncertain: () => false,
     resendAccepted: vi.fn(),
   })
   const deps = {

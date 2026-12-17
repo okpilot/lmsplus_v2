@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import type { QuizStateOpts } from '../../session-types'
 import type { AnswerFeedback, DraftAnswer } from '../../types'
 import type { SaveOutcome } from '../_utils/progress-save'
-import { releaseSkippedAnswer } from '../_utils/unsaved-answers'
+import { isAnswerUncertain, releaseSkippedAnswer } from '../_utils/unsaved-answers'
 import { buildExamAnswerHandlers, pickExamSubmitControls } from './exam-answer-handlers'
 import { useExamAnswerBuffer } from './use-exam-answer-buffer'
 import { useQuizSubmit } from './use-quiz-submit'
@@ -96,6 +96,7 @@ function useExamAnswerHandlers(
     onRecorded: opts.onAnswerRecorded,
     resendAccepted: opts.resendAccepted,
     release: (questionId) => releaseSkippedAnswer(opts.quizOpts.sessionId, questionId),
+    isUncertain: (questionId) => isAnswerUncertain(opts.quizOpts.sessionId, questionId),
   })
 }
 

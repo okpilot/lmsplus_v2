@@ -30,6 +30,7 @@ function setup(initial: Record<string, typeof A> = { [Q1]: A }) {
     markAnswerState: (q, s) => b().markAnswerState(q, s),
     resendAccepted,
     release: vi.fn(),
+    isUncertain: () => false,
   })
   const change = () => {
     act(() => b().startChange())

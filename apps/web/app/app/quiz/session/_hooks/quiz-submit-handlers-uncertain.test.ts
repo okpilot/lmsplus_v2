@@ -30,6 +30,7 @@ import { _resetRefusedSave, skipRefusedSave } from '../_utils/refused-save'
 import { _resetSessionTakeover } from '../_utils/session-takeover'
 import {
   _resetUnsavedAnswers,
+  isAnswerUncertain,
   releaseSkippedAnswer,
   settleAnswerSend,
   trackAnswerSend,
@@ -67,7 +68,7 @@ function setup() {
     clearSaving: vi.fn(),
     markAnswerState: vi.fn(),
     getAnswer: vi.fn(),
-    getAccepted: vi.fn(),
+    getAccepted: () => ({ selectedOptionId: 'a', responseTimeMs: 5 }) as DraftAnswer,
     onRecorded: (draft) =>
       sendAnswerSave({
         sessionId: SESSION,
@@ -78,6 +79,7 @@ function setup() {
         onMappedError: vi.fn(),
       }),
     release: (questionId) => releaseSkippedAnswer(SESSION, questionId),
+    isUncertain: (questionId) => isAnswerUncertain(SESSION, questionId),
     resendAccepted: (questionId, draft) =>
       resendAcceptedAnswer({
         sessionId: SESSION,

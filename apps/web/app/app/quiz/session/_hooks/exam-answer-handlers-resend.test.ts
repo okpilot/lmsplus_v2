@@ -29,6 +29,7 @@ function build(onRecorded: () => Promise<unknown>) {
     onRecorded,
     resendAccepted,
     release,
+    isUncertain: () => false,
   } as unknown as Parameters<typeof buildExamAnswerHandlers>[0])
 }
 

@@ -8,6 +8,7 @@ import {
 import { getQuizDeviceId } from './quiz-device-id'
 import {
   failedAnswers,
+  isAnswerUncertain,
   markAnswerUncertain,
   releaseSkippedAnswer,
   settleAnswerSend,
@@ -96,9 +97,11 @@ export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SaveOutcome | unde
       markAnswerUncertain({ sessionId, questionId, input })
     },
   }).then((outcome) => {
+    // Read before recordOutcome settles the entry: an earlier send of the question may have thrown.
+    const uncertain = threw || isAnswerUncertain(sessionId, questionId)
     recordOutcome({ sessionId, questionId, input }, outcome)
     // A rejection after a throw: the server may hold the new answer, so the screen is not rolled back.
-    if (outcome === 'rejected' && threw) {
+    if (outcome === 'rejected' && uncertain) {
       opts.onUnknown?.(reason)
       return undefined
     }
@@ -157,7 +160,7 @@ type ResendOpts = {
 export async function resendUnsavedAnswers(opts: ResendOpts): Promise<void> {
   const { sessionId } = opts
   await Promise.all(
-    failedAnswers(sessionId).map(async ({ questionId, input, accepted }) => {
+    failedAnswers(sessionId).map(async ({ questionId, input, accepted, uncertain }) => {
       trackAnswerSend({ sessionId, questionId, input, accepted })
       let threw = false
       let reason: string | undefined
@@ -182,7 +185,7 @@ export async function resendUnsavedAnswers(opts: ResendOpts): Promise<void> {
       recordOutcome({ sessionId, questionId, input }, outcome)
       if (outcome === 'saved') opts.onSaved?.(questionId)
       if (outcome === 'rejected') {
-        if (threw) opts.onUnknown?.(questionId, reason)
+        if (threw || uncertain) opts.onUnknown?.(questionId, reason)
         else opts.onRejected?.(questionId, reason)
       }
       if (outcome === 'skipped') {

@@ -28,6 +28,7 @@ import { _resetSessionTakeover } from '../_utils/session-takeover'
 import {
   _resetUnsavedAnswers,
   failedAnswers,
+  isAnswerUncertain,
   releaseSkippedAnswer,
   whenAnswersSettled,
 } from '../_utils/unsaved-answers'
@@ -67,6 +68,7 @@ function setup() {
         onMappedError: vi.fn(),
       }),
     release: (questionId) => releaseSkippedAnswer(SESSION, questionId),
+    isUncertain: (questionId) => isAnswerUncertain(SESSION, questionId),
     resendAccepted: (questionId, draft) =>
       resendAcceptedAnswer({
         sessionId: SESSION,
