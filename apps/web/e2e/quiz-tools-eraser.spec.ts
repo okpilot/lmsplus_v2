@@ -139,7 +139,11 @@ test.describe('Quiz figure eraser', () => {
     const surface = surfaceOf(viewer)
     const r = await box(surface)
     const cdp = await ctx.newCDPSession(page)
-    const touch = async (type: string, x?: number, y?: number) =>
+    const touch = async (
+      type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
+      x?: number,
+      y?: number,
+    ) =>
       cdp.send('Input.dispatchTouchEvent', {
         type,
         touchPoints: x === undefined || y === undefined ? [] : [{ x, y, id: 1 }],
