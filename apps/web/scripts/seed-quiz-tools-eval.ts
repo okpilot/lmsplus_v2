@@ -488,6 +488,7 @@ async function seedSavedSession(ctx: Ctx, subjectId: string, questionIds: string
 
 /** VFR RT exam pool via the e2e helper; the chart goes on Part 1/2/3 questions, not diagram_label. */
 async function seedVfrRt(ctx: Ctx): Promise<{ withChart: number; diagram: number }> {
+  // configCreated:false keeps the RT exam_config; the helper's 'reused via race' log is expected.
   await cleanupVfrRtPool({ admin: db, orgId: ctx.orgId, pool: { configCreated: false } })
   const pool = await seedVfrRtPool({ admin: db, orgId: ctx.orgId, adminUserId: ctx.adminId })
   const { data: reset, error: resetErr } = await db

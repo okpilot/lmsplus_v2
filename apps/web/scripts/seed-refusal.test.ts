@@ -207,3 +207,28 @@ describe.each(FLAG_SCRIPTS)('$script --force-remote guard', ({ script, args }) =
     }
   })
 })
+
+describe('seed-quiz-tools-eval ignores --force-remote', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+  afterEach(cleanup)
+
+  it('still refuses a non-local URL when --force-remote is passed', async () => {
+    const { exit, errors, createClient, restore } = await runWithFlags(
+      'seed-quiz-tools-eval',
+      REMOTE,
+      ['--force-remote'],
+    )
+    try {
+      await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1))
+      expect(createClient).not.toHaveBeenCalled()
+      const lines = logArgs(errors)
+      expect(lines.some((a) => a.includes('Refusing'))).toBe(true)
+      expect(lines.some((a) => a.includes('abcd1234.supabase.co'))).toBe(true)
+      for (const a of lines) expect(a).not.toContain(KEY)
+    } finally {
+      restore()
+    }
+  })
+})
