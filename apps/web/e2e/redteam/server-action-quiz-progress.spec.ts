@@ -280,6 +280,7 @@ test.describe('Red Team: quiz-progress Server Actions (GQ, GR, GS)', () => {
           deviceId: ATTACKER_DEVICE,
           answer: { selectedOptionId: 'c' },
           timeSpentMs: 4321,
+          seq: 1,
         }),
       ).toContain('"success":true')
       expect(
@@ -308,6 +309,7 @@ test.describe('Red Team: quiz-progress Server Actions (GQ, GR, GS)', () => {
             deviceId: VICTIM_DEVICE,
             answer: { selectedOptionId: 'b' },
             timeSpentMs: 86_400_000,
+            seq: 1,
           },
         ],
         [

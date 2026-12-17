@@ -176,13 +176,24 @@ export async function createPrivateP3Topic(opts: {
 }
 
 /**
- * Remove a private topic created by createPrivateP3Topic. easa_* reference tables carry no
- * deleted_at; run AFTER cleanupTestData removed the questions and exam_configs that reference them.
+ * Soft-delete a private topic created by createPrivateP3Topic, subtopics first.
  */
 export async function removePrivateP3Topic(topicId: string | undefined): Promise<void> {
   if (!topicId) return
-  const { error: stErr } = await admin.from('easa_subtopics').delete().eq('topic_id', topicId)
+  const deletedAt = new Date().toISOString()
+  const { error: stErr } = await admin
+    .from('easa_subtopics')
+    .update({ deleted_at: deletedAt })
+    .eq('topic_id', topicId)
+    .is('deleted_at', null)
+    .select('id')
   if (stErr) throw new Error(`removePrivateP3Topic subtopics: ${stErr.message}`)
-  const { error } = await admin.from('easa_topics').delete().eq('id', topicId)
+  const { data, error } = await admin
+    .from('easa_topics')
+    .update({ deleted_at: deletedAt })
+    .eq('id', topicId)
+    .is('deleted_at', null)
+    .select('id')
   if (error) throw new Error(`removePrivateP3Topic topic: ${error.message}`)
+  if (data.length !== 1) throw new Error(`removePrivateP3Topic topic: ${data.length} rows`)
 }

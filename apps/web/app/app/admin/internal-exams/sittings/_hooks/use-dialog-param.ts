@@ -33,6 +33,11 @@ function withoutPopupParams(search: string): string {
   return params.toString()
 }
 
+/** The live URL without popup params, with `patch` applied. */
+function liveHref(pathname: string, patch: Patch): string {
+  return paramsHref(pathname, withoutPopupParams(window.location.search), patch)
+}
+
 /** `pathname?search` with each key of `patch` set, or removed when null; other params kept. */
 export function paramsHref(
   pathname: string,
@@ -58,6 +63,13 @@ export type Patch = Readonly<Record<string, string | null>>
 function stillPending(search: string, patch: Patch): Patch {
   const params = new URLSearchParams(search)
   return Object.fromEntries(Object.entries(patch).filter(([k, v]) => (params.get(k) ?? null) !== v))
+}
+
+/** False while the current history entry is pre-written and not yet committed by Next (`__NA` unset). */
+function currentEntryCommitted(): boolean {
+  const state: unknown = window.history.state
+  if (state === null) return true
+  return typeof state === 'object' && '__NA' in state && state.__NA === true
 }
 
 /** The provider's shared refs, else this hook's own (reset here when `dlg` leaves the URL). */
@@ -92,7 +104,8 @@ function useLatest<T>(value: T) {
 
 /**
  * Dialog state in the URL (`?dlg=`). `open` pushes a history entry (recording `opener`, else the focused element, for focus return) and `close` pops it when this
- * session opened the dialog; a deep-linked dialog closes by replacing the URL without `dlg`. `replaceParams` edits popup params in place (no history entry).
+ * session opened the dialog; a deep-linked dialog, or one opened over an uncommitted entry (a push would drop its pending replace), replaces instead and closes by replacing the URL without `dlg`.
+ * `open` and `close` read the live URL, not the `useSearchParams` snapshot. `replaceParams` edits popup params in place (no history entry).
  * Navigation runs in the provider's transition when there is one (`isRefreshing` is then true for every consumer) and never scrolls.
  */
 export function useDialogParam(shared?: DialogRefs) {
@@ -117,13 +130,16 @@ export function useDialogParam(shared?: DialogRefs) {
     (name: DialogParam, opener?: HTMLElement | null, extra?: Readonly<Record<string, string>>) => {
       const active = document.activeElement
       openerRef.current = opener ?? (active instanceof HTMLElement ? active : null)
-      openedHere.current = true
+      const committed = currentEntryCommitted()
+      openedHere.current = committed
       closing.current = false
       pending.current = {}
-      const href = paramsHref(pathname, withoutPopupParams(search), { dlg: name, ...extra })
-      startTransition(() => router.push(href, { scroll: false }))
+      const href = liveHref(pathname, { dlg: name, ...extra })
+      startTransition(() =>
+        committed ? router.push(href, { scroll: false }) : router.replace(href, { scroll: false }),
+      )
     },
-    [pathname, search, router, startTransition, openedHere, openerRef, closing, pending],
+    [pathname, router, startTransition, openedHere, openerRef, closing, pending],
   )
   const replaceParams = useCallback(
     (patch: Patch) => {
@@ -145,9 +161,7 @@ export function useDialogParam(shared?: DialogRefs) {
       router.back()
       return
     }
-    startTransition(() =>
-      router.replace(paramsHref(pathname, withoutPopupParams(search), {}), { scroll: false }),
-    )
-  }, [pathname, search, router, startTransition, openedHere, closing, pending, refreshing])
+    startTransition(() => router.replace(liveHref(pathname, {}), { scroll: false }))
+  }, [pathname, router, startTransition, openedHere, closing, pending, refreshing])
   return { dlg, isRefreshing, openerRef, open, replaceParams, close, consumeOpenedHere }
 }

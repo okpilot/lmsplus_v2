@@ -111,6 +111,17 @@ describe('buildExamAnswerHandlers — refused save', () => {
     },
   )
 
+  it('keeps the answer locked and unmarked when the server ignored it as stale', async () => {
+    recordAnswer.mockReturnValue(true)
+    getQuestionId.mockReturnValue('q1')
+    const onRecorded = vi.fn(async () => 'stale' as const)
+    await build(onRecorded).handleSelectAnswer('opt-a')
+    await flush()
+    expect(onRecorded).toHaveBeenCalledOnce()
+    expect(rollback).not.toHaveBeenCalled()
+    expect(markSaved).not.toHaveBeenCalled()
+  })
+
   it('resolves before the save settles', async () => {
     recordAnswer.mockReturnValue(true)
     getQuestionId.mockReturnValue('q1')

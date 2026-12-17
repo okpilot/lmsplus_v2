@@ -21,6 +21,7 @@ type AnswerInputOpts = {
   questionId: string
   draft: Omit<DraftAnswer, 'responseTimeMs'>
   timeSpentMs: number
+  seq: number
 }
 
 /** Maps a local draft to the saveQuizAnswer payload; null when the draft carries no answer. */
@@ -34,6 +35,7 @@ export function buildAnswerInput(opts: AnswerInputOpts) {
     deviceId: opts.deviceId,
     answer,
     timeSpentMs: clampTimeSpent(opts.timeSpentMs),
+    seq: opts.seq,
   }
 }
 
@@ -72,11 +74,12 @@ export function buildPositionInput(opts: PositionInputOpts) {
 
 type SaveKind = 'answer' | 'position'
 
-export type SaveOutcome = 'saved' | 'rejected' | 'skipped' | 'failed'
+export type SaveOutcome = 'saved' | 'stale' | 'rejected' | 'skipped' | 'failed'
 
 /**
  * Fire-and-forget progress save. Never throws or rejects; callers may ignore the result. Resolves:
  * - 'saved': the save succeeded.
+ * - 'stale': the server already held a newer answer and ignored this one; settled, onSuccess not called.
  * - 'rejected': the server refused this input for good; re-sending cannot change it. A mapped
  *   failure goes to onMappedError.
  * - 'skipped': the student chose Continue without it; the save is not stored.
@@ -111,6 +114,7 @@ export async function fireProgressSave(opts: {
         }
       }, hold),
     )
+    if (r.success && 'stale' in r && r.stale) return 'stale'
     if (r.success) {
       opts.onSuccess()
       return 'saved'

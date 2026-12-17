@@ -1,11 +1,12 @@
 'use client'
 
-import { useRouter, useSearchParams } from 'next/navigation'
-import { useCallback, useState } from 'react'
+import { startTransition, useCallback, useOptimistic, useState } from 'react'
+import { useUpdateSearchParams } from '@/app/app/_hooks/use-update-search-params'
 import { Input } from '@/components/ui/input'
 import type { SyllabusTree } from '../../syllabus/types'
 import type { QuestionFilters } from '../types'
 import { QuestionFilterSelects } from './question-filter-selects'
+import { nextShownFilters } from './question-filters-shown'
 
 type Props = {
   tree: SyllabusTree
@@ -15,42 +16,38 @@ type Props = {
 const ALL = '__all__'
 
 export function QuestionFiltersBar({ tree, filters }: Readonly<Props>) {
-  const router = useRouter()
-  const searchParams = useSearchParams()
+  const updateSearchParams = useUpdateSearchParams()
+  const [shown, setShown] = useOptimistic(filters)
   const [searchText, setSearchText] = useState(filters.search ?? '')
 
   const updateFilter = useCallback(
     (key: string, value: string | null | undefined) => {
-      const params = new URLSearchParams(searchParams.toString())
-      params.delete('page')
-      if (!value || value === ALL) {
-        params.delete(key)
-      } else {
-        params.set(key, value)
+      const updates: Record<string, string | null> = {
+        page: null,
+        [key]: !value || value === ALL ? null : value,
       }
       if (key === 'subjectId') {
-        params.delete('topicId')
-        params.delete('subtopicId')
+        updates.topicId = null
+        updates.subtopicId = null
       }
-      if (key === 'topicId') {
-        params.delete('subtopicId')
-      }
-      router.replace(`?${params.toString()}`)
+      if (key === 'topicId') updates.subtopicId = null
+      startTransition(() => {
+        setShown(nextShownFilters(shown, key, value))
+        updateSearchParams(updates)
+      })
     },
-    [router, searchParams],
+    [updateSearchParams, setShown, shown],
   )
 
   return (
     <div className="flex flex-wrap items-center gap-3">
       <QuestionFilterSelects
         tree={tree}
-        subjectId={filters.subjectId ?? ALL}
-        topicId={filters.topicId ?? ALL}
-        subtopicId={filters.subtopicId ?? ALL}
-        status={filters.status ?? ALL}
-        hasCalculations={
-          filters.hasCalculations === undefined ? ALL : String(filters.hasCalculations)
-        }
+        subjectId={shown.subjectId ?? ALL}
+        topicId={shown.topicId ?? ALL}
+        subtopicId={shown.subtopicId ?? ALL}
+        status={shown.status ?? ALL}
+        hasCalculations={shown.hasCalculations === undefined ? ALL : String(shown.hasCalculations)}
         onFilterChange={updateFilter}
       />
 

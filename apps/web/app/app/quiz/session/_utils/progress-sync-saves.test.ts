@@ -104,6 +104,35 @@ describe('sendAnswerSave', () => {
   })
 })
 
+describe('answer save sequence', () => {
+  const seqOf = (n: number) => {
+    const call = mockFire.mock.calls[n]?.[0] as { input: { seq: number } } | undefined
+    return call?.input.seq
+  }
+  const sendTo = (questionId: string, option: string) =>
+    sendAnswerSave({
+      sessionId: SESSION,
+      questionId,
+      draft: { selectedOptionId: option },
+      startedAt: 1_000_000,
+      ...handlers,
+    })
+
+  it('gives each new answer save a higher sequence than the one before', () => {
+    sendTo(QID, 'a')
+    sendTo(QID, 'b')
+    sendTo(QID2, 'c')
+    expect([seqOf(0), seqOf(1), seqOf(2)]).toEqual([1, 2, 3])
+  })
+
+  it('starts the sequence at 1 on a new page load', () => {
+    sendTo(QID, 'a')
+    _resetQuizDeviceId()
+    sendTo(QID, 'b')
+    expect([seqOf(0), seqOf(1)]).toEqual([1, 1])
+  })
+})
+
 describe('buildRunnerSaves', () => {
   const deps = (enabled: boolean, question?: { id: string }) => ({
     sessionId: SESSION,
@@ -219,6 +248,42 @@ describe('resendUnsavedAnswers', () => {
     await resend()
     expect(failedAnswers(SESSION)).toHaveLength(1)
     expect(mockFire).toHaveBeenCalledTimes(4)
+  })
+
+  it('re-sends a failed answer with its original sequence and gives a new answer a higher one', async () => {
+    mockFire.mockResolvedValueOnce('failed')
+    send('a')
+    await settle()
+    mockFire.mockResolvedValue('saved')
+    await resend()
+    send('b')
+    await settle()
+    const seqs = [0, 1, 2].map((n) => (sentInput(n) as { seq: number }).seq)
+    expect(seqs).toEqual([1, 1, 2])
+  })
+
+  it('treats a stale outcome as settled: not re-sent and not reported rejected', async () => {
+    mockFire.mockResolvedValueOnce('stale')
+    send('a')
+    await settle()
+    const onRejected = vi.fn()
+    await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onRejected })
+    expect(failedAnswers(SESSION)).toEqual([])
+    expect(mockFire).toHaveBeenCalledTimes(1)
+    expect(onRejected).not.toHaveBeenCalled()
+  })
+
+  it('treats a stale re-send as settled and not rejected', async () => {
+    mockFire.mockResolvedValueOnce('failed')
+    send('a')
+    await settle()
+    mockFire.mockResolvedValueOnce('stale')
+    const onRejected = vi.fn()
+    await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onRejected })
+    expect(failedAnswers(SESSION)).toEqual([])
+    await resend()
+    expect(mockFire).toHaveBeenCalledTimes(2)
+    expect(onRejected).not.toHaveBeenCalled()
   })
 
   it('does not re-send an answer the server rejected and leaves nothing failed', async () => {

@@ -42,6 +42,7 @@ async function saveAnswerFor(sessionId: string, q: SessionQuestion) {
     deviceId: DEVICE,
     answer: answerFor(q),
     timeSpentMs: 1000,
+    seq: 1,
   })
   if (!result.success) throw new Error(`save ${q.question_type}: ${result.error}`)
 }

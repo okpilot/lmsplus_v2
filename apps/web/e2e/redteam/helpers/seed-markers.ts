@@ -227,3 +227,6 @@ export const E2E_REDTEAM_AUDIT_DELETE_MARKER = '[E2E_REDTEAM] audit-delete-immut
 export const E2E_REDTEAM_ANSWER_CHANGE_MARKER = '[E2E_REDTEAM_ANSWER_CHANGE]'
 // GET /api/quiz/comments route spec (Vectors RS, RT, RU, RV, #1527): question_comments.body prefix.
 export const E2E_REDTEAM_COMMENT_ROUTE_MARKER = '[E2E_REDTEAM] comment-route fixture'
+// GET /api/quiz/session-answer route spec (Vectors SB, SC, SD, SE, #2198): fixture quiz_sessions
+// `config.e2e_marker` and the marker-named students' email prefix.
+export const E2E_REDTEAM_SESSION_ANSWER_MARKER = 'redteam-session-answer'
