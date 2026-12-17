@@ -2,7 +2,7 @@ import type { Size } from './clamp'
 import { clamp01, MAX_PEN_POINTS, type NewMark, type Pt } from './figure-marks'
 
 /** A shape smaller than this (normalised) in both axes is a stray click. */
-export const MIN_SHAPE_SIZE = 0.003
+const MIN_SHAPE_SIZE = 0.003
 
 const num = (n: number): string => String(Number(n.toFixed(5)))
 const at = (p: Pt): string => `${num(p.x)} ${num(p.y)}`

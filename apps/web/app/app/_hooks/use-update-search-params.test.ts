@@ -87,15 +87,25 @@ describe('useUpdateSearchParams', () => {
       })
     })
 
-    it('writes the new URL to history with the existing state before router.replace', () => {
+    it('writes the new URL to history with a client-navigation marker before router.replace', () => {
       const order: string[] = []
       replaceState.mockImplementation(() => order.push('history'))
       mockReplace.mockImplementation(() => order.push('router'))
       const { result } = renderHook(() => useUpdateSearchParams())
       act(() => result.current({ q: 'abc' }))
-      expect(replaceState).toHaveBeenCalledWith({ __NA: true }, '', '/app/admin/dashboard?q=abc')
+      expect(replaceState).toHaveBeenCalledWith({ _N: true }, '', '/app/admin/dashboard?q=abc')
       expect(mockReplace).toHaveBeenCalledWith('/app/admin/dashboard?q=abc')
       expect(order).toEqual(['history', 'router'])
+    })
+
+    it('does not copy the old router tree or the app-navigation flag into the pre-written entry', () => {
+      window.history.state.__PRIVATE_NEXTJS_INTERNALS_TREE = ['old-tree']
+      const { result } = renderHook(() => useUpdateSearchParams())
+      act(() => result.current({ q: 'abc' }))
+      const written = replaceState.mock.calls[0]?.[0] as Record<string, unknown>
+      expect(written).toEqual({ _N: true })
+      expect(Object.keys(written)).not.toContain('__NA')
+      expect(Object.keys(written)).not.toContain('__PRIVATE_NEXTJS_INTERNALS_TREE')
     })
 
     it('keeps the first update params in the second update', () => {

@@ -8,6 +8,7 @@ import {
   EXAM_SITTING_SEED_GROUP_PREFIX,
   makeSittingSeedMaterials,
 } from './exam-sitting-markers'
+import { must } from './narrow'
 import { getAdminClient } from './supabase'
 import { skipNearUtcRollover } from './utc-rollover'
 
@@ -15,13 +16,7 @@ export { insertPassedSession }
 
 const BATCH = 10
 
-export type SeedEntryState =
-  | 'live'
-  | 'no_code'
-  | 'expired'
-  | 'voided'
-  | 'finished_passed'
-  | 'running'
+type SeedEntryState = 'live' | 'no_code' | 'expired' | 'voided' | 'finished_passed' | 'running'
 
 export type SeedInput = {
   status?: 'scheduled' | 'open' | 'closed'
@@ -120,7 +115,10 @@ async function seedQuestions(
   if (parsed.data.length < RUNNING_ANSWERED) {
     fail(`questions: fewer than ${RUNNING_ANSWERED} in subject ${subjectId} of org ${orgId}`, null)
   }
-  return parsed.data.map((q) => ({ id: q.id, optionId: q.options[0].id }))
+  return parsed.data.map((q) => ({
+    id: q.id,
+    optionId: must(q.options[0], `question ${q.id} option`).id,
+  }))
 }
 
 async function insertRunningSession(
@@ -214,7 +212,7 @@ async function seedCode(
   if (res.error) fail('code', res.error)
 }
 
-export type Subject = { id: string; short: string; course_id: string }
+type Subject = { id: string; short: string; course_id: string }
 
 async function seedEntries(
   admin: Admin,

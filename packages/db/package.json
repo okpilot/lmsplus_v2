@@ -33,12 +33,13 @@
     "next": ">=14"
   },
   "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/typescript-checker": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
-    "@repo/typescript-config": "workspace:*",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
+    "fast-check": "^4.11.0",
     "next": "^16.5.1",
     "typescript": "^6.0.3",
     "vite": "^8.4.2",

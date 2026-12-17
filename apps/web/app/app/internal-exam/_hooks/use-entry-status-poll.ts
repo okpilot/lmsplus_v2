@@ -27,8 +27,7 @@ function needsPolling(rows: AvailableInternalExam[]): boolean {
 }
 
 type PollResult =
-  | { kind: 'unauthorized'; status: number }
-  | { kind: 'ok'; map: Map<string, LiveEntryStatus> }
+  { kind: 'unauthorized'; status: number } | { kind: 'ok'; map: Map<string, LiveEntryStatus> }
 
 async function fetchEntryStatus(signal: AbortSignal): Promise<PollResult | null> {
   const res = await fetch(ENTRY_STATUS_URL, {

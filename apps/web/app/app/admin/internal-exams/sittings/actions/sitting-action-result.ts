@@ -3,8 +3,7 @@ import { matchRpcError } from '@/lib/rpc-error-match'
 import { SITTING_ROOT } from '../types'
 
 export type SittingActionResult<T extends object = Record<string, never>> =
-  | ({ success: true } & T)
-  | { success: false; error: string }
+  ({ success: true } & T) | { success: false; error: string }
 
 export const SITTING_RPC_ERRORS: Record<string, string> = {
   not_authenticated: 'Not authorized',

@@ -14,6 +14,7 @@ import {
   ADMIN_TEST_PASSWORD,
   ensureAdminTestUser,
 } from '../helpers/admin-supabase'
+import { must } from '../helpers/narrow'
 import { ensureTestUser, getAdminClient, TEST_EMAIL, TEST_PASSWORD } from '../helpers/supabase'
 import { XSS_PAYLOADS } from './helpers/payloads'
 import { createAuthenticatedClient } from './helpers/redteam-client'
@@ -94,10 +95,11 @@ async function pickSubjectAndTopic(orgId: string): Promise<{
     .limit(1)
   if (error) throw new Error(`pickSubjectAndTopic: ${error.message}`)
   if (!data?.length) throw new Error('no seeded active question with topic in org')
+  const row = must(data[0], 'seeded question row')
   return {
-    subjectId: data[0].subject_id as string,
-    topicId: data[0].topic_id as string,
-    subtopicId: (data[0].subtopic_id as string | null) ?? null,
+    subjectId: row.subject_id as string,
+    topicId: row.topic_id as string,
+    subtopicId: (row.subtopic_id as string | null) ?? null,
   }
 }
 

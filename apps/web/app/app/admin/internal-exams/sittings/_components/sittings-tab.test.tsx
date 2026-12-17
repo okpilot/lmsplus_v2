@@ -46,16 +46,19 @@ describe('SittingsTab', () => {
     ])
   })
 
-  it('writes the scope to the URL, dropping page and dlg and keeping other params', () => {
+  it('keeps a param another hook instance wrote just before, sets tab, and drops page and dlg', () => {
+    // The useSearchParams snapshot is stale: it lacks q, which only the live URL holds.
+    Object.defineProperty(window, 'location', {
+      value: { search: '?tab=sittings&scope=upcoming&page=2&dlg=new&x=1&q=abc' },
+      writable: true,
+    })
     render(<SittingsTab rows={[]} totalCount={0} scope="upcoming" />)
     fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), {
       target: { value: 'past' },
     })
     const url = mockReplace.mock.calls[0]?.[0] as string
-    expect(url).toContain('scope=past')
-    expect(url).toContain('x=1')
-    expect(url).not.toContain('page=')
-    expect(url).not.toContain('dlg=')
+    const params = new URLSearchParams(url.slice(url.indexOf('?')))
+    expect(Object.fromEntries(params)).toEqual({ tab: 'sittings', scope: 'past', x: '1', q: 'abc' })
   })
 
   it.each([

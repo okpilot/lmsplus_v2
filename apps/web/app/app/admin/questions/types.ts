@@ -41,5 +41,4 @@ export type QuestionFilters = {
 }
 
 export type QuestionsListResult =
-  | { ok: true; questions: QuestionRow[]; totalCount: number }
-  | { ok: false; error: string }
+  { ok: true; questions: QuestionRow[]; totalCount: number } | { ok: false; error: string }

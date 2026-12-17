@@ -9,25 +9,17 @@ const admin = getAdminClient()
 const PW = 'test-pass-123'
 const DAY = 86_400_000
 
-const psqlRetry = (stmt: string): ReturnType<typeof psql> => {
-  let res = psql(stmt)
-  for (let attempt = 1; attempt < 3 && res.err.includes('deadlock detected'); attempt++) {
-    res = psql(stmt)
-  }
-  return res
-}
-
 const installTrip = (fn: string, ids: string): { err: string } => {
-  let setup = psqlRetry(
+  let setup = psql(
     `CREATE FUNCTION public.${fn}() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'fx_e8_write_attempted'; END $f$;`,
   )
   if (setup.err === '') {
-    setup = psqlRetry(
+    setup = psql(
       `CREATE TRIGGER ${fn}_s BEFORE UPDATE ON public.exam_sittings FOR EACH ROW WHEN (NEW.id IN (${ids})) EXECUTE FUNCTION public.${fn}();`,
     )
   }
   if (setup.err === '') {
-    setup = psqlRetry(
+    setup = psql(
       `CREATE TRIGGER ${fn}_a BEFORE INSERT ON public.audit_events FOR EACH ROW WHEN (NEW.resource_id IN (${ids})) EXECUTE FUNCTION public.${fn}();`,
     )
   }
@@ -36,9 +28,9 @@ const installTrip = (fn: string, ids: string): { err: string } => {
 
 const dropTrip = (fn: string): { err: string } => {
   const results = [
-    psqlRetry(`DROP TRIGGER IF EXISTS ${fn}_s ON public.exam_sittings;`),
-    psqlRetry(`DROP TRIGGER IF EXISTS ${fn}_a ON public.audit_events;`),
-    psqlRetry(`DROP FUNCTION IF EXISTS public.${fn}();`),
+    psql(`DROP TRIGGER IF EXISTS ${fn}_s ON public.exam_sittings;`),
+    psql(`DROP TRIGGER IF EXISTS ${fn}_a ON public.audit_events;`),
+    psql(`DROP FUNCTION IF EXISTS public.${fn}();`),
   ]
   return { err: results.find((r) => r.err !== '')?.err ?? '' }
 }

@@ -6,6 +6,6 @@
     },
     "types": ["node", "vitest/globals"]
   },
-  "include": ["e2e/redteam/*.ts"],
-  "exclude": ["node_modules", "e2e/redteam/*.spec.ts"]
+  "include": ["e2e/**/*.ts", "playwright.config.ts"],
+  "exclude": ["node_modules"]
 }

@@ -29,7 +29,9 @@ export function useUpdateSearchParams() {
       }
       const qs = params.toString()
       const url = qs ? `${pathname}?${qs}` : pathname
-      window.history.replaceState(window.history.state, '', url)
+      // `_N` makes the patched `replaceState` skip copying the old tree; without `__NA`, `handlePopState`
+      // reloads this entry, so the list matches the URL. Next rewrites the state on commit.
+      window.history.replaceState({ _N: true }, '', url)
       router.replace(url)
     },
     [router, pathname],

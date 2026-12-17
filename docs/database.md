@@ -458,7 +458,7 @@ CREATE INDEX idx_exam_sittings_org_scheduled ON exam_sittings(organization_id, s
 CREATE INDEX idx_exam_sittings_invigilator ON exam_sittings(invigilator_id) WHERE deleted_at IS NULL;
 ```
 
-Test teardown (`apps/web/e2e/helpers/exam-sitting-cleanup.ts`) soft-deletes the unclosed marked `E2E-SIT-` sittings with no live entries or candidates, and hard-deletes the `E2E-SIT-SEED-` sittings — those `seedSitting` builds and any a spec stamps with `markE2eSitting(id, 'seeded')`, a sitting created through the admin UI included — with their codes, entries, candidates, incidents (`exam_sitting_incidents`), the notes (`exam_attempt_notes`) of the sessions and users involved, enrolments, the sessions those codes consumed together with the ones keyed to the seeded `student_id`, the codes consuming those sessions, and the users matching the seed email prefix (a fixture student's session is ended and soft-deleted instead), and the `E2E-GRP-SIT-` groups with their members; never in product code. `apps/web/e2e/helpers/exam-config-cleanup.ts` hard-deletes the `exam_configs` rows it created in the same run (tracked in process memory, no DB marker); never in product code.
+Test teardown (`apps/web/e2e/helpers/exam-sitting-cleanup.ts`) soft-deletes the unclosed marked `E2E-SIT-` sittings with no live entries or candidates, and hard-deletes the `E2E-SIT-SEED-` sittings — those `seedSitting` builds and any a spec stamps with `markE2eSitting(id, 'seeded')`, a sitting created through the admin UI included — with their codes, entries, candidates, incidents (`exam_sitting_incidents`), the notes (`exam_attempt_notes`) of the sessions and users involved, enrolments, the sessions those codes consumed together with the ones keyed to the seeded `student_id`, the codes consuming those sessions, and the users matching the seed email prefix (a fixture student's session is ended and soft-deleted instead), and the `E2E-GRP-SIT-` groups with their members; never in product code. `apps/web/e2e/helpers/exam-config-cleanup.ts` hard-deletes the `exam_configs` rows it created in the same run (tracked in process memory, no DB marker); never in product code. `apps/web/e2e/helpers/exam-sitting-flow-subject.ts` `cleanupFlowSubject` removes the sitting flow spec's marked subject (`E2E-` code, name `E2E Flow Subject`): config hard-deleted (distributions cascade), questions (`E2E-FLOW-` numbers), topic, subtopic and subject soft-deleted.
 
 CHECKs: started, closed and deleted pairs (`*_at` NULL iff `*_by` NULL); `closed_at IS NOT NULL ⇒ started_at IS NOT NULL`; not both closed and deleted; `ended_automatically ⇒ closed_at IS NOT NULL OR deleted_at IS NOT NULL`. `status` is generated; transitions are one-way and Closed is final.
 
@@ -3055,7 +3055,7 @@ Admin-only RPC (migration 094b; `correct_option_id` added mig 116, #823). Fetche
 
 Helper RPC (migration 101). Normalizes free-text exam answers for grading comparison. Pure function (IMMUTABLE, PARALLEL SAFE).
 
-**Logic (mirrors `apps/web/lib/grading/normalize-answer.ts` exactly):**
+**Logic (mirrors `apps/web/lib/grading/normalize-answer.ts`; six white-space characters differ, #2165):**
 1. Trim leading/trailing whitespace
 2. Lowercase (preserves diacritics under UTF-8 non-Turkish locales)
 3. Collapse hyphen/underscore runs to single space

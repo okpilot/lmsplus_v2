@@ -44,6 +44,11 @@ const BLOCKED_OFFER = 'Save quiz for later and start quiz'
 
 const extraContexts: BrowserContext[] = []
 
+type StorageStateCookies = Exclude<
+  NonNullable<NonNullable<Parameters<Browser['newContext']>[0]>['storageState']>,
+  string
+>['cookies']
+
 /** Answers the visible question with its first option; returns that option's id. */
 async function answerCurrent(page: Page): Promise<string> {
   const first = page.locator(OPTION).first()
@@ -58,7 +63,7 @@ async function answerCurrent(page: Page): Promise<string> {
 /** A new browser context holding the shared student's sign-in cookies and nothing else. */
 async function openClearedContext(browser: Browser): Promise<Page> {
   const saved = JSON.parse(readFileSync('e2e/.auth/user.json', 'utf8')) as {
-    cookies: Parameters<BrowserContext['addCookies']>[0]
+    cookies: StorageStateCookies
   }
   const context = await browser.newContext({
     storageState: { cookies: saved.cookies, origins: [] },

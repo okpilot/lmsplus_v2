@@ -13,8 +13,7 @@ type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 const ResumeInput = z.object({ draftId: z.uuid() })
 
 export type ResumeQuizResult =
-  | { success: true; sessionId: string; questionIds: string[] }
-  | { success: false; error: string }
+  { success: true; sessionId: string; questionIds: string[] } | { success: false; error: string }
 
 /**
  * Mint the fresh practice session for a resume: auto-heal the draft's original session

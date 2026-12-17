@@ -24,8 +24,10 @@ export async function getAdminOrganizationId(): Promise<string> {
 }
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
-const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-if (!SUPABASE_ANON_KEY) throw new Error('NEXT_PUBLIC_SUPABASE_ANON_KEY is required for E2E tests')
+const SUPABASE_ANON_KEY_ENV = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+if (!SUPABASE_ANON_KEY_ENV)
+  throw new Error('NEXT_PUBLIC_SUPABASE_ANON_KEY is required for E2E tests')
+const SUPABASE_ANON_KEY: string = SUPABASE_ANON_KEY_ENV
 
 /**
  * Sign in as the E2E admin user and return an authenticated, ephemeral

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
 import type { QuestionTab } from '../../_components/question-tabs'
+import type { QuestionComments } from '../_hooks/use-comments'
 import type { QuizState } from '../_hooks/use-quiz-state'
 import { canFlagQuestion } from '../_utils/can-flag-question'
 import { slotAction } from '../_utils/slot-action'
@@ -12,6 +13,7 @@ import { QuizNavBar } from './quiz-nav-bar'
 type QuizQuestionCardProps = {
   s: QuizState
   activeTab: QuestionTab
+  comments: QuestionComments
   userId: string
   totalQuestions: number
   examMode?: DbQuizMode
@@ -29,6 +31,7 @@ type QuizQuestionCardProps = {
 export function QuizQuestionCard({
   s,
   activeTab,
+  comments,
   userId,
   totalQuestions,
   examMode,
@@ -61,6 +64,7 @@ export function QuizQuestionCard({
         <QuizMainPanel
           s={s}
           activeTab={activeTab}
+          comments={comments}
           userId={userId}
           onSelectionChange={onSelectionChange}
           keyboardHighlightedId={keyboardHighlightedId}

@@ -397,7 +397,7 @@ function buildConsentMockClientWithInsert(opts: {
         return buildChain({ data: null, error: null })
       },
       auth: { admin: {} },
-    },
+    } as unknown as ReturnType<typeof getAdminClient>,
     insertMock,
   }
 }
@@ -409,7 +409,7 @@ describe('ensureConsentRecords', () => {
       consentPrivacyRows: [{ document_type: 'privacy_policy' }],
     })
 
-    await ensureConsentRecords(client as ReturnType<typeof getAdminClient>, 'user-abc')
+    await ensureConsentRecords(client, 'user-abc')
     expect(insertMock).not.toHaveBeenCalled()
   })
 
@@ -419,7 +419,7 @@ describe('ensureConsentRecords', () => {
       consentPrivacyRows: [],
     })
 
-    await ensureConsentRecords(client as ReturnType<typeof getAdminClient>, 'user-abc')
+    await ensureConsentRecords(client, 'user-abc')
     expect(insertMock).toHaveBeenCalledWith(
       expect.arrayContaining([
         expect.objectContaining({
@@ -442,7 +442,7 @@ describe('ensureConsentRecords', () => {
       consentPrivacyRows: [],
     })
 
-    await ensureConsentRecords(client as ReturnType<typeof getAdminClient>, 'user-abc')
+    await ensureConsentRecords(client, 'user-abc')
     expect(insertMock).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ document_type: 'privacy_policy' })]),
     )
@@ -457,7 +457,7 @@ describe('ensureConsentRecords', () => {
       consentPrivacyRows: [{ document_type: 'privacy_policy' }],
     })
 
-    await ensureConsentRecords(client as ReturnType<typeof getAdminClient>, 'user-abc')
+    await ensureConsentRecords(client, 'user-abc')
     expect(insertMock).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ document_type: 'terms_of_service' })]),
     )
@@ -472,7 +472,7 @@ describe('ensureConsentRecords', () => {
       consentPrivacyRows: [],
     })
 
-    await ensureConsentRecords(client as ReturnType<typeof getAdminClient>, 'user-xyz')
+    await ensureConsentRecords(client, 'user-xyz')
     expect(insertMock).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ user_id: 'user-xyz' })]),
     )
@@ -485,9 +485,9 @@ describe('ensureConsentRecords', () => {
       insertError: { message: 'unique violation' },
     })
 
-    await expect(
-      ensureConsentRecords(client as ReturnType<typeof getAdminClient>, 'user-abc'),
-    ).rejects.toThrow('ensureConsentRecords: unique violation')
+    await expect(ensureConsentRecords(client, 'user-abc')).rejects.toThrow(
+      'ensureConsentRecords: unique violation',
+    )
   })
 })
 
