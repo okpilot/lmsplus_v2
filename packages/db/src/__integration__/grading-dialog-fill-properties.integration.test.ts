@@ -102,7 +102,7 @@ describe('check_non_mc_answer dialog_fill properties', () => {
         expect(error).toBeNull()
         const grade = requireRpcResult<Grade>(data, 'check_non_mc_answer')
         expect(grade.is_correct).toBe(true)
-        expect(grade.blanks.length).toBeGreaterThanOrEqual(INDEXES.length)
+        expect(grade.blanks.length).toBe(entries.length)
         expect(grade.blanks.every((b) => b.is_correct)).toBe(true)
       }),
       { numRuns: RUNS },
