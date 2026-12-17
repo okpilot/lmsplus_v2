@@ -7,14 +7,12 @@ vi.mock('./admin-supabase', () => ({
   ADMIN_TEST_EMAIL: 'admin@lmsplus.local',
 }))
 
+import * as seedModule from './exam-sitting-flow-seed'
 import {
   adminIds,
-  findSubject,
   readSittingCodes,
-  restoreExamTimer,
   runCleanupSteps,
   seedEnrolledStudents,
-  widenExamTimer,
 } from './exam-sitting-flow-seed'
 
 type Call = { table: string; method: string; args: unknown[] }
@@ -50,58 +48,8 @@ function fakeAdmin(queues: Record<string, Result[]>) {
 
 const ADMIN_ROW: Result = { data: { id: 'admin-1', organization_id: 'org-1' }, error: null }
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.resetAllMocks()
-  // `widenedTimers` is module state: an assertion that throws before a test's trailing restore
-  // leaks an id into the next test. A zero-row restore drops it.
-  fakeAdmin({})
-  await restoreExamTimer().catch(() => {})
-})
-
-describe('findSubject', () => {
-  it('returns the subject whose name matches the fragment', async () => {
-    const calls = fakeAdmin({
-      easa_subjects: [
-        { data: { id: 's1', short: 'MET', name: 'Meteorology', course_id: 'c1' }, error: null },
-      ],
-    })
-    await expect(findSubject('Meteo')).resolves.toEqual({
-      id: 's1',
-      short: 'MET',
-      name: 'Meteorology',
-      courseId: 'c1',
-    })
-    expect(calls).toContainEqual({
-      table: 'easa_subjects',
-      method: 'ilike',
-      args: ['name', '%Meteo%'],
-    })
-    expect(calls).toContainEqual({
-      table: 'easa_subjects',
-      method: 'is',
-      args: ['deleted_at', null],
-    })
-  })
-
-  it.each([
-    ['null', null],
-    ['empty', ''],
-  ])('refuses a subject whose short code is %s', async (_label, short) => {
-    // `getByRole('checkbox', { name: `Add ${short}` })` substring-matches every "Add X" checkbox.
-    fakeAdmin({
-      easa_subjects: [
-        { data: { id: 's1', short, name: 'Meteorology', course_id: 'c1' }, error: null },
-      ],
-    })
-    await expect(findSubject('Meteo')).rejects.toThrow(
-      'exam-sitting-flow-seed subject Meteo short (checkbox locators need it): no data',
-    )
-  })
-
-  it('throws when no subject matches', async () => {
-    fakeAdmin({ easa_subjects: [{ data: null, error: { message: 'none' } }] })
-    await expect(findSubject('Nope')).rejects.toThrow('subject Nope: none')
-  })
 })
 
 describe('seedEnrolledStudents', () => {
@@ -218,163 +166,16 @@ describe('runCleanupSteps', () => {
   })
 })
 
-describe('widenExamTimer / restoreExamTimer', () => {
-  const cfg = (id: string, seconds: number): Result => ({
-    data: { id, time_limit_seconds: seconds },
-    error: null,
-  })
-  const updated = (id: string): Result => ({ data: [{ id }], error: null })
+describe('shared exam timer helpers', () => {
+  // Names are joined so a repo-wide grep for the removed helpers finds nothing.
+  const removed = [
+    ['widen', 'ExamTimer'],
+    ['restore', 'ExamTimer'],
+    ['find', 'Subject'],
+  ].map((parts) => parts.join(''))
 
-  it('scopes the config lookup to the admin organisation', async () => {
-    // `start_internal_exam_session` resolves it with `ec.organization_id = v_org_id`, so an
-    // unscoped lookup can widen another tenant's row and leave the exam on its own limit.
-    const calls = fakeAdmin({
-      users: [ADMIN_ROW, ADMIN_ROW],
-      exam_configs: [cfg('cfg-1', 60), updated('cfg-1'), updated('cfg-1')],
-    })
-    await widenExamTimer('subj-1')
-    expect(
-      calls.filter((c) => c.table === 'exam_configs' && c.method === 'eq').map((c) => c.args),
-    ).toContainEqual(['organization_id', 'org-1'])
-    await restoreExamTimer()
-  })
-
-  it('scopes the widen update and the restore update to the admin organisation', async () => {
-    const calls = fakeAdmin({
-      users: [ADMIN_ROW, ADMIN_ROW],
-      exam_configs: [cfg('cfg-1', 60), updated('cfg-1'), updated('cfg-1')],
-    })
-    await widenExamTimer('subj-1')
-    await restoreExamTimer()
-    const updateAt = calls
-      .map((c, i) => (c.table === 'exam_configs' && c.method === 'update' ? i : -1))
-      .filter((i) => i >= 0)
-    expect(updateAt).toHaveLength(2)
-    for (const i of updateAt) {
-      const eqs = calls
-        .slice(i + 1)
-        .filter((c) => c.table === 'exam_configs')
-        .slice(0, 2)
-        .filter((c) => c.method === 'eq')
-        .map((c) => c.args)
-      expect(eqs).toContainEqual(['organization_id', 'org-1'])
-    }
-  })
-
-  it('restores every config it widened, not only the last', async () => {
-    const calls = fakeAdmin({
-      users: [ADMIN_ROW, ADMIN_ROW, ADMIN_ROW],
-      exam_configs: [
-        cfg('cfg-1', 60),
-        updated('cfg-1'),
-        cfg('cfg-2', 90),
-        updated('cfg-2'),
-        updated('cfg-1'),
-        updated('cfg-2'),
-      ],
-    })
-    await widenExamTimer('subj-1')
-    await widenExamTimer('subj-2')
-    await restoreExamTimer()
-    const restored = calls
-      .filter((c) => c.table === 'exam_configs' && c.method === 'update')
-      .map((c) => c.args[0])
-    expect(restored).toContainEqual({ time_limit_seconds: 60 })
-    expect(restored).toContainEqual({ time_limit_seconds: 90 })
-  })
-
-  it('leaves a config already at or above the target untouched', async () => {
-    // The early return is what keeps a shared seed's own limit out of `widenedTimers`: recording
-    // it would make the restore write a value this helper never changed.
-    const calls = fakeAdmin({
-      users: [ADMIN_ROW],
-      exam_configs: [cfg('cfg-1', 3600)],
-    })
-    await widenExamTimer('subj-1', 3600)
-    expect(calls.filter((c) => c.table === 'exam_configs' && c.method === 'update')).toEqual([])
-    await restoreExamTimer()
-    expect(calls.filter((c) => c.table === 'exam_configs' && c.method === 'update')).toEqual([])
-  })
-
-  it('restores the ORIGINAL limit after the same config is widened twice', async () => {
-    // Without the `widenedTimers.has` guard the second widen records 120 — the value the first
-    // call raised — and the restore puts back a widened timer instead of the seed's own 60.
-    const calls = fakeAdmin({
-      users: [ADMIN_ROW, ADMIN_ROW, ADMIN_ROW],
-      exam_configs: [
-        cfg('cfg-1', 60),
-        updated('cfg-1'),
-        cfg('cfg-1', 120),
-        updated('cfg-1'),
-        updated('cfg-1'),
-      ],
-    })
-    await widenExamTimer('subj-1', 120)
-    await widenExamTimer('subj-1', 3600)
-    await restoreExamTimer()
-    const updates = calls
-      .filter((c) => c.table === 'exam_configs' && c.method === 'update')
-      .map((c) => c.args[0])
-    expect(updates.at(-1)).toEqual({ time_limit_seconds: 60 })
-  })
-
-  it('drops a config whose row is gone, so a later restore stops re-throwing', async () => {
-    const calls = fakeAdmin({
-      users: [ADMIN_ROW, ADMIN_ROW],
-      exam_configs: [cfg('cfg-1', 60), updated('cfg-1'), { data: [], error: null }],
-    })
-    await widenExamTimer('subj-1')
-    await expect(restoreExamTimer()).rejects.toThrow(
-      'exam-sitting-flow-seed exam timer restore: restore: no row cfg-1',
-    )
-    const after = calls.length
-    await expect(restoreExamTimer()).resolves.toBeUndefined()
-    expect(calls.slice(after).filter((c) => c.table === 'exam_configs')).toEqual([])
-  })
-
-  it('touches no client when nothing was widened', async () => {
-    const calls = fakeAdmin({})
-    await restoreExamTimer()
-    expect(calls.filter((c) => c.table === 'exam_configs')).toEqual([])
-  })
-
-  it('attempts every restore after one fails, then throws', async () => {
-    const calls = fakeAdmin({
-      users: [ADMIN_ROW, ADMIN_ROW, ADMIN_ROW, ADMIN_ROW],
-      exam_configs: [
-        cfg('cfg-1', 60),
-        updated('cfg-1'),
-        cfg('cfg-2', 90),
-        updated('cfg-2'),
-        { data: null, error: { message: 'boom' } },
-        updated('cfg-2'),
-        updated('cfg-1'),
-      ],
-    })
-    await widenExamTimer('subj-1')
-    await widenExamTimer('subj-2')
-    const thrown = await restoreExamTimer().then(
-      () => null,
-      (e: unknown) => e,
-    )
-    const restored = calls
-      .filter((c) => c.table === 'exam_configs' && c.method === 'update')
-      .map((c) => c.args[0])
-    expect(restored).toContainEqual({ time_limit_seconds: 90 })
-    expect(thrown).toBeInstanceOf(Error)
-    expect((thrown as Error).message).toBe(
-      'exam-sitting-flow-seed exam timer restore: restore cfg-1: boom',
-    )
-    // cfg-1 stays in the map; the retry drains it (and only it) so the next test starts empty.
-    const isTimerUpdate = (c: { table: string; method: string }) =>
-      c.table === 'exam_configs' && c.method === 'update'
-    const before = calls.filter(isTimerUpdate).length
-    await restoreExamTimer()
-    const drained = calls
-      .filter(isTimerUpdate)
-      .slice(before)
-      .map((c) => c.args[0])
-    expect(drained).toEqual([{ time_limit_seconds: 60 }])
-    expect(drained).not.toContainEqual({ time_limit_seconds: 90 })
+  it.each(removed)('no longer exports %s, so no spec can mutate the shared MET config', (name) => {
+    expect(Object.keys(seedModule)).not.toContain(name)
+    expect(Object.keys(seedModule)).toContain('runCleanupSteps')
   })
 })

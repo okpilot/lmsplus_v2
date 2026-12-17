@@ -5,7 +5,7 @@ import type { SittingMode } from '@/lib/utils/sitting-mode-label'
 import type { SittingStatus } from '@/lib/utils/sitting-status'
 import { asNullableString, asSittingStatus, asString } from './_utils/coerce-row'
 
-export type ExamBriefing = { totalQuestions: number; timeLimitSeconds: number; passMark: number }
+type ExamBriefing = { totalQuestions: number; timeLimitSeconds: number; passMark: number }
 
 // SECURITY: code values are NEVER returned from this query. Admin distributes
 // codes out-of-band; student types via the redemption modal. Shape omits `code`.

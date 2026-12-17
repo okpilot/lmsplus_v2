@@ -1,4 +1,4 @@
-export type SectionTop = { id: string; top: number }
+type SectionTop = { id: string; top: number }
 
 type Input = {
   /** Sections in page order; `top` is the distance from the top of the viewport. */

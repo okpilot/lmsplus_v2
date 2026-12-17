@@ -84,6 +84,22 @@ test('github.event.pull_request.base.sha is substituted with origin/master', () 
   assert.match(r.stdout, /BASE=origin\/master/)
 })
 
+test('--base-merge-parent is rewritten to --base origin/master', () => {
+  const r = run(wrap('      - name: Base\n        run: echo ARGS=--base-merge-parent\n'))
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /ARGS=--base origin\/master/)
+})
+
+test('ci.yml guard steps call --base-merge-parent and no pull_request.base.sha', () => {
+  const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
+  const lint = ci.slice(ci.indexOf('\n  lint:'))
+  for (const guard of ['check-decisions-ledger.mjs', 'check-docs-freshness.mjs']) {
+    const line = lint.split('\n').find((l) => l.includes(`${guard} `))
+    assert.match(line ?? '', /--base-merge-parent/, guard)
+    assert.doesNotMatch(line ?? '', /pull_request\.base\.sha/, guard)
+  }
+})
+
 test('an unknown ${{ }} expression in run aborts non-zero and names the expression', () => {
   const r = run(wrap('      - name: Secret\n        run: echo ${{ secrets.TOKEN }}\n'))
   assert.notEqual(r.status, 0)
@@ -113,6 +129,7 @@ test('live ci.yml lint job parses to include the decisions-ledger guard with bas
   const r = runNode('run-ci-lint --list', [SCRIPT, '--list'], { cwd: ROOT })
   assert.equal(r.status, 0, r.stderr)
   assert.match(r.stdout, /check-decisions-ledger\.mjs --base origin\/master/)
+  assert.match(r.stdout, /check-docs-freshness\.mjs --base origin\/master/)
   assert.match(r.stdout, /^pnpm install --frozen-lockfile$/m)
 })
 

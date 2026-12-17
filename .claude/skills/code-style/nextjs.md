@@ -8,7 +8,7 @@ export default async function DashboardPage() {
 }
 ```
 ### R2 — Client-Initiated Reads: GET Route Handler
-Reads started after render (interaction, focus, polling) go through a GET Route Handler that follows `docs/security.md` § Route Handler reads. Never a Server Action. Existing Server Action reads (first: #1527) migrate when next reworked; editing one does not require migrating it.
+Reads started after render (interaction, focus, polling) go through a GET Route Handler that follows `docs/security.md` § Route Handler reads. Never a Server Action. Existing Server Action reads migrate when next reworked; editing one does not require migrating it.
 ### R3 — Mutations: Server Actions Only
 ```ts
 // ✅ CORRECT

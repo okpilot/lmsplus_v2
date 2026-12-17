@@ -6,10 +6,10 @@ const EXEMPT_PREFIXES = [
   '/app/invigilation',
 ] as const
 
-export const EXAM_RUNNING_PATH = '/app/exam-running'
+const EXAM_RUNNING_PATH = '/app/exam-running'
 
 /** Upper bound for the lookup: a slow database must not hold the page. */
-export const LIVE_EXAM_LOOKUP_TIMEOUT_MS = 2000
+const LIVE_EXAM_LOOKUP_TIMEOUT_MS = 2000
 
 type LookupResult = { data: unknown; error: { message: string } | null }
 type LookupCall = { abortSignal: (signal: AbortSignal) => PromiseLike<LookupResult> }

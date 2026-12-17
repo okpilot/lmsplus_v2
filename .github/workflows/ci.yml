@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # full history so the decisions-ledger guard can resolve the PR base's merge-base
+          fetch-depth: 0 # full history so the guards resolve HEAD^1, HEAD^2 and merge-base of the PR merge checkout
           persist-credentials: false # the guard only reads git history; no step needs write access
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -173,11 +173,11 @@ jobs:
       - name: Security rules mirror anchors — unit test
         run: node --test .claude/hooks/security-rules-mirror.test.mjs
 
-      # Decisions-ledger guard (Decision 86): merge-base of the PR base and HEAD vs HEAD, waived by
+      # Decisions-ledger guard (Decision 86): HEAD^1 (base side of the PR merge checkout) vs HEAD, waived by
       # the Ledger-edit-ok trailers of the non-merge commits in the range.
       - name: Decisions-ledger guard (PR commits, Decision 86)
         if: github.event_name == 'pull_request'
-        run: node .claude/hooks/check-decisions-ledger.mjs --base ${{ github.event.pull_request.base.sha }}
+        run: node .claude/hooks/check-decisions-ledger.mjs --base-merge-parent
 
       - name: Decisions-ledger guard — unit test
         run: node --test .claude/hooks/check-decisions-ledger.test.mjs
@@ -188,11 +188,11 @@ jobs:
       - name: Decisions-ledger guard — --base (branch-range) tests
         run: node --test .claude/hooks/check-decisions-ledger.base.test.mjs
 
-      # Docs-freshness guard (#2023): covered code changed => its docs page changed or a
+      # Docs-freshness guard (#2023), base = HEAD^1 of the PR merge checkout: covered code changed => its docs page changed or a
       # Docs-unchanged trailer in the non-merge commits of the range.
       - name: Docs-freshness guard (PR commits, #2023)
         if: github.event_name == 'pull_request'
-        run: node .claude/hooks/check-docs-freshness.mjs --base ${{ github.event.pull_request.base.sha }}
+        run: node .claude/hooks/check-docs-freshness.mjs --base-merge-parent
 
       - name: Docs-freshness guard — unit test
         run: node --test .claude/hooks/check-docs-freshness.test.mjs
@@ -209,17 +209,26 @@ jobs:
       - name: Docs-freshness guard — waiver-format tests
         run: node --test .claude/hooks/check-docs-freshness.waiver-format.test.mjs
 
-      - name: Docs-freshness guard — round-3 tests
-        run: node --test .claude/hooks/check-docs-freshness.round3.test.mjs
+      - name: Docs-freshness guard — migrations demand tests
+        run: node --test .claude/hooks/check-docs-freshness.migrations-demand.test.mjs
 
-      - name: Docs-freshness guard — round-4 tests
-        run: node --test .claude/hooks/check-docs-freshness.round4.test.mjs
+      - name: Docs-freshness guard — waiver grammar tests
+        run: node --test .claude/hooks/check-docs-freshness.waiver-grammar.test.mjs
 
-      - name: Docs-freshness guard — round-5 tests
-        run: node --test .claude/hooks/check-docs-freshness.round5.test.mjs
+      - name: Docs-freshness guard — manifest pages tests
+        run: node --test .claude/hooks/check-docs-freshness.manifest-pages.test.mjs
 
-      - name: Docs-freshness guard — round-6 tests
-        run: node --test .claude/hooks/check-docs-freshness.round6.test.mjs
+      - name: Docs-freshness guard — waiver placement tests
+        run: node --test .claude/hooks/check-docs-freshness.waiver-placement.test.mjs
+
+      - name: Docs-freshness guard — waiver commits tests
+        run: node --test .claude/hooks/check-docs-freshness.waiver-commits.test.mjs
+
+      - name: Docs-freshness guard — waiver reason floor tests
+        run: node --test .claude/hooks/check-docs-freshness.waiver-reason-floor.test.mjs
+
+      - name: Docs-freshness guard — test support paths tests
+        run: node --test .claude/hooks/check-docs-freshness.test-support-paths.test.mjs
 
       - name: Docs-freshness guard — base-slug waiver tests
         run: node --test .claude/hooks/check-docs-freshness.base-slug-waiver.test.mjs

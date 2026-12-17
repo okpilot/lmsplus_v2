@@ -18,7 +18,7 @@ type Range = { min: number; max: number }
 type Live = { size: number; pos: Pt }
 type Drag = { id: number; x: number; y: number; size: number; chrome: number; at: Pt; live: Live }
 
-export const FC_KEY_STEP = 16
+const FC_KEY_STEP = 16
 
 /** Size cut to the face range for this box, and the position pulled back inside it. */
 function clampResize(a: { size: number; at: Pt; chrome: number; range: Range }, box: Box): Live {

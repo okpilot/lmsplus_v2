@@ -8,10 +8,6 @@ const { mockAddComment, mockRemoveComment, mockUseComments } = vi.hoisted(() => 
   mockUseComments: vi.fn(),
 }))
 
-vi.mock('../session/_hooks/use-comments', () => ({
-  useComments: (...args: unknown[]) => mockUseComments(...args),
-}))
-
 import { CommentsTab } from './comments-tab'
 
 const CURRENT_USER_ID = 'user-current'
@@ -60,7 +56,7 @@ describe('CommentsTab', () => {
   })
 
   it('shows empty state when there are no comments', () => {
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
     expect(screen.getByText('No comments yet. Be the first to comment.')).toBeInTheDocument()
     const note = screen.getByText('No comments yet. Be the first to comment.')
     expect(note.closest('[data-slot="empty"]')).toBeNull()
@@ -71,7 +67,9 @@ describe('CommentsTab', () => {
     mockUseComments.mockReturnValue(
       defaultHookState({ comments: [makeComment('c-1', { full_name: 'Bob' })] }),
     )
-    const { container } = render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    const { container } = render(
+      <CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />,
+    )
     const avatar =
       screen.getByText('B').closest<HTMLElement>('[data-slot="avatar"]') ??
       document.createElement('i')
@@ -84,7 +82,7 @@ describe('CommentsTab', () => {
 
   it('shows singular comment count label', () => {
     mockUseComments.mockReturnValue(defaultHookState({ comments: [makeComment('c-1')] }))
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
     expect(screen.getByText('1 comment')).toBeInTheDocument()
   })
 
@@ -92,7 +90,7 @@ describe('CommentsTab', () => {
     mockUseComments.mockReturnValue(
       defaultHookState({ comments: [makeComment('c-1'), makeComment('c-2')] }),
     )
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
     expect(screen.getByText('2 comments')).toBeInTheDocument()
   })
 
@@ -102,7 +100,7 @@ describe('CommentsTab', () => {
         comments: [makeComment('c-1', { body: 'Great explanation!', full_name: 'Alice' })],
       }),
     )
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
     expect(screen.getByText('Great explanation!')).toBeInTheDocument()
     expect(screen.getByText('Alice')).toBeInTheDocument()
   })
@@ -113,7 +111,7 @@ describe('CommentsTab', () => {
         comments: [makeComment('c-1', { role: 'admin', full_name: 'Instructor' })],
       }),
     )
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
     expect(screen.getByText('· LMS Plus')).toBeInTheDocument()
     expect(screen.getByText('· LMS Plus')).not.toHaveAttribute('data-slot', 'badge')
     expect(screen.getByText('· LMS Plus').className).toContain('text-muted-foreground')
@@ -125,7 +123,7 @@ describe('CommentsTab', () => {
         comments: [makeComment('c-1', { role: 'student' })],
       }),
     )
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
     expect(screen.queryByText('· LMS Plus')).not.toBeInTheDocument()
   })
 
@@ -138,7 +136,7 @@ describe('CommentsTab', () => {
         ],
       }),
     )
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
     expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(1)
   })
 
@@ -151,7 +149,7 @@ describe('CommentsTab', () => {
     )
 
     const user = userEvent.setup()
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
     await user.click(screen.getByRole('button', { name: 'Delete' }))
 
     expect(mockRemoveComment).toHaveBeenCalledWith('c-own')
@@ -167,7 +165,7 @@ describe('CommentsTab', () => {
     )
 
     const user = userEvent.setup()
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
     await user.click(screen.getByRole('button', { name: 'Delete' }))
 
     await waitFor(() =>
@@ -184,18 +182,18 @@ describe('CommentsTab', () => {
 
   it('shows an error message when the hook reports an error', () => {
     mockUseComments.mockReturnValue(defaultHookState({ error: 'Failed to load comments' }))
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
     expect(screen.getByText('Failed to load comments')).toHaveAttribute('data-slot', 'field-error')
   })
 
   it('the comment field is the shared text field', () => {
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
     expect(screen.getByPlaceholderText('Add a comment...')).toHaveAttribute('data-slot', 'input')
   })
 
   it('shows loading skeleton while comments are loading', () => {
     mockUseComments.mockReturnValue(defaultHookState({ isLoading: true }))
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
     expect(document.querySelector('[data-slot="skeleton"]')).toBeInTheDocument()
     // The main content form should not be rendered yet
     expect(screen.queryByPlaceholderText('Add a comment...')).not.toBeInTheDocument()
@@ -204,7 +202,7 @@ describe('CommentsTab', () => {
   it('posts a comment when the Post button is clicked with non-empty text', async () => {
     mockAddComment.mockResolvedValue(true)
     const user = userEvent.setup()
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
 
     await user.type(screen.getByPlaceholderText('Add a comment...'), 'Hello world')
     await user.click(screen.getByRole('button', { name: 'Post' }))
@@ -215,7 +213,7 @@ describe('CommentsTab', () => {
   it('clears the input after a successful post', async () => {
     mockAddComment.mockResolvedValue(true)
     const user = userEvent.setup()
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
 
     const input = screen.getByPlaceholderText('Add a comment...')
     await user.type(input, 'My message')
@@ -229,7 +227,7 @@ describe('CommentsTab', () => {
   it('does not clear the input when the post fails', async () => {
     mockAddComment.mockResolvedValue(false)
     const user = userEvent.setup()
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
 
     const input = screen.getByPlaceholderText('Add a comment...')
     await user.type(input, 'Failed message')
@@ -243,7 +241,7 @@ describe('CommentsTab', () => {
 
   it('does not submit when the input is blank', async () => {
     const user = userEvent.setup()
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
 
     await user.click(screen.getByRole('button', { name: 'Post' }))
 
@@ -253,7 +251,7 @@ describe('CommentsTab', () => {
   it('posts a comment when Enter is pressed in the input', async () => {
     mockAddComment.mockResolvedValue(true)
     const user = userEvent.setup()
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
 
     await user.type(screen.getByPlaceholderText('Add a comment...'), 'Enter key test{Enter}')
 
@@ -266,23 +264,18 @@ describe('CommentsTab', () => {
         comments: [makeComment('c-1', { full_name: null })],
       }),
     )
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
     // Production code falls back to 'Unknown' when full_name is null
     expect(screen.getByText('Unknown')).toBeInTheDocument()
     // initials('Unknown') = 'U'
     expect(screen.getByText('U')).toBeInTheDocument()
   })
 
-  it('passes questionId to useComments', () => {
-    render(<CommentsTab questionId="q-unique" currentUserId={CURRENT_USER_ID} />)
-    expect(mockUseComments).toHaveBeenCalledWith('q-unique')
-  })
-
   it('shows a spinner inside the Post button while the comment is being submitted', async () => {
     // Use a never-resolving promise so the component stays in the submitting state.
     mockAddComment.mockReturnValue(new Promise(() => {}))
     const user = userEvent.setup()
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
 
     await user.type(screen.getByPlaceholderText('Add a comment...'), 'Spinner test')
     // Fire the click but do not await resolution — the promise never settles.
@@ -296,7 +289,7 @@ describe('CommentsTab', () => {
   it('sets aria-busy on the Post button while the comment is being submitted', async () => {
     mockAddComment.mockReturnValue(new Promise(() => {}))
     const user = userEvent.setup()
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
 
     await user.type(screen.getByPlaceholderText('Add a comment...'), 'Aria test')
     const btn = screen.getByRole('button', { name: 'Post' })
@@ -306,7 +299,7 @@ describe('CommentsTab', () => {
   })
 
   it('does not set aria-busy on the Post button when idle', () => {
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
     expect(screen.getByRole('button', { name: 'Post' })).not.toHaveAttribute('aria-busy')
   })
 
@@ -317,7 +310,7 @@ describe('CommentsTab', () => {
     // simulating a concurrent click + Enter key race.
     mockAddComment.mockReturnValue(new Promise(() => {}))
     const user = userEvent.setup()
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
 
     const input = screen.getByPlaceholderText('Add a comment...')
     await user.type(input, 'concurrent race')
@@ -333,7 +326,7 @@ describe('CommentsTab', () => {
     // First call fails (returns false), second call succeeds.
     mockAddComment.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
     const user = userEvent.setup()
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
 
     const input = screen.getByPlaceholderText('Add a comment...')
     await user.type(input, 'retry message')
@@ -353,7 +346,7 @@ describe('CommentsTab', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     mockAddComment.mockRejectedValueOnce(new Error('network error')).mockResolvedValueOnce(true)
     const user = userEvent.setup()
-    render(<CommentsTab questionId="q-1" currentUserId={CURRENT_USER_ID} />)
+    render(<CommentsTab comments={mockUseComments()} currentUserId={CURRENT_USER_ID} />)
 
     const input = screen.getByPlaceholderText('Add a comment...')
     await user.type(input, 'throw retry message')
