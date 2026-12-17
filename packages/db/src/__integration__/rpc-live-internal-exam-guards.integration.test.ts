@@ -123,14 +123,49 @@ describe('live internal exam closes old answers and reports', () => {
       expect(data).toEqual([])
     })
 
-    it('returns no row after the deadline although the exam is not ended', async () => {
+    it('returns the row after the deadline while the exam is not ended', async () => {
       const id = await liveExam('internal_exam', { limit: 60, ageSeconds: 600 })
       const { data: row } = await f.admin.from('quiz_sessions').select('ended_at').eq('id', id)
       expect(row).toEqual([{ ended_at: null }])
       const { data, error } = await live()
       expect(error).toBeNull()
+      expect(JSON.stringify(data)).toContain(id)
+    })
+
+    it('returns no row once an overdue internal exam is settled by the student', async () => {
+      const id = await liveExam('internal_exam', { limit: 60, ageSeconds: 600 })
+      const { data: before } = await live()
+      expect(JSON.stringify(before)).toContain(id)
+      const { error: settleErr } = await f.student.rpc('complete_overdue_exam_session', {
+        p_session_id: id,
+      })
+      expect(settleErr).toBeNull()
+      const { data, error } = await live()
+      expect(error).toBeNull()
       expect(data).toEqual([])
     })
+
+    it('returns no row for an overdue internal exam ended by an admin', async () => {
+      const id = await liveExam('internal_exam', { limit: 60, ageSeconds: 600 })
+      const { data: before } = await live()
+      expect(JSON.stringify(before)).toContain(id)
+      await endSession(id)
+      const { data, error } = await live()
+      expect(error).toBeNull()
+      expect(data).toEqual([])
+    })
+
+    it.each(['mock_exam', 'vfr_rt_exam'] as const)(
+      'returns no row for an overdue %s',
+      async (mode) => {
+        const id = await liveExam(mode, { limit: 60, ageSeconds: 600 })
+        const { data: row } = await f.admin.from('quiz_sessions').select('ended_at').eq('id', id)
+        expect(row).toEqual([{ ended_at: null }])
+        const { data, error } = await live()
+        expect(error).toBeNull()
+        expect(data).toEqual([])
+      },
+    )
 
     it.each(['mock_exam', 'vfr_rt_exam'] as const)('returns no row for a live %s', async (mode) => {
       const id = await liveExam(mode, { limit: 3600 })
@@ -249,6 +284,28 @@ describe('live internal exam closes old answers and reports', () => {
       },
     )
 
+    it('returns no explanation text or image while an overdue internal exam is unsettled', async () => {
+      const id = await liveExam('internal_exam', { limit: 60, ageSeconds: 600 })
+      const { data: row } = await f.admin.from('quiz_sessions').select('ended_at').eq('id', id)
+      expect(row).toEqual([{ ended_at: null }])
+      const { data, error } = await load()
+      expect(error).toBeNull()
+      const r = rows(data)
+      expect(r).toHaveLength(2)
+      expect(r.map((x) => x.explanation_text)).toEqual([null, null])
+      expect(r.map((x) => x.explanation_image_url)).toEqual([null, null])
+    })
+
+    it.each(['mock_exam', 'vfr_rt_exam'] as const)(
+      'returns the explanations while an overdue %s is unsettled',
+      async (mode) => {
+        await liveExam(mode, { limit: 60, ageSeconds: 600 })
+        const { data, error } = await load()
+        expect(error).toBeNull()
+        expect(new Map(rows(data).map((x) => [x.id, x.explanation_text]))).toEqual(expected)
+      },
+    )
+
     it('returns the explanations again after the internal exam has finished', async () => {
       const id = await liveExam('internal_exam', { limit: 3600 })
       await endSession(id)
@@ -286,11 +343,32 @@ describe('live internal exam closes old answers and reports', () => {
         expect(error).toBeNull()
       })
 
-      it(`${name} still serves the old session after the internal exam deadline`, async () => {
+      it(`${name} refuses the old session after the internal exam deadline until the attempt is closed`, async () => {
         await liveExam('internal_exam', { limit: 60, ageSeconds: 600 })
+        const { error } = await call()
+        expect(error?.message ?? 'no error').toContain(LIVE)
+      })
+
+      it(`${name} serves the old session once the overdue internal exam is settled`, async () => {
+        const id = await liveExam('internal_exam', { limit: 60, ageSeconds: 600 })
+        const { error: blocked } = await call()
+        expect(blocked?.message ?? 'no error').toContain(LIVE)
+        const { error: settleErr } = await f.student.rpc('complete_overdue_exam_session', {
+          p_session_id: id,
+        })
+        expect(settleErr).toBeNull()
         const { error } = await call()
         expect(error).toBeNull()
       })
+
+      it.each(['mock_exam', 'vfr_rt_exam'] as const)(
+        `${name} still serves the old session while an overdue %s is unsettled`,
+        async (mode) => {
+          await liveExam(mode, { limit: 60, ageSeconds: 600 })
+          const { error } = await call()
+          expect(error).toBeNull()
+        },
+      )
 
       it.each(['mock_exam', 'vfr_rt_exam'] as const)(
         `${name} still serves the old session while a %s is live`,

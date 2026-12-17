@@ -1,0 +1,87 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const SESSION_ID = '00000000-0000-4000-a000-0000000000a1'
+const { mockVerifySessionUser, mockRpc, mockRedirect } = vi.hoisted(() => ({
+  mockVerifySessionUser: vi.fn(),
+  mockRpc: vi.fn(),
+  mockRedirect: vi.fn(),
+}))
+const client = { rpc: mockRpc }
+
+vi.mock('@repo/db/server', () => ({ createServerSupabaseClient: async () => client }))
+vi.mock('@/lib/auth/verify-session-user', () => ({ verifySessionUser: mockVerifySessionUser }))
+vi.mock('next/navigation', () => ({
+  redirect: mockRedirect,
+  unstable_rethrow: (e: unknown) => {
+    if (e instanceof Error && e.message.startsWith('NEXT_REDIRECT')) throw e
+  },
+}))
+
+import { settleOverdueInternalExam } from './settle-overdue-internal-exam'
+
+/** Field name is not part of the contract: the id is the only value in the form. */
+const form = (id: string) => {
+  const fd = new FormData()
+  fd.set('sessionId', id)
+  return fd
+}
+// Passed in both positions so a form action with or without a previous-state argument reads it.
+const run = (id: string) => {
+  const fd = form(id)
+  return (settleOverdueInternalExam as (a: unknown, b: unknown) => Promise<unknown>)(fd, fd)
+}
+
+describe('settleOverdueInternalExam', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockVerifySessionUser.mockResolvedValue({ id: 'u1', email: null })
+    mockRpc.mockResolvedValue({ data: {}, error: null })
+    mockRedirect.mockImplementation((path: string) => {
+      throw new Error(`NEXT_REDIRECT:${path}`)
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  it('settles the attempt and opens its report', async () => {
+    await expect(run(SESSION_ID)).rejects.toThrow(
+      `NEXT_REDIRECT:/app/internal-exam/report?session=${SESSION_ID}`,
+    )
+    expect(mockRpc).toHaveBeenCalledWith('complete_overdue_exam_session', {
+      p_session_id: SESSION_ID,
+    })
+  })
+
+  it('rejects a session id that is not a uuid without calling the database', async () => {
+    const result = await run('not-a-uuid').catch((e: unknown) => e)
+
+    expect(mockRpc).not.toHaveBeenCalled()
+    expect(mockRedirect).not.toHaveBeenCalled()
+    expect(result).not.toBeInstanceOf(Error)
+  })
+
+  it('does nothing when nobody is signed in', async () => {
+    mockVerifySessionUser.mockResolvedValue(null)
+
+    await run(SESSION_ID).catch(() => undefined)
+
+    expect(mockRpc).not.toHaveBeenCalled()
+    expect(mockRedirect).not.toHaveBeenCalledWith(`/app/internal-exam/report?session=${SESSION_ID}`)
+  })
+
+  it('sends the student back to the block page when the exam is not overdue yet', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'session is not overdue' } })
+
+    await expect(run(SESSION_ID)).rejects.toThrow('NEXT_REDIRECT:/app/exam-running')
+  })
+
+  it('returns an error result and logs on any other database error, without a redirect', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'connection reset' } })
+
+    const result = await run(SESSION_ID)
+
+    expect(mockRedirect).not.toHaveBeenCalled()
+    expect(result).toEqual(expect.objectContaining({ success: false }))
+    expect(console.error).toHaveBeenCalled()
+    expect(JSON.stringify(result)).not.toContain('connection reset')
+  })
+})
