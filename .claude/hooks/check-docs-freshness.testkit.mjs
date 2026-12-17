@@ -10,6 +10,17 @@ import { runNode } from './spawn.testkit.mjs'
 
 export const GUARD = join(dirname(fileURLToPath(import.meta.url)), 'check-docs-freshness.mjs')
 export const GOOD_REASON = 'internal refactor with no user-visible change'
+export const STUB = 'export default function P() { return null }\n'
+export const page = (slug, covers) => ({
+  slug,
+  title: slug,
+  section: 'admin',
+  status: 'live',
+  issues: [],
+  covers,
+})
+export const waiver = (slug = 'students', reason = GOOD_REASON) =>
+  `Docs-unchanged: ${slug} — ${reason}`
 export const MANIFEST_PATH = 'apps/web/content/docs/pages.json'
 
 export const BASE_MANIFEST = {
