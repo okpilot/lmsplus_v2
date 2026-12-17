@@ -7,10 +7,12 @@ import {
   baseline,
   commit,
   GOOD_REASON,
+  GUARD,
   MANIFEST_PATH,
   runGuard,
   withRepo,
 } from './check-docs-freshness.testkit.mjs'
+import { runNode } from './spawn.testkit.mjs'
 
 const trailer = (slug, reason) => `branch change\n\nDocs-unchanged: ${slug} — ${reason}`
 const LIST = 'apps/web/app/app/admin/students/list.ts'
@@ -359,4 +361,105 @@ test('A9 unresolvable --base exits 2', () =>
     baseline(r)
     const res = runGuard(r, ['--base', 'no-such-ref'])
     assert.equal(res.status, 2, res.stderr)
+  }))
+
+// ---- #2026 --base-merge-parent
+const MP = '--base-merge-parent'
+const PAGE = 'apps/web/app/app/admin/students/page.tsx'
+
+const runArgs = (r, args) => runNode('check-docs-freshness', [GUARD, ...args], { cwd: r.dir })
+
+/** Mimic the pull_request checkout: detached merge of `work` (PR) into advanced master. Returns the old base sha. */
+function mergeCheckout(r, { pr, master }) {
+  baseline(r)
+  const oldBase = r.git('rev-parse', 'HEAD').trim()
+  r.git('checkout', '-qb', 'work')
+  pr()
+  r.git('checkout', '-q', oldBase)
+  master()
+  r.git('merge', '-q', '--no-ff', 'work', '-m', 'Merge work into master')
+  return oldBase
+}
+
+// GROUP: check-docs-freshness-always-passes, check-docs-freshness-always-blocks, change-check-dropped, scope-docs-dir-included, scope-outside-apps-web-included, merge-parent-flag-ignored, merge-parent-uses-second-parent
+test('--base-merge-parent ignores a newer master commit changing covered code', () =>
+  withRepo((r) => {
+    const oldBase = mergeCheckout(r, {
+      pr: () => {
+        r.write('README.md', 'pr\n')
+        commit(r, 'pr work')
+      },
+      master: () => {
+        r.write(LIST, 'export const x = 2\n')
+        commit(r, 'master covered change')
+      },
+    })
+    assert.equal(runArgs(r, ['--base', oldBase]).status, 1)
+    const res = runArgs(r, [MP])
+    assert.equal(res.status, 0, res.stderr)
+  }))
+
+// GROUP: check-docs-freshness-always-passes, change-check-dropped, merge-parent-flag-ignored, merge-parent-uses-second-parent
+test('--base-merge-parent flags the PR covered change without its page', () =>
+  withRepo((r) => {
+    mergeCheckout(r, {
+      pr: () => {
+        r.write(LIST, 'export const x = 3\n')
+        commit(r, 'pr covered change')
+      },
+      master: () => {
+        r.write('README.md', 'm\n')
+        commit(r, 'master work')
+      },
+    })
+    const res = runArgs(r, [MP])
+    assert.equal(res.status, 1)
+    assert.match(res.stderr, /students/)
+  }))
+
+// GROUP: check-docs-freshness-always-passes, check-docs-freshness-always-blocks, change-check-dropped, scope-docs-dir-included, scope-outside-apps-web-included, merge-parent-flag-ignored, merge-parent-uses-second-parent
+test('--base-merge-parent does not let a master-side Docs-unchanged trailer waive the PR', () =>
+  withRepo((r) => {
+    const oldBase = mergeCheckout(r, {
+      pr: () => {
+        r.write(PAGE, 'export default function P() { return 1 }\n')
+        commit(r, 'pr covered change')
+      },
+      master: () => {
+        r.write(LIST, 'export const x = 2\n')
+        commit(r, trailer('students', GOOD_REASON))
+      },
+    })
+    assert.equal(runArgs(r, ['--base', oldBase]).status, 0)
+    assert.equal(runArgs(r, [MP]).status, 1)
+  }))
+
+// GROUP: merge-parent-flag-ignored, merge-parent-no-merge-check
+test('--base-merge-parent exits 2 on a non-merge HEAD', () =>
+  withRepo((r) => {
+    baseline(r)
+    r.write('README.md', 'x\n')
+    commit(r, 'second')
+    const res = runArgs(r, [MP])
+    assert.equal(res.status, 2)
+    assert.match(res.stderr, /not a merge commit/)
+  }))
+
+// GROUP: check-docs-freshness-always-blocks, scope-docs-dir-included, scope-outside-apps-web-included, merge-parent-flag-ignored, merge-parent-usage-lax
+test('--base-merge-parent combined with --base or a value exits 2 usage', () =>
+  withRepo((r) => {
+    mergeCheckout(r, {
+      pr: () => {
+        r.write('README.md', 'pr\n')
+        commit(r, 'pr')
+      },
+      master: () => {
+        r.write('NOTES.md', 'm\n')
+        commit(r, 'm')
+      },
+    })
+    assert.equal(runArgs(r, [MP]).status, 0)
+    assert.equal(runArgs(r, [MP, '--base', 'HEAD^1']).status, 2)
+    assert.equal(runArgs(r, ['--base', 'HEAD^1', MP]).status, 2)
+    assert.equal(runArgs(r, [MP, 'HEAD^1']).status, 2)
   }))
