@@ -258,12 +258,36 @@ test('accepts an inline waiver carrying a written reason', () => {
 })
 
 test('rejects a waiver whose reason asserts nothing', () => {
-  // MUTATION: delete the length floor and the EMPTY_REASONS test from parseWaiver →
+  // MUTATION: delete the letters floor from parseWaiver →
   // `// prose-path-ok: ok` suppresses a finding at zero cost.
   // GROUP: waiver-never-recognised, waiver-reason-floor-removed
   for (const r of ['ok', 'false positive', 'noise', 'too short']) {
     assert.ok(parseWaiver(`// prose-path-ok: ${r}`).problem, r)
   }
+})
+
+test('rejects a waiver reason of punctuation padding', () => {
+  // MUTATION: count every non-space character instead of letters → twenty dots clear the floor.
+  // GROUP: waiver-reason-floor-removed, waiver-floor-counts-punctuation
+  assert.ok(parseWaiver('// prose-path-ok: ....................').problem)
+})
+
+test('rejects a waiver reason of repeated n/a', () => {
+  // MUTATION: count every non-space character instead of letters → the repeats clear the floor.
+  // GROUP: waiver-reason-floor-removed, waiver-floor-counts-punctuation
+  assert.ok(parseWaiver('// prose-path-ok: n/a n/a n/a n/a n/a n/a n/a n/a').problem)
+})
+
+test('rejects a waiver reason of 19 letters', () => {
+  // MUTATION: drop the floor → 19 letters pass.
+  // GROUP: waiver-reason-floor-removed
+  assert.ok(parseWaiver('// prose-path-ok: abcdefghi, jklmnopqrs').problem)
+})
+
+test('accepts a waiver reason of exactly 20 letters', () => {
+  const r = parseWaiver('// prose-path-ok: abcdefghij, klmnopqrst')
+  assert.equal(r.problem, undefined)
+  assert.equal(r.reason, 'abcdefghij, klmnopqrst')
 })
 
 // ---------------------------------------------------------------- baseline keys

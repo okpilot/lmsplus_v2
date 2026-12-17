@@ -153,9 +153,26 @@ test('an unusable waiver reason still blocks the commit', () =>
       '# Decisions\n\n> rule text\n\n## 14 — 2026-03-11 — first decision, EDITED.\n## 15 — 2026-03-11 — second decision.\n',
     )
     r.git('add', '-A')
-    // MUTATION: drop the `< 20` reason-length check → a short, non-blocklisted reason waives
+    // MUTATION: drop the letters floor → a reason of fewer than 20 letters waives
     // the edit.
     const res = runCommitMsg(r, 'fix: reword decision 14\n\nLedger-edit-ok: 14 — too short\n')
+    assert.equal(res.status, 1)
+    assert.match(res.stderr, /unusable Ledger-edit-ok trailer/)
+  }))
+
+// GROUP: check-decisions-ledger-always-passes, waiver-reason-length-check-dropped, letter-count-counts-punctuation
+test('a punctuation-only waiver reason still blocks the commit', () =>
+  withRepo((r) => {
+    r.write('docs/decisions.md', LEDGER_V1)
+    r.git('add', '-A')
+    r.git('commit', '-qm', 'init')
+    r.write('docs/decisions.md', EDITED_14.replace('EDITED', 'EDITED AGAIN'))
+    r.git('add', '-A')
+    // MUTATION: count every non-space character instead of letters → twenty dots waive the edit.
+    const res = runCommitMsg(
+      r,
+      'fix: reword decision 14\n\nLedger-edit-ok: 14 — ....................\n',
+    )
     assert.equal(res.status, 1)
     assert.match(res.stderr, /unusable Ledger-edit-ok trailer/)
   }))

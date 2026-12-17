@@ -14,12 +14,6 @@
       "expectRed": ["a commit that leaves a malformed ledger untouched is clean"]
     },
     {
-      "id": "waiver-empty-reason-blocklist-dropped",
-      "find": " || EMPTY_REASONS.has(bare)) {",
-      "replace": ") {",
-      "expectRed": ["rejects a Ledger-edit-ok trailer whose reason is a blocklisted empty phrase"]
-    },
-    {
       "id": "marker-anchor-not-end-of-line",
       "find": "const MARKER_ONE_RE = / (Superseded|Amended) by (\\d+(?:, \\d+)*)\\.$/",
       "replace": "const MARKER_ONE_RE = / (Superseded|Amended) by (\\d+(?:, \\d+)*)\\./",
@@ -81,13 +75,35 @@
     },
     {
       "id": "waiver-reason-length-check-dropped",
-      "find": "    if (reason.replace(/\\s/g, '').length < 20 || EMPTY_REASONS.has(bare)) {",
-      "replace": "    if (EMPTY_REASONS.has(bare)) {",
+      "find": "    if (letterCount(reason) < MIN_REASON) {",
+      "replace": "    if (false) {",
       "expectRed": [
         "rejects a Ledger-edit-ok trailer whose reason is too short",
         "an unusable waiver reason is reported as a problem, not silently ignored",
-        "an unusable waiver reason still blocks the commit"
+        "an unusable waiver reason still blocks the commit",
+        "rejects a reason of punctuation padding",
+        "rejects a reason of repeated n/a",
+        "rejects a reason of 19 letters padded with punctuation",
+        "the unusable-reason problem names the 20-letter floor",
+        "a punctuation-only waiver reason still blocks the commit"
       ]
+    },
+    {
+      "id": "letter-count-counts-punctuation",
+      "find": "export const letterCount = (s) => (s.match(/[a-zA-Z]/g) ?? []).length",
+      "replace": "export const letterCount = (s) => s.replace(/\\s/g, '').length",
+      "expectRed": [
+        "rejects a reason of punctuation padding",
+        "rejects a reason of repeated n/a",
+        "rejects a reason of 19 letters padded with punctuation",
+        "a punctuation-only waiver reason still blocks the commit"
+      ]
+    },
+    {
+      "id": "min-reason-lowered",
+      "find": "export const MIN_REASON = 20",
+      "replace": "export const MIN_REASON = 2",
+      "expectRed": ["rejects a reason of 19 letters padded with punctuation"]
     },
     {
       "id": "commitmsg-unborn-branch-dropped",
@@ -137,6 +153,7 @@
         "blocks an edit to an existing line staged for commit",
         "blocks changing an existing marker to a different number",
         "an unusable waiver reason still blocks the commit",
+        "a punctuation-only waiver reason still blocks the commit",
         "blocks a malformed new entry line even with a matching waiver token",
         "blocks a numbering gap in a newly appended line",
         "a file deletion is blocked",

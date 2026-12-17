@@ -25,7 +25,7 @@
 // Escape hatch, one per token: a commit-message trailer
 //     Ledger-edit-ok: <N|header> — <reason>
 // naming ONE token (a decision number, or the literal `header`), carrying a written reason
-// (see TRAILER_RE/EMPTY_REASONS below). A waiver naming a token no finding needs is reported, not an error.
+// (at least MIN_REASON letters; see TRAILER_RE and letterCount below). A waiver naming a token no finding needs is reported, not an error.
 //
 // Absent-vs-fault: `git ls-tree`/`git ls-files --stage` decide presence — empty stdout is
 // ABSENT, a non-zero exit is a FAULT and propagates to exit 2. `git cat-file -e` is never used
@@ -64,22 +64,9 @@ const TRAILER_RE = /^Ledger-edit-ok:\s*(\S+)\s*[—:-]\s*(.+?)\s*$/
 // appended for editing convenience, never part of the message.
 export const SCISSORS_RE = /^\S -{24} >8 -{24}$/
 
-/** Reasons that assert nothing. */
-const EMPTY_REASONS = new Set([
-  'false positive',
-  'falsepositive',
-  'noise',
-  'na',
-  'n a',
-  'not applicable',
-  'ok',
-  'fine',
-  'intentional',
-  'known',
-  'skip',
-  'wontfix',
-  'ignore',
-])
+/** A waiver reason needs at least MIN_REASON letters; punctuation, digits and repeats do not count. */
+export const MIN_REASON = 20
+export const letterCount = (s) => (s.match(/[a-zA-Z]/g) ?? []).length
 
 function git(args, input) {
   return execFileSync('git', args, { maxBuffer: MAX_BUFFER, input })
@@ -231,13 +218,9 @@ export function parseWaivers(message) {
     const m = TRAILER_RE.exec(line)
     if (!m) continue
     const [, token, reason] = m
-    const bare = reason
-      .toLowerCase()
-      .replace(/[^a-z ]/g, '')
-      .trim()
-    if (reason.replace(/\s/g, '').length < 20 || EMPTY_REASONS.has(bare)) {
+    if (letterCount(reason) < MIN_REASON) {
       problems.push(
-        `Ledger-edit-ok(${token}): the reason must state why this edit is safe (>= 20 chars, not a bare "${reason}")`,
+        `Ledger-edit-ok(${token}): the reason must state why this edit is safe (at least ${MIN_REASON} letters, not "${reason}")`,
       )
       continue
     }

@@ -388,13 +388,27 @@ test('an inline waiver with a written reason clears the finding', () =>
     r.git('add', '-A')
     // GROUP: unusable-waiver-not-reported, waived-line-still-a-finding, waiver-never-recognised, waiver-reason-floor-removed
     assert.equal(run(r).status, 0)
-    // MUTATION: drop the EMPTY_REASONS/length floor from parseWaiver → the second half goes
+    // MUTATION: drop the letters floor from parseWaiver → the second half goes
     // green too, and the hatch costs nothing.
     r.write('docs/a.md', `intro\n${DEAD} <!-- prose-path-ok: ok -->\n`)
     r.git('add', '-A')
     const res = run(r)
     assert.equal(res.status, 1)
     assert.match(res.stderr, /must state WHY/)
+  }))
+
+test('a punctuation-only waiver reason does not suppress the finding', () =>
+  withRepo((r) => {
+    r.write('docs/a.md', 'intro\n')
+    r.git('add', '-A')
+    r.git('commit', '-qm', 'init')
+    r.write('docs/a.md', `intro\n${DEAD} <!-- prose-path-ok: .................... -->\n`)
+    r.git('add', '-A')
+    // GROUP: waiver-reason-floor-removed, waiver-floor-counts-punctuation
+    // MUTATION: count every non-space character instead of letters → twenty dots waive the line.
+    const res = run(r)
+    assert.equal(res.status, 1)
+    assert.match(res.stderr, /the reason must state WHY/)
   }))
 
 // ---------------------------------------------------------------- per-line grouping

@@ -256,13 +256,27 @@
     },
     {
       "id": "waiver-reason-floor-removed",
-      "find": "  if (reason.replace(/\\s/g, '').length < 20 || EMPTY_REASONS.has(bare)) {",
+      "find": "  if (letterCount(reason) < MIN_REASON) {",
       "replace": "  if (false) {",
       "expectRed": [
         "rejects a waiver whose reason asserts nothing",
         "an inline waiver with a written reason clears the finding",
         "--update-baseline refuses to write when any file could not be graded",
-        "scope footer is present when only a waiver problem is found"
+        "scope footer is present when only a waiver problem is found",
+        "rejects a waiver reason of punctuation padding",
+        "rejects a waiver reason of repeated n/a",
+        "rejects a waiver reason of 19 letters",
+        "a punctuation-only waiver reason does not suppress the finding"
+      ]
+    },
+    {
+      "id": "waiver-floor-counts-punctuation",
+      "find": "  if (letterCount(reason) < MIN_REASON) {",
+      "replace": "  if (reason.replace(/\\s/g, '').length < MIN_REASON) {",
+      "expectRed": [
+        "rejects a waiver reason of punctuation padding",
+        "rejects a waiver reason of repeated n/a",
+        "a punctuation-only waiver reason does not suppress the finding"
       ]
     },
     {

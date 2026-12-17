@@ -237,14 +237,44 @@ test('rejects a Ledger-edit-ok trailer whose reason is too short', () => {
   assert.equal(problems.length, 1)
 })
 
-// GROUP: waiver-empty-reason-blocklist-dropped
-test('rejects a Ledger-edit-ok trailer whose reason is a blocklisted empty phrase', () => {
-  // MUTATION: drop `|| EMPTY_REASONS.has(bare)` → a punctuation-padded bare phrase clears the
-  // length floor and waives.
+// GROUP: waiver-reason-length-check-dropped, letter-count-counts-punctuation
+test('rejects a reason of punctuation padding', () => {
+  // MUTATION: count every non-space character instead of letters → twenty dots clear the floor
+  // and waive.
+  const { problems } = parseWaivers('fix: reword\n\nLedger-edit-ok: 14 — ....................\n')
+  assert.equal(problems.length, 1)
+})
+
+// GROUP: waiver-reason-length-check-dropped, letter-count-counts-punctuation
+test('rejects a reason of repeated n/a', () => {
+  // MUTATION: count every non-space character instead of letters → the repeats clear the floor.
   const { problems } = parseWaivers(
-    'fix: reword\n\nLedger-edit-ok: 14 — intentional!!!!!!!!!!!!!!!!!!!!\n',
+    'fix: reword\n\nLedger-edit-ok: 14 — n/a n/a n/a n/a n/a n/a n/a n/a\n',
   )
   assert.equal(problems.length, 1)
+})
+
+// GROUP: waiver-reason-length-check-dropped, letter-count-counts-punctuation, min-reason-lowered
+test('rejects a reason of 19 letters padded with punctuation', () => {
+  // MUTATION: lower MIN_REASON to 2 → 19 letters waive.
+  const { problems } = parseWaivers(
+    'fix: reword\n\nLedger-edit-ok: 14 — abcdefghi!!!jklmnopqrs!!!\n',
+  )
+  assert.equal(problems.length, 1)
+})
+
+test('accepts a reason of exactly 20 letters', () => {
+  const reason = 'abcdefghij, klmnopqrst'
+  const { waivers, problems } = parseWaivers(`fix: reword\n\nLedger-edit-ok: 14 — ${reason}\n`)
+  assert.equal(problems.length, 0)
+  assert.equal(waivers.get('14'), reason)
+})
+
+// GROUP: waiver-reason-length-check-dropped
+test('the unusable-reason problem names the 20-letter floor', () => {
+  const { problems } = parseWaivers('fix: reword\n\nLedger-edit-ok: 14 — ....................\n')
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /at least 20 letters/)
 })
 
 test('accepts a colon separator, not only an em dash', () => {
