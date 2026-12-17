@@ -3055,7 +3055,7 @@ Admin-only RPC (migration 094b; `correct_option_id` added mig 116, #823). Fetche
 
 Helper RPC (migration 101). Normalizes free-text exam answers for grading comparison. Pure function (IMMUTABLE, PARALLEL SAFE).
 
-**Logic (mirrors `apps/web/lib/grading/normalize-answer.ts` exactly):**
+**Logic (mirrors `apps/web/lib/grading/normalize-answer.ts`; six white-space characters differ, #2165):**
 1. Trim leading/trailing whitespace
 2. Lowercase (preserves diacritics under UTF-8 non-Turkish locales)
 3. Collapse hyphen/underscore runs to single space
