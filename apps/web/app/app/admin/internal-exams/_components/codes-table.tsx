@@ -1,7 +1,8 @@
 'use client'
 
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
+import { useUpdateSearchParams } from '@/app/app/_hooks/use-update-search-params'
 import { EmptyDescription } from '@/components/ui/empty'
 import {
   Select,
@@ -33,19 +34,17 @@ type Props = {
 }
 
 export function CodesTable({ rows, status, totalCount, pageSize }: Readonly<Props>) {
-  const router = useRouter()
+  const updateSearchParams = useUpdateSearchParams()
   const searchParams = useSearchParams()
   const [voidId, setVoidId] = useState<string | null>(null)
   const page = parsePageParam(searchParams?.get('codesPage') ?? undefined)
 
-  const onStatusChange = (value: string | null) => {
-    const params = new URLSearchParams(searchParams?.toString() ?? '')
-    if (value === null || value === '__all__') params.delete('status')
-    else params.set('status', value)
-    // A filter change can strand the user on an out-of-range page — reset to page 1.
-    params.delete('codesPage')
-    router.replace(`/app/admin/internal-exams?${params.toString()}`)
-  }
+  // A filter change can strand the user on an out-of-range page — reset to page 1.
+  const onStatusChange = (value: string | null) =>
+    updateSearchParams({
+      status: value === null || value === '__all__' ? null : value,
+      codesPage: null,
+    })
 
   return (
     <div className="space-y-stack">
