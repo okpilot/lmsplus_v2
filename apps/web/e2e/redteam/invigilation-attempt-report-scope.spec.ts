@@ -20,6 +20,7 @@
 import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { randomCode } from '../helpers/code-gen'
+import { must } from '../helpers/narrow'
 import { getAdminClient } from '../helpers/supabase'
 import { clearOpenSessions } from './helpers/clear-open-sessions'
 import {
@@ -178,9 +179,10 @@ test.describe('Red Team: invigilation attempt report scope (QC, QD)', () => {
       .limit(2)
     if (error) throw new Error(`questions: ${error.message}`)
     if (!data || data.length < 2) throw new Error('need 2 active MC questions')
-    q1 = data[0].id as string
-    q1Key = data[0].correct_option_id as string
-    q2 = data[1].id as string
+    const first = must(data[0], 'question 1')
+    q1 = first.id as string
+    q1Key = first.correct_option_id as string
+    q2 = must(data[1], 'question 2').id as string
   })
 
   test.afterEach(async () => {
@@ -294,7 +296,7 @@ test.describe('Red Team: invigilation attempt report scope (QC, QD)', () => {
     // CONTROL: before the void the score is visible.
     const pre = await call(ins, 'get_invigilation_report_session', { p_session_id: sessionId })
     expect((pre.data as Row[])[0]).toMatchObject({ passed: true, voided_at: null })
-    expect(Number((pre.data as Row[])[0].score_percentage)).toBe(100)
+    expect(Number(must((pre.data as Row[])[0], 'pre row').score_percentage)).toBe(100)
 
     const v = await call(egmontAdmin, 'end_finished_attempt_misconduct', {
       p_session_id: sessionId,
@@ -309,13 +311,13 @@ test.describe('Red Team: invigilation attempt report scope (QC, QD)', () => {
     const ans = await call(ins, 'list_invigilation_report_answers', { p_session_id: sessionId })
     expect(ans.err).toBeNull()
     expect(ans.data).toHaveLength(1)
-    expect((ans.data as Row[])[0].is_correct).toBe(true)
+    expect(must((ans.data as Row[])[0], 'answer row').is_correct).toBe(true)
     const sum = await call(ins, 'get_invigilation_report_session', { p_session_id: sessionId })
     expect((sum.data as Row[])[0]).toMatchObject({
       score_percentage: null,
       passed: null,
       correct_count: null,
     })
-    expect((sum.data as Row[])[0].voided_at).not.toBeNull()
+    expect(must((sum.data as Row[])[0], 'summary row').voided_at).not.toBeNull()
   })
 })

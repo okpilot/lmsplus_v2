@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { cleanupE2eExamSittings, markE2eSitting } from './helpers/exam-sitting-cleanup'
+import { must } from './helpers/narrow'
 import { skipNearUtcRollover } from './helpers/utc-rollover'
 
 test.use({ storageState: 'e2e/.auth/admin.json', viewport: { width: 1280, height: 800 } })
@@ -82,7 +83,9 @@ test('admin creates a sitting, refuses a past date, and lands on its page', asyn
   const title = await page.getByRole('heading', { level: 1 }).textContent()
   expect(title).toMatch(/UTC$/)
   await page.reload()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    must(title, 'level-1 heading text'),
+  )
 })
 
 test('admin edits the mode and the change persists', async ({ page }) => {

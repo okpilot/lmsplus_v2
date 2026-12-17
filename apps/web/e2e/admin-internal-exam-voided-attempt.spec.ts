@@ -7,6 +7,7 @@
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { signInAsAdmin } from './helpers/admin-supabase'
 import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
+import { must } from './helpers/narrow'
 import { issueSittingCodeFor } from './helpers/sitting-code'
 import {
   cleanupInternalExamStudentActiveSessions,
@@ -141,7 +142,7 @@ test.describe('internal exam — voided attempt', () => {
       // Student: My Reports row says Voided, survives a reload, opens a Voided report.
       const freshIds = (await reportRowIds(page)).filter((id) => !staleRows.includes(id))
       expect(freshIds).toHaveLength(1)
-      sessionId = freshIds[0].replace('report-row-', '')
+      sessionId = must(freshIds[0], 'fresh report row id').replace('report-row-', '')
       const row = page.getByTestId(`report-row-${sessionId}`)
       await expect(row.getByText('Voided', { exact: true })).toBeVisible({ timeout: 10_000 })
       await expect(row.getByText(/Passed|Failed/)).toHaveCount(0)
