@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/app/admin/questions',
 }))
 vi.mock('./question-filter-selects', () => ({
   QuestionFilterSelects: () => <div />,

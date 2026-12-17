@@ -60,6 +60,13 @@ function stillPending(search: string, patch: Patch): Patch {
   return Object.fromEntries(Object.entries(patch).filter(([k, v]) => (params.get(k) ?? null) !== v))
 }
 
+/** False while the current history entry is pre-written and not yet committed by Next (`__NA` unset). */
+function currentEntryCommitted(): boolean {
+  const state: unknown = window.history.state
+  if (state === null) return true
+  return typeof state === 'object' && '__NA' in state && state.__NA === true
+}
+
 /** The provider's shared refs, else this hook's own (reset here when `dlg` leaves the URL). */
 function useDialogRefs(shared: DialogRefs | undefined, dlg: string | null) {
   const own = {
@@ -117,7 +124,8 @@ export function useDialogParam(shared?: DialogRefs) {
     (name: DialogParam, opener?: HTMLElement | null, extra?: Readonly<Record<string, string>>) => {
       const active = document.activeElement
       openerRef.current = opener ?? (active instanceof HTMLElement ? active : null)
-      openedHere.current = true
+      // An uncommitted pre-written entry reloads on Back, which loses the dialog: close by replacing.
+      openedHere.current = currentEntryCommitted()
       closing.current = false
       pending.current = {}
       const href = paramsHref(pathname, withoutPopupParams(search), { dlg: name, ...extra })

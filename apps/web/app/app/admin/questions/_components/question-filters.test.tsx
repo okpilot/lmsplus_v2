@@ -1,18 +1,18 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type React from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---- Hoisted mocks ----------------------------------------------------------
 
-const { mockReplace, mockUseSearchParams } = vi.hoisted(() => ({
+const { mockReplace } = vi.hoisted(() => ({
   mockReplace: vi.fn(),
-  mockUseSearchParams: vi.fn(),
 }))
+const PATH = '/app/admin/questions'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: mockReplace }),
-  useSearchParams: mockUseSearchParams,
+  usePathname: () => '/app/admin/questions',
 }))
 
 // Stub QuestionFilterSelects to expose each filter prop as a data attribute and
@@ -70,7 +70,7 @@ function renderBar(
   filters: React.ComponentProps<typeof QuestionFiltersBar>['filters'] = {},
   searchParamsInit: Record<string, string> = {},
 ) {
-  mockUseSearchParams.mockReturnValue(new URLSearchParams(searchParamsInit))
+  window.history.replaceState(null, '', `${PATH}?${new URLSearchParams(searchParamsInit)}`)
   return render(<QuestionFiltersBar tree={EMPTY_TREE} filters={filters} />)
 }
 
@@ -79,6 +79,10 @@ function renderBar(
 describe('QuestionFiltersBar', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+  })
+
+  afterEach(() => {
+    window.history.replaceState(null, '', PATH)
   })
 
   // --- hasCalculations prop passthrough ---
@@ -121,7 +125,7 @@ describe('QuestionFiltersBar', () => {
     renderBar({}, { hasCalculations: 'true' })
     await user.selectOptions(screen.getByLabelText('hasCalculations-select'), '__all__')
     const url: string = mockReplace.mock.calls[0]?.[0]
-    expect(url).not.toContain('hasCalculations')
+    expect(url).toBe(PATH)
   })
 
   it('removes the page param whenever any filter changes', async () => {
@@ -129,7 +133,7 @@ describe('QuestionFiltersBar', () => {
     renderBar({}, { page: '3', hasCalculations: 'false' })
     await user.selectOptions(screen.getByLabelText('hasCalculations-select'), '__all__')
     const url: string = mockReplace.mock.calls[0]?.[0]
-    expect(url).not.toContain('page')
+    expect(url).toBe(PATH)
   })
 
   it('cascades subjectId change by removing topicId and subtopicId from the URL', async () => {
@@ -137,8 +141,21 @@ describe('QuestionFiltersBar', () => {
     renderBar({}, { topicId: 't1', subtopicId: 'st1' })
     await user.selectOptions(screen.getByLabelText('subjectId-select'), 's1')
     const url: string = mockReplace.mock.calls[0]?.[0]
-    expect(url).not.toContain('topicId')
-    expect(url).not.toContain('subtopicId')
-    expect(url).toContain('subjectId=s1')
+    expect(url).toBe(`${PATH}?subjectId=s1`)
+  })
+
+  it('keeps the first filter when a second changes before the router snapshot updates', async () => {
+    const user = userEvent.setup()
+    renderBar({})
+    await user.selectOptions(screen.getByLabelText('hasCalculations-select'), 'true')
+    await user.selectOptions(screen.getByLabelText('subjectId-select'), 's1')
+    expect(mockReplace).toHaveBeenLastCalledWith(`${PATH}?hasCalculations=true&subjectId=s1`)
+  })
+
+  it('goes to the bare pathname when the last filter is cleared', async () => {
+    const user = userEvent.setup()
+    renderBar({}, { subjectId: 's1' })
+    await user.selectOptions(screen.getByLabelText('subjectId-select'), '__all__')
+    expect(mockReplace).toHaveBeenCalledWith(PATH)
   })
 })

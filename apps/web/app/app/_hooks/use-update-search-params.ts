@@ -29,10 +29,8 @@ export function useUpdateSearchParams() {
       }
       const qs = params.toString()
       const url = qs ? `${pathname}?${qs}` : pathname
-      // `{ _N: true }`: Next's `handlePopState` (client/components/app-router.js) reloads an entry
-      // without `__NA`/`_N`, and its patched `replaceState` copies the old router tree into any
-      // state lacking `_N`/`__NA`. Copying `window.history.state` would pair the new URL with the
-      // old tree when a traversal lands here before the RSC commit; Next rewrites the state on commit.
+      // `_N` makes the patched `replaceState` skip copying the old tree; without `__NA`, `handlePopState`
+      // reloads this entry, so the list matches the URL. Next rewrites the state on commit.
       window.history.replaceState({ _N: true }, '', url)
       router.replace(url)
     },

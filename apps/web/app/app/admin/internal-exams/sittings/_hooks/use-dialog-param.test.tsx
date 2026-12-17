@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockPush = vi.hoisted(() => vi.fn())
 const mockReplace = vi.hoisted(() => vi.fn())
@@ -158,6 +158,36 @@ describe('useDialogParam', () => {
     act(() => result.current.open('new'))
     expect(result.current.consumeOpenedHere()).toBe(true)
     expect(result.current.consumeOpenedHere()).toBe(false)
+  })
+})
+
+describe('useDialogParam with a pre-written history entry', () => {
+  afterEach(() => {
+    window.history.replaceState(null, '')
+  })
+
+  function openThenClose() {
+    const { result, rerender } = renderHook(() => useDialogParam())
+    act(() => result.current.open('new'))
+    mockSearch.value = 'tab=sittings&scope=open&dlg=new'
+    rerender()
+    act(() => result.current.close())
+  }
+
+  it('closes by replacing when the entry was written but not yet committed by Next', () => {
+    window.history.replaceState({ _N: true }, '')
+    openThenClose()
+    expect(mockBack).not.toHaveBeenCalled()
+    expect(mockReplace).toHaveBeenCalledWith('/app/admin/internal-exams?tab=sittings&scope=open', {
+      scroll: false,
+    })
+  })
+
+  it('closes with history back when Next committed the entry', () => {
+    window.history.replaceState({ __NA: true, _N: true }, '')
+    openThenClose()
+    expect(mockBack).toHaveBeenCalledTimes(1)
+    expect(mockReplace).not.toHaveBeenCalled()
   })
 })
 
