@@ -58,12 +58,9 @@ function CategoryPicker({ value, disabled, onChange }: Readonly<PickerProps>) {
       className="grid gap-2 sm:grid-cols-2"
     >
       {INCIDENT_CATEGORIES.map((c) => (
-        <Label
-          key={c}
-          className="cursor-pointer gap-2 text-body text-foreground has-data-disabled:cursor-not-allowed"
-        >
+        <Label key={c} className="cursor-pointer gap-2 text-body text-foreground">
           <Radio value={c} />
-          <span className="peer-data-disabled:opacity-disabled">{INCIDENT_CATEGORY_LABEL[c]}</span>
+          {INCIDENT_CATEGORY_LABEL[c]}
         </Label>
       ))}
     </RadioGroup>

@@ -59,12 +59,9 @@ function ReasonPicker({ value, disabled, onChange }: Readonly<PickerProps>) {
       className="grid gap-2 sm:grid-cols-2"
     >
       {END_REASONS.map((r) => (
-        <Label
-          key={r}
-          className="cursor-pointer gap-2 text-body text-foreground has-data-disabled:cursor-not-allowed"
-        >
+        <Label key={r} className="cursor-pointer gap-2 text-body text-foreground">
           <Radio value={r} />
-          <span className="peer-data-disabled:opacity-disabled">{END_REASON_KIND_LABEL[r]}</span>
+          {END_REASON_KIND_LABEL[r]}
         </Label>
       ))}
     </RadioGroup>

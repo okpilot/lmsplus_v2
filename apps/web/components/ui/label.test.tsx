@@ -10,4 +10,12 @@ describe('Label', () => {
     expect(cls).toContain('text-muted-foreground')
     expect(cls).not.toContain('text-sm')
   })
+
+  it('shows a not-allowed cursor and dimmed text when it wraps a disabled control, without dimming the control twice', () => {
+    render(<Label>Email</Label>)
+    const cls = screen.getByText('Email').className.split(/\s+/)
+    expect(cls).toContain('has-[>[data-disabled]]:cursor-not-allowed')
+    expect(cls).toContain('has-[>[data-disabled]]:opacity-disabled')
+    expect(cls).toContain('has-[>[data-disabled]]:[&>[data-disabled]]:opacity-100')
+  })
 })

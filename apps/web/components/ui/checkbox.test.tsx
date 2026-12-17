@@ -47,4 +47,15 @@ describe('Checkbox', () => {
     expect(box).toHaveAttribute('data-checked')
     expect(box).not.toHaveAttribute('data-indeterminate')
   })
+
+  it('looks disabled through data-disabled, since the root is a span', () => {
+    render(<Checkbox aria-label="Off" disabled />)
+    const box = screen.getByRole('checkbox', { name: 'Off' })
+    expect(box).toHaveAttribute('data-disabled')
+    const classes = box.className.split(/\s+/)
+    expect(classes).toContain('data-disabled:cursor-not-allowed')
+    expect(classes).toContain('data-disabled:opacity-disabled')
+    expect(classes).not.toContain('disabled:cursor-not-allowed')
+    expect(classes).not.toContain('disabled:opacity-disabled')
+  })
 })

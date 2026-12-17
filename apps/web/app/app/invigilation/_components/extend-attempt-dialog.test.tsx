@@ -129,21 +129,15 @@ describe('Extend time dialog (AC 6)', () => {
     expect(isDisabled(radio(d, '+15 min'))).toBe(true)
   })
 
-  it("dims a disabled preset's text and shows a not-allowed cursor on its label", async () => {
+  it('leaves the disabled look of a preset to the label, with no per-site classes', async () => {
     renderTable([row({ extraSeconds: 1500 })])
     const d = await openDialog(userEvent.setup())
     const disabledRadio = radio(d, '+10 min')
     expect(disabledRadio).toHaveAttribute('data-disabled')
     const disabledLabel = disabledRadio.closest('label')
-    const disabledText = disabledLabel?.lastElementChild
-    expect(disabledText).toHaveClass('peer-data-disabled:opacity-disabled')
-    expect(disabledLabel).toHaveClass('has-data-disabled:cursor-not-allowed')
-    expect(disabledRadio).toHaveClass('peer')
-    expect(disabledRadio.parentElement).toBe(disabledText?.parentElement)
-    expect(
-      disabledRadio.compareDocumentPosition(disabledText as Element) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+    expect(disabledLabel).not.toHaveClass('has-data-disabled:cursor-not-allowed')
+    expect(disabledLabel?.querySelector('[class*="peer-data-disabled"]')).toBeNull()
+    expect(disabledRadio).not.toHaveClass('peer')
     const enabledRadio = radio(d, '+5 min')
     expect(enabledRadio).not.toHaveAttribute('data-disabled')
     expect(enabledRadio.closest('label')).toHaveClass('cursor-pointer')
