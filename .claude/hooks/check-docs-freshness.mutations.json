@@ -68,7 +68,10 @@
         "G4 unknown status exits 1 with \"not live, building or planned\"",
         "C1 malformed Docs-unchanged line (en dash separator) exits 1 saying malformed",
         "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed",
-        "C6 nested orphan .md under the docs dir exits 1"
+        "C6 nested orphan .md under the docs dir exits 1",
+        "--base-merge-parent ignores a newer master commit changing covered code",
+        "--base-merge-parent flags the PR covered change without its page",
+        "--base-merge-parent does not let a master-side Docs-unchanged trailer waive the PR"
       ],
       "note": "blocking exit forced to 0"
     },
@@ -114,7 +117,10 @@
         "G3 planned page with empty covers exits 0",
         "C2 trailer with no space before the em dash parses the slug and exits 0",
         "C3 base page with a string covers, fixed on the branch, exits 0",
-        "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
+        "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0",
+        "--base-merge-parent ignores a newer master commit changing covered code",
+        "--base-merge-parent does not let a master-side Docs-unchanged trailer waive the PR",
+        "--base-merge-parent combined with --base or a value exits 2 usage"
       ],
       "note": "clean exit forced to 1"
     },
@@ -238,7 +244,10 @@
         "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
         "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
         "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
-        "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer"
+        "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer",
+        "--base-merge-parent ignores a newer master commit changing covered code",
+        "--base-merge-parent flags the PR covered change without its page",
+        "--base-merge-parent does not let a master-side Docs-unchanged trailer waive the PR"
       ],
       "note": "check 4: change check"
     },
@@ -613,7 +622,10 @@
         "G3 planned page with empty covers exits 0",
         "C2 trailer with no space before the em dash parses the slug and exits 0",
         "C3 base page with a string covers, fixed on the branch, exits 0",
-        "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
+        "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0",
+        "--base-merge-parent ignores a newer master commit changing covered code",
+        "--base-merge-parent does not let a master-side Docs-unchanged trailer waive the PR",
+        "--base-merge-parent combined with --base or a value exits 2 usage"
       ],
       "note": "scope: docs content included"
     },
@@ -660,9 +672,46 @@
         "G3 planned page with empty covers exits 0",
         "C2 trailer with no space before the em dash parses the slug and exits 0",
         "C3 base page with a string covers, fixed on the branch, exits 0",
-        "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0"
+        "C3b base pages with a null entry and a numeric slug, fixed on the branch, exit 0",
+        "--base-merge-parent ignores a newer master commit changing covered code",
+        "--base-merge-parent does not let a master-side Docs-unchanged trailer waive the PR",
+        "--base-merge-parent combined with --base or a value exits 2 usage"
       ],
       "note": "scope: files outside apps/web included"
+    },
+    {
+      "id": "merge-parent-flag-ignored",
+      "find": "  const mergeParent = args.length === 1 && args[0] === '--base-merge-parent'",
+      "replace": "  const mergeParent = false",
+      "expectRed": [
+        "--base-merge-parent ignores a newer master commit changing covered code",
+        "--base-merge-parent flags the PR covered change without its page",
+        "--base-merge-parent does not let a master-side Docs-unchanged trailer waive the PR",
+        "--base-merge-parent exits 2 on a non-merge HEAD",
+        "--base-merge-parent combined with --base or a value exits 2 usage"
+      ]
+    },
+    {
+      "id": "merge-parent-uses-second-parent",
+      "find": "'HEAD^1^{commit}'",
+      "replace": "'HEAD^2^{commit}'",
+      "expectRed": [
+        "--base-merge-parent ignores a newer master commit changing covered code",
+        "--base-merge-parent flags the PR covered change without its page",
+        "--base-merge-parent does not let a master-side Docs-unchanged trailer waive the PR"
+      ]
+    },
+    {
+      "id": "merge-parent-no-merge-check",
+      "find": "  if (!refExists('HEAD^2^{commit}')) {",
+      "replace": "  if (false) {",
+      "expectRed": ["--base-merge-parent exits 2 on a non-merge HEAD"]
+    },
+    {
+      "id": "merge-parent-usage-lax",
+      "find": "  const mergeParent = args.length === 1 && args[0] === '--base-merge-parent'",
+      "replace": "  const mergeParent = args[0] === '--base-merge-parent'",
+      "expectRed": ["--base-merge-parent combined with --base or a value exits 2 usage"]
     }
   ]
 }

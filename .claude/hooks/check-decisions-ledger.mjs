@@ -7,6 +7,7 @@
 //
 // Usage:  node .claude/hooks/check-decisions-ledger.mjs <commit-msg-file>   (commit-msg)
 //         node .claude/hooks/check-decisions-ledger.mjs --base <ref>        (CI: merge-base <ref> HEAD vs HEAD)
+//         node .claude/hooks/check-decisions-ledger.mjs --base-merge-parent (CI: --base HEAD^1 on the PR merge checkout)
 // Exit:   0 = docs/decisions.md was not edited outside the allowed shape
 //         1 = at least one finding — fix it, or waive it (see below)
 //         2 = the check COULD NOT RUN (usage, git failure, unreadable message file)
@@ -40,7 +41,9 @@
 // edited freely; waivers are the message file plus the trailers of every non-merge commit in
 // `<merge-base>..HEAD` (under `--amend` the amended commit's old message is in that range and
 // still waives). --base compares merge-base(<ref>, HEAD) with HEAD; waivers are the trailers of
-// every non-merge commit in `<ref>..HEAD`. commit-msg mode exits 0 while MERGE_HEAD resolves.
+// every non-merge commit in `<ref>..HEAD`. --base-merge-parent is --base with `<ref>` = HEAD^1
+// (the base-branch side of the pull_request test merge); HEAD without a second parent is exit 2.
+// commit-msg mode exits 0 while MERGE_HEAD resolves.
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -407,6 +410,16 @@ function commitMsgUnit(path) {
   }
 }
 
+/** HEAD^1 of a merge commit. HEAD without a second parent is a fault (exit 2), never a fallback. */
+function mergeParentBase() {
+  if (!refExists('HEAD^2^{commit}')) {
+    throw new Error(
+      'HEAD is not a merge commit (no HEAD^2) — --base-merge-parent needs the pull_request merge checkout',
+    )
+  }
+  return git(['rev-parse', '--verify', 'HEAD^1^{commit}']).toString('utf8').trim()
+}
+
 /** The range unit: ledger at `merge-base <ref> HEAD` vs HEAD, waived by the trailers of every
  *  non-merge commit in `<ref>..HEAD`. */
 function baseUnit(ref) {
@@ -418,7 +431,9 @@ function baseUnit(ref) {
 }
 
 export function main(args) {
-  if (args[0] === '--base') {
+  if (args.length === 1 && args[0] === '--base-merge-parent') {
+    return runUnit(baseUnit(mergeParentBase()))
+  } else if (args[0] === '--base' && args.length <= 2) {
     if (!args[1]) {
       console.error('✖ decisions-ledger guard: --base requires a ref')
       return 2
@@ -428,7 +443,9 @@ export function main(args) {
     if (refExists('MERGE_HEAD')) return 0
     return runUnit(commitMsgUnit(args[0]))
   } else {
-    console.error('✖ decisions-ledger guard: usage: <commit-msg-file> | --base <ref>')
+    console.error(
+      '✖ decisions-ledger guard: usage: <commit-msg-file> | --base <ref> | --base-merge-parent',
+    )
     return 2
   }
 }
