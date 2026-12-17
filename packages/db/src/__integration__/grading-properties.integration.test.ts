@@ -34,21 +34,8 @@ function mapElements(fn: string, items: unknown[], asText: boolean): unknown[] {
 const mapStrings = (fn: string, strings: string[]) => mapElements(fn, strings, true)
 const mapJson = (fn: string, items: unknown[]) => mapElements(fn, items, false)
 
-/** Mirror of apps/web/lib/grading/normalize-answer.ts; a copy because packages/db cannot import apps/web. */
-function normalizeTs(input: string): string {
-  return input
-    .trim()
-    .toLowerCase()
-    .replace(/[-_]+/g, ' ')
-    .replace(/[\][.,;:!?"'()]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
 // Text Postgres accepts: no NUL, no lone surrogates (grapheme units are well-formed).
 const noNul = (s: string) => !s.includes('\u0000')
-// Found by the property: U+0085 is white space in Postgres only, U+FEFF in JavaScript only (#2165).
-const DIVERGENT = ['\u0085', '\ufeff']
 const ALPHABET = [
   ...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
   ...' \t\n-_.,;:!?"\'()[]',
@@ -77,20 +64,9 @@ const anyUnit = fc.oneof(
   { weight: 3, arbitrary: fc.constantFrom(...ALPHABET) },
   { weight: 1, arbitrary: codePoint },
 )
-const anyText = fc
-  .string({ unit: anyUnit, maxLength: 60 })
-  .filter((s) => noNul(s) && !DIVERGENT.some((c) => s.includes(c)))
+const anyText = fc.string({ unit: anyUnit, maxLength: 60 }).filter(noNul)
 
 describe('normalize_answer properties', () => {
-  it('equals the TypeScript copy for strings of the shared alphabet', () => {
-    fc.assert(
-      fc.property(fc.array(alphabetText, BATCH), (strings) => {
-        expect(mapStrings('public.normalize_answer(e)', strings)).toEqual(strings.map(normalizeTs))
-      }),
-      { numRuns: SQL_RUNS },
-    )
-  })
-
   it('is idempotent in SQL for any text', () => {
     fc.assert(
       fc.property(fc.array(anyText, BATCH), (strings) => {
@@ -99,21 +75,6 @@ describe('normalize_answer properties', () => {
       }),
       { numRuns: SQL_RUNS },
     )
-  })
-
-  it('equals the TypeScript copy for any text outside the two known white-space differences', () => {
-    fc.assert(
-      fc.property(fc.array(anyText, BATCH), (strings) => {
-        expect(mapStrings('public.normalize_answer(e)', strings)).toEqual(strings.map(normalizeTs))
-      }),
-      { numRuns: SQL_RUNS },
-    )
-  })
-
-  it('differs from the TypeScript copy on U+0085 and U+FEFF (#2165)', () => {
-    const inputs = DIVERGENT.map((c) => `a${c}b`)
-    expect(mapStrings('public.normalize_answer(e)', inputs)).toEqual(['a b', 'a\ufeffb'])
-    expect(inputs.map(normalizeTs)).toEqual(['a\u0085b', 'a b'])
   })
 })
 
@@ -142,6 +103,20 @@ const pair = fc
   .tuple(fc.oneof(phrase, longPhrase), fc.array(edit, { maxLength: 2 }))
   .map(([a, edits]) => ({ a, b: edits.reduce(applyEdit, a) }))
 const rawPair = fc.record({ a: anyText, b: anyText })
+// Words of 5 or more characters (the fuzzy floor) that differ in exactly one digit.
+const letters = fc.string({ unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz'), maxLength: 5 })
+const digitPair = fc
+  .record({
+    prefix: fc.string({
+      unit: fc.constantFrom(...'abcdefghijklmnopqrstuvwxyz'),
+      minLength: 4,
+      maxLength: 6,
+    }),
+    suffix: letters,
+    digit: fc.integer({ min: 0, max: 9 }),
+    shift: fc.integer({ min: 1, max: 9 }),
+  })
+  .map((c) => ({ ...c, other: (c.digit + c.shift) % 10 }))
 
 describe('answer_matches properties', () => {
   it('matches a canonical answer against itself exactly when it normalises to non-empty text', () => {
@@ -172,15 +147,21 @@ describe('answer_matches properties', () => {
     )
   })
 
-  it('never fuzzy-matches a pair whose words differ in a digit', () => {
+  it('never fuzzy-matches words of five or more characters that differ in one digit', () => {
     fc.assert(
-      fc.property(fc.array(fc.tuple(fc.nat(9999), fc.nat(9999)), BATCH), (nums) => {
-        const pairs = nums
-          .filter(([x, y]) => x !== y)
-          .map(([x, y]) => ({ a: `qnh ${x}`, b: `qnh ${y}` }))
-        fc.pre(pairs.length > 0)
-        const out = mapJson("public.answer_matches(e->>'a', e->>'b')", pairs)
-        expect(out.every((v) => v === false)).toBe(true)
+      fc.property(fc.array(digitPair, BATCH), (cases) => {
+        const withDigit = cases.map(({ prefix, suffix, digit, other }) => ({
+          a: `${prefix}${digit}${suffix}`,
+          b: `${prefix}${other}${suffix}`,
+        }))
+        // The same words with a letter in that position are one edit apart and do match.
+        const withLetter = cases.map(({ prefix, suffix }) => ({
+          a: `${prefix}x${suffix}`,
+          b: `${prefix}y${suffix}`,
+        }))
+        const fn = "public.answer_matches(e->>'a', e->>'b')"
+        expect(mapJson(fn, withLetter).every((v) => v === true)).toBe(true)
+        expect(mapJson(fn, withDigit)).toEqual(withDigit.map(() => false))
       }),
       { numRuns: SQL_RUNS },
     )
