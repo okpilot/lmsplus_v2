@@ -5,15 +5,19 @@ import { useQuizActiveTab } from './use-quiz-active-tab'
 describe('useQuizActiveTab', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ status: 200, json: async () => ({ comments: [] }) })),
+    )
   })
 
   it('starts on the question', () => {
-    const { result } = renderHook(() => useQuizActiveTab(0))
+    const { result } = renderHook(() => useQuizActiveTab(0, 'q-1'))
     expect(result.current.activeTab).toBe('question')
   })
 
   it('keeps the tab the student picked while they stay on the question', () => {
-    const { result, rerender } = renderHook(({ i }) => useQuizActiveTab(i), {
+    const { result, rerender } = renderHook(({ i }) => useQuizActiveTab(i, `q-${i}`), {
       initialProps: { i: 0 },
     })
     act(() => result.current.setActiveTab('explanation'))
@@ -22,7 +26,7 @@ describe('useQuizActiveTab', () => {
   })
 
   it('returns to the question when the student moves to the next one', () => {
-    const { result, rerender } = renderHook(({ i }) => useQuizActiveTab(i), {
+    const { result, rerender } = renderHook(({ i }) => useQuizActiveTab(i, `q-${i}`), {
       initialProps: { i: 0 },
     })
     act(() => result.current.setActiveTab('comments'))

@@ -189,6 +189,15 @@ describe('useQuizKeyboard — exam mode suppresses tab shortcuts', () => {
     expect(opts.onTab).not.toHaveBeenCalled()
   })
 
+  it('does not call onTab when c is pressed in exam mode, so no comments read can start', () => {
+    const opts = defaultOpts({ isExam: true })
+    renderHook(() => useQuizKeyboard(opts))
+    act(() => {
+      fireKey('c')
+    })
+    expect(opts.onTab).not.toHaveBeenCalled()
+  })
+
   it('still navigates with ArrowRight in exam mode', () => {
     const opts = defaultOpts({ isExam: true })
     renderHook(() => useQuizKeyboard(opts))

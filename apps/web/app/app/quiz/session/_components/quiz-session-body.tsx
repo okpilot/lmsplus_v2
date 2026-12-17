@@ -44,6 +44,7 @@ export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProp
             <QuizQuestionCard
               s={s}
               activeTab={ui.effectiveTab}
+              comments={ui.comments}
               userId={props.userId}
               totalQuestions={total}
               examMode={props.examMode}
