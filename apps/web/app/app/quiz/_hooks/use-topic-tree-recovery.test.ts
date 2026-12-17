@@ -10,6 +10,7 @@ vi.mock('@sentry/nextjs', () => ({
 
 const reload = vi.fn()
 const SUBJECT_ID = '00000000-0000-4000-a000-000000000001'
+const OTHER_SUBJECT_ID = '00000000-0000-4000-a000-000000000002'
 const TOPIC_A: TopicWithSubtopics = {
   id: 't-a',
   code: 'A',
@@ -49,44 +50,98 @@ async function retry(r: ReturnType<typeof setup>) {
 }
 const setup = () => renderHook(() => useTopicTree())
 
-describe('useTopicTree — session recovery over the topics route', () => {
-  it('reloads the page once on a 403 answer and does not show the failed state', async () => {
-    mockFetch.mockResolvedValue(res(403, { error: 'consent_required' }))
-    const r = setup()
-    await load(r)
-
-    expect(reload).toHaveBeenCalledTimes(1)
-    expect(r.result.current.topicsFailed).toBe(false)
+async function loadOther(r: ReturnType<typeof setup>, id: string) {
+  await act(async () => {
+    r.result.current.loadTopics(id)
   })
+  await act(async () => {})
+}
 
-  it('does not reload a second time on a later 403 and shows the failed state instead', async () => {
-    mockFetch.mockResolvedValue(res(403, { error: 'consent_required' }))
+describe('useTopicTree — a 401 or 403 reloads only on Try again', () => {
+  it.each([
+    ['401', res(401, { error: 'unauthenticated' })],
+    ['403', res(403, { error: 'consent_required' })],
+  ])('shows the failed state without reloading or logging on a %s answer', async (_n, answer) => {
+    mockFetch.mockResolvedValue(answer)
     const r = setup()
     await load(r)
-    await retry(r)
 
-    expect(reload).toHaveBeenCalledTimes(1)
     expect(r.result.current.topicsFailed).toBe(true)
+    expect(r.result.current.isPending).toBe(false)
+    expect(reload).not.toHaveBeenCalled()
+    expect(mockCapture).not.toHaveBeenCalled()
   })
 
-  it('reloads the page once on the first 401 answer and does not show the failed state', async () => {
-    mockFetch.mockResolvedValue(res(401, { error: 'unauthenticated' }))
+  it.each([
+    ['401', res(401, { error: 'unauthenticated' })],
+    ['403', res(403, { error: 'consent_required' })],
+  ])(
+    'reloads the page and fetches nothing when Try again follows a %s answer',
+    async (_n, answer) => {
+      mockFetch.mockResolvedValue(answer)
+      const r = setup()
+      await load(r)
+      await retry(r)
+
+      expect(reload).toHaveBeenCalledTimes(1)
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('fetches again without reloading when a later load of another subject ended in a 500 after a 401', async () => {
+    mockFetch.mockResolvedValueOnce(res(401, { error: 'unauthenticated' }))
     const r = setup()
     await load(r)
+    mockFetch.mockResolvedValueOnce(okTree())
+    await loadOther(r, OTHER_SUBJECT_ID)
 
-    expect(reload).toHaveBeenCalledTimes(1)
+    expect(r.result.current.topics).toEqual([TOPIC_A])
     expect(r.result.current.topicsFailed).toBe(false)
+    expect(reload).not.toHaveBeenCalled()
+
+    mockFetch.mockResolvedValueOnce(res(500))
+    await loadOther(r, OTHER_SUBJECT_ID)
+    expect(r.result.current.topicsFailed).toBe(true)
+    mockFetch.mockClear()
+    mockFetch.mockResolvedValueOnce(okTree())
+    await act(async () => {
+      r.result.current.retryTopics(OTHER_SUBJECT_ID)
+    })
+    await act(async () => {})
+
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(reload).not.toHaveBeenCalled()
   })
 
-  it('does not reload on a later 401 in the same mount and shows the failed state instead', async () => {
-    mockFetch.mockResolvedValue(res(401, { error: 'unauthenticated' }))
+  it('fetches again without reloading when a 401 was superseded by a newer load that failed with 500', async () => {
+    let resolveFirst: (v: Response) => void = () => undefined
+    mockFetch.mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        resolveFirst = resolve
+      }),
+    )
     const r = setup()
-    await load(r)
-    await retry(r)
-    await retry(r)
+    await act(async () => {
+      r.result.current.loadTopics(SUBJECT_ID)
+    })
+    mockFetch.mockResolvedValueOnce(res(500))
+    await act(async () => {
+      r.result.current.loadTopics(OTHER_SUBJECT_ID)
+    })
+    await act(async () => {
+      resolveFirst(res(401, { error: 'unauthenticated' }))
+    })
+    await act(async () => {})
 
-    expect(reload).toHaveBeenCalledTimes(1)
     expect(r.result.current.topicsFailed).toBe(true)
+    mockFetch.mockResolvedValueOnce(okTree())
+    await act(async () => {
+      r.result.current.retryTopics(OTHER_SUBJECT_ID)
+    })
+    await act(async () => {})
+
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+    expect(reload).not.toHaveBeenCalled()
   })
 
   it('leaves the failed state and shows the tree when Try again gets a 200 after a 500', async () => {
@@ -97,28 +152,5 @@ describe('useTopicTree — session recovery over the topics route', () => {
 
     expect(r.result.current.topicsFailed).toBe(false)
     expect(r.result.current.topics).toEqual([TOPIC_A])
-  })
-
-  it.each([
-    ['401', res(401, { error: 'unauthenticated' })],
-    ['403', res(403, { error: 'consent_required' })],
-  ])('stays pending after the reload call on a %s answer', async (_n, answer) => {
-    mockFetch.mockResolvedValue(answer)
-    const r = setup()
-    await load(r)
-
-    expect(reload).toHaveBeenCalledTimes(1)
-    expect(r.result.current.isPending).toBe(true)
-  })
-
-  it('stops being pending when a second 401 answer shows the failed state', async () => {
-    mockFetch.mockResolvedValue(res(401, { error: 'unauthenticated' }))
-    const r = setup()
-    await load(r)
-    await retry(r)
-    await retry(r)
-
-    expect(r.result.current.topicsFailed).toBe(true)
-    expect(r.result.current.isPending).toBe(false)
   })
 })

@@ -30,9 +30,6 @@ const TopicsResponseSchema = z.object({
 
 const ServerErrorSchema = z.object({ error: z.literal('server_error') })
 
-/** Session-recovery state of one mounted tree: a 401 or 403 reloads the page at most once. */
-export type TopicsRecovery = { reloaded: boolean }
-
 type Fetched = { kind: 'ok'; topics: TopicWithSubtopics[] } | { kind: 'status'; status: number }
 
 async function isRouteServerError(res: Response): Promise<boolean> {
@@ -55,15 +52,6 @@ async function fetchTopics(subjectId: string): Promise<Fetched> {
   return { kind: 'ok', topics: parsed.data.topics }
 }
 
-/** Reloads the page once per mount on a 401 or 403. Returns true when it reloaded (the load stays pending until the page is replaced). */
-function recoverSession(result: Fetched, recovery: TopicsRecovery): boolean {
-  if (result.kind === 'ok' || recovery.reloaded) return false
-  if (result.status !== 401 && result.status !== 403) return false
-  recovery.reloaded = true
-  window.location.reload()
-  return true
-}
-
 type TopicTreeActionDeps = {
   topics: TopicWithSubtopics[]
   checkedTopics: Set<string>
@@ -75,7 +63,7 @@ type TopicTreeActionDeps = {
   setLoading: (v: boolean) => void
   setTopicsFailed: (v: boolean) => void
   generation: RefObject<number>
-  recovery?: TopicsRecovery
+  reloadOnRetry: RefObject<boolean>
   startTransition: (callback: () => Promise<void> | void) => void
 }
 
@@ -87,20 +75,21 @@ type SettleDeps = Pick<
   | 'setLoading'
   | 'setTopicsFailed'
   | 'generation'
-  | 'recovery'
+  | 'reloadOnRetry'
 >
 
 /** Fetches a subject's topics and applies the outcome unless a newer load or reset superseded it. Post-await updates are deliberately not nested in `startTransition` (a pending async transition holds back later transition updates). */
 async function settleLoad(subjectId: string, gen: number, deps: SettleDeps) {
-  const recovery = deps.recovery ?? { reloaded: false }
   let result: TopicWithSubtopics[] | null
   try {
     const fetched = await fetchTopics(subjectId)
     if (gen !== deps.generation.current) return
-    if (recoverSession(fetched, recovery)) return
+    deps.reloadOnRetry.current =
+      fetched.kind === 'status' && (fetched.status === 401 || fetched.status === 403)
     result = fetched.kind === 'ok' ? fetched.topics : null
   } catch (error) {
     if (gen !== deps.generation.current) return
+    deps.reloadOnRetry.current = false
     console.error('[loadTopics] topics fetch rejected:', error)
     Sentry.captureException(error)
     result = null
@@ -169,6 +158,7 @@ export function createTopicTreeActions(deps: TopicTreeActionDeps) {
     setLoading,
     setTopicsFailed,
     generation,
+    reloadOnRetry,
   } = deps
   function applyLoadedTopics(result: TopicWithSubtopics[]) {
     setTopics(result)
@@ -192,8 +182,12 @@ export function createTopicTreeActions(deps: TopicTreeActionDeps) {
     return runLoad(subjectId, gen, deps)
   }
 
-  /** Reloads the subject's topics after a failed read; the failure alert stays mounted (pending) until the load settles. */
+  /** Reloads the subject's topics after a failed read; after a 401 or 403 it reloads the page instead. The failure alert stays mounted (pending) until the load settles. */
   function retry(subjectId: string) {
+    if (reloadOnRetry.current) {
+      window.location.reload()
+      return
+    }
     generation.current++
     const gen = generation.current
     setLoading(true)

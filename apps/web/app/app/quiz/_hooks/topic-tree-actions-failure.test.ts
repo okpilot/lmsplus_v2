@@ -37,6 +37,7 @@ function makeDeps(overrides: Partial<Parameters<typeof createTopicTreeActions>[0
     setLoading: vi.fn(),
     setTopicsFailed: vi.fn(),
     generation: { current: 0 },
+    reloadOnRetry: { current: false },
     startTransition: (cb: () => Promise<void> | void) => {
       cb()
     },
