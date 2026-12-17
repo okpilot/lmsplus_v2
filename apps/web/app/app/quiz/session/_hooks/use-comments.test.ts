@@ -1,6 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { _resetRunnerExit, isRunnerExiting } from '../_utils/runner-exit'
 
 const m = vi.hoisted(() => ({ createComment: vi.fn(), deleteComment: vi.fn() }))
 vi.mock('../../actions/comments', () => ({
@@ -35,24 +34,16 @@ const reply = (status: number, body: unknown) =>
 const list = (rows: unknown[]) => reply(200, { comments: rows })
 
 const fetchMock = vi.fn()
-const reload = vi.fn()
-
 const flush = () => act(async () => {})
 
 beforeEach(() => {
   vi.resetAllMocks()
-  _resetRunnerExit()
   vi.stubGlobal('fetch', fetchMock)
-  Object.defineProperty(window, 'location', {
-    configurable: true,
-    value: { ...window.location, reload },
-  })
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  _resetRunnerExit()
 })
 
 async function mountLoaded(rows: unknown[]) {
@@ -205,20 +196,5 @@ describe('useComments', () => {
     await flush()
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(ids(result.current.comments)).toEqual(['new'])
-  })
-
-  it('marks the runner exiting before it reloads the page on 403', async () => {
-    let exitingAtReload: boolean | undefined
-    reload.mockImplementation(() => {
-      exitingAtReload = isRunnerExiting()
-    })
-    fetchMock.mockResolvedValue(reply(403, { error: 'consent_required' }))
-    const { result } = renderHook(() => useComments(Q1))
-    await act(async () => {
-      result.current.load()
-    })
-    await flush()
-    expect(reload).toHaveBeenCalledTimes(1)
-    expect(exitingAtReload).toBe(true)
   })
 })

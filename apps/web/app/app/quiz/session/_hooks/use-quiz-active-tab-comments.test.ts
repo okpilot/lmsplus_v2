@@ -15,6 +15,7 @@ import { useQuizActiveTab } from './use-quiz-active-tab'
 const Q1 = '00000000-0000-4000-8000-000000000001'
 const Q2 = '00000000-0000-4000-8000-000000000002'
 const LOAD_ERROR = 'Failed to load comments.'
+const SIGNED_OUT = 'Your session has expired. Reload the page.'
 
 const comment = (id: string, body = 'Hello', question = Q1) => ({
   id,
@@ -128,47 +129,37 @@ describe('failed reads', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  it('reloads the page once on a 403, however many 403s follow', async () => {
+  it('shows the signed-out text on a 403 and never reloads, also after the tab is opened again', async () => {
     fetchMock.mockResolvedValue(reply(403, { error: 'consent_required' }))
     const { result } = setup()
     await open(result)
-    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(result.current.comments.error).toBe(SIGNED_OUT))
+    expect(result.current.comments.comments).toEqual([])
     await leave(result)
     await open(result)
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
-    expect(reload).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(result.current.comments.error).toBe(SIGNED_OUT))
+    expect(reload).not.toHaveBeenCalled()
   })
 
-  it('shows an error text on the first 401 and does not reload', async () => {
+  it('shows the signed-out text on the first 401 and does not reload', async () => {
     fetchMock.mockResolvedValue(reply(401, { error: 'unauthenticated' }))
     const { result } = setup()
     await open(result)
-    await waitFor(() => expect(result.current.comments.error).toEqual(expect.any(String)))
+    await waitFor(() => expect(result.current.comments.error).toBe(SIGNED_OUT))
     expect(result.current.comments.comments).toEqual([])
     expect(reload).not.toHaveBeenCalled()
   })
 
-  it('reloads the page on the second consecutive 401', async () => {
+  it('shows the signed-out text on two consecutive 401s and never reloads', async () => {
     fetchMock.mockResolvedValue(reply(401, { error: 'unauthenticated' }))
     const { result } = setup()
     await open(result)
-    await waitFor(() => expect(result.current.comments.isLoading).toBe(false))
+    await waitFor(() => expect(result.current.comments.error).toBe(SIGNED_OUT))
     await leave(result)
     await open(result)
-    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
-  })
-
-  it('does not count a 401 that a good read separates from the next 401', async () => {
-    fetchMock.mockResolvedValueOnce(reply(401))
-    fetchMock.mockResolvedValueOnce(ok(comment('c-1')))
-    fetchMock.mockResolvedValueOnce(reply(401))
-    const { result } = setup()
-    for (let n = 0; n < 3; n++) {
-      await open(result)
-      await waitFor(() => expect(result.current.comments.isLoading).toBe(false))
-      await leave(result)
-    }
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(result.current.comments.error).toBe(SIGNED_OUT))
     expect(reload).not.toHaveBeenCalled()
   })
 })

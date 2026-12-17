@@ -3,18 +3,14 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createComment, deleteComment } from '../../actions/comments'
 import { CommentsResponseSchema, type QuestionComment } from '../_utils/comments-response'
-import { markRunnerExiting } from '../_utils/runner-exit'
 
 const LOAD_ERROR = 'Failed to load comments.'
 const SIGNED_OUT_ERROR = 'Your session has expired. Reload the page.'
-const UNAUTHORIZED_LIMIT = 2
 
 type Fetched = { kind: 'ok'; comments: QuestionComment[] } | { kind: 'status'; status: number }
 
 type Refs = {
   controller: AbortController | null
-  unauthorized: number
-  reloaded: boolean
   questionId: string
 }
 
@@ -35,18 +31,12 @@ async function fetchComments(questionId: string, signal: AbortSignal): Promise<F
   return { kind: 'ok', comments: parsed.data.comments }
 }
 
-function settle(r: Fetched, refs: Refs, { setComments, setError }: Sinks) {
-  refs.unauthorized = r.kind === 'status' && r.status === 401 ? refs.unauthorized + 1 : 0
+function settle(r: Fetched, { setComments, setError }: Sinks) {
   if (r.kind === 'ok') {
     setComments(r.comments)
     return
   }
-  if ((r.status === 403 || refs.unauthorized >= UNAUTHORIZED_LIMIT) && !refs.reloaded) {
-    refs.reloaded = true
-    markRunnerExiting()
-    window.location.reload()
-  }
-  setError(r.status === 401 ? SIGNED_OUT_ERROR : LOAD_ERROR)
+  setError(r.status === 401 || r.status === 403 ? SIGNED_OUT_ERROR : LOAD_ERROR)
 }
 
 async function fetchInto(questionId: string, refs: Refs, sinks: Sinks) {
@@ -56,10 +46,9 @@ async function fetchInto(questionId: string, refs: Refs, sinks: Sinks) {
   try {
     const result = await fetchComments(questionId, mine.signal)
     if (mine.signal.aborted || refs.questionId !== questionId) return
-    settle(result, refs, sinks)
+    settle(result, sinks)
   } catch {
     if (mine.signal.aborted || refs.questionId !== questionId) return
-    refs.unauthorized = 0
     sinks.setError(LOAD_ERROR)
   } finally {
     if (refs.controller === mine) {
@@ -75,7 +64,7 @@ export function useComments(questionId: string) {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [forQuestion, setForQuestion] = useState(questionId)
-  const refs = useRef<Refs>({ controller: null, unauthorized: 0, reloaded: false, questionId })
+  const refs = useRef<Refs>({ controller: null, questionId })
 
   useLayoutEffect(() => {
     refs.current.questionId = questionId
