@@ -20,6 +20,8 @@ export function buildExamAnswerHandlers(deps: {
   clearSaving: (questionId: string) => void
   onRecorded?: (draft: Draft) => Promise<SaveOutcome | undefined>
   resendAccepted: (questionId: string, draft: Draft) => Promise<SaveOutcome | undefined>
+  /** Settles a skipped send the send again did not track: Finish must not wait on it. */
+  release: (questionId: string) => void
 }) {
   const { recordAnswer, getQuestionId, rollback, markSaved, markSaving, clearSaving } = deps
 
@@ -32,7 +34,11 @@ export function buildExamAnswerHandlers(deps: {
   async function onSkipped(questionId: string) {
     const stored = rollback(questionId)
     if (!stored) return
-    if ((await deps.resendAccepted(questionId, stored)) === 'saved') markSaved(questionId, stored)
+    try {
+      if ((await deps.resendAccepted(questionId, stored)) === 'saved') markSaved(questionId, stored)
+    } finally {
+      deps.release(questionId)
+    }
   }
 
   async function settle(questionId: string, draft: Draft) {

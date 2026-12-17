@@ -150,3 +150,14 @@ describe('useExamAnswerBuffer — saving marks', () => {
     expect(result.current.answers.get(Q1)?.selectedOptionId).toBe('opt-a')
   })
 })
+
+describe('useExamAnswerBuffer — isChanging', () => {
+  it('is true for the question while its change is open and false once it closes', () => {
+    const { result } = setup(SAVED)
+    expect(result.current.isChanging(Q1)).toBe(false)
+    act(() => result.current.startChange())
+    expect(result.current.isChanging(Q1)).toBe(true)
+    act(() => result.current.closeChange())
+    expect(result.current.isChanging(Q1)).toBe(false)
+  })
+})

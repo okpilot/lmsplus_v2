@@ -13,6 +13,8 @@ type UseQuizUIOptions = {
   activeTab?: QuestionTab
   /** Moves when an answer change opens or is kept; the pick starts over. */
   changeCount?: number
+  /** The change of the current question is open. */
+  changing?: boolean
   questionId?: string
   answers?: ReadonlyMap<string, DraftAnswer>
   isExam?: boolean
@@ -36,6 +38,7 @@ export function useQuizUI(o: UseQuizUIOptions) {
     isExam,
     questionIds: o.questionIds ?? NO_IDS,
     changeCount: o.changeCount ?? 0,
+    changing: o.changing ?? false,
   })
   return { feedbackMap, handleSelectionChange: select, ...picks }
 }

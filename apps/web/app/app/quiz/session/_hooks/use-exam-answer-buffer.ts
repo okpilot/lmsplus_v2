@@ -151,6 +151,7 @@ export function useExamAnswerBuffer(opts: UseExamAnswerBufferOpts) {
     savedIds: stored.savedIds,
     markSaved: stored.markSaved,
     recordAnswer,
+    isChanging,
     rollback,
     savingIds: saving.savingIds,
     markSaving: saving.markSaving,

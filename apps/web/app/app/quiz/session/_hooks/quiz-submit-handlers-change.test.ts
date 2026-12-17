@@ -25,7 +25,12 @@ import { _resetConnectionState, getConnectionStatus } from '../_utils/connection
 import { resendAcceptedAnswer, sendAnswerSave } from '../_utils/progress-sync-saves'
 import { _resetRefusedSave, skipRefusedSave } from '../_utils/refused-save'
 import { _resetSessionTakeover } from '../_utils/session-takeover'
-import { _resetUnsavedAnswers, failedAnswers, whenAnswersSettled } from '../_utils/unsaved-answers'
+import {
+  _resetUnsavedAnswers,
+  failedAnswers,
+  releaseSkippedAnswer,
+  whenAnswersSettled,
+} from '../_utils/unsaved-answers'
 import { _resetWithReconnect } from '../_utils/with-reconnect'
 import { buildExamAnswerHandlers } from './exam-answer-handlers'
 import { buildHandleSubmit } from './quiz-submit-handlers'
@@ -58,6 +63,7 @@ function setup() {
         onSuccess: vi.fn(),
         onMappedError: vi.fn(),
       }),
+    release: (questionId) => releaseSkippedAnswer(SESSION, questionId),
     resendAccepted: (questionId, draft) =>
       resendAcceptedAnswer({
         sessionId: SESSION,

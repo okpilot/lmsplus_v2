@@ -1,4 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  _resetUnsavedAnswers,
+  releaseSkippedAnswer,
+  skipAnswerSend,
+  trackAnswerSend,
+  whenAnswersSettled,
+} from '../_utils/unsaved-answers'
 import { buildExamAnswerHandlers } from './exam-answer-handlers'
 
 const recordAnswer = vi.fn()
@@ -8,6 +15,7 @@ const markSaved = vi.fn()
 const markSaving = vi.fn()
 const clearSaving = vi.fn()
 const resendAccepted = vi.fn()
+const release = vi.fn()
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
@@ -21,6 +29,7 @@ function build(onRecorded: () => Promise<unknown>) {
     clearSaving,
     onRecorded,
     resendAccepted,
+    release,
   } as unknown as Parameters<typeof buildExamAnswerHandlers>[0])
 }
 
@@ -65,5 +74,52 @@ describe('buildExamAnswerHandlers — the same reconcilers for Finish', () => {
     expect(rollback).toHaveBeenCalledWith('q7')
     expect(resendAccepted).toHaveBeenCalledWith('q7', { selectedOptionId: 'opt-a' })
     expect(markSaved).toHaveBeenCalledWith('q7', { selectedOptionId: 'opt-a' })
+  })
+})
+
+describe('buildExamAnswerHandlers — a skipped send that is not tracked again', () => {
+  it('releases the question when the send again returns no outcome, so Finish does not wait', async () => {
+    rollback.mockReturnValue({ selectedOptionId: 'opt-a' })
+    resendAccepted.mockResolvedValue(undefined)
+    await build(async () => 'skipped').onSkipped('q7')
+    expect(release).toHaveBeenCalledWith('q7')
+    expect(markSaved).not.toHaveBeenCalled()
+  })
+
+  it('releases the question when the send again throws', async () => {
+    rollback.mockReturnValue({ selectedOptionId: 'opt-a' })
+    resendAccepted.mockRejectedValue(new Error('network'))
+    await build(async () => 'skipped')
+      .onSkipped('q7')
+      .catch(() => undefined)
+    expect(release).toHaveBeenCalledWith('q7')
+  })
+
+  it('releases after a saved send too', async () => {
+    rollback.mockReturnValue({ selectedOptionId: 'opt-a' })
+    resendAccepted.mockResolvedValue('saved')
+    await build(async () => 'skipped').onSkipped('q7')
+    expect(markSaved).toHaveBeenCalledWith('q7', { selectedOptionId: 'opt-a' })
+    expect(release).toHaveBeenCalledWith('q7')
+  })
+})
+
+describe('buildExamAnswerHandlers — Finish after a skipped send that is not tracked again', () => {
+  it('lets whenAnswersSettled resolve', async () => {
+    _resetUnsavedAnswers()
+    trackAnswerSend({ sessionId: 's1', questionId: 'q7', input: 'x' })
+    skipAnswerSend({ sessionId: 's1', questionId: 'q7', input: 'x' })
+    release.mockImplementation((q: string) => releaseSkippedAnswer('s1', q))
+    rollback.mockReturnValue({ selectedOptionId: 'opt-a' })
+    resendAccepted.mockResolvedValue(undefined)
+    let settled = false
+    void whenAnswersSettled('s1').then(() => {
+      settled = true
+    })
+    await flush()
+    expect(settled).toBe(false)
+    await build(async () => 'skipped').onSkipped('q7')
+    await flush()
+    expect(settled).toBe(true)
   })
 })

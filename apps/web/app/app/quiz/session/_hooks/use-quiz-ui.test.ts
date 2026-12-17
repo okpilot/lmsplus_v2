@@ -304,6 +304,29 @@ describe('useQuizUI — unconfirmed picks in an exam', () => {
     expect(result.current.unconfirmedNotice).toBe('changed')
   })
 
+  it('shows no notice while the change of the question is open, and shows it again once closed', () => {
+    const { result, rerender } = renderExam()
+    act(() => result.current.handleSelectionChange('b'))
+    act(() => result.current.markWarned())
+    expect(result.current.unconfirmedNotice).toBe('changed')
+    rerenderWith(rerender, {
+      currentIndex: 0,
+      questionId: 'q1',
+      answers: savedAnswers({ q1: 'a' }),
+      isExam: true,
+      changing: true,
+    })
+    expect(result.current.unconfirmedNotice).toBeNull()
+    rerenderWith(rerender, {
+      currentIndex: 0,
+      questionId: 'q1',
+      answers: savedAnswers({ q1: 'a' }),
+      isExam: true,
+      changing: false,
+    })
+    expect(result.current.unconfirmedNotice).toBe('changed')
+  })
+
   it('shows the first-pick notice for a question with no saved answer', () => {
     const { result } = renderExam({ answers: new Map(), currentIndex: 1, questionId: 'q2' })
     act(() => result.current.handleSelectionChange('b'))

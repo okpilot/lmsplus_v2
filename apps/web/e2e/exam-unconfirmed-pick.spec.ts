@@ -111,7 +111,9 @@ test.describe('exam — unconfirmed pick', () => {
     await page.getByRole('button', { name: 'Confirm Answer' }).click()
     await expect(gridSquare(page, 1)).not.toHaveAttribute('aria-label', new RegExp(MARK))
     await gridSquare(page, 0).click()
-    await page.getByRole('button', { name: /keep/i }).click()
+    // Leaving the question closed its change: reopen it, then keep the saved answer.
+    await page.getByRole('button', { name: 'Change Answer' }).click()
+    await page.getByRole('button', { name: 'Keep saved answer' }).click()
     await expect(gridSquare(page, 0)).not.toHaveAttribute('aria-label', new RegExp(MARK))
   })
 

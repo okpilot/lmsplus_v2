@@ -25,6 +25,7 @@ export function useQuizRunnerUI(
     currentIndex: s.currentIndex,
     activeTab: effectiveTab,
     changeCount: s.changeCount,
+    changing: s.changing,
     questionId: s.questionId,
     answers: s.answers,
     isExam: s.isExam,

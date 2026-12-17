@@ -19,6 +19,8 @@ type Opts = {
   currentIndex: number
   activeTab?: QuestionTab
   changeCount: number
+  /** The change of the current question is open: Change Answer is not on screen. */
+  changing: boolean
 }
 
 const NO_IDS: Set<string> = new Set()
@@ -29,7 +31,16 @@ const NO_IDS: Set<string> = new Set()
  * where Submit sends the old option.
  */
 export function useUnconfirmedPicks(o: Readonly<Opts>) {
-  const { questionId, answers, isExam, questionIds, currentIndex, activeTab, changeCount } = o
+  const {
+    questionId,
+    answers,
+    isExam,
+    questionIds,
+    currentIndex,
+    activeTab,
+    changeCount,
+    changing,
+  } = o
   const [picks, setPicks] = useState<Map<string, UnconfirmedPick>>(new Map())
   const [warned, setWarned] = useState<ReadonlySet<string>>(new Set())
   const [resetKey, setResetKey] = useState({ currentIndex, activeTab, changeCount })
@@ -57,7 +68,8 @@ export function useUnconfirmedPicks(o: Readonly<Opts>) {
   )
   const numbers = useMemo(() => toNumbers(ids, questionIds), [ids, questionIds])
   const markWarned = useCallback(() => setWarned((prev) => new Set([...prev, ...ids])), [ids])
-  const notice = warned.has(questionId) && isExam ? noticeKind(questionId, picks, answers) : null
+  const notice =
+    warned.has(questionId) && isExam && !changing ? noticeKind(questionId, picks, answers) : null
   return {
     pendingOptionId: picks.get(questionId)?.optionId ?? null,
     select,

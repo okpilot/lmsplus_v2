@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QuizStateOpts } from '../../session-types'
 import type { DraftAnswer } from '../../types'
@@ -17,6 +17,7 @@ const {
   mockStartChange,
   mockKeepSaved,
   mockCloseChange,
+  mockIsChanging,
   mockSavedIds,
   mockAnswers,
   mockAnswersRef,
@@ -32,6 +33,7 @@ const {
     mockStartChange: vi.fn(),
     mockKeepSaved: vi.fn(),
     mockCloseChange: vi.fn(),
+    mockIsChanging: vi.fn(),
     mockSavedIds: new Set<string>(),
     mockAnswers,
     mockAnswersRef,
@@ -43,6 +45,7 @@ vi.mock('./use-exam-answer-buffer', () => ({
     answers: mockAnswers,
     answersRef: mockAnswersRef,
     recordAnswer: mockRecordAnswer,
+    isChanging: mockIsChanging,
     rollback: mockRollback,
     markSaved: mockMarkSaved,
     markSaving: mockMarkSaving,
@@ -425,5 +428,31 @@ describe('useExamPipeline — saved answers', () => {
     await new Promise((r) => setTimeout(r, 0))
     expect(onAnswerRecorded).toHaveBeenCalledOnce()
     expect(mockMarkSaved).not.toHaveBeenCalled()
+  })
+})
+
+// ---- closing a change by confirming the saved option -----------------------
+
+describe('useExamPipeline — change closed without a new answer', () => {
+  it('moves changeCount when a change is open and the record returns false', async () => {
+    mockIsChanging.mockReturnValue(true)
+    mockRecordAnswer.mockReturnValue(false)
+    const { result } = renderHook(() => useExamPipeline(makeOpts()))
+    const before = result.current.changeCount
+    await act(async () => {
+      await result.current.handleSelectAnswer('opt-a')
+    })
+    expect(result.current.changeCount).toBe(before + 1)
+  })
+
+  it('leaves changeCount alone when the question is locked and the record returns false', async () => {
+    mockIsChanging.mockReturnValue(false)
+    mockRecordAnswer.mockReturnValue(false)
+    const { result } = renderHook(() => useExamPipeline(makeOpts()))
+    const before = result.current.changeCount
+    await act(async () => {
+      await result.current.handleSelectAnswer('opt-a')
+    })
+    expect(result.current.changeCount).toBe(before)
   })
 })

@@ -8,6 +8,7 @@ const markSaved = vi.fn()
 const markSaving = vi.fn()
 const clearSaving = vi.fn()
 const resendAccepted = vi.fn()
+const release = vi.fn()
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
@@ -33,6 +34,7 @@ describe('buildExamAnswerHandlers — a refused change', () => {
       clearSaving,
       onRecorded,
       resendAccepted,
+      release,
     } as Parameters<typeof buildExamAnswerHandlers>[0])
     await handlers.handleSelectAnswer('opt-b')
     await flush()

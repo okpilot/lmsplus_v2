@@ -17,11 +17,12 @@ function useChangeCount(buffer: Buffer) {
     buffer.startChange()
     setChangeCount((n) => n + 1)
   }
+  const bump = () => setChangeCount((n) => n + 1)
   const keepSaved = () => {
     buffer.keepSaved()
-    setChangeCount((n) => n + 1)
+    bump()
   }
-  return { changeCount, startChange, keepSaved }
+  return { changeCount, startChange, keepSaved, bump }
 }
 
 /** True when `target` is a question of the quiz other than the one on screen: only then does an open change close. */
@@ -44,6 +45,7 @@ function useExamAnswerHandlers(
     >
   >,
   buffer: Buffer,
+  bump: () => void,
 ) {
   // A skipped send with no stored answer to fall back to is settled here; Finish must not wait on it.
   const rollback = (questionId: string) => {
@@ -51,8 +53,15 @@ function useExamAnswerHandlers(
     if (!stored) releaseSkippedAnswer(opts.quizOpts.sessionId, questionId)
     return stored
   }
+  // A change closed on the option already saved records nothing: its unconfirmed pick ends here.
+  const recordAnswer = (draft: Parameters<Buffer['recordAnswer']>[0]) => {
+    const wasChanging = buffer.isChanging(opts.getQuestionId())
+    const recorded = buffer.recordAnswer(draft)
+    if (wasChanging && !recorded) bump()
+    return recorded
+  }
   return buildExamAnswerHandlers({
-    recordAnswer: buffer.recordAnswer,
+    recordAnswer,
     getQuestionId: opts.getQuestionId,
     rollback,
     markSaved: buffer.markSaved,
@@ -60,6 +69,7 @@ function useExamAnswerHandlers(
     clearSaving: buffer.clearSaving,
     onRecorded: opts.onAnswerRecorded,
     resendAccepted: opts.resendAccepted,
+    release: (questionId) => releaseSkippedAnswer(opts.quizOpts.sessionId, questionId),
   })
 }
 
@@ -95,8 +105,8 @@ export function useExamPipeline(opts: {
   const { answers, answersRef, savedIds, savingIds, changingId, closeChange } = buffer
   const { sessionId } = opts.quizOpts
 
-  const { changeCount, startChange, keepSaved } = useChangeCount(buffer)
-  const { onRejected, onSkipped, ...answerHandlers } = useExamAnswerHandlers(opts, buffer)
+  const { changeCount, startChange, keepSaved, bump } = useChangeCount(buffer)
+  const { onRejected, onSkipped, ...answerHandlers } = useExamAnswerHandlers(opts, buffer, bump)
 
   const submit = useQuizSubmit({
     userId: opts.quizOpts.userId,

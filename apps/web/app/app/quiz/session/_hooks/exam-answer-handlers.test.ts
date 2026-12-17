@@ -6,6 +6,7 @@ const rollback = vi.fn()
 const markSaving = vi.fn()
 const clearSaving = vi.fn()
 const resendAccepted = vi.fn()
+const release = vi.fn()
 const getQuestionId = vi.fn()
 const markSaved = vi.fn()
 
@@ -19,6 +20,7 @@ function build(onRecorded?: Parameters<typeof buildExamAnswerHandlers>[0]['onRec
     clearSaving,
     onRecorded,
     resendAccepted,
+    release,
   })
 }
 
