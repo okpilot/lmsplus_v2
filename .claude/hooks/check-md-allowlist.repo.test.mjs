@@ -200,7 +200,7 @@ test('scopes a finding to the staged additions, but --all grades every tracked p
   }))
 
 // GROUP: all-pathspec-dropped, candidates-mode-ternary-inverted, isallowed-fallback-inverted,
-// gitignore-index-read-swapped, loadallowlist-index-read-swapped, check-md-allowlist-always-passes
+// loadallowlist-index-read-swapped, check-md-allowlist-always-passes
 test('--all grades every tracked path even when spawned from a subdirectory', () =>
   withRepo((r) => {
     r.write('docs/bad.md', 'a maintenance note\n')
@@ -216,7 +216,7 @@ test('--all grades every tracked path even when spawned from a subdirectory', ()
   }))
 
 // GROUP: staged-no-relative-dropped, isallowed-fallback-inverted, loadallowlist-index-read-swapped,
-// gitignore-index-read-swapped, check-md-allowlist-always-passes
+// check-md-allowlist-always-passes
 test('blocks a staged offender outside the cwd subdirectory when diff.relative is set', () =>
   withRepo((r) => {
     r.write('sub/x.txt', 'placeholder\n')
