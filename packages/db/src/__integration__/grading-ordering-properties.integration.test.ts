@@ -150,6 +150,7 @@ describe('check_non_mc_answer ordering properties', () => {
           const order = CANONICAL.map((v, k) => (k === i ? bad : v))
           const { error } = await gradeRaw(order)
           expect(error?.code).toBe('P0001')
+          expect(error?.message).toContain('invalid_answer')
         },
       ),
       { numRuns: RUNS },

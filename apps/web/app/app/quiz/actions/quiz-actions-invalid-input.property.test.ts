@@ -418,7 +418,7 @@ describe('endDiscovery with arbitrary input', () => {
       fc.asyncProperty(reachesDb, async (raw) => {
         mockFrom.mockClear()
         await endDiscovery(raw)
-        expect(mockFrom).toHaveBeenCalled()
+        expect(mockFrom).toHaveBeenCalledWith('quiz_sessions')
       }),
       { numRuns: NUM_RUNS },
     )
@@ -449,6 +449,6 @@ describe('fetchQuestionStats with arbitrary input', () => {
     mockRpc.mockResolvedValue({ data: [], error: null })
     await fetchQuestionStats(UUID).catch(() => undefined)
     expect(mockRpc).toHaveBeenCalledWith('get_live_internal_exam')
-    expect(mockFrom).toHaveBeenCalled()
+    expect(mockFrom).toHaveBeenCalledWith('counted_student_responses')
   })
 })
