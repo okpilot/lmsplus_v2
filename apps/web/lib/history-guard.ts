@@ -15,8 +15,7 @@ const INDEX_KEY = '__lms_nav_idx'
 
 type Position = { token: string; index: number }
 type PopDecision =
-  | { kind: 'adopt'; token: string; index: number }
-  | { kind: 'move'; index: number; delta: number }
+  { kind: 'adopt'; token: string; index: number } | { kind: 'move'; index: number; delta: number }
 
 let installed = false
 let position: Position = { token: '', index: 0 }

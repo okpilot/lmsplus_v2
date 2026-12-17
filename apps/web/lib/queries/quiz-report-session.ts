@@ -23,8 +23,7 @@ export type ReportSessionRow = {
 type ReportAnswerRow = { question_id: string; answered_at: string }
 
 export type ReportSessionResult =
-  | { ok: true; session: ReportSessionRow; answerRows: ReportAnswerRow[] }
-  | { ok: false }
+  { ok: true; session: ReportSessionRow; answerRows: ReportAnswerRow[] } | { ok: false }
 
 type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 
