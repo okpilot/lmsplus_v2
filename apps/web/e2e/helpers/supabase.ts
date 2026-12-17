@@ -2,10 +2,12 @@ import { enrolStudent } from '@repo/db/enrol-students'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { CURRENT_PRIVACY_VERSION, CURRENT_TOS_VERSION } from '../../lib/consent/versions'
 import { findAuthUserByEmail, resetPasswordIfDrifted } from './auth-users'
+import { embedOne } from './narrow'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://localhost:54321'
-const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
-if (!SERVICE_ROLE_KEY) throw new Error('SUPABASE_SERVICE_ROLE_KEY is required for E2E tests')
+const SERVICE_ROLE_KEY_ENV = process.env.SUPABASE_SERVICE_ROLE_KEY
+if (!SERVICE_ROLE_KEY_ENV) throw new Error('SUPABASE_SERVICE_ROLE_KEY is required for E2E tests')
+const SERVICE_ROLE_KEY: string = SERVICE_ROLE_KEY_ENV
 
 export const TEST_EMAIL = 'e2e-test@lmsplus.local'
 export const TEST_PASSWORD = 'e2e-test-password-2026!'
@@ -339,15 +341,9 @@ export async function cleanupInternalExamStudentActiveSessions(
   if (codesError)
     throw new Error(`cleanupInternalExamStudentActiveSessions codes: ${codesError.message}`)
 
-  type CodeRow = {
-    id: string
-    sitting_entry_id: string | null
-    consumed_session_id: string
-    quiz_sessions: { ended_at: string | null } | null
-  }
   const stale = (codes ?? []).filter(
-    (row): row is CodeRow =>
-      row.consumed_session_id !== null && row.quiz_sessions?.ended_at == null,
+    (row): row is typeof row & { consumed_session_id: string } =>
+      row.consumed_session_id !== null && embedOne(row.quiz_sessions)?.ended_at == null,
   )
 
   // No early return on stale.length === 0: the practice/study-session discard

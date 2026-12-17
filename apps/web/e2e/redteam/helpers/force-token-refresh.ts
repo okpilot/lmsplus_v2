@@ -58,7 +58,10 @@ export function baseKeyOf(cookieName: string): string {
  * prefer the un-chunked cookie under the base key; otherwise concatenate the
  * `.0`, `.1`, … chunks in index order.
  */
-export function reconstructCookieValue(authCookies: PlaywrightCookie[], baseKey: string): string {
+export function reconstructCookieValue(
+  authCookies: Array<Pick<PlaywrightCookie, 'name' | 'value'>>,
+  baseKey: string,
+): string {
   const whole = authCookies.find((c) => c.name === baseKey)
   if (whole) return whole.value
 
@@ -181,9 +184,10 @@ async function writeCookieChunks(
  */
 export async function readAuthSession(context: BrowserContext): Promise<AuthSessionSummary | null> {
   const authCookies = findAuthCookies(await context.cookies())
-  if (authCookies.length === 0) return null
+  const first = authCookies[0]
+  if (!first) return null
 
-  const baseKey = baseKeyOf(authCookies[0].name)
+  const baseKey = baseKeyOf(first.name)
   const session = decodeSession(reconstructCookieValue(authCookies, baseKey))
   const expiresAt = session.expires_at
   return {
@@ -202,13 +206,13 @@ export async function readAuthSession(context: BrowserContext): Promise<AuthSess
  */
 export async function forceTokenRefresh(context: BrowserContext): Promise<void> {
   const authCookies = findAuthCookies(await context.cookies())
-  if (authCookies.length === 0) {
+  const template = authCookies[0]
+  if (!template) {
     throw new Error(
       'forceTokenRefresh: no sb-*-auth-token cookie found in the context — sign in via the UI before calling.',
     )
   }
 
-  const template = authCookies[0]
   const baseKey = baseKeyOf(template.name)
   const session = decodeSession(reconstructCookieValue(authCookies, baseKey))
 
