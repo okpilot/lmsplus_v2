@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config'
 
-// A test that runs DDL on a shared table (#2097) uses the `.serial.integration.test.ts` suffix: it runs alone, after the parallel pool.
+// Tests that run DDL on a shared table use the `.serial.integration.test.ts` suffix and run alone, after the parallel group.
 const SERIAL_DDL = 'src/__integration__/**/*.serial.integration.test.ts'
 
 export default defineConfig({
