@@ -69,25 +69,16 @@ describe('useTopicTree — session recovery over the topics route', () => {
     expect(r.result.current.topicsFailed).toBe(true)
   })
 
-  it('shows the failed state on one 401 answer without reloading', async () => {
+  it('reloads the page once on the first 401 answer and does not show the failed state', async () => {
     mockFetch.mockResolvedValue(res(401, { error: 'unauthenticated' }))
     const r = setup()
     await load(r)
-
-    expect(reload).not.toHaveBeenCalled()
-    expect(r.result.current.topicsFailed).toBe(true)
-  })
-
-  it('reloads once on the second consecutive 401 answer', async () => {
-    mockFetch.mockResolvedValue(res(401, { error: 'unauthenticated' }))
-    const r = setup()
-    await load(r)
-    await retry(r)
 
     expect(reload).toHaveBeenCalledTimes(1)
+    expect(r.result.current.topicsFailed).toBe(false)
   })
 
-  it('does not reload again on a third consecutive 401 answer', async () => {
+  it('does not reload on a later 401 in the same mount and shows the failed state instead', async () => {
     mockFetch.mockResolvedValue(res(401, { error: 'unauthenticated' }))
     const r = setup()
     await load(r)
@@ -98,33 +89,9 @@ describe('useTopicTree — session recovery over the topics route', () => {
     expect(r.result.current.topicsFailed).toBe(true)
   })
 
-  it('counts only consecutive 401 answers: a 200 between two of them resets the count', async () => {
+  it('leaves the failed state and shows the tree when Try again gets a 200 after a 500', async () => {
     const r = setup()
-    mockFetch.mockResolvedValueOnce(res(401))
-    await load(r)
-    mockFetch.mockResolvedValueOnce(okTree())
-    await retry(r)
-    mockFetch.mockResolvedValueOnce(res(401))
-    await retry(r)
-
-    expect(reload).not.toHaveBeenCalled()
-  })
-
-  it('counts only consecutive 401 answers: a 500 between two of them resets the count', async () => {
-    const r = setup()
-    mockFetch.mockResolvedValueOnce(res(401))
-    await load(r)
     mockFetch.mockResolvedValueOnce(res(500))
-    await retry(r)
-    mockFetch.mockResolvedValueOnce(res(401))
-    await retry(r)
-
-    expect(reload).not.toHaveBeenCalled()
-  })
-
-  it('leaves the failed state and shows the tree when Try again gets a 200 after a 401', async () => {
-    const r = setup()
-    mockFetch.mockResolvedValueOnce(res(401))
     await load(r)
     await retry(r)
 

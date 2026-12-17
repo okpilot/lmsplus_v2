@@ -66,7 +66,9 @@ export async function getTopicsWithSubtopics(subjectId: string): Promise<TopicWi
     .order('sort_order')
 
   if (topicsRes.error) {
-    throw new Error(`Failed to fetch topics: ${topicsRes.error.message}`)
+    throw new Error(`Failed to fetch topics: ${topicsRes.error.message}`, {
+      cause: topicsRes.error,
+    })
   }
 
   const topics = (topicsRes.data ?? []) as TopicRow[]
@@ -85,7 +87,9 @@ export async function getTopicsWithSubtopics(subjectId: string): Promise<TopicWi
   ])
 
   if (subtopicsRes.error) {
-    throw new Error(`Failed to fetch subtopics: ${subtopicsRes.error.message}`)
+    throw new Error(`Failed to fetch subtopics: ${subtopicsRes.error.message}`, {
+      cause: subtopicsRes.error,
+    })
   }
 
   const subtopics = (subtopicsRes.data ?? []) as SubtopicRow[]

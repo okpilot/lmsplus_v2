@@ -132,6 +132,30 @@ describe('GET /api/quiz/topics', () => {
     expect(await res.json()).toEqual({ error: 'server_error' })
   })
 
+  it('returns 401 unauthenticated, with no Sentry report, when the query failed on an expired JWT', async () => {
+    m.getTopics.mockRejectedValue(
+      new Error('Failed to fetch topics: JWT expired', {
+        cause: { message: 'JWT expired', code: 'PGRST303' },
+      }),
+    )
+    const res = await GET(request())
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({ error: 'unauthenticated' })
+    expect(res.headers.get('Cache-Control')).toBe(NO_STORE)
+    expect(m.capture).not.toHaveBeenCalled()
+  })
+
+  it('returns 500 server_error when the query failure cause has no auth code', async () => {
+    const failure = new Error('Failed to fetch topics: boom', {
+      cause: { message: 'boom' },
+    })
+    m.getTopics.mockRejectedValue(failure)
+    const res = await GET(request())
+    expect(res.status).toBe(500)
+    expect(await res.json()).toEqual({ error: 'server_error' })
+    expect(m.capture).toHaveBeenCalledWith(failure)
+  })
+
   it('sets no CORS headers on any branch', async () => {
     const responses = [await GET(request()), await GET(request('?x=1'))]
     m.getTopics.mockRejectedValue(new Error('x'))

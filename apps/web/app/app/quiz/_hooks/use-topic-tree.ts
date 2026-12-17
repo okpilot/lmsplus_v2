@@ -17,7 +17,7 @@ export function useTopicTree(initialTopics?: TopicWithSubtopics[], initialFailed
   const [isPending, startTransition] = useTransition()
   const [loading, setLoading] = useState(false)
   const generation = useRef(0)
-  const recovery = useRef<TopicsRecovery>({ unauthorized: 0, reloaded: false })
+  const recovery = useRef<TopicsRecovery>({ reloaded: false })
   const stats = deriveTopicStats(state.topics, state.checkedTopics, state.checkedSubtopics)
 
   const { retry, loadTopics, ...actions } = createTopicTreeActions({
