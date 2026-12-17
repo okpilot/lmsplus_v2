@@ -37,6 +37,7 @@ import { createClient } from '@supabase/supabase-js'
 import { deriveContentId } from '../../scripts/content-ids'
 import { deriveLabelId, deriveZoneId } from '../../scripts/diagram-content'
 import { findAuthUserByEmail } from '../helpers/auth-users'
+import { must } from '../helpers/narrow'
 import { getAdminClient } from '../helpers/supabase'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import {
@@ -123,9 +124,9 @@ const DIAGRAM_CONFIG = {
     { id: deriveLabelId('Base Leg (unused)'), text: 'Base Leg (unused)' },
   ],
   answer: [
-    { zone_id: DIAGRAM_ZONES[2].id, label_id: LBL.charlie },
-    { zone_id: DIAGRAM_ZONES[0].id, label_id: LBL.alpha },
-    { zone_id: DIAGRAM_ZONES[1].id, label_id: LBL.bravo },
+    { zone_id: must(DIAGRAM_ZONES[2], 'zone 2').id, label_id: LBL.charlie },
+    { zone_id: must(DIAGRAM_ZONES[0], 'zone 0').id, label_id: LBL.alpha },
+    { zone_id: must(DIAGRAM_ZONES[1], 'zone 1').id, label_id: LBL.bravo },
   ],
 }
 // Expected canonical label text per zone ORDINAL (the 2-hop resolve target):
