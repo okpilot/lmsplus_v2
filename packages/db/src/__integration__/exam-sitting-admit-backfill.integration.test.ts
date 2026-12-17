@@ -86,13 +86,7 @@ describe('admit backfill (#1778 3.9)', () => {
     return id
   }
   type CodeState =
-    | 'live'
-    | 'consumed'
-    | 'consumed_voided'
-    | 'voided'
-    | 'deleted'
-    | 'consumed_deleted'
-    | 'none'
+    'live' | 'consumed' | 'consumed_voided' | 'voided' | 'deleted' | 'consumed_deleted' | 'none'
   async function entry(o: {
     sid: string
     code?: CodeState

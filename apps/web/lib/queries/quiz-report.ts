@@ -74,8 +74,7 @@ export type QuizReportQuestion =
   | DiagramLabelQuestion
 
 export type QuizReportQuestionsResult =
-  | { ok: true; questions: QuizReportQuestion[]; totalCount: number }
-  | { ok: false; error: string }
+  { ok: true; questions: QuizReportQuestion[]; totalCount: number } | { ok: false; error: string }
 
 export const PAGE_SIZE = 10
 

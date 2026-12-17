@@ -6,8 +6,7 @@ import { isSessionExpiredAuthError } from '@/lib/auth/is-session-expired-error'
 import { NewPasswordSchema } from '@/lib/auth/new-password-schema'
 
 export type ResetOwnPasswordResult =
-  | { ok: true }
-  | { ok: false; isSessionMissing: boolean; message: string }
+  { ok: true } | { ok: false; isSessionMissing: boolean; message: string }
 
 export async function resetOwnPassword(raw: unknown): Promise<ResetOwnPasswordResult> {
   const parsed = NewPasswordSchema.safeParse(raw)
