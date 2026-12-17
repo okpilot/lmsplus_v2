@@ -19,7 +19,7 @@ const ROW_CLASS =
   'cursor-pointer hover:bg-accent focus-visible:outline focus-visible:outline-focus focus-visible:-outline-offset-focus focus-visible:outline-ring'
 
 /** "13 exams · 1 needs a code" while editable; "4 exams · 3 finished · 1 absent" once closed. */
-export function examsText(r: SittingRow): string {
+function examsText(r: SittingRow): string {
   const base = plural(r.entries, 'exam')
   if (r.status === 'closed') {
     const ended = r.entriesEnded > 0 ? ` · ${r.entriesEnded} ended` : ''
