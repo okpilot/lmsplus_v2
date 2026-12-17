@@ -17,12 +17,19 @@ vi.mock('@/lib/auth/require-auth-user', () => ({
 vi.mock('next/cache', () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }))
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }))
 
+import { refresh } from 'next/cache'
 import { checkAnswer } from './check-answer'
 import { checkNonMcAnswer } from './check-non-mc-answer'
 import { createComment, deleteComment, getComments } from './comments'
 import { discardQuiz } from './discard'
-import { discardQuizAndRefresh, discardSavedQuizAndRefresh } from './discard-and-refresh'
+import {
+  deleteDraftAndRefresh,
+  discardQuizAndRefresh,
+  discardSavedQuizAndRefresh,
+} from './discard-and-refresh'
 import { deleteDraft } from './draft-delete'
+import { endDiscovery } from './end-discovery'
+import { fetchQuestionStats } from './fetch-stats'
 import { finishQuizSession } from './finish'
 import { getFlaggedIds, toggleFlag } from './flag'
 import { fetchTopicsWithSubtopics, getFilteredCount } from './lookup'
@@ -48,6 +55,7 @@ const actions: Record<string, (raw: unknown) => Promise<unknown>> = {
   discardQuizAndRefresh,
   discardSavedQuizAndRefresh,
   deleteDraft,
+  deleteDraftAndRefresh,
   finishQuizSession,
   toggleFlag,
   getFlaggedIds,
@@ -186,6 +194,7 @@ const specs: Record<string, Spec> = {
   discardQuizAndRefresh: { valid: { sessionId: UUID }, hostile: { sessionId: badUuid } },
   discardSavedQuizAndRefresh: sessionOnly,
   deleteDraft: draftOnly,
+  deleteDraftAndRefresh: draftOnly,
   finishQuizSession: sessionAndDevice,
   toggleFlag: {
     valid: { questionId: UUID, flagged: true },
@@ -317,5 +326,129 @@ describe.each(Object.entries(actions))('%s with arbitrary invalid input', (name,
       }),
       { numRuns: NUM_RUNS },
     )
+  })
+})
+
+describe('deleteDraftAndRefresh refresh', () => {
+  beforeEach(() => {
+    mockRpc.mockReset()
+    mockFrom.mockReset()
+    vi.mocked(refresh).mockClear()
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  })
+
+  it('never refreshes after an invalid input', async () => {
+    const spec = specs.deleteDraftAndRefresh as Spec
+    await fc.assert(
+      fc.asyncProperty(fc.oneof(invalidInput, hostilePayloads(spec)), async (raw) => {
+        vi.mocked(refresh).mockClear()
+        const result = await deleteDraftAndRefresh(raw)
+        expect(result).toEqual({ success: false })
+        expect(refresh).not.toHaveBeenCalled()
+      }),
+      { numRuns: NUM_RUNS },
+    )
+  })
+
+  it('refreshes once after a delete that removed the draft', async () => {
+    mockFrom.mockReturnValue({
+      delete: () => ({
+        eq: () => ({ eq: () => ({ select: async () => ({ data: [{ id: UUID }], error: null }) }) }),
+      }),
+    })
+    expect(await deleteDraftAndRefresh({ draftId: UUID })).toEqual({ success: true })
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('endDiscovery with arbitrary input', () => {
+  beforeEach(() => {
+    mockRpc.mockReset()
+    mockFrom.mockReset()
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.spyOn(console, 'log').mockImplementation(() => undefined)
+  })
+
+  const record = (extra: unknown): Record<string, unknown> =>
+    typeof extra === 'object' && extra !== null && !Array.isArray(extra)
+      ? (extra as Record<string, unknown>)
+      : {}
+  const badSession = fc.oneof(
+    fc.record({ sessionId: badUuid }),
+    fc
+      .tuple(badUuid, fc.jsonValue())
+      .map(([sessionId, extra]) => ({ ...record(extra), sessionId })),
+  )
+  const nonObject = fc.oneof(
+    fc.constantFrom<unknown>(null, 7, true, 'x', ''),
+    fc.array(fc.anything()),
+    fc.bigInt(),
+  )
+  const reachesDb = fc.oneof(
+    fc.constant(undefined),
+    fc.constant({}),
+    fc.dictionary(
+      fc.string().filter((k) => k !== 'sessionId'),
+      fc.jsonValue(),
+    ),
+    fc.constant({ sessionId: UUID }),
+    fc
+      .tuple(
+        fc.string().filter((k) => k !== 'sessionId'),
+        fc.jsonValue(),
+      )
+      .map(([k, v]) => ({ sessionId: UUID, [k]: v })),
+  )
+
+  it('rejects a present, invalid sessionId or a non-object and never reaches the database', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.oneof(badSession, nonObject), async (raw) => {
+        mockRpc.mockClear()
+        mockFrom.mockClear()
+        expect(await endDiscovery(raw)).toEqual({ success: false, error: 'Invalid input' })
+        expect(mockFrom).not.toHaveBeenCalled()
+        expect(mockRpc).not.toHaveBeenCalled()
+      }),
+      { numRuns: NUM_RUNS },
+    )
+  })
+
+  it('reaches the database for an absent or valid sessionId', async () => {
+    await fc.assert(
+      fc.asyncProperty(reachesDb, async (raw) => {
+        mockFrom.mockClear()
+        await endDiscovery(raw)
+        expect(mockFrom).toHaveBeenCalled()
+      }),
+      { numRuns: NUM_RUNS },
+    )
+  })
+})
+
+describe('fetchQuestionStats with arbitrary input', () => {
+  beforeEach(() => {
+    mockRpc.mockReset()
+    mockFrom.mockReset()
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  })
+
+  it('rejects an invalid id and never reaches the database', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.oneof(badUuid, invalidInput), async (raw) => {
+        mockRpc.mockClear()
+        mockFrom.mockClear()
+        await expect(fetchQuestionStats(raw as string)).rejects.toThrow('Invalid input')
+        expect(mockFrom).not.toHaveBeenCalled()
+        expect(mockRpc).not.toHaveBeenCalled()
+      }),
+      { numRuns: NUM_RUNS },
+    )
+  })
+
+  it('reaches the database for a valid id', async () => {
+    mockRpc.mockResolvedValue({ data: [], error: null })
+    await fetchQuestionStats(UUID).catch(() => undefined)
+    expect(mockRpc).toHaveBeenCalledWith('get_live_internal_exam')
+    expect(mockFrom).toHaveBeenCalled()
   })
 })

@@ -62,6 +62,14 @@ describe('check_non_mc_answer ordering properties', () => {
     return requireRpcResult<Grade>(data, 'check_non_mc_answer')
   }
 
+  async function gradeRaw(order: unknown) {
+    return f.student.rpc('check_non_mc_answer', {
+      p_question_id: questionId,
+      p_session_id: sessionId,
+      p_order: order,
+    })
+  }
+
   it('scores the canonical order as correct', async () => {
     expect((await grade(CANONICAL)).is_correct).toBe(true)
   })
@@ -78,6 +86,70 @@ describe('check_non_mc_answer ordering properties', () => {
           const result = await grade(order)
           expect(result.is_correct).toBe(identical)
           expect(result.correct_order).toEqual(CANONICAL)
+        },
+      ),
+      { numRuns: RUNS },
+    )
+  }, 120_000)
+
+  const id = fc.constantFrom(...CANONICAL)
+  const junkId = fc.string({ maxLength: 40 }).filter((x) => !x.includes('\u0000'))
+  const shortList = fc
+    .integer({ min: 0, max: CANONICAL.length - 1 })
+    .chain((n) => fc.shuffledSubarray(CANONICAL, { minLength: n, maxLength: n }))
+  const longList = fc
+    .tuple(
+      fc.shuffledSubarray(CANONICAL, { minLength: CANONICAL.length, maxLength: CANONICAL.length }),
+      fc.array(fc.oneof(id, junkId), { minLength: 1, maxLength: 30 }),
+    )
+    .map(([a, b]) => [...a, ...b])
+  const duplicateList = fc
+    .tuple(fc.nat(5), fc.nat(5))
+    .filter(([i, j]) => i !== j)
+    .map(([i, j]) => CANONICAL.map((v, k) => (k === i ? (CANONICAL[j] as string) : v)))
+  const unknownList = fc
+    .tuple(
+      fc.nat(5),
+      junkId.filter((x) => !CANONICAL.includes(x)),
+    )
+    .map(([i, x]) => CANONICAL.map((v, k) => (k === i ? x : v)))
+  const canonicalPrefix = fc
+    .integer({ min: 0, max: CANONICAL.length - 1 })
+    .map((n) => CANONICAL.slice(0, n))
+  const canonicalPlusExtra = fc
+    .array(id, { minLength: 1, maxLength: 5 })
+    .map((e) => [...CANONICAL, ...e])
+
+  it('scores every non-canonical string list false and still returns the canonical order', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.oneof(
+          shortList,
+          canonicalPrefix,
+          longList,
+          canonicalPlusExtra,
+          duplicateList,
+          unknownList,
+        ),
+        async (order) => {
+          const result = await grade(order)
+          expect(result.is_correct).toBe(false)
+          expect(result.correct_order).toEqual(CANONICAL)
+        },
+      ),
+      { numRuns: RUNS },
+    )
+  }, 120_000)
+
+  it('rejects a list with a non-string element with P0001 only', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.nat(5),
+        fc.constantFrom<unknown>(null, 7, true, {}, []),
+        async (i, bad) => {
+          const order = CANONICAL.map((v, k) => (k === i ? bad : v))
+          const { error } = await gradeRaw(order)
+          expect(error?.code).toBe('P0001')
         },
       ),
       { numRuns: RUNS },
