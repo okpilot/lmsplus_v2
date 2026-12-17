@@ -13,7 +13,8 @@
  *
  * Run this seed LAST (after seed-internal-exam-eval.ts). Re-run works without a db reset;
  * `pnpm supabase db reset` (repo root) first only gives a clean MET pool.
- * Updates the MET exam_config in place. Idempotent (safe to re-run).
+ * Updates the MET exam_config in place and resets the RT exam_config parts_config to {}.
+ * Idempotent (safe to re-run).
  * Usage: cd apps/web && npx tsx scripts/seed-quiz-tools-eval.ts
  */
 
@@ -141,7 +142,11 @@ async function uploadChart(): Promise<string> {
 async function restoreSyllabusRow(
   table: 'easa_subjects' | 'easa_topics' | 'easa_subtopics',
   id: string,
+  code: string,
 ): Promise<void> {
+  if (!isLocal) {
+    throw new Error(`refusing to restore soft-deleted ${table} ${code} on a remote database`)
+  }
   const { data, error } = await db
     .from(table)
     .update({ deleted_at: null, deleted_by: null })
@@ -149,6 +154,7 @@ async function restoreSyllabusRow(
     .select('id')
   if (error) throw new Error(`${table} restore: ${error.message}`)
   if (!data?.length) throw new Error(`${table} restore: no rows updated`)
+  console.log(`  Restored soft-deleted ${table} ${code}`)
 }
 
 async function ensureTopic(subjectId: string): Promise<string> {
@@ -160,7 +166,7 @@ async function ensureTopic(subjectId: string): Promise<string> {
     .maybeSingle()
   if (lookupErr) throw new Error(`Topic lookup: ${lookupErr.message}`)
   if (found) {
-    if (found.deleted_at !== null) await restoreSyllabusRow('easa_topics', found.id)
+    if (found.deleted_at !== null) await restoreSyllabusRow('easa_topics', found.id, TOPIC_CODE)
     return found.id
   }
   const { data, error } = await db
@@ -181,7 +187,8 @@ async function ensureSubtopic(topicId: string): Promise<string> {
     .maybeSingle()
   if (lookupErr) throw new Error(`Subtopic lookup: ${lookupErr.message}`)
   if (found) {
-    if (found.deleted_at !== null) await restoreSyllabusRow('easa_subtopics', found.id)
+    if (found.deleted_at !== null)
+      await restoreSyllabusRow('easa_subtopics', found.id, SUBTOPIC_CODE)
     return found.id
   }
   const { data, error } = await db
@@ -202,7 +209,7 @@ async function ensureMetRefs(): Promise<MetRefs> {
   if (lookupErr) throw new Error(`Subject lookup: ${lookupErr.message}`)
   let subjectId: string
   if (found) {
-    if (found.deleted_at !== null) await restoreSyllabusRow('easa_subjects', found.id)
+    if (found.deleted_at !== null) await restoreSyllabusRow('easa_subjects', found.id, '050')
     subjectId = found.id
   } else {
     const { data, error } = await db
@@ -322,22 +329,17 @@ async function ensureExamConfig(ctx: Ctx, refs: MetRefs): Promise<string> {
     cfgId = data.id
   }
   // exam_config_distributions has no deleted_at: hard delete by design (docs/database.md §3).
-  const { error: pruneErr } = await db
-    .from('exam_config_distributions')
-    .delete()
-    .eq('exam_config_id', cfgId)
-    .or(`topic_id.neq.${refs.topicId},subtopic_id.not.is.null`)
-    .select('id')
-  if (pruneErr) throw new Error(`Distribution prune: ${pruneErr.message}`)
   const { data: dist, error: distLookupErr } = await db
     .from('exam_config_distributions')
     .select('id')
     .eq('exam_config_id', cfgId)
     .eq('topic_id', refs.topicId)
     .is('subtopic_id', null)
+    .order('id')
     .limit(1)
   if (distLookupErr) throw new Error(`Distribution lookup: ${distLookupErr.message}`)
   const distRow = dist?.[0]
+  let keptId: string
   if (distRow) {
     const { data, error } = await db
       .from('exam_config_distributions')
@@ -346,15 +348,28 @@ async function ensureExamConfig(ctx: Ctx, refs: MetRefs): Promise<string> {
       .select('id')
     if (error) throw new Error(`Distribution update: ${error.message}`)
     if (!data?.length) throw new Error('Distribution update: no rows updated')
+    keptId = distRow.id
   } else {
-    const { error } = await db.from('exam_config_distributions').insert({
-      exam_config_id: cfgId,
-      topic_id: refs.topicId,
-      subtopic_id: null,
-      question_count: TOTAL_QUESTIONS,
-    })
+    const { data, error } = await db
+      .from('exam_config_distributions')
+      .insert({
+        exam_config_id: cfgId,
+        topic_id: refs.topicId,
+        subtopic_id: null,
+        question_count: TOTAL_QUESTIONS,
+      })
+      .select('id')
+      .single()
     if (error) throw new Error(`Distribution: ${error.message}`)
+    keptId = data.id
   }
+  const { error: pruneErr } = await db
+    .from('exam_config_distributions')
+    .delete()
+    .eq('exam_config_id', cfgId)
+    .neq('id', keptId)
+    .select('id')
+  if (pruneErr) throw new Error(`Distribution prune: ${pruneErr.message}`)
   return cfgId
 }
 
@@ -401,6 +416,7 @@ async function seedSavedSession(ctx: Ctx, subjectId: string, questionIds: string
     .eq('student_id', ctx.studentId)
     .not('saved_at', 'is', null)
     .eq('config->>seed', SEED_MARKER)
+    .order('saved_at', { ascending: false })
     .limit(1)
   if (lookupErr) throw new Error(`Saved session lookup: ${lookupErr.message}`)
   const savedRow = saved?.[0]
@@ -410,19 +426,14 @@ async function seedSavedSession(ctx: Ctx, subjectId: string, questionIds: string
       console.log('  Saved session: kept')
       return
     }
-    const { data, error } = await db
+    // Clear the marker like discard_saved_quiz; the row stays soft-deleted history.
+    const { data: cleared, error: clearErr } = await db
       .from('quiz_sessions')
-      .update({
-        total_questions: ids.length,
-        config: { question_ids: ids, seed: SEED_MARKER },
-        current_index: 1,
-      })
+      .update({ saved_at: null })
       .eq('id', savedRow.id)
       .select('id')
-    if (error) throw new Error(`Saved session refresh: ${error.message}`)
-    if (!data?.length) throw new Error('Saved session refresh: no rows updated')
-    console.log('  Saved session: refreshed')
-    return
+    if (clearErr) throw new Error(`Saved session discard: ${clearErr.message}`)
+    if (!cleared?.length) throw new Error('Saved session discard: no rows updated')
   }
   const now = new Date().toISOString()
   const { error } = await db.from('quiz_sessions').insert({
@@ -439,13 +450,22 @@ async function seedSavedSession(ctx: Ctx, subjectId: string, questionIds: string
     saved_at: now,
   })
   if (error) throw new Error(`Saved session: ${error.message}`)
-  console.log('  Saved session: created')
+  console.log(
+    savedRow ? '  Saved session: replaced (question ids drifted)' : '  Saved session: created',
+  )
 }
 
 /** VFR RT exam pool via the e2e helper; the chart goes on Part 1/2/3 questions, not diagram_label. */
 async function seedVfrRt(ctx: Ctx): Promise<{ withChart: number; diagram: number }> {
   await cleanupVfrRtPool({ admin: db, orgId: ctx.orgId, pool: { configCreated: false } })
   const pool = await seedVfrRtPool({ admin: db, orgId: ctx.orgId, adminUserId: ctx.adminId })
+  const { data: reset, error: resetErr } = await db
+    .from('exam_configs')
+    .update({ parts_config: {} })
+    .eq('id', pool.configId)
+    .select('id')
+  if (resetErr) throw new Error(`RT parts_config reset: ${resetErr.message}`)
+  if (!reset?.length) throw new Error('RT parts_config reset: no rows updated')
   const ids = [...pool.saIds, ...pool.dfIds, ...pool.mcIds, ...pool.orderingIds]
   const { error } = await db
     .from('questions')
