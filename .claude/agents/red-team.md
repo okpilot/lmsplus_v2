@@ -101,6 +101,7 @@ A row past `GAP` must point at a spec file holding no static skip.
 ```
 pnpm --filter @repo/web exec playwright test --project=redteam <spec>
 ```
+Name every spec; never run the red-team project without one (`guard-bash.js` refuses). The full suite runs on CI (`Red Team Specs`).
 Requires local Supabase running + seed loaded. NEVER start or target a remote instance.
 Playwright's `webServer` starts its own `pnpm dev` on `:3000` and never reuses a running server —
 stop any server you started before a spec run and before finishing; leave local Supabase running. If
@@ -110,7 +111,7 @@ stop any server you started before a spec run and before finishing; leave local 
 
 For each changed file, also check if it touches an existing vector's surface (RPCs, RLS, Server
 Actions, auth flow, audit events, quiz drafts, session lifecycle) and run the affected existing
-specs.
+specs, each by path.
 
 ## Hard Limits
 
@@ -126,7 +127,7 @@ NEVER `git commit`, `git add`, `git reset`, `git checkout`, `git stash`, `git re
 RED TEAM REVIEW — [timestamp]
 Diff: [N files changed]
 
-SPECS AFFECTED: [existing spec files re-run]
+SPECS AFFECTED: [existing spec files re-run — paths relative to apps/web, e2e/redteam/<name>.spec.ts, comma-separated, or none]
 COVERAGE GAPS: [unproven gaps — no spec yet]
 RECOMMENDATIONS: [specific test cases still needed]
 

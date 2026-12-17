@@ -1,0 +1,142 @@
+// Unit test for the Playwright refusal in the PreToolUse Bash guard (#2209). Run:
+//   node --test .claude/hooks/guard-bash.playwright.test.mjs
+// Spawns the real hook with the hook payload on STDIN. A Playwright run is allowed only when every
+// positional names one spec file, relative to apps/web: e2e/<name>.spec.ts or e2e/redteam/<name>.spec.ts.
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { runNode } from './spawn.testkit.mjs'
+
+const HOOK = path.join(path.dirname(fileURLToPath(import.meta.url)), 'guard-bash.js')
+
+function run(command) {
+  return runNode('guard-bash.js', [HOOK], {
+    input: JSON.stringify({ tool_input: { command } }),
+    timeout: 5_000,
+  })
+}
+
+function blocks(title, command) {
+  test(`refuses a Playwright run naming no spec: ${title}`, () => {
+    const r = run(command)
+    assert.equal(r.status, 2)
+    assert.match(r.stderr, /names no spec file/)
+  })
+}
+
+function allows(title, command) {
+  test(`allows: ${title}`, () => {
+    assert.equal(run(command).status, 0)
+  })
+}
+
+const W = 'pnpm --filter @repo/web'
+
+// CONTROL: red
+// GROUP: guard-bash-playwright-off
+blocks('web e2e script', `${W} e2e`)
+// GROUP: guard-bash-playwright-off
+blocks('web e2e script with shard', `${W} e2e --shard=1/3`)
+// GROUP: guard-bash-playwright-off, guard-bash-playwright-script
+blocks('-F with e2e:redteam script', 'pnpm -F @repo/web e2e:redteam')
+// GROUP: guard-bash-playwright-off, guard-bash-playwright-script
+blocks('run subcommand with e2e script', `${W} run e2e`)
+// GROUP: guard-bash-playwright-off, guard-bash-playwright-script
+blocks('run before --filter with e2e script', 'pnpm run --filter @repo/web e2e')
+// GROUP: guard-bash-playwright-script
+blocks('e2e:ui script', `${W} e2e:ui`)
+// GROUP: guard-bash-playwright-script
+blocks('e2e:headed script', `${W} e2e:headed`)
+// GROUP: guard-bash-playwright-script
+blocks('root pnpm e2e', 'pnpm e2e')
+// GROUP: guard-bash-playwright-script
+blocks('turbo run e2e', 'turbo run e2e')
+// GROUP: guard-bash-playwright-script
+blocks('npm run e2e', 'npm run e2e')
+// GROUP: guard-bash-playwright-script
+blocks('pnpm turbo run e2e', 'pnpm turbo run e2e')
+// GROUP: guard-bash-playwright-off
+blocks('exec playwright test', `${W} exec playwright test`)
+// GROUP: guard-bash-playwright-off
+blocks('exec playwright test on the redteam project', `${W} exec playwright test --project=redteam`)
+// GROUP: guard-bash-playwright-any-positional
+blocks('redteam directory positional', 'npx playwright test e2e/redteam')
+// GROUP: guard-bash-playwright-any-positional
+blocks('bare word positional', 'npx playwright test admin')
+// GROUP: guard-bash-playwright-off
+blocks('grep only', 'npx playwright test --grep consent')
+// GROUP: guard-bash-playwright-off
+blocks('only-changed', 'npx playwright test --only-changed')
+// GROUP: guard-bash-playwright-off
+blocks('last-failed', 'npx playwright test --last-failed')
+// GROUP: guard-bash-playwright-off
+blocks('after cd', 'cd apps/web && npx playwright test')
+// GROUP: guard-bash-playwright-off
+blocks('inside bash -c', `bash -c "${W} e2e"`)
+// GROUP: guard-bash-playwright-off
+blocks('behind timeout', 'timeout 900 npx playwright test')
+// GROUP: guard-bash-playwright-off
+blocks('behind xargs', `printf 'x' | xargs ${W} exec playwright test`)
+// GROUP: guard-bash-playwright-any-positional
+blocks('unexpanded variable', `${W} exec playwright test $SPECS`)
+// GROUP: guard-bash-playwright-any-positional
+blocks('spec mixed with a directory word', `${W} e2e e2e/a.spec.ts admin`)
+// GROUP: guard-bash-playwright-any-positional, guard-bash-playwright-glob
+blocks('glob spec', `${W} exec playwright test e2e/*.spec.ts`)
+// GROUP: guard-bash-playwright-any-positional, guard-bash-playwright-glob
+blocks('question-mark glob spec', `${W} exec playwright test e2e/a?.spec.ts`)
+// GROUP: guard-bash-playwright-any-positional, guard-bash-playwright-glob
+blocks('bracket glob spec', `${W} exec playwright test e2e/[ab].spec.ts`)
+// GROUP: guard-bash-playwright-any-positional
+blocks('spec path without the e2e prefix', `${W} exec playwright test a.spec.ts`)
+// GROUP: guard-bash-playwright-any-positional
+blocks('spec path with the apps/web prefix', `${W} exec playwright test apps/web/e2e/a.spec.ts`)
+// GROUP: guard-bash-playwright-runner-opts
+blocks('--filter value taken for a spec', `pnpm --filter e2e/a.spec.ts exec playwright test`)
+// GROUP: guard-bash-playwright-runner-opts
+blocks('-F value then e2e script', `pnpm -F @repo/web e2e`)
+// GROUP: guard-bash-playwright-any-positional
+blocks('browser option value taken as no spec', `${W} exec playwright test --browser chromium`)
+
+// CONTROL: green
+// GROUP: guard-bash-always-blocks
+allows('one spec with a project', `${W} exec playwright test e2e/consent.spec.ts --project=e2e`)
+// GROUP: guard-bash-always-blocks
+allows(
+  'project value before one redteam spec',
+  `${W} exec playwright test --project redteam e2e/redteam/x.spec.ts`,
+)
+// GROUP: guard-bash-always-blocks
+allows('two specs, one with a line number', `${W} e2e e2e/a.spec.ts e2e/b.spec.ts:42`)
+// GROUP: guard-bash-always-blocks
+allows('redteam script with one spec', `${W} e2e:redteam e2e/redteam/x.spec.ts`)
+// GROUP: guard-bash-always-blocks
+allows('one spec after a double dash', `${W} e2e -- e2e/a.spec.ts`)
+// GROUP: guard-bash-always-blocks
+allows(
+  'browser option value before a spec',
+  `${W} exec playwright test --browser chromium e2e/a.spec.ts`,
+)
+// GROUP: guard-bash-always-blocks
+allows('list', 'npx playwright test --list')
+// GROUP: guard-bash-always-blocks
+allows('help', 'npx playwright test --help')
+// GROUP: guard-bash-always-blocks
+allows('show-report', 'npx playwright show-report')
+// GROUP: guard-bash-always-blocks
+allows('browser install', 'npx playwright install chromium')
+// GROUP: guard-bash-always-blocks
+allows('vitest on the redteam directory', `${W} exec vitest run e2e/redteam`)
+// GROUP: guard-bash-always-blocks
+allows('seed script', `${W} exec tsx scripts/seed-e2e.ts`)
+// GROUP: guard-bash-always-blocks
+allows('gh workflow run', 'gh workflow run e2e.yml')
+// GROUP: guard-bash-always-blocks
+allows('git diff of the e2e directory', 'git diff -- apps/web/e2e')
+// GROUP: guard-bash-always-blocks
+allows('grep for the command text', 'grep -rn "playwright test" .claude')
+// GROUP: guard-bash-always-blocks
+allows('echo of the command text', 'echo pnpm e2e')
+// GROUP: guard-bash-always-blocks
+allows('commit message holding the command text', 'git commit -m "pnpm e2e"')

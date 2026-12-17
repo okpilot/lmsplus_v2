@@ -49,7 +49,12 @@
  * match `review-gate.lock`. Not covered: `cd .claude && rm -f *`. `$((...))` with adjacent closing parentheses is
  * arithmetic: `<<` is a shift there. A `<<` with a word operand inside standalone `(( ))`,
  * `for ((...))` or `$[ ]` is read as a heredoc: with no terminator line the command is refused;
- * the lines up to a matching terminator are not checked.
+ * the lines up to a matching terminator are not checked. *
+ * Playwright refusal (#2209): a `playwright test` run (direct, via a package runner `exec`, an `e2e`,
+ * `e2e:*` script or `turbo run e2e`) is refused unless it has --list/--help or every positional is one
+ * spec file relative to apps/web (`e2e/<name>.spec.ts`, `e2e/redteam/<name>.spec.ts`, optional
+ * `:line`). Not covered: `node .../@playwright/test/cli.js test`, a package script elsewhere that
+ * calls playwright, a command in a variable, shell aliases, an unknown option whose value looks like a spec path.
  */
 
 // ---- #1901: shell-style split into simple commands + per-command refusals ----
@@ -746,6 +751,104 @@ function lefthookArgs(name, args) {
     : []
 }
 
+// ---- #2209: refuse a Playwright run that names no spec file ----
+const E2E_SCRIPT = /^e2e(:[\w-]+)?$/
+const SPEC_ARG = /^e2e\/(redteam\/)?[A-Za-z0-9_.-]+\.spec\.ts(:\d+){0,2}$/
+const PW_VALUE_OPTS = new Set([
+  '--project',
+  '-c',
+  '--config',
+  '-g',
+  '--grep',
+  '-G',
+  '--grep-invert',
+  '--shard',
+  '-j',
+  '--workers',
+  '--reporter',
+  '--retries',
+  '--timeout',
+  '--global-timeout',
+  '--repeat-each',
+  '--max-failures',
+  '--output',
+  '--tsconfig',
+  '--last-failed-file',
+  '--trace',
+  '--test-list',
+  '--test-list-invert',
+  '--browser',
+])
+const RUNNER_VALUE_OPTS = new Set([
+  '--filter',
+  '-F',
+  '-C',
+  '--dir',
+  '--filter-prod',
+  '-w',
+  '--workspace',
+  '--prefix',
+  '--cwd',
+  '--concurrency',
+])
+const RUNNER_SUBS = new Set(['exec', 'dlx', 'x', 'run', 'run-script'])
+const PLAYWRIGHT_REASON =
+  'Refusing a Playwright run that names no spec file: run only new, changed or failing specs by path (e2e/<name>.spec.ts); the full suites run on GitHub CI (E2E Tests (Playwright), Red Team Specs)'
+
+/** Skips runner options (and their values) and subcommand words from `i`; returns the next index. */
+function skipRunnerWords(args, i) {
+  while (i < args.length) {
+    const a = args[i]
+    if (a.startsWith('-')) {
+      i += RUNNER_VALUE_OPTS.has(a) ? 2 : 1
+    } else if (RUNNER_SUBS.has(a)) {
+      i++
+    } else break
+  }
+  return i
+}
+
+/** Arguments Playwright receives from `name args` (direct, or via a package runner script or turbo), else null. */
+function playwrightTestArgs(name, args) {
+  if (name === 'playwright') return args[0] === 'test' ? args.slice(1) : null
+  const isTurbo = name === 'turbo'
+  if (!isTurbo && !PACKAGE_RUNNERS.has(name)) return null
+  let i = skipRunnerWords(args, 0)
+  let viaTurbo = isTurbo
+  if (!isTurbo && base(args[i] ?? '') === 'turbo') {
+    viaTurbo = true
+    i = skipRunnerWords(args, i + 1)
+  }
+  const w = args[i]
+  if (w === undefined) return null
+  if (!viaTurbo && base(w) === 'playwright')
+    return args[i + 1] === 'test' ? args.slice(i + 2) : null
+  if (!E2E_SCRIPT.test(w)) return null
+  const rest = args.slice(i + 1)
+  if (!viaTurbo) return rest
+  const d = rest.indexOf('--')
+  return d >= 0 ? rest.slice(d + 1) : []
+}
+
+/** True when `pwArgs` name only spec files (or ask for --list / --help). */
+function namesOnlySpecs(pwArgs) {
+  if (pwArgs.some((a) => a === '--list' || a === '--help' || a === '-h')) return true
+  const pos = []
+  for (let i = 0; i < pwArgs.length; i++) {
+    const a = pwArgs[i]
+    if (a === '--') continue
+    if (a.startsWith('-')) {
+      if (PW_VALUE_OPTS.has(a)) i++
+    } else pos.push(a)
+  }
+  return pos.length > 0 && pos.every((a) => SPEC_ARG.test(a))
+}
+
+function playwrightRefusal(name, args) {
+  const pw = playwrightTestArgs(name, args)
+  return pw !== null && !namesOnlySpecs(pw) ? PLAYWRIGHT_REASON : null
+}
+
 /** Reason to refuse `cmd`, or null. */
 function simpleRefusal(cmd) {
   const name = base(cmd.argv[0] ?? '')
@@ -761,6 +864,8 @@ function simpleRefusal(cmd) {
   if (lefthookArgs(name, cmd.argv.slice(1)).includes('uninstall')) {
     return 'Refusing lefthook uninstall'
   }
+  const pr = playwrightRefusal(name, cmd.argv.slice(1))
+  if (pr) return pr
   return lockRefusal(name, cmd)
 }
 

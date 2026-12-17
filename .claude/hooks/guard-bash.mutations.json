@@ -1,7 +1,11 @@
 {
   "_": "Planted red/green controls linked by GROUP marker to the two spawned tests that already drove the guard's exit code before this file existed.",
   "target": ".claude/hooks/guard-bash.js",
-  "suites": [".claude/hooks/guard-bash.test.mjs"],
+  "suites": [
+    ".claude/hooks/guard-bash.test.mjs",
+    ".claude/hooks/guard-bash.playwright.test.mjs",
+    ".claude/hooks/guard-bash.playwright.repo.test.mjs"
+  ],
   "mutations": [
     {
       "id": "guard-bash-always-passes",
@@ -98,7 +102,24 @@
         "allows --no-verify as a git grep -e pattern",
         "allows git log --grep --no-verify",
         "allows mv of a file into .claude/",
-        "allows mv of a file into .claude/agents/"
+        "allows mv of a file into .claude/agents/",
+        "allows: one spec with a project",
+        "allows: project value before one redteam spec",
+        "allows: two specs, one with a line number",
+        "allows: redteam script with one spec",
+        "allows: one spec after a double dash",
+        "allows: browser option value before a spec",
+        "allows: list",
+        "allows: help",
+        "allows: show-report",
+        "allows: browser install",
+        "allows: vitest on the redteam directory",
+        "allows: seed script",
+        "allows: gh workflow run",
+        "allows: git diff of the e2e directory",
+        "allows: grep for the command text",
+        "allows: echo of the command text",
+        "allows: commit message holding the command text"
       ],
       "note": "Forces the allow path to exit 2 instead of 0 — a benign command is blocked too, so every allows test fails, rm globs included. Also covers the allows git commit -n text in a quoted heredoc body test."
     },
@@ -781,7 +802,39 @@
         "blocks mv onto the lock",
         "blocks mv of a file named review-gate.lock into .claude/",
         "blocks mv -t /tmp of the lock",
-        "blocks mv of a glob matching the lock"
+        "blocks mv of a glob matching the lock",
+        "refuses a Playwright run naming no spec: web e2e script",
+        "refuses a Playwright run naming no spec: web e2e script with shard",
+        "refuses a Playwright run naming no spec: -F with e2e:redteam script",
+        "refuses a Playwright run naming no spec: run subcommand with e2e script",
+        "refuses a Playwright run naming no spec: run before --filter with e2e script",
+        "refuses a Playwright run naming no spec: exec playwright test",
+        "refuses a Playwright run naming no spec: exec playwright test on the redteam project",
+        "refuses a Playwright run naming no spec: grep only",
+        "refuses a Playwright run naming no spec: only-changed",
+        "refuses a Playwright run naming no spec: last-failed",
+        "refuses a Playwright run naming no spec: after cd",
+        "refuses a Playwright run naming no spec: inside bash -c",
+        "refuses a Playwright run naming no spec: behind timeout",
+        "refuses a Playwright run naming no spec: behind xargs",
+        "refuses a Playwright run naming no spec: e2e:ui script",
+        "refuses a Playwright run naming no spec: e2e:headed script",
+        "refuses a Playwright run naming no spec: root pnpm e2e",
+        "refuses a Playwright run naming no spec: turbo run e2e",
+        "refuses a Playwright run naming no spec: npm run e2e",
+        "refuses a Playwright run naming no spec: pnpm turbo run e2e",
+        "refuses a Playwright run naming no spec: redteam directory positional",
+        "refuses a Playwright run naming no spec: bare word positional",
+        "refuses a Playwright run naming no spec: unexpanded variable",
+        "refuses a Playwright run naming no spec: spec mixed with a directory word",
+        "refuses a Playwright run naming no spec: glob spec",
+        "refuses a Playwright run naming no spec: question-mark glob spec",
+        "refuses a Playwright run naming no spec: bracket glob spec",
+        "refuses a Playwright run naming no spec: spec path without the e2e prefix",
+        "refuses a Playwright run naming no spec: spec path with the apps/web prefix",
+        "refuses a Playwright run naming no spec: browser option value taken as no spec",
+        "refuses a Playwright run naming no spec: --filter value taken for a spec",
+        "refuses a Playwright run naming no spec: -F value then e2e script"
       ],
       "note": "The refusal path exits 1 instead of 2: the refusal text reaches stderr but the tool call proceeds. The red set is every test that asserts exit 2 through refusalMessage (114 tests, filled by --update-expected); the BLOCKED_PATTERNS exit is pinned by guard-bash-always-passes."
     },
@@ -872,6 +925,86 @@
         "refuses 40 nested non-adjacent $(( openers within the timeout"
       ],
       "note": "A command that fails to parse is allowed instead of refused."
+    },
+    {
+      "id": "guard-bash-playwright-off",
+      "find": "return pw !== null && !namesOnlySpecs(pw) ? PLAYWRIGHT_REASON : null",
+      "replace": "return null",
+      "expectRed": [
+        "refuses a Playwright run naming no spec: web e2e script",
+        "refuses a Playwright run naming no spec: web e2e script with shard",
+        "refuses a Playwright run naming no spec: -F with e2e:redteam script",
+        "refuses a Playwright run naming no spec: run subcommand with e2e script",
+        "refuses a Playwright run naming no spec: run before --filter with e2e script",
+        "refuses a Playwright run naming no spec: exec playwright test",
+        "refuses a Playwright run naming no spec: exec playwright test on the redteam project",
+        "refuses a Playwright run naming no spec: grep only",
+        "refuses a Playwright run naming no spec: only-changed",
+        "refuses a Playwright run naming no spec: last-failed",
+        "refuses a Playwright run naming no spec: after cd",
+        "refuses a Playwright run naming no spec: inside bash -c",
+        "refuses a Playwright run naming no spec: behind timeout",
+        "refuses a Playwright run naming no spec: behind xargs"
+      ],
+      "note": "The Playwright refusal returns null: a run naming no spec is allowed."
+    },
+    {
+      "id": "guard-bash-playwright-any-positional",
+      "find": "pos.length > 0 && pos.every((a) => SPEC_ARG.test(a))",
+      "replace": "pos.length > 0 && pos.every((a) => /./.test(a))",
+      "expectRed": [
+        "refuses a Playwright run naming no spec: redteam directory positional",
+        "refuses a Playwright run naming no spec: bare word positional",
+        "refuses a Playwright run naming no spec: unexpanded variable",
+        "refuses a Playwright run naming no spec: spec mixed with a directory word",
+        "refuses a Playwright run naming no spec: glob spec",
+        "refuses a Playwright run naming no spec: question-mark glob spec",
+        "refuses a Playwright run naming no spec: bracket glob spec",
+        "refuses a Playwright run naming no spec: spec path without the e2e prefix",
+        "refuses a Playwright run naming no spec: spec path with the apps/web prefix",
+        "refuses a Playwright run naming no spec: browser option value taken as no spec"
+      ],
+      "note": "Any positional word counts as a spec: a directory, a bare word or an unexpanded variable passes."
+    },
+    {
+      "id": "guard-bash-playwright-runner-opts",
+      "find": "i += RUNNER_VALUE_OPTS.has(a) ? 2 : 1",
+      "replace": "i += 1",
+      "expectRed": [
+        "refuses a Playwright run naming no spec: --filter value taken for a spec",
+        "refuses a Playwright run naming no spec: -F value then e2e script"
+      ],
+      "note": "A runner option value (--filter <pkg>) is read as the script or spec word."
+    },
+    {
+      "id": "guard-bash-playwright-script",
+      "find": "const E2E_SCRIPT = /^e2e(:[\\w-]+)?$/",
+      "replace": "const E2E_SCRIPT = /^$/",
+      "expectRed": [
+        "refuses a Playwright run naming no spec: -F with e2e:redteam script",
+        "refuses a Playwright run naming no spec: run subcommand with e2e script",
+        "refuses a Playwright run naming no spec: run before --filter with e2e script",
+        "refuses a Playwright run naming no spec: e2e:ui script",
+        "refuses a Playwright run naming no spec: e2e:headed script",
+        "refuses a Playwright run naming no spec: root pnpm e2e",
+        "refuses a Playwright run naming no spec: turbo run e2e",
+        "refuses a Playwright run naming no spec: npm run e2e",
+        "refuses a Playwright run naming no spec: pnpm turbo run e2e",
+        "refuses every web package script that runs playwright test when no spec is named",
+        "refuses every root package script that runs turbo run e2e when no spec is named"
+      ],
+      "note": "The e2e, e2e:* and turbo run e2e script names are no longer recognised as Playwright runs."
+    },
+    {
+      "id": "guard-bash-playwright-glob",
+      "find": "[A-Za-z0-9_.-]+\\.spec\\.ts",
+      "replace": "[A-Za-z0-9_.*?\\[\\]-]+\\.spec\\.ts",
+      "expectRed": [
+        "refuses a Playwright run naming no spec: glob spec",
+        "refuses a Playwright run naming no spec: question-mark glob spec",
+        "refuses a Playwright run naming no spec: bracket glob spec"
+      ],
+      "note": "SPEC_ARG accepts glob characters: a glob naming many spec files passes."
     }
   ],
   "notEncoded": [

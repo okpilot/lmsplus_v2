@@ -1,13 +1,14 @@
 ---
 name: redteam
-description: Run the red team test suite and report results
+description: Run named red team specs, or report the latest Red Team Specs CI run
 ---
 
 # /redteam — Red Team Test Suite
 
-Run the adversarial security test suite against local Supabase.
+- With spec paths: run only those specs locally (steps 0-3).
+- With no spec paths: report the latest `Red Team Specs` run on GitHub for the current branch (step 1b). Runs nothing locally.
 
-## Prerequisites
+## Prerequisites (spec paths only)
 
 1. Local Supabase must be running: `pnpm supabase start`
 2. `:3000` must be free — Playwright starts its own server and never reuses a running one
@@ -15,7 +16,7 @@ Run the adversarial security test suite against local Supabase.
 
 ## Steps
 
-### 0. Establish the expected baseline (do this BEFORE running)
+### 0. Establish the expected baseline (spec paths only; do this BEFORE running)
 
 There is no hardcoded expected-results table — it drifts the moment a spec is
 added. Derive the baseline at runtime from two live sources:
@@ -53,13 +54,25 @@ Spec-level `.skip` / `.fixme` markers corroborate documented-gap rows but are
 not the primary source — the `COVERED`-vs-`PASSING` nuance and vector context
 live only in attack-surface.md.
 
-### 1. Run the red team specs
+### 1. Run the named red team specs
+
+With spec paths, run only those:
 
 ```bash
-pnpm --filter @repo/web e2e:redteam
+pnpm --filter @repo/web e2e:redteam e2e/redteam/<name>.spec.ts
 ```
 
-### 2. Compare actual results against the baseline and report
+### 1b. No spec paths: report the latest CI run
+
+Do not run anything locally. Skip steps 0, 2, 3. Capture first; on non-zero exit abort with a message:
+
+```bash
+out="$(gh run list --workflow redteam.yml --branch "$(git branch --show-current)" --limit 1 --json status,conclusion,url,headSha,createdAt)" || { echo "gh run list failed"; exit 1; }
+```
+
+Report `status`, `conclusion`, `headSha` and `url`. Empty `[]`: say the branch has no `Red Team Specs` run.
+
+### 2. (Spec paths only) Compare actual results against the baseline and report
 
 Map each spec's Playwright run result (`passed` / `failed` / `skipped`) against
 its expected posture from step 0 — a `passed` "defense should hold" spec is
@@ -75,7 +88,7 @@ normal; a `skipped` spec corresponds to a known-gap row. Then surface three
 - **Stale mapping row** — a mapping row whose spec file no longer exists on
   disk. Flag it for removal from attack-surface.md.
 
-### 3. Write back the current status
+### 3. (Spec paths only) Write back the current status
 
 Update the `## Vector-to-Spec Mapping` table (and Lessons Learned, if a vector
 changed) in `apps/web/e2e/redteam/attack-surface.md` to reflect
