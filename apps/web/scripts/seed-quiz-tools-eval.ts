@@ -279,11 +279,7 @@ async function seedQuestions(ctx: Ctx, refs: MetRefs): Promise<string[]> {
   return ids
 }
 
-/**
- * Updates the live MET exam_config in place (a replaced config would trip exam_config_in_use
- * while a sitting entry exists) and leaves exactly one distribution on the QT topic.
- */
-async function ensureExamConfig(ctx: Ctx, refs: MetRefs): Promise<string> {
+async function findLiveConfig(ctx: Ctx, refs: MetRefs): Promise<string | null> {
   const { data: live, error: lookupErr } = await db
     .from('exam_configs')
     .select('id')
@@ -292,72 +288,81 @@ async function ensureExamConfig(ctx: Ctx, refs: MetRefs): Promise<string> {
     .is('deleted_at', null)
     .maybeSingle()
   if (lookupErr) throw new Error(`Exam config lookup: ${lookupErr.message}`)
-  let cfgId: string
-  if (live) {
-    const { data, error } = await db
-      .from('exam_configs')
-      .update({
-        enabled: true,
-        total_questions: TOTAL_QUESTIONS,
-        time_limit_seconds: 1800,
-        pass_mark: 70,
-      })
-      .eq('id', live.id)
-      .select('id')
-    if (error) throw new Error(`Exam config update: ${error.message}`)
-    if (!data?.length) throw new Error('Exam config update: no rows updated')
-    cfgId = live.id
-  } else {
-    const { data, error } = await db
-      .from('exam_configs')
-      .insert({
-        organization_id: ctx.orgId,
-        subject_id: refs.subjectId,
-        enabled: true,
-        total_questions: TOTAL_QUESTIONS,
-        time_limit_seconds: 1800,
-        pass_mark: 70,
-      })
-      .select('id')
-      .single()
-    if (error) throw new Error(`Exam config: ${error.message}`)
-    cfgId = data.id
-  }
-  // exam_config_distributions has no deleted_at: hard delete by design (docs/database.md §3).
+  return live?.id ?? null
+}
+
+async function updateConfigInPlace(id: string): Promise<void> {
+  const { data, error } = await db
+    .from('exam_configs')
+    .update({
+      enabled: true,
+      total_questions: TOTAL_QUESTIONS,
+      time_limit_seconds: 1800,
+      pass_mark: 70,
+    })
+    .eq('id', id)
+    .select('id')
+  if (error) throw new Error(`Exam config update: ${error.message}`)
+  if (!data?.length) throw new Error('Exam config update: no rows updated')
+}
+
+async function insertConfig(ctx: Ctx, refs: MetRefs): Promise<string> {
+  const { data, error } = await db
+    .from('exam_configs')
+    .insert({
+      organization_id: ctx.orgId,
+      subject_id: refs.subjectId,
+      enabled: true,
+      total_questions: TOTAL_QUESTIONS,
+      time_limit_seconds: 1800,
+      pass_mark: 70,
+    })
+    .select('id')
+    .single()
+  if (error) throw new Error(`Exam config: ${error.message}`)
+  return data.id
+}
+
+async function findFirstDistribution(cfgId: string, topicId: string): Promise<string | null> {
   const { data: dist, error: distLookupErr } = await db
     .from('exam_config_distributions')
     .select('id')
     .eq('exam_config_id', cfgId)
-    .eq('topic_id', refs.topicId)
+    .eq('topic_id', topicId)
     .is('subtopic_id', null)
     .order('id')
     .limit(1)
   if (distLookupErr) throw new Error(`Distribution lookup: ${distLookupErr.message}`)
-  const distRow = dist?.[0]
-  let keptId: string
-  if (distRow) {
-    const { data, error } = await db
-      .from('exam_config_distributions')
-      .update({ question_count: TOTAL_QUESTIONS })
-      .eq('id', distRow.id)
-      .select('id')
-    if (error) throw new Error(`Distribution update: ${error.message}`)
-    if (!data?.length) throw new Error('Distribution update: no rows updated')
-    keptId = distRow.id
-  } else {
-    const { data, error } = await db
-      .from('exam_config_distributions')
-      .insert({
-        exam_config_id: cfgId,
-        topic_id: refs.topicId,
-        subtopic_id: null,
-        question_count: TOTAL_QUESTIONS,
-      })
-      .select('id')
-      .single()
-    if (error) throw new Error(`Distribution: ${error.message}`)
-    keptId = data.id
-  }
+  return dist?.[0]?.id ?? null
+}
+
+async function updateDistribution(id: string): Promise<void> {
+  const { data, error } = await db
+    .from('exam_config_distributions')
+    .update({ question_count: TOTAL_QUESTIONS })
+    .eq('id', id)
+    .select('id')
+  if (error) throw new Error(`Distribution update: ${error.message}`)
+  if (!data?.length) throw new Error('Distribution update: no rows updated')
+}
+
+async function insertDistribution(cfgId: string, topicId: string): Promise<string> {
+  const { data, error } = await db
+    .from('exam_config_distributions')
+    .insert({
+      exam_config_id: cfgId,
+      topic_id: topicId,
+      subtopic_id: null,
+      question_count: TOTAL_QUESTIONS,
+    })
+    .select('id')
+    .single()
+  if (error) throw new Error(`Distribution: ${error.message}`)
+  return data.id
+}
+
+// exam_config_distributions has no deleted_at: hard delete by design (docs/database.md §3).
+async function pruneDistributions(cfgId: string, keptId: string): Promise<void> {
   const { error: pruneErr } = await db
     .from('exam_config_distributions')
     .delete()
@@ -365,6 +370,24 @@ async function ensureExamConfig(ctx: Ctx, refs: MetRefs): Promise<string> {
     .neq('id', keptId)
     .select('id')
   if (pruneErr) throw new Error(`Distribution prune: ${pruneErr.message}`)
+}
+
+async function ensureSingleDistribution(cfgId: string, topicId: string): Promise<void> {
+  const existingId = await findFirstDistribution(cfgId, topicId)
+  if (existingId) await updateDistribution(existingId)
+  const keptId = existingId ?? (await insertDistribution(cfgId, topicId))
+  await pruneDistributions(cfgId, keptId)
+}
+
+/**
+ * Updates the live MET exam_config in place (a replaced config would trip exam_config_in_use
+ * while a sitting entry exists) and leaves exactly one distribution on the QT topic.
+ */
+async function ensureExamConfig(ctx: Ctx, refs: MetRefs): Promise<string> {
+  const liveId = await findLiveConfig(ctx, refs)
+  if (liveId) await updateConfigInPlace(liveId)
+  const cfgId = liveId ?? (await insertConfig(ctx, refs))
+  await ensureSingleDistribution(cfgId, refs.topicId)
   return cfgId
 }
 
@@ -402,33 +425,46 @@ async function resetLiveSessions(studentId: string): Promise<void> {
   if (error) throw new Error(`Session reset: ${error.message}`)
 }
 
-/** One saved quick_quiz (soft-deleted + saved_at) tagged with the seed marker. */
-async function seedSavedSession(ctx: Ctx, subjectId: string, questionIds: string[]): Promise<void> {
-  const ids = questionIds.slice(0, SAVED_QUESTIONS)
+/** Clears the saved marker when the stored question ids drifted; returns false when the row is still current. */
+async function discardIfDrifted(
+  savedRow: { id: string; config: unknown },
+  ids: string[],
+): Promise<boolean> {
+  const stored = (savedRow.config as { question_ids?: unknown } | null)?.question_ids
+  if (!savedSessionDrifted(stored, ids)) return false
+  // Clear the marker like discard_saved_quiz; the row stays soft-deleted history.
+  const { data: cleared, error: clearErr } = await db
+    .from('quiz_sessions')
+    .update({ saved_at: null })
+    .eq('id', savedRow.id)
+    .select('id')
+  if (clearErr) throw new Error(`Saved session discard: ${clearErr.message}`)
+  if (!cleared?.length) throw new Error('Saved session discard: no rows updated')
+  return true
+}
+
+async function findSavedRow(
+  studentId: string,
+): Promise<{ id: string; config: unknown } | undefined> {
   const { data: saved, error: lookupErr } = await db
     .from('quiz_sessions')
     .select('id, config')
-    .eq('student_id', ctx.studentId)
+    .eq('student_id', studentId)
     .not('saved_at', 'is', null)
     .eq('config->>seed', SEED_MARKER)
     .order('saved_at', { ascending: false })
     .limit(1)
   if (lookupErr) throw new Error(`Saved session lookup: ${lookupErr.message}`)
-  const savedRow = saved?.[0]
-  if (savedRow) {
-    const stored = (savedRow.config as { question_ids?: unknown } | null)?.question_ids
-    if (!savedSessionDrifted(stored, ids)) {
-      console.log('  Saved session: kept')
-      return
-    }
-    // Clear the marker like discard_saved_quiz; the row stays soft-deleted history.
-    const { data: cleared, error: clearErr } = await db
-      .from('quiz_sessions')
-      .update({ saved_at: null })
-      .eq('id', savedRow.id)
-      .select('id')
-    if (clearErr) throw new Error(`Saved session discard: ${clearErr.message}`)
-    if (!cleared?.length) throw new Error('Saved session discard: no rows updated')
+  return saved?.[0]
+}
+
+/** One saved quick_quiz (soft-deleted + saved_at) tagged with the seed marker. */
+async function seedSavedSession(ctx: Ctx, subjectId: string, questionIds: string[]): Promise<void> {
+  const ids = questionIds.slice(0, SAVED_QUESTIONS)
+  const savedRow = await findSavedRow(ctx.studentId)
+  if (savedRow && !(await discardIfDrifted(savedRow, ids))) {
+    console.log('  Saved session: kept')
+    return
   }
   const now = new Date().toISOString()
   const { error } = await db.from('quiz_sessions').insert({
