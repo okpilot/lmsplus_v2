@@ -212,3 +212,119 @@ test('a line added to the base after the fork is not read as removed', () =>
     r.git('checkout', '-q', 'work')
     assert.equal(runBase(r, 'master').status, 0)
   }))
+
+// ---------------------------------------------------------------- --base-merge-parent (#2026)
+
+const MP = '--base-merge-parent'
+const HEADER_EDIT_MASTER = LEDGER_V1.replace('# Decisions', '# Decisions (master)')
+const HEADER_EDIT_PR = LEDGER_V1.replace('> rule text', '> rule text, PR edit')
+const EDIT_14 = LEDGER_V1.replace('first decision.', 'first decision, EDITED.')
+
+function runArgs({ dir }, args) {
+  const { status, stderr, stdout } = runNode('check-decisions-ledger', [GUARD, ...args], {
+    cwd: dir,
+  })
+  return { status, stderr, stdout }
+}
+
+function commitAll(r, msg) {
+  r.git('add', '-A')
+  r.git('commit', '-qm', msg)
+}
+
+/** Mimic the pull_request checkout: detached merge of `work` (PR) into advanced master. Returns the old base sha. */
+function mergeCheckout(r, { pr, master, masterMsg = 'master work' }) {
+  r.write('docs/decisions.md', LEDGER_V1)
+  commitAll(r, 'init')
+  const oldBase = r.git('rev-parse', 'HEAD').trim()
+  r.git('checkout', '-qb', 'work')
+  pr()
+  r.git('checkout', '-q', oldBase)
+  master(masterMsg)
+  r.git('merge', '-q', '--no-ff', 'work', '-m', 'Merge work into master')
+  return oldBase
+}
+
+// GROUP: check-decisions-ledger-always-passes, check-decisions-ledger-always-blocks, i2-body-check-dropped, merge-parent-flag-ignored, merge-parent-uses-second-parent
+test('--base-merge-parent on a merge commit ignores a newer master ledger edit', () =>
+  withRepo((r) => {
+    const oldBase = mergeCheckout(r, {
+      pr: () => {
+        r.write('README.md', 'pr work\n')
+        commitAll(r, 'pr work')
+      },
+      master: (msg) => {
+        r.write('docs/decisions.md', EDIT_14)
+        commitAll(r, msg)
+      },
+    })
+    assert.equal(runArgs(r, ['--base', oldBase]).status, 1)
+    const res = runArgs(r, [MP])
+    assert.equal(res.status, 0, res.stderr)
+  }))
+
+// GROUP: parseledger-blank-lines-not-skipped, check-decisions-ledger-always-passes, check-decisions-ledger-always-blocks, header-token-not-waivable, i3-header-check-dropped, base-waivers-dropped, merge-parent-flag-ignored, merge-parent-uses-second-parent
+test('--base-merge-parent does not let a master-side waiver trailer waive the PR edit', () =>
+  withRepo((r) => {
+    const oldBase = mergeCheckout(r, {
+      pr: () => {
+        r.write('docs/decisions.md', HEADER_EDIT_PR)
+        commitAll(r, 'pr edits header')
+      },
+      master: () => {
+        r.write('docs/decisions.md', HEADER_EDIT_MASTER)
+        commitAll(r, `master header\n\nLedger-edit-ok: header — ${GOOD_REASON}`)
+      },
+    })
+    assert.equal(runArgs(r, ['--base', oldBase]).status, 0)
+    assert.equal(runArgs(r, [MP]).status, 1)
+  }))
+
+// GROUP: check-decisions-ledger-always-passes, i2-body-check-dropped, merge-parent-flag-ignored, merge-parent-uses-second-parent
+test('--base-merge-parent still catches the PR own ledger edit in a merge checkout', () =>
+  withRepo((r) => {
+    mergeCheckout(r, {
+      pr: () => {
+        r.write('docs/decisions.md', EDIT_14)
+        commitAll(r, 'pr edits 14')
+      },
+      master: () => {
+        r.write('README.md', 'master\n')
+        commitAll(r, 'master work')
+      },
+    })
+    const res = runArgs(r, [MP])
+    assert.equal(res.status, 1)
+    assert.match(res.stderr, /body edited/)
+  }))
+
+// GROUP: unborn-head-not-treated-as-absent, top-level-catch-exit-code, merge-parent-flag-ignored, merge-parent-no-merge-check
+test('--base-merge-parent exits 2 on a non-merge HEAD', () =>
+  withRepo((r) => {
+    r.write('docs/decisions.md', LEDGER_V1)
+    commitAll(r, 'init')
+    r.write('README.md', 'x\n')
+    commitAll(r, 'second')
+    const res = runArgs(r, [MP])
+    assert.equal(res.status, 2)
+    assert.match(res.stderr, /not a merge commit/)
+  }))
+
+// GROUP: check-decisions-ledger-always-blocks, merge-parent-flag-ignored, merge-parent-usage-lax
+test('--base-merge-parent combined with --base or a value exits 2 usage', () =>
+  withRepo((r) => {
+    mergeCheckout(r, {
+      pr: () => {
+        r.write('README.md', 'pr\n')
+        commitAll(r, 'pr')
+      },
+      master: () => {
+        r.write('README.md2', 'm\n')
+        commitAll(r, 'm')
+      },
+    })
+    assert.equal(runArgs(r, [MP]).status, 0)
+    assert.equal(runArgs(r, [MP, '--base', 'HEAD^1']).status, 2)
+    assert.equal(runArgs(r, ['--base', 'HEAD^1', MP]).status, 2)
+    assert.equal(runArgs(r, [MP, 'HEAD^1']).status, 2)
+  }))

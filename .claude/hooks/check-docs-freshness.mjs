@@ -3,7 +3,7 @@
 // Mechanical guard (#2023): every in-app docs page declares the code it `covers`; a branch that
 // changes covered code must change the page's `.md` or carry a `Docs-unchanged:` trailer.
 //
-// Usage:  node .claude/hooks/check-docs-freshness.mjs [--base <ref>]
+// Usage:  node .claude/hooks/check-docs-freshness.mjs [--base <ref> | --base-merge-parent]
 // Exit:   0 = clean   1 = at least one finding   2 = the check COULD NOT RUN (BLOCKING)
 //
 // Checks (all run, findings accumulate):
@@ -15,7 +15,8 @@
 //     or base) takes the trailer only
 //
 // Base: default `git merge-base origin/master HEAD` (unresolvable = exit 2, no fallback);
-// `--base <ref>` diffs merge-base(<ref>, HEAD)...HEAD. Waivers: non-merge commits in `<base>..HEAD`.
+// `--base <ref>` diffs merge-base(<ref>, HEAD)...HEAD; `--base-merge-parent` is `--base HEAD^1` (the base-branch
+// side of the pull_request test merge; HEAD without a second parent = exit 2). Waivers: non-merge commits in `<base>..HEAD`.
 // Demand = HEAD manifest + base manifest (a glob removed on the branch still demands). A waiver line
 // outside the last paragraph is a finding; an unusable waiver is dropped when any commit in the range waives its slug.
 // `pages.json` is read from the working tree; CI checks out the commit.
@@ -24,7 +25,13 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { argv, chdir, exit } from 'node:process'
 import { pathToFileURL } from 'node:url'
-import { readAtTree, SCISSORS_RE, trailerBlock } from './check-decisions-ledger.mjs'
+import {
+  letterCount,
+  MIN_REASON,
+  readAtTree,
+  SCISSORS_RE,
+  trailerBlock,
+} from './check-decisions-ledger.mjs'
 
 const MAX_BUFFER = 64 * 1024 * 1024
 const ORIGIN_REF = 'origin/master'
@@ -32,8 +39,6 @@ const DOCS_DIR = 'apps/web/content/docs/'
 const MANIFEST_PATH = `${DOCS_DIR}pages.json`
 const MIGRATIONS = 'migrations'
 const MIGRATIONS_GLOB = 'supabase/migrations/**'
-const MIN_REASON = 20
-const letterCount = (s) => (s.match(/[a-zA-Z]/g) ?? []).length
 const SLUG = '[a-z0-9]+(?:-[a-z0-9]+)*'
 const SLUG_RE = new RegExp(`^${SLUG}$`)
 const SECTIONS = new Set(['start', 'students', 'admin', 'account', 'planned'])
@@ -370,9 +375,21 @@ function coverageFindings(manifest, tracked) {
     .map((f) => `file ${f} is covered by no page and no exempt entry in ${MANIFEST_PATH}`)
 }
 
+/** HEAD^1 of a merge commit. HEAD without a second parent is a fault (exit 2), never a fallback. */
+function mergeParentBase() {
+  if (!refExists('HEAD^2^{commit}')) {
+    throw new Error(
+      'HEAD is not a merge commit (no HEAD^2) — --base-merge-parent needs the pull_request merge checkout',
+    )
+  }
+  return git(['rev-parse', '--verify', 'HEAD^1^{commit}']).trim()
+}
+
 function argsError(args) {
-  if (args.length > 0 && !(args[0] === '--base' && args[1] && args.length === 2)) {
-    return `${PREFIX}: usage: [--base <ref>]`
+  const baseRef = args[0] === '--base' && args[1] && args.length === 2
+  const mergeParent = args.length === 1 && args[0] === '--base-merge-parent'
+  if (args.length > 0 && !baseRef && !mergeParent) {
+    return `${PREFIX}: usage: [--base <ref> | --base-merge-parent]`
   }
   if (args[0] === '--base' && args[1].startsWith('-')) {
     return `${PREFIX}: --base value must be a ref, not an option: ${args[1]}`
@@ -396,9 +413,9 @@ export function main(args) {
     return 2
   }
   chdir(git(['rev-parse', '--show-toplevel']).trim())
-  const explicit = args[0] === '--base'
-  const base = explicit ? git(['merge-base', args[1], 'HEAD']).trim() : originMergeBase()
-  const messages = rangeMessages(explicit ? args[1] : base)
+  const explicit = args[0] === '--base-merge-parent' ? mergeParentBase() : args[1]
+  const base = explicit ? git(['merge-base', explicit, 'HEAD']).trim() : originMergeBase()
+  const messages = rangeMessages(explicit ?? base)
   const { manifest, errors } = parseManifest(readFileSync(MANIFEST_PATH, 'utf8'))
   const findings = [...errors]
   const baseManifest = readBaseManifest(base)

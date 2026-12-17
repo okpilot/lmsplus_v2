@@ -6,7 +6,7 @@ import { groupAddLabel } from '../_utils/popup-copy'
 import { PopupFooter } from './popup-parts'
 
 /** Most people one Add people call may send. */
-export const MAX_ADD = 500
+const MAX_ADD = 500
 
 export type AddGroup = { id: string; name: string; activeNew: number; deactivatedNew: number }
 

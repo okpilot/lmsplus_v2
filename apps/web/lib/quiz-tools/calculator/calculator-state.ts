@@ -1,8 +1,8 @@
 import { type AngleMode, evaluateExpression, LIMIT, MAX_INPUT_LENGTH } from './evaluate'
 import { formatDms, formatNumber } from './format'
 
-export type CalculatorStatus = 'editing' | 'result' | 'error'
-export type ResultFormat = 'decimal' | 'dms'
+type CalculatorStatus = 'editing' | 'result' | 'error'
+type ResultFormat = 'decimal' | 'dms'
 export type CalculatorState = {
   input: string
   result: string | null

@@ -218,5 +218,10 @@ export const E2E_REDTEAM_QS_STUDENT_PASSWORD = 'redteam-qs-paging-student-2026!'
 export const E2E_REDTEAM_LIVE_EXAM_MARKER = '[E2E_REDTEAM_LIVE_EXAM]'
 // sitting close guard spec (Vectors RI, RJ, RK, RL, RM, #1397): written into fixture quiz_sessions as `config.e2e_marker`.
 export const E2E_REDTEAM_CLOSE_GUARD_MARKER = '[E2E_REDTEAM_CLOSE_GUARD]'
+// audit-event-forgery spec (#2167): marks the attacker-owned audit_events rows (event_type
+// `e2e.redteam_marker`, `metadata.marker`) that the UPDATE/DELETE immutability tests target.
+export const E2E_REDTEAM_AUDIT_EVENT_TYPE = 'e2e.redteam_marker'
+export const E2E_REDTEAM_AUDIT_UPDATE_MARKER = '[E2E_REDTEAM] audit-update-immutable'
+export const E2E_REDTEAM_AUDIT_DELETE_MARKER = '[E2E_REDTEAM] audit-delete-immutable'
 // GET /api/quiz/comments route spec (Vectors RS, RT, RU, RV, #1527): question_comments.body prefix.
 export const E2E_REDTEAM_COMMENT_ROUTE_MARKER = '[E2E_REDTEAM] comment-route fixture'

@@ -15,7 +15,8 @@
 // value containing `\` or `''` aborts. `timeout-minutes` is not enforced locally (CI enforces it).
 // `continue-on-error`, `container`, `services` and `strategy` abort.
 // `if:` is not evaluated — every step runs; the PR base becomes `origin/master` (run `git fetch origin` first).
-// `${{ github.event.pull_request.base.sha }}` is the only substituted expression; any other `${{ }}`
+// `${{ github.event.pull_request.base.sha }}` is the only substituted expression, and the flag
+// `--base-merge-parent` in a step's `run:` becomes `--base origin/master`; any other `${{ }}`
 // in a step's `run:` or an `env:`, a non-scalar `env:`, `defaults:`, `working-directory`, `shell`,
 // `container`, `services` or `strategy` aborts before anything runs.
 
@@ -27,6 +28,7 @@ import { jobScope, jobSteps, parseEnv } from './ci-run-steps.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const BASE_EXPR = /\$\{\{\s*github\.event\.pull_request\.base\.sha\s*\}\}/g
+const MERGE_PARENT_FLAG = /--base-merge-parent\b/g
 const ANY_EXPR = /\$\{\{.*?\}\}/g
 
 function usage(msg) {
@@ -70,7 +72,9 @@ for (const [index, s] of steps.entries()) {
     continue
   }
   const name = s.name ?? s.run.split('\n')[0].trim()
-  const cmd = s.run.replace(BASE_EXPR, 'origin/master')
+  const cmd = s.run
+    .replace(BASE_EXPR, 'origin/master')
+    .replace(MERGE_PARENT_FLAG, '--base origin/master')
   for (const k of s.unsupported) problems.push(`step "${name}": ${k} is not supported`)
   const { vars, problems: ps } = parseEnv(s.env)
   for (const p of ps) problems.push(`step "${name}": ${p}`)
