@@ -109,3 +109,101 @@ describe('seed-e2e accepts other local hosts', () => {
     expect(logArgs(errors).some((a) => a.includes('Refusing'))).toBe(false)
   })
 })
+
+const FLAG_SCRIPTS = [
+  { script: 'cleanup-orphaned-draft-sessions', args: [] as string[] },
+  { script: 'import-questions', args: ['--file', '/virtual/q.json'] },
+]
+
+const QUESTION_FILE = JSON.stringify([
+  {
+    question_number: '1',
+    subject: '010',
+    subject_name: 'Air Law',
+    topic: null,
+    topic_name: null,
+    subtopic: null,
+    subtopic_name: null,
+    lo_reference: null,
+    question_text: 'Q?',
+    question_image_url: null,
+    options: [
+      { id: 'a', text: 'A' },
+      { id: 'b', text: 'B' },
+      { id: 'c', text: 'C' },
+      { id: 'd', text: 'D' },
+    ],
+    correct_option_id: 'a',
+    explanation_text: 'E',
+    explanation_image_url: null,
+    difficulty: null,
+  },
+])
+
+async function runWithFlags(script: string, url: string, args: string[]) {
+  vi.resetModules()
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', url)
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', KEY)
+  const origArgv = process.argv
+  process.argv = ['node', script, ...args]
+  vi.stubGlobal('fetch', () => {
+    throw new Error('network-blocked')
+  })
+  const createClient = vi.fn(() => {
+    throw new ClientReached('createClient')
+  })
+  let exits = 0
+  const exit = vi.spyOn(process, 'exit').mockImplementation((() => {
+    if (exits++ === 0 && createClient.mock.calls.length === 0) throw new Halt('exit')
+  }) as never)
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(console, 'log').mockImplementation(() => {})
+  vi.doMock('@supabase/supabase-js', () => ({ createClient }))
+  vi.doMock('node:fs', async (orig) => ({
+    ...(await orig<typeof import('node:fs')>()),
+    readFileSync: (p: unknown) => (String(p).endsWith('q.json') ? QUESTION_FILE : ''),
+  }))
+  vi.doMock('dotenv', () => ({ config: () => ({}), parse: () => ({}) }))
+  const imported = import(`./${script}.ts`).then(
+    () => undefined,
+    (e: unknown) => e,
+  )
+  await imported
+  return { exit, errors, createClient, restore: () => (process.argv = origArgv) }
+}
+
+describe.each(FLAG_SCRIPTS)('$script --force-remote guard', ({ script, args }) => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+  afterEach(cleanup)
+
+  it('exits 1 naming LOCAL when --force-remote targets a local URL, before any client is built', async () => {
+    const { exit, errors, createClient, restore } = await runWithFlags(
+      script,
+      'http://localhost:54321',
+      [...args, '--force-remote'],
+    )
+    try {
+      await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1))
+      expect(createClient).not.toHaveBeenCalled()
+      const lines = logArgs(errors)
+      expect(lines.some((a) => a.includes('LOCAL'))).toBe(true)
+      expect(lines.some((a) => a.includes('localhost'))).toBe(true)
+      for (const a of lines) expect(a).not.toContain(KEY)
+    } finally {
+      restore()
+    }
+  })
+
+  it('still refuses a non-local URL without --force-remote', async () => {
+    const { exit, errors, createClient, restore } = await runWithFlags(script, REMOTE, args)
+    try {
+      await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1))
+      expect(createClient).not.toHaveBeenCalled()
+      expect(logArgs(errors).some((a) => a.includes('Refusing'))).toBe(true)
+    } finally {
+      restore()
+    }
+  })
+})

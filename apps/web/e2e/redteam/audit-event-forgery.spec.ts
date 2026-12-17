@@ -14,6 +14,7 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { must } from '../helpers/narrow'
 import { getAdminClient } from '../helpers/supabase'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { USER_CONSENTS_FORGED_VERSION } from './helpers/seed-consent'
@@ -83,8 +84,9 @@ test.describe('Red Team: Audit Event Forgery', () => {
       return
     }
 
-    const targetEventId = events[0].id
-    const originalMetadata = events[0].metadata
+    const target = must(events[0], 'audit event')
+    const targetEventId = target.id
+    const originalMetadata = target.metadata
 
     await attackerClient
       .from('audit_events')
@@ -113,7 +115,7 @@ test.describe('Red Team: Audit Event Forgery', () => {
       return
     }
 
-    const targetEventId = events[0].id
+    const targetEventId = must(events[0], 'audit event').id
 
     await attackerClient.from('audit_events').delete().eq('id', targetEventId)
 
