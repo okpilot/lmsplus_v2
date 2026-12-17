@@ -123,7 +123,7 @@ type Q = Rows & {
   maybeSingle: () => Rows
 }
 
-export type SittingEmailRow = {
+type SittingEmailRow = {
   codeId: string
   code: string
   studentName: string | null

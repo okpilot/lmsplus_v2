@@ -5,7 +5,7 @@ import { expandDocDirectives } from './roadmap-list'
 
 export const REPO_URL = 'https://github.com/okpilot/lmsplus_v2'
 
-export type DocSectionId = 'start' | 'students' | 'admin' | 'account' | 'planned'
+type DocSectionId = 'start' | 'students' | 'admin' | 'account' | 'planned'
 
 export type DocStatus = 'live' | 'building' | 'planned'
 
@@ -36,7 +36,7 @@ export type DocSearchEntry = {
   sections: { id: string; heading: string; text: string }[]
 }
 
-export const DOC_SECTIONS: { id: DocSectionId; label: string }[] = [
+const DOC_SECTIONS: { id: DocSectionId; label: string }[] = [
   { id: 'start', label: 'Start' },
   { id: 'students', label: 'For students' },
   { id: 'admin', label: 'For administrators' },
