@@ -34,14 +34,16 @@ const sitting = (status: string) => ({
   invigilatorName: 'Ann Instructor',
 })
 
-const edit = (status: string) =>
-  render(
+const edit = (status: string) => {
+  window.history.replaceState(null, '', '/app/admin/internal-exams?tab=sittings&dlg=edit')
+  return render(
     <SittingFormDialog
       mode="edit"
       sitting={sitting(status) as never}
       invigilators={invigilators as never}
     />,
   )
+}
 
 beforeEach(() => vi.resetAllMocks())
 afterEach(() => vi.restoreAllMocks())

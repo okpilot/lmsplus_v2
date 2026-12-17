@@ -4,7 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mockPush = vi.hoisted(() => vi.fn())
 const mockReplace = vi.hoisted(() => vi.fn())
 const mockBack = vi.hoisted(() => vi.fn())
-const mockSearch = vi.hoisted(() => ({ value: 'tab=sittings&scope=open' }))
+const mockSearch = vi.hoisted(() => {
+  let snapshot = 'tab=sittings&scope=open'
+  return {
+    get value() {
+      return snapshot
+    },
+    set value(next: string) {
+      snapshot = next
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `/app/admin/internal-exams${next ? `?${next}` : ''}`,
+      )
+    },
+  }
+})
 const history = vi.hoisted(() => ({ stack: [] as string[] }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush, replace: mockReplace, back: mockBack }),
@@ -187,6 +202,53 @@ describe('useDialogParam with a pre-written history entry', () => {
     window.history.replaceState({ __NA: true, _N: true }, '')
     openThenClose()
     expect(mockBack).toHaveBeenCalledTimes(1)
+    expect(mockReplace).not.toHaveBeenCalled()
+  })
+})
+
+describe('useDialogParam over an uncommitted entry', () => {
+  const PATH = '/app/admin/internal-exams'
+
+  beforeEach(() => {
+    mockSearch.value = 'tab=people'
+    window.history.replaceState({ _N: true }, '', `${PATH}?tab=people&q=abc`)
+  })
+
+  afterEach(() => {
+    window.history.replaceState(null, '')
+  })
+
+  it('opens by replacing the live URL, keeping a filter the snapshot lacks', () => {
+    const { result } = renderHook(() => useDialogParam())
+    act(() => result.current.open('new'))
+    expect(mockReplace).toHaveBeenCalledWith(`${PATH}?tab=people&q=abc&dlg=new`, {
+      scroll: false,
+    })
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  it('closes by replacing with the live filters, without history back', () => {
+    const { result, rerender } = renderHook(() => useDialogParam())
+    act(() => result.current.open('new'))
+    mockSearch.value = 'tab=people&dlg=new'
+    window.history.replaceState({ _N: true }, '', `${PATH}?tab=people&q=abc&dlg=new`)
+    rerender()
+    act(() => result.current.close())
+    expect(mockReplace).toHaveBeenLastCalledWith(`${PATH}?tab=people&q=abc`, { scroll: false })
+    expect(mockBack).not.toHaveBeenCalled()
+  })
+
+  it('consumeOpenedHere is false after opening over an uncommitted entry', () => {
+    const { result } = renderHook(() => useDialogParam())
+    act(() => result.current.open('new'))
+    expect(result.current.consumeOpenedHere()).toBe(false)
+  })
+
+  it('opens by pushing when the entry is committed', () => {
+    window.history.replaceState({ __NA: true, _N: true }, '', `${PATH}?tab=people&q=abc`)
+    const { result } = renderHook(() => useDialogParam())
+    act(() => result.current.open('new'))
+    expect(mockPush).toHaveBeenCalledWith(`${PATH}?tab=people&q=abc&dlg=new`, { scroll: false })
     expect(mockReplace).not.toHaveBeenCalled()
   })
 })

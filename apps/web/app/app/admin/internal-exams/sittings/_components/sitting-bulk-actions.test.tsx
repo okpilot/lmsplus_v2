@@ -48,7 +48,10 @@ function ui(selection: { ids: string[]; all: boolean }, over: Over = {}) {
   return props
 }
 
-beforeEach(() => vi.resetAllMocks())
+beforeEach(() => {
+  vi.resetAllMocks()
+  window.history.replaceState(null, '', '/app/admin/internal-exams?tab=sittings')
+})
 
 describe('SittingBulkActions Select all link (AC 29)', () => {
   it('shows Select all {candidates} once the whole page is ticked', () => {

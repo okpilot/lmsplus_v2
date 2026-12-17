@@ -1,11 +1,12 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { startTransition, useCallback, useOptimistic, useState } from 'react'
 import { useUpdateSearchParams } from '@/app/app/_hooks/use-update-search-params'
 import { Input } from '@/components/ui/input'
 import type { SyllabusTree } from '../../syllabus/types'
 import type { QuestionFilters } from '../types'
 import { QuestionFilterSelects } from './question-filter-selects'
+import { nextShownFilters } from './question-filters-shown'
 
 type Props = {
   tree: SyllabusTree
@@ -16,6 +17,7 @@ const ALL = '__all__'
 
 export function QuestionFiltersBar({ tree, filters }: Readonly<Props>) {
   const updateSearchParams = useUpdateSearchParams()
+  const [shown, setShown] = useOptimistic(filters)
   const [searchText, setSearchText] = useState(filters.search ?? '')
 
   const updateFilter = useCallback(
@@ -29,22 +31,23 @@ export function QuestionFiltersBar({ tree, filters }: Readonly<Props>) {
         updates.subtopicId = null
       }
       if (key === 'topicId') updates.subtopicId = null
-      updateSearchParams(updates)
+      startTransition(() => {
+        setShown(nextShownFilters(shown, key, value))
+        updateSearchParams(updates)
+      })
     },
-    [updateSearchParams],
+    [updateSearchParams, setShown, shown],
   )
 
   return (
     <div className="flex flex-wrap items-center gap-3">
       <QuestionFilterSelects
         tree={tree}
-        subjectId={filters.subjectId ?? ALL}
-        topicId={filters.topicId ?? ALL}
-        subtopicId={filters.subtopicId ?? ALL}
-        status={filters.status ?? ALL}
-        hasCalculations={
-          filters.hasCalculations === undefined ? ALL : String(filters.hasCalculations)
-        }
+        subjectId={shown.subjectId ?? ALL}
+        topicId={shown.topicId ?? ALL}
+        subtopicId={shown.subtopicId ?? ALL}
+        status={shown.status ?? ALL}
+        hasCalculations={shown.hasCalculations === undefined ? ALL : String(shown.hasCalculations)}
         onFilterChange={updateFilter}
       />
 
