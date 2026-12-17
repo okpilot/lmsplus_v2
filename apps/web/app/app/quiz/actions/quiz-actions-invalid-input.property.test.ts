@@ -440,6 +440,10 @@ describe('endDiscovery with arbitrary input', () => {
         expect(mockFrom).toHaveBeenCalledWith('quiz_sessions')
         const eqs = calls.filter(([method]) => method === 'eq').map(([, args]) => args)
         expect(eqs).toContainEqual(['student_id', USER_ID])
+        expect(eqs).toContainEqual(['mode', 'discovery'])
+        const iss = calls.filter(([method]) => method === 'is').map(([, args]) => args)
+        expect(iss).toContainEqual(['ended_at', null])
+        expect(iss).toContainEqual(['deleted_at', null])
         const sessionId = (raw as { sessionId?: string } | undefined)?.sessionId
         if (sessionId) expect(eqs).toContainEqual(['id', sessionId])
         else expect(eqs.some(([column]) => column === 'id')).toBe(false)
