@@ -68,10 +68,51 @@ describe('settleOverdueInternalExam', () => {
     expect(mockRedirect).not.toHaveBeenCalledWith(`/app/internal-exam/report?session=${SESSION_ID}`)
   })
 
-  it('sends the student back to the block page when the exam is not overdue yet', async () => {
+  it('tells the student to wait when the database says the time is not over yet', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'session is not overdue' } })
 
+    const result = await run(SESSION_ID)
+
+    expect(result).toEqual({
+      success: false,
+      error: 'Your time is not over yet. Try again in a few seconds.',
+    })
+    expect(mockRedirect).not.toHaveBeenCalled()
+  })
+
+  it('tells the student the account is inactive when the user is not found or inactive', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'user not found or inactive' } })
+
+    const result = await run(SESSION_ID)
+
+    expect(result).toEqual({
+      success: false,
+      error: 'Your account is no longer active. Please contact your administrator.',
+    })
+    expect(mockRedirect).not.toHaveBeenCalled()
+  })
+
+  it('sends the student back to the block page when the session is not found or not accessible', async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { message: 'session not found or not accessible' },
+    })
+
     await expect(run(SESSION_ID)).rejects.toThrow('NEXT_REDIRECT:/app/exam-running')
+    expect(mockRedirect).toHaveBeenCalledWith('/app/exam-running')
+  })
+
+  it('does not treat a message that merely contains a known error text as that error', async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { message: 'wrapped: session is not overdue (details)' },
+    })
+
+    const result = await run(SESSION_ID).catch((e: unknown) => e)
+
+    expect(mockRedirect).not.toHaveBeenCalled()
+    expect(result).toEqual(expect.objectContaining({ success: false }))
+    expect(JSON.stringify(result)).not.toContain('not over yet')
   })
 
   it('returns an error result and logs on any other database error, without a redirect', async () => {

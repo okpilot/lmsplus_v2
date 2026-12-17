@@ -1,4 +1,5 @@
 import type { createServerSupabaseClient } from '@repo/db/server'
+import { isSessionOverdue } from '@/lib/session-deadline'
 
 type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 
@@ -32,4 +33,45 @@ export async function getLiveInternalExamId(
 /** True while the caller has a live internal exam. Fails closed like getLiveInternalExamId. */
 export async function hasLiveInternalExam(supabase: SupabaseClient): Promise<boolean> {
   return (await getLiveInternalExamId(supabase)) !== null
+}
+
+/** True when the attempt is past its deadline. Fails open: a read error, a missing row or limit is not overdue. */
+async function isAttemptOverdue(
+  supabase: SupabaseClient,
+  sessionId: string,
+  signal: AbortSignal,
+): Promise<boolean> {
+  try {
+    const { data, error } = await supabase
+      .from('quiz_sessions')
+      .select('started_at, time_limit_seconds, extra_seconds')
+      .eq('id', sessionId)
+      .abortSignal(signal)
+      .maybeSingle()
+    if (error) {
+      console.error('[getLiveInternalExamState] Session read failed:', error.message)
+      return false
+    }
+    if (
+      !data ||
+      typeof data.started_at !== 'string' ||
+      typeof data.time_limit_seconds !== 'number'
+    ) {
+      return false
+    }
+    return isSessionOverdue(data.started_at, data.time_limit_seconds, data.extra_seconds ?? 0)
+  } catch (e) {
+    console.error('[getLiveInternalExamState] Session read threw:', e)
+    return false
+  }
+}
+
+/** The caller's live internal exam and whether it is past its deadline, or null (#2207). The live-exam RPC fails closed; the row read fails open. */
+export async function getLiveInternalExamState(
+  supabase: SupabaseClient,
+  signal: AbortSignal,
+): Promise<{ sessionId: string; overdue: boolean } | null> {
+  const sessionId = await getLiveInternalExamId(supabase, signal)
+  if (!sessionId) return null
+  return { sessionId, overdue: await isAttemptOverdue(supabase, sessionId, signal) }
 }

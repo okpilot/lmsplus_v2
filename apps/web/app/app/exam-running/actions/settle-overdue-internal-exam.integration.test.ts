@@ -116,13 +116,17 @@ describe('settleOverdueInternalExam (integration)', () => {
     expect(after).toEqual([])
   })
 
-  it('writes nothing and returns to the block page when the attempt is not overdue', async () => {
+  it('writes nothing and tells the student to wait when the attempt is not overdue', async () => {
     const id = await seed(10)
     await signInAs(email, password)
 
-    const { target } = await runAction(id)
+    const { target, result } = await runAction(id)
 
-    expect(target).toBe('/app/exam-running')
+    expect(target).toBeNull()
+    expect(result).toEqual({
+      success: false,
+      error: 'Your time is not over yet. Try again in a few seconds.',
+    })
     expect((await sessionRow(id)).ended_at).toBeNull()
     const { data: audit } = await admin
       .from('audit_events')
