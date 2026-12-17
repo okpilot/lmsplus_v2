@@ -138,6 +138,14 @@ describe('GET /api/quiz/session-answer', () => {
     expect(await res.json()).toEqual({ status: 'open', answer: { selected: 'b' } })
   })
 
+  it('returns 404 not_found for a Discovery session that holds an answer for the asked question', async () => {
+    m.rpc.mockResolvedValue({ data: progress({ mode: 'discovery' }), error: null })
+    const res = await GET(request())
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'not_found' })
+    expect(res.headers.get('Cache-Control')).toBe(NO_STORE)
+  })
+
   it('returns answer null when the session holds no row for a valid questionId', async () => {
     const res = await GET(request(`?sessionId=${SESSION}&questionId=${Q_ABSENT}`))
     expect(res.status).toBe(200)

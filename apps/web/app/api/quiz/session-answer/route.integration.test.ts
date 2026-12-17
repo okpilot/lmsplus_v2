@@ -27,6 +27,7 @@ let questionIds: string[] = []
 let ownOpen = ''
 let foreign = ''
 let discarded = ''
+let discovery = ''
 let endedWhileLive = ''
 
 async function mkUser(key: string): Promise<void> {
@@ -84,7 +85,7 @@ async function call(key: string, sessionId: string, questionId: string) {
 describe('GET /api/quiz/session-answer (app-layer integration)', () => {
   beforeAll(async () => {
     orgId = await createTestOrg({ admin, name: `int-sa ${suffix}`, slug: `int-sa-${suffix}` })
-    for (const k of ['own', 'other', 'disc', 'live']) await mkUser(k)
+    for (const k of ['own', 'other', 'disc', 'live', 'dmode']) await mkUser(k)
     refs = await seedReferenceData({
       admin,
       subjectCode: `SA_${suffix}`,
@@ -111,6 +112,9 @@ describe('GET /api/quiz/session-answer (app-layer integration)', () => {
 
     discarded = await mkSession('disc', 'quick_quiz', { deleted_at: new Date().toISOString() })
     await mkProgress('disc', discarded, 0, { selected: 'disc-a' })
+
+    discovery = await mkSession('dmode', 'discovery')
+    await mkProgress('dmode', discovery, 0, { selected: 'disc-mode-a' })
 
     // Ended practice session while the same student has a live internal exam: answers blank (#1397).
     endedWhileLive = await mkSession('live', 'quick_quiz', { ended_at: new Date().toISOString() })
@@ -141,6 +145,12 @@ describe('GET /api/quiz/session-answer (app-layer integration)', () => {
 
   it('returns 404 for another student session', async () => {
     const { status, body } = await call('own', foreign, questionIds[0] as string)
+    expect(status).toBe(404)
+    expect(body).toEqual({ error: 'not_found' })
+  })
+
+  it('returns 404 for the own Discovery session', async () => {
+    const { status, body } = await call('dmode', discovery, questionIds[0] as string)
     expect(status).toBe(404)
     expect(body).toEqual({ error: 'not_found' })
   })

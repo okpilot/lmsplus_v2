@@ -12,6 +12,7 @@ const QuerySchema = z.object({
 
 const ProgressPayload = z.object({
   status: z.enum(['open', 'saved', 'ended', 'discarded']),
+  mode: z.string(),
   answers: z.array(z.object({ question_id: z.string(), answer: z.unknown() })),
 })
 
@@ -48,6 +49,7 @@ export async function GET(request: Request) {
     console.error('[session-answer] progress shape:', progress.error.message)
     return json({ error: 'server_error' }, 500)
   }
+  if (progress.data.mode === 'discovery') return json({ error: 'not_found' }, 404)
   const questionId = query.data.questionId[0].toLowerCase()
   const row = progress.data.answers.find((a) => a.question_id === questionId)
   return json({ status: progress.data.status, answer: row?.answer ?? null })
