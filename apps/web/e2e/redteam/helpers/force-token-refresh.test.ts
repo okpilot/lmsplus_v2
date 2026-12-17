@@ -7,6 +7,7 @@
  * only at the E2E level (redteam Playwright suite).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { must } from '../../helpers/narrow'
 import {
   baseKeyOf,
   chunkValue,
@@ -190,28 +191,28 @@ describe('chunkValue', () => {
     const value = 'a'.repeat(MAX_CHUNK_SIZE)
     const result = chunkValue(BASE_KEY, value)
     expect(result).toHaveLength(1)
-    expect(result[0].name).toBe(BASE_KEY)
-    expect(result[0].value).toBe(value)
+    expect(must(result[0], 'chunk 0').name).toBe(BASE_KEY)
+    expect(must(result[0], 'chunk 0').value).toBe(value)
   })
 
   it('splits into two chunks when value exceeds MAX_CHUNK_SIZE by one byte', () => {
     const value = 'a'.repeat(MAX_CHUNK_SIZE + 1)
     const result = chunkValue(BASE_KEY, value)
     expect(result).toHaveLength(2)
-    expect(result[0].name).toBe(`${BASE_KEY}.0`)
-    expect(result[0].value).toHaveLength(MAX_CHUNK_SIZE)
-    expect(result[1].name).toBe(`${BASE_KEY}.1`)
-    expect(result[1].value).toHaveLength(1)
+    expect(must(result[0], 'chunk 0').name).toBe(`${BASE_KEY}.0`)
+    expect(must(result[0], 'chunk 0').value).toHaveLength(MAX_CHUNK_SIZE)
+    expect(must(result[1], 'chunk 1').name).toBe(`${BASE_KEY}.1`)
+    expect(must(result[1], 'chunk 1').value).toHaveLength(1)
   })
 
   it('splits into three chunks when value spans two full chunks plus one byte', () => {
     const value = 'a'.repeat(2 * MAX_CHUNK_SIZE + 1)
     const result = chunkValue(BASE_KEY, value)
     expect(result).toHaveLength(3)
-    expect(result[0].name).toBe(`${BASE_KEY}.0`)
-    expect(result[1].name).toBe(`${BASE_KEY}.1`)
-    expect(result[2].name).toBe(`${BASE_KEY}.2`)
-    expect(result[2].value).toHaveLength(1)
+    expect(must(result[0], 'chunk 0').name).toBe(`${BASE_KEY}.0`)
+    expect(must(result[1], 'chunk 1').name).toBe(`${BASE_KEY}.1`)
+    expect(must(result[2], 'chunk 2').name).toBe(`${BASE_KEY}.2`)
+    expect(must(result[2], 'chunk 2').value).toHaveLength(1)
   })
 
   it('reconstructing chunks returns the original value', () => {
@@ -225,8 +226,8 @@ describe('chunkValue', () => {
   it('handles an empty string as a single un-chunked cookie with empty value', () => {
     const result = chunkValue(BASE_KEY, '')
     expect(result).toHaveLength(1)
-    expect(result[0].name).toBe(BASE_KEY)
-    expect(result[0].value).toBe('')
+    expect(must(result[0], 'chunk 0').name).toBe(BASE_KEY)
+    expect(must(result[0], 'chunk 0').value).toBe('')
   })
 })
 
