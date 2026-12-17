@@ -153,6 +153,14 @@ vi.mock('./ordering-input', () => ({
 
 import { QuizMainPanel } from './quiz-main-panel'
 
+const NO_COMMENTS = {
+  comments: [],
+  isLoading: false,
+  error: null,
+  addComment: vi.fn(),
+  removeComment: vi.fn(),
+}
+
 // ---- Helpers ---------------------------------------------------------------
 
 function makeState(overrides: Partial<QuizState> = {}): QuizState {
@@ -205,47 +213,91 @@ describe('QuizMainPanel', () => {
 
   it('returns null when question is absent', () => {
     const s = makeState({ question: undefined })
-    const { container } = render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+    const { container } = render(
+      <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+    )
     expect(container.firstChild).toBeNull()
   })
 
   it('renders the question card with the current question text on the question tab', () => {
-    render(<QuizMainPanel s={makeState()} activeTab="question" userId="test-user-id" />)
+    render(
+      <QuizMainPanel
+        comments={NO_COMMENTS}
+        s={makeState()}
+        activeTab="question"
+        userId="test-user-id"
+      />,
+    )
     expect(screen.getByTestId('question-card')).toHaveTextContent('What is lift?')
   })
 
   it('renders answer options on the question tab', () => {
-    render(<QuizMainPanel s={makeState()} activeTab="question" userId="test-user-id" />)
+    render(
+      <QuizMainPanel
+        comments={NO_COMMENTS}
+        s={makeState()}
+        activeTab="question"
+        userId="test-user-id"
+      />,
+    )
     expect(screen.getByTestId('answer-options')).toBeInTheDocument()
   })
 
   it('shows error alert when s.error is set on the question tab', () => {
     const s = makeState({ error: 'Something went wrong' })
-    render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+    render(
+      <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+    )
     expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong')
     expect(screen.getByText('Something went wrong').parentElement).toHaveClass('bg-danger-soft')
   })
 
   it('does not render error alert when s.error is null', () => {
     render(
-      <QuizMainPanel s={makeState({ error: null })} activeTab="question" userId="test-user-id" />,
+      <QuizMainPanel
+        comments={NO_COMMENTS}
+        s={makeState({ error: null })}
+        activeTab="question"
+        userId="test-user-id"
+      />,
     )
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('renders QuizTabContent instead of question card when tab is not question', () => {
-    render(<QuizMainPanel s={makeState()} activeTab="explanation" userId="test-user-id" />)
+    render(
+      <QuizMainPanel
+        comments={NO_COMMENTS}
+        s={makeState()}
+        activeTab="explanation"
+        userId="test-user-id"
+      />,
+    )
     expect(screen.getByTestId('quiz-tab-content')).toBeInTheDocument()
     expect(screen.queryByTestId('question-card')).not.toBeInTheDocument()
   })
 
   it('renders QuizTabContent for the comments tab', () => {
-    render(<QuizMainPanel s={makeState()} activeTab="comments" userId="test-user-id" />)
+    render(
+      <QuizMainPanel
+        comments={NO_COMMENTS}
+        s={makeState()}
+        activeTab="comments"
+        userId="test-user-id"
+      />,
+    )
     expect(screen.getByTestId('quiz-tab-content')).toBeInTheDocument()
   })
 
   it('renders QuizTabContent for the statistics tab', () => {
-    render(<QuizMainPanel s={makeState()} activeTab="statistics" userId="test-user-id" />)
+    render(
+      <QuizMainPanel
+        comments={NO_COMMENTS}
+        s={makeState()}
+        activeTab="statistics"
+        userId="test-user-id"
+      />,
+    )
     expect(screen.getByTestId('quiz-tab-content')).toBeInTheDocument()
   })
 
@@ -254,6 +306,7 @@ describe('QuizMainPanel', () => {
       const onSelectionChange = vi.fn()
       render(
         <QuizMainPanel
+          comments={NO_COMMENTS}
           s={makeState()}
           activeTab="question"
           userId="test-user-id"
@@ -269,6 +322,7 @@ describe('QuizMainPanel', () => {
       const onSelectionChange = vi.fn()
       render(
         <QuizMainPanel
+          comments={NO_COMMENTS}
           s={makeState()}
           activeTab="explanation"
           userId="test-user-id"
@@ -298,7 +352,9 @@ describe('QuizMainPanel', () => {
           diagram_config: null,
         },
       } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       expect(screen.getByTestId('short-answer-input')).toBeInTheDocument()
       expect(screen.queryByTestId('answer-options')).not.toBeInTheDocument()
       expect(screen.queryByTestId('dialog-fill-input')).not.toBeInTheDocument()
@@ -323,7 +379,9 @@ describe('QuizMainPanel', () => {
         },
         handleTextAnswer,
       } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       await userEvent.click(screen.getByTestId('short-answer-submit'))
       expect(handleTextAnswer).toHaveBeenCalledWith('cleared to land')
     })
@@ -347,7 +405,9 @@ describe('QuizMainPanel', () => {
         },
         handleDialogFillAnswer,
       } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       await userEvent.click(screen.getByTestId('dialog-fill-submit'))
       expect(handleDialogFillAnswer).toHaveBeenCalledWith([{ index: 0, text: 'alpha' }])
     })
@@ -369,7 +429,9 @@ describe('QuizMainPanel', () => {
           diagram_config: null,
         },
       } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       expect(screen.getByTestId('dialog-fill-input')).toBeInTheDocument()
       expect(screen.queryByTestId('answer-options')).not.toBeInTheDocument()
       expect(screen.queryByTestId('short-answer-input')).not.toBeInTheDocument()
@@ -394,7 +456,9 @@ describe('QuizMainPanel', () => {
           diagram_config: null,
         },
       } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       expect(screen.queryByTestId('question-card')).not.toBeInTheDocument()
       expect(screen.queryByText('Engine start-up at Portoroz.')).not.toBeInTheDocument()
       expect(screen.getByTestId('dialog-fill-input')).toBeInTheDocument()
@@ -420,7 +484,9 @@ describe('QuizMainPanel', () => {
           diagram_config: null,
         },
       } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       expect(await screen.findByTestId('ordering-input')).toBeInTheDocument()
       expect(screen.queryByTestId('answer-options')).not.toBeInTheDocument()
       expect(screen.queryByTestId('dialog-fill-input')).not.toBeInTheDocument()
@@ -448,7 +514,9 @@ describe('QuizMainPanel', () => {
         },
         handleOrderingAnswer,
       } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       await userEvent.click(await screen.findByTestId('ordering-submit'))
       expect(handleOrderingAnswer).toHaveBeenCalledWith(['b', 'a'])
     })
@@ -476,7 +544,9 @@ describe('QuizMainPanel', () => {
         existingAnswer: { order: ['a', 'b'], responseTimeMs: 700 },
         handleOrderingAnswer,
       } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       expect(await screen.findByTestId('ordering-input')).toHaveAttribute('data-submitted', 'true')
       // The prior arrangement must be forwarded so the per-slot badges align on revisit.
       expect(await screen.findByTestId('ordering-input')).toHaveAttribute(
@@ -512,7 +582,9 @@ describe('QuizMainPanel', () => {
           diagram_config: null,
         },
       } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       // The item ids from question.ordering_items must reach OrderingInput unchanged.
       expect((await screen.findByTestId('ordering-input')).getAttribute('data-items')).toBe(
         JSON.stringify(['a', 'b']),
@@ -536,7 +608,9 @@ describe('QuizMainPanel', () => {
           diagram_config: null,
         },
       } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       expect(screen.getByTestId('answer-options')).toBeInTheDocument()
       expect(screen.queryByTestId('short-answer-input')).not.toBeInTheDocument()
       expect(screen.queryByTestId('dialog-fill-input')).not.toBeInTheDocument()
@@ -563,7 +637,9 @@ describe('QuizMainPanel', () => {
           diagram_config: null,
         },
       } as unknown as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       expect(screen.getByRole('alert')).toHaveTextContent('not yet supported')
       expect(screen.queryByTestId('answer-options')).not.toBeInTheDocument()
     })
@@ -587,7 +663,9 @@ describe('QuizMainPanel', () => {
         answering: true,
         submitting: false,
       } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       const input = screen.getByTestId('short-answer-input')
       // A session-level submit is not in flight, so the field stays editable...
       expect(input).toHaveAttribute('data-disabled', 'false')
@@ -620,7 +698,9 @@ describe('QuizMainPanel', () => {
           explanationImageUrl: null,
         },
       } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       const input = screen.getByTestId('short-answer-input')
       expect(input).toHaveAttribute('data-submitted-text', 'cleared')
       expect(input).toHaveAttribute('data-is-correct', 'false')
@@ -651,7 +731,9 @@ describe('QuizMainPanel', () => {
           explanationImageUrl: null,
         },
       } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       const input = screen.getByTestId('short-answer-input')
       expect(input).toHaveAttribute('data-is-correct', '')
     })
@@ -675,7 +757,9 @@ describe('QuizMainPanel', () => {
           diagram_config: null,
         },
       } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       expect(screen.getByTestId('short-answer-input')).toBeEnabled()
       expect(screen.queryByText(/not yet supported/i)).not.toBeInTheDocument()
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -702,7 +786,9 @@ describe('QuizMainPanel', () => {
           responseTimeMs: 600,
         },
       } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       const input = screen.getByTestId('dialog-fill-input')
       expect(input).toHaveAttribute('data-submitted', 'true')
       // data-submitted alone is driven by the `submitted` prop, which predates the resume fix —
@@ -728,7 +814,9 @@ describe('QuizMainPanel', () => {
       // answering=true means a checkAnswer RPC is in flight for some question.
       // submitting=false means the final session submit has not been triggered.
       const s = makeState({ answering: true, submitting: false } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       expect(screen.getByTestId('answer-options')).toHaveAttribute('data-disabled', 'false')
     })
 
@@ -736,7 +824,9 @@ describe('QuizMainPanel', () => {
       // submitting=true means the final quiz submission RPC is in flight —
       // no more answers should be accepted.
       const s = makeState({ answering: false, submitting: true } as Partial<QuizState>)
-      render(<QuizMainPanel s={s} activeTab="question" userId="test-user-id" />)
+      render(
+        <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="test-user-id" />,
+      )
       expect(screen.getByTestId('answer-options')).toHaveAttribute('data-disabled', 'true')
     })
   })
@@ -747,6 +837,7 @@ describe('QuizMainPanel — unconfirmed notice', () => {
     const s = makeState({ isExam: true } as Partial<QuizState>)
     render(
       <QuizMainPanel
+        comments={NO_COMMENTS}
         s={s}
         activeTab="question"
         userId="test-user-id"

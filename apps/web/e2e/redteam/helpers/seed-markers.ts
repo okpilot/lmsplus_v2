@@ -225,3 +225,5 @@ export const E2E_REDTEAM_AUDIT_UPDATE_MARKER = '[E2E_REDTEAM] audit-update-immut
 export const E2E_REDTEAM_AUDIT_DELETE_MARKER = '[E2E_REDTEAM] audit-delete-immutable'
 // exam answer change spec (Vectors RN, RO, RP, RQ, #539): written into fixture quiz_sessions as `config.e2e_marker`.
 export const E2E_REDTEAM_ANSWER_CHANGE_MARKER = '[E2E_REDTEAM_ANSWER_CHANGE]'
+// GET /api/quiz/comments route spec (Vectors RS, RT, RU, RV, #1527): question_comments.body prefix.
+export const E2E_REDTEAM_COMMENT_ROUTE_MARKER = '[E2E_REDTEAM] comment-route fixture'

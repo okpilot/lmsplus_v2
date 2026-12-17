@@ -18,7 +18,10 @@ export function useQuizRunnerUI(
   }: Readonly<{ isDiscovery: boolean; questions: DragTypedQuestions; takenOver: boolean }>,
 ) {
   usePreloadDragInputs(supportsNonMcQuestions(s) ? questions : NO_QUESTIONS)
-  const { activeTab, setActiveTab } = useQuizActiveTab(s.currentIndex)
+  const { activeTab, setActiveTab, comments } = useQuizActiveTab(
+    s.currentIndex,
+    s.question?.id ?? '',
+  )
   const effectiveTab = s.isExam ? 'question' : activeTab
   const quizUI = useQuizUI({
     feedback: s.feedback,
@@ -40,5 +43,5 @@ export function useQuizRunnerUI(
     existingAnswer: s.existingAnswer,
     changing: s.changing,
   })
-  return { ...quizUI, activeTab, setActiveTab, effectiveTab, leave }
+  return { ...quizUI, activeTab, setActiveTab, comments, effectiveTab, leave }
 }

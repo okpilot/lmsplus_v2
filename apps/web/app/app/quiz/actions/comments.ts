@@ -4,35 +4,14 @@ import { createServerSupabaseClient } from '@repo/db/server'
 import { z } from 'zod'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 import { resolveZeroRowWrite } from './_caller-active'
-import { COMMENT_SELECT, fetchQuestionComments } from './comment-queries'
+import { COMMENT_SELECT } from './comment-queries'
 import { NOT_ACTIVE } from './progress-error-messages'
 
-const GetCommentsSchema = z.object({ questionId: z.uuid() })
 const CreateCommentSchema = z.object({
   questionId: z.uuid(),
   body: z.string().min(1).max(2000),
 })
 const DeleteCommentSchema = z.object({ commentId: z.uuid() })
-
-export async function getComments(raw: unknown) {
-  const supabase = await createServerSupabaseClient()
-  if (!(await verifySessionUser(supabase))) return { success: true as const, comments: [] }
-
-  let parsed: z.infer<typeof GetCommentsSchema>
-  try {
-    parsed = GetCommentsSchema.parse(raw)
-  } catch {
-    return { success: false as const, error: 'Invalid input' }
-  }
-
-  const { data, error } = await fetchQuestionComments(supabase, parsed.questionId)
-
-  if (error) {
-    console.error('[getComments]', error.message)
-    return { success: false as const, error: 'Failed to load comments' }
-  }
-  return { success: true as const, comments: data }
-}
 
 export async function createComment(raw: unknown) {
   const supabase = await createServerSupabaseClient()

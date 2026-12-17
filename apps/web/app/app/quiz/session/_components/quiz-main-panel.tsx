@@ -3,6 +3,7 @@ import { QuestionCard } from '@/app/app/_components/question-card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import type { QuestionTab } from '../../_components/question-tabs'
 import { canOpenFigure } from '../_hooks/tools/use-viewer-guard'
+import type { QuestionComments } from '../_hooks/use-comments'
 import type { QuizState } from '../_hooks/use-quiz-state'
 import type { UnconfirmedNoticeKind } from '../_utils/unconfirmed-picks'
 import { AnswerDock } from './answer-dock'
@@ -13,6 +14,7 @@ import { QuizTabContent } from './quiz-tab-content'
 type QuizMainPanelProps = {
   s: QuizState
   activeTab: QuestionTab
+  comments: QuestionComments
   userId: string
   onSelectionChange?: (id: string | null) => void
   keyboardHighlightedId?: string | null
@@ -25,6 +27,7 @@ type QuizMainPanelProps = {
 export function QuizMainPanel({
   s,
   activeTab,
+  comments,
   userId,
   onSelectionChange,
   keyboardHighlightedId,
@@ -38,6 +41,7 @@ export function QuizMainPanel({
     return (
       <QuizTabContent
         activeTab={activeTab}
+        comments={comments}
         questionId={s.questionId}
         existingAnswer={s.existingAnswer}
         explanationText={s.question.explanation_text}
