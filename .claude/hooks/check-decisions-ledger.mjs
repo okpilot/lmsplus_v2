@@ -7,6 +7,7 @@
 //
 // Usage:  node .claude/hooks/check-decisions-ledger.mjs <commit-msg-file>   (commit-msg)
 //         node .claude/hooks/check-decisions-ledger.mjs --base <ref>        (CI: merge-base <ref> HEAD vs HEAD)
+//         node .claude/hooks/check-decisions-ledger.mjs --base-merge-parent (CI: --base HEAD^1 on the PR merge checkout)
 // Exit:   0 = docs/decisions.md was not edited outside the allowed shape
 //         1 = at least one finding — fix it, or waive it (see below)
 //         2 = the check COULD NOT RUN (usage, git failure, unreadable message file)
@@ -25,7 +26,7 @@
 // Escape hatch, one per token: a commit-message trailer
 //     Ledger-edit-ok: <N|header> — <reason>
 // naming ONE token (a decision number, or the literal `header`), carrying a written reason
-// (see TRAILER_RE/EMPTY_REASONS below). A waiver naming a token no finding needs is reported, not an error.
+// (at least MIN_REASON letters; see TRAILER_RE and letterCount below). A waiver naming a token no finding needs is reported, not an error.
 //
 // Absent-vs-fault: `git ls-tree`/`git ls-files --stage` decide presence — empty stdout is
 // ABSENT, a non-zero exit is a FAULT and propagates to exit 2. `git cat-file -e` is never used
@@ -40,7 +41,9 @@
 // edited freely; waivers are the message file plus the trailers of every non-merge commit in
 // `<merge-base>..HEAD` (under `--amend` the amended commit's old message is in that range and
 // still waives). --base compares merge-base(<ref>, HEAD) with HEAD; waivers are the trailers of
-// every non-merge commit in `<ref>..HEAD`. commit-msg mode exits 0 while MERGE_HEAD resolves.
+// every non-merge commit in `<ref>..HEAD`. --base-merge-parent is --base with `<ref>` = HEAD^1
+// (the base-branch side of the pull_request test merge); HEAD without a second parent is exit 2.
+// commit-msg mode exits 0 while MERGE_HEAD resolves.
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -64,22 +67,9 @@ const TRAILER_RE = /^Ledger-edit-ok:\s*(\S+)\s*[—:-]\s*(.+?)\s*$/
 // appended for editing convenience, never part of the message.
 export const SCISSORS_RE = /^\S -{24} >8 -{24}$/
 
-/** Reasons that assert nothing. */
-const EMPTY_REASONS = new Set([
-  'false positive',
-  'falsepositive',
-  'noise',
-  'na',
-  'n a',
-  'not applicable',
-  'ok',
-  'fine',
-  'intentional',
-  'known',
-  'skip',
-  'wontfix',
-  'ignore',
-])
+/** A waiver reason needs at least MIN_REASON ASCII letters (a-z, A-Z); punctuation, digits and spaces do not count. */
+export const MIN_REASON = 20
+export const letterCount = (s) => (s.match(/[a-zA-Z]/g) ?? []).length
 
 function git(args, input) {
   return execFileSync('git', args, { maxBuffer: MAX_BUFFER, input })
@@ -231,13 +221,9 @@ export function parseWaivers(message) {
     const m = TRAILER_RE.exec(line)
     if (!m) continue
     const [, token, reason] = m
-    const bare = reason
-      .toLowerCase()
-      .replace(/[^a-z ]/g, '')
-      .trim()
-    if (reason.replace(/\s/g, '').length < 20 || EMPTY_REASONS.has(bare)) {
+    if (letterCount(reason) < MIN_REASON) {
       problems.push(
-        `Ledger-edit-ok(${token}): the reason must state why this edit is safe (>= 20 chars, not a bare "${reason}")`,
+        `Ledger-edit-ok(${token}): the reason must state why this edit is safe (at least ${MIN_REASON} letters, not "${reason}")`,
       )
       continue
     }
@@ -424,6 +410,16 @@ function commitMsgUnit(path) {
   }
 }
 
+/** HEAD^1 of a merge commit. HEAD without a second parent is a fault (exit 2), never a fallback. */
+function mergeParentBase() {
+  if (!refExists('HEAD^2^{commit}')) {
+    throw new Error(
+      'HEAD is not a merge commit (no HEAD^2) — --base-merge-parent needs the pull_request merge checkout',
+    )
+  }
+  return git(['rev-parse', '--verify', 'HEAD^1^{commit}']).toString('utf8').trim()
+}
+
 /** The range unit: ledger at `merge-base <ref> HEAD` vs HEAD, waived by the trailers of every
  *  non-merge commit in `<ref>..HEAD`. */
 function baseUnit(ref) {
@@ -435,7 +431,9 @@ function baseUnit(ref) {
 }
 
 export function main(args) {
-  if (args[0] === '--base') {
+  if (args.length === 1 && args[0] === '--base-merge-parent') {
+    return runUnit(baseUnit(mergeParentBase()))
+  } else if (args[0] === '--base' && args.length <= 2) {
     if (!args[1]) {
       console.error('✖ decisions-ledger guard: --base requires a ref')
       return 2
@@ -445,7 +443,9 @@ export function main(args) {
     if (refExists('MERGE_HEAD')) return 0
     return runUnit(commitMsgUnit(args[0]))
   } else {
-    console.error('✖ decisions-ledger guard: usage: <commit-msg-file> | --base <ref>')
+    console.error(
+      '✖ decisions-ledger guard: usage: <commit-msg-file> | --base <ref> | --base-merge-parent',
+    )
     return 2
   }
 }

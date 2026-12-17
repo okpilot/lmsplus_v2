@@ -1,5 +1,8 @@
 import { defineConfig } from 'vitest/config'
 
+// Tests that run DDL on a shared table use the `.serial.integration.test.ts` suffix and run alone, after the parallel group.
+const SERIAL_DDL = 'src/__integration__/**/*.serial.integration.test.ts'
+
 export default defineConfig({
   test: {
     expect: { requireAssertions: true },
@@ -13,9 +16,27 @@ export default defineConfig({
     // confirm every helper still keys its seed rows uniquely.
     environment: 'node',
     globals: true,
-    include: ['src/__integration__/**/*.integration.test.ts'],
-    exclude: ['node_modules'],
     testTimeout: 30_000,
     hookTimeout: 30_000,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'parallel',
+          include: ['src/__integration__/**/*.integration.test.ts'],
+          exclude: ['node_modules', SERIAL_DDL],
+          sequence: { groupOrder: 0 },
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'serial',
+          include: [SERIAL_DDL],
+          sequence: { groupOrder: 1 },
+          maxWorkers: 1,
+        },
+      },
+    ],
   },
 })

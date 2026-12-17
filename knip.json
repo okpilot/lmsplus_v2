@@ -20,7 +20,7 @@
         "scripts/*.ts",
         "e2e/redteam/next-vector-id.ts"
       ],
-      "project": ["**/*.{ts,tsx}"],
+      "project": ["**/*.{ts,tsx,css}"],
       "ignoreDependencies": ["@repo/ui"]
     },
     "packages/db": {
@@ -32,5 +32,5 @@
       "ignoreDependencies": ["react", "@types/react"]
     }
   },
-  "ignore": ["packages/typescript-config/**", ".claude/**", "apps/web/components/ui/**"]
+  "ignore": [".claude/**", "apps/web/components/ui/**"]
 }

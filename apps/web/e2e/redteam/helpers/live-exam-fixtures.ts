@@ -12,7 +12,7 @@ import { E2E_REDTEAM_LIVE_EXAM_MARKER as MARKER } from './seed-markers'
 import { ATTACKER_EMAIL, ATTACKER_PASSWORD, seedRedTeamUsers } from './seed-users'
 
 type Admin = ReturnType<typeof getAdminClient>
-export type LiveExamQuestion = {
+type LiveExamQuestion = {
   id: string
   key: string
   explanation: string
