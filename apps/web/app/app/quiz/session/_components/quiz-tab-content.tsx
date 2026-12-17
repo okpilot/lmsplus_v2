@@ -3,9 +3,11 @@ import { ExplanationTab } from '../../_components/explanation-tab'
 import type { QuestionTab } from '../../_components/question-tabs'
 import { StatisticsTab } from '../../_components/statistics-tab'
 import type { DraftAnswer } from '../../types'
+import type { QuestionComments } from '../_hooks/use-comments'
 
 type QuizTabContentProps = {
   activeTab: QuestionTab
+  comments: QuestionComments
   questionId: string
   existingAnswer: DraftAnswer | undefined
   explanationText: string | null
@@ -16,6 +18,7 @@ type QuizTabContentProps = {
 
 export function QuizTabContent({
   activeTab,
+  comments,
   questionId,
   existingAnswer,
   explanationText,
@@ -32,8 +35,7 @@ export function QuizTabContent({
       />
     )
   }
-  if (activeTab === 'comments')
-    return <CommentsTab questionId={questionId} currentUserId={userId} />
+  if (activeTab === 'comments') return <CommentsTab comments={comments} currentUserId={userId} />
   if (activeTab === 'statistics') {
     return <StatisticsTab questionId={questionId} hasAnswered={!!existingAnswer} />
   }

@@ -32,7 +32,7 @@ Before any change in any area (frontend, backend, UI/UX, DB, CI, tooling): read 
 
 ## Critical rules
 - page.tsx: composition only, no logic
-- Reads: Server Components (R1); client-initiated reads via a GET Route Handler per `docs/security.md` § Route Handler reads, never a Server Action (R2); existing Server Action reads (first: #1527) migrate when next reworked; editing one does not require migrating it. No `useEffect` data fetching (R4)
+- Reads: Server Components (R1); client-initiated reads via a GET Route Handler per `docs/security.md` § Route Handler reads, never a Server Action (R2); existing Server Action reads migrate when next reworked; editing one does not require migrating it. No `useEffect` data fetching (R4)
 - All mutations via Server Actions only (R3)
 - Before adding a cache, TTL, timeout, retry or module-level store, cite in the PR body the Next/React/Supabase doc page that lacks the behaviour (R6)
 

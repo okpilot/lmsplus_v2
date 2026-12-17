@@ -223,3 +223,5 @@ export const E2E_REDTEAM_CLOSE_GUARD_MARKER = '[E2E_REDTEAM_CLOSE_GUARD]'
 export const E2E_REDTEAM_AUDIT_EVENT_TYPE = 'e2e.redteam_marker'
 export const E2E_REDTEAM_AUDIT_UPDATE_MARKER = '[E2E_REDTEAM] audit-update-immutable'
 export const E2E_REDTEAM_AUDIT_DELETE_MARKER = '[E2E_REDTEAM] audit-delete-immutable'
+// GET /api/quiz/comments route spec (Vectors RS, RT, RU, RV, #1527): question_comments.body prefix.
+export const E2E_REDTEAM_COMMENT_ROUTE_MARKER = '[E2E_REDTEAM] comment-route fixture'

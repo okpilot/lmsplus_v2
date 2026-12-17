@@ -10,17 +10,17 @@ import { Heading } from '@/components/ui/heading'
 import { Input } from '@/components/ui/input'
 import { formatUtc } from '@/lib/utils/format-utc'
 import { initials } from '@/lib/utils/initials'
-import { useComments } from '../session/_hooks/use-comments'
+import type { QuestionComments } from '../session/_hooks/use-comments'
 import { CommentsSkeleton } from './comments-skeleton'
 
 type CommentsTabProps = {
-  questionId: string
+  comments: QuestionComments
   currentUserId: string
 }
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
-export function CommentsTab({ questionId, currentUserId }: Readonly<CommentsTabProps>) {
-  const { comments, isLoading, error, addComment, removeComment } = useComments(questionId)
+export function CommentsTab({ comments: state, currentUserId }: Readonly<CommentsTabProps>) {
+  const { comments, isLoading, error, addComment, removeComment } = state
   const [body, setBody] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)

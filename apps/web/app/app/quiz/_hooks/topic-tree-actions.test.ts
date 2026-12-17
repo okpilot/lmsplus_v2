@@ -8,9 +8,15 @@ const { mockFetchTopicsWithSubtopics } = vi.hoisted(() => ({
   mockFetchTopicsWithSubtopics: vi.fn(),
 }))
 
-vi.mock('../actions/lookup', () => ({
-  fetchTopicsWithSubtopics: (...args: unknown[]) => mockFetchTopicsWithSubtopics(...args),
-}))
+// The topic read is GET /api/quiz/topics?subjectId=<id>; the mock stands in for its outcome:
+// an array = 200 { topics }, null = 500, a rejection = a thrown fetch.
+vi.stubGlobal('fetch', async (url: string) => {
+  const subjectId = new URL(url, 'http://localhost').searchParams.get('subjectId')
+  const result = await mockFetchTopicsWithSubtopics(subjectId)
+  return result === null
+    ? { ok: false, status: 500, json: async () => ({ error: 'server_error' }) }
+    : { ok: true, status: 200, json: async () => ({ topics: result }) }
+})
 
 // ---- Fixtures ---------------------------------------------------------------
 
@@ -46,6 +52,7 @@ function makeDeps(overrides: Partial<Parameters<typeof createTopicTreeActions>[0
     setLoading: vi.fn(),
     setTopicsFailed: vi.fn(),
     generation: { current: 0 },
+    reloadOnRetry: { current: false },
     startTransition: (cb: () => Promise<void> | void) => {
       cb()
     },

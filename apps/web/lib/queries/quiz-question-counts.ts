@@ -43,7 +43,7 @@ export async function fetchActiveQuestionCounts(
   const { data, error } = await supabase.rpc('get_question_counts', {
     p_status: 'active',
   })
-  if (error) throw new Error(`Failed to fetch question counts: ${error.message}`)
+  if (error) throw new Error(`Failed to fetch question counts: ${error.message}`, { cause: error })
   if (!Array.isArray(data)) {
     throw new Error(
       `Failed to fetch question counts: payload is ${data === null ? 'null' : typeof data}`,

@@ -199,6 +199,29 @@ describe('getTopicsWithSubtopics — read errors', () => {
   })
 })
 
+describe('getTopicsWithSubtopics — error cause', () => {
+  const cause = { message: 'JWT expired', code: 'PGRST303' }
+
+  it('keeps the database error as the cause when the topics read fails', async () => {
+    mockFromSequence({ data: null, error: cause })
+
+    const err = await getTopicsWithSubtopics('s1').catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).cause).toEqual(cause)
+  })
+
+  it('keeps the database error as the cause when the subtopics read fails', async () => {
+    mockFromSequence(
+      { data: [{ id: 't1', code: '050-01', name: 'Aerodynamics', sort_order: 1 }] },
+      { data: null, error: cause },
+    )
+
+    const err = await getTopicsWithSubtopics('s1').catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).cause).toEqual(cause)
+  })
+})
+
 describe('getTopicsWithSubtopics', () => {
   it('returns topics with their subtopics and question counts', async () => {
     mockFromSequence(
