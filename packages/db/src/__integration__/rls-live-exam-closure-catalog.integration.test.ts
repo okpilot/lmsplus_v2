@@ -34,6 +34,7 @@ const EXEMPT_FUNCTIONS: Record<string, string> = {
     'own open practice session only; closed by the single-active-session invariant',
   get_restored_feedback:
     'own open practice session only; closed by the single-active-session invariant',
+  save_quiz_answer: 'returns no answers',
   save_quiz_position: 'returns no answers',
   complete_overdue_exam_session: 'returns no answers',
   get_daily_activity: 'returns no answers',

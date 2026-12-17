@@ -128,6 +128,7 @@ describe('saveQuizAnswer', () => {
       success: false,
       error: 'Could not save progress',
     })
+    expect(console.error).toHaveBeenCalledWith('[saveQuizAnswer] RPC error:', 'deadlock detected')
   })
 })
 
