@@ -1,13 +1,13 @@
 'use client'
 
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useTransition } from 'react'
 import { FilterSelect } from '@/app/app/_components/filter-select'
 import { PaginationBar } from '@/app/app/_components/pagination-bar'
+import { useUpdateSearchParams } from '@/app/app/_hooks/use-update-search-params'
 import { ListCard } from '@/components/admin/list-card'
 import { EmptyDescription } from '@/components/ui/empty'
 import { plural } from '../_utils/plural'
-import { readScopeParam, scopeUrl } from '../_utils/scope-url'
+import { readScopeParam } from '../_utils/scope-url'
 import { SITTING_SCOPES, SITTINGS_PAGE_SIZE, type SittingRow, type SittingScope } from '../types'
 import { SittingsTable } from './sittings-table'
 
@@ -33,12 +33,12 @@ const EMPTY_COPY: Record<SittingScope, string> = {
 const SCOPE_ITEMS = SITTING_SCOPES.map((s) => ({ value: s, label: SCOPE_LABEL[s] }))
 
 export function SittingsTab({ rows, totalCount, scope, page = 1 }: Readonly<Props>) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
+  const updateSearchParams = useUpdateSearchParams()
   const [isPending, startTransition] = useTransition()
   const setScope = (value: string | null) =>
-    startTransition(() => router.replace(scopeUrl(pathname, searchParams, readScopeParam(value))))
+    startTransition(() =>
+      updateSearchParams({ tab: 'sittings', scope: readScopeParam(value), page: null, dlg: null }),
+    )
   return (
     <ListCard
       filters={

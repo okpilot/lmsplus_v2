@@ -24,6 +24,7 @@ function Probe() {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  window.history.replaceState(null, '', '/app/admin/internal-exams?tab=sittings')
   ticks = []
 })
 

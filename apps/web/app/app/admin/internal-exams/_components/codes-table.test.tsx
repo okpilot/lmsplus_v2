@@ -183,8 +183,12 @@ describe('CodesTable', () => {
     expect(screen.getByTestId('void-dialog').textContent).toBe('code-1')
   })
 
+  const setLiveSearch = (search: string) =>
+    Object.defineProperty(window, 'location', { value: { search }, writable: true })
+
   it('navigates with status query param when status filter changes', async () => {
     const user = userEvent.setup({ delay: null })
+    setLiveSearch('')
     render(<CodesTable rows={[baseRow]} totalCount={0} pageSize={25} />)
     await user.selectOptions(screen.getByTestId('status-select'), 'voided')
     expect(mockReplace).toHaveBeenCalledWith('/app/admin/internal-exams?status=voided')
@@ -192,18 +196,23 @@ describe('CodesTable', () => {
 
   it('removes status query param when "all" is selected', async () => {
     const user = userEvent.setup({ delay: null })
+    setLiveSearch('?status=active')
     mockUseSearchParams.mockReturnValue(new URLSearchParams('status=active'))
     render(<CodesTable rows={[baseRow]} status="active" totalCount={0} pageSize={25} />)
     await user.selectOptions(screen.getByTestId('status-select'), '__all__')
-    expect(mockReplace).toHaveBeenCalledWith('/app/admin/internal-exams?')
+    expect(mockReplace).toHaveBeenCalledWith('/app/admin/internal-exams')
   })
 
-  it('resets to the first page when the status filter changes', async () => {
+  it('resets to the first page and keeps a param another hook instance wrote just before', async () => {
     const user = userEvent.setup({ delay: null })
+    // The useSearchParams snapshot is stale: it lacks tab, which only the live URL holds.
+    setLiveSearch('?status=active&codesPage=3&tab=codes')
     mockUseSearchParams.mockReturnValue(new URLSearchParams('status=active&codesPage=3'))
     render(<CodesTable rows={[baseRow]} status="active" totalCount={0} pageSize={25} />)
     await user.selectOptions(screen.getByTestId('status-select'), 'voided')
-    expect(mockReplace).toHaveBeenCalledWith('/app/admin/internal-exams?status=voided')
+    const url = mockReplace.mock.calls[0]?.[0] as string
+    const params = new URLSearchParams(url.slice(url.indexOf('?')))
+    expect(Object.fromEntries(params)).toEqual({ status: 'voided', tab: 'codes' })
   })
 
   it('shows pagination controls when codes span more than one page', () => {
