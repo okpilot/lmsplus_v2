@@ -124,7 +124,7 @@ export function useDialogParam(shared?: DialogRefs) {
     (name: DialogParam, opener?: HTMLElement | null, extra?: Readonly<Record<string, string>>) => {
       const active = document.activeElement
       openerRef.current = opener ?? (active instanceof HTMLElement ? active : null)
-      // An uncommitted pre-written entry reloads on Back, which loses the dialog: close by replacing.
+      // Back onto an uncommitted entry reloads the page and loses the banner: close by replacing.
       openedHere.current = currentEntryCommitted()
       closing.current = false
       pending.current = {}
