@@ -1,15 +1,60 @@
 import * as Sentry from '@sentry/nextjs'
-import { unstable_rethrow } from 'next/navigation'
 import type { RefObject } from 'react'
+import { z } from 'zod'
 import type { TopicWithSubtopics } from '@/lib/queries/quiz-query-types'
-import { isStaleDeploymentError, reloadOnceForStaleDeployment } from '@/lib/stale-deployment'
-import { fetchTopicsWithSubtopics } from '../actions/lookup'
 import {
   collectSubtopicIds,
   computeSelectAll,
   computeToggleSubtopic,
   computeToggleTopic,
 } from './topic-tree-helpers'
+
+const TopicsResponseSchema = z.object({
+  topics: z.array(
+    z.object({
+      id: z.string(),
+      code: z.string(),
+      name: z.string(),
+      questionCount: z.number(),
+      subtopics: z.array(
+        z.object({
+          id: z.string(),
+          code: z.string(),
+          name: z.string(),
+          questionCount: z.number(),
+        }),
+      ),
+    }),
+  ),
+})
+
+const UNAUTHORIZED_LIMIT = 2
+
+/** Session-recovery counters of one mounted tree: a 403 reloads at most once, the second consecutive 401 too. */
+export type TopicsRecovery = { unauthorized: number; reloaded: boolean }
+
+type Fetched = { kind: 'ok'; topics: TopicWithSubtopics[] } | { kind: 'status'; status: number }
+
+async function fetchTopics(subjectId: string): Promise<Fetched> {
+  const res = await fetch(`/api/quiz/topics?subjectId=${encodeURIComponent(subjectId)}`, {
+    cache: 'no-store',
+  })
+  if (res.status !== 200) return { kind: 'status', status: res.status }
+  const parsed = TopicsResponseSchema.safeParse(await res.json())
+  if (!parsed.success) return { kind: 'status', status: 500 }
+  return { kind: 'ok', topics: parsed.data.topics }
+}
+
+/** Counts 401s, reloads the page once per mount on a 403 or the second consecutive 401. Returns true when it reloaded (the load stays pending until the page is replaced). */
+function recoverSession(result: Fetched, recovery: TopicsRecovery): boolean {
+  recovery.unauthorized =
+    result.kind === 'status' && result.status === 401 ? recovery.unauthorized + 1 : 0
+  if (result.kind === 'ok' || recovery.reloaded) return false
+  if (result.status !== 403 && recovery.unauthorized < UNAUTHORIZED_LIMIT) return false
+  recovery.reloaded = true
+  window.location.reload()
+  return true
+}
 
 type TopicTreeActionDeps = {
   topics: TopicWithSubtopics[]
@@ -22,6 +67,7 @@ type TopicTreeActionDeps = {
   setLoading: (v: boolean) => void
   setTopicsFailed: (v: boolean) => void
   generation: RefObject<number>
+  recovery?: TopicsRecovery
   startTransition: (callback: () => Promise<void> | void) => void
 }
 
@@ -33,17 +79,21 @@ type SettleDeps = Pick<
   | 'setLoading'
   | 'setTopicsFailed'
   | 'generation'
+  | 'recovery'
 >
 
 /** Fetches a subject's topics and applies the outcome unless a newer load or reset superseded it. Post-await updates are deliberately not nested in `startTransition` (a pending async transition holds back later transition updates). */
 async function settleLoad(subjectId: string, gen: number, deps: SettleDeps) {
+  const recovery = deps.recovery ?? { unauthorized: 0, reloaded: false }
   let result: TopicWithSubtopics[] | null
   try {
-    result = await fetchTopicsWithSubtopics(subjectId)
-  } catch (error) {
-    unstable_rethrow(error)
+    const fetched = await fetchTopics(subjectId)
     if (gen !== deps.generation.current) return
-    if (isStaleDeploymentError(error) && reloadOnceForStaleDeployment()) return
+    if (recoverSession(fetched, recovery)) return
+    result = fetched.kind === 'ok' ? fetched.topics : null
+  } catch (error) {
+    if (gen !== deps.generation.current) return
+    recovery.unauthorized = 0
     console.error('[loadTopics] topics fetch rejected:', error)
     Sentry.captureException(error)
     result = null
@@ -61,6 +111,16 @@ async function settleLoad(subjectId: string, gen: number, deps: SettleDeps) {
   deps.setTopics(result)
   deps.setCheckedTopics(new Set(result.map((t) => t.id)))
   deps.setCheckedSubtopics(new Set(collectSubtopicIds(result)))
+}
+
+/** Runs the load inside the transition and hands back its promise (React runs the callback synchronously). */
+function runLoad(subjectId: string, gen: number, deps: TopicTreeActionDeps) {
+  let settled: Promise<void> | undefined
+  deps.startTransition(() => {
+    settled = settleLoad(subjectId, gen, deps)
+    return settled
+  })
+  return settled
 }
 
 /** Check/uncheck actions over the loaded tree. */
@@ -102,7 +162,6 @@ export function createTopicTreeActions(deps: TopicTreeActionDeps) {
     setLoading,
     setTopicsFailed,
     generation,
-    startTransition,
   } = deps
   function applyLoadedTopics(result: TopicWithSubtopics[]) {
     setTopics(result)
@@ -123,7 +182,7 @@ export function createTopicTreeActions(deps: TopicTreeActionDeps) {
     const gen = generation.current
     setLoading(true)
     setTopicsFailed(false)
-    startTransition(() => settleLoad(subjectId, gen, deps))
+    return runLoad(subjectId, gen, deps)
   }
 
   /** Reloads the subject's topics after a failed read; the failure alert stays mounted (pending) until the load settles. */
@@ -131,7 +190,7 @@ export function createTopicTreeActions(deps: TopicTreeActionDeps) {
     generation.current++
     const gen = generation.current
     setLoading(true)
-    startTransition(() => settleLoad(subjectId, gen, deps))
+    return runLoad(subjectId, gen, deps)
   }
 
   function reset() {
