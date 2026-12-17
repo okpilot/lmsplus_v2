@@ -482,6 +482,10 @@
 | RK | close_exam_sitting-running-count-owner-direct-update-save_quiz_for_later | MEDIUM | exam-sitting-close-guard.spec.ts | BLOCKED | #1397 | mass-assignment |
 | RL | void_sitting_code-remove_exam_sitting_entries-remove_exam_sitting_candidates-cancel_exam_sitting-update_exam_sitting-running-attempt | MEDIUM | exam-sitting-close-guard.spec.ts | BLOCKED | #1397 | sibling-guard-gap |
 | RM | closeSitting-admin-and-invigilation-server-action-replay-past-disabled-button | MEDIUM | exam-sitting-close-guard.spec.ts | BLOCKED | #1397 | sibling-guard-gap |
+| RN | save_quiz_answer-get_quiz_progress-exam-option-cycling | HIGH | exam-answer-change.spec.ts | BLOCKED | #539 | answer-oracle |
+| RO | save_quiz_answer-finish_quiz_session-complete_overdue_exam_session-change-to-revealed-key-after-finish | HIGH | exam-answer-change.spec.ts | BLOCKED | #539 | race |
+| RP | save_quiz_answer-exam-change-after-deadline-grace | HIGH | exam-answer-change.spec.ts | BLOCKED | #539 | race |
+| RQ | save_quiz_answer-exam-change-concurrent-finish_quiz_session | MEDIUM | exam-answer-change.spec.ts | BLOCKED | #539 | race |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 

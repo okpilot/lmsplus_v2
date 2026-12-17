@@ -217,3 +217,5 @@ export const E2E_REDTEAM_QS_STUDENT_PASSWORD = 'redteam-qs-paging-student-2026!'
 export const E2E_REDTEAM_LIVE_EXAM_MARKER = '[E2E_REDTEAM_LIVE_EXAM]'
 // sitting close guard spec (Vectors RI, RJ, RK, RL, RM, #1397): written into fixture quiz_sessions as `config.e2e_marker`.
 export const E2E_REDTEAM_CLOSE_GUARD_MARKER = '[E2E_REDTEAM_CLOSE_GUARD]'
+// exam answer change spec (Vectors RN, RO, RP, RQ, #539): written into fixture quiz_sessions as `config.e2e_marker`.
+export const E2E_REDTEAM_ANSWER_CHANGE_MARKER = '[E2E_REDTEAM_ANSWER_CHANGE]'
