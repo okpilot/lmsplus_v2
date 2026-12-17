@@ -188,11 +188,12 @@ export async function removePrivateP3Topic(topicId: string | undefined): Promise
     .is('deleted_at', null)
     .select('id')
   if (stErr) throw new Error(`removePrivateP3Topic subtopics: ${stErr.message}`)
-  const { error } = await admin
+  const { data, error } = await admin
     .from('easa_topics')
     .update({ deleted_at: deletedAt })
     .eq('id', topicId)
     .is('deleted_at', null)
     .select('id')
   if (error) throw new Error(`removePrivateP3Topic topic: ${error.message}`)
+  if (data.length !== 1) throw new Error(`removePrivateP3Topic topic: ${data.length} rows`)
 }
