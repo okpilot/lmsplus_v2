@@ -129,6 +129,8 @@ describe('Incident dialog add mode (B8)', () => {
     )
     for (const r of within(dialog).getAllByRole('radio')) {
       const label = r.closest('label')
+      expect(r.parentElement).toBe(label)
+      expect(label).toHaveClass('has-[>[data-disabled]]:opacity-disabled')
       expect(label).not.toHaveClass('has-data-disabled:cursor-not-allowed')
       expect(label?.querySelector('[class*="peer-data-disabled"]')).toBeNull()
       expect(r).toHaveAttribute('data-disabled')

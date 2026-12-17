@@ -135,6 +135,8 @@ describe('Extend time dialog (AC 6)', () => {
     const disabledRadio = radio(d, '+10 min')
     expect(disabledRadio).toHaveAttribute('data-disabled')
     const disabledLabel = disabledRadio.closest('label')
+    expect(disabledRadio.parentElement).toBe(disabledLabel)
+    expect(disabledLabel).toHaveClass('has-[>[data-disabled]]:opacity-disabled')
     expect(disabledLabel).not.toHaveClass('has-data-disabled:cursor-not-allowed')
     expect(disabledLabel?.querySelector('[class*="peer-data-disabled"]')).toBeNull()
     expect(disabledRadio).not.toHaveClass('peer')

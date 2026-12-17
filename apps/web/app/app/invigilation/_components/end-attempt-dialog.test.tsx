@@ -221,6 +221,8 @@ describe('End exam dialog (AC 5)', () => {
     await waitFor(() => expect(within(d).getByRole('button', { name: 'Cancel' })).toBeDisabled())
     for (const r of within(d).getAllByRole('radio')) {
       const label = r.closest('label')
+      expect(r.parentElement).toBe(label)
+      expect(label).toHaveClass('has-[>[data-disabled]]:opacity-disabled')
       expect(label).not.toHaveClass('has-data-disabled:cursor-not-allowed')
       expect(label?.querySelector('[class*="peer-data-disabled"]')).toBeNull()
       expect(r).toHaveAttribute('data-disabled')
