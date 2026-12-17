@@ -149,7 +149,13 @@ describe('apps/web/scripts', () => {
   })
 
   it('guards each seed script with isLocalSupabaseUrl( before the first createClient(', () => {
-    for (const f of ['seed-eval.ts', 'seed-e2e.ts', 'seed-test-user.ts', 'dev-login.ts']) {
+    for (const f of [
+      'seed-eval.ts',
+      'seed-e2e.ts',
+      'seed-test-user.ts',
+      'dev-login.ts',
+      'seed-quiz-tools-eval.ts',
+    ]) {
       const code = stripComments(readFileSync(join(DIR, f), 'utf8'))
       const guard = code.indexOf('isLocalSupabaseUrl(')
       const client = code.indexOf('createClient(')
