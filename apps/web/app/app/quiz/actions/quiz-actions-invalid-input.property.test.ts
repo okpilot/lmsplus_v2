@@ -369,6 +369,23 @@ describe('endDiscovery with arbitrary input', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined)
   })
 
+  const USER_ID = '00000000-0000-4000-a000-000000000001'
+  // Thenable chain that records every method call and resolves one affected row.
+  const recordingChain = (calls: Array<[string, unknown[]]>): unknown => {
+    const chain: unknown = new Proxy(
+      {},
+      {
+        get: (_target, method) =>
+          method === 'then'
+            ? (resolve: (value: unknown) => void) => resolve({ data: [{ id: UUID }], error: null })
+            : (...args: unknown[]) => {
+                calls.push([String(method), args])
+                return chain
+              },
+      },
+    )
+    return chain
+  }
   const record = (extra: unknown): Record<string, unknown> =>
     typeof extra === 'object' && extra !== null && !Array.isArray(extra)
       ? (extra as Record<string, unknown>)
@@ -417,8 +434,15 @@ describe('endDiscovery with arbitrary input', () => {
     await fc.assert(
       fc.asyncProperty(reachesDb, async (raw) => {
         mockFrom.mockClear()
+        const calls: Array<[string, unknown[]]> = []
+        mockFrom.mockReturnValue(recordingChain(calls))
         await endDiscovery(raw)
         expect(mockFrom).toHaveBeenCalledWith('quiz_sessions')
+        const eqs = calls.filter(([method]) => method === 'eq').map(([, args]) => args)
+        expect(eqs).toContainEqual(['student_id', USER_ID])
+        const sessionId = (raw as { sessionId?: string } | undefined)?.sessionId
+        if (sessionId) expect(eqs).toContainEqual(['id', sessionId])
+        else expect(eqs.some(([column]) => column === 'id')).toBe(false)
       }),
       { numRuns: NUM_RUNS },
     )
