@@ -52,6 +52,12 @@ if (!isLocal && !FORCE_REMOTE) {
   console.error(`Refusing non-local URL without --force-remote: ${urlHostForLog(SUPABASE_URL)}`)
   process.exit(1)
 }
+if (isLocal && FORCE_REMOTE) {
+  console.error(
+    `--force-remote was passed but the resolved Supabase URL is LOCAL: ${urlHostForLog(SUPABASE_URL)}\nThe flag grants permission; it does not change the target. Source apps/web/.env.remote first.`,
+  )
+  process.exit(1)
+}
 
 const DRY_RUN = process.argv.includes('--dry-run')
 const cutoffIdx = process.argv.indexOf('--cutoff')
@@ -143,7 +149,7 @@ async function main(): Promise<void> {
   let count = 0
   // Announce the target BEFORE mutating, so a wrong-target remote run is visible
   // (and abortable) before any soft-delete lands rather than after.
-  const scope = FORCE_REMOTE ? '  [REMOTE]' : '  [local]'
+  const scope = isLocal ? '  [local]' : '  [REMOTE]'
   const cutoffNote = CUTOFF ? `  cutoff<${CUTOFF}` : ''
   console.log(
     `Target: ${urlHostForLog(SUPABASE_URL)}${scope}${DRY_RUN ? '  [DRY-RUN]' : ''}${cutoffNote}`,

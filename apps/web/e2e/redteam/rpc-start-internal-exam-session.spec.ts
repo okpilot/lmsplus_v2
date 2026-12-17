@@ -104,9 +104,10 @@ async function seedCode(
       if (sessionErr || !sessionRow) {
         throw new Error(`seedCode placeholder session: ${sessionErr?.message}`)
       }
-      sessionId = sessionRow.id
+      const createdSessionId: string = sessionRow.id
+      sessionId = createdSessionId
       // Surface the synthetic session id so callers can register it for cleanup.
-      syntheticSessionId = sessionId
+      syntheticSessionId = createdSessionId
     }
     insertRow.consumed_session_id = sessionId
   }

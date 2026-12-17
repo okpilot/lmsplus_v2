@@ -17,7 +17,7 @@
  * separate student context (internal-exam-student.json) for the resume check.
  */
 
-import { type BrowserContext, expect, type Page, test } from '@playwright/test'
+import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { signInAsAdmin } from './helpers/admin-supabase'
 import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
 import { isServerActionPost } from './helpers/quiz-session'
@@ -42,7 +42,7 @@ async function issueCode(): Promise<string> {
 }
 
 async function openStudentContext(
-  browser: BrowserContext['browser'],
+  browser: Browser | null,
 ): Promise<{ context: BrowserContext; page: Page }> {
   if (!browser) throw new Error('browser is null')
   const context = await browser.newContext({

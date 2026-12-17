@@ -14,6 +14,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { deriveContentId } from '../../../scripts/content-ids'
 import { deriveLabelId, deriveZoneId } from '../../../scripts/diagram-content'
+import { must } from '../../helpers/narrow'
 
 /** Prefix on question_text of every pool question — cleanupVfrRtPool matches it with LIKE. */
 export const VFR_RT_POOL_MARKER = '[E2E-VFRRT]'
@@ -43,7 +44,7 @@ const DIAGRAM_LABELS = ['Upwind Leg', 'Crosswind Leg', 'Downwind Leg', 'Base Leg
 )
 const DIAGRAM_ANSWER = DIAGRAM_ZONES.slice(0, 3).map((zone, i) => ({
   zone_id: zone.id,
-  label_id: DIAGRAM_LABELS[i]?.id,
+  label_id: must(DIAGRAM_LABELS[i], `diagram label ${i}`).id,
 }))
 const DIAGRAM_CONFIG = {
   image_ref: DIAGRAM_IMAGE_REF,

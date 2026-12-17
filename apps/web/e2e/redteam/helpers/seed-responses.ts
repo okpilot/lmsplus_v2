@@ -1,3 +1,4 @@
+import { must } from '../../helpers/narrow'
 import { getAdminClient } from '../../helpers/supabase'
 import { seedRedTeamStudent } from './seed-users'
 
@@ -113,7 +114,7 @@ export async function seedVictimResponses(): Promise<VictimResponseFixture> {
 
   // Build 8 rows — one per date — assigning questions round-robin over the available set.
   const rows = offsets.map((offset, i) => {
-    const question = questions[i % questions.length]
+    const question = must(questions[i % questions.length], `question ${i}`)
     return {
       organization_id: orgId,
       student_id: victimUserId,

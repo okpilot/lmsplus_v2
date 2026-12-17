@@ -46,6 +46,7 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { must } from '../helpers/narrow'
 import { cleanupStudentActiveSessions, getAdminClient } from '../helpers/supabase'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { pickSubjectWithQuestions } from './helpers/seed-quiz'
@@ -276,7 +277,7 @@ test.describe('Vector CU — start_quiz_session question-ID smuggling (issue #62
       )
     }
 
-    const targetId = candidates[0].id
+    const targetId = must(candidates[0], 'candidate question').id
     borrowedQuestionId = targetId // recorded so afterEach restores it
 
     // Soft-delete the question (service-role bypasses the trigger).

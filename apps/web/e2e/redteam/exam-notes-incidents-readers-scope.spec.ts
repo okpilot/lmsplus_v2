@@ -23,6 +23,7 @@ import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { insertPassedSession } from '../../lib/integration-support/passed-session'
 import { randomCode } from '../helpers/code-gen'
+import { must } from '../helpers/narrow'
 import { getAdminClient } from '../helpers/supabase'
 import {
   cleanupSittingFixtures,
@@ -287,9 +288,9 @@ test.describe('Red Team: notes + incidents readers and incident edit/delete scop
 
     // CONTROL: the invigilator reads the note, the incident and the roster count.
     const notes = await rows(insC, 'list_attempt_notes', { p_session_id: sessionId })
-    expect(notes).toEqual([noteReaderRow(storedNotes[0], C_NAME, 1)])
+    expect(notes).toEqual([noteReaderRow(must(storedNotes[0], 'stored note'), C_NAME, 1)])
     const incidents = await rows(insC, 'list_sitting_incidents', { p_sitting_id: sid })
-    expect(incidents).toEqual([incidentReaderRow(before[0], C_NAME, 1)])
+    expect(incidents).toEqual([incidentReaderRow(must(before[0], 'stored incident'), C_NAME, 1)])
     expect(await noteCount(insC, sid, sessionId)).toBe(1)
 
     for (const [label, client, token] of [
@@ -389,10 +390,10 @@ test.describe('Red Team: notes + incidents readers and incident edit/delete scop
     const [cNote] = await notesOf(admin, sessionId)
     expect(cNote).toBeDefined()
     expect(await rows(insD, 'list_sitting_incidents', { p_sitting_id: sid })).toEqual([
-      incidentReaderRow(cInc, C_NAME, 1),
+      incidentReaderRow(must(cInc, 'C incident'), C_NAME, 1),
     ])
     expect(await rows(insD, 'list_attempt_notes', { p_session_id: sessionId })).toEqual([
-      noteReaderRow(cNote, C_NAME, 1),
+      noteReaderRow(must(cNote, 'C note'), C_NAME, 1),
     ])
     expect(
       await call(insD, 'add_sitting_incident', {
@@ -483,10 +484,10 @@ test.describe('Red Team: notes + incidents readers and incident edit/delete scop
     expect(incDeleted.find((i) => i.id === delInc)).toMatchObject({ deleted_by: insCId })
 
     expect(await rows(insC, 'list_attempt_notes', { p_session_id: sessionId })).toEqual([
-      noteReaderRow(notes[1], C_NAME, 1),
+      noteReaderRow(must(notes[1], 'second note'), C_NAME, 1),
     ])
     expect(await rows(insC, 'list_sitting_incidents', { p_sitting_id: sid })).toEqual([
-      incidentReaderRow(incidents[1], C_NAME, 1),
+      incidentReaderRow(must(incidents[1], 'second incident'), C_NAME, 1),
     ])
     expect(await noteCount(insC, sid, sessionId)).toBe(1)
 

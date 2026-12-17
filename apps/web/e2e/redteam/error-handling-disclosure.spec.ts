@@ -62,7 +62,9 @@ type Probe = {
   actor: Actor
   expected: RegExp
   // Generated at call time so the RAISE fires before any DML (read-only probe).
-  call: (client: SupabaseClient) => Promise<{ data: unknown; error: { message: string } | null }>
+  call: (
+    client: SupabaseClient,
+  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>
 }
 
 const PROBES: Probe[] = [
