@@ -8,8 +8,7 @@
 //         node .claude/hooks/check-md-allowlist.mjs --all  (CI; every tracked markdown path)
 // Exit:   0 = every candidate path is allowed
 //         1 = a finding — a markdown path outside the allowlist
-//         2 = the check COULD NOT RUN (usage, git failure, malformed allowlist file,
-//             unreadable .gitignore)
+//         2 = the check COULD NOT RUN (usage, git failure, malformed allowlist file)
 
 import { execFileSync } from 'node:child_process'
 import { argv, exit } from 'node:process'
@@ -18,7 +17,6 @@ import { pathToFileURL } from 'node:url'
 const MAX_BUFFER = 64 * 1024 * 1024
 
 const ALLOWLIST_PATH = '.claude/md-allowlist.json'
-const GITIGNORE_PATH = '.gitignore'
 
 const KNOWN_FLAGS = new Set(['--all'])
 
@@ -34,28 +32,12 @@ export function isMarkdown(path) {
 
 /**
  * Allowed iff the path sits under a listed directory prefix, is one of the exact listed files,
- * its basename is one of the listed basenames (any directory), or it sits under a spec dir the
- * `.gitignore` re-includes (`specDirsFrom`).
+ * or its basename is one of the listed basenames (any directory).
  */
-export function isAllowed(path, allow, specDirs) {
+export function isAllowed(path, allow) {
   if (allow.files.includes(path)) return true
   if (allow.basenames.includes(path.split('/').pop())) return true
-  if (allow.dirs.some((d) => path.startsWith(d))) return true
-  for (const d of specDirs) if (path.startsWith(d)) return true
-  return false
-}
-
-/** `!.spec-workflow/specs/<name>/` re-include lines in `.gitignore` — the spec directories
- *  still tracked. */
-const SPEC_REINCLUDE_RE = /^!\.spec-workflow\/specs\/([^/]+)\/$/
-
-export function specDirsFrom(gitignoreText) {
-  const dirs = new Set()
-  for (const rawLine of gitignoreText.split('\n')) {
-    const m = SPEC_REINCLUDE_RE.exec(rawLine.trimEnd())
-    if (m) dirs.add(`.spec-workflow/specs/${m[1]}/`)
-  }
-  return dirs
+  return allow.dirs.some((d) => path.startsWith(d))
 }
 
 // ---------------------------------------------------------------- git
@@ -127,13 +109,12 @@ export function main(args) {
 
   const all = flags.includes('--all')
   const allow = loadAllowlist()
-  const specDirs = specDirsFrom(git(['show', `:${GITIGNORE_PATH}`]).toString('utf8'))
 
   const candidates = all
     ? splitNul(git(['ls-files', '-z', '--full-name', '--', ':/'])).filter(isMarkdown)
     : splitNul(git(STAGED_DIFF_ARGS)).filter(isMarkdown)
 
-  const offenders = candidates.filter((p) => !isAllowed(p, allow, specDirs))
+  const offenders = candidates.filter((p) => !isAllowed(p, allow))
   if (offenders.length === 0) return 0
 
   console.error('✖ md-allowlist guard: a tracked markdown path is outside')

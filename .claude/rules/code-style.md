@@ -20,7 +20,6 @@ paths:
   - ".gitattributes"
   - ".claudeignore"
   - "commitlint.config.js"
-  - ".spec-workflow/**"
 ---
 # Code Style Rules — moved
 Before writing or reviewing code, Read `.claude/skills/code-style/SKILL.md` and the file its §N map names for that code. Security-adjacent rules: `.claude/rules/security.md` rules 15–24.

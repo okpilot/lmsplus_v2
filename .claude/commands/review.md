@@ -7,8 +7,8 @@ Load the `review-gate` skill first.
 2. Check against `.claude/skills/code-style/SKILL.md` and its linked files — flag any violations
 3. Check against `docs/security.md` — flag any security issues
 4. Look for: missing tests, missing error handling at boundaries, type safety gaps
-5. **Spec compliance** — if a spec exists for this feature (check via spec-workflow MCP `spec-status`), verify implementation matches the approved spec
-6. **Steering drift** — note any drift findings from doc-updater agent (stale docs, mismatched schemas). Flag for resolution before merge.
+5. **Plan compliance** — verify the implementation matches the saved plan under `.work/`.
+6. **Doc drift** — note any DRIFT findings from the doc-updater agent (stale docs, mismatched schemas). Flag for resolution before merge.
 7. Output a structured review with: PASS / WARNING / BLOCKING items
 
 Be specific: include file:line references for every issue found.

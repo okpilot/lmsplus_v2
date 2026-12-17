@@ -38,7 +38,7 @@
     "security-auditor": { "model": "sonnet", "write": false, "role": "pre-push" }
   },
 
-  "order": ["gate-round", "fix-loop", "conditional", "spec-tasks"],
+  "order": ["gate-round", "fix-loop", "conditional"],
 
   "hooks": {
     "pre-commit": [

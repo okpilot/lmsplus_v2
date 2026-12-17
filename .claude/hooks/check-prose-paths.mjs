@@ -90,17 +90,8 @@ const GUARD = '.claude/hooks/check-prose-paths.mjs'
 const KNOWN_FLAGS = new Set(['--all', '--update-baseline'])
 
 /**
- * A spec's design/tasks/requirements docs name files BEFORE they are built. Naming an unbuilt
- * file is what a task list IS, so a spec is the one place in the corpus where an unresolvable
- * path is the intended content rather than a defect. The large majority of residual hits over
- * the wide corpus are these, and every one inspected was correct prose. No ratio is stated: the
- * denominator moves whenever the corpus gains a file, and it moved inside the very commit that
- * introduced this guard (§10 cl.7). Re-derive both terms with
- * `node .claude/hooks/measure-prose-paths.mjs --residual`.
- *
- * `.spec-workflow/steering/**` is KEPT: `.claude/skills/review-gate/agent-workflow.md § Rule-Mirror Sync` marks steering
- * ALWAYS live — never superseded the way a completed spec is — so a path in `structure.md` or
- * `tech.md` is a claim about the repo as it stands today.
+ * The retired spec-workflow tree (`.spec-workflow/specs/*`) is local and untracked and sits
+ * outside CORPUS, but it is still a note tree: a citation of one of its files is dead.
  */
 const SPEC_PREFIX = '.spec-workflow/specs/'
 
@@ -325,7 +316,7 @@ const COMMENT_EXT = new Set(['.mjs', '.cjs', '.js', '.ts', '.mts', '.sh', '.yaml
 const COMMENT_RE = /^\s*(?:\/\/|#|\*|\/\*)/
 
 /** The prose corpus: rule and doc prose. */
-const CORPUS = ['CLAUDE.md', '.claude/', 'docs/', '.spec-workflow/', '.github/review/']
+const CORPUS = ['CLAUDE.md', '.claude/', 'docs/', '.github/review/']
 
 /**
  * A dated append-only log: history cannot be corrected into a pointer. Excluded by exact path,
@@ -571,11 +562,10 @@ function readIndexBlob(path) {
 // ---------------------------------------------------------------- corpus
 
 /**
- * The prose corpus for PATHS: `inCorpus`, minus the spec tree and minus data files.
+ * The prose corpus for PATHS: `inCorpus`, minus data files.
  */
 export function inPathCorpus(path) {
   if (!inCorpus(path)) return false
-  if (path.startsWith(SPEC_PREFIX)) return false
   if (DATA_EXT.has(extOf(path))) return false
   return true
 }
@@ -781,10 +771,8 @@ function reportFindings({ scopedProblems, fresh, stale, baseline }) {
   // maintenance — the scan found nothing — so printing what was searched there answers a
   // question the reader did not ask.
   if (fresh.length > 0 || scopedProblems.length > 0) {
-    console.error(
-      'Searched: CLAUDE.md, .claude/**, docs/**, .spec-workflow/steering/**, .github/review/**',
-    )
-    console.error(`Excluded: ${SPEC_PREFIX}**, *.json, code/data lines, globs,`)
+    console.error('Searched: CLAUDE.md, .claude/**, docs/**, .github/review/**')
+    console.error('Excluded: *.json, code/data lines, globs,')
     console.error('  placeholders, URLs, npm specifiers, gitignored artifacts, frozen migrations')
   }
   return 1

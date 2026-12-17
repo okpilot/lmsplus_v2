@@ -258,7 +258,7 @@ for (const p of [...spec.securityPaths, ...spec.redTeamExtraPaths]) {
   found ? pass(`declared path exists: ${p}`) : fail(`declared path does not exist: ${p}`)
 }
 
-const REQUIRED_ORDER = ['gate-round', 'fix-loop', 'conditional', 'spec-tasks']
+const REQUIRED_ORDER = ['gate-round', 'fix-loop', 'conditional']
 const missing = REQUIRED_ORDER.filter((p) => !spec.order.includes(p))
 const extra = spec.order.filter((p) => !REQUIRED_ORDER.includes(p))
 const dupes = spec.order.filter((p, i) => spec.order.indexOf(p) !== i)

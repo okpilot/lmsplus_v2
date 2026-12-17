@@ -18,10 +18,6 @@
     "shadcn": {
       "command": "npx",
       "args": ["-y", "shadcn@4.1.0", "mcp"]
-    },
-    "spec-workflow": {
-      "command": "npx",
-      "args": ["-y", "@pimzino/spec-workflow-mcp@2.2.5", "."]
     }
   }
 }

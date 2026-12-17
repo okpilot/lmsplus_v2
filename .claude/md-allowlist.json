@@ -5,7 +5,6 @@
     ".claude/agents/",
     ".claude/commands/",
     ".claude/skills/",
-    ".spec-workflow/steering/",
     ".github/",
     "apps/web/content/docs/"
   ],
