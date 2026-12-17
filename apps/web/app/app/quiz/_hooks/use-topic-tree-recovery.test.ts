@@ -98,4 +98,27 @@ describe('useTopicTree — session recovery over the topics route', () => {
     expect(r.result.current.topicsFailed).toBe(false)
     expect(r.result.current.topics).toEqual([TOPIC_A])
   })
+
+  it.each([
+    ['401', res(401, { error: 'unauthenticated' })],
+    ['403', res(403, { error: 'consent_required' })],
+  ])('stays pending after the reload call on a %s answer', async (_n, answer) => {
+    mockFetch.mockResolvedValue(answer)
+    const r = setup()
+    await load(r)
+
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(r.result.current.isPending).toBe(true)
+  })
+
+  it('stops being pending when a second 401 answer shows the failed state', async () => {
+    mockFetch.mockResolvedValue(res(401, { error: 'unauthenticated' }))
+    const r = setup()
+    await load(r)
+    await retry(r)
+    await retry(r)
+
+    expect(r.result.current.topicsFailed).toBe(true)
+    expect(r.result.current.isPending).toBe(false)
+  })
 })

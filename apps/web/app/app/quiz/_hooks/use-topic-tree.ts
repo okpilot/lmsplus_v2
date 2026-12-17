@@ -14,7 +14,7 @@ import { useTopicTreeState } from './use-topic-tree-state'
  */
 export function useTopicTree(initialTopics?: TopicWithSubtopics[], initialFailed = false) {
   const state = useTopicTreeState(initialTopics, initialFailed)
-  const [isPending, startTransition] = useTransition()
+  const [, startTransition] = useTransition()
   const [loading, setLoading] = useState(false)
   const generation = useRef(0)
   const recovery = useRef<TopicsRecovery>({ reloaded: false })
@@ -35,7 +35,7 @@ export function useTopicTree(initialTopics?: TopicWithSubtopics[], initialFailed
     checkedSubtopics: state.checkedSubtopics,
     topicsFailed: state.topicsFailed,
     ...stats,
-    isPending: isPending && loading,
+    isPending: loading,
     ...actions,
     loadTopics: (subjectId: string): void => {
       void loadTopics(subjectId)

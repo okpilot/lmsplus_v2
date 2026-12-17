@@ -89,24 +89,89 @@ describe('createTopicTreeActions — load over the topics route', () => {
   })
 
   it.each([
-    ['400', res(400, { error: 'invalid_input' })],
-    ['404', res(404)],
-    ['500', res(500, { error: 'server_error' })],
-  ])('enters the failed state and clears the checks on a %s answer', async (_n, answer) => {
+    ['400', res(400, { error: 'invalid_input' }), 1],
+    ['404', res(404), 1],
+    ['500', res(500, { error: 'server_error' }), 0],
+  ])(
+    'enters the failed state and clears the checks on a %s answer',
+    async (_n, answer, captures) => {
+      mockFetch.mockResolvedValue(answer)
+      const setTopicsFailed = vi.fn()
+      const setCheckedTopics = vi.fn()
+      const setCheckedSubtopics = vi.fn()
+      const setLoading = vi.fn()
+      const { loadTopics } = createTopicTreeActions(
+        makeDeps({ setTopicsFailed, setCheckedTopics, setCheckedSubtopics, setLoading }),
+      )
+      await loadTopics(SUBJECT_ID)
+
+      expect(setTopicsFailed).toHaveBeenLastCalledWith(true)
+      expect(setCheckedTopics).toHaveBeenLastCalledWith(new Set())
+      expect(setCheckedSubtopics).toHaveBeenLastCalledWith(new Set())
+      expect(setLoading).toHaveBeenLastCalledWith(false)
+      expect(mockCapture).toHaveBeenCalledTimes(captures)
+    },
+  )
+
+  it.each([
+    ['502', res(502)],
+    ['504', res(504, { error: 'gateway_timeout' })],
+    ['500 with another body', res(500, { error: 'other' })],
+    ['500 with an empty body', res(500)],
+  ])('reports a %s answer once and enters the failed state', async (_n, answer) => {
     mockFetch.mockResolvedValue(answer)
     const setTopicsFailed = vi.fn()
-    const setCheckedTopics = vi.fn()
-    const setCheckedSubtopics = vi.fn()
-    const setLoading = vi.fn()
-    const { loadTopics } = createTopicTreeActions(
-      makeDeps({ setTopicsFailed, setCheckedTopics, setCheckedSubtopics, setLoading }),
-    )
+    const { loadTopics } = createTopicTreeActions(makeDeps({ setTopicsFailed }))
+    await loadTopics(SUBJECT_ID)
+
+    expect(mockCapture).toHaveBeenCalledTimes(1)
+    expect(console.error).toHaveBeenCalledTimes(1)
+    expect(setTopicsFailed).toHaveBeenLastCalledWith(true)
+  })
+
+  it('reports the server_error 500 answer neither to Sentry nor to the log', async () => {
+    mockFetch.mockResolvedValue(res(500, { error: 'server_error' }))
+    const setTopicsFailed = vi.fn()
+    const { loadTopics } = createTopicTreeActions(makeDeps({ setTopicsFailed }))
     await loadTopics(SUBJECT_ID)
 
     expect(setTopicsFailed).toHaveBeenLastCalledWith(true)
-    expect(setCheckedTopics).toHaveBeenLastCalledWith(new Set())
-    expect(setCheckedSubtopics).toHaveBeenLastCalledWith(new Set())
-    expect(setLoading).toHaveBeenLastCalledWith(false)
+    expect(mockCapture).toHaveBeenCalledTimes(0)
+  })
+
+  it('treats a 500 whose body is not JSON as a fault and reports it once', async () => {
+    mockFetch.mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => {
+        throw new SyntaxError('bad json')
+      },
+    })
+    const setTopicsFailed = vi.fn()
+    const { loadTopics } = createTopicTreeActions(makeDeps({ setTopicsFailed }))
+    await loadTopics(SUBJECT_ID)
+
+    expect(setTopicsFailed).toHaveBeenLastCalledWith(true)
+    expect(mockCapture).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not report a 401 or 403 answer to Sentry', async () => {
+    mockFetch.mockResolvedValueOnce(res(401)).mockResolvedValueOnce(res(403))
+    const { loadTopics } = createTopicTreeActions(makeDeps())
+    await loadTopics(SUBJECT_ID)
+    await loadTopics(SUBJECT_ID)
+
+    expect(mockCapture).toHaveBeenCalledTimes(0)
+  })
+
+  it('keeps the response body out of the reported error message', async () => {
+    mockFetch.mockResolvedValue(res(200, { topics: 'SECRET-BODY' }))
+    const { loadTopics } = createTopicTreeActions(makeDeps())
+    await loadTopics(SUBJECT_ID)
+
+    const err = mockCapture.mock.calls[0]?.[0]
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).message).not.toContain('SECRET-BODY')
   })
 
   it.each([
@@ -131,6 +196,7 @@ describe('createTopicTreeActions — load over the topics route', () => {
 
     expect(setTopicsFailed).toHaveBeenLastCalledWith(true)
     expect(setTopics).toHaveBeenLastCalledWith([])
+    expect(mockCapture).toHaveBeenCalledTimes(1)
   })
 
   it('enters the failed state when the body is not JSON', async () => {

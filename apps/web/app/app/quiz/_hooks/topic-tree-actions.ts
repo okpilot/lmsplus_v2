@@ -28,18 +28,30 @@ const TopicsResponseSchema = z.object({
   ),
 })
 
+const ServerErrorSchema = z.object({ error: z.literal('server_error') })
+
 /** Session-recovery state of one mounted tree: a 401 or 403 reloads the page at most once. */
 export type TopicsRecovery = { reloaded: boolean }
 
 type Fetched = { kind: 'ok'; topics: TopicWithSubtopics[] } | { kind: 'status'; status: number }
 
+async function isRouteServerError(res: Response): Promise<boolean> {
+  try {
+    return ServerErrorSchema.safeParse(await res.json()).success
+  } catch {
+    return false
+  }
+}
+
 async function fetchTopics(subjectId: string): Promise<Fetched> {
   const res = await fetch(`/api/quiz/topics?subjectId=${encodeURIComponent(subjectId)}`, {
     cache: 'no-store',
   })
-  if (res.status !== 200) return { kind: 'status', status: res.status }
+  if (res.status === 401 || res.status === 403) return { kind: 'status', status: res.status }
+  if (res.status === 500 && (await isRouteServerError(res))) return { kind: 'status', status: 500 }
+  if (res.status !== 200) throw new Error(`topics route answered ${res.status}`)
   const parsed = TopicsResponseSchema.safeParse(await res.json())
-  if (!parsed.success) return { kind: 'status', status: 500 }
+  if (!parsed.success) throw new Error('topics route answered 200 with an unexpected body')
   return { kind: 'ok', topics: parsed.data.topics }
 }
 
