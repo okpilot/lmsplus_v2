@@ -20,7 +20,7 @@ vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn(), captureMessage: vi
 import { refresh } from 'next/cache'
 import { checkAnswer } from './check-answer'
 import { checkNonMcAnswer } from './check-non-mc-answer'
-import { createComment, deleteComment, getComments } from './comments'
+import { createComment, deleteComment } from './comments'
 import { discardQuiz } from './discard'
 import {
   deleteDraftAndRefresh,
@@ -48,7 +48,6 @@ const UUID = '00000000-0000-4000-a000-000000000011'
 const actions: Record<string, (raw: unknown) => Promise<unknown>> = {
   checkAnswer,
   checkNonMcAnswer,
-  getComments,
   createComment,
   deleteComment,
   discardQuiz,
@@ -184,7 +183,6 @@ const specs: Record<string, Spec> = {
     },
     strict: true,
   },
-  getComments: { valid: { questionId: UUID }, hostile: { questionId: badUuid } },
   createComment: {
     valid: { questionId: UUID, body: 'hello' },
     hostile: { questionId: badUuid, body: fc.oneof(overLimitText(2000), fc.constant('')) },

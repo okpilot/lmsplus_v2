@@ -97,4 +97,15 @@ describe('useQuizRunnerUI', () => {
       expect(mockPreload).toHaveBeenCalledWith([])
     },
   )
+
+  it('wires the current question into the tab hook and passes its comments on', () => {
+    const comments = { comments: [], isLoading: false, error: null }
+    mockTab.mockReturnValue({ activeTab: 'question', setActiveTab: vi.fn(), comments })
+    const withQuestion = { ...baseState, question: { id: 'q-9' } } as unknown as QuizState
+    const { result } = renderHook(() =>
+      useQuizRunnerUI(withQuestion, { isDiscovery: false, questions: [], takenOver: false }),
+    )
+    expect(mockTab).toHaveBeenCalledWith(2, 'q-9')
+    expect(result.current.comments).toBe(comments)
+  })
 })
