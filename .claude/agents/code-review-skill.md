@@ -130,7 +130,7 @@ Apply these rules based on file paths in the diff:
 
 **`apps/web/app/**/page.tsx`**: Pure composition only. No hooks, no logic, no inline queries.
 
-**`apps/web/app/**/actions.ts`**: Must have `'use server'`, Zod validation on all inputs, auth check before mutations.
+**`apps/web/app/**/actions.ts`, `apps/web/app/**/actions/**/*.ts`**: Must have `'use server'`, Zod validation on all inputs, auth check before mutations.
 
 **`packages/db/src/**/*.ts`**: Security critical. Check for answer exposure, hard deletes, service role key leaks.
 
@@ -189,7 +189,7 @@ Fix: Add `if (!(await verifySessionUser(supabase))) return { success: false, err
 /auth/callback. Only `code` is expected. Forward just what's needed.
 Fix: `callbackUrl.searchParams.set('code', searchParams.get('code')!)`
 
-[GOOD] apps/web/app/app/review/actions.ts — consistent error handling
+[GOOD] apps/web/app/app/quiz/actions/check-answer.ts — consistent error handling
 All three Server Actions follow the same try/catch pattern with structured
 error returns. Good consistency.
 

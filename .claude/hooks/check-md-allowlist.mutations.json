@@ -40,64 +40,23 @@
       ]
     },
     {
-      "id": "specdirs-loop-dropped",
-      "find": "  for (const d of specDirs) if (path.startsWith(d)) return true",
-      "replace": "  for (const d of []) if (path.startsWith(d)) return true",
-      "expectRed": [
-        "allows a new file under a spec directory the .gitignore re-includes",
-        "allows a path under a re-included spec directory"
-      ]
-    },
-    {
       "id": "isallowed-fallback-inverted",
       "find": "  return false\n}",
       "replace": "  return true\n}",
       "expectRed": [
         "allows a listed basename under any directory",
         "allows a path under a listed directory prefix",
-        "allows a path under a re-included spec directory",
         "allows an exact listed file but not its sibling",
         "blocks a new file under a spec directory the .gitignore never re-includes",
         "blocks a path matching none of the allowed shapes",
         "blocks renaming an existing file into a disallowed path",
         "blocks staging a new markdown file outside the allowlist",
         "blocks a staged offender outside the cwd subdirectory when diff.relative is set",
-        "reads .gitignore from the INDEX, ignoring an unstaged working-tree re-include",
         "reads the allowlist from the INDEX, ignoring an unstaged working-tree edit",
         "scopes a finding to the staged additions, but --all grades every tracked path",
         "--all grades every tracked path even when spawned from a subdirectory"
       ],
       "note": "isAllowed's return-false fallback is what every other branch's `return true` sits above; inverting it makes the guard permit everything, so it reddens every test that expects a real block."
-    },
-    {
-      "id": "spec-reinclude-requires-bang",
-      "find": "const SPEC_REINCLUDE_RE = /^!\\.spec-workflow\\/specs\\/([^/]+)\\/$/",
-      "replace": "const SPEC_REINCLUDE_RE = /^!?\\.spec-workflow\\/specs\\/([^/]+)\\/$/",
-      "expectRed": ["requires the leading ! — a plain gitignore entry is not a re-include"]
-    },
-    {
-      "id": "spec-reinclude-no-trailing-slash",
-      "find": "([^/]+)\\/$/",
-      "replace": "([^/]+)$/",
-      "expectRed": [
-        "allows a new file under a spec directory the .gitignore re-includes",
-        "parses a spec re-include line into its directory prefix",
-        "ignores trailing whitespace but not leading, as git does"
-      ],
-      "note": "dropping the trailing slash+end anchor makes the regex fail to match every real re-include line (they all end in '/'), not just the fixture that most directly names the slash."
-    },
-    {
-      "id": "spec-reinclude-no-trim",
-      "find": "SPEC_REINCLUDE_RE.exec(rawLine.trimEnd())",
-      "replace": "SPEC_REINCLUDE_RE.exec(rawLine)",
-      "expectRed": ["ignores trailing whitespace but not leading, as git does"]
-    },
-    {
-      "id": "spec-reinclude-trim-too-greedy",
-      "find": "SPEC_REINCLUDE_RE.exec(rawLine.trimEnd())",
-      "replace": "SPEC_REINCLUDE_RE.exec(rawLine.trim())",
-      "expectRed": ["ignores trailing whitespace but not leading, as git does"],
-      "note": "trim() also strips LEADING whitespace, which git keeps as part of a .gitignore pattern — an indented re-include line is recognised though git would not re-include it."
     },
     {
       "id": "isstringarray-every-check-dropped",
@@ -158,18 +117,6 @@
       "note": "swapping to a working-tree read makes the allowlist absent-from-index case fall through to a real (working-tree) read instead of failing, and makes the unstaged-widening test's edit visible."
     },
     {
-      "id": "gitignore-index-read-swapped",
-      "find": "  const specDirs = specDirsFrom(git(['show', `:${GITIGNORE_PATH}`]).toString('utf8'))",
-      "replace": "  const specDirs = specDirsFrom(execFileSync('cat', [GITIGNORE_PATH]).toString('utf8'))",
-      "expectRed": [
-        "exits 2 when .gitignore is absent from the index",
-        "reads .gitignore from the INDEX, ignoring an unstaged working-tree re-include",
-        "--all grades every tracked path even when spawned from a subdirectory",
-        "blocks a staged offender outside the cwd subdirectory when diff.relative is set"
-      ],
-      "note": "swapping to a working-tree read makes the .gitignore absent-from-index case fall through to a real (working-tree) read instead of failing, and makes the unstaged re-include test's edit visible."
-    },
-    {
       "id": "main-positional-check-dropped",
       "find": "  if (positional.length > 0) {\n    console.error(`✖ md-allowlist guard: takes flags only, got ${JSON.stringify(positional[0])}`)\n    return 2\n  }",
       "replace": "  if (false) {\n    console.error(`✖ md-allowlist guard: takes flags only, got ${JSON.stringify(positional[0])}`)\n    return 2\n  }",
@@ -219,14 +166,13 @@
     },
     {
       "id": "check-md-allowlist-always-passes",
-      "find": "  const offenders = candidates.filter((p) => !isAllowed(p, allow, specDirs))",
+      "find": "  const offenders = candidates.filter((p) => !isAllowed(p, allow))",
       "replace": "  const offenders = []",
       "expectRed": [
         "blocks a new file under a spec directory the .gitignore never re-includes",
         "blocks renaming an existing file into a disallowed path",
         "blocks staging a new markdown file outside the allowlist",
         "blocks a staged offender outside the cwd subdirectory when diff.relative is set",
-        "reads .gitignore from the INDEX, ignoring an unstaged working-tree re-include",
         "reads the allowlist from the INDEX, ignoring an unstaged working-tree edit",
         "scopes a finding to the staged additions, but --all grades every tracked path",
         "--all grades every tracked path even when spawned from a subdirectory"
@@ -243,7 +189,6 @@
       "find": "  if (offenders.length === 0) return 0",
       "replace": "  if (false) return 0",
       "expectRed": [
-        "allows a new file under a spec directory the .gitignore re-includes",
         "allows staging a listed basename under a new directory",
         "allows staging a new markdown file under a listed directory",
         "allows staging an exact listed file",

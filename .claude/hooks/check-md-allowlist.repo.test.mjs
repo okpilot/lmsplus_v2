@@ -136,14 +136,15 @@ test('blocks renaming an existing file into a disallowed path', () =>
 
 // ---------------------------------------------------------------- spec re-include
 
-// GROUP: specdirs-loop-dropped, spec-reinclude-no-trailing-slash,
-// check-md-allowlist-always-blocks
-test('allows a new file under a spec directory the .gitignore re-includes', () =>
+// GROUP: isallowed-fallback-inverted, check-md-allowlist-always-passes
+test('blocks a new file under .spec-workflow/specs/ even when .gitignore re-includes it', () =>
   withRepo((r) => {
     r.write('.gitignore', '.work/\n.spec-workflow/specs/*\n!.spec-workflow/specs/demo/\n')
     r.write('.spec-workflow/specs/demo/tasks.md', 'a task list\n')
     r.git('add', '-A')
-    assert.equal(run(r).status, 0)
+    const res = run(r)
+    assert.equal(res.status, 1)
+    assert.match(res.stderr, /specs\/demo\/tasks\.md/)
   }))
 
 // GROUP: isallowed-fallback-inverted, check-md-allowlist-always-passes
@@ -177,24 +178,6 @@ test('reads the allowlist from the INDEX, ignoring an unstaged working-tree edit
     const res = run(r)
     assert.equal(res.status, 1)
     assert.match(res.stderr, /docs\/notes\.md/)
-  }))
-
-// GROUP: gitignore-index-read-swapped, isallowed-fallback-inverted,
-// check-md-allowlist-always-passes
-test('reads .gitignore from the INDEX, ignoring an unstaged working-tree re-include', () =>
-  withRepo((r) => {
-    r.git('add', '-A')
-    r.write('.spec-workflow/specs/demo/tasks.md', 'a task list\n')
-    r.git('add', '-f', '.spec-workflow/specs/demo/tasks.md')
-    // Re-includes the spec dir — on disk only, never staged. The guard must still see the
-    // STAGED (non-re-included) .gitignore and block the spec markdown.
-    r.write('.gitignore', '.work/\n.spec-workflow/specs/*\n!.spec-workflow/specs/demo/\n')
-    // MUTATION: read .gitignore from the working tree instead of the index → the unstaged
-    // re-include above is consulted, and a spec file about to be committed under a stale
-    // .gitignore ships unchecked.
-    const res = run(r)
-    assert.equal(res.status, 1)
-    assert.match(res.stderr, /specs\/demo\/tasks\.md/)
   }))
 
 // ---------------------------------------------------------------- scoping: staged vs --all
@@ -366,20 +349,6 @@ test('exits 2 when basenames is not an array', () =>
     const res = run(r)
     assert.equal(res.status, 2)
     assert.match(res.stderr, /`basenames` must be a string array/)
-  }))
-
-// GROUP: gitignore-index-read-swapped
-test('exits 2 when .gitignore is absent from the index', () =>
-  withRepo((r) => {
-    r.write('docs/notes.md', 'x\n')
-    r.git('add', '-A')
-    r.git('rm', '--cached', '-q', '.gitignore')
-    // Structural: main's `git show :.gitignore` call has no catch either, so this pins the same
-    // absence-of-swallow property as the allowlist read above, for the other required file.
-    // A working-tree read finds the file on disk instead → exit 1.
-    const res = run(r)
-    assert.equal(res.status, 2)
-    assert.match(res.stderr, /check could not run — BLOCKING/)
   }))
 
 // ---------------------------------------------------------------- argument parsing, end to end

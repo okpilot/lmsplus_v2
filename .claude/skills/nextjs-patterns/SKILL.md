@@ -45,5 +45,8 @@ export async function submitAnswer(input: unknown) {
 ## use client boundary
 Push `'use client'` as deep as possible. Default to Server Components.
 
-## Middleware
-`proxy.ts` at root of `apps/web/` — protects `/app/*` routes (renamed from middleware.ts — project convention, not a Next.js requirement).
+## Client state
+No client state library (redux, @reduxjs/toolkit, zustand, jotai, mobx, recoil, valtio).
+
+## Proxy
+`apps/web/proxy.ts` — the Next.js 16 `proxy` file convention (`middleware` is deprecated and renamed); refreshes the session and guards the routes in its `matcher`.

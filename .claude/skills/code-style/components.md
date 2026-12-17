@@ -23,7 +23,7 @@ an unsplittable-DDL migration (see the note on the SQL migration rule in `.claud
 A page file should look like this:
 ```tsx
 // app/dashboard/page.tsx — CORRECT: pure composition, no logic
-import { getStudentProgress } from '@/lib/progress'
+import { getStudentProgress } from '@/lib/queries/progress'
 import { DashboardHeader } from './_components/dashboard-header'
 import { SubjectGrid } from './_components/subject-grid'
 import { DueReviewsBanner } from './_components/due-reviews-banner'
@@ -187,23 +187,29 @@ app/
       feedback-panel.tsx
     _hooks/
       use-quiz-session.ts
-    actions.ts          ← Server Actions for this feature
+    actions/
+      check-answer.ts   ← a Server Action file ('use server')
     page.tsx
   dashboard/
     _components/
       subject-grid.tsx
     page.tsx
 ```
+### Import Boundaries
+Imports: apps/web → packages/*; packages/db and packages/ui never import apps/web or each other; apps/web/lib has no .tsx.
 ### Naming Conventions
 | Thing | Convention | Example |
 |-------|-----------|---------|
 | React component file | `kebab-case.tsx` | `question-card.tsx` |
 | Component export | `PascalCase` | `export function QuestionCard` |
 | Hook file | `use-*.ts` | `use-quiz-session.ts` |
-| Server Action file | `actions.ts` | per feature folder |
+| Server Action file | `kebab-case.ts` in an `actions/` folder | `check-answer.ts` |
 | Utility file | `kebab-case.ts` | `format-score.ts` |
 | Type file | `types.ts` | per feature folder |
 | Constants | `SCREAMING_SNAKE_CASE` | `MAX_QUIZ_QUESTIONS` |
+| Zod schema | `PascalCase` + `Schema` | `StartQuizSessionSchema` |
+| Server Action result type | `…Result` | `VoidCodeResult` |
+| DB table, column, RPC | unquoted `snake_case` (≤63 bytes) | `quiz_sessions`, `start_vfr_rt_exam_session` |
 | DB migration | `YYYYMMDDHHMMSS_description.sql` | `20260311000001_initial_schema.sql` |
 ### No Barrel Files (index.ts re-exports)
 Barrel files break tree-shaking, slow TypeScript, and create circular dependency risks. Biome `performance/noBarrelFile` flags value re-exports; a type-only barrel (`export type … from`) is reviewer-checked.

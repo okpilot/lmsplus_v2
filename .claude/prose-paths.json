@@ -2,7 +2,6 @@
   "_": "Prose citations of a path that does not resolve, grandfathered. SHRINK-ONLY: enforced by .claude/hooks/check-prose-paths.mjs, whose ENFORCEMENT path never writes this file — only the human-invoked --update-baseline does, via updateBaseline(). Keys are <path>@<sha256-16 of the trimmed prose line>, so a row goes stale the moment its line is edited. Regenerate with `node .claude/hooks/check-prose-paths.mjs --update-baseline` and REVIEW THE DIFF — a `+` line accepts prose naming a file that is not there.",
   "claims": {
     ".claude/agents/test-writer.md@ec5fbb9d4db9aa92": "- Co-locate: `src/actions.ts` → `src/actions.test.ts`",
-    ".spec-workflow/steering/tech.md@56656cd91dc8465d": "- **Linting**: Biome is the sole linter (no ESLint; the former `packages/eslint-config/` placeholder was removed).",
     "docs/decisions.md@08a3a404a9fd6ce6": "## 68 — 2026-09-14 — `.claude/hooks/check-prose-claims.mjs` blocks a `.claude/limits.json` cap value being restated i...",
     "docs/decisions.md@50c63fc216c88852": "## 64 — 2026-09-08 — `.claude/hooks/check-commit-claims.mjs` blocks a commit message that cites a commit SHA that doe...",
     "docs/decisions.md@5a5403eab3cc3701": "## 66 — 2026-09-14 — `.claude/hooks/check-retracted-phrase.mjs` blocks a commit at `commit-msg` when a value or filen..."

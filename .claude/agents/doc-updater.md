@@ -25,7 +25,7 @@ Report a needed edit when:
 
 3. **Do NOT do partial doc updates** — If a feature spans multiple docs (e.g., decisions.md + database.md), audit ALL related docs together. Partial fixes cause extra commits and inconsistent state.
 
-4. **Do NOT miss file rename propagation** — When a core file is renamed (e.g., `middleware.ts` → `proxy.ts`), grep ALL docs for stale references: `docs/*.md`, `.claude/rules/*.md`, `.claude/commands/`, `.claude/agents/` (renamed files referenced in command/agent prompts drive future runs), root `CLAUDE.md`, and `.spec-workflow/steering/`. Stale references break future readers.
+4. **Do NOT miss file rename propagation** — When a core file is renamed (e.g., `middleware.ts` → `proxy.ts`), grep ALL docs for stale references: `docs/*.md`, `.claude/rules/*.md`, `.claude/commands/`, `.claude/agents/` (renamed files referenced in command/agent prompts drive future runs), and root `CLAUDE.md`. Stale references break future readers.
 
 5. **Do NOT add unnecessary detail or padding** — Keep doc updates minimal and accurate. Match existing format and style.
 
@@ -41,7 +41,7 @@ Report a needed edit when:
 
 7c. **Inventory counts** — Do NOT flag a stale INVENTORY count as DRIFT and do not re-derive one. An INTERNALLY inconsistent count is still a finding: an "N + M" whose terms do not sum to the headline, or a total contradicting a list in the same block (Decision 58).
 
-8. **Steering drift check** — (a) Read each file in `.spec-workflow/steering/` if the directory exists. (b) Compare the branch diff against statements in each steering doc. (c) Report contradictions as DRIFT findings with: the specific steering doc and section, the contradicting code file and line, and a suggested resolution (update doc or fix code). If `.spec-workflow/steering/` does not exist or is empty, skip without error. DRIFT = ISSUE; CRITICAL when it contradicts `docs/security.md` or `.claude/rules/security.md`.
+8. **DRIFT severity** — DRIFT = ISSUE; CRITICAL when it contradicts `docs/security.md` or `.claude/rules/security.md`.
 
 ## Reporting a factual assertion
 Any factual assertion — a count, file content, commit state or current code ("file X has section Y",

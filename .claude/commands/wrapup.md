@@ -62,9 +62,9 @@ Run through each item. Report pass/fail with brief notes.
 - **Plan-critic** — ran ONCE per plan before user approval, with its ISSUE/CRITICAL findings resolved and every SUGGESTION given a disposition (`.claude/skills/review-gate/agent-workflow.md` § Plan-Critic Review).
 - **Agent scope violations** — did any agent act outside its scope? (test-writer or test-author editing prod code, test-writer touching `apps/web/e2e/redteam/`, red-team touching anything but `*.spec.ts`, `helpers/**` or `attack-surface.md` under `apps/web/e2e/redteam/`, doc-updater making arch decisions)
 
-**Spec workflow:**
-- **Spec artifacts** — if a spec was created this session, is it up-to-date with what was actually implemented? Any deviations not recorded?
-- **Steering drift** — did doc-updater report any DRIFT findings? Were they resolved (steering doc updated or code fixed)?
+**Plan:**
+- **Plan artifact** — if a plan was saved under `.work/` this session, is it up-to-date with what was actually implemented? Any deviations not recorded?
+- **Doc drift** — did doc-updater report any DRIFT findings? Were they resolved (doc updated or code fixed)?
 - **Interview phase** — run, or skipped with a stated auto-skip condition or "No ambiguities identified" (`.claude/skills/review-gate/agent-workflow.md` § Requirement Interview).
 
 **Task tracking:**

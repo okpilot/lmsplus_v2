@@ -17,9 +17,9 @@
 // first regex edit — which is precisely how a guard ends up defended by numbers that describe
 // something else.
 //
-// The WIDE corpus here is `check-prose-paths.mjs § inCorpus` minus `.json`,
-// so the funnel shows what the spec-tree subtraction actually buys. The guard's own corpus —
-// the BINDING surface — is the last line of the funnel, and is the only one it enforces on.
+// The WIDE corpus here is `check-prose-paths.mjs § inCorpus` minus `.json`. The guard's own
+// corpus — the BINDING surface — is the last line of the funnel, and is the only one it
+// enforces on; the two currently match.
 //
 // Bounds: it grades the WORKTREE, never the index, so a number taken here describes the tree
 // as it sits right now. It does not replay history, and it says nothing about how often the
