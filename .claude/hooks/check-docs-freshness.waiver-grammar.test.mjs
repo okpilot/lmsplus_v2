@@ -7,21 +7,14 @@ import {
   baseline,
   commit,
   GOOD_REASON,
+  page,
   runGuard,
+  STUB,
   withRepo,
 } from './check-docs-freshness.testkit.mjs'
 
-const page = (slug, covers) => ({
-  slug,
-  title: slug,
-  section: 'admin',
-  status: 'live',
-  issues: [],
-  covers,
-})
 const ROLES = 'apps/web/app/app/admin/roles/page.tsx'
 const ROLES_PERMS = 'apps/web/app/app/admin/roles-permissions/page.tsx'
-const STUB = 'export default function P() { return null }\n'
 const rolesFiles = {
   [ROLES]: STUB,
   [ROLES_PERMS]: STUB,

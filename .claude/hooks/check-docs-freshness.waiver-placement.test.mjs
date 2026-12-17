@@ -3,17 +3,10 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {
-  baseline,
-  commit,
-  GOOD_REASON,
-  runGuard,
-  withRepo,
-} from './check-docs-freshness.testkit.mjs'
+import { baseline, commit, runGuard, waiver, withRepo } from './check-docs-freshness.testkit.mjs'
 
 const LIST = 'apps/web/app/app/admin/students/list.ts'
 const CO = 'Co-Authored-By: A <a@b.c>'
-const waiver = (slug = 'students', reason = GOOD_REASON) => `Docs-unchanged: ${slug} — ${reason}`
 
 // GROUP: waiver-outside-trailer-silent
 test('waiver in its own paragraph before Co-Authored-By exits 1 saying trailer paragraph', () =>

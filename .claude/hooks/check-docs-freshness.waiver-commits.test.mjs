@@ -8,11 +8,11 @@ import {
   commit,
   GOOD_REASON,
   runGuard,
+  waiver,
   withRepo,
 } from './check-docs-freshness.testkit.mjs'
 
 const LIST = 'apps/web/app/app/admin/students/list.ts'
-const waiver = (slug = 'students', reason = GOOD_REASON) => `Docs-unchanged: ${slug} — ${reason}`
 
 // GROUP: superseded-waiver-problem-kept
 test('unusable waiver in an early commit is dropped when a later commit waives the same slug', () =>

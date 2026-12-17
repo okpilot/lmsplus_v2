@@ -8,19 +8,12 @@ import {
   baseline,
   commit,
   MANIFEST_PATH,
+  page,
   runGuard,
+  STUB,
   withRepo,
 } from './check-docs-freshness.testkit.mjs'
 
-const page = (slug, covers) => ({
-  slug,
-  title: slug,
-  section: 'admin',
-  status: 'live',
-  issues: [],
-  covers,
-})
-const STUB = 'export default function P() { return null }\n'
 const LIST = 'apps/web/app/app/admin/students/list.ts'
 
 // GROUP: slug-manifest-trailer-split
