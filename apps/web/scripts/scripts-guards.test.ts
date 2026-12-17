@@ -200,3 +200,54 @@ describe('apps/web/scripts', () => {
     expect(hits).toEqual([])
   })
 })
+
+function isForceRemoteTest(node: ts.Expression): boolean {
+  if (ts.isParenthesizedExpression(node)) return isForceRemoteTest(node.expression)
+  if (ts.isIdentifier(node)) return node.text === 'FORCE_REMOTE'
+  return /^process\.argv\.includes\(\s*['"]--force-remote['"]\s*\)$/.test(node.getText())
+}
+
+function targetLabelViolations(src: string, file: string): string[] {
+  const sf = ts.createSourceFile('x.ts', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  const out: string[] = []
+  const visit = (n: ts.Node) => {
+    if (
+      ts.isConditionalExpression(n) &&
+      isForceRemoteTest(n.condition) &&
+      /\[(REMOTE|local)\]/.test(`${n.whenTrue.getText()} ${n.whenFalse.getText()}`)
+    )
+      out.push(`${file}: target label chosen by the --force-remote flag`)
+    ts.forEachChild(n, visit)
+  }
+  visit(sf)
+  return out
+}
+
+describe('target-label fixtures', () => {
+  it('flags a [REMOTE]/[local] label chosen by FORCE_REMOTE', () => {
+    const src = `const scope = FORCE_REMOTE ? '  [REMOTE]' : '  [local]'`
+    expect(targetLabelViolations(src, 'a.ts')).toHaveLength(1)
+  })
+  it('flags a label chosen by process.argv.includes("--force-remote")', () => {
+    const src = `const s = process.argv.includes('--force-remote') ? '[REMOTE]' : '[local]'`
+    expect(targetLabelViolations(src, 'a.ts')).toHaveLength(1)
+  })
+  it('passes a label chosen by the resolved target', () => {
+    const src = `const scope = isLocal ? '  [local]' : '  [REMOTE]'`
+    expect(targetLabelViolations(src, 'a.ts')).toEqual([])
+  })
+  it('passes FORCE_REMOTE used with ?? and no label', () => {
+    expect(targetLabelViolations(`const x = FORCE_REMOTE ?? y`, 'a.ts')).toEqual([])
+  })
+})
+
+describe('apps/web/scripts target label', () => {
+  it('labels the target from the resolved URL, never from the --force-remote flag', () => {
+    const files = scriptFiles(DIR)
+    expect(files.length).toBeGreaterThan(0)
+    const violations = files.flatMap((p) =>
+      targetLabelViolations(readFileSync(p, 'utf8'), p.slice(DIR.length + 1)),
+    )
+    expect(violations).toEqual([])
+  })
+})
