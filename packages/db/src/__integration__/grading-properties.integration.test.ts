@@ -47,7 +47,7 @@ function normalizeTs(input: string): string {
 
 // Text Postgres accepts: no NUL, no lone surrogates (grapheme units are well-formed).
 const noNul = (s: string) => !s.includes('\u0000')
-// Found by the property: U+0085 is white space in Postgres only, U+FEFF in JavaScript only (see the fixed examples).
+// Found by the property: U+0085 is white space in Postgres only, U+FEFF in JavaScript only (#2165).
 const DIVERGENT = ['\u0085', '\ufeff']
 const ALPHABET = [
   ...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
@@ -110,7 +110,7 @@ describe('normalize_answer properties', () => {
     )
   })
 
-  it('differs from the TypeScript copy on U+0085 and U+FEFF (fixed examples of the found defect)', () => {
+  it('differs from the TypeScript copy on U+0085 and U+FEFF (#2165)', () => {
     const inputs = DIVERGENT.map((c) => `a${c}b`)
     expect(mapStrings('public.normalize_answer(e)', inputs)).toEqual(['a b', 'a\ufeffb'])
     expect(inputs.map(normalizeTs)).toEqual(['a\u0085b', 'a b'])
