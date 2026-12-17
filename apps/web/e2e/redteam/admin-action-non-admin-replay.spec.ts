@@ -2,21 +2,25 @@
  * Red Team Spec: admin syllabus Server Action replayed by a student (Vector RR, #1168)
  *
  * The proxy 307 for non-admins on /app/admin/* no longer exists (#1536): `requireAdmin()` inside
- * each admin action is the only gate, and it `redirect()`s. Attack: a student replays the admin's
- * captured `upsertSubject` request (UPDATE of a fixture subject's name) posted to (a) the admin
- * syllabus page and (b) /app/dashboard, redirects FOLLOWED.
- * Expected: no `"success":true`; the name re-read through the service role is unchanged.
- * CONTROL: the admin's identical replay changes the name.
+ * each admin action is the only application-level gate (RLS `admin_update_subjects` also
+ * refuses), and it `redirect()`s. Attack: a student replays the admin's captured `upsertSubject`
+ * request (UPDATE of a fixture subject's name) posted to (a) the admin syllabus page and
+ * (b) /app/dashboard.
+ * Expected, per URL: with redirects not followed, `x-action-redirect` contains /app/dashboard
+ * (the action ran and `requireAdmin()` redirected); with redirects followed (`maxRedirects: 5`),
+ * no `"success":true`; the name re-read through the service role is unchanged. No HTTP 3xx is
+ * expected today (Server Actions redirect through the `x-action-redirect` header); `maxRedirects: 5`
+ * is the regression guard #1168 asks for should a 3xx return.
+ * CONTROL: the admin's identical replay on both URLs changes the name each time (distinct names).
  *
- * Hermetic: one subject with an E2E_REDTEAM_SYLLABUS_CODE_PREFIX code; afterAll soft-deletes it
- * through cleanupE2eSyllabus. Seeded subjects are never touched.
+ * Hermetic: one subject with an E2E_REDTEAM_SYLLABUS_CODE_PREFIX code; afterAll soft-deletes that
+ * row by id through the service role. Seeded subjects are never touched.
  */
 
 import { type Browser, type BrowserContext, expect, test } from '@playwright/test'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import { CONSENT_COOKIE } from '../../lib/consent/versions'
 import { getAdminClient } from '../helpers/supabase'
-import { cleanupE2eSyllabus } from '../helpers/syllabus-cleanup'
 import { E2E_REDTEAM_SYLLABUS_CODE_PREFIX } from './helpers/seed-markers'
 import {
   ADMIN_EMAIL,
@@ -137,28 +141,41 @@ test.describe('Red Team: admin syllabus action replay (RR)', () => {
 
   test.afterAll(async () => {
     for (const ctx of [adminCtx, studentCtx]) await ctx?.close().catch(() => {})
-    await cleanupE2eSyllabus()
+    if (!subjectId) return
+    const { data, error } = await admin
+      .from('easa_subjects')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', subjectId)
+      .is('deleted_at', null)
+      .select('id')
+    if (error) throw new Error(`cleanup subject: ${error.message}`)
+    if (data?.length !== 1) throw new Error(`cleanup subject: ${data?.length ?? 0} rows`)
   })
 
   test('RR: a student replay of upsertSubject leaves the name unchanged; the admin replay changes it', async () => {
-    // Redirects not followed: requireAdmin() answers with a redirect to the dashboard.
-    const probe = await studentCtx.request.post(SYLLABUS_URL, {
-      headers: buildReplayHeaders(headers, actionId, BASE_URL),
-      data: JSON.stringify([arg(`${CODE} probe`)]),
-      maxRedirects: 0,
-    })
-    expect(probe.headers()['x-action-redirect']).toContain('/app/dashboard')
-    expect(await subjectName(admin, subjectId)).toBe(baseline)
-
     for (const url of [SYLLABUS_URL, DASHBOARD_URL]) {
+      // Redirects not followed: requireAdmin() answers with a redirect to the dashboard.
+      expect(await subjectName(admin, subjectId), url).toBe(baseline)
+      const probe = await studentCtx.request.post(url, {
+        headers: buildReplayHeaders(headers, actionId, BASE_URL),
+        data: JSON.stringify([arg(`${CODE} probe`)]),
+        maxRedirects: 0,
+      })
+      expect(probe.headers()['x-action-redirect'], url).toContain('/app/dashboard')
+      expect(await subjectName(admin, subjectId), url).toBe(baseline)
+
+      // Redirects followed.
       const body = await invoke(studentCtx, url, `${CODE} attacked`)
       expect(body, url).not.toContain('"success":true')
       expect(await subjectName(admin, subjectId), url).toBe(baseline)
     }
 
-    // CONTROL: the admin's identical replay changes the name.
-    const okBody = await invoke(adminCtx, SYLLABUS_URL, `${CODE} control`)
-    expect(okBody).toContain('"success":true')
-    expect(await subjectName(admin, subjectId)).toBe(`${CODE} control`)
+    // CONTROL: the admin's identical replay changes the name on both URLs.
+    for (const [i, url] of [SYLLABUS_URL, DASHBOARD_URL].entries()) {
+      const name = `${CODE} control ${i}`
+      const okBody = await invoke(adminCtx, url, name)
+      expect(okBody, url).toContain('"success":true')
+      expect(await subjectName(admin, subjectId), url).toBe(name)
+    }
   })
 })

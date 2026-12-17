@@ -482,7 +482,7 @@
 | RK | close_exam_sitting-running-count-owner-direct-update-save_quiz_for_later | MEDIUM | exam-sitting-close-guard.spec.ts | BLOCKED | #1397 | mass-assignment |
 | RL | void_sitting_code-remove_exam_sitting_entries-remove_exam_sitting_candidates-cancel_exam_sitting-update_exam_sitting-running-attempt | MEDIUM | exam-sitting-close-guard.spec.ts | BLOCKED | #1397 | sibling-guard-gap |
 | RM | closeSitting-admin-and-invigilation-server-action-replay-past-disabled-button | MEDIUM | exam-sitting-close-guard.spec.ts | BLOCKED | #1397 | sibling-guard-gap |
-| RR | upsertSubject-server-action-replay-student-captured-admin-headers-redirects-followed-non-admin | HIGH | admin-action-non-admin-replay.spec.ts | BLOCKED | #1168 | privilege-escalation |
+| RR | upsertSubject-server-action-replay-student-captured-admin-headers-admin-syllabus-and-dashboard-urls-redirects-not-followed-and-followed-non-admin | HIGH | admin-action-non-admin-replay.spec.ts | BLOCKED | #1168 | privilege-escalation |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
