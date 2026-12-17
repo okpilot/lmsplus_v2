@@ -54,6 +54,8 @@ type AnswerSaveOpts = SaveHandlers & {
   questionId: string
   draft: Omit<DraftAnswer, 'responseTimeMs'>
   startedAt: number
+  /** Called with the server's message when it refused this answer; not after a thrown save. */
+  onRefused?: (reason: string) => void
 }
 
 type SendRecord = { sessionId: string; questionId: string; input: unknown }
@@ -77,12 +79,16 @@ export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SaveOutcome | unde
   const { sessionId, questionId } = opts
   trackAnswerSend({ sessionId, questionId, input })
   let threw = false
+  let reason: string | undefined
   return fireProgressSave({
     kind: 'answer',
     sessionId,
     input,
     onSuccess: opts.onSuccess,
-    onMappedError: opts.onMappedError,
+    onMappedError: (message) => {
+      reason = message
+      opts.onMappedError(message)
+    },
     onThrown: () => {
       threw = true
       markAnswerUncertain({ sessionId, questionId, input })
@@ -90,7 +96,9 @@ export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SaveOutcome | unde
   }).then((outcome) => {
     recordOutcome({ sessionId, questionId, input }, outcome)
     // A rejection after a throw: the server may hold the new answer, so the screen is not rolled back.
-    return outcome === 'rejected' && threw ? undefined : outcome
+    if (outcome === 'rejected' && threw) return undefined
+    if (outcome === 'rejected' && reason !== undefined) opts.onRefused?.(reason)
+    return outcome
   })
 }
 
@@ -130,8 +138,8 @@ export function resendAcceptedAnswer(opts: ResendAcceptedOpts): Promise<SaveOutc
 type ResendOpts = {
   sessionId: string
   onMappedError: (message: string) => void
-  /** Called with the question id of each re-sent answer the server rejected for good. */
-  onRejected?: (questionId: string) => void
+  /** Called with the question id of each re-sent answer the server rejected for good, and the server's message when it sent one. */
+  onRejected?: (questionId: string, reason?: string) => void
   /** Called with the question id of each re-sent answer that was stored. */
   onSaved?: (questionId: string) => void
   /** Called with the question id of each re-sent answer the student continued without. */
@@ -145,13 +153,17 @@ export async function resendUnsavedAnswers(opts: ResendOpts): Promise<void> {
     failedAnswers(sessionId).map(async ({ questionId, input, accepted }) => {
       trackAnswerSend({ sessionId, questionId, input, accepted })
       let threw = false
+      let reason: string | undefined
       const outcome = await fireProgressSave({
         kind: 'answer',
         sessionId,
         input,
         interactive: !accepted,
         onSuccess: () => {},
-        onMappedError: opts.onMappedError,
+        onMappedError: (message) => {
+          reason = message
+          opts.onMappedError(message)
+        },
         // A thrown re-send of an accepted answer repeats what the server holds.
         onThrown: accepted
           ? undefined
@@ -162,7 +174,7 @@ export async function resendUnsavedAnswers(opts: ResendOpts): Promise<void> {
       })
       recordOutcome({ sessionId, questionId, input }, outcome)
       if (outcome === 'saved') opts.onSaved?.(questionId)
-      if (outcome === 'rejected' && !threw) opts.onRejected?.(questionId)
+      if (outcome === 'rejected' && !threw) opts.onRejected?.(questionId, reason)
       if (outcome === 'skipped') {
         await opts.onSkipped?.(questionId)
         releaseSkippedAnswer(sessionId, questionId)
@@ -191,7 +203,10 @@ export function buildRunnerSaves(deps: RunnerSaveDeps) {
         leaving && left ? { questionId: left.id, startedAt: visitStartedAt() } : undefined
       sendPositionSave({ ...base, target, pins, leaving: visit })
     },
-    saveAnswer(draft: Omit<DraftAnswer, 'responseTimeMs'>): Promise<SaveOutcome | undefined> {
+    saveAnswer(
+      draft: Omit<DraftAnswer, 'responseTimeMs'>,
+      onRefused?: (reason: string) => void,
+    ): Promise<SaveOutcome | undefined> {
       const question = currentQuestion()
       if (!enabled || !question) return Promise.resolve(undefined)
       return sendAnswerSave({
@@ -199,6 +214,7 @@ export function buildRunnerSaves(deps: RunnerSaveDeps) {
         questionId: question.id,
         draft,
         startedAt: visitStartedAt(),
+        onRefused,
       })
     },
     resendAccepted(

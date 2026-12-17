@@ -20,6 +20,8 @@ export function useFinishQuizDialog(
   const { open, answeredCount, totalQuestions, submitting, onSubmit, onCancel } = opts
   const { isExam, examMode, timeExpired } = opts
   const unconfirmed = opts.unconfirmed ?? NO_PICKS
+  const refused = opts.refused ?? NO_PICKS
+  const refusedFirst = opts.refusedFirst ?? NO_PICKS
   const onUnconfirmedListed = opts.onUnconfirmedListed ?? noop
 
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
@@ -49,6 +51,8 @@ export function useFinishQuizDialog(
     canDismiss: view.canDismiss,
     unanswered: view.unanswered,
     unconfirmed,
+    refused,
+    refusedFirst,
     confirmingSubmit,
     submitting,
     timeExpired,
@@ -59,5 +63,14 @@ export function useFinishQuizDialog(
     setConfirmingSubmit,
   })
 
-  return { countdown, confirmingDiscard, confirmingSubmit, unconfirmed, ...view, ...handlers }
+  return {
+    countdown,
+    confirmingDiscard,
+    confirmingSubmit,
+    unconfirmed,
+    refused,
+    refusedFirst,
+    ...view,
+    ...handlers,
+  }
 }

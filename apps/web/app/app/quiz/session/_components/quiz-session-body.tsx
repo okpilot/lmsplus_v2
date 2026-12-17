@@ -73,6 +73,7 @@ export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProp
               flaggedIds={flags.flaggedIds}
               feedbackMap={ui.feedbackMap}
               unconfirmedIds={ui.unconfirmedIds}
+              refusedIds={ui.refusedIds}
             />
           }
         />

@@ -21,6 +21,8 @@ type BuildSquaresOpts = {
   seenIds?: Set<number>
   // Exam-only: questions whose pick the student never confirmed.
   unconfirmedIds?: Set<string>
+  // Exam-only: questions whose last save the server refused (a subset of `unconfirmedIds`).
+  refusedIds?: Set<string>
 }
 
 function squareFlags(i: number, opts: BuildSquaresOpts) {
@@ -40,6 +42,14 @@ function squareFlags(i: number, opts: BuildSquaresOpts) {
   return { qId, isCurrent, isCorrect, isFlagged, isPinned, isAnsweredInExam, isSeen }
 }
 
+/** The spoken suffix of a square marked with the warning glyph; empty when it is not marked. */
+function warningLabel(qId: string, opts: BuildSquaresOpts): string {
+  if (opts.refusedIds?.has(qId)) {
+    return opts.answeredIds?.has(qId) ? ', change not saved' : ', answer not saved'
+  }
+  return opts.unconfirmedIds?.has(qId) ? ', pick not confirmed' : ''
+}
+
 /** Renders a single navigator square, or `null` when the active filter hides it. */
 function renderSquare(i: number, opts: BuildSquaresOpts) {
   const { filter, onNavigate, unconfirmedIds } = opts
@@ -49,6 +59,7 @@ function renderSquare(i: number, opts: BuildSquaresOpts) {
   )
   if ((filter === 'flagged' && !isFlagged) || (filter === 'pinned' && !isPinned)) return null
   const unconfirmed = unconfirmedIds?.has(qId) ?? false
+  const warning = warningLabel(qId, opts)
   const status = getSquareStatus({ isCurrent, isCorrect, isAnsweredInExam, isSeen })
   return (
     <Button
@@ -63,7 +74,7 @@ function renderSquare(i: number, opts: BuildSquaresOpts) {
       )}
       data-status={status}
       aria-current={isCurrent ? 'step' : undefined}
-      aria-label={`Question ${i + 1}${isFlagged ? ', flagged' : ''}${isPinned ? ', pinned' : ''}${unconfirmed ? ', pick not confirmed' : ''}`}
+      aria-label={`Question ${i + 1}${isFlagged ? ', flagged' : ''}${isPinned ? ', pinned' : ''}${warning}`}
     >
       {i + 1}
       {unconfirmed && (

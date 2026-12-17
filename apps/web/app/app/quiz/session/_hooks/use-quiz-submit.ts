@@ -22,7 +22,7 @@ export function useQuizSubmit(opts: {
   router: AppRouterInstance
   isExam?: boolean
   examMode?: DbQuizMode
-  onRejected?: (questionId: string) => void
+  onRejected?: (questionId: string, reason?: string) => void
   onSaved?: (questionId: string) => void
   onSkipped?: (questionId: string) => Promise<unknown>
 }) {

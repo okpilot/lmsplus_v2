@@ -106,3 +106,21 @@ describe('QuizSessionGrid — unconfirmed picks', () => {
     )
   })
 })
+
+describe('QuizSessionGrid — refused changes', () => {
+  it('passes the ids of refused changes to the grid', () => {
+    render(
+      <QuizSessionGrid
+        s={state({ isExam: true })}
+        isDiscovery={false}
+        totalQuestions={1}
+        flaggedIds={new Set()}
+        feedbackMap={new Map()}
+        {...({ refusedIds: new Set(['q1']) } as object)}
+      />,
+    )
+    expect((lastProps() as unknown as { refusedIds: Set<string> }).refusedIds).toEqual(
+      new Set(['q1']),
+    )
+  })
+})

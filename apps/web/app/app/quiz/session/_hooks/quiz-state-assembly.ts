@@ -48,6 +48,7 @@ function submitControls(p: ActivePipeline) {
 }
 
 const noop = () => {}
+const NO_REFUSED: ReadonlyMap<string, string> = new Map()
 const practiceChange = {
   changing: false,
   canChange: false,
@@ -101,6 +102,7 @@ export function assembleQuizState(input: AssembleQuizStateInput) {
     submitError: p.error ?? null,
     isExam: input.isExam,
     ...changeState(input),
+    refused: input.isExam && 'refused' in p ? p.refused : NO_REFUSED,
     answerSaved: input.isExam && 'savedIds' in p && p.savedIds.has(questionId),
     examMode: input.examMode,
     submitting: p.submitting,

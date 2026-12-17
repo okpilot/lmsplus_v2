@@ -31,6 +31,10 @@ type FinishQuizDialogProps = {
   pendingSelection?: boolean
   /** 1-based numbers of questions with a pick the student never confirmed. */
   unconfirmed?: number[]
+  /** 1-based numbers of questions whose last save the server refused. */
+  refused?: number[]
+  /** 1-based numbers of questions whose first answer the server refused. */
+  refusedFirst?: number[]
   onUnconfirmedListed?: () => void
 }
 
@@ -51,6 +55,8 @@ export function FinishQuizDialog({
   timeExpired,
   pendingSelection,
   unconfirmed,
+  refused,
+  refusedFirst,
   onUnconfirmedListed,
 }: Readonly<FinishQuizDialogProps>) {
   const {
@@ -59,6 +65,8 @@ export function FinishQuizDialog({
     confirmingSubmit,
     unanswered,
     unconfirmed: listed,
+    refused: listedRefused,
+    refusedFirst: listedRefusedFirst,
     canDismiss,
     canDiscard,
     examLabel,
@@ -79,6 +87,8 @@ export function FinishQuizDialog({
     examMode,
     timeExpired,
     unconfirmed,
+    refused,
+    refusedFirst,
     onUnconfirmedListed,
   })
 
@@ -113,6 +123,8 @@ export function FinishQuizDialog({
           countdown={countdown}
           unanswered={unanswered}
           unconfirmed={listed}
+          refused={listedRefused}
+          refusedFirst={listedRefusedFirst}
           confirmingSubmit={confirmingSubmit}
           confirmingDiscard={confirmingDiscard}
           canDiscard={canDiscard}
@@ -135,6 +147,8 @@ export function FinishQuizDialog({
             confirmingSubmit,
             unanswered,
             unconfirmed: listed,
+            refused: listedRefused,
+            refusedFirst: listedRefusedFirst,
             timeExpired,
           })}
           onSubmitClick={handleSubmitClick}

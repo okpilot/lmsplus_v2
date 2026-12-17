@@ -40,6 +40,52 @@ function useSavingIds() {
   return { savingIds, markSaving, clearSaving }
 }
 
+/** Why the server refused the last save of a question, until that question is changed, kept, recorded again or saved. */
+function useRefusedReasons() {
+  const [refused, setRefused] = useState<ReadonlyMap<string, string>>(() => new Map())
+  const markRefused = useCallback(
+    (questionId: string, reason: string) =>
+      setRefused((prev) => new Map(prev).set(questionId, reason)),
+    [],
+  )
+  const clearRefused = useCallback(
+    (questionId: string) =>
+      setRefused((prev) => {
+        if (!prev.has(questionId)) return prev
+        const next = new Map(prev)
+        next.delete(questionId)
+        return next
+      }),
+    [],
+  )
+  return { refused, markRefused, clearRefused }
+}
+
+/** Wraps the change and saved-mark callbacks so each also drops the refused reason it ends. */
+function useRefusalClearing(o: {
+  getQuestionId: () => string
+  clearRefused: (questionId: string) => void
+  startChange: () => void
+  closeChange: () => void
+  markSaved: (questionId: string, saved?: Draft, onSame?: () => void) => void
+}) {
+  const { getQuestionId, clearRefused, closeChange } = o
+  const startChange = useCallback(() => {
+    clearRefused(getQuestionId())
+    o.startChange()
+  }, [getQuestionId, clearRefused, o.startChange])
+  const keepSaved = useCallback(() => {
+    clearRefused(getQuestionId())
+    closeChange()
+  }, [getQuestionId, clearRefused, closeChange])
+  const markSaved = useCallback(
+    (questionId: string, saved?: Draft) =>
+      o.markSaved(questionId, saved, () => clearRefused(questionId)),
+    [o.markSaved, clearRefused],
+  )
+  return { startChange, keepSaved, markSaved }
+}
+
 /** The question whose confirmed answer is open for change; the ref is read by callbacks before the next render. */
 function useChanging(opts: {
   getQuestionId: () => string
@@ -94,13 +140,14 @@ function useStoredAnswers(initial?: Record<string, DraftAnswer>) {
 
   // `saved` is the draft that was stored; without it the buffered answer is taken as the one saved.
   // An older save ending after a newer answer was recorded stores its own draft and sets no mark.
-  const markSaved = useCallback((questionId: string, saved?: Draft) => {
+  const markSaved = useCallback((questionId: string, saved?: Draft, onSame?: () => void) => {
     const buffered = answersRef.current.get(questionId)
     if (!buffered) return
     const stored = saved ?? buffered
     const same = sameDraft(stored, buffered)
     acceptedRef.current.set(questionId, same ? buffered : { ...stored, responseTimeMs: 0 })
     if (!same) return
+    onSame?.()
     savedRef.current.add(questionId)
     setSavedIds((prev) => withId(prev, questionId))
   }, [])
@@ -108,14 +155,17 @@ function useStoredAnswers(initial?: Record<string, DraftAnswer>) {
   return { answers, answersRef, savedIds, isSaved, write, rollback, markSaved }
 }
 
-export function useExamAnswerBuffer(opts: UseExamAnswerBufferOpts) {
-  const stored = useStoredAnswers(opts.initialAnswers)
-  const { answersRef, write, isSaved } = stored
-  const saving = useSavingIds()
-  const changing = useChanging({ getQuestionId: opts.getQuestionId, answersRef })
-  const { isChanging, closeChange } = changing
-
-  const recordAnswer = useCallback(
+/** Writes a new answer for the question on screen; false when it is locked or confirms the saved option again. */
+function useRecordAnswer(o: {
+  opts: UseExamAnswerBufferOpts
+  stored: ReturnType<typeof useStoredAnswers>
+  changing: ReturnType<typeof useChanging>
+  clearRefused: (questionId: string) => void
+}) {
+  const { opts, clearRefused } = o
+  const { answersRef, isSaved, write } = o.stored
+  const { isChanging, closeChange } = o.changing
+  return useCallback(
     (draft: Draft): boolean => {
       const questionId = opts.getQuestionId()
       const current = answersRef.current.get(questionId)
@@ -132,10 +182,30 @@ export function useExamAnswerBuffer(opts: UseExamAnswerBufferOpts) {
           return false
       }
       write(questionId, { ...draft, responseTimeMs: Date.now() - opts.getAnswerStartTime() })
+      clearRefused(questionId)
       return true
     },
-    [opts, answersRef, isChanging, closeChange, isSaved, write],
+    [opts, answersRef, isChanging, closeChange, isSaved, write, clearRefused],
   )
+}
+
+export function useExamAnswerBuffer(opts: UseExamAnswerBufferOpts) {
+  const stored = useStoredAnswers(opts.initialAnswers)
+  const { answersRef } = stored
+  const saving = useSavingIds()
+  const { refused, markRefused, clearRefused } = useRefusedReasons()
+  const changing = useChanging({ getQuestionId: opts.getQuestionId, answersRef })
+  const { isChanging, closeChange } = changing
+
+  const { startChange, keepSaved, markSaved } = useRefusalClearing({
+    getQuestionId: opts.getQuestionId,
+    clearRefused,
+    startChange: changing.startChange,
+    closeChange,
+    markSaved: stored.markSaved,
+  })
+
+  const recordAnswer = useRecordAnswer({ opts, stored, changing, clearRefused })
 
   const rollback = useCallback(
     (questionId: string) => {
@@ -149,7 +219,9 @@ export function useExamAnswerBuffer(opts: UseExamAnswerBufferOpts) {
     answers: stored.answers,
     answersRef,
     savedIds: stored.savedIds,
-    markSaved: stored.markSaved,
+    markSaved,
+    refused,
+    markRefused,
     recordAnswer,
     isChanging,
     rollback,
@@ -157,8 +229,8 @@ export function useExamAnswerBuffer(opts: UseExamAnswerBufferOpts) {
     markSaving: saving.markSaving,
     clearSaving: saving.clearSaving,
     changingId: changing.changingId,
-    startChange: changing.startChange,
-    keepSaved: closeChange,
+    startChange,
+    keepSaved,
     closeChange,
   }
 }

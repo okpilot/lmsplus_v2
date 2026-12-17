@@ -93,12 +93,19 @@ const NOTICE_TEXT = {
   first: 'You picked an answer but did not confirm it. This question counts as unanswered.',
 } as const
 
+function noticeText(notice: NonNullable<UnconfirmedNoticeKind>): string {
+  if (typeof notice === 'string') return NOTICE_TEXT[notice]
+  return notice.hasSaved
+    ? `Your change was not saved: ${notice.refused} Your saved answer counts.`
+    : `Your answer was not saved: ${notice.refused} This question counts as unanswered.`
+}
+
 function UnconfirmedNotice({ notice }: Readonly<{ notice: UnconfirmedNoticeKind }>) {
   if (!notice) return null
   return (
     <Alert role="alert" tone="caution" size="compact" data-testid="unconfirmed-notice">
       <CircleAlert aria-hidden="true" />
-      <AlertDescription>{NOTICE_TEXT[notice]}</AlertDescription>
+      <AlertDescription>{noticeText(notice)}</AlertDescription>
     </Alert>
   )
 }

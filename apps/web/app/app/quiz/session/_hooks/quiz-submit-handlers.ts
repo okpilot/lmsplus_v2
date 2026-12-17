@@ -28,8 +28,8 @@ type BaseDeps = {
   setError: (e: string | null) => void
   submitted: React.RefObject<boolean>
   inFlight: React.RefObject<boolean>
-  /** Exam only: an answer saved again that the server rejected; the stored one is put back. */
-  onRejected?: (questionId: string) => void
+  /** Exam only: an answer saved again that the server rejected, with its message when it sent one; the stored one is put back. */
+  onRejected?: (questionId: string, reason?: string) => void
   /** Exam only: an answer saved again that landed. */
   onSaved?: (questionId: string) => void
   /** Exam only: an answer whose save the student continued without. */

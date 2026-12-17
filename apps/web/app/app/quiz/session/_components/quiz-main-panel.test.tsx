@@ -833,7 +833,7 @@ describe('QuizMainPanel', () => {
 })
 
 describe('QuizMainPanel — unconfirmed notice', () => {
-  function panel(notice: 'changed' | 'first' | null) {
+  function panel(notice: 'changed' | 'first' | { refused: string; hasSaved: boolean } | null) {
     const s = makeState({ isExam: true } as Partial<QuizState>)
     render(
       <QuizMainPanel
@@ -857,6 +857,20 @@ describe('QuizMainPanel — unconfirmed notice', () => {
     panel('first')
     expect(screen.getByTestId('unconfirmed-notice')).toHaveTextContent(
       'You picked an answer but did not confirm it. This question counts as unanswered.',
+    )
+  })
+
+  it('gives the reason and says the saved answer counts when a change was refused', () => {
+    panel({ refused: 'This session has already ended.', hasSaved: true })
+    expect(screen.getByTestId('unconfirmed-notice')).toHaveTextContent(
+      'Your change was not saved: This session has already ended. Your saved answer counts.',
+    )
+  })
+
+  it('gives the reason and says the question counts as unanswered when a first answer was refused', () => {
+    panel({ refused: 'This session has already ended.', hasSaved: false })
+    expect(screen.getByTestId('unconfirmed-notice')).toHaveTextContent(
+      'Your answer was not saved: This session has already ended. This question counts as unanswered.',
     )
   })
 

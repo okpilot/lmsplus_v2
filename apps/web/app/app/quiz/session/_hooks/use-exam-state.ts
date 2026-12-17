@@ -67,6 +67,7 @@ function useExamAnswerHandlers(
     markSaved: buffer.markSaved,
     markSaving: buffer.markSaving,
     clearSaving: buffer.clearSaving,
+    markRefused: buffer.markRefused,
     onRecorded: opts.onAnswerRecorded,
     resendAccepted: opts.resendAccepted,
     release: (questionId) => releaseSkippedAnswer(opts.quizOpts.sessionId, questionId),
@@ -86,6 +87,7 @@ export function useExamPipeline(opts: {
   navigate: (delta: number) => void
   onAnswerRecorded?: (
     draft: Omit<DraftAnswer, 'responseTimeMs'>,
+    onRefused?: (reason: string) => void,
   ) => Promise<SaveOutcome | undefined>
   resendAccepted: (
     questionId: string,
@@ -125,6 +127,7 @@ export function useExamPipeline(opts: {
     savedIds,
     savingIds,
     changingId,
+    refused: buffer.refused,
     changeCount,
     startChange,
     keepSaved,

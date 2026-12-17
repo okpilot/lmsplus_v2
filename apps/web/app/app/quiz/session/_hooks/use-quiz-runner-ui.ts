@@ -33,6 +33,7 @@ export function useQuizRunnerUI(
     answers: s.answers,
     isExam: s.isExam,
     questionIds: s.questionIds,
+    refused: s.refused,
   })
   const leave = useQuizLeaveGuard({
     isDiscovery,

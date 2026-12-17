@@ -259,7 +259,7 @@ describe('resendUnsavedAnswers', () => {
     const onRejected = vi.fn()
     await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onRejected })
     expect(onRejected).toHaveBeenCalledTimes(1)
-    expect(onRejected).toHaveBeenCalledWith(QID)
+    expect(onRejected).toHaveBeenCalledWith(QID, undefined)
   })
 
   it.each(['saved', 'failed'] as const)(

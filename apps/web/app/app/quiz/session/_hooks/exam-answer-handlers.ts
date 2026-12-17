@@ -18,15 +18,20 @@ export function buildExamAnswerHandlers(deps: {
   markSaved: (questionId: string, draft?: Draft) => void
   markSaving: (questionId: string) => void
   clearSaving: (questionId: string) => void
-  onRecorded?: (draft: Draft) => Promise<SaveOutcome | undefined>
+  markRefused: (questionId: string, reason: string) => void
+  onRecorded?: (
+    draft: Draft,
+    onRefused?: (reason: string) => void,
+  ) => Promise<SaveOutcome | undefined>
   resendAccepted: (questionId: string, draft: Draft) => Promise<SaveOutcome | undefined>
   /** Settles a skipped send the send again did not track: Finish must not wait on it. */
   release: (questionId: string) => void
 }) {
   const { recordAnswer, getQuestionId, rollback, markSaved, markSaving, clearSaving } = deps
 
-  /** The server refused the new answer, or may have stored it: the stored one is put back and no saved mark is shown. */
-  function onRejected(questionId: string) {
+  /** The server refused the new answer: the stored one is put back, no saved mark is shown, and a message from the server is kept as the reason. */
+  function onRejected(questionId: string, reason?: string) {
+    if (reason !== undefined) deps.markRefused(questionId, reason)
     rollback(questionId)
   }
 
@@ -43,7 +48,9 @@ export function buildExamAnswerHandlers(deps: {
 
   async function settle(questionId: string, draft: Draft) {
     try {
-      const outcome = await deps.onRecorded?.(draft)
+      const outcome = await deps.onRecorded?.(draft, (reason) =>
+        deps.markRefused(questionId, reason),
+      )
       if (outcome === 'rejected') onRejected(questionId)
       else if (outcome === 'skipped') await onSkipped(questionId)
       else if (outcome === 'saved') markSaved(questionId, draft)

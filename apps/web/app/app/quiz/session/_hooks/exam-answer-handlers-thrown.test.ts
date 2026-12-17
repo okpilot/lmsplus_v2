@@ -34,6 +34,7 @@ function setup() {
   const rollback = vi.fn()
   const markSaved = vi.fn()
   const clearSaving = vi.fn()
+  const markRefused = vi.fn()
   const handlers = buildExamAnswerHandlers({
     recordAnswer: () => true,
     getQuestionId: () => Q1,
@@ -41,7 +42,8 @@ function setup() {
     markSaved,
     markSaving: vi.fn(),
     clearSaving,
-    onRecorded: (draft) =>
+    markRefused,
+    onRecorded: (draft, onRefused) =>
       sendAnswerSave({
         sessionId: SESSION,
         questionId: Q1,
@@ -49,6 +51,7 @@ function setup() {
         startedAt: Date.now(),
         onSuccess: vi.fn(),
         onMappedError: vi.fn(),
+        onRefused,
       }),
     release: vi.fn(),
     resendAccepted: vi.fn(),
@@ -67,7 +70,7 @@ function setup() {
     onRejected: handlers.onRejected,
     onSkipped: handlers.onSkipped,
   }
-  return { handlers, deps, rollback, markSaved, clearSaving }
+  return { handlers, deps, rollback, markSaved, clearSaving, markRefused }
 }
 
 beforeEach(() => {
@@ -102,6 +105,14 @@ describe('an answer whose save threw and was then rejected', () => {
     expect(blockingAnswers(SESSION)).toEqual([])
   })
 
+  it('does not mark the question refused', async () => {
+    throwThenEnded()
+    const { handlers, markRefused } = setup()
+    await handlers.handleSelectAnswer('b')
+    await vi.advanceTimersByTimeAsync(20000)
+    expect(markRefused).not.toHaveBeenCalled()
+  })
+
   it('does not stop the timer submit', async () => {
     throwThenEnded()
     const { handlers, deps } = setup()
@@ -115,9 +126,10 @@ describe('an answer whose save threw and was then rejected', () => {
 
   it('still rolls back when the save never threw', async () => {
     mockSaveAnswer.mockResolvedValue({ success: false, error: ENDED })
-    const { handlers, rollback } = setup()
+    const { handlers, rollback, markRefused } = setup()
     await handlers.handleSelectAnswer('b')
     await vi.advanceTimersByTimeAsync(20000)
     expect(rollback).toHaveBeenCalledWith(Q1)
+    expect(markRefused).toHaveBeenCalledWith(Q1, ENDED)
   })
 })

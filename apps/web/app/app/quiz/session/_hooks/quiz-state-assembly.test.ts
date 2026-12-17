@@ -189,3 +189,21 @@ describe('assembleQuizState — answerSaved', () => {
     expect(state.answerSaved).toBe(false)
   })
 })
+
+describe('assembleQuizState — refused', () => {
+  const refused = new Map([['q1', 'This session has already ended.']])
+
+  it('passes the exam pipeline refused reasons through', () => {
+    const p = makePipeline({ refused } as never)
+    expect(assembleQuizState(makeInput({ isExam: true, p })).refused).toBe(refused)
+  })
+
+  it('is empty outside an exam even when the pipeline holds a reason', () => {
+    const p = makePipeline({ refused } as never)
+    expect(assembleQuizState(makeInput({ isExam: false, p })).refused.size).toBe(0)
+  })
+
+  it('is empty for a study pipeline that has none', () => {
+    expect(assembleQuizState(makeInput()).refused.size).toBe(0)
+  })
+})

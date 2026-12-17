@@ -18,6 +18,7 @@ type QuestionGridProps = {
   answeredIds?: Set<string>
   seenIds?: Set<number>
   unconfirmedIds?: Set<string>
+  refusedIds?: Set<string>
 }
 
 const GAP = 6
@@ -82,6 +83,7 @@ export function QuestionGrid({
   answeredIds,
   seenIds,
   unconfirmedIds,
+  refusedIds,
 }: Readonly<QuestionGridProps>) {
   const [filter, setFilter] = useState<GridFilter>('all')
   const flaggedCount = flaggedIds.size
@@ -112,6 +114,7 @@ export function QuestionGrid({
     answeredIds,
     seenIds,
     unconfirmedIds,
+    refusedIds,
   })
 
   return (

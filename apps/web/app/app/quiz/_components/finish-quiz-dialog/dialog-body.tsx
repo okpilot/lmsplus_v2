@@ -16,6 +16,8 @@ type DialogBodyProps = {
   countdown: number
   unanswered: number
   unconfirmed?: number[]
+  refused?: number[]
+  refusedFirst?: number[]
   confirmingSubmit: boolean
   confirmingDiscard: boolean
   canDiscard: boolean
@@ -38,6 +40,8 @@ export function DialogBody({
   countdown,
   unanswered,
   unconfirmed,
+  refused,
+  refusedFirst,
   confirmingSubmit,
   confirmingDiscard,
   canDiscard,
@@ -62,6 +66,8 @@ export function DialogBody({
         timeExpired={timeExpired}
         unanswered={unanswered}
         unconfirmed={unconfirmed}
+        refused={refused}
+        refusedFirst={refusedFirst}
         isExam={isExam}
         submitting={submitting}
         pendingAction={pendingAction}

@@ -18,6 +18,8 @@ const {
   mockKeepSaved,
   mockCloseChange,
   mockIsChanging,
+  mockMarkRefused,
+  mockRefused,
   mockSavedIds,
   mockAnswers,
   mockAnswersRef,
@@ -34,6 +36,8 @@ const {
     mockKeepSaved: vi.fn(),
     mockCloseChange: vi.fn(),
     mockIsChanging: vi.fn(),
+    mockMarkRefused: vi.fn(),
+    mockRefused: new Map<string, string>(),
     mockSavedIds: new Set<string>(),
     mockAnswers,
     mockAnswersRef,
@@ -50,6 +54,8 @@ vi.mock('./use-exam-answer-buffer', () => ({
     markSaved: mockMarkSaved,
     markSaving: mockMarkSaving,
     clearSaving: mockClearSaving,
+    markRefused: mockMarkRefused,
+    refused: mockRefused,
     savedIds: mockSavedIds,
     savingIds: new Set<string>(),
     changingId: null,
@@ -401,6 +407,34 @@ describe('useExamPipeline — rejected re-sent answers', () => {
     callArg.onRejected(Q1)
     expect(mockRollback).toHaveBeenCalledWith(Q1)
     expect(mockMarkSaved).not.toHaveBeenCalled()
+  })
+})
+
+describe('useExamPipeline — refused reasons', () => {
+  it('exposes the buffer refused reasons', () => {
+    const { result } = renderHook(() => useExamPipeline(makeOpts()))
+    expect(result.current.refused).toBe(mockRefused)
+  })
+
+  it('keeps the reason of a re-sent answer the server rejected with a message', () => {
+    renderHook(() => useExamPipeline(makeOpts()))
+    const callArg = mockUseQuizSubmit.mock.calls[0]?.[0] as {
+      onRejected: (q: string, reason?: string) => void
+    }
+    callArg.onRejected(Q1, 'This session has already ended.')
+    expect(mockMarkRefused).toHaveBeenCalledWith(Q1, 'This session has already ended.')
+  })
+
+  it('keeps the reason a refused send reports, under the question it was sent for', async () => {
+    mockRecordAnswer.mockReturnValue(true)
+    const onAnswerRecorded = vi.fn(async (_draft: unknown, onRefused?: (r: string) => void) => {
+      onRefused?.('This session has already ended.')
+      return 'rejected' as const
+    })
+    const { result } = renderHook(() => useExamPipeline({ ...makeOpts(), onAnswerRecorded }))
+    await result.current.handleSelectAnswer('opt-a')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(mockMarkRefused).toHaveBeenCalledWith(Q1, 'This session has already ended.')
   })
 })
 

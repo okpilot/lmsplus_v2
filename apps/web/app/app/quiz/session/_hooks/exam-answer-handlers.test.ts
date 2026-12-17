@@ -18,6 +18,7 @@ function build(onRecorded?: Parameters<typeof buildExamAnswerHandlers>[0]['onRec
     markSaved,
     markSaving,
     clearSaving,
+    markRefused: vi.fn(),
     onRecorded,
     resendAccepted,
     release,
@@ -68,7 +69,7 @@ describe('buildExamAnswerHandlers — onRecorded', () => {
     const onRecorded = vi.fn()
     recordAnswer.mockReturnValue(true)
     await build(onRecorded).handleSelectAnswer('opt-a')
-    expect(onRecorded).toHaveBeenCalledWith({ selectedOptionId: 'opt-a' })
+    expect(onRecorded).toHaveBeenCalledWith({ selectedOptionId: 'opt-a' }, expect.any(Function))
   })
 
   it('stays silent when the answer was already locked', async () => {

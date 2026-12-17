@@ -3,7 +3,12 @@ import type { DraftAnswer } from '../../types'
 /** A pick the student made but did not confirm, with the saved option seen when it was made. */
 export type UnconfirmedPick = { optionId: string; savedAtPick: string | undefined }
 
-export type UnconfirmedNoticeKind = 'changed' | 'first' | null
+/** `refused`: the server's message for a save it refused; `hasSaved`: an earlier answer still counts. */
+export type UnconfirmedNoticeKind =
+  | 'changed'
+  | 'first'
+  | { refused: string; hasSaved: boolean }
+  | null
 
 type Picks = ReadonlyMap<string, UnconfirmedPick>
 type Answers = ReadonlyMap<string, DraftAnswer>
@@ -29,6 +34,16 @@ export function toNumbers(ids: Iterable<string>, questionIds: readonly string[])
     if (index >= 0) numbers.push(index + 1)
   }
   return numbers.sort((a, b) => a - b)
+}
+
+/** The notice of a question whose last save the server refused; null when it was not. */
+export function refusedNotice(
+  id: string,
+  answers: Answers,
+  refused: ReadonlyMap<string, string>,
+): UnconfirmedNoticeKind {
+  const reason = refused.get(id)
+  return reason === undefined ? null : { refused: reason, hasSaved: answers.has(id) }
 }
 
 export function noticeKind(id: string, picks: Picks, answers: Answers): UnconfirmedNoticeKind {

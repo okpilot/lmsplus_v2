@@ -63,6 +63,53 @@ describe('sendAnswerSave — a save that threw and was then rejected', () => {
   })
 })
 
+/** A save the server refused with a displayable message; `threw` makes the call throw first. */
+function refusedWith(reason: string | undefined, threw = false) {
+  mockFire.mockImplementation(
+    async (opts: { onThrown?: () => void; onMappedError: (m: string) => void }) => {
+      if (threw) opts.onThrown?.()
+      if (reason !== undefined) opts.onMappedError(reason)
+      return 'rejected'
+    },
+  )
+}
+
+describe('sendAnswerSave — onRefused', () => {
+  it('passes the mapped reason, still calls onMappedError, and fires before the outcome resolves', async () => {
+    refusedWith('This session has already ended.')
+    const order: string[] = []
+    const opts = sendOpts()
+    const onRefused = vi.fn(() => order.push('refused'))
+    const outcome = await sync.sendAnswerSave({ ...opts, onRefused })
+    order.push('resolved')
+    expect(outcome).toBe('rejected')
+    expect(onRefused).toHaveBeenCalledWith('This session has already ended.')
+    expect(opts.onMappedError).toHaveBeenCalledWith('This session has already ended.')
+    expect(order).toEqual(['refused', 'resolved'])
+  })
+
+  it('is not called when the save threw first', async () => {
+    refusedWith('This session has already ended.', true)
+    const onRefused = vi.fn()
+    expect(await sync.sendAnswerSave({ ...sendOpts(), onRefused })).toBeUndefined()
+    expect(onRefused).not.toHaveBeenCalled()
+  })
+
+  it('is not called for a rejection with no mapped message', async () => {
+    refusedWith(undefined)
+    const onRefused = vi.fn()
+    expect(await sync.sendAnswerSave({ ...sendOpts(), onRefused })).toBe('rejected')
+    expect(onRefused).not.toHaveBeenCalled()
+  })
+
+  it('is not called when the save succeeds', async () => {
+    mockFire.mockResolvedValue('saved')
+    const onRefused = vi.fn()
+    await sync.sendAnswerSave({ ...sendOpts(), onRefused })
+    expect(onRefused).not.toHaveBeenCalled()
+  })
+})
+
 describe('resendUnsavedAnswers — a re-send that threw and was then rejected', () => {
   function failed(accepted?: boolean) {
     const input = { sessionId: SESSION, questionId: Q1, selectedOptionId: 'opt-b' }
@@ -84,6 +131,14 @@ describe('resendUnsavedAnswers — a re-send that threw and was then rejected', 
     mockFire.mockResolvedValue('rejected')
     const onRejected = vi.fn()
     await sync.resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onRejected })
-    expect(onRejected).toHaveBeenCalledWith(Q1)
+    expect(onRejected).toHaveBeenCalledWith(Q1, undefined)
+  })
+
+  it('passes the mapped reason with the rejected question', async () => {
+    failed()
+    refusedWith('This session has already ended.')
+    const onRejected = vi.fn()
+    await sync.resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onRejected })
+    expect(onRejected).toHaveBeenCalledWith(Q1, 'This session has already ended.')
   })
 })

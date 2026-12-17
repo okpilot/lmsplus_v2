@@ -19,10 +19,13 @@ type UseQuizUIOptions = {
   answers?: ReadonlyMap<string, DraftAnswer>
   isExam?: boolean
   questionIds?: readonly string[]
+  /** Exam: the server's message for each question whose last save it refused. */
+  refused?: ReadonlyMap<string, string>
 }
 
 const NO_ANSWERS: ReadonlyMap<string, DraftAnswer> = new Map()
 const NO_IDS: readonly string[] = []
+const NO_REFUSED: ReadonlyMap<string, string> = new Map()
 
 export function useQuizUI(o: UseQuizUIOptions) {
   const { feedback, questionId = '', answers = NO_ANSWERS, isExam = false } = o
@@ -39,6 +42,7 @@ export function useQuizUI(o: UseQuizUIOptions) {
     questionIds: o.questionIds ?? NO_IDS,
     changeCount: o.changeCount ?? 0,
     changing: o.changing ?? false,
+    refused: o.refused ?? NO_REFUSED,
   })
   return { feedbackMap, handleSelectionChange: select, ...picks }
 }
