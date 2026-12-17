@@ -110,6 +110,69 @@ describe('sendAnswerSave — onRefused', () => {
   })
 })
 
+describe('sendAnswerSave — onUnknown', () => {
+  it('A4: passes the mapped reason when the save threw and was then refused', async () => {
+    refusedWith('This session has already ended.', true)
+    const onUnknown = vi.fn()
+    const onRefused = vi.fn()
+    expect(await sync.sendAnswerSave({ ...sendOpts(), onRefused, onUnknown })).toBeUndefined()
+    expect(onUnknown).toHaveBeenCalledWith('This session has already ended.')
+    expect(onRefused).not.toHaveBeenCalled()
+  })
+
+  it('A4: is called with no reason when the refusal after the throw had no message', async () => {
+    throwThen('rejected')
+    const onUnknown = vi.fn()
+    await sync.sendAnswerSave({ ...sendOpts(), onUnknown })
+    expect(onUnknown).toHaveBeenCalledWith(undefined)
+  })
+
+  it('is not called when the save never threw', async () => {
+    refusedWith('This session has already ended.')
+    const onUnknown = vi.fn()
+    await sync.sendAnswerSave({ ...sendOpts(), onUnknown })
+    expect(onUnknown).not.toHaveBeenCalled()
+  })
+
+  it('is not called when the save threw and then landed', async () => {
+    throwThen('saved')
+    const onUnknown = vi.fn()
+    await sync.sendAnswerSave({ ...sendOpts(), onUnknown })
+    expect(onUnknown).not.toHaveBeenCalled()
+  })
+})
+
+describe('resendUnsavedAnswers — onUnknown', () => {
+  function failedAnswer() {
+    const input = { sessionId: SESSION, questionId: Q1, selectedOptionId: 'opt-b' }
+    trackAnswerSend({ sessionId: SESSION, questionId: Q1, input })
+    settleAnswerSend({ sessionId: SESSION, questionId: Q1, input, settled: false })
+  }
+
+  it('A4: reports the question and the reason when the re-send threw and was then refused', async () => {
+    failedAnswer()
+    refusedWith('This session has already ended.', true)
+    const onUnknown = vi.fn()
+    const onRejected = vi.fn()
+    await sync.resendUnsavedAnswers({
+      sessionId: SESSION,
+      onMappedError: vi.fn(),
+      onRejected,
+      onUnknown,
+    })
+    expect(onUnknown).toHaveBeenCalledWith(Q1, 'This session has already ended.')
+    expect(onRejected).not.toHaveBeenCalled()
+  })
+
+  it('is not called when the re-send never threw', async () => {
+    failedAnswer()
+    mockFire.mockResolvedValue('rejected')
+    const onUnknown = vi.fn()
+    await sync.resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onUnknown })
+    expect(onUnknown).not.toHaveBeenCalled()
+  })
+})
+
 describe('resendUnsavedAnswers — a re-send that threw and was then rejected', () => {
   function failed(accepted?: boolean) {
     const input = { sessionId: SESSION, questionId: Q1, selectedOptionId: 'opt-b' }

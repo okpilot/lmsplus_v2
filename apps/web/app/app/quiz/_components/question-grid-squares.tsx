@@ -1,6 +1,7 @@
 import { CircleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { ANSWER_STATE_TEXT } from '../session/_utils/answer-state-text'
 import { getSquareClassFor, getSquareStatus } from './filter-pill'
 
 export type GridFilter = 'all' | 'flagged' | 'pinned'
@@ -21,8 +22,10 @@ type BuildSquaresOpts = {
   seenIds?: Set<number>
   // Exam-only: questions whose pick the student never confirmed.
   unconfirmedIds?: Set<string>
-  // Exam-only: questions whose last save the server refused (a subset of `unconfirmedIds`).
+  // Exam-only: questions whose new answer was refused or continued without (a subset of `unconfirmedIds`).
   refusedIds?: Set<string>
+  // Exam-only: questions whose answer the server may or may not hold (a subset of `unconfirmedIds`).
+  unknownIds?: Set<string>
 }
 
 function squareFlags(i: number, opts: BuildSquaresOpts) {
@@ -44,10 +47,9 @@ function squareFlags(i: number, opts: BuildSquaresOpts) {
 
 /** The spoken suffix of a square marked with the warning glyph; empty when it is not marked. */
 function warningLabel(qId: string, opts: BuildSquaresOpts): string {
-  if (opts.refusedIds?.has(qId)) {
-    return opts.answeredIds?.has(qId) ? ', change not saved' : ', answer not saved'
-  }
-  return opts.unconfirmedIds?.has(qId) ? ', pick not confirmed' : ''
+  if (opts.refusedIds?.has(qId)) return ANSWER_STATE_TEXT.gridRefused
+  if (opts.unknownIds?.has(qId)) return ANSWER_STATE_TEXT.gridUnknown
+  return opts.unconfirmedIds?.has(qId) ? ANSWER_STATE_TEXT.gridPick : ''
 }
 
 /** Renders a single navigator square, or `null` when the active filter hides it. */

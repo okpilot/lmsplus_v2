@@ -21,6 +21,8 @@ type QuizFinishDialogHostProps = {
   refused?: number[]
   /** 1-based numbers of questions whose first answer the server refused. */
   refusedFirst?: number[]
+  /** 1-based numbers of questions whose answer the server may or may not hold. */
+  unknown?: number[]
   onUnconfirmedListed?: () => void
   discoveryConfirmOpen?: boolean
   onDiscoveryConfirmChange?: (open: boolean) => void
@@ -43,6 +45,7 @@ export function QuizFinishDialogHost({
   unconfirmed,
   refused,
   refusedFirst,
+  unknown,
   onUnconfirmedListed,
   discoveryConfirmOpen = false,
   onDiscoveryConfirmChange = () => {},
@@ -71,6 +74,7 @@ export function QuizFinishDialogHost({
       unconfirmed={unconfirmed}
       refused={refused}
       refusedFirst={refusedFirst}
+      unknown={unknown}
       onUnconfirmedListed={onUnconfirmedListed}
     />
   )

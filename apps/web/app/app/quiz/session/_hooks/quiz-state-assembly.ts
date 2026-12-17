@@ -1,6 +1,9 @@
+import { optionLetter } from '@/app/app/_components/answer-options'
 import type { SessionQuestion } from '@/app/app/_types/session'
 import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
 import type { AnswerFeedback, DraftAnswer } from '../../types'
+import type { AnswerState } from '../_utils/answer-state'
+import { sendingText } from '../_utils/answer-state-text'
 import type { useAnswerPipeline } from './use-answer-pipeline'
 import type { useExamPipeline } from './use-exam-state'
 
@@ -48,7 +51,7 @@ function submitControls(p: ActivePipeline) {
 }
 
 const noop = () => {}
-const NO_REFUSED: ReadonlyMap<string, string> = new Map()
+const NO_STATES: ReadonlyMap<string, AnswerState> = new Map()
 const practiceChange = {
   changing: false,
   canChange: false,
@@ -73,6 +76,14 @@ function changeState(input: AssembleQuizStateInput) {
     startChange: p.startChange,
     keepSaved: p.keepSaved,
   }
+}
+
+/** "Sending answer B…" while the save of the question on screen is in flight; null otherwise. */
+function savingTextFor(input: AssembleQuizStateInput): string | null {
+  const { p, questionId, question, answers } = input
+  if (!input.isExam || !('savingIds' in p) || !p.savingIds.has(questionId)) return null
+  const id = answers.get(questionId)?.selectedOptionId
+  return sendingText(optionLetter(question?.options ?? [], id))
 }
 
 /** Pure assembly of the useQuizState() return shape from already-computed values.
@@ -102,7 +113,8 @@ export function assembleQuizState(input: AssembleQuizStateInput) {
     submitError: p.error ?? null,
     isExam: input.isExam,
     ...changeState(input),
-    refused: input.isExam && 'refused' in p ? p.refused : NO_REFUSED,
+    answerStates: input.isExam && 'answerStates' in p ? p.answerStates : NO_STATES,
+    savingText: savingTextFor(input),
     answerSaved: input.isExam && 'savedIds' in p && p.savedIds.has(questionId),
     examMode: input.examMode,
     submitting: p.submitting,

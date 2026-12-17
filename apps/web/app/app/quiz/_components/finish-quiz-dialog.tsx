@@ -7,7 +7,10 @@ import { useConnectionBlocked } from '../session/_hooks/use-connection-state'
 import type { QuizPendingAction } from '../session/_hooks/use-quiz-submit'
 import { DialogBody } from './finish-quiz-dialog/dialog-body'
 import { DialogFooter } from './finish-quiz-dialog/dialog-footer'
-import { isSubmitWarningShown } from './finish-quiz-dialog/finish-quiz-dialog-helpers'
+import {
+  isSubmitWarningShown,
+  type SubmitOptions,
+} from './finish-quiz-dialog/finish-quiz-dialog-helpers'
 import { useFinishQuizDialog } from './finish-quiz-dialog/use-finish-quiz-dialog'
 
 type FinishQuizDialogProps = {
@@ -19,7 +22,7 @@ type FinishQuizDialogProps = {
   /** Which action is in flight — drives each button's own spinner + label. */
   pendingAction?: QuizPendingAction
   error?: string | null
-  onSubmit: () => void
+  onSubmit: (opts?: SubmitOptions) => void
   onCancel: () => void
   onSave: () => void
   onDiscard: () => void
@@ -35,6 +38,8 @@ type FinishQuizDialogProps = {
   refused?: number[]
   /** 1-based numbers of questions whose first answer the server refused. */
   refusedFirst?: number[]
+  /** 1-based numbers of questions whose answer the server may or may not hold. */
+  unknown?: number[]
   onUnconfirmedListed?: () => void
 }
 
@@ -57,6 +62,7 @@ export function FinishQuizDialog({
   unconfirmed,
   refused,
   refusedFirst,
+  unknown,
   onUnconfirmedListed,
 }: Readonly<FinishQuizDialogProps>) {
   const {
@@ -67,6 +73,7 @@ export function FinishQuizDialog({
     unconfirmed: listed,
     refused: listedRefused,
     refusedFirst: listedRefusedFirst,
+    unknown: listedUnknown,
     canDismiss,
     canDiscard,
     examLabel,
@@ -89,6 +96,7 @@ export function FinishQuizDialog({
     unconfirmed,
     refused,
     refusedFirst,
+    unknown,
     onUnconfirmedListed,
   })
 
@@ -125,6 +133,7 @@ export function FinishQuizDialog({
           unconfirmed={listed}
           refused={listedRefused}
           refusedFirst={listedRefusedFirst}
+          unknown={listedUnknown}
           confirmingSubmit={confirmingSubmit}
           confirmingDiscard={confirmingDiscard}
           canDiscard={canDiscard}
@@ -149,6 +158,7 @@ export function FinishQuizDialog({
             unconfirmed: listed,
             refused: listedRefused,
             refusedFirst: listedRefusedFirst,
+            unknown: listedUnknown,
             timeExpired,
           })}
           onSubmitClick={handleSubmitClick}

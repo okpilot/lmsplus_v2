@@ -117,7 +117,7 @@ describe('exam — change a confirmed answer', () => {
     expect(r.current.answerSaved).toBe(true)
   })
 
-  it('shows the old answer again, with no saved text, when the server refuses the new one', async () => {
+  it('A8: shows the old answer again, as saved, when the server refuses the new one', async () => {
     mockSaveAnswer.mockResolvedValue({ success: false, error: INVALID_INPUT })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const r = setup()
@@ -127,7 +127,12 @@ describe('exam — change a confirmed answer', () => {
     })
     await waitFor(() => expect(r.current.canChange).toBe(true))
     expect(r.current.existingAnswer?.selectedOptionId).toBe('a')
-    expect(r.current.answerSaved).toBe(false)
+    expect(r.current.answerSaved).toBe(true)
+    expect(r.current.answerStates.get(Q1)).toMatchObject({
+      kind: 'refused',
+      newId: 'b',
+      oldId: 'a',
+    })
   })
 
   it('keeps the old answer and sends nothing when the change is kept', async () => {

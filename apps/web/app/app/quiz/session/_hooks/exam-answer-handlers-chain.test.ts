@@ -11,6 +11,9 @@ import { buildExamAnswerHandlers } from './exam-answer-handlers'
 const recordAnswer = vi.fn()
 const getQuestionId = vi.fn()
 const rollback = vi.fn()
+const getAnswer = vi.fn()
+const getAccepted = vi.fn()
+const markAnswerState = vi.fn()
 const markSaved = vi.fn()
 const markSaving = vi.fn()
 const clearSaving = vi.fn()
@@ -23,6 +26,9 @@ function build(onRecorded: () => Promise<unknown>) {
   return buildExamAnswerHandlers({
     recordAnswer,
     getQuestionId,
+    getAnswer,
+    getAccepted,
+    markAnswerState,
     rollback,
     markSaved,
     markSaving,
@@ -40,12 +46,13 @@ beforeEach(() => {
 })
 
 describe('buildExamAnswerHandlers — refused change with a stored answer', () => {
-  it('puts the stored answer back without a saved mark and frees the question', async () => {
+  it('puts the stored answer back, shows it as saved and frees the question', async () => {
+    getAnswer.mockReturnValue({ selectedOptionId: 'opt-b' })
     rollback.mockReturnValue({ selectedOptionId: 'opt-a' })
     await build(async () => 'rejected').handleSelectAnswer('opt-b')
     await flush()
     expect(rollback).toHaveBeenCalledWith('q1')
-    expect(markSaved).not.toHaveBeenCalled()
+    expect(markSaved).toHaveBeenCalledWith('q1', { selectedOptionId: 'opt-a' })
     expect(clearSaving).toHaveBeenCalledWith('q1')
     expect(resendAccepted).not.toHaveBeenCalled()
   })

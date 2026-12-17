@@ -4,6 +4,9 @@ import { buildExamAnswerHandlers } from './exam-answer-handlers'
 const recordAnswer = vi.fn()
 const getQuestionId = vi.fn()
 const rollback = vi.fn()
+const getAnswer = vi.fn()
+const getAccepted = vi.fn()
+const markAnswerState = vi.fn()
 const markSaved = vi.fn()
 const markSaving = vi.fn()
 const clearSaving = vi.fn()
@@ -16,6 +19,9 @@ function build(onRecorded: () => Promise<unknown>) {
   return buildExamAnswerHandlers({
     recordAnswer,
     getQuestionId,
+    getAnswer,
+    getAccepted,
+    markAnswerState,
     rollback,
     markSaved,
     markSaving,
@@ -46,6 +52,11 @@ describe('buildExamAnswerHandlers — skipped change', () => {
     expect(rollback).toHaveBeenCalledWith('q1')
     expect(resendAccepted).toHaveBeenCalledWith('q1', accepted)
     expect(markSaved).toHaveBeenCalledWith('q1', accepted)
+    expect(markAnswerState).toHaveBeenCalledWith('q1', {
+      kind: 'continued',
+      newId: 'opt-b',
+      oldId: 'opt-a',
+    })
     expect(clearSaving).toHaveBeenCalledWith('q1')
   })
 
@@ -55,6 +66,11 @@ describe('buildExamAnswerHandlers — skipped change', () => {
     await h.handleSelectAnswer('opt-b')
     await flush()
     expect(resendAccepted).not.toHaveBeenCalled()
+    expect(markAnswerState).toHaveBeenCalledWith('q1', {
+      kind: 'continued',
+      newId: 'opt-b',
+      oldId: undefined,
+    })
     expect(clearSaving).toHaveBeenCalledWith('q1')
   })
 })

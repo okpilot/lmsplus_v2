@@ -56,6 +56,8 @@ type AnswerSaveOpts = SaveHandlers & {
   startedAt: number
   /** Called with the server's message when it refused this answer; not after a thrown save. */
   onRefused?: (reason: string) => void
+  /** Called when the save call threw and the retry was refused: the server may hold this answer. The message is the server's, when it sent one. */
+  onUnknown?: (reason?: string) => void
 }
 
 type SendRecord = { sessionId: string; questionId: string; input: unknown }
@@ -96,7 +98,10 @@ export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SaveOutcome | unde
   }).then((outcome) => {
     recordOutcome({ sessionId, questionId, input }, outcome)
     // A rejection after a throw: the server may hold the new answer, so the screen is not rolled back.
-    if (outcome === 'rejected' && threw) return undefined
+    if (outcome === 'rejected' && threw) {
+      opts.onUnknown?.(reason)
+      return undefined
+    }
     if (outcome === 'rejected' && reason !== undefined) opts.onRefused?.(reason)
     return outcome
   })
@@ -140,6 +145,8 @@ type ResendOpts = {
   onMappedError: (message: string) => void
   /** Called with the question id of each re-sent answer the server rejected for good, and the server's message when it sent one. */
   onRejected?: (questionId: string, reason?: string) => void
+  /** Called with the question id of each re-sent answer whose save threw and was then rejected, and the server's message when it sent one. */
+  onUnknown?: (questionId: string, reason?: string) => void
   /** Called with the question id of each re-sent answer that was stored. */
   onSaved?: (questionId: string) => void
   /** Called with the question id of each re-sent answer the student continued without. */
@@ -174,7 +181,10 @@ export async function resendUnsavedAnswers(opts: ResendOpts): Promise<void> {
       })
       recordOutcome({ sessionId, questionId, input }, outcome)
       if (outcome === 'saved') opts.onSaved?.(questionId)
-      if (outcome === 'rejected' && !threw) opts.onRejected?.(questionId, reason)
+      if (outcome === 'rejected') {
+        if (threw) opts.onUnknown?.(questionId, reason)
+        else opts.onRejected?.(questionId, reason)
+      }
       if (outcome === 'skipped') {
         await opts.onSkipped?.(questionId)
         releaseSkippedAnswer(sessionId, questionId)
@@ -206,6 +216,7 @@ export function buildRunnerSaves(deps: RunnerSaveDeps) {
     saveAnswer(
       draft: Omit<DraftAnswer, 'responseTimeMs'>,
       onRefused?: (reason: string) => void,
+      onUnknown?: (reason?: string) => void,
     ): Promise<SaveOutcome | undefined> {
       const question = currentQuestion()
       if (!enabled || !question) return Promise.resolve(undefined)
@@ -215,6 +226,7 @@ export function buildRunnerSaves(deps: RunnerSaveDeps) {
         draft,
         startedAt: visitStartedAt(),
         onRefused,
+        onUnknown,
       })
     },
     resendAccepted(

@@ -30,6 +30,8 @@ type BaseDeps = {
   inFlight: React.RefObject<boolean>
   /** Exam only: an answer saved again that the server rejected, with its message when it sent one; the stored one is put back. */
   onRejected?: (questionId: string, reason?: string) => void
+  /** Exam only: an answer whose save threw and was then rejected: the server may hold it. */
+  onUnknown?: (questionId: string, reason?: string) => void
   /** Exam only: an answer saved again that landed. */
   onSaved?: (questionId: string) => void
   /** Exam only: an answer whose save the student continued without. */
@@ -109,6 +111,9 @@ function armNavFallback(deps: SubmitDeps) {
   armHardNavFallback(deps.navFallbackTimer, reportUrl(deps.examMode, deps.sessionId))
 }
 
+/** What a Submit press carries: `timeExpired` when the exam timer ended, which never stops on a message from the server. */
+export type SubmitOptions = { timeExpired?: boolean }
+
 export function buildHandleSubmit(
   deps: BaseDeps & {
     answersRef: React.RefObject<Map<string, DraftAnswer>>
@@ -119,7 +124,7 @@ export function buildHandleSubmit(
   },
 ) {
   const sharedFor = buildSharedFor(deps)
-  return async function handleSubmit() {
+  return async function handleSubmit(opts?: SubmitOptions) {
     if (deps.inFlight.current || deps.submitted.current) return
     deps.inFlight.current = true
     // Taken at press: a runner that unmounts during the waits below must not navigate.
@@ -130,7 +135,7 @@ export function buildHandleSubmit(
     }
     const shared = sharedFor('submit')
     await waitForQueuedSaves(shared)
-    if (!(await resendOrStop(deps, shared))) {
+    if (!(await resendOrStop(deps, shared, opts?.timeExpired))) {
       deps.inFlight.current = false
       return
     }
@@ -153,8 +158,12 @@ export function buildHandleSubmit(
 const UNSAVED_ANSWERS_ERROR =
   'Some answers have not saved yet. Check your connection and try again.'
 
-/** Waits for pending answer saves, sends each failed one once, waits again; stops the action when a first-time answer is still failed (any failed answer when signed out or taken over) or the server sent a message. */
-async function resendOrStop(deps: BaseDeps, shared: ReturnType<ReturnType<typeof buildSharedFor>>) {
+/** Waits for pending answer saves, sends each failed one once, waits again; stops the action when a first-time answer is still failed (any failed answer when signed out or taken over) or the server sent a message. After the timer ended a message from the server does not stop it: the exam must finish. */
+async function resendOrStop(
+  deps: BaseDeps,
+  shared: ReturnType<ReturnType<typeof buildSharedFor>>,
+  timeExpired = false,
+) {
   const { sessionId } = deps
   let mapped: string | null = null
   await whenAnswersSettled(sessionId)
@@ -164,6 +173,7 @@ async function resendOrStop(deps: BaseDeps, shared: ReturnType<ReturnType<typeof
       mapped = m
     },
     onRejected: deps.onRejected,
+    onUnknown: deps.onUnknown,
     onSaved: deps.onSaved,
     onSkipped: deps.onSkipped,
   })
@@ -171,7 +181,7 @@ async function resendOrStop(deps: BaseDeps, shared: ReturnType<ReturnType<typeof
   // A failed send of an answer the server holds does not stop the action, unless the session is out.
   const sessionOut = isTakenOver(sessionId) || getConnectionStatus() === 'signed-out'
   const left = sessionOut ? failedAnswers(sessionId) : blockingAnswers(sessionId)
-  if (left.length === 0 && mapped === null) return true
+  if (left.length === 0 && (mapped === null || timeExpired)) return true
   // The takeover and sign-in overlays already explain why; no message behind them.
   if (!sessionOut) {
     shared.setError(mapped ?? UNSAVED_ANSWERS_ERROR)

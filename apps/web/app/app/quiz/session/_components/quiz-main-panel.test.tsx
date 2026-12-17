@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QuizState } from '../_hooks/use-quiz-state'
+import type { AnswerState } from '../_utils/answer-state'
 
 // ---- Mocks -----------------------------------------------------------------
 
@@ -12,7 +13,8 @@ vi.mock('@/app/app/_components/question-card', () => ({
 }))
 
 const mockAnswerOptionsOnSelectionChange = vi.fn()
-vi.mock('@/app/app/_components/answer-options', () => ({
+vi.mock('@/app/app/_components/answer-options', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/app/app/_components/answer-options')>()),
   AnswerOptions: ({
     disabled,
     onSelectionChange,
@@ -162,6 +164,11 @@ const NO_COMMENTS = {
 }
 
 // ---- Helpers ---------------------------------------------------------------
+
+const TWO_OPTIONS = [
+  { id: 'a', text: 'A force' },
+  { id: 'b', text: 'A weight' },
+]
 
 function makeState(overrides: Partial<QuizState> = {}): QuizState {
   return {
@@ -833,8 +840,11 @@ describe('QuizMainPanel', () => {
 })
 
 describe('QuizMainPanel — unconfirmed notice', () => {
-  function panel(notice: 'changed' | 'first' | { refused: string; hasSaved: boolean } | null) {
-    const s = makeState({ isExam: true } as Partial<QuizState>)
+  type Notice = 'changed' | 'first' | { state: AnswerState } | null
+
+  function panel(notice: Notice, overrides: Partial<QuizState> = {}, options = TWO_OPTIONS) {
+    const base = makeState({ isExam: true, ...overrides } as Partial<QuizState>)
+    const s = { ...base, question: { ...base.question, options } } as QuizState
     render(
       <QuizMainPanel
         comments={NO_COMMENTS}
@@ -845,32 +855,73 @@ describe('QuizMainPanel — unconfirmed notice', () => {
       />,
     )
   }
+  const text = () => screen.getByTestId('unconfirmed-notice')
+  const REASON = 'This session has already ended.'
 
   it('says the saved answer counts when a changed pick was not confirmed', () => {
     panel('changed')
-    expect(screen.getByTestId('unconfirmed-notice')).toHaveTextContent(
+    expect(text()).toHaveTextContent(
       'You did not confirm your new choice. Your saved answer counts until you confirm. Choose Change Answer to pick again.',
     )
   })
 
   it('says the question counts as unanswered when a first pick was not confirmed', () => {
     panel('first')
-    expect(screen.getByTestId('unconfirmed-notice')).toHaveTextContent(
+    expect(text()).toHaveTextContent(
       'You picked an answer but did not confirm it. This question counts as unanswered.',
     )
   })
 
-  it('gives the reason and says the saved answer counts when a change was refused', () => {
-    panel({ refused: 'This session has already ended.', hasSaved: true })
-    expect(screen.getByTestId('unconfirmed-notice')).toHaveTextContent(
-      'Your change was not saved: This session has already ended. Your saved answer counts.',
+  it('T1: names both answers by the letters on screen, the reason, and the answer that counts', () => {
+    panel({ state: { kind: 'refused', newId: 'b', oldId: 'a', reason: REASON } })
+    expect(text()).toHaveTextContent(`Answer B was not recorded: ${REASON} Answer A still counts.`)
+  })
+
+  it('T4: a refused first answer has no answer', () => {
+    panel({ state: { kind: 'refused', newId: 'b', reason: REASON } })
+    expect(text()).toHaveTextContent(
+      `Answer B was not recorded: ${REASON} This question has no answer.`,
     )
   })
 
-  it('gives the reason and says the question counts as unanswered when a first answer was refused', () => {
-    panel({ refused: 'This session has already ended.', hasSaved: false })
-    expect(screen.getByTestId('unconfirmed-notice')).toHaveTextContent(
-      'Your answer was not saved: This session has already ended. This question counts as unanswered.',
+  it('T3: a change the student continued without', () => {
+    panel({ state: { kind: 'continued', newId: 'b', oldId: 'a' } })
+    expect(text()).toHaveTextContent(
+      'You continued without sending answer B. Answer A still counts.',
+    )
+  })
+
+  it('T5: tells a mock exam student where the result shows which answer counted', () => {
+    panel({ state: { kind: 'unknown', newId: 'b', oldId: 'a', reason: REASON } }, {
+      examMode: 'mock_exam',
+    } as Partial<QuizState>)
+    expect(text()).toHaveTextContent(
+      `We cannot tell if answer A or answer B counts: ${REASON} Your result shows which answer counted.`,
+    )
+  })
+
+  it('T5: tells an internal exam student to tell the invigilator now', () => {
+    panel({ state: { kind: 'unknown', newId: 'b', oldId: 'a', reason: REASON } }, {
+      examMode: 'internal_exam',
+    } as Partial<QuizState>)
+    expect(text()).toHaveTextContent(
+      `We cannot tell if answer A or answer B counts: ${REASON} Tell your invigilator now.`,
+    )
+  })
+
+  it('uses the mock exam sentence for VFR RT and when the mode is not set', () => {
+    panel({ state: { kind: 'unknown', newId: 'b', oldId: 'a' } }, {
+      examMode: 'vfr_rt_exam',
+    } as Partial<QuizState>)
+    expect(text()).toHaveTextContent(
+      'We cannot tell if answer A or answer B counts. Your result shows',
+    )
+  })
+
+  it('names no letters for a question without lettered options', () => {
+    panel({ state: { kind: 'refused', reason: REASON } }, {}, [])
+    expect(text()).toHaveTextContent(
+      `Your new answer was not recorded: ${REASON} This question has no answer.`,
     )
   })
 

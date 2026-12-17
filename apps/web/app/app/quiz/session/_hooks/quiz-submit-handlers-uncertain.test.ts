@@ -65,7 +65,9 @@ function setup() {
     markSaved: vi.fn(),
     markSaving: vi.fn(),
     clearSaving: vi.fn(),
-    markRefused: vi.fn(),
+    markAnswerState: vi.fn(),
+    getAnswer: vi.fn(),
+    getAccepted: vi.fn(),
     onRecorded: (draft) =>
       sendAnswerSave({
         sessionId: SESSION,
@@ -98,6 +100,7 @@ function setup() {
     setShowFinishDialog: vi.fn(),
     onRejected: handlers.onRejected,
     onSkipped: handlers.onSkipped,
+    onUnknown: handlers.onUnknown,
   }
   return { handlers, deps }
 }
@@ -224,6 +227,61 @@ describe('Finish after a save that threw may have replaced the stored answer', (
     await finish
 
     expect(deps.setError).toHaveBeenLastCalledWith(UNSAVED)
+    expect(mockHandleSubmitSession).not.toHaveBeenCalled()
+  })
+})
+
+describe('A5: the timer submit never stops on a message from the server', () => {
+  it('stops the student own press, and the timer press goes on, after a refused re-send', async () => {
+    let aAnswer: unknown = TRANSIENT
+    serverStores(() => Promise.resolve(aAnswer))
+    const { handlers, deps } = setup()
+    await changeThenSkip(handlers)
+    aAnswer = { success: false, error: ENDED }
+
+    const finish = buildHandleSubmit(deps)({ timeExpired: true })
+    await vi.advanceTimersByTimeAsync(10)
+    await finish
+
+    expect(deps.setError).not.toHaveBeenCalledWith(ENDED)
+    expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('completes when the re-send threw and was then refused with a message', async () => {
+    const input = { questionId: Q1, answer: { selectedOptionId: 'b' } }
+    trackAnswerSend({ sessionId: SESSION, questionId: Q1, input })
+    settleAnswerSend({ sessionId: SESSION, questionId: Q1, input, settled: false })
+    let calls = 0
+    serverStores(
+      () => Promise.resolve(TRANSIENT),
+      () =>
+        ++calls === 1
+          ? Promise.reject(new Error('x'))
+          : Promise.resolve({ success: false, error: ENDED }),
+    )
+    const { deps } = setup()
+
+    const finish = buildHandleSubmit(deps)({ timeExpired: true })
+    await vi.advanceTimersByTimeAsync(20000)
+    await finish
+
+    expect(deps.setError).not.toHaveBeenCalledWith(ENDED)
+    expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('without the timer, the same refusal still stops the press with the message', async () => {
+    const input = { questionId: Q1, answer: { selectedOptionId: 'b' } }
+    trackAnswerSend({ sessionId: SESSION, questionId: Q1, input })
+    settleAnswerSend({ sessionId: SESSION, questionId: Q1, input, settled: false })
+    serverStores(
+      () => Promise.resolve(TRANSIENT),
+      () => Promise.resolve({ success: false, error: ENDED }),
+    )
+    const { deps } = setup()
+
+    await pressFinish(deps)
+
+    expect(deps.setError).toHaveBeenLastCalledWith(ENDED)
     expect(mockHandleSubmitSession).not.toHaveBeenCalled()
   })
 })

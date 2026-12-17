@@ -37,6 +37,28 @@ function movesToAnotherQuestion(
   )
 }
 
+/** Question moves; moving to another question closes an open change. */
+function examNavigation(
+  opts: Readonly<{
+    currentIndexRef: React.RefObject<number>
+    quizOpts: QuizStateOpts
+    navigateTo: (idx: number) => void
+    navigate: (delta: number) => void
+  }>,
+  closeChange: () => void,
+) {
+  return {
+    navigateTo: (idx: number) => {
+      if (movesToAnotherQuestion(opts, idx)) closeChange()
+      opts.navigateTo(idx)
+    },
+    navigate: (delta: number) => {
+      if (movesToAnotherQuestion(opts, opts.currentIndexRef.current + delta)) closeChange()
+      opts.navigate(delta)
+    },
+  }
+}
+
 function useExamAnswerHandlers(
   opts: Readonly<
     Pick<
@@ -53,21 +75,24 @@ function useExamAnswerHandlers(
     if (!stored) releaseSkippedAnswer(opts.quizOpts.sessionId, questionId)
     return stored
   }
-  // A change closed on the option already saved records nothing: its unconfirmed pick ends here.
+  // The pick ends when the answer is recorded (the student confirmed it, so a later rollback must
+  // not show it as unconfirmed) and when a change closes on the option already saved.
   const recordAnswer = (draft: Parameters<Buffer['recordAnswer']>[0]) => {
     const wasChanging = buffer.isChanging(opts.getQuestionId())
     const recorded = buffer.recordAnswer(draft)
-    if (wasChanging && !recorded) bump()
+    if (recorded || wasChanging) bump()
     return recorded
   }
   return buildExamAnswerHandlers({
     recordAnswer,
     getQuestionId: opts.getQuestionId,
+    getAnswer: (questionId: string) => buffer.answersRef.current.get(questionId),
+    getAccepted: buffer.getAccepted,
     rollback,
     markSaved: buffer.markSaved,
     markSaving: buffer.markSaving,
     clearSaving: buffer.clearSaving,
-    markRefused: buffer.markRefused,
+    markAnswerState: buffer.markAnswerState,
     onRecorded: opts.onAnswerRecorded,
     resendAccepted: opts.resendAccepted,
     release: (questionId) => releaseSkippedAnswer(opts.quizOpts.sessionId, questionId),
@@ -88,6 +113,7 @@ export function useExamPipeline(opts: {
   onAnswerRecorded?: (
     draft: Omit<DraftAnswer, 'responseTimeMs'>,
     onRefused?: (reason: string) => void,
+    onUnknown?: (reason?: string) => void,
   ) => Promise<SaveOutcome | undefined>
   resendAccepted: (
     questionId: string,
@@ -108,7 +134,11 @@ export function useExamPipeline(opts: {
   const { sessionId } = opts.quizOpts
 
   const { changeCount, startChange, keepSaved, bump } = useChangeCount(buffer)
-  const { onRejected, onSkipped, ...answerHandlers } = useExamAnswerHandlers(opts, buffer, bump)
+  const { onRejected, onSkipped, onUnknown, ...answerHandlers } = useExamAnswerHandlers(
+    opts,
+    buffer,
+    bump,
+  )
 
   const submit = useQuizSubmit({
     userId: opts.quizOpts.userId,
@@ -118,6 +148,7 @@ export function useExamPipeline(opts: {
     isExam: true,
     examMode: opts.quizOpts.examMode,
     onRejected,
+    onUnknown,
     onSaved: buffer.markSaved,
     onSkipped,
   })
@@ -127,7 +158,7 @@ export function useExamPipeline(opts: {
     savedIds,
     savingIds,
     changingId,
-    refused: buffer.refused,
+    answerStates: buffer.answerStates,
     changeCount,
     startChange,
     keepSaved,
@@ -136,14 +167,7 @@ export function useExamPipeline(opts: {
     // an in-flight answer to show a spinner for.
     answering: false,
     ...answerHandlers,
-    navigateTo: (idx: number) => {
-      if (movesToAnotherQuestion(opts, idx)) closeChange()
-      opts.navigateTo(idx)
-    },
-    navigate: (delta: number) => {
-      if (movesToAnotherQuestion(opts, opts.currentIndexRef.current + delta)) closeChange()
-      opts.navigate(delta)
-    },
+    ...examNavigation(opts, closeChange),
     ...pickExamSubmitControls(submit),
   }
 }

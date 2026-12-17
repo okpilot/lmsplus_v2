@@ -75,3 +75,20 @@ describe('SubmitConfirm — unconfirmed picks', () => {
     expect(container).toBeEmptyDOMElement()
   })
 })
+
+describe('SubmitConfirm — unknown answers', () => {
+  it('lists the question numbers without the word saved', () => {
+    render(<SubmitConfirm {...submitBase} unanswered={0} unknown={[3]} />)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Question 3: we cannot tell which answer counts.',
+    )
+    expect(screen.getByRole('button', { name: 'Submit anyway' })).toBeInTheDocument()
+  })
+
+  it('renders nothing when the time has expired', () => {
+    const { container } = render(
+      <SubmitConfirm {...submitBase} unanswered={0} unknown={[3]} timeExpired />,
+    )
+    expect(container).toBeEmptyDOMElement()
+  })
+})

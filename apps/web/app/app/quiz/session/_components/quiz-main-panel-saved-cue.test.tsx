@@ -18,9 +18,21 @@ vi.mock('./quiz-tab-content', () => ({ QuizTabContent: () => <div data-testid="t
 
 afterEach(cleanup)
 
-type Over = { isExam: boolean; answerSaved: boolean; questionId?: string; picked?: string }
+type Over = {
+  isExam: boolean
+  answerSaved: boolean
+  questionId?: string
+  picked?: string
+  savingText?: string | null
+}
 
-function state({ isExam, answerSaved, questionId = 'q1', picked = 'opt-a' }: Over): QuizState {
+function state({
+  isExam,
+  answerSaved,
+  questionId = 'q1',
+  picked = 'opt-a',
+  savingText = null,
+}: Over): QuizState {
   return {
     question: {
       id: questionId,
@@ -33,6 +45,7 @@ function state({ isExam, answerSaved, questionId = 'q1', picked = 'opt-a' }: Ove
     existingAnswer: { selectedOptionId: picked, responseTimeMs: 1 },
     isExam,
     answerSaved,
+    savingText,
     error: null,
   } as unknown as QuizState
 }
@@ -41,6 +54,19 @@ const panel = (s: QuizState) => (
   <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="u" />
 )
 const cueText = () => screen.getByTestId('answer-saved-cue').textContent
+
+describe('QuizMainPanel — sending cue', () => {
+  it('T6: shows the sending text in the same status region while the save is in flight', () => {
+    render(panel(state({ isExam: true, answerSaved: false, savingText: 'Sending answer B…' })))
+    expect(cueText()).toBe('Sending answer B…')
+    expect(screen.getByTestId('answer-saved-cue')).toHaveAttribute('role', 'status')
+  })
+
+  it('shows no sending text outside an exam', () => {
+    render(panel(state({ isExam: false, answerSaved: false, savingText: 'Sending answer B…' })))
+    expect(screen.queryByTestId('answer-saved-cue')).toBeNull()
+  })
+})
 
 describe('QuizMainPanel answer saved cue', () => {
   it('says "Answer saved" in an exam when the answer is saved', () => {

@@ -89,6 +89,7 @@ export function QuizQuestionCard({
           onPrev={() => s.navigate(-1)}
           onNext={() => s.navigate(1)}
           canChange={s.canChange}
+          changeReason={s.savingText ?? undefined}
           {...answerSlotActions(s, pendingOptionId)}
         />
       </CardContent>

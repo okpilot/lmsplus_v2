@@ -14,23 +14,34 @@ export type { FinishQuizDialogState, UseFinishQuizDialogOpts }
 const NO_PICKS: number[] = []
 const noop = () => undefined
 
+/** The question lists of the submit stop; each is empty when the host passes none. */
+function withListDefaults(opts: Readonly<UseFinishQuizDialogOpts>) {
+  return {
+    unconfirmed: opts.unconfirmed ?? NO_PICKS,
+    refused: opts.refused ?? NO_PICKS,
+    refusedFirst: opts.refusedFirst ?? NO_PICKS,
+    unknown: opts.unknown ?? NO_PICKS,
+  }
+}
+
 export function useFinishQuizDialog(
   opts: Readonly<UseFinishQuizDialogOpts>,
 ): FinishQuizDialogState {
   const { open, answeredCount, totalQuestions, submitting, onSubmit, onCancel } = opts
   const { isExam, examMode, timeExpired } = opts
-  const unconfirmed = opts.unconfirmed ?? NO_PICKS
-  const refused = opts.refused ?? NO_PICKS
-  const refusedFirst = opts.refusedFirst ?? NO_PICKS
+  const lists = withListDefaults(opts)
   const onUnconfirmedListed = opts.onUnconfirmedListed ?? noop
 
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
   const [confirmingSubmit, setConfirmingSubmit] = useState(false)
+  // The timer's submit, auto or by the student, carries the flag: it never stops on a message from the server.
+  const timerEnded = !!timeExpired && !!isExam
+  const submit = () => (timerEnded ? onSubmit({ timeExpired: true }) : onSubmit())
   const countdown = useAutoSubmitCountdown({
-    active: open && !!timeExpired && !!isExam,
+    active: open && timerEnded,
     seconds: 10,
     submitting,
-    onSubmit,
+    onSubmit: submit,
   })
 
   useEffect(() => {
@@ -50,14 +61,12 @@ export function useFinishQuizDialog(
   const handlers = buildFinishDialogHandlers({
     canDismiss: view.canDismiss,
     unanswered: view.unanswered,
-    unconfirmed,
-    refused,
-    refusedFirst,
+    ...lists,
     confirmingSubmit,
     submitting,
     timeExpired,
     onCancel,
-    onSubmit,
+    onSubmit: submit,
     onUnconfirmedListed,
     setConfirmingDiscard,
     setConfirmingSubmit,
@@ -67,9 +76,7 @@ export function useFinishQuizDialog(
     countdown,
     confirmingDiscard,
     confirmingSubmit,
-    unconfirmed,
-    refused,
-    refusedFirst,
+    ...lists,
     ...view,
     ...handlers,
   }

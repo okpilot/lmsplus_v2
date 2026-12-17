@@ -7,6 +7,7 @@ import type { useQuizSession } from '../../../_hooks/use-quiz-session'
 import { answerSlotActions } from '../../../_utils/answer-slot-actions'
 import { slotAction } from '../../../_utils/slot-action'
 import { AnswerSlot } from '../../answer-dock'
+import { ChangeAnswerButton } from '../../change-answer-button'
 import { SubmitAnswerButton } from '../../submit-answer-button'
 
 type FigureCardBodyProps = {
@@ -42,15 +43,11 @@ function FigureAnswerButtons({
   if (action === 'change') {
     return (
       <div className="flex justify-end">
-        <Button
-          key="change"
-          type="button"
-          variant="outline"
+        <ChangeAnswerButton
           disabled={!s.canChange}
+          reason={s.savingText ?? undefined}
           onClick={on.onChange}
-        >
-          Change Answer
-        </Button>
+        />
       </div>
     )
   }

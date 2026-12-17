@@ -121,8 +121,10 @@ vi.mock('@/app/app/_components/question-card', () => ({
   ),
 }))
 
-vi.mock('@/app/app/_components/answer-options', async () => {
+vi.mock('@/app/app/_components/answer-options', async (importOriginal) => {
   const { useState } = await import('react')
+  const { optionLetter } =
+    await importOriginal<typeof import('@/app/app/_components/answer-options')>()
 
   function AnswerOptions({
     options,
@@ -184,7 +186,7 @@ vi.mock('@/app/app/_components/answer-options', async () => {
     )
   }
 
-  return { AnswerOptions }
+  return { AnswerOptions, optionLetter }
 })
 
 vi.mock('@/app/app/_components/session-timer', () => ({

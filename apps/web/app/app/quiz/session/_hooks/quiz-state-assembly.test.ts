@@ -190,20 +190,58 @@ describe('assembleQuizState — answerSaved', () => {
   })
 })
 
-describe('assembleQuizState — refused', () => {
-  const refused = new Map([['q1', 'This session has already ended.']])
+describe('assembleQuizState — answerStates', () => {
+  const answerStates = new Map([
+    ['q1', { kind: 'refused' as const, newId: 'b', oldId: 'a', reason: 'This session has ended.' }],
+  ])
 
-  it('passes the exam pipeline refused reasons through', () => {
-    const p = makePipeline({ refused } as never)
-    expect(assembleQuizState(makeInput({ isExam: true, p })).refused).toBe(refused)
+  it('passes the exam pipeline answer states through', () => {
+    const p = makePipeline({ answerStates } as never)
+    expect(assembleQuizState(makeInput({ isExam: true, p })).answerStates).toBe(answerStates)
   })
 
-  it('is empty outside an exam even when the pipeline holds a reason', () => {
-    const p = makePipeline({ refused } as never)
-    expect(assembleQuizState(makeInput({ isExam: false, p })).refused.size).toBe(0)
+  it('is empty outside an exam even when the pipeline holds a state', () => {
+    const p = makePipeline({ answerStates } as never)
+    expect(assembleQuizState(makeInput({ isExam: false, p })).answerStates.size).toBe(0)
   })
 
   it('is empty for a study pipeline that has none', () => {
-    expect(assembleQuizState(makeInput()).refused.size).toBe(0)
+    expect(assembleQuizState(makeInput()).answerStates.size).toBe(0)
+  })
+})
+
+describe('assembleQuizState — savingText', () => {
+  const question = {
+    id: 'q1',
+    question_type: 'multiple_choice',
+    options: [{ id: 'a' }, { id: 'b' }],
+  } as unknown as SessionQuestion
+  const answers = new Map<string, DraftAnswer>([
+    ['q1', { selectedOptionId: 'b', responseTimeMs: 1 }],
+  ])
+  const saving = () =>
+    makePipeline({ savingIds: new Set(['q1']), changingId: null, changeCount: 0 } as never)
+
+  it('T6: names the answer being sent while the save of the question is in flight', () => {
+    const state = assembleQuizState(makeInput({ isExam: true, question, answers, p: saving() }))
+    expect(state.savingText).toBe('Sending answer B…')
+    expect(state.canChange).toBe(false)
+  })
+
+  it('is null once the save ended', () => {
+    const p = makePipeline({ savingIds: new Set(), changingId: null, changeCount: 0 } as never)
+    expect(
+      assembleQuizState(makeInput({ isExam: true, question, answers, p })).savingText,
+    ).toBeNull()
+  })
+
+  it('is null for another question in flight and outside an exam', () => {
+    const other = makePipeline({ savingIds: new Set(['q2']), changingId: null } as never)
+    expect(
+      assembleQuizState(makeInput({ isExam: true, question, answers, p: other })).savingText,
+    ).toBeNull()
+    expect(
+      assembleQuizState(makeInput({ isExam: false, question, answers, p: saving() })).savingText,
+    ).toBeNull()
   })
 })

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { QuizNavBar } from './quiz-nav-bar'
 
@@ -33,6 +34,25 @@ describe('QuizNavBar — change a confirmed answer', () => {
   it('disables Change Answer while the save of the question is unsettled', () => {
     renderBar({ canChange: false })
     expect(screen.getByRole('button', { name: 'Change Answer' })).toBeDisabled()
+  })
+
+  it('A7: gives the reason through a wrapping span while Change Answer is off', async () => {
+    renderBar({ canChange: false, changeReason: 'Sending answer B…' })
+    const button = screen.getByRole('button', { name: 'Change Answer' })
+    expect(button).toBeDisabled()
+    expect(button).not.toHaveAttribute('title')
+    const wrapper = button.closest('span') as HTMLElement
+    expect(wrapper).not.toBeNull()
+    await userEvent.setup().hover(wrapper)
+    const tip = await screen.findByRole('tooltip', {}, { timeout: 1500 })
+    expect(tip).toHaveTextContent('Sending answer B…')
+  })
+
+  it('shows no tooltip while Change Answer is on', async () => {
+    renderBar({ canChange: true, changeReason: undefined })
+    await userEvent.setup().hover(screen.getByRole('button', { name: 'Change Answer' }))
+    await new Promise((r) => setTimeout(r, 800))
+    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
   it('shows Keep saved answer and Confirm Answer, and no Next, while changing', () => {

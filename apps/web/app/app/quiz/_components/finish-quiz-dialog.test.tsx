@@ -952,3 +952,20 @@ describe('FinishQuizDialog — unconfirmed picks', () => {
     expect(props.onSubmit).toHaveBeenCalledOnce()
   })
 })
+
+describe('FinishQuizDialog — unknown answers', () => {
+  it('stops the submit with the unknown questions listed', () => {
+    const props = renderDialog({
+      answeredCount: 5,
+      totalQuestions: 5,
+      isExam: true,
+      examMode: 'mock_exam',
+      ...({ unknown: [4] } as object),
+    })
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }))
+    expect(props.onSubmit).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Question 4: we cannot tell which answer counts.',
+    )
+  })
+})

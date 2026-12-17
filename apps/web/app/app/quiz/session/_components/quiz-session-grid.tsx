@@ -9,6 +9,7 @@ type Props = {
   feedbackMap: Map<string, { isCorrect: boolean }>
   unconfirmedIds?: Set<string>
   refusedIds?: Set<string>
+  unknownIds?: Set<string>
 }
 
 /** The question navigator, fed the colouring inputs each mode needs. */
@@ -20,6 +21,7 @@ export function QuizSessionGrid({
   feedbackMap,
   unconfirmedIds,
   refusedIds,
+  unknownIds,
 }: Readonly<Props>) {
   return (
     <QuestionGrid
@@ -36,6 +38,7 @@ export function QuizSessionGrid({
       onNavigate={s.navigateTo}
       unconfirmedIds={unconfirmedIds}
       refusedIds={refusedIds}
+      unknownIds={unknownIds}
     />
   )
 }

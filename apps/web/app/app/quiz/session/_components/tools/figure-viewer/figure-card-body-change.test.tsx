@@ -8,7 +8,12 @@ type Props = Parameters<typeof FigureCardBody>[0]
 
 afterEach(cleanup)
 
-function mount(over: { changing: boolean; canChange?: boolean; pending?: string | null }) {
+function mount(over: {
+  changing: boolean
+  canChange?: boolean
+  pending?: string | null
+  savingText?: string | null
+}) {
   const fns = {
     startChange: vi.fn(),
     keepSaved: vi.fn(),
@@ -22,6 +27,7 @@ function mount(over: { changing: boolean; canChange?: boolean; pending?: string 
     error: null,
     changing: over.changing,
     canChange: over.canChange ?? true,
+    savingText: over.savingText ?? null,
     ...fns,
   }
   const ui = { pendingOptionId: over.pending ?? null }
@@ -44,6 +50,15 @@ describe('figure card — change a confirmed exam answer', () => {
   it('disables Change Answer while a save is unsettled', () => {
     mount({ changing: false, canChange: false })
     expect(screen.getByRole('button', { name: 'Change Answer' })).toBeDisabled()
+  })
+
+  it('A7: gives the sending text as the reason through a wrapping span while Change Answer is off', async () => {
+    mount({ changing: false, canChange: false, savingText: 'Sending answer B…' })
+    const button = screen.getByRole('button', { name: 'Change Answer' })
+    expect(button).toBeDisabled()
+    await userEvent.setup().hover(button.closest('span') as HTMLElement)
+    const tip = await screen.findByRole('tooltip', {}, { timeout: 1500 })
+    expect(tip).toHaveTextContent('Sending answer B…')
   })
 
   it('shows Keep saved answer and Confirm Answer, and no Next, while changing', async () => {

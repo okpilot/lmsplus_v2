@@ -54,7 +54,9 @@ function setup() {
     markSaved: vi.fn(),
     markSaving: vi.fn(),
     clearSaving: vi.fn(),
-    markRefused: vi.fn(),
+    markAnswerState: vi.fn(),
+    getAnswer: vi.fn(),
+    getAccepted: vi.fn(),
     onRecorded: (draft) =>
       sendAnswerSave({
         sessionId: SESSION,

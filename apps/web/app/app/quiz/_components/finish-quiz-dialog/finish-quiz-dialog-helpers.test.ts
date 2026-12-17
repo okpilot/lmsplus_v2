@@ -434,13 +434,13 @@ describe('refused changes in the finish dialog', () => {
 
   it('names one refused question', () => {
     expect(getSubmitConfirmMessage({ unanswered: 0, refused: [2], isExam: true })).toBe(
-      'Question 2 was not saved: your saved answer counts.',
+      'Question 2: your new answer was not recorded; your earlier answer still counts.',
     )
   })
 
   it('names several refused questions', () => {
     expect(getSubmitConfirmMessage({ unanswered: 0, refused: [2, 4, 5], isExam: true })).toBe(
-      'Questions 2, 4 and 5 were not saved: your saved answer counts.',
+      'Questions 2, 4 and 5: your new answers were not recorded; your earlier answers still count.',
     )
   })
 
@@ -448,21 +448,21 @@ describe('refused changes in the finish dialog', () => {
     expect(
       getSubmitConfirmMessage({ unanswered: 0, unconfirmed: [3], refused: [2], isExam: true }),
     ).toBe(
-      'Question 3 has a pick you did not confirm. A saved answer still counts; a first pick you never confirmed counts as unanswered. Question 2 was not saved: your saved answer counts.',
+      'Question 3 has a pick you did not confirm. A saved answer still counts; a first pick you never confirmed counts as unanswered. Question 2: your new answer was not recorded; your earlier answer still counts.',
     )
   })
 })
 
 describe('refused first answers in the finish dialog', () => {
-  it('names one refused first answer as unanswered', () => {
+  it('names one refused first answer as having no recorded answer', () => {
     expect(getSubmitConfirmMessage({ unanswered: 0, refusedFirst: [3], isExam: true })).toBe(
-      'Question 3 was not saved: it counts as unanswered.',
+      'Question 3 has no recorded answer.',
     )
   })
 
   it('names several refused first answers as unanswered', () => {
     expect(getSubmitConfirmMessage({ unanswered: 0, refusedFirst: [3, 6], isExam: true })).toBe(
-      'Questions 3 and 6 were not saved: they count as unanswered.',
+      'Questions 3 and 6 have no recorded answer.',
     )
   })
 
@@ -470,7 +470,7 @@ describe('refused first answers in the finish dialog', () => {
     expect(
       getSubmitConfirmMessage({ unanswered: 0, refused: [2], refusedFirst: [3], isExam: true }),
     ).toBe(
-      'Question 2 was not saved: your saved answer counts. Question 3 was not saved: it counts as unanswered.',
+      'Question 2: your new answer was not recorded; your earlier answer still counts. Question 3 has no recorded answer.',
     )
   })
 
@@ -501,5 +501,70 @@ describe('refused first answers in the finish dialog', () => {
     expect(isSubmitWarningShown({ unanswered: 0, refusedFirst: [3], confirmingSubmit: true })).toBe(
       true,
     )
+  })
+})
+
+describe('unknown answers in the finish dialog', () => {
+  const make = (o: object) => ({
+    canDismiss: true,
+    unanswered: 0,
+    unknown: [4],
+    confirmingSubmit: false,
+    submitting: false,
+    timeExpired: false,
+    onCancel: vi.fn(),
+    onSubmit: vi.fn(),
+    setConfirmingDiscard: vi.fn(),
+    setConfirmingSubmit: vi.fn(),
+    ...o,
+  })
+
+  it('names one unknown question and several, without the word saved', () => {
+    expect(getSubmitConfirmMessage({ unanswered: 0, unknown: [4], isExam: true })).toBe(
+      'Question 4: we cannot tell which answer counts.',
+    )
+    expect(getSubmitConfirmMessage({ unanswered: 0, unknown: [1, 4], isExam: true })).toBe(
+      'Questions 1 and 4: we cannot tell which answer counts.',
+    )
+  })
+
+  it('lists unknown questions last', () => {
+    expect(
+      getSubmitConfirmMessage({
+        unanswered: 0,
+        refused: [2],
+        refusedFirst: [3],
+        unknown: [4],
+        isExam: true,
+      }),
+    ).toBe(
+      'Question 2: your new answer was not recorded; your earlier answer still counts. Question 3 has no recorded answer. Question 4: we cannot tell which answer counts.',
+    )
+  })
+
+  it('stops the first Submit click, submits on the second, and never stops after the timer expired', () => {
+    const first = make({})
+    buildFinishDialogHandlers(first).handleSubmitClick()
+    expect(first.setConfirmingSubmit).toHaveBeenCalledWith(true)
+    expect(first.onSubmit).not.toHaveBeenCalled()
+    const second = make({ confirmingSubmit: true })
+    buildFinishDialogHandlers(second).handleSubmitClick()
+    expect(second.onSubmit).toHaveBeenCalledOnce()
+    const timer = make({ timeExpired: true })
+    buildFinishDialogHandlers(timer).handleSubmitClick()
+    expect(timer.onSubmit).toHaveBeenCalledOnce()
+    expect(timer.setConfirmingSubmit).not.toHaveBeenCalled()
+  })
+
+  it('shows the warning, and never after the timer expired', () => {
+    const shown = { unanswered: 0, unknown: [4], confirmingSubmit: true }
+    expect(isSubmitWarningShown({ ...shown, timeExpired: false })).toBe(true)
+    expect(isSubmitWarningShown({ ...shown, timeExpired: true })).toBe(false)
+  })
+
+  it('closes the dialog on Go back', () => {
+    const deps = make({ confirmingSubmit: true })
+    buildFinishDialogHandlers(deps).cancelSubmitConfirm()
+    expect(deps.onCancel).toHaveBeenCalledOnce()
   })
 })

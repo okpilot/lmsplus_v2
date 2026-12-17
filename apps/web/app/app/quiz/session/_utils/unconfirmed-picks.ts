@@ -1,14 +1,11 @@
 import type { DraftAnswer } from '../../types'
+import { type AnswerState, hadEarlierAnswer } from './answer-state'
 
 /** A pick the student made but did not confirm, with the saved option seen when it was made. */
 export type UnconfirmedPick = { optionId: string; savedAtPick: string | undefined }
 
-/** `refused`: the server's message for a save it refused; `hasSaved`: an earlier answer still counts. */
-export type UnconfirmedNoticeKind =
-  | 'changed'
-  | 'first'
-  | { refused: string; hasSaved: boolean }
-  | null
+/** `state`: what the last send of the question left behind (refused, continued without, unknown). */
+export type UnconfirmedNoticeKind = 'changed' | 'first' | { state: AnswerState } | null
 
 type Picks = ReadonlyMap<string, UnconfirmedPick>
 type Answers = ReadonlyMap<string, DraftAnswer>
@@ -36,15 +33,30 @@ export function toNumbers(ids: Iterable<string>, questionIds: readonly string[])
   return numbers.sort((a, b) => a - b)
 }
 
-/** The notice of a question whose last save the server refused; null when it was not. */
-export function refusedNotice(
+/** The notice of a question whose last send left a state; null when it left none. */
+export function stateNotice(
   id: string,
-  answers: Answers,
-  refused: ReadonlyMap<string, string>,
+  states: ReadonlyMap<string, AnswerState>,
 ): UnconfirmedNoticeKind {
-  const reason = refused.get(id)
-  return reason === undefined ? null : { refused: reason, hasSaved: answers.has(id) }
+  const state = states.get(id)
+  return state ? { state } : null
 }
+
+/** 1-based numbers of the questions in a state of one of `kinds`, split by whether an earlier answer exists. */
+export function stateIds(
+  states: ReadonlyMap<string, AnswerState>,
+  filter: (state: AnswerState) => boolean,
+): Set<string> {
+  const ids = new Set<string>()
+  for (const [id, state] of states) if (filter(state)) ids.add(id)
+  return ids
+}
+
+export const isUnknown = (state: AnswerState) => state.kind === 'unknown'
+export const isRefusedChange = (state: AnswerState) =>
+  state.kind !== 'unknown' && hadEarlierAnswer(state)
+export const isRefusedFirst = (state: AnswerState) =>
+  state.kind !== 'unknown' && !hadEarlierAnswer(state)
 
 export function noticeKind(id: string, picks: Picks, answers: Answers): UnconfirmedNoticeKind {
   const pick = picks.get(id)

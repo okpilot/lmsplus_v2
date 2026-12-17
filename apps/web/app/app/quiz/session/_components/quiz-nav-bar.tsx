@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { ChangeAnswerButton } from './change-answer-button'
 import { SubmitAnswerButton } from './submit-answer-button'
 
 /**
@@ -17,6 +18,8 @@ type QuizNavBarProps = {
   isExam: boolean
   /** False while a save of the question is unsettled. */
   canChange?: boolean
+  /** Why Change Answer is off, shown on hover. */
+  changeReason?: string
   onPrev: () => void
   onNext: () => void
   onSubmit: () => void
@@ -33,6 +36,7 @@ type SlotProps = Omit<QuizNavBarProps, 'currentIndex' | 'totalQuestions' | 'onPr
 function ChangeSlot({
   action,
   canChange,
+  changeReason,
   canSubmit,
   submitting,
   isLast,
@@ -41,15 +45,7 @@ function ChangeSlot({
   if (action === 'change') {
     return (
       <div className="flex gap-2">
-        <Button
-          key="change"
-          type="button"
-          variant="outline"
-          disabled={!canChange}
-          onClick={on.onChange}
-        >
-          Change Answer
-        </Button>
+        <ChangeAnswerButton disabled={!canChange} reason={changeReason} onClick={on.onChange} />
         <Button key="next" type="button" onClick={on.onNext} disabled={isLast}>
           Next &rsaquo;
         </Button>

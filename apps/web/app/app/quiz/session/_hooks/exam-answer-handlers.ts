@@ -1,4 +1,5 @@
 import type { DraftAnswer } from '../../types'
+import { type AnswerState, sameDraft } from '../_utils/answer-state'
 import type { SaveOutcome } from '../_utils/progress-save'
 import type { useQuizSubmit } from './use-quiz-submit'
 
@@ -6,53 +7,115 @@ type RecordAnswer = (draft: Omit<DraftAnswer, 'responseTimeMs'>) => boolean
 
 type Draft = Omit<DraftAnswer, 'responseTimeMs'>
 
-/**
- * Exam-mode answer handlers: each buffers the answer (no feedback) and reports it when recorded.
- * A refused or skipped save puts the stored answer back; a skipped one is sent again for ITS
- * question. Names and signatures match the study pipeline's handlers (answer-handler-helpers.ts).
- */
-export function buildExamAnswerHandlers(deps: {
+type ExamAnswerDeps = {
   recordAnswer: RecordAnswer
   getQuestionId: () => string
+  /** The answer in the buffer for a question: the one on screen, not the stored one. */
+  getAnswer: (questionId: string) => DraftAnswer | undefined
+  /** The answer the server stored last for a question. */
+  getAccepted: (questionId: string) => DraftAnswer | undefined
   rollback: (questionId: string) => DraftAnswer | undefined
   markSaved: (questionId: string, draft?: Draft) => void
   markSaving: (questionId: string) => void
   clearSaving: (questionId: string) => void
-  markRefused: (questionId: string, reason: string) => void
+  markAnswerState: (questionId: string, state: AnswerState) => void
   onRecorded?: (
     draft: Draft,
     onRefused?: (reason: string) => void,
+    onUnknown?: (reason?: string) => void,
   ) => Promise<SaveOutcome | undefined>
   resendAccepted: (questionId: string, draft: Draft) => Promise<SaveOutcome | undefined>
   /** Settles a skipped send the send again did not track: Finish must not wait on it. */
   release: (questionId: string) => void
-}) {
-  const { recordAnswer, getQuestionId, rollback, markSaved, markSaving, clearSaving } = deps
+}
 
-  /** The server refused the new answer: the stored one is put back, no saved mark is shown, and a message from the server is kept as the reason. */
-  function onRejected(questionId: string, reason?: string) {
-    if (reason !== undefined) deps.markRefused(questionId, reason)
-    rollback(questionId)
+/** True when `draft` is an answer the server does not hold yet. */
+function isNew(draft: Draft | undefined, stored: Draft | undefined): draft is Draft {
+  return draft !== undefined && !(stored && sameDraft(draft, stored))
+}
+
+/** What each way a send can end does to the screen: refused, unknown, continued without. */
+function buildEndHandlers(deps: ExamAnswerDeps) {
+  const { rollback, markSaved } = deps
+
+  /**
+   * The server refused the new answer: the stored one is put back and shown as saved, and the
+   * state keeps both answers and the server's message, if it sent one. An answer on screen that
+   * is the stored one leaves nothing to say.
+   */
+  function onRejected(questionId: string, reason?: string, draft?: Draft) {
+    const current = draft ?? deps.getAnswer(questionId)
+    const stored = rollback(questionId)
+    if (!isNew(current, stored)) return
+    if (stored) markSaved(questionId, stored)
+    deps.markAnswerState(questionId, {
+      kind: 'refused',
+      newId: current.selectedOptionId,
+      oldId: stored?.selectedOptionId,
+      reason,
+    })
   }
 
-  /** The student continued without the save: the stored answer is sent again, by question id. */
-  async function onSkipped(questionId: string) {
+  /** A save threw and the retry was refused: the server may hold either answer, so the screen keeps its own. */
+  function onUnknown(questionId: string, reason?: string, draft?: Draft) {
+    const current = draft ?? deps.getAnswer(questionId)
+    deps.markAnswerState(questionId, {
+      kind: 'unknown',
+      newId: current?.selectedOptionId,
+      oldId: deps.getAccepted(questionId)?.selectedOptionId,
+      reason,
+    })
+  }
+
+  /**
+   * The student continued without the save: the stored answer is sent again, by question id. The
+   * state is set after that send settles, so its own saved mark does not end it.
+   */
+  async function onSkipped(questionId: string, draft?: Draft) {
+    const current = draft ?? deps.getAnswer(questionId)
     const stored = rollback(questionId)
-    if (!stored) return
     try {
-      if ((await deps.resendAccepted(questionId, stored)) === 'saved') markSaved(questionId, stored)
+      if (stored && (await deps.resendAccepted(questionId, stored)) === 'saved') {
+        markSaved(questionId, stored)
+      }
     } finally {
+      if (isNew(current, stored)) {
+        deps.markAnswerState(questionId, {
+          kind: 'continued',
+          newId: current.selectedOptionId,
+          oldId: stored?.selectedOptionId,
+        })
+      }
       deps.release(questionId)
     }
   }
 
+  return { onRejected, onUnknown, onSkipped }
+}
+
+/**
+ * Exam-mode answer handlers: each buffers the answer (no feedback) and reports it when recorded.
+ * A refused or skipped save puts the stored answer back and leaves a state saying so; a skipped
+ * one is sent again for ITS question. A save that threw and was then refused keeps the screen
+ * answer and leaves an unknown state. Names and signatures match the study pipeline's handlers
+ * (answer-handler-helpers.ts).
+ */
+export function buildExamAnswerHandlers(deps: ExamAnswerDeps) {
+  const { recordAnswer, getQuestionId, markSaved, markSaving, clearSaving } = deps
+  const { onRejected, onUnknown, onSkipped } = buildEndHandlers(deps)
+
   async function settle(questionId: string, draft: Draft) {
+    let reason: string | undefined
     try {
-      const outcome = await deps.onRecorded?.(draft, (reason) =>
-        deps.markRefused(questionId, reason),
+      const outcome = await deps.onRecorded?.(
+        draft,
+        (message) => {
+          reason = message
+        },
+        (message) => onUnknown(questionId, message, draft),
       )
-      if (outcome === 'rejected') onRejected(questionId)
-      else if (outcome === 'skipped') await onSkipped(questionId)
+      if (outcome === 'rejected') onRejected(questionId, reason, draft)
+      else if (outcome === 'skipped') await onSkipped(questionId, draft)
       else if (outcome === 'saved') markSaved(questionId, draft)
     } finally {
       clearSaving(questionId)
@@ -72,6 +135,7 @@ export function buildExamAnswerHandlers(deps: {
   return {
     onRejected,
     onSkipped,
+    onUnknown,
     handleSelectAnswer: (optionId: string) => record({ selectedOptionId: optionId }),
     handleTextAnswer: (text: string) => record({ responseText: text }),
     handleDialogFillAnswer: (blankAnswers: { index: number; text: string }[]) =>

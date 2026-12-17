@@ -23,6 +23,7 @@ export function useQuizSubmit(opts: {
   isExam?: boolean
   examMode?: DbQuizMode
   onRejected?: (questionId: string, reason?: string) => void
+  onUnknown?: (questionId: string, reason?: string) => void
   onSaved?: (questionId: string) => void
   onSkipped?: (questionId: string) => Promise<unknown>
 }) {

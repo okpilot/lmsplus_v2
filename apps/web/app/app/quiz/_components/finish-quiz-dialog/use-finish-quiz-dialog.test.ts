@@ -288,3 +288,59 @@ describe('useFinishQuizDialog — unconfirmed picks', () => {
     expect(onUnconfirmedListed).not.toHaveBeenCalled()
   })
 })
+
+describe('useFinishQuizDialog — A5: the timer submit carries the flag', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('passes timeExpired to onSubmit when the countdown fires', () => {
+    const onSubmit = vi.fn()
+    renderHook(() => useFinishQuizDialog(baseOpts({ isExam: true, timeExpired: true, onSubmit })))
+    act(() => {
+      vi.advanceTimersByTime(10000)
+    })
+    expect(onSubmit).toHaveBeenCalledOnce()
+    expect(onSubmit).toHaveBeenCalledWith({ timeExpired: true })
+  })
+
+  it('passes timeExpired to onSubmit when the student presses Submit after the time ended', () => {
+    const onSubmit = vi.fn()
+    const { result } = renderHook(() =>
+      useFinishQuizDialog(baseOpts({ isExam: true, timeExpired: true, onSubmit })),
+    )
+    act(() => result.current.handleSubmitClick())
+    expect(onSubmit).toHaveBeenCalledWith({ timeExpired: true })
+  })
+
+  it('passes nothing before the time ended', () => {
+    const onSubmit = vi.fn()
+    const { result } = renderHook(() =>
+      useFinishQuizDialog(
+        baseOpts({ isExam: true, answeredCount: 5, totalQuestions: 5, onSubmit }),
+      ),
+    )
+    act(() => result.current.handleSubmitClick())
+    expect(onSubmit).toHaveBeenCalledWith()
+  })
+})
+
+describe('useFinishQuizDialog — unknown answers', () => {
+  it('stops the student own submit for an unknown answer when every question is answered, then submits', () => {
+    const onSubmit = vi.fn()
+    const { result } = renderHook(() =>
+      useFinishQuizDialog(
+        baseOpts({ answeredCount: 5, totalQuestions: 5, onSubmit, unknown: [2] }),
+      ),
+    )
+    expect(result.current.unknown).toEqual([2])
+    act(() => result.current.handleSubmitClick())
+    expect(result.current.confirmingSubmit).toBe(true)
+    expect(onSubmit).not.toHaveBeenCalled()
+    act(() => result.current.handleSubmitClick())
+    expect(onSubmit).toHaveBeenCalledOnce()
+  })
+})

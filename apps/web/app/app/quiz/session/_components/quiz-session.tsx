@@ -28,6 +28,7 @@ export function QuizSession(props: Readonly<QuizSessionProps>) {
         unconfirmed={ui.unconfirmedNumbers}
         refused={ui.refusedNumbers}
         refusedFirst={ui.refusedFirstNumbers}
+        unknown={ui.unknownNumbers}
         onUnconfirmedListed={ui.markWarned}
         discoveryConfirmOpen={ui.leave.discoveryConfirmOpen}
         onDiscoveryConfirmChange={ui.leave.setDiscoveryConfirmOpen}

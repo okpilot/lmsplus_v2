@@ -30,11 +30,13 @@ const SESSION = '00000000-0000-4000-a000-000000000001'
 const Q1 = '00000000-0000-4000-a000-000000000011'
 const ENDED = 'This session has already ended.'
 
+let accepted: { selectedOptionId: string; responseTimeMs: number } | undefined
+
 function setup() {
   const rollback = vi.fn()
   const markSaved = vi.fn()
   const clearSaving = vi.fn()
-  const markRefused = vi.fn()
+  const markAnswerState = vi.fn()
   const handlers = buildExamAnswerHandlers({
     recordAnswer: () => true,
     getQuestionId: () => Q1,
@@ -42,8 +44,10 @@ function setup() {
     markSaved,
     markSaving: vi.fn(),
     clearSaving,
-    markRefused,
-    onRecorded: (draft, onRefused) =>
+    markAnswerState,
+    getAnswer: () => ({ selectedOptionId: 'b', responseTimeMs: 1 }),
+    getAccepted: () => accepted,
+    onRecorded: (draft, onRefused, onUnknown) =>
       sendAnswerSave({
         sessionId: SESSION,
         questionId: Q1,
@@ -52,6 +56,7 @@ function setup() {
         onSuccess: vi.fn(),
         onMappedError: vi.fn(),
         onRefused,
+        onUnknown,
       }),
     release: vi.fn(),
     resendAccepted: vi.fn(),
@@ -69,11 +74,13 @@ function setup() {
     setShowFinishDialog: vi.fn(),
     onRejected: handlers.onRejected,
     onSkipped: handlers.onSkipped,
+    onUnknown: handlers.onUnknown,
   }
-  return { handlers, deps, rollback, markSaved, clearSaving, markRefused }
+  return { handlers, deps, rollback, markSaved, clearSaving, markAnswerState }
 }
 
 beforeEach(() => {
+  accepted = undefined
   vi.resetAllMocks()
   vi.useFakeTimers()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -105,12 +112,40 @@ describe('an answer whose save threw and was then rejected', () => {
     expect(blockingAnswers(SESSION)).toEqual([])
   })
 
-  it('does not mark the question refused', async () => {
+  it('A4: marks the question unknown with the reason and both answers, not refused', async () => {
     throwThenEnded()
-    const { handlers, markRefused } = setup()
+    const { handlers, markAnswerState } = setup()
     await handlers.handleSelectAnswer('b')
     await vi.advanceTimersByTimeAsync(20000)
-    expect(markRefused).not.toHaveBeenCalled()
+    expect(markAnswerState).toHaveBeenCalledTimes(1)
+    expect(markAnswerState).toHaveBeenCalledWith(Q1, {
+      kind: 'unknown',
+      newId: 'b',
+      oldId: undefined,
+      reason: ENDED,
+    })
+  })
+
+  it('A4: keeps the id of the answer the server stored last as the earlier answer', async () => {
+    throwThenEnded()
+    accepted = { selectedOptionId: 'a', responseTimeMs: 1 }
+    const { handlers, markAnswerState } = setup()
+    await handlers.handleSelectAnswer('b')
+    await vi.advanceTimersByTimeAsync(20000)
+    expect(markAnswerState).toHaveBeenCalledWith(
+      Q1,
+      expect.objectContaining({ kind: 'unknown', newId: 'b', oldId: 'a' }),
+    )
+  })
+
+  it('A4: marks it unknown with no reason when the retry was refused with no message', async () => {
+    mockSaveAnswer
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue({ success: false, error: 'Invalid input' })
+    const { handlers, markAnswerState } = setup()
+    await handlers.handleSelectAnswer('b')
+    await vi.advanceTimersByTimeAsync(20000)
+    expect(markAnswerState).toHaveBeenCalledWith(Q1, expect.objectContaining({ kind: 'unknown' }))
   })
 
   it('does not stop the timer submit', async () => {
@@ -126,10 +161,13 @@ describe('an answer whose save threw and was then rejected', () => {
 
   it('still rolls back when the save never threw', async () => {
     mockSaveAnswer.mockResolvedValue({ success: false, error: ENDED })
-    const { handlers, rollback, markRefused } = setup()
+    const { handlers, rollback, markAnswerState } = setup()
     await handlers.handleSelectAnswer('b')
     await vi.advanceTimersByTimeAsync(20000)
     expect(rollback).toHaveBeenCalledWith(Q1)
-    expect(markRefused).toHaveBeenCalledWith(Q1, ENDED)
+    expect(markAnswerState).toHaveBeenCalledWith(
+      Q1,
+      expect.objectContaining({ kind: 'refused', reason: ENDED }),
+    )
   })
 })

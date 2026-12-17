@@ -84,48 +84,59 @@ describe('question grid squares — unconfirmed picks', () => {
   })
 })
 
-describe('question grid squares — refused changes', () => {
-  function refusedSquares(answeredIds: string[]) {
+describe('question grid squares — answers not recorded', () => {
+  function stateSquares(answeredIds: string[], extra: Record<string, Set<string>> = {}) {
     render(
       <div>
         {buildSquares({
-          totalQuestions: 3,
+          totalQuestions: 4,
           currentIndex: 0,
           filter: 'all',
-          questionIds: ['q0', 'q1', 'q2'],
+          questionIds: ['q0', 'q1', 'q2', 'q3'],
           flaggedIds: new Set(),
           pinnedIds: new Set(),
           feedbackMap: new Map(),
           onNavigate: () => {},
           isExamMode: true,
           answeredIds: new Set(answeredIds),
-          unconfirmedIds: new Set(['q1', 'q2']),
+          unconfirmedIds: new Set(['q1', 'q2', 'q3']),
           refusedIds: new Set(['q1', 'q2']),
+          unknownIds: new Set(['q3']),
+          ...extra,
         } as Parameters<typeof buildSquares>[0])}
       </div>,
     )
   }
 
-  it('says the change was not saved when a saved answer exists', () => {
-    refusedSquares(['q1'])
-    const btn = screen.getByTestId('grid-btn-1')
+  it('says the answer was not recorded for a refused change and for a refused first answer', () => {
+    stateSquares(['q1'])
+    expect(screen.getByTestId('grid-btn-1')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('Question 2, answer not recorded'),
+    )
+    expect(screen.getByTestId('grid-btn-2')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('Question 3, answer not recorded'),
+    )
+    expect(screen.getByTestId('grid-btn-1').querySelector('svg')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
+  })
+
+  it('says the answer state is unknown for an unknown square, and marks it with the glyph', () => {
+    stateSquares(['q1', 'q3'])
+    const btn = screen.getByTestId('grid-btn-3')
     expect(btn).toHaveAttribute(
       'aria-label',
-      expect.stringContaining('Question 2, change not saved'),
+      expect.stringContaining('Question 4, answer state unknown'),
     )
     expect(btn.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('says the answer was not saved when no answer is saved', () => {
-    refusedSquares(['q1'])
-    expect(screen.getByTestId('grid-btn-2')).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('Question 3, answer not saved'),
-    )
-  })
-
-  it('does not say the pick was not confirmed for a refused square', () => {
-    refusedSquares(['q1'])
+  it('does not say the pick was not confirmed for a refused or unknown square', () => {
+    stateSquares(['q1'])
     expect(screen.getByTestId('grid-btn-1').getAttribute('aria-label')).not.toContain('pick not')
+    expect(screen.getByTestId('grid-btn-3').getAttribute('aria-label')).not.toContain('pick not')
   })
 })

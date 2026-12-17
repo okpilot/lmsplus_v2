@@ -7,6 +7,17 @@ import { cn } from '@/lib/utils'
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
 
+/** The letter shown beside an option; undefined when the id is not one of the options. */
+export function optionLetter(
+  options: readonly { id: string }[],
+  id: string | undefined,
+): string | undefined {
+  if (id === undefined) return undefined
+  const index = options.findIndex((o) => o.id === id)
+  if (index < 0) return undefined
+  return LETTERS[index] ?? String(index + 1)
+}
+
 type Option = {
   id: string
   text: string

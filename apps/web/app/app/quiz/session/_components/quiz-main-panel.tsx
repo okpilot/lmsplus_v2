@@ -5,6 +5,7 @@ import type { QuestionTab } from '../../_components/question-tabs'
 import { canOpenFigure } from '../_hooks/tools/use-viewer-guard'
 import type { QuestionComments } from '../_hooks/use-comments'
 import type { QuizState } from '../_hooks/use-quiz-state'
+import { answerStateText } from '../_utils/answer-state-text'
 import type { UnconfirmedNoticeKind } from '../_utils/unconfirmed-picks'
 import { AnswerDock } from './answer-dock'
 import { AnswerInput } from './answer-input'
@@ -79,9 +80,18 @@ export function QuizMainPanel({
           pendingOptionId={pendingOptionId}
         />
         {s.isExam && (
-          <AnswerSavedCue key={s.questionId} saved={s.answerSaved} changing={s.changing} />
+          <AnswerSavedCue
+            key={s.questionId}
+            saved={s.answerSaved}
+            changing={s.changing}
+            saving={s.savingText}
+          />
         )}
-        <UnconfirmedNotice notice={unconfirmedNotice ?? null} />
+        <UnconfirmedNotice
+          notice={unconfirmedNotice ?? null}
+          options={s.question.options}
+          internalExam={s.examMode === 'internal_exam'}
+        />
       </AnswerDock>
     </div>
   )
@@ -93,19 +103,28 @@ const NOTICE_TEXT = {
   first: 'You picked an answer but did not confirm it. This question counts as unanswered.',
 } as const
 
-function noticeText(notice: NonNullable<UnconfirmedNoticeKind>): string {
+function noticeText(
+  notice: NonNullable<UnconfirmedNoticeKind>,
+  ctx: Readonly<{ options: readonly { id: string }[]; internalExam: boolean }>,
+): string {
   if (typeof notice === 'string') return NOTICE_TEXT[notice]
-  return notice.hasSaved
-    ? `Your change was not saved: ${notice.refused} Your saved answer counts.`
-    : `Your answer was not saved: ${notice.refused} This question counts as unanswered.`
+  return answerStateText(notice.state, ctx)
 }
 
-function UnconfirmedNotice({ notice }: Readonly<{ notice: UnconfirmedNoticeKind }>) {
+function UnconfirmedNotice({
+  notice,
+  options,
+  internalExam,
+}: Readonly<{
+  notice: UnconfirmedNoticeKind
+  options: readonly { id: string }[]
+  internalExam: boolean
+}>) {
   if (!notice) return null
   return (
     <Alert role="alert" tone="caution" size="compact" data-testid="unconfirmed-notice">
       <CircleAlert aria-hidden="true" />
-      <AlertDescription>{noticeText(notice)}</AlertDescription>
+      <AlertDescription>{noticeText(notice, { options, internalExam })}</AlertDescription>
     </Alert>
   )
 }

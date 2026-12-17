@@ -74,6 +74,7 @@ export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProp
               feedbackMap={ui.feedbackMap}
               unconfirmedIds={ui.unconfirmedIds}
               refusedIds={ui.refusedIds}
+              unknownIds={ui.unknownIds}
             />
           }
         />

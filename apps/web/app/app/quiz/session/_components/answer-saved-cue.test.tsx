@@ -46,3 +46,27 @@ describe('AnswerSavedCue — while changing', () => {
     expect(cue().textContent).toBe('')
   })
 })
+
+describe('AnswerSavedCue — sending', () => {
+  it('T6: shows the sending text in the status region while a save is in flight', () => {
+    render(<AnswerSavedCue saved={false} saving="Sending answer B…" />)
+    expect(cue()).toHaveAttribute('role', 'status')
+    expect(cue()).toHaveTextContent('Sending answer B…')
+  })
+
+  it('shows the sending text and not "Answer saved" when both are set', () => {
+    render(<AnswerSavedCue saved saving="Sending answer B…" />)
+    expect(cue().textContent).toBe('Sending answer B…')
+  })
+
+  it('goes back to the saved text when the save ends', () => {
+    const { rerender } = render(<AnswerSavedCue saved={false} saving="Sending answer B…" />)
+    rerender(<AnswerSavedCue saved saving={null} />)
+    expect(cue().textContent).toBe('Answer saved')
+  })
+
+  it('says nothing about sending while the student changes the answer', () => {
+    render(<AnswerSavedCue saved changing saving="Sending answer B…" />)
+    expect(cue()).toHaveTextContent('Your saved answer counts until you confirm a new one.')
+  })
+})
