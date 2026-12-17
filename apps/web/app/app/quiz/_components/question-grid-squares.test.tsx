@@ -45,3 +45,41 @@ describe('question grid squares (Button variant bare)', () => {
     expect(tokens).not.toContain('active:translate-y-px')
   })
 })
+
+describe('question grid squares — unconfirmed picks', () => {
+  function marked() {
+    render(
+      <div>
+        {buildSquares({
+          totalQuestions: 3,
+          currentIndex: 0,
+          filter: 'all',
+          questionIds: ['q0', 'q1', 'q2'],
+          flaggedIds: new Set(),
+          pinnedIds: new Set(),
+          feedbackMap: new Map(),
+          onNavigate: () => {},
+          isExamMode: true,
+          unconfirmedIds: new Set(['q1']),
+        } as Parameters<typeof buildSquares>[0])}
+      </div>,
+    )
+  }
+
+  it('shows an aria-hidden warning glyph and a spoken label on a marked square', () => {
+    marked()
+    const btn = screen.getByTestId('grid-btn-1')
+    expect(btn.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    expect(btn).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('Question 2, pick not confirmed'),
+    )
+  })
+
+  it('shows neither glyph nor label on a square with no unconfirmed pick', () => {
+    marked()
+    const btn = screen.getByTestId('grid-btn-2')
+    expect(btn.querySelector('svg')).toBeNull()
+    expect(btn.getAttribute('aria-label') ?? '').not.toContain('pick not confirmed')
+  })
+})

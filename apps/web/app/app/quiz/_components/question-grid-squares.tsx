@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { getSquareClassFor, getSquareStatus } from './filter-pill'
@@ -18,6 +19,8 @@ type BuildSquaresOpts = {
   // Discovery-only: indices the user has already visited. They read as answered
   // (grey); left undefined for study/exam so their colouring is unchanged.
   seenIds?: Set<number>
+  // Exam-only: questions whose pick the student never confirmed.
+  unconfirmedIds?: Set<string>
 }
 
 function squareFlags(i: number, opts: BuildSquaresOpts) {
@@ -39,12 +42,13 @@ function squareFlags(i: number, opts: BuildSquaresOpts) {
 
 /** Renders a single navigator square, or `null` when the active filter hides it. */
 function renderSquare(i: number, opts: BuildSquaresOpts) {
-  const { filter, onNavigate } = opts
+  const { filter, onNavigate, unconfirmedIds } = opts
   const { qId, isCurrent, isCorrect, isFlagged, isPinned, isAnsweredInExam, isSeen } = squareFlags(
     i,
     opts,
   )
   if ((filter === 'flagged' && !isFlagged) || (filter === 'pinned' && !isPinned)) return null
+  const unconfirmed = unconfirmedIds?.has(qId) ?? false
   const status = getSquareStatus({ isCurrent, isCorrect, isAnsweredInExam, isSeen })
   return (
     <Button
@@ -54,14 +58,20 @@ function renderSquare(i: number, opts: BuildSquaresOpts) {
       data-testid={`grid-btn-${i}`}
       onClick={() => onNavigate(i)}
       className={cn(
-        'flex aspect-square items-center justify-center rounded-control text-caption-strong transition-all focus-visible:-outline-offset-focus',
+        'relative flex aspect-square items-center justify-center rounded-control text-caption-strong transition-all focus-visible:-outline-offset-focus',
         getSquareClassFor(status, isCurrent),
       )}
       data-status={status}
       aria-current={isCurrent ? 'step' : undefined}
-      aria-label={`Question ${i + 1}${isFlagged ? ', flagged' : ''}${isPinned ? ', pinned' : ''}`}
+      aria-label={`Question ${i + 1}${isFlagged ? ', flagged' : ''}${isPinned ? ', pinned' : ''}${unconfirmed ? ', pick not confirmed' : ''}`}
     >
       {i + 1}
+      {unconfirmed && (
+        <CircleAlert
+          aria-hidden="true"
+          className="absolute top-0 right-0 size-icon-sm text-danger"
+        />
+      )}
     </Button>
   )
 }

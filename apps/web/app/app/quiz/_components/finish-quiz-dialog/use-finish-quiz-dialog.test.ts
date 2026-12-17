@@ -244,3 +244,47 @@ describe('useFinishQuizDialog', () => {
     })
   })
 })
+
+describe('useFinishQuizDialog — unconfirmed picks', () => {
+  it('stops the submit for unconfirmed picks when every question is answered', () => {
+    const onSubmit = vi.fn()
+    const onUnconfirmedListed = vi.fn()
+    const { result } = renderHook(() =>
+      useFinishQuizDialog(
+        baseOpts({
+          answeredCount: 5,
+          totalQuestions: 5,
+          onSubmit,
+          unconfirmed: [2],
+          onUnconfirmedListed,
+        }),
+      ),
+    )
+    act(() => result.current.handleSubmitClick())
+    expect(result.current.confirmingSubmit).toBe(true)
+    expect(onUnconfirmedListed).toHaveBeenCalledOnce()
+    expect(onSubmit).not.toHaveBeenCalled()
+    act(() => result.current.handleSubmitClick())
+    expect(onSubmit).toHaveBeenCalledOnce()
+  })
+
+  it('submits at once after time expired even with unconfirmed picks', () => {
+    const onSubmit = vi.fn()
+    const onUnconfirmedListed = vi.fn()
+    const { result } = renderHook(() =>
+      useFinishQuizDialog(
+        baseOpts({
+          answeredCount: 5,
+          totalQuestions: 5,
+          onSubmit,
+          timeExpired: true,
+          unconfirmed: [2],
+          onUnconfirmedListed,
+        }),
+      ),
+    )
+    act(() => result.current.handleSubmitClick())
+    expect(onSubmit).toHaveBeenCalledOnce()
+    expect(onUnconfirmedListed).not.toHaveBeenCalled()
+  })
+})

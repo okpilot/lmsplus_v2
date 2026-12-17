@@ -192,3 +192,147 @@ describe('useQuizUI — practice retry after a failed check', () => {
     expect(result.current.pendingOptionId).toBe('opt-b')
   })
 })
+
+// ---- Unconfirmed picks ------------------------------------------------------
+
+const QUESTION_IDS = ['q1', 'q2', 'q3']
+
+function savedAnswers(entries: Record<string, string>) {
+  return new Map(
+    Object.entries(entries).map(([id, opt]) => [id, { selectedOptionId: opt, responseTimeMs: 1 }]),
+  )
+}
+
+function renderExam(opts: Record<string, unknown> = {}) {
+  return renderHook((props: Parameters<typeof useQuizUI>[0]) => useQuizUI(props), {
+    initialProps: {
+      feedback: new Map<string, AnswerFeedback>(),
+      currentIndex: 0,
+      questionId: 'q1',
+      answers: savedAnswers({ q1: 'a' }),
+      isExam: true,
+      changeCount: 0,
+      questionIds: QUESTION_IDS,
+      ...opts,
+    } as unknown as Parameters<typeof useQuizUI>[0],
+  })
+}
+
+type Rerender = ReturnType<typeof renderExam>['rerender']
+function rerenderWith(rerender: Rerender, props: Record<string, unknown>) {
+  rerender({
+    feedback: new Map<string, AnswerFeedback>(),
+    changeCount: 0,
+    questionIds: QUESTION_IDS,
+    ...props,
+  } as unknown as Parameters<typeof useQuizUI>[0])
+}
+
+describe('useQuizUI — unconfirmed picks in an exam', () => {
+  it('keeps a pick unconfirmed after the student moves to another question', () => {
+    const { result, rerender } = renderExam()
+    act(() => result.current.handleSelectionChange('b'))
+    rerenderWith(rerender, {
+      currentIndex: 1,
+      questionId: 'q2',
+      answers: savedAnswers({ q1: 'a' }),
+      isExam: true,
+    })
+    expect(result.current.pendingOptionId).toBeNull()
+    rerenderWith(rerender, {
+      currentIndex: 0,
+      questionId: 'q1',
+      answers: savedAnswers({ q1: 'a' }),
+      isExam: true,
+    })
+    expect(result.current.pendingOptionId).toBe('b')
+  })
+
+  it('lists the 1-based numbers of questions whose pick was not confirmed', () => {
+    const { result, rerender } = renderExam()
+    act(() => result.current.handleSelectionChange('b'))
+    rerenderWith(rerender, {
+      currentIndex: 1,
+      questionId: 'q2',
+      answers: savedAnswers({ q1: 'a' }),
+      isExam: true,
+    })
+    act(() => result.current.handleSelectionChange('c'))
+    expect(result.current.unconfirmedNumbers).toEqual([1, 2])
+  })
+
+  it('drops the pick when the change count moves', () => {
+    const { result, rerender } = renderExam()
+    act(() => result.current.handleSelectionChange('b'))
+    expect(result.current.unconfirmedNumbers).toEqual([1])
+    rerenderWith(rerender, {
+      currentIndex: 0,
+      questionId: 'q1',
+      answers: savedAnswers({ q1: 'a' }),
+      isExam: true,
+      changeCount: 1,
+    })
+    expect(result.current.pendingOptionId).toBeNull()
+    expect(result.current.unconfirmedNumbers).toEqual([])
+  })
+
+  it('clears the mark when another option is confirmed, and keeps the pick after a rollback', () => {
+    const { result, rerender } = renderExam()
+    act(() => result.current.handleSelectionChange('b'))
+    rerenderWith(rerender, {
+      currentIndex: 0,
+      questionId: 'q1',
+      answers: savedAnswers({ q1: 'c' }),
+      isExam: true,
+    })
+    expect(result.current.unconfirmedNumbers).toEqual([])
+    rerenderWith(rerender, {
+      currentIndex: 0,
+      questionId: 'q1',
+      answers: savedAnswers({ q1: 'a' }),
+      isExam: true,
+    })
+    expect(result.current.pendingOptionId).toBe('b')
+    expect(result.current.unconfirmedNumbers).toEqual([1])
+  })
+
+  it('shows no notice before markWarned and the changed notice after it', () => {
+    const { result } = renderExam()
+    act(() => result.current.handleSelectionChange('b'))
+    expect(result.current.unconfirmedNotice).toBeNull()
+    act(() => result.current.markWarned())
+    expect(result.current.unconfirmedNotice).toBe('changed')
+  })
+
+  it('shows the first-pick notice for a question with no saved answer', () => {
+    const { result } = renderExam({ answers: new Map(), currentIndex: 1, questionId: 'q2' })
+    act(() => result.current.handleSelectionChange('b'))
+    act(() => result.current.markWarned())
+    expect(result.current.unconfirmedNotice).toBe('first')
+  })
+
+  it('reports no unconfirmed numbers in study mode even with a pick', () => {
+    const { result } = renderExam({ isExam: false })
+    act(() => result.current.handleSelectionChange('b'))
+    expect(result.current.pendingOptionId).toBe('b')
+    expect(result.current.unconfirmedNumbers).toEqual([])
+  })
+
+  it('clears the pick on question change in study mode', () => {
+    const { result, rerender } = renderExam({ isExam: false })
+    act(() => result.current.handleSelectionChange('b'))
+    rerenderWith(rerender, {
+      currentIndex: 1,
+      questionId: 'q2',
+      answers: savedAnswers({ q1: 'a' }),
+      isExam: false,
+    })
+    rerenderWith(rerender, {
+      currentIndex: 0,
+      questionId: 'q1',
+      answers: savedAnswers({ q1: 'a' }),
+      isExam: false,
+    })
+    expect(result.current.pendingOptionId).toBeNull()
+  })
+})

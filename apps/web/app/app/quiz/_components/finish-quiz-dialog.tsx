@@ -29,6 +29,9 @@ type FinishQuizDialogProps = {
   timeExpired?: boolean
   /** A picked option on the current question that was never submitted. */
   pendingSelection?: boolean
+  /** 1-based numbers of questions with a pick the student never confirmed. */
+  unconfirmed?: number[]
+  onUnconfirmedListed?: () => void
 }
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
@@ -47,12 +50,15 @@ export function FinishQuizDialog({
   examMode,
   timeExpired,
   pendingSelection,
+  unconfirmed,
+  onUnconfirmedListed,
 }: Readonly<FinishQuizDialogProps>) {
   const {
     countdown,
     confirmingDiscard,
     confirmingSubmit,
     unanswered,
+    unconfirmed: listed,
     canDismiss,
     canDiscard,
     examLabel,
@@ -72,6 +78,8 @@ export function FinishQuizDialog({
     isExam,
     examMode,
     timeExpired,
+    unconfirmed,
+    onUnconfirmedListed,
   })
 
   const blocked = useConnectionBlocked()
@@ -104,6 +112,7 @@ export function FinishQuizDialog({
           pendingSelection={pendingSelection}
           countdown={countdown}
           unanswered={unanswered}
+          unconfirmed={listed}
           confirmingSubmit={confirmingSubmit}
           confirmingDiscard={confirmingDiscard}
           canDiscard={canDiscard}
@@ -122,7 +131,12 @@ export function FinishQuizDialog({
           timeExpired={timeExpired}
           canDismiss={canDismiss}
           canDiscard={canDiscard}
-          submitWarningShown={isSubmitWarningShown({ confirmingSubmit, unanswered, timeExpired })}
+          submitWarningShown={isSubmitWarningShown({
+            confirmingSubmit,
+            unanswered,
+            unconfirmed: listed,
+            timeExpired,
+          })}
           onSubmitClick={handleSubmitClick}
           onSave={onSave}
           onDiscardOpen={openDiscardConfirm}

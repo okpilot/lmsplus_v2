@@ -88,3 +88,21 @@ describe('QuizSessionGrid', () => {
     expect(p.seenIds).toEqual(new Set([0]))
   })
 })
+
+describe('QuizSessionGrid — unconfirmed picks', () => {
+  it('passes the ids with an unconfirmed pick to the grid', () => {
+    render(
+      <QuizSessionGrid
+        s={state({ isExam: true })}
+        isDiscovery={false}
+        totalQuestions={1}
+        flaggedIds={new Set()}
+        feedbackMap={new Map()}
+        {...({ unconfirmedIds: new Set(['q1']) } as object)}
+      />,
+    )
+    expect((lastProps() as unknown as { unconfirmedIds: Set<string> }).unconfirmedIds).toEqual(
+      new Set(['q1']),
+    )
+  })
+})

@@ -10,6 +10,8 @@ The text "Answer saved" under a question shows that the exam has saved your answ
 
 To change a multiple-choice answer, select Change Answer, select a different answer, and select Confirm Answer. Your saved answer counts until you confirm the new one. To keep the saved answer, select Keep saved answer.
 
+A red ! on a question number means you picked an answer but did not confirm it. If you select Finish and then Submit, the exam stops once and lists those questions; select Go back to return, or Submit anyway to submit. On the question you see "You did not confirm your new choice. Your saved answer counts until you confirm. Choose Change Answer to pick again." or "You picked an answer but did not confirm it. This question counts as unanswered." When the time ends, the exam submits without this stop. If you reload the page, open picks are cleared and the red ! goes away.
+
 The app is closed while an internal exam runs. Every page except the exam shows "You have an exam running." To return to the exam, select Return to exam.
 
 If the questions do not load, select Try again. Your saved answers are kept. If the exam does not open, contact your invigilator.

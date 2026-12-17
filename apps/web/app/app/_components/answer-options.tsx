@@ -30,6 +30,8 @@ type AnswerOptionsProps = {
    * semantics. Submitting the highlight is handled by the keyboard hook.
    */
   keyboardHighlightedId?: string | null
+  /** A pick restored when the options mount; ignored while the question is locked on its answer. */
+  initialSelectedId?: string | null
 }
 
 const SELECTED_STYLE = {
@@ -181,8 +183,9 @@ export function AnswerOptions({
   onSelectionChange,
   isExam,
   keyboardHighlightedId,
+  initialSelectedId,
 }: Readonly<AnswerOptionsProps>) {
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(initialSelectedId ?? null)
   const currentSelection = lockedSelection ?? selected
   const showResult = lockedSelection != null && correctOptionId != null
 

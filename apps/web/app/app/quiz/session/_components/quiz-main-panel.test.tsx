@@ -741,3 +741,36 @@ describe('QuizMainPanel', () => {
     })
   })
 })
+
+describe('QuizMainPanel — unconfirmed notice', () => {
+  function panel(notice: 'changed' | 'first' | null) {
+    const s = makeState({ isExam: true } as Partial<QuizState>)
+    render(
+      <QuizMainPanel
+        s={s}
+        activeTab="question"
+        userId="test-user-id"
+        {...({ unconfirmedNotice: notice } as object)}
+      />,
+    )
+  }
+
+  it('says the saved answer counts when a changed pick was not confirmed', () => {
+    panel('changed')
+    expect(screen.getByTestId('unconfirmed-notice')).toHaveTextContent(
+      'You did not confirm your new choice. Your saved answer counts until you confirm. Choose Change Answer to pick again.',
+    )
+  })
+
+  it('says the question counts as unanswered when a first pick was not confirmed', () => {
+    panel('first')
+    expect(screen.getByTestId('unconfirmed-notice')).toHaveTextContent(
+      'You picked an answer but did not confirm it. This question counts as unanswered.',
+    )
+  })
+
+  it('shows no notice when there is none', () => {
+    panel(null)
+    expect(screen.queryByTestId('unconfirmed-notice')).not.toBeInTheDocument()
+  })
+})

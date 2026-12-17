@@ -24,7 +24,9 @@ export function QuizSession(props: Readonly<QuizSessionProps>) {
         examMode={props.examMode}
         timeExpired={timer.timeExpired}
         takenOver={takenOver}
-        pendingSelection={ui.leave.pendingSelection}
+        pendingSelection={ui.leave.pendingSelection && (!s.isExam || timer.timeExpired)}
+        unconfirmed={ui.unconfirmedNumbers}
+        onUnconfirmedListed={ui.markWarned}
         discoveryConfirmOpen={ui.leave.discoveryConfirmOpen}
         onDiscoveryConfirmChange={ui.leave.setDiscoveryConfirmOpen}
       />

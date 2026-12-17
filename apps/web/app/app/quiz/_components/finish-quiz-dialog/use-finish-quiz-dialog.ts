@@ -11,11 +11,16 @@ import {
 
 export type { FinishQuizDialogState, UseFinishQuizDialogOpts }
 
+const NO_PICKS: number[] = []
+const noop = () => undefined
+
 export function useFinishQuizDialog(
   opts: Readonly<UseFinishQuizDialogOpts>,
 ): FinishQuizDialogState {
   const { open, answeredCount, totalQuestions, submitting, onSubmit, onCancel } = opts
   const { isExam, examMode, timeExpired } = opts
+  const unconfirmed = opts.unconfirmed ?? NO_PICKS
+  const onUnconfirmedListed = opts.onUnconfirmedListed ?? noop
 
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
   const [confirmingSubmit, setConfirmingSubmit] = useState(false)
@@ -33,41 +38,26 @@ export function useFinishQuizDialog(
     }
   }, [open, timeExpired, isExam])
 
-  const { unanswered, isInternalExam, examLabel, title, canDismiss, canDiscard } =
-    deriveFinishDialogView({ answeredCount, totalQuestions, isExam, examMode, timeExpired })
-
-  const {
-    handleClose,
-    handleSubmitClick,
-    cancelSubmitConfirm,
-    openDiscardConfirm,
-    cancelDiscardConfirm,
-  } = buildFinishDialogHandlers({
-    canDismiss,
-    unanswered,
+  const view = deriveFinishDialogView({
+    answeredCount,
+    totalQuestions,
+    isExam,
+    examMode,
+    timeExpired,
+  })
+  const handlers = buildFinishDialogHandlers({
+    canDismiss: view.canDismiss,
+    unanswered: view.unanswered,
+    unconfirmed,
     confirmingSubmit,
     submitting,
     timeExpired,
     onCancel,
     onSubmit,
+    onUnconfirmedListed,
     setConfirmingDiscard,
     setConfirmingSubmit,
   })
 
-  return {
-    countdown,
-    confirmingDiscard,
-    confirmingSubmit,
-    unanswered,
-    isInternalExam,
-    examLabel,
-    title,
-    canDismiss,
-    canDiscard,
-    handleClose,
-    handleSubmitClick,
-    cancelSubmitConfirm,
-    openDiscardConfirm,
-    cancelDiscardConfirm,
-  }
+  return { countdown, confirmingDiscard, confirmingSubmit, unconfirmed, ...view, ...handlers }
 }

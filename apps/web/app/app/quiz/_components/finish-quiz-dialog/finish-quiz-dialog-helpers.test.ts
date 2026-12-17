@@ -8,6 +8,7 @@ import {
   getSaveButtonLabel,
   getSubmitButtonLabel,
   getSubmitConfirmMessage,
+  isSubmitWarningShown,
 } from './finish-quiz-dialog-helpers'
 
 describe('deriveFinishDialogView', () => {
@@ -270,5 +271,112 @@ describe('footer button labels', () => {
     )
     expect(getReturnButtonLabel({ isExam: true, examLabel: null })).toBe('Return to Exam')
     expect(getReturnButtonLabel({ isExam: false })).toBe('Return to Quiz')
+  })
+})
+
+describe('buildFinishDialogHandlers — unconfirmed picks', () => {
+  function makeDeps(overrides: Partial<Parameters<typeof buildFinishDialogHandlers>[0]> = {}) {
+    return {
+      canDismiss: true,
+      unanswered: 0,
+      unconfirmed: [1, 2],
+      confirmingSubmit: false,
+      submitting: false,
+      timeExpired: false,
+      onCancel: vi.fn(),
+      onSubmit: vi.fn(),
+      onUnconfirmedListed: vi.fn(),
+      setConfirmingDiscard: vi.fn(),
+      setConfirmingSubmit: vi.fn(),
+      ...overrides,
+    }
+  }
+
+  it('stops the submit and lists the picks when every question is answered', () => {
+    const deps = makeDeps()
+    buildFinishDialogHandlers(deps).handleSubmitClick()
+    expect(deps.setConfirmingSubmit).toHaveBeenCalledWith(true)
+    expect(deps.onUnconfirmedListed).toHaveBeenCalledOnce()
+    expect(deps.onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('submits on the second click once the stop is confirmed', () => {
+    const deps = makeDeps({ confirmingSubmit: true })
+    buildFinishDialogHandlers(deps).handleSubmitClick()
+    expect(deps.onSubmit).toHaveBeenCalledOnce()
+  })
+
+  it('never stops a submit after the timer expired', () => {
+    const deps = makeDeps({ timeExpired: true })
+    buildFinishDialogHandlers(deps).handleSubmitClick()
+    expect(deps.onSubmit).toHaveBeenCalledOnce()
+    expect(deps.onUnconfirmedListed).not.toHaveBeenCalled()
+  })
+
+  it('does not report picks when only unanswered questions stop the submit', () => {
+    const deps = makeDeps({ unconfirmed: [], unanswered: 2 })
+    buildFinishDialogHandlers(deps).handleSubmitClick()
+    expect(deps.setConfirmingSubmit).toHaveBeenCalledWith(true)
+    expect(deps.onUnconfirmedListed).not.toHaveBeenCalled()
+  })
+
+  it('closes the dialog on Go back when picks are unconfirmed', () => {
+    const deps = makeDeps({ confirmingSubmit: true })
+    buildFinishDialogHandlers(deps).cancelSubmitConfirm()
+    expect(deps.setConfirmingSubmit).toHaveBeenCalledWith(false)
+    expect(deps.onCancel).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the dialog open on Go back when only questions are unanswered', () => {
+    const deps = makeDeps({ unconfirmed: [], unanswered: 2, confirmingSubmit: true })
+    buildFinishDialogHandlers(deps).cancelSubmitConfirm()
+    expect(deps.setConfirmingSubmit).toHaveBeenCalledWith(false)
+    expect(deps.onCancel).not.toHaveBeenCalled()
+  })
+})
+
+describe('getSubmitConfirmMessage — unconfirmed picks', () => {
+  const tail = 'A saved answer still counts; a first pick you never confirmed counts as unanswered.'
+
+  it('names one question with a pick you did not confirm', () => {
+    expect(getSubmitConfirmMessage({ unanswered: 0, unconfirmed: [3], isExam: true })).toBe(
+      `Question 3 has a pick you did not confirm. ${tail}`,
+    )
+  })
+
+  it('names several questions with picks you did not confirm', () => {
+    expect(getSubmitConfirmMessage({ unanswered: 0, unconfirmed: [2, 5, 7], isExam: true })).toBe(
+      `Questions 2, 5 and 7 have picks you did not confirm. ${tail}`,
+    )
+  })
+
+  it('keeps the unanswered sentence in front when both apply', () => {
+    expect(getSubmitConfirmMessage({ unanswered: 1, unconfirmed: [3], isExam: true })).toBe(
+      `1 question is unanswered and will be marked wrong. Question 3 has a pick you did not confirm. ${tail}`,
+    )
+  })
+})
+
+describe('isSubmitWarningShown — unconfirmed picks', () => {
+  it('shows the warning for unconfirmed picks with no unanswered question once confirming', () => {
+    expect(
+      isSubmitWarningShown({
+        unanswered: 0,
+        unconfirmed: [1],
+        confirmingSubmit: true,
+        timeExpired: false,
+      }),
+    ).toBe(true)
+  })
+
+  it('never shows the warning after the timer expired', () => {
+    expect(
+      isSubmitWarningShown({
+        unanswered: 0,
+        unconfirmed: [1],
+        confirmingSubmit: true,
+        timeExpired: true,
+      }),
+    ).toBe(false)
   })
 })

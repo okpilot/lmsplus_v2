@@ -38,3 +38,32 @@ describe('AnswerOptions — saved exam answer', () => {
     expect(screen.getByTestId('option-a')).not.toHaveAttribute('data-selected')
   })
 })
+
+describe('AnswerOptions — restored pick', () => {
+  it('shows the restored pick as selected on mount', () => {
+    render(
+      <AnswerOptions
+        options={OPTIONS}
+        disabled={false}
+        isExam
+        {...({ initialSelectedId: 'b' } as object)}
+        onSelectionChange={() => undefined}
+      />,
+    )
+    expect(screen.getByTestId('option-b')).toHaveAttribute('data-selected', 'true')
+  })
+
+  it('ignores the restored pick while the question is locked on its saved answer', () => {
+    render(
+      <AnswerOptions
+        options={OPTIONS}
+        disabled={false}
+        isExam
+        selectedOptionId="a"
+        {...({ initialSelectedId: 'b' } as object)}
+      />,
+    )
+    expect(screen.getByTestId('option-b')).not.toHaveAttribute('data-selected')
+    expect(screen.getByTestId('option-a').className).not.toContain('border-primary')
+  })
+})

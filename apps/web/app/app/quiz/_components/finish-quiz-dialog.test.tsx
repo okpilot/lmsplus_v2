@@ -919,3 +919,36 @@ describe('FinishQuizDialog — one decision point during the unanswered warning'
     expect(onDiscard).not.toHaveBeenCalled()
   })
 })
+
+describe('FinishQuizDialog — unconfirmed picks', () => {
+  it('stops the submit with the numbers listed and Go back closes the dialog', () => {
+    const onUnconfirmedListed = vi.fn()
+    const props = renderDialog({
+      answeredCount: 5,
+      totalQuestions: 5,
+      isExam: true,
+      examMode: 'mock_exam',
+      ...({ unconfirmed: [1, 2], onUnconfirmedListed } as object),
+    })
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }))
+    expect(props.onSubmit).not.toHaveBeenCalled()
+    expect(onUnconfirmedListed).toHaveBeenCalledOnce()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Questions 1 and 2 have picks you did not confirm.',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }))
+    expect(props.onCancel).toHaveBeenCalledOnce()
+  })
+
+  it('submits at once when the list of unconfirmed picks is empty', () => {
+    const props = renderDialog({
+      answeredCount: 5,
+      totalQuestions: 5,
+      isExam: true,
+      examMode: 'mock_exam',
+      ...({ unconfirmed: [], onUnconfirmedListed: vi.fn() } as object),
+    })
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }))
+    expect(props.onSubmit).toHaveBeenCalledOnce()
+  })
+})

@@ -57,3 +57,21 @@ describe('DiscardConfirm', () => {
     expect(container).toBeEmptyDOMElement()
   })
 })
+
+describe('SubmitConfirm — unconfirmed picks', () => {
+  it('lists the question numbers and offers Submit anyway and Go back', () => {
+    render(<SubmitConfirm {...submitBase} unanswered={0} unconfirmed={[1, 2]} />)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Questions 1 and 2 have picks you did not confirm.',
+    )
+    expect(screen.getByRole('button', { name: 'Submit anyway' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Go back' })).toBeInTheDocument()
+  })
+
+  it('renders nothing when the time has expired', () => {
+    const { container } = render(
+      <SubmitConfirm {...submitBase} unanswered={0} unconfirmed={[1]} timeExpired />,
+    )
+    expect(container).toBeEmptyDOMElement()
+  })
+})

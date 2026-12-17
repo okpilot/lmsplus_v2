@@ -25,6 +25,10 @@ export function useQuizRunnerUI(
     currentIndex: s.currentIndex,
     activeTab: effectiveTab,
     changeCount: s.changeCount,
+    questionId: s.questionId,
+    answers: s.answers,
+    isExam: s.isExam,
+    questionIds: s.questionIds,
   })
   const leave = useQuizLeaveGuard({
     isDiscovery,

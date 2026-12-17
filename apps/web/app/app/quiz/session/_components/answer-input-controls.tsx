@@ -108,6 +108,8 @@ type McAnswerProps = Readonly<{
   question: Question
   onSelectionChange?: (id: string | null) => void
   keyboardHighlightedId?: string | null
+  /** The pick kept for this question; restored when the options mount. */
+  pendingOptionId?: string | null
 }>
 
 export function McAnswer({
@@ -115,6 +117,7 @@ export function McAnswer({
   question,
   onSelectionChange,
   keyboardHighlightedId,
+  pendingOptionId,
 }: Readonly<McAnswerProps>) {
   const fb = s.currentFeedback?.questionType === 'multiple_choice' ? s.currentFeedback : null
   const saved = s.existingAnswer?.selectedOptionId
@@ -132,6 +135,7 @@ export function McAnswer({
       onSelectionChange={onSelectionChange}
       isExam={s.isExam}
       keyboardHighlightedId={keyboardHighlightedId}
+      initialSelectedId={pendingOptionId}
     />
   )
 }
