@@ -4,6 +4,14 @@ import type { QuizState } from '../_hooks/use-quiz-state'
 import { AnswerDockProvider, AnswerSlot } from './answer-dock'
 import { QuizMainPanel } from './quiz-main-panel'
 
+const NO_COMMENTS = {
+  comments: [],
+  isLoading: false,
+  error: null,
+  addComment: vi.fn(),
+  removeComment: vi.fn(),
+}
+
 vi.mock('@/app/app/_components/question-card', () => ({ QuestionCard: () => <div /> }))
 vi.mock('./answer-input', () => ({ AnswerInput: () => <div data-testid="answer-input" /> }))
 vi.mock('./quiz-tab-content', () => ({ QuizTabContent: () => <div data-testid="tab" /> }))
@@ -29,7 +37,9 @@ function state({ isExam, answerSaved, questionId = 'q1', picked = 'opt-a' }: Ove
   } as unknown as QuizState
 }
 
-const panel = (s: QuizState) => <QuizMainPanel s={s} activeTab="question" userId="u" />
+const panel = (s: QuizState) => (
+  <QuizMainPanel comments={NO_COMMENTS} s={s} activeTab="question" userId="u" />
+)
 const cueText = () => screen.getByTestId('answer-saved-cue').textContent
 
 describe('QuizMainPanel answer saved cue', () => {
@@ -74,6 +84,7 @@ describe('QuizMainPanel answer saved cue', () => {
     render(
       <AnswerDockProvider>
         <QuizMainPanel
+          comments={NO_COMMENTS}
           s={state({ isExam: true, answerSaved: true })}
           activeTab="question"
           userId="u"

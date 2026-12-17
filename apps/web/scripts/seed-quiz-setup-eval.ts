@@ -178,7 +178,7 @@ function makeQuestion(num: number, subtopicName: string) {
   // img-src forbids external hosts) is filled in at insert time from the uploaded
   // sample, so makeQuestion only decides WHICH questions get one.
   return {
-    question_number: `EVAL-${String(num).padStart(3, '0')}`,
+    question_number: `QSE-${String(num).padStart(3, '0')}`,
     question_text: `${stem} ${subtopicName.toLowerCase()}?`,
     hasQuestionImage: num % 3 === 0,
     options: [
@@ -281,6 +281,18 @@ async function seedSavedDraft(
 ): Promise<void> {
   if (opts.questionIds.length < 5) {
     throw new Error(`Draft seed needs >= 5 questions, got ${opts.questionIds.length}`)
+  }
+  // quiz_drafts has no unique key per student (mig 018): skip when this subject's draft exists.
+  const { data: existingDraft, error: draftLookupErr } = await db
+    .from('quiz_drafts')
+    .select('id')
+    .eq('student_id', opts.studentId)
+    .contains('session_config', { subjectCode: opts.subject.code })
+    .limit(1)
+  if (draftLookupErr) throw new Error(`Draft lookup: ${draftLookupErr.message}`)
+  if (existingDraft && existingDraft.length > 0) {
+    console.log(`  Saved draft: already present (${opts.subject.name})`)
+    return
   }
   const sessionId = await insertParkedSession({ ...opts, subjectId: opts.subject.id })
   await insertDraft({ ...opts, sessionId })
@@ -461,28 +473,43 @@ async function seed() {
         // Insert questions for this subtopic
         for (let i = 0; i < sub.questionCount; i++) {
           const q = makeQuestion(questionNum, sub.name)
-          const { data: qRow, error: qErr } = await db
+          const { data: existingQ, error: qLookupErr } = await db
             .from('questions')
-            .insert({
-              organization_id: org.id,
-              bank_id: bankId,
-              question_number: q.question_number,
-              subject_id: subject.id,
-              topic_id: topicId,
-              subtopic_id: subtopicId,
-              question_text: q.question_text,
-              question_image_url: q.hasQuestionImage ? questionImageUrl : null,
-              options: q.options,
-              correct_option_id: q.correct_option_id,
-              explanation_text: q.explanation_text,
-              explanation_image_url: q.hasExplanationImage ? explanationImageUrl : null,
-              difficulty: q.difficulty,
-              status: 'active',
-              created_by: adminId,
-            })
             .select('id')
-            .single()
-          if (qErr) throw new Error(`Q ${q.question_number}: ${qErr.message}`)
+            .eq('bank_id', bankId)
+            .eq('question_number', q.question_number)
+            .is('deleted_at', null)
+            .maybeSingle()
+          if (qLookupErr) throw new Error(`Q ${q.question_number} lookup: ${qLookupErr.message}`)
+
+          let qRow: { id: string }
+          if (existingQ) {
+            qRow = existingQ
+          } else {
+            const { data: newQ, error: qErr } = await db
+              .from('questions')
+              .insert({
+                organization_id: org.id,
+                bank_id: bankId,
+                question_number: q.question_number,
+                subject_id: subject.id,
+                topic_id: topicId,
+                subtopic_id: subtopicId,
+                question_text: q.question_text,
+                question_image_url: q.hasQuestionImage ? questionImageUrl : null,
+                options: q.options,
+                correct_option_id: q.correct_option_id,
+                explanation_text: q.explanation_text,
+                explanation_image_url: q.hasExplanationImage ? explanationImageUrl : null,
+                difficulty: q.difficulty,
+                status: 'active',
+                created_by: adminId,
+              })
+              .select('id')
+              .single()
+            if (qErr || !newQ) throw new Error(`Q ${q.question_number}: ${qErr?.message}`)
+            qRow = newQ
+          }
           allQuestionIds.push(qRow.id)
           questionIdsForSubject.push(qRow.id)
           questionNum++
@@ -502,6 +529,16 @@ async function seed() {
   const answeredIds = allQuestionIds.slice(0, 10)
   for (let i = 0; i < answeredIds.length; i++) {
     const isCorrect = i % 3 !== 0 // every 3rd answer is wrong
+    // UNIQUE NULLS NOT DISTINCT (session_id, question_id, blank_index) rejects a second session-less row; look up first (second run).
+    const { data: seenResp, error: seenErr } = await db
+      .from('student_responses')
+      .select('id')
+      .eq('student_id', studentId)
+      .eq('question_id', answeredIds[i])
+      .is('session_id', null)
+      .limit(1)
+    if (seenErr) throw new Error(`Response ${i} lookup: ${seenErr.message}`)
+    if (seenResp && seenResp.length > 0) continue
     const { error: respErr } = await db.from('student_responses').insert({
       organization_id: org.id,
       student_id: studentId,
@@ -538,10 +575,14 @@ async function seed() {
     ...answeredIds.slice(0, 2), // 2 that were answered
     ...allQuestionIds.slice(15, 18), // 3 that were NOT answered
   ]
+  const now = new Date().toISOString()
   for (const qId of flaggedIds) {
     const { error: flagErr } = await db
       .from('flagged_questions')
-      .upsert({ student_id: studentId, question_id: qId }, { onConflict: 'student_id,question_id' })
+      .upsert(
+        { student_id: studentId, question_id: qId, flagged_at: now, deleted_at: null },
+        { onConflict: 'student_id,question_id' },
+      )
     if (flagErr) throw new Error(`Flag: ${flagErr.message}`)
   }
   console.log(`  Flagged questions: ${flaggedIds.length}`)
