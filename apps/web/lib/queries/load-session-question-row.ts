@@ -55,8 +55,7 @@ type LoadedQuestion = {
 }
 
 export type LoadResult =
-  | { success: true; questions: LoadedQuestion[] }
-  | { success: false; error: string }
+  { success: true; questions: LoadedQuestion[] } | { success: false; error: string }
 
 // Element-level guard for the ordering_items_shuffled RPC payload (#998 CR). Array.isArray
 // alone would admit a malformed array whose elements lack string id/text and pass it through

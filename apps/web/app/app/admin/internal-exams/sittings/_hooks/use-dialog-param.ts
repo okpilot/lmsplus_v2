@@ -12,7 +12,7 @@ import {
 import { type DialogParam, POPUP_PARAMS, readDlgParam } from '../../_search-params'
 
 /** The provider's one navigation transition: every consumer sees the same pending state. */
-export type DialogNav = { pending: boolean; start: TransitionStartFunction }
+type DialogNav = { pending: boolean; start: TransitionStartFunction }
 
 /** Refs a provider shares so every consumer of one page sees the same open/close history. */
 export type DialogRefs = {

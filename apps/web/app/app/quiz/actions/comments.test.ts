@@ -28,7 +28,8 @@ vi.mock('./comment-queries', async () => {
 
 // ---- Subject under test ----------------------------------------------------
 
-import { createComment, deleteComment, getComments } from './comments'
+import * as commentActions from './comments'
+import { createComment, deleteComment } from './comments'
 
 // ---- Helpers ---------------------------------------------------------------
 
@@ -68,80 +69,9 @@ function setupAuthenticatedUser() {
 
 // ---- Tests -----------------------------------------------------------------
 
-describe('getComments', () => {
-  beforeEach(() => {
-    vi.resetAllMocks()
-  })
-
-  // ---- auth ----------------------------------------------------------------
-
-  it('returns an empty result when the session has no verified user', async () => {
-    mockVerifySessionUser.mockResolvedValue(null)
-    const result = await getComments({ questionId: QUESTION_ID })
-    expect(result).toEqual({ success: true, comments: [] })
-    expect(mockVerifySessionUser).toHaveBeenCalledWith(mockClient)
-  })
-
-  // ---- input validation ----------------------------------------------------
-
-  it('returns invalid-input error when questionId is not a UUID', async () => {
-    setupAuthenticatedUser()
-
-    const result = await getComments({ questionId: 'not-a-uuid' })
-
-    expect(result).toEqual({ success: false, error: 'Invalid input' })
-  })
-
-  it('returns invalid-input error when input is null', async () => {
-    setupAuthenticatedUser()
-
-    const result = await getComments(null)
-
-    expect(result).toEqual({ success: false, error: 'Invalid input' })
-  })
-
-  it('returns invalid-input error when questionId is missing', async () => {
-    setupAuthenticatedUser()
-
-    const result = await getComments({})
-
-    expect(result).toEqual({ success: false, error: 'Invalid input' })
-  })
-
-  // ---- happy path ----------------------------------------------------------
-
-  it('returns comments for the given question when the query succeeds', async () => {
-    setupAuthenticatedUser()
-    mockFetchQuestionComments.mockResolvedValue({ data: [COMMENT_ROW], error: null })
-
-    const result = await getComments({ questionId: QUESTION_ID })
-
-    expect(result).toEqual({ success: true, comments: [COMMENT_ROW] })
-  })
-
-  it('returns an empty array when the question has no comments', async () => {
-    setupAuthenticatedUser()
-    mockFetchQuestionComments.mockResolvedValue({ data: [], error: null })
-
-    const result = await getComments({ questionId: QUESTION_ID })
-
-    expect(result).toEqual({ success: true, comments: [] })
-  })
-
-  // ---- error handling ------------------------------------------------------
-
-  it('returns a failure when the database query errors', async () => {
-    setupAuthenticatedUser()
-    mockFetchQuestionComments.mockResolvedValue({
-      data: [],
-      error: { message: 'connection timeout' },
-    })
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    const result = await getComments({ questionId: QUESTION_ID })
-
-    consoleSpy.mockRestore()
-    expect(result).toEqual({ success: false, error: 'Failed to load comments' })
+describe('comments actions module', () => {
+  it('no longer exports a read action, the read is the route handler', () => {
+    expect(Object.keys(commentActions).sort()).toEqual(['createComment', 'deleteComment'])
   })
 })
 

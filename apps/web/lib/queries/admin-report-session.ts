@@ -22,8 +22,7 @@ export type AdminReportSessionRow = {
 export type AdminReportAnswerRow = { question_id: string; answered_at: string }
 
 export type AdminReportSessionResult =
-  | { ok: true; session: AdminReportSessionRow; answerRows: AdminReportAnswerRow[] }
-  | { ok: false }
+  { ok: true; session: AdminReportSessionRow; answerRows: AdminReportAnswerRow[] } | { ok: false }
 
 const SESSION_SELECT =
   'id, mode, subject_id, started_at, ended_at, total_questions, correct_count, score_percentage, student_id, passed, voided_at, time_limit_seconds, end_reason, end_actor'

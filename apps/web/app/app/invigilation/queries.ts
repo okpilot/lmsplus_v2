@@ -13,7 +13,7 @@ import { staffOrLoadFailure } from './staff-or-load-failure'
 /** Postgres `int` ceiling for `p_offset`; a larger page snaps to the last page instead of overflowing. */
 const MAX_PAGE = Math.floor(2_147_483_647 / PAGE_SIZE)
 
-export type SittingCountsData = {
+type SittingCountsData = {
   candidates: number
   unstartedCodes: number
   running: number

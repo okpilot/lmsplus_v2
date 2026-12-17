@@ -16,13 +16,7 @@ export { insertPassedSession }
 
 const BATCH = 10
 
-export type SeedEntryState =
-  | 'live'
-  | 'no_code'
-  | 'expired'
-  | 'voided'
-  | 'finished_passed'
-  | 'running'
+type SeedEntryState = 'live' | 'no_code' | 'expired' | 'voided' | 'finished_passed' | 'running'
 
 export type SeedInput = {
   status?: 'scheduled' | 'open' | 'closed'
@@ -218,7 +212,7 @@ async function seedCode(
   if (res.error) fail('code', res.error)
 }
 
-export type Subject = { id: string; short: string; course_id: string }
+type Subject = { id: string; short: string; course_id: string }
 
 async function seedEntries(
   admin: Admin,

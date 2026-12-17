@@ -3,8 +3,7 @@ import type { FilteredCounts } from '@/lib/queries/discovery-counts'
 import type { TopicWithSubtopics } from '@/lib/queries/quiz-query-types'
 
 export type StartQuizResult =
-  | { success: true; sessionId: string; questionIds: string[] }
-  | { success: false; error: string }
+  { success: true; sessionId: string; questionIds: string[] } | { success: false; error: string }
 
 export type CheckAnswerResult =
   | {

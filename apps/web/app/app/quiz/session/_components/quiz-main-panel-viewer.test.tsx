@@ -3,6 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { QuizState } from '../_hooks/use-quiz-state'
 import { QuizMainPanel } from './quiz-main-panel'
 
+const NO_COMMENTS = {
+  comments: [],
+  isLoading: false,
+  error: null,
+  addComment: vi.fn(),
+  removeComment: vi.fn(),
+}
+
 vi.mock('@/app/app/_components/question-card', () => ({
   QuestionCard: ({ onOpenFigure }: { onOpenFigure?: (from: HTMLElement) => void }) => (
     <div data-testid="question-card" data-has-open={String(onOpenFigure !== undefined)} />
@@ -34,6 +42,7 @@ describe('QuizMainPanel figure viewer entry', () => {
   it('passes the open handler to the question card for a multiple-choice figure', () => {
     render(
       <QuizMainPanel
+        comments={NO_COMMENTS}
         s={state('multiple_choice')}
         activeTab="question"
         userId="u"
@@ -46,6 +55,7 @@ describe('QuizMainPanel figure viewer entry', () => {
   it('offers no viewer entry for a diagram_label question', () => {
     render(
       <QuizMainPanel
+        comments={NO_COMMENTS}
         s={state('diagram_label')}
         activeTab="question"
         userId="u"
@@ -58,6 +68,7 @@ describe('QuizMainPanel figure viewer entry', () => {
   it('offers no viewer entry when the question has no figure', () => {
     render(
       <QuizMainPanel
+        comments={NO_COMMENTS}
         s={state('multiple_choice', null)}
         activeTab="question"
         userId="u"
@@ -68,13 +79,21 @@ describe('QuizMainPanel figure viewer entry', () => {
   })
 
   it('offers no viewer entry when the parent withholds the handler', () => {
-    render(<QuizMainPanel s={state('multiple_choice')} activeTab="question" userId="u" />)
+    render(
+      <QuizMainPanel
+        comments={NO_COMMENTS}
+        s={state('multiple_choice')}
+        activeTab="question"
+        userId="u"
+      />,
+    )
     expect(hasOpen()).toBe('false')
   })
 
   it('renders no question card on the explanation tab', () => {
     render(
       <QuizMainPanel
+        comments={NO_COMMENTS}
         s={state('multiple_choice')}
         activeTab="explanation"
         userId="u"

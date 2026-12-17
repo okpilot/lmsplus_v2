@@ -2,34 +2,9 @@
 
 import { createServerSupabaseClient } from '@repo/db/server'
 import * as Sentry from '@sentry/nextjs'
-import { unstable_rethrow } from 'next/navigation'
 import { z } from 'zod'
-import { requireAuthUser } from '@/lib/auth/require-auth-user'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 import { type FilteredCounts, sumFilteredCountRows } from '@/lib/queries/discovery-counts'
-import type { TopicWithSubtopics } from '@/lib/queries/quiz-query-types'
-import { getTopicsWithSubtopics } from '@/lib/queries/quiz-subject-queries'
-
-const IdSchema = z.uuid()
-
-export async function fetchTopicsWithSubtopics(raw: unknown): Promise<TopicWithSubtopics[] | null> {
-  await requireAuthUser()
-  let id: string
-  try {
-    id = IdSchema.parse(raw)
-  } catch {
-    console.error('[fetchTopicsWithSubtopics] Invalid input')
-    return []
-  }
-  try {
-    return await getTopicsWithSubtopics(id)
-  } catch (error) {
-    unstable_rethrow(error)
-    console.error('[fetchTopicsWithSubtopics] query error:', error)
-    Sentry.captureException(error)
-    return null
-  }
-}
 
 const FilteredCountSchema = z.object({
   subjectId: z.uuid(),

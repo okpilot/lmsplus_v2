@@ -3,6 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QuizState } from '../_hooks/use-quiz-state'
 import { QuizQuestionCard } from './quiz-question-card'
 
+const NO_COMMENTS = {
+  comments: [],
+  isLoading: false,
+  error: null,
+  addComment: vi.fn(),
+  removeComment: vi.fn(),
+}
+
 vi.mock('./quiz-card-header', () => ({ QuizCardHeader: () => <div data-testid="header" /> }))
 vi.mock('./quiz-main-panel', () => ({ QuizMainPanel: () => <div data-testid="panel" /> }))
 
@@ -30,6 +38,7 @@ function renderCard(
 ) {
   return render(
     <QuizQuestionCard
+      comments={NO_COMMENTS}
       s={s}
       activeTab={opts.activeTab ?? 'question'}
       userId="u1"
