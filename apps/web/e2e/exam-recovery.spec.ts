@@ -149,7 +149,11 @@ test.describe('practice exam — refresh recovery', () => {
 
     // Change an answer: the new pick is confirmed and the answered count stays 1.
     await page.getByRole('button', { name: 'Change Answer' }).click()
-    await page.locator('button[data-testid^="option-"]').nth(1).click()
+    // The option order is random at each load: follow the pick by its id, not its position.
+    const newPick = page.locator('button[data-testid^="option-"]').nth(1)
+    const newPickId = await newPick.getAttribute('data-testid')
+    if (!newPickId) throw new Error('option without a data-testid')
+    await newPick.click()
     await page.getByRole('button', { name: 'Confirm Answer' }).click()
     await expect(page.getByText('Answer saved')).toBeVisible({ timeout: 10_000 })
     await expect.poll(readServerAnsweredCount, { timeout: 10_000 }).toBe(1)
@@ -160,10 +164,7 @@ test.describe('practice exam — refresh recovery', () => {
     await expect(page).toHaveURL(sessionUrl)
     await expect(page.getByText(/Question 1 of/)).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('button[data-testid^="option-"]').first()).toBeDisabled()
-    await expect(page.locator('button[data-testid^="option-"]').nth(1)).toHaveAttribute(
-      'data-selected',
-      'true',
-    )
+    await expect(page.getByTestId(newPickId)).toHaveAttribute('data-selected', 'true')
     await expect(page.getByText('Practice Exam in progress')).toHaveCount(0)
     // The countdown resolves to a real clock value after the reload, never the '--:--' placeholder.
     await expect(
