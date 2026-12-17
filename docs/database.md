@@ -751,7 +751,7 @@ CREATE TABLE quiz_session_progress (
 CREATE INDEX idx_quiz_session_progress_student ON quiz_session_progress(student_id);
 -- RLS: ENABLE + FORCE. One policy: quiz_session_progress_select_own FOR SELECT TO authenticated USING (student_id = (select auth.uid())).
 -- REVOKE ALL FROM PUBLIC, anon, authenticated; GRANT SELECT TO authenticated. No DML grant, no INSERT/UPDATE/DELETE policy.
--- Writes: save_quiz_answer / save_quiz_position / check_quiz_answer / check_non_mc_answer (via _save_progress_row) only.
+-- Writes: save_quiz_answer (via _save_progress_row when p_seq IS NULL; its own upsert otherwise) / save_quiz_position (its own upsert, answer NULL) / check_quiz_answer / check_non_mc_answer (via _save_progress_row) only.
 ```
 
 ### student_responses
