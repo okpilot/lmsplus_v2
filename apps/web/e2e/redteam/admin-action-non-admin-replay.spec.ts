@@ -1,9 +1,8 @@
 /**
  * Red Team Spec: admin syllabus Server Action replayed by a student (Vector RR, #1168)
  *
- * The proxy 307 for non-admins on /app/admin/* no longer exists (#1536): `requireAdmin()` inside
- * each admin action is the only application-level gate (RLS `admin_update_subjects` also
- * refuses), and it `redirect()`s. Attack: a student replays the admin's captured `upsertSubject`
+ * `requireAdmin()` inside each admin action is the only application-level gate (RLS
+ * `admin_update_subjects` also refuses), and it `redirect()`s. Attack: a student replays the admin's captured `upsertSubject`
  * request (UPDATE of a fixture subject's name) posted to (a) the admin syllabus page and
  * (b) /app/dashboard.
  * Expected, per URL: with redirects not followed, `x-action-redirect` contains /app/dashboard
