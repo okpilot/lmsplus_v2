@@ -968,7 +968,23 @@
         "refuses a Playwright run naming no spec: spec path with the apps/web prefix",
         "refuses a Playwright run naming no spec: --filter value taken for a spec",
         "refuses a Playwright run naming no spec: -F value then e2e script",
-        "refuses a Playwright run naming no spec: browser option value taken as no spec"
+        "refuses a Playwright run naming no spec: browser option value taken as no spec",
+        "refuses a Playwright run naming no spec: pnpm -w e2e",
+        "refuses a Playwright run naming no spec: pnpm --loglevel error then -F e2e script",
+        "refuses a Playwright run naming no spec: turbo run with an output-logs option value",
+        "refuses a Playwright run naming no spec: npx -p package then playwright test",
+        "refuses a Playwright run naming no spec: yarn workspace e2e script",
+        "refuses a Playwright run naming no spec: turbo run build and e2e tasks",
+        "refuses a Playwright run naming no spec: pnpm turbo run lint and e2e tasks",
+        "refuses a Playwright run naming no spec: exec -c shell string",
+        "refuses a Playwright run naming no spec: exec sh -c shell string",
+        "refuses a Playwright run naming no spec: exec bash -c shell string with npx",
+        "refuses a Playwright run naming no spec: npx -c shell string",
+        "refuses a Playwright run naming no spec: exec env prefix",
+        "refuses a Playwright run naming no spec: exec timeout prefix",
+        "refuses a Playwright run naming no spec: list after a double dash",
+        "refuses a Playwright run naming no spec: list as the value of --grep",
+        "refusal text names the = form for optional-value options"
       ],
       "note": "The Playwright refusal returns null: a run naming no spec is allowed."
     },
@@ -990,36 +1006,6 @@
       "note": "Any positional word counts as a spec: a directory, a bare word or an unexpanded variable passes."
     },
     {
-      "id": "guard-bash-playwright-runner-opts",
-      "find": "i += RUNNER_VALUE_OPTS.has(a) ? 2 : 1",
-      "replace": "i += 1",
-      "expectRed": [
-        "refuses every web package script that runs playwright test when no spec is named",
-        "refuses a Playwright run naming no spec: web e2e script",
-        "refuses a Playwright run naming no spec: web e2e script with shard",
-        "refuses a Playwright run naming no spec: -F with e2e:redteam script",
-        "refuses a Playwright run naming no spec: run subcommand with e2e script",
-        "refuses a Playwright run naming no spec: run before --filter with e2e script",
-        "refuses a Playwright run naming no spec: e2e:ui script",
-        "refuses a Playwright run naming no spec: e2e:headed script",
-        "refuses a Playwright run naming no spec: exec playwright test",
-        "refuses a Playwright run naming no spec: exec playwright test on the redteam project",
-        "refuses a Playwright run naming no spec: inside bash -c",
-        "refuses a Playwright run naming no spec: behind xargs",
-        "refuses a Playwright run naming no spec: unexpanded variable",
-        "refuses a Playwright run naming no spec: spec mixed with a directory word",
-        "refuses a Playwright run naming no spec: glob spec",
-        "refuses a Playwright run naming no spec: question-mark glob spec",
-        "refuses a Playwright run naming no spec: bracket glob spec",
-        "refuses a Playwright run naming no spec: spec path without the e2e prefix",
-        "refuses a Playwright run naming no spec: spec path with the apps/web prefix",
-        "refuses a Playwright run naming no spec: --filter value taken for a spec",
-        "refuses a Playwright run naming no spec: -F value then e2e script",
-        "refuses a Playwright run naming no spec: browser option value taken as no spec"
-      ],
-      "note": "A runner option value (--filter <pkg>) is read as the script or spec word."
-    },
-    {
       "id": "guard-bash-playwright-script",
       "find": "const E2E_SCRIPT = /^e2e(:[\\w-]+)?$/",
       "replace": "const E2E_SCRIPT = /^$/",
@@ -1039,9 +1025,72 @@
         "refuses a Playwright run naming no spec: pnpm turbo run e2e",
         "refuses a Playwright run naming no spec: inside bash -c",
         "refuses a Playwright run naming no spec: spec mixed with a directory word",
-        "refuses a Playwright run naming no spec: -F value then e2e script"
+        "refuses a Playwright run naming no spec: -F value then e2e script",
+        "refuses a Playwright run naming no spec: pnpm -w e2e",
+        "refuses a Playwright run naming no spec: pnpm --loglevel error then -F e2e script",
+        "refuses a Playwright run naming no spec: turbo run with an output-logs option value",
+        "refuses a Playwright run naming no spec: yarn workspace e2e script",
+        "refuses a Playwright run naming no spec: turbo run build and e2e tasks",
+        "refuses a Playwright run naming no spec: pnpm turbo run lint and e2e tasks"
       ],
       "note": "The e2e, e2e:* and turbo run e2e script names are no longer recognised as Playwright runs."
+    },
+    {
+      "id": "guard-bash-playwright-nested-runner",
+      "find": "else if (PACKAGE_RUNNERS.has(name)) inner = runnerShellString(name, rest)",
+      "replace": "else if (PACKAGE_RUNNERS.has(name)) inner = null",
+      "expectRed": [
+        "refuses a Playwright run naming no spec: exec -c shell string",
+        "refuses a Playwright run naming no spec: exec sh -c shell string",
+        "refuses a Playwright run naming no spec: exec bash -c shell string with npx",
+        "refuses a Playwright run naming no spec: npx -c shell string",
+        "blocks git commit --no-verify inside npx -c",
+        "blocks git commit --no-verify inside pnpm exec sh -c"
+      ],
+      "note": "A shell string behind a package runner (exec -c, exec sh -c, npx -c) is not parsed as its own command."
+    },
+    {
+      "id": "guard-bash-playwright-all-args",
+      "find": "if (p >= 0) return args.slice(p + 2)",
+      "replace": "if (p === 0) return args.slice(p + 2)",
+      "expectRed": [
+        "refuses a Playwright run naming no spec: exec playwright test",
+        "refuses a Playwright run naming no spec: exec playwright test on the redteam project",
+        "refuses a Playwright run naming no spec: behind xargs",
+        "refuses a Playwright run naming no spec: unexpanded variable",
+        "refuses a Playwright run naming no spec: glob spec",
+        "refuses a Playwright run naming no spec: question-mark glob spec",
+        "refuses a Playwright run naming no spec: bracket glob spec",
+        "refuses a Playwright run naming no spec: spec path without the e2e prefix",
+        "refuses a Playwright run naming no spec: spec path with the apps/web prefix",
+        "refuses a Playwright run naming no spec: --filter value taken for a spec",
+        "refuses a Playwright run naming no spec: browser option value taken as no spec",
+        "refuses a Playwright run naming no spec: npx -p package then playwright test",
+        "refuses a Playwright run naming no spec: exec env prefix",
+        "refuses a Playwright run naming no spec: exec timeout prefix"
+      ],
+      "note": "`playwright test` is recognised only as the first runner argument: exec, env and timeout prefixes and runner options hide it."
+    },
+    {
+      "id": "guard-bash-playwright-turbo-tasks",
+      "find": "if (!tasks.some((a) => E2E_SCRIPT.test(a))) return null",
+      "replace": "if (!E2E_SCRIPT.test(tasks[1] ?? '')) return null",
+      "expectRed": [
+        "refuses a Playwright run naming no spec: turbo run with an output-logs option value",
+        "refuses a Playwright run naming no spec: turbo run build and e2e tasks",
+        "refuses a Playwright run naming no spec: pnpm turbo run lint and e2e tasks"
+      ],
+      "note": "Only the first turbo task is checked for the e2e script."
+    },
+    {
+      "id": "guard-bash-playwright-list-flag",
+      "find": "function namesOnlySpecs(pwArgs) {",
+      "replace": "function namesOnlySpecs(pwArgs) {\n  if (pwArgs.some((a) => a === '--list' || a === '--help' || a === '-h')) return true",
+      "expectRed": [
+        "refuses a Playwright run naming no spec: list after a double dash",
+        "refuses a Playwright run naming no spec: list as the value of --grep"
+      ],
+      "note": "--list / --help count anywhere, including after `--` or as an option value."
     },
     {
       "id": "guard-bash-playwright-glob",

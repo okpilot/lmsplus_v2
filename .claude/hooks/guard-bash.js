@@ -49,12 +49,16 @@
  * match `review-gate.lock`. Not covered: `cd .claude && rm -f *`. `$((...))` with adjacent closing parentheses is
  * arithmetic: `<<` is a shift there. A `<<` with a word operand inside standalone `(( ))`,
  * `for ((...))` or `$[ ]` is read as a heredoc: with no terminator line the command is refused;
- * the lines up to a matching terminator are not checked. *
- * Playwright refusal (#2209): a `playwright test` run (direct, via a package runner `exec`, an `e2e`,
- * `e2e:*` script or `turbo run e2e`) is refused unless it has --list/--help or every positional is one
+ * the lines up to a matching terminator are not checked.
+ * Playwright refusal (#2209): a `playwright test` run (direct, behind a package runner or turbo, an `e2e`,
+ * `e2e:*` script or `turbo run <tasks incl. e2e>`) is refused unless it has --list/--help or every positional is one
  * spec file relative to apps/web (`e2e/<name>.spec.ts`, `e2e/redteam/<name>.spec.ts`, optional
- * `:line`). Not covered: `node .../@playwright/test/cli.js test`, a package script elsewhere that
- * calls playwright, a command in a variable, shell aliases, an unknown option whose value looks like a spec path.
+ * `:line`). Covered: `playwright test` anywhere in a runner's arguments, runner options before the script
+ * (`pnpm -w e2e`), `yarn workspace <name> e2e`, every turbo task before `--`, and a shell string behind a runner
+ * (`exec -c`, `--shell-mode`, `--call`, `exec sh -c`) which is parsed as its own command.
+ * Not covered: `node .../@playwright/test/cli.js test`, a package script elsewhere that
+ * calls playwright, a command in a variable, shell aliases, an unknown option whose value looks like a spec path,
+ * an e2e script behind `npx`, a shell behind `npx -p <pkg>`.
  */
 
 // ---- #1901: shell-style split into simple commands + per-command refusals ----
@@ -483,7 +487,7 @@ function simpleCommands(src, depth = 0) {
     else if (SHELLS.has(name)) {
       const c = rest.findIndex((a) => /^-[A-Za-z]*c[A-Za-z]*$/.test(a))
       if (c >= 0 && rest[c + 1] !== undefined) inner = rest[c + 1]
-    }
+    } else if (PACKAGE_RUNNERS.has(name)) inner = runnerShellString(name, rest)
     if (inner !== null) out.push(...simpleCommands(inner, depth + 1))
   }
   return out
@@ -779,33 +783,46 @@ const PW_VALUE_OPTS = new Set([
   '--test-list-invert',
   '--browser',
 ])
-const RUNNER_VALUE_OPTS = new Set([
-  '--filter',
-  '-F',
-  '-C',
-  '--dir',
-  '--filter-prod',
-  '-w',
-  '--workspace',
-  '--prefix',
-  '--cwd',
-  '--concurrency',
-])
-const RUNNER_SUBS = new Set(['exec', 'dlx', 'x', 'run', 'run-script'])
+const RUNNER_SUBS = new Set(['exec', 'dlx', 'x'])
+const NPX_LIKE = new Set(['npx', 'pnpx', 'bunx'])
 const PLAYWRIGHT_REASON =
-  'Refusing a Playwright run that names no spec file: run only new, changed or failing specs by path (e2e/<name>.spec.ts); the full suites run on GitHub CI (E2E Tests (Playwright), Red Team Specs)'
+  'Refusing a Playwright run that names no spec file: run only new, changed or failing specs by path (e2e/<name>.spec.ts); options with an optional value need the `=` form (`--update-snapshots=all`); the full suites run on GitHub CI (E2E Tests (Playwright), Red Team Specs)'
 
-/** Skips runner options (and their values) and subcommand words from `i`; returns the next index. */
-function skipRunnerWords(args, i) {
-  while (i < args.length) {
+/** Shell string a package runner executes (`-c`, `--shell-mode`, `--call` before the command word, or `exec sh -c`), else null. */
+function runnerShellString(name, rest) {
+  let seenSub = NPX_LIKE.has(name)
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]
+    if (a === '-c' || a === '--shell-mode' || a === '--call') return rest[i + 1] ?? null
+    if (a.startsWith('--call=')) return a.slice('--call='.length)
+    if (a.startsWith('-')) continue
+    if (!seenSub) {
+      seenSub = RUNNER_SUBS.has(a)
+      continue
+    }
+    if (!SHELLS.has(base(a))) return null
+    const c = rest.findIndex((x, j) => j > i && /^-[A-Za-z]*c[A-Za-z]*$/.test(x))
+    return c >= 0 ? (rest[c + 1] ?? null) : null
+  }
+  return null
+}
+
+/** Arguments of the e2e script named before the command word of a runner's `args`, else null. */
+function e2eScriptArgs(args) {
+  let afterOption = false
+  for (let i = 0; i < args.length; i++) {
     const a = args[i]
     if (a.startsWith('-')) {
-      i += RUNNER_VALUE_OPTS.has(a) ? 2 : 1
-    } else if (RUNNER_SUBS.has(a)) {
-      i++
-    } else break
+      afterOption = true
+      continue
+    }
+    if (E2E_SCRIPT.test(a)) return args.slice(i + 1)
+    const wasValue = afterOption
+    afterOption = false
+    if (a === 'workspace') i++
+    else if (!wasValue && a !== 'run' && a !== 'run-script') return null
   }
-  return i
+  return null
 }
 
 /** Arguments Playwright receives from `name args` (direct, or via a package runner script or turbo), else null. */
@@ -813,30 +830,28 @@ function playwrightTestArgs(name, args) {
   if (name === 'playwright') return args[0] === 'test' ? args.slice(1) : null
   const isTurbo = name === 'turbo'
   if (!isTurbo && !PACKAGE_RUNNERS.has(name)) return null
-  let i = skipRunnerWords(args, 0)
-  let viaTurbo = isTurbo
-  if (!isTurbo && base(args[i] ?? '') === 'turbo') {
-    viaTurbo = true
-    i = skipRunnerWords(args, i + 1)
+  const p = args.findIndex((a, i) => base(a) === 'playwright' && args[i + 1] === 'test')
+  if (p >= 0) return args.slice(p + 2)
+  const t = isTurbo ? 0 : args.findIndex((a) => base(a) === 'turbo') + 1 || -1
+  if (t >= 0) {
+    const d = args.indexOf('--', t)
+    const tasks = args.slice(t, d < 0 ? undefined : d).filter((a) => !a.startsWith('-'))
+    if (!tasks.some((a) => E2E_SCRIPT.test(a))) return null
+    return d >= 0 ? args.slice(d + 1) : []
   }
-  const w = args[i]
-  if (w === undefined) return null
-  if (!viaTurbo && base(w) === 'playwright')
-    return args[i + 1] === 'test' ? args.slice(i + 2) : null
-  if (!E2E_SCRIPT.test(w)) return null
-  const rest = args.slice(i + 1)
-  if (!viaTurbo) return rest
-  const d = rest.indexOf('--')
-  return d >= 0 ? rest.slice(d + 1) : []
+  return NPX_LIKE.has(name) ? null : e2eScriptArgs(args)
 }
 
 /** True when `pwArgs` name only spec files (or ask for --list / --help). */
 function namesOnlySpecs(pwArgs) {
-  if (pwArgs.some((a) => a === '--list' || a === '--help' || a === '-h')) return true
   const pos = []
   for (let i = 0; i < pwArgs.length; i++) {
     const a = pwArgs[i]
-    if (a === '--') continue
+    if (a === '--') {
+      pos.push(...pwArgs.slice(i + 1))
+      break
+    }
+    if (a === '--list' || a === '--help' || a === '-h') return true
     if (a.startsWith('-')) {
       if (PW_VALUE_OPTS.has(a)) i++
     } else pos.push(a)

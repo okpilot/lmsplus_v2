@@ -632,3 +632,10 @@ test('blocks mv of a file named review-gate.lock into .claude/', () =>
 test('blocks mv -t /tmp of the lock', () => expectBlocked('mv -t /tmp .claude/review-gate.lock'))
 // GROUP: guard-bash-mv-sources-allowed, guard-bash-mv-refusal-allowed
 test('blocks mv of a glob matching the lock', () => expectBlocked('mv .c*/review-gate.lock /tmp/x'))
+
+// GROUP: guard-bash-playwright-nested-runner
+test('blocks git commit --no-verify inside npx -c', () =>
+  expectBlocked('npx -c "git commit --no-verify -m x"'))
+// GROUP: guard-bash-playwright-nested-runner
+test('blocks git commit --no-verify inside pnpm exec sh -c', () =>
+  expectBlocked('pnpm exec sh -c "git commit --no-verify -m x"'))
