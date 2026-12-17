@@ -15,6 +15,7 @@
  * `pnpm supabase db reset` (repo root) first only gives a clean MET pool.
  * Updates the MET exam_config in place and resets the RT exam_config parts_config to {}.
  * Idempotent (safe to re-run).
+ * Local Supabase stack only: every non-local URL is refused.
  * Usage: cd apps/web && npx tsx scripts/seed-quiz-tools-eval.ts
  */
 
@@ -38,11 +39,8 @@ if (!SERVICE_ROLE_KEY) {
   process.exit(1)
 }
 
-const isLocal = isLocalSupabaseUrl(SUPABASE_URL)
-if (!isLocal && !process.argv.includes('--force-remote')) {
-  console.error(
-    `Refusing to seed against non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}\nPass --force-remote to override.`,
-  )
+if (!isLocalSupabaseUrl(SUPABASE_URL)) {
+  console.error(`Refusing to seed against non-local Supabase URL: ${urlHostForLog(SUPABASE_URL)}`)
   process.exit(1)
 }
 
@@ -144,9 +142,6 @@ async function restoreSyllabusRow(
   id: string,
   code: string,
 ): Promise<void> {
-  if (!isLocal) {
-    throw new Error(`refusing to restore soft-deleted ${table} ${code} on a remote database`)
-  }
   const { data, error } = await db
     .from(table)
     .update({ deleted_at: null, deleted_by: null })
