@@ -170,7 +170,7 @@ test.describe('Quiz session opened by id', () => {
     const timer = page.getByText(/^\d{2}:\d{2}$/).first()
     const seconds = async () => {
       const [m, s] = ((await timer.textContent()) ?? '').split(':').map(Number)
-      return m * 60 + s
+      return (m ?? Number.NaN) * 60 + (s ?? Number.NaN)
     }
     await expect.poll(seconds, { timeout: 15_000 }).toBeGreaterThanOrEqual(4)
     const before = await seconds()

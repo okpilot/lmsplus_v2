@@ -96,6 +96,12 @@ function createAdminClient(): AdminClient {
     )
     process.exit(1)
   }
+  if (isLocal && process.argv.includes('--force-remote')) {
+    console.error(
+      `--force-remote was passed but the resolved Supabase URL is LOCAL: ${urlHostForLog(url)}\nThe flag grants permission; it does not change the target. Source apps/web/.env.remote first.`,
+    )
+    process.exit(1)
+  }
 
   return createClient<Database>(url, key)
 }
