@@ -3,6 +3,7 @@
 import { createServerSupabaseClient } from '@repo/db/server'
 import { redirect, unstable_rethrow } from 'next/navigation'
 import { z } from 'zod'
+import { SIGN_IN } from '@/app/app/quiz/actions/progress-error-messages'
 import type { ActionResult } from '@/lib/action-result'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 import { reportUrl } from '@/lib/constants/report-paths'
@@ -14,6 +15,7 @@ const INACTIVE = 'user not found or inactive'
 const NOT_ACCESSIBLE = 'session not found or not accessible'
 const NOT_OVERDUE = 'session is not overdue'
 const KNOWN_ERRORS: Record<string, string> = {
+  'not authenticated': SIGN_IN,
   [INACTIVE]: START_INTERNAL_EXAM_ERROR_MESSAGES[INACTIVE] ?? '',
   [NOT_OVERDUE]: 'Your time is not over yet. Try again in a few seconds.',
 }
@@ -29,7 +31,7 @@ export async function settleOverdueInternalExam(
   try {
     const supabase = await createServerSupabaseClient()
     const user = await verifySessionUser(supabase)
-    if (!user) return FAILED
+    if (!user) return { success: false, error: SIGN_IN }
     const { error } = await supabase.rpc('complete_overdue_exam_session', {
       p_session_id: parsed.data,
     })

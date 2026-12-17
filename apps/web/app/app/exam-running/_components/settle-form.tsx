@@ -14,9 +14,14 @@ export function SettleForm({ sessionId }: Readonly<{ sessionId: string }>) {
         Show my result
       </Button>
       {state && !state.success ? (
-        <p role="alert" className="text-label text-destructive">
-          {state.error}
-        </p>
+        <>
+          <p role="alert" className="text-label text-destructive">
+            {state.error}
+          </p>
+          <p className="text-label text-muted-foreground">
+            If this does not work, contact your invigilator.
+          </p>
+        </>
       ) : null}
     </form>
   )

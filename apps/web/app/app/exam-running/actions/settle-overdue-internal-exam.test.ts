@@ -17,6 +17,7 @@ vi.mock('next/navigation', () => ({
   },
 }))
 
+import { SIGN_IN } from '@/app/app/quiz/actions/progress-error-messages'
 import { settleOverdueInternalExam } from './settle-overdue-internal-exam'
 
 /** Field name is not part of the contract: the id is the only value in the form. */
@@ -33,7 +34,7 @@ const run = (id: string) => {
 
 describe('settleOverdueInternalExam', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
     mockVerifySessionUser.mockResolvedValue({ id: 'u1', email: null })
     mockRpc.mockResolvedValue({ data: {}, error: null })
     mockRedirect.mockImplementation((path: string) => {
@@ -59,14 +60,37 @@ describe('settleOverdueInternalExam', () => {
     expect(result).not.toBeInstanceOf(Error)
   })
 
-  it('does nothing when nobody is signed in', async () => {
+  it('tells the student to sign in again when nobody is signed in', async () => {
     mockVerifySessionUser.mockResolvedValue(null)
 
-    await run(SESSION_ID).catch(() => undefined)
+    const result = await run(SESSION_ID)
 
+    expect(result).toEqual({ success: false, error: SIGN_IN })
     expect(mockRpc).not.toHaveBeenCalled()
-    expect(mockRedirect).not.toHaveBeenCalledWith(`/app/internal-exam/report?session=${SESSION_ID}`)
+    expect(mockRedirect).not.toHaveBeenCalled()
   })
+
+  it('tells the student to sign in again when the database says the caller is not authenticated', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'not authenticated' } })
+
+    const result = await run(SESSION_ID)
+
+    expect(result).toEqual({ success: false, error: SIGN_IN })
+    expect(mockRedirect).not.toHaveBeenCalled()
+  })
+
+  it.each(['session is not an exam', 'session has no deadline to enforce'])(
+    'returns a failure without a redirect when the database says "%s"',
+    async (message) => {
+      mockRpc.mockResolvedValue({ data: null, error: { message } })
+
+      const result = await run(SESSION_ID)
+
+      expect(mockRedirect).not.toHaveBeenCalled()
+      expect(result).toEqual(expect.objectContaining({ success: false }))
+      expect(JSON.stringify(result)).not.toContain(SIGN_IN)
+    },
+  )
 
   it('tells the student to wait when the database says the time is not over yet', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'session is not overdue' } })

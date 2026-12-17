@@ -13,15 +13,22 @@ const PW = 'test-pass-123'
 
 describe('internal exam deadline and the live state', () => {
   let orgId = ''
+  let otherOrgId = ''
   const userIds: string[] = []
   let n = 0
 
   beforeAll(async () => {
     orgId = await createTestOrg({ admin, name: `Deadline ${suffix}`, slug: `deadline-${suffix}` })
+    otherOrgId = await createTestOrg({
+      admin,
+      name: `Deadline other ${suffix}`,
+      slug: `deadline-other-${suffix}`,
+    })
   }, 60_000)
 
   afterAll(async () => {
     await cleanupTestData({ admin, orgId, userIds })
+    await cleanupTestData({ admin, orgId: otherOrgId, userIds: [] })
   }, 60_000)
 
   /** A user with an unended internal exam started `ageSeconds` ago (limit 60 s) and one draft row. */
@@ -70,5 +77,33 @@ describe('internal exam deadline and the live state', () => {
     const staff = await userWithExam('admin', 600)
 
     expect(await draftsSeenBy(staff)).toHaveLength(1)
+  }, 60_000)
+
+  it('opens a student reads after the deadline when the student has moved to another organisation', async () => {
+    const student = await userWithExam('student', 600)
+    expect(await draftsSeenBy(student), 'closed while in the session organisation').toEqual([])
+    const { error: mErr } = await admin
+      .from('users')
+      .update({ organization_id: otherOrgId })
+      .eq('id', student.id)
+    expect(mErr, 'move student').toBeNull()
+    const { error: dErr } = await admin.from('quiz_drafts').insert({
+      student_id: student.id,
+      organization_id: otherOrgId,
+      question_ids: [crypto.randomUUID()],
+    })
+    expect(dErr, 'seed draft in the new organisation').toBeNull()
+    const moved = await getAuthenticatedClient({
+      email: `dl-student-${n}-${suffix}@test.local`,
+      password: PW,
+    })
+
+    const { data, error } = await moved
+      .from('quiz_drafts')
+      .select('id')
+      .eq('student_id', student.id)
+      .eq('organization_id', otherOrgId)
+    expect(error, 'read drafts').toBeNull()
+    expect(data).toHaveLength(1)
   }, 60_000)
 })

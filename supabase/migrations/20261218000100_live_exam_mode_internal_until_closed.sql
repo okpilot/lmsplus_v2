@@ -1,4 +1,4 @@
--- #2207: a student's internal exam stays live until it is closed (ended, settled, voided or deleted), whatever its deadline.
+-- #2207: a student's internal exam stays live until it is closed (ended, settled, voided or deleted), whatever its deadline, while the student is in the session's organisation; otherwise the deadline applies.
 -- Staff, and mock and VFR RT exams, keep the deadline: get_live_internal_exam returns nothing for staff, so no screen settles their attempt.
 -- A NULL limit never expires.
 CREATE OR REPLACE FUNCTION private.live_exam_mode()
@@ -10,7 +10,8 @@ AS $$
     AND qs.mode NOT IN ('smart_review', 'quick_quiz', 'discovery')
     AND ((qs.mode = 'internal_exam'
           AND EXISTS (SELECT 1 FROM public.users u
-                      WHERE u.id = auth.uid() AND u.role = 'student' AND u.deleted_at IS NULL))
+                      WHERE u.id = auth.uid() AND u.role = 'student' AND u.deleted_at IS NULL
+                        AND u.organization_id = qs.organization_id))
          OR COALESCE(now() <= private.session_deadline(qs.started_at, qs.time_limit_seconds, qs.extra_seconds), true))
   LIMIT 1
 $$;

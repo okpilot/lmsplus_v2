@@ -27,7 +27,7 @@ const overdue = { sessionId: SESSION_ID, overdue: true }
 
 describe('ExamRunningPage', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
     mockRedirect.mockImplementation((path: string) => {
       throw new Error(`NEXT_REDIRECT:${path}`)
     })

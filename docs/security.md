@@ -549,7 +549,7 @@ Study Mode is a **self-paced MC flashcard practice surface** where students requ
 
 ### Live-Exam Read Closure (#1397)
 
-While the caller has a live exam, old answers and explanations are closed in the database. `private.live_exam_mode()` is the only copy of the predicate: the caller's `quiz_sessions` row with `ended_at IS NULL AND deleted_at IS NULL AND mode NOT IN ('smart_review','quick_quiz','discovery')`, and, for `internal_exam` of an active student, whatever the deadline (it closes when the attempt is ended, settled, voided or deleted); for staff internal exams and the other exam modes not past `private.session_deadline` (a NULL limit never expires); else NULL.
+While the caller has a live exam, old answers and explanations are closed in the database. `private.live_exam_mode()` is the only copy of the predicate: the caller's `quiz_sessions` row with `ended_at IS NULL AND deleted_at IS NULL AND mode NOT IN ('smart_review','quick_quiz','discovery')`, and, for `internal_exam` of an active student of the session's organisation, whatever the deadline (it closes when the attempt is ended, settled, voided or deleted); for staff internal exams, a student in another organisation than the session and the other exam modes not past `private.session_deadline` (a NULL limit never expires); else NULL.
 
 - `get_quiz_questions`: `explanation_text` and `explanation_image_url` are NULL while `live_exam_mode() IS NOT NULL` (any exam mode).
 - `get_report_correct_options`, `get_report_answer_keys`, `get_report_explanations`, `get_vfr_rt_exam_results`, and `finish_quiz_session` on an already-ended session: raise `live_exam_in_progress` while `live_exam_mode() = 'internal_exam'`, after the ownership and ended guard.
