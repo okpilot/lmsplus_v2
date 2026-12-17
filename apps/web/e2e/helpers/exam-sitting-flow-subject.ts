@@ -75,10 +75,10 @@ async function insertQuestions(
     subtopic_id: syllabus.subtopicId,
     question_text: `E2E flow question ${i + 1}: pick the correct option.`,
     options: [
-      { id: 'a', text: 'Correct', correct: true },
-      { id: 'b', text: 'Wrong one', correct: false },
-      { id: 'c', text: 'Wrong two', correct: false },
-      { id: 'd', text: 'Wrong three', correct: false },
+      { id: 'a', text: 'Correct' },
+      { id: 'b', text: 'Wrong one' },
+      { id: 'c', text: 'Wrong two' },
+      { id: 'd', text: 'Wrong three' },
     ],
     correct_option_id: 'a',
     explanation_text: 'Option a is correct.',
@@ -134,7 +134,7 @@ export async function seedFlowSubject(): Promise<FlowSubject> {
 
 // Live flow subjects plus soft-deleted ones that still own a config; only subjects with something left to clean.
 // A soft-deleted subject with no config keeps at most soft-deleted topics or subtopics (the subject soft delete is the last write).
-async function findFlowSubjectIds(admin: Admin): Promise<string[]> {
+async function findFlowSubjectIds(admin: Admin, orgId: string): Promise<string[]> {
   const live = await admin
     .from('easa_subjects')
     .select('id')
@@ -145,6 +145,7 @@ async function findFlowSubjectIds(admin: Admin): Promise<string[]> {
   const withConfig = await admin
     .from('exam_configs')
     .select('subject_id, easa_subjects!inner(code, name)')
+    .eq('organization_id', orgId)
     .eq('easa_subjects.name', SUBJECT_NAME)
     .like('easa_subjects.code', 'E2E-%')
   if (withConfig.error) fail('config subject lookup', withConfig.error)
@@ -156,16 +157,19 @@ async function findFlowSubjectIds(admin: Admin): Promise<string[]> {
   ]
 }
 
-async function deleteFlowConfigs(admin: Admin): Promise<void> {
-  const subjectIds = await findFlowSubjectIds(admin)
+async function deleteFlowConfigs(admin: Admin, orgId: string): Promise<void> {
+  const subjectIds = await findFlowSubjectIds(admin, orgId)
   if (subjectIds.length === 0) return
   // Hard delete is the exam_configs teardown pattern; distributions go by cascade.
-  const del = await admin.from('exam_configs').delete().in('subject_id', subjectIds)
+  const del = await admin
+    .from('exam_configs')
+    .delete()
+    .eq('organization_id', orgId)
+    .in('subject_id', subjectIds)
   if (del.error) fail('exam config delete', del.error)
 }
 
-async function softDeleteFlowQuestions(admin: Admin): Promise<void> {
-  const { orgId } = await adminIds(admin)
+async function softDeleteFlowQuestions(admin: Admin, orgId: string): Promise<void> {
   const res = await admin
     .from('questions')
     .update({ deleted_at: new Date().toISOString() })
@@ -175,8 +179,8 @@ async function softDeleteFlowQuestions(admin: Admin): Promise<void> {
   if (res.error) fail('questions soft delete', res.error)
 }
 
-async function softDeleteFlowSyllabus(admin: Admin): Promise<void> {
-  const subjectIds = await findFlowSubjectIds(admin)
+async function softDeleteFlowSyllabus(admin: Admin, orgId: string): Promise<void> {
+  const subjectIds = await findFlowSubjectIds(admin, orgId)
   if (subjectIds.length === 0) return
   const topics = await admin
     .from('easa_topics')
@@ -212,17 +216,23 @@ async function softDeleteFlowSyllabus(admin: Admin): Promise<void> {
 export async function cleanupFlowSubject(): Promise<void> {
   const admin = getAdminClient()
   const errors: string[] = []
-  const steps = [
-    () => deleteFlowConfigs(admin),
-    () => softDeleteFlowQuestions(admin),
-    () => softDeleteFlowSyllabus(admin),
-  ]
-  for (const step of steps) {
-    try {
-      await step()
-    } catch (e) {
-      errors.push(e instanceof Error ? e.message : String(e))
+  const collect = (e: unknown) => errors.push(e instanceof Error ? e.message : String(e))
+  try {
+    const { orgId } = await adminIds(admin)
+    const steps = [
+      () => deleteFlowConfigs(admin, orgId),
+      () => softDeleteFlowQuestions(admin, orgId),
+      () => softDeleteFlowSyllabus(admin, orgId),
+    ]
+    for (const step of steps) {
+      try {
+        await step()
+      } catch (e) {
+        collect(e)
+      }
     }
+  } catch (e) {
+    collect(e)
   }
   if (errors.length > 0) throw new Error(`${PREFIX} cleanup: ${errors.join('; ')}`)
 }

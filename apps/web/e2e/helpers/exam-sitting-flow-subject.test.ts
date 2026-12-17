@@ -117,6 +117,12 @@ describe('seedFlowSubject', () => {
       'E2E-FLOW-3',
     ])
     for (const q of payload) {
+      expect((q as { options: unknown }).options).toEqual([
+        { id: 'a', text: 'Correct' },
+        { id: 'b', text: 'Wrong one' },
+        { id: 'c', text: 'Wrong two' },
+        { id: 'd', text: 'Wrong three' },
+      ])
       expect(q).toEqual(
         expect.objectContaining({
           status: 'active',
@@ -241,6 +247,34 @@ describe('cleanupFlowSubject', () => {
       'easa_subjects.code',
       'E2E-%',
     ])
+  })
+
+  it('scopes the exam_configs read and the config delete to the admin org', async () => {
+    const calls = fakeAdmin()
+    await cleanupFlowSubject()
+    const [read] = chainsOf(calls, 'exam_configs', 'select')
+    const [del] = chainsOf(calls, 'exam_configs', 'delete')
+    for (const id of [read, del]) {
+      expect(id).toBeDefined()
+      expect(
+        withChain(calls, id as number)
+          .filter((c) => c.method === 'eq')
+          .map((c) => c.args),
+      ).toContainEqual(['organization_id', 'org-1'])
+    }
+  })
+
+  it('looks the admin up once per cleanup', async () => {
+    const calls = fakeAdmin()
+    await cleanupFlowSubject()
+    expect(chainsOf(calls, 'users', 'select')).toHaveLength(1)
+  })
+
+  it('reports the admin lookup error and runs no org-scoped step', async () => {
+    const calls = fakeAdmin({ users: { rows: [], error: { message: 'no admin' } } })
+    await expect(cleanupFlowSubject()).rejects.toThrow(/no admin/)
+    expect(on(calls, 'exam_configs', 'delete')).toEqual([])
+    expect(on(calls, 'questions', 'update')).toEqual([])
   })
 
   it('deletes the config of a soft-deleted subject found only through the config read, merged and deduped', async () => {
