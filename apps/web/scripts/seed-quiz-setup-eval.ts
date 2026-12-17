@@ -529,7 +529,7 @@ async function seed() {
   const answeredIds = allQuestionIds.slice(0, 10)
   for (let i = 0; i < answeredIds.length; i++) {
     const isCorrect = i % 3 !== 0 // every 3rd answer is wrong
-    // student_responses has no unique key for session-less rows; look up first (second run).
+    // UNIQUE NULLS NOT DISTINCT (session_id, question_id, blank_index) rejects a second session-less row; look up first (second run).
     const { data: seenResp, error: seenErr } = await db
       .from('student_responses')
       .select('id')
@@ -575,10 +575,14 @@ async function seed() {
     ...answeredIds.slice(0, 2), // 2 that were answered
     ...allQuestionIds.slice(15, 18), // 3 that were NOT answered
   ]
+  const now = new Date().toISOString()
   for (const qId of flaggedIds) {
     const { error: flagErr } = await db
       .from('flagged_questions')
-      .upsert({ student_id: studentId, question_id: qId }, { onConflict: 'student_id,question_id' })
+      .upsert(
+        { student_id: studentId, question_id: qId, flagged_at: now, deleted_at: null },
+        { onConflict: 'student_id,question_id' },
+      )
     if (flagErr) throw new Error(`Flag: ${flagErr.message}`)
   }
   console.log(`  Flagged questions: ${flaggedIds.length}`)
