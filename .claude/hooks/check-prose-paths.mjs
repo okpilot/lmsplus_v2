@@ -80,6 +80,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { argv, exit } from 'node:process'
 import { pathToFileURL } from 'node:url'
+import { letterCount, MIN_REASON } from './check-decisions-ledger.mjs'
 
 const MAX_BUFFER = 64 * 1024 * 1024
 
@@ -332,23 +333,6 @@ const CORPUS = ['CLAUDE.md', '.claude/', 'docs/', '.spec-workflow/', '.github/re
  */
 const EXCLUDED_PATHS = new Set(['.claude/run-log.md'])
 
-/** Reasons that assert nothing. A waiver must say WHY the path is deliberate. */
-const EMPTY_REASONS = new Set([
-  'false positive',
-  'falsepositive',
-  'noise',
-  'na',
-  'n a',
-  'not applicable',
-  'ok',
-  'fine',
-  'intentional',
-  'known',
-  'skip',
-  'wontfix',
-  'ignore',
-])
-
 /**
  * Markdown prose lines, as `{ n, text }` with `n` 1-based.
  *
@@ -450,13 +434,9 @@ export function parseWaiver(text) {
   const m = WAIVER_RE.exec(text)
   if (!m) return null
   const reason = m[1]
-  const bare = reason
-    .toLowerCase()
-    .replace(/[^a-z ]/g, '')
-    .trim()
-  if (reason.replace(/\s/g, '').length < 20 || EMPTY_REASONS.has(bare)) {
+  if (letterCount(reason) < MIN_REASON) {
     return {
-      problem: `the reason must state WHY this path cannot resolve (>= 20 chars, not a bare "${reason}")`,
+      problem: `the reason must state WHY this path cannot resolve (at least ${MIN_REASON} letters, not "${reason}")`,
     }
   }
   return { reason }

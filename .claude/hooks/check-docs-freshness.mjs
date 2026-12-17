@@ -24,7 +24,13 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { argv, chdir, exit } from 'node:process'
 import { pathToFileURL } from 'node:url'
-import { readAtTree, SCISSORS_RE, trailerBlock } from './check-decisions-ledger.mjs'
+import {
+  letterCount,
+  MIN_REASON,
+  readAtTree,
+  SCISSORS_RE,
+  trailerBlock,
+} from './check-decisions-ledger.mjs'
 
 const MAX_BUFFER = 64 * 1024 * 1024
 const ORIGIN_REF = 'origin/master'
@@ -32,8 +38,6 @@ const DOCS_DIR = 'apps/web/content/docs/'
 const MANIFEST_PATH = `${DOCS_DIR}pages.json`
 const MIGRATIONS = 'migrations'
 const MIGRATIONS_GLOB = 'supabase/migrations/**'
-const MIN_REASON = 20
-const letterCount = (s) => (s.match(/[a-zA-Z]/g) ?? []).length
 const SLUG = '[a-z0-9]+(?:-[a-z0-9]+)*'
 const SLUG_RE = new RegExp(`^${SLUG}$`)
 const SECTIONS = new Set(['start', 'students', 'admin', 'account', 'planned'])
