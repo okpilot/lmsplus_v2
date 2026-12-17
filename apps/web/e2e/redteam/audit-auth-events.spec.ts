@@ -14,6 +14,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { must } from '../helpers/narrow'
 import { getAdminClient } from '../helpers/supabase'
 import { expectAuditRow } from './helpers/audit-helpers'
 import { cleanupFixtures, createFixtureTracker } from './helpers/cleanup'
@@ -98,7 +99,8 @@ test.describe('Red Team: Audit Auth Event Completeness', () => {
     expect(post, 'expected at least one student.login row after record_login').not.toBeNull()
     if (pre?.id && post?.id === pre.id) {
       // Rate-limited path: existing row must be within the 60s window.
-      const ageMs = Date.now() - new Date(post.created_at as string).getTime()
+      const ageMs =
+        Date.now() - new Date(must(post, 'student.login row').created_at as string).getTime()
       expect(ageMs).toBeLessThan(60_000)
     }
   })

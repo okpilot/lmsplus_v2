@@ -22,7 +22,7 @@
  * session-rotation invalidation from the prior `e2e` project's specs.)
  */
 
-import { type BrowserContext, expect, type Page, test } from '@playwright/test'
+import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { signInAsAdmin } from './helpers/admin-supabase'
 import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
 import { admitSittingEntries, seedSittingFor } from './helpers/sitting-code'
@@ -96,7 +96,7 @@ async function assertAdminAttemptReport(adminPage: Page, sessionId: string): Pro
   await expect(adminPage.getByRole('img', { name: /^(Correct|Incorrect)$/ }).first()).toBeVisible()
 }
 
-async function openStudentContext(browser: BrowserContext['browser']): Promise<{
+async function openStudentContext(browser: Browser | null): Promise<{
   context: BrowserContext
   page: Page
 }> {

@@ -1,4 +1,4 @@
-// Mirrors the SQL helper public.normalize_answer(text) (mig 128) EXACTLY — parity is contractual.
+// Mirrors the SQL helper public.normalize_answer(text) (mig 128) — parity is contractual; six white-space characters differ (#2165).
 // Grading itself is SERVER-side only: the comparison lives in public.answer_matches (mig 158),
 // which is typo-tolerant, so do NOT reimplement matching here. This copy exists for the authoring
 // corpus gate (scripts/dialog-fill-content.ts R3), which reasons about what a student could copy

@@ -40,6 +40,7 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { must } from '../helpers/narrow'
 import { getAdminClient } from '../helpers/supabase'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { ensureExamConfig, pickSubjectWithQuestions } from './helpers/seed-quiz'
@@ -146,7 +147,7 @@ test.describe('Red Team: single-active-session invariant (Vectors EP/EQ/ER/ET)',
       throw new Error('beforeAll: need an active egmont question to seed from')
     if (!qs.every((q): q is { id: string } => isRecord(q) && typeof q.id === 'string'))
       throw new Error('beforeAll: unexpected question row shape')
-    questionId = qs[0].id
+    questionId = must(qs[0], 'seed question').id
 
     // Ensure an enabled exam_config + distribution so start_exam_session can reach
     // its INSERT (rather than fail on config lookup) for EP/EQ/ER.

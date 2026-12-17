@@ -26,6 +26,7 @@ import {
   CURRENT_PRIVACY_VERSION,
   CURRENT_TOS_VERSION,
 } from '../../lib/consent/versions'
+import { must } from '../helpers/narrow'
 import { getAdminClient } from '../helpers/supabase'
 import {
   cleanupSittingFixtures,
@@ -142,7 +143,8 @@ test.describe('Red Team: entry-status route gates (OI, OJ, OK)', () => {
     for (const e of ents) {
       const mine = codes.filter((c) => c.sitting_entry_id === e.id)
       if (mine.length !== 1) throw new Error(`entry ${e.id}: ${mine.length} codes`)
-      byUser.set(e.user_id, { entryId: e.id, codeId: mine[0].id, code: mine[0].code })
+      const only = must(mine[0], `entry ${e.id}: code`)
+      byUser.set(e.user_id, { entryId: e.id, codeId: only.id, code: only.code })
     }
     return { sid, byUser }
   }
