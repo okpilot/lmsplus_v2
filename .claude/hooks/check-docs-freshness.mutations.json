@@ -7,10 +7,13 @@
     ".claude/hooks/check-docs-freshness.manifest.test.mjs",
     ".claude/hooks/check-docs-freshness.base-manifest.test.mjs",
     ".claude/hooks/check-docs-freshness.waiver-format.test.mjs",
-    ".claude/hooks/check-docs-freshness.round3.test.mjs",
-    ".claude/hooks/check-docs-freshness.round4.test.mjs",
-    ".claude/hooks/check-docs-freshness.round5.test.mjs",
-    ".claude/hooks/check-docs-freshness.round6.test.mjs",
+    ".claude/hooks/check-docs-freshness.migrations-demand.test.mjs",
+    ".claude/hooks/check-docs-freshness.waiver-grammar.test.mjs",
+    ".claude/hooks/check-docs-freshness.manifest-pages.test.mjs",
+    ".claude/hooks/check-docs-freshness.waiver-placement.test.mjs",
+    ".claude/hooks/check-docs-freshness.waiver-commits.test.mjs",
+    ".claude/hooks/check-docs-freshness.waiver-reason-floor.test.mjs",
+    ".claude/hooks/check-docs-freshness.test-support-paths.test.mjs",
     ".claude/hooks/check-docs-freshness.base-slug-waiver.test.mjs",
     ".claude/hooks/check-docs-freshness.review-fixes.test.mjs",
     ".claude/hooks/check-docs-freshness.scope.test.mjs",
@@ -50,18 +53,18 @@
         "A8 uncovered migration change exits 1 naming migrations",
         "A8 migration change with an unrelated page .md change still exits 1",
         "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students",
-        "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
-        "D3 trailer with an en dash separator exits 1 saying malformed",
-        "D5 lowercase trailer key exits 1 with malformed and the expected form",
-        "D6 manifest page slug with a trailing hyphen exits 1",
-        "E1 waiver in its own paragraph before Co-Authored-By exits 1 saying trailer paragraph",
-        "E3 malformed waiver in an early commit still fails after a later valid waiver",
-        "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
-        "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
-        "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer",
-        "G1 waiver reason of 20 punctuation characters exits 1 naming students",
-        "G2 waiver reason with 14 letters padded past 20 characters exits 1",
-        "G5 manifest exempt reason of 20 punctuation characters exits 1",
+        "trailer with no separator exits 1 saying malformed and does not waive roles",
+        "trailer with an en dash separator exits 1 saying malformed",
+        "lowercase trailer key exits 1 with malformed and the expected form",
+        "manifest page slug with a trailing hyphen exits 1",
+        "waiver in its own paragraph before Co-Authored-By exits 1 saying trailer paragraph",
+        "malformed waiver in an early commit still fails after a later valid waiver",
+        "migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
+        "with a second migration no page covers, exits 1 naming migrations and only that path",
+        "removed page with kept .md exits 1 telling to delete the .md, not to add a trailer",
+        "waiver reason of 20 punctuation characters exits 1 naming students",
+        "waiver reason with 14 letters padded past 20 characters exits 1",
+        "manifest exempt reason of 20 punctuation characters exits 1",
         "K1 uncovered plain code file under apps/web exits 1 and is named",
         "K2 uncovered non-code file under apps/web exits 1 and is named",
         "G2 building page with empty covers exits 1 naming building and covers",
@@ -95,19 +98,19 @@
         "A7 test-file-only change under a covered dir requires no page",
         "A8 migration change with a migrations trailer exits 0",
         "J3 a CRLF commit message with a valid Docs-unchanged trailer exits 0",
-        "D1 new migration mapped to a page whose .md changed, no trailer, exits 0",
-        "D4 trailer with a spaced hyphen separator waives roles-permissions and exits 0",
-        "E2 unusable waiver in an early commit is dropped when a later commit waives the same slug",
-        "E4 migration covered at base, glob removed, page .md changed, exits 0",
-        "E7 prose line mentioning Docs-unchanged outside the trailer paragraph stays silent",
-        "E8 waiver line after a scissors cut is not reported as outside the paragraph",
-        "E8 waiver line prefixed with \\# is not reported as outside the paragraph",
-        "F2 invalid waiver in a later commit is dropped when an earlier commit waived the slug validly",
-        "G3 waiver reason with enough letters exits 0",
-        "G4 test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
-        "G4 test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
-        "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
-        "G4 test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change",
+        "new migration mapped to a page whose .md changed, no trailer, exits 0",
+        "trailer with a spaced hyphen separator waives roles-permissions and exits 0",
+        "unusable waiver in an early commit is dropped when a later commit waives the same slug",
+        "migration covered at base, glob removed, page .md changed, exits 0",
+        "prose line mentioning Docs-unchanged outside the trailer paragraph stays silent",
+        "waiver line after a scissors cut is not reported as outside the paragraph",
+        "waiver line prefixed with \\# is not reported as outside the paragraph",
+        "invalid waiver in a later commit is dropped when an earlier commit waived the slug validly",
+        "waiver reason with enough letters exits 0",
+        "test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
+        "test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
+        "test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
+        "test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change",
         "K3 plain code file matched by an exempt entry exits 0",
         "K4 docs content under apps/web/content/docs needs no cover",
         "K5 test files and _test fixtures under apps/web need no cover",
@@ -144,7 +147,7 @@
       "replace": "  if (!isString(entry.reason)) {",
       "expectRed": [
         "A1 manifest error exits 1: exempt reason shorter than 20 chars",
-        "G5 manifest exempt reason of 20 punctuation characters exits 1"
+        "manifest exempt reason of 20 punctuation characters exits 1"
       ],
       "note": "manifest: exempt reason length"
     },
@@ -241,10 +244,10 @@
         "A8 uncovered migration change exits 1 naming migrations",
         "A8 migration change with an unrelated page .md change still exits 1",
         "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students",
-        "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
-        "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
-        "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
-        "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer",
+        "trailer with no separator exits 1 saying malformed and does not waive roles",
+        "migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
+        "with a second migration no page covers, exits 1 naming migrations and only that path",
+        "removed page with kept .md exits 1 telling to delete the .md, not to add a trailer",
         "--base-merge-parent ignores a newer master commit changing covered code",
         "--base-merge-parent flags the PR covered change without its page",
         "--base-merge-parent does not let a master-side Docs-unchanged trailer waive the PR"
@@ -257,10 +260,10 @@
       "replace": "    if (path.startsWith(DOCS_DIR)) continue",
       "expectRed": [
         "A7 test-file-only change under a covered dir requires no page",
-        "G4 test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
-        "G4 test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
-        "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
-        "G4 test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change"
+        "test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
+        "test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
+        "test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
+        "test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change"
       ],
       "note": "check 4: tests ignored"
     },
@@ -272,8 +275,8 @@
         "B7 punctuation-padded empty reason in a Docs-unchanged trailer exits 1",
         "A5 trailer reason shorter than 20 chars exits 1",
         "A5 trailer with an empty-set reason exits 1",
-        "G1 waiver reason of 20 punctuation characters exits 1 naming students",
-        "G2 waiver reason with 14 letters padded past 20 characters exits 1"
+        "waiver reason of 20 punctuation characters exits 1 naming students",
+        "waiver reason with 14 letters padded past 20 characters exits 1"
       ],
       "note": "trailer reason length"
     },
@@ -298,7 +301,7 @@
       "expectRed": [
         "A8 uncovered migration change exits 1 naming migrations",
         "A8 migration change with an unrelated page .md change still exits 1",
-        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
+        "with a second migration no page covers, exits 1 naming migrations and only that path"
       ],
       "note": "migrations pseudo-slug"
     },
@@ -317,10 +320,10 @@
         "B1 removing a cover glob while editing the file it covered at base exits 1 naming the page",
         "B2b page removed from the manifest with its .md kept unchanged exits 1 saying removed from the manifest",
         "J1 base manifest with a field error keeps its demand: LIST edited, covers narrowed, students.md unchanged exits 1 naming students",
-        "E4 migration covered at base, glob removed, page .md changed, exits 0",
-        "E5 migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
-        "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
-        "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer"
+        "migration covered at base, glob removed, page .md changed, exits 0",
+        "migration covered at base, glob removed, page .md unchanged, exits 1 naming the page",
+        "with a second migration no page covers, exits 1 naming migrations and only that path",
+        "removed page with kept .md exits 1 telling to delete the .md, not to add a trailer"
       ],
       "note": "change check: base manifest demand"
     },
@@ -351,10 +354,10 @@
       "find": "      if (/^Docs-unchanged\\b/i.test(line)) {",
       "replace": "      if (false) {",
       "expectRed": [
-        "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
-        "D3 trailer with an en dash separator exits 1 saying malformed",
-        "D5 lowercase trailer key exits 1 with malformed and the expected form",
-        "E3 malformed waiver in an early commit still fails after a later valid waiver",
+        "trailer with no separator exits 1 saying malformed and does not waive roles",
+        "trailer with an en dash separator exits 1 saying malformed",
+        "lowercase trailer key exits 1 with malformed and the expected form",
+        "malformed waiver in an early commit still fails after a later valid waiver",
         "C1 malformed Docs-unchanged line (en dash separator) exits 1 saying malformed",
         "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed"
       ],
@@ -365,8 +368,8 @@
       "find": "Docs-unchanged:\\\\s*(${SLUG})(?:\\\\s*[—:]\\\\s*|\\\\s+-\\\\s+)",
       "replace": "Docs-unchanged:\\\\s*(\\\\S+)\\\\s*[—:-]\\\\s*",
       "expectRed": [
-        "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
-        "D3 trailer with an en dash separator exits 1 saying malformed",
+        "trailer with no separator exits 1 saying malformed and does not waive roles",
+        "trailer with an en dash separator exits 1 saying malformed",
         "C1 malformed Docs-unchanged line (uppercase slug) exits 1 saying malformed",
         "C2 trailer with no space before the em dash parses the slug and exits 0"
       ],
@@ -400,7 +403,7 @@
       "expectRed": [
         "A8 uncovered migration change exits 1 naming migrations",
         "A8 migration change with an unrelated page .md change still exits 1",
-        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
+        "with a second migration no page covers, exits 1 naming migrations and only that path"
       ],
       "note": "change check: base-manifest pass includes migrations paths, cancelling the migrations demand"
     },
@@ -409,8 +412,8 @@
       "find": "(?:\\\\s*[—:]\\\\s*|\\\\s+-\\\\s+)",
       "replace": "\\\\s*[—:-]\\\\s*",
       "expectRed": [
-        "D2 trailer with no separator exits 1 saying malformed and does not waive roles",
-        "D3 trailer with an en dash separator exits 1 saying malformed"
+        "trailer with no separator exits 1 saying malformed and does not waive roles",
+        "trailer with an en dash separator exits 1 saying malformed"
       ],
       "note": "trailer: hyphen separator without spaces"
     },
@@ -418,16 +421,14 @@
       "id": "spaced-hyphen-separator-rejected",
       "find": "|\\\\s+-\\\\s+)",
       "replace": ")",
-      "expectRed": [
-        "D4 trailer with a spaced hyphen separator waives roles-permissions and exits 0"
-      ],
+      "expectRed": ["trailer with a spaced hyphen separator waives roles-permissions and exits 0"],
       "note": "trailer: spaced hyphen separator rejected"
     },
     {
       "id": "slug-manifest-trailer-split",
       "find": "const SLUG_RE = new RegExp(`^${SLUG}$`)",
       "replace": "const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/",
-      "expectRed": ["D6 manifest page slug with a trailing hyphen exits 1"],
+      "expectRed": ["manifest page slug with a trailing hyphen exits 1"],
       "note": "manifest slug format differs from trailer slug"
     },
     {
@@ -435,7 +436,7 @@
       "find": "  const problems = outsideTrailerProblems(message)",
       "replace": "  const problems = []",
       "expectRed": [
-        "E1 waiver in its own paragraph before Co-Authored-By exits 1 saying trailer paragraph"
+        "waiver in its own paragraph before Co-Authored-By exits 1 saying trailer paragraph"
       ],
       "note": "waiver line outside the trailer paragraph silent"
     },
@@ -444,8 +445,8 @@
       "find": "  const open = problems.filter((p) => p.slug === null || !waivers.has(p.slug))",
       "replace": "  const open = problems",
       "expectRed": [
-        "E2 unusable waiver in an early commit is dropped when a later commit waives the same slug",
-        "F2 invalid waiver in a later commit is dropped when an earlier commit waived the slug validly"
+        "unusable waiver in an early commit is dropped when a later commit waives the same slug",
+        "invalid waiver in a later commit is dropped when an earlier commit waived the slug validly"
       ],
       "note": "waiver problem kept after a later valid waiver for its slug"
     },
@@ -454,8 +455,8 @@
       "find": "  const left = (demands.get(MIGRATIONS) ?? []).filter((path) => !covered.has(path))",
       "replace": "  const left = demands.get(MIGRATIONS) ?? []",
       "expectRed": [
-        "E4 migration covered at base, glob removed, page .md changed, exits 0",
-        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
+        "migration covered at base, glob removed, page .md changed, exits 0",
+        "with a second migration no page covers, exits 1 naming migrations and only that path"
       ],
       "note": "migrations demand ignores paths a base page covers"
     },
@@ -464,7 +465,7 @@
       "find": "  const left = (demands.get(MIGRATIONS) ?? []).filter((path) => !covered.has(path))",
       "replace": "  const left = covered.size > 0 ? [] : (demands.get(MIGRATIONS) ?? [])",
       "expectRed": [
-        "E6 with a second migration no page covers, exits 1 naming migrations and only that path"
+        "with a second migration no page covers, exits 1 naming migrations and only that path"
       ],
       "note": "migrations demand dropped for every path when any base page covers one"
     },
@@ -473,7 +474,7 @@
       "find": "    .map((line) => TRAILER_RE.exec(line))",
       "replace": "    .map((line) => (/^Docs-unchanged\\b/.test(line) ? [line, 'prose'] : null))",
       "expectRed": [
-        "E7 prose line mentioning Docs-unchanged outside the trailer paragraph stays silent"
+        "prose line mentioning Docs-unchanged outside the trailer paragraph stays silent"
       ],
       "note": "outside-paragraph match accepts any Docs-unchanged prose"
     },
@@ -481,7 +482,7 @@
       "id": "outside-trailer-ignores-scissors",
       "find": "  const cut = lines.findIndex((line) => SCISSORS_RE.test(line))",
       "replace": "  const cut = -1",
-      "expectRed": ["E8 waiver line after a scissors cut is not reported as outside the paragraph"],
+      "expectRed": ["waiver line after a scissors cut is not reported as outside the paragraph"],
       "note": "outside-paragraph lines ignore the scissors cut"
     },
     {
@@ -489,7 +490,7 @@
       "find": "delete \\`${slug}.md\\``",
       "replace": "delete or update \\`${slug}.md\\`, or add trailer \\`Docs-unchanged: ${slug} — <reason>\\``",
       "expectRed": [
-        "F1 removed page with kept .md exits 1 telling to delete the .md, not to add a trailer"
+        "removed page with kept .md exits 1 telling to delete the .md, not to add a trailer"
       ],
       "note": "removed-page finding offers a remedy that leaves the orphan check failing"
     },
@@ -499,8 +500,8 @@
       "replace": "    if (reason.replace(/\\s/g, '').length < MIN_REASON) {",
       "expectRed": [
         "B7 punctuation-padded empty reason in a Docs-unchanged trailer exits 1",
-        "G1 waiver reason of 20 punctuation characters exits 1 naming students",
-        "G2 waiver reason with 14 letters padded past 20 characters exits 1"
+        "waiver reason of 20 punctuation characters exits 1 naming students",
+        "waiver reason with 14 letters padded past 20 characters exits 1"
       ],
       "note": "trailer reason counts non-letters"
     },
@@ -508,7 +509,7 @@
       "id": "exempt-reason-counts-punctuation",
       "find": "letterCount(entry.reason) < MIN_REASON) {",
       "replace": "entry.reason.replace(/\\s/g, '').length < MIN_REASON) {",
-      "expectRed": ["G5 manifest exempt reason of 20 punctuation characters exits 1"],
+      "expectRed": ["manifest exempt reason of 20 punctuation characters exits 1"],
       "note": "exempt reason counts non-letters"
     },
     {
@@ -516,9 +517,9 @@
       "find": "  p.split('/').some((seg) => ['_test', '__fixtures__', '__integration__'].includes(seg))",
       "replace": "  false",
       "expectRed": [
-        "G4 test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
-        "G4 test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
-        "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
+        "test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
+        "test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
+        "test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
         "K5 test files and _test fixtures under apps/web need no cover"
       ],
       "note": "test-support dirs"
@@ -535,7 +536,7 @@
       "find": "/\\.(?:test|spec|testkit)\\./.test(",
       "replace": "/\\.(?:test|spec)\\./.test(",
       "expectRed": [
-        "G4 test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change"
+        "test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change"
       ],
       "note": "test-support basename .testkit."
     },
@@ -600,19 +601,19 @@
         "A7 test-file-only change under a covered dir requires no page",
         "A8 migration change with a migrations trailer exits 0",
         "J3 a CRLF commit message with a valid Docs-unchanged trailer exits 0",
-        "D1 new migration mapped to a page whose .md changed, no trailer, exits 0",
-        "D4 trailer with a spaced hyphen separator waives roles-permissions and exits 0",
-        "E2 unusable waiver in an early commit is dropped when a later commit waives the same slug",
-        "E4 migration covered at base, glob removed, page .md changed, exits 0",
-        "E7 prose line mentioning Docs-unchanged outside the trailer paragraph stays silent",
-        "E8 waiver line after a scissors cut is not reported as outside the paragraph",
-        "E8 waiver line prefixed with \\# is not reported as outside the paragraph",
-        "F2 invalid waiver in a later commit is dropped when an earlier commit waived the slug validly",
-        "G3 waiver reason with enough letters exits 0",
-        "G4 test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
-        "G4 test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
-        "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
-        "G4 test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change",
+        "new migration mapped to a page whose .md changed, no trailer, exits 0",
+        "trailer with a spaced hyphen separator waives roles-permissions and exits 0",
+        "unusable waiver in an early commit is dropped when a later commit waives the same slug",
+        "migration covered at base, glob removed, page .md changed, exits 0",
+        "prose line mentioning Docs-unchanged outside the trailer paragraph stays silent",
+        "waiver line after a scissors cut is not reported as outside the paragraph",
+        "waiver line prefixed with \\# is not reported as outside the paragraph",
+        "invalid waiver in a later commit is dropped when an earlier commit waived the slug validly",
+        "waiver reason with enough letters exits 0",
+        "test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
+        "test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
+        "test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
+        "test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change",
         "K3 plain code file matched by an exempt entry exits 0",
         "K4 docs content under apps/web/content/docs needs no cover",
         "K5 test files and _test fixtures under apps/web need no cover",
@@ -649,20 +650,20 @@
         "A7 test-file-only change under a covered dir requires no page",
         "A8 migration change with a migrations trailer exits 0",
         "J3 a CRLF commit message with a valid Docs-unchanged trailer exits 0",
-        "D1 new migration mapped to a page whose .md changed, no trailer, exits 0",
-        "D4 trailer with a spaced hyphen separator waives roles-permissions and exits 0",
-        "E2 unusable waiver in an early commit is dropped when a later commit waives the same slug",
-        "E4 migration covered at base, glob removed, page .md changed, exits 0",
-        "E6 with a second migration no page covers, exits 1 naming migrations and only that path",
-        "E7 prose line mentioning Docs-unchanged outside the trailer paragraph stays silent",
-        "E8 waiver line after a scissors cut is not reported as outside the paragraph",
-        "E8 waiver line prefixed with \\# is not reported as outside the paragraph",
-        "F2 invalid waiver in a later commit is dropped when an earlier commit waived the slug validly",
-        "G3 waiver reason with enough letters exits 0",
-        "G4 test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
-        "G4 test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
-        "G4 test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
-        "G4 test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change",
+        "new migration mapped to a page whose .md changed, no trailer, exits 0",
+        "trailer with a spaced hyphen separator waives roles-permissions and exits 0",
+        "unusable waiver in an early commit is dropped when a later commit waives the same slug",
+        "migration covered at base, glob removed, page .md changed, exits 0",
+        "with a second migration no page covers, exits 1 naming migrations and only that path",
+        "prose line mentioning Docs-unchanged outside the trailer paragraph stays silent",
+        "waiver line after a scissors cut is not reported as outside the paragraph",
+        "waiver line prefixed with \\# is not reported as outside the paragraph",
+        "invalid waiver in a later commit is dropped when an earlier commit waived the slug validly",
+        "waiver reason with enough letters exits 0",
+        "test-support path apps/web/app/app/admin/students/_test/fixture.ts alone demands no page change",
+        "test-support path apps/web/app/app/admin/students/__fixtures__/fixture.ts alone demands no page change",
+        "test-support path apps/web/app/app/admin/students/__integration__/fixture.ts alone demands no page change",
+        "test-support path apps/web/app/app/admin/students/a.testkit.ts alone demands no page change",
         "K3 plain code file matched by an exempt entry exits 0",
         "K4 docs content under apps/web/content/docs needs no cover",
         "K5 test files and _test fixtures under apps/web need no cover",

@@ -209,17 +209,26 @@ jobs:
       - name: Docs-freshness guard — waiver-format tests
         run: node --test .claude/hooks/check-docs-freshness.waiver-format.test.mjs
 
-      - name: Docs-freshness guard — round-3 tests
-        run: node --test .claude/hooks/check-docs-freshness.round3.test.mjs
+      - name: Docs-freshness guard — migrations demand tests
+        run: node --test .claude/hooks/check-docs-freshness.migrations-demand.test.mjs
 
-      - name: Docs-freshness guard — round-4 tests
-        run: node --test .claude/hooks/check-docs-freshness.round4.test.mjs
+      - name: Docs-freshness guard — waiver grammar tests
+        run: node --test .claude/hooks/check-docs-freshness.waiver-grammar.test.mjs
 
-      - name: Docs-freshness guard — round-5 tests
-        run: node --test .claude/hooks/check-docs-freshness.round5.test.mjs
+      - name: Docs-freshness guard — manifest pages tests
+        run: node --test .claude/hooks/check-docs-freshness.manifest-pages.test.mjs
 
-      - name: Docs-freshness guard — round-6 tests
-        run: node --test .claude/hooks/check-docs-freshness.round6.test.mjs
+      - name: Docs-freshness guard — waiver placement tests
+        run: node --test .claude/hooks/check-docs-freshness.waiver-placement.test.mjs
+
+      - name: Docs-freshness guard — waiver commits tests
+        run: node --test .claude/hooks/check-docs-freshness.waiver-commits.test.mjs
+
+      - name: Docs-freshness guard — waiver reason floor tests
+        run: node --test .claude/hooks/check-docs-freshness.waiver-reason-floor.test.mjs
+
+      - name: Docs-freshness guard — test support paths tests
+        run: node --test .claude/hooks/check-docs-freshness.test-support-paths.test.mjs
 
       - name: Docs-freshness guard — base-slug waiver tests
         run: node --test .claude/hooks/check-docs-freshness.base-slug-waiver.test.mjs
