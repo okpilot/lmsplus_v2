@@ -1,22 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGetAdminClient, mockCleanupSyllabus } = vi.hoisted(() => ({
-  mockGetAdminClient: vi.fn(),
-  mockCleanupSyllabus: vi.fn(),
-}))
+const { mockGetAdminClient } = vi.hoisted(() => ({ mockGetAdminClient: vi.fn() }))
 vi.mock('./supabase', () => ({ getAdminClient: mockGetAdminClient }))
 vi.mock('./admin-supabase', () => ({
   getAdminClient: mockGetAdminClient,
   ADMIN_TEST_EMAIL: 'admin@lmsplus.local',
 }))
-vi.mock('./syllabus-cleanup', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./syllabus-cleanup')>()),
-  cleanupE2eSyllabus: mockCleanupSyllabus,
-}))
 
 import { cleanupFlowSubject, seedFlowSubject } from './exam-sitting-flow-subject'
 
-type Call = { table: string; method: string; args: unknown[] }
+type Call = { table: string; method: string; args: unknown[]; chain: number }
 type Spec = { rows?: unknown[]; error?: { message: string } }
 
 const SUBJECT_ROW = {
@@ -39,7 +32,8 @@ const DEFAULTS: Record<string, Spec> = {
 function fakeAdmin(over: Record<string, Spec> = {}) {
   const calls: Call[] = []
   const specs = { ...DEFAULTS, ...over }
-  const chain = (table: string, used: string[]): unknown =>
+  let chains = 0
+  const chain = (table: string, used: string[], id: number): unknown =>
     new Proxy(
       {},
       {
@@ -54,13 +48,13 @@ function fakeAdmin(over: Record<string, Spec> = {}) {
             }
           }
           return (...args: unknown[]) => {
-            calls.push({ table, method: String(prop), args })
-            return chain(table, [...used, String(prop)])
+            calls.push({ table, method: String(prop), args, chain: id })
+            return chain(table, [...used, String(prop)], id)
           }
         },
       },
     )
-  mockGetAdminClient.mockReturnValue({ from: (t: string) => chain(t, []) })
+  mockGetAdminClient.mockReturnValue({ from: (t: string) => chain(t, [], chains++) })
   return calls
 }
 
@@ -71,8 +65,13 @@ const firstIndex = (calls: Call[], table: string, method: string) =>
 
 beforeEach(() => {
   vi.resetAllMocks()
-  mockCleanupSyllabus.mockResolvedValue(0)
 })
+
+/** Chain ids of the calls to `table.method`, in call order. */
+const chainsOf = (calls: Call[], table: string, method: string) => [
+  ...new Set(on(calls, table, method).map((c) => c.chain)),
+]
+const withChain = (calls: Call[], chain: number) => calls.filter((c) => c.chain === chain)
 
 describe('seedFlowSubject', () => {
   it('creates a marked subject named "E2E Flow Subject" and returns it for the spec', async () => {
@@ -159,7 +158,6 @@ describe('seedFlowSubject', () => {
   it('removes leftovers from an earlier killed run before it inserts anything', async () => {
     const calls = fakeAdmin()
     await seedFlowSubject()
-    expect(mockCleanupSyllabus).toHaveBeenCalled()
     const firstRead = firstIndex(calls, 'easa_subjects', 'select')
     expect(firstRead).toBeGreaterThanOrEqual(0)
     expect(firstRead).toBeLessThan(firstIndex(calls, 'easa_subjects', 'insert'))
@@ -211,29 +209,74 @@ describe('cleanupFlowSubject', () => {
     ])
   })
 
-  it('removes the config and questions before it soft-deletes the syllabus rows', async () => {
+  it('looks the flow subject up without a deleted_at filter, so a soft-deleted one is still found', async () => {
     const calls = fakeAdmin()
-    let syllabusAt = -1
-    mockCleanupSyllabus.mockImplementation(async () => {
-      syllabusAt = calls.length
-      return 0
-    })
     await cleanupFlowSubject()
-    expect(syllabusAt).toBeGreaterThan(firstIndex(calls, 'exam_configs', 'delete'))
-    expect(syllabusAt).toBeGreaterThan(firstIndex(calls, 'questions', 'update'))
+    const lookups = chainsOf(calls, 'easa_subjects', 'select')
+    expect(lookups.length).toBeGreaterThan(0)
+    for (const id of lookups) {
+      expect(withChain(calls, id).filter((c) => c.method === 'is')).toEqual([])
+    }
   })
 
-  it('deletes no config when no flow subject exists', async () => {
+  it('removes the config and questions before it soft-deletes subtopics, topics and the subject', async () => {
+    const calls = fakeAdmin()
+    await cleanupFlowSubject()
+    const at = (table: string, method: string) => firstIndex(calls, table, method)
+    expect(at('exam_configs', 'delete')).toBeLessThan(at('questions', 'update'))
+    expect(at('questions', 'update')).toBeLessThan(at('easa_subtopics', 'update'))
+    expect(at('easa_subtopics', 'update')).toBeLessThan(at('easa_topics', 'update'))
+    expect(at('easa_topics', 'update')).toBeLessThan(at('easa_subjects', 'update'))
+  })
+
+  it('soft-deletes only the flow subject rows, by id lists and live rows only', async () => {
+    const calls = fakeAdmin()
+    await cleanupFlowSubject()
+    const scope = (table: string, column: string, ids: string[]) => {
+      const [chain] = chainsOf(calls, table, 'update')
+      expect(chain).toBeDefined()
+      const mine = withChain(calls, chain as number)
+      expect(mine.find((c) => c.method === 'update')?.args[0]).toEqual({
+        deleted_at: expect.any(String),
+      })
+      expect(mine.find((c) => c.method === 'in')?.args).toEqual([column, ids])
+      expect(mine.find((c) => c.method === 'is')?.args).toEqual(['deleted_at', null])
+      expect(mine.filter((c) => c.method === 'like')).toEqual([])
+    }
+    scope('easa_subtopics', 'topic_id', ['topic-1'])
+    scope('easa_topics', 'subject_id', ['subj-1'])
+    scope('easa_subjects', 'id', ['subj-1'])
+  })
+
+  it('deletes no config and touches no syllabus row when no flow subject exists', async () => {
     const calls = fakeAdmin({ easa_subjects: { rows: [] } })
     await cleanupFlowSubject()
     expect(on(calls, 'exam_configs', 'delete')).toEqual([])
     expect(on(calls, 'questions', 'update')).toHaveLength(1)
+    for (const table of ['easa_subtopics', 'easa_topics', 'easa_subjects']) {
+      expect(on(calls, table, 'update')).toEqual([])
+    }
   })
 
-  it('still soft-deletes questions and syllabus rows when the config delete fails, then throws', async () => {
+  it('skips the subtopic update when the subject has no live topics', async () => {
+    const calls = fakeAdmin({ easa_topics: { rows: [] } })
+    await cleanupFlowSubject()
+    expect(on(calls, 'easa_subtopics', 'update')).toEqual([])
+    expect(on(calls, 'easa_topics', 'update')).toHaveLength(1)
+    expect(on(calls, 'easa_subjects', 'update')).toHaveLength(1)
+  })
+
+  it('still soft-deletes questions and the subject when the config delete fails, then throws', async () => {
     const calls = fakeAdmin({ exam_configs: { rows: [], error: { message: 'boom' } } })
     await expect(cleanupFlowSubject()).rejects.toThrow(/boom/)
     expect(on(calls, 'questions', 'update')).toHaveLength(1)
-    expect(mockCleanupSyllabus).toHaveBeenCalledTimes(1)
+    expect(on(calls, 'easa_subjects', 'update')).toHaveLength(1)
+  })
+
+  it('stops the syllabus step at its first error and throws it', async () => {
+    const calls = fakeAdmin({ easa_subtopics: { rows: [], error: { message: 'sub fail' } } })
+    await expect(cleanupFlowSubject()).rejects.toThrow(/sub fail/)
+    expect(on(calls, 'easa_topics', 'update')).toEqual([])
+    expect(on(calls, 'easa_subjects', 'update')).toEqual([])
   })
 })

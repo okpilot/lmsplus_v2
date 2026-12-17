@@ -1,6 +1,6 @@
 import { adminIds, type FlowSubject } from './exam-sitting-flow-seed'
 import { getAdminClient } from './supabase'
-import { cleanupE2eSyllabus, makeSyllabusE2eCode } from './syllabus-cleanup'
+import { makeSyllabusE2eCode } from './syllabus-cleanup'
 
 const PREFIX = 'exam-sitting-flow-subject'
 const SUBJECT_NAME = 'E2E Flow Subject'
@@ -132,15 +132,19 @@ export async function seedFlowSubject(): Promise<FlowSubject> {
   return subject
 }
 
-async function deleteFlowConfigs(admin: Admin): Promise<void> {
+// Soft-deleted flow subjects accumulate on a long-lived local DB; the lookup returns them all and the config delete is idempotent.
+async function findFlowSubjectIds(admin: Admin): Promise<string[]> {
   const subjects = await admin
     .from('easa_subjects')
     .select('id')
     .like('code', 'E2E-%')
     .eq('name', SUBJECT_NAME)
-    .is('deleted_at', null)
   if (subjects.error) fail('subject lookup', subjects.error)
-  const subjectIds = (subjects.data ?? []).map((s) => s.id)
+  return (subjects.data ?? []).map((s) => s.id)
+}
+
+async function deleteFlowConfigs(admin: Admin): Promise<void> {
+  const subjectIds = await findFlowSubjectIds(admin)
   if (subjectIds.length === 0) return
   // Hard delete is the exam_configs teardown pattern; distributions go by cascade.
   const del = await admin.from('exam_configs').delete().in('subject_id', subjectIds)
@@ -156,16 +160,47 @@ async function softDeleteFlowQuestions(admin: Admin): Promise<void> {
   if (res.error) fail('questions soft delete', res.error)
 }
 
-/** Removes the flow subject's config (hard) and its questions, topic, subtopic and subject (soft). Every step runs; errors are thrown together. */
+async function softDeleteFlowSyllabus(admin: Admin): Promise<void> {
+  const subjectIds = await findFlowSubjectIds(admin)
+  if (subjectIds.length === 0) return
+  const topics = await admin
+    .from('easa_topics')
+    .select('id')
+    .in('subject_id', subjectIds)
+    .is('deleted_at', null)
+  if (topics.error) fail('topic lookup', topics.error)
+  const topicIds = (topics.data ?? []).map((t) => t.id)
+  const now = new Date().toISOString()
+  if (topicIds.length > 0) {
+    const subs = await admin
+      .from('easa_subtopics')
+      .update({ deleted_at: now })
+      .in('topic_id', topicIds)
+      .is('deleted_at', null)
+    if (subs.error) fail('subtopics soft delete', subs.error)
+  }
+  const tops = await admin
+    .from('easa_topics')
+    .update({ deleted_at: now })
+    .in('subject_id', subjectIds)
+    .is('deleted_at', null)
+  if (tops.error) fail('topics soft delete', tops.error)
+  const subj = await admin
+    .from('easa_subjects')
+    .update({ deleted_at: now })
+    .in('id', subjectIds)
+    .is('deleted_at', null)
+  if (subj.error) fail('subject soft delete', subj.error)
+}
+
+/** Removes the flow subject's config (hard) and its questions, subtopics, topics and subject (soft). Every step runs; errors are thrown together. */
 export async function cleanupFlowSubject(): Promise<void> {
   const admin = getAdminClient()
   const errors: string[] = []
   const steps = [
     () => deleteFlowConfigs(admin),
     () => softDeleteFlowQuestions(admin),
-    async () => {
-      await cleanupE2eSyllabus()
-    },
+    () => softDeleteFlowSyllabus(admin),
   ]
   for (const step of steps) {
     try {
