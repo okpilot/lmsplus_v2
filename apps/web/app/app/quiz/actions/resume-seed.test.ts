@@ -82,6 +82,15 @@ describe('seedSessionFromDraft', () => {
     })
   })
 
+  it('sends sequence 1 with each seeded answer, one save per question', async () => {
+    const answers = {
+      [Q1]: { selectedOptionId: 'a', responseTimeMs: 1 },
+      [Q2]: { responseText: 'x', responseTimeMs: 2 },
+    }
+    await seedSessionFromDraft(RPC_CLIENT, SESSION, ctx({ answers }))
+    expect(rpcCalls('save_quiz_answer').map((c) => c.p_seq)).toEqual([1, 1])
+  })
+
   it('converts ordering and diagram answers to their RPC shapes', async () => {
     const answers = {
       [Q1]: { order: ['x', 'y'], responseTimeMs: 1 },

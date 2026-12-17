@@ -24,6 +24,7 @@ const answerInput = {
   deviceId: DEVICE,
   answer: { selectedOptionId: 'b' },
   timeSpentMs: 900,
+  seq: 4,
 }
 const positionInput = {
   sessionId: SESSION,
@@ -48,14 +49,39 @@ describe('saveQuizAnswer', () => {
   })
 
   it('saves the answer through the RPC with snake_case arguments', async () => {
-    expect(await saveQuizAnswer(answerInput)).toEqual({ success: true })
+    await saveQuizAnswer(answerInput)
     expect(mockRpc).toHaveBeenCalledWith('save_quiz_answer', {
       p_session_id: SESSION,
       p_question_id: QUESTION,
       p_answer: { selected_option_id: 'b' },
       p_time_spent_ms: 900,
       p_device_id: DEVICE,
+      p_seq: 4,
     })
+  })
+
+  it.each([
+    ['applied', false],
+    ['duplicate', false],
+    ['stale', true],
+  ])('reports a %s save as success with stale %s', async (data, stale) => {
+    mockRpc.mockResolvedValue({ data, error: null })
+    expect(await saveQuizAnswer(answerInput)).toEqual({ success: true, stale })
+  })
+
+  it('rejects an answer without a sequence without calling the RPC', async () => {
+    const { seq: _omit, ...noSeq } = answerInput
+    expect(await saveQuizAnswer(noSeq)).toEqual({ success: false, error: 'Invalid input' })
+    expect(mockRpc).not.toHaveBeenCalled()
+  })
+
+  it('shows the student a refusal, not the generic retry copy, when the sequence is refused', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'invalid_sequence' } })
+    const result = await saveQuizAnswer(answerInput)
+    expect(result.success).toBe(false)
+    const error = result.success ? '' : result.error
+    expect(error).not.toBe('Could not save progress')
+    expect(isDisplayableProgressError(error)).toBe(true)
   })
 
   it('rejects invalid input without calling the RPC', async () => {

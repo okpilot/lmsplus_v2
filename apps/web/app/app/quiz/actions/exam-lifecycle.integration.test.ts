@@ -52,8 +52,9 @@ async function answerAndFinish(sessionId: string, questionIds: string[], picks: 
       deviceId: DEVICE,
       answer: { selectedOptionId: pick },
       timeSpentMs: 1500,
+      seq: i + 1,
     })
-    expect(saved).toEqual({ success: true })
+    expect(saved).toEqual({ success: true, stale: false })
   }
   expect(await finishQuizSession({ sessionId, deviceId: DEVICE })).toEqual({ success: true })
   const { data, error } = await admin

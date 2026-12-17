@@ -108,6 +108,7 @@ describe('loadQuizSessionState (app-layer integration)', () => {
       deviceId: DEVICE,
       answer: { selectedOptionId: 'c' },
       timeSpentMs: 1500,
+      seq: 1,
     })
     await saveQuizPosition({
       sessionId,
@@ -140,6 +141,7 @@ describe('loadQuizSessionState (app-layer integration)', () => {
       deviceId: DEVICE,
       answer: { selectedOptionId: 'a' },
       timeSpentMs: 1000,
+      seq: 1,
     })
     await saveQuizPosition({
       sessionId,
@@ -224,6 +226,7 @@ describe('loadQuizSessionState (app-layer integration)', () => {
       deviceId: DEVICE,
       answer: { selectedOptionId: 'b' },
       timeSpentMs: 900,
+      seq: 1,
     })
 
     const state = await loadQuizSessionState(sessionId, ownerId)

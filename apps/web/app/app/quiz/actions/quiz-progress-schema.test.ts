@@ -4,7 +4,30 @@ import { ClaimInput, SaveAnswerInput, SavePositionInput } from './quiz-progress-
 const SESSION = '00000000-0000-4000-a000-000000000099'
 const QUESTION = '00000000-0000-4000-a000-000000000011'
 const DEVICE = '00000000-0000-4000-a000-0000000000d1'
-const base = { sessionId: SESSION, questionId: QUESTION, deviceId: DEVICE, timeSpentMs: 1200 }
+const base = {
+  sessionId: SESSION,
+  questionId: QUESTION,
+  deviceId: DEVICE,
+  timeSpentMs: 1200,
+  seq: 1,
+}
+
+describe('SaveAnswerInput sequence', () => {
+  const answer = { selectedOptionId: 'a' }
+
+  it.each([1, 2, 2_147_483_647])('accepts sequence %s', (seq) => {
+    expect(SaveAnswerInput.safeParse({ ...base, answer, seq }).success).toBe(true)
+  })
+
+  it.each([0, -1, 1.5, 2_147_483_648, Number.NaN, '1'])('rejects sequence %s', (seq) => {
+    expect(SaveAnswerInput.safeParse({ ...base, answer, seq }).success).toBe(false)
+  })
+
+  it('rejects a missing sequence', () => {
+    const { seq: _omit, ...rest } = base
+    expect(SaveAnswerInput.safeParse({ ...rest, answer }).success).toBe(false)
+  })
+})
 
 describe('SaveAnswerInput', () => {
   it.each([

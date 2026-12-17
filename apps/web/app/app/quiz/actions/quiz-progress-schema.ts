@@ -26,6 +26,8 @@ export const SaveAnswerInput = z
     deviceId: z.uuid(),
     answer: ProgressAnswer,
     timeSpentMs: TimeSpentMs,
+    // Per-page-load answer sequence (quiz-device-id.ts nextAnswerSeq); int4 range of p_seq.
+    seq: z.number().int().min(1).max(2_147_483_647),
   })
   .strict()
 

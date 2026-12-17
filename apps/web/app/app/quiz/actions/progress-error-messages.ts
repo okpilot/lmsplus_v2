@@ -57,6 +57,7 @@ export const PROGRESS_ERROR_MESSAGES: Record<string, string> = {
   invalid_time_spent: BAD_PROGRESS,
   invalid_position: BAD_PROGRESS,
   invalid_device: BAD_PROGRESS,
+  invalid_sequence: BAD_PROGRESS,
 }
 
 // Parameterised RAISE: `question % does not belong to session %` (check_quiz_answer, check_non_mc_answer).
