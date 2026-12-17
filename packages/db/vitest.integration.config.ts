@@ -1,10 +1,7 @@
 import { defineConfig } from 'vitest/config'
 
-// Take table-level DDL locks on shared tables (#2097): run alone, after the parallel pool.
-const SERIAL_DDL = [
-  'src/__integration__/rpc-invigilation-staff-reads-edges.integration.test.ts',
-  'src/__integration__/rpc-end-actor.integration.test.ts',
-]
+// A test that runs DDL on a shared table (#2097) uses the `.serial.integration.test.ts` suffix: it runs alone, after the parallel pool.
+const SERIAL_DDL = 'src/__integration__/**/*.serial.integration.test.ts'
 
 export default defineConfig({
   test: {
@@ -27,7 +24,7 @@ export default defineConfig({
         test: {
           name: 'parallel',
           include: ['src/__integration__/**/*.integration.test.ts'],
-          exclude: ['node_modules', ...SERIAL_DDL],
+          exclude: ['node_modules', SERIAL_DDL],
           sequence: { groupOrder: 0 },
         },
       },
@@ -35,7 +32,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'serial',
-          include: SERIAL_DDL,
+          include: [SERIAL_DDL],
           sequence: { groupOrder: 1 },
           maxWorkers: 1,
         },
