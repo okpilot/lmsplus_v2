@@ -125,5 +125,3 @@ export function useFigureView(a: {
 
   return { view, stage, base, natural, setNatural, set, getView, zoomBy, zoomIn, zoomOut, fit }
 }
-
-export type FigureView = ReturnType<typeof useFigureView>

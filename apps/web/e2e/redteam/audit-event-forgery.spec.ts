@@ -5,19 +5,22 @@
  * audit_events table — e.g., impersonating an admin action or poisoning the
  * audit trail with fabricated records.
  *
- * audit_events is declared append-only (no UPDATE, no DELETE) but the question
- * is whether students can INSERT arbitrary rows at all.
+ * audit_events is append-only (no UPDATE, no DELETE) and students cannot INSERT.
  *
- * Status: CONFIRMED GAP (to be verified) — students may be able to INSERT.
- * The fixme test documents the secure expectation. Once an INSERT RLS policy
- * restricting inserts to service-role/RPCs only is applied, remove test.fixme.
+ * Defense: INSERT is denied by the `audit_no_direct_insert` policy
+ * (WITH CHECK false, 20260314000034_audit_events_restrict_insert.sql) and by the
+ * REVOKE in 20260925000300_least_privilege_table_grants.sql.
  */
 
 import { expect, test } from '@playwright/test'
-import { must } from '../helpers/narrow'
 import { getAdminClient } from '../helpers/supabase'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { USER_CONSENTS_FORGED_VERSION } from './helpers/seed-consent'
+import {
+  E2E_REDTEAM_AUDIT_DELETE_MARKER,
+  E2E_REDTEAM_AUDIT_EVENT_TYPE,
+  E2E_REDTEAM_AUDIT_UPDATE_MARKER,
+} from './helpers/seed-markers'
 import { ATTACKER_EMAIL, ATTACKER_PASSWORD, seedRedTeamUsers } from './helpers/seed-users'
 
 test.describe('Red Team: Audit Event Forgery', () => {
@@ -49,8 +52,8 @@ test.describe('Red Team: Audit Event Forgery', () => {
       metadata: JSON.stringify({ target: 'admin', note: 'red team test — should be rejected' }),
     })
 
-    // DESIRED: RLS should block this INSERT — students must not write audit events.
-    // Currently this may succeed (gap). The test failing means the exploit works.
+    // Denied by `audit_no_direct_insert` (WITH CHECK false) and the REVOKE in
+    // 20260925000300_least_privilege_table_grants.sql. The test failing means the exploit works.
     expect(error).not.toBeNull()
   })
 
@@ -71,30 +74,72 @@ test.describe('Red Team: Audit Event Forgery', () => {
     expect(error).not.toBeNull()
   })
 
-  test('student cannot UPDATE an existing audit event (append-only enforcement)', async () => {
-    // Even if a student somehow knows an event ID, they must not be able to modify it.
-    const { data: events, error: eventsErr } = await adminClient
+  // Seeds (idempotent; audit_events is append-only and never cleaned) an audit row
+  // owned by the attacker, so SELECT visibility is not what stops the attack.
+  async function seedAttackerAuditEvent(marker: string): Promise<string> {
+    const { data: existing, error: existErr } = await adminClient
       .from('audit_events')
-      .select('id, metadata')
+      .select('id')
+      .eq('actor_id', attackerUserId)
+      .eq('event_type', E2E_REDTEAM_AUDIT_EVENT_TYPE)
+      .contains('metadata', { marker })
       .limit(1)
-    expect(eventsErr).toBeNull()
-
-    if (!events || events.length === 0) {
-      // No events to target — skip (not a test failure, just no data)
-      return
+    if (existErr) throw new Error(`seedAttackerAuditEvent: lookup failed: ${existErr.message}`)
+    let id = existing?.[0]?.id
+    if (!id) {
+      const { data: inserted, error: insErr } = await adminClient
+        .from('audit_events')
+        .insert({
+          organization_id: orgId,
+          actor_id: attackerUserId,
+          actor_role: 'student',
+          event_type: E2E_REDTEAM_AUDIT_EVENT_TYPE,
+          resource_type: 'user',
+          resource_id: attackerUserId,
+          metadata: { marker },
+        })
+        .select('id')
+        .single()
+      if (insErr) throw new Error(`seedAttackerAuditEvent: insert failed: ${insErr.message}`)
+      id = inserted?.id
     }
+    if (!id) throw new Error('seedAttackerAuditEvent: no audit event id')
+    return id
+  }
 
-    const target = must(events[0], 'audit event')
-    const targetEventId = target.id
-    const originalMetadata = target.metadata
-
-    await attackerClient
+  // Control: the attacker can read the row, so only the write denial can stop the attack.
+  async function expectAttackerCanRead(id: string): Promise<void> {
+    const { data, error } = await attackerClient
       .from('audit_events')
-      .update({ metadata: JSON.stringify({ tampered: true }) })
-      .eq('id', targetEventId)
+      .select('id')
+      .eq('id', id)
+      .single()
+    expect(error).toBeNull()
+    expect(data?.id).toBe(id)
+  }
 
-    // RLS USING(false) silently filters rows — PostgREST returns null error
-    // but 0 rows affected. Verify the data was NOT actually modified.
+  test('student cannot UPDATE an existing audit event (append-only enforcement)', async () => {
+    const targetEventId = await seedAttackerAuditEvent(E2E_REDTEAM_AUDIT_UPDATE_MARKER)
+    const { data: before, error: beforeErr } = await adminClient
+      .from('audit_events')
+      .select('metadata')
+      .eq('id', targetEventId)
+      .single()
+    expect(beforeErr).toBeNull()
+    const originalMetadata = before?.metadata
+    expect(originalMetadata).toEqual({ marker: E2E_REDTEAM_AUDIT_UPDATE_MARKER })
+    await expectAttackerCanRead(targetEventId)
+
+    // Denied by the REVOKE (pinned in `authenticated-table-dml-denied.spec.ts`) and by the
+    // `audit_no_update` policy (USING false, 20260311000001_initial_schema.sql).
+    const { data: updated, error: updateErr } = await attackerClient
+      .from('audit_events')
+      .update({ metadata: { tampered: true } })
+      .eq('id', targetEventId)
+      .select('id')
+    expect(updated ?? []).toHaveLength(0)
+    if (updateErr) expect(updateErr.code).toBe('42501')
+
     const { data: after, error: afterErr } = await adminClient
       .from('audit_events')
       .select('metadata')
@@ -105,28 +150,25 @@ test.describe('Red Team: Audit Event Forgery', () => {
   })
 
   test('student cannot DELETE an audit event', async () => {
-    const { data: events, error: eventsErr } = await adminClient
+    const targetEventId = await seedAttackerAuditEvent(E2E_REDTEAM_AUDIT_DELETE_MARKER)
+    await expectAttackerCanRead(targetEventId)
+
+    // Denied by the REVOKE (pinned in `authenticated-table-dml-denied.spec.ts`) and by the
+    // `audit_no_delete` policy (USING false, 20260311000001_initial_schema.sql).
+    const { data: deleted, error: deleteErr } = await attackerClient
       .from('audit_events')
+      .delete()
+      .eq('id', targetEventId)
       .select('id')
-      .limit(1)
-    expect(eventsErr).toBeNull()
+    expect(deleted ?? []).toHaveLength(0)
+    if (deleteErr) expect(deleteErr.code).toBe('42501')
 
-    if (!events || events.length === 0) {
-      return
-    }
-
-    const targetEventId = must(events[0], 'audit event').id
-
-    await attackerClient.from('audit_events').delete().eq('id', targetEventId)
-
-    // RLS USING(false) silently filters rows — verify the row still exists
     const { data: after, error: afterErr } = await adminClient
       .from('audit_events')
       .select('id')
       .eq('id', targetEventId)
       .single()
     expect(afterErr).toBeNull()
-    expect(after).not.toBeNull()
     expect(after?.id).toBe(targetEventId)
   })
 

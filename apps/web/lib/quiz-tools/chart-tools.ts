@@ -8,7 +8,7 @@ export const PROTRACTOR_BAND = 12 / 128
 /** Dividers head height above the tip midpoint, screen px at any zoom. */
 export const HEAD_HEIGHT = 60
 /** Knob distance beyond the head. */
-export const KNOB_GAP = 30
+const KNOB_GAP = 30
 /** Protractor turn handle distance beyond the edge. */
 export const HANDLE_GAP = 26
 export const HANDLE_RADIUS = 13
@@ -17,9 +17,9 @@ export const TIP_HIT_RADIUS = 20
 export const ROTATE_CURSOR = "url('/quiz-tools/rotate-cursor.svg') 12 12, grab"
 export const CENTRE_HIT_RADIUS = 20
 /** Tips closer than this keep the previous rotation. */
-export const MIN_SPREAD_PX = 8
+const MIN_SPREAD_PX = 8
 /** Largest stored position and spread, in image widths. */
-export const POSE_BOUND = 10
+const POSE_BOUND = 10
 
 export const LEG_WIDTH = 5
 export const LEG_EDGE_WIDTH = 7
@@ -41,7 +41,7 @@ export type DividersGeo = { a: Point; b: Point; hinge: Point; knob: Point }
 const RAD = Math.PI / 180
 
 /** Degrees folded into [0, 360). */
-export const normaliseDegrees = (deg: number): number => ((deg % 360) + 360) % 360
+const normaliseDegrees = (deg: number): number => ((deg % 360) + 360) % 360
 
 const inBound = (n: number): boolean => Number.isFinite(n) && Math.abs(n) <= POSE_BOUND
 
@@ -118,7 +118,7 @@ export function clampTip(p: Point, size: Size): Point {
 const EDGE_TOLERANCE = 1e-9
 
 /** Both tips of a pose (image widths) inside the figure, within a rounding tolerance. */
-export function dividersInside(pose: DividersPose, aspect: number): boolean {
+function dividersInside(pose: DividersPose, aspect: number): boolean {
   const { a, b } = dividersGeometry(pose, 1)
   const ok = (p: Point) =>
     p.x >= -EDGE_TOLERANCE &&

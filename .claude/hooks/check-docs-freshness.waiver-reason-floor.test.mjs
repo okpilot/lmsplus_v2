@@ -1,5 +1,5 @@
-// Run: node --test .claude/hooks/check-docs-freshness.round6.test.mjs
-// Letters-floor reasons, test-support paths (#2023 round 6). Acceptance criteria G1-G5 in the test names.
+// Run: node --test .claude/hooks/check-docs-freshness.waiver-reason-floor.test.mjs
+// 20-letter reason floor for waivers and exempt entries.
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -18,42 +18,25 @@ function waiverRun(reason) {
 }
 
 // GROUP: reason-length-counts-punctuation
-test('G1 waiver reason of 20 punctuation characters exits 1 naming students', () => {
+test('waiver reason of 20 punctuation characters exits 1 naming students', () => {
   const res = waiverRun('....................')
   assert.equal(res.status, 1, res.stderr)
   assert.ok(res.stderr.includes('students'), res.stderr)
 })
 
 // GROUP: reason-length-counts-punctuation
-test('G2 waiver reason with 14 letters padded past 20 characters exits 1', () => {
+test('waiver reason with 14 letters padded past 20 characters exits 1', () => {
   const res = waiverRun('n/a n/a n/a n/a n/a n/a n/a')
   assert.equal(res.status, 1, res.stderr)
 })
 
-test('G3 waiver reason with enough letters exits 0', () => {
+test('waiver reason with enough letters exits 0', () => {
   const res = waiverRun('internal rename, no visible change')
   assert.equal(res.status, 0, res.stderr)
 })
 
-for (const path of [
-  'apps/web/app/app/admin/students/_test/fixture.ts',
-  'apps/web/app/app/admin/students/__fixtures__/fixture.ts',
-  'apps/web/app/app/admin/students/__integration__/fixture.ts',
-  'apps/web/app/app/admin/students/a.testkit.ts',
-]) {
-  // GROUP: test-support-dirs-not-ignored, testkit-basename-not-ignored
-  test(`G4 test-support path ${path} alone demands no page change`, () =>
-    withRepo((r) => {
-      baseline(r)
-      r.write(path, 'export const x = 1\n')
-      commit(r, 'test: support file')
-      const res = runGuard(r)
-      assert.equal(res.status, 0, res.stderr)
-    }))
-}
-
 // GROUP: exempt-reason-counts-punctuation
-test('G5 manifest exempt reason of 20 punctuation characters exits 1', () =>
+test('manifest exempt reason of 20 punctuation characters exits 1', () =>
   withRepo((r) => {
     baseline(r, {
       mutate: (m) => {

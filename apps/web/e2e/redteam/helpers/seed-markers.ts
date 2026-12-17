@@ -171,7 +171,8 @@ export const E2E_REDTEAM_KZ_RT_ONLY_PASSWORD = 'redteam-kz-rt-only-2026!'
 // check_quiz_answer option-injection + dropped-RPC spec (Vectors LE, LD): fixture quiz_sessions
 // `config.e2e_marker`.
 export const E2E_REDTEAM_CQA_INJ_MARKER = '[E2E_REDTEAM_CQA_INJ]'
-// Syllabus soft-delete spec (Vectors LN–LQ): easa_subjects.code prefix of the throwaway subjects it creates.
+// Syllabus soft-delete spec (Vectors LN–LQ) and admin-action replay spec (Vector RR): easa_subjects.code prefix
+// of their throwaway subjects. RR needs 6 characters: `UpsertSubjectSchema` caps `code` at 10.
 export const E2E_REDTEAM_SYLLABUS_CODE_PREFIX = 'RTSYL-'
 // finish-expired-device spec (Vectors LV, LW, #1753): written into fixture quiz_sessions as `config.e2e_marker`.
 export const E2E_REDTEAM_ED_MARKER = '[E2E_REDTEAM_ED]'
@@ -217,3 +218,8 @@ export const E2E_REDTEAM_QS_STUDENT_PASSWORD = 'redteam-qs-paging-student-2026!'
 export const E2E_REDTEAM_LIVE_EXAM_MARKER = '[E2E_REDTEAM_LIVE_EXAM]'
 // sitting close guard spec (Vectors RI, RJ, RK, RL, RM, #1397): written into fixture quiz_sessions as `config.e2e_marker`.
 export const E2E_REDTEAM_CLOSE_GUARD_MARKER = '[E2E_REDTEAM_CLOSE_GUARD]'
+// audit-event-forgery spec (#2167): marks the attacker-owned audit_events rows (event_type
+// `e2e.redteam_marker`, `metadata.marker`) that the UPDATE/DELETE immutability tests target.
+export const E2E_REDTEAM_AUDIT_EVENT_TYPE = 'e2e.redteam_marker'
+export const E2E_REDTEAM_AUDIT_UPDATE_MARKER = '[E2E_REDTEAM] audit-update-immutable'
+export const E2E_REDTEAM_AUDIT_DELETE_MARKER = '[E2E_REDTEAM] audit-delete-immutable'

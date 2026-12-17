@@ -14,12 +14,6 @@
       "expectRed": ["a commit that leaves a malformed ledger untouched is clean"]
     },
     {
-      "id": "waiver-empty-reason-blocklist-dropped",
-      "find": " || EMPTY_REASONS.has(bare)) {",
-      "replace": ") {",
-      "expectRed": ["rejects a Ledger-edit-ok trailer whose reason is a blocklisted empty phrase"]
-    },
-    {
       "id": "marker-anchor-not-end-of-line",
       "find": "const MARKER_ONE_RE = / (Superseded|Amended) by (\\d+(?:, \\d+)*)\\.$/",
       "replace": "const MARKER_ONE_RE = / (Superseded|Amended) by (\\d+(?:, \\d+)*)\\./",
@@ -68,7 +62,8 @@
         "appending a new line with no edits to existing lines is clean",
         "appending a marker to an existing line with no other edit is clean",
         "a Ledger-edit-ok: header trailer waives a changed header",
-        "a waiver carried by an earlier branch commit still covers its edit"
+        "a waiver carried by an earlier branch commit still covers its edit",
+        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit"
       ]
     },
     {
@@ -81,12 +76,42 @@
     },
     {
       "id": "waiver-reason-length-check-dropped",
-      "find": "    if (reason.replace(/\\s/g, '').length < 20 || EMPTY_REASONS.has(bare)) {",
-      "replace": "    if (EMPTY_REASONS.has(bare)) {",
+      "find": "    if (letterCount(reason) < MIN_REASON) {",
+      "replace": "    if (false) {",
       "expectRed": [
         "rejects a Ledger-edit-ok trailer whose reason is too short",
         "an unusable waiver reason is reported as a problem, not silently ignored",
-        "an unusable waiver reason still blocks the commit"
+        "an unusable waiver reason still blocks the commit",
+        "rejects a reason of punctuation padding",
+        "rejects a reason of repeated n/a",
+        "rejects a reason of 19 letters padded with punctuation",
+        "the unusable-reason problem names the 20-letter floor",
+        "a punctuation-only waiver reason still blocks the commit"
+      ]
+    },
+    {
+      "id": "letter-count-counts-punctuation",
+      "find": "export const letterCount = (s) => (s.match(/[a-zA-Z]/g) ?? []).length",
+      "replace": "export const letterCount = (s) => s.replace(/\\s/g, '').length",
+      "expectRed": [
+        "rejects a reason of punctuation padding",
+        "rejects a reason of repeated n/a",
+        "rejects a reason of 19 letters padded with punctuation",
+        "a punctuation-only waiver reason still blocks the commit",
+        "the unusable-reason problem names the 20-letter floor"
+      ]
+    },
+    {
+      "id": "min-reason-lowered",
+      "find": "export const MIN_REASON = 20",
+      "replace": "export const MIN_REASON = 2",
+      "expectRed": [
+        "rejects a reason of 19 letters padded with punctuation",
+        "an unusable waiver reason still blocks the commit",
+        "rejects a Ledger-edit-ok trailer whose reason is too short",
+        "rejects a reason of repeated n/a",
+        "the unusable-reason problem names the 20-letter floor",
+        "an unusable waiver reason is reported as a problem, not silently ignored"
       ]
     },
     {
@@ -118,7 +143,9 @@
         "an edit of a line present at the merge-base fails without a trailer",
         "a staged ledger with no origin/master exits 2",
         "a commit that does not touch the ledger passes with no origin/master",
-        "a waiver carried by an earlier branch commit still covers its edit"
+        "a waiver carried by an earlier branch commit still covers its edit",
+        "a punctuation-only waiver reason still blocks the commit",
+        "--base-merge-parent exits 2 on a non-merge HEAD"
       ]
     },
     {
@@ -137,10 +164,14 @@
         "blocks an edit to an existing line staged for commit",
         "blocks changing an existing marker to a different number",
         "an unusable waiver reason still blocks the commit",
+        "a punctuation-only waiver reason still blocks the commit",
         "blocks a malformed new entry line even with a matching waiver token",
         "blocks a numbering gap in a newly appended line",
         "a file deletion is blocked",
-        "an edit of a line present at the merge-base fails without a trailer"
+        "an edit of a line present at the merge-base fails without a trailer",
+        "--base-merge-parent on a merge commit ignores a newer master ledger edit",
+        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit",
+        "--base-merge-parent still catches the PR own ledger edit in a merge checkout"
       ]
     },
     {
@@ -163,7 +194,10 @@
         "a self-edit of a line added earlier on the branch passes without a trailer",
         "a commit that does not touch the ledger passes with no origin/master",
         "a clean merge auto-adopting an already-waived incoming edit passes",
-        "a waiver carried by an earlier branch commit still covers its edit"
+        "a waiver carried by an earlier branch commit still covers its edit",
+        "--base-merge-parent on a merge commit ignores a newer master ledger edit",
+        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit",
+        "--base-merge-parent combined with --base or a value exits 2 usage"
       ]
     },
     {
@@ -172,7 +206,8 @@
       "replace": "    offenders.push({ token: null, kind: 'header', detail: 'docs/decisions.md header changed' })",
       "expectRed": [
         "flags a changed header (I3)",
-        "a Ledger-edit-ok: header trailer waives a changed header"
+        "a Ledger-edit-ok: header trailer waives a changed header",
+        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit"
       ]
     },
     {
@@ -181,7 +216,8 @@
       "replace": "    console.error(`✖ decisions-ledger guard: check could not run — BLOCKING: ${err.message}`)\n    exit(0)",
       "expectRed": [
         "--base against a ref that does not exist is a git fault, not a usage error — exits 2",
-        "a staged ledger with no origin/master exits 2"
+        "a staged ledger with no origin/master exits 2",
+        "--base-merge-parent exits 2 on a non-merge HEAD"
       ]
     },
     {
@@ -256,7 +292,9 @@
         "blocks an edit to an existing line staged for commit",
         "an edit of a line present at the merge-base fails without a trailer",
         "flags an OLD entry whose body text changed (I2)",
-        "a Ledger-edit-ok trailer for one token does not waive a finding on a different token"
+        "a Ledger-edit-ok trailer for one token does not waive a finding on a different token",
+        "--base-merge-parent on a merge commit ignores a newer master ledger edit",
+        "--base-merge-parent still catches the PR own ledger edit in a merge checkout"
       ]
     },
     {
@@ -273,7 +311,10 @@
       "id": "i3-header-check-dropped",
       "find": "  if (oldLedger.header !== newLedger.header) {",
       "replace": "  if (false) {",
-      "expectRed": ["flags a changed header (I3)"]
+      "expectRed": [
+        "flags a changed header (I3)",
+        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit"
+      ]
     },
     {
       "id": "deleted-file-finding-dropped",
@@ -334,7 +375,10 @@
       "id": "base-waivers-dropped",
       "find": "    .filter((m) => m.trim() !== '')",
       "replace": "    .filter((m) => m.trim() !== '')\n    .slice(-1)",
-      "expectRed": ["a waiver trailer in a later commit covers an edit made in an earlier commit"]
+      "expectRed": [
+        "a waiver trailer in a later commit covers an edit made in an earlier commit",
+        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit"
+      ]
     },
     {
       "id": "base-old-is-merge-base",
@@ -353,6 +397,46 @@
       "find": "git(['log', '--no-merges', '--format=%B%x00', `${ref}..HEAD`])",
       "replace": "git(['log', '--format=%B%x00', `${ref}..HEAD`])",
       "expectRed": ["a Ledger-edit-ok trailer on a merge commit does not waive"]
+    },
+    {
+      "id": "min-reason-boundary-off-by-one",
+      "find": "    if (letterCount(reason) < MIN_REASON) {",
+      "replace": "    if (letterCount(reason) <= MIN_REASON) {",
+      "expectRed": ["accepts a reason of exactly 20 letters"]
+    },
+    {
+      "id": "merge-parent-flag-ignored",
+      "find": "  if (args.length === 1 && args[0] === '--base-merge-parent') {",
+      "replace": "  if (false) {",
+      "expectRed": [
+        "--base-merge-parent on a merge commit ignores a newer master ledger edit",
+        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit",
+        "--base-merge-parent still catches the PR own ledger edit in a merge checkout",
+        "--base-merge-parent exits 2 on a non-merge HEAD",
+        "--base-merge-parent combined with --base or a value exits 2 usage"
+      ]
+    },
+    {
+      "id": "merge-parent-uses-second-parent",
+      "find": "'HEAD^1^{commit}'",
+      "replace": "'HEAD^2^{commit}'",
+      "expectRed": [
+        "--base-merge-parent on a merge commit ignores a newer master ledger edit",
+        "--base-merge-parent does not let a master-side waiver trailer waive the PR edit",
+        "--base-merge-parent still catches the PR own ledger edit in a merge checkout"
+      ]
+    },
+    {
+      "id": "merge-parent-no-merge-check",
+      "find": "  if (!refExists('HEAD^2^{commit}')) {",
+      "replace": "  if (false) {",
+      "expectRed": ["--base-merge-parent exits 2 on a non-merge HEAD"]
+    },
+    {
+      "id": "merge-parent-usage-lax",
+      "find": "  if (args.length === 1 && args[0] === '--base-merge-parent') {",
+      "replace": "  if (args[0] === '--base-merge-parent') {",
+      "expectRed": ["--base-merge-parent combined with --base or a value exits 2 usage"]
     }
   ]
 }

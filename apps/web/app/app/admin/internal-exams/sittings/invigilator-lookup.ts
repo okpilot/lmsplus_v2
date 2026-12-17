@@ -14,7 +14,7 @@ export function staffName(u: { full_name: string | null; email: string | null })
   return u.full_name ?? u.email ?? 'Unknown'
 }
 
-export function toInfo(u: UserRow): InvigilatorInfo {
+function toInfo(u: UserRow): InvigilatorInfo {
   return {
     name: staffName(u),
     active: u.deleted_at === null && (u.role === 'admin' || u.role === 'instructor'),
