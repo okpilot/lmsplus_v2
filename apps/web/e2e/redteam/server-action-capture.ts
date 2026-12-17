@@ -84,12 +84,14 @@ export async function postServerAction(
     id: string
     origin: string
     arg: Record<string, unknown>
+    /** Redirects to follow; default 0 (the first response is returned). */
+    maxRedirects?: number
   },
 ): Promise<string> {
   const res = await req.post(opts.url, {
     headers: buildReplayHeaders(opts.headers, opts.id, opts.origin),
     data: JSON.stringify([opts.arg]),
-    maxRedirects: 0,
+    maxRedirects: opts.maxRedirects ?? 0,
   })
   return res.text()
 }
