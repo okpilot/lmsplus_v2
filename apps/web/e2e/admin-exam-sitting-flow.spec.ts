@@ -9,13 +9,11 @@ import { getAdminOrganizationId, signInAsAdmin } from './helpers/admin-supabase'
 import { cleanupCreatedExamConfigs, ensureExamConfigs } from './helpers/exam-config-cleanup'
 import { cleanupE2eExamSittings, markE2eSitting } from './helpers/exam-sitting-cleanup'
 import {
-  findSubject,
   readSittingCodes,
-  restoreExamTimer,
   runCleanupSteps,
   seedEnrolledStudents,
-  widenExamTimer,
 } from './helpers/exam-sitting-flow-seed'
+import { cleanupFlowSubject, seedFlowSubject } from './helpers/exam-sitting-flow-subject'
 import { admitSittingEntries } from './helpers/sitting-code'
 import {
   cleanupInternalExamStudentActiveSessions,
@@ -37,6 +35,7 @@ test.beforeEach(async () => {
   skipNearUtcRollover()
   await cleanupInternalExamStudentActiveSessions(await signInAsAdmin())
   await cleanupE2eExamSittings()
+  await cleanupFlowSubject()
   await ensureExamConfigs(await getAdminOrganizationId())
 })
 
@@ -44,7 +43,7 @@ test.afterEach(async () => {
   await runCleanupSteps([
     cleanupE2eExamSittings,
     async () => cleanupInternalExamStudentActiveSessions(await signInAsAdmin()),
-    restoreExamTimer,
+    cleanupFlowSubject,
     cleanupCreatedExamConfigs,
   ])
 })
@@ -188,10 +187,8 @@ test('a sitting runs from creation to closing: codes, student attempt, late add,
   page,
   context: adminCtx,
 }) => {
-  const subject = await findSubject('Meteorology')
+  const subject = await seedFlowSubject()
   const student = await readStudent()
-  // This spec answers every question, which the seeded 60 s MET timer does not allow.
-  await widenExamTimer(subject.id)
   const [bea, cy] = await seedEnrolledStudents(['E2E Flow Bea', 'E2E Flow Cy'], subject.courseId)
   if (!bea || !cy) throw new Error('seed students')
   const sittingId = await createSittingToday(page)
@@ -207,7 +204,7 @@ test('a sitting runs from creation to closing: codes, student attempt, late add,
       await addPerson(page, 'E2E Flow Bea', 'E2E Flow Bea', 'Added 1 person.')
     })
 
-    await test.step('add the Meteorology exam for both and issue two codes', async () => {
+    await test.step('add the flow exam for both and issue two codes', async () => {
       await page.getByRole('checkbox', { name: `Select ${student.name}` }).click()
       await page.getByRole('checkbox', { name: 'Select E2E Flow Bea' }).click()
       await page.getByRole('button', { name: 'Add exams' }).click()
