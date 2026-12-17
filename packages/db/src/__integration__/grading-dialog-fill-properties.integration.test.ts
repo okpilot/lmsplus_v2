@@ -136,10 +136,10 @@ describe('check_non_mc_answer dialog_fill properties', () => {
     expect(error?.message).toContain('invalid_blank_index')
   })
 
-  // #2187: _answer_feedback casts a non-ASCII digit blank_index and raises 22P02. #2187 removes `.fails`.
-  it.fails('rejects a non-ASCII digit blank_index with invalid_blank_index (#2187)', async () => {
+  // #2187: pins today's 22P02. The #2187 fix changes this assertion to P0001 + `invalid_blank_index`.
+  it('rejects a non-ASCII digit blank_index with 22P02 (#2187)', async () => {
     const { error } = await gradeBlanks([{ blank_index: '١٢', response_text: 'x' }])
-    expect(error?.code).toBe('P0001')
-    expect(error?.message).toContain('invalid_blank_index')
+    expect(error?.code).toBe('22P02')
+    expect(error?.message).toContain('invalid input syntax for type integer')
   })
 })

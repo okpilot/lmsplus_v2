@@ -104,12 +104,12 @@ describe('check_non_mc_answer ordering properties', () => {
     )
     .map(([a, b]) => [...a, ...b])
   const duplicateList = fc
-    .tuple(fc.nat(5), fc.nat(5))
+    .tuple(fc.nat(CANONICAL.length - 1), fc.nat(CANONICAL.length - 1))
     .filter(([i, j]) => i !== j)
     .map(([i, j]) => CANONICAL.map((v, k) => (k === i ? (CANONICAL[j] as string) : v)))
   const unknownList = fc
     .tuple(
-      fc.nat(5),
+      fc.nat(CANONICAL.length - 1),
       junkId.filter((x) => !CANONICAL.includes(x)),
     )
     .map(([i, x]) => CANONICAL.map((v, k) => (k === i ? x : v)))
@@ -144,7 +144,7 @@ describe('check_non_mc_answer ordering properties', () => {
   it('rejects a list with a non-string element with P0001 only', async () => {
     await fc.assert(
       fc.asyncProperty(
-        fc.nat(5),
+        fc.nat(CANONICAL.length - 1),
         fc.constantFrom<unknown>(null, 7, true, {}, []),
         async (i, bad) => {
           const order = CANONICAL.map((v, k) => (k === i ? bad : v))
