@@ -11,9 +11,11 @@ import type { SubjectWithConfig } from '../types'
 type Props = {
   subject: SubjectWithConfig
   onEdit: () => void
+  /** Replaces the stored-values text. */
+  summary?: string
 }
 
-export function SubjectConfigCard({ subject, onEdit }: Readonly<Props>) {
+export function SubjectConfigCard({ subject, onEdit, summary }: Readonly<Props>) {
   const [isPending, startTransition] = useTransition()
   const config = subject.config
   const switchId = useId()
@@ -55,8 +57,12 @@ export function SubjectConfigCard({ subject, onEdit }: Readonly<Props>) {
 
         {config ? (
           <span className="text-body text-muted-foreground">
-            {config.totalQuestions} Q &middot; {Math.floor(config.timeLimitSeconds / 60)} min
-            &middot; {config.passMark}%
+            {summary ?? (
+              <>
+                {config.totalQuestions} Q &middot; {Math.floor(config.timeLimitSeconds / 60)} min
+                &middot; {config.passMark}%
+              </>
+            )}
           </span>
         ) : (
           <span className="text-body text-muted-foreground">Not configured</span>

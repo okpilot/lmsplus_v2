@@ -1,36 +1,12 @@
 import { createServerSupabaseClient } from '@repo/db/server'
-
-const DEFAULT_PART1_COUNT = 8
-const DEFAULT_PART2_COUNT = 9
-const DEFAULT_PART3_TOPIC = 'P3_MC'
-// Part 3 draws this many questions per subtopic (start_vfr_rt_exam_session v_p3_per_sub).
-const PART3_PER_SUBTOPIC = 2
-
-type Parsed<T> = { ok: true; value: T } | { ok: false }
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v)
-}
-
-function partField(config: unknown, part: string, field: string): unknown {
-  if (!isRecord(config)) return undefined
-  const p = config[part]
-  return isRecord(p) ? p[field] : undefined
-}
-
-/** Absent/null → fallback. Present → positive integer (number or integer string) else not ok. */
-function parseCount(raw: unknown, fallback: number): Parsed<number> {
-  if (raw === undefined || raw === null) return { ok: true, value: fallback }
-  const n = typeof raw === 'string' && /^\s*\d+\s*$/.test(raw) ? Number(raw) : raw
-  if (typeof n === 'number' && Number.isInteger(n) && n > 0) return { ok: true, value: n }
-  return { ok: false }
-}
-
-function parseTopicCode(raw: unknown): Parsed<string> {
-  if (raw === undefined || raw === null) return { ok: true, value: DEFAULT_PART3_TOPIC }
-  if (typeof raw === 'string' && raw.length > 0) return { ok: true, value: raw }
-  return { ok: false }
-}
+import {
+  DEFAULT_PART1_COUNT,
+  DEFAULT_PART2_COUNT,
+  DEFAULT_PART3_TOPIC,
+  readPartCount,
+  readPartTopic,
+  VFR_RT_P3_PER_SUBTOPIC,
+} from '@/lib/vfr-rt/parts-config'
 
 /**
  * Total questions start_vfr_rt_exam_session will draw for a fully-stocked pool:
@@ -54,14 +30,14 @@ export async function getVfrRtExamQuestionCount(subjectId: string): Promise<numb
   if (!config) return null
 
   const parts: unknown = config.parts_config
-  const p1 = parseCount(partField(parts, 'part1', 'count'), DEFAULT_PART1_COUNT)
-  const p2 = parseCount(partField(parts, 'part2', 'count'), DEFAULT_PART2_COUNT)
-  const topicCode = parseTopicCode(partField(parts, 'part3', 'topic_code'))
+  const p1 = readPartCount(parts, 'part1', DEFAULT_PART1_COUNT)
+  const p2 = readPartCount(parts, 'part2', DEFAULT_PART2_COUNT)
+  const topicCode = readPartTopic(parts, 'part3', DEFAULT_PART3_TOPIC)
   if (!p1.ok || !p2.ok || !topicCode.ok) return null
 
   const subtopicCount = await countPart3Subtopics(subjectId, topicCode.value)
   if (subtopicCount === null || subtopicCount === 0) return null
-  return p1.value + p2.value + PART3_PER_SUBTOPIC * subtopicCount
+  return p1.value + p2.value + VFR_RT_P3_PER_SUBTOPIC * subtopicCount
 }
 
 async function countPart3Subtopics(subjectId: string, topicCode: string): Promise<number | null> {

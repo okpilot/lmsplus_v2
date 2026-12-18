@@ -2,14 +2,26 @@
 
 import { useState } from 'react'
 import { CardList } from '@/components/ui/card'
+import { VFR_RT_SUBJECT_CODE } from '@/lib/vfr-rt/parts-config'
 import type { SubjectWithConfig } from '../types'
+import type { VfrRtConfigView } from '../vfr-rt-queries'
 import { ConfigFormDialog } from './config-form-dialog'
 import { SubjectConfigCard } from './subject-config-card'
+import { VfrRtConfigDialog } from './vfr-rt-config-dialog'
 
-type Props = { subjects: SubjectWithConfig[] }
+type Props = { subjects: SubjectWithConfig[]; vfrRt?: VfrRtConfigView | null }
 
-export function ExamConfigPageShell({ subjects }: Readonly<Props>) {
+function vfrRtSummary(subject: SubjectWithConfig, view: VfrRtConfigView | null | undefined) {
+  if (subject.code !== VFR_RT_SUBJECT_CODE || !subject.config) return undefined
+  const fixed = '30 min · 75 % each part'
+  return view?.pools ? `${view.pools.total} Q · ${fixed}` : fixed
+}
+
+export function ExamConfigPageShell({ subjects, vfrRt }: Readonly<Props>) {
   const [editingSubject, setEditingSubject] = useState<SubjectWithConfig | null>(null)
+  const close = (open: boolean) => {
+    if (!open) setEditingSubject(null)
+  }
 
   return (
     <>
@@ -19,20 +31,28 @@ export function ExamConfigPageShell({ subjects }: Readonly<Props>) {
             <SubjectConfigCard
               key={subject.id}
               subject={subject}
+              summary={vfrRtSummary(subject, vfrRt)}
               onEdit={() => setEditingSubject(subject)}
             />
           ))}
         </CardList>
       )}
 
-      {editingSubject && (
+      {editingSubject?.code === VFR_RT_SUBJECT_CODE && (
+        <VfrRtConfigDialog
+          key={editingSubject.id}
+          subject={editingSubject}
+          view={vfrRt ?? null}
+          open={true}
+          onOpenChange={close}
+        />
+      )}
+      {editingSubject && editingSubject.code !== VFR_RT_SUBJECT_CODE && (
         <ConfigFormDialog
           key={editingSubject.id}
           subject={editingSubject}
           open={true}
-          onOpenChange={(open) => {
-            if (!open) setEditingSubject(null)
-          }}
+          onOpenChange={close}
         />
       )}
     </>

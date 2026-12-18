@@ -258,3 +258,17 @@ describe('SubjectConfigCard bare buttons (S4a AC 2)', () => {
     }
   })
 })
+
+describe('SubjectConfigCard summary override', () => {
+  it('shows the given summary instead of the stored values', () => {
+    render(
+      <SubjectConfigCard
+        subject={subjectWithConfig}
+        onEdit={vi.fn()}
+        summary="25 Q · 30 min · 75 % each part"
+      />,
+    )
+    expect(screen.getByText('25 Q · 30 min · 75 % each part')).toBeInTheDocument()
+    expect(screen.queryByText(/50 Q/)).toBeNull()
+  })
+})

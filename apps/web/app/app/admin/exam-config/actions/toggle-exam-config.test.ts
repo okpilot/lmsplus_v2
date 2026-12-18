@@ -9,6 +9,13 @@ const mockFrom = vi.hoisted(() => vi.fn())
 vi.mock('next/cache', () => ({ revalidatePath: mockRevalidatePath }))
 vi.mock('@/lib/auth/require-admin', () => ({ requireAdmin: mockRequireAdmin }))
 
+const mockGetPools = vi.hoisted(() => vi.fn())
+const mockShortfalls = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/queries/vfr-rt-pools', () => ({
+  getVfrRtPools: mockGetPools,
+  vfrRtShortfalls: mockShortfalls,
+}))
+
 // ---- Subject under test ---------------------------------------------------
 
 import { toggleExamConfig } from './toggle-exam-config'
@@ -45,9 +52,11 @@ function buildEnableChain({
   distData = [{ question_count: 10 }] as { question_count: number }[] | null,
   updateError = null,
   updateData = [{ id: CONFIG_ID }] as { id: string }[] | null,
+  subjectCode = 'AGK',
 }: {
+  subjectCode?: string
   configError?: FakeError
-  configData?: { id: string; total_questions: number } | null
+  configData?: { id: string; total_questions: number; parts_config?: unknown } | null
   distError?: FakeError
   distData?: { question_count: number }[] | null
   updateError?: FakeError
@@ -80,7 +89,16 @@ function buildEnableChain({
     }),
   }
 
+  const subjectLookupChain = {
+    select: vi.fn().mockReturnValue({
+      eq: vi.fn().mockReturnValue({
+        maybeSingle: vi.fn().mockResolvedValue({ data: { code: subjectCode }, error: null }),
+      }),
+    }),
+  }
+
   mockFrom.mockImplementation((table: string) => {
+    if (table === 'easa_subjects') return subjectLookupChain
     if (table === 'exam_config_distributions') return distLookupChain
     return configLookupChain
   })
@@ -307,5 +325,71 @@ describe('toggleExamConfig exam_config_in_use refusal (AC-56)', () => {
     expect(result.success).toBe(false)
     if (result.success) return
     expect(result.error).toBe('Failed to update exam status')
+  })
+})
+
+describe('toggleExamConfig for the VFR RT subject', () => {
+  const FULL_POOLS = { total: 25 }
+
+  it('enables a row that has no distributions when the pools are full', async () => {
+    mockAdmin()
+    mockGetPools.mockResolvedValue(FULL_POOLS)
+    mockShortfalls.mockReturnValue([])
+    buildEnableChain({
+      subjectCode: 'RT',
+      configData: { id: CONFIG_ID, total_questions: 25, parts_config: {} },
+      distData: [],
+    })
+
+    const result = await toggleExamConfig(VALID_ENABLE)
+
+    expect(result).toEqual({ success: true })
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/app/admin/exam-config')
+  })
+
+  it('enables a row whose distributions do not match the total when the pools are full', async () => {
+    mockAdmin()
+    mockGetPools.mockResolvedValue(FULL_POOLS)
+    mockShortfalls.mockReturnValue([])
+    buildEnableChain({
+      subjectCode: 'RT',
+      configData: { id: CONFIG_ID, total_questions: 25, parts_config: {} },
+      distData: [{ question_count: 7 }],
+    })
+
+    expect(await toggleExamConfig(VALID_ENABLE)).toEqual({ success: true })
+  })
+
+  it.each([
+    ['Short: Part 1 (P1_ACRONYMS): 5 questions, 8 needed.'],
+    ['Short: Part 3, P3_EMERGENCY Emergency: 1 questions, 2 needed.'],
+  ])('refuses to enable when a pool is short: %s', async (line) => {
+    mockAdmin()
+    mockGetPools.mockResolvedValue(FULL_POOLS)
+    mockShortfalls.mockReturnValue([line])
+    buildEnableChain({
+      subjectCode: 'RT',
+      configData: { id: CONFIG_ID, total_questions: 25, parts_config: {} },
+      distData: [],
+    })
+
+    const result = await toggleExamConfig(VALID_ENABLE)
+
+    expect(result).toEqual({ success: false, error: `Cannot turn on exam mode. ${line}` })
+    expect(mockRevalidatePath).not.toHaveBeenCalled()
+  })
+
+  it('refuses to enable when the stored part settings are invalid', async () => {
+    mockAdmin()
+    buildEnableChain({
+      subjectCode: 'RT',
+      configData: { id: CONFIG_ID, total_questions: 25, parts_config: { part2: { count: 'x' } } },
+      distData: [],
+    })
+
+    expect(await toggleExamConfig(VALID_ENABLE)).toEqual({
+      success: false,
+      error: 'The VFR RT part settings saved for this school are not valid.',
+    })
   })
 })
