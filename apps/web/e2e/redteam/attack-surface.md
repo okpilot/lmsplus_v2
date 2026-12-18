@@ -496,6 +496,10 @@
 | SC | GET-api-quiz-session-answer-peer-student-same-org-admin-foreign-session-id | MEDIUM | quiz-session-answer-route.spec.ts | BLOCKED | #2198 | idor |
 | SD | GET-api-quiz-session-answer-ended-saved-discarded-session-live-internal-exam | HIGH | quiz-session-answer-route.spec.ts | BLOCKED | #2198 | answer-oracle |
 | SE | GET-api-quiz-session-answer-discovery-session-soft-deleted-student-live-cookie | MEDIUM | quiz-session-answer-route.spec.ts | BLOCKED | #2198 | soft-delete-bypass |
+| SF | saveVfrRtExamConfig-server-action-replay-student-exam-config-and-dashboard-urls | HIGH | exam-config-vfr-rt-save-replay.spec.ts | BLOCKED | #2206 | privilege-escalation |
+| SG | saveVfrRtExamConfig-admin-replay-extra-keys-time-pass-org-parts | MEDIUM | exam-config-vfr-rt-save-replay.spec.ts | BLOCKED | #2206 | mass-assignment |
+| SH | saveVfrRtExamConfig-cross-org-admin-rt-subject-enable | HIGH | exam-config-vfr-rt-save-replay.spec.ts | BLOCKED | #2206 | cross-tenant |
+| SI | exam_configs-student-direct-update-rt-row-enabled-parts_config | MEDIUM | exam-config-vfr-rt-save-replay.spec.ts | BLOCKED | #2206 | rls-bypass |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
