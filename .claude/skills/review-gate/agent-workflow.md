@@ -138,7 +138,7 @@ then ONCE per branch, in this order:
 ### Red-Team Agent Trigger (conditional)
 After the review loop ends, check whether the BRANCH DIFF includes any of these paths: `supabase/migrations/**`, `packages/db/src/**`, `apps/web/app/app/quiz/actions/**`, `apps/web/app/auth/**`, `apps/web/app/**/route.ts`, `apps/web/proxy.ts`, `docs/security.md`, `.github/review/security-rules.md`, `.github/workflows/secret-scan.yml`, `.gitleaks.toml`, `.gitleaksignore`, `.github/workflows/claude-review.yml`.
 `agent-red-team.md` adds ONE path for its own trigger — `apps/web/e2e/redteam/` — and `/fullpush` § Actions step 7b honours it too; a spec-only change runs the agent while matching nothing above.
-If yes, run red-team (opus) — maps changes to specs, then attacks the local stack: chases every new/changed primitive through the whole app, and for each proven exploit writes + runs a failing spec under `apps/web/e2e/redteam/` as evidence. Unproven gaps still get a coverage-gap report. If it flags affected specs, run `pnpm --filter @repo/web e2e:redteam`.
+If yes, run red-team (opus) — maps changes to specs, then attacks the local stack: chases every new/changed primitive through the whole app, and for each proven exploit writes + runs a failing spec under `apps/web/e2e/redteam/` as evidence. Unproven gaps still get a coverage-gap report. If it flags affected specs, run those specs: `pnpm --filter @repo/web e2e:redteam e2e/redteam/<name>.spec.ts …`.
 
 ## The branch diff is the review artifact
 § Pre-Push Review Gate is the one review pass, on every branch whatever its commit count. Cross-commit defects are only visible here: a test assertion against prod code from another commit, a doc matrix against an earlier schema change, an error-handling pattern split across commits.
@@ -264,7 +264,7 @@ A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/**/*.md`, `CL
 | `.claude/agents/*.md` | `security-auditor.md` is the BLOCKING pre-push gate |
 | `.claude/commands/*.md` | slash commands restate some gate rules (e.g. `fullpush.md` § Actions 7b red-team path set, `wrapup.md` red-team write scope) |
 | `.claude/skills/**/*.md` (recursive) | loaded as write-time guidance; enumerate at sweep time with `find .claude/skills -name '*.md'` |
-| `.claude/hooks/*.sh` | **executable mirrors** — `run-security-auditor.sh` pins the auditor's `--model` sonnet literal, a restatement of the `agent-critic.md` model-tier rule that `.claude/pipeline.json` `modelLiteralSites` asserts. Not `.md`, so doc-shaped greps miss them |
+| `.claude/hooks/*.sh`, `*.js` | **executable mirrors** — `guard-bash.js` carries the refusal text for the Playwright spec-path rule; `run-security-auditor.sh` pins the auditor's `--model` sonnet literal, a restatement of the `agent-critic.md` model-tier rule that `.claude/pipeline.json` `modelLiteralSites` asserts. Not `.md`, so doc-shaped greps miss them |
 | `package.json` | the artifact `.claude/skills/dependency-bump/SKILL.md`'s `pnpm.overrides` paragraph asserts about |
 | any OTHER binding doc that re-states the mechanics — notably `docs/database.md` | a CLASS, not a path. Enumerate by asking "what else asserts this claim?" |
 

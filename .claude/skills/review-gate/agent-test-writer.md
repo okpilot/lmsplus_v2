@@ -7,7 +7,7 @@ Writes Vitest unit and integration tests for the functions and React components 
 - Let the agent discover gaps — it often finds untested files.
 - Commit new tests in the round's ONE pooled fixup commit, alongside every other agent's applied findings, after verifying they pass (`agent-workflow.md § PR Batching`). Not a commit of their own.
 - If a new test reveals a bug in production code, treat it as an ISSUE — fix production code first, then commit the test.
-- Run `pnpm test` after committing the agent's tests to confirm nothing regressed; run the new specs too.
+- Run `pnpm test` after committing the agent's tests to confirm nothing regressed; run the new or changed specs, each by path.
 - Tier 2: review spec titles — describe behavior, not implementation (`.claude/skills/code-style/testing.md` §7 Test Naming).
 - A helper the agent added or changed → re-run test-writer next round for its Vitest unit test (`.claude/skills/code-style/testing.md` §7 E2E Spec Hermiticity item 5).
 - After test-writer has landed, check `git status --porcelain --untracked-files=all` and reject any path outside its scope: co-located `*.test.*` files, plus files under `apps/web/e2e/` excluding `redteam/`. The scope is brief-enforced, not hook-enforced.

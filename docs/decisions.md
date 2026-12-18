@@ -336,3 +336,4 @@
 ## 341 — 2026-12-16 — The student Internal Exam page lists sitting codes only; a code without a sitting is dropped by `listAvailableInternalExams`. #1771 #1841 #1829
 ## 342 — 2026-12-17 — In CI, check-decisions-ledger.mjs and check-docs-freshness.mjs run with --base-merge-parent: the base is HEAD^1 of the pull_request merge checkout (exit 2 when HEAD has no second parent) and waivers come from the non-merge commits in HEAD^1..HEAD; run-ci-lint maps the flag to --base origin/master locally; commit-msg mode is unchanged; amends the CI half of 147. #2026
 ## 343 — 2026-12-17 — The spec-workflow MCP, `/specinit` and the steering docs are removed; plans live in `.work/`; `.spec-workflow/specs/*` stays gitignored for local folders. #2199
+## 344 — 2026-12-17 — Locally, Playwright runs only named new, changed or failing specs; guard-bash.js refuses a Playwright run naming no spec file; full suites run on GitHub CI (E2E Tests (Playwright), Red Team Specs). #2209

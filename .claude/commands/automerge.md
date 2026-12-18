@@ -26,7 +26,7 @@ Run every stage per `.claude/skills/review-gate/agent-workflow.md` § Plan Valid
 
 The review loop (`.claude/skills/review-gate/agent-workflow.md` § Pre-Push Review Gate) is the pre-push gate and reads the full branch diff; there is no separate PR-level sweep.
 
-- **`/fullpush`** — run the full self-audit + read-only lint + check-types + full test suite + build, plus conditional migration / e2e / **mandatory red-team** when those paths changed.
+- **`/fullpush`** — run the full self-audit + read-only lint + check-types + full test suite + build, plus conditional migration, and the new, changed or failing E2E and red-team specs (full suites on CI).
 - **Push** — NEVER push to `master`; always a feature branch + PR. The pre-push hook (security-auditor + dep audit) must pass — NEVER bypass it. After every successful push, with no further round pending, run `/fullpush` § Actions step 11.
 - **Open the PR** — descriptive title + body (summary, verification, deferred follow-ups). End the body with the Claude Code attribution line.
 

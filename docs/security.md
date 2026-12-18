@@ -377,10 +377,10 @@ ORDER BY tablename, policyname;
 ### Red-Team Testing
 After schema or Server Action changes, verify RLS actually enforces tenant isolation:
 ```bash
-pnpm --filter @repo/web e2e:redteam
+pnpm --filter @repo/web e2e:redteam e2e/redteam/<name>.spec.ts
 ```
 
-This runs a suite of adversarial tests that exploit cross-tenant access, RLS bypass, session forgery, and other attack vectors. If a test fails, the defense doesn't hold — treat as blocking.
+The adversarial specs exploit cross-tenant access, RLS bypass, session forgery, and other attack vectors. Run the new, changed or failing specs locally; the full suite runs on GitHub CI (`Red Team Specs`, required). A failing spec blocks.
 
 ### Multiple Permissive SELECT Policies — RPCs Must Scope Explicitly
 
