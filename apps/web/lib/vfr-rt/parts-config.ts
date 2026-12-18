@@ -4,11 +4,11 @@ export const VFR_RT_PART_PASS_MARK = 75
 // Part 3 draws this many questions per subtopic (start_vfr_rt_exam_session v_p3_per_sub).
 export const VFR_RT_P3_PER_SUBTOPIC = 2
 
-export const DEFAULT_PART1_COUNT = 8
-export const DEFAULT_PART2_COUNT = 9
+const DEFAULT_PART1_COUNT = 8
+const DEFAULT_PART2_COUNT = 9
 export const DEFAULT_PART1_TOPIC = 'P1_ACRONYMS'
 export const DEFAULT_PART2_TOPIC = 'P2_DIALOG'
-export const DEFAULT_PART3_TOPIC = 'P3_MC'
+const DEFAULT_PART3_TOPIC = 'P3_MC'
 
 export type VfrRtParts = {
   p1: { topicCode: string; need: number }
@@ -43,11 +43,11 @@ export function parseTopicCode(raw: unknown, fallback: string): Parsed<string> {
   return { ok: false }
 }
 
-export function readPartCount(parts: unknown, part: string, fallback: number): Parsed<number> {
+function readPartCount(parts: unknown, part: string, fallback: number): Parsed<number> {
   return parseCount(partField(parts, part, 'count'), fallback)
 }
 
-export function readPartTopic(parts: unknown, part: string, fallback: string): Parsed<string> {
+function readPartTopic(parts: unknown, part: string, fallback: string): Parsed<string> {
   return parseTopicCode(partField(parts, part, 'topic_code'), fallback)
 }
 

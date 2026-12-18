@@ -112,6 +112,6 @@ test.describe('Admin Exam Config — VFR RT', () => {
     await page.reload()
     const card = page.getByRole('button', { name: RT_NAME })
     await expect(card).toContainText(`${total} Q · 30 min · 75 % each part`)
-    await expect(page.getByText('Enabled').first()).toBeVisible()
+    await expect(page.getByRole('switch', { name: `Exam mode for ${RT_NAME}` })).toBeChecked()
   })
 })

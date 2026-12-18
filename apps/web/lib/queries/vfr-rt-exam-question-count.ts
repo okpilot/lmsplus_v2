@@ -1,12 +1,5 @@
 import { createServerSupabaseClient } from '@repo/db/server'
-import {
-  DEFAULT_PART1_COUNT,
-  DEFAULT_PART2_COUNT,
-  DEFAULT_PART3_TOPIC,
-  readPartCount,
-  readPartTopic,
-  VFR_RT_P3_PER_SUBTOPIC,
-} from '@/lib/vfr-rt/parts-config'
+import { resolveVfrRtParts, VFR_RT_P3_PER_SUBTOPIC } from '@/lib/vfr-rt/parts-config'
 
 /**
  * Total questions start_vfr_rt_exam_session will draw for a fully-stocked pool:
@@ -29,15 +22,12 @@ export async function getVfrRtExamQuestionCount(subjectId: string): Promise<numb
   }
   if (!config) return null
 
-  const parts: unknown = config.parts_config
-  const p1 = readPartCount(parts, 'part1', DEFAULT_PART1_COUNT)
-  const p2 = readPartCount(parts, 'part2', DEFAULT_PART2_COUNT)
-  const topicCode = readPartTopic(parts, 'part3', DEFAULT_PART3_TOPIC)
-  if (!p1.ok || !p2.ok || !topicCode.ok) return null
+  const parts = resolveVfrRtParts(config.parts_config)
+  if (!parts) return null
 
-  const subtopicCount = await countPart3Subtopics(subjectId, topicCode.value)
+  const subtopicCount = await countPart3Subtopics(subjectId, parts.p3TopicCode)
   if (subtopicCount === null || subtopicCount === 0) return null
-  return p1.value + p2.value + VFR_RT_P3_PER_SUBTOPIC * subtopicCount
+  return parts.p1.need + parts.p2.need + VFR_RT_P3_PER_SUBTOPIC * subtopicCount
 }
 
 async function countPart3Subtopics(subjectId: string, topicCode: string): Promise<number | null> {
