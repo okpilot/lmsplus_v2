@@ -17,7 +17,7 @@ import { VfrRtConfigDialog } from './vfr-rt-config-dialog'
 // ---- Fixtures --------------------------------------------------------------
 
 const S12 = 'All question pools are full.'
-const S14 = 'Exam mode cannot be turned on. Add the missing questions first.'
+const S14 = 'Exam mode cannot be turned on. Fix the question pools below first.'
 const S16 = 'Failed to check VFR RT question pools'
 const S17 = 'The VFR RT part settings saved for this school are not valid.'
 const S20 = 'There is no VFR RT exam to turn off. Turn on exam mode to save.'

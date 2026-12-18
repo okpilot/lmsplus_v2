@@ -6,7 +6,7 @@ export const VFR_RT_TEXT = {
   noRowToTurnOff: 'There is no VFR RT exam to turn off. Turn on exam mode to save.',
   poolsUnreadable: 'Failed to check VFR RT question pools',
   partsInvalid: 'The VFR RT part settings saved for this school are not valid.',
-  cannotTurnOn: 'Exam mode cannot be turned on. Add the missing questions first.',
+  cannotTurnOn: 'Exam mode cannot be turned on. Fix the question pools below first.',
   timeLimit: `Time limit: ${MINUTES} minutes`,
   passMark: `Pass: ${VFR_RT_PART_PASS_MARK} % or more in each part.`,
   summary: `${MINUTES} min · ${VFR_RT_PART_PASS_MARK} % each part`,
