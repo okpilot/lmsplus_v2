@@ -262,3 +262,34 @@ allows(
   '--update-snapshots with a separate value before one spec',
   `${W} exec playwright test --update-snapshots all e2e/x.spec.ts`,
 )
+
+// Turbo detection: the word `turbo` as an argument must not hide an e2e script run.
+// GROUP: guard-bash-playwright-turbo-tasks, guard-bash-playwright-script, guard-bash-playwright-off, guard-bash-playwright-turbo-fallthrough
+blocks('turbo as a --grep value', `${W} e2e --grep turbo`)
+// GROUP: guard-bash-playwright-turbo-tasks, guard-bash-playwright-script, guard-bash-playwright-off, guard-bash-playwright-turbo-fallthrough
+blocks('turbo as a trailing argument of the root e2e script', 'pnpm e2e turbo')
+// GROUP: guard-bash-playwright-turbo-tasks, guard-bash-playwright-script, guard-bash-playwright-off
+blocks('turbo run with a package-qualified e2e task', 'turbo run @repo/web#e2e')
+// GROUP: guard-bash-playwright-turbo-tasks, guard-bash-playwright-script, guard-bash-playwright-off
+blocks(
+  'pnpm turbo run with a package-qualified e2e:redteam task',
+  'pnpm turbo run @repo/web#e2e:redteam',
+)
+// GROUP: guard-bash-playwright-turbo-tasks, guard-bash-playwright-script, guard-bash-playwright-off
+blocks('npx turbo run lint and e2e tasks', 'npx turbo run lint e2e')
+// GROUP: guard-bash-playwright-turbo-tasks, guard-bash-playwright-script, guard-bash-playwright-off
+blocks('pnpm -w turbo run build and e2e tasks', 'pnpm -w turbo run build e2e')
+
+// GROUP: guard-bash-always-blocks
+allows(
+  'e2e script with turbo as a --grep value and one spec',
+  `${W} e2e --grep turbo e2e/a.spec.ts`,
+)
+// GROUP: guard-bash-always-blocks
+allows('turbo run with a package-qualified build task', 'turbo run @repo/web#build')
+// GROUP: guard-bash-always-blocks
+allows('pnpm turbo run build', 'pnpm turbo run build')
+// GROUP: guard-bash-always-blocks
+allows('pnpm -w turbo run build', 'pnpm -w turbo run build')
+// GROUP: guard-bash-always-blocks
+allows('pnpm turbo run lint with a --filter value', 'pnpm turbo run lint --filter @repo/web')

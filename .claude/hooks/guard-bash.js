@@ -51,14 +51,14 @@
  * `for ((...))` or `$[ ]` is read as a heredoc: with no terminator line the command is refused;
  * the lines up to a matching terminator are not checked.
  * Playwright refusal (#2209): a `playwright test` run (direct, behind a package runner or turbo, an `e2e`,
- * `e2e:*` script or `turbo run <tasks incl. e2e>`) is refused unless it has --list/--help or every positional is one
+ * `e2e:*` script or `turbo run <tasks incl. e2e>`, a task written `<pkg>#e2e`) is refused unless it has --list/--help or every positional is one
  * spec file relative to apps/web (`e2e/<name>.spec.ts`, `e2e/redteam/<name>.spec.ts`, optional
  * `:line`). Covered: `playwright test` anywhere in a runner's arguments, runner options before the script
  * (`pnpm -w e2e`), `yarn workspace <name> e2e`, every turbo task before `--`, and a shell string behind a runner
  * (`exec -c`, `--shell-mode`, `--call`, `exec sh -c`) which is parsed as its own command.
  * Not covered: `node .../@playwright/test/cli.js test`, a package script elsewhere that
  * calls playwright, a command in a variable, shell aliases, an unknown option whose value looks like a spec path,
- * an e2e script behind `npx`, a shell behind `npx -p <pkg>`, a spec argument whose `.` is read as a regex wildcard by
+ * an e2e script behind `npx`, `pnpm run "/^e2e/"`, `pnpm recursive run e2e`, `yarn workspaces foreach run e2e`, `npx @playwright/test test`, a shell behind `npx -p <pkg>`, a spec argument whose `.` is read as a regex wildcard by
  * Playwright (dots in place of letters; deliberate obfuscation; check: 320 real spec paths as unanchored gi regexes
  * give 0 cross-matches), a command run through a package runner (`pnpm exec ...`, `npx ...`) is not re-checked: #2214.
  */
@@ -850,8 +850,9 @@ function playwrightTestArgs(name, args) {
   if (t >= 0) {
     const d = args.indexOf('--', t)
     const tasks = args.slice(t, d < 0 ? undefined : d).filter((a) => !a.startsWith('-'))
-    if (!tasks.some((a) => E2E_SCRIPT.test(a))) return null
-    return d >= 0 ? args.slice(d + 1) : []
+    if (tasks.some((a) => E2E_SCRIPT.test(a.replace(/^[^#]*#/, ''))))
+      return d >= 0 ? args.slice(d + 1) : []
+    if (isTurbo) return null
   }
   return NPX_LIKE.has(name) ? null : e2eScriptArgs(args)
 }

@@ -1127,14 +1127,24 @@
     },
     {
       "id": "guard-bash-playwright-turbo-tasks",
-      "find": "if (!tasks.some((a) => E2E_SCRIPT.test(a))) return null",
-      "replace": "if (!E2E_SCRIPT.test(tasks[1] ?? '')) return null",
+      "find": "if (tasks.some((a) => E2E_SCRIPT.test(a.replace(/^[^#]*#/, ''))))",
+      "replace": "if (E2E_SCRIPT.test((tasks[1] ?? '').replace(/^[^#]*#/, '')))",
       "expectRed": [
         "refuses a Playwright run naming no spec: turbo run with an output-logs option value",
         "refuses a Playwright run naming no spec: turbo run build and e2e tasks",
         "refuses a Playwright run naming no spec: pnpm turbo run lint and e2e tasks"
       ],
       "note": "Only the first turbo task is checked for the e2e script."
+    },
+    {
+      "id": "guard-bash-playwright-turbo-fallthrough",
+      "find": "if (isTurbo) return null",
+      "replace": "return null",
+      "expectRed": [
+        "refuses a Playwright run naming no spec: turbo as a --grep value",
+        "refuses a Playwright run naming no spec: turbo as a trailing argument of the root e2e script"
+      ],
+      "note": "A package-runner command that mentions turbo but names no e2e turbo task no longer falls through to the e2e script check."
     },
     {
       "id": "guard-bash-playwright-list-flag",
