@@ -430,18 +430,14 @@ describe('RPC: start_discovery (#1548)', () => {
       expect(error?.message).toContain('another_session_active')
     })
 
-    it('keeps today empty result on an empty draw while the exam is overdue and not ended', async () => {
+    it('raises another_session_active on an empty draw while the exam is overdue and not ended', async () => {
       await insertExam({
         time_limit_seconds: 60,
         started_at: new Date(Date.now() - 2 * 3600_000).toISOString(),
       })
       const { data, error } = await start(studentClient, empty())
-      expect(error).toBeNull()
-      expect(requireRpcResult<DiscoveryResult>(data, 'overdue exam, empty draw')).toEqual({
-        session_id: null,
-        questions: [],
-        flagged_ids: [],
-      })
+      expect(error?.message).toContain('another_session_active')
+      expect(data).toBeNull()
     })
 
     it('keeps today empty result on an empty draw while a quick_quiz is live', async () => {
