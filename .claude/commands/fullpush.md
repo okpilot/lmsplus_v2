@@ -64,7 +64,8 @@ After answering the checklist:
     RAW=$(git diff --name-status -M origin/master...HEAD) || { echo 'diff failed — ABORT'; exit 1; }
     CHANGED=$(printf '%s\n' "$RAW" | cut -f2- | tr '\t' '\n')
     # Existing spec files in the diff, printed as `SPEC <path relative to apps/web>`.
-    printf '%s\n' "$CHANGED" | grep -E '^apps/web/e2e/(redteam/)?[^/]+\.spec\.ts$' | while read -r f; do [ -f "$f" ] && echo "SPEC ${f#apps/web/}"; done
+    TOP=$(git rev-parse --show-toplevel) || { echo 'rev-parse failed — ABORT'; exit 1; }
+    printf '%s\n' "$CHANGED" | grep -E '^apps/web/e2e/(redteam/)?[^/]+\.spec\.ts$' | while read -r f; do [ -f "$TOP/$f" ] && echo "SPEC ${f#apps/web/}"; done
     printf '%s\n' "$CHANGED"
     ```
     Steps 6, 7 and 7b then match against the paths 5b printed — a shell variable does not survive into a later Bash call. Do NOT re-run the diff per step. A guarded diff that EXITS non-zero aborts (above); a diff that succeeds with zero paths is a legitimate no-op that PROCEEDS and matches no conditional — branch on the exit code, never on emptiness (see `.claude/skills/review-gate/agent-workflow.md` § "Always diff against `origin/master`, never the bare local `master`"). 7b (Red Team) is MANDATORY: on a stale, unresolvable, or errored base an unguarded conditional silently evaluates false and the required gate is skipped (see `.claude/skills/review-gate/agent-workflow.md` § "Always diff against `origin/master`, never the bare local `master`").

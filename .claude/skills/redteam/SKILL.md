@@ -67,7 +67,8 @@ pnpm --filter @repo/web e2e:redteam e2e/redteam/<name>.spec.ts
 Do not run anything locally. Skip steps 0, 2, 3. Capture first; on non-zero exit abort with a message:
 
 ```bash
-out="$(gh run list --workflow redteam.yml --branch "$(git branch --show-current)" --limit 1 --json status,conclusion,url,headSha,createdAt)" || { echo "gh run list failed"; exit 1; }
+b=$(git branch --show-current) || { echo "git branch failed"; exit 1; }; [ -n "$b" ] || { echo "detached HEAD — no branch"; exit 1; }
+out="$(gh run list --workflow redteam.yml --branch "$b" --limit 1 --json status,conclusion,url,headSha,createdAt)" || { echo "gh run list failed"; exit 1; }
 ```
 
 Report `status`, `conclusion`, `headSha` and `url`. Empty `[]`: say the branch has no `Red Team Specs` run.
