@@ -119,6 +119,8 @@ describe('RPC: quiz progress — save answer, position and read', () => {
     expect(error).toBeNull()
     expect(Object.keys(columns as Record<string, unknown>).sort()).toEqual([
       'answer',
+      'answer_device_id',
+      'answer_seq',
       'answered_at',
       'question_id',
       'session_id',

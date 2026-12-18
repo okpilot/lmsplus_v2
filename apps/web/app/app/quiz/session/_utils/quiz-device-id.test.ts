@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { _resetQuizDeviceId, getQuizDeviceId } from './quiz-device-id'
+import { _resetQuizDeviceId, getQuizDeviceId, nextAnswerSeq } from './quiz-device-id'
 
 const V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
@@ -36,5 +36,18 @@ describe('getQuizDeviceId', () => {
     vi.stubGlobal('crypto', { getRandomValues })
     expect(getQuizDeviceId()).toBe('ffffffff-ffff-4fff-bfff-ffffffffffff')
     expect(getRandomValues).toHaveBeenCalledOnce()
+  })
+})
+
+describe('nextAnswerSeq', () => {
+  it('counts up from 1 within a page load', () => {
+    expect([nextAnswerSeq(), nextAnswerSeq(), nextAnswerSeq()]).toEqual([1, 2, 3])
+  })
+
+  it('starts again from 1 on a new page load', () => {
+    nextAnswerSeq()
+    nextAnswerSeq()
+    _resetQuizDeviceId()
+    expect(nextAnswerSeq()).toBe(1)
   })
 })

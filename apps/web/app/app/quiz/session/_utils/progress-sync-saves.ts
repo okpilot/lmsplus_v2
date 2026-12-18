@@ -5,7 +5,7 @@ import {
   fireProgressSave,
   type SaveOutcome,
 } from './progress-save'
-import { getQuizDeviceId } from './quiz-device-id'
+import { getQuizDeviceId, nextAnswerSeq } from './quiz-device-id'
 import { failedAnswers, settleAnswerSend, trackAnswerSend } from './unsaved-answers'
 
 type SaveHandlers = {
@@ -51,12 +51,14 @@ type AnswerSaveOpts = SaveHandlers & {
 
 /** Fires the background answer save and resolves its outcome; a draft carrying no answer saves nothing. */
 export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SaveOutcome | undefined> {
+  // Each user save gets a new seq; a re-send reuses its input, so it keeps its seq.
   const input = buildAnswerInput({
     sessionId: opts.sessionId,
     deviceId: getQuizDeviceId(),
     questionId: opts.questionId,
     draft: opts.draft,
     timeSpentMs: Date.now() - opts.startedAt,
+    seq: nextAnswerSeq(),
   })
   if (!input) return Promise.resolve(undefined)
   const { sessionId, questionId } = opts

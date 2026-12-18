@@ -1443,6 +1443,8 @@ export type Database = {
       quiz_session_progress: {
         Row: {
           answer: Json | null
+          answer_device_id: string | null
+          answer_seq: number | null
           answered_at: string | null
           question_id: string
           session_id: string
@@ -1452,6 +1454,8 @@ export type Database = {
         }
         Insert: {
           answer?: Json | null
+          answer_device_id?: string | null
+          answer_seq?: number | null
           answered_at?: string | null
           question_id: string
           session_id: string
@@ -1461,6 +1465,8 @@ export type Database = {
         }
         Update: {
           answer?: Json | null
+          answer_device_id?: string | null
+          answer_seq?: number | null
           answered_at?: string | null
           question_id?: string
           session_id?: string
@@ -3069,10 +3075,11 @@ export type Database = {
           p_answer: Json
           p_device_id: string
           p_question_id: string
+          p_seq?: number
           p_session_id: string
           p_time_spent_ms: number
         }
-        Returns: undefined
+        Returns: string
       }
       save_quiz_for_later: {
         Args: { p_device_id: string; p_session_id: string }

@@ -77,6 +77,7 @@ function answerFor(sessionId: string, deviceId: string, over: Record<string, unk
     deviceId,
     answer: { selectedOptionId: 'c' },
     timeSpentMs: 1500,
+    seq: 1,
     ...over,
   }
 }
@@ -143,7 +144,10 @@ describe('quiz progress actions (app-layer integration)', () => {
   it('stores the claimed device and the saved answer with its visit time', async () => {
     const sessionId = await openSession()
     expect(await claimQuizSession({ sessionId, deviceId: DEVICE_A })).toEqual({ success: true })
-    expect(await saveQuizAnswer(answerFor(sessionId, DEVICE_A))).toEqual({ success: true })
+    expect(await saveQuizAnswer(answerFor(sessionId, DEVICE_A))).toEqual({
+      success: true,
+      stale: false,
+    })
 
     expect((await sessionRow(sessionId)).active_device_id).toBe(DEVICE_A)
     expect(await progressRow(sessionId, questionIds[0] as string)).toEqual({
@@ -154,7 +158,10 @@ describe('quiz progress actions (app-layer integration)', () => {
 
   it('keeps the first save on a session nobody has claimed yet', async () => {
     const sessionId = await openSession()
-    expect(await saveQuizAnswer(answerFor(sessionId, DEVICE_B))).toEqual({ success: true })
+    expect(await saveQuizAnswer(answerFor(sessionId, DEVICE_B))).toEqual({
+      success: true,
+      stale: false,
+    })
     expect((await sessionRow(sessionId)).active_device_id).toBeNull()
     expect(await progressRow(sessionId, questionIds[0] as string)).toEqual({
       answer: { selected_option_id: 'c' },
@@ -178,7 +185,10 @@ describe('quiz progress actions (app-layer integration)', () => {
     expect((await progressRow(sessionId, questionIds[0] as string))?.answer).toEqual({
       selected_option_id: 'c',
     })
-    expect(await saveQuizAnswer(answerFor(sessionId, DEVICE_B))).toEqual({ success: true })
+    expect(await saveQuizAnswer(answerFor(sessionId, DEVICE_B))).toEqual({
+      success: true,
+      stale: false,
+    })
   })
 
   it('saves position, pins and the visit time of the question being left', async () => {
@@ -318,7 +328,10 @@ describe('quiz progress actions (app-layer integration)', () => {
       .update({ mode: 'mock_exam' })
       .eq('id', sessionId)
     if (error) throw new Error(`mode flip: ${error.message}`)
-    expect(await saveQuizAnswer(answerFor(sessionId, DEVICE_A))).toEqual({ success: true })
+    expect(await saveQuizAnswer(answerFor(sessionId, DEVICE_A))).toEqual({
+      success: true,
+      stale: false,
+    })
     expect((await progressRow(sessionId, questionIds[0] as string))?.answer).toEqual({
       selected_option_id: 'c',
     })
@@ -353,7 +366,7 @@ describe('quiz progress actions (app-layer integration)', () => {
           answer: { selectedOptionId: 'a' },
         }),
       ),
-    ).toEqual({ success: true })
+    ).toEqual({ success: true, stale: false })
     expect(await progressRow(sessionId, questionIds[1] as string)).toEqual(ownerAnswer)
     const result = await checkAnswer({
       questionId: questionIds[1],

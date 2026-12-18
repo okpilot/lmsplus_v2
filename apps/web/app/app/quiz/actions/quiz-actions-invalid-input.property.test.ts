@@ -209,6 +209,7 @@ const specs: Record<string, Spec> = {
       deviceId: UUID,
       answer: { selectedOptionId: 'a' },
       timeSpentMs: 1000,
+      seq: 1,
     },
     hostile: {
       sessionId: badUuid,
@@ -216,6 +217,7 @@ const specs: Record<string, Spec> = {
       deviceId: badUuid,
       answer: hostileAnswer,
       timeSpentMs,
+      seq: outOfRangeInt(1, 2_147_483_647),
     },
     strict: true,
   },
