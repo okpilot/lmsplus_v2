@@ -28,12 +28,7 @@ export type ToolId = 'calculator' | 'flightComputer' | 'plotter' | 'dividers'
 export type WindowToolId = 'calculator' | 'flightComputer'
 export type FcSide = 'calculator' | 'wind'
 export type FcDisc =
-  | 'calc-rear'
-  | 'calc-inner'
-  | 'calc-cursor'
-  | 'wind-rear'
-  | 'wind-inner'
-  | 'wind-overlay'
+  'calc-rear' | 'calc-inner' | 'calc-cursor' | 'wind-rear' | 'wind-inner' | 'wind-overlay'
 
 export const PENCIL_BOUND = 0.5
 export const MAX_MARKS_PER_FIGURE = 500

@@ -19,8 +19,7 @@ const UUID_1 = '00000000-0000-4000-a000-000000000001'
 const UUID_2 = '00000000-0000-4000-a000-000000000002'
 
 type LeafResult =
-  | { data: { id: string }[]; error: null }
-  | { data: null; error: { message: string } }
+  { data: { id: string }[]; error: null } | { data: null; error: { message: string } }
 
 function buildChain(leafResult: LeafResult) {
   return {

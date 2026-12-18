@@ -28,8 +28,7 @@ type SessionReportsOpts = {
 }
 
 type SessionReportsResult =
-  | { ok: true; sessions: SessionReport[]; totalCount: number }
-  | { ok: false; error: string }
+  { ok: true; sessions: SessionReport[]; totalCount: number } | { ok: false; error: string }
 
 type RpcRow = {
   id: string

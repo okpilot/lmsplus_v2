@@ -21,8 +21,7 @@ export type SessionRunnerData =
   | { error: string }
 
 export type LoadedSessionEntry =
-  | { entry: SavedEntry; runner: null }
-  | { entry: OpenEntry; runner: SessionRunnerData }
+  { entry: SavedEntry; runner: null } | { entry: OpenEntry; runner: SessionRunnerData }
 
 const LOAD_FAILED = 'Failed to load questions. Please try again.'
 

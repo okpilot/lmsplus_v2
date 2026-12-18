@@ -9,8 +9,7 @@ import { insertStudentProfile } from './create-student-profile'
 import { setUserCourses } from './set-user-courses'
 
 export type CreateStudentResult =
-  | { success: true; id: string; coursesSaved?: false }
-  | { success: false; error: string }
+  { success: true; id: string; coursesSaved?: false } | { success: false; error: string }
 
 export async function createStudent(input: unknown): Promise<CreateStudentResult> {
   const parsed = CreateStudentSchema.safeParse(input)

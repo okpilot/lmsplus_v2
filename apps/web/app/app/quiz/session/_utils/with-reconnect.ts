@@ -15,9 +15,7 @@ import { clearRetryWaiters, waitForRetry, wakeRetryWaiters } from './retry-wait'
 type ActionResult = { success: boolean; error?: string }
 type SignedOutResult = { success: false; error: string }
 type Attempt<T> =
-  | { kind: 'done'; value: T }
-  | { kind: 'rethrow'; err: unknown }
-  | { kind: 'signed-out' }
+  { kind: 'done'; value: T } | { kind: 'rethrow'; err: unknown } | { kind: 'signed-out' }
 
 export const ATTEMPT_TIMEOUT_MS = 15_000
 

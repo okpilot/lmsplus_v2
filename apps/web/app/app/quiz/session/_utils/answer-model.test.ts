@@ -60,6 +60,8 @@ describe('answer model — stale', () => {
     const { model, effects } = run([seedA, ...change('b', 2), { type: 'stale', seq: 2 }])
     expect(model.sends).toEqual([])
     expect(model.acknowledged).toEqual({ draft: draft('a'), seq: 0 })
+    expect(model.saved).toBe(false)
+    expect(model.state).toBeUndefined()
     expect(has(effects, 'readBack')).toBe(false)
   })
 })

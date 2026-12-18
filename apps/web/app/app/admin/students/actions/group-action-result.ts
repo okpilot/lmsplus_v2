@@ -1,6 +1,5 @@
 export type GroupMembersResult =
-  | { success: true; count: number }
-  | { success: false; error: string }
+  { success: true; count: number } | { success: false; error: string }
 
 export const GROUP_RPC_ERRORS: Record<string, string> = {
   not_authenticated: 'Not authorized',

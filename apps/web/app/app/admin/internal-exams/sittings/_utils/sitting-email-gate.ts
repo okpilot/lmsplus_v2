@@ -2,8 +2,7 @@ import { SITTING_RPC_ERRORS } from '../actions/sitting-action-result'
 
 /** The refusal copies (`SITTING_RPC_ERRORS.sitting_closed` / `.sitting_day_ended`). */
 export type SittingEmailRefusal =
-  | 'This sitting is closed and cannot be changed.'
-  | "This sitting's day has ended."
+  'This sitting is closed and cannot be changed.' | "This sitting's day has ended."
 
 const utcDay = (iso: string) => new Date(iso).toISOString().slice(0, 10)
 

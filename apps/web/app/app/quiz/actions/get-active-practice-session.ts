@@ -16,8 +16,7 @@ export type ActivePracticeSession = {
 }
 
 export type GetActivePracticeSessionResult =
-  | { success: true; session: ActivePracticeSession | null }
-  | { success: false; error: string }
+  { success: true; session: ActivePracticeSession | null } | { success: false; error: string }
 
 type PracticeRow = {
   id: string
