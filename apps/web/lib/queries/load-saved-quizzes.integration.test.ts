@@ -56,8 +56,9 @@ async function saveOpenQuizFor(email: string, answers: number, viewedOnly = 0): 
       deviceId: DEVICE,
       answer: { selectedOptionId: 'b' },
       timeSpentMs: 1000,
+      seq: 1,
     })
-    expect(saved).toEqual({ success: true })
+    expect(saved).toEqual({ success: true, stale: false })
   }
   for (const questionId of questionIds.slice(answers, answers + viewedOnly)) {
     const left = await saveQuizPosition({

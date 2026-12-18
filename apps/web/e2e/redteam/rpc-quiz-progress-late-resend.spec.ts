@@ -219,7 +219,7 @@ test.describe('Red Team: progress resend after session end (Vector GT)', () => {
     const ok = await grade(sessionId, 'a')
     expect(ok.error).toBeNull()
     expect(ok.data).toEqual({ is_correct: q1Key.correct_option_id === 'a', ...q1Key })
-    expect(await saveAnswer(sessionId, 'a')).toMatchObject({ data: null, error: null })
+    expect(await saveAnswer(sessionId, 'a')).toMatchObject({ data: 'applied', error: null })
     expect(await savePosition(sessionId, 1)).toMatchObject({ data: null, error: null })
     const before = await readProgress(sessionId)
     expect(before).toEqual(

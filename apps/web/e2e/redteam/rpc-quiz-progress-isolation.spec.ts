@@ -333,7 +333,7 @@ test.describe('Red Team: quiz progress RPCs (Vectors GG/GH/GI/GJ)', () => {
       p_device_id: null,
     })
     expect(save.error).toBeNull()
-    expect(save.data).toBeNull()
+    expect(save.data).toBe('applied')
 
     const read = await victim.rpc('get_quiz_progress', { p_session_id: sessionId })
     expect(read.error).toBeNull()

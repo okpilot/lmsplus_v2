@@ -55,7 +55,7 @@ describe('clampTimeSpent', () => {
 })
 
 describe('buildAnswerInput', () => {
-  const base = { sessionId: 's', deviceId: 'd', questionId: 'q', timeSpentMs: 5000.7 }
+  const base = { sessionId: 's', deviceId: 'd', questionId: 'q', timeSpentMs: 5000.7, seq: 7 }
 
   it.each([
     [{ selectedOptionId: 'a' }, { selectedOptionId: 'a' }],
@@ -70,6 +70,7 @@ describe('buildAnswerInput', () => {
       deviceId: 'd',
       answer,
       timeSpentMs: 5000,
+      seq: 7,
     })
   })
 
@@ -188,6 +189,25 @@ describe('fireProgressSave', () => {
     await expect(fire()).resolves.toBe('saved')
   })
 
+  it('reports stale without calling onSuccess when the server ignored an older save', async () => {
+    mockSaveAnswer.mockResolvedValue({ success: true, stale: true })
+    const h = handlers()
+    await expect(
+      fireProgressSave({ kind: 'answer', sessionId: 's', input: {}, ...h }),
+    ).resolves.toBe('stale')
+    expect(h.onSuccess).not.toHaveBeenCalled()
+    expect(h.onMappedError).not.toHaveBeenCalled()
+  })
+
+  it('reports saved and calls onSuccess when the answer save was applied', async () => {
+    mockSaveAnswer.mockResolvedValue({ success: true, stale: false })
+    const h = handlers()
+    await expect(
+      fireProgressSave({ kind: 'answer', sessionId: 's', input: {}, ...h }),
+    ).resolves.toBe('saved')
+    expect(h.onSuccess).toHaveBeenCalledTimes(1)
+  })
+
   it('reports rejected and shows the copy when the server refuses with a mapped message', async () => {
     mockSaveAnswer.mockResolvedValue({ success: false, error: MAPPED })
     const h = handlers()
@@ -297,5 +317,32 @@ describe('fireProgressSave on a held answer save', () => {
     retryRefusedSave()
     await expect(outcome).resolves.toBe('saved')
     expect(mockSaveAnswer).toHaveBeenCalledTimes(4)
+  })
+
+  it('retries a held answer with the same input and so the same sequence', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const input = buildAnswerInput({
+      sessionId: 's',
+      deviceId: 'd',
+      questionId: 'q',
+      timeSpentMs: 10,
+      seq: 3,
+      draft: { selectedOptionId: 'a' },
+    })
+    mockSaveAnswer
+      .mockResolvedValueOnce({ success: false, error: 'Could not save progress' })
+      .mockResolvedValueOnce({ success: false, error: 'Could not save progress' })
+      .mockResolvedValueOnce({ success: true, stale: false })
+    const outcome = fireProgressSave({
+      kind: 'answer',
+      sessionId: 's',
+      input,
+      onSuccess: vi.fn(),
+      onMappedError: vi.fn(),
+    })
+    await vi.advanceTimersByTimeAsync(6000)
+    await expect(outcome).resolves.toBe('saved')
+    const sent = mockSaveAnswer.mock.calls.map((c) => (c[0] as { seq: number }).seq)
+    expect(sent).toEqual([3, 3, 3])
   })
 })

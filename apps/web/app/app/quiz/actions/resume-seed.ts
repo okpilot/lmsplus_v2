@@ -46,6 +46,7 @@ function toSaveAnswerArgs(
     deviceId,
     answer: { [key]: draftAnswer[key] },
     timeSpentMs: clampTimeSpentMs(draftAnswer.responseTimeMs),
+    seq: 1,
   })
   if (!parsed.success) return null
   return {
@@ -54,6 +55,7 @@ function toSaveAnswerArgs(
     p_answer: toAnswerJson(parsed.data.answer),
     p_time_spent_ms: parsed.data.timeSpentMs,
     p_device_id: deviceId,
+    p_seq: parsed.data.seq,
   }
 }
 

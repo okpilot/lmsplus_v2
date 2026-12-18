@@ -1,8 +1,10 @@
 let cached: string | null = null
+let answerSeq = 0
 
 /** @internal Test-only reset for the module-level cache. */
 export function _resetQuizDeviceId() {
   cached = null
+  answerSeq = 0
 }
 
 /** v4-shaped uuid from crypto.getRandomValues, which works without a secure context. */
@@ -26,4 +28,10 @@ function generateUuid(): string {
 export function getQuizDeviceId(): string {
   cached ??= generateUuid()
   return cached
+}
+
+/** Next answer-save sequence: 1, 2, ... per page load, paired with the device id for save_quiz_answer ordering. */
+export function nextAnswerSeq(): number {
+  answerSeq += 1
+  return answerSeq
 }
