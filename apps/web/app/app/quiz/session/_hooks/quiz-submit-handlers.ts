@@ -3,7 +3,7 @@ import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
 import { reportUrl } from '@/lib/constants/report-paths'
 import type { DraftAnswer } from '../../types'
 import { getConnectionStatus } from '../_utils/connection-state'
-import { resendUnsavedAnswers } from '../_utils/progress-sync-saves'
+import { resendUnsavedAnswers, type SendResult } from '../_utils/progress-sync-saves'
 import { runnerToken } from '../_utils/runner-exit'
 import { isTakenOver } from '../_utils/session-takeover'
 import { blockingAnswers, failedAnswers, whenAnswersSettled } from '../_utils/unsaved-answers'
@@ -28,15 +28,35 @@ type BaseDeps = {
   setError: (e: string | null) => void
   submitted: React.RefObject<boolean>
   inFlight: React.RefObject<boolean>
-  /** Exam only: an answer saved again that the server rejected, with its message when it sent one; the stored one is put back. */
-  onRejected?: (questionId: string, reason?: string) => void
-  /** Exam only: an answer whose save threw and was then rejected: the server may hold it. */
-  onUnknown?: (questionId: string, reason?: string) => void
-  /** Exam only: an answer saved again that landed. */
-  onSaved?: (questionId: string) => void
+  /** Exam only: the flags the exam pipeline and its handlers share; study passes none. */
+  gate?: SubmitGate
+  /** Exam only: the questions whose state is unknown now. */
+  unknownIds?: () => ReadonlySet<string>
+  /** Exam only: true while a save call of the question threw and was not ruled out. */
+  hasUncertain?: (questionId: string) => boolean
+  /** Exam only: an answer is sent again, with its seq. */
+  onSent?: (questionId: string, draft: Omit<DraftAnswer, 'responseTimeMs'>, seq: number) => void
+  /** Exam only: a save call of a re-sent answer threw. */
+  onThrown?: (questionId: string, seq: number) => void
+  /** Exam only: how a re-sent answer ended, other than by Continue without it. */
+  onEnd?: (questionId: string, result: SendResult) => void
   /** Exam only: an answer whose save the student continued without. */
-  onSkipped?: (questionId: string) => Promise<unknown>
+  onSkipped?: (questionId: string, seq: number) => Promise<unknown>
 }
+
+/** Flags that say the exam must not issue reads and that a Submit, Save or Discard runs. */
+export type SubmitGate = {
+  submitted: React.RefObject<boolean>
+  inFlight: React.RefObject<boolean>
+  /** A Submit, Save or Discard shows as in flight. */
+  busy: { current: boolean }
+  /** The timer submit started; never reset. */
+  timeUp: { current: boolean }
+  blocked: () => boolean
+}
+
+/** A Submit that stopped to list the questions whose answer state is unknown. */
+export type SubmitResult = 'listed'
 
 /** Builds the per-action `{ router, setSubmitting, setError }` bundle handleSubmitSession /
  * handleSaveSession / handleDiscardSession expect, wiring the shared pendingAction + inFlight
@@ -46,6 +66,7 @@ export function buildSharedFor(deps: BaseDeps) {
     router: deps.router,
     setSubmitting: (v: boolean) => {
       deps.setPendingAction(v ? action : null)
+      if (deps.gate) deps.gate.busy.current = v
       // Reset the submit re-entry lock when the submit finishes without having
       // succeeded (on success, onSuccess sets submitted.current = true first, so
       // inFlight stays locked — terminal; on error, submitted is still false —
@@ -124,9 +145,13 @@ export function buildHandleSubmit(
   },
 ) {
   const sharedFor = buildSharedFor(deps)
-  return async function handleSubmit(opts?: SubmitOptions) {
+  return async function handleSubmit(opts?: SubmitOptions): Promise<SubmitResult | undefined> {
+    const timeExpired = opts?.timeExpired === true
+    if (timeExpired && deps.gate) deps.gate.timeUp.current = true
     if (deps.inFlight.current || deps.submitted.current) return
     deps.inFlight.current = true
+    // Taken before the waits below: a question that turns unknown while they run counts as new.
+    const unknownBefore = timeExpired ? undefined : new Set(deps.unknownIds?.() ?? [])
     // Taken at press: a runner that unmounts during the waits below must not navigate.
     const token = runnerToken()
     const onSuccess = () => {
@@ -135,9 +160,10 @@ export function buildHandleSubmit(
     }
     const shared = sharedFor('submit')
     await waitForQueuedSaves(shared)
-    if (!(await resendOrStop(deps, shared, opts?.timeExpired))) {
+    const go = await resendOrStop(deps, shared, { timeExpired, unknownBefore })
+    if (go !== true) {
       deps.inFlight.current = false
-      return
+      return go === 'listed' ? 'listed' : undefined
     }
     await dispatchSubmission({
       deps,
@@ -158,34 +184,57 @@ export function buildHandleSubmit(
 const UNSAVED_ANSWERS_ERROR =
   'Some answers have not saved yet. Check your connection and try again.'
 
-/** Waits for pending answer saves, sends each failed one once, waits again; stops the action when a first-time answer is still failed (any failed answer when signed out or taken over) or the server sent a message. After the timer ended a message from the server does not stop it: the exam must finish. */
+type StopOpts = {
+  /** The timer ended: no hold, and nothing but a lost session stops the action. */
+  timeExpired?: boolean
+  /** The student's Submit: a question whose state is unknown now and was not before stops it, to list. */
+  unknownBefore?: ReadonlySet<string>
+}
+
+/**
+ * Waits for pending answer saves, sends each failed one once, waits again, then decides in this
+ * order: stop silently when the session is out (taken over or signed out) with an answer unsent
+ * or a message from the server (the timer ignores the message); stop with 'listed' when a
+ * question turned unknown; go on after the timer; stop when a failed answer blocks or the server
+ * sent a message.
+ */
 async function resendOrStop(
   deps: BaseDeps,
   shared: ReturnType<ReturnType<typeof buildSharedFor>>,
-  timeExpired = false,
-) {
+  opts: StopOpts,
+): Promise<boolean | SubmitResult> {
   const { sessionId } = deps
+  const { timeExpired = false, unknownBefore } = opts
   let mapped: string | null = null
   await whenAnswersSettled(sessionId)
   await resendUnsavedAnswers({
     sessionId,
+    noHold: timeExpired,
     onMappedError: (m) => {
       mapped = m
     },
-    onRejected: deps.onRejected,
-    onUnknown: deps.onUnknown,
-    onSaved: deps.onSaved,
+    onSent: deps.onSent,
+    onThrown: deps.onThrown,
+    onEnd: deps.onEnd,
     onSkipped: deps.onSkipped,
   })
   await whenAnswersSettled(sessionId)
-  // A failed send of an answer the server holds does not stop the action, unless the session is out.
-  const sessionOut = isTakenOver(sessionId) || getConnectionStatus() === 'signed-out'
-  const left = sessionOut ? failedAnswers(sessionId) : blockingAnswers(sessionId)
-  if (left.length === 0 && (mapped === null || timeExpired)) return true
   // The takeover and sign-in overlays already explain why; no message behind them.
-  if (!sessionOut) {
-    shared.setError(mapped ?? UNSAVED_ANSWERS_ERROR)
+  const sessionOut = isTakenOver(sessionId) || getConnectionStatus() === 'signed-out'
+  if (sessionOut && (failedAnswers(sessionId).length > 0 || (mapped !== null && !timeExpired))) {
+    shared.setSubmitting(false)
+    return false
   }
+  const isNew = (id: string) => !unknownBefore?.has(id)
+  if (unknownBefore && [...(deps.unknownIds?.() ?? [])].some(isNew)) {
+    shared.setSubmitting(false)
+    return 'listed'
+  }
+  if (timeExpired) return true
+  // A failed send of an answer the server holds does not stop the action.
+  const left = blockingAnswers(sessionId, deps.hasUncertain)
+  if (left.length === 0 && mapped === null) return true
+  shared.setError(mapped ?? UNSAVED_ANSWERS_ERROR)
   shared.setSubmitting(false)
   return false
 }
@@ -196,7 +245,7 @@ export function buildHandleSave(deps: BaseDeps) {
     const token = runnerToken()
     const shared = sharedFor('save')
     await waitForQueuedSaves(shared)
-    if (!(await resendOrStop(deps, shared))) return
+    if ((await resendOrStop(deps, shared, {})) !== true) return
     return handleSaveSession({ userId: deps.userId, sessionId: deps.sessionId, token, ...shared })
   }
 }

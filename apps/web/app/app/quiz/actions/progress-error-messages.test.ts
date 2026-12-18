@@ -137,3 +137,37 @@ describe('isTakeoverError', () => {
     expect(isTakeoverError(undefined)).toBe(false)
   })
 })
+
+describe('isSameResultRefusal', () => {
+  it.each([
+    'question_not_in_session',
+    'invalid_answer',
+    'invalid_time_spent',
+    'invalid_device',
+    'invalid_sequence',
+  ])('is true for the copy of a refusal that depends only on the input (%s)', async (token) => {
+    const { isSameResultRefusal } = await import('./progress-error-messages')
+    expect(isSameResultRefusal(mapProgressRpcError(token, 'fallback'))).toBe(true)
+  })
+
+  it.each([
+    'session_expired',
+    'session_ended',
+    'session_discarded',
+    'session_saved',
+    'session_taken_over',
+    'not_authenticated',
+    'user_not_found_or_inactive',
+    'session_not_found',
+    'unsupported_session_mode',
+    'session_config_malformed',
+  ])('is false for the copy of a session-wide refusal (%s)', async (token) => {
+    const { isSameResultRefusal } = await import('./progress-error-messages')
+    expect(isSameResultRefusal(mapProgressRpcError(token, 'fallback'))).toBe(false)
+  })
+
+  it('is false when the refusal has no reason', async () => {
+    const { isSameResultRefusal } = await import('./progress-error-messages')
+    expect(isSameResultRefusal(undefined)).toBe(false)
+  })
+})

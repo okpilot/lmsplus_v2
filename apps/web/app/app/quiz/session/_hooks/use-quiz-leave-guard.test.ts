@@ -11,18 +11,18 @@ import { useQuizLeaveGuard } from './use-quiz-leave-guard'
 type Args = Parameters<typeof useQuizLeaveGuard>[0]
 
 function setup(over: Partial<Args> = {}) {
-  const setShowFinishDialog = vi.fn()
+  const openFinishDialog = vi.fn()
   const args: Args = {
     isDiscovery: false,
     submitted: { current: false },
     takenOver: false,
-    setShowFinishDialog,
+    openFinishDialog,
     pendingOptionId: null,
     existingAnswer: undefined,
     ...over,
   }
   const hook = renderHook((a: Args) => useQuizLeaveGuard(a), { initialProps: args })
-  return { ...hook, setShowFinishDialog, args }
+  return { ...hook, openFinishDialog, args }
 }
 
 const attempt = () => mockGuard.mock.lastCall?.[0].onAttempt()
@@ -33,17 +33,17 @@ beforeEach(() => {
 
 describe('useQuizLeaveGuard', () => {
   it('opens the Finish dialog when a study runner is left', () => {
-    const { setShowFinishDialog, result } = setup()
+    const { openFinishDialog, result } = setup()
     act(() => attempt())
-    expect(setShowFinishDialog).toHaveBeenCalledWith(true)
+    expect(openFinishDialog).toHaveBeenCalledOnce()
     expect(result.current.discoveryConfirmOpen).toBe(false)
   })
 
   it('opens the Stay/Leave confirm instead when a discovery runner is left', () => {
-    const { setShowFinishDialog, result } = setup({ isDiscovery: true })
+    const { openFinishDialog, result } = setup({ isDiscovery: true })
     act(() => attempt())
     expect(result.current.discoveryConfirmOpen).toBe(true)
-    expect(setShowFinishDialog).not.toHaveBeenCalled()
+    expect(openFinishDialog).not.toHaveBeenCalled()
   })
 
   it('opens the discovery confirm from the header Exit button', () => {

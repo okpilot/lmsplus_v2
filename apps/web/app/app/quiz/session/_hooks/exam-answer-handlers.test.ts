@@ -1,37 +1,45 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SaveOutcome } from '../_utils/progress-save'
+import type { SendHooks, SendResult } from '../_utils/progress-sync-saves'
 import { buildExamAnswerHandlers } from './exam-answer-handlers'
 
 const recordAnswer = vi.fn()
-const rollback = vi.fn()
 const markSaving = vi.fn()
 const clearSaving = vi.fn()
 const resendAccepted = vi.fn()
 const release = vi.fn()
 const getQuestionId = vi.fn()
-const markSaved = vi.fn()
+const dispatch = vi.fn()
+const readBack = vi.fn()
 
-function build(onRecorded?: Parameters<typeof buildExamAnswerHandlers>[0]['onRecorded']) {
+type OnRecorded = Parameters<typeof buildExamAnswerHandlers>[0]['onRecorded']
+
+function build(onRecorded?: OnRecorded) {
   return buildExamAnswerHandlers({
     recordAnswer,
     getQuestionId,
-    rollback,
-    markSaved,
+    dispatch,
     markSaving,
     clearSaving,
-    markAnswerState: vi.fn(),
-    getAnswer: vi.fn(),
-    getAccepted: vi.fn(),
     onRecorded,
     resendAccepted,
     release,
-    isUncertain: () => false,
+    readBack,
   })
 }
 
+/** A send that ended `outcome`, with seq 4. */
+const ends = (outcome: SaveOutcome | undefined): OnRecorded =>
+  (async () => (outcome ? { outcome, seq: 4 } : undefined)) as OnRecorded
+
+const REFUSAL = { sameResult: false }
 const flush = () => new Promise((r) => setTimeout(r, 0))
+
+const eventsOf = (type: string) => dispatch.mock.calls.filter(([, e]) => e.type === type)
 
 beforeEach(() => {
   vi.resetAllMocks()
+  dispatch.mockReturnValue([])
 })
 
 describe('buildExamAnswerHandlers', () => {
@@ -74,8 +82,7 @@ describe('buildExamAnswerHandlers — onRecorded', () => {
     await build(onRecorded).handleSelectAnswer('opt-a')
     expect(onRecorded).toHaveBeenCalledWith(
       { selectedOptionId: 'opt-a' },
-      expect.any(Function),
-      expect.any(Function),
+      expect.objectContaining({ onSent: expect.any(Function), onThrown: expect.any(Function) }),
     )
   })
 
@@ -85,95 +92,124 @@ describe('buildExamAnswerHandlers — onRecorded', () => {
     await build(onRecorded).handleSelectAnswer('opt-a')
     expect(onRecorded).not.toHaveBeenCalled()
   })
+
+  it('tells the model about the send and a throw of it, for the answered question', async () => {
+    recordAnswer.mockReturnValue(true)
+    getQuestionId.mockReturnValue('q1')
+    const onRecorded = vi.fn(async (_d: unknown, hooks?: SendHooks) => {
+      hooks?.onSent?.(4)
+      hooks?.onThrown?.(4)
+      return { outcome: 'failed', seq: 4 } as SendResult
+    })
+    await build(onRecorded as OnRecorded).handleSelectAnswer('opt-a')
+    await flush()
+    expect(dispatch).toHaveBeenCalledWith('q1', {
+      type: 'sent',
+      draft: { selectedOptionId: 'opt-a' },
+      seq: 4,
+      pin: false,
+    })
+    expect(dispatch).toHaveBeenCalledWith('q1', { type: 'thrown', seq: 4 })
+  })
 })
 
 describe('buildExamAnswerHandlers — refused save', () => {
-  it('unlocks the answered question when its save is rejected', async () => {
+  it('reports the refusal to the answered question when its save is rejected', async () => {
     recordAnswer.mockReturnValue(true)
     getQuestionId.mockReturnValue('q1')
     const onRecorded = vi.fn(async () => {
       getQuestionId.mockReturnValue('q2')
-      return 'rejected' as const
+      return { outcome: 'rejected', seq: 4, refusal: REFUSAL } as SendResult
     })
     expect(await build(onRecorded).handleSelectAnswer('opt-a')).toBe(true)
     await flush()
-    expect(rollback).toHaveBeenCalledWith('q1')
+    expect(dispatch).toHaveBeenCalledWith('q1', { type: 'rejected', seq: 4, refusal: REFUSAL })
   })
 
   it.each(['saved', 'failed', undefined] as const)(
-    'keeps the answer when the save resolves %s',
+    'reports no refusal when the save resolves %s',
     async (outcome) => {
       recordAnswer.mockReturnValue(true)
       getQuestionId.mockReturnValue('q1')
-      await build(async () => outcome).handleSelectAnswer('opt-a')
+      await build(ends(outcome)).handleSelectAnswer('opt-a')
       await flush()
-      expect(rollback).not.toHaveBeenCalled()
+      expect(eventsOf('rejected')).toHaveLength(0)
     },
   )
 
   it('keeps the answer locked and unmarked when the server ignored it as stale', async () => {
     recordAnswer.mockReturnValue(true)
     getQuestionId.mockReturnValue('q1')
-    const onRecorded = vi.fn(async () => 'stale' as const)
+    const onRecorded = vi.fn(ends('stale'))
     await build(onRecorded).handleSelectAnswer('opt-a')
     await flush()
     expect(onRecorded).toHaveBeenCalledOnce()
-    expect(rollback).not.toHaveBeenCalled()
-    expect(markSaved).not.toHaveBeenCalled()
+    expect(eventsOf('rejected')).toHaveLength(0)
+    expect(eventsOf('saved')).toHaveLength(0)
+    expect(dispatch).toHaveBeenCalledWith('q1', { type: 'stale', seq: 4 })
   })
 
   it('resolves before the save settles', async () => {
     recordAnswer.mockReturnValue(true)
     getQuestionId.mockReturnValue('q1')
-    const pending = new Promise<'rejected'>(() => {})
+    const pending = new Promise<SendResult>(() => {})
     expect(await build(() => pending).handleSelectAnswer('opt-a')).toBe(true)
   })
 })
 
 describe('buildExamAnswerHandlers — saved cue', () => {
-  it('marks the answered question saved when its save ends saved, even after navigation', async () => {
+  it('reports saved to the answered question when its save ends saved, even after navigation', async () => {
     recordAnswer.mockReturnValue(true)
     getQuestionId.mockReturnValue('q1')
     const onRecorded = vi.fn(async () => {
       getQuestionId.mockReturnValue('q2')
-      return 'saved' as const
+      return { outcome: 'saved', seq: 4 } as SendResult
     })
     await build(onRecorded).handleSelectAnswer('opt-a')
     await flush()
-    expect(markSaved).toHaveBeenCalledWith('q1', { selectedOptionId: 'opt-a' })
-    expect(markSaved).toHaveBeenCalledTimes(1)
+    expect(dispatch).toHaveBeenCalledWith('q1', { type: 'saved', seq: 4 })
+    expect(eventsOf('saved')).toHaveLength(1)
   })
 
   it.each(['rejected', 'failed', undefined] as const)(
-    'does not mark the question saved when the save ends %s',
+    'reports nothing saved when the save ends %s',
     async (outcome) => {
       recordAnswer.mockReturnValue(true)
       getQuestionId.mockReturnValue('q1')
-      const onRecorded = vi.fn(async () => outcome)
+      const onRecorded = vi.fn(ends(outcome))
       await build(onRecorded).handleSelectAnswer('opt-a')
       await flush()
       expect(onRecorded).toHaveBeenCalledOnce()
-      expect(markSaved).not.toHaveBeenCalled()
+      expect(eventsOf('saved')).toHaveLength(0)
     },
   )
 
-  it('does not mark the question saved while the save is still running', async () => {
+  it('reports nothing saved while the save is still running', async () => {
     recordAnswer.mockReturnValue(true)
     getQuestionId.mockReturnValue('q1')
-    const pending = new Promise<'saved'>(() => {})
+    const pending = new Promise<SendResult>(() => {})
     await build(() => pending).handleSelectAnswer('opt-a')
     await flush()
-    expect(markSaved).not.toHaveBeenCalled()
-    expect(rollback).not.toHaveBeenCalled()
+    expect(eventsOf('saved')).toHaveLength(0)
+    expect(eventsOf('rejected')).toHaveLength(0)
   })
 
   it('does not mark a locked answer saved', async () => {
     recordAnswer.mockReturnValue(false)
     getQuestionId.mockReturnValue('q1')
-    const onRecorded = vi.fn(async () => 'saved' as const)
+    const onRecorded = vi.fn(ends('saved'))
     await build(onRecorded).handleSelectAnswer('opt-a')
     await flush()
     expect(onRecorded).not.toHaveBeenCalled()
-    expect(markSaved).not.toHaveBeenCalled()
+    expect(eventsOf('saved')).toHaveLength(0)
+  })
+
+  it('asks for a read-back when the model returns that effect for an ended send', async () => {
+    recordAnswer.mockReturnValue(true)
+    getQuestionId.mockReturnValue('q1')
+    dispatch.mockReturnValue([{ readBack: true }])
+    await build(ends('rejected')).handleSelectAnswer('opt-a')
+    await flush()
+    expect(readBack).toHaveBeenCalledWith('q1')
   })
 })

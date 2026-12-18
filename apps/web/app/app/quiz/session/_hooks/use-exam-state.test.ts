@@ -11,18 +11,19 @@ import type { AnswerState } from '../_utils/answer-state'
 // mocks aligned prevents buffer-sync regressions from being silently masked.
 const {
   mockRecordAnswer,
-  mockRollback,
-  mockMarkSaved,
   mockMarkSaving,
   mockClearSaving,
   mockStartChange,
   mockKeepSaved,
   mockCloseChange,
   mockIsChanging,
-  mockMarkAnswerState,
-  mockGetAccepted,
+  mockDispatch,
+  mockGetModel,
+  mockUnknownIds,
+  mockHasUncertain,
   mockAnswerStates,
   mockSavedIds,
+  mockResolving,
   mockAnswers,
   mockAnswersRef,
 } = vi.hoisted(() => {
@@ -30,18 +31,19 @@ const {
   const mockAnswersRef = { current: mockAnswers }
   return {
     mockRecordAnswer: vi.fn(),
-    mockRollback: vi.fn(),
-    mockMarkSaved: vi.fn(),
     mockMarkSaving: vi.fn(),
     mockClearSaving: vi.fn(),
     mockStartChange: vi.fn(),
     mockKeepSaved: vi.fn(),
     mockCloseChange: vi.fn(),
     mockIsChanging: vi.fn(),
-    mockMarkAnswerState: vi.fn(),
-    mockGetAccepted: vi.fn(),
+    mockDispatch: vi.fn(),
+    mockGetModel: vi.fn(),
+    mockUnknownIds: vi.fn(),
+    mockHasUncertain: vi.fn(),
     mockAnswerStates: new Map<string, AnswerState>(),
     mockSavedIds: new Set<string>(),
+    mockResolving: new Map<string, unknown>(),
     mockAnswers,
     mockAnswersRef,
   }
@@ -53,14 +55,15 @@ vi.mock('./use-exam-answer-buffer', () => ({
     answersRef: mockAnswersRef,
     recordAnswer: mockRecordAnswer,
     isChanging: mockIsChanging,
-    rollback: mockRollback,
-    markSaved: mockMarkSaved,
     markSaving: mockMarkSaving,
     clearSaving: mockClearSaving,
-    markAnswerState: mockMarkAnswerState,
-    getAccepted: mockGetAccepted,
+    dispatch: mockDispatch,
+    getModel: mockGetModel,
+    unknownIds: mockUnknownIds,
+    hasUncertain: mockHasUncertain,
     answerStates: mockAnswerStates,
     savedIds: mockSavedIds,
+    resolving: mockResolving,
     savingIds: new Set<string>(),
     changingId: null,
     startChange: mockStartChange,
@@ -71,30 +74,46 @@ vi.mock('./use-exam-answer-buffer', () => ({
 
 const {
   mockSubmitted,
+  mockGate,
   mockHandleSubmit,
   mockHandleSave,
   mockHandleDiscard,
   mockSetShowFinishDialog,
   mockUseQuizSubmit,
+  mockReadBackAnswer,
 } = vi.hoisted(() => {
   const mockSubmitted = { current: false }
+  const mockGate = {
+    submitted: mockSubmitted,
+    inFlight: { current: false },
+    busy: { current: false },
+    timeUp: { current: false },
+    blocked: () => false,
+  }
   const mockHandleSubmit = vi.fn()
   const mockHandleSave = vi.fn()
   const mockHandleDiscard = vi.fn()
   const mockSetShowFinishDialog = vi.fn()
   const mockUseQuizSubmit = vi.fn()
+  const mockReadBackAnswer = vi.fn()
   return {
     mockSubmitted,
+    mockGate,
     mockHandleSubmit,
     mockHandleSave,
     mockHandleDiscard,
     mockSetShowFinishDialog,
     mockUseQuizSubmit,
+    mockReadBackAnswer,
   }
 })
 
 vi.mock('./use-quiz-submit', () => ({
   useQuizSubmit: (...args: unknown[]) => mockUseQuizSubmit(...args),
+  useSubmitGate: () => mockGate,
+}))
+vi.mock('../_utils/read-back-answer', () => ({
+  readBackAnswer: (...a: unknown[]) => mockReadBackAnswer(...a),
 }))
 
 const { mockRouterReplace } = vi.hoisted(() => ({
@@ -119,7 +138,7 @@ function makeQuizOpts(overrides: Partial<QuizStateOpts> = {}): QuizStateOpts {
   return {
     userId: USER_ID,
     sessionId: SESSION_ID,
-    questions: [{ id: Q1 } as QuizStateOpts['questions'][0]],
+    questions: [{ id: Q1, question_type: 'multiple_choice' } as QuizStateOpts['questions'][0]],
     subjectName: 'Meteorology',
     subjectCode: 'MET',
     ...overrides,
@@ -160,6 +179,11 @@ beforeEach(() => {
   mockAnswers.clear()
   mockSavedIds.clear()
   mockAnswersRef.current = mockAnswers
+  mockResolving.clear()
+  mockDispatch.mockReturnValue([])
+  mockUnknownIds.mockReturnValue(new Set())
+  mockHasUncertain.mockReturnValue(false)
+  mockReadBackAnswer.mockResolvedValue({ kind: 'unreachable' })
   mockUseQuizSubmit.mockReturnValue(makeSubmitResult())
 })
 
@@ -182,6 +206,8 @@ describe('useExamPipeline — return shape', () => {
     expect(keys).toContain('handleDiscard')
     expect(keys).toContain('showFinishDialog')
     expect(keys).toContain('setShowFinishDialog')
+    expect(keys).toContain('openFinishDialog')
+    expect(keys).toContain('resolving')
     expect(keys).toContain('handleDiagramLabelAnswer')
   })
 })
@@ -334,9 +360,23 @@ describe('useExamPipeline — submit state surfacing', () => {
     expect(result.current.showFinishDialog).toBe(true)
   })
 
-  it('exposes the submit handler that triggers exam submission', () => {
+  it('exposes the submit handler that triggers exam submission, passing its options and result through', async () => {
+    mockHandleSubmit.mockResolvedValue(undefined)
     const { result } = renderHook(() => useExamPipeline(makeOpts()))
-    expect(result.current.handleSubmit).toBe(mockHandleSubmit)
+    const outcome = await result.current.handleSubmit({ timeExpired: true })
+    expect(mockHandleSubmit).toHaveBeenCalledWith({ timeExpired: true })
+    expect(outcome).toBeUndefined()
+  })
+
+  it('gives the submit hook the pipeline gate and the model readers', () => {
+    renderHook(() => useExamPipeline(makeOpts()))
+    expect(mockUseQuizSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gate: mockGate,
+        unknownIds: mockUnknownIds,
+        hasUncertain: mockHasUncertain,
+      }),
+    )
   })
 
   it('exposes the save-and-exit handler', () => {
@@ -404,14 +444,31 @@ describe('useExamPipeline — non-MC handlers', () => {
 })
 
 describe('useExamPipeline — rejected re-sent answers', () => {
-  it('lets the submit hook put the stored answer back for a rejected one and restore its saved mark', () => {
+  it('lets the submit hook report a rejected re-send to the question model', () => {
     renderHook(() => useExamPipeline(makeOpts()))
-    mockAnswers.set(Q1, { selectedOptionId: 'opt-b', responseTimeMs: 2 })
-    mockRollback.mockReturnValue({ selectedOptionId: 'opt-a', responseTimeMs: 1 })
-    const callArg = mockUseQuizSubmit.mock.calls[0]?.[0] as { onRejected: (q: string) => void }
-    callArg.onRejected(Q1)
-    expect(mockRollback).toHaveBeenCalledWith(Q1)
-    expect(mockMarkSaved).toHaveBeenCalledWith(Q1, { selectedOptionId: 'opt-a', responseTimeMs: 1 })
+    const refusal = { reason: 'This session has already ended.', sameResult: false }
+    const callArg = mockUseQuizSubmit.mock.calls[0]?.[0] as {
+      onEnd: (q: string, r: unknown) => void
+    }
+    callArg.onEnd(Q1, { outcome: 'rejected', seq: 4, refusal })
+    expect(mockDispatch).toHaveBeenCalledWith(Q1, { type: 'rejected', seq: 4, refusal })
+  })
+
+  it('reports each re-send and each throw of one to the model, by seq', () => {
+    renderHook(() => useExamPipeline(makeOpts()))
+    const callArg = mockUseQuizSubmit.mock.calls[0]?.[0] as {
+      onSent: (q: string, d: unknown, seq: number) => void
+      onThrown: (q: string, seq: number) => void
+    }
+    callArg.onSent(Q1, { selectedOptionId: 'opt-b' }, 7)
+    callArg.onThrown(Q1, 7)
+    expect(mockDispatch).toHaveBeenCalledWith(Q1, {
+      type: 'sent',
+      draft: { selectedOptionId: 'opt-b' },
+      seq: 7,
+      pin: false,
+    })
+    expect(mockDispatch).toHaveBeenCalledWith(Q1, { type: 'thrown', seq: 7 })
   })
 })
 
@@ -421,79 +478,92 @@ describe('useExamPipeline — answer states', () => {
     expect(result.current.answerStates).toBe(mockAnswerStates)
   })
 
-  it('keeps both answers and the reason of a re-sent answer the server rejected with a message', () => {
-    renderHook(() => useExamPipeline(makeOpts()))
-    mockAnswers.set(Q1, { selectedOptionId: 'opt-b', responseTimeMs: 2 })
-    mockRollback.mockReturnValue({ selectedOptionId: 'opt-a', responseTimeMs: 1 })
-    const callArg = mockUseQuizSubmit.mock.calls[0]?.[0] as {
-      onRejected: (q: string, reason?: string) => void
-    }
-    callArg.onRejected(Q1, 'This session has already ended.')
-    expect(mockMarkAnswerState).toHaveBeenCalledWith(Q1, {
-      kind: 'refused',
-      newId: 'opt-b',
-      oldId: 'opt-a',
-      reason: 'This session has already ended.',
-    })
-  })
-
-  it('keeps the reason a refused send reports, under the question it was sent for', async () => {
+  it('keeps the refusal a send reports, under the question it was sent for', async () => {
     mockRecordAnswer.mockReturnValue(true)
-    mockRollback.mockReturnValue(undefined)
-    const onAnswerRecorded = vi.fn(async (_draft: unknown, onRefused?: (r: string) => void) => {
-      onRefused?.('This session has already ended.')
-      return 'rejected' as const
-    })
+    const refusal = { reason: 'This session has already ended.', sameResult: false }
+    const onAnswerRecorded = vi.fn(async () => ({
+      outcome: 'rejected' as const,
+      seq: 3,
+      refusal,
+    }))
     const { result } = renderHook(() => useExamPipeline({ ...makeOpts(), onAnswerRecorded }))
     await result.current.handleSelectAnswer('opt-a')
     await new Promise((r) => setTimeout(r, 0))
-    expect(mockMarkAnswerState).toHaveBeenCalledWith(Q1, {
-      kind: 'refused',
-      newId: 'opt-a',
-      oldId: undefined,
-      reason: 'This session has already ended.',
-    })
+    expect(mockDispatch).toHaveBeenCalledWith(Q1, { type: 'rejected', seq: 3, refusal })
   })
 
-  it('A4: gives the submit hook an onUnknown that marks the question unknown, with no rollback', () => {
-    renderHook(() => useExamPipeline(makeOpts()))
-    mockAnswers.set(Q1, { selectedOptionId: 'opt-b', responseTimeMs: 2 })
-    mockGetAccepted.mockReturnValue({ selectedOptionId: 'opt-a', responseTimeMs: 1 })
-    const callArg = mockUseQuizSubmit.mock.calls[0]?.[0] as {
-      onUnknown: (q: string, reason?: string) => void
-    }
-    callArg.onUnknown(Q1, 'This session has already ended.')
-    expect(mockRollback).not.toHaveBeenCalled()
-    expect(mockMarkAnswerState).toHaveBeenCalledWith(Q1, {
-      kind: 'unknown',
-      newId: 'opt-b',
-      oldId: 'opt-a',
-      reason: 'This session has already ended.',
-    })
-  })
-
-  it('A4: marks a first send that threw and was then refused as unknown', async () => {
+  it('A4: reports a send, and a throw of it, to the model so a later refusal can leave it unknown', async () => {
     mockRecordAnswer.mockReturnValue(true)
     const onAnswerRecorded = vi.fn(
       async (
         _draft: unknown,
-        _onRefused?: (r: string) => void,
-        onUnknown?: (r?: string) => void,
+        hooks?: { onSent?: (s: number) => void; onThrown?: (s: number) => void },
       ) => {
-        onUnknown?.('This session has already ended.')
-        return undefined
+        hooks?.onSent?.(2)
+        hooks?.onThrown?.(2)
+        return { outcome: 'failed' as const, seq: 2 }
       },
     )
     const { result } = renderHook(() => useExamPipeline({ ...makeOpts(), onAnswerRecorded }))
     await result.current.handleSelectAnswer('opt-b')
     await new Promise((r) => setTimeout(r, 0))
-    expect(mockRollback).not.toHaveBeenCalled()
-    expect(mockMarkAnswerState).toHaveBeenCalledWith(Q1, {
-      kind: 'unknown',
-      newId: 'opt-b',
-      oldId: undefined,
-      reason: 'This session has already ended.',
+    expect(mockDispatch).toHaveBeenCalledWith(Q1, {
+      type: 'sent',
+      draft: { selectedOptionId: 'opt-b' },
+      seq: 2,
+      pin: false,
     })
+    expect(mockDispatch).toHaveBeenCalledWith(Q1, { type: 'thrown', seq: 2 })
+    expect(mockDispatch).toHaveBeenCalledWith(Q1, { type: 'failed', seq: 2 })
+  })
+})
+
+describe('useExamPipeline — reading the stored answer', () => {
+  const unknownModel = { state: { kind: 'unknown' }, epoch: 3 }
+
+  beforeEach(() => {
+    mockUnknownIds.mockReturnValue(new Set([Q1]))
+    mockGetModel.mockReturnValue(unknownModel)
+    mockIsChanging.mockReturnValue(false)
+  })
+
+  it('openFinishDialog reads each unknown question once and opens the dialog', async () => {
+    const { result } = renderHook(() => useExamPipeline(makeOpts()))
+    await act(async () => result.current.openFinishDialog())
+    expect(mockReadBackAnswer).toHaveBeenCalledTimes(1)
+    expect(mockReadBackAnswer).toHaveBeenCalledWith(SESSION_ID, Q1)
+    expect(mockSetShowFinishDialog).toHaveBeenCalledWith(true)
+  })
+
+  it('the timer opener, the raw setter, reads nothing', () => {
+    const { result } = renderHook(() => useExamPipeline(makeOpts()))
+    result.current.setShowFinishDialog(true)
+    expect(mockReadBackAnswer).not.toHaveBeenCalled()
+  })
+
+  it('a Submit that stopped with "listed" reads each unknown question once', async () => {
+    mockHandleSubmit.mockResolvedValue('listed')
+    const { result } = renderHook(() => useExamPipeline(makeOpts()))
+    let outcome: unknown
+    await act(async () => {
+      outcome = await result.current.handleSubmit()
+    })
+    expect(outcome).toBe('listed')
+    expect(mockReadBackAnswer).toHaveBeenCalledTimes(1)
+  })
+
+  it('a Submit that went through reads nothing', async () => {
+    mockHandleSubmit.mockResolvedValue(undefined)
+    const { result } = renderHook(() => useExamPipeline(makeOpts()))
+    await act(async () => void (await result.current.handleSubmit()))
+    expect(mockReadBackAnswer).not.toHaveBeenCalled()
+  })
+
+  it('reads nothing for a question with a change open', async () => {
+    mockIsChanging.mockReturnValue(true)
+    const { result } = renderHook(() => useExamPipeline(makeOpts()))
+    await act(async () => result.current.openFinishDialog())
+    expect(mockReadBackAnswer).not.toHaveBeenCalled()
   })
 })
 
@@ -506,21 +576,25 @@ describe('useExamPipeline — saved answers', () => {
 
   it('marks the question saved once the background save ends saved', async () => {
     mockRecordAnswer.mockReturnValue(true)
-    const onAnswerRecorded = vi.fn(async () => 'saved' as const)
+    const onAnswerRecorded = vi.fn(async () => ({ outcome: 'saved' as const, seq: 1 }))
     const { result } = renderHook(() => useExamPipeline({ ...makeOpts(), onAnswerRecorded }))
     await result.current.handleSelectAnswer('opt-a')
     await new Promise((r) => setTimeout(r, 0))
-    expect(mockMarkSaved).toHaveBeenCalledWith(Q1, { selectedOptionId: 'opt-a' })
+    expect(mockDispatch).toHaveBeenCalledWith(Q1, { type: 'saved', seq: 1 })
   })
 
   it('does not mark the question saved when the background save is rejected', async () => {
     mockRecordAnswer.mockReturnValue(true)
-    const onAnswerRecorded = vi.fn(async () => 'rejected' as const)
+    const onAnswerRecorded = vi.fn(async () => ({
+      outcome: 'rejected' as const,
+      seq: 1,
+      refusal: { sameResult: false },
+    }))
     const { result } = renderHook(() => useExamPipeline({ ...makeOpts(), onAnswerRecorded }))
     await result.current.handleSelectAnswer('opt-a')
     await new Promise((r) => setTimeout(r, 0))
     expect(onAnswerRecorded).toHaveBeenCalledOnce()
-    expect(mockMarkSaved).not.toHaveBeenCalled()
+    expect(mockDispatch).not.toHaveBeenCalledWith(Q1, { type: 'saved', seq: 1 })
   })
 })
 

@@ -78,6 +78,25 @@ describe('finish actions wait for queued saves', () => {
     await run
   })
 
+  it('is busy while it waits', async () => {
+    const gate = openGate()
+    const busy = { current: false }
+    const deps = {
+      ...submitDeps(),
+      gate: {
+        submitted: { current: false },
+        inFlight: { current: false },
+        busy,
+        timeUp: { current: false },
+        blocked: () => busy.current,
+      },
+    }
+    const run = buildHandleSubmit(deps)()
+    expect(busy.current).toBe(true)
+    gate.open()
+    await run
+  })
+
   it('ignores a second submit tap while the first is waiting', async () => {
     const gate = openGate()
     const handleSubmit = buildHandleSubmit(submitDeps())

@@ -5,7 +5,7 @@ type Opts = {
   isDiscovery: boolean
   submitted: { current: boolean }
   takenOver: boolean
-  setShowFinishDialog: (open: boolean) => void
+  openFinishDialog: () => void
   pendingOptionId: string | null
   existingAnswer: unknown
   /** An exam answer change is open for the question on screen. */
@@ -20,7 +20,7 @@ export function useQuizLeaveGuard({
   isDiscovery,
   submitted,
   takenOver,
-  setShowFinishDialog,
+  openFinishDialog,
   pendingOptionId,
   existingAnswer,
   changing = false,
@@ -29,7 +29,7 @@ export function useQuizLeaveGuard({
   useQuizNavigationGuard({
     submitted: submitted.current,
     takenOver,
-    onAttempt: () => (isDiscovery ? setDiscoveryConfirmOpen(true) : setShowFinishDialog(true)),
+    onAttempt: () => (isDiscovery ? setDiscoveryConfirmOpen(true) : openFinishDialog()),
   })
   return {
     discoveryConfirmOpen,

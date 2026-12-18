@@ -8,6 +8,7 @@ const SAVED = { [Q1]: { selectedOptionId: 'opt-a', responseTimeMs: 100 } }
 function setup() {
   return renderHook(() =>
     useExamAnswerBuffer({
+      sessionId: 'S1',
       getQuestionId: () => Q1,
       getAnswerStartTime: () => Date.now(),
       initialAnswers: SAVED,
@@ -21,8 +22,15 @@ function rolledBackToA(result: ReturnType<typeof setup>['result']) {
   act(() => {
     result.current.recordAnswer({ selectedOptionId: 'opt-b' })
   })
+  // Continue without it: the stored answer is back on screen, not known to be saved.
   act(() => {
-    result.current.rollback(Q1)
+    result.current.dispatch(Q1, {
+      type: 'sent',
+      draft: { selectedOptionId: 'opt-b' },
+      seq: 2,
+      pin: false,
+    })
+    result.current.dispatch(Q1, { type: 'skipped', seq: 2 })
   })
 }
 
@@ -47,7 +55,15 @@ describe('useExamAnswerBuffer — a stored answer that is not known to be saved'
     act(() => {
       result.current.recordAnswer({ selectedOptionId: 'opt-a' })
     })
-    act(() => result.current.markSaved(Q1))
+    act(() => {
+      result.current.dispatch(Q1, {
+        type: 'sent',
+        draft: { selectedOptionId: 'opt-a' },
+        seq: 3,
+        pin: false,
+      })
+      result.current.dispatch(Q1, { type: 'saved', seq: 3 })
+    })
     expect(result.current.savedIds.has(Q1)).toBe(true)
     act(() => result.current.startChange())
     let recorded = true

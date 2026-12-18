@@ -7,6 +7,7 @@ vi.mock('./progress-save', async (orig) => ({
   fireProgressSave: (...a: unknown[]) => mockFire(...a),
 }))
 
+import { answerInput } from '@/lib/test-support/answer-input'
 import * as sync from './progress-sync-saves'
 import { _resetQuizDeviceId } from './quiz-device-id'
 import { _resetUnsavedAnswers, settleAnswerSend, trackAnswerSend } from './unsaved-answers'
@@ -28,7 +29,7 @@ describe('resendAcceptedAnswer', () => {
       sessionId: SESSION,
       questionId: Q1,
       draft: { selectedOptionId: 'opt-a' },
-      onSaved: vi.fn(),
+      onSuccess: vi.fn(),
       onMappedError: vi.fn(),
     })
     const call = mockFire.mock.calls[0]?.[0]
@@ -44,33 +45,46 @@ describe('resendAcceptedAnswer', () => {
 
 describe('resendUnsavedAnswers — accepted entries', () => {
   it('sends an accepted entry without the interactive hold and reports it saved', async () => {
-    const input = { sessionId: SESSION, questionId: Q2, selectedOptionId: 'opt-a' }
-    trackAnswerSend({ sessionId: SESSION, questionId: Q2, input, accepted: true } as never)
+    const input = answerInput({ questionId: Q2, answer: { selectedOptionId: 'opt-a' } })
+    trackAnswerSend({ sessionId: SESSION, questionId: Q2, input, accepted: true })
     settleAnswerSend({ sessionId: SESSION, questionId: Q2, input, settled: false })
     mockFire.mockResolvedValue('saved')
-    const onSaved = vi.fn()
+    const onEnd = vi.fn()
     await sync.resendUnsavedAnswers({
       sessionId: SESSION,
       onMappedError: vi.fn(),
-      onSaved,
+      onEnd,
       onSkipped: vi.fn(async () => undefined),
-    } as never)
+    })
     expect(mockFire.mock.calls[0]?.[0].interactive).toBe(false)
-    expect(onSaved).toHaveBeenCalledWith(Q2)
+    expect(onEnd).toHaveBeenCalledWith(Q2, { outcome: 'saved', seq: input.seq })
+  })
+
+  it('sends a re-send with no hold when the timer ended, and a plain failed entry with it otherwise', async () => {
+    const input = answerInput({ questionId: Q1, answer: { selectedOptionId: 'opt-a' } })
+    trackAnswerSend({ sessionId: SESSION, questionId: Q1, input })
+    settleAnswerSend({ sessionId: SESSION, questionId: Q1, input, settled: false })
+    mockFire.mockResolvedValue('failed')
+    await sync.resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn() })
+    expect(mockFire.mock.calls[0]?.[0].interactive).toBe(true)
+    await sync.resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), noHold: true })
+    expect(mockFire.mock.calls[1]?.[0].interactive).toBe(false)
   })
 
   it('treats a skipped re-send of a changed answer through onSkipped', async () => {
-    const input = { sessionId: SESSION, questionId: Q1, selectedOptionId: 'opt-b' }
+    const input = answerInput({ questionId: Q1, answer: { selectedOptionId: 'opt-b' } })
     trackAnswerSend({ sessionId: SESSION, questionId: Q1, input })
     settleAnswerSend({ sessionId: SESSION, questionId: Q1, input, settled: false })
     mockFire.mockResolvedValue('skipped')
     const onSkipped = vi.fn(async () => undefined)
+    const onEnd = vi.fn()
     await sync.resendUnsavedAnswers({
       sessionId: SESSION,
       onMappedError: vi.fn(),
-      onSaved: vi.fn(),
+      onEnd,
       onSkipped,
-    } as never)
-    expect(onSkipped).toHaveBeenCalledWith(Q1)
+    })
+    expect(onSkipped).toHaveBeenCalledWith(Q1, input.seq)
+    expect(onEnd).not.toHaveBeenCalled()
   })
 })

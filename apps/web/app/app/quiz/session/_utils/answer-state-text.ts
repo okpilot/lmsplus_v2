@@ -13,6 +13,12 @@ function ref(letter: string | undefined, which: Ref, capital: boolean): string {
 /** ": reason" with a reason, else "." */
 const lead = (reason?: string) => (reason ? `: ${reason}` : '.')
 
+/** "X", "X or Y", "X, Y or Z". */
+function orList(items: readonly string[]): string {
+  if (items.length < 2) return items.join('')
+  return `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`
+}
+
 type Args = { nu?: string; old?: string; reason?: string; action: string }
 
 /** Every text of the answer states in one place; a wording change is one edit here. */
@@ -49,19 +55,55 @@ type Context = {
   internalExam: boolean
 }
 
+type UnknownState = Extract<AnswerState, { kind: 'unknown' }>
+
+/** The sentence naming the answers that may count, with the reason and the action. */
+function unknownSentence(state: UnknownState, ctx: Context, a: Args): string {
+  const T = ANSWER_STATE_TEXT
+  const letters = state.uncertain.map((o) => optionLetter(ctx.options, o.id))
+  const ack = state.acknowledged
+  if (letters.length < 2) {
+    const one = { ...a, nu: letters[0], old: optionLetter(ctx.options, ack?.id) }
+    return ack ? T.unknownChange(one) : T.unknownFirst(one)
+  }
+  const all = ack ? [optionLetter(ctx.options, ack.id), ...letters] : letters
+  if (all.some((l) => l === undefined)) {
+    return ack
+      ? `We cannot tell if ${ref(undefined, 'new', false)} or ${ref(undefined, 'old', false)} counts${lead(a.reason)} ${a.action}`
+      : T.unknownFirst({ ...a, nu: undefined })
+  }
+  const names = orList(all.map((l) => `answer ${l}`))
+  return ack
+    ? `We cannot tell if ${names} counts${lead(a.reason)} ${a.action}`
+    : `We cannot tell if ${names} was recorded${lead(a.reason)} ${a.action}`
+}
+
+/** The lead sentence for an answer that was refused or skipped and cannot count. */
+function notSentLead(notSent: NonNullable<UnknownState['notSent']>, ctx: Context): string {
+  const letter = optionLetter(ctx.options, notSent.id)
+  if (notSent.how === 'continued')
+    return `You continued without sending ${ref(letter, 'new', false)}.`
+  return `${ref(letter, 'new', true)} was not recorded${lead(notSent.reason)}`
+}
+
 /** The notice under the options for a question in a state. */
 export function answerStateText(state: AnswerState, ctx: Context): string {
+  const action = ctx.internalExam ? ANSWER_STATE_TEXT.actionInternal : ANSWER_STATE_TEXT.actionMock
+  const T = ANSWER_STATE_TEXT
+  if (state.kind === 'unknown') {
+    const a: Args = { reason: state.reason, action }
+    const sentence = unknownSentence(state, ctx, a)
+    return state.notSent ? `${notSentLead(state.notSent, ctx)} ${sentence}` : sentence
+  }
   const a: Args = {
     nu: optionLetter(ctx.options, state.newId),
     old: optionLetter(ctx.options, state.oldId),
     reason: state.reason,
-    action: ctx.internalExam ? ANSWER_STATE_TEXT.actionInternal : ANSWER_STATE_TEXT.actionMock,
+    action,
   }
   const change = hadEarlierAnswer(state)
-  const T = ANSWER_STATE_TEXT
   if (state.kind === 'refused') return change ? T.refusedChange(a) : T.refusedFirst(a)
-  if (state.kind === 'continued') return change ? T.continuedChange(a) : T.continuedFirst(a)
-  return change ? T.unknownChange(a) : T.unknownFirst(a)
+  return change ? T.continuedChange(a) : T.continuedFirst(a)
 }
 
 /** "Sending answer B…", or without a letter when the question has none. */

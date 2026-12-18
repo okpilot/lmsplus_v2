@@ -10,6 +10,7 @@ import { DialogFooter } from './finish-quiz-dialog/dialog-footer'
 import {
   isSubmitWarningShown,
   type SubmitOptions,
+  type SubmitResult,
 } from './finish-quiz-dialog/finish-quiz-dialog-helpers'
 import { useFinishQuizDialog } from './finish-quiz-dialog/use-finish-quiz-dialog'
 
@@ -22,7 +23,8 @@ type FinishQuizDialogProps = {
   /** Which action is in flight — drives each button's own spinner + label. */
   pendingAction?: QuizPendingAction
   error?: string | null
-  onSubmit: (opts?: SubmitOptions) => void
+  // biome-ignore lint/suspicious/noConfusingVoidType: a plain callback may return nothing
+  onSubmit: (opts?: SubmitOptions) => void | Promise<SubmitResult | undefined>
   onCancel: () => void
   onSave: () => void
   onDiscard: () => void

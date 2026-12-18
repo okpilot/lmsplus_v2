@@ -70,28 +70,36 @@ describe('answerStateText — continued', () => {
 
 describe('answerStateText — unknown', () => {
   it('T5 mock: names both answers, the reason and where the result is', () => {
-    expect(text({ kind: 'unknown', newId: 'b', oldId: 'a', reason: REASON })).toBe(
-      `We cannot tell if answer A or answer B counts: ${REASON} ${MOCK}`,
-    )
+    expect(
+      text({
+        kind: 'unknown',
+        acknowledged: { id: 'a' },
+        uncertain: [{ id: 'b' }],
+        reason: REASON,
+      }),
+    ).toBe(`We cannot tell if answer A or answer B counts: ${REASON} ${MOCK}`)
   })
 
   it('T5 internal exam: tells the student to tell the invigilator now', () => {
-    expect(text({ kind: 'unknown', newId: 'b', oldId: 'a', reason: REASON }, true)).toBe(
-      `We cannot tell if answer A or answer B counts: ${REASON} ${INTERNAL}`,
-    )
+    expect(
+      text(
+        { kind: 'unknown', acknowledged: { id: 'a' }, uncertain: [{ id: 'b' }], reason: REASON },
+        true,
+      ),
+    ).toBe(`We cannot tell if answer A or answer B counts: ${REASON} ${INTERNAL}`)
   })
 
   it('P3: no reason ends the first clause with a full stop', () => {
-    expect(text({ kind: 'unknown', newId: 'b', oldId: 'a' })).toBe(
+    expect(text({ kind: 'unknown', acknowledged: { id: 'a' }, uncertain: [{ id: 'b' }] })).toBe(
       `We cannot tell if answer A or answer B counts. ${MOCK}`,
     )
   })
 
   it('P2: a first answer', () => {
-    expect(text({ kind: 'unknown', newId: 'b', reason: REASON })).toBe(
+    expect(text({ kind: 'unknown', uncertain: [{ id: 'b' }], reason: REASON })).toBe(
       `We cannot tell if answer B was recorded: ${REASON} ${MOCK}`,
     )
-    expect(text({ kind: 'unknown', newId: 'b' }, true)).toBe(
+    expect(text({ kind: 'unknown', uncertain: [{ id: 'b' }] }, true)).toBe(
       `We cannot tell if answer B was recorded. ${INTERNAL}`,
     )
   })
@@ -142,5 +150,83 @@ describe('ANSWER_STATE_TEXT labels', () => {
     expect(ANSWER_STATE_TEXT.gridRefused).toBe(', answer not recorded')
     expect(ANSWER_STATE_TEXT.gridUnknown).toBe(', answer state unknown')
     expect(ANSWER_STATE_TEXT.gridPick).toBe(', pick not confirmed')
+  })
+})
+
+describe('answerStateText — unknown with several candidates', () => {
+  it('case 1: leads with the answer that was not recorded, then names every answer that may count', () => {
+    const state = {
+      kind: 'unknown' as const,
+      acknowledged: { id: 'a' },
+      uncertain: [{ id: 'b' }],
+      notSent: { id: 'c', how: 'refused' as const, reason: REASON },
+    }
+    expect(text(state)).toBe(
+      `Answer C was not recorded: ${REASON} We cannot tell if answer A or answer B counts. ${MOCK}`,
+    )
+    expect(text(state, true)).toBe(
+      `Answer C was not recorded: ${REASON} We cannot tell if answer A or answer B counts. ${INTERNAL}`,
+    )
+  })
+
+  it('case 1: a skipped answer that cannot count says the student continued without it', () => {
+    const state = {
+      kind: 'unknown' as const,
+      acknowledged: { id: 'a' },
+      uncertain: [{ id: 'b' }],
+      notSent: { id: 'c', how: 'continued' as const },
+    }
+    expect(text(state)).toBe(
+      `You continued without sending answer C. We cannot tell if answer A or answer B counts. ${MOCK}`,
+    )
+  })
+
+  it('case 2: lists three candidates joined as "X, Y or Z", with the reason after the colon', () => {
+    const state = {
+      kind: 'unknown' as const,
+      acknowledged: { id: 'a' },
+      uncertain: [{ id: 'b' }, { id: 'c' }],
+      reason: REASON,
+    }
+    expect(text(state)).toBe(
+      `We cannot tell if answer A, answer B or answer C counts: ${REASON} ${MOCK}`,
+    )
+  })
+
+  it('case 2: without a reason the first clause ends with a full stop', () => {
+    const state = {
+      kind: 'unknown' as const,
+      acknowledged: { id: 'a' },
+      uncertain: [{ id: 'b' }, { id: 'c' }],
+    }
+    expect(text(state, true)).toBe(
+      `We cannot tell if answer A, answer B or answer C counts. ${INTERNAL}`,
+    )
+  })
+
+  it('names the two candidates exactly as the two-answer text when there is one uncertain answer', () => {
+    const state = {
+      kind: 'unknown' as const,
+      acknowledged: { id: 'a' },
+      uncertain: [{ id: 'b' }],
+      reason: REASON,
+    }
+    expect(text(state)).toBe(`We cannot tell if answer A or answer B counts: ${REASON} ${MOCK}`)
+  })
+
+  it('first answer with one candidate keeps the "was recorded" wording', () => {
+    const state = { kind: 'unknown' as const, uncertain: [{ id: 'b' }], reason: REASON }
+    expect(text(state)).toBe(`We cannot tell if answer B was recorded: ${REASON} ${MOCK}`)
+  })
+
+  it('a letterless question with two or more candidates falls back to the two-answer wording', () => {
+    const state = {
+      kind: 'unknown' as const,
+      acknowledged: { id: 'x' },
+      uncertain: [{ id: 'y' }, { id: 'z' }],
+    }
+    expect(text(state, false, [])).toBe(
+      `We cannot tell if your new answer or your earlier answer counts. ${MOCK}`,
+    )
   })
 })

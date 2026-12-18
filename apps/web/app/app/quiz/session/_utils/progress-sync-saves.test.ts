@@ -100,7 +100,11 @@ describe('sendAnswerSave', () => {
       startedAt: 1_000_000,
       ...handlers,
     })
-    expect(await outcome).toBe('rejected')
+    expect(await outcome).toEqual({
+      outcome: 'rejected',
+      seq: 1,
+      refusal: { reason: undefined, sameResult: false },
+    })
   })
 })
 
@@ -175,7 +179,7 @@ describe('buildRunnerSaves', () => {
   it('resolves the answer save outcome', async () => {
     mockFire.mockResolvedValue('failed')
     const outcome = buildRunnerSaves(deps(true, { id: QID })).saveAnswer({ selectedOptionId: 'b' })
-    expect(await outcome).toBe('failed')
+    expect(await outcome).toEqual({ outcome: 'failed', seq: 1 })
   })
 })
 
@@ -266,11 +270,11 @@ describe('resendUnsavedAnswers', () => {
     mockFire.mockResolvedValueOnce('stale')
     send('a')
     await settle()
-    const onRejected = vi.fn()
-    await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onRejected })
+    const onEnd = vi.fn()
+    await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onEnd })
     expect(failedAnswers(SESSION)).toEqual([])
     expect(mockFire).toHaveBeenCalledTimes(1)
-    expect(onRejected).not.toHaveBeenCalled()
+    expect(onEnd).not.toHaveBeenCalledWith(QID, expect.objectContaining({ outcome: 'rejected' }))
   })
 
   it('treats a stale re-send as settled and not rejected', async () => {
@@ -278,12 +282,12 @@ describe('resendUnsavedAnswers', () => {
     send('a')
     await settle()
     mockFire.mockResolvedValueOnce('stale')
-    const onRejected = vi.fn()
-    await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onRejected })
+    const onEnd = vi.fn()
+    await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onEnd })
     expect(failedAnswers(SESSION)).toEqual([])
     await resend()
     expect(mockFire).toHaveBeenCalledTimes(2)
-    expect(onRejected).not.toHaveBeenCalled()
+    expect(onEnd).not.toHaveBeenCalledWith(QID, expect.objectContaining({ outcome: 'rejected' }))
   })
 
   it('does not re-send an answer the server rejected and leaves nothing failed', async () => {
@@ -321,10 +325,14 @@ describe('resendUnsavedAnswers', () => {
     send('a')
     await settle()
     mockFire.mockResolvedValueOnce('rejected')
-    const onRejected = vi.fn()
-    await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onRejected })
-    expect(onRejected).toHaveBeenCalledTimes(1)
-    expect(onRejected).toHaveBeenCalledWith(QID, undefined)
+    const onEnd = vi.fn()
+    await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onEnd })
+    expect(onEnd).toHaveBeenCalledTimes(1)
+    expect(onEnd).toHaveBeenCalledWith(QID, {
+      outcome: 'rejected',
+      seq: 1,
+      refusal: { reason: undefined, sameResult: false },
+    })
   })
 
   it.each(['saved', 'failed'] as const)(
@@ -334,9 +342,9 @@ describe('resendUnsavedAnswers', () => {
       send('a')
       await settle()
       mockFire.mockResolvedValueOnce(outcome)
-      const onRejected = vi.fn()
-      await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onRejected })
-      expect(onRejected).not.toHaveBeenCalled()
+      const onEnd = vi.fn()
+      await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onEnd })
+      expect(onEnd).not.toHaveBeenCalledWith(QID, expect.objectContaining({ outcome: 'rejected' }))
     },
   )
 

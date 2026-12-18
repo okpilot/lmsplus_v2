@@ -82,3 +82,22 @@ describe('buildSessionSeed', () => {
     expect(seed({ pinnedQuestionIds: [Q2, OUTSIDE] }).pinnedQuestionIds).toEqual([Q2])
   })
 })
+
+describe('fromAnswerJson', () => {
+  it('reads a stored multiple-choice answer back into the draft that produced it', async () => {
+    const { fromAnswerJson } = await import('./quiz-session-seed')
+    expect(fromAnswerJson(toAnswerJson({ selectedOptionId: 'c' }))).toEqual({
+      selectedOptionId: 'c',
+    })
+  })
+
+  it('returns null for an option id outside a to d', async () => {
+    const { fromAnswerJson } = await import('./quiz-session-seed')
+    expect(fromAnswerJson({ selected_option_id: 'zz' })).toBeNull()
+  })
+
+  it('returns null for a value that is not an answer', async () => {
+    const { fromAnswerJson } = await import('./quiz-session-seed')
+    expect(fromAnswerJson(null)).toBeNull()
+  })
+})

@@ -8,7 +8,12 @@ const REASON = 'This session has already ended.'
 const REFUSED: AnswerState = { kind: 'refused', newId: 'b', oldId: 'a', reason: REASON }
 const FIRST: AnswerState = { kind: 'refused', newId: 'b', reason: REASON }
 const CONTINUED: AnswerState = { kind: 'continued', newId: 'b', oldId: 'a' }
-const UNKNOWN: AnswerState = { kind: 'unknown', newId: 'b', oldId: 'a', reason: REASON }
+const UNKNOWN: AnswerState = {
+  kind: 'unknown',
+  acknowledged: { id: 'a' },
+  uncertain: [{ id: 'b' }],
+  reason: REASON,
+}
 const QUESTION_IDS = ['q1', 'q2', 'q3']
 
 function savedAnswers(entries: Record<string, string>) {

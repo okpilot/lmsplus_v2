@@ -344,3 +344,29 @@ describe('useFinishQuizDialog — unknown answers', () => {
     expect(onSubmit).toHaveBeenCalledOnce()
   })
 })
+
+describe('useFinishQuizDialog — a submit that stops to list questions', () => {
+  it('shows the confirm panel when the submit resolves "listed"', async () => {
+    const onSubmit = vi.fn().mockResolvedValue('listed')
+    const { result } = renderHook(() =>
+      useFinishQuizDialog(baseOpts({ answeredCount: 5, totalQuestions: 5, onSubmit })),
+    )
+    await act(async () => {
+      result.current.handleSubmitClick()
+    })
+    expect(onSubmit).toHaveBeenCalledOnce()
+    expect(result.current.confirmingSubmit).toBe(true)
+  })
+
+  it('leaves the confirm panel closed when the submit resolves with nothing', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    const { result } = renderHook(() =>
+      useFinishQuizDialog(baseOpts({ answeredCount: 5, totalQuestions: 5, onSubmit })),
+    )
+    await act(async () => {
+      result.current.handleSubmitClick()
+    })
+    expect(onSubmit).toHaveBeenCalledOnce()
+    expect(result.current.confirmingSubmit).toBe(false)
+  })
+})

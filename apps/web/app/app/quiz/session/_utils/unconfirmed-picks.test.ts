@@ -62,3 +62,33 @@ describe('noticeKind', () => {
     expect(noticeKind('q1', new Map(), new Map([['q1', saved('a')]]))).toBeNull()
   })
 })
+
+describe('answer states of the unknown shape', () => {
+  it('an unknown state with an acknowledged answer had an earlier answer', async () => {
+    const { hadEarlierAnswer } = await import('./answer-state')
+    expect(
+      hadEarlierAnswer({ kind: 'unknown', acknowledged: { id: 'a' }, uncertain: [{ id: 'b' }] }),
+    ).toBe(true)
+  })
+
+  it('an unknown state without an acknowledged answer is a first answer', async () => {
+    const { hadEarlierAnswer } = await import('./answer-state')
+    expect(hadEarlierAnswer({ kind: 'unknown', uncertain: [{ id: 'b' }] })).toBe(false)
+  })
+
+  it('a refused state still reads its earlier answer from oldId', async () => {
+    const { hadEarlierAnswer } = await import('./answer-state')
+    expect(hadEarlierAnswer({ kind: 'refused', newId: 'b', oldId: 'a' })).toBe(true)
+    expect(hadEarlierAnswer({ kind: 'refused', newId: 'b' })).toBe(false)
+  })
+
+  it('classifies an unknown with an acknowledged answer as neither a refused change nor a refused first answer', async () => {
+    const { isRefusedChange, isRefusedFirst, isUnknown } = await import('./unconfirmed-picks')
+    const state = { kind: 'unknown' as const, acknowledged: { id: 'a' }, uncertain: [{ id: 'b' }] }
+    expect([isUnknown(state), isRefusedChange(state), isRefusedFirst(state)]).toEqual([
+      true,
+      false,
+      false,
+    ])
+  })
+})

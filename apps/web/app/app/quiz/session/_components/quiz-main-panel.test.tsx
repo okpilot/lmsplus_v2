@@ -892,25 +892,45 @@ describe('QuizMainPanel — unconfirmed notice', () => {
   })
 
   it('T5: tells a mock exam student where the result shows which answer counted', () => {
-    panel({ state: { kind: 'unknown', newId: 'b', oldId: 'a', reason: REASON } }, {
-      examMode: 'mock_exam',
-    } as Partial<QuizState>)
+    panel(
+      {
+        state: {
+          kind: 'unknown',
+          acknowledged: { id: 'a' },
+          uncertain: [{ id: 'b' }],
+          reason: REASON,
+        },
+      },
+      {
+        examMode: 'mock_exam',
+      } as Partial<QuizState>,
+    )
     expect(text()).toHaveTextContent(
       `We cannot tell if answer A or answer B counts: ${REASON} Your result shows which answer counted.`,
     )
   })
 
   it('T5: tells an internal exam student to tell the invigilator now', () => {
-    panel({ state: { kind: 'unknown', newId: 'b', oldId: 'a', reason: REASON } }, {
-      examMode: 'internal_exam',
-    } as Partial<QuizState>)
+    panel(
+      {
+        state: {
+          kind: 'unknown',
+          acknowledged: { id: 'a' },
+          uncertain: [{ id: 'b' }],
+          reason: REASON,
+        },
+      },
+      {
+        examMode: 'internal_exam',
+      } as Partial<QuizState>,
+    )
     expect(text()).toHaveTextContent(
       `We cannot tell if answer A or answer B counts: ${REASON} Tell your invigilator now.`,
     )
   })
 
   it('uses the mock exam sentence for VFR RT and when the mode is not set', () => {
-    panel({ state: { kind: 'unknown', newId: 'b', oldId: 'a' } }, {
+    panel({ state: { kind: 'unknown', acknowledged: { id: 'a' }, uncertain: [{ id: 'b' }] } }, {
       examMode: 'vfr_rt_exam',
     } as Partial<QuizState>)
     expect(text()).toHaveTextContent(

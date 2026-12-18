@@ -7,6 +7,8 @@ vi.mock('./progress-save', async (orig) => ({
   fireProgressSave: (...a: unknown[]) => mockFire(...a),
 }))
 
+import { answerInput } from '@/lib/test-support/answer-input'
+import { mapProgressRpcError } from '../../actions/progress-error-messages'
 import * as sync from './progress-sync-saves'
 import { _resetQuizDeviceId } from './quiz-device-id'
 import {
@@ -19,6 +21,8 @@ import {
 
 const SESSION = '00000000-0000-4000-a000-000000000001'
 const Q1 = '00000000-0000-4000-a000-000000000011'
+const SESSION_WIDE = 'This session has already ended.'
+const SAME_RESULT = mapProgressRpcError('question_not_in_session', 'fallback')
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -44,22 +48,41 @@ function throwThen(outcome: string) {
 }
 
 describe('sendAnswerSave — a save that threw and was then rejected', () => {
-  it('resolves undefined so no rollback or saved mark follows, and leaves nothing blocking', async () => {
+  it('resolves rejected with its seq, reports the throw by seq, and leaves nothing blocking', async () => {
     throwThen('rejected')
-    const outcome = await sync.sendAnswerSave(sendOpts())
-    expect(outcome).toBeUndefined()
+    const onThrown = vi.fn()
+    const result = await sync.sendAnswerSave({ ...sendOpts(), onThrown })
+    expect(result).toEqual({
+      outcome: 'rejected',
+      seq: 1,
+      refusal: { reason: undefined, sameResult: false },
+    })
+    expect(onThrown).toHaveBeenCalledWith(1)
     expect(failedAnswers(SESSION)).toEqual([])
     expect(blockingAnswers(SESSION)).toEqual([])
   })
 
   it('still resolves rejected when the save never threw', async () => {
     mockFire.mockResolvedValue('rejected')
-    expect(await sync.sendAnswerSave(sendOpts())).toBe('rejected')
+    const onThrown = vi.fn()
+    expect(await sync.sendAnswerSave({ ...sendOpts(), onThrown })).toEqual({
+      outcome: 'rejected',
+      seq: 1,
+      refusal: { reason: undefined, sameResult: false },
+    })
+    expect(onThrown).not.toHaveBeenCalled()
   })
 
   it('still resolves saved after a throw', async () => {
     throwThen('saved')
-    expect(await sync.sendAnswerSave(sendOpts())).toBe('saved')
+    expect(await sync.sendAnswerSave(sendOpts())).toEqual({ outcome: 'saved', seq: 1 })
+  })
+
+  it('reports the seq of the send before it is fired', async () => {
+    mockFire.mockResolvedValue('saved')
+    const onSent = vi.fn()
+    await sync.sendAnswerSave({ ...sendOpts(), onSent })
+    expect(onSent).toHaveBeenCalledWith(1)
   })
 })
 
@@ -74,134 +97,113 @@ function refusedWith(reason: string | undefined, threw = false) {
   )
 }
 
-describe('sendAnswerSave — onRefused', () => {
-  it('passes the mapped reason, still calls onMappedError, and fires before the outcome resolves', async () => {
-    refusedWith('This session has already ended.')
-    const order: string[] = []
+describe('sendAnswerSave — the refusal of a send', () => {
+  it('carries a session-wide reason with sameResult false, and still calls onMappedError', async () => {
+    refusedWith(SESSION_WIDE)
     const opts = sendOpts()
-    const onRefused = vi.fn(() => order.push('refused'))
-    const outcome = await sync.sendAnswerSave({ ...opts, onRefused })
-    order.push('resolved')
-    expect(outcome).toBe('rejected')
-    expect(onRefused).toHaveBeenCalledWith('This session has already ended.')
-    expect(opts.onMappedError).toHaveBeenCalledWith('This session has already ended.')
-    expect(order).toEqual(['refused', 'resolved'])
-  })
-
-  it('is not called when the save threw first', async () => {
-    refusedWith('This session has already ended.', true)
-    const onRefused = vi.fn()
-    expect(await sync.sendAnswerSave({ ...sendOpts(), onRefused })).toBeUndefined()
-    expect(onRefused).not.toHaveBeenCalled()
-  })
-
-  it('is not called for a rejection with no mapped message', async () => {
-    refusedWith(undefined)
-    const onRefused = vi.fn()
-    expect(await sync.sendAnswerSave({ ...sendOpts(), onRefused })).toBe('rejected')
-    expect(onRefused).not.toHaveBeenCalled()
-  })
-
-  it('is not called when the save succeeds', async () => {
-    mockFire.mockResolvedValue('saved')
-    const onRefused = vi.fn()
-    await sync.sendAnswerSave({ ...sendOpts(), onRefused })
-    expect(onRefused).not.toHaveBeenCalled()
-  })
-})
-
-describe('sendAnswerSave — onUnknown', () => {
-  it('A4: passes the mapped reason when the save threw and was then refused', async () => {
-    refusedWith('This session has already ended.', true)
-    const onUnknown = vi.fn()
-    const onRefused = vi.fn()
-    expect(await sync.sendAnswerSave({ ...sendOpts(), onRefused, onUnknown })).toBeUndefined()
-    expect(onUnknown).toHaveBeenCalledWith('This session has already ended.')
-    expect(onRefused).not.toHaveBeenCalled()
-  })
-
-  it('A4: is called with no reason when the refusal after the throw had no message', async () => {
-    throwThen('rejected')
-    const onUnknown = vi.fn()
-    await sync.sendAnswerSave({ ...sendOpts(), onUnknown })
-    expect(onUnknown).toHaveBeenCalledWith(undefined)
-  })
-
-  it('is not called when the save never threw', async () => {
-    refusedWith('This session has already ended.')
-    const onUnknown = vi.fn()
-    await sync.sendAnswerSave({ ...sendOpts(), onUnknown })
-    expect(onUnknown).not.toHaveBeenCalled()
-  })
-
-  it('is not called when the save threw and then landed', async () => {
-    throwThen('saved')
-    const onUnknown = vi.fn()
-    await sync.sendAnswerSave({ ...sendOpts(), onUnknown })
-    expect(onUnknown).not.toHaveBeenCalled()
-  })
-})
-
-describe('resendUnsavedAnswers — onUnknown', () => {
-  function failedAnswer() {
-    const input = { sessionId: SESSION, questionId: Q1, selectedOptionId: 'opt-b' }
-    trackAnswerSend({ sessionId: SESSION, questionId: Q1, input })
-    settleAnswerSend({ sessionId: SESSION, questionId: Q1, input, settled: false })
-  }
-
-  it('A4: reports the question and the reason when the re-send threw and was then refused', async () => {
-    failedAnswer()
-    refusedWith('This session has already ended.', true)
-    const onUnknown = vi.fn()
-    const onRejected = vi.fn()
-    await sync.resendUnsavedAnswers({
-      sessionId: SESSION,
-      onMappedError: vi.fn(),
-      onRejected,
-      onUnknown,
+    const result = await sync.sendAnswerSave(opts)
+    expect(result).toEqual({
+      outcome: 'rejected',
+      seq: 1,
+      refusal: { reason: SESSION_WIDE, sameResult: false },
     })
-    expect(onUnknown).toHaveBeenCalledWith(Q1, 'This session has already ended.')
-    expect(onRejected).not.toHaveBeenCalled()
+    expect(opts.onMappedError).toHaveBeenCalledWith(SESSION_WIDE)
   })
 
-  it('is not called when the re-send never threw', async () => {
-    failedAnswer()
-    mockFire.mockResolvedValue('rejected')
-    const onUnknown = vi.fn()
-    await sync.resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onUnknown })
-    expect(onUnknown).not.toHaveBeenCalled()
+  it('carries a same-result reason with sameResult true', async () => {
+    refusedWith(SAME_RESULT)
+    expect(await sync.sendAnswerSave(sendOpts())).toEqual({
+      outcome: 'rejected',
+      seq: 1,
+      refusal: { reason: SAME_RESULT, sameResult: true },
+    })
+  })
+
+  it('carries the reason after a throw and reports the throw', async () => {
+    refusedWith(SESSION_WIDE, true)
+    const onThrown = vi.fn()
+    expect(await sync.sendAnswerSave({ ...sendOpts(), onThrown })).toEqual({
+      outcome: 'rejected',
+      seq: 1,
+      refusal: { reason: SESSION_WIDE, sameResult: false },
+    })
+    expect(onThrown).toHaveBeenCalledWith(1)
+  })
+
+  it('carries a same-result reason after a throw', async () => {
+    refusedWith(SAME_RESULT, true)
+    const result = await sync.sendAnswerSave(sendOpts())
+    expect(result?.refusal).toEqual({ reason: SAME_RESULT, sameResult: true })
+  })
+
+  it('has no refusal when the save succeeds', async () => {
+    mockFire.mockResolvedValue('saved')
+    expect((await sync.sendAnswerSave(sendOpts()))?.refusal).toBeUndefined()
   })
 })
 
 describe('resendUnsavedAnswers — a re-send that threw and was then rejected', () => {
   function failed(accepted?: boolean) {
-    const input = { sessionId: SESSION, questionId: Q1, selectedOptionId: 'opt-b' }
+    const input = answerInput({ questionId: Q1, answer: { selectedOptionId: 'opt-b' } })
     trackAnswerSend({ sessionId: SESSION, questionId: Q1, input, accepted })
     settleAnswerSend({ sessionId: SESSION, questionId: Q1, input, settled: false })
+    return input
   }
 
-  it('does not report the answer as rejected, and settles it', async () => {
-    failed()
-    throwThen('rejected')
-    const onRejected = vi.fn()
-    await sync.resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onRejected })
-    expect(onRejected).not.toHaveBeenCalled()
+  it('reports the throw by seq, ends rejected with its refusal and settles the entry', async () => {
+    const input = failed()
+    refusedWith(SESSION_WIDE, true)
+    const onThrown = vi.fn()
+    const onEnd = vi.fn()
+    await sync.resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onThrown, onEnd })
+    expect(onThrown).toHaveBeenCalledWith(Q1, input.seq)
+    expect(onEnd).toHaveBeenCalledWith(Q1, {
+      outcome: 'rejected',
+      seq: input.seq,
+      refusal: { reason: SESSION_WIDE, sameResult: false },
+    })
     expect(failedAnswers(SESSION)).toEqual([])
   })
 
-  it('reports rejected when the re-send never threw', async () => {
-    failed()
-    mockFire.mockResolvedValue('rejected')
-    const onRejected = vi.fn()
-    await sync.resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onRejected })
-    expect(onRejected).toHaveBeenCalledWith(Q1, undefined)
+  it('ends rejected with a same-result reason', async () => {
+    const input = failed()
+    refusedWith(SAME_RESULT, true)
+    const onEnd = vi.fn()
+    await sync.resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onEnd })
+    expect(onEnd).toHaveBeenCalledWith(Q1, {
+      outcome: 'rejected',
+      seq: input.seq,
+      refusal: { reason: SAME_RESULT, sameResult: true },
+    })
   })
 
-  it('passes the mapped reason with the rejected question', async () => {
-    failed()
-    refusedWith('This session has already ended.')
-    const onRejected = vi.fn()
-    await sync.resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onRejected })
-    expect(onRejected).toHaveBeenCalledWith(Q1, 'This session has already ended.')
+  it('reports the throw of a re-sent accepted answer too', async () => {
+    const input = failed(true)
+    throwThen('failed')
+    const onThrown = vi.fn()
+    await sync.resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onThrown })
+    expect(onThrown).toHaveBeenCalledWith(Q1, input.seq)
+  })
+
+  it('reports no throw when the re-send never threw, and ends rejected', async () => {
+    const input = failed()
+    mockFire.mockResolvedValue('rejected')
+    const onThrown = vi.fn()
+    const onEnd = vi.fn()
+    await sync.resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onThrown, onEnd })
+    expect(onThrown).not.toHaveBeenCalled()
+    expect(onEnd).toHaveBeenCalledWith(Q1, {
+      outcome: 'rejected',
+      seq: input.seq,
+      refusal: { reason: undefined, sameResult: false },
+    })
+  })
+
+  it('reports each re-send with its answer and seq before it is fired', async () => {
+    const input = failed()
+    mockFire.mockResolvedValue('saved')
+    const onSent = vi.fn()
+    await sync.resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn(), onSent })
+    expect(onSent).toHaveBeenCalledWith(Q1, input.answer, input.seq)
   })
 })

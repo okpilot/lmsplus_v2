@@ -12,7 +12,7 @@ function run(over: Record<string, unknown>) {
     isDiscovery: false,
     submitted: { current: false },
     takenOver: false,
-    setShowFinishDialog: vi.fn(),
+    openFinishDialog: vi.fn(),
     pendingOptionId: null,
     existingAnswer: undefined,
     ...over,

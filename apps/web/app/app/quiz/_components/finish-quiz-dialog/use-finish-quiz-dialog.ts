@@ -36,7 +36,11 @@ export function useFinishQuizDialog(
   const [confirmingSubmit, setConfirmingSubmit] = useState(false)
   // The timer's submit, auto or by the student, carries the flag: it never stops on a message from the server.
   const timerEnded = !!timeExpired && !!isExam
-  const submit = () => (timerEnded ? onSubmit({ timeExpired: true }) : onSubmit())
+  // 'listed' opens the confirm panel; "Submit anyway" calls the raw `onSubmit` and ignores it.
+  const submit = async () => {
+    const result = await (timerEnded ? onSubmit({ timeExpired: true }) : onSubmit())
+    if (result === 'listed') setConfirmingSubmit(true)
+  }
   const countdown = useAutoSubmitCountdown({
     active: open && timerEnded,
     seconds: 10,

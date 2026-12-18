@@ -1,12 +1,12 @@
+import type { AnswerInput } from './progress-save'
+
 type Entry = {
-  input: unknown
+  input: AnswerInput
   failed: boolean
   /** The send repeats an answer the server already stored. */
   accepted?: boolean
   /** The student continued without the send; it waits for the stored answer to be sent again. */
   skipped?: boolean
-  /** A save call of the question threw: the server may hold an answer the screen does not show. */
-  uncertain?: boolean
 }
 
 const entries = new Map<string, Map<string, Entry>>()
@@ -28,25 +28,13 @@ export function _resetUnsavedAnswers() {
   wakeWaiters()
 }
 
-type SendKey = { sessionId: string; questionId: string; input: unknown }
+type SendKey = { sessionId: string; questionId: string; input: AnswerInput }
 
 /** Records `input` as the latest answer send for the question and clears its failed mark. */
 export function trackAnswerSend(opts: SendKey & { accepted?: boolean }): void {
   const forSession = entries.get(opts.sessionId) ?? new Map<string, Entry>()
-  const uncertain = forSession.get(opts.questionId)?.uncertain
-  forSession.set(opts.questionId, {
-    input: opts.input,
-    failed: false,
-    accepted: opts.accepted,
-    ...(uncertain && { uncertain }),
-  })
+  forSession.set(opts.questionId, { input: opts.input, failed: false, accepted: opts.accepted })
   entries.set(opts.sessionId, forSession)
-}
-
-/** Marks the latest send as uncertain: its save call threw. It stays until the entry settles. */
-export function markAnswerUncertain(opts: SendKey): void {
-  const entry = entries.get(opts.sessionId)?.get(opts.questionId)
-  if (entry && entry.input === opts.input) entry.uncertain = true
 }
 
 /** Records how a send ended (`settled`: saved, or rejected for good); ignored unless it is still the latest send for the question. */
@@ -89,10 +77,8 @@ export function whenAnswersSettled(sessionId: string): Promise<void> {
 
 type FailedAnswer = {
   questionId: string
-  input: unknown
+  input: AnswerInput
   accepted?: boolean
-  /** A save call of the question threw and nothing settled it since. */
-  uncertain?: boolean
 }
 
 function failedEntries(sessionId: string): FailedAnswer[] {
@@ -102,7 +88,6 @@ function failedEntries(sessionId: string): FailedAnswer[] {
       questionId,
       input: entry.input,
       accepted: entry.accepted,
-      uncertain: entry.uncertain,
     }))
 }
 
@@ -111,18 +96,25 @@ export function failedAnswers(sessionId: string): FailedAnswer[] {
   return failedEntries(sessionId)
 }
 
-/**
- * True while a save call of the question threw and no save settled it since. Keyed by question
- * only, on purpose: an over-approximation lands on 'unknown', the safe side. Read it before the
- * entry is settled or released.
- */
-export function isAnswerUncertain(sessionId: string, questionId: string): boolean {
-  return entries.get(sessionId)?.get(questionId)?.uncertain === true
+/** True when the question's open send repeats an answer the server already stored (a pin). */
+export function isAcceptedSend(sessionId: string, questionId: string): boolean {
+  return entries.get(sessionId)?.get(questionId)?.accepted === true
 }
 
-/** The failed answers that Finish and Save for Later must not go past: a failed send of an answer the server already stored is not one, unless a save call of the question threw. */
-export function blockingAnswers(sessionId: string): FailedAnswer[] {
-  return failedEntries(sessionId)
-    .filter((answer) => !answer.accepted || answer.uncertain)
-    .map(({ questionId, input, accepted }) => ({ questionId, input, accepted }))
+/** True while the question has a send that is pending, failed or skipped. */
+export function hasOpenSend(sessionId: string, questionId: string): boolean {
+  return entries.get(sessionId)?.has(questionId) === true
+}
+
+/**
+ * The failed answers that Finish and Save for Later must not go past: a failed send of an answer
+ * the server already stored is not one, unless `hasUncertain` says a save call of the question threw.
+ */
+export function blockingAnswers(
+  sessionId: string,
+  hasUncertain?: (questionId: string) => boolean,
+): FailedAnswer[] {
+  return failedEntries(sessionId).filter(
+    (answer) => !answer.accepted || hasUncertain?.(answer.questionId),
+  )
 }

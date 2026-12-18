@@ -1,5 +1,8 @@
+import { isSameResultRefusal } from '../../actions/progress-error-messages'
 import type { DraftAnswer } from '../../types'
+import type { Refusal } from './answer-model'
 import {
+  type AnswerInput,
   buildAnswerInput,
   buildPositionInput,
   fireProgressSave,
@@ -8,8 +11,6 @@ import {
 import { getQuizDeviceId, nextAnswerSeq } from './quiz-device-id'
 import {
   failedAnswers,
-  isAnswerUncertain,
-  markAnswerUncertain,
   releaseSkippedAnswer,
   settleAnswerSend,
   skipAnswerSend,
@@ -50,18 +51,28 @@ export function sendPositionSave(opts: PositionSaveOpts): void {
   })
 }
 
-type AnswerSaveOpts = SaveHandlers & {
-  sessionId: string
-  questionId: string
-  draft: Omit<DraftAnswer, 'responseTimeMs'>
-  startedAt: number
-  /** Called with the server's message when it refused this answer; not after a thrown save. */
-  onRefused?: (reason: string) => void
-  /** Called when the save call threw and the retry was refused: the server may hold this answer. The message is the server's, when it sent one. */
-  onUnknown?: (reason?: string) => void
+type Draft = Omit<DraftAnswer, 'responseTimeMs'>
+
+/** How a send of an answer ended. `refusal` comes with `rejected`; `sameResult` is true when only the input decides it. */
+export type SendResult = { outcome: SaveOutcome; seq: number; refusal?: Refusal }
+
+/** Hooks a caller passes to follow one send. */
+export type SendHooks = {
+  /** Called synchronously with the seq of the send, before it is fired. */
+  onSent?: (seq: number) => void
+  /** Called each time a save call of the send throws, also on a later try. */
+  onThrown?: (seq: number) => void
 }
 
-type SendRecord = { sessionId: string; questionId: string; input: unknown }
+type AnswerSaveOpts = SaveHandlers &
+  SendHooks & {
+    sessionId: string
+    questionId: string
+    draft: Draft
+    startedAt: number
+  }
+
+type SendRecord = { sessionId: string; questionId: string; input: AnswerInput }
 
 /** Records how a send ended: a skipped send stays pending until the stored answer is sent again or released. */
 function recordOutcome(send: SendRecord, outcome: SaveOutcome) {
@@ -69,8 +80,36 @@ function recordOutcome(send: SendRecord, outcome: SaveOutcome) {
   else settleAnswerSend({ ...send, settled: outcome !== 'failed' })
 }
 
-/** Fires the background answer save and resolves its outcome; a draft carrying no answer saves nothing. */
-export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SaveOutcome | undefined> {
+function refusalOf(outcome: SaveOutcome, reason: string | undefined): Refusal | undefined {
+  if (outcome !== 'rejected') return undefined
+  return { reason, sameResult: reason !== undefined && isSameResultRefusal(reason) }
+}
+
+/** Fires one answer send and resolves how it ended; the body shared by a user send and a re-send. */
+async function fireSend(
+  send: SendRecord,
+  opts: SaveHandlers & SendHooks & { interactive?: boolean },
+): Promise<SendResult> {
+  const { seq } = send.input
+  let reason: string | undefined
+  const outcome = await fireProgressSave({
+    kind: 'answer',
+    sessionId: send.sessionId,
+    input: send.input,
+    interactive: opts.interactive,
+    onSuccess: opts.onSuccess,
+    onMappedError: (message) => {
+      reason = message
+      opts.onMappedError(message)
+    },
+    onThrown: () => opts.onThrown?.(seq),
+  })
+  recordOutcome(send, outcome)
+  return { outcome, seq, refusal: refusalOf(outcome, reason) }
+}
+
+/** Fires the background answer save and resolves how it ended; a draft carrying no answer saves nothing. */
+export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SendResult | undefined> {
   // Each user save gets a new seq; a re-send reuses its input, so it keeps its seq.
   const input = buildAnswerInput({
     sessionId: opts.sessionId,
@@ -81,47 +120,21 @@ export function sendAnswerSave(opts: AnswerSaveOpts): Promise<SaveOutcome | unde
     seq: nextAnswerSeq(),
   })
   if (!input) return Promise.resolve(undefined)
-  const { sessionId, questionId } = opts
-  trackAnswerSend({ sessionId, questionId, input })
-  let threw = false
-  let reason: string | undefined
-  return fireProgressSave({
-    kind: 'answer',
-    sessionId,
-    input,
-    onSuccess: opts.onSuccess,
-    onMappedError: (message) => {
-      reason = message
-      opts.onMappedError(message)
-    },
-    onThrown: () => {
-      threw = true
-      markAnswerUncertain({ sessionId, questionId, input })
-    },
-  }).then((outcome) => {
-    // Read before recordOutcome settles the entry: an earlier send of the question may have thrown.
-    const uncertain = threw || isAnswerUncertain(sessionId, questionId)
-    recordOutcome({ sessionId, questionId, input }, outcome)
-    // A rejection after a throw: the server may hold the new answer, so the screen is not rolled back.
-    if (outcome === 'rejected' && uncertain) {
-      opts.onUnknown?.(reason)
-      return undefined
-    }
-    if (outcome === 'rejected' && reason !== undefined) opts.onRefused?.(reason)
-    return outcome
-  })
+  const send = { sessionId: opts.sessionId, questionId: opts.questionId, input }
+  trackAnswerSend(send)
+  opts.onSent?.(input.seq)
+  return fireSend(send, opts)
 }
 
-type ResendAcceptedOpts = {
-  sessionId: string
-  questionId: string
-  draft: Omit<DraftAnswer, 'responseTimeMs'>
-  onSaved: () => void
-  onMappedError: (message: string) => void
-}
+type ResendAcceptedOpts = SaveHandlers &
+  SendHooks & {
+    sessionId: string
+    questionId: string
+    draft: Draft
+  }
 
 /** Sends the stored answer of `questionId` again, without the refused-save prompt; never uses the question on screen. */
-export function resendAcceptedAnswer(opts: ResendAcceptedOpts): Promise<SaveOutcome | undefined> {
+export function resendAcceptedAnswer(opts: ResendAcceptedOpts): Promise<SendResult | undefined> {
   const { sessionId, questionId } = opts
   const input = buildAnswerInput({
     sessionId,
@@ -132,69 +145,47 @@ export function resendAcceptedAnswer(opts: ResendAcceptedOpts): Promise<SaveOutc
     seq: nextAnswerSeq(),
   })
   if (!input) return Promise.resolve(undefined)
-  trackAnswerSend({ sessionId, questionId, input, accepted: true })
-  return fireProgressSave({
-    kind: 'answer',
-    sessionId,
-    input,
-    interactive: false,
-    onSuccess: opts.onSaved,
-    onMappedError: opts.onMappedError,
-  }).then((outcome) => {
-    recordOutcome({ sessionId, questionId, input }, outcome)
-    return outcome
-  })
+  const send = { sessionId, questionId, input }
+  trackAnswerSend({ ...send, accepted: true })
+  opts.onSent?.(input.seq)
+  return fireSend(send, { ...opts, interactive: false })
 }
 
 type ResendOpts = {
   sessionId: string
   onMappedError: (message: string) => void
-  /** Called with the question id of each re-sent answer the server rejected for good, and the server's message when it sent one. */
-  onRejected?: (questionId: string, reason?: string) => void
-  /** Called with the question id of each re-sent answer whose save threw and was then rejected, and the server's message when it sent one. */
-  onUnknown?: (questionId: string, reason?: string) => void
-  /** Called with the question id of each re-sent answer that was stored. */
-  onSaved?: (questionId: string) => void
-  /** Called with the question id of each re-sent answer the student continued without. */
-  onSkipped?: (questionId: string) => Promise<unknown>
+  /** True after the timer ended: no hold and no retry. */
+  noHold?: boolean
+  /** Called with each re-sent answer and its seq before it is fired. */
+  onSent?: (questionId: string, draft: Draft, seq: number) => void
+  /** Called each time a save call of a re-send throws. */
+  onThrown?: (questionId: string, seq: number) => void
+  /** Called with how each re-send ended, except one the student continued without. */
+  onEnd?: (questionId: string, result: SendResult) => void
+  /** Called for each re-send the student continued without; it settles the ledger entry itself. */
+  onSkipped?: (questionId: string, seq: number) => Promise<unknown>
 }
 
 /** Re-sends the answer saves that failed once; the caller reads what is still failed. */
 export async function resendUnsavedAnswers(opts: ResendOpts): Promise<void> {
   const { sessionId } = opts
   await Promise.all(
-    failedAnswers(sessionId).map(async ({ questionId, input, accepted, uncertain }) => {
-      trackAnswerSend({ sessionId, questionId, input, accepted })
-      let threw = false
-      let reason: string | undefined
-      const outcome = await fireProgressSave({
-        kind: 'answer',
-        sessionId,
-        input,
-        interactive: !accepted,
+    failedAnswers(sessionId).map(async ({ questionId, input, accepted }) => {
+      const send = { sessionId, questionId, input }
+      trackAnswerSend({ ...send, accepted })
+      opts.onSent?.(questionId, input.answer, input.seq)
+      const result = await fireSend(send, {
         onSuccess: () => {},
-        onMappedError: (message) => {
-          reason = message
-          opts.onMappedError(message)
-        },
-        // A thrown re-send of an accepted answer repeats what the server holds.
-        onThrown: accepted
-          ? undefined
-          : () => {
-              threw = true
-              markAnswerUncertain({ sessionId, questionId, input })
-            },
+        onMappedError: opts.onMappedError,
+        interactive: !accepted && !opts.noHold,
+        onThrown: (seq) => opts.onThrown?.(questionId, seq),
       })
-      recordOutcome({ sessionId, questionId, input }, outcome)
-      if (outcome === 'saved') opts.onSaved?.(questionId)
-      if (outcome === 'rejected') {
-        if (threw || uncertain) opts.onUnknown?.(questionId, reason)
-        else opts.onRejected?.(questionId, reason)
-      }
-      if (outcome === 'skipped') {
-        await opts.onSkipped?.(questionId)
+      if (result.outcome === 'skipped') {
+        await opts.onSkipped?.(questionId, result.seq)
         releaseSkippedAnswer(sessionId, questionId)
+        return
       }
+      opts.onEnd?.(questionId, result)
     }),
   )
 }
@@ -219,34 +210,24 @@ export function buildRunnerSaves(deps: RunnerSaveDeps) {
         leaving && left ? { questionId: left.id, startedAt: visitStartedAt() } : undefined
       sendPositionSave({ ...base, target, pins, leaving: visit })
     },
-    saveAnswer(
-      draft: Omit<DraftAnswer, 'responseTimeMs'>,
-      onRefused?: (reason: string) => void,
-      onUnknown?: (reason?: string) => void,
-    ): Promise<SaveOutcome | undefined> {
+    saveAnswer(draft: Draft, hooks?: SendHooks): Promise<SendResult | undefined> {
       const question = currentQuestion()
       if (!enabled || !question) return Promise.resolve(undefined)
       return sendAnswerSave({
         ...base,
+        ...hooks,
         questionId: question.id,
         draft,
         startedAt: visitStartedAt(),
-        onRefused,
-        onUnknown,
       })
     },
     resendAccepted(
       questionId: string,
-      draft: Omit<DraftAnswer, 'responseTimeMs'>,
-    ): Promise<SaveOutcome | undefined> {
+      draft: Draft,
+      hooks?: SendHooks,
+    ): Promise<SendResult | undefined> {
       if (!enabled) return Promise.resolve(undefined)
-      return resendAcceptedAnswer({
-        sessionId: base.sessionId,
-        questionId,
-        draft,
-        onSaved: base.onSuccess,
-        onMappedError: base.onMappedError,
-      })
+      return resendAcceptedAnswer({ ...base, ...hooks, questionId, draft })
     },
   }
 }

@@ -39,6 +39,9 @@ export function buildAnswerInput(opts: AnswerInputOpts) {
   }
 }
 
+/** The saveQuizAnswer payload. */
+export type AnswerInput = NonNullable<ReturnType<typeof buildAnswerInput>>
+
 function pickAnswer(draft: Omit<DraftAnswer, 'responseTimeMs'>) {
   if (draft.selectedOptionId !== undefined) return { selectedOptionId: draft.selectedOptionId }
   if (draft.responseText !== undefined) return { responseText: draft.responseText }

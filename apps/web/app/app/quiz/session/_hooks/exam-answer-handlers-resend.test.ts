@@ -1,96 +1,81 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildExamAnswerHandlers } from './exam-answer-handlers'
+import { act } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import type { SendHooks, SendResult } from '../_utils/progress-sync-saves'
+import { endsWith, Q1, setupExam } from './exam-answer-harness'
 
-const recordAnswer = vi.fn()
-const getQuestionId = vi.fn()
-const rollback = vi.fn()
-const getAnswer = vi.fn()
-const getAccepted = vi.fn()
-const markAnswerState = vi.fn()
-const markSaved = vi.fn()
-const markSaving = vi.fn()
-const clearSaving = vi.fn()
-const resendAccepted = vi.fn()
-const release = vi.fn()
-
-const flush = () => new Promise((r) => setTimeout(r, 0))
-
-function build(onRecorded: () => Promise<unknown>) {
-  return buildExamAnswerHandlers({
-    recordAnswer,
-    getQuestionId,
-    getAnswer,
-    getAccepted,
-    markAnswerState,
-    rollback,
-    markSaved,
-    markSaving,
-    clearSaving,
-    onRecorded,
-    resendAccepted,
-    release,
-    isUncertain: () => false,
-  } as unknown as Parameters<typeof buildExamAnswerHandlers>[0])
-}
-
-beforeEach(() => {
-  vi.resetAllMocks()
-  recordAnswer.mockReturnValue(true)
-  getQuestionId.mockReturnValue('q1')
-})
+const Q2 = '00000000-0000-4000-a000-000000000022'
+const A = { selectedOptionId: 'opt-a', responseTimeMs: 100 }
 
 describe('buildExamAnswerHandlers — skipped change', () => {
   it('rolls back and sends the accepted answer again for the changed question, not the one on screen', async () => {
-    const accepted = { selectedOptionId: 'opt-a' }
-    rollback.mockReturnValue(accepted)
-    resendAccepted.mockResolvedValue('saved')
-    const h = build(async () => {
-      getQuestionId.mockReturnValue('q2')
-      return 'skipped'
+    let goTo: (id: string) => void = () => undefined
+    const t = setupExam({
+      initial: { [Q1]: A },
+      onRecorded: async (d, hooks) => {
+        goTo(Q2)
+        return endsWith('skipped')(d, hooks)
+      },
+      resendAccepted: (_q, d, h) => endsWith('saved')(d, h),
     })
-    await h.handleSelectAnswer('opt-b')
-    await flush()
-    expect(rollback).toHaveBeenCalledWith('q1')
-    expect(resendAccepted).toHaveBeenCalledWith('q1', accepted)
-    expect(markSaved).toHaveBeenCalledWith('q1', accepted)
-    expect(markAnswerState).toHaveBeenCalledWith('q1', {
+    goTo = t.goTo
+    await t.change('opt-b')
+    expect(t.resendAccepted).toHaveBeenCalledWith(
+      Q1,
+      { selectedOptionId: 'opt-a' },
+      expect.any(Object),
+    )
+    expect(t.b().answers.get(Q1)).toEqual(A)
+    expect(t.b().savedIds.has(Q1)).toBe(true)
+    expect(t.b().answerStates.get(Q1)).toEqual({
       kind: 'continued',
       newId: 'opt-b',
       oldId: 'opt-a',
     })
-    expect(clearSaving).toHaveBeenCalledWith('q1')
+    expect(t.clearSaving).toHaveBeenCalledWith(Q1)
   })
 
   it('sends nothing again when a skipped answer had no accepted answer', async () => {
-    rollback.mockReturnValue(undefined)
-    const h = build(async () => 'skipped')
-    await h.handleSelectAnswer('opt-b')
-    await flush()
-    expect(resendAccepted).not.toHaveBeenCalled()
-    expect(markAnswerState).toHaveBeenCalledWith('q1', {
+    const t = setupExam({ onRecorded: endsWith('skipped') })
+    await t.change('opt-b')
+    expect(t.resendAccepted).not.toHaveBeenCalled()
+    expect(t.b().answerStates.get(Q1)).toEqual({
       kind: 'continued',
       newId: 'opt-b',
       oldId: undefined,
     })
-    expect(clearSaving).toHaveBeenCalledWith('q1')
+    expect(t.clearSaving).toHaveBeenCalledWith(Q1)
   })
 })
 
 describe('buildExamAnswerHandlers — saving marks', () => {
   it('marks the question saving on a record and clears it after a failed outcome', async () => {
-    const h = build(async () => 'failed')
-    await h.handleSelectAnswer('opt-b')
-    await flush()
-    expect(markSaving).toHaveBeenCalledWith('q1')
-    expect(clearSaving).toHaveBeenCalledWith('q1')
-    expect(markSaved).not.toHaveBeenCalled()
+    let finish: (r: SendResult) => void = () => undefined
+    const t = setupExam({
+      onRecorded: (_d, hooks: SendHooks | undefined) =>
+        new Promise<SendResult>((resolve) => {
+          hooks?.onSent?.(5)
+          finish = resolve
+        }),
+    })
+    await act(async () => {
+      await t.handlers.handleSelectAnswer('opt-b')
+    })
+    expect(t.b().savingIds.has(Q1)).toBe(true)
+    await act(async () => {
+      finish({ outcome: 'failed', seq: 5 })
+    })
+    await t.flush()
+    expect(t.b().savingIds.has(Q1)).toBe(false)
+    expect(t.clearSaving).toHaveBeenCalledWith(Q1)
+    expect(t.b().savedIds.has(Q1)).toBe(false)
   })
 
   it('clears the saving mark when the save is saved', async () => {
-    const h = build(async () => 'saved')
-    await h.handleSelectAnswer('opt-b')
-    await flush()
-    expect(markSaved).toHaveBeenCalledWith('q1', { selectedOptionId: 'opt-b' })
-    expect(clearSaving).toHaveBeenCalledWith('q1')
+    const t = setupExam({ onRecorded: endsWith('saved') })
+    await t.change('opt-b')
+    expect(t.b().savedIds.has(Q1)).toBe(true)
+    expect(t.b().answers.get(Q1)?.selectedOptionId).toBe('opt-b')
+    expect(t.b().savingIds.has(Q1)).toBe(false)
+    expect(t.clearSaving).toHaveBeenCalledWith(Q1)
   })
 })

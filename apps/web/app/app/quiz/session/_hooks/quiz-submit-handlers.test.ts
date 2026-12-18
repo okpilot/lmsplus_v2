@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { answerInput } from '@/lib/test-support/answer-input'
 import { createMockRouter } from '@/lib/test-support/mock-router'
 import type { DraftAnswer } from '../../types'
 
@@ -77,7 +78,7 @@ function makeBaseDeps(overrides: Partial<Parameters<typeof buildSharedFor>[0]> =
 
 /** A failed answer save left after the re-send; `accepted` marks a send of an answer the server holds. */
 function seedFailed(questionId: string, accepted = false) {
-  const input = { questionId }
+  const input = answerInput({ questionId, answer: { selectedOptionId: 'a' } })
   trackAnswerSend({ sessionId: SESSION_ID, questionId, input, accepted })
   settleAnswerSend({ sessionId: SESSION_ID, questionId, input, settled: false })
 }
@@ -311,9 +312,15 @@ describe('buildHandleSubmit with unsaved answers', () => {
   })
 })
 
+const REJECTED = {
+  outcome: 'rejected',
+  seq: 1,
+  refusal: { reason: 'r', sameResult: false },
+} as const
+
 describe('buildHandleSubmit with a rejected re-sent answer', () => {
   const makeDeps = () => ({
-    ...makeBaseDeps({ onRejected: vi.fn() }),
+    ...makeBaseDeps({ onEnd: vi.fn() }),
     answersRef: { current: new Map<string, DraftAnswer>() },
     navFallbackTimer: { current: null as ReturnType<typeof setTimeout> | null },
     setShowFinishDialog: vi.fn(),
@@ -321,14 +328,17 @@ describe('buildHandleSubmit with a rejected re-sent answer', () => {
 
   it('puts the stored answer back for the rejected answer and stops with the server message', async () => {
     mockResend.mockImplementation(
-      async (o: { onMappedError: (m: string) => void; onRejected: (id: string) => void }) => {
+      async (o: {
+        onMappedError: (m: string) => void
+        onEnd: (id: string, r: typeof REJECTED) => void
+      }) => {
         o.onMappedError('This answer could not be saved. Please review it and try again.')
-        o.onRejected('q1')
+        o.onEnd('q1', REJECTED)
       },
     )
     const deps = makeDeps()
     await buildHandleSubmit(deps)()
-    expect(deps.onRejected).toHaveBeenCalledWith('q1')
+    expect(deps.onEnd).toHaveBeenCalledWith('q1', REJECTED)
     expect(deps.setError).toHaveBeenLastCalledWith(
       'This answer could not be saved. Please review it and try again.',
     )
@@ -337,15 +347,17 @@ describe('buildHandleSubmit with a rejected re-sent answer', () => {
 
   it('puts the stored answer back before Finish goes on to submit', async () => {
     const deps = makeDeps()
-    mockResend.mockImplementation(async (o: { onRejected: (id: string) => void }) => {
-      o.onRejected('q1')
-    })
+    mockResend.mockImplementation(
+      async (o: { onEnd: (id: string, r: typeof REJECTED) => void }) => {
+        o.onEnd('q1', REJECTED)
+      },
+    )
     mockHandleSubmitSession.mockImplementation(async () => {
-      expect(deps.onRejected).toHaveBeenCalledWith('q1')
+      expect(deps.onEnd).toHaveBeenCalledWith('q1', REJECTED)
     })
     await buildHandleSubmit(deps)()
     expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
-    expect(deps.onRejected).toHaveBeenCalledTimes(1)
+    expect(deps.onEnd).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -430,12 +442,14 @@ describe('buildHandleSave with unsaved answers', () => {
 
 describe('buildHandleSave with a rejected re-sent answer', () => {
   it('puts the stored answer back for the rejected answer', async () => {
-    mockResend.mockImplementation(async (o: { onRejected: (id: string) => void }) => {
-      o.onRejected('q1')
-    })
-    const onRejected = vi.fn()
-    await buildHandleSave(makeBaseDeps({ onRejected }))()
-    expect(onRejected).toHaveBeenCalledWith('q1')
+    mockResend.mockImplementation(
+      async (o: { onEnd: (id: string, r: typeof REJECTED) => void }) => {
+        o.onEnd('q1', REJECTED)
+      },
+    )
+    const onEnd = vi.fn()
+    await buildHandleSave(makeBaseDeps({ onEnd }))()
+    expect(onEnd).toHaveBeenCalledWith('q1', REJECTED)
     expect(mockHandleSaveSession).toHaveBeenCalledTimes(1)
   })
 })
@@ -530,5 +544,123 @@ describe('buildHandleDiscard', () => {
     const call = mockHandleDiscardSession.mock.calls[0]?.[0] as Record<string, unknown>
     expect(call.userId).toBe(USER_ID)
     expect(call.sessionId).toBe(SESSION_ID)
+  })
+})
+
+// ---- gate: busy, timeUp -------------------------------------------------------
+
+function makeGate() {
+  const submitted = { current: false }
+  const inFlight = { current: false }
+  const busy = { current: false }
+  const timeUp = { current: false }
+  return {
+    submitted,
+    inFlight,
+    busy,
+    timeUp,
+    blocked: () => submitted.current || inFlight.current || busy.current || timeUp.current,
+  }
+}
+
+describe('gate.busy', () => {
+  it.each(['submit', 'save', 'discard'] as const)('%s sets busy true, then false', (action) => {
+    const gate = makeGate()
+    const shared = buildSharedFor(makeBaseDeps({ gate }))(action)
+    shared.setSubmitting(true)
+    expect(gate.busy.current).toBe(true)
+    shared.setSubmitting(false)
+    expect(gate.busy.current).toBe(false)
+  })
+})
+
+describe('gate.timeUp', () => {
+  const makeDeps = (gate: ReturnType<typeof makeGate>, overrides = {}) => ({
+    ...makeBaseDeps({ gate, inFlight: gate.inFlight, submitted: gate.submitted, ...overrides }),
+    answersRef: { current: new Map<string, DraftAnswer>() },
+    navFallbackTimer: { current: null as ReturnType<typeof setTimeout> | null },
+    setShowFinishDialog: vi.fn(),
+  })
+
+  it('is set when the timer submit starts', async () => {
+    const gate = makeGate()
+    await buildHandleSubmit(makeDeps(gate))({ timeExpired: true })
+    expect(gate.timeUp.current).toBe(true)
+  })
+
+  it('is set even when the timer submit finds another submit in flight', async () => {
+    const gate = makeGate()
+    gate.inFlight.current = true
+    await buildHandleSubmit(makeDeps(gate))({ timeExpired: true })
+    expect(gate.timeUp.current).toBe(true)
+    expect(mockHandleSubmitSession).not.toHaveBeenCalled()
+  })
+
+  it('stays false for the student Submit', async () => {
+    const gate = makeGate()
+    await buildHandleSubmit(makeDeps(gate))()
+    expect(gate.timeUp.current).toBe(false)
+  })
+})
+
+// ---- resendOrStop step order ----------------------------------------------------
+
+describe('Submit step order', () => {
+  /** A question that turns unknown while the re-send runs. */
+  function turnsUnknown(overrides = {}) {
+    let unknown = new Set<string>()
+    mockResend.mockImplementation(async () => {
+      unknown = new Set(['q1'])
+    })
+    return {
+      ...makeBaseDeps({ unknownIds: () => unknown, ...overrides }),
+      answersRef: { current: new Map<string, DraftAnswer>() },
+      navFallbackTimer: { current: null as ReturnType<typeof setTimeout> | null },
+      setShowFinishDialog: vi.fn(),
+    }
+  }
+
+  it('stops silently when the session is out, even though a question turned unknown', async () => {
+    seedFailed('q1')
+    mockIsTakenOver.mockReturnValue(true)
+    const deps = turnsUnknown()
+    const result = await buildHandleSubmit(deps)()
+    expect(result).toBeUndefined()
+    expect(deps.setError).toHaveBeenLastCalledWith(null)
+    expect(mockHandleSubmitSession).not.toHaveBeenCalled()
+  })
+
+  it('lists a new unknown question with no message even when the server sent one', async () => {
+    let unknown = new Set<string>()
+    mockResend.mockImplementation(async (o: { onMappedError: (m: string) => void }) => {
+      o.onMappedError('This session has already ended.')
+      unknown = new Set(['q1'])
+    })
+    const deps = {
+      ...makeBaseDeps({ unknownIds: () => unknown }),
+      answersRef: { current: new Map<string, DraftAnswer>() },
+      navFallbackTimer: { current: null as ReturnType<typeof setTimeout> | null },
+      setShowFinishDialog: vi.fn(),
+    }
+    expect(await buildHandleSubmit(deps)()).toBe('listed')
+    expect(deps.setError).toHaveBeenLastCalledWith(null)
+    expect(mockHandleSubmitSession).not.toHaveBeenCalled()
+  })
+
+  it('does not list a question that was unknown before the press', async () => {
+    const deps = {
+      ...makeBaseDeps({ unknownIds: () => new Set(['q1']) }),
+      answersRef: { current: new Map<string, DraftAnswer>() },
+      navFallbackTimer: { current: null as ReturnType<typeof setTimeout> | null },
+      setShowFinishDialog: vi.fn(),
+    }
+    expect(await buildHandleSubmit(deps)()).toBeUndefined()
+    expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('Save for Later never lists', async () => {
+    const deps = turnsUnknown()
+    expect(await buildHandleSave(deps)()).not.toBe('listed')
+    expect(mockHandleSaveSession).toHaveBeenCalledTimes(1)
   })
 })

@@ -5,6 +5,7 @@ vi.mock('../_utils/claim-quiz-device', () => ({
   claimQuizDeviceBounded: vi.fn(() => new Promise(() => undefined)),
 }))
 
+import { answerInput } from '@/lib/test-support/answer-input'
 import {
   _resetUnsavedAnswers,
   failedAnswers,
@@ -20,7 +21,7 @@ beforeEach(() => {
 
 describe('useServerSessionBootstrap — resume after a takeover', () => {
   it('forgets a failed save from before the takeover so Finish does not send it', () => {
-    const input = { answer: { selectedOptionId: 'old' } }
+    const input = answerInput({ questionId: 'q1', answer: { selectedOptionId: 'old' } })
     trackAnswerSend({ sessionId: 's1', questionId: 'q1', input })
     settleAnswerSend({ sessionId: 's1', questionId: 'q1', input, settled: false })
     expect(failedAnswers('s1')).toHaveLength(1)
@@ -31,7 +32,7 @@ describe('useServerSessionBootstrap — resume after a takeover', () => {
   })
 
   it('keeps failed saves of other sessions', () => {
-    const input = { answer: { selectedOptionId: 'x' } }
+    const input = answerInput({ questionId: 'q1', answer: { selectedOptionId: 'x' } })
     trackAnswerSend({ sessionId: 's2', questionId: 'q1', input })
     settleAnswerSend({ sessionId: 's2', questionId: 'q1', input, settled: false })
 

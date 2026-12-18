@@ -26,7 +26,7 @@ export function QuizSessionHeaderSlot({ props, session }: Readonly<QuizSessionHe
       activeTab={ui.activeTab}
       onTabChange={ui.setActiveTab}
       onTimeExpired={timer.handleTimeExpired}
-      onFinishClick={() => s.setShowFinishDialog(true)}
+      onFinishClick={s.openFinishDialog}
       onExitClick={ui.leave.openExitConfirm}
     />
   )

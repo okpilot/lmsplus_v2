@@ -39,7 +39,7 @@ export function useQuizRunnerUI(
     isDiscovery,
     submitted: s.submitted,
     takenOver,
-    setShowFinishDialog: s.setShowFinishDialog,
+    openFinishDialog: s.openFinishDialog,
     pendingOptionId: quizUI.pendingOptionId,
     existingAnswer: s.existingAnswer,
     changing: s.changing,

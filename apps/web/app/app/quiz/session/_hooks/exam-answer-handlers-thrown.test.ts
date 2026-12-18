@@ -1,3 +1,4 @@
+import { act } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMockRouter } from '@/lib/test-support/mock-router'
 
@@ -23,31 +24,15 @@ import { _resetRefusedSave } from '../_utils/refused-save'
 import { _resetSessionTakeover } from '../_utils/session-takeover'
 import { _resetUnsavedAnswers, blockingAnswers } from '../_utils/unsaved-answers'
 import { _resetWithReconnect } from '../_utils/with-reconnect'
-import { buildExamAnswerHandlers } from './exam-answer-handlers'
+import { Q1, SESSION, setupExam } from './exam-answer-harness'
 import { buildHandleSubmit } from './quiz-submit-handlers'
 
-const SESSION = '00000000-0000-4000-a000-000000000001'
-const Q1 = '00000000-0000-4000-a000-000000000011'
 const ENDED = 'This session has already ended.'
 
-let accepted: { selectedOptionId: string; responseTimeMs: number } | undefined
-
-function setup() {
-  const rollback = vi.fn()
-  const markSaved = vi.fn()
-  const clearSaving = vi.fn()
-  const markAnswerState = vi.fn()
-  const handlers = buildExamAnswerHandlers({
-    recordAnswer: () => true,
-    getQuestionId: () => Q1,
-    rollback,
-    markSaved,
-    markSaving: vi.fn(),
-    clearSaving,
-    markAnswerState,
-    getAnswer: () => ({ selectedOptionId: 'b', responseTimeMs: 1 }),
-    getAccepted: () => accepted,
-    onRecorded: (draft, onRefused, onUnknown) =>
+function setup(initial?: Record<string, { selectedOptionId: string; responseTimeMs: number }>) {
+  const t = setupExam({
+    initial,
+    onRecorded: (draft, hooks) =>
       sendAnswerSave({
         sessionId: SESSION,
         questionId: Q1,
@@ -55,12 +40,8 @@ function setup() {
         startedAt: Date.now(),
         onSuccess: vi.fn(),
         onMappedError: vi.fn(),
-        onRefused,
-        onUnknown,
+        ...hooks,
       }),
-    release: vi.fn(),
-    isUncertain: () => false,
-    resendAccepted: vi.fn(),
   })
   const deps = {
     userId: 'u',
@@ -73,15 +54,21 @@ function setup() {
     answersRef: { current: new Map() },
     navFallbackTimer: { current: null as ReturnType<typeof setTimeout> | null },
     setShowFinishDialog: vi.fn(),
-    onRejected: handlers.onRejected,
-    onSkipped: handlers.onSkipped,
-    onUnknown: handlers.onUnknown,
+    unknownIds: () => t.b().unknownIds(),
+    hasUncertain: (q: string) => t.b().hasUncertain(q),
+    onEnd: t.handlers.onEnd,
+    onSkipped: t.handlers.onSkipped,
   }
-  return { handlers, deps, rollback, markSaved, clearSaving, markAnswerState }
+  /** Answers `b` and lets every try and retry run. */
+  const answerB = () =>
+    act(async () => {
+      await t.handlers.handleSelectAnswer('b')
+      await vi.advanceTimersByTimeAsync(20000)
+    })
+  return { ...t, deps, answerB }
 }
 
 beforeEach(() => {
-  accepted = undefined
   vi.resetAllMocks()
   vi.useFakeTimers()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -101,41 +88,41 @@ function throwThenEnded() {
 }
 
 describe('an answer whose save threw and was then rejected', () => {
-  it('does not roll back or mark saved, and clears the saving state', async () => {
+  it('keeps the answer on screen unmarked, and clears the saving state', async () => {
     throwThenEnded()
-    const { handlers, rollback, markSaved, clearSaving } = setup()
-    await handlers.handleSelectAnswer('b')
-    await vi.advanceTimersByTimeAsync(20000)
+    const t = setup()
+    await t.answerB()
     expect(mockSaveAnswer).toHaveBeenCalledTimes(2)
-    expect(rollback).not.toHaveBeenCalled()
-    expect(markSaved).not.toHaveBeenCalled()
-    expect(clearSaving).toHaveBeenCalledWith(Q1)
+    expect(t.b().answers.get(Q1)?.selectedOptionId).toBe('b')
+    expect(t.b().savedIds.has(Q1)).toBe(false)
+    expect(t.clearSaving).toHaveBeenCalledWith(Q1)
     expect(blockingAnswers(SESSION)).toEqual([])
   })
 
-  it('A4: marks the question unknown with the reason and both answers, not refused', async () => {
+  it('A4: marks the question unknown with the reason and both answers, not refused, and reads back once', async () => {
     throwThenEnded()
-    const { handlers, markAnswerState } = setup()
-    await handlers.handleSelectAnswer('b')
-    await vi.advanceTimersByTimeAsync(20000)
-    expect(markAnswerState).toHaveBeenCalledTimes(1)
-    expect(markAnswerState).toHaveBeenCalledWith(Q1, {
+    const t = setup()
+    await t.answerB()
+    expect(t.b().answerStates.get(Q1)).toEqual({
       kind: 'unknown',
-      newId: 'b',
-      oldId: undefined,
+      acknowledged: undefined,
+      uncertain: [{ id: 'b' }],
       reason: ENDED,
     })
+    expect(t.readBack).toHaveBeenCalledTimes(1)
   })
 
   it('A4: keeps the id of the answer the server stored last as the earlier answer', async () => {
     throwThenEnded()
-    accepted = { selectedOptionId: 'a', responseTimeMs: 1 }
-    const { handlers, markAnswerState } = setup()
-    await handlers.handleSelectAnswer('b')
-    await vi.advanceTimersByTimeAsync(20000)
-    expect(markAnswerState).toHaveBeenCalledWith(
-      Q1,
-      expect.objectContaining({ kind: 'unknown', newId: 'b', oldId: 'a' }),
+    const t = setup({ [Q1]: { selectedOptionId: 'a', responseTimeMs: 1 } })
+    act(() => t.b().startChange())
+    await t.answerB()
+    expect(t.b().answerStates.get(Q1)).toEqual(
+      expect.objectContaining({
+        kind: 'unknown',
+        acknowledged: { id: 'a' },
+        uncertain: [{ id: 'b' }],
+      }),
     )
   })
 
@@ -143,32 +130,29 @@ describe('an answer whose save threw and was then rejected', () => {
     mockSaveAnswer
       .mockRejectedValueOnce(new Error('network'))
       .mockResolvedValue({ success: false, error: 'Invalid input' })
-    const { handlers, markAnswerState } = setup()
-    await handlers.handleSelectAnswer('b')
-    await vi.advanceTimersByTimeAsync(20000)
-    expect(markAnswerState).toHaveBeenCalledWith(Q1, expect.objectContaining({ kind: 'unknown' }))
+    const t = setup()
+    await t.answerB()
+    expect(t.b().answerStates.get(Q1)).toEqual(expect.objectContaining({ kind: 'unknown' }))
   })
 
   it('does not stop the timer submit', async () => {
     throwThenEnded()
-    const { handlers, deps } = setup()
-    await handlers.handleSelectAnswer('b')
-    await vi.advanceTimersByTimeAsync(20000)
-    const submit = buildHandleSubmit(deps)()
+    const t = setup()
+    await t.answerB()
+    const submit = buildHandleSubmit(t.deps)()
     await vi.advanceTimersByTimeAsync(10)
     await submit
     expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
   })
 
-  it('still rolls back when the save never threw', async () => {
+  it('still puts the stored answer back when the save never threw', async () => {
     mockSaveAnswer.mockResolvedValue({ success: false, error: ENDED })
-    const { handlers, rollback, markAnswerState } = setup()
-    await handlers.handleSelectAnswer('b')
-    await vi.advanceTimersByTimeAsync(20000)
-    expect(rollback).toHaveBeenCalledWith(Q1)
-    expect(markAnswerState).toHaveBeenCalledWith(
-      Q1,
+    const t = setup()
+    await t.answerB()
+    expect(t.b().answers.has(Q1)).toBe(false)
+    expect(t.b().answerStates.get(Q1)).toEqual(
       expect.objectContaining({ kind: 'refused', reason: ENDED }),
     )
+    expect(t.readBack).not.toHaveBeenCalled()
   })
 })

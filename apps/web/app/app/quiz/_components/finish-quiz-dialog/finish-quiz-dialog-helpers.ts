@@ -3,10 +3,10 @@ import {
   isDiscardableExamMode,
   MODE_LABELS,
 } from '@/lib/constants/exam-modes'
-import type { SubmitOptions } from '../../session/_hooks/quiz-submit-handlers'
+import type { SubmitOptions, SubmitResult } from '../../session/_hooks/quiz-submit-handlers'
 import { submitStateSentence } from '../../session/_utils/answer-state-text'
 
-export type { SubmitOptions }
+export type { SubmitOptions, SubmitResult }
 
 // Hook-free helpers + public types for useFinishQuizDialog. Split out of
 // use-finish-quiz-dialog.ts — all React state/effects stay in the hook.
@@ -16,7 +16,9 @@ export type UseFinishQuizDialogOpts = {
   answeredCount: number
   totalQuestions: number
   submitting: boolean
-  onSubmit: (opts?: SubmitOptions) => void
+  /** Resolves 'listed' when the Submit stopped to list the questions whose answer state is unknown. */
+  // biome-ignore lint/suspicious/noConfusingVoidType: a plain callback may return nothing
+  onSubmit: (opts?: SubmitOptions) => void | Promise<SubmitResult | undefined>
   onCancel: () => void
   isExam?: boolean
   examMode?: DbQuizMode
@@ -127,7 +129,8 @@ export function buildFinishDialogHandlers(deps: {
   submitting: boolean
   timeExpired?: boolean
   onCancel: () => void
-  onSubmit: () => void
+  // biome-ignore lint/suspicious/noConfusingVoidType: a plain callback may return nothing
+  onSubmit: () => void | Promise<unknown>
   onUnconfirmedListed?: () => void
   setConfirmingDiscard: (v: boolean) => void
   setConfirmingSubmit: (v: boolean) => void
@@ -146,7 +149,7 @@ export function buildFinishDialogHandlers(deps: {
         if (hasUnconfirmed(deps.unconfirmed)) deps.onUnconfirmedListed?.()
         return
       }
-      deps.onSubmit()
+      void deps.onSubmit()
     },
     cancelSubmitConfirm() {
       deps.setConfirmingSubmit(false)

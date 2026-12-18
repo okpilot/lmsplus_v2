@@ -47,6 +47,9 @@ function submitControls(p: ActivePipeline) {
     handleDiscard: p.handleDiscard,
     showFinishDialog: p.showFinishDialog,
     setShowFinishDialog: p.setShowFinishDialog,
+    // The exam opener reads the stored answer of each unknown question first; study just opens.
+    openFinishDialog:
+      'openFinishDialog' in p ? p.openFinishDialog : () => p.setShowFinishDialog(true),
   }
 }
 
@@ -71,19 +74,23 @@ function changeState(input: AssembleQuizStateInput) {
       question?.question_type === 'multiple_choice' &&
       answers.has(questionId) &&
       !changing &&
-      !p.savingIds.has(questionId),
+      !p.savingIds.has(questionId) &&
+      !p.resolving.has(questionId),
     changeCount: p.changeCount,
     startChange: p.startChange,
     keepSaved: p.keepSaved,
   }
 }
 
-/** "Sending answer B…" while the save of the question on screen is in flight; null otherwise. */
+/** "Sending answer B…" while the save of the question on screen, or the pin that resolves it, is in flight; null otherwise. */
 function savingTextFor(input: AssembleQuizStateInput): string | null {
   const { p, questionId, question, answers } = input
-  if (!input.isExam || !('savingIds' in p) || !p.savingIds.has(questionId)) return null
-  const id = answers.get(questionId)?.selectedOptionId
-  return sendingText(optionLetter(question?.options ?? [], id))
+  if (!input.isExam || !('savingIds' in p)) return null
+  const options = question?.options ?? []
+  const pin = p.resolving.get(questionId)
+  if (pin) return sendingText(optionLetter(options, pin.selectedOptionId))
+  if (!p.savingIds.has(questionId)) return null
+  return sendingText(optionLetter(options, answers.get(questionId)?.selectedOptionId))
 }
 
 /** Pure assembly of the useQuizState() return shape from already-computed values.

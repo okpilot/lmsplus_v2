@@ -1,6 +1,7 @@
+import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { answerInput } from '@/lib/test-support/answer-input'
 import { createMockRouter } from '@/lib/test-support/mock-router'
-import type { DraftAnswer } from '../../types'
 
 const { mockSaveAnswer, mockClassify, mockHandleSubmitSession, mockHandleSaveSession } = vi.hoisted(
   () => ({
@@ -24,13 +25,14 @@ vi.mock('./quiz-submit', () => ({
   handleDiscardSession: vi.fn(),
 }))
 
-import { _resetConnectionState } from '../_utils/connection-state'
+import type { Draft } from '../_utils/answer-model'
+import { _resetConnectionState, getConnectionStatus } from '../_utils/connection-state'
 import { resendAcceptedAnswer, sendAnswerSave } from '../_utils/progress-sync-saves'
 import { _resetRefusedSave, skipRefusedSave } from '../_utils/refused-save'
 import { _resetSessionTakeover } from '../_utils/session-takeover'
 import {
   _resetUnsavedAnswers,
-  isAnswerUncertain,
+  isAcceptedSend,
   releaseSkippedAnswer,
   settleAnswerSend,
   trackAnswerSend,
@@ -38,6 +40,7 @@ import {
 import { _resetWithReconnect } from '../_utils/with-reconnect'
 import { buildExamAnswerHandlers } from './exam-answer-handlers'
 import { buildHandleSave, buildHandleSubmit } from './quiz-submit-handlers'
+import { useExamAnswerBuffer } from './use-exam-answer-buffer'
 
 const SESSION = '00000000-0000-4000-a000-000000000001'
 const Q1 = '00000000-0000-4000-a000-000000000011'
@@ -58,19 +61,27 @@ function serverStores(
   )
 }
 
-function setup() {
+/** The real buffer and model, with the real send layer under a mocked server. `seeded`: A is stored. */
+function setup(seeded = true) {
+  const hook = renderHook(() =>
+    useExamAnswerBuffer({
+      sessionId: SESSION,
+      getQuestionId: () => onScreen,
+      getAnswerStartTime: () => Date.now(),
+      initialAnswers: seeded ? { [Q1]: { selectedOptionId: 'a', responseTimeMs: 5 } } : undefined,
+    }),
+  )
+  const buffer = () => hook.result.current
+  const { dispatch } = buffer()
   const handlers = buildExamAnswerHandlers({
-    recordAnswer: () => true,
+    recordAnswer: (draft) => buffer().recordAnswer(draft),
     getQuestionId: () => onScreen,
-    rollback: () => ({ selectedOptionId: 'a', responseTimeMs: 5 }) as DraftAnswer,
-    markSaved: vi.fn(),
-    markSaving: vi.fn(),
-    clearSaving: vi.fn(),
-    markAnswerState: vi.fn(),
-    getAnswer: vi.fn(),
-    getAccepted: () => ({ selectedOptionId: 'a', responseTimeMs: 5 }) as DraftAnswer,
-    onRecorded: (draft) =>
+    dispatch,
+    markSaving: (q) => buffer().markSaving(q),
+    clearSaving: (q) => buffer().clearSaving(q),
+    onRecorded: (draft, hooks) =>
       sendAnswerSave({
+        ...hooks,
         sessionId: SESSION,
         questionId: Q1,
         draft,
@@ -79,15 +90,16 @@ function setup() {
         onMappedError: vi.fn(),
       }),
     release: (questionId) => releaseSkippedAnswer(SESSION, questionId),
-    isUncertain: (questionId) => isAnswerUncertain(SESSION, questionId),
-    resendAccepted: (questionId, draft) =>
+    resendAccepted: (questionId, draft, hooks) =>
       resendAcceptedAnswer({
+        ...hooks,
         sessionId: SESSION,
         questionId,
         draft,
-        onSaved: vi.fn(),
+        onSuccess: vi.fn(),
         onMappedError: vi.fn(),
       }),
+    readBack: () => Promise.resolve(),
   })
   const deps = {
     userId: 'u',
@@ -100,11 +112,19 @@ function setup() {
     answersRef: { current: new Map() },
     navFallbackTimer: { current: null as ReturnType<typeof setTimeout> | null },
     setShowFinishDialog: vi.fn(),
-    onRejected: handlers.onRejected,
+    unknownIds: () => buffer().unknownIds(),
+    hasUncertain: (q: string) => buffer().hasUncertain(q),
+    // The hooks the Finish re-send reports to: the same ones the exam pipeline wires.
+    onSent: (q: string, draft: Draft, seq: number) => {
+      dispatch(q, { type: 'sent', draft, seq, pin: isAcceptedSend(SESSION, q) })
+    },
+    onThrown: (q: string, seq: number) => {
+      dispatch(q, { type: 'thrown', seq })
+    },
+    onEnd: handlers.onEnd,
     onSkipped: handlers.onSkipped,
-    onUnknown: handlers.onUnknown,
   }
-  return { handlers, deps }
+  return { handlers, deps, buffer }
 }
 
 beforeEach(() => {
@@ -125,36 +145,51 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-async function pressFinish(deps: ReturnType<typeof setup>['deps']) {
-  const finish = buildHandleSubmit(deps)()
-  await vi.advanceTimersByTimeAsync(10)
-  await finish
+const tick = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+
+async function pressFinish(deps: ReturnType<typeof setup>['deps'], opts?: { timeExpired: true }) {
+  const finish = buildHandleSubmit(deps)(opts)
+  await tick(10)
+  return finish
 }
 
-async function changeThenSkip(handlers: ReturnType<typeof setup>['handlers']) {
-  await handlers.handleSelectAnswer('b')
-  await vi.advanceTimersByTimeAsync(6000)
+async function changeThenSkip(s: ReturnType<typeof setup>) {
+  await act(async () => s.buffer().startChange())
+  await act(async () => void (await s.handlers.handleSelectAnswer('b')))
+  await tick(6000)
   onScreen = Q2
   skipRefusedSave()
-  await vi.advanceTimersByTimeAsync(0)
+  await tick(0)
+}
+
+/** A failed save of B left in the ledger, as a hold that ended without the student leaves it. */
+function seedFailedB() {
+  const input = answerInput({
+    sessionId: SESSION,
+    questionId: Q1,
+    answer: { selectedOptionId: 'b' },
+    seq: 5,
+  })
+  trackAnswerSend({ sessionId: SESSION, questionId: Q1, input })
+  settleAnswerSend({ sessionId: SESSION, questionId: Q1, input, settled: false })
 }
 
 describe('Finish after a save that threw may have replaced the stored answer', () => {
   it('stops while the stored answer cannot be sent again, then goes on once it lands', async () => {
     let aLands = false
     serverStores(() => Promise.resolve(aLands ? { success: true } : TRANSIENT))
-    const { handlers, deps } = setup()
-    await changeThenSkip(handlers)
+    const s = setup()
+    await changeThenSkip(s)
 
-    await pressFinish(deps)
-    expect(deps.setError).toHaveBeenLastCalledWith(UNSAVED)
+    await pressFinish(s.deps)
+    expect(s.deps.setError).toHaveBeenLastCalledWith(UNSAVED)
     expect(mockHandleSubmitSession).not.toHaveBeenCalled()
 
-    await pressFinish(deps)
+    await pressFinish(s.deps)
     expect(mockHandleSubmitSession).not.toHaveBeenCalled()
 
     aLands = true
-    await pressFinish(deps)
+    await pressFinish(s.deps)
     expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
   })
 
@@ -164,12 +199,12 @@ describe('Finish after a save that threw may have replaced the stored answer', (
       () => Promise.resolve(TRANSIENT),
       () => (++calls === 1 ? Promise.reject(new Error('x')) : Promise.resolve(TRANSIENT)),
     )
-    const { handlers, deps } = setup()
-    await changeThenSkip(handlers)
+    const s = setup()
+    await changeThenSkip(s)
 
-    await pressFinish(deps)
+    await pressFinish(s.deps)
 
-    expect(deps.setError).toHaveBeenLastCalledWith(UNSAVED)
+    expect(s.deps.setError).toHaveBeenLastCalledWith(UNSAVED)
     expect(mockHandleSubmitSession).not.toHaveBeenCalled()
   })
 
@@ -178,58 +213,60 @@ describe('Finish after a save that threw may have replaced the stored answer', (
       () => Promise.resolve(TRANSIENT),
       () => Promise.resolve(TRANSIENT),
     )
-    const { handlers, deps } = setup()
-    await changeThenSkip(handlers)
+    const s = setup()
+    await changeThenSkip(s)
 
-    await pressFinish(deps)
+    await pressFinish(s.deps)
 
-    expect(deps.setError).not.toHaveBeenCalledWith(UNSAVED)
+    expect(s.deps.setError).not.toHaveBeenCalledWith(UNSAVED)
     expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
   })
 
   it('stops with the server message when the server refuses the re-send for good, then the next press goes on', async () => {
     let aAnswer: unknown = TRANSIENT
     serverStores(() => Promise.resolve(aAnswer))
-    const { handlers, deps } = setup()
-    await changeThenSkip(handlers)
+    const s = setup()
+    await changeThenSkip(s)
     aAnswer = { success: false, error: ENDED }
 
-    await pressFinish(deps)
-    expect(deps.setError).toHaveBeenLastCalledWith(ENDED)
+    await pressFinish(s.deps)
+    expect(s.deps.setError).toHaveBeenLastCalledWith(ENDED)
     expect(mockHandleSubmitSession).not.toHaveBeenCalled()
 
-    await pressFinish(deps)
+    await pressFinish(s.deps)
     expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
   })
 
   it('stops Save for Later the same way', async () => {
     serverStores(() => Promise.resolve(TRANSIENT))
-    const { handlers, deps } = setup()
-    await changeThenSkip(handlers)
+    const s = setup()
+    await changeThenSkip(s)
 
-    const save = buildHandleSave(deps)()
-    await vi.advanceTimersByTimeAsync(10)
+    const save = buildHandleSave(s.deps)()
+    await tick(10)
     await save
 
-    expect(deps.setError).toHaveBeenLastCalledWith(UNSAVED)
+    expect(s.deps.setError).toHaveBeenLastCalledWith(UNSAVED)
     expect(mockHandleSaveSession).not.toHaveBeenCalled()
   })
 
-  it('stops when the re-send of a failed first save threw and the student continued without it', async () => {
-    const input = { questionId: Q1, answer: { selectedOptionId: 'b' } }
-    trackAnswerSend({ sessionId: SESSION, questionId: Q1, input })
-    settleAnswerSend({ sessionId: SESSION, questionId: Q1, input, settled: false })
+  it('lists the question instead of submitting when the re-send of a failed first save threw and the student continued without it, then the next press submits', async () => {
+    seedFailedB()
     serverStores(() => Promise.resolve(TRANSIENT))
-    const { deps } = setup()
+    const s = setup(false)
 
-    const finish = buildHandleSubmit(deps)()
-    await vi.advanceTimersByTimeAsync(6000)
+    const finish = buildHandleSubmit(s.deps)()
+    await tick(6000)
     skipRefusedSave()
-    await vi.advanceTimersByTimeAsync(10)
-    await finish
+    await tick(10)
 
-    expect(deps.setError).toHaveBeenLastCalledWith(UNSAVED)
+    expect(await finish).toBe('listed')
+    expect(s.deps.setError).not.toHaveBeenCalledWith(UNSAVED)
     expect(mockHandleSubmitSession).not.toHaveBeenCalled()
+    expect(s.buffer().getModel(Q1)?.state?.kind).toBe('unknown')
+
+    await pressFinish(s.deps)
+    expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -237,53 +274,58 @@ describe('A5: the timer submit never stops on a message from the server', () => 
   it('stops the student own press, and the timer press goes on, after a refused re-send', async () => {
     let aAnswer: unknown = TRANSIENT
     serverStores(() => Promise.resolve(aAnswer))
-    const { handlers, deps } = setup()
-    await changeThenSkip(handlers)
+    const s = setup()
+    await changeThenSkip(s)
     aAnswer = { success: false, error: ENDED }
 
-    const finish = buildHandleSubmit(deps)({ timeExpired: true })
-    await vi.advanceTimersByTimeAsync(10)
-    await finish
+    await pressFinish(s.deps, { timeExpired: true })
 
-    expect(deps.setError).not.toHaveBeenCalledWith(ENDED)
+    expect(s.deps.setError).not.toHaveBeenCalledWith(ENDED)
     expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
   })
 
-  it('completes when the re-send threw and was then refused with a message', async () => {
-    const input = { questionId: Q1, answer: { selectedOptionId: 'b' } }
-    trackAnswerSend({ sessionId: SESSION, questionId: Q1, input })
-    settleAnswerSend({ sessionId: SESSION, questionId: Q1, input, settled: false })
-    let calls = 0
+  it('completes when the timer re-send throws: no hold, no retry, one call', async () => {
+    seedFailedB()
     serverStores(
       () => Promise.resolve(TRANSIENT),
-      () =>
-        ++calls === 1
-          ? Promise.reject(new Error('x'))
-          : Promise.resolve({ success: false, error: ENDED }),
+      () => Promise.reject(new Error('x')),
     )
-    const { deps } = setup()
+    const s = setup()
 
-    const finish = buildHandleSubmit(deps)({ timeExpired: true })
-    await vi.advanceTimersByTimeAsync(20000)
+    const finish = buildHandleSubmit(s.deps)({ timeExpired: true })
+    await tick(20000)
     await finish
 
-    expect(deps.setError).not.toHaveBeenCalledWith(ENDED)
+    expect(mockSaveAnswer).toHaveBeenCalledTimes(1)
     expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('the timer re-send never opens the hold', async () => {
+    seedFailedB()
+    serverStores(
+      () => Promise.resolve(TRANSIENT),
+      () => Promise.reject(new Error('x')),
+    )
+    const s = setup()
+
+    const finish = buildHandleSubmit(s.deps)({ timeExpired: true })
+    await tick(20000)
+    await finish
+
+    expect(getConnectionStatus()).not.toBe('save-failed')
   })
 
   it('without the timer, the same refusal still stops the press with the message', async () => {
-    const input = { questionId: Q1, answer: { selectedOptionId: 'b' } }
-    trackAnswerSend({ sessionId: SESSION, questionId: Q1, input })
-    settleAnswerSend({ sessionId: SESSION, questionId: Q1, input, settled: false })
+    seedFailedB()
     serverStores(
       () => Promise.resolve(TRANSIENT),
       () => Promise.resolve({ success: false, error: ENDED }),
     )
-    const { deps } = setup()
+    const s = setup()
 
-    await pressFinish(deps)
+    await pressFinish(s.deps)
 
-    expect(deps.setError).toHaveBeenLastCalledWith(ENDED)
+    expect(s.deps.setError).toHaveBeenLastCalledWith(ENDED)
     expect(mockHandleSubmitSession).not.toHaveBeenCalled()
   })
 })

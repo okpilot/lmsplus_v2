@@ -38,7 +38,7 @@ const send = () =>
 describe('a skipped answer send', () => {
   it('stays pending, not failed, until it is released', async () => {
     mockFire.mockResolvedValue('skipped')
-    await expect(send()).resolves.toBe('skipped')
+    await expect(send()).resolves.toMatchObject({ outcome: 'skipped' })
     expect(failedAnswers(SESSION)).toEqual([])
     let done = false
     const waiting = whenAnswersSettled(SESSION).then(() => {
@@ -60,10 +60,10 @@ describe('a sent-again stored answer', () => {
         sessionId: SESSION,
         questionId: Q1,
         draft: { selectedOptionId: 'a' },
-        onSaved: vi.fn(),
+        onSuccess: vi.fn(),
         onMappedError: vi.fn(),
       }),
-    ).resolves.toBe('failed')
+    ).resolves.toMatchObject({ outcome: 'failed' })
     expect(failedAnswers(SESSION)).toMatchObject([{ questionId: Q1, accepted: true }])
 
     mockFire.mockResolvedValue('failed')
@@ -74,16 +74,16 @@ describe('a sent-again stored answer', () => {
 
   it('reports saved and leaves nothing failed when the send lands', async () => {
     mockFire.mockResolvedValue('saved')
-    const onSaved = vi.fn()
+    const onSuccess = vi.fn()
     await resendAcceptedAnswer({
       sessionId: SESSION,
       questionId: Q1,
       draft: { selectedOptionId: 'a' },
-      onSaved,
+      onSuccess,
       onMappedError: vi.fn(),
     })
     mockFire.mock.calls[0]?.[0].onSuccess()
-    expect(onSaved).toHaveBeenCalledOnce()
+    expect(onSuccess).toHaveBeenCalledOnce()
     expect(failedAnswers(SESSION)).toEqual([])
   })
 })

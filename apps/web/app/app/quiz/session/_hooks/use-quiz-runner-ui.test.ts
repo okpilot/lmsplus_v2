@@ -19,14 +19,14 @@ vi.mock('./use-quiz-leave-guard', () => ({
 import { useQuizRunnerUI } from './use-quiz-runner-ui'
 import type { QuizState } from './use-quiz-state'
 
-const setShowFinishDialog = vi.fn()
+const openFinishDialog = vi.fn()
 const baseState = {
   currentIndex: 2,
   isExam: false,
   feedback: new Map(),
   existingAnswer: undefined,
   submitted: { current: false },
-  setShowFinishDialog,
+  openFinishDialog,
 } as unknown as QuizState
 
 beforeEach(() => {
@@ -62,7 +62,7 @@ describe('useQuizRunnerUI', () => {
       expect.objectContaining({
         isDiscovery: true,
         pendingOptionId: 'opt-1',
-        setShowFinishDialog,
+        openFinishDialog,
       }),
     )
     expect(result.current.leave.pendingSelection).toBe(true)

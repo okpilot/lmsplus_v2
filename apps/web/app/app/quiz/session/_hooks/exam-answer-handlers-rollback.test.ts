@@ -1,70 +1,47 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildExamAnswerHandlers } from './exam-answer-handlers'
+import { act } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { endsWith, Q1, setupExam } from './exam-answer-harness'
 
-const recordAnswer = vi.fn()
-const rollback = vi.fn()
-const getQuestionId = vi.fn()
-const getAnswer = vi.fn()
-const getAccepted = vi.fn()
-const markSaved = vi.fn()
-const markSaving = vi.fn()
-const clearSaving = vi.fn()
-const resendAccepted = vi.fn()
-const release = vi.fn()
-const markAnswerState = vi.fn()
-
-const flush = () => new Promise((r) => setTimeout(r, 0))
+const Q2 = '00000000-0000-4000-a000-000000000022'
+const Q3 = '00000000-0000-4000-a000-000000000033'
 const REASON = 'This session has already ended.'
 const A = { selectedOptionId: 'opt-a', responseTimeMs: 5 }
 const B = { selectedOptionId: 'opt-b', responseTimeMs: 6 }
+const CLEAN = { reason: REASON, sameResult: false }
 
-beforeEach(() => {
-  vi.resetAllMocks()
-})
-
-function build(onRecorded?: Parameters<typeof buildExamAnswerHandlers>[0]['onRecorded']) {
-  recordAnswer.mockReturnValue(true)
-  getQuestionId.mockReturnValue('q1')
-  return buildExamAnswerHandlers({
-    recordAnswer,
-    getQuestionId,
-    getAnswer,
-    getAccepted,
-    rollback,
-    markSaved,
-    markSaving,
-    clearSaving,
-    markAnswerState,
-    onRecorded,
-    resendAccepted,
-    release,
-    isUncertain: () => false,
+/** B is on screen for `q` over the stored A, sent with seq 2. */
+function bOverA(o: Parameters<typeof setupExam>[0], q: string) {
+  const t = setupExam({ ...o, initial: { [q]: A } })
+  act(() => {
+    t.b().dispatch(q, { type: 'record', answer: B })
+    t.b().dispatch(q, { type: 'sent', draft: { selectedOptionId: 'opt-b' }, seq: 2, pin: false })
   })
+  return t
 }
 
 describe('buildExamAnswerHandlers — a refused change', () => {
   it('puts the old answer back on the changed question when the server refuses the new one', async () => {
-    rollback.mockReturnValue(A)
-    const onRecorded = vi.fn(async () => {
-      getQuestionId.mockReturnValue('q2')
-      return 'rejected' as const
+    let goTo: (id: string) => void = () => undefined
+    const t = setupExam({
+      initial: { [Q1]: A },
+      onRecorded: async (d, hooks) => {
+        goTo(Q2)
+        return endsWith('rejected', { refusal: { sameResult: false } })(d, hooks)
+      },
     })
-    await build(onRecorded).handleSelectAnswer('opt-b')
-    await flush()
-    expect(rollback).toHaveBeenCalledWith('q1')
-    expect(rollback).toHaveBeenCalledTimes(1)
+    goTo = t.goTo
+    await t.change('opt-b')
+    expect(t.b().answers.get(Q1)).toEqual(A)
   })
 
   it('T1: keeps both answers and the reason, and restores the saved mark of the answer put back', async () => {
-    rollback.mockReturnValue(A)
-    const { handleSelectAnswer } = build(async (_draft, onRefused) => {
-      onRefused?.(REASON)
-      return 'rejected'
+    const t = setupExam({
+      initial: { [Q1]: A },
+      onRecorded: endsWith('rejected', { refusal: CLEAN }),
     })
-    await handleSelectAnswer('opt-b')
-    await flush()
-    expect(markSaved).toHaveBeenCalledWith('q1', A)
-    expect(markAnswerState).toHaveBeenCalledWith('q1', {
+    await t.change('opt-b')
+    expect(t.b().savedIds.has(Q1)).toBe(true)
+    expect(t.b().answerStates.get(Q1)).toEqual({
       kind: 'refused',
       newId: 'opt-b',
       oldId: 'opt-a',
@@ -72,21 +49,23 @@ describe('buildExamAnswerHandlers — a refused change', () => {
     })
   })
 
-  it('marks the saved answer saved before it sets the state, so the state outlives the mark', async () => {
-    rollback.mockReturnValue(A)
-    const order: string[] = []
-    markSaved.mockImplementation(() => order.push('saved'))
-    markAnswerState.mockImplementation(() => order.push('state'))
-    await build(async () => 'rejected').handleSelectAnswer('opt-b')
-    await flush()
-    expect(order).toEqual(['saved', 'state'])
+  it('shows the saved answer saved and the refused state at the same time, so the state outlives the mark', async () => {
+    const t = setupExam({
+      initial: { [Q1]: A },
+      onRecorded: endsWith('rejected', { refusal: CLEAN }),
+    })
+    await t.change('opt-b')
+    expect(t.b().savedIds.has(Q1)).toBe(true)
+    expect(t.b().answerStates.get(Q1)?.kind).toBe('refused')
   })
 
   it('T2: a refusal with no message is still marked, with no reason', async () => {
-    rollback.mockReturnValue(A)
-    await build(async () => 'rejected').handleSelectAnswer('opt-b')
-    await flush()
-    expect(markAnswerState).toHaveBeenCalledWith('q1', {
+    const t = setupExam({
+      initial: { [Q1]: A },
+      onRecorded: endsWith('rejected', { refusal: { sameResult: false } }),
+    })
+    await t.change('opt-b')
+    expect(t.b().answerStates.get(Q1)).toEqual({
       kind: 'refused',
       newId: 'opt-b',
       oldId: 'opt-a',
@@ -95,14 +74,11 @@ describe('buildExamAnswerHandlers — a refused change', () => {
   })
 
   it('T4: a refused first answer has no earlier answer and no saved mark', async () => {
-    rollback.mockReturnValue(undefined)
-    await build(async (_draft, onRefused) => {
-      onRefused?.(REASON)
-      return 'rejected'
-    }).handleSelectAnswer('opt-b')
-    await flush()
-    expect(markSaved).not.toHaveBeenCalled()
-    expect(markAnswerState).toHaveBeenCalledWith('q1', {
+    const t = setupExam({ onRecorded: endsWith('rejected', { refusal: CLEAN }) })
+    await t.change('opt-b')
+    expect(t.b().savedIds.has(Q1)).toBe(false)
+    expect(t.b().answers.has(Q1)).toBe(false)
+    expect(t.b().answerStates.get(Q1)).toEqual({
       kind: 'refused',
       newId: 'opt-b',
       oldId: undefined,
@@ -112,14 +88,12 @@ describe('buildExamAnswerHandlers — a refused change', () => {
 })
 
 describe('buildExamAnswerHandlers — a re-send the server rejected', () => {
-  it('rolls back, restores the saved mark and marks the question refused with the answer on screen', () => {
-    getAnswer.mockReturnValue(B)
-    rollback.mockReturnValue(A)
-    build().onRejected('q3', REASON)
-    expect(getAnswer).toHaveBeenCalledWith('q3')
-    expect(rollback).toHaveBeenCalledWith('q3')
-    expect(markSaved).toHaveBeenCalledWith('q3', A)
-    expect(markAnswerState).toHaveBeenCalledWith('q3', {
+  it('restores the saved mark and marks the question refused with the answer on screen', () => {
+    const t = bOverA({}, Q3)
+    act(() => t.handlers.onEnd(Q3, { outcome: 'rejected', seq: 2, refusal: CLEAN }))
+    expect(t.b().answers.get(Q3)).toEqual(A)
+    expect(t.b().savedIds.has(Q3)).toBe(true)
+    expect(t.b().answerStates.get(Q3)).toEqual({
       kind: 'refused',
       newId: 'opt-b',
       oldId: 'opt-a',
@@ -128,10 +102,9 @@ describe('buildExamAnswerHandlers — a re-send the server rejected', () => {
   })
 
   it('marks a refused re-send with no reason', () => {
-    getAnswer.mockReturnValue(B)
-    rollback.mockReturnValue(A)
-    build().onRejected('q3')
-    expect(markAnswerState).toHaveBeenCalledWith('q3', {
+    const t = bOverA({}, Q3)
+    act(() => t.handlers.onEnd(Q3, { outcome: 'rejected', seq: 2, refusal: { sameResult: false } }))
+    expect(t.b().answerStates.get(Q3)).toEqual({
       kind: 'refused',
       newId: 'opt-b',
       oldId: 'opt-a',
@@ -140,41 +113,48 @@ describe('buildExamAnswerHandlers — a re-send the server rejected', () => {
   })
 
   it('says nothing when the answer on screen is the stored one', () => {
-    getAnswer.mockReturnValue(A)
-    rollback.mockReturnValue(A)
-    build().onRejected('q3', REASON)
-    expect(rollback).toHaveBeenCalledWith('q3')
-    expect(markAnswerState).not.toHaveBeenCalled()
-    expect(markSaved).not.toHaveBeenCalled()
+    const t = setupExam({ initial: { [Q3]: A } })
+    act(() => {
+      t.b().dispatch(Q3, { type: 'record', answer: A })
+      t.b().dispatch(Q3, { type: 'sent', draft: { selectedOptionId: 'opt-a' }, seq: 2, pin: false })
+    })
+    act(() => t.handlers.onEnd(Q3, { outcome: 'rejected', seq: 2, refusal: CLEAN }))
+    expect(t.b().answers.get(Q3)).toEqual(A)
+    expect(t.b().answerStates.size).toBe(0)
   })
 })
 
 describe('buildExamAnswerHandlers — a skipped send', () => {
   it('never marks refused for a skipped send', async () => {
-    getAnswer.mockReturnValue(B)
-    rollback.mockReturnValue(A)
-    resendAccepted.mockResolvedValue('rejected')
-    await build().onSkipped('q1')
-    expect(markAnswerState).not.toHaveBeenCalledWith(
-      'q1',
-      expect.objectContaining({ kind: 'refused' }),
+    const t = bOverA(
+      { resendAccepted: (_q, d, h) => endsWith('rejected', { refusal: CLEAN })(d, h) },
+      Q1,
     )
+    await act(async () => {
+      await t.handlers.onSkipped(Q1, 2)
+    })
+    expect(t.b().answerStates.get(Q1)?.kind).not.toBe('refused')
   })
 
-  it('P-C1: marks continued after the stored answer was sent again, not before', async () => {
+  it('P-C1: shows continued at once, keeps it after the stored answer was sent again and landed, and releases last', async () => {
     const order: string[] = []
-    getAnswer.mockReturnValue(B)
-    rollback.mockReturnValue(A)
-    resendAccepted.mockImplementation(async () => {
-      order.push('resend')
-      return 'saved'
+    let t: ReturnType<typeof bOverA> | undefined
+    t = bOverA(
+      {
+        resendAccepted: async (_q, d, h) => {
+          order.push(`resend:${t?.b().getModel(Q1)?.state?.kind}`)
+          return endsWith('saved')(d, h)
+        },
+      },
+      Q1,
+    )
+    t.release.mockImplementation(() => order.push('release'))
+    await act(async () => {
+      await t?.handlers.onSkipped(Q1, 2)
     })
-    markSaved.mockImplementation(() => order.push('saved'))
-    markAnswerState.mockImplementation(() => order.push('state'))
-    release.mockImplementation(() => order.push('release'))
-    await build().onSkipped('q1')
-    expect(order).toEqual(['resend', 'saved', 'state', 'release'])
-    expect(markAnswerState).toHaveBeenCalledWith('q1', {
+    expect(order).toEqual(['resend:continued', 'release'])
+    expect(t.b().savedIds.has(Q1)).toBe(true)
+    expect(t.b().answerStates.get(Q1)).toEqual({
       kind: 'continued',
       newId: 'opt-b',
       oldId: 'opt-a',
@@ -182,13 +162,18 @@ describe('buildExamAnswerHandlers — a skipped send', () => {
   })
 
   it('marks continued with the draft the settle passes, even when the screen moved on', async () => {
-    rollback.mockReturnValue(A)
-    getAnswer.mockReturnValue(undefined)
-    resendAccepted.mockResolvedValue('saved')
-    const onRecorded = vi.fn(async () => 'skipped' as const)
-    await build(onRecorded).handleSelectAnswer('opt-b')
-    await flush()
-    expect(markAnswerState).toHaveBeenCalledWith('q1', {
+    let goTo: (id: string) => void = () => undefined
+    const t = setupExam({
+      initial: { [Q1]: A },
+      onRecorded: async (d, hooks) => {
+        goTo(Q2)
+        return endsWith('skipped')(d, hooks)
+      },
+      resendAccepted: (_q, d, h) => endsWith('saved')(d, h),
+    })
+    goTo = t.goTo
+    await t.change('opt-b')
+    expect(t.b().answerStates.get(Q1)).toEqual({
       kind: 'continued',
       newId: 'opt-b',
       oldId: 'opt-a',
@@ -196,11 +181,16 @@ describe('buildExamAnswerHandlers — a skipped send', () => {
   })
 
   it('marks continued for a first answer, which has no stored answer to send again', async () => {
-    getAnswer.mockReturnValue(B)
-    rollback.mockReturnValue(undefined)
-    await build().onSkipped('q1')
-    expect(resendAccepted).not.toHaveBeenCalled()
-    expect(markAnswerState).toHaveBeenCalledWith('q1', {
+    const t = setupExam({})
+    act(() => {
+      t.b().dispatch(Q1, { type: 'record', answer: B })
+      t.b().dispatch(Q1, { type: 'sent', draft: { selectedOptionId: 'opt-b' }, seq: 2, pin: false })
+    })
+    await act(async () => {
+      await t.handlers.onSkipped(Q1, 2)
+    })
+    expect(t.resendAccepted).not.toHaveBeenCalled()
+    expect(t.b().answerStates.get(Q1)).toEqual({
       kind: 'continued',
       newId: 'opt-b',
       oldId: undefined,
@@ -208,18 +198,32 @@ describe('buildExamAnswerHandlers — a skipped send', () => {
   })
 
   it('marks nothing when the skipped send was a re-send of the stored answer', async () => {
-    getAnswer.mockReturnValue(A)
-    rollback.mockReturnValue(A)
-    resendAccepted.mockResolvedValue('saved')
-    await build().onSkipped('q1')
-    expect(markAnswerState).not.toHaveBeenCalled()
+    const t = setupExam({
+      initial: { [Q1]: A },
+      resendAccepted: (_q, d, h) => endsWith('saved')(d, h),
+    })
+    act(() => {
+      t.b().dispatch(Q1, { type: 'record', answer: A })
+      t.b().dispatch(Q1, { type: 'sent', draft: { selectedOptionId: 'opt-a' }, seq: 2, pin: false })
+    })
+    await act(async () => {
+      await t.handlers.onSkipped(Q1, 2)
+    })
+    expect(t.b().answerStates.size).toBe(0)
   })
 
   it('still releases the question when sending the stored answer again throws', async () => {
-    getAnswer.mockReturnValue(B)
-    rollback.mockReturnValue(A)
-    resendAccepted.mockRejectedValue(new Error('x'))
-    await expect(build().onSkipped('q1')).rejects.toThrow('x')
-    expect(release).toHaveBeenCalledWith('q1')
+    const t = bOverA(
+      {
+        resendAccepted: async () => {
+          throw new Error('x')
+        },
+      },
+      Q1,
+    )
+    await act(async () => {
+      await expect(t.handlers.onSkipped(Q1, 2)).rejects.toThrow('x')
+    })
+    expect(t.release).toHaveBeenCalledWith(Q1)
   })
 })
