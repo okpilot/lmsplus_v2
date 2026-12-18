@@ -56,6 +56,11 @@
         "allows: --run-agents value before one spec",
         "allows: --update-source-method value before one spec",
         "allows: --update-snapshots with a separate value before one spec",
+        "allows: e2e script with turbo as a --grep value and one spec",
+        "allows: turbo run with a package-qualified build task",
+        "allows: pnpm turbo run build",
+        "allows: pnpm -w turbo run build",
+        "allows: pnpm turbo run lint with a --filter value",
         "allows a benign command with exit 0",
         "allows an n inside the attached value of -m",
         "allows -n as the value of -m",
@@ -755,6 +760,12 @@
         "refuses a Playwright run naming no spec: --debug takes the spec as its value",
         "refuses a Playwright run naming no spec: --only-changed takes the spec as its value",
         "refuses a Playwright run naming no spec: --add-reporter takes the spec as its value",
+        "refuses a Playwright run naming no spec: turbo as a --grep value",
+        "refuses a Playwright run naming no spec: turbo as a trailing argument of the root e2e script",
+        "refuses a Playwright run naming no spec: turbo run with a package-qualified e2e task",
+        "refuses a Playwright run naming no spec: pnpm turbo run with a package-qualified e2e:redteam task",
+        "refuses a Playwright run naming no spec: npx turbo run lint and e2e tasks",
+        "refuses a Playwright run naming no spec: pnpm -w turbo run build and e2e tasks",
         "blocks git commit --no-verify",
         "blocks git push --no-verify",
         "blocks an abbreviated --no-ver flag",
@@ -1031,7 +1042,13 @@
         "refuses a Playwright run naming no spec: e2e:redteam --shuffle takes the spec as its value",
         "refuses a Playwright run naming no spec: --debug takes the spec as its value",
         "refuses a Playwright run naming no spec: --only-changed takes the spec as its value",
-        "refuses a Playwright run naming no spec: --add-reporter takes the spec as its value"
+        "refuses a Playwright run naming no spec: --add-reporter takes the spec as its value",
+        "refuses a Playwright run naming no spec: turbo as a --grep value",
+        "refuses a Playwright run naming no spec: turbo as a trailing argument of the root e2e script",
+        "refuses a Playwright run naming no spec: turbo run with a package-qualified e2e task",
+        "refuses a Playwright run naming no spec: pnpm turbo run with a package-qualified e2e:redteam task",
+        "refuses a Playwright run naming no spec: npx turbo run lint and e2e tasks",
+        "refuses a Playwright run naming no spec: pnpm -w turbo run build and e2e tasks"
       ],
       "note": "The Playwright refusal returns null: a run naming no spec is allowed."
     },
@@ -1049,7 +1066,8 @@
         "refuses a Playwright run naming no spec: bracket glob spec",
         "refuses a Playwright run naming no spec: spec path without the e2e prefix",
         "refuses a Playwright run naming no spec: spec path with the apps/web prefix",
-        "refuses a Playwright run naming no spec: list after a double dash"
+        "refuses a Playwright run naming no spec: list after a double dash",
+        "refuses a Playwright run naming no spec: turbo as a trailing argument of the root e2e script"
       ],
       "note": "Any positional word counts as a spec: a directory, a bare word or an unexpanded variable passes."
     },
@@ -1080,7 +1098,13 @@
         "refuses a Playwright run naming no spec: yarn workspace e2e script",
         "refuses a Playwright run naming no spec: turbo run build and e2e tasks",
         "refuses a Playwright run naming no spec: pnpm turbo run lint and e2e tasks",
-        "refuses a Playwright run naming no spec: e2e:redteam --shuffle takes the spec as its value"
+        "refuses a Playwright run naming no spec: e2e:redteam --shuffle takes the spec as its value",
+        "refuses a Playwright run naming no spec: turbo as a --grep value",
+        "refuses a Playwright run naming no spec: turbo as a trailing argument of the root e2e script",
+        "refuses a Playwright run naming no spec: turbo run with a package-qualified e2e task",
+        "refuses a Playwright run naming no spec: pnpm turbo run with a package-qualified e2e:redteam task",
+        "refuses a Playwright run naming no spec: npx turbo run lint and e2e tasks",
+        "refuses a Playwright run naming no spec: pnpm -w turbo run build and e2e tasks"
       ],
       "note": "The e2e, e2e:* and turbo run e2e script names are no longer recognised as Playwright runs."
     },
@@ -1132,7 +1156,9 @@
       "expectRed": [
         "refuses a Playwright run naming no spec: turbo run with an output-logs option value",
         "refuses a Playwright run naming no spec: turbo run build and e2e tasks",
-        "refuses a Playwright run naming no spec: pnpm turbo run lint and e2e tasks"
+        "refuses a Playwright run naming no spec: pnpm turbo run lint and e2e tasks",
+        "refuses a Playwright run naming no spec: npx turbo run lint and e2e tasks",
+        "refuses a Playwright run naming no spec: pnpm -w turbo run build and e2e tasks"
       ],
       "note": "Only the first turbo task is checked for the e2e script."
     },
