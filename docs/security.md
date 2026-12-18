@@ -377,10 +377,10 @@ ORDER BY tablename, policyname;
 ### Red-Team Testing
 After schema or Server Action changes, verify RLS actually enforces tenant isolation:
 ```bash
-pnpm --filter @repo/web e2e:redteam
+pnpm --filter @repo/web e2e:redteam e2e/redteam/<name>.spec.ts
 ```
 
-This runs a suite of adversarial tests that exploit cross-tenant access, RLS bypass, session forgery, and other attack vectors. If a test fails, the defense doesn't hold — treat as blocking.
+The adversarial specs exploit cross-tenant access, RLS bypass, session forgery, and other attack vectors. Run the new, changed or failing specs locally; the full suite runs on GitHub CI (`Red Team Specs`, required). A failing spec blocks.
 
 ### Multiple Permissive SELECT Policies — RPCs Must Scope Explicitly
 
@@ -846,7 +846,7 @@ Mock exam sessions are single-use. A `quiz_session` with `mode = 'mock_exam'` mu
 3. **Time enforcement** — exam end time is set server-side at `started_at + time_limit_seconds`. Server validates no answers accepted after `started_at + time_limit_seconds` + 30 s grace; item 5 covers `extra_seconds` at the SQL sites.
 4. **Question set locked** — question IDs are written to `quiz_sessions.config` at session start and cannot change mid-session
 5. **Extension via `extra_seconds`** — written only by `extend_internal_attempt` (staff RPC: invigilator check, locked re-check, presets 300/600/900, total <= 1800, running attempts only); a staff-set deadline extension (0-1800 s, `internal_exam` only, CHECKs `quiz_sessions_extra_seconds_range` and `quiz_sessions_extra_seconds_internal_chk`) is honoured by the SQL deadline sites via `private.session_deadline` (grace 30 s); derive: `git grep -n 'session_deadline(' -- supabase/migrations`. `extend_internal_attempt` compares `started_at + (time_limit_seconds + extra_seconds)` inline with no grace (Decision 302); a change to the deadline parts updates it too. The app (`isExamOverdue`, countdown) honours it via `apps/web/lib/session-deadline.ts`; the session loader and the session-status poll (Decision 301) pass `extra_seconds` to the countdown. The column has no `authenticated` UPDATE or INSERT grant: a student-direct write returns 42501. Writers: postgres / SECURITY DEFINER / `service_role`. `private.session_deadline`: EXECUTE revoked from PUBLIC, anon, authenticated.
-6. **Answer saves are ordered** — `save_quiz_answer` takes a per-page-load `p_seq`; under the session row lock it ignores a save whose sequence is not above the stored one from the same device (`stale`, `duplicate`), so a late resend cannot overwrite a newer answer. Residuals: a save without `p_seq` is unordered; two pages of one student before `active_device_id` is claimed, and a re-claim with the same device id, are last-write-wins (Decision 343).
+6. **Answer saves are ordered** — `save_quiz_answer` takes a per-page-load `p_seq`; under the session row lock it ignores a save whose sequence is not above the stored one from the same device (`stale`, `duplicate`), so a late resend cannot overwrite a newer answer. Residuals: a save without `p_seq` is unordered; two pages of one student before `active_device_id` is claimed, and a re-claim with the same device id, are last-write-wins (Decision 345).
 
 ```sql
 -- Enforce single-use exam sessions (via trigger, not RLS — NEW/OLD are trigger-only)

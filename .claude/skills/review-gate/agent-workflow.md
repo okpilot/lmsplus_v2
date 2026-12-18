@@ -28,7 +28,7 @@ User approves → Tests first (test-author) → Execute
 Surface requirement ambiguities as explicit questions before drafting the plan.
 **Template** (3-5 questions): scope boundaries; behavioral ambiguities; priority trade-offs.
 **Auto-skip when ANY apply:** a fixup after a review round; single-file bug fix with clear repro and single root cause; user says "skip interview"; zero ambiguities found (state which of the three categories were checked and found unambiguous).
-Answers feed the plan draft (and the spec's requirements section, if one exists). On by default for every change except a single-file edit under 10 lines — never skipped silently: state the auto-skip condition that applies, or "No ambiguities identified", or ask.
+Answers feed the plan draft. On by default for every change except a single-file edit under 10 lines — never skipped silently: state the auto-skip condition that applies, or "No ambiguities identified", or ask.
 ### What each validation step does:
 
 | Step | What to check | How | Blocker if... |
@@ -79,29 +79,12 @@ Run plan-critic (sonnet) via the Agent tool after validation, before presenting 
 
 ---
 
-## Spec Artifact Rules
-Structured specs persist plans beyond chat history and provide session resume context.
-### When to create a spec
-Features spanning **3+ files** OR introducing a **new architectural pattern**. Create via spec-workflow MCP tools (`mcp__spec-workflow__*`).
-### When NOT to create a spec
-Bug fixes, single-file refactors, changes touching fewer than 3 files — unless the change introduces a new architectural pattern, which requires a spec at any file count.
-### Spec lifecycle
-1. **Created** during planning — requirements, approach, file list.
-2. **Updated** during implementation — deviations, decisions, task progress.
-3. **Untracked** — `.spec-workflow/specs/<name>/` is gitignored. Specs tracked before 2026-09-23 stay tracked (a `!` line each in `.gitignore`) until their work lands, then are deleted with their `!` line.
-4. **Session resume context** — the spec is the restart starting point, not chat history.
-### Spec-as-context rule
-When a spec exists, the orchestrator references it — not chat history — as the source of truth.
-### Deviation rule
-After a spec reaches "approved", material changes to the approach require updating the spec first.
-### MCP fallback
-If the spec-workflow MCP is unavailable, write spec files manually to `.spec-workflow/specs/<name>/`, copying an existing spec's structure.
-### Working notes
+## Working Notes
 Plans, task lists, handovers, triage and eval notes go in `.work/` (gitignored). Untracked files exist only in the main checkout: pass their content inline to an isolated-worktree agent, and never cite their path from a tracked file. `check-md-allowlist.mjs` blocks a new tracked markdown file outside `.claude/md-allowlist.json` (pre-commit and CI).
-### DO
-- Create a spec for any feature spanning 3+ files or introducing a new pattern.
+### Plan-as-context rule
+The saved plan under `.work/` is the source of truth and the resume point, not chat history.
 ### NEVER
-- Make material changes to an approved spec's approach without updating the spec.
+- Make a material change to the approach without updating the saved plan first.
 
 ---
 
@@ -146,7 +129,7 @@ then ONCE per branch, in this order:
                   spec now passes
           red-team's own specs + rows, and an exploit's fix, never re-trigger red-team
     ▼
-update spec tasks.md ([ ] → [x]) ▼ /fullpush ▼ push (security-auditor, fail-closed)
+/fullpush ▼ push (security-auditor, fail-closed)
 ```
 **Never re-run to chase a clean round; always re-run after a fix.** A round reads a CHANGED artifact or it buys nothing.
 **Triage discipline.** Fix every validated CRITICAL and ISSUE, except one deferred at the round-2 cap. Every finding needs a terminal disposition per § Apply-vs-Defer Discipline > Pre-push gate.
@@ -155,7 +138,7 @@ update spec tasks.md ([ ] → [x]) ▼ /fullpush ▼ push (security-auditor, fai
 ### Red-Team Agent Trigger (conditional)
 After the review loop ends, check whether the BRANCH DIFF includes any of these paths: `supabase/migrations/**`, `packages/db/src/**`, `apps/web/app/app/quiz/actions/**`, `apps/web/app/auth/**`, `apps/web/app/**/route.ts`, `apps/web/proxy.ts`, `docs/security.md`, `.github/review/security-rules.md`, `.github/workflows/secret-scan.yml`, `.gitleaks.toml`, `.gitleaksignore`, `.github/workflows/claude-review.yml`.
 `agent-red-team.md` adds ONE path for its own trigger — `apps/web/e2e/redteam/` — and `/fullpush` § Actions step 7b honours it too; a spec-only change runs the agent while matching nothing above.
-If yes, run red-team (opus) — maps changes to specs, then attacks the local stack: chases every new/changed primitive through the whole app, and for each proven exploit writes + runs a failing spec under `apps/web/e2e/redteam/` as evidence. Unproven gaps still get a coverage-gap report. If it flags affected specs, run `pnpm --filter @repo/web e2e:redteam`.
+If yes, run red-team (opus) — maps changes to specs, then attacks the local stack: chases every new/changed primitive through the whole app, and for each proven exploit writes + runs a failing spec under `apps/web/e2e/redteam/` as evidence. Unproven gaps still get a coverage-gap report. If it flags affected specs, run those specs: `pnpm --filter @repo/web e2e:redteam e2e/redteam/<name>.spec.ts …`.
 
 ## The branch diff is the review artifact
 § Pre-Push Review Gate is the one review pass, on every branch whatever its commit count. Cross-commit defects are only visible here: a test assertion against prod code from another commit, a doc matrix against an earlier schema change, an error-handling pattern split across commits.
@@ -281,9 +264,7 @@ A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/**/*.md`, `CL
 | `.claude/agents/*.md` | `security-auditor.md` is the BLOCKING pre-push gate |
 | `.claude/commands/*.md` | slash commands restate some gate rules (e.g. `fullpush.md` § Actions 7b red-team path set, `wrapup.md` red-team write scope) |
 | `.claude/skills/**/*.md` (recursive) | loaded as write-time guidance; enumerate at sweep time with `find .claude/skills -name '*.md'` |
-| `.spec-workflow/specs/**` — TRACKED specs with open tasks only (`git ls-files .spec-workflow/specs`) | `§ Spec-as-context rule` makes an approved spec the source of truth over chat history, so a cap restated in one that still has open tasks is a live mirror. A spec whose tasks are all `[x]` is a historical record — leave it |
-| `.spec-workflow/steering/**` | ALWAYS live — steering docs are re-read at planning time and are never superseded the way a completed spec is. `structure.md` and `tech.md` restate layout and stack mechanics, and both went stale in this very slice |
-| `.claude/hooks/*.sh` | **executable mirrors** — `run-security-auditor.sh` pins the auditor's `--model` sonnet literal, a restatement of the `agent-critic.md` model-tier rule that `.claude/pipeline.json` `modelLiteralSites` asserts. Not `.md`, so doc-shaped greps miss them |
+| `.claude/hooks/*.sh`, `*.js` | **executable mirrors** — `guard-bash.js` carries the refusal text for the Playwright spec-path rule; `run-security-auditor.sh` pins the auditor's `--model` sonnet literal, a restatement of the `agent-critic.md` model-tier rule that `.claude/pipeline.json` `modelLiteralSites` asserts. Not `.md`, so doc-shaped greps miss them |
 | `package.json` | the artifact `.claude/skills/dependency-bump/SKILL.md`'s `pnpm.overrides` paragraph asserts about |
 | any OTHER binding doc that re-states the mechanics — notably `docs/database.md` | a CLASS, not a path. Enumerate by asking "what else asserts this claim?" |
 
@@ -317,7 +298,6 @@ Everything else (review, docs, tests) runs through subagents for visibility.
 - Report findings to the user in a summary table: agent / severity / count / status.
 - Report ALL severity levels, not just criticals.
 - Re-run the gate's reviewers after a round's fixup commit lands — that is the next ROUND, not a commit-triggered re-run.
-- After all agents report clean, update `tasks.md` in the active spec (`[ ]` → `[x]`) for every completed task.
 ### NEVER
 - **NEVER start without a plan** — every change except a single-file edit under 10 lines that is not a fixup after a review round needs Plan Mode first.
 - **NEVER explore the codebase yourself when subagents can do it** — Explore agents (Sonnet) do it. Reading one known file or a simple symbol grep is exempt (§ When NOT to use subagents).
@@ -332,7 +312,6 @@ Everything else (review, docs, tests) runs through subagents for visibility.
 - Push with any unresolved CRITICAL, BLOCKING, or ISSUE finding, except an ISSUE deferred with a filed issue at the round-2 cap.
 - Push with failing tests.
 - Characterize findings as "latent", "safe today", or "forward-looking" to justify skipping them.
-- Finish a task without updating `tasks.md` in the spec.
 ### When NOT to use subagents
 - Reading a single known file, or a simple glob/grep for a symbol
 - Single-file edits under 10 lines (the pre-push gate still runs on the branch)
@@ -356,7 +335,7 @@ When all tasks for a feature are `completed`, report what was done, deferred, an
 ### Threshold
 Below 5 steps, task creation is optional. Simple changes tracked via the plan are sufficient.
 ### Fallback
-If `TaskCreate`/`TaskUpdate`/`TaskList` are unavailable, track in session summary text and use `.spec-workflow/specs/<name>/tasks.md` as the resume starting point.
+If `TaskCreate`/`TaskUpdate`/`TaskList` are unavailable, track in session summary text and use the saved plan under `.work/` as the resume starting point.
 ### DO
 - Create tasks via TaskCreate for features with 5+ steps.
 ### NEVER
