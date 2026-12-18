@@ -1,16 +1,16 @@
 /**
  * Red Team Spec: `saveVfrRtExamConfig` (#2206) replayed and the RT exam_configs row written
- * directly (Vectors SF, SG, SH, SI).
+ * directly (Vectors SJ, SK, SL, SM).
  *
  * Start state of every test: egmont's active RT exam_configs row exists with `enabled = false`
  * and full pools (`seedVfrRtPool`).
- * - SF: a student replays the admin's captured action on two URLs → row stays disabled.
- * - SG: the admin replays it with extra keys (time, pass mark, organisation, parts) → refused.
- * - SH: an admin of another org replays it for the RT subject → refused, egmont row unchanged,
+ * - SJ: a student replays the admin's captured action on two URLs → row stays disabled.
+ * - SK: the admin replays it with extra keys (time, pass mark, organisation, parts) → refused.
+ * - SL: an admin of another org replays it for the RT subject → refused, egmont row unchanged,
  *   no RT row in the other org.
- * - SI: a student UPDATEs the RT row directly (`enabled`, `parts_config`) → no row changes.
- * CONTROL in each: the egmont admin's clean call turns the row on (SF, SG, SH) or changes
- * `parts_config` (SI).
+ * - SM: a student UPDATEs the RT row directly (`enabled`, `parts_config`) → no row changes.
+ * CONTROL in each: the egmont admin's clean call turns the row on (SJ, SK, SL) or changes
+ * `parts_config` (SM).
  *
  * Hermetic: `seedVfrRtPool` marks its questions with its marker; `afterEach` re-disables the row,
  * `afterAll` runs `cleanupVfrRtPool`, which soft-deletes a row it created or restores the prior
@@ -103,7 +103,7 @@ async function activeRtRows(admin: Admin, orgId: string, subjectId: string): Pro
   return count ?? 0
 }
 
-test.describe('Red Team: VFR RT exam config save replay (SF, SG, SH, SI)', () => {
+test.describe('Red Team: VFR RT exam config save replay (SJ, SK, SL, SM)', () => {
   test.setTimeout(120_000)
 
   let admin: Admin
@@ -201,7 +201,7 @@ test.describe('Red Team: VFR RT exam config save replay (SF, SG, SH, SI)', () =>
     if (errors.length > 0) throw new Error(`afterAll: ${errors.join('; ')}`)
   })
 
-  test('SF: a student replay of saveVfrRtExamConfig leaves exam mode off; the admin replay turns it on', async () => {
+  test('SJ: a student replay of saveVfrRtExamConfig leaves exam mode off; the admin replay turns it on', async () => {
     const arg = { subjectId: pool?.subjectId, enabled: true }
     for (const url of [CONFIG_URL, DASHBOARD_URL]) {
       expect((await rowState(admin, configId())).enabled, url).toBe(false)
@@ -221,7 +221,7 @@ test.describe('Red Team: VFR RT exam config save replay (SF, SG, SH, SI)', () =>
     expect((await rowState(admin, configId())).enabled).toBe(true)
   })
 
-  test('SG: an admin replay with extra keys is refused; the clean replay keeps the fixed 1800 s / 75', async () => {
+  test('SK: an admin replay with extra keys is refused; the clean replay keeps the fixed 1800 s / 75', async () => {
     const before = await rowState(admin, configId())
     expect(before.enabled).toBe(false)
     const extras: Record<string, unknown>[] = [
@@ -249,7 +249,7 @@ test.describe('Red Team: VFR RT exam config save replay (SF, SG, SH, SI)', () =>
     expect(await rowState(admin, configId())).toEqual({ ...before, enabled: true })
   })
 
-  test('SH: another org admin replay for the RT subject leaves egmont and its own org without an enabled RT exam', async () => {
+  test('SL: another org admin replay for the RT subject leaves egmont and its own org without an enabled RT exam', async () => {
     const subjectId = pool?.subjectId
     if (!subjectId) throw new Error('pool not seeded')
     const before = await rowState(admin, configId())
@@ -271,7 +271,7 @@ test.describe('Red Team: VFR RT exam config save replay (SF, SG, SH, SI)', () =>
     expect((await rowState(admin, configId())).enabled).toBe(true)
   })
 
-  test('SI: a student direct UPDATE of the RT exam_configs row changes nothing; the admin UPDATE does', async () => {
+  test('SM: a student direct UPDATE of the RT exam_configs row changes nothing; the admin UPDATE does', async () => {
     const before = await rowState(admin, configId())
     expect(before.enabled).toBe(false)
     const patch = { enabled: true, parts_config: { part1: { count: 1 } } }

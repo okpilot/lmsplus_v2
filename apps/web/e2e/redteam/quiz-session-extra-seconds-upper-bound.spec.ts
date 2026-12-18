@@ -157,7 +157,7 @@ test.describe('Red Team: extra_seconds deadline upper bound (Vector OS)', () => 
     const inside = await seed(EXTRA_S, LIMIT_S + 90)
     const saved = await save(inside)
     expect(saved.error).toBeNull()
-    expect(saved.data).toBeNull()
+    expect(saved.data).toBe('applied')
     const early = await overdue(inside)
     expect(early.error?.message).toMatch(/session is not overdue/)
     expect(await endedAt(inside)).toBeNull()

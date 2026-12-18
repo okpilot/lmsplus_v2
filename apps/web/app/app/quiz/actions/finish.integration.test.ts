@@ -123,8 +123,9 @@ describe('finishQuizSession (app-layer integration)', () => {
       deviceId: DEVICE_A,
       answer: { selectedOptionId: 'b' },
       timeSpentMs: 1000,
+      seq: 1,
     })
-    expect(saved).toEqual({ success: true })
+    expect(saved).toEqual({ success: true, stale: false })
     expect((await sessionRow(sessionId)).ended_at).toBeNull()
 
     expect(await finishQuizSession({ sessionId, deviceId: DEVICE_A })).toEqual({ success: true })
