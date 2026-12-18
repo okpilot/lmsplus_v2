@@ -293,3 +293,20 @@ allows('pnpm turbo run build', 'pnpm turbo run build')
 allows('pnpm -w turbo run build', 'pnpm -w turbo run build')
 // GROUP: guard-bash-always-blocks
 allows('pnpm turbo run lint with a --filter value', 'pnpm turbo run lint --filter @repo/web')
+
+// Version-pinned package specs (`name@version`) resolve to the same command.
+// GROUP: guard-bash-playwright-version-strip, guard-bash-playwright-off
+blocks('npx playwright@latest test', 'npx playwright@latest test')
+// GROUP: guard-bash-playwright-version-strip, guard-bash-playwright-off
+blocks(
+  'pnpm dlx playwright@1.66.0 test with a project',
+  'pnpm --filter @repo/web dlx playwright@1.66.0 test --project=redteam',
+)
+// GROUP: guard-bash-playwright-version-strip, guard-bash-playwright-script, guard-bash-playwright-off
+blocks('npx turbo@latest run e2e', 'npx turbo@latest run e2e')
+// GROUP: guard-bash-playwright-version-strip, guard-bash-playwright-script, guard-bash-playwright-off
+blocks('pnpm dlx turbo@2 run e2e', 'pnpm dlx turbo@2 run e2e')
+// GROUP: guard-bash-always-blocks
+allows('npx playwright@latest test with one spec', 'npx playwright@latest test e2e/a.spec.ts')
+// GROUP: guard-bash-always-blocks
+allows('exec playwright show-report', `${W} exec playwright show-report`)

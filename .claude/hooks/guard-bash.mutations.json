@@ -1206,6 +1206,19 @@
         "allows: --update-snapshots with a separate value before one spec"
       ],
       "note": "An optional-value option written without `=` stops consuming the next word: the spec is read as a spec and the run passes."
+    },
+    {
+      "id": "guard-bash-playwright-version-strip",
+      "find": ".replace(/(?<=.)@[^@]*$/, '')",
+      "replace": "",
+      "expectRed": [
+        "refuses a Playwright run naming no spec: npx playwright@latest test",
+        "refuses a Playwright run naming no spec: pnpm dlx playwright@1.66.0 test with a project",
+        "refuses a Playwright run naming no spec: npx turbo@latest run e2e",
+        "refuses a Playwright run naming no spec: pnpm dlx turbo@2 run e2e",
+        "blocks npx lefthook@latest uninstall"
+      ],
+      "note": "A trailing @version on a command name stops the lookup matching: npx playwright@latest test, dlx turbo@2 run e2e and npx lefthook@latest uninstall pass."
     }
   ],
   "notEncoded": [

@@ -92,6 +92,6 @@ normal; a `skipped` spec corresponds to a known-gap row. Then surface three
 
 Update the `## Vector-to-Spec Mapping` table (and Lessons Learned, if a vector
 changed) in `apps/web/e2e/redteam/attack-surface.md` to reflect
-this run — closing the read → run → compare → write loop. A 7-cell row's Status is exactly
+this run — closing the read → run → compare → write loop. Update only rows whose Spec File cell names a spec that ran. A 7-cell row's Status is exactly
 `FIXED`, `GAP`, `MISSED` or `BLOCKED` and its Notes empty or `#N` (`attack-surface.test.ts` rejects
 anything else).

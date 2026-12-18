@@ -31,7 +31,7 @@
  * writes to `.git/hooks/*` or `lefthook-local.yml`, `include.path`/`includeIf`, a `case` pattern
  * `)` inside `$()`, `${VAR:=...}`/`read` assignments, interpreters (`node -e`), shells fed by
  * `-c --`, stdin or a pipe, brace expansion, long wrapper options and `exec -a`, `git` behind
- * package runners (lefthook behind them is covered, except after a runner option value such as `--filter web` or as a version spec such as `lefthook@1`), `cp -a bak/. .claude/` (directory copy over the lock),
+ * package runners (lefthook behind them is covered, except after a runner option value such as `--filter web`), `cp -a bak/. .claude/` (directory copy over the lock),
  * attached `env -S'...'`/`--split-string=`, `time` options (`-o`, `-f`), git global options outside `GIT_GLOBAL_WITH_ARG` (e.g. `--attr-source`), `--no-verify` when such an option takes a value spelled like a read-only subcommand (`git --attr-source log commit --no-verify`),
  * a glob directory reaching `.claude` through `.` or `..` segments, `NAME+=` assignments (`LEFTHOOK+=0`), `printf -v` or bare `export` of a name starting LEFTHOOK or GIT_CONFIG,
  * `sed -i` or `install` on the lock, a lock reached only through `find -iname`/`-regex` with no `.claude` or lock-name word,
@@ -60,7 +60,7 @@
  * calls playwright, a command in a variable, shell aliases, an unknown option whose value looks like a spec path,
  * an e2e script behind `npx`, `pnpm run "/^e2e/"`, `pnpm recursive run e2e`, `yarn workspaces foreach run e2e`, `npx @playwright/test test`, a shell behind `npx -p <pkg>`, a spec argument whose `.` is read as a regex wildcard by
  * Playwright (dots in place of letters; deliberate obfuscation; check: 320 real spec paths as unanchored gi regexes
- * give 0 cross-matches), a command run through a package runner (`pnpm exec ...`, `npx ...`) is not re-checked: #2214.
+ * give 0 cross-matches), a command other than Playwright or lefthook run through a package runner (`pnpm exec ...`, `npx ...`) is not re-checked: #2214, `corepack pnpm ...`.
  */
 
 // ---- #1901: shell-style split into simple commands + per-command refusals ----
@@ -428,6 +428,8 @@ class Parser {
 }
 
 const base = (p) => p.slice(p.lastIndexOf('/') + 1)
+/** Command name with a trailing `@<version>` removed (`lefthook@1`); a scoped name keeps its leading `@`. */
+const cmdName = (a) => base(a).replace(/(?<=.)@[^@]*$/, '')
 
 /** Drops taskset's options and mask; `-p` (pid mode) leaves no command. */
 function skipTaskset(w) {
@@ -750,7 +752,7 @@ function lockRefusal(name, cmd) {
 function lefthookArgs(name, args) {
   if (name === 'lefthook') return args
   if (!PACKAGE_RUNNERS.has(name)) return []
-  const i = args.findIndex((a) => base(a) === 'lefthook')
+  const i = args.findIndex((a) => cmdName(a) === 'lefthook')
   const head = args.slice(0, i)
   return i >= 0 && head.every((a) => a.startsWith('-') || ['exec', 'dlx', 'x', 'run'].includes(a))
     ? args.slice(i + 1)
@@ -844,9 +846,9 @@ function playwrightTestArgs(name, args) {
   if (name === 'playwright') return args[0] === 'test' ? args.slice(1) : null
   const isTurbo = name === 'turbo'
   if (!isTurbo && !PACKAGE_RUNNERS.has(name)) return null
-  const p = args.findIndex((a, i) => base(a) === 'playwright' && args[i + 1] === 'test')
+  const p = args.findIndex((a, i) => cmdName(a) === 'playwright' && args[i + 1] === 'test')
   if (p >= 0) return args.slice(p + 2)
-  const t = isTurbo ? 0 : args.findIndex((a) => base(a) === 'turbo') + 1 || -1
+  const t = isTurbo ? 0 : args.findIndex((a) => cmdName(a) === 'turbo') + 1 || -1
   if (t >= 0) {
     const d = args.indexOf('--', t)
     const tasks = args.slice(t, d < 0 ? undefined : d).filter((a) => !a.startsWith('-'))

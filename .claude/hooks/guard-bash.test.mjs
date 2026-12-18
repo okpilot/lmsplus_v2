@@ -322,6 +322,8 @@ test('blocks npx lefthook uninstall', () => expectBlocked('npx lefthook uninstal
 test('blocks pnpm exec lefthook uninstall', () => expectBlocked('pnpm exec lefthook uninstall'))
 // GROUP: guard-bash-package-runner-allowed
 test('blocks pnpm dlx lefthook uninstall', () => expectBlocked('pnpm dlx lefthook uninstall'))
+// GROUP: guard-bash-playwright-version-strip, guard-bash-package-runner-allowed
+test('blocks npx lefthook@latest uninstall', () => expectBlocked('npx lefthook@latest uninstall'))
 test('allows npx lefthook run pre-commit', () => expectAllowed('npx lefthook run pre-commit'))
 test('allows timeout 60 git commit -m x', () => expectAllowed('timeout 60 git commit -m x'))
 test('allows sudo -u me git status', () => expectAllowed('sudo -u me git status'))
