@@ -77,7 +77,7 @@ async function callNormalizeAnswer(input: string): Promise<string> {
 
 describe('SQL function: normalize_answer', () => {
   it('preserves Slovenian diacritics — Č lowercases to č, not c', async () => {
-    // Primary locale-regression guard (design.md § Migration 101).
+    // Primary locale-regression guard (`git show a80fe4aa0:.spec-workflow/specs/vfr-rt-slovenia-mock-exam/design.md` § Migration 101).
     // A deployment under tr_TR or C/POSIX locale folds Č→c, breaking the exam grader.
     const result = await callNormalizeAnswer('Č')
     expect(result).toBe('č')
@@ -86,7 +86,7 @@ describe('SQL function: normalize_answer', () => {
   })
 
   it.each([
-    // [input, expected] — mirrors the TS normalizeAnswer() test table (design.md § Utility)
+    // [input, expected] — mirrors the TS normalizeAnswer() test table (`git show a80fe4aa0:.spec-workflow/specs/vfr-rt-slovenia-mock-exam/design.md` § Utility)
     ['  Hello  ', 'hello'],
     ['MAYDAY', 'mayday'],
     ['cross-wind', 'cross wind'],

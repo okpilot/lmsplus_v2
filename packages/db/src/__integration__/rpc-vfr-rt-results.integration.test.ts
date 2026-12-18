@@ -359,7 +359,7 @@ describe('RPC: get_vfr_rt_exam_results — guard errors', () => {
     })
     expect(data).toBeNull()
     expect(error).not.toBeNull()
-    // Exact wording from mig 103 / design.md (capital S)
+    // Exact wording from mig 103 / `git show a80fe4aa0:.spec-workflow/specs/vfr-rt-slovenia-mock-exam/design.md` (capital S)
     expect(error?.message).toContain('Session not found, not owned, or not completed')
 
     // Force-end so the next start_vfr_rt_exam_session can create a fresh session.

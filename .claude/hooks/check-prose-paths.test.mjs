@@ -229,12 +229,12 @@ test('names a slash-joined filename list and a migration timestamp reference', (
 
 // ---------------------------------------------------------------- corpus
 
-// GROUP: spec-tree-not-excluded
-test('excludes the spec tree and keeps steering', () => {
-  // MUTATION: delete the SPEC_PREFIX test in inPathCorpus → a spec's design/tasks docs, whose
-  // whole job is naming files BEFORE they are built, are graded as stale citations.
+// GROUP: spec-workflow-tree-in-corpus
+test('keeps the retired .spec-workflow tree out of the corpus', () => {
+  // MUTATION: put '.spec-workflow/' back into CORPUS → the retired tree is graded again.
   assert.equal(inPathCorpus('.spec-workflow/specs/x/design.md'), false)
-  assert.equal(inPathCorpus('.spec-workflow/steering/tech.md'), true)
+  assert.equal(inPathCorpus('.spec-workflow/steering/tech.md'), false)
+  assert.equal(inPathCorpus('docs/a.md'), true)
 })
 
 test('excludes a data file, which has no prose to grade', () => {

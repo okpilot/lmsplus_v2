@@ -31,7 +31,7 @@
  * writes to `.git/hooks/*` or `lefthook-local.yml`, `include.path`/`includeIf`, a `case` pattern
  * `)` inside `$()`, `${VAR:=...}`/`read` assignments, interpreters (`node -e`), shells fed by
  * `-c --`, stdin or a pipe, brace expansion, long wrapper options and `exec -a`, `git` behind
- * package runners (lefthook behind them is covered, except after a runner option value such as `--filter web` or as a version spec such as `lefthook@1`), `cp -a bak/. .claude/` (directory copy over the lock),
+ * package runners (lefthook behind them is covered, except after a runner option value such as `--filter web`), `cp -a bak/. .claude/` (directory copy over the lock),
  * attached `env -S'...'`/`--split-string=`, `time` options (`-o`, `-f`), git global options outside `GIT_GLOBAL_WITH_ARG` (e.g. `--attr-source`), `--no-verify` when such an option takes a value spelled like a read-only subcommand (`git --attr-source log commit --no-verify`),
  * a glob directory reaching `.claude` through `.` or `..` segments, `NAME+=` assignments (`LEFTHOOK+=0`), `printf -v` or bare `export` of a name starting LEFTHOOK or GIT_CONFIG,
  * `sed -i` or `install` on the lock, a lock reached only through `find -iname`/`-regex` with no `.claude` or lock-name word,
@@ -50,6 +50,17 @@
  * arithmetic: `<<` is a shift there. A `<<` with a word operand inside standalone `(( ))`,
  * `for ((...))` or `$[ ]` is read as a heredoc: with no terminator line the command is refused;
  * the lines up to a matching terminator are not checked.
+ * Playwright refusal (#2209): a `playwright test` run (direct, behind a package runner or turbo, an `e2e`,
+ * `e2e:*` script or `turbo run <tasks incl. e2e>`, a task written `<pkg>#e2e`) is refused unless it has --list/--help or every positional is one
+ * spec file relative to apps/web (`e2e/<name>.spec.ts`, `e2e/redteam/<name>.spec.ts`, optional
+ * `:line`). Covered: `playwright test` anywhere in a runner's arguments, runner options before the script
+ * (`pnpm -w e2e`), `yarn workspace <name> e2e`, every turbo task before `--`, and a shell string behind a runner
+ * (`exec -c`, `--shell-mode`, `--call`, `exec sh -c`) which is parsed as its own command.
+ * Not covered: `node .../@playwright/test/cli.js test`, a package script elsewhere that
+ * calls playwright, a command in a variable, shell aliases, an unknown option whose value looks like a spec path,
+ * an e2e script behind `npx`, `pnpm run "/^e2e/"`, `pnpm recursive run e2e`, `yarn workspaces foreach run e2e`, `npx @playwright/test test`, a shell behind `npx -p <pkg>`, a spec argument whose `.` is read as a regex wildcard by
+ * Playwright (dots in place of letters; deliberate obfuscation; check: 320 real spec paths as unanchored gi regexes
+ * give 0 cross-matches), a command other than Playwright or lefthook run through a package runner (`pnpm exec ...`, `npx ...`) is not re-checked: #2214, `corepack pnpm ...`.
  */
 
 // ---- #1901: shell-style split into simple commands + per-command refusals ----
@@ -417,6 +428,8 @@ class Parser {
 }
 
 const base = (p) => p.slice(p.lastIndexOf('/') + 1)
+/** Command name with a trailing `@<version>` removed (`lefthook@1`); a scoped name keeps its leading `@`. */
+const cmdName = (a) => base(a).replace(/(?<=.)@[^@]*$/, '')
 
 /** Drops taskset's options and mask; `-p` (pid mode) leaves no command. */
 function skipTaskset(w) {
@@ -478,7 +491,7 @@ function simpleCommands(src, depth = 0) {
     else if (SHELLS.has(name)) {
       const c = rest.findIndex((a) => /^-[A-Za-z]*c[A-Za-z]*$/.test(a))
       if (c >= 0 && rest[c + 1] !== undefined) inner = rest[c + 1]
-    }
+    } else if (PACKAGE_RUNNERS.has(name)) inner = runnerShellString(name, rest)
     if (inner !== null) out.push(...simpleCommands(inner, depth + 1))
   }
   return out
@@ -739,11 +752,139 @@ function lockRefusal(name, cmd) {
 function lefthookArgs(name, args) {
   if (name === 'lefthook') return args
   if (!PACKAGE_RUNNERS.has(name)) return []
-  const i = args.findIndex((a) => base(a) === 'lefthook')
+  const i = args.findIndex((a) => cmdName(a) === 'lefthook')
   const head = args.slice(0, i)
   return i >= 0 && head.every((a) => a.startsWith('-') || ['exec', 'dlx', 'x', 'run'].includes(a))
     ? args.slice(i + 1)
     : []
+}
+
+// ---- #2209: refuse a Playwright run that names no spec file ----
+const E2E_SCRIPT = /^e2e(:[\w-]+)?$/
+const SPEC_ARG = /^e2e\/(redteam\/)?[A-Za-z0-9_.-]+\.spec\.ts(:\d+){0,2}$/
+const PW_VALUE_OPTS = new Set([
+  '--project',
+  '-c',
+  '--config',
+  '-g',
+  '--grep',
+  '-G',
+  '--grep-invert',
+  '--shard',
+  '-j',
+  '--workers',
+  '--reporter',
+  '--retries',
+  '--timeout',
+  '--global-timeout',
+  '--repeat-each',
+  '--max-failures',
+  '--output',
+  '--tsconfig',
+  '--last-failed-file',
+  '--trace',
+  '--test-list',
+  '--test-list-invert',
+  '--browser',
+  '--add-reporter',
+  '--run-agents',
+  '--ui-host',
+  '--ui-port',
+  '--update-source-method',
+])
+const PW_OPTIONAL_VALUE_OPTS = new Set([
+  '--shuffle',
+  '-u',
+  '--update-snapshots',
+  '--only-changed',
+  '--debug',
+])
+const RUNNER_SUBS = new Set(['exec', 'dlx', 'x'])
+const NPX_LIKE = new Set(['npx', 'pnpx', 'bunx'])
+const PLAYWRIGHT_REASON =
+  'Refusing a Playwright run that names no spec file: run only new, changed or failing specs by path (e2e/<name>.spec.ts); options with an optional value need the `=` form (`--update-snapshots=all`); the full suites run on GitHub CI (E2E Tests (Playwright), Red Team Specs)'
+
+/** Shell string a package runner executes (`-c`, `--shell-mode`, `--call` before the command word, or `exec sh -c`), else null. */
+function runnerShellString(name, rest) {
+  let seenSub = NPX_LIKE.has(name)
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]
+    if (a === '-c' || a === '--shell-mode' || a === '--call') return rest[i + 1] ?? null
+    if (a.startsWith('--call=')) return a.slice('--call='.length)
+    if (a.startsWith('-')) continue
+    if (!seenSub) {
+      seenSub = RUNNER_SUBS.has(a)
+      continue
+    }
+    if (!SHELLS.has(base(a))) return null
+    const c = rest.findIndex((x, j) => j > i && /^-[A-Za-z]*c[A-Za-z]*$/.test(x))
+    return c >= 0 ? (rest[c + 1] ?? null) : null
+  }
+  return null
+}
+
+/** Arguments of the e2e script named before the command word of a runner's `args`, else null. */
+function e2eScriptArgs(args) {
+  let afterOption = false
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if (a.startsWith('-')) {
+      afterOption = true
+      continue
+    }
+    if (E2E_SCRIPT.test(a)) return args.slice(i + 1)
+    const wasValue = afterOption
+    afterOption = false
+    if (a === 'workspace') i++
+    else if (!wasValue && a !== 'run' && a !== 'run-script') return null
+  }
+  return null
+}
+
+/** Arguments Playwright receives from `name args` (direct, or via a package runner script or turbo), else null. */
+function playwrightTestArgs(name, args) {
+  if (name === 'playwright') return args[0] === 'test' ? args.slice(1) : null
+  const isTurbo = name === 'turbo'
+  if (!isTurbo && !PACKAGE_RUNNERS.has(name)) return null
+  const p = args.findIndex((a, i) => cmdName(a) === 'playwright' && args[i + 1] === 'test')
+  if (p >= 0) return args.slice(p + 2)
+  const t = isTurbo ? 0 : args.findIndex((a) => cmdName(a) === 'turbo') + 1 || -1
+  if (t >= 0) {
+    const d = args.indexOf('--', t)
+    const tasks = args.slice(t, d < 0 ? undefined : d).filter((a) => !a.startsWith('-'))
+    if (tasks.some((a) => E2E_SCRIPT.test(a.replace(/^[^#]*#/, ''))))
+      return d >= 0 ? args.slice(d + 1) : []
+    if (isTurbo) return null
+  }
+  return NPX_LIKE.has(name) ? null : e2eScriptArgs(args)
+}
+
+/** True when `pwArgs` name only spec files (or ask for --list / --help). */
+function namesOnlySpecs(pwArgs) {
+  const pos = []
+  for (let i = 0; i < pwArgs.length; i++) {
+    const a = pwArgs[i]
+    if (a === '--') {
+      pos.push(...pwArgs.slice(i + 1))
+      break
+    }
+    if (a === '--list' || a === '--help' || a === '-h') return true
+    if (a.startsWith('-')) {
+      if (PW_VALUE_OPTS.has(a)) i++
+      else if (
+        PW_OPTIONAL_VALUE_OPTS.has(a) &&
+        pwArgs[i + 1] !== undefined &&
+        !pwArgs[i + 1].startsWith('-')
+      )
+        i++
+    } else pos.push(a)
+  }
+  return pos.length > 0 && pos.every((a) => SPEC_ARG.test(a))
+}
+
+function playwrightRefusal(name, args) {
+  const pw = playwrightTestArgs(name, args)
+  return pw !== null && !namesOnlySpecs(pw) ? PLAYWRIGHT_REASON : null
 }
 
 /** Reason to refuse `cmd`, or null. */
@@ -761,6 +902,8 @@ function simpleRefusal(cmd) {
   if (lefthookArgs(name, cmd.argv.slice(1)).includes('uninstall')) {
     return 'Refusing lefthook uninstall'
   }
+  const pr = playwrightRefusal(name, cmd.argv.slice(1))
+  if (pr) return pr
   return lockRefusal(name, cmd)
 }
 
