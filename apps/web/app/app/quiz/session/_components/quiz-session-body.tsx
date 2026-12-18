@@ -16,19 +16,25 @@ type QuizSessionBodyProps = {
   session: ReturnType<typeof useQuizSession>
 }
 
+function examTimerFor(
+  props: Readonly<QuizSessionProps>,
+  isExam: boolean,
+  timer: ReturnType<typeof useQuizSession>['timer'],
+) {
+  if (!isExam || !props.timeLimitSeconds) return undefined
+  return {
+    timeLimitSeconds: props.timeLimitSeconds,
+    extraSeconds: props.extraSeconds,
+    startedAt: timer.timerStart,
+  }
+}
+
 /** The question card beside the navigator panel. */
 export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProps>) {
   const { s, isDiscovery, ui, flags, highlightedOptionId, tools, timer } = session
   const total = props.questions.length
   const imageUrl = s.question?.question_image_url
-  const examTimer =
-    s.isExam && props.timeLimitSeconds
-      ? {
-          timeLimitSeconds: props.timeLimitSeconds,
-          extraSeconds: props.extraSeconds,
-          startedAt: timer.timerStart,
-        }
-      : undefined
+  const examTimer = examTimerFor(props, s.isExam, timer)
   return (
     <AnswerDockProvider>
       <div className="px-gutter py-section">
@@ -52,6 +58,7 @@ export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProp
               flagLoading={flags.isToggling(s.questionId)}
               onToggleFlag={() => flags.toggleFlag(s.questionId)}
               pendingOptionId={ui.pendingOptionId}
+              unconfirmedNotice={ui.unconfirmedNotice}
               onSelectionChange={ui.handleSelectionChange}
               keyboardHighlightedId={highlightedOptionId}
               toolbox={<QuizToolbox tools={tools} />}
@@ -65,6 +72,9 @@ export function QuizSessionBody({ props, session }: Readonly<QuizSessionBodyProp
               totalQuestions={total}
               flaggedIds={flags.flaggedIds}
               feedbackMap={ui.feedbackMap}
+              unconfirmedIds={ui.unconfirmedIds}
+              refusedIds={ui.refusedIds}
+              unknownIds={ui.unknownIds}
             />
           }
         />

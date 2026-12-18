@@ -1,6 +1,7 @@
 import { useEffectEvent, useLayoutEffect, useState } from 'react'
 import { claimQuizDeviceBounded } from '../_utils/claim-quiz-device'
 import { clearActiveSession, readActiveSession } from '../_utils/quiz-session-storage'
+import { clearUnsavedAnswers } from '../_utils/unsaved-answers'
 
 type Opts = { userId: string; sessionId: string }
 
@@ -22,6 +23,8 @@ export function useServerSessionBootstrap({ userId, sessionId }: Readonly<Opts>)
   useLayoutEffect(() => {
     let cancelled = false
     dropStale()
+    // A failed save from before a takeover must not be sent after a resume.
+    clearUnsavedAnswers(sessionId)
     void claimQuizDeviceBounded(sessionId).then((error) => {
       if (cancelled) return
       setClaimError(error)

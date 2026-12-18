@@ -18,7 +18,7 @@ import { _resetConnectionState } from './connection-state'
 import { resendUnsavedAnswers, sendAnswerSave } from './progress-sync-saves'
 import { _resetRefusedSave, skipRefusedSave } from './refused-save'
 import { _resetSessionTakeover } from './session-takeover'
-import { _resetUnsavedAnswers } from './unsaved-answers'
+import { _resetUnsavedAnswers, failedAnswers } from './unsaved-answers'
 import { _resetWithReconnect } from './with-reconnect'
 
 const SESSION = '00000000-0000-4000-a000-000000000001'
@@ -57,9 +57,9 @@ describe('Finish after the student continued without a held answer save', () => 
     skipRefusedSave()
     await vi.advanceTimersByTimeAsync(0)
 
-    const saved = await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn() })
+    await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn() })
 
-    expect(saved).toBe(true)
+    expect(failedAnswers(SESSION)).toEqual([])
     expect(mockSaveAnswer).toHaveBeenCalledTimes(3)
   })
 
@@ -78,9 +78,9 @@ describe('Finish after the student continued without a held answer save', () => 
     skipRefusedSave()
     await vi.advanceTimersByTimeAsync(0)
 
-    const saved = await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn() })
+    await resendUnsavedAnswers({ sessionId: SESSION, onMappedError: vi.fn() })
 
-    expect(saved).toBe(true)
+    expect(failedAnswers(SESSION)).toEqual([])
     expect(mockSaveAnswer).toHaveBeenCalledTimes(3)
   })
 })

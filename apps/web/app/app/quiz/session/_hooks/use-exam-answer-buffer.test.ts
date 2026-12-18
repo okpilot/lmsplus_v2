@@ -9,6 +9,7 @@ const Q2 = '00000000-0000-4000-a000-000000000022'
 
 function makeOpts(questionId = Q1, startTime = Date.now()) {
   return {
+    sessionId: 'S1',
     getQuestionId: vi.fn(() => questionId),
     getAnswerStartTime: vi.fn(() => startTime),
   }
@@ -64,6 +65,7 @@ describe('useExamAnswerBuffer — recordAnswer (selected option)', () => {
     let currentStart = Date.now() - 1000
 
     const opts = {
+      sessionId: 'S1',
       getQuestionId: () => currentQuestion,
       getAnswerStartTime: () => currentStart,
     }
@@ -174,6 +176,7 @@ describe('useExamAnswerBuffer — initialAnswers hydration', () => {
   it('still records a fresh answer for a question not in initialAnswers', async () => {
     const currentQuestion = Q2
     const opts = {
+      sessionId: 'S1',
       getQuestionId: () => currentQuestion,
       getAnswerStartTime: vi.fn(() => Date.now() - 100),
       initialAnswers: { [Q1]: { selectedOptionId: 'opt-a', responseTimeMs: 500 } },
@@ -248,16 +251,21 @@ describe('useExamAnswerBuffer — recordAnswer', () => {
   })
 })
 
-// ---- dropAnswer -------------------------------------------------------------
+// ---- a refusal without a stored answer ---------------------------------------
 
-describe('useExamAnswerBuffer — dropAnswer', () => {
+const sent = (id: string, seq: number) =>
+  ({ type: 'sent', draft: { selectedOptionId: id }, seq, pin: false }) as const
+const REFUSAL = { reason: 'That question is not part of this session.', sameResult: true }
+
+describe('useExamAnswerBuffer — a refusal without a stored answer', () => {
   it('removes the answer and lets the question be answered again', () => {
     const { result } = renderHook(() => useExamAnswerBuffer(makeOpts(Q1)))
     act(() => {
       result.current.recordAnswer({ selectedOptionId: 'opt-a' })
     })
     act(() => {
-      result.current.dropAnswer(Q1)
+      result.current.dispatch(Q1, sent('opt-a', 1))
+      result.current.dispatch(Q1, { type: 'rejected', seq: 1, refusal: REFUSAL })
     })
     expect(result.current.answers.has(Q1)).toBe(false)
     expect(result.current.answersRef.current.has(Q1)).toBe(false)
@@ -281,28 +289,39 @@ describe('useExamAnswerBuffer — saved ids', () => {
     expect(result.current.savedIds.has(Q2)).toBe(false)
   })
 
-  it('does not treat a freshly recorded answer as saved until markSaved runs', async () => {
+  it('does not treat a freshly recorded answer as saved until its save ends saved', async () => {
     const { result } = renderHook(() => useExamAnswerBuffer(makeOpts(Q1)))
     await act(async () => {
       await result.current.recordAnswer({ selectedOptionId: 'opt-a' })
     })
     expect(result.current.answers.has(Q1)).toBe(true)
     expect(result.current.savedIds.has(Q1)).toBe(false)
-    act(() => result.current.markSaved(Q1))
+    act(() => {
+      result.current.dispatch(Q1, sent('opt-a', 1))
+      result.current.dispatch(Q1, { type: 'saved', seq: 1 })
+    })
     expect(result.current.savedIds.has(Q1)).toBe(true)
   })
 
-  it('forgets a saved answer when it is dropped, and does not restore it on a new answer', async () => {
+  it('clears the saved mark while a change is unsaved and sets none for a new answer on a question with no stored answer', async () => {
     const { result } = renderHook(() =>
-      useExamAnswerBuffer({ ...makeOpts(Q1), initialAnswers: loaded }),
+      useExamAnswerBuffer({ ...makeOpts(Q2), initialAnswers: loaded }),
     )
     expect(result.current.savedIds.has(Q1)).toBe(true)
-    act(() => result.current.dropAnswer(Q1))
+    act(() => {
+      result.current.startChange()
+    })
+    act(() => {
+      result.current.dispatch(Q1, {
+        type: 'record',
+        answer: { selectedOptionId: 'opt-b', responseTimeMs: 1 },
+      })
+    })
     expect(result.current.savedIds.has(Q1)).toBe(false)
     await act(async () => {
       await result.current.recordAnswer({ selectedOptionId: 'opt-b' })
     })
-    expect(result.current.answers.get(Q1)?.selectedOptionId).toBe('opt-b')
-    expect(result.current.savedIds.has(Q1)).toBe(false)
+    expect(result.current.answers.get(Q2)?.selectedOptionId).toBe('opt-b')
+    expect(result.current.savedIds.has(Q2)).toBe(false)
   })
 })

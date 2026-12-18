@@ -7,7 +7,11 @@ import { useConnectionBlocked } from '../session/_hooks/use-connection-state'
 import type { QuizPendingAction } from '../session/_hooks/use-quiz-submit'
 import { DialogBody } from './finish-quiz-dialog/dialog-body'
 import { DialogFooter } from './finish-quiz-dialog/dialog-footer'
-import { isSubmitWarningShown } from './finish-quiz-dialog/finish-quiz-dialog-helpers'
+import {
+  isSubmitWarningShown,
+  type SubmitOptions,
+  type SubmitResult,
+} from './finish-quiz-dialog/finish-quiz-dialog-helpers'
 import { useFinishQuizDialog } from './finish-quiz-dialog/use-finish-quiz-dialog'
 
 type FinishQuizDialogProps = {
@@ -19,7 +23,8 @@ type FinishQuizDialogProps = {
   /** Which action is in flight — drives each button's own spinner + label. */
   pendingAction?: QuizPendingAction
   error?: string | null
-  onSubmit: () => void
+  // biome-ignore lint/suspicious/noConfusingVoidType: a plain callback may return nothing
+  onSubmit: (opts?: SubmitOptions) => void | Promise<SubmitResult | undefined>
   onCancel: () => void
   onSave: () => void
   onDiscard: () => void
@@ -29,6 +34,15 @@ type FinishQuizDialogProps = {
   timeExpired?: boolean
   /** A picked option on the current question that was never submitted. */
   pendingSelection?: boolean
+  /** 1-based numbers of questions with a pick the student never confirmed. */
+  unconfirmed?: number[]
+  /** 1-based numbers of questions whose last save the server refused. */
+  refused?: number[]
+  /** 1-based numbers of questions whose first answer the server refused. */
+  refusedFirst?: number[]
+  /** 1-based numbers of questions whose answer the server may or may not hold. */
+  unknown?: number[]
+  onUnconfirmedListed?: () => void
 }
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
@@ -47,12 +61,21 @@ export function FinishQuizDialog({
   examMode,
   timeExpired,
   pendingSelection,
+  unconfirmed,
+  refused,
+  refusedFirst,
+  unknown,
+  onUnconfirmedListed,
 }: Readonly<FinishQuizDialogProps>) {
   const {
     countdown,
     confirmingDiscard,
     confirmingSubmit,
     unanswered,
+    unconfirmed: listed,
+    refused: listedRefused,
+    refusedFirst: listedRefusedFirst,
+    unknown: listedUnknown,
     canDismiss,
     canDiscard,
     examLabel,
@@ -72,6 +95,11 @@ export function FinishQuizDialog({
     isExam,
     examMode,
     timeExpired,
+    unconfirmed,
+    refused,
+    refusedFirst,
+    unknown,
+    onUnconfirmedListed,
   })
 
   const blocked = useConnectionBlocked()
@@ -104,6 +132,10 @@ export function FinishQuizDialog({
           pendingSelection={pendingSelection}
           countdown={countdown}
           unanswered={unanswered}
+          unconfirmed={listed}
+          refused={listedRefused}
+          refusedFirst={listedRefusedFirst}
+          unknown={listedUnknown}
           confirmingSubmit={confirmingSubmit}
           confirmingDiscard={confirmingDiscard}
           canDiscard={canDiscard}
@@ -122,7 +154,15 @@ export function FinishQuizDialog({
           timeExpired={timeExpired}
           canDismiss={canDismiss}
           canDiscard={canDiscard}
-          submitWarningShown={isSubmitWarningShown({ confirmingSubmit, unanswered, timeExpired })}
+          submitWarningShown={isSubmitWarningShown({
+            confirmingSubmit,
+            unanswered,
+            unconfirmed: listed,
+            refused: listedRefused,
+            refusedFirst: listedRefusedFirst,
+            unknown: listedUnknown,
+            timeExpired,
+          })}
           onSubmitClick={handleSubmitClick}
           onSave={onSave}
           onDiscardOpen={openDiscardConfirm}

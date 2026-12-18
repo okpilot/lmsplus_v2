@@ -7,6 +7,9 @@ type Props = {
   totalQuestions: number
   flaggedIds: Set<string>
   feedbackMap: Map<string, { isCorrect: boolean }>
+  unconfirmedIds?: Set<string>
+  refusedIds?: Set<string>
+  unknownIds?: Set<string>
 }
 
 /** The question navigator, fed the colouring inputs each mode needs. */
@@ -16,6 +19,9 @@ export function QuizSessionGrid({
   totalQuestions,
   flaggedIds,
   feedbackMap,
+  unconfirmedIds,
+  refusedIds,
+  unknownIds,
 }: Readonly<Props>) {
   return (
     <QuestionGrid
@@ -30,6 +36,9 @@ export function QuizSessionGrid({
       seenIds={isDiscovery ? s.seenIndices : undefined}
       isExamMode={s.isExam}
       onNavigate={s.navigateTo}
+      unconfirmedIds={unconfirmedIds}
+      refusedIds={refusedIds}
+      unknownIds={unknownIds}
     />
   )
 }

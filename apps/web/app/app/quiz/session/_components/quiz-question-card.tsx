@@ -4,8 +4,10 @@ import type { QuizMode as DbQuizMode } from '@/lib/constants/exam-modes'
 import type { QuestionTab } from '../../_components/question-tabs'
 import type { QuestionComments } from '../_hooks/use-comments'
 import type { QuizState } from '../_hooks/use-quiz-state'
+import { answerSlotActions } from '../_utils/answer-slot-actions'
 import { canFlagQuestion } from '../_utils/can-flag-question'
 import { slotAction } from '../_utils/slot-action'
+import type { UnconfirmedNoticeKind } from '../_utils/unconfirmed-picks'
 import { QuizCardHeader } from './quiz-card-header'
 import { QuizMainPanel } from './quiz-main-panel'
 import { QuizNavBar } from './quiz-nav-bar'
@@ -23,6 +25,7 @@ type QuizQuestionCardProps = {
   pendingOptionId: string | null
   onSelectionChange: (id: string | null) => void
   keyboardHighlightedId: string | null
+  unconfirmedNotice?: UnconfirmedNoticeKind
   toolbox?: ReactNode
   onOpenFigure?: (from: HTMLElement) => void
 }
@@ -41,6 +44,7 @@ export function QuizQuestionCard({
   pendingOptionId,
   onSelectionChange,
   keyboardHighlightedId,
+  unconfirmedNotice,
   toolbox,
   onOpenFigure,
 }: Readonly<QuizQuestionCardProps>) {
@@ -68,6 +72,8 @@ export function QuizQuestionCard({
           userId={userId}
           onSelectionChange={onSelectionChange}
           keyboardHighlightedId={keyboardHighlightedId}
+          pendingOptionId={pendingOptionId}
+          unconfirmedNotice={unconfirmedNotice}
           onOpenFigure={onOpenFigure}
         />
       </CardContent>
@@ -82,9 +88,9 @@ export function QuizQuestionCard({
           isExam={s.isExam}
           onPrev={() => s.navigate(-1)}
           onNext={() => s.navigate(1)}
-          onSubmit={async () => {
-            if (pendingOptionId) await s.handleSelectAnswer(pendingOptionId)
-          }}
+          canChange={s.canChange}
+          changeReason={s.savingText ?? undefined}
+          {...answerSlotActions(s, pendingOptionId)}
         />
       </CardContent>
     </Card>

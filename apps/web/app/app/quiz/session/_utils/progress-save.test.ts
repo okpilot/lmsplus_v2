@@ -293,7 +293,7 @@ describe('fireProgressSave on a held answer save', () => {
     expect(mockSaveAnswer).toHaveBeenCalledTimes(1)
   })
 
-  it('settles as rejected when the student continues without a persistent transient failure', async () => {
+  it('settles as skipped when the student continues without a persistent transient failure', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     mockSaveAnswer.mockResolvedValue({ success: false, error: 'Could not save progress' })
     const outcome = fireAnswer()
@@ -301,8 +301,24 @@ describe('fireProgressSave on a held answer save', () => {
     await vi.advanceTimersByTimeAsync(4000)
     expect(mockSaveAnswer).toHaveBeenCalledTimes(3)
     skipRefusedSave()
-    await expect(outcome).resolves.toBe('rejected')
+    await expect(outcome).resolves.toBe('skipped')
     expect(mockSaveAnswer).toHaveBeenCalledTimes(3)
+  })
+
+  it('fails without a hold or a retry when the save is not interactive', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    mockSaveAnswer.mockResolvedValue({ success: false, error: 'Could not save progress' })
+    const outcome = fireProgressSave({
+      kind: 'answer',
+      sessionId: 's',
+      input: {},
+      interactive: false,
+      onSuccess: vi.fn(),
+      onMappedError: vi.fn(),
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    await expect(outcome).resolves.toBe('failed')
+    expect(mockSaveAnswer).toHaveBeenCalledTimes(1)
   })
 
   it('resends a held answer on Try again and reports saved once it lands', async () => {

@@ -88,3 +88,57 @@ describe('QuizSessionGrid', () => {
     expect(p.seenIds).toEqual(new Set([0]))
   })
 })
+
+describe('QuizSessionGrid — unconfirmed picks', () => {
+  it('passes the ids with an unconfirmed pick to the grid', () => {
+    render(
+      <QuizSessionGrid
+        s={state({ isExam: true })}
+        isDiscovery={false}
+        totalQuestions={1}
+        flaggedIds={new Set()}
+        feedbackMap={new Map()}
+        {...({ unconfirmedIds: new Set(['q1']) } as object)}
+      />,
+    )
+    expect((lastProps() as unknown as { unconfirmedIds: Set<string> }).unconfirmedIds).toEqual(
+      new Set(['q1']),
+    )
+  })
+})
+
+describe('QuizSessionGrid — refused changes', () => {
+  it('passes the ids of refused changes to the grid', () => {
+    render(
+      <QuizSessionGrid
+        s={state({ isExam: true })}
+        isDiscovery={false}
+        totalQuestions={1}
+        flaggedIds={new Set()}
+        feedbackMap={new Map()}
+        {...({ refusedIds: new Set(['q1']) } as object)}
+      />,
+    )
+    expect((lastProps() as unknown as { refusedIds: Set<string> }).refusedIds).toEqual(
+      new Set(['q1']),
+    )
+  })
+})
+
+describe('QuizSessionGrid — unknown answers', () => {
+  it('passes the ids of unknown answers to the grid', () => {
+    render(
+      <QuizSessionGrid
+        s={state({ isExam: true })}
+        isDiscovery={false}
+        totalQuestions={1}
+        flaggedIds={new Set()}
+        feedbackMap={new Map()}
+        {...({ unknownIds: new Set(['q1']) } as object)}
+      />,
+    )
+    expect((lastProps() as unknown as { unknownIds: Set<string> }).unknownIds).toEqual(
+      new Set(['q1']),
+    )
+  })
+})

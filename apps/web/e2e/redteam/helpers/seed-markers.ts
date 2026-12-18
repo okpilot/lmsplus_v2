@@ -223,6 +223,8 @@ export const E2E_REDTEAM_CLOSE_GUARD_MARKER = '[E2E_REDTEAM_CLOSE_GUARD]'
 export const E2E_REDTEAM_AUDIT_EVENT_TYPE = 'e2e.redteam_marker'
 export const E2E_REDTEAM_AUDIT_UPDATE_MARKER = '[E2E_REDTEAM] audit-update-immutable'
 export const E2E_REDTEAM_AUDIT_DELETE_MARKER = '[E2E_REDTEAM] audit-delete-immutable'
+// exam answer change spec (Vectors RN, RO, RP, RQ, #539) and sequence race spec (Vector SI, #2210): written into fixture quiz_sessions as `config.e2e_marker`.
+export const E2E_REDTEAM_ANSWER_CHANGE_MARKER = '[E2E_REDTEAM_ANSWER_CHANGE]'
 // GET /api/quiz/comments route spec (Vectors RS, RT, RU, RV, #1527): question_comments.body prefix.
 export const E2E_REDTEAM_COMMENT_ROUTE_MARKER = '[E2E_REDTEAM] comment-route fixture'
 // GET /api/quiz/session-answer route spec (Vectors SB, SC, SD, SE, #2198): fixture quiz_sessions

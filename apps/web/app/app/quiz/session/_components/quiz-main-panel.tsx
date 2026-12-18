@@ -1,9 +1,12 @@
+import { CircleAlert } from 'lucide-react'
 import { QuestionCard } from '@/app/app/_components/question-card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import type { QuestionTab } from '../../_components/question-tabs'
 import { canOpenFigure } from '../_hooks/tools/use-viewer-guard'
 import type { QuestionComments } from '../_hooks/use-comments'
 import type { QuizState } from '../_hooks/use-quiz-state'
+import { answerStateText } from '../_utils/answer-state-text'
+import type { UnconfirmedNoticeKind } from '../_utils/unconfirmed-picks'
 import { AnswerDock } from './answer-dock'
 import { AnswerInput } from './answer-input'
 import { AnswerSavedCue } from './answer-saved-cue'
@@ -16,6 +19,8 @@ type QuizMainPanelProps = {
   userId: string
   onSelectionChange?: (id: string | null) => void
   keyboardHighlightedId?: string | null
+  pendingOptionId?: string | null
+  unconfirmedNotice?: UnconfirmedNoticeKind
   /** Opens the figure viewer; withheld when the viewer is not allowed. */
   onOpenFigure?: (from: HTMLElement) => void
 }
@@ -27,6 +32,8 @@ export function QuizMainPanel({
   userId,
   onSelectionChange,
   keyboardHighlightedId,
+  pendingOptionId,
+  unconfirmedNotice,
   onOpenFigure,
 }: Readonly<QuizMainPanelProps>) {
   if (!s.question) return null
@@ -70,9 +77,54 @@ export function QuizMainPanel({
           s={s}
           onSelectionChange={onSelectionChange}
           keyboardHighlightedId={keyboardHighlightedId}
+          pendingOptionId={pendingOptionId}
         />
-        {s.isExam && <AnswerSavedCue key={s.questionId} saved={s.answerSaved} />}
+        {s.isExam && (
+          <AnswerSavedCue
+            key={s.questionId}
+            saved={s.answerSaved}
+            changing={s.changing}
+            saving={s.savingText}
+          />
+        )}
+        <UnconfirmedNotice
+          notice={unconfirmedNotice ?? null}
+          options={s.question.options}
+          internalExam={s.examMode === 'internal_exam'}
+        />
       </AnswerDock>
     </div>
+  )
+}
+
+const NOTICE_TEXT = {
+  changed:
+    'You did not confirm your new choice. Your saved answer counts until you confirm. Choose Change Answer to pick again.',
+  first: 'You picked an answer but did not confirm it. This question counts as unanswered.',
+} as const
+
+function noticeText(
+  notice: NonNullable<UnconfirmedNoticeKind>,
+  ctx: Readonly<{ options: readonly { id: string }[]; internalExam: boolean }>,
+): string {
+  if (typeof notice === 'string') return NOTICE_TEXT[notice]
+  return answerStateText(notice.state, ctx)
+}
+
+function UnconfirmedNotice({
+  notice,
+  options,
+  internalExam,
+}: Readonly<{
+  notice: UnconfirmedNoticeKind
+  options: readonly { id: string }[]
+  internalExam: boolean
+}>) {
+  if (!notice) return null
+  return (
+    <Alert role="alert" tone="caution" size="compact" data-testid="unconfirmed-notice">
+      <CircleAlert aria-hidden="true" />
+      <AlertDescription>{noticeText(notice, { options, internalExam })}</AlertDescription>
+    </Alert>
   )
 }

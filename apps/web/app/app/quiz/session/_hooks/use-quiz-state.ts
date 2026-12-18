@@ -24,6 +24,7 @@ export function useQuizState(opts: QuizStateOpts) {
     navigateTo: nav.navigateTo,
     navigate: nav.navigate,
     onAnswerRecorded: sync.saveAnswer,
+    resendAccepted: sync.resendAccepted,
   })
   const { pipeline: study, answers: studyAnswers } = useStudyPipeline(opts, sync, {
     getQuestionId: getQId,

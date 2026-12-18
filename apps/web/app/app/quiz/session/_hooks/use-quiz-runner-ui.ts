@@ -27,14 +27,22 @@ export function useQuizRunnerUI(
     feedback: s.feedback,
     currentIndex: s.currentIndex,
     activeTab: effectiveTab,
+    changeCount: s.changeCount,
+    changing: s.changing,
+    questionId: s.questionId,
+    answers: s.answers,
+    isExam: s.isExam,
+    questionIds: s.questionIds,
+    answerStates: s.answerStates,
   })
   const leave = useQuizLeaveGuard({
     isDiscovery,
     submitted: s.submitted,
     takenOver,
-    setShowFinishDialog: s.setShowFinishDialog,
+    openFinishDialog: s.openFinishDialog,
     pendingOptionId: quizUI.pendingOptionId,
     existingAnswer: s.existingAnswer,
+    changing: s.changing,
   })
   return { ...quizUI, activeTab, setActiveTab, comments, effectiveTab, leave }
 }

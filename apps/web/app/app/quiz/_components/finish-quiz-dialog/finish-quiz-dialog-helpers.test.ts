@@ -8,6 +8,7 @@ import {
   getSaveButtonLabel,
   getSubmitButtonLabel,
   getSubmitConfirmMessage,
+  isSubmitWarningShown,
 } from './finish-quiz-dialog-helpers'
 
 describe('deriveFinishDialogView', () => {
@@ -270,5 +271,300 @@ describe('footer button labels', () => {
     )
     expect(getReturnButtonLabel({ isExam: true, examLabel: null })).toBe('Return to Exam')
     expect(getReturnButtonLabel({ isExam: false })).toBe('Return to Quiz')
+  })
+})
+
+describe('buildFinishDialogHandlers — unconfirmed picks', () => {
+  function makeDeps(overrides: Partial<Parameters<typeof buildFinishDialogHandlers>[0]> = {}) {
+    return {
+      canDismiss: true,
+      unanswered: 0,
+      unconfirmed: [1, 2],
+      confirmingSubmit: false,
+      submitting: false,
+      timeExpired: false,
+      onCancel: vi.fn(),
+      onSubmit: vi.fn(),
+      onUnconfirmedListed: vi.fn(),
+      setConfirmingDiscard: vi.fn(),
+      setConfirmingSubmit: vi.fn(),
+      ...overrides,
+    }
+  }
+
+  it('stops the submit and lists the picks when every question is answered', () => {
+    const deps = makeDeps()
+    buildFinishDialogHandlers(deps).handleSubmitClick()
+    expect(deps.setConfirmingSubmit).toHaveBeenCalledWith(true)
+    expect(deps.onUnconfirmedListed).toHaveBeenCalledOnce()
+    expect(deps.onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('submits on the second click once the stop is confirmed', () => {
+    const deps = makeDeps({ confirmingSubmit: true })
+    buildFinishDialogHandlers(deps).handleSubmitClick()
+    expect(deps.onSubmit).toHaveBeenCalledOnce()
+  })
+
+  it('never stops a submit after the timer expired', () => {
+    const deps = makeDeps({ timeExpired: true })
+    buildFinishDialogHandlers(deps).handleSubmitClick()
+    expect(deps.onSubmit).toHaveBeenCalledOnce()
+    expect(deps.onUnconfirmedListed).not.toHaveBeenCalled()
+  })
+
+  it('does not report picks when only unanswered questions stop the submit', () => {
+    const deps = makeDeps({ unconfirmed: [], unanswered: 2 })
+    buildFinishDialogHandlers(deps).handleSubmitClick()
+    expect(deps.setConfirmingSubmit).toHaveBeenCalledWith(true)
+    expect(deps.onUnconfirmedListed).not.toHaveBeenCalled()
+  })
+
+  it('closes the dialog on Go back when picks are unconfirmed', () => {
+    const deps = makeDeps({ confirmingSubmit: true })
+    buildFinishDialogHandlers(deps).cancelSubmitConfirm()
+    expect(deps.setConfirmingSubmit).toHaveBeenCalledWith(false)
+    expect(deps.onCancel).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the dialog open on Go back when only questions are unanswered', () => {
+    const deps = makeDeps({ unconfirmed: [], unanswered: 2, confirmingSubmit: true })
+    buildFinishDialogHandlers(deps).cancelSubmitConfirm()
+    expect(deps.setConfirmingSubmit).toHaveBeenCalledWith(false)
+    expect(deps.onCancel).not.toHaveBeenCalled()
+  })
+})
+
+describe('getSubmitConfirmMessage — unconfirmed picks', () => {
+  const tail = 'A saved answer still counts; a first pick you never confirmed counts as unanswered.'
+
+  it('names one question with a pick you did not confirm', () => {
+    expect(getSubmitConfirmMessage({ unanswered: 0, unconfirmed: [3], isExam: true })).toBe(
+      `Question 3 has a pick you did not confirm. ${tail}`,
+    )
+  })
+
+  it('names several questions with picks you did not confirm', () => {
+    expect(getSubmitConfirmMessage({ unanswered: 0, unconfirmed: [2, 5, 7], isExam: true })).toBe(
+      `Questions 2, 5 and 7 have picks you did not confirm. ${tail}`,
+    )
+  })
+
+  it('keeps the unanswered sentence in front when both apply', () => {
+    expect(getSubmitConfirmMessage({ unanswered: 1, unconfirmed: [3], isExam: true })).toBe(
+      `1 question is unanswered and will be marked wrong. Question 3 has a pick you did not confirm. ${tail}`,
+    )
+  })
+})
+
+describe('isSubmitWarningShown — unconfirmed picks', () => {
+  it('shows the warning for unconfirmed picks with no unanswered question once confirming', () => {
+    expect(
+      isSubmitWarningShown({
+        unanswered: 0,
+        unconfirmed: [1],
+        confirmingSubmit: true,
+        timeExpired: false,
+      }),
+    ).toBe(true)
+  })
+
+  it('never shows the warning after the timer expired', () => {
+    expect(
+      isSubmitWarningShown({
+        unanswered: 0,
+        unconfirmed: [1],
+        confirmingSubmit: true,
+        timeExpired: true,
+      }),
+    ).toBe(false)
+  })
+})
+
+describe('refused changes in the finish dialog', () => {
+  function makeDeps(overrides: Partial<Parameters<typeof buildFinishDialogHandlers>[0]> = {}) {
+    return {
+      canDismiss: true,
+      unanswered: 0,
+      unconfirmed: [],
+      refused: [2],
+      confirmingSubmit: false,
+      submitting: false,
+      timeExpired: false,
+      onCancel: vi.fn(),
+      onSubmit: vi.fn(),
+      onUnconfirmedListed: vi.fn(),
+      setConfirmingDiscard: vi.fn(),
+      setConfirmingSubmit: vi.fn(),
+      ...overrides,
+    }
+  }
+
+  it('stops the first Submit click', () => {
+    const deps = makeDeps()
+    buildFinishDialogHandlers(deps).handleSubmitClick()
+    expect(deps.setConfirmingSubmit).toHaveBeenCalledWith(true)
+    expect(deps.onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('submits on the second click', () => {
+    const deps = makeDeps({ confirmingSubmit: true })
+    buildFinishDialogHandlers(deps).handleSubmitClick()
+    expect(deps.onSubmit).toHaveBeenCalledOnce()
+  })
+
+  it('submits at once when the timer expired', () => {
+    const deps = makeDeps({ timeExpired: true })
+    buildFinishDialogHandlers(deps).handleSubmitClick()
+    expect(deps.onSubmit).toHaveBeenCalledOnce()
+    expect(deps.setConfirmingSubmit).not.toHaveBeenCalled()
+  })
+
+  it('closes the dialog on Go back', () => {
+    const deps = makeDeps({ confirmingSubmit: true })
+    buildFinishDialogHandlers(deps).cancelSubmitConfirm()
+    expect(deps.onCancel).toHaveBeenCalledOnce()
+  })
+
+  it('shows the warning, and never after the timer expired', () => {
+    const shown = { unanswered: 0, refused: [2], confirmingSubmit: true }
+    expect(isSubmitWarningShown({ ...shown, timeExpired: false })).toBe(true)
+    expect(isSubmitWarningShown({ ...shown, timeExpired: true })).toBe(false)
+  })
+
+  it('names one refused question', () => {
+    expect(getSubmitConfirmMessage({ unanswered: 0, refused: [2], isExam: true })).toBe(
+      'Question 2: your new answer was not recorded; your earlier answer still counts.',
+    )
+  })
+
+  it('names several refused questions', () => {
+    expect(getSubmitConfirmMessage({ unanswered: 0, refused: [2, 4, 5], isExam: true })).toBe(
+      'Questions 2, 4 and 5: your new answers were not recorded; your earlier answers still count.',
+    )
+  })
+
+  it('lists refused questions after the unconfirmed picks', () => {
+    expect(
+      getSubmitConfirmMessage({ unanswered: 0, unconfirmed: [3], refused: [2], isExam: true }),
+    ).toBe(
+      'Question 3 has a pick you did not confirm. A saved answer still counts; a first pick you never confirmed counts as unanswered. Question 2: your new answer was not recorded; your earlier answer still counts.',
+    )
+  })
+})
+
+describe('refused first answers in the finish dialog', () => {
+  it('names one refused first answer as having no recorded answer', () => {
+    expect(getSubmitConfirmMessage({ unanswered: 0, refusedFirst: [3], isExam: true })).toBe(
+      'Question 3 has no recorded answer.',
+    )
+  })
+
+  it('names several refused first answers as unanswered', () => {
+    expect(getSubmitConfirmMessage({ unanswered: 0, refusedFirst: [3, 6], isExam: true })).toBe(
+      'Questions 3 and 6 have no recorded answer.',
+    )
+  })
+
+  it('gives changes first, then first answers', () => {
+    expect(
+      getSubmitConfirmMessage({ unanswered: 0, refused: [2], refusedFirst: [3], isExam: true }),
+    ).toBe(
+      'Question 2: your new answer was not recorded; your earlier answer still counts. Question 3 has no recorded answer.',
+    )
+  })
+
+  it('stops the first Submit click, submits on the second, and never stops after the timer expired', () => {
+    const make = (o: object) => ({
+      canDismiss: true,
+      unanswered: 0,
+      refusedFirst: [3],
+      confirmingSubmit: false,
+      submitting: false,
+      timeExpired: false,
+      onCancel: vi.fn(),
+      onSubmit: vi.fn(),
+      setConfirmingDiscard: vi.fn(),
+      setConfirmingSubmit: vi.fn(),
+      ...o,
+    })
+    const first = make({})
+    buildFinishDialogHandlers(first).handleSubmitClick()
+    expect(first.setConfirmingSubmit).toHaveBeenCalledWith(true)
+    expect(first.onSubmit).not.toHaveBeenCalled()
+    const second = make({ confirmingSubmit: true })
+    buildFinishDialogHandlers(second).handleSubmitClick()
+    expect(second.onSubmit).toHaveBeenCalledOnce()
+    const timer = make({ timeExpired: true })
+    buildFinishDialogHandlers(timer).handleSubmitClick()
+    expect(timer.onSubmit).toHaveBeenCalledOnce()
+    expect(isSubmitWarningShown({ unanswered: 0, refusedFirst: [3], confirmingSubmit: true })).toBe(
+      true,
+    )
+  })
+})
+
+describe('unknown answers in the finish dialog', () => {
+  const make = (o: object) => ({
+    canDismiss: true,
+    unanswered: 0,
+    unknown: [4],
+    confirmingSubmit: false,
+    submitting: false,
+    timeExpired: false,
+    onCancel: vi.fn(),
+    onSubmit: vi.fn(),
+    setConfirmingDiscard: vi.fn(),
+    setConfirmingSubmit: vi.fn(),
+    ...o,
+  })
+
+  it('names one unknown question and several, without the word saved', () => {
+    expect(getSubmitConfirmMessage({ unanswered: 0, unknown: [4], isExam: true })).toBe(
+      'Question 4: we cannot tell which answer counts.',
+    )
+    expect(getSubmitConfirmMessage({ unanswered: 0, unknown: [1, 4], isExam: true })).toBe(
+      'Questions 1 and 4: we cannot tell which answer counts.',
+    )
+  })
+
+  it('lists unknown questions last', () => {
+    expect(
+      getSubmitConfirmMessage({
+        unanswered: 0,
+        refused: [2],
+        refusedFirst: [3],
+        unknown: [4],
+        isExam: true,
+      }),
+    ).toBe(
+      'Question 2: your new answer was not recorded; your earlier answer still counts. Question 3 has no recorded answer. Question 4: we cannot tell which answer counts.',
+    )
+  })
+
+  it('stops the first Submit click, submits on the second, and never stops after the timer expired', () => {
+    const first = make({})
+    buildFinishDialogHandlers(first).handleSubmitClick()
+    expect(first.setConfirmingSubmit).toHaveBeenCalledWith(true)
+    expect(first.onSubmit).not.toHaveBeenCalled()
+    const second = make({ confirmingSubmit: true })
+    buildFinishDialogHandlers(second).handleSubmitClick()
+    expect(second.onSubmit).toHaveBeenCalledOnce()
+    const timer = make({ timeExpired: true })
+    buildFinishDialogHandlers(timer).handleSubmitClick()
+    expect(timer.onSubmit).toHaveBeenCalledOnce()
+    expect(timer.setConfirmingSubmit).not.toHaveBeenCalled()
+  })
+
+  it('shows the warning, and never after the timer expired', () => {
+    const shown = { unanswered: 0, unknown: [4], confirmingSubmit: true }
+    expect(isSubmitWarningShown({ ...shown, timeExpired: false })).toBe(true)
+    expect(isSubmitWarningShown({ ...shown, timeExpired: true })).toBe(false)
+  })
+
+  it('closes the dialog on Go back', () => {
+    const deps = make({ confirmingSubmit: true })
+    buildFinishDialogHandlers(deps).cancelSubmitConfirm()
+    expect(deps.onCancel).toHaveBeenCalledOnce()
   })
 })

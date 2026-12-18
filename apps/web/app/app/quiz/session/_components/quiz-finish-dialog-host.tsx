@@ -15,6 +15,15 @@ type QuizFinishDialogHostProps = {
   takenOver: boolean
   /** A picked option on the current question that was never submitted. */
   pendingSelection?: boolean
+  /** 1-based numbers of questions with a pick the student never confirmed. */
+  unconfirmed?: number[]
+  /** 1-based numbers of questions whose last save the server refused. */
+  refused?: number[]
+  /** 1-based numbers of questions whose first answer the server refused. */
+  refusedFirst?: number[]
+  /** 1-based numbers of questions whose answer the server may or may not hold. */
+  unknown?: number[]
+  onUnconfirmedListed?: () => void
   discoveryConfirmOpen?: boolean
   onDiscoveryConfirmChange?: (open: boolean) => void
 }
@@ -33,6 +42,11 @@ export function QuizFinishDialogHost({
   timeExpired,
   takenOver,
   pendingSelection,
+  unconfirmed,
+  refused,
+  refusedFirst,
+  unknown,
+  onUnconfirmedListed,
   discoveryConfirmOpen = false,
   onDiscoveryConfirmChange = () => {},
 }: Readonly<QuizFinishDialogHostProps>) {
@@ -57,6 +71,11 @@ export function QuizFinishDialogHost({
       examMode={s.isExam ? (examMode ?? 'mock_exam') : undefined}
       timeExpired={timeExpired}
       pendingSelection={pendingSelection}
+      unconfirmed={unconfirmed}
+      refused={refused}
+      refusedFirst={refusedFirst}
+      unknown={unknown}
+      onUnconfirmedListed={onUnconfirmedListed}
     />
   )
 }

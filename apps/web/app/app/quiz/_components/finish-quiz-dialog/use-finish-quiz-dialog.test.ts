@@ -244,3 +244,129 @@ describe('useFinishQuizDialog', () => {
     })
   })
 })
+
+describe('useFinishQuizDialog — unconfirmed picks', () => {
+  it('stops the submit for unconfirmed picks when every question is answered', () => {
+    const onSubmit = vi.fn()
+    const onUnconfirmedListed = vi.fn()
+    const { result } = renderHook(() =>
+      useFinishQuizDialog(
+        baseOpts({
+          answeredCount: 5,
+          totalQuestions: 5,
+          onSubmit,
+          unconfirmed: [2],
+          onUnconfirmedListed,
+        }),
+      ),
+    )
+    act(() => result.current.handleSubmitClick())
+    expect(result.current.confirmingSubmit).toBe(true)
+    expect(onUnconfirmedListed).toHaveBeenCalledOnce()
+    expect(onSubmit).not.toHaveBeenCalled()
+    act(() => result.current.handleSubmitClick())
+    expect(onSubmit).toHaveBeenCalledOnce()
+  })
+
+  it('submits at once after time expired even with unconfirmed picks', () => {
+    const onSubmit = vi.fn()
+    const onUnconfirmedListed = vi.fn()
+    const { result } = renderHook(() =>
+      useFinishQuizDialog(
+        baseOpts({
+          answeredCount: 5,
+          totalQuestions: 5,
+          onSubmit,
+          timeExpired: true,
+          unconfirmed: [2],
+          onUnconfirmedListed,
+        }),
+      ),
+    )
+    act(() => result.current.handleSubmitClick())
+    expect(onSubmit).toHaveBeenCalledOnce()
+    expect(onUnconfirmedListed).not.toHaveBeenCalled()
+  })
+})
+
+describe('useFinishQuizDialog — A5: the timer submit carries the flag', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('passes timeExpired to onSubmit when the countdown fires', () => {
+    const onSubmit = vi.fn()
+    renderHook(() => useFinishQuizDialog(baseOpts({ isExam: true, timeExpired: true, onSubmit })))
+    act(() => {
+      vi.advanceTimersByTime(10000)
+    })
+    expect(onSubmit).toHaveBeenCalledOnce()
+    expect(onSubmit).toHaveBeenCalledWith({ timeExpired: true })
+  })
+
+  it('passes timeExpired to onSubmit when the student presses Submit after the time ended', () => {
+    const onSubmit = vi.fn()
+    const { result } = renderHook(() =>
+      useFinishQuizDialog(baseOpts({ isExam: true, timeExpired: true, onSubmit })),
+    )
+    act(() => result.current.handleSubmitClick())
+    expect(onSubmit).toHaveBeenCalledWith({ timeExpired: true })
+  })
+
+  it('passes nothing before the time ended', () => {
+    const onSubmit = vi.fn()
+    const { result } = renderHook(() =>
+      useFinishQuizDialog(
+        baseOpts({ isExam: true, answeredCount: 5, totalQuestions: 5, onSubmit }),
+      ),
+    )
+    act(() => result.current.handleSubmitClick())
+    expect(onSubmit).toHaveBeenCalledWith()
+  })
+})
+
+describe('useFinishQuizDialog — unknown answers', () => {
+  it('stops the student own submit for an unknown answer when every question is answered, then submits', () => {
+    const onSubmit = vi.fn()
+    const { result } = renderHook(() =>
+      useFinishQuizDialog(
+        baseOpts({ answeredCount: 5, totalQuestions: 5, onSubmit, unknown: [2] }),
+      ),
+    )
+    expect(result.current.unknown).toEqual([2])
+    act(() => result.current.handleSubmitClick())
+    expect(result.current.confirmingSubmit).toBe(true)
+    expect(onSubmit).not.toHaveBeenCalled()
+    act(() => result.current.handleSubmitClick())
+    expect(onSubmit).toHaveBeenCalledOnce()
+  })
+})
+
+describe('useFinishQuizDialog — a submit that stops to list questions', () => {
+  it('shows the confirm panel when the submit resolves "listed"', async () => {
+    const onSubmit = vi.fn().mockResolvedValue('listed')
+    const { result } = renderHook(() =>
+      useFinishQuizDialog(baseOpts({ answeredCount: 5, totalQuestions: 5, onSubmit })),
+    )
+    await act(async () => {
+      result.current.handleSubmitClick()
+    })
+    expect(onSubmit).toHaveBeenCalledOnce()
+    expect(result.current.confirmingSubmit).toBe(true)
+  })
+
+  it('leaves the confirm panel closed when the submit resolves with nothing', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    const { result } = renderHook(() =>
+      useFinishQuizDialog(baseOpts({ answeredCount: 5, totalQuestions: 5, onSubmit })),
+    )
+    await act(async () => {
+      result.current.handleSubmitClick()
+    })
+    expect(onSubmit).toHaveBeenCalledOnce()
+    expect(result.current.confirmingSubmit).toBe(false)
+  })
+})

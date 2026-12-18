@@ -12,6 +12,10 @@ type SubmitConfirmProps = {
   confirming: boolean
   timeExpired?: boolean
   unanswered: number
+  unconfirmed?: number[]
+  refused?: number[]
+  refusedFirst?: number[]
+  unknown?: number[]
   isExam?: boolean
   submitting: boolean
   pendingAction?: QuizPendingAction
@@ -23,16 +27,38 @@ export function SubmitConfirm({
   confirming,
   timeExpired,
   unanswered,
+  unconfirmed,
+  refused,
+  refusedFirst,
+  unknown,
   isExam,
   submitting,
   pendingAction,
   onSubmit,
   onCancel,
 }: Readonly<SubmitConfirmProps>) {
-  if (!isSubmitWarningShown({ confirmingSubmit: confirming, unanswered, timeExpired })) return null
+  if (
+    !isSubmitWarningShown({
+      confirmingSubmit: confirming,
+      unanswered,
+      unconfirmed,
+      refused,
+      refusedFirst,
+      unknown,
+      timeExpired,
+    })
+  )
+    return null
   return (
     <ConfirmPanel
-      message={getSubmitConfirmMessage({ unanswered, isExam })}
+      message={getSubmitConfirmMessage({
+        unanswered,
+        unconfirmed,
+        refused,
+        refusedFirst,
+        unknown,
+        isExam,
+      })}
       confirmLabel={pendingAction === 'submit' ? 'Submitting...' : 'Submit anyway'}
       onConfirm={onSubmit}
       onCancel={onCancel}

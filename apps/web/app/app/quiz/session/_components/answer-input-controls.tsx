@@ -108,6 +108,8 @@ type McAnswerProps = Readonly<{
   question: Question
   onSelectionChange?: (id: string | null) => void
   keyboardHighlightedId?: string | null
+  /** The pick kept for this question; restored when the options mount. */
+  pendingOptionId?: string | null
 }>
 
 export function McAnswer({
@@ -115,20 +117,25 @@ export function McAnswer({
   question,
   onSelectionChange,
   keyboardHighlightedId,
+  pendingOptionId,
 }: Readonly<McAnswerProps>) {
   const fb = s.currentFeedback?.questionType === 'multiple_choice' ? s.currentFeedback : null
+  const saved = s.existingAnswer?.selectedOptionId
   return (
     <AnswerOptions
-      key={question.id}
+      // A new change count starts the options over: the local pick is cleared.
+      key={`${question.id}:${s.changeCount}`}
       options={question.options}
       // Options stay clickable mid-RPC (lockedRef prevents re-entry); only a
       // session submit disables them. The card's action slot owns Submit.
       disabled={s.submitting}
-      selectedOptionId={s.existingAnswer?.selectedOptionId ?? null}
+      selectedOptionId={s.changing ? null : (saved ?? null)}
+      savedOptionId={s.changing && s.answerSaved ? saved : null}
       correctOptionId={fb?.correctOptionId ?? null}
       onSelectionChange={onSelectionChange}
       isExam={s.isExam}
       keyboardHighlightedId={keyboardHighlightedId}
+      initialSelectedId={pendingOptionId}
     />
   )
 }

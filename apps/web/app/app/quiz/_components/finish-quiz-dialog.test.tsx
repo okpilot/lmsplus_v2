@@ -15,7 +15,7 @@ type DialogProps = {
   submitting?: boolean
   pendingAction?: 'submit' | 'save' | 'discard' | null
   error?: string | null
-  onSubmit?: () => void
+  onSubmit?: () => Promise<'listed' | undefined> | undefined
   onCancel?: () => void
   onSave?: () => void
   onDiscard?: () => void
@@ -87,6 +87,37 @@ describe('FinishQuizDialog', () => {
     expect(onSubmit).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: /submit anyway/i }))
     expect(onSubmit).toHaveBeenCalledOnce()
+  })
+
+  it('an onSubmit resolving "listed" shows the confirm panel', async () => {
+    const onSubmit = vi.fn().mockResolvedValue('listed')
+    const props = {
+      open: true,
+      answeredCount: 5,
+      totalQuestions: 5,
+      submitting: false,
+      onSubmit,
+      onCancel: vi.fn(),
+      onSave: vi.fn(),
+      onDiscard: vi.fn(),
+    }
+    const { rerender } = render(<FinishQuizDialog {...props} />)
+    expect(screen.queryByRole('button', { name: /submit anyway/i })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /submit quiz/i }))
+    await Promise.resolve()
+    // The host now passes the question the Submit listed.
+    rerender(<FinishQuizDialog {...props} unknown={[1]} />)
+    expect(await screen.findByRole('button', { name: /submit anyway/i })).toBeInTheDocument()
+    expect(onSubmit).toHaveBeenCalledOnce()
+  })
+
+  it('an onSubmit resolving nothing leaves the confirm panel closed', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    renderDialog({ onSubmit, answeredCount: 5, totalQuestions: 5 })
+    fireEvent.click(screen.getByRole('button', { name: /submit quiz/i }))
+    await Promise.resolve()
+    expect(onSubmit).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: /submit anyway/i })).not.toBeInTheDocument()
   })
 
   it('hides unanswered warning when Go back is clicked', () => {
@@ -917,5 +948,55 @@ describe('FinishQuizDialog — one decision point during the unanswered warning'
     expect(screen.getByRole('button', { name: /^cancel$/i })).toHaveFocus()
     await userEvent.keyboard('{Enter}')
     expect(onDiscard).not.toHaveBeenCalled()
+  })
+})
+
+describe('FinishQuizDialog — unconfirmed picks', () => {
+  it('stops the submit with the numbers listed and Go back closes the dialog', () => {
+    const onUnconfirmedListed = vi.fn()
+    const props = renderDialog({
+      answeredCount: 5,
+      totalQuestions: 5,
+      isExam: true,
+      examMode: 'mock_exam',
+      ...({ unconfirmed: [1, 2], onUnconfirmedListed } as object),
+    })
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }))
+    expect(props.onSubmit).not.toHaveBeenCalled()
+    expect(onUnconfirmedListed).toHaveBeenCalledOnce()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Questions 1 and 2 have picks you did not confirm.',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }))
+    expect(props.onCancel).toHaveBeenCalledOnce()
+  })
+
+  it('submits at once when the list of unconfirmed picks is empty', () => {
+    const props = renderDialog({
+      answeredCount: 5,
+      totalQuestions: 5,
+      isExam: true,
+      examMode: 'mock_exam',
+      ...({ unconfirmed: [], onUnconfirmedListed: vi.fn() } as object),
+    })
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }))
+    expect(props.onSubmit).toHaveBeenCalledOnce()
+  })
+})
+
+describe('FinishQuizDialog — unknown answers', () => {
+  it('stops the submit with the unknown questions listed', () => {
+    const props = renderDialog({
+      answeredCount: 5,
+      totalQuestions: 5,
+      isExam: true,
+      examMode: 'mock_exam',
+      ...({ unknown: [4] } as object),
+    })
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }))
+    expect(props.onSubmit).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Question 4: we cannot tell which answer counts.',
+    )
   })
 })

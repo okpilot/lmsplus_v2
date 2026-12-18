@@ -380,3 +380,65 @@ describe('useQuizSubmit — navigation safety net', () => {
     }
   })
 })
+
+function makeGate() {
+  const submitted = { current: false }
+  const inFlight = { current: false }
+  const busy = { current: false }
+  const timeUp = { current: false }
+  return {
+    submitted,
+    inFlight,
+    busy,
+    timeUp,
+    blocked: () => submitted.current || inFlight.current || busy.current || timeUp.current,
+  }
+}
+
+describe('useQuizSubmit — the submit gate', () => {
+  it('uses the gate it is given, so its flags move with the action', async () => {
+    const gate = makeGate()
+    mockHandleSubmitSession.mockImplementation(async (opts: SessionOpts & SubmitOpts) => {
+      opts.setSubmitting(true)
+      expect(gate.busy.current).toBe(true)
+      opts.onSuccess()
+    })
+    const { result } = renderHook(() => useQuizSubmit(makeDefaultOpts({ gate })))
+    await act(async () => result.current.handleSubmit())
+    expect(gate.submitted.current).toBe(true)
+    expect(result.current.submitted).toBe(gate.submitted)
+  })
+
+  it('is busy while an action runs and not after it ends', async () => {
+    const gate = makeGate()
+    let setSubmitting: ((v: boolean) => void) | undefined
+    mockHandleSaveSession.mockImplementation(async (opts: SessionOpts) => {
+      setSubmitting = opts.setSubmitting
+    })
+    const { result } = renderHook(() => useQuizSubmit(makeDefaultOpts({ gate })))
+    await act(async () => result.current.handleSave())
+    expect(gate.busy.current).toBe(true)
+    act(() => setSubmitting?.(false))
+    expect(gate.busy.current).toBe(false)
+  })
+
+  it('lets a handleSubmit result of "listed" flow out', async () => {
+    // The first read is the snapshot at the press; the second, after the waits, finds a new one.
+    const unknownIds = vi
+      .fn<() => ReadonlySet<string>>()
+      .mockReturnValueOnce(new Set())
+      .mockReturnValue(new Set(['q1']))
+    const { result } = renderHook(() => useQuizSubmit(makeDefaultOpts({ unknownIds })))
+    let outcome: unknown
+    await act(async () => {
+      outcome = await result.current.handleSubmit()
+    })
+    expect(outcome).toBe('listed')
+    expect(mockHandleSubmitSession).not.toHaveBeenCalled()
+  })
+
+  it('builds its own gate when none is given', () => {
+    const { result } = renderHook(() => useQuizSubmit(makeDefaultOpts()))
+    expect(result.current.submitted.current).toBe(false)
+  })
+})

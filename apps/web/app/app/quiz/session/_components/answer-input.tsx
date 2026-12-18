@@ -14,6 +14,7 @@ type AnswerInputProps = {
   s: QuizState
   onSelectionChange?: (id: string | null) => void
   keyboardHighlightedId?: string | null
+  pendingOptionId?: string | null
 }
 
 function AnswerControl(props: Readonly<AnswerInputProps & { question: Question }>) {

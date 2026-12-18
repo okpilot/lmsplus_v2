@@ -3,6 +3,10 @@ import {
   isDiscardableExamMode,
   MODE_LABELS,
 } from '@/lib/constants/exam-modes'
+import type { SubmitOptions, SubmitResult } from '../../session/_hooks/quiz-submit-handlers'
+import { submitStateSentence } from '../../session/_utils/answer-state-text'
+
+export type { SubmitOptions, SubmitResult }
 
 // Hook-free helpers + public types for useFinishQuizDialog. Split out of
 // use-finish-quiz-dialog.ts — all React state/effects stay in the hook.
@@ -12,11 +16,23 @@ export type UseFinishQuizDialogOpts = {
   answeredCount: number
   totalQuestions: number
   submitting: boolean
-  onSubmit: () => void
+  /** Resolves 'listed' when the Submit stopped to list the questions whose answer state is unknown. */
+  // biome-ignore lint/suspicious/noConfusingVoidType: a plain callback may return nothing
+  onSubmit: (opts?: SubmitOptions) => void | Promise<SubmitResult | undefined>
   onCancel: () => void
   isExam?: boolean
   examMode?: DbQuizMode
   timeExpired?: boolean
+  /** 1-based numbers of questions with a pick that was never confirmed. */
+  unconfirmed?: number[]
+  /** 1-based numbers of questions whose last save the server refused. */
+  refused?: number[]
+  /** 1-based numbers of questions whose first answer the server refused. */
+  refusedFirst?: number[]
+  /** 1-based numbers of questions whose answer the server may or may not hold. */
+  unknown?: number[]
+  /** Called once when the submit stops to list `unconfirmed`. */
+  onUnconfirmedListed?: () => void
 }
 
 export type FinishDialogView = {
@@ -32,6 +48,10 @@ export type FinishDialogView = {
 // from deriveFinishDialogView's output) plus the stateful countdown/confirm flags
 // and the interaction handlers.
 export type FinishQuizDialogState = FinishDialogView & {
+  unconfirmed: number[]
+  refused: number[]
+  refusedFirst: number[]
+  unknown: number[]
   countdown: number
   confirmingDiscard: boolean
   confirmingSubmit: boolean
@@ -101,11 +121,17 @@ export function getReturnButtonLabel(opts: {
 export function buildFinishDialogHandlers(deps: {
   canDismiss: boolean
   unanswered: number
+  unconfirmed?: number[]
+  refused?: number[]
+  refusedFirst?: number[]
+  unknown?: number[]
   confirmingSubmit: boolean
   submitting: boolean
   timeExpired?: boolean
   onCancel: () => void
-  onSubmit: () => void
+  // biome-ignore lint/suspicious/noConfusingVoidType: a plain callback may return nothing
+  onSubmit: () => void | Promise<unknown>
+  onUnconfirmedListed?: () => void
   setConfirmingDiscard: (v: boolean) => void
   setConfirmingSubmit: (v: boolean) => void
 }) {
@@ -118,14 +144,16 @@ export function buildFinishDialogHandlers(deps: {
     },
     handleSubmitClick() {
       deps.setConfirmingDiscard(false)
-      if (deps.unanswered > 0 && !deps.confirmingSubmit && !deps.timeExpired) {
+      if (isSubmitStop(deps)) {
         deps.setConfirmingSubmit(true)
+        if (hasUnconfirmed(deps.unconfirmed)) deps.onUnconfirmedListed?.()
         return
       }
-      deps.onSubmit()
+      void deps.onSubmit()
     },
     cancelSubmitConfirm() {
       deps.setConfirmingSubmit(false)
+      if (hasSubmitIssue({ ...deps, unanswered: 0 })) deps.onCancel()
     },
     openDiscardConfirm() {
       deps.setConfirmingSubmit(false)
@@ -137,18 +165,87 @@ export function buildFinishDialogHandlers(deps: {
   }
 }
 
+// The student's own first Submit click stops here; a second click, or an expired timer, submits.
+function hasUnconfirmed(unconfirmed?: number[]): unconfirmed is number[] {
+  return (unconfirmed?.length ?? 0) > 0
+}
+
+function isSubmitStop(opts: {
+  unanswered: number
+  unconfirmed?: number[]
+  refused?: number[]
+  refusedFirst?: number[]
+  unknown?: number[]
+  confirmingSubmit: boolean
+  timeExpired?: boolean
+}): boolean {
+  const hasIssue = hasSubmitIssue(opts)
+  return hasIssue && !opts.confirmingSubmit && !opts.timeExpired
+}
+
+function hasSubmitIssue(opts: {
+  unanswered: number
+  unconfirmed?: number[]
+  refused?: number[]
+  refusedFirst?: number[]
+  unknown?: number[]
+}): boolean {
+  return (
+    opts.unanswered > 0 ||
+    hasUnconfirmed(opts.unconfirmed) ||
+    hasUnconfirmed(opts.refused) ||
+    hasUnconfirmed(opts.refusedFirst) ||
+    hasUnconfirmed(opts.unknown)
+  )
+}
+
 export function isSubmitWarningShown(opts: {
   confirmingSubmit: boolean
   unanswered: number
+  unconfirmed?: number[]
+  refused?: number[]
+  refusedFirst?: number[]
+  unknown?: number[]
   timeExpired?: boolean
 }): boolean {
-  return opts.confirmingSubmit && opts.unanswered > 0 && !opts.timeExpired
+  const hasIssue = hasSubmitIssue(opts)
+  return opts.confirmingSubmit && hasIssue && !opts.timeExpired
 }
 
-export function getSubmitConfirmMessage(opts: { unanswered: number; isExam?: boolean }): string {
-  const noun = opts.unanswered === 1 ? 'question is' : 'questions are'
-  const fate = opts.isExam ? 'marked wrong' : 'skipped'
-  return `${opts.unanswered} ${noun} unanswered and will be ${fate}.`
+function joinNumbers(numbers: number[]): string {
+  if (numbers.length < 2) return numbers.join('')
+  return `${numbers.slice(0, -1).join(', ')} and ${numbers[numbers.length - 1]}`
+}
+
+function unconfirmedSentence(unconfirmed: number[]): string {
+  const one = unconfirmed.length === 1
+  const who = one
+    ? `Question ${unconfirmed[0]} has a pick`
+    : `Questions ${joinNumbers(unconfirmed)} have picks`
+  return `${who} you did not confirm. A saved answer still counts; a first pick you never confirmed counts as unanswered.`
+}
+
+export function getSubmitConfirmMessage(opts: {
+  unanswered: number
+  unconfirmed?: number[]
+  refused?: number[]
+  refusedFirst?: number[]
+  unknown?: number[]
+  isExam?: boolean
+}): string {
+  const parts: string[] = []
+  if (opts.unanswered > 0) {
+    const noun = opts.unanswered === 1 ? 'question is' : 'questions are'
+    const fate = opts.isExam ? 'marked wrong' : 'skipped'
+    parts.push(`${opts.unanswered} ${noun} unanswered and will be ${fate}.`)
+  }
+  if (hasUnconfirmed(opts.unconfirmed)) parts.push(unconfirmedSentence(opts.unconfirmed))
+  if (hasUnconfirmed(opts.refused)) parts.push(submitStateSentence('refusedChange', opts.refused))
+  if (hasUnconfirmed(opts.refusedFirst)) {
+    parts.push(submitStateSentence('refusedFirst', opts.refusedFirst))
+  }
+  if (hasUnconfirmed(opts.unknown)) parts.push(submitStateSentence('unknown', opts.unknown))
+  return parts.join(' ')
 }
 
 export function getDiscardConfirmMessage(isExam?: boolean): string {

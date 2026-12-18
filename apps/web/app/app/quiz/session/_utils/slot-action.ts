@@ -7,6 +7,7 @@ import type { QuizState } from '../_hooks/use-quiz-state'
 export function slotAction(s: QuizState, activeTab: QuestionTab): QuizSlotAction {
   const isMc = s.question?.question_type === 'multiple_choice'
   if (isMc && s.answering) return 'submit'
+  if (isMc && s.isExam && s.existingAnswer) return s.changing ? 'confirm-change' : 'change'
   if (s.existingAnswer) return 'next'
   if (isMc && activeTab === 'question') return 'submit'
   return 'none'

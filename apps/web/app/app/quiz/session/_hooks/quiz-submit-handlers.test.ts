@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { answerInput } from '@/lib/test-support/answer-input'
 import { createMockRouter } from '@/lib/test-support/mock-router'
 import type { DraftAnswer } from '../../types'
 
@@ -38,6 +39,8 @@ vi.mock('./quiz-submit', () => ({
 
 // ---- Subject under test ---------------------------------------------------
 
+import { _resetUnsavedAnswers, settleAnswerSend, trackAnswerSend } from '../_utils/unsaved-answers'
+
 import {
   buildHandleDiscard,
   buildHandleSave,
@@ -73,10 +76,18 @@ function makeBaseDeps(overrides: Partial<Parameters<typeof buildSharedFor>[0]> =
   }
 }
 
+/** A failed answer save left after the re-send; `accepted` marks a send of an answer the server holds. */
+function seedFailed(questionId: string, accepted = false) {
+  const input = answerInput({ questionId, answer: { selectedOptionId: 'a' } })
+  trackAnswerSend({ sessionId: SESSION_ID, questionId, input, accepted })
+  settleAnswerSend({ sessionId: SESSION_ID, questionId, input, settled: false })
+}
+
 beforeEach(() => {
   vi.resetAllMocks()
+  _resetUnsavedAnswers()
   mockLocationAssign.mockReset()
-  mockResend.mockResolvedValue(true)
+  mockResend.mockResolvedValue(undefined)
   mockIsTakenOver.mockReturnValue(false)
   mockGetStatus.mockReturnValue('ok')
   mockHandleSubmitSession.mockResolvedValue(undefined)
@@ -268,7 +279,7 @@ describe('buildHandleSubmit with unsaved answers', () => {
   })
 
   it('shows the unsaved-answers error, does not submit and lets Finish be pressed again', async () => {
-    mockResend.mockResolvedValue(false)
+    seedFailed('q1')
     const deps = makeDeps()
     await buildHandleSubmit(deps)()
     expect(deps.setError).toHaveBeenLastCalledWith(UNSAVED)
@@ -278,13 +289,12 @@ describe('buildHandleSubmit with unsaved answers', () => {
   })
 
   it('submits when every failed answer re-sends', async () => {
-    mockResend.mockResolvedValue(true)
     await buildHandleSubmit(makeDeps())()
     expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
   })
 
   it('shows no error when the session was taken over, and still does not submit', async () => {
-    mockResend.mockResolvedValue(false)
+    seedFailed('q1')
     mockIsTakenOver.mockReturnValue(true)
     const deps = makeDeps()
     await buildHandleSubmit(deps)()
@@ -293,7 +303,7 @@ describe('buildHandleSubmit with unsaved answers', () => {
   })
 
   it('shows no error when signed out, and still does not submit', async () => {
-    mockResend.mockResolvedValue(false)
+    seedFailed('q1')
     mockGetStatus.mockReturnValue('signed-out')
     const deps = makeDeps()
     await buildHandleSubmit(deps)()
@@ -302,43 +312,52 @@ describe('buildHandleSubmit with unsaved answers', () => {
   })
 })
 
+const REJECTED = {
+  outcome: 'rejected',
+  seq: 1,
+  refusal: { reason: 'r', sameResult: false },
+} as const
+
 describe('buildHandleSubmit with a rejected re-sent answer', () => {
   const makeDeps = () => ({
-    ...makeBaseDeps({ dropAnswer: vi.fn() }),
+    ...makeBaseDeps({ onEnd: vi.fn() }),
     answersRef: { current: new Map<string, DraftAnswer>() },
     navFallbackTimer: { current: null as ReturnType<typeof setTimeout> | null },
     setShowFinishDialog: vi.fn(),
   })
 
-  it('drops the rejected answer from the exam buffer and stops with the server message', async () => {
+  it('puts the stored answer back for the rejected answer and stops with the server message', async () => {
     mockResend.mockImplementation(
-      async (o: { onMappedError: (m: string) => void; onRejected: (id: string) => void }) => {
+      async (o: {
+        onMappedError: (m: string) => void
+        onEnd: (id: string, r: typeof REJECTED) => void
+      }) => {
         o.onMappedError('This answer could not be saved. Please review it and try again.')
-        o.onRejected('q1')
-        return true
+        o.onEnd('q1', REJECTED)
       },
     )
     const deps = makeDeps()
     await buildHandleSubmit(deps)()
-    expect(deps.dropAnswer).toHaveBeenCalledWith('q1')
+    expect(deps.onEnd).toHaveBeenCalledWith('q1', REJECTED)
     expect(deps.setError).toHaveBeenLastCalledWith(
       'This answer could not be saved. Please review it and try again.',
     )
     expect(mockHandleSubmitSession).not.toHaveBeenCalled()
   })
 
-  it('drops a skipped answer before Finish goes on to submit', async () => {
+  it('puts the stored answer back before Finish goes on to submit', async () => {
     const deps = makeDeps()
-    mockResend.mockImplementation(async (o: { onRejected: (id: string) => void }) => {
-      o.onRejected('q1')
-      return true
-    })
+    mockResend.mockImplementation(
+      async (o: { onEnd: (id: string, r: typeof REJECTED) => void }) => {
+        o.onEnd('q1', REJECTED)
+      },
+    )
     mockHandleSubmitSession.mockImplementation(async () => {
-      expect(deps.dropAnswer).toHaveBeenCalledWith('q1')
+      expect(deps.onEnd).toHaveBeenCalledWith('q1', REJECTED)
     })
     await buildHandleSubmit(deps)()
     expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
-    expect(deps.dropAnswer).toHaveBeenCalledTimes(1)
+    expect(deps.onEnd).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -366,7 +385,7 @@ describe('buildHandleSave with unsaved answers', () => {
   const UNSAVED = 'Some answers have not saved yet. Check your connection and try again.'
 
   it('shows the unsaved-answers error, does not save the quiz and clears the pending state', async () => {
-    mockResend.mockResolvedValue(false)
+    seedFailed('q1')
     const deps = makeBaseDeps()
     await buildHandleSave(deps)()
     expect(deps.setError).toHaveBeenLastCalledWith(UNSAVED)
@@ -377,7 +396,6 @@ describe('buildHandleSave with unsaved answers', () => {
   it("shows the server's message when the re-send got one", async () => {
     mockResend.mockImplementation(async (o: { onMappedError: (m: string) => void }) => {
       o.onMappedError('This session has already ended.')
-      return false
     })
     const deps = makeBaseDeps()
     await buildHandleSave(deps)()
@@ -388,7 +406,6 @@ describe('buildHandleSave with unsaved answers', () => {
   it('shows the message and does not save the quiz when the re-send settles but reported one', async () => {
     mockResend.mockImplementation(async (o: { onMappedError: (m: string) => void }) => {
       o.onMappedError('This answer could not be saved. Please review it and try again.')
-      return true
     })
     const deps = makeBaseDeps()
     await buildHandleSave(deps)()
@@ -400,7 +417,7 @@ describe('buildHandleSave with unsaved answers', () => {
   })
 
   it('shows no error when the session was taken over, and still does not save', async () => {
-    mockResend.mockResolvedValue(false)
+    seedFailed('q1')
     mockIsTakenOver.mockReturnValue(true)
     const deps = makeBaseDeps()
     await buildHandleSave(deps)()
@@ -409,7 +426,7 @@ describe('buildHandleSave with unsaved answers', () => {
   })
 
   it('shows no error when signed out, and still does not save', async () => {
-    mockResend.mockResolvedValue(false)
+    seedFailed('q1')
     mockGetStatus.mockReturnValue('signed-out')
     const deps = makeBaseDeps()
     await buildHandleSave(deps)()
@@ -418,22 +435,102 @@ describe('buildHandleSave with unsaved answers', () => {
   })
 
   it('saves the quiz when every failed answer re-sends', async () => {
-    mockResend.mockResolvedValue(true)
     await buildHandleSave(makeBaseDeps())()
     expect(mockHandleSaveSession).toHaveBeenCalledTimes(1)
   })
 })
 
 describe('buildHandleSave with a rejected re-sent answer', () => {
-  it('drops the rejected answer from the exam buffer', async () => {
-    mockResend.mockImplementation(async (o: { onRejected: (id: string) => void }) => {
-      o.onRejected('q1')
-      return true
-    })
-    const dropAnswer = vi.fn()
-    await buildHandleSave(makeBaseDeps({ dropAnswer }))()
-    expect(dropAnswer).toHaveBeenCalledWith('q1')
+  it('puts the stored answer back for the rejected answer', async () => {
+    mockResend.mockImplementation(
+      async (o: { onEnd: (id: string, r: typeof REJECTED) => void }) => {
+        o.onEnd('q1', REJECTED)
+      },
+    )
+    const onEnd = vi.fn()
+    await buildHandleSave(makeBaseDeps({ onEnd }))()
+    expect(onEnd).toHaveBeenCalledWith('q1', REJECTED)
     expect(mockHandleSaveSession).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Finish and Save for Later after a failed send of an accepted answer', () => {
+  const UNSAVED = 'Some answers have not saved yet. Check your connection and try again.'
+  const makeDeps = () => ({
+    ...makeBaseDeps(),
+    answersRef: { current: new Map<string, DraftAnswer>() },
+    navFallbackTimer: { current: null as ReturnType<typeof setTimeout> | null },
+    setShowFinishDialog: vi.fn(),
+  })
+
+  it('goes ahead when only an accepted send failed', async () => {
+    seedFailed('q1', true)
+    const deps = makeDeps()
+    await buildHandleSubmit(deps)()
+    expect(mockResend).toHaveBeenCalledTimes(1)
+    expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
+    expect(deps.setError).not.toHaveBeenCalledWith(UNSAVED)
+  })
+
+  it('stops when a first-time answer failed next to the accepted one', async () => {
+    seedFailed('q1', true)
+    seedFailed('q2')
+    const deps = makeDeps()
+    await buildHandleSubmit(deps)()
+    expect(deps.setError).toHaveBeenLastCalledWith(UNSAVED)
+    expect(mockHandleSubmitSession).not.toHaveBeenCalled()
+  })
+
+  it('stops when the session was taken over', async () => {
+    seedFailed('q1', true)
+    mockIsTakenOver.mockReturnValue(true)
+    const deps = makeDeps()
+    await buildHandleSubmit(deps)()
+    expect(deps.setError).toHaveBeenLastCalledWith(null)
+    expect(mockHandleSubmitSession).not.toHaveBeenCalled()
+  })
+
+  it('stops when signed out', async () => {
+    seedFailed('q1', true)
+    mockGetStatus.mockReturnValue('signed-out')
+    const deps = makeDeps()
+    await buildHandleSubmit(deps)()
+    expect(deps.setError).toHaveBeenLastCalledWith(null)
+    expect(mockHandleSubmitSession).not.toHaveBeenCalled()
+  })
+
+  it('stops when a new answer replaced the accepted one and its save failed', async () => {
+    seedFailed('q1', true)
+    seedFailed('q1')
+    const deps = makeDeps()
+    await buildHandleSubmit(deps)()
+    expect(deps.setError).toHaveBeenLastCalledWith(UNSAVED)
+    expect(mockHandleSubmitSession).not.toHaveBeenCalled()
+  })
+
+  it('lets Save for Later go ahead when only an accepted send failed', async () => {
+    seedFailed('q1', true)
+    await buildHandleSave(makeBaseDeps())()
+    expect(mockHandleSaveSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops Save for Later when a first-time answer failed next to the accepted one', async () => {
+    seedFailed('q1', true)
+    seedFailed('q2')
+    const deps = makeBaseDeps()
+    await buildHandleSave(deps)()
+    expect(deps.setError).toHaveBeenLastCalledWith(UNSAVED)
+    expect(mockHandleSaveSession).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['taken over', () => mockIsTakenOver.mockReturnValue(true)],
+    ['signed out', () => mockGetStatus.mockReturnValue('signed-out')],
+  ])('stops Save for Later when %s', async (_name, arrange) => {
+    seedFailed('q1', true)
+    arrange()
+    await buildHandleSave(makeBaseDeps())()
+    expect(mockHandleSaveSession).not.toHaveBeenCalled()
   })
 })
 
@@ -447,5 +544,123 @@ describe('buildHandleDiscard', () => {
     const call = mockHandleDiscardSession.mock.calls[0]?.[0] as Record<string, unknown>
     expect(call.userId).toBe(USER_ID)
     expect(call.sessionId).toBe(SESSION_ID)
+  })
+})
+
+// ---- gate: busy, timeUp -------------------------------------------------------
+
+function makeGate() {
+  const submitted = { current: false }
+  const inFlight = { current: false }
+  const busy = { current: false }
+  const timeUp = { current: false }
+  return {
+    submitted,
+    inFlight,
+    busy,
+    timeUp,
+    blocked: () => submitted.current || inFlight.current || busy.current || timeUp.current,
+  }
+}
+
+describe('gate.busy', () => {
+  it.each(['submit', 'save', 'discard'] as const)('%s sets busy true, then false', (action) => {
+    const gate = makeGate()
+    const shared = buildSharedFor(makeBaseDeps({ gate }))(action)
+    shared.setSubmitting(true)
+    expect(gate.busy.current).toBe(true)
+    shared.setSubmitting(false)
+    expect(gate.busy.current).toBe(false)
+  })
+})
+
+describe('gate.timeUp', () => {
+  const makeDeps = (gate: ReturnType<typeof makeGate>, overrides = {}) => ({
+    ...makeBaseDeps({ gate, inFlight: gate.inFlight, submitted: gate.submitted, ...overrides }),
+    answersRef: { current: new Map<string, DraftAnswer>() },
+    navFallbackTimer: { current: null as ReturnType<typeof setTimeout> | null },
+    setShowFinishDialog: vi.fn(),
+  })
+
+  it('is set when the timer submit starts', async () => {
+    const gate = makeGate()
+    await buildHandleSubmit(makeDeps(gate))({ timeExpired: true })
+    expect(gate.timeUp.current).toBe(true)
+  })
+
+  it('is set even when the timer submit finds another submit in flight', async () => {
+    const gate = makeGate()
+    gate.inFlight.current = true
+    await buildHandleSubmit(makeDeps(gate))({ timeExpired: true })
+    expect(gate.timeUp.current).toBe(true)
+    expect(mockHandleSubmitSession).not.toHaveBeenCalled()
+  })
+
+  it('stays false for the student Submit', async () => {
+    const gate = makeGate()
+    await buildHandleSubmit(makeDeps(gate))()
+    expect(gate.timeUp.current).toBe(false)
+  })
+})
+
+// ---- resendOrStop step order ----------------------------------------------------
+
+describe('Submit step order', () => {
+  /** A question that turns unknown while the re-send runs. */
+  function turnsUnknown(overrides = {}) {
+    let unknown = new Set<string>()
+    mockResend.mockImplementation(async () => {
+      unknown = new Set(['q1'])
+    })
+    return {
+      ...makeBaseDeps({ unknownIds: () => unknown, ...overrides }),
+      answersRef: { current: new Map<string, DraftAnswer>() },
+      navFallbackTimer: { current: null as ReturnType<typeof setTimeout> | null },
+      setShowFinishDialog: vi.fn(),
+    }
+  }
+
+  it('stops silently when the session is out, even though a question turned unknown', async () => {
+    seedFailed('q1')
+    mockIsTakenOver.mockReturnValue(true)
+    const deps = turnsUnknown()
+    const result = await buildHandleSubmit(deps)()
+    expect(result).toBeUndefined()
+    expect(deps.setError).toHaveBeenLastCalledWith(null)
+    expect(mockHandleSubmitSession).not.toHaveBeenCalled()
+  })
+
+  it('lists a new unknown question with no message even when the server sent one', async () => {
+    let unknown = new Set<string>()
+    mockResend.mockImplementation(async (o: { onMappedError: (m: string) => void }) => {
+      o.onMappedError('This session has already ended.')
+      unknown = new Set(['q1'])
+    })
+    const deps = {
+      ...makeBaseDeps({ unknownIds: () => unknown }),
+      answersRef: { current: new Map<string, DraftAnswer>() },
+      navFallbackTimer: { current: null as ReturnType<typeof setTimeout> | null },
+      setShowFinishDialog: vi.fn(),
+    }
+    expect(await buildHandleSubmit(deps)()).toBe('listed')
+    expect(deps.setError).toHaveBeenLastCalledWith(null)
+    expect(mockHandleSubmitSession).not.toHaveBeenCalled()
+  })
+
+  it('does not list a question that was unknown before the press', async () => {
+    const deps = {
+      ...makeBaseDeps({ unknownIds: () => new Set(['q1']) }),
+      answersRef: { current: new Map<string, DraftAnswer>() },
+      navFallbackTimer: { current: null as ReturnType<typeof setTimeout> | null },
+      setShowFinishDialog: vi.fn(),
+    }
+    expect(await buildHandleSubmit(deps)()).toBeUndefined()
+    expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('Save for Later never lists', async () => {
+    const deps = turnsUnknown()
+    expect(await buildHandleSave(deps)()).not.toBe('listed')
+    expect(mockHandleSaveSession).toHaveBeenCalledTimes(1)
   })
 })

@@ -79,3 +79,17 @@ describe('useQuizKeyboard with a focused control', () => {
     expect(document.activeElement).toBe(get('opt'))
   })
 })
+
+describe('useQuizKeyboard — change a confirmed answer', () => {
+  it('forgets an old highlight when a change opens, so Enter confirms nothing', () => {
+    document.body.innerHTML = BODY
+    const o = opts()
+    const { rerender } = renderHook((p: Opts & { changeCount?: number }) => useQuizKeyboard(p), {
+      initialProps: { ...o, changeCount: 0 },
+    })
+    press('ArrowDown', document.body)
+    rerender({ ...o, changeCount: 1 })
+    press('Enter', get('opt'))
+    expect(o.onConfirm).not.toHaveBeenCalled()
+  })
+})

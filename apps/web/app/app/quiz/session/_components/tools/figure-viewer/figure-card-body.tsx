@@ -2,9 +2,12 @@
 
 import { MarkdownText } from '@/app/app/_components/markdown-text'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import type { useQuizSession } from '../../../_hooks/use-quiz-session'
+import { answerSlotActions } from '../../../_utils/answer-slot-actions'
 import { slotAction } from '../../../_utils/slot-action'
 import { AnswerSlot } from '../../answer-dock'
+import { ChangeAnswerButton } from '../../change-answer-button'
 import { SubmitAnswerButton } from '../../submit-answer-button'
 
 type FigureCardBodyProps = {
@@ -25,18 +28,44 @@ export function FigureCardBody({ s, ui }: Readonly<FigureCardBodyProps>) {
         </Alert>
       )}
       <AnswerSlot />
-      {slotAction(s, 'question') === 'submit' && (
-        <div className="flex justify-end">
-          <SubmitAnswerButton
-            canSubmit={!!ui.pendingOptionId}
-            submitting={s.answering}
-            isExam={s.isExam}
-            onSubmit={async () => {
-              if (ui.pendingOptionId) await s.handleSelectAnswer(ui.pendingOptionId)
-            }}
-          />
-        </div>
-      )}
+      <FigureAnswerButtons s={s} pendingOptionId={ui.pendingOptionId} />
     </>
+  )
+}
+
+/** Submit (or Confirm), and in an exam Change Answer and Keep saved answer; never Next. */
+function FigureAnswerButtons({
+  s,
+  pendingOptionId,
+}: Readonly<{ s: FigureCardBodyProps['s']; pendingOptionId: string | null }>) {
+  const action = slotAction(s, 'question')
+  const on = answerSlotActions(s, pendingOptionId)
+  if (action === 'change') {
+    return (
+      <div className="flex justify-end">
+        <ChangeAnswerButton
+          disabled={!s.canChange}
+          reason={s.savingText ?? undefined}
+          onClick={on.onChange}
+        />
+      </div>
+    )
+  }
+  if (action !== 'submit' && action !== 'confirm-change') return null
+  return (
+    <div className="flex justify-end gap-2">
+      {action === 'confirm-change' && (
+        <Button key="keep" type="button" variant="outline" onClick={on.onKeep}>
+          Keep saved answer
+        </Button>
+      )}
+      <SubmitAnswerButton
+        key={action === 'confirm-change' ? 'confirm' : 'submit'}
+        canSubmit={!!pendingOptionId}
+        submitting={s.answering}
+        isExam={s.isExam}
+        onSubmit={on.onSubmit}
+      />
+    </div>
   )
 }

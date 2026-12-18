@@ -72,6 +72,16 @@ export function mapProgressRpcError(message: string | undefined, fallback: strin
   return matchRpcError(message, PROGRESS_ERROR_MESSAGES, PROGRESS_ERROR_PATTERNS) ?? fallback
 }
 
+/**
+ * True for the mapped copy of the five refusals that depend only on the save input and the
+ * session's fixed question list: `question_not_in_session`, `invalid_answer`, `invalid_time_spent`,
+ * `invalid_device`, `invalid_sequence`. The same input fails the same way on every try, so no
+ * earlier or late try of it can have applied. Session-wide refusals and `INVALID_INPUT` are false.
+ */
+export function isSameResultRefusal(message?: string): boolean {
+  return message === NO_QUESTION || message === BAD_ANSWER || message === BAD_PROGRESS
+}
+
 /** True for the copy shown when the sign-in has expired. */
 export function isSignInError(message: string | undefined): boolean {
   return message === SIGN_IN
