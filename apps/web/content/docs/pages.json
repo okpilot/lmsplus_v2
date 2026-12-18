@@ -316,6 +316,7 @@
         "apps/web/public/quiz-tools/**",
         "apps/web/app/app/vfr-rt-exam/**",
         "apps/web/lib/queries/vfr-rt-*.ts",
+        "apps/web/lib/vfr-rt/**",
         "apps/web/lib/queries/load-vfr-rt-exam-questions.ts",
         "apps/web/lib/queries/exam-subjects.ts",
         "apps/web/lib/queries/quiz-query-types.ts",
