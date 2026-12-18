@@ -1,10 +1,10 @@
 import { act, renderHook } from '@testing-library/react'
 import { type Mock, vi } from 'vitest'
-import type { Draft, Event, Refusal } from '../_utils/answer-model'
-import type { SaveOutcome } from '../_utils/progress-save'
-import type { SendHooks, SendResult } from '../_utils/progress-sync-saves'
-import { buildExamAnswerHandlers } from './exam-answer-handlers'
-import { useExamAnswerBuffer } from './use-exam-answer-buffer'
+import { buildExamAnswerHandlers } from '@/app/app/quiz/session/_hooks/exam-answer-handlers'
+import { useExamAnswerBuffer } from '@/app/app/quiz/session/_hooks/use-exam-answer-buffer'
+import type { Draft, Event, Refusal } from '@/app/app/quiz/session/_utils/answer-model'
+import type { SaveOutcome } from '@/app/app/quiz/session/_utils/progress-save'
+import type { SendHooks, SendResult } from '@/app/app/quiz/session/_utils/progress-sync-saves'
 
 /** Test harness: the real buffer and model behind the real handlers; only the sends are fake. */
 export const Q1 = '00000000-0000-4000-a000-000000000011'

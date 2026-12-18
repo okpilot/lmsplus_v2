@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { answerInput } from '@/lib/test-support/answer-input'
+import { endsWith, Q1, SESSION, setupExam } from '@/lib/test-support/exam-answer-harness'
 import type { SendHooks, SendResult } from '../_utils/progress-sync-saves'
 import {
   _resetUnsavedAnswers,
@@ -9,7 +10,6 @@ import {
   trackAnswerSend,
   whenAnswersSettled,
 } from '../_utils/unsaved-answers'
-import { endsWith, Q1, SESSION, setupExam } from './exam-answer-harness'
 
 const Q7 = '00000000-0000-4000-a000-000000000077'
 const A = { selectedOptionId: 'opt-a', responseTimeMs: 100 }

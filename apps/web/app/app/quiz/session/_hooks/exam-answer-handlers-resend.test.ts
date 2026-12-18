@@ -1,7 +1,7 @@
 import { act } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { endsWith, Q1, setupExam } from '@/lib/test-support/exam-answer-harness'
 import type { SendHooks, SendResult } from '../_utils/progress-sync-saves'
-import { endsWith, Q1, setupExam } from './exam-answer-harness'
 
 const Q2 = '00000000-0000-4000-a000-000000000022'
 const A = { selectedOptionId: 'opt-a', responseTimeMs: 100 }

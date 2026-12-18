@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { endsWith, Q1, setupExam } from './exam-answer-harness'
+import { endsWith, Q1, setupExam } from '@/lib/test-support/exam-answer-harness'
 
 const Q2 = '00000000-0000-4000-a000-000000000022'
 const Q3 = '00000000-0000-4000-a000-000000000033'

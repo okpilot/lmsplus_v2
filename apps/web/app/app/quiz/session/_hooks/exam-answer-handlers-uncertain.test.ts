@@ -9,6 +9,7 @@ vi.mock('../../actions/quiz-progress', () => ({
 }))
 vi.mock('../_utils/classify-failure', () => ({ classifyFailure: vi.fn() }))
 
+import { endsWith, Q1, SESSION, setupExam } from '@/lib/test-support/exam-answer-harness'
 import { PROGRESS_ERROR_MESSAGES } from '../../actions/progress-error-messages'
 import { _resetConnectionState } from '../_utils/connection-state'
 import { sendAnswerSave } from '../_utils/progress-sync-saves'
@@ -16,7 +17,6 @@ import { _resetRefusedSave } from '../_utils/refused-save'
 import { _resetSessionTakeover } from '../_utils/session-takeover'
 import { _resetUnsavedAnswers } from '../_utils/unsaved-answers'
 import { _resetWithReconnect } from '../_utils/with-reconnect'
-import { endsWith, Q1, SESSION, setupExam } from './exam-answer-harness'
 
 const A = { selectedOptionId: 'a', responseTimeMs: 1 }
 const NO_QUESTION = PROGRESS_ERROR_MESSAGES.question_not_in_session ?? ''

@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { endsWith, Q1, setupExam } from './exam-answer-harness'
+import { endsWith, Q1, setupExam } from '@/lib/test-support/exam-answer-harness'
 
 const A = { selectedOptionId: 'opt-a', responseTimeMs: 100 }
 const ENDED = { reason: 'This session has already ended.', sameResult: false }

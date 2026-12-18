@@ -7,11 +7,11 @@ vi.mock('../_utils/read-back-answer', () => ({
 }))
 
 import { answerInput } from '@/lib/test-support/answer-input'
+import { endsWith, Q1, SESSION, setupExam } from '@/lib/test-support/exam-answer-harness'
 import { _resetConnectionState, setConnectionStatus } from '../_utils/connection-state'
 import { resetRunnerExit } from '../_utils/runner-exit'
 import { _resetSessionTakeover, markTakenOver } from '../_utils/session-takeover'
 import { _resetUnsavedAnswers, trackAnswerSend } from '../_utils/unsaved-answers'
-import { endsWith, Q1, SESSION, setupExam } from './exam-answer-harness'
 import { buildReadBack } from './exam-read-back'
 
 const Q3 = '00000000-0000-4000-a000-000000000033'

@@ -18,13 +18,13 @@ vi.mock('./quiz-submit', () => ({
   handleDiscardSession: vi.fn(),
 }))
 
+import { Q1, SESSION, setupExam } from '@/lib/test-support/exam-answer-harness'
 import { _resetConnectionState } from '../_utils/connection-state'
 import { sendAnswerSave } from '../_utils/progress-sync-saves'
 import { _resetRefusedSave } from '../_utils/refused-save'
 import { _resetSessionTakeover } from '../_utils/session-takeover'
 import { _resetUnsavedAnswers, blockingAnswers } from '../_utils/unsaved-answers'
 import { _resetWithReconnect } from '../_utils/with-reconnect'
-import { Q1, SESSION, setupExam } from './exam-answer-harness'
 import { buildHandleSubmit } from './quiz-submit-handlers'
 
 const ENDED = 'This session has already ended.'
