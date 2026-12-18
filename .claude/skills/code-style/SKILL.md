@@ -7,7 +7,7 @@ description: Code style rules for this repo. Load before writing or reviewing TS
 Enforcers per rule: § 8. Violations are warnings (non-blocking) or errors (blocking on merge).
 
 ## Files
-- [components.md](components.md) — §1–4: file size limits, component rules, function rules, file and folder organisation. Read before writing or reviewing a component, a function or a new file.
+- [components.md](components.md) — §1–4: file size limits, component rules, function rules, file and folder organisation, import boundaries, naming conventions. Read before writing or reviewing a component, a function or a new file.
 - [typescript.md](typescript.md) — §5: TypeScript rules, Supabase and PostgREST read/write shapes. Read before writing or reviewing TS/TSX.
 - [nextjs.md](nextjs.md) — §6: Next.js App Router patterns R1–R6, `useEffect`, refs, Server Action ordering. Read before writing or reviewing `apps/web` pages, components, hooks, Server Actions or Route Handlers.
 - [testing.md](testing.md) — §7: testing rules. Read before writing or reviewing a unit, integration, E2E or red-team test, or a guard.
@@ -50,6 +50,8 @@ Enforcers: Biome (`pnpm lint`), the CI reviewer (`claude-review.yml`), code-revi
 - `any` types — Biome
 - Non-null assertions without a comment (not in `*.test.*` or `*.spec.*` files — biome.json override) — the CI reviewer
 - Barrel `index.ts` files — Biome `performance/noBarrelFile` (value re-exports)
+- Import boundaries (§4 Import Boundaries) — the CI reviewer, code-review (skill)
+- Zod schema `…Schema` and Server Action `…Result` naming (§4 Naming Conventions) — the CI reviewer, code-review (skill)
 - Component props not wrapped in `Readonly<…>` (ERROR — see Section 5) — Biome `biome-plugins/readonly-props.grit`
 - Date/time display via `toLocale*String` or `Intl.DateTimeFormat` outside `formatUtc` (`apps/web/lib/utils/format-utc.ts`) in non-test `apps/web/{app,components,lib}` files — Biome `biome-plugins/no-locale-date-format.grit` (does not see `globalThis.Intl…`, a destructured `DateTimeFormat`, `Date#toString` or a `${date}` template; also flags `Number`/`Array#toLocaleString` and `Intl.DateTimeFormat().resolvedOptions()` — use `Intl.NumberFormat`, or `// biome-ignore` with a reason)
 - `useEffect` used for data fetching (hydration guards are exempt — see Section 6) — the CI reviewer

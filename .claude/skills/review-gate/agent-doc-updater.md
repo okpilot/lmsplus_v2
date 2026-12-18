@@ -24,15 +24,12 @@ Keeps project documentation in sync with code changes: schema changes, new RPCs,
 - Let the agent report partially — a multi-doc change needs edits for ALL of them in the same cycle.
 - Let the agent pad docs with unnecessary detail — keep concise and scannable.
 - Ignore the agent's "no changes needed" report — acknowledge it in the summary.
-- Edit steering documents directly.
-- Skip drift check when steering docs exist.
 
 ## Key Documents The Agent Watches
 | Document | What triggers an update |
 |----------|------------------------|
 | `docs/database.md` | New migration, new RPC, schema change |
 | `docs/decisions.md` | New decision — one new line (format in its header) |
-| `.spec-workflow/steering/*.md` | Code change contradicts a steering doc statement |
 
 ## File Rename Protocol
 When the agent detects a renamed file (e.g., `middleware.ts` → `proxy.ts`), it must grep all docs for stale references. This is documented in `.claude/skills/code-style/docs-and-comments.md` Section 9 and the agent enforces it.
@@ -41,21 +38,10 @@ When the agent detects a renamed file (e.g., `middleware.ts` → `proxy.ts`), it
 
 Agent-directed rules: `.claude/agents/doc-updater.md`.
 
-## Steering Document Drift Detection
+## DRIFT Findings
 
-**DRIFT** finding type — rules (severity, cross-reference audit, inventory counts, QA-pipeline audit): `.claude/agents/doc-updater.md`.
-
-### What the agent checks
-After normal doc sync, compare the commit diff against each file in `.spec-workflow/steering/` (`product.md`, `tech.md`, `structure.md`) for:
-- Code contradicting steering doc statements
-- New patterns not documented in steering docs
-
-### What the agent does NOT do
-Do not edit steering docs. Steering document changes require developer approval via the spec-workflow MCP approval flow.
+Rules (severity, cross-reference audit, inventory counts, QA-pipeline audit): `.claude/agents/doc-updater.md`.
 
 ### Orchestrator decision tree
-- **Intentional drift** (code correct, doc outdated) — update steering doc via spec-workflow MCP approval flow.
+- **Intentional drift** (code correct, doc outdated) — update the doc in the same branch.
 - **Unintentional drift** (doc correct, code wrong) — treat as ISSUE, fix code same session.
-
-### Skip condition
-If `.spec-workflow/steering/` does not exist or is empty, skip the drift check without error.

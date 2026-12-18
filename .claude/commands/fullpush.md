@@ -86,7 +86,6 @@ After answering the checklist:
 | code-review (skill)    | 1-N    | ...      | ...   | fixed/clean |
 ```
 
-9. **If an active spec exists**, confirm all completed tasks are checked off in `tasks.md` (`[ ]` → `[x]`). If any are missing, update before proceeding.
 10. **Ask for explicit push approval.** Never push without it.
 11. **After the approved push has succeeded** (pre-push hook passed), with no further round pending, clear the review-gate lock: `node "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/hooks/clear-review-gate-lock.mjs"` (run it in the pushed checkout; the script must exist in the main checkout's working tree). A blocked or failed push leaves it set. Exit 0 can leave other branches' lines (named on stdout); they are not this push's concern. Exit 1 `armed for <other branch>` is expected, not a failure: the lock stays set for every branch until that round's plan-critic or push. Lines of branches that no longer exist locally are dropped only by a push of another branch that had its own line; otherwise plan-critic.
 

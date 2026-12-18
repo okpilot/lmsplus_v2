@@ -14,7 +14,7 @@ Load the `review-gate` skill first. Load the `github-projects` skill.
 
 ## The pipeline (binding)
 
-Run every stage per `.claude/skills/review-gate/agent-workflow.md` § Plan Validation Pipeline, § Pre-Push Review Gate, § Apply-vs-Defer Discipline and § Spec Artifact Rules, and `.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline. Command-specific:
+Run every stage per `.claude/skills/review-gate/agent-workflow.md` § Plan Validation Pipeline, § Pre-Push Review Gate, § Apply-vs-Defer Discipline and § Working Notes, and `.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline. Command-specific:
 
 - **Interview** — in autonomous mode, ask the user only when an ambiguity genuinely blocks correctness.
 - **Plan-critic** — an ISSUE or CRITICAL you cannot resolve is NOT self-resolved: stop that item and leave it for the user in the handoff report.

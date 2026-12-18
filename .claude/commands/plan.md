@@ -7,12 +7,11 @@ Load the `review-gate` and `github-projects` skills.
 2. **Read context** — relevant docs (database.md, security.md, decisions.md); official docs + industry practice for the libraries/areas touched (CLAUDE.md § Research first)
 3. **Root cause check** — trace the code, understand *why* the problem exists. Is the described fix the RIGHT fix? (see `.claude/skills/review-gate/agent-workflow.md`)
 4. **Requirement interview** — surface ambiguities in 3 categories: scope boundaries, behavioral ambiguities, priority trade-offs. Skip per the auto-skip list in `.claude/skills/review-gate/agent-workflow.md` § Requirement Interview; state the condition that applies.
-5. **Create spec** — if 3+ files affected, create a spec via spec-workflow MCP (`spec-workflow-guide`). Skip for small changes.
-6. **Break into steps** — ordered by dependency, identify files to create vs modify
-7. **Run plan validation** — impact analysis, contract check, pattern scan, doc/schema check, security surface (see `.claude/skills/review-gate/agent-workflow.md § Plan Validation`)
-8. **Plan-critic review** — run plan-critic per `.claude/skills/review-gate/agent-workflow.md` § Plan-Critic Review.
-9. **Present to user** — concise plan with files, risks, validation results and Sources. Confirm before executing.
-10. **Tests first** — after approval, save the plan under `.work/`, then test-author writes failing tests from it (`.claude/skills/review-gate/agent-test-author.md`); a plan with no behaviour change records `Tests first: SKIP — <reason>`.
-11. **Flag blockers** — dependencies, open questions, or risks that need resolution before work starts.
+5. **Break into steps** — ordered by dependency, identify files to create vs modify
+6. **Run plan validation** — impact analysis, contract check, pattern scan, doc/schema check, security surface (see `.claude/skills/review-gate/agent-workflow.md § Plan Validation`)
+7. **Plan-critic review** — run plan-critic per `.claude/skills/review-gate/agent-workflow.md` § Plan-Critic Review.
+8. **Present to user** — concise plan with files, risks, validation results and Sources. Confirm before executing.
+9. **Tests first** — after approval, save the plan under `.work/`, then test-author writes failing tests from it (`.claude/skills/review-gate/agent-test-author.md`); a plan with no behaviour change records `Tests first: SKIP — <reason>`.
+10. **Flag blockers** — dependencies, open questions, or risks that need resolution before work starts.
 
 Always plan before touching code. A 2-minute plan prevents 20 minutes of rework.

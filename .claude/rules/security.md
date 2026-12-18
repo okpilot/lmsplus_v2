@@ -21,7 +21,6 @@ paths:
   - "pnpm-workspace.yaml"
   - ".gitattributes"
   - ".github/review/security-rules.md"
-  - ".spec-workflow/**"
 ---
 # Security Rules — LMS Plus v2
 > Full binding security reference: `docs/security.md`
