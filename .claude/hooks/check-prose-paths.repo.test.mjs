@@ -207,22 +207,23 @@ test('grades a citation in the CI reviewer rules', () =>
     assert.match(res.stderr, /\.github\/review\/x\.md/)
   }))
 
-// GROUP: spec-tree-not-excluded, new-findings-never-block
-test('ignores a citation in a spec but grades one in steering', () =>
+// GROUP: spec-workflow-tree-in-corpus, new-findings-never-block
+test('grades docs but not the retired .spec-workflow tree', () =>
   withRepo((r) => {
     r.write('docs/a.md', 'intro\n')
     r.git('add', '-A')
     r.git('commit', '-qm', 'init')
     r.write('.spec-workflow/specs/x/design.md', `${DEAD}\n`)
     r.write('.spec-workflow/steering/tech.md', `${DEAD}\n`)
+    r.write('docs/b.md', `${DEAD}\n`)
     r.git('add', '-A')
-    // MUTATION: delete the SPEC_PREFIX test in inPathCorpus → a spec, whose job is naming
-    // files before they exist, blocks the commit alongside steering. Steering must still be
-    // graded, which is the other half of this case.
+    // MUTATION: put '.spec-workflow/' back into CORPUS → the retired tree blocks the commit.
+    // The docs file must still be graded, which is the other half of this case.
     const res = run(r)
     // GROUP: new-findings-never-block
     assert.equal(res.status, 1)
-    assert.match(res.stderr, /steering\/tech\.md/)
+    assert.match(res.stderr, /docs\/b\.md/)
+    assert.doesNotMatch(res.stderr, /steering\/tech\.md/)
     assert.doesNotMatch(res.stderr, /specs\/x\/design\.md/)
   }))
 

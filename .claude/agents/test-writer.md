@@ -174,7 +174,7 @@ Read `.claude/skills/code-style/testing.md` before writing.
   4. **URL assertions** (`.claude/skills/code-style/testing.md` §7 Assert URL on Router-Navigation Mocks) — assert the
      destination path/URL on every navigation, not just that navigation happened.
 - Before running any spec: `pnpm --filter @repo/web exec tsx scripts/check-local-env.ts`; non-zero exit means STOP and report it — never run the spec. Playwright starts its own `pnpm dev` on `:3000` and never reuses a running server: if `:3000` is bound, STOP and report it — never kill a server you did not start.
-- Run the specs and paste pass output: `pnpm --filter @repo/web exec playwright test <spec> --project=<p>`. Never leave a failing spec unexplained.
+- Run the specs and paste pass output: `pnpm --filter @repo/web exec playwright test <spec> --project=<p>`. Never run a suite without a spec path (`guard-bash.js` refuses); the full suite runs on CI. Never leave a failing spec unexplained.
 - A spec failing because of a prod bug — report ISSUE, `.skip()` the spec with its title stating the CORRECT behaviour (never the broken one — a title asserting broken behaviour inverts silently once the bug is fixed).
 - Do NOT flag missing specs on pure presenter components — only flag gaps on flows with navigation, mutation, or persisted state.
 

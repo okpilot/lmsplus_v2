@@ -59,6 +59,7 @@ Before any change in any area (frontend, backend, UI/UX, DB, CI, tooling): read 
 - **NEVER** skip plan + plan-critic — every change except a single-file edit under 10 lines (fixup after a review round: always)
 - Explore and execute via subagents (parallel when independent); read every subagent result before acting.
 - **NEVER** execute before tests first (test-author), unless the plan records `Tests first: SKIP — <reason>`
+- **NEVER** run a whole Playwright suite locally — name each new, changed or failing spec; full suites run on GitHub CI.
 - **NEVER** skip the pre-push gate, or drop an agent from a round — branch size never exempts
 - **NEVER** run a review round on an UNCHANGED artifact to chase a clean result — a round follows a FIX
 - **NEVER** push or merge without explicit user approval
