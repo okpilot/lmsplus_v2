@@ -61,6 +61,8 @@
         "allows: pnpm turbo run build",
         "allows: pnpm -w turbo run build",
         "allows: pnpm turbo run lint with a --filter value",
+        "allows: npx playwright@latest test with one spec",
+        "allows: exec playwright show-report",
         "allows a benign command with exit 0",
         "allows an n inside the attached value of -m",
         "allows -n as the value of -m",
@@ -270,7 +272,8 @@
         "blocks lefthook uninstall",
         "blocks npx lefthook uninstall",
         "blocks pnpm exec lefthook uninstall",
-        "blocks pnpm dlx lefthook uninstall"
+        "blocks pnpm dlx lefthook uninstall",
+        "blocks npx lefthook@latest uninstall"
       ],
       "note": "lefthook uninstall is no longer refused."
     },
@@ -455,7 +458,8 @@
       "expectRed": [
         "blocks npx lefthook uninstall",
         "blocks pnpm exec lefthook uninstall",
-        "blocks pnpm dlx lefthook uninstall"
+        "blocks pnpm dlx lefthook uninstall",
+        "blocks npx lefthook@latest uninstall"
       ],
       "note": "lefthook uninstall behind npx, pnpm exec or pnpm dlx is no longer refused."
     },
@@ -766,6 +770,10 @@
         "refuses a Playwright run naming no spec: pnpm turbo run with a package-qualified e2e:redteam task",
         "refuses a Playwright run naming no spec: npx turbo run lint and e2e tasks",
         "refuses a Playwright run naming no spec: pnpm -w turbo run build and e2e tasks",
+        "refuses a Playwright run naming no spec: npx playwright@latest test",
+        "refuses a Playwright run naming no spec: pnpm dlx playwright@1.66.0 test with a project",
+        "refuses a Playwright run naming no spec: npx turbo@latest run e2e",
+        "refuses a Playwright run naming no spec: pnpm dlx turbo@2 run e2e",
         "blocks git commit --no-verify",
         "blocks git push --no-verify",
         "blocks an abbreviated --no-ver flag",
@@ -819,6 +827,7 @@
         "blocks npx lefthook uninstall",
         "blocks pnpm exec lefthook uninstall",
         "blocks pnpm dlx lefthook uninstall",
+        "blocks npx lefthook@latest uninstall",
         "blocks LEFTHOOK_BIN assignment",
         "blocks export of LEFTHOOK_SKIP_OUTPUT",
         "fails closed on a top-level heredoc without a terminator",
@@ -1048,7 +1057,11 @@
         "refuses a Playwright run naming no spec: turbo run with a package-qualified e2e task",
         "refuses a Playwright run naming no spec: pnpm turbo run with a package-qualified e2e:redteam task",
         "refuses a Playwright run naming no spec: npx turbo run lint and e2e tasks",
-        "refuses a Playwright run naming no spec: pnpm -w turbo run build and e2e tasks"
+        "refuses a Playwright run naming no spec: pnpm -w turbo run build and e2e tasks",
+        "refuses a Playwright run naming no spec: npx playwright@latest test",
+        "refuses a Playwright run naming no spec: pnpm dlx playwright@1.66.0 test with a project",
+        "refuses a Playwright run naming no spec: npx turbo@latest run e2e",
+        "refuses a Playwright run naming no spec: pnpm dlx turbo@2 run e2e"
       ],
       "note": "The Playwright refusal returns null: a run naming no spec is allowed."
     },
@@ -1104,7 +1117,9 @@
         "refuses a Playwright run naming no spec: turbo run with a package-qualified e2e task",
         "refuses a Playwright run naming no spec: pnpm turbo run with a package-qualified e2e:redteam task",
         "refuses a Playwright run naming no spec: npx turbo run lint and e2e tasks",
-        "refuses a Playwright run naming no spec: pnpm -w turbo run build and e2e tasks"
+        "refuses a Playwright run naming no spec: pnpm -w turbo run build and e2e tasks",
+        "refuses a Playwright run naming no spec: npx turbo@latest run e2e",
+        "refuses a Playwright run naming no spec: pnpm dlx turbo@2 run e2e"
       ],
       "note": "The e2e, e2e:* and turbo run e2e script names are no longer recognised as Playwright runs."
     },
@@ -1145,7 +1160,8 @@
         "refuses a Playwright run naming no spec: --shuffle takes the spec as its value",
         "refuses a Playwright run naming no spec: --debug takes the spec as its value",
         "refuses a Playwright run naming no spec: --only-changed takes the spec as its value",
-        "refuses a Playwright run naming no spec: --add-reporter takes the spec as its value"
+        "refuses a Playwright run naming no spec: --add-reporter takes the spec as its value",
+        "refuses a Playwright run naming no spec: pnpm dlx playwright@1.66.0 test with a project"
       ],
       "note": "`playwright test` is recognised only as the first runner argument: exec, env and timeout prefixes and runner options hide it."
     },
