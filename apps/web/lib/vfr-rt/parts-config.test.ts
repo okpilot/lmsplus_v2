@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  resolveVfrRtParts,
-  VFR_RT_PART_PASS_MARK,
-  VFR_RT_SUBJECT_CODE,
-  VFR_RT_TIME_LIMIT_SECONDS,
-} from './parts-config'
+import { VFR_RT_EXAM_PASS_MARK } from '@/lib/constants/exam-modes'
+import { resolveVfrRtParts, VFR_RT_SUBJECT_CODE, VFR_RT_TIME_LIMIT_SECONDS } from './parts-config'
 
 describe('resolveVfrRtParts', () => {
   it('returns the default part sizes and topic codes for an empty parts_config', () => {
@@ -58,6 +54,6 @@ describe('VFR RT constants', () => {
   it('fixes the subject code, time limit and per-part pass mark', () => {
     expect(VFR_RT_SUBJECT_CODE).toBe('RT')
     expect(VFR_RT_TIME_LIMIT_SECONDS).toBe(1800)
-    expect(VFR_RT_PART_PASS_MARK).toBe(75)
+    expect(VFR_RT_EXAM_PASS_MARK).toBe(75)
   })
 })

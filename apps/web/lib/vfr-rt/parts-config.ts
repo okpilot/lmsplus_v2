@@ -1,6 +1,5 @@
 export const VFR_RT_SUBJECT_CODE = 'RT'
 export const VFR_RT_TIME_LIMIT_SECONDS = 1800
-export const VFR_RT_PART_PASS_MARK = 75
 // Part 3 draws this many questions per subtopic (start_vfr_rt_exam_session v_p3_per_sub).
 export const VFR_RT_P3_PER_SUBTOPIC = 2
 

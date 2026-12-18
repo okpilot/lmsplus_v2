@@ -56,8 +56,8 @@ test.describe('Admin Exam Config — VFR RT', () => {
     orgId = await getEgmontOrgId(admin)
     const { data, error } = await admin.from('users').select('id').eq('email', TEST_EMAIL).single()
     if (error || !data) throw new Error(`beforeEach student lookup: ${error?.message}`)
-    await seedVfrRtQuestions({ admin, orgId, adminUserId: data.id })
     seeded = true
+    await seedVfrRtQuestions({ admin, orgId, adminUserId: data.id })
   })
 
   test.afterEach(async () => {

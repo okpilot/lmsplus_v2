@@ -4,11 +4,8 @@ import { SaveVfrRtExamConfigSchema } from '@repo/db/schema'
 import { revalidatePath } from 'next/cache'
 import type { ActionResult } from '@/lib/action-result'
 import { requireAdmin } from '@/lib/auth/require-admin'
-import {
-  VFR_RT_PART_PASS_MARK,
-  VFR_RT_SUBJECT_CODE,
-  VFR_RT_TIME_LIMIT_SECONDS,
-} from '@/lib/vfr-rt/parts-config'
+import { VFR_RT_EXAM_PASS_MARK } from '@/lib/constants/exam-modes'
+import { VFR_RT_SUBJECT_CODE, VFR_RT_TIME_LIMIT_SECONDS } from '@/lib/vfr-rt/parts-config'
 import { VFR_RT_TEXT } from '@/lib/vfr-rt/texts'
 import { type AdminClient, checkVfrRtReadiness } from './exam-config-readiness'
 import { getSubjectCode } from './exam-config-subject'
@@ -39,7 +36,7 @@ async function createRow(supabase: AdminClient, target: Target): Promise<ActionR
     enabled: true,
     totalQuestions: ready.total,
     timeLimitSeconds: VFR_RT_TIME_LIMIT_SECONDS,
-    passMark: VFR_RT_PART_PASS_MARK,
+    passMark: VFR_RT_EXAM_PASS_MARK,
     distributions: [],
   })
 }
