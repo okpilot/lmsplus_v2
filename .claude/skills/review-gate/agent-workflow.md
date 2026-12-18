@@ -5,7 +5,7 @@
 ---
 
 ## Plan Validation Pipeline (runs BEFORE any code is written)
-For every change except a single-file edit under 10 lines that is not a fixup after a review round, the orchestrator must validate the plan before executing it. This is where most defects are cheapest to catch.
+Scope: CLAUDE.md § NEVER DO — Workflow hard stops (pipeline, plan + plan-critic).
 
 ```
 User request ▼ Explore (subagents map relevant code) ▼ Root cause check (is the described fix the RIGHT fix?)
@@ -16,7 +16,7 @@ Draft plan (files to change, approach, risks)
     ├─► Impact analysis / Contract check / Pattern scan / Doc-schema check / Security surface
     │     (table below — What each validation step does)
     ▼
-Validated plan (affected files, test updates, doc updates, risks) ▼ Plan-critic review — ONE run (skip for single-file < 10 lines that are not a fixup after a review round)
+Validated plan (affected files, test updates, doc updates, risks) ▼ Plan-critic review — ONE run
     ├─► fix APPLY findings ─► proceed. No rounds: a plan is prose (agent-critic.md § Model tier)
     └─► unresolvable ISSUE or CRITICAL ─► STOP, hand off to the user (§ NEVER forbids
           executing with either one open — not CRITICAL alone)
@@ -55,27 +55,19 @@ Run plan-critic (sonnet) via the Agent tool after validation, before presenting 
 **Inputs:** the validated plan text, plus the source files in "Files to change" / "Files affected" and its `Sources:`.
 **Approach first:** plan-critic re-challenges the approach before details (`plan-critic.md § Approach Check`).
 **One run, not rounds.** plan-critic runs **ONCE**. Fix APPLY-worthy findings and proceed; an unresolvable ISSUE or CRITICAL escalates to the user instead of another round. A heavy redraft is a new plan with its own single run. `agent-critic.md § Loop Round Discipline` governs the pre-push gate's reviewers, not plan-critic.
-**Skip condition:** single-file changes under 10 lines that are not a fixup after a review round.
 **Timeout:** warn past 60s for plans up to 10 files, 120s beyond.
 ### DO
-- Run validation for every change except a single-file edit under 10 lines that is not a fixup after a review round. No shortcuts.
 - Run the interview for every change except a single-file edit under 10 lines unless auto-skip conditions apply.
-- Run plan-critic on every plan before user approval.
 - Include test updates in the plan, not as an afterthought.
 - Use Explore agents for impact analysis — don't guess who calls a function.
 - Block execution if a validation step reveals a conflict. Revise the plan first.
-- Dispatch test-author after approval and before Execute (`agent-test-author.md`). Commit them before a worktree-isolated implementer is dispatched.
-- A wrong test: sharpen its acceptance criterion in the plan, re-approve the plan, re-dispatch test-author with its template.
 ### NEVER
 - Skip validation because the change "seems simple."
 - Skip the interview silently — state the auto-skip condition that applies, "No ambiguities identified", or present questions.
-- Skip plan-critic for every change except a single-file edit under 10 lines that is not a fixup after a review round.
 - Proceed to execution with unresolved plan-critic ISSUE/CRITICAL findings.
 - Implement first and fix tests/docs later — plan them together.
 - Guess at existing behavior — read the code and tests to verify.
 - Proceed to execution with unresolved validation conflicts.
-- Execute before test-author reported an `EVIDENCE:` line, unless the plan records `Tests first: SKIP — <reason>`.
-- Let the implementer edit test-author's tests (`// GROUP:` marker lines excepted).
 
 ---
 
@@ -131,7 +123,7 @@ then ONCE per branch, in this order:
     ▼
 /fullpush ▼ push (security-auditor, fail-closed)
 ```
-**Never re-run to chase a clean round; always re-run after a fix.** A round reads a CHANGED artifact or it buys nothing.
+**Rounds:** CLAUDE.md § NEVER DO — Workflow hard stops.
 **Triage discipline.** Fix every validated CRITICAL and ISSUE, except one deferred at the round-2 cap. Every finding needs a terminal disposition per § Apply-vs-Defer Discipline > Pre-push gate.
 **`.claude/hooks/review-gate.js` writes the gate state** on dispatch: a gate-round/conditional agent appends a line `<branch>\t<epoch ms>` (branch from the brief, `?` when absent) to one repo-wide lock, a plan-critic dispatch removes the file. While set, lefthook `review-gate-lock` (`.claude/hooks/check-review-gate-lock.mjs`) is the gate for `git commit`. The gate sees only a commit that runs lefthook's `pre-commit`/`commit-msg` hooks from the committed configuration; a commit made without running them (`--no-verify`, `LEFTHOOK=0`/`LEFTHOOK_EXCLUDE`, or a command that creates commits without invoking hooks) or a change to the gate's own inputs in the working tree (the hook files, `lefthook.yml`/`lefthook-local.yml`, the lock file) is outside it. guard-bash.js refuses (Bash tool only) the listed spellings of `--no-verify`, `LEFTHOOK*`/`core.hooksPath` overrides and a lock delete (its header lists what is not covered, e.g. `rm "$L"`); the lock is cleared by `clear-review-gate-lock.mjs` after a push or by a plan-critic dispatch. `check-review-gate-lock.mjs` is wired at `pre-commit` and `commit-msg`; the `commit-msg` copy is what refuses an empty-index commit (`--amend -m`, `--allow-empty`), because lefthook skips `pre-commit` when nothing is staged. A commit whose staged paths are all exempt (`.claude/hooks/review-gate-exempt.js`) passes; any other is refused. `review-gate.js` additionally blocks a production Edit/Write/NotebookEdit as early warning; a write made through Bash, an MCP terminal tool, Monitor or an editor never reaches a PreToolUse matcher and is caught at the commit instead. After the push succeeds, `/fullpush` § Actions step 11 runs `node "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/hooks/clear-review-gate-lock.mjs"` (run it in the pushed checkout; the script must exist in the main checkout's working tree), which removes only the current branch's lines, and only when HEAD was pushed after the newest of them was recorded, and, in the same write, drops the lines of branches that no longer exist locally (exit 0 with other branches' lines left, named on stdout; exit 1 and no write when the lock holds no line of the current branch: lines of other existing branches stay until that branch's round or push; a gone branch's line stays until plan-critic or the push of another branch with its own line; `?`, unparsable or empty lock: dispatch plan-critic); a blocked or failed push leaves it set.
 
@@ -292,29 +284,23 @@ Everything else (review, docs, tests) runs through subagents for visibility.
 ## Orchestrator Role
 ### DO
 - Run the pre-push gate once per branch (§ Pre-Push Review Gate) — every round dispatches code-review (skill), doc-updater and test-writer in ONE parallel batch; WAIT for a completion notification from every agent LAUNCHED before acting.
-- **ALWAYS delegate execution** — parallel when independent; worktree isolation for risky changes.
-- Read all results before starting any fixes.
+- Worktree isolation for risky changes.
 - Validate every ISSUE/CRITICAL finding before fixing.
 - Report findings to the user in a summary table: agent / severity / count / status.
 - Report ALL severity levels, not just criticals.
 - Re-run the gate's reviewers after a round's fixup commit lands — that is the next ROUND, not a commit-triggered re-run.
 ### NEVER
-- **NEVER start without a plan** — every change except a single-file edit under 10 lines that is not a fixup after a review round needs Plan Mode first.
-- **NEVER explore the codebase yourself when subagents can do it** — Explore agents (Sonnet) do it. Reading one known file or a simple symbol grep is exempt (§ When NOT to use subagents).
-- Skip the gate, or drop a reviewer from a round. Branch size is never the criterion; there is no exemption.
-- Run a round on an UNCHANGED artifact to chase a clean result — a round follows a FIX, never a wish.
 - Treat a commit as a review trigger. Commits are free; only a round reads them.
 - Start fixing before every LAUNCHED agent has reported — async, dispatching is not reporting.
 - Fire-and-forget agents without reading results.
 - Edit a file while an agent that can write it is in flight — in every round, test-writer holds Write/Edit, and post-loop red-team holds it alone on `apps/web/e2e/redteam/**`; Bash still writes for every agent, so this is a live collision, silent and gateless.
 - Jump to fix a reviewer finding without validating the claim first.
 - Present "0 critical" as if that means clean — report every severity.
-- Push with any unresolved CRITICAL, BLOCKING, or ISSUE finding, except an ISSUE deferred with a filed issue at the round-2 cap.
+- Anything CLAUDE.md § NEVER DO — Workflow hard stops forbids.
 - Push with failing tests.
 - Characterize findings as "latent", "safe today", or "forward-looking" to justify skipping them.
 ### When NOT to use subagents
 - Reading a single known file, or a simple glob/grep for a symbol
-- Single-file edits under 10 lines (the pre-push gate still runs on the branch)
 - Git operations
 - Plan-critic — pipeline step, not an ad-hoc subagent
 

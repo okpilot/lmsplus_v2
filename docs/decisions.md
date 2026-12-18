@@ -1,7 +1,5 @@
 # Decisions
 
-> **RULE 0 — NO PROSE.** State what is true; delete the rest. No justification, no precedent, no archaeology — that is what `git log` is for. Every sentence is a claim that can be false, so fewer sentences means fewer defects. If a fact is derivable, ship the command, not the paragraph. Evidence is not prose: a skip reason, an `EVIDENCE:` line, a finding's stated basis or a required status/summary stays wherever a rule asks for it.
-
 > One line per decision: `## <N> — <YYYY-MM-DD> — <what was decided>. #<PR or issue>`. Never edit a line;
 > a later decision adds a new line and appends `Superseded by <N>.` (or `Amended by <N>.`) to the
 > line it replaces.
@@ -317,7 +315,7 @@
 ## 322 — 2026-12-13 — `.claude/rules/code-style.md` content is copied to the on-demand `code-style` skill (`.claude/skills/code-style/`) and its 10 security-adjacent rules to path-scoped `.claude/rules/security.md` rules 15–24; `.claude/rules/code-style.md` stays until the next #2046 PR repoints its readers and deletes it; `.claude/rules/security.md` `paths:` widens to cover every `.claude/rules/code-style.md` path; a move, not a new rule (no Call-Site Sweep); amends the code-style half of Decision 145. #2046 Amended by 324.
 ## 323 — 2026-12-13 — A fixup after a review round skips the requirement interview; it still needs plan, validation and plan-critic. #2046
 ## 324 — 2026-12-13 — `.claude/rules/code-style.md` becomes a pointer stub to the `code-style` skill; readers of its text repoint to the skill; source comments citing `code-style.md §N` resolve through the skill's §N map. #2046
-## 325 — 2026-12-13 — RULE 0 lives in CLAUDE.md; copies stay only where a reader may not load CLAUDE.md (docs/security.md, docs/database.md, docs/decisions.md header, .claude/agents/security-auditor.md). #2050
+## 325 — 2026-12-13 — RULE 0 lives in CLAUDE.md; copies stay only where a reader may not load CLAUDE.md (docs/security.md, docs/database.md, docs/decisions.md header, .claude/agents/security-auditor.md). #2050 Amended by 346.
 ## 326 — 2026-12-13 — test-writer and e2e-writer merge into one gate agent `test-writer`; the e2e tier runs only when the diff touches apps/web/app/**, apps/web/components/** or apps/web/proxy.ts. #2048
 ## 327 — 2026-12-13 — Quiz tool windows (calculator) sit at `--z-index-tools: 25`, above nav 20 and below overlay 30, so the takeover, connection, finish and discard dialogs stay above them. #2114 Amended by 329.
 ## 328 — 2026-12-14 — Figure marks act like pen on paper: line width scales with zoom, no halo; the four ink colours stay the same in both themes; marks live in client state only and are never saved; the eraser removes whole marks. #2119
@@ -338,3 +336,4 @@
 ## 343 — 2026-12-17 — The spec-workflow MCP, `/specinit` and the steering docs are removed; plans live in `.work/`; `.spec-workflow/specs/*` stays gitignored for local folders. #2199
 ## 344 — 2026-12-17 — Locally, Playwright runs only named new, changed or failing specs; guard-bash.js refuses a Playwright run naming no spec file; full suites run on GitHub CI (E2E Tests (Playwright), Red Team Specs). #2209
 ## 345 — 2026-12-17 — An exam answer save carries a per-page-load sequence (`p_seq`); `save_quiz_answer` applies it only when the stored answer came from another device or carries a lower sequence, returns `duplicate` for an equal one and `stale` (nothing applied) for a lower one; the client treats `stale` as settled, not refused. Residuals, accepted: a save without `p_seq` is unordered until #2212; while `active_device_id` is NULL two pages of one student are last-write-wins; a re-claim with the same device id after a takeover lets that device's lower sequence apply. #2210
+## 346 — 2026-12-18 — The pre-push auditor loads CLAUDE.md; the RULE 0 copies in .claude/agents/security-auditor.md and the docs/decisions.md header are deleted; RULE 0 copies stay only in docs/security.md and docs/database.md, which the CI reviewer reads. #2239

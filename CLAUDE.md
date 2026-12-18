@@ -63,7 +63,7 @@ Before any change in any area (frontend, backend, UI/UX, DB, CI, tooling): read 
 - **NEVER** skip the pre-push gate, or drop an agent from a round — branch size never exempts
 - **NEVER** run a review round on an UNCHANGED artifact to chase a clean result — a round follows a FIX
 - **NEVER** push or merge without explicit user approval
-- **NEVER** push with unresolved BLOCKING/CRITICAL findings from agents
+- **NEVER** push with an unresolved CRITICAL, BLOCKING or ISSUE finding. A finding moved to a filed issue is resolved.
 - **NEVER** use `--no-verify`; **NEVER** amend a commit after a pre-commit hook failure — create a NEW commit
 - **NEVER** let agents change outside their scope (test-writer writes tests, not production code)
 - **NEVER** change rules on a single occurrence — log/watch, change on 2+ repeats

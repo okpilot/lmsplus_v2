@@ -101,7 +101,6 @@ A row past `GAP` must point at a spec file holding no static skip.
 ```
 pnpm --filter @repo/web exec playwright test --project=redteam <spec>
 ```
-Name every spec; never run the red-team project without one (`guard-bash.js` refuses). The full suite runs on CI (`Red Team Specs`).
 Requires local Supabase running + seed loaded. NEVER start or target a remote instance.
 Playwright's `webServer` starts its own `pnpm dev` on `:3000` and never reuses a running server —
 stop any server you started before a spec run and before finishing; leave local Supabase running. If

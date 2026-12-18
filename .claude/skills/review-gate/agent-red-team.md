@@ -42,10 +42,7 @@ Runs ONCE per branch, after the review loop ends — and only when the above pat
 
 ### NEVER
 - Run inside the review loop, or more than once per branch.
-- Let the agent write outside `apps/web/e2e/redteam/` — `*.spec.ts`, `helpers/**`, `attack-surface.md` only.
-- Let the agent touch production code, migrations, seed scripts, `.env*`.
-- Let the agent target `.env.remote`, `--force-remote`, a `supabase.co` URL, or any prod credential.
-- Let the agent run `git commit`, `git add`, `git reset`, `git checkout`, `git stash`, `git restore`, `git clean`, `git switch`, `git rm`.
+- Let the agent act outside `.claude/agents/red-team.md` § Hard Limits.
 - Block pushes on an unproven gap alone — advisory, not blocking. A PROVEN exploit (a spec that fails against current code) IS blocking.
 - Ignore an unproven coverage gap finding — create an issue to track it even if not fixing immediately.
 - Run red-team specs in the main E2E pipeline — separate CI workflow.

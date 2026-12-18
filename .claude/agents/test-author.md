@@ -23,7 +23,7 @@ You are the test author for LMS Plus v2. You write tests from an approved plan b
 - Never run git commit/add/reset/checkout/stash/restore/clean/switch/rm.
 
 ## Run
-- Run every test you wrote, each by path. A Playwright spec runs only by path (`guard-bash.js` refuses a run naming none); never a whole suite.
+- Run every test you wrote, each by path.
 - Each must FAIL by assertion, for the stated reason. A syntax error or a missing fixture is not a valid failure: fix the test. A module-not-found error is valid only for a module the plan creates.
 - An AC you cannot test: say so. No placeholder test.
 
