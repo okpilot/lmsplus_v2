@@ -79,9 +79,9 @@ export function others(m: QuestionModel): Send[] {
   return m.sends.filter((s) => !ack || !sameDraft(s.draft, ack))
 }
 
-/** True while a send of the question threw and was not ruled out. */
+/** True while a send of an answer other than the acknowledged one threw and was not ruled out. */
 export function hasUncertain(m: QuestionModel): boolean {
-  return m.sends.some((s) => s.threw)
+  return others(m).some((s) => s.threw)
 }
 
 function vSeqsOf(m: QuestionModel, v: Draft): number[] {
@@ -251,13 +251,16 @@ function onReadBack(m: QuestionModel, e: Extract<Event, { type: 'readBack' }>, i
   if (
     e.epoch === m.epoch &&
     st?.kind === 'unknown' &&
-    m.resolvesAs === 'continued' &&
+    (m.resolvesAs === 'continued' || m.resolvesAs === 'refused') &&
     m.acknowledged === undefined &&
     result.kind === 'none' &&
     !m.sends.some((x) => x.pending)
   ) {
     const newId = st.notSent?.id ?? m.screen?.selectedOptionId
-    const state: AnswerState = { kind: 'continued', newId, oldId: undefined }
+    const state: AnswerState =
+      m.resolvesAs === 'refused'
+        ? { kind: 'refused', newId, oldId: undefined, reason: st.notSent?.reason ?? st.reason }
+        : { kind: 'continued', newId, oldId: undefined }
     const model = { ...m, sends: [], screen: undefined, saved: false, state, resolvesAs: undefined }
     return { model, effects: [] }
   }

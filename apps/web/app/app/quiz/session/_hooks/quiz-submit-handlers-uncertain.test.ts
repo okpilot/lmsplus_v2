@@ -208,6 +208,32 @@ describe('Finish after a save that threw may have replaced the stored answer', (
     expect(mockHandleSubmitSession).not.toHaveBeenCalled()
   })
 
+  it('goes on when only a re-send of the stored answer threw, not a save of the changed one', async () => {
+    let aCalls = 0
+    serverStores(
+      () => (++aCalls === 1 ? Promise.reject(new Error('x')) : Promise.resolve(TRANSIENT)),
+      () => Promise.resolve(TRANSIENT),
+    )
+    const s = setup()
+    await act(async () => s.buffer().startChange())
+    await act(async () => void (await s.handlers.handleSelectAnswer('b')))
+    await tick(6000)
+    onScreen = Q2
+    skipRefusedSave()
+    await tick(0)
+    expect(
+      s
+        .buffer()
+        .getModel(Q1)
+        ?.sends.some((x) => x.threw && x.pin),
+    ).toBe(true)
+
+    await pressFinish(s.deps)
+
+    expect(s.deps.setError).not.toHaveBeenCalledWith(UNSAVED)
+    expect(mockHandleSubmitSession).toHaveBeenCalledTimes(1)
+  })
+
   it('goes on when the save was only refused and never threw', async () => {
     serverStores(
       () => Promise.resolve(TRANSIENT),

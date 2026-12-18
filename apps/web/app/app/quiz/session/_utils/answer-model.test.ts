@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyModel, type QuestionModel, reduce } from './answer-model'
+import { emptyModel, hasUncertain, type QuestionModel, reduce } from './answer-model'
 
 const draft = (id: string) => ({ selectedOptionId: id })
 const answer = (id: string) => ({ selectedOptionId: id, responseTimeMs: 1 })
@@ -215,22 +215,6 @@ describe('answer model — read-back', () => {
     expect(effects).toContainEqual({ pin: draft('b') })
   })
 
-  it('keeps unknown, with no pin, when a first answer reads back as none', () => {
-    const base: Event[] = [
-      { type: 'record', answer: answer('b') },
-      { type: 'sent', draft: draft('b'), seq: 1, pin: false },
-      { type: 'thrown', seq: 1 },
-      { type: 'rejected', seq: 1, refusal: SESSION_WIDE },
-    ]
-    const first = run(base)
-    const { model, effects } = run([
-      ...base,
-      { type: 'readBack', epoch: first.model.epoch, result: { kind: 'none' } },
-    ])
-    expect(model.state?.kind).toBe('unknown')
-    expect(has(effects, 'pin')).toBe(false)
-  })
-
   it('keeps unknown when the read is unreachable', () => {
     const first = run(unknownAB)
     const { model } = run([
@@ -394,5 +378,54 @@ describe('answer model — a first answer continued without that reads back as n
   it('stays unknown when the stored answer is another one', () => {
     const { model } = readBack(firstSkipped, { kind: 'other' })
     expect(model.state?.kind).toBe('unknown')
+  })
+})
+
+describe('answer model — a first answer refused after a throw that reads back as none', () => {
+  const firstRefused: Event[] = [
+    { type: 'record', answer: answer('b') },
+    { type: 'sent', draft: draft('b'), seq: 1, pin: false },
+    { type: 'thrown', seq: 1 },
+    { type: 'rejected', seq: 1, refusal: SESSION_WIDE },
+  ]
+
+  it('ends as a refused first answer with the server reason: question open, no answer', () => {
+    const first = run(firstRefused)
+    const { model, effects } = run([
+      ...firstRefused,
+      { type: 'readBack', epoch: first.model.epoch, result: { kind: 'none' } },
+    ])
+    expect(model.state).toEqual({
+      kind: 'refused',
+      newId: 'b',
+      oldId: undefined,
+      reason: SESSION_WIDE.reason,
+    })
+    expect(model.screen).toBeUndefined()
+    expect(model.sends).toEqual([])
+    expect(has(effects, 'pin')).toBe(false)
+  })
+})
+
+describe('answer model — an uncertain send', () => {
+  it('does not count a thrown send of the acknowledged answer', () => {
+    const { model } = run([
+      seedA,
+      ...change('b', 2),
+      { type: 'sent', draft: draft('a'), seq: 3, pin: true },
+      { type: 'thrown', seq: 3 },
+    ])
+    expect(model.sends.some((s) => s.threw && s.pin)).toBe(true)
+    expect(hasUncertain(model)).toBe(false)
+  })
+
+  it('counts a thrown read-back pin of an answer that is not the acknowledged one', () => {
+    const { model } = run([
+      seedA,
+      ...change('b', 2),
+      { type: 'sent', draft: draft('c'), seq: 3, pin: true },
+      { type: 'thrown', seq: 3 },
+    ])
+    expect(hasUncertain(model)).toBe(true)
   })
 })
