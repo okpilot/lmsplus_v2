@@ -85,7 +85,7 @@ test.describe('Admin Exam Config — VFR RT', () => {
     const total = 17 + 2 * subtopics
 
     await page.goto('/app/admin/exam-config')
-    await page.getByRole('button', { name: new RegExp(RT_NAME.replace(/[()]/g, '\\$&')) }).click()
+    await page.getByRole('button', { name: RT_NAME }).click()
     const dialog = page.getByRole('dialog')
 
     await expect(dialog.getByText('Fixed exam settings')).toBeVisible()
@@ -110,7 +110,7 @@ test.describe('Admin Exam Config — VFR RT', () => {
     await expect(dialog).toBeHidden()
 
     await page.reload()
-    const card = page.getByRole('button', { name: new RegExp(RT_NAME.replace(/[()]/g, '\\$&')) })
+    const card = page.getByRole('button', { name: RT_NAME })
     await expect(card).toContainText(`${total} Q · 30 min · 75 % each part`)
     await expect(page.getByText('Enabled').first()).toBeVisible()
   })
