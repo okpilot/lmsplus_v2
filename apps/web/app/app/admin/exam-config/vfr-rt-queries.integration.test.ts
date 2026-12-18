@@ -58,7 +58,7 @@ describe('getVfrRtConfigView (app-layer integration)', () => {
     await setPartsConfig(parts)
     await signInAs(org.adminEmail, org.adminPassword)
     const view = await getVfrRtConfigView([rtSubject()])
-    expect(view?.shortfalls).toEqual([line])
+    expect(view?.shortfalls.map((s) => s.text)).toEqual([line])
   })
 
   it('marks invalid part settings', async () => {

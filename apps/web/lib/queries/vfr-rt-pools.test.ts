@@ -181,6 +181,7 @@ describe('getVfrRtPools', () => {
       })
       expect(pools).toBeNull()
       expect(console.error).toHaveBeenCalledTimes(1)
+      expect(console.error).toHaveBeenCalledWith(expect.any(String), 'boom')
     },
   )
 })
@@ -201,9 +202,23 @@ function full(): VfrRtPools {
   }
 }
 
+const texts = (pools: VfrRtPools) => vfrRtShortfalls(pools).map((s) => s.text)
+
 describe('vfrRtShortfalls', () => {
   it('returns nothing when every pool is full', () => {
     expect(vfrRtShortfalls(full())).toEqual([])
+  })
+
+  it('tags each shortfall with its kind', () => {
+    const short = full()
+    short.p1.have = 1
+    expect(vfrRtShortfalls(short).map((s) => s.kind)).toEqual(['short'])
+    const missing = full()
+    missing.p2 = { topicCode: 'P2_Q', found: false, need: 9, have: 0 }
+    expect(vfrRtShortfalls(missing).map((s) => s.kind)).toEqual(['missing'])
+    const none = full()
+    none.p3.subtopics = []
+    expect(vfrRtShortfalls(none).map((s) => s.kind)).toEqual(['noSubtopics'])
   })
 
   it.each([
@@ -212,7 +227,7 @@ describe('vfrRtShortfalls', () => {
   ])('names the Part 1 pool when it holds %i questions', (have, line) => {
     const pools = full()
     pools.p1.have = have
-    expect(vfrRtShortfalls(pools)).toEqual([line])
+    expect(texts(pools)).toEqual([line])
   })
 
   it.each([
@@ -221,17 +236,15 @@ describe('vfrRtShortfalls', () => {
   ])('names the Part 2 pool holding %i of %i', (have, need, line) => {
     const pools = full()
     pools.p2 = { topicCode: 'P2_X', found: true, need, have }
-    expect(vfrRtShortfalls(pools)).toEqual([line])
+    expect(texts(pools)).toEqual([line])
   })
 
   it('names a Part 3 subtopic with fewer than two questions', () => {
     const pools = full()
     ;(pools.p3.subtopics[1] as { have: number }).have = 1
-    expect(vfrRtShortfalls(pools)).toEqual([
-      'Short: Part 3, P3_EMERGENCY Emergency: 1 questions, 2 needed.',
-    ])
+    expect(texts(pools)).toEqual(['Short: Part 3, P3_EMERGENCY Emergency: 1 questions, 2 needed.'])
     ;(pools.p3.subtopics[0] as { have: number }).have = 0
-    expect(vfrRtShortfalls(pools)).toEqual([
+    expect(texts(pools)).toEqual([
       'Short: Part 3, P3_NUMBERS Numbers: 0 questions, 2 needed.',
       'Short: Part 3, P3_EMERGENCY Emergency: 1 questions, 2 needed.',
     ])
@@ -240,15 +253,15 @@ describe('vfrRtShortfalls', () => {
   it('reports a Part 3 topic with no sub-topics', () => {
     const pools = full()
     pools.p3.subtopics = []
-    expect(vfrRtShortfalls(pools)).toEqual(['Part 3 (P3_MC) has no sub-topics. Add at least one.'])
+    expect(texts(pools)).toEqual(['Part 3 (P3_MC) has no sub-topics. Add at least one.'])
   })
 
   it('reports a missing topic', () => {
     const pools = full()
     pools.p1 = { topicCode: 'P1_ACRONYMS', found: false, need: 8, have: 0 }
-    expect(vfrRtShortfalls(pools)).toEqual(['Topic P1_ACRONYMS for Part 1 is missing.'])
+    expect(texts(pools)).toEqual(['Topic P1_ACRONYMS for Part 1 is missing.'])
     const pools2 = full()
     pools2.p2 = { topicCode: 'P2_Q', found: false, need: 9, have: 0 }
-    expect(vfrRtShortfalls(pools2)).toEqual(['Topic P2_Q for Part 2 is missing.'])
+    expect(texts(pools2)).toEqual(['Topic P2_Q for Part 2 is missing.'])
   })
 })

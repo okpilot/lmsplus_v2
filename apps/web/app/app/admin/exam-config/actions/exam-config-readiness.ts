@@ -2,6 +2,7 @@ import type { ActionResult } from '@/lib/action-result'
 import type { requireAdmin } from '@/lib/auth/require-admin'
 import { getVfrRtPools, vfrRtShortfalls } from '@/lib/queries/vfr-rt-pools'
 import { resolveVfrRtParts, VFR_RT_SUBJECT_CODE } from '@/lib/vfr-rt/parts-config'
+import { VFR_RT_TEXT } from '@/lib/vfr-rt/texts'
 import { getSubjectCode } from './exam-config-subject'
 
 export type AdminClient = Awaited<ReturnType<typeof requireAdmin>>['supabase']
@@ -39,17 +40,18 @@ export async function checkVfrRtReadiness(
 ): Promise<VfrRtReadiness> {
   const parts = resolveVfrRtParts(target.partsConfig)
   if (!parts) {
-    return { ok: false, error: 'The VFR RT part settings saved for this school are not valid.' }
+    return { ok: false, error: VFR_RT_TEXT.partsInvalid }
   }
   const pools = await getVfrRtPools(supabase, {
     organizationId: target.organizationId,
     subjectId: target.subjectId,
     parts,
   })
-  if (!pools) return { ok: false, error: 'Failed to check VFR RT question pools' }
+  if (!pools) return { ok: false, error: VFR_RT_TEXT.poolsUnreadable }
   const shortfalls = vfrRtShortfalls(pools)
   if (shortfalls.length > 0) {
-    return { ok: false, error: `Cannot turn on exam mode. ${shortfalls.join(' ')}` }
+    const texts = shortfalls.map((s) => s.text).join(' ')
+    return { ok: false, error: `Cannot turn on exam mode. ${texts}` }
   }
   return { ok: true, total: pools.total }
 }

@@ -14,10 +14,11 @@ import {
 import { Label } from '@/components/ui/label'
 import { LoadingButton } from '@/components/ui/loading-button'
 import { Switch } from '@/components/ui/switch'
+import { VFR_RT_TEXT } from '@/lib/vfr-rt/texts'
 import { saveVfrRtExamConfig } from '../actions/save-vfr-rt-exam-config'
 import type { SubjectWithConfig } from '../types'
 import type { VfrRtConfigView } from '../vfr-rt-queries'
-import { saveBlock, VFR_RT_TEXT } from './vfr-rt-dialog-state'
+import { saveBlock } from './vfr-rt-dialog-state'
 import { VfrRtFixedSettings } from './vfr-rt-fixed-settings'
 import { VfrRtPoolStatus } from './vfr-rt-pool-status'
 

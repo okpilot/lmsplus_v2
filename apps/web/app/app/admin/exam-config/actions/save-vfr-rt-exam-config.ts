@@ -9,12 +9,12 @@ import {
   VFR_RT_SUBJECT_CODE,
   VFR_RT_TIME_LIMIT_SECONDS,
 } from '@/lib/vfr-rt/parts-config'
+import { VFR_RT_TEXT } from '@/lib/vfr-rt/texts'
 import { type AdminClient, checkVfrRtReadiness } from './exam-config-readiness'
 import { getSubjectCode } from './exam-config-subject'
 import { applyEnabled, writeExamConfig } from './exam-config-write'
 
 const SAVE_FAILED = 'Failed to save exam configuration'
-const NO_ROW_TO_TURN_OFF = 'There is no VFR RT exam to turn off. Turn on exam mode to save.'
 
 type Target = { organizationId: string; subjectId: string; enabled: boolean }
 
@@ -31,7 +31,7 @@ async function saveExisting(
 }
 
 async function createRow(supabase: AdminClient, target: Target): Promise<ActionResult> {
-  if (!target.enabled) return { success: false, error: NO_ROW_TO_TURN_OFF }
+  if (!target.enabled) return { success: false, error: VFR_RT_TEXT.noRowToTurnOff }
   const ready = await checkVfrRtReadiness(supabase, { ...target, partsConfig: {} })
   if (!ready.ok) return { success: false, error: ready.error }
   return writeExamConfig(supabase, {

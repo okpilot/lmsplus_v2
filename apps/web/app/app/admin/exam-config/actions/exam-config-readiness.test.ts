@@ -140,7 +140,7 @@ describe('checkEnableReadiness for the VFR RT subject', () => {
     [['Short: Part 1 (P1_ACRONYMS): 5 questions, 8 needed.']],
     [['Short: Part 2 (P2_DIALOG): 0 questions, 9 needed.', 'Topic P3_MC for Part 3 is missing.']],
   ])('fails with the short lines when a pool is short: %j', async (lines) => {
-    mockShortfalls.mockReturnValue(lines)
+    mockShortfalls.mockReturnValue(lines.map((text) => ({ kind: 'short', text })))
     const c = client(rtConfig(), { data: [], error: null }, RT)
     expect(await checkEnableReadiness(c, 'o', 's')).toEqual({
       success: false,

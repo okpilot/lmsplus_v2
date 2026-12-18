@@ -15,6 +15,8 @@ export type VfrRtPools = {
 
 type PoolTarget = { organizationId: string; subjectId: string; parts: VfrRtParts }
 
+type Read<T> = { ok: true; value: T } | { ok: false; message: string }
+
 // Question types per part, as start_vfr_rt_exam_session draws them.
 const P1_TYPES = ['short_answer']
 const P2_TYPES = ['dialog_fill']
@@ -26,7 +28,7 @@ async function countQuestions(
   supabase: SupabaseClient,
   filter: CountFilter,
   subtopicId?: string,
-): Promise<number | null> {
+): Promise<Read<number>> {
   let query = supabase
     .from('questions')
     .select('id', { count: 'exact', head: true })
@@ -35,13 +37,15 @@ async function countQuestions(
     .eq('topic_id', filter.topicId)
     .eq('status', 'active')
     .is('deleted_at', null)
-    .in('question_type', filter.types as never)
+    .in('question_type', filter.types)
   if (subtopicId) query = query.eq('subtopic_id', subtopicId)
   const { count, error } = await query
-  return error ? null : (count ?? 0)
+  return error ? { ok: false, message: error.message } : { ok: true, value: count ?? 0 }
 }
 
-async function readTopicIds(supabase: SupabaseClient, target: PoolTarget) {
+type TopicIds = { p1: string | null; p2: string | null; p3: string | null }
+
+async function readTopicIds(supabase: SupabaseClient, target: PoolTarget): Promise<Read<TopicIds>> {
   const { parts, subjectId } = target
   const codes = [parts.p1.topicCode, parts.p2.topicCode, parts.p3TopicCode]
   const { data, error } = await supabase
@@ -50,13 +54,23 @@ async function readTopicIds(supabase: SupabaseClient, target: PoolTarget) {
     .eq('subject_id', subjectId)
     .in('code', codes)
     .is('deleted_at', null)
-  if (error) return null
+  if (error) return { ok: false, message: error.message }
   const idOf = (code: string) => data?.find((t) => t.code === code)?.id ?? null
-  return { p1: idOf(parts.p1.topicCode), p2: idOf(parts.p2.topicCode), p3: idOf(parts.p3TopicCode) }
+  const value = {
+    p1: idOf(parts.p1.topicCode),
+    p2: idOf(parts.p2.topicCode),
+    p3: idOf(parts.p3TopicCode),
+  }
+  return { ok: true, value }
 }
 
-async function readSubtopics(supabase: SupabaseClient, p3TopicId: string | null) {
-  if (!p3TopicId) return []
+type SubtopicRow = { id: string; code: string; name: string }
+
+async function readSubtopics(
+  supabase: SupabaseClient,
+  p3TopicId: string | null,
+): Promise<Read<SubtopicRow[]>> {
+  if (!p3TopicId) return { ok: true, value: [] }
   const { data, error } = await supabase
     .from('easa_subtopics')
     .select('id, code, name')
@@ -64,7 +78,38 @@ async function readSubtopics(supabase: SupabaseClient, p3TopicId: string | null)
     .is('deleted_at', null)
     .order('sort_order')
     .order('code')
-  return error ? null : (data ?? [])
+  return error ? { ok: false, message: error.message } : { ok: true, value: data ?? [] }
+}
+
+type Haves = { h1: number; h2: number; subHave: number[] }
+
+async function readHaves(
+  supabase: SupabaseClient,
+  target: PoolTarget,
+  topics: { ids: TopicIds; subs: SubtopicRow[] },
+): Promise<Read<Haves>> {
+  const { ids, subs } = topics
+  const base = { organizationId: target.organizationId, subjectId: target.subjectId }
+  const countPart = (topicId: string | null, types: string[]) =>
+    topicId
+      ? countQuestions(supabase, { ...base, topicId, types })
+      : Promise.resolve<Read<number>>({ ok: true, value: 0 })
+  const results = await Promise.all([
+    countPart(ids.p1, P1_TYPES),
+    countPart(ids.p2, P2_TYPES),
+    ...subs.map((s) =>
+      ids.p3
+        ? countQuestions(supabase, { ...base, topicId: ids.p3, types: P3_TYPES }, s.id)
+        : Promise.resolve<Read<number>>({ ok: true, value: 0 }),
+    ),
+  ])
+  const counts: number[] = []
+  for (const r of results) {
+    if (!r.ok) return r
+    counts.push(r.value)
+  }
+  const [h1 = 0, h2 = 0, ...subHave] = counts
+  return { ok: true, value: { h1, h2, subHave } }
 }
 
 /**
@@ -75,32 +120,33 @@ export async function getVfrRtPools(
   supabase: SupabaseClient,
   target: PoolTarget,
 ): Promise<VfrRtPools | null> {
-  const { organizationId, subjectId, parts } = target
+  const { parts } = target
   const ids = await readTopicIds(supabase, target)
-  const subs = ids ? await readSubtopics(supabase, ids.p3) : null
-  if (!ids || !subs) return failed('topic or subtopic read')
-
-  const base = { organizationId, subjectId }
-  const countPart = (topicId: string | null, types: string[]) =>
-    topicId ? countQuestions(supabase, { ...base, topicId, types }) : Promise.resolve(0)
-  const [h1, h2, ...subHave] = await Promise.all([
-    countPart(ids.p1, P1_TYPES),
-    countPart(ids.p2, P2_TYPES),
-    ...subs.map((s) =>
-      ids.p3
-        ? countQuestions(supabase, { ...base, topicId: ids.p3, types: P3_TYPES }, s.id)
-        : Promise.resolve(0),
-    ),
-  ])
-  if (h1 === null || h2 === null || subHave.includes(null)) return failed('question count')
+  if (!ids.ok) return failed('topic read', ids.message)
+  const subsRead = await readSubtopics(supabase, ids.value.p3)
+  if (!subsRead.ok) return failed('subtopic read', subsRead.message)
+  const subs = subsRead.value
+  const haves = await readHaves(supabase, target, { ids: ids.value, subs })
+  if (!haves.ok) return failed('question count', haves.message)
+  const { h1, h2, subHave } = haves.value
 
   return {
     total: parts.p1.need + parts.p2.need + VFR_RT_P3_PER_SUBTOPIC * subs.length,
-    p1: { topicCode: parts.p1.topicCode, found: ids.p1 !== null, need: parts.p1.need, have: h1 },
-    p2: { topicCode: parts.p2.topicCode, found: ids.p2 !== null, need: parts.p2.need, have: h2 },
+    p1: {
+      topicCode: parts.p1.topicCode,
+      found: ids.value.p1 !== null,
+      need: parts.p1.need,
+      have: h1,
+    },
+    p2: {
+      topicCode: parts.p2.topicCode,
+      found: ids.value.p2 !== null,
+      need: parts.p2.need,
+      have: h2,
+    },
     p3: {
       topicCode: parts.p3TopicCode,
-      found: ids.p3 !== null,
+      found: ids.value.p3 !== null,
       subtopics: subs.map((s, i) => ({
         code: s.code,
         name: s.name,
@@ -111,8 +157,8 @@ export async function getVfrRtPools(
   }
 }
 
-function failed(what: string): null {
-  console.error(`[getVfrRtPools] ${what} read error`)
+function failed(what: string, message: string): null {
+  console.error(`[getVfrRtPools] ${what} read error:`, message)
   return null
 }
 
@@ -124,18 +170,30 @@ export function vfrRtSubtopicLine(s: SubtopicPool): string {
   return `Part 3, ${s.code} ${s.name}: ${s.have} questions, ${s.need} needed.`
 }
 
-function partShortfall(part: 1 | 2, pool: PartPool): string[] {
-  if (!pool.found) return [`Topic ${pool.topicCode} for Part ${part} is missing.`]
-  return pool.have < pool.need ? [`Short: ${vfrRtPartLine(part, pool)}`] : []
+export type VfrRtShortfall = { kind: 'missing' | 'short' | 'noSubtopics'; text: string }
+
+function partShortfall(part: 1 | 2, pool: PartPool): VfrRtShortfall[] {
+  if (!pool.found) {
+    return [{ kind: 'missing', text: `Topic ${pool.topicCode} for Part ${part} is missing.` }]
+  }
+  return pool.have < pool.need
+    ? [{ kind: 'short', text: `Short: ${vfrRtPartLine(part, pool)}` }]
+    : []
 }
 
-/** Texts for every pool that stops the exam from starting; empty when all pools are full. */
-export function vfrRtShortfalls(pools: VfrRtPools): string[] {
+/** Every pool that stops the exam from starting; empty when all pools are full. */
+export function vfrRtShortfalls(pools: VfrRtPools): VfrRtShortfall[] {
   const { p3 } = pools
-  const p3Lines = !p3.found
-    ? [`Topic ${p3.topicCode} for Part 3 is missing.`]
-    : p3.subtopics.length === 0
-      ? [`Part 3 (${p3.topicCode}) has no sub-topics. Add at least one.`]
-      : p3.subtopics.filter((s) => s.have < s.need).map((s) => `Short: ${vfrRtSubtopicLine(s)}`)
+  let p3Lines: VfrRtShortfall[]
+  if (!p3.found) {
+    p3Lines = [{ kind: 'missing', text: `Topic ${p3.topicCode} for Part 3 is missing.` }]
+  } else if (p3.subtopics.length === 0) {
+    const text = `Part 3 (${p3.topicCode}) has no sub-topics. Add at least one.`
+    p3Lines = [{ kind: 'noSubtopics', text }]
+  } else {
+    p3Lines = p3.subtopics
+      .filter((s) => s.have < s.need)
+      .map((s) => ({ kind: 'short', text: `Short: ${vfrRtSubtopicLine(s)}` }))
+  }
   return [...partShortfall(1, pools.p1), ...partShortfall(2, pools.p2), ...p3Lines]
 }

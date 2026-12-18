@@ -1,5 +1,10 @@
 import { requireAdmin } from '@/lib/auth/require-admin'
-import { getVfrRtPools, type VfrRtPools, vfrRtShortfalls } from '@/lib/queries/vfr-rt-pools'
+import {
+  getVfrRtPools,
+  type VfrRtPools,
+  type VfrRtShortfall,
+  vfrRtShortfalls,
+} from '@/lib/queries/vfr-rt-pools'
 import { resolveVfrRtParts, VFR_RT_SUBJECT_CODE } from '@/lib/vfr-rt/parts-config'
 import type { SubjectWithConfig } from './types'
 
@@ -9,7 +14,7 @@ export type VfrRtConfigView = {
   partsValid: boolean
   /** Null only when `partsValid` is false. */
   pools: VfrRtPools | null
-  shortfalls: string[]
+  shortfalls: VfrRtShortfall[]
 }
 
 /** Null when RT is not listed or a read fails (logged). */

@@ -197,7 +197,7 @@ describe('saveVfrRtExamConfig with an existing row', () => {
     ],
   ])('refuses to turn it on when pools are short: %j', async (lines) => {
     mockGetPools.mockResolvedValue(pools(4))
-    mockShortfalls.mockReturnValue(lines)
+    mockShortfalls.mockReturnValue(lines.map((text) => ({ kind: 'short', text })))
     const w = setup({ config: row() })
     expect(await saveVfrRtExamConfig(ENABLE)).toEqual({
       success: false,
@@ -263,7 +263,9 @@ describe('saveVfrRtExamConfig with no row', () => {
 
   it('refuses to create the row when pools are short', async () => {
     mockGetPools.mockResolvedValue(pools(4))
-    mockShortfalls.mockReturnValue(['Short: Part 1 (P1_ACRONYMS): 3 questions, 8 needed.'])
+    mockShortfalls.mockReturnValue([
+      { kind: 'short', text: 'Short: Part 1 (P1_ACRONYMS): 3 questions, 8 needed.' },
+    ])
     const w = setup({ config: { data: null, error: null } })
     expect(await saveVfrRtExamConfig(ENABLE)).toEqual({
       success: false,

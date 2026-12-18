@@ -366,7 +366,7 @@ describe('toggleExamConfig for the VFR RT subject', () => {
   ])('refuses to enable when a pool is short: %s', async (line) => {
     mockAdmin()
     mockGetPools.mockResolvedValue(FULL_POOLS)
-    mockShortfalls.mockReturnValue([line])
+    mockShortfalls.mockReturnValue([{ kind: 'short', text: line }])
     buildEnableChain({
       subjectCode: 'RT',
       configData: { id: CONFIG_ID, total_questions: 25, parts_config: {} },

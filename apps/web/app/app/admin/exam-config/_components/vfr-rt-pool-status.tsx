@@ -1,5 +1,6 @@
 import { Heading } from '@/components/ui/heading'
 import { vfrRtPartLine, vfrRtSubtopicLine } from '@/lib/queries/vfr-rt-pools'
+import { VFR_RT_TEXT } from '@/lib/vfr-rt/texts'
 import type { VfrRtConfigView } from '../vfr-rt-queries'
 
 type Props = { view: VfrRtConfigView | null }
@@ -30,11 +31,11 @@ function Message({ children }: Readonly<{ children: string }>) {
 export function VfrRtPoolStatus({ view }: Readonly<Props>) {
   let body: React.ReactNode
   if (!view) {
-    body = <Message>Failed to check VFR RT question pools</Message>
+    body = <Message>{VFR_RT_TEXT.poolsUnreadable}</Message>
   } else if (!view.pools) {
-    body = <Message>The VFR RT part settings saved for this school are not valid.</Message>
+    body = <Message>{VFR_RT_TEXT.partsInvalid}</Message>
   } else {
-    const missing = view.shortfalls.filter((line) => !line.startsWith('Short:'))
+    const missing = view.shortfalls.filter((s) => s.kind !== 'short')
     body = (
       <>
         <ul className="space-y-1 text-caption">
@@ -44,8 +45,8 @@ export function VfrRtPoolStatus({ view }: Readonly<Props>) {
             </li>
           ))}
         </ul>
-        {missing.map((line) => (
-          <Message key={line}>{line}</Message>
+        {missing.map((s) => (
+          <Message key={s.text}>{s.text}</Message>
         ))}
         {view.shortfalls.length === 0 && (
           <p className="text-label text-success">All question pools are full.</p>

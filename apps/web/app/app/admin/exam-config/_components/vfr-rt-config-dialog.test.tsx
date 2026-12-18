@@ -76,19 +76,19 @@ const FULL: VfrRtConfigView = {
 function shortP1(): VfrRtConfigView {
   const pools = fullPools()
   pools.p1.have = 5
-  return { ...FULL, pools, shortfalls: [SHORT_P1] }
+  return { ...FULL, pools, shortfalls: [{ kind: 'short', text: SHORT_P1 }] }
 }
 
 function shortP3(): VfrRtConfigView {
   const pools = fullPools()
   ;(pools.p3.subtopics[1] as { have: number }).have = 1
-  return { ...FULL, pools, shortfalls: [SHORT_P3] }
+  return { ...FULL, pools, shortfalls: [{ kind: 'short', text: SHORT_P3 }] }
 }
 
 function missingTopic(): VfrRtConfigView {
   const pools = fullPools()
   pools.p2 = { topicCode: 'P2_DIALOG', found: false, need: 9, have: 0 }
-  return { ...FULL, pools, shortfalls: [S11] }
+  return { ...FULL, pools, shortfalls: [{ kind: 'missing', text: S11 }] }
 }
 
 const INVALID: VfrRtConfigView = {

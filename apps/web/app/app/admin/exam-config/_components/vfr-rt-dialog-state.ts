@@ -1,11 +1,5 @@
+import { VFR_RT_TEXT } from '@/lib/vfr-rt/texts'
 import type { VfrRtConfigView } from '../vfr-rt-queries'
-
-export const VFR_RT_TEXT = {
-  noRowToTurnOff: 'There is no VFR RT exam to turn off. Turn on exam mode to save.',
-  poolsUnreadable: 'Failed to check VFR RT question pools',
-  partsInvalid: 'The VFR RT part settings saved for this school are not valid.',
-  cannotTurnOn: 'Exam mode cannot be turned on. Add the missing questions first.',
-} as const
 
 export type SaveBlock = {
   /** Text shown next to Save. Null when Save is allowed or the reason sits under the switch. */

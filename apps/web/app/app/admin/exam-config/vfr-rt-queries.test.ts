@@ -74,14 +74,15 @@ describe('getVfrRtConfigView', () => {
   })
 
   it('checks the default parts when the school has no RT row', async () => {
-    mockShortfalls.mockReturnValue(['Short: Part 1 (P1_ACRONYMS): 5 questions, 8 needed.'])
+    const short = { kind: 'short', text: 'Short: Part 1 (P1_ACRONYMS): 5 questions, 8 needed.' }
+    mockShortfalls.mockReturnValue([short])
     const s = setup({ data: null, error: null })
     const view = await getVfrRtConfigView([subject('a', '010'), RT])
     expect(view).toEqual({
       subjectId: 'subj-rt',
       partsValid: true,
       pools: POOLS,
-      shortfalls: ['Short: Part 1 (P1_ACRONYMS): 5 questions, 8 needed.'],
+      shortfalls: [short],
     })
     expect(mockGetPools).toHaveBeenCalledWith(s.supabase, {
       organizationId: ORG,

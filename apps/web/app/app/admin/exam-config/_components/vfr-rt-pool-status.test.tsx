@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { VfrRtPools } from '@/lib/queries/vfr-rt-pools'
+import type { VfrRtPools, VfrRtShortfall } from '@/lib/queries/vfr-rt-pools'
 import type { VfrRtConfigView } from '../vfr-rt-queries'
 import { VfrRtPoolStatus } from './vfr-rt-pool-status'
 
@@ -21,7 +21,11 @@ function pools(over: Partial<VfrRtPools> = {}): VfrRtPools {
   }
 }
 
-function view(p: VfrRtPools | null, shortfalls: string[] = [], partsValid = true): VfrRtConfigView {
+function view(
+  p: VfrRtPools | null,
+  shortfalls: VfrRtShortfall[] = [],
+  partsValid = true,
+): VfrRtConfigView {
   return { subjectId: 's', partsValid, pools: p, shortfalls }
 }
 
@@ -40,7 +44,11 @@ describe('VfrRtPoolStatus', () => {
   it('starts a short line with the word Short so colour is not the only signal', () => {
     const p = pools({ p1: { topicCode: 'P1_ACRONYMS', found: true, need: 8, have: 5 } })
     render(
-      <VfrRtPoolStatus view={view(p, ['Short: Part 1 (P1_ACRONYMS): 5 questions, 8 needed.'])} />,
+      <VfrRtPoolStatus
+        view={view(p, [
+          { kind: 'short', text: 'Short: Part 1 (P1_ACRONYMS): 5 questions, 8 needed.' },
+        ])}
+      />,
     )
     expect(
       screen.getByText('Short: Part 1 (P1_ACRONYMS): 5 questions, 8 needed.'),
@@ -53,7 +61,9 @@ describe('VfrRtPoolStatus', () => {
     p.p3.subtopics = [{ code: 'P3_EMERGENCY', name: 'Emergency', need: 2, have: 1 }]
     render(
       <VfrRtPoolStatus
-        view={view(p, ['Short: Part 3, P3_EMERGENCY Emergency: 1 questions, 2 needed.'])}
+        view={view(p, [
+          { kind: 'short', text: 'Short: Part 3, P3_EMERGENCY Emergency: 1 questions, 2 needed.' },
+        ])}
       />,
     )
     expect(
@@ -63,7 +73,11 @@ describe('VfrRtPoolStatus', () => {
 
   it('says a topic is missing', () => {
     const p = pools({ p2: { topicCode: 'P2_Q', found: false, need: 9, have: 0 } })
-    render(<VfrRtPoolStatus view={view(p, ['Topic P2_Q for Part 2 is missing.'])} />)
+    render(
+      <VfrRtPoolStatus
+        view={view(p, [{ kind: 'missing', text: 'Topic P2_Q for Part 2 is missing.' }])}
+      />,
+    )
     expect(screen.getByText('Topic P2_Q for Part 2 is missing.')).toBeInTheDocument()
   })
 
@@ -71,7 +85,11 @@ describe('VfrRtPoolStatus', () => {
     const p = pools()
     p.p3.subtopics = []
     render(
-      <VfrRtPoolStatus view={view(p, ['Part 3 (P3_MC) has no sub-topics. Add at least one.'])} />,
+      <VfrRtPoolStatus
+        view={view(p, [
+          { kind: 'noSubtopics', text: 'Part 3 (P3_MC) has no sub-topics. Add at least one.' },
+        ])}
+      />,
     )
     expect(
       screen.getByText('Part 3 (P3_MC) has no sub-topics. Add at least one.'),
