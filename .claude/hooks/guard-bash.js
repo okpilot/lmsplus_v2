@@ -58,7 +58,9 @@
  * (`exec -c`, `--shell-mode`, `--call`, `exec sh -c`) which is parsed as its own command.
  * Not covered: `node .../@playwright/test/cli.js test`, a package script elsewhere that
  * calls playwright, a command in a variable, shell aliases, an unknown option whose value looks like a spec path,
- * an e2e script behind `npx`, a shell behind `npx -p <pkg>`.
+ * an e2e script behind `npx`, a shell behind `npx -p <pkg>`, a spec argument whose `.` is read as a regex wildcard by
+ * Playwright (dots in place of letters; deliberate obfuscation; check: 320 real spec paths as unanchored gi regexes
+ * give 0 cross-matches), a command run through a package runner (`pnpm exec ...`, `npx ...`) is not re-checked: #2214.
  */
 
 // ---- #1901: shell-style split into simple commands + per-command refusals ----
@@ -782,6 +784,18 @@ const PW_VALUE_OPTS = new Set([
   '--test-list',
   '--test-list-invert',
   '--browser',
+  '--add-reporter',
+  '--run-agents',
+  '--ui-host',
+  '--ui-port',
+  '--update-source-method',
+])
+const PW_OPTIONAL_VALUE_OPTS = new Set([
+  '--shuffle',
+  '-u',
+  '--update-snapshots',
+  '--only-changed',
+  '--debug',
 ])
 const RUNNER_SUBS = new Set(['exec', 'dlx', 'x'])
 const NPX_LIKE = new Set(['npx', 'pnpx', 'bunx'])
@@ -854,6 +868,12 @@ function namesOnlySpecs(pwArgs) {
     if (a === '--list' || a === '--help' || a === '-h') return true
     if (a.startsWith('-')) {
       if (PW_VALUE_OPTS.has(a)) i++
+      else if (
+        PW_OPTIONAL_VALUE_OPTS.has(a) &&
+        pwArgs[i + 1] !== undefined &&
+        !pwArgs[i + 1].startsWith('-')
+      )
+        i++
     } else pos.push(a)
   }
   return pos.length > 0 && pos.every((a) => SPEC_ARG.test(a))

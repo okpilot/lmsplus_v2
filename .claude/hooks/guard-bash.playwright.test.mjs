@@ -202,7 +202,63 @@ allows('exec sh -c with one spec', `${W} exec sh -c "playwright test e2e/a.spec.
 
 // GROUP: guard-bash-playwright-off
 test('refusal text names the = form for optional-value options', () => {
-  const r = run(`${W} exec playwright test --update-snapshots all e2e/x.spec.ts`)
+  const r = run(`${W} exec playwright test --update-snapshots e2e/x.spec.ts`)
   assert.equal(r.status, 2)
   assert.match(r.stderr, /--update-snapshots=all/)
 })
+
+// Optional-value options without `=` take the next word as their value: the spec is consumed.
+// GROUP: guard-bash-playwright-off, guard-bash-playwright-optional-value
+blocks('--shuffle takes the spec as its value', `${W} exec playwright test --shuffle e2e/a.spec.ts`)
+// GROUP: guard-bash-playwright-off, guard-bash-playwright-optional-value
+blocks(
+  'e2e:redteam --shuffle takes the spec as its value',
+  `${W} e2e:redteam --shuffle e2e/redteam/a.spec.ts`,
+)
+// GROUP: guard-bash-playwright-off, guard-bash-playwright-optional-value
+blocks('--debug takes the spec as its value', `${W} exec playwright test --debug e2e/a.spec.ts`)
+// GROUP: guard-bash-playwright-off, guard-bash-playwright-optional-value
+blocks(
+  '--only-changed takes the spec as its value',
+  `${W} exec playwright test --only-changed e2e/a.spec.ts`,
+)
+// Required-value options missing from the value table.
+// GROUP: guard-bash-playwright-off
+blocks(
+  '--add-reporter takes the spec as its value',
+  `${W} exec playwright test --add-reporter e2e/a.spec.ts`,
+)
+
+// GROUP: guard-bash-always-blocks
+allows('--ui-port value before one spec', `${W} exec playwright test --ui-port 9323 e2e/a.spec.ts`)
+// GROUP: guard-bash-always-blocks
+allows(
+  '--add-reporter value before one spec',
+  `${W} exec playwright test --add-reporter list e2e/a.spec.ts`,
+)
+// GROUP: guard-bash-always-blocks
+allows(
+  '--shuffle in the = form with one spec',
+  `${W} exec playwright test --shuffle=1 e2e/a.spec.ts`,
+)
+// GROUP: guard-bash-always-blocks
+allows(
+  '--ui-host value before one spec',
+  `${W} exec playwright test --ui-host 0.0.0.0 e2e/a.spec.ts`,
+)
+// GROUP: guard-bash-always-blocks
+allows(
+  '--run-agents value before one spec',
+  `${W} exec playwright test --run-agents none e2e/a.spec.ts`,
+)
+// GROUP: guard-bash-always-blocks
+allows(
+  '--update-source-method value before one spec',
+  `${W} exec playwright test --update-source-method patch e2e/a.spec.ts`,
+)
+
+// GROUP: guard-bash-always-blocks
+allows(
+  '--update-snapshots with a separate value before one spec',
+  `${W} exec playwright test --update-snapshots all e2e/x.spec.ts`,
+)

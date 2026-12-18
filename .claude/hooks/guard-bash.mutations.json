@@ -1135,6 +1135,18 @@
         "refuses a Playwright run naming no spec: bracket glob spec"
       ],
       "note": "SPEC_ARG accepts glob characters: a glob naming many spec files passes."
+    },
+    {
+      "id": "guard-bash-playwright-optional-value",
+      "find": "PW_OPTIONAL_VALUE_OPTS.has(a) &&",
+      "replace": "PW_OPTIONAL_VALUE_OPTS.has(a) && false &&",
+      "expectRed": [
+        "refuses a Playwright run naming no spec: --shuffle takes the spec as its value",
+        "refuses a Playwright run naming no spec: e2e:redteam --shuffle takes the spec as its value",
+        "refuses a Playwright run naming no spec: --debug takes the spec as its value",
+        "refuses a Playwright run naming no spec: --only-changed takes the spec as its value"
+      ],
+      "note": "An optional-value option written without `=` stops consuming the next word: the spec is read as a spec and the run passes."
     }
   ],
   "notEncoded": [
