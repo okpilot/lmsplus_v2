@@ -112,6 +112,11 @@ describe('getVfrRtExamQuestionCount', () => {
     expect(await getVfrRtExamQuestionCount('s1')).toBeNull()
   })
 
+  it('returns null when the Part 1 topic code is malformed even if counts and the Part 3 topic are valid', async () => {
+    stubTables({ config: config({ part1: { topic_code: '' }, part3: { topic_code: 'P3_OK' } }) })
+    expect(await getVfrRtExamQuestionCount('s1')).toBeNull()
+  })
+
   it.each([
     ['config', { config: { data: null, error: { message: 'boom' } } }],
     ['topic', { config: config({}), topic: { data: null, error: { message: 'boom' } } }],

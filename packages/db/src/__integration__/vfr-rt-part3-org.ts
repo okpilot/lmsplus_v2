@@ -33,9 +33,13 @@ export type Part3Org = {
   studentId: string
   studentEmail: string
   studentPassword: string
+  adminEmail: string
+  adminPassword: string
   userIds: string[]
   studentClient: SupabaseClient
   rtSubjectId: string
+  p1TopicId: string
+  p2TopicId: string
   p3TopicId: string
   subtopicIds: Awaited<ReturnType<typeof getP3Subtopics>>
   /** question id -> subtopic code, for the 8 Part 3 questions. */
@@ -82,6 +86,8 @@ async function createPart3Users(tag: string) {
     studentClient,
     studentEmail: email('student'),
     studentPassword: password,
+    adminEmail: email('admin'),
+    adminPassword: password,
   }
 }
 
@@ -140,8 +146,16 @@ async function insertRtExamConfig(orgId: string, rtSubjectId: string) {
 
 export async function createPart3Org(tag: string): Promise<Part3Org> {
   const refs = await getRtRefs()
-  const { orgId, adminId, studentId, studentClient, studentEmail, studentPassword } =
-    await createPart3Users(tag)
+  const {
+    orgId,
+    adminId,
+    studentId,
+    studentClient,
+    studentEmail,
+    studentPassword,
+    adminEmail,
+    adminPassword,
+  } = await createPart3Users(tag)
   const userIds = [adminId, studentId]
   const cleanup = () => cleanupTestData({ admin, orgId, userIds })
   try {
@@ -156,9 +170,13 @@ export async function createPart3Org(tag: string): Promise<Part3Org> {
       studentId,
       studentEmail,
       studentPassword,
+      adminEmail,
+      adminPassword,
       userIds,
       studentClient,
       rtSubjectId: refs.rtSubjectId,
+      p1TopicId: refs.p1TopicId,
+      p2TopicId: refs.p2TopicId,
       p3TopicId: refs.p3TopicId,
       ...pool,
       cleanup,

@@ -4,37 +4,8 @@ import { ToggleExamConfigSchema } from '@repo/db/schema'
 import { revalidatePath } from 'next/cache'
 import type { ActionResult } from '@/lib/action-result'
 import { requireAdmin } from '@/lib/auth/require-admin'
-import { examConfigWriteError } from './exam-config-in-use'
-import { type AdminClient, checkEnableReadiness } from './exam-config-readiness'
-
-async function applyEnabled(
-  supabase: AdminClient,
-  target: { organizationId: string; subjectId: string; enabled: boolean },
-): Promise<ActionResult> {
-  const { organizationId, subjectId, enabled } = target
-  const { data, error } = await supabase
-    .from('exam_configs')
-    .update({
-      enabled,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('organization_id', organizationId)
-    .eq('subject_id', subjectId)
-    .is('deleted_at', null)
-    .select('id')
-
-  if (error) {
-    console.error('[toggleExamConfig] Update error:', error.message)
-    return {
-      success: false,
-      error: examConfigWriteError(error.message, 'Failed to update exam status'),
-    }
-  }
-  if (!data?.length) {
-    return { success: false, error: 'Config not found' }
-  }
-  return { success: true }
-}
+import { checkEnableReadiness } from './exam-config-readiness'
+import { applyEnabled } from './exam-config-write'
 
 export async function toggleExamConfig(input: unknown): Promise<ActionResult> {
   const parsed = ToggleExamConfigSchema.safeParse(input)

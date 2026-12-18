@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mockRevalidatePath = vi.hoisted(() => vi.fn())
 const mockRequireAdmin = vi.hoisted(() => vi.fn())
 const mockRpc = vi.hoisted(() => vi.fn())
+const mockFrom = vi.hoisted(() => vi.fn())
 
 vi.mock('next/cache', () => ({ revalidatePath: mockRevalidatePath }))
 vi.mock('@/lib/auth/require-admin', () => ({ requireAdmin: mockRequireAdmin }))
@@ -17,13 +18,22 @@ import { upsertExamConfig } from './upsert-exam-config'
 
 const SUBJECT_ID = '00000000-0000-4000-a000-000000000001'
 const CONFIG_ID = '00000000-0000-4000-a000-000000000099'
-const SUPABASE = { __marker: 'supabase', rpc: mockRpc }
+const SUPABASE = { __marker: 'supabase', rpc: mockRpc, from: mockFrom }
 
-function mockAdmin() {
+function subjectLookup(result: { data: unknown; error: { message: string } | null }) {
+  mockFrom.mockImplementation(() => ({
+    select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve(result) }) }),
+  }))
+}
+
+function mockAdmin(
+  subject: Parameters<typeof subjectLookup>[0] = { data: { code: '010' }, error: null },
+) {
   mockRequireAdmin.mockResolvedValue({
     supabase: SUPABASE,
     organizationId: 'org-001',
   })
+  subjectLookup(subject)
 }
 
 const VALID_INPUT = {
@@ -175,5 +185,31 @@ describe('upsertExamConfig exam_config_in_use refusal (AC-56)', () => {
     expect(result.success).toBe(false)
     if (result.success) return
     expect(result.error).toBe('Failed to save exam configuration')
+  })
+})
+
+describe('upsertExamConfig for the VFR RT subject', () => {
+  it('refuses the generic save and tells the admin to use the VFR RT form', async () => {
+    mockAdmin({ data: { code: 'RT' }, error: null })
+    mockRpc.mockResolvedValue({ data: CONFIG_ID, error: null })
+
+    const result = await upsertExamConfig(VALID_INPUT)
+
+    expect(result).toEqual({
+      success: false,
+      error: 'VFR RT exam settings are fixed. Use the VFR RT form.',
+    })
+    expect(mockRpc).not.toHaveBeenCalled()
+    expect(mockRevalidatePath).not.toHaveBeenCalled()
+  })
+
+  it('fails with the save text when the subject cannot be read', async () => {
+    mockAdmin({ data: null, error: { message: 'boom' } })
+    mockRpc.mockResolvedValue({ data: CONFIG_ID, error: null })
+
+    const result = await upsertExamConfig(VALID_INPUT)
+
+    expect(result).toEqual({ success: false, error: 'Failed to save exam configuration' })
+    expect(mockRpc).not.toHaveBeenCalled()
   })
 })

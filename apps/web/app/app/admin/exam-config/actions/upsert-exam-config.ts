@@ -4,7 +4,9 @@ import { UpsertExamConfigSchema } from '@repo/db/schema'
 import { revalidatePath } from 'next/cache'
 import type { ActionResult } from '@/lib/action-result'
 import { requireAdmin } from '@/lib/auth/require-admin'
-import { examConfigWriteError } from './exam-config-in-use'
+import { VFR_RT_SUBJECT_CODE } from '@/lib/vfr-rt/parts-config'
+import { getSubjectCode } from './exam-config-subject'
+import { writeExamConfig } from './exam-config-write'
 
 export async function upsertExamConfig(input: unknown): Promise<ActionResult> {
   const parsed = UpsertExamConfigSchema.safeParse(input)
@@ -14,30 +16,25 @@ export async function upsertExamConfig(input: unknown): Promise<ActionResult> {
   const { subjectId, enabled, totalQuestions, timeLimitSeconds, passMark, distributions } =
     parsed.data
 
-  const { data, error } = await supabase.rpc('upsert_exam_config', {
-    p_subject_id: subjectId,
-    p_enabled: enabled,
-    p_total_questions: totalQuestions,
-    p_time_limit_seconds: timeLimitSeconds,
-    p_pass_mark: passMark,
-    p_distributions: distributions.map((d) => ({
+  const subject = await getSubjectCode(supabase, subjectId)
+  if (!subject.ok) return { success: false, error: 'Failed to save exam configuration' }
+  if (subject.code === VFR_RT_SUBJECT_CODE) {
+    return { success: false, error: 'VFR RT exam settings are fixed. Use the VFR RT form.' }
+  }
+
+  const result = await writeExamConfig(supabase, {
+    subjectId,
+    enabled,
+    totalQuestions,
+    timeLimitSeconds,
+    passMark,
+    distributions: distributions.map((d) => ({
       topic_id: d.topicId,
       subtopic_id: d.subtopicId ?? null,
       question_count: d.questionCount,
     })),
   })
-
-  if (error) {
-    console.error('[upsertExamConfig] RPC error:', error.message)
-    return {
-      success: false,
-      error: examConfigWriteError(error.message, 'Failed to save exam configuration'),
-    }
-  }
-  if (!data) {
-    console.error('[upsertExamConfig] RPC returned no config_id')
-    return { success: false, error: 'Failed to save exam configuration' }
-  }
+  if (!result.success) return result
 
   revalidatePath('/app/admin/exam-config')
   return { success: true }
