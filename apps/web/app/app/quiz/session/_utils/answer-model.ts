@@ -247,7 +247,21 @@ function onEnded(m: QuestionModel, kind: Ended, ev: { seq: number; refusal?: Ref
 function onReadBack(m: QuestionModel, e: Extract<Event, { type: 'readBack' }>, i: Inputs): Out {
   const none: Out = { model: m, effects: [] }
   const { result } = e
-  if (e.epoch !== m.epoch || m.state?.kind !== 'unknown' || result.kind !== 'draft') return none
+  const st = m.state
+  if (
+    e.epoch === m.epoch &&
+    st?.kind === 'unknown' &&
+    m.resolvesAs === 'continued' &&
+    m.acknowledged === undefined &&
+    result.kind === 'none' &&
+    !m.sends.some((x) => x.pending)
+  ) {
+    const newId = st.notSent?.id ?? m.screen?.selectedOptionId
+    const state: AnswerState = { kind: 'continued', newId, oldId: undefined }
+    const model = { ...m, sends: [], screen: undefined, saved: false, state, resolvesAs: undefined }
+    return { model, effects: [] }
+  }
+  if (e.epoch !== m.epoch || st?.kind !== 'unknown' || result.kind !== 'draft') return none
   const v: Draft = { selectedOptionId: result.optionId }
   if (!candidates(m).some((c) => sameDraft(c, v))) return none
   if (sbHolds(m, v)) {

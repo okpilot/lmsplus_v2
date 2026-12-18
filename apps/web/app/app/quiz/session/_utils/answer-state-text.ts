@@ -30,7 +30,7 @@ export const ANSWER_STATE_TEXT = {
   continuedChange: (a: Args) =>
     `You continued without sending ${ref(a.nu, 'new', false)}. ${ref(a.old, 'old', true)} still counts.`,
   continuedFirst: (a: Args) =>
-    `You continued without sending ${ref(a.nu, 'new', false)}. This question has no answer.`,
+    `You continued without sending ${ref(a.nu, 'new', false)}. This question has no answer. Answer this question again.`,
   unknownChange: (a: Args) =>
     `We cannot tell if ${ref(a.old, 'old', false)} or ${ref(a.nu, 'new', false)} counts${lead(a.reason)} ${a.action}`,
   unknownFirst: (a: Args) =>

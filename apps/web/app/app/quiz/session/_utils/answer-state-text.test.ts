@@ -63,7 +63,7 @@ describe('answerStateText — continued', () => {
 
   it('P1: a first answer continued without has no answer', () => {
     expect(text({ kind: 'continued', newId: 'b' })).toBe(
-      'You continued without sending answer B. This question has no answer.',
+      'You continued without sending answer B. This question has no answer. Answer this question again.',
     )
   })
 })

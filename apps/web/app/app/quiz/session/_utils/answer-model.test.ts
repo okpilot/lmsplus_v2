@@ -309,3 +309,90 @@ describe('answer model — change in progress', () => {
     expect(effects).toContainEqual({ closeChange: true })
   })
 })
+
+describe('answer model — a first answer continued without that reads back as none', () => {
+  const firstSkipped: Event[] = [
+    { type: 'record', answer: answer('b') },
+    { type: 'sent', draft: draft('b'), seq: 1, pin: false },
+    { type: 'thrown', seq: 1 },
+    { type: 'skipped', seq: 1 },
+  ]
+  const readBack = (base: Event[], result: Record<string, unknown>, inputs = {}) => {
+    const first = run(base, inputs)
+    const out = run([...base, { type: 'readBack', epoch: first.model.epoch, result }], inputs)
+    return { first, ...out }
+  }
+
+  it('ends as a continued first answer: question open, no answer', () => {
+    const { first, model, effects } = readBack(firstSkipped, { kind: 'none' })
+    expect(model.state).toEqual({ kind: 'continued', newId: 'b', oldId: undefined })
+    expect(model.screen).toBeUndefined()
+    expect(model.saved).toBe(false)
+    expect(model.sends).toEqual([])
+    expect(model.resolvesAs).toBeUndefined()
+    expect(model.epoch).toBeGreaterThan(first.model.epoch)
+    expect(has(effects, 'pin')).toBe(false)
+    expect(has(effects, 'readBack')).toBe(false)
+  })
+
+  it('names the answer that was not sent when a later answer was also skipped', () => {
+    const { model } = readBack(
+      [
+        { type: 'record', answer: answer('b') },
+        { type: 'sent', draft: draft('b'), seq: 1, pin: false },
+        { type: 'thrown', seq: 1 },
+        { type: 'skipped', seq: 1 },
+        { type: 'record', answer: answer('c') },
+        { type: 'sent', draft: draft('c'), seq: 2, pin: false },
+        { type: 'skipped', seq: 2 },
+      ],
+      { kind: 'none' },
+    )
+    expect(model.state).toEqual({ kind: 'continued', newId: 'c', oldId: undefined })
+  })
+
+  it('stays unknown while an earlier send is still pending', () => {
+    const base: Event[] = [
+      { type: 'record', answer: answer('b') },
+      { type: 'sent', draft: draft('b'), seq: 1, pin: false },
+      { type: 'record', answer: answer('c') },
+      { type: 'sent', draft: draft('c'), seq: 2, pin: false },
+      { type: 'thrown', seq: 2 },
+      { type: 'skipped', seq: 2 },
+    ]
+    const { model } = readBack(base, { kind: 'none' })
+    expect(model.state?.kind).toBe('unknown')
+    expect(model.sends).toContainEqual(expect.objectContaining({ seq: 1, pending: true }))
+  })
+
+  it('stays unknown for a changed answer that has an acknowledged answer', () => {
+    const { model } = readBack(
+      [seedA, ...change('b', 2), { type: 'thrown', seq: 2 }, { type: 'skipped', seq: 2 }],
+      { kind: 'none' },
+    )
+    expect(model.state?.kind).toBe('unknown')
+    expect(model.screen).toEqual(answer('b'))
+  })
+
+  it('unlocks the question as continued after the read-back', () => {
+    const base: Event[] = [...firstSkipped, { type: 'lock' }]
+    const first = run(base)
+    const { model } = run([
+      ...base,
+      { type: 'readBack', epoch: first.model.epoch, result: { kind: 'none' } },
+      { type: 'unlock' },
+    ])
+    expect(model.resolving).toBeUndefined()
+    expect(model.state).toEqual({ kind: 'continued', newId: 'b', oldId: undefined })
+  })
+
+  it('stays unknown when the read is unreachable', () => {
+    const { model } = readBack(firstSkipped, { kind: 'unreachable' })
+    expect(model.state?.kind).toBe('unknown')
+  })
+
+  it('stays unknown when the stored answer is another one', () => {
+    const { model } = readBack(firstSkipped, { kind: 'other' })
+    expect(model.state?.kind).toBe('unknown')
+  })
+})
