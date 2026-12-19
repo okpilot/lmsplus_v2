@@ -29,7 +29,9 @@ function pointerBody(file) {
 // CONTROL: green
 // GROUP: check-rule-duplicates-always-blocks
 test('the repo at HEAD holds no rule sentence of 10+ words in two files', () => {
-  const { status, stderr, stdout } = runNode('check-rule-duplicates', [GUARD], { cwd: ROOT })
+  const { status, stderr, stdout } = runNode('check-rule-duplicates', [GUARD, '--all'], {
+    cwd: ROOT,
+  })
   assert.equal(status, 0, `${stderr}\n${stdout}`)
 })
 
@@ -49,3 +51,24 @@ for (const file of ['.claude/agents/plan-critic.md', '.claude/agents/code-review
     assert.doesNotMatch(body[0], /git grep/)
   })
 }
+
+// AC17
+test('the two pointer lines hold no <ref> value and differ; the section defines <ref> for both review kinds', () => {
+  const [plan] = pointerBody('.claude/agents/plan-critic.md')
+  const [code] = pointerBody('.claude/agents/code-review-skill.md')
+  assert.doesNotMatch(plan, /<ref>/)
+  assert.doesNotMatch(code, /<ref>/)
+  assert.notEqual(plan, code)
+  const text = readFileSync(join(ROOT, '.claude/skills/review-gate/agent-workflow.md'), 'utf8')
+  const lines = text.split('\n')
+  const start = lines.findIndex((l) => l === `### ${SECTION}`)
+  assert.notEqual(start, -1)
+  const rest = lines.slice(start + 1)
+  const end = rest.findIndex((l) => /^#{1,6} /.test(l))
+  const body = (end === -1 ? rest : rest.slice(0, end)).join('\n')
+  assert.match(body, /<ref>/)
+  assert.match(body, /code review/i)
+  assert.match(body, /plan review/i)
+  assert.match(body, /branch under review/)
+  assert.match(body, /base the brief names/)
+})
