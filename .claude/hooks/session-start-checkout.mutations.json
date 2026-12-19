@@ -1,0 +1,40 @@
+{
+  "_": "Planted controls: each disables one check of the SessionStart main-checkout hook.",
+  "target": ".claude/hooks/session-start-checkout.js",
+  "suites": [".claude/hooks/session-start-checkout.test.mjs"],
+  "mutations": [
+    {
+      "id": "session-start-branch-check-disabled",
+      "find": "if (branch !== 'master') {",
+      "replace": "if (branch === '__never__') {",
+      "expectRed": [
+        "AC2: warns with JSON when the main checkout is on another branch",
+        "AC3: warns \"detached HEAD\" when the main checkout is detached"
+      ],
+      "note": "A non-master main checkout passes silently."
+    },
+    {
+      "id": "session-start-behind-check-disabled",
+      "find": "if (behind > 0) {",
+      "replace": "if (behind > 1e9) {",
+      "expectRed": [
+        "AC4: warns \"2 commits behind\" when master is 2 commits behind origin/master"
+      ],
+      "note": "A stale master passes silently."
+    },
+    {
+      "id": "session-start-fetch-failure-swallowed",
+      "find": "warnings.push('Could not fetch origin/master. Not verified: main checkout is up to date.')",
+      "replace": "void 0",
+      "expectRed": ["AC5: warns \"Not verified\" when origin is unreachable"],
+      "note": "An unreachable origin passes silently."
+    },
+    {
+      "id": "session-start-checks-session-dir",
+      "find": "main = path.dirname(common)",
+      "replace": "main = SESSION_ROOT",
+      "expectRed": ["AC6: checks the main checkout, not the linked work tree it runs from"],
+      "note": "A session in a work tree checks the work tree instead of the main checkout."
+    }
+  ]
+}
