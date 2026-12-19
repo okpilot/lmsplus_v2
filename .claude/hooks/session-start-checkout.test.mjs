@@ -57,6 +57,8 @@ function runHook(sessionRoot) {
   return { status: r.status, stdout: r.stdout, stderr: r.stderr }
 }
 
+// CONTROL: green
+// GROUP: session-start-checkout-always-blocks
 test('AC1: stays silent with exit 0 when main is on master and equal to origin/master', () => {
   const f = makeFixture()
   const r = runHook(f.main)
@@ -64,6 +66,8 @@ test('AC1: stays silent with exit 0 when main is on master and equal to origin/m
   assert.equal(r.stdout, '')
 })
 
+// CONTROL: red
+// GROUP: session-start-checkout-always-passes, session-start-branch-check-disabled
 test('AC2: warns with JSON when the main checkout is on another branch', () => {
   const f = makeFixture()
   git(f.main, 'checkout', '-q', '-b', 'lab/some-branch')
@@ -76,6 +80,7 @@ test('AC2: warns with JSON when the main checkout is on another branch', () => {
   assert.equal(out.hookSpecificOutput.additionalContext, out.systemMessage)
 })
 
+// GROUP: session-start-checkout-always-passes, session-start-branch-check-disabled
 test('AC3: warns "detached HEAD" when the main checkout is detached', () => {
   const f = makeFixture()
   git(f.main, 'checkout', '-q', '--detach')
@@ -84,6 +89,7 @@ test('AC3: warns "detached HEAD" when the main checkout is detached', () => {
   assert.match(JSON.parse(r.stdout).systemMessage, /detached HEAD/)
 })
 
+// GROUP: session-start-checkout-always-passes, session-start-behind-check-disabled
 test('AC4: warns "2 commits behind" when master is 2 commits behind origin/master', () => {
   const f = makeFixture()
   commit(f.other, 'b')
@@ -94,6 +100,7 @@ test('AC4: warns "2 commits behind" when master is 2 commits behind origin/maste
   assert.match(JSON.parse(r.stdout).systemMessage, /2 commits behind/)
 })
 
+// GROUP: session-start-checkout-always-passes, session-start-fetch-failure-swallowed
 test('AC5: warns "Not verified" when origin is unreachable', () => {
   const f = makeFixture()
   git(f.main, 'remote', 'set-url', 'origin', path.join(f.root, 'missing.git'))
@@ -102,6 +109,7 @@ test('AC5: warns "Not verified" when origin is unreachable', () => {
   assert.match(JSON.parse(r.stdout).systemMessage, /Not verified/)
 })
 
+// GROUP: session-start-checkout-always-blocks, session-start-checks-session-dir
 test('AC6: checks the main checkout, not the linked work tree it runs from', () => {
   const f = makeFixture()
   const wt = path.join(f.root, 'wt')
