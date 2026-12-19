@@ -44,7 +44,9 @@
         "AC2: warns with JSON when the main checkout is on another branch",
         "AC3: warns \"detached HEAD\" when the main checkout is detached",
         "AC4: warns \"2 commits behind\" when master is 2 commits behind origin/master",
-        "AC5: warns \"Not verified\" when origin is unreachable"
+        "AC5: warns \"Not verified\" when origin is unreachable",
+        "AC8: warns \"Not verified\" naming \"worktree list\" when the session root is not a git repo",
+        "AC11: warns \"Not verified\" naming \"rev-list\" when rev-list fails on a master checkout"
       ],
       "note": "Every warning is dropped; stdout is always empty."
     },
@@ -77,7 +79,7 @@
     },
     {
       "id": "session-start-git-env-dropped",
-      "find": "env: GIT_ENV, ",
+      "find": "env: GIT_ENV,",
       "replace": "",
       "expectRed": ["AC10: every git call runs with GIT_TERMINAL_PROMPT=0"],
       "note": "Git may wait on a credential prompt."

@@ -164,7 +164,7 @@ function makeShim(root, { failSubcommand } = {}) {
   return { PATH: `${bin}${path.delimiter}${process.env.PATH}`, log }
 }
 
-// GROUP: session-start-failure-path-silent
+// GROUP: session-start-failure-path-silent, session-start-checkout-always-passes
 test('AC8: warns "Not verified" naming "worktree list" when the session root is not a git repo', () => {
   const f = makeFixture()
   const plain = path.join(f.root, 'plain')
@@ -196,7 +196,7 @@ test('AC10: every git call runs with GIT_TERMINAL_PROMPT=0', () => {
   assert.deepEqual([...new Set(values)], ['0'])
 })
 
-// GROUP: session-start-failure-path-silent
+// GROUP: session-start-failure-path-silent, session-start-checkout-always-passes
 test('AC11: warns "Not verified" naming "rev-list" when rev-list fails on a master checkout', () => {
   const f = makeFixture()
   const shim = makeShim(f.root, { failSubcommand: 'rev-list' })
