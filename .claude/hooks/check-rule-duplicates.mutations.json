@@ -1,0 +1,86 @@
+{
+  "_": "Every expectRed set below was derived by applying the mutation to the guard and reading the failing test titles of both suites — none is predicted.",
+  "target": ".claude/hooks/check-rule-duplicates.mjs",
+  "suites": [
+    ".claude/hooks/check-rule-duplicates.test.mjs",
+    ".claude/hooks/check-rule-duplicates.repo.test.mjs"
+  ],
+  "mutations": [
+    {
+      "id": "min-words-lowered",
+      "find": "const MIN_WORDS = 10",
+      "replace": "const MIN_WORDS = 9",
+      "expectRed": [
+        "the repo at HEAD holds no rule sentence of 10+ words in two files",
+        "passes when a 9-word sentence is in two files"
+      ]
+    },
+    {
+      "id": "fence-skip-dropped",
+      "find": "    if (fence) return\n",
+      "replace": "",
+      "expectRed": [
+        "the repo at HEAD holds no rule sentence of 10+ words in two files",
+        "passes when the duplicate sits inside fenced code in both files"
+      ]
+    },
+    {
+      "id": "lowercase-dropped",
+      "find": "    .toLowerCase()\n",
+      "replace": "",
+      "expectRed": ["fails when Markdown marks and letter case differ between the two copies"]
+    },
+    {
+      "id": "marks-not-stripped",
+      "find": "    .replace(MARKS_RE, ' ')\n",
+      "replace": "",
+      "expectRed": ["fails when Markdown marks and letter case differ between the two copies"]
+    },
+    {
+      "id": "paragraph-join-dropped",
+      "find": "    if (cur && !BLOCK_START_RE.test(line)) {",
+      "replace": "    if (false) {",
+      "expectRed": [
+        "fails when a 10+ word sentence hard-wrapped differently in two files is copied"
+      ]
+    },
+    {
+      "id": "single-file-counts-as-duplicate",
+      "find": "where.size > 1)",
+      "replace": "where.size > 0)",
+      "expectRed": [
+        "the repo at HEAD holds no rule sentence of 10+ words in two files",
+        "passes when the same sentence appears twice in one file only",
+        "ignores an untracked file and a file under .claude/worktrees"
+      ]
+    },
+    {
+      "id": "unknown-flag-accepted",
+      "find": "  if (args.length > 0) {",
+      "replace": "  if (false) {",
+      "expectRed": ["exits 2 on an unknown flag"]
+    },
+    {
+      "id": "check-rule-duplicates-always-passes",
+      "find": "  if (findings.length === 0) return 0",
+      "replace": "  return 0",
+      "expectRed": [
+        "fails when a 10+ word sentence is in two files, naming the sentence and both file:line",
+        "fails when Markdown marks and letter case differ between the two copies",
+        "fails when a 10+ word sentence hard-wrapped differently in two files is copied"
+      ]
+    },
+    {
+      "id": "check-rule-duplicates-always-blocks",
+      "find": "  if (findings.length === 0) return 0",
+      "replace": "  if (false) return 0",
+      "expectRed": [
+        "the repo at HEAD holds no rule sentence of 10+ words in two files",
+        "passes when the same sentence appears twice in one file only",
+        "passes when a 9-word sentence is in two files",
+        "passes when the duplicate sits inside fenced code in both files",
+        "ignores an untracked file and a file under .claude/worktrees"
+      ]
+    }
+  ]
+}

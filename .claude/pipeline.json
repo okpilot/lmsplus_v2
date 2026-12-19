@@ -47,6 +47,7 @@
       "file-size-guard",
       "prose-paths",
       "md-allowlist",
+      "rule-duplicates",
       "soft-delete-guard",
       "test-cleanup-guards",
       "weak-assertions",
@@ -130,6 +131,13 @@
       "suites": [
         ".claude/hooks/check-md-allowlist.test.mjs",
         ".claude/hooks/check-md-allowlist.repo.test.mjs"
+      ]
+    },
+    ".claude/hooks/check-rule-duplicates.mjs": {
+      "base": "check-rule-duplicates",
+      "suites": [
+        ".claude/hooks/check-rule-duplicates.test.mjs",
+        ".claude/hooks/check-rule-duplicates.repo.test.mjs"
       ]
     },
     ".claude/hooks/check-decisions-ledger.mjs": {

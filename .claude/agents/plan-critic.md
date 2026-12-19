@@ -62,16 +62,7 @@ A "yes" is CRITICAL only when you NAME the simpler route and show evidence for i
 
 ## Pre-Flag Verification: Supersession Chain
 
-Before flagging a missing pattern (e.g., "missing AND deleted_at IS NULL", "missing SET search_path", "missing auth.uid() check") on a Postgres function:
-
-1. Do NOT read the function definition only from files in the current diff.
-2. Grep the entire migration directory — `supabase/migrations/YYYYMMDDHHMMSS_*.sql`, sorted chronologically by timestamp prefix; the SOLE source of truth (`packages/db/migrations/` is frozen/historical as of 2026-07-11 — never read or cite it for current SQL) — for EVERY supersession form named in `.claude/skills/review-gate/agent-workflow.md` § "For any task that locates a DB object's current definition, name EVERY supersession form" (Read it first), matching the signature `<name>(<arg types>)`, not just the name. Also:
-   - `ALTER FUNCTION <name>(<arg types>) …` — changes function-level ATTRIBUTES in place (`SET search_path`, `SECURITY DEFINER`/`INVOKER`, `OWNER TO`) without touching the body, so a body-only trace reports a stale attribute as current.
-3. Read the LAST (most recent) definition in that directory — that is the binding body.
-4. If the latest definition already contains the pattern, do NOT report it as missing.
-5. If the pattern you are about to flag is enforced OUTSIDE the function body — an RLS policy, a trigger, a CHECK/UNIQUE constraint — trace that object's supersession chain too before flagging. The canonical section does NOT cover a bare GRANT — for that see `.claude/skills/code-style/docs-and-comments.md` §10.
-
-This prevents false positives where the fix landed in a later migration than the one in the current diff.
+Read and follow `.claude/skills/review-gate/agent-workflow.md` § Before flagging a missing pattern on a Postgres function, with `<ref>` = the base the brief names (a plan's own unmerged migrations are not read).
 
 ## Severity Definitions
 
