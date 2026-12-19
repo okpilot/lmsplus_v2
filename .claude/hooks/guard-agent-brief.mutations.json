@@ -435,10 +435,17 @@
     },
     {
       "id": "guard-agent-brief-tests-first-role-ungated",
-      "find": "const GATED_ROLES = new Set(['gate-round', 'conditional', 'tests-first'])",
-      "replace": "const GATED_ROLES = new Set(['gate-round', 'conditional'])",
+      "find": "const GATED_ROLES = new Set(['gate-round', 'conditional', 'tests-first', 'pre-execution'])",
+      "replace": "const GATED_ROLES = new Set(['gate-round', 'conditional', 'pre-execution'])",
       "expectRed": ["blocks a tests-first agent that has no template, by role"],
       "note": "A tests-first agent with no template is no longer gated by its role."
+    },
+    {
+      "id": "guard-agent-brief-pre-execution-role-ungated",
+      "find": "const GATED_ROLES = new Set(['gate-round', 'conditional', 'tests-first', 'pre-execution'])",
+      "replace": "const GATED_ROLES = new Set(['gate-round', 'conditional', 'tests-first'])",
+      "expectRed": ["blocks a pre-execution agent that has no template, by role"],
+      "note": "A pre-execution agent with no template is no longer gated by its role."
     },
     {
       "id": "guard-agent-brief-plan-containment-disabled",

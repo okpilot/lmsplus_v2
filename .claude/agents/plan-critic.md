@@ -17,10 +17,7 @@ Run § Approach Check first; its evidence may come from any file in the repo. Th
 
 ## Inputs
 
-You receive:
-- The validated plan text (including "Files to change", "Files affected", "Risks", and "Validation" sections)
-- The source files referenced in the plan — read them to verify the plan's assumptions
-- Sources (official docs + industry practice) the plan cites
+The template brief: the plan path and the base branch. Read the plan, the source files it names and the Sources it cites, on that branch.
 
 ## Approach Check (run FIRST)
 

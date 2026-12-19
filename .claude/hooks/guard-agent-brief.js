@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * PreToolUse guard for the Agent tool (enforces Decision 92; recorded as Decision 93).
- * Blocks a brief to a gated agent (role gate-round, conditional or tests-first) unless it matches
+ * Blocks a brief to a gated agent (role gate-round, conditional, tests-first or pre-execution) unless it matches
  * that type's template in
  * `.claude/hooks/gate-briefs.json` EXACTLY, after trimming trailing whitespace off the
  * whole prompt. Only round, PR number, branch and plan may vary — `.claude/skills/review-gate/agent-workflow.md § Gate reviewer agent integration`.
@@ -27,9 +27,9 @@ const path = require('node:path')
 // biome-ignore lint/suspicious/noUndeclaredEnvVars: not a Turborepo task — runs outside turbo.
 const REPO_ROOT = process.env.GUARD_AGENT_BRIEF_ROOT || path.join(__dirname, '..', '..')
 const TEMPLATES_PATH = path.join(REPO_ROOT, '.claude', 'hooks', 'gate-briefs.json')
-/** Every `.claude/pipeline.json` agent with one of these roles (gate-round, conditional, tests-first) must have a template. */
+/** Every `.claude/pipeline.json` agent with one of these roles (gate-round, conditional, tests-first, pre-execution) must have a template. */
 const PIPELINE_PATH = path.join(REPO_ROOT, '.claude', 'pipeline.json')
-const GATED_ROLES = new Set(['gate-round', 'conditional', 'tests-first'])
+const GATED_ROLES = new Set(['gate-round', 'conditional', 'tests-first', 'pre-execution'])
 
 /** Regex-escape a literal chunk of a template. */
 function escapeRe(t) {

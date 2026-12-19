@@ -152,6 +152,9 @@ jobs:
       - name: Agent-brief guard — unit test
         run: node --test .claude/hooks/guard-agent-brief.test.mjs .claude/hooks/guard-agent-brief.sendmessage.test.mjs
 
+      - name: Settings — repo test
+        run: node --test .claude/settings.repo.test.mjs
+
       - name: Session-start checkout hook — unit test
         run: node --test .claude/hooks/session-start-checkout.test.mjs
 
