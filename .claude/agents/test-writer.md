@@ -56,21 +56,17 @@ describe('functionName', () => {
 
 1. **Do NOT test pre-hydration state in jsdom** — Components with hydration guards (`useState(false) + useEffect(() => setHydrated(true), [])`) have a pre-mount disabled/skeleton state that is NOT observable in jsdom. `@testing-library/react` wraps `render()` in `act()`, flushing all effects synchronously. Only test the post-hydration (normal) state.
 
-2. **Do NOT create `__tests__/` folders** — Every test file must be co-located with its source file in the same folder. `quiz-session.tsx` → `quiz-session.test.tsx` in the same directory. Never create type-based test folders.
+2. **Do NOT flag missing tests on pure presenter components** — Components with no logic (just render props as JSX) do not need unit tests. Only flag gaps on logic-bearing functions, hooks, and stateful components.
 
-3. **Do NOT flag missing tests on pure presenter components** — Components with no logic (just render props as JSX) do not need unit tests. Only flag gaps on logic-bearing functions, hooks, and stateful components.
+3. **Do NOT over-mock Supabase query chains** — Use the Proxy-based `buildChain()` helper pattern to auto-forward method calls (`.select().eq().single()` etc.); copy it from an existing test such as `apps/web/app/app/quiz/actions/flag.test.ts`. Do not manually mock every chain step — it's verbose and brittle.
 
-4. **Do NOT over-mock Supabase query chains** — Use the Proxy-based `buildChain()` helper pattern to auto-forward method calls (`.select().eq().single()` etc.); copy it from an existing test such as `apps/web/app/app/quiz/actions/flag.test.ts`. Do not manually mock every chain step — it's verbose and brittle.
+4. **Do NOT use `mockResolvedValue` for Response objects read multiple times** — `Response.body` is a stream consumed on first read. Use `mockImplementation(() => new Response(...))` to create a fresh Response per call.
 
-5. **Do NOT use `mockResolvedValue` for Response objects read multiple times** — `Response.body` is a stream consumed on first read. Use `mockImplementation(() => new Response(...))` to create a fresh Response per call.
+5. **Do NOT flag missing tests for server-side auth flows** — Auth flows (proxy.ts, PKCE exchange, magic link callback) are primarily tested via E2E (Playwright). Unit tests should cover happy path and error boundaries only. Do not flag as "missing tests" if E2E coverage exists.
 
-6. **Do NOT flag missing tests for server-side auth flows** — Auth flows (proxy.ts, PKCE exchange, magic link callback) are primarily tested via E2E (Playwright). Unit tests should cover happy path and error boundaries only. Do not flag as "missing tests" if E2E coverage exists.
+6. **Do NOT flag missing tests for configuration files** — Config files (`next.config.ts`, `biome.json`) require special test setups (`vi.stubEnv()` + `vi.resetModules()`) and are low-value to test. Skip unless explicitly requested.
 
-7. **Do NOT flag missing tests for configuration files** — Config files (`next.config.ts`, `biome.json`) require special test setups (`vi.stubEnv()` + `vi.resetModules()`) and are low-value to test. Skip unless explicitly requested.
-
-8. **Do NOT use `any` types in test code** — Use proper types or `unknown` with narrowing, even in mocks and test fixtures.
-
-9. **Do NOT call a failing test flaky without reproducing it.**
+7. **Do NOT call a failing test flaky without reproducing it.**
 
 ### PR checklist — flag these gaps on every diff
 
@@ -174,7 +170,7 @@ Read `.claude/skills/code-style/testing.md` before writing.
   4. **URL assertions** (`.claude/skills/code-style/testing.md` §7 Assert URL on Router-Navigation Mocks) — assert the
      destination path/URL on every navigation, not just that navigation happened.
 - Before running any spec: `pnpm --filter @repo/web exec tsx scripts/check-local-env.ts`; non-zero exit means STOP and report it — never run the spec. Playwright starts its own `pnpm dev` on `:3000` and never reuses a running server: if `:3000` is bound, STOP and report it — never kill a server you did not start.
-- Run the specs and paste pass output: `pnpm --filter @repo/web exec playwright test <spec> --project=<p>`. Never run a suite without a spec path (`guard-bash.js` refuses); the full suite runs on CI. Never leave a failing spec unexplained.
+- Run the specs and paste pass output: `pnpm --filter @repo/web exec playwright test <spec> --project=<p>`. Never leave a failing spec unexplained.
 - A spec failing because of a prod bug — report ISSUE, `.skip()` the spec with its title stating the CORRECT behaviour (never the broken one — a title asserting broken behaviour inverts silently once the bug is fixed).
 - Do NOT flag missing specs on pure presenter components — only flag gaps on flows with navigation, mutation, or persisted state.
 

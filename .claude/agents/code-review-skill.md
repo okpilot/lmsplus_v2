@@ -52,9 +52,9 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 - **Answer exposure:** Any path that returns `options[].correct` to student-facing code without going through `get_quiz_questions()` RPC
 - **Secret leaks:** JWT tokens, service role keys, `sbp_`, `eyJ`, `-----BEGIN` in source files
 - **Auth gaps:** Server Actions or Route Handlers missing auth checks (`verifySessionUser()`, `requireAuthUser()` or `auth.uid()`)
-- **Input validation:** Server Actions accepting `unknown` input without Zod validation (`safeParse`, or `.parse()` in try/catch), or Route Handlers reading body/query/path params without Zod `safeParse`
+- **Input validation:** CLAUDE.md § NEVER DO — Security hard stops, Zod line.
 - **RLS gaps:** New tables without ENABLE ROW LEVEL SECURITY + FORCE ROW LEVEL SECURITY
-- **Hard deletes:** DELETE on mutable tables instead of `UPDATE SET deleted_at = now()`
+- **Hard deletes:** the CLAUDE.md hard DELETE rule.
 - **Service role key outside admin.ts:** `adminClient` or service role key usage outside `packages/db/src/admin.ts`
 - **Open redirect:** Redirects constructed from user input without validation
 
@@ -65,9 +65,7 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 - Are auth checks present in all Server Actions and RPCs?
 
 #### 4. Data Flow & State Management
-- Are server-initiated reads in Server Components (R1)?
-- Are client-initiated reads GET Route Handlers following `docs/security.md` § Route Handler reads, never Server Actions (R2)? Existing Server Action reads are exempt until reworked (`.claude/skills/code-style/nextjs.md` R2).
-- Are mutations Server Actions only (R3)? A mutating Route Handler is a finding unless it is an `apps/web/app/auth/**` handler, a webhook, or `GET /api/internal-exam/entry-status` (only write: the `private.close_expired_sittings` call its RPC makes; docs/security.md § Route Handler reads item 1) (R5).
+- R1–R3, R5: CLAUDE.md § Critical rules and § NEVER DO — Code hard stops.
 - Is session state managed correctly (no stale closures, race conditions)?
 - Are Supabase queries using the correct client (browser vs server vs admin)?
 
@@ -80,14 +78,12 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 
 #### 6. Next.js App Router Patterns
 - `'use client'` pushed down to lowest interactive boundary (not whole pages)
-- No `useEffect` data fetching; use R1 or R2 (R4)
-- Route Handlers: GET reads per R2; the only mutating ones are `apps/web/app/auth/**` handlers and webhooks, and `GET /api/internal-exam/entry-status` (only write: the `private.close_expired_sittings` call its RPC makes; docs/security.md § Route Handler reads item 1) (R5)
-- A new cache, TTL, timeout, retry or module-level store cites the Next/React/Supabase doc page that lacks the behaviour (R6)
+- R4, R6: CLAUDE.md § Critical rules and § NEVER DO — Code hard stops.
 
 #### 7. Type Safety
 - Unvalidated type casts (`as SomeType` on external data)
 - Non-null assertions (`!`) without justification
-- `any` types hiding potential runtime errors
+- `any`: CLAUDE.md § NEVER DO — Code hard stops.
 - Generic Supabase responses cast without checking `.error`
 
 #### 8. Server Action Error-Token Map Completeness
@@ -130,11 +126,11 @@ Apply these rules based on file paths in the diff:
 
 **`apps/web/app/**/page.tsx`**: Pure composition only. No hooks, no logic, no inline queries.
 
-**`apps/web/app/**/actions.ts`, `apps/web/app/**/actions/**/*.ts`**: Must have `'use server'`, Zod validation on all inputs, auth check before mutations.
+**`apps/web/app/**/actions.ts`, `apps/web/app/**/actions/**/*.ts`**: Must have `'use server'`, auth check before mutations.
 
 **`packages/db/src/**/*.ts`**: Security critical. Check for answer exposure, hard deletes, service role key leaks.
 
-**`**/migrations/**/*.sql`**: RLS mandatory. Clause is per command — SELECT/DELETE take USING only, INSERT takes WITH CHECK only, UPDATE and `FOR ALL` accept both (and omitting `WITH CHECK` on those two is SAFE — PostgreSQL reuses `USING`, so the write check then equals `USING`; do not flag it. Flag only a predicate that is too broad. `WITH CHECK` is genuinely required only when the intended write predicate must DIFFER from the read one: NARROWER when the write must be restricted beyond the read (the security-relevant direction), BROADER when the write's whole purpose is to change a column the `USING` predicate tests — e.g. `students_update_sessions` on `quiz_sessions`, `USING (… AND ended_at IS NULL)` with `WITH CHECK (student_id = auth.uid())`, mig `20260313000023`, which the reused `USING` would otherwise reject (that path is additionally privilege-gated since mig `20260605000001` dropped `ended_at` from `authenticated`'s UPDATE grant, so it is defence-in-depth today). Never recommend deleting a broader `WITH CHECK` as redundant) — except a `tenant_isolation` policy, which must be `FOR SELECT` on either of two independent grounds — (a) the table ALSO has `is_admin()`-gated write policies, so an unqualified (`FOR ALL`) policy would give a second weaker write path that defeats the role gate (case `questions`), or (b) the table has NO intended user-scoped write path, so the unqualified policy IS the entire access control (cases `organizations`, `question_banks`, mig `20260820000100`, written service-role only) — and a `FOR SELECT` policy correctly carries `USING` only (`docs/security.md` §3; invariant: no table in `public` carries an unqualified `tenant_isolation`, so flag any new one). Immutable tables (student_responses, quiz_session_answers, audit_events) must have no PERMITTING UPDATE/DELETE policy — they do carry permissive `USING (false)` policies, which match zero rows and are not the denial mechanism; the absence of a permitting policy is. Do not flag those.
+**`**/migrations/**/*.sql`**: RLS mandatory, per `docs/security.md` §3 (per-command clauses, `tenant_isolation`, immutable tables). Not findings: an absent `WITH CHECK` on `FOR ALL`/`UPDATE`, and the permissive `USING (false)` policies on immutable tables.
 
 **`apps/web/next.config.ts`**: Security headers must not be removed or weakened.
 

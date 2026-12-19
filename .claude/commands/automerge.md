@@ -26,8 +26,8 @@ Run every stage per `.claude/skills/review-gate/agent-workflow.md` § Plan Valid
 
 The review loop (`.claude/skills/review-gate/agent-workflow.md` § Pre-Push Review Gate) is the pre-push gate and reads the full branch diff; there is no separate PR-level sweep.
 
-- **`/fullpush`** — run the full self-audit + read-only lint + check-types + full test suite + build, plus conditional migration, and the new, changed or failing E2E and red-team specs (full suites on CI).
-- **Push** — NEVER push to `master`; always a feature branch + PR. The pre-push hook (security-auditor + dep audit) must pass — NEVER bypass it. After every successful push, with no further round pending, run `/fullpush` § Actions step 11.
+- **`/fullpush`** — run the full self-audit + read-only lint + check-types + full test suite + build, plus conditional migration, and the new, changed or failing E2E and red-team specs.
+- **Push** — NEVER push to `master`; always a feature branch + PR. The pre-push hook (security-auditor + dep audit) must pass. After every successful push, with no further round pending, run `/fullpush` § Actions step 11.
 - **Open the PR** — descriptive title + body (summary, verification, deferred follow-ups). End the body with the Claude Code attribution line.
 
 ## Merge policy — ✅ MERGE WHEN, AND ONLY WHEN, ALL HOLD
@@ -43,7 +43,7 @@ After the PR is open, wait for CI and the CI reviewer, then merge if **every** c
 - **No finding requires manual evaluation** (no functional/UX behavior a human must click through). Behavior-preserving refactors and self-verifying changes qualify; new user-facing behavior usually does not. If manual eval IS required, do NOT auto-merge — fall back to the `/autonomerge` handoff (open PR, report, let the user merge).
 - **`mergeable: MERGEABLE` and `mergeStateStatus: CLEAN`.** GitHub computes these asynchronously — right after a push they are often `UNKNOWN`. **Poll** (`gh pr view <n> --json mergeable,mergeStateStatus`, re-query after a short wait) until `mergeable` is no longer `UNKNOWN` before deciding.
 
-**If any condition fails — fix, then RE-RUN THE GATE, not just CI**, per `.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline and `.claude/skills/review-gate/agent-workflow.md` § Pre-Push Review Gate, then `/fullpush`. Re-run red-team only if the fix brought its trigger paths into the diff. Never merge with unresolved CRITICAL/BLOCKING/ISSUE, failing CI, a standing CI reviewer change request, or an unanswered CI-reviewer thread.
+**If any condition fails — fix, then RE-RUN THE GATE, not just CI**, per `.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline and `.claude/skills/review-gate/agent-workflow.md` § Pre-Push Review Gate, then `/fullpush`. Re-run red-team only if the fix brought its trigger paths into the diff. Never merge with an unresolved finding (CLAUDE.md § NEVER DO — Workflow hard stops), failing CI, a standing CI reviewer change request, or an unanswered CI-reviewer thread.
 
 **After each push that addresses CI reviewer PR comments, run `/replyreview`.** As soon as a fix commit resolving those comments is pushed (and re-routed through the gates above), reply on the CI reviewer threads: every inline thread gets a reply referencing the fix commit (or a skip-with-reason), and every verdict line with no inline thread gets a single general-PR-comment reply. This runs on **every** fix push that touches CI reviewer comments — not as a one-time pre-merge step — so each finding has a documented response on the PR record. Note: replying resolves the *threads* but does NOT flip a sticky `CHANGES_REQUESTED` (GitHub keeps a reviewer's change request active until that reviewer `APPROVED`s or the review is dismissed); a stale/superseded CI reviewer review still blocks per the HEAD-SHA binding rule until dismissed (admin) as part of the merge.
 

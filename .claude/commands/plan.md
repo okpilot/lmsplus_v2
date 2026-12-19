@@ -11,7 +11,7 @@ Load the `review-gate` and `github-projects` skills.
 6. **Run plan validation** — impact analysis, contract check, pattern scan, doc/schema check, security surface (see `.claude/skills/review-gate/agent-workflow.md § Plan Validation`)
 7. **Plan-critic review** — run plan-critic per `.claude/skills/review-gate/agent-workflow.md` § Plan-Critic Review.
 8. **Present to user** — concise plan with files, risks, validation results and Sources. Confirm before executing.
-9. **Tests first** — after approval, save the plan under `.work/`, then test-author writes failing tests from it (`.claude/skills/review-gate/agent-test-author.md`); a plan with no behaviour change records `Tests first: SKIP — <reason>`.
+9. **Tests first** — after approval, save the plan under `.work/`, then test-author writes failing tests from it (`.claude/skills/review-gate/agent-test-author.md`).
 10. **Flag blockers** — dependencies, open questions, or risks that need resolution before work starts.
 
 Always plan before touching code. A 2-minute plan prevents 20 minutes of rework.

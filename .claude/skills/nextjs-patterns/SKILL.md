@@ -6,10 +6,7 @@ description: Next.js App Router patterns for this repo — data fetching, Server
 # Next.js App Router Patterns — LMS Plus v2
 
 ## Data fetching
-R1: server-initiated reads happen in Server Components.
-R2: client-initiated reads (after render, interaction, focus, polling) go through a GET Route Handler per `docs/security.md` § Route Handler reads; never a Server Action. Existing Server Action reads migrate when next reworked; editing one does not require migrating it.
-R4: no `useEffect` data fetching; effects are for hydration guards and external-system sync.
-R6: before adding a cache, TTL, timeout, retry or module-level store, cite in the PR body the Next/React/Supabase doc page that lacks the behaviour.
+R1, R2, R4, R6: `.claude/skills/code-style/nextjs.md` §6.
 
 ```tsx
 // ✅ Server Component (default)
@@ -20,8 +17,7 @@ export default async function DashboardPage() {
 ```
 
 ## Server Actions
-R3: mutations are Server Actions only.
-R5: NEVER create a Route Handler that mutates (exceptions: `apps/web/app/auth/**` handlers and webhooks, and `GET /api/internal-exam/entry-status` (only write: the `private.close_expired_sittings` call its RPC makes; docs/security.md § Route Handler reads item 1)).
+R3, R5: `.claude/skills/code-style/nextjs.md` §6.
 
 ```typescript
 'use server'
