@@ -29,7 +29,7 @@ Docs, rules and mirrors are a **pre-push** gate (`/fullpush` **self-audit item 7
 step 7b, which is the Red Team run), so by the time you reach wrap-up they should already be
 **committed**. This step confirms that, it does not do the work for the first time.
 
-Committed-but-unpushed is a **valid** end state —
+Committed-but-unpushed is a **valid** end state.
 `.claude/skills/review-gate/agent-workflow.md § Push Batching` says a change that does not move an open PR toward merge should
 wait for a push that something else needs anyway. Report unpushed commits as status, never as a
 process failure. The failure mode this step exists to catch is docs that were never *written*.

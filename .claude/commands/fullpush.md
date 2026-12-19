@@ -12,7 +12,7 @@ Before doing anything else, answer these questions honestly. Do NOT skip any. Pr
 3. **Did you apply the default-APPLY rule** (`.claude/skills/review-gate/agent-workflow.md` § Apply-vs-Defer Discipline) before marking anything SKIP or DEFER?
 
 ### Completeness
-4. **No finding blocks the push** per CLAUDE.md § NEVER DO — Workflow hard stops.
+4. **Does any finding block the push** per CLAUDE.md § NEVER DO — Workflow hard stops?
 5. **Did the pre-push review gate reach a CLEAN round or the round-2 cap?** Run `git fetch origin` (ABORT if it fails). Per `.claude/skills/review-gate/agent-workflow.md` § Pre-Push Review Gate and `.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline, name the rounds that ran, the range each read, each round's pooled-triage verdicts, and the issues filed at the cap. A bare "yes" does not answer this; paste the verdicts. Did red-team run once after the loop when the branch diff matched `.claude/skills/review-gate/agent-workflow.md` § Red-Team Agent Trigger (`.claude/skills/review-gate/agent-red-team.md` § Trigger Conditions)?
 5a. **Tests first** per `.claude/skills/review-gate/agent-test-author.md`.
 6. **Did every round's fixup commit get re-read by the NEXT round, with no edit after the final round?** (`.claude/skills/review-gate/agent-workflow.md` § Pre-Push Review Gate; the no-executable-change exemption is `.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline.) Re-run red-team when its trigger paths entered the diff via a fixup.

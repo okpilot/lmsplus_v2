@@ -83,6 +83,7 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 #### 7. Type Safety
 - Unvalidated type casts (`as SomeType` on external data)
 - Non-null assertions (`!`) without justification
+- `any`: CLAUDE.md § NEVER DO — Code hard stops.
 - Generic Supabase responses cast without checking `.error`
 
 #### 8. Server Action Error-Token Map Completeness
