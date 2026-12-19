@@ -564,12 +564,14 @@ const hasPcTemplate = () => {
   assert.equal(typeof TEMPLATES[PC], 'string', 'gate-briefs.json templates.plan-critic is missing')
 }
 
+// GROUP: guard-agent-brief-always-blocks
 test("allows plan-critic's exact template brief with an existing plan and branch with exit 0", () => {
   hasPcTemplate()
   const r = runHook(payload(PC, exactBrief(PC)))
   assert.equal(r.status, 0, r.stderr)
 })
 
+// GROUP: guard-agent-brief-always-passes
 test('blocks a plan-critic brief carrying an extra line with exit 2', () => {
   hasPcTemplate()
   const r = runHook(payload(PC, `${exactBrief(PC)}\nAlso review the security of the plan.`))
@@ -577,12 +579,14 @@ test('blocks a plan-critic brief carrying an extra line with exit 2', () => {
   assert.match(r.stderr, /does not match its required template/)
 })
 
+// GROUP: guard-agent-brief-always-passes, guard-agent-brief-plan-exists-check-disabled
 test('blocks a plan-critic brief whose plan file does not exist with exit 2', () => {
   hasPcTemplate()
   const r = runHook(payload(PC, fillTemplate(TEMPLATES[PC], { plan: '.work/missing-plan.md' })))
   assert.equal(r.status, 2)
 })
 
+// GROUP: guard-agent-brief-always-passes, guard-agent-brief-branch-check-disabled
 test('blocks a plan-critic brief whose branch is not a local branch with exit 2', () => {
   hasPcTemplate()
   const r = runHook(payload(PC, fillTemplate(TEMPLATES[PC], { branch: 'no/such-branch' })))
@@ -590,6 +594,7 @@ test('blocks a plan-critic brief whose branch is not a local branch with exit 2'
   assert.match(r.stderr, /not a local branch/)
 })
 
+// GROUP: guard-agent-brief-always-passes, guard-agent-brief-other-worktree-check-disabled
 test('blocks a plan-critic brief dispatched with isolation: "worktree" with exit 2', () => {
   hasPcTemplate()
   const r = runHook(payload(PC, exactBrief(PC), { isolation: 'worktree' }))
@@ -597,7 +602,7 @@ test('blocks a plan-critic brief dispatched with isolation: "worktree" with exit
   assert.match(r.stderr, /must not use isolation: "worktree"/)
 })
 
-// GROUP: guard-agent-brief-pre-execution-role-ungated
+// GROUP: guard-agent-brief-pre-execution-role-ungated, guard-agent-brief-gated-template-check-disabled, guard-agent-brief-stdin-cwd-root
 test('blocks a pre-execution agent that has no template, by role', () => {
   const root = makePlanRoot()
   try {

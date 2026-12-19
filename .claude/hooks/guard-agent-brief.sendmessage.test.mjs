@@ -159,6 +159,7 @@ test('blocks a SendMessage to a plain agent name with exit 2 when the templates 
   assert.match(r.stderr, /supplies no gate template openings/)
 })
 
+// GROUP: guard-agent-brief-always-passes, guard-agent-brief-sendmessage-id-check-disabled, guard-agent-brief-sendmessage-meta-unreadable-disabled, guard-agent-brief-sendmessage-gated-check-disabled, guard-agent-brief-stdin-cwd-root
 test('blocks a SendMessage whose to resolves to a plan-critic agent with exit 2', () => {
   const r = runHook(sendPayload(PLAN_CRITIC_AGENT_ID))
   assert.equal(r.status, 2)
