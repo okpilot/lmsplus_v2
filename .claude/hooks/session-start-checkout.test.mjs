@@ -3,7 +3,15 @@
 // Fixture: a bare repo as `origin`, a clone as the main checkout, optional linked work tree.
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { after, test } from 'node:test'
@@ -24,6 +32,14 @@ const GIT_ENV = {
   GIT_COMMITTER_NAME: 't',
   GIT_COMMITTER_EMAIL: 't@t',
 }
+for (const k of [
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_COMMON_DIR',
+  'GIT_INDEX_FILE',
+  'GIT_TERMINAL_PROMPT',
+])
+  delete GIT_ENV[k]
 function git(cwd, ...args) {
   return execFileSync('git', args, { cwd, env: GIT_ENV, encoding: 'utf8', stdio: 'pipe' })
 }
@@ -48,9 +64,9 @@ function makeFixture() {
   return { root, origin, main, other }
 }
 
-function runHook(sessionRoot) {
+function runHook(sessionRoot, extraEnv = {}) {
   const r = spawnSync('node', [HOOK], {
-    env: { ...GIT_ENV, SESSION_START_ROOT: sessionRoot },
+    env: { ...GIT_ENV, SESSION_START_ROOT: sessionRoot, ...extraEnv },
     encoding: 'utf8',
     input: '{}',
   })
@@ -130,4 +146,66 @@ test('AC7: settings.json has exactly one SessionStart command running session-st
   const mine = cmds.filter((c) => c.command.includes('session-start-checkout.js'))
   assert.equal(mine.length, 1)
   assert.equal(mine[0].matcher, 'startup|resume|clear')
+})
+
+// Shim `git` first on PATH: logs GIT_TERMINAL_PROMPT per call, optionally fails one subcommand.
+function makeShim(root, { failSubcommand } = {}) {
+  const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim()
+  const bin = path.join(root, 'shim-bin')
+  const log = path.join(root, 'shim.log')
+  mkdirSync(bin)
+  writeFileSync(log, '')
+  const failLine = failSubcommand
+    ? `for a in "$@"; do if [ "$a" = "${failSubcommand}" ]; then exit 1; fi; done\n`
+    : ''
+  const script = `#!/bin/sh\necho "\${GIT_TERMINAL_PROMPT-unset}" >> "${log}"\n${failLine}exec "${realGit}" "$@"\n`
+  writeFileSync(path.join(bin, 'git'), script)
+  chmodSync(path.join(bin, 'git'), 0o755)
+  return { PATH: `${bin}${path.delimiter}${process.env.PATH}`, log }
+}
+
+// GROUP: session-start-failure-path-silent
+test('AC8: warns "Not verified" naming "worktree list" when the session root is not a git repo', () => {
+  const f = makeFixture()
+  const plain = path.join(f.root, 'plain')
+  mkdirSync(plain)
+  const r = runHook(plain, { GIT_CEILING_DIRECTORIES: path.dirname(f.root) })
+  assert.equal(r.status, 0)
+  const msg = JSON.parse(r.stdout).systemMessage
+  assert.match(msg, /Not verified/)
+  assert.match(msg, /worktree list/)
+})
+
+// GROUP: session-start-fetch-head-written
+test('AC9: leaves the main checkout FETCH_HEAD unchanged after a clean run', () => {
+  const f = makeFixture()
+  const fetchHead = path.join(f.main, '.git', 'FETCH_HEAD')
+  writeFileSync(fetchHead, 'marker-before-hook\n')
+  runHook(f.main)
+  assert.equal(readFileSync(fetchHead, 'utf8'), 'marker-before-hook\n')
+})
+
+// GROUP: session-start-git-env-dropped
+test('AC10: every git call runs with GIT_TERMINAL_PROMPT=0', () => {
+  const f = makeFixture()
+  const shim = makeShim(f.root)
+  const r = runHook(f.main, { PATH: shim.PATH })
+  assert.equal(r.status, 0)
+  const values = readFileSync(shim.log, 'utf8').split('\n').filter(Boolean)
+  assert.ok(values.length > 0)
+  assert.deepEqual([...new Set(values)], ['0'])
+})
+
+// GROUP: session-start-failure-path-silent
+test('AC11: warns "Not verified" naming "rev-list" when rev-list fails on a master checkout', () => {
+  const f = makeFixture()
+  const shim = makeShim(f.root, { failSubcommand: 'rev-list' })
+  const r = runHook(f.main, { PATH: shim.PATH })
+  assert.equal(r.status, 0)
+  const msg = JSON.parse(r.stdout).systemMessage
+  assert.match(msg, /Not verified/)
+  assert.match(
+    msg,
+    /Could not run git [^.]*rev-list[^.]*\. Not verified: main checkout is on an up-to-date master\./,
+  )
 })

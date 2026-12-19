@@ -24,15 +24,15 @@
     },
     {
       "id": "session-start-fetch-failure-swallowed",
-      "find": "warnings.push('Could not fetch origin/master. Not verified: main checkout is up to date.')",
-      "replace": "void 0",
+      "find": "if (!fetch.ok) {",
+      "replace": "if (false) {",
       "expectRed": ["AC5: warns \"Not verified\" when origin is unreachable"],
       "note": "An unreachable origin passes silently."
     },
     {
       "id": "session-start-checks-session-dir",
-      "find": "main = path.dirname(common)",
-      "replace": "main = SESSION_ROOT",
+      "find": "const main = first.slice('worktree '.length)",
+      "replace": "const main = SESSION_ROOT",
       "expectRed": ["AC6: checks the main checkout, not the linked work tree it runs from"],
       "note": "A session in a work tree checks the work tree instead of the main checkout."
     },
@@ -57,6 +57,30 @@
         "AC6: checks the main checkout, not the linked work tree it runs from"
       ],
       "note": "A warning is always printed, even on a clean checkout."
+    },
+    {
+      "id": "session-start-failure-path-silent",
+      "find": "return `Could not run git ${args.join(' ')}. Not verified: main checkout is on an up-to-date master.`",
+      "replace": "return ''",
+      "expectRed": [
+        "AC8: warns \"Not verified\" naming \"worktree list\" when the session root is not a git repo",
+        "AC11: warns \"Not verified\" naming \"rev-list\" when rev-list fails on a master checkout"
+      ],
+      "note": "A failed git call produces an empty warning."
+    },
+    {
+      "id": "session-start-fetch-head-written",
+      "find": "'--no-write-fetch-head', ",
+      "replace": "",
+      "expectRed": ["AC9: leaves the main checkout FETCH_HEAD unchanged after a clean run"],
+      "note": "The fetch overwrites FETCH_HEAD in the user's checkout."
+    },
+    {
+      "id": "session-start-git-env-dropped",
+      "find": "env: GIT_ENV, ",
+      "replace": "",
+      "expectRed": ["AC10: every git call runs with GIT_TERMINAL_PROMPT=0"],
+      "note": "Git may wait on a credential prompt."
     }
   ]
 }
