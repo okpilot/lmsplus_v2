@@ -1,0 +1,88 @@
+{
+  "_": "Planted controls: each disables one check of the SessionStart main-checkout hook.",
+  "target": ".claude/hooks/session-start-checkout.js",
+  "suites": [".claude/hooks/session-start-checkout.test.mjs"],
+  "mutations": [
+    {
+      "id": "session-start-branch-check-disabled",
+      "find": "if (branch !== 'master') {",
+      "replace": "if (branch === '__never__') {",
+      "expectRed": [
+        "AC2: warns with JSON when the main checkout is on another branch",
+        "AC3: warns \"detached HEAD\" when the main checkout is detached"
+      ],
+      "note": "A non-master main checkout passes silently."
+    },
+    {
+      "id": "session-start-behind-check-disabled",
+      "find": "if (behind > 0) {",
+      "replace": "if (behind > 1e9) {",
+      "expectRed": [
+        "AC4: warns \"2 commits behind\" when master is 2 commits behind origin/master"
+      ],
+      "note": "A stale master passes silently."
+    },
+    {
+      "id": "session-start-fetch-failure-swallowed",
+      "find": "if (!fetch.ok) {",
+      "replace": "if (false) {",
+      "expectRed": ["AC5: warns \"Not verified\" when origin is unreachable"],
+      "note": "An unreachable origin passes silently."
+    },
+    {
+      "id": "session-start-checks-session-dir",
+      "find": "const main = first.slice('worktree '.length)",
+      "replace": "const main = SESSION_ROOT",
+      "expectRed": ["AC6: checks the main checkout, not the linked work tree it runs from"],
+      "note": "A session in a work tree checks the work tree instead of the main checkout."
+    },
+    {
+      "id": "session-start-checkout-always-passes",
+      "find": "if (warnings.length > 0) {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "AC2: warns with JSON when the main checkout is on another branch",
+        "AC3: warns \"detached HEAD\" when the main checkout is detached",
+        "AC4: warns \"2 commits behind\" when master is 2 commits behind origin/master",
+        "AC5: warns \"Not verified\" when origin is unreachable",
+        "AC8: warns \"Not verified\" naming \"worktree list\" when the session root is not a git repo",
+        "AC11: warns \"Not verified\" naming \"rev-list\" when rev-list fails on a master checkout"
+      ],
+      "note": "Every warning is dropped; stdout is always empty."
+    },
+    {
+      "id": "session-start-checkout-always-blocks",
+      "find": "if (warnings.length > 0) {",
+      "replace": "if (true) {",
+      "expectRed": [
+        "AC1: stays silent with exit 0 when main is on master and equal to origin/master",
+        "AC6: checks the main checkout, not the linked work tree it runs from"
+      ],
+      "note": "A warning is always printed, even on a clean checkout."
+    },
+    {
+      "id": "session-start-failure-path-silent",
+      "find": "return `Could not run git ${args.join(' ')}. Not verified: main checkout is on an up-to-date master.`",
+      "replace": "return ''",
+      "expectRed": [
+        "AC8: warns \"Not verified\" naming \"worktree list\" when the session root is not a git repo",
+        "AC11: warns \"Not verified\" naming \"rev-list\" when rev-list fails on a master checkout"
+      ],
+      "note": "A failed git call produces an empty warning."
+    },
+    {
+      "id": "session-start-fetch-head-written",
+      "find": "'--no-write-fetch-head', ",
+      "replace": "",
+      "expectRed": ["AC9: leaves the main checkout FETCH_HEAD unchanged after a clean run"],
+      "note": "The fetch overwrites FETCH_HEAD in the user's checkout."
+    },
+    {
+      "id": "session-start-git-env-dropped",
+      "find": "env: GIT_ENV,",
+      "replace": "",
+      "expectRed": ["AC10: every git call runs with GIT_TERMINAL_PROMPT=0"],
+      "note": "Git may wait on a credential prompt."
+    }
+  ]
+}

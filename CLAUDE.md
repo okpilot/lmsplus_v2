@@ -69,6 +69,7 @@ State what is true. Delete the rest.
 - **NEVER** push or merge without explicit product owner approval
 - **NEVER** push with an unresolved CRITICAL, BLOCKING or ISSUE finding. Never defer a CRITICAL or BLOCKING finding. An ISSUE is resolved when it is fixed, skipped with a reason, or deferred with a filed issue at the round-2 cap on a non-security branch (`.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline).
 - **NEVER** use `--no-verify`; **NEVER** amend a commit after a pre-commit hook failure — create a NEW commit
+- **NEVER** check out a branch other than `master` in the main checkout — labs and work use `.claude/worktrees/` (`.claude/hooks/session-start-checkout.js` warns).
 - **NEVER** let agents change outside their scope (test-writer writes tests, not production code)
 - **NEVER** change rules on a single occurrence — log/watch, change on 2+ repeats
 - Give each writing task to one agent; review tasks may overlap.
