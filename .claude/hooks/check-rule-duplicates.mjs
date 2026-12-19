@@ -5,7 +5,8 @@
 // paragraph are joined; Markdown marks and letter case do not hide a copy. The same sentence
 // twice in ONE file is not a finding. docs/** and .github/review/** are out of scope.
 //
-// Usage:  node .claude/hooks/check-rule-duplicates.mjs
+// Usage:  node .claude/hooks/check-rule-duplicates.mjs          (pre-commit: staged content)
+//         node .claude/hooks/check-rule-duplicates.mjs --all    (CI, tests: working tree)
 // Exit:   0 = no sentence in two files
 //         1 = a finding — a sentence in two or more files
 //         2 = the check COULD NOT RUN (usage, git failure)
@@ -15,13 +16,16 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { argv, exit } from 'node:process'
 import { pathToFileURL } from 'node:url'
+import { readIndexBlob } from './check-prose-paths.mjs'
 
 const MAX_BUFFER = 64 * 1024 * 1024
 const MIN_WORDS = 10
 const PATHSPEC = [':(top)CLAUDE.md', ':(top,glob).claude/**/*.md']
 
 const FENCE_RE = /^\s*(```|~~~)/
-const BLOCK_START_RE = /^\s*([-*>#|]|\d+\.\s)/
+const BLOCK_START_RE = /^\s*(-|\*\s|#{1,6}\s|\||\d+\.\s)/
+const HEADING_RE = /^\s*#{1,6}\s/
+const QUOTE_RE = /^\s*>\s?/
 const MARKS_RE = /[`*_>#|]/g
 
 function git(args) {
@@ -58,6 +62,20 @@ function blocksOf(text) {
       flush()
       return
     }
+    if (HEADING_RE.test(line)) {
+      flush()
+      blocks.push({ line: i + 1, text: line.trim() })
+      return
+    }
+    if (QUOTE_RE.test(line)) {
+      const body = line.replace(QUOTE_RE, '').trim()
+      if (cur?.quote) cur.text += ` ${body}`
+      else {
+        flush()
+        cur = { line: i + 1, text: body, quote: true }
+      }
+      return
+    }
     if (cur && !BLOCK_START_RE.test(line)) {
       cur.text += ` ${line.trim()}`
       return
@@ -73,7 +91,7 @@ function blocksOf(text) {
 export function sentencesOf(text) {
   const out = []
   for (const block of blocksOf(text)) {
-    for (const part of block.text.split(/(?<=[.!?])\s+/)) {
+    for (const part of block.text.split(/(?<=[.!?][*_`)\]"']*)\s+/)) {
       const sentence = normalise(part)
       if (sentence.split(' ').length >= MIN_WORDS) out.push({ sentence, line: block.line })
     }
@@ -82,10 +100,13 @@ export function sentencesOf(text) {
 }
 
 export function main(args) {
-  if (args.length > 0) {
-    console.error(`✖ rule-duplicates guard: takes no arguments, got ${JSON.stringify(args[0])}`)
+  if (args.length > 1 || (args.length === 1 && args[0] !== '--all')) {
+    console.error(
+      `✖ rule-duplicates guard: takes no argument or --all, got ${JSON.stringify(args)}`,
+    )
     return 2
   }
+  const staged = args.length === 0
   const top = git(['rev-parse', '--show-toplevel']).trim()
   const files = git(['ls-files', '-z', '--full-name', '--', ...PATHSPEC])
     .split('\0')
@@ -95,7 +116,7 @@ export function main(args) {
   for (const file of files) {
     let text
     try {
-      text = readFileSync(join(top, file), 'utf8')
+      text = staged ? readIndexBlob(file) : readFileSync(join(top, file), 'utf8')
     } catch (err) {
       if (err.code === 'ENOENT') continue
       throw err

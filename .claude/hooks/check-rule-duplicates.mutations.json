@@ -12,7 +12,8 @@
       "replace": "const MIN_WORDS = 9",
       "expectRed": [
         "the repo at HEAD holds no rule sentence of 10+ words in two files",
-        "passes when a 9-word sentence is in two files"
+        "passes when a 9-word sentence is in two files",
+        "passes when only identical front-matter model and tools lines repeat across files"
       ]
     },
     {
@@ -34,14 +35,21 @@
       "id": "marks-not-stripped",
       "find": "    .replace(MARKS_RE, ' ')\n",
       "replace": "",
-      "expectRed": ["fails when Markdown marks and letter case differ between the two copies"]
+      "expectRed": [
+        "fails when Markdown marks and letter case differ between the two copies",
+        "fails when a wrapped line starting with **word** continues the sentence",
+        "fails when a wrapped line starting with #2239 continues the sentence",
+        "fails when a bold sentence with its closing marks before the space is copied plain"
+      ]
     },
     {
       "id": "paragraph-join-dropped",
       "find": "    if (cur && !BLOCK_START_RE.test(line)) {",
       "replace": "    if (false) {",
       "expectRed": [
-        "fails when a 10+ word sentence hard-wrapped differently in two files is copied"
+        "fails when a 10+ word sentence hard-wrapped differently in two files is copied",
+        "fails when a wrapped line starting with **word** continues the sentence",
+        "fails when a wrapped line starting with #2239 continues the sentence"
       ]
     },
     {
@@ -51,14 +59,63 @@
       "expectRed": [
         "the repo at HEAD holds no rule sentence of 10+ words in two files",
         "passes when the same sentence appears twice in one file only",
-        "ignores an untracked file and a file under .claude/worktrees"
+        "ignores an untracked file and a file under .claude/worktrees",
+        "pre-commit form reads the staged content: a staged copy fails after the working tree changes",
+        "pre-commit form passes when the copy is only unstaged"
       ]
     },
     {
       "id": "unknown-flag-accepted",
-      "find": "  if (args.length > 0) {",
+      "find": "  if (args.length > 1 || (args.length === 1 && args[0] !== '--all')) {",
       "replace": "  if (false) {",
-      "expectRed": ["exits 2 on an unknown flag"]
+      "expectRed": [
+        "exits 2 on an unknown flag",
+        "exits 2 on a repeated --all and on an unknown flag"
+      ]
+    },
+    {
+      "id": "heading-joins-next-line",
+      "find": "    if (HEADING_RE.test(line)) {",
+      "replace": "    if (false) {",
+      "expectRed": [
+        "fails when a sentence directly under a heading is copied plain into another file"
+      ]
+    },
+    {
+      "id": "quote-lines-not-joined",
+      "find": "      if (cur?.quote) cur.text",
+      "replace": "      if (false) cur.text",
+      "expectRed": ["fails when the sentence wrapped over > quote lines is copied on one line"]
+    },
+    {
+      "id": "bold-wrapped-line-starts-block",
+      "find": "(-|\\*\\s|#{1,6}\\s|",
+      "replace": "(-|\\*|#{1,6}\\s|",
+      "expectRed": ["fails when a wrapped line starting with **word** continues the sentence"]
+    },
+    {
+      "id": "hash-wrapped-line-starts-block",
+      "find": "(-|\\*\\s|#{1,6}\\s|",
+      "replace": "(-|\\*\\s|#|",
+      "expectRed": ["fails when a wrapped line starting with #2239 continues the sentence"]
+    },
+    {
+      "id": "closing-marks-not-skipped",
+      "find": "[.!?][*_`)\\]\"']*)",
+      "replace": "[.!?])",
+      "expectRed": [
+        "fails when a bold sentence with its closing marks before the space is copied plain"
+      ]
+    },
+    {
+      "id": "staged-content-not-read",
+      "find": "staged ? readIndexBlob(file) : readFileSync(join(top, file), 'utf8')",
+      "replace": "readFileSync(join(top, file), 'utf8')",
+      "expectRed": [
+        "pre-commit form reads the staged content: a staged copy fails after the working tree changes",
+        "pre-commit form passes when the copy is only unstaged",
+        "pre-commit form exits 2 when a staged entry has no blob"
+      ]
     },
     {
       "id": "check-rule-duplicates-always-passes",
@@ -67,7 +124,13 @@
       "expectRed": [
         "fails when a 10+ word sentence is in two files, naming the sentence and both file:line",
         "fails when Markdown marks and letter case differ between the two copies",
-        "fails when a 10+ word sentence hard-wrapped differently in two files is copied"
+        "fails when a 10+ word sentence hard-wrapped differently in two files is copied",
+        "fails when a sentence directly under a heading is copied plain into another file",
+        "fails when the sentence wrapped over > quote lines is copied on one line",
+        "fails when a wrapped line starting with **word** continues the sentence",
+        "fails when a wrapped line starting with #2239 continues the sentence",
+        "fails when a bold sentence with its closing marks before the space is copied plain",
+        "pre-commit form reads the staged content: a staged copy fails after the working tree changes"
       ]
     },
     {
@@ -79,7 +142,11 @@
         "passes when the same sentence appears twice in one file only",
         "passes when a 9-word sentence is in two files",
         "passes when the duplicate sits inside fenced code in both files",
-        "ignores an untracked file and a file under .claude/worktrees"
+        "ignores an untracked file and a file under .claude/worktrees",
+        "pre-commit form reads the staged content: a staged copy fails after the working tree changes",
+        "pre-commit form passes when the copy is only unstaged",
+        "passes when only identical front-matter model and tools lines repeat across files",
+        "exits 2 on a repeated --all and on an unknown flag"
       ]
     }
   ]

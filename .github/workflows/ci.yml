@@ -301,7 +301,7 @@ jobs:
       # Rule-duplicates guard (docs/decisions.md Decision 349): a rule sentence of 10+ words lives
       # in one file among CLAUDE.md and .claude/**/*.md.
       - name: Rule-duplicates guard
-        run: node .claude/hooks/check-rule-duplicates.mjs
+        run: node .claude/hooks/check-rule-duplicates.mjs --all
 
       - name: Rule-duplicates guard — unit test
         run: node --test .claude/hooks/check-rule-duplicates.test.mjs

@@ -136,7 +136,7 @@ Apply these rules based on file paths in the diff:
 
 ### Pre-Flag Verification: Supersession Chain
 
-Read and follow `.claude/skills/review-gate/agent-workflow.md` § Before flagging a missing pattern on a Postgres function, with `<ref>` = the branch under review.
+Read and follow `.claude/skills/review-gate/agent-workflow.md` § Before flagging a missing pattern on a Postgres function; this is a code review.
 
 ### Severity
 ISSUE = a real bug or gap, even if not triggerable today; forward-looking gaps count. Never downgrade an ISSUE as "latent", "not triggerable today", "safe because of current usage", "the UI prevents this path" or "needs only a future code change to trigger".

@@ -62,7 +62,7 @@ A "yes" is CRITICAL only when you NAME the simpler route and show evidence for i
 
 ## Pre-Flag Verification: Supersession Chain
 
-Read and follow `.claude/skills/review-gate/agent-workflow.md` § Before flagging a missing pattern on a Postgres function, with `<ref>` = the base the brief names (a plan's own unmerged migrations are not read).
+Read and follow `.claude/skills/review-gate/agent-workflow.md` § Before flagging a missing pattern on a Postgres function; this is a plan review.
 
 ## Severity Definitions
 
