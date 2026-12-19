@@ -21,6 +21,7 @@ const TRANSCRIPT_PATH = path.join(SENDMSG_ROOT, 'transcript.jsonl')
 const GATED_AGENT_ID = `a${'1'.repeat(16)}`
 const UNGATED_AGENT_ID = `a${'2'.repeat(16)}`
 // UNKNOWN_AGENT_ID intentionally has no meta.json — simulates an unreadable resolution.
+const PLAN_CRITIC_AGENT_ID = `a${'4'.repeat(16)}`
 const UNKNOWN_AGENT_ID = `a${'3'.repeat(16)}`
 const SUBAGENTS_DIR = path.join(SENDMSG_ROOT, SESSION_ID, 'subagents')
 mkdirSync(SUBAGENTS_DIR, { recursive: true })
@@ -36,6 +37,11 @@ writeFileSync(
 writeFileSync(
   path.join(SUBAGENTS_DIR, `agent-${UNGATED_AGENT_ID}.meta.json`),
   JSON.stringify({ agentType: 'Explore', description: 'x', toolUseId: 't2', spawnDepth: 1 }),
+)
+
+writeFileSync(
+  path.join(SUBAGENTS_DIR, `agent-${PLAN_CRITIC_AGENT_ID}.meta.json`),
+  JSON.stringify({ agentType: 'plan-critic', description: 'x', toolUseId: 't3', spawnDepth: 1 }),
 )
 
 after(() => {
@@ -151,4 +157,11 @@ test('blocks a SendMessage to a plain agent name with exit 2 when the templates 
   const r = runHook(sendPayload('main'), EMPTY_ROOT)
   assert.equal(r.status, 2)
   assert.match(r.stderr, /supplies no gate template openings/)
+})
+
+// GROUP: guard-agent-brief-always-passes, guard-agent-brief-sendmessage-id-check-disabled, guard-agent-brief-sendmessage-meta-unreadable-disabled, guard-agent-brief-sendmessage-gated-check-disabled, guard-agent-brief-stdin-cwd-root
+test('blocks a SendMessage whose to resolves to a plan-critic agent with exit 2', () => {
+  const r = runHook(sendPayload(PLAN_CRITIC_AGENT_ID))
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /type is gated/)
 })

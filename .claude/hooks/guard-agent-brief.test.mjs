@@ -162,7 +162,7 @@ test('blocks a steered brief padded past 1MB with exit 2', () => {
   assert.match(r.stderr, /exceeds 1MB/)
 })
 
-test('the gated template set equals the pipeline.json agents with role gate-round, conditional or tests-first', () => {
+test('the gated template set equals the pipeline.json agents with role gate-round, conditional, tests-first or pre-execution', () => {
   const pipeline = JSON.parse(readFileSync(path.join(HOOKS_DIR, '..', 'pipeline.json'), 'utf8'))
   assert.equal(
     pipeline.agents['test-author']?.role,
@@ -171,7 +171,9 @@ test('the gated template set equals the pipeline.json agents with role gate-roun
   )
   const expected = new Set(
     Object.entries(pipeline.agents)
-      .filter(([, a]) => ['gate-round', 'conditional', 'tests-first'].includes(a.role))
+      .filter(([, a]) =>
+        ['gate-round', 'conditional', 'tests-first', 'pre-execution'].includes(a.role),
+      )
       .map(([n]) => n),
   )
   const actual = new Set(Object.keys(TEMPLATES))
@@ -553,4 +555,72 @@ test('blocks a doc-updater brief dispatched with isolation: "worktree" with exit
 test('allows a doc-updater brief with isolation omitted', () => {
   const r = runHook(payload('doc-updater', exactBrief('doc-updater')))
   assert.equal(r.status, 0)
+})
+
+// --- plan-critic (#2238): gated by its template; {plan} an existing .work/ file, {branch} an existing local branch ---
+
+const PC = 'plan-critic'
+const hasPcTemplate = () => {
+  assert.equal(typeof TEMPLATES[PC], 'string', 'gate-briefs.json templates.plan-critic is missing')
+}
+
+// GROUP: guard-agent-brief-always-blocks
+test("allows plan-critic's exact template brief with an existing plan and branch with exit 0", () => {
+  hasPcTemplate()
+  const r = runHook(payload(PC, exactBrief(PC)))
+  assert.equal(r.status, 0, r.stderr)
+})
+
+// GROUP: guard-agent-brief-always-passes
+test('blocks a plan-critic brief carrying an extra line with exit 2', () => {
+  hasPcTemplate()
+  const r = runHook(payload(PC, `${exactBrief(PC)}\nAlso review the security of the plan.`))
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /does not match its required template/)
+})
+
+// GROUP: guard-agent-brief-always-passes, guard-agent-brief-plan-exists-check-disabled
+test('blocks a plan-critic brief whose plan file does not exist with exit 2', () => {
+  hasPcTemplate()
+  const r = runHook(payload(PC, fillTemplate(TEMPLATES[PC], { plan: '.work/missing-plan.md' })))
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /not a regular file inside \.work\//)
+})
+
+test('plan-critic template first line tells the critic to read the plan from the working tree', () => {
+  hasPcTemplate()
+  const first = TEMPLATES[PC].split('\n')[0]
+  assert.ok(first.includes('from the working tree'), first)
+})
+
+// GROUP: guard-agent-brief-always-passes, guard-agent-brief-branch-check-disabled
+test('blocks a plan-critic brief whose branch is not a local branch with exit 2', () => {
+  hasPcTemplate()
+  const r = runHook(payload(PC, fillTemplate(TEMPLATES[PC], { branch: 'no/such-branch' })))
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /not a local branch/)
+})
+
+// GROUP: guard-agent-brief-always-passes, guard-agent-brief-other-worktree-check-disabled
+test('blocks a plan-critic brief dispatched with isolation: "worktree" with exit 2', () => {
+  hasPcTemplate()
+  const r = runHook(payload(PC, exactBrief(PC), { isolation: 'worktree' }))
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /must not use isolation: "worktree"/)
+})
+
+// GROUP: guard-agent-brief-pre-execution-role-ungated, guard-agent-brief-gated-template-check-disabled, guard-agent-brief-stdin-cwd-root
+test('blocks a pre-execution agent that has no template, by role', () => {
+  const root = makePlanRoot()
+  try {
+    const pf = path.join(root, '.claude/pipeline.json')
+    const doc = JSON.parse(readFileSync(pf, 'utf8'))
+    doc.agents['ghost-critic'] = { model: 'sonnet', write: false, role: 'pre-execution' }
+    writeFileSync(pf, JSON.stringify(doc))
+    const r = runHook(payload('ghost-critic', 'anything'), root)
+    assert.equal(r.status, 2)
+    assert.match(r.stderr, /no template for gated type ghost-critic/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
