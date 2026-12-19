@@ -46,12 +46,12 @@ PLAN — [task description]
 Files to change: path/to/file.ts (lines ~X-Y) — what and why
 Files affected: path/to/file.test.ts — update assertion from X to Y; docs/database.md — update soft-delete matrix row for table Z
 Risks: [specific edge case or known concern]
-Sources: official doc / industry-practice links consulted (CLAUDE.md § Research first) for the libraries/areas touched; `n/a — <reason>` allowed
+Sources: official docs for the versions in use / industry-practice links consulted (CLAUDE.md RULE 00 point 1) for the libraries/areas touched; `n/a — <reason>` allowed
 Validation: ✓ Impact [N callers, conflicts] ✓ Contracts [N test files, M need updates] ✓ Patterns [matches/diverges + why; the existing implementation of each new operation, or the git grep showing none] ✓ Docs [drift/update] ✓ Security [n/a or rule N]
 ```
 
 ### Plan-Critic Review (runs AFTER plan validation, BEFORE user approval)
-Run plan-critic (sonnet) via the Agent tool after validation, before presenting the plan to the user.
+Run plan-critic (sonnet), two agents per CLAUDE.md RULE 00 point 6, via the Agent tool after validation, before presenting the plan to the user.
 **Inputs:** the validated plan text, plus the source files in "Files to change" / "Files affected" and its `Sources:`.
 **Approach first:** plan-critic re-challenges the approach before details (`plan-critic.md § Approach Check`).
 **One run, not rounds.** plan-critic runs **ONCE**. Fix APPLY-worthy findings and proceed; an unresolvable ISSUE or CRITICAL escalates to the user instead of another round. A heavy redraft is a new plan with its own single run. `agent-critic.md § Loop Round Discipline` governs the pre-push gate's reviewers, not plan-critic.

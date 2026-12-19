@@ -37,7 +37,7 @@ Governs every reviewer in the pre-push gate. NOT plan-critic, which runs ONCE (�
 ## Handling Results
 ### DO
 - Fix all ISSUE and CRITICAL findings before proceeding to execution.
-- Run plan-critic **ONCE** per plan — no rounds, no ceiling. Fix APPLY-worthy findings and proceed. A redraft severe enough to be a different plan gets its own single run.
+- Run plan-critic **ONCE** per plan: two independent agents in parallel, each on the whole plan (CLAUDE.md RULE 00 point 6) — no rounds, no ceiling. Fix APPLY-worthy findings and proceed. A redraft severe enough to be a different plan gets its own single run.
 - Treat SUGGESTION findings as non-blocking — note in the summary, do not gate.
 - Validate critic findings before acting on them (`agent-workflow.md § Finding Validation`).
 - For plan-critic CRITICAL findings, the orchestrator resolves directly — no revision round exists with a single run. An ISSUE **or** CRITICAL it cannot resolve escalates to the user.
