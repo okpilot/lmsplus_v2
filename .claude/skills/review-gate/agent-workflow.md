@@ -46,7 +46,7 @@ PLAN — [task description]
 Files to change: path/to/file.ts (lines ~X-Y) — what and why
 Files affected: path/to/file.test.ts — update assertion from X to Y; docs/database.md — update soft-delete matrix row for table Z
 Risks: [specific edge case or known concern]
-Sources: official doc / industry-practice links consulted (CLAUDE.md § Research first) for the libraries/areas touched; `n/a — <reason>` allowed
+Sources: official docs for the versions in use / industry-practice links consulted (CLAUDE.md RULE 00 point 1) for the libraries/areas touched; `n/a — <reason>` allowed
 Validation: ✓ Impact [N callers, conflicts] ✓ Contracts [N test files, M need updates] ✓ Patterns [matches/diverges + why; the existing implementation of each new operation, or the git grep showing none] ✓ Docs [drift/update] ✓ Security [n/a or rule N]
 ```
 

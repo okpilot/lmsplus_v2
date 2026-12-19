@@ -2,26 +2,30 @@
 
 EASA PPL Training Platform. Monorepo: Turborepo + pnpm.
 
+## RULE 00 — how we decide and build
+
+RULE 00 comes first. If two rules conflict, stop and ask the product owner.
+
+1. **Use the standard.** Follow the official docs and recognised standards. Do not invent your own way.
+2. **Verify.** Check each claim in the code or a source. If you cannot, write "not verified".
+3. **Fix the cause.** Change only what the task needs. Fix every instance in the files you edit. Record the rest in one issue.
+4. **Prevent with machines.** A rule that must always hold has a machine check. Never bypass a check.
+5. **Security first.** A security bug blocks feature work. Personal and health data get the strongest protection.
+6. **Independent review.** At least two independent agents check every plan and every change.
+
 ## RULE 0 — NO PROSE (overrides everything below)
 
 State what is true. Delete the rest.
 
 - No justification, no precedent, no archaeology, no "why this changed". That is what `git log` is for.
 - Fix the thing. Do NOT add a sentence explaining the fix.
-- Every sentence is a claim that can be false and must be verified. Fewer sentences, fewer defects.
+- Fewer sentences, fewer defects.
 - If a fact is derivable, ship the command, not the paragraph.
 - Evidence is not prose. A skip reason, an `EVIDENCE:` line, a finding's stated basis or a required status/summary stays wherever a rule asks for it.
 - Applies to docs, rules, agent files, commit messages and replies. Docstrings are fine where they earn their place.
 
-## Research first
-Before any change in any area (frontend, backend, UI/UX, DB, CI, tooling): read the official docs for the versions in use and established industry practice. Cite the source in the plan. Never act from memory alone.
-
 ## Working principles (github.com/multica-ai/andrej-karpathy-skills, MIT)
-- **Think before coding** — Don't assume. Don't hide confusion. Surface tradeoffs.
 - **Simplicity first** — Minimum code that solves the problem. Nothing speculative.
-- **Surgical changes** — Touch only what you must. Clean up only your own mess.
-- **Goal-driven execution** — Define success criteria. Loop until verified.
-- Applying a defensive pattern to one location: grep sibling files with the same structure first.
 
 ## Stack
 - Next.js App Router (`apps/web/`) + Tailwind v4 + shadcn/ui v4 (Base UI, oklch colors)
@@ -62,12 +66,12 @@ Before any change in any area (frontend, backend, UI/UX, DB, CI, tooling): read 
 - **NEVER** run a whole Playwright suite locally — name each new, changed or failing spec; full suites run on GitHub CI.
 - **NEVER** skip the pre-push gate, or drop an agent from a round — branch size never exempts
 - **NEVER** run a review round on an UNCHANGED artifact to chase a clean result — a round follows a FIX
-- **NEVER** push or merge without explicit user approval
+- **NEVER** push or merge without explicit product owner approval
 - **NEVER** push with an unresolved CRITICAL, BLOCKING or ISSUE finding. Never defer a CRITICAL or BLOCKING finding. An ISSUE is resolved when it is fixed, skipped with a reason, or deferred with a filed issue at the round-2 cap on a non-security branch (`.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline).
 - **NEVER** use `--no-verify`; **NEVER** amend a commit after a pre-commit hook failure — create a NEW commit
 - **NEVER** let agents change outside their scope (test-writer writes tests, not production code)
 - **NEVER** change rules on a single occurrence — log/watch, change on 2+ repeats
-- **NEVER** duplicate work between agents
+- Give each writing task to one agent; review tasks may overlap.
 
 ## Pointers
 - `docs/decisions.md` — confirmed decisions | `docs/database.md` — schema + RPC (binding) | `docs/security.md` — security rules (binding)
