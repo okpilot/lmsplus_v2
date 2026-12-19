@@ -38,7 +38,7 @@
       "expectRed": [
         "fails when Markdown marks and letter case differ between the two copies",
         "fails when a wrapped line starting with **word** continues the sentence",
-        "fails when a wrapped line starting with #2239 continues the sentence",
+        "fails when a wrapped line starting with \\#2239 continues the sentence",
         "fails when a bold sentence with its closing marks before the space is copied plain"
       ]
     },
@@ -49,7 +49,7 @@
       "expectRed": [
         "fails when a 10+ word sentence hard-wrapped differently in two files is copied",
         "fails when a wrapped line starting with **word** continues the sentence",
-        "fails when a wrapped line starting with #2239 continues the sentence"
+        "fails when a wrapped line starting with \\#2239 continues the sentence"
       ]
     },
     {
@@ -97,7 +97,7 @@
       "id": "hash-wrapped-line-starts-block",
       "find": "(-|\\*\\s|#{1,6}\\s|",
       "replace": "(-|\\*\\s|#|",
-      "expectRed": ["fails when a wrapped line starting with #2239 continues the sentence"]
+      "expectRed": ["fails when a wrapped line starting with \\#2239 continues the sentence"]
     },
     {
       "id": "closing-marks-not-skipped",
@@ -128,7 +128,7 @@
         "fails when a sentence directly under a heading is copied plain into another file",
         "fails when the sentence wrapped over > quote lines is copied on one line",
         "fails when a wrapped line starting with **word** continues the sentence",
-        "fails when a wrapped line starting with #2239 continues the sentence",
+        "fails when a wrapped line starting with \\#2239 continues the sentence",
         "fails when a bold sentence with its closing marks before the space is copied plain",
         "pre-commit form reads the staged content: a staged copy fails after the working tree changes"
       ]
