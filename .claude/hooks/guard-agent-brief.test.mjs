@@ -584,6 +584,13 @@ test('blocks a plan-critic brief whose plan file does not exist with exit 2', ()
   hasPcTemplate()
   const r = runHook(payload(PC, fillTemplate(TEMPLATES[PC], { plan: '.work/missing-plan.md' })))
   assert.equal(r.status, 2)
+  assert.match(r.stderr, /not a regular file inside \.work\//)
+})
+
+test('plan-critic template first line tells the critic to read the plan from the working tree', () => {
+  hasPcTemplate()
+  const first = TEMPLATES[PC].split('\n')[0]
+  assert.ok(first.includes('from the working tree'), first)
 })
 
 // GROUP: guard-agent-brief-always-passes, guard-agent-brief-branch-check-disabled

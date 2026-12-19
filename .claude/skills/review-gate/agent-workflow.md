@@ -52,7 +52,7 @@ Validation: ✓ Impact [N callers, conflicts] ✓ Contracts [N test files, M nee
 
 ### Plan-Critic Review (runs AFTER plan validation, BEFORE user approval)
 Run plan-critic (sonnet), two agents per CLAUDE.md RULE 00 point 6, via the Agent tool after validation, before presenting the plan to the user. Brief = the `plan-critic` template in `.claude/hooks/gate-briefs.json`: `{plan}` = the saved plan file (fixup plans too), `{branch}` = the base it applies to (`master` before the work branch exists); `guard-agent-brief.js` blocks any other brief.
-**Inputs:** the template brief (plan path, base branch); plan-critic reads the plan, the files it names and its `Sources:` on that branch.
+**Inputs:** the template brief (plan path, base branch); plan-critic reads the plan file from the working tree, and the files it names and its `Sources:` on that branch.
 **Approach first:** plan-critic re-challenges the approach before details (`plan-critic.md § Approach Check`).
 **One run, not rounds.** plan-critic runs **ONCE**. Fix APPLY-worthy findings and proceed; an unresolvable ISSUE or CRITICAL escalates to the user instead of another round. A heavy redraft is a new plan with its own single run. `agent-critic.md § Loop Round Discipline` governs the pre-push gate's reviewers, not plan-critic.
 **Timeout:** warn past 60s for plans up to 10 files, 120s beyond.
