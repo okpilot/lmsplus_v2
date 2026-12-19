@@ -4,14 +4,14 @@ EASA PPL Training Platform. Monorepo: Turborepo + pnpm.
 
 ## RULE 00 — how we decide and build
 
-RULE 00 comes first. If two rules conflict, stop and ask the product owner.
+RULE 00 comes first. If two rules conflict and no rule says which wins, stop and ask the product owner.
 
 1. **Use the standard.** Follow the official docs and recognised standards. Do not invent your own way.
 2. **Verify.** Check each claim in the code or a source. If you cannot, write "not verified".
 3. **Fix the cause.** Change only what the task needs. Fix every instance in the files you edit. Record the rest in one issue.
 4. **Prevent with machines.** A rule that must always hold has a machine check. Never bypass a check.
 5. **Security first.** A security bug blocks feature work. Personal and health data get the strongest protection.
-6. **Independent review.** At least two independent agents check every plan and every change.
+6. **Independent review.** At least two independent agents check every plan and every pushed change.
 
 ## RULE 0 — NO PROSE (overrides everything below)
 
