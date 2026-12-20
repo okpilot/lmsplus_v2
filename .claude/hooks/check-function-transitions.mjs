@@ -17,7 +17,8 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const DEFAULT_LIST = join(HERE, '..', 'function-transitions.json')
 const RELEASE = /^v\d+\.\d+\.\d+$/
 
-const QUERY = `SELECT coalesce(json_agg(json_build_object('name', proname, 'args', pg_get_function_identity_arguments(oid))), '[]'::json) FROM pg_proc WHERE pronamespace = 'public'::regnamespace`
+// Extension members (pg_depend deptype 'e') are not repo migrations. Live path: not mutation-graded.
+const QUERY = `SELECT coalesce(json_agg(json_build_object('name', p.proname, 'args', pg_get_function_identity_arguments(p.oid))), '[]'::json) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')`
 
 export function findViolations(rows, transitions) {
   const bySig = new Map()
@@ -58,6 +59,44 @@ export function findViolations(rows, transitions) {
       out.push(
         `${name}: signatures ${list} have no recorded transition; add one to .claude/function-transitions.json`,
       )
+    }
+    out.push(...chainFindings(name, transitions, unlisted))
+  }
+  return out
+}
+
+function chainFindings(name, transitions, unlisted) {
+  const out = []
+  const next = new Map()
+  for (const t of transitions) {
+    if (t.name !== name || t.old === t.new) continue
+    if (next.has(t.old)) out.push(`${name}: signature (${t.old}) recorded as replaced twice`)
+    else next.set(t.old, t.new)
+  }
+  if (unlisted.length !== 1) return out
+  const [survivor] = unlisted
+  let looped = false
+  for (const start of next.keys()) {
+    const seen = new Set([start])
+    let cur = start
+    while (cur !== survivor) {
+      const step = next.get(cur)
+      if (step === undefined) {
+        out.push(
+          `${name}: chain from (${start}) does not reach the surviving signature (${survivor})`,
+        )
+        break
+      }
+      if (seen.has(step)) {
+        if (!looped)
+          out.push(
+            `${name}: chain from (${start}) loops and never reaches the surviving signature (${survivor})`,
+          )
+        looped = true
+        break
+      }
+      seen.add(step)
+      cur = step
     }
   }
   return out

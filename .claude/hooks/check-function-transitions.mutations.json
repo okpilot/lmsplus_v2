@@ -20,6 +20,8 @@
         "fails three signatures when only one old signature is listed",
         "fails a transition whose old and new signatures are the same",
         "fails two transitions that point at each other",
+        "fails a cycle that leaves a third signature unrecorded",
+        "fails two transitions that replace the same old signature",
         "CONTROL: red when an unrecorded pair is present"
       ],
       "note": "Exit 0 whatever the findings."
@@ -96,10 +98,38 @@
       "note": "Every live signature recorded as replaced passes."
     },
     {
+      "id": "chain-walk-skipped",
+      "find": "  if (unlisted.length !== 1) return out",
+      "replace": "  return out",
+      "expectRed": ["fails a cycle that leaves a third signature unrecorded"],
+      "note": "The walk from each replaced signature to the survivor."
+    },
+    {
+      "id": "duplicate-old-allowed",
+      "find": "    if (next.has(t.old)) out.push(",
+      "replace": "    if (false) out.push(",
+      "expectRed": ["fails two transitions that replace the same old signature"],
+      "note": "The same old signature recorded twice passes."
+    },
+    {
+      "id": "non-string-field-accepted",
+      "find": "    if (!ok) fail2(",
+      "replace": "    if (false) fail2(",
+      "expectRed": [
+        "exits 2 when a transition entry has a non-string name",
+        "exits 2 when a transition entry has a non-string old",
+        "exits 2 when a transition entry has a non-string new"
+      ],
+      "note": "A non-string name, old or new is accepted."
+    },
+    {
       "id": "could-not-run-exits-zero",
       "find": "  process.exit(2)",
       "replace": "  process.exit(0)",
       "expectRed": [
+        "exits 2 when a transition entry has a non-string name",
+        "exits 2 when a transition entry has a non-string old",
+        "exits 2 when a transition entry has a non-string new",
         "exits 2 when the transitions list is not valid JSON",
         "exits 2 when the transitions list has no transitions array",
         "exits 2 when the database is unreachable"

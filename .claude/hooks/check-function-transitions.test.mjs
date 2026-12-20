@@ -123,6 +123,7 @@ test('fails two transitions that point at each other', () => {
 })
 
 // Round 2: a cycle can hide a third live signature that no entry mentions.
+// GROUP: check-function-transitions-always-passes, chain-walk-skipped
 test('fails a cycle that leaves a third signature unrecorded', () => {
   const rows = ['a int', 'b text', 'c uuid'].map((args) => ({ name: 'save_thing', args }))
   const list = {
@@ -134,6 +135,7 @@ test('fails a cycle that leaves a third signature unrecorded', () => {
   assertFinding(run({ rows, list }), 'save_thing')
 })
 
+// GROUP: check-function-transitions-always-passes, duplicate-old-allowed
 test('fails two transitions that replace the same old signature', () => {
   const rows = ['a int', 'b text', 'c uuid'].map((args) => ({ name: 'save_thing', args }))
   const list = {
@@ -147,6 +149,7 @@ test('fails two transitions that replace the same old signature', () => {
 })
 
 for (const field of ['name', 'old', 'new']) {
+  // GROUP: could-not-run-exits-zero, non-string-field-accepted
   test(`exits 2 when a transition entry has a non-string ${field}`, () => {
     const entry = { ...ENTRY, [field]: 1 }
     const res = run({ rows: PAIR, list: { transitions: [entry] } })
