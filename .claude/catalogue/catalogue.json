@@ -35,7 +35,7 @@
       "runs": [".github/workflows/e2e.yml#job:integration-tests"],
       "tests": [],
       "tags": ["database"],
-      "enforces": ["R-MIG-05"]
+      "enforces": []
     },
     {
       "id": "CHK-DB-04",
@@ -365,8 +365,8 @@
       "title": "Run every new function before push",
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 157,
-      "checkStatus": "existing",
-      "checks": ["CHK-DB-03"],
+      "checkStatus": "new",
+      "checks": [],
       "tags": ["database"]
     },
     {
