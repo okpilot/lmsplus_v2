@@ -3245,7 +3245,7 @@ CREATE INDEX idx_audit_events_time_extended ON audit_events(resource_id)
 
 ## 6. Migration Rules
 
-Rules: R-MIG-01 to R-MIG-06 in `.claude/skills/supabase-rls/SKILL.md`. Lookup: `node .claude/hooks/catalogue.mjs q R-MIG`. The RLS line below is R-ACCESS-01 and moves with the access rules.
+Rules: R-MIG-01 to R-MIG-06 in `.claude/skills/supabase-rls/SKILL.md`. Lookup: `node .claude/hooks/catalogue.mjs q R-MIG`. The RLS line below is not in the catalogue yet.
 
 **RLS must be enabled in the same migration as the table creation** — never in a separate file.
 
