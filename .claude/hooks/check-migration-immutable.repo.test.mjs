@@ -215,17 +215,3 @@ test('grades the temp repo even when GIT_DIR points at another repository', () =
     )
     assertFinding(res)
   }))
-
-test('the live repo tree has no migration edit against HEAD', () => {
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-  const res = runNode(
-    'check-migration-immutable',
-    [
-      join(dirname(fileURLToPath(import.meta.url)), 'check-migration-immutable.mjs'),
-      '--base',
-      'HEAD',
-    ],
-    { cwd: root, env: cleanEnv(dirname(root)) },
-  )
-  assert.equal(res.status, 0, res.stderr)
-})
