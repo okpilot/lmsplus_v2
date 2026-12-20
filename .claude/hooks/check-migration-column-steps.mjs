@@ -11,8 +11,8 @@
 //         2 = the check COULD NOT RUN (usage, git failure, no second parent, unresolvable ref,
 //             unterminated comment, string or quote)
 //
-// Only added files (`A`, `--no-renames`) are graded, read at HEAD. `--` and `/* */` comments are
-// blanked (newlines kept); strings and dollar-quoted bodies are scanned, so dynamic DDL is seen.
+// Graded: added files only (A, --no-renames), read at HEAD. Blanked: -- and block comments, dollar-quoted bodies included (newlines kept). Skipped: '…' strings of a RAISE or COMMENT ON statement. Scanned: all other strings (EXECUTE '…', format('…')). Edits to existing migrations: R-MIG-01 (CHK-DB-05).
+// KNOWN GAPS: concatenated DDL ('… RENAME COLUMN ' || quote_ident(a) || ' TO b') unseen. COMMENT ON … IS $$…$$ text still scanned (false positive). A ';' inside a kept string moves the statement window (false positive only). A 'raise' word inside an earlier string of the same statement can blank later DDL (concatenation case). An unterminated string or comment inside a $$ body scans the raw body instead of exit 2.
 
 import { execFileSync } from 'node:child_process'
 import { argv, env, exit, stderr } from 'node:process'
@@ -22,9 +22,11 @@ const MAX_BUFFER = 64 * 1024 * 1024
 const PATHSPEC = ':(top)supabase/migrations/*.sql'
 const USAGE = 'usage: check-migration-column-steps.mjs --base-merge-parent | --base <ref>'
 
-const IDENT = '(?:"(?:[^"]|"")+"|[\\p{L}\\p{N}_$]+|%[IsL])'
+const IDENT = '(?:[uU]&"(?:[^"]|"")+"|"(?:[^"]|"")+"|[\\p{L}\\p{N}_$]+|%(?:\\d+\\$)?[IsL])'
+const PRE = '(?:\\s+|(?=[uU]&"|"))'
+const POST = '(?:\\s+|(?<="))'
 const MATCHER = new RegExp(
-  `\\brename(?:\\s+column)?\\s+${IDENT}\\s+to\\b|\\balter(?:\\s+column)?\\s+${IDENT}\\s+(?:set\\s+data\\s+)?type\\b`,
+  `\\brename(?:\\s+column)?${PRE}${IDENT}${POST}to\\b|\\balter(?:\\s+column)?${PRE}${IDENT}${POST}(?:set\\s+data\\s+)?type\\b`,
   'giu',
 )
 const IDENT_CHAR = /[A-Za-z0-9_$\u0080-￿]/
@@ -76,7 +78,7 @@ function resolveBase(opts) {
   return git(['merge-base', opts.ref, 'HEAD']).trim()
 }
 
-/** Blank `--` and nested block comments with spaces, keep newlines. Throws when input is unterminated. */
+/** Blank `--`, nested block comments and RAISE/COMMENT ON strings with spaces, keep newlines. Throws when input is unterminated. */
 export function blankComments(sql) {
   let out = ''
   let i = 0
@@ -124,7 +126,10 @@ export function blankComments(sql) {
           else break
         } else j++
       }
-      copyUntil(j + 1)
+      if (/(?:^|[\s(])(?:raise|comment\s+on)\b/i.test(out.slice(out.lastIndexOf(';') + 1)))
+        out += sql.slice(i, j + 1).replace(/[^\n]/g, ' ')
+      else out += sql.slice(i, j + 1)
+      i = j + 1
     } else if (c === '"') {
       let j = i + 1
       for (;;) {
@@ -140,7 +145,13 @@ export function blankComments(sql) {
       if (tag) {
         const close = sql.indexOf(tag[0], i + tag[0].length)
         if (close === -1) throw new Error('unterminated dollar quote')
-        copyUntil(close + tag[0].length)
+        const body = sql.slice(i + tag[0].length, close)
+        let inner = body
+        try {
+          inner = blankComments(body)
+        } catch {}
+        out += tag[0] + inner + tag[0]
+        i = close + tag[0].length
       } else copyUntil(i + 1)
     } else copyUntil(i + 1)
   }
@@ -198,5 +209,5 @@ function main() {
   return findings.length > 0 ? 1 : 0
 }
 
-if (import.meta.url === pathToFileURL(argv[1]).href) exit(main())
+if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) exit(main())
 // Check-id: CHK-DB-06 — Fails CI when a pull request adds a migration that renames or retypes a column in one step

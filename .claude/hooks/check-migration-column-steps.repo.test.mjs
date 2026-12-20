@@ -48,17 +48,20 @@ function gradePr(pr, master) {
 }
 
 // CONTROL: red
-// GROUP: check-migration-column-steps-always-passes
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, rename-regex-dropped
 test('fails a pull request that adds a migration renaming a column', () =>
   assertFinding(gradePr((r) => r.write(ADDED, RENAME))))
 
 // CONTROL: green
-// GROUP: check-migration-column-steps-always-blocks
+// GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped
 test('passes a pull request that adds a clean migration', () => {
   const res = gradePr((r) => r.write(ADDED, 'create table u (id int);\n'))
   assert.equal(res.status, 0, res.stderr)
 })
 
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, retype-regex-dropped, set-data-branch-dropped
 test('fails a pull request that adds a migration retyping a column', () => {
   assertFinding(gradePr((r) => r.write(ADDED, 'alter table t alter column a type bigint;\n')))
   assertFinding(
@@ -66,11 +69,14 @@ test('fails a pull request that adds a migration retyping a column', () => {
   )
 })
 
+// GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped,
+// comment-blanking-off
 test('passes a pull request whose added migration mentions a rename only in a comment', () => {
   const res = gradePr((r) => r.write(ADDED, `-- ${RENAME}select 1;\n`))
   assert.equal(res.status, 0, res.stderr)
 })
 
+// GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped
 test('passes a pull request that renames a table or a constraint', () => {
   const res = gradePr((r) =>
     r.write(ADDED, 'alter table t rename to u;\nalter table u rename constraint a to b;\n'),
@@ -78,11 +84,14 @@ test('passes a pull request that renames a table or a constraint', () => {
   assert.equal(res.status, 0, res.stderr)
 })
 
+// GROUP: check-migration-column-steps-always-blocks, status-a-dropped, base-is-origin-master
 test('passes a pull request that modifies an existing migration to contain a rename', () => {
   const res = gradePr((r) => r.write(OLD, `${OLD_BODY}${RENAME}`))
   assert.equal(res.status, 0, res.stderr)
 })
 
+// GROUP: check-migration-column-steps-always-blocks, base-is-origin-master,
+// pathspec-widened-to-supabase, pathspec-sql-suffix-dropped
 test('passes a rename in a non-sql file inside supabase/migrations and in supabase/config.toml', () => {
   const res = gradePr((r) => {
     r.write('supabase/migrations/notes.md', RENAME)
@@ -91,6 +100,7 @@ test('passes a rename in a non-sql file inside supabase/migrations and in supaba
   assert.equal(res.status, 0, res.stderr)
 })
 
+// GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped
 test('passes a clean pull request when a rename migration already sits on master', () => {
   const res = withRepo((r) => {
     r.write('supabase/migrations/20260102000000_old_rename.sql', RENAME)
@@ -106,6 +116,8 @@ test('passes a clean pull request when a rename migration already sits on master
   assert.equal(res.status, 0, res.stderr)
 })
 
+// GROUP: check-migration-column-steps-always-blocks, base-is-merge-base-of-parents,
+// base-is-origin-master
 test('ignores a rename migration that landed on master after the pull request branched', () => {
   const res = gradePr(
     (r) => r.write('README.md', 'pr work\n'),
@@ -114,11 +126,15 @@ test('ignores a rename migration that landed on master after the pull request br
   assert.equal(res.status, 0, res.stderr)
 })
 
+// GROUP: check-migration-column-steps-always-blocks, status-a-dropped, base-is-origin-master,
+// z-flag-dropped
 test('passes a pull request that git-moves an existing clean migration', () => {
   const res = gradePr((r) => r.git('mv', OLD, 'supabase/migrations/20260101000000_renamed.sql'))
   assert.equal(res.status, 0, res.stderr)
 })
 
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, rename-regex-dropped, renames-not-disabled
 test('fails a git-moved migration whose content gains a rename', () => {
   const moved = 'supabase/migrations/20260102000000_moved.sql'
   const lines = Array.from({ length: 20 }, (_, i) => `create table t${i + 1} (id int);\n`).join('')
@@ -137,6 +153,8 @@ test('fails a git-moved migration whose content gains a rename', () => {
   assertFinding(res, moved)
 })
 
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, rename-regex-dropped
 test('reports a migration path with a space and unicode intact', () => {
   const odd = 'supabase/migrations/20260301000000_naïve name.sql'
   assertFinding(
@@ -145,6 +163,8 @@ test('reports a migration path with a space and unicode intact', () => {
   )
 })
 
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-flag-ignored,
+// z-flag-dropped, rename-regex-dropped
 test('--base <ref> fails when HEAD adds a rename migration', () =>
   withRepo((r) => {
     r.git('checkout', '-qb', 'work')
@@ -153,11 +173,13 @@ test('--base <ref> fails when HEAD adds a rename migration', () =>
     assertFinding(runGuard(r, ['--base', 'master']))
   }))
 
+// GROUP: git-failure-swallowed
 test('--base with an unresolvable ref exits 2, never 0', () =>
   withRepo((r) => {
     assert.equal(runGuard(r, ['--base', 'no-such-ref']).status, 2)
   }))
 
+// GROUP: git-failure-swallowed
 test('--base-merge-parent exits 2 on a checkout with no second parent', () =>
   withRepo((r) => {
     r.write(ADDED, RENAME)
@@ -165,6 +187,8 @@ test('--base-merge-parent exits 2 on a checkout with no second parent', () =>
     assert.equal(runGuard(r, [MP]).status, 2)
   }))
 
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-flag-ignored,
+// env-inherited-git-dir, z-flag-dropped, rename-regex-dropped
 test('grades the temp repo even when GIT_DIR points at another repository', () =>
   withRepo((r) => {
     r.git('checkout', '-qb', 'work')
@@ -178,6 +202,8 @@ test('grades the temp repo even when GIT_DIR points at another repository', () =
     assertFinding(res)
   }))
 
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, reads-worktree-not-head, rename-regex-dropped, pathspec-top-dropped
 test('fails a rename migration when the guard runs from a subdirectory', () => {
   const res = withRepo((r) => {
     r.write('apps/keep.txt', 'x\n')
