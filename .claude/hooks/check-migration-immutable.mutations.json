@@ -1,0 +1,149 @@
+{
+  "_": "Every expectRed set below was derived by executing the mutation against a scratch copy of all suites and reading the actual TAP failures (code-style.md §7) — none is predicted.",
+  "target": ".claude/hooks/check-migration-immutable.mjs",
+  "suites": [
+    ".claude/hooks/check-migration-immutable.test.mjs",
+    ".claude/hooks/check-migration-immutable.repo.test.mjs"
+  ],
+  "mutations": [
+    {
+      "id": "check-migration-immutable-always-passes",
+      "find": "  return findings.length > 0 ? 1 : 0",
+      "replace": "  return 0",
+      "expectRed": [
+        "fails a pull request that modifies a migration already on master",
+        "fails a pull request that deletes a migration already on master",
+        "fails a pull request that renames a migration already on master",
+        "fails a pull request that changes a migration from a file to a symlink",
+        "fails a whitespace-only edit to a migration already on master",
+        "grades the pull request own change when master moved on after the branch point",
+        "reports a migration path with a space and unicode intact",
+        "--base <ref> fails when HEAD modifies a migration present at the merge-base",
+        "grades the temp repo even when GIT_DIR points at another repository"
+      ]
+    },
+    {
+      "id": "check-migration-immutable-always-blocks",
+      "find": "  return findings.length > 0 ? 1 : 0",
+      "replace": "  return 1",
+      "expectRed": [
+        "passes a pull request that adds a new migration",
+        "passes a pull request that edits supabase/config.toml",
+        "passes a pull request that edits a non-sql file inside supabase/migrations",
+        "passes a pull request that adds a migration sorting before an existing one",
+        "ignores a migration that landed on master after the pull request branched"
+      ]
+    },
+    {
+      "id": "status-m-dropped",
+      "find": "--diff-filter=MDT",
+      "replace": "--diff-filter=DT",
+      "expectRed": [
+        "fails a pull request that modifies a migration already on master",
+        "fails a whitespace-only edit to a migration already on master",
+        "grades the pull request own change when master moved on after the branch point",
+        "reports a migration path with a space and unicode intact",
+        "--base <ref> fails when HEAD modifies a migration present at the merge-base",
+        "grades the temp repo even when GIT_DIR points at another repository"
+      ]
+    },
+    {
+      "id": "status-d-dropped",
+      "find": "--diff-filter=MDT",
+      "replace": "--diff-filter=MT",
+      "expectRed": [
+        "fails a pull request that deletes a migration already on master",
+        "fails a pull request that renames a migration already on master"
+      ]
+    },
+    {
+      "id": "status-t-dropped",
+      "find": "--diff-filter=MDT",
+      "replace": "--diff-filter=MD",
+      "expectRed": ["fails a pull request that changes a migration from a file to a symlink"]
+    },
+    {
+      "id": "renames-not-disabled",
+      "find": "      '--no-renames',\n",
+      "replace": "",
+      "expectRed": ["fails a pull request that renames a migration already on master"]
+    },
+    {
+      "id": "pathspec-widened-to-supabase",
+      "find": "const PATHSPEC = 'supabase/migrations/*.sql'",
+      "replace": "const PATHSPEC = 'supabase'",
+      "expectRed": ["passes a pull request that edits a non-sql file inside supabase/migrations"]
+    },
+    {
+      "id": "pathspec-sql-suffix-dropped",
+      "find": "const PATHSPEC = 'supabase/migrations/*.sql'",
+      "replace": "const PATHSPEC = 'supabase/migrations'",
+      "expectRed": ["passes a pull request that edits a non-sql file inside supabase/migrations"]
+    },
+    {
+      "id": "base-is-head-tilde-1",
+      "find": "git(['rev-parse', '--verify', 'HEAD^1^{commit}']).trim()",
+      "replace": "git(['merge-base', 'HEAD^1', 'HEAD^2']).trim()",
+      "expectRed": ["ignores a migration that landed on master after the pull request branched"]
+    },
+    {
+      "id": "base-is-origin-master",
+      "find": "git(['rev-parse', '--verify', 'HEAD^1^{commit}']).trim()",
+      "replace": "git(['rev-parse', '--verify', 'origin/master^{commit}']).trim()",
+      "expectRed": [
+        "fails a pull request that modifies a migration already on master",
+        "passes a pull request that adds a new migration",
+        "fails a pull request that deletes a migration already on master",
+        "fails a pull request that renames a migration already on master",
+        "fails a pull request that changes a migration from a file to a symlink",
+        "fails a whitespace-only edit to a migration already on master",
+        "passes a pull request that edits supabase/config.toml",
+        "passes a pull request that edits a non-sql file inside supabase/migrations",
+        "passes a pull request that adds a migration sorting before an existing one",
+        "ignores a migration that landed on master after the pull request branched",
+        "grades the pull request own change when master moved on after the branch point",
+        "reports a migration path with a space and unicode intact"
+      ]
+    },
+    {
+      "id": "base-flag-ignored",
+      "find": "return git(['merge-base', opts.ref, 'HEAD']).trim()",
+      "replace": "return git(['rev-parse', 'HEAD']).trim()",
+      "expectRed": [
+        "--base <ref> fails when HEAD modifies a migration present at the merge-base",
+        "grades the temp repo even when GIT_DIR points at another repository"
+      ]
+    },
+    {
+      "id": "git-failure-swallowed",
+      "find": "${USAGE}\\n`)\n    return 2\n  }\n  for",
+      "replace": "${USAGE}\\n`)\n    return 0\n  }\n  for",
+      "expectRed": [
+        "--base-merge-parent exits 2 on a checkout with no second parent",
+        "--base with an unresolvable ref exits 2, never 0"
+      ]
+    },
+    {
+      "id": "env-inherited-git-dir",
+      "find": "    env: cleanEnv(),\n",
+      "replace": "    env,\n",
+      "expectRed": ["grades the temp repo even when GIT_DIR points at another repository"]
+    },
+    {
+      "id": "z-flag-dropped",
+      "find": "      '-z',\n",
+      "replace": "",
+      "expectRed": [
+        "fails a pull request that modifies a migration already on master",
+        "fails a pull request that deletes a migration already on master",
+        "fails a pull request that renames a migration already on master",
+        "fails a pull request that changes a migration from a file to a symlink",
+        "fails a whitespace-only edit to a migration already on master",
+        "grades the pull request own change when master moved on after the branch point",
+        "reports a migration path with a space and unicode intact",
+        "--base <ref> fails when HEAD modifies a migration present at the merge-base",
+        "grades the temp repo even when GIT_DIR points at another repository"
+      ]
+    }
+  ]
+}
