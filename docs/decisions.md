@@ -339,3 +339,4 @@
 ## 346 — 2026-12-18 — The pre-push auditor loads CLAUDE.md; the RULE 0 copies in .claude/agents/security-auditor.md and the docs/decisions.md header are deleted; RULE 0 copies stay only in docs/security.md and docs/database.md, which the CI reviewer reads. #2239
 ## 347 — 2026-12-19 — RULE 00 (how we decide and build) heads root CLAUDE.md and comes first; RULE 0 comes second and overrides the rest; RULE 00 replaces the research-first section and three of the Karpathy working principles. #2200
 ## 348 — 2026-12-19 — `guard-agent-brief.js` gates the plan-critic brief by its template in `.claude/hooks/gate-briefs.json`; `.claude/settings.json` denies the built-in `Plan` agent. #2238
+## 349 — 2026-12-19 — Each rule sentence in CLAUDE.md and `.claude/**/*.md` has one copy; `check-rule-duplicates.mjs` fails on a sentence of 10+ words in two files. #2239

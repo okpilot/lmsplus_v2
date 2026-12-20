@@ -298,6 +298,17 @@ jobs:
       - name: Md-allowlist guard — git-facing tests
         run: node --test .claude/hooks/check-md-allowlist.repo.test.mjs
 
+      # Rule-duplicates guard (docs/decisions.md Decision 349): a rule sentence of 10+ words lives
+      # in one file among CLAUDE.md and .claude/**/*.md.
+      - name: Rule-duplicates guard
+        run: node .claude/hooks/check-rule-duplicates.mjs --all
+
+      - name: Rule-duplicates guard — unit test
+        run: node --test .claude/hooks/check-rule-duplicates.test.mjs
+
+      - name: Rule-duplicates guard — repo test
+        run: node --test .claude/hooks/check-rule-duplicates.repo.test.mjs
+
       # Mutation harness (Decision 67). Makes "N mutations run, N caught" RE-DERIVABLE: the
       # mutations are DATA in `<guard>.mutations.json`, applied at runtime to a throwaway worktree.
       # BOTH steps are needed and they cover different things. The unit suite pins the LOGIC that
