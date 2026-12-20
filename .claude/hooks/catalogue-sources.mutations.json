@@ -139,6 +139,58 @@
       "find": "if (!area) errors.push(",
       "replace": "if (false) errors.push(",
       "expectRed": ["fails the build when a check id is malformed"]
+    },
+    {
+      "id": "rule-block-closed-by-any-heading",
+      "find": "level && level <= 3",
+      "replace": "level",
+      "expectRed": ["keeps a rule block open across a sub-heading so a later Check line counts"]
+    },
+    {
+      "id": "rule-block-never-closed",
+      "find": "level && level <= 3",
+      "replace": "false",
+      "expectRed": ["ends a rule block at the next heading of level 3 or higher"]
+    },
+    {
+      "id": "fence-never-opens",
+      "find": "const open = FENCE_OPEN_RE.exec(line)?.[1]",
+      "replace": "const open = null",
+      "expectRed": [
+        "ignores a Check line inside a fenced code block",
+        "uses the Check line after a fenced code block, not the one inside it",
+        "closes a backtick fence only on a fence at least as long",
+        "closes a tilde fence only on a tilde fence"
+      ]
+    },
+    {
+      "id": "fence-closes-on-shorter-fence",
+      "find": "&& close.length >= fence.length",
+      "replace": "&& true",
+      "expectRed": ["closes a backtick fence only on a fence at least as long"]
+    },
+    {
+      "id": "fence-closes-on-other-character",
+      "find": "close?.[0] === fence[0] &&",
+      "replace": "close &&",
+      "expectRed": ["closes a tilde fence only on a tilde fence"]
+    },
+    {
+      "id": "fence-opens-at-any-indent",
+      "find": "/^ {0,3}(`{3,}(?!.*`)|~{3,})/",
+      "replace": "/^\\s*(`{3,}(?!.*`)|~{3,})/",
+      "expectRed": ["does not open a fence on a marker indented four spaces"]
+    },
+    {
+      "id": "fence-lines-added-to-block",
+      "find": "      if (close?.[0] === fence[0] && close.length >= fence.length) fence = null\n      return",
+      "replace": "      if (close?.[0] === fence[0] && close.length >= fence.length) fence = null\n      blocks.at(-1)?.lines.push(line)\n      return",
+      "expectRed": [
+        "ignores a Check line inside a fenced code block",
+        "uses the Check line after a fenced code block, not the one inside it",
+        "closes a backtick fence only on a fence at least as long",
+        "closes a tilde fence only on a tilde fence"
+      ]
     }
   ]
 }
