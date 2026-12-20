@@ -132,6 +132,11 @@ After the review loop ends, check whether the BRANCH DIFF includes any of these 
 `agent-red-team.md` adds ONE path for its own trigger — `apps/web/e2e/redteam/` — and `/fullpush` § Actions step 7b honours it too; a spec-only change runs the agent while matching nothing above.
 If yes, run red-team (opus) — maps changes to specs, then attacks the local stack: chases every new/changed primitive through the whole app, and for each proven exploit writes + runs a failing spec under `apps/web/e2e/redteam/` as evidence. Unproven gaps still get a coverage-gap report. If it flags affected specs, run those specs: `pnpm --filter @repo/web e2e:redteam e2e/redteam/<name>.spec.ts …`.
 
+### Manual check (user-facing work)
+This is a manual check by the orchestrator, not a gate agent.
+- Check user-facing work in the real running app, not in a mock-up.
+- A change that can block a user or change a result gets a manual test. Record the test in the PR body.
+
 ## The branch diff is the review artifact
 § Pre-Push Review Gate is the one review pass, on every branch whatever its commit count. Cross-commit defects are only visible here: a test assertion against prod code from another commit, a doc matrix against an earlier schema change, an error-handling pattern split across commits.
 
@@ -211,6 +216,8 @@ No in-flight findings at push time.
 ## PR Batching — Split by Risk Surface; Combine Only Like-for-Like (MANDATORY)
 > Pipeline cost is per-PR; review cost is per risk surface. Median PR CI minutes: see § Push Batching.
 **Default: SPLIT.** Group work into the fewest PRs that each carry **one merge gate and one risk surface** — not the fewest PRs overall.
+
+Keep every PR small. Split a large change by risk surface.
 ### Hard split triggers — each forces its own PR
 - **Migration work** — deploys on the next release, user-gated. Migrations deploying together may share one PR; NON-migration work must not ride along behind that prod-deploy approval.
 - **A security path** (`§ Red-Team Agent Trigger` set) — makes red-team mandatory and pulls the whole branch under the security-auditor's closest scrutiny; unrelated work should not ride behind that.

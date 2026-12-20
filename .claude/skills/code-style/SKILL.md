@@ -11,7 +11,7 @@ Enforcers per rule: § 8. Violations are warnings (non-blocking) or errors (bloc
 - [typescript.md](typescript.md) — §5: TypeScript rules, Supabase and PostgREST read/write shapes. Read before writing or reviewing TS/TSX.
 - [nextjs.md](nextjs.md) — §6: Next.js App Router patterns R1–R6, `useEffect`, refs, Server Action ordering. Read before writing or reviewing `apps/web` pages, components, hooks, Server Actions or Route Handlers.
 - [testing.md](testing.md) — §7: testing rules. Read before writing or reviewing a unit, integration, E2E or red-team test, or a guard.
-- [docs-and-comments.md](docs-and-comments.md) — §9–10: file renames, comment accuracy. Read before renaming a file or writing a doc, comment or commit message.
+- [docs-and-comments.md](docs-and-comments.md) — §9–11: file renames, comment accuracy, words in text. Read before renaming a file or writing a doc, comment or commit message.
 - `.claude/rules/security.md` rules 15–24: the security-adjacent §5 and §6 rules (rows below). Loads by `paths:`.
 
 ## §N map
@@ -39,6 +39,7 @@ Source comments cite `code-style.md §N`; find §N here.
 | §8 | Enforcement of these rules | [SKILL.md](SKILL.md) |
 | §9 | Critical Lifecycle Rule: File Renames & Documentation | [docs-and-comments.md](docs-and-comments.md) |
 | §10 | Comment Accuracy — any claim, not just SQL | [docs-and-comments.md](docs-and-comments.md) |
+| §11 | Words in text | [docs-and-comments.md](docs-and-comments.md) |
 
 ## 8. Enforcement of these rules
 Enforcers: Biome (`pnpm lint`), the CI reviewer (`claude-review.yml`), code-review (skill).
