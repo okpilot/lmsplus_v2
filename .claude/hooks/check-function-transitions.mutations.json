@@ -18,6 +18,8 @@
         "fails a stale transition whose old signature is no longer live",
         "fails a transition whose new signature is not live",
         "fails three signatures when only one old signature is listed",
+        "fails a transition whose old and new signatures are the same",
+        "fails two transitions that point at each other",
         "CONTROL: red when an unrecorded pair is present"
       ],
       "note": "Exit 0 whatever the findings."
@@ -78,6 +80,20 @@
         "CONTROL: red when an unrecorded pair is present"
       ],
       "note": "One signature may stay unlisted; the threshold is more than one."
+    },
+    {
+      "id": "same-signature-allowed",
+      "find": "    if (t.old === t.new) {",
+      "replace": "    if (false) {",
+      "expectRed": ["fails a transition whose old and new signatures are the same"],
+      "note": "Same old and new signature passes."
+    },
+    {
+      "id": "cycle-allowed",
+      "find": "    if (unlisted.length === 0) {",
+      "replace": "    if (false) {",
+      "expectRed": ["fails two transitions that point at each other"],
+      "note": "Every live signature recorded as replaced passes."
     },
     {
       "id": "could-not-run-exits-zero",

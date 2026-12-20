@@ -31,6 +31,9 @@ export function findViolations(rows, transitions) {
     if (!RELEASE.test(String(t.dropRelease))) {
       out.push(`${t.name}: dropRelease ${JSON.stringify(t.dropRelease)} is not vX.Y.Z`)
     }
+    if (t.old === t.new) {
+      out.push(`${t.name}: transition old and new signature are the same (${t.old})`)
+    }
     if (!live(t.name, t.old)) {
       out.push(
         `${t.name}: stale transition, old signature (${t.old}) is no longer live; remove the entry`,
@@ -45,6 +48,11 @@ export function findViolations(rows, transitions) {
     const unlisted = [...sigs].filter(
       (s) => !transitions.some((t) => t.name === name && t.old === s),
     )
+    if (unlisted.length === 0) {
+      out.push(
+        `${name}: no surviving signature, every live signature is recorded as replaced; fix .claude/function-transitions.json`,
+      )
+    }
     if (unlisted.length > 1) {
       const list = unlisted.map((s) => `(${s})`).join(' and ')
       out.push(
