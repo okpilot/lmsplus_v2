@@ -48,10 +48,12 @@ function gradePr(pr, master) {
 }
 
 // CONTROL: red
+// GROUP: check-migration-column-steps-always-passes
 test('fails a pull request that adds a migration renaming a column', () =>
   assertFinding(gradePr((r) => r.write(ADDED, RENAME))))
 
 // CONTROL: green
+// GROUP: check-migration-column-steps-always-blocks
 test('passes a pull request that adds a clean migration', () => {
   const res = gradePr((r) => r.write(ADDED, 'create table u (id int);\n'))
   assert.equal(res.status, 0, res.stderr)
