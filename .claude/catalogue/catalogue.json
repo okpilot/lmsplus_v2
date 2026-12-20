@@ -18,6 +18,38 @@
       "enforces": []
     },
     {
+      "id": "CHK-DB-02",
+      "description": "Applies every migration to an empty database",
+      "file": ".github/workflows/e2e.yml#job:migration-test",
+      "kind": "workflow-job",
+      "runs": [".github/workflows/e2e.yml#job:migration-test"],
+      "tests": [],
+      "tags": ["database"],
+      "enforces": []
+    },
+    {
+      "id": "CHK-DB-03",
+      "description": "Runs the integration tests against a local database",
+      "file": ".github/workflows/e2e.yml#job:integration-tests",
+      "kind": "workflow-job",
+      "runs": [".github/workflows/e2e.yml#job:integration-tests"],
+      "tests": [],
+      "tags": ["database"],
+      "enforces": ["R-MIG-05"]
+    },
+    {
+      "id": "CHK-DB-04",
+      "description": "Blocks a push whose committed database types differ from the local schema",
+      "file": ".github/workflows/e2e.yml#job:integration-tests/step:Verify generated DB types are committed",
+      "kind": "workflow-step",
+      "runs": [
+        ".github/workflows/e2e.yml#job:integration-tests/step:Verify generated DB types are committed"
+      ],
+      "tests": [],
+      "tags": ["database"],
+      "enforces": ["R-MIG-06"]
+    },
+    {
       "id": "CHK-DOC-01",
       "description": "Blocks a file path written in prose that does not resolve",
       "file": ".claude/hooks/check-prose-paths.mjs",
@@ -291,5 +323,60 @@
       "enforces": []
     }
   ],
-  "rules": []
+  "rules": [
+    {
+      "id": "R-MIG-01",
+      "title": "A merged migration is never edited",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 129,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-MIG-02",
+      "title": "Rename or retype a column in steps",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 136,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-MIG-03",
+      "title": "Change a function signature beside the old one",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 143,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-MIG-04",
+      "title": "Migration file names carry a timestamp",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 150,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-MIG-05",
+      "title": "Run every new function before push",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 157,
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-MIG-06",
+      "title": "Regenerate database types after a migration",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 164,
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-04"],
+      "tags": ["database"]
+    }
+  ]
 }

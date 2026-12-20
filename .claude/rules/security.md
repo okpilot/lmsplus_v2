@@ -131,27 +131,7 @@ if (error && error.code !== 'PGRST116') {
 const sortOrder = (maxRow?.sort_order ?? -1) + 1
 ```
 **Exception:** read-only test/setup helpers may wrap multiple chained reads in a single try/catch when the entire setup is atomic.
-19. **`ON CONFLICT` Requires a UNIQUE Inference Target — Validate at Execution, Not Apply**
-An `INSERT ... ON CONFLICT (col, ...) [WHERE pred] DO ...` needs a **UNIQUE** index/constraint matching exactly that column set. A plain `CREATE INDEX` (non-unique) does **not** qualify — Postgres raises `42P10`.
-**Which constraint class arbitrates which form:**
-
-| Form | Valid arbiter | Notes |
-|---|---|---|
-| `ON CONFLICT DO NOTHING` (no `conflict_target`) | any usable constraint or unique index, **including exclusion constraints** | Only `NOT DEFERRABLE` constraints and unique indexes are usable as arbiters. |
-| `ON CONFLICT (col, …) DO NOTHING` / `DO UPDATE` (column inference) | a matching **NOT DEFERRABLE UNIQUE** constraint or index | An exclusion constraint **cannot** arbitrate a `DO UPDATE`; `42P10` otherwise. |
-| `EXCEPTION WHEN unique_violation` (`23505`) | a **UNIQUE** constraint or index specifically | An exclusion constraint raises `exclusion_violation` (`23P01`) instead — a `unique_violation` handler never fires for it. |
-
-A replay/idempotency branch is only *reachable* when its arbiter above actually exists, so any comment asserting replay behaviour depends on that constraint as much as on the function body.
-Inside a **plpgsql function body**, the inference target is **not validated at `CREATE OR REPLACE FUNCTION` time — only at execution**: `supabase db reset` applies clean and a structural grep confirms the clause, yet the function throws `42P10` on first run. Clean apply + structural grep is **insufficient** for any plpgsql body with `ON CONFLICT`, `EXECUTE format(...)`, regex literals, or other deferred-validation SQL — you must **execute the function** before trusting it.
-Other execution-only failure modes (illustrations, not a checklist — any plpgsql body validated at EXECUTION):
-- **`42702` ambiguous column** — an unqualified column shadowed by a same-named `RETURNS TABLE` OUT
-  parameter. Always alias the source table: `FROM users u WHERE u.id = (select auth.uid())`.
-- **`42804` result-type mismatch** — dropping a `::int` cast on an aggregate feeding a
-  `RETURNS TABLE (col int)` widens it to `bigint`. Keep the cast when touching such an aggregate.
-- **`23502` NOT NULL** — NULL propagating through a helper (`normalize_answer(NULL)`) into a NOT NULL
-  column. Coalesce at the call site; check whether sibling callers already do.
-
-Before using `ON CONFLICT (cols) [WHERE pred]`, confirm a matching **UNIQUE** index exists AND is non-deferrable (`indisunique = true AND indimmediate = true`) — a `DEFERRABLE` unique constraint passes an `indisunique`-only check while unusable as an arbiter. If making an existing index unique requires destructive de-duplication, prefer a guarded `IF EXISTS (...) THEN RETURN; END IF;` pre-check instead.
+19. **Moved:** R-MIG-05, `.claude/skills/supabase-rls/SKILL.md`.
 20. **Sanitize Error Messages Returned to Callers**
 Every `if (error)` in a Server Action or exported function/SDK wrapper must match a known code (e.g. `23505`, `PGRST116`) and return a domain-specific message, or log server-side and return a generic string. Never return `error.message` through an exported result type — it can expose internal implementation details.
 ```ts

@@ -74,7 +74,7 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 - Are RPC calls using the right parameters and handling errors?
 - Are `.single()` calls safe (will they throw on 0 or 2+ results)?
 - Are foreign key references valid?
-- Are `ON CONFLICT` clauses correct for upserts? For a migration changing a plpgsql body with `ON CONFLICT`, `EXECUTE format(...)` or other deferred-validation SQL, a clean `supabase db reset` does NOT prove execution-correctness: verify `ON CONFLICT` targets resolve to a UNIQUE index and recommend an execution test.
+- Are `ON CONFLICT` clauses correct for upserts? For a migration that changes a plpgsql body, apply R-MIG-05 (`.claude/skills/supabase-rls/SKILL.md`) and recommend an execution test.
 - Verify `NOT IN (...)` direction — removing a value makes the function *reject* it, not accept it.
 
 #### 6. Next.js App Router Patterns
