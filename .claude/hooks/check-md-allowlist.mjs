@@ -132,3 +132,4 @@ if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) {
     exit(2)
   }
 }
+// Check-id: CHK-DOC-02 — Blocks a new tracked markdown file outside the allowlist

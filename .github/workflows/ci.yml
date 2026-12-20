@@ -309,6 +309,19 @@ jobs:
       - name: Rule-duplicates guard — repo test
         run: node --test .claude/hooks/check-rule-duplicates.repo.test.mjs
 
+      # Rules and checks catalogue (docs/decisions.md Decision 350): the committed file equals a fresh build.
+      - name: Catalogue is fresh
+        run: node .claude/hooks/catalogue.mjs build && git ls-files --error-unmatch .claude/catalogue/catalogue.json && git diff --exit-code -- .claude/catalogue/catalogue.json
+
+      - name: Catalogue — unit test
+        run: node --test .claude/hooks/catalogue.test.mjs
+
+      - name: Catalogue — sources test
+        run: node --test .claude/hooks/catalogue-sources.test.mjs
+
+      - name: Catalogue — repo test
+        run: node --test .claude/hooks/catalogue.repo.test.mjs
+
       # Mutation harness (Decision 67). Makes "N mutations run, N caught" RE-DERIVABLE: the
       # mutations are DATA in `<guard>.mutations.json`, applied at runtime to a throwaway worktree.
       # BOTH steps are needed and they cover different things. The unit suite pins the LOGIC that

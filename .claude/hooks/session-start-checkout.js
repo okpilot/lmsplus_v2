@@ -93,3 +93,4 @@ if (warnings.length > 0) {
   )
 }
 process.exit(0)
+// Check-id: CHK-GATE-03 — Warns when the main checkout is off master

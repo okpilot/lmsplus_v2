@@ -12,6 +12,7 @@ import {
   withCiListItemFixture,
   withConsistentFixture,
   withFixture,
+  withJsonPathTokenFixture,
   withLefthookContinuationFixture,
   withMissingGreenFixture,
   withNodeTestStepFixture,
@@ -121,6 +122,14 @@ test('a guard wired only via a second, non-ci.yml workflow file is still discove
 // GROUP: controls-always-blocks, controls-settings-stop-event
 test('a guard wired only via a Stop hook event is still discovered', () =>
   withStopHookFixture(({ dir }) => {
+    const { status } = run({ dir })
+    assert.equal(status, 0)
+  }))
+
+// MUTATION: drop the trailing `\b` from CLAUDE_PATH_RE so the fixture's `x.json` hook token reads as a phantom `x.js` guard
+// GROUP: controls-always-blocks, controls-path-word-boundary
+test('a `.json` path token in lefthook.yml is not read as a phantom `.js` guard', () =>
+  withJsonPathTokenFixture(({ dir }) => {
     const { status } = run({ dir })
     assert.equal(status, 0)
   }))

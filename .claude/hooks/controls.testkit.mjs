@@ -334,6 +334,22 @@ export function withUnregisteredCjsGuardFixture(fn) {
   })
 }
 
+/** A root whose only `.claude/` path token is a hooks-folder `x.json` in a lefthook.yml `run:` line.
+ * Without the trailing `\b` in `CLAUDE_PATH_RE` the token reads as a phantom `x.js` guard,
+ * wired but unregistered. */
+export function withJsonPathTokenFixture(fn) {
+  return withFixture(({ dir, write }) => {
+    write('.claude/pipeline.json', JSON.stringify({ guards: {} }))
+    write(
+      'lefthook.yml',
+      'pre-commit:\n  commands:\n    fake-data:\n      run: node .claude/hooks/x.json\n',
+    )
+    write('.github/workflows/ci.yml', NOOP_CI)
+    write('.claude/settings.json', NOOP_SETTINGS)
+    return fn({ dir })
+  })
+}
+
 /** The CONTROL: red test uses a `{ skip: true }` options object — the options-form skip, never runs. */
 export function withSkipOptionsFixture(fn) {
   return withFixture(({ dir, write }) => {

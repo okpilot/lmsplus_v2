@@ -1,0 +1,144 @@
+{
+  "_": "Every expectRed set below was derived by applying the mutation to catalogue-sources.mjs and reading the failing test titles of both suites — none is predicted.",
+  "target": ".claude/hooks/catalogue-sources.mjs",
+  "suites": [".claude/hooks/catalogue-sources.test.mjs"],
+  "mutations": [
+    {
+      "id": "duplicate-id-not-detected",
+      "find": "    if (seen.has(item.id)) {",
+      "replace": "    if (false) {",
+      "expectRed": ["fails the build when two sources declare the same check id"]
+    },
+    {
+      "id": "unknown-area-not-detected",
+      "find": "    else if (!areas[area])",
+      "replace": "    else if (false)",
+      "expectRed": ["fails the build when a check id uses an area not in the vocabulary"]
+    },
+    {
+      "id": "unknown-tag-not-detected",
+      "find": "if (!tags.has(t))",
+      "replace": "if (false)",
+      "expectRed": ["fails the build when an area lists a tag not in the vocabulary"]
+    },
+    {
+      "id": "path-only-existing-check-accepted",
+      "find": "  if (status === 'existing' && named.length === 0) {",
+      "replace": "  if (false) {",
+      "expectRed": ["fails the build when an existing check line names no CHK id"]
+    },
+    {
+      "id": "undeclared-check-id-accepted",
+      "find": "      if (!ids.has(id)) {",
+      "replace": "      if (false) {",
+      "expectRed": ["fails the build when a rule names a CHK id no source declares"]
+    },
+    {
+      "id": "rule-check-link-dropped",
+      "find": "rules.filter((r) => r.checks.includes(c.id))",
+      "replace": "rules.filter(() => false)",
+      "expectRed": ["links a rule to its checks and the check back to the rule"]
+    },
+    {
+      "id": "run-commands-not-split",
+      "find": "const COMMAND_SEP_RE = /&&|;|\\|\\|/",
+      "replace": "const COMMAND_SEP_RE = /(?!)/",
+      "expectRed": ["lists a step that runs the guard after a node --test command on the same line"]
+    },
+    {
+      "id": "step-name-quotes-kept",
+      "find": "const unquote = (s) => s.replace(/^([\"'])(.*)\\1$/, '$2')",
+      "replace": "const unquote = (s) => s",
+      "expectRed": [
+        "uses the same unquoted step name in the guard runs label and the workflow item"
+      ]
+    },
+    {
+      "id": "malformed-json-not-reported",
+      "find": "    if (!errors.includes(msg)) errors.push(msg)",
+      "replace": "    void msg",
+      "expectRed": ["fails the build and names the file when vocabulary.json is malformed"]
+    },
+    {
+      "id": "first-check-id-used",
+      "find": ".filter(Boolean).at(-1)",
+      "replace": ".filter(Boolean)[0]",
+      "expectRed": [
+        "uses the last Check-id line of a guard",
+        "uses the last Check-id line of a .github/scripts check script"
+      ]
+    },
+    {
+      "id": "new-check-ids-linked",
+      "find": "const checks = status === 'existing' ? named : []",
+      "replace": "const checks = named",
+      "expectRed": ["treats a planned new check as unlinked and builds"]
+    },
+    {
+      "id": "not-mechanisable-check-id-accepted",
+      "find": "if (status === 'not mechanisable' && named.length > 0) {",
+      "replace": "if (false) {",
+      "expectRed": ["fails the build naming the rule when a not-mechanisable line carries a CHK id"]
+    },
+    {
+      "id": "folded-run-body-split-per-line",
+      "find": "return runText(lines, at, m[1].length, m[2])",
+      "replace": "return lines.slice(at + 1).join('\\n')",
+      "expectRed": [
+        "lists a step that runs the guard after a node --test command on the same line",
+        "uses the same unquoted step name in the guard runs label and the workflow item",
+        "does not list a folded run step whose guard path is an argument of node --test"
+      ]
+    },
+    {
+      "id": "area-key-not-a-z-accepted",
+      "find": "!/^[A-Z]+$/.test(area)",
+      "replace": "false",
+      "expectRed": ["fails the build when a vocabulary area key is not A-Z only"]
+    },
+    {
+      "id": "vocabulary-missing-accepted",
+      "find": "  if (text === null) {\n    errors.push(`${path}: missing`)",
+      "replace": "  if (false) {\n    errors.push(`${path}: missing`)",
+      "expectRed": ["fails the build and says missing when vocabulary.json does not exist"]
+    },
+    {
+      "id": "guard-source-missing-accepted",
+      "find": "errors.push(`${path}: guard source is missing`)",
+      "replace": "void 0",
+      "expectRed": ["fails the build when a guard named in pipeline.json has no source file"]
+    },
+    {
+      "id": "workflow-misplaced-check-id-accepted",
+      "find": "errors.push(`${wf}:${i + 1}: Check-id is not directly above a job key or a step name`)",
+      "replace": "void 0",
+      "expectRed": [
+        "fails the build when a workflow Check-id is not directly above a job key or step name"
+      ]
+    },
+    {
+      "id": "rule-without-check-line-accepted",
+      "find": "errors.push(`${where}: rule ${block.id} has no Check: line`)",
+      "replace": "void 0",
+      "expectRed": ["fails the build when a rule has no Check line"]
+    },
+    {
+      "id": "rule-unknown-status-accepted",
+      "find": "if (!status) errors.push(`${where}: rule ${block.id} Check: line starts with no known status`)",
+      "replace": "if (false) void 0",
+      "expectRed": ["fails the build when a rule Check line starts with no known status"]
+    },
+    {
+      "id": "missing-description-accepted",
+      "find": "if (!item.description && !item.title) errors.push(",
+      "replace": "if (false) errors.push(",
+      "expectRed": ["fails the build when a check id has no description"]
+    },
+    {
+      "id": "malformed-id-not-detected",
+      "find": "if (!area) errors.push(",
+      "replace": "if (false) errors.push(",
+      "expectRed": ["fails the build when a check id is malformed"]
+    }
+  ]
+}

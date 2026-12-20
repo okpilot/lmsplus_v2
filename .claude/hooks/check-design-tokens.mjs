@@ -587,3 +587,4 @@ function main() {
 if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) {
   main()
 }
+// Check-id: CHK-UI-01 — Blocks hard-coded colours and values that bypass the design tokens

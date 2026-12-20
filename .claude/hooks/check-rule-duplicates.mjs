@@ -149,3 +149,4 @@ if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) {
     exit(2)
   }
 }
+// Check-id: CHK-RULE-02 — Blocks a rule sentence that lives in two files

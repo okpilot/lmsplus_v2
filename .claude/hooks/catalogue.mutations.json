@@ -1,0 +1,56 @@
+{
+  "_": "Every expectRed set below was derived by applying the mutation to the guard and reading the failing test titles of both suites — none is predicted.",
+  "target": ".claude/hooks/catalogue.mjs",
+  "suites": [".claude/hooks/catalogue.test.mjs", ".claude/hooks/catalogue.repo.test.mjs"],
+  "mutations": [
+    {
+      "id": "catalogue-always-passes",
+      "find": "  if (errors.length > 0) return fail(errors)",
+      "replace": "  if (false) return fail(errors)",
+      "expectRed": ["fails the build when a mandatory guard source has no Check-id line"]
+    },
+    {
+      "id": "catalogue-always-blocks",
+      "find": "  if (errors.length > 0) return fail(errors)",
+      "replace": "  if (true) return fail(errors)",
+      "expectRed": [
+        "builds one check item per non-exempt guard with every required field",
+        "lists at least one place it runs for every non-exempt guard",
+        "lists the lefthook hook, workflow step and settings event that run a guard",
+        "build output is byte-identical after another biome format --write",
+        "the freshness command fails when the committed catalogue differs from a fresh build",
+        "the freshness command fails when the catalogue file is not tracked",
+        "builds a catalogue with one check item per guard and exits 0",
+        "q <id> prints the item with its linked rules",
+        "q <tag> prints every item carrying the tag",
+        "q exits 1 when nothing matches the term"
+      ]
+    },
+    {
+      "id": "q-no-match-exits-0",
+      "find": "  if (found.length === 0) {",
+      "replace": "  if (false) {",
+      "expectRed": ["q exits 1 when nothing matches the term"]
+    },
+    {
+      "id": "q-missing-catalogue-exits-1",
+      "find": "    return 2\n  }\n  const found",
+      "replace": "    return 1\n  }\n  const found",
+      "expectRed": ["q exits 2 when the catalogue file is missing"]
+    },
+    {
+      "id": "build-not-written",
+      "find": "  writeFileSync(join(root, OUT), formatJson(catalogue))\n",
+      "replace": "",
+      "expectRed": [
+        "lists the lefthook hook, workflow step and settings event that run a guard",
+        "the freshness command fails when the committed catalogue differs from a fresh build",
+        "the freshness command fails when the catalogue file is not tracked",
+        "builds a catalogue with one check item per guard and exits 0",
+        "q <id> prints the item with its linked rules",
+        "q <tag> prints every item carrying the tag",
+        "q exits 1 when nothing matches the term"
+      ]
+    }
+  ]
+}
