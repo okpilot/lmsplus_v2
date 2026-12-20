@@ -134,7 +134,7 @@ Derive: `git diff --name-status --no-renames --diff-filter=MD origin/master...HE
 Sources: https://supabase.com/docs/guides/deployment/database-migrations (db push runs only migrations not yet applied)
 
 ### R-MIG-02 Rename or retype a column in steps
-Rule: Never rename a column or change its type in one step. Add the new column, move the data, then drop the old one in a later migration.
+Rule: Never rename a column or change its type in one step. Add the new column, move the data, then drop the old one in a later release, after no app code uses it.
 Why: Migrations run before the deploy, so the old app runs on the new schema.
 Check: new check: flag `RENAME [COLUMN] … TO`, `ALTER COLUMN … TYPE` and `ALTER COLUMN … SET DATA TYPE` in migrations the branch adds, case-insensitive. The CI check matches the whole file with `\s+` between words, not line by line.
 Derive: `git diff --name-only --no-renames --diff-filter=A origin/master...HEAD -- supabase/migrations | xargs -r grep -niE "rename( column)? +[a-z0-9_\"]+ +to|alter( column)? +[a-z0-9_\"]+ +(set data +)?type"`
