@@ -129,30 +129,30 @@ CI runs `db reset`; others just `supabase start`; re-derive via
 ### R-MIG-01 A merged migration is never edited
 Rule: A migration on the main branch is never edited or deleted; write a new one. A migration not yet merged can be edited, and then the local database is reset and seeded again.
 Why: A deploy applies only new files, so an edited old file never runs.
-Check: new check: CI fails when a pull request modifies or deletes a `supabase/migrations/*.sql` file that exists on `master`.
-Derive: `git diff --name-status --diff-filter=MD origin/master...HEAD -- supabase/migrations`
-Sources: Decision 354
+Check: new check: CI fails when a pull request modifies, deletes or renames a `supabase/migrations/*.sql` file that exists on `master` (diff with `--no-renames`, so a rename shows as a delete).
+Derive: `git diff --name-status --no-renames --diff-filter=MD origin/master...HEAD -- supabase/migrations`
+Sources: https://supabase.com/docs/guides/deployment/database-migrations (db push runs only migrations not yet applied)
 
 ### R-MIG-02 Rename or retype a column in steps
 Rule: Never rename a column or change its type in one step. Add the new column, move the data, then drop the old one in a later migration.
 Why: Migrations run before the deploy, so the old app runs on the new schema.
-Check: new check: flag `RENAME COLUMN` and `ALTER COLUMN … TYPE` in new migrations.
-Derive: `git grep -nE "RENAME COLUMN|ALTER COLUMN .* TYPE" -- supabase/migrations`
+Check: new check: flag `RENAME [COLUMN] … TO`, `ALTER COLUMN … TYPE` and `ALTER COLUMN … SET DATA TYPE` in migrations the branch adds, case-insensitive.
+Derive: `git diff --name-only --no-renames --diff-filter=A origin/master...HEAD -- supabase/migrations | xargs -r grep -niE "rename( column)? +[a-z0-9_\"]+ +to|alter( column)? +[a-z0-9_\"]+ +(set data +)?type"`
 Sources: Decision 318
 
 ### R-MIG-03 Change a function signature beside the old one
-Rule: Add the new signature beside the old one, and drop the old overload in a later release after no caller uses it. No old overload stays after that drop.
+Rule: PostgreSQL identifies a function by its name and input argument types. `CREATE OR REPLACE` cannot change the parameter list or the return type. A new parameter list is a new overload: add it beside the old one, and drop the old one in a later release after no caller uses it. A return-type change needs a new function name, except a pure widening of `RETURNS TABLE` columns, where DROP then CREATE is allowed. Drop the old function in a later release after no caller uses it. A new overload must not differ from the old one only by an added parameter with a default, because calls to the old signature become ambiguous.
 Why: Migrations run before the deploy, so the running app still calls the old signature.
 Check: new check: a test that every pair of `public` functions that share a name is a signature change in progress, recorded in a new transitions list with the release that drops the old one. Basis: Decision 318 (expand/contract: drop or rename one release after the app stops using it).
 Derive: `SELECT proname, count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace GROUP BY 1 HAVING count(*) > 1`
-Sources: Decision 318
+Sources: Decision 318 (expand/contract); https://www.postgresql.org/docs/17/sql-createfunction.html (same name and input argument types is one function; `CREATE OR REPLACE` cannot change the return type); https://www.postgresql.org/docs/17/typeconv-func.html (defaulted parameters: "ambiguous function call" error)
 
 ### R-MIG-04 Migration file names carry a timestamp
 Rule: A migration file name is a timestamp followed by a short description.
 Why: Files apply in name order.
 Check: new check: CI regex `^[0-9]{14}_[a-z0-9_]+\.sql$` on `supabase/migrations/*`.
 Derive: `ls supabase/migrations | grep -vE '^[0-9]{14}_[a-z0-9_]+\.sql$'`
-Sources: Decision 354
+Sources: https://supabase.com/docs/guides/deployment/database-migrations (files apply in timestamp order; the 14-digit format is repo convention, not defined upstream: not verified)
 
 ### R-MIG-05 Run every new function before push
 Rule: Before push, apply a new or edited migration to the local database and run each new or changed function once. Procedural code is checked only when it runs.
@@ -166,4 +166,4 @@ Rule: After a migration, regenerate the database types against a local database 
 Why: Stale types hide schema changes from the compiler.
 Check: existing check: CHK-DB-04 (step "Verify generated DB types are committed", job `integration-tests`, `.github/workflows/e2e.yml`). Command `pnpm db:types`; CLI pinned to CI's version.
 Derive: none
-Sources: Decision 354
+Sources: https://supabase.com/docs/guides/api/rest/generating-types (`supabase gen types typescript`); CI step "Verify generated DB types are committed", job `integration-tests`, `.github/workflows/e2e.yml`

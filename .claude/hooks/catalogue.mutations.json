@@ -21,6 +21,8 @@
         "the freshness command fails when the committed catalogue differs from a fresh build",
         "the freshness command fails when the catalogue file is not tracked",
         "builds a catalogue with one check item per guard and exits 0",
+        "catalogue lists R-MIG-01 to R-MIG-06 from the database skill with the database tag",
+        "R-MIG-05 and R-MIG-06 link the CI job and step that run them; the clean-reset job links no rule",
         "q <id> prints the item with its linked rules",
         "q <tag> prints every item carrying the tag",
         "q exits 1 when nothing matches the term"
