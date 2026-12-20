@@ -131,7 +131,7 @@ if (error && error.code !== 'PGRST116') {
 const sortOrder = (maxRow?.sort_order ?? -1) + 1
 ```
 **Exception:** read-only test/setup helpers may wrap multiple chained reads in a single try/catch when the entire setup is atomic.
-19. **Moved:** R-MIG-05, `.claude/skills/supabase-rls/SKILL.md`.
+19. Run each new or changed plpgsql function once before push; `42P10`, `42702`, `42804` and `23502` fail only at run time. R-MIG-05, `.claude/skills/supabase-rls/SKILL.md`.
 20. **Sanitize Error Messages Returned to Callers**
 Every `if (error)` in a Server Action or exported function/SDK wrapper must match a known code (e.g. `23505`, `PGRST116`) and return a domain-specific message, or log server-side and return a generic string. Never return `error.message` through an exported result type — it can expose internal implementation details.
 ```ts
