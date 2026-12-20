@@ -131,7 +131,8 @@
         "truncates a key-like line longer than 200 characters in the section",
         "shows an added line whose content starts with \"++\" and a later hit under the right path",
         "a real git push through lefthook audits the pushed branch, not HEAD",
-        "a real no-op push and branch-deletion push through lefthook exit 0 without an audit"
+        "a real no-op push and branch-deletion push through lefthook exit 0 without an audit",
+        "passes exactly the locked argument list to the claude CLI"
       ],
       "note": "Forces the full-script approve branch to exit 1 instead of 0 — a clean APPROVED verdict still prints 'Push approved' but the hook blocks the push anyway. Also reddens every refs-suite test that requires exit 0 on an approving shim."
     },
@@ -559,7 +560,8 @@
         "truncates a key-like line longer than 200 characters in the section",
         "shows an added line whose content starts with \"++\" and a later hit under the right path",
         "a real git push through lefthook audits the pushed branch, not HEAD",
-        "a real no-op push and branch-deletion push through lefthook exit 0 without an audit"
+        "a real no-op push and branch-deletion push through lefthook exit 0 without an audit",
+        "passes exactly the locked argument list to the claude CLI"
       ],
       "note": "The diff base is the remote sha git reports instead of the merge base with origin/master, so only the newest commits of a repeat push are audited (and a new branch, whose remote sha is all zeros, has no base)."
     },
@@ -726,7 +728,8 @@
         "adds no secret-pattern section for a filtered diff without key-like lines",
         "truncates a key-like line longer than 200 characters in the section",
         "shows an added line whose content starts with \"++\" and a later hit under the right path",
-        "a real git push through lefthook audits the pushed branch, not HEAD"
+        "a real git push through lefthook audits the pushed branch, not HEAD",
+        "passes exactly the locked argument list to the claude CLI"
       ],
       "note": "Models lefthook delivering no stdin (`use_stdin: true` removed): the hook reads no ref lines, treats the push as a no-op and approves it. lefthook.yml itself is graded by the static AC8 test and the real-lefthook AC9 tests."
     },
@@ -1082,31 +1085,43 @@
       "id": "run-security-auditor-restricted-dropped",
       "find": "  --restricted \\\n",
       "replace": "",
-      "expectRed": ["passes --restricted exactly once to the claude CLI"],
+      "expectRed": ["passes exactly the locked argument list to the claude CLI"],
       "note": "Without --restricted a settings allow rule or a looser mode lets the auditor read outside the repo; bypassPermissions is no longer refused."
     },
     {
       "id": "run-security-auditor-strict-mcp-config-dropped",
       "find": "  --strict-mcp-config \\\n",
       "replace": "",
-      "expectRed": ["passes --strict-mcp-config exactly once to the claude CLI"],
+      "expectRed": ["passes exactly the locked argument list to the claude CLI"],
       "note": "--restricted skips settings files only; without this flag MCP servers from .mcp.json, user config and plugins load."
     },
     {
       "id": "run-security-auditor-tools-widened",
       "find": "--tools \"Read,Grep,Glob\"",
       "replace": "--tools \"Read,Grep,Glob,Bash\"",
-      "expectRed": ["passes exactly one --tools with the value Read,Grep,Glob to the claude CLI"],
+      "expectRed": ["passes exactly the locked argument list to the claude CLI"],
       "note": "--restricted removes Bash only unless --tools names it; a widened list gives the auditor a shell."
     },
     {
       "id": "run-security-auditor-bypass-mode-added",
       "find": "  --tools \"Read,Grep,Glob\" \\\n",
       "replace": "  --tools \"Read,Grep,Glob\" \\\n  --permission-mode bypassPermissions \\\n",
-      "expectRed": [
-        "passes no --allowedTools, --dangerously-skip-permissions, --permission-mode or --settings to the claude CLI"
-      ],
+      "expectRed": ["passes exactly the locked argument list to the claude CLI"],
       "note": "Any of these four flags can widen what the auditor may do or load settings; --permission-mode is the representative."
+    },
+    {
+      "id": "run-security-auditor-tools-extra-token",
+      "find": "--tools \"Read,Grep,Glob\" \\\n",
+      "replace": "--tools \"Read,Grep,Glob\" Bash \\\n",
+      "expectRed": ["passes exactly the locked argument list to the claude CLI"],
+      "note": "--tools is variadic: a token after the value is another tool, so Bash would join the list."
+    },
+    {
+      "id": "run-security-auditor-add-dir-added",
+      "find": "  --tools \"Read,Grep,Glob\" \\\n",
+      "replace": "  --tools \"Read,Grep,Glob\" \\\n  --add-dir / \\\n",
+      "expectRed": ["passes exactly the locked argument list to the claude CLI"],
+      "note": "--restricted confines the file tools to the working directories; --add-dir / widens them to the whole disk."
     }
   ]
 }
