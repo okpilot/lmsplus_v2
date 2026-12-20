@@ -231,6 +231,9 @@ Collect ALL findings from ALL of a round's reviewers into **ONE fixup commit**, 
 1. One issue → one branch → full pipeline → merge → repeat — crawls on a multi-issue mechanical run.
 2. Everything the work touches → one branch — and a migration drags unrelated code through a prod-deploy gate.
 
+## PR body
+The body starts with a `## For Sasha` card: `### What changes in the app` · `### Migration` · `### Manual eval` (done / not done / not needed, and what was clicked) · `### Try it on local` · `### Found on the way` · `### Your decisions` (every skip, deferral and question decided without the product owner) · `### Risk`. Refresh the card after every fixup push. Then summary, verification, deferred follow-ups.
+
 ## Push Batching — a push is NOT free (MANDATORY)
 > Every push costs a full CI run (E2E, Red Team, Integration, Migration Test, CodeQL). Median PR CI minutes: `gh run list --event pull_request --limit 100 --json headSha,startedAt,updatedAt --jq 'group_by(.headSha)|map((map(.updatedAt|fromdate)|max)-(map(.startedAt|fromdate)|min))|sort|.[length/2|floor]/60'`. Cost is in the PIPELINE, not the diff.
 `PR Batching` above governs how many ISSUES go in a PR. This governs how many times you PUSH it.
