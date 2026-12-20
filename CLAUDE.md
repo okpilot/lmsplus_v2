@@ -75,6 +75,7 @@ State what is true. Delete the rest.
 - **NEVER** check out a branch other than `master` in the main checkout — labs and work use `.claude/worktrees/` (`.claude/hooks/session-start-checkout.js` warns).
 - **NEVER** let agents change outside their scope (test-writer writes tests, not production code)
 - **NEVER** change rules on a single occurrence — log/watch, change on 2+ repeats
+- **NEVER** write or change rule text without the product owner's confirmation of that rule. Updating the copies of a confirmed rule in the same commit needs no new confirmation.
 - Work stays in the repo or in local files. **NEVER** publish outside them (third-party tools, public web addresses, shared documents) without product owner approval; services this repo already uses are in scope.
 - Before a `claude -p` batch or more than 5 parallel agents, state the calls, models and share of the weekly plan, and get product owner approval.
 - The repo is the memory: decisions in `docs/decisions.md`, facts in issues, rules in `CLAUDE.md` and skills. **NEVER** write memory files. Automatic memory is off (`.claude/settings.json`).
