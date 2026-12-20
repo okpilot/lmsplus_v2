@@ -172,7 +172,7 @@ test('catalogue lists R-MIG-01 to R-MIG-06 from the database skill with the data
   }
 })
 
-test('R-MIG-05 and R-MIG-06 link the CI job and step that run them; the clean-reset job links no rule', () => {
+test('R-MIG-05 has no linked check and R-MIG-06 links the types step; the clean-reset and integration-tests jobs link no rule', () => {
   const cat = buildRepo()
   const byFile = (f) => cat.checks.find((c) => c.file === f)
   const cleanReset = byFile(`${E2E}#job:migration-test`)
@@ -186,9 +186,11 @@ test('R-MIG-05 and R-MIG-06 link the CI job and step that run them; the clean-re
   const rule = (id) => cat.rules.find((r) => r.id === id)
   assert.ok(rule('R-MIG-05'), 'no rule item for R-MIG-05')
   assert.ok(rule('R-MIG-06'), 'no rule item for R-MIG-06')
-  assert.deepEqual([...rule('R-MIG-05').checks].sort(), [integration.id])
+  // update when the R-MIG-05 check lands
+  assert.equal(rule('R-MIG-05').checkStatus, 'new')
+  assert.deepEqual(rule('R-MIG-05').checks, [])
   assert.deepEqual([...rule('R-MIG-06').checks].sort(), [typesStep.id])
-  assert.deepEqual([...integration.enforces].sort(), ['R-MIG-05'])
   assert.deepEqual([...typesStep.enforces].sort(), ['R-MIG-06'])
   assert.deepEqual(cleanReset.enforces, [])
+  assert.deepEqual(integration.enforces, [])
 })
