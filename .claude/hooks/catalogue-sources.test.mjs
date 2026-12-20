@@ -406,3 +406,136 @@ test('fails the build when a rule Check line starts with no known status', () =>
 // GROUP: missing-description-accepted
 test('fails the build when a check id has no description', () =>
   buildFails(/CHK-DB-01 has no description/, { guardTail: '// Check-id: CHK-DB-01' }))
+
+const ruleHead =
+  '### R-MIG-05 Run every new function before push\nRule: Before push, run each new function once.\n'
+const ruleFile = (tail) => ({ '.claude/skills/db/SKILL.md': ruleHead + tail })
+const NO_CHECK = /R-MIG-05 has no Check: line/
+
+// #2252 item 5
+// MUTATION: any heading closes a rule block, so a Check line under a sub-heading is lost
+// GROUP: rule-block-closed-by-any-heading
+test('keeps a rule block open across a sub-heading so a later Check line counts', () =>
+  withRepo(
+    (r) => {
+      const res = r.run(['build'])
+      assert.equal(res.status, 0, res.out)
+      const rule = byId(r.catalogue().rules, 'R-MIG-05')
+      assert.equal(rule.checkStatus, 'existing')
+      assert.deepEqual(rule.checks, ['CHK-DB-01'])
+    },
+    { files: ruleFile('#### Example\nSample text.\nCheck: existing check: CHK-DB-01\n') },
+  ))
+
+// #2252 item 5
+// MUTATION: a rule block is never closed, so a Check line under a level 2 or 3 heading counts
+// GROUP: rule-block-never-closed
+test('ends a rule block at the next heading of level 3 or higher', () => {
+  for (const heading of ['## Notes', '### Not a rule'])
+    buildFails(NO_CHECK, { files: ruleFile(`${heading}\nCheck: existing check: CHK-DB-01\n`) })
+})
+
+// #2252 item 13
+// MUTATION: fence lines are added to the block, or a fence never opens, so the fenced Check line counts
+// GROUP: fence-never-opens, fence-lines-added-to-block
+test('ignores a Check line inside a fenced code block', () =>
+  buildFails(NO_CHECK, {
+    files: ruleFile('```text\nCheck: existing check: CHK-DB-01\n```\n'),
+  }))
+
+// #2252 item 13
+// MUTATION: fence lines are added to the block, or a fence never opens, so the fenced Check line wins
+// GROUP: fence-never-opens, fence-lines-added-to-block
+test('uses the Check line after a fenced code block, not the one inside it', () =>
+  withRepo(
+    (r) => {
+      const res = r.run(['build'])
+      assert.equal(res.status, 0, res.out)
+      const rule = byId(r.catalogue().rules, 'R-MIG-05')
+      assert.equal(rule.checkStatus, 'existing')
+      assert.deepEqual(rule.checks, ['CHK-DB-01'])
+    },
+    {
+      files: ruleFile(
+        '```text\nCheck: new check CHK-DOC-09 planned\n```\nCheck: existing check: CHK-DB-01\n',
+      ),
+    },
+  ))
+
+// #2252 item 13
+// MUTATION: a shorter fence closes a longer one
+// GROUP: fence-closes-on-shorter-fence, fence-never-opens, fence-lines-added-to-block
+test('closes a backtick fence only on a fence at least as long', () =>
+  buildFails(NO_CHECK, {
+    files: ruleFile('````text\n```\nCheck: existing check: CHK-DB-01\n````\n'),
+  }))
+
+// #2252 item 13
+// MUTATION: a backtick fence closes a tilde fence
+// GROUP: fence-closes-on-other-character, fence-never-opens, fence-lines-added-to-block
+test('closes a tilde fence only on a tilde fence', () =>
+  buildFails(NO_CHECK, {
+    files: ruleFile('~~~text\n```\nCheck: existing check: CHK-DB-01\n~~~\n'),
+  }))
+
+// #2252 item 13
+// MUTATION: a fence opens at any indent, so an indented marker swallows the next rule
+// GROUP: fence-opens-at-any-indent
+test('does not open a fence on a marker indented four spaces', () =>
+  withRepo(
+    (r) => {
+      const res = r.run(['build'])
+      assert.equal(res.status, 0, res.out)
+      const rule = byId(r.catalogue().rules, 'R-MIG-06')
+      assert.equal(rule?.checkStatus, 'existing')
+      assert.deepEqual(rule?.checks, ['CHK-DB-01'])
+    },
+    {
+      files: {
+        '.claude/skills/db/SKILL.md': `${RULE_BLOCK}    \`\`\`\n\n### R-MIG-06 Second rule\nCheck: existing check: CHK-DB-01\n`,
+      },
+    },
+  ))
+
+// #2252 review r1 finding 1
+// MUTATION: a fence still open at end of file is not reported, so later rules vanish silently
+// GROUP: unclosed-fence-not-reported, fence-never-opens
+test('fails the build and names the opening line when a code fence is never closed', () =>
+  buildFails(/\.claude\/skills\/db\/SKILL\.md:3: unclosed code fence/, {
+    files: ruleFile('```text\nCheck: existing check: CHK-DB-01\n'),
+  }))
+
+// #2252 review r1 finding 2
+// MUTATION: a rule heading must start at column 0, so an indented one closes the block and the rule vanishes
+// GROUP: rule-heading-column-zero-only
+test('opens a rule block on a rule heading indented up to three spaces', () =>
+  withRepo(
+    (r) => {
+      const res = r.run(['build'])
+      assert.equal(res.status, 0, res.out)
+      const rule = byId(r.catalogue().rules, 'R-MIG-05')
+      assert.equal(rule?.checkStatus, 'existing')
+      assert.deepEqual(rule?.checks, ['CHK-DB-01'])
+    },
+    {
+      files: {
+        '.claude/skills/db/SKILL.md':
+          '   ### R-MIG-05 Run every new function before push\nCheck: existing check: CHK-DB-01\n',
+      },
+    },
+  ))
+
+// #2252 review r1 finding 3
+// MUTATION: a setext underline line closes a rule block, so a Check line after it is lost
+// GROUP: setext-underline-closes-block
+test('keeps a rule block open across a setext underline line', () =>
+  withRepo(
+    (r) => {
+      const res = r.run(['build'])
+      assert.equal(res.status, 0, res.out)
+      const rule = byId(r.catalogue().rules, 'R-MIG-05')
+      assert.equal(rule?.checkStatus, 'existing')
+      assert.deepEqual(rule?.checks, ['CHK-DB-01'])
+    },
+    { files: ruleFile('Notes\n-----\nCheck: existing check: CHK-DB-01\n') },
+  ))
