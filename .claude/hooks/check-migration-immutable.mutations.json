@@ -31,7 +31,8 @@
         "passes a pull request that edits supabase/config.toml",
         "passes a pull request that edits a non-sql file inside supabase/migrations",
         "passes a pull request that adds a migration sorting before an existing one",
-        "ignores a migration that landed on master after the pull request branched"
+        "ignores a migration that landed on master after the pull request branched",
+        "the live repo tree has no migration edit against HEAD"
       ]
     },
     {
