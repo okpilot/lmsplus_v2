@@ -10,6 +10,7 @@ import { GUARD, RULE_BLOCK, WORKFLOW, withRepo } from './catalogue.testkit.mjs'
 const byId = (items, id) => items.find((i) => i.id === id)
 
 // AC3
+// MUTATION: the blocking exit is forced to 0, so the planted violation builds
 // CONTROL: red
 // GROUP: catalogue-always-passes
 test('fails the build when a mandatory guard source has no Check-id line', () =>
@@ -24,8 +25,9 @@ test('fails the build when a mandatory guard source has no Check-id line', () =>
   ))
 
 // AC1 (fixture shape)
+// MUTATION: the build blocks on every input, so the clean fixture exits 1, or the catalogue file is not written
 // CONTROL: green
-// GROUP: catalogue-always-blocks
+// GROUP: catalogue-always-blocks, build-not-written
 test('builds a catalogue with one check item per guard and exits 0', () =>
   withRepo((r) => {
     const res = r.run(['build'])
@@ -38,6 +40,8 @@ test('builds a catalogue with one check item per guard and exits 0', () =>
   }))
 
 // AC11
+// MUTATION: the build blocks on every input, or the catalogue file is not written
+// GROUP: catalogue-always-blocks, build-not-written
 test('q <id> prints the item with its linked rules', () =>
   withRepo(
     (r) => {
@@ -52,6 +56,8 @@ test('q <id> prints the item with its linked rules', () =>
   ))
 
 // AC11
+// MUTATION: the build blocks on every input, or the catalogue file is not written
+// GROUP: catalogue-always-blocks, build-not-written
 test('q <tag> prints every item carrying the tag', () =>
   withRepo(
     (r) => {
@@ -71,6 +77,8 @@ test('q <tag> prints every item carrying the tag', () =>
   ))
 
 // AC11
+// MUTATION: q exits 0 on no match, or the build blocks, or the catalogue file is not written
+// GROUP: q-no-match-exits-0, catalogue-always-blocks, build-not-written
 test('q exits 1 when nothing matches the term', () =>
   withRepo((r) => {
     assert.equal(r.run(['build']).status, 0)
@@ -78,6 +86,8 @@ test('q exits 1 when nothing matches the term', () =>
   }))
 
 // AC11
+// MUTATION: q exits 1 instead of 2 when the catalogue file is missing
+// GROUP: q-missing-catalogue-exits-1
 test('q exits 2 when the catalogue file is missing', () =>
   withRepo((r) => {
     const res = r.run(['q', 'CHK-DB-01'])

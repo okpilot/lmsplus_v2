@@ -1,7 +1,7 @@
 {
   "_": "Every expectRed set below was derived by applying the mutation to catalogue-sources.mjs and reading the failing test titles of both suites — none is predicted.",
   "target": ".claude/hooks/catalogue-sources.mjs",
-  "suites": [".claude/hooks/catalogue-sources.test.mjs", ".claude/hooks/catalogue.repo.test.mjs"],
+  "suites": [".claude/hooks/catalogue-sources.test.mjs"],
   "mutations": [
     {
       "id": "duplicate-id-not-detected",
@@ -87,10 +87,58 @@
       "expectRed": [
         "lists a step that runs the guard after a node --test command on the same line",
         "uses the same unquoted step name in the guard runs label and the workflow item",
-        "does not list a folded run step whose guard path is an argument of node --test",
-        "lists at least one place it runs for every non-exempt guard",
-        "lists the lefthook hook, workflow step and settings event that run a guard"
+        "does not list a folded run step whose guard path is an argument of node --test"
       ]
+    },
+    {
+      "id": "area-key-not-a-z-accepted",
+      "find": "!/^[A-Z]+$/.test(area)",
+      "replace": "false",
+      "expectRed": ["fails the build when a vocabulary area key is not A-Z only"]
+    },
+    {
+      "id": "vocabulary-missing-accepted",
+      "find": "  if (text === null) {\n    errors.push(`${path}: missing`)",
+      "replace": "  if (false) {\n    errors.push(`${path}: missing`)",
+      "expectRed": ["fails the build and says missing when vocabulary.json does not exist"]
+    },
+    {
+      "id": "guard-source-missing-accepted",
+      "find": "errors.push(`${path}: guard source is missing`)",
+      "replace": "void 0",
+      "expectRed": ["fails the build when a guard named in pipeline.json has no source file"]
+    },
+    {
+      "id": "workflow-misplaced-check-id-accepted",
+      "find": "errors.push(`${wf}:${i + 1}: Check-id is not directly above a job key or a step name`)",
+      "replace": "void 0",
+      "expectRed": [
+        "fails the build when a workflow Check-id is not directly above a job key or step name"
+      ]
+    },
+    {
+      "id": "rule-without-check-line-accepted",
+      "find": "errors.push(`${where}: rule ${block.id} has no Check: line`)",
+      "replace": "void 0",
+      "expectRed": ["fails the build when a rule has no Check line"]
+    },
+    {
+      "id": "rule-unknown-status-accepted",
+      "find": "if (!status) errors.push(`${where}: rule ${block.id} Check: line starts with no known status`)",
+      "replace": "if (false) void 0",
+      "expectRed": ["fails the build when a rule Check line starts with no known status"]
+    },
+    {
+      "id": "missing-description-accepted",
+      "find": "if (!item.description && !item.title) errors.push(",
+      "replace": "if (false) errors.push(",
+      "expectRed": ["fails the build when a check id has no description"]
+    },
+    {
+      "id": "malformed-id-not-detected",
+      "find": "if (!area) errors.push(",
+      "replace": "if (false) errors.push(",
+      "expectRed": ["fails the build when a check id is malformed"]
     }
   ]
 }

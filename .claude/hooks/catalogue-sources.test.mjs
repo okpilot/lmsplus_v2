@@ -5,11 +5,13 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CHECK_LINE, RULE_BLOCK, VOCAB, WORKFLOW, withRepo } from './catalogue.testkit.mjs'
+import { CHECK_LINE, GUARD, RULE_BLOCK, VOCAB, WORKFLOW, withRepo } from './catalogue.testkit.mjs'
 
 const byId = (items, id) => items.find((i) => i.id === id)
 
 // AC4
+// MUTATION: the unknown-area check is removed, so a check id with an area outside the vocabulary builds
+// GROUP: unknown-area-not-detected
 test('fails the build when a check id uses an area not in the vocabulary', () =>
   withRepo(
     (r) => {
@@ -21,6 +23,8 @@ test('fails the build when a check id uses an area not in the vocabulary', () =>
   ))
 
 // AC4
+// MUTATION: the listed-tag check is removed, so an area tag outside the tag list builds
+// GROUP: unknown-tag-not-detected
 test('fails the build when an area lists a tag not in the vocabulary', () =>
   withRepo(
     (r) => {
@@ -34,17 +38,21 @@ test('fails the build when an area lists a tag not in the vocabulary', () =>
   ))
 
 // AC4
+// MUTATION: the malformed-id check is removed, so a bad id shape is reported only as an unknown area
+// GROUP: malformed-id-not-detected
 test('fails the build when a check id is malformed', () =>
   withRepo(
     (r) => {
       const res = r.run(['build'])
       assert.equal(res.status, 1)
-      assert.match(res.out, /CHK-db-1/)
+      assert.match(res.out, /malformed check id "CHK-db-1"/)
     },
     { guardTail: '// Check-id: CHK-db-1 — Bad shape' },
   ))
 
 // AC4
+// MUTATION: the duplicate-id check is removed, so two sources with one id build
+// GROUP: duplicate-id-not-detected
 test('fails the build when two sources declare the same check id', () =>
   withRepo(
     (r) => {
@@ -57,6 +65,8 @@ test('fails the build when two sources declare the same check id', () =>
   ))
 
 // AC5
+// MUTATION: the existing-check-names-no-id check is removed, so a path-only check line builds
+// GROUP: path-only-existing-check-accepted
 test('fails the build when an existing check line names no CHK id', () =>
   withRepo(
     (r) => {
@@ -75,6 +85,8 @@ test('fails the build when an existing check line names no CHK id', () =>
   ))
 
 // AC5
+// MUTATION: the undeclared-id check is removed, so a rule linking a missing check builds
+// GROUP: undeclared-check-id-accepted
 test('fails the build when a rule names a CHK id no source declares', () =>
   withRepo(
     (r) => {
@@ -90,6 +102,8 @@ test('fails the build when a rule names a CHK id no source declares', () =>
   ))
 
 // AC6
+// MUTATION: the check-to-rule back link is emptied, so the check lists no rule
+// GROUP: rule-check-link-dropped
 test('links a rule to its checks and the check back to the rule', () =>
   withRepo(
     (r) => {
@@ -135,6 +149,8 @@ ${stepYaml}`
 const runsOf = (r) => byId(r.catalogue().checks, 'CHK-DB-01').runs.join('\n')
 
 // AC2
+// MUTATION: commands on one line are not split, so the chained step is dropped as a test run
+// GROUP: run-commands-not-split, folded-run-body-split-per-line
 test('lists a step that runs the guard after a node --test command on the same line', () =>
   withRepo(
     (r) => {
@@ -183,6 +199,8 @@ test('does not list a step whose only command is a node --test run of the guard 
   ))
 
 // AC3
+// MUTATION: step names keep their quotes, or a folded run body is read per line
+// GROUP: step-name-quotes-kept, folded-run-body-split-per-line
 test('uses the same unquoted step name in the guard runs label and the workflow item', () =>
   withRepo(
     (r) => {
@@ -205,6 +223,8 @@ test('uses the same unquoted step name in the guard runs label and the workflow 
   ))
 
 // AC4
+// MUTATION: the malformed-JSON error is not recorded, so the build does not fail
+// GROUP: malformed-json-not-reported
 test('fails the build and names the file when vocabulary.json is malformed', () =>
   withRepo(
     (r) => {
@@ -216,6 +236,8 @@ test('fails the build and names the file when vocabulary.json is malformed', () 
   ))
 
 // AC5
+// MUTATION: the first Check-id line is used instead of the last
+// GROUP: first-check-id-used
 test('uses the last Check-id line of a guard', () =>
   withRepo(
     (r) => {
@@ -228,6 +250,8 @@ test('uses the last Check-id line of a guard', () =>
   ))
 
 // AC5
+// MUTATION: the first Check-id line is used instead of the last
+// GROUP: first-check-id-used
 test('uses the last Check-id line of a .github/scripts check script', () =>
   withRepo(
     (r) => {
@@ -249,6 +273,8 @@ const ruleWith = (checkLine) => ({
 })
 
 // AC4
+// MUTATION: a planned new check id is linked like an existing one
+// GROUP: new-check-ids-linked
 test('treats a planned new check as unlinked and builds', () =>
   withRepo(
     (r) => {
@@ -264,6 +290,8 @@ test('treats a planned new check as unlinked and builds', () =>
   ))
 
 // AC4
+// MUTATION: the not-mechanisable-names-an-id check is removed, so the build passes
+// GROUP: not-mechanisable-check-id-accepted
 test('fails the build naming the rule when a not-mechanisable line carries a CHK id', () =>
   withRepo(
     (r) => {
@@ -281,6 +309,8 @@ const foldedStep = (header) =>
   )
 
 // AC5
+// MUTATION: a folded run body is split per line, so the node --test argument line counts as a guard run
+// GROUP: folded-run-body-split-per-line
 test('does not list a folded run step whose guard path is an argument of node --test', () => {
   for (const header of ['>-', '>'])
     withRepo(
@@ -292,3 +322,87 @@ test('does not list a folded run step whose guard path is an argument of node --
       { files: { '.github/workflows/w.yml': foldedStep(header) } },
     )
 })
+
+// Each test below plants ONE problem, so the exit and the exact message prove that one check.
+const pipelineWith = (guards) => ({
+  '.claude/pipeline.json': JSON.stringify({ guards: { _: 'x', ...guards } }),
+})
+const buildFails = (message, opts) =>
+  withRepo((r) => {
+    const res = r.run(['build'])
+    assert.equal(res.status, 1, res.out)
+    assert.match(res.out, message)
+  }, opts)
+
+// AC3
+// MUTATION: the A-Z-only area check is removed, so a lower-case area key in vocabulary.json builds
+// GROUP: area-key-not-a-z-accepted
+test('fails the build when a vocabulary area key is not A-Z only', () => {
+  for (const group of ['ruleAreas', 'checkAreas'])
+    buildFails(/area "Mig" is not A-Z only/, {
+      vocab: { ...VOCAB, [group]: { ...VOCAB[group], Mig: { tags: ['database'] } } },
+    })
+})
+
+// AC3
+// MUTATION: the missing-vocabulary check is removed, so a deleted vocabulary.json builds
+// GROUP: vocabulary-missing-accepted
+test('fails the build and says missing when vocabulary.json does not exist', () =>
+  withRepo(
+    (r) => {
+      r.git('rm', '-q', '-f', '--', '.claude/catalogue/vocabulary.json')
+      const res = r.run(['build'])
+      assert.equal(res.status, 1, res.out)
+      assert.match(res.out, /vocabulary\.json: missing/)
+    },
+    { files: pipelineWith({ [GUARD]: { exempt: 'fixture has no checks' } }) },
+  ))
+
+// AC3
+// MUTATION: the guard-source-missing check is removed, so a guard path with no file builds
+// GROUP: guard-source-missing-accepted
+test('fails the build when a guard named in pipeline.json has no source file', () =>
+  buildFails(/\.claude\/hooks\/gone\.mjs: guard source is missing/, {
+    files: pipelineWith({ '.claude/hooks/gone.mjs': { base: 'gone', suites: [] } }),
+  }))
+
+// AC3
+// MUTATION: the misplaced-Check-id check is removed, so a workflow Check-id above no job or step builds
+// GROUP: workflow-misplaced-check-id-accepted
+test('fails the build when a workflow Check-id is not directly above a job key or step name', () =>
+  buildFails(/w\.yml:5: Check-id is not directly above a job key or a step name/, {
+    files: {
+      '.github/workflows/w.yml': `name: W
+on: push
+jobs:
+  unit:
+    # Check-id: CHK-TEST-03 — Misplaced
+    runs-on: ubuntu-latest
+`,
+    },
+  }))
+
+// AC3
+// MUTATION: the no-Check-line check is removed, so a rule with no Check: line builds
+// GROUP: rule-without-check-line-accepted
+test('fails the build when a rule has no Check line', () =>
+  buildFails(/R-MIG-05 has no Check: line/, {
+    files: { '.claude/skills/db/SKILL.md': RULE_BLOCK.replace(/^Check:.*\n/m, '') },
+  }))
+
+// AC3
+// MUTATION: the unknown-status check is removed, so a Check: line with no known status builds
+// GROUP: rule-unknown-status-accepted
+test('fails the build when a rule Check line starts with no known status', () =>
+  buildFails(/R-MIG-05 Check: line starts with no known status/, {
+    files: {
+      '.claude/skills/db/SKILL.md':
+        ruleWith('bogus status CHK-DB-01')['.claude/skills/db/SKILL.md'],
+    },
+  }))
+
+// AC3
+// MUTATION: the no-description check is removed, so a Check-id with no description builds
+// GROUP: missing-description-accepted
+test('fails the build when a check id has no description', () =>
+  buildFails(/CHK-DB-01 has no description/, { guardTail: '// Check-id: CHK-DB-01' }))

@@ -26,6 +26,8 @@ function buildRepo() {
 }
 
 // AC1
+// MUTATION: the build blocks on every input
+// GROUP: catalogue-always-blocks
 test('builds one check item per non-exempt guard with every required field', () => {
   const cat = buildRepo()
   assert.ok(guardKeys.length > 0)
@@ -42,6 +44,8 @@ test('builds one check item per non-exempt guard with every required field', () 
 })
 
 // AC2
+// MUTATION: the build blocks on every input
+// GROUP: catalogue-always-blocks
 test('lists at least one place it runs for every non-exempt guard', () => {
   const cat = buildRepo()
   for (const key of guardKeys) {
@@ -52,6 +56,8 @@ test('lists at least one place it runs for every non-exempt guard', () => {
 })
 
 // AC8
+// MUTATION: the build blocks on every input, or the catalogue file is not written
+// GROUP: catalogue-always-blocks, build-not-written
 test('lists the lefthook hook, workflow step and settings event that run a guard', () =>
   withRepo(
     (r) => {
@@ -83,6 +89,8 @@ test('lists the lefthook hook, workflow step and settings event that run a guard
   ))
 
 // AC9
+// MUTATION: the build blocks on every input
+// GROUP: catalogue-always-blocks
 test('build output is byte-identical after another biome format --write', () => {
   buildRepo()
   const before = readFileSync(CATALOGUE)
@@ -110,6 +118,8 @@ test('the CI freshness step is wired in the lint job of ci.yml', () => {
 })
 
 // AC10
+// MUTATION: the build blocks on every input, or the catalogue file is not written
+// GROUP: catalogue-always-blocks, build-not-written
 test('the freshness command fails when the committed catalogue differs from a fresh build', () =>
   withRepo((r) => {
     assert.equal(r.run(['build']).status, 0)
@@ -124,6 +134,8 @@ test('the freshness command fails when the committed catalogue differs from a fr
   }))
 
 // AC3
+// MUTATION: the build blocks on every input, or the catalogue file is not written
+// GROUP: catalogue-always-blocks, build-not-written
 test('the freshness command fails when the catalogue file is not tracked', () =>
   withRepo((r) => {
     assert.equal(r.run(['build']).status, 0)
