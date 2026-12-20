@@ -114,7 +114,7 @@ test('ignores an untracked file and a file under .claude/worktrees', () =>
   }))
 
 // AC7
-// GROUP: check-rule-duplicates-always-passes
+// GROUP: unknown-flag-accepted
 test('exits 2 on an unknown flag', () =>
   withRepo((r) => {
     r.write('CLAUDE.md', 'Plain content.\n')
@@ -125,7 +125,7 @@ test('exits 2 on an unknown flag', () =>
   }))
 
 // AC7
-// GROUP: check-rule-duplicates-always-passes
+// GROUP: blocking-exit-not-2
 test('exits 2 when git cannot list files', () => {
   const dir = mkdtempSync(join(tmpdir(), 'rule-dups-nogit-'))
   try {
@@ -236,7 +236,7 @@ test('passes when only identical front-matter model and tools lines repeat acros
 })
 
 // AC21
-// GROUP: check-rule-duplicates-always-passes
+// GROUP: check-rule-duplicates-always-blocks, unknown-flag-accepted
 test('exits 2 on a repeated --all and on an unknown flag', () =>
   withRepo((r) => {
     r.write('CLAUDE.md', 'Plain content.\n')
@@ -247,7 +247,19 @@ test('exits 2 on a repeated --all and on an unknown flag', () =>
   }))
 
 // AC21
-// GROUP: check-rule-duplicates-always-passes
+// GROUP: missing-file-not-skipped, check-rule-duplicates-always-blocks
+test('--all skips a tracked file that is missing from the working tree', () =>
+  withRepo((r) => {
+    r.write('CLAUDE.md', 'Plain content.\n')
+    r.write('.claude/gone.md', 'Present when committed.\n')
+    r.git('add', '-A')
+    r.git('commit', '-q', '-m', 'x')
+    rmSync(join(r.dir, '.claude/gone.md'))
+    assert.equal(run(r, ['--all']).status, 0)
+  }))
+
+// AC21
+// GROUP: staged-content-not-read, blocking-exit-not-2
 test('pre-commit form exits 2 when a staged entry has no blob', () =>
   withRepo((r) => {
     r.write('CLAUDE.md', 'Plain content.\n')

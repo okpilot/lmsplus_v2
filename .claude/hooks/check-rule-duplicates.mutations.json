@@ -146,7 +146,23 @@
         "pre-commit form reads the staged content: a staged copy fails after the working tree changes",
         "pre-commit form passes when the copy is only unstaged",
         "passes when only identical front-matter model and tools lines repeat across files",
-        "exits 2 on a repeated --all and on an unknown flag"
+        "exits 2 on a repeated --all and on an unknown flag",
+        "--all skips a tracked file that is missing from the working tree"
+      ]
+    },
+    {
+      "id": "missing-file-not-skipped",
+      "find": "if (err.code === 'ENOENT') continue",
+      "replace": "if (false) continue",
+      "expectRed": ["--all skips a tracked file that is missing from the working tree"]
+    },
+    {
+      "id": "blocking-exit-not-2",
+      "find": "    exit(2)",
+      "replace": "    exit(0)",
+      "expectRed": [
+        "exits 2 when git cannot list files",
+        "pre-commit form exits 2 when a staged entry has no blob"
       ]
     }
   ]
