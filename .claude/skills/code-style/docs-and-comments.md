@@ -58,3 +58,7 @@ the LATEST definition for the MATCHING SIGNATURE — supersession forms are an O
 reachable while its NOT DEFERRABLE unique index or constraint exists.
 This is the WRITE-side companion to the review-side "Pre-Flag Verification" rules in
 `.claude/skills/review-gate/agent-*.md` and `.claude/agents/*.md`.
+
+---
+## 11. Words in text
+Write "organisation", never "school". Write "training organisation" only when the kind of organisation matters. This applies to text we write; quotes stay as written.

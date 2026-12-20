@@ -1,4 +1,4 @@
-// Repo test: .claude/settings.json denies the built-in Plan agent (#2238). Run:
+// Repo test: .claude/settings.json denies the built-in Plan agent (#2238) and switches automatic memory off (#2200). Run:
 //   node --test .claude/settings.repo.test.mjs
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -15,4 +15,8 @@ test('settings.json denies the built-in Plan agent and leaves Explore allowed', 
   assert.ok(Array.isArray(deny), 'settings.json permissions.deny is missing')
   assert.ok(deny.includes('Agent(Plan)'))
   assert.equal(deny.includes('Agent(Explore)'), false)
+})
+
+test('settings.json switches automatic memory off', () => {
+  assert.equal(settings.autoMemoryEnabled, false)
 })

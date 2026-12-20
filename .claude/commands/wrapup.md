@@ -49,9 +49,8 @@ on; the point of finding it here is that it should have been impossible.
 
 Run through each item. Report pass/fail with brief notes.
 
-**Rules & memory:**
+**Rules:**
 - **Rules consistency** — did any subagent propose a rule change? Does it conflict with existing rules? (e.g., triage rules contradicting each other)
-- **Memory drift** — is MEMORY.md under 200 lines and accurate? Any stale entries to remove?
 
 **Agent pipeline:**
 - **Agent findings resolved** — every ISSUE/CRITICAL from the review gate's rounds got fixed? No orphans?
