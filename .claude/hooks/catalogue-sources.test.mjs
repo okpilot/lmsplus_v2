@@ -496,3 +496,46 @@ test('does not open a fence on a marker indented four spaces', () =>
       },
     },
   ))
+
+// #2252 review r1 finding 1
+// MUTATION: a fence still open at end of file is not reported, so later rules vanish silently
+// GROUP: unclosed-fence-not-reported, fence-never-opens
+test('fails the build and names the opening line when a code fence is never closed', () =>
+  buildFails(/\.claude\/skills\/db\/SKILL\.md:3: unclosed code fence/, {
+    files: ruleFile('```text\nCheck: existing check: CHK-DB-01\n'),
+  }))
+
+// #2252 review r1 finding 2
+// MUTATION: a rule heading must start at column 0, so an indented one closes the block and the rule vanishes
+// GROUP: rule-heading-column-zero-only
+test('opens a rule block on a rule heading indented up to three spaces', () =>
+  withRepo(
+    (r) => {
+      const res = r.run(['build'])
+      assert.equal(res.status, 0, res.out)
+      const rule = byId(r.catalogue().rules, 'R-MIG-05')
+      assert.equal(rule?.checkStatus, 'existing')
+      assert.deepEqual(rule?.checks, ['CHK-DB-01'])
+    },
+    {
+      files: {
+        '.claude/skills/db/SKILL.md':
+          '   ### R-MIG-05 Run every new function before push\nCheck: existing check: CHK-DB-01\n',
+      },
+    },
+  ))
+
+// #2252 review r1 finding 3
+// MUTATION: a setext underline line closes a rule block, so a Check line after it is lost
+// GROUP: setext-underline-closes-block
+test('keeps a rule block open across a setext underline line', () =>
+  withRepo(
+    (r) => {
+      const res = r.run(['build'])
+      assert.equal(res.status, 0, res.out)
+      const rule = byId(r.catalogue().rules, 'R-MIG-05')
+      assert.equal(rule?.checkStatus, 'existing')
+      assert.deepEqual(rule?.checks, ['CHK-DB-01'])
+    },
+    { files: ruleFile('Notes\n-----\nCheck: existing check: CHK-DB-01\n') },
+  ))
