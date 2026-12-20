@@ -48,32 +48,36 @@ function gradePr(pr, master) {
 }
 
 // CONTROL: red
-// GROUP: check-migration-immutable-always-passes, status-m-dropped
+// GROUP: check-migration-immutable-always-passes, status-m-dropped, base-is-origin-master,
+// z-flag-dropped
 test('fails a pull request that modifies a migration already on master', () => {
   const res = gradePr((r) => r.write(OLD, `${OLD_BODY}alter table t add column x int;\n`))
   assertFinding(res)
 })
 
 // CONTROL: green
-// GROUP: check-migration-immutable-always-blocks
+// GROUP: check-migration-immutable-always-blocks, base-is-origin-master
 test('passes a pull request that adds a new migration', () => {
   const res = gradePr((r) => r.write(NEW, 'create table u (id int);\n'))
   assert.equal(res.status, 0, res.stderr)
 })
 
-// GROUP: check-migration-immutable-always-passes, status-d-dropped
+// GROUP: check-migration-immutable-always-passes, status-d-dropped, base-is-origin-master,
+// z-flag-dropped
 test('fails a pull request that deletes a migration already on master', () => {
   const res = gradePr((r) => r.git('rm', '-q', OLD))
   assertFinding(res)
 })
 
-// GROUP: check-migration-immutable-always-passes, renames-not-disabled
+// GROUP: check-migration-immutable-always-passes, status-d-dropped, renames-not-disabled,
+// base-is-origin-master, z-flag-dropped
 test('fails a pull request that renames a migration already on master', () => {
   const res = gradePr((r) => r.git('mv', OLD, 'supabase/migrations/20260101000000_renamed.sql'))
   assertFinding(res)
 })
 
-// GROUP: check-migration-immutable-always-passes, status-t-dropped
+// GROUP: check-migration-immutable-always-passes, status-t-dropped, base-is-origin-master,
+// z-flag-dropped
 test('fails a pull request that changes a migration from a file to a symlink', () => {
   const res = gradePr((r) => {
     rmSync(join(r.dir, OLD))
@@ -82,19 +86,21 @@ test('fails a pull request that changes a migration from a file to a symlink', (
   assertFinding(res)
 })
 
-// GROUP: check-migration-immutable-always-passes
+// GROUP: check-migration-immutable-always-passes, status-m-dropped, base-is-origin-master,
+// z-flag-dropped
 test('fails a whitespace-only edit to a migration already on master', () => {
   const res = gradePr((r) => r.write(OLD, `${OLD_BODY}\n`))
   assertFinding(res)
 })
 
-// GROUP: check-migration-immutable-always-blocks, pathspec-widened-to-supabase
+// GROUP: check-migration-immutable-always-blocks, base-is-origin-master
 test('passes a pull request that edits supabase/config.toml', () => {
   const res = gradePr((r) => r.write('supabase/config.toml', 'x = 1\n'))
   assert.equal(res.status, 0, res.stderr)
 })
 
-// GROUP: check-migration-immutable-always-blocks, pathspec-sql-suffix-dropped
+// GROUP: check-migration-immutable-always-blocks, pathspec-widened-to-supabase,
+// pathspec-sql-suffix-dropped, base-is-origin-master
 test('passes a pull request that edits a non-sql file inside supabase/migrations', () => {
   const res = withRepo((r) => {
     r.write('supabase/migrations/README.md', 'notes\n')
@@ -110,7 +116,7 @@ test('passes a pull request that edits a non-sql file inside supabase/migrations
   assert.equal(res.status, 0, res.stderr)
 })
 
-// GROUP: check-migration-immutable-always-blocks
+// GROUP: check-migration-immutable-always-blocks, base-is-origin-master
 test('passes a pull request that adds a migration sorting before an existing one', () => {
   const res = gradePr((r) =>
     r.write('supabase/migrations/20250101000000_earlier.sql', 'select 1;\n'),
@@ -138,7 +144,8 @@ test('ignores a migration that landed on master after the pull request branched'
   assert.equal(res.status, 0, res.stderr)
 })
 
-// GROUP: check-migration-immutable-always-passes, base-is-head-tilde-1, base-is-origin-master
+// GROUP: check-migration-immutable-always-passes, status-m-dropped, base-is-origin-master,
+// z-flag-dropped
 test('grades the pull request own change when master moved on after the branch point', () => {
   const res = withRepo((r) => {
     mergeCheckout(r, {
@@ -157,7 +164,8 @@ test('grades the pull request own change when master moved on after the branch p
   assertFinding(res)
 })
 
-// GROUP: check-migration-immutable-always-passes, pathspec-sql-suffix-dropped
+// GROUP: check-migration-immutable-always-passes, status-m-dropped, base-is-origin-master,
+// z-flag-dropped
 test('reports a migration path with a space and unicode intact', () => {
   const odd = 'supabase/migrations/20260301000000_naïve name.sql'
   const res = withRepo((r) => {
@@ -174,7 +182,8 @@ test('reports a migration path with a space and unicode intact', () => {
   assertFinding(res, odd)
 })
 
-// GROUP: check-migration-immutable-always-blocks, base-flag-ignored
+// GROUP: check-migration-immutable-always-passes, status-m-dropped, base-flag-ignored,
+// z-flag-dropped
 test('--base <ref> fails when HEAD modifies a migration present at the merge-base', () =>
   withRepo((r) => {
     r.git('checkout', '-qb', 'work')
@@ -183,7 +192,7 @@ test('--base <ref> fails when HEAD modifies a migration present at the merge-bas
     assertFinding(runGuard(r, ['--base', 'master']))
   }))
 
-// GROUP: check-migration-immutable-always-passes, git-failure-swallowed
+// GROUP: git-failure-swallowed
 test('--base-merge-parent exits 2 on a checkout with no second parent', () =>
   withRepo((r) => {
     r.write('README.md', 'x\n')
@@ -191,13 +200,14 @@ test('--base-merge-parent exits 2 on a checkout with no second parent', () =>
     assert.equal(runGuard(r, [MP]).status, 2)
   }))
 
-// GROUP: check-migration-immutable-always-blocks, git-failure-swallowed
+// GROUP: git-failure-swallowed
 test('--base with an unresolvable ref exits 2, never 0', () =>
   withRepo((r) => {
     assert.equal(runGuard(r, ['--base', 'no-such-ref']).status, 2)
   }))
 
-// GROUP: env-inherited-git-dir
+// GROUP: check-migration-immutable-always-passes, status-m-dropped, base-flag-ignored,
+// env-inherited-git-dir, z-flag-dropped
 test('grades the temp repo even when GIT_DIR points at another repository', () =>
   withRepo((r) => {
     r.git('checkout', '-qb', 'work')
@@ -216,7 +226,8 @@ test('grades the temp repo even when GIT_DIR points at another repository', () =
     assertFinding(res)
   }))
 
-// GROUP: pathspec-top-dropped
+// GROUP: check-migration-immutable-always-passes, status-m-dropped, pathspec-top-dropped,
+// base-is-origin-master, z-flag-dropped
 test('fails an edited merged migration when the guard runs from a subdirectory', () => {
   const res = withRepo((r) => {
     r.write('apps/keep.txt', 'x\n')
