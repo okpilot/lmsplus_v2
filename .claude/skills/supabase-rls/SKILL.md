@@ -123,3 +123,47 @@ USING (organization_id = (
 silent no-op. Run `pnpm supabase db reset` + re-seed before local integration/E2E. Only `migration-test`
 CI runs `db reset`; others just `supabase start`; re-derive via
 `grep -rn 'db reset\|supabase start' .github/`.
+
+## Migration rules (R-MIG)
+
+### R-MIG-01 A merged migration is never edited
+Rule: A migration on the main branch is never edited or deleted; write a new one. A migration not yet merged can be edited, and then the local database is reset and seeded again.
+Why: A deploy applies only new files, so an edited old file never runs.
+Check: new check: CI fails when a pull request modifies, deletes or renames a `supabase/migrations/*.sql` file that exists on `master` (diff with `--no-renames`, so a rename shows as a delete).
+Derive: `git diff --name-status --no-renames --diff-filter=MD origin/master...HEAD -- supabase/migrations`
+Sources: https://supabase.com/docs/guides/deployment/database-migrations (db push runs only migrations not yet applied)
+
+### R-MIG-02 Rename or retype a column in steps
+Rule: Never rename a column or change its type in one step. Change it by expand/contract (Decision 318): the old and the new column both work until no app code uses the old one, and no write is lost in between. Move every dependent (policy, index, constraint, view, function) to the new column before the old one is dropped.
+Why: Migrations run before the deploy, so the old app runs on the new schema. The old app's writes after the copy would otherwise be lost, because it writes only the old column.
+Check: new check: flag `RENAME [COLUMN] … TO`, `ALTER COLUMN … TYPE` and `ALTER COLUMN … SET DATA TYPE` in migrations the branch adds, case-insensitive. The CI check matches the whole file with `\s+` between words, not line by line.
+Derive: `git diff --name-only --no-renames --diff-filter=A origin/master...HEAD -- supabase/migrations | xargs -r grep -niE "rename([[:space:]]+column)?[[:space:]]+[a-z0-9_\"]+[[:space:]]+to|alter([[:space:]]+column)?[[:space:]]+[a-z0-9_\"]+[[:space:]]+(set[[:space:]]+data[[:space:]]+)?type"`
+Sources: Decision 318 (expand/contract); https://www.postgresql.org/docs/17/sql-altertable.html; https://supabase.com/docs/guides/deployment/database-migrations
+
+### R-MIG-03 Change a function signature beside the old one
+Rule: Change a function signature by expand/contract (Decision 318): callers of the old signature keep working until none remain. A return-type change needs a new function name; `CREATE OR REPLACE` cannot change it. A security fix removes or revokes the old version in the same migration. A recreated or new function keeps the old function's privileges, including its revokes, and its settings; a new `public` function gets EXECUTE for authenticated by default (`docs/security.md:179-181`). No two versions may be ambiguous to PostgreSQL or PostgREST. DROP … CASCADE is allowed only when every dropped object is recreated in the same migration.
+Why: Migrations run before the deploy, so the running app still calls the old signature.
+Check: new check: a test that every pair of `public` functions that share a name is a signature change in progress, recorded in a new transitions list with the release that drops the old one. Basis: Decision 318 (expand/contract: drop or rename one release after the app stops using it).
+Derive: `SELECT proname, count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace GROUP BY 1 HAVING count(*) > 1`
+Sources: Decision 318 (expand/contract); https://www.postgresql.org/docs/17/sql-createfunction.html; https://www.postgresql.org/docs/17/sql-dropfunction.html; https://www.postgresql.org/docs/17/typeconv-func.html; https://www.postgresql.org/docs/17/ddl-depend.html; https://docs.postgrest.org/en/stable/references/api/functions.html; `docs/security.md` § 3 Required Policy Pattern (`:180-181`: "A new postgres-owned function defaults to `authenticated` EXECUTE and nothing for `anon`"); `supabase/migrations/20260621000300_batch_submit_grade_helpers.sql:97` (an old function with `REVOKE EXECUTE … FROM PUBLIC, anon, authenticated`)
+
+### R-MIG-04 Migration file names carry a timestamp
+Rule: A migration file name is a timestamp followed by a short description.
+Why: Files apply in name order.
+Check: new check: CI regex `^[0-9]{14}_[a-z0-9_]+\.sql$` on `supabase/migrations/*`.
+Derive: `ls supabase/migrations | grep -vE '^[0-9]{14}_[a-z0-9_]+\.sql$'`
+Sources: https://supabase.com/docs/guides/deployment/database-migrations (files apply in timestamp order; the 14-digit format is repo convention, not defined upstream: not verified)
+
+### R-MIG-05 Run every new function before push
+Rule: Before push, apply a new or edited migration to the local database and run each new or changed function once. Procedural code is checked only when it runs.
+Why: A missing conflict index, an ambiguous name or a bad cast fails only at run time.
+Check: new check: every function a migration adds or changes has an integration test that calls it. new check: `supabase db lint --fail-on error` after the clean reset. Errors seen: `42P10` (`ON CONFLICT` supports only NOT DEFERRABLE constraints and unique indexes as arbiters), `42702` (alias tables in `RETURNS TABLE` functions), `42804` (keep `::int` on aggregates), `23502` (coalesce NULLs), `23P01` (a `unique_violation` handler does not catch an exclusion constraint).
+Derive: none
+Sources: https://www.postgresql.org/docs/17/sql-insert.html; https://www.postgresql.org/docs/17/errcodes-appendix.html ("23P01 exclusion_violation" is its own row, apart from `unique_violation`)
+
+### R-MIG-06 Regenerate database types after a migration
+Rule: After a migration, regenerate `packages/db/src/types.ts` against a local database and commit it.
+Why: Stale types hide schema changes from the compiler.
+Check: existing check: CHK-DB-04 (step "Verify generated DB types are committed", job `integration-tests`, `.github/workflows/e2e.yml`). Command `pnpm db:types`; CLI pinned to CI's version.
+Derive: none
+Sources: https://supabase.com/docs/guides/api/rest/generating-types (`supabase gen types typescript`); CI step "Verify generated DB types are committed", job `integration-tests`, `.github/workflows/e2e.yml`

@@ -28,7 +28,7 @@ Source comments cite `code-style.md §N`; find §N here.
 | §5 | Soft-Delete Filter Requires the Column to Exist | `.claude/rules/security.md` rule 16 |
 | §5 | Destructure Supabase Mutation Results | `.claude/rules/security.md` rule 17 |
 | §5 | Destructure SELECT Query Results Too | `.claude/rules/security.md` rule 18 |
-| §5 | `ON CONFLICT` Requires a UNIQUE Inference Target — Validate at Execution, Not Apply | `.claude/rules/security.md` rule 19 |
+| §5 | Run Every New Function Before Push | `.claude/rules/security.md` rule 19 |
 | §5 | Sanitize Error Messages Returned to Callers | `.claude/rules/security.md` rule 20 |
 | §5 | Escape Dynamic Values in HTML/SVG/XML Templates | `.claude/rules/security.md` rule 21 |
 | §5 | Log Every Error Path, Including Rollbacks | `.claude/rules/security.md` rule 22 |

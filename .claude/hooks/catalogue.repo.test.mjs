@@ -156,3 +156,41 @@ function runFresh(r) {
     return { status: e.status, out: `${e.stdout}\n${e.stderr}` }
   }
 }
+
+const MIG_IDS = ['R-MIG-01', 'R-MIG-02', 'R-MIG-03', 'R-MIG-04', 'R-MIG-05', 'R-MIG-06']
+const DB_SKILL = '.claude/skills/supabase-rls/SKILL.md'
+const E2E = '.github/workflows/e2e.yml'
+
+test('catalogue lists R-MIG-01 to R-MIG-06 from the database skill with the database tag', () => {
+  const cat = buildRepo()
+  for (const id of MIG_IDS) {
+    const rule = cat.rules.find((r) => r.id === id)
+    assert.ok(rule, `no rule item for ${id}`)
+    assert.equal(rule.file, DB_SKILL)
+    assert.ok(rule.tags.includes('database'), `${id} tags: ${rule.tags}`)
+    assert.ok(['existing', 'new'].includes(rule.checkStatus), `${id} status ${rule.checkStatus}`)
+  }
+})
+
+test('R-MIG-05 has no linked check and R-MIG-06 links the types step; the clean-reset and integration-tests jobs link no rule', () => {
+  const cat = buildRepo()
+  const byFile = (f) => cat.checks.find((c) => c.file === f)
+  const cleanReset = byFile(`${E2E}#job:migration-test`)
+  const integration = byFile(`${E2E}#job:integration-tests`)
+  const typesStep = byFile(
+    `${E2E}#job:integration-tests/step:Verify generated DB types are committed`,
+  )
+  assert.ok(cleanReset, 'no check item for the migration-test job')
+  assert.ok(integration, 'no check item for the integration-tests job')
+  assert.ok(typesStep, 'no check item for the db types step')
+  const rule = (id) => cat.rules.find((r) => r.id === id)
+  assert.ok(rule('R-MIG-05'), 'no rule item for R-MIG-05')
+  assert.ok(rule('R-MIG-06'), 'no rule item for R-MIG-06')
+  // update when the R-MIG-05 check lands
+  assert.equal(rule('R-MIG-05').checkStatus, 'new')
+  assert.deepEqual(rule('R-MIG-05').checks, [])
+  assert.deepEqual([...rule('R-MIG-06').checks].sort(), [typesStep.id])
+  assert.deepEqual([...typesStep.enforces].sort(), ['R-MIG-06'])
+  assert.deepEqual(cleanReset.enforces, [])
+  assert.deepEqual(integration.enforces, [])
+})

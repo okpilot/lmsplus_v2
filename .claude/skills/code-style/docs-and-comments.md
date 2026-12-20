@@ -55,6 +55,6 @@ Before asserting any DB/RPC guard, ownership, replay/idempotency, or invariant b
 the LATEST definition for the MATCHING SIGNATURE — supersession forms are an OPEN set
 (`.claude/skills/review-gate/agent-workflow.md § "name EVERY supersession form"`) reaching beyond the function body
 (`ALTER FUNCTION`, `ALTER POLICY`, triggers, constraints, indexes, GRANTs). A replay branch is only
-reachable while its arbiter constraint exists (§5).
+reachable while its NOT DEFERRABLE unique index or constraint exists.
 This is the WRITE-side companion to the review-side "Pre-Flag Verification" rules in
 `.claude/skills/review-gate/agent-*.md` and `.claude/agents/*.md`.

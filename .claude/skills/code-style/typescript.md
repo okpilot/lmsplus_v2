@@ -60,7 +60,7 @@ When adding a NEW question-type branch, copy the guard shape from an EXISTING ar
 Use `interface` only for objects that will be extended/implemented. Use `type` for everything else.
 - Destructure Supabase Mutation Results → `.claude/rules/security.md` rule 17
 - Destructure SELECT Query Results Too → `.claude/rules/security.md` rule 18
-- `ON CONFLICT` Requires a UNIQUE Inference Target — Validate at Execution, Not Apply → `.claude/rules/security.md` rule 19
+- Run Every New Function Before Push → R-MIG-05 in `.claude/skills/supabase-rls/SKILL.md`
 ### PostgREST Embedded Resources: Use `!` (FK-hint), Not `:` (alias)
 `:` aliases the result key but does NOT expand a foreign key — on resolution failure (FK ambiguous, schema drift) it returns null silently. Use `!fk_column_name` to hint the FK explicitly; resolution failures then error loudly.
 ```ts
