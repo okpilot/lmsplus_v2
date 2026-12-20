@@ -19,7 +19,8 @@
         "grades the pull request own change when master moved on after the branch point",
         "reports a migration path with a space and unicode intact",
         "--base <ref> fails when HEAD modifies a migration present at the merge-base",
-        "grades the temp repo even when GIT_DIR points at another repository"
+        "grades the temp repo even when GIT_DIR points at another repository",
+        "fails an edited merged migration when the guard runs from a subdirectory"
       ]
     },
     {
@@ -44,7 +45,8 @@
         "grades the pull request own change when master moved on after the branch point",
         "reports a migration path with a space and unicode intact",
         "--base <ref> fails when HEAD modifies a migration present at the merge-base",
-        "grades the temp repo even when GIT_DIR points at another repository"
+        "grades the temp repo even when GIT_DIR points at another repository",
+        "fails an edited merged migration when the guard runs from a subdirectory"
       ]
     },
     {
@@ -70,15 +72,33 @@
     },
     {
       "id": "pathspec-widened-to-supabase",
-      "find": "const PATHSPEC = 'supabase/migrations/*.sql'",
-      "replace": "const PATHSPEC = 'supabase'",
+      "find": "const PATHSPEC = ':(top)supabase/migrations/*.sql'",
+      "replace": "const PATHSPEC = ':(top)supabase'",
       "expectRed": ["passes a pull request that edits a non-sql file inside supabase/migrations"]
     },
     {
       "id": "pathspec-sql-suffix-dropped",
-      "find": "const PATHSPEC = 'supabase/migrations/*.sql'",
-      "replace": "const PATHSPEC = 'supabase/migrations'",
+      "find": "const PATHSPEC = ':(top)supabase/migrations/*.sql'",
+      "replace": "const PATHSPEC = ':(top)supabase/migrations'",
       "expectRed": ["passes a pull request that edits a non-sql file inside supabase/migrations"]
+    },
+    {
+      "id": "pathspec-top-dropped",
+      "find": "const PATHSPEC = ':(top)supabase/migrations/*.sql'",
+      "replace": "const PATHSPEC = 'supabase/migrations/*.sql'",
+      "expectRed": ["fails an edited merged migration when the guard runs from a subdirectory"]
+    },
+    {
+      "id": "parse-odd-count-unchecked",
+      "find": "  if (parts.length % 2 !== 0) throw new Error('git diff -z output has an odd field count')\n",
+      "replace": "",
+      "expectRed": ["rejects name-status output with an odd number of fields"]
+    },
+    {
+      "id": "parse-status-unchecked",
+      "find": "    if (!/^[A-Z]$/.test(parts[i])) throw new Error(`unexpected status field: ${parts[i]}`)\n",
+      "replace": "",
+      "expectRed": ["rejects a lowercase status field", "rejects a multi-character status field"]
     },
     {
       "id": "base-is-head-tilde-1",
@@ -102,7 +122,8 @@
         "passes a pull request that adds a migration sorting before an existing one",
         "ignores a migration that landed on master after the pull request branched",
         "grades the pull request own change when master moved on after the branch point",
-        "reports a migration path with a space and unicode intact"
+        "reports a migration path with a space and unicode intact",
+        "fails an edited merged migration when the guard runs from a subdirectory"
       ]
     },
     {
@@ -142,7 +163,8 @@
         "grades the pull request own change when master moved on after the branch point",
         "reports a migration path with a space and unicode intact",
         "--base <ref> fails when HEAD modifies a migration present at the merge-base",
-        "grades the temp repo even when GIT_DIR points at another repository"
+        "grades the temp repo even when GIT_DIR points at another repository",
+        "fails an edited merged migration when the guard runs from a subdirectory"
       ]
     }
   ]

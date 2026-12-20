@@ -17,7 +17,7 @@ import { argv, env, exit, stderr } from 'node:process'
 import { pathToFileURL } from 'node:url'
 
 const MAX_BUFFER = 64 * 1024 * 1024
-const PATHSPEC = 'supabase/migrations/*.sql'
+const PATHSPEC = ':(top)supabase/migrations/*.sql'
 const USAGE = 'usage: check-migration-immutable.mjs --base-merge-parent | --base <ref>'
 
 /** Env without inherited repo pointers: the guard grades the repository of its cwd (issue #2262). */
