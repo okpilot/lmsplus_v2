@@ -122,6 +122,38 @@ test('fails two transitions that point at each other', () => {
   assertFinding(run({ rows, list }), 'save_thing', 'surviving')
 })
 
+// Round 2: a cycle can hide a third live signature that no entry mentions.
+test('fails a cycle that leaves a third signature unrecorded', () => {
+  const rows = ['a int', 'b text', 'c uuid'].map((args) => ({ name: 'save_thing', args }))
+  const list = {
+    transitions: [
+      { ...ENTRY, old: 'a int', new: 'b text' },
+      { ...ENTRY, old: 'b text', new: 'a int' },
+    ],
+  }
+  assertFinding(run({ rows, list }), 'save_thing')
+})
+
+test('fails two transitions that replace the same old signature', () => {
+  const rows = ['a int', 'b text', 'c uuid'].map((args) => ({ name: 'save_thing', args }))
+  const list = {
+    transitions: [
+      { ...ENTRY, old: 'a int', new: 'b text' },
+      { ...ENTRY, old: 'a int', new: 'c uuid' },
+      { ...ENTRY, old: 'b text', new: 'c uuid' },
+    ],
+  }
+  assertFinding(run({ rows, list }), 'save_thing', 'replaced twice')
+})
+
+for (const field of ['name', 'old', 'new']) {
+  test(`exits 2 when a transition entry has a non-string ${field}`, () => {
+    const entry = { ...ENTRY, [field]: 1 }
+    const res = run({ rows: PAIR, list: { transitions: [entry] } })
+    assert.equal(res.status, 2, res.stderr)
+  })
+}
+
 // GROUP: check-function-transitions-always-blocks
 test('passes three signatures when both old signatures are listed', () => {
   const third = 'p_z integer'
