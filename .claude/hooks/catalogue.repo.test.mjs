@@ -1,0 +1,128 @@
+// Run: node --test .claude/hooks/catalogue.repo.test.mjs
+//
+// The catalogue against the repo at HEAD and against fixture repos wired to lefthook, workflows and
+// settings.json.
+
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { CLI, GUARD, WORKFLOW, withRepo } from './catalogue.testkit.mjs'
+import { runNode } from './spawn.testkit.mjs'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const CATALOGUE = join(ROOT, '.claude/catalogue/catalogue.json')
+const pipeline = JSON.parse(readFileSync(join(ROOT, '.claude/pipeline.json'), 'utf8'))
+const guardKeys = Object.entries(pipeline.guards)
+  .filter(([k, v]) => k !== '_' && !v.exempt)
+  .map(([k]) => k)
+
+function buildRepo() {
+  const r = runNode('catalogue build', [CLI, 'build'], { cwd: ROOT })
+  assert.equal(r.status, 0, `${r.stderr}\n${r.stdout}`)
+  return JSON.parse(readFileSync(CATALOGUE, 'utf8'))
+}
+
+// AC1
+test('builds one check item per non-exempt guard with every required field', () => {
+  const cat = buildRepo()
+  assert.ok(guardKeys.length > 0)
+  for (const key of guardKeys) {
+    const item = cat.checks.find((c) => c.file === key)
+    assert.ok(item, `no check item for ${key}`)
+    assert.match(item.id, /^CHK-[A-Z]+-\d{2}$/)
+    assert.equal(item.kind, 'guard')
+    assert.equal(typeof item.description, 'string')
+    assert.ok(item.description.length > 0)
+    for (const f of ['runs', 'tests', 'tags']) assert.ok(Array.isArray(item[f]), `${key}.${f}`)
+    assert.deepEqual(item.tests, pipeline.guards[key].suites)
+  }
+})
+
+// AC2
+test('lists at least one place it runs for every non-exempt guard', () => {
+  const cat = buildRepo()
+  for (const key of guardKeys) {
+    const item = cat.checks.find((c) => c.file === key)
+    assert.ok(item, `no check item for ${key}`)
+    assert.ok(item.runs.length > 0, `${key} has no runs entry`)
+  }
+})
+
+// AC8
+test('lists the lefthook hook, workflow step and settings event that run a guard', () =>
+  withRepo(
+    (r) => {
+      assert.equal(r.run(['build']).status, 0)
+      const item = r.catalogue().checks.find((c) => c.id === 'CHK-DB-01')
+      const runs = JSON.stringify(item.runs)
+      assert.match(runs, /pre-commit/)
+      assert.match(runs, /guard-cmd/)
+      assert.match(runs, /w\.yml/)
+      assert.match(runs, /Run guard step/)
+      assert.match(runs, /PreToolUse/)
+    },
+    {
+      files: {
+        'lefthook.yml': `pre-commit:\n  commands:\n    guard-cmd:\n      run: node ${GUARD}\n`,
+        '.github/workflows/w.yml': WORKFLOW,
+        '.claude/settings.json': JSON.stringify({
+          hooks: {
+            PreToolUse: [
+              {
+                matcher: 'Bash',
+                hooks: [{ type: 'command', command: `node "$CLAUDE_PROJECT_DIR"/${GUARD}` }],
+              },
+            ],
+          },
+        }),
+      },
+    },
+  ))
+
+// AC9
+test('build output is byte-identical after another biome format --write', () => {
+  buildRepo()
+  const before = readFileSync(CATALOGUE)
+  execFileSync(join(ROOT, 'node_modules/.bin/biome'), ['format', '--write', CATALOGUE], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  })
+  assert.ok(before.length > 0)
+  assert.equal(Buffer.compare(before, readFileSync(CATALOGUE)), 0)
+})
+
+const STEP =
+  'node .claude/hooks/catalogue.mjs build && git diff --exit-code -- .claude/catalogue/catalogue.json'
+
+// AC10
+test('the CI freshness step is wired in the lint job of ci.yml', () => {
+  const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
+  assert.ok(ci.includes(`run: ${STEP}`))
+})
+
+// AC10
+test('the freshness command fails when the committed catalogue differs from a fresh build', () =>
+  withRepo((r) => {
+    assert.equal(r.run(['build']).status, 0)
+    r.git('add', '-A')
+    r.git('commit', '-q', '-m', 'fixture')
+    const fresh = runFresh(r)
+    assert.equal(fresh.status, 0, fresh.out)
+    r.write(GUARD, `console.log('guard')\n// Check-id: CHK-DB-01 — Changed description\n`)
+    const stale = runFresh(r)
+    assert.equal(stale.status, 1)
+    assert.match(stale.out, /Changed description/)
+  }))
+
+function runFresh(r) {
+  const cmd = STEP.replace('node .claude/hooks/catalogue.mjs', `node ${CLI}`)
+  try {
+    const out = execFileSync('sh', ['-c', cmd], { cwd: r.dir, encoding: 'utf8', stdio: 'pipe' })
+    return { status: 0, out }
+  } catch (e) {
+    return { status: e.status, out: `${e.stdout}\n${e.stderr}` }
+  }
+}
