@@ -111,8 +111,8 @@
     },
     {
       "id": "dir-from-cwd",
-      "find": "const DEFAULT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'supabase', 'migrations')",
-      "replace": "const DEFAULT_DIR = join(process.cwd(), 'supabase', 'migrations')",
+      "find": "  dirname(fileURLToPath(import.meta.url)),\n  '..',\n  '..',",
+      "replace": "  process.cwd(),",
       "expectRed": [
         "live migrations folder passes from a subdirectory",
         "live migrations folder passes from the OS temp dir",
