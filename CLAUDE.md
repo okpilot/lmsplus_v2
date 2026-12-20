@@ -23,8 +23,7 @@ State what is true. Delete the rest.
 - Fewer sentences, fewer defects.
 - If a fact is derivable, ship the command, not the paragraph.
 - Evidence is not prose. A skip reason, an `EVIDENCE:` line, a finding's stated basis or a required status/summary stays wherever a rule asks for it.
-- Applies to docs, rules, agent files, commit messages and replies. Docstrings are fine where they earn their place.
-- Write every text (replies, commits, PRs, issues, docs, code comments) to the ASD-STE100 writing rules (https://www.asd-ste100.org/): short sentences, active voice, one idea per sentence. Code, identifiers, error messages and quotes stay as written.
+- Write every text (replies, commits, PRs, issues, docs, rules, agent files, code comments) to the ASD-STE100 writing rules (https://www.asd-ste100.org/): short sentences, active voice, one idea per sentence. Code, identifiers, error messages and quotes stay as written. Docstrings are fine where they earn their place.
 - One word per meaning (`.claude/skills/code-style/docs-and-comments.md` § 11).
 
 ## Working principles (github.com/multica-ai/andrej-karpathy-skills, MIT)
@@ -75,7 +74,8 @@ State what is true. Delete the rest.
 - **NEVER** check out a branch other than `master` in the main checkout — labs and work use `.claude/worktrees/` (`.claude/hooks/session-start-checkout.js` warns).
 - **NEVER** let agents change outside their scope (test-writer writes tests, not production code)
 - **NEVER** change rules on a single occurrence — log/watch, change on 2+ repeats
-- Work stays in the repo or in local files. **NEVER** publish outside them (third-party tools, public web addresses, shared documents) without product owner approval; GitHub and CI for this repo are in scope.
+- Work stays in the repo or in local files. **NEVER** publish outside them (third-party tools, public web addresses, shared documents) without product owner approval; services this repo already uses are in scope.
+- Before a `claude -p` batch or more than 5 parallel agents, state the calls, models and share of the weekly plan, and get product owner approval.
 - The repo is the memory: decisions in `docs/decisions.md`, facts in issues, rules in `CLAUDE.md` and skills. **NEVER** write memory files. Automatic memory is off (`.claude/settings.json`).
 - Give each writing task to one agent; review tasks may overlap.
 

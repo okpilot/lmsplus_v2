@@ -67,7 +67,7 @@ review loop.
 - Triage via `/reviewtriage`; reply via `/replyreview` AFTER the fix is pushed — an unpushed SHA leaves the finding open.
 - Verify the factual premise of every finding against source before triaging (§ Verify Before Acting).
 - Give every finding a terminal disposition — APPLIED, DEFERRED with a filed issue, or SKIPPED with a written reason.
-- For DEFER, file a GitHub Issue with the finding's context.
+- For DEFER, file a GitHub Issue with the finding's context. An open security gap follows `.claude/rules/security.md` rule 25.
 - Treat `nitpick`/`trivial` findings with the same source-reading rigour as `potential_issue`/`major`.
 - When SKIPPING, give a concrete reason.
 

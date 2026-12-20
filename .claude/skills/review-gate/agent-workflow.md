@@ -194,6 +194,7 @@ If you file a deferral, the issue body must contain:
 - **Priority** — P0 (security/correctness blocker) / P1 (important) / P2 (nice-to-have).
 - **Acceptance criteria** — a developer should be able to start the work without re-reading the original review comment or chat history.
 - **Source link** — the originating finding (review comment URL, code-review (skill) report, etc.) so the rationale is recoverable.
+- **Open security gap** — title and pointer only; details follow `.claude/rules/security.md` rule 25.
 If you can't articulate effort + priority + acceptance now, apply the fix instead.
 ### "Won't do" is a valid verdict at file time
 If, while writing the deferral, you realize you wouldn't pick this up in the next 2 sprints, **don't file** — close the finding as "won't do" with a one-line reason. Better than letting an issue age forever.
@@ -215,9 +216,7 @@ No in-flight findings at push time.
 
 ## PR Batching — Split by Risk Surface; Combine Only Like-for-Like (MANDATORY)
 > Pipeline cost is per-PR; review cost is per risk surface. Median PR CI minutes: see § Push Batching.
-**Default: SPLIT.** Group work into the fewest PRs that each carry **one merge gate and one risk surface** — not the fewest PRs overall.
-
-Keep every PR small. Split a large change by risk surface.
+**Default: SPLIT.** Group work into the fewest PRs that each carry **one merge gate and one risk surface** — not the fewest PRs overall. Keep each PR small.
 ### Hard split triggers — each forces its own PR
 - **Migration work** — deploys on the next release, user-gated. Migrations deploying together may share one PR; NON-migration work must not ride along behind that prod-deploy approval.
 - **A security path** (`§ Red-Team Agent Trigger` set) — makes red-team mandatory and pulls the whole branch under the security-auditor's closest scrutiny; unrelated work should not ride behind that.

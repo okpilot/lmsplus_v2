@@ -61,4 +61,4 @@ This is the WRITE-side companion to the review-side "Pre-Flag Verification" rule
 
 ---
 ## 11. Words in text
-Write "organisation", never "school". Write "training organisation" only when the kind of organisation matters.
+Write "organisation", never "school". Write "training organisation" only when the kind of organisation matters. This applies to text we write; quotes stay as written.
