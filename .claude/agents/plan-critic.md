@@ -19,8 +19,8 @@ Run § Approach Check first; its evidence may come from any file in the repo. Th
 
 The template brief: the plan path and the base branch. Read the plan file from the working tree; read the source files it names and the Sources it cites on that branch.
 
+- Checks and R-id rules: `node .claude/hooks/catalogue.mjs q <term>`
 
-- Rules and checks: `node .claude/hooks/catalogue.mjs q <term>`
 ## Approach Check (run FIRST)
 
 Re-challenges the orchestrator's root-cause conclusion on purpose, whatever plan validation concluded. Before any detail check, ask:
