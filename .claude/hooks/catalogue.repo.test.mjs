@@ -118,7 +118,7 @@ test('the freshness command fails when the committed catalogue differs from a fr
   }))
 
 function runFresh(r) {
-  const cmd = STEP.replace('node .claude/hooks/catalogue.mjs', `node ${CLI}`)
+  const cmd = STEP.replace('node .claude/hooks/catalogue.mjs', `node "${CLI}"`)
   try {
     const out = execFileSync('sh', ['-c', cmd], { cwd: r.dir, encoding: 'utf8', stdio: 'pipe' })
     return { status: 0, out }

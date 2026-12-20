@@ -1,0 +1,86 @@
+{
+  "_": "Allowed tags and id areas for the rules and checks catalogue. Edit here; build fails on an area or tag not listed.",
+  "tags": ["security", "database", "exam", "personal-data", "docs", "tests", "gate", "ui"],
+  "ruleAreas": {
+    "ACCESS": {
+      "tags": ["security"]
+    },
+    "ASSESS": {
+      "tags": ["exam"]
+    },
+    "AUTH": {
+      "tags": ["security"]
+    },
+    "CMT": {
+      "tags": ["docs"]
+    },
+    "ENTRY": {
+      "tags": ["security"]
+    },
+    "FN": {
+      "tags": ["database"]
+    },
+    "HDR": {
+      "tags": ["security"]
+    },
+    "INPUT": {
+      "tags": ["security"]
+    },
+    "LOG": {
+      "tags": ["security"]
+    },
+    "MIG": {
+      "tags": ["database"]
+    },
+    "MODEL": {
+      "tags": ["database"]
+    },
+    "OPS": {
+      "tags": ["gate"]
+    },
+    "ORG": {
+      "tags": ["security", "personal-data"]
+    },
+    "PRIV": {
+      "tags": ["personal-data", "security"]
+    },
+    "REC": {
+      "tags": ["personal-data"]
+    },
+    "REV": {
+      "tags": ["gate"]
+    },
+    "SECRET": {
+      "tags": ["security"]
+    },
+    "UF": {
+      "tags": ["ui"]
+    },
+    "UI": {
+      "tags": ["ui"]
+    }
+  },
+  "checkAreas": {
+    "RULE": {
+      "tags": ["docs"]
+    },
+    "DOC": {
+      "tags": ["docs"]
+    },
+    "TEST": {
+      "tags": ["tests"]
+    },
+    "DB": {
+      "tags": ["database"]
+    },
+    "UI": {
+      "tags": ["ui"]
+    },
+    "GATE": {
+      "tags": ["gate"]
+    },
+    "SEC": {
+      "tags": ["security"]
+    }
+  }
+}

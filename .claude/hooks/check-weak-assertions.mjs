@@ -362,3 +362,4 @@ function main() {
 }
 
 process.exit(main())
+// Check-id: CHK-TEST-02 — Blocks tests whose assertions are too weak to fail

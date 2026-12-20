@@ -1022,3 +1022,4 @@ process.stdin.on('end', () => {
 
   process.exit(0) // Allow
 })
+// Check-id: CHK-GATE-01 — Blocks Bash commands the repo forbids

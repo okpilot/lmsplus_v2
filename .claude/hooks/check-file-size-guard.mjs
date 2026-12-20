@@ -622,3 +622,4 @@ if (import.meta.url === pathToFileURL(argv[1] ?? '').href) {
     exit(1)
   }
 }
+// Check-id: CHK-RULE-01 — Blocks a source file over its size limit

@@ -378,3 +378,4 @@ fi
 echo ""
 echo "[security-auditor] Push blocked. Fix CRITICAL/HIGH findings above."
 exit 1
+# Check-id: CHK-SEC-01 — Blocks a push when the security auditor finds a vulnerability

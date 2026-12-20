@@ -442,3 +442,4 @@ if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) {
     exit(2)
   }
 }
+// Check-id: CHK-DOC-04 — Blocks a code change that leaves its docs unchanged

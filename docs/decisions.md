@@ -340,3 +340,4 @@
 ## 347 — 2026-12-19 — RULE 00 (how we decide and build) heads root CLAUDE.md and comes first; RULE 0 comes second and overrides the rest; RULE 00 replaces the research-first section and three of the Karpathy working principles. #2200
 ## 348 — 2026-12-19 — `guard-agent-brief.js` gates the plan-critic brief by its template in `.claude/hooks/gate-briefs.json`; `.claude/settings.json` denies the built-in `Plan` agent. #2238
 ## 349 — 2026-12-19 — Each rule sentence in CLAUDE.md and `.claude/**/*.md` has one copy; `check-rule-duplicates.mjs` fails on a sentence of 10+ words in two files. #2239
+## 350 — 2026-12-20 — `node .claude/hooks/catalogue.mjs build` writes `.claude/catalogue/catalogue.json` from `Check-id:` lines, `### R-<AREA>-<nn>` rule headings and `vocabulary.json`; CI fails when the committed file differs from a fresh build; `q <term>` queries it. #2251

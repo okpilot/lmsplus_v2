@@ -44,7 +44,7 @@ const registeredPaths = Object.keys(guards).filter((k) => k !== '_')
 // ---------------------------------------------------------------- (a) derive the wired set
 
 /** Any `.claude/...` path ending in .mjs, .cjs, .js, .ts, .sh or .py, found anywhere in a matched string. */
-const CLAUDE_PATH_RE = /\.claude\/[\w./-]+\.(?:mjs|cjs|js|ts|sh|py)/g
+const CLAUDE_PATH_RE = /\.claude\/[\w./-]+\.(?:mjs|cjs|js|ts|sh|py)\b/g
 
 /**
  * A `.test.sh`/`.testkit` path reached by something other than a bare `node <path>` step. Bash
@@ -315,3 +315,4 @@ for (const guardPath of registeredPaths) {
 
 console.log(`\nResults: ${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)
+// Check-id: CHK-TEST-03 — Checks every wired guard has a graded red and green control

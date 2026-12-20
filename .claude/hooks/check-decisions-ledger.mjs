@@ -458,3 +458,4 @@ if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) {
     exit(2)
   }
 }
+// Check-id: CHK-DOC-03 — Blocks an edit to an existing decisions ledger line

@@ -482,3 +482,4 @@ function main() {
 if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) {
   main()
 }
+// Check-id: CHK-DB-01 — Blocks a deleted_at filter on a table with no deleted_at column

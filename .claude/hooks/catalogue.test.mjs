@@ -11,6 +11,7 @@ const byId = (items, id) => items.find((i) => i.id === id)
 
 // AC3
 // CONTROL: red
+// GROUP: catalogue-always-passes
 test('fails the build when a mandatory guard source has no Check-id line', () =>
   withRepo(
     (r) => {
@@ -24,6 +25,7 @@ test('fails the build when a mandatory guard source has no Check-id line', () =>
 
 // AC1 (fixture shape)
 // CONTROL: green
+// GROUP: catalogue-always-blocks
 test('builds a catalogue with one check item per guard and exits 0', () =>
   withRepo((r) => {
     const res = r.run(['build'])

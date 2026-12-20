@@ -338,3 +338,4 @@ process.stdin.on('end', () => {
   if (result) return block(subagentType, result.reason, result.template)
   return allow()
 })
+// Check-id: CHK-GATE-02 — Blocks a gate agent brief that is not its template

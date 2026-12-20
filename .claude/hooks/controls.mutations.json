@@ -126,8 +126,8 @@
     },
     {
       "id": "controls-path-extensions",
-      "find": "const CLAUDE_PATH_RE = /\\.claude\\/[\\w./-]+\\.(?:mjs|cjs|js|ts|sh|py)/g",
-      "replace": "const CLAUDE_PATH_RE = /\\.claude\\/[\\w./-]+\\.(?:mjs|js|sh)/g",
+      "find": "const CLAUDE_PATH_RE = /\\.claude\\/[\\w./-]+\\.(?:mjs|cjs|js|ts|sh|py)\\b/g",
+      "replace": "const CLAUDE_PATH_RE = /\\.claude\\/[\\w./-]+\\.(?:mjs|js|sh)\\b/g",
       "expectRed": ["a guard wired only as a `.cjs` path is discovered as wired but unregistered"],
       "note": "Narrows CLAUDE_PATH_RE back to the mjs|js|sh-only extension set — a guard wired solely via a `.cjs` (or `.ts`/`.py`) path is no longer discovered as wired, so an unregistered one goes unflagged, fail-open."
     }

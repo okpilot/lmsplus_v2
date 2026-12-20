@@ -98,3 +98,4 @@ if (offender !== undefined) {
 }
 
 process.exit(EXIT_ALLOW)
+// Check-id: CHK-GATE-05 — Blocks a commit while a review round is open

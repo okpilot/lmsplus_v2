@@ -217,6 +217,10 @@
       "base": "check-review-gate-lock",
       "suites": [".claude/hooks/check-review-gate-lock.test.mjs"]
     },
+    ".claude/hooks/catalogue.mjs": {
+      "base": "catalogue",
+      "suites": [".claude/hooks/catalogue.test.mjs", ".claude/hooks/catalogue.repo.test.mjs"]
+    },
     ".claude/hooks/run-mutations.mjs": {
       "exempt": "a grader, not a blocking guard"
     }

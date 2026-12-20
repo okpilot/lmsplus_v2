@@ -853,3 +853,4 @@ if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) {
     exit(2)
   }
 }
+// Check-id: CHK-DOC-01 — Blocks a file path written in prose that does not resolve
