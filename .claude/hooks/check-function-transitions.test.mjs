@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
@@ -25,21 +25,24 @@ const ENTRY = { name: 'save_thing', old: OLD, new: NEW, dropRelease: 'v1.4.0' }
 
 function run({ rows, list = { transitions: [] }, rawList, env = {} }) {
   const dir = mkdtempSync(join(tmpdir(), 'fn-trans-'))
-  const rowsFile = join(dir, 'rows.json')
-  const listFile = join(dir, 'list.json')
-  if (rows !== undefined) writeFileSync(rowsFile, JSON.stringify(rows))
-  writeFileSync(listFile, rawList ?? JSON.stringify(list))
-  const emptyBin = join(dir, 'bin')
-  const res = spawnGuard(
-    {
-      PATH: emptyBin,
-      ...(rows === undefined ? {} : { FUNCTION_TRANSITIONS_ROWS: rowsFile }),
-      FUNCTION_TRANSITIONS_LIST: listFile,
-      ...env,
-    },
-    dir,
-  )
-  return res
+  try {
+    const rowsFile = join(dir, 'rows.json')
+    const listFile = join(dir, 'list.json')
+    if (rows !== undefined) writeFileSync(rowsFile, JSON.stringify(rows))
+    writeFileSync(listFile, rawList ?? JSON.stringify(list))
+    const emptyBin = join(dir, 'bin')
+    return spawnGuard(
+      {
+        PATH: emptyBin,
+        ...(rows === undefined ? {} : { FUNCTION_TRANSITIONS_ROWS: rowsFile }),
+        FUNCTION_TRANSITIONS_LIST: listFile,
+        ...env,
+      },
+      dir,
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 }
 
 function spawnGuard(env, cwd) {
@@ -92,6 +95,31 @@ test('fails a transition whose new signature is not live', () => {
 test('fails three signatures when only one old signature is listed', () => {
   const rows = [...PAIR, { name: 'save_thing', args: 'p_z integer' }]
   assertFinding(run({ rows, list: { transitions: [ENTRY] } }), 'save_thing', 'p_z integer')
+})
+
+// GROUP: check-function-transitions-always-passes, same-signature-allowed
+test('fails a transition whose old and new signatures are the same', () => {
+  const rows = [
+    { name: 'save_thing', args: 'a int' },
+    { name: 'save_thing', args: 'b text' },
+  ]
+  const entry = { ...ENTRY, old: 'a int', new: 'a int' }
+  assertFinding(run({ rows, list: { transitions: [entry] } }), 'save_thing', 'a int')
+})
+
+// GROUP: check-function-transitions-always-passes, cycle-allowed
+test('fails two transitions that point at each other', () => {
+  const rows = [
+    { name: 'save_thing', args: 'a int' },
+    { name: 'save_thing', args: 'b text' },
+  ]
+  const list = {
+    transitions: [
+      { ...ENTRY, old: 'a int', new: 'b text' },
+      { ...ENTRY, old: 'b text', new: 'a int' },
+    ],
+  }
+  assertFinding(run({ rows, list }), 'save_thing', 'surviving')
 })
 
 // GROUP: check-function-transitions-always-blocks
