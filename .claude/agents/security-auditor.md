@@ -22,6 +22,7 @@ You receive:
 - a trailing section of key-like lines that a pushed commit added and the net diff does not hold at that path, and `.env` paths that pushed commits add or modify (path only, no values)
 - `docs/security.md` — security rules
 - `docs/database.md` — database rules (soft delete, immutability, RPC conventions)
+- `.claude/catalogue/catalogue.json` — checks and R-id rules
 
 ## What to Check
 
