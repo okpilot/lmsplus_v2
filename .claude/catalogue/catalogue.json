@@ -39,7 +39,7 @@
     },
     {
       "id": "CHK-DB-04",
-      "description": "Blocks a push whose committed database types differ from the local schema",
+      "description": "Fails CI when the committed database types differ from the local schema",
       "file": ".github/workflows/e2e.yml#job:integration-tests/step:Verify generated DB types are committed",
       "kind": "workflow-step",
       "runs": [

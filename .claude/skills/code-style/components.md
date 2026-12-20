@@ -208,7 +208,7 @@ Imports: apps/web → packages/*; packages/db and packages/ui never import apps/
 | Zod schema | `PascalCase` + `Schema` | `StartQuizSessionSchema` |
 | Server Action result type | `…Result` | `VoidCodeResult` |
 | DB table, column, RPC | unquoted `snake_case` (≤63 bytes) | `quiz_sessions`, `start_vfr_rt_exam_session` |
-| DB migration | R-MIG-04 | `20260311000001_initial_schema.sql` |
+| DB migration | `YYYYMMDDHHMMSS_description.sql` (R-MIG-04) | `20260311000001_initial_schema.sql` |
 ### No Barrel Files (index.ts re-exports)
 Barrel files break tree-shaking, slow TypeScript, and create circular dependency risks. Biome `performance/noBarrelFile` flags value re-exports; a type-only barrel (`export type … from`) is reviewer-checked.
 ```ts
