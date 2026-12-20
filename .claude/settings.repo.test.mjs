@@ -16,3 +16,7 @@ test('settings.json denies the built-in Plan agent and leaves Explore allowed', 
   assert.ok(deny.includes('Agent(Plan)'))
   assert.equal(deny.includes('Agent(Explore)'), false)
 })
+
+test('settings.json switches automatic memory off', () => {
+  assert.equal(settings.autoMemoryEnabled, false)
+})
