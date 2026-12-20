@@ -95,7 +95,13 @@ test('build output is byte-identical after another biome format --write', () => 
 })
 
 const STEP =
-  'node .claude/hooks/catalogue.mjs build && git diff --exit-code -- .claude/catalogue/catalogue.json'
+  'node .claude/hooks/catalogue.mjs build && git ls-files --error-unmatch .claude/catalogue/catalogue.json && git diff --exit-code -- .claude/catalogue/catalogue.json'
+const ciFreshCommand = () => {
+  const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
+  const m = ci.match(/- name: Catalogue is fresh\n\s+run: (.+)\n/)
+  assert.ok(m, 'Catalogue is fresh step')
+  return m[1]
+}
 
 // AC10
 test('the CI freshness step is wired in the lint job of ci.yml', () => {
@@ -117,8 +123,20 @@ test('the freshness command fails when the committed catalogue differs from a fr
     assert.match(stale.out, /Changed description/)
   }))
 
+// AC3
+test('the freshness command fails when the catalogue file is not tracked', () =>
+  withRepo((r) => {
+    assert.equal(r.run(['build']).status, 0)
+    r.git('add', '-A')
+    r.git('commit', '-q', '-m', 'fixture')
+    assert.equal(runFresh(r).status, 0)
+    r.git('update-index', '--force-remove', '.claude/catalogue/catalogue.json')
+    const res = runFresh(r)
+    assert.notEqual(res.status, 0, res.out)
+  }))
+
 function runFresh(r) {
-  const cmd = STEP.replace('node .claude/hooks/catalogue.mjs', `node "${CLI}"`)
+  const cmd = ciFreshCommand().replace('node .claude/hooks/catalogue.mjs', `node "${CLI}"`)
   try {
     const out = execFileSync('sh', ['-c', cmd], { cwd: r.dir, encoding: 'utf8', stdio: 'pipe' })
     return { status: 0, out }

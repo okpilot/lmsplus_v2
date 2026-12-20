@@ -1,4 +1,4 @@
-// Shared fixture repo for catalogue.test.mjs and catalogue.repo.test.mjs. Not a suite.
+// Shared fixture repo for catalogue.test.mjs, catalogue-sources.test.mjs and catalogue.repo.test.mjs. Not a suite.
 
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
