@@ -1,0 +1,135 @@
+// Run: node --test .claude/hooks/check-function-transitions.test.mjs
+//
+// R-MIG-03: two public functions that share a name are a recorded signature transition.
+// Pure rule driven through the CLI with a rows file (FUNCTION_TRANSITIONS_ROWS) and a list file
+// (FUNCTION_TRANSITIONS_LIST); the live-DB query is not covered here.
+
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { assertUsable } from './spawn.testkit.mjs'
+
+const GUARD = join(dirname(fileURLToPath(import.meta.url)), 'check-function-transitions.mjs')
+
+const OLD = 'p_a uuid, p_b text'
+const NEW = 'p_a uuid, p_b text, p_c uuid'
+const PAIR = [
+  { name: 'save_thing', args: OLD },
+  { name: 'save_thing', args: NEW },
+]
+const ENTRY = { name: 'save_thing', old: OLD, new: NEW, dropRelease: 'v1.4.0' }
+
+function run({ rows, list = { transitions: [] }, rawList, env = {} }) {
+  const dir = mkdtempSync(join(tmpdir(), 'fn-trans-'))
+  const rowsFile = join(dir, 'rows.json')
+  const listFile = join(dir, 'list.json')
+  if (rows !== undefined) writeFileSync(rowsFile, JSON.stringify(rows))
+  writeFileSync(listFile, rawList ?? JSON.stringify(list))
+  const emptyBin = join(dir, 'bin')
+  const res = spawnGuard(
+    {
+      PATH: emptyBin,
+      ...(rows === undefined ? {} : { FUNCTION_TRANSITIONS_ROWS: rowsFile }),
+      FUNCTION_TRANSITIONS_LIST: listFile,
+      ...env,
+    },
+    dir,
+  )
+  return res
+}
+
+function spawnGuard(env, cwd) {
+  const r = spawnSync(process.execPath, [GUARD], { env, cwd, encoding: 'utf8', timeout: 30000 })
+  assertUsable('check-function-transitions', r, 30000)
+  return r
+}
+
+function assertFinding(res, ...needles) {
+  assert.equal(res.status, 1, res.stderr)
+  assert.match(res.stderr, /R-MIG-03/)
+  for (const n of needles) assert.ok(res.stderr.includes(n), `${n}\n${res.stderr}`)
+}
+
+test('fails two same-name public functions with no recorded transition, naming both signatures', () => {
+  assertFinding(run({ rows: PAIR }), 'save_thing', OLD, NEW)
+})
+
+test('passes a same-name pair recorded as a transition', () => {
+  const res = run({ rows: PAIR, list: { transitions: [ENTRY] } })
+  assert.equal(res.status, 0, res.stderr)
+})
+
+for (const dropRelease of [undefined, '1.4', 'v1.4', 'TBD-owner']) {
+  test(`fails a transition whose dropRelease is ${JSON.stringify(dropRelease)}`, () => {
+    const entry = { ...ENTRY, dropRelease }
+    assertFinding(run({ rows: PAIR, list: { transitions: [entry] } }), 'save_thing', 'dropRelease')
+  })
+}
+
+test('fails a stale transition whose old signature is no longer live', () => {
+  const rows = [{ name: 'save_thing', args: NEW }]
+  assertFinding(run({ rows, list: { transitions: [ENTRY] } }), 'save_thing', OLD)
+})
+
+test('fails a transition whose new signature is not live', () => {
+  const rows = [
+    { name: 'save_thing', args: OLD },
+    { name: 'save_thing', args: 'p_z integer' },
+  ]
+  assertFinding(run({ rows, list: { transitions: [ENTRY] } }), 'save_thing', NEW)
+})
+
+test('fails three signatures when only one old signature is listed', () => {
+  const rows = [...PAIR, { name: 'save_thing', args: 'p_z integer' }]
+  assertFinding(run({ rows, list: { transitions: [ENTRY] } }), 'save_thing', 'p_z integer')
+})
+
+test('passes three signatures when both old signatures are listed', () => {
+  const third = 'p_z integer'
+  const rows = [...PAIR, { name: 'save_thing', args: third }]
+  const second = { ...ENTRY, old: NEW, new: third }
+  const res = run({ rows, list: { transitions: [ENTRY, second] } })
+  assert.equal(res.status, 0, res.stderr)
+})
+
+test('ignores names with a single signature', () => {
+  const rows = [
+    { name: 'a_fn', args: '' },
+    { name: 'b_fn', args: 'x uuid' },
+  ]
+  const res = run({ rows })
+  assert.equal(res.status, 0, res.stderr)
+})
+
+test('passes when there are no functions', () => {
+  const res = run({ rows: [] })
+  assert.equal(res.status, 0, res.stderr)
+})
+
+test('exits 2 when the transitions list is not valid JSON', () => {
+  const res = run({ rows: PAIR, rawList: '{ not json' })
+  assert.equal(res.status, 2, res.stderr)
+})
+
+test('exits 2 when the transitions list has no transitions array', () => {
+  const res = run({ rows: PAIR, rawList: '{"_":"x"}' })
+  assert.equal(res.status, 2, res.stderr)
+})
+
+test('exits 2 when the database is unreachable', () => {
+  const res = run({ rows: undefined })
+  assert.equal(res.status, 2, res.stderr)
+})
+
+test('CONTROL: red when an unrecorded pair is present', () => {
+  assertFinding(run({ rows: PAIR }), 'save_thing')
+})
+
+test('CONTROL: green when the same pair is recorded', () => {
+  const res = run({ rows: PAIR, list: { transitions: [ENTRY] } })
+  assert.equal(res.status, 0, res.stderr)
+})
