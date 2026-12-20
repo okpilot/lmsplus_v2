@@ -120,7 +120,13 @@
       "id": "rule-without-check-line-accepted",
       "find": "errors.push(`${where}: rule ${block.id} has no Check: line`)",
       "replace": "void 0",
-      "expectRed": ["fails the build when a rule has no Check line"]
+      "expectRed": [
+        "fails the build when a rule has no Check line",
+        "ends a rule block at the next heading of level 3 or higher",
+        "ignores a Check line inside a fenced code block",
+        "closes a backtick fence only on a fence at least as long",
+        "closes a tilde fence only on a tilde fence"
+      ]
     },
     {
       "id": "rule-unknown-status-accepted",
@@ -160,7 +166,8 @@
         "ignores a Check line inside a fenced code block",
         "uses the Check line after a fenced code block, not the one inside it",
         "closes a backtick fence only on a fence at least as long",
-        "closes a tilde fence only on a tilde fence"
+        "closes a tilde fence only on a tilde fence",
+        "fails the build and names the opening line when a code fence is never closed"
       ]
     },
     {
@@ -191,6 +198,24 @@
         "closes a backtick fence only on a fence at least as long",
         "closes a tilde fence only on a tilde fence"
       ]
+    },
+    {
+      "id": "unclosed-fence-not-reported",
+      "find": "if (fence) errors.push(`${file}:${fenceLine}: unclosed code fence`)",
+      "replace": "void 0",
+      "expectRed": ["fails the build and names the opening line when a code fence is never closed"]
+    },
+    {
+      "id": "rule-heading-column-zero-only",
+      "find": "const RULE_HEAD_RE = /^ {0,3}###",
+      "replace": "const RULE_HEAD_RE = /^###",
+      "expectRed": ["opens a rule block on a rule heading indented up to three spaces"]
+    },
+    {
+      "id": "setext-underline-closes-block",
+      "find": "const level = HEADING_RE.exec(line)?.[1].length",
+      "replace": "const level = HEADING_RE.exec(line)?.[1].length ?? (/^ {0,3}(-+|=+)[ \\t]*$/.test(line) ? 2 : undefined)",
+      "expectRed": ["keeps a rule block open across a setext underline line"]
     }
   ]
 }

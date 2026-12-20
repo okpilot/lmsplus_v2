@@ -11,7 +11,7 @@ const MAX_BUFFER = 64 * 1024 * 1024
 const CHECK_ID_RE = /^\s*(?:\/\/|#)\s*Check-id:\s*(\S+)(?:\s+[—-]\s*(.*?))?\s*$/
 const CHECK_RE = /^CHK-([A-Z]+)-\d{2}$/
 const RULE_RE = /^R-([A-Z]+)-\d{2}$/
-const RULE_HEAD_RE = /^###\s+(R-\S+)\s*(.*)$/
+const RULE_HEAD_RE = /^ {0,3}###\s+(R-\S+)\s*(.*)$/
 const HEADING_RE = /^ {0,3}(#{1,6})(?:[ \t]|$)/
 const FENCE_OPEN_RE = /^ {0,3}(`{3,}(?!.*`)|~{3,})/
 const FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/
@@ -272,9 +272,10 @@ export function deriveChecks(root, errors) {
   ]
 }
 
-function ruleBlocks(text) {
+function ruleBlocks(text, file, errors) {
   const blocks = []
   let fence = null
+  let fenceLine = 0
   text.split('\n').forEach((line, i) => {
     if (fence) {
       const close = FENCE_CLOSE_RE.exec(line)?.[1]
@@ -284,6 +285,7 @@ function ruleBlocks(text) {
     const open = FENCE_OPEN_RE.exec(line)?.[1]
     if (open) {
       fence = open
+      fenceLine = i + 1
       return
     }
     const level = HEADING_RE.exec(line)?.[1].length
@@ -292,6 +294,7 @@ function ruleBlocks(text) {
     else if (level && level <= 3) blocks.push({ id: null, lines: [] })
     else blocks.at(-1)?.lines.push(line)
   })
+  if (fence) errors.push(`${file}:${fenceLine}: unclosed code fence`)
   return blocks.filter((b) => b.id)
 }
 
@@ -329,7 +332,7 @@ export function deriveRules(root, errors) {
   const files = trackedFiles(root, [':(top)CLAUDE.md', ':(top,glob).claude/**/*.md'])
   const rules = []
   for (const file of files) {
-    for (const block of ruleBlocks(readTracked(root, file) ?? '')) {
+    for (const block of ruleBlocks(readTracked(root, file) ?? '', file, errors)) {
       const item = ruleItem(file, block, errors)
       if (item) rules.push(item)
     }
