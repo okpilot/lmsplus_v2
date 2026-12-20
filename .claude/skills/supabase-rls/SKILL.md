@@ -145,7 +145,7 @@ Rule: Change a function signature by expand/contract (Decision 318): callers of 
 Why: Migrations run before the deploy, so the running app still calls the old signature.
 Check: new check: a test that every pair of `public` functions that share a name is a signature change in progress, recorded in a new transitions list with the release that drops the old one. Basis: Decision 318 (expand/contract: drop or rename one release after the app stops using it).
 Derive: `SELECT proname, count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace GROUP BY 1 HAVING count(*) > 1`
-Sources: Decision 318 (expand/contract); https://www.postgresql.org/docs/17/sql-createfunction.html; https://www.postgresql.org/docs/17/sql-dropfunction.html; https://www.postgresql.org/docs/17/typeconv-func.html; https://www.postgresql.org/docs/17/ddl-depend.html; https://docs.postgrest.org/en/stable/references/api/functions.html; `docs/security.md` § 3 Required Policy Pattern (`:179-181`, default EXECUTE on new `public` functions for authenticated only); `supabase/migrations/20260621000300_batch_submit_grade_helpers.sql:97` (an old function with `REVOKE EXECUTE … FROM PUBLIC, anon, authenticated`)
+Sources: Decision 318 (expand/contract); https://www.postgresql.org/docs/17/sql-createfunction.html; https://www.postgresql.org/docs/17/sql-dropfunction.html; https://www.postgresql.org/docs/17/typeconv-func.html; https://www.postgresql.org/docs/17/ddl-depend.html; https://docs.postgrest.org/en/stable/references/api/functions.html; `docs/security.md` § 3 Required Policy Pattern (`:180-181`: "A new postgres-owned function defaults to `authenticated` EXECUTE and nothing for `anon`"); `supabase/migrations/20260621000300_batch_submit_grade_helpers.sql:97` (an old function with `REVOKE EXECUTE … FROM PUBLIC, anon, authenticated`)
 
 ### R-MIG-04 Migration file names carry a timestamp
 Rule: A migration file name is a timestamp followed by a short description.
@@ -162,7 +162,7 @@ Derive: none
 Sources: https://www.postgresql.org/docs/17/sql-insert.html; https://www.postgresql.org/docs/17/errcodes-appendix.html ("23P01 exclusion_violation" is its own row, apart from `unique_violation`)
 
 ### R-MIG-06 Regenerate database types after a migration
-Rule: After a migration, regenerate the database types against a local database and commit them.
+Rule: After a migration, regenerate `packages/db/src/types.ts` against a local database and commit it.
 Why: Stale types hide schema changes from the compiler.
 Check: existing check: CHK-DB-04 (step "Verify generated DB types are committed", job `integration-tests`, `.github/workflows/e2e.yml`). Command `pnpm db:types`; CLI pinned to CI's version.
 Derive: none
