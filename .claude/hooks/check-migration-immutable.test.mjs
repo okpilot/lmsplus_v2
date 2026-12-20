@@ -4,6 +4,7 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { parseNameStatus } from './check-migration-immutable.mjs'
 import { MP, runGuard, withRepo } from './check-migration-immutable.testkit.mjs'
 
 /** Exit 2 plus a usage line: a missing guard module exits 1, so the code alone proves little. */
@@ -31,3 +32,24 @@ test('exits 2 when --base-merge-parent is combined with --base', () =>
   withRepo((r) => {
     assertUsage(runGuard(r, [MP, '--base', 'master']))
   }))
+
+// GROUP: parse-odd-count-unchecked
+test('rejects name-status output with an odd number of fields', () => {
+  assert.throws(() => parseNameStatus('M\0a\0D\0'))
+})
+
+// GROUP: parse-status-unchecked
+test('rejects a lowercase status field', () => {
+  assert.throws(() => parseNameStatus('m\0a\0'))
+})
+
+// GROUP: parse-status-unchecked
+test('rejects a multi-character status field', () => {
+  assert.throws(() => parseNameStatus('MM\0a\0'))
+})
+
+test('parses two status and path pairs into two records', () => {
+  const records = parseNameStatus('M\0a\0D\0b\0')
+  assert.equal(records.length, 2)
+  assert.match(JSON.stringify(records), /"a".*"b"/)
+})

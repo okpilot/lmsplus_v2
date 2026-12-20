@@ -215,3 +215,19 @@ test('grades the temp repo even when GIT_DIR points at another repository', () =
     )
     assertFinding(res)
   }))
+
+// GROUP: pathspec-top-dropped
+test('fails an edited merged migration when the guard runs from a subdirectory', () => {
+  const res = withRepo((r) => {
+    r.write('apps/keep.txt', 'x\n')
+    r.commit('add apps dir')
+    mergeCheckout(r, {
+      pr: () => {
+        r.write(OLD, `${OLD_BODY}alter table t add column x int;\n`)
+        r.commit('pr')
+      },
+    })
+    return runGuard(r, [MP], join(r.dir, 'apps'))
+  })
+  assertFinding(res)
+})

@@ -61,7 +61,7 @@ export function mergeCheckout(r, { pr, master = () => {} }) {
   return oldBase
 }
 
-/** Run the guard in the fixture repo. */
-export function runGuard(r, args) {
-  return runNode('check-migration-immutable', [GUARD, ...args], { cwd: r.dir, env: r.env })
+/** Run the guard in the fixture repo, from `cwd` (default: the repo root). */
+export function runGuard(r, args, cwd = r.dir) {
+  return runNode('check-migration-immutable', [GUARD, ...args], { cwd, env: r.env })
 }
