@@ -9,7 +9,8 @@
     ".claude/hooks/run-security-auditor.diff-fail.test.mjs",
     ".claude/hooks/run-security-auditor.refs.test.mjs",
     ".claude/hooks/run-security-auditor.attrs.test.mjs",
-    ".claude/hooks/run-security-auditor.history.test.mjs"
+    ".claude/hooks/run-security-auditor.history.test.mjs",
+    ".claude/hooks/run-security-auditor.tools.test.mjs"
   ],
   "mutations": [
     {
@@ -337,8 +338,8 @@
     },
     {
       "id": "run-security-auditor-stdin-pipe",
-      "find": "OUTPUT=$(\"$TIMEOUT_BIN\" -k 10 \"$AUDIT_TIMEOUT_SECS\" env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u ANTHROPIC_DEFAULT_SONNET_MODEL claude --print \\\n  --model sonnet \\\n  --allowedTools \"Read\" \\\n  --no-session-persistence < \"$TMPFILE\" 2>&1)",
-      "replace": "OUTPUT=$(cat \"$TMPFILE\" | \"$TIMEOUT_BIN\" -k 10 \"$AUDIT_TIMEOUT_SECS\" env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u ANTHROPIC_DEFAULT_SONNET_MODEL claude --print \\\n  --model sonnet \\\n  --allowedTools \"Read\" \\\n  --no-session-persistence 2>&1)",
+      "find": "OUTPUT=$(\"$TIMEOUT_BIN\" -k 10 \"$AUDIT_TIMEOUT_SECS\" env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u ANTHROPIC_DEFAULT_SONNET_MODEL claude --print \\\n  --model sonnet \\\n  --restricted \\\n  --strict-mcp-config \\\n  --tools \"Read,Grep,Glob\" \\\n  --no-session-persistence < \"$TMPFILE\" 2>&1)",
+      "replace": "OUTPUT=$(cat \"$TMPFILE\" | \"$TIMEOUT_BIN\" -k 10 \"$AUDIT_TIMEOUT_SECS\" env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u ANTHROPIC_DEFAULT_SONNET_MODEL claude --print \\\n  --model sonnet \\\n  --restricted \\\n  --strict-mcp-config \\\n  --tools \"Read,Grep,Glob\" \\\n  --no-session-persistence 2>&1)",
       "expectRed": [
         "blocks on a BLOCKED verdict from a CLI that never reads a prompt larger than the pipe buffer",
         "approves on an APPROVED verdict from a CLI that never reads a prompt larger than the pipe buffer"
@@ -1076,6 +1077,36 @@
       "replace": "",
       "expectRed": ["does not list a .env file that a pushed commit only deletes from master"],
       "note": "A .env file a pushed commit only deletes is listed."
+    },
+    {
+      "id": "run-security-auditor-restricted-dropped",
+      "find": "  --restricted \\\n",
+      "replace": "",
+      "expectRed": ["passes --restricted exactly once to the claude CLI"],
+      "note": "Without --restricted a settings allow rule or a looser mode lets the auditor read outside the repo; bypassPermissions is no longer refused."
+    },
+    {
+      "id": "run-security-auditor-strict-mcp-config-dropped",
+      "find": "  --strict-mcp-config \\\n",
+      "replace": "",
+      "expectRed": ["passes --strict-mcp-config exactly once to the claude CLI"],
+      "note": "--restricted skips settings files only; without this flag MCP servers from .mcp.json, user config and plugins load."
+    },
+    {
+      "id": "run-security-auditor-tools-widened",
+      "find": "--tools \"Read,Grep,Glob\"",
+      "replace": "--tools \"Read,Grep,Glob,Bash\"",
+      "expectRed": ["passes exactly one --tools with the value Read,Grep,Glob to the claude CLI"],
+      "note": "--restricted removes Bash only unless --tools names it; a widened list gives the auditor a shell."
+    },
+    {
+      "id": "run-security-auditor-bypass-mode-added",
+      "find": "  --tools \"Read,Grep,Glob\" \\\n",
+      "replace": "  --tools \"Read,Grep,Glob\" \\\n  --permission-mode bypassPermissions \\\n",
+      "expectRed": [
+        "passes no --allowedTools, --dangerously-skip-permissions, --permission-mode or --settings to the claude CLI"
+      ],
+      "note": "Any of these four flags can widen what the auditor may do or load settings; --permission-mode is the representative."
     }
   ]
 }

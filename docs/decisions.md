@@ -342,3 +342,4 @@
 ## 349 — 2026-12-19 — Each rule sentence in CLAUDE.md and `.claude/**/*.md` has one copy; `check-rule-duplicates.mjs` fails on a sentence of 10+ words in two files. #2239
 ## 350 — 2026-12-20 — `node .claude/hooks/catalogue.mjs build` writes `.claude/catalogue/catalogue.json` from `Check-id:` lines, `### R-<AREA>-<nn>` rule headings and `vocabulary.json`; CI fails when the committed file differs from a fresh build; `q <term>` queries it. #2251
 ## 351 — 2026-12-20 — plan-critic may run `node .claude/hooks/catalogue.mjs q <term>`; it still executes no other code and makes no file change. #2251
+## 352 — 2026-12-20 — The pre-push security-auditor runs `claude --print` with `--restricted --strict-mcp-config --tools "Read,Grep,Glob"`: no shell, no MCP server, file tools confined to the working directories, user/project/local settings files ignored, `bypassPermissions` refused; managed settings and `--settings` still apply. #2256
