@@ -296,7 +296,9 @@ AUDIT_TIMEOUT_SECS=300
 
 OUTPUT=$("$TIMEOUT_BIN" -k 10 "$AUDIT_TIMEOUT_SECS" env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u ANTHROPIC_DEFAULT_SONNET_MODEL claude --print \
   --model sonnet \
-  --allowedTools "Read" \
+  --restricted \
+  --strict-mcp-config \
+  --tools "Read,Grep,Glob" \
   --no-session-persistence < "$TMPFILE" 2>&1) || {
   EXIT_CODE=$?
   rm -f "$TMPFILE"

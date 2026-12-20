@@ -447,6 +447,9 @@ test('approves on an APPROVED verdict from a CLI that never reads a prompt large
 // the first match and SIGPIPEs the writer; pipefail then reports "no match".
 const OVERSIZE_FILLER = 'x'.repeat(300_000)
 
+/** Bytes after the `adminClient` line: awk exits at that line, so printf must still have more than pipe buffer + awk read-ahead to write. */
+const ADMIN_TRAILING_FILLER = 'x'.repeat(1_000_000)
+
 // GROUP: run-security-auditor-always-passes, run-security-auditor-verdict-pipe
 // MUTATION: restoring `printf '%s\n' "$transcript" | grep -qE '^[[:space:]]*BLOCKED'` skips the
 // BLOCKED branch on a transcript larger than the pipe buffer; the later APPROVED line then wins.
@@ -530,7 +533,7 @@ test('names the SELECT * finding in the timeout branch when the diff is larger t
 // [HIGH] line when the diff is larger than the pipe buffer.
 test('names the adminClient finding in the timeout branch when the diff is larger than the pipe buffer', () => {
   const built = buildUpstreamRepo('sec-aud-oversize-admin-', TIMEOUT_SHIM, {
-    'apps/web/app/x.ts': `adminClient.from('x')\n${OVERSIZE_FILLER}\n`,
+    'apps/web/app/x.ts': `adminClient.from('x')\n${ADMIN_TRAILING_FILLER}\n`,
   })
   const r = runHookAndCleanup(built)
   assert.notEqual(r.status, 0)
@@ -569,7 +572,7 @@ test('names the SELECT * finding in the agent-failed branch when the diff is lar
 // [HIGH] line when the diff is larger than the pipe buffer.
 test('names the adminClient finding in the agent-failed branch when the diff is larger than the pipe buffer', () => {
   const built = buildUpstreamRepo('sec-aud-oversize-admin-', CLI_FAILURE_SHIM, {
-    'apps/web/app/x.ts': `adminClient.from('x')\n${OVERSIZE_FILLER}\n`,
+    'apps/web/app/x.ts': `adminClient.from('x')\n${ADMIN_TRAILING_FILLER}\n`,
   })
   const r = runHookAndCleanup(built)
   assert.notEqual(r.status, 0)
