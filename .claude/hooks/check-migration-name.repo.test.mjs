@@ -13,18 +13,22 @@ import { runGuard } from './check-migration-name.testkit.mjs'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const LIVE = readdirSync(join(ROOT, 'supabase', 'migrations'))
 
+// GROUP: check-migration-name-always-blocks
 test('live migrations folder passes from the repo root', () => {
   assert.equal(runGuard([], ROOT).status, 0)
 })
 
+// GROUP: check-migration-name-always-blocks, dir-from-cwd
 test('live migrations folder passes from a subdirectory', () => {
   assert.equal(runGuard([], join(ROOT, '.claude', 'hooks')).status, 0)
 })
 
+// GROUP: check-migration-name-always-blocks, dir-from-cwd
 test('live migrations folder passes from the OS temp dir', () => {
   assert.equal(runGuard([], tmpdir()).status, 0)
 })
 
+// GROUP: check-migration-name-always-blocks, count-off-by-one, dir-from-cwd
 test('reports a name count equal to the live folder entry count', () => {
   assert.ok(LIVE.length > 0)
   const r = runGuard([], tmpdir())

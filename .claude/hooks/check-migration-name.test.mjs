@@ -11,6 +11,7 @@ import { runNode } from './spawn.testkit.mjs'
 const GOOD = '20260101000000_a.sql'
 
 // CONTROL: red
+// GROUP: check-migration-name-always-passes
 test('exits 1 and names the file and the rule when a migration name has no timestamp', () => {
   withDir(['bad.sql'], (dir) => {
     const r = runGuard(['--dir', dir])
@@ -21,6 +22,7 @@ test('exits 1 and names the file and the rule when a migration name has no times
 })
 
 // CONTROL: green
+// GROUP: check-migration-name-always-blocks, count-off-by-one
 test('exits 0 and counts the names when every migration name is well formed', () => {
   withDir([GOOD, '20260102000000_b_2.sql'], (dir) => {
     const r = runGuard(['--dir', dir])
@@ -51,12 +53,14 @@ test('accepts a timestamp, an underscore and a lower-case description ending in 
 })
 
 for (const [label, name] of Object.entries(REJECT)) {
+  // GROUP: anchor-start-dropped, anchor-end-dropped, digits-13-allowed, digits-15-allowed, desc-uppercase-allowed, desc-empty-allowed, sql-case-insensitive, multiline-flag
   test(`rejects a migration name with ${label}`, async () => {
     const { isMigrationName } = await import(GUARD_URL)
     assert.equal(isMigrationName(name), false)
   })
 }
 
+// GROUP: check-migration-name-always-passes
 test('fails a folder holding a non-sql file', () => {
   withDir([GOOD, 'README.md'], (dir) => {
     const r = runGuard(['--dir', dir])
@@ -65,6 +69,7 @@ test('fails a folder holding a non-sql file', () => {
   })
 })
 
+// GROUP: check-migration-name-always-passes, dotfiles-skipped
 test('fails a folder holding a dotfile', () => {
   withDir([GOOD, '.gitkeep'], (dir) => {
     const r = runGuard(['--dir', dir])
@@ -73,6 +78,7 @@ test('fails a folder holding a dotfile', () => {
   })
 })
 
+// GROUP: check-migration-name-always-passes
 test('fails a folder holding a subfolder', () => {
   withDir([GOOD, 'sub/'], (dir) => {
     const r = runGuard(['--dir', dir])
@@ -81,6 +87,7 @@ test('fails a folder holding a subfolder', () => {
   })
 })
 
+// GROUP: check-migration-name-always-passes, only-first-finding
 test('reports every bad name, not only the first', () => {
   withDir([GOOD, 'bad_one.sql', 'bad_two.sql'], (dir) => {
     const r = runGuard(['--dir', dir])
@@ -90,6 +97,7 @@ test('reports every bad name, not only the first', () => {
   })
 })
 
+// GROUP: check-migration-name-always-passes
 test('finds one bad name among fifty good ones', () => {
   const good = Array.from({ length: 50 }, (_, i) => `2026010100${String(i).padStart(4, '0')}_m.sql`)
   withDir([...good, 'oops.sql'], (dir) => {
@@ -99,40 +107,47 @@ test('finds one bad name among fifty good ones', () => {
   })
 })
 
+// GROUP: missing-dir-passes
 test('exits 2 when the --dir path does not exist', () => {
   withDir([], (dir) => {
     assert.equal(runGuard(['--dir', join(dir, 'missing')]).status, 2)
   })
 })
 
+// GROUP: usage-unchecked
 test('exits 2 when --dir has no value', () => {
   assert.equal(runGuard(['--dir']).status, 2)
 })
 
+// GROUP: usage-unchecked
 test('exits 2 on an unknown flag', () => {
   withDir([GOOD], (dir) => {
     assert.equal(runGuard(['--dir', dir, '--nope']).status, 2)
   })
 })
 
+// GROUP: usage-unchecked
 test('exits 2 on an extra argument', () => {
   withDir([GOOD], (dir) => {
     assert.equal(runGuard(['--dir', dir, 'extra']).status, 2)
   })
 })
 
+// GROUP: missing-dir-passes
 test('exits 2 when --dir names a file', () => {
   withDir([GOOD], (dir) => {
     assert.equal(runGuard(['--dir', join(dir, GOOD)]).status, 2)
   })
 })
 
+// GROUP: empty-dir-passes
 test('exits 2 when the folder is empty', () => {
   withDir([], (dir) => {
     assert.equal(runGuard(['--dir', dir]).status, 2)
   })
 })
 
+// GROUP: main-guard-argv-dropped, main-guard-always-true
 test('importing the module prints nothing and runs no check', () => {
   const r = runNode('import-guard', [
     '--input-type=module',
