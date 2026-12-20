@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { forEachRunStep } from './ci-run-steps.mjs'
+import { RUN_LINE_RE, runText } from './ci-run-steps.mjs'
 
 const MAX_BUFFER = 64 * 1024 * 1024
 const CHECK_ID_RE = /^\s*(?:\/\/|#)\s*Check-id:\s*(\S+)(?:\s+[—-]\s*(.*?))?\s*$/
@@ -147,6 +147,17 @@ function workflowSteps(text) {
 const COMMAND_SEP_RE = /&&|;|\|\|/
 const TEST_COMMAND_RE = /^\s*node\s+--test\b/
 
+/** Commands of a step's `run:` body: a folded body joins with spaces first, a literal one splits on newline. */
+function stepCommands(stepText) {
+  const lines = stepText.split('\n')
+  const at = lines.findIndex((l) => !/^\s*#/.test(l) && RUN_LINE_RE.test(l))
+  if (at === -1) return []
+  const m = RUN_LINE_RE.exec(lines[at])
+  return runText(lines, at, m[1].length, m[2])
+    .split('\n')
+    .flatMap((l) => l.split(COMMAND_SEP_RE))
+}
+
 /**
  * Workflow steps with a `run:` command that names `path`, as one label each. A run body is split
  * into commands on newline, `&&`, `;` and `||`; a `node --test` command never counts. Not handled:
@@ -159,11 +170,9 @@ function workflowRuns(root, workflows, path) {
     const text = readTracked(root, wf)
     if (text === null) continue
     for (const step of workflowSteps(text)) {
-      forEachRunStep(step.text, (block) => {
-        const commands = block.flatMap((l) => l.split(COMMAND_SEP_RE))
-        if (commands.some((c) => !TEST_COMMAND_RE.test(c) && re.test(c)))
-          out.push(`${wf} job ${step.job} step ${step.name}`)
-      })
+      const commands = stepCommands(step.text)
+      if (commands.some((c) => !TEST_COMMAND_RE.test(c) && re.test(c)))
+        out.push(`${wf} job ${step.job} step ${step.name}`)
     }
   }
   return out
@@ -288,10 +297,14 @@ function ruleItem(file, block, errors) {
   }
   const status = STATUS.find(([prefix]) => checkLine.startsWith(prefix))?.[1]
   if (!status) errors.push(`${where}: rule ${block.id} Check: line starts with no known status`)
-  const checks = unique(checkLine.match(/CHK-[A-Za-z0-9-]+/g) ?? [])
-  if (status === 'existing' && checks.length === 0) {
+  const named = unique(checkLine.match(/CHK-[A-Za-z0-9-]+/g) ?? [])
+  if (status === 'existing' && named.length === 0) {
     errors.push(`${where}: rule ${block.id} existing check names no CHK id`)
   }
+  if (status === 'not mechanisable' && named.length > 0) {
+    errors.push(`${where}: rule ${block.id} not-mechanisable check names a CHK id`)
+  }
+  const checks = status === 'existing' ? named : []
   return {
     id: block.id,
     title: block.title,

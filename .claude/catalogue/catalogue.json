@@ -205,7 +205,11 @@
       "file": ".claude/hooks/catalogue.mjs",
       "kind": "guard",
       "runs": [".github/workflows/ci.yml job lint step Catalogue is fresh"],
-      "tests": [".claude/hooks/catalogue.test.mjs", ".claude/hooks/catalogue.repo.test.mjs"],
+      "tests": [
+        ".claude/hooks/catalogue.test.mjs",
+        ".claude/hooks/catalogue-sources.test.mjs",
+        ".claude/hooks/catalogue.repo.test.mjs"
+      ],
       "tags": ["docs"],
       "enforces": []
     },

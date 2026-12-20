@@ -1,7 +1,7 @@
 {
   "_": "Every expectRed set below was derived by applying the mutation to catalogue-sources.mjs and reading the failing test titles of both suites — none is predicted.",
   "target": ".claude/hooks/catalogue-sources.mjs",
-  "suites": [".claude/hooks/catalogue.test.mjs", ".claude/hooks/catalogue.repo.test.mjs"],
+  "suites": [".claude/hooks/catalogue-sources.test.mjs", ".claude/hooks/catalogue.repo.test.mjs"],
   "mutations": [
     {
       "id": "duplicate-id-not-detected",
@@ -23,7 +23,7 @@
     },
     {
       "id": "path-only-existing-check-accepted",
-      "find": "  if (status === 'existing' && checks.length === 0) {",
+      "find": "  if (status === 'existing' && named.length === 0) {",
       "replace": "  if (false) {",
       "expectRed": ["fails the build when an existing check line names no CHK id"]
     },
@@ -37,10 +37,7 @@
       "id": "rule-check-link-dropped",
       "find": "rules.filter((r) => r.checks.includes(c.id))",
       "replace": "rules.filter(() => false)",
-      "expectRed": [
-        "links a rule to its checks and the check back to the rule",
-        "q <id> prints the item with its linked rules"
-      ]
+      "expectRed": ["links a rule to its checks and the check back to the rule"]
     },
     {
       "id": "run-commands-not-split",
@@ -69,6 +66,30 @@
       "expectRed": [
         "uses the last Check-id line of a guard",
         "uses the last Check-id line of a .github/scripts check script"
+      ]
+    },
+    {
+      "id": "new-check-ids-linked",
+      "find": "const checks = status === 'existing' ? named : []",
+      "replace": "const checks = named",
+      "expectRed": ["treats a planned new check as unlinked and builds"]
+    },
+    {
+      "id": "not-mechanisable-check-id-accepted",
+      "find": "if (status === 'not mechanisable' && named.length > 0) {",
+      "replace": "if (false) {",
+      "expectRed": ["fails the build naming the rule when a not-mechanisable line carries a CHK id"]
+    },
+    {
+      "id": "folded-run-body-split-per-line",
+      "find": "return runText(lines, at, m[1].length, m[2])",
+      "replace": "return lines.slice(at + 1).join('\\n')",
+      "expectRed": [
+        "lists a step that runs the guard after a node --test command on the same line",
+        "uses the same unquoted step name in the guard runs label and the workflow item",
+        "does not list a folded run step whose guard path is an argument of node --test",
+        "lists at least one place it runs for every non-exempt guard",
+        "lists the lefthook hook, workflow step and settings event that run a guard"
       ]
     }
   ]

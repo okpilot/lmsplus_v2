@@ -153,7 +153,7 @@ function scalarText(raw) {
   return /^["']/.test(v) && q ? q[2] : v.replace(/\s+#.*$/, '')
 }
 
-function runText(lines, i, keyIndent, rest) {
+export function runText(lines, i, keyIndent, rest) {
   const [body] = readRunBody(lines, i, keyIndent, rest)
   if (!BLOCK_SCALAR_RE.test(rest.trim())) {
     return scalarText(rest)
