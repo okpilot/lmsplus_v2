@@ -194,7 +194,6 @@ If you file a deferral, the issue body must contain:
 - **Priority** — P0 (security/correctness blocker) / P1 (important) / P2 (nice-to-have).
 - **Acceptance criteria** — a developer should be able to start the work without re-reading the original review comment or chat history.
 - **Source link** — the originating finding (review comment URL, code-review (skill) report, etc.) so the rationale is recoverable.
-- **Open security gap** — title and pointer only; details follow `.claude/rules/security.md` rule 25.
 If you can't articulate effort + priority + acceptance now, apply the fix instead.
 ### "Won't do" is a valid verdict at file time
 If, while writing the deferral, you realize you wouldn't pick this up in the next 2 sprints, **don't file** — close the finding as "won't do" with a one-line reason. Better than letting an issue age forever.

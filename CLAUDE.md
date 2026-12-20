@@ -12,7 +12,7 @@ RULE 00 comes first. If two rules conflict and no rule says which wins, stop and
 4. **Prevent with machines.** A rule that must always hold has a machine check. Never bypass a check.
 5. **Security first.** A security bug blocks feature work. Personal and health data get the strongest protection.
 6. **Independent review.** At least two independent agents check every plan and every pushed change.
-7. **Decide from what is known.** Decide what the rules and facts already decide. Ask the product owner only for an approval, a product decision or an unresolved rule conflict.
+7. **Decide from what is known.** Decide what the rules and facts already decide. Ask the product owner only for an approval, a product decision or an unresolved rule conflict. Ask one question at a time.
 
 ## RULE 0 — NO PROSE (overrides everything below)
 
@@ -23,7 +23,8 @@ State what is true. Delete the rest.
 - Fewer sentences, fewer defects.
 - If a fact is derivable, ship the command, not the paragraph.
 - Evidence is not prose. A skip reason, an `EVIDENCE:` line, a finding's stated basis or a required status/summary stays wherever a rule asks for it.
-- Write every text (replies, commits, PRs, issues, docs, rules, agent files, code comments) to the ASD-STE100 writing rules (https://www.asd-ste100.org/): short sentences, active voice, one idea per sentence. Code, identifiers, error messages and quotes stay as written. Docstrings are fine where they earn their place.
+- Applies to docs, rules, agent files, commit messages and replies. Docstrings are fine where they earn their place.
+- Write every text (replies, commits, PRs, issues, docs, rules, agent files, code comments) to the ASD-STE100 writing rules (https://www.asd-ste100.org/): short sentences, active voice, one idea per sentence. Code, identifiers, error messages and quotes stay as written.
 - One word per meaning (`.claude/skills/code-style/docs-and-comments.md` § 11).
 
 ## Working principles (github.com/multica-ai/andrej-karpathy-skills, MIT)
@@ -83,6 +84,7 @@ State what is true. Delete the rest.
 - `docs/decisions.md` — confirmed decisions | `docs/database.md` — schema + RPC (binding) | `docs/security.md` — security rules (binding)
 - `.claude/skills/code-style/SKILL.md` — file size limits, component rules (binding; on demand) | `.claude/rules/security.md` — security summary
 - Checks and R-id rules: `node .claude/hooks/catalogue.mjs q <term>`
+- Product plans, scope and build-plan status: private repo `okpilot/lmsplus-plans` (local clone `.work/lmsplus-plans`).
 - Skills (Read the file before the work it covers):
   - `.claude/skills/review-gate/agent-workflow.md` — pipeline, gate, triage, § QA pipeline incl. `Docs-unchanged:` / `Ledger-edit-ok:` trailers
   - `.claude/skills/tdd/SKILL.md` — tests first

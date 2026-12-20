@@ -52,7 +52,7 @@ gh project item-edit --project-id PVT_kwHOB7qFm84BRy8i --id <ITEM_ID> --field-id
 - Assign to current Sprint if urgent, else leave in backlog.
 
 ## Issue Creation Convention
-An issue holds every fact a new session needs, except an open security gap (`.claude/rules/security.md` rule 25).
+An issue holds every fact a new session needs. Open security gaps: #2264.
 
 ```bash
 gh issue create --repo okpilot/lmsplus_v2 \

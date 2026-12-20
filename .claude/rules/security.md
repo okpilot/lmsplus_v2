@@ -198,8 +198,5 @@ try {
   return <ErrorFallback />
 }
 ```
-
-25. **Open security gaps stay off the public repo** — an open, exploitable security gap gets a public issue with a title and a pointer only. Its details go in a draft repository security advisory (https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/creating-a-repository-security-advisory) until the fix merges.
-
 ## When the security-auditor agent runs
 On every `git push` via Lefthook pre-push hook. Blocks on CRITICAL and HIGH findings. Audits the whole branch of each pushed ref. See `.claude/agents/security-auditor.md` for full checklist.
