@@ -4,14 +4,19 @@
 // Git-facing cases: check-migration-column-steps.repo.test.mjs.
 
 import assert from 'node:assert/strict'
+import { tmpdir } from 'node:os'
 import test from 'node:test'
+import { pathToFileURL } from 'node:url'
 import {
   ADDED,
+  cleanEnv,
+  GUARD,
   gradeAdded,
   MP,
   runGuard,
   withRepo,
 } from './check-migration-column-steps.testkit.mjs'
+import { runNode } from './spawn.testkit.mjs'
 
 function assertFinding(sql) {
   const res = gradeAdded(sql)
@@ -88,6 +93,60 @@ test('ignores a rename or retype that sits in a comment', () => {
   assertClean('-- ALTER TABLE t RENAME COLUMN a TO b;\nselect 1;\n')
   assertClean('/* ALTER TABLE t ALTER COLUMN a TYPE int */ select 1;\n')
   assertClean('/* /* x */ ALTER TABLE t RENAME COLUMN a TO b; */ select 1;\n')
+})
+
+test('fails positional format placeholders', () => {
+  assertFinding("SELECT format('ALTER TABLE %1$I RENAME COLUMN %2$I TO %3$I', t, a, b);\n")
+  assertFinding("SELECT format('ALTER TABLE %I ALTER COLUMN %2$I TYPE %3$s', t, a, ty);\n")
+})
+
+test('fails a U& escaped identifier', () => {
+  assertFinding('ALTER TABLE t RENAME COLUMN U&"d\\0061t" TO b;\n')
+  assertFinding('ALTER TABLE t ALTER COLUMN U&"d\\0061t" TYPE int;\n')
+})
+
+test('fails a quoted name with no whitespace around it', () => {
+  assertFinding('ALTER TABLE t RENAME COLUMN"a"TO b;\n')
+  assertFinding('ALTER TABLE t ALTER COLUMN"a"TYPE int;\n')
+  assertFinding('ALTER TABLE t RENAME"a"TO"b";\n')
+})
+
+test('passes RAISE message text', () =>
+  assertClean("DO $$ BEGIN RAISE EXCEPTION 'cannot alter the type'; END $$;\n"))
+
+test('passes COMMENT ON text', () =>
+  assertClean("COMMENT ON COLUMN t.c IS 'Rename foo to bar later';\n"))
+
+test('ignores a comment inside a dollar-quoted body', () => {
+  assertClean(
+    'CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$ BEGIN -- rename x to y later\n NULL; END $$;\n',
+  )
+  assertClean(
+    'CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$ BEGIN /* alter a type b */ NULL; END $$;\n',
+  )
+})
+
+test('passes a dollar-quoted text body with an apostrophe', () => assertClean("SELECT $$it's$$;\n"))
+
+test('fails EXECUTE DDL after a RAISE statement', () =>
+  assertFinding(
+    "DO $$ BEGIN IF x THEN RAISE NOTICE 'a'; END IF; EXECUTE 'ALTER TABLE t RENAME COLUMN a TO b'; END $$;\n",
+  ))
+
+test('fails EXECUTE DDL after a quoted dash string in a body', () =>
+  assertFinding(
+    "DO $$ BEGIN EXECUTE '--'; EXECUTE 'ALTER TABLE t RENAME COLUMN a TO b'; END $$;\n",
+  ))
+
+test('imports the module with no script path', () => {
+  const res = runNode(
+    'check-migration-column-steps',
+    ['--input-type=module', '-e', `await import(${JSON.stringify(pathToFileURL(GUARD).href)})`],
+    { env: cleanEnv(tmpdir()) },
+  )
+  assert.equal(res.status, 0, res.stderr)
+  assert.equal(res.stdout, '')
+  assert.equal(res.stderr, '')
 })
 
 test('fails a rename that follows a double dash inside a string, identifier or dollar quote', () => {

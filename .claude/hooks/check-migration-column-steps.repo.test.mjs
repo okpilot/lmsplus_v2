@@ -119,6 +119,24 @@ test('passes a pull request that git-moves an existing clean migration', () => {
   assert.equal(res.status, 0, res.stderr)
 })
 
+test('fails a git-moved migration whose content gains a rename', () => {
+  const moved = 'supabase/migrations/20260102000000_moved.sql'
+  const lines = Array.from({ length: 20 }, (_, i) => `create table t${i + 1} (id int);\n`).join('')
+  const res = withRepo((r) => {
+    r.write(OLD, lines)
+    r.commit('long old')
+    mergeCheckout(r, {
+      pr: () => {
+        r.git('mv', OLD, moved)
+        r.write(moved, `${lines}alter table t1 rename column a to b;\n`)
+        r.commit('pr')
+      },
+    })
+    return runGuard(r, [MP])
+  })
+  assertFinding(res, moved)
+})
+
 test('reports a migration path with a space and unicode intact', () => {
   const odd = 'supabase/migrations/20260301000000_naïve name.sql'
   assertFinding(
