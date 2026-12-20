@@ -84,7 +84,7 @@ State what is true. Delete the rest.
 - `docs/decisions.md` — confirmed decisions | `docs/database.md` — schema + RPC (binding) | `docs/security.md` — security rules (binding)
 - `.claude/skills/code-style/SKILL.md` — file size limits, component rules (binding; on demand) | `.claude/rules/security.md` — security summary
 - Checks and R-id rules: `node .claude/hooks/catalogue.mjs q <term>`
-- Product plans, scope and build-plan status: private repo `okpilot/lmsplus-plans` (local clone `.work/lmsplus-plans`).
+- Product plans, scope and build-plan status: private repo `okpilot/lmsplus-plans`, cloned at `.work/lmsplus-plans` in the main checkout.
 - Skills (Read the file before the work it covers):
   - `.claude/skills/review-gate/agent-workflow.md` — pipeline, gate, triage, § QA pipeline incl. `Docs-unchanged:` / `Ledger-edit-ok:` trailers
   - `.claude/skills/tdd/SKILL.md` — tests first
