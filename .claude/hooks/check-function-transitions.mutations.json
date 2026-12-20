@@ -1,0 +1,94 @@
+{
+  "target": ".claude/hooks/check-function-transitions.mjs",
+  "suites": [
+    ".claude/hooks/check-function-transitions.test.mjs",
+    ".claude/hooks/check-function-transitions.repo.test.mjs"
+  ],
+  "mutations": [
+    {
+      "id": "check-function-transitions-always-passes",
+      "find": "  if (findings.length === 0) return 0",
+      "replace": "  return 0",
+      "expectRed": [
+        "fails two same-name public functions with no recorded transition, naming both signatures",
+        "fails a transition whose dropRelease is undefined",
+        "fails a transition whose dropRelease is \"1.4\"",
+        "fails a transition whose dropRelease is \"v1.4\"",
+        "fails a transition whose dropRelease is \"TBD-owner\"",
+        "fails a stale transition whose old signature is no longer live",
+        "fails a transition whose new signature is not live",
+        "fails three signatures when only one old signature is listed",
+        "CONTROL: red when an unrecorded pair is present"
+      ],
+      "note": "Exit 0 whatever the findings."
+    },
+    {
+      "id": "check-function-transitions-always-blocks",
+      "find": "  if (findings.length === 0) return 0",
+      "replace": "  if (false) return 0",
+      "expectRed": [
+        "passes a same-name pair recorded as a transition",
+        "passes three signatures when both old signatures are listed",
+        "ignores names with a single signature",
+        "passes when there are no functions",
+        "CONTROL: green when the same pair is recorded"
+      ],
+      "note": "Exit 1 whatever the findings."
+    },
+    {
+      "id": "drop-release-check-dropped",
+      "find": "    if (!RELEASE.test(String(t.dropRelease))) {",
+      "replace": "    if (false) {",
+      "expectRed": [
+        "fails a transition whose dropRelease is undefined",
+        "fails a transition whose dropRelease is \"1.4\"",
+        "fails a transition whose dropRelease is \"v1.4\"",
+        "fails a transition whose dropRelease is \"TBD-owner\""
+      ],
+      "note": "The dropRelease format check."
+    },
+    {
+      "id": "release-patch-not-required",
+      "find": "const RELEASE = /^v\\d+\\.\\d+\\.\\d+$/",
+      "replace": "const RELEASE = /^v\\d+\\.\\d+/",
+      "expectRed": ["fails a transition whose dropRelease is \"v1.4\""],
+      "note": "vX.Y without a patch number passes."
+    },
+    {
+      "id": "stale-check-dropped",
+      "find": "    if (!live(t.name, t.old)) {",
+      "replace": "    if (false) {",
+      "expectRed": ["fails a stale transition whose old signature is no longer live"],
+      "note": "The stale-entry check."
+    },
+    {
+      "id": "new-liveness-ignored",
+      "find": "    if (!live(t.name, t.new)) {",
+      "replace": "    if (false) {",
+      "expectRed": ["fails a transition whose new signature is not live"],
+      "note": "The check that the new signature is live."
+    },
+    {
+      "id": "unlisted-threshold-raised",
+      "find": "    if (unlisted.length > 1) {",
+      "replace": "    if (unlisted.length > 2) {",
+      "expectRed": [
+        "fails two same-name public functions with no recorded transition, naming both signatures",
+        "fails three signatures when only one old signature is listed",
+        "CONTROL: red when an unrecorded pair is present"
+      ],
+      "note": "One signature may stay unlisted; the threshold is more than one."
+    },
+    {
+      "id": "could-not-run-exits-zero",
+      "find": "  process.exit(2)",
+      "replace": "  process.exit(0)",
+      "expectRed": [
+        "exits 2 when the transitions list is not valid JSON",
+        "exits 2 when the transitions list has no transitions array",
+        "exits 2 when the database is unreachable"
+      ],
+      "note": "Exit 2 (could not run) becomes exit 0."
+    }
+  ]
+}

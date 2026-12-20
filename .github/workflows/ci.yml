@@ -289,6 +289,12 @@ jobs:
       - name: Weak-assertion guard — git-facing tests
         run: node --test .claude/hooks/check-weak-assertions.repo.test.mjs
 
+      - name: Function-transitions guard — unit test
+        run: node --test .claude/hooks/check-function-transitions.test.mjs
+
+      - name: Function-transitions guard — repo test
+        run: node --test .claude/hooks/check-function-transitions.repo.test.mjs
+
       # md-allowlist guard (docs/decisions.md Decision 85): a new tracked markdown file outside
       # .claude/md-allowlist.json is blocked. `--all` here, NOT the staged mode the pre-commit
       # hook uses: CI grades every tracked markdown path, not just this commit's staged additions.
