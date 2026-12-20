@@ -158,9 +158,7 @@
       "description": "Checks pipeline.json against the files it names",
       "file": ".claude/pipeline.test.mjs",
       "kind": "guard",
-      "runs": [
-        ".github/workflows/ci.yml job lint step \"Pipeline spec matches the repo — unit test\""
-      ],
+      "runs": [".github/workflows/ci.yml job lint step Pipeline spec matches the repo — unit test"],
       "tests": [".claude/pipeline.repo.test.mjs"],
       "tags": ["gate"],
       "enforces": []
@@ -268,7 +266,7 @@
       "file": ".claude/controls.test.mjs",
       "kind": "guard",
       "runs": [
-        ".github/workflows/ci.yml job lint step \"Guard controls registry matches the repo — unit test\""
+        ".github/workflows/ci.yml job lint step Guard controls registry matches the repo — unit test"
       ],
       "tests": [".claude/controls.repo.test.mjs"],
       "tags": ["tests"],

@@ -33,6 +33,23 @@ function readTracked(root, file) {
   return existsSync(full) ? readFileSync(full, 'utf8') : null
 }
 
+/** Strip one pair of surrounding `"` or `'`. */
+const unquote = (s) => s.replace(/^(["'])(.*)\1$/, '$2')
+
+/** Parsed JSON, or null with the problem added to `errors` once. */
+function parseJson(text, path, errors) {
+  try {
+    return JSON.parse(text)
+  } catch (err) {
+    const msg = `${path}: malformed JSON (${err.message})`
+    if (!errors.includes(msg)) errors.push(msg)
+    return null
+  }
+}
+
+/** The last `Check-id:` line of a source file, or undefined. */
+const lastCheckId = (text) => text.split('\n').map(parseCheckId).filter(Boolean).at(-1)
+
 /** `{ id, description }` of a `Check-id:` comment line, or null. */
 export function parseCheckId(line) {
   const m = CHECK_ID_RE.exec(line)
@@ -42,12 +59,14 @@ export function parseCheckId(line) {
 /** The vocabulary file's parsed content; a missing or malformed file is an error. */
 export function loadVocabulary(root, errors) {
   const path = '.claude/catalogue/vocabulary.json'
+  const empty = { tags: [], ruleAreas: {}, checkAreas: {} }
   const text = readTracked(root, path)
   if (text === null) {
     errors.push(`${path}: missing`)
-    return { tags: [], ruleAreas: {}, checkAreas: {} }
+    return empty
   }
-  const v = JSON.parse(text)
+  const v = parseJson(text, path, errors)
+  if (v === null) return empty
   const tags = new Set(v.tags ?? [])
   for (const group of ['ruleAreas', 'checkAreas']) {
     for (const [area, def] of Object.entries(v[group] ?? {})) {
@@ -81,12 +100,15 @@ function lefthookRuns(root, path) {
 }
 
 /** `.claude/settings.json` hook events whose command names `path`. */
-function settingsRuns(root, path) {
-  const text = readTracked(root, '.claude/settings.json')
+function settingsRuns(root, path, errors) {
+  const file = '.claude/settings.json'
+  const text = readTracked(root, file)
   if (text === null) return []
+  const settings = parseJson(text, file, errors)
+  if (settings === null) return []
   const re = pathRe(path)
   const out = []
-  for (const [event, entries] of Object.entries(JSON.parse(text).hooks ?? {})) {
+  for (const [event, entries] of Object.entries(settings.hooks ?? {})) {
     for (const entry of entries ?? []) {
       if ((entry.hooks ?? []).some((h) => re.test(String(h.command ?? '')))) {
         out.push(`.claude/settings.json ${event}`)
@@ -116,13 +138,20 @@ function workflowSteps(text) {
     const cur = steps.at(-1)
     if (cur) {
       cur.text += `${line}\n`
-      cur.name ||= /^\s*(?:-\s+)?name:\s*(.+?)\s*$/.exec(line)?.[1] ?? ''
+      cur.name ||= unquote(/^\s*(?:-\s+)?name:\s*(.+?)\s*$/.exec(line)?.[1] ?? '')
     }
   }
   return steps
 }
 
-/** Workflow steps whose `run:` body names `path`, as one label each. */
+const COMMAND_SEP_RE = /&&|;|\|\|/
+const TEST_COMMAND_RE = /^\s*node\s+--test\b/
+
+/**
+ * Workflow steps with a `run:` command that names `path`, as one label each. A run body is split
+ * into commands on newline, `&&`, `;` and `||`; a `node --test` command never counts. Not handled:
+ * `\` line continuations, separators inside quotes, pipes.
+ */
 function workflowRuns(root, workflows, path) {
   const re = pathRe(path)
   const out = []
@@ -131,9 +160,9 @@ function workflowRuns(root, workflows, path) {
     if (text === null) continue
     for (const step of workflowSteps(text)) {
       forEachRunStep(step.text, (block) => {
-        const first = block.find((l) => l.trim() !== '') ?? ''
-        if (/^\s*node\s+--test\b/.test(first)) return
-        if (block.some((l) => re.test(l))) out.push(`${wf} job ${step.job} step ${step.name}`)
+        const commands = block.flatMap((l) => l.split(COMMAND_SEP_RE))
+        if (commands.some((c) => !TEST_COMMAND_RE.test(c) && re.test(c)))
+          out.push(`${wf} job ${step.job} step ${step.name}`)
       })
     }
   }
@@ -143,16 +172,18 @@ function workflowRuns(root, workflows, path) {
 const unique = (xs) => [...new Set(xs)].sort()
 
 /** Every place `path` runs: lefthook hooks, workflow steps, settings events. */
-export function runsOf(root, workflows, path) {
+export function runsOf(root, workflows, path, errors = []) {
   return unique([
     ...lefthookRuns(root, path),
     ...workflowRuns(root, workflows, path),
-    ...settingsRuns(root, path),
+    ...settingsRuns(root, path, errors),
   ])
 }
 
 function guardItems(root, workflows, errors) {
-  const pipeline = JSON.parse(readTracked(root, '.claude/pipeline.json') ?? '{"guards":{}}')
+  const file = '.claude/pipeline.json'
+  const text = readTracked(root, file)
+  const pipeline = (text === null ? null : parseJson(text, file, errors)) ?? { guards: {} }
   const items = []
   for (const [path, def] of Object.entries(pipeline.guards ?? {})) {
     if (path === '_' || def.exempt) continue
@@ -161,12 +192,12 @@ function guardItems(root, workflows, errors) {
       errors.push(`${path}: guard source is missing`)
       continue
     }
-    const found = text.split('\n').map(parseCheckId).filter(Boolean).at(-1)
+    const found = lastCheckId(text)
     if (!found) {
       errors.push(`${path}: no Check-id line (add "Check-id: CHK-<AREA>-<nn> — <description>")`)
       continue
     }
-    const runs = runsOf(root, workflows, path)
+    const runs = runsOf(root, workflows, path, errors)
     items.push({ ...found, file: path, kind: 'guard', runs, tests: def.suites ?? [] })
   }
   return items
@@ -186,12 +217,12 @@ function workflowItems(root, workflows, errors) {
       if (!found) return
       const next = lines[i + 1] ?? ''
       const nextJob = /^ {2}([\w-]+):\s*$/.exec(next)
-      const nextStep = /^\s*-\s+name:\s*["']?(.+?)["']?\s*$/.exec(next)
+      const nextStep = /^\s*-\s+name:\s*(.+?)\s*$/.exec(next)
       if (nextJob) {
         const file = `${wf}#job:${nextJob[1]}`
         items.push({ ...found, file, kind: 'workflow-job', runs: [file], tests: [] })
       } else if (nextStep) {
-        const file = `${wf}#job:${job}/step:${nextStep[1]}`
+        const file = `${wf}#job:${job}/step:${unquote(nextStep[1])}`
         items.push({ ...found, file, kind: 'workflow-step', runs: [file], tests: [] })
       } else {
         errors.push(`${wf}:${i + 1}: Check-id is not directly above a job key or a step name`)
@@ -201,16 +232,16 @@ function workflowItems(root, workflows, errors) {
   return items
 }
 
-function scriptItems(root, workflows, scripts) {
+function scriptItems(root, workflows, scripts, errors) {
   const items = []
   for (const path of scripts) {
-    const found = (readTracked(root, path) ?? '').split('\n').map(parseCheckId).find(Boolean)
+    const found = lastCheckId(readTracked(root, path) ?? '')
     if (found) {
       items.push({
         ...found,
         file: path,
         kind: 'script',
-        runs: runsOf(root, workflows, path),
+        runs: runsOf(root, workflows, path, errors),
         tests: [],
       })
     }
@@ -225,7 +256,7 @@ export function deriveChecks(root, errors) {
   return [
     ...guardItems(root, workflows, errors),
     ...workflowItems(root, workflows, errors),
-    ...scriptItems(root, workflows, scripts),
+    ...scriptItems(root, workflows, scripts, errors),
   ]
 }
 
@@ -301,24 +332,20 @@ function checkIds(items, re, areas, label, errors) {
 
 const tagsOf = (id, areas) => unique(areas[id.split('-')[1]]?.tags ?? [])
 
-/** The whole catalogue and every problem found while deriving it. */
-export function buildCatalogue(root) {
-  const errors = []
-  const vocab = loadVocabulary(root, errors)
-  const checks = deriveChecks(root, errors)
-  const rules = deriveRules(root, errors)
-  checkIds(checks, CHECK_RE, vocab.checkAreas, 'check', errors)
-  checkIds(rules, RULE_RE, vocab.ruleAreas, 'rule', errors)
-  const byId = new Map(checks.map((c) => [c.id, c]))
+function ruleLinkErrors(rules, checks, errors) {
+  const ids = new Set(checks.map((c) => c.id))
   for (const rule of rules) {
     for (const id of rule.checks) {
-      if (!byId.has(id))
-        errors.push(
-          `${rule.file}:${rule.line}: rule ${rule.id} names ${id}, which no source declares`,
-        )
+      if (!ids.has(id)) {
+        const at = `${rule.file}:${rule.line}`
+        errors.push(`${at}: rule ${rule.id} names ${id}, which no source declares`)
+      }
     }
   }
-  const outChecks = checks
+}
+
+function outputChecks(checks, rules, vocab) {
+  return checks
     .map((c) => ({
       id: c.id,
       description: c.description,
@@ -330,9 +357,28 @@ export function buildCatalogue(root) {
       enforces: unique(rules.filter((r) => r.checks.includes(c.id)).map((r) => r.id)),
     }))
     .sort((a, b) => a.id.localeCompare(b.id))
-  const outRules = rules
+}
+
+function outputRules(rules, vocab) {
+  return rules
     .map((r) => ({ ...r, tags: tagsOf(r.id, vocab.ruleAreas) }))
     .sort((a, b) => a.id.localeCompare(b.id))
+}
+
+/** The whole catalogue and every problem found while deriving it. */
+export function buildCatalogue(root) {
+  const errors = []
+  const vocab = loadVocabulary(root, errors)
+  const checks = deriveChecks(root, errors)
+  const rules = deriveRules(root, errors)
+  checkIds(checks, CHECK_RE, vocab.checkAreas, 'check', errors)
+  checkIds(rules, RULE_RE, vocab.ruleAreas, 'rule', errors)
+  ruleLinkErrors(rules, checks, errors)
   const marker = 'generated by node .claude/hooks/catalogue.mjs build; do not edit'
-  return { catalogue: { _: marker, checks: outChecks, rules: outRules }, errors }
+  const catalogue = {
+    _: marker,
+    checks: outputChecks(checks, rules, vocab),
+    rules: outputRules(rules, vocab),
+  }
+  return { catalogue, errors }
 }

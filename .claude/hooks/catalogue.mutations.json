@@ -14,7 +14,8 @@
         "fails the build when a check id is malformed",
         "fails the build when two sources declare the same check id",
         "fails the build when an existing check line names no CHK id",
-        "fails the build when a rule names a CHK id no source declares"
+        "fails the build when a rule names a CHK id no source declares",
+        "fails the build and names the file when vocabulary.json is malformed"
       ]
     },
     {
@@ -32,7 +33,13 @@
         "derives workflow job and step items from Check-id comments with their files",
         "q <id> prints the item with its linked rules",
         "q <tag> prints every item carrying the tag",
-        "q exits 1 when nothing matches the term"
+        "q exits 1 when nothing matches the term",
+        "lists a step that runs the guard after a node --test command on the same line",
+        "lists a step that runs the guard on a line after a node --test command",
+        "does not list a step whose only command is a node --test run of the guard suite",
+        "uses the same unquoted step name in the guard runs label and the workflow item",
+        "uses the last Check-id line of a guard",
+        "uses the last Check-id line of a .github/scripts check script"
       ]
     },
     {
@@ -59,7 +66,13 @@
         "derives workflow job and step items from Check-id comments with their files",
         "q <id> prints the item with its linked rules",
         "q <tag> prints every item carrying the tag",
-        "q exits 1 when nothing matches the term"
+        "q exits 1 when nothing matches the term",
+        "lists a step that runs the guard after a node --test command on the same line",
+        "lists a step that runs the guard on a line after a node --test command",
+        "does not list a step whose only command is a node --test run of the guard suite",
+        "uses the same unquoted step name in the guard runs label and the workflow item",
+        "uses the last Check-id line of a guard",
+        "uses the last Check-id line of a .github/scripts check script"
       ]
     }
   ]
