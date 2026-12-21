@@ -2,11 +2,12 @@
 
 // Rules and checks catalogue (docs/decisions.md Decision 350). `build` derives
 // .claude/catalogue/catalogue.json from `Check-id:` lines, `### R-<AREA>-<nn>` rule headings and
-// .claude/catalogue/vocabulary.json; `q <term>` reads it.
+// .claude/catalogue/vocabulary.json; `q` reads it.
+// A category is an id without its number, for example `R-MIG`.
 //
 // Usage:  node .claude/hooks/catalogue.mjs build
-//         node .claude/hooks/catalogue.mjs q <id | tag | words>
-// Exit:   0 = built, or q found a match
+//         node .claude/hooks/catalogue.mjs q [id | category | tag | words]
+// Exit:   0 = built, or q found a match, or q with no term listed the categories
 //         1 = build found a problem, or q found no match
 //         2 = could not run (usage, git, biome, missing or bad catalogue)
 
@@ -54,18 +55,40 @@ const line = (i) =>
     ' | ',
   )
 
+const CATEGORY_RE = /^(R|CHK)-[A-Z]+$/
+const itemsOf = (cat) => [...cat.checks, ...cat.rules]
+
+/** The category list: a heading, then `<category> | <number of items> | <tags>` per category. */
+function categoryList(cat) {
+  const groups = Map.groupBy(itemsOf(cat), (i) => i.id.replace(/-\d+$/, ''))
+  const rows = [...groups].map(([category, items]) => {
+    const tags = [...new Set(items.flatMap((i) => i.tags))].sort()
+    return `${category} | ${items.length} | ${tags.join(',')}`
+  })
+  const heading = 'categories (look up with: node .claude/hooks/catalogue.mjs q <category>)'
+  return [heading, ...rows.sort()].join('\n')
+}
+
+/** The words of an item that the words search reads, in lower case. */
+const searchText = (i) =>
+  [i.id, i.description ?? i.title, i.rule, i.file, ...i.tags, ...(i.runs ?? [])]
+    .join(' ')
+    .toLowerCase()
+
 function matches(cat, term) {
-  const items = [...cat.checks, ...cat.rules]
+  const items = itemsOf(cat)
   const t = term.toLowerCase()
   const byId = items.filter((i) => i.id.toLowerCase() === t)
   if (byId.length > 0) return byId
+  const category = term.toUpperCase()
+  const byCategory = CATEGORY_RE.test(category)
+    ? items.filter((i) => i.id.startsWith(`${category}-`))
+    : []
+  if (byCategory.length > 0) return byCategory
   const byTag = items.filter((i) => i.tags.includes(t))
   if (byTag.length > 0) return byTag
   const words = t.split(/\s+/).filter(Boolean)
-  return items.filter((i) => {
-    const hay = `${i.id} ${i.description ?? i.title} ${i.file} ${i.tags.join(' ')}`.toLowerCase()
-    return words.every((w) => hay.includes(w))
-  })
+  return items.filter((i) => words.every((w) => searchText(i).includes(w)))
 }
 
 function links(i) {
@@ -83,9 +106,14 @@ function query(term) {
     )
     return 2
   }
+  if (term === '') {
+    console.log(categoryList(cat))
+    return 0
+  }
   const found = matches(cat, term)
   if (found.length === 0) {
     console.error(`no match for "${term}"`)
+    console.error(categoryList(cat))
     return 1
   }
   for (const i of found) console.log([line(i), ...links(i)].join('\n'))
@@ -94,8 +122,8 @@ function query(term) {
 
 export function main(args) {
   if (args[0] === 'build' && args.length === 1) return build()
-  if (args[0] === 'q' && args.length >= 2) return query(args.slice(1).join(' '))
-  console.error('usage: catalogue.mjs build | q <term>')
+  if (args[0] === 'q') return query(args.slice(1).join(' ').trim())
+  console.error('usage: catalogue.mjs build | q [id | category | tag | words]')
   return 2
 }
 

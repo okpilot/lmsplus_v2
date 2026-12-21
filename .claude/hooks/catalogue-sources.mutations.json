@@ -167,7 +167,8 @@
         "uses the Check line after a fenced code block, not the one inside it",
         "closes a backtick fence only on a fence at least as long",
         "closes a tilde fence only on a tilde fence",
-        "fails the build and names the opening line when a code fence is never closed"
+        "fails the build and names the opening line when a code fence is never closed",
+        "ignores a Rule line inside a fenced code block"
       ]
     },
     {
@@ -196,7 +197,8 @@
         "ignores a Check line inside a fenced code block",
         "uses the Check line after a fenced code block, not the one inside it",
         "closes a backtick fence only on a fence at least as long",
-        "closes a tilde fence only on a tilde fence"
+        "closes a tilde fence only on a tilde fence",
+        "ignores a Rule line inside a fenced code block"
       ]
     },
     {
@@ -216,6 +218,24 @@
       "find": "const level = HEADING_RE.exec(line)?.[1].length",
       "replace": "const level = HEADING_RE.exec(line)?.[1].length ?? (/^ {0,3}(-+|=+)[ \\t]*$/.test(line) ? 2 : undefined)",
       "expectRed": ["keeps a rule block open across a setext underline line"]
+    },
+    {
+      "id": "rule-text-not-stored",
+      "find": "    rule: rule ?? '',\n",
+      "replace": "",
+      "expectRed": [
+        "stores the Rule line text in the rule item, right after the title",
+        "ignores a Rule line inside a fenced code block"
+      ]
+    },
+    {
+      "id": "rule-without-rule-line-accepted",
+      "find": "  if (!rule) errors.push(`${where}: rule ${block.id} has no Rule: line`)\n",
+      "replace": "",
+      "expectRed": [
+        "fails the build when a rule has no Rule line",
+        "fails the build when a rule has an empty Rule line"
+      ]
     }
   ]
 }
