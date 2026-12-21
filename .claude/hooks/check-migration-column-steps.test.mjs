@@ -135,6 +135,9 @@ test('ignores a rename or retype that sits in a comment', () => {
   assertClean('/* /* x */ ALTER TABLE t RENAME COLUMN a TO b; */ select 1;\n')
 })
 
+test('fails a rename after a line comment that ends at a carriage return', () =>
+  assertFinding('-- note\rALTER TABLE t RENAME COLUMN a TO b;\n'))
+
 // GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
 // z-flag-dropped, rename-regex-dropped, retype-regex-dropped, case-insensitive-flag-dropped,
 // single-quote-strings-blanked, format-placeholders-dropped, positional-placeholder-dropped
