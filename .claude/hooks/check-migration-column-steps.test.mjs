@@ -113,7 +113,7 @@ for (const sql of [
   'ALTER TYPE mood RENAME TO mood2;\n',
 ]) {
   // GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped,
-  // type-word-boundary-dropped
+  // single-quote-strings-blanked, type-word-boundary-dropped
   test(`passes a migration with no column rename or retype: ${JSON.stringify(sql)}`, () =>
     assertClean(sql))
 }
