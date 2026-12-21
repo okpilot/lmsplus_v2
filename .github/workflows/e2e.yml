@@ -110,10 +110,6 @@ jobs:
             exit 1
           fi
 
-      # Check-id: CHK-DB-09 — Fails CI when supabase db lint reports an error-level finding after the clean reset
-      - name: Database lint
-        run: supabase db lint --local --fail-on error
-
       # Fails if anon holds ANY table privilege, or authenticated's INSERT/UPDATE/DELETE
       # set diverges (either direction) from the mig 20260925000300 kept allowlist (narrowed by
       # 20261002000900, 20261004000500, 20261015000100 and 20261107000100), or
@@ -275,6 +271,10 @@ jobs:
       # SECURITY DEFINER functions in public/private must SET search_path = public, pg_temp exactly (#1611).
       - name: Verify SECURITY DEFINER functions set search_path = public, pg_temp
         run: bash .github/scripts/check-definer-search-path.sh
+
+      # Check-id: CHK-DB-09 — Fails CI when supabase db lint reports an error-level finding after the clean reset
+      - name: Database lint
+        run: supabase db lint --local --fail-on error
 
   # Check-id: CHK-DB-03 — Runs the integration tests against a local database
   integration-tests:
