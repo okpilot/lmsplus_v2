@@ -285,12 +285,11 @@ test('fails format() DDL whose names are placeholders', () =>
 // status-a-dropped, base-is-origin-master, z-flag-dropped, rename-regex-dropped,
 // case-insensitive-flag-dropped, comment-blanking-off, backslash-escapes-in-plain-strings,
 // dollar-after-identifier-opens-quote
-test('lexes $1, a$b$ identifiers, plain backslashes, E strings and U& strings correctly', () => {
+test('lexes $1, a$b$ identifiers, plain backslashes, E strings correctly', () => {
   assertFinding('SELECT $1; ALTER TABLE t RENAME COLUMN a TO b;\n')
   assertFinding('SELECT a$b$ FROM t; -- c\nALTER TABLE t RENAME COLUMN a TO b;\n')
   assertClean("SELECT '\\'; -- ALTER TABLE t RENAME COLUMN a TO b;\n")
   assertFinding("SELECT E'\\''; ALTER TABLE t RENAME COLUMN a TO b;\n")
-  assertFinding("SELECT U&'d\\0061t'; ALTER TABLE t RENAME COLUMN a TO b;\n")
 })
 
 // GROUP: status-a-dropped, git-failure-swallowed, comment-blanking-off,
@@ -310,3 +309,90 @@ test('reports the line of the match after comments are blanked', () => {
   assert.equal(res.status, 1, res.stderr)
   assert.match(res.stderr, new RegExp(`${ADDED}:4\\b`))
 })
+
+function assertUngradable(sql) {
+  const res = gradeAdded(sql)
+  assert.equal(res.status, 2, `${sql}\n${res.stderr}`)
+  assert.ok(res.stderr.includes("U&'…'"), res.stderr)
+}
+
+test('fails a rename or retype in a literal continued on the next line', () => {
+  assertFinding("EXECUTE 'ALTER TABLE t RENAME'\n' COLUMN a TO b';\n")
+  assertFinding("EXECUTE 'ALTER TABLE t RENAME'\r' COLUMN a TO b';\n")
+  assertFinding("EXECUTE E'ALTER TABLE t RENAME'\n'\\x20COLUMN a TO b';\n")
+  assertFinding("EXECUTE 'ALTER TABLE t ALTER COLUMN a' -- note\n  ' TYPE int';\n")
+})
+
+test('reads a continued E string with its escapes', () =>
+  assertClean("COMMENT ON TABLE t IS E'line one\\n'\n'the pilot\\'s log';\n"))
+
+test('reports the line after a continued literal', () => {
+  const res = gradeAdded("SELECT 'a'\n'b';\nALTER TABLE t RENAME COLUMN a TO b;\n")
+  assert.equal(res.status, 1, res.stderr)
+  assert.match(res.stderr, new RegExp(`${ADDED}:3\\b`))
+})
+
+test('does not join literals on one line or across a block comment', () => {
+  assertClean("SELECT 'rename a' 'to b';\n")
+  assertClean("SELECT 'rename a' /* x */\n'to b';\n")
+})
+
+test('fails a rename or retype split by a comment inside a quoted string', () => {
+  assertFinding("DO $$ BEGIN EXECUTE 'ALTER TABLE t RENAME COLUMN a /* old */ TO b'; END $$;\n")
+  assertFinding("DO $$ BEGIN EXECUTE 'ALTER TABLE t RENAME COLUMN a -- note\n TO b'; END $$;\n")
+  assertFinding("EXECUTE E'ALTER TABLE t RENAME COLUMN a /* old */ TO b';\n")
+  assertFinding(
+    "EXECUTE 'ALTER TABLE t ALTER COLUMN a SET DEFAULT ''x'', ALTER COLUMN b /* n */ TYPE int';\n",
+  )
+})
+
+test('still fails a rename in a string that holds comment marks', () => {
+  assertFinding("SELECT '-- rename a to b';\n")
+  assertFinding("SELECT '/* rename a to b';\n")
+})
+
+test('reports one finding for one rename in a quoted string', () => {
+  const res = gradeAdded("EXECUTE 'ALTER TABLE t RENAME COLUMN a TO b';\n")
+  assert.equal(res.status, 1, res.stderr)
+  assert.equal(res.stderr.split(ADDED).length - 1, 1, res.stderr)
+})
+
+test('fails a format placeholder that is part of a name', () => {
+  for (const ddl of [
+    'RENAME COLUMN %s_old TO %s',
+    'ALTER COLUMN score_%s TYPE numeric',
+    'RENAME COLUMN a_%1$s_b TO c',
+    'RENAME COLUMN column%s TO c',
+  ])
+    assertFinding(`EXECUTE format('ALTER TABLE t ${ddl}', c);\n`)
+})
+
+test('exits 2 on a unicode-escape string literal', () => {
+  assertUngradable("EXECUTE U&'ALTER TABLE t RENAME\\0020COLUMN a TO b';\n")
+  assertUngradable("DO $$ BEGIN EXECUTE U&'ALTER TABLE t RENAME\\0020COLUMN a TO b'; END $$;\n")
+})
+
+test('exits 2 on a unicode-escape literal inside a quoted string', () =>
+  assertUngradable("EXECUTE 'SELECT U&''x''';\n"))
+
+test('passes a U& string that sits in a comment', () => assertClean("-- U&'x'\nselect 1;\n"))
+
+test('reads a literal followed by a long comment line in linear time', () => {
+  const t = Date.now()
+  assertClean(`SELECT 'a' ${'-- '.repeat(20000)}x\nselect 1;\n`)
+  assert.ok(Date.now() - t < 1000, 'scan took 1 s or more')
+})
+
+test('scans long runs of placeholders and names in linear time', () => {
+  for (const sql of [
+    `SELECT format('${'%s'.repeat(100000)}', c);\n`,
+    `SELECT 'rename ${'a'.repeat(200000)}';\n`,
+  ]) {
+    const t = Date.now()
+    gradeAdded(sql)
+    assert.ok(Date.now() - t < 1000, 'scan took 1 s or more')
+  }
+})
+
+test('decodes each continued segment on its own', () =>
+  assertClean("SELECT E'\\x2'\n'0rename a to b';\n"))
