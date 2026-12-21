@@ -73,7 +73,8 @@ for (const sql of [
   'ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\n',
 ]) {
   // GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
-  // z-flag-dropped, case-insensitive-flag-dropped
+  // z-flag-dropped, rename-regex-dropped, retype-regex-dropped, rename-attribute-dropped,
+  // alter-attribute-dropped, set-data-branch-dropped, case-insensitive-flag-dropped
   test(`fails a migration that renames or retypes a composite type attribute: ${JSON.stringify(sql)}`, () =>
     assertFinding(sql))
 }

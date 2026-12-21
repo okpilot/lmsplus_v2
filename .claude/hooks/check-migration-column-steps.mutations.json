@@ -24,6 +24,9 @@
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a TYPE bigint;\\\\n\"",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\\\\n\"",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp RENAME ATTRIBUTE a TO b;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\"",
         "fails a rename or retype split across lines and tabs",
         "fails a rename of a quoted column name containing a space",
         "fails a rename of a non-ASCII column name",
@@ -91,6 +94,9 @@
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a TYPE bigint;\\\\n\"",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\\\\n\"",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp RENAME ATTRIBUTE a TO b;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\"",
         "fails a rename or retype split across lines and tabs",
         "fails a rename of a quoted column name containing a space",
         "fails a rename of a non-ASCII column name",
@@ -139,6 +145,9 @@
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a TYPE bigint;\\\\n\"",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\\\\n\"",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp RENAME ATTRIBUTE a TO b;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\"",
         "fails a rename or retype split across lines and tabs",
         "fails a rename of a quoted column name containing a space",
         "fails a rename of a non-ASCII column name",
@@ -218,6 +227,9 @@
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a TYPE bigint;\\\\n\"",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\\\\n\"",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp RENAME ATTRIBUTE a TO b;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\"",
         "fails a rename or retype split across lines and tabs",
         "fails a rename of a quoted column name containing a space",
         "fails a rename of a non-ASCII column name",
@@ -257,7 +269,7 @@
     },
     {
       "id": "rename-regex-dropped",
-      "find": "`\\\\brename(?:\\\\s+column)?${PRE}${IDENT}${POST}to\\\\b|\\\\balter",
+      "find": "`\\\\brename(?:\\\\s+(?:column|attribute))?${PRE}${IDENT}${POST}to\\\\b|\\\\balter",
       "replace": "`\\\\balter",
       "expectRed": [
         "fails a pull request that adds a migration renaming a column",
@@ -269,6 +281,7 @@
         "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN a TO b;\\\\n\"",
         "fails a migration that renames a column: \"alter table t rename column a to b;\\\\n\"",
         "fails a migration that renames a column: \"ALTER TABLE t RENAME a TO b;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp RENAME ATTRIBUTE a TO b;\\\\n\"",
         "fails a rename or retype split across lines and tabs",
         "fails a rename of a quoted column name containing a space",
         "fails a rename of a non-ASCII column name",
@@ -286,18 +299,37 @@
     },
     {
       "id": "retype-regex-dropped",
-      "find": "${POST}to\\\\b|\\\\balter(?:\\\\s+column)?${PRE}${IDENT}${POST}(?:set\\\\s+data\\\\s+)?type\\\\b`",
+      "find": "${POST}to\\\\b|\\\\balter(?:\\\\s+(?:column|attribute))?${PRE}${IDENT}${POST}(?:set\\\\s+data\\\\s+)?type\\\\b`",
       "replace": "${POST}to\\\\b`",
       "expectRed": [
         "fails a pull request that adds a migration retyping a column",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a TYPE bigint;\\\\n\"",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\\\\n\"",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\"",
         "fails a rename or retype split across lines and tabs",
         "fails positional format placeholders",
         "fails a U& escaped identifier",
         "fails a quoted name with no whitespace around it",
         "fails dynamic DDL inside a string or a DO block"
+      ]
+    },
+    {
+      "id": "rename-attribute-dropped",
+      "find": "rename(?:\\\\s+(?:column|attribute))?${PRE}${IDENT}${POST}to",
+      "replace": "rename(?:\\\\s+column)?${PRE}${IDENT}${POST}to",
+      "expectRed": [
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp RENAME ATTRIBUTE a TO b;\\\\n\""
+      ]
+    },
+    {
+      "id": "alter-attribute-dropped",
+      "find": "alter(?:\\\\s+(?:column|attribute))?${PRE}${IDENT}${POST}(?:set",
+      "replace": "alter(?:\\\\s+column)?${PRE}${IDENT}${POST}(?:set",
+      "expectRed": [
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\""
       ]
     },
     {
@@ -307,13 +339,14 @@
       "expectRed": [
         "fails a pull request that adds a migration retyping a column",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\"",
         "fails a rename or retype split across lines and tabs"
       ]
     },
     {
       "id": "rename-column-keyword-required",
-      "find": "rename(?:\\\\s+column)?${PRE}",
-      "replace": "rename\\\\s+column${PRE}",
+      "find": "rename(?:\\\\s+(?:column|attribute))?${PRE}",
+      "replace": "rename\\\\s+(?:column|attribute)${PRE}",
       "expectRed": [
         "fails a migration that renames a column: \"ALTER TABLE t RENAME a TO b;\\\\n\"",
         "fails a quoted name with no whitespace around it"
@@ -321,8 +354,8 @@
     },
     {
       "id": "alter-column-keyword-required",
-      "find": "alter(?:\\\\s+column)?${PRE}",
-      "replace": "alter\\\\s+column${PRE}",
+      "find": "alter(?:\\\\s+(?:column|attribute))?${PRE}",
+      "replace": "alter\\\\s+(?:column|attribute)${PRE}",
       "expectRed": [
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\""
       ]
@@ -337,6 +370,9 @@
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a TYPE bigint;\\\\n\"",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\\\\n\"",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp RENAME ATTRIBUTE a TO b;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\"",
         "fails a rename or retype split across lines and tabs",
         "fails a rename of a quoted column name containing a space",
         "fails a rename of a non-ASCII column name",

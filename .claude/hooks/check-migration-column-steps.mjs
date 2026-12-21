@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 // Mechanical guard: mechanises R-MIG-02 (Decision 318) — a column is never renamed or retyped in
-// one step; a pull request that adds a migration with `RENAME [COLUMN] x TO y` or
-// `ALTER [COLUMN] x [SET DATA] TYPE` fails.
+// one step; a pull request that adds a migration with `RENAME [COLUMN|ATTRIBUTE] x TO y` or
+// `ALTER [COLUMN|ATTRIBUTE] x [SET DATA] TYPE` fails.
 //
 // Usage:  node .claude/hooks/check-migration-column-steps.mjs --base-merge-parent   (CI: base HEAD^1 on the PR merge checkout)
 //         node .claude/hooks/check-migration-column-steps.mjs --base <ref>          (local: merge-base <ref> HEAD vs HEAD)
@@ -11,8 +11,8 @@
 //         2 = the check COULD NOT RUN (usage, git failure, no second parent, unresolvable ref,
 //             unterminated comment, string or quote)
 //
-// Graded: added files only (A, --no-renames), read at HEAD. Blanked: -- and block comments, dollar-quoted bodies included (newlines kept). Skipped: '…' strings of a RAISE or COMMENT ON statement. Scanned: all other strings (EXECUTE '…', format('…')). Edits to existing migrations: R-MIG-01 (CHK-DB-05).
-// KNOWN GAPS: concatenated DDL ('… RENAME COLUMN ' || quote_ident(a) || ' TO b') unseen. COMMENT ON … IS $$…$$ text still scanned (false positive). A ';' inside a kept string moves the statement window (false positive only). A 'raise' word inside an earlier string of the same statement can blank later DDL (concatenation case). An unterminated string or comment inside a $$ body scans the raw body instead of exit 2.
+// Graded: added files only (A, --no-renames), read at HEAD. Blanked: -- and block comments, dollar-quoted bodies included (newlines kept). Skipped: '…' strings of a RAISE or COMMENT ON statement. Scanned: all other strings (EXECUTE '…', format('…')). Edits to existing migrations: R-MIG-01.
+// KNOWN GAPS: concatenated DDL ('… RENAME COLUMN ' || quote_ident(a) || ' TO b') unseen. COMMENT ON … IS $$…$$ text still scanned (false positive). A ';' inside a kept string moves the statement window (false positive only). A 'raise' word inside an earlier string of the same statement can blank later DDL (concatenation case). An unterminated string or comment inside a $$ body scans the raw body instead of exit 2. Plain '…' text outside RAISE and COMMENT ON that reads like a rename or retype (e.g. 'Pilots must not alter aircraft type ratings') is a finding (whole-file match, R-MIG-02 Check line): reword the text.
 
 import { execFileSync } from 'node:child_process'
 import { argv, env, exit, stderr } from 'node:process'
@@ -26,7 +26,7 @@ const IDENT = '(?:[uU]&"(?:[^"]|"")+"|"(?:[^"]|"")+"|[\\p{L}\\p{N}_$]+|%(?:\\d+\
 const PRE = '(?:\\s+|(?=[uU]&"|"))'
 const POST = '(?:\\s+|(?<="))'
 const MATCHER = new RegExp(
-  `\\brename(?:\\s+column)?${PRE}${IDENT}${POST}to\\b|\\balter(?:\\s+column)?${PRE}${IDENT}${POST}(?:set\\s+data\\s+)?type\\b`,
+  `\\brename(?:\\s+(?:column|attribute))?${PRE}${IDENT}${POST}to\\b|\\balter(?:\\s+(?:column|attribute))?${PRE}${IDENT}${POST}(?:set\\s+data\\s+)?type\\b`,
   'giu',
 )
 const IDENT_CHAR = /[A-Za-z0-9_$\u0080-￿]/
