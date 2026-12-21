@@ -68,13 +68,19 @@ test('passes a same-name pair recorded as a transition', () => {
   assert.equal(res.status, 0, res.stderr)
 })
 
-for (const dropRelease of [undefined, '1.4', 'v1.4', 'TBD-owner']) {
-  // GROUP: check-function-transitions-always-passes, drop-release-check-dropped, release-patch-not-required
+for (const dropRelease of [undefined, '1.4', 'TBD-owner']) {
+  // GROUP: check-function-transitions-always-passes, drop-release-check-dropped
   test(`fails a transition whose dropRelease is ${JSON.stringify(dropRelease)}`, () => {
     const entry = { ...ENTRY, dropRelease }
     assertFinding(run({ rows: PAIR, list: { transitions: [entry] } }), 'save_thing', 'dropRelease')
   })
 }
+
+// GROUP: check-function-transitions-always-passes, drop-release-check-dropped, release-patch-not-required
+test('fails a transition whose dropRelease is "v1.4"', () => {
+  const entry = { ...ENTRY, dropRelease: 'v1.4' }
+  assertFinding(run({ rows: PAIR, list: { transitions: [entry] } }), 'save_thing', 'dropRelease')
+})
 
 // GROUP: check-function-transitions-always-passes, stale-check-dropped
 test('fails a stale transition whose old signature is no longer live', () => {
