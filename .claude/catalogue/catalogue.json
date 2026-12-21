@@ -62,7 +62,7 @@
         ".claude/hooks/check-migration-immutable.repo.test.mjs"
       ],
       "tags": ["database"],
-      "enforces": []
+      "enforces": ["R-MIG-01"]
     },
     {
       "id": "CHK-DB-06",
@@ -77,7 +77,7 @@
         ".claude/hooks/check-migration-column-steps.repo.test.mjs"
       ],
       "tags": ["database"],
-      "enforces": []
+      "enforces": ["R-MIG-02"]
     },
     {
       "id": "CHK-DB-07",
@@ -92,7 +92,7 @@
         ".claude/hooks/check-function-transitions.repo.test.mjs"
       ],
       "tags": ["database"],
-      "enforces": []
+      "enforces": ["R-MIG-03"]
     },
     {
       "id": "CHK-DB-08",
@@ -105,7 +105,7 @@
         ".claude/hooks/check-migration-name.repo.test.mjs"
       ],
       "tags": ["database"],
-      "enforces": []
+      "enforces": ["R-MIG-04"]
     },
     {
       "id": "CHK-DB-09",
@@ -115,7 +115,7 @@
       "runs": [".github/workflows/e2e.yml#job:migration-test/step:Database lint"],
       "tests": [],
       "tags": ["database"],
-      "enforces": []
+      "enforces": ["R-MIG-05"]
     },
     {
       "id": "CHK-DOC-01",
@@ -397,8 +397,8 @@
       "title": "A merged migration is never edited",
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 129,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-05"],
       "tags": ["database"]
     },
     {
@@ -406,8 +406,8 @@
       "title": "Rename or retype a column in steps",
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 136,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-06"],
       "tags": ["database"]
     },
     {
@@ -415,8 +415,8 @@
       "title": "Change a function signature beside the old one",
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 143,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-07"],
       "tags": ["database"]
     },
     {
@@ -424,8 +424,8 @@
       "title": "Migration file names carry a timestamp",
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 150,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-08"],
       "tags": ["database"]
     },
     {
@@ -433,8 +433,8 @@
       "title": "Run every new function before push",
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 157,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-09"],
       "tags": ["database"]
     },
     {

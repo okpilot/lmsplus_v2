@@ -22,7 +22,7 @@
         "the freshness command fails when the catalogue file is not tracked",
         "builds a catalogue with one check item per guard and exits 0",
         "catalogue lists R-MIG-01 to R-MIG-06 from the database skill with the database tag",
-        "R-MIG-05 has no linked check and R-MIG-06 links the types step; the clean-reset and integration-tests jobs link no rule",
+        "R-MIG-05 links the database lint step and R-MIG-06 links the types step; the clean-reset and integration-tests jobs link no rule",
         "q <id> prints the item with its linked rules",
         "q <tag> prints every item carrying the tag",
         "q exits 1 when nothing matches the term"
