@@ -197,3 +197,24 @@ test('R-MIG-05 links the database lint step and R-MIG-06 links the types step; t
   assert.deepEqual(cleanReset.enforces, [])
   assert.deepEqual(integration.enforces, [])
 })
+
+// AC10
+// MUTATION: the words search does not read the Rule: text
+// GROUP: catalogue-always-blocks, q-rule-text-not-searched
+test('q procedural finds R-MIG-05 in the repo catalogue', () => {
+  buildRepo()
+  const res = runNode('catalogue q', [CLI, 'q', 'procedural'], { cwd: ROOT })
+  assert.equal(res.status, 0, res.stderr)
+  assert.match(res.stdout, /R-MIG-05/)
+})
+
+// AC11
+// MUTATION: the build blocks on every input
+// GROUP: catalogue-always-blocks
+test('q R-MIG prints R-MIG-01 to R-MIG-06 and no other rule', () => {
+  buildRepo()
+  const res = runNode('catalogue q', [CLI, 'q', 'R-MIG'], { cwd: ROOT })
+  assert.equal(res.status, 0, res.stderr)
+  const ids = new Set(res.stdout.match(/\bR-[A-Z]+-\d{2}\b/g))
+  assert.deepEqual([...ids].sort(), MIG_IDS)
+})

@@ -492,7 +492,7 @@ test('does not open a fence on a marker indented four spaces', () =>
     },
     {
       files: {
-        '.claude/skills/db/SKILL.md': `${RULE_BLOCK}    \`\`\`\n\n### R-MIG-06 Second rule\nCheck: existing check: CHK-DB-01\n`,
+        '.claude/skills/db/SKILL.md': `${RULE_BLOCK}    \`\`\`\n\n### R-MIG-06 Second rule\nRule: Second rule text.\nCheck: existing check: CHK-DB-01\n`,
       },
     },
   ))
@@ -520,7 +520,7 @@ test('opens a rule block on a rule heading indented up to three spaces', () =>
     {
       files: {
         '.claude/skills/db/SKILL.md':
-          '   ### R-MIG-05 Run every new function before push\nCheck: existing check: CHK-DB-01\n',
+          '   ### R-MIG-05 Run every new function before push\nRule: Before push, run each new function once.\nCheck: existing check: CHK-DB-01\n',
       },
     },
   ))
@@ -537,5 +537,124 @@ test('keeps a rule block open across a setext underline line', () =>
       assert.equal(rule?.checkStatus, 'existing')
       assert.deepEqual(rule?.checks, ['CHK-DB-01'])
     },
-    { files: ruleFile('Notes\n-----\nCheck: existing check: CHK-DB-01\n') },
+    { files: ruleFile('\nNotes\n-----\nCheck: existing check: CHK-DB-01\n') },
   ))
+
+const SKILL = '.claude/skills/db/SKILL.md'
+const RULE_TEXT = 'Before push, run each new function once.'
+const noRule = (message, rule) =>
+  buildFails(message, { files: { [SKILL]: RULE_BLOCK.replace(/^Rule:.*\n/m, rule) } })
+
+// AC7
+// MUTATION: the Rule: text is not stored in the rule item
+// GROUP: rule-text-not-stored
+test('stores the Rule line text in the rule item, right after the title', () =>
+  withRepo(
+    (r) => {
+      const res = r.run(['build'])
+      assert.equal(res.status, 0, res.out)
+      const rule = byId(r.catalogue().rules, 'R-MIG-05')
+      assert.equal(rule.rule, RULE_TEXT)
+      const keys = Object.keys(rule)
+      assert.equal(keys[keys.indexOf('title') + 1], 'rule')
+    },
+    { files: { [SKILL]: RULE_BLOCK } },
+  ))
+
+// AC7
+// MUTATION: the Rule: text is not stored, or a fenced Rule: line counts
+// GROUP: rule-text-not-stored, fence-never-opens, fence-lines-added-to-block
+test('ignores a Rule line inside a fenced code block', () =>
+  withRepo(
+    (r) => {
+      const res = r.run(['build'])
+      assert.equal(res.status, 0, res.out)
+      assert.equal(byId(r.catalogue().rules, 'R-MIG-05').rule, 'The real rule text.')
+    },
+    {
+      files: {
+        [SKILL]:
+          '### R-MIG-05 Title\n```text\nRule: fenced text\n```\nRule: The real rule text.\nCheck: existing check: CHK-DB-01\n',
+      },
+    },
+  ))
+
+// AC8
+// MUTATION: the no-Rule-line check is removed, so a rule with no Rule: line builds
+// GROUP: rule-without-rule-line-accepted
+test('fails the build when a rule has no Rule line', () =>
+  noRule(/\.claude\/skills\/db\/SKILL\.md:1: rule R-MIG-05 has no Rule: line/, ''))
+
+// AC8
+// MUTATION: the no-Rule-line check is removed, so a rule with an empty Rule: line builds
+// GROUP: rule-without-rule-line-accepted
+test('fails the build when a rule has an empty Rule line', () =>
+  noRule(/\.claude\/skills\/db\/SKILL\.md:1: rule R-MIG-05 has no Rule: line/, 'Rule:   \n'))
+
+// Review r1 findings 1 and 2
+// MUTATION: the more-than-one-line check is removed, so a second Rule: line is lost and the rule builds
+// GROUP: second-field-line-accepted
+test('fails the build when a rule has a second Rule line', () =>
+  buildFails(/\.claude\/skills\/db\/SKILL\.md:1: rule R-MIG-05 has more than one Rule: line/, {
+    files: { [SKILL]: RULE_BLOCK.replace(/^Why:/m, 'Rule: A second rule text.\nWhy:') },
+  }))
+
+// Review r1 findings 1 and 2
+// MUTATION: the more-than-one-line check is removed, so a second Check: line is lost and the rule builds
+// GROUP: second-field-line-accepted
+test('fails the build when a rule has a second Check line', () =>
+  buildFails(/\.claude\/skills\/db\/SKILL\.md:1: rule R-MIG-05 has more than one Check: line/, {
+    files: ruleWith('existing check: CHK-DB-01\nCheck: existing check: CHK-DB-01'),
+  }))
+
+// Review r1 findings 1 and 2
+// MUTATION: the one-line check is removed, so a wrapped Rule: text is stored cut short
+// GROUP: wrapped-field-line-accepted
+test('fails the build when a Rule line goes on to a second line', () =>
+  buildFails(/\.claude\/skills\/db\/SKILL\.md:1: rule R-MIG-05 Rule: text must be on one line/, {
+    files: { [SKILL]: RULE_BLOCK.replace(/^Why:/m, 'and again after each edit.\nWhy:') },
+  }))
+
+// Review r1 findings 1 and 2
+// MUTATION: the one-line check is removed, so a CHK id on the second line of a Check: text is lost
+// GROUP: wrapped-field-line-accepted
+test('fails the build when a Check line goes on to a second line', () =>
+  buildFails(/\.claude\/skills\/db\/SKILL\.md:1: rule R-MIG-05 Check: text must be on one line/, {
+    files: ruleWith('existing check: CHK-DB-01,\nCHK-DB-02'),
+  }))
+
+// Review r1 findings 1 and 2
+// MUTATION: a blank line after a field line counts as wrapped text, or the Rule: text is not stored
+// GROUP: blank-after-field-line-rejected, rule-text-not-stored
+test('builds when a blank line and more text follow the Rule line', () =>
+  withRepo(
+    (r) => {
+      const res = r.run(['build'])
+      assert.equal(res.status, 0, res.out)
+      assert.equal(byId(r.catalogue().rules, 'R-MIG-05').rule, RULE_TEXT)
+    },
+    { files: { [SKILL]: RULE_BLOCK.replace(/^Why:/m, '\nMore text.\nWhy:') } },
+  ))
+
+// Review r1 findings 1 and 2
+// MUTATION: a fence never opens, or fence lines are added to the block, so fenced text counts as wrapped text
+// GROUP: fence-never-opens, fence-lines-added-to-block, rule-text-not-stored
+test('builds when a fenced code block stands between the Rule line and a field line', () =>
+  withRepo(
+    (r) => {
+      const res = r.run(['build'])
+      assert.equal(res.status, 0, res.out)
+      assert.equal(byId(r.catalogue().rules, 'R-MIG-05').rule, RULE_TEXT)
+    },
+    { files: { [SKILL]: RULE_BLOCK.replace(/^Why:/m, '```text\nSample.\n```\nWhy:') } },
+  ))
+
+// AC9
+test('names the q command and the categories step in the catalogue header line', () =>
+  withRepo((r) => {
+    assert.equal(r.run(['build']).status, 0)
+    assert.equal(
+      r.catalogue()._,
+      'generated by node .claude/hooks/catalogue.mjs build; do not edit; to look up a rule or a check run: node .claude/hooks/catalogue.mjs q (lists the categories), then q <category>',
+    )
+  }))
