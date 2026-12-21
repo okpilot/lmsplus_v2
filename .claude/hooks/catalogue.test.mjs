@@ -106,8 +106,8 @@ const lines = (text) => text.split('\n').filter((l) => l !== '')
 const listFiles = { '.claude/skills/db/SKILL.md': RULE_BLOCK, '.github/workflows/w.yml': WORKFLOW }
 
 // AC12
-// MUTATION: the build blocks on every input, or the catalogue file is not written
-// GROUP: catalogue-always-blocks, build-not-written
+// MUTATION: the build blocks on every input, or the catalogue file is not written, or the no-term branch is skipped, so an empty term prints every item
+// GROUP: catalogue-always-blocks, build-not-written, q-no-term-lists-no-categories
 test('q with no term or a blank term lists each category on stdout and exits 0', () =>
   withRepo(
     (r) => {

@@ -103,6 +103,12 @@
         "q <unknown> exits 1 and lists the categories on stderr",
         "q undefined finds nothing, because no item holds that word"
       ]
+    },
+    {
+      "id": "q-no-term-lists-no-categories",
+      "find": "  if (term === '') {",
+      "replace": "  if (false) {",
+      "expectRed": ["q with no term or a blank term lists each category on stdout and exits 0"]
     }
   ]
 }
