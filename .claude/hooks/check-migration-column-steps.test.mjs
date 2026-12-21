@@ -54,7 +54,7 @@ for (const sql of [
 ]) {
   // GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
   // z-flag-dropped, rename-regex-dropped, rename-column-keyword-required,
-  // case-insensitive-flag-dropped
+  // case-insensitive-flag-dropped, reserved-word-needs-word-end
   test(`fails a migration that renames a column: ${JSON.stringify(sql)}`, () => assertFinding(sql))
 }
 
@@ -121,7 +121,8 @@ for (const sql of [
   'ALTER TABLE t ALTER CONSTRAINT type DEFERRABLE;\n',
 ]) {
   // GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped,
-  // single-quote-strings-blanked, type-word-boundary-dropped
+  // single-quote-strings-blanked, type-word-boundary-dropped, reserved-word-ident-allowed,
+  // reserved-table-dropped, reserved-constraint-dropped
   test(`passes a migration with no column rename or retype: ${JSON.stringify(sql)}`, () =>
     assertClean(sql))
 }

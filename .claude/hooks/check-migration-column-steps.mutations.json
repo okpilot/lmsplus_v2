@@ -68,6 +68,10 @@
         "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a TYPED;\\\\n\"",
         "passes a migration with no column rename or retype: \"ALTER TYPE mood RENAME VALUE 'sad' TO 'unhappy';\\\\n\"",
         "passes a migration with no column rename or retype: \"ALTER TYPE mood RENAME TO mood2;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN type SET NOT NULL;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN type DROP DEFAULT;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE type ADD COLUMN c int;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER CONSTRAINT type DEFERRABLE;\\\\n\"",
         "ignores a rename or retype that sits in a comment",
         "passes RAISE message text",
         "passes COMMENT ON text",
@@ -585,6 +589,41 @@
       "find": "      '--no-renames',\n",
       "replace": "",
       "expectRed": ["fails a git-moved migration whose content gains a rename"]
+    },
+    {
+      "id": "reserved-word-ident-allowed",
+      "find": "(?!(?:column|table|constraint)(?![\\\\p{L}\\\\p{N}_$]))",
+      "replace": "",
+      "expectRed": [
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN type SET NOT NULL;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN type DROP DEFAULT;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE type ADD COLUMN c int;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER CONSTRAINT type DEFERRABLE;\\\\n\""
+      ]
+    },
+    {
+      "id": "reserved-word-needs-word-end",
+      "find": "(?![\\\\p{L}\\\\p{N}_$]))[",
+      "replace": ")[",
+      "expectRed": [
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME columns TO c;\\\\n\""
+      ]
+    },
+    {
+      "id": "reserved-table-dropped",
+      "find": "column|table|constraint",
+      "replace": "column|constraint",
+      "expectRed": [
+        "passes a migration with no column rename or retype: \"ALTER TABLE type ADD COLUMN c int;\\\\n\""
+      ]
+    },
+    {
+      "id": "reserved-constraint-dropped",
+      "find": "column|table|constraint",
+      "replace": "column|table",
+      "expectRed": [
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER CONSTRAINT type DEFERRABLE;\\\\n\""
+      ]
     }
   ]
 }

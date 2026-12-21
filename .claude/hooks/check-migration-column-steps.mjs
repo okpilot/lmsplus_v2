@@ -11,8 +11,8 @@
 //         2 = the check COULD NOT RUN (usage, git failure, no second parent, unresolvable ref,
 //             unterminated comment, string or quote)
 //
-// Graded: added files only (A, --no-renames), read at HEAD. Blanked: -- and block comments, dollar-quoted bodies included (newlines kept). Skipped: '…' strings of a RAISE or COMMENT ON statement. Scanned: all other strings (EXECUTE '…', format('…')). Edits to existing migrations: R-MIG-01.
-// KNOWN GAPS: concatenated DDL ('… RENAME COLUMN ' || quote_ident(a) || ' TO b') unseen. COMMENT ON … IS $$…$$ text still scanned (false positive). A ';' inside a kept string moves the statement window (false positive only). A 'raise' word inside an earlier string of the same statement can blank later DDL (concatenation case). An unterminated string or comment inside a $$ body scans the raw body instead of exit 2. Plain '…' text outside RAISE and COMMENT ON that reads like a rename or retype (e.g. 'Pilots must not alter aircraft type ratings') is a finding (whole-file match, R-MIG-02 Check line): reword the text.
+// Graded: added files only (A, --no-renames), read at HEAD. Blanked: -- and block comments, dollar-quoted bodies included (newlines kept). Skipped: '…' strings of a RAISE or COMMENT ON statement. Scanned: all other strings (EXECUTE '…', format('…')). Edits to existing migrations: R-MIG-01. Reserved words COLUMN, TABLE and CONSTRAINT are never a name.
+// KNOWN GAPS: concatenated DDL ('… RENAME COLUMN ' || quote_ident(a) || ' TO b') unseen. COMMENT ON … IS $$…$$ text still scanned (false positive). A ';' inside a kept string moves the statement window (false positive only). A 'raise' word inside an earlier string of the same statement can blank later DDL (concatenation case). An unterminated string or comment inside a $$ body scans the raw body instead of exit 2. Plain '…' text outside RAISE and COMMENT ON that reads like a rename or retype (e.g. 'Pilots must not alter aircraft type ratings') is a finding (whole-file match, R-MIG-02 Check line): reword the text. An object named type after a non-reserved keyword (ALTER POLICY type ON t …, ALTER INDEX type SET …) is a finding: rename the object or quote it ("type").
 
 import { execFileSync } from 'node:child_process'
 import { argv, env, exit, stderr } from 'node:process'
@@ -22,7 +22,8 @@ const MAX_BUFFER = 64 * 1024 * 1024
 const PATHSPEC = ':(top)supabase/migrations/*.sql'
 const USAGE = 'usage: check-migration-column-steps.mjs --base-merge-parent | --base <ref>'
 
-const IDENT = '(?:[uU]&"(?:[^"]|"")+"|"(?:[^"]|"")+"|[\\p{L}\\p{N}_$]+|%(?:\\d+\\$)?[IsL])'
+const IDENT =
+  '(?:[uU]&"(?:[^"]|"")+"|"(?:[^"]|"")+"|(?!(?:column|table|constraint)(?![\\p{L}\\p{N}_$]))[\\p{L}\\p{N}_$]+|%(?:\\d+\\$)?[IsL])'
 const PRE = '(?:\\s+|(?=[uU]&"|"))'
 const POST = '(?:\\s+|(?<="))'
 const MATCHER = new RegExp(
