@@ -11,8 +11,8 @@
 //         2 = the check COULD NOT RUN (usage, git failure, no second parent, unresolvable ref,
 //             unterminated comment, string or quote)
 //
-// Graded: added files only (A, --no-renames), read at HEAD. Blanked: -- and block comments, dollar-quoted bodies included (newlines kept). Skipped: '…' strings of a RAISE or COMMENT ON statement. Scanned: all other strings (EXECUTE '…', format('…')). Edits to existing migrations: R-MIG-01. Reserved words COLUMN, TABLE and CONSTRAINT are never a name.
-// KNOWN GAPS: concatenated DDL ('… RENAME COLUMN ' || quote_ident(a) || ' TO b') unseen. COMMENT ON … IS $$…$$ text still scanned (false positive). A ';' inside a kept string moves the statement window (false positive only). A 'raise' word inside an earlier string of the same statement can blank later DDL (concatenation case). An unterminated string or comment inside a $$ body scans the raw body instead of exit 2. Plain '…' text outside RAISE and COMMENT ON that reads like a rename or retype (e.g. 'Pilots must not alter aircraft type ratings') is a finding (whole-file match, R-MIG-02 Check line): reword the text. An object named type after a non-reserved keyword (ALTER POLICY type ON t …, ALTER INDEX type SET …) is a finding: rename the object or quote it ("type").
+// Graded: added files only (A, --no-renames), read at HEAD. Blanked: -- and block comments, dollar-quoted bodies included (newlines kept). Scanned: all strings (EXECUTE '…', format('…'); E-string escapes are decoded). An added migration that is not a regular file exits 2. Edits to existing migrations: R-MIG-01. Reserved words COLUMN, TABLE and CONSTRAINT are never a name.
+// KNOWN GAPS: concatenated DDL ('… RENAME COLUMN ' || quote_ident(a) || ' TO b') unseen. E-string escapes are decoded; a name built at run time (chr(32), concatenation) is unseen. An unterminated string or comment inside a $$ body scans the raw body instead of exit 2. Plain '…' text (RAISE and COMMENT ON included) that reads like a rename or retype (e.g. 'Pilots must not alter aircraft type ratings') is a finding (whole-file match, R-MIG-02 Check line): reword the text. An object named type after a non-reserved keyword (ALTER POLICY type ON t …, ALTER INDEX type SET …) is a finding: rename the object or quote it ("type").
 
 import { execFileSync } from 'node:child_process'
 import { argv, env, exit, stderr } from 'node:process'
@@ -23,7 +23,7 @@ const PATHSPEC = ':(top)supabase/migrations/*.sql'
 const USAGE = 'usage: check-migration-column-steps.mjs --base-merge-parent | --base <ref>'
 
 const IDENT =
-  '(?:[uU]&"(?:[^"]|"")+"|"(?:[^"]|"")+"|(?!(?:column|table|constraint)(?![\\p{L}\\p{N}_$]))[\\p{L}\\p{N}_$]+|%(?:\\d+\\$)?[IsL])'
+  '(?:[uU]&"(?:[^"]|"")+"(?:\\s+uescape\\s+\\x27[^\\x27]\\x27)?|"(?:[^"]|"")+"|(?!(?:column|table|constraint)(?![\\p{L}\\p{N}_$]))[\\p{L}\\p{N}_$]+|%(?:\\d+\\$)?-?(?:\\d+|\\*(?:\\d+\\$)?)?[IsL])'
 const PRE = '(?:\\s+|(?=[uU]&"|"))'
 const POST = '(?:\\s+|(?<="))'
 const MATCHER = new RegExp(
@@ -49,15 +49,16 @@ function git(args) {
   })
 }
 
-/** Parse `--name-status -z` output into `{ status, path }[]`. Throws on a desynchronised stream. */
-export function parseNameStatus(out) {
+/** Parse `--raw -z` output into `{ status, mode, path }[]`. Throws on a desynchronised stream. */
+export function parseRaw(out) {
   const parts = out.split('\0')
   if (parts[parts.length - 1] === '') parts.pop()
   if (parts.length % 2 !== 0) throw new Error('git diff -z output has an odd field count')
   const entries = []
   for (let i = 0; i < parts.length; i += 2) {
-    if (!/^[A-Z]$/.test(parts[i])) throw new Error(`unexpected status field: ${parts[i]}`)
-    entries.push({ status: parts[i], path: parts[i + 1] })
+    const m = /^:\d{6} (\d{6}) [0-9a-f]+ [0-9a-f]+ ([A-Z])\d*$/.exec(parts[i])
+    if (!m) throw new Error(`unexpected raw field: ${parts[i]}`)
+    entries.push({ status: m[2], mode: m[1], path: parts[i + 1] })
   }
   return entries
 }
@@ -79,7 +80,46 @@ function resolveBase(opts) {
   return git(['merge-base', opts.ref, 'HEAD']).trim()
 }
 
-/** Blank `--`, nested block comments and RAISE/COMMENT ON strings with spaces, keep newlines. Throws when input is unterminated. */
+const SIMPLE_ESCAPES = { b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' }
+const ESCAPE_DIGITS = {
+  x: [/^[0-9a-f]{1,2}/i, 16],
+  u: [/^[0-9a-f]{4}/i, 16],
+  U: [/^[0-9a-f]{8}/i, 16],
+}
+
+/** Decode the body of an E'…' string in one pass. A decoded line break that was a raw escape reads as a space; a raw LF stays. */
+export function decodeEString(body) {
+  let out = ''
+  let i = 0
+  while (i < body.length) {
+    if (body[i] !== '\\' || i + 1 >= body.length) {
+      out += body[i++]
+      continue
+    }
+    const c = body[i + 1]
+    const rest = body.slice(i + 2)
+    const octal = /^[0-7]{1,3}/.exec(body.slice(i + 1))
+    const digits = ESCAPE_DIGITS[c]?.[0].exec(rest)
+    let text = c
+    let used = 2
+    if (c in SIMPLE_ESCAPES) text = SIMPLE_ESCAPES[c]
+    else if (octal) {
+      text = String.fromCodePoint(Number.parseInt(octal[0], 8))
+      used = 1 + octal[0].length
+    } else if (digits) {
+      const code = Number.parseInt(digits[0], 16)
+      if (code <= 0x10ffff) {
+        text = String.fromCodePoint(code)
+        used = 2 + digits[0].length
+      }
+    }
+    out += c !== '\n' && /[\n\r]/.test(text) ? ' ' : text
+    i += used
+  }
+  return out
+}
+
+/** Blank `--` and nested block comments with spaces, keep newlines. Throws when input is unterminated. */
 export function blankComments(sql) {
   let out = ''
   let i = 0
@@ -127,9 +167,7 @@ export function blankComments(sql) {
           else break
         } else j++
       }
-      if (/(?:^|[\s(])(?:raise|comment\s+on)\b/i.test(out.slice(out.lastIndexOf(';') + 1)))
-        out += sql.slice(i, j + 1).replace(/[^\n]/g, ' ')
-      else out += sql.slice(i, j + 1)
+      out += backslashEscapes ? `'${decodeEString(sql.slice(i + 1, j))}'` : sql.slice(i, j + 1)
       i = j + 1
     } else if (c === '"') {
       let j = i + 1
@@ -181,7 +219,7 @@ function main() {
     const base = resolveBase(opts)
     const out = git([
       'diff',
-      '--name-status',
+      '--raw',
       '--no-renames',
       '--diff-filter=A',
       '-z',
@@ -190,9 +228,11 @@ function main() {
       '--',
       PATHSPEC,
     ])
-    for (const { path } of parseNameStatus(out)) {
+    for (const { path, mode } of parseRaw(out)) {
       let body
       try {
+        if (mode !== '100644' && mode !== '100755')
+          throw new Error(`not a regular file (mode ${mode})`)
         body = git(['show', `HEAD:${path}`])
         for (const f of scan(body)) findings.push({ path, ...f })
       } catch (e) {

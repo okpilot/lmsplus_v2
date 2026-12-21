@@ -37,6 +37,12 @@
         "fails positional format placeholders",
         "fails a U& escaped identifier",
         "fails a quoted name with no whitespace around it",
+        "fails RAISE message text that reads like a retype",
+        "fails COMMENT ON text that reads like a rename",
+        "fails dynamic DDL in an E-string with escapes",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails a U& identifier with UESCAPE",
+        "fails format placeholders with a flag or width",
         "fails EXECUTE DDL after a RAISE statement",
         "fails EXECUTE DDL after a quoted dash string in a body",
         "fails a rename that follows a double dash inside a string, identifier or dollar quote",
@@ -59,6 +65,7 @@
         "passes a clean pull request when a rename migration already sits on master",
         "ignores a rename migration that landed on master after the pull request branched",
         "passes a pull request that git-moves an existing clean migration",
+        "passes an added executable migration",
         "passes a migration with no column rename or retype: \"ALTER TABLE t RENAME TO u;\\\\n\"",
         "passes a migration with no column rename or retype: \"ALTER TABLE t RENAME CONSTRAINT a TO b;\\\\n\"",
         "passes a migration with no column rename or retype: \"ALTER INDEX i RENAME TO j;\\\\n\"",
@@ -77,8 +84,7 @@
         "passes a migration with no column rename or retype: \"ALTER TABLE type ADD COLUMN c int;\\\\n\"",
         "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER CONSTRAINT type DEFERRABLE;\\\\n\"",
         "ignores a rename or retype that sits in a comment",
-        "passes RAISE message text",
-        "passes COMMENT ON text",
+        "passes an E-string holding an escaped backslash then n",
         "ignores a comment inside a dollar-quoted body",
         "passes a dollar-quoted text body with an apostrophe",
         "lexes $1, a$b$ identifiers, plain backslashes, E strings and U& strings correctly"
@@ -98,6 +104,7 @@
         "--base <ref> fails when HEAD adds a rename migration",
         "grades the temp repo even when GIT_DIR points at another repository",
         "fails a rename migration when the guard runs from a subdirectory",
+        "exits 2 when an added migration is a symlink",
         "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN a TO b;\\\\n\"",
         "fails a migration that renames a column: \"alter table t rename column a to b;\\\\n\"",
         "fails a migration that renames a column: \"ALTER TABLE t RENAME a TO b;\\\\n\"",
@@ -117,6 +124,12 @@
         "fails positional format placeholders",
         "fails a U& escaped identifier",
         "fails a quoted name with no whitespace around it",
+        "fails RAISE message text that reads like a retype",
+        "fails COMMENT ON text that reads like a rename",
+        "fails dynamic DDL in an E-string with escapes",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails a U& identifier with UESCAPE",
+        "fails format placeholders with a flag or width",
         "fails EXECUTE DDL after a RAISE statement",
         "fails EXECUTE DDL after a quoted dash string in a body",
         "fails a rename that follows a double dash inside a string, identifier or dollar quote",
@@ -153,6 +166,8 @@
         "fails a git-moved migration whose content gains a rename",
         "reports a migration path with a space and unicode intact",
         "fails a rename migration when the guard runs from a subdirectory",
+        "exits 2 when an added migration is a symlink",
+        "passes an added executable migration",
         "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN a TO b;\\\\n\"",
         "fails a migration that renames a column: \"alter table t rename column a to b;\\\\n\"",
         "fails a migration that renames a column: \"ALTER TABLE t RENAME a TO b;\\\\n\"",
@@ -190,8 +205,13 @@
         "fails positional format placeholders",
         "fails a U& escaped identifier",
         "fails a quoted name with no whitespace around it",
-        "passes RAISE message text",
-        "passes COMMENT ON text",
+        "fails RAISE message text that reads like a retype",
+        "fails COMMENT ON text that reads like a rename",
+        "fails dynamic DDL in an E-string with escapes",
+        "passes an E-string holding an escaped backslash then n",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails a U& identifier with UESCAPE",
+        "fails format placeholders with a flag or width",
         "ignores a comment inside a dollar-quoted body",
         "passes a dollar-quoted text body with an apostrophe",
         "fails EXECUTE DDL after a RAISE statement",
@@ -219,6 +239,7 @@
       "expectRed": [
         "--base with an unresolvable ref exits 2, never 0",
         "--base-merge-parent exits 2 on a checkout with no second parent",
+        "exits 2 when an added migration is a symlink",
         "exits 2 on an unterminated block comment or string"
       ]
     },
@@ -245,6 +266,8 @@
         "--base <ref> fails when HEAD adds a rename migration",
         "grades the temp repo even when GIT_DIR points at another repository",
         "fails a rename migration when the guard runs from a subdirectory",
+        "exits 2 when an added migration is a symlink",
+        "passes an added executable migration",
         "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN a TO b;\\\\n\"",
         "fails a migration that renames a column: \"alter table t rename column a to b;\\\\n\"",
         "fails a migration that renames a column: \"ALTER TABLE t RENAME a TO b;\\\\n\"",
@@ -282,8 +305,13 @@
         "fails positional format placeholders",
         "fails a U& escaped identifier",
         "fails a quoted name with no whitespace around it",
-        "passes RAISE message text",
-        "passes COMMENT ON text",
+        "fails RAISE message text that reads like a retype",
+        "fails COMMENT ON text that reads like a rename",
+        "fails dynamic DDL in an E-string with escapes",
+        "passes an E-string holding an escaped backslash then n",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails a U& identifier with UESCAPE",
+        "fails format placeholders with a flag or width",
         "ignores a comment inside a dollar-quoted body",
         "passes a dollar-quoted text body with an apostrophe",
         "fails EXECUTE DDL after a RAISE statement",
@@ -324,6 +352,11 @@
         "fails positional format placeholders",
         "fails a U& escaped identifier",
         "fails a quoted name with no whitespace around it",
+        "fails COMMENT ON text that reads like a rename",
+        "fails dynamic DDL in an E-string with escapes",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails a U& identifier with UESCAPE",
+        "fails format placeholders with a flag or width",
         "fails EXECUTE DDL after a RAISE statement",
         "fails EXECUTE DDL after a quoted dash string in a body",
         "fails a rename that follows a double dash inside a string, identifier or dollar quote",
@@ -350,6 +383,9 @@
         "fails positional format placeholders",
         "fails a U& escaped identifier",
         "fails a quoted name with no whitespace around it",
+        "fails RAISE message text that reads like a retype",
+        "fails dynamic DDL in an E-string with escapes",
+        "fails format placeholders with a flag or width",
         "fails dynamic DDL inside a string or a DO block"
       ]
     },
@@ -388,7 +424,8 @@
       "expectRed": [
         "fails a migration that renames a column: \"ALTER TABLE t RENAME a TO b;\\\\n\"",
         "fails a migration that renames a column: \"ALTER TABLE t RENAME columns TO c;\\\\n\"",
-        "fails a quoted name with no whitespace around it"
+        "fails a quoted name with no whitespace around it",
+        "fails COMMENT ON text that reads like a rename"
       ]
     },
     {
@@ -397,7 +434,8 @@
       "replace": "alter\\\\s+(?:column|attribute)${PRE}",
       "expectRed": [
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
-        "fails a migration that retypes a column: \"ALTER TABLE t ALTER policy TYPE int;\\\\n\""
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER policy TYPE int;\\\\n\"",
+        "fails RAISE message text that reads like a retype"
       ]
     },
     {
@@ -423,6 +461,11 @@
         "fails positional format placeholders",
         "fails a U& escaped identifier",
         "fails a quoted name with no whitespace around it",
+        "fails COMMENT ON text that reads like a rename",
+        "fails dynamic DDL in an E-string with escapes",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails a U& identifier with UESCAPE",
+        "fails format placeholders with a flag or width",
         "fails EXECUTE DDL after a RAISE statement",
         "fails EXECUTE DDL after a quoted dash string in a body",
         "fails a rename that follows a double dash inside a string, identifier or dollar quote",
@@ -454,8 +497,7 @@
       "expectRed": [
         "passes a pull request whose added migration mentions a rename only in a comment",
         "ignores a rename or retype that sits in a comment",
-        "passes RAISE message text",
-        "passes COMMENT ON text",
+        "fails dynamic DDL in an E-string with escapes",
         "ignores a comment inside a dollar-quoted body",
         "lexes $1, a$b$ identifiers, plain backslashes, E strings and U& strings correctly",
         "exits 2 on an unterminated block comment or string"
@@ -463,11 +505,17 @@
     },
     {
       "id": "single-quote-strings-blanked",
-      "find": "      else out += sql.slice(i, j + 1)\n",
-      "replace": "      else out += ' '.repeat(j + 1 - i)\n",
+      "find": "out += backslashEscapes ? `'${decodeEString(sql.slice(i + 1, j))}'` : sql.slice(i, j + 1)",
+      "replace": "out += ' '.repeat(j + 1 - i)",
       "expectRed": [
         "passes a migration with no column rename or retype: \"ALTER TYPE mood RENAME VALUE 'sad' TO 'unhappy';\\\\n\"",
         "fails positional format placeholders",
+        "fails RAISE message text that reads like a retype",
+        "fails COMMENT ON text that reads like a rename",
+        "fails dynamic DDL in an E-string with escapes",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails a U& identifier with UESCAPE",
+        "fails format placeholders with a flag or width",
         "fails EXECUTE DDL after a RAISE statement",
         "fails EXECUTE DDL after a quoted dash string in a body",
         "fails dynamic DDL inside a string or a DO block",
@@ -479,6 +527,9 @@
       "find": "out += tag[0] + inner + tag[0]",
       "replace": "out += ' '.repeat(close + tag[0].length - i)",
       "expectRed": [
+        "fails RAISE message text that reads like a retype",
+        "fails dynamic DDL in an E-string with escapes",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
         "fails EXECUTE DDL after a RAISE statement",
         "fails EXECUTE DDL after a quoted dash string in a body",
         "fails dynamic DDL inside a string or a DO block"
@@ -543,10 +594,12 @@
     },
     {
       "id": "format-placeholders-dropped",
-      "find": "|%(?:\\\\d+\\\\$)?[IsL])",
+      "find": "|%(?:\\\\d+\\\\$)?-?(?:\\\\d+|\\\\*(?:\\\\d+\\\\$)?)?[IsL])",
       "replace": ")",
       "expectRed": [
         "fails positional format placeholders",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails format placeholders with a flag or width",
         "fails format() DDL whose names are placeholders"
       ]
     },
@@ -572,15 +625,15 @@
     },
     {
       "id": "positional-placeholder-dropped",
-      "find": "%(?:\\\\d+\\\\$)?[IsL]",
-      "replace": "%[IsL]",
+      "find": "%(?:\\\\d+\\\\$)?-?",
+      "replace": "%-?",
       "expectRed": ["fails positional format placeholders"]
     },
     {
       "id": "u-ampersand-ident-dropped",
-      "find": "[uU]&\"(?:[^\"]|\"\")+\"|",
+      "find": "[uU]&\"(?:[^\"]|\"\")+\"(?:\\\\s+uescape\\\\s+\\\\x27[^\\\\x27]\\\\x27)?|",
       "replace": "",
-      "expectRed": ["fails a U& escaped identifier"]
+      "expectRed": ["fails a U& escaped identifier", "fails a U& identifier with UESCAPE"]
     },
     {
       "id": "quoted-ident-needs-whitespace",
@@ -592,7 +645,10 @@
       "id": "dollar-body-comments-kept",
       "find": "inner = blankComments(body)",
       "replace": "inner = body",
-      "expectRed": ["passes RAISE message text", "ignores a comment inside a dollar-quoted body"]
+      "expectRed": [
+        "fails dynamic DDL in an E-string with escapes",
+        "ignores a comment inside a dollar-quoted body"
+      ]
     },
     {
       "id": "dollar-body-lexer-error-fatal",
@@ -601,16 +657,34 @@
       "expectRed": ["passes a dollar-quoted text body with an apostrophe"]
     },
     {
-      "id": "raise-comment-strings-scanned",
-      "find": "if (/(?:^|[\\s(])(?:raise|comment\\s+on)\\b/i.test(",
-      "replace": "if (false && /(?:^|[\\s(])(?:raise|comment\\s+on)\\b/i.test(",
-      "expectRed": ["passes RAISE message text", "passes COMMENT ON text"]
+      "id": "estring-escapes-kept",
+      "find": "backslashEscapes ? `'${decodeEString(sql.slice(i + 1, j))}'` : sql.slice(i, j + 1)",
+      "replace": "sql.slice(i, j + 1)",
+      "expectRed": ["fails dynamic DDL in an E-string with escapes"]
     },
     {
-      "id": "raise-blanking-spans-statements",
-      "find": "out.slice(out.lastIndexOf(';') + 1)",
-      "replace": "out",
-      "expectRed": ["fails EXECUTE DDL after a RAISE statement"]
+      "id": "estring-other-char-kept",
+      "find": "let text = c\n",
+      "replace": "let text = `\\\\${c}`\n",
+      "expectRed": ["fails dynamic DDL in an E-string with escapes"]
+    },
+    {
+      "id": "uescape-dropped",
+      "find": "(?:\\\\s+uescape\\\\s+\\\\x27[^\\\\x27]\\\\x27)?",
+      "replace": "",
+      "expectRed": ["fails a U& identifier with UESCAPE"]
+    },
+    {
+      "id": "placeholder-flag-dropped",
+      "find": "-?(?:\\\\d+|\\\\*(?:\\\\d+\\\\$)?)?[IsL]",
+      "replace": "[IsL]",
+      "expectRed": ["fails format placeholders with a flag or width"]
+    },
+    {
+      "id": "symlink-mode-unchecked",
+      "find": "if (mode !== '100644' && mode !== '100755')",
+      "replace": "if (false)",
+      "expectRed": ["exits 2 when an added migration is a symlink"]
     },
     {
       "id": "import-guard-argv-unchecked",

@@ -160,15 +160,22 @@ test('fails a quoted name with no whitespace around it', () => {
   assertFinding('ALTER TABLE t RENAME"a"TO"b";\n')
 })
 
-// GROUP: check-migration-column-steps-always-passes, base-is-origin-master, z-flag-dropped
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, retype-regex-dropped, alter-column-keyword-required,
+// single-quote-strings-blanked, dollar-quote-bodies-blanked
 test('fails RAISE message text that reads like a retype', () =>
   assertFinding("DO $$ BEGIN RAISE EXCEPTION 'cannot alter the type'; END $$;\n"))
 
-// GROUP: check-migration-column-steps-always-passes, base-is-origin-master, z-flag-dropped
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, rename-regex-dropped, rename-column-keyword-required,
+// case-insensitive-flag-dropped, single-quote-strings-blanked
 test('fails COMMENT ON text that reads like a rename', () =>
   assertFinding("COMMENT ON COLUMN t.c IS 'Rename foo to bar later';\n"))
 
-// GROUP: check-migration-column-steps-always-passes, base-is-origin-master, z-flag-dropped
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, rename-regex-dropped, retype-regex-dropped, case-insensitive-flag-dropped,
+// comment-blanking-off, single-quote-strings-blanked, dollar-quote-bodies-blanked,
+// dollar-body-comments-kept, estring-escapes-kept, estring-other-char-kept
 test('fails dynamic DDL in an E-string with escapes', () => {
   assertFinding("DO $$ BEGIN EXECUTE E'ALTER TABLE t\\nRENAME COLUMN a TO b'; END $$;\n")
   assertFinding("DO $$ BEGIN EXECUTE E'ALTER TABLE t ALTER COLUMN a\\tTYPE int'; END $$;\n")
@@ -181,17 +188,23 @@ test('fails dynamic DDL in an E-string with escapes', () => {
 test('passes an E-string holding an escaped backslash then n', () =>
   assertClean("SELECT E'\\\\n';\n"))
 
-// GROUP: check-migration-column-steps-always-passes, base-is-origin-master, z-flag-dropped
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, rename-regex-dropped, case-insensitive-flag-dropped,
+// single-quote-strings-blanked, dollar-quote-bodies-blanked, format-placeholders-dropped
 test('fails DDL in a string after a JOIN comment ON in the same statement', () =>
   assertFinding(
     "DO $$ DECLARE r record; BEGIN FOR r IN SELECT c.x FROM t JOIN comment ON comment.id = t.id LOOP EXECUTE format('ALTER TABLE %I RENAME COLUMN %I TO %I', r.x, 'a', 'b'); END LOOP; END $$;\n",
   ))
 
-// GROUP: check-migration-column-steps-always-passes, base-is-origin-master, z-flag-dropped
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, rename-regex-dropped, case-insensitive-flag-dropped,
+// single-quote-strings-blanked, u-ampersand-ident-dropped, uescape-dropped
 test('fails a U& identifier with UESCAPE', () =>
   assertFinding('ALTER TABLE t RENAME COLUMN U&"d!0061t" UESCAPE \'!\' TO b;\n'))
 
-// GROUP: check-migration-column-steps-always-passes, base-is-origin-master, z-flag-dropped
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, rename-regex-dropped, retype-regex-dropped, case-insensitive-flag-dropped,
+// single-quote-strings-blanked, format-placeholders-dropped, placeholder-flag-dropped
 test('fails format placeholders with a flag or width', () => {
   assertFinding("SELECT format('ALTER TABLE %I RENAME COLUMN %-I TO %I', t, a, b);\n")
   assertFinding("SELECT format('ALTER TABLE %I ALTER COLUMN %10I TYPE int', t, a);\n")
@@ -214,7 +227,7 @@ test('passes a dollar-quoted text body with an apostrophe', () => assertClean("S
 
 // GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
 // z-flag-dropped, rename-regex-dropped, case-insensitive-flag-dropped,
-// single-quote-strings-blanked, dollar-quote-bodies-blanked, raise-blanking-spans-statements
+// single-quote-strings-blanked, dollar-quote-bodies-blanked
 test('fails EXECUTE DDL after a RAISE statement', () =>
   assertFinding(
     "DO $$ BEGIN IF x THEN RAISE NOTICE 'a'; END IF; EXECUTE 'ALTER TABLE t RENAME COLUMN a TO b'; END $$;\n",

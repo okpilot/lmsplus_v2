@@ -220,7 +220,8 @@ test('fails a rename migration when the guard runs from a subdirectory', () => {
   assertFinding(res)
 })
 
-// GROUP: check-migration-column-steps-always-passes, base-is-origin-master
+// GROUP: status-a-dropped, base-is-origin-master, git-failure-swallowed, z-flag-dropped,
+// symlink-mode-unchecked
 test('exits 2 when an added migration is a symlink', () => {
   const res = gradePr((r) => {
     r.write('sql/rename.sql', RENAME)
@@ -231,7 +232,7 @@ test('exits 2 when an added migration is a symlink', () => {
   assert.ok(res.stderr.includes(ADDED), res.stderr)
 })
 
-// GROUP: check-migration-column-steps-always-blocks, base-is-origin-master
+// GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped
 test('passes an added executable migration', () => {
   const res = gradePr((r) => {
     r.write(ADDED, 'create table u (id int);\n')
