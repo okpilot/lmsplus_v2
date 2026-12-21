@@ -1,0 +1,204 @@
+import { describe, expect, it } from 'vitest'
+import { psql } from './psql'
+
+/**
+ * Every SECURITY DEFINER function that `authenticated` can call refuses a caller with no login and
+ * a deactivated caller (#2251). Limits: this proves no organisation scope, owner scope or result.
+ */
+
+type Caller = 'nobody' | 'deactivated' | 'active'
+type Outcome = { raised: boolean; text: string }
+type Fn = { sig: string; name: string; outcomes: Record<Caller, Outcome> }
+
+/** Real values for functions that check their input before the caller. `$caller` = the caller's id. */
+const ARGS: Record<string, Record<string, string>> = {
+  claim_quiz_session: { p_device_id: '11111111-1111-4111-8111-111111111111' },
+  resume_saved_quiz: { p_device_id: '11111111-1111-4111-8111-111111111111' },
+  get_daily_activity: { p_student_id: '$caller' },
+  get_subject_scores: { p_student_id: '$caller' },
+  start_quiz_session: { p_mode: 'smart_review' },
+}
+
+/** Functions that answer false and do not raise. */
+const ANSWERS_FALSE = ['is_admin']
+
+const NOT_LOGGED_IN = /^not[ _]authenticated$/i
+
+/** Whole messages: a message that holds an id never matches. */
+const REFUSALS = [
+  'user_not_found_or_inactive',
+  'user not found or inactive',
+  'User not found',
+  'admin_not_found',
+  'not_admin',
+  'not_staff',
+  'forbidden',
+]
+
+const MARKER = 'caller-refusal-probe'
+const CONTROL = 'caller_refusal_control_'
+
+const LOGIN_CHECK = `IF auth.uid() IS NULL THEN RAISE EXCEPTION 'not_authenticated'; END IF;`
+const IS_ACTIVE = 'EXISTS (SELECT 1 FROM users u WHERE u.id = auth.uid() AND u.deleted_at IS NULL)'
+const ACTIVE_CHECK = `IF NOT ${IS_ACTIVE} THEN RAISE EXCEPTION 'user_not_found_or_inactive'; END IF;`
+
+const CONTROL_BODIES: Record<string, string> = {
+  green: `${LOGIN_CHECK} ${ACTIVE_CHECK}`,
+  no_login_check: ACTIVE_CHECK,
+  no_active_check: LOGIN_CHECK,
+  no_active_check_echoes_id: `${LOGIN_CHECK} RAISE EXCEPTION 'user % not found', auth.uid();`,
+  refuses_active_too: `${LOGIN_CHECK} RAISE EXCEPTION 'forbidden';`,
+}
+
+const CONTROLS_SQL = Object.entries(CONTROL_BODIES)
+  .map(
+    ([name, body]) => `
+CREATE FUNCTION public.${CONTROL}${name}() RETURNS void LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, pg_temp AS $control$ BEGIN ${body} END $control$;
+GRANT EXECUTE ON FUNCTION public.${CONTROL}${name}() TO authenticated;`,
+  )
+  .join('\n')
+
+const CALLERS_SQL = `
+CREATE TEMP TABLE probe_caller (caller text, id uuid) ON COMMIT DROP;
+INSERT INTO probe_caller
+VALUES ('nobody', NULL), ('deactivated', gen_random_uuid()), ('active', gen_random_uuid());
+INSERT INTO auth.users (id, email)
+SELECT id, id || '@${MARKER}.invalid' FROM probe_caller WHERE id IS NOT NULL;
+WITH org AS (
+  INSERT INTO public.organizations (name, slug)
+  VALUES ('${MARKER}', '${MARKER}-' || gen_random_uuid()) RETURNING id)
+INSERT INTO public.users (id, organization_id, email, full_name, role, deleted_at)
+SELECT c.id, org.id, c.id || '@${MARKER}.invalid', '${MARKER}', 'admin',
+       CASE WHEN c.caller = 'deactivated' THEN now() END
+FROM probe_caller c, org WHERE c.id IS NOT NULL;`
+
+const FUNCTIONS_SQL = `
+CREATE TEMP TABLE probe_fn ON COMMIT DROP AS
+SELECT p.oid, p.oid::regprocedure::text AS sig, p.proname::text AS name,
+       p.proargtypes AS types, p.proargnames AS names
+FROM pg_proc p
+WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef
+  AND p.prorettype <> 'trigger'::regtype
+  AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+  AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                  WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e');`
+
+/** Each call ends in an exception (ZZ001 when the function returned), so its sub-transaction is undone. */
+const CALLS_SQL = `
+CREATE TEMP TABLE probe_result (sig text, name text, caller text, raised boolean, message text)
+ON COMMIT DROP;
+DO $probe$
+DECLARE r record; v_state text; v_text text;
+BEGIN
+  FOR r IN
+    SELECT f.sig, f.name, c.caller, c.id,
+      format('SELECT format(''%%s'', r) FROM public.%I(%s) r', f.name, (
+        SELECT string_agg(format('%L::%s', CASE v.value WHEN '$caller' THEN c.id::text ELSE v.value END,
+                                 format_type(a.t, NULL)), ', ' ORDER BY a.n)
+        FROM unnest(f.types) WITH ORDINALITY a(t, n),
+             LATERAL (SELECT $args$${JSON.stringify(ARGS)}$args$::jsonb
+                             -> f.name ->> f.names[a.n] AS value) v)) AS call
+    FROM probe_fn f CROSS JOIN probe_caller c
+  LOOP
+    BEGIN
+      PERFORM set_config('request.jwt.claims', jsonb_strip_nulls(
+        jsonb_build_object('role', 'authenticated', 'sub', r.id))::text, true);
+      SET LOCAL ROLE authenticated;
+      EXECUTE r.call INTO v_text;
+      RAISE EXCEPTION USING ERRCODE = 'ZZ001', MESSAGE = coalesce(v_text, 'no row');
+    EXCEPTION WHEN OTHERS THEN
+      GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_text = MESSAGE_TEXT;
+    END;
+    INSERT INTO probe_result VALUES (r.sig, r.name, r.caller, v_state <> 'ZZ001', v_text);
+  END LOOP;
+END $probe$;`
+
+const REPORT_SQL = `
+SELECT json_agg(f) FROM (
+  SELECT sig, name,
+         json_object_agg(caller, json_build_object('raised', raised, 'text', message)) AS outcomes
+  FROM probe_result GROUP BY sig, name ORDER BY sig) f;`
+
+const PROBE_SQL = `
+BEGIN;
+SET LOCAL client_min_messages = error;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+${CALLERS_SQL}
+${CONTROLS_SQL}
+${FUNCTIONS_SQL}
+${CALLS_SQL}
+${REPORT_SQL}
+ROLLBACK;`
+
+function probe(): Fn[] {
+  const { out, err } = psql(PROBE_SQL)
+  if (err) throw new Error(`probe failed: ${err}`)
+  return JSON.parse(out)
+}
+
+/** The callers that a function does not refuse. */
+function admitted({ name, outcomes }: Fn): Caller[] {
+  const { nobody, deactivated, active } = outcomes
+  if (ANSWERS_FALSE.includes(name)) {
+    const answers = (o: Outcome, value: string) => !o.raised && o.text === value
+    const callers: Caller[] = []
+    if (!answers(nobody, 'f')) callers.push('nobody')
+    if (!answers(deactivated, 'f')) callers.push('deactivated')
+    if (!answers(active, 't')) callers.push('active')
+    return callers
+  }
+  const callers: Caller[] = []
+  if (!nobody.raised || !NOT_LOGGED_IN.test(nobody.text)) callers.push('nobody')
+  const sameAsActive = active.raised && active.text === deactivated.text
+  if (!deactivated.raised || !REFUSALS.includes(deactivated.text) || sameAsActive) {
+    callers.push('deactivated')
+  }
+  return callers
+}
+
+function describeFailures(fn: Fn): string[] {
+  return admitted(fn).map((caller) => {
+    const { raised, text } = fn.outcomes[caller]
+    return `${fn.sig} | ${caller} | ${raised ? 'raised' : 'returned'}: ${text}`
+  })
+}
+
+describe('SECURITY DEFINER functions that authenticated can call', () => {
+  const all = probe()
+  const controls = all.filter((fn) => fn.name.startsWith(CONTROL))
+  const live = all.filter((fn) => !fn.name.startsWith(CONTROL))
+
+  it('refuse a caller with no login and a deactivated caller', () => {
+    expect(live.length).toBeGreaterThan(0)
+    expect(live.flatMap(describeFailures)).toEqual([])
+  })
+
+  it('are reported for the right caller when a check is missing', () => {
+    const reported = controls.map((fn) => [fn.name.slice(CONTROL.length), admitted(fn)])
+    expect(Object.fromEntries(reported)).toEqual({
+      green: [],
+      no_login_check: ['nobody'],
+      no_active_check: ['deactivated'],
+      no_active_check_echoes_id: ['deactivated'],
+      refuses_active_too: ['deactivated'],
+    })
+  })
+
+  it('include each function that has an exception in this file', () => {
+    const names = new Set(live.map((fn) => fn.name))
+    const listed = [...Object.keys(ARGS), ...ANSWERS_FALSE]
+    expect(listed.filter((name) => !names.has(name))).toEqual([])
+  })
+
+  it('leave no probe user, organisation or control function in the database', () => {
+    expect(controls).toHaveLength(Object.keys(CONTROL_BODIES).length)
+    const left = psql(`
+SELECT (SELECT count(*) FROM auth.users WHERE email LIKE '%@${MARKER}.invalid')
+     + (SELECT count(*) FROM public.users WHERE email LIKE '%@${MARKER}.invalid')
+     + (SELECT count(*) FROM public.organizations WHERE slug LIKE '${MARKER}-%')
+     + (SELECT count(*) FROM pg_proc WHERE starts_with(proname, '${CONTROL}'));`)
+    expect(left).toEqual({ out: '0', err: '' })
+  })
+})
