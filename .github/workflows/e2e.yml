@@ -316,6 +316,9 @@ jobs:
       - name: Wait for Supabase readiness
         run: bash .github/scripts/wait-for-supabase.sh
 
+      - name: Function signature transitions guard
+        run: node .claude/hooks/check-function-transitions.mjs
+
       # Check-id: CHK-DB-04 — Fails CI when the committed database types differ from the local schema
       - name: Verify generated DB types are committed
         run: |

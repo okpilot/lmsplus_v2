@@ -65,6 +65,21 @@
       "enforces": []
     },
     {
+      "id": "CHK-DB-07",
+      "description": "Fails CI when two public functions share a name without a recorded signature transition",
+      "file": ".claude/hooks/check-function-transitions.mjs",
+      "kind": "guard",
+      "runs": [
+        ".github/workflows/e2e.yml job integration-tests step Function signature transitions guard"
+      ],
+      "tests": [
+        ".claude/hooks/check-function-transitions.test.mjs",
+        ".claude/hooks/check-function-transitions.repo.test.mjs"
+      ],
+      "tags": ["database"],
+      "enforces": []
+    },
+    {
       "id": "CHK-DOC-01",
       "description": "Blocks a file path written in prose that does not resolve",
       "file": ".claude/hooks/check-prose-paths.mjs",

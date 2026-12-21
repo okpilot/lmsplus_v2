@@ -126,6 +126,13 @@
         ".claude/hooks/check-prose-paths.repo.test.mjs"
       ]
     },
+    ".claude/hooks/check-function-transitions.mjs": {
+      "base": "check-function-transitions",
+      "suites": [
+        ".claude/hooks/check-function-transitions.test.mjs",
+        ".claude/hooks/check-function-transitions.repo.test.mjs"
+      ]
+    },
     ".claude/hooks/check-md-allowlist.mjs": {
       "base": "check-md-allowlist",
       "suites": [

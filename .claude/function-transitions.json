@@ -1,0 +1,4 @@
+{
+  "_": "R-MIG-03 transitions: a public function name with two signatures needs one entry per old signature {name, old, new, dropRelease}; old/new are pg_get_function_identity_arguments strings, dropRelease is vX.Y.Z. Remove an entry when its old function is dropped.",
+  "transitions": []
+}
