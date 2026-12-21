@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { psql } from './psql'
 
 /**
- * Every SECURITY DEFINER function that `authenticated` can call refuses a caller with no login and
- * a deactivated caller (#2251). Limits: this proves no organisation scope, owner scope or result.
+ * Every SECURITY DEFINER function in schema `public` that `authenticated` can call refuses a caller
+ * with no login and a deactivated caller (#2251). Trigger and extension functions are excluded.
+ * Limits: one set of arguments for each function, NULL unless ARGS names it. This proves no
+ * organisation scope, owner scope or result.
  */
 
 type Caller = 'nobody' | 'deactivated' | 'active'
