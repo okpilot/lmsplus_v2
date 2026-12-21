@@ -148,6 +148,13 @@
         ".claude/hooks/check-decisions-ledger.base.test.mjs"
       ]
     },
+    ".claude/hooks/check-migration-immutable.mjs": {
+      "base": "check-migration-immutable",
+      "suites": [
+        ".claude/hooks/check-migration-immutable.test.mjs",
+        ".claude/hooks/check-migration-immutable.repo.test.mjs"
+      ]
+    },
     ".claude/hooks/check-docs-freshness.mjs": {
       "base": "check-docs-freshness",
       "suites": [
