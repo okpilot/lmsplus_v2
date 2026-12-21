@@ -98,6 +98,22 @@ const ESCAPE_DIGITS = {
   U: [/^[0-9a-f]{8}/i, 16],
 }
 
+/** `{ text, used }` for the escape at `i` (a backslash) of an E'…' body: its text and its source length. */
+function decodeEscape(body, i) {
+  const c = body[i + 1]
+  if (c in SIMPLE_ESCAPES) return { text: SIMPLE_ESCAPES[c], used: 2 }
+  const octal = /^[0-7]{1,3}/.exec(body.slice(i + 1, i + 4))
+  if (octal)
+    return {
+      text: String.fromCodePoint(Number.parseInt(octal[0], 8)),
+      used: 1 + octal[0].length,
+    }
+  const digits = ESCAPE_DIGITS[c]?.[0].exec(body.slice(i + 2, i + 10))
+  const code = digits ? Number.parseInt(digits[0], 16) : Number.POSITIVE_INFINITY
+  if (code <= 0x10ffff) return { text: String.fromCodePoint(code), used: 2 + digits[0].length }
+  return { text: c, used: 2 }
+}
+
 /** Decode the body of an E'…' string in one pass. An LF made by an escape reads as CR: it ends a `--` comment and the LF count stays. A raw LF stays. */
 export function decodeEString(body) {
   let out = ''
@@ -107,24 +123,8 @@ export function decodeEString(body) {
       out += body[i++]
       continue
     }
-    const c = body[i + 1]
-    const rest = body.slice(i + 2)
-    const octal = /^[0-7]{1,3}/.exec(body.slice(i + 1))
-    const digits = ESCAPE_DIGITS[c]?.[0].exec(rest)
-    let text = c
-    let used = 2
-    if (c in SIMPLE_ESCAPES) text = SIMPLE_ESCAPES[c]
-    else if (octal) {
-      text = String.fromCodePoint(Number.parseInt(octal[0], 8))
-      used = 1 + octal[0].length
-    } else if (digits) {
-      const code = Number.parseInt(digits[0], 16)
-      if (code <= 0x10ffff) {
-        text = String.fromCodePoint(code)
-        used = 2 + digits[0].length
-      }
-    }
-    out += text === '\n' && c !== '\n' ? '\r' : text
+    const { text, used } = decodeEscape(body, i)
+    out += text === '\n' && body[i + 1] !== '\n' ? '\r' : text
     i += used
   }
   return out
@@ -145,6 +145,109 @@ function closingQuote(sql, from, backslashEscapes) {
   return j
 }
 
+// Each reader below takes the index where its token starts and returns `{ text, end }`: the text to
+// keep and the index after the token.
+
+/** A `--` comment as spaces. */
+function blankLineComment(sql, start) {
+  const lf = sql.indexOf('\n', start)
+  const cr = sql.indexOf('\r', start)
+  let end = lf === -1 ? cr : cr === -1 ? lf : Math.min(lf, cr)
+  if (end === -1) end = sql.length
+  return { text: ' '.repeat(end - start), end }
+}
+
+/** A nested block comment as spaces, newlines kept. Throws when it is unterminated. */
+function blankBlockComment(sql, start) {
+  let text = ''
+  let depth = 0
+  let i = start
+  while (i < sql.length) {
+    const two = sql.slice(i, i + 2)
+    if (two === '/*' || two === '*/') {
+      if (two === '/*') depth++
+      else depth--
+      text += '  '
+      i += 2
+      if (depth === 0) break
+    } else {
+      text += sql[i] === '\n' ? '\n' : ' '
+      i++
+    }
+  }
+  if (depth !== 0) throw new Error('unterminated block comment')
+  return { text, end: i }
+}
+
+/** True when the prefix of the literal at `start` ends with `letter` as a word of its own. */
+function hasPrefix(sql, start, letter) {
+  return letter.test(sql[start - 1] ?? '') && !IDENT_CHAR.test(sql[start - 2] ?? ' ')
+}
+
+/** A string literal, joined with its continuations; E-string escapes decoded. Throws `UngradableError` on `U&'…'`. */
+function readStringLiteral(sql, start) {
+  if (sql[start - 1] === '&' && hasPrefix(sql, start - 1, /[uU]/))
+    throw new UngradableError("U&'…' string literal cannot be graded; write it as E'…'")
+  const backslashEscapes = hasPrefix(sql, start, /[eE]/)
+  let j = closingQuote(sql, start + 1, backslashEscapes)
+  const parts = [sql.slice(start + 1, j)]
+  let gaps = ''
+  for (;;) {
+    CONTINUATION.lastIndex = j + 1
+    const gap = CONTINUATION.exec(sql)
+    if (!gap) break
+    const from = CONTINUATION.lastIndex
+    j = closingQuote(sql, from, backslashEscapes)
+    parts.push(sql.slice(from, j))
+    gaps += gap[0].replace(/[^\n]/g, '')
+  }
+  const body = parts.map((p) => (backslashEscapes ? decodeEString(p) : p)).join('')
+  return { text: `'${body}'${gaps}`, end: j + 1 }
+}
+
+/** A quoted name, unchanged. Throws when it is unterminated. */
+function readQuotedName(sql, start) {
+  let j = start + 1
+  while (j < sql.length) {
+    if (sql[j] !== '"') j++
+    else if (sql[j + 1] === '"') j += 2
+    else return { text: sql.slice(start, j + 1), end: j + 1 }
+  }
+  throw new Error('unterminated quoted identifier')
+}
+
+/** The body of a dollar quote with its comments blanked, or unchanged when the lexer cannot read it. */
+function blankDollarBody(body) {
+  try {
+    return blankComments(body)
+  } catch (e) {
+    if (e instanceof UngradableError) throw e
+    return body
+  }
+}
+
+/** A dollar-quoted string, or the single `$` when no quote opens here. Throws when it is unterminated. */
+function readDollar(sql, start) {
+  const opens = !IDENT_CHAR.test(sql[start - 1] ?? ' ')
+  const tag = opens ? DOLLAR_TAG.exec(sql.slice(start))?.[0] : undefined
+  if (!tag) return { text: '$', end: start + 1 }
+  const from = start + tag.length
+  const close = sql.indexOf(tag, from)
+  if (close === -1) throw new Error('unterminated dollar quote')
+  return { text: tag + blankDollarBody(sql.slice(from, close)) + tag, end: close + tag.length }
+}
+
+/** The token at `start`; a plain character is a token of its own. */
+function readToken(sql, start) {
+  const two = sql.slice(start, start + 2)
+  if (two === '--') return blankLineComment(sql, start)
+  if (two === '/*') return blankBlockComment(sql, start)
+  if (sql[start] === "'") return readStringLiteral(sql, start)
+  if (sql[start] === '"') return readQuotedName(sql, start)
+  if (sql[start] === '$') return readDollar(sql, start)
+  return { text: sql[start], end: start + 1 }
+}
+
 /**
  * Blank `--` and nested block comments with spaces, keep newlines. Join string literals that continue
  * on the next line.
@@ -153,90 +256,10 @@ function closingQuote(sql, from, backslashEscapes) {
 export function blankComments(sql) {
   let out = ''
   let i = 0
-  const n = sql.length
-  const copyUntil = (end) => {
-    out += sql.slice(i, end)
+  while (i < sql.length) {
+    const { text, end } = readToken(sql, i)
+    out += text
     i = end
-  }
-  while (i < n) {
-    const c = sql[i]
-    const two = sql.slice(i, i + 2)
-    if (two === '--') {
-      const lf = sql.indexOf('\n', i)
-      const cr = sql.indexOf('\r', i)
-      let end = lf === -1 ? cr : cr === -1 ? lf : Math.min(lf, cr)
-      if (end === -1) end = n
-      out += ' '.repeat(end - i)
-      i = end
-    } else if (two === '/*') {
-      let depth = 0
-      while (i < n) {
-        const t = sql.slice(i, i + 2)
-        if (t === '/*') {
-          depth++
-          out += '  '
-          i += 2
-        } else if (t === '*/') {
-          depth--
-          out += '  '
-          i += 2
-          if (depth === 0) break
-        } else {
-          out += sql[i] === '\n' ? '\n' : ' '
-          i++
-        }
-      }
-      if (depth !== 0) throw new Error('unterminated block comment')
-    } else if (c === "'") {
-      if (
-        sql[i - 1] === '&' &&
-        /[uU]/.test(sql[i - 2] ?? '') &&
-        !IDENT_CHAR.test(sql[i - 3] ?? ' ')
-      )
-        throw new UngradableError("U&'…' string literal cannot be graded; write it as E'…'")
-      const backslashEscapes =
-        /^[eE]$/.test(sql[i - 1] ?? '') && !IDENT_CHAR.test(sql[i - 2] ?? ' ')
-      let j = closingQuote(sql, i + 1, backslashEscapes)
-      const parts = [sql.slice(i + 1, j)]
-      let gaps = ''
-      for (;;) {
-        CONTINUATION.lastIndex = j + 1
-        const gap = CONTINUATION.exec(sql)
-        if (!gap) break
-        const from = CONTINUATION.lastIndex
-        j = closingQuote(sql, from, backslashEscapes)
-        parts.push(sql.slice(from, j))
-        gaps += gap[0].replace(/[^\n]/g, '')
-      }
-      const body = parts.map((p) => (backslashEscapes ? decodeEString(p) : p)).join('')
-      out += `'${body}'${gaps}`
-      i = j + 1
-    } else if (c === '"') {
-      let j = i + 1
-      for (;;) {
-        if (j >= n) throw new Error('unterminated quoted identifier')
-        if (sql[j] === '"') {
-          if (sql[j + 1] === '"') j += 2
-          else break
-        } else j++
-      }
-      copyUntil(j + 1)
-    } else if (c === '$' && !IDENT_CHAR.test(sql[i - 1] ?? ' ')) {
-      const tag = DOLLAR_TAG.exec(sql.slice(i))
-      if (tag) {
-        const close = sql.indexOf(tag[0], i + tag[0].length)
-        if (close === -1) throw new Error('unterminated dollar quote')
-        const body = sql.slice(i + tag[0].length, close)
-        let inner = body
-        try {
-          inner = blankComments(body)
-        } catch (e) {
-          if (e instanceof UngradableError) throw e
-        }
-        out += tag[0] + inner + tag[0]
-        i = close + tag[0].length
-      } else copyUntil(i + 1)
-    } else copyUntil(i + 1)
   }
   return out
 }
@@ -252,37 +275,31 @@ export function scan(sql) {
   return found
 }
 
+/** Added migrations of `base`..HEAD as `{ mode, path }[]`. */
+function addedMigrations(base) {
+  const range = ['-z', base, 'HEAD', '--', PATHSPEC]
+  return parseRaw(git(['diff', '--raw', '--no-renames', '--diff-filter=A', ...range]))
+}
+
+/** Findings `{ path, line, text }` for one added migration, read at HEAD. */
+function gradeFile({ path, mode }) {
+  try {
+    if (mode !== '100644' && mode !== '100755') throw new Error(`not a regular file (mode ${mode})`)
+    return scan(git(['show', `HEAD:${path}`])).map((f) => ({ path, ...f }))
+  } catch (e) {
+    throw new Error(`${path}: ${e.message}`)
+  }
+}
+
 function main() {
   const opts = parseArgs(argv.slice(2))
   if (!opts) {
     stderr.write(`${USAGE}\n`)
     return 2
   }
-  const findings = []
+  let findings
   try {
-    const base = resolveBase(opts)
-    const out = git([
-      'diff',
-      '--raw',
-      '--no-renames',
-      '--diff-filter=A',
-      '-z',
-      base,
-      'HEAD',
-      '--',
-      PATHSPEC,
-    ])
-    for (const { path, mode } of parseRaw(out)) {
-      let body
-      try {
-        if (mode !== '100644' && mode !== '100755')
-          throw new Error(`not a regular file (mode ${mode})`)
-        body = git(['show', `HEAD:${path}`])
-        for (const f of scan(body)) findings.push({ path, ...f })
-      } catch (e) {
-        throw new Error(`${path}: ${e.message}`)
-      }
-    }
+    findings = addedMigrations(resolveBase(opts)).flatMap(gradeFile)
   } catch (e) {
     stderr.write(`check-migration-column-steps: could not run: ${e.message}\n${USAGE}\n`)
     return 2

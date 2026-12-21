@@ -305,8 +305,8 @@
     },
     {
       "id": "z-flag-dropped",
-      "find": "      '-z',\n",
-      "replace": "",
+      "find": "const range = ['-z', base",
+      "replace": "const range = [base",
       "expectRed": [
         "fails a pull request that adds a migration renaming a column",
         "passes a pull request that adds a clean migration",
@@ -399,8 +399,8 @@
     },
     {
       "id": "reads-worktree-not-head",
-      "find": "body = git(['show', `HEAD:${path}`])",
-      "replace": "body = execFileSync('cat', [path], { encoding: 'utf8' })",
+      "find": "scan(git(['show', `HEAD:${path}`]))",
+      "replace": "scan(execFileSync('cat', [path], { encoding: 'utf8' }))",
       "expectRed": ["fails a rename migration when the guard runs from a subdirectory"]
     },
     {
@@ -624,8 +624,8 @@
     },
     {
       "id": "single-quote-strings-blanked",
-      "find": "out += `'${body}'${gaps}`",
-      "replace": "out += ' '.repeat(j + 1 - i)",
+      "find": "text: `'${body}'${gaps}`",
+      "replace": "text: ' '.repeat(j + 1 - start)",
       "expectRed": [
         "passes a migration with no column rename or retype: \"ALTER TYPE mood RENAME VALUE 'sad' TO 'unhappy';\\\\n\"",
         "fails positional format placeholders",
@@ -653,8 +653,8 @@
     },
     {
       "id": "dollar-quote-bodies-blanked",
-      "find": "out += tag[0] + inner + tag[0]",
-      "replace": "out += ' '.repeat(close + tag[0].length - i)",
+      "find": "text: tag + blankDollarBody(sql.slice(from, close)) + tag",
+      "replace": "text: ' '.repeat(close + tag.length - start)",
       "expectRed": [
         "fails RAISE message text that reads like a retype",
         "fails dynamic DDL in an E-string with escapes",
@@ -667,14 +667,14 @@
     },
     {
       "id": "block-comment-nesting-dropped",
-      "find": "          depth++\n",
-      "replace": "          depth = 1\n",
+      "find": "if (two === '/*') depth++",
+      "replace": "if (two === '/*') depth = 1",
       "expectRed": ["ignores a rename or retype that sits in a comment"]
     },
     {
       "id": "block-comment-newlines-not-kept",
-      "find": "out += sql[i] === '\\n' ? '\\n' : ' '",
-      "replace": "out += ' '",
+      "find": "text += sql[i] === '\\n' ? '\\n' : ' '",
+      "replace": "text += ' '",
       "expectRed": ["reports the line of the match after comments are blanked"]
     },
     {
@@ -710,7 +710,7 @@
     },
     {
       "id": "backslash-escapes-in-plain-strings",
-      "find": "const backslashEscapes =\n        /^[eE]$/.test(sql[i - 1] ?? '') && !IDENT_CHAR.test(sql[i - 2] ?? ' ')",
+      "find": "const backslashEscapes = hasPrefix(sql, start, /[eE]/)",
       "replace": "const backslashEscapes = true",
       "expectRed": ["lexes $1, a$b$ identifiers, plain backslashes and E strings correctly"]
     },
@@ -743,14 +743,14 @@
     },
     {
       "id": "unterminated-block-comment-passes",
-      "find": "      if (depth !== 0) throw new Error('unterminated block comment')\n",
+      "find": "  if (depth !== 0) throw new Error('unterminated block comment')\n",
       "replace": "",
       "expectRed": ["exits 2 on an unterminated block comment or string"]
     },
     {
       "id": "dollar-after-identifier-opens-quote",
-      "find": "c === '$' && !IDENT_CHAR.test(sql[i - 1] ?? ' ')",
-      "replace": "c === '$'",
+      "find": "const opens = !IDENT_CHAR.test(sql[start - 1] ?? ' ')",
+      "replace": "const opens = true",
       "expectRed": ["lexes $1, a$b$ identifiers, plain backslashes and E strings correctly"]
     },
     {
@@ -784,8 +784,8 @@
     },
     {
       "id": "dollar-body-comments-kept",
-      "find": "inner = blankComments(body)",
-      "replace": "inner = body",
+      "find": "return blankComments(body)",
+      "replace": "return body",
       "expectRed": [
         "fails dynamic DDL in an E-string with escapes",
         "ignores a comment inside a dollar-quoted body",
@@ -794,8 +794,8 @@
     },
     {
       "id": "dollar-body-lexer-error-fatal",
-      "find": "        try {\n          inner = blankComments(body)\n        } catch (e) {\n          if (e instanceof UngradableError) throw e\n        }\n",
-      "replace": "        inner = blankComments(body)\n",
+      "find": "    if (e instanceof UngradableError) throw e\n    return body\n",
+      "replace": "    throw e\n",
       "expectRed": ["passes a dollar-quoted text body with an apostrophe"]
     },
     {
@@ -811,8 +811,8 @@
     },
     {
       "id": "estring-other-char-kept",
-      "find": "let text = c\n",
-      "replace": "let text = `\\\\${c}`\n",
+      "find": "return { text: c, used: 2 }",
+      "replace": "return { text: `\\\\${c}`, used: 2 }",
       "expectRed": ["fails dynamic DDL in an E-string with escapes"]
     },
     {
@@ -845,7 +845,7 @@
     },
     {
       "id": "renames-not-disabled",
-      "find": "      '--no-renames',\n",
+      "find": "'--no-renames', ",
       "replace": "",
       "expectRed": ["fails a git-moved migration whose content gains a rename"]
     },
@@ -887,8 +887,8 @@
     },
     {
       "id": "line-comment-ends-at-lf-only",
-      "find": "      let end = lf === -1 ? cr : cr === -1 ? lf : Math.min(lf, cr)",
-      "replace": "      let end = sql.indexOf('\\n', i)",
+      "find": "let end = lf === -1 ? cr : cr === -1 ? lf : Math.min(lf, cr)",
+      "replace": "let end = sql.indexOf('\\n', start)",
       "expectRed": ["fails a rename after a line comment that ends at a carriage return"]
     },
     {
@@ -938,14 +938,14 @@
     },
     {
       "id": "unicode-string-ungraded",
-      "find": "sql[i - 1] === '&' &&",
+      "find": "sql[start - 1] === '&' &&",
       "replace": "false &&",
       "expectRed": ["exits 2 on a unicode-escape string literal"]
     },
     {
       "id": "unicode-error-swallowed-in-dollar-body",
-      "find": "if (e instanceof UngradableError) throw e\n        }\n        out +=",
-      "replace": "if (false) throw e\n        }\n        out +=",
+      "find": "if (e instanceof UngradableError) throw e",
+      "replace": "if (false) throw e",
       "expectRed": ["exits 2 on a unicode-escape string literal"]
     },
     {
@@ -975,8 +975,8 @@
     },
     {
       "id": "escaped-newline-reads-as-space",
-      "find": "out += text === '\\n' && c !== '\\n' ? '\\r' : text",
-      "replace": "out += text === '\\n' && c !== '\\n' ? ' ' : text",
+      "find": "out += text === '\\n' && body[i + 1] !== '\\n' ? '\\r' : text",
+      "replace": "out += text === '\\n' && body[i + 1] !== '\\n' ? ' ' : text",
       "expectRed": ["fails a rename or retype split by a comment inside a quoted string"]
     },
     {
