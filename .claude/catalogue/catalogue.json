@@ -65,6 +65,21 @@
       "enforces": []
     },
     {
+      "id": "CHK-DB-06",
+      "description": "Fails CI when a pull request adds a migration that renames or retypes a column in one step",
+      "file": ".claude/hooks/check-migration-column-steps.mjs",
+      "kind": "guard",
+      "runs": [
+        ".github/workflows/ci.yml job lint step Migration column-steps guard (PR commits, R-MIG-02)"
+      ],
+      "tests": [
+        ".claude/hooks/check-migration-column-steps.test.mjs",
+        ".claude/hooks/check-migration-column-steps.repo.test.mjs"
+      ],
+      "tags": ["database"],
+      "enforces": []
+    },
+    {
       "id": "CHK-DB-07",
       "description": "Fails CI when two public functions share a name without a recorded signature transition",
       "file": ".claude/hooks/check-function-transitions.mjs",

@@ -190,6 +190,13 @@
         ".claude/hooks/check-docs-freshness.status.test.mjs"
       ]
     },
+    ".claude/hooks/check-migration-column-steps.mjs": {
+      "base": "check-migration-column-steps",
+      "suites": [
+        ".claude/hooks/check-migration-column-steps.test.mjs",
+        ".claude/hooks/check-migration-column-steps.repo.test.mjs"
+      ]
+    },
     ".claude/hooks/guard-bash.js": {
       "base": "guard-bash",
       "suites": [
