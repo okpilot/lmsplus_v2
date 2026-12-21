@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
-import { requireRpcRows } from './guards'
+import { requireRpcResult, requireRpcRows } from './guards'
 import { createTestOrg, createTestUser, getAdminClient, getAuthenticatedClient } from './setup'
 
 // #1974: get_session_reports clamps p_limit (1..1000, default 10) and p_offset (>= 0).
@@ -17,6 +17,7 @@ describe('get_session_reports paging clamp', () => {
   let orgId = ''
   const userIds: string[] = []
   let student: SupabaseClient
+  let deletedId = ''
 
   async function page(args: { p_limit?: number | null; p_offset?: number | null }) {
     const { data, error } = await student.rpc('get_session_reports', {
@@ -58,11 +59,49 @@ describe('get_session_reports paging clamp', () => {
     }))
     const { error } = await admin.from('quiz_sessions').insert(rows)
     if (error) throw new Error(`seed sessions: ${error.message}`)
+    // Ended and newest, so only its deleted_at keeps it out of the list.
+    const deletedStart = base + SESSION_COUNT * 60_000
+    const { data: deleted, error: deletedError } = await admin
+      .from('quiz_sessions')
+      .insert({
+        organization_id: orgId,
+        student_id: studentId,
+        mode: 'quick_quiz',
+        config: { question_ids: [] },
+        total_questions: 3,
+        correct_count: 2,
+        score_percentage: 66.67,
+        started_at: new Date(deletedStart).toISOString(),
+        ended_at: new Date(deletedStart + 30_000).toISOString(),
+        deleted_at: new Date().toISOString(),
+      })
+      .select('id')
+      .single()
+    if (deletedError) throw new Error(`seed deleted session: ${deletedError.message}`)
+    deletedId = requireRpcResult<{ id: string }>(deleted, 'seed deleted session').id
     student = await getAuthenticatedClient({ email, password: PASSWORD })
   }, 120_000)
 
   afterAll(async () => {
     await cleanupTestData({ admin, orgId: orgId || undefined, userIds })
+  })
+
+  it('leaves a deleted session out of the list and out of total_count', async () => {
+    const { data, error } = await admin
+      .from('quiz_sessions')
+      .select('id')
+      .eq('id', deletedId)
+      .not('deleted_at', 'is', null)
+    expect(error).toBeNull()
+    expect(data).toEqual([{ id: deletedId }])
+
+    const rows = await page({ p_limit: 1000, p_offset: 0 })
+    expect(rows.map((r) => r.id)).not.toContain(deletedId)
+    expect(Number(rows[0]?.total_count)).toBe(SESSION_COUNT)
+  })
+
+  it('p_limit 1 returns one session', async () => {
+    expect(await page({ p_limit: 1, p_offset: 0 })).toHaveLength(1)
   })
 
   it('p_limit -1 returns the default page of 10 without error', async () => {
