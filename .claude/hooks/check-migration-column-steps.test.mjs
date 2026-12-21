@@ -460,6 +460,7 @@ test('reads a literal followed by a long comment line in linear time', () => {
   assert.ok(Date.now() - t < 10_000, 'scan took 10 s or more')
 })
 
+// GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped
 test('scans long runs of placeholders and names in linear time', () => {
   for (const sql of [
     `SELECT format('${'%s'.repeat(100000)}', c);\n`,
@@ -471,7 +472,7 @@ test('scans long runs of placeholders and names in linear time', () => {
     `SELECT 'rename a /* ${'rename a /* '.repeat(5000)}';\n`,
   ]) {
     const t = Date.now()
-    gradeAdded(sql)
+    assertClean(sql)
     assert.ok(Date.now() - t < 10_000, 'scan took 10 s or more')
   }
 })

@@ -105,6 +105,7 @@
         "does not join literals on one line or across a block comment",
         "passes a U& string that sits in a comment",
         "reads a literal followed by a long comment line in linear time",
+        "scans long runs of placeholders and names in linear time",
         "decodes each continued segment on its own"
       ]
     },
@@ -271,6 +272,7 @@
         "exits 2 on a unicode-escape string literal",
         "passes a U& string that sits in a comment",
         "reads a literal followed by a long comment line in linear time",
+        "scans long runs of placeholders and names in linear time",
         "decodes each continued segment on its own"
       ]
     },
@@ -391,6 +393,7 @@
         "exits 2 on a unicode-escape string literal",
         "passes a U& string that sits in a comment",
         "reads a literal followed by a long comment line in linear time",
+        "scans long runs of placeholders and names in linear time",
         "decodes each continued segment on its own"
       ]
     },
