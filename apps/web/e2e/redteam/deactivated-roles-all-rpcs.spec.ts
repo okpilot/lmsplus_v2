@@ -25,8 +25,16 @@ const PASSWORD = `${MARKER}-2026!`
 const ROLES = ['student', 'instructor', 'admin'] as const
 const DEVICE = '11111111-1111-4111-8111-111111111111'
 
-const REFUSAL =
-  /^(user[ _]not[ _]found([ _]or[ _]inactive)?|admin_not_found|not_admin|not_staff|forbidden)$/i
+/** Whole messages. `user_not_found` is not one: it is the token for a missing target user. */
+const REFUSALS = [
+  'user_not_found_or_inactive',
+  'user not found or inactive',
+  'User not found',
+  'admin_not_found',
+  'not_admin',
+  'not_staff',
+  'forbidden',
+]
 
 const NO_REFUSAL = [
   '_filtered_question_pool',
@@ -115,7 +123,7 @@ test.describe('Red Team: deactivated roles against every public function (SI)', 
         const { error } = await client.rpc(name, args)
         const noExecute =
           error?.code === '42501' && error.message === `permission denied for function ${name}`
-        if (!error || !(noExecute || REFUSAL.test(error.message))) {
+        if (!error || !(noExecute || REFUSALS.includes(error.message))) {
           admitted.push(`${name}: ${error ? `${error.code} ${error.message}` : 'returned'}`)
         }
       }
