@@ -200,6 +200,26 @@ jobs:
       - name: Decisions-ledger guard — --base (branch-range) tests
         run: node --test .claude/hooks/check-decisions-ledger.base.test.mjs
 
+      # R-MIG-01 (Decision 354): a PR never edits, deletes or renames a migration already on master.
+      - name: Migration-immutable guard (PR commits, R-MIG-01)
+        if: github.event_name == 'pull_request'
+        run: node .claude/hooks/check-migration-immutable.mjs --base-merge-parent
+
+      - name: Migration-immutable guard — unit test
+        run: node --test .claude/hooks/check-migration-immutable.test.mjs
+
+      - name: Migration-immutable guard — git-facing tests
+        run: node --test .claude/hooks/check-migration-immutable.repo.test.mjs
+
+      - name: Migration-name guard (R-MIG-04)
+        run: node .claude/hooks/check-migration-name.mjs
+
+      - name: Migration-name guard — unit test
+        run: node --test .claude/hooks/check-migration-name.test.mjs
+
+      - name: Migration-name guard — live-tree test
+        run: node --test .claude/hooks/check-migration-name.repo.test.mjs
+
       # Docs-freshness guard (#2023), base = HEAD^1 of the PR merge checkout: covered code changed => its docs page changed or a
       # Docs-unchanged trailer in the non-merge commits of the range.
       - name: Docs-freshness guard (PR commits, #2023)
@@ -288,6 +308,12 @@ jobs:
 
       - name: Weak-assertion guard — git-facing tests
         run: node --test .claude/hooks/check-weak-assertions.repo.test.mjs
+
+      - name: Function-transitions guard — unit test
+        run: node --test .claude/hooks/check-function-transitions.test.mjs
+
+      - name: Function-transitions guard — repo test
+        run: node --test .claude/hooks/check-function-transitions.repo.test.mjs
 
       # md-allowlist guard (docs/decisions.md Decision 85): a new tracked markdown file outside
       # .claude/md-allowlist.json is blocked. `--all` here, NOT the staged mode the pre-commit
