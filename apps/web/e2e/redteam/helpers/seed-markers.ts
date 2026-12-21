@@ -228,3 +228,6 @@ export const E2E_REDTEAM_COMMENT_ROUTE_MARKER = '[E2E_REDTEAM] comment-route fix
 // GET /api/quiz/session-answer route spec (Vectors SB, SC, SD, SE, #2198): fixture quiz_sessions
 // `config.e2e_marker` and the marker-named students' email prefix.
 export const E2E_REDTEAM_SESSION_ANSWER_MARKER = 'redteam-session-answer'
+// report readers on a deleted session spec (Vector SJ): written into the fixture quiz_sessions as
+// `config.e2e_marker`, and the question_number prefix of the fixture questions.
+export const E2E_REDTEAM_SJ_MARKER = '[E2E_REDTEAM_SJ]'
