@@ -28,7 +28,7 @@ The review loop (`.claude/skills/review-gate/agent-workflow.md` § Pre-Push Revi
 
 - **`/fullpush`** — run the full self-audit + read-only lint + check-types + full test suite + build, plus conditional migration, and the new, changed or failing E2E and red-team specs.
 - **Push** — NEVER push to `master`; always a feature branch + PR. The pre-push hook (security-auditor + dep audit) must pass. After every successful push, with no further round pending, run `/fullpush` § Actions step 11.
-- **Open the PR** — descriptive title + body (summary, verification, deferred follow-ups). End the body with the Claude Code attribution line.
+- **Open the PR** — descriptive title + body per `.claude/skills/review-gate/agent-workflow.md` § PR body. End the body with the Claude Code attribution line.
 
 ## Merge policy — ✅ MERGE WHEN, AND ONLY WHEN, ALL HOLD
 
