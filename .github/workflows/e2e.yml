@@ -278,30 +278,31 @@ jobs:
         run: |
           set -euo pipefail
           PSQL="env PGPASSWORD=postgres psql -h localhost -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1"
-          trap '$PSQL -c "DROP SCHEMA IF EXISTS zz_ci_lint_probe CASCADE"' EXIT
-          $PSQL -c "DROP SCHEMA IF EXISTS zz_ci_lint_probe CASCADE"
+          CLEAN="DROP FUNCTION IF EXISTS private.zz_ci_lint_probe(); DROP TABLE IF EXISTS private.zz_ci_lint_probe_t;"
+          trap '$PSQL -c "$CLEAN"' EXIT
+          $PSQL -c "$CLEAN"
           $PSQL <<'SQL'
-          CREATE SCHEMA zz_ci_lint_probe;
-          CREATE TABLE zz_ci_lint_probe.t (id int, col int);
-          CREATE FUNCTION zz_ci_lint_probe.f() RETURNS void LANGUAGE plpgsql AS $fn$
+          CREATE TABLE private.zz_ci_lint_probe_t (id int, col int);
+          CREATE FUNCTION private.zz_ci_lint_probe() RETURNS void LANGUAGE plpgsql AS $fn$
           BEGIN
-            INSERT INTO zz_ci_lint_probe.t (id, col) VALUES (1, 1) ON CONFLICT (col) DO NOTHING;
+            INSERT INTO private.zz_ci_lint_probe_t (id, col) VALUES (1, 1) ON CONFLICT (col) DO NOTHING;
           END
           $fn$;
           SQL
           set +e
-          PROBE_OUT=$(supabase db lint --local --fail-on error --schema zz_ci_lint_probe 2>&1)
+          PROBE_OUT=$(supabase db lint --local --fail-on error 2>&1)
           PROBE_EXIT=$?
           set -e
           echo "$PROBE_OUT"
-          if [ "$PROBE_EXIT" -eq 0 ] || ! grep -q 'zz_ci_lint_probe' <<<"$PROBE_OUT" || ! grep -q '42P10' <<<"$PROBE_OUT"; then
+          if [ "$PROBE_EXIT" -eq 0 ] || ! grep -qF 'private.zz_ci_lint_probe' <<<"$PROBE_OUT" || ! grep -qF '42P10' <<<"$PROBE_OUT"; then
             echo "::error::lint probe failed for the wrong reason or not at all"
             exit 1
           fi
-          $PSQL -c "DROP SCHEMA IF EXISTS zz_ci_lint_probe CASCADE"
-          LEFT=$($PSQL -tA -c "SELECT count(*) FROM pg_namespace WHERE nspname = 'zz_ci_lint_probe'")
-          if [ "$LEFT" != "0" ]; then
-            echo "::error::lint probe schema was not dropped"
+          $PSQL -c "$CLEAN"
+          GONE_T=$($PSQL -tA -c "SELECT to_regclass('private.zz_ci_lint_probe_t') IS NULL")
+          GONE_F=$($PSQL -tA -c "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'private' AND p.proname = 'zz_ci_lint_probe'")
+          if [ "$GONE_T" != "t" ] || [ "$GONE_F" != "0" ]; then
+            echo "::error::lint probe objects were not dropped"
             exit 1
           fi
           supabase db lint --local --fail-on error
