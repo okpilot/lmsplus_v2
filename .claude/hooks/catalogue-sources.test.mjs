@@ -637,8 +637,8 @@ test('builds when a blank line and more text follow the Rule line', () =>
   ))
 
 // Review r1 findings 1 and 2
-// MUTATION: a fence never opens, or fence lines are added to the block, so fenced text counts as wrapped text
-// GROUP: fence-never-opens, fence-lines-added-to-block, rule-text-not-stored
+// MUTATION: a fence never opens, or the Rule: text is not stored, so fenced text counts as wrapped text
+// GROUP: fence-never-opens, rule-text-not-stored
 test('builds when a fenced code block stands between the Rule line and a field line', () =>
   withRepo(
     (r) => {
@@ -711,14 +711,14 @@ for (const form of [
   '**Rule:** b',
 ]) {
   // #2252 AC3
-  // MUTATION: the list marker part of the new check is dropped
+  // MUTATION: the check accepts a list marker or bold before the label
   // GROUP: list-field-line-accepted
   test(`fails the build when a Rule line is written as "${form}"`, () =>
     buildFails(COLUMN_ONE, { files: blockFile(`Rule: a\n${form}\n${CHK}`) }))
 }
 
 // #2252 AC3
-// MUTATION: the bold part of the new check is dropped
+// MUTATION: the check accepts a list marker or bold before the label
 // GROUP: list-field-line-accepted
 test('fails the build when a Check line is written in bold', () =>
   buildFails(/rule R-MIG-05 Check: line must start at the first column/, {
@@ -739,16 +739,16 @@ test('builds when normal text follows a fenced block below the Rule line', () =>
   ))
 
 // #2252 AC5
-// MUTATION: the one-line check is removed, or the fence swallows the wrapped text
-// GROUP: fence-does-not-separate, wrapped-field-line-accepted
+// MUTATION: the one-line check is removed, so the wrapped text under the Rule: line builds
+// GROUP: wrapped-field-line-accepted
 test('fails the build when normal text sits under the Rule line before a fenced block', () =>
   buildFails(/rule R-MIG-05 Rule: text must be on one line/, {
     files: blockFile(`Rule: a\nnormal text\n\`\`\`text\nsample\n\`\`\`\n${CHK}`),
   }))
 
 // #2252 AC6
-// MUTATION: the new column-one check reads lines inside a fence
-// GROUP: indented-field-line-accepted
+// MUTATION: fence lines are added to the block, so the indented Check line inside the fence is checked
+// GROUP: fence-lines-added-to-block
 test('builds when an indented Check line sits inside a fenced block', () =>
   withRepo(
     (r) => {
@@ -759,15 +759,16 @@ test('builds when an indented Check line sits inside a fenced block', () =>
     { files: blockFile(`Rule: a\n\`\`\`text\n  Check: sample\n\`\`\`\n${CHK}`) },
   ))
 
-for (const name of ['Rule', 'Why', 'Check', 'Derive', 'Sources']) {
+// #2252 F4
+for (const name of ['Why', 'Check', 'Derive', 'Sources']) {
   // #2252 AC7
-  // MUTATION: the closed label list drops a name, so that field no longer ends the Rule: field
-  // GROUP: unknown-label-ends-field
+  // MUTATION: the closed label list drops its names, so no other field ends the Rule: field
+  // GROUP: field-name-dropped
   test(`builds when a ${name} line follows the Rule line`, () =>
     withRepo(
       (r) => {
         const res = r.run(['build'])
-        assert.equal(res.status, name === 'Rule' ? 1 : 0, res.out)
+        assert.equal(res.status, 0, res.out)
       },
       {
         files: blockFile(
@@ -778,3 +779,31 @@ for (const name of ['Rule', 'Why', 'Check', 'Derive', 'Sources']) {
       },
     ))
 }
+
+// #2252 F1
+for (const [form, body] of [
+  ['- [ ] Check: x', `Rule: a\n${CHK}- [ ] Check: x\n`],
+  ['- [x] Check: x', `Rule: a\n${CHK}- [x] Check: x\n`],
+  ['__Check:__ x', `Rule: a\n${CHK}__Check:__ x\n`],
+  ['**Check**: x', `Rule: a\n${CHK}**Check**: x\n`],
+  ['a blank line and #### Check: x', `Rule: a\n${CHK}\n#### Check: x\n`],
+  ['#### Rule: b below Rule: a', `Rule: a\n#### Rule: b\n${CHK}`],
+]) {
+  // MUTATION: the check accepts only a list marker or bold before the label
+  // GROUP: list-field-line-accepted
+  test(`fails the build when a field line is written as "${form}"`, () =>
+    buildFails(COLUMN_ONE, { files: blockFile(body) }))
+}
+
+// #2252 F3
+// MUTATION: the check also accepts letters before the label, so a line of normal text with Check: after words is rejected
+// GROUP: label-after-text-rejected
+test('builds when a line of normal text has a letter before Check:', () =>
+  withRepo(
+    (r) => {
+      const res = r.run(['build'])
+      assert.equal(res.status, 0, res.out)
+      assert.equal(byId(r.catalogue().rules, 'R-MIG-05').rule, 'a')
+    },
+    { files: blockFile(`Rule: a\n${CHK}\nSee the Check: line.\n`) },
+  ))
