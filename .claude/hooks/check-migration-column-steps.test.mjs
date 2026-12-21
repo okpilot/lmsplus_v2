@@ -49,6 +49,8 @@ for (const sql of [
   'ALTER TABLE t RENAME COLUMN a TO b;\n',
   'alter table t rename column a to b;\n',
   'ALTER TABLE t RENAME a TO b;\n',
+  'ALTER TABLE t RENAME COLUMN type TO kind;\n',
+  'ALTER TABLE t RENAME columns TO c;\n',
 ]) {
   // GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
   // z-flag-dropped, rename-regex-dropped, rename-column-keyword-required,
@@ -60,6 +62,8 @@ for (const sql of [
   'ALTER TABLE t ALTER COLUMN a TYPE bigint;\n',
   'ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\n',
   'ALTER TABLE t ALTER a TYPE int;\n',
+  'ALTER TABLE t ALTER COLUMN type TYPE int;\n',
+  'ALTER TABLE t ALTER policy TYPE int;\n',
 ]) {
   // GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
   // z-flag-dropped, retype-regex-dropped, set-data-branch-dropped, alter-column-keyword-required,
@@ -111,6 +115,10 @@ for (const sql of [
   'ALTER TABLE t ALTER COLUMN a TYPED;\n',
   "ALTER TYPE mood RENAME VALUE 'sad' TO 'unhappy';\n",
   'ALTER TYPE mood RENAME TO mood2;\n',
+  'ALTER TABLE t ALTER COLUMN type SET NOT NULL;\n',
+  'ALTER TABLE t ALTER COLUMN type DROP DEFAULT;\n',
+  'ALTER TABLE type ADD COLUMN c int;\n',
+  'ALTER TABLE t ALTER CONSTRAINT type DEFERRABLE;\n',
 ]) {
   // GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped,
   // single-quote-strings-blanked, type-word-boundary-dropped
