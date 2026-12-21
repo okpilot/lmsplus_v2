@@ -4,6 +4,7 @@
 // Fixtures: check-migration-column-steps.testkit.mjs.
 
 import assert from 'node:assert/strict'
+import { chmodSync, mkdirSync, symlinkSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -217,4 +218,24 @@ test('fails a rename migration when the guard runs from a subdirectory', () => {
     return runGuard(r, [MP], join(r.dir, 'apps'))
   })
   assertFinding(res)
+})
+
+// GROUP: check-migration-column-steps-always-passes, base-is-origin-master
+test('exits 2 when an added migration is a symlink', () => {
+  const res = gradePr((r) => {
+    r.write('sql/rename.sql', RENAME)
+    mkdirSync(join(r.dir, dirname(ADDED)), { recursive: true })
+    symlinkSync('../../sql/rename.sql', join(r.dir, ADDED))
+  })
+  assert.equal(res.status, 2, res.stderr)
+  assert.ok(res.stderr.includes(ADDED), res.stderr)
+})
+
+// GROUP: check-migration-column-steps-always-blocks, base-is-origin-master
+test('passes an added executable migration', () => {
+  const res = gradePr((r) => {
+    r.write(ADDED, 'create table u (id int);\n')
+    chmodSync(join(r.dir, ADDED), 0o755)
+  })
+  assert.equal(res.status, 0, res.stderr)
 })
