@@ -275,7 +275,9 @@
         "--base with an unresolvable ref exits 2, never 0",
         "--base-merge-parent exits 2 on a checkout with no second parent",
         "exits 2 when an added migration is a symlink",
-        "exits 2 on an unterminated block comment or string"
+        "exits 2 on an unterminated block comment or string",
+        "exits 2 on a unicode-escape string literal",
+        "exits 2 on a unicode-escape literal inside a quoted string"
       ]
     },
     {
@@ -852,7 +854,7 @@
       "id": "continuation-newline-optional",
       "find": ")?[\\n\\r](?:[ \\t",
       "replace": ")?[\\n\\r]?(?:[ \\t",
-      "expectRed": ["reads a literal followed by a long comment line in linear time"]
+      "expectRed": ["does not join literals on one line or across a block comment"]
     },
     {
       "id": "string-comments-kept",

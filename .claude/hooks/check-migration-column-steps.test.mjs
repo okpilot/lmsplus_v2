@@ -316,6 +316,10 @@ function assertUngradable(sql) {
   assert.ok(res.stderr.includes("U&'…'"), res.stderr)
 }
 
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, rename-regex-dropped, retype-regex-dropped, case-insensitive-flag-dropped,
+// comment-blanking-off, single-quote-strings-blanked, estring-escapes-kept,
+// continuation-not-joined
 test('fails a rename or retype in a literal continued on the next line', () => {
   assertFinding("EXECUTE 'ALTER TABLE t RENAME'\n' COLUMN a TO b';\n")
   assertFinding("EXECUTE 'ALTER TABLE t RENAME'\r' COLUMN a TO b';\n")
@@ -323,20 +327,32 @@ test('fails a rename or retype in a literal continued on the next line', () => {
   assertFinding("EXECUTE 'ALTER TABLE t ALTER COLUMN a' -- note\n  ' TYPE int';\n")
 })
 
+// GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped,
+// continuation-not-joined, continuation-mode-lost
 test('reads a continued E string with its escapes', () =>
   assertClean("COMMENT ON TABLE t IS E'line one\\n'\n'the pilot\\'s log';\n"))
 
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, rename-regex-dropped, case-insensitive-flag-dropped,
+// single-quote-strings-blanked, continuation-lines-dropped
 test('reports the line after a continued literal', () => {
   const res = gradeAdded("SELECT 'a'\n'b';\nALTER TABLE t RENAME COLUMN a TO b;\n")
   assert.equal(res.status, 1, res.stderr)
   assert.match(res.stderr, new RegExp(`${ADDED}:3\\b`))
 })
 
+// GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped,
+// continuation-newline-optional
 test('does not join literals on one line or across a block comment', () => {
   assertClean("SELECT 'rename a ' 'to b';\n")
   assertClean("SELECT 'rename a ' /* x */\n'to b';\n")
 })
 
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, rename-regex-dropped, retype-regex-dropped, case-insensitive-flag-dropped,
+// whitespace-single-space, line-by-line-scan, comment-blanking-off, single-quote-strings-blanked,
+// dollar-quote-bodies-blanked, dollar-body-comments-kept, string-comments-kept,
+// string-comments-not-passed-into-dollar-body
 test('fails a rename or retype split by a comment inside a quoted string', () => {
   assertFinding("DO $$ BEGIN EXECUTE 'ALTER TABLE t RENAME COLUMN a /* old */ TO b'; END $$;\n")
   assertFinding("DO $$ BEGIN EXECUTE 'ALTER TABLE t RENAME COLUMN a -- note\n TO b'; END $$;\n")
@@ -346,17 +362,27 @@ test('fails a rename or retype split by a comment inside a quoted string', () =>
   )
 })
 
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, rename-regex-dropped, rename-column-keyword-required,
+// single-quote-strings-blanked, raw-string-pass-dropped
 test('still fails a rename in a string that holds comment marks', () => {
   assertFinding("SELECT '-- rename a to b';\n")
   assertFinding("SELECT '/* rename a to b';\n")
 })
 
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, rename-regex-dropped, case-insensitive-flag-dropped,
+// single-quote-strings-blanked, duplicate-findings-kept
 test('reports one finding for one rename in a quoted string', () => {
   const res = gradeAdded("EXECUTE 'ALTER TABLE t RENAME COLUMN a TO b';\n")
   assert.equal(res.status, 1, res.stderr)
   assert.equal(res.stderr.split(ADDED).length - 1, 1, res.stderr)
 })
 
+// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+// z-flag-dropped, rename-regex-dropped, retype-regex-dropped, case-insensitive-flag-dropped,
+// single-quote-strings-blanked, format-placeholders-dropped, positional-placeholder-dropped,
+// reserved-word-needs-word-end, affix-placeholder-dropped, reserved-word-end-ignores-percent
 test('fails a format placeholder that is part of a name', () => {
   for (const ddl of [
     'RENAME COLUMN %s_old TO %s',
@@ -367,16 +393,24 @@ test('fails a format placeholder that is part of a name', () => {
     assertFinding(`EXECUTE format('ALTER TABLE t ${ddl}', c);\n`)
 })
 
+// GROUP: status-a-dropped, base-is-origin-master, git-failure-swallowed, z-flag-dropped,
+// comment-blanking-off, dollar-body-comments-kept, unicode-string-ungraded,
+// unicode-error-swallowed-in-dollar-body
 test('exits 2 on a unicode-escape string literal', () => {
   assertUngradable("EXECUTE U&'ALTER TABLE t RENAME\\0020COLUMN a TO b';\n")
   assertUngradable("DO $$ BEGIN EXECUTE U&'ALTER TABLE t RENAME\\0020COLUMN a TO b'; END $$;\n")
 })
 
+// GROUP: status-a-dropped, base-is-origin-master, git-failure-swallowed, z-flag-dropped,
+// comment-blanking-off, single-quote-strings-blanked, string-comments-kept,
+// unicode-string-ungraded, unicode-error-swallowed-in-quoted-body
 test('exits 2 on a unicode-escape literal inside a quoted string', () =>
   assertUngradable("EXECUTE 'SELECT U&''x''';\n"))
 
+// GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped
 test('passes a U& string that sits in a comment', () => assertClean("-- U&'x'\nselect 1;\n"))
 
+// GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped
 test('reads a literal followed by a long comment line in linear time', () => {
   const t = Date.now()
   assertClean(`SELECT 'a' ${'-- '.repeat(2000)}x\nselect 1;\n`)
@@ -394,5 +428,7 @@ test('scans long runs of placeholders and names in linear time', () => {
   }
 })
 
+// GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped,
+// segments-joined-before-decode
 test('decodes each continued segment on its own', () =>
   assertClean("SELECT E'\\x2'\n'0rename a to b';\n"))
