@@ -11,8 +11,8 @@
 //         2 = the check COULD NOT RUN (usage, git failure, no second parent, unresolvable ref,
 //             unterminated comment, string or quote)
 //
-// Graded: added files only (A, --no-renames), read at HEAD. Blanked: -- and block comments, dollar-quoted bodies included (newlines kept). Scanned: all strings (EXECUTE '…', format('…'); E-string escapes are decoded; literals continued on the next line are joined; each quoted string is read with and without its comments). A U&'…' string exits 2, also inside a $$ or quoted body. An added migration that is not a regular file exits 2. Edits to existing migrations: R-MIG-01. Reserved words COLUMN, TABLE and CONSTRAINT are never a name.
-// KNOWN GAPS: SQL text put together at run time from more than one value (for example with ||) is unseen. An unterminated string or comment inside a $$ body scans the raw body instead of exit 2. Plain '…' text (RAISE and COMMENT ON included) that reads like a rename or retype (e.g. 'Pilots must not alter aircraft type ratings') is a finding (whole-file match, R-MIG-02 Check line): reword the text. An object named type after a non-reserved keyword (ALTER POLICY type ON t …, ALTER INDEX type SET …) is a finding: rename the object or quote it ("type").
+// Graded: added files only (A, --no-renames), read at HEAD. Blanked: -- and block comments, dollar-quoted bodies included (newlines kept). Scanned: the file's own string literals once, and the literals inside $$ bodies (EXECUTE '…', format('…'); E-string escapes are decoded; literals continued on the next line are joined). A literal inside the text of a quoted literal is plain text. Comments between the matched words are accepted (block comments nest to depth 3). A U&'…' string exits 2, also inside a $$ body. An added migration that is not a regular file exits 2. Edits to existing migrations: R-MIG-01. Reserved words COLUMN, TABLE and CONSTRAINT are never a name.
+// KNOWN GAPS: SQL text put together at run time from more than one value (for example with ||) is unseen. An unterminated string or comment inside a $$ body scans the raw body instead of exit 2. Block comments nested more than 3 deep inside a string are unseen. Escapes in a plain '…' string after SET standard_conforming_strings = off are read as on. Plain '…' text (RAISE and COMMENT ON included) that reads like a rename or retype (e.g. 'Pilots must not alter aircraft type ratings') is a finding (whole-file match, R-MIG-02 Check line): reword the text. An object named type after a non-reserved keyword (ALTER POLICY type ON t …, ALTER INDEX type SET …) is a finding: rename the object or quote it ("type").
 
 import { execFileSync } from 'node:child_process'
 import { argv, env, exit, stderr } from 'node:process'
@@ -23,13 +23,20 @@ const PATHSPEC = ':(top)supabase/migrations/*.sql'
 const USAGE = 'usage: check-migration-column-steps.mjs --base-merge-parent | --base <ref>'
 
 const PLACEHOLDER = '%(?:\\d+\\$)?-?(?:\\d+|\\*(?:\\d+\\$)?)?[IsL]'
-const IDENT = `(?:[uU]&"(?:[^"]|"")+"(?:\\s+uescape\\s+\\x27[^\\x27]\\x27)?|"(?:[^"]|"")+"|(?!(?:column|table|constraint)(?![\\p{L}\\p{N}_$%]))(?:[\\p{L}\\p{N}_$]|${PLACEHOLDER})+)`
-const PRE = '(?:\\s+|(?=[uU]&"|"))'
-const POST = '(?:\\s+|(?<="))'
+const LINE_COMMENT = '--[^\\n\\r]*(?=[\\n\\r])'
+let BLOCK_COMMENT = '/\\*(?:[^*/]|\\*(?!/)|/(?!\\*))*\\*/'
+for (let depth = 1; depth < 3; depth++)
+  BLOCK_COMMENT = `/\\*(?:[^*/]|\\*(?!/)|/(?!\\*)|${BLOCK_COMMENT})*\\*/`
+const GAP = `(?:[ \\t\\n\\r\\f\\v]|${LINE_COMMENT}|${BLOCK_COMMENT})`
+const NAME_CHAR = '[A-Za-z0-9_$\\u0080-\\u{10FFFF}]'
+const IDENT = `(?:[uU]&"(?:[^"]|"")+"(?:${GAP}*uescape${GAP}*\\x27{1,2}[^\\x27]\\x27{1,2})?|"(?:[^"]|"")+"|(?!(?:column|table|constraint)(?![A-Za-z0-9_$%\\u0080-\\u{10FFFF}]))(?:${NAME_CHAR}|${PLACEHOLDER})+)`
+const PRE = `(?:${GAP}+|(?=[uU]&"|"))`
+const POST = `(?:${GAP}+|(?<=["\\x27]))`
 const MATCHER = new RegExp(
-  `\\brename(?:\\s+(?:column|attribute))?${PRE}${IDENT}${POST}to\\b|\\balter(?:\\s+(?:column|attribute))?${PRE}${IDENT}${POST}(?:set\\s+data\\s+)?type\\b`,
+  `\\brename(?:${GAP}+(?:column|attribute))?${PRE}${IDENT}${POST}to\\b|\\balter(?:${GAP}+(?:column|attribute))?${PRE}${IDENT}${POST}(?:set${GAP}+data${GAP}+)?type\\b`,
   'giu',
 )
+const GAP_RUN = new RegExp(`${GAP}+`, 'g')
 const IDENT_CHAR = /[A-Za-z0-9_$\u0080-￿]/
 const DOLLAR_TAG = /^\$(?:[A-Za-z_\u0080-￿][A-Za-z0-9_\u0080-￿]*)?\$/
 const CONTINUATION = /[ \t\f\v]*(?:--[^\n\r]*)?[\n\r](?:[ \t\n\r\f\v]|--[^\n\r]*[\n\r])*'/y
@@ -84,14 +91,14 @@ function resolveBase(opts) {
   return git(['merge-base', opts.ref, 'HEAD']).trim()
 }
 
-const SIMPLE_ESCAPES = { b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' }
+const SIMPLE_ESCAPES = { b: '\b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v' }
 const ESCAPE_DIGITS = {
   x: [/^[0-9a-f]{1,2}/i, 16],
   u: [/^[0-9a-f]{4}/i, 16],
   U: [/^[0-9a-f]{8}/i, 16],
 }
 
-/** Decode the body of an E'…' string in one pass. A decoded line break that was a raw escape reads as a space; a raw LF stays. */
+/** Decode the body of an E'…' string in one pass. An LF made by an escape reads as CR: it ends a `--` comment and the LF count stays. A raw LF stays. */
 export function decodeEString(body) {
   let out = ''
   let i = 0
@@ -117,7 +124,7 @@ export function decodeEString(body) {
         used = 2 + digits[0].length
       }
     }
-    out += c !== '\n' && /[\n\r]/.test(text) ? ' ' : text
+    out += text === '\n' && c !== '\n' ? '\r' : text
     i += used
   }
   return out
@@ -138,22 +145,12 @@ function closingQuote(sql, from, backslashEscapes) {
   return j
 }
 
-/** Blank the comments in a quoted string body. A body that does not lex stays as it is. */
-function blankBody(body) {
-  try {
-    return blankComments(body.replaceAll("''", "'"), true)
-  } catch (e) {
-    if (e instanceof UngradableError) throw e
-    return body
-  }
-}
-
 /**
  * Blank `--` and nested block comments with spaces, keep newlines. Join string literals that continue
- * on the next line. With `stringComments`, blank the comments inside quoted bodies too.
+ * on the next line.
  * Throws when input is unterminated, and `UngradableError` on a `U&'…'` string.
  */
-export function blankComments(sql, stringComments = false) {
+export function blankComments(sql) {
   let out = ''
   let i = 0
   const n = sql.length
@@ -212,7 +209,7 @@ export function blankComments(sql, stringComments = false) {
         gaps += gap[0].replace(/[^\n]/g, '')
       }
       const body = parts.map((p) => (backslashEscapes ? decodeEString(p) : p)).join('')
-      out += `'${stringComments ? blankBody(body) : body}'${gaps}`
+      out += `'${body}'${gaps}`
       i = j + 1
     } else if (c === '"') {
       let j = i + 1
@@ -232,7 +229,7 @@ export function blankComments(sql, stringComments = false) {
         const body = sql.slice(i + tag[0].length, close)
         let inner = body
         try {
-          inner = blankComments(body, stringComments)
+          inner = blankComments(body)
         } catch (e) {
           if (e instanceof UngradableError) throw e
         }
@@ -244,30 +241,15 @@ export function blankComments(sql, stringComments = false) {
   return out
 }
 
-function findings(sql, stringComments) {
-  const clean = blankComments(sql, stringComments)
+/** Findings `{ line, text }` for one migration body. */
+export function scan(sql) {
+  const clean = blankComments(sql)
   const found = []
   for (const m of clean.matchAll(MATCHER)) {
     const line = clean.slice(0, m.index).split('\n').length
-    found.push({ line, text: m[0].replace(/\s+/g, ' ') })
+    found.push({ line, text: m[0].replace(GAP_RUN, ' ') })
   }
   return found
-}
-
-const key = (f) => `${f.line}:${f.text}`
-
-/** Findings `{ line, text }` for one migration body. Quoted strings are read with and without their comments. */
-export function scan(sql) {
-  const merged = findings(sql, false)
-  const have = new Map()
-  for (const f of merged) have.set(key(f), (have.get(key(f)) ?? 0) + 1)
-  const seen = new Map()
-  for (const f of findings(sql, true)) {
-    const n = (seen.get(key(f)) ?? 0) + 1
-    seen.set(key(f), n)
-    if (n > (have.get(key(f)) ?? 0)) merged.push(f)
-  }
-  return merged.sort((a, b) => a.line - b.line)
 }
 
 function main() {

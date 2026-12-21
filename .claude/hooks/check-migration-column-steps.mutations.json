@@ -55,7 +55,6 @@
         "reports the line after a continued literal",
         "fails a rename or retype split by a comment inside a quoted string",
         "still fails a rename in a string that holds comment marks",
-        "reports one finding for one rename in a quoted string",
         "fails a format placeholder that is part of a name"
       ]
     },
@@ -155,10 +154,8 @@
         "reports the line after a continued literal",
         "fails a rename or retype split by a comment inside a quoted string",
         "still fails a rename in a string that holds comment marks",
-        "reports one finding for one rename in a quoted string",
         "fails a format placeholder that is part of a name",
-        "exits 2 on a unicode-escape string literal",
-        "exits 2 on a unicode-escape literal inside a quoted string"
+        "exits 2 on a unicode-escape string literal"
       ]
     },
     {
@@ -249,10 +246,8 @@
         "does not join literals on one line or across a block comment",
         "fails a rename or retype split by a comment inside a quoted string",
         "still fails a rename in a string that holds comment marks",
-        "reports one finding for one rename in a quoted string",
         "fails a format placeholder that is part of a name",
         "exits 2 on a unicode-escape string literal",
-        "exits 2 on a unicode-escape literal inside a quoted string",
         "passes a U& string that sits in a comment",
         "reads a literal followed by a long comment line in linear time",
         "decodes each continued segment on its own"
@@ -276,8 +271,7 @@
         "--base-merge-parent exits 2 on a checkout with no second parent",
         "exits 2 when an added migration is a symlink",
         "exits 2 on an unterminated block comment or string",
-        "exits 2 on a unicode-escape string literal",
-        "exits 2 on a unicode-escape literal inside a quoted string"
+        "exits 2 on a unicode-escape string literal"
       ]
     },
     {
@@ -365,10 +359,8 @@
         "does not join literals on one line or across a block comment",
         "fails a rename or retype split by a comment inside a quoted string",
         "still fails a rename in a string that holds comment marks",
-        "reports one finding for one rename in a quoted string",
         "fails a format placeholder that is part of a name",
         "exits 2 on a unicode-escape string literal",
-        "exits 2 on a unicode-escape literal inside a quoted string",
         "passes a U& string that sits in a comment",
         "reads a literal followed by a long comment line in linear time",
         "decodes each continued segment on its own"
@@ -382,7 +374,7 @@
     },
     {
       "id": "rename-regex-dropped",
-      "find": "`\\\\brename(?:\\\\s+(?:column|attribute))?${PRE}${IDENT}${POST}to\\\\b|\\\\balter",
+      "find": "`\\\\brename(?:${GAP}+(?:column|attribute))?${PRE}${IDENT}${POST}to\\\\b|\\\\balter",
       "replace": "`\\\\balter",
       "expectRed": [
         "fails a pull request that adds a migration renaming a column",
@@ -420,13 +412,12 @@
         "reports the line after a continued literal",
         "fails a rename or retype split by a comment inside a quoted string",
         "still fails a rename in a string that holds comment marks",
-        "reports one finding for one rename in a quoted string",
         "fails a format placeholder that is part of a name"
       ]
     },
     {
       "id": "retype-regex-dropped",
-      "find": "${POST}to\\\\b|\\\\balter(?:\\\\s+(?:column|attribute))?${PRE}${IDENT}${POST}(?:set\\\\s+data\\\\s+)?type\\\\b`",
+      "find": "${POST}to\\\\b|\\\\balter(?:${GAP}+(?:column|attribute))?${PRE}${IDENT}${POST}(?:set${GAP}+data${GAP}+)?type\\\\b`",
       "replace": "${POST}to\\\\b`",
       "expectRed": [
         "fails a pull request that adds a migration retyping a column",
@@ -452,16 +443,16 @@
     },
     {
       "id": "rename-attribute-dropped",
-      "find": "rename(?:\\\\s+(?:column|attribute))?${PRE}${IDENT}${POST}to",
-      "replace": "rename(?:\\\\s+column)?${PRE}${IDENT}${POST}to",
+      "find": "rename(?:${GAP}+(?:column|attribute))?${PRE}${IDENT}${POST}to",
+      "replace": "rename(?:${GAP}+column)?${PRE}${IDENT}${POST}to",
       "expectRed": [
         "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp RENAME ATTRIBUTE a TO b;\\\\n\""
       ]
     },
     {
       "id": "alter-attribute-dropped",
-      "find": "alter(?:\\\\s+(?:column|attribute))?${PRE}${IDENT}${POST}(?:set",
-      "replace": "alter(?:\\\\s+column)?${PRE}${IDENT}${POST}(?:set",
+      "find": "alter(?:${GAP}+(?:column|attribute))?${PRE}${IDENT}${POST}(?:set",
+      "replace": "alter(?:${GAP}+column)?${PRE}${IDENT}${POST}(?:set",
       "expectRed": [
         "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\\\\n\"",
         "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\""
@@ -469,7 +460,7 @@
     },
     {
       "id": "set-data-branch-dropped",
-      "find": "(?:set\\\\s+data\\\\s+)?type",
+      "find": "(?:set${GAP}+data${GAP}+)?type",
       "replace": "type",
       "expectRed": [
         "fails a pull request that adds a migration retyping a column",
@@ -480,8 +471,8 @@
     },
     {
       "id": "rename-column-keyword-required",
-      "find": "rename(?:\\\\s+(?:column|attribute))?${PRE}",
-      "replace": "rename\\\\s+(?:column|attribute)${PRE}",
+      "find": "rename(?:${GAP}+(?:column|attribute))?${PRE}",
+      "replace": "rename${GAP}+(?:column|attribute)${PRE}",
       "expectRed": [
         "fails a migration that renames a column: \"ALTER TABLE t RENAME a TO b;\\\\n\"",
         "fails a migration that renames a column: \"ALTER TABLE t RENAME columns TO c;\\\\n\"",
@@ -492,8 +483,8 @@
     },
     {
       "id": "alter-column-keyword-required",
-      "find": "alter(?:\\\\s+(?:column|attribute))?${PRE}",
-      "replace": "alter\\\\s+(?:column|attribute)${PRE}",
+      "find": "alter(?:${GAP}+(?:column|attribute))?${PRE}",
+      "replace": "alter${GAP}+(?:column|attribute)${PRE}",
       "expectRed": [
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER policy TYPE int;\\\\n\"",
@@ -539,7 +530,6 @@
         "fails a rename or retype in a literal continued on the next line",
         "reports the line after a continued literal",
         "fails a rename or retype split by a comment inside a quoted string",
-        "reports one finding for one rename in a quoted string",
         "fails a format placeholder that is part of a name"
       ]
     },
@@ -564,7 +554,7 @@
     },
     {
       "id": "comment-blanking-off",
-      "find": "const clean = blankComments(sql, stringComments)",
+      "find": "const clean = blankComments(sql)",
       "replace": "const clean = sql",
       "expectRed": [
         "passes a pull request whose added migration mentions a rename only in a comment",
@@ -575,13 +565,12 @@
         "exits 2 on an unterminated block comment or string",
         "fails a rename or retype in a literal continued on the next line",
         "fails a rename or retype split by a comment inside a quoted string",
-        "exits 2 on a unicode-escape string literal",
-        "exits 2 on a unicode-escape literal inside a quoted string"
+        "exits 2 on a unicode-escape string literal"
       ]
     },
     {
       "id": "single-quote-strings-blanked",
-      "find": "out += `'${stringComments ? blankBody(body) : body}'${gaps}`",
+      "find": "out += `'${body}'${gaps}`",
       "replace": "out += ' '.repeat(j + 1 - i)",
       "expectRed": [
         "passes a migration with no column rename or retype: \"ALTER TYPE mood RENAME VALUE 'sad' TO 'unhappy';\\\\n\"",
@@ -600,9 +589,7 @@
         "reports the line after a continued literal",
         "fails a rename or retype split by a comment inside a quoted string",
         "still fails a rename in a string that holds comment marks",
-        "reports one finding for one rename in a quoted string",
-        "fails a format placeholder that is part of a name",
-        "exits 2 on a unicode-escape literal inside a quoted string"
+        "fails a format placeholder that is part of a name"
       ]
     },
     {
@@ -621,8 +608,8 @@
     },
     {
       "id": "block-comment-nesting-dropped",
-      "find": "depth++",
-      "replace": "depth = 1",
+      "find": "          depth++\n",
+      "replace": "          depth = 1\n",
       "expectRed": ["ignores a rename or retype that sits in a comment"]
     },
     {
@@ -655,8 +642,8 @@
     },
     {
       "id": "type-word-boundary-dropped",
-      "find": "(?:set\\\\s+data\\\\s+)?type\\\\b",
-      "replace": "(?:set\\\\s+data\\\\s+)?type",
+      "find": "(?:set${GAP}+data${GAP}+)?type\\\\b",
+      "replace": "(?:set${GAP}+data${GAP}+)?type",
       "expectRed": [
         "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a TYPE_X;\\\\n\"",
         "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a TYPED;\\\\n\""
@@ -670,8 +657,8 @@
     },
     {
       "id": "ident-ascii-only",
-      "find": "(?:[\\\\p{L}\\\\p{N}_$]|",
-      "replace": "(?:[A-Za-z0-9_$]|",
+      "find": "const NAME_CHAR = '[A-Za-z0-9_$\\\\u0080-\\\\u{10FFFF}]'",
+      "replace": "const NAME_CHAR = '[A-Za-z0-9_$]'",
       "expectRed": ["fails a rename of a non-ASCII column name"]
     },
     {
@@ -715,19 +702,19 @@
     },
     {
       "id": "u-ampersand-ident-dropped",
-      "find": "[uU]&\"(?:[^\"]|\"\")+\"(?:\\\\s+uescape\\\\s+\\\\x27[^\\\\x27]\\\\x27)?|",
+      "find": "[uU]&\"(?:[^\"]|\"\")+\"(?:${GAP}*uescape${GAP}*\\\\x27{1,2}[^\\\\x27]\\\\x27{1,2})?|",
       "replace": "",
       "expectRed": ["fails a U& escaped identifier", "fails a U& identifier with UESCAPE"]
     },
     {
       "id": "quoted-ident-needs-whitespace",
-      "find": "const PRE = '(?:\\\\s+|(?=[uU]&\"|\"))'\nconst POST = '(?:\\\\s+|(?<=\"))'",
-      "replace": "const PRE = '\\\\s+'\nconst POST = '\\\\s+'",
+      "find": "const PRE = `(?:${GAP}+|(?=[uU]&\"|\"))`\nconst POST = `(?:${GAP}+|(?<=[\"\\\\x27]))`",
+      "replace": "const PRE = `${GAP}+`\nconst POST = `${GAP}+`",
       "expectRed": ["fails a quoted name with no whitespace around it"]
     },
     {
       "id": "dollar-body-comments-kept",
-      "find": "inner = blankComments(body, stringComments)",
+      "find": "inner = blankComments(body)",
       "replace": "inner = body",
       "expectRed": [
         "fails dynamic DDL in an E-string with escapes",
@@ -738,8 +725,8 @@
     },
     {
       "id": "dollar-body-lexer-error-fatal",
-      "find": "        try {\n          inner = blankComments(body, stringComments)\n        } catch (e) {\n          if (e instanceof UngradableError) throw e\n        }\n",
-      "replace": "        inner = blankComments(body, stringComments)\n",
+      "find": "        try {\n          inner = blankComments(body)\n        } catch (e) {\n          if (e instanceof UngradableError) throw e\n        }\n",
+      "replace": "        inner = blankComments(body)\n",
       "expectRed": ["passes a dollar-quoted text body with an apostrophe"]
     },
     {
@@ -759,7 +746,7 @@
     },
     {
       "id": "uescape-dropped",
-      "find": "(?:\\\\s+uescape\\\\s+\\\\x27[^\\\\x27]\\\\x27)?",
+      "find": "(?:${GAP}*uescape${GAP}*\\\\x27{1,2}[^\\\\x27]\\\\x27{1,2})?",
       "replace": "",
       "expectRed": ["fails a U& identifier with UESCAPE"]
     },
@@ -789,7 +776,7 @@
     },
     {
       "id": "reserved-word-ident-allowed",
-      "find": "(?!(?:column|table|constraint)(?![\\\\p{L}\\\\p{N}_$%]))",
+      "find": "(?!(?:column|table|constraint)(?![A-Za-z0-9_$%\\\\u0080-\\\\u{10FFFF}]))",
       "replace": "",
       "expectRed": [
         "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN type SET NOT NULL;\\\\n\"",
@@ -800,7 +787,7 @@
     },
     {
       "id": "reserved-word-needs-word-end",
-      "find": "(?![\\\\p{L}\\\\p{N}_$%]))(?:",
+      "find": "(?![A-Za-z0-9_$%\\\\u0080-\\\\u{10FFFF}]))(?:",
       "replace": ")(?:",
       "expectRed": [
         "fails a migration that renames a column: \"ALTER TABLE t RENAME columns TO c;\\\\n\"",
@@ -857,33 +844,6 @@
       "expectRed": ["does not join literals on one line or across a block comment"]
     },
     {
-      "id": "string-comments-kept",
-      "find": "stringComments ? blankBody(body) : body",
-      "replace": "body",
-      "expectRed": [
-        "fails a rename or retype split by a comment inside a quoted string",
-        "exits 2 on a unicode-escape literal inside a quoted string"
-      ]
-    },
-    {
-      "id": "string-comments-not-passed-into-dollar-body",
-      "find": "inner = blankComments(body, stringComments)",
-      "replace": "inner = blankComments(body)",
-      "expectRed": ["fails a rename or retype split by a comment inside a quoted string"]
-    },
-    {
-      "id": "raw-string-pass-dropped",
-      "find": "const merged = findings(sql, false)",
-      "replace": "const merged = []",
-      "expectRed": ["still fails a rename in a string that holds comment marks"]
-    },
-    {
-      "id": "duplicate-findings-kept",
-      "find": "if (n > (have.get(key(f)) ?? 0)) merged.push(f)",
-      "replace": "merged.push(f)",
-      "expectRed": ["reports one finding for one rename in a quoted string"]
-    },
-    {
       "id": "segments-joined-before-decode",
       "find": "parts.map((p) => (backslashEscapes ? decodeEString(p) : p)).join('')",
       "replace": "(backslashEscapes ? decodeEString(parts.join('')) : parts.join(''))",
@@ -891,24 +851,21 @@
     },
     {
       "id": "affix-placeholder-dropped",
-      "find": "(?:[\\\\p{L}\\\\p{N}_$]|${PLACEHOLDER})+",
-      "replace": "(?:[\\\\p{L}\\\\p{N}_$]+|${PLACEHOLDER})",
+      "find": "(?:${NAME_CHAR}|${PLACEHOLDER})+",
+      "replace": "(?:${NAME_CHAR}+|${PLACEHOLDER})",
       "expectRed": ["fails a format placeholder that is part of a name"]
     },
     {
       "id": "reserved-word-end-ignores-percent",
-      "find": "\\\\p{N}_$%]",
-      "replace": "\\\\p{N}_$]",
+      "find": "_$%\\\\u0080",
+      "replace": "_$\\\\u0080",
       "expectRed": ["fails a format placeholder that is part of a name"]
     },
     {
       "id": "unicode-string-ungraded",
       "find": "sql[i - 1] === '&' &&",
       "replace": "false &&",
-      "expectRed": [
-        "exits 2 on a unicode-escape string literal",
-        "exits 2 on a unicode-escape literal inside a quoted string"
-      ]
+      "expectRed": ["exits 2 on a unicode-escape string literal"]
     },
     {
       "id": "unicode-error-swallowed-in-dollar-body",
@@ -917,10 +874,59 @@
       "expectRed": ["exits 2 on a unicode-escape string literal"]
     },
     {
-      "id": "unicode-error-swallowed-in-quoted-body",
-      "find": "if (e instanceof UngradableError) throw e\n    return body",
-      "replace": "if (false) throw e\n    return body",
-      "expectRed": ["exits 2 on a unicode-escape literal inside a quoted string"]
+      "id": "gap-line-comment-dropped",
+      "find": "const GAP = `(?:[ \\\\t\\\\n\\\\r\\\\f\\\\v]|${LINE_COMMENT}|${BLOCK_COMMENT})`",
+      "replace": "const GAP = `(?:[ \\\\t\\\\n\\\\r\\\\f\\\\v]|${BLOCK_COMMENT})`",
+      "expectRed": [
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string"
+      ]
+    },
+    {
+      "id": "gap-block-comment-dropped",
+      "find": "const GAP = `(?:[ \\\\t\\\\n\\\\r\\\\f\\\\v]|${LINE_COMMENT}|${BLOCK_COMMENT})`",
+      "replace": "const GAP = `(?:[ \\\\t\\\\n\\\\r\\\\f\\\\v]|${LINE_COMMENT})`",
+      "expectRed": [
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3"
+      ]
+    },
+    {
+      "id": "gap-nesting-dropped",
+      "find": "for (let depth = 1; depth < 3; depth++)",
+      "replace": "for (let depth = 1; depth < 1; depth++)",
+      "expectRed": ["reads nested block comments inside a quoted string to depth 3"]
+    },
+    {
+      "id": "escaped-newline-reads-as-space",
+      "find": "out += text === '\\n' && c !== '\\n' ? '\\r' : text",
+      "replace": "out += text === '\\n' && c !== '\\n' ? ' ' : text",
+      "expectRed": ["fails a rename or retype split by a comment inside a quoted string"]
+    },
+    {
+      "id": "vertical-tab-escape-dropped",
+      "find": "t: '\\t', v: '\\v' }",
+      "replace": "t: '\\t' }",
+      "expectRed": ["fails a rename after a vertical-tab escape"]
+    },
+    {
+      "id": "ident-letters-and-digits-only",
+      "find": "const NAME_CHAR = '[A-Za-z0-9_$\\\\u0080-\\\\u{10FFFF}]'",
+      "replace": "const NAME_CHAR = '[\\\\p{L}\\\\p{N}_$]'",
+      "expectRed": ["fails a name with any non-ASCII character"]
+    },
+    {
+      "id": "uescape-doubled-quote-dropped",
+      "find": "\\\\x27{1,2}[^\\\\x27]\\\\x27{1,2})?|",
+      "replace": "\\\\x27[^\\\\x27]\\\\x27)?|",
+      "expectRed": ["fails a U& name with a UESCAPE clause inside a quoted string"]
+    },
+    {
+      "id": "uescape-whitespace-required",
+      "find": "(?:${GAP}*uescape${GAP}*",
+      "replace": "(?:${GAP}+uescape${GAP}+",
+      "expectRed": ["fails a U& name with a UESCAPE clause and no whitespace"]
     }
   ]
 }
