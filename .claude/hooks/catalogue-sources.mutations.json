@@ -151,8 +151,8 @@
       "find": "level && level <= 3",
       "replace": "level",
       "expectRed": [
-        "fails the build when a field line is written as \"#### Rule: b below Rule: a\"",
-        "fails the build when a field line is written as \"a blank line and #### Check: x\"",
+        "fails the build when a field line is written as \"a level-four heading Rule: b below Rule: a\"",
+        "fails the build when a field line is written as \"a blank line and a level-four heading Check: x\"",
         "keeps a rule block open across a sub-heading so a later Check line counts"
       ]
     },
@@ -317,12 +317,12 @@
         "fails the build when a Rule line is written as \"1) Rule: b\"",
         "fails the build when a Rule line is written as \"1. Rule: b\"",
         "fails the build when a Rule line is written as \"> Rule: b\"",
-        "fails the build when a field line is written as \"#### Rule: b below Rule: a\"",
+        "fails the build when a field line is written as \"a level-four heading Rule: b below Rule: a\"",
         "fails the build when a field line is written as \"**Check**: x\"",
         "fails the build when a field line is written as \"- [ ] Check: x\"",
         "fails the build when a field line is written as \"- [x] Check: x\"",
         "fails the build when a field line is written as \"__Check:__ x\"",
-        "fails the build when a field line is written as \"a blank line and #### Check: x\"",
+        "fails the build when a field line is written as \"a blank line and a level-four heading Check: x\"",
         "fails the build when a second Check line has one leading space"
       ]
     },
@@ -339,12 +339,12 @@
         "fails the build when a Rule line is written as \"1) Rule: b\"",
         "fails the build when a Rule line is written as \"1. Rule: b\"",
         "fails the build when a Rule line is written as \"> Rule: b\"",
-        "fails the build when a field line is written as \"#### Rule: b below Rule: a\"",
+        "fails the build when a field line is written as \"a level-four heading Rule: b below Rule: a\"",
         "fails the build when a field line is written as \"**Check**: x\"",
         "fails the build when a field line is written as \"- [ ] Check: x\"",
         "fails the build when a field line is written as \"- [x] Check: x\"",
         "fails the build when a field line is written as \"__Check:__ x\"",
-        "fails the build when a field line is written as \"a blank line and #### Check: x\""
+        "fails the build when a field line is written as \"a blank line and a level-four heading Check: x\""
       ]
     },
     {

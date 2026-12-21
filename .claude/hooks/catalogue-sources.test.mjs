@@ -786,8 +786,8 @@ for (const [form, body] of [
   ['- [x] Check: x', `Rule: a\n${CHK}- [x] Check: x\n`],
   ['__Check:__ x', `Rule: a\n${CHK}__Check:__ x\n`],
   ['**Check**: x', `Rule: a\n${CHK}**Check**: x\n`],
-  ['a blank line and #### Check: x', `Rule: a\n${CHK}\n#### Check: x\n`],
-  ['#### Rule: b below Rule: a', `Rule: a\n#### Rule: b\n${CHK}`],
+  ['a blank line and a level-four heading Check: x', `Rule: a\n${CHK}\n#### Check: x\n`],
+  ['a level-four heading Rule: b below Rule: a', `Rule: a\n#### Rule: b\n${CHK}`],
 ]) {
   // MUTATION: the check accepts only a list marker or bold before the label
   // GROUP: list-field-line-accepted
