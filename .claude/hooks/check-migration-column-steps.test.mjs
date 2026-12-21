@@ -135,6 +135,7 @@ test('ignores a rename or retype that sits in a comment', () => {
   assertClean('/* /* x */ ALTER TABLE t RENAME COLUMN a TO b; */ select 1;\n')
 })
 
+// GROUP: line-comment-ends-at-lf-only
 test('fails a rename after a line comment that ends at a carriage return', () =>
   assertFinding('-- note\rALTER TABLE t RENAME COLUMN a TO b;\n'))
 

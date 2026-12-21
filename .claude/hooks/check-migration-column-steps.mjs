@@ -132,7 +132,9 @@ export function blankComments(sql) {
     const c = sql[i]
     const two = sql.slice(i, i + 2)
     if (two === '--') {
-      let end = sql.indexOf('\n', i)
+      const lf = sql.indexOf('\n', i)
+      const cr = sql.indexOf('\r', i)
+      let end = lf === -1 ? cr : cr === -1 ? lf : Math.min(lf, cr)
       if (end === -1) end = n
       out += ' '.repeat(end - i)
       i = end

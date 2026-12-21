@@ -732,6 +732,12 @@
       "expectRed": [
         "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER CONSTRAINT type DEFERRABLE;\\\\n\""
       ]
+    },
+    {
+      "id": "line-comment-ends-at-lf-only",
+      "find": "      let end = lf === -1 ? cr : cr === -1 ? lf : Math.min(lf, cr)",
+      "replace": "      let end = sql.indexOf('\\n', i)",
+      "expectRed": ["fails a rename after a line comment that ends at a carriage return"]
     }
   ]
 }
