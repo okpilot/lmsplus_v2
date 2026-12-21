@@ -351,8 +351,8 @@ test('does not join literals on one line or across a block comment', () => {
 // GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
 // z-flag-dropped, rename-regex-dropped, retype-regex-dropped, case-insensitive-flag-dropped,
 // whitespace-single-space, line-by-line-scan, comment-blanking-off, single-quote-strings-blanked,
-// dollar-quote-bodies-blanked, dollar-body-comments-kept, string-comments-kept,
-// string-comments-not-passed-into-dollar-body
+// dollar-quote-bodies-blanked, dollar-body-comments-kept, gap-line-comment-dropped,
+// gap-block-comment-dropped, escaped-newline-reads-as-space
 test('fails a rename or retype split by a comment inside a quoted string', () => {
   assertFinding("DO $$ BEGIN EXECUTE 'ALTER TABLE t RENAME COLUMN a /* old */ TO b'; END $$;\n")
   assertFinding("DO $$ BEGIN EXECUTE 'ALTER TABLE t RENAME COLUMN a -- note\n TO b'; END $$;\n")
@@ -367,26 +367,32 @@ test('fails a rename or retype split by a comment inside a quoted string', () =>
   assertFinding("EXECUTE 'ALTER TABLE t ALTER COLUMN b /* n */ TYPE text USING ''' || v || '''';\n")
 })
 
+// GROUP: gap-line-comment-dropped, gap-block-comment-dropped
 test('fails a rename or retype whose words are joined by comments inside a quoted string', () => {
   assertFinding("EXECUTE 'ALTER TABLE t RENAME/**/COLUMN/**/a/**/TO b';\n")
   assertFinding("EXECUTE 'ALTER TABLE t ALTER b SET /* x */ DATA -- y\n TYPE int';\n")
 })
 
+// GROUP: gap-block-comment-dropped, gap-nesting-dropped
 test('reads nested block comments inside a quoted string to depth 3', () =>
   assertFinding("EXECUTE 'ALTER TABLE t RENAME COLUMN a /* 1 /* 2 /* 3 */ */ */ TO b';\n"))
 
+// GROUP: ident-letters-and-digits-only
 test('fails a name with any non-ASCII character', () => {
   assertFinding('ALTER TABLE t RENAME COLUMN gro\u0308ße TO x;\n')
   assertFinding('ALTER TABLE t ALTER COLUMN gro\u0308ße TYPE int;\n')
   assertFinding('ALTER TABLE t RENAME COLUMN price_€ TO x;\n')
 })
 
+// GROUP: vertical-tab-escape-dropped
 test('fails a rename after a vertical-tab escape', () =>
   assertFinding("EXECUTE E'ALTER TABLE t RENAME\\vCOLUMN a TO b';\n"))
 
+// GROUP: uescape-whitespace-required
 test('fails a U& name with a UESCAPE clause and no whitespace', () =>
   assertFinding('ALTER TABLE t RENAME COLUMN U&"d!0061t"UESCAPE\'!\'TO b;\n'))
 
+// GROUP: uescape-doubled-quote-dropped
 test('fails a U& name with a UESCAPE clause inside a quoted string', () =>
   assertFinding("EXECUTE 'ALTER TABLE t RENAME COLUMN U&\"d!0061t\" UESCAPE ''!'' TO b';\n"))
 
@@ -398,7 +404,7 @@ test('reports the line after an escaped line break', () => {
 
 // GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
 // z-flag-dropped, rename-regex-dropped, rename-column-keyword-required,
-// single-quote-strings-blanked, raw-string-pass-dropped
+// single-quote-strings-blanked
 test('still fails a rename in a string that holds comment marks', () => {
   assertFinding("SELECT '-- rename a to b';\n")
   assertFinding("SELECT '/* rename a to b';\n")
