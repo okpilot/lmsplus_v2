@@ -12,6 +12,7 @@ const CHECK_ID_RE = /^\s*(?:\/\/|#)\s*Check-id:\s*(\S+)(?:\s+[—-]\s*(.*?))?\s*
 const CHECK_RE = /^CHK-([A-Z]+)-\d{2}$/
 const RULE_RE = /^R-([A-Z]+)-\d{2}$/
 const RULE_HEAD_RE = /^ {0,3}###\s+(R-\S+)\s*(.*)$/
+const FIELD_LINE_RE = /^[A-Z][A-Za-z-]*:/
 const HEADING_RE = /^ {0,3}(#{1,6})(?:[ \t]|$)/
 const FENCE_OPEN_RE = /^ {0,3}(`{3,}(?!.*`)|~{3,})/
 const FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/
@@ -305,6 +306,19 @@ const fieldOf = (block, name) =>
     ?.slice(name.length + 1)
     .trim()
 
+/** Each of a block's `Rule:` and `Check:` fields is one physical line, at most once. */
+function fieldLineErrors(file, block, errors) {
+  for (const name of ['Rule', 'Check']) {
+    const where = `${file}:${block.line}: rule ${block.id}`
+    const at = block.lines.flatMap((l, i) => (l.startsWith(`${name}:`) ? [i] : []))
+    if (at.length > 1) errors.push(`${where} has more than one ${name}: line`)
+    const next = at.map((i) => block.lines[i + 1] ?? '')
+    if (next.some((l) => l.trim() && !FIELD_LINE_RE.test(l) && !HEADING_RE.test(l))) {
+      errors.push(`${where} ${name}: text must be on one line`)
+    }
+  }
+}
+
 function ruleItem(file, block, errors) {
   const where = `${file}:${block.line}`
   const checkLine = fieldOf(block, 'Check')
@@ -341,6 +355,7 @@ export function deriveRules(root, errors) {
   const rules = []
   for (const file of files) {
     for (const block of ruleBlocks(readTracked(root, file) ?? '', file, errors)) {
+      fieldLineErrors(file, block, errors)
       const item = ruleItem(file, block, errors)
       if (item) rules.push(item)
     }

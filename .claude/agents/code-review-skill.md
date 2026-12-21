@@ -37,7 +37,7 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 - `.github/review/security-rules.md` — per-path security rules
 - `docs/security.md` — binding security rules
 - `.claude/skills/code-style/*.md` — project conventions
-- `origin/master` checks and R-id rules: `node .claude/hooks/catalogue.mjs q <term>`
+- `origin/master` checks and R-id rules, by category: `node .claude/hooks/catalogue.mjs q`
 
 ### What to Check
 

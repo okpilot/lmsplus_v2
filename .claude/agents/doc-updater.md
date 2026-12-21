@@ -70,7 +70,7 @@ against line numbers that pointed elsewhere.
 - `docs/decisions.md` — one line per decision
 - `docs/database.md` — schema, RPC signatures, migration history
 
-Checks and R-id rules lookup: `node .claude/hooks/catalogue.mjs q <term>`
+Checks and R-id rules, by category: `node .claude/hooks/catalogue.mjs q`
 
 ## Process
 1. Read the changed code/files. When a stale claim is found in a doc block, read the WHOLE block before reporting — adjacent claims are frequently stale too; re-derive any claim a source file could falsify.
