@@ -654,7 +654,7 @@
     {
       "id": "dollar-quote-bodies-blanked",
       "find": "text: tag + blankDollarBody(sql.slice(from, close)) + tag",
-      "replace": "text: ' '.repeat(close + tag.length - start)",
+      "replace": "text: (tag + blankDollarBody(sql.slice(from, close)) + tag).replace(/./gs, ' ')",
       "expectRed": [
         "fails RAISE message text that reads like a retype",
         "fails dynamic DDL in an E-string with escapes",
