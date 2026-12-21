@@ -211,6 +211,15 @@ jobs:
       - name: Migration-immutable guard — git-facing tests
         run: node --test .claude/hooks/check-migration-immutable.repo.test.mjs
 
+      - name: Migration-name guard (R-MIG-04)
+        run: node .claude/hooks/check-migration-name.mjs
+
+      - name: Migration-name guard — unit test
+        run: node --test .claude/hooks/check-migration-name.test.mjs
+
+      - name: Migration-name guard — live-tree test
+        run: node --test .claude/hooks/check-migration-name.repo.test.mjs
+
       # Docs-freshness guard (#2023), base = HEAD^1 of the PR merge checkout: covered code changed => its docs page changed or a
       # Docs-unchanged trailer in the non-merge commits of the range.
       - name: Docs-freshness guard (PR commits, #2023)

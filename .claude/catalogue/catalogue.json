@@ -80,6 +80,19 @@
       "enforces": []
     },
     {
+      "id": "CHK-DB-08",
+      "description": "Fails CI when a migration file name is not a 14-digit timestamp, an underscore and a lower-case description",
+      "file": ".claude/hooks/check-migration-name.mjs",
+      "kind": "guard",
+      "runs": [".github/workflows/ci.yml job lint step Migration-name guard (R-MIG-04)"],
+      "tests": [
+        ".claude/hooks/check-migration-name.test.mjs",
+        ".claude/hooks/check-migration-name.repo.test.mjs"
+      ],
+      "tags": ["database"],
+      "enforces": []
+    },
+    {
       "id": "CHK-DOC-01",
       "description": "Blocks a file path written in prose that does not resolve",
       "file": ".claude/hooks/check-prose-paths.mjs",

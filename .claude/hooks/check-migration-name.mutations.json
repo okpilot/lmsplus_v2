@@ -1,0 +1,157 @@
+{
+  "_": "Every expectRed set below was derived by executing the mutation against a scratch clone of all suites and reading the actual TAP failures (code-style.md §7) — none is predicted.",
+  "target": ".claude/hooks/check-migration-name.mjs",
+  "suites": [
+    ".claude/hooks/check-migration-name.test.mjs",
+    ".claude/hooks/check-migration-name.repo.test.mjs"
+  ],
+  "mutations": [
+    {
+      "id": "check-migration-name-always-passes",
+      "find": "  if (bad.length > 0) return 1\n",
+      "replace": "",
+      "expectRed": [
+        "exits 1 and names the file and the rule when a migration name has no timestamp",
+        "fails a folder holding a non-sql file",
+        "fails a folder holding a dotfile",
+        "fails a folder holding a subfolder",
+        "reports every bad name, not only the first",
+        "finds one bad name among fifty good ones"
+      ]
+    },
+    {
+      "id": "check-migration-name-always-blocks",
+      "find": "  return 0\n}\n\nif",
+      "replace": "  return 1\n}\n\nif",
+      "expectRed": [
+        "live migrations folder passes from the repo root",
+        "live migrations folder passes from a subdirectory",
+        "live migrations folder passes from the OS temp dir",
+        "reports a name count equal to the live folder entry count",
+        "exits 0 and counts the names when every migration name is well formed"
+      ]
+    },
+    {
+      "id": "anchor-start-dropped",
+      "find": "const NAME_RE = /^[0-9]{14}_[a-z0-9_]+\\.sql$/",
+      "replace": "const NAME_RE = /[0-9]{14}_[a-z0-9_]+\\.sql$/",
+      "expectRed": ["rejects a migration name with 15 digits"]
+    },
+    {
+      "id": "anchor-end-dropped",
+      "find": "const NAME_RE = /^[0-9]{14}_[a-z0-9_]+\\.sql$/",
+      "replace": "const NAME_RE = /^[0-9]{14}_[a-z0-9_]+\\.sql/",
+      "expectRed": [
+        "rejects a migration name with backup extension",
+        "rejects a migration name with trailing newline"
+      ]
+    },
+    {
+      "id": "digits-13-allowed",
+      "find": "const NAME_RE = /^[0-9]{14}_[a-z0-9_]+\\.sql$/",
+      "replace": "const NAME_RE = /^[0-9]{13,}_[a-z0-9_]+\\.sql$/",
+      "expectRed": [
+        "rejects a migration name with 13 digits",
+        "rejects a migration name with 15 digits"
+      ]
+    },
+    {
+      "id": "digits-15-allowed",
+      "find": "const NAME_RE = /^[0-9]{14}_[a-z0-9_]+\\.sql$/",
+      "replace": "const NAME_RE = /^[0-9]{14,}_[a-z0-9_]+\\.sql$/",
+      "expectRed": ["rejects a migration name with 15 digits"]
+    },
+    {
+      "id": "desc-uppercase-allowed",
+      "find": "const NAME_RE = /^[0-9]{14}_[a-z0-9_]+\\.sql$/",
+      "replace": "const NAME_RE = /^[0-9]{14}_[a-zA-Z0-9_]+\\.sql$/",
+      "expectRed": ["rejects a migration name with uppercase description"]
+    },
+    {
+      "id": "desc-empty-allowed",
+      "find": "const NAME_RE = /^[0-9]{14}_[a-z0-9_]+\\.sql$/",
+      "replace": "const NAME_RE = /^[0-9]{14}_[a-z0-9_]*\\.sql$/",
+      "expectRed": ["rejects a migration name with empty description"]
+    },
+    {
+      "id": "sql-case-insensitive",
+      "find": "const NAME_RE = /^[0-9]{14}_[a-z0-9_]+\\.sql$/",
+      "replace": "const NAME_RE = /^[0-9]{14}_[a-z0-9_]+\\.sql$/i",
+      "expectRed": [
+        "rejects a migration name with uppercase description",
+        "rejects a migration name with uppercase extension"
+      ]
+    },
+    {
+      "id": "multiline-flag",
+      "find": "const NAME_RE = /^[0-9]{14}_[a-z0-9_]+\\.sql$/",
+      "replace": "const NAME_RE = /^[0-9]{14}_[a-z0-9_]+\\.sql$/m",
+      "expectRed": ["rejects a migration name with trailing newline"]
+    },
+    {
+      "id": "dotfiles-skipped",
+      "find": "names = readdirSync(opts.dir)",
+      "replace": "names = readdirSync(opts.dir).filter((n) => !n.startsWith('.'))",
+      "expectRed": ["fails a folder holding a dotfile"]
+    },
+    {
+      "id": "only-first-finding",
+      "find": "  for (const n of bad) {\n",
+      "replace": "  for (const n of bad) {\n    if (n !== bad[0]) break\n",
+      "expectRed": ["reports every bad name, not only the first"]
+    },
+    {
+      "id": "count-off-by-one",
+      "find": "${names.length} names OK",
+      "replace": "${names.length - 1} names OK",
+      "expectRed": [
+        "reports a name count equal to the live folder entry count",
+        "exits 0 and counts the names when every migration name is well formed"
+      ]
+    },
+    {
+      "id": "dir-from-cwd",
+      "find": "  dirname(fileURLToPath(import.meta.url)),\n  '..',\n  '..',",
+      "replace": "  process.cwd(),",
+      "expectRed": [
+        "live migrations folder passes from a subdirectory",
+        "live migrations folder passes from the OS temp dir",
+        "reports a name count equal to the live folder entry count"
+      ]
+    },
+    {
+      "id": "empty-dir-passes",
+      "find": "  if (names.length === 0) {",
+      "replace": "  if (names.length === 0 && false) {",
+      "expectRed": ["exits 2 when the folder is empty"]
+    },
+    {
+      "id": "missing-dir-passes",
+      "find": "    return 2\n  }\n  if (names.length",
+      "replace": "    return 0\n  }\n  if (names.length",
+      "expectRed": ["exits 2 when the --dir path does not exist", "exits 2 when --dir names a file"]
+    },
+    {
+      "id": "usage-unchecked",
+      "find": "  if (!opts) {",
+      "replace": "  if (false) {",
+      "expectRed": [
+        "exits 2 when --dir has no value",
+        "exits 2 on an unknown flag",
+        "exits 2 on an extra argument"
+      ]
+    },
+    {
+      "id": "main-guard-argv-dropped",
+      "find": "if (process.argv[1] && import.meta.url",
+      "replace": "if (import.meta.url",
+      "expectRed": ["importing the module prints nothing and runs no check"]
+    },
+    {
+      "id": "main-guard-always-true",
+      "find": "if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {",
+      "replace": "if (true) {",
+      "expectRed": ["importing the module prints nothing and runs no check"]
+    }
+  ]
+}

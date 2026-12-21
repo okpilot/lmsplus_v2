@@ -162,6 +162,13 @@
         ".claude/hooks/check-migration-immutable.repo.test.mjs"
       ]
     },
+    ".claude/hooks/check-migration-name.mjs": {
+      "base": "check-migration-name",
+      "suites": [
+        ".claude/hooks/check-migration-name.test.mjs",
+        ".claude/hooks/check-migration-name.repo.test.mjs"
+      ]
+    },
     ".claude/hooks/check-docs-freshness.mjs": {
       "base": "check-docs-freshness",
       "suites": [
