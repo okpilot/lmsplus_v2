@@ -126,6 +126,13 @@
         ".claude/hooks/check-prose-paths.repo.test.mjs"
       ]
     },
+    ".claude/hooks/check-function-transitions.mjs": {
+      "base": "check-function-transitions",
+      "suites": [
+        ".claude/hooks/check-function-transitions.test.mjs",
+        ".claude/hooks/check-function-transitions.repo.test.mjs"
+      ]
+    },
     ".claude/hooks/check-md-allowlist.mjs": {
       "base": "check-md-allowlist",
       "suites": [
@@ -146,6 +153,13 @@
         ".claude/hooks/check-decisions-ledger.test.mjs",
         ".claude/hooks/check-decisions-ledger.repo.test.mjs",
         ".claude/hooks/check-decisions-ledger.base.test.mjs"
+      ]
+    },
+    ".claude/hooks/check-migration-immutable.mjs": {
+      "base": "check-migration-immutable",
+      "suites": [
+        ".claude/hooks/check-migration-immutable.test.mjs",
+        ".claude/hooks/check-migration-immutable.repo.test.mjs"
       ]
     },
     ".claude/hooks/check-migration-name.mjs": {

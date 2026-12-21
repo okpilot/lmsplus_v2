@@ -50,6 +50,36 @@
       "enforces": ["R-MIG-06"]
     },
     {
+      "id": "CHK-DB-05",
+      "description": "Fails CI when a pull request edits, deletes or renames a migration already on master",
+      "file": ".claude/hooks/check-migration-immutable.mjs",
+      "kind": "guard",
+      "runs": [
+        ".github/workflows/ci.yml job lint step Migration-immutable guard (PR commits, R-MIG-01)"
+      ],
+      "tests": [
+        ".claude/hooks/check-migration-immutable.test.mjs",
+        ".claude/hooks/check-migration-immutable.repo.test.mjs"
+      ],
+      "tags": ["database"],
+      "enforces": []
+    },
+    {
+      "id": "CHK-DB-07",
+      "description": "Fails CI when two public functions share a name without a recorded signature transition",
+      "file": ".claude/hooks/check-function-transitions.mjs",
+      "kind": "guard",
+      "runs": [
+        ".github/workflows/e2e.yml job integration-tests step Function signature transitions guard"
+      ],
+      "tests": [
+        ".claude/hooks/check-function-transitions.test.mjs",
+        ".claude/hooks/check-function-transitions.repo.test.mjs"
+      ],
+      "tags": ["database"],
+      "enforces": []
+    },
+    {
       "id": "CHK-DB-08",
       "description": "Fails CI when a migration file name is not a 14-digit timestamp, an underscore and a lower-case description",
       "file": ".claude/hooks/check-migration-name.mjs",
