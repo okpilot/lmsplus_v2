@@ -11,8 +11,8 @@
 //         2 = the check COULD NOT RUN (usage, git failure, no second parent, unresolvable ref,
 //             unterminated comment, string or quote)
 //
-// Graded: added files only (A, --no-renames), read at HEAD. Blanked: -- and block comments, dollar-quoted bodies included (newlines kept). Scanned: all strings (EXECUTE '…', format('…'); E-string escapes are decoded). An added migration that is not a regular file exits 2. Edits to existing migrations: R-MIG-01. Reserved words COLUMN, TABLE and CONSTRAINT are never a name.
-// KNOWN GAPS: concatenated DDL ('… RENAME COLUMN ' || quote_ident(a) || ' TO b') unseen. E-string escapes are decoded; a name built at run time (chr(32), concatenation) is unseen. An unterminated string or comment inside a $$ body scans the raw body instead of exit 2. Plain '…' text (RAISE and COMMENT ON included) that reads like a rename or retype (e.g. 'Pilots must not alter aircraft type ratings') is a finding (whole-file match, R-MIG-02 Check line): reword the text. An object named type after a non-reserved keyword (ALTER POLICY type ON t …, ALTER INDEX type SET …) is a finding: rename the object or quote it ("type").
+// Graded: added files only (A, --no-renames), read at HEAD. Blanked: -- and block comments, dollar-quoted bodies included (newlines kept). Scanned: all strings (EXECUTE '…', format('…'); E-string escapes are decoded; literals continued on the next line are joined; each quoted string is read with and without its comments). A U&'…' string exits 2, also inside a $$ or quoted body. An added migration that is not a regular file exits 2. Edits to existing migrations: R-MIG-01. Reserved words COLUMN, TABLE and CONSTRAINT are never a name.
+// KNOWN GAPS: SQL text put together at run time from more than one value (for example with ||) is unseen. An unterminated string or comment inside a $$ body scans the raw body instead of exit 2. Plain '…' text (RAISE and COMMENT ON included) that reads like a rename or retype (e.g. 'Pilots must not alter aircraft type ratings') is a finding (whole-file match, R-MIG-02 Check line): reword the text. An object named type after a non-reserved keyword (ALTER POLICY type ON t …, ALTER INDEX type SET …) is a finding: rename the object or quote it ("type").
 
 import { execFileSync } from 'node:child_process'
 import { argv, env, exit, stderr } from 'node:process'
@@ -22,8 +22,8 @@ const MAX_BUFFER = 64 * 1024 * 1024
 const PATHSPEC = ':(top)supabase/migrations/*.sql'
 const USAGE = 'usage: check-migration-column-steps.mjs --base-merge-parent | --base <ref>'
 
-const IDENT =
-  '(?:[uU]&"(?:[^"]|"")+"(?:\\s+uescape\\s+\\x27[^\\x27]\\x27)?|"(?:[^"]|"")+"|(?!(?:column|table|constraint)(?![\\p{L}\\p{N}_$]))[\\p{L}\\p{N}_$]+|%(?:\\d+\\$)?-?(?:\\d+|\\*(?:\\d+\\$)?)?[IsL])'
+const PLACEHOLDER = '%(?:\\d+\\$)?-?(?:\\d+|\\*(?:\\d+\\$)?)?[IsL]'
+const IDENT = `(?:[uU]&"(?:[^"]|"")+"(?:\\s+uescape\\s+\\x27[^\\x27]\\x27)?|"(?:[^"]|"")+"|(?!(?:column|table|constraint)(?![\\p{L}\\p{N}_$%]))(?:[\\p{L}\\p{N}_$]|${PLACEHOLDER})+)`
 const PRE = '(?:\\s+|(?=[uU]&"|"))'
 const POST = '(?:\\s+|(?<="))'
 const MATCHER = new RegExp(
@@ -32,6 +32,10 @@ const MATCHER = new RegExp(
 )
 const IDENT_CHAR = /[A-Za-z0-9_$\u0080-￿]/
 const DOLLAR_TAG = /^\$(?:[A-Za-z_\u0080-￿][A-Za-z0-9_\u0080-￿]*)?\$/
+const CONTINUATION = /[ \t\f\v]*(?:--[^\n\r]*)?[\n\r](?:[ \t\n\r\f\v]|--[^\n\r]*[\n\r])*'/y
+
+/** A string literal that the guard cannot read. `main` maps it to exit 2. */
+class UngradableError extends Error {}
 
 /** Env without inherited repo pointers: the guard grades the repository of its cwd (issue #2262). */
 function cleanEnv() {
@@ -119,8 +123,37 @@ export function decodeEString(body) {
   return out
 }
 
-/** Blank `--` and nested block comments with spaces, keep newlines. Throws when input is unterminated. */
-export function blankComments(sql) {
+/** Index of the quote that closes the string body which starts at `from`. Throws when there is none. */
+function closingQuote(sql, from, backslashEscapes) {
+  const n = sql.length
+  let j = from
+  for (;;) {
+    if (j >= n) throw new Error('unterminated string')
+    if (backslashEscapes && sql[j] === '\\') j += 2
+    else if (sql[j] === "'") {
+      if (sql[j + 1] === "'") j += 2
+      else break
+    } else j++
+  }
+  return j
+}
+
+/** Blank the comments in a quoted string body. A body that does not lex stays as it is. */
+function blankBody(body) {
+  try {
+    return blankComments(body.replaceAll("''", "'"), true)
+  } catch (e) {
+    if (e instanceof UngradableError) throw e
+    return body
+  }
+}
+
+/**
+ * Blank `--` and nested block comments with spaces, keep newlines. Join string literals that continue
+ * on the next line. With `stringComments`, blank the comments inside quoted bodies too.
+ * Throws when input is unterminated, and `UngradableError` on a `U&'…'` string.
+ */
+export function blankComments(sql, stringComments = false) {
   let out = ''
   let i = 0
   const n = sql.length
@@ -158,18 +191,28 @@ export function blankComments(sql) {
       }
       if (depth !== 0) throw new Error('unterminated block comment')
     } else if (c === "'") {
+      if (
+        sql[i - 1] === '&' &&
+        /[uU]/.test(sql[i - 2] ?? '') &&
+        !IDENT_CHAR.test(sql[i - 3] ?? ' ')
+      )
+        throw new UngradableError("U&'…' string literal cannot be graded; write it as E'…'")
       const backslashEscapes =
         /^[eE]$/.test(sql[i - 1] ?? '') && !IDENT_CHAR.test(sql[i - 2] ?? ' ')
-      let j = i + 1
+      let j = closingQuote(sql, i + 1, backslashEscapes)
+      const parts = [sql.slice(i + 1, j)]
+      let gaps = ''
       for (;;) {
-        if (j >= n) throw new Error('unterminated string')
-        if (backslashEscapes && sql[j] === '\\') j += 2
-        else if (sql[j] === "'") {
-          if (sql[j + 1] === "'") j += 2
-          else break
-        } else j++
+        CONTINUATION.lastIndex = j + 1
+        const gap = CONTINUATION.exec(sql)
+        if (!gap) break
+        const from = CONTINUATION.lastIndex
+        j = closingQuote(sql, from, backslashEscapes)
+        parts.push(sql.slice(from, j))
+        gaps += gap[0].replace(/[^\n]/g, '')
       }
-      out += backslashEscapes ? `'${decodeEString(sql.slice(i + 1, j))}'` : sql.slice(i, j + 1)
+      const body = parts.map((p) => (backslashEscapes ? decodeEString(p) : p)).join('')
+      out += `'${stringComments ? blankBody(body) : body}'${gaps}`
       i = j + 1
     } else if (c === '"') {
       let j = i + 1
@@ -189,8 +232,10 @@ export function blankComments(sql) {
         const body = sql.slice(i + tag[0].length, close)
         let inner = body
         try {
-          inner = blankComments(body)
-        } catch {}
+          inner = blankComments(body, stringComments)
+        } catch (e) {
+          if (e instanceof UngradableError) throw e
+        }
         out += tag[0] + inner + tag[0]
         i = close + tag[0].length
       } else copyUntil(i + 1)
@@ -199,15 +244,30 @@ export function blankComments(sql) {
   return out
 }
 
-/** Findings `{ line, text }` for one migration body. */
-export function scan(sql) {
-  const clean = blankComments(sql)
+function findings(sql, stringComments) {
+  const clean = blankComments(sql, stringComments)
   const found = []
   for (const m of clean.matchAll(MATCHER)) {
     const line = clean.slice(0, m.index).split('\n').length
     found.push({ line, text: m[0].replace(/\s+/g, ' ') })
   }
   return found
+}
+
+const key = (f) => `${f.line}:${f.text}`
+
+/** Findings `{ line, text }` for one migration body. Quoted strings are read with and without their comments. */
+export function scan(sql) {
+  const merged = findings(sql, false)
+  const have = new Map()
+  for (const f of merged) have.set(key(f), (have.get(key(f)) ?? 0) + 1)
+  const seen = new Map()
+  for (const f of findings(sql, true)) {
+    const n = (seen.get(key(f)) ?? 0) + 1
+    seen.set(key(f), n)
+    if (n > (have.get(key(f)) ?? 0)) merged.push(f)
+  }
+  return merged.sort((a, b) => a.line - b.line)
 }
 
 function main() {

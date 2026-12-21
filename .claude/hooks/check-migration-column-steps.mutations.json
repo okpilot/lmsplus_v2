@@ -49,8 +49,14 @@
         "fails a rename that follows a double dash inside a string, identifier or dollar quote",
         "fails dynamic DDL inside a string or a DO block",
         "fails format() DDL whose names are placeholders",
-        "lexes $1, a$b$ identifiers, plain backslashes, E strings and U& strings correctly",
-        "reports the line of the match after comments are blanked"
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
+        "reports the line of the match after comments are blanked",
+        "fails a rename or retype in a literal continued on the next line",
+        "reports the line after a continued literal",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "still fails a rename in a string that holds comment marks",
+        "reports one finding for one rename in a quoted string",
+        "fails a format placeholder that is part of a name"
       ]
     },
     {
@@ -88,7 +94,12 @@
         "passes an E-string holding an escaped backslash then n",
         "ignores a comment inside a dollar-quoted body",
         "passes a dollar-quoted text body with an apostrophe",
-        "lexes $1, a$b$ identifiers, plain backslashes, E strings and U& strings correctly"
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
+        "reads a continued E string with its escapes",
+        "does not join literals on one line or across a block comment",
+        "passes a U& string that sits in a comment",
+        "reads a literal followed by a long comment line in linear time",
+        "decodes each continued segment on its own"
       ]
     },
     {
@@ -137,9 +148,17 @@
         "fails a rename that follows a double dash inside a string, identifier or dollar quote",
         "fails dynamic DDL inside a string or a DO block",
         "fails format() DDL whose names are placeholders",
-        "lexes $1, a$b$ identifiers, plain backslashes, E strings and U& strings correctly",
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
         "exits 2 on an unterminated block comment or string",
-        "reports the line of the match after comments are blanked"
+        "reports the line of the match after comments are blanked",
+        "fails a rename or retype in a literal continued on the next line",
+        "reports the line after a continued literal",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "still fails a rename in a string that holds comment marks",
+        "reports one finding for one rename in a quoted string",
+        "fails a format placeholder that is part of a name",
+        "exits 2 on a unicode-escape string literal",
+        "exits 2 on a unicode-escape literal inside a quoted string"
       ]
     },
     {
@@ -222,8 +241,21 @@
         "fails a rename that follows a double dash inside a string, identifier or dollar quote",
         "fails dynamic DDL inside a string or a DO block",
         "fails format() DDL whose names are placeholders",
-        "lexes $1, a$b$ identifiers, plain backslashes, E strings and U& strings correctly",
-        "reports the line of the match after comments are blanked"
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
+        "reports the line of the match after comments are blanked",
+        "fails a rename or retype in a literal continued on the next line",
+        "reads a continued E string with its escapes",
+        "reports the line after a continued literal",
+        "does not join literals on one line or across a block comment",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "still fails a rename in a string that holds comment marks",
+        "reports one finding for one rename in a quoted string",
+        "fails a format placeholder that is part of a name",
+        "exits 2 on a unicode-escape string literal",
+        "exits 2 on a unicode-escape literal inside a quoted string",
+        "passes a U& string that sits in a comment",
+        "reads a literal followed by a long comment line in linear time",
+        "decodes each continued segment on its own"
       ]
     },
     {
@@ -323,8 +355,21 @@
         "fails a rename that follows a double dash inside a string, identifier or dollar quote",
         "fails dynamic DDL inside a string or a DO block",
         "fails format() DDL whose names are placeholders",
-        "lexes $1, a$b$ identifiers, plain backslashes, E strings and U& strings correctly",
-        "reports the line of the match after comments are blanked"
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
+        "reports the line of the match after comments are blanked",
+        "fails a rename or retype in a literal continued on the next line",
+        "reads a continued E string with its escapes",
+        "reports the line after a continued literal",
+        "does not join literals on one line or across a block comment",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "still fails a rename in a string that holds comment marks",
+        "reports one finding for one rename in a quoted string",
+        "fails a format placeholder that is part of a name",
+        "exits 2 on a unicode-escape string literal",
+        "exits 2 on a unicode-escape literal inside a quoted string",
+        "passes a U& string that sits in a comment",
+        "reads a literal followed by a long comment line in linear time",
+        "decodes each continued segment on its own"
       ]
     },
     {
@@ -367,8 +412,14 @@
         "fails a rename that follows a double dash inside a string, identifier or dollar quote",
         "fails dynamic DDL inside a string or a DO block",
         "fails format() DDL whose names are placeholders",
-        "lexes $1, a$b$ identifiers, plain backslashes, E strings and U& strings correctly",
-        "reports the line of the match after comments are blanked"
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
+        "reports the line of the match after comments are blanked",
+        "fails a rename or retype in a literal continued on the next line",
+        "reports the line after a continued literal",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "still fails a rename in a string that holds comment marks",
+        "reports one finding for one rename in a quoted string",
+        "fails a format placeholder that is part of a name"
       ]
     },
     {
@@ -391,7 +442,10 @@
         "fails RAISE message text that reads like a retype",
         "fails dynamic DDL in an E-string with escapes",
         "fails format placeholders with a flag or width",
-        "fails dynamic DDL inside a string or a DO block"
+        "fails dynamic DDL inside a string or a DO block",
+        "fails a rename or retype in a literal continued on the next line",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a format placeholder that is part of a name"
       ]
     },
     {
@@ -430,7 +484,8 @@
         "fails a migration that renames a column: \"ALTER TABLE t RENAME a TO b;\\\\n\"",
         "fails a migration that renames a column: \"ALTER TABLE t RENAME columns TO c;\\\\n\"",
         "fails a quoted name with no whitespace around it",
-        "fails COMMENT ON text that reads like a rename"
+        "fails COMMENT ON text that reads like a rename",
+        "still fails a rename in a string that holds comment marks"
       ]
     },
     {
@@ -477,8 +532,13 @@
         "fails a rename that follows a double dash inside a string, identifier or dollar quote",
         "fails dynamic DDL inside a string or a DO block",
         "fails format() DDL whose names are placeholders",
-        "lexes $1, a$b$ identifiers, plain backslashes, E strings and U& strings correctly",
-        "reports the line of the match after comments are blanked"
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
+        "reports the line of the match after comments are blanked",
+        "fails a rename or retype in a literal continued on the next line",
+        "reports the line after a continued literal",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "reports one finding for one rename in a quoted string",
+        "fails a format placeholder that is part of a name"
       ]
     },
     {
@@ -487,31 +547,39 @@
       "replace": " to\\\\b|",
       "expectRed": [
         "fails a rename or retype split across lines and tabs",
-        "fails a quoted name with no whitespace around it"
+        "fails a quoted name with no whitespace around it",
+        "fails a rename or retype split by a comment inside a quoted string"
       ]
     },
     {
       "id": "line-by-line-scan",
       "find": "for (const m of clean.matchAll(MATCHER)) {",
       "replace": "for (const m of clean.split('\\n').flatMap((l, k) => [...l.matchAll(MATCHER)].map((x) => Object.assign(x, { index: clean.split('\\n').slice(0, k).join('\\n').length + (k ? 1 : 0) + x.index })))) {",
-      "expectRed": ["fails a rename or retype split across lines and tabs"]
+      "expectRed": [
+        "fails a rename or retype split across lines and tabs",
+        "fails a rename or retype split by a comment inside a quoted string"
+      ]
     },
     {
       "id": "comment-blanking-off",
-      "find": "const clean = blankComments(sql)",
+      "find": "const clean = blankComments(sql, stringComments)",
       "replace": "const clean = sql",
       "expectRed": [
         "passes a pull request whose added migration mentions a rename only in a comment",
         "ignores a rename or retype that sits in a comment",
         "fails dynamic DDL in an E-string with escapes",
         "ignores a comment inside a dollar-quoted body",
-        "lexes $1, a$b$ identifiers, plain backslashes, E strings and U& strings correctly",
-        "exits 2 on an unterminated block comment or string"
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
+        "exits 2 on an unterminated block comment or string",
+        "fails a rename or retype in a literal continued on the next line",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "exits 2 on a unicode-escape string literal",
+        "exits 2 on a unicode-escape literal inside a quoted string"
       ]
     },
     {
       "id": "single-quote-strings-blanked",
-      "find": "out += backslashEscapes ? `'${decodeEString(sql.slice(i + 1, j))}'` : sql.slice(i, j + 1)",
+      "find": "out += `'${stringComments ? blankBody(body) : body}'${gaps}`",
       "replace": "out += ' '.repeat(j + 1 - i)",
       "expectRed": [
         "passes a migration with no column rename or retype: \"ALTER TYPE mood RENAME VALUE 'sad' TO 'unhappy';\\\\n\"",
@@ -525,7 +593,14 @@
         "fails EXECUTE DDL after a RAISE statement",
         "fails EXECUTE DDL after a quoted dash string in a body",
         "fails dynamic DDL inside a string or a DO block",
-        "fails format() DDL whose names are placeholders"
+        "fails format() DDL whose names are placeholders",
+        "fails a rename or retype in a literal continued on the next line",
+        "reports the line after a continued literal",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "still fails a rename in a string that holds comment marks",
+        "reports one finding for one rename in a quoted string",
+        "fails a format placeholder that is part of a name",
+        "exits 2 on a unicode-escape literal inside a quoted string"
       ]
     },
     {
@@ -538,7 +613,8 @@
         "fails DDL in a string after a JOIN comment ON in the same statement",
         "fails EXECUTE DDL after a RAISE statement",
         "fails EXECUTE DDL after a quoted dash string in a body",
-        "fails dynamic DDL inside a string or a DO block"
+        "fails dynamic DDL inside a string or a DO block",
+        "fails a rename or retype split by a comment inside a quoted string"
       ]
     },
     {
@@ -588,25 +664,24 @@
       "id": "backslash-escapes-in-plain-strings",
       "find": "const backslashEscapes =\n        /^[eE]$/.test(sql[i - 1] ?? '') && !IDENT_CHAR.test(sql[i - 2] ?? ' ')",
       "replace": "const backslashEscapes = true",
-      "expectRed": [
-        "lexes $1, a$b$ identifiers, plain backslashes, E strings and U& strings correctly"
-      ]
+      "expectRed": ["lexes $1, a$b$ identifiers, plain backslashes and E strings correctly"]
     },
     {
       "id": "ident-ascii-only",
-      "find": "[\\\\p{L}\\\\p{N}_$]+",
-      "replace": "[A-Za-z0-9_$]+",
+      "find": "(?:[\\\\p{L}\\\\p{N}_$]|",
+      "replace": "(?:[A-Za-z0-9_$]|",
       "expectRed": ["fails a rename of a non-ASCII column name"]
     },
     {
       "id": "format-placeholders-dropped",
-      "find": "|%(?:\\\\d+\\\\$)?-?(?:\\\\d+|\\\\*(?:\\\\d+\\\\$)?)?[IsL])",
-      "replace": ")",
+      "find": "'%(?:\\\\d+\\\\$)?-?(?:\\\\d+|\\\\*(?:\\\\d+\\\\$)?)?[IsL]'",
+      "replace": "'(?!)'",
       "expectRed": [
         "fails positional format placeholders",
         "fails DDL in a string after a JOIN comment ON in the same statement",
         "fails format placeholders with a flag or width",
-        "fails format() DDL whose names are placeholders"
+        "fails format() DDL whose names are placeholders",
+        "fails a format placeholder that is part of a name"
       ]
     },
     {
@@ -625,15 +700,16 @@
       "id": "dollar-after-identifier-opens-quote",
       "find": "c === '$' && !IDENT_CHAR.test(sql[i - 1] ?? ' ')",
       "replace": "c === '$'",
-      "expectRed": [
-        "lexes $1, a$b$ identifiers, plain backslashes, E strings and U& strings correctly"
-      ]
+      "expectRed": ["lexes $1, a$b$ identifiers, plain backslashes and E strings correctly"]
     },
     {
       "id": "positional-placeholder-dropped",
       "find": "%(?:\\\\d+\\\\$)?-?",
       "replace": "%-?",
-      "expectRed": ["fails positional format placeholders"]
+      "expectRed": [
+        "fails positional format placeholders",
+        "fails a format placeholder that is part of a name"
+      ]
     },
     {
       "id": "u-ampersand-ident-dropped",
@@ -649,24 +725,29 @@
     },
     {
       "id": "dollar-body-comments-kept",
-      "find": "inner = blankComments(body)",
+      "find": "inner = blankComments(body, stringComments)",
       "replace": "inner = body",
       "expectRed": [
         "fails dynamic DDL in an E-string with escapes",
-        "ignores a comment inside a dollar-quoted body"
+        "ignores a comment inside a dollar-quoted body",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "exits 2 on a unicode-escape string literal"
       ]
     },
     {
       "id": "dollar-body-lexer-error-fatal",
-      "find": "        try {\n          inner = blankComments(body)\n        } catch {}\n",
-      "replace": "        inner = blankComments(body)\n",
+      "find": "        try {\n          inner = blankComments(body, stringComments)\n        } catch (e) {\n          if (e instanceof UngradableError) throw e\n        }\n",
+      "replace": "        inner = blankComments(body, stringComments)\n",
       "expectRed": ["passes a dollar-quoted text body with an apostrophe"]
     },
     {
       "id": "estring-escapes-kept",
-      "find": "backslashEscapes ? `'${decodeEString(sql.slice(i + 1, j))}'` : sql.slice(i, j + 1)",
-      "replace": "sql.slice(i, j + 1)",
-      "expectRed": ["fails dynamic DDL in an E-string with escapes"]
+      "find": "backslashEscapes ? decodeEString(p) : p",
+      "replace": "p",
+      "expectRed": [
+        "fails dynamic DDL in an E-string with escapes",
+        "fails a rename or retype in a literal continued on the next line"
+      ]
     },
     {
       "id": "estring-other-char-kept",
@@ -706,7 +787,7 @@
     },
     {
       "id": "reserved-word-ident-allowed",
-      "find": "(?!(?:column|table|constraint)(?![\\\\p{L}\\\\p{N}_$]))",
+      "find": "(?!(?:column|table|constraint)(?![\\\\p{L}\\\\p{N}_$%]))",
       "replace": "",
       "expectRed": [
         "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN type SET NOT NULL;\\\\n\"",
@@ -717,10 +798,11 @@
     },
     {
       "id": "reserved-word-needs-word-end",
-      "find": "(?![\\\\p{L}\\\\p{N}_$]))[",
-      "replace": ")[",
+      "find": "(?![\\\\p{L}\\\\p{N}_$%]))(?:",
+      "replace": ")(?:",
       "expectRed": [
-        "fails a migration that renames a column: \"ALTER TABLE t RENAME columns TO c;\\\\n\""
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME columns TO c;\\\\n\"",
+        "fails a format placeholder that is part of a name"
       ]
     },
     {
@@ -744,6 +826,99 @@
       "find": "      let end = lf === -1 ? cr : cr === -1 ? lf : Math.min(lf, cr)",
       "replace": "      let end = sql.indexOf('\\n', i)",
       "expectRed": ["fails a rename after a line comment that ends at a carriage return"]
+    },
+    {
+      "id": "continuation-not-joined",
+      "find": "const gap = CONTINUATION.exec(sql)",
+      "replace": "const gap = null",
+      "expectRed": [
+        "fails a rename or retype in a literal continued on the next line",
+        "reads a continued E string with its escapes"
+      ]
+    },
+    {
+      "id": "continuation-mode-lost",
+      "find": "j = closingQuote(sql, from, backslashEscapes)",
+      "replace": "j = closingQuote(sql, from, false)",
+      "expectRed": ["reads a continued E string with its escapes"]
+    },
+    {
+      "id": "continuation-lines-dropped",
+      "find": "gaps += gap[0].replace(/[^\\n]/g, '')",
+      "replace": "gaps += ''",
+      "expectRed": ["reports the line after a continued literal"]
+    },
+    {
+      "id": "continuation-newline-optional",
+      "find": ")?[\\n\\r](?:[ \\t",
+      "replace": ")?[\\n\\r]?(?:[ \\t",
+      "expectRed": ["reads a literal followed by a long comment line in linear time"]
+    },
+    {
+      "id": "string-comments-kept",
+      "find": "stringComments ? blankBody(body) : body",
+      "replace": "body",
+      "expectRed": [
+        "fails a rename or retype split by a comment inside a quoted string",
+        "exits 2 on a unicode-escape literal inside a quoted string"
+      ]
+    },
+    {
+      "id": "string-comments-not-passed-into-dollar-body",
+      "find": "inner = blankComments(body, stringComments)",
+      "replace": "inner = blankComments(body)",
+      "expectRed": ["fails a rename or retype split by a comment inside a quoted string"]
+    },
+    {
+      "id": "raw-string-pass-dropped",
+      "find": "const merged = findings(sql, false)",
+      "replace": "const merged = []",
+      "expectRed": ["still fails a rename in a string that holds comment marks"]
+    },
+    {
+      "id": "duplicate-findings-kept",
+      "find": "if (n > (have.get(key(f)) ?? 0)) merged.push(f)",
+      "replace": "merged.push(f)",
+      "expectRed": ["reports one finding for one rename in a quoted string"]
+    },
+    {
+      "id": "segments-joined-before-decode",
+      "find": "parts.map((p) => (backslashEscapes ? decodeEString(p) : p)).join('')",
+      "replace": "(backslashEscapes ? decodeEString(parts.join('')) : parts.join(''))",
+      "expectRed": ["decodes each continued segment on its own"]
+    },
+    {
+      "id": "affix-placeholder-dropped",
+      "find": "(?:[\\\\p{L}\\\\p{N}_$]|${PLACEHOLDER})+",
+      "replace": "(?:[\\\\p{L}\\\\p{N}_$]+|${PLACEHOLDER})",
+      "expectRed": ["fails a format placeholder that is part of a name"]
+    },
+    {
+      "id": "reserved-word-end-ignores-percent",
+      "find": "\\\\p{N}_$%]",
+      "replace": "\\\\p{N}_$]",
+      "expectRed": ["fails a format placeholder that is part of a name"]
+    },
+    {
+      "id": "unicode-string-ungraded",
+      "find": "sql[i - 1] === '&' &&",
+      "replace": "false &&",
+      "expectRed": [
+        "exits 2 on a unicode-escape string literal",
+        "exits 2 on a unicode-escape literal inside a quoted string"
+      ]
+    },
+    {
+      "id": "unicode-error-swallowed-in-dollar-body",
+      "find": "if (e instanceof UngradableError) throw e\n        }\n        out +=",
+      "replace": "if (false) throw e\n        }\n        out +=",
+      "expectRed": ["exits 2 on a unicode-escape string literal"]
+    },
+    {
+      "id": "unicode-error-swallowed-in-quoted-body",
+      "find": "if (e instanceof UngradableError) throw e\n    return body",
+      "replace": "if (false) throw e\n    return body",
+      "expectRed": ["exits 2 on a unicode-escape literal inside a quoted string"]
     }
   ]
 }
