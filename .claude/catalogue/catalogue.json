@@ -50,6 +50,16 @@
       "enforces": ["R-MIG-06"]
     },
     {
+      "id": "CHK-DB-09",
+      "description": "Fails CI when supabase db lint reports an error-level finding after the clean reset",
+      "file": ".github/workflows/e2e.yml#job:migration-test/step:Database lint",
+      "kind": "workflow-step",
+      "runs": [".github/workflows/e2e.yml#job:migration-test/step:Database lint"],
+      "tests": [],
+      "tags": ["database"],
+      "enforces": []
+    },
+    {
       "id": "CHK-DOC-01",
       "description": "Blocks a file path written in prose that does not resolve",
       "file": ".claude/hooks/check-prose-paths.mjs",
