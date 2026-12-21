@@ -169,7 +169,9 @@
         "closes a tilde fence only on a tilde fence",
         "fails the build and names the opening line when a code fence is never closed",
         "ignores a Rule line inside a fenced code block",
-        "builds when a fenced code block stands between the Rule line and a field line"
+        "builds when a fenced code block stands between the Rule line and a field line",
+        "builds when an indented Check line sits inside a fenced block",
+        "builds when normal text follows a fenced block below the Rule line"
       ]
     },
     {
@@ -200,7 +202,7 @@
         "closes a backtick fence only on a fence at least as long",
         "closes a tilde fence only on a tilde fence",
         "ignores a Rule line inside a fenced code block",
-        "builds when a fenced code block stands between the Rule line and a field line"
+        "builds when an indented Check line sits inside a fenced block"
       ]
     },
     {
@@ -229,7 +231,9 @@
         "stores the Rule line text in the rule item, right after the title",
         "ignores a Rule line inside a fenced code block",
         "builds when a blank line and more text follow the Rule line",
-        "builds when a fenced code block stands between the Rule line and a field line"
+        "builds when a fenced code block stands between the Rule line and a field line",
+        "builds when an indented Check line sits inside a fenced block",
+        "builds when normal text follows a fenced block below the Rule line"
       ]
     },
     {
@@ -247,7 +251,8 @@
       "replace": "if (false) errors.push(",
       "expectRed": [
         "fails the build when a rule has a second Rule line",
-        "fails the build when a rule has a second Check line"
+        "fails the build when a rule has a second Check line",
+        "builds when a Rule line follows the Rule line"
       ]
     },
     {
@@ -256,7 +261,10 @@
       "replace": "      void 0",
       "expectRed": [
         "fails the build when a Rule line goes on to a second line",
-        "fails the build when a Check line goes on to a second line"
+        "fails the build when a Check line goes on to a second line",
+        "fails the build when an Also line follows the Check line",
+        "fails the build when an Exception line follows the Rule line",
+        "fails the build when normal text sits under the Rule line before a fenced block"
       ]
     },
     {
@@ -270,8 +278,63 @@
         "opens a rule block on a rule heading indented up to three spaces",
         "keeps a rule block open across a setext underline line",
         "ignores a Rule line inside a fenced code block",
-        "builds when a blank line and more text follow the Rule line"
+        "builds when a blank line and more text follow the Rule line",
+        "builds when a Check line follows the Rule line",
+        "builds when a Derive line follows the Rule line",
+        "builds when a Sources line follows the Rule line",
+        "builds when a Why line follows the Rule line",
+        "builds when a fenced code block stands between the Rule line and a field line",
+        "builds when an indented Check line sits inside a fenced block",
+        "builds when normal text follows a fenced block below the Rule line"
       ]
+    },
+    {
+      "id": "unknown-label-ends-field",
+      "find": "const FIELD_LINE_RE = /^(?:Rule|Why|Check|Derive|Sources):/",
+      "replace": "const FIELD_LINE_RE = /^[A-Z][A-Za-z-]*:/",
+      "expectRed": [
+        "fails the build when an Also line follows the Check line",
+        "fails the build when an Exception line follows the Rule line"
+      ]
+    },
+    {
+      "id": "indented-field-line-accepted",
+      "find": "if (label && !l.startsWith(`${label}:`)) {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "fails the build when a Check line is written in bold",
+        "fails the build when a Rule line is indented with a tab",
+        "fails the build when a Rule line is indented with four spaces",
+        "fails the build when a Rule line is written as \"* Rule: b\"",
+        "fails the build when a Rule line is written as \"**Rule:** b\"",
+        "fails the build when a Rule line is written as \"+ Rule: b\"",
+        "fails the build when a Rule line is written as \"- Rule: b\"",
+        "fails the build when a Rule line is written as \"1) Rule: b\"",
+        "fails the build when a Rule line is written as \"1. Rule: b\"",
+        "fails the build when a Rule line is written as \"> Rule: b\"",
+        "fails the build when a second Check line has one leading space"
+      ]
+    },
+    {
+      "id": "list-field-line-accepted",
+      "find": "/^\\s*(?:(?:[-*+>]|\\d+[.)])\\s*)*(?:\\*\\*)?(Rule|Check)(?:\\*\\*)?:/",
+      "replace": "/^\\s*(Rule|Check):/",
+      "expectRed": [
+        "fails the build when a Check line is written in bold",
+        "fails the build when a Rule line is written as \"* Rule: b\"",
+        "fails the build when a Rule line is written as \"**Rule:** b\"",
+        "fails the build when a Rule line is written as \"+ Rule: b\"",
+        "fails the build when a Rule line is written as \"- Rule: b\"",
+        "fails the build when a Rule line is written as \"1) Rule: b\"",
+        "fails the build when a Rule line is written as \"1. Rule: b\"",
+        "fails the build when a Rule line is written as \"> Rule: b\""
+      ]
+    },
+    {
+      "id": "fence-does-not-separate",
+      "find": "      blocks.at(-1)?.lines.push('')\n",
+      "replace": "",
+      "expectRed": ["builds when normal text follows a fenced block below the Rule line"]
     }
   ]
 }

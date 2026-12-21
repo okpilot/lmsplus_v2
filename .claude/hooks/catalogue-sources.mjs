@@ -12,7 +12,9 @@ const CHECK_ID_RE = /^\s*(?:\/\/|#)\s*Check-id:\s*(\S+)(?:\s+[—-]\s*(.*?))?\s*
 const CHECK_RE = /^CHK-([A-Z]+)-\d{2}$/
 const RULE_RE = /^R-([A-Z]+)-\d{2}$/
 const RULE_HEAD_RE = /^ {0,3}###\s+(R-\S+)\s*(.*)$/
-const FIELD_LINE_RE = /^[A-Z][A-Za-z-]*:/
+const FIELD_LINE_RE = /^(?:Rule|Why|Check|Derive|Sources):/
+/** A `Rule:` or `Check:` label that is not at the first column: indent, list marker, quote or bold. */
+const OFFSET_FIELD_RE = /^\s*(?:(?:[-*+>]|\d+[.)])\s*)*(?:\*\*)?(Rule|Check)(?:\*\*)?:/
 const HEADING_RE = /^ {0,3}(#{1,6})(?:[ \t]|$)/
 const FENCE_OPEN_RE = /^ {0,3}(`{3,}(?!.*`)|~{3,})/
 const FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/
@@ -287,6 +289,7 @@ function ruleBlocks(text, file, errors) {
     if (open) {
       fence = open
       fenceLine = i + 1
+      blocks.at(-1)?.lines.push('')
       return
     }
     const level = HEADING_RE.exec(line)?.[1].length
@@ -308,8 +311,14 @@ const fieldOf = (block, name) =>
 
 /** Each of a block's `Rule:` and `Check:` fields is one physical line, at most once. */
 function fieldLineErrors(file, block, errors) {
+  const where = `${file}:${block.line}: rule ${block.id}`
+  for (const l of block.lines) {
+    const label = OFFSET_FIELD_RE.exec(l)?.[1]
+    if (label && !l.startsWith(`${label}:`)) {
+      errors.push(`${where} ${label}: line must start at the first column`)
+    }
+  }
   for (const name of ['Rule', 'Check']) {
-    const where = `${file}:${block.line}: rule ${block.id}`
     const at = block.lines.flatMap((l, i) => (l.startsWith(`${name}:`) ? [i] : []))
     if (at.length > 1) errors.push(`${where} has more than one ${name}: line`)
     const next = at.map((i) => block.lines[i + 1] ?? '')
