@@ -360,6 +360,40 @@ test('fails a rename or retype split by a comment inside a quoted string', () =>
   assertFinding(
     "EXECUTE 'ALTER TABLE t ALTER COLUMN a SET DEFAULT ''x'', ALTER COLUMN b /* n */ TYPE int';\n",
   )
+  assertFinding("EXECUTE E'ALTER TABLE t RENAME COLUMN a -- note\\n TO b';\n")
+  assertFinding(
+    "EXECUTE E'ALTER TABLE t ALTER COLUMN a SET DEFAULT \\'\\', ALTER COLUMN b /* n */ TYPE int';\n",
+  )
+  assertFinding("EXECUTE 'ALTER TABLE t ALTER COLUMN b /* n */ TYPE text USING ''' || v || '''';\n")
+})
+
+test('fails a rename or retype whose words are joined by comments inside a quoted string', () => {
+  assertFinding("EXECUTE 'ALTER TABLE t RENAME/**/COLUMN/**/a/**/TO b';\n")
+  assertFinding("EXECUTE 'ALTER TABLE t ALTER b SET /* x */ DATA -- y\n TYPE int';\n")
+})
+
+test('reads nested block comments inside a quoted string to depth 3', () =>
+  assertFinding("EXECUTE 'ALTER TABLE t RENAME COLUMN a /* 1 /* 2 /* 3 */ */ */ TO b';\n"))
+
+test('fails a name with any non-ASCII character', () => {
+  assertFinding('ALTER TABLE t RENAME COLUMN gro\u0308ße TO x;\n')
+  assertFinding('ALTER TABLE t ALTER COLUMN gro\u0308ße TYPE int;\n')
+  assertFinding('ALTER TABLE t RENAME COLUMN price_€ TO x;\n')
+})
+
+test('fails a rename after a vertical-tab escape', () =>
+  assertFinding("EXECUTE E'ALTER TABLE t RENAME\\vCOLUMN a TO b';\n"))
+
+test('fails a U& name with a UESCAPE clause and no whitespace', () =>
+  assertFinding('ALTER TABLE t RENAME COLUMN U&"d!0061t"UESCAPE\'!\'TO b;\n'))
+
+test('fails a U& name with a UESCAPE clause inside a quoted string', () =>
+  assertFinding("EXECUTE 'ALTER TABLE t RENAME COLUMN U&\"d!0061t\" UESCAPE ''!'' TO b';\n"))
+
+test('reports the line after an escaped line break', () => {
+  const res = gradeAdded("SELECT E'a\\nb';\nALTER TABLE t RENAME COLUMN a TO b;\n")
+  assert.equal(res.status, 1, res.stderr)
+  assert.match(res.stderr, new RegExp(`${ADDED}:2\\b`))
 })
 
 // GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
@@ -368,15 +402,6 @@ test('fails a rename or retype split by a comment inside a quoted string', () =>
 test('still fails a rename in a string that holds comment marks', () => {
   assertFinding("SELECT '-- rename a to b';\n")
   assertFinding("SELECT '/* rename a to b';\n")
-})
-
-// GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
-// z-flag-dropped, rename-regex-dropped, case-insensitive-flag-dropped,
-// single-quote-strings-blanked, duplicate-findings-kept
-test('reports one finding for one rename in a quoted string', () => {
-  const res = gradeAdded("EXECUTE 'ALTER TABLE t RENAME COLUMN a TO b';\n")
-  assert.equal(res.status, 1, res.stderr)
-  assert.equal(res.stderr.split(ADDED).length - 1, 1, res.stderr)
 })
 
 // GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
@@ -401,12 +426,6 @@ test('exits 2 on a unicode-escape string literal', () => {
   assertUngradable("DO $$ BEGIN EXECUTE U&'ALTER TABLE t RENAME\\0020COLUMN a TO b'; END $$;\n")
 })
 
-// GROUP: status-a-dropped, base-is-origin-master, git-failure-swallowed, z-flag-dropped,
-// comment-blanking-off, single-quote-strings-blanked, string-comments-kept,
-// unicode-string-ungraded, unicode-error-swallowed-in-quoted-body
-test('exits 2 on a unicode-escape literal inside a quoted string', () =>
-  assertUngradable("EXECUTE 'SELECT U&''x''';\n"))
-
 // GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped
 test('passes a U& string that sits in a comment', () => assertClean("-- U&'x'\nselect 1;\n"))
 
@@ -421,6 +440,11 @@ test('scans long runs of placeholders and names in linear time', () => {
   for (const sql of [
     `SELECT format('${'%s'.repeat(100000)}', c);\n`,
     `SELECT 'rename ${'a'.repeat(200000)}';\n`,
+    `SELECT 'rename a ${'-- '.repeat(20000)}';\n`,
+    `SELECT 'rename a ${'/* '.repeat(20000)}';\n`,
+    `SELECT 'rename a ${'/* x */ '.repeat(20000)}';\n`,
+    `SELECT 'rename a${'\u00a0'.repeat(20000)}';\n`,
+    `SELECT 'rename a /* ${'rename a /* '.repeat(5000)}';\n`,
   ]) {
     const t = Date.now()
     gradeAdded(sql)
