@@ -67,6 +67,17 @@ for (const sql of [
   test(`fails a migration that retypes a column: ${JSON.stringify(sql)}`, () => assertFinding(sql))
 }
 
+for (const sql of [
+  'ALTER TYPE comp RENAME ATTRIBUTE a TO b;\n',
+  'ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\n',
+  'ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\n',
+]) {
+  // GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
+  // z-flag-dropped, case-insensitive-flag-dropped
+  test(`fails a migration that renames or retypes a composite type attribute: ${JSON.stringify(sql)}`, () =>
+    assertFinding(sql))
+}
+
 // GROUP: check-migration-column-steps-always-passes, status-a-dropped, base-is-origin-master,
 // z-flag-dropped, rename-regex-dropped, retype-regex-dropped, set-data-branch-dropped,
 // case-insensitive-flag-dropped, whitespace-single-space, line-by-line-scan
@@ -97,6 +108,8 @@ for (const sql of [
   'ALTER TABLE t ADD COLUMN rename_to int;\n',
   'ALTER TABLE t ALTER COLUMN a TYPE_X;\n',
   'ALTER TABLE t ALTER COLUMN a TYPED;\n',
+  "ALTER TYPE mood RENAME VALUE 'sad' TO 'unhappy';\n",
+  'ALTER TYPE mood RENAME TO mood2;\n',
 ]) {
   // GROUP: check-migration-column-steps-always-blocks, base-is-origin-master, z-flag-dropped,
   // type-word-boundary-dropped
