@@ -54,6 +54,13 @@
         "fails a rename or retype in a literal continued on the next line",
         "reports the line after a continued literal",
         "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a name with any non-ASCII character",
+        "fails a rename after a vertical-tab escape",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string",
+        "reports the line after an escaped line break",
         "still fails a rename in a string that holds comment marks",
         "fails a format placeholder that is part of a name"
       ]
@@ -153,6 +160,13 @@
         "fails a rename or retype in a literal continued on the next line",
         "reports the line after a continued literal",
         "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a name with any non-ASCII character",
+        "fails a rename after a vertical-tab escape",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string",
+        "reports the line after an escaped line break",
         "still fails a rename in a string that holds comment marks",
         "fails a format placeholder that is part of a name",
         "exits 2 on a unicode-escape string literal"
@@ -245,6 +259,13 @@
         "reports the line after a continued literal",
         "does not join literals on one line or across a block comment",
         "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a name with any non-ASCII character",
+        "fails a rename after a vertical-tab escape",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string",
+        "reports the line after an escaped line break",
         "still fails a rename in a string that holds comment marks",
         "fails a format placeholder that is part of a name",
         "exits 2 on a unicode-escape string literal",
@@ -358,6 +379,13 @@
         "reports the line after a continued literal",
         "does not join literals on one line or across a block comment",
         "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a name with any non-ASCII character",
+        "fails a rename after a vertical-tab escape",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string",
+        "reports the line after an escaped line break",
         "still fails a rename in a string that holds comment marks",
         "fails a format placeholder that is part of a name",
         "exits 2 on a unicode-escape string literal",
@@ -411,6 +439,13 @@
         "fails a rename or retype in a literal continued on the next line",
         "reports the line after a continued literal",
         "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a name with any non-ASCII character",
+        "fails a rename after a vertical-tab escape",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string",
+        "reports the line after an escaped line break",
         "still fails a rename in a string that holds comment marks",
         "fails a format placeholder that is part of a name"
       ]
@@ -438,6 +473,8 @@
         "fails dynamic DDL inside a string or a DO block",
         "fails a rename or retype in a literal continued on the next line",
         "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "fails a name with any non-ASCII character",
         "fails a format placeholder that is part of a name"
       ]
     },
@@ -466,7 +503,8 @@
         "fails a pull request that adds a migration retyping a column",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\\\\n\"",
         "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\"",
-        "fails a rename or retype split across lines and tabs"
+        "fails a rename or retype split across lines and tabs",
+        "fails a rename or retype whose words are joined by comments inside a quoted string"
       ]
     },
     {
@@ -488,7 +526,8 @@
       "expectRed": [
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
         "fails a migration that retypes a column: \"ALTER TABLE t ALTER policy TYPE int;\\\\n\"",
-        "fails RAISE message text that reads like a retype"
+        "fails RAISE message text that reads like a retype",
+        "fails a rename or retype whose words are joined by comments inside a quoted string"
       ]
     },
     {
@@ -530,6 +569,13 @@
         "fails a rename or retype in a literal continued on the next line",
         "reports the line after a continued literal",
         "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a name with any non-ASCII character",
+        "fails a rename after a vertical-tab escape",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string",
+        "reports the line after an escaped line break",
         "fails a format placeholder that is part of a name"
       ]
     },
@@ -540,7 +586,10 @@
       "expectRed": [
         "fails a rename or retype split across lines and tabs",
         "fails a quoted name with no whitespace around it",
-        "fails a rename or retype split by a comment inside a quoted string"
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a U& name with a UESCAPE clause and no whitespace"
       ]
     },
     {
@@ -549,7 +598,8 @@
       "replace": "for (const m of clean.split('\\n').flatMap((l, k) => [...l.matchAll(MATCHER)].map((x) => Object.assign(x, { index: clean.split('\\n').slice(0, k).join('\\n').length + (k ? 1 : 0) + x.index })))) {",
       "expectRed": [
         "fails a rename or retype split across lines and tabs",
-        "fails a rename or retype split by a comment inside a quoted string"
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string"
       ]
     },
     {
@@ -565,6 +615,7 @@
         "exits 2 on an unterminated block comment or string",
         "fails a rename or retype in a literal continued on the next line",
         "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename after a vertical-tab escape",
         "exits 2 on a unicode-escape string literal"
       ]
     },
@@ -588,6 +639,11 @@
         "fails a rename or retype in a literal continued on the next line",
         "reports the line after a continued literal",
         "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a rename after a vertical-tab escape",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string",
         "still fails a rename in a string that holds comment marks",
         "fails a format placeholder that is part of a name"
       ]
@@ -659,7 +715,10 @@
       "id": "ident-ascii-only",
       "find": "const NAME_CHAR = '[A-Za-z0-9_$\\\\u0080-\\\\u{10FFFF}]'",
       "replace": "const NAME_CHAR = '[A-Za-z0-9_$]'",
-      "expectRed": ["fails a rename of a non-ASCII column name"]
+      "expectRed": [
+        "fails a rename of a non-ASCII column name",
+        "fails a name with any non-ASCII character"
+      ]
     },
     {
       "id": "format-placeholders-dropped",
@@ -704,13 +763,21 @@
       "id": "u-ampersand-ident-dropped",
       "find": "[uU]&\"(?:[^\"]|\"\")+\"(?:${GAP}*uescape${GAP}*\\\\x27{1,2}[^\\\\x27]\\\\x27{1,2})?|",
       "replace": "",
-      "expectRed": ["fails a U& escaped identifier", "fails a U& identifier with UESCAPE"]
+      "expectRed": [
+        "fails a U& escaped identifier",
+        "fails a U& identifier with UESCAPE",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string"
+      ]
     },
     {
       "id": "quoted-ident-needs-whitespace",
       "find": "const PRE = `(?:${GAP}+|(?=[uU]&\"|\"))`\nconst POST = `(?:${GAP}+|(?<=[\"\\\\x27]))`",
       "replace": "const PRE = `${GAP}+`\nconst POST = `${GAP}+`",
-      "expectRed": ["fails a quoted name with no whitespace around it"]
+      "expectRed": [
+        "fails a quoted name with no whitespace around it",
+        "fails a U& name with a UESCAPE clause and no whitespace"
+      ]
     },
     {
       "id": "dollar-body-comments-kept",
@@ -719,7 +786,6 @@
       "expectRed": [
         "fails dynamic DDL in an E-string with escapes",
         "ignores a comment inside a dollar-quoted body",
-        "fails a rename or retype split by a comment inside a quoted string",
         "exits 2 on a unicode-escape string literal"
       ]
     },
@@ -735,7 +801,9 @@
       "replace": "p",
       "expectRed": [
         "fails dynamic DDL in an E-string with escapes",
-        "fails a rename or retype in a literal continued on the next line"
+        "fails a rename or retype in a literal continued on the next line",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename after a vertical-tab escape"
       ]
     },
     {
@@ -748,7 +816,11 @@
       "id": "uescape-dropped",
       "find": "(?:${GAP}*uescape${GAP}*\\\\x27{1,2}[^\\\\x27]\\\\x27{1,2})?",
       "replace": "",
-      "expectRed": ["fails a U& identifier with UESCAPE"]
+      "expectRed": [
+        "fails a U& identifier with UESCAPE",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string"
+      ]
     },
     {
       "id": "placeholder-flag-dropped",
