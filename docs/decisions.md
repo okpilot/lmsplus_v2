@@ -71,7 +71,7 @@
 ## 78 — 2026-09-22 — An opus CI reviewer workflow submits one review per PR head commit — REQUEST_CHANGES on any CRITICAL/ISSUE finding, else COMMENT, never APPROVE; only a new commit or a human dismissal lifts a block. #1338 Amended by 89.
 ## 79 — 2026-09-21 — Every guard carries a planted, spawned red and green control test, graded by `<guard>-always-passes`/`<guard>-always-blocks` mutations and checked against the wired guard set in CI. #1333
 ## 80 — 2026-09-22 — deletion-reviewer joins round 1 of the pre-push gate as a seventh, read-only member reporting no-loss deletions each backed by an `EVIDENCE:` command. #1336 Amended by 84, 94. Superseded by 143.
-## 81 — 2026-09-22 — Subagent frontmatter and the pre-push auditor pin the `sonnet`/`haiku` model aliases, not a fixed version, tracking the installed Claude Code's newest model of that family; the CI reviewer stays pinned to `claude-opus-5-5`. #1340
+## 81 — 2026-09-22 — Subagent frontmatter and the pre-push auditor pin the `sonnet`/`haiku` model aliases, not a fixed version, tracking the installed Claude Code's newest model of that family; the CI reviewer stays pinned to `claude-opus-5-5`. #1340 Amended by 395.
 ## 82 — 2026-09-22 — Agent memory (`memory: project`, per-agent memory directories) and the learner agent/rule are deleted; subagents run fresh every dispatch, and the red-team attack-surface matrix moves to `apps/web/e2e/redteam/attack-surface.md`. #1341
 ## 83 — 2026-09-23 — Working notes live in the gitignored `.work/`; new `.spec-workflow/specs/*` are gitignored too, with specs tracked before this date kept tracked until their work lands; the build-plan doc is deleted. #1346 Amended by 343.
 ## 84 — 2026-09-23 — `code-review (skill)` runs in every round of the pre-push gate, not round 1 only, superseding the round scope in Decisions 77 and 80. #1347
@@ -385,3 +385,4 @@
 ## 392 — 2026-12-22 — The product owner confirms 365: the minimum password length becomes 8 characters. Not built yet: #2321. R-AUTH-06. #2251
 ## 393 — 2026-12-22 — Order of work after the rules: backup and restore (#1427), security fixes, the exam work of pull request #2217, critical machine checks, privacy notice (#1030), features. #2251
 ## 394 — 2026-12-22 — Backups inside Supabase do not count as copies in the 3-2-1-1-0 scheme, and its point-in-time recovery is not used. The strategy is discussed before any work. #1427
+## 395 — 2026-12-22 — The CI reviewer, the code reviewer and the attack tester run on `claude-opus-5-6`. Amends 81. #2323

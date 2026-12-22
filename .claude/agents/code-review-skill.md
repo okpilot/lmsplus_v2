@@ -1,7 +1,7 @@
 ---
 name: code-review-skill
 description: Runs the built-in `/code-review` skill over the branch diff as the `code-review (skill)` member of the pre-push review gate, every round. Dispatched with `isolation: "worktree"`. Read-only: reports findings, never edits.
-model: claude-opus-5-5
+model: claude-opus-5-6
 tools: Read, Glob, Grep, Bash, Skill
 ---
 
