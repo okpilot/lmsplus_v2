@@ -11,6 +11,7 @@
  * of uuid, so the PostgREST tests cover `private.accessible_subject_ids()`.
  * CONTROL: the same client and call shape reach `is_admin` in the exposed schema `public`.
  *
+ * Scope: the local stack. The spec does not read the API settings of the hosted project.
  * Hermetic: the spec writes no rows. It uses the shared attacker user only.
  */
 
