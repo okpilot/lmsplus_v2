@@ -378,6 +378,18 @@
       "enforces": []
     },
     {
+      "id": "CHK-TEST-04",
+      "description": "Checks every hook test suite clears the repo-local git variables first",
+      "file": ".github/workflows/ci.yml#job:lint/step:Hook suites never write to the real repo — repo test",
+      "kind": "workflow-step",
+      "runs": [
+        ".github/workflows/ci.yml#job:lint/step:Hook suites never write to the real repo — repo test"
+      ],
+      "tests": [],
+      "tags": ["tests"],
+      "enforces": []
+    },
+    {
       "id": "CHK-UI-01",
       "description": "Blocks hard-coded colours and values that bypass the design tokens",
       "file": ".claude/hooks/check-design-tokens.mjs",

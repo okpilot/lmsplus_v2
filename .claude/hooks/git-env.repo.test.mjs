@@ -140,4 +140,3 @@ test('control: a spawn without the helper does change the decoy', () => {
   assert.equal(r.status, 0, r.stderr)
   assert.notDeepEqual(snapshot(decoy), before)
 })
-// Check-id: CHK-TEST-04 — Checks every hook test suite clears the repo-local git variables first
