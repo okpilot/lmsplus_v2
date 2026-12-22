@@ -25,6 +25,7 @@ Sources: http://publications.europa.eu/resource/celex/32016R0679 (GDPR Art. 5(1)
 - `user_consents` holds the network address and the browser name (`user_agent`) as proof of the consent.
 - `quiz_sessions.active_device_id` and `quiz_session_progress.answer_device_id` are not fingerprints. They are random, new for each page load, and are never stored in the browser.
 - The error service gets no network address and no identity (Decisions 120, 121; R-LOG-03).
+- Code from before this rule: #2319 (`CreateStudentSchema` and `UpdateStudentSchema` in `packages/db/src/schema.ts` require the full name). A reviewer does not flag these two.
 - Review: flag a new column, JSON key, cookie or call to an outside service that keeps personal data when neither the diff nor the pull request states a purpose for it.
 - Review: flag a network address, a browser name or a device fingerprint outside the two logs, whatever the column is called. Flag a NOT NULL on `users.full_name`.
 

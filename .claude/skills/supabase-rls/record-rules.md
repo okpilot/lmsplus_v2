@@ -100,7 +100,7 @@ Sources: `docs/security.md` §15; R-FN-05; R-ACCESS-09
 - Each entry of the list says who may see the rows and where the code is.
 - The comment at the call names the file, the section and the letter. An older read gets its comment when it is next edited.
 - A cancelled exam session is entry (g), for functions and for app reads.
-- Not on the list: the own discarded attempts of a student. No screen shows them, and the report hides them. The row rule `students_select_sessions` lets them through only because of saved quizzes and the soft delete.
+- A student sees only the state of an own discarded attempt (entry (n)). No screen shows its answers, and the report hides it: no entry permits more. The row rule `students_select_sessions` lets the row through only because of saved quizzes and the soft delete.
 - Not on the list: an audit request of an authority, or data recovery. No product code does it. A person runs such a query by hand, with the approval of the product owner (`docs/database.md` §3 "Viewing Deleted Records").
 - The event log needs no entry: `audit_events` has no `deleted_at`.
 - Review: flag a read that can return deleted rows when no entry of §15 covers it. Check the people and the organisation of the entry against the code. The comment alone permits nothing.

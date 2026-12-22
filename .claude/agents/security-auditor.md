@@ -92,6 +92,7 @@ Where a check or a suppression names a rule id, read that rule, its bullets and 
 
 13. **Exam integrity violations**
     - R-ASSESS-05, `.claude/skills/security/exam-rules.md`: HIGH.
+    - R-ASSESS-06, `.claude/skills/security/exam-rules.md`: HIGH. Here for a migration that drops or weakens the unique index; start functions: check 19.
     - R-ASSESS-07, `.claude/skills/security/exam-rules.md`: HIGH.
     - R-ASSESS-09, `.claude/skills/security/exam-rules.md`: HIGH.
     - R-ASSESS-13, `.claude/skills/security/exam-rules.md`: HIGH.
