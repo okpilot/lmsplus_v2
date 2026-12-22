@@ -713,7 +713,7 @@
       "title": "Prefer caller rights",
       "rule": "A database function runs with definer rights only when its task needs access that row rules block. Every other function runs with caller rights.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 197,
+      "line": 198,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["database"]
@@ -723,7 +723,7 @@
       "title": "A new definer function is kept in the private schema behind a wrapper",
       "rule": "A new definer function is kept in the private schema. The API exposes only a thin caller-rights wrapper. Definer functions already in the public schema move later.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 204,
+      "line": 205,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -733,7 +733,7 @@
       "title": "Every client-runnable function checks the caller",
       "rule": "Every definer function sets `search_path = public, pg_temp`. Every trigger function and internal function sets a fixed search path. A definer function that a signed-in user can run, alone or through a wrapper, refuses a caller with no sign-in. It refuses in its own body or through a guard; a check function returns false or nothing instead.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 220,
+      "line": 221,
       "checkStatus": "existing",
       "checks": ["CHK-DB-10"],
       "tags": ["database"]
@@ -743,7 +743,7 @@
       "title": "One guard per function family",
       "rule": "A new function in a function family calls the family guard and uses the family's error token. A guard that a sibling has and the new one lacks is a defect. A new guard class goes to every function of the family at once.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 237,
+      "line": 238,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -753,7 +753,7 @@
       "title": "Definer reads filter deleted rows",
       "rule": "Inside a definer function, a read of a soft-deletable table hides deleted rows by default, also a lookup that feeds an event. A read may see deleted rows only when its purpose needs the history. It names that purpose in an inline comment, and the Check lists the purposes.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 249,
+      "line": 250,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -763,7 +763,7 @@
       "title": "A write across tables is one function",
       "rule": "A write that changes two or more tables runs in one database function. Use a function also for logic that must be the same for every client.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 262,
+      "line": 263,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["database"]
@@ -773,7 +773,7 @@
       "title": "A retry gives the same result",
       "rule": "A change that a client can retry leaves the same data state on a retry. A retry returns the first result or a fixed already-done token. Where the change writes an event record, each try may write its own.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 270,
+      "line": 271,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["database"]
@@ -783,7 +783,7 @@
       "title": "List functions are bounded",
       "rule": "A new list function that a caller can page takes a page size and caps it at the row cap. It sorts only by a key from a fixed list, and a unique last key makes the order the same each time. A read whose rows can pass the server row cap is read page by page.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 278,
+      "line": 279,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -793,7 +793,7 @@
       "title": "A function in a check constraint never raises",
       "rule": "A function used in a check constraint never raises on bad input. It answers false to refuse the row. A NULL answer lets the row pass, so use it only on purpose. A limit the app also checks has the same value in both places.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 285,
+      "line": 286,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -803,7 +803,7 @@
       "title": "Function rights are given on purpose",
       "rule": "No function in `public` or `private` gives EXECUTE to PUBLIC or `anon`. No definer function is STRICT, so its body always runs.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 293,
+      "line": 294,
       "checkStatus": "existing",
       "checks": ["CHK-DB-11"],
       "tags": ["database"]
@@ -933,7 +933,7 @@
       "title": "A merged migration is never edited",
       "rule": "A migration on the main branch is never edited or deleted; write a new one. A migration not yet merged can be edited, and then the local database is reset and seeded again.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 129,
+      "line": 130,
       "checkStatus": "existing",
       "checks": ["CHK-DB-05"],
       "tags": ["database"]
@@ -943,7 +943,7 @@
       "title": "Rename or retype a column in steps",
       "rule": "Never rename a column or change its type in one step. Change it by expand/contract (Decision 318): the old and the new column both work until no app code uses the old one, and no write is lost in between. Move every dependent (policy, index, constraint, view, function) to the new column before the old one is dropped.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 136,
+      "line": 137,
       "checkStatus": "existing",
       "checks": ["CHK-DB-06"],
       "tags": ["database"]
@@ -953,7 +953,7 @@
       "title": "Change a function signature beside the old one",
       "rule": "Change a function signature by expand/contract (Decision 318): callers of the old signature keep working until none remain. A return-type change needs a new function name; `CREATE OR REPLACE` cannot change it. A security fix removes or revokes the old version in the same migration. A recreated or new function keeps the old function's privileges, including its revokes, and its settings; a new `public` function gets EXECUTE for authenticated by default (`docs/security.md:179-181`). No two versions may be ambiguous to PostgreSQL or PostgREST. DROP … CASCADE is allowed only when every dropped object is recreated in the same migration.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 143,
+      "line": 144,
       "checkStatus": "existing",
       "checks": ["CHK-DB-07"],
       "tags": ["database"]
@@ -963,7 +963,7 @@
       "title": "Migration file names carry a timestamp",
       "rule": "A migration file name is a timestamp followed by a short description.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 150,
+      "line": 151,
       "checkStatus": "existing",
       "checks": ["CHK-DB-08"],
       "tags": ["database"]
@@ -973,7 +973,7 @@
       "title": "Run every new function before push",
       "rule": "Before push, apply a new or edited migration to the local database and run each new or changed function once. Procedural code is checked only when it runs.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 157,
+      "line": 158,
       "checkStatus": "existing",
       "checks": ["CHK-DB-09"],
       "tags": ["database"]
@@ -983,7 +983,7 @@
       "title": "Regenerate database types after a migration",
       "rule": "After a migration, regenerate `packages/db/src/types.ts` against a local database and commit it.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 164,
+      "line": 165,
       "checkStatus": "existing",
       "checks": ["CHK-DB-04"],
       "tags": ["database"]
@@ -993,7 +993,7 @@
       "title": "Constraints are in the database",
       "rule": "Every table states its keys, links, required fields and value checks in the database. Every table has a primary key. A column that must always have a value is NOT NULL. Never rely on app checks alone.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 173,
+      "line": 174,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -1003,7 +1003,7 @@
       "title": "A new table has an id and a creation time",
       "rule": "A new table has an id primary key of type `uuid` and a creation time `created_at`, NOT NULL, default `now()`. A link table with a natural key can omit the id, and can name the time `added_at`. The migration says so.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 180,
+      "line": 181,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -1013,7 +1013,7 @@
       "title": "Items are filed at the most specific live level",
       "rule": "An item filed under a topic that has live subtopics names one of those subtopics.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 187,
+      "line": 188,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["database"]

@@ -114,9 +114,10 @@ CREATE POLICY "tenant_isolation" ON table_name
   FOR SELECT TO authenticated
   USING (
     organization_id = (SELECT organization_id FROM users WHERE id = (select auth.uid()))
-    AND deleted_at IS NULL -- when the table has the column (R-ACCESS-09)
+    AND deleted_at IS NULL -- when the table has the column; not when a client role soft-deletes its rows
   );
 ```
+An UPDATE that needs read access (a WHERE or RETURNING clause) also tests the new row against the read rule, so with the filter a soft delete by a client role fails. Without the filter, each reader filters (R-ACCESS-09).
 
 ## Local migrations
 `pnpm supabase db push --local` skips migrations already in the ledger — editing one in place is a

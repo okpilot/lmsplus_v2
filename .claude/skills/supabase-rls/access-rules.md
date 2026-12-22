@@ -79,7 +79,7 @@ Sources: https://www.postgresql.org/docs/current/sql-createpolicy.html (restrict
 - The test also stops a deactivated caller whose sign-in token is still valid.
 - An older inline `EXISTS` test in a row rule stays. A new live-caller test in a row rule is `(select private.is_active_user())`.
 - Review: `is_admin()` in a permitting read rule counts as a live-caller test.
-- Review: a definer function may refuse in a guard that it calls. A check function (R-FN-03) may return false or nothing instead.
+- Review: a definer function may refuse in a guard that it calls. A check function may return false or nothing instead; R-FN-03 says which check function may also answer.
 - Review: flag a live-caller test that is removed without a replacement.
 
 ### R-ACCESS-07 Users change only their own safe profile fields
