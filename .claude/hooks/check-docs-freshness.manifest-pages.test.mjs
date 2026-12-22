@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-docs-freshness.manifest-pages.test.mjs
 // Manifest page slug format and removed pages.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {

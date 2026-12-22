@@ -3,6 +3,7 @@
 // R-MIG-02 matcher, lexer and flag handling, driven through the spawned guard.
 // Git-facing cases: check-migration-column-steps.repo.test.mjs.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
 import test from 'node:test'

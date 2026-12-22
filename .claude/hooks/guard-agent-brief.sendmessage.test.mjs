@@ -3,6 +3,7 @@
 // Split out of guard-agent-brief.test.mjs.
 // Shared fixtures/helpers live in guard-agent-brief.testkit.mjs; this file
 // owns its own SendMessage-specific fixture (SENDMSG_ROOT); it cleans up both.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

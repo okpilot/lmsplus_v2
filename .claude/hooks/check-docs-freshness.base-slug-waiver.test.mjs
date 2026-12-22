@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-docs-freshness.base-slug-waiver.test.mjs
 // Waiver naming a page present only at base (#2023 round 8). Acceptance criterion H1 in the test name.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'

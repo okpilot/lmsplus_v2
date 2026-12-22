@@ -8,6 +8,7 @@
 // SendMessage coverage lives in guard-agent-brief.sendmessage.test.mjs — split out of this
 // file. Fixtures and helpers shared by both suites
 // live in guard-agent-brief.testkit.mjs.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-docs-freshness.base-manifest.test.mjs
 // Base-manifest demand, test-file exclusion (#2023 round 1). Acceptance criteria B1-B7 in the test names.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'

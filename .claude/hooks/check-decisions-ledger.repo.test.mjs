@@ -8,6 +8,7 @@
 // in check-decisions-ledger.mutations.json, re-derived by
 // `node .claude/hooks/run-mutations.mjs --guard check-decisions-ledger`.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'

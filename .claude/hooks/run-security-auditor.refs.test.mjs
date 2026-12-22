@@ -1,5 +1,6 @@
 // #1902/#1918: run-security-auditor.sh audits the WHOLE branch of every ref git pushes
 // (git's pre-push stdin), fail-closed. Run: node --test .claude/hooks/run-security-auditor.refs.test.mjs
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {

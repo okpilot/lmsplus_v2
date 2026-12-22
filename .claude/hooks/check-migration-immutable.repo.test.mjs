@@ -3,6 +3,7 @@
 // R-MIG-01: a pull request never modifies, deletes or renames a migration already on master.
 // Fixtures: check-migration-immutable.testkit.mjs.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { rmSync, symlinkSync } from 'node:fs'
 import { dirname, join } from 'node:path'

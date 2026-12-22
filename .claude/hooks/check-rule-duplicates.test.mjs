@@ -3,6 +3,7 @@
 // Spawned behaviour of the rule-duplicate guard in throwaway git repos. The real-repo run and the
 // pointer-line checks live in check-rule-duplicates.repo.test.mjs.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'

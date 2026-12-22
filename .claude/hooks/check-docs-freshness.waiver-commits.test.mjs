@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-docs-freshness.waiver-commits.test.mjs
 // Waivers across several branch commits.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {

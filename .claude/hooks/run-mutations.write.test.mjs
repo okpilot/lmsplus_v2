@@ -13,6 +13,7 @@
 // the bytes rather than a parsed field: the write is text surgery, and a parsed assertion would
 // pass on a rewrite that reformatted every other line.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'

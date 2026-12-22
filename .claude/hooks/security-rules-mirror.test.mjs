@@ -1,5 +1,6 @@
 // #1288(a): security-auditor.md suppression 12 <-> .github/review/security-rules.md migrations sections.
 // Exact-fact tokens only; each anchor is pinned to the `## supabase/migrations/**/*.sql` section.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'

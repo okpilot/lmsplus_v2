@@ -10,6 +10,7 @@
 // Comment Is a Prose Claim" — a comment naming a mechanism this fixture cannot reach is a false
 // claim, not coverage).
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {

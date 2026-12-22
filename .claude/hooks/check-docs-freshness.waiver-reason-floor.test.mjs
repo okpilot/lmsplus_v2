@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-docs-freshness.waiver-reason-floor.test.mjs
 // 20-letter reason floor for waivers and exempt entries.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { baseline, commit, runGuard, withRepo } from './check-docs-freshness.testkit.mjs'

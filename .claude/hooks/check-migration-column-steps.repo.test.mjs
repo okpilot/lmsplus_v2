@@ -3,6 +3,7 @@
 // R-MIG-02: a pull request never adds a migration that renames or retypes a column.
 // Fixtures: check-migration-column-steps.testkit.mjs.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { chmodSync, mkdirSync, symlinkSync } from 'node:fs'
 import { dirname, join } from 'node:path'

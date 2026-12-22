@@ -1,5 +1,6 @@
 // F2: the lefthook shims must fail closed and `prepare` must install them. Run:
 //   node --test .claude/hooks/lefthook-install.test.mjs
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {

@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-docs-freshness.migrations-demand.test.mjs
 // Migration page demand from the HEAD and base manifests.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {

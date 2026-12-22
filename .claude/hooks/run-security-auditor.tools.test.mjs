@@ -1,5 +1,6 @@
 // #2256: the pre-push auditor's `claude --print` call is locked to Read, Grep and Glob.
 // Run: node --test .claude/hooks/run-security-auditor.tools.test.mjs
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

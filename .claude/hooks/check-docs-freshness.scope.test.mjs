@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-docs-freshness.scope.test.mjs
 // Scope: every tracked non-test apps/web file (docs content excluded) is covered or exempt (#2029).
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { baseline, GOOD_REASON, runGuard, withRepo } from './check-docs-freshness.testkit.mjs'

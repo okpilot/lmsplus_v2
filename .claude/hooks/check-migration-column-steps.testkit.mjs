@@ -15,11 +15,9 @@ export const MP = '--base-merge-parent'
 export const OLD = 'supabase/migrations/20260101000000_old.sql'
 export const OLD_BODY = 'create table t (id int);\n'
 
-/** Env for every git and guard spawn: no inherited repo pointers (issue #2262). */
+/** Env for every git and guard spawn (git-env.testkit.mjs cleared the repo pointers, #2262). */
 export function cleanEnv(ceiling) {
-  const env = { ...process.env, GIT_CEILING_DIRECTORIES: ceiling }
-  for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) delete env[k]
-  return env
+  return { ...process.env, GIT_CEILING_DIRECTORIES: ceiling }
 }
 
 /** A throwaway repo on `master` holding OLD, removed however the body exits. */

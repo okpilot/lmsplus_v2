@@ -8,6 +8,7 @@
 // red. The EXACT set each break reddens is DATA, in check-decisions-ledger.mutations.json —
 // `node .claude/hooks/run-mutations.mjs --guard check-decisions-ledger` re-derives it.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {

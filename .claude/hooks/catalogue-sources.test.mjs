@@ -3,6 +3,7 @@
 // Spawned behaviour of the catalogue source readers (check ids, rule links, workflow runs) in
 // throwaway git repos. The controls and the q command live in catalogue.test.mjs.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CHECK_LINE, GUARD, RULE_BLOCK, VOCAB, WORKFLOW, withRepo } from './catalogue.testkit.mjs'

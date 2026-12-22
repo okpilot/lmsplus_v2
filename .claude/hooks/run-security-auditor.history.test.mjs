@@ -1,5 +1,6 @@
 // #2002: a secret added then removed inside the pushed commits must still reach the auditor.
 // Run: node --test .claude/hooks/run-security-auditor.history.test.mjs
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {

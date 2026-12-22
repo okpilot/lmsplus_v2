@@ -3,6 +3,7 @@
 // The catalogue against the repo at HEAD and against fixture repos wired to lefthook, workflows and
 // settings.json.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'

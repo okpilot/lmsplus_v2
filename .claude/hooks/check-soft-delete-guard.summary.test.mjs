@@ -1,5 +1,6 @@
 // #1202: the guard's success line reports inspected AND excluded counts in both modes.
 // Run: node --test .claude/hooks/check-soft-delete-guard.summary.test.mjs
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'

@@ -1,5 +1,6 @@
 // Tests for mutation-ranges.mjs. Run: node --test .github/scripts/mutation-ranges.test.mjs
 
+import '../../.claude/hooks/git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { changedRanges, skippedPaths } from './mutation-ranges.mjs'

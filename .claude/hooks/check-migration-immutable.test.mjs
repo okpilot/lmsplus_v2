@@ -2,6 +2,7 @@
 //
 // Usage and flag handling of the R-MIG-01 guard. Git-facing cases: check-migration-immutable.repo.test.mjs.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseNameStatus } from './check-migration-immutable.mjs'

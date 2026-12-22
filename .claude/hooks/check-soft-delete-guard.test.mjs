@@ -3,6 +3,7 @@
 // The guard's schema map is parsed from the REAL `packages/db/src/types.ts` at
 // import time (no schema mocking), so these tests double as a live check that the
 // generated types still shape as expected for the tables exercised below.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

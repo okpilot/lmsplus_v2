@@ -1,5 +1,6 @@
 // `prepare` must fail loudly when `lefthook install` fails. Run:
 //   node --test .claude/hooks/lefthook-prepare.test.mjs
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {

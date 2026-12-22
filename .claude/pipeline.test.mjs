@@ -5,6 +5,7 @@
 // Why each check exists: git history of docs/decisions.md (Decision 62, #1268).
 //
 // Run:  node .claude/pipeline.test.mjs [root]
+import './hooks/git-env.testkit.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'

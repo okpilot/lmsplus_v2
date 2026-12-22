@@ -3,6 +3,7 @@
 // Spawned behaviour of the rules-and-checks catalogue CLI in throwaway git repos (cwd = repo root).
 // Source-reader tests live in catalogue-sources.test.mjs; real-repo and CI-freshness checks in catalogue.repo.test.mjs.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CLI, GUARD, RULE_BLOCK, VOCAB, WORKFLOW, withRepo } from './catalogue.testkit.mjs'

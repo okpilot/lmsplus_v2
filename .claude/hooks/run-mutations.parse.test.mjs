@@ -4,6 +4,7 @@
 // name mutations that exist. Split from run-mutations.test.mjs. Also covers `CONTROL:` marker parsing (.claude/controls.test.mjs reads
 // `tests[].controls` to check every registered guard carries a spawned red and green control).
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'

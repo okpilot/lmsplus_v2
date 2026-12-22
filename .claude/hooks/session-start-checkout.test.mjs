@@ -1,6 +1,7 @@
 // Test for the SessionStart main-checkout hook. Run:
 //   node --test .claude/hooks/session-start-checkout.test.mjs
 // Fixture: a bare repo as `origin`, a clone as the main checkout, optional linked work tree.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
@@ -32,14 +33,7 @@ const GIT_ENV = {
   GIT_COMMITTER_NAME: 't',
   GIT_COMMITTER_EMAIL: 't@t',
 }
-for (const k of [
-  'GIT_DIR',
-  'GIT_WORK_TREE',
-  'GIT_COMMON_DIR',
-  'GIT_INDEX_FILE',
-  'GIT_TERMINAL_PROMPT',
-])
-  delete GIT_ENV[k]
+delete GIT_ENV.GIT_TERMINAL_PROMPT
 function git(cwd, ...args) {
   return execFileSync('git', args, { cwd, env: GIT_ENV, encoding: 'utf8', stdio: 'pipe' })
 }

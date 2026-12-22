@@ -4,6 +4,7 @@
 // Pure rule driven through the CLI with a rows file (FUNCTION_TRANSITIONS_ROWS) and a list file
 // (FUNCTION_TRANSITIONS_LIST); the live-DB query is not covered here.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'

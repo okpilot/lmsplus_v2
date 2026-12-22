@@ -142,6 +142,11 @@ jobs:
       - name: Spawn verdict helpers — unit test
         run: node --test .claude/hooks/spawn.testkit.test.mjs
 
+      # Hook suites clear the repo-local GIT_* variables first (#2262).
+      # Check-id: CHK-TEST-04 — Checks every hook test suite clears the repo-local git variables first
+      - name: Hook suites never write to the real repo — repo test
+        run: node --test .claude/hooks/git-env.repo.test.mjs
+
       # A test nothing runs certifies its mechanism unconditionally — the same
       # defect as code-style.md §7 one level up. Enumerate with
       #   find .claude .github -name '*.test.sh' -o -name '*.test.mjs'

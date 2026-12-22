@@ -7,6 +7,7 @@
 // `run-mutations.spawn.test.mjs`. Suites emit raw TAP: a nested `node --test` inside this runner
 // would see NODE_TEST_CONTEXT and emit no plan line.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
