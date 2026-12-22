@@ -55,8 +55,10 @@ Database utility (SECURITY CRITICAL). Enforce:
   supabase/migrations/ for it.
   CREATE OR REPLACE keeps the rights of a function; a new function and a function made again after a
   DROP need their own revoke from PUBLIC, anon and authenticated.
-  When the diff has no revoke, the latest REVOKE or GRANT in
-  supabase/migrations/ after the last DROP decides, for that signature or for all functions of the schema.
+  When the diff has no revoke, an earlier one in
+  supabase/migrations/ counts only when it names that signature, stands after the last new CREATE of the
+  function, covers the three roles, and no later GRANT gives EXECUTE back to one of them. A revoke on
+  all functions of a schema does not count.
   The check may be a call to a guard that raises. A check function (R-FN-03) may return false or nothing instead.
 - No hard DELETE anywhere — always UPDATE SET deleted_at = now(),
   except the hard-delete-by-design exceptions derived in docs/database.md §3.
@@ -161,8 +163,10 @@ Database migration (SECURITY AUDIT). Enforce:
   supabase/migrations/ for it.
   CREATE OR REPLACE keeps the rights of a function; a new function and a function made again after a
   DROP need their own revoke from PUBLIC, anon and authenticated.
-  When the diff has no revoke, the latest REVOKE or GRANT in
-  supabase/migrations/ after the last DROP decides, for that signature or for all functions of the schema.
+  When the diff has no revoke, an earlier one in
+  supabase/migrations/ counts only when it names that signature, stands after the last new CREATE of the
+  function, covers the three roles, and no later GRANT gives EXECUTE back to one of them. A revoke on
+  all functions of a schema does not count.
   The check may be a call to a guard that raises. A check function (R-FN-03) may return false or nothing instead.
 - New definer function in public: flag a breach of R-FN-02 (`.claude/skills/supabase-rls/SKILL.md`) when
   the diff makes a SECURITY DEFINER function in public and the function is not old. A change of a
