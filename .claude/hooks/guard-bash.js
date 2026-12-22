@@ -669,10 +669,8 @@ function gitRefusal(args, cwd) {
   const dirs = [cwd]
   while (i < args.length && args[i].startsWith('-')) {
     const a = args[i]
-    if (a === '-C') {
-      dirs.push(path.resolve(dirs.at(-1), args[i + 1] ?? '.'))
-      i += 2
-    } else if (a === '-c' || a === '--config-env') {
+    if (a === '-C') dirs.push(path.resolve(dirs.at(-1), args[i + 1] ?? '.'))
+    if (a === '-c' || a === '--config-env') {
       if (HOOKSPATH.test(args[i + 1] ?? '')) return HOOKSPATH_REASON
       i += 2
     } else if (HOOKSPATH.test(a)) return HOOKSPATH_REASON

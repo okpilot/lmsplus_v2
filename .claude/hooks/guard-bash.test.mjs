@@ -719,10 +719,18 @@ test('blocks git -C <repo with core.hooksPath> commit run from a clean directory
 // AC5
 // GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-commit-dropped, guard-bash-hookspath-dash-c-ignored, guard-bash-hookspath-cwd-ignored
 test('resolves a relative git -C directory against the payload cwd', () => {
-  const bad = makeRepo('/nonexistent-hooks')
-  const clean = makeRepo(null)
-  const rel = path.relative(clean, bad)
-  const r = runIn(clean, `git -C ${rel} commit -m x`)
+  const parent = mkdtempSync(path.join(tmpdir(), 'guard-hookspath-parent-'))
+  hookDirs.push(parent)
+  const env = { ...process.env, ...ISOLATED }
+  for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete env[k]
+  for (const args of [
+    ['init', '-q', 'bad'],
+    ['-C', 'bad', 'config', 'core.hooksPath', '/nonexistent-hooks'],
+  ]) {
+    const g = spawnSync('git', args, { cwd: parent, encoding: 'utf8', env })
+    assert.equal(g.status, 0, g.stderr)
+  }
+  const r = runIn(parent, 'git -C bad commit -m x')
   assert.equal(r.status, 2)
   assert.match(r.stderr, /core\.hooksPath/)
 })
