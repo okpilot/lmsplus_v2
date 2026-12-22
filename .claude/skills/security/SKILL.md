@@ -17,5 +17,5 @@ Sources: https://docs.github.com/en/code-security/security-advisories/working-wi
 - "Public text": issues, pull requests, review comments and replies, commit messages, branch names, test names, test files and `apps/web/e2e/redteam/attack-surface.md`.
 - "Runs in production": released. A merge alone releases nothing (Decision 318).
 - The public issue links the advisory. The acceptance criteria and the source link are in the advisory.
-- A pull request that fixes a gap names the area. Its code is public from the push on, so the release follows as soon as the merge is done.
+- A pull request that fixes a gap names the area in its title and text. Its code, with the tests of the fix, is public from the push on, so the release follows as soon as the merge is done.
 - The CI reviewer may write its findings in public: it reviews code that is already public in that pull request.

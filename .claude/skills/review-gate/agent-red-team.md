@@ -33,8 +33,7 @@ Runs ONCE per branch, after the review loop ends — and only when the above pat
 - A proven exploit fixed on this branch: write its row as `BLOCKED` in the fix commit, no issue filed.
 - A proven exploit blocks the push until its fix lands on this branch — never pushed as a `GAP` row with an issue filed.
 - `/fullpush` § Actions step 7b runs the exploit's spec (changed in the fix commit) and confirms it passes — no red-team re-run. The fix commit un-skips the spec; `attack-surface.test.ts` rejects a row past `GAP` whose spec file holds a static skip.
-- Create GitHub Issues for unproven coverage gaps (not immediate fixes). Each issue names the spec or vector it covers (`agent-workflow.md § Apply-vs-Defer Discipline`). The issue and a `GAP` row say which area has no test, never that an attack works (`.claude/skills/security/SKILL.md`, R-SECRET-04).
-- A spec that proves a gap in released code is pushed with the fix, not before it (`.claude/skills/security/SKILL.md`, R-SECRET-04).
+- Create GitHub Issues for unproven coverage gaps (not immediate fixes). Each issue names the spec or area it covers (`agent-workflow.md § Apply-vs-Defer Discipline`). An open security gap in released code gets no `GAP` row and no committed spec before its fix (`.claude/skills/security/SKILL.md`, R-SECRET-04).
 - A run with no proven exploit: commit any new specs and rows as a fixup; the review round set re-runs on the re-diffed branch. No new files: no fixup, no re-run.
 - Red-team's own specs and rows, and a proven exploit's fix, never re-trigger red-team.
 - After each red-team run, check `git status --porcelain --untracked-files=all` and reject any path under `apps/web/e2e/redteam/` other than `*.spec.ts`, `helpers/**` and `attack-surface.md`, or outside it — the agent's write scope is brief-enforced, not hook-enforced.
