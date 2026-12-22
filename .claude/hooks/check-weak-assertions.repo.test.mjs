@@ -1,5 +1,6 @@
 // Run: node --test .claude/hooks/check-weak-assertions.repo.test.mjs
 // AC5, AC6, AC8: baseline ratchet, CLI exit codes, controls and pipeline wiring.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

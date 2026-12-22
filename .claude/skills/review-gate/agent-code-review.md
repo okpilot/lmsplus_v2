@@ -44,8 +44,8 @@ The skill pass's own labels are ADVISORY. Map to the gate's vocabulary before tr
 
 ### NEVER
 - Defer an ISSUE, except a non-security-branch ISSUE at the round-2 cap (`agent-critic.md` § Loop Round Discipline).
-- Characterize an ISSUE as "latent", "not triggerable today" or "safe because of current usage"; "the UI prevents this path" and "needs only a future code change" do not dismiss one.
-- Push with an unresolved CRITICAL, or an ISSUE not deferred at the round-2 cap.
+- Dismiss an ISSUE on a ground `.claude/agents/code-review-skill.md` § Severity rejects.
+- Push with a finding CLAUDE.md § NEVER DO — Workflow hard stops forbids.
 - Invoke the skill from the orchestrator's own context. The author then reviews the author.
 - Record a round as clean on an EMPTY range — verify the range resolved to the branch's paths first.
 - Read a prose report as a failed dispatch.

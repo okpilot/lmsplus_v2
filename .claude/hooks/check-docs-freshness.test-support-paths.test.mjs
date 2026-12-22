@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-docs-freshness.test-support-paths.test.mjs
 // Test-support paths demand no page change.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { baseline, commit, runGuard, withRepo } from './check-docs-freshness.testkit.mjs'

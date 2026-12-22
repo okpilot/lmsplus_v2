@@ -8,6 +8,7 @@
 // Every case below is MUTATION-PINNED: break the named mechanism in
 // check-file-size-guard.mjs and that case — or the named GROUP of cases sharing it — goes red.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { declaresUseServer } from './check-file-size-guard.mjs'
@@ -23,8 +24,8 @@ test('a header comment DENYING the use server directive is not a declaration', (
   // The first assertion pins NOTHING on its own: `false` is this function's default return, so
   // every way of breaking the scan still satisfies it. That was verified, not reasoned —
   // deleting the only branch the fixture reaches left it green. The positive companion is what
-  // makes the pair falsifiable (`code-style.md` §7, "A Test Must Fail If Its Mechanism Is
-  // Removed"). The comment this replaced named "unanchor the regex (drop ^\s*)"; there is no
+  // makes the pair falsifiable (R-TEST-01 in
+  // `code-style/testing.md`). The comment this replaced named "unanchor the regex (drop ^\s*)"; there is no
   // regex — `declaresUseServer` has been a character scanner for two rewrites.
   const denial = "// Hoisted out of resume.ts. No `'use server'` — these are pure transforms.\n"
   assert.equal(declaresUseServer(denial), false)

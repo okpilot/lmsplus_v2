@@ -307,7 +307,7 @@ describe('fetchUserSessionAnswers', () => {
 
 // ---------------------------------------------------------------------------
 // Page-error propagation tests for the seven simple fetchUser* functions
-// (code-style.md §7 "Paginated Fetch Needs a Caller-Level Page-Error Test").
+// (code-style/testing.md R-TEST-10).
 //
 // These tests use the module-level mockFetchAllRows mock. Each test simulates
 // the page-error path: fetchAllRows returns { data: [], error } (which is what

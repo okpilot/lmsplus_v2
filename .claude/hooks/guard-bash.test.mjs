@@ -3,9 +3,13 @@
 // Spawns the real hook as a child process and feeds the Claude Code hook payload
 // ({"tool_input":{"command":"..."}}) on STDIN — the channel the harness actually
 // uses — so these tests pin the input contract, not just the pattern matching.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { test } from 'node:test'
+import test, { after } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { runNode } from './spawn.testkit.mjs'
 
@@ -577,7 +581,11 @@ test('blocks git --config-env core.hooksPath=HP commit', () =>
 
 // GROUP: guard-bash-git-global-arg-unskipped
 // GROUP: guard-bash-short-n-allowed
-test('blocks git -C dir commit -n', () => expectBlocked('git -C /repo commit -n -m x'))
+test('blocks git -C dir commit -n', () => {
+  const command = 'git -C /repo commit -n -m x'
+  expectBlocked(command)
+  assert.match(runHook(payload(command)).stderr, /Refusing git commit -n/)
+})
 // GROUP: guard-bash-git-global-arg-unskipped
 // GROUP: guard-bash-hookspath-allowed
 // GROUP: guard-bash-hookspath-read-widened
@@ -612,7 +620,11 @@ test('blocks git merge --no-verify', () => expectBlocked('git merge --no-verify 
 // GROUP: guard-bash-no-verify-allowed
 test('blocks git ci --no-verify (unknown sub)', () => expectBlocked('git ci --no-verify'))
 // GROUP: guard-bash-no-verify-allowed
-test('blocks git -C x commit --no-verify', () => expectBlocked('git -C x commit --no-verify'))
+test('blocks git -C x commit --no-verify', () => {
+  const command = 'git -C x commit --no-verify'
+  expectBlocked(command)
+  assert.match(runHook(payload(command)).stderr, /Refusing --no-verify/)
+})
 // GROUP: guard-bash-no-verify-allowed
 test('blocks git commit --no-verify chained after a git grep', () =>
   expectBlocked('git grep -n --no-verify; git commit --no-verify -m x'))
@@ -641,3 +653,155 @@ test('blocks git commit --no-verify inside npx -c', () =>
 // GROUP: guard-bash-playwright-nested-runner
 test('blocks git commit --no-verify inside pnpm exec sh -c', () =>
   expectBlocked('pnpm exec sh -c "git commit --no-verify -m x"'))
+
+// core.hooksPath refusal (#2262)
+const hookDirs = []
+after(() => {
+  for (const d of hookDirs) rmSync(d, { recursive: true, force: true })
+})
+
+const ISOLATED = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
+
+function makeRepo(hooksPath) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'guard-hookspath-'))
+  hookDirs.push(dir)
+  const env = { ...process.env, ...ISOLATED }
+  for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete env[k]
+  const g = (args) => {
+    const r = spawnSync('git', args, { cwd: dir, encoding: 'utf8', env })
+    assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`)
+  }
+  g(['init', '-q', '.'])
+  if (hooksPath) g(['config', 'core.hooksPath', hooksPath])
+  return dir
+}
+
+function runIn(cwd, command) {
+  return runNode('guard-bash.js', [HOOK], {
+    input: JSON.stringify({ tool_input: { command }, cwd }),
+    timeout: TIMEOUT_MS,
+    env: { ...process.env, ...ISOLATED },
+  })
+}
+
+// AC3
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-commit-dropped, guard-bash-hookspath-cwd-ignored
+test('blocks git commit while core.hooksPath is set, naming the repair', () => {
+  const r = runIn(makeRepo('/nonexistent-hooks'), 'git commit -m x')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /core\.hooksPath/)
+  assert.match(r.stderr, /--reset-hooks-path/)
+})
+
+// AC3
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-push-dropped, guard-bash-hookspath-cwd-ignored
+test('blocks git push while core.hooksPath is set, naming the repair', () => {
+  const r = runIn(makeRepo('/nonexistent-hooks'), 'git push')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /core\.hooksPath/)
+  assert.match(r.stderr, /--reset-hooks-path/)
+})
+
+// AC4
+test('allows git commit and git push when core.hooksPath is not set', () => {
+  const dir = makeRepo(null)
+  assert.equal(runIn(dir, 'git commit -m x').status, 0)
+  assert.equal(runIn(dir, 'git push').status, 0)
+})
+
+// AC4
+test('allows git status while core.hooksPath is set', () => {
+  assert.equal(runIn(makeRepo('/nonexistent-hooks'), 'git status').status, 0)
+})
+
+// AC5
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-commit-dropped, guard-bash-hookspath-dash-c-ignored
+test('blocks git -C <repo with core.hooksPath> commit run from a clean directory', () => {
+  const bad = makeRepo('/nonexistent-hooks')
+  const clean = makeRepo(null)
+  const r = runIn(clean, `git -C ${bad} commit -m x`)
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /core\.hooksPath/)
+})
+
+// AC5
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-commit-dropped, guard-bash-hookspath-dash-c-ignored, guard-bash-hookspath-cwd-ignored
+test('resolves a relative git -C directory against the payload cwd', () => {
+  const parent = mkdtempSync(path.join(tmpdir(), 'guard-hookspath-parent-'))
+  hookDirs.push(parent)
+  const env = { ...process.env, ...ISOLATED }
+  for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete env[k]
+  for (const args of [
+    ['init', '-q', 'bad'],
+    ['-C', 'bad', 'config', 'core.hooksPath', '/nonexistent-hooks'],
+  ]) {
+    const g = spawnSync('git', args, { cwd: parent, encoding: 'utf8', env })
+    assert.equal(g.status, 0, g.stderr)
+  }
+  const r = runIn(parent, 'git -C bad commit -m x')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /core\.hooksPath/)
+  assert.match(r.stderr, /is set to \/nonexistent-hooks/)
+})
+
+// core.hooksPath refusal fails closed (#2262, Decision 296)
+// B1
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-commit-dropped, guard-bash-hookspath-push-dropped, guard-bash-hookspath-cwd-ignored, guard-bash-hookspath-lookup-failed-allowed, guard-bash-refusal-exit-nonblocking
+test('blocks git commit and git push when the payload cwd does not exist, naming core.hooksPath and the directory', () => {
+  const missing = path.join(tmpdir(), 'guard-hookspath-missing-dir-b1')
+  for (const command of ['git commit -m x', 'git push']) {
+    const r = runIn(missing, command)
+    assert.equal(r.status, 2, command)
+    assert.match(r.stderr, /core\.hooksPath/)
+    assert.ok(r.stderr.includes(missing), `stderr names ${missing}: ${r.stderr}`)
+  }
+})
+
+// B2
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-commit-dropped, guard-bash-hookspath-dash-c-ignored, guard-bash-hookspath-lookup-failed-allowed, guard-bash-git-global-arg-unskipped, guard-bash-refusal-exit-nonblocking
+test('blocks git -C <directory that does not exist> commit run from a clean repo', () => {
+  const missing = path.join(tmpdir(), 'guard-hookspath-missing-dir-b2')
+  const r = runIn(makeRepo(null), `git -C ${missing} commit -m x`)
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /core\.hooksPath/)
+})
+
+// B3
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-commit-dropped, guard-bash-hookspath-lookup-failed-allowed, guard-bash-refusal-exit-nonblocking
+test('blocks git commit when the git lookup exits 128', () => {
+  const fakeBin = mkdtempSync(path.join(tmpdir(), 'guard-fake-git-'))
+  hookDirs.push(fakeBin)
+  writeFileSync(path.join(fakeBin, 'git'), '#!/bin/sh\nexit 128\n')
+  chmodSync(path.join(fakeBin, 'git'), 0o755)
+  const r = runNode('guard-bash.js', [HOOK], {
+    input: JSON.stringify({ tool_input: { command: 'git commit -m x' }, cwd: makeRepo(null) }),
+    timeout: TIMEOUT_MS,
+    env: {
+      ...process.env,
+      ...ISOLATED,
+      PATH: `${fakeBin}${path.delimiter}${process.env.PATH}`,
+    },
+  })
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /core\.hooksPath/)
+})
+
+// B4
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-commit-dropped, guard-bash-hookspath-cwd-ignored, guard-bash-hookspath-empty-value-allowed, guard-bash-refusal-exit-nonblocking
+test('blocks git commit while core.hooksPath is set to an empty value', () => {
+  const dir = makeRepo(null)
+  const env = { ...process.env, ...ISOLATED }
+  const g = spawnSync('git', ['config', 'core.hooksPath', ''], { cwd: dir, encoding: 'utf8', env })
+  assert.equal(g.status, 0, g.stderr)
+  const r = runIn(dir, 'git commit -m x')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /core\.hooksPath/)
+})
+
+// B5
+// GROUP: guard-bash-always-blocks
+test('allows git commit when the payload cwd is outside any repository', () => {
+  const outside = mkdtempSync(path.join(tmpdir(), 'guard-hookspath-norepo-'))
+  hookDirs.push(outside)
+  assert.equal(runIn(outside, 'git commit -m x').status, 0)
+})

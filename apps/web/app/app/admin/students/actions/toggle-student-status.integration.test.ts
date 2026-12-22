@@ -180,7 +180,7 @@ describe('toggleStudentStatus (app-layer integration)', () => {
   it('leaves the student untouched when an admin from another organisation tries to deactivate them', async () => {
     // Non-vacuous: assert the row is live before the blocked attempt, so "still not
     // deleted" afterwards proves real rejection, not an empty or already-deleted row
-    // (code-style.md §7 — isolation negative assertions must be reachable).
+    // (code-style/testing.md R-TEST-03 — isolation negative assertions must be reachable).
     const before = await readUser(studentId)
     expect(before.deleted_at).toBeNull()
 

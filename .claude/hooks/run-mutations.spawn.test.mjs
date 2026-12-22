@@ -6,13 +6,13 @@
 // break in either is graded by the harness itself.
 //
 // This logic was inside `runMutation` until the extraction, where the suite header's own scope
-// note put it beyond reach of every test — the shape `code-style.md` § "A Test Must Fail If Its
-// Mechanism Is Removed" is about. The measured basis for the branch order, re-derivable by
+// note put it beyond reach of every test — the shape R-TEST-01 in `code-style/testing.md` is about. The measured basis for the branch order, re-derivable by
 // running the matrix in the commit that added it: a timeout sets `error` (code ETIMEDOUT) AND
 // `signal`; a spawn failure sets `error` alone; an external kill sets `signal` alone.
 //
 // Every case is MUTATION-PINNED: the opening comment names the break that turns THAT test red.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

@@ -39,6 +39,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Check-id: CHK-SEC-03 — Fails CI on a Biome finding, with a changing method exported by a route handler
       - name: Biome check (lint + format)
         run: pnpm lint
 
@@ -68,6 +69,9 @@ jobs:
 
       - name: Security auditor — pushed-history tests
         run: node --test .claude/hooks/run-security-auditor.history.test.mjs
+
+      - name: Security auditor — tool-set tests
+        run: node --test .claude/hooks/run-security-auditor.tools.test.mjs
 
       - name: Soft-delete column guard
         run: node .claude/hooks/check-soft-delete-guard.mjs
@@ -139,6 +143,11 @@ jobs:
       - name: Spawn verdict helpers — unit test
         run: node --test .claude/hooks/spawn.testkit.test.mjs
 
+      # Hook suites clear the repo-local GIT_* variables first (#2262).
+      # Check-id: CHK-TEST-04 — Checks every hook test suite clears the repo-local git variables first
+      - name: Hook suites never write to the real repo — repo test
+        run: node --test .claude/hooks/git-env.repo.test.mjs
+
       # A test nothing runs certifies its mechanism unconditionally — the same
       # defect as code-style.md §7 one level up. Enumerate with
       #   find .claude .github -name '*.test.sh' -o -name '*.test.mjs'
@@ -151,6 +160,12 @@ jobs:
 
       - name: Agent-brief guard — unit test
         run: node --test .claude/hooks/guard-agent-brief.test.mjs .claude/hooks/guard-agent-brief.sendmessage.test.mjs
+
+      - name: Settings — repo test
+        run: node --test .claude/settings.repo.test.mjs
+
+      - name: Session-start checkout hook — unit test
+        run: node --test .claude/hooks/session-start-checkout.test.mjs
 
       - name: Review gate — unit test
         run: node --test .claude/hooks/review-gate.test.mjs
@@ -190,6 +205,26 @@ jobs:
 
       - name: Decisions-ledger guard — --base (branch-range) tests
         run: node --test .claude/hooks/check-decisions-ledger.base.test.mjs
+
+      # R-MIG-01 (Decision 354): a PR never edits, deletes or renames a migration already on master.
+      - name: Migration-immutable guard (PR commits, R-MIG-01)
+        if: github.event_name == 'pull_request'
+        run: node .claude/hooks/check-migration-immutable.mjs --base-merge-parent
+
+      - name: Migration-immutable guard — unit test
+        run: node --test .claude/hooks/check-migration-immutable.test.mjs
+
+      - name: Migration-immutable guard — git-facing tests
+        run: node --test .claude/hooks/check-migration-immutable.repo.test.mjs
+
+      - name: Migration-name guard (R-MIG-04)
+        run: node .claude/hooks/check-migration-name.mjs
+
+      - name: Migration-name guard — unit test
+        run: node --test .claude/hooks/check-migration-name.test.mjs
+
+      - name: Migration-name guard — live-tree test
+        run: node --test .claude/hooks/check-migration-name.repo.test.mjs
 
       # Docs-freshness guard (#2023), base = HEAD^1 of the PR merge checkout: covered code changed => its docs page changed or a
       # Docs-unchanged trailer in the non-merge commits of the range.
@@ -245,6 +280,16 @@ jobs:
       - name: Docs-freshness guard — status tests
         run: node --test .claude/hooks/check-docs-freshness.status.test.mjs
 
+      - name: Migration column-steps guard (PR commits, R-MIG-02)
+        if: github.event_name == 'pull_request'
+        run: node .claude/hooks/check-migration-column-steps.mjs --base-merge-parent
+
+      - name: Migration column-steps guard — unit test
+        run: node --test .claude/hooks/check-migration-column-steps.test.mjs
+
+      - name: Migration column-steps guard — git-facing tests
+        run: node --test .claude/hooks/check-migration-column-steps.repo.test.mjs
+
       # Prose-paths guard (code-style.md §9/§10: a file path written in prose must resolve).
       # `--all` here, NOT the staged mode the pre-commit hook uses: CI grades the whole worktree
       # against `.claude/prose-paths.json`, so a path that was already broken before this guard
@@ -280,6 +325,12 @@ jobs:
       - name: Weak-assertion guard — git-facing tests
         run: node --test .claude/hooks/check-weak-assertions.repo.test.mjs
 
+      - name: Function-transitions guard — unit test
+        run: node --test .claude/hooks/check-function-transitions.test.mjs
+
+      - name: Function-transitions guard — repo test
+        run: node --test .claude/hooks/check-function-transitions.repo.test.mjs
+
       # md-allowlist guard (docs/decisions.md Decision 85): a new tracked markdown file outside
       # .claude/md-allowlist.json is blocked. `--all` here, NOT the staged mode the pre-commit
       # hook uses: CI grades every tracked markdown path, not just this commit's staged additions.
@@ -291,6 +342,30 @@ jobs:
 
       - name: Md-allowlist guard — git-facing tests
         run: node --test .claude/hooks/check-md-allowlist.repo.test.mjs
+
+      # Rule-duplicates guard (docs/decisions.md Decision 349): a rule sentence of 10+ words lives
+      # in one file among CLAUDE.md and .claude/**/*.md.
+      - name: Rule-duplicates guard
+        run: node .claude/hooks/check-rule-duplicates.mjs --all
+
+      - name: Rule-duplicates guard — unit test
+        run: node --test .claude/hooks/check-rule-duplicates.test.mjs
+
+      - name: Rule-duplicates guard — repo test
+        run: node --test .claude/hooks/check-rule-duplicates.repo.test.mjs
+
+      # Rules and checks catalogue (docs/decisions.md Decision 350): the committed file equals a fresh build.
+      - name: Catalogue is fresh
+        run: node .claude/hooks/catalogue.mjs build && git ls-files --error-unmatch .claude/catalogue/catalogue.json && git diff --exit-code -- .claude/catalogue/catalogue.json
+
+      - name: Catalogue — unit test
+        run: node --test .claude/hooks/catalogue.test.mjs
+
+      - name: Catalogue — sources test
+        run: node --test .claude/hooks/catalogue-sources.test.mjs
+
+      - name: Catalogue — repo test
+        run: node --test .claude/hooks/catalogue.repo.test.mjs
 
       # Mutation harness (Decision 67). Makes "N mutations run, N caught" RE-DERIVABLE: the
       # mutations are DATA in `<guard>.mutations.json`, applied at runtime to a throwaway worktree.
@@ -334,7 +409,7 @@ jobs:
       - name: "Pipeline spec's own controls — unit test"
         run: node --test .claude/pipeline.repo.test.mjs
 
-      # Guard-controls registry (code-style.md §7): every guard wired into lefthook.yml, any
+      # Guard-controls registry (code-style/guard-tests.md): every guard wired into lefthook.yml, any
       # workflow step, or any .claude/settings.json hook event must carry a spawned, graded
       # CONTROL: red and CONTROL: green test, registered in pipeline.json `guards`. This step
       # itself is one of the paths .claude/controls.test.mjs derives, so adding or removing a
@@ -570,6 +645,7 @@ jobs:
         if: always()
         run: test "${{ needs.unit-shard.result }}" = "success"
 
+  # Check-id: CHK-SEC-05 — Fails CI on a dependency advisory of high or critical severity
   audit:
     name: Dependency Audit
     runs-on: ubuntu-latest

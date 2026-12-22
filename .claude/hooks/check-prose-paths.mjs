@@ -548,7 +548,7 @@ export function stagedPaths(raw) {
  * `cat-file --batch` exits 0 for a missing object, printing `<spec> missing` instead of a blob
  * header — so the header is CHECKED. Skipping that makes this helper fail OPEN.
  */
-function readIndexBlob(path) {
+export function readIndexBlob(path) {
   const out = git(['cat-file', '--batch'], {
     input: Buffer.concat([Buffer.from(':'), Buffer.from(path, 'utf8'), Buffer.from([0x0a])]),
   })
@@ -853,3 +853,4 @@ if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) {
     exit(2)
   }
 }
+// Check-id: CHK-DOC-01 — Blocks a file path written in prose that does not resolve

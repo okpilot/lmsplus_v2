@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-test-cleanup-guards.test.mjs
 // Rules B1 (cleanup DML chains .select), B2 (rpc data cast needs a runtime guard), B3 (cleanup
 // steps isolated). Baseline, CLI and wiring: check-test-cleanup-guards.repo.test.mjs.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { E2E, staged, stagedSplit } from './check-test-cleanup-guards.testkit.mjs'

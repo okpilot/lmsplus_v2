@@ -1,5 +1,6 @@
 // Run: node --test .claude/hooks/check-test-cleanup-guards.repo.test.mjs
 // Baseline ratchet, CLI exit codes, whole-tree mode and pipeline wiring.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

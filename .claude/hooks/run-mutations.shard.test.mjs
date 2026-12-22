@@ -2,6 +2,7 @@
 //
 // `--shard N/M`: `parseShard`, parseArgs integration, `shardSlice` partition, `ciShards` validation.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as rm from './run-mutations.mjs'

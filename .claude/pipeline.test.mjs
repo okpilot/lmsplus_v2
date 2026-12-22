@@ -5,6 +5,7 @@
 // Why each check exists: git history of docs/decisions.md (Decision 62, #1268).
 //
 // Run:  node .claude/pipeline.test.mjs [root]
+import './hooks/git-env.testkit.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -581,3 +582,4 @@ existsSync(join(ROOT, '.claude/skills/review-gate/agent-e2e-writer.md'))
 
 console.log(`\nResults: ${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)
+// Check-id: CHK-GATE-06 — Checks pipeline.json against the files it names

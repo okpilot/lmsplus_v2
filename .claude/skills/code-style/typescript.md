@@ -41,10 +41,10 @@ function processData(data: unknown) {
 const userId = session.user!.id
 
 // ✅ CORRECT — justified with why it's safe
-// proxy.ts guarantees session exists on /app/* routes
+// requireAuthUser() above redirects when there is no session
 const userId = session.user!.id
 ```
-- No Type Casting Unvalidated External Data → `.claude/rules/security.md` rule 15
+- No Type Casting Unvalidated External Data → R-INPUT-03 in `.claude/skills/security/input-rules.md`
 ### Fan-Out/Dispatch: Guard Array-Valued Fields with `Array.isArray`
 In any fan-out/dispatch function that switches on a discriminated question-type tag and maps an optional array-valued field into a submission row, gate the field with `Array.isArray(x)` — never a bare truthy or length-only check. The two bare forms fail differently: `if (x && x.length > 0)` routes an EMPTY array to the default path (`[]` is truthy but length 0). `if (x)` avoids that specific failure — it lets `[]` through to the array branch — but it still isn't an array check: any other truthy non-array value reaches the array branch too. A string, or an object with no callable `map`, throws at `.map()`; an object that happens to define one can produce a wrong submission row without throwing at all. `Array.isArray(x)` is the only form correct for both cases.
 ```ts
@@ -58,9 +58,9 @@ When adding a NEW question-type branch, copy the guard shape from an EXISTING ar
 - Soft-Delete Filter Requires the Column to Exist → `.claude/rules/security.md` rule 16
 ### Prefer `type` Over `interface`
 Use `interface` only for objects that will be extended/implemented. Use `type` for everything else.
-- Destructure Supabase Mutation Results → `.claude/rules/security.md` rule 17
-- Destructure SELECT Query Results Too → `.claude/rules/security.md` rule 18
-- `ON CONFLICT` Requires a UNIQUE Inference Target — Validate at Execution, Not Apply → `.claude/rules/security.md` rule 19
+- Destructure Supabase Mutation Results → R-ENTRY-04 in `.claude/skills/security/entry-rules.md`
+- Destructure SELECT Query Results Too → R-ENTRY-04 in `.claude/skills/security/entry-rules.md`
+- Run Every New Function Before Push → R-MIG-05 in `.claude/skills/supabase-rls/SKILL.md`
 ### PostgREST Embedded Resources: Use `!` (FK-hint), Not `:` (alias)
 `:` aliases the result key but does NOT expand a foreign key — on resolution failure (FK ambiguous, schema drift) it returns null silently. Use `!fk_column_name` to hint the FK explicitly; resolution failures then error loudly.
 ```ts
@@ -85,9 +85,9 @@ const totalCount = Number(rows[0]?.total_count ?? 0)
 scorePercentage: r.score_percentage === null ? null : Number(r.score_percentage)
 ```
 Type the wire shape honestly (`count: number | string`) so a future reader can't strip the coercion thinking TypeScript already guarantees a number.
-- Sanitize Error Messages Returned to Callers → `.claude/rules/security.md` rule 20
-- Escape Dynamic Values in HTML/SVG/XML Templates → `.claude/rules/security.md` rule 21
-- Log Every Error Path, Including Rollbacks → `.claude/rules/security.md` rule 22
+- Sanitize Error Messages Returned to Callers → R-ENTRY-05 in `.claude/skills/security/entry-rules.md`
+- Escape Dynamic Values in HTML/SVG/XML Templates → R-INPUT-06 in `.claude/skills/security/input-rules.md`
+- Log Every Error Path, Including Rollbacks → R-ENTRY-05 in `.claude/skills/security/entry-rules.md`
 - No Hardcoded Supabase URLs → `.claude/rules/security.md` rule 23
 ### Export Types Next to Their Functions
 ```ts

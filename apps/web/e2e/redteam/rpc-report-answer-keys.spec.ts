@@ -69,7 +69,7 @@ const RPC = 'get_report_answer_keys'
 // Dedicated throwaway student for EN4 — NOT the shared redteam-victim@. Soft-deleting
 // the shared victim risks cross-spec failures if the process crashes mid-test; this
 // email is unique to this file so the blast radius of a soft-delete is bounded here.
-// Aliased from the shared helper exports (code-style §7 #1: markers/fixtures from a shared module).
+// Aliased from the shared helper exports (code-style/testing.md R-TEST-05: marker from a shared helper).
 const SOFTDEL_STUDENT_EMAIL = E2E_REDTEAM_EN_SOFTDEL_STUDENT_EMAIL
 const SOFTDEL_STUDENT_PASSWORD = E2E_REDTEAM_EN_SOFTDEL_STUDENT_PASSWORD
 
@@ -441,7 +441,7 @@ test.describe('Red Team: get_report_answer_keys RPC (Vector EN)', () => {
       answer_key: string
     }[]
 
-    // Full-contract (code-style §7): the RPC must return ONLY this session's two
+    // Full contract (.claude/agents/red-team.md): the RPC must return ONLY this session's two
     // fixture questions' keys (1 short_answer row + 1 row per dialog_fill blank) —
     // a regression that over-returns extra answer-key rows must fail here, not pass
     // via subset filtering below.

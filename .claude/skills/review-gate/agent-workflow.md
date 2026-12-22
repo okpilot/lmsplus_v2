@@ -5,7 +5,7 @@
 ---
 
 ## Plan Validation Pipeline (runs BEFORE any code is written)
-For every change except a single-file edit under 10 lines that is not a fixup after a review round, the orchestrator must validate the plan before executing it. This is where most defects are cheapest to catch.
+Scope: CLAUDE.md § NEVER DO — Workflow hard stops (pipeline, plan + plan-critic).
 
 ```
 User request ▼ Explore (subagents map relevant code) ▼ Root cause check (is the described fix the RIGHT fix?)
@@ -16,7 +16,7 @@ Draft plan (files to change, approach, risks)
     ├─► Impact analysis / Contract check / Pattern scan / Doc-schema check / Security surface
     │     (table below — What each validation step does)
     ▼
-Validated plan (affected files, test updates, doc updates, risks) ▼ Plan-critic review — ONE run (skip for single-file < 10 lines that are not a fixup after a review round)
+Validated plan (affected files, test updates, doc updates, risks) ▼ Plan-critic review — ONE run
     ├─► fix APPLY findings ─► proceed. No rounds: a plan is prose (agent-critic.md § Model tier)
     └─► unresolvable ISSUE or CRITICAL ─► STOP, hand off to the user (§ NEVER forbids
           executing with either one open — not CRITICAL alone)
@@ -46,36 +46,28 @@ PLAN — [task description]
 Files to change: path/to/file.ts (lines ~X-Y) — what and why
 Files affected: path/to/file.test.ts — update assertion from X to Y; docs/database.md — update soft-delete matrix row for table Z
 Risks: [specific edge case or known concern]
-Sources: official doc / industry-practice links consulted (CLAUDE.md § Research first) for the libraries/areas touched; `n/a — <reason>` allowed
+Sources: official docs for the versions in use / industry-practice links consulted (CLAUDE.md RULE 00 point 1) for the libraries/areas touched; `n/a — <reason>` allowed
 Validation: ✓ Impact [N callers, conflicts] ✓ Contracts [N test files, M need updates] ✓ Patterns [matches/diverges + why; the existing implementation of each new operation, or the git grep showing none] ✓ Docs [drift/update] ✓ Security [n/a or rule N]
 ```
 
 ### Plan-Critic Review (runs AFTER plan validation, BEFORE user approval)
-Run plan-critic (sonnet) via the Agent tool after validation, before presenting the plan to the user.
-**Inputs:** the validated plan text, plus the source files in "Files to change" / "Files affected" and its `Sources:`.
+Run plan-critic (sonnet), two agents per CLAUDE.md RULE 00 point 6, via the Agent tool after validation, before presenting the plan to the user. Brief = the `plan-critic` template in `.claude/hooks/gate-briefs.json`: `{plan}` = the saved plan file (fixup plans too), `{branch}` = the base it applies to (`master` before the work branch exists); `guard-agent-brief.js` blocks any other brief.
+**Inputs:** the template brief (plan path, base branch); plan-critic reads the plan file from the working tree, and the files it names and its `Sources:` on that branch.
 **Approach first:** plan-critic re-challenges the approach before details (`plan-critic.md § Approach Check`).
 **One run, not rounds.** plan-critic runs **ONCE**. Fix APPLY-worthy findings and proceed; an unresolvable ISSUE or CRITICAL escalates to the user instead of another round. A heavy redraft is a new plan with its own single run. `agent-critic.md § Loop Round Discipline` governs the pre-push gate's reviewers, not plan-critic.
-**Skip condition:** single-file changes under 10 lines that are not a fixup after a review round.
 **Timeout:** warn past 60s for plans up to 10 files, 120s beyond.
 ### DO
-- Run validation for every change except a single-file edit under 10 lines that is not a fixup after a review round. No shortcuts.
 - Run the interview for every change except a single-file edit under 10 lines unless auto-skip conditions apply.
-- Run plan-critic on every plan before user approval.
 - Include test updates in the plan, not as an afterthought.
 - Use Explore agents for impact analysis — don't guess who calls a function.
 - Block execution if a validation step reveals a conflict. Revise the plan first.
-- Dispatch test-author after approval and before Execute (`agent-test-author.md`). Commit them before a worktree-isolated implementer is dispatched.
-- A wrong test: sharpen its acceptance criterion in the plan, re-approve the plan, re-dispatch test-author with its template.
 ### NEVER
 - Skip validation because the change "seems simple."
 - Skip the interview silently — state the auto-skip condition that applies, "No ambiguities identified", or present questions.
-- Skip plan-critic for every change except a single-file edit under 10 lines that is not a fixup after a review round.
 - Proceed to execution with unresolved plan-critic ISSUE/CRITICAL findings.
 - Implement first and fix tests/docs later — plan them together.
 - Guess at existing behavior — read the code and tests to verify.
 - Proceed to execution with unresolved validation conflicts.
-- Execute before test-author reported an `EVIDENCE:` line, unless the plan records `Tests first: SKIP — <reason>`.
-- Let the implementer edit test-author's tests (`// GROUP:` marker lines excepted).
 
 ---
 
@@ -121,7 +113,7 @@ STOP on the FIRST round carrying no APPLY-worthy finding. No minimum, no floor; 
     ▼
 then ONCE per branch, in this order:
     red-team (if the branch diff matches § Red-Team Agent Trigger) — attacks the local stack
-            ├─► NO proven exploit, new specs/rows: commit as a fixup ─► the review round re-runs
+            ├─► NO proven exploit, new specs/rows: commit as a fixup (not the spec of an open security gap: agent-red-team.md) ─► the review round re-runs
                   on the re-diffed branch (a fresh loop)
             ├─► NO proven exploit, no new files: ─► done
             └─► PROVEN exploit: fixup (spec + prod fix) ─► the review round re-runs on the
@@ -131,14 +123,19 @@ then ONCE per branch, in this order:
     ▼
 /fullpush ▼ push (security-auditor, fail-closed)
 ```
-**Never re-run to chase a clean round; always re-run after a fix.** A round reads a CHANGED artifact or it buys nothing.
+**Rounds:** CLAUDE.md § NEVER DO — Workflow hard stops.
 **Triage discipline.** Fix every validated CRITICAL and ISSUE, except one deferred at the round-2 cap. Every finding needs a terminal disposition per § Apply-vs-Defer Discipline > Pre-push gate.
-**`.claude/hooks/review-gate.js` writes the gate state** on dispatch: a gate-round/conditional agent appends a line `<branch>\t<epoch ms>` (branch from the brief, `?` when absent) to one repo-wide lock, a plan-critic dispatch removes the file. While set, lefthook `review-gate-lock` (`.claude/hooks/check-review-gate-lock.mjs`) is the gate for `git commit`. The gate sees only a commit that runs lefthook's `pre-commit`/`commit-msg` hooks from the committed configuration; a commit made without running them (`--no-verify`, `LEFTHOOK=0`/`LEFTHOOK_EXCLUDE`, or a command that creates commits without invoking hooks) or a change to the gate's own inputs in the working tree (the hook files, `lefthook.yml`/`lefthook-local.yml`, the lock file) is outside it. guard-bash.js refuses (Bash tool only) the listed spellings of `--no-verify`, `LEFTHOOK*`/`core.hooksPath` overrides and a lock delete (its header lists what is not covered, e.g. `rm "$L"`); the lock is cleared by `clear-review-gate-lock.mjs` after a push or by a plan-critic dispatch. `check-review-gate-lock.mjs` is wired at `pre-commit` and `commit-msg`; the `commit-msg` copy is what refuses an empty-index commit (`--amend -m`, `--allow-empty`), because lefthook skips `pre-commit` when nothing is staged. A commit whose staged paths are all exempt (`.claude/hooks/review-gate-exempt.js`) passes; any other is refused. `review-gate.js` additionally blocks a production Edit/Write/NotebookEdit as early warning; a write made through Bash, an MCP terminal tool, Monitor or an editor never reaches a PreToolUse matcher and is caught at the commit instead. After the push succeeds, `/fullpush` § Actions step 11 runs `node "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/hooks/clear-review-gate-lock.mjs"` (run it in the pushed checkout; the script must exist in the main checkout's working tree), which removes only the current branch's lines, and only when HEAD was pushed after the newest of them was recorded, and, in the same write, drops the lines of branches that no longer exist locally (exit 0 with other branches' lines left, named on stdout; exit 1 and no write when the lock holds no line of the current branch: lines of other existing branches stay until that branch's round or push; a gone branch's line stays until plan-critic or the push of another branch with its own line; `?`, unparsable or empty lock: dispatch plan-critic); a blocked or failed push leaves it set.
+**`.claude/hooks/review-gate.js` writes the gate state** on dispatch: a gate-round/conditional agent appends a line `<branch>\t<epoch ms>` (branch from the brief, `?` when absent) to one repo-wide lock, a plan-critic dispatch removes the file. While set, lefthook `review-gate-lock` (`.claude/hooks/check-review-gate-lock.mjs`) is the gate for `git commit`. The gate sees only a commit that runs lefthook's `pre-commit`/`commit-msg` hooks from the committed configuration; a commit made without running them (`--no-verify`, `LEFTHOOK=0`/`LEFTHOOK_EXCLUDE`, or a command that creates commits without invoking hooks) or a change to the gate's own inputs in the working tree (the hook files, `lefthook.yml`/`lefthook-local.yml`, the lock file) is outside it. guard-bash.js refuses (Bash tool only) the listed spellings of `--no-verify`, `LEFTHOOK*`/`core.hooksPath` overrides, `git commit`/`git push` while `core.hooksPath` is set or unreadable, and a lock delete (its header lists what is not covered, e.g. `rm "$L"`); the lock is cleared by `clear-review-gate-lock.mjs` after a push or by a plan-critic dispatch. `check-review-gate-lock.mjs` is wired at `pre-commit` and `commit-msg`; the `commit-msg` copy is what refuses an empty-index commit (`--amend -m`, `--allow-empty`), because lefthook skips `pre-commit` when nothing is staged. A commit whose staged paths are all exempt (`.claude/hooks/review-gate-exempt.js`) passes; any other is refused. `review-gate.js` additionally blocks a production Edit/Write/NotebookEdit as early warning; a write made through Bash, an MCP terminal tool, Monitor or an editor never reaches a PreToolUse matcher and is caught at the commit instead. After the push succeeds, `/fullpush` § Actions step 11 runs `node "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/hooks/clear-review-gate-lock.mjs"` (run it in the pushed checkout; the script must exist in the main checkout's working tree), which removes only the current branch's lines, and only when HEAD was pushed after the newest of them was recorded, and, in the same write, drops the lines of branches that no longer exist locally (exit 0 with other branches' lines left, named on stdout; exit 1 and no write when the lock holds no line of the current branch: lines of other existing branches stay until that branch's round or push; a gone branch's line stays until plan-critic or the push of another branch with its own line; `?`, unparsable or empty lock: dispatch plan-critic); a blocked or failed push leaves it set.
 
 ### Red-Team Agent Trigger (conditional)
 After the review loop ends, check whether the BRANCH DIFF includes any of these paths: `supabase/migrations/**`, `packages/db/src/**`, `apps/web/app/app/quiz/actions/**`, `apps/web/app/auth/**`, `apps/web/app/**/route.ts`, `apps/web/proxy.ts`, `docs/security.md`, `.github/review/security-rules.md`, `.github/workflows/secret-scan.yml`, `.gitleaks.toml`, `.gitleaksignore`, `.github/workflows/claude-review.yml`.
 `agent-red-team.md` adds ONE path for its own trigger — `apps/web/e2e/redteam/` — and `/fullpush` § Actions step 7b honours it too; a spec-only change runs the agent while matching nothing above.
 If yes, run red-team (opus) — maps changes to specs, then attacks the local stack: chases every new/changed primitive through the whole app, and for each proven exploit writes + runs a failing spec under `apps/web/e2e/redteam/` as evidence. Unproven gaps still get a coverage-gap report. If it flags affected specs, run those specs: `pnpm --filter @repo/web e2e:redteam e2e/redteam/<name>.spec.ts …`.
+
+### Manual check (user-facing work)
+This is a manual check by the orchestrator, not a gate agent.
+- Check user-facing work in the real running app, not in a mock-up.
+- A change that can block a user or change a result gets a manual test. Record the test in the PR body.
 
 ## The branch diff is the review artifact
 § Pre-Push Review Gate is the one review pass, on every branch whatever its commit count. Cross-commit defects are only visible here: a test assertion against prod code from another commit, a doc matrix against an earlier schema change, an error-handling pattern split across commits.
@@ -152,6 +149,7 @@ If yes, run red-team (opus) — maps changes to specs, then attacks the local st
 semantic intent instead of mechanically globbing the changed-path list under-reports.
 
 ## Finding Validation (MANDATORY before fixing)
+A blocking security finding: also R-REV-05, `.claude/skills/security/review-rules.md`.
 A reviewer's ISSUE/CRITICAL is a hypothesis. Validate before editing:
 1. **Verify the factual premise with a COMMAND, not by reasoning.** Pick the command for the
    STATE the claim is about — committed, staged, tracked-uncommitted, or untracked. The wrong
@@ -197,13 +195,14 @@ If you file a deferral, the issue body must contain:
 - **Priority** — P0 (security/correctness blocker) / P1 (important) / P2 (nice-to-have).
 - **Acceptance criteria** — a developer should be able to start the work without re-reading the original review comment or chat history.
 - **Source link** — the originating finding (review comment URL, code-review (skill) report, etc.) so the rationale is recoverable.
+- **Open security gap** — the issue holds effort, priority, the area and a link to the advisory. The advisory holds the acceptance criteria and the source link (`.claude/skills/security/SKILL.md`, R-SECRET-04).
 If you can't articulate effort + priority + acceptance now, apply the fix instead.
 ### "Won't do" is a valid verdict at file time
 If, while writing the deferral, you realize you wouldn't pick this up in the next 2 sprints, **don't file** — close the finding as "won't do" with a one-line reason. Better than letting an issue age forever.
 ### Pre-push gate
 Before push, every reviewer finding must be in one of these terminal states:
 - **APPLIED** in a commit on this branch.
-- **DEFERRED** with a filed GitHub issue carrying effort + priority + acceptance.
+- **DEFERRED** with a filed GitHub issue carrying effort + priority + acceptance (open security gap: the linked advisory holds the acceptance criteria).
 - **SKIPPED** with a written reason that establishes the finding is wrong on the merits (false positive, contradicts codebase pattern, etc.). "I don't want to do this" is not a skip reason.
 No in-flight findings at push time.
 ### DO
@@ -212,13 +211,13 @@ No in-flight findings at push time.
 - Periodically (weekly via `/insights`) review open deferred issues — re-prioritize, action, or close as wontfix.
 ### NEVER
 - Defer because "the PR is almost done." That's the failure mode this rule exists to prevent.
-- File a deferral without effort + priority + acceptance criteria. Bare titles rot.
+- File a deferral without effort + priority + acceptance criteria (open security gap: the linked advisory holds them). Bare titles rot.
 - Skip a finding to avoid the work. Skip is reserved for "wrong on the merits."
 - Push with in-flight findings (no terminal state assigned).
 
 ## PR Batching — Split by Risk Surface; Combine Only Like-for-Like (MANDATORY)
 > Pipeline cost is per-PR; review cost is per risk surface. Median PR CI minutes: see § Push Batching.
-**Default: SPLIT.** Group work into the fewest PRs that each carry **one merge gate and one risk surface** — not the fewest PRs overall.
+**Default: SPLIT.** Group work into the fewest PRs that each carry **one merge gate and one risk surface** — not the fewest PRs overall. Keep each PR small.
 ### Hard split triggers — each forces its own PR
 - **Migration work** — deploys on the next release, user-gated. Migrations deploying together may share one PR; NON-migration work must not ride along behind that prod-deploy approval.
 - **A security path** (`§ Red-Team Agent Trigger` set) — makes red-team mandatory and pulls the whole branch under the security-auditor's closest scrutiny; unrelated work should not ride behind that.
@@ -233,6 +232,9 @@ Collect ALL findings from ALL of a round's reviewers into **ONE fixup commit**, 
 ### Anti-patterns — there are TWO, in opposite directions
 1. One issue → one branch → full pipeline → merge → repeat — crawls on a multi-issue mechanical run.
 2. Everything the work touches → one branch — and a migration drags unrelated code through a prod-deploy gate.
+
+## PR body
+The body starts with a `## For Sasha` card: `### What changes in the app` · `### Migration` · `### Manual eval` (done / not done / not needed, and what was clicked) · `### Try it on local` · `### Found on the way` · `### Your decisions` (every skip, deferral and question decided without the product owner) · `### Risk`. Refresh the card after every fixup push. Then summary, verification, deferred follow-ups. An open security gap in the body: `.claude/skills/security/SKILL.md`, R-SECRET-04.
 
 ## Push Batching — a push is NOT free (MANDATORY)
 > Every push costs a full CI run (E2E, Red Team, Integration, Migration Test, CodeQL). Median PR CI minutes: `gh run list --event pull_request --limit 100 --json headSha,startedAt,updatedAt --jq 'group_by(.headSha)|map((map(.updatedAt|fromdate)|max)-(map(.startedAt|fromdate)|min))|sort|.[length/2|floor]/60'`. Cost is in the PIPELINE, not the diff.
@@ -254,7 +256,7 @@ A commit adding a hard rule to `docs/security.md`, `.claude/rules/security.md`, 
 **A sweep declared complete states the command and pastes its output.** Where the rule has a mechanical enforcer — a hook, a test harness, a CI script — run THAT as the sweep and paste its summary; where the enforcer grades, paste both `node .claude/hooks/run-mutations.mjs` and `--coverage`.
 
 ## Rule-Mirror Sync — restatements across the mirror set (MANDATORY on rule edits)
-A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/**/*.md`, `CLAUDE.md`, `docs/security.md` or `.claude/agents/security-auditor.md` must update every stale restatement **in the same commit**. Enumerate the mirror set from this table, never from memory or a count.
+A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/**/*.md`, `CLAUDE.md`, `docs/security.md` or `.claude/agents/security-auditor.md` must update every stale restatement **in the same commit**. Enumerate the mirror set from this table, never from memory or a count. A new or moved security rule has one home and pointers: R-REV-04, `.claude/skills/security/review-rules.md`.
 
 | Mirror | Why it holds inline text |
 |---|---|
@@ -285,36 +287,31 @@ not enumerate it here (`.claude/pipeline.test.mjs` fails if it and `lefthook.yml
 - **CI `lint` (pull_request only):** docs-freshness guard (`.claude/hooks/check-docs-freshness.mjs`) — a change to covered code needs its page `.md` changed or trailer `Docs-unchanged: <page> — <reason>`.
 - **CI `Secret Scan` (every PR, push to master, weekly, manual):** gitleaks, `.gitleaks.toml` + `.gitleaksignore`.
 - **CI `Mutation PR` (pull_request to master; paths in `.github/workflows/mutation-pr.yml`):** Stryker on changed lines; one PR comment; survivors triaged by /automerge and /autonomerge.
-- **pre-push:** security-auditor + dep audit — FAIL-CLOSED: LLM audit failure/timeout, no `timeout` on PATH, missing `run-security-auditor.sh`, git without `--attr-source` (< 2.41), an unparseable ref line on stdin, or a pushed ref whose branch diff cannot be computed (origin/master or merge-base unresolvable) all BLOCK the push, no fallback approval. Scope: each pushed ref's whole branch (merge-base with origin/master); a deletion audits nothing.
+- **pre-push:** security-auditor + dep audit (R-REV-02, `.claude/skills/review-gate/review-rules.md`) — FAIL-CLOSED: LLM audit failure/timeout, no `timeout` on PATH, missing `run-security-auditor.sh`, git without `--attr-source` (< 2.41), an unparseable ref line on stdin, or a pushed ref whose branch diff cannot be computed (origin/master or merge-base unresolvable) all BLOCK the push, no fallback approval. Scope: each pushed ref's whole branch (merge-base with origin/master); a deletion audits nothing.
 
 Everything else (review, docs, tests) runs through subagents for visibility.
 
 ## Orchestrator Role
 ### DO
 - Run the pre-push gate once per branch (§ Pre-Push Review Gate) — every round dispatches code-review (skill), doc-updater and test-writer in ONE parallel batch; WAIT for a completion notification from every agent LAUNCHED before acting.
-- **ALWAYS delegate execution** — parallel when independent; worktree isolation for risky changes.
-- Read all results before starting any fixes.
+- Worktree isolation for risky changes.
 - Validate every ISSUE/CRITICAL finding before fixing.
 - Report findings to the user in a summary table: agent / severity / count / status.
 - Report ALL severity levels, not just criticals.
 - Re-run the gate's reviewers after a round's fixup commit lands — that is the next ROUND, not a commit-triggered re-run.
 ### NEVER
-- **NEVER start without a plan** — every change except a single-file edit under 10 lines that is not a fixup after a review round needs Plan Mode first.
-- **NEVER explore the codebase yourself when subagents can do it** — Explore agents (Sonnet) do it. Reading one known file or a simple symbol grep is exempt (§ When NOT to use subagents).
-- Skip the gate, or drop a reviewer from a round. Branch size is never the criterion; there is no exemption.
-- Run a round on an UNCHANGED artifact to chase a clean result — a round follows a FIX, never a wish.
+- Dispatch the built-in `Plan` agent (denied in `.claude/settings.json`).
 - Treat a commit as a review trigger. Commits are free; only a round reads them.
 - Start fixing before every LAUNCHED agent has reported — async, dispatching is not reporting.
 - Fire-and-forget agents without reading results.
 - Edit a file while an agent that can write it is in flight — in every round, test-writer holds Write/Edit, and post-loop red-team holds it alone on `apps/web/e2e/redteam/**`; Bash still writes for every agent, so this is a live collision, silent and gateless.
 - Jump to fix a reviewer finding without validating the claim first.
 - Present "0 critical" as if that means clean — report every severity.
-- Push with any unresolved CRITICAL, BLOCKING, or ISSUE finding, except an ISSUE deferred with a filed issue at the round-2 cap.
+- Anything CLAUDE.md § NEVER DO — Workflow hard stops forbids.
 - Push with failing tests.
 - Characterize findings as "latent", "safe today", or "forward-looking" to justify skipping them.
 ### When NOT to use subagents
 - Reading a single known file, or a simple glob/grep for a symbol
-- Single-file edits under 10 lines (the pre-push gate still runs on the branch)
 - Git operations
 - Plan-critic — pipeline step, not an ad-hoc subagent
 
@@ -377,7 +374,7 @@ TASK: [action verb + scope]
 OBJECTIVE: [why it matters, connects to user's goal]
 DONE WHEN: [measurable exit criteria]
 CONSTRAINTS: [what NOT to do, file boundaries, limits, security rules]
-CONTEXT: [file paths, type signatures, patterns to follow, related tests; execute briefs: .claude/skills/tdd/SKILL.md, .claude/skills/code-style/ files for the code touched]
+CONTEXT: [file paths, type signatures, patterns to follow, related tests; execute briefs: .claude/skills/tdd/SKILL.md, .claude/skills/code-style/ files for the code touched, for a screen also .claude/skills/user-feedback/SKILL.md and .claude/skills/ui-ux/SKILL.md]
 ```
 
 ### The TERMINAL MESSAGE is the whole report — nothing else reaches the orchestrator
@@ -387,8 +384,18 @@ A bare prohibition invites the agent to reason around it.
 > ❌ "Do not use the local DB to check grants." ✅ "Do not use the local DB to check grants — local grants drift **ADDITIVELY** (a `fix-local-grants` workaround re-grants blanket DML at every reset), so a grant appearing locally is NOT evidence it exists in production."
 ### For any task that locates a DB object's current definition, name EVERY supersession form
 > "Trace EVERY form, not just the two function ones — `CREATE OR REPLACE FUNCTION <fn>(<arg types>)` AND `DROP FUNCTION … CREATE FUNCTION <fn>(<arg types>)`, sorted by migration timestamp prefix — a later migration may redefine via DROP+CREATE, which a `CREATE OR REPLACE`-only grep silently misses. Match the SIGNATURE and not just the name: an overloaded function has a different body per argument list, so a name-only search can land on an overload that is not the one under review, or on one that no longer exists. Same for `ALTER TABLE … DROP CONSTRAINT` + `ADD CONSTRAINT`, for `DROP INDEX` + `CREATE [UNIQUE] INDEX` (an `ON CONFLICT` arbiter or a replay branch is only reachable while its backing index exists), for `DROP TRIGGER <name> ON <table>` + `CREATE TRIGGER <name> … ON <table>` when the guard lives in a trigger rather than the body, for `ALTER FUNCTION <fn>(<arg types>)`, which changes `SET search_path` / `SECURITY DEFINER` in place while leaving the body untouched, and for `DROP POLICY` + `CREATE POLICY` — plus `ALTER POLICY <name> ON <table>`, which replaces `TO` / `USING` / `WITH CHECK` in place without recreating the policy, so a DROP/CREATE-only grep reports a stale predicate as current."
+### Before flagging a missing pattern on a Postgres function
+`<ref>` is the branch under review for a code review, and the base the brief names for a plan review. Before flagging a missing pattern (e.g., "missing AND deleted_at IS NULL", "missing SET search_path", "missing auth.uid() check") on a Postgres function:
+1. Do NOT read the function definition only from files in the current diff.
+2. `git grep -n <pat> <ref> -- supabase/migrations/` over the entire migration directory — `supabase/migrations/YYYYMMDDHHMMSS_*.sql`, sorted chronologically by timestamp prefix; the SOLE source of truth (`packages/db/migrations/` is frozen/historical as of 2026-07-11 — never read or cite it for current SQL) — for EVERY supersession form named in § "For any task that locates a DB object's current definition, name EVERY supersession form", matching the signature `<name>(<arg types>)`, not just the name. Also:
+   - `ALTER FUNCTION <name>(<arg types>) …` — changes function-level ATTRIBUTES in place (`SET search_path`, `SECURITY DEFINER`/`INVOKER`, `OWNER TO`) without touching the body, so a body-only trace reports a stale attribute as current.
+3. `git show <ref>:<path>` the LAST (most recent) definition in that directory — that is the binding body.
+4. If the latest definition already contains the pattern, do NOT report it as missing.
+5. If the pattern you are about to flag is enforced OUTSIDE the function body — an RLS policy, a trigger, a CHECK/UNIQUE constraint — trace that object's supersession chain too before flagging. The canonical section does NOT cover a bare GRANT — for that see `.claude/skills/code-style/docs-and-comments.md` §10.
+
+This prevents false positives where the fix landed in a later migration than the one in the current diff.
 ### Prefer executable verification over analysis
-Write prompts that say **"execute / grep / diff and report the output"**, not "analyse and assess" — within what the target agent's own definition permits. plan-critic is read-only (`.claude/agents/plan-critic.md` § DO NOT), so its asks stay at grep / `git show` / `git diff`; only an agent allowed to run code gets asked to run it.
+Write prompts that say **"execute / grep / diff and report the output"**, not "analyse and assess" — within what the target agent's own definition permits. plan-critic is read-only (`.claude/agents/plan-critic.md` § DO NOT), so its asks stay at grep / `git show` / `git diff` and a catalogue `q` query; only an agent allowed to run code gets asked to run it.
 ### A dispatch prompt states no derived number — it ships the derivation
 A WORLD-STATE count, total or extent computed while writing the prompt is stale by the time the agent reads it, and the agent then reasons from your figure instead of from the tree. Same defect as `.claude/skills/code-style/docs-and-comments.md` §10 cl.7, one artifact further out. Navigation aids are not claims — a path or a `lines ~X-Y` range tells the agent where to look, and is what the template's `CONTEXT:` section is for.
 > ❌ "the corpus has 302 `expectRed` arrays — confirm each still renders"

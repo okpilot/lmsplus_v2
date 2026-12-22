@@ -1,0 +1,123 @@
+{
+  "_": "Every expectRed set below was derived by applying the mutation to the guard and reading the failing test titles of both suites — none is predicted.",
+  "target": ".claude/hooks/catalogue.mjs",
+  "suites": [".claude/hooks/catalogue.test.mjs", ".claude/hooks/catalogue.repo.test.mjs"],
+  "mutations": [
+    {
+      "id": "catalogue-always-passes",
+      "find": "  if (errors.length > 0) return fail(errors)",
+      "replace": "  if (false) return fail(errors)",
+      "expectRed": ["fails the build when a mandatory guard source has no Check-id line"]
+    },
+    {
+      "id": "catalogue-always-blocks",
+      "find": "  if (errors.length > 0) return fail(errors)",
+      "replace": "  if (true) return fail(errors)",
+      "expectRed": [
+        "builds one check item per non-exempt guard with every required field",
+        "lists at least one place it runs for every non-exempt guard",
+        "lists the lefthook hook, workflow step and settings event that run a guard",
+        "build output is byte-identical after another biome format --write",
+        "the freshness command fails when the committed catalogue differs from a fresh build",
+        "the freshness command fails when the catalogue file is not tracked",
+        "catalogue lists R-MIG-01 to R-MIG-06 from the database skill with the database tag",
+        "R-MIG-05 links the database lint step and R-MIG-06 links the types step; the clean-reset and integration-tests jobs link no rule",
+        "q procedural finds R-MIG-05 in the repo catalogue",
+        "q R-MIG prints R-MIG-01 to R-MIG-06 and no other rule",
+        "catalogue lists R-TEST-01 to R-TEST-10 once each from the testing skill, with CHK-TEST-01 enforcing R-TEST-05 and CHK-TEST-02 enforcing R-TEST-01",
+        "catalogue lists R-FN-01 to R-FN-10 once each from the database skill with the database tag, with CHK-DB-10 enforcing R-FN-03 and CHK-DB-11 enforcing R-FN-10",
+        "the build lists R-ACCESS-01 to 10, R-ORG-01 to 07 and R-MODEL-01 to 03 with their home file",
+        "the build lists R-AUTH-01 to 10, R-INPUT-01 to 08, R-ENTRY-01 to 06, R-LOG-01 to 03, R-HDR-01 and R-SECRET-01 to 04 with their home file and tag",
+        "the build lists R-ASSESS-01 to 15 with their home file and tag",
+        "the build lists R-REC-01 to 07 and R-PRIV-01 to 08 with their home file and tag",
+        "the build lists R-UF-01 to 12 and R-UI-01 to 07 with their home file and tag",
+        "the build lists R-REV-01 to 10, R-OPS-01 to 07 and R-CMT-01 to 03 with their home file and tag, and CHK-SEC-04 and CHK-SEC-05 enforce the rules that name them",
+        "builds a catalogue with one check item per guard and exits 0",
+        "q <id> prints the item with its linked rules",
+        "q <tag> prints every item carrying the tag",
+        "q exits 1 when nothing matches the term",
+        "q with no term or a blank term lists each category on stdout and exits 0",
+        "q <category> prints only its items, even when a rule of another area names its ids",
+        "q <unknown> exits 1 and lists the categories on stderr",
+        "q finds a rule by a word that occurs only in its Rule line",
+        "q finds a check by a word that occurs only in the places it runs",
+        "q undefined finds nothing, because no item holds that word"
+      ]
+    },
+    {
+      "id": "q-no-match-exits-0",
+      "find": "  if (found.length === 0) {",
+      "replace": "  if (false) {",
+      "expectRed": [
+        "q exits 1 when nothing matches the term",
+        "q <unknown> exits 1 and lists the categories on stderr",
+        "q undefined finds nothing, because no item holds that word"
+      ]
+    },
+    {
+      "id": "q-missing-catalogue-exits-1",
+      "find": "    return 2\n  }\n  if (term",
+      "replace": "    return 1\n  }\n  if (term",
+      "expectRed": ["q exits 2 when the catalogue file is missing"]
+    },
+    {
+      "id": "build-not-written",
+      "find": "  writeFileSync(join(root, OUT), formatJson(catalogue))\n",
+      "replace": "",
+      "expectRed": [
+        "lists the lefthook hook, workflow step and settings event that run a guard",
+        "the freshness command fails when the committed catalogue differs from a fresh build",
+        "the freshness command fails when the catalogue file is not tracked",
+        "builds a catalogue with one check item per guard and exits 0",
+        "q <id> prints the item with its linked rules",
+        "q <tag> prints every item carrying the tag",
+        "q exits 1 when nothing matches the term",
+        "q with no term or a blank term lists each category on stdout and exits 0",
+        "q <category> prints only its items, even when a rule of another area names its ids",
+        "q <unknown> exits 1 and lists the categories on stderr",
+        "q finds a rule by a word that occurs only in its Rule line",
+        "q finds a check by a word that occurs only in the places it runs",
+        "q undefined finds nothing, because no item holds that word"
+      ]
+    },
+    {
+      "id": "q-category-step-dropped",
+      "find": "  if (byCategory.length > 0) return byCategory\n",
+      "replace": "",
+      "expectRed": [
+        "q R-MIG prints R-MIG-01 to R-MIG-06 and no other rule",
+        "q <category> prints only its items, even when a rule of another area names its ids"
+      ]
+    },
+    {
+      "id": "q-rule-text-not-searched",
+      "find": " i.rule,",
+      "replace": "",
+      "expectRed": [
+        "q procedural finds R-MIG-05 in the repo catalogue",
+        "q finds a rule by a word that occurs only in its Rule line"
+      ]
+    },
+    {
+      "id": "q-runs-not-searched",
+      "find": ", ...(i.runs ?? [])",
+      "replace": "",
+      "expectRed": ["q finds a check by a word that occurs only in the places it runs"]
+    },
+    {
+      "id": "q-no-match-lists-no-categories",
+      "find": "    console.error(categoryList(cat))\n",
+      "replace": "",
+      "expectRed": [
+        "q <unknown> exits 1 and lists the categories on stderr",
+        "q undefined finds nothing, because no item holds that word"
+      ]
+    },
+    {
+      "id": "q-no-term-lists-no-categories",
+      "find": "  if (term === '') {",
+      "replace": "  if (false) {",
+      "expectRed": ["q with no term or a blank term lists each category on stdout and exits 0"]
+    }
+  ]
+}

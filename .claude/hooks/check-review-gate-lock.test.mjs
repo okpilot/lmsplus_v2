@@ -1,5 +1,6 @@
 // Unit test for the pre-commit review-gate lock guard. Run:
 //   node --test .claude/hooks/check-review-gate-lock.test.mjs
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

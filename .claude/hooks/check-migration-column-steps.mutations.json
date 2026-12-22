@@ -1,0 +1,1007 @@
+{
+  "_": "Every expectRed set below was derived by executing the mutation against a scratch copy of all suites and reading the actual TAP failures (code-style.md §7) — none is predicted.",
+  "target": ".claude/hooks/check-migration-column-steps.mjs",
+  "suites": [
+    ".claude/hooks/check-migration-column-steps.test.mjs",
+    ".claude/hooks/check-migration-column-steps.repo.test.mjs"
+  ],
+  "mutations": [
+    {
+      "id": "check-migration-column-steps-always-passes",
+      "find": "  return findings.length > 0 ? 1 : 0",
+      "replace": "  return 0",
+      "expectRed": [
+        "fails a pull request that adds a migration renaming a column",
+        "fails a pull request that adds a migration retyping a column",
+        "fails a git-moved migration whose content gains a rename",
+        "reports a migration path with a space and unicode intact",
+        "--base <ref> fails when HEAD adds a rename migration",
+        "grades the temp repo even when GIT_DIR points at another repository",
+        "fails a rename migration when the guard runs from a subdirectory",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN a TO b;\\\\n\"",
+        "fails a migration that renames a column: \"alter table t rename column a to b;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME a TO b;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN type TO kind;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME columns TO c;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a TYPE bigint;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN type TYPE int;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER policy TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp RENAME ATTRIBUTE a TO b;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\"",
+        "fails a rename or retype split across lines and tabs",
+        "fails a rename of a quoted column name containing a space",
+        "fails a rename of a non-ASCII column name",
+        "fails a rename after a line comment that ends at a carriage return",
+        "fails positional format placeholders",
+        "fails a U& escaped identifier",
+        "fails a quoted name with no whitespace around it",
+        "fails RAISE message text that reads like a retype",
+        "fails COMMENT ON text that reads like a rename",
+        "fails dynamic DDL in an E-string with escapes",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails a U& identifier with UESCAPE",
+        "fails format placeholders with a flag or width",
+        "fails EXECUTE DDL after a RAISE statement",
+        "fails EXECUTE DDL after a quoted dash string in a body",
+        "fails a rename that follows a double dash inside a string, identifier or dollar quote",
+        "fails dynamic DDL inside a string or a DO block",
+        "fails format() DDL whose names are placeholders",
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
+        "reports the line of the match after comments are blanked",
+        "fails a rename or retype in a literal continued on the next line",
+        "reports the line after a continued literal",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a name with any non-ASCII character",
+        "fails a rename after a vertical-tab escape",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string",
+        "reports the line after an escaped line break",
+        "still fails a rename in a string that holds comment marks",
+        "fails a format placeholder that is part of a name"
+      ]
+    },
+    {
+      "id": "check-migration-column-steps-always-blocks",
+      "find": "  return findings.length > 0 ? 1 : 0",
+      "replace": "  return 1",
+      "expectRed": [
+        "passes a pull request that adds a clean migration",
+        "passes a pull request whose added migration mentions a rename only in a comment",
+        "passes a pull request that renames a table or a constraint",
+        "passes a pull request that modifies an existing migration to contain a rename",
+        "passes a rename in a non-sql file inside supabase/migrations and in supabase/config.toml",
+        "passes a clean pull request when a rename migration already sits on master",
+        "ignores a rename migration that landed on master after the pull request branched",
+        "passes a pull request that git-moves an existing clean migration",
+        "passes an added executable migration",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t RENAME TO u;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t RENAME CONSTRAINT a TO b;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER INDEX i RENAME TO j;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a DROP NOT NULL;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a SET DEFAULT 1;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a SET NOT NULL;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ADD COLUMN type text;\\\\n\"",
+        "passes a migration with no column rename or retype: \"CREATE TYPE mood AS ENUM ('a');\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ADD COLUMN rename_to int;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a TYPE_X;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a TYPED;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TYPE mood RENAME VALUE 'sad' TO 'unhappy';\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TYPE mood RENAME TO mood2;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN type SET NOT NULL;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN type DROP DEFAULT;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE type ADD COLUMN c int;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER CONSTRAINT type DEFERRABLE;\\\\n\"",
+        "ignores a rename or retype that sits in a comment",
+        "passes an E-string holding an escaped backslash then n",
+        "ignores a comment inside a dollar-quoted body",
+        "passes a dollar-quoted text body with an apostrophe",
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
+        "reads a continued E string with its escapes",
+        "does not join literals on one line or across a block comment",
+        "passes a U& string that sits in a comment",
+        "reads a literal followed by a long comment line in linear time",
+        "scans long runs of placeholders and names in linear time",
+        "decodes each continued segment on its own"
+      ]
+    },
+    {
+      "id": "status-a-dropped",
+      "find": "--diff-filter=A",
+      "replace": "--diff-filter=MD",
+      "expectRed": [
+        "fails a pull request that adds a migration renaming a column",
+        "fails a pull request that adds a migration retyping a column",
+        "passes a pull request that modifies an existing migration to contain a rename",
+        "passes a pull request that git-moves an existing clean migration",
+        "fails a git-moved migration whose content gains a rename",
+        "reports a migration path with a space and unicode intact",
+        "--base <ref> fails when HEAD adds a rename migration",
+        "grades the temp repo even when GIT_DIR points at another repository",
+        "fails a rename migration when the guard runs from a subdirectory",
+        "exits 2 when an added migration is a symlink",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN a TO b;\\\\n\"",
+        "fails a migration that renames a column: \"alter table t rename column a to b;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME a TO b;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN type TO kind;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME columns TO c;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a TYPE bigint;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN type TYPE int;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER policy TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp RENAME ATTRIBUTE a TO b;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\"",
+        "fails a rename or retype split across lines and tabs",
+        "fails a rename of a quoted column name containing a space",
+        "fails a rename of a non-ASCII column name",
+        "fails a rename after a line comment that ends at a carriage return",
+        "fails positional format placeholders",
+        "fails a U& escaped identifier",
+        "fails a quoted name with no whitespace around it",
+        "fails RAISE message text that reads like a retype",
+        "fails COMMENT ON text that reads like a rename",
+        "fails dynamic DDL in an E-string with escapes",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails a U& identifier with UESCAPE",
+        "fails format placeholders with a flag or width",
+        "fails EXECUTE DDL after a RAISE statement",
+        "fails EXECUTE DDL after a quoted dash string in a body",
+        "fails a rename that follows a double dash inside a string, identifier or dollar quote",
+        "fails dynamic DDL inside a string or a DO block",
+        "fails format() DDL whose names are placeholders",
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
+        "exits 2 on an unterminated block comment or string",
+        "reports the line of the match after comments are blanked",
+        "fails a rename or retype in a literal continued on the next line",
+        "reports the line after a continued literal",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a name with any non-ASCII character",
+        "fails a rename after a vertical-tab escape",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string",
+        "reports the line after an escaped line break",
+        "still fails a rename in a string that holds comment marks",
+        "fails a format placeholder that is part of a name",
+        "exits 2 on a unicode-escape string literal"
+      ]
+    },
+    {
+      "id": "base-is-merge-base-of-parents",
+      "find": "return git(['rev-parse', '--verify', 'HEAD^1^{commit}']).trim()",
+      "replace": "return git(['merge-base', 'HEAD^1', 'HEAD^2']).trim()",
+      "expectRed": [
+        "ignores a rename migration that landed on master after the pull request branched"
+      ]
+    },
+    {
+      "id": "base-is-origin-master",
+      "find": "return git(['rev-parse', '--verify', 'HEAD^1^{commit}']).trim()",
+      "replace": "return git(['rev-parse', '--verify', 'origin/master^{commit}']).trim()",
+      "expectRed": [
+        "fails a pull request that adds a migration renaming a column",
+        "passes a pull request that adds a clean migration",
+        "fails a pull request that adds a migration retyping a column",
+        "passes a pull request whose added migration mentions a rename only in a comment",
+        "passes a pull request that renames a table or a constraint",
+        "passes a pull request that modifies an existing migration to contain a rename",
+        "passes a rename in a non-sql file inside supabase/migrations and in supabase/config.toml",
+        "passes a clean pull request when a rename migration already sits on master",
+        "ignores a rename migration that landed on master after the pull request branched",
+        "passes a pull request that git-moves an existing clean migration",
+        "fails a git-moved migration whose content gains a rename",
+        "reports a migration path with a space and unicode intact",
+        "fails a rename migration when the guard runs from a subdirectory",
+        "exits 2 when an added migration is a symlink",
+        "passes an added executable migration",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN a TO b;\\\\n\"",
+        "fails a migration that renames a column: \"alter table t rename column a to b;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME a TO b;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN type TO kind;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME columns TO c;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a TYPE bigint;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN type TYPE int;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER policy TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp RENAME ATTRIBUTE a TO b;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\"",
+        "fails a rename or retype split across lines and tabs",
+        "fails a rename of a quoted column name containing a space",
+        "fails a rename of a non-ASCII column name",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t RENAME TO u;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t RENAME CONSTRAINT a TO b;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER INDEX i RENAME TO j;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a DROP NOT NULL;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a SET DEFAULT 1;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a SET NOT NULL;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ADD COLUMN type text;\\\\n\"",
+        "passes a migration with no column rename or retype: \"CREATE TYPE mood AS ENUM ('a');\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ADD COLUMN rename_to int;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a TYPE_X;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a TYPED;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TYPE mood RENAME VALUE 'sad' TO 'unhappy';\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TYPE mood RENAME TO mood2;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN type SET NOT NULL;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN type DROP DEFAULT;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE type ADD COLUMN c int;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER CONSTRAINT type DEFERRABLE;\\\\n\"",
+        "ignores a rename or retype that sits in a comment",
+        "fails a rename after a line comment that ends at a carriage return",
+        "fails positional format placeholders",
+        "fails a U& escaped identifier",
+        "fails a quoted name with no whitespace around it",
+        "fails RAISE message text that reads like a retype",
+        "fails COMMENT ON text that reads like a rename",
+        "fails dynamic DDL in an E-string with escapes",
+        "passes an E-string holding an escaped backslash then n",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails a U& identifier with UESCAPE",
+        "fails format placeholders with a flag or width",
+        "ignores a comment inside a dollar-quoted body",
+        "passes a dollar-quoted text body with an apostrophe",
+        "fails EXECUTE DDL after a RAISE statement",
+        "fails EXECUTE DDL after a quoted dash string in a body",
+        "fails a rename that follows a double dash inside a string, identifier or dollar quote",
+        "fails dynamic DDL inside a string or a DO block",
+        "fails format() DDL whose names are placeholders",
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
+        "reports the line of the match after comments are blanked",
+        "fails a rename or retype in a literal continued on the next line",
+        "reads a continued E string with its escapes",
+        "reports the line after a continued literal",
+        "does not join literals on one line or across a block comment",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a name with any non-ASCII character",
+        "fails a rename after a vertical-tab escape",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string",
+        "reports the line after an escaped line break",
+        "still fails a rename in a string that holds comment marks",
+        "fails a format placeholder that is part of a name",
+        "exits 2 on a unicode-escape string literal",
+        "passes a U& string that sits in a comment",
+        "reads a literal followed by a long comment line in linear time",
+        "scans long runs of placeholders and names in linear time",
+        "decodes each continued segment on its own"
+      ]
+    },
+    {
+      "id": "base-flag-ignored",
+      "find": "return git(['merge-base', opts.ref, 'HEAD']).trim()",
+      "replace": "return git(['rev-parse', 'HEAD']).trim()",
+      "expectRed": [
+        "--base <ref> fails when HEAD adds a rename migration",
+        "grades the temp repo even when GIT_DIR points at another repository"
+      ]
+    },
+    {
+      "id": "git-failure-swallowed",
+      "find": "    return 2\n  }\n  for (const f of findings)",
+      "replace": "    return 0\n  }\n  for (const f of findings)",
+      "expectRed": [
+        "--base with an unresolvable ref exits 2, never 0",
+        "--base-merge-parent exits 2 on a checkout with no second parent",
+        "exits 2 when an added migration is a symlink",
+        "exits 2 on an unterminated block comment or string",
+        "exits 2 on a unicode-escape string literal"
+      ]
+    },
+    {
+      "id": "env-inherited-git-dir",
+      "find": "    env: cleanEnv(),\n",
+      "replace": "    env,\n",
+      "expectRed": ["grades the temp repo even when GIT_DIR points at another repository"]
+    },
+    {
+      "id": "z-flag-dropped",
+      "find": "const range = ['-z', base",
+      "replace": "const range = [base",
+      "expectRed": [
+        "fails a pull request that adds a migration renaming a column",
+        "passes a pull request that adds a clean migration",
+        "fails a pull request that adds a migration retyping a column",
+        "passes a pull request whose added migration mentions a rename only in a comment",
+        "passes a pull request that renames a table or a constraint",
+        "passes a clean pull request when a rename migration already sits on master",
+        "passes a pull request that git-moves an existing clean migration",
+        "fails a git-moved migration whose content gains a rename",
+        "reports a migration path with a space and unicode intact",
+        "--base <ref> fails when HEAD adds a rename migration",
+        "grades the temp repo even when GIT_DIR points at another repository",
+        "fails a rename migration when the guard runs from a subdirectory",
+        "exits 2 when an added migration is a symlink",
+        "passes an added executable migration",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN a TO b;\\\\n\"",
+        "fails a migration that renames a column: \"alter table t rename column a to b;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME a TO b;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN type TO kind;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME columns TO c;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a TYPE bigint;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN type TYPE int;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER policy TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp RENAME ATTRIBUTE a TO b;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\"",
+        "fails a rename or retype split across lines and tabs",
+        "fails a rename of a quoted column name containing a space",
+        "fails a rename of a non-ASCII column name",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t RENAME TO u;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t RENAME CONSTRAINT a TO b;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER INDEX i RENAME TO j;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a DROP NOT NULL;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a SET DEFAULT 1;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a SET NOT NULL;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ADD COLUMN type text;\\\\n\"",
+        "passes a migration with no column rename or retype: \"CREATE TYPE mood AS ENUM ('a');\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ADD COLUMN rename_to int;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a TYPE_X;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a TYPED;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TYPE mood RENAME VALUE 'sad' TO 'unhappy';\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TYPE mood RENAME TO mood2;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN type SET NOT NULL;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN type DROP DEFAULT;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE type ADD COLUMN c int;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER CONSTRAINT type DEFERRABLE;\\\\n\"",
+        "ignores a rename or retype that sits in a comment",
+        "fails a rename after a line comment that ends at a carriage return",
+        "fails positional format placeholders",
+        "fails a U& escaped identifier",
+        "fails a quoted name with no whitespace around it",
+        "fails RAISE message text that reads like a retype",
+        "fails COMMENT ON text that reads like a rename",
+        "fails dynamic DDL in an E-string with escapes",
+        "passes an E-string holding an escaped backslash then n",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails a U& identifier with UESCAPE",
+        "fails format placeholders with a flag or width",
+        "ignores a comment inside a dollar-quoted body",
+        "passes a dollar-quoted text body with an apostrophe",
+        "fails EXECUTE DDL after a RAISE statement",
+        "fails EXECUTE DDL after a quoted dash string in a body",
+        "fails a rename that follows a double dash inside a string, identifier or dollar quote",
+        "fails dynamic DDL inside a string or a DO block",
+        "fails format() DDL whose names are placeholders",
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
+        "reports the line of the match after comments are blanked",
+        "fails a rename or retype in a literal continued on the next line",
+        "reads a continued E string with its escapes",
+        "reports the line after a continued literal",
+        "does not join literals on one line or across a block comment",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a name with any non-ASCII character",
+        "fails a rename after a vertical-tab escape",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string",
+        "reports the line after an escaped line break",
+        "still fails a rename in a string that holds comment marks",
+        "fails a format placeholder that is part of a name",
+        "exits 2 on a unicode-escape string literal",
+        "passes a U& string that sits in a comment",
+        "reads a literal followed by a long comment line in linear time",
+        "scans long runs of placeholders and names in linear time",
+        "decodes each continued segment on its own"
+      ]
+    },
+    {
+      "id": "reads-worktree-not-head",
+      "find": "scan(git(['show', `HEAD:${path}`]))",
+      "replace": "scan(execFileSync('cat', [path], { encoding: 'utf8' }))",
+      "expectRed": ["fails a rename migration when the guard runs from a subdirectory"]
+    },
+    {
+      "id": "rename-regex-dropped",
+      "find": "`\\\\brename(?:${GAP}+(?:column|attribute))?${PRE}${IDENT}${POST}to\\\\b|\\\\balter",
+      "replace": "`\\\\balter",
+      "expectRed": [
+        "fails a pull request that adds a migration renaming a column",
+        "fails a git-moved migration whose content gains a rename",
+        "reports a migration path with a space and unicode intact",
+        "--base <ref> fails when HEAD adds a rename migration",
+        "grades the temp repo even when GIT_DIR points at another repository",
+        "fails a rename migration when the guard runs from a subdirectory",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN a TO b;\\\\n\"",
+        "fails a migration that renames a column: \"alter table t rename column a to b;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME a TO b;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN type TO kind;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME columns TO c;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp RENAME ATTRIBUTE a TO b;\\\\n\"",
+        "fails a rename or retype split across lines and tabs",
+        "fails a rename of a quoted column name containing a space",
+        "fails a rename of a non-ASCII column name",
+        "fails a rename after a line comment that ends at a carriage return",
+        "fails positional format placeholders",
+        "fails a U& escaped identifier",
+        "fails a quoted name with no whitespace around it",
+        "fails COMMENT ON text that reads like a rename",
+        "fails dynamic DDL in an E-string with escapes",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails a U& identifier with UESCAPE",
+        "fails format placeholders with a flag or width",
+        "fails EXECUTE DDL after a RAISE statement",
+        "fails EXECUTE DDL after a quoted dash string in a body",
+        "fails a rename that follows a double dash inside a string, identifier or dollar quote",
+        "fails dynamic DDL inside a string or a DO block",
+        "fails format() DDL whose names are placeholders",
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
+        "reports the line of the match after comments are blanked",
+        "fails a rename or retype in a literal continued on the next line",
+        "reports the line after a continued literal",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a name with any non-ASCII character",
+        "fails a rename after a vertical-tab escape",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string",
+        "reports the line after an escaped line break",
+        "still fails a rename in a string that holds comment marks",
+        "fails a format placeholder that is part of a name"
+      ]
+    },
+    {
+      "id": "retype-regex-dropped",
+      "find": "${POST}to\\\\b|\\\\balter(?:${GAP}+(?:column|attribute))?${PRE}${IDENT}${POST}(?:set${GAP}+data${GAP}+)?type\\\\b`",
+      "replace": "${POST}to\\\\b`",
+      "expectRed": [
+        "fails a pull request that adds a migration retyping a column",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a TYPE bigint;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN type TYPE int;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER policy TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\"",
+        "fails a rename or retype split across lines and tabs",
+        "fails positional format placeholders",
+        "fails a U& escaped identifier",
+        "fails a quoted name with no whitespace around it",
+        "fails RAISE message text that reads like a retype",
+        "fails dynamic DDL in an E-string with escapes",
+        "fails format placeholders with a flag or width",
+        "fails dynamic DDL inside a string or a DO block",
+        "fails a rename or retype in a literal continued on the next line",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "fails a name with any non-ASCII character",
+        "fails a format placeholder that is part of a name"
+      ]
+    },
+    {
+      "id": "rename-attribute-dropped",
+      "find": "rename(?:${GAP}+(?:column|attribute))?${PRE}${IDENT}${POST}to",
+      "replace": "rename(?:${GAP}+column)?${PRE}${IDENT}${POST}to",
+      "expectRed": [
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp RENAME ATTRIBUTE a TO b;\\\\n\""
+      ]
+    },
+    {
+      "id": "alter-attribute-dropped",
+      "find": "alter(?:${GAP}+(?:column|attribute))?${PRE}${IDENT}${POST}(?:set",
+      "replace": "alter(?:${GAP}+column)?${PRE}${IDENT}${POST}(?:set",
+      "expectRed": [
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\""
+      ]
+    },
+    {
+      "id": "set-data-branch-dropped",
+      "find": "(?:set${GAP}+data${GAP}+)?type",
+      "replace": "type",
+      "expectRed": [
+        "fails a pull request that adds a migration retyping a column",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\"",
+        "fails a rename or retype split across lines and tabs",
+        "fails a rename or retype whose words are joined by comments inside a quoted string"
+      ]
+    },
+    {
+      "id": "rename-column-keyword-required",
+      "find": "rename(?:${GAP}+(?:column|attribute))?${PRE}",
+      "replace": "rename${GAP}+(?:column|attribute)${PRE}",
+      "expectRed": [
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME a TO b;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME columns TO c;\\\\n\"",
+        "fails a quoted name with no whitespace around it",
+        "fails COMMENT ON text that reads like a rename",
+        "still fails a rename in a string that holds comment marks"
+      ]
+    },
+    {
+      "id": "alter-column-keyword-required",
+      "find": "alter(?:${GAP}+(?:column|attribute))?${PRE}",
+      "replace": "alter${GAP}+(?:column|attribute)${PRE}",
+      "expectRed": [
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER policy TYPE int;\\\\n\"",
+        "fails RAISE message text that reads like a retype",
+        "fails a rename or retype whose words are joined by comments inside a quoted string"
+      ]
+    },
+    {
+      "id": "case-insensitive-flag-dropped",
+      "find": "'giu'",
+      "replace": "'gu'",
+      "expectRed": [
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN a TO b;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME a TO b;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME COLUMN type TO kind;\\\\n\"",
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME columns TO c;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a TYPE bigint;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN a SET DATA TYPE text;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER a TYPE int;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER COLUMN type TYPE int;\\\\n\"",
+        "fails a migration that retypes a column: \"ALTER TABLE t ALTER policy TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp RENAME ATTRIBUTE a TO b;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a TYPE int;\\\\n\"",
+        "fails a migration that renames or retypes a composite type attribute: \"ALTER TYPE comp ALTER ATTRIBUTE a SET DATA TYPE int;\\\\n\"",
+        "fails a rename or retype split across lines and tabs",
+        "fails a rename of a quoted column name containing a space",
+        "fails a rename of a non-ASCII column name",
+        "fails a rename after a line comment that ends at a carriage return",
+        "fails positional format placeholders",
+        "fails a U& escaped identifier",
+        "fails a quoted name with no whitespace around it",
+        "fails COMMENT ON text that reads like a rename",
+        "fails dynamic DDL in an E-string with escapes",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails a U& identifier with UESCAPE",
+        "fails format placeholders with a flag or width",
+        "fails EXECUTE DDL after a RAISE statement",
+        "fails EXECUTE DDL after a quoted dash string in a body",
+        "fails a rename that follows a double dash inside a string, identifier or dollar quote",
+        "fails dynamic DDL inside a string or a DO block",
+        "fails format() DDL whose names are placeholders",
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
+        "reports the line of the match after comments are blanked",
+        "fails a rename or retype in a literal continued on the next line",
+        "reports the line after a continued literal",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a name with any non-ASCII character",
+        "fails a rename after a vertical-tab escape",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string",
+        "reports the line after an escaped line break",
+        "fails a format placeholder that is part of a name"
+      ]
+    },
+    {
+      "id": "whitespace-single-space",
+      "find": "${POST}to\\\\b|",
+      "replace": " to\\\\b|",
+      "expectRed": [
+        "fails a rename or retype split across lines and tabs",
+        "fails a quoted name with no whitespace around it",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a U& name with a UESCAPE clause and no whitespace"
+      ]
+    },
+    {
+      "id": "line-by-line-scan",
+      "find": "for (const m of clean.matchAll(MATCHER)) {",
+      "replace": "for (const m of clean.split('\\n').flatMap((l, k) => [...l.matchAll(MATCHER)].map((x) => Object.assign(x, { index: clean.split('\\n').slice(0, k).join('\\n').length + (k ? 1 : 0) + x.index })))) {",
+      "expectRed": [
+        "fails a rename or retype split across lines and tabs",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string"
+      ]
+    },
+    {
+      "id": "comment-blanking-off",
+      "find": "const clean = blankComments(sql)",
+      "replace": "const clean = sql",
+      "expectRed": [
+        "passes a pull request whose added migration mentions a rename only in a comment",
+        "ignores a rename or retype that sits in a comment",
+        "fails dynamic DDL in an E-string with escapes",
+        "ignores a comment inside a dollar-quoted body",
+        "lexes $1, a$b$ identifiers, plain backslashes and E strings correctly",
+        "exits 2 on an unterminated block comment or string",
+        "fails a rename or retype in a literal continued on the next line",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename after a vertical-tab escape",
+        "exits 2 on a unicode-escape string literal"
+      ]
+    },
+    {
+      "id": "single-quote-strings-blanked",
+      "find": "text: `'${body}'${gaps}`",
+      "replace": "text: ' '.repeat(j + 1 - start)",
+      "expectRed": [
+        "passes a migration with no column rename or retype: \"ALTER TYPE mood RENAME VALUE 'sad' TO 'unhappy';\\\\n\"",
+        "fails positional format placeholders",
+        "fails RAISE message text that reads like a retype",
+        "fails COMMENT ON text that reads like a rename",
+        "fails dynamic DDL in an E-string with escapes",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails a U& identifier with UESCAPE",
+        "fails format placeholders with a flag or width",
+        "fails EXECUTE DDL after a RAISE statement",
+        "fails EXECUTE DDL after a quoted dash string in a body",
+        "fails dynamic DDL inside a string or a DO block",
+        "fails format() DDL whose names are placeholders",
+        "fails a rename or retype in a literal continued on the next line",
+        "reports the line after a continued literal",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3",
+        "fails a rename after a vertical-tab escape",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string",
+        "still fails a rename in a string that holds comment marks",
+        "fails a format placeholder that is part of a name"
+      ]
+    },
+    {
+      "id": "dollar-quote-bodies-blanked",
+      "find": "text: tag + blankDollarBody(sql.slice(from, close)) + tag",
+      "replace": "text: (tag + blankDollarBody(sql.slice(from, close)) + tag).replace(/./gs, ' ')",
+      "expectRed": [
+        "fails RAISE message text that reads like a retype",
+        "fails dynamic DDL in an E-string with escapes",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails EXECUTE DDL after a RAISE statement",
+        "fails EXECUTE DDL after a quoted dash string in a body",
+        "fails dynamic DDL inside a string or a DO block",
+        "fails a rename or retype split by a comment inside a quoted string"
+      ]
+    },
+    {
+      "id": "block-comment-nesting-dropped",
+      "find": "if (two === '/*') depth++",
+      "replace": "if (two === '/*') depth = 1",
+      "expectRed": ["ignores a rename or retype that sits in a comment"]
+    },
+    {
+      "id": "block-comment-newlines-not-kept",
+      "find": "text += sql[i] === '\\n' ? '\\n' : ' '",
+      "replace": "text += ' '",
+      "expectRed": ["reports the line of the match after comments are blanked"]
+    },
+    {
+      "id": "pathspec-widened-to-supabase",
+      "find": "':(top)supabase/migrations/*.sql'",
+      "replace": "':(top)supabase'",
+      "expectRed": [
+        "passes a rename in a non-sql file inside supabase/migrations and in supabase/config.toml"
+      ]
+    },
+    {
+      "id": "pathspec-sql-suffix-dropped",
+      "find": "':(top)supabase/migrations/*.sql'",
+      "replace": "':(top)supabase/migrations'",
+      "expectRed": [
+        "passes a rename in a non-sql file inside supabase/migrations and in supabase/config.toml"
+      ]
+    },
+    {
+      "id": "pathspec-top-dropped",
+      "find": "':(top)supabase/migrations/*.sql'",
+      "replace": "'supabase/migrations/*.sql'",
+      "expectRed": ["fails a rename migration when the guard runs from a subdirectory"]
+    },
+    {
+      "id": "type-word-boundary-dropped",
+      "find": "(?:set${GAP}+data${GAP}+)?type\\\\b",
+      "replace": "(?:set${GAP}+data${GAP}+)?type",
+      "expectRed": [
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a TYPE_X;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN a TYPED;\\\\n\""
+      ]
+    },
+    {
+      "id": "backslash-escapes-in-plain-strings",
+      "find": "const backslashEscapes = hasPrefix(sql, start, /[eE]/)",
+      "replace": "const backslashEscapes = true",
+      "expectRed": ["lexes $1, a$b$ identifiers, plain backslashes and E strings correctly"]
+    },
+    {
+      "id": "ident-ascii-only",
+      "find": "const NAME_CHAR = '[A-Za-z0-9_$\\\\u0080-\\\\u{10FFFF}]'",
+      "replace": "const NAME_CHAR = '[A-Za-z0-9_$]'",
+      "expectRed": [
+        "fails a rename of a non-ASCII column name",
+        "fails a name with any non-ASCII character"
+      ]
+    },
+    {
+      "id": "format-placeholders-dropped",
+      "find": "'%(?:\\\\d+\\\\$)?-?(?:\\\\d+|\\\\*(?:\\\\d+\\\\$)?)?[IsL]'",
+      "replace": "'(?!)'",
+      "expectRed": [
+        "fails positional format placeholders",
+        "fails DDL in a string after a JOIN comment ON in the same statement",
+        "fails format placeholders with a flag or width",
+        "fails format() DDL whose names are placeholders",
+        "fails a format placeholder that is part of a name"
+      ]
+    },
+    {
+      "id": "unterminated-string-passes",
+      "find": "if (j >= n) throw new Error('unterminated string')",
+      "replace": "if (j >= n) break",
+      "expectRed": ["exits 2 on an unterminated block comment or string"]
+    },
+    {
+      "id": "unterminated-block-comment-passes",
+      "find": "  if (depth !== 0) throw new Error('unterminated block comment')\n",
+      "replace": "",
+      "expectRed": ["exits 2 on an unterminated block comment or string"]
+    },
+    {
+      "id": "dollar-after-identifier-opens-quote",
+      "find": "const opens = !IDENT_CHAR.test(sql[start - 1] ?? ' ')",
+      "replace": "const opens = true",
+      "expectRed": ["lexes $1, a$b$ identifiers, plain backslashes and E strings correctly"]
+    },
+    {
+      "id": "positional-placeholder-dropped",
+      "find": "%(?:\\\\d+\\\\$)?-?",
+      "replace": "%-?",
+      "expectRed": [
+        "fails positional format placeholders",
+        "fails a format placeholder that is part of a name"
+      ]
+    },
+    {
+      "id": "u-ampersand-ident-dropped",
+      "find": "[uU]&\"(?:[^\"]|\"\")+\"(?:${GAP}*uescape${GAP}*\\\\x27{1,2}[^\\\\x27]\\\\x27{1,2})?|",
+      "replace": "",
+      "expectRed": [
+        "fails a U& escaped identifier",
+        "fails a U& identifier with UESCAPE",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string"
+      ]
+    },
+    {
+      "id": "quoted-ident-needs-whitespace",
+      "find": "const PRE = `(?:${GAP}+|(?=[uU]&\"|\"))`\nconst POST = `(?:${GAP}+|(?<=[\"\\\\x27]))`",
+      "replace": "const PRE = `${GAP}+`\nconst POST = `${GAP}+`",
+      "expectRed": [
+        "fails a quoted name with no whitespace around it",
+        "fails a U& name with a UESCAPE clause and no whitespace"
+      ]
+    },
+    {
+      "id": "dollar-body-comments-kept",
+      "find": "return blankComments(body)",
+      "replace": "return body",
+      "expectRed": [
+        "fails dynamic DDL in an E-string with escapes",
+        "ignores a comment inside a dollar-quoted body",
+        "exits 2 on a unicode-escape string literal"
+      ]
+    },
+    {
+      "id": "dollar-body-lexer-error-fatal",
+      "find": "    if (e instanceof UngradableError) throw e\n    return body\n",
+      "replace": "    throw e\n",
+      "expectRed": ["passes a dollar-quoted text body with an apostrophe"]
+    },
+    {
+      "id": "estring-escapes-kept",
+      "find": "backslashEscapes ? decodeEString(p) : p",
+      "replace": "p",
+      "expectRed": [
+        "fails dynamic DDL in an E-string with escapes",
+        "fails a rename or retype in a literal continued on the next line",
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename after a vertical-tab escape"
+      ]
+    },
+    {
+      "id": "estring-other-char-kept",
+      "find": "return { text: c, used: 2 }",
+      "replace": "return { text: `\\\\${c}`, used: 2 }",
+      "expectRed": ["fails dynamic DDL in an E-string with escapes"]
+    },
+    {
+      "id": "uescape-dropped",
+      "find": "(?:${GAP}*uescape${GAP}*\\\\x27{1,2}[^\\\\x27]\\\\x27{1,2})?",
+      "replace": "",
+      "expectRed": [
+        "fails a U& identifier with UESCAPE",
+        "fails a U& name with a UESCAPE clause and no whitespace",
+        "fails a U& name with a UESCAPE clause inside a quoted string"
+      ]
+    },
+    {
+      "id": "placeholder-flag-dropped",
+      "find": "-?(?:\\\\d+|\\\\*(?:\\\\d+\\\\$)?)?[IsL]",
+      "replace": "[IsL]",
+      "expectRed": ["fails format placeholders with a flag or width"]
+    },
+    {
+      "id": "symlink-mode-unchecked",
+      "find": "if (mode !== '100644' && mode !== '100755')",
+      "replace": "if (false)",
+      "expectRed": ["exits 2 when an added migration is a symlink"]
+    },
+    {
+      "id": "import-guard-argv-unchecked",
+      "find": "if (argv[1] && import.meta.url",
+      "replace": "if (import.meta.url",
+      "expectRed": ["imports the module with no script path"]
+    },
+    {
+      "id": "renames-not-disabled",
+      "find": "'--no-renames', ",
+      "replace": "",
+      "expectRed": ["fails a git-moved migration whose content gains a rename"]
+    },
+    {
+      "id": "reserved-word-ident-allowed",
+      "find": "(?!(?:column|table|constraint)(?![A-Za-z0-9_$%\\\\u0080-\\\\u{10FFFF}]))",
+      "replace": "",
+      "expectRed": [
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN type SET NOT NULL;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER COLUMN type DROP DEFAULT;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE type ADD COLUMN c int;\\\\n\"",
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER CONSTRAINT type DEFERRABLE;\\\\n\""
+      ]
+    },
+    {
+      "id": "reserved-word-needs-word-end",
+      "find": "(?![A-Za-z0-9_$%\\\\u0080-\\\\u{10FFFF}]))(?:",
+      "replace": ")(?:",
+      "expectRed": [
+        "fails a migration that renames a column: \"ALTER TABLE t RENAME columns TO c;\\\\n\"",
+        "fails a format placeholder that is part of a name"
+      ]
+    },
+    {
+      "id": "reserved-table-dropped",
+      "find": "column|table|constraint",
+      "replace": "column|constraint",
+      "expectRed": [
+        "passes a migration with no column rename or retype: \"ALTER TABLE type ADD COLUMN c int;\\\\n\""
+      ]
+    },
+    {
+      "id": "reserved-constraint-dropped",
+      "find": "column|table|constraint",
+      "replace": "column|table",
+      "expectRed": [
+        "passes a migration with no column rename or retype: \"ALTER TABLE t ALTER CONSTRAINT type DEFERRABLE;\\\\n\""
+      ]
+    },
+    {
+      "id": "line-comment-ends-at-lf-only",
+      "find": "let end = lf === -1 ? cr : cr === -1 ? lf : Math.min(lf, cr)",
+      "replace": "let end = sql.indexOf('\\n', start)",
+      "expectRed": ["fails a rename after a line comment that ends at a carriage return"]
+    },
+    {
+      "id": "continuation-not-joined",
+      "find": "const gap = CONTINUATION.exec(sql)",
+      "replace": "const gap = null",
+      "expectRed": [
+        "fails a rename or retype in a literal continued on the next line",
+        "reads a continued E string with its escapes"
+      ]
+    },
+    {
+      "id": "continuation-mode-lost",
+      "find": "j = closingQuote(sql, from, backslashEscapes)",
+      "replace": "j = closingQuote(sql, from, false)",
+      "expectRed": ["reads a continued E string with its escapes"]
+    },
+    {
+      "id": "continuation-lines-dropped",
+      "find": "gaps += gap[0].replace(/[^\\n]/g, '')",
+      "replace": "gaps += ''",
+      "expectRed": ["reports the line after a continued literal"]
+    },
+    {
+      "id": "continuation-newline-optional",
+      "find": ")?[\\n\\r](?:[ \\t",
+      "replace": ")?[\\n\\r]?(?:[ \\t",
+      "expectRed": ["does not join literals on one line or across a block comment"]
+    },
+    {
+      "id": "segments-joined-before-decode",
+      "find": "parts.map((p) => (backslashEscapes ? decodeEString(p) : p)).join('')",
+      "replace": "(backslashEscapes ? decodeEString(parts.join('')) : parts.join(''))",
+      "expectRed": ["decodes each continued segment on its own"]
+    },
+    {
+      "id": "affix-placeholder-dropped",
+      "find": "(?:${NAME_CHAR}|${PLACEHOLDER})+",
+      "replace": "(?:${NAME_CHAR}+|${PLACEHOLDER})",
+      "expectRed": ["fails a format placeholder that is part of a name"]
+    },
+    {
+      "id": "reserved-word-end-ignores-percent",
+      "find": "_$%\\\\u0080",
+      "replace": "_$\\\\u0080",
+      "expectRed": ["fails a format placeholder that is part of a name"]
+    },
+    {
+      "id": "unicode-string-ungraded",
+      "find": "sql[start - 1] === '&' &&",
+      "replace": "false &&",
+      "expectRed": ["exits 2 on a unicode-escape string literal"]
+    },
+    {
+      "id": "unicode-error-swallowed-in-dollar-body",
+      "find": "if (e instanceof UngradableError) throw e",
+      "replace": "if (false) throw e",
+      "expectRed": ["exits 2 on a unicode-escape string literal"]
+    },
+    {
+      "id": "gap-line-comment-dropped",
+      "find": "const GAP = `(?:[ \\\\t\\\\n\\\\r\\\\f\\\\v]|${LINE_COMMENT}|${BLOCK_COMMENT})`",
+      "replace": "const GAP = `(?:[ \\\\t\\\\n\\\\r\\\\f\\\\v]|${BLOCK_COMMENT})`",
+      "expectRed": [
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string"
+      ]
+    },
+    {
+      "id": "gap-block-comment-dropped",
+      "find": "const GAP = `(?:[ \\\\t\\\\n\\\\r\\\\f\\\\v]|${LINE_COMMENT}|${BLOCK_COMMENT})`",
+      "replace": "const GAP = `(?:[ \\\\t\\\\n\\\\r\\\\f\\\\v]|${LINE_COMMENT})`",
+      "expectRed": [
+        "fails a rename or retype split by a comment inside a quoted string",
+        "fails a rename or retype whose words are joined by comments inside a quoted string",
+        "reads nested block comments inside a quoted string to depth 3"
+      ]
+    },
+    {
+      "id": "gap-nesting-dropped",
+      "find": "for (let depth = 1; depth < 3; depth++)",
+      "replace": "for (let depth = 1; depth < 1; depth++)",
+      "expectRed": ["reads nested block comments inside a quoted string to depth 3"]
+    },
+    {
+      "id": "escaped-newline-reads-as-space",
+      "find": "out += text === '\\n' && body[i + 1] !== '\\n' ? '\\r' : text",
+      "replace": "out += text === '\\n' && body[i + 1] !== '\\n' ? ' ' : text",
+      "expectRed": ["fails a rename or retype split by a comment inside a quoted string"]
+    },
+    {
+      "id": "vertical-tab-escape-dropped",
+      "find": "t: '\\t', v: '\\v' }",
+      "replace": "t: '\\t' }",
+      "expectRed": ["fails a rename after a vertical-tab escape"]
+    },
+    {
+      "id": "ident-letters-and-digits-only",
+      "find": "const NAME_CHAR = '[A-Za-z0-9_$\\\\u0080-\\\\u{10FFFF}]'",
+      "replace": "const NAME_CHAR = '[\\\\p{L}\\\\p{N}_$]'",
+      "expectRed": ["fails a name with any non-ASCII character"]
+    },
+    {
+      "id": "uescape-doubled-quote-dropped",
+      "find": "\\\\x27{1,2}[^\\\\x27]\\\\x27{1,2})?|",
+      "replace": "\\\\x27[^\\\\x27]\\\\x27)?|",
+      "expectRed": ["fails a U& name with a UESCAPE clause inside a quoted string"]
+    },
+    {
+      "id": "uescape-whitespace-required",
+      "find": "(?:${GAP}*uescape${GAP}*",
+      "replace": "(?:${GAP}+uescape${GAP}+",
+      "expectRed": ["fails a U& name with a UESCAPE clause and no whitespace"]
+    }
+  ]
+}

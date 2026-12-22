@@ -4,7 +4,7 @@
   "models": {
     "sonnet": "sonnet",
     "haiku": "haiku",
-    "opus": "claude-opus-5-5"
+    "opus": "claude-opus-5-6"
   },
 
   "baseTools": ["Read", "Glob", "Grep", "Bash"],
@@ -47,6 +47,7 @@
       "file-size-guard",
       "prose-paths",
       "md-allowlist",
+      "rule-duplicates",
       "soft-delete-guard",
       "test-cleanup-guards",
       "weak-assertions",
@@ -81,7 +82,7 @@
   "supabaseCli": "2.78.1",
 
   "guards": {
-    "_": "Every guard wired into lefthook.yml, any .github/workflows/*.yml step (a `.claude/...` path not passed to `node --test`), or any .claude/settings.json hook event must carry a spawned, graded RED and GREEN control (code-style.md §7). .claude/controls.test.mjs derives the wired set and checks it against these keys in BOTH directions, then checks each non-exempt entry's `suites` for a linked CONTROL: red and CONTROL: green test. `base` names the co-located `.claude/hooks/<base>.mutations.json` carrying the `<base>-always-passes` / `<base>-always-blocks` grading entries.",
+    "_": "Every guard wired into lefthook.yml, any .github/workflows/*.yml step (a `.claude/...` path not passed to `node --test`), or any .claude/settings.json hook event must carry a spawned, graded RED and GREEN control (code-style/guard-tests.md). .claude/controls.test.mjs derives the wired set and checks it against these keys in BOTH directions, then checks each non-exempt entry's `suites` for a linked CONTROL: red and CONTROL: green test. `base` names the co-located `.claude/hooks/<base>.mutations.json` carrying the `<base>-always-passes` / `<base>-always-blocks` grading entries.",
     ".claude/hooks/check-design-tokens.mjs": {
       "base": "check-design-tokens",
       "suites": [".claude/hooks/check-design-tokens.test.mjs"]
@@ -125,11 +126,25 @@
         ".claude/hooks/check-prose-paths.repo.test.mjs"
       ]
     },
+    ".claude/hooks/check-function-transitions.mjs": {
+      "base": "check-function-transitions",
+      "suites": [
+        ".claude/hooks/check-function-transitions.test.mjs",
+        ".claude/hooks/check-function-transitions.repo.test.mjs"
+      ]
+    },
     ".claude/hooks/check-md-allowlist.mjs": {
       "base": "check-md-allowlist",
       "suites": [
         ".claude/hooks/check-md-allowlist.test.mjs",
         ".claude/hooks/check-md-allowlist.repo.test.mjs"
+      ]
+    },
+    ".claude/hooks/check-rule-duplicates.mjs": {
+      "base": "check-rule-duplicates",
+      "suites": [
+        ".claude/hooks/check-rule-duplicates.test.mjs",
+        ".claude/hooks/check-rule-duplicates.repo.test.mjs"
       ]
     },
     ".claude/hooks/check-decisions-ledger.mjs": {
@@ -138,6 +153,20 @@
         ".claude/hooks/check-decisions-ledger.test.mjs",
         ".claude/hooks/check-decisions-ledger.repo.test.mjs",
         ".claude/hooks/check-decisions-ledger.base.test.mjs"
+      ]
+    },
+    ".claude/hooks/check-migration-immutable.mjs": {
+      "base": "check-migration-immutable",
+      "suites": [
+        ".claude/hooks/check-migration-immutable.test.mjs",
+        ".claude/hooks/check-migration-immutable.repo.test.mjs"
+      ]
+    },
+    ".claude/hooks/check-migration-name.mjs": {
+      "base": "check-migration-name",
+      "suites": [
+        ".claude/hooks/check-migration-name.test.mjs",
+        ".claude/hooks/check-migration-name.repo.test.mjs"
       ]
     },
     ".claude/hooks/check-docs-freshness.mjs": {
@@ -161,6 +190,13 @@
         ".claude/hooks/check-docs-freshness.status.test.mjs"
       ]
     },
+    ".claude/hooks/check-migration-column-steps.mjs": {
+      "base": "check-migration-column-steps",
+      "suites": [
+        ".claude/hooks/check-migration-column-steps.test.mjs",
+        ".claude/hooks/check-migration-column-steps.repo.test.mjs"
+      ]
+    },
     ".claude/hooks/guard-bash.js": {
       "base": "guard-bash",
       "suites": [
@@ -175,6 +211,10 @@
         ".claude/hooks/guard-agent-brief.test.mjs",
         ".claude/hooks/guard-agent-brief.sendmessage.test.mjs"
       ]
+    },
+    ".claude/hooks/session-start-checkout.js": {
+      "base": "session-start-checkout",
+      "suites": [".claude/hooks/session-start-checkout.test.mjs"]
     },
     ".claude/hooks/review-gate.js": {
       "base": "review-gate",
@@ -198,12 +238,21 @@
         ".claude/hooks/run-security-auditor.diff-fail.test.mjs",
         ".claude/hooks/run-security-auditor.refs.test.mjs",
         ".claude/hooks/run-security-auditor.attrs.test.mjs",
-        ".claude/hooks/run-security-auditor.history.test.mjs"
+        ".claude/hooks/run-security-auditor.history.test.mjs",
+        ".claude/hooks/run-security-auditor.tools.test.mjs"
       ]
     },
     ".claude/hooks/check-review-gate-lock.mjs": {
       "base": "check-review-gate-lock",
       "suites": [".claude/hooks/check-review-gate-lock.test.mjs"]
+    },
+    ".claude/hooks/catalogue.mjs": {
+      "base": "catalogue",
+      "suites": [
+        ".claude/hooks/catalogue.test.mjs",
+        ".claude/hooks/catalogue-sources.test.mjs",
+        ".claude/hooks/catalogue.repo.test.mjs"
+      ]
     },
     ".claude/hooks/run-mutations.mjs": {
       "exempt": "a grader, not a blocking guard"

@@ -6,6 +6,7 @@ Opus attacker. Exploits the local app past the branch diff's entry points, prove
 writing and running a failing red-team Playwright spec, maps changes to existing red-team specs.
 
 ## Trigger Conditions
+The CI specs and this agent: R-REV-01, `.claude/skills/review-gate/review-rules.md`.
 Run when the branch diff includes changes to either: the canonical security-path set (`agent-workflow.md § Red-Team Agent Trigger`) OR `apps/web/e2e/redteam/` (spec changes trigger this agent specifically). The full path list:
 - `supabase/migrations/**` — any migration file
 - `packages/db/src/**` — database client, types, or schema changes
@@ -33,8 +34,8 @@ Runs ONCE per branch, after the review loop ends — and only when the above pat
 - A proven exploit fixed on this branch: write its row as `BLOCKED` in the fix commit, no issue filed.
 - A proven exploit blocks the push until its fix lands on this branch — never pushed as a `GAP` row with an issue filed.
 - `/fullpush` § Actions step 7b runs the exploit's spec (changed in the fix commit) and confirms it passes — no red-team re-run. The fix commit un-skips the spec; `attack-surface.test.ts` rejects a row past `GAP` whose spec file holds a static skip.
-- Create GitHub Issues for unproven coverage gaps (not immediate fixes). Each issue names the spec or vector it covers (`agent-workflow.md § Apply-vs-Defer Discipline`).
-- A run with no proven exploit: commit any new specs and rows as a fixup; the review round set re-runs on the re-diffed branch. No new files: no fixup, no re-run.
+- Create GitHub Issues for unproven coverage gaps (not immediate fixes). Each issue names the spec or area it covers (`agent-workflow.md § Apply-vs-Defer Discipline`). An open security gap in released code gets no `GAP` row and no committed spec before its fix (`.claude/skills/security/SKILL.md`, R-SECRET-04). The orchestrator copies the spec text and the `EVIDENCE:` from the report into the advisory, removes the spec file from the tree until the fix commit, and quotes the report in no public text.
+- A run with no proven exploit: commit any new specs and rows as a fixup, except the spec of an open security gap in released code; the review round set re-runs on the re-diffed branch. No new files: no fixup, no re-run.
 - Red-team's own specs and rows, and a proven exploit's fix, never re-trigger red-team.
 - After each red-team run, check `git status --porcelain --untracked-files=all` and reject any path under `apps/web/e2e/redteam/` other than `*.spec.ts`, `helpers/**` and `attack-surface.md`, or outside it — the agent's write scope is brief-enforced, not hook-enforced.
 - A security bug found downstream of a PASSED red-team run (by the CI reviewer, security-auditor, CI, or in production) gets a `MISSED` row plus a spec, filed in the PR that fixes it.
@@ -42,10 +43,7 @@ Runs ONCE per branch, after the review loop ends — and only when the above pat
 
 ### NEVER
 - Run inside the review loop, or more than once per branch.
-- Let the agent write outside `apps/web/e2e/redteam/` — `*.spec.ts`, `helpers/**`, `attack-surface.md` only.
-- Let the agent touch production code, migrations, seed scripts, `.env*`.
-- Let the agent target `.env.remote`, `--force-remote`, a `supabase.co` URL, or any prod credential.
-- Let the agent run `git commit`, `git add`, `git reset`, `git checkout`, `git stash`, `git restore`, `git clean`, `git switch`, `git rm`.
+- Let the agent act outside `.claude/agents/red-team.md` § Hard Limits.
 - Block pushes on an unproven gap alone — advisory, not blocking. A PROVEN exploit (a spec that fails against current code) IS blocking.
 - Ignore an unproven coverage gap finding — create an issue to track it even if not fixing immediately.
 - Run red-team specs in the main E2E pipeline — separate CI workflow.

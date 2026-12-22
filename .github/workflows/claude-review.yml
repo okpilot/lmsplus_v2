@@ -61,7 +61,7 @@ jobs:
       - name: Review
         id: review
         if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
-        uses: anthropics/claude-code-action@115e0b2c49222c831de6748ccdf365bb8d3ea9a3 # main, bundles Claude Code 2.1.280 (2.1.278 rejects claude-opus-5-5)
+        uses: anthropics/claude-code-action@578801c3ce6861e02f029cd4c73504d2f8e47014 # main, bundles Claude Code 2.1.356 (accepts claude-opus-5-6)
         with:
           claude_code_oauth_token: ${{ env.CLAUDE_CODE_OAUTH_TOKEN }}
           # Without this the action falls back to an OIDC exchange and throws on the missing
@@ -86,7 +86,20 @@ jobs:
             - `docs/security.md` — the binding security reference
             - `.claude/rules/security.md` — its quick summary
             - `docs/database.md` — the binding schema and RPC reference
-            - `.github/review/security-rules.md` — per-path security checks; a violation is CRITICAL
+            - `.claude/skills/supabase-rls/SKILL.md` — migration, table and database function rules
+            - `.claude/skills/supabase-rls/access-rules.md` — access rules (R-ACCESS)
+            - `.claude/skills/supabase-rls/record-rules.md` — record and deletion rules (R-REC)
+            - `.claude/skills/security/SKILL.md` — secret, header and log rules (R-SECRET, R-HDR, R-LOG)
+            - `.claude/skills/security/sign-in-rules.md` — sign-in rules (R-AUTH)
+            - `.claude/skills/security/input-rules.md` — input and output rules (R-INPUT)
+            - `.claude/skills/security/entry-rules.md` — server endpoint rules (R-ENTRY)
+            - `.claude/skills/security/organisation-rules.md` — organisation rules (R-ORG)
+            - `.claude/skills/security/exam-rules.md` — exam rules (R-ASSESS)
+            - `.claude/skills/security/privacy-rules.md` — privacy rules (R-PRIV)
+            - `.claude/skills/security/review-rules.md` — security review rules (R-REV)
+            - `.claude/skills/user-feedback/SKILL.md` — message and feedback rules (R-UF)
+            - `.claude/skills/ui-ux/SKILL.md` — screen rules (R-UI)
+            - `.github/review/security-rules.md` — per-path security checks; a violation is CRITICAL, unless its line says SUGGESTION
 
             If `.github/review/security-rules.md` is absent on disk, write
             `Not reviewed: .github/review/security-rules.md absent on base` and apply `docs/security.md`.
@@ -144,7 +157,7 @@ jobs:
             - **Recompute any count or extent you are about to assert.**
             - **A new code path in a guard** (the keys of `.claude/pipeline.json` `guards`) needs a
               `.mutations.json` entry breaking it and a `// GROUP:`-linked test that goes red
-              (`.claude/skills/code-style/testing.md` §7). Flag a path missing either as an ISSUE.
+              (`.claude/skills/code-style/guard-tests.md`). Flag a path missing either as an ISSUE.
             - **Compare new code with the repo's existing code for the same operation.** For each
               helper, query or external-API call the diff adds, search for one already doing that
               job (same SDK method, table or RPC). Flag a difference in paging, caps, error
@@ -208,7 +221,7 @@ jobs:
           # CLAUDE_CODE_OAUTH_TOKEN out of /proc/self/environ and post it in a comment; deny beats
           # allow. `--settings` backs the same fence with
           # permissions.blockReadsOutsideWorkingDirectories, in every mode — verified on Claude Code
-          # 2.1.280, the build the action pins: Read, Grep and Glob outside the cwd are refused.
+          # 2.1.356, the build the action pins: Read, Grep and Glob outside the cwd are refused.
           #
           # NO Bash, DENIED EXPLICITLY. `Bash(cmd:*)` is a PREFIX match, and three review rounds
           # found three different commands that satisfy a narrow-looking prefix and then exceed
@@ -226,7 +239,7 @@ jobs:
           # The literal is registered in .claude/pipeline.json modelLiteralSites so
           # pipeline.test.mjs catches drift.
           claude_args: >-
-            --model claude-opus-5-5
+            --model claude-opus-5-6
             --setting-sources user
             --settings '{"permissions":{"blockReadsOutsideWorkingDirectories":true}}'
             --allowedTools "mcp__github_inline_comment__create_inline_comment,mcp__github__get_pull_request_diff,mcp__github__get_pull_request_files,mcp__github__create_and_submit_pull_request_review,Read,Grep,Glob"

@@ -52,6 +52,8 @@ gh project item-edit --project-id PVT_kwHOB7qFm84BRy8i --id <ITEM_ID> --field-id
 - Assign to current Sprint if urgent, else leave in backlog.
 
 ## Issue Creation Convention
+An issue holds every fact a new session needs, except the details of an open security gap: those stay off the public repo (`.claude/skills/security/SKILL.md`, R-SECRET-04).
+
 ```bash
 gh issue create --repo okpilot/lmsplus_v2 \
   --title "Short descriptive title" \

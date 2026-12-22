@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-docs-freshness.review-fixes.test.mjs
 // Review fixes (#2023 fixup 2). Acceptance criteria J1-J3 in the test names.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'

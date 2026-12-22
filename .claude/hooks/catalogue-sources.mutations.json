@@ -1,0 +1,383 @@
+{
+  "_": "Every expectRed set below was derived by applying the mutation to catalogue-sources.mjs and reading the failing test titles of both suites — none is predicted.",
+  "target": ".claude/hooks/catalogue-sources.mjs",
+  "suites": [".claude/hooks/catalogue-sources.test.mjs"],
+  "mutations": [
+    {
+      "id": "duplicate-id-not-detected",
+      "find": "    if (seen.has(item.id)) {",
+      "replace": "    if (false) {",
+      "expectRed": ["fails the build when two sources declare the same check id"]
+    },
+    {
+      "id": "unknown-area-not-detected",
+      "find": "    else if (!areas[area])",
+      "replace": "    else if (false)",
+      "expectRed": ["fails the build when a check id uses an area not in the vocabulary"]
+    },
+    {
+      "id": "unknown-tag-not-detected",
+      "find": "if (!tags.has(t))",
+      "replace": "if (false)",
+      "expectRed": ["fails the build when an area lists a tag not in the vocabulary"]
+    },
+    {
+      "id": "path-only-existing-check-accepted",
+      "find": "  if (status === 'existing' && named.length === 0) {",
+      "replace": "  if (false) {",
+      "expectRed": ["fails the build when an existing check line names no CHK id"]
+    },
+    {
+      "id": "undeclared-check-id-accepted",
+      "find": "      if (!ids.has(id)) {",
+      "replace": "      if (false) {",
+      "expectRed": ["fails the build when a rule names a CHK id no source declares"]
+    },
+    {
+      "id": "rule-check-link-dropped",
+      "find": "rules.filter((r) => r.checks.includes(c.id))",
+      "replace": "rules.filter(() => false)",
+      "expectRed": ["links a rule to its checks and the check back to the rule"]
+    },
+    {
+      "id": "run-commands-not-split",
+      "find": "const COMMAND_SEP_RE = /&&|;|\\|\\|/",
+      "replace": "const COMMAND_SEP_RE = /(?!)/",
+      "expectRed": ["lists a step that runs the guard after a node --test command on the same line"]
+    },
+    {
+      "id": "step-name-quotes-kept",
+      "find": "const unquote = (s) => s.replace(/^([\"'])(.*)\\1$/, '$2')",
+      "replace": "const unquote = (s) => s",
+      "expectRed": [
+        "uses the same unquoted step name in the guard runs label and the workflow item"
+      ]
+    },
+    {
+      "id": "malformed-json-not-reported",
+      "find": "    if (!errors.includes(msg)) errors.push(msg)",
+      "replace": "    void msg",
+      "expectRed": ["fails the build and names the file when vocabulary.json is malformed"]
+    },
+    {
+      "id": "first-check-id-used",
+      "find": ".filter(Boolean).at(-1)",
+      "replace": ".filter(Boolean)[0]",
+      "expectRed": [
+        "uses the last Check-id line of a guard",
+        "uses the last Check-id line of a .github/scripts check script"
+      ]
+    },
+    {
+      "id": "new-check-ids-linked",
+      "find": "const checks = status === 'existing' ? named : []",
+      "replace": "const checks = named",
+      "expectRed": ["treats a planned new check as unlinked and builds"]
+    },
+    {
+      "id": "not-mechanisable-check-id-accepted",
+      "find": "if (status === 'not mechanisable' && named.length > 0) {",
+      "replace": "if (false) {",
+      "expectRed": ["fails the build naming the rule when a not-mechanisable line carries a CHK id"]
+    },
+    {
+      "id": "folded-run-body-split-per-line",
+      "find": "return runText(lines, at, m[1].length, m[2])",
+      "replace": "return lines.slice(at + 1).join('\\n')",
+      "expectRed": [
+        "lists a step that runs the guard after a node --test command on the same line",
+        "uses the same unquoted step name in the guard runs label and the workflow item",
+        "does not list a folded run step whose guard path is an argument of node --test"
+      ]
+    },
+    {
+      "id": "area-key-not-a-z-accepted",
+      "find": "!/^[A-Z]+$/.test(area)",
+      "replace": "false",
+      "expectRed": ["fails the build when a vocabulary area key is not A-Z only"]
+    },
+    {
+      "id": "vocabulary-missing-accepted",
+      "find": "  if (text === null) {\n    errors.push(`${path}: missing`)",
+      "replace": "  if (false) {\n    errors.push(`${path}: missing`)",
+      "expectRed": ["fails the build and says missing when vocabulary.json does not exist"]
+    },
+    {
+      "id": "guard-source-missing-accepted",
+      "find": "errors.push(`${path}: guard source is missing`)",
+      "replace": "void 0",
+      "expectRed": ["fails the build when a guard named in pipeline.json has no source file"]
+    },
+    {
+      "id": "workflow-misplaced-check-id-accepted",
+      "find": "errors.push(`${wf}:${i + 1}: Check-id is not directly above a job key or a step name`)",
+      "replace": "void 0",
+      "expectRed": [
+        "fails the build when a workflow Check-id is not directly above a job key or step name"
+      ]
+    },
+    {
+      "id": "rule-without-check-line-accepted",
+      "find": "errors.push(`${where}: rule ${block.id} has no Check: line`)",
+      "replace": "void 0",
+      "expectRed": [
+        "fails the build when a rule has no Check line",
+        "ends a rule block at the next heading of level 3 or higher",
+        "ignores a Check line inside a fenced code block",
+        "closes a backtick fence only on a fence at least as long",
+        "closes a tilde fence only on a tilde fence"
+      ]
+    },
+    {
+      "id": "rule-unknown-status-accepted",
+      "find": "if (!status) errors.push(`${where}: rule ${block.id} Check: line starts with no known status`)",
+      "replace": "if (false) void 0",
+      "expectRed": ["fails the build when a rule Check line starts with no known status"]
+    },
+    {
+      "id": "missing-description-accepted",
+      "find": "if (!item.description && !item.title) errors.push(",
+      "replace": "if (false) errors.push(",
+      "expectRed": ["fails the build when a check id has no description"]
+    },
+    {
+      "id": "malformed-id-not-detected",
+      "find": "if (!area) errors.push(",
+      "replace": "if (false) errors.push(",
+      "expectRed": ["fails the build when a check id is malformed"]
+    },
+    {
+      "id": "rule-block-closed-by-any-heading",
+      "find": "level && level <= 3",
+      "replace": "level",
+      "expectRed": [
+        "fails the build when a field line is written as \"a level-four heading Rule: b below Rule: a\"",
+        "fails the build when a field line is written as \"a blank line and a level-four heading Check: x\"",
+        "keeps a rule block open across a sub-heading so a later Check line counts"
+      ]
+    },
+    {
+      "id": "rule-block-never-closed",
+      "find": "level && level <= 3",
+      "replace": "false",
+      "expectRed": ["ends a rule block at the next heading of level 3 or higher"]
+    },
+    {
+      "id": "fence-never-opens",
+      "find": "const open = FENCE_OPEN_RE.exec(line)?.[1]",
+      "replace": "const open = null",
+      "expectRed": [
+        "ignores a Check line inside a fenced code block",
+        "uses the Check line after a fenced code block, not the one inside it",
+        "closes a backtick fence only on a fence at least as long",
+        "closes a tilde fence only on a tilde fence",
+        "fails the build and names the opening line when a code fence is never closed",
+        "ignores a Rule line inside a fenced code block",
+        "builds when a fenced code block stands between the Rule line and a field line",
+        "builds when an indented Check line sits inside a fenced block",
+        "builds when normal text follows a fenced block below the Rule line"
+      ]
+    },
+    {
+      "id": "fence-closes-on-shorter-fence",
+      "find": "&& close.length >= fence.length",
+      "replace": "&& true",
+      "expectRed": ["closes a backtick fence only on a fence at least as long"]
+    },
+    {
+      "id": "fence-closes-on-other-character",
+      "find": "close?.[0] === fence[0] &&",
+      "replace": "close &&",
+      "expectRed": ["closes a tilde fence only on a tilde fence"]
+    },
+    {
+      "id": "fence-opens-at-any-indent",
+      "find": "/^ {0,3}(`{3,}(?!.*`)|~{3,})/",
+      "replace": "/^\\s*(`{3,}(?!.*`)|~{3,})/",
+      "expectRed": ["does not open a fence on a marker indented four spaces"]
+    },
+    {
+      "id": "fence-lines-added-to-block",
+      "find": "      if (close?.[0] === fence[0] && close.length >= fence.length) fence = null\n      return",
+      "replace": "      if (close?.[0] === fence[0] && close.length >= fence.length) fence = null\n      blocks.at(-1)?.lines.push(line)\n      return",
+      "expectRed": [
+        "ignores a Check line inside a fenced code block",
+        "uses the Check line after a fenced code block, not the one inside it",
+        "closes a backtick fence only on a fence at least as long",
+        "closes a tilde fence only on a tilde fence",
+        "ignores a Rule line inside a fenced code block",
+        "builds when an indented Check line sits inside a fenced block"
+      ]
+    },
+    {
+      "id": "unclosed-fence-not-reported",
+      "find": "if (fence) errors.push(`${file}:${fenceLine}: unclosed code fence`)",
+      "replace": "void 0",
+      "expectRed": ["fails the build and names the opening line when a code fence is never closed"]
+    },
+    {
+      "id": "rule-heading-column-zero-only",
+      "find": "const RULE_HEAD_RE = /^ {0,3}###",
+      "replace": "const RULE_HEAD_RE = /^###",
+      "expectRed": ["opens a rule block on a rule heading indented up to three spaces"]
+    },
+    {
+      "id": "setext-underline-closes-block",
+      "find": "const level = HEADING_RE.exec(line)?.[1].length",
+      "replace": "const level = HEADING_RE.exec(line)?.[1].length ?? (/^ {0,3}(-+|=+)[ \\t]*$/.test(line) ? 2 : undefined)",
+      "expectRed": ["keeps a rule block open across a setext underline line"]
+    },
+    {
+      "id": "rule-text-not-stored",
+      "find": "    rule: rule ?? '',\n",
+      "replace": "",
+      "expectRed": [
+        "builds when a blank line and more text follow the Rule line",
+        "builds when a fenced code block stands between the Rule line and a field line",
+        "builds when a line of normal text has a letter before Check:",
+        "builds when an indented Check line sits inside a fenced block",
+        "builds when normal text follows a fenced block below the Rule line",
+        "ignores a Rule line inside a fenced code block",
+        "stores the Rule line text in the rule item, right after the title"
+      ]
+    },
+    {
+      "id": "rule-without-rule-line-accepted",
+      "find": "  if (!rule) errors.push(`${where}: rule ${block.id} has no Rule: line`)\n",
+      "replace": "",
+      "expectRed": [
+        "fails the build when a rule has no Rule line",
+        "fails the build when a rule has an empty Rule line"
+      ]
+    },
+    {
+      "id": "second-field-line-accepted",
+      "find": "if (at.length > 1) errors.push(",
+      "replace": "if (false) errors.push(",
+      "expectRed": [
+        "fails the build when a rule has a second Check line",
+        "fails the build when a rule has a second Rule line"
+      ]
+    },
+    {
+      "id": "wrapped-field-line-accepted",
+      "find": "      errors.push(`${where} ${name}: text must be on one line`)",
+      "replace": "      void 0",
+      "expectRed": [
+        "fails the build when a Rule line goes on to a second line",
+        "fails the build when a Check line goes on to a second line",
+        "fails the build when an Also line follows the Check line",
+        "fails the build when an Exception line follows the Rule line",
+        "fails the build when normal text sits under the Rule line before a fenced block"
+      ]
+    },
+    {
+      "id": "blank-after-field-line-rejected",
+      "find": "(l) => l.trim() && !FIELD",
+      "replace": "(l) => !FIELD",
+      "expectRed": [
+        "builds when a Check line follows the Rule line",
+        "builds when a Derive line follows the Rule line",
+        "builds when a Sources line follows the Rule line",
+        "builds when a Why line follows the Rule line",
+        "builds when a blank line and more text follow the Rule line",
+        "builds when a fenced code block stands between the Rule line and a field line",
+        "builds when a line of normal text has a letter before Check:",
+        "builds when an indented Check line sits inside a fenced block",
+        "builds when normal text follows a fenced block below the Rule line",
+        "does not open a fence on a marker indented four spaces",
+        "ignores a Rule line inside a fenced code block",
+        "keeps a rule block open across a setext underline line",
+        "keeps a rule block open across a sub-heading so a later Check line counts",
+        "opens a rule block on a rule heading indented up to three spaces",
+        "uses the Check line after a fenced code block, not the one inside it"
+      ]
+    },
+    {
+      "id": "unknown-label-ends-field",
+      "find": "const FIELD_LINE_RE = /^(?:Rule|Why|Check|Derive|Sources):/",
+      "replace": "const FIELD_LINE_RE = /^[A-Z][A-Za-z-]*:/",
+      "expectRed": [
+        "fails the build when an Also line follows the Check line",
+        "fails the build when an Exception line follows the Rule line"
+      ]
+    },
+    {
+      "id": "indented-field-line-accepted",
+      "find": "if (label) errors.push(",
+      "replace": "if (false) errors.push(",
+      "expectRed": [
+        "fails the build when a Check line is written in bold",
+        "fails the build when a Rule line is indented with a tab",
+        "fails the build when a Rule line is indented with four spaces",
+        "fails the build when a Rule line is written as \"* Rule: b\"",
+        "fails the build when a Rule line is written as \"**Rule:** b\"",
+        "fails the build when a Rule line is written as \"+ Rule: b\"",
+        "fails the build when a Rule line is written as \"- Rule: b\"",
+        "fails the build when a Rule line is written as \"1) Rule: b\"",
+        "fails the build when a Rule line is written as \"1. Rule: b\"",
+        "fails the build when a Rule line is written as \"> Rule: b\"",
+        "fails the build when a field line is written as \"a level-four heading Rule: b below Rule: a\"",
+        "fails the build when a field line is written as \"**Check**: x\"",
+        "fails the build when a field line is written as \"- [ ] Check: x\"",
+        "fails the build when a field line is written as \"- [x] Check: x\"",
+        "fails the build when a field line is written as \"__Check:__ x\"",
+        "fails the build when a field line is written as \"a blank line and a level-four heading Check: x\"",
+        "fails the build when a second Check line has one leading space"
+      ]
+    },
+    {
+      "id": "list-field-line-accepted",
+      "find": "/^(?:[^A-Za-z]|\\[[xX]\\])+(Rule|Check)[*_]*:/",
+      "replace": "/^\\s+(Rule|Check):/",
+      "expectRed": [
+        "fails the build when a Check line is written in bold",
+        "fails the build when a Rule line is written as \"* Rule: b\"",
+        "fails the build when a Rule line is written as \"**Rule:** b\"",
+        "fails the build when a Rule line is written as \"+ Rule: b\"",
+        "fails the build when a Rule line is written as \"- Rule: b\"",
+        "fails the build when a Rule line is written as \"1) Rule: b\"",
+        "fails the build when a Rule line is written as \"1. Rule: b\"",
+        "fails the build when a Rule line is written as \"> Rule: b\"",
+        "fails the build when a field line is written as \"a level-four heading Rule: b below Rule: a\"",
+        "fails the build when a field line is written as \"**Check**: x\"",
+        "fails the build when a field line is written as \"- [ ] Check: x\"",
+        "fails the build when a field line is written as \"- [x] Check: x\"",
+        "fails the build when a field line is written as \"__Check:__ x\"",
+        "fails the build when a field line is written as \"a blank line and a level-four heading Check: x\""
+      ]
+    },
+    {
+      "id": "field-name-dropped",
+      "find": "const FIELD_LINE_RE = /^(?:Rule|Why|Check|Derive|Sources):/",
+      "replace": "const FIELD_LINE_RE = /^Rule:/",
+      "expectRed": [
+        "builds when a Check line follows the Rule line",
+        "builds when a Derive line follows the Rule line",
+        "builds when a Sources line follows the Rule line",
+        "builds when a Why line follows the Rule line",
+        "builds when a blank line and more text follow the Rule line",
+        "builds when a fenced code block stands between the Rule line and a field line",
+        "builds when a line of normal text has a letter before Check:",
+        "does not open a fence on a marker indented four spaces",
+        "ignores a Rule line inside a fenced code block",
+        "links a rule to its checks and the check back to the rule",
+        "opens a rule block on a rule heading indented up to three spaces",
+        "stores the Rule line text in the rule item, right after the title",
+        "treats a planned new check as unlinked and builds"
+      ]
+    },
+    {
+      "id": "label-after-text-rejected",
+      "find": "/^(?:[^A-Za-z]|\\[[xX]\\])+(Rule|Check)[*_]*:/",
+      "replace": "/^.+(Rule|Check)[*_]*:/",
+      "expectRed": ["builds when a line of normal text has a letter before Check:"]
+    },
+    {
+      "id": "fence-does-not-separate",
+      "find": "      blocks.at(-1)?.lines.push('')\n",
+      "replace": "",
+      "expectRed": ["builds when normal text follows a fenced block below the Rule line"]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-docs-freshness.test.mjs
 // Pure helpers of the docs-freshness guard (#2023).
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { globToRegExp } from './check-docs-freshness.mjs'

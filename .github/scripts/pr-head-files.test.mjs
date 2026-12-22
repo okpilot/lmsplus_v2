@@ -1,6 +1,7 @@
 // Tests for pr-head-files.mjs. No network I/O — main() runs against a stubbed fetch.
 // Run: node --test .github/scripts/pr-head-files.test.mjs
 
+import '../../.claude/hooks/git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

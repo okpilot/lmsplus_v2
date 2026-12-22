@@ -2,6 +2,7 @@
 //
 // `--shard N/M` end to end: an empty slice exits 2 and grades nothing.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'

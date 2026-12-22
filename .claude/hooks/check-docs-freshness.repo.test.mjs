@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-docs-freshness.repo.test.mjs
 // Spawned guard against throwaway git repos (#2023). Acceptance criteria A1-A9 in the test names.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {

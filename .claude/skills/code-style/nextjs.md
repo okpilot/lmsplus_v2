@@ -8,8 +8,9 @@ export default async function DashboardPage() {
 }
 ```
 ### R2 — Client-Initiated Reads: GET Route Handler
-Reads started after render (interaction, focus, polling) go through a GET Route Handler that follows `docs/security.md` § Route Handler reads. Never a Server Action. Existing Server Action reads migrate when next reworked; editing one does not require migrating it.
+R-ENTRY-01, `.claude/skills/security/entry-rules.md`.
 ### R3 — Mutations: Server Actions Only
+Exceptions: R-ENTRY-02, `.claude/skills/security/entry-rules.md`.
 ```ts
 // ✅ CORRECT
 'use server'
@@ -18,7 +19,7 @@ export async function submitAnswer(input: unknown) { ... }
 ### R4 — No `useEffect` for Data Fetching
 Use R1 or R2. `useEffect` is for hydration guards and external-system sync.
 ### R5 — No Mutating Route Handlers
-NEVER create a Route Handler that mutates. Exceptions: `apps/web/app/auth/**` handlers and webhooks, and `GET /api/internal-exam/entry-status` (only write: the `private.close_expired_sittings` call its RPC makes; docs/security.md § Route Handler reads item 1). Enforced by Biome plugin `biome-plugins/no-mutation-route.grit` (limits: `export { x as POST }` re-exports, type-annotated `export const POST: T =` and later declarators of a multi-declarator export are not checked); exceptions take `// biome-ignore lint/plugin: <reason>`.
+R-ENTRY-02, `.claude/skills/security/entry-rules.md`. It holds the exceptions and the form of an exception.
 ### R6 — Cite Before Adding Cache, TTL, Timeout, Retry or Module-Level Store
 Cite in the PR body the Next/React/Supabase doc page that lacks the behaviour.
 ### Approved `useEffect` Pattern: Hydration Guard
@@ -30,7 +31,7 @@ useEffect(() => { setHydrated(true) }, [])
 if (!hydrated) return <Skeleton />
 ```
 Use this pattern when a component's initial render differs between server and client (e.g., reading `localStorage`, `window`, or client-only browser APIs).
-- Re-throw Redirect Errors in Server Component Catch Blocks → `.claude/rules/security.md` rule 24
+- Re-throw Redirect Errors in Server Component Catch Blocks → R-ENTRY-06 in `.claude/skills/security/entry-rules.md`
 ### Mirror Callback-Critical State in a Ref (stale-closure guard)
 A React state variable read inside a callback captures the **render-time snapshot** — stale if the callback can fire before the next render commits (hook-stored handlers, timers, async continuations). Mirror callback-critical state in a `useRef` and read `ref.current` inside the callback. Danger case: one callback in a hook updates state via `setState`; a different callback in the same hook, same closure, reads it before the next render — and gets the stale snapshot.
 ```tsx

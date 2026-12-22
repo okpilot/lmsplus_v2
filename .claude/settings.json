@@ -1,4 +1,8 @@
 {
+  "autoMemoryEnabled": false,
+  "permissions": {
+    "deny": ["Agent(Plan)"]
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -25,6 +29,18 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/review-gate.js"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session-start-checkout.js",
+            "timeout": 30
           }
         ]
       }

@@ -1,4 +1,5 @@
 // #1901: clear-review-gate-lock.mjs clears the lock only after a push of HEAD newer than the lock.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {

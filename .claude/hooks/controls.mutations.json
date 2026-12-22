@@ -33,7 +33,8 @@
         "a guard wired only via a `bash`-prefixed CI step is still discovered",
         "a guard wired only via a lefthook.yml block-continuation line is still discovered",
         "a guard wired only via a second, non-ci.yml workflow file is still discovered",
-        "a guard wired only via a Stop hook event is still discovered"
+        "a guard wired only via a Stop hook event is still discovered",
+        "a `.json` path token in lefthook.yml is not read as a phantom `.js` guard"
       ],
       "note": "Unconditional exit 1, even when `failed` is 0 — a fully consistent registry would still read as broken. Reddens every test in controls.repo.test.mjs that asserts status 0, not only the CONTROL: green one."
     },
@@ -126,10 +127,16 @@
     },
     {
       "id": "controls-path-extensions",
-      "find": "const CLAUDE_PATH_RE = /\\.claude\\/[\\w./-]+\\.(?:mjs|cjs|js|ts|sh|py)/g",
-      "replace": "const CLAUDE_PATH_RE = /\\.claude\\/[\\w./-]+\\.(?:mjs|js|sh)/g",
+      "find": "const CLAUDE_PATH_RE = /\\.claude\\/[\\w./-]+\\.(?:mjs|cjs|js|ts|sh|py)\\b/g",
+      "replace": "const CLAUDE_PATH_RE = /\\.claude\\/[\\w./-]+\\.(?:mjs|js|sh)\\b/g",
       "expectRed": ["a guard wired only as a `.cjs` path is discovered as wired but unregistered"],
       "note": "Narrows CLAUDE_PATH_RE back to the mjs|js|sh-only extension set — a guard wired solely via a `.cjs` (or `.ts`/`.py`) path is no longer discovered as wired, so an unregistered one goes unflagged, fail-open."
+    },
+    {
+      "id": "controls-path-word-boundary",
+      "find": "const CLAUDE_PATH_RE = /\\.claude\\/[\\w./-]+\\.(?:mjs|cjs|js|ts|sh|py)\\b/g",
+      "replace": "const CLAUDE_PATH_RE = /\\.claude\\/[\\w./-]+\\.(?:mjs|cjs|js|ts|sh|py)/g",
+      "expectRed": ["a `.json` path token in lefthook.yml is not read as a phantom `.js` guard"]
     }
   ]
 }

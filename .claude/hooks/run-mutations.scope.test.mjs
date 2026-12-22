@@ -5,6 +5,7 @@
 // run-mutations.staged.test.mjs, which keeps the
 // end-to-end `--staged` cases — the ones that need a real repo and a real spawn — over there.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'

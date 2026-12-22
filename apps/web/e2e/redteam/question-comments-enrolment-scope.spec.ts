@@ -109,7 +109,7 @@ test.describe('Red Team: question_comments enrolment and org scope (KM, KN)', ()
     commentId = data.id
   })
 
-  // question_comments is hard-delete by policy (code-style §7 Hermeticity item 4).
+  // question_comments is hard-delete by policy (docs/database.md §3).
   test.afterEach(async () => {
     const { data, error } = await admin
       .from('question_comments')

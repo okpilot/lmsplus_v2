@@ -1,5 +1,6 @@
 // F3: run-security-auditor.sh fails closed when the diff cannot be computed.
 // Run: node --test .claude/hooks/run-security-auditor.diff-fail.test.mjs
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'

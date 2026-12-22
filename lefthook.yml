@@ -81,6 +81,10 @@ pre-commit:
     # reason prose-paths has none: the guard enumerates its own staged-add/rename list.
     md-allowlist:
       run: node .claude/hooks/check-md-allowlist.mjs
+    # A rule sentence of 10+ words in two of CLAUDE.md / .claude/**/*.md (Decision 349). NO glob:
+    # the guard enumerates its own tracked file list and reads the staged content.
+    rule-duplicates:
+      run: node .claude/hooks/check-rule-duplicates.mjs
     # Full test suite runs in CI (ci.yml). Pre-commit runs fast gates only.
     # test:
     #   run: pnpm test

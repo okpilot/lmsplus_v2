@@ -2,6 +2,7 @@
 //   node --test .claude/hooks/guard-bash.playwright.test.mjs
 // Spawns the real hook with the hook payload on STDIN. A Playwright run is allowed only when every
 // positional names one spec file, relative to apps/web: e2e/<name>.spec.ts or e2e/redteam/<name>.spec.ts.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { test } from 'node:test'

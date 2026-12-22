@@ -190,3 +190,4 @@ process.stdin.on('end', () => {
   }
   onEdit(parsed?.tool_input?.file_path || parsed?.tool_input?.notebook_path || '')
 })
+// Check-id: CHK-GATE-04 — Blocks edits while a review round is open

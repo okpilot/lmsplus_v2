@@ -10,6 +10,7 @@
 // Every case is MUTATION-PINNED: break the named mechanism and that case — or the named GROUP of cases sharing that mechanism — goes red.
 // Not "exactly one": several mechanisms here are pinned by a PAIR, and the stricter wording
 // was false of this file. Do not restore it without re-running the mutations.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {

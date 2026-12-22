@@ -5,6 +5,7 @@
 // kill it, because a synthetic fixture proves only that the code matches my belief about what node
 // returns — and that belief is exactly what #1303 falsified.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { assertUsable, runNode, verdictOf } from './spawn.testkit.mjs'

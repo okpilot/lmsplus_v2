@@ -13,6 +13,7 @@
 // was false of this file. Do not restore it without re-running the mutations.
 // The mutation each case pins is named in its title, because a test whose mechanism
 // nothing exercises is a lie you will later trust.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

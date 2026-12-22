@@ -911,3 +911,4 @@ function main() {
 }
 
 process.exit(main())
+// Check-id: CHK-TEST-01 — Blocks integration and e2e tests that skip their cleanup rules

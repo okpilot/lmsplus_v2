@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-docs-freshness.waiver-format.test.mjs
 // Waiver format, base-manifest sanitising, scan breadth, --base refusal, nested orphans (#2023 round 2). Acceptance criteria C1-C6 in the test names.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {

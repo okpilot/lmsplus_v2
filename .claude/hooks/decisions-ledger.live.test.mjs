@@ -1,4 +1,5 @@
 // Run: node --test .claude/hooks/decisions-ledger.live.test.mjs
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'

@@ -10,6 +10,7 @@ The orchestrator loads this skill; subagent definitions cite individual files in
 | File | Read when |
 |---|---|
 | `agent-workflow.md` | planning, plan validation, the gate loop, finding validation, apply-vs-defer, PR/push batching, rule-mirror sync, delegation |
+| `review-rules.md` (R-REV-01 to R-REV-03) | running the pre-push gate, adding a check, judging a dependency advisory |
 | `agent-critic.md` | dispatching plan-critic; loop round discipline |
 | `agent-code-review.md` | dispatching code-review (skill) |
 | `agent-doc-updater.md` | applying doc-updater edits |

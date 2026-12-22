@@ -9,6 +9,47 @@ in PROSE that does not resolve on disk. Its suppression marker is `prose-path-ok
 Read the guard's header for its mechanics and bounds.
 ---
 ## 10. Comment Accuracy — any claim, not just SQL
+
+### R-CMT-01 Comment only what the code cannot say
+Rule: A code comment states only what the code cannot say. It holds no history, no closed issue number and no "for now". It does not repeat the name of a test.
+Why: Old and obvious comments hide the few that matter.
+Check: new check: a pull request that closes an issue leaves no reference to it in source comments outside tests (#2234). The rest is review.
+Derive: `git grep -n -E '(//|\*).*#[0-9]{3,5}' -- 'apps/web/*.ts' 'apps/web/*.tsx' 'packages/db/src/*.ts' ':!*.test.*' ':!*.spec.*' ':!apps/web/e2e/*'`
+Sources: https://google.github.io/eng-practices/review/reviewer/looking-for.html ("comments are for information that the code itself can't possibly contain, like the reasoning behind a decision"; "regular expressions and complex algorithms often benefit greatly from comments"); `CLAUDE.md` RULE 0; Decision 387 (comments that stay, workarounds that are filed)
+- Allowed: a limit from outside (browser, library, law), a security reason, a public contract (what a function does, takes and returns), and a complex algorithm or regular expression.
+- Allowed: a comment that a tool reads. Examples: `biome-ignore`, `@ts-expect-error`, `prose-path-ok:`, `@vitest-environment`, `Check-id:`, `MUTATION:`, `GROUP:`, `CONTROL:`, types in JavaScript files.
+- Allowed: a comment that another rule asks for. Examples: the reason for a non-null assertion, for more than three parameters, for a function with owner rights, for a missing deleted-row filter, for a sign-in check inside the function, for a new dependency.
+- An open issue number is allowed only as R-CMT-02 says.
+- When you rename a test, check the comments in its body too.
+- Never edit a merged migration for its comments (R-MIG-01). Clean tests, end-to-end specs and scripts when you next edit them.
+- Code from before this rule: #2234.
+
+### R-CMT-02 A workaround names its reason and its open issue
+Rule: Fix a workaround or file an issue for it. Its comment gives the reason and the open issue number. A new workaround needs the approval of the product owner. New: the number of suppressions for each lint rule never rises.
+Why: A shortcut without an owner stays for ever.
+Check: new check: count suppressions for each lint rule against a stored limit that never rises, and refuse `eslint-disable`, `@ts-ignore` and `@ts-nocheck` (#2234, #2235). Biome needs a reason text; TypeScript refuses an unneeded `@ts-expect-error`.
+Derive: `git grep -hoE 'biome-ignore(-all|-start|-end)? lint[a-zA-Z0-9/]*|@ts-expect-error' -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs' '*.css' | sort | uniq -c | sort -rn`
+Sources: https://biomejs.dev/analyzer/suppressions/ ("The reason, after the colon. It is required, so write something that helps your teammates"); https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html ("if there's no error, TypeScript will report that `// @ts-expect-error` wasn't necessary"; "`// @ts-ignore` will do nothing if the following line is error-free"); Decisions 387 (fix or file) and 389 (limits never rise)
+- A workaround is code that we would remove if a known fault or a missing part were fixed.
+- A suppression that is not a workaround needs its reason only. The number still counts it.
+- An old workaround needs only its open issue, no approval.
+- New: only the product owner raises a limit, in a separate pull request.
+- When the issue closes, the workaround and its comment go in the same pull request. If the workaround stays, the issue stays open.
+- The reason names the cause, not the rule that is switched off.
+- Code from before this rule: #2234, #1619.
+
+### R-CMT-03 A comment is proven in the code
+Rule: Check each claim of a comment in the code before you write it. When you change a claim, search the repo for its other copies. For a list that can grow, give the command that finds it.
+Why: The next reader trusts a comment when deciding if a guard can go.
+Check: not mechanisable: only a reader can compare the meaning of a comment with the code. A path in a text is checked by `.claude/hooks/check-prose-paths.mjs`.
+Derive: none
+Sources: `CLAUDE.md` RULE 00 point 2 ("Check each claim in the code or a source")
+- The rule covers comments, documents and commit messages.
+- A closed list may name its members. An open list may name examples, or members with a date.
+- The working steps are clauses 1 to 8 below, with the paragraph on the latest definition of a database function.
+
+### Working steps of R-CMT-03
+
 A comment or doc that asserts behaviour the code does not have. A wrong comment is worse than none —
 it is what the next reader trusts when deciding whether a guard can safely be removed.
 1. **Never propagate a claim from another doc — re-derive it from the code.** A doc is evidence of
@@ -55,6 +96,10 @@ Before asserting any DB/RPC guard, ownership, replay/idempotency, or invariant b
 the LATEST definition for the MATCHING SIGNATURE — supersession forms are an OPEN set
 (`.claude/skills/review-gate/agent-workflow.md § "name EVERY supersession form"`) reaching beyond the function body
 (`ALTER FUNCTION`, `ALTER POLICY`, triggers, constraints, indexes, GRANTs). A replay branch is only
-reachable while its arbiter constraint exists (§5).
+reachable while its NOT DEFERRABLE unique index or constraint exists.
 This is the WRITE-side companion to the review-side "Pre-Flag Verification" rules in
 `.claude/skills/review-gate/agent-*.md` and `.claude/agents/*.md`.
+
+---
+## 11. Words in text
+Write "organisation", never "school". Write "training organisation" only when the kind of organisation matters. This applies to text we write; quotes stay as written.

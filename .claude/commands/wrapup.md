@@ -19,7 +19,7 @@ Sync the project board, docs, and leave things clean for next session.
 
 ### 2. New issues discovered
 
-- Any bugs found during this session? → create issues, add to board with Priority + Size.
+- Any bugs found during this session? → create issues, add to board with Priority + Size. An open security gap: `.claude/skills/security/SKILL.md`, R-SECRET-04.
 - Any tech debt noted? → create issues with `tech-debt` label.
 - Any feature ideas discussed? → create draft issues or full issues as appropriate.
 
@@ -29,7 +29,7 @@ Docs, rules and mirrors are a **pre-push** gate (`/fullpush` **self-audit item 7
 step 7b, which is the Red Team run), so by the time you reach wrap-up they should already be
 **committed**. This step confirms that, it does not do the work for the first time.
 
-Committed-but-unpushed is a **valid** end state — pushing needs explicit user approval, and
+Committed-but-unpushed is a **valid** end state.
 `.claude/skills/review-gate/agent-workflow.md § Push Batching` says a change that does not move an open PR toward merge should
 wait for a push that something else needs anyway. Report unpushed commits as status, never as a
 process failure. The failure mode this step exists to catch is docs that were never *written*.
@@ -49,15 +49,14 @@ on; the point of finding it here is that it should have been impossible.
 
 Run through each item. Report pass/fail with brief notes.
 
-**Rules & memory:**
+**Rules:**
 - **Rules consistency** — did any subagent propose a rule change? Does it conflict with existing rules? (e.g., triage rules contradicting each other)
-- **Memory drift** — is MEMORY.md under 200 lines and accurate? Any stale entries to remove?
 
 **Agent pipeline:**
 - **Agent findings resolved** — every ISSUE/CRITICAL from the review gate's rounds got fixed? No orphans?
 - **Non-blocking findings surfaced** — list ALL SUGGESTION/WARNING/non-blocking findings from every reviewer in every round (including plan-critic). The user sees each finding and picks its disposition; each reaches one of the three terminal states in `.claude/skills/review-gate/agent-workflow.md` § Apply-vs-Defer Discipline > Pre-push gate; "Noted" is not one.
 - **Review-gate completeness** — for each branch, per `.claude/skills/review-gate/agent-workflow.md` § Pre-Push Review Gate and `.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline: every round launched the full batch on `git diff origin/master...HEAD` after `git fetch origin` (abort on failure); each round pooled ONE triage and ONE fixup commit; the loop ended on a round with no APPLY-worthy finding or at the cap; red-team ran when the BRANCH DIFF matched § Red-Team Agent Trigger or `.claude/skills/review-gate/agent-red-team.md` § Trigger Conditions.
-- **Tests first** — test-author ran before execute with an `EVIDENCE:` line, or the plan records `Tests first: SKIP — <reason>`.
+- **Tests first** per `.claude/skills/review-gate/agent-test-author.md`.
 - **Fixup commits re-read** — per `.claude/skills/review-gate/agent-critic.md` § Loop Round Discipline: every round's fixup commit was read by the NEXT round, and nothing was edited after the final round.
 - **Plan-critic** — ran ONCE per plan before user approval, with its ISSUE/CRITICAL findings resolved and every SUGGESTION given a disposition (`.claude/skills/review-gate/agent-workflow.md` § Plan-Critic Review).
 - **Agent scope violations** — did any agent act outside its scope? (test-writer or test-author editing prod code, test-writer touching `apps/web/e2e/redteam/`, red-team touching anything but `*.spec.ts`, `helpers/**` or `attack-surface.md` under `apps/web/e2e/redteam/`, doc-updater making arch decisions)

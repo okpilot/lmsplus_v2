@@ -47,7 +47,7 @@ Severity labels (`trivial`, `minor`, `major`, `critical`, `nitpick`, `potential_
 | Class | What it looks like | Verdict |
 |---|---|---|
 | **Real safety** | Missing error path, missing runtime guard on `as unknown as T` cast, unhandled rejection, race condition, leak, silent zero-row no-op | **APPLY** |
-| **Project rule alignment** | Violates a rule in the `code-style` skill (`.claude/skills/code-style/`) or `security.md` (e.g. §5 mutation `{ error }` destructure, §5 cast guard pairing, §10 audit-event subquery soft-delete filter) | **APPLY** |
+| **Project rule alignment** | Violates a rule in the `code-style` skill (`.claude/skills/code-style/`) or `security.md` (e.g. R-ENTRY-04 mutation `{ error }` destructure, R-INPUT-03 cast guard pairing, §10 audit-event subquery soft-delete filter) | **APPLY** |
 | **Readability that aids a future reader** | Helper hoisted out of a loop, name clarifies a non-obvious branch, comment explains a hidden invariant | **APPLY if < 10 lines** |
 | **Aesthetic preference** | Pure style choice with no observable behaviour change; prefers a different but equivalent shape | **SKIP with reason** |
 | **Contradicts the codebase pattern** | Suggestion would diverge from how 5+ similar files do the same thing (codebase consistency wins) | **SKIP with reason** |
@@ -67,7 +67,7 @@ review loop.
 - Triage via `/reviewtriage`; reply via `/replyreview` AFTER the fix is pushed — an unpushed SHA leaves the finding open.
 - Verify the factual premise of every finding against source before triaging (§ Verify Before Acting).
 - Give every finding a terminal disposition — APPLIED, DEFERRED with a filed issue, or SKIPPED with a written reason.
-- For DEFER, file a GitHub Issue with the finding's context.
+- For DEFER, file a GitHub Issue with the finding's context. An open security gap: `.claude/skills/security/SKILL.md`, R-SECRET-04.
 - Treat `nitpick`/`trivial` findings with the same source-reading rigour as `potential_issue`/`major`.
 - When SKIPPING, give a concrete reason.
 
@@ -83,9 +83,8 @@ review loop.
 
 Patterns observed triaging reviewer findings — what it catches that internal agents miss, and its failure modes. An open list; add as new ones surface.
 
-1. **Service-role cleanup discarding `.select('id')` result.** §5 requires logging on
-   `data?.length > 0` even where zero rows is valid.
-2. **Cast `as unknown as T` without runtime guard.** §5 requires pairing with `Array.isArray`/`typeof`.
+1. **Service-role cleanup discarding `.select('id')` result.** R-ENTRY-04.
+2. **Cast `as unknown as T` without runtime guard.** R-INPUT-03.
 3. **Silent failure paths on cleanup.** `.update(...)` without `{ error }` destructure in afterEach.
 4. **`.clear()` of an in-memory ID set unreachable on cleanup throw.** Needs try/finally.
 5. **Helper functions defined inside a `for`-loop iteration.** Hoist out, pass as parameter.

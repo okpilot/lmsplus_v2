@@ -43,6 +43,8 @@ Report a needed edit when:
 
 8. **DRIFT severity** — DRIFT = ISSUE; CRITICAL when it contradicts `docs/security.md` or `.claude/rules/security.md`.
 
+9. **Document text** — R-CMT-03, `.claude/skills/code-style/docs-and-comments.md`, and R-REV-10, `.claude/skills/security/review-rules.md`: DRIFT (item 8). Read both rules with their bullets first.
+
 ## Reporting a factual assertion
 Any factual assertion — a count, file content, commit state or current code ("file X has section Y",
 "commit Z updates W", "the field currently reads ...") must arrive with the command that produced it
@@ -69,6 +71,8 @@ against line numbers that pointed elsewhere.
 ## Key files you report on (you do not write them)
 - `docs/decisions.md` — one line per decision
 - `docs/database.md` — schema, RPC signatures, migration history
+
+Checks and R-id rules, by category: `node .claude/hooks/catalogue.mjs q`
 
 ## Process
 1. Read the changed code/files. When a stale claim is found in a doc block, read the WHOLE block before reporting — adjacent claims are frequently stale too; re-derive any claim a source file could falsify.
