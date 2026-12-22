@@ -8,20 +8,18 @@ Writes Vitest unit and integration tests for the functions and React components 
 - Commit new tests in the round's ONE pooled fixup commit, alongside every other agent's applied findings, after verifying they pass (`agent-workflow.md § PR Batching`). Not a commit of their own.
 - If a new test reveals a bug in production code, treat it as an ISSUE — fix production code first, then commit the test.
 - Run `pnpm test` after committing the agent's tests to confirm nothing regressed; run the new or changed specs, each by path.
-- Tier 2: review spec titles — describe behavior, not implementation (`.claude/skills/code-style/testing.md` R-TEST-02).
+- Review test names and spec titles against `.claude/skills/code-style/testing.md` R-TEST-02.
 - A helper the agent added or changed → re-run test-writer next round for its Vitest unit test (`.claude/skills/code-style/testing.md` R-TEST-05).
 - After test-writer has landed, check `git status --porcelain --untracked-files=all` and reject any path outside its scope: co-located `*.test.*` files, plus files under `apps/web/e2e/` excluding `redteam/`. The scope is brief-enforced, not hook-enforced.
-- Review test names — describe behavior, not implementation ("schedules shorter interval when wrong" not "calls updateFsrsState").
 - **Mutation-check is the AGENT's terminal duty**, protocol in `.claude/agents/test-writer.md` § "Mutation-check every test that pins a mechanism". YOUR duty is the receiving end: a mutation check is a self-reported ACTION — verify the ARTIFACT per `agent-workflow.md § Finding Validation` rather than the claim — `git status --porcelain --untracked-files=all` empty, HEAD unchanged, `git stash list --format='%H'` byte-identical, scratch location gone.
-- Check its tests against `.claude/agents/test-writer.md` § Rules: behaviour names, server-state entry tests.
-- **Before writing a `MUTATION:` line, confirm every mechanism it names is REACHABLE by the fixture's inputs** — `.claude/skills/code-style/guard-tests.md`. A comment naming a second mechanism an earlier guard already rejects reads as coverage and is not.
+- Check its tests against `.claude/skills/code-style/testing.md` and `.claude/agents/test-writer.md` § Rules.
 ### NEVER
 - Let the agent write into `apps/web/e2e/redteam/` — that surface belongs to `red-team`.
 - Let the agent modify production code. It writes tests only. The single carve-out is the mutation check, bounded to a scratch copy or throwaway worktree — protocol and bypasses in `.claude/agents/test-writer.md`.
 - Skip running the tests and specs the agent wrote. Always verify they pass.
 - Commit failing tests or specs. If one fails, fix it (or the production code) first.
 - Ignore test failures as "flaky" without investigation.
-- Let the agent test pre-hydration state in jsdom (known limitation — `useEffect` runs before assertions in `act()`).
+- Let the agent test pre-hydration state in jsdom (R-TEST-02).
 - Let a tracked JSON file be REWRITTEN to change a few fields — neither by the agent nor by yourself. Never re-serialise (`json.dumps`, `JSON.stringify`, `jq`), never `--sort-keys` / `--indent`. `--update-baseline` output: see `.claude/agents/test-writer.md`. Edit the TEXT: an exact-string replacement per field. Measure with `jq --indent 2 . <file> > /tmp/x && diff <file> /tmp/x | grep -c '^<'`, and check `git diff --stat` before committing — if the changed-line count is not close to the fields you meant to change, `git checkout HEAD -- <file>` and redo it surgically.
 ## What The Agent Produces
 - Co-located `.test.ts` / `.test.tsx` files next to source files
