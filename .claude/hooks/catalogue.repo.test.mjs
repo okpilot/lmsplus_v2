@@ -223,6 +223,8 @@ test('q R-MIG prints R-MIG-01 to R-MIG-06 and no other rule', () => {
 const TEST_IDS = Array.from({ length: 10 }, (_, i) => `R-TEST-${String(i + 1).padStart(2, '0')}`)
 const TESTING_SKILL = '.claude/skills/code-style/testing.md'
 
+// MUTATION: the build blocks on every input
+// GROUP: catalogue-always-blocks
 test('catalogue lists R-TEST-01 to R-TEST-10 once each from the testing skill, with CHK-TEST-01 enforcing R-TEST-05 and CHK-TEST-02 enforcing R-TEST-01', () => {
   const cat = buildRepo()
   for (const id of TEST_IDS) {
