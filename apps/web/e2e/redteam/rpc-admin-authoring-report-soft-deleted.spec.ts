@@ -398,7 +398,7 @@ test.describe('Red Team: soft-deleted admin cannot call admin answer-key RPCs (V
       p_question_id: realQuestionId,
     })
     // Primary guard: is_admin() false (role='student') -> RAISE 'forbidden'.
-    // Never assert error != null alone (code-style.md §7) — a misspelled RPC name
+    // Never assert error != null alone (R-TEST-01) — a misspelled RPC name
     // would satisfy that equally; the exact token pins the guard that actually fired.
     expect(error).not.toBeNull()
     expect(error?.message ?? '').toMatch(/forbidden/i)

@@ -1,5 +1,6 @@
 ## 7. Testing Rules
 Database behaviour rules for migrations: `.claude/skills/supabase-rls/SKILL.md`. Tests of hooks and guards: [guard-tests.md](guard-tests.md).
+The rules apply to new and changed tests. Older tests are backlog (#2282).
 
 ### R-TEST-01 A test fails when the thing it protects breaks
 Rule: A new or changed test is shown to fail when the behaviour it protects is broken: by the failing run before the change, or by a mutation. A line that runs in a test is not proof. When two guards protect the same thing, each has a test that fails without it. A refusal test has exactly one wrong thing in it.
@@ -16,7 +17,7 @@ Check: not mechanisable: only a reader can judge a name.
 Derive: `grep -rlE "prosrc|pg_get_functiondef|routine_definition" --include=*.test.ts --include=*.spec.ts apps packages`
 Sources: https://abseil.io/resources/swe-book/html/ch12.html; https://playwright.dev/docs/best-practices
 - Good: `shows an error message when the student ID is already registered`. Bad: `calls setError when createStudent rejects`.
-- Exception: a public callback or a public SDK method may be named when the call is the result: `calls onClick when the button is clicked`.
+- Exception: a public callback, a public SDK method or a database function may be named when it is what the test checks: `calls onClick when the button is clicked`.
 - `render()` flushes effects, so the state before hydration cannot be tested in jsdom.
 
 ### R-TEST-03 A refusal test first proves that there is something to protect
@@ -43,9 +44,9 @@ Why: A test that depends on another one fails for the wrong reason.
 Check: existing check: CHK-TEST-01 (cleanup in integration and E2E tests).
 Derive: none
 Sources: https://playwright.dev/docs/browser-contexts; https://martinfowler.com/articles/nonDeterminism.html
-- Hermeticity (E2E): test rows carry a marker constant from a shared helper; one `afterEach` calls the cleanup helper; the helper has a unit test for each error path.
-- E2E: soft-delete the rows, except in the hard-delete tables of `docs/database.md` §3.
-- Dependent cleanup steps: a step that needs an earlier one runs only when that one worked; errors are collected and thrown at the end; each step resets its tracked ids in `finally`.
+- Hermeticity (E2E): test rows carry a marker constant from a shared helper; one `afterEach` or `afterAll` calls the cleanup helper; the helper has a unit test for each error path.
+- E2E: soft-delete the rows, except where `docs/database.md` §3 allows a hard delete.
+- Dependent cleanup steps: a step that needs an earlier one runs only when that one worked; errors are collected and thrown at the end; each step resets its tracked ids in `finally`. A shared helper such as `cleanupTestData` may log an error and continue.
 
 ### R-TEST-06 Wait for a sign, never for time
 Rule: A test waits for a visible result, never for a fixed real time or for a quiet network. A test of a timer moves a fake clock.
@@ -83,7 +84,7 @@ Derive: none
 Sources: ISO/IEC/IEEE 29119-4:2021 § 5.2.1, 5.2.3, 5.2.6, 5.2.8, 5.4.1; https://google.github.io/eng-practices/review/developer/small-cls.html; https://nextjs.org/docs/app/guides/testing. The database test for each call: rule of this repo.
 - Database calls from before this rule are backlog. Migrations and database functions in `packages/db` have their own test suite.
 - A new mode of a feature has one test of the whole path: start, during, end, after the end.
-- Paginated fetch: a caller of `fetchAllRows` has a test for a page error after a good count. An empty answer without an error is an error too.
+- Paginated fetch: a caller of `fetchAllRows` or of a `.range()` query has a test for a page error after a good count. An empty answer without an error is an error too.
 
 Case list:
 1. one value from each group that must behave the same
