@@ -2,6 +2,7 @@
 //
 // R-MIG-04: every name in supabase/migrations/ matches ^[0-9]{14}_[a-z0-9_]+\.sql$ (CHK-DB-08).
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import test from 'node:test'

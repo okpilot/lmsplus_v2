@@ -1,5 +1,6 @@
 // Drift test (#2209): every package script that runs Playwright must be refused by the guard
 // when invoked with no spec. The script set is read from package.json; no regex is copied here.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'

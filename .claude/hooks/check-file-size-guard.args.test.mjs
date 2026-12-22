@@ -10,6 +10,7 @@
 // the mutations; it was false of this file the moment the second rename case landed. The
 // mutation each case pins is named in its title, because a test whose mechanism nothing
 // exercises is a lie you will later trust.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'

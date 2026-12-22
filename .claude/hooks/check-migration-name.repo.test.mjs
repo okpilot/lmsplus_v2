@@ -2,6 +2,7 @@
 //
 // The live supabase/migrations/ folder satisfies R-MIG-04 (CHK-DB-08), from any working directory.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'

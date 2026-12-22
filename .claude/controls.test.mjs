@@ -17,6 +17,7 @@
 // NOT `node --test`: this asserts a property of a real checkout, not independent pure-function
 // cases.
 
+import './hooks/git-env.testkit.mjs'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'

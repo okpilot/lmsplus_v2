@@ -8,6 +8,7 @@
 // Every case below is MUTATION-PINNED: break the named mechanism in
 // check-file-size-guard.mjs and that case — or the named GROUP of cases sharing it — goes red.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { declaresUseServer } from './check-file-size-guard.mjs'

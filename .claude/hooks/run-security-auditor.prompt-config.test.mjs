@@ -6,6 +6,7 @@
 //
 // Run: node --test .claude/hooks/run-security-auditor.prompt-config.test.mjs
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'

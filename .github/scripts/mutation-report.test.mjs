@@ -1,5 +1,6 @@
 // Tests for mutation-report.mjs. Run: node --test .github/scripts/mutation-report.test.mjs
 
+import '../../.claude/hooks/git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'

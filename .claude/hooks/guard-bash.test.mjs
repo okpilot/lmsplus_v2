@@ -3,9 +3,13 @@
 // Spawns the real hook as a child process and feeds the Claude Code hook payload
 // ({"tool_input":{"command":"..."}}) on STDIN — the channel the harness actually
 // uses — so these tests pin the input contract, not just the pattern matching.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { test } from 'node:test'
+import test, { after } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { runNode } from './spawn.testkit.mjs'
 
@@ -641,3 +645,84 @@ test('blocks git commit --no-verify inside npx -c', () =>
 // GROUP: guard-bash-playwright-nested-runner
 test('blocks git commit --no-verify inside pnpm exec sh -c', () =>
   expectBlocked('pnpm exec sh -c "git commit --no-verify -m x"'))
+
+// core.hooksPath refusal (#2262)
+const hookDirs = []
+after(() => {
+  for (const d of hookDirs) rmSync(d, { recursive: true, force: true })
+})
+
+const ISOLATED = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
+
+function makeRepo(hooksPath) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'guard-hookspath-'))
+  hookDirs.push(dir)
+  const env = { ...process.env, ...ISOLATED }
+  for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete env[k]
+  const g = (args) => {
+    const r = spawnSync('git', args, { cwd: dir, encoding: 'utf8', env })
+    assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`)
+  }
+  g(['init', '-q', '.'])
+  if (hooksPath) g(['config', 'core.hooksPath', hooksPath])
+  return dir
+}
+
+function runIn(cwd, command) {
+  return runNode('guard-bash.js', [HOOK], {
+    input: JSON.stringify({ tool_input: { command }, cwd }),
+    timeout: TIMEOUT_MS,
+    env: { ...process.env, ...ISOLATED },
+  })
+}
+
+// AC3
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-commit-dropped, guard-bash-hookspath-cwd-ignored
+test('blocks git commit while core.hooksPath is set, naming the repair', () => {
+  const r = runIn(makeRepo('/nonexistent-hooks'), 'git commit -m x')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /core\.hooksPath/)
+  assert.match(r.stderr, /--reset-hooks-path/)
+})
+
+// AC3
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-push-dropped, guard-bash-hookspath-cwd-ignored
+test('blocks git push while core.hooksPath is set, naming the repair', () => {
+  const r = runIn(makeRepo('/nonexistent-hooks'), 'git push')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /core\.hooksPath/)
+  assert.match(r.stderr, /--reset-hooks-path/)
+})
+
+// AC4
+test('allows git commit and git push when core.hooksPath is not set', () => {
+  const dir = makeRepo(null)
+  assert.equal(runIn(dir, 'git commit -m x').status, 0)
+  assert.equal(runIn(dir, 'git push').status, 0)
+})
+
+// AC4
+test('allows git status while core.hooksPath is set', () => {
+  assert.equal(runIn(makeRepo('/nonexistent-hooks'), 'git status').status, 0)
+})
+
+// AC5
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-commit-dropped, guard-bash-hookspath-dash-c-ignored
+test('blocks git -C <repo with core.hooksPath> commit run from a clean directory', () => {
+  const bad = makeRepo('/nonexistent-hooks')
+  const clean = makeRepo(null)
+  const r = runIn(clean, `git -C ${bad} commit -m x`)
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /core\.hooksPath/)
+})
+
+// AC5
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-commit-dropped, guard-bash-hookspath-dash-c-ignored, guard-bash-hookspath-cwd-ignored
+test('resolves a relative git -C directory against the payload cwd', () => {
+  const bad = makeRepo('/nonexistent-hooks')
+  const clean = makeRepo(null)
+  const rel = path.relative(clean, bad)
+  const r = runIn(clean, `git -C ${rel} commit -m x`)
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /core\.hooksPath/)
+})

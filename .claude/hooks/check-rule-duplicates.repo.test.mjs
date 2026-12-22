@@ -2,6 +2,7 @@
 //
 // The real repo at HEAD, and the one-copy pointer lines the guard's first run required.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'

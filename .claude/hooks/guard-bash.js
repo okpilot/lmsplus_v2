@@ -50,6 +50,10 @@
  * arithmetic: `<<` is a shift there. A `<<` with a word operand inside standalone `(( ))`,
  * `for ((...))` or `$[ ]` is read as a heredoc: with no terminator line the command is refused;
  * the lines up to a matching terminator are not checked.
+ * Hooks-off refusal (#2262): `git commit` and `git push` are refused while `git config --get core.hooksPath`
+ * has a value in the payload `cwd` (else the process cwd) or in a `-C <dir>` of the command (repeated `-C` accumulates;
+ * a relative one resolves against the payload `cwd`). Every worktree of a repo shares one config. Not covered: another repo
+ * reached by `cd <dir> && git commit`, `--git-dir`, or `GIT_DIR=`; a failed lookup allows the command.
  * Playwright refusal (#2209): a `playwright test` run (direct, behind a package runner or turbo, an `e2e`,
  * `e2e:*` script or `turbo run <tasks incl. e2e>`, a task written `<pkg>#e2e`) is refused unless it has --list/--help or every positional is one
  * spec file relative to apps/web (`e2e/<name>.spec.ts`, `e2e/redteam/<name>.spec.ts`, optional
@@ -62,6 +66,9 @@
  * Playwright (dots in place of letters; deliberate obfuscation; check: 320 real spec paths as unanchored gi regexes
  * give 0 cross-matches), a command other than Playwright or lefthook run through a package runner (`pnpm exec ...`, `npx ...`) is not re-checked: #2214, `corepack pnpm ...`.
  */
+
+const { spawnSync } = require('node:child_process')
+const path = require('node:path')
 
 // ---- #1901: shell-style split into simple commands + per-command refusals ----
 class ParseError extends Error {}
@@ -647,11 +654,25 @@ function configWritesHooksPath(rest) {
   return pos.length !== 1
 }
 
-function gitRefusal(args) {
+/** The core.hooksPath value in `dir`, or null when it is unset or the lookup fails. */
+function hooksPathValue(dir) {
+  const r = spawnSync('git', ['config', '--get', 'core.hooksPath'], {
+    cwd: dir,
+    encoding: 'utf8',
+    timeout: 2000,
+  })
+  return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : null
+}
+
+function gitRefusal(args, cwd) {
   let i = 0
+  const dirs = [cwd]
   while (i < args.length && args[i].startsWith('-')) {
     const a = args[i]
-    if (a === '-c' || a === '--config-env') {
+    if (a === '-C') {
+      dirs.push(path.resolve(dirs.at(-1), args[i + 1] ?? '.'))
+      i += 2
+    } else if (a === '-c' || a === '--config-env') {
       if (HOOKSPATH.test(args[i + 1] ?? '')) return HOOKSPATH_REASON
       i += 2
     } else if (HOOKSPATH.test(a)) return HOOKSPATH_REASON
@@ -670,6 +691,14 @@ function gitRefusal(args) {
   }
   if (sub === 'clean' && rest.some((a) => /^-[a-zA-Z]*[xX]/.test(a))) {
     return 'Refusing git clean -x/-X (deletes ignored files such as the review-gate lock)'
+  }
+  if (sub === 'commit' || sub === 'push') {
+    for (const dir of dirs) {
+      const value = hooksPathValue(dir)
+      if (value) {
+        return `Refusing git ${sub}: core.hooksPath is set to ${value}, so the git hooks are off. Repair in the main checkout: lefthook install --reset-hooks-path (a global value: remove it from the global git config).`
+      }
+    }
   }
   return null
 }
@@ -888,7 +917,7 @@ function playwrightRefusal(name, args) {
 }
 
 /** Reason to refuse `cmd`, or null. */
-function simpleRefusal(cmd) {
+function simpleRefusal(cmd, cwd) {
   const name = base(cmd.argv[0] ?? '')
   const assigned = ENV_BUILTINS.has(name) ? [...cmd.assigns, ...cmd.argv.slice(1)] : cmd.assigns
   for (const a of assigned) {
@@ -896,7 +925,7 @@ function simpleRefusal(cmd) {
     if (r) return r
   }
   if (name === 'git') {
-    const r = gitRefusal(cmd.argv.slice(1))
+    const r = gitRefusal(cmd.argv.slice(1), cwd)
     if (r) return r
   }
   if (lefthookArgs(name, cmd.argv.slice(1)).includes('uninstall')) {
@@ -908,9 +937,9 @@ function simpleRefusal(cmd) {
 }
 
 /** First refusal reason for `command`, or null. Throws ParseError on an unparseable command. */
-function commandRefusal(command) {
+function commandRefusal(command, cwd) {
   for (const cmd of simpleCommands(command)) {
-    const r = simpleRefusal(cmd)
+    const r = simpleRefusal(cmd, cwd)
     if (r) return r
   }
   return null
@@ -938,7 +967,7 @@ const BLOCKED_PATTERNS = [
   { pattern: /DROP\s+SCHEMA\s+public/i, reason: 'Refusing DROP SCHEMA public' },
 ]
 
-/** Parses the hook payload; returns { command } or { error: { message, code } }. */
+/** Parses the hook payload; returns { command, cwd } or { error: { message, code } }. */
 function parsePayload(raw) {
   let toolInput
   try {
@@ -951,9 +980,10 @@ function parsePayload(raw) {
   }
   // Claude Code wraps tool params under tool_input; fall back to flat shape for compatibility
   const rawCommand = toolInput?.tool_input?.command ?? toolInput?.command
+  const cwd = typeof toolInput?.cwd === 'string' && toolInput.cwd ? toolInput.cwd : process.cwd()
   // Benign: no command present — preserve the previous allow behavior.
-  if (rawCommand === undefined || rawCommand === null) return { command: '' }
-  if (typeof rawCommand === 'string') return { command: rawCommand }
+  if (rawCommand === undefined || rawCommand === null) return { command: '', cwd }
+  if (typeof rawCommand === 'string') return { command: rawCommand, cwd }
   // RegExp.test coerces non-strings (arrays/objects/numbers), so a non-string
   // command payload could bypass the denylist via coercion — block it.
   return {
@@ -965,9 +995,9 @@ function parsePayload(raw) {
 }
 
 /** The stderr text for a refused or unparseable command, or null when it is allowed. */
-function refusalMessage(command) {
+function refusalMessage(command, cwd) {
   try {
-    const refusal = commandRefusal(command)
+    const refusal = commandRefusal(command, cwd)
     return refusal ? `BLOCKED: ${refusal}\nCommand was: ${command}\n` : null
   } catch (err) {
     return `BLOCKED: unparseable command (${err.message}) — refusing to pattern-match it\nCommand was: ${command}\n`
@@ -1005,7 +1035,7 @@ process.stdin.on('end', () => {
     process.stderr.write(parsed.error.message, () => process.exit(parsed.error.code))
     return
   }
-  const { command } = parsed
+  const { command, cwd } = parsed
   const blocked = BLOCKED_PATTERNS.find(({ pattern }) => pattern.test(command))
   if (blocked) {
     // Output to stderr — Claude Code reads this as the block reason
@@ -1014,7 +1044,7 @@ process.stdin.on('end', () => {
     ) // Exit code 2 = block the tool call
     return
   }
-  const message = refusalMessage(command)
+  const message = refusalMessage(command, cwd)
   if (message) {
     process.stderr.write(message, () => process.exit(2))
     return

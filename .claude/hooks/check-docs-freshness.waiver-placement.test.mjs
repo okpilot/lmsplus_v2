@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-docs-freshness.waiver-placement.test.mjs
 // Waiver line inside or outside the trailer paragraph.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { baseline, commit, runGuard, waiver, withRepo } from './check-docs-freshness.testkit.mjs'

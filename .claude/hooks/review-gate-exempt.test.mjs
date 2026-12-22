@@ -1,5 +1,6 @@
 // Pure table test for the shared exempt-path predicate. Run:
 //   node --test .claude/hooks/review-gate-exempt.test.mjs
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'

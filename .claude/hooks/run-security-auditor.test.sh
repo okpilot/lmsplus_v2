@@ -7,6 +7,7 @@
 # No framework — run directly: bash .claude/hooks/run-security-auditor.test.sh
 
 set -u
+unset $(git rev-parse --local-env-vars)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOOK="$SCRIPT_DIR/run-security-auditor.sh"

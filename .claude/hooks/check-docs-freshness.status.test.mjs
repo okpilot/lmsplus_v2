@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-docs-freshness.status.test.mjs
 // Page status `building` (#2023 PR 2a). Acceptance criteria G1-G4 in the test names.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { baseline, runGuard, withRepo } from './check-docs-freshness.testkit.mjs'

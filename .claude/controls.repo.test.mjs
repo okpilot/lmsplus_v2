@@ -4,6 +4,7 @@
 // guard (it is registered in pipeline.json `guards`, base `controls`), so its own wiring/exit-
 // code contract needs a spawned, graded red and green control same as every other guard's.
 
+import './hooks/git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {

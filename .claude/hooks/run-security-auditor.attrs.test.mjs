@@ -1,5 +1,6 @@
 // #2003: a pushed branch's .gitattributes must not hide diff content from the secret checks.
 // Run: node --test .claude/hooks/run-security-auditor.attrs.test.mjs
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'

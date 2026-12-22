@@ -3,6 +3,7 @@
 //
 // Every case below is MUTATION-PINNED: break the named mechanism in
 // check-file-size-guard.mjs and the GROUP named above the case goes red.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'

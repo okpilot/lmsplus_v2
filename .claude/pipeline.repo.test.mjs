@@ -4,6 +4,7 @@
 // cannot satisfy pipeline.test.mjs's `git ls-files`, `.claude/agents/*.md`, and model-literal-site
 // checks without reproducing most of the repo, so this suite mutates a REAL COPY of HEAD instead.
 
+import './hooks/git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

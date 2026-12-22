@@ -11,6 +11,7 @@
 // check-md-allowlist.mutations.json, and `node .claude/hooks/run-mutations.mjs --guard
 // check-md-allowlist` re-derives it — do not hand-maintain a second copy here.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'

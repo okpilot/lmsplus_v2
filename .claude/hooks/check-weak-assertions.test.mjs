@@ -1,5 +1,6 @@
 // Run: node --test .claude/hooks/check-weak-assertions.test.mjs
 // AC1-AC4, AC7: what counts as weak, strong, which test forms and paths are in scope.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { one, staged } from './check-weak-assertions.testkit.mjs'

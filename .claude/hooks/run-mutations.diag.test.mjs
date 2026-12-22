@@ -3,6 +3,7 @@
 // TAP YAML diagnostics of a failing leaf: captured by `parseTap`, printed by `formatGradeResult`
 // under `also went red:` (#1985).
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as harness from './run-mutations.mjs'

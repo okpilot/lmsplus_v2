@@ -3,6 +3,7 @@
 // Spawns the real hook as a child process and feeds the Claude Code hook payload
 // on STDIN — the channel the harness actually uses — so these tests pin the
 // input contract and gate-state behaviour, not just the pattern matching.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import {
   copyFileSync,

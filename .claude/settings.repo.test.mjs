@@ -1,5 +1,6 @@
 // Repo test: .claude/settings.json denies the built-in Plan agent (#2238) and switches automatic memory off (#2200). Run:
 //   node --test .claude/settings.repo.test.mjs
+import './hooks/git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'

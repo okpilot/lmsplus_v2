@@ -7,6 +7,7 @@
 // in check-decisions-ledger.mutations.json, re-derived by
 // `node .claude/hooks/run-mutations.mjs --guard check-decisions-ledger`.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { GOOD_REASON, GUARD, LEDGER_V1, withRepo } from './check-decisions-ledger.testkit.mjs'

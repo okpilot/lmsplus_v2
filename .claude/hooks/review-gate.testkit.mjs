@@ -160,7 +160,7 @@ export function runUnresolvable(dir, stdin, { gitShim, timeout = TIMEOUT_MS, exe
     )
   }
   const env = { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(dir) }
-  for (const k of ['REVIEW_GATE_ROOT', 'GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE']) delete env[k]
+  delete env.REVIEW_GATE_ROOT
   if (gitShim) {
     const bin = path.join(dir, 'shim-bin')
     mkdirSync(bin, { recursive: true })

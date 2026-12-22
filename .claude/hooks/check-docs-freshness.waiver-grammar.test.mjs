@@ -1,6 +1,7 @@
 // Run: node --test .claude/hooks/check-docs-freshness.waiver-grammar.test.mjs
 // Docs-unchanged trailer separator, key case, slug grammar.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {

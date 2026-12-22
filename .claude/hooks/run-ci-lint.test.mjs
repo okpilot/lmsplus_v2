@@ -2,6 +2,7 @@
 // Assumed CLI (plan leaves it open): `run-ci-lint.mjs [--workflow <file>] [--job <id>] [--list]`.
 // `--list` parses and prints the commands to run (after substitution), one per line, without running.
 // Fixture workflows only; the live ci.yml is parse-only (`--list`). `lint:ci` is never invoked here.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

@@ -1235,6 +1235,57 @@
         "blocks npx lefthook@latest uninstall"
       ],
       "note": "A trailing @version on a command name stops the lookup matching: npx playwright@latest test, dlx turbo@2 run e2e and npx lefthook@latest uninstall pass."
+    },
+    {
+      "id": "guard-bash-hookspath-refusal-removed",
+      "find": "if (sub === 'commit' || sub === 'push') {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "blocks git commit while core.hooksPath is set, naming the repair",
+        "blocks git push while core.hooksPath is set, naming the repair",
+        "blocks git -C <repo with core.hooksPath> commit run from a clean directory",
+        "resolves a relative git -C directory against the payload cwd"
+      ],
+      "note": "Removes the core.hooksPath refusal: commit and push run with the hooks off."
+    },
+    {
+      "id": "guard-bash-hookspath-commit-dropped",
+      "find": "if (sub === 'commit' || sub === 'push') {",
+      "replace": "if (sub === 'push') {",
+      "expectRed": [
+        "blocks git commit while core.hooksPath is set, naming the repair",
+        "blocks git -C <repo with core.hooksPath> commit run from a clean directory",
+        "resolves a relative git -C directory against the payload cwd"
+      ],
+      "note": "Checks only git push: git commit with the hooks off is allowed."
+    },
+    {
+      "id": "guard-bash-hookspath-push-dropped",
+      "find": "if (sub === 'commit' || sub === 'push') {",
+      "replace": "if (sub === 'commit') {",
+      "expectRed": ["blocks git push while core.hooksPath is set, naming the repair"],
+      "note": "Checks only git commit: git push with the hooks off is allowed."
+    },
+    {
+      "id": "guard-bash-hookspath-dash-c-ignored",
+      "find": "dirs.push(path.resolve(dirs.at(-1), args[i + 1] ?? '.'))",
+      "replace": "dirs.push(dirs.at(-1))",
+      "expectRed": [
+        "blocks git -C <repo with core.hooksPath> commit run from a clean directory",
+        "resolves a relative git -C directory against the payload cwd"
+      ],
+      "note": "Drops the git -C directory from the lookup: only the payload cwd is checked."
+    },
+    {
+      "id": "guard-bash-hookspath-cwd-ignored",
+      "find": "typeof toolInput?.cwd === 'string' && toolInput.cwd ? toolInput.cwd : process.cwd()",
+      "replace": "process.cwd()",
+      "expectRed": [
+        "blocks git commit while core.hooksPath is set, naming the repair",
+        "blocks git push while core.hooksPath is set, naming the repair",
+        "resolves a relative git -C directory against the payload cwd"
+      ],
+      "note": "Ignores the payload cwd: the lookup runs in the hook process directory, and a relative git -C resolves against it."
     }
   ],
   "notEncoded": [

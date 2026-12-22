@@ -1,6 +1,7 @@
 // Spawned controls for the design-token class-scan guard (#1677 PR B). Run:
 //   node --test .claude/hooks/check-design-tokens.test.mjs
 // Fixtures live under a throwaway `apps/web/<dir>/` tree so the guard's path scope applies.
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'

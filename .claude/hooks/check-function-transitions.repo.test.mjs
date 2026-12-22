@@ -2,6 +2,7 @@
 //
 // R-MIG-03: the real transitions list parses and each entry is complete. No database.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'

@@ -15,6 +15,7 @@
 // `run-mutations.mutations.json` — `--coverage` is the check, not this sentence; a few smoke
 // tests carry neither and claim no coverage.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'

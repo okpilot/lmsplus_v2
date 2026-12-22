@@ -13,6 +13,7 @@
 //
 // Every case is MUTATION-PINNED: the opening comment names the break that turns THAT test red.
 
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

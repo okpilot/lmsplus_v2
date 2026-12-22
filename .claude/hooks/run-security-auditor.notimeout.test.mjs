@@ -1,5 +1,6 @@
 // #1202: run-security-auditor.sh fails closed when no `timeout` binary exists.
 // Run: node --test .claude/hooks/run-security-auditor.notimeout.test.mjs
+import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {
