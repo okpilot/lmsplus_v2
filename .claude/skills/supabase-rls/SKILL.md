@@ -57,31 +57,42 @@ Deliberate exceptions exist, so verify the table before adding it. `quiz_session
 still read soft-deleted sessions for report access — and `flagged_questions` filters in app code
 instead (`docs/database.md` §3). Adding the filter to either would break a shipped flow.
 
-Inside a SECURITY DEFINER function the filter is both the default AND the only enforcement left —
-those RPCs run as `postgres`, which holds `BYPASSRLS`, so RLS is never evaluated. `docs/security.md`
-§15 carries these exceptions: reads bounded by an immutable, write-once ID column (e.g. the
-frozen `quiz_sessions.config.question_ids`; any new instance cites that column at the call site);
-syllabus-parent reads of `easa_subjects`/`easa_topics`/`easa_subtopics` (§15 (d)); the aggregate group member-count read of `users` in `get_student_groups_with_counts` (§15 (e)); sitting-RPC reads of `users` (§15 (f)); and sitting reads of cancelled `exam_sittings` (§15 (g)); own-row reads of the edit/delete writers named in docs/security.md §15 (h). Shipped RPCs under
-any of them are not violations.
+Inside a SECURITY DEFINER function: R-FN-05 below. Exceptions: `docs/security.md` §15.
 
 ## RPC pattern (SECURITY DEFINER)
 ```sql
-CREATE OR REPLACE FUNCTION get_quiz_questions(p_session_id UUID)
+-- The definer function: private schema, checks the caller itself.
+CREATE FUNCTION private.get_example(p_session_id UUID)
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-  v_student_id UUID := auth.uid(); -- manual auth check
+  v_student_id UUID := auth.uid();
 BEGIN
   IF v_student_id IS NULL THEN
-    RAISE EXCEPTION 'Not authenticated';
+    RAISE EXCEPTION 'not_authenticated';
   END IF;
-  -- strip correct answers from options
-  -- ...
+  IF NOT (SELECT private.is_active_user()) THEN
+    RAISE EXCEPTION 'user_not_found_or_inactive'; -- the token of the function family (R-FN-04)
+  END IF;
+  -- reads: scope by v_student_id, AND deleted_at IS NULL (R-FN-05); never return an answer key
+  RETURN '{}'::jsonb;
 END;
 $$;
+REVOKE EXECUTE ON FUNCTION private.get_example(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.get_example(UUID) TO authenticated;
+
+-- The wrapper: the only part the API exposes, with the caller's rights.
+CREATE FUNCTION public.get_example(p_session_id UUID)
+RETURNS JSONB
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path = ''
+AS $$ SELECT private.get_example(p_session_id) $$;
+REVOKE EXECUTE ON FUNCTION public.get_example(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_example(UUID) TO authenticated;
 ```
 
 ## Multi-tenant isolation
@@ -157,7 +168,7 @@ Sources: https://supabase.com/docs/guides/deployment/database-migrations (files 
 ### R-MIG-05 Run every new function before push
 Rule: Before push, apply a new or edited migration to the local database and run each new or changed function once. Procedural code is checked only when it runs.
 Why: A missing conflict index, an ambiguous name or a bad cast fails only at run time.
-Check: existing check: CHK-DB-09 (step "Database lint", job `migration-test`, `.github/workflows/e2e.yml`): `supabase db lint --local --fail-on error` after the clean reset. `packages/db/src/__integration__/definer-caller-refusal.integration.test.ts` calls each user-callable SECURITY DEFINER function in `public` as a caller with no login and as a deactivated caller. No check proves that a test runs each new or changed function. Errors seen: `42P10` (`ON CONFLICT` supports only NOT DEFERRABLE constraints and unique indexes as arbiters), `42702` (alias tables in `RETURNS TABLE` functions), `42804` (keep `::int` on aggregates), `23502` (coalesce NULLs), `23P01` (a `unique_violation` handler does not catch an exclusion constraint).
+Check: existing check: CHK-DB-09 (step "Database lint", job `migration-test`, `.github/workflows/e2e.yml`): `supabase db lint --local --fail-on error` after the clean reset. `packages/db/src/__integration__/definer-caller-refusal.integration.test.ts` calls each user-callable SECURITY DEFINER function in `public` and `private` as a caller with no sign-in and as a deactivated caller. No check proves that a test runs each new or changed function. Errors seen: `42P10` (`ON CONFLICT` supports only NOT DEFERRABLE constraints and unique indexes as arbiters), `42702` (alias tables in `RETURNS TABLE` functions), `42804` (keep `::int` on aggregates), `23502` (coalesce NULLs), `23P01` (a `unique_violation` handler does not catch an exclusion constraint).
 Derive: none
 Sources: https://www.postgresql.org/docs/17/sql-insert.html; https://www.postgresql.org/docs/17/errcodes-appendix.html ("23P01 exclusion_violation" is its own row, apart from `unique_violation`)
 
@@ -167,3 +178,106 @@ Why: Stale types hide schema changes from the compiler.
 Check: existing check: CHK-DB-04 (step "Verify generated DB types are committed", job `integration-tests`, `.github/workflows/e2e.yml`). Command `pnpm db:types`; CLI pinned to CI's version.
 Derive: none
 Sources: https://supabase.com/docs/guides/api/rest/generating-types (`supabase gen types typescript`); CI step "Verify generated DB types are committed", job `integration-tests`, `.github/workflows/e2e.yml`
+
+## Function rules (R-FN)
+
+### R-FN-01 Prefer caller rights
+Rule: A database function runs with definer rights only when its task needs access that row rules block. Every other function runs with caller rights.
+Why: Caller rights keep row rules in force.
+Check: not mechanisable: whether a task needs definer rights is judgement.
+Derive: `SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.prosecdef`
+Sources: https://supabase.com/docs/guides/database/functions ("Prefer `security invoker`, which is also the default."); https://www.postgresql.org/docs/current/sql-createfunction.html
+
+### R-FN-02 A new definer function is kept in the private schema behind a wrapper
+Rule: A new definer function is kept in the private schema. The API exposes only a thin caller-rights wrapper. Definer functions already in the public schema move later.
+Why: A definer function in an exposed schema is callable by every client; the database vendor advises against it.
+Check: new check: a definer function in `public` that is not on a known list fails, and the list only shrinks (#2292). #2260 moves the functions that are in `public` today.
+Derive: `SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef`
+Sources: https://supabase.com/docs/guides/api/securing-your-api ("Internal tables and helper functions remain in schemas that aren't exposed"); https://supabase.com/docs/guides/observability/advisors?queryGroups=lint&lint=0029_authenticated_security_definer_function_executable (also allows an intentional exposed function; this rule is stricter)
+- After #2260 the caller-refusal test (R-FN-03) calls the wrapper, not the private function.
+- Review: these changes also make a new definer function: a caller-rights function gets definer rights, also by `ALTER FUNCTION`; a definer function moves into `public`.
+- Review: a function is old only when its latest definition before the change stands in schema `public` and is `SECURITY DEFINER`. Every other function is new.
+- Review: search `supabase/migrations/` with Grep, case-insensitive: `CREATE (OR REPLACE )?FUNCTION (public\.)?<name>\b`. Open the latest match from before the change. Then look for a later `ALTER FUNCTION` that changes the schema or the security mode, and for a later `DROP FUNCTION` with no new `CREATE`.
+- Review: the auditor has the branch on disk, so a match can be part of the change. In a migration that the diff edits, the `-` lines and the unchanged lines are the old definition, and the `+` lines do not count. A line that the diff does not show did not change: read it in the file.
+- Review: the CI reviewer has the base on disk, so each match there is from before the change.
+- Review: compare the argument types too (`.claude/skills/review-gate/agent-workflow.md` § "name EVERY supersession form").
+- Review: a `CREATE OR REPLACE` of an old function with the same argument types is not a breach (#2260).
+- Review: a new signature that takes the place of an old function is not a breach (#2260) in two cases: the same migration drops the old signature, or `.claude/function-transitions.json` has the entry for it (R-MIG-03, CHK-DB-07). A second signature with neither is a new definer function.
+
+### R-FN-03 Every client-runnable function checks the caller
+Rule: Every definer function sets `search_path = public, pg_temp`. Every trigger function and internal function sets a fixed search path. A definer function that a signed-in user can run, alone or through a wrapper, refuses a caller with no sign-in. It refuses in its own body or through a guard; a check function returns false or nothing instead.
+Why: A definer function skips row rules, so it must check the caller itself.
+Check: existing check: CHK-DB-10 (step "Verify SECURITY DEFINER functions set search_path = public, pg_temp", job `migration-test`, `.github/workflows/e2e.yml`) covers the path of definer functions in `public` and `private`. `packages/db/src/__integration__/definer-caller-refusal.integration.test.ts` calls each user-callable definer function in `public` and `private` with no sign-in. Not covered yet (#2292): the path of trigger and internal functions.
+Derive: `SELECT p.oid::regprocedure, p.proconfig, has_function_privilege('authenticated', p.oid, 'EXECUTE') FROM pg_proc p WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND (p.prosecdef OR p.prorettype = 'trigger'::regtype)`
+Sources: https://www.postgresql.org/docs/current/sql-createfunction.html ("Writing SECURITY DEFINER Functions Safely"); https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html ("Validate the Permissions on Every Request"); Decision 251
+- A trigger function with EXECUTE revoked from PUBLIC, `anon` and `authenticated` needs no sign-in check (Decision 251). An internal function needs none either.
+- A wrapper is the caller-rights function of R-FN-02. An internal function: EXECUTE is revoked from PUBLIC, `anon` and `authenticated`, and each function that a user runs to reach it refuses a caller with no sign-in. A trigger or another internal function may stand between them. When a direct table write fires the trigger, the grants and row rules of that table refuse a write with no sign-in.
+- A check function tells a row rule or another function what the caller may do, and `ANSWERS_FALSE` or `ANSWERS_NOTHING` in `definer-caller-refusal.integration.test.ts` names it. A function that returns data to a client is not a check function; it raises. A check function whose answer only closes data may also answer a deactivated caller; `ANSWERS_DEACTIVATED` in the same test names it. A new name in one of these lists is a review point: the reviewer checks that it fits this definition.
+- Supabase advises an empty `search_path`; definer functions in this repo use `public, pg_temp`, the form of the PostgreSQL page. A caller-rights trigger function may use `public` alone, because that path is fixed too. A caller-rights wrapper uses an empty path and full names, as in the example of § RPC pattern.
+- Review: look at the top of the body for an `auth.uid()` null check that raises, or for a call to a guard that raises. Flag a definer function with neither, unless it is a trigger function, an internal function or a check function as these bullets define them. The search path has no such exemption.
+- Review: a trigger function or an internal function has the exemption only with its own revoke. A new function needs one, and so does a function made again after a `DROP`. `CREATE OR REPLACE` keeps the rights.
+- Review: when the diff has no revoke, search `supabase/migrations/` for an earlier one. It counts only when it names that signature, covers the three roles and stands after the last new `CREATE` of the function. A later `GRANT` of EXECUTE to one of the roles cancels it.
+- Review: a revoke on all functions of a schema does not count.
+- Review: an entry is a function that a user runs, or a table write that fires a trigger, to reach an internal function. Flag the internal function when an entry does not refuse a caller with no sign-in. When the entry is not in the diff, search `supabase/migrations/` for it.
+
+### R-FN-04 One guard per function family
+Rule: A new function in a function family calls the family guard and uses the family's error token. A guard that a sibling has and the new one lacks is a defect. A new guard class goes to every function of the family at once.
+Why: A missing guard on one sibling is the most common defect here.
+Check: new check: a map from function to required guard (#2292). Until then compare by hand with the guard table and the justified exceptions in `docs/security.md` §11c.
+Derive: `SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.prosrc ~ 'user not found or inactive|user_not_found_or_inactive'`
+Sources: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html ("Validate the Permissions on Every Request"); `docs/security.md` §11c
+- This rule covers definer functions. `docs/security.md` §11c, "Scope bound", says when a caller-rights function needs no gate by hand.
+- The family guard may hold the active-user gate. Without such a guard, a new function calls `(select private.is_active_user())` itself and raises the family's token when the answer is false. An inline gate that exists stays.
+- The rule holds also for a definer function that you rewrite or extend. Compare it with every sibling before you commit.
+- Review: look first for a missing active-user gate on a function that reads or writes for one caller, when its siblings have the gate. An inline form of the guard table in `docs/security.md` §11c counts in a function that exists.
+- Review: the two spellings of the active-user token are both correct. Flag only a token that differs from the family's token.
+
+### R-FN-05 Definer reads filter deleted rows
+Rule: Inside a definer function, a read of a soft-deletable table hides deleted rows by default, also a lookup that feeds an event. A read may see deleted rows only when its purpose needs the history. It names that purpose in an inline comment, and the Check lists the purposes.
+Why: Row rules do not run inside a definer function.
+Check: new check: a test that definer reads hide deleted rows (#2292). The purposes that may see deleted rows are the exceptions in `docs/security.md` §15 (write-once column, (d) to (h) and (j)), the one list; a new purpose is a rule change that the product owner approves.
+Derive: none
+Sources: https://www.postgresql.org/docs/current/sql-createfunction.html (a definer function runs with the privileges of its owner); `docs/security.md` §15
+- Review: check each read in each definer function that the diff adds or changes. Flag a read of a soft-deletable table with no `deleted_at IS NULL` that no exception covers.
+- Review: a table is soft-deletable when it has a `deleted_at` column in `packages/db/src/types.ts` and `docs/database.md` §3 does not name it as hard delete by design (`question_comments` has the column, but it is hard delete by design, so it is not soft-deletable). Derive this each time, with the columns that the diff adds or drops. Never flag a read of another table.
+- Review: read §15 each time. Accept an exception only with every condition that §15 sets for it. A write-once read also needs its function named in §15.
+- Review: the CI reviewer reads the lines of §15 that the diff changes too.
+- Review: check each subquery of an `INSERT INTO audit_events` by itself: a user, session, question or membership lookup for `actor_id`, `actor_role` or a session-derived column. The sign-in check of the function does not cover it.
+
+### R-FN-06 A write across tables is one function
+Rule: A write that changes two or more tables runs in one database function. Use a function also for logic that must be the same for every client.
+Why: The client library has no transactions.
+Check: not mechanisable: which calls form one operation is intent.
+Derive: none
+Sources: https://www.postgresql.org/docs/current/tutorial-transactions.html ("bundles multiple steps into a single, all-or-nothing operation"); https://docs.postgrest.org/en/stable/references/transactions.html ("every request to an API resource runs inside a transaction"; a failure rolls it back)
+- Review: flag a Server Action or Route Handler that inserts or updates rows in two or more tables with separate calls. The fix is one `LANGUAGE plpgsql` function.
+
+### R-FN-07 A retry gives the same result
+Rule: A change that a client can retry leaves the same data state on a retry. A retry returns the first result or a fixed already-done token. Where the change writes an event record, each try may write its own.
+Why: Networks repeat requests.
+Check: not mechanisable: which change a client can retry is design. Forms: `ON CONFLICT`; a unique index with a handled `unique_violation`; a replay of the stored result, when a unique index or a lock on the parent row makes the lookup and the write happen one at a time.
+Derive: none
+Sources: https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2 (idempotent: many identical requests have the same intended effect as one; the server may log each request; the response may differ); https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/; https://www.postgresql.org/docs/current/sql-insert.html (`ON CONFLICT DO UPDATE` is atomic)
+- Review: flag an `INSERT` into a mutable table that has none of the forms in the Check line. Never flag an `INSERT` into an immutable table (`student_responses`, `quiz_session_answers`, `audit_events`).
+
+### R-FN-08 List functions are bounded
+Rule: A new list function that a caller can page takes a page size and caps it at the row cap. It sorts only by a key from a fixed list, and a unique last key makes the order the same each time. A read whose rows can pass the server row cap is read page by page.
+Why: Silent truncation and caller-controlled sorting.
+Check: new check: a list of set-returning `public` functions without a row bound that only shrinks (#2292). Functions from before this rule: #2293. Row cap: `max_rows` in `supabase/config.toml`; pager: `fetchAllRpcRows` in `apps/web/lib/supabase-rpc.ts`.
+Derive: `grep -n max_rows supabase/config.toml`
+Sources: https://docs.postgrest.org/en/stable/references/configuration.html (`db-max-rows`: "A hard limit to the number of rows PostgREST will fetch from a view, table, or function"); https://www.postgresql.org/docs/current/queries-limit.html (with `LIMIT`, an `ORDER BY` "that constrains the result rows into a unique order"); https://www.postgresql.org/docs/current/plpgsql-statements.html (names in dynamic SQL)
+
+### R-FN-09 A function in a check constraint never raises
+Rule: A function used in a check constraint never raises on bad input. It answers false to refuse the row. A NULL answer lets the row pass, so use it only on purpose. A limit the app also checks has the same value in both places.
+Why: A raise breaks writes; two limits drift.
+Check: new check: every function that a CHECK constraint uses is immutable and never raises (#2292). `packages/db/src/__integration__/check-constraint-diagram-config.integration.test.ts` proves it for the diagram function only.
+Derive: `SELECT DISTINCT p.oid::regprocedure, p.provolatile FROM pg_constraint c JOIN pg_depend d ON d.objid = c.oid AND d.classid = 'pg_constraint'::regclass AND d.refclassid = 'pg_proc'::regclass JOIN pg_proc p ON p.oid = d.refobjid WHERE c.contype = 'c' AND c.connamespace = 'public'::regnamespace`
+Sources: https://www.postgresql.org/docs/current/ddl-constraints.html ("a check constraint is satisfied if the check expression evaluates to true or the null value")
+- A change to a function that a CHECK uses drops and re-adds the constraint, so old rows are checked again (same ddl-constraints page).
+
+### R-FN-10 Function rights are given on purpose
+Rule: No function in `public` or `private` gives EXECUTE to PUBLIC or `anon`. No definer function is STRICT, so its body always runs.
+Why: PostgreSQL gives EXECUTE to PUBLIC by default, and a STRICT function skips its body, with its caller check, on a NULL argument.
+Check: existing check: CHK-DB-11 (step "Verify anon/authenticated table and function privileges match least-privilege grants", job `migration-test`, `.github/workflows/e2e.yml`) fails when `anon`, directly or through PUBLIC, can run a function in `public`. Not covered yet (#2292): functions in `private`, and STRICT definer functions.
+Derive: `SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace IN ('public'::regnamespace,'private'::regnamespace) AND p.prokind IN ('f','p') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e') AND (p.proacl IS NULL OR has_function_privilege('anon', p.oid, 'EXECUTE') OR EXISTS (SELECT 1 FROM aclexplode(p.proacl) a WHERE a.grantee = 0) OR (p.prosecdef AND p.proisstrict))`
+Sources: https://www.postgresql.org/docs/current/sql-createfunction.html ("by default, execute privilege is granted to PUBLIC"; a STRICT function "is not executed when there are null arguments"); https://supabase.com/docs/guides/database/functions

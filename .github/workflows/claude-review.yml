@@ -86,6 +86,7 @@ jobs:
             - `docs/security.md` — the binding security reference
             - `.claude/rules/security.md` — its quick summary
             - `docs/database.md` — the binding schema and RPC reference
+            - `.claude/skills/supabase-rls/SKILL.md` — migration and database function rules
             - `.github/review/security-rules.md` — per-path security checks; a violation is CRITICAL
 
             If `.github/review/security-rules.md` is absent on disk, write

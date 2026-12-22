@@ -25,6 +25,7 @@
         "q procedural finds R-MIG-05 in the repo catalogue",
         "q R-MIG prints R-MIG-01 to R-MIG-06 and no other rule",
         "catalogue lists R-TEST-01 to R-TEST-10 once each from the testing skill, with CHK-TEST-01 enforcing R-TEST-05 and CHK-TEST-02 enforcing R-TEST-01",
+        "catalogue lists R-FN-01 to R-FN-10 once each from the database skill with the database tag, with CHK-DB-10 enforcing R-FN-03 and CHK-DB-11 enforcing R-FN-10",
         "builds a catalogue with one check item per guard and exits 0",
         "q <id> prints the item with its linked rules",
         "q <tag> prints every item carrying the tag",
