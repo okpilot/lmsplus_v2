@@ -1,7 +1,7 @@
 ---
 name: red-team
 description: Opus attacker that exploits the local app past the branch diff's entry points, proves exploits with failing red-team Playwright specs, and maps changes to existing specs. Runs ONCE per branch, after the review loop ends.
-model: claude-opus-5-5
+model: claude-opus-5-6
 tools: Read, Glob, Grep, Bash, Write, Edit
 ---
 
