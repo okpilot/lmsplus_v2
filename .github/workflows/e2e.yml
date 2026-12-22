@@ -116,6 +116,7 @@ jobs:
       # authenticated holds TRUNCATE/REFERENCES/TRIGGER/MAINTAIN, on any public relation
       # or postgres default privilege, or anon holds EXECUTE on any public function
       # (mig 20260925000400, any owner).
+      # Check-id: CHK-DB-11 — Fails CI when anon can run a public function or a table grant exceeds the kept allowlist
       - name: Verify anon/authenticated table and function privileges match least-privilege grants
         run: |
           set -euo pipefail
@@ -269,6 +270,7 @@ jobs:
           echo "OK: anon holds no table or function privilege, authenticated's INSERT/UPDATE/DELETE set matches the kept allowlist exactly and holds no TRUNCATE/REFERENCES/TRIGGER/MAINTAIN, on any public table/view, function or default privilege ($TABLE_COUNT tables/views, $FN_COUNT functions checked); a new postgres-owned function defaults to authenticated EXECUTE, anon none"
 
       # SECURITY DEFINER functions in public/private must SET search_path = public, pg_temp exactly (#1611).
+      # Check-id: CHK-DB-10 — Fails CI when a definer function has a search_path other than public, pg_temp
       - name: Verify SECURITY DEFINER functions set search_path = public, pg_temp
         run: bash .github/scripts/check-definer-search-path.sh
 

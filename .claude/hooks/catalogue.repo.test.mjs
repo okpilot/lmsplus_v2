@@ -244,3 +244,22 @@ test('catalogue lists R-TEST-01 to R-TEST-10 once each from the testing skill, w
     'CHK-TEST-02 does not enforce R-TEST-01',
   )
 })
+
+const FN_IDS = Array.from({ length: 10 }, (_, i) => `R-FN-${String(i + 1).padStart(2, '0')}`)
+
+// MUTATION: the build blocks on every input
+// GROUP: catalogue-always-blocks
+test('catalogue lists R-FN-01 to R-FN-10 once each from the database skill with the database tag, with CHK-DB-10 enforcing R-FN-03 and CHK-DB-11 enforcing R-FN-10', () => {
+  const cat = buildRepo()
+  for (const id of FN_IDS) {
+    const rules = cat.rules.filter((r) => r.id === id)
+    assert.equal(rules.length, 1, `${id} appears ${rules.length} times`)
+    assert.equal(rules[0].file, DB_SKILL)
+    assert.ok(rules[0].tags.includes('database'), `${id} tags: ${rules[0].tags}`)
+  }
+  const chk = (id) => cat.checks.find((c) => c.id === id)
+  assert.ok(chk('CHK-DB-10'), 'no CHK-DB-10')
+  assert.ok(chk('CHK-DB-11'), 'no CHK-DB-11')
+  assert.ok(chk('CHK-DB-10').enforces.includes('R-FN-03'), 'CHK-DB-10 does not enforce R-FN-03')
+  assert.ok(chk('CHK-DB-11').enforces.includes('R-FN-10'), 'CHK-DB-11 does not enforce R-FN-10')
+})

@@ -47,7 +47,7 @@ TypeScript source. Enforce:
 ## `packages/db/src/**/*.ts`
 
 Database utility (SECURITY CRITICAL). Enforce:
-- SECURITY DEFINER RPCs must have manual auth.uid() check + SET search_path = public, pg_temp (trigger functions with EXECUTE revoked from PUBLIC, anon and authenticated: search_path only).
+- Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER RPC without a manual auth.uid() check + SET search_path = public, pg_temp (trigger functions with EXECUTE revoked from PUBLIC, anon and authenticated: search_path only).
 - No hard DELETE anywhere — always UPDATE SET deleted_at = now(),
   except the hard-delete-by-design exceptions derived in docs/database.md §3.
   EXCEPTION: packages/db/src/__integration__/** teardown helpers
@@ -143,12 +143,11 @@ Database migration (SECURITY AUDIT). Enforce:
 - audit_events is append-only. No PERMITTING UPDATE/DELETE policy. Ever. (It does carry
   audit_no_update / audit_no_delete USING (false); those match zero rows and are not the
   denial mechanism — the absence of a permitting policy is.)
-- SECURITY DEFINER functions: auth.uid() check + SET search_path = public, pg_temp (trigger functions with EXECUTE revoked from PUBLIC, anon and authenticated: search_path only).
-- Audit-event INSERT subqueries: every INSERT INTO audit_events block inside a
-  SECURITY DEFINER function must filter deleted_at IS NULL on any user, session,
-  question or membership FK lookup used to populate actor_id, actor_role, or
-  session-derived columns. The outer auth guard does not cover these independent
-  subqueries. Flag any INSERT INTO audit_events subquery missing AND deleted_at IS NULL.
+- Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER function without an auth.uid() check + SET search_path = public, pg_temp (trigger functions with EXECUTE revoked from PUBLIC, anon and authenticated: search_path only).
+- Audit-event INSERT subqueries: flag a breach of R-FN-05 (`.claude/skills/supabase-rls/SKILL.md`) in any
+  lookup that docs/security.md §15 "Audit-event INSERT subqueries" names. The outer auth guard
+  does not cover these independent subqueries. Flag any INSERT INTO audit_events subquery
+  missing AND deleted_at IS NULL.
 - Multi-policy RLS table reads: when a SECURITY INVOKER/DEFINER function reads a
   table with more than one permissive SELECT policy and returns the caller's OWN rows,
   it must scope the SELECT explicitly: WHERE <owner_col> = (select auth.uid()), or
@@ -168,41 +167,18 @@ Database migration (SECURITY AUDIT). Enforce:
   20261130000850) is security_invoker; readers over it keep the explicit
   student_id = (select auth.uid()) scope. Flag any CREATE VIEW over a student table
   without security_invoker = true.
-- SECURITY DEFINER soft-delete SELECT filter: every SELECT inside a SECURITY DEFINER
-  function must filter AND deleted_at IS NULL on soft-deletable tables. These functions
-  are owned by postgres, which holds BYPASSRLS, so RLS is not evaluated at all and the
-  soft-delete filter must be replicated manually in every query. (SECURITY DEFINER ALONE
-  does not bypass RLS — it re-runs as the owner, and under FORCE ROW LEVEL SECURITY not
-  even the owner is exempt; the bypass comes from the owner's BYPASSRLS attribute.) Write-once carve-out: SELECTs fetching records by IDs
-  stored in an immutable, write-once column may omit the filter. Examples include
-  (docs/security.md §15 is the authoritative list, not this enumeration): (a) finish_quiz_session (via _grade_session_progress and _score_graded_session),
-  check_quiz_answer, check_non_mc_answer, and save_quiz_answer reading
-  questions via quiz_sessions.config.question_ids (written once at session start), and
-  get_restored_feedback reading questions via the same frozen config.question_ids for the
-  caller's answered progress rows of an open practice session only;
-  (b) get_vfr_rt_exam_questions and get_vfr_rt_exam_results reading questions via the
-  same frozen config.question_ids, with IDs derived server-side from the caller-owned
-  session row, never from client input; (c) get_report_correct_options,
-  get_admin_report_correct_options, get_report_answer_keys,
-  get_admin_report_answer_keys, get_report_explanations, and finish_quiz_session's results join, reading questions via
-  quiz_session_answers.question_id — a write-once FK on the immutable, append-only
-  quiz_session_answers table. quiz_sessions.config.question_ids is write-once via
-  trg_quiz_sessions_immutable_columns (mig 079); quiz_session_answers.question_id via the
-  absence of any permitting UPDATE or DELETE policy. Any new write-once carve-out
-  instance must (a) cite the immutable write-once column, (b) include that citation in
-  an inline comment at the call site, and (c) cross-reference docs/database.md §3
-  "Scoring Soft-Deleted Questions" (per docs/security.md §15). Syllabus-parent carve-out (docs/security.md §15 (d)): a read of
-  easa_subjects/easa_topics/easa_subtopics may omit the filter only as (i) the FK parent of a live
-  row — question, exam config, or a distribution of a live exam config (a lookup by code, e.g. parts_config topic codes, still filters), (ii) a history name lookup, (iii) set_user_enrolments sweeping a course's subjects, or
-  (iv) private.accessible_subject_ids() membership; it names the case inline, and a read that
-  LISTS syllabus rows still filters; (a)-(c) above do not apply to it. Flag any SECURITY DEFINER
+- SECURITY DEFINER soft-delete SELECT filter: flag a breach of R-FN-05
+  (`.claude/skills/supabase-rls/SKILL.md`). The exceptions and their conditions are in
+  docs/security.md §15, the authoritative list. Flag any SECURITY DEFINER
   SELECT on a soft-deletable table missing AND deleted_at IS NULL that lacks a cited
   write-once carve-out or a named §15 (d)/(e)/(f)/(g)/(h) case, and flag any write-once carve-out missing the docs/database.md §3 cross-reference.
-  Member-count carve-out (docs/security.md §15 (e)): get_student_groups_with_counts may read users without the filter to count deactivated group members (admin-gated, org-scoped, aggregate counts only, named inline).
-  Sitting carve-out (docs/security.md §15 (f)): sitting RPCs may read users without the filter for the purposes §15 (f) lists (admin-gated, org-scoped, named inline).
-  Cancelled-sitting carve-out (docs/security.md §15 (g)): sitting reads may reach a cancelled (soft-deleted) exam_sittings row without the filter (admin-gated, org-scoped, named inline).
-  Carve-out for the edit/delete writers named in docs/security.md §15 (h): they may read their own target row by id without the filter, only to raise <x>_not_found after the author check (org-scoped, named inline).
-  (security.md §9 / docs/security.md §15; docs/database.md §3.)
+  Any new write-once carve-out
+  instance must (a) cite the immutable write-once column, (b) include that citation in
+  an inline comment at the call site, and (c) cross-reference docs/database.md §3
+  "Scoring Soft-Deleted Questions" (per docs/security.md §15).
+  A §15 (h) writer may read its own target row by id without the filter, only to raise <x>_not_found after the author check (org-scoped, named inline).
+  Flag a restore RPC (docs/security.md §15 (i)) too: the orchestrator confirms its documented intent.
+  (docs/database.md §3.)
 
 ## `supabase/migrations/*.sql`
 
@@ -264,31 +240,17 @@ Database migration (SECURITY AUDIT), continued. Enforce:
   `void_sitting_code` and `void_internal_exam_code`. Notice readers key on `sitting_cancelled`,
   so flag any new RPC that writes a caller-supplied `void_reason` without the same refusal.
 - Sibling SECURITY DEFINER RPC guard-set consistency: when a migration adds or
-  rewrites a SECURITY DEFINER function, compare its guard set against the siblings
-  in its feature family. A guard present in any sibling and absent here is a GAP.
+  rewrites a SECURITY DEFINER function, flag a breach of R-FN-04
+  (`.claude/skills/supabase-rls/SKILL.md`). The guard table, justified exceptions, token
+  families and scope bound are in docs/security.md §11c. A guard present in any sibling
+  and absent here is a GAP.
   Especially flag a MISSING active-user / soft-deleted-caller gate — a `PERFORM 1`
   or (the common codebase form) a `SELECT … INTO … FROM users WHERE id = <uid> AND
-  deleted_at IS NULL; IF NOT FOUND THEN RAISE 'user not found or inactive'` that
+  deleted_at IS NULL; IF NOT FOUND THEN RAISE` that
   also captures org_id/role — on a per-caller read/write RPC whose siblings have it; it
-  leaks data/answer-keys to a deactivated account with a live JWT. Justified
-  exceptions: is_admin()-gated admin/org-wide RPCs (no per-caller scoping);
-  functions reading no soft-deletable table; functions with no audit_events INSERT.
-  The RAISE token spelling splits by RPC family and BOTH are correct — as of
-  2026-09-01 the exam-session / report / batch-submit family, the internal-exam
-  student reads and the analytics readers all raise the space-separated
-  'user not found or inactive', while the VFR-RT / quiz-question-serving family
-  raises 'user_not_found_or_inactive'. Both families are OPEN and keep gaining
-  members, so treat this as an as-of list, not a census. Do NOT flag either
-  spelling as wrong; flag only a MISMATCH with the family the function belongs to. This rule covers SECURITY DEFINER
-  functions only: a SECURITY INVOKER function has RLS evaluated for it and needs no
-  manual gate when every table it reads carries a <table>_select_active_caller
-  policy or is reached through users (a new student-owned table gets that
-  policy): RESTRICTIVE SELECT policies on private.is_active_user() cover the
-  student-owned tables and tenant_isolation covers questions (Decision 151). New
-  policies and functions use (select private.is_active_user()); a SECURITY
-  DEFINER caller still RAISEs its family's active-user token when it is false;
-  existing inline gates stay.
-  (security.md rule 12 / docs/security.md §11c; precedent #856, gaps #883.)
+  leaks data/answer-keys to a deactivated account with a live JWT.
+  The RAISE token spelling splits by RPC family and BOTH are correct. Do NOT flag either
+  spelling as wrong; flag only a MISMATCH with the family the function belongs to.
 - Single-active-session invariant (docs/security.md §11d): any NEW start-session RPC
   that INSERTs an active quiz_sessions row (ended_at IS NULL, any mode) must first
   soft-delete the caller's own abandoned 'discovery' row (the documented §11d

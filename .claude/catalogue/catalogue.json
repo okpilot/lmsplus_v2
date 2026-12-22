@@ -118,6 +118,30 @@
       "enforces": ["R-MIG-05"]
     },
     {
+      "id": "CHK-DB-10",
+      "description": "Fails CI when a definer function has a search_path other than public, pg_temp",
+      "file": ".github/workflows/e2e.yml#job:migration-test/step:Verify SECURITY DEFINER functions set search_path = public, pg_temp",
+      "kind": "workflow-step",
+      "runs": [
+        ".github/workflows/e2e.yml#job:migration-test/step:Verify SECURITY DEFINER functions set search_path = public, pg_temp"
+      ],
+      "tests": [],
+      "tags": ["database"],
+      "enforces": ["R-FN-03"]
+    },
+    {
+      "id": "CHK-DB-11",
+      "description": "Fails CI when anon can run a public function or a table grant exceeds the kept allowlist",
+      "file": ".github/workflows/e2e.yml#job:migration-test/step:Verify anon/authenticated table and function privileges match least-privilege grants",
+      "kind": "workflow-step",
+      "runs": [
+        ".github/workflows/e2e.yml#job:migration-test/step:Verify anon/authenticated table and function privileges match least-privilege grants"
+      ],
+      "tests": [],
+      "tags": ["database"],
+      "enforces": ["R-FN-10"]
+    },
+    {
       "id": "CHK-DOC-01",
       "description": "Blocks a file path written in prose that does not resolve",
       "file": ".claude/hooks/check-prose-paths.mjs",
@@ -405,11 +429,111 @@
   ],
   "rules": [
     {
+      "id": "R-FN-01",
+      "title": "Prefer caller rights",
+      "rule": "A database function runs with definer rights only when its task needs access that row rules block. Every other function runs with caller rights.",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 168,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-FN-02",
+      "title": "A new definer function is kept in the private schema behind a wrapper",
+      "rule": "A new definer function is kept in the private schema. The API exposes only a thin caller-rights wrapper. Definer functions already in the public schema move later.",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 175,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-FN-03",
+      "title": "Every client-runnable function checks the caller",
+      "rule": "Every definer function sets `search_path = public, pg_temp`. Every trigger function and internal function sets a fixed search path. A definer function that a signed-in user can run, alone or through a wrapper, refuses a caller with no sign-in. It refuses in its own body or through a guard; a check function returns false or nothing instead.",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 183,
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-10"],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-FN-04",
+      "title": "One guard per function family",
+      "rule": "A new function in a function family calls the family guard and uses the family's error token. A guard that a sibling has and the new one lacks is a defect. A new guard class goes to every function of the family at once.",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 192,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-FN-05",
+      "title": "Definer reads filter deleted rows",
+      "rule": "Inside a definer function, a read of a soft-deletable table hides deleted rows by default, also a lookup that feeds an event. A read may see deleted rows only when its purpose needs the history. It names that purpose in an inline comment, and the Check lists the purposes.",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 199,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-FN-06",
+      "title": "A write across tables is one function",
+      "rule": "A write that changes two or more tables runs in one database function. Use a function also for logic that must be the same for every client.",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 206,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-FN-07",
+      "title": "A retry gives the same result",
+      "rule": "A change that a client can retry leaves the same data state on a retry. A retry returns the first result or a fixed already-done token. Where the change writes an event record, each try may write its own.",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 213,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-FN-08",
+      "title": "List functions are bounded",
+      "rule": "A new list function that a caller can page takes a page size and caps it at the row cap. It sorts only by a key from a fixed list, and a unique last key makes the order the same each time. A read whose rows can pass the server row cap is read page by page.",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 220,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-FN-09",
+      "title": "A function in a check constraint never raises",
+      "rule": "A function used in a check constraint never raises on bad input. It answers false to refuse the row. A NULL answer lets the row pass, so use it only on purpose. A limit the app also checks has the same value in both places.",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 227,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-FN-10",
+      "title": "Function rights are given on purpose",
+      "rule": "No function in `public` or `private` gives EXECUTE to PUBLIC or `anon`. No definer function is STRICT, so its body always runs.",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 235,
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-11"],
+      "tags": ["database"]
+    },
+    {
       "id": "R-MIG-01",
       "title": "A merged migration is never edited",
       "rule": "A migration on the main branch is never edited or deleted; write a new one. A migration not yet merged can be edited, and then the local database is reset and seeded again.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 129,
+      "line": 124,
       "checkStatus": "existing",
       "checks": ["CHK-DB-05"],
       "tags": ["database"]
@@ -419,7 +543,7 @@
       "title": "Rename or retype a column in steps",
       "rule": "Never rename a column or change its type in one step. Change it by expand/contract (Decision 318): the old and the new column both work until no app code uses the old one, and no write is lost in between. Move every dependent (policy, index, constraint, view, function) to the new column before the old one is dropped.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 136,
+      "line": 131,
       "checkStatus": "existing",
       "checks": ["CHK-DB-06"],
       "tags": ["database"]
@@ -429,7 +553,7 @@
       "title": "Change a function signature beside the old one",
       "rule": "Change a function signature by expand/contract (Decision 318): callers of the old signature keep working until none remain. A return-type change needs a new function name; `CREATE OR REPLACE` cannot change it. A security fix removes or revokes the old version in the same migration. A recreated or new function keeps the old function's privileges, including its revokes, and its settings; a new `public` function gets EXECUTE for authenticated by default (`docs/security.md:179-181`). No two versions may be ambiguous to PostgreSQL or PostgREST. DROP … CASCADE is allowed only when every dropped object is recreated in the same migration.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 143,
+      "line": 138,
       "checkStatus": "existing",
       "checks": ["CHK-DB-07"],
       "tags": ["database"]
@@ -439,7 +563,7 @@
       "title": "Migration file names carry a timestamp",
       "rule": "A migration file name is a timestamp followed by a short description.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 150,
+      "line": 145,
       "checkStatus": "existing",
       "checks": ["CHK-DB-08"],
       "tags": ["database"]
@@ -449,7 +573,7 @@
       "title": "Run every new function before push",
       "rule": "Before push, apply a new or edited migration to the local database and run each new or changed function once. Procedural code is checked only when it runs.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 157,
+      "line": 152,
       "checkStatus": "existing",
       "checks": ["CHK-DB-09"],
       "tags": ["database"]
@@ -459,7 +583,7 @@
       "title": "Regenerate database types after a migration",
       "rule": "After a migration, regenerate `packages/db/src/types.ts` against a local database and commit it.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 164,
+      "line": 159,
       "checkStatus": "existing",
       "checks": ["CHK-DB-04"],
       "tags": ["database"]

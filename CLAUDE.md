@@ -50,7 +50,7 @@ State what is true. Delete the rest.
 - **NEVER** UPDATE/DELETE `audit_events`, `student_responses`, `quiz_session_answers` — immutable
 - **NEVER** commit `.env*` files — `.gitignore` ignores them (except `.env.example`); no pre-commit hook scans for secrets
 - **NEVER** trust client input — Zod on every Server Action input (`safeParse`, or `.parse()` in try/catch) and Route Handler body/query/path param (`safeParse`, 400 on failure) before use
-- **NEVER** create SECURITY DEFINER functions without `auth.uid()` check AND `SET search_path = public, pg_temp` (trigger functions with EXECUTE revoked from PUBLIC, anon and authenticated: `search_path` only)
+- **NEVER** create SECURITY DEFINER functions without `auth.uid()` check AND `SET search_path = public, pg_temp` (trigger functions with EXECUTE revoked from PUBLIC, anon and authenticated: `search_path` only) (R-FN-03)
 
 ## NEVER DO — Code hard stops
 - **NEVER** use `any` — use `unknown` with narrowing

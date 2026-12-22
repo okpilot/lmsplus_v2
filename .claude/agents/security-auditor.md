@@ -83,15 +83,16 @@ You receive:
    - Exception: ephemeral/scratch tables (`quiz_drafts`) — no audit value in soft-deleting temporary data
 
 8. **`SECURITY DEFINER` without auth check or `SET search_path`**
-   - Any `SECURITY DEFINER` function missing `IF auth.uid() IS NULL THEN RAISE EXCEPTION` at top (not a trigger function with EXECUTE revoked from PUBLIC, anon and authenticated — docs/security.md §15)
+   - Any `SECURITY DEFINER` function missing `IF auth.uid() IS NULL THEN RAISE EXCEPTION` at top (not a trigger function with EXECUTE revoked from PUBLIC, anon and authenticated — R-FN-03)
    - Any `SECURITY DEFINER` function missing `SET search_path = public, pg_temp`
+   - Any other breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`)
 
 9. **Multi-table mutation outside an RPC**
-   - Server Actions or Route Handlers performing INSERT/UPDATE on 2+ related tables without a Postgres function wrapping them
+   - A breach of R-FN-06 (`.claude/skills/supabase-rls/SKILL.md`): Server Actions or Route Handlers performing INSERT/UPDATE on 2+ related tables without a Postgres function wrapping them
    - Fix: move to a `LANGUAGE plpgsql` RPC for atomicity
 
 10. **Non-idempotent INSERT**
-    - INSERT into a mutable table without `ON CONFLICT` clause
+    - A breach of R-FN-07 (`.claude/skills/supabase-rls/SKILL.md`): INSERT into a mutable table without `ON CONFLICT`, a handled `unique_violation`, or a replay of the stored result
     - Exception: immutable tables (student_responses, quiz_session_answers, audit_events)
 
 11. **Mutation on immutable table**
@@ -112,22 +113,18 @@ You receive:
     - New features involving student logins, quiz sessions, or exam completions that do not write to `audit_events`
 
 16. **Missing soft-delete filter in a SECURITY DEFINER SELECT** (docs/security.md §15 "Soft-delete in RPCs")
-    - A SELECT inside a new or modified `SECURITY DEFINER` function body **in this diff** reads a soft-deletable table without `AND deleted_at IS NULL`.
+    - A breach of R-FN-05 (`.claude/skills/supabase-rls/SKILL.md`): a SELECT inside a new or modified `SECURITY DEFINER` function body **in this diff** reads a soft-deletable table without `AND deleted_at IS NULL`.
     - Fires ONLY on genuinely soft-deletable tables — consult the `docs/database.md` §3 soft-delete matrix.
     - **Never-flag set A — tables with NO `deleted_at` column.** The filter cannot be written, so its
       absence is never a finding. Derive this set from `packages/db/src/types.ts` at evaluation time: a
       later migration can add or drop the column, and a stale list here SUPPRESSES a real finding. As of
       2026-11-07 the set was: `quiz_session_answers`, `student_responses`, `audit_events`, `quiz_drafts`, `exam_config_distributions`, `fsrs_cards`, `user_consents`, `courses`, `quiz_session_progress` (derived from `packages/db/src/types.ts` — update when a migration adds/drops `deleted_at`).
     - **Never-flag set B — tables that HAVE the column but are hard-delete-by-design.** Likewise, hard-delete-exception tables that RETAIN a `deleted_at` column (per `docs/database.md` §3: `question_comments` — the column is an unused safety net; hard DELETE via own/admin RLS policies is the design, see check 6) do NOT require the filter — do not raise HIGH for a missing `deleted_at` filter on `question_comments`.
-    - Exception (a): the SELECT retrieves rows by IDs from an immutable write-once column AND the function is documented in `docs/security.md` §15 as doing so (covers both the frozen `quiz_sessions.config.question_ids` boundary and the `quiz_session_answers.question_id` report boundary). Read §15 to confirm membership — do NOT rely on a memorised list.
-    - Exception (b): an admin/restore RPC that intentionally surfaces soft-deleted rows (trash/undelete view) with documented inline intent.
-    - Exception (c): a read of `easa_subjects` / `easa_topics` / `easa_subtopics` that matches a `docs/security.md` §15 (d) case (i)–(iv) and names it in an inline comment. A read that lists syllabus rows without the filter is still a finding.
-    - Exception (d): the `users` join in `get_student_groups_with_counts` that omits `deleted_at IS NULL` to count deactivated members (`docs/security.md` §15 (e)): admin-gated, org-scoped, aggregate counts only, named in an inline comment.
-    - Exception (e): a sitting-RPC read of `users` that omits `deleted_at IS NULL` per `docs/security.md` §15 (f): admin-gated, org-scoped, named in an inline comment.
-    - Exception (f): a sitting read of `exam_sittings` that omits `deleted_at IS NULL` to reach a cancelled sitting per `docs/security.md` §15 (g): admin-gated, org-scoped, named in an inline comment.
-    - Exception (g): an edit/delete writer named in `docs/security.md` §15 (h) reading its own target row by id, org-scoped, omitting `deleted_at IS NULL` only to raise `<x>_not_found` after the author check: named in an inline comment.
-17. **Audit-event INSERT subquery missing soft-delete filter** (docs/security.md §11c "Audit-subquery soft-delete" row; canonical text `.claude/rules/security.md` rule 10)
-    - An `INSERT INTO audit_events (...)` in a new/modified DEFINER function whose `actor_id` / `actor_role` / session-derived subqueries omit `deleted_at IS NULL` on the user/session/question/membership FK lookup. The outer auth guard does not cover these independent subqueries.
+    - Exceptions: only the cases in `docs/security.md` §15 (write-once column, and (d) to (i)), each with every condition §15 sets for it. Read §15 to confirm membership — do NOT rely on a memorised list.
+    - Write-once column: the function itself is documented in `docs/security.md` §15 (covers both the frozen `quiz_sessions.config.question_ids` boundary and the `quiz_session_answers.question_id` report boundary).
+    - §15 (h) writer: it omits the filter only to raise `<x>_not_found` after the author check.
+17. **Audit-event INSERT subquery missing soft-delete filter** (docs/security.md §11c "Audit-subquery soft-delete" row, §15 "Audit-event INSERT subqueries")
+    - A breach of R-FN-05: an `INSERT INTO audit_events (...)` in a new/modified DEFINER function whose `actor_id` / `actor_role` / session-derived subqueries omit `deleted_at IS NULL` on the user/session/question/membership FK lookup. The outer auth guard does not cover these independent subqueries.
 18. **Per-caller RPC over-scoped by multiple-permissive RLS** (docs/security.md §3 "Multiple Permissive SELECT Policies")
     - A new/modified per-caller (non-admin) **SECURITY INVOKER or SECURITY DEFINER** function SELECTs from a table with multiple permissive SELECT policies, without owner scoping (`WHERE <owner> = (select auth.uid())`, or `WHERE <owner> = p_student_id` PAIRED WITH an `auth.uid() = p_student_id` identity guard — the identity guard alone validates the parameter and does not scope the read). RLS alone over-scopes to the broader admin policy (this bites SECURITY INVOKER too — the promoting bug `get_student_mastery_stats` was INVOKER).
     - Derive the affected tables, never from a list: `SELECT tablename FROM pg_policies WHERE schemaname='public' AND cmd IN ('SELECT','ALL') AND permissive='PERMISSIVE' GROUP BY tablename HAVING count(*) > 1`. `ALL` is the unqualified `CREATE POLICY` form and permits SELECT, so a `cmd='SELECT'`-only check fails open. `docs/security.md` §3 states the rule; the DB is the authority for its members.
@@ -144,7 +141,7 @@ You receive:
 ### MEDIUM (warn, not blocking)
 
 20. **Sibling SECURITY DEFINER guard-set parity** (docs/security.md §11c) — advisory, never blocking
-    - When the diff adds/modifies a DEFINER RPC, note: verify its guard set (auth.uid() null-check, active-user/soft-deleted-caller gate, soft-delete filter, audit-subquery filter, `SET search_path`) against ALL sibling RPCs in the same feature family. The auditor cannot see siblings, so this is advisory — the universal guards are already enforced HIGH by check 8, and whether a function requires the active-user gate is a sibling determination made upstream by the gate reviewer (`code-review (skill)`).
+    - Possible breach of R-FN-04 (`.claude/skills/supabase-rls/SKILL.md`). When the diff adds/modifies a DEFINER RPC, note: verify its guard set (auth.uid() null-check, active-user/soft-deleted-caller gate, soft-delete filter, audit-subquery filter, `SET search_path`) against ALL sibling RPCs in the same feature family. The auditor cannot see siblings, so this is advisory — the universal guards are already enforced HIGH by check 8, and whether a function requires the active-user gate is a sibling determination made upstream by the gate reviewer (`code-review (skill)`).
     - Exempt: admin/org-wide RPCs behind `is_admin()` (ownership); a function reading no soft-deletable table (soft-delete filter); a function with no `audit_events` INSERT (audit-subquery).
 21. `as SomeType` casts on unvalidated external data
 22. `console.log` statements that might print user data or tokens
