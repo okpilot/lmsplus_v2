@@ -83,6 +83,9 @@ proving the guarded effect DOES occur when the guard's condition is absent (e.g.
 signal rotates under the cap) — the substitute for a mutation check, since prod code is off-limits.
 **Unproven gap** (no spec written yet, coverage hole identified) — report the gap, no matrix row
 until a spec exists.
+**Open security gap in released code** — report only: no matrix row. Put the full spec text and the
+`EVIDENCE:` in the report. The spec stays uncommitted until the fix commit
+(`.claude/skills/security/SKILL.md`, R-SECRET-04).
 **Evidence a Playwright spec cannot capture** (a server log line, a timing measurement, a raw HTTP
 probe) — paste the command and its output as `EVIDENCE:` in the report AND still write the closest
 spec that pins the observable consequence; if none is expressible, say so and leave the finding an

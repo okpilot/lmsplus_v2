@@ -712,6 +712,9 @@ Client-initiated reads (after render, on interaction or focus, polling) are GET 
 - `Secret Scan` CI check (gitleaks, `.gitleaks.toml` custom rules; every PR (its commits), every push to master, weekly, manual). `.gitleaksignore` holds history-only fingerprints of test fixtures. PR scans use master's `.gitleaks.toml`/`.gitleaksignore`; inline `gitleaks:allow` is ignored. A new false positive is allowlisted by path or regex in `.gitleaks.toml` (master's copy applies to PR scans), never by a `.gitleaksignore` fingerprint.
 - The CI reviewer's `no-secrets` check (`.github/review/security-rules.md`) on every PR into master. Fork and Dependabot PRs get no CI reviewer run (no secret).
 
+### Details of an Open Security Gap
+Binding rule: `.claude/skills/security/SKILL.md`, R-SECRET-04.
+
 ---
 
 ## 9. Rate Limiting

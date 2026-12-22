@@ -20,7 +20,7 @@ Load the `github-projects` skill.
    - Any items to deprioritize or remove?
    - **Do NOT auto-decide priorities. The user picks.**
 
-4. **Create issues** for any new items agreed on:
+4. **Create issues** for any new items agreed on. An open security gap: `.claude/skills/security/SKILL.md`, R-SECRET-04:
    ```bash
    gh issue create --repo okpilot/lmsplus_v2 --title "..." --body "..." --label "..."
    ```

@@ -48,7 +48,7 @@ Load the `review-gate` skill first.
 
 7. After user approval:
    - For FIX NOW items: plan and implement fixes (use subagents for multi-file changes)
-   - For DEFER items: create GitHub Issues with the reviewer's context (`gh issue create`)
+   - For DEFER items: create GitHub Issues with the reviewer's context (`gh issue create`). An open security gap: `.claude/skills/security/SKILL.md`, R-SECRET-04.
    - For SKIP items: reply to the comment with the reason (`/replyreview`)
 
 ## Triage guidelines

@@ -113,7 +113,7 @@ STOP on the FIRST round carrying no APPLY-worthy finding. No minimum, no floor; 
     ▼
 then ONCE per branch, in this order:
     red-team (if the branch diff matches § Red-Team Agent Trigger) — attacks the local stack
-            ├─► NO proven exploit, new specs/rows: commit as a fixup ─► the review round re-runs
+            ├─► NO proven exploit, new specs/rows: commit as a fixup (not the spec of an open security gap: agent-red-team.md) ─► the review round re-runs
                   on the re-diffed branch (a fresh loop)
             ├─► NO proven exploit, no new files: ─► done
             └─► PROVEN exploit: fixup (spec + prod fix) ─► the review round re-runs on the
@@ -194,13 +194,14 @@ If you file a deferral, the issue body must contain:
 - **Priority** — P0 (security/correctness blocker) / P1 (important) / P2 (nice-to-have).
 - **Acceptance criteria** — a developer should be able to start the work without re-reading the original review comment or chat history.
 - **Source link** — the originating finding (review comment URL, code-review (skill) report, etc.) so the rationale is recoverable.
+- **Open security gap** — the issue holds effort, priority, the area and a link to the advisory. The advisory holds the acceptance criteria and the source link (`.claude/skills/security/SKILL.md`, R-SECRET-04).
 If you can't articulate effort + priority + acceptance now, apply the fix instead.
 ### "Won't do" is a valid verdict at file time
 If, while writing the deferral, you realize you wouldn't pick this up in the next 2 sprints, **don't file** — close the finding as "won't do" with a one-line reason. Better than letting an issue age forever.
 ### Pre-push gate
 Before push, every reviewer finding must be in one of these terminal states:
 - **APPLIED** in a commit on this branch.
-- **DEFERRED** with a filed GitHub issue carrying effort + priority + acceptance.
+- **DEFERRED** with a filed GitHub issue carrying effort + priority + acceptance (open security gap: the linked advisory holds the acceptance criteria).
 - **SKIPPED** with a written reason that establishes the finding is wrong on the merits (false positive, contradicts codebase pattern, etc.). "I don't want to do this" is not a skip reason.
 No in-flight findings at push time.
 ### DO
@@ -209,7 +210,7 @@ No in-flight findings at push time.
 - Periodically (weekly via `/insights`) review open deferred issues — re-prioritize, action, or close as wontfix.
 ### NEVER
 - Defer because "the PR is almost done." That's the failure mode this rule exists to prevent.
-- File a deferral without effort + priority + acceptance criteria. Bare titles rot.
+- File a deferral without effort + priority + acceptance criteria (open security gap: the linked advisory holds them). Bare titles rot.
 - Skip a finding to avoid the work. Skip is reserved for "wrong on the merits."
 - Push with in-flight findings (no terminal state assigned).
 
@@ -232,7 +233,7 @@ Collect ALL findings from ALL of a round's reviewers into **ONE fixup commit**, 
 2. Everything the work touches → one branch — and a migration drags unrelated code through a prod-deploy gate.
 
 ## PR body
-The body starts with a `## For Sasha` card: `### What changes in the app` · `### Migration` · `### Manual eval` (done / not done / not needed, and what was clicked) · `### Try it on local` · `### Found on the way` · `### Your decisions` (every skip, deferral and question decided without the product owner) · `### Risk`. Refresh the card after every fixup push. Then summary, verification, deferred follow-ups.
+The body starts with a `## For Sasha` card: `### What changes in the app` · `### Migration` · `### Manual eval` (done / not done / not needed, and what was clicked) · `### Try it on local` · `### Found on the way` · `### Your decisions` (every skip, deferral and question decided without the product owner) · `### Risk`. Refresh the card after every fixup push. Then summary, verification, deferred follow-ups. An open security gap in the body: `.claude/skills/security/SKILL.md`, R-SECRET-04.
 
 ## Push Batching — a push is NOT free (MANDATORY)
 > Every push costs a full CI run (E2E, Red Team, Integration, Migration Test, CodeQL). Median PR CI minutes: `gh run list --event pull_request --limit 100 --json headSha,startedAt,updatedAt --jq 'group_by(.headSha)|map((map(.updatedAt|fromdate)|max)-(map(.startedAt|fromdate)|min))|sort|.[length/2|floor]/60'`. Cost is in the PIPELINE, not the diff.
