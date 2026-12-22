@@ -5,6 +5,8 @@ description: Dependency bump rules for this repo. Load for any dependency bump, 
 
 # Dependency bump — LMS Plus v2
 
+Advisories and the trust reason of an added dependency: R-REV-02, `.claude/skills/review-gate/review-rules.md`.
+
 Dep-bump commit: run `pnpm check-types --force` (bypasses turbo cache). Next.js bump: also run
 `pnpm --filter @repo/web dev` once, commit whatever it rewrites (`apps/web/AGENTS.md` or
 `apps/web/CLAUDE.md`) — a modified tracked file aborts `/fullpush` § Actions step 5b

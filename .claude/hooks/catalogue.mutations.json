@@ -30,6 +30,8 @@
         "the build lists R-AUTH-01 to 10, R-INPUT-01 to 08, R-ENTRY-01 to 06, R-LOG-01 to 03, R-HDR-01 and R-SECRET-01 to 04 with their home file and tag",
         "the build lists R-ASSESS-01 to 15 with their home file and tag",
         "the build lists R-REC-01 to 07 and R-PRIV-01 to 08 with their home file and tag",
+        "the build lists R-UF-01 to 12 and R-UI-01 to 07 with their home file and tag",
+        "the build lists R-REV-01 to 10, R-OPS-01 to 07 and R-CMT-01 to 03 with their home file and tag, and CHK-SEC-04 and CHK-SEC-05 enforce the rules that name them",
         "builds a catalogue with one check item per guard and exits 0",
         "q <id> prints the item with its linked rules",
         "q <tag> prints every item carrying the tag",
@@ -83,6 +85,7 @@
       "find": "  if (byCategory.length > 0) return byCategory\n",
       "replace": "",
       "expectRed": [
+        "q R-MIG prints R-MIG-01 to R-MIG-06 and no other rule",
         "q <category> prints only its items, even when a rule of another area names its ids"
       ]
     },

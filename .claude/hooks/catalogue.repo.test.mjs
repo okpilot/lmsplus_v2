@@ -353,3 +353,56 @@ test('the build lists R-REC-01 to 07 and R-PRIV-01 to 08 with their home file an
     }
   }
 })
+
+const UI_AREAS = [
+  { ids: ruleIds('UF', 12), file: '.claude/skills/user-feedback/SKILL.md' },
+  { ids: ruleIds('UI', 7), file: '.claude/skills/ui-ux/SKILL.md' },
+]
+
+// MUTATION: the build blocks on every input
+// GROUP: catalogue-always-blocks
+test('the build lists R-UF-01 to 12 and R-UI-01 to 07 with their home file and tag', () => {
+  const cat = buildRepo()
+  for (const area of UI_AREAS) {
+    for (const id of area.ids) {
+      const rules = cat.rules.filter((r) => r.id === id)
+      assert.equal(rules.length, 1, `${id} appears ${rules.length} times`)
+      assert.equal(rules[0].file, area.file, `${id} file`)
+      assert.ok(rules[0].tags.includes('ui'), `${id} tags: ${rules[0].tags}`)
+    }
+  }
+})
+
+const REV_AREAS = [
+  { ids: ruleIds('REV', 3), file: '.claude/skills/review-gate/review-rules.md', tag: 'gate' },
+  {
+    ids: ruleIds('REV', 10).slice(3),
+    file: '.claude/skills/security/review-rules.md',
+    tag: 'gate',
+  },
+  { ids: ruleIds('OPS', 7), file: '.claude/skills/ops/SKILL.md', tag: 'gate' },
+  {
+    ids: ruleIds('CMT', 3),
+    file: '.claude/skills/code-style/docs-and-comments.md',
+    tag: 'docs',
+  },
+]
+
+// MUTATION: the build blocks on every input
+// GROUP: catalogue-always-blocks
+test('the build lists R-REV-01 to 10, R-OPS-01 to 07 and R-CMT-01 to 03 with their home file and tag, and CHK-SEC-04 and CHK-SEC-05 enforce the rules that name them', () => {
+  const cat = buildRepo()
+  for (const area of REV_AREAS) {
+    for (const id of area.ids) {
+      const rules = cat.rules.filter((r) => r.id === id)
+      assert.equal(rules.length, 1, `${id} appears ${rules.length} times`)
+      assert.equal(rules[0].file, area.file, `${id} file`)
+      assert.ok(rules[0].tags.includes(area.tag), `${id} tags: ${rules[0].tags}`)
+    }
+  }
+  const chk = (id) => cat.checks.find((c) => c.id === id)
+  assert.ok(chk('CHK-SEC-04'), 'no CHK-SEC-04')
+  assert.ok(chk('CHK-SEC-05'), 'no CHK-SEC-05')
+  assert.ok(chk('CHK-SEC-04').enforces.includes('R-REV-01'), 'CHK-SEC-04 does not enforce R-REV-01')
+  assert.ok(chk('CHK-SEC-05').enforces.includes('R-REV-02'), 'CHK-SEC-05 does not enforce R-REV-02')
+})

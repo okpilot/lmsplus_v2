@@ -8,7 +8,7 @@ Weekly self-review: analyse project health and audit the agent system.
    - **Red-team**: list spec files in `apps/web/e2e/redteam/` vs mentions in `apps/web/e2e/redteam/attack-surface.md` — flag orphans and stale mappings
    - **Test-writer**: verify mock patterns still match codebase (Supabase client shape, auth helpers)
    - **Doc-updater**: confirm watched file list matches actual doc files in repo; note any unresolved DRIFT findings
-   - **Security-auditor**: compare checklist in agent definition vs rules in `docs/security.md`
+   - **Security-auditor**: compare the rule ids in the agent definition with the rule files that its § Inputs names (R-REV-04, `.claude/skills/security/review-rules.md`) and with `docs/security.md`
    - **Inline guard waivers** — live waivers, never a count (the quoting set is OPEN, §10 cl.2):
      `git grep -n -e 'prose-path-ok:' | grep -v "git grep -n -e"`
      Quotations of the command, re-derive with:

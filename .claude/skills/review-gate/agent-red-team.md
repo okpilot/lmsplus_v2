@@ -6,6 +6,7 @@ Opus attacker. Exploits the local app past the branch diff's entry points, prove
 writing and running a failing red-team Playwright spec, maps changes to existing red-team specs.
 
 ## Trigger Conditions
+The CI specs and this agent: R-REV-01, `.claude/skills/review-gate/review-rules.md`.
 Run when the branch diff includes changes to either: the canonical security-path set (`agent-workflow.md § Red-Team Agent Trigger`) OR `apps/web/e2e/redteam/` (spec changes trigger this agent specifically). The full path list:
 - `supabase/migrations/**` — any migration file
 - `packages/db/src/**` — database client, types, or schema changes

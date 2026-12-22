@@ -76,16 +76,7 @@ Default to Server Components. Add `'use client'` only at the lowest component th
 ✅ Page (server) → Section (server) → InteractiveButton (client)
 ❌ Page (client) → everything is client-side rendered
 ```
-### UI Rules — Redesign (#1416)
-Enforced by prevention (Decision 111) and a class-scan guard for class tokens (Decision 212).
-- Font is Geist only. `apps/web/app/globals.css` maps `--font-mono` to `--font-sans` and sets `code`/`kbd`/`samp`/`pre` to `font-family: inherit`. Use `tabular-nums` where digits must align.
-- Raw `<button>`, `<input>`, `<select>`, `<textarea>`, `<h1>`, `<h2>`, `<h3>` outside test files — use `Button`, `Input`, `Select`, `Textarea`, `Heading`. Biome `noRestrictedElements` (error); a deliberate exception, `components/ui/**` included, is a per-line `biome-ignore` naming its reason or issue.
-- `window.confirm|alert|prompt` and bare `confirm|alert|prompt` — use `ConfirmDialog`. Biome `noJsRestrictedProperties` / `noRestrictedGlobals` (error).
-- Reduced motion: one global `prefers-reduced-motion: reduce` rule in `apps/web/app/globals.css`. No per-class `motion-reduce:` needed.
-- Every page directory (one with `page.tsx`) has its own `error.tsx` and `loading.tsx`. `apps/web/app/segment-boundaries.test.ts` fails on a new gap and on a listed gap that is fixed.
-- Tailwind palette colour classes (e.g. `bg-red-500`) — use theme tokens. `apps/web/app/tokens.css` resets every stock hue, so a hue class compiles to nothing; white and black stay.
-- Class tokens (spacing steps, z-index, border/ring widths, `/NN` colour modifiers, arbitrary values, stock names of reset namespaces, raw radius and text sizes, native `title=`, numeric `strokeWidth`, email hex) — `.claude/hooks/check-design-tokens.mjs` at pre-commit and CI (Decision 212); exceptions go in its allowlist with a reason and owner.
-- Design reference: Apple Human Interface Guidelines (https://developer.apple.com/design/human-interface-guidelines/).
+UI rules: `.claude/skills/ui-ux/SKILL.md`.
 
 ---
 ## 3. Function Rules
@@ -106,11 +97,11 @@ export async function checkAnswer(input: unknown) {
 // ✅ CORRECT — orchestrator + focused helpers
 export async function checkAnswer(input: unknown) {
   const parsed = CheckAnswerSchema.safeParse(input)
-  if (!parsed.success) return { success: false, error: 'Invalid input' }
+  if (!parsed.success) return { success: false, error: 'The answer is not checked. Select an answer and try again.' }
   const { questionId, sessionId, selectedOptionId } = parsed.data
   const supabase = await createServerSupabaseClient()
   const student = await verifySessionUser(supabase)
-  if (!student) return { success: false, error: 'Not authenticated' }
+  if (!student) return { success: false, error: 'Your sign-in has expired. Sign in again.' }
   const isCorrect = await isCorrectOption(questionId, selectedOptionId)
   await updateFsrsState(student.id, questionId, isCorrect)
   await logAuditEvent({ type: 'quiz.answer_submitted', actorId: student.id, ... })

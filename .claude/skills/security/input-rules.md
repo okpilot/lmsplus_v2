@@ -45,7 +45,7 @@ const body = input as z.infer<typeof CheckAnswerSchema>
 
 // ✅ CORRECT
 const parsed = CheckAnswerSchema.safeParse(input)
-if (!parsed.success) return { success: false, error: 'Invalid input' }
+if (!parsed.success) return { success: false, error: 'The answer is not checked. Select an answer and try again.' }
 const body = parsed.data
 ```
 An older assertion on database data, with its guard:

@@ -21,6 +21,7 @@ env:
   PNPM_VERSION: '9.15.0'
 
 jobs:
+  # Check-id: CHK-SEC-04 — Fails CI when a red-team spec fails
   redteam:
     name: Red Team Specs
     runs-on: ubuntu-24.04

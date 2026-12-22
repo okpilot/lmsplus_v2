@@ -645,6 +645,7 @@ jobs:
         if: always()
         run: test "${{ needs.unit-shard.result }}" = "success"
 
+  # Check-id: CHK-SEC-05 — Fails CI on a dependency advisory of high or critical severity
   audit:
     name: Dependency Audit
     runs-on: ubuntu-latest

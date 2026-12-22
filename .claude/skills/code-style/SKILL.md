@@ -13,8 +13,9 @@ Enforcers per rule: § 8. Violations are warnings (non-blocking) or errors (bloc
 - [testing.md](testing.md) — §7: test rules R-TEST-01..10. Read before writing or reviewing a unit, integration, E2E or red-team test.
 - [guard-tests.md](guard-tests.md) — §7: rules for tests of hooks and guards. Read before writing or reviewing a guard, its test, or a `MUTATION:` comment in any test.
 - [red-team.md](../../agents/red-team.md) — output contract for red-team RPC specs. Read before writing or reviewing a red-team RPC spec.
-- [docs-and-comments.md](docs-and-comments.md) — §9–11: file renames, comment accuracy, words in text. Read before renaming a file or writing a doc, comment or commit message.
+- [docs-and-comments.md](docs-and-comments.md) — §9–11: file renames, comments (R-CMT-01 to R-CMT-03), words in text. Read before renaming a file or writing a doc, comment or commit message.
 - `.claude/skills/security/input-rules.md` and `.claude/skills/security/entry-rules.md`: input, output, endpoints, database results and errors (rows below). Read before writing or reviewing a Server Action, a Route Handler, a page read or a database call.
+- `.claude/skills/user-feedback/SKILL.md` (R-UF) and `.claude/skills/ui-ux/SKILL.md` (R-UI): messages and screens. Read before writing or reviewing a page, a component or a text that a user reads.
 - `.claude/rules/security.md` rules 15–24: the short form of the security-adjacent §5 and §6 rules. Loads by `paths:`.
 
 ## §N map
@@ -24,6 +25,7 @@ Source comments cite `code-style.md §N`; find §N here.
 |---|---|---|
 | §1 | File Size Limits | [components.md](components.md) |
 | §2 | Component Rules | [components.md](components.md) |
+| §2 | UI Rules | `.claude/skills/ui-ux/SKILL.md` |
 | §3 | Function Rules | [components.md](components.md) |
 | §4 | File and Folder Organisation | [components.md](components.md) |
 | §5 | TypeScript Rules | [typescript.md](typescript.md) |
@@ -42,7 +44,7 @@ Source comments cite `code-style.md §N`; find §N here.
 | §7 | Guard Tests | [guard-tests.md](guard-tests.md) |
 | §8 | Enforcement of these rules | [SKILL.md](SKILL.md) |
 | §9 | Critical Lifecycle Rule: File Renames & Documentation | [docs-and-comments.md](docs-and-comments.md) |
-| §10 | Comment Accuracy — any claim, not just SQL | [docs-and-comments.md](docs-and-comments.md) |
+| §10 | Comment Accuracy — any claim, not just SQL (R-CMT-01 to R-CMT-03) | [docs-and-comments.md](docs-and-comments.md) |
 | §11 | Words in text | [docs-and-comments.md](docs-and-comments.md) |
 
 ## 8. Enforcement of these rules
@@ -58,7 +60,7 @@ Enforcers: Biome (`pnpm lint`), the CI reviewer (`claude-review.yml`), code-revi
 - Import boundaries (§4 Import Boundaries) — the CI reviewer, code-review (skill)
 - Zod schema `…Schema` and Server Action `…Result` naming (§4 Naming Conventions) — the CI reviewer, code-review (skill)
 - Component props not wrapped in `Readonly<…>` (ERROR — see Section 5) — Biome `biome-plugins/readonly-props.grit`
-- Date/time display via `toLocale*String` or `Intl.DateTimeFormat` outside `formatUtc` (`apps/web/lib/utils/format-utc.ts`) in non-test `apps/web/{app,components,lib}` files — Biome `biome-plugins/no-locale-date-format.grit` (does not see `globalThis.Intl…`, a destructured `DateTimeFormat`, `Date#toString` or a `${date}` template; also flags `Number`/`Array#toLocaleString` and `Intl.DateTimeFormat().resolvedOptions()` — use `Intl.NumberFormat`, or `// biome-ignore` with a reason)
+- Date/time display (R-UI-07) via `toLocale*String` or `Intl.DateTimeFormat` outside `formatUtc` (`apps/web/lib/utils/format-utc.ts`) in non-test `apps/web/{app,components,lib}` files — Biome `biome-plugins/no-locale-date-format.grit` (does not see `globalThis.Intl…`, a destructured `DateTimeFormat`, `Date#toString` or a `${date}` template; also flags `Number`/`Array#toLocaleString` and `Intl.DateTimeFormat().resolvedOptions()` — use `Intl.NumberFormat`, or `// biome-ignore` with a reason)
 - `useEffect` used for data fetching (hydration guards are exempt — see Section 6) — the CI reviewer
 - Missing tests for new utility functions — test-writer
 - Database results without an error check (R-ENTRY-04, `.claude/skills/security/entry-rules.md`) — code-review (skill)

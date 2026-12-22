@@ -29,17 +29,20 @@ const Schema = z.object({ questionId: z.string().uuid() })
 
 export async function submitAnswer(input: unknown) {
   const parsed = Schema.safeParse(input)
-  if (!parsed.success) return { success: false, error: 'Invalid input' }
+  if (!parsed.success) return { success: false, error: 'The answer is not saved. Select an answer and try again.' }
   const { questionId } = parsed.data
   const supabase = await createServerSupabaseClient()
   const student = await verifySessionUser(supabase)
-  if (!student) return { success: false, error: 'Not authenticated' }
+  if (!student) return { success: false, error: 'Your sign-in has expired. Sign in again.' }
   // ... mutation logic
 }
 ```
 
 ## use client boundary
 Push `'use client'` as deep as possible. Default to Server Components.
+
+## Screens
+Messages, save state, errors and empty areas: R-UF-01 to R-UF-12, `.claude/skills/user-feedback/SKILL.md`. Shared parts, tokens, accessibility, small screens and words: R-UI-01 to R-UI-07, `.claude/skills/ui-ux/SKILL.md`.
 
 ## Client state
 No client state library (redux, @reduxjs/toolkit, zustand, jotai, mobx, recoil, valtio).
