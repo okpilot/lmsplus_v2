@@ -87,8 +87,11 @@ describe('settleOverdueInternalExam', () => {
       const result = await run(SESSION_ID)
 
       expect(mockRedirect).not.toHaveBeenCalled()
-      expect(result).toEqual(expect.objectContaining({ success: false }))
-      expect(JSON.stringify(result)).not.toContain(SIGN_IN)
+      expect(result).toEqual({
+        success: false,
+        error: 'Your exam cannot be closed here. Contact your invigilator.',
+      })
+      expect(JSON.stringify(result)).not.toContain(message)
     },
   )
 
