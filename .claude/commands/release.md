@@ -2,6 +2,8 @@ Release master to production: migrations, then Vercel deploy.
 
 Input: `vX.Y.Z`.
 
+Rules: `.claude/skills/ops/SKILL.md`. Load test of an exam change: R-OPS-05. Step 2: R-OPS-06. Step 5 and going back to the previous app version: R-OPS-07.
+
 1. `git fetch origin`; `git rev-parse origin/master` → write down the 40-hex SHA. Every later `<SHA>` is that literal value.
 2. `gh run list --workflow lighthouse.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId'` → `<PREV>`. `gh workflow run lighthouse.yml --ref master`. Poll `gh run list --workflow lighthouse.yml --event workflow_dispatch --branch master --limit 1 --json databaseId,headSha` until `databaseId` ≠ `<PREV>`; its `headSha` must equal `<SHA>` (else master moved: start again at step 1). `gh run watch <databaseId> --exit-status`. A failed run: stop; continue only on the user's explicit go.
 3. `git push origin <SHA>:refs/heads/production` (fast-forward only; never force).

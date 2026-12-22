@@ -96,6 +96,9 @@ jobs:
             - `.claude/skills/security/organisation-rules.md` — organisation rules (R-ORG)
             - `.claude/skills/security/exam-rules.md` — exam rules (R-ASSESS)
             - `.claude/skills/security/privacy-rules.md` — privacy rules (R-PRIV)
+            - `.claude/skills/security/review-rules.md` — security review rules (R-REV)
+            - `.claude/skills/user-feedback/SKILL.md` — message and feedback rules (R-UF)
+            - `.claude/skills/ui-ux/SKILL.md` — screen rules (R-UI)
             - `.github/review/security-rules.md` — per-path security checks; a violation is CRITICAL, unless its line says SUGGESTION
 
             If `.github/review/security-rules.md` is absent on disk, write

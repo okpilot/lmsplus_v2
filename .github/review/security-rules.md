@@ -1,10 +1,12 @@
 # Security rules
 
-Per-path security checks. For each changed file, apply every block whose glob matches; the `## Check` sections apply to every changed file. A violation is CRITICAL, unless its line says SUGGESTION. Adds to `docs/security.md` and `docs/database.md`, which stay binding.
+Per-path security checks. For each changed file, apply every block whose glob matches; the `## Check` sections apply to every changed file. A violation is CRITICAL, unless its line says SUGGESTION. SUGGESTION is for the breach of the rule alone. Data loss, a security gap or a concrete misbehaviour keeps its normal severity. Adds to `docs/security.md` and `docs/database.md`, which stay binding.
 
 Where a line names a rule id, read that rule, its bullets and its "Review:" bullets in the named file before you check it. A breach that the diff adds, changes or causes is a violation, unless the rule or one of its bullets exempts it.
 
 One cause is one finding: name the rule that fits best.
+
+Content of a security finding: R-REV-06 and R-REV-07 (`.claude/skills/security/review-rules.md`).
 
 ## `apps/web/app/**/route.ts`
 
@@ -15,6 +17,7 @@ Route Handler. Facts of single handlers: docs/security.md Route Handler reads. E
 - R-ENTRY-05, error text and error logs (`.claude/skills/security/entry-rules.md`): CRITICAL.
 - R-AUTH-04, sign-in check (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
 - R-AUTH-05, sign-in return path and redirects (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-REV-08, siblings of a new endpoint (`.claude/skills/security/review-rules.md`): CRITICAL.
 
 ## `apps/web/app/**/actions.ts`, `apps/web/app/**/actions/**/*.ts` (excluding `*.test.ts`)
 
@@ -26,6 +29,7 @@ Server Action file. Enforce:
 - R-ENTRY-01, browser-started reads (`.claude/skills/security/entry-rules.md`): CRITICAL.
 - R-ENTRY-04, database results (`.claude/skills/security/entry-rules.md`): CRITICAL.
 - R-INPUT-08, reserved void reasons (`.claude/skills/security/input-rules.md`): CRITICAL.
+- R-REV-08, siblings of a new endpoint (`.claude/skills/security/review-rules.md`): CRITICAL.
 
 ## `apps/web/**/*.ts`, `apps/web/**/*.tsx` (excluding tests, `apps/web/e2e/**` and `apps/web/scripts/**`)
 
@@ -60,6 +64,45 @@ App code. Enforce:
 - R-ENTRY-05, error text and error logs (`.claude/skills/security/entry-rules.md`): CRITICAL.
 - R-ENTRY-06, redirect in a try block (`.claude/skills/security/entry-rules.md`): CRITICAL.
 - R-LOG-03, server log (`.claude/skills/security/SKILL.md`): SUGGESTION.
+
+## `apps/web/app/**/*.ts`, `apps/web/app/**/*.tsx`, `apps/web/components/**/*.tsx`, `apps/web/lib/**/*.ts` (excluding tests)
+
+Screens and the texts that they show. Enforce:
+- R-UF-01, level of a message (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
+- R-UF-02, how long a message stays (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
+- R-UF-03, save state (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
+- R-UF-04, place of a success (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
+- R-UF-05, content of a message (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
+- R-UF-06, words (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
+- R-UF-07, typed values (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
+- R-UF-08, control that is not available (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
+- R-UF-09, slow work (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
+- R-UF-10, way out (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
+- R-UF-11, try again or refuse (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
+- R-UF-12, empty and partial screens (`.claude/skills/user-feedback/SKILL.md`): SUGGESTION.
+- R-UI-01, tokens and shared parts (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-02, control states (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-03, accessibility (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-04, screen width and touch size (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-05, place in the app (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-06, one word (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+- R-UI-07, one text, dates (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+
+## `apps/web/content/docs/**/*.md`
+
+- R-UI-06, one word (`.claude/skills/ui-ux/SKILL.md`): SUGGESTION.
+
+## `**/*.ts`, `**/*.tsx`, `**/*.mjs`, `**/*.sql` (comments only)
+
+- R-CMT-01, what a comment states (`.claude/skills/code-style/docs-and-comments.md`): SUGGESTION.
+- R-CMT-02, workarounds and suppressions (`.claude/skills/code-style/docs-and-comments.md`): SUGGESTION.
+- R-CMT-03, claims of a comment (`.claude/skills/code-style/docs-and-comments.md`): SUGGESTION.
+
+## `CLAUDE.md`, `docs/*.md`, `.claude/**/*.md`, `.github/review/*.md`
+
+- R-REV-04, one home for a security rule (`.claude/skills/security/review-rules.md`): SUGGESTION.
+- R-REV-10, text about a control (`.claude/skills/security/review-rules.md`): SUGGESTION.
+- R-CMT-03, claims of a text (`.claude/skills/code-style/docs-and-comments.md`): SUGGESTION.
 
 ## `apps/web/proxy.ts`
 
@@ -125,6 +168,7 @@ Database migration (SECURITY AUDIT). Enforce:
 Database migration (SECURITY AUDIT), continued. Enforce:
 - R-INPUT-08, reserved void reasons (`.claude/skills/security/input-rules.md`): CRITICAL.
 - R-FN-04, guards of the function family (`.claude/skills/supabase-rls/SKILL.md`): CRITICAL.
+- R-REV-08, siblings of a new endpoint (`.claude/skills/security/review-rules.md`): CRITICAL.
 
 ## `**/.env*`
 

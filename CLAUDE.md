@@ -89,8 +89,10 @@ State what is true. Delete the rest.
 - Skills (Read the file before the work it covers):
   - `.claude/skills/review-gate/agent-workflow.md` — pipeline, gate, triage, § QA pipeline incl. `Docs-unchanged:` / `Ledger-edit-ok:` trailers
   - `.claude/skills/tdd/SKILL.md` — tests first
-  - `.claude/skills/security/SKILL.md` — public text about a security gap
+  - `.claude/skills/security/SKILL.md` — security code, security findings, public text about a security gap
   - `.claude/skills/supabase-rls/SKILL.md` — migrations, policies, RPCs, § Local migrations
   - `.claude/skills/nextjs-patterns/SKILL.md` — apps/web code | `.claude/skills/github-projects/SKILL.md` — board sync
+  - `.claude/skills/user-feedback/SKILL.md` — messages and feedback on screens (R-UF) | `.claude/skills/ui-ux/SKILL.md` — screens (R-UI)
+  - `.claude/skills/ops/SKILL.md` — releases, going back to an older version, backups, monitoring, incidents (R-OPS)
   - `.claude/skills/dependency-bump/SKILL.md` — dep bumps; read before any bump
 - `/review` after feature complete; `/insights` weekly

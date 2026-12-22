@@ -23,23 +23,27 @@ R3, R5: `.claude/skills/code-style/nextjs.md` §6. Database results, errors, red
 'use server'
 import { createServerSupabaseClient } from '@repo/db/server'
 import { z } from 'zod'
+import { INVALID_INPUT, SIGN_IN } from '@/app/app/quiz/actions/progress-error-messages' // quiz actions only
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 
 const Schema = z.object({ questionId: z.string().uuid() })
 
 export async function submitAnswer(input: unknown) {
   const parsed = Schema.safeParse(input)
-  if (!parsed.success) return { success: false, error: 'Invalid input' }
+  if (!parsed.success) return { success: false, error: INVALID_INPUT }
   const { questionId } = parsed.data
   const supabase = await createServerSupabaseClient()
   const student = await verifySessionUser(supabase)
-  if (!student) return { success: false, error: 'Not authenticated' }
+  if (!student) return { success: false, error: SIGN_IN }
   // ... mutation logic
 }
 ```
 
 ## use client boundary
 Push `'use client'` as deep as possible. Default to Server Components.
+
+## Screens
+Messages, save state, errors and empty areas: R-UF-01 to R-UF-12, `.claude/skills/user-feedback/SKILL.md`. Shared parts, tokens, accessibility, small screens and words: R-UI-01 to R-UI-07, `.claude/skills/ui-ux/SKILL.md`.
 
 ## Client state
 No client state library (redux, @reduxjs/toolkit, zustand, jotai, mobx, recoil, valtio).

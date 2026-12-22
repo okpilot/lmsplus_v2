@@ -149,6 +149,7 @@ This is a manual check by the orchestrator, not a gate agent.
 semantic intent instead of mechanically globbing the changed-path list under-reports.
 
 ## Finding Validation (MANDATORY before fixing)
+A blocking security finding: also R-REV-05, `.claude/skills/security/review-rules.md`.
 A reviewer's ISSUE/CRITICAL is a hypothesis. Validate before editing:
 1. **Verify the factual premise with a COMMAND, not by reasoning.** Pick the command for the
    STATE the claim is about — committed, staged, tracked-uncommitted, or untracked. The wrong
@@ -255,7 +256,7 @@ A commit adding a hard rule to `docs/security.md`, `.claude/rules/security.md`, 
 **A sweep declared complete states the command and pastes its output.** Where the rule has a mechanical enforcer — a hook, a test harness, a CI script — run THAT as the sweep and paste its summary; where the enforcer grades, paste both `node .claude/hooks/run-mutations.mjs` and `--coverage`.
 
 ## Rule-Mirror Sync — restatements across the mirror set (MANDATORY on rule edits)
-A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/**/*.md`, `CLAUDE.md`, `docs/security.md` or `.claude/agents/security-auditor.md` must update every stale restatement **in the same commit**. Enumerate the mirror set from this table, never from memory or a count.
+A commit modifying a rule in `.claude/rules/*.md`, `.claude/skills/**/*.md`, `CLAUDE.md`, `docs/security.md` or `.claude/agents/security-auditor.md` must update every stale restatement **in the same commit**. Enumerate the mirror set from this table, never from memory or a count. A new or moved security rule has one home and pointers: R-REV-04, `.claude/skills/security/review-rules.md`.
 
 | Mirror | Why it holds inline text |
 |---|---|
@@ -286,7 +287,7 @@ not enumerate it here (`.claude/pipeline.test.mjs` fails if it and `lefthook.yml
 - **CI `lint` (pull_request only):** docs-freshness guard (`.claude/hooks/check-docs-freshness.mjs`) — a change to covered code needs its page `.md` changed or trailer `Docs-unchanged: <page> — <reason>`.
 - **CI `Secret Scan` (every PR, push to master, weekly, manual):** gitleaks, `.gitleaks.toml` + `.gitleaksignore`.
 - **CI `Mutation PR` (pull_request to master; paths in `.github/workflows/mutation-pr.yml`):** Stryker on changed lines; one PR comment; survivors triaged by /automerge and /autonomerge.
-- **pre-push:** security-auditor + dep audit — FAIL-CLOSED: LLM audit failure/timeout, no `timeout` on PATH, missing `run-security-auditor.sh`, git without `--attr-source` (< 2.41), an unparseable ref line on stdin, or a pushed ref whose branch diff cannot be computed (origin/master or merge-base unresolvable) all BLOCK the push, no fallback approval. Scope: each pushed ref's whole branch (merge-base with origin/master); a deletion audits nothing.
+- **pre-push:** security-auditor + dep audit (R-REV-02, `.claude/skills/review-gate/review-rules.md`) — FAIL-CLOSED: LLM audit failure/timeout, no `timeout` on PATH, missing `run-security-auditor.sh`, git without `--attr-source` (< 2.41), an unparseable ref line on stdin, or a pushed ref whose branch diff cannot be computed (origin/master or merge-base unresolvable) all BLOCK the push, no fallback approval. Scope: each pushed ref's whole branch (merge-base with origin/master); a deletion audits nothing.
 
 Everything else (review, docs, tests) runs through subagents for visibility.
 
@@ -373,7 +374,7 @@ TASK: [action verb + scope]
 OBJECTIVE: [why it matters, connects to user's goal]
 DONE WHEN: [measurable exit criteria]
 CONSTRAINTS: [what NOT to do, file boundaries, limits, security rules]
-CONTEXT: [file paths, type signatures, patterns to follow, related tests; execute briefs: .claude/skills/tdd/SKILL.md, .claude/skills/code-style/ files for the code touched]
+CONTEXT: [file paths, type signatures, patterns to follow, related tests; execute briefs: .claude/skills/tdd/SKILL.md, .claude/skills/code-style/ files for the code touched, for a screen also .claude/skills/user-feedback/SKILL.md and .claude/skills/ui-ux/SKILL.md]
 ```
 
 ### The TERMINAL MESSAGE is the whole report — nothing else reaches the orchestrator

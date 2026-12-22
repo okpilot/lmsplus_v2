@@ -17,16 +17,15 @@ Final defense before code reaches the remote. Scans the push diff for security v
 - Ask the user about MEDIUM findings when the call is genuinely theirs — record the answer as APPLIED, DEFERRED (filed issue) or SKIPPED-with-reason. An accepted risk is DEFERRED, not SKIPPED (`agent-workflow.md § Pre-push gate` reserves SKIP for wrong-on-the-merits).
 - Trust the auditor's security classifications — checked against `docs/security.md`.
 - Re-run the auditor after fixing (Lefthook does this automatically on the next push attempt).
-- Treat a finding about correct-answer exposure as CRITICAL regardless of the auditor's assigned severity.
+- Check, refute and rate a finding per R-REV-05, `.claude/skills/security/review-rules.md`.
 
 ### NEVER
 - Push with unresolved CRITICAL or HIGH findings.
-- Downgrade a finding's severity to make a push go through.
-- Dismiss a finding because "RLS will catch it" — defense in depth means every layer must be correct.
-- Let the auditor's timeout (`AUDIT_TIMEOUT_SECS`, 300s) be a reason to skip. A timeout FAILS CLOSED — no fallback approval — the only way past it is to make the audit finish, never bypass it. Diagnose before assuming diff size: a large SECURITY DEFINER SQL diff can legitimately need most of the budget. The audit covers each pushed ref's whole branch (`origin/master...<sha>`), so a long branch approaches `MAX_DIFF_LINES` and the budget; above the cap each ref is filtered to security paths (a ref with none: its stat) and truncated to an equal share, plus up to 200 added lines per push from any file that match a key-like pattern (path + line only); unquoted values (`SECRET_KEY=abc…`) match none.
+- Lower a severity or dismiss a finding in breach of R-REV-05.
+- Let the auditor's timeout (`AUDIT_TIMEOUT_SECS`, 300s) be a reason to skip (R-REV-05). There is no fallback approval: the only way past it is to make the audit finish, never bypass it. Diagnose before assuming diff size: a large SECURITY DEFINER SQL diff can legitimately need most of the budget. The audit covers each pushed ref's whole branch (`origin/master...<sha>`), so a long branch approaches `MAX_DIFF_LINES` and the budget; above the cap each ref is filtered to security paths (a ref with none: its stat) and truncated to an equal share, plus up to 200 added lines per push from any file that match a key-like pattern (path + line only); unquoted values (`SECRET_KEY=abc…`) match none.
 
 ## What This Agent Checks
 Checklist: `.claude/agents/security-auditor.md` § What to Check.
 
-## Checklist ↔ security.md sync
-The auditor's checklist (`.claude/agents/security-auditor.md`) is a hand-maintained mirror of `docs/security.md`; it does not auto-track the doc. When a security rule is promoted, a matching check must be added to the auditor **in the same session** — enforced by `agent-workflow.md § Rule-Mirror Sync`; existing code the rule forbids is swept per `agent-workflow.md § Call-Site Sweep`.
+## Checklist and rule files
+The auditor's checklist (`.claude/agents/security-auditor.md`) names the rule ids (R-REV-04, `.claude/skills/security/review-rules.md`). It is maintained by hand and does not follow the rule files by itself. When a security rule is promoted, its line must be added to the auditor **in the same session** — enforced by `agent-workflow.md § Rule-Mirror Sync`; existing code the rule forbids is swept per `agent-workflow.md § Call-Site Sweep`.

@@ -82,7 +82,7 @@ return { success: true }  // silent no-op if RLS blocked it
 // ✅ CORRECT — verify a row was actually deleted
 const { data, error } = await supabase.from('comments').delete().eq('id', commentId).select('id')
 if (error) return { success: false }
-if (!data?.length) return { success: false, error: 'Not found or not owned' }
+if (!data?.length) return { success: false, error: 'This comment is not available. Load the page again.' }
 return { success: true }
 
 // ✅ CORRECT — service-role cleanup where zero rows IS valid; observability still required
@@ -115,7 +115,7 @@ const { data: maxRow, error } = await supabase
 // PGRST116 (no rows) is the expected first-insert case — only a real error is a failure.
 if (error && error.code !== 'PGRST116') {
   console.error('[upsertSubject] sort_order lookup error:', error.message)
-  return { success: false, error: 'Failed to create subject' }
+  return { success: false, error: 'The subject is not saved. Try again.' }
 }
 const sortOrder = (maxRow?.sort_order ?? -1) + 1
 ```
@@ -141,7 +141,7 @@ if (error) return { success: false, error: error.message }
 // ✅ CORRECT — log server-side, return generic string
 if (error) {
   console.error('[actionName] DB error:', error.message)
-  return { success: false, error: 'Failed to save question' }
+  return { success: false, error: 'The question is not saved. Try again.' }
 }
 ```
 An undo step that fails:
@@ -149,7 +149,7 @@ An undo step that fails:
 // ❌ WRONG — rollback failure is invisible
 if (insertErr) {
   await adminClient.auth.admin.deleteUser(authData.user.id)
-  return { success: false, error: 'Failed to create student' }
+  return { success: false, error: 'The student is not saved. Try again.' }
 }
 
 // ✅ CORRECT — rollback failure is logged
@@ -159,7 +159,7 @@ if (insertErr) {
   if (rollbackErr) {
     console.error('[createStudent] Rollback failed — orphaned auth user:', authData.user.id, rollbackErr.message)
   }
-  return { success: false, error: 'Failed to create student' }
+  return { success: false, error: 'The student is not saved. Try again.' }
 }
 ```
 

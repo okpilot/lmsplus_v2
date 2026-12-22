@@ -7,6 +7,7 @@ description: Run named red team specs, or report the latest Red Team Specs CI ru
 
 - With spec paths: run only those specs locally (steps 0-3).
 - With no spec paths: report the latest `Red Team Specs` run on GitHub for the current branch (step 1b). Runs nothing locally.
+- What blocks the merge: R-REV-01, `.claude/skills/review-gate/review-rules.md`.
 
 ## Prerequisites (spec paths only)
 
