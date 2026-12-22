@@ -38,14 +38,15 @@ export async function hasLiveInternalExam(supabase: SupabaseClient): Promise<boo
 /** True when the attempt is past its deadline. Fails open: a read error, a missing row or limit is not overdue. */
 async function isAttemptOverdue(
   supabase: SupabaseClient,
-  sessionId: string,
-  signal: AbortSignal,
+  { sessionId, userId, signal }: { sessionId: string; userId: string; signal: AbortSignal },
 ): Promise<boolean> {
   try {
     const { data, error } = await supabase
       .from('quiz_sessions')
       .select('started_at, time_limit_seconds, extra_seconds')
       .eq('id', sessionId)
+      .eq('student_id', userId)
+      .is('deleted_at', null)
       .abortSignal(signal)
       .maybeSingle()
     if (error) {
@@ -70,8 +71,9 @@ async function isAttemptOverdue(
 export async function getLiveInternalExamState(
   supabase: SupabaseClient,
   signal: AbortSignal,
+  userId: string,
 ): Promise<{ sessionId: string; overdue: boolean } | null> {
   const sessionId = await getLiveInternalExamId(supabase, signal)
   if (!sessionId) return null
-  return { sessionId, overdue: await isAttemptOverdue(supabase, sessionId, signal) }
+  return { sessionId, overdue: await isAttemptOverdue(supabase, { sessionId, userId, signal }) }
 }
