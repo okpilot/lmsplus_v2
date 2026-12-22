@@ -97,11 +97,11 @@ export async function checkAnswer(input: unknown) {
 // ✅ CORRECT — orchestrator + focused helpers
 export async function checkAnswer(input: unknown) {
   const parsed = CheckAnswerSchema.safeParse(input)
-  if (!parsed.success) return { success: false, error: 'The answer is not checked. Select an answer and try again.' }
+  if (!parsed.success) return { success: false, error: INVALID_INPUT }
   const { questionId, sessionId, selectedOptionId } = parsed.data
   const supabase = await createServerSupabaseClient()
   const student = await verifySessionUser(supabase)
-  if (!student) return { success: false, error: 'Your sign-in has expired. Sign in again.' }
+  if (!student) return { success: false, error: SIGN_IN }
   const isCorrect = await isCorrectOption(questionId, selectedOptionId)
   await updateFsrsState(student.id, questionId, isCorrect)
   await logAuditEvent({ type: 'quiz.answer_submitted', actorId: student.id, ... })

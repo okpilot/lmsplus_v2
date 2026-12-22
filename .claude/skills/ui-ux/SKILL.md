@@ -82,7 +82,7 @@ Derive: `git grep -hoE "error: '[^']+'" -- apps/web/app apps/web/lib ':!*.test.*
 Sources: https://www.w3.org/International/questions/qa-i18n ("Separating localizable elements from source code or content"); https://nextjs.org/docs/app/guides/internationalization ("objects that give us a mapping from some key to a localized string"); https://www.nngroup.com/articles/ten-usability-heuristics/ ("Users should not have to wonder whether different words, situations, or actions mean the same thing"); Decisions 231, 232, 233
 - Shared formatter: `formatUtc` in `apps/web/lib/utils/format-utc.ts`. A table says "(UTC)" once in the column header (Decision 233).
 - If the text that exists breaks R-UF-05 or R-UF-06, correct it in its one place and use it.
-- Expired sign-in: one text, "Your sign-in has expired. Sign in again.", with the action "Sign in". It says if the work is kept (R-UF-05).
+- Expired sign-in: one text, the constant `SIGN_IN` in `apps/web/app/app/quiz/actions/progress-error-messages.ts`, with the action "Sign in". The app compares this text exactly, so import the constant and do not type the text. Its wording changes only there (#2312). The message says if the work is kept (R-UF-05).
 - Review: search the app for a text on the same situation before you accept a new one.
 
 ## UI Rules — Redesign (#1416)

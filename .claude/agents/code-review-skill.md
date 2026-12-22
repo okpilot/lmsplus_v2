@@ -67,7 +67,7 @@ Read each rule that this file names, with its bullets and "Review:" bullets, on 
 - **Headers, events, logs:** R-HDR-01, R-LOG-01 to R-LOG-03, `.claude/skills/security/SKILL.md`.
 - **RLS gaps:** R-ACCESS-01 to R-ACCESS-10, `.claude/skills/supabase-rls/access-rules.md`.
 - **Organisation scope:** R-ORG-01 to R-ORG-07 (`.claude/skills/security/organisation-rules.md`). **Table rules:** R-MODEL-01 to R-MODEL-03 (`.claude/skills/supabase-rls/SKILL.md`).
-- Severity of these rules: `.github/review/security-rules.md`. A line there that says SUGGESTION is a SUGGESTION here. SUGGESTION is for the breach of the rule alone. Data loss, a security gap or a concrete misbehaviour keeps its normal severity.
+- Severity of these rules: `.github/review/security-rules.md`. A line there that says SUGGESTION is a SUGGESTION here. The first paragraph of that file limits what a SUGGESTION covers.
 - **Siblings of a new endpoint:** R-REV-08, `.claude/skills/security/review-rules.md`.
 
 #### 3. Auth & Session Flow
@@ -187,7 +187,7 @@ Fix: Add the same `for (const cookie of response.cookies.getAll())` loop.
 verifying `auth.uid()` is non-null. The RPC has its own auth check, but the action
 does not meet the four conditions of R-AUTH-04: its answer holds personal data.
 EVIDENCE: `git show <branch>:<the file> | sed -n '<range>p'` -> no `verifySessionUser` before the `.rpc(` call.
-Fix: Add `if (!(await verifySessionUser(supabase))) return { success: false, error: 'Your sign-in has expired. Sign in again.' }` before the RPC call.
+Fix: Add `if (!(await verifySessionUser(supabase))) return { success: false, error: SIGN_IN }` before the RPC call.
 
 [SUGGESTION] apps/web/proxy.ts:21 — forward only expected params
 `callbackUrl.search = searchParams.toString()` forwards all query params to

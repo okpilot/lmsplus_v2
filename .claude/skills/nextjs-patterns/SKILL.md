@@ -23,17 +23,18 @@ R3, R5: `.claude/skills/code-style/nextjs.md` §6. Database results, errors, red
 'use server'
 import { createServerSupabaseClient } from '@repo/db/server'
 import { z } from 'zod'
+import { INVALID_INPUT, SIGN_IN } from '@/app/app/quiz/actions/progress-error-messages' // quiz actions only
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 
 const Schema = z.object({ questionId: z.string().uuid() })
 
 export async function submitAnswer(input: unknown) {
   const parsed = Schema.safeParse(input)
-  if (!parsed.success) return { success: false, error: 'The answer is not saved. Select an answer and try again.' }
+  if (!parsed.success) return { success: false, error: INVALID_INPUT }
   const { questionId } = parsed.data
   const supabase = await createServerSupabaseClient()
   const student = await verifySessionUser(supabase)
-  if (!student) return { success: false, error: 'Your sign-in has expired. Sign in again.' }
+  if (!student) return { success: false, error: SIGN_IN }
   // ... mutation logic
 }
 ```

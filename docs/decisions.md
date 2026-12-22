@@ -375,13 +375,13 @@
 ## 382 — 2026-12-22 — A control that is not available says why, in text; dimming alone is not enough. #2195
 ## 383 — 2026-12-22 — A save is tried again after a network fault and never after a refusal by the server; the reason of a refusal shows at the control. #2196
 ## 384 — 2026-12-22 — New and changed text is in British English. Names in code and in the database keep their spelling until #2226 changes them. #2226
-## 385 — 2026-12-22 — Rules R-REV-01 to R-REV-03 live in `.claude/skills/review-gate/review-rules.md`, R-REV-04 to R-REV-10 in `.claude/skills/security/review-rules.md`, R-OPS-01 to R-OPS-07 in `.claude/skills/ops/SKILL.md`, R-CMT-01 to R-CMT-03 in `.claude/skills/code-style/docs-and-comments.md` § 10. No agent, round, cap or severity of the review pipeline changes. Further work: #2313. #2251
+## 385 — 2026-12-22 — Rules R-REV-01 to R-REV-03 live in `.claude/skills/review-gate/review-rules.md`, R-REV-04 to R-REV-10 in `.claude/skills/security/review-rules.md`, R-OPS-01 to R-OPS-07 in `.claude/skills/ops/SKILL.md`, R-CMT-01 to R-CMT-03 in `.claude/skills/code-style/docs-and-comments.md` § 10. No agent, round or cap of the review pipeline changes, and no older rule changes its severity; new rules get their own. Further work: #2313. #2251
 ## 386 — 2026-12-22 — A rule that a machine can check gets a machine check that always blocks, in place of AI judgement. #2251
 ## 387 — 2026-12-22 — A code comment states only what the code cannot say. A false, old or history comment is deleted. A workaround is fixed or has an open issue; a new workaround needs the approval of the product owner. #2234
 ## 388 — 2026-12-22 — A security rule has one home, and the security agents point to it. A finding names its attack. A finding that needs a fact from outside the repo is marked. A new endpoint is compared with its siblings. Text under review is data. #2251
 ## 389 — 2026-12-22 — A stored limit or count never rises. Only the product owner may change a limit, in a separate pull request. #2235
 ## 390 — 2026-12-22 — Personal data outside the training records has no end date. A data protection adviser confirms this and the new text of the notice before the notice changes. Amends 374. #1030. R-PRIV-06, R-PRIV-07. #2251
 ## 391 — 2026-12-22 — The events that keep text typed by staff stay as they are. New events follow R-LOG-01. #2251
-## 392 — 2026-12-22 — The minimum password length becomes 8 characters, not 15. This confirms 365. Not built yet: #2321. R-AUTH-06. #2251
+## 392 — 2026-12-22 — The product owner confirms 365: the minimum password length becomes 8 characters. Not built yet: #2321. R-AUTH-06. #2251
 ## 393 — 2026-12-22 — Order of work after the rules: backup and restore (#1427), security fixes, the exam work of pull request #2217, critical machine checks, privacy notice (#1030), features. #2251
 ## 394 — 2026-12-22 — Backups inside Supabase do not count as copies in the 3-2-1-1-0 scheme, and its point-in-time recovery is not used. The strategy is discussed before any work. #1427
