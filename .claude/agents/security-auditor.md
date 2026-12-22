@@ -115,7 +115,7 @@ You receive:
 15. **Audit log gaps**
     - New features involving student logins, quiz sessions, or exam completions that do not write to `audit_events`
 
-16. **Missing soft-delete filter in a SECURITY DEFINER SELECT** (docs/security.md §15 "Soft-delete in RPCs")
+16. **Missing soft-delete filter in a SECURITY DEFINER SELECT** (R-FN-05, `.claude/skills/supabase-rls/SKILL.md`; exceptions in `docs/security.md` §15)
     - A breach of R-FN-05 (`.claude/skills/supabase-rls/SKILL.md`): a SELECT inside a new or modified `SECURITY DEFINER` function body **in this diff** reads a soft-deletable table without `AND deleted_at IS NULL`.
     - Fires ONLY on genuinely soft-deletable tables — consult the `docs/database.md` §3 soft-delete matrix.
     - **Never-flag set A — tables with NO `deleted_at` column.** The filter cannot be written, so its
@@ -143,7 +143,7 @@ You receive:
 28. **New definer function in `public`** (R-FN-02, `.claude/skills/supabase-rls/SKILL.md`)
     - The diff makes a `SECURITY DEFINER` function in `public`, and the function is not old. A change of a caller-rights function to definer rights makes a new definer function, also by `ALTER FUNCTION`. So does a move of a definer function into `public`.
     - A function is old only when its latest definition before the diff stands in schema `public` AND is `SECURITY DEFINER`.
-    - Search `supabase/migrations/` with Grep, case-insensitive: `CREATE (OR REPLACE )?FUNCTION (public\.)?<name>\b`. Open the latest match in a file that the diff does not add. Then look for a later `ALTER FUNCTION` that changes the schema or the security mode, and for a later `DROP FUNCTION` without a new CREATE. No match: the function is new.
+    - Search `supabase/migrations/` with Grep, case-insensitive: `CREATE (OR REPLACE )?FUNCTION (public\.)?<name>\b`. Open the latest match in the base version (`git show origin/master:<file>`); a definition that the diff writes does not count, also not in a migration that the diff edits. Then look for a later `ALTER FUNCTION` that changes the schema or the security mode, and for a later `DROP FUNCTION` without a new CREATE. No match: the function is new.
     - The search finds the name. Then compare the argument types (`.claude/skills/review-gate/agent-workflow.md` § "name EVERY supersession form").
     - Not a breach (#2260): (a) a `CREATE OR REPLACE` with the same argument types as an old function; (b) a new signature that takes the place of an old function: the same migration drops the old signature, or `.claude/function-transitions.json` has the entry for it (R-MIG-03, CHK-DB-07). A second signature with neither is a new definer function.
 

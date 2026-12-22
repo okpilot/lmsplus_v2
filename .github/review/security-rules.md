@@ -162,9 +162,10 @@ Database migration (SECURITY AUDIT). Enforce:
   a move of a definer function into public. A function is old only when its latest definition before the
   diff stands in schema public AND is SECURITY DEFINER.
   Search supabase/migrations/ with Grep, case-insensitive:
-  `CREATE (OR REPLACE )?FUNCTION (public\.)?<name>\b`. Open the latest match in a file that the diff does
-  not add. Then look for a later ALTER FUNCTION that changes the schema or the security mode, and for a
-  later DROP FUNCTION without a new CREATE. No match: the function is new.
+  `CREATE (OR REPLACE )?FUNCTION (public\.)?<name>\b`. Open the latest match that stood there before the
+  diff; a definition that the diff writes does not count, also not in a migration that the diff edits.
+  Then look for a later ALTER FUNCTION that changes the schema or the security mode, and for a later
+  DROP FUNCTION without a new CREATE. No match: the function is new.
   The search finds the name. Then compare the argument types
   (`.claude/skills/review-gate/agent-workflow.md` § "name EVERY supersession form").
   Not a breach (#2260): (a) a CREATE OR REPLACE with the same argument types as an old function;

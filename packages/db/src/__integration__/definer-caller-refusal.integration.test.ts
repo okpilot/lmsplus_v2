@@ -31,9 +31,13 @@ const ANSWERS_FALSE = ['public.is_admin']
 /**
  * Check functions that answer no row or an empty text and do not raise. By the query of `probe_fn`,
  * these two are all the user-callable definer functions in `private` today. The active caller gets a
- * row: the probe gives that caller a subject and an open exam.
+ * row: the probe has a subject, and an open exam during the calls of `LIVE_EXAM`.
  */
-const ANSWERS_NOTHING = ['private.accessible_subject_ids', 'private.live_exam_mode']
+const LIVE_EXAM = 'private.live_exam_mode'
+const ANSWERS_NOTHING = ['private.accessible_subject_ids', LIVE_EXAM]
+
+/** Answers a deactivated caller with that caller's own open exam. Its answer only closes data. */
+const ANSWERS_DEACTIVATED = [LIVE_EXAM]
 
 const NOT_LOGGED_IN = /^not[ _]authenticated$/i
 
@@ -104,10 +108,7 @@ SELECT c.id, org.id, c.id || '@${MARKER}.invalid', '${MARKER}', 'admin',
        CASE WHEN c.caller = 'deactivated' THEN now() END
 FROM probe_caller c, org WHERE c.id IS NOT NULL;
 INSERT INTO public.easa_subjects (code, name, short, sort_order)
-VALUES ('${MARKER}-' || gen_random_uuid(), '${MARKER}', '${MARKER}', 0);
-INSERT INTO public.quiz_sessions (organization_id, student_id, mode)
-SELECT u.organization_id, u.id, 'mock_exam'
-FROM public.users u JOIN probe_caller c ON c.id = u.id AND c.caller = 'active';`
+VALUES ('${MARKER}-' || gen_random_uuid(), '${MARKER}', '${MARKER}', 0);`
 
 const FUNCTIONS_SQL = `
 CREATE TEMP TABLE probe_fn ON COMMIT DROP AS
@@ -139,6 +140,10 @@ BEGIN
     FROM probe_fn f CROSS JOIN probe_caller c
   LOOP
     BEGIN
+      IF r.schema || '.' || r.name = '${LIVE_EXAM}' THEN
+        INSERT INTO public.quiz_sessions (organization_id, student_id, mode)
+        SELECT u.organization_id, u.id, 'mock_exam' FROM public.users u JOIN probe_caller c ON c.id = u.id;
+      END IF;
       PERFORM set_config('request.jwt.claims', jsonb_strip_nulls(
         jsonb_build_object('role', 'authenticated', 'sub', r.id))::text, true);
       SET LOCAL ROLE authenticated;
@@ -197,7 +202,9 @@ function admitted(fn: Fn): Caller[] {
     const answersNothing = (o: Outcome) => !o.raised && empty(o)
     const callers: Caller[] = []
     if (!answersNothing(nobody)) callers.push('nobody')
-    if (!answersNothing(deactivated)) callers.push('deactivated')
+    const mayAnswer = ANSWERS_DEACTIVATED.includes(key)
+    if (mayAnswer ? deactivated.raised || empty(deactivated) : !answersNothing(deactivated))
+      callers.push('deactivated')
     if (active.raised || empty(active)) callers.push('active')
     return callers
   }
@@ -245,7 +252,12 @@ describe('SECURITY DEFINER functions in public and private that authenticated ca
 
   it('include each function that has an exception in this file', () => {
     const keys = new Set(live.map(keyOf))
-    const listed = [...Object.keys(ARGS), ...ANSWERS_FALSE, ...ANSWERS_NOTHING]
+    const listed = [
+      ...Object.keys(ARGS),
+      ...ANSWERS_FALSE,
+      ...ANSWERS_NOTHING,
+      ...ANSWERS_DEACTIVATED,
+    ]
     expect(listed.filter((key) => !keys.has(key))).toEqual([])
   })
 
