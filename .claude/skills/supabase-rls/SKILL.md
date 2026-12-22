@@ -239,14 +239,14 @@ Sources: https://www.postgresql.org/docs/current/sql-createfunction.html ("Writi
 - Review: an entry is a function that a user runs, or a table write that fires a trigger, to reach an internal function. Flag the internal function when an entry does not refuse a caller with no sign-in. When the entry is not in the diff, search `supabase/migrations/` for it.
 
 ### R-FN-04 One guard per function family
-Rule: A new function in a function family calls the family guard and uses the family's error token. A guard that a sibling has and the new one lacks is a defect. A new guard class goes to every function of the family at once.
+Rule: A new, rewritten or extended definer function in a function family calls the family guard and uses the family's error token. A guard that a sibling has and this one lacks is a defect. A new guard class goes to every function of the family at once.
 Why: A missing guard on one sibling is the most common defect here.
 Check: new check: a map from function to required guard (#2292). Until then compare by hand with the guard table and the justified exceptions in `docs/security.md` §11c.
 Derive: `SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.prosrc ~ 'user not found or inactive|user_not_found_or_inactive'`
 Sources: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html ("Validate the Permissions on Every Request"); `docs/security.md` §11c
 - This rule covers definer functions. `docs/security.md` §11c, "Scope bound", says when a caller-rights function needs no gate by hand.
 - The family guard may hold the active-user gate. Without such a guard, a new function calls `(select private.is_active_user())` itself and raises the family's token when the answer is false. An inline gate that exists stays.
-- The rule holds also for a definer function that you rewrite or extend. Compare it with every sibling before you commit.
+- Compare a new, rewritten or extended definer function with every sibling before you commit.
 - Review: look first for a missing active-user gate on a function that reads or writes for one caller, when its siblings have the gate. An inline form of the guard table in `docs/security.md` §11c counts in a function that exists.
 - Review: the two spellings of the active-user token are both correct. Flag only a token that differs from the family's token.
 
@@ -289,7 +289,7 @@ Sources: https://docs.postgrest.org/en/stable/references/configuration.html (`db
 ### R-FN-09 A function in a check constraint never raises
 Rule: A function used in a check constraint never raises on bad input. It answers false to refuse the row. A NULL answer lets the row pass, so use it only on purpose. A limit the app also checks has the same value in both places.
 Why: A raise breaks writes; two limits drift.
-Check: new check: every function that a CHECK constraint uses is immutable and never raises (#2292). `packages/db/src/__integration__/check-constraint-diagram-config.integration.test.ts` proves it for the diagram function only.
+Check: new check: every function that a CHECK constraint uses is immutable and never raises (#2292). `check-constraint-diagram-config.integration.test.ts` and `questions-ordering-items-check.integration.test.ts` in `packages/db/src/__integration__/` test bad input for the diagram function and the ordering function. No test covers a value of a wrong type for `dialog_fill_blanks_delimiter_free`, or that the functions are immutable.
 Derive: `SELECT DISTINCT p.oid::regprocedure, p.provolatile FROM pg_constraint c JOIN pg_depend d ON d.objid = c.oid AND d.classid = 'pg_constraint'::regclass AND d.refclassid = 'pg_proc'::regclass JOIN pg_proc p ON p.oid = d.refobjid WHERE c.contype = 'c' AND c.connamespace = 'public'::regnamespace`
 Sources: https://www.postgresql.org/docs/current/ddl-constraints.html ("a check constraint is satisfied if the check expression evaluates to true or the null value")
 - A change to a function that a CHECK uses drops and re-adds the constraint, so old rows are checked again (same ddl-constraints page).
