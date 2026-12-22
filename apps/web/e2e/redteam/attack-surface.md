@@ -501,7 +501,7 @@
 | SH | save_quiz_answer-p_seq-below-one-null-device-int4-overflow | LOW | rpc-save-quiz-answer-sequence.spec.ts | BLOCKED | #2210 | input-injection |
 | SI | public-functions-deactivated-student-instructor-admin-live-token | MEDIUM | deactivated-roles-all-rpcs.spec.ts | BLOCKED | #2251 | soft-delete-bypass |
 | SJ | get_report_correct_options-get_report_answer_keys-get_report_explanations-own-deleted-session | LOW | rpc-report-readers-deleted-session.spec.ts | BLOCKED |  | soft-delete-bypass |
-| SK | private-live_exam_mode-accessible_subject_ids-postgrest-graphql-direct-call | MEDIUM | private-schema-not-exposed.spec.ts | BLOCKED | #2251 | privilege-escalation |
+| SK | private-live_exam_mode-postgrest-graphql-accessible_subject_ids-postgrest-direct-call | MEDIUM | private-schema-not-exposed.spec.ts | BLOCKED | #2251 | privilege-escalation |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 

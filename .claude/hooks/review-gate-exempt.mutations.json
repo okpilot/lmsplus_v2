@@ -166,6 +166,17 @@
         "isExemptWhileLocked: \".claude/agents/security-auditor.md\" is not exempt"
       ],
       "note": "Drops the DENY check — the pipeline and controls guard tests and the security-auditor prompt pass on their test-file or .claude/agents/ exemption."
+    },
+    {
+      "id": "review-gate-deny-dirs-dropped",
+      "find": "if (DENY_DIRS.some((denied) => relPath.startsWith(denied))) return false",
+      "replace": "",
+      "expectRed": [
+        "isExemptWhileLocked: \".claude/skills/supabase-rls/SKILL.md\" is not exempt",
+        "isExemptWhileLocked: \".claude/skills/supabase-rls/access-rules.md\" is not exempt",
+        "isExemptWhileLocked: \".claude/skills/security/exam-rules.md\" is not exempt"
+      ],
+      "note": "Drops the DENY_DIRS check — the rule files that the security auditor points to pass on their .claude/skills/ exemption."
     }
   ]
 }

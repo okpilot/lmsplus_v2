@@ -7,7 +7,8 @@
  * expose `private`. This spec pins that guard for PostgREST and for GraphQL.
  *
  * Expected: PostgREST answers PGRST106 for schema `private`, for a signed-in caller and for anon.
- * GraphQL has no field for either private function.
+ * GraphQL has no field for `private.live_exam_mode()`. GraphQL shows no function that returns a set
+ * of uuid, so the PostgREST tests cover `private.accessible_subject_ids()`.
  * CONTROL: the same client and call shape reach `is_admin` in the exposed schema `public`.
  *
  * Hermetic: the spec writes no rows. It uses the shared attacker user only.
@@ -23,12 +24,7 @@ const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 if (!ANON_KEY) throw new Error('NEXT_PUBLIC_SUPABASE_ANON_KEY is required')
 
 const PRIVATE_FUNCTIONS = ['live_exam_mode', 'accessible_subject_ids']
-const PRIVATE_GRAPHQL_FIELDS = [
-  'live_exam_mode',
-  'accessible_subject_ids',
-  'liveExamMode',
-  'accessibleSubjectIds',
-]
+const PRIVATE_GRAPHQL_FIELDS = ['live_exam_mode', 'liveExamMode']
 
 const anonClient = createClient(SUPABASE_URL, ANON_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -90,7 +86,7 @@ test.describe('Red Team: the API does not expose the private schema', () => {
     })
   }
 
-  test('GraphQL shows public functions to a signed-in student and no private function', async () => {
+  test('GraphQL shows public functions to a signed-in student and not private.live_exam_mode', async () => {
     const names = await graphqlFieldNames(student)
     expect(names).toContain('is_admin')
     expect(names.filter((n) => PRIVATE_GRAPHQL_FIELDS.includes(n))).toEqual([])

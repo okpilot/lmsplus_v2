@@ -226,6 +226,7 @@ Why: A missing guard on one sibling is the most common defect here.
 Check: new check: a map from function to required guard (#2292). Until then compare by hand with the guard table and the justified exceptions in `docs/security.md` §11c.
 Derive: `SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.prosrc ~ 'user not found or inactive|user_not_found_or_inactive'`
 Sources: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html ("Validate the Permissions on Every Request"); `docs/security.md` §11c
+- This rule covers definer functions. `docs/security.md` §11c, "Scope bound", says when a caller-rights function needs no gate by hand.
 - The family guard may hold the active-user gate. Without such a guard, a new function calls `(select private.is_active_user())` itself and raises the family's token when the answer is false. An inline gate that exists stays.
 - The rule holds also for a definer function that you rewrite or extend. Compare it with every sibling before you commit.
 - Review: look first for a missing active-user gate on a function that reads or writes for one caller, when its siblings have the gate. An inline form of the guard table in `docs/security.md` §11c counts in a function that exists.
@@ -238,7 +239,7 @@ Check: new check: a test that definer reads hide deleted rows (#2292). The purpo
 Derive: none
 Sources: https://www.postgresql.org/docs/current/sql-createfunction.html (a definer function runs with the privileges of its owner); `docs/security.md` §15
 - Review: check each read in each definer function that the diff adds or changes. Flag a read of a soft-deletable table with no `deleted_at IS NULL` that no exception covers.
-- Review: a table is soft-deletable when it has a `deleted_at` column in `packages/db/src/types.ts` and `docs/database.md` §3 does not name it as hard delete by design (`question_comments` has the column and is such a table). Derive this each time, with the columns that the diff adds or drops. Never flag a read of another table.
+- Review: a table is soft-deletable when it has a `deleted_at` column in `packages/db/src/types.ts` and `docs/database.md` §3 does not name it as hard delete by design (`question_comments` has the column, but it is hard delete by design, so it is not soft-deletable). Derive this each time, with the columns that the diff adds or drops. Never flag a read of another table.
 - Review: read §15 each time. Accept an exception only with every condition that §15 sets for it. A write-once read also needs its function named in §15.
 - Review: the CI reviewer reads the lines of §15 that the diff changes too.
 - Review: check each subquery of an `INSERT INTO audit_events` by itself: a user, session, question or membership lookup for `actor_id`, `actor_role` or a session-derived column. The sign-in check of the function does not cover it.

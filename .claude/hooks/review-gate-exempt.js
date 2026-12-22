@@ -2,7 +2,7 @@
 // is set. One predicate for both halves of the gate: review-gate.js (PreToolUse edit) and
 // check-review-gate-lock.mjs (commit). Pure: no fs, no env, no git.
 //
-// Policy files under .claude/ and the DENY files are not exempt; a new hook file is protected by default.
+// Policy files under .claude/, the DENY files and each path in the DENY_DIRS folders are not exempt; a new hook file is protected by default.
 //
 // EXEMPT: a `.md` in any directory, a basename ending `.test.{ts,tsx,mjs,sh}`,
 // `.claude/{rules,skills,commands,agents}/`, `docs/`, `apps/web/e2e/` and the baselines
@@ -27,11 +27,14 @@ const EXEMPT_SUFFIXES = ['.md']
 const HOOKS_DIR = '.claude/hooks/'
 const HOOKS_SUFFIXES = ['.testkit.mjs', '.mutations.json']
 const TEST_FILE = /\.test\.(?:ts|tsx|mjs|sh)$/
+// DENY (files) and DENY_DIRS (folders) win over each exemption.
 const DENY = [
   '.claude/pipeline.test.mjs',
   '.claude/controls.test.mjs',
   '.claude/agents/security-auditor.md',
 ]
+// The two folders hold the rules that the security auditor points to.
+const DENY_DIRS = ['.claude/skills/supabase-rls/', '.claude/skills/security/']
 
 /** True for a posix path relative to a checkout root, with no `..` segment, that is exempt while locked. */
 function isExemptWhileLocked(relPath) {
@@ -40,6 +43,7 @@ function isExemptWhileLocked(relPath) {
   const segments = relPath.split('/')
   if (segments.includes('..')) return false
   if (DENY.includes(relPath)) return false
+  if (DENY_DIRS.some((denied) => relPath.startsWith(denied))) return false
   if (EXEMPT_FILES.includes(relPath)) return true
   if (TEST_FILE.test(segments[segments.length - 1])) return true
   if (EXEMPT_DIRS.some((dir) => relPath.startsWith(dir))) return true
