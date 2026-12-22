@@ -581,7 +581,11 @@ test('blocks git --config-env core.hooksPath=HP commit', () =>
 
 // GROUP: guard-bash-git-global-arg-unskipped
 // GROUP: guard-bash-short-n-allowed
-test('blocks git -C dir commit -n', () => expectBlocked('git -C /repo commit -n -m x'))
+test('blocks git -C dir commit -n', () => {
+  const command = 'git -C /repo commit -n -m x'
+  expectBlocked(command)
+  assert.match(runHook(payload(command)).stderr, /Refusing git commit -n/)
+})
 // GROUP: guard-bash-git-global-arg-unskipped
 // GROUP: guard-bash-hookspath-allowed
 // GROUP: guard-bash-hookspath-read-widened
@@ -616,7 +620,11 @@ test('blocks git merge --no-verify', () => expectBlocked('git merge --no-verify 
 // GROUP: guard-bash-no-verify-allowed
 test('blocks git ci --no-verify (unknown sub)', () => expectBlocked('git ci --no-verify'))
 // GROUP: guard-bash-no-verify-allowed
-test('blocks git -C x commit --no-verify', () => expectBlocked('git -C x commit --no-verify'))
+test('blocks git -C x commit --no-verify', () => {
+  const command = 'git -C x commit --no-verify'
+  expectBlocked(command)
+  assert.match(runHook(payload(command)).stderr, /Refusing --no-verify/)
+})
 // GROUP: guard-bash-no-verify-allowed
 test('blocks git commit --no-verify chained after a git grep', () =>
   expectBlocked('git grep -n --no-verify; git commit --no-verify -m x'))
@@ -733,6 +741,7 @@ test('resolves a relative git -C directory against the payload cwd', () => {
   const r = runIn(parent, 'git -C bad commit -m x')
   assert.equal(r.status, 2)
   assert.match(r.stderr, /core\.hooksPath/)
+  assert.match(r.stderr, /is set to \/nonexistent-hooks/)
 })
 
 // core.hooksPath refusal fails closed (#2262, Decision 296)
