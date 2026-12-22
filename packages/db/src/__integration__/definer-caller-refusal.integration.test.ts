@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { psql } from './psql'
 
 /**
- * Every SECURITY DEFINER function in schema `public` that `authenticated` can call refuses a caller
- * with no login and a deactivated caller (#2251). Trigger and extension functions are excluded.
+ * Every SECURITY DEFINER function in schema `public` or `private` that `authenticated` can call
+ * refuses a caller with no login and a deactivated caller (#2251). Trigger and extension functions
+ * are excluded.
  * Limits: one set of arguments for each function, NULL unless ARGS names it. This proves no
  * organisation scope, owner scope or result.
  */
@@ -23,6 +24,14 @@ const ARGS: Record<string, Record<string, string>> = {
 
 /** Functions that answer false and do not raise. */
 const ANSWERS_FALSE = ['is_admin']
+
+/**
+ * Check functions that answer no row or an empty text and do not raise. By the query of `probe_fn`,
+ * these two are all the user-callable definer functions in `private` today. Limit: `live_exam_mode`
+ * also answers nothing to an active caller with no open exam, so the probe proves nothing about its
+ * filter.
+ */
+const ANSWERS_NOTHING = ['live_exam_mode', 'accessible_subject_ids']
 
 const NOT_LOGGED_IN = /^not[ _]authenticated$/i
 
@@ -44,7 +53,7 @@ const LOGIN_CHECK = `IF auth.uid() IS NULL THEN RAISE EXCEPTION 'not_authenticat
 const IS_ACTIVE = 'EXISTS (SELECT 1 FROM users u WHERE u.id = auth.uid() AND u.deleted_at IS NULL)'
 const ACTIVE_CHECK = `IF NOT ${IS_ACTIVE} THEN RAISE EXCEPTION 'user_not_found_or_inactive'; END IF;`
 
-const CONTROL_BODIES: Record<string, string> = {
+const PUBLIC_CONTROLS: Record<string, string> = {
   green: `${LOGIN_CHECK} ${ACTIVE_CHECK}`,
   no_login_check: ACTIVE_CHECK,
   no_active_check: LOGIN_CHECK,
@@ -52,14 +61,20 @@ const CONTROL_BODIES: Record<string, string> = {
   refuses_active_too: `${LOGIN_CHECK} RAISE EXCEPTION 'forbidden';`,
 }
 
-const CONTROLS_SQL = Object.entries(CONTROL_BODIES)
-  .map(
-    ([name, body]) => `
-CREATE FUNCTION public.${CONTROL}${name}() RETURNS void LANGUAGE plpgsql SECURITY DEFINER
+const PRIVATE_CONTROLS: Record<string, string> = {
+  private_green: `${LOGIN_CHECK} ${ACTIVE_CHECK}`,
+  private_no_login_check: ACTIVE_CHECK,
+}
+
+const controlsSql = (schema: string, bodies: Record<string, string>) =>
+  Object.entries(bodies)
+    .map(
+      ([name, body]) => `
+CREATE FUNCTION ${schema}.${CONTROL}${name}() RETURNS void LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, pg_temp AS $control$ BEGIN ${body} END $control$;
-GRANT EXECUTE ON FUNCTION public.${CONTROL}${name}() TO authenticated;`,
-  )
-  .join('\n')
+GRANT EXECUTE ON FUNCTION ${schema}.${CONTROL}${name}() TO authenticated;`,
+    )
+    .join('\n')
 
 const CALLERS_SQL = `
 CREATE TEMP TABLE probe_caller (caller text, id uuid) ON COMMIT DROP;
@@ -77,10 +92,11 @@ FROM probe_caller c, org WHERE c.id IS NOT NULL;`
 
 const FUNCTIONS_SQL = `
 CREATE TEMP TABLE probe_fn ON COMMIT DROP AS
-SELECT p.oid, p.oid::regprocedure::text AS sig, p.proname::text AS name,
+SELECT p.oid, p.oid::regprocedure::text AS sig, p.pronamespace::regnamespace::text AS schema,
+       p.proname::text AS name,
        p.proargtypes AS types, p.proargnames AS names
 FROM pg_proc p
-WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef
+WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.prosecdef
   AND p.prorettype <> 'trigger'::regtype
   AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
   AND NOT EXISTS (SELECT 1 FROM pg_depend d
@@ -95,7 +111,7 @@ DECLARE r record; v_state text; v_text text;
 BEGIN
   FOR r IN
     SELECT f.sig, f.name, c.caller, c.id,
-      format('SELECT format(''%%s'', r) FROM public.%I(%s) r', f.name, (
+      format('SELECT format(''%%s'', r) FROM %I.%I(%s) r', f.schema, f.name, (
         SELECT string_agg(format('%L::%s', CASE v.value WHEN '$caller' THEN c.id::text ELSE v.value END,
                                  format_type(a.t, NULL)), ', ' ORDER BY a.n)
         FROM unnest(f.types) WITH ORDINALITY a(t, n),
@@ -128,7 +144,8 @@ SET LOCAL client_min_messages = error;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 ${CALLERS_SQL}
-${CONTROLS_SQL}
+${controlsSql('public', PUBLIC_CONTROLS)}
+${controlsSql('private', PRIVATE_CONTROLS)}
 ${FUNCTIONS_SQL}
 ${CALLS_SQL}
 ${REPORT_SQL}
@@ -151,6 +168,13 @@ function admitted({ name, outcomes }: Fn): Caller[] {
     if (!answers(active, 't')) callers.push('active')
     return callers
   }
+  if (ANSWERS_NOTHING.includes(name)) {
+    const answersNothing = (o: Outcome) => !o.raised && ['', 'no row'].includes(o.text)
+    const callers: Caller[] = []
+    if (!answersNothing(nobody)) callers.push('nobody')
+    if (!answersNothing(deactivated)) callers.push('deactivated')
+    return callers
+  }
   const callers: Caller[] = []
   if (!nobody.raised || !NOT_LOGGED_IN.test(nobody.text)) callers.push('nobody')
   const sameAsActive = active.raised && active.text === deactivated.text
@@ -167,7 +191,7 @@ function describeFailures(fn: Fn): string[] {
   })
 }
 
-describe('SECURITY DEFINER functions that authenticated can call', () => {
+describe('SECURITY DEFINER functions in public and private that authenticated can call', () => {
   const all = probe()
   const controls = all.filter((fn) => fn.name.startsWith(CONTROL))
   const live = all.filter((fn) => !fn.name.startsWith(CONTROL))
@@ -185,17 +209,20 @@ describe('SECURITY DEFINER functions that authenticated can call', () => {
       no_active_check: ['deactivated'],
       no_active_check_echoes_id: ['deactivated'],
       refuses_active_too: ['deactivated'],
+      private_green: [],
+      private_no_login_check: ['nobody'],
     })
   })
 
   it('include each function that has an exception in this file', () => {
     const names = new Set(live.map((fn) => fn.name))
-    const listed = [...Object.keys(ARGS), ...ANSWERS_FALSE]
+    const listed = [...Object.keys(ARGS), ...ANSWERS_FALSE, ...ANSWERS_NOTHING]
     expect(listed.filter((name) => !names.has(name))).toEqual([])
   })
 
-  it('leave no probe user, organisation or control function in the database', () => {
-    expect(controls).toHaveLength(Object.keys(CONTROL_BODIES).length)
+  it('leave no probe user, organisation or control function in public and private', () => {
+    const planted = Object.keys({ ...PUBLIC_CONTROLS, ...PRIVATE_CONTROLS })
+    expect(controls).toHaveLength(planted.length)
     const left = psql(`
 SELECT (SELECT count(*) FROM auth.users WHERE email LIKE '%@${MARKER}.invalid')
      + (SELECT count(*) FROM public.users WHERE email LIKE '%@${MARKER}.invalid')

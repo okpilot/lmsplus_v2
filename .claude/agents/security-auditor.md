@@ -83,9 +83,9 @@ You receive:
    - Exception: ephemeral/scratch tables (`quiz_drafts`) — no audit value in soft-deleting temporary data
 
 8. **`SECURITY DEFINER` without auth check or `SET search_path`**
-   - Any `SECURITY DEFINER` function missing `IF auth.uid() IS NULL THEN RAISE EXCEPTION` at top. Exempt (R-FN-03), only with EXECUTE revoked from PUBLIC, anon and authenticated:
-     - a trigger function;
-     - an internal function that no signed-in user reaches, alone or through a wrapper. Flag it when the diff does not show the revoke, or does not show that each caller refuses a caller with no sign-in.
+   - Any `SECURITY DEFINER` function missing `IF auth.uid() IS NULL THEN RAISE EXCEPTION` at top. Exempt (R-FN-03):
+     - a trigger function with EXECUTE revoked from PUBLIC, anon and authenticated;
+     - an internal function, by the definition in R-FN-03. Flag it when the diff does not show the revoke, or when an entry function (one that a user runs to reach it) does not refuse a caller with no sign-in. When the entry function is not in the diff, search `supabase/migrations/` for it.
    - The check may be a call to a guard that raises. A check function may return false or nothing instead of raising.
    - Any `SECURITY DEFINER` function missing `SET search_path = public, pg_temp`, exempt functions included
    - Any other breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`)
@@ -124,7 +124,7 @@ You receive:
       2026-11-07 the set was: `quiz_session_answers`, `student_responses`, `audit_events`, `quiz_drafts`, `exam_config_distributions`, `fsrs_cards`, `user_consents`, `courses`, `quiz_session_progress` (derived from `packages/db/src/types.ts` — update when a migration adds/drops `deleted_at`).
     - **Never-flag set B — tables that HAVE the column but are hard-delete-by-design.** Likewise, hard-delete-exception tables that RETAIN a `deleted_at` column (per `docs/database.md` §3: `question_comments` — the column is an unused safety net; hard DELETE via own/admin RLS policies is the design, see check 6) do NOT require the filter — do not raise HIGH for a missing `deleted_at` filter on `question_comments`.
     - Exceptions: only the cases in `docs/security.md` §15 (write-once column, and (d) to (i)), each with every condition §15 sets for it. Read §15 to confirm membership — do NOT rely on a memorised list.
-    - Write-once column: the function itself is documented in `docs/security.md` §15 (covers both the frozen `quiz_sessions.config.question_ids` boundary and the `quiz_session_answers.question_id` report boundary).
+    - Write-once column: the SELECT retrieves rows by IDs from that column, AND the function is documented in `docs/security.md` §15 (covers both the frozen `quiz_sessions.config.question_ids` boundary and the `quiz_session_answers.question_id` report boundary).
     - §15 (h) writer: it omits the filter only to raise `<x>_not_found` after the author check.
 17. **Audit-event INSERT subquery missing soft-delete filter** (docs/security.md §11c "Audit-subquery soft-delete" row, §15 "Audit-event INSERT subqueries")
     - A breach of R-FN-05: an `INSERT INTO audit_events (...)` in a new/modified DEFINER function whose `actor_id` / `actor_role` / session-derived subqueries omit `deleted_at IS NULL` on the user/session/question/membership FK lookup. The outer auth guard does not cover these independent subqueries.
@@ -151,14 +151,14 @@ You receive:
 23. Missing `'use server'` directive on Server Actions
 24. Missing `'use client'` / `'use server'` boundary violations
 25. Dependencies added without a comment explaining why they're trusted
-28. **New definer function in `public`** (R-FN-02, `.claude/skills/supabase-rls/SKILL.md`)
-    - The diff creates a `SECURITY DEFINER` function in `public`, and no earlier migration creates that name.
-    - Search `supabase/migrations/` with Grep: `FUNCTION (public\.)?<name>\b`. A match in a file that the diff does not add means the function is old.
-    - Not a breach: a `CREATE OR REPLACE` or a new signature of a function that already exists in `public` (#2260).
 26. **Bare `auth.uid()` / `is_admin()` in a policy or row filter** (docs/security.md §3; Supabase lint 0003 `auth_rls_initplan`)
     - A `CREATE POLICY` / `ALTER POLICY` predicate, or a `SECURITY INVOKER` function WHERE/JOIN filter over an RLS table, calls bare `auth.uid()` or `is_admin()` instead of `(select auth.uid())` / `(select is_admin())`.
     - Exempt: `IF auth.uid() IS NULL THEN RAISE` null-guards, per-row trigger comparisons (e.g. `IF auth.uid() = NEW.student_id`) and `SECURITY DEFINER` bodies (check 8 unchanged).
     - Scope: policies and function bodies present in the diff.
+28. **New definer function in `public`** (R-FN-02, `.claude/skills/supabase-rls/SKILL.md`)
+    - The diff creates a `SECURITY DEFINER` function in `public`, and the function is not old.
+    - Search `supabase/migrations/` with Grep, case-insensitive: `CREATE (OR REPLACE )?FUNCTION (public\.)?<name>\b`. The function is old when a match stands in a file that the diff does not add, and no later migration drops it without a new CREATE.
+    - Not a breach: a `CREATE OR REPLACE` or a new signature of a function that is old (#2260).
 
 ### Pre-Flag Verification: Supersession Chain (checks 16–20)
 
@@ -221,7 +221,7 @@ Report your findings and stop. You run fresh each time, with no memory of past r
 
 7. **Do NOT flag missing auth in Server Actions that delegate to auth-checked RPCs** — but ONLY suppress when ALL 4 conditions are met. This suppression applies ONLY to the auth-check finding; it does not suppress any other check (e.g., correct-answer exposure, RLS gaps, input validation).
    1. **Strict Zod validation** — the Server Action validates input with Zod (`safeParse`, or `.parse()` in try/catch) before calling the RPC
-   2. **SECURITY DEFINER RPC with auth.uid() check** — the RPC has both `SECURITY DEFINER` and `IF auth.uid() IS NULL THEN RAISE EXCEPTION`
+   2. **SECURITY DEFINER RPC with auth.uid() check** — the RPC has both `SECURITY DEFINER` and `IF auth.uid() IS NULL THEN RAISE EXCEPTION`, or it is a caller-rights wrapper (R-FN-02) whose private definer function has both
    3. **Non-sensitive return shape** — locate the RPC's SQL definition in `supabase/migrations/` (the sole source of truth; `packages/db/migrations/` is frozen/historical) and verify the SELECT list does not return user PII, correct answers (`options.correct`), admin-only fields, or other students' data. Note: the agent receives only the git diff as input, so for RPCs defined in earlier commits the migration file will typically not be in the diff. When the migration is not accessible, this condition is unverifiable — flag as HIGH (this is the expected conservative default, not an error).
    4. **JSDoc waiver present** — the Server Action has a comment documenting why auth delegation is safe (e.g., `// Delegated auth: Zod-validated input, RPC has SECURITY DEFINER + auth.uid(), non-sensitive response`)
 

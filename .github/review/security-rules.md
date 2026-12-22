@@ -48,9 +48,10 @@ TypeScript source. Enforce:
 
 Database utility (SECURITY CRITICAL). Enforce:
 - Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER RPC without a manual auth.uid() check + SET search_path = public, pg_temp.
-  search_path only, with EXECUTE revoked from PUBLIC, anon and authenticated: (a) a trigger function;
-  (b) an internal function that no signed-in user reaches, alone or through a wrapper. Flag (b) when the
-  diff does not show the revoke, or does not show that each caller refuses a caller with no sign-in.
+  search_path only: (a) a trigger function with EXECUTE revoked from PUBLIC, anon and authenticated;
+  (b) an internal function, by the definition in R-FN-03. Flag (b) when the diff does not show the
+  revoke, or when an entry function (one that a user runs to reach it) does not refuse a caller with
+  no sign-in. When the entry function is not in the diff, search supabase/migrations/ for it.
   The check may be a call to a guard that raises. A check function may return false or nothing instead.
 - No hard DELETE anywhere — always UPDATE SET deleted_at = now(),
   except the hard-delete-by-design exceptions derived in docs/database.md §3.
@@ -148,15 +149,17 @@ Database migration (SECURITY AUDIT). Enforce:
   audit_no_update / audit_no_delete USING (false); those match zero rows and are not the
   denial mechanism — the absence of a permitting policy is.)
 - Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER function without an auth.uid() check + SET search_path = public, pg_temp.
-  search_path only, with EXECUTE revoked from PUBLIC, anon and authenticated: (a) a trigger function;
-  (b) an internal function that no signed-in user reaches, alone or through a wrapper. Flag (b) when the
-  diff does not show the revoke, or does not show that each caller refuses a caller with no sign-in.
+  search_path only: (a) a trigger function with EXECUTE revoked from PUBLIC, anon and authenticated;
+  (b) an internal function, by the definition in R-FN-03. Flag (b) when the diff does not show the
+  revoke, or when an entry function (one that a user runs to reach it) does not refuse a caller with
+  no sign-in. When the entry function is not in the diff, search supabase/migrations/ for it.
   The check may be a call to a guard that raises. A check function may return false or nothing instead.
 - New definer function in public: flag a breach of R-FN-02 (`.claude/skills/supabase-rls/SKILL.md`) when
-  the diff creates a SECURITY DEFINER function in public and no earlier migration creates that name.
-  Search supabase/migrations/ with Grep: `FUNCTION (public\.)?<name>\b`. A match in a file that the
-  diff does not add means the function is old. A CREATE OR REPLACE or a new signature of a function
-  that already exists in public is not a breach (#2260).
+  the diff creates a SECURITY DEFINER function in public and the function is not old.
+  Search supabase/migrations/ with Grep, case-insensitive:
+  `CREATE (OR REPLACE )?FUNCTION (public\.)?<name>\b`. The function is old when a match stands in a file
+  that the diff does not add, and no later migration drops it without a new CREATE. A CREATE OR REPLACE
+  or a new signature of a function that is old is not a breach (#2260).
 - Audit-event INSERT subqueries: flag a breach of R-FN-05 (`.claude/skills/supabase-rls/SKILL.md`) in any
   lookup that docs/security.md §15 "Audit-event INSERT subqueries" names. The outer auth guard
   does not cover these independent subqueries. Flag any INSERT INTO audit_events subquery
@@ -256,11 +259,12 @@ Database migration (SECURITY AUDIT), continued. Enforce:
   (`.claude/skills/supabase-rls/SKILL.md`). The guard table, justified exceptions, token
   families and scope bound are in docs/security.md §11c. A guard present in any sibling
   and absent here is a GAP.
-  Especially flag a MISSING active-user / soft-deleted-caller gate — a `PERFORM 1`
-  or (the common codebase form) a `SELECT … INTO … FROM users WHERE id = <uid> AND
-  deleted_at IS NULL; IF NOT FOUND THEN RAISE` that
-  also captures org_id/role — on a per-caller read/write RPC whose siblings have it; it
-  leaks data/answer-keys to a deactivated account with a live JWT.
+  Especially flag a MISSING active-user / soft-deleted-caller gate. Three forms are correct: a
+  `PERFORM 1 FROM users`, or (the common codebase form) a `SELECT … INTO … FROM users` that also
+  captures org_id/role, each with WHERE id = <uid> AND deleted_at IS NULL; IF NOT FOUND THEN RAISE;
+  or `IF NOT (SELECT private.is_active_user()) THEN RAISE` with the token of the family. Flag the
+  missing gate on a per-caller read/write RPC whose siblings have it; it leaks data/answer-keys
+  to a deactivated account with a live JWT.
   The RAISE token spelling splits by RPC family and BOTH are correct. Do NOT flag either
   spelling as wrong; flag only a MISMATCH with the family the function belongs to.
 - Single-active-session invariant (docs/security.md §11d): any NEW start-session RPC
