@@ -145,7 +145,8 @@
         "allows mv of a file into .claude/",
         "allows mv of a file into .claude/agents/",
         "allows git commit and git push when core.hooksPath is not set",
-        "allows git status while core.hooksPath is set"
+        "allows git status while core.hooksPath is set",
+        "allows git commit when the payload cwd is outside any repository"
       ],
       "note": "Forces the allow path to exit 2 instead of 0 — a benign command is blocked too, so every allows test fails, rm globs included. Also covers the allows git commit -n text in a quoted heredoc body test."
     },
@@ -704,7 +705,8 @@
         "blocks git -C dir commit -n",
         "blocks git -C dir config core.hooksPath",
         "blocks git -C <repo with core.hooksPath> commit run from a clean directory",
-        "resolves a relative git -C directory against the payload cwd"
+        "resolves a relative git -C directory against the payload cwd",
+        "blocks git -C <directory that does not exist> commit run from a clean repo"
       ],
       "note": "The value of a git global option (-C <dir>) is read as the subcommand, hiding the real one; `git -C x push --no-verify` in the push-reason test then reports the commit-gate reason, because the subcommand reads as `x` instead of `push`."
     },
@@ -908,7 +910,11 @@
         "blocks git commit while core.hooksPath is set, naming the repair",
         "blocks git push while core.hooksPath is set, naming the repair",
         "blocks git -C <repo with core.hooksPath> commit run from a clean directory",
-        "resolves a relative git -C directory against the payload cwd"
+        "resolves a relative git -C directory against the payload cwd",
+        "blocks git commit and git push when the payload cwd does not exist, naming core.hooksPath and the directory",
+        "blocks git -C <directory that does not exist> commit run from a clean repo",
+        "blocks git commit when the git lookup exits 128",
+        "blocks git commit while core.hooksPath is set to an empty value"
       ],
       "note": "The refusal path exits 1 instead of 2: the refusal text reaches stderr but the tool call proceeds. The red set is every test that asserts exit 2 through refusalMessage (114 tests, filled by --update-expected); the BLOCKED_PATTERNS exit is pinned by guard-bash-always-passes."
     },
@@ -1252,7 +1258,11 @@
         "blocks git commit while core.hooksPath is set, naming the repair",
         "blocks git push while core.hooksPath is set, naming the repair",
         "blocks git -C <repo with core.hooksPath> commit run from a clean directory",
-        "resolves a relative git -C directory against the payload cwd"
+        "resolves a relative git -C directory against the payload cwd",
+        "blocks git commit and git push when the payload cwd does not exist, naming core.hooksPath and the directory",
+        "blocks git -C <directory that does not exist> commit run from a clean repo",
+        "blocks git commit when the git lookup exits 128",
+        "blocks git commit while core.hooksPath is set to an empty value"
       ],
       "note": "Removes the core.hooksPath refusal: commit and push run with the hooks off."
     },
@@ -1263,7 +1273,11 @@
       "expectRed": [
         "blocks git commit while core.hooksPath is set, naming the repair",
         "blocks git -C <repo with core.hooksPath> commit run from a clean directory",
-        "resolves a relative git -C directory against the payload cwd"
+        "resolves a relative git -C directory against the payload cwd",
+        "blocks git commit and git push when the payload cwd does not exist, naming core.hooksPath and the directory",
+        "blocks git -C <directory that does not exist> commit run from a clean repo",
+        "blocks git commit when the git lookup exits 128",
+        "blocks git commit while core.hooksPath is set to an empty value"
       ],
       "note": "Checks only git push: git commit with the hooks off is allowed."
     },
@@ -1271,7 +1285,10 @@
       "id": "guard-bash-hookspath-push-dropped",
       "find": "if (sub === 'commit' || sub === 'push') {",
       "replace": "if (sub === 'commit') {",
-      "expectRed": ["blocks git push while core.hooksPath is set, naming the repair"],
+      "expectRed": [
+        "blocks git push while core.hooksPath is set, naming the repair",
+        "blocks git commit and git push when the payload cwd does not exist, naming core.hooksPath and the directory"
+      ],
       "note": "Checks only git commit: git push with the hooks off is allowed."
     },
     {
@@ -1280,7 +1297,8 @@
       "replace": "dirs.push(dirs.at(-1))",
       "expectRed": [
         "blocks git -C <repo with core.hooksPath> commit run from a clean directory",
-        "resolves a relative git -C directory against the payload cwd"
+        "resolves a relative git -C directory against the payload cwd",
+        "blocks git -C <directory that does not exist> commit run from a clean repo"
       ],
       "note": "Drops the git -C directory from the lookup: only the payload cwd is checked."
     },
@@ -1291,9 +1309,29 @@
       "expectRed": [
         "blocks git commit while core.hooksPath is set, naming the repair",
         "blocks git push while core.hooksPath is set, naming the repair",
-        "resolves a relative git -C directory against the payload cwd"
+        "resolves a relative git -C directory against the payload cwd",
+        "blocks git commit and git push when the payload cwd does not exist, naming core.hooksPath and the directory",
+        "blocks git commit while core.hooksPath is set to an empty value"
       ],
       "note": "Ignores the payload cwd: the lookup runs in the hook process directory, and a relative git -C resolves against it."
+    },
+    {
+      "id": "guard-bash-hookspath-lookup-failed-allowed",
+      "find": "return r.status === 0 ? r.stdout.trim() : false",
+      "replace": "return r.status === 0 ? r.stdout.trim() : null",
+      "expectRed": [
+        "blocks git commit and git push when the payload cwd does not exist, naming core.hooksPath and the directory",
+        "blocks git -C <directory that does not exist> commit run from a clean repo",
+        "blocks git commit when the git lookup exits 128"
+      ],
+      "note": "A failed lookup reads as an unset key: a missing directory or a git that exits 128 allows the command."
+    },
+    {
+      "id": "guard-bash-hookspath-empty-value-allowed",
+      "find": "if (value !== null) {",
+      "replace": "if (value) {",
+      "expectRed": ["blocks git commit while core.hooksPath is set to an empty value"],
+      "note": "An empty core.hooksPath value reads as unset."
     }
   ],
   "notEncoded": [

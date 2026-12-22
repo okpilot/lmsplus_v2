@@ -6,7 +6,7 @@
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test, { after } from 'node:test'
@@ -733,4 +733,66 @@ test('resolves a relative git -C directory against the payload cwd', () => {
   const r = runIn(parent, 'git -C bad commit -m x')
   assert.equal(r.status, 2)
   assert.match(r.stderr, /core\.hooksPath/)
+})
+
+// core.hooksPath refusal fails closed (#2262, Decision 296)
+// B1
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-commit-dropped, guard-bash-hookspath-push-dropped, guard-bash-hookspath-cwd-ignored, guard-bash-hookspath-lookup-failed-allowed, guard-bash-refusal-exit-nonblocking
+test('blocks git commit and git push when the payload cwd does not exist, naming core.hooksPath and the directory', () => {
+  const missing = path.join(tmpdir(), 'guard-hookspath-missing-dir-b1')
+  for (const command of ['git commit -m x', 'git push']) {
+    const r = runIn(missing, command)
+    assert.equal(r.status, 2, command)
+    assert.match(r.stderr, /core\.hooksPath/)
+    assert.ok(r.stderr.includes(missing), `stderr names ${missing}: ${r.stderr}`)
+  }
+})
+
+// B2
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-commit-dropped, guard-bash-hookspath-dash-c-ignored, guard-bash-hookspath-lookup-failed-allowed, guard-bash-git-global-arg-unskipped, guard-bash-refusal-exit-nonblocking
+test('blocks git -C <directory that does not exist> commit run from a clean repo', () => {
+  const missing = path.join(tmpdir(), 'guard-hookspath-missing-dir-b2')
+  const r = runIn(makeRepo(null), `git -C ${missing} commit -m x`)
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /core\.hooksPath/)
+})
+
+// B3
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-commit-dropped, guard-bash-hookspath-lookup-failed-allowed, guard-bash-refusal-exit-nonblocking
+test('blocks git commit when the git lookup exits 128', () => {
+  const fakeBin = mkdtempSync(path.join(tmpdir(), 'guard-fake-git-'))
+  hookDirs.push(fakeBin)
+  writeFileSync(path.join(fakeBin, 'git'), '#!/bin/sh\nexit 128\n')
+  chmodSync(path.join(fakeBin, 'git'), 0o755)
+  const r = runNode('guard-bash.js', [HOOK], {
+    input: JSON.stringify({ tool_input: { command: 'git commit -m x' }, cwd: makeRepo(null) }),
+    timeout: TIMEOUT_MS,
+    env: {
+      ...process.env,
+      ...ISOLATED,
+      PATH: `${fakeBin}${path.delimiter}${process.env.PATH}`,
+    },
+  })
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /core\.hooksPath/)
+})
+
+// B4
+// GROUP: guard-bash-hookspath-refusal-removed, guard-bash-hookspath-commit-dropped, guard-bash-hookspath-cwd-ignored, guard-bash-hookspath-empty-value-allowed, guard-bash-refusal-exit-nonblocking
+test('blocks git commit while core.hooksPath is set to an empty value', () => {
+  const dir = makeRepo(null)
+  const env = { ...process.env, ...ISOLATED }
+  const g = spawnSync('git', ['config', 'core.hooksPath', ''], { cwd: dir, encoding: 'utf8', env })
+  assert.equal(g.status, 0, g.stderr)
+  const r = runIn(dir, 'git commit -m x')
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /core\.hooksPath/)
+})
+
+// B5
+// GROUP: guard-bash-always-blocks
+test('allows git commit when the payload cwd is outside any repository', () => {
+  const outside = mkdtempSync(path.join(tmpdir(), 'guard-hookspath-norepo-'))
+  hookDirs.push(outside)
+  assert.equal(runIn(outside, 'git commit -m x').status, 0)
 })

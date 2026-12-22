@@ -52,8 +52,10 @@
  * the lines up to a matching terminator are not checked.
  * Hooks-off refusal (#2262): `git commit` and `git push` are refused while `git config --get core.hooksPath`
  * has a value in the payload `cwd` (else the process cwd) or in a `-C <dir>` of the command (repeated `-C` accumulates;
- * a relative one resolves against the payload `cwd`). Every worktree of a repo shares one config. Not covered: another repo
- * reached by `cd <dir> && git commit`, `--git-dir`, or `GIT_DIR=`; a failed lookup allows the command.
+ * a relative one resolves against the payload `cwd`). Every worktree of a repo shares one config. A key that is set (an empty value
+ * too) refuses. A failed lookup (timeout, missing directory, exit other than 0 or 1) also refuses; exit 1 (key unset, or no repo) allows.
+ * Refused though harmless: `-C "$VAR"` (the guard does not expand it) and a directory that the same command line creates.
+ * Not covered: another repo reached by `cd <dir> && git commit`, `--git-dir`, or `GIT_DIR=`.
  * Playwright refusal (#2209): a `playwright test` run (direct, behind a package runner or turbo, an `e2e`,
  * `e2e:*` script or `turbo run <tasks incl. e2e>`, a task written `<pkg>#e2e`) is refused unless it has --list/--help or every positional is one
  * spec file relative to apps/web (`e2e/<name>.spec.ts`, `e2e/redteam/<name>.spec.ts`, optional
@@ -654,14 +656,15 @@ function configWritesHooksPath(rest) {
   return pos.length !== 1
 }
 
-/** The core.hooksPath value in `dir`, or null when it is unset or the lookup fails. */
+/** `git config --get core.hooksPath` in `dir`: the value, null when the key is unset, false when the lookup failed. */
 function hooksPathValue(dir) {
   const r = spawnSync('git', ['config', '--get', 'core.hooksPath'], {
     cwd: dir,
     encoding: 'utf8',
-    timeout: 2000,
+    timeout: 5000,
   })
-  return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : null
+  if (r.status === 1) return null
+  return r.status === 0 ? r.stdout.trim() : false
 }
 
 function gitRefusal(args, cwd) {
@@ -693,7 +696,10 @@ function gitRefusal(args, cwd) {
   if (sub === 'commit' || sub === 'push') {
     for (const dir of dirs) {
       const value = hooksPathValue(dir)
-      if (value) {
+      if (value === false) {
+        return `Refusing git ${sub}: could not read core.hooksPath in ${dir}, so it is not known if the git hooks are on. Use an existing directory with its literal path, or try again.`
+      }
+      if (value !== null) {
         return `Refusing git ${sub}: core.hooksPath is set to ${value}, so the git hooks are off. Repair in the main checkout: lefthook install --reset-hooks-path (a global value: remove it from the global git config).`
       }
     }
