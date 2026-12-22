@@ -6,7 +6,7 @@
       "tags": ["security"]
     },
     "ASSESS": {
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     "AUTH": {
       "tags": ["security"]

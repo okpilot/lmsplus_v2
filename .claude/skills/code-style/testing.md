@@ -45,7 +45,7 @@ Check: existing check: CHK-TEST-01 (cleanup in integration and E2E tests).
 Derive: none
 Sources: https://playwright.dev/docs/browser-contexts; https://martinfowler.com/articles/nonDeterminism.html
 - Hermeticity (E2E): test rows carry a marker constant from a shared helper; one `afterEach` or `afterAll` calls the cleanup helper; the helper has a unit test for each error path.
-- E2E: soft-delete the rows, except where `docs/database.md` §3 allows a hard delete.
+- E2E: soft-delete the rows, except where `docs/database.md` §3 allows a hard delete. Limits of a clean-up: R-REC-05, `.claude/skills/supabase-rls/record-rules.md`.
 - Dependent cleanup steps: a step that needs an earlier one runs only when that one worked; errors are collected and thrown at the end; each step resets its tracked ids in `finally`. A shared helper such as `cleanupTestData` may log an error and continue.
 
 ### R-TEST-06 Wait for a sign, never for time

@@ -37,7 +37,8 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 - `.github/review/security-rules.md` — per-path security rules
 - `docs/security.md` — binding security rules
 - `.claude/skills/code-style/*.md` — project conventions
-- `.claude/skills/security/*.md` — R-AUTH, R-INPUT, R-ENTRY, R-ORG, R-SECRET, R-HDR and R-LOG rules
+- `.claude/skills/supabase-rls/record-rules.md` — R-REC rules
+- `.claude/skills/security/*.md` — R-AUTH, R-INPUT, R-ENTRY, R-ORG, R-ASSESS, R-PRIV, R-SECRET, R-HDR and R-LOG rules
 - `origin/master` checks and R-id rules, by category: `node .claude/hooks/catalogue.mjs q`
 
 ### What to Check
@@ -52,7 +53,9 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 
 #### 2. Security (mirrors .github/review/security-rules.md checks)
 Read each rule that this file names, with its bullets and "Review:" bullets, on the branch (`git show <branch>:<file>`) before you judge the diff by it.
-- **Answer exposure:** Any path that returns `options[].correct` to student-facing code without going through `get_quiz_questions()` RPC
+- **Questions, answers, attempts, supervised exams:** R-ASSESS-01 to R-ASSESS-15, `.claude/skills/security/exam-rules.md`.
+- **Deletes, new tables, append-only rows, training records, test clean-up, reads that show deleted records:** R-REC-01 to R-REC-07, `.claude/skills/supabase-rls/record-rules.md`.
+- **Personal data, consent, data export, staff notes, privacy notice:** R-PRIV-01 to R-PRIV-08, `.claude/skills/security/privacy-rules.md`.
 - **Secrets:** R-SECRET-01 to R-SECRET-03, `.claude/skills/security/SKILL.md`.
 - **Auth gaps:** R-AUTH-01 to R-AUTH-05, `.claude/skills/security/sign-in-rules.md`.
 - **Passwords, sessions, limits, reminder fields:** R-AUTH-06 to R-AUTH-10, `.claude/skills/security/sign-in-rules.md`.
@@ -62,7 +65,6 @@ Read each rule that this file names, with its bullets and "Review:" bullets, on 
 - **RLS gaps:** R-ACCESS-01 to R-ACCESS-10, `.claude/skills/supabase-rls/access-rules.md`.
 - **Organisation scope:** R-ORG-01 to R-ORG-07 (`.claude/skills/security/organisation-rules.md`). **Table rules:** R-MODEL-01 to R-MODEL-03 (`.claude/skills/supabase-rls/SKILL.md`).
 - Severity of these rules: `.github/review/security-rules.md`. A line there that says SUGGESTION is a SUGGESTION here.
-- **Hard deletes:** the CLAUDE.md hard DELETE rule.
 
 #### 3. Auth & Session Flow
 - Email/password sign-in, recovery-code (`verifyOtp`) password reset, and PKCE `/auth/callback` flow: are all steps preserving cookies and session state?
@@ -102,10 +104,6 @@ Read each rule that this file names, with its bullets and "Review:" bullets, on 
 - A constraint present in one layer and absent in a sibling is a parity gap, not an intentional difference — the looser layer admits data the tightened layer would reject.
 - Identify the family by the data shape each guards, not by file proximity. (Promoted count=3.)
 
-#### 10. Cross-Surface Answer-Oracle (Shared Question Pool)
-- For a NEW or newly-broadened RPC returning answer keys or grading-relevant data (`correct_option_id`, `is_correct`, graded results), do NOT stop at its local guards — enumerate every OTHER RPC and session type reading the SAME question pool and verify the new RPC cannot be composed with client-visible data (e.g. exam-runner `q.id`) into a mid-exam oracle.
-- If the pool is shared with ANY exam session type, require an active-exam-session deny-by-default guard (`mode NOT IN (<practice modes>) AND ended_at IS NULL AND deleted_at IS NULL → RAISE`), mirroring `check_quiz_answer` (mig 117).
-
 #### Verify by Executing
 
 **A claim about RUNTIME behaviour needs an executed check, not an argument.** Use `Bash`: run branch code from a `git archive <branch> | tar -x -C "$(mktemp -d -p <the scratchpad directory named in your environment>)"` copy, never the worktree (origin/master). Local and disposable targets only. The copy has no node_modules or .env: run only dependency-free `node`/`node --test` on .mjs, shell, `git`, `jq`. Anything else (TS, Vitest, Supabase) → report the claim as a question. Run the function, `git grep <pat> <branch> --` the call sites, `git show` the old body, print
@@ -134,9 +132,9 @@ Apply these rules based on file paths in the diff:
 
 **`apps/web/app/**/actions.ts`, `apps/web/app/**/actions/**/*.ts`**: R-AUTH-04.
 
-**`packages/db/src/**/*.ts`**: Security critical. Check for answer exposure, hard deletes, R-SECRET-03.
+**`packages/db/src/**/*.ts`**: Security critical. Check for answer exposure (R-ASSESS-01 to R-ASSESS-05), hard deletes (R-REC-01, R-REC-05), R-SECRET-03.
 
-**`**/migrations/**/*.sql`**: R-ACCESS, R-ORG and R-MODEL; facts in `docs/security.md` §3 (per-command clauses, `tenant_isolation`, immutable tables).
+**`**/migrations/**/*.sql`**: R-ACCESS, R-ORG, R-MODEL and R-REC; facts in `docs/security.md` §3 (per-command clauses, `tenant_isolation`, immutable tables).
 
 **`apps/web/next.config.ts`, `apps/web/proxy.ts`**: R-HDR-01.
 
@@ -148,7 +146,7 @@ Read and follow `.claude/skills/review-gate/agent-workflow.md` § Before flaggin
 ISSUE = a real bug or gap, even if not triggerable today; forward-looking gaps count. Never downgrade an ISSUE as "latent", "not triggerable today", "safe because of current usage", "the UI prevents this path" or "needs only a future code change to trigger".
 
 ### Output Format
-One findings list with the skill pass. Name each of checks 1–10 as run or clean.
+One findings list with the skill pass. Name each of checks 1–9 as run or clean.
 
 ```
 Files changed: N   ← never count from reading:

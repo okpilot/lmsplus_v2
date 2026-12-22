@@ -1,6 +1,6 @@
 ---
 name: security
-description: Security rules of this repo. Load before writing or reviewing sign-in or password code, a role check, a server action, a route handler, input checks, search, email or export text, error handling, an event or server log line, a security header, a secret or key, any read or write of organisation data, a stored file or a use of the privileged key. Load also before writing public text about a security gap - an issue, pull request, review reply, commit message, branch name, test or red-team row.
+description: Security rules of this repo. Load before writing or reviewing sign-in or password code, a role check, a server action, a route handler, input checks, search, email or export text, error handling, an event or server log line, a security header, a secret or key, any read or write of organisation data, a stored file, a use of the privileged key, or code that serves questions, saves or grades answers, shows an answer key, or starts, ends, extends or voids an attempt. Load it for new personal data, consent, the data export, staff notes and the privacy notice. Load also before writing public text about a security gap - an issue, pull request, review reply, commit message, branch name, test or red-team row.
 ---
 
 # Security Rules — LMS Plus v2
@@ -13,6 +13,8 @@ This file holds the rules for secrets, headers and logs. The other rules are in 
 | `input-rules.md` (R-INPUT-01 to R-INPUT-08) | input from a browser, search, text built as HTML, SVG or XML, exported files |
 | `entry-rules.md` (R-ENTRY-01 to R-ENTRY-06) | server actions, route handlers, page reads, database calls, error handling |
 | `organisation-rules.md` (R-ORG-01 to R-ORG-07) | reads and writes of organisation data, stored files, uses of the privileged key |
+| `exam-rules.md` (R-ASSESS-01 to R-ASSESS-15) | questions, answers, grading, answer keys, attempts, supervised exams, entry codes |
+| `privacy-rules.md` (R-PRIV-01 to R-PRIV-08) | new personal data, consent, the data export, staff notes, the privacy notice, health data |
 
 ## Secrets
 

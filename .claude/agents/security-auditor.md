@@ -22,7 +22,7 @@ You receive:
 - a trailing section of key-like lines that a pushed commit added and the net diff does not hold at that path, and `.env` paths that pushed commits add or modify (path only, no values)
 - `docs/security.md` — security rules
 - `docs/database.md` — database rules (soft delete, immutability, RPC conventions)
-- `.claude/skills/supabase-rls/access-rules.md` — R-ACCESS rules; `.claude/skills/security/organisation-rules.md` — R-ORG rules; `.claude/skills/supabase-rls/SKILL.md` — R-FN, R-MIG and R-MODEL rules; in `.claude/skills/security/`: `sign-in-rules.md` — R-AUTH, `input-rules.md` — R-INPUT, `entry-rules.md` — R-ENTRY, `SKILL.md` — R-SECRET, R-HDR and R-LOG
+- `.claude/skills/supabase-rls/access-rules.md` — R-ACCESS rules; `.claude/skills/security/organisation-rules.md` — R-ORG rules; `.claude/skills/supabase-rls/record-rules.md` — R-REC rules; `.claude/skills/supabase-rls/SKILL.md` — R-FN, R-MIG and R-MODEL rules; in `.claude/skills/security/`: `sign-in-rules.md` — R-AUTH, `input-rules.md` — R-INPUT, `entry-rules.md` — R-ENTRY, `exam-rules.md` — R-ASSESS, `privacy-rules.md` — R-PRIV, `SKILL.md` — R-SECRET, R-HDR and R-LOG
 - `.claude/catalogue/catalogue.json` — checks and R-id rules
 
 ## What to Check
@@ -42,9 +42,10 @@ Where a check or a suppression names a rule id, read that rule, its bullets and 
    - R-SECRET-03, `.claude/skills/security/SKILL.md`: CRITICAL.
 
 3. **Correct answer exposure**
-   - Any Server Action or Route Handler that queries `questions` and returns the raw `options` JSONB (containing `correct: true/false`) to a student-facing endpoint
-   - Direct `SELECT * FROM questions` or `.select('*')` on the questions table in student-facing code
-   - Any function that returns question data without going through `get_quiz_questions()` RPC
+   - R-ASSESS-01, `.claude/skills/security/exam-rules.md`: CRITICAL.
+   - R-ASSESS-02, `.claude/skills/security/exam-rules.md`: CRITICAL.
+   - R-ASSESS-03, `.claude/skills/security/exam-rules.md`: CRITICAL.
+   - R-ASSESS-04, `.claude/skills/security/exam-rules.md`: CRITICAL.
 
 4. **RLS disabled, or a policy or view in breach**
    - R-ACCESS-01, `.claude/skills/supabase-rls/access-rules.md`: CRITICAL.
@@ -60,13 +61,13 @@ Where a check or a suppression names a rule id, read that rule, its bullets and 
 ### HIGH (blocking unless explicitly justified)
 
 6. **Hard DELETE on soft-deletable table**
-   - Any `DELETE FROM` in application code or migrations on any soft-deletable table. Derive the set from `packages/db/src/types.ts` at evaluation time (tables with a `deleted_at` column) minus the hard-delete-by-design exceptions in `docs/database.md` §3; a later migration can add or drop the column, and a stale list here SUPPRESSES a real finding. As of 2026-11-08 the set was: `organizations`, `users`, `question_banks`, `questions`, `quiz_sessions`, `flagged_questions`, `exam_configs`, `internal_exam_codes`, `course_enrolments`, `easa_subjects`, `easa_topics`, `easa_subtopics` (derived from `packages/db/src/types.ts` — update when a migration adds/drops `deleted_at`)
-   - Exception: hard-delete-by-design tables per `docs/database.md` §3 — `quiz_drafts` and `exam_config_distributions` (no `deleted_at` column), and `question_comments` (`deleted_at` exists as an unused safety net; own/admin DELETE RLS policies are the design — mig 20260320000049)
-   - Fix: `UPDATE table SET deleted_at = now(), deleted_by = auth.uid() WHERE id = $1`
+   - R-REC-01, `.claude/skills/supabase-rls/record-rules.md`: HIGH.
+   - R-REC-04, `.claude/skills/supabase-rls/record-rules.md`: HIGH.
+   - R-REC-05, `.claude/skills/supabase-rls/record-rules.md`: HIGH.
+   - R-REC-06, `.claude/skills/supabase-rls/record-rules.md`: HIGH.
 
 7. **Missing `deleted_at` on new mutable table**
-   - New `CREATE TABLE` for a mutable entity without `deleted_at TIMESTAMPTZ NULL`
-   - Exception: ephemeral/scratch tables (`quiz_drafts`) — no audit value in soft-deleting temporary data
+   - R-REC-02, `.claude/skills/supabase-rls/record-rules.md`: HIGH.
 
 8. **`SECURITY DEFINER` without auth check or `SET search_path`**
    - R-FN-03, `.claude/skills/supabase-rls/SKILL.md`: HIGH.
@@ -78,7 +79,7 @@ Where a check or a suppression names a rule id, read that rule, its bullets and 
     - R-FN-07, `.claude/skills/supabase-rls/SKILL.md`: HIGH.
 
 11. **Mutation on immutable table**
-    - Any UPDATE or DELETE on `student_responses`, `quiz_session_answers`, or `audit_events`
+    - R-REC-03, `.claude/skills/supabase-rls/record-rules.md`: HIGH.
 
 12. **Input and output rules**
     - R-INPUT-01, `.claude/skills/security/input-rules.md`: HIGH.
@@ -90,8 +91,12 @@ Where a check or a suppression names a rule id, read that rule, its bullets and 
     - R-INPUT-08, `.claude/skills/security/input-rules.md`: HIGH.
 
 13. **Exam integrity violations**
-    - Server-side code that accepts quiz answers after the exam's `end_time`
-    - Code that allows a mock exam session to be restarted
+    - R-ASSESS-05, `.claude/skills/security/exam-rules.md`: HIGH.
+    - R-ASSESS-06, `.claude/skills/security/exam-rules.md`: HIGH. Here for a migration that drops or weakens the unique index; start functions: check 19.
+    - R-ASSESS-07, `.claude/skills/security/exam-rules.md`: HIGH.
+    - R-ASSESS-09, `.claude/skills/security/exam-rules.md`: HIGH.
+    - R-ASSESS-13, `.claude/skills/security/exam-rules.md`: HIGH.
+    - R-ASSESS-15, `.claude/skills/security/exam-rules.md`: HIGH.
 
 14. **Security headers missing**
     - R-HDR-01, `.claude/skills/security/SKILL.md`: HIGH.
@@ -106,11 +111,8 @@ Where a check or a suppression names a rule id, read that rule, its bullets and 
     - R-FN-05, `.claude/skills/supabase-rls/SKILL.md`: HIGH.
 18. **Per-caller read over-scoped by multiple-permissive RLS** (docs/security.md §3 "Multiple Permissive SELECT Policies")
     - R-ORG-05, `.claude/skills/security/organisation-rules.md`: HIGH.
-19. **New start-session RPC missing the single-active-session guard** (docs/security.md §11d "Single-Active-Session Invariant")
-    - A new/modified DEFINER function INSERTs a `quiz_sessions` row (any mode) as active (`ended_at IS NULL`) without enforcing the invariant. Accept EITHER an explicit `RAISE ... another_session_active` pre-check OR reliance on the global partial unique index `uq_one_active_session_per_student` (mig 136) via a `unique_violation` exception handler.
-    - Exception: INSERTs that set `ended_at` non-null (backfills / already-ended rows) are not subject to the invariant.
-    - Advisory: per §11d, a start RPC should also soft-delete the caller's own abandoned `discovery` row BEFORE the `another_session_active` check — otherwise the student's own stale discovery row trips the invariant on their next start. Note if this step is absent.
-    - Read side (#1397, §4 "Live-Exam Read Closure"): a new/modified student reader of old answers, reports or explanations lacks the `live_exam_in_progress` raise (`private.live_exam_mode() = 'internal_exam'`, after the ownership and ended guard; `get_quiz_progress` returns `answers: []` instead), or a new student-owned history table lacks the RESTRICTIVE `(select private.live_exam_mode())` SELECT policy.
+19. **New or changed start-session RPC missing the single-active-session guard**
+    - R-ASSESS-06, `.claude/skills/security/exam-rules.md`: HIGH.
 27. **Route Handler or read in breach of R-ENTRY-01 to R-ENTRY-03** (facts: `docs/security.md` § Route Handler reads)
     - R-ENTRY-01, `.claude/skills/security/entry-rules.md`: HIGH.
     - R-ENTRY-02, `.claude/skills/security/entry-rules.md`: HIGH.
@@ -144,6 +146,23 @@ Where a check or a suppression names a rule id, read that rule, its bullets and 
     - R-AUTH-10, `.claude/skills/security/sign-in-rules.md`: HIGH.
 37. **Function rights and STRICT**
     - R-FN-10, `.claude/skills/supabase-rls/SKILL.md`: HIGH.
+40. **Voids, entry codes, locks, exam setup, staff scope**
+    - R-ASSESS-08, `.claude/skills/security/exam-rules.md`: HIGH.
+    - R-ASSESS-10, `.claude/skills/security/exam-rules.md`: HIGH.
+    - R-ASSESS-11, `.claude/skills/security/exam-rules.md`: HIGH.
+    - R-ASSESS-12, `.claude/skills/security/exam-rules.md`: HIGH.
+    - R-ASSESS-14, `.claude/skills/security/exam-rules.md`: HIGH.
+41. **Reads that show deleted records**
+    - R-REC-07, `.claude/skills/supabase-rls/record-rules.md`: HIGH.
+42. **Personal data and privacy**
+    - R-PRIV-01, `.claude/skills/security/privacy-rules.md`: HIGH.
+    - R-PRIV-02, `.claude/skills/security/privacy-rules.md`: HIGH.
+    - R-PRIV-03, `.claude/skills/security/privacy-rules.md`: HIGH.
+    - R-PRIV-04, `.claude/skills/security/privacy-rules.md`: HIGH.
+    - R-PRIV-05, `.claude/skills/security/privacy-rules.md`: HIGH.
+    - R-PRIV-06, `.claude/skills/security/privacy-rules.md`: HIGH.
+    - R-PRIV-07, `.claude/skills/security/privacy-rules.md`: HIGH.
+    - R-PRIV-08, `.claude/skills/security/privacy-rules.md`: HIGH.
 
 ### MEDIUM (warn, not blocking)
 
@@ -167,9 +186,9 @@ Where a check or a suppression names a rule id, read that rule, its bullets and 
 39. **Functions in check constraints**
     - R-FN-09, `.claude/skills/supabase-rls/SKILL.md`: MEDIUM.
 
-### Pre-Flag Verification: Supersession Chain (checks 4, 16–20, 26, 29–35, 37–39)
+### Pre-Flag Verification: Supersession Chain (checks 3, 4, 6, 7, 11, 13, 16–20, 26, 29–35, 37–42)
 
-Before flagging a policy, view, grant or constraint (checks 4, 18, 26, 29 to 35, 37 and 39), read its latest state: trace each later `CREATE`, `ALTER` and `DROP` of that object. Before flagging a missing guard/filter on a Postgres function (checks 16–20, 30 and 37–39), trace the supersession chain — `CREATE OR REPLACE FUNCTION`, `DROP FUNCTION` + `CREATE FUNCTION`, and the further forms named below, sorted by migration timestamp prefix; the set is OPEN; also trace any other statement that redefines the object — to the LATEST definition for the MATCHING SIGNATURE; an overloaded function has a different body per argument list, so a name-only search can select the wrong one. Also trace `ALTER FUNCTION <name>(<arg types>)`, which changes `SET search_path` / `SECURITY DEFINER` in place without touching the body, and `DROP TRIGGER` + `CREATE TRIGGER`; when the guard is enforced outside the function, trace `ALTER TABLE … DROP/ADD CONSTRAINT`, `DROP INDEX` and `CREATE [UNIQUE] INDEX` to their latest state as well. A `CREATE OR REPLACE` re-emits the ENTIRE body, so a one-line widening re-presents an already-approved function as all-new `+` lines — do NOT re-flag a guard that a later migration already added. Use `Read`, `Grep` and `Glob` (restricted mode, repo only) to confirm the current definition, §15 membership, and the soft-delete matrix before emitting a finding. `supabase/migrations/` is the sole source of truth for current SQL (`packages/db/migrations/` is frozen/historical as of 2026-07-11 — never read or cite it; re-check any such path against `supabase/migrations/`).
+Before flagging a policy, view, grant or constraint (checks 3, 4, 6, 7, 11, 13, 18, 19, 26, 29 to 35, 37 and 39 to 42), read its latest state: trace each later `CREATE`, `ALTER` and `DROP` of that object. Before flagging a missing guard/filter on a Postgres function (checks 3, 6, 11, 13, 16–20, 30 and 37–42), trace the supersession chain — `CREATE OR REPLACE FUNCTION`, `DROP FUNCTION` + `CREATE FUNCTION`, and the further forms named below, sorted by migration timestamp prefix; the set is OPEN; also trace any other statement that redefines the object — to the LATEST definition for the MATCHING SIGNATURE; an overloaded function has a different body per argument list, so a name-only search can select the wrong one. Also trace `ALTER FUNCTION <name>(<arg types>)`, which changes `SET search_path` / `SECURITY DEFINER` in place without touching the body, and `DROP TRIGGER` + `CREATE TRIGGER`; when the guard is enforced outside the function, trace `ALTER TABLE … DROP/ADD CONSTRAINT`, `DROP INDEX` and `CREATE [UNIQUE] INDEX` to their latest state as well. A `CREATE OR REPLACE` re-emits the ENTIRE body, so a one-line widening re-presents an already-approved function as all-new `+` lines — do NOT re-flag a guard that a later migration already added. Use `Read`, `Grep` and `Glob` (restricted mode, repo only) to confirm the current definition, §15 membership, and the soft-delete matrix before emitting a finding. `supabase/migrations/` is the sole source of truth for current SQL (`packages/db/migrations/` is frozen/historical as of 2026-07-11 — never read or cite it; re-check any such path against `supabase/migrations/`).
 
 ## Output Format
 
@@ -216,7 +235,7 @@ Report your findings and stop. You run fresh each time, with no memory of past r
 
 1. **Do NOT flag SECURITY DEFINER functions that already have both checks** — R-FN-03 names the checks and the exemptions. This item covers check 8 only.
 
-2. **Do NOT flag soft-delete enforcement on immutable tables** — `audit_events`, `student_responses`, and `quiz_session_answers` are append-only by design. They must NEVER have UPDATE or DELETE. Do not suggest adding `deleted_at` to these tables — they are immutable, not soft-deletable.
+2. **Do NOT flag soft-delete enforcement on immutable tables** — R-REC-03.
 
 3. **Do NOT confuse RLS policy types** — R-ACCESS-02, `.claude/skills/supabase-rls/access-rules.md`, says which clause each command takes. This item covers a missing clause only. A `FOR ALL` policy and a too-broad predicate stay findings of check 4.
 
@@ -224,7 +243,7 @@ Report your findings and stop. You run fresh each time, with no memory of past r
 
 5. **Do NOT double-count findings** — If an issue is found in the diff, report it once at the most specific location. Do not repeat the same finding for the same root cause.
 
-6. **Do NOT flag missing `deleted_at` or hard DELETE on ephemeral tables** — `quiz_drafts` is scratch data (temporary, user-owned, no audit value). Hard DELETE is correct for these tables. Do not suggest adding `deleted_at`.
+6. **Do NOT flag missing `deleted_at` or hard DELETE on ephemeral tables** — R-REC-01, R-REC-02.
 
 7. **Do NOT flag missing auth in Server Actions that delegate to auth-checked RPCs** — but ONLY suppress when ALL four conditions of R-AUTH-04 (`.claude/skills/security/sign-in-rules.md`) are met. This suppression applies ONLY to the sign-in check of R-AUTH-04; it does not suppress any other check (e.g., the role check of R-AUTH-02, correct-answer exposure, RLS gaps, input validation).
 

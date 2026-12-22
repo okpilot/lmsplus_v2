@@ -44,10 +44,10 @@ State what is true. Delete the rest.
 - Before adding a cache, TTL, timeout, retry or module-level store, cite in the PR body the Next/React/Supabase doc page that lacks the behaviour (R6)
 
 ## NEVER DO — Security hard stops
-- **NEVER** `SELECT *` from `questions` for students — use `get_quiz_questions()` RPC only
+- **NEVER** `SELECT *` from `questions` for students: R-ASSESS-01, `.claude/skills/security/exam-rules.md`
 - **NEVER** let the service role key reach a browser (R-SECRET-03, `.claude/skills/security/SKILL.md`); app code that may use it: R-ORG-02 (`.claude/skills/security/organisation-rules.md`)
-- **NEVER** hard DELETE — always `UPDATE SET deleted_at = now()`, except the hard-delete-by-design exceptions derived in `docs/database.md` §3
-- **NEVER** UPDATE/DELETE `audit_events`, `student_responses`, `quiz_session_answers` — immutable
+- **NEVER** hard DELETE: R-REC-01, `.claude/skills/supabase-rls/record-rules.md`
+- **NEVER** UPDATE/DELETE `audit_events`, `student_responses`, `quiz_session_answers`, `user_consents` — immutable (R-REC-03)
 - **NEVER** commit a secret or an `.env*` file other than `.env.example` (R-SECRET-01, `.claude/skills/security/SKILL.md`)
 - **NEVER** trust client input — check it with a schema before use (R-INPUT-01, `.claude/skills/security/input-rules.md`)
 - **NEVER** create a SECURITY DEFINER function without the caller check and `search_path` of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`)

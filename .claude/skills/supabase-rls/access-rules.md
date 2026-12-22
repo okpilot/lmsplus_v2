@@ -110,15 +110,10 @@ Sources: Decisions 162, 165 and 167; https://cheatsheetseries.owasp.org/cheatshe
 ### R-ACCESS-09 A deleted record is hidden by default
 Rule: A soft-deleted record is hidden by default. Every read filters it out through the table's read rule, its live view or an explicit filter on a column the table has. A read may return it only when its purpose needs the history. The Check lists those purposes.
 Why: A missing filter shows deleted data; a filter on a missing column fails the query.
-Check: existing check: CHK-DB-01 (`.claude/hooks/check-soft-delete-guard.mjs`) blocks a `deleted_at` filter on a table that has no such column. Not covered yet (#2303): a read rule without the filter that is not a named history read, and privileged-client reads, which skip row rules and are not in the Derive. The purposes that need the history are in `docs/security.md` §15 (definer reads and app reads that name its letter) and in the bullets below (other reads). `packages/db/src/__integration__/rls-flagged-questions-scope.integration.test.ts` tests one table.
+Check: existing check: CHK-DB-01 (`.claude/hooks/check-soft-delete-guard.mjs`) blocks a `deleted_at` filter on a table that has no such column. Not covered yet (#2303): a read rule without the filter that is not a named history read, and privileged-client reads, which skip row rules and are not in the Derive. The purposes that need the history are in `docs/security.md` §15, the one list (R-REC-07). `packages/db/src/__integration__/rls-flagged-questions-scope.integration.test.ts` tests one table.
 Derive: `SELECT tablename, policyname FROM pg_policies WHERE schemaname = 'public' AND permissive = 'PERMISSIVE' AND cmd = 'SELECT' AND tablename IN (SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'deleted_at') AND coalesce(qual,'') NOT LIKE '%(deleted_at IS NULL)%'`
 Sources: `docs/security.md` §15; `docs/database.md` §3; https://www.postgresql.org/docs/current/sql-createview.html
 - The Derive is a text match, so a person reads its result. A listed table is correct when its readers filter or when the read has a history purpose.
-- A student's own saved quizzes are soft-deleted `quiz_sessions` rows with `saved_at` set. The policy `students_select_sessions` must not filter `deleted_at`.
-- A client may look up the name of a syllabus item for an old record, also after the item is deleted.
-- A client read may show cancelled exam sittings (`docs/security.md` §15 (g)).
-- The data export, the event log and grading against the frozen item set may read deleted rows.
-- Each history read names its purpose in an inline comment. A new purpose is a rule change that the product owner approves.
 - Flags are read through the view `active_flagged_questions`. Definer reads: R-FN-05.
 - Review: check each new or changed permitting SELECT rule and each read with the privileged key. A new table whose read rule does not filter is a finding when the change shows no reader that filters.
 - Review: not a finding: a table with no `deleted_at` column, and `question_comments` (hard delete by design, `docs/database.md` §3).

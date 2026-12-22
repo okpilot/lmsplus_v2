@@ -1,17 +1,20 @@
 ---
 name: supabase-rls
-description: Supabase RLS and SECURITY DEFINER patterns for this repo. Load when writing or reviewing migrations, tables, policies, views, grants, RPCs or client reads, running local integration/E2E tests, `supabase db push --local` or `db reset`.
+description: Supabase RLS and SECURITY DEFINER patterns for this repo. Load when writing or reviewing migrations, tables, foreign keys, policies, views, grants, RPCs, deletes, client reads or reads that show deleted records, running local integration/E2E tests, `supabase db push --local` or `db reset`.
 ---
 
 # Supabase RLS Patterns — LMS Plus v2
 
 ## Access rules (R-ACCESS)
 
+Functions for questions, answers, grading, answer keys, attempts and entry codes: `.claude/skills/security/exam-rules.md` (R-ASSESS-01 to R-ASSESS-15).
 R-ACCESS-01 to R-ACCESS-10 are in `.claude/skills/supabase-rls/access-rules.md`. Read it before a policy, a view, a grant or a client read.
 Organisation-wide policies, links between organisations and stored files: `.claude/skills/security/organisation-rules.md` (R-ORG-01 to R-ORG-07). The two grounds for `tenant_isolation` as `FOR SELECT`: `docs/security.md` §3.
 
+Deletes, new tables, append-only rows, foreign keys, test clean-up and reads that show deleted records: `.claude/skills/supabase-rls/record-rules.md` (R-REC-01 to R-REC-07). Personal data: `.claude/skills/security/privacy-rules.md` (R-PRIV-01 to R-PRIV-08).
+
 ```sql
--- ✅ CORRECT: student_responses is IMMUTABLE — read policy only.
+-- ✅ CORRECT: student_responses is append-only (R-REC-03) — read policy only.
 -- Rows are written solely by SECURITY DEFINER RPCs owned by postgres. SECURITY
 -- DEFINER alone does NOT bypass RLS: these RPCs bypass it because postgres
 -- holds BYPASSRLS. FORCE does not change that (R-ACCESS-01).
@@ -33,7 +36,7 @@ CREATE POLICY "students_read_responses"
 A new view: R-ACCESS-04.
 
 ## Soft delete filter — the default, not an absolute
-R-ACCESS-09 owns the rule.
+R-ACCESS-09 owns the rule. The reads that may show deleted records: R-REC-07.
 ```sql
 -- A SELECT policy on a soft-delete table normally includes:
 AND deleted_at IS NULL
@@ -63,7 +66,7 @@ BEGIN
   IF NOT (SELECT private.is_active_user()) THEN
     RAISE EXCEPTION 'user_not_found_or_inactive'; -- the token of the function family (R-FN-04)
   END IF;
-  -- reads: scope by v_student_id, AND deleted_at IS NULL (R-FN-05); never return an answer key
+  -- reads: scope by v_student_id, AND deleted_at IS NULL (R-FN-05); answer keys: R-ASSESS-04
   RETURN '{}'::jsonb;
 END;
 $$;
@@ -236,21 +239,21 @@ Sources: https://www.postgresql.org/docs/current/sql-createfunction.html ("Writi
 - Review: an entry is a function that a user runs, or a table write that fires a trigger, to reach an internal function. Flag the internal function when an entry does not refuse a caller with no sign-in. When the entry is not in the diff, search `supabase/migrations/` for it.
 
 ### R-FN-04 One guard per function family
-Rule: A new function in a function family calls the family guard and uses the family's error token. A guard that a sibling has and the new one lacks is a defect. A new guard class goes to every function of the family at once.
+Rule: A new, rewritten or extended definer function in a function family calls the family guard and uses the family's error token. A guard that a sibling has and this one lacks is a defect. A new guard class goes to every function of the family at once.
 Why: A missing guard on one sibling is the most common defect here.
 Check: new check: a map from function to required guard (#2292). Until then compare by hand with the guard table and the justified exceptions in `docs/security.md` §11c.
 Derive: `SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.prosrc ~ 'user not found or inactive|user_not_found_or_inactive'`
 Sources: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html ("Validate the Permissions on Every Request"); `docs/security.md` §11c
 - This rule covers definer functions. `docs/security.md` §11c, "Scope bound", says when a caller-rights function needs no gate by hand.
 - The family guard may hold the active-user gate. Without such a guard, a new function calls `(select private.is_active_user())` itself and raises the family's token when the answer is false. An inline gate that exists stays.
-- The rule holds also for a definer function that you rewrite or extend. Compare it with every sibling before you commit.
+- Compare a new, rewritten or extended definer function with every sibling before you commit.
 - Review: look first for a missing active-user gate on a function that reads or writes for one caller, when its siblings have the gate. An inline form of the guard table in `docs/security.md` §11c counts in a function that exists.
 - Review: the two spellings of the active-user token are both correct. Flag only a token that differs from the family's token.
 
 ### R-FN-05 Definer reads filter deleted rows
 Rule: Inside a definer function, a read of a soft-deletable table hides deleted rows by default, also a lookup that feeds an event. A read may see deleted rows only when its purpose needs the history. It names that purpose in an inline comment, and the Check lists the purposes.
 Why: Row rules do not run inside a definer function.
-Check: new check: a test that definer reads hide deleted rows (#2292). The purposes that may see deleted rows are the exceptions in `docs/security.md` §15 (write-once column, (d) to (h) and (j)), the one list; a new purpose is a rule change that the product owner approves.
+Check: new check: a test that definer reads hide deleted rows (#2292). The purposes that may see deleted rows are in `docs/security.md` §15, the one list (R-REC-07).
 Derive: none
 Sources: https://www.postgresql.org/docs/current/sql-createfunction.html (a definer function runs with the privileges of its owner); `docs/security.md` §15
 - Review: check each read in each definer function that the diff adds or changes. Flag a read of a soft-deletable table with no `deleted_at IS NULL` that no exception covers.
@@ -274,7 +277,7 @@ Why: Networks repeat requests.
 Check: not mechanisable: which change a client can retry is design. Forms: `ON CONFLICT`; a unique index with a handled `unique_violation`; a replay of the stored result, when a unique index or a lock on the parent row makes the lookup and the write happen one at a time.
 Derive: none
 Sources: https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2 (idempotent: many identical requests have the same intended effect as one; the server may log each request; the response may differ); https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/; https://www.postgresql.org/docs/current/sql-insert.html (`ON CONFLICT DO UPDATE` is atomic)
-- Review: flag an `INSERT` into a mutable table that has none of the forms in the Check line. Never flag an `INSERT` into an immutable table (`student_responses`, `quiz_session_answers`, `audit_events`).
+- Review: flag an `INSERT` into a mutable table that has none of the forms in the Check line. Never flag an `INSERT` into `student_responses`, `quiz_session_answers` or `audit_events`. An `INSERT` into `user_consents` needs a guard: a repeated "yes" adds no row (R-PRIV-01).
 
 ### R-FN-08 List functions are bounded
 Rule: A new list function that a caller can page takes a page size and caps it at the row cap. It sorts only by a key from a fixed list, and a unique last key makes the order the same each time. A read whose rows can pass the server row cap is read page by page.
@@ -286,7 +289,7 @@ Sources: https://docs.postgrest.org/en/stable/references/configuration.html (`db
 ### R-FN-09 A function in a check constraint never raises
 Rule: A function used in a check constraint never raises on bad input. It answers false to refuse the row. A NULL answer lets the row pass, so use it only on purpose. A limit the app also checks has the same value in both places.
 Why: A raise breaks writes; two limits drift.
-Check: new check: every function that a CHECK constraint uses is immutable and never raises (#2292). `packages/db/src/__integration__/check-constraint-diagram-config.integration.test.ts` proves it for the diagram function only.
+Check: new check: every function that a CHECK constraint uses is immutable and never raises (#2292). `check-constraint-diagram-config.integration.test.ts` and `questions-ordering-items-check.integration.test.ts` in `packages/db/src/__integration__/` test bad input for the diagram function and the ordering function. No test covers a value of a wrong type for `dialog_fill_blanks_delimiter_free`, or that the functions are immutable.
 Derive: `SELECT DISTINCT p.oid::regprocedure, p.provolatile FROM pg_constraint c JOIN pg_depend d ON d.objid = c.oid AND d.classid = 'pg_constraint'::regclass AND d.refclassid = 'pg_proc'::regclass JOIN pg_proc p ON p.oid = d.refobjid WHERE c.contype = 'c' AND c.connamespace = 'public'::regnamespace`
 Sources: https://www.postgresql.org/docs/current/ddl-constraints.html ("a check constraint is satisfied if the check expression evaluates to true or the null value")
 - A change to a function that a CHECK uses drops and re-adds the constraint, so old rows are checked again (same ddl-constraints page).

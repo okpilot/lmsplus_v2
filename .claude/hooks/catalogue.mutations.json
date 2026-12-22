@@ -28,6 +28,8 @@
         "catalogue lists R-FN-01 to R-FN-10 once each from the database skill with the database tag, with CHK-DB-10 enforcing R-FN-03 and CHK-DB-11 enforcing R-FN-10",
         "the build lists R-ACCESS-01 to 10, R-ORG-01 to 07 and R-MODEL-01 to 03 with their home file",
         "the build lists R-AUTH-01 to 10, R-INPUT-01 to 08, R-ENTRY-01 to 06, R-LOG-01 to 03, R-HDR-01 and R-SECRET-01 to 04 with their home file and tag",
+        "the build lists R-ASSESS-01 to 15 with their home file and tag",
+        "the build lists R-REC-01 to 07 and R-PRIV-01 to 08 with their home file and tag",
         "builds a catalogue with one check item per guard and exits 0",
         "q <id> prints the item with its linked rules",
         "q <tag> prints every item carrying the tag",
