@@ -94,7 +94,7 @@ describe('RPC: check_non_mc_answer — diagram_label grading + guards', () => {
   }
   // CONFIG_B: distinct zone/label ids and a distinct canonical mapping — proves
   // the RPC re-reads diagram_config per question rather than returning a
-  // hardcoded value (code-style.md §7 "assert the full output contract").
+  // hardcoded value (code-style/testing.md R-TEST-01).
   const CONFIG_B: DiagramConfig = {
     image_ref: IMG_B,
     zones: [

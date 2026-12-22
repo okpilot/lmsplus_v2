@@ -6,7 +6,7 @@
 // exercised end-to-end by running the tool.
 //
 // Every case is MUTATION-PINNED: the opening comment names the exact break that turns THAT test
-// red (`code-style.md` § "A Test Must Fail If Its Mechanism Is Removed", and § "A `MUTATION:`
+// red (R-TEST-01 in `code-style/testing.md`, and `code-style/guard-tests.md` § "A `MUTATION:`
 // Comment Is a Prose Claim" — a comment naming a mechanism this fixture cannot reach is a false
 // claim, not coverage).
 

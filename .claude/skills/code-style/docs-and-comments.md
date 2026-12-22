@@ -50,6 +50,7 @@ it is what the next reader trusts when deciding whether a guard can safely be re
 8. **A correction is the likeliest place to write a NEW inaccuracy.** Clauses 1-3 target text you
    did not rewrite; the commoner failure is the sentence you just wrote to FIX one. Re-derive a
    correction before committing it, on the same terms as the claim it replaces.
+9. **Test Comments: Audit After Renaming.** Omit narrative comments above `it(...)` when the name fully describes the behaviour; reserve comments for non-obvious WHY. When renaming a title to be behavior-first, audit inline body comments too — a comment describing the old, broader scenario goes stale once the title narrows. Drop it unless it carries a non-obvious WHY.
 
 Before asserting any DB/RPC guard, ownership, replay/idempotency, or invariant behaviour, trace to
 the LATEST definition for the MATCHING SIGNATURE — supersession forms are an OPEN set

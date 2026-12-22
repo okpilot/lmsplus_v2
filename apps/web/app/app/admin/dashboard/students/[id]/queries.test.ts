@@ -394,8 +394,8 @@ describe('getStudentSessions', () => {
 
   it('throws when the answered-item page fetch fails after a successful count', async () => {
     // The count already reported 12 rows, so a page-fetch failure after it must not be
-    // masked as a partial/short result — code-style.md §7 "Paginated Fetch Needs a
-    // Caller-Level Page-Error Test": a truncated count must never look complete.
+    // masked as a partial/short result — code-style/testing.md R-TEST-10: a truncated
+    // count must never look complete.
     const row = makeSessionRow()
     mockSessionsQuery(makeSessionChain([row], 1), {
       answerRows: makeAnswerRows(row.id, row.answeredItems),

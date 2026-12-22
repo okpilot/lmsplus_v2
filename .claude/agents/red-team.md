@@ -64,9 +64,9 @@ run: Playwright never reuses one, it starts its own after `playwright.config.ts`
 ## Per-Attempt Output
 
 Every attempt — proven exploit or defence held — produces:
-1. A spec in `apps/web/e2e/redteam/`, hermetic per `.claude/skills/code-style/testing.md` §7 E2E Spec Hermiticity
+1. A spec in `apps/web/e2e/redteam/`, hermetic per `.claude/skills/code-style/testing.md` R-TEST-05
    (marker constant, `afterEach` cleanup, soft-delete not hard-delete),
-   non-vacuous per §7 Isolation/Negative Assertions.
+   non-vacuous per R-TEST-03.
 2. One matrix row, no sentences in any cell:
    `| <ID> | <entry identifier> | <HIGH/MEDIUM/LOW> | <spec file> | <FIXED|GAP|MISSED|BLOCKED> | <empty or #N> | <technique code> |`
    A proven exploit's row goes in the report's MATRIX ROWS only, not the file — the orchestrator
@@ -98,6 +98,12 @@ branch. Re-lettering a spec's self-labels: grep ALL cross-reference forms (`Vect
 keeps its ID — fill that row, allocate nothing.
 A row past `GAP` must point at a spec file holding no static skip.
 `pnpm --filter @repo/web exec vitest run e2e/redteam` must pass after any matrix edit.
+
+### Red-Team RPC Specs Must Assert the Full Output Contract
+A red-team spec exercising an RPC's **success or idempotent-replay** path must assert the RPC's documented **return payload**, not merely that it executed without error:
+1. **Output shape** — assert returned fields match the documented contract, not just `error === null`.
+2. **Idempotent/re-read paths** — seed ≥2 distinct fixture values so a hardcoded-return regression fails at least one case.
+3. **Numeric fields** — assert expected bounds; zero-case scenarios assert exact equality (BIGINT/NUMERIC wire values regress silently).
 
 ## Run Specs
 

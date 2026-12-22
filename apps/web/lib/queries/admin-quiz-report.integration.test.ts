@@ -58,7 +58,8 @@ let dialogFillId: string
 const SA_CANONICAL = 'mayday mayday mayday'
 // Deliberately DIFFERENT from the canonical: if both were the same string, asserting
 // canonicalAnswer could not distinguish a value read from get_admin_report_answer_keys
-// from one read off the student's own answer row (code-style.md §7 fallback-coincidence).
+// from one read off the student's own answer row (code-style/testing.md R-TEST-01
+// fallback-coincidence).
 const SA_WRONG = 'pan pan pan'
 const DF_B0 = 'cleared'
 const DF_B1 = 'runway two seven'

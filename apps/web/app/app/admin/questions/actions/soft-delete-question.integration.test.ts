@@ -193,7 +193,7 @@ describe('softDeleteQuestion (app-layer integration)', () => {
   it('leaves the question untouched when an admin from another organisation tries to delete it', async () => {
     // Non-vacuous: assert the row exists and is live BEFORE the blocked call, so
     // "still not deleted" afterwards proves rejection rather than an empty table
-    // (code-style.md §7 — negative assertions must be reachable).
+    // (code-style/testing.md R-TEST-03 — negative assertions must be reachable).
     const before = await readQuestion(questionA2)
     expect(before.deleted_at).toBeNull()
 

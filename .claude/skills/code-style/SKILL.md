@@ -10,7 +10,9 @@ Enforcers per rule: § 8. Violations are warnings (non-blocking) or errors (bloc
 - [components.md](components.md) — §1–4: file size limits, component rules, function rules, file and folder organisation, import boundaries, naming conventions. Read before writing or reviewing a component, a function or a new file.
 - [typescript.md](typescript.md) — §5: TypeScript rules, Supabase and PostgREST read/write shapes. Read before writing or reviewing TS/TSX.
 - [nextjs.md](nextjs.md) — §6: Next.js App Router patterns R1–R6, `useEffect`, refs, Server Action ordering. Read before writing or reviewing `apps/web` pages, components, hooks, Server Actions or Route Handlers.
-- [testing.md](testing.md) — §7: testing rules. Read before writing or reviewing a unit, integration, E2E or red-team test, or a guard.
+- [testing.md](testing.md) — §7: test rules R-TEST-01..10. Read before writing or reviewing a unit, integration, E2E or red-team test.
+- [guard-tests.md](guard-tests.md) — §7: rules for tests of hooks and guards. Read before writing or reviewing a guard, its test, or a `MUTATION:` comment in any test.
+- [red-team.md](../../agents/red-team.md) — output contract for red-team RPC specs. Read before writing or reviewing a red-team RPC spec.
 - [docs-and-comments.md](docs-and-comments.md) — §9–11: file renames, comment accuracy, words in text. Read before renaming a file or writing a doc, comment or commit message.
 - `.claude/rules/security.md` rules 15–24: the security-adjacent §5 and §6 rules (rows below). Loads by `paths:`.
 
@@ -36,6 +38,7 @@ Source comments cite `code-style.md §N`; find §N here.
 | §6 | Next.js App Router Patterns | [nextjs.md](nextjs.md) |
 | §6 | Re-throw Redirect Errors in Server Component Catch Blocks | `.claude/rules/security.md` rule 24 |
 | §7 | Testing Rules | [testing.md](testing.md) |
+| §7 | Guard Tests | [guard-tests.md](guard-tests.md) |
 | §8 | Enforcement of these rules | [SKILL.md](SKILL.md) |
 | §9 | Critical Lifecycle Rule: File Renames & Documentation | [docs-and-comments.md](docs-and-comments.md) |
 | §10 | Comment Accuracy — any claim, not just SQL | [docs-and-comments.md](docs-and-comments.md) |

@@ -347,7 +347,7 @@
         ".claude/hooks/check-test-cleanup-guards.repo.test.mjs"
       ],
       "tags": ["tests"],
-      "enforces": []
+      "enforces": ["R-TEST-05"]
     },
     {
       "id": "CHK-TEST-02",
@@ -363,7 +363,7 @@
         ".claude/hooks/check-weak-assertions.repo.test.mjs"
       ],
       "tags": ["tests"],
-      "enforces": []
+      "enforces": ["R-TEST-01"]
     },
     {
       "id": "CHK-TEST-03",
@@ -473,6 +473,106 @@
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["security"]
+    },
+    {
+      "id": "R-TEST-01",
+      "title": "A test fails when the thing it protects breaks",
+      "rule": "A new or changed test is shown to fail when the behaviour it protects is broken: by the failing run before the change, or by a mutation. A line that runs in a test is not proof. When two guards protect the same thing, each has a test that fails without it. A refusal test has exactly one wrong thing in it.",
+      "file": ".claude/skills/code-style/testing.md",
+      "line": 5,
+      "checkStatus": "existing",
+      "checks": ["CHK-TEST-02"],
+      "tags": ["tests"]
+    },
+    {
+      "id": "R-TEST-02",
+      "title": "A test checks what happens, not how the code is written",
+      "rule": "A test calls the code as its user does and checks that the result is correct. It never matches the text of the code, except for a listed reason (permissions, search path). A test name says what happens, without names of functions, props, hooks, DOM events or state variables.",
+      "file": ".claude/skills/code-style/testing.md",
+      "line": 13,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["tests"]
+    },
+    {
+      "id": "R-TEST-03",
+      "title": "A refusal test first proves that there is something to protect",
+      "rule": "A test that data is hidden, a change is refused or a value stays the same first shows that the data exists and that a permitted user can read or change it. Each kind of caller that may not do it has a test: other user, other role, other school, deactivated account, not signed in. A table of callers is allowed.",
+      "file": ".claude/skills/code-style/testing.md",
+      "line": 23,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["tests"]
+    },
+    {
+      "id": "R-TEST-04",
+      "title": "Use the real thing; fake only what is outside",
+      "rule": "A test uses the real code. Database behaviour is tested on the real local database. A test fakes only: a part outside our system, the clock, randomness, a failure that the real part cannot produce on demand, and, in a unit test, the database call. A fake returns what the real part really returns. The test checks the result. Where a call to the outside is the result (a page change, an e-mail), it checks what was sent.",
+      "file": ".claude/skills/code-style/testing.md",
+      "line": 33,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["tests"]
+    },
+    {
+      "id": "R-TEST-05",
+      "title": "Each test stands alone",
+      "rule": "A test makes its own data, or restores the shared data it changes, also after a failure. It passes alone, in any order and on any day.",
+      "file": ".claude/skills/code-style/testing.md",
+      "line": 41,
+      "checkStatus": "existing",
+      "checks": ["CHK-TEST-01"],
+      "tags": ["tests"]
+    },
+    {
+      "id": "R-TEST-06",
+      "title": "Wait for a sign, never for time",
+      "rule": "A test waits for a visible result, never for a fixed real time or for a quiet network. A test of a timer moves a fake clock.",
+      "file": ".claude/skills/code-style/testing.md",
+      "line": 51,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["tests"]
+    },
+    {
+      "id": "R-TEST-07",
+      "title": "The expected value comes from the requirement",
+      "rule": "The expected value comes from the requirement, never from the code or its output. If no requirement is written, ask the product owner. The expected value is written out, not calculated; test data may be generated. A test has no condition around a check. A table of written-out cases is allowed.",
+      "file": ".claude/skills/code-style/testing.md",
+      "line": 58,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["tests"]
+    },
+    {
+      "id": "R-TEST-08",
+      "title": "Find elements as a user does",
+      "rule": "A screen test finds an element by role, label or text. It uses a test id where none of these works, and CSS or position only with a stated reason.",
+      "file": ".claude/skills/code-style/testing.md",
+      "line": 65,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["tests"]
+    },
+    {
+      "id": "R-TEST-09",
+      "title": "No test is switched off silently",
+      "rule": "A skipped test names its reason; a temporary skip also names an open issue. A test limited to run alone is never merged. A test that passes only on a retry is repaired, or skipped with an issue.",
+      "file": ".claude/skills/code-style/testing.md",
+      "line": 72,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["tests"]
+    },
+    {
+      "id": "R-TEST-10",
+      "title": "New behaviour comes with its test",
+      "rule": "New or changed behaviour has a test in the same pull request, next to the source file. Logic, a hook or a utility: a unit test. Each new database call of the app (`apps/web/lib/queries/**`, Server Actions): a `*.integration.test.ts` against the real local database. A user flow: a browser test. The cases of the case list below are chosen before the code is written, in the plan or, without a plan, in the pull request. One test for each case is enough.",
+      "file": ".claude/skills/code-style/testing.md",
+      "line": 79,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["tests"]
     }
   ]
 }

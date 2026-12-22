@@ -346,7 +346,7 @@ test.describe('Red Team: Audit Event Completeness', () => {
     )
     expect(emailErr).toBeNull()
     // record_internal_exam_code_emailed RETURNS void — the documented success
-    // payload is null (code-style.md §7 RPC output contract).
+    // payload is null (.claude/agents/red-team.md, output contract).
     expect(emailData).toBeNull()
 
     await expectAuditRow(admin, 'internal_exam.code_emailed', adminUserId, testStart, codeId)
@@ -361,7 +361,7 @@ test.describe('Red Team: Audit Event Completeness', () => {
     )
     expect(sendErr).toBeNull()
     // record_login_instructions_sent RETURNS void — the documented success
-    // payload is null (code-style.md §7 RPC output contract).
+    // payload is null (.claude/agents/red-team.md, output contract).
     expect(sendData).toBeNull()
 
     await expectAuditRow(

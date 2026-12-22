@@ -176,7 +176,7 @@ test.describe('Red Team: get_vfr_rt_exam_results RPC', () => {
 // seeded VFR-RT pool (8 short_answer + 9 dialog_fill + 8 multiple_choice = 25),
 // then asserts the FULL results contract (mig 115) — a superset of the submit
 // scalar contract that adds passed_per_part + the per-question answer-key reveal.
-// Two distinct fixtures (all-pass + part-2-fail) per code-style.md §7 so a
+// Two distinct fixtures (all-pass + part-2-fail) per .claude/agents/red-team.md so a
 // regression that hardcodes a single return value fails at least one case.
 
 type StartedSession = { session_id: string; question_ids: string[] }

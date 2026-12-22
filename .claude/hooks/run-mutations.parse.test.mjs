@@ -214,7 +214,7 @@ test('counts every claim on a line, not one per claiming line', () => {
   // MUTATION: make the accumulator `+= 1` instead of `+= n` -> a line carrying two claims counts
   // as one, so a comment naming two breaks reads as half-covered. The fixture's line count (5)
   // differs from its claim count (2) deliberately: with a coinciding fixture a line-counting
-  // regression also passes, which is the COALESCE-coincidence vacuity of code-style.md §7.
+  // regression also passes, which is the COALESCE-coincidence vacuity of R-TEST-01 (`code-style/testing.md`).
   const parsed = parseSuite(
     [
       "test('behaves', () => {",

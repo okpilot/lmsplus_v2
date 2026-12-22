@@ -5,7 +5,7 @@ description: Test-driven development loop (red -> green) for every behaviour cha
 
 # Test-Driven Development
 
-Adapted from mattpocock/skills `skills/engineering/tdd` (MIT, see [LICENSE](LICENSE)). Read [tests.md](tests.md) and [mocking.md](mocking.md) before the loop.
+Adapted from mattpocock/skills `skills/engineering/tdd` (MIT, see [LICENSE](LICENSE)).
 
 ## Loop
 
@@ -19,21 +19,22 @@ Done: every criterion has a passing test; `pnpm lint`, `pnpm check-types` and th
 
 ## Seams
 
-Seam = the public boundary the criterion names: Server Action, Route Handler, RPC, query helper, component output, page flow. New `_hooks/`/`_utils/` files and new `lib/` utilities are seams: "New Hooks and Utilities Must Ship With Tests".
+Seam = the public boundary the criterion names: Server Action, Route Handler, RPC, query helper, component output, page flow. New `_hooks/`/`_utils/` files and new `lib/` utilities are seams (R-TEST-10).
 
 | Tier | Seam |
 |---|---|
 | Vitest unit, co-located `x.test.ts` | pure logic, components, Server Actions with the Supabase client mocked at the boundary |
-| `*.integration.test.ts`, local stack | RPCs, RLS, migrations, grants; new app-layer `.from()`/`.rpc()` sites ("New Supabase Query Sites Require an Integration Test (HARD)"), in addition to the unit row |
+| `*.integration.test.ts`, local stack | RPCs, RLS, migrations, grants; new app-layer `.from()`/`.rpc()` sites (R-TEST-10), in addition to the unit row |
 | Playwright, `apps/web/e2e/` (never `redteam/`, red-team only) | browser flows, security boundaries |
 
 Test rules: `.claude/skills/code-style/testing.md` wins on any conflict.
 
 ## Anti-patterns
 
-- Implementation-coupled: tests private functions.
-- Tautological: expected value recomputed as the code computes it. Use a literal or worked example.
-- Mock drift: mock shape the real dependency never returns. Take shapes from `packages/db/src/types.ts` or the RPC's SQL.
+- Implementation-coupled: tests private functions (R-TEST-02).
+- Tautological: expected value recomputed as the code computes it. Use a literal or worked example (R-TEST-07).
+- Mock drift: mock shape the real dependency never returns. Take shapes from `packages/db/src/types.ts` or the RPC's SQL (R-TEST-04).
 - Horizontal slicing: all tests, then all code.
+- A test that cannot fail: R-TEST-01.
 
 Before local integration/E2E runs: `.claude/skills/supabase-rls/SKILL.md` § Local migrations.
