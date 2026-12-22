@@ -128,8 +128,8 @@ describe('fetchAnsweredItemCounts', () => {
 
   it('discards a partial count and surfaces the error when a page fetch fails after a successful count', async () => {
     // The count already reported 4 rows, so a page-fetch failure after it must not be
-    // masked as a partial/short result — code-style.md §7 "Paginated Fetch Needs a
-    // Caller-Level Page-Error Test": a truncated count must never look complete.
+    // masked as a partial/short result — code-style/testing.md R-TEST-10: a truncated
+    // count must never look complete.
     const { client } = mockFromSequence(
       { count: 4, error: null },
       { data: null, error: { message: 'page fetch failed' } },

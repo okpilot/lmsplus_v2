@@ -11,7 +11,7 @@ Enforcers per rule: § 8. Violations are warnings (non-blocking) or errors (bloc
 - [typescript.md](typescript.md) — §5: TypeScript rules, Supabase and PostgREST read/write shapes. Read before writing or reviewing TS/TSX.
 - [nextjs.md](nextjs.md) — §6: Next.js App Router patterns R1–R6, `useEffect`, refs, Server Action ordering. Read before writing or reviewing `apps/web` pages, components, hooks, Server Actions or Route Handlers.
 - [testing.md](testing.md) — §7: test rules R-TEST-01..10. Read before writing or reviewing a unit, integration, E2E or red-team test.
-- [guard-tests.md](guard-tests.md) — §7: rules for tests of hooks and guards. Read before writing or reviewing a guard or its test.
+- [guard-tests.md](guard-tests.md) — §7: rules for tests of hooks and guards. Read before writing or reviewing a guard, its test, or a `MUTATION:` comment in any test.
 - [docs-and-comments.md](docs-and-comments.md) — §9–11: file renames, comment accuracy, words in text. Read before renaming a file or writing a doc, comment or commit message.
 - `.claude/rules/security.md` rules 15–24: the security-adjacent §5 and §6 rules (rows below). Loads by `paths:`.
 

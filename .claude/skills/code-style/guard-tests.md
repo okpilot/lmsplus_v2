@@ -1,5 +1,5 @@
 ## 7. Guard Tests
-Rules for tests of hooks and guards.
+Rules for tests of hooks and guards. The `MUTATION:` section applies to every test.
 ### Verification Must Construct the FAILING Configuration, Not Only the Passing One
 A gate, mode or flag exists to catch a CLASS of input. The suite needs a fixture that IS that
 input, not one the input is logically derivable from. A green suite and a live defect coexist

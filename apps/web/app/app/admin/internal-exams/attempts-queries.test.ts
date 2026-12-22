@@ -504,8 +504,8 @@ describe('listInternalExamAttempts', () => {
 
     it('throws when the item-count page fetch fails after a successful count', async () => {
       // The item count already reported 1 row, so a page-fetch failure after it must not
-      // be masked as a partial/short result — code-style.md §7 "Paginated Fetch Needs a
-      // Caller-Level Page-Error Test": a truncated count must never look complete.
+      // be masked as a partial/short result — code-style/testing.md R-TEST-10: a truncated
+      // count must never look complete.
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
       try {
         mockAdmin()

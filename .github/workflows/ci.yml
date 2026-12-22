@@ -408,7 +408,7 @@ jobs:
       - name: "Pipeline spec's own controls — unit test"
         run: node --test .claude/pipeline.repo.test.mjs
 
-      # Guard-controls registry (code-style.md §7): every guard wired into lefthook.yml, any
+      # Guard-controls registry (code-style/guard-tests.md): every guard wired into lefthook.yml, any
       # workflow step, or any .claude/settings.json hook event must carry a spawned, graded
       # CONTROL: red and CONTROL: green test, registered in pipeline.json `guards`. This step
       # itself is one of the paths .claude/controls.test.mjs derives, so adding or removing a

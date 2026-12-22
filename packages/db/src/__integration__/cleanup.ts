@@ -74,7 +74,7 @@ async function deleteOrLog(
  * audit_events / student_responses / quiz_session_answers) and the soft-delete-only rule govern
  * the PRODUCTION app via RLS — they are not enforced for service-role integration teardown, which
  * is the sanctioned mechanism for resetting fixtures (see docs/database.md §3 Soft Delete —
- * hard-delete-by-design exception, and code-style.md §7 "Exception — hard-delete-by-design tables").
+ * hard-delete-by-design exception).
  */
 export async function cleanupTestData(opts: {
   admin: SupabaseClient

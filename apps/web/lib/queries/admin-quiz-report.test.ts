@@ -368,7 +368,7 @@ describe('getAdminQuizReportSummary', () => {
   })
 
   it('returns null when the answer-rows page fetch fails after a successful count', async () => {
-    // code-style.md "Paginated Fetch Needs a Caller-Level Page-Error Test": fetchAllRows
+    // code-style/testing.md R-TEST-10: fetchAllRows
     // discards partial pages on a page-level error, so a caller that failed to check the
     // returned `error` would treat this as a legitimate empty result (0 answered) instead of
     // a failure — a silently-truncated summary. The count succeeds (non-zero) so the loop

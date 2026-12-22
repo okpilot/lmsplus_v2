@@ -500,7 +500,7 @@ describe('getQuestionsList', () => {
   })
 
   it('surfaces a failure when the page fetch fails after the count succeeds', async () => {
-    // code-style §7 "Paginated Fetch Needs a Caller-Level Page-Error Test": a
+    // code-style/testing.md R-TEST-10: a
     // page/range error AFTER a successful non-zero count is the one that regresses silently — it would otherwise return
     // a truncated list that looks complete. Three chains: the requested page is past
     // the end (PGRST103), the count succeeds, the re-read of the last page fails.
