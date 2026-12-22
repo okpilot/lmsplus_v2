@@ -4,6 +4,8 @@ Per-path security checks. For each changed file, apply every block whose glob ma
 
 Where a line names a rule id, read that rule, its bullets and its "Review:" bullets in the named file before you check it. A breach that the diff adds, changes or causes is a violation, unless the rule or one of its bullets exempts it.
 
+One cause is one finding: name the rule that fits best.
+
 ## `apps/web/app/**/route.ts`
 
 Route Handler. Facts of single handlers: docs/security.md Route Handler reads. Enforce:
@@ -136,6 +138,9 @@ Database migration (SECURITY AUDIT). Enforce:
 - R-FN-03, caller check and search path (`.claude/skills/supabase-rls/SKILL.md`): CRITICAL.
 - R-FN-02, new definer function in `public` (`.claude/skills/supabase-rls/SKILL.md`): CRITICAL.
 - R-FN-05, deleted rows in definer reads and audit-event lookups (`.claude/skills/supabase-rls/SKILL.md`): CRITICAL.
+- R-FN-08, bounded list functions (`.claude/skills/supabase-rls/SKILL.md`): SUGGESTION.
+- R-FN-09, functions in check constraints (`.claude/skills/supabase-rls/SKILL.md`): SUGGESTION.
+- R-FN-10, function rights and STRICT (`.claude/skills/supabase-rls/SKILL.md`): CRITICAL.
 
 ## `supabase/migrations/*.sql`
 

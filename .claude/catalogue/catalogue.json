@@ -533,7 +533,7 @@
       "title": "A deleted record is hidden by default",
       "rule": "A soft-deleted record is hidden by default. Every read filters it out through the table's read rule, its live view or an explicit filter on a column the table has. A read may return it only when its purpose needs the history. The Check lists those purposes.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 109,
+      "line": 110,
       "checkStatus": "existing",
       "checks": ["CHK-DB-01"],
       "tags": ["security"]
@@ -543,7 +543,7 @@
       "title": "Expose only listed fields",
       "rule": "A table with a column that some of its readers must not see grants its columns by name, and a new column of that table gets no grant until a migration adds one. A response returns only the fields the caller may see. A bulk update accepts only listed fields.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 125,
+      "line": 126,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -763,7 +763,7 @@
       "title": "A write across tables is one function",
       "rule": "A write that changes two or more tables runs in one database function. Use a function also for logic that must be the same for every client.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 261,
+      "line": 262,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["database"]
@@ -773,7 +773,7 @@
       "title": "A retry gives the same result",
       "rule": "A change that a client can retry leaves the same data state on a retry. A retry returns the first result or a fixed already-done token. Where the change writes an event record, each try may write its own.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 269,
+      "line": 270,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["database"]
@@ -783,7 +783,7 @@
       "title": "List functions are bounded",
       "rule": "A new list function that a caller can page takes a page size and caps it at the row cap. It sorts only by a key from a fixed list, and a unique last key makes the order the same each time. A read whose rows can pass the server row cap is read page by page.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 277,
+      "line": 278,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -793,7 +793,7 @@
       "title": "A function in a check constraint never raises",
       "rule": "A function used in a check constraint never raises on bad input. It answers false to refuse the row. A NULL answer lets the row pass, so use it only on purpose. A limit the app also checks has the same value in both places.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 284,
+      "line": 285,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -803,7 +803,7 @@
       "title": "Function rights are given on purpose",
       "rule": "No function in `public` or `private` gives EXECUTE to PUBLIC or `anon`. No definer function is STRICT, so its body always runs.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 292,
+      "line": 293,
       "checkStatus": "existing",
       "checks": ["CHK-DB-11"],
       "tags": ["database"]
@@ -813,7 +813,7 @@
       "title": "Security headers on every response",
       "rule": "Every response of the app carries the six security headers of the list below. A response that the request gate builds itself carries them too. A review flags a change that removes or weakens a header.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 71,
+      "line": 72,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -903,7 +903,7 @@
       "title": "Required events, with ids and counts only",
       "rule": "A database function writes each required event. The metadata of a new event holds only ids, numbers, times, yes/no values and fixed words, never text that a person typed. No event holds an access code, a person's name or an email. The list of required events is in one place.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 89,
+      "line": 90,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -913,7 +913,7 @@
       "title": "Who reads the event log",
       "rule": "An admin reads the events of the own organisation. Every active user reads the own events. Any other reader gets only named fields of one event type, through a database function, by a decision of the product owner.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 106,
+      "line": 107,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -923,7 +923,7 @@
       "title": "Keep secrets and personal data out of logs",
       "rule": "No line of the server log holds a secret, a token, an access code, an answer key or personal data. This also covers an error object that holds such data.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 116,
+      "line": 117,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -1103,7 +1103,7 @@
       "title": "Scanner false positives are allowed by path or pattern",
       "rule": "A new false positive of the secret scanner is allowed by path or pattern in the scanner configuration. Never add a fingerprint to the ignore list. A mark in the code that silences the scanner has no effect. A review flags every change of the scanner configuration, its ignore list or its CI job.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 33,
+      "line": 34,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -1113,7 +1113,7 @@
       "title": "The privileged key stays on the server",
       "rule": "The privileged database key comes only from a server environment variable, never from a public one. App code reaches it only through one client module, and that module refuses to load in a browser. Scripts, tests and CI read the key directly.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 43,
+      "line": 44,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -1123,7 +1123,7 @@
       "title": "Details of an open security gap stay private",
       "rule": "Until the fix runs in production, public text about a security gap names only the area, the priority and the effort. The way to use the gap, its proof and the exact place go in a private security advisory of the repository. After that, the details may be public.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 56,
+      "line": 57,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["security"]

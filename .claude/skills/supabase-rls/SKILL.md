@@ -257,6 +257,7 @@ Sources: https://www.postgresql.org/docs/current/sql-createfunction.html (a defi
 - Review: read §15 each time. Accept an exception only with every condition that §15 sets for it. A write-once read also needs its function named in §15.
 - Review: the CI reviewer reads the lines of §15 that the diff changes too.
 - Review: check each subquery of an `INSERT INTO audit_events` by itself: a user, session, question or membership lookup for `actor_id`, `actor_role` or a session-derived column. The sign-in check of the function does not cover it.
+- Review: a second read of the caller's own `users` row after a live-caller guard in the same function is not a finding.
 
 ### R-FN-06 A write across tables is one function
 Rule: A write that changes two or more tables runs in one database function. Use a function also for logic that must be the same for every client.

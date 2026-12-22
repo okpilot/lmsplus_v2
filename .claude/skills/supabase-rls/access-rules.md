@@ -105,6 +105,7 @@ Sources: Decisions 162, 165 and 167; https://cheatsheetseries.owasp.org/cheatshe
 - Review: the restrictive rules, triggers and start functions that apply the enrolment stand in `docs/security.md` §3 ("Enrolment gate" and "Enrolment census"). Compare a new read or start with them.
 - Review: a new reference table with a subject key gets a restrictive read rule `<table>_select_enrolled` over the helper. A definer function that takes question or subject ids filters `subject_id IN (SELECT private.accessible_subject_ids())`, as `get_quiz_questions` does.
 - Review: flag a start that reads data of a subject, or raises an error about one subject, before it can raise `not_enrolled`.
+- Review: a reader that takes a course id filters by the enrolment of the caller too.
 
 ### R-ACCESS-09 A deleted record is hidden by default
 Rule: A soft-deleted record is hidden by default. Every read filters it out through the table's read rule, its live view or an explicit filter on a column the table has. A read may return it only when its purpose needs the history. The Check lists those purposes.
@@ -119,7 +120,7 @@ Sources: `docs/security.md` §15; `docs/database.md` §3; https://www.postgresql
 - The data export, the event log and grading against the frozen item set may read deleted rows.
 - Each history read names its purpose in an inline comment. A new purpose is a rule change that the product owner approves.
 - Flags are read through the view `active_flagged_questions`. Definer reads: R-FN-05.
-- Review: check each new or changed permitting SELECT rule and each read with the privileged key.
+- Review: check each new or changed permitting SELECT rule and each read with the privileged key. A new table whose read rule does not filter is a finding when the change shows no reader that filters.
 - Review: not a finding: a table with no `deleted_at` column, and `question_comments` (hard delete by design, `docs/database.md` §3).
 
 ### R-ACCESS-10 Expose only listed fields

@@ -27,7 +27,8 @@ Sources: https://nextjs.org/docs/app/guides/environment-variables ("You almost n
 - Allowed in tests: a value that is clearly fake (`test-service-role-key`, `fake-key`, `mock-token`) and the public demo key of the local Supabase.
 - No scan runs before a commit. After it: GitHub push protection, the CI scan, the pre-push security auditor (partial on a large change) and the CI reviewer. The CI reviewer does not run on fork and Dependabot pull requests.
 - A leaked key is replaced at once. Fix the cause of the leak first, or the new key leaks too.
-- Review: search the diff for `eyJ` (JWT), `sk_live_`, `sbp_`, `service_role`, `SUPABASE_SERVICE_ROLE`, `-----BEGIN`, other forms of API keys and database addresses. A placeholder or an example value is not a finding.
+- Review: search the diff for `eyJ` (JWT), `sk_live_`, `sbp_`, `service_role`, `SUPABASE_SERVICE_ROLE`, `-----BEGIN`, other forms of API keys and database addresses.
+- Review: a value with the prefix of a real key (`sk_live_`, `sbp_`) is a finding everywhere, also when the rest looks made up. A word such as `fake-key` or a placeholder with no real prefix is not a finding.
 - Review: in a test file, ignore only the allowed values above. Look there for every other pattern.
 
 ### R-SECRET-02 Scanner false positives are allowed by path or pattern

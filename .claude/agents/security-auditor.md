@@ -142,6 +142,8 @@ Where a check or a suppression names a rule id, read that rule, its bullets and 
     - R-AUTH-08, `.claude/skills/security/sign-in-rules.md`: HIGH.
     - R-AUTH-09, `.claude/skills/security/sign-in-rules.md`: HIGH.
     - R-AUTH-10, `.claude/skills/security/sign-in-rules.md`: HIGH.
+37. **Function rights and STRICT**
+    - R-FN-10, `.claude/skills/supabase-rls/SKILL.md`: HIGH.
 
 ### MEDIUM (warn, not blocking)
 
@@ -160,10 +162,14 @@ Where a check or a suppression names a rule id, read that rule, its bullets and 
     - R-MODEL-02, `.claude/skills/supabase-rls/SKILL.md`: MEDIUM.
     - R-MODEL-03, `.claude/skills/supabase-rls/SKILL.md`: MEDIUM.
     - R-ORG-06, `.claude/skills/security/organisation-rules.md`: MEDIUM.
+38. **Bounded list functions**
+    - R-FN-08, `.claude/skills/supabase-rls/SKILL.md`: MEDIUM.
+39. **Functions in check constraints**
+    - R-FN-09, `.claude/skills/supabase-rls/SKILL.md`: MEDIUM.
 
-### Pre-Flag Verification: Supersession Chain (checks 4, 16–20, 26, 29–35)
+### Pre-Flag Verification: Supersession Chain (checks 4, 16–20, 26, 29–35, 37–39)
 
-Before flagging a policy, view, grant or constraint (checks 4, 18, 26 and 29 to 35), read its latest state: trace each later `CREATE`, `ALTER` and `DROP` of that object. Before flagging a missing guard/filter on a Postgres function (checks 16–20 and 30), trace the supersession chain — `CREATE OR REPLACE FUNCTION`, `DROP FUNCTION` + `CREATE FUNCTION`, and the further forms named below, sorted by migration timestamp prefix; the set is OPEN; also trace any other statement that redefines the object — to the LATEST definition for the MATCHING SIGNATURE; an overloaded function has a different body per argument list, so a name-only search can select the wrong one. Also trace `ALTER FUNCTION <name>(<arg types>)`, which changes `SET search_path` / `SECURITY DEFINER` in place without touching the body, and `DROP TRIGGER` + `CREATE TRIGGER`; when the guard is enforced outside the function, trace `ALTER TABLE … DROP/ADD CONSTRAINT`, `DROP INDEX` and `CREATE [UNIQUE] INDEX` to their latest state as well. A `CREATE OR REPLACE` re-emits the ENTIRE body, so a one-line widening re-presents an already-approved function as all-new `+` lines — do NOT re-flag a guard that a later migration already added. Use `Read`, `Grep` and `Glob` (restricted mode, repo only) to confirm the current definition, §15 membership, and the soft-delete matrix before emitting a finding. `supabase/migrations/` is the sole source of truth for current SQL (`packages/db/migrations/` is frozen/historical as of 2026-07-11 — never read or cite it; re-check any such path against `supabase/migrations/`).
+Before flagging a policy, view, grant or constraint (checks 4, 18, 26, 29 to 35, 37 and 39), read its latest state: trace each later `CREATE`, `ALTER` and `DROP` of that object. Before flagging a missing guard/filter on a Postgres function (checks 16–20, 30 and 37–39), trace the supersession chain — `CREATE OR REPLACE FUNCTION`, `DROP FUNCTION` + `CREATE FUNCTION`, and the further forms named below, sorted by migration timestamp prefix; the set is OPEN; also trace any other statement that redefines the object — to the LATEST definition for the MATCHING SIGNATURE; an overloaded function has a different body per argument list, so a name-only search can select the wrong one. Also trace `ALTER FUNCTION <name>(<arg types>)`, which changes `SET search_path` / `SECURITY DEFINER` in place without touching the body, and `DROP TRIGGER` + `CREATE TRIGGER`; when the guard is enforced outside the function, trace `ALTER TABLE … DROP/ADD CONSTRAINT`, `DROP INDEX` and `CREATE [UNIQUE] INDEX` to their latest state as well. A `CREATE OR REPLACE` re-emits the ENTIRE body, so a one-line widening re-presents an already-approved function as all-new `+` lines — do NOT re-flag a guard that a later migration already added. Use `Read`, `Grep` and `Glob` (restricted mode, repo only) to confirm the current definition, §15 membership, and the soft-delete matrix before emitting a finding. `supabase/migrations/` is the sole source of truth for current SQL (`packages/db/migrations/` is frozen/historical as of 2026-07-11 — never read or cite it; re-check any such path against `supabase/migrations/`).
 
 ## Output Format
 
