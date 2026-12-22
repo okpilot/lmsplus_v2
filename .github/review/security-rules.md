@@ -54,7 +54,7 @@ Database utility (SECURITY CRITICAL). Enforce:
   reach it) does not refuse a caller with no sign-in. When the entry is not in the diff, search
   supabase/migrations/ for it.
   CREATE OR REPLACE keeps the rights of a function; a new function and a function made again after a
-  DROP start with EXECUTE for PUBLIC, in schema public also for anon and authenticated.
+  DROP need their own revoke from PUBLIC, anon and authenticated.
   When the diff has no revoke, the latest REVOKE or GRANT in
   supabase/migrations/ after the last DROP decides, for that signature or for all functions of the schema.
   The check may be a call to a guard that raises. A check function (R-FN-03) may return false or nothing instead.
@@ -160,7 +160,7 @@ Database migration (SECURITY AUDIT). Enforce:
   reach it) does not refuse a caller with no sign-in. When the entry is not in the diff, search
   supabase/migrations/ for it.
   CREATE OR REPLACE keeps the rights of a function; a new function and a function made again after a
-  DROP start with EXECUTE for PUBLIC, in schema public also for anon and authenticated.
+  DROP need their own revoke from PUBLIC, anon and authenticated.
   When the diff has no revoke, the latest REVOKE or GRANT in
   supabase/migrations/ after the last DROP decides, for that signature or for all functions of the schema.
   The check may be a call to a guard that raises. A check function (R-FN-03) may return false or nothing instead.
