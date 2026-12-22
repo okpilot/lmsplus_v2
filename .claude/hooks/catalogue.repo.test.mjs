@@ -210,8 +210,8 @@ test('q procedural finds R-MIG-05 in the repo catalogue', () => {
 })
 
 // AC11
-// MUTATION: the build blocks on every input
-// GROUP: catalogue-always-blocks
+// MUTATION: the build blocks on every input, or the category step of q is dropped
+// GROUP: catalogue-always-blocks, q-category-step-dropped
 test('q R-MIG prints R-MIG-01 to R-MIG-06 and no other rule', () => {
   buildRepo()
   const res = runNode('catalogue q', [CLI, 'q', 'R-MIG'], { cwd: ROOT })
