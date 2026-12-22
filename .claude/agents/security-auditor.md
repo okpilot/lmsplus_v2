@@ -86,7 +86,7 @@ You receive:
    - Any `SECURITY DEFINER` function missing `IF auth.uid() IS NULL THEN RAISE EXCEPTION` at top. Exempt (R-FN-03):
      - a trigger function with EXECUTE revoked from PUBLIC, anon and authenticated;
      - an internal function, by the definition in R-FN-03. Flag it when the diff does not show the revoke, or when an entry function (one that a user runs to reach it) does not refuse a caller with no sign-in. When the entry function is not in the diff, search `supabase/migrations/` for it.
-   - The check may be a call to a guard that raises. A check function may return false or nothing instead of raising.
+   - The check may be a call to a guard that raises. A check function (R-FN-03) may return false or nothing instead of raising.
    - Any `SECURITY DEFINER` function missing `SET search_path = public, pg_temp`, exempt functions included
    - Any other breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`)
 
@@ -140,6 +140,11 @@ You receive:
 27. **Route Handler read violating `docs/security.md` § Route Handler reads** (HIGH)
     - A `route.ts` GET handler serving a client-initiated read in the diff (not covered: `apps/web/app/auth/**` handlers, webhooks, `apps/web/app/api/version/route.ts`) that: lives under the `proxy.ts` matcher (e.g. `apps/web/app/app/**`); has side effects other than the `private.close_expired_sittings` call in `/api/internal-exam/entry-status` (docs/security.md § Route Handler reads item 1); skips `verifySessionUser()` with a 401 JSON; skips the `__recovery_pending` or `__consent_u` gate with a 403; skips Zod `safeParse` of query/path params with a 400; returns answer data without the equivalent RPC's stripping; omits the active-user gate, tenant or soft-delete scope; returns raw `error.message`; sets CORS headers, omits `Cache-Control: private, no-store`, or uses `force-static`.
     - A `route.ts` handler exporting POST/PUT/PATCH/DELETE that mutates (`apps/web/app/auth/**` handlers, webhooks and `GET /api/internal-exam/entry-status` exempt; only write: the `private.close_expired_sittings` call its RPC makes).
+28. **New definer function in `public`** (R-FN-02, `.claude/skills/supabase-rls/SKILL.md`)
+    - The diff makes a `SECURITY DEFINER` function in `public`, and the function is not old. A change of a caller-rights function to definer rights makes a new definer function, also by `ALTER FUNCTION`. So does a move of a definer function into `public`.
+    - A function is old only when its latest definition before the diff stands in schema `public` AND is `SECURITY DEFINER`.
+    - Search `supabase/migrations/` with Grep, case-insensitive: `CREATE (OR REPLACE )?FUNCTION (public\.)?<name>\b`. Open the latest match in a file that the diff does not add. Then look for a later `ALTER FUNCTION` that changes the schema or the security mode, and for a later `DROP FUNCTION` without a new CREATE. No match: the function is new.
+    - Not a breach: a `CREATE OR REPLACE` or a new signature of a function that is old (#2260).
 
 ### MEDIUM (warn, not blocking)
 
@@ -155,10 +160,6 @@ You receive:
     - A `CREATE POLICY` / `ALTER POLICY` predicate, or a `SECURITY INVOKER` function WHERE/JOIN filter over an RLS table, calls bare `auth.uid()` or `is_admin()` instead of `(select auth.uid())` / `(select is_admin())`.
     - Exempt: `IF auth.uid() IS NULL THEN RAISE` null-guards, per-row trigger comparisons (e.g. `IF auth.uid() = NEW.student_id`) and `SECURITY DEFINER` bodies (check 8 unchanged).
     - Scope: policies and function bodies present in the diff.
-28. **New definer function in `public`** (R-FN-02, `.claude/skills/supabase-rls/SKILL.md`)
-    - The diff creates a `SECURITY DEFINER` function in `public`, and the function is not old.
-    - Search `supabase/migrations/` with Grep, case-insensitive: `CREATE (OR REPLACE )?FUNCTION (public\.)?<name>\b`. The function is old when a match stands in a file that the diff does not add, and no later migration drops it without a new CREATE.
-    - Not a breach: a `CREATE OR REPLACE` or a new signature of a function that is old (#2260).
 
 ### Pre-Flag Verification: Supersession Chain (checks 16–20)
 

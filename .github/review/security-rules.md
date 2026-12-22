@@ -52,7 +52,7 @@ Database utility (SECURITY CRITICAL). Enforce:
   (b) an internal function, by the definition in R-FN-03. Flag (b) when the diff does not show the
   revoke, or when an entry function (one that a user runs to reach it) does not refuse a caller with
   no sign-in. When the entry function is not in the diff, search supabase/migrations/ for it.
-  The check may be a call to a guard that raises. A check function may return false or nothing instead.
+  The check may be a call to a guard that raises. A check function (R-FN-03) may return false or nothing instead.
 - No hard DELETE anywhere — always UPDATE SET deleted_at = now(),
   except the hard-delete-by-design exceptions derived in docs/database.md §3.
   EXCEPTION: packages/db/src/__integration__/** teardown helpers
@@ -153,12 +153,16 @@ Database migration (SECURITY AUDIT). Enforce:
   (b) an internal function, by the definition in R-FN-03. Flag (b) when the diff does not show the
   revoke, or when an entry function (one that a user runs to reach it) does not refuse a caller with
   no sign-in. When the entry function is not in the diff, search supabase/migrations/ for it.
-  The check may be a call to a guard that raises. A check function may return false or nothing instead.
+  The check may be a call to a guard that raises. A check function (R-FN-03) may return false or nothing instead.
 - New definer function in public: flag a breach of R-FN-02 (`.claude/skills/supabase-rls/SKILL.md`) when
-  the diff creates a SECURITY DEFINER function in public and the function is not old.
+  the diff makes a SECURITY DEFINER function in public and the function is not old. A change of a
+  caller-rights function to definer rights makes a new definer function, also by ALTER FUNCTION. So does
+  a move of a definer function into public. A function is old only when its latest definition before the
+  diff stands in schema public AND is SECURITY DEFINER.
   Search supabase/migrations/ with Grep, case-insensitive:
-  `CREATE (OR REPLACE )?FUNCTION (public\.)?<name>\b`. The function is old when a match stands in a file
-  that the diff does not add, and no later migration drops it without a new CREATE. A CREATE OR REPLACE
+  `CREATE (OR REPLACE )?FUNCTION (public\.)?<name>\b`. Open the latest match in a file that the diff does
+  not add. Then look for a later ALTER FUNCTION that changes the schema or the security mode, and for a
+  later DROP FUNCTION without a new CREATE. No match: the function is new. A CREATE OR REPLACE
   or a new signature of a function that is old is not a breach (#2260).
 - Audit-event INSERT subqueries: flag a breach of R-FN-05 (`.claude/skills/supabase-rls/SKILL.md`) in any
   lookup that docs/security.md §15 "Audit-event INSERT subqueries" names. The outer auth guard
@@ -259,10 +263,13 @@ Database migration (SECURITY AUDIT), continued. Enforce:
   (`.claude/skills/supabase-rls/SKILL.md`). The guard table, justified exceptions, token
   families and scope bound are in docs/security.md §11c. A guard present in any sibling
   and absent here is a GAP.
-  Especially flag a MISSING active-user / soft-deleted-caller gate. Three forms are correct: a
-  `PERFORM 1 FROM users`, or (the common codebase form) a `SELECT … INTO … FROM users` that also
-  captures org_id/role, each with WHERE id = <uid> AND deleted_at IS NULL; IF NOT FOUND THEN RAISE;
-  or `IF NOT (SELECT private.is_active_user()) THEN RAISE` with the token of the family. Flag the
+  Especially flag a MISSING active-user / soft-deleted-caller gate. Two inline forms count for a
+  function that exists: a `PERFORM 1 FROM users`, or (the common codebase form) a
+  `SELECT … INTO … FROM users` that also captures org_id/role, each with WHERE id = <uid> AND
+  deleted_at IS NULL; IF NOT FOUND THEN RAISE. New
+  policies and functions use (select private.is_active_user()); a SECURITY
+  DEFINER caller still RAISEs its family's active-user token when it is false;
+  existing inline gates stay (docs/security.md §11c). Flag the
   missing gate on a per-caller read/write RPC whose siblings have it; it leaks data/answer-keys
   to a deactivated account with a live JWT.
   The RAISE token spelling splits by RPC family and BOTH are correct. Do NOT flag either

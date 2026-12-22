@@ -204,7 +204,8 @@ Derive: `SELECT p.oid::regprocedure, p.proconfig, has_function_privilege('authen
 Sources: https://www.postgresql.org/docs/current/sql-createfunction.html ("Writing SECURITY DEFINER Functions Safely"); https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html ("Validate the Permissions on Every Request"); Decision 251
 - A trigger function with EXECUTE revoked from PUBLIC, `anon` and `authenticated` needs no sign-in check (Decision 251). An internal function needs none either.
 - A wrapper is the caller-rights function of R-FN-02. An internal function: EXECUTE is revoked from PUBLIC, `anon` and `authenticated`, and each function that a user runs to reach it refuses a caller with no sign-in. A trigger or another internal function may stand between them.
-- Supabase advises an empty `search_path`; this repo uses `public, pg_temp`, the form of the PostgreSQL page.
+- A check function tells a row rule or another function what the caller may do, and `ANSWERS_FALSE` or `ANSWERS_NOTHING` in `definer-caller-refusal.integration.test.ts` names it. A function that returns data to a client is not a check function; it raises. A new name in one of the two lists is a review point: the reviewer checks that it fits this definition.
+- Supabase advises an empty `search_path`; definer and trigger functions in this repo use `public, pg_temp`, the form of the PostgreSQL page. A caller-rights wrapper uses an empty path and full names, as in the example of § RPC pattern.
 
 ### R-FN-04 One guard per function family
 Rule: A new function in a function family calls the family guard and uses the family's error token. A guard that a sibling has and the new one lacks is a defect. A new guard class goes to every function of the family at once.

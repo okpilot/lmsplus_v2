@@ -10,28 +10,35 @@ import { psql } from './psql'
  */
 
 type Caller = 'nobody' | 'deactivated' | 'active'
+type ActiveAnswer = 'a row' | 'not checked'
 type Outcome = { raised: boolean; text: string }
-type Fn = { sig: string; name: string; outcomes: Record<Caller, Outcome> }
+type Fn = { sig: string; schema: string; name: string; outcomes: Record<Caller, Outcome> }
 
-/** Real values for functions that check their input before the caller. `$caller` = the caller's id. */
+/**
+ * Real values for functions that check their input before the caller. `$caller` = the caller's id.
+ * Each key in the exception lists of this file is `schema.name`.
+ */
 const ARGS: Record<string, Record<string, string>> = {
-  claim_quiz_session: { p_device_id: '11111111-1111-4111-8111-111111111111' },
-  resume_saved_quiz: { p_device_id: '11111111-1111-4111-8111-111111111111' },
-  get_daily_activity: { p_student_id: '$caller' },
-  get_subject_scores: { p_student_id: '$caller' },
-  start_quiz_session: { p_mode: 'smart_review' },
+  'public.claim_quiz_session': { p_device_id: '11111111-1111-4111-8111-111111111111' },
+  'public.resume_saved_quiz': { p_device_id: '11111111-1111-4111-8111-111111111111' },
+  'public.get_daily_activity': { p_student_id: '$caller' },
+  'public.get_subject_scores': { p_student_id: '$caller' },
+  'public.start_quiz_session': { p_mode: 'smart_review' },
 }
 
 /** Functions that answer false and do not raise. */
-const ANSWERS_FALSE = ['is_admin']
+const ANSWERS_FALSE = ['public.is_admin']
 
 /**
  * Check functions that answer no row or an empty text and do not raise. By the query of `probe_fn`,
- * these two are all the user-callable definer functions in `private` today. Limit: `live_exam_mode`
- * also answers nothing to an active caller with no open exam, so the probe proves nothing about its
- * filter.
+ * these two are all the user-callable definer functions in `private` today. The value says what the
+ * active caller must get. Limit: `live_exam_mode` also answers nothing to an active caller with no
+ * open exam, so the probe proves nothing about its filter.
  */
-const ANSWERS_NOTHING = ['live_exam_mode', 'accessible_subject_ids']
+const ANSWERS_NOTHING: Record<string, ActiveAnswer> = {
+  'private.accessible_subject_ids': 'a row',
+  'private.live_exam_mode': 'not checked',
+}
 
 const NOT_LOGGED_IN = /^not[ _]authenticated$/i
 
@@ -66,11 +73,22 @@ const PRIVATE_CONTROLS: Record<string, string> = {
   private_no_login_check: ACTIVE_CHECK,
 }
 
-const controlsSql = (schema: string, bodies: Record<string, string>) =>
+/** Controls for the `ANSWERS_NOTHING` branch; each returns SETOF uuid. */
+const ANSWER_CONTROLS: Record<string, string> = {
+  private_answers_nothing:
+    'RETURN QUERY SELECT u.id FROM users u WHERE u.id = auth.uid() AND u.deleted_at IS NULL;',
+  private_answers_everybody: 'RETURN NEXT gen_random_uuid();',
+}
+
+const ANSWERS_NOTHING_CONTROLS: Record<string, ActiveAnswer> = Object.fromEntries(
+  Object.keys(ANSWER_CONTROLS).map((name) => [`private.${CONTROL}${name}`, 'a row']),
+)
+
+const controlsSql = (schema: string, bodies: Record<string, string>, returns = 'void') =>
   Object.entries(bodies)
     .map(
       ([name, body]) => `
-CREATE FUNCTION ${schema}.${CONTROL}${name}() RETURNS void LANGUAGE plpgsql SECURITY DEFINER
+CREATE FUNCTION ${schema}.${CONTROL}${name}() RETURNS ${returns} LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, pg_temp AS $control$ BEGIN ${body} END $control$;
 GRANT EXECUTE ON FUNCTION ${schema}.${CONTROL}${name}() TO authenticated;`,
     )
@@ -88,7 +106,9 @@ WITH org AS (
 INSERT INTO public.users (id, organization_id, email, full_name, role, deleted_at)
 SELECT c.id, org.id, c.id || '@${MARKER}.invalid', '${MARKER}', 'admin',
        CASE WHEN c.caller = 'deactivated' THEN now() END
-FROM probe_caller c, org WHERE c.id IS NOT NULL;`
+FROM probe_caller c, org WHERE c.id IS NOT NULL;
+INSERT INTO public.easa_subjects (code, name, short, sort_order)
+VALUES ('${MARKER}-' || gen_random_uuid(), '${MARKER}', '${MARKER}', 0);`
 
 const FUNCTIONS_SQL = `
 CREATE TEMP TABLE probe_fn ON COMMIT DROP AS
@@ -104,19 +124,19 @@ WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.
 
 /** Each call ends in an exception (ZZ001 when the function returned), so its sub-transaction is undone. */
 const CALLS_SQL = `
-CREATE TEMP TABLE probe_result (sig text, name text, caller text, raised boolean, message text)
+CREATE TEMP TABLE probe_result (sig text, schema text, name text, caller text, raised boolean, message text)
 ON COMMIT DROP;
 DO $probe$
 DECLARE r record; v_state text; v_text text;
 BEGIN
   FOR r IN
-    SELECT f.sig, f.name, c.caller, c.id,
+    SELECT f.sig, f.schema, f.name, c.caller, c.id,
       format('SELECT format(''%%s'', r) FROM %I.%I(%s) r', f.schema, f.name, (
         SELECT string_agg(format('%L::%s', CASE v.value WHEN '$caller' THEN c.id::text ELSE v.value END,
                                  format_type(a.t, NULL)), ', ' ORDER BY a.n)
         FROM unnest(f.types) WITH ORDINALITY a(t, n),
              LATERAL (SELECT $args$${JSON.stringify(ARGS)}$args$::jsonb
-                             -> f.name ->> f.names[a.n] AS value) v)) AS call
+                             -> (f.schema || '.' || f.name) ->> f.names[a.n] AS value) v)) AS call
     FROM probe_fn f CROSS JOIN probe_caller c
   LOOP
     BEGIN
@@ -128,15 +148,15 @@ BEGIN
     EXCEPTION WHEN OTHERS THEN
       GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_text = MESSAGE_TEXT;
     END;
-    INSERT INTO probe_result VALUES (r.sig, r.name, r.caller, v_state <> 'ZZ001', v_text);
+    INSERT INTO probe_result VALUES (r.sig, r.schema, r.name, r.caller, v_state <> 'ZZ001', v_text);
   END LOOP;
 END $probe$;`
 
 const REPORT_SQL = `
 SELECT json_agg(f) FROM (
-  SELECT sig, name,
+  SELECT sig, schema, name,
          json_object_agg(caller, json_build_object('raised', raised, 'text', message)) AS outcomes
-  FROM probe_result GROUP BY sig, name ORDER BY sig) f;`
+  FROM probe_result GROUP BY sig, schema, name ORDER BY sig) f;`
 
 const PROBE_SQL = `
 BEGIN;
@@ -146,6 +166,7 @@ SET LOCAL statement_timeout = '60s';
 ${CALLERS_SQL}
 ${controlsSql('public', PUBLIC_CONTROLS)}
 ${controlsSql('private', PRIVATE_CONTROLS)}
+${controlsSql('private', ANSWER_CONTROLS, 'SETOF uuid')}
 ${FUNCTIONS_SQL}
 ${CALLS_SQL}
 ${REPORT_SQL}
@@ -157,10 +178,14 @@ function probe(): Fn[] {
   return JSON.parse(out)
 }
 
-/** The callers that a function does not refuse. */
-function admitted({ name, outcomes }: Fn): Caller[] {
+const keyOf = ({ schema, name }: Fn) => `${schema}.${name}`
+
+/** The callers that get a wrong answer: not refused, or an active caller without its answer. */
+function admitted(fn: Fn): Caller[] {
+  const { outcomes } = fn
+  const key = keyOf(fn)
   const { nobody, deactivated, active } = outcomes
-  if (ANSWERS_FALSE.includes(name)) {
+  if (ANSWERS_FALSE.includes(key)) {
     const answers = (o: Outcome, value: string) => !o.raised && o.text === value
     const callers: Caller[] = []
     if (!answers(nobody, 'f')) callers.push('nobody')
@@ -168,11 +193,14 @@ function admitted({ name, outcomes }: Fn): Caller[] {
     if (!answers(active, 't')) callers.push('active')
     return callers
   }
-  if (ANSWERS_NOTHING.includes(name)) {
-    const answersNothing = (o: Outcome) => !o.raised && ['', 'no row'].includes(o.text)
+  const activeAnswer = { ...ANSWERS_NOTHING, ...ANSWERS_NOTHING_CONTROLS }[key]
+  if (activeAnswer) {
+    const empty = (o: Outcome) => ['', 'no row'].includes(o.text)
+    const answersNothing = (o: Outcome) => !o.raised && empty(o)
     const callers: Caller[] = []
     if (!answersNothing(nobody)) callers.push('nobody')
     if (!answersNothing(deactivated)) callers.push('deactivated')
+    if (activeAnswer === 'a row' && (active.raised || empty(active))) callers.push('active')
     return callers
   }
   const callers: Caller[] = []
@@ -211,22 +239,25 @@ describe('SECURITY DEFINER functions in public and private that authenticated ca
       refuses_active_too: ['deactivated'],
       private_green: [],
       private_no_login_check: ['nobody'],
+      private_answers_nothing: [],
+      private_answers_everybody: ['nobody', 'deactivated'],
     })
   })
 
   it('include each function that has an exception in this file', () => {
-    const names = new Set(live.map((fn) => fn.name))
-    const listed = [...Object.keys(ARGS), ...ANSWERS_FALSE, ...ANSWERS_NOTHING]
-    expect(listed.filter((name) => !names.has(name))).toEqual([])
+    const keys = new Set(live.map(keyOf))
+    const listed = [...Object.keys(ARGS), ...ANSWERS_FALSE, ...Object.keys(ANSWERS_NOTHING)]
+    expect(listed.filter((key) => !keys.has(key))).toEqual([])
   })
 
-  it('leave no probe user, organisation or control function in public and private', () => {
-    const planted = Object.keys({ ...PUBLIC_CONTROLS, ...PRIVATE_CONTROLS })
+  it('leave no probe user, organisation, subject or control function in public and private', () => {
+    const planted = Object.keys({ ...PUBLIC_CONTROLS, ...PRIVATE_CONTROLS, ...ANSWER_CONTROLS })
     expect(controls).toHaveLength(planted.length)
     const left = psql(`
 SELECT (SELECT count(*) FROM auth.users WHERE email LIKE '%@${MARKER}.invalid')
      + (SELECT count(*) FROM public.users WHERE email LIKE '%@${MARKER}.invalid')
      + (SELECT count(*) FROM public.organizations WHERE slug LIKE '${MARKER}-%')
+     + (SELECT count(*) FROM public.easa_subjects WHERE code LIKE '${MARKER}-%')
      + (SELECT count(*) FROM pg_proc WHERE starts_with(proname, '${CONTROL}'));`)
     expect(left).toEqual({ out: '0', err: '' })
   })
