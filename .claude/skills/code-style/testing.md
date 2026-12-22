@@ -23,7 +23,7 @@ Sources: https://abseil.io/resources/swe-book/html/ch12.html; https://playwright
 ### R-TEST-03 A refusal test first proves that there is something to protect
 Rule: A test that data is hidden, a change is refused or a value stays the same first shows that the data exists and that a permitted user can read or change it. Each kind of caller that may not do it has a test: other user, other role, other school, deactivated account, not signed in. A table of callers is allowed.
 Why: An empty list also looks like a refusal.
-Check: new check: a census of refusals for each database function (#2282). Today `definer-caller-refusal.integration.test.ts` calls each user-callable SECURITY DEFINER function with no login and as a deactivated user.
+Check: new check: a census of refusals for each database function (#2282). Today `definer-caller-refusal.integration.test.ts` calls each user-callable SECURITY DEFINER function with no sign-in and as a deactivated user.
 Derive: none
 Sources: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Testing_Automation_Cheat_Sheet.html; https://supabase.com/docs/guides/local-development/testing/overview. That the data exists first: rule of this repo.
 - No `.every()` or `.some()` on a list that may be empty. Read a value that must not change before and after.

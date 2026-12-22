@@ -162,8 +162,13 @@ Database migration (SECURITY AUDIT). Enforce:
   Search supabase/migrations/ with Grep, case-insensitive:
   `CREATE (OR REPLACE )?FUNCTION (public\.)?<name>\b`. Open the latest match in a file that the diff does
   not add. Then look for a later ALTER FUNCTION that changes the schema or the security mode, and for a
-  later DROP FUNCTION without a new CREATE. No match: the function is new. A CREATE OR REPLACE
-  or a new signature of a function that is old is not a breach (#2260).
+  later DROP FUNCTION without a new CREATE. No match: the function is new.
+  The search finds the name. Then compare the argument types
+  (`.claude/skills/review-gate/agent-workflow.md` § "name EVERY supersession form").
+  Not a breach (#2260): (a) a CREATE OR REPLACE with the same argument types as an old function;
+  (b) a new signature that takes the place of an old function: the same migration drops the old
+  signature, or `.claude/function-transitions.json` has the entry for it (R-MIG-03, CHK-DB-07).
+  A second signature with neither is a new definer function.
 - Audit-event INSERT subqueries: flag a breach of R-FN-05 (`.claude/skills/supabase-rls/SKILL.md`) in any
   lookup that docs/security.md §15 "Audit-event INSERT subqueries" names. The outer auth guard
   does not cover these independent subqueries. Flag any INSERT INTO audit_events subquery
@@ -191,7 +196,7 @@ Database migration (SECURITY AUDIT). Enforce:
   (`.claude/skills/supabase-rls/SKILL.md`). The exceptions and their conditions are in
   docs/security.md §15, the authoritative list. Flag any SECURITY DEFINER
   SELECT on a soft-deletable table missing AND deleted_at IS NULL that lacks a cited
-  write-once carve-out or a named §15 (d)/(e)/(f)/(g)/(h)/(i) case, and flag any write-once carve-out missing the docs/database.md §3 cross-reference.
+  write-once carve-out or a named §15 (d)/(e)/(f)/(g)/(h)/(j) case, and flag any write-once carve-out missing the docs/database.md §3 cross-reference.
   Any new write-once carve-out
   instance must (a) cite the immutable write-once column, (b) include that citation in
   an inline comment at the call site, and (c) cross-reference docs/database.md §3
@@ -269,7 +274,8 @@ Database migration (SECURITY AUDIT), continued. Enforce:
   deleted_at IS NULL; IF NOT FOUND THEN RAISE. New
   policies and functions use (select private.is_active_user()); a SECURITY
   DEFINER caller still RAISEs its family's active-user token when it is false;
-  existing inline gates stay (docs/security.md §11c). Flag the
+  existing inline gates stay (docs/security.md §11c). A family guard that
+  holds this gate also counts (R-FN-04). Flag the
   missing gate on a per-caller read/write RPC whose siblings have it; it leaks data/answer-keys
   to a deactivated account with a live JWT.
   The RAISE token spelling splits by RPC family and BOTH are correct. Do NOT flag either

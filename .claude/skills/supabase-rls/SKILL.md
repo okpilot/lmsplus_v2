@@ -168,7 +168,7 @@ Sources: https://supabase.com/docs/guides/deployment/database-migrations (files 
 ### R-MIG-05 Run every new function before push
 Rule: Before push, apply a new or edited migration to the local database and run each new or changed function once. Procedural code is checked only when it runs.
 Why: A missing conflict index, an ambiguous name or a bad cast fails only at run time.
-Check: existing check: CHK-DB-09 (step "Database lint", job `migration-test`, `.github/workflows/e2e.yml`): `supabase db lint --local --fail-on error` after the clean reset. `packages/db/src/__integration__/definer-caller-refusal.integration.test.ts` calls each user-callable SECURITY DEFINER function in `public` and `private` as a caller with no login and as a deactivated caller. No check proves that a test runs each new or changed function. Errors seen: `42P10` (`ON CONFLICT` supports only NOT DEFERRABLE constraints and unique indexes as arbiters), `42702` (alias tables in `RETURNS TABLE` functions), `42804` (keep `::int` on aggregates), `23502` (coalesce NULLs), `23P01` (a `unique_violation` handler does not catch an exclusion constraint).
+Check: existing check: CHK-DB-09 (step "Database lint", job `migration-test`, `.github/workflows/e2e.yml`): `supabase db lint --local --fail-on error` after the clean reset. `packages/db/src/__integration__/definer-caller-refusal.integration.test.ts` calls each user-callable SECURITY DEFINER function in `public` and `private` as a caller with no sign-in and as a deactivated caller. No check proves that a test runs each new or changed function. Errors seen: `42P10` (`ON CONFLICT` supports only NOT DEFERRABLE constraints and unique indexes as arbiters), `42702` (alias tables in `RETURNS TABLE` functions), `42804` (keep `::int` on aggregates), `23502` (coalesce NULLs), `23P01` (a `unique_violation` handler does not catch an exclusion constraint).
 Derive: none
 Sources: https://www.postgresql.org/docs/17/sql-insert.html; https://www.postgresql.org/docs/17/errcodes-appendix.html ("23P01 exclusion_violation" is its own row, apart from `unique_violation`)
 
@@ -213,11 +213,12 @@ Why: A missing guard on one sibling is the most common defect here.
 Check: new check: a map from function to required guard (#2292). Until then compare by hand with the guard table and the justified exceptions in `docs/security.md` §11c.
 Derive: `SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.prosrc ~ 'user not found or inactive|user_not_found_or_inactive'`
 Sources: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html ("Validate the Permissions on Every Request"); `docs/security.md` §11c
+- The family guard may hold the active-user gate. Without such a guard, a new function calls `(select private.is_active_user())` itself.
 
 ### R-FN-05 Definer reads filter deleted rows
 Rule: Inside a definer function, a read of a soft-deletable table hides deleted rows by default, also a lookup that feeds an event. A read may see deleted rows only when its purpose needs the history. It names that purpose in an inline comment, and the Check lists the purposes.
 Why: Row rules do not run inside a definer function.
-Check: new check: a test that definer reads hide deleted rows (#2292). The purposes that may see deleted rows are the exceptions in `docs/security.md` §15 (write-once column, and (d) to (i)), the one list; a new purpose is a rule change that the product owner approves.
+Check: new check: a test that definer reads hide deleted rows (#2292). The purposes that may see deleted rows are the exceptions in `docs/security.md` §15 (write-once column, (d) to (h) and (j)), the one list; a new purpose is a rule change that the product owner approves.
 Derive: none
 Sources: https://www.postgresql.org/docs/current/sql-createfunction.html (a definer function runs with the privileges of its owner); `docs/security.md` §15
 
@@ -231,7 +232,7 @@ Sources: https://www.postgresql.org/docs/current/tutorial-transactions.html ("bu
 ### R-FN-07 A retry gives the same result
 Rule: A change that a client can retry leaves the same data state on a retry. A retry returns the first result or a fixed already-done token. Where the change writes an event record, each try may write its own.
 Why: Networks repeat requests.
-Check: not mechanisable: which change a client can retry is design. Forms: `ON CONFLICT`, a unique index with a handled `unique_violation`, or a replay of the stored result.
+Check: not mechanisable: which change a client can retry is design. Forms: `ON CONFLICT`; a unique index with a handled `unique_violation`; a replay of the stored result, when a unique index or a lock on the parent row makes the lookup and the write happen one at a time.
 Derive: none
 Sources: https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2 (idempotent: many identical requests have the same intended effect as one; the server may log each request; the response may differ); https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/; https://www.postgresql.org/docs/current/sql-insert.html (`ON CONFLICT DO UPDATE` is atomic)
 

@@ -473,7 +473,7 @@
       "title": "Definer reads filter deleted rows",
       "rule": "Inside a definer function, a read of a soft-deletable table hides deleted rows by default, also a lookup that feeds an event. A read may see deleted rows only when its purpose needs the history. It names that purpose in an inline comment, and the Check lists the purposes.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 217,
+      "line": 218,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -483,7 +483,7 @@
       "title": "A write across tables is one function",
       "rule": "A write that changes two or more tables runs in one database function. Use a function also for logic that must be the same for every client.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 224,
+      "line": 225,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["database"]
@@ -493,7 +493,7 @@
       "title": "A retry gives the same result",
       "rule": "A change that a client can retry leaves the same data state on a retry. A retry returns the first result or a fixed already-done token. Where the change writes an event record, each try may write its own.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 231,
+      "line": 232,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["database"]
@@ -503,7 +503,7 @@
       "title": "List functions are bounded",
       "rule": "A new list function that a caller can page takes a page size and caps it at the row cap. It sorts only by a key from a fixed list, and a unique last key makes the order the same each time. A read whose rows can pass the server row cap is read page by page.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 238,
+      "line": 239,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -513,7 +513,7 @@
       "title": "A function in a check constraint never raises",
       "rule": "A function used in a check constraint never raises on bad input. It answers false to refuse the row. A NULL answer lets the row pass, so use it only on purpose. A limit the app also checks has the same value in both places.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 245,
+      "line": 246,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -523,7 +523,7 @@
       "title": "Function rights are given on purpose",
       "rule": "No function in `public` or `private` gives EXECUTE to PUBLIC or `anon`. No definer function is STRICT, so its body always runs.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 253,
+      "line": 254,
       "checkStatus": "existing",
       "checks": ["CHK-DB-11"],
       "tags": ["database"]

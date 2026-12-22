@@ -3,7 +3,7 @@ import { psql } from './psql'
 
 /**
  * Every SECURITY DEFINER function in schema `public` or `private` that `authenticated` can call
- * refuses a caller with no login and a deactivated caller (#2251). Trigger and extension functions
+ * refuses a caller with no sign-in and a deactivated caller (#2251). Trigger and extension functions
  * are excluded.
  * Limits: one set of arguments for each function, NULL unless ARGS names it. This proves no
  * organisation scope, owner scope or result.
@@ -78,6 +78,7 @@ const ANSWER_CONTROLS: Record<string, string> = {
   private_answers_nothing:
     'RETURN QUERY SELECT u.id FROM users u WHERE u.id = auth.uid() AND u.deleted_at IS NULL;',
   private_answers_everybody: 'RETURN NEXT gen_random_uuid();',
+  private_answers_to_nobody: 'RETURN;',
 }
 
 const ANSWERS_NOTHING_CONTROLS: Record<string, ActiveAnswer> = Object.fromEntries(
@@ -224,7 +225,7 @@ describe('SECURITY DEFINER functions in public and private that authenticated ca
   const controls = all.filter((fn) => fn.name.startsWith(CONTROL))
   const live = all.filter((fn) => !fn.name.startsWith(CONTROL))
 
-  it('refuse a caller with no login and a deactivated caller', () => {
+  it('refuse a caller with no sign-in and a deactivated caller', () => {
     expect(live.length).toBeGreaterThan(0)
     expect(live.flatMap(describeFailures)).toEqual([])
   })
@@ -241,6 +242,7 @@ describe('SECURITY DEFINER functions in public and private that authenticated ca
       private_no_login_check: ['nobody'],
       private_answers_nothing: [],
       private_answers_everybody: ['nobody', 'deactivated'],
+      private_answers_to_nobody: ['active'],
     })
   })
 
