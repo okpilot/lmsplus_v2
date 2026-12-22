@@ -113,7 +113,7 @@ STOP on the FIRST round carrying no APPLY-worthy finding. No minimum, no floor; 
     ▼
 then ONCE per branch, in this order:
     red-team (if the branch diff matches § Red-Team Agent Trigger) — attacks the local stack
-            ├─► NO proven exploit, new specs/rows: commit as a fixup ─► the review round re-runs
+            ├─► NO proven exploit, new specs/rows: commit as a fixup (not the spec of an open security gap: agent-red-team.md) ─► the review round re-runs
                   on the re-diffed branch (a fresh loop)
             ├─► NO proven exploit, no new files: ─► done
             └─► PROVEN exploit: fixup (spec + prod fix) ─► the review round re-runs on the
@@ -233,7 +233,7 @@ Collect ALL findings from ALL of a round's reviewers into **ONE fixup commit**, 
 2. Everything the work touches → one branch — and a migration drags unrelated code through a prod-deploy gate.
 
 ## PR body
-The body starts with a `## For Sasha` card: `### What changes in the app` · `### Migration` · `### Manual eval` (done / not done / not needed, and what was clicked) · `### Try it on local` · `### Found on the way` · `### Your decisions` (every skip, deferral and question decided without the product owner) · `### Risk`. Refresh the card after every fixup push. Then summary, verification, deferred follow-ups.
+The body starts with a `## For Sasha` card: `### What changes in the app` · `### Migration` · `### Manual eval` (done / not done / not needed, and what was clicked) · `### Try it on local` · `### Found on the way` · `### Your decisions` (every skip, deferral and question decided without the product owner) · `### Risk`. Refresh the card after every fixup push. Then summary, verification, deferred follow-ups. An open security gap in the body: `.claude/skills/security/SKILL.md`, R-SECRET-04.
 
 ## Push Batching — a push is NOT free (MANDATORY)
 > Every push costs a full CI run (E2E, Red Team, Integration, Migration Test, CodeQL). Median PR CI minutes: `gh run list --event pull_request --limit 100 --json headSha,startedAt,updatedAt --jq 'group_by(.headSha)|map((map(.updatedAt|fromdate)|max)-(map(.startedAt|fromdate)|min))|sort|.[length/2|floor]/60'`. Cost is in the PIPELINE, not the diff.
