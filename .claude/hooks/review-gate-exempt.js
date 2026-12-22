@@ -5,7 +5,7 @@
 // Policy files under .claude/, the DENY files and each path in the DENY_DIRS folders are not exempt; a new hook file is protected by default.
 //
 // EXEMPT: a `.md` in any directory, a basename ending `.test.{ts,tsx,mjs,sh}`,
-// `.claude/{rules,skills,commands,agents}/`, `docs/`, `apps/web/e2e/` and the baselines
+// `.claude/{rules,skills,commands,agents}/`, `docs/` (not `docs/security.md` and `docs/database.md`), `apps/web/e2e/` and the baselines
 // `.claude/{limits,prose-paths,md-allowlist,test-guard-baseline}.json` at the checkout root (ratchet files a pre-commit guard
 // makes a test or doc edit re-record), and a `.testkit.mjs` or `.mutations.json` under the checkout's own `.claude/hooks/`.
 
@@ -28,12 +28,14 @@ const HOOKS_DIR = '.claude/hooks/'
 const HOOKS_SUFFIXES = ['.testkit.mjs', '.mutations.json']
 const TEST_FILE = /\.test\.(?:ts|tsx|mjs|sh)$/
 // DENY (files) and DENY_DIRS (folders) win over each exemption.
+// The two folders and the two docs hold the rules and the exceptions that the security auditor reads.
 const DENY = [
   '.claude/pipeline.test.mjs',
   '.claude/controls.test.mjs',
   '.claude/agents/security-auditor.md',
+  'docs/security.md',
+  'docs/database.md',
 ]
-// The two folders hold the rules that the security auditor points to.
 const DENY_DIRS = ['.claude/skills/supabase-rls/', '.claude/skills/security/']
 
 /** True for a posix path relative to a checkout root, with no `..` segment, that is exempt while locked. */

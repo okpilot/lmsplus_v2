@@ -59,7 +59,7 @@ A "yes" is CRITICAL only when you NAME the simpler route and show evidence for i
 
 6. **Security surface gaps**
    - Plan touches auth, RLS, or answer data without referencing `docs/security.md`
-   - Plan adds a new RPC without `auth.uid()` check or `SET search_path`, or in breach of R-FN-01 to R-FN-10 (`.claude/skills/supabase-rls/SKILL.md`)
+   - Plan adds a new RPC in breach of R-FN-01 to R-FN-10 (`.claude/skills/supabase-rls/SKILL.md`)
    - Plan changes input validation without updating Zod schemas
 
 ## Pre-Flag Verification: Supersession Chain

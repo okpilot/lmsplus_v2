@@ -163,9 +163,11 @@
       "expectRed": [
         "isExemptWhileLocked: \".claude/pipeline.test.mjs\" is not exempt",
         "isExemptWhileLocked: \".claude/controls.test.mjs\" is not exempt",
-        "isExemptWhileLocked: \".claude/agents/security-auditor.md\" is not exempt"
+        "isExemptWhileLocked: \".claude/agents/security-auditor.md\" is not exempt",
+        "isExemptWhileLocked: \"docs/security.md\" is not exempt",
+        "isExemptWhileLocked: \"docs/database.md\" is not exempt"
       ],
-      "note": "Drops the DENY check — the pipeline and controls guard tests and the security-auditor prompt pass on their test-file or .claude/agents/ exemption."
+      "note": "Drops the DENY check — the pipeline and controls guard tests, the security-auditor prompt and the two docs pass on their test-file, .claude/agents/ or docs/ exemption."
     },
     {
       "id": "review-gate-deny-dirs-dropped",

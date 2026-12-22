@@ -1363,7 +1363,7 @@ AS $$ ... $$;
 
 -- SECURITY DEFINER: RPC runs as owner postgres (BYPASSRLS)
 -- get_quiz_questions and finish_quiz_session are both SECURITY DEFINER
--- Caller check and search_path: R-FN-03
+-- This function is from before R-FN-02. A new definer function: R-FN-02. Caller check and search_path: R-FN-03.
 CREATE FUNCTION finish_quiz_session(...)
 LANGUAGE plpgsql
 SECURITY DEFINER

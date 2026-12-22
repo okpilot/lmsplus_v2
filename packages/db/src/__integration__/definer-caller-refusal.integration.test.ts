@@ -58,6 +58,9 @@ const REFUSALS = [
 const MARKER = 'caller-refusal-probe'
 const CONTROL = 'caller_refusal_control_'
 
+/** Planted control that the evaluation reads as a function that answers a deactivated caller. */
+const ANSWERS_DEACTIVATED_CONTROLS = [`private.${CONTROL}private_answers_deactivated`]
+
 const LOGIN_CHECK = `IF auth.uid() IS NULL THEN RAISE EXCEPTION 'not_authenticated'; END IF;`
 const IS_ACTIVE = 'EXISTS (SELECT 1 FROM users u WHERE u.id = auth.uid() AND u.deleted_at IS NULL)'
 const ACTIVE_CHECK = `IF NOT ${IS_ACTIVE} THEN RAISE EXCEPTION 'user_not_found_or_inactive'; END IF;`
@@ -75,12 +78,17 @@ const PRIVATE_CONTROLS: Record<string, string> = {
   private_no_login_check: ACTIVE_CHECK,
 }
 
+/** The caller's own `users` row, with no filter on deleted rows: answers active and deactivated callers. */
+const ANSWERS_ITS_OWN_ROW = 'RETURN QUERY SELECT u.id FROM users u WHERE u.id = auth.uid();'
+
 /** Controls for the `ANSWERS_NOTHING` branch; each returns SETOF uuid. */
 const ANSWER_CONTROLS: Record<string, string> = {
   private_answers_nothing:
     'RETURN QUERY SELECT u.id FROM users u WHERE u.id = auth.uid() AND u.deleted_at IS NULL;',
   private_answers_everybody: 'RETURN NEXT gen_random_uuid();',
   private_answers_to_nobody: 'RETURN;',
+  private_answers_deactivated: ANSWERS_ITS_OWN_ROW,
+  private_answers_deactivated_unlisted: ANSWERS_ITS_OWN_ROW,
 }
 
 const ANSWERS_NOTHING_CONTROLS = Object.keys(ANSWER_CONTROLS).map(
@@ -205,7 +213,7 @@ function admitted(fn: Fn): Caller[] {
     const answersNothing = (o: Outcome) => !o.raised && empty(o)
     const callers: Caller[] = []
     if (!answersNothing(nobody)) callers.push('nobody')
-    const mayAnswer = ANSWERS_DEACTIVATED.includes(key)
+    const mayAnswer = [...ANSWERS_DEACTIVATED, ...ANSWERS_DEACTIVATED_CONTROLS].includes(key)
     if (mayAnswer ? deactivated.raised || empty(deactivated) : !answersNothing(deactivated))
       callers.push('deactivated')
     if (active.raised || empty(active)) callers.push('active')
@@ -250,6 +258,8 @@ describe('SECURITY DEFINER functions in public and private that authenticated ca
       private_answers_nothing: [],
       private_answers_everybody: ['nobody', 'deactivated'],
       private_answers_to_nobody: ['active'],
+      private_answers_deactivated: [],
+      private_answers_deactivated_unlisted: ['deactivated'],
     })
   })
 
