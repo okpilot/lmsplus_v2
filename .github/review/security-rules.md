@@ -47,7 +47,11 @@ TypeScript source. Enforce:
 ## `packages/db/src/**/*.ts`
 
 Database utility (SECURITY CRITICAL). Enforce:
-- Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER RPC without a manual auth.uid() check + SET search_path = public, pg_temp (trigger functions with EXECUTE revoked from PUBLIC, anon and authenticated: search_path only).
+- Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER RPC without a manual auth.uid() check + SET search_path = public, pg_temp.
+  search_path only, with EXECUTE revoked from PUBLIC, anon and authenticated: (a) a trigger function;
+  (b) an internal function that no signed-in user reaches, alone or through a wrapper. Flag (b) when the
+  diff does not show the revoke, or does not show that each caller refuses a caller with no sign-in.
+  The check may be a call to a guard that raises. A check function may return false or nothing instead.
 - No hard DELETE anywhere — always UPDATE SET deleted_at = now(),
   except the hard-delete-by-design exceptions derived in docs/database.md §3.
   EXCEPTION: packages/db/src/__integration__/** teardown helpers
@@ -143,7 +147,16 @@ Database migration (SECURITY AUDIT). Enforce:
 - audit_events is append-only. No PERMITTING UPDATE/DELETE policy. Ever. (It does carry
   audit_no_update / audit_no_delete USING (false); those match zero rows and are not the
   denial mechanism — the absence of a permitting policy is.)
-- Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER function without an auth.uid() check + SET search_path = public, pg_temp (trigger functions with EXECUTE revoked from PUBLIC, anon and authenticated: search_path only).
+- Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER function without an auth.uid() check + SET search_path = public, pg_temp.
+  search_path only, with EXECUTE revoked from PUBLIC, anon and authenticated: (a) a trigger function;
+  (b) an internal function that no signed-in user reaches, alone or through a wrapper. Flag (b) when the
+  diff does not show the revoke, or does not show that each caller refuses a caller with no sign-in.
+  The check may be a call to a guard that raises. A check function may return false or nothing instead.
+- New definer function in public: flag a breach of R-FN-02 (`.claude/skills/supabase-rls/SKILL.md`) when
+  the diff creates a SECURITY DEFINER function in public and no earlier migration creates that name.
+  Search supabase/migrations/ with Grep: `FUNCTION (public\.)?<name>\b`. A match in a file that the
+  diff does not add means the function is old. A CREATE OR REPLACE or a new signature of a function
+  that already exists in public is not a breach (#2260).
 - Audit-event INSERT subqueries: flag a breach of R-FN-05 (`.claude/skills/supabase-rls/SKILL.md`) in any
   lookup that docs/security.md §15 "Audit-event INSERT subqueries" names. The outer auth guard
   does not cover these independent subqueries. Flag any INSERT INTO audit_events subquery
@@ -171,13 +184,12 @@ Database migration (SECURITY AUDIT). Enforce:
   (`.claude/skills/supabase-rls/SKILL.md`). The exceptions and their conditions are in
   docs/security.md §15, the authoritative list. Flag any SECURITY DEFINER
   SELECT on a soft-deletable table missing AND deleted_at IS NULL that lacks a cited
-  write-once carve-out or a named §15 (d)/(e)/(f)/(g)/(h) case, and flag any write-once carve-out missing the docs/database.md §3 cross-reference.
+  write-once carve-out or a named §15 (d)/(e)/(f)/(g)/(h)/(i) case, and flag any write-once carve-out missing the docs/database.md §3 cross-reference.
   Any new write-once carve-out
   instance must (a) cite the immutable write-once column, (b) include that citation in
   an inline comment at the call site, and (c) cross-reference docs/database.md §3
   "Scoring Soft-Deleted Questions" (per docs/security.md §15).
   A §15 (h) writer may read its own target row by id without the filter, only to raise <x>_not_found after the author check (org-scoped, named inline).
-  Flag a restore RPC (docs/security.md §15 (i)) too: the orchestrator confirms its documented intent.
   (docs/database.md §3.)
 
 ## `supabase/migrations/*.sql`

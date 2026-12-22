@@ -61,22 +61,38 @@ Inside a SECURITY DEFINER function: R-FN-05 below. Exceptions: `docs/security.md
 
 ## RPC pattern (SECURITY DEFINER)
 ```sql
-CREATE OR REPLACE FUNCTION get_quiz_questions(p_session_id UUID)
+-- The definer function: private schema, checks the caller itself.
+CREATE FUNCTION private.get_example(p_session_id UUID)
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-  v_student_id UUID := auth.uid(); -- manual auth check
+  v_student_id UUID := auth.uid();
 BEGIN
   IF v_student_id IS NULL THEN
-    RAISE EXCEPTION 'Not authenticated';
+    RAISE EXCEPTION 'not_authenticated';
   END IF;
-  -- strip correct answers from options
-  -- ...
+  IF NOT (SELECT private.is_active_user()) THEN
+    RAISE EXCEPTION 'user_not_found_or_inactive'; -- the token of the function family (R-FN-04)
+  END IF;
+  -- reads: scope by v_student_id, AND deleted_at IS NULL (R-FN-05); never return an answer key
+  RETURN '{}'::jsonb;
 END;
 $$;
+REVOKE EXECUTE ON FUNCTION private.get_example(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.get_example(UUID) TO authenticated;
+
+-- The wrapper: the only part the API exposes, with the caller's rights.
+CREATE FUNCTION public.get_example(p_session_id UUID)
+RETURNS JSONB
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path = ''
+AS $$ SELECT private.get_example(p_session_id) $$;
+REVOKE EXECUTE ON FUNCTION public.get_example(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_example(UUID) TO authenticated;
 ```
 
 ## Multi-tenant isolation

@@ -33,7 +33,7 @@ paths:
 4. **Zod validation** — every Server Action parses input with Zod before using it; every Route Handler parses body, query and path params with Zod.
 5. **Audit log** — `audit_events` is append-only. No PERMITTING UPDATE or DELETE policy. Ever.
 6. **Soft delete** — never hard DELETE. Always `UPDATE SET deleted_at = now()`, except the hard-delete-by-design exceptions derived in `docs/database.md` §3 (derive that set there, never from a list here).
-7. **Auth check in RPCs** — a definer function checks its caller and sets `search_path`: R-FN-03, `.claude/skills/supabase-rls/SKILL.md`.
+7. **Auth check in RPCs** — which definer functions check the caller, and `search_path`: R-FN-03, `.claude/skills/supabase-rls/SKILL.md`.
 8. **Secrets** — never commit `.env*`. `.gitignore` ignores them (except `.env.example`). No pre-commit secret scan exists; pushes are checked by GitHub push protection, the `Secret Scan` CI check (gitleaks, every PR (its commits), every push to master, weekly, manual), the pre-push security-auditor (an LLM review, partial on large diffs) and the CI reviewer's `no-secrets` check (`.github/review/security-rules.md`, every PR into master). See `docs/security.md` §8.
 9. **Soft-delete in RPCs** — definer reads hide deleted rows: R-FN-05, `.claude/skills/supabase-rls/SKILL.md`. Exceptions: `docs/security.md` §15, the authoritative list.
 10. **Audit-event INSERT subqueries** — a lookup that feeds an audit event hides deleted rows: R-FN-05, `.claude/skills/supabase-rls/SKILL.md`. Columns: `docs/security.md` §15 "Audit-event INSERT subqueries".

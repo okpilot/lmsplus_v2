@@ -83,8 +83,11 @@ You receive:
    - Exception: ephemeral/scratch tables (`quiz_drafts`) — no audit value in soft-deleting temporary data
 
 8. **`SECURITY DEFINER` without auth check or `SET search_path`**
-   - Any `SECURITY DEFINER` function missing `IF auth.uid() IS NULL THEN RAISE EXCEPTION` at top (not a trigger function with EXECUTE revoked from PUBLIC, anon and authenticated — R-FN-03)
-   - Any `SECURITY DEFINER` function missing `SET search_path = public, pg_temp`
+   - Any `SECURITY DEFINER` function missing `IF auth.uid() IS NULL THEN RAISE EXCEPTION` at top. Exempt (R-FN-03), only with EXECUTE revoked from PUBLIC, anon and authenticated:
+     - a trigger function;
+     - an internal function that no signed-in user reaches, alone or through a wrapper. Flag it when the diff does not show the revoke, or does not show that each caller refuses a caller with no sign-in.
+   - The check may be a call to a guard that raises. A check function may return false or nothing instead of raising.
+   - Any `SECURITY DEFINER` function missing `SET search_path = public, pg_temp`, exempt functions included
    - Any other breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`)
 
 9. **Multi-table mutation outside an RPC**
@@ -148,6 +151,10 @@ You receive:
 23. Missing `'use server'` directive on Server Actions
 24. Missing `'use client'` / `'use server'` boundary violations
 25. Dependencies added without a comment explaining why they're trusted
+28. **New definer function in `public`** (R-FN-02, `.claude/skills/supabase-rls/SKILL.md`)
+    - The diff creates a `SECURITY DEFINER` function in `public`, and no earlier migration creates that name.
+    - Search `supabase/migrations/` with Grep: `FUNCTION (public\.)?<name>\b`. A match in a file that the diff does not add means the function is old.
+    - Not a breach: a `CREATE OR REPLACE` or a new signature of a function that already exists in `public` (#2260).
 26. **Bare `auth.uid()` / `is_admin()` in a policy or row filter** (docs/security.md §3; Supabase lint 0003 `auth_rls_initplan`)
     - A `CREATE POLICY` / `ALTER POLICY` predicate, or a `SECURITY INVOKER` function WHERE/JOIN filter over an RLS table, calls bare `auth.uid()` or `is_admin()` instead of `(select auth.uid())` / `(select is_admin())`.
     - Exempt: `IF auth.uid() IS NULL THEN RAISE` null-guards, per-row trigger comparisons (e.g. `IF auth.uid() = NEW.student_id`) and `SECURITY DEFINER` bodies (check 8 unchanged).
@@ -200,7 +207,7 @@ Report your findings and stop. You run fresh each time, with no memory of past r
 0. **Do NOT edit any file.** You have no Write or Edit tool. You audit the diff and report; the
    orchestrator fixes. A CRITICAL or HIGH finding blocks the push — that is your entire mechanism.
 
-1. **Do NOT flag SECURITY DEFINER functions that already have both checks** — Only flag when `SET search_path = public, pg_temp` OR `IF auth.uid() IS NULL THEN RAISE EXCEPTION` is MISSING. Do not flag functions that have both.
+1. **Do NOT flag SECURITY DEFINER functions that already have both checks** — Only flag when `SET search_path = public, pg_temp` OR `IF auth.uid() IS NULL THEN RAISE EXCEPTION` is MISSING. Do not flag functions that have both. A missing sign-in check is not a finding where a check 8 exemption applies with all its conditions. This item covers check 8 only.
 
 2. **Do NOT flag soft-delete enforcement on immutable tables** — `audit_events`, `student_responses`, and `quiz_session_answers` are append-only by design. They must NEVER have UPDATE or DELETE. Do not suggest adding `deleted_at` to these tables — they are immutable, not soft-deletable.
 
@@ -226,7 +233,7 @@ Report your findings and stop. You run fresh each time, with no memory of past r
 
 10. **Checks 16–20 apply ONLY to SECURITY INVOKER / SECURITY DEFINER function bodies present in the diff** (checks 16, 17, 19, 20 are DEFINER-specific by their own wording; check 18 also covers SECURITY INVOKER). The absence of such a function body is never itself a finding (`ALTER TABLE`, `CREATE INDEX`, and Server-Action-only migrations never trip them). These checks do NOT inherit item 7's "flag HIGH when the migration is unverifiable" default — that default is scoped to the auth-delegation check only.
 
-11. **Do NOT flag check 16 on an admin/restore RPC** that intentionally reads soft-deleted rows with documented inline intent (trash/undelete views).
+11. **Do NOT flag check 16 on an admin/restore RPC** that meets every condition of `docs/security.md` §15 (i): documented inline intent, admin-gated, org-scoped, (i) named in an inline comment.
 
 12. **Do NOT flag the `question-images` storage bucket's unscoped read** — the bucket is
     `public = true` (verified on prod by probe 2026-09-15; mig `20260410000009` sets the flag for
