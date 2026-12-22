@@ -219,3 +219,26 @@ test('q R-MIG prints R-MIG-01 to R-MIG-06 and no other rule', () => {
   const ids = new Set(res.stdout.match(/\bR-[A-Z]+-\d{2}\b/g))
   assert.deepEqual([...ids].sort(), MIG_IDS)
 })
+
+const TEST_IDS = Array.from({ length: 10 }, (_, i) => `R-TEST-${String(i + 1).padStart(2, '0')}`)
+const TESTING_SKILL = '.claude/skills/code-style/testing.md'
+
+test('catalogue lists R-TEST-01 to R-TEST-10 once each from the testing skill, with CHK-TEST-01 enforcing R-TEST-05 and CHK-TEST-02 enforcing R-TEST-01', () => {
+  const cat = buildRepo()
+  for (const id of TEST_IDS) {
+    const rules = cat.rules.filter((r) => r.id === id)
+    assert.equal(rules.length, 1, `${id} appears ${rules.length} times`)
+    assert.equal(rules[0].file, TESTING_SKILL)
+  }
+  const chk = (id) => cat.checks.find((c) => c.id === id)
+  assert.ok(chk('CHK-TEST-01'), 'no CHK-TEST-01')
+  assert.ok(chk('CHK-TEST-02'), 'no CHK-TEST-02')
+  assert.ok(
+    chk('CHK-TEST-01').enforces.includes('R-TEST-05'),
+    'CHK-TEST-01 does not enforce R-TEST-05',
+  )
+  assert.ok(
+    chk('CHK-TEST-02').enforces.includes('R-TEST-01'),
+    'CHK-TEST-02 does not enforce R-TEST-01',
+  )
+})

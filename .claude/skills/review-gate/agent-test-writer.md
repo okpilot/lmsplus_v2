@@ -8,13 +8,13 @@ Writes Vitest unit and integration tests for the functions and React components 
 - Commit new tests in the round's ONE pooled fixup commit, alongside every other agent's applied findings, after verifying they pass (`agent-workflow.md § PR Batching`). Not a commit of their own.
 - If a new test reveals a bug in production code, treat it as an ISSUE — fix production code first, then commit the test.
 - Run `pnpm test` after committing the agent's tests to confirm nothing regressed; run the new or changed specs, each by path.
-- Tier 2: review spec titles — describe behavior, not implementation (`.claude/skills/code-style/testing.md` §7 Test Naming).
-- A helper the agent added or changed → re-run test-writer next round for its Vitest unit test (`.claude/skills/code-style/testing.md` §7 E2E Spec Hermiticity item 5).
+- Tier 2: review spec titles — describe behavior, not implementation (`.claude/skills/code-style/testing.md` R-TEST-02).
+- A helper the agent added or changed → re-run test-writer next round for its Vitest unit test (`.claude/skills/code-style/testing.md` R-TEST-05).
 - After test-writer has landed, check `git status --porcelain --untracked-files=all` and reject any path outside its scope: co-located `*.test.*` files, plus files under `apps/web/e2e/` excluding `redteam/`. The scope is brief-enforced, not hook-enforced.
 - Review test names — describe behavior, not implementation ("schedules shorter interval when wrong" not "calls updateFsrsState").
 - **Mutation-check is the AGENT's terminal duty**, protocol in `.claude/agents/test-writer.md` § "Mutation-check every test that pins a mechanism". YOUR duty is the receiving end: a mutation check is a self-reported ACTION — verify the ARTIFACT per `agent-workflow.md § Finding Validation` rather than the claim — `git status --porcelain --untracked-files=all` empty, HEAD unchanged, `git stash list --format='%H'` byte-identical, scratch location gone.
 - Check its tests against `.claude/agents/test-writer.md` § Rules: behaviour names, server-state entry tests.
-- **Before writing a `MUTATION:` line, confirm every mechanism it names is REACHABLE by the fixture's inputs** — `.claude/skills/code-style/testing.md` §7. A comment naming a second mechanism an earlier guard already rejects reads as coverage and is not.
+- **Before writing a `MUTATION:` line, confirm every mechanism it names is REACHABLE by the fixture's inputs** — `.claude/skills/code-style/guard-tests.md`. A comment naming a second mechanism an earlier guard already rejects reads as coverage and is not.
 ### NEVER
 - Let the agent write into `apps/web/e2e/redteam/` — that surface belongs to `red-team`.
 - Let the agent modify production code. It writes tests only. The single carve-out is the mutation check, bounded to a scratch copy or throwaway worktree — protocol and bypasses in `.claude/agents/test-writer.md`.

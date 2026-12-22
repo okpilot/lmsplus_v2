@@ -53,6 +53,9 @@
     "SECRET": {
       "tags": ["security"]
     },
+    "TEST": {
+      "tags": ["tests"]
+    },
     "UF": {
       "tags": ["ui"]
     },

@@ -216,7 +216,7 @@ function isAggregate(points, i) {
   const { depth } = points[i]
   for (let j = i - 1; j >= 0; j--) {
     if (points[j].depth <= depth) return false
-    // BOTH halves of this comparison must treat directives identically — `code-style.md` §7,
+    // BOTH halves of this comparison must treat directives identically — `code-style/guard-tests.md`,
     // "Both Halves of a Two-Sided Gate Must Compare Tokens the Same Way". The `failed` filter
     // above excludes SKIP; when this one did not, a parent failing in its own body with a single
     // `not ok ... # SKIP` child was dropped as an aggregate AND the child was dropped as skipped,

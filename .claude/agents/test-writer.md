@@ -30,7 +30,7 @@ Write Vitest tests for new TypeScript code. You read source files, understand wh
 - Co-locate: `src/actions.ts` → `src/actions.test.ts`
 - `red-team` owns `apps/web/e2e/redteam/`. Vitest `*.test.*` files under `apps/web/e2e/`, outside `redteam/`, are yours.
 - Name a test for the behaviour that SHOULD hold, never for a bug it currently pins. Where the fix has not landed, `.skip` the test.
-- Before writing a `MUTATION:` line, confirm every mechanism it names is REACHABLE by the fixture's inputs (`.claude/skills/code-style/testing.md` §7).
+- Before writing a `MUTATION:` line, confirm every mechanism it names is REACHABLE by the fixture's inputs (`.claude/skills/code-style/guard-tests.md`).
 - `vi.resetAllMocks()` in `beforeEach` — resets `vi.fn()` mock state, which `restoreMocks` does NOT touch.
 - In `apps/web` tests, no hand-added `afterEach(() => vi.restoreAllMocks())` spy-cleanup nets — `restoreMocks: true` in both `apps/web` vitest configs already restores every `vi.spyOn` spy before each test. Keep explicit restores only for global/prototype spies (`globalThis.confirm`, `Storage.prototype.setItem`, `document.createElement`).
 - For features that create server-side state outliving the client tab (sessions, payment intents, streaming jobs), the entry-page test must assert the page reads + surfaces existing server state, not just the localStorage path.
@@ -87,7 +87,7 @@ If any test fails, fix it immediately. Never leave broken tests — the whole po
 A green test proves NOTHING on its own. Before reporting a new test as passing, BREAK the thing it
 protects and confirm exactly that test goes red, then discard the break. On PR #1225 a test passed
 every reviewer in the gate and could not fail: forcing its function to return a constant left
-16/16 green. `.claude/skills/code-style/testing.md` §7 states the rule; executing it is yours, not a reviewer's to catch.
+16/16 green. `.claude/skills/code-style/guard-tests.md` states the rule; executing it is yours, not a reviewer's to catch.
 
 **Write any text ANCHOR after a format pass, never before.** An anchor — a `find` string in a
 `<guard>.mutations.json`, or any quoted fragment a later tool must re-locate — is matched
@@ -158,16 +158,16 @@ Read `.claude/skills/code-style/testing.md` before writing.
 - `admin-*` / `internal-exam-*` → `--project=admin-e2e`; everything else → `--project=e2e`.
 - Read `apps/web/e2e/helpers/` for existing marker-constant and cleanup patterns — reuse, don't reinvent.
 - Every new spec must have:
-  1. **Lifecycle** (`.claude/skills/code-style/testing.md` §7 Lifecycle Integration Test) — entry → in-progress → exit →
+  1. **Lifecycle** (`.claude/skills/code-style/testing.md` R-TEST-10) — entry → in-progress → exit →
      post-exit state, not just a flag toggled on in isolation.
-  2. **Reload mid-flow** (`.claude/skills/code-style/testing.md` §7 Refresh / Reload Test) — for any stateful UI, an
+  2. **Reload mid-flow** (`.claude/skills/code-style/testing.md` R-TEST-10 case 8) — for any stateful UI, an
      explicit `page.reload()` mid-spec asserting resume, not just a fresh-load test.
-  3. **Hermeticity** (`.claude/skills/code-style/testing.md` §7 E2E Spec Hermiticity) — a stable marker constant exported
+  3. **Hermeticity** (`.claude/skills/code-style/testing.md` R-TEST-05) — a stable marker constant exported
      from a shared helper module, test-created rows carrying the marker in a queryable column, a
      single `afterEach` calling a shared cleanup helper, soft-delete over hard-delete unless the
      table is documented hard-delete-by-design in `docs/database.md` §3, a zero-row no-op check on
      the cleanup mutation. A new or changed helper needs a Vitest unit test covering its error paths — write it after tier 2 in the same run.
-  4. **URL assertions** (`.claude/skills/code-style/testing.md` §7 Assert URL on Router-Navigation Mocks) — assert the
+  4. **URL assertions** (`.claude/skills/code-style/testing.md` R-TEST-04) — assert the
      destination path/URL on every navigation, not just that navigation happened.
 - Before running any spec: `pnpm --filter @repo/web exec tsx scripts/check-local-env.ts`; non-zero exit means STOP and report it — never run the spec. Playwright starts its own `pnpm dev` on `:3000` and never reuses a running server: if `:3000` is bound, STOP and report it — never kill a server you did not start.
 - Run the specs and paste pass output: `pnpm --filter @repo/web exec playwright test <spec> --project=<p>`. Never leave a failing spec unexplained.

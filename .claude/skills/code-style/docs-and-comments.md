@@ -50,6 +50,7 @@ it is what the next reader trusts when deciding whether a guard can safely be re
 8. **A correction is the likeliest place to write a NEW inaccuracy.** Clauses 1-3 target text you
    did not rewrite; the commoner failure is the sentence you just wrote to FIX one. Re-derive a
    correction before committing it, on the same terms as the claim it replaces.
+9. **Rename a test, check its body.** When you rename a test, check the comments in its body too; drop a comment that only repeats the test name.
 
 Before asserting any DB/RPC guard, ownership, replay/idempotency, or invariant behaviour, trace to
 the LATEST definition for the MATCHING SIGNATURE — supersession forms are an OPEN set
