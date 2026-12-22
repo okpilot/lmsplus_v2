@@ -47,11 +47,12 @@ TypeScript source. Enforce:
 ## `packages/db/src/**/*.ts`
 
 Database utility (SECURITY CRITICAL). Enforce:
-- Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER RPC without a manual auth.uid() check + SET search_path = public, pg_temp.
+- Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER RPC without a manual auth.uid() check + SET search_path = public, pg_temp, unless an exemption below applies.
   search_path only: (a) a trigger function with EXECUTE revoked from PUBLIC, anon and authenticated;
   (b) an internal function, by the definition in R-FN-03. Flag (b) when the diff does not show the
-  revoke, or when an entry function (one that a user runs to reach it) does not refuse a caller with
-  no sign-in. When the entry function is not in the diff, search supabase/migrations/ for it.
+  revoke, or when an entry (a function that a user runs, or a table write that fires a trigger, to
+  reach it) does not refuse a caller with no sign-in. When the entry is not in the diff, search
+  supabase/migrations/ for it.
   The check may be a call to a guard that raises. A check function (R-FN-03) may return false or nothing instead.
 - No hard DELETE anywhere — always UPDATE SET deleted_at = now(),
   except the hard-delete-by-design exceptions derived in docs/database.md §3.
@@ -148,11 +149,12 @@ Database migration (SECURITY AUDIT). Enforce:
 - audit_events is append-only. No PERMITTING UPDATE/DELETE policy. Ever. (It does carry
   audit_no_update / audit_no_delete USING (false); those match zero rows and are not the
   denial mechanism — the absence of a permitting policy is.)
-- Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER function without an auth.uid() check + SET search_path = public, pg_temp.
+- Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER function without an auth.uid() check + SET search_path = public, pg_temp, unless an exemption below applies.
   search_path only: (a) a trigger function with EXECUTE revoked from PUBLIC, anon and authenticated;
   (b) an internal function, by the definition in R-FN-03. Flag (b) when the diff does not show the
-  revoke, or when an entry function (one that a user runs to reach it) does not refuse a caller with
-  no sign-in. When the entry function is not in the diff, search supabase/migrations/ for it.
+  revoke, or when an entry (a function that a user runs, or a table write that fires a trigger, to
+  reach it) does not refuse a caller with no sign-in. When the entry is not in the diff, search
+  supabase/migrations/ for it.
   The check may be a call to a guard that raises. A check function (R-FN-03) may return false or nothing instead.
 - New definer function in public: flag a breach of R-FN-02 (`.claude/skills/supabase-rls/SKILL.md`) when
   the diff makes a SECURITY DEFINER function in public and the function is not old. A change of a

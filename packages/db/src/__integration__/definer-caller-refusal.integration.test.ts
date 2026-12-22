@@ -10,7 +10,6 @@ import { psql } from './psql'
  */
 
 type Caller = 'nobody' | 'deactivated' | 'active'
-type ActiveAnswer = 'a row' | 'not checked'
 type Outcome = { raised: boolean; text: string }
 type Fn = { sig: string; schema: string; name: string; outcomes: Record<Caller, Outcome> }
 
@@ -31,14 +30,10 @@ const ANSWERS_FALSE = ['public.is_admin']
 
 /**
  * Check functions that answer no row or an empty text and do not raise. By the query of `probe_fn`,
- * these two are all the user-callable definer functions in `private` today. The value says what the
- * active caller must get. Limit: `live_exam_mode` also answers nothing to an active caller with no
- * open exam, so the probe proves nothing about its filter.
+ * these two are all the user-callable definer functions in `private` today. The active caller gets a
+ * row: the probe gives that caller a subject and an open exam.
  */
-const ANSWERS_NOTHING: Record<string, ActiveAnswer> = {
-  'private.accessible_subject_ids': 'a row',
-  'private.live_exam_mode': 'not checked',
-}
+const ANSWERS_NOTHING = ['private.accessible_subject_ids', 'private.live_exam_mode']
 
 const NOT_LOGGED_IN = /^not[ _]authenticated$/i
 
@@ -81,8 +76,8 @@ const ANSWER_CONTROLS: Record<string, string> = {
   private_answers_to_nobody: 'RETURN;',
 }
 
-const ANSWERS_NOTHING_CONTROLS: Record<string, ActiveAnswer> = Object.fromEntries(
-  Object.keys(ANSWER_CONTROLS).map((name) => [`private.${CONTROL}${name}`, 'a row']),
+const ANSWERS_NOTHING_CONTROLS = Object.keys(ANSWER_CONTROLS).map(
+  (name) => `private.${CONTROL}${name}`,
 )
 
 const controlsSql = (schema: string, bodies: Record<string, string>, returns = 'void') =>
@@ -109,7 +104,10 @@ SELECT c.id, org.id, c.id || '@${MARKER}.invalid', '${MARKER}', 'admin',
        CASE WHEN c.caller = 'deactivated' THEN now() END
 FROM probe_caller c, org WHERE c.id IS NOT NULL;
 INSERT INTO public.easa_subjects (code, name, short, sort_order)
-VALUES ('${MARKER}-' || gen_random_uuid(), '${MARKER}', '${MARKER}', 0);`
+VALUES ('${MARKER}-' || gen_random_uuid(), '${MARKER}', '${MARKER}', 0);
+INSERT INTO public.quiz_sessions (organization_id, student_id, mode)
+SELECT u.organization_id, u.id, 'mock_exam'
+FROM public.users u JOIN probe_caller c ON c.id = u.id AND c.caller = 'active';`
 
 const FUNCTIONS_SQL = `
 CREATE TEMP TABLE probe_fn ON COMMIT DROP AS
@@ -194,14 +192,13 @@ function admitted(fn: Fn): Caller[] {
     if (!answers(active, 't')) callers.push('active')
     return callers
   }
-  const activeAnswer = { ...ANSWERS_NOTHING, ...ANSWERS_NOTHING_CONTROLS }[key]
-  if (activeAnswer) {
+  if ([...ANSWERS_NOTHING, ...ANSWERS_NOTHING_CONTROLS].includes(key)) {
     const empty = (o: Outcome) => ['', 'no row'].includes(o.text)
     const answersNothing = (o: Outcome) => !o.raised && empty(o)
     const callers: Caller[] = []
     if (!answersNothing(nobody)) callers.push('nobody')
     if (!answersNothing(deactivated)) callers.push('deactivated')
-    if (activeAnswer === 'a row' && (active.raised || empty(active))) callers.push('active')
+    if (active.raised || empty(active)) callers.push('active')
     return callers
   }
   const callers: Caller[] = []
@@ -248,7 +245,7 @@ describe('SECURITY DEFINER functions in public and private that authenticated ca
 
   it('include each function that has an exception in this file', () => {
     const keys = new Set(live.map(keyOf))
-    const listed = [...Object.keys(ARGS), ...ANSWERS_FALSE, ...Object.keys(ANSWERS_NOTHING)]
+    const listed = [...Object.keys(ARGS), ...ANSWERS_FALSE, ...ANSWERS_NOTHING]
     expect(listed.filter((key) => !keys.has(key))).toEqual([])
   })
 

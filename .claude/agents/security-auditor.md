@@ -85,7 +85,7 @@ You receive:
 8. **`SECURITY DEFINER` without auth check or `SET search_path`**
    - Any `SECURITY DEFINER` function missing `IF auth.uid() IS NULL THEN RAISE EXCEPTION` at top. Exempt (R-FN-03):
      - a trigger function with EXECUTE revoked from PUBLIC, anon and authenticated;
-     - an internal function, by the definition in R-FN-03. Flag it when the diff does not show the revoke, or when an entry function (one that a user runs to reach it) does not refuse a caller with no sign-in. When the entry function is not in the diff, search `supabase/migrations/` for it.
+     - an internal function, by the definition in R-FN-03. Flag it when the diff does not show the revoke, or when an entry (a function that a user runs, or a table write that fires a trigger, to reach it) does not refuse a caller with no sign-in. When the entry is not in the diff, search `supabase/migrations/` for it.
    - The check may be a call to a guard that raises. A check function (R-FN-03) may return false or nothing instead of raising.
    - Any `SECURITY DEFINER` function missing `SET search_path = public, pg_temp`, exempt functions included
    - Any other breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`)
