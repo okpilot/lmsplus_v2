@@ -277,7 +277,7 @@ Why: Networks repeat requests.
 Check: not mechanisable: which change a client can retry is design. Forms: `ON CONFLICT`; a unique index with a handled `unique_violation`; a replay of the stored result, when a unique index or a lock on the parent row makes the lookup and the write happen one at a time.
 Derive: none
 Sources: https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2 (idempotent: many identical requests have the same intended effect as one; the server may log each request; the response may differ); https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/; https://www.postgresql.org/docs/current/sql-insert.html (`ON CONFLICT DO UPDATE` is atomic)
-- Review: flag an `INSERT` into a mutable table that has none of the forms in the Check line. Never flag an `INSERT` into a table of R-REC-03.
+- Review: flag an `INSERT` into a mutable table that has none of the forms in the Check line. Never flag an `INSERT` into `student_responses`, `quiz_session_answers` or `audit_events`. An `INSERT` into `user_consents` needs a guard: a repeated "yes" adds no row (R-PRIV-01).
 
 ### R-FN-08 List functions are bounded
 Rule: A new list function that a caller can page takes a page size and caps it at the row cap. It sorts only by a key from a fixed list, and a unique last key makes the order the same each time. A read whose rows can pass the server row cap is read page by page.

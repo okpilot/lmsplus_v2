@@ -25,7 +25,7 @@ Sources: http://publications.europa.eu/resource/celex/32016R0679 (GDPR Art. 5(1)
 - `user_consents` holds the network address and the browser name (`user_agent`) as proof of the consent.
 - `quiz_sessions.active_device_id` and `quiz_session_progress.answer_device_id` are not fingerprints. They are random, new for each page load, and are never stored in the browser.
 - The error service gets no network address and no identity (Decisions 120, 121; R-LOG-03).
-- Code from before this rule: #2319 (`CreateStudentSchema` and `UpdateStudentSchema` in `packages/db/src/schema.ts` require the full name). A reviewer does not flag these two.
+- Code from before this rule: #2319 (`CreateStudentSchema` and `UpdateStudentSchema` in `packages/db/src/schema.ts`, and `UpdateNameSchema` in `apps/web/app/app/settings/actions.ts`, require the full name). A reviewer does not flag these three.
 - Review: flag a new column, JSON key, cookie or call to an outside service that keeps personal data when neither the diff nor the pull request states a purpose for it.
 - Review: flag a network address, a browser name or a device fingerprint outside the two logs, whatever the column is called. Flag a NOT NULL on `users.full_name`.
 
@@ -83,7 +83,7 @@ Sources: http://publications.europa.eu/resource/celex/32016R0679 (GDPR Art. 13(1
 - The full list of what a notice needs is GDPR Art. 13(1) and 13(2). Examples: a transfer outside the EU, and the right to complain.
 - A data protection adviser confirms the text of the notice.
 - The version is in `apps/web/lib/consent/versions.ts` (R-PRIV-01).
-- Text from before this rule: the notice, part 6, says that data outside the training records is kept only while the account is active. R-PRIV-07 says what happens today (#1030).
+- Text from before this rule: part 6 of the notice (#1030).
 - Review: flag a new kind of personal data, a new purpose, a changed time or a new receiver when the notice and its version stay the same. A new outside service that gets personal data is a receiver.
 
 ### R-PRIV-07 No job deletes other personal data today

@@ -47,7 +47,7 @@ Sources: Decisions 19 and 32; `docs/database.md` §1 "Immutability"; http://publ
 - A voided attempt keeps its answers; a view leaves them out of the progress (Decision 289).
 - Test clean-up may remove these rows (R-REC-05).
 - Row rules and grants in the database refuse these writes. A convention in the app is not enough.
-- Review: flag each UPDATE or DELETE on the four tables in app code, a function or a migration. `ON CONFLICT DO UPDATE`, `.upsert(` and `TRUNCATE` count too. Flag an INSERT by product code, also with the privileged key. A test that adds rows in a test database is not a finding (R-REC-05).
+- Review: flag each UPDATE or DELETE on the four tables in app code, a function or a migration. `ON CONFLICT DO UPDATE`, `.upsert(` and `TRUNCATE` count too. Flag an INSERT by product code, also with the privileged key. A test or a seed script that adds rows in a test database is not a finding (R-REC-05).
 - Review: flag a new policy or grant that permits a client to write one of the four tables. The old permissive policies with `false` are not a finding: they match no row, and the missing permitting policy is what denies the write. A new one is a breach of R-ACCESS-02.
 - Review: do not ask for `deleted_at` or a soft-delete filter on these tables.
 
@@ -73,7 +73,7 @@ Check: new check: every script that writes test data refuses a database that is 
 Derive: scripts that can write to another database: `git grep -l "force-remote" -- 'apps/web/scripts/*.ts' ':!*.test.ts'`
 Sources: `docs/database.md` §3 "Service-role test teardown"; Decisions 18, 261, 267; `.claude/skills/review-gate/agent-workflow.md` (a write to production: stop and ask)
 - New clean-up code that really deletes stands only in `packages/db/src/__integration__/` and `apps/web/e2e/helpers/`. Older clean-up in other test files and test scripts stays.
-- Tests and test helpers may add rows straight to a table, append-only tables included.
+- Tests, test helpers and seed scripts for test databases may add rows straight to a table, append-only tables included.
 - Clean-up may also remove the test users and their sign-in accounts (Decisions 261, 267).
 - `import-questions.ts`, `import-vfr-rt-content.ts` and `cleanup-orphaned-draft-sessions.ts` write no test data. They work on real content and delete only softly.
 - Review: a real delete of test rows in the places above is not a finding, append-only rows included. A soft delete cannot reset rows that pile up between runs.
@@ -100,7 +100,7 @@ Sources: `docs/security.md` §15; R-FN-05; R-ACCESS-09
 - Each entry of the list says who may see the rows and where the code is.
 - The comment at the call names the file, the section and the letter. An older read gets its comment when it is next edited.
 - A cancelled exam session is entry (g), for functions and for app reads.
-- A student sees only the state of an own discarded attempt (entry (n)). No screen shows its answers, and the report hides it: no entry permits more. The row rule `students_select_sessions` lets the row through only because of saved quizzes and the soft delete.
+- A screen shows a student only the state of an own discarded attempt. Two reads also return the own saved answers (entry (n)), and the own data file has them (R-PRIV-03). The report hides the attempt. No entry permits more. The row rule `students_select_sessions` lets the row through only because of saved quizzes and the soft delete.
 - Not on the list: an audit request of an authority, or data recovery. No product code does it. A person runs such a query by hand, with the approval of the product owner (`docs/database.md` §3 "Viewing Deleted Records").
 - The event log needs no entry: `audit_events` has no `deleted_at`.
 - Review: flag a read that can return deleted rows when no entry of §15 covers it. Check the people and the organisation of the entry against the code. The comment alone permits nothing.

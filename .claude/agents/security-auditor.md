@@ -111,7 +111,7 @@ Where a check or a suppression names a rule id, read that rule, its bullets and 
     - R-FN-05, `.claude/skills/supabase-rls/SKILL.md`: HIGH.
 18. **Per-caller read over-scoped by multiple-permissive RLS** (docs/security.md §3 "Multiple Permissive SELECT Policies")
     - R-ORG-05, `.claude/skills/security/organisation-rules.md`: HIGH.
-19. **New start-session RPC missing the single-active-session guard**
+19. **New or changed start-session RPC missing the single-active-session guard**
     - R-ASSESS-06, `.claude/skills/security/exam-rules.md`: HIGH.
 27. **Route Handler or read in breach of R-ENTRY-01 to R-ENTRY-03** (facts: `docs/security.md` § Route Handler reads)
     - R-ENTRY-01, `.claude/skills/security/entry-rules.md`: HIGH.
