@@ -57,5 +57,6 @@ Reply directly to all CI reviewer (`github-actions[bot]`) review comments on the
 - **Never** leave a CI reviewer comment without a response — every finding gets a reply.
 - **Reference the fix commit** hash in every reply so reviewers can verify.
 - If a finding was **not fixed** (skipped or deferred), still reply explaining the decision.
+- **Open security gap:** the reply says only "Fixed in COMMIT_SHA" or "Handled privately" (`.claude/skills/security/SKILL.md`, R-SECRET-04).
 - Run all reply API calls in parallel when possible for speed.
 - Run step 6; expect zero rows.

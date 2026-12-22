@@ -9,7 +9,7 @@ Final defense before code reaches the remote. Scans the push diff for security v
 |-------|---------|--------|
 | CRITICAL | Exploitable now: secret in code, answers exposed, RLS disabled | Block push. Fix immediately. No negotiation. |
 | HIGH | Serious gap: hard DELETE (outside the by-design set derived in `docs/database.md` §3), missing auth check, unvalidated input | Block push. Fix before retrying. |
-| MEDIUM | Potential concern: unvalidated cast, console.log with user data | Does not block. Triage via `agent-workflow.md § Apply-vs-Defer Discipline`: apply by default; DEFER with a filed issue; else SKIP with a written reason. |
+| MEDIUM | Potential concern: unvalidated cast, console.log with user data | Does not block. Triage via `agent-workflow.md § Apply-vs-Defer Discipline`: apply by default; DEFER with a filed issue; else SKIP with a written reason. An open security gap: `.claude/skills/security/SKILL.md`, R-SECRET-04. |
 
 ## Handling Results
 ### DO

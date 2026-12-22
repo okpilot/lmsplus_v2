@@ -198,5 +198,6 @@ try {
   return <ErrorFallback />
 }
 ```
+25. **Details of an open security gap stay private** — until the fix is released, public text names only the area, the priority and the effort. The rest goes in a private security advisory: `.claude/skills/security/SKILL.md`, R-SECRET-04.
 ## When the security-auditor agent runs
 On every `git push` via Lefthook pre-push hook. Blocks on CRITICAL and HIGH findings. Audits the whole branch of each pushed ref. See `.claude/agents/security-auditor.md` for full checklist.

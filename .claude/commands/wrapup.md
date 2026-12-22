@@ -19,7 +19,7 @@ Sync the project board, docs, and leave things clean for next session.
 
 ### 2. New issues discovered
 
-- Any bugs found during this session? → create issues, add to board with Priority + Size.
+- Any bugs found during this session? → create issues, add to board with Priority + Size. An open security gap: `.claude/skills/security/SKILL.md`, R-SECRET-04.
 - Any tech debt noted? → create issues with `tech-debt` label.
 - Any feature ideas discussed? → create draft issues or full issues as appropriate.
 
