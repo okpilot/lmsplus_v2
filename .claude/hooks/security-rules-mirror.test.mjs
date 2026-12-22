@@ -1,5 +1,6 @@
-// #1288(a): security-auditor.md suppression 12 <-> .github/review/security-rules.md migrations sections.
-// Exact-fact tokens only; each anchor is pinned to the `## supabase/migrations/**/*.sql` section.
+// #1288(a): the `question-images` exception of R-ORG-03 stands once. Its facts are in docs/security.md
+// §13, its review limits are in R-ORG-03, and both reviewer files point to R-ORG-03.
+// Exact-fact tokens only; each anchor is pinned to its section.
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -17,14 +18,19 @@ const ANCHORS = [
   '#1282',
 ]
 const HEADING = '## `supabase/migrations/**/*.sql`'
+const HOME = '### Accepted exception: `question-images` storage bucket is public-read (Decision 69)'
+const RULE = '### R-ORG-03 Stored files are private to their organisation'
+const RULE_FILE = '.claude/skills/security/organisation-rules.md'
 
-/** Text of the `## <heading>` section, up to the next `## ` heading (or end of file). */
+/** Text of the `heading` section, up to the next heading of the same or a higher level (or end of file). */
 export function sectionOf(md, heading) {
   const lines = md.split('\n')
   const start = lines.findIndex((l) => l.trimEnd() === heading)
   if (start === -1) throw new Error(`no section ${heading}`)
+  const level = heading.match(/^#+/)[0].length
+  const next = new RegExp(`^#{1,${level}} `)
   let end = start + 1
-  while (end < lines.length && !/^## /.test(lines[end])) end++
+  while (end < lines.length && !next.test(lines[end])) end++
   return lines.slice(start, end).join('\n')
 }
 
@@ -47,28 +53,60 @@ export function suppressionSection(md, start) {
 
 const rules = readFileSync(join(ROOT, '.github/review/security-rules.md'), 'utf8')
 const auditor = readFileSync(join(ROOT, '.claude/agents/security-auditor.md'), 'utf8')
+const reference = readFileSync(join(ROOT, 'docs/security.md'), 'utf8')
+const orgRules = readFileSync(join(ROOT, RULE_FILE), 'utf8')
 
-test('every anchor fact of suppression 12 appears in the security-rules.md migrations/**/*.sql section', () => {
-  const missing = missingAnchor(sectionOf(rules, HEADING))
-  assert.equal(missing, null, `security-rules.md ${HEADING} lacks anchor token ${missing}`)
+/** `text` names R-ORG-03 and its file. */
+function pointsToRule(text) {
+  return /\bR-ORG-03\b/.test(text) && text.includes(RULE_FILE)
+}
+
+test('every anchor fact of the exception appears in its section of docs/security.md', () => {
+  const missing = missingAnchor(sectionOf(reference, HOME))
+  assert.equal(missing, null, `docs/security.md ${HOME} lacks anchor token ${missing}`)
 })
 
-test('every anchor fact appears in security-auditor.md suppression 12', () => {
+test('R-ORG-03 names the store, the section with the facts, the end condition and its issues', () => {
+  const rule = sectionOf(orgRules, RULE)
+  for (const text of ['`question-images`', '`docs/security.md` §13', 'second organisation']) {
+    assert.ok(rule.includes(text), `R-ORG-03 lacks ${text}`)
+  }
+  for (const a of ['#814', '#1282']) assert.ok(hasAnchor(rule, a), `R-ORG-03 lacks ${a}`)
+})
+
+test('security-auditor.md suppression 12 points to R-ORG-03 and to docs/security.md §13', () => {
   const i = auditor.indexOf('12. **Do NOT flag the `question-images`')
   assert.notEqual(i, -1, 'suppression 12 not found')
   const sec = suppressionSection(auditor, i)
-  const missing = ANCHORS.find((a) => !hasAnchor(sec, a))
-  assert.equal(missing, undefined, `suppression 12 lacks anchor token ${missing}`)
+  assert.ok(pointsToRule(sec), 'suppression 12 does not point to R-ORG-03')
+  assert.ok(sec.includes('`docs/security.md` §13'), 'suppression 12 does not name §13')
+})
+
+test('the security-rules.md migrations/**/*.sql section points to R-ORG-03', () => {
+  const line = sectionOf(rules, HEADING)
+    .split('\n')
+    .find((l) => l.startsWith('- R-ORG-03,'))
+  assert.ok(line && pointsToRule(line), `security-rules.md ${HEADING} does not point to R-ORG-03`)
+})
+
+test('neither reviewer file holds a copy of the facts of the exception', () => {
+  for (const [name, text] of [
+    ['security-auditor.md', auditor],
+    ['security-rules.md', rules],
+  ]) {
+    const copy = ANCHORS.find((a) => hasAnchor(text, a))
+    assert.equal(copy, undefined, `${name} holds a copy of ${copy}`)
+  }
 })
 
 test('a redacted issue number in the section is reported by name', () => {
-  const sec = sectionOf(rules, HEADING)
-  const mutated = rules.replace(sec, sec.replaceAll('#1282', 'REDACTED'))
-  assert.equal(missingAnchor(sectionOf(mutated, HEADING)), '#1282')
+  const sec = sectionOf(reference, HOME)
+  const mutated = reference.replace(sec, () => sec.replaceAll('#1282', 'REDACTED'))
+  assert.equal(missingAnchor(sectionOf(mutated, HOME)), '#1282')
 })
 
 test('a removed migration id is reported by name', () => {
-  const mutated = sectionOf(rules, HEADING).replaceAll('20260324000055', 'X')
+  const mutated = sectionOf(reference, HOME).replaceAll('20260324000055', 'X')
   assert.equal(missingAnchor(mutated), '20260324000055')
 })
 
@@ -86,8 +124,10 @@ test('an anchor present only in the sibling `supabase/migrations/*.sql` section 
 })
 
 test('a section stops at the next heading', () => {
-  const md = '## a\nx\n## b\n#814 elsewhere\n'
+  const md = '## a\nx\n### c\ny\n## b\n#814 elsewhere\n'
   assert.doesNotMatch(sectionOf(md, '## a'), /#814/)
+  assert.match(sectionOf(md, '## a'), /y/)
+  assert.doesNotMatch(sectionOf(md, '### c'), /#814/)
 })
 
 test('an anchor present only in a later suppression is reported missing', () => {

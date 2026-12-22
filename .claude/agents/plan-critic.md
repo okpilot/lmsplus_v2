@@ -58,8 +58,15 @@ A "yes" is CRITICAL only when you NAME the simpler route and show evidence for i
    - Plan lacks a `Sources:` field, or a plan whose `Sources:` is not `n/a — <reason>` has no official-doc link for the libraries/areas touched: ISSUE
 
 6. **Security surface gaps**
+   - Read each rule that a line below names, with its "Review:" bullets, before you judge the plan by it.
    - Plan touches auth, RLS, or answer data without referencing `docs/security.md`
    - Plan adds a new RPC in breach of R-FN-01 to R-FN-10 (`.claude/skills/supabase-rls/SKILL.md`)
+   - Plan adds or changes a table, policy, view, grant or client read in breach of R-ACCESS-01 to R-ACCESS-10 (`.claude/skills/supabase-rls/access-rules.md`) or R-MODEL-01 to R-MODEL-03 (`.claude/skills/supabase-rls/SKILL.md`)
+   - Plan reads or writes organisation data, stores a file, links two tables or uses the privileged key in breach of R-ORG-01 to R-ORG-07 (`.claude/skills/security/organisation-rules.md`)
+   - Plan changes sign-in, a role check, an identity check, a password step, a redirect address or the request gate in breach of R-AUTH-01 to R-AUTH-10 (`.claude/skills/security/sign-in-rules.md`)
+   - Plan takes input, searches, builds markup or exports a file in breach of R-INPUT-01 to R-INPUT-08 (`.claude/skills/security/input-rules.md`)
+   - Plan adds or changes a Server Action, a Route Handler, a page read, a database call or a catch block in breach of R-ENTRY-01 to R-ENTRY-06 (`.claude/skills/security/entry-rules.md`)
+   - Plan adds a secret, a header, an event or a log line in breach of R-SECRET-01 to R-SECRET-03, R-HDR-01 or R-LOG-01 to R-LOG-03 (`.claude/skills/security/SKILL.md`)
    - Plan changes input validation without updating Zod schemas
 
 ## Pre-Flag Verification: Supersession Chain

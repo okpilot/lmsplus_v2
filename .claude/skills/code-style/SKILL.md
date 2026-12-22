@@ -14,7 +14,8 @@ Enforcers per rule: § 8. Violations are warnings (non-blocking) or errors (bloc
 - [guard-tests.md](guard-tests.md) — §7: rules for tests of hooks and guards. Read before writing or reviewing a guard, its test, or a `MUTATION:` comment in any test.
 - [red-team.md](../../agents/red-team.md) — output contract for red-team RPC specs. Read before writing or reviewing a red-team RPC spec.
 - [docs-and-comments.md](docs-and-comments.md) — §9–11: file renames, comment accuracy, words in text. Read before renaming a file or writing a doc, comment or commit message.
-- `.claude/rules/security.md` rules 15–24: the security-adjacent §5 and §6 rules (rows below). Loads by `paths:`.
+- `.claude/skills/security/input-rules.md` and `.claude/skills/security/entry-rules.md`: input, output, endpoints, database results and errors (rows below). Read before writing or reviewing a Server Action, a Route Handler, a page read or a database call.
+- `.claude/rules/security.md` rules 15–24: the short form of the security-adjacent §5 and §6 rules. Loads by `paths:`.
 
 ## §N map
 Source comments cite `code-style.md §N`; find §N here.
@@ -26,17 +27,17 @@ Source comments cite `code-style.md §N`; find §N here.
 | §3 | Function Rules | [components.md](components.md) |
 | §4 | File and Folder Organisation | [components.md](components.md) |
 | §5 | TypeScript Rules | [typescript.md](typescript.md) |
-| §5 | No Type Casting Unvalidated External Data | `.claude/rules/security.md` rule 15 |
+| §5 | No Type Casting Unvalidated External Data | R-INPUT-03, `.claude/skills/security/input-rules.md` |
 | §5 | Soft-Delete Filter Requires the Column to Exist | `.claude/rules/security.md` rule 16 |
-| §5 | Destructure Supabase Mutation Results | `.claude/rules/security.md` rule 17 |
-| §5 | Destructure SELECT Query Results Too | `.claude/rules/security.md` rule 18 |
+| §5 | Destructure Supabase Mutation Results | R-ENTRY-04, `.claude/skills/security/entry-rules.md` |
+| §5 | Destructure SELECT Query Results Too | R-ENTRY-04, `.claude/skills/security/entry-rules.md` |
 | §5 | Run Every New Function Before Push | `.claude/rules/security.md` rule 19 |
-| §5 | Sanitize Error Messages Returned to Callers | `.claude/rules/security.md` rule 20 |
-| §5 | Escape Dynamic Values in HTML/SVG/XML Templates | `.claude/rules/security.md` rule 21 |
-| §5 | Log Every Error Path, Including Rollbacks | `.claude/rules/security.md` rule 22 |
+| §5 | Sanitize Error Messages Returned to Callers | R-ENTRY-05, `.claude/skills/security/entry-rules.md` |
+| §5 | Escape Dynamic Values in HTML/SVG/XML Templates | R-INPUT-06, `.claude/skills/security/input-rules.md` |
+| §5 | Log Every Error Path, Including Rollbacks | R-ENTRY-05, `.claude/skills/security/entry-rules.md` |
 | §5 | No Hardcoded Supabase URLs | `.claude/rules/security.md` rule 23 |
 | §6 | Next.js App Router Patterns | [nextjs.md](nextjs.md) |
-| §6 | Re-throw Redirect Errors in Server Component Catch Blocks | `.claude/rules/security.md` rule 24 |
+| §6 | Re-throw Redirect Errors in Server Component Catch Blocks | R-ENTRY-06, `.claude/skills/security/entry-rules.md` |
 | §7 | Testing Rules | [testing.md](testing.md) |
 | §7 | Guard Tests | [guard-tests.md](guard-tests.md) |
 | §8 | Enforcement of these rules | [SKILL.md](SKILL.md) |
@@ -60,5 +61,5 @@ Enforcers: Biome (`pnpm lint`), the CI reviewer (`claude-review.yml`), code-revi
 - Date/time display via `toLocale*String` or `Intl.DateTimeFormat` outside `formatUtc` (`apps/web/lib/utils/format-utc.ts`) in non-test `apps/web/{app,components,lib}` files — Biome `biome-plugins/no-locale-date-format.grit` (does not see `globalThis.Intl…`, a destructured `DateTimeFormat`, `Date#toString` or a `${date}` template; also flags `Number`/`Array#toLocaleString` and `Intl.DateTimeFormat().resolvedOptions()` — use `Intl.NumberFormat`, or `// biome-ignore` with a reason)
 - `useEffect` used for data fetching (hydration guards are exempt — see Section 6) — the CI reviewer
 - Missing tests for new utility functions — test-writer
-- `.select()` reads that destructure only `{ data }` without checking `{ error }` (see `.claude/rules/security.md` rule 18 — `.single()` PGRST116 no-rows is an allowed exception) — code-review (skill)
+- Database results without an error check (R-ENTRY-04, `.claude/skills/security/entry-rules.md`) — code-review (skill)
 - Array-valued fields in fan-out/dispatch functions guarded with `Array.isArray(...)`, not a bare truthy/length check (see Section 5) — code-review (skill)

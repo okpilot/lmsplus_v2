@@ -86,8 +86,14 @@ jobs:
             - `docs/security.md` — the binding security reference
             - `.claude/rules/security.md` — its quick summary
             - `docs/database.md` — the binding schema and RPC reference
-            - `.claude/skills/supabase-rls/SKILL.md` — migration and database function rules
-            - `.github/review/security-rules.md` — per-path security checks; a violation is CRITICAL
+            - `.claude/skills/supabase-rls/SKILL.md` — migration, table and database function rules
+            - `.claude/skills/supabase-rls/access-rules.md` — access rules (R-ACCESS)
+            - `.claude/skills/security/SKILL.md` — secret, header and log rules (R-SECRET, R-HDR, R-LOG)
+            - `.claude/skills/security/sign-in-rules.md` — sign-in rules (R-AUTH)
+            - `.claude/skills/security/input-rules.md` — input and output rules (R-INPUT)
+            - `.claude/skills/security/entry-rules.md` — server endpoint rules (R-ENTRY)
+            - `.claude/skills/security/organisation-rules.md` — organisation rules (R-ORG)
+            - `.github/review/security-rules.md` — per-path security checks; a violation is CRITICAL, unless its line says SUGGESTION
 
             If `.github/review/security-rules.md` is absent on disk, write
             `Not reviewed: .github/review/security-rules.md absent on base` and apply `docs/security.md`.

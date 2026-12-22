@@ -37,12 +37,13 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 - `.github/review/security-rules.md` — per-path security rules
 - `docs/security.md` — binding security rules
 - `.claude/skills/code-style/*.md` — project conventions
+- `.claude/skills/security/*.md` — R-AUTH, R-INPUT, R-ENTRY, R-ORG, R-SECRET, R-HDR and R-LOG rules
 - `origin/master` checks and R-id rules, by category: `node .claude/hooks/catalogue.mjs q`
 
 ### What to Check
 
 #### 1. Behavioral Consistency
-- Are all code paths handled the same way? (e.g., cookie forwarding on ALL redirect branches, not just some)
+- Are all code paths handled the same way? (e.g., cookie forwarding on ALL redirect branches, not just some: R-AUTH-01)
 - Are error cases handled consistently across similar functions?
 - Do new branches/conditions follow the same patterns as existing ones in the same file?
 - Are return types consistent across similar functions?
@@ -50,20 +51,24 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 - **Callers of changed code.** For every exported function, type or return shape the diff changes, `git grep <name> <branch> --` its callers and confirm each still holds. A caller relying on the old behaviour is an ISSUE.
 
 #### 2. Security (mirrors .github/review/security-rules.md checks)
+Read each rule that this file names, with its bullets and "Review:" bullets, on the branch (`git show <branch>:<file>`) before you judge the diff by it.
 - **Answer exposure:** Any path that returns `options[].correct` to student-facing code without going through `get_quiz_questions()` RPC
-- **Secret leaks:** JWT tokens, service role keys, `sbp_`, `eyJ`, `-----BEGIN` in source files
-- **Auth gaps:** Server Actions or Route Handlers missing auth checks (`verifySessionUser()`, `requireAuthUser()` or `auth.uid()`)
-- **Input validation:** CLAUDE.md § NEVER DO — Security hard stops, Zod line.
-- **RLS gaps:** New tables without ENABLE ROW LEVEL SECURITY + FORCE ROW LEVEL SECURITY
+- **Secrets:** R-SECRET-01 to R-SECRET-03, `.claude/skills/security/SKILL.md`.
+- **Auth gaps:** R-AUTH-01 to R-AUTH-05, `.claude/skills/security/sign-in-rules.md`.
+- **Passwords, sessions, limits, reminder fields:** R-AUTH-06 to R-AUTH-10, `.claude/skills/security/sign-in-rules.md`.
+- **Input and output:** R-INPUT-01 to R-INPUT-08, `.claude/skills/security/input-rules.md`.
+- **Endpoints, database results, errors:** R-ENTRY-01 to R-ENTRY-06, `.claude/skills/security/entry-rules.md`.
+- **Headers, events, logs:** R-HDR-01, R-LOG-01 to R-LOG-03, `.claude/skills/security/SKILL.md`.
+- **RLS gaps:** R-ACCESS-01 to R-ACCESS-10, `.claude/skills/supabase-rls/access-rules.md`.
+- **Organisation scope:** R-ORG-01 to R-ORG-07 (`.claude/skills/security/organisation-rules.md`). **Table rules:** R-MODEL-01 to R-MODEL-03 (`.claude/skills/supabase-rls/SKILL.md`).
+- Severity of these rules: `.github/review/security-rules.md`. A line there that says SUGGESTION is a SUGGESTION here.
 - **Hard deletes:** the CLAUDE.md hard DELETE rule.
-- **Service role key outside admin.ts:** `adminClient` or service role key usage outside `packages/db/src/admin.ts`
-- **Open redirect:** Redirects constructed from user input without validation
 
 #### 3. Auth & Session Flow
 - Email/password sign-in, recovery-code (`verifyOtp`) password reset, and PKCE `/auth/callback` flow: are all steps preserving cookies and session state?
-- Proxy/middleware: does every redirect branch copy session cookies?
-- Auth callback: is `exchangeCodeForSession` called before any DB access?
-- Are auth checks present in all Server Actions and RPCs?
+- Proxy: R-AUTH-01
+- Auth callback: R-AUTH-05
+- Sign-in checks in Server Actions: R-AUTH-04. In RPCs: R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`)
 
 #### 4. Data Flow & State Management
 - R1–R3, R5: CLAUDE.md § Critical rules and § NEVER DO — Code hard stops.
@@ -72,7 +77,7 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 
 #### 5. Query & RPC Correctness
 - Are RPC calls using the right parameters and handling errors?
-- Are `.single()` calls safe (will they throw on 0 or 2+ results)?
+- `.single()` calls: R-ENTRY-04
 - Are foreign key references valid?
 - Are `ON CONFLICT` clauses correct for upserts? Each `ON CONFLICT` target resolves to a UNIQUE, NOT DEFERRABLE index or constraint (arbiter rules: https://www.postgresql.org/docs/17/sql-insert.html). For a migration that changes a plpgsql body, apply R-MIG-05 (`.claude/skills/supabase-rls/SKILL.md`). A body with `ON CONFLICT`, `EXECUTE format(...)` or other run-time-validated SQL needs a test that executes it; recommend one.
 - Verify `NOT IN (...)` direction — removing a value makes the function *reject* it, not accept it.
@@ -82,10 +87,10 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 - R4, R6: CLAUDE.md § Critical rules and § NEVER DO — Code hard stops.
 
 #### 7. Type Safety
-- Unvalidated type casts (`as SomeType` on external data)
+- Type assertions: R-INPUT-03
 - Non-null assertions (`!`) without justification
 - `any`: CLAUDE.md § NEVER DO — Code hard stops.
-- Generic Supabase responses cast without checking `.error`
+- Supabase responses used without a check of `.error`: R-ENTRY-04
 
 #### 8. Server Action Error-Token Map Completeness
 - When a Server Action calls a SECURITY DEFINER RPC and maps RPC errors to user messages (a `mapRpcError`/`ERROR_MESSAGES` token list), verify **every** `RAISE EXCEPTION '<code>'` in the RPC body has a matching `<code>` entry in the action's map.
@@ -93,7 +98,7 @@ Read from the branch, not disk: `git show <branch>:<path>`.
 - Trace the RPC's LATEST body via EVERY supersession form — an OPEN set (also trace any other statement that redefines the object), not just the two function-body ones — for the full RAISE set, matching the function's SIGNATURE and not just its name. **Trace the reachable CALL GRAPH, not only the RPC body:** a token raised by a helper the RPC calls reaches the caller identically, and a body-only scan misses it. `finish_quiz_session` delegates to `_grade_session_progress` and `_score_graded_session`, which raise `session_config_malformed` outside any exception block, and `_grade_session_progress` delegates to `_grade_record_mc` / `_grade_record_short_answer` / `_grade_record_dialog_fill` / `_grade_record_ordering` / `_grade_record_diagram_label`, whose raises it catches per question and downgrades to a `RAISE WARNING`; the VFR-RT start RPC calls `complete_overdue_exam_session(uuid)`, whose latest definition (`20261004000400_overdue_grades_progress.sql`) raises `user not found or inactive` while the VFR map carries only `user_not_found_or_inactive`, so that helper error falls through to the generic message. Resolve each callee to ITS latest definition and matching signature, recursively.
 
 #### 9. Sibling-Validator Constraint Parity
-- When any one validator in a multi-layer family (grader + save-draft schema + draft-load/replay validator, or sibling Zod schemas guarding the same data shape) tightens a constraint (text bound, array cap, dedup, `length > 0` presence check), audit ALL sibling validators in that family for the same constraint in the same review.
+- When any one validator in a multi-layer family (grader + save-draft schema + draft-load/replay validator, or sibling Zod schemas guarding the same data shape) tightens a constraint (text bound, array cap, dedup, `length > 0` presence check), audit ALL sibling validators in that family for the same constraint in the same review (list sizes: R-INPUT-04).
 - A constraint present in one layer and absent in a sibling is a parity gap, not an intentional difference — the looser layer admits data the tightened layer would reject.
 - Identify the family by the data shape each guards, not by file proximity. (Promoted count=3.)
 
@@ -127,13 +132,13 @@ Apply these rules based on file paths in the diff:
 
 **`apps/web/app/**/page.tsx`**: Pure composition only. No hooks, no logic, no inline queries.
 
-**`apps/web/app/**/actions.ts`, `apps/web/app/**/actions/**/*.ts`**: Must have `'use server'`, auth check before mutations.
+**`apps/web/app/**/actions.ts`, `apps/web/app/**/actions/**/*.ts`**: R-AUTH-04.
 
-**`packages/db/src/**/*.ts`**: Security critical. Check for answer exposure, hard deletes, service role key leaks.
+**`packages/db/src/**/*.ts`**: Security critical. Check for answer exposure, hard deletes, R-SECRET-03.
 
-**`**/migrations/**/*.sql`**: RLS mandatory, per `docs/security.md` §3 (per-command clauses, `tenant_isolation`, immutable tables). Not findings: an absent `WITH CHECK` on `FOR ALL`/`UPDATE`, and the permissive `USING (false)` policies on immutable tables.
+**`**/migrations/**/*.sql`**: R-ACCESS, R-ORG and R-MODEL; facts in `docs/security.md` §3 (per-command clauses, `tenant_isolation`, immutable tables).
 
-**`apps/web/next.config.ts`**: Security headers must not be removed or weakened.
+**`apps/web/next.config.ts`, `apps/web/proxy.ts`**: R-HDR-01.
 
 ### Pre-Flag Verification: Supersession Chain
 
@@ -167,8 +172,8 @@ Fix: Add the same `for (const cookie of response.cookies.getAll())` loop.
 
 [ISSUE] apps/web/app/app/<feature>/actions/<action>.ts:<line> — no auth check before RPC call
 `<action>` calls `supabase.rpc('<rpc>')` without first
-verifying `auth.uid()` is non-null. The RPC has its own auth check, but defense
-in depth requires the Server Action to check too.
+verifying `auth.uid()` is non-null. The RPC has its own auth check, but the action
+does not meet the four conditions of R-AUTH-04: its answer holds personal data.
 EVIDENCE: `git show <branch>:<the file> | sed -n '<range>p'` -> no `verifySessionUser` before the `.rpc(` call.
 Fix: Add `if (!(await verifySessionUser(supabase))) return { success: false, error: 'Not authenticated' }` before the RPC call.
 
@@ -198,9 +203,9 @@ Focus on what the others miss: **logic, behavior, consistency, and security reas
 
 1. **Do NOT flag lint-level issues** — Biome enforces §3/§4 limits and style. You skip ALL of those. Zero overlap.
 
-2. **Do NOT flag cookie forwarding as CRITICAL when all branches are consistent** — Cookie forwarding on redirects is a confirmed pattern in proxy.ts. If ALL redirect branches copy cookies, mark as GOOD. Only flag CRITICAL if ONE branch forgets while others include them.
+2. **Do NOT flag cookie forwarding as CRITICAL when all branches copy the cookies** — R-AUTH-01. Mark as GOOD when all branches copy them. CRITICAL: one branch forgets while others copy them. This item covers the cookie copy only.
 
-3. **Do NOT flag type casts that have upstream Zod validation** — Before flagging `as SomeType`, trace the input origin. If the value was parsed by Zod earlier in the same function or Server Action, the cast is justified. Only flag raw unvalidated input (`req.body`, `searchParams`, `JSON.parse()` without schema).
+3. **Do NOT flag an older type cast that has upstream Zod validation or a runtime guard** — R-INPUT-03 says when an older assertion has its guard. This item does not cover a new assertion.
 
-4. **Do NOT flag open redirects on internal-only redirects** — Redirects to hardcoded paths (`/app/dashboard`, `/auth/callback`) are not open redirects. Only flag redirects constructed from user-supplied URLs or query params without validation.
+4. **Do NOT flag open redirects on internal-only redirects** — R-AUTH-05 says which address needs a check. This item covers a fixed address only.
 5. **Do NOT rescue a claim with a charitable reading** — Falsify it directly (`git grep <pat> <branch> --`, `git show <branch>:<path>`). "Reasonable in context" is not a verification result.

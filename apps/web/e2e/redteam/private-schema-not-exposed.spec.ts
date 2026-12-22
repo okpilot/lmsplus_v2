@@ -5,6 +5,8 @@
  * `authenticated` has USAGE on `private` and EXECUTE on `private.live_exam_mode()` and
  * `private.accessible_subject_ids()`. R-FN-02 and R-FN-03 rely on one more guard: the API does not
  * expose `private`. This spec pins that guard for PostgREST and for GraphQL.
+ * `authenticated` can also run `private.is_active_user()`, which has caller rights. PGRST106 refuses
+ * the whole schema, so the result does not depend on the function.
  *
  * Expected: PostgREST answers PGRST106 for schema `private`, for a signed-in caller and for anon.
  * GraphQL has no field for `private.live_exam_mode()`. GraphQL shows no function that returns a set
@@ -86,6 +88,30 @@ test.describe('Red Team: the API does not expose the private schema', () => {
       expect(error?.code).toBe('PGRST106')
     })
   }
+
+  test('a schema-qualified name in the rpc path does not reach private.live_exam_mode', async () => {
+    const { data } = await student.auth.getSession()
+    const token = data.session?.access_token
+    expect(token, 'signed-in session token').toBeTruthy()
+    const call = (name: string) =>
+      fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+        method: 'POST',
+        headers: {
+          apikey: ANON_KEY as string,
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: '{}',
+      })
+    const control = await call('is_admin')
+    expect(control.status).toBe(200)
+    expect(await control.json()).toBe(false)
+    for (const name of ['private.live_exam_mode', '%22private%22.live_exam_mode']) {
+      const res = await call(name)
+      expect(res.status).toBe(404)
+      expect(((await res.json()) as { code: string }).code).toBe('PGRST202')
+    }
+  })
 
   test('GraphQL shows public functions to a signed-in student and not private.live_exam_mode', async () => {
     const names = await graphqlFieldNames(student)

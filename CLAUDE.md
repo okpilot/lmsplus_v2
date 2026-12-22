@@ -39,24 +39,24 @@ State what is true. Delete the rest.
 
 ## Critical rules
 - page.tsx: composition only, no logic
-- Reads: Server Components (R1); client-initiated reads via a GET Route Handler per `docs/security.md` § Route Handler reads, never a Server Action (R2); existing Server Action reads migrate when next reworked; editing one does not require migrating it. No `useEffect` data fetching (R4)
-- All mutations via Server Actions only (R3)
+- Reads: Server Components (R1); client-initiated reads via a GET Route Handler, never a Server Action (R2; R-ENTRY-01, `.claude/skills/security/entry-rules.md`). No `useEffect` data fetching (R4)
+- All mutations via Server Actions only (R3; exceptions: R-ENTRY-02)
 - Before adding a cache, TTL, timeout, retry or module-level store, cite in the PR body the Next/React/Supabase doc page that lacks the behaviour (R6)
 
 ## NEVER DO — Security hard stops
 - **NEVER** `SELECT *` from `questions` for students — use `get_quiz_questions()` RPC only
-- **NEVER** prefix service role key with `NEXT_PUBLIC_` — lives in `packages/db/src/admin.ts` only
+- **NEVER** let the service role key reach a browser (R-SECRET-03, `.claude/skills/security/SKILL.md`); app code that may use it: R-ORG-02 (`.claude/skills/security/organisation-rules.md`)
 - **NEVER** hard DELETE — always `UPDATE SET deleted_at = now()`, except the hard-delete-by-design exceptions derived in `docs/database.md` §3
 - **NEVER** UPDATE/DELETE `audit_events`, `student_responses`, `quiz_session_answers` — immutable
-- **NEVER** commit `.env*` files — `.gitignore` ignores them (except `.env.example`); no pre-commit hook scans for secrets
-- **NEVER** trust client input — Zod on every Server Action input (`safeParse`, or `.parse()` in try/catch) and Route Handler body/query/path param (`safeParse`, 400 on failure) before use
+- **NEVER** commit a secret or an `.env*` file other than `.env.example` (R-SECRET-01, `.claude/skills/security/SKILL.md`)
+- **NEVER** trust client input — check it with a schema before use (R-INPUT-01, `.claude/skills/security/input-rules.md`)
 - **NEVER** create a SECURITY DEFINER function without the caller check and `search_path` of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`)
 
 ## NEVER DO — Code hard stops
 - **NEVER** use `any` — use `unknown` with narrowing
 - **NEVER** use `useEffect` for data fetching — use R1 or R2 (R4; hydration guards and external-system sync exempt)
 - **NEVER** create barrel `index.ts` files — import directly
-- **NEVER** create a Route Handler that mutates — Server Actions only (R5; exceptions: `apps/web/app/auth/**` handlers and webhooks, and `GET /api/internal-exam/entry-status` (only write: the `private.close_expired_sittings` call its RPC makes; docs/security.md § Route Handler reads item 1))
+- **NEVER** create a Route Handler that mutates — Server Actions only (R5; exceptions: R-ENTRY-02, `.claude/skills/security/entry-rules.md`)
 - **NEVER** put business logic in React components — components render, logic elsewhere
 - **NEVER** create `__tests__/` folders — co-locate tests with source
 

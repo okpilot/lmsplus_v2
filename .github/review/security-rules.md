@@ -1,50 +1,83 @@
 # Security rules
 
-Per-path security checks. For each changed file, apply every block whose glob matches; the `## Check` sections apply to every changed file. A violation is CRITICAL. Adds to `docs/security.md` and `docs/database.md`, which stay binding.
+Per-path security checks. For each changed file, apply every block whose glob matches; the `## Check` sections apply to every changed file. A violation is CRITICAL, unless its line says SUGGESTION. Adds to `docs/security.md` and `docs/database.md`, which stay binding.
 
-Where a line names an R-FN rule, read that rule and its "Review:" bullets in `.claude/skills/supabase-rls/SKILL.md` before you check it.
+Where a line names a rule id, read that rule, its bullets and its "Review:" bullets in the named file before you check it. A breach that the diff adds, changes or causes is a violation, unless the rule or one of its bullets exempts it.
+
+One cause is one finding: name the rule that fits best.
 
 ## `apps/web/app/**/route.ts`
 
-Route Handler. Enforce (`.claude/skills/code-style/nextjs.md` §6 R2/R5, docs/security.md Route Handler reads) on GET handlers serving client-initiated reads. Not covered: apps/web/app/auth/** handlers, webhooks, apps/web/app/api/version/route.ts (public, returns no user data).
-- GET only, no side effects except the `private.close_expired_sittings` call in `/api/internal-exam/entry-status` (docs/security.md Route Handler reads item 1). The only mutating exceptions are `apps/web/app/auth/**` handlers, webhooks and `GET /api/internal-exam/entry-status` (only write: the `private.close_expired_sittings` call its RPC makes; docs/security.md Route Handler reads item 1).
-- Lives outside the proxy.ts matcher (e.g. apps/web/app/api/**). verifySessionUser() first, 401 JSON when unauthenticated; then the proxy.ts /app/* gates (__recovery_pending cookie, __consent_u cookie vs buildConsentCookieValue(userId)), 403 JSON; never delegated to proxy.ts.
-- Zod safeParse on query and path params, 400 on failure.
-- Same answer-stripping, active-user gate and tenant/soft-delete scope as the equivalent RPC.
-- Sanitized errors, never error.message.
-- No CORS headers; Cache-Control private, no-store; no force-static.
+Route Handler. Facts of single handlers: docs/security.md Route Handler reads. Enforce:
+- R-ENTRY-01, browser-started reads (`.claude/skills/security/entry-rules.md`): CRITICAL.
+- R-ENTRY-02, what a route handler may do (`.claude/skills/security/entry-rules.md`): CRITICAL.
+- R-INPUT-01, input check (`.claude/skills/security/input-rules.md`): CRITICAL.
+- R-ENTRY-05, error text and error logs (`.claude/skills/security/entry-rules.md`): CRITICAL.
+- R-AUTH-04, sign-in check (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-AUTH-05, sign-in return path and redirects (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
 
 ## `apps/web/app/**/actions.ts`, `apps/web/app/**/actions/**/*.ts` (excluding `*.test.ts`)
 
 Server Action file. Enforce:
-- 'use server' directive at top of file.
-- ALL inputs validated with Zod (safeParse, or .parse() in try/catch) before use.
-- Auth check first: verify the session identity (requireAuthUser() / verifySessionUser(), or getUser() where docs/security.md "Identity lookup" keeps it) before any mutation. Exception: `apps/web/app/auth/set-password/actions.ts` takes the user from its own `verifyOtp` (docs/security.md "Identity lookup").
-- Admin Server Actions (apps/web/app/app/admin/**): call `requireAdmin()` before any data access (docs/security.md "Admin Route Protection").
-- No service role key (adminClient) — that lives in packages/db/src/admin.ts only.
-- Destructure { error } from ALL Supabase calls — mutations (.insert/.update/.delete/.upsert)
-  AND reads (.select()) — and check it before consuming data. Supabase does not throw on query
-  errors. For .single()/.maybeSingle() where "no rows" is an expected branch (e.g. first-insert
-  sort_order), exempt PGRST116 explicitly (error.code !== 'PGRST116'); only a real error fails.
-- For ANY DELETE or UPDATE expected to mutate rows (RLS-scoped, admin-context, or test-cleanup),
-  chain .select('id') and verify data?.length. Supabase returns 200 OK with zero rows when the
-  filter matches nothing or RLS blocks — no error is thrown.
-- Reserved void reasons (docs/security.md §11b "Sitting codes"): `void_internal_exam_code` and
-  `void_sitting_code` refuse an exact match for a system token in `RESERVED_VOID_REASONS`
-  (`packages/db/src/schema.ts`) with `invalid_input`; notice readers key on `sitting_cancelled`.
-  `checkSittingCode` (`apps/web/app/app/admin/internal-exams/actions/sitting-code-guard.ts`) is
-  the app-side pre-check.
+- R-AUTH-04, sign-in check (`.claude/skills/security/sign-in-rules.md`): CRITICAL. SUGGESTION when only the comment of condition 4 is missing.
+- R-INPUT-01, input check (`.claude/skills/security/input-rules.md`): CRITICAL.
+- R-AUTH-03, identity (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-AUTH-02, role check (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-ENTRY-01, browser-started reads (`.claude/skills/security/entry-rules.md`): CRITICAL.
+- R-ENTRY-04, database results (`.claude/skills/security/entry-rules.md`): CRITICAL.
+- R-INPUT-08, reserved void reasons (`.claude/skills/security/input-rules.md`): CRITICAL.
+
+## `apps/web/**/*.ts`, `apps/web/**/*.tsx` (excluding tests, `apps/web/e2e/**` and `apps/web/scripts/**`)
+
+App code. Enforce:
+- A file with a 'use server' directive outside the paths of the Server Action block follows that block
+  too, and so does an inline server action.
+- R-ORG-01, organisation scope (`.claude/skills/security/organisation-rules.md`): CRITICAL.
+- R-ORG-02, use of the privileged key (`.claude/skills/security/organisation-rules.md`): CRITICAL.
+- R-ORG-03, stored files (`.claude/skills/security/organisation-rules.md`): CRITICAL.
+- R-ORG-05, filter by user (`.claude/skills/security/organisation-rules.md`): CRITICAL.
+- R-ORG-07, links between organisations (`.claude/skills/security/organisation-rules.md`): CRITICAL.
+- R-ACCESS-09, deleted rows outside definer functions (`.claude/skills/supabase-rls/access-rules.md`): CRITICAL.
+- R-ACCESS-10, listed fields only (`.claude/skills/supabase-rls/access-rules.md`): CRITICAL.
+- R-SECRET-03, service role key (`.claude/skills/security/SKILL.md`): CRITICAL.
+- R-HDR-01, security headers (`.claude/skills/security/SKILL.md`): CRITICAL.
+- R-AUTH-01, request gate (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-AUTH-02, role check (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-AUTH-03, identity (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-AUTH-05, sign-in return path and redirects (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-AUTH-06, passwords (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-AUTH-07, second factor (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-AUTH-09, rate limits (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-AUTH-10, reminder fields (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-INPUT-01, input check (`.claude/skills/security/input-rules.md`): CRITICAL.
+- R-INPUT-02, text length (`.claude/skills/security/input-rules.md`): CRITICAL.
+- R-INPUT-03, type assertions (`.claude/skills/security/input-rules.md`): SUGGESTION.
+- R-INPUT-04, list size (`.claude/skills/security/input-rules.md`): CRITICAL.
+- R-INPUT-05, search patterns (`.claude/skills/security/input-rules.md`): CRITICAL.
+- R-INPUT-07, exported files (`.claude/skills/security/input-rules.md`): CRITICAL.
+- R-ENTRY-03, writes in a read (`.claude/skills/security/entry-rules.md`): CRITICAL.
+- R-ENTRY-04, database results (`.claude/skills/security/entry-rules.md`): CRITICAL.
+- R-ENTRY-05, error text and error logs (`.claude/skills/security/entry-rules.md`): CRITICAL.
+- R-ENTRY-06, redirect in a try block (`.claude/skills/security/entry-rules.md`): CRITICAL.
+- R-LOG-03, server log (`.claude/skills/security/SKILL.md`): SUGGESTION.
+
+## `apps/web/proxy.ts`
+
+- R-AUTH-01, request gate (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-HDR-01, security headers (`.claude/skills/security/SKILL.md`): CRITICAL.
+
+## `supabase/config.toml`
+
+- R-ACCESS-05, grants (`.claude/skills/supabase-rls/access-rules.md`): CRITICAL.
+- R-AUTH-06, passwords (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-AUTH-08, session settings (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-AUTH-09, rate limits (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
 
 ## `**/*.ts`
 
 TypeScript source. Enforce:
-- HTML/SVG/XML template builders: any function building an HTML/SVG/XML string via template
-  literals must escape caller-supplied or DB-derived `${...}` interpolations with an HTML-entity
-  escape helper (esc() or an equivalent entity-encoder) at the interpolation site — even when
-  current call sites are server-trusted (.claude/rules/security.md rule 21).
-- Never return a raw SDK `error.message` through an exported result type — from ANY source
-  (Postgres, Resend, Stripe, any third-party SDK). Log the raw error server-side (console.error)
-  and return a generic domain string or a closed error-literal union (.claude/rules/security.md rule 20).
+- R-INPUT-06, encoded output (`.claude/skills/security/input-rules.md`): CRITICAL.
+- R-ENTRY-05, error text and error logs (`.claude/skills/security/entry-rules.md`): CRITICAL.
 
 ## `packages/db/src/**/*.ts`
 
@@ -61,7 +94,7 @@ Database utility (SECURITY CRITICAL). Enforce:
   docs/database.md §3 (Soft Delete — hard-delete-by-design exception).
   Do not flag hard DELETE in this directory; the
   "no hard DELETE" rule still applies to the rest of packages/db/src.
-- Service role key (adminClient): ONLY in packages/db/src/admin.ts. Flag if used elsewhere.
+- R-SECRET-03, service role key (`.claude/skills/security/SKILL.md`): CRITICAL.
 - Never return raw question options with correct answers to student-facing code.
 - Use get_quiz_questions() RPC which strips correct answers. Exceptions are listed in the
   `no-answer-exposure` pre-merge check (report RPCs, practice-mode feedback, `start_discovery`).
@@ -69,109 +102,50 @@ Database utility (SECURITY CRITICAL). Enforce:
 ## `supabase/migrations/**/*.sql`
 
 Database migration (SECURITY AUDIT). Enforce:
-- Every CREATE TABLE must have ALTER TABLE ... ENABLE ROW LEVEL SECURITY + FORCE ROW LEVEL SECURITY.
-- RLS needs a policy for each command the table is INTENDED to permit — a command
-  with no permitting policy is denied by default, so an immutable/read-only table
-  carrying only a FOR SELECT policy is correct; do not flag its absent write
-  policies. The clause is PER COMMAND: SELECT and DELETE take USING only;
-  INSERT takes WITH CHECK only; UPDATE and FOR ALL accept both. Do not flag a
-  policy for lacking a clause its command cannot carry. On UPDATE and FOR ALL,
-  omitting WITH CHECK is SAFE — PostgreSQL reuses USING, so the write check then
-  equals USING — do not flag that either. WITH CHECK is genuinely required only
-  when the write predicate must DIFFER from the read one; flag a too-broad
-  predicate, never a merely absent clause. The recognizer: a reused USING
-  constrains only the columns it NAMES, so a too-broad predicate leaves every
-  other column writable — that is the finding. tenant_isolation applies to
-  ORG-SCOPED tables ONLY — those carrying an organization_id whose rows every
-  member of the org may legitimately read, or the tenant root organizations
-  itself, keyed on its own id. The per-student tables student_responses,
-  quiz_session_answers and flagged_questions must NOT carry one, and never have:
-  on student_responses the org-wide predicate would let every member of an
-  organisation read every peer's submitted answers, and on the other two it
-  raises 42703 at CREATE because neither has an organization_id column — that
-  failure is itself the signal the template does not belong there. Flag any
-  migration adding a tenant_isolation policy to a per-student table.
-  (docs/security.md §3.) Policy predicates and SECURITY INVOKER function row
-  filters call (select auth.uid()) / (select is_admin()), never bare auth.uid() /
-  is_admin() (Supabase lint 0003 auth_rls_initplan); IF auth.uid() IS NULL
-  null-guards and per-row trigger comparisons stay bare (docs/security.md §3). tenant_isolation MUST be
-  declared FOR SELECT, on either of TWO INDEPENDENT GROUNDS — do not treat the
-  first as a precondition for the second: (a) the table ALSO has role-gated write
-  policies (is_admin() etc.), so an unqualified CREATE POLICY, which is FOR ALL,
-  supplies a second weaker write path and the role gate never binds, since Postgres
-  ORs permissive policies together — case public.questions
-  (20260809000100_questions_tenant_isolation_select_only.sql); (b) the table has NO
-  intended user-scoped write path, so the unqualified policy IS the entire access
-  control — cases public.organizations, public.question_banks
-  (20260820000100_tenant_isolation_select_only_four_tables.sql),
-  which have no write policy at all and are written service-role only, so even an
-  authenticated admin is denied. A FOR SELECT policy takes USING only; do NOT flag
-  it for a missing WITH CHECK. DO flag any unqualified (FOR ALL) tenant_isolation
-  policy: the invariant is that no table in public carries one. (docs/security.md §3.)
-  ACCEPTED EXCEPTION — storage: the question-images bucket is public (public = true,
-  verified on prod 2026-09-15; migration 20260410000009 sets it for fresh environments
-  only, being ON CONFLICT DO NOTHING over a pre-existing bucket) and its SELECT policy
-  question_images_public_read
-  (20260324000053) is deliberately UNSCOPED. Do NOT flag it, or an equivalent
-  unscoped read on that bucket, as a too-broad predicate: on a PUBLIC bucket the
-  object endpoint serves by path without consulting RLS, so org-scoping the SELECT
-  policy alone changes nothing and would falsely signal "fixed". The org-scoped
-  INSERT/UPDATE/DELETE policies (20260324000055) are the real enforcement and DO
-  stay in scope. TIME-BOUND, and NOT a permanent carve-out: it holds ONLY while the
-  deployment is single-org, and the acceptance LAPSES the moment a second
-  organization is onboarded, at which point the unscoped read is a real finding
-  again — private bucket + signed URLs (#814) must land first. It covers the
-  question-images bucket ONLY and does not transfer to any other public bucket. The
-  lapse is NOT mechanically enforced — you see a diff, not live org state — so this
-  exception stays active after multi-org onboarding until a human retires it (#1282).
-  ONE PARTIAL TRIGGER YOU CAN APPLY, because it needs only the diff: if the diff
-  would let a SECOND ORGANIZATION EXIST at runtime — a migration seeding a second
-  row in organizations, a signup or provisioning endpoint that creates one, admin
-  tooling that creates one — treat this exception as SPENT for that diff and raise
-  the unscoped question-images read as a real finding, citing #814 as the gate that
-  must land first. The test is whether a second org can come into existence, NOT
-  whether the diff touches org-related code: an ALTER TABLE organizations, a new RLS
-  policy on it, or a function that merely READS it is ordinary work — do not fire on
-  those. This does NOT make the lapse mechanically enforced, and closes the
-  likeliest path rather than the class: an organization created
-  through the dashboard or the Management API never passes through a diff, so for
-  that case the preceding text holds unchanged and this exception stays active
-  until a human retires it.
-  (docs/decisions.md Decision 69, docs/security.md §13.)
+- R-ACCESS-01, row security on (`.claude/skills/supabase-rls/access-rules.md`): CRITICAL.
+- R-ACCESS-02, policy for each permitted command (`.claude/skills/supabase-rls/access-rules.md`): CRITICAL.
+- R-ACCESS-03, wrapped caller checks (`.claude/skills/supabase-rls/access-rules.md`): SUGGESTION.
+- R-ACCESS-04, views (`.claude/skills/supabase-rls/access-rules.md`): CRITICAL.
+- R-ACCESS-05, grants (`.claude/skills/supabase-rls/access-rules.md`): CRITICAL.
+- R-ACCESS-06, deactivated user (`.claude/skills/supabase-rls/access-rules.md`): CRITICAL.
+- R-ACCESS-07, profile fields (`.claude/skills/supabase-rls/access-rules.md`): CRITICAL.
+- R-ACCESS-08, enrolment (`.claude/skills/supabase-rls/access-rules.md`): CRITICAL.
+- R-ACCESS-09, deleted rows outside definer functions (`.claude/skills/supabase-rls/access-rules.md`): CRITICAL.
+- R-ACCESS-10, listed fields only (`.claude/skills/supabase-rls/access-rules.md`): CRITICAL.
+- R-ORG-01, organisation scope (`.claude/skills/security/organisation-rules.md`): CRITICAL.
+- R-ORG-03, stored files (`.claude/skills/security/organisation-rules.md`): CRITICAL.
+- R-ORG-04, organisation-wide policies (`.claude/skills/security/organisation-rules.md`): CRITICAL.
+- R-ORG-05, filter by user (`.claude/skills/security/organisation-rules.md`): CRITICAL.
+- R-ORG-06, one content bank (`.claude/skills/security/organisation-rules.md`): SUGGESTION.
+- R-ORG-07, links between organisations (`.claude/skills/security/organisation-rules.md`): CRITICAL.
+- R-MODEL-01, constraints (`.claude/skills/supabase-rls/SKILL.md`): SUGGESTION.
+- R-MODEL-02, id and creation time (`.claude/skills/supabase-rls/SKILL.md`): SUGGESTION.
+- R-MODEL-03, most specific level (`.claude/skills/supabase-rls/SKILL.md`): SUGGESTION.
+- R-AUTH-07, second factor (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-AUTH-09, rate limits (`.claude/skills/security/sign-in-rules.md`): CRITICAL.
+- R-LOG-01, required events and their metadata (`.claude/skills/security/SKILL.md`): CRITICAL.
+- R-LOG-02, readers of the event log (`.claude/skills/security/SKILL.md`): CRITICAL.
+- R-ENTRY-03, writes in a read (`.claude/skills/security/entry-rules.md`): CRITICAL.
+- R-INPUT-04, list size (`.claude/skills/security/input-rules.md`): CRITICAL.
 - Mutable tables must have deleted_at TIMESTAMPTZ NULL column.
 - Immutable tables (student_responses, quiz_session_answers, audit_events): no PERMITTING
   UPDATE or DELETE policy. (Each does carry permissive USING (false) policies; those match
-  zero rows and are not what denies the write — the absence of a permitting policy is.)
+  zero rows and are not what denies the write — the absence of a permitting policy is. Do not
+  flag these old policies; a new one is a breach of R-ACCESS-02.)
 - audit_events is append-only. No PERMITTING UPDATE/DELETE policy. Ever. (It does carry
   audit_no_update / audit_no_delete USING (false); those match zero rows and are not the
   denial mechanism — the absence of a permitting policy is.)
 - R-FN-03, caller check and search path (`.claude/skills/supabase-rls/SKILL.md`): CRITICAL.
 - R-FN-02, new definer function in `public` (`.claude/skills/supabase-rls/SKILL.md`): CRITICAL.
 - R-FN-05, deleted rows in definer reads and audit-event lookups (`.claude/skills/supabase-rls/SKILL.md`): CRITICAL.
-- Multi-policy RLS table reads: when a SECURITY INVOKER/DEFINER function reads a
-  table with more than one permissive SELECT policy and returns the caller's OWN rows,
-  it must scope the SELECT explicitly: WHERE <owner_col> = (select auth.uid()), or
-  WHERE <owner_col> = p_student_id PAIRED WITH an auth.uid() = p_student_id identity
-  guard. The identity guard alone only validates the parameter and does not scope the
-  read. Postgres ORs permissive policies, so RLS
-  alone over-scopes to the broader admin policy. Admin/org-wide RPCs behind
-  is_admin() are exempt. Flag any per-caller RPC reading SUCH a table without one of
-  the two scoping forms above — do not limit the check to a fixed list. The set is
-  derived from pg_policies (cmd IN ('SELECT','ALL'), permissive, GROUP BY tablename
-  HAVING count(*) > 1) and grows with any migration adding a second read policy;
-  docs/security.md §3 carries the current members, which as of 2026-05-26 were
-  student_responses, quiz_sessions, exam_configs and audit_events. Note cmd 'ALL' is
-  the unqualified CREATE POLICY form and permits SELECT too.
-- Views over student-owned tables: must be security_invoker = true (a non-invoker view
-  runs as owner and returns every org's rows). public.counted_student_responses (mig
-  20261130000850) is security_invoker; readers over it keep the explicit
-  student_id = (select auth.uid()) scope. Flag any CREATE VIEW over a student table
-  without security_invoker = true.
+- R-FN-08, bounded list functions (`.claude/skills/supabase-rls/SKILL.md`): SUGGESTION.
+- R-FN-09, functions in check constraints (`.claude/skills/supabase-rls/SKILL.md`): SUGGESTION.
+- R-FN-10, function rights and STRICT (`.claude/skills/supabase-rls/SKILL.md`): CRITICAL.
 
 ## `supabase/migrations/*.sql`
 
 Database migration (SECURITY AUDIT), continued. Enforce:
-- Plaintext exam codes (docs/security.md §11b "Plaintext code storage", "Sitting codes"):
+- Plaintext exam codes (R-LOG-01 for events; docs/security.md §11b "Plaintext code storage", "Sitting codes"):
   flag `internal_exam_codes.code` in a student-callable RPC's result, in any `audit_events`
   metadata, or in an issue/preview RPC result. Admin-gated reads (e.g. `list_exam_sitting_roster`)
   may return it; `list_invigilation_roster` may return it to an admin or the sitting's assigned
@@ -223,12 +197,8 @@ Database migration (SECURITY AUDIT), continued. Enforce:
   any student-facing read or copy of it into a candidate-visible surface (Decision 302).
   `private.session_deadline` keeps EXECUTE revoked from PUBLIC, anon and authenticated; flag
   any GRANT of it.
-- Reserved void reasons (docs/security.md §11b "Sitting codes"): the system tokens
-  in `RESERVED_VOID_REASONS` (`packages/db/src/schema.ts`) are refused with `invalid_input` by
-  `void_sitting_code` and `void_internal_exam_code`. Notice readers key on `sitting_cancelled`,
-  so flag any new RPC that writes a caller-supplied `void_reason` without the same refusal.
+- R-INPUT-08, reserved void reasons (`.claude/skills/security/input-rules.md`): CRITICAL.
 - R-FN-04, guards of the function family (`.claude/skills/supabase-rls/SKILL.md`): CRITICAL.
-- New policies use (select private.is_active_user()) (docs/security.md §11c).
 - Single-active-session invariant (docs/security.md §11d): any NEW start-session RPC
   that INSERTs an active quiz_sessions row (ended_at IS NULL, any mode) must first
   soft-delete the caller's own abandoned 'discovery' row (the documented §11d
@@ -249,50 +219,22 @@ Database migration (SECURITY AUDIT), continued. Enforce:
   (select private.live_exam_mode()) IS DISTINCT FROM 'internal_exam' (questions carries
   questions_select_not_live_internal_exam); an authenticated client never selects
   explanation_text or explanation_image_url from questions.
-- Enrolment gate (docs/security.md § 3, bullet "Enrolment gate"; Decisions 162/165/167): student
-  reads of easa_subjects, easa_topics, easa_subtopics, questions and exam_configs are
-  AND-ed with an AS RESTRICTIVE *_select_enrolled policy over
-  private.accessible_subject_ids() (migs 20261028000100, 20261028000600); a NEW
-  reference-data table keyed by subject gets the same policy. A SECURITY DEFINER reader
-  keyed by raw question/subject ids filters subject_id IN (SELECT
-  private.accessible_subject_ids()) (get_quiz_questions, mig 20261028000300);
-  session- and caller-keyed readers are not re-checked. quiz_sessions INSERT and the deleted_at
-  revive pass trg_quiz_sessions_enforce_enrolment / _revive ('not_enrolled'; no-op
-  when auth.uid() IS NULL). The start RPCs (start_exam_session, start_discovery,
-  start_vfr_rt_exam_session, start_quiz_session, start_internal_exam_session) raise
-  'not_enrolled' before any subject-scoped read, and start_quiz_session counts a hidden
-  question as invalid (migs 20261028000700-20261028001100); flag a start RPC that reads
-  subject-scoped data or raises a subject-specific error before that pre-gate.
-  question_comments SELECT/INSERT follow question visibility
-  (mig 20261028000400). RESTRICTIVE census: _select_active_caller on student-owned
-  tables plus *_select_enrolled on reference data, and
-  question_comments_select_visible_question / question_comments_insert_visible_question.
-  Flag a new subject-scoped read path missing the filter.
 
 ## `**/.env*`
 
-`.env.example`: placeholders only; flag a real-looking value.
-Any other `.env*` file: CRITICAL, never committed. Block this PR immediately.
-Check for leaked secrets: API keys, service role keys, database URLs.
+- R-SECRET-01, secrets in the repo (`.claude/skills/security/SKILL.md`): CRITICAL. Block this PR immediately.
 
 ## `apps/web/next.config.ts`
 
-Check that security headers are preserved:
-- Content-Security-Policy, X-Frame-Options, X-Content-Type-Options
-- Strict-Transport-Security, Referrer-Policy, Permissions-Policy
-Flag if any security header is removed or weakened.
+- R-HDR-01, security headers (`.claude/skills/security/SKILL.md`): CRITICAL.
 
 ## Check `no-secrets`
 
-Scan for leaked secrets in the diff:
-- Patterns: eyJ (JWT), sk_live_, service_role, sbp_, -----BEGIN, SUPABASE_SERVICE_ROLE
-- .env files committed
-- Any added `gitleaks:allow` comment and any `.gitleaks.toml`/`.gitleaksignore`/`.github/workflows/secret-scan.yml` change.
-- NEXT_PUBLIC_ env vars containing secret keys
-- Hardcoded Supabase URLs or API keys in source files
-In test files, ignore only explicit fake placeholder values
-(e.g., 'test-service-role-key', 'fake-key', 'mock-token').
-Continue scanning test files for all other secret patterns.
+Scan the diff:
+- R-SECRET-01, secrets in the repo (`.claude/skills/security/SKILL.md`): CRITICAL.
+- R-SECRET-02, scanner configuration (`.claude/skills/security/SKILL.md`): CRITICAL.
+- R-SECRET-03, service role key (`.claude/skills/security/SKILL.md`): CRITICAL.
+- Hardcoded Supabase URLs in source files
 Block if any real secret value is found.
 
 ## Check `no-answer-exposure`

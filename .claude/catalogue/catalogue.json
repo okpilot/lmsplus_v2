@@ -15,7 +15,7 @@
         ".claude/hooks/check-soft-delete-guard.summary.test.mjs"
       ],
       "tags": ["database"],
-      "enforces": []
+      "enforces": ["R-ACCESS-09"]
     },
     {
       "id": "CHK-DB-02",
@@ -139,7 +139,7 @@
       ],
       "tests": [],
       "tags": ["database"],
-      "enforces": ["R-FN-10"]
+      "enforces": ["R-ACCESS-04", "R-ACCESS-05", "R-FN-10"]
     },
     {
       "id": "CHK-DOC-01",
@@ -358,6 +358,26 @@
       "enforces": []
     },
     {
+      "id": "CHK-SEC-02",
+      "description": "Fails CI when a commit adds a secret or an environment file",
+      "file": ".github/workflows/secret-scan.yml#job:gitleaks",
+      "kind": "workflow-job",
+      "runs": [".github/workflows/secret-scan.yml#job:gitleaks"],
+      "tests": [],
+      "tags": ["security"],
+      "enforces": ["R-SECRET-01"]
+    },
+    {
+      "id": "CHK-SEC-03",
+      "description": "Fails CI on a Biome finding, with a changing method exported by a route handler",
+      "file": ".github/workflows/ci.yml#job:lint/step:Biome check (lint + format)",
+      "kind": "workflow-step",
+      "runs": [".github/workflows/ci.yml#job:lint/step:Biome check (lint + format)"],
+      "tests": [],
+      "tags": ["security"],
+      "enforces": ["R-ENTRY-02"]
+    },
+    {
       "id": "CHK-TEST-01",
       "description": "Blocks integration and e2e tests that skip their cleanup rules",
       "file": ".claude/hooks/check-test-cleanup-guards.mjs",
@@ -371,7 +391,7 @@
         ".claude/hooks/check-test-cleanup-guards.repo.test.mjs"
       ],
       "tags": ["tests"],
-      "enforces": ["R-TEST-05"]
+      "enforces": ["R-ENTRY-04", "R-INPUT-03", "R-TEST-05"]
     },
     {
       "id": "CHK-TEST-02",
@@ -429,11 +449,271 @@
   ],
   "rules": [
     {
+      "id": "R-ACCESS-01",
+      "title": "Row security is on for every table",
+      "rule": "Every table turns row security on, and forced, in the migration that creates it.",
+      "file": ".claude/skills/supabase-rls/access-rules.md",
+      "line": 8,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-ACCESS-02",
+      "title": "A row rule for each permitted command",
+      "rule": "Each table has at least one permitting row rule for each command it must permit, never `FOR ALL`. An UPDATE or DELETE rule needs a permitting SELECT rule beside it. A rule names its roles with `TO` and matches only the caller's own rows or the caller's organisation's rows; shared reference data with no owner and no organisation may be open to every signed-in user. A command is denied by having no permitting rule or by a restrictive rule, never by an always-false permitting rule.",
+      "file": ".claude/skills/supabase-rls/access-rules.md",
+      "line": 17,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-ACCESS-03",
+      "title": "Wrap caller checks in row rules",
+      "rule": "A row rule wraps every call that depends on the caller in a sub-select. The calls are `auth.uid()`, `auth.jwt()`, `is_admin()`, `private.is_active_user()`, `private.live_exam_mode()` and `private.accessible_subject_ids()`.",
+      "file": ".claude/skills/supabase-rls/access-rules.md",
+      "line": 33,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-ACCESS-04",
+      "title": "Views run with the caller's rights",
+      "rule": "Every view in an exposed schema is created `WITH (security_invoker = true)`. It grants `SELECT` to `authenticated` and to no other client role. It permits no writes. Redefine a view after a column is added to its base table.",
+      "file": ".claude/skills/supabase-rls/access-rules.md",
+      "line": 44,
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-11"],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-ACCESS-05",
+      "title": "Least privilege for client roles",
+      "rule": "Anonymous visitors hold no right on any table or function in the `public` and `private` schemas. Signed-in users hold only what a row rule needs. A new write path grants it explicitly, and a helper that clients must not call revokes execute. Internal objects live in the `private` schema, which the API never exposes and only signed-in users may use.",
+      "file": ".claude/skills/supabase-rls/access-rules.md",
+      "line": 54,
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-11"],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-ACCESS-06",
+      "title": "A deactivated user gets nothing",
+      "rule": "A deactivated user reads no person-owned record and passes no role check. Every client read path to a person-owned record tests for a live caller, and every client write path refuses a deactivated caller. The read test is a restrictive row rule, a live-caller test in each permitting read rule, or the caller check of the reading definer function. Every client-runnable definer function refuses a deactivated caller.",
+      "file": ".claude/skills/supabase-rls/access-rules.md",
+      "line": 69,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-ACCESS-07",
+      "title": "Users change only their own safe profile fields",
+      "rule": "A user edits only the own user record, and only fields on the user-editable allow-list. No client connection can change role, organisation or deleted state; a wider edit goes through a function that accepts only allow-listed fields. No row rule and no function reads role or organisation from data that the user can edit, such as `user_metadata`.",
+      "file": ".claude/skills/supabase-rls/access-rules.md",
+      "line": 85,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-ACCESS-08",
+      "title": "Enrolment decides what a student sees and starts",
+      "rule": "A student sees and starts only content of courses the student is enrolled in. Before any scoped read, a start refuses an item id that is not a live item of the caller's organisation and enrolment. A change of enrolment ends the student's open attempts and saved work outside the new set. Staff reach content by role, not by enrolment.",
+      "file": ".claude/skills/supabase-rls/access-rules.md",
+      "line": 95,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-ACCESS-09",
+      "title": "A deleted record is hidden by default",
+      "rule": "A soft-deleted record is hidden by default. Every read filters it out through the table's read rule, its live view or an explicit filter on a column the table has. A read may return it only when its purpose needs the history. The Check lists those purposes.",
+      "file": ".claude/skills/supabase-rls/access-rules.md",
+      "line": 110,
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-01"],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-ACCESS-10",
+      "title": "Expose only listed fields",
+      "rule": "A table with a column that some of its readers must not see grants its columns by name, and a new column of that table gets no grant until a migration adds one. A response returns only the fields the caller may see. A bulk update accepts only listed fields.",
+      "file": ".claude/skills/supabase-rls/access-rules.md",
+      "line": 126,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-AUTH-01",
+      "title": "The request gate is a first check only",
+      "rule": "The request gate sends a signed-out visitor of an app page to the start page. It checks no role and reads no user record, so it never counts as the check of a page or an endpoint. Each redirect that it builds carries the refreshed sign-in cookies and the no-cache headers.",
+      "file": ".claude/skills/security/sign-in-rules.md",
+      "line": 9,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-AUTH-02",
+      "title": "Check the role at every endpoint",
+      "rule": "Every admin page, layout, metadata function, server endpoint and query helper checks the admin role itself, before any data access. Every staff page, staff action and staff query does the same for the staff role. The check of a layout or a page never counts for another endpoint. An internal helper without its own check is called only by code that checked first.",
+      "file": ".claude/skills/security/sign-in-rules.md",
+      "line": 22,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-AUTH-03",
+      "title": "Verify identity from signed claims",
+      "rule": "Server code takes the user's identity from the signed claims of the sign-in session, after it verifies the signature. It never trusts the unverified session object. A step that needs the current account state asks the sign-in service instead; the list below names these steps. A page, route or action that the request gate sends a user to uses the same identity check as the gate; the bullets name the two exceptions.",
+      "file": ".claude/skills/security/sign-in-rules.md",
+      "line": 35,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-AUTH-04",
+      "title": "Server endpoints check the sign-in before work",
+      "rule": "Every server endpoint checks the sign-in before any read or write, itself or in the first helper that it calls. It may leave the check to its database function only under the four conditions below. An endpoint that a signed-out person needs is on the list of the Check. A file of server actions starts with the server directive.",
+      "file": ".claude/skills/security/sign-in-rules.md",
+      "line": 48,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-AUTH-05",
+      "title": "Protect the sign-in return path",
+      "rule": "The sign-in callback and the set-password step check the account before they send the user into the app. If that check fails after a sign-in session exists, they sign the user out first. A redirect address that comes from the request must pass an allow-list check; otherwise the app uses its default page.",
+      "file": ".claude/skills/security/sign-in-rules.md",
+      "line": 63,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-AUTH-06",
+      "title": "Password policy",
+      "rule": "Every place that sets a password applies the same minimum length. New: the minimum is 8 characters, and a leaked password is refused. Opening a set-password link changes nothing; only the form submit uses it. A password reset gives one answer for known and unknown e-mail addresses, and its code step never answers sooner than a fixed minimum time.",
+      "file": ".claude/skills/security/sign-in-rules.md",
+      "line": 75,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-AUTH-07",
+      "title": "Second factor for staff",
+      "rule": "New: before a second organisation goes live, admins and invigilators sign in with a second factor. The admin and staff checks then refuse a session without it.",
+      "file": ".claude/skills/security/sign-in-rules.md",
+      "line": 89,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-AUTH-08",
+      "title": "Sign-in session settings are written down",
+      "rule": "The sign-in session settings of production are written down in the repo. New: the list includes the inactivity limit and the longest session life, also when there is no limit. The local configuration uses the same values.",
+      "file": ".claude/skills/security/sign-in-rules.md",
+      "line": 98,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-AUTH-09",
+      "title": "Limit sign-in and costly server work",
+      "rule": "Sign-in, token checks and password resets have a rate limit. New: before a second organisation goes live, every other costly server endpoint gets one too, such as an endpoint that sends e-mail.",
+      "file": ".claude/skills/security/sign-in-rules.md",
+      "line": 109,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-AUTH-10",
+      "title": "A field gates only what its use says",
+      "rule": "A field controls only what its written purpose says. A reminder field never blocks or allows anything.",
+      "file": ".claude/skills/security/sign-in-rules.md",
+      "line": 120,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-ENTRY-01",
+      "title": "Browser-started reads use a fixed read path",
+      "rule": "A read that the browser starts after the page is shown is a GET route handler outside the request gate. It checks identity, then account gates, then input. It applies the same scope and removes the same fields as the matching database function. Existing server-action reads move when they are next reworked.",
+      "file": ".claude/skills/security/entry-rules.md",
+      "line": 8,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-ENTRY-02",
+      "title": "Route handlers serve reads, sign-in routes and webhooks",
+      "rule": "A route handler serves an app read, a sign-in route or a webhook. A sign-in route changes only sign-in session state and writes sign-in events. An app read changes nothing except the housekeeping of R-ENTRY-03. Every other change that the app starts goes through a server action.",
+      "file": ".claude/skills/security/entry-rules.md",
+      "line": 26,
+      "checkStatus": "existing",
+      "checks": ["CHK-SEC-03"],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-ENTRY-03",
+      "title": "Reads write only idempotent housekeeping",
+      "rule": "A read writes only idempotent housekeeping that keeps stored state in step with time. The Check lists every function that does this. New housekeeping needs the approval of the product owner.",
+      "file": ".claude/skills/security/entry-rules.md",
+      "line": 37,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-ENTRY-04",
+      "title": "Check every database result",
+      "rule": "Every database call checks its error before it uses the data. A write that must change rows also checks that it changed them. When \"no rows\" is a valid answer, the code handles that answer by name and treats every other error as a failure.",
+      "file": ".claude/skills/security/entry-rules.md",
+      "line": 49,
+      "checkStatus": "existing",
+      "checks": ["CHK-TEST-01"],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-ENTRY-05",
+      "title": "Never return raw error text",
+      "rule": "A server endpoint never returns a raw error message to its caller. It returns a generic text, or a fixed text or code for a known error. It logs the detail of every unexpected error on the server first, also when an undo step fails. A query helper throws instead.",
+      "file": ".claude/skills/security/entry-rules.md",
+      "line": 123,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-ENTRY-06",
+      "title": "Rethrow framework control signals",
+      "rule": "A catch block around a redirect or not-found call passes the framework signal on first. This also applies when a helper inside the try block makes the call.",
+      "file": ".claude/skills/security/entry-rules.md",
+      "line": 166,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
       "id": "R-FN-01",
       "title": "Prefer caller rights",
       "rule": "A database function runs with definer rights only when its task needs access that row rules block. Every other function runs with caller rights.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 184,
+      "line": 198,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["database"]
@@ -443,7 +723,7 @@
       "title": "A new definer function is kept in the private schema behind a wrapper",
       "rule": "A new definer function is kept in the private schema. The API exposes only a thin caller-rights wrapper. Definer functions already in the public schema move later.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 191,
+      "line": 205,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -453,7 +733,7 @@
       "title": "Every client-runnable function checks the caller",
       "rule": "Every definer function sets `search_path = public, pg_temp`. Every trigger function and internal function sets a fixed search path. A definer function that a signed-in user can run, alone or through a wrapper, refuses a caller with no sign-in. It refuses in its own body or through a guard; a check function returns false or nothing instead.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 207,
+      "line": 221,
       "checkStatus": "existing",
       "checks": ["CHK-DB-10"],
       "tags": ["database"]
@@ -463,7 +743,7 @@
       "title": "One guard per function family",
       "rule": "A new function in a function family calls the family guard and uses the family's error token. A guard that a sibling has and the new one lacks is a defect. A new guard class goes to every function of the family at once.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 223,
+      "line": 238,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -473,7 +753,7 @@
       "title": "Definer reads filter deleted rows",
       "rule": "Inside a definer function, a read of a soft-deletable table hides deleted rows by default, also a lookup that feeds an event. A read may see deleted rows only when its purpose needs the history. It names that purpose in an inline comment, and the Check lists the purposes.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 235,
+      "line": 250,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -483,7 +763,7 @@
       "title": "A write across tables is one function",
       "rule": "A write that changes two or more tables runs in one database function. Use a function also for logic that must be the same for every client.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 247,
+      "line": 263,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["database"]
@@ -493,7 +773,7 @@
       "title": "A retry gives the same result",
       "rule": "A change that a client can retry leaves the same data state on a retry. A retry returns the first result or a fixed already-done token. Where the change writes an event record, each try may write its own.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 255,
+      "line": 271,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["database"]
@@ -503,7 +783,7 @@
       "title": "List functions are bounded",
       "rule": "A new list function that a caller can page takes a page size and caps it at the row cap. It sorts only by a key from a fixed list, and a unique last key makes the order the same each time. A read whose rows can pass the server row cap is read page by page.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 263,
+      "line": 279,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -513,7 +793,7 @@
       "title": "A function in a check constraint never raises",
       "rule": "A function used in a check constraint never raises on bad input. It answers false to refuse the row. A NULL answer lets the row pass, so use it only on purpose. A limit the app also checks has the same value in both places.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 270,
+      "line": 286,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -523,17 +803,137 @@
       "title": "Function rights are given on purpose",
       "rule": "No function in `public` or `private` gives EXECUTE to PUBLIC or `anon`. No definer function is STRICT, so its body always runs.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 278,
+      "line": 294,
       "checkStatus": "existing",
       "checks": ["CHK-DB-11"],
       "tags": ["database"]
+    },
+    {
+      "id": "R-HDR-01",
+      "title": "Security headers on every response",
+      "rule": "Every response of the app carries the six security headers of the list below. A response that the request gate builds itself carries them too. A review flags a change that removes or weakens a header.",
+      "file": ".claude/skills/security/SKILL.md",
+      "line": 72,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-INPUT-01",
+      "title": "Check every input on the server",
+      "rule": "Every server action and route handler checks its input with a schema before use. Input means arguments, form data, body, query and path values. A page checks its address values with a schema or a fixed check before use. A failed check returns a refusal; it never throws to the caller.",
+      "file": ".claude/skills/security/input-rules.md",
+      "line": 8,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-INPUT-02",
+      "title": "Every free-text input has a maximum length",
+      "rule": "Every free-text field in an input schema has a maximum length. A search field has a smaller maximum. New fields follow this at once; older fields without a maximum get one.",
+      "file": ".claude/skills/security/input-rules.md",
+      "line": 22,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-INPUT-03",
+      "title": "No type assertions on data",
+      "rule": "New code never asserts a value to another type. A schema or a runtime guard checks data from outside the code. `as const` on a literal is allowed. The count of older assertions never goes up.",
+      "file": ".claude/skills/security/input-rules.md",
+      "line": 31,
+      "checkStatus": "existing",
+      "checks": ["CHK-TEST-01"],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-INPUT-04",
+      "title": "Cap list sizes in both layers",
+      "rule": "Every list that a client sends has a maximum size. The database function and the schema of the endpoint both enforce it. New code follows this at once; older lists without a maximum get one.",
+      "file": ".claude/skills/security/input-rules.md",
+      "line": 62,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-INPUT-05",
+      "title": "Escape pattern characters",
+      "rule": "A caller value in a pattern match is escaped first. A caller value in a filter string is also put in quotes.",
+      "file": ".claude/skills/security/input-rules.md",
+      "line": 71,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-INPUT-06",
+      "title": "Encode output where it is inserted",
+      "rule": "Code that builds HTML, SVG or XML text encodes each value from a caller or the database. It encodes at the place of insertion, also when today's callers are trusted.",
+      "file": ".claude/skills/security/input-rules.md",
+      "line": 82,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-INPUT-07",
+      "title": "Exported files carry no executable content",
+      "rule": "A value in a new export file cannot run as a formula or script in the program that opens the file.",
+      "file": ".claude/skills/security/input-rules.md",
+      "line": 101,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-INPUT-08",
+      "title": "Refuse values reserved for the system",
+      "rule": "A caller cannot send a value that the system keeps for itself. Every function that writes such a field from a caller refuses the value. The app checks it first.",
+      "file": ".claude/skills/security/input-rules.md",
+      "line": 110,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-LOG-01",
+      "title": "Required events, with ids and counts only",
+      "rule": "A database function writes each required event. The metadata of a new event holds only ids, numbers, times, yes/no values and fixed words, never text that a person typed. No event holds an access code, a person's name or an email. The list of required events is in one place.",
+      "file": ".claude/skills/security/SKILL.md",
+      "line": 90,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-LOG-02",
+      "title": "Who reads the event log",
+      "rule": "An admin reads the events of the own organisation. Every active user reads the own events. Any other reader gets only named fields of one event type, through a database function, by a decision of the product owner.",
+      "file": ".claude/skills/security/SKILL.md",
+      "line": 107,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-LOG-03",
+      "title": "Keep secrets and personal data out of logs",
+      "rule": "No line of the server log holds a secret, a token, an access code, an answer key or personal data. This also covers an error object that holds such data.",
+      "file": ".claude/skills/security/SKILL.md",
+      "line": 117,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
     },
     {
       "id": "R-MIG-01",
       "title": "A merged migration is never edited",
       "rule": "A migration on the main branch is never edited or deleted; write a new one. A migration not yet merged can be edited, and then the local database is reset and seeded again.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 140,
+      "line": 130,
       "checkStatus": "existing",
       "checks": ["CHK-DB-05"],
       "tags": ["database"]
@@ -543,7 +943,7 @@
       "title": "Rename or retype a column in steps",
       "rule": "Never rename a column or change its type in one step. Change it by expand/contract (Decision 318): the old and the new column both work until no app code uses the old one, and no write is lost in between. Move every dependent (policy, index, constraint, view, function) to the new column before the old one is dropped.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 147,
+      "line": 137,
       "checkStatus": "existing",
       "checks": ["CHK-DB-06"],
       "tags": ["database"]
@@ -553,7 +953,7 @@
       "title": "Change a function signature beside the old one",
       "rule": "Change a function signature by expand/contract (Decision 318): callers of the old signature keep working until none remain. A return-type change needs a new function name; `CREATE OR REPLACE` cannot change it. A security fix removes or revokes the old version in the same migration. A recreated or new function keeps the old function's privileges, including its revokes, and its settings; a new `public` function gets EXECUTE for authenticated by default (`docs/security.md:179-181`). No two versions may be ambiguous to PostgreSQL or PostgREST. DROP … CASCADE is allowed only when every dropped object is recreated in the same migration.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 154,
+      "line": 144,
       "checkStatus": "existing",
       "checks": ["CHK-DB-07"],
       "tags": ["database"]
@@ -563,7 +963,7 @@
       "title": "Migration file names carry a timestamp",
       "rule": "A migration file name is a timestamp followed by a short description.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 161,
+      "line": 151,
       "checkStatus": "existing",
       "checks": ["CHK-DB-08"],
       "tags": ["database"]
@@ -573,7 +973,7 @@
       "title": "Run every new function before push",
       "rule": "Before push, apply a new or edited migration to the local database and run each new or changed function once. Procedural code is checked only when it runs.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 168,
+      "line": 158,
       "checkStatus": "existing",
       "checks": ["CHK-DB-09"],
       "tags": ["database"]
@@ -583,17 +983,147 @@
       "title": "Regenerate database types after a migration",
       "rule": "After a migration, regenerate `packages/db/src/types.ts` against a local database and commit it.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 175,
+      "line": 165,
       "checkStatus": "existing",
       "checks": ["CHK-DB-04"],
       "tags": ["database"]
+    },
+    {
+      "id": "R-MODEL-01",
+      "title": "Constraints are in the database",
+      "rule": "Every table states its keys, links, required fields and value checks in the database. Every table has a primary key. A column that must always have a value is NOT NULL. Never rely on app checks alone.",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 174,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-MODEL-02",
+      "title": "A new table has an id and a creation time",
+      "rule": "A new table has an id primary key of type `uuid` and a creation time `created_at`, NOT NULL, default `now()`. A link table with a natural key can omit the id, and can name the time `added_at`. The migration says so.",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 181,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-MODEL-03",
+      "title": "Items are filed at the most specific live level",
+      "rule": "An item filed under a topic that has live subtopics names one of those subtopics.",
+      "file": ".claude/skills/supabase-rls/SKILL.md",
+      "line": 188,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["database"]
+    },
+    {
+      "id": "R-ORG-01",
+      "title": "Scope every request to the caller's organisation",
+      "rule": "Every read and write of organisation data is limited to the caller's organisation. Within that organisation, a person-owned record is read only by the user it belongs to and by staff. A path that skips row rules (the privileged key) filters by organisation, by the caller's own id, or by an id from an organisation-filtered row. Each query helper checks the caller first.",
+      "file": ".claude/skills/security/organisation-rules.md",
+      "line": 9,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-ORG-02",
+      "title": "Organisation data does not use the privileged key",
+      "rule": "In app code, the privileged key serves only user-account administration in the sign-in service. Reads and writes of organisation data go through database functions. This applies to new files now, and to older files before a second organisation goes live.",
+      "file": ".claude/skills/security/organisation-rules.md",
+      "line": 21,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-ORG-03",
+      "title": "Stored files are private to their organisation",
+      "rule": "A stored file of an organisation is readable only by signed-in users of that organisation. No user can list all files of a store. A file path starts with the organisation id and a storage policy checks it. A name or prefix alone is no protection.",
+      "file": ".claude/skills/security/organisation-rules.md",
+      "line": 32,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-ORG-04",
+      "title": "An organisation-wide row rule permits reads only",
+      "rule": "A row rule that opens all rows of the caller's organisation permits reads only. It never permits writes and is never on person-owned records.",
+      "file": ".claude/skills/security/organisation-rules.md",
+      "line": 45,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-ORG-05",
+      "title": "Filter by user where several read rules apply",
+      "rule": "Read rules combine with OR. On a table with more than one read rule, a read meant for one user's rows filters by that user explicitly. A caller-supplied user id is checked against the caller.",
+      "file": ".claude/skills/security/organisation-rules.md",
+      "line": 58,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-ORG-06",
+      "title": "One content bank per organisation",
+      "rule": "Each organisation has exactly one content bank. A second bank for one organisation needs a decision first.",
+      "file": ".claude/skills/security/organisation-rules.md",
+      "line": 73,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-ORG-07",
+      "title": "A link stays inside one organisation",
+      "rule": "A write that links to a row by an id from the caller checks that this row belongs to the caller's organisation. A new link between two organisation tables uses a composite key `(id, organization_id)` or a trigger.",
+      "file": ".claude/skills/security/organisation-rules.md",
+      "line": 81,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-SECRET-01",
+      "title": "Never commit a secret",
+      "rule": "Never commit a secret and never write one in source code, tests included. The only environment file in the repo is the example file, and it holds only placeholders. Real secrets live in local environment files that git ignores, the hosting environment store and the CI secret store.",
+      "file": ".claude/skills/security/SKILL.md",
+      "line": 19,
+      "checkStatus": "existing",
+      "checks": ["CHK-SEC-02"],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-SECRET-02",
+      "title": "Scanner false positives are allowed by path or pattern",
+      "rule": "A new false positive of the secret scanner is allowed by path or pattern in the scanner configuration. Never add a fingerprint to the ignore list. A mark in the code that silences the scanner has no effect. A review flags every change of the scanner configuration, its ignore list or its CI job.",
+      "file": ".claude/skills/security/SKILL.md",
+      "line": 34,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
+    },
+    {
+      "id": "R-SECRET-03",
+      "title": "The privileged key stays on the server",
+      "rule": "The privileged database key comes only from a server environment variable, never from a public one. App code reaches it only through one client module, and that module refuses to load in a browser. Scripts, tests and CI read the key directly.",
+      "file": ".claude/skills/security/SKILL.md",
+      "line": 44,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["security"]
     },
     {
       "id": "R-SECRET-04",
       "title": "Details of an open security gap stay private",
       "rule": "Until the fix runs in production, public text about a security gap names only the area, the priority and the effort. The way to use the gap, its proof and the exact place go in a private security advisory of the repository. After that, the details may be public.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 10,
+      "line": 57,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["security"]
