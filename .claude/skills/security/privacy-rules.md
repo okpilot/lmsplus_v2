@@ -10,13 +10,13 @@ Why: We must be able to show who agreed to which text.
 Check: existing check: CHK-DB-11 (step "Verify anon/authenticated table and function privileges match least-privilege grants", job `migration-test`, `.github/workflows/e2e.yml`) fails when a client role can write to `user_consents`. Not covered yet (#2310): a catalogue test that `record_consent` is the only function that writes the table. Tests: `consent-gate.spec.ts`, `consent-cookie-user-binding.spec.ts`, `record-consent-concurrent-pair.spec.ts`, `user-consents-isolation.spec.ts` in `apps/web/e2e/redteam/`.
 Derive: `SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.prosrc ~* 'insert into (public\.)?user_consents'`
 Sources: http://publications.europa.eu/resource/celex/32016R0679 (GDPR Art. 7(1): "the controller shall be able to demonstrate that the data subject has consented"); https://www.edpb.europa.eu/system/files/documents/files/file1/edpb_guidelines_202005_consent_en.pdf (EDPB Guidelines 05/2020, paragraph 110: when the processing changes considerably, "new consent needs to be obtained"); Decisions 32 and 101
-- A consent row is append-only (R-REC-03). A repeated "yes" to the same version adds no row; a "no" always adds one.
+- A consent row is append-only (R-REC-03). A later repeated "yes" to the same version adds no row; a "no" always adds one.
 - Versions: `apps/web/lib/consent/versions.ts`. Cookie `__consent_u`: terms version, privacy version, user id.
 - Review: flag another writer of `user_consents`, a consent without one of the four fields, and a consent cookie that is not compared with the signed-in user.
 - Review: flag a changed text of the terms or the privacy notice without a new version in `versions.ts`.
 
 ### R-PRIV-02 Collect the minimum
-Rule: Store personal data only when a stated purpose needs it. Of our own tables, only the event log and the consent log may store a network address. Store no device fingerprint. The full name stays optional in the database.
+Rule: Store personal data only when a stated purpose needs it. Of our own tables, only the event log and the consent log may store a network address. Store no device fingerprint. The full name is optional: a sign-up requires only the email address.
 Why: Data that we do not have cannot leak.
 Check: new check: a catalogue test that no column for a network address or a browser name exists outside `audit_events` and `user_consents` (#2310).
 Derive: `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public' AND (data_type = 'inet' OR column_name ~ '(^|_)ip(_|$)' OR column_name ~ 'agent|device|finger')`

@@ -16,6 +16,7 @@ Sources: https://api-security.owasp.org/editions/2023/en/0xa3-broken-object-prop
 - Review: flag `SELECT * FROM questions` or `.select('*')` on `questions` in student-facing code. Flag a read of a key column or an explanation column there. An `authenticated` client never selects `explanation_text` or `explanation_image_url` from `questions`.
 - Review: flag a Server Action, a Route Handler or other code that returns the raw `options` JSONB with `correct: true/false` to a student-facing endpoint.
 - Review: not a finding: a report query that selects `questions` on the server (for example `getQuizReport`), when both conditions are true. It removes `correct` from the options before it returns them to the client. It confirms that the attempt ended (`ended_at IS NOT NULL`) before it reads question data. Flag the query if one condition is missing.
+- Review: outside an attempt too, flag a new function that returns question items to a student and is neither a serving function nor a path of R-ASSESS-04.
 
 ### R-ASSESS-02 Answer keys stay in closed columns
 Rule: An answer key is stored only in a key column that signed-in users cannot read. Stored answer options never hold a key. Admins read keys for editing only through the authoring function. Protections of the same value change together; none is weakened alone.
@@ -46,11 +47,12 @@ Why: Each extra path is a new way to read the answers of an exam.
 Check: new check: a catalogue test with the list of client-runnable functions that name a key column; a new name fails (#2310). Tests: `rpc-check-answer.integration.test.ts`, `rpc-check-non-mc-answer.integration.test.ts`, `rpc-get-restored-feedback.integration.test.ts`, `rpc-report-answer-keys.integration.test.ts` in `packages/db/src/__integration__/`; `check-answer-rpc-sole-guard.spec.ts`, `rpc-report-answer-keys.spec.ts`, `rpc-get-restored-feedback.spec.ts`, `rpc-start-discovery-exam-modes.spec.ts` in `apps/web/e2e/redteam/`.
 Derive: `SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND has_function_privilege('authenticated', oid, 'EXECUTE') AND prosrc ~ 'correct_option_id|canonical_answer|blanks_config|ordering_items|diagram_config|_answer_feedback'`
 Sources: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html ("Deny by Default"); Decision 134; `docs/security.md` §4 (report functions, study mode)
-- Own ended attempt: `finish_quiz_session` (result), `get_report_correct_options`, `get_report_answer_keys`, `get_vfr_rt_exam_results`. The app reads them on the server. A report gives the key as a separate value, never inside the answer options.
+- Own ended attempt: `finish_quiz_session` (result), `get_report_correct_options`, `get_report_answer_keys`, `get_vfr_rt_exam_results`. A report gives the key as a separate value, never inside the answer options.
 - Practice feedback: `check_quiz_answer`, `check_non_mc_answer`, `get_restored_feedback` (answered items only). Practice modes: `smart_review`, `quick_quiz`.
 - Study mode: `start_discovery`. It refuses while another attempt is open. It gives only live, active multiple-choice items of the caller's organisation. A new mode that shows answers needs the approval of the product owner.
 - A value that tells a student if an answer is correct shows the key too. Examples: `is_correct`, a score before the end, a statistic of the answers of other students.
 - The Derive also finds functions that are no path for a student. The serving functions of R-ASSESS-01 read key columns but send no key. The authoring function and the staff report readers serve staff (R-ASSESS-02, R-ASSESS-14).
+- Review: the app reads a report key on the server only. Flag a read in the browser.
 - Review: own ended attempt: check `finish_quiz_session`, `get_report_correct_options`, `get_report_answer_keys`, `get_report_explanations` and `get_vfr_rt_exam_results`. Each needs the own attempt, `ended_at IS NOT NULL` and the `live_exam_in_progress` raise for an ended attempt. `finish_quiz_session` can end the attempt itself. The key is a separate value, never inside `options`. Flag a missing condition.
 - Review: practice feedback: the function refuses exam modes (`unsupported_session_mode`). It reads only the caller's own open session (`student_id` and `ended_at IS NULL`) and only questions in the frozen `config.question_ids`. `get_restored_feedback` reads only own answered progress rows. Flag a missing condition.
 - Review: study mode: `start_discovery` raises `another_session_active` for any other open attempt. It filters `deleted_at IS NULL AND status = 'active'` and multiple-choice items, and joins the own organisation explicitly. It never uses `SELECT *` or the raw `options` JSONB. Flag a missing condition.
@@ -115,7 +117,7 @@ Sources: Decisions 271 (no result), 286 (end a running attempt), 288 (reason in 
 - Review: flag a student-facing read (function or route) that returns `end_reason_text`. Not a finding: the student's own `quiz_sessions` row under RLS, and the own data export. `list_my_internal_exam_history` returns only the `end_reason` category and `end_actor`.
 
 ### R-ASSESS-09 The server owns the deadline
-Rule: The server sets the deadline from the start, the limit, the extension and a fixed grace. One database function gives it, and the app has one copy. Only an admin or that exam session's invigilator extends a running supervised attempt, in fixed steps up to a cap. New: a timer or an automatic submit never waits for a save.
+Rule: The server sets the deadline from the start, the limit, the extension and a fixed grace. One database function gives it, and the app has one copy. Only an admin or that exam session's invigilator extends a running supervised attempt, in fixed steps up to a cap. New: a timer or an automatic submit never waits for a save. The server refuses an answer that arrives after the deadline, grace included.
 Why: A clock in the browser belongs to the candidate. Equal time is fair to all.
 Check: not mechanisable: a deadline that a query calculates inline has no fixed form. Tests: `deadline-sites.integration.test.ts`, `deadline-sites-start.integration.test.ts`, `rpc-extend-internal-attempt.integration.test.ts` in `packages/db/src/__integration__/`; `apps/web/lib/session-deadline.test.ts`; `exam-extend-attempt.spec.ts`, `quiz-session-extra-seconds-forgery.spec.ts` in `apps/web/e2e/redteam/`. No test covers the sentence marked "New" (#2220).
 Derive: database: `SELECT oid::regprocedure FROM pg_proc WHERE prosrc ~ 'session_deadline\('`; app: `git grep -n "SESSION_GRACE_SECONDS = " -- apps/web`
@@ -124,7 +126,8 @@ Sources: https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0/5.0/en/0x11-V2-Vali
 - Values: grace 30 seconds; extension 5, 10 or 15 minutes; cap 30 minutes in total; a reason of 1 to 500 characters.
 - An extension must come before the time is over. It gets no grace, so `extend_internal_attempt` compares the time itself (Decision 302). It also works after the exam session is closed.
 - The limit comes from the exam setup, or from the start function for VFR RT. It never comes from the caller.
-- The server refuses a save after the deadline and grades the saved answers.
+- After the deadline the server grades the saved answers.
+- Review: flag server code that accepts an answer after the deadline.
 - Code from before this rule: #1945, #2163, #2220.
 - Review: not a finding: a deadline calculation that the base version of the function already has, except in a finish or answer deadline of an `internal_exam`.
 - Review: the finish or answer deadline of an `internal_exam` in SQL is `private.session_deadline(started_at, time_limit_seconds, extra_seconds)`. Flag one that omits `extra_seconds` or the 30 s grace, or writes `started_at + time_limit_seconds` inline.
@@ -163,7 +166,7 @@ Sources: https://www.postgresql.org/docs/current/explicit-locking.html ("acquire
 - An older function gets this check order when it is next edited.
 - `void_internal_exam_code` takes no lock on the exam session. It locks the code, then the attempt.
 - Review: flag a writer for an exam session that touches `internal_exam_codes` and does not first lock the `exam_sittings` row. The lock is `private.sitting_lock()` with FOR UPDATE.
-- Review: the lock is FOR SHARE in `start_internal_exam_session` (inline) and, through `private.lock_open_sitting`, in `end_internal_attempt`, `end_finished_attempt_misconduct` and the note and incident writers. Flag any other lock mode.
+- Review: the lock is FOR SHARE in `start_internal_exam_session` (inline) and, through `private.lock_open_sitting`, in `extend_internal_attempt`, `end_internal_attempt`, `end_finished_attempt_misconduct` and the note and incident writers. Flag any other lock mode.
 - Review: `start_internal_exam_session` locks `exam_sittings` FOR SHARE, then `exam_sitting_entries` FOR SHARE, then `internal_exam_codes` FOR UPDATE. Flag any other order.
 - Review: flag a start with a code of an exam session that checks `already_passed` (`private.sitting_pass_gate`) before the `active_session_exists` guard.
 - Review: `end_internal_attempt`, `extend_internal_attempt` and the note and incident writers call `private.sitting_staff_guard()` first. Writers for one attempt (end, extend, notes) then find it through `private.invigilated_attempt`. Incident writers check the exam session through `private.sitting_invigilator_check`. Flag a writer that does not.

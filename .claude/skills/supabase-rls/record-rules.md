@@ -23,14 +23,14 @@ Sources: `docs/database.md` §3; Decisions 30, 221, 234; Decision 371 (question 
 - Review: the fix is the UPDATE at the top of §3, which fills both deletion columns. Not a finding: an existing delete of an own comment, or of a comment by an admin.
 
 ### R-REC-02 A new table can record a deletion
-Rule: A new table has `deleted_at` and `deleted_by`. A new table may omit both only if it is append-only, is listed for a real delete, or has no way to remove a row. The migration says which, and the product owner approves it. Where a table has both columns, a soft delete fills both.
+Rule: A new table has `deleted_at` and `deleted_by`. A new table may omit both only if it is append-only or is listed for a real delete. The migration says which, and the product owner approves it. Where a table has both columns, a soft delete fills both.
 Why: The time of a deletion and the person who did it are audit data.
 Check: new check: a catalogue test that each table has both columns or stands on a fixed list with its reason; the list of old tables only shrinks (#2310). Until then the reviewer compares each new table with the rule.
 Derive: `SELECT c.relname, EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'deleted_at' AND NOT a.attisdropped) AS has_at, EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'deleted_by' AND NOT a.attisdropped) AS has_by FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' ORDER BY 1`
 Sources: `docs/database.md` §2 "Standard Columns" and §3; Decision 372 (deleted_by on the old tables); https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html (audit trails, for example "data addition, modification and deletion")
 - Append-only tables without the columns: the tables of R-REC-03.
 - Tables with a real delete and without the columns: `quiz_drafts`, `exam_config_distributions`.
-- Tables with no way to remove a row: `courses`, `fsrs_cards`, `quiz_session_progress`.
+- Old tables without the columns, because nothing removes a row: `courses`, `fsrs_cards`, `quiz_session_progress`.
 - An old table that has only `deleted_at` gets `deleted_by` by its own migration. A reviewer does not flag an old table that the change does not touch.
 - When no person did the deletion, `deleted_by` can stay empty.
 - Review: flag a new table without both columns when its migration gives no reason of the Rule, or the reason has no approval. Flag a soft delete by a person that fills only one of two existing columns, and a migration that drops one.
@@ -72,7 +72,7 @@ Why: Tests need a clean start, but real records need their history.
 Check: new check: every script that writes test data refuses a database that is not local, and the integration test setup refuses an address that is not local (#2310). Tests: `scripts-guards.test.ts`, `seed-refusal.test.ts` in `apps/web/scripts/`. The browser tests stop through `assertLocalEnv` in `apps/web/playwright.config.ts`.
 Derive: scripts that can write to another database: `git grep -l "force-remote" -- 'apps/web/scripts/*.ts' ':!*.test.ts'`
 Sources: `docs/database.md` §3 "Service-role test teardown"; Decisions 18, 261, 267; `.claude/skills/review-gate/agent-workflow.md` (a write to production: stop and ask)
-- Clean-up code stands only in test files (`*.test.ts`), `packages/db/src/__integration__/`, `apps/web/e2e/`, `apps/web/scripts/` and `apps/web/lib/integration-support/`.
+- New clean-up code that really deletes stands only in `packages/db/src/__integration__/` and `apps/web/e2e/helpers/`. Older clean-up in other test files and test scripts stays.
 - Clean-up may also remove the test users and their sign-in accounts (Decisions 261, 267).
 - `import-questions.ts`, `import-vfr-rt-content.ts` and `cleanup-orphaned-draft-sessions.ts` write no test data. They work on real content and delete only softly.
 - Review: a real delete of test rows in the places above is not a finding, append-only rows included. A soft delete cannot reset rows that pile up between runs.
@@ -104,4 +104,4 @@ Sources: `docs/security.md` §15; R-FN-05; R-ACCESS-09
 - The event log needs no entry: `audit_events` has no `deleted_at`.
 - Review: flag a read that can return deleted rows when no entry of §15 covers it. Check the people and the organisation of the entry against the code. The comment alone permits nothing.
 - Review: some row rules do not hide deleted rows, for example those of `quiz_sessions` and `exam_sittings`; the Derive of R-ACCESS-09 lists them. Each app read of such a table needs its own filter or an entry. An embedded table counts as a read.
-- Review: flag a new read under an entry without its comment, and a new or wider entry without a decision. Not a finding: a read with the rights of the user that a row rule or a live view filters, and a table without `deleted_at`.
+- Review: flag a new read under an entry without its comment, and a new or wider entry without a decision. Not a finding: a read with the rights of the user that a row rule or a live view filters, a table without `deleted_at`, and `question_comments` until the change of Decision 371.
