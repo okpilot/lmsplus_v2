@@ -36,7 +36,10 @@ const ANSWERS_FALSE = ['public.is_admin']
 const LIVE_EXAM = 'private.live_exam_mode'
 const ANSWERS_NOTHING = ['private.accessible_subject_ids', LIVE_EXAM]
 
-/** Answers a deactivated caller with that caller's own open exam. Its answer only closes data. */
+/**
+ * Answers a deactivated caller with that caller's own open exam. Its answer only closes data. The test
+ * fails when the function no longer answers that caller: then remove the name from this list.
+ */
 const ANSWERS_DEACTIVATED = [LIVE_EXAM]
 
 const NOT_LOGGED_IN = /^not[ _]authenticated$/i

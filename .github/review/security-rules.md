@@ -49,10 +49,13 @@ TypeScript source. Enforce:
 Database utility (SECURITY CRITICAL). Enforce:
 - Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER RPC without a manual auth.uid() check + SET search_path = public, pg_temp, unless an exemption below applies.
   search_path only: (a) a trigger function with EXECUTE revoked from PUBLIC, anon and authenticated;
-  (b) an internal function, by the definition in R-FN-03. Flag (b) when the diff does not show the
-  revoke, or when an entry (a function that a user runs, or a table write that fires a trigger, to
+  (b) an internal function, by the definition in R-FN-03. Flag (b) when EXECUTE is not
+  revoked, or when an entry (a function that a user runs, or a table write that fires a trigger, to
   reach it) does not refuse a caller with no sign-in. When the entry is not in the diff, search
   supabase/migrations/ for it.
+  CREATE OR REPLACE keeps the rights of a function; a new function and a function made again after a
+  DROP start with EXECUTE for PUBLIC. When the diff has no revoke, the latest REVOKE or GRANT in
+  supabase/migrations/ after the last DROP decides, for that signature or for all functions of the schema.
   The check may be a call to a guard that raises. A check function (R-FN-03) may return false or nothing instead.
 - No hard DELETE anywhere — always UPDATE SET deleted_at = now(),
   except the hard-delete-by-design exceptions derived in docs/database.md §3.
@@ -151,10 +154,13 @@ Database migration (SECURITY AUDIT). Enforce:
   denial mechanism — the absence of a permitting policy is.)
 - Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER function without an auth.uid() check + SET search_path = public, pg_temp, unless an exemption below applies.
   search_path only: (a) a trigger function with EXECUTE revoked from PUBLIC, anon and authenticated;
-  (b) an internal function, by the definition in R-FN-03. Flag (b) when the diff does not show the
-  revoke, or when an entry (a function that a user runs, or a table write that fires a trigger, to
+  (b) an internal function, by the definition in R-FN-03. Flag (b) when EXECUTE is not
+  revoked, or when an entry (a function that a user runs, or a table write that fires a trigger, to
   reach it) does not refuse a caller with no sign-in. When the entry is not in the diff, search
   supabase/migrations/ for it.
+  CREATE OR REPLACE keeps the rights of a function; a new function and a function made again after a
+  DROP start with EXECUTE for PUBLIC. When the diff has no revoke, the latest REVOKE or GRANT in
+  supabase/migrations/ after the last DROP decides, for that signature or for all functions of the schema.
   The check may be a call to a guard that raises. A check function (R-FN-03) may return false or nothing instead.
 - New definer function in public: flag a breach of R-FN-02 (`.claude/skills/supabase-rls/SKILL.md`) when
   the diff makes a SECURITY DEFINER function in public and the function is not old. A change of a
