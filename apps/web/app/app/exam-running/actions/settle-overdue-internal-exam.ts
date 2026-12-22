@@ -14,10 +14,13 @@ const SessionIdSchema = z.uuid()
 const INACTIVE = 'user not found or inactive'
 const NOT_ACCESSIBLE = 'session not found or not accessible'
 const NOT_OVERDUE = 'session is not overdue'
+const CANNOT_CLOSE = 'Your exam cannot be closed here. Contact your invigilator.'
 const KNOWN_ERRORS: Record<string, string> = {
   'not authenticated': SIGN_IN,
   [INACTIVE]: START_INTERNAL_EXAM_ERROR_MESSAGES[INACTIVE] ?? '',
   [NOT_OVERDUE]: 'Your time is not over yet. Try again in a few seconds.',
+  'session is not an exam': CANNOT_CLOSE,
+  'session has no deadline to enforce': CANNOT_CLOSE,
 }
 const FAILED: ActionResult = { success: false, error: 'Could not show your result. Try again.' }
 
