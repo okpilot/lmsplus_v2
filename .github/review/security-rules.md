@@ -2,6 +2,8 @@
 
 Per-path security checks. For each changed file, apply every block whose glob matches; the `## Check` sections apply to every changed file. A violation is CRITICAL. Adds to `docs/security.md` and `docs/database.md`, which stay binding.
 
+Where a line names an R-FN rule, read that rule and its "Review:" bullets in `.claude/skills/supabase-rls/SKILL.md` before you check it.
+
 ## `apps/web/app/**/route.ts`
 
 Route Handler. Enforce (`.claude/skills/code-style/nextjs.md` §6 R2/R5, docs/security.md Route Handler reads) on GET handlers serving client-initiated reads. Not covered: apps/web/app/auth/** handlers, webhooks, apps/web/app/api/version/route.ts (public, returns no user data).
@@ -47,19 +49,7 @@ TypeScript source. Enforce:
 ## `packages/db/src/**/*.ts`
 
 Database utility (SECURITY CRITICAL). Enforce:
-- Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER RPC without a manual auth.uid() check + SET search_path = public, pg_temp, unless an exemption below applies.
-  search_path only: (a) a trigger function with EXECUTE revoked from PUBLIC, anon and authenticated;
-  (b) an internal function, by the definition in R-FN-03. Flag (b) when EXECUTE is not
-  revoked, or when an entry (a function that a user runs, or a table write that fires a trigger, to
-  reach it) does not refuse a caller with no sign-in. When the entry is not in the diff, search
-  supabase/migrations/ for it.
-  CREATE OR REPLACE keeps the rights of a function; a new function and a function made again after a
-  DROP need their own revoke from PUBLIC, anon and authenticated.
-  When the diff has no revoke, an earlier one in
-  supabase/migrations/ counts only when it names that signature, stands after the last new CREATE of the
-  function, covers the three roles, and no later GRANT gives EXECUTE back to one of them. A revoke on
-  all functions of a schema does not count.
-  The check may be a call to a guard that raises. A check function (R-FN-03) may return false or nothing instead.
+- R-FN-03, caller check and search path (`.claude/skills/supabase-rls/SKILL.md`): CRITICAL.
 - No hard DELETE anywhere — always UPDATE SET deleted_at = now(),
   except the hard-delete-by-design exceptions derived in docs/database.md §3.
   EXCEPTION: packages/db/src/__integration__/** teardown helpers
@@ -155,39 +145,9 @@ Database migration (SECURITY AUDIT). Enforce:
 - audit_events is append-only. No PERMITTING UPDATE/DELETE policy. Ever. (It does carry
   audit_no_update / audit_no_delete USING (false); those match zero rows and are not the
   denial mechanism — the absence of a permitting policy is.)
-- Flag a breach of R-FN-03 (`.claude/skills/supabase-rls/SKILL.md`), and any SECURITY DEFINER function without an auth.uid() check + SET search_path = public, pg_temp, unless an exemption below applies.
-  search_path only: (a) a trigger function with EXECUTE revoked from PUBLIC, anon and authenticated;
-  (b) an internal function, by the definition in R-FN-03. Flag (b) when EXECUTE is not
-  revoked, or when an entry (a function that a user runs, or a table write that fires a trigger, to
-  reach it) does not refuse a caller with no sign-in. When the entry is not in the diff, search
-  supabase/migrations/ for it.
-  CREATE OR REPLACE keeps the rights of a function; a new function and a function made again after a
-  DROP need their own revoke from PUBLIC, anon and authenticated.
-  When the diff has no revoke, an earlier one in
-  supabase/migrations/ counts only when it names that signature, stands after the last new CREATE of the
-  function, covers the three roles, and no later GRANT gives EXECUTE back to one of them. A revoke on
-  all functions of a schema does not count.
-  The check may be a call to a guard that raises. A check function (R-FN-03) may return false or nothing instead.
-- New definer function in public: flag a breach of R-FN-02 (`.claude/skills/supabase-rls/SKILL.md`) when
-  the diff makes a SECURITY DEFINER function in public and the function is not old. A change of a
-  caller-rights function to definer rights makes a new definer function, also by ALTER FUNCTION. So does
-  a move of a definer function into public. A function is old only when its latest definition before the
-  diff stands in schema public AND is SECURITY DEFINER.
-  Search supabase/migrations/ with Grep, case-insensitive:
-  `CREATE (OR REPLACE )?FUNCTION (public\.)?<name>\b`. Open the latest match that stood there before the
-  diff; a definition that the diff writes does not count, also not in a migration that the diff edits.
-  Then look for a later ALTER FUNCTION that changes the schema or the security mode, and for a later
-  DROP FUNCTION without a new CREATE. No match: the function is new.
-  The search finds the name. Then compare the argument types
-  (`.claude/skills/review-gate/agent-workflow.md` § "name EVERY supersession form").
-  Not a breach (#2260): (a) a CREATE OR REPLACE with the same argument types as an old function;
-  (b) a new signature that takes the place of an old function: the same migration drops the old
-  signature, or `.claude/function-transitions.json` has the entry for it (R-MIG-03, CHK-DB-07).
-  A second signature with neither is a new definer function.
-- Audit-event INSERT subqueries: flag a breach of R-FN-05 (`.claude/skills/supabase-rls/SKILL.md`) in any
-  lookup that docs/security.md §15 "Audit-event INSERT subqueries" names. The outer auth guard
-  does not cover these independent subqueries. Flag any INSERT INTO audit_events subquery
-  missing AND deleted_at IS NULL.
+- R-FN-03, caller check and search path (`.claude/skills/supabase-rls/SKILL.md`): CRITICAL.
+- R-FN-02, new definer function in `public` (`.claude/skills/supabase-rls/SKILL.md`): CRITICAL.
+- R-FN-05, deleted rows in definer reads and audit-event lookups (`.claude/skills/supabase-rls/SKILL.md`): CRITICAL.
 - Multi-policy RLS table reads: when a SECURITY INVOKER/DEFINER function reads a
   table with more than one permissive SELECT policy and returns the caller's OWN rows,
   it must scope the SELECT explicitly: WHERE <owner_col> = (select auth.uid()), or
@@ -207,17 +167,6 @@ Database migration (SECURITY AUDIT). Enforce:
   20261130000850) is security_invoker; readers over it keep the explicit
   student_id = (select auth.uid()) scope. Flag any CREATE VIEW over a student table
   without security_invoker = true.
-- SECURITY DEFINER soft-delete SELECT filter: flag a breach of R-FN-05
-  (`.claude/skills/supabase-rls/SKILL.md`). The exceptions and their conditions are in
-  docs/security.md §15, the authoritative list. Flag any SECURITY DEFINER
-  SELECT on a soft-deletable table missing AND deleted_at IS NULL that lacks a cited
-  write-once carve-out or a named §15 (d)/(e)/(f)/(g)/(h)/(j) case, and flag any write-once carve-out missing the docs/database.md §3 cross-reference.
-  Any new write-once carve-out
-  instance must (a) cite the immutable write-once column, (b) include that citation in
-  an inline comment at the call site, and (c) cross-reference docs/database.md §3
-  "Scoring Soft-Deleted Questions" (per docs/security.md §15).
-  A §15 (h) writer may read its own target row by id without the filter, only to raise <x>_not_found after the author check (org-scoped, named inline).
-  (docs/database.md §3.)
 
 ## `supabase/migrations/*.sql`
 
@@ -278,23 +227,8 @@ Database migration (SECURITY AUDIT), continued. Enforce:
   in `RESERVED_VOID_REASONS` (`packages/db/src/schema.ts`) are refused with `invalid_input` by
   `void_sitting_code` and `void_internal_exam_code`. Notice readers key on `sitting_cancelled`,
   so flag any new RPC that writes a caller-supplied `void_reason` without the same refusal.
-- Sibling SECURITY DEFINER RPC guard-set consistency: when a migration adds or
-  rewrites a SECURITY DEFINER function, flag a breach of R-FN-04
-  (`.claude/skills/supabase-rls/SKILL.md`). The guard table, justified exceptions, token
-  families and scope bound are in docs/security.md §11c. A guard present in any sibling
-  and absent here is a GAP.
-  Especially flag a MISSING active-user / soft-deleted-caller gate. Two inline forms count for a
-  function that exists: a `PERFORM 1 FROM users`, or (the common codebase form) a
-  `SELECT … INTO … FROM users` that also captures org_id/role, each with WHERE id = <uid> AND
-  deleted_at IS NULL; IF NOT FOUND THEN RAISE. New
-  policies and functions use (select private.is_active_user()); a SECURITY
-  DEFINER caller still RAISEs its family's active-user token when it is false;
-  existing inline gates stay (docs/security.md §11c). A family guard that
-  holds this gate also counts (R-FN-04). Flag the
-  missing gate on a per-caller read/write RPC whose siblings have it; it leaks data/answer-keys
-  to a deactivated account with a live JWT.
-  The RAISE token spelling splits by RPC family and BOTH are correct. Do NOT flag either
-  spelling as wrong; flag only a MISMATCH with the family the function belongs to.
+- R-FN-04, guards of the function family (`.claude/skills/supabase-rls/SKILL.md`): CRITICAL.
+- New policies use (select private.is_active_user()) (docs/security.md §11c).
 - Single-active-session invariant (docs/security.md §11d): any NEW start-session RPC
   that INSERTs an active quiz_sessions row (ended_at IS NULL, any mode) must first
   soft-delete the caller's own abandoned 'discovery' row (the documented §11d
