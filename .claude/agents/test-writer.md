@@ -69,7 +69,7 @@ If any test fails, fix it immediately. Never leave broken tests — the whole po
 A green test proves NOTHING on its own. Before reporting a new test as passing, BREAK the thing it
 protects and confirm exactly that test goes red, then discard the break. On PR #1225 a test passed
 every reviewer in the gate and could not fail: forcing its function to return a constant left
-16/16 green. `.claude/skills/code-style/guard-tests.md` states the rule; executing it is yours, not a reviewer's to catch.
+16/16 green. `.claude/skills/code-style/testing.md` R-TEST-01 states the rule; executing it is yours, not a reviewer's to catch.
 
 **Write any text ANCHOR after a format pass, never before.** An anchor — a `find` string in a
 `<guard>.mutations.json`, or any quoted fragment a later tool must re-locate — is matched
