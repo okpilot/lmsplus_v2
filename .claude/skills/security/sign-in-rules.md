@@ -2,7 +2,7 @@
 
 Read this file before you write or review sign-in code, a password step, a role check, an identity check, the request gate or a redirect address. The request gate is `apps/web/proxy.ts`. A "New" sentence in a rule is decided and not built yet.
 - A server endpoint is an exported function of a server action file, or a route handler.
-- A query helper is an exported function that reads data for a page. Its file is `queries.ts` or `*-queries.ts`, or is in `apps/web/lib/queries/`. Each other function that reads or writes data and is no server endpoint is an internal helper.
+- A query helper is an exported function that reads data in `queries.ts`, in `*-queries.ts` or in `apps/web/lib/queries/`, and also, whatever its file, each exported function that reads data and that a page, a layout or a metadata function calls. Each other function that reads or writes data and is no server endpoint is an internal helper.
 - Review: the absence of what a "New" sentence asks is not a finding, except in the case that R-AUTH-07 and R-AUTH-09 name.
 - Definer function, caller-rights function and wrapper: R-FN-01 and R-FN-02, `.claude/skills/supabase-rls/SKILL.md`.
 
@@ -33,7 +33,7 @@ Sources: https://nextjs.org/docs/app/guides/authentication (layouts "don't re-re
 - Both checks are remembered for one page render only. A server endpoint never relies on that.
 
 ### R-AUTH-03 Verify identity from signed claims
-Rule: Server code takes the user's identity from the signed claims of the sign-in session, after it verifies the signature. It never trusts the unverified session object. A step that needs the current account state asks the sign-in service instead; the list below names these steps. A page that the request gate sends a user to uses the same identity check as the gate.
+Rule: Server code takes the user's identity from the signed claims of the sign-in session, after it verifies the signature. It never trusts the unverified session object. A step that needs the current account state asks the sign-in service instead; the list below names these steps. A page, route or action that the request gate sends a user to uses the same identity check as the gate; the bullets name the two exceptions.
 Why: The browser holds the session cookie, so an unverified value can be forged.
 Check: new check: no `auth.getSession(` in server code, and `auth.getUser(` only in the steps listed below (#2306). Tests: `apps/web/lib/auth/verify-session-user.test.ts`; `proxy-forged-access-token.spec.ts`, `server-action-deactivated-student-claims.spec.ts` in `apps/web/e2e/redteam/`.
 Derive: `git grep -n "auth.getUser(" -- apps/web ':!*.test.*' ':!apps/web/e2e/*'`
@@ -43,7 +43,7 @@ Sources: https://supabase.com/docs/guides/auth/server-side/creating-a-client ("N
 - The two password forms behind a gate redirect use a stronger check. The reset form asks the sign-in service. The set-password form takes the user from its own one-time link check (`verifyOtp`).
 - Known limit (Decisions 129, 136 and 153): the token of a signed-out or blocked user works until it expires, at most 1 hour. A withdrawn signing key is trusted until the next release.
 - Review: flag `auth.getSession()` as identity in server code, and `auth.getUser()` in a step that the list above does not name.
-- Review: a page behind a gate redirect may use a stronger identity check than the gate, never a weaker one.
+- Review: only the two password forms above may use a stronger identity check than the gate. A weaker check is always a finding.
 
 ### R-AUTH-04 Server endpoints check the sign-in before work
 Rule: Every server endpoint checks the sign-in before any read or write, itself or in the first helper that it calls. It may leave the check to its database function only under the four conditions below. An endpoint that a signed-out person needs is on the list of the Check. A file of server actions starts with the server directive.

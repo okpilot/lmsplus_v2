@@ -571,7 +571,7 @@
     {
       "id": "R-AUTH-03",
       "title": "Verify identity from signed claims",
-      "rule": "Server code takes the user's identity from the signed claims of the sign-in session, after it verifies the signature. It never trusts the unverified session object. A step that needs the current account state asks the sign-in service instead; the list below names these steps. A page that the request gate sends a user to uses the same identity check as the gate.",
+      "rule": "Server code takes the user's identity from the signed claims of the sign-in session, after it verifies the signature. It never trusts the unverified session object. A step that needs the current account state asks the sign-in service instead; the list below names these steps. A page, route or action that the request gate sends a user to uses the same identity check as the gate; the bullets name the two exceptions.",
       "file": ".claude/skills/security/sign-in-rules.md",
       "line": 35,
       "checkStatus": "new",
@@ -1033,7 +1033,7 @@
       "title": "Organisation data does not use the privileged key",
       "rule": "In app code, the privileged key serves only user-account administration in the sign-in service. Reads and writes of organisation data go through database functions. This applies to new files now, and to older files before a second organisation goes live.",
       "file": ".claude/skills/security/organisation-rules.md",
-      "line": 20,
+      "line": 21,
       "checkStatus": "new",
       "checks": [],
       "tags": ["personal-data", "security"]
@@ -1043,7 +1043,7 @@
       "title": "Stored files are private to their organisation",
       "rule": "A stored file of an organisation is readable only by signed-in users of that organisation. No user can list all files of a store. A file path starts with the organisation id and a storage policy checks it. A name or prefix alone is no protection.",
       "file": ".claude/skills/security/organisation-rules.md",
-      "line": 31,
+      "line": 32,
       "checkStatus": "new",
       "checks": [],
       "tags": ["personal-data", "security"]
@@ -1053,7 +1053,7 @@
       "title": "An organisation-wide row rule permits reads only",
       "rule": "A row rule that opens all rows of the caller's organisation permits reads only. It never permits writes and is never on person-owned records.",
       "file": ".claude/skills/security/organisation-rules.md",
-      "line": 44,
+      "line": 45,
       "checkStatus": "new",
       "checks": [],
       "tags": ["personal-data", "security"]
@@ -1063,7 +1063,7 @@
       "title": "Filter by user where several read rules apply",
       "rule": "Read rules combine with OR. On a table with more than one read rule, a read meant for one user's rows filters by that user explicitly. A caller-supplied user id is checked against the caller.",
       "file": ".claude/skills/security/organisation-rules.md",
-      "line": 57,
+      "line": 58,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["personal-data", "security"]
@@ -1073,7 +1073,7 @@
       "title": "One content bank per organisation",
       "rule": "Each organisation has exactly one content bank. A second bank for one organisation needs a decision first.",
       "file": ".claude/skills/security/organisation-rules.md",
-      "line": 72,
+      "line": 73,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["personal-data", "security"]
@@ -1083,7 +1083,7 @@
       "title": "A link stays inside one organisation",
       "rule": "A write that links to a row by an id from the caller checks that this row belongs to the caller's organisation. A new link between two organisation tables uses a composite key `(id, organization_id)` or a trigger.",
       "file": ".claude/skills/security/organisation-rules.md",
-      "line": 80,
+      "line": 81,
       "checkStatus": "new",
       "checks": [],
       "tags": ["personal-data", "security"]

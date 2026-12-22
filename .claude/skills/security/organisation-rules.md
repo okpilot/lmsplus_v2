@@ -12,6 +12,7 @@ Why: One missed filter shows one organisation's data to another.
 Check: new check: every query chain of the privileged client in app code has one of the filters of the Rule, or is in a sign-in account file of R-ORG-02 (#2303). Tests of named cases: `rpc-cross-tenant-isolation.spec.ts`, `rpc-cross-tenant-reports.spec.ts` and `*-idor.spec.ts` in `apps/web/e2e/redteam/`; `packages/db/src/__integration__/rls-tenant-isolation.integration.test.ts`.
 Derive: `git grep -l "@repo/db/admin" -- apps/web ':!*.test.*' ':!*.spec.*' ':!apps/web/e2e/*' ':!apps/web/scripts/*'`
 Sources: https://supabase.com/docs/guides/database/postgres/row-level-security ("A secret key bypasses RLS only when the request carries no user access token"); https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html ("Treat client-supplied tenant identifiers as selectors only"); `docs/security.md` §13
+- Query helper: as `sign-in-rules.md` defines it.
 - A sign-in account file may look up a user before sign-in without an organisation filter. Example: `apps/web/lib/auth/recovery-code.ts`. R-ORG-02 names these files.
 - Comments on questions are shared: a user reads the comments of each question that the user can see (Decisions 31 and 165).
 - Review: the limit may be in a row rule or in a filter. An id from the request is not a filter.

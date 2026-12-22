@@ -58,7 +58,7 @@ Rule: R-AUTH-08.
 ```text
 JWT expiry:           3600s (1 hour)
 Refresh token reuse:  Disabled (rotation enabled)
-Refresh token expiry: none; each token works once (Supabase)
+Refresh token expiry: none; each token works once, apart from the reuse interval (local: 10 seconds, supabase/config.toml; production: not verified)
 ```
 
 ### Proxy Rule (Next.js 16)
@@ -66,7 +66,7 @@ Rule: R-AUTH-01, `.claude/skills/security/sign-in-rules.md`. The start page is `
 destination, validated by `safeNextPath()` (`apps/web/lib/auth/safe-next-path.ts`).
 The proxy reads no `users` row: the admin role is checked by `requireAdmin()` (Admin Route Protection below, Decision 133); `/auth/set-password` stays in the matcher so a pending `__recovery_pending` cookie redirects to `/auth/reset-password`. No temporary-password gate (Decision 132).
 
-**Identity lookup (#1412):** server code verifies identity with `verifySessionUser()` (`apps/web/lib/auth/verify-session-user.ts`; render code via the per-render memoized `getSessionUser()`; set: `git grep -n 'verifySessionUser\|getSessionUser' -- apps/web ':!*.test.*'`): `getClaims()` verifies signature and expiry locally against the JWKS — the one `next build` fetched and inlined (`SUPABASE_BUILD_JWKS`, `apps/web/lib/auth/build-jwks.ts`; a `kid` not in it falls back to the cached/fetched JWKS; a signing key revoked in Supabase stays trusted until the next deploy; a rollback to an older build restores that build's key set), else the cached/fetched one (the signing key is per stack, read it from the stack's JWKS (locally `curl -s http://localhost:54321/auth/v1/.well-known/jwks.json`): prod and the local stack publish an ES256 key; for a symmetric or missing `alg`, a token header without `kid`, or a `kid` absent from the JWKS, `getClaims()` calls `getUser()` itself). `getUser()` stays in the reset-password action, the password-change and GDPR actions (`apps/web/app/app/settings/`), the login routes (`auth/callback`, `auth/login-complete`) and `requireAdmin()`; the browser probe in `classify-failure.ts` calls the browser client's `getUser()` (set: `git grep -n 'auth.getUser()' -- apps/web ':!*.test.*' ':!apps/web/e2e/**'`). Pages behind a proxy redirect: R-AUTH-03. A signed-out or banned session's unexpired access token keeps passing the proxy for the rest of the access-token lifetime (≤ 1 h; prod Auth config `jwt_exp` 3600, local `supabase/config.toml` `jwt_expiry` 3600); a deactivated caller's next `/app` document render streams a redirect from the layout's profile read (`loadShellUser`) to `GET /auth/signout`, and the session ends when the client follows it (the streamed page itself renders RLS-empty); the route signs out only a caller with no active `users` row (Decision 153). Deactivation takes effect immediately on SECURITY DEFINER RPC paths (active-user gates) and on student RLS writes (their policies check the caller's `users.deleted_at`, mig `20261015000100`; `authenticated` holds no write grant on `fsrs_cards`); own-row RLS reads whose SELECT policy does not check the caller's `users.deleted_at` stay reachable until the token expires; client-side soft navigations and Server Actions are not re-rendered through the layout and stay bounded by `jwt_expiry`.
+**Identity lookup (#1412):** server code verifies identity with `verifySessionUser()` (`apps/web/lib/auth/verify-session-user.ts`; render code via the per-render memoized `getSessionUser()`; set: `git grep -n 'verifySessionUser\|getSessionUser' -- apps/web ':!*.test.*'`): `getClaims()` verifies signature and expiry locally against the JWKS — the one `next build` fetched and inlined (`SUPABASE_BUILD_JWKS`, `apps/web/lib/auth/build-jwks.ts`; a `kid` not in it falls back to the cached/fetched JWKS; a signing key revoked in Supabase stays trusted until the next deploy; a rollback to an older build restores that build's key set), else the cached/fetched one (the signing key is per stack, read it from the stack's JWKS (locally `curl -s http://localhost:54321/auth/v1/.well-known/jwks.json`): prod and the local stack publish an ES256 key; for a symmetric or missing `alg`, a token header without `kid`, or a `kid` absent from the JWKS, `getClaims()` calls `getUser()` itself). `getUser()` stays in the reset-password action, the password-change and GDPR actions (`apps/web/app/app/settings/`), the login routes (`auth/callback`, `auth/login-complete`) and `requireAdmin()`; the browser probe in `classify-failure.ts` calls the browser client's `getUser()` (set: `git grep -n 'auth.getUser()' -- apps/web ':!*.test.*' ':!apps/web/e2e/**'`). Pages, routes and actions behind a proxy redirect: R-AUTH-03. A signed-out or banned session's unexpired access token keeps passing the proxy for the rest of the access-token lifetime (≤ 1 h; prod Auth config `jwt_exp` 3600, local `supabase/config.toml` `jwt_expiry` 3600); a deactivated caller's next `/app` document render streams a redirect from the layout's profile read (`loadShellUser`) to `GET /auth/signout`, and the session ends when the client follows it (the streamed page itself renders RLS-empty); the route signs out only a caller with no active `users` row (Decision 153). Deactivation takes effect immediately on SECURITY DEFINER RPC paths (active-user gates) and on student RLS writes (their policies check the caller's `users.deleted_at`, mig `20261015000100`; `authenticated` holds no write grant on `fsrs_cards`); own-row RLS reads whose SELECT policy does not check the caller's `users.deleted_at` stay reachable until the token expires; client-side soft navigations and Server Actions are not re-rendered through the layout and stay bounded by `jwt_expiry`.
 
 ```ts
 // apps/web/proxy.ts — simplified (Next.js 16 convention)
@@ -587,7 +587,7 @@ Next.js `headers()` covers routed responses only. `apps/web/proxy.ts` sets the h
 
 ### Route Handler reads
 
-**Rules:** R-ENTRY-01 to R-ENTRY-03, `.claude/skills/security/entry-rules.md`. Input: R-INPUT-01. This section holds the facts of single handlers.
+**Rules:** R-ENTRY-01 to R-ENTRY-03 and R-ENTRY-05, `.claude/skills/security/entry-rules.md`. Input: R-INPUT-01. This section holds the facts of single handlers.
 
 Derive the set of app reads: `find apps/web/app/api -name route.ts -not -path 'apps/web/app/api/version/route.ts'`.
 
@@ -960,7 +960,7 @@ We store student PII: email address, full name, learning history, exam scores.
 Forms:
 - Student-facing queries: add `.eq('student_id', userId)` or equivalent
 - Operations via `adminClient` (service role, RLS bypassed): add `.eq('organization_id', organizationId)`. Other permitted filters: R-ORG-01. Where the client is permitted: R-ORG-02
-- Query functions called from Server Components: add `requireAdmin()` or `requireAuthUser()` as the first line (R-AUTH-02)
+- Query functions called from Server Components: add `requireAdmin()` or `requireAuthUser()` as the first line (R-AUTH-02, R-ORG-01)
 
 ```ts
 // ❌ WRONG — authenticated but unscoped
