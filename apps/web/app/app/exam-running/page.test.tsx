@@ -62,6 +62,15 @@ describe('ExamRunningPage', () => {
     expect(mockGetState.mock.calls[0]?.[1]).toBeInstanceOf(AbortSignal)
   })
 
+  it('looks up the live exam of the signed-in student', async () => {
+    mockGetState.mockResolvedValue(running)
+
+    await ExamRunningPage()
+
+    expect(mockGetState.mock.calls[0]?.[2]).toBe('u1')
+    expect(mockGetState.mock.calls[0]?.[1]).toBeInstanceOf(AbortSignal)
+  })
+
   it('redirects to the dashboard when no exam is live', async () => {
     mockGetState.mockResolvedValue(null)
 
