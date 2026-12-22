@@ -28,6 +28,8 @@ on those tables, proxy gates, cookies, admin paths, answer-key exposure (`questi
 soft-delete (`deleted_at IS NULL` filters), the single-active-session invariant, cross-tenant
 access, timing/enumeration side channels, redirects, races.
 
+Read the rules that you attack, also their "Review:" bullets, before the first attempt. The rules: R-ACCESS-01 to R-ACCESS-10 (`.claude/skills/supabase-rls/access-rules.md`) and, in `.claude/skills/security/`, R-ORG-01 to R-ORG-07 (`organisation-rules.md`), R-AUTH-01 to R-AUTH-10 (`sign-in-rules.md`), R-INPUT-01 to R-INPUT-08 (`input-rules.md`), R-ENTRY-01 to R-ENTRY-06 (`entry-rules.md`), R-SECRET-03, R-HDR-01 and R-LOG-01 to R-LOG-03 (`SKILL.md`). A permission or an exception in a rule is not an exploit.
+
 Before assuming any guard exists, read the migrations to the LATEST definition — trace EVERY
 supersession form (`.claude/skills/review-gate/agent-workflow.md § "name EVERY supersession form"`): `CREATE OR REPLACE
 FUNCTION`, `DROP FUNCTION` + `CREATE FUNCTION`, `ALTER FUNCTION`, `ALTER TABLE ... DROP/ADD

@@ -31,6 +31,8 @@ The highest-value targets are:
 
 ## 2. Authentication & Sessions
 
+**Rules:** R-AUTH-01 to R-AUTH-10, `.claude/skills/security/sign-in-rules.md`. This section holds the flows and facts.
+
 ### Email + Password Auth
 
 - Supabase Auth handles password hashing, session tokens, and expiry
@@ -40,38 +42,34 @@ The highest-value targets are:
 - Sitting code email: both actions are `requireAdmin` + Zod; `sittingEmailRefusal` refuses closed, cancelled and day-ended sittings (for a sitting code in `sendInternalExamCodeEmail`; in `emailSittingCodes` a cancelled sitting reads as not found). `emailSittingCodes` (`apps/web/app/app/admin/internal-exams/sittings/actions/email-sitting-codes.ts`, whole sitting): recipients and codes come only from `getSittingCodesForEmail(organizationId, sittingId)` (`adminClient`, `organization_id` on every read, live sitting/entry/code, unemailed, active students with an email; a foreign sitting id yields `sitting: null`); delivery is `sendEmailBatch` (`apps/web/lib/email/resend.ts`): Resend batch of 100, permissive validation, bounded 429 retry (`retry-after`, max 2 retries, 10 s), no idempotency key; a re-run sends only codes with `emailed_at IS NULL`; `emailed_at` is stamped by `record_internal_exam_code_emailed` per sent code only, a failed stamp is counted (`unrecorded`) and the code is re-sent by the next run unless consumed, voided or expired meanwhile. `sendInternalExamCodeEmail` (one code): `getInternalExamCodeForEmail` + `sendEmail`; an already-emailed code may be re-sent.
 - Sitting notice email: `sendSittingNotices` (banner button), `cancelSitting` (after the RPC) and `updateSitting` (time or mode change) are `requireAdmin` + Zod; delivery is `deliverPendingNotices` (banner, cancel) or `deliverNotices` (change), both in `apps/web/app/app/admin/internal-exams/sittings/_utils/deliver-notices.ts`. Pending notices come from `get_pending_removal_notices` (user client, admin guard) via `getDeliverablePendingNotices(supabase, organizationId, sittingId)`; recipients, subject names and change-notice codes from `notice-queries.ts` (`adminClient`, `organization_id` on every read of `users`, `internal_exam_codes`, `exam_sittings`); a deactivated or email-less student is skipped, never emailed, never recorded. `record_exam_sitting_notice` (user client, one audit row per code or entry) runs only for emails Resend accepted; a failed record counts as `unrecorded` and the next Send emails them again. A `changed` notice has no pending row: a failed one is not retried automatically. Notices carry no code value.
 - Recovery defense-in-depth: `/auth/callback` still supports `?next=/auth/reset-password` with allowlist validation (blocks open-redirect, protocol-relative URLs, malformed URLs), but no sender uses it
-- Password minimum length: 6 characters (enforced by Zod on client, Supabase on server)
+- Password length: R-AUTH-06, `.claude/skills/security/sign-in-rules.md`.
 - **Production domain:** `https://lmsplus.app`
 - **Allowed redirect URLs (local, `config.toml`):** `http://127.0.0.1:3000`, `http://localhost:3000/auth/callback`. **Prod (dashboard):** `https://lmsplus.app/auth/callback`, plus `https://lmsplus.app/auth/confirm` and `http://localhost:3000/auth/confirm`, both unused.
 - Auth redirect config lives in Supabase remote settings (Management API), NOT in `config.toml` (local dev only)
 
 ### Auth Callback Guard Ordering
 
-When adding or modifying any branch in `apps/web/app/auth/callback/route.ts`, verify the full guard ordering before committing:
-1. All existence/registration checks (`getUser()`, `public.users` lookup) must execute **before** any branch-specific redirect.
-2. Any branch that fails after a session is established must call `signOut()` before redirecting.
-
-This rule exists because guard ordering errors have occurred twice (commits 83ae098, 5cc4109) — new branches were inserted above the profile gate, allowing orphaned auth users to bypass the `not_registered` check.
+Rule: R-AUTH-05, `.claude/skills/security/sign-in-rules.md`. The account checks of `apps/web/app/auth/callback/route.ts` are `getUser()` and the `public.users` lookup.
 
 ### Session Configuration (set in Supabase dashboard)
+
+Rule: R-AUTH-08.
 
 ```text
 JWT expiry:           3600s (1 hour)
 Refresh token reuse:  Disabled (rotation enabled)
-Refresh token expiry: 7 days (sliding)
+Refresh token expiry: none; each token works once (Supabase)
 ```
 
 ### Proxy Rule (Next.js 16)
-Every route under `/app/*` must be protected by `apps/web/proxy.ts`.
-Unauthenticated requests redirect to `/`. No exceptions. The only extra state carried is a `next`
+Rule: R-AUTH-01, `.claude/skills/security/sign-in-rules.md`. The start page is `/`. The only extra state carried is a `next`
 destination, validated by `safeNextPath()` (`apps/web/lib/auth/safe-next-path.ts`).
 The proxy reads no `users` row: the admin role is checked by `requireAdmin()` (Admin Route Protection below, Decision 133); `/auth/set-password` stays in the matcher so a pending `__recovery_pending` cookie redirects to `/auth/reset-password`. No temporary-password gate (Decision 132).
 
-**Identity lookup (#1412):** server code verifies identity with `verifySessionUser()` (`apps/web/lib/auth/verify-session-user.ts`; render code via the per-render memoized `getSessionUser()`; set: `git grep -n 'verifySessionUser\|getSessionUser' -- apps/web ':!*.test.*'`): `getClaims()` verifies signature and expiry locally against the JWKS — the one `next build` fetched and inlined (`SUPABASE_BUILD_JWKS`, `apps/web/lib/auth/build-jwks.ts`; a `kid` not in it falls back to the cached/fetched JWKS; a signing key revoked in Supabase stays trusted until the next deploy; a rollback to an older build restores that build's key set), else the cached/fetched one (the signing key is per stack, read it from the stack's JWKS (locally `curl -s http://localhost:54321/auth/v1/.well-known/jwks.json`): prod and the local stack publish an ES256 key; for a symmetric or missing `alg`, a token header without `kid`, or a `kid` absent from the JWKS, `getClaims()` calls `getUser()` itself). `getUser()` stays in the reset-password action, the password-change and GDPR actions (`apps/web/app/app/settings/`), the login routes (`auth/callback`, `auth/login-complete`) and `requireAdmin()`; the browser probe in `classify-failure.ts` calls the browser client's `getUser()` (set: `git grep -n 'auth.getUser()' -- apps/web ':!*.test.*' ':!apps/web/e2e/**'`). A page, route or action the proxy forces a user to must use the proxy's identity check, except the reset-password action and the set-password action (it takes the user from its own `verifyOtp`). A signed-out or banned session's unexpired access token keeps passing the proxy for the rest of the access-token lifetime (≤ 1 h; prod Auth config `jwt_exp` 3600, local `supabase/config.toml` `jwt_expiry` 3600); a deactivated caller's next `/app` document render streams a redirect from the layout's profile read (`loadShellUser`) to `GET /auth/signout`, and the session ends when the client follows it (the streamed page itself renders RLS-empty); the route signs out only a caller with no active `users` row (Decision 153). Deactivation takes effect immediately on SECURITY DEFINER RPC paths (active-user gates) and on student RLS writes (their policies check the caller's `users.deleted_at`, mig `20261015000100`; `authenticated` holds no write grant on `fsrs_cards`); own-row RLS reads whose SELECT policy does not check the caller's `users.deleted_at` stay reachable until the token expires; client-side soft navigations and Server Actions are not re-rendered through the layout and stay bounded by `jwt_expiry`.
+**Identity lookup (#1412):** server code verifies identity with `verifySessionUser()` (`apps/web/lib/auth/verify-session-user.ts`; render code via the per-render memoized `getSessionUser()`; set: `git grep -n 'verifySessionUser\|getSessionUser' -- apps/web ':!*.test.*'`): `getClaims()` verifies signature and expiry locally against the JWKS — the one `next build` fetched and inlined (`SUPABASE_BUILD_JWKS`, `apps/web/lib/auth/build-jwks.ts`; a `kid` not in it falls back to the cached/fetched JWKS; a signing key revoked in Supabase stays trusted until the next deploy; a rollback to an older build restores that build's key set), else the cached/fetched one (the signing key is per stack, read it from the stack's JWKS (locally `curl -s http://localhost:54321/auth/v1/.well-known/jwks.json`): prod and the local stack publish an ES256 key; for a symmetric or missing `alg`, a token header without `kid`, or a `kid` absent from the JWKS, `getClaims()` calls `getUser()` itself). `getUser()` stays in the reset-password action, the password-change and GDPR actions (`apps/web/app/app/settings/`), the login routes (`auth/callback`, `auth/login-complete`) and `requireAdmin()`; the browser probe in `classify-failure.ts` calls the browser client's `getUser()` (set: `git grep -n 'auth.getUser()' -- apps/web ':!*.test.*' ':!apps/web/e2e/**'`). Pages behind a proxy redirect: R-AUTH-03. A signed-out or banned session's unexpired access token keeps passing the proxy for the rest of the access-token lifetime (≤ 1 h; prod Auth config `jwt_exp` 3600, local `supabase/config.toml` `jwt_expiry` 3600); a deactivated caller's next `/app` document render streams a redirect from the layout's profile read (`loadShellUser`) to `GET /auth/signout`, and the session ends when the client follows it (the streamed page itself renders RLS-empty); the route signs out only a caller with no active `users` row (Decision 153). Deactivation takes effect immediately on SECURITY DEFINER RPC paths (active-user gates) and on student RLS writes (their policies check the caller's `users.deleted_at`, mig `20261015000100`; `authenticated` holds no write grant on `fsrs_cards`); own-row RLS reads whose SELECT policy does not check the caller's `users.deleted_at` stay reachable until the token expires; client-side soft navigations and Server Actions are not re-rendered through the layout and stay bounded by `jwt_expiry`.
 
 ```ts
-// apps/web/proxy.ts — pattern required (Next.js 16 convention)
-import { NextResponse } from 'next/server'
+// apps/web/proxy.ts — simplified (Next.js 16 convention)
 import type { NextRequest } from 'next/server'
 import { safeNextPath } from '@/lib/auth/safe-next-path'
 
@@ -82,7 +80,7 @@ export async function proxy(request: NextRequest) {
     const url = new URL('/', request.url)
     const next = safeNextPath(pathname + search)
     if (next) url.searchParams.set('next', next)
-    return NextResponse.redirect(url)
+    return redirectWithCookies(url) // copies the refreshed cookies and the no-cache headers
   }
 }
 
@@ -92,6 +90,8 @@ export const config = {
 ```
 
 ### Admin Route Protection
+
+Rule: R-AUTH-02.
 
 Admin routes (`/app/admin` and `/app/admin/*`) are checked in two placements of one check, `requireAdmin()`.
 
@@ -111,34 +111,37 @@ A layout or page check does not protect a **Server Action**: it is reachable by 
 
 ### Staff Route Protection
 
+Rule: R-AUTH-02.
+
 Staff routes (`/app/invigilation` and `/app/invigilation/*`, including `/app/invigilation/[sittingId]/report`) call `requireStaff()` (`apps/web/lib/auth/require-staff.ts`): admin or instructor; unauthenticated redirects to `/`, non-staff to `/app/dashboard`. UI redirect only; the invigilation RPCs enforce staff access (`private.sitting_staff_guard()`).
 
 ---
 
 ## 3. Row Level Security (RLS)
 
-**Rule: Every table must have RLS enabled, with a policy covering every command that is intended to be permitted — using the clause that command actually accepts.**
+**Rules:** R-ACCESS-01 to R-ACCESS-10, `.claude/skills/supabase-rls/access-rules.md`. Organisation-wide policies, links and stored files: R-ORG-03 to R-ORG-07, `.claude/skills/security/organisation-rules.md`. This section holds the clause facts, forms and history.
 
 - `USING` — filters rows on SELECT, UPDATE, DELETE
 - `WITH CHECK` — validates rows on INSERT, UPDATE
-- The clause is PER COMMAND, and demanding both on every policy is wrong: `FOR SELECT` and `FOR DELETE` take `USING` only (neither produces a new row, so neither can carry a `WITH CHECK` at all); `FOR INSERT` takes `WITH CHECK` only (it cannot carry a `USING`, so the permitted rows must be spelled out in an explicit `WITH CHECK` predicate); `FOR ALL` and `FOR UPDATE` take both. A missing clause the command cannot carry is correct, not a gap.
+- The clause is PER COMMAND, and demanding both on every policy is wrong: `FOR SELECT` and `FOR DELETE` take `USING` only (neither produces a new row, so neither can carry a `WITH CHECK` at all); `FOR INSERT` takes `WITH CHECK` only (it cannot carry a `USING`, so the permitted rows must be spelled out in an explicit `WITH CHECK` predicate); `FOR ALL` and `FOR UPDATE` take both. A missing clause the command cannot carry is correct, not a gap. A policy with no `FOR` clause is `FOR ALL`. The `FOR ALL` facts here serve the review of old code (R-ACCESS-02).
 - `WITH CHECK` is required only when the write predicate must DIFFER from `USING`, and only on the two commands that accept both. On a `FOR ALL` or `FOR UPDATE` policy, omitting it is safe: PostgreSQL reuses `USING` as the write check (verified — `pg_policies.with_check` reads NULL, yet a row violating `USING` is still rejected). This inheritance does NOT extend to `FOR INSERT`, which has no `USING` to inherit from. What actually lets a student write another org's rows is a policy whose `USING`/`WITH CHECK` predicate is too broad — not a missing clause. Two consequences worth stating, because "safe" is easy to over-read: (a) safe means *security*-safe, not behaviour-neutral — the reused predicate also TIGHTENS writes, which is why `students_update_sessions` (mig `20260313000023`) spells out a deliberately BROADER `WITH CHECK (student_id = (select auth.uid()))`: its `USING (… AND ended_at IS NULL)` would otherwise reject the completing write. That particular path is now privilege-gated as well — mig `20260605000001` removed `ended_at` from `authenticated`'s UPDATE grant, and mig `20261003000400` added `deleted_at IS NULL` to that `USING`, so the broader `WITH CHECK` is now what permits the student's own soft-delete (`deleted_at` write) on a live session. (It is a hole-punch, not a guard: it PERMITS a write the reused `USING` would reject. The guard is the column grant, which acts in the opposite direction.) Never delete a broader `WITH CHECK` as redundant. And (b) a reused `USING` constrains only the columns it names: on a hypothetical `FOR ALL USING (student_id = (select auth.uid()))` session policy with no `WITH CHECK`, the owner could still write `score_percentage`, `mode` or `config`. That is a too-broad *predicate* and IS a finding — distinct from a merely absent clause, which is not. (On the real `quiz_sessions` those columns are separately defended by the mig `20260605000001` column grant and `trg_quiz_sessions_immutable_columns`.)
 - A command with no permitting policy is denied by default. Omitting write policies on a read-only or immutable table is the intended design, not an omission — see "Critical rule: on immutable tables, block all direct writes" below.
-- Policy predicates and `SECURITY INVOKER` function row filters call `(select auth.uid())` / `(select is_admin())`, never bare `auth.uid()` / `is_admin()` (Supabase advisor lint 0003 `auth_rls_initplan`; https://supabase.com/docs/guides/database/postgres/row-level-security#call-functions-with-select). Null-guards (`IF auth.uid() IS NULL THEN RAISE`) and per-row trigger comparisons (e.g. `IF auth.uid() = NEW.student_id`) stay bare. Predicates quoted in these docs may show the bare spelling that preceded #1414 (migrations `20261017000100`–`20261017000400`); live policies and `SECURITY INVOKER` row filters are wrapped. Write new predicates wrapped.
-- Enrolment gate: students read only subjects of courses they are enrolled in. New reference-data SELECT paths filter on `private.accessible_subject_ids()` (RESTRICTIVE policy, or `IN (SELECT private.accessible_subject_ids())` in a SECURITY DEFINER body); every authenticated `quiz_sessions` insert, and any `deleted_at` NOT NULL → NULL revive (`resume_saved_quiz`; a student's direct UPDATE is already refused by `students_update_sessions`), passes `trg_quiz_sessions_enforce_enrolment` / `_revive` (`not_enrolled`; no-op when `auth.uid()` IS NULL); `start_exam_session`, `start_discovery`, `start_vfr_rt_exam_session`, `start_quiz_session` and `start_internal_exam_session` also raise `not_enrolled` before any subject-scoped read, and `start_quiz_session` counts a hidden question as invalid, so their errors reveal nothing about a hidden subject or question (migs `20261028000700`–`20261028001100`). `question_comments` follow question visibility (org + enrolment); authors keep their own rows (mig `20261028000400`, Decision 165). `exam_configs` follow enrolment (mig `20261028000600`, Decision 167). Admin/instructor exempt (Decision 162).
-- Active-caller gate: a deactivated caller (`users.deleted_at` set) holding a live JWT reads no student-owned rows. New SELECT-restricting policies are `AS RESTRICTIVE FOR SELECT TO authenticated USING ((select private.is_active_user()))`; new functions: R-FN-04. Existing inline `EXISTS` / `PERFORM` gates stay inline (Decision 151).
+- Policy predicates and row filters of `SECURITY INVOKER` functions: R-ACCESS-03 (Supabase advisor lint 0003 `auth_rls_initplan`; https://supabase.com/docs/guides/database/postgres/row-level-security#call-functions-with-select). Predicates quoted in these docs may show the bare spelling that preceded #1414 (migrations `20261017000100`–`20261017000400`); live policies and `SECURITY INVOKER` row filters are wrapped.
+- Enrolment gate: R-ACCESS-08. Every authenticated `quiz_sessions` insert, and any `deleted_at` NOT NULL → NULL revive (`resume_saved_quiz`; a student's direct UPDATE is already refused by `students_update_sessions`), passes `trg_quiz_sessions_enforce_enrolment` / `_revive` (`not_enrolled`; no-op when `auth.uid()` IS NULL); `start_exam_session`, `start_discovery`, `start_vfr_rt_exam_session`, `start_quiz_session` and `start_internal_exam_session` also raise `not_enrolled` before any subject-scoped read, and `start_quiz_session` counts a hidden question as invalid, so their errors reveal nothing about a hidden subject or question (migs `20261028000700`–`20261028001100`). `question_comments` follow question visibility (org + enrolment); authors keep their own rows (mig `20261028000400`, Decision 165). `exam_configs` follow enrolment (mig `20261028000600`, Decision 167).
+- Active-caller gate: R-ACCESS-06; new functions: R-FN-04. Existing inline `EXISTS` / `PERFORM` gates stay inline (Decision 151).
 
 ### Required Policy Pattern
 
 ```sql
--- Enable RLS on every table (non-negotiable)
+-- Enable RLS on every table (non-negotiable, R-ACCESS-01). The owner role postgres
+-- has BYPASSRLS, so FORCE has no effect today.
 ALTER TABLE table_name ENABLE ROW LEVEL SECURITY;
 ALTER TABLE table_name FORCE ROW LEVEL SECURITY;
 
 -- Tenant isolation policy — for ORG-SCOPED tables only: those carrying an
 -- organization_id whose rows every member of the org may legitimately read,
 -- or, for the tenant root organizations itself, keyed on its own id (it has
--- no organization_id column). FOR SELECT is the DEFAULT.
+-- no organization_id column). FOR SELECT is the ONLY form (R-ORG-04).
 -- NOT a universal template. The per-student tables have never carried a
 -- tenant_isolation policy, and two of the three scope reads to the CALLING
 -- STUDENT rather than the organisation. student_responses is the exception and
@@ -156,16 +159,16 @@ ALTER TABLE table_name FORCE ROW LEVEL SECURITY;
 -- No table in public currently carries an unqualified (FOR ALL) tenant policy,
 -- and adding one is a defect on sight — see the two grounds below the block.
 CREATE POLICY "tenant_isolation" ON table_name
-  FOR SELECT
+  FOR SELECT TO authenticated
   USING (
     organization_id = (
       SELECT organization_id FROM users WHERE id = (select auth.uid())
     )
   );
 
--- ⚠️ The unqualified form below is FOR ALL — it opens the RLS path for
---    same-tenant INSERT, UPDATE and DELETE, and is an EXCEPTION requiring
---    explicit justification. RLS only PERMITS: the caller must ALSO hold the
+-- ❌ WRONG: the unqualified form below is FOR ALL — it opens the RLS path for
+--    same-tenant INSERT, UPDATE and DELETE (R-ACCESS-02, R-ORG-04).
+--    RLS only PERMITS: the caller must ALSO hold the
 --    table-level privilege, which is a separate layer and not something a
 --    policy grants. Do not read that as a mitigation here — `authenticated`
 --    was measured on production 2026-08-20 to hold INSERT/UPDATE/DELETE on
@@ -175,12 +178,10 @@ CREATE POLICY "tenant_isolation" ON table_name
 --    both roles' table privileges: `anon` now holds NO privilege on any public
 --    table. `authenticated` holds only the table commands that a permitting
 --    RLS policy allows — every other INSERT/UPDATE/DELETE was REVOKEd. A new postgres-owned table defaults to `anon` nothing and
---    `authenticated` SELECT only; a migration adding a write path must GRANT
---    it explicitly. Migration `20260925000400` (#1367 part B2): `anon` and
+--    `authenticated` SELECT only. A write path: R-ACCESS-05. Migration `20260925000400` (#1367 part B2): `anon` and
 --    PUBLIC hold EXECUTE on no public function. A new postgres-owned
 --    function defaults to `authenticated` EXECUTE and nothing for `anon`.
---    Use it ONLY when same-tenant users are genuinely meant to write the table
---    directly, which NO table in this schema currently does. It is wrong when:
+--    It is wrong on both kinds of table:
 --      • the table has is_admin()-gated write policies → the OR-ed FOR ALL
 --        supplies a second, weaker write path and the role gate never binds
 --      • the table has no intended user-scoped write path — including one that
@@ -202,6 +203,8 @@ CREATE POLICY "tenant_isolation" ON table_name
 --     )
 --   );
 ```
+
+Rule: R-ORG-04, `.claude/skills/security/organisation-rules.md`. It covers each organisation-wide policy, whatever its name.
 
 **`tenant_isolation` is `FOR SELECT`. Two independent grounds, and one invariant.** A
 `CREATE POLICY` with no `FOR` clause is `FOR ALL`: it governs SELECT, INSERT, UPDATE and
@@ -228,8 +231,7 @@ per-command rule above, not a gap.
 created that way in `20260311000001_initial_schema.sql`; `users` was re-emitted as
 `users_select` (`20260311000004`, `20260312000012`, which are also what dropped its
 `tenant_isolation`) and later gained `users_update_own` (`20260326000056`), `questions` was
-narrowed under ground (a), and the remaining four under ground (b) (two since replaced by `20261027000100`). A new unqualified tenant policy is a
-defect on sight — see the template above, which now leads with the `FOR SELECT` form.
+narrowed under ground (a), and the remaining four under ground (b) (two since replaced by `20261027000100`). A new one: R-ORG-04.
 
 Resulting policy set for `questions` (ground (a)):
 
@@ -259,13 +261,11 @@ INVOKER reader of it must filter `deleted_at` explicitly rather than relying on 
 ### Role-Scoped Policies (where needed)
 
 ```sql
--- Users table: SELECT only. No UPDATE policy exists by design.
--- RLS controls rows, not columns — a blanket UPDATE policy would let
--- students change their own role/organization_id (privilege escalation).
--- If profile editing is needed, use a SECURITY DEFINER RPC that accepts
--- only safe fields (full_name, avatar_url, etc.).
+-- Policies from before R-ACCESS-02: #2304. A new policy names its role with TO.
+-- Users table: policies users_select and users_update_own. RLS controls rows, not
+-- columns, so the two layers below limit the fields a user can change (R-ACCESS-07).
 -- Defense-in-depth layer 1 (mig 041): trg_protect_users_sensitive_columns blocks role/org/deleted_at
---   changes for non-service-role connections even if an UPDATE policy is added.
+--   changes for non-service-role connections under any UPDATE policy.
 -- Defense-in-depth layer 2 (mig 090, #773): authenticated role holds UPDATE (full_name) only —
 --   REVOKE UPDATE ON users FROM authenticated + GRANT UPDATE (full_name) TO authenticated.
 --   A direct UPDATE users SET role='admin' returns 42501 before the trigger or RLS fires.
@@ -296,6 +296,7 @@ CREATE POLICY "students_read_responses" ON student_responses
 -- at all. They are redundant belt-and-braces, and they would NOT save you if a permitting
 -- UPDATE policy were ever added alongside them. To genuinely override a permitting policy
 -- you need `AS RESTRICTIVE` (which these are not). Same permissive-OR mechanism as migration 20260809000100.
+-- Do not add a new policy of this form (R-ACCESS-02).
 CREATE POLICY "responses_no_update" ON student_responses
   FOR UPDATE USING (false);
 
@@ -315,9 +316,9 @@ Immutable tables (`student_responses`, `quiz_session_answers`, `audit_events`) m
 Enrolment census (migration `20261028000100`, #1637): `easa_subjects_select_enrolled`, `easa_topics_select_enrolled`, `easa_subtopics_select_enrolled`, `questions_select_enrolled` — `USING (… IN (SELECT private.accessible_subject_ids()))`; `exam_configs_select_enrolled` (mig `20261028000600`, Decision 167). Same `pg_policies` query lists them.
 
 ```sql
--- ✅ CORRECT — SELECT only; INSERT blocked
+-- ✅ CORRECT form for a new policy — SELECT only; INSERT blocked
 CREATE POLICY "students_read_answers" ON quiz_session_answers
-  FOR SELECT
+  FOR SELECT TO authenticated
   USING (session_id IN (SELECT id FROM quiz_sessions WHERE student_id = (select auth.uid())));
 
 -- INSERT is denied by having NO INSERT policy at all — that is the whole mechanism.
@@ -351,27 +352,19 @@ CREATE POLICY "students_own_answers" ON quiz_session_answers
 **Critical rule:** On immutable tables, block all direct writes. A write command is denied when NO permissive policy permits it — so the reliable form is a `FOR SELECT` read policy and no write policy at all:
 - `FOR SELECT` — allow reads only; grant no permitting INSERT/UPDATE/DELETE policy
 
-A permissive `WITH CHECK (false)` / `USING (false)` policy does **not** block anything — it matches zero rows, so the outcome is identical to having no policy at all. It is belt-and-braces, not a guard, and would not stop a permitting policy added beside it: an unqualified (`FOR ALL`) `tenant_isolation` on the same table permits the write regardless. To deny a command *on top of* an existing permitting policy you need a RESTRICTIVE policy — `AS RESTRICTIVE ... WITH CHECK (false)` for INSERT, `AS RESTRICTIVE ... USING (false)` for UPDATE/DELETE (the per-command clause rule above binds RESTRICTIVE policies exactly as it binds permissive ones) — which is AND-ed rather than OR-ed.
+A permissive `WITH CHECK (false)` / `USING (false)` policy does **not** block anything — it matches zero rows, so the outcome is identical to having no policy at all. A new one: R-ACCESS-02. It is belt-and-braces, not a guard, and would not stop a permitting policy added beside it: an unqualified (`FOR ALL`) `tenant_isolation` on the same table permits the write regardless. To deny a command *on top of* an existing permitting policy you need a RESTRICTIVE policy — `AS RESTRICTIVE ... WITH CHECK (false)` for INSERT, `AS RESTRICTIVE ... USING (false)` for UPDATE/DELETE (the per-command clause rule above binds RESTRICTIVE policies exactly as it binds permissive ones) — which is AND-ed rather than OR-ed.
 
 Write operations go only through SECURITY DEFINER RPCs that enforce business logic.
 
 ### RLS Verification Checklist
-Before any migration is merged, run:
+Before any migration is merged, run the `Derive:` query of each R-ACCESS and R-ORG rule that the migration touches (`.claude/skills/supabase-rls/access-rules.md`, `.claude/skills/security/organisation-rules.md`). For R-ACCESS-01, every table shows `true` in both columns. Then read the policies:
 ```sql
--- Verify RLS is enabled
-SELECT tablename, rowsecurity, forcerowsecurity
-FROM pg_tables
-WHERE schemaname = 'public'
-ORDER BY tablename;
--- Every row must show: rowsecurity = true, forcerowsecurity = true
-
 -- Verify policies exist and have FOR clauses
 SELECT tablename, policyname, cmd, qual, with_check
 FROM pg_policies
 WHERE schemaname = 'public'
 ORDER BY tablename, policyname;
--- For immutable tables: every policy must have a specific cmd (SELECT, INSERT, UPDATE, DELETE)
--- Never a policy with cmd = NULL (that's ALL operations!)
+-- Every policy has a specific cmd (SELECT, INSERT, UPDATE, DELETE), never ALL (R-ACCESS-02)
 ```
 
 ### Red-Team Testing
@@ -384,9 +377,11 @@ The adversarial specs exploit cross-tenant access, RLS bypass, session forgery, 
 
 ### Multiple Permissive SELECT Policies — RPCs Must Scope Explicitly
 
-`public.counted_student_responses` (mig `20261130000850`) is `security_invoker`: the explicit `student_id = (select auth.uid())` scope in readers stays load-bearing through it. A non-invoker view over a student table is forbidden (it runs as owner and returns every org's rows).
+`public.counted_student_responses` (mig `20261130000850`) is `security_invoker`: the explicit `student_id = (select auth.uid())` scope in readers stays load-bearing through it. Views: R-ACCESS-04.
 
-PostgreSQL combines multiple **permissive** RLS policies with **OR**. When a table carries more than one permissive `SELECT` policy — typically a narrow per-user policy plus a broader role policy — RLS alone does **not** restrict a read to the calling user. A `SECURITY INVOKER` or `SECURITY DEFINER` function meant to return the **caller's own** rows from such a table MUST add an explicit predicate: `WHERE <owner_col> = (select auth.uid())`, or `WHERE <owner_col> = p_student_id` PAIRED WITH an `auth.uid() = p_student_id` identity guard. The identity guard on its own only validates the parameter — a query keyed on a session id or record id still reads whatever RLS allows, which is the whole defect. The explicit filter is load-bearing, not redundant.
+Rule: R-ORG-05, `.claude/skills/security/organisation-rules.md`. It holds the filter forms and the exemptions.
+
+PostgreSQL combines multiple **permissive** RLS policies with **OR**. When a table carries more than one permissive `SELECT` policy — typically a narrow per-user policy plus a broader role policy — RLS alone does **not** restrict a read to the calling user. The explicit filter of R-ORG-05 is load-bearing, not redundant: a query keyed on a session id or record id still reads whatever RLS allows, which is the whole defect.
 
 **Why:** `student_responses` has both `students_read_responses` (`student_id = (select auth.uid())`) and `instructors_read_students` (org + admin). `get_student_mastery_stats` (SECURITY INVOKER) aggregated it relying on RLS, so an admin caller received **every** student's counts instead of their own (#540 / red-team BW3). Fix: explicit `WHERE sr.student_id = (select auth.uid())` in the numerator CTE.
 
@@ -399,8 +394,6 @@ SELECT tablename, count(*) FROM pg_policies
 WHERE schemaname = 'public' AND cmd IN ('SELECT','ALL') AND permissive = 'PERMISSIVE'
 GROUP BY tablename HAVING count(*) > 1;
 ```
-
-**Migration discipline:** when porting a client-side Supabase query to an RPC, replicate the old query's explicit ownership filters (`.eq('student_id', userId)`) in SQL — do not assume RLS subsumes them. Admin/org-wide RPCs behind an `is_admin()` gate are intentionally broad and exempt.
 
 Verified repo-wide at promotion (2026-05-26): the only offender was `get_student_mastery_stats` (fixed); all other per-caller readers (`get_daily_activity`, `get_subject_scores`, `list_my_*`, report RPCs) already carry explicit `auth.uid()` scoping.
 
@@ -567,131 +560,48 @@ While the caller has a live exam, old answers and explanations are closed in the
 
 ## 5. Service Role Key
 
-The service role key **bypasses RLS entirely**. It must never reach a browser.
+The service role key **bypasses RLS entirely**. Rule: R-SECRET-03, `.claude/skills/security/SKILL.md`. Which app code may use it: R-ORG-02, `.claude/skills/security/organisation-rules.md`.
 
 | Key | Where it lives | Who can use it |
 |-----|---------------|----------------|
 | `SUPABASE_ANON_KEY` | `NEXT_PUBLIC_SUPABASE_ANON_KEY` — safe in browser | Client-side Supabase queries (subject to RLS) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-only env var, never `NEXT_PUBLIC_` | Server Actions, migration scripts, import tool only |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only env var, never `NEXT_PUBLIC_` | App code: only as R-ORG-02 permits. Outside app code: scripts, tests and CI |
 
-```ts
-// packages/db/src/admin.ts — server-only, never import in client components
-import { createClient } from '@supabase/supabase-js'
-
-if (typeof window !== 'undefined') {
-  throw new Error('admin client must not be used in the browser')
-}
-
-export const adminClient = createClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!  // no NEXT_PUBLIC_ prefix
-)
-```
+The client: `packages/db/src/admin.ts`.
 
 ---
 
 ## 6. Security Headers
 
-Configure in `apps/web/next.config.ts`:
+Rule: R-HDR-01, `.claude/skills/security/SKILL.md`. Values: `apps/web/next.config.ts`.
 
-```ts
-const isDev = process.env.NODE_ENV !== 'production'
-function isLocalHttpSupabaseUrl(raw: string | undefined): boolean {
-  if (!raw) return false
-  try {
-    const { protocol, hostname } = new URL(raw)
-    return protocol === 'http:' && (hostname === 'localhost' || hostname === '127.0.0.1')
-  } catch {
-    return false
-  }
-}
-
-// Allow http localhost / 127.0.0.1 in production builds that target local Supabase (E2E CI)
-const isLocalSupabase = isLocalHttpSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL)
-const allowLocal = isDev || isLocalSupabase
-
-const securityHeaders = [
-  { key: 'X-DNS-Prefetch-Control',    value: 'on' },
-  { key: 'X-Frame-Options',           value: 'DENY' },
-  { key: 'X-Content-Type-Options',    value: 'nosniff' },
-  { key: 'Referrer-Policy',           value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy',        value: 'camera=(), microphone=(), geolocation=()' },
-  {
-    key: 'Strict-Transport-Security',
-    value: 'max-age=63072000; includeSubDomains; preload',
-  },
-  {
-    key: 'Content-Security-Policy',
-    value: [
-      "default-src 'self'",
-      // Development: allows unsafe-eval for Next.js HMR
-      // Local Supabase: allows localhost connections (dev + E2E CI with local target)
-      // Production (remote): blocks unsafe-eval and localhost, allows Supabase only
-      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
-      "style-src 'self' 'unsafe-inline'",
-      `img-src 'self' data: blob: https://*.supabase.co${allowLocal ? ' http://localhost:* http://127.0.0.1:*' : ''}`,
-      "font-src 'self'",
-      `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.ingest.sentry.io https://*.ingest.de.sentry.io${allowLocal ? ' http://localhost:* http://127.0.0.1:* ws://localhost:*' : ''}`,
-      "worker-src 'self' blob:",
-      "frame-ancestors 'none'",
-    ].join('; '),
-  },
-]
-```
-
-**Per-route override.** `/auth/set-password` carries `Referrer-Policy: no-referrer` (second `headers()` entry in `apps/web/next.config.ts`; the last matching entry wins) so the `token_hash` query does not leak via `Referer`; `headers()` returns the global group plus this override.
-
-**Edge Middleware responses (3xx redirects, 4xx/5xx errors).** Next.js `headers()` only applies to routed responses; middleware-emitted responses bypass it. `apps/web/proxy.ts` re-emits the static headers on every response it BUILDS ITSELF, via `applySecurityHeaders` (the `res.headers.set` block at the top of the file; read it rather than trusting a count here, since a new header joins it). Coverage is complete and rests on a funnel, not on repetition: every redirect exit returns through the shared `redirectWithCookies` helper, which applies them once. The invariant to preserve is therefore the funnel — a hand-built `NextResponse` that bypasses `redirectWithCookies` must call `applySecurityHeaders` itself or it ships with no CSP and no HSTS. Those responses get a **reduced CSP** of `default-src 'none'; frame-ancestors 'none'` (not the full routed-response CSP). The reduction is intentional: no scripts execute on a 3xx/4xx/5xx, so locking `default-src` to `'none'` is at least as strict as the routed policy and prevents accidental subresource loading on error pages. `frame-ancestors 'none'` matches the routed CSP so legacy browsers ignoring `default-src` still see the framing deny intent. The red-team spec `apps/web/e2e/redteam/header-validation.spec.ts` asserts both response classes; do not assume routed-response CSP rules apply to middleware responses when reviewing security changes.
+Next.js `headers()` covers routed responses only. `apps/web/proxy.ts` sets the headers on each response that it builds, with `applySecurityHeaders`.
 
 ---
 
 ## 7. Input Validation
 
-**Rule: Validate at every trust boundary. Trust nothing from the client.**
+**Rules:** R-INPUT-01 to R-INPUT-08, `.claude/skills/security/input-rules.md`.
 
-- All Server Actions must validate input with Zod before touching the database. Use `safeParse()` or wrap `.parse()` in try/catch — bare `.parse()` throws a `ZodError` that escapes the typed return contract.
-- All Route Handlers must validate body, query and path params with Zod
-- Never use `as SomeType` to cast unvalidated external data
-- Escape `%`, `_` and `\` before interpolating user input into `.ilike()` / `.like()` calls, and map `*` to `_` (PostgREST rewrites `*` to `%` and it cannot be escaped) — via `escapeLike()`. This is not SQL injection (PostgREST parameterizes), but it keeps `%` and `_` from broadening query scope; `*` matches one character.
-- **`start_quiz_session.p_question_ids` array cap** — `start_quiz_session` enforces a 500-element cap at the DB layer (`too_many_questions`, mig 086 / #275). The Server Action Zod schema enforces the same cap so a direct RPC caller cannot bypass it to mount a resource-exhaustion attack.
-
-```ts
-// Pattern for every Server Action
-'use server'
-import { z } from 'zod'
-
-const CheckAnswerSchema = z.object({
-  questionId: z.uuid(),
-  sessionId:  z.uuid(),
-  selectedOptionId: z.enum(['a', 'b', 'c', 'd']),
-})
-
-export async function checkAnswer(raw: unknown) {
-  const parsed = CheckAnswerSchema.safeParse(raw)
-  if (!parsed.success) return { success: false, error: 'Invalid input' }
-  // ... proceed with parsed.data only
-}
-```
+- **`start_quiz_session.p_question_ids` array cap** — `start_quiz_session` enforces a 500-element cap at the DB layer (`too_many_questions`, mig 086 / #275).
 
 ### Route Handler reads
 
-Client-initiated reads (after render, on interaction or focus, polling) are GET Route Handlers (`route.ts`). Not covered: `apps/web/app/auth/**` handlers, webhooks, and `apps/web/app/api/version/route.ts` (public, returns no user data). Derive the set: `find apps/web/app/api -name route.ts -not -path 'apps/web/app/api/version/route.ts'`. Every Route Handler read:
+**Rules:** R-ENTRY-01 to R-ENTRY-03, `.claude/skills/security/entry-rules.md`. Input: R-INPUT-01. This section holds the facts of single handlers.
 
-1. GET only, no side effects.
+Derive the set of app reads: `find apps/web/app/api -name route.ts -not -path 'apps/web/app/api/version/route.ts'`.
+
+1. Side effects.
    Exception: `/api/internal-exam/entry-status` calls `list_my_active_internal_exam_codes`, whose body runs `private.close_expired_sittings(v_org)` (each call closes at most 3 day-ended sittings, `FOR UPDATE SKIP LOCKED`; each close of an open sitting also settles up to 25 overdue attempts via `private.settle_overdue_internal_attempts`; the only write the handler permits).
    `/api/internal-exam/session-status`: no exception; reads the caller's own `quiz_sessions` row by `?sessionId` (user client, explicit `student_id` predicate); 404 for absent, foreign, soft-deleted and non-`internal_exam` rows.
    `/api/quiz/session-answer`: no exception; `get_quiz_progress` RPC by `?sessionId` (user client), filtered to `?questionId` in the handler; returns the caller's own answer for that question and the RPC's status (`saved` for a saved session, `discarded` for another soft-deleted one); answers of an ended or soft-deleted session are blanked while an internal exam is live; 404 for absent, foreign, Discovery or inactive-caller sessions.
-2. Lives outside the `proxy.ts` matcher (e.g. `apps/web/app/api/**`). Calls `verifySessionUser()` first; returns 401 JSON when unauthenticated. Then enforces, itself, the two gates `proxy.ts` applies to `/app/*` by redirect (recovery and consent; the live-exam block is not repeated here), returning 403 JSON instead: the `__recovery_pending` cookie is `1`, or the `__consent_u` cookie (`CONSENT_COOKIE`) does not equal `buildConsentCookieValue(userId)` (`apps/web/lib/consent/check-consent.ts`). `entry-status`: the client reloads the page once on a 403, after two consecutive 401s, or when the list gains a sitting code. `session-status` client reload: Decision 301. `/api/quiz/comments`: the client never reloads; a 401 or 403 shows an error text. `/api/quiz/topics`: a 401 or 403 shows the failed state; the client reloads only when the student clicks Try again. Never delegated to `proxy.ts`.
-3. Parses query and path params with Zod `safeParse`; returns 400 on failure.
-4. Applies the same answer-stripping as the equivalent RPC (§4).
-5. Applies the same active-user gate, tenant scope (§13) and soft-delete filter as the equivalent RPC.
-6. Returns sanitized errors; never `error.message`.
-7. No CORS headers; `Cache-Control: private, no-store`; no `force-static`.
-8. Ships a co-located `*.integration.test.ts` per `.from()` / `.rpc()` site.
+2. Gates. `guardRouteRequest()` answers 401 with no identity and 403 at the recovery or consent gate: the `__recovery_pending` cookie is `1`, or the `__consent_u` cookie (`CONSENT_COOKIE`) does not equal `buildConsentCookieValue(userId)` (`apps/web/lib/consent/check-consent.ts`). `entry-status`: the client reloads the page once on a 403, after two consecutive 401s, or when the list gains a sitting code. `session-status` client reload: Decision 301. `/api/quiz/comments`: the client never reloads; a 401 or 403 shows an error text. `/api/quiz/topics`: a 401 or 403 shows the failed state; the client reloads only when the student clicks Try again.
 
 ---
 
 ## 8. Secret Management
+
+**Rules:** R-SECRET-01 to R-SECRET-04, `.claude/skills/security/SKILL.md`.
 
 | Environment | Secret location |
 |-------------|----------------|
@@ -701,15 +611,13 @@ Client-initiated reads (after render, on interaction or focus, polling) are GET 
 
 **`.gitignore`:** `.env*` except `.env.example`, plus `*.pem` and `*.key`. Derive: `git check-ignore -v <path>`.
 
-- **NEVER** commit `.env*` files — `.gitignore` ignores them (except `.env.example`); no pre-commit hook scans for secrets
-
 **No pre-commit secret scan.** Pushes are checked by:
 - the pre-push security-auditor (`.claude/hooks/run-security-auditor.sh`), fail-closed. An LLM review, not
   a scan: above `MAX_DIFF_LINES` in total it reviews, per pushed ref, only security-path globs (a ref with none: its stat), each ref truncated to an equal share of the cap, plus up to 200 added lines per push from any file that match a key-like pattern (path + line only). At any size, it also reads up to 50 key-like lines that a pushed commit added and the net diff does not hold at that path, and the `.env` paths (not `.env.example`) that pushed commits add or modify. Unquoted values (`SECRET_KEY=abc…`) match no pattern. Its secret-literal grep
   runs only when the LLM call times out or fails: `grep -n 's[k]_live_' .claude/hooks/run-security-auditor.sh`.
   Scope: the whole branch of each pushed ref (`origin/master...<sha>`, shas from git's pre-push stdin via `use_stdin: true` in `lefthook.yml`); the hook never fetches, so origin/master freshness relies on `git fetch origin` (/fullpush § Actions step 5b).
 - GitHub secret scanning with push protection: `gh api repos/okpilot/lmsplus_v2 -q .security_and_analysis`.
-- `Secret Scan` CI check (gitleaks, `.gitleaks.toml` custom rules; every PR (its commits), every push to master, weekly, manual). `.gitleaksignore` holds history-only fingerprints of test fixtures. PR scans use master's `.gitleaks.toml`/`.gitleaksignore`; inline `gitleaks:allow` is ignored. A new false positive is allowlisted by path or regex in `.gitleaks.toml` (master's copy applies to PR scans), never by a `.gitleaksignore` fingerprint.
+- `Secret Scan` CI check (gitleaks, `.gitleaks.toml` custom rules; every PR (its commits), every push to master, weekly, manual). `.gitleaksignore` holds history-only fingerprints of test fixtures. PR scans use master's `.gitleaks.toml`/`.gitleaksignore`; inline `gitleaks:allow` is ignored. A new false positive: R-SECRET-02.
 - The CI reviewer's `no-secrets` check (`.github/review/security-rules.md`) on every PR into master. Fork and Dependabot PRs get no CI reviewer run (no secret).
 
 ### Details of an Open Security Gap
@@ -723,22 +631,19 @@ Configure in Supabase dashboard (Auth → Rate Limits):
 
 | Endpoint | Limit |
 |----------|-------|
-| Sign-in attempts | Prod: Supabase dashboard (Auth → Rate Limits); local: 30 per 5 min per IP (`supabase/config.toml` `sign_in_sign_ups`) |
+| Sign-in with a password (one limit with the token refreshes) | Prod: Supabase dashboard (Auth → Rate Limits, `rate_limit_token_refresh`); local: 150 per 5 min per IP (`supabase/config.toml` `token_refresh`) |
 | Password reset | 3 per hour per account, enforced in-app via Auth `app_metadata` (Decision 103) |
 | Token verification | Prod: 20 per 5 min per IP (`rate_limit_verify`, Decision 152); local: 30 (`token_verifications`) |
 
-Proxy-level limiting (add to `apps/web/proxy.ts`):
-```ts
-// Use Vercel's built-in rate limiting or upstash/ratelimit for:
-// - /api/* routes: 60 req/min per IP
-// - /auth/* routes: 5 req/min per IP
-```
+Rule: R-AUTH-09, `.claude/skills/security/sign-in-rules.md`.
 
 ---
 
 ## 10. Audit Log
 
 Compliance requires attendance, progress test scores, and final exam results to be auditable by a CAA inspector.
+
+**Rules:** R-LOG-01 and R-LOG-02, `.claude/skills/security/SKILL.md`.
 
 ### Audit Events Table
 
@@ -779,6 +684,8 @@ CREATE POLICY audit_read_admins ON audit_events
 
 ### Required Event Types
 
+The one list of R-LOG-01.
+
 | Event | Trigger |
 |-------|---------|
 | `student.login` | Successful email + password sign-in (via `record_login()` RPC, 60s rate-limited) |
@@ -789,6 +696,7 @@ CREATE POLICY audit_read_admins ON audit_events
 | `user.enrolments_changed` | An admin replaces a user's course enrolments (via `set_user_enrolments()` RPC, migrations `20261027000100`, `20261028000500`; metadata `{added, removed, sessions_ended, saved_cleared}`; none when the set is unchanged and the sweep ended nothing) |
 | `user.login_instructions_sent` | Admin sends/resends login instructions (set-password link) to a student or instructor (via `record_login_instructions_sent()` RPC, migration `20260925000100`) |
 | `quiz_session.started` | Student begins any quiz mode |
+| `discovery.started` | Student starts Study mode (`start_discovery()`; no metadata) |
 | `quiz_session.saved` | Student parks an open practice quiz (`save_quiz_for_later`; none on an idempotent re-save) |
 | `quiz_session.resumed` | Student resumes a saved quiz or re-opens their own open practice quiz (`resume_saved_quiz`; metadata `already_active`) |
 | `quiz_session.saved_discarded` | Student discards a saved quiz (`discard_saved_quiz`) |
@@ -796,7 +704,11 @@ CREATE POLICY audit_read_admins ON audit_events
 | `exam.started` | Mock exam begins |
 | `exam.completed` | Mock exam ends (score + pass/fail recorded) |
 | `exam.expired` | Mock exam past deadline auto-completed (Layer 1) |
+| `vfr_rt_exam.started` | VFR RT exam begins (`start_vfr_rt_exam_session()`; metadata `{subject_id, total_questions, parts}`) |
+| `vfr_rt_exam.completed` | VFR RT exam submitted (`finish_quiz_session()`) |
+| `vfr_rt_exam.expired` | VFR RT exam ended past its deadline (`finish_quiz_session()` or `complete_overdue_exam_session()`) |
 | `internal_exam.code_issued` | Admin issues a sitting code (`issue_sitting_exam_codes`); legacy rows only for pre-2e codes (`issue_internal_exam_code` dropped, mig `20261119000100`) |
+| `internal_exam.code_emailed` | A code email is sent (`record_internal_exam_code_emailed()`; metadata `{student_id, subject_id}`) |
 | `internal_exam.started` | Student consumes a code; new `internal_exam` session created; metadata carries `sitting_id`, `sitting_entry_id` (null for legacy codes) |
 | `internal_exam.completed` | Internal-exam session submitted (score + pass/fail recorded) |
 | `internal_exam.expired` | Internal-exam session ended past deadline (Layer 1) or via admin void of an active session |
@@ -832,11 +744,13 @@ CREATE POLICY audit_read_admins ON audit_events
 | `exam_sitting.entries_added` | `add_exam_sitting_entries()`; metadata counts only `{added, skipped_existing, skipped_not_candidate, skipped_deactivated, skipped_not_enrolled, skipped_passed, skipped_entered_elsewhere, skipped_attempt_running}`; written also when `added` is 0 |
 | `exam_sitting.notice_emailed` | `record_exam_sitting_notice()`; one row per id, metadata `{kind, code_id or entry_id, student_id}` |
 
-`internal_exam.code_issued` for a sitting code (`issue_sitting_exam_codes()`) carries metadata `{sitting_id, entry_id, subject_id, student_id, expires_at}`; no `code` key, ever. `internal_exam.code_voided` gains reasons `sitting_closed`, `sitting_cancelled`, `entry_removed`, `passed_elsewhere`, `reissued_after_expiry`, `attempt_ended_technical`, plus the admin's free-text reason (1–500 chars, those six tokens refused with `invalid_input`) from `void_sitting_code` (metadata `{reason, was_consumed, sitting_id, entry_id, student_id, subject_id}`). `exam_sitting.closed` carries an `automatic` flag (true when a lazy read path wrote it); an automatic `exam_sitting.cancelled` carries `automatic: true`, a manual one has no flag.
+`internal_exam.code_issued` for a sitting code (`issue_sitting_exam_codes()`) carries metadata `{sitting_id, entry_id, subject_id, student_id, expires_at}`; no `code` key, ever. `internal_exam.code_voided` gains reasons `sitting_closed`, `sitting_cancelled`, `entry_removed`, `passed_elsewhere`, `reissued_after_expiry`, `attempt_ended_technical`, plus the admin's free-text reason (1–500 chars, those six tokens refused with `invalid_input`) from `void_sitting_code` (metadata `{reason, was_consumed, sitting_id, entry_id, student_id, subject_id}`). `exam_sitting.closed` carries an `automatic` flag (true when a lazy read path wrote it); an automatic `exam_sitting.cancelled` carries `automatic: true`, a manual one has no flag. Typed text in events: R-LOG-01. Reserved reasons: R-INPUT-08.
 
 ### Write-on-read RPCs (sittings, #1777)
 
-`list_exam_sittings`, `get_exam_sitting_summary`, `start_exam_sitting`, `list_my_active_internal_exam_codes` and `list_my_invigilation_sittings` (lazy close), `get_invigilation_sitting` and `list_invigilation_roster` (lazy close, and their own sitting through the core when it is open and day-ended; an effectively cancelled sitting raises `sitting_not_found` before any write to that sitting), `get_exam_sitting_summary` / `get_invigilation_sitting` / `list_invigilation_roster` / `admit_sitting_entry` / `start_exam_sitting` (prune), `get_exam_sitting_summary` / `get_invigilation_sitting` (settle overdue internal-exam attempts), and a lazy or manual close of an open sitting (prune and settle, via `close_exam_sitting_core`), are the only sanctioned write-on-read RPCs; `issue_sitting_exam_codes` is a mutating RPC that also runs the prune first. Idempotency basis: `private.close_exam_sitting_core` is a no-op on closed or cancelled sittings and takes a plain `FOR UPDATE`; `private.close_expired_sittings` selects at most 3 sittings per call with `LIMIT 3 … FOR UPDATE SKIP LOCKED`; `get_exam_sitting_summary`, `get_invigilation_sitting` and `list_invigilation_roster` also close their own requested sitting through the core, so each can close up to 4 per call; a lost write is redone by the next call. `private.settle_overdue_internal_attempts` (locks the sitting row first, EXECUTE revoked from PUBLIC, anon, authenticated) is idempotent by `ended_at IS NULL` plus the session `FOR UPDATE OF qs SKIP LOCKED`, settles at most 25 attempts per call, and only attempts linked to the requested sitting in the caller's org. `start_exam_sitting` run by an instructor invigilator executes the org-wide lazy close (`close_expired_sittings`, up to 3 sittings; actor = each sitting's `started_by`, else `created_by`) and the prune of its own sitting with the instructor as actor.
+Rule and the list of permitted read functions: R-ENTRY-03, `.claude/skills/security/entry-rules.md`. This section holds the locks and actors, also of functions that change data by purpose.
+
+`list_exam_sittings`, `get_exam_sitting_summary`, `start_exam_sitting`, `list_my_active_internal_exam_codes` and `list_my_invigilation_sittings` (lazy close), `get_invigilation_sitting` and `list_invigilation_roster` (lazy close, and their own sitting through the core when it is open and day-ended; an effectively cancelled sitting raises `sitting_not_found` before any write to that sitting), `get_exam_sitting_summary` / `get_invigilation_sitting` / `list_invigilation_roster` / `admit_sitting_entry` / `start_exam_sitting` (prune), `get_exam_sitting_summary` / `get_invigilation_sitting` (settle overdue internal-exam attempts), and a lazy or manual close of an open sitting (prune and settle, via `close_exam_sitting_core`) do housekeeping; `issue_sitting_exam_codes` is a mutating RPC that also runs the prune first. Idempotency basis: `private.close_exam_sitting_core` is a no-op on closed or cancelled sittings and takes a plain `FOR UPDATE`; `private.close_expired_sittings` selects at most 3 sittings per call with `LIMIT 3 … FOR UPDATE SKIP LOCKED`; `get_exam_sitting_summary`, `get_invigilation_sitting` and `list_invigilation_roster` also close their own requested sitting through the core, so each can close up to 4 per call; a lost write is redone by the next call. `private.settle_overdue_internal_attempts` (locks the sitting row first, EXECUTE revoked from PUBLIC, anon, authenticated) is idempotent by `ended_at IS NULL` plus the session `FOR UPDATE OF qs SKIP LOCKED`, settles at most 25 attempts per call, and only attempts linked to the requested sitting in the caller's org. `start_exam_sitting` run by an instructor invigilator executes the org-wide lazy close (`close_expired_sittings`, up to 3 sittings; actor = each sitting's `started_by`, else `created_by`) and the prune of its own sitting with the instructor as actor.
 
 ---
 
@@ -883,7 +797,7 @@ Any Server Action that operates on a quiz session or its questions must verify *
 
 **Enforced in:** the RPCs. `checkAnswer` and `checkNonMcAnswer` run no app-side pre-select: `check_quiz_answer` and `check_non_mc_answer` enforce checks 1–3 in one session lookup and check 4 by raising `question % does not belong to session %`. `finish_quiz_session` takes no question id: it scopes the session by `student_id = auth.uid()` (check 1), raises `session_saved` when `saved_at` is set and `session_discarded` when `deleted_at` is set (check 3), replays the stored result when `ended_at` is set instead of rejecting (check 2), and grades only progress rows in `config.question_ids` (check 4). `saveQuizAnswer`, `saveQuizPosition` and `claimQuizSession` run no app-side pre-select: their RPCs enforce checks 1–3 in `_lock_session_for_progress`; `saveQuizAnswer` and `saveQuizPosition` enforce check 4 by raising `question_not_in_session` (`claimQuizSession` takes no question id).
 
-**Runtime guard:** When reading `config.question_ids` from the DB, use `Array.isArray()` before `.includes()` — the `as unknown as` TypeScript cast provides no runtime guarantee against malformed JSONB.
+**Runtime guard:** When reading `config.question_ids` from the DB, use `Array.isArray()` before `.includes()` — the `as unknown as` TypeScript cast provides no runtime guarantee against malformed JSONB (R-INPUT-03).
 
 ---
 
@@ -898,7 +812,7 @@ Any Server Action that operates on a quiz session or its questions must verify *
 - **No discard.** Server Action `discardQuiz` rejects the modes in `NON_DISCARDABLE_MODES` (`apps/web/app/app/quiz/actions/_discard-guard.ts`). At the DB layer, `students_update_sessions` excludes the same modes from its `USING` (mig `20261015000100`, red-team IE), so a direct PostgREST soft-delete matches 0 rows. The student-side discard button is hidden by mode in the session header. Internal-exam attempts are auditable artefacts and cannot be removed by the student.
 - **No flag during internal exam.** Server Action `toggleFlag` rejects flagging when the caller has an active `internal_exam` session (`ended_at IS NULL AND deleted_at IS NULL`) — derived server-side from the caller's own session, so it holds against a direct call. The runner flag button is hidden by mode, and the internal-exam report drops the flag UI entirely (no `ReportFlagProvider`), so there is no post-exam flag path on that report either. Because the guard is global-per-student (it looks for *any* live internal_exam session, not a specific question), while an internal exam is live *all* flag toggles are rejected — including from a past practice-report tab reachable by URL — a benign, security-positive consequence (the `cannot_flag_internal_exam` sentinel is never surfaced to the user; the client swallows it). Outside a live internal exam, mock-exam and practice flagging are unchanged.
 - **Admin-only issue/void.** `issue_sitting_exam_codes`, `void_sitting_code` and `void_internal_exam_code` gate via `is_admin()` AND org-scope; `void_internal_exam_code` refuses a sitting code unless its attempt is running (Decision 264) (`sitting_code`, mig `20261119000200`). `start_internal_exam_session` requires `code.student_id = auth.uid()` — students cannot redeem another student's code.
-- **Sitting codes (#1777).** Sitting codes are issued only by `issue_sitting_exam_codes` (admin-only, one live code per entry, expiry 23:59:59.999999 UTC of the sitting day); the issue and preview results and the audit rows carry no plaintext code. `list_exam_sitting_roster` (admin-only) and `list_invigilation_roster` (also `email`, admin-only, NULL for instructors; `code_expires_at`, `code_emailed_at` to all staff, Decision 299) return the plaintext code to an admin or the sitting's assigned invigilator (Decision 337), never to another instructor or a student, and only while the code is unvoided and consumed or unexpired. Redemption (`start_internal_exam_session`) is refused unless the sitting is open and its UTC day has not ended (`sitting_not_open`), the entry is admitted (`not_admitted`, mig `20261129000410`; a sitting code requires a declaration version matching the sitting mode: omitted or NULL raises `declaration_required` (mig `20261129000420`), a mismatch `invalid_declaration_version`; `quiz_sessions.declaration_version` / `declaration_accepted_at` have no `authenticated` UPDATE grant) and, checked after the active-session guard (`private.sitting_pass_gate`), the student has not passed the subject (`already_passed`); lock order is sitting `FOR SHARE`, entry `FOR SHARE`, then code `FOR UPDATE`, the start RPC's lock order; every writer that locks the sitting and an entry or code takes the sitting lock first (the legacy `void_internal_exam_code` takes no sitting lock). Cancel is admin-only; start and close are admin or the sitting's invigilator (Decision 274). Start is refused before the sitting's UTC day (`sitting_not_due`). Disabling, soft-deleting or moving (subject or org) an exam config is blocked by `trg_exam_config_sitting_block` while a scheduled or open sitting whose UTC day has not ended uses it (`exam_config_in_use`). Both rosters (`list_exam_sitting_roster`, `list_invigilation_roster`) and the Print codes page (`/app/admin/internal-exams/sittings/{id}/print`: admin-only, 404 unless the sitting is scheduled or open and its UTC day has not ended) are the only sitting-scoped plaintext-code reads besides the email path (`getSittingCodesForEmail` bulk, `getInternalExamCodeForEmail` one code), which reads the plaintext only to email it to its own student; the admin codes tab (`apps/web/app/app/admin/internal-exams/queries.ts`) also reads `code` for every code of the org, sitting codes included. `voidSittingCode` calls `void_sitting_code` (admin-only, audited): it takes the sitting lock (editable sitting only: `sitting_closed`, `sitting_day_ended`) and refuses a consumed code (`code_in_use`), a voided code (`code_voided`) and a code of another sitting (`code_not_found`); it never ends a session. The legacy `void_internal_exam_code` (admin codes tab) takes no sitting lock. It refuses the system tokens (`sitting_closed`, `sitting_cancelled`, `entry_removed`, `reissued_after_expiry`, `passed_elsewhere`, `attempt_ended_technical`) with `invalid_input` (mig `20261119000200`; `attempt_ended_technical` mig `20261130000500`), as `void_sitting_code` does — three notice readers key on `sitting_cancelled`, so free text must not be able to forge one. `voidInternalExamCode` also runs `checkSittingCode` (`apps/web/app/app/admin/internal-exams/actions/sitting-code-guard.ts`) before the RPC as an app-side pre-check that refuses a reserved reason for EVERY code, legacy ones included, before it looks the code up (`RESERVED_VOID_REASONS`, `packages/db/src/schema.ts`).
+- **Sitting codes (#1777).** Sitting codes are issued only by `issue_sitting_exam_codes` (admin-only, one live code per entry, expiry 23:59:59.999999 UTC of the sitting day); the issue and preview results and the audit rows carry no plaintext code. `list_exam_sitting_roster` (admin-only) and `list_invigilation_roster` (also `email`, admin-only, NULL for instructors; `code_expires_at`, `code_emailed_at` to all staff, Decision 299) return the plaintext code to an admin or the sitting's assigned invigilator (Decision 337), never to another instructor or a student, and only while the code is unvoided and consumed or unexpired. Redemption (`start_internal_exam_session`) is refused unless the sitting is open and its UTC day has not ended (`sitting_not_open`), the entry is admitted (`not_admitted`, mig `20261129000410`; a sitting code requires a declaration version matching the sitting mode: omitted or NULL raises `declaration_required` (mig `20261129000420`), a mismatch `invalid_declaration_version`; `quiz_sessions.declaration_version` / `declaration_accepted_at` have no `authenticated` UPDATE grant) and, checked after the active-session guard (`private.sitting_pass_gate`), the student has not passed the subject (`already_passed`); lock order is sitting `FOR SHARE`, entry `FOR SHARE`, then code `FOR UPDATE`, the start RPC's lock order; every writer that locks the sitting and an entry or code takes the sitting lock first (the legacy `void_internal_exam_code` takes no sitting lock). Cancel is admin-only; start and close are admin or the sitting's invigilator (Decision 274). Start is refused before the sitting's UTC day (`sitting_not_due`). Disabling, soft-deleting or moving (subject or org) an exam config is blocked by `trg_exam_config_sitting_block` while a scheduled or open sitting whose UTC day has not ended uses it (`exam_config_in_use`). Both rosters (`list_exam_sitting_roster`, `list_invigilation_roster`) and the Print codes page (`/app/admin/internal-exams/sittings/{id}/print`: admin-only, 404 unless the sitting is scheduled or open and its UTC day has not ended) are the only sitting-scoped plaintext-code reads besides the email path (`getSittingCodesForEmail` bulk, `getInternalExamCodeForEmail` one code), which reads the plaintext only to email it to its own student; the admin codes tab (`apps/web/app/app/admin/internal-exams/queries.ts`) also reads `code` for every code of the org, sitting codes included. `voidSittingCode` calls `void_sitting_code` (admin-only, audited): it takes the sitting lock (editable sitting only: `sitting_closed`, `sitting_day_ended`) and refuses a consumed code (`code_in_use`), a voided code (`code_voided`) and a code of another sitting (`code_not_found`); it never ends a session. The legacy `void_internal_exam_code` (admin codes tab) takes no sitting lock. It refuses the system tokens (`sitting_closed`, `sitting_cancelled`, `entry_removed`, `reissued_after_expiry`, `passed_elsewhere`, `attempt_ended_technical`) with `invalid_input` (mig `20261119000200`; `attempt_ended_technical` mig `20261130000500`), as `void_sitting_code` does (R-INPUT-08) — three notice readers key on `sitting_cancelled`, so free text must not be able to forge one. `voidInternalExamCode` also runs `checkSittingCode` (`apps/web/app/app/admin/internal-exams/actions/sitting-code-guard.ts`) before the RPC as an app-side pre-check that refuses a reserved reason for EVERY code, legacy ones included, before it looks the code up (`RESERVED_VOID_REASONS`, `packages/db/src/schema.ts`).
 
 ### Known residual exam-mode vectors (red-team AJ: document-only / AL: constraint-enforced)
 
@@ -913,7 +827,7 @@ These two **LOW-severity** vectors from the exam-mode red-team review (issue #51
 
 ### Privilege-Layer Column REVOKE/GRANT (Defense-in-Depth)
 
-**Rule:** Answer-key columns on questions are critical — they must never be exposed to students. RLS cannot restrict columns, only rows. Apply Postgres privilege layer as a second defense:
+**Rule:** R-ACCESS-10, `.claude/skills/supabase-rls/access-rules.md`. Answer-key columns on questions are critical — they must never be exposed to students. RLS cannot restrict columns, only rows. Apply Postgres privilege layer as a second defense:
 
 ```sql
 -- Questions table answer-key columns (mig 094, mig 111):
@@ -1041,21 +955,21 @@ We store student PII: email address, full name, learning history, exam scores.
 
 ## 13. Tenant Scoping (Auth ≠ Scope)
 
-**Rule: After `verifySessionUser()` / `requireAuthUser()` / `requireAdmin()`, scope every query and mutation to the actor's tenant ID (`student_id` or `organization_id`). Authentication confirms identity; it does not scope the data set.**
+**Rules:** R-ORG-01 (scope), R-ORG-02 (privileged key) and R-ORG-07 (links), `.claude/skills/security/organisation-rules.md`. Authentication confirms identity; it does not scope the data set.
 
-This applies to:
+Forms:
 - Student-facing queries: add `.eq('student_id', userId)` or equivalent
-- Admin operations via `adminClient` (service role, RLS bypassed): add `.eq('organization_id', organizationId)`
-- Query functions called from Server Components: add `requireAdmin()` or `requireAuthUser()` as the first line — the function must be self-defending regardless of where it's called from
+- Operations via `adminClient` (service role, RLS bypassed): add `.eq('organization_id', organizationId)`. Other permitted filters: R-ORG-01. Where the client is permitted: R-ORG-02
+- Query functions called from Server Components: add `requireAdmin()` or `requireAuthUser()` as the first line (R-AUTH-02)
 
 ```ts
 // ❌ WRONG — authenticated but unscoped
 const { userId } = await requireAdmin()
-const { data } = await adminClient.from('users').select('*').eq('id', targetId)
+const { data } = await adminClient.from('users').select('id, full_name').eq('id', targetId)
 
 // ✅ CORRECT — scoped to admin's org
 const { userId, organizationId } = await requireAdmin()
-const { data } = await adminClient.from('users').select('*')
+const { data } = await adminClient.from('users').select('id, full_name')
   .eq('id', targetId)
   .eq('organization_id', organizationId)
 ```
@@ -1063,6 +977,8 @@ const { data } = await adminClient.from('users').select('*')
 **Why:** `adminClient` bypasses RLS entirely. Without explicit org-scoping, an admin at org A who knows a user UUID from org B can read, update, or deactivate that user. Three occurrences of this gap across different sessions (2026-03-13, 2026-03-14, 2026-03-25) prompted this rule.
 
 ### Accepted exception: `question-images` storage bucket is public-read (Decision 69)
+
+This is the time-bound exception of R-ORG-03, `.claude/skills/security/organisation-rules.md`. That rule says how to review it. The exception lapses when a second organization is onboarded.
 
 The `question-images` bucket is intentionally **not** tenant-scoped on read. Two independent facts
 combine here, and they are established DIFFERENTLY — do not cite one for the other:
@@ -1117,7 +1033,7 @@ All database design rules (soft delete, immutability, idempotency, RPC conventio
 - **NEVER** hard DELETE — always `UPDATE SET deleted_at = now()`, except the hard-delete-by-design exceptions derived in `docs/database.md` §3
 - Immutable tables (`student_responses`, `quiz_session_answers`, `audit_events`) have no permitting UPDATE or DELETE policy, so both commands are denied by default (see §3)
 - **SECURITY DEFINER caller check and `search_path`:** R-FN-03, `.claude/skills/supabase-rls/SKILL.md`.
-- **SECURITY DEFINER soft-delete rule:** R-FN-05, `.claude/skills/supabase-rls/SKILL.md`. SECURITY DEFINER functions are owned by `postgres`, which holds `BYPASSRLS`, so RLS is not evaluated at all — soft-delete policies are not applied automatically and must be replicated manually in every query. (`SECURITY DEFINER` *alone* does not bypass RLS: it re-runs as the owner, and under `FORCE ROW LEVEL SECURITY` not even the owner is exempt. The bypass here comes from the owner's `BYPASSRLS` attribute.) **Narrow exception:** SELECTs that retrieve records by IDs stored in an immutable, write-once column may omit the filter, because the accessible ID set is bounded by the immutable prior write rather than by the deleted-at predicate. Examples include: (a) `finish_quiz_session` reads `questions` for `results` via `quiz_session_answers.question_id`, and its helpers `_grade_session_progress` / `_score_graded_session` read `questions` via `quiz_sessions.config.question_ids` (both immutable write-once boundaries — migrations `20261004000100` / `20261004000200` / `20261004000300`, #1026); `check_quiz_answer` reading `questions` via `quiz_sessions.config.question_ids` (written once at session start; `check_quiz_answer` verifies `p_question_id = ANY(config.question_ids)` before the read, so a question soft-deleted mid-session is still answerable for immediate feedback — mig 117 / #823; `save_quiz_answer` reads `questions.question_type` via the same frozen `config.question_ids` after a `config.question_ids` membership check (`question_not_in_session` before the read), so a question soft-deleted mid-session stays answerable — migration 20261002000400 / #1026; `check_non_mc_answer` (the short_answer + dialog_fill + ordering + diagram_label immediate-feedback grader) reads `questions` via the same frozen `config.question_ids` after a membership check, so a question soft-deleted mid-session stays gradeable — mig 119 / #697, widened for `ordering` mig 146 and `diagram_label` mig 153; `get_restored_feedback` reads `questions` via the same frozen `config.question_ids` for the caller's answered progress rows of an open practice session only — the same keys `check_quiz_answer` / `check_non_mc_answer` return for those questions in that session, same practice-mode whitelist, migration 20261020000500 / #1549); (b) `get_vfr_rt_exam_questions`, `get_vfr_rt_exam_results` reading `questions` via the same frozen `config.question_ids` — both derive the question IDs server-side from the caller-owned session row, never from client input (`get_vfr_rt_exam_questions` since migration `20260611000100` / mig 105, which dropped its caller-supplied `p_question_ids uuid[]` signature for `(p_session_id uuid)`; `get_vfr_rt_exam_results` since its creation in mig 103); (c) `get_report_correct_options`, `get_admin_report_correct_options`, `get_report_answer_keys`, `get_admin_report_answer_keys`, `list_invigilation_report_questions`, `get_invigilation_report_answer_keys` (staff, mig `20261203000300` / #1924, same boundary, scoped by `invigilated_attempt`), `get_report_explanations` (caller's own ended session; `explanation_text` and `explanation_image_url` only; mig `20261215000300`, #1397) reading `questions` via `quiz_session_answers.question_id` — a write-once FK on the immutable, append-only `quiz_session_answers` table (no UPDATE/DELETE policies; resubmits are `ON CONFLICT DO NOTHING`), so a completed-session report still reveals the key for a question soft-deleted after it was answered (`get_report_correct_options`/`get_admin_report_correct_options`: MC key, mig 114 / #823; `get_report_answer_keys`: the non-MC sibling delivering short_answer `canonical_answer` + dialog_fill per-blank `blanks_config` canonicals + ordering per-slot `ordering_items` canonical text [mig 149] + diagram_label per-zone canonical label text via a 2-hop resolve on `diagram_config` [mig 156], mig 133 / #697; `get_admin_report_answer_keys`: the ADMIN, org-scoped sibling of `get_report_answer_keys`, whose four `RETURN QUERY` branches it copies verbatim and whose carve-out it therefore inherits unchanged — same `quiz_session_answers.question_id` write-once FK boundary, scoped by the caller's `organization_id` instead of by `student_id`, migration `20260824000100` / #991). Historical scoring and review then need access to records that may have been soft-deleted after the session was sampled. Any new instance of this exception must (a) cite the immutable, write-once column it relies on, (b) include an inline comment at the call site, and (c) cross-reference `docs/database.md` §3 "Scoring Soft-Deleted Questions". The `config.question_ids` write-once guarantee is enforced by trigger `trg_quiz_sessions_immutable_columns` (migration 079) — see `docs/database.md` §1 column-level immutability table.
+- **SECURITY DEFINER soft-delete rule:** R-FN-05, `.claude/skills/supabase-rls/SKILL.md`. SECURITY DEFINER functions are owned by `postgres`, which holds `BYPASSRLS`, so RLS is not evaluated at all — soft-delete policies are not applied automatically and must be replicated manually in every query. (`SECURITY DEFINER` *alone* does not bypass RLS: it re-runs as the owner. The bypass here comes from the owner's `BYPASSRLS` attribute, which `FORCE ROW LEVEL SECURITY` does not change: R-ACCESS-01.) **Narrow exception:** SELECTs that retrieve records by IDs stored in an immutable, write-once column may omit the filter, because the accessible ID set is bounded by the immutable prior write rather than by the deleted-at predicate. Examples include: (a) `finish_quiz_session` reads `questions` for `results` via `quiz_session_answers.question_id`, and its helpers `_grade_session_progress` / `_score_graded_session` read `questions` via `quiz_sessions.config.question_ids` (both immutable write-once boundaries — migrations `20261004000100` / `20261004000200` / `20261004000300`, #1026); `check_quiz_answer` reading `questions` via `quiz_sessions.config.question_ids` (written once at session start; `check_quiz_answer` verifies `p_question_id = ANY(config.question_ids)` before the read, so a question soft-deleted mid-session is still answerable for immediate feedback — mig 117 / #823; `save_quiz_answer` reads `questions.question_type` via the same frozen `config.question_ids` after a `config.question_ids` membership check (`question_not_in_session` before the read), so a question soft-deleted mid-session stays answerable — migration 20261002000400 / #1026; `check_non_mc_answer` (the short_answer + dialog_fill + ordering + diagram_label immediate-feedback grader) reads `questions` via the same frozen `config.question_ids` after a membership check, so a question soft-deleted mid-session stays gradeable — mig 119 / #697, widened for `ordering` mig 146 and `diagram_label` mig 153; `get_restored_feedback` reads `questions` via the same frozen `config.question_ids` for the caller's answered progress rows of an open practice session only — the same keys `check_quiz_answer` / `check_non_mc_answer` return for those questions in that session, same practice-mode whitelist, migration 20261020000500 / #1549); (b) `get_vfr_rt_exam_questions`, `get_vfr_rt_exam_results` reading `questions` via the same frozen `config.question_ids` — both derive the question IDs server-side from the caller-owned session row, never from client input (`get_vfr_rt_exam_questions` since migration `20260611000100` / mig 105, which dropped its caller-supplied `p_question_ids uuid[]` signature for `(p_session_id uuid)`; `get_vfr_rt_exam_results` since its creation in mig 103); (c) `get_report_correct_options`, `get_admin_report_correct_options`, `get_report_answer_keys`, `get_admin_report_answer_keys`, `list_invigilation_report_questions`, `get_invigilation_report_answer_keys` (staff, mig `20261203000300` / #1924, same boundary, scoped by `invigilated_attempt`), `get_report_explanations` (caller's own ended session; `explanation_text` and `explanation_image_url` only; mig `20261215000300`, #1397) reading `questions` via `quiz_session_answers.question_id` — a write-once FK on the immutable, append-only `quiz_session_answers` table (no UPDATE/DELETE policies; resubmits are `ON CONFLICT DO NOTHING`), so a completed-session report still reveals the key for a question soft-deleted after it was answered (`get_report_correct_options`/`get_admin_report_correct_options`: MC key, mig 114 / #823; `get_report_answer_keys`: the non-MC sibling delivering short_answer `canonical_answer` + dialog_fill per-blank `blanks_config` canonicals + ordering per-slot `ordering_items` canonical text [mig 149] + diagram_label per-zone canonical label text via a 2-hop resolve on `diagram_config` [mig 156], mig 133 / #697; `get_admin_report_answer_keys`: the ADMIN, org-scoped sibling of `get_report_answer_keys`, whose four `RETURN QUERY` branches it copies verbatim and whose carve-out it therefore inherits unchanged — same `quiz_session_answers.question_id` write-once FK boundary, scoped by the caller's `organization_id` instead of by `student_id`, migration `20260824000100` / #991). Historical scoring and review then need access to records that may have been soft-deleted after the session was sampled. Any new instance of this exception must (a) cite the immutable, write-once column it relies on, (b) include an inline comment at the call site, and (c) cross-reference `docs/database.md` §3 "Scoring Soft-Deleted Questions". The `config.question_ids` write-once guarantee is enforced by trigger `trg_quiz_sessions_immutable_columns` (migration 079) — see `docs/database.md` §1 column-level immutability table.
 - **Exception (d) — syllabus parents** (`easa_subjects` / `easa_topics` / `easa_subtopics`; separate from the write-once exception above): a SECURITY DEFINER read may omit `deleted_at IS NULL` when it reaches the syllabus row only (i) as the FK parent (`subject_id` / `topic_id` / `subtopic_id`) of a live row (question, exam config, or a distribution of a live exam config) — `soft_delete_syllabus_item` refuses `in_use` while a live row references it and the `syllabus_live_parent` triggers block pointing a question, exam config or distribution at a deleted parent; a lookup by code (e.g. `exam_configs.parts_config` topic codes) is not covered and filters; (ii) as a name lookup for history (sessions, reports, exam codes, sitting entries); (iii) in `set_user_enrolments`, sweeping a course's subjects to end sessions; (iv) in `private.accessible_subject_ids()`, as a membership test (it returns soft-deleted subjects too; the queries that list subjects filter `deleted_at` themselves). A read that LISTS syllabus rows still filters. Each new instance names (i)–(iv) in an inline comment; requirements (a)–(c) of the write-once exception do not apply to (d). See `docs/database.md` easa syllabus section.
 - **Exception (e) — student-group member counts** (`users`): `get_student_groups_with_counts` reads `users` without `deleted_at IS NULL` to count deactivated members (deactivated students keep group memberships). Admin-gated, org-scoped, aggregate counts only, no user column returned; the `student_group_members` row itself is filtered. The call site names (e) in an inline comment; requirements (a)–(c) of the write-once exception do not apply to (e).
 - **Exception (f) — sitting reads of `users`** (#1777): sitting RPCs read `users` without `deleted_at IS NULL` for the invigilator inactive badge, deactivated candidates, the same-day candidate name read in `get_exam_sitting_same_day_people`, the inactive filter, the automatic-close actor role, the actor role of `private.settle_overdue_internal_attempts`, the deactivated-user skip in `sitting_issue_plan`, deactivated group members in `resolve_sitting_students` and `get_exam_sitting_group_add_counts`, and the names and deactivated badge in `list_exam_sitting_roster`, `get_exam_sitting_issue_preview` and `list_exam_sitting_removed_entries`, and the deactivated classification in `sitting_pair_state`, and the invigilator name in the staff-gated `list_my_invigilation_sittings` and `get_invigilation_sitting`, and the candidate names and, for admins only, emails in the staff-gated `list_invigilation_roster`, the student name in the staff-gated `get_invigilation_report_session`, the granter name in the staff-gated `list_invigilation_report_extensions` and the note and incident author and editor names in the staff-gated `list_attempt_notes` and `list_sitting_incidents` (admin: all org; instructor: own invigilated sittings, org-scoped; names only, never emails; `list_invigilation_roster` adds the candidate email for admins only, Decision 299), and the app-side service-role `users` reads that name (f) at the call site (`git grep -n 'exception (f)' apps/web`; admin-gated, org and id predicates). Admin-gated (instructors only via the staff RPCs above) and org-scoped; the student RPC `list_my_active_internal_exam_codes` also reaches the settle actor-role read via `close_expired_sittings` → `close_exam_sitting_core` → `settle_overdue_internal_attempts`, the role goes only to the audit `actor_role`; the active-caller gate is unchanged for students. Each call site names (f) in an inline comment; list them with `git grep -n 'exception (f)' supabase/migrations apps/web`.
@@ -1126,6 +1042,7 @@ All database design rules (soft delete, immutability, idempotency, RPC conventio
 - **Exception (j) — restore RPCs**: an admin/restore RPC that intentionally surfaces soft-deleted rows (trash/undelete view) with documented inline intent. Admin-gated, org-scoped. The call site names (j) in an inline comment.
 - The write-once exception, (d) to (h) and (j) are the full list. There is no exception (i): the sub-cases of (d) use the letter (i). Shipped RPCs under any of them are not violations.
 - **Audit-event INSERT subqueries:** R-FN-05, `.claude/skills/supabase-rls/SKILL.md`.
+- **Reads outside a definer function:** R-ACCESS-09, `.claude/skills/supabase-rls/access-rules.md`.
 - **Multi-table mutations:** R-FN-06, `.claude/skills/supabase-rls/SKILL.md`.
 
 ## 16. What Supabase Handles For Us
@@ -1135,10 +1052,10 @@ These are covered by Supabase infrastructure — no additional work needed:
 - TLS/HTTPS for all connections
 - Encryption at rest (AES-256)
 - Postgres connection pooling (PgBouncer)
-- Auth token signing (HMAC-SHA256)
+- Auth token signing (ES256; § 2 "Identity lookup")
 - Storage bucket access control
 - Automatic backups (daily, 7-day retention on free tier)
 
 ---
 
-*Last updated: 2026-12-22 (§3, §11c and §15 point to R-FN-03, R-FN-04, R-FN-05 and R-FN-06; §15 exception (j), #2251) | 2026-12-17 (§11 item 6 answer-save ordering, §11c progress family `search_path`, mig `20261217000100`, #2210) | 2026-12-17 (Route Handler reads: `/api/quiz/session-answer`, #2198) | 2026-12-15 (`list_invigilation_roster` code to the sitting's invigilator, mig `20261215001100`, Decision 337) | 2026-12-15 (`questions_select_not_live_internal_exam`, mig `20261215001000`, #1397) | 2026-12-15 (`get_report_explanations` §15 (c) carve-out, mig `20261215000300`, #1397) | 2026-12-05 (`list_invigilation_report_extensions`, mig `20261205000100`, #1951) | 2026-12-05 (`settle_overdue_internal_attempts`, `get_invigilation_sitting` / `get_exam_sitting_summary` settle, mig `20261204000200`, #1939) | 2026-12-03 (`extend_internal_attempt`, `internal_exam.time_extended`, mig `20261203000400`, #1778) | 2026-12-03 (Route Handler reads: `/api/internal-exam/session-status`, #1778) | 2026-12-03 (`*_invigilation_report_*` staff report RPCs, mig `20261203000300`, #1924) | 2026-12-03 (`list_invigilation_roster` code and email admin only, mig `20261203000200`, #1916) | 2026-12-01 (`end_actor`, migs `20261130000890`–`20261130000894`, #1778) | 2026-12-01 (`end_finished_attempt_misconduct`, mig `20261130000900`, #1778) | 2026-12-01 (GDPR export keys `quiz_sessions.end_reason`/`end_reason_text`, #1778) | 2026-12-01 (`counted_student_responses` is `security_invoker`, mig `20261130000850`, #1778) | 2026-11-30 (`list_my_internal_exam_history` returns own-rows `end_reason` category, mig `20261130000800`, #1778) | 2026-11-30 (`end_internal_attempt`, `quiz_sessions.end_reason`/`end_reason_text`, mig `20261130000600`, #1778) | 2026-11-30 (reserved void reason `attempt_ended_technical`, mig `20261130000500`, #1778) | 2026-11-30 (GDPR export keys `exam_attempt_notes`, `exam_attempt_notes_authored`, `exam_sitting_incidents`, #1778) | 2026-11-30 (notes + incidents readers, incident edit/delete audit rows, mig `20261130000400`, #1778) | 2026-11-30 (notes + incidents writers, tables deny-all, audit rows, mig `20261130000300`, #1778) | 2026-11-30 (app honours `extra_seconds` via `lib/session-deadline.ts`, #1778) | 2026-11-30 (`extra_seconds` SQL deadline sites, mig `20261130000200`, #1778) | 2026-11-30 (`extra_seconds`, `private.session_deadline`, `finish_quiz_session`, mig `20261130000100`, #1778) | 2026-11-29 (sitting start requires the declaration, #1778) | 2026-11-29 (start admit gate, #1778) | 2026-11-29 (`exam_sitting.entry_admitted`, #1778) | 2026-11-29 (start/close sitting staff-gated, #1778) | 2026-11-29 (staff guard and invigilation read RPCs, write-on-read list, #1778) | 2026-11-28 (admin void = no result, #1781) | 2026-11-19 (§15 (f) app-side call sites by grep, #1777) | 2026-11-18 (§15 (f) `readUserNames`, #1777) | 2026-11-18 (`void_sitting_code` lock order and exception (f), sitting plaintext-code reads, #1777) | 2026-11-17 (§15 (g), sitting-code redeem gate and lock order, #1777) | 2026-11-17 (§10 `exam_sitting.entries_added`, `reissued_after_expiry`, §11b/§11c sitting entries and codes, #1777) | 2026-11-17 (§3 sitting tables, §10 `exam_sitting.*` events and write-on-read RPCs, §11b sitting codes, §11c sitting guard set, §15 exceptions (f) and (g), #1777) | 2026-11-15 (§15 exception (e): student-group member counts, `get_student_groups_with_counts`, mig `20261115000500` / #1776) | 2026-11-15 (#1776: audit events `student_group.created`/`updated`/`deleted`/`members_added`/`members_removed`, migs `20261115000200`–`20261115000300`) | 2026-11-08 (§15 exception (d): syllabus parents, migration `20261107000100`) | Earlier: 2026-11-06 (diagram_label answer-key ids: `is_valid_diagram_config` derived label/zone ids, migration `20261106000100` / #1215) | Earlier: 2026-11-05 (§3 RESTRICTIVE census: `flagged_questions` INSERT/UPDATE visible-question policies, migration `20261105000100` / #1177) | Earlier: 2026-10-27 (§3 enrolment gate: `start_quiz_session` pre-gate + hidden questions invalid, migration `20261028001100` / #1637) | Earlier: 2026-10-27 (§3 enrolment gate: start RPCs raise `not_enrolled` before subject-scoped reads, migrations `20261028000700`–`20261028001000` / #1637) | Earlier: 2026-10-26 (§3 `exam_configs_select_enrolled`, migration `20261028000600` / #1637, Decision 167) | Earlier: 2026-10-26 (§10 `user.enrolments_changed` metadata `sessions_ended`, `saved_cleared`, migration `20261028000500` / #1637, Decision 163) | Earlier: 2026-10-26 (§3 enrolment gate and RESTRICTIVE census, §11c enrolment-scope guard, migrations `20261028000100`–`20261028000300` / #1637, Decision 162) | Earlier: 2026-10-26 (§10 `user.enrolments_changed` event, §3 `courses`/`lessons` drop noted, migration `20261027000100` / #1635) | Earlier: 2026-10-25 (§3 deactivated-caller render redirect to /auth/signout and §9 rate-limit table, Decision 152/153, #1608) | Earlier: 2026-10-25 (§11c scope bound closed, §3 active-caller gate, RESTRICTIVE census: `private.is_active_user()` + RESTRICTIVE SELECT policies on student-owned tables, migration `20261025000100` / #1607, Decision 151) | Earlier: 2026-08-30 (§15 example (c): `get_admin_report_answer_keys` added — the admin, org-scoped sibling of `get_report_answer_keys`, inheriting the same `quiz_session_answers.question_id` write-once carve-out, migration `20260824000100` / #991) | Earlier: 2026-08-20 (§3 rewritten: `tenant_isolation` is `FOR SELECT` on either of TWO INDEPENDENT grounds — role-gated writes exist, OR there is no intended user-scoped write path — stated so the first is not read as a precondition for the second, plus the invariant that no table in `public` carries an unqualified `tenant_isolation`; the policy TEMPLATE now leads with `FOR SELECT` and demotes `FOR ALL` to a commented-out justify-first exception, since Decision 53 identified that template as what propagated the shape; `organizations`/`question_banks`/`courses`/`lessons` narrowed by mig `20260820000100`, closing GHSA-hjp9-x868-7wgw §2 and #1175) | Earlier: 2026-08-19 (three open-set enumerations replaced with their derivations — the multiple-permissive-SELECT table list is now dated and carries its `pg_policies` query, the "no `AS RESTRICTIVE` policies (0 of 62)" census is framed as a measurement with the query to re-run, and the middleware header count points at the code; `code-style.md` §10 open-set clause, learner count=2) | Earlier: 2026-08-09 (§3 rewritten to per-command policy coverage — the rule is now "a policy for each command the table is INTENDED to permit", `FOR INSERT` takes `WITH CHECK` only and inherits nothing, and the immutable-table "Critical rule" no longer claims a PERMISSIVE `WITH CHECK (false)` blocks a write beside a permitting policy; `FOR SELECT` tenant-isolation carve-out added for `questions`, mig `20260809000100`) | Earlier: 2026-07-02 (§15 example (a)/(c) corrected — the `ordering` [mig 146/149] and new `diagram_label` [mig 153/156] widenings of `check_non_mc_answer` / `get_report_answer_keys` had never been reflected here since VFR RT Phase 5; both closed in the same pass as the Phase 6 diagram_label doc sync) | Earlier: 2026-06-29 (§11d added — single-active-session invariant, #1011: global partial unique index `uq_one_active_session_per_student` + per-start-RPC `another_session_active` guard + Discovery-as-real-row; structural complement to the §4 item 6 answer-oracle guard) | Earlier: 2026-06-24 (§15 example (c) expanded for `get_report_answer_keys` / mig 133 — non-MC report answer-key delivery, same immutable quiz_session_answers.question_id FK boundary) | Earlier: 2026-06-13 (§15 clarified: batch_submit_quiz replay JOIN removed deleted_at filter, justified by immutable quiz_session_answers.question_id FK boundary; check_quiz_answer added active-user gate + practice-mode guard — mig 117 hardening PR #856) | Previous: 2026-06-11 (§15 example (b) updated for mig 105 / 20260611000100); 2026-06-06 (migs 085–090) | Owner: Claude (security-auditor agent reviews every push, red-team agent tests every security change)* 
+*Last updated: 2026-12-22 (§3 and §13: the filter forms and exemptions of R-ORG-05, the enrolment, wrapping and scope conditions stand in the rule files, #2251) | 2026-12-22 (§2, §5 to §10 point to R-AUTH, R-INPUT, R-ENTRY, R-SECRET, R-HDR and R-LOG; §2 refresh token, §7 array cap, §9 sign-in limit and §16 token signing corrected; §10 five events added, #2251) | 2026-12-22 (§3, §5, §11b column grants, §13 and §15 point to R-ACCESS and R-ORG; §3 template without the `FOR ALL` form; §3 exemptions of R-ORG-05, #2251) | 2026-12-22 (§3, §11c and §15 point to R-FN-03, R-FN-04, R-FN-05 and R-FN-06; §15 exception (j), #2251) | 2026-12-17 (§11 item 6 answer-save ordering, §11c progress family `search_path`, mig `20261217000100`, #2210) | 2026-12-17 (Route Handler reads: `/api/quiz/session-answer`, #2198) | 2026-12-15 (`list_invigilation_roster` code to the sitting's invigilator, mig `20261215001100`, Decision 337) | 2026-12-15 (`questions_select_not_live_internal_exam`, mig `20261215001000`, #1397) | 2026-12-15 (`get_report_explanations` §15 (c) carve-out, mig `20261215000300`, #1397) | 2026-12-05 (`list_invigilation_report_extensions`, mig `20261205000100`, #1951) | 2026-12-05 (`settle_overdue_internal_attempts`, `get_invigilation_sitting` / `get_exam_sitting_summary` settle, mig `20261204000200`, #1939) | 2026-12-03 (`extend_internal_attempt`, `internal_exam.time_extended`, mig `20261203000400`, #1778) | 2026-12-03 (Route Handler reads: `/api/internal-exam/session-status`, #1778) | 2026-12-03 (`*_invigilation_report_*` staff report RPCs, mig `20261203000300`, #1924) | 2026-12-03 (`list_invigilation_roster` code and email admin only, mig `20261203000200`, #1916) | 2026-12-01 (`end_actor`, migs `20261130000890`–`20261130000894`, #1778) | 2026-12-01 (`end_finished_attempt_misconduct`, mig `20261130000900`, #1778) | 2026-12-01 (GDPR export keys `quiz_sessions.end_reason`/`end_reason_text`, #1778) | 2026-12-01 (`counted_student_responses` is `security_invoker`, mig `20261130000850`, #1778) | 2026-11-30 (`list_my_internal_exam_history` returns own-rows `end_reason` category, mig `20261130000800`, #1778) | 2026-11-30 (`end_internal_attempt`, `quiz_sessions.end_reason`/`end_reason_text`, mig `20261130000600`, #1778) | 2026-11-30 (reserved void reason `attempt_ended_technical`, mig `20261130000500`, #1778) | 2026-11-30 (GDPR export keys `exam_attempt_notes`, `exam_attempt_notes_authored`, `exam_sitting_incidents`, #1778) | 2026-11-30 (notes + incidents readers, incident edit/delete audit rows, mig `20261130000400`, #1778) | 2026-11-30 (notes + incidents writers, tables deny-all, audit rows, mig `20261130000300`, #1778) | 2026-11-30 (app honours `extra_seconds` via `lib/session-deadline.ts`, #1778) | 2026-11-30 (`extra_seconds` SQL deadline sites, mig `20261130000200`, #1778) | 2026-11-30 (`extra_seconds`, `private.session_deadline`, `finish_quiz_session`, mig `20261130000100`, #1778) | 2026-11-29 (sitting start requires the declaration, #1778) | 2026-11-29 (start admit gate, #1778) | 2026-11-29 (`exam_sitting.entry_admitted`, #1778) | 2026-11-29 (start/close sitting staff-gated, #1778) | 2026-11-29 (staff guard and invigilation read RPCs, write-on-read list, #1778) | 2026-11-28 (admin void = no result, #1781) | 2026-11-19 (§15 (f) app-side call sites by grep, #1777) | 2026-11-18 (§15 (f) `readUserNames`, #1777) | 2026-11-18 (`void_sitting_code` lock order and exception (f), sitting plaintext-code reads, #1777) | 2026-11-17 (§15 (g), sitting-code redeem gate and lock order, #1777) | 2026-11-17 (§10 `exam_sitting.entries_added`, `reissued_after_expiry`, §11b/§11c sitting entries and codes, #1777) | 2026-11-17 (§3 sitting tables, §10 `exam_sitting.*` events and write-on-read RPCs, §11b sitting codes, §11c sitting guard set, §15 exceptions (f) and (g), #1777) | 2026-11-15 (§15 exception (e): student-group member counts, `get_student_groups_with_counts`, mig `20261115000500` / #1776) | 2026-11-15 (#1776: audit events `student_group.created`/`updated`/`deleted`/`members_added`/`members_removed`, migs `20261115000200`–`20261115000300`) | 2026-11-08 (§15 exception (d): syllabus parents, migration `20261107000100`) | Earlier: 2026-11-06 (diagram_label answer-key ids: `is_valid_diagram_config` derived label/zone ids, migration `20261106000100` / #1215) | Earlier: 2026-11-05 (§3 RESTRICTIVE census: `flagged_questions` INSERT/UPDATE visible-question policies, migration `20261105000100` / #1177) | Earlier: 2026-10-27 (§3 enrolment gate: `start_quiz_session` pre-gate + hidden questions invalid, migration `20261028001100` / #1637) | Earlier: 2026-10-27 (§3 enrolment gate: start RPCs raise `not_enrolled` before subject-scoped reads, migrations `20261028000700`–`20261028001000` / #1637) | Earlier: 2026-10-26 (§3 `exam_configs_select_enrolled`, migration `20261028000600` / #1637, Decision 167) | Earlier: 2026-10-26 (§10 `user.enrolments_changed` metadata `sessions_ended`, `saved_cleared`, migration `20261028000500` / #1637, Decision 163) | Earlier: 2026-10-26 (§3 enrolment gate and RESTRICTIVE census, §11c enrolment-scope guard, migrations `20261028000100`–`20261028000300` / #1637, Decision 162) | Earlier: 2026-10-26 (§10 `user.enrolments_changed` event, §3 `courses`/`lessons` drop noted, migration `20261027000100` / #1635) | Earlier: 2026-10-25 (§3 deactivated-caller render redirect to /auth/signout and §9 rate-limit table, Decision 152/153, #1608) | Earlier: 2026-10-25 (§11c scope bound closed, §3 active-caller gate, RESTRICTIVE census: `private.is_active_user()` + RESTRICTIVE SELECT policies on student-owned tables, migration `20261025000100` / #1607, Decision 151) | Earlier: 2026-08-30 (§15 example (c): `get_admin_report_answer_keys` added — the admin, org-scoped sibling of `get_report_answer_keys`, inheriting the same `quiz_session_answers.question_id` write-once carve-out, migration `20260824000100` / #991) | Earlier: 2026-08-20 (§3 rewritten: `tenant_isolation` is `FOR SELECT` on either of TWO INDEPENDENT grounds — role-gated writes exist, OR there is no intended user-scoped write path — stated so the first is not read as a precondition for the second, plus the invariant that no table in `public` carries an unqualified `tenant_isolation`; the policy TEMPLATE now leads with `FOR SELECT` and demotes `FOR ALL` to a commented-out justify-first exception, since Decision 53 identified that template as what propagated the shape; `organizations`/`question_banks`/`courses`/`lessons` narrowed by mig `20260820000100`, closing GHSA-hjp9-x868-7wgw §2 and #1175) | Earlier: 2026-08-19 (three open-set enumerations replaced with their derivations — the multiple-permissive-SELECT table list is now dated and carries its `pg_policies` query, the "no `AS RESTRICTIVE` policies (0 of 62)" census is framed as a measurement with the query to re-run, and the middleware header count points at the code; `code-style.md` §10 open-set clause, learner count=2) | Earlier: 2026-08-09 (§3 rewritten to per-command policy coverage — the rule is now "a policy for each command the table is INTENDED to permit", `FOR INSERT` takes `WITH CHECK` only and inherits nothing, and the immutable-table "Critical rule" no longer claims a PERMISSIVE `WITH CHECK (false)` blocks a write beside a permitting policy; `FOR SELECT` tenant-isolation carve-out added for `questions`, mig `20260809000100`) | Earlier: 2026-07-02 (§15 example (a)/(c) corrected — the `ordering` [mig 146/149] and new `diagram_label` [mig 153/156] widenings of `check_non_mc_answer` / `get_report_answer_keys` had never been reflected here since VFR RT Phase 5; both closed in the same pass as the Phase 6 diagram_label doc sync) | Earlier: 2026-06-29 (§11d added — single-active-session invariant, #1011: global partial unique index `uq_one_active_session_per_student` + per-start-RPC `another_session_active` guard + Discovery-as-real-row; structural complement to the §4 item 6 answer-oracle guard) | Earlier: 2026-06-24 (§15 example (c) expanded for `get_report_answer_keys` / mig 133 — non-MC report answer-key delivery, same immutable quiz_session_answers.question_id FK boundary) | Earlier: 2026-06-13 (§15 clarified: batch_submit_quiz replay JOIN removed deleted_at filter, justified by immutable quiz_session_answers.question_id FK boundary; check_quiz_answer added active-user gate + practice-mode guard — mig 117 hardening PR #856) | Previous: 2026-06-11 (§15 example (b) updated for mig 105 / 20260611000100); 2026-06-06 (migs 085–090) | Owner: Claude (security-auditor agent reviews every push, red-team agent tests every security change)* 

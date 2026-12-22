@@ -1,40 +1,25 @@
 ---
 name: supabase-rls
-description: Supabase RLS and SECURITY DEFINER patterns for this repo. Load when writing or reviewing migrations, policies or RPCs, running local integration/E2E tests, `supabase db push --local` or `db reset`.
+description: Supabase RLS and SECURITY DEFINER patterns for this repo. Load when writing or reviewing migrations, tables, policies, views, grants, RPCs or client reads, running local integration/E2E tests, `supabase db push --local` or `db reset`.
 ---
 
 # Supabase RLS Patterns — LMS Plus v2
 
-## Every table needs a policy per PERMITTED command
+## Access rules (R-ACCESS)
 
-The clause is per command: `SELECT`/`DELETE` take `USING` only, `INSERT` takes `WITH CHECK` only,
-`FOR ALL`/`FOR UPDATE` take both — and omitting `WITH CHECK` on those two is SAFE, since PostgreSQL
-reuses `USING`, so the write check then equals `USING`. Spell out a `WITH CHECK` only when the write
-predicate must DIFFER from the read one. Findings: `.claude/rules/security.md` rule 2.
-A command with no permitting policy is denied by default — so on
-an immutable table, a read-only policy set is correct by design, not a gap.
-
-**`tenant_isolation` is `FOR SELECT` — two independent grounds.** An unqualified `CREATE POLICY` is
-`FOR ALL`. **(a)** On a table that also carries `is_admin()`-gated write policies, Postgres ORs
-permissive policies, so it supplies a second, weaker write path and the role gate never binds —
-case `questions` (mig `20260809000100`). **(b)** On a table with no intended user-scoped write path,
-there is no role gate to dissolve because the unqualified policy IS the entire access control —
-cases `organizations`, `question_banks` (mig `20260820000100`), written
-service-role only, where even an authenticated admin is denied. Do not read (a) as a precondition
-for (b). **Invariant: no table in `public` carries an unqualified `tenant_isolation`.**
-See `docs/security.md` §3.
+R-ACCESS-01 to R-ACCESS-10 are in `.claude/skills/supabase-rls/access-rules.md`. Read it before a policy, a view, a grant or a client read.
+Organisation-wide policies, links between organisations and stored files: `.claude/skills/security/organisation-rules.md` (R-ORG-01 to R-ORG-07). The two grounds for `tenant_isolation` as `FOR SELECT`: `docs/security.md` §3.
 
 ```sql
 -- ✅ CORRECT: student_responses is IMMUTABLE — read policy only.
--- Rows are written solely by SECURITY DEFINER RPCs owned by postgres. Note the
--- mechanism: SECURITY DEFINER alone does NOT bypass RLS, and under FORCE ROW
--- LEVEL SECURITY not even the table owner is exempt — these RPCs bypass it
--- because postgres holds BYPASSRLS.
+-- Rows are written solely by SECURITY DEFINER RPCs owned by postgres. SECURITY
+-- DEFINER alone does NOT bypass RLS: these RPCs bypass it because postgres
+-- holds BYPASSRLS. FORCE does not change that (R-ACCESS-01).
 -- No deleted_at filter: immutable tables carry no deleted_at column.
--- No organization_id predicate: this mirrors the shipped policy, and
--- student_id = (select auth.uid()) already scopes to a single user.
+-- No organization_id predicate: student_id = (select auth.uid()) already
+-- scopes to a single user. A deactivated caller: R-ACCESS-06.
 CREATE POLICY "students_read_responses"
-  ON student_responses FOR SELECT
+  ON student_responses FOR SELECT TO authenticated
   USING (student_id = (select auth.uid()));
 
 -- ❌ WRONG: never grant students a direct INSERT here. Exactly this policy
@@ -45,9 +30,10 @@ CREATE POLICY "students_read_responses"
 --   WITH CHECK (student_id = (select auth.uid()));
 ```
 
-A non-invoker view over a student table is forbidden: it runs as owner and returns every org's rows. Use `WITH (security_invoker = true)` (`docs/security.md` §3).
+A new view: R-ACCESS-04.
 
 ## Soft delete filter — the default, not an absolute
+R-ACCESS-09 owns the rule.
 ```sql
 -- A SELECT policy on a soft-delete table normally includes:
 AND deleted_at IS NULL
@@ -122,11 +108,14 @@ self-referential subquery recursed, making it the one table where applying this
 template actually broke. Derive the current set from the `docs/database.md` §3
 query rather than from any list.
 
-For a genuinely org-scoped table:
+For a genuinely org-scoped table (reads only, R-ORG-04):
 ```sql
-USING (organization_id = (
-  SELECT organization_id FROM users WHERE id = (select auth.uid())
-))
+CREATE POLICY "tenant_isolation" ON table_name
+  FOR SELECT TO authenticated
+  USING (
+    organization_id = (SELECT organization_id FROM users WHERE id = (select auth.uid()))
+    AND deleted_at IS NULL -- when the table has the column (R-ACCESS-09)
+  );
 ```
 
 ## Local migrations
@@ -179,6 +168,30 @@ Check: existing check: CHK-DB-04 (step "Verify generated DB types are committed"
 Derive: none
 Sources: https://supabase.com/docs/guides/api/rest/generating-types (`supabase gen types typescript`); CI step "Verify generated DB types are committed", job `integration-tests`, `.github/workflows/e2e.yml`
 
+## Table rules (R-MODEL)
+
+### R-MODEL-01 Constraints are in the database
+Rule: Every table states its keys, links, required fields and value checks in the database. Every table has a primary key. A column that must always have a value is NOT NULL. Never rely on app checks alone.
+Why: Every client and script passes through the database.
+Check: new check: a catalogue test that every `public` table has a primary key (#2303). Tests of single constraints: `check-constraint-diagram-config.integration.test.ts`, `questions-mc-correct-option-id-check.integration.test.ts`, `questions-ordering-items-check.integration.test.ts`, `exam-sitting-constraints.integration.test.ts` in `packages/db/src/__integration__/`.
+Derive: `SELECT c.relname FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r','p') AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conrelid = c.oid AND k.contype = 'p')`
+Sources: https://www.postgresql.org/docs/current/ddl-constraints.html ("Relational database theory dictates that every table must have a primary key. This rule is not enforced by PostgreSQL, but it is usually best to follow it.")
+
+### R-MODEL-02 A new table has an id and a creation time
+Rule: A new table has an id primary key of type `uuid` and a creation time `created_at`, NOT NULL, default `now()`. A link table with a natural key can omit the id, and can name the time `added_at`. The migration says so.
+Why: Records must show when a row was made.
+Check: new check: a catalogue test on new tables; tables from before this rule are on a list that only shrinks (#2303).
+Derive: `SELECT c.relname, k.col FROM pg_class c CROSS JOIN (VALUES ('id'), ('created_at')) k(col) WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = k.col AND NOT a.attisdropped)`
+Sources: `docs/database.md` "Standard Columns" (`gen_random_uuid()`); https://www.postgresql.org/docs/current/ddl-constraints.html (primary keys); https://www.postgresql.org/docs/current/functions-uuid.html
+
+### R-MODEL-03 Items are filed at the most specific live level
+Rule: An item filed under a topic that has live subtopics names one of those subtopics.
+Why: Reports and course scope use the most specific level.
+Check: not mechanisable: no script is needed, because the trigger `questions_require_subtopic` enforces it in the database. `packages/db/src/__integration__/trg-questions-require-subtopic.integration.test.ts` tests the trigger.
+Derive: none
+Sources: `docs/database.md` "Subtopic required" (#1181)
+- Review: flag a migration that removes the trigger behind `questions_require_subtopic` without a decision.
+
 ## Function rules (R-FN)
 
 ### R-FN-01 Prefer caller rights
@@ -210,6 +223,7 @@ Why: A definer function skips row rules, so it must check the caller itself.
 Check: existing check: CHK-DB-10 (step "Verify SECURITY DEFINER functions set search_path = public, pg_temp", job `migration-test`, `.github/workflows/e2e.yml`) covers the path of definer functions in `public` and `private`. `packages/db/src/__integration__/definer-caller-refusal.integration.test.ts` calls each user-callable definer function in `public` and `private` with no sign-in. Not covered yet (#2292): the path of trigger and internal functions.
 Derive: `SELECT p.oid::regprocedure, p.proconfig, has_function_privilege('authenticated', p.oid, 'EXECUTE') FROM pg_proc p WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND (p.prosecdef OR p.prorettype = 'trigger'::regtype)`
 Sources: https://www.postgresql.org/docs/current/sql-createfunction.html ("Writing SECURITY DEFINER Functions Safely"); https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html ("Validate the Permissions on Every Request"); Decision 251
+- A deactivated caller: R-ACCESS-06.
 - A trigger function with EXECUTE revoked from PUBLIC, `anon` and `authenticated` needs no sign-in check (Decision 251). An internal function needs none either.
 - A wrapper is the caller-rights function of R-FN-02. An internal function: EXECUTE is revoked from PUBLIC, `anon` and `authenticated`, and each function that a user runs to reach it refuses a caller with no sign-in. A trigger or another internal function may stand between them. When a direct table write fires the trigger, the grants and row rules of that table refuse a write with no sign-in.
 - A check function tells a row rule or another function what the caller may do, and `ANSWERS_FALSE` or `ANSWERS_NOTHING` in `definer-caller-refusal.integration.test.ts` names it. A function that returns data to a client is not a check function; it raises. A check function whose answer only closes data may also answer a deactivated caller; `ANSWERS_DEACTIVATED` in the same test names it. A new name in one of these lists is a review point: the reviewer checks that it fits this definition.

@@ -1,0 +1,86 @@
+# Organisation rules (R-ORG)
+
+Read this file before you write or review a read or a write of organisation data, a stored file or a use of the privileged key.
+- Row rule, permitting rule, person-owned record and staff: `.claude/skills/supabase-rls/access-rules.md`. A read rule is a permitting rule for SELECT.
+- Organisation data is each row that belongs to one organisation, by `organization_id` or through its parent row. An organisation table has an `organization_id` column.
+- The privileged key is the service role key. The privileged client is `adminClient`.
+- App code is `apps/web` without tests, `apps/web/e2e/` and `apps/web/scripts/`.
+
+### R-ORG-01 Scope every request to the caller's organisation
+Rule: Every read and write of organisation data is limited to the caller's organisation. Within that organisation, a person-owned record is read only by the user it belongs to and by staff. A path that skips row rules (the privileged key) filters by organisation, by the caller's own id, or by an id from an organisation-filtered row. Each query helper checks the caller first.
+Why: One missed filter shows one organisation's data to another.
+Check: new check: every query chain of the privileged client in app code has one of the filters of the Rule, or is in a sign-in account file of R-ORG-02 (#2303). Tests of named cases: `rpc-cross-tenant-isolation.spec.ts`, `rpc-cross-tenant-reports.spec.ts` and `*-idor.spec.ts` in `apps/web/e2e/redteam/`; `packages/db/src/__integration__/rls-tenant-isolation.integration.test.ts`.
+Derive: `git grep -l "@repo/db/admin" -- apps/web ':!*.test.*' ':!*.spec.*' ':!apps/web/e2e/*' ':!apps/web/scripts/*'`
+Sources: https://supabase.com/docs/guides/database/postgres/row-level-security ("A secret key bypasses RLS only when the request carries no user access token"); https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html ("Treat client-supplied tenant identifiers as selectors only"); `docs/security.md` §13
+- A sign-in account file may look up a user before sign-in without an organisation filter. Example: `apps/web/lib/auth/recovery-code.ts`. R-ORG-02 names these files.
+- Comments on questions are shared: a user reads the comments of each question that the user can see (Decisions 31 and 165).
+- Review: the limit may be in a row rule or in a filter. An id from the request is not a filter.
+- Review: a definer function skips row rules too, so it needs one of the same filters.
+
+### R-ORG-02 Organisation data does not use the privileged key
+Rule: In app code, the privileged key serves only user-account administration in the sign-in service. Reads and writes of organisation data go through database functions. This applies to new files now, and to older files before a second organisation goes live.
+Why: Row rules then scope every request; a forgotten app filter can no longer leak.
+Check: new check: a list of the files that may import the privileged client; any other import fails (#2303). Until then the reviewer compares a new import with the list below.
+Derive: `git grep -l "@repo/db/admin" -- apps/web ':!*.test.*' ':!*.spec.*' ':!apps/web/e2e/*' ':!apps/web/scripts/*'`
+Sources: https://supabase.com/docs/guides/database/postgres/row-level-security ("for administrative tasks that need to bypass RLS")
+- Sign-in account files: `create-student-profile.ts`, `create-student.ts` and `toggle-student-status-mutations.ts` in `apps/web/app/app/admin/students/actions/`; `recovery-code.ts` and `password-pending-marker.ts` in `apps/web/lib/auth/`.
+- A file uses the privileged key when it imports the privileged client, receives it as an argument or builds a client from the key.
+- A new file is a file that does not use the privileged key on `master`. A renamed file is not new.
+- Code from before this rule: #2305.
+
+### R-ORG-03 Stored files are private to their organisation
+Rule: A stored file of an organisation is readable only by signed-in users of that organisation. No user can list all files of a store. A file path starts with the organisation id and a storage policy checks it. A name or prefix alone is no protection.
+Why: A public store shows every file to anyone who has its address.
+Check: new check: a catalogue test for no public store and no store-wide SELECT rule on `storage.objects` (#2303). Supabase lint `0025_public_bucket_allows_listing` looks for the same fault. `apps/web/e2e/redteam/storage-question-images-write.spec.ts` tests writes only.
+Derive: `SELECT id, public FROM storage.buckets; SELECT policyname, cmd, roles, qual, with_check FROM pg_policies WHERE schemaname = 'storage'`
+Sources: https://supabase.com/docs/guides/storage/security/access-control ("A public bucket exposes every file it holds to anyone who has the file's path, whatever policies you write"; "A single select policy covers both listing and downloading"); https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html ("Object naming or prefixes alone are not authorization boundaries")
+- Exception with an end date: the `question-images` store (Decision 69, #814, #1282). The full text and its end condition are in `docs/security.md` §13. It covers no other store.
+- Review: a public store is a bucket with `public = true`. Check the file path of each upload in app code too.
+- Review: do not flag the unscoped read of the `question-images` store while its exception holds. The write rules of that store stay in scope.
+- Review: a diff does not show how many organisations exist. Treat the exception as valid until a person retires it (#1282), except in the case of the next bullet.
+- Review: the exception ends for a diff that would let a second organisation exist at runtime. Flag then the unscoped read, and name #814 as the work that must land first. Examples: a migration that adds a second row to `organizations`; a sign-up endpoint, a provisioning endpoint or an admin tool that creates one.
+- Review: ordinary work does not end it: an `ALTER TABLE organizations`, a new row rule on that table, or a function that only reads it.
+
+### R-ORG-04 An organisation-wide row rule permits reads only
+Rule: A row rule that opens all rows of the caller's organisation permits reads only. It never permits writes and is never on person-owned records.
+Why: An organisation-wide write rule lets any user of the organisation change any other user's data.
+Check: new check: a catalogue test that a rule with an organisation test, but no role test and no person test, is `FOR SELECT` and is not on a person-owned table; it does not go by the policy name (#2303). `packages/db/src/__integration__/rls-tenant-isolation.integration.test.ts` tests reads across organisations.
+Derive: `SELECT tablename, policyname, cmd FROM pg_policies WHERE schemaname = 'public' AND (coalesce(qual,'') || coalesce(with_check,'')) ILIKE '%organization_id%' AND (coalesce(qual,'') || coalesce(with_check,'')) !~* 'is_admin' ORDER BY 1`
+Sources: https://www.postgresql.org/docs/current/sql-createpolicy.html (permissive policies combine "using the Boolean “OR” operator"); `docs/security.md` §3
+- The role test is `is_admin()`. A person test uses `auth.uid()`, `student_id`, `user_id` or `author_id`.
+- An admin write rule tests the organisation and the role, so this rule allows it.
+- Person-owned tables are, for example, `student_responses`, `quiz_session_answers` and `flagged_questions`.
+- The policy name `tenant_isolation` marks an organisation-wide read rule.
+- Review: judge the predicate, not the policy name. A person test compares an owner column with the caller.
+- Review: a `tenant_isolation` policy with no `FOR` clause is `FOR ALL`. Flag it on any table (two grounds: `docs/security.md` §3).
+
+### R-ORG-05 Filter by user where several read rules apply
+Rule: Read rules combine with OR. On a table with more than one read rule, a read meant for one user's rows filters by that user explicitly. A caller-supplied user id is checked against the caller.
+Why: The union of read rules can return other users' rows.
+Check: not mechanisable: which read is for one person is intent. Supabase lint `0006_multiple_permissive_policies` lists the tables. `packages/db/src/__integration__/rls-active-user-reads.integration.test.ts` tests staff and student reads.
+Derive: `SELECT tablename FROM pg_policies WHERE schemaname = 'public' AND permissive = 'PERMISSIVE' AND cmd IN ('SELECT', 'ALL') GROUP BY 1 HAVING count(*) > 1`
+Sources: https://www.postgresql.org/docs/current/sql-createpolicy.html (permissive policies combine "using the Boolean “OR” operator")
+- The case behind this rule and the tables: `docs/security.md` §3, "Multiple Permissive SELECT Policies — RPCs Must Scope Explicitly".
+- Filter in a database function: `WHERE <owner> = (select auth.uid())`, or `WHERE <owner> = p_student_id` together with the check `auth.uid() = p_student_id`. That check alone only tests the parameter; it does not limit the read.
+- Filter in app code: `.eq('<owner>', userId)` with the verified user id.
+- No filter is needed in a function for admins or for a whole organisation behind `is_admin()`, or in an app read behind `requireAdmin()`. The same is true after an earlier check that finds the owner row and also limits the later reads.
+- Review: caller-rights functions, definer functions and app reads all follow this rule.
+- Review: never go by a fixed list of tables. Without a database, find the permissive SELECT and `FOR ALL` policies of the table in `supabase/migrations/` and in the diff.
+- Review: a reader of the view `counted_student_responses` needs the filter too.
+- Review: when a query moves from the app to a function, its owner filter moves with it.
+
+### R-ORG-06 One content bank per organisation
+Rule: Each organisation has exactly one content bank. A second bank for one organisation needs a decision first.
+Why: Content scope and reports assume one bank per organisation.
+Check: not mechanisable: no script is needed, because the unique constraint `question_banks_organization_id_key` enforces it in the database. No test names it.
+Derive: `SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'public.question_banks'::regclass AND contype = 'u'`
+Sources: https://www.postgresql.org/docs/current/ddl-constraints.html (unique constraints); `docs/database.md` §3 (`question_banks`)
+- Review: flag a migration that removes this constraint without a decision.
+
+### R-ORG-07 A link stays inside one organisation
+Rule: A write that links to a row by an id from the caller checks that this row belongs to the caller's organisation. A new link between two organisation tables uses a composite key `(id, organization_id)` or a trigger.
+Why: A single-column key accepts a row of another organisation, and no row rule sees it.
+Check: new check: a catalogue test that a new foreign key between two tables with `organization_id` includes that column, or that a trigger does the check; links from before this rule are on a list that comes with the test (#2303). `packages/db/src/__integration__/exam-sitting-constraints.integration.test.ts` tests the composite keys of exam sittings.
+Derive: `SELECT c.conrelid::regclass, c.conname, c.confrelid::regclass FROM pg_constraint c WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.conrelid AND a.attname = 'organization_id') AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.confrelid AND a.attname = 'organization_id') AND NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey) AND a.attname = 'organization_id')`
+Sources: https://www.postgresql.org/docs/current/ddl-constraints.html (example `FOREIGN KEY (tenant_id, author_id) REFERENCES users`); https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html ("A composite key (tenant_id + resource_id) is one option, not a universal requirement")
+- Review: a link from before this rule is not a finding (#2303).

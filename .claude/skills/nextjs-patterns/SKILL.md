@@ -6,7 +6,7 @@ description: Next.js App Router patterns for this repo — data fetching, Server
 # Next.js App Router Patterns — LMS Plus v2
 
 ## Data fetching
-R1, R2, R4, R6: `.claude/skills/code-style/nextjs.md` §6.
+R1, R4, R6: `.claude/skills/code-style/nextjs.md` §6. R2 and Route Handlers: R-ENTRY-01 to R-ENTRY-03, `.claude/skills/security/entry-rules.md`.
 
 ```tsx
 // ✅ Server Component (default)
@@ -17,7 +17,7 @@ export default async function DashboardPage() {
 ```
 
 ## Server Actions
-R3, R5: `.claude/skills/code-style/nextjs.md` §6.
+R3, R5: `.claude/skills/code-style/nextjs.md` §6. Database results, errors, redirects in a try block: R-ENTRY-04 to R-ENTRY-06, `.claude/skills/security/entry-rules.md`. Input: R-INPUT-01 to R-INPUT-04, `.claude/skills/security/input-rules.md`. Sign-in check: R-AUTH-04, `.claude/skills/security/sign-in-rules.md`.
 
 ```typescript
 'use server'
@@ -45,4 +45,4 @@ Push `'use client'` as deep as possible. Default to Server Components.
 No client state library (redux, @reduxjs/toolkit, zustand, jotai, mobx, recoil, valtio).
 
 ## Proxy
-`apps/web/proxy.ts` — the Next.js 16 `proxy` file convention (`middleware` is deprecated and renamed); refreshes the session and guards the routes in its `matcher`.
+`apps/web/proxy.ts` — the Next.js 16 `proxy` file convention (`middleware` is deprecated and renamed); refreshes the session and guards the routes in its `matcher`. What it may decide: R-AUTH-01, `.claude/skills/security/sign-in-rules.md`.

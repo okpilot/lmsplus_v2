@@ -39,6 +39,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Check-id: CHK-SEC-03 — Fails CI on a Biome finding, with a changing method exported by a route handler
       - name: Biome check (lint + format)
         run: pnpm lint
 

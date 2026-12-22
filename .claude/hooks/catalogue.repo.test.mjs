@@ -263,3 +263,59 @@ test('catalogue lists R-FN-01 to R-FN-10 once each from the database skill with 
   assert.ok(chk('CHK-DB-10').enforces.includes('R-FN-03'), 'CHK-DB-10 does not enforce R-FN-03')
   assert.ok(chk('CHK-DB-11').enforces.includes('R-FN-10'), 'CHK-DB-11 does not enforce R-FN-10')
 })
+
+const ruleIds = (area, n) =>
+  Array.from({ length: n }, (_, i) => `R-${area}-${String(i + 1).padStart(2, '0')}`)
+const AREAS = [
+  {
+    ids: ruleIds('ACCESS', 10),
+    file: '.claude/skills/supabase-rls/access-rules.md',
+    tags: ['security'],
+  },
+  {
+    ids: ruleIds('ORG', 7),
+    file: '.claude/skills/security/organisation-rules.md',
+    tags: ['security', 'personal-data'],
+  },
+  { ids: ruleIds('MODEL', 3), file: '.claude/skills/supabase-rls/SKILL.md', tags: ['database'] },
+]
+
+// MUTATION: the build blocks on every input
+// GROUP: catalogue-always-blocks
+test('the build lists R-ACCESS-01 to 10, R-ORG-01 to 07 and R-MODEL-01 to 03 with their home file', () => {
+  const cat = buildRepo()
+  for (const area of AREAS) {
+    for (const id of area.ids) {
+      const rules = cat.rules.filter((r) => r.id === id)
+      assert.equal(rules.length, 1, `${id} appears ${rules.length} times`)
+      assert.equal(rules[0].file, area.file, `${id} file`)
+      for (const tag of area.tags) {
+        assert.ok(rules[0].tags.includes(tag), `${id} tags: ${rules[0].tags}`)
+      }
+    }
+  }
+})
+
+const SECURITY_DIR = '.claude/skills/security'
+const ENTRY_AREAS = [
+  { ids: ruleIds('AUTH', 10), file: `${SECURITY_DIR}/sign-in-rules.md` },
+  { ids: ruleIds('INPUT', 8), file: `${SECURITY_DIR}/input-rules.md` },
+  { ids: ruleIds('ENTRY', 6), file: `${SECURITY_DIR}/entry-rules.md` },
+  { ids: ruleIds('LOG', 3), file: `${SECURITY_DIR}/SKILL.md` },
+  { ids: ruleIds('HDR', 1), file: `${SECURITY_DIR}/SKILL.md` },
+  { ids: ruleIds('SECRET', 4), file: `${SECURITY_DIR}/SKILL.md` },
+]
+
+// MUTATION: the build blocks on every input
+// GROUP: catalogue-always-blocks
+test('the build lists R-AUTH-01 to 10, R-INPUT-01 to 08, R-ENTRY-01 to 06, R-LOG-01 to 03, R-HDR-01 and R-SECRET-01 to 04 with their home file and tag', () => {
+  const cat = buildRepo()
+  for (const area of ENTRY_AREAS) {
+    for (const id of area.ids) {
+      const rules = cat.rules.filter((r) => r.id === id)
+      assert.equal(rules.length, 1, `${id} appears ${rules.length} times`)
+      assert.equal(rules[0].file, area.file, `${id} file`)
+      assert.ok(rules[0].tags.includes('security'), `${id} tags: ${rules[0].tags}`)
+    }
+  }
+})
