@@ -56,8 +56,8 @@ Database utility (SECURITY CRITICAL). Enforce:
   student_responses / quiz_session_answers — because it is the
   sanctioned service-role integration-DB reset (soft-delete can't
   reset accumulating fixtures); this is NOT production. See
-  docs/database.md §3 (Soft Delete — hard-delete-by-design exception) +
-  `.claude/skills/code-style/testing.md` R-TEST-05. Do not flag hard DELETE in this directory; the
+  docs/database.md §3 (Soft Delete — hard-delete-by-design exception).
+  Do not flag hard DELETE in this directory; the
   "no hard DELETE" rule still applies to the rest of packages/db/src.
 - Service role key (adminClient): ONLY in packages/db/src/admin.ts. Flag if used elsewhere.
 - Never return raw question options with correct answers to student-facing code.

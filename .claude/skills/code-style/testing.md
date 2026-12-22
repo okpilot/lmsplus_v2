@@ -16,6 +16,7 @@ Check: not mechanisable: only a reader can judge a name.
 Derive: `grep -rlE "prosrc|pg_get_functiondef|routine_definition" --include=*.test.ts --include=*.spec.ts apps packages`
 Sources: https://abseil.io/resources/swe-book/html/ch12.html; https://playwright.dev/docs/best-practices
 - Good: `shows an error message when the student ID is already registered`. Bad: `calls setError when createStudent rejects`.
+- Exception: a public callback or a public SDK method may be named when the call is the result: `calls onClick when the button is clicked`.
 - `render()` flushes effects, so the state before hydration cannot be tested in jsdom.
 
 ### R-TEST-03 A refusal test first proves that there is something to protect
@@ -43,7 +44,7 @@ Check: existing check: CHK-TEST-01 (cleanup in integration and E2E tests).
 Derive: none
 Sources: https://playwright.dev/docs/browser-contexts; https://martinfowler.com/articles/nonDeterminism.html
 - Hermeticity (E2E): test rows carry a marker constant from a shared helper; one `afterEach` calls the cleanup helper; the helper has a unit test for each error path.
-- Soft-delete the rows, except in the hard-delete tables of `docs/database.md` §3.
+- E2E: soft-delete the rows, except in the hard-delete tables of `docs/database.md` §3.
 - Dependent cleanup steps: a step that needs an earlier one runs only when that one worked; errors are collected and thrown at the end; each step resets its tracked ids in `finally`.
 
 ### R-TEST-06 Wait for a sign, never for time
