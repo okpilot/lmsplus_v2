@@ -319,3 +319,35 @@ test('the build lists R-AUTH-01 to 10, R-INPUT-01 to 08, R-ENTRY-01 to 06, R-LOG
     }
   }
 })
+
+// MUTATION: the build blocks on every input
+// GROUP: catalogue-always-blocks
+test('the build lists R-ASSESS-01 to 15 with their home file and tag', () => {
+  const cat = buildRepo()
+  for (const id of ruleIds('ASSESS', 15)) {
+    const rules = cat.rules.filter((r) => r.id === id)
+    assert.equal(rules.length, 1, `${id} appears ${rules.length} times`)
+    assert.equal(rules[0].file, `${SECURITY_DIR}/exam-rules.md`, `${id} file`)
+    assert.ok(rules[0].tags.includes('exam'), `${id} tags: ${rules[0].tags}`)
+  }
+})
+
+// MUTATION: the build blocks on every input
+// GROUP: catalogue-always-blocks
+test('the build lists R-REC-01 to 07 and R-PRIV-01 to 08 with their home file and tag', () => {
+  const cat = buildRepo()
+  const areas = [
+    { ids: ruleIds('REC', 7), file: '.claude/skills/supabase-rls/record-rules.md' },
+    { ids: ruleIds('PRIV', 8), file: `${SECURITY_DIR}/privacy-rules.md` },
+  ]
+  for (const area of areas) {
+    for (const id of area.ids) {
+      const rules = cat.rules.filter((r) => r.id === id)
+      assert.equal(rules.length, 1, `${id} appears ${rules.length} times`)
+      assert.equal(rules[0].file, area.file, `${id} file`)
+      for (const tag of ['personal-data', 'security']) {
+        assert.ok(rules[0].tags.includes(tag), `${id} tags: ${rules[0].tags}`)
+      }
+    }
+  }
+})

@@ -139,7 +139,16 @@
       ],
       "tests": [],
       "tags": ["database"],
-      "enforces": ["R-ACCESS-04", "R-ACCESS-05", "R-FN-10"]
+      "enforces": [
+        "R-ACCESS-04",
+        "R-ACCESS-05",
+        "R-ASSESS-07",
+        "R-FN-10",
+        "R-PRIV-01",
+        "R-PRIV-05",
+        "R-REC-01",
+        "R-REC-03"
+      ]
     },
     {
       "id": "CHK-DOC-01",
@@ -543,10 +552,160 @@
       "title": "Expose only listed fields",
       "rule": "A table with a column that some of its readers must not see grants its columns by name, and a new column of that table gets no grant until a migration adds one. A response returns only the fields the caller may see. A bulk update accepts only listed fields.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
-      "line": 126,
+      "line": 121,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
+    },
+    {
+      "id": "R-ASSESS-01",
+      "title": "During an attempt, items come only from a serving function",
+      "rule": "During an attempt, student code reads items only through a serving function. Student code never reads items with a select-all, and never reads a key or explanation column. A serving function sends no answer key. It sends no explanation while the caller has a running exam in any exam mode.",
+      "file": ".claude/skills/security/exam-rules.md",
+      "line": 7,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["exam"]
+    },
+    {
+      "id": "R-ASSESS-02",
+      "title": "Answer keys stay in closed columns",
+      "rule": "An answer key is stored only in a key column that signed-in users cannot read. Stored answer options never hold a key. Admins read keys for editing only through the authoring function. Protections of the same value change together; none is weakened alone.",
+      "file": ".claude/skills/security/exam-rules.md",
+      "line": 20,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["exam"]
+    },
+    {
+      "id": "R-ASSESS-03",
+      "title": "Order and ids do not show the key",
+      "rule": "Delivery shuffles answer options, ordering items and diagram labels in a fair random order. It never draws again because the result equals the stored order. The id of an ordering item or a diagram label comes from its text, never from its position. Test data follows the same rule.",
+      "file": ".claude/skills/security/exam-rules.md",
+      "line": 31,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["exam"]
+    },
+    {
+      "id": "R-ASSESS-04",
+      "title": "An answer key reaches a student by three paths",
+      "rule": "A student gets an answer key by three paths: own ended attempt, practice feedback, or a study mode that shows answers. Practice feedback works only in practice modes. It needs the caller's own open attempt and an item of its frozen item set. Each path keeps every guard of its function family (R-FN-04).",
+      "file": ".claude/skills/security/exam-rules.md",
+      "line": 43,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["exam"]
+    },
+    {
+      "id": "R-ASSESS-05",
+      "title": "A running supervised exam closes the rest of the app",
+      "rule": "While a candidate has a running supervised exam, no other part of the app gives item content or answer data. One database function decides \"running\" and is never copied. A new table that holds answers gets the same restrictive row rule.",
+      "file": ".claude/skills/security/exam-rules.md",
+      "line": 60,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["exam"]
+    },
+    {
+      "id": "R-ASSESS-06",
+      "title": "One open attempt per student",
+      "rule": "A student has at most one open attempt across all modes. A unique index enforces it. Each start function also checks first and turns the unique error into the family error word. It first discards the student's own open study attempt.",
+      "file": ".claude/skills/security/exam-rules.md",
+      "line": 75,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["exam"]
+    },
+    {
+      "id": "R-ASSESS-07",
+      "title": "A student changes an attempt only through functions",
+      "rule": "A student creates no attempt directly. The only field that a student can change directly is the discard mark of an own open attempt that is not supervised or VFR RT. Only database functions write scores, end state, timing and the frozen setup.",
+      "file": ".claude/skills/security/exam-rules.md",
+      "line": 89,
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-11"],
+      "tags": ["exam"]
+    },
+    {
+      "id": "R-ASSESS-08",
+      "title": "A void gives no result and stays in the record",
+      "rule": "Only the named staff functions void an attempt. A void gives no result. Progress and statistics leave a voided attempt out; the record and the data export keep it. An admin can void a finished attempt only as misconduct.",
+      "file": ".claude/skills/security/exam-rules.md",
+      "line": 102,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["exam"]
+    },
+    {
+      "id": "R-ASSESS-09",
+      "title": "The server owns the deadline",
+      "rule": "The server sets the deadline from the start, the limit, the extension and a fixed grace. One database function gives it, and the app has one copy. Only an admin or that exam session's invigilator extends a running supervised attempt, in fixed steps up to a cap. New: a timer or an automatic submit never waits for a save.",
+      "file": ".claude/skills/security/exam-rules.md",
+      "line": 117,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["exam"]
+    },
+    {
+      "id": "R-ASSESS-10",
+      "title": "Entry codes are one-use and private",
+      "rule": "An entry code starts one attempt, by a conditional update, and has a fixed life. Only an admin or that exam session's invigilator reads it in the app. No student read and no issue result contains it. Only database functions write codes.",
+      "file": ".claude/skills/security/exam-rules.md",
+      "line": 138,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["exam"]
+    },
+    {
+      "id": "R-ASSESS-11",
+      "title": "One lock order and one check order",
+      "rule": "A writer that takes several locks takes them in this order: exam session, entry, code. An exam-session function checks in this order: sign-in, role, live user, input, scope, record state under the lock. A staff write calls the family guard first (R-FN-04).",
+      "file": ".claude/skills/security/exam-rules.md",
+      "line": 154,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["exam"]
+    },
+    {
+      "id": "R-ASSESS-12",
+      "title": "One live exam setup per subject",
+      "rule": "Each organisation has at most one live exam setup for a subject. A deleted setup is never made live again; the setup function makes a new one. A setup that a scheduled or open exam session uses cannot be disabled, deleted or moved.",
+      "file": ".claude/skills/security/exam-rules.md",
+      "line": 171,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["exam"]
+    },
+    {
+      "id": "R-ASSESS-13",
+      "title": "Grade against the frozen item set and keep saved answers",
+      "rule": "Grading uses the item set that the start froze, so an item deleted later is still scored. An overdue attempt is graded from its saved answers. A finish call on an ended attempt returns the stored result. The tolerance for typed answers changes only by a decision, in all graders together.",
+      "file": ".claude/skills/security/exam-rules.md",
+      "line": 181,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["exam"]
+    },
+    {
+      "id": "R-ASSESS-14",
+      "title": "Staff scope of an exam session",
+      "rule": "Only an admin of the organisation or that exam session's invigilator acts on it. Contact details are for admins only. Staff cannot close an exam session while attempts run. Staff readers of a report share one guard, and only one of them returns answer keys.",
+      "file": ".claude/skills/security/exam-rules.md",
+      "line": 192,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["exam"]
+    },
+    {
+      "id": "R-ASSESS-15",
+      "title": "Answers change only in an own open attempt",
+      "rule": "An action on an attempt checks in this order: owner, open and not deleted, item in the frozen item set. It tests that a stored list is an array before it searches the list. A late or repeated save never replaces a newer answer. After the end, answers are append-only.",
+      "file": ".claude/skills/security/exam-rules.md",
+      "line": 205,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["exam"]
     },
     {
       "id": "R-AUTH-01",
@@ -713,7 +872,7 @@
       "title": "Prefer caller rights",
       "rule": "A database function runs with definer rights only when its task needs access that row rules block. Every other function runs with caller rights.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 198,
+      "line": 201,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["database"]
@@ -723,7 +882,7 @@
       "title": "A new definer function is kept in the private schema behind a wrapper",
       "rule": "A new definer function is kept in the private schema. The API exposes only a thin caller-rights wrapper. Definer functions already in the public schema move later.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 205,
+      "line": 208,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -733,7 +892,7 @@
       "title": "Every client-runnable function checks the caller",
       "rule": "Every definer function sets `search_path = public, pg_temp`. Every trigger function and internal function sets a fixed search path. A definer function that a signed-in user can run, alone or through a wrapper, refuses a caller with no sign-in. It refuses in its own body or through a guard; a check function returns false or nothing instead.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 221,
+      "line": 224,
       "checkStatus": "existing",
       "checks": ["CHK-DB-10"],
       "tags": ["database"]
@@ -743,7 +902,7 @@
       "title": "One guard per function family",
       "rule": "A new function in a function family calls the family guard and uses the family's error token. A guard that a sibling has and the new one lacks is a defect. A new guard class goes to every function of the family at once.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 238,
+      "line": 241,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -753,7 +912,7 @@
       "title": "Definer reads filter deleted rows",
       "rule": "Inside a definer function, a read of a soft-deletable table hides deleted rows by default, also a lookup that feeds an event. A read may see deleted rows only when its purpose needs the history. It names that purpose in an inline comment, and the Check lists the purposes.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 250,
+      "line": 253,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -763,7 +922,7 @@
       "title": "A write across tables is one function",
       "rule": "A write that changes two or more tables runs in one database function. Use a function also for logic that must be the same for every client.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 263,
+      "line": 266,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["database"]
@@ -773,7 +932,7 @@
       "title": "A retry gives the same result",
       "rule": "A change that a client can retry leaves the same data state on a retry. A retry returns the first result or a fixed already-done token. Where the change writes an event record, each try may write its own.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 271,
+      "line": 274,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["database"]
@@ -783,7 +942,7 @@
       "title": "List functions are bounded",
       "rule": "A new list function that a caller can page takes a page size and caps it at the row cap. It sorts only by a key from a fixed list, and a unique last key makes the order the same each time. A read whose rows can pass the server row cap is read page by page.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 279,
+      "line": 282,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -793,7 +952,7 @@
       "title": "A function in a check constraint never raises",
       "rule": "A function used in a check constraint never raises on bad input. It answers false to refuse the row. A NULL answer lets the row pass, so use it only on purpose. A limit the app also checks has the same value in both places.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 286,
+      "line": 289,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -803,7 +962,7 @@
       "title": "Function rights are given on purpose",
       "rule": "No function in `public` or `private` gives EXECUTE to PUBLIC or `anon`. No definer function is STRICT, so its body always runs.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 294,
+      "line": 297,
       "checkStatus": "existing",
       "checks": ["CHK-DB-11"],
       "tags": ["database"]
@@ -813,7 +972,7 @@
       "title": "Security headers on every response",
       "rule": "Every response of the app carries the six security headers of the list below. A response that the request gate builds itself carries them too. A review flags a change that removes or weakens a header.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 72,
+      "line": 74,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -903,7 +1062,7 @@
       "title": "Required events, with ids and counts only",
       "rule": "A database function writes each required event. The metadata of a new event holds only ids, numbers, times, yes/no values and fixed words, never text that a person typed. No event holds an access code, a person's name or an email. The list of required events is in one place.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 90,
+      "line": 92,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -913,7 +1072,7 @@
       "title": "Who reads the event log",
       "rule": "An admin reads the events of the own organisation. Every active user reads the own events. Any other reader gets only named fields of one event type, through a database function, by a decision of the product owner.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 107,
+      "line": 109,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -923,7 +1082,7 @@
       "title": "Keep secrets and personal data out of logs",
       "rule": "No line of the server log holds a secret, a token, an access code, an answer key or personal data. This also covers an error object that holds such data.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 117,
+      "line": 119,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -933,7 +1092,7 @@
       "title": "A merged migration is never edited",
       "rule": "A migration on the main branch is never edited or deleted; write a new one. A migration not yet merged can be edited, and then the local database is reset and seeded again.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 130,
+      "line": 133,
       "checkStatus": "existing",
       "checks": ["CHK-DB-05"],
       "tags": ["database"]
@@ -943,7 +1102,7 @@
       "title": "Rename or retype a column in steps",
       "rule": "Never rename a column or change its type in one step. Change it by expand/contract (Decision 318): the old and the new column both work until no app code uses the old one, and no write is lost in between. Move every dependent (policy, index, constraint, view, function) to the new column before the old one is dropped.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 137,
+      "line": 140,
       "checkStatus": "existing",
       "checks": ["CHK-DB-06"],
       "tags": ["database"]
@@ -953,7 +1112,7 @@
       "title": "Change a function signature beside the old one",
       "rule": "Change a function signature by expand/contract (Decision 318): callers of the old signature keep working until none remain. A return-type change needs a new function name; `CREATE OR REPLACE` cannot change it. A security fix removes or revokes the old version in the same migration. A recreated or new function keeps the old function's privileges, including its revokes, and its settings; a new `public` function gets EXECUTE for authenticated by default (`docs/security.md:179-181`). No two versions may be ambiguous to PostgreSQL or PostgREST. DROP … CASCADE is allowed only when every dropped object is recreated in the same migration.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 144,
+      "line": 147,
       "checkStatus": "existing",
       "checks": ["CHK-DB-07"],
       "tags": ["database"]
@@ -963,7 +1122,7 @@
       "title": "Migration file names carry a timestamp",
       "rule": "A migration file name is a timestamp followed by a short description.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 151,
+      "line": 154,
       "checkStatus": "existing",
       "checks": ["CHK-DB-08"],
       "tags": ["database"]
@@ -973,7 +1132,7 @@
       "title": "Run every new function before push",
       "rule": "Before push, apply a new or edited migration to the local database and run each new or changed function once. Procedural code is checked only when it runs.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 158,
+      "line": 161,
       "checkStatus": "existing",
       "checks": ["CHK-DB-09"],
       "tags": ["database"]
@@ -983,7 +1142,7 @@
       "title": "Regenerate database types after a migration",
       "rule": "After a migration, regenerate `packages/db/src/types.ts` against a local database and commit it.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 165,
+      "line": 168,
       "checkStatus": "existing",
       "checks": ["CHK-DB-04"],
       "tags": ["database"]
@@ -993,7 +1152,7 @@
       "title": "Constraints are in the database",
       "rule": "Every table states its keys, links, required fields and value checks in the database. Every table has a primary key. A column that must always have a value is NOT NULL. Never rely on app checks alone.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 174,
+      "line": 177,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -1003,7 +1162,7 @@
       "title": "A new table has an id and a creation time",
       "rule": "A new table has an id primary key of type `uuid` and a creation time `created_at`, NOT NULL, default `now()`. A link table with a natural key can omit the id, and can name the time `added_at`. The migration says so.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 181,
+      "line": 184,
       "checkStatus": "new",
       "checks": [],
       "tags": ["database"]
@@ -1013,7 +1172,7 @@
       "title": "Items are filed at the most specific live level",
       "rule": "An item filed under a topic that has live subtopics names one of those subtopics.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
-      "line": 188,
+      "line": 191,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["database"]
@@ -1089,11 +1248,161 @@
       "tags": ["personal-data", "security"]
     },
     {
+      "id": "R-PRIV-01",
+      "title": "Consent is recorded by one function",
+      "rule": "Only the function `record_consent` records a consent, with the user, the document, its version and the time. The consent cookie belongs to one user. A new version of the terms or the privacy notice asks every user again.",
+      "file": ".claude/skills/security/privacy-rules.md",
+      "line": 7,
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-11"],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-PRIV-02",
+      "title": "Collect the minimum",
+      "rule": "Store personal data only when a stated purpose needs it. Of our own tables, only the event log and the consent log may store a network address. Store no device fingerprint. The full name stays optional in the database.",
+      "file": ".claude/skills/security/privacy-rules.md",
+      "line": 18,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-PRIV-03",
+      "title": "A user gets the own data at once",
+      "rule": "An active user can download, at once, a machine-readable file with the own data that the user can already see. The file names each part that failed. The download is closed while an internal exam of that user runs. New: a table with new personal data goes into the file in the same pull request.",
+      "file": ".claude/skills/security/privacy-rules.md",
+      "line": 31,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-PRIV-04",
+      "title": "Staff notes reach the user through a formal request",
+      "rule": "Staff notes about a user are personal data of that user. The own file leaves them out, and the admin file has their full text. New: the download screen says so and starts a formal request. An admin answers it within one month, and each removed part has a recorded reason.",
+      "file": ".claude/skills/security/privacy-rules.md",
+      "line": 46,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-PRIV-05",
+      "title": "Staff notes stay off normal screens",
+      "rule": "No normal screen shows a student a staff note or an incident. Only staff of that exam session and admins read them. Only the writer or an admin edits or deletes one, and a delete is soft. New: the note field tells staff that the student may read the text later.",
+      "file": ".claude/skills/security/privacy-rules.md",
+      "line": 62,
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-11"],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-PRIV-06",
+      "title": "The privacy notice is complete and true",
+      "rule": "New: the privacy notice says which personal data we keep, why, for how long and who receives it. It matches what the app does. A pull request that changes one of these also changes the notice. A changed notice gets a new version, so every user sees it.",
+      "file": ".claude/skills/security/privacy-rules.md",
+      "line": 76,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-PRIV-07",
+      "title": "No job deletes other personal data today",
+      "rule": "Today no job deletes or anonymises personal data, also not after an account is deactivated. No such job is built without a decision of the product owner.",
+      "file": ".claude/skills/security/privacy-rules.md",
+      "line": 87,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-PRIV-08",
+      "title": "No health data before the protection is ready",
+      "rule": "New: no table, field or upload for health data or other special data is added without the approval of the product owner. Before that, an adviser confirms the legal basis and the risk assessment. Such data gets the strictest access and event log rules and the shortest list of fields. Security work for it goes before new features.",
+      "file": ".claude/skills/security/privacy-rules.md",
+      "line": 99,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-REC-01",
+      "title": "Records are removed by soft delete",
+      "rule": "Product code removes a record only with a soft delete. A real delete is allowed only for the cases in `docs/database.md` §3. A new case needs the approval of the product owner. A saved draft is a personal record for every access rule.",
+      "file": ".claude/skills/supabase-rls/record-rules.md",
+      "line": 7,
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-11"],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-REC-02",
+      "title": "A new table can record a deletion",
+      "rule": "A new table has `deleted_at` and `deleted_by`. A new table may omit both only if it is append-only, is listed for a real delete, or has no way to remove a row. The migration says which, and the product owner approves it. Where a table has both columns, a soft delete fills both.",
+      "file": ".claude/skills/supabase-rls/record-rules.md",
+      "line": 25,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-REC-03",
+      "title": "Answers, events and consents are append-only",
+      "rule": "Submitted answers, events and consents are append-only. Only a database function adds a row. No client and no product code changes or removes a row.",
+      "file": ".claude/skills/supabase-rls/record-rules.md",
+      "line": 39,
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-11"],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-REC-04",
+      "title": "Training records stay",
+      "rule": "No job, function or person really deletes a training record, also not after the legal minimum time. A soft delete is allowed. New: no added link to a person, an organisation or a training record uses `ON DELETE CASCADE`.",
+      "file": ".claude/skills/supabase-rls/record-rules.md",
+      "line": 54,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-REC-05",
+      "title": "Test data lives only in test databases",
+      "rule": "Test data lives only in test databases. There, test clean-up may really delete it, append-only rows included. Product code has no clean-up path. A script writes to another database only when the product owner runs it or approves the run.",
+      "file": ".claude/skills/supabase-rls/record-rules.md",
+      "line": 69,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-REC-06",
+      "title": "A deleted syllabus item stays unchanged",
+      "rule": "Only the function `soft_delete_syllabus_item` deletes a syllabus item, and it writes an event. It refuses while a live record, an open or saved quiz, or an active exam code uses the item. A deleted item cannot be edited, and its code is not used again. Nothing new points to it.",
+      "file": ".claude/skills/supabase-rls/record-rules.md",
+      "line": 82,
+      "checkStatus": "not mechanisable",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
+      "id": "R-REC-07",
+      "title": "One list of reads that show deleted records",
+      "rule": "A read hides deleted records, unless its purpose is on the list in `docs/security.md` §15. New: the list covers database functions and app code, and the code names the purpose in a comment. A purpose permits only the people and the organisation that its entry names. A new purpose needs the approval of the product owner.",
+      "file": ".claude/skills/supabase-rls/record-rules.md",
+      "line": 93,
+      "checkStatus": "new",
+      "checks": [],
+      "tags": ["personal-data", "security"]
+    },
+    {
       "id": "R-SECRET-01",
       "title": "Never commit a secret",
       "rule": "Never commit a secret and never write one in source code, tests included. The only environment file in the repo is the example file, and it holds only placeholders. Real secrets live in local environment files that git ignores, the hosting environment store and the CI secret store.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 19,
+      "line": 21,
       "checkStatus": "existing",
       "checks": ["CHK-SEC-02"],
       "tags": ["security"]
@@ -1103,7 +1412,7 @@
       "title": "Scanner false positives are allowed by path or pattern",
       "rule": "A new false positive of the secret scanner is allowed by path or pattern in the scanner configuration. Never add a fingerprint to the ignore list. A mark in the code that silences the scanner has no effect. A review flags every change of the scanner configuration, its ignore list or its CI job.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 34,
+      "line": 36,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -1113,7 +1422,7 @@
       "title": "The privileged key stays on the server",
       "rule": "The privileged database key comes only from a server environment variable, never from a public one. App code reaches it only through one client module, and that module refuses to load in a browser. Scripts, tests and CI read the key directly.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 44,
+      "line": 46,
       "checkStatus": "new",
       "checks": [],
       "tags": ["security"]
@@ -1123,7 +1432,7 @@
       "title": "Details of an open security gap stay private",
       "rule": "Until the fix runs in production, public text about a security gap names only the area, the priority and the effort. The way to use the gap, its proof and the exact place go in a private security advisory of the repository. After that, the details may be public.",
       "file": ".claude/skills/security/SKILL.md",
-      "line": 57,
+      "line": 59,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["security"]

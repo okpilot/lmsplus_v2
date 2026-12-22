@@ -1,17 +1,20 @@
 ---
 name: supabase-rls
-description: Supabase RLS and SECURITY DEFINER patterns for this repo. Load when writing or reviewing migrations, tables, policies, views, grants, RPCs or client reads, running local integration/E2E tests, `supabase db push --local` or `db reset`.
+description: Supabase RLS and SECURITY DEFINER patterns for this repo. Load when writing or reviewing migrations, tables, foreign keys, policies, views, grants, RPCs, deletes, client reads or reads that show deleted records, running local integration/E2E tests, `supabase db push --local` or `db reset`.
 ---
 
 # Supabase RLS Patterns — LMS Plus v2
 
 ## Access rules (R-ACCESS)
 
+Functions for questions, answers, grading, answer keys, attempts and entry codes: `.claude/skills/security/exam-rules.md` (R-ASSESS-01 to R-ASSESS-15).
 R-ACCESS-01 to R-ACCESS-10 are in `.claude/skills/supabase-rls/access-rules.md`. Read it before a policy, a view, a grant or a client read.
 Organisation-wide policies, links between organisations and stored files: `.claude/skills/security/organisation-rules.md` (R-ORG-01 to R-ORG-07). The two grounds for `tenant_isolation` as `FOR SELECT`: `docs/security.md` §3.
 
+Deletes, new tables, append-only rows, foreign keys, test clean-up and reads that show deleted records: `.claude/skills/supabase-rls/record-rules.md` (R-REC-01 to R-REC-07). Personal data: `.claude/skills/security/privacy-rules.md` (R-PRIV-01 to R-PRIV-08).
+
 ```sql
--- ✅ CORRECT: student_responses is IMMUTABLE — read policy only.
+-- ✅ CORRECT: student_responses is append-only (R-REC-03) — read policy only.
 -- Rows are written solely by SECURITY DEFINER RPCs owned by postgres. SECURITY
 -- DEFINER alone does NOT bypass RLS: these RPCs bypass it because postgres
 -- holds BYPASSRLS. FORCE does not change that (R-ACCESS-01).
@@ -33,7 +36,7 @@ CREATE POLICY "students_read_responses"
 A new view: R-ACCESS-04.
 
 ## Soft delete filter — the default, not an absolute
-R-ACCESS-09 owns the rule.
+R-ACCESS-09 owns the rule. The reads that may show deleted records: R-REC-07.
 ```sql
 -- A SELECT policy on a soft-delete table normally includes:
 AND deleted_at IS NULL
@@ -63,7 +66,7 @@ BEGIN
   IF NOT (SELECT private.is_active_user()) THEN
     RAISE EXCEPTION 'user_not_found_or_inactive'; -- the token of the function family (R-FN-04)
   END IF;
-  -- reads: scope by v_student_id, AND deleted_at IS NULL (R-FN-05); never return an answer key
+  -- reads: scope by v_student_id, AND deleted_at IS NULL (R-FN-05); answer keys: R-ASSESS-04
   RETURN '{}'::jsonb;
 END;
 $$;
@@ -250,7 +253,7 @@ Sources: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Shee
 ### R-FN-05 Definer reads filter deleted rows
 Rule: Inside a definer function, a read of a soft-deletable table hides deleted rows by default, also a lookup that feeds an event. A read may see deleted rows only when its purpose needs the history. It names that purpose in an inline comment, and the Check lists the purposes.
 Why: Row rules do not run inside a definer function.
-Check: new check: a test that definer reads hide deleted rows (#2292). The purposes that may see deleted rows are the exceptions in `docs/security.md` §15 (write-once column, (d) to (h) and (j)), the one list; a new purpose is a rule change that the product owner approves.
+Check: new check: a test that definer reads hide deleted rows (#2292). The purposes that may see deleted rows are in `docs/security.md` §15, the one list (R-REC-07).
 Derive: none
 Sources: https://www.postgresql.org/docs/current/sql-createfunction.html (a definer function runs with the privileges of its owner); `docs/security.md` §15
 - Review: check each read in each definer function that the diff adds or changes. Flag a read of a soft-deletable table with no `deleted_at IS NULL` that no exception covers.

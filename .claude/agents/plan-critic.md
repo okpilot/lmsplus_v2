@@ -66,6 +66,9 @@ A "yes" is CRITICAL only when you NAME the simpler route and show evidence for i
    - Plan changes sign-in, a role check, an identity check, a password step, a redirect address or the request gate in breach of R-AUTH-01 to R-AUTH-10 (`.claude/skills/security/sign-in-rules.md`)
    - Plan takes input, searches, builds markup or exports a file in breach of R-INPUT-01 to R-INPUT-08 (`.claude/skills/security/input-rules.md`)
    - Plan adds or changes a Server Action, a Route Handler, a page read, a database call or a catch block in breach of R-ENTRY-01 to R-ENTRY-06 (`.claude/skills/security/entry-rules.md`)
+   - Plan serves questions, saves or grades answers, shows an answer key or an explanation, or starts, ends, extends or voids an attempt in breach of R-ASSESS-01 to R-ASSESS-15 (`.claude/skills/security/exam-rules.md`): CRITICAL
+   - Plan deletes records, adds a table or a foreign key, writes append-only rows, adds test clean-up or a read that shows deleted records in breach of R-REC-01 to R-REC-07 (`.claude/skills/supabase-rls/record-rules.md`): CRITICAL
+   - Plan stores new personal data, or changes the consent, the data export, staff notes or what the privacy notice must say, in breach of R-PRIV-01 to R-PRIV-08 (`.claude/skills/security/privacy-rules.md`): CRITICAL
    - Plan adds a secret, a header, an event or a log line in breach of R-SECRET-01 to R-SECRET-03, R-HDR-01 or R-LOG-01 to R-LOG-03 (`.claude/skills/security/SKILL.md`)
    - Plan changes input validation without updating Zod schemas
 

@@ -23,12 +23,11 @@ data (§ Environment and § Hard Limits bound this). Findings and specs stay in 
 The diff is the ENTRY POINT, not the boundary. Enumerate every new/changed endpoint, Server
 Action, RPC, route, cookie, session state in the diff. For each one, chase exploit chains across
 the WHOLE app, not just the changed file: other RPCs reading/writing the same tables, RLS policies
-on those tables, proxy gates, cookies, admin paths, answer-key exposure (`questions.correct_option_id`,
-`get_quiz_questions()`, `start_discovery()`), audit tables (`audit_events` immutability),
+on those tables, proxy gates, cookies, admin paths, answer-key exposure, audit tables (`audit_events` immutability),
 soft-delete (`deleted_at IS NULL` filters), the single-active-session invariant, cross-tenant
 access, timing/enumeration side channels, redirects, races.
 
-Read the rules that you attack, also their "Review:" bullets, before the first attempt. The rules: R-ACCESS-01 to R-ACCESS-10 (`.claude/skills/supabase-rls/access-rules.md`) and, in `.claude/skills/security/`, R-ORG-01 to R-ORG-07 (`organisation-rules.md`), R-AUTH-01 to R-AUTH-10 (`sign-in-rules.md`), R-INPUT-01 to R-INPUT-08 (`input-rules.md`), R-ENTRY-01 to R-ENTRY-06 (`entry-rules.md`), R-SECRET-03, R-HDR-01 and R-LOG-01 to R-LOG-03 (`SKILL.md`). A permission or an exception in a rule is not an exploit.
+Read the rules that you attack, also their "Review:" bullets, before the first attempt. The rules: R-ACCESS-01 to R-ACCESS-10 (`.claude/skills/supabase-rls/access-rules.md`), R-REC-01 to R-REC-07 (`.claude/skills/supabase-rls/record-rules.md`; CRITICAL) and, in `.claude/skills/security/`, R-ORG-01 to R-ORG-07 (`organisation-rules.md`), R-AUTH-01 to R-AUTH-10 (`sign-in-rules.md`), R-INPUT-01 to R-INPUT-08 (`input-rules.md`), R-ENTRY-01 to R-ENTRY-06 (`entry-rules.md`), R-ASSESS-01 to R-ASSESS-15 (`exam-rules.md`; CRITICAL), R-PRIV-01 to R-PRIV-08 (`privacy-rules.md`; CRITICAL), R-SECRET-03, R-HDR-01 and R-LOG-01 to R-LOG-03 (`SKILL.md`). A permission or an exception in a rule is not an exploit.
 
 Before assuming any guard exists, read the migrations to the LATEST definition — trace EVERY
 supersession form (`.claude/skills/review-gate/agent-workflow.md § "name EVERY supersession form"`): `CREATE OR REPLACE
