@@ -82,6 +82,7 @@ Sources: http://publications.europa.eu/resource/celex/32016R0679 (GDPR Art. 13(1
 - The full list of what a notice needs is GDPR Art. 13(1) and 13(2). Examples: a transfer outside the EU, and the right to complain.
 - A data protection adviser confirms the text of the notice.
 - The version is in `apps/web/lib/consent/versions.ts` (R-PRIV-01).
+- Text from before this rule: the notice, part 6, says that data outside the training records is kept only while the account is active. R-PRIV-07 says what happens today (#1030).
 - Review: flag a new kind of personal data, a new purpose, a changed time or a new receiver when the notice and its version stay the same. A new outside service that gets personal data is a receiver.
 
 ### R-PRIV-07 No job deletes other personal data today

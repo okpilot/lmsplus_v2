@@ -146,7 +146,7 @@ Read and follow `.claude/skills/review-gate/agent-workflow.md` § Before flaggin
 ISSUE = a real bug or gap, even if not triggerable today; forward-looking gaps count. Never downgrade an ISSUE as "latent", "not triggerable today", "safe because of current usage", "the UI prevents this path" or "needs only a future code change to trigger".
 
 ### Output Format
-One findings list with the skill pass. Name each of checks 1–10 as run or clean.
+One findings list with the skill pass. Name each of checks 1–9 as run or clean.
 
 ```
 Files changed: N   ← never count from reading:

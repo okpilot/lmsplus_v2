@@ -565,7 +565,7 @@
       "line": 7,
       "checkStatus": "new",
       "checks": [],
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     {
       "id": "R-ASSESS-02",
@@ -575,7 +575,7 @@
       "line": 21,
       "checkStatus": "new",
       "checks": [],
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     {
       "id": "R-ASSESS-03",
@@ -585,7 +585,7 @@
       "line": 32,
       "checkStatus": "not mechanisable",
       "checks": [],
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     {
       "id": "R-ASSESS-04",
@@ -595,7 +595,7 @@
       "line": 44,
       "checkStatus": "new",
       "checks": [],
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     {
       "id": "R-ASSESS-05",
@@ -605,7 +605,7 @@
       "line": 62,
       "checkStatus": "new",
       "checks": [],
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     {
       "id": "R-ASSESS-06",
@@ -615,7 +615,7 @@
       "line": 77,
       "checkStatus": "new",
       "checks": [],
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     {
       "id": "R-ASSESS-07",
@@ -625,7 +625,7 @@
       "line": 91,
       "checkStatus": "existing",
       "checks": ["CHK-DB-11"],
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     {
       "id": "R-ASSESS-08",
@@ -635,7 +635,7 @@
       "line": 104,
       "checkStatus": "not mechanisable",
       "checks": [],
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     {
       "id": "R-ASSESS-09",
@@ -645,7 +645,7 @@
       "line": 119,
       "checkStatus": "not mechanisable",
       "checks": [],
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     {
       "id": "R-ASSESS-10",
@@ -655,7 +655,7 @@
       "line": 141,
       "checkStatus": "not mechanisable",
       "checks": [],
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     {
       "id": "R-ASSESS-11",
@@ -665,7 +665,7 @@
       "line": 157,
       "checkStatus": "not mechanisable",
       "checks": [],
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     {
       "id": "R-ASSESS-12",
@@ -675,7 +675,7 @@
       "line": 174,
       "checkStatus": "not mechanisable",
       "checks": [],
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     {
       "id": "R-ASSESS-13",
@@ -685,7 +685,7 @@
       "line": 184,
       "checkStatus": "not mechanisable",
       "checks": [],
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     {
       "id": "R-ASSESS-14",
@@ -695,7 +695,7 @@
       "line": 195,
       "checkStatus": "not mechanisable",
       "checks": [],
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     {
       "id": "R-ASSESS-15",
@@ -705,7 +705,7 @@
       "line": 208,
       "checkStatus": "not mechanisable",
       "checks": [],
-      "tags": ["exam"]
+      "tags": ["exam", "security"]
     },
     {
       "id": "R-AUTH-01",
@@ -1312,7 +1312,7 @@
       "title": "No job deletes other personal data today",
       "rule": "Today no job deletes or anonymises personal data, also not after an account is deactivated. No such job is built without a decision of the product owner.",
       "file": ".claude/skills/security/privacy-rules.md",
-      "line": 87,
+      "line": 88,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["personal-data", "security"]
@@ -1322,7 +1322,7 @@
       "title": "No health data before the protection is ready",
       "rule": "New: no table, field or upload for health data or other special data is added without the approval of the product owner. Before that, an adviser confirms the legal basis and the risk assessment. Such data gets the strictest access and event log rules and the shortest list of fields. Security work for it goes before new features.",
       "file": ".claude/skills/security/privacy-rules.md",
-      "line": 99,
+      "line": 100,
       "checkStatus": "new",
       "checks": [],
       "tags": ["personal-data", "security"]
@@ -1382,7 +1382,7 @@
       "title": "A deleted syllabus item stays unchanged",
       "rule": "Only the function `soft_delete_syllabus_item` deletes a syllabus item, and it writes an event. It refuses while a live record, an open or saved quiz, or an active exam code uses the item. A deleted item cannot be edited, and its code is not used again. Nothing new points to it.",
       "file": ".claude/skills/supabase-rls/record-rules.md",
-      "line": 82,
+      "line": 83,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["personal-data", "security"]
@@ -1392,7 +1392,7 @@
       "title": "One list of reads that show deleted records",
       "rule": "A read hides deleted records, unless its purpose is on the list in `docs/security.md` §15. New: the list covers database functions and app code, and the code names the purpose in a comment. A purpose permits only the people and the organisation that its entry names. A new purpose needs the approval of the product owner.",
       "file": ".claude/skills/supabase-rls/record-rules.md",
-      "line": 93,
+      "line": 94,
       "checkStatus": "new",
       "checks": [],
       "tags": ["personal-data", "security"]

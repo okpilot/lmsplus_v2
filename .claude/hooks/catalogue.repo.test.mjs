@@ -328,7 +328,9 @@ test('the build lists R-ASSESS-01 to 15 with their home file and tag', () => {
     const rules = cat.rules.filter((r) => r.id === id)
     assert.equal(rules.length, 1, `${id} appears ${rules.length} times`)
     assert.equal(rules[0].file, `${SECURITY_DIR}/exam-rules.md`, `${id} file`)
-    assert.ok(rules[0].tags.includes('exam'), `${id} tags: ${rules[0].tags}`)
+    for (const tag of ['exam', 'security']) {
+      assert.ok(rules[0].tags.includes(tag), `${id} tags: ${rules[0].tags}`)
+    }
   }
 })
 
