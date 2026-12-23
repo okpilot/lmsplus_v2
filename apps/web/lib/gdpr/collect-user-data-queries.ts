@@ -139,6 +139,29 @@ export function fetchUserConsents(supabase: SupabaseClient<Database>, userId: st
   )
 }
 
+type IdentityChangeRow = GdprExportPayload['identity_changes'][number]
+
+/** Changes of the user's name and date of birth. A wrong entry has a soft delete and stays out. */
+export function fetchIdentityChanges(supabase: SupabaseClient<Database>, userId: string) {
+  return fetchAllRows<IdentityChangeRow>(
+    () =>
+      supabase
+        .from('user_identity_changes')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', userId)
+        .is('deleted_at', null),
+    (from, to) =>
+      supabase
+        .from('user_identity_changes')
+        .select('created_at, field, old_value, new_value, changed_by')
+        .eq('user_id', userId)
+        .is('deleted_at', null)
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to),
+  )
+}
+
 /** Self-export (user client) returns active enrolments only, via `user_read_own_enrolments`; the admin export also returns removed rows. */
 export function fetchCourseEnrolments(supabase: SupabaseClient<Database>, userId: string) {
   return fetchAllRows<CourseEnrolmentRow>(

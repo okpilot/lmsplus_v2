@@ -1,5 +1,6 @@
 'use client'
 
+import { DateOfBirthField } from '@/components/date-of-birth-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -19,12 +20,16 @@ type Props = {
   email: string
   fullName: string
   role: string
+  /** null hides the field. */
+  dateOfBirth: string | null
+  dateOfBirthRequired: boolean
   courses: CourseOption[]
   courseIds: string[]
   onCourseIdsChange: (value: string[]) => void
   onEmailChange: (value: string) => void
   onFullNameChange: (value: string) => void
   onRoleChange: (value: string) => void
+  onDateOfBirthChange: (value: string) => void
 }
 
 const roleItem = (value: string) => ({ value, label: roleLabel(value) })
@@ -37,12 +42,15 @@ export function StudentFormFields({
   email,
   fullName,
   role,
+  dateOfBirth,
+  dateOfBirthRequired,
   courses,
   courseIds,
   onCourseIdsChange,
   onEmailChange,
   onFullNameChange,
   onRoleChange,
+  onDateOfBirthChange,
 }: Readonly<Props>) {
   const roleItems = isEdit ? [roleItem('admin'), ...BASE_ROLE_ITEMS] : BASE_ROLE_ITEMS
 
@@ -70,6 +78,15 @@ export function StudentFormFields({
           required
         />
       </div>
+
+      {dateOfBirth === null ? null : (
+        <DateOfBirthField
+          value={dateOfBirth}
+          onChange={onDateOfBirthChange}
+          disabled={isPending}
+          required={dateOfBirthRequired}
+        />
+      )}
 
       <div className="grid gap-2">
         <Label htmlFor="role">Role</Label>

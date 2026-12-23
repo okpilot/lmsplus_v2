@@ -1,6 +1,6 @@
 /** Current document versions — bump these to trigger re-consent for all users. */
 export const CURRENT_TOS_VERSION = 'v1.0'
-export const CURRENT_PRIVACY_VERSION = 'v1.0'
+export const CURRENT_PRIVACY_VERSION = 'v1.1'
 
 /**
  * Cookie name used by proxy to skip DB lookups on every request.

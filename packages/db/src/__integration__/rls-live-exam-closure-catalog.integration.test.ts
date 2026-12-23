@@ -14,6 +14,7 @@ const ANSWER_COLUMNS = "'explanation_text','correct_option_id'"
 const EXEMPT_TABLES: Record<string, string> = {
   course_enrolments: 'no answer data',
   student_group_members: 'no answer data',
+  user_identity_changes: 'no answer data',
   user_consents: 'no answer data',
   exam_sitting_candidates: 'no answer data',
   exam_sitting_entries: 'no answer data',

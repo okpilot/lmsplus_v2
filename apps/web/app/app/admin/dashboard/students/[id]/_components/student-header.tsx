@@ -1,10 +1,18 @@
 import Link from 'next/link'
 import { PageHeader } from '@/components/ui/heading'
 import { roleLabel } from '@/lib/constants/roles'
+import { dateOfBirthGap, formatDateOfBirth } from '@/lib/identity/date-of-birth-label'
 import { formatRelativeTime } from '../../../_components/student-table-helpers'
 import type { StudentDetail } from '../../../types'
 
 type Props = Readonly<{ student: StudentDetail }>
+
+function dateOfBirthText(student: StudentDetail): string {
+  const gap = dateOfBirthGap({ ...student, confirmedAt: student.dateOfBirthConfirmedAt })
+  if (!student.dateOfBirth) return gap ?? ''
+  const date = `Date of birth: ${formatDateOfBirth(student.dateOfBirth)}`
+  return gap ? `${date} · ${gap}` : date
+}
 
 export function StudentHeader({ student }: Readonly<Props>) {
   const attributes = [
@@ -35,6 +43,7 @@ export function StudentHeader({ student }: Readonly<Props>) {
         }
       />
 
+      <p className="text-caption text-muted-foreground">{dateOfBirthText(student)}</p>
       <p className="text-caption text-muted-foreground">
         Last active: {formatRelativeTime(student.lastActiveAt)}
       </p>

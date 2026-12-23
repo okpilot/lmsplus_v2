@@ -118,6 +118,7 @@ async function deleteOrgFixtures(admin: SupabaseClient, orgId: string): Promise<
     admin.from('student_responses').delete().eq('organization_id', orgId),
   )
   for (const table of [
+    'user_identity_changes',
     'exam_attempt_notes',
     'exam_sitting_incidents',
     'internal_exam_codes',

@@ -1,8 +1,7 @@
 'use client'
 
 import type { ReactElement } from 'react'
-import { useEffect, useState, useTransition } from 'react'
-import { toast } from 'sonner'
+import { useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -13,12 +12,11 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { LoadingButton } from '@/components/ui/loading-button'
-import { createStudent } from '../actions/create-student'
-import { updateStudent } from '../actions/update-student'
+import { useStudentForm } from '../_hooks/use-student-form'
 import type { CourseOption, StudentRow } from '../types'
 import { CreatedStudentPanel } from './created-student-panel'
 import { StudentFormFields } from './student-form-fields'
-import { buildStudentPayload, canSubmitStudent } from './student-form-payload'
+import { hasDateOfBirthField, submitHint } from './student-form-payload'
 
 type Props = {
   student?: StudentRow
@@ -28,9 +26,65 @@ type Props = {
   onOpenChange?: (open: boolean) => void
 }
 
-type CreatedStudent = { id: string; email: string; fullName: string }
+type FormState = ReturnType<typeof useStudentForm>
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: pre-existing; split when next edited (#1606)
+type BodyProps = { form: FormState; student: StudentRow | undefined; courses: CourseOption[] }
+
+function FormBody({ form, student, courses }: Readonly<BodyProps>) {
+  const isEdit = !!student
+  const { values, change, isPending, canSubmit } = form
+  const hasDate = hasDateOfBirthField(student, values.role)
+  return (
+    <>
+      <StudentFormFields
+        isEdit={isEdit}
+        isPending={isPending}
+        email={values.email}
+        fullName={values.fullName}
+        role={values.role}
+        dateOfBirth={hasDate ? values.dateOfBirth : null}
+        dateOfBirthRequired={!isEdit || !!student.date_of_birth}
+        courses={courses}
+        courseIds={values.courseIds}
+        onCourseIdsChange={(courseIds) => change({ courseIds })}
+        onEmailChange={(email) => change({ email })}
+        onFullNameChange={(fullName) => change({ fullName })}
+        onRoleChange={(role) => change({ role })}
+        onDateOfBirthChange={(dateOfBirth) => change({ dateOfBirth })}
+      />
+      {canSubmit ? null : (
+        <p id="student-submit-hint" className="text-caption text-muted-foreground">
+          {submitHint(isEdit, hasDate)}
+        </p>
+      )}
+      <DialogFooter showCloseButton>
+        <LoadingButton
+          onClick={form.submit}
+          loading={isPending}
+          disabled={!canSubmit}
+          loadingText="Saving…"
+          aria-describedby={canSubmit ? undefined : 'student-submit-hint'}
+        >
+          {isEdit ? 'Save Changes' : 'Create Student'}
+        </LoadingButton>
+      </DialogFooter>
+    </>
+  )
+}
+
+function FormHeader({ isEdit }: Readonly<{ isEdit: boolean }>) {
+  return (
+    <DialogHeader>
+      <DialogTitle>{isEdit ? 'Edit Student' : 'New Student'}</DialogTitle>
+      <DialogDescription>
+        {isEdit
+          ? 'Update the student details below.'
+          : 'Fill in the details to create a new student account.'}
+      </DialogDescription>
+    </DialogHeader>
+  )
+}
+
 export function StudentFormDialog({
   student,
   courses = [],
@@ -38,81 +92,24 @@ export function StudentFormDialog({
   open: controlledOpen,
   onOpenChange,
 }: Readonly<Props>) {
-  const isEdit = !!student
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen ?? internalOpen
   const setOpen = onOpenChange ?? setInternalOpen
-  const [isPending, startTransition] = useTransition()
-
-  const [email, setEmail] = useState(student?.email ?? '')
-  const [fullName, setFullName] = useState(student?.full_name ?? '')
-  const [role, setRole] = useState<string>(student?.role ?? 'student')
-  const [courseIds, setCourseIds] = useState<string[]>(student?.course_ids ?? [])
-  const [createdStudent, setCreatedStudent] = useState<CreatedStudent | null>(null)
-
-  useEffect(() => {
-    if (open) {
-      setEmail(student?.email ?? '')
-      setFullName(student?.full_name ?? '')
-      setRole(student?.role ?? 'student')
-      setCourseIds(student?.course_ids ?? [])
-      setCreatedStudent(null)
-    }
-  }, [open, student])
-
-  const payload = buildStudentPayload({ student, email, fullName, role, courseIds })
-  const canSubmit = canSubmitStudent(payload, isEdit)
-
-  function handleSubmit() {
-    startTransition(async () => {
-      try {
-        if (isEdit) {
-          const result = await updateStudent(payload)
-          if (result.success) {
-            toast.success('Student updated')
-            setOpen(false)
-          } else {
-            toast.error(result.error)
-          }
-          return
-        }
-        const result = await createStudent(payload)
-        if (result.success) {
-          if (result.coursesSaved === false) {
-            toast.error(
-              'Student created, but courses were not saved. Edit the student to set them.',
-            )
-          }
-          setCreatedStudent({ id: result.id, email, fullName })
-        } else {
-          toast.error(result.error)
-        }
-      } catch {
-        toast.error('Service error. Please try again.')
-      }
-    })
-  }
+  const form = useStudentForm({ student, open, onClose: () => setOpen(false) })
+  const { createdStudent } = form
 
   return (
     <Dialog
       open={open}
       onOpenChange={(v) => {
         // Block only closing: the post-create panel closes through its own Close, disabled mid-send.
-        if (!v && (isPending || createdStudent)) return
+        if (!v && (form.isPending || createdStudent)) return
         setOpen(v)
       }}
     >
       {controlledOpen === undefined && <DialogTrigger render={trigger} />}
       <DialogContent className="sm:max-w-dialog-md" showCloseButton={!createdStudent}>
-        <DialogHeader>
-          <DialogTitle>{isEdit ? 'Edit Student' : 'New Student'}</DialogTitle>
-          <DialogDescription>
-            {isEdit
-              ? 'Update the student details below.'
-              : 'Fill in the details to create a new student account.'}
-          </DialogDescription>
-        </DialogHeader>
-
+        <FormHeader isEdit={!!student} />
         {createdStudent ? (
           <CreatedStudentPanel
             studentId={createdStudent.id}
@@ -121,32 +118,7 @@ export function StudentFormDialog({
             onClose={() => setOpen(false)}
           />
         ) : (
-          <>
-            <StudentFormFields
-              isEdit={isEdit}
-              isPending={isPending}
-              email={email}
-              fullName={fullName}
-              role={role}
-              courses={courses}
-              courseIds={courseIds}
-              onCourseIdsChange={setCourseIds}
-              onEmailChange={setEmail}
-              onFullNameChange={setFullName}
-              onRoleChange={setRole}
-            />
-
-            <DialogFooter showCloseButton>
-              <LoadingButton
-                onClick={handleSubmit}
-                loading={isPending}
-                disabled={!canSubmit}
-                loadingText="Saving..."
-              >
-                {isEdit ? 'Save Changes' : 'Create Student'}
-              </LoadingButton>
-            </DialogFooter>
-          </>
+          <FormBody form={form} student={student} courses={courses} />
         )}
       </DialogContent>
     </Dialog>

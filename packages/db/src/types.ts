@@ -1856,9 +1856,79 @@ export type Database = {
           },
         ]
       }
+      user_identity_changes: {
+        Row: {
+          changed_by: string
+          created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
+          field: string
+          id: string
+          new_value: string
+          old_value: string | null
+          organization_id: string
+          user_id: string
+        }
+        Insert: {
+          changed_by: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          field: string
+          id?: string
+          new_value: string
+          old_value?: string | null
+          organization_id: string
+          user_id: string
+        }
+        Update: {
+          changed_by?: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          field?: string
+          id?: string
+          new_value?: string
+          old_value?: string | null
+          organization_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'user_identity_changes_changed_by_fkey'
+            columns: ['changed_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'user_identity_changes_deleted_by_fkey'
+            columns: ['deleted_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'user_identity_changes_organization_id_fkey'
+            columns: ['organization_id']
+            isOneToOne: false
+            referencedRelation: 'organizations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'user_identity_changes_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       users: {
         Row: {
           created_at: string
+          date_of_birth: string | null
+          date_of_birth_confirmed_at: string | null
           deleted_at: string | null
           deleted_by: string | null
           email: string
@@ -1872,6 +1942,8 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          date_of_birth?: string | null
+          date_of_birth_confirmed_at?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
           email: string
@@ -1885,6 +1957,8 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          date_of_birth?: string | null
+          date_of_birth_confirmed_at?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
           email?: string
@@ -2531,6 +2605,7 @@ export type Database = {
           topic_id: string
         }[]
       }
+      get_identity_step: { Args: never; Returns: string }
       get_invigilation_report_answer_keys: {
         Args: { p_session_id: string }
         Returns: {
@@ -3098,6 +3173,14 @@ export type Database = {
       }
       set_user_enrolments: {
         Args: { p_course_ids?: string[]; p_user_id: string }
+        Returns: undefined
+      }
+      set_user_identity: {
+        Args: {
+          p_date_of_birth?: string
+          p_full_name: string
+          p_user_id: string
+        }
         Returns: undefined
       }
       soft_delete_syllabus_item: {

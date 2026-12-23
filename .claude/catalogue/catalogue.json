@@ -1401,7 +1401,7 @@
     {
       "id": "R-PRIV-02",
       "title": "Collect the minimum",
-      "rule": "Store personal data only when a stated purpose needs it. Of our own tables, only the event log and the consent log may store a network address. Store no device fingerprint. The full name is optional: a sign-up requires only the email address.",
+      "rule": "Store personal data only when a stated purpose needs it. Of our own tables, only the event log and the consent log may store a network address. Store no device fingerprint. The full name and the date of birth of a student are required, to identify the person in training and exam records. Store no passport data.",
       "file": ".claude/skills/security/privacy-rules.md",
       "line": 18,
       "checkStatus": "existing",
@@ -1413,7 +1413,7 @@
       "title": "A user gets the own data at once",
       "rule": "An active user can download, at once, a machine-readable file with the own data that the user can already see. The file names each part that failed. The download is closed while an internal exam of that user runs. New: a table with new personal data goes into the file in the same pull request.",
       "file": ".claude/skills/security/privacy-rules.md",
-      "line": 32,
+      "line": 31,
       "checkStatus": "new",
       "checks": [],
       "tags": ["personal-data", "security"]
@@ -1423,7 +1423,7 @@
       "title": "Staff notes reach the user through a formal request",
       "rule": "Staff notes about a user are personal data of that user. The own file leaves them out, and the admin file has their full text. New: the download screen says so and starts a formal request. An admin answers it within one month, and each removed part has a recorded reason.",
       "file": ".claude/skills/security/privacy-rules.md",
-      "line": 47,
+      "line": 46,
       "checkStatus": "new",
       "checks": [],
       "tags": ["personal-data", "security"]
@@ -1433,7 +1433,7 @@
       "title": "Staff notes stay off normal screens",
       "rule": "No normal screen shows a student a staff note or an incident. Only staff of that exam session and admins read them. Only the writer or an admin edits or deletes one, and a delete is soft. New: the note field tells staff that the student may read the text later.",
       "file": ".claude/skills/security/privacy-rules.md",
-      "line": 63,
+      "line": 62,
       "checkStatus": "existing",
       "checks": ["CHK-DB-11"],
       "tags": ["personal-data", "security"]
@@ -1443,7 +1443,7 @@
       "title": "The privacy notice is complete and true",
       "rule": "New: the privacy notice says which personal data we keep, why, for how long and who receives it. It matches what the app does. A pull request that changes one of these also changes the notice. A changed notice gets a new version, so every user sees it.",
       "file": ".claude/skills/security/privacy-rules.md",
-      "line": 77,
+      "line": 76,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["personal-data", "security"]
@@ -1453,7 +1453,7 @@
       "title": "No job deletes other personal data today",
       "rule": "Today no job deletes or anonymises personal data, also not after an account is deactivated. No such job is built without a decision of the product owner.",
       "file": ".claude/skills/security/privacy-rules.md",
-      "line": 89,
+      "line": 88,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["personal-data", "security"]
@@ -1463,7 +1463,7 @@
       "title": "No health data before the protection is ready",
       "rule": "New: no table, field or upload for health data or other special data is added without the approval of the product owner. Before that, an adviser confirms the legal basis and the risk assessment. Such data gets the strictest access and event log rules and the shortest list of fields. Security work for it goes before new features.",
       "file": ".claude/skills/security/privacy-rules.md",
-      "line": 101,
+      "line": 100,
       "checkStatus": "new",
       "checks": [],
       "tags": ["personal-data", "security"]

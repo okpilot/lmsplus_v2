@@ -1,8 +1,15 @@
 import { enrolStudent } from '@repo/db/enrol-students'
+import { confirmTestIdentity } from '@repo/db/test-identity'
 import { findAuthUserByEmail } from './auth-users'
 import { getAdminClient } from './supabase'
 
-type NoConsentUser = { email: string; password: string; fullName: string }
+type NoConsentUser = {
+  email: string
+  password: string
+  fullName: string
+  /** No stored date of birth: the identity step comes after consent. */
+  withoutDateOfBirth?: boolean
+}
 
 /**
  * Creates (or resets) a student in the Egmont Aviation org WITHOUT consent
@@ -19,8 +26,21 @@ export async function ensureNoConsentUser(user: NoConsentUser): Promise<string> 
 
   const userId = await upsertAuthUser(admin, user)
   await upsertPublicUser(admin, { userId, orgId: org.id, user })
+  if (user.withoutDateOfBirth) await clearIdentity(admin, userId)
+  else await confirmTestIdentity(admin, userId)
   await enrolStudent(admin, { userId, orgId: org.id })
   return userId
+}
+
+async function clearIdentity(
+  admin: ReturnType<typeof getAdminClient>,
+  userId: string,
+): Promise<void> {
+  const { error } = await admin
+    .from('users')
+    .update({ date_of_birth: null, date_of_birth_confirmed_at: null })
+    .eq('id', userId)
+  if (error) throw new Error(`ensureNoConsentUser clear identity: ${error.message}`)
 }
 
 async function upsertAuthUser(
@@ -107,6 +127,8 @@ export async function removeNoConsentUser(email: string): Promise<void> {
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e))
     }
+    const changes = await admin.from('user_identity_changes').delete().eq('user_id', authUser.id)
+    if (changes.error) errors.push(`afterAll delete identity changes: ${changes.error.message}`)
     const { error: deleteUserError } = await admin.auth.admin.deleteUser(authUser.id)
     if (deleteUserError) {
       console.error('[afterAll] best-effort auth-user delete failed:', deleteUserError.message)

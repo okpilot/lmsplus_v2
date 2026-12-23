@@ -3,16 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../actions', () => ({
-  updateDisplayName: vi.fn(),
-  changePassword: vi.fn(),
+  updateOwnIdentity: vi.fn(),
 }))
 
-vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
-}))
-
-import { toast } from 'sonner'
-import { updateDisplayName } from '../actions'
+import { updateOwnIdentity } from '../actions'
 import { EditNameForm } from './edit-name-form'
 
 describe('EditNameForm', () => {
@@ -41,9 +35,11 @@ describe('EditNameForm', () => {
     expect(screen.getByRole('button', { name: /save/i })).toBeInTheDocument()
   })
 
-  it('disables the save button when the name is unchanged', () => {
+  it('disables the save button and says that all is saved when the name is unchanged', () => {
     render(<EditNameForm currentName="Alice Smith" />)
-    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
+    const button = screen.getByRole('button', { name: /save/i })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription('All changes saved')
   })
 
   it('enables the save button when the name is changed', async () => {
@@ -67,11 +63,11 @@ describe('EditNameForm', () => {
     await user.click(screen.getByRole('button', { name: /save/i }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Name is required')
-    expect(updateDisplayName).not.toHaveBeenCalled()
+    expect(updateOwnIdentity).not.toHaveBeenCalled()
   })
 
-  it('saves the updated name and shows a success toast when the form is valid', async () => {
-    vi.mocked(updateDisplayName).mockResolvedValue({ success: true })
+  it('saves the updated name and shows the time in the save line', async () => {
+    vi.mocked(updateOwnIdentity).mockResolvedValue({ success: true })
     const user = userEvent.setup()
     render(<EditNameForm currentName="Alice Smith" />)
 
@@ -81,13 +77,14 @@ describe('EditNameForm', () => {
     await user.click(screen.getByRole('button', { name: /save/i }))
 
     await waitFor(() => {
-      expect(updateDisplayName).toHaveBeenCalledWith({ fullName: 'New Name' })
-      expect(toast.success).toHaveBeenCalledWith('Name updated')
+      expect(updateOwnIdentity).toHaveBeenCalledWith({ fullName: 'New Name' })
     })
+    expect(await screen.findByText(/^Saved \d{2}:\d{2} UTC$/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled()
   })
 
   it('shows the returned error message when saving the name fails', async () => {
-    vi.mocked(updateDisplayName).mockResolvedValue({ success: false, error: 'Update failed' })
+    vi.mocked(updateOwnIdentity).mockResolvedValue({ success: false, error: 'Update failed' })
     const user = userEvent.setup()
     render(<EditNameForm currentName="Alice Smith" />)
 
@@ -100,7 +97,8 @@ describe('EditNameForm', () => {
   })
 
   it('shows a fallback error message when the save request fails unexpectedly', async () => {
-    vi.mocked(updateDisplayName).mockRejectedValue(new Error('Network error'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(updateOwnIdentity).mockRejectedValue(new Error('Server error'))
     const user = userEvent.setup()
     render(<EditNameForm currentName="Alice Smith" />)
 
@@ -109,7 +107,24 @@ describe('EditNameForm', () => {
     await user.type(input, 'New Name')
     await user.click(screen.getByRole('button', { name: /save/i }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to update name')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your changes were not saved. Your text is still here. Try again.',
+    )
+    expect(input).toHaveValue('New Name')
+    expect(screen.getByRole('status')).toHaveTextContent('Changes not saved')
+  })
+
+  it('offers a new sign-in when the sign-in has expired', async () => {
+    vi.mocked(updateOwnIdentity).mockResolvedValue({
+      success: false,
+      error: 'Your sign-in has expired. Please sign in again.',
+    })
+    const user = userEvent.setup()
+    render(<EditNameForm currentName="Alice Smith" />)
+    await user.type(screen.getByLabelText(/full name/i), ' Jr')
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/')
   })
 
   it('renders the error as a danger field error', async () => {

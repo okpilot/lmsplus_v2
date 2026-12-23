@@ -7,6 +7,8 @@ export type CallerProfile = {
   role: string
   organization_id: string
   created_at: string
+  date_of_birth: string | null
+  date_of_birth_confirmed_at: string | null
 }
 
 // Shared by the /app layout's `loadShellUser`, requireAdmin and getProfile: one `GET /rest/v1/users` per render for
@@ -21,7 +23,9 @@ export const getCallerProfile = cache(async (userId: string) => {
   const supabase = await createServerSupabaseClient()
   const { data, error } = await supabase
     .from('users')
-    .select('full_name, email, role, organization_id, created_at')
+    .select(
+      'full_name, email, role, organization_id, created_at, date_of_birth, date_of_birth_confirmed_at',
+    )
     .eq('id', userId)
     .is('deleted_at', null)
     .maybeSingle<CallerProfile>()

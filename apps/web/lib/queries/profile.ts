@@ -7,6 +7,8 @@ export type ProfileData = {
   email: string
   organizationName: string | null
   memberSince: string
+  role: string
+  dateOfBirth: string | null
 }
 
 type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
@@ -45,6 +47,8 @@ async function getProfile(supabase: SupabaseClient, userId: string) {
     fullName: data.full_name,
     email: data.email,
     memberSince: data.created_at,
+    role: data.role,
+    dateOfBirth: data.date_of_birth,
     organizationName: org?.name ?? null,
   }
 }

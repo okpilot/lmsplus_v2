@@ -4,7 +4,7 @@ export function PrivacyPolicyContent() {
   return (
     <>
       <Heading level={1}>Privacy Policy</Heading>
-      <p className="text-caption text-muted-foreground">Last updated: March 2026</p>
+      <p className="text-caption text-muted-foreground">Last updated: December 2026</p>
 
       <Heading level={2} className="pt-stack">
         1. Who We Are
@@ -29,6 +29,14 @@ export function PrivacyPolicyContent() {
       <ul className="list-disc space-y-1 pl-prose-indent text-body">
         <li>
           <strong>Identity:</strong> name, email address, organisation membership
+        </li>
+        <li>
+          <strong>Date of birth (students):</strong> your name and date of birth identify you in
+          training and exam records
+        </li>
+        <li>
+          <strong>Changes of your name and date of birth:</strong> the old value, the new value, the
+          time and the person who made the change
         </li>
         <li>
           <strong>Training activity:</strong> quiz scores, response times, session data, spaced
@@ -89,6 +97,9 @@ export function PrivacyPolicyContent() {
       </p>
       <ul className="list-disc space-y-1 pl-prose-indent text-body">
         <li>These records must identify the student and cannot be anonymised or deleted</li>
+        <li>
+          Your name, your date of birth and the changes of both are kept as long as these records
+        </li>
         <li>Deactivated accounts remain subject to this retention requirement</li>
         <li>Non-training data is retained only while your account is active</li>
       </ul>
@@ -100,6 +111,10 @@ export function PrivacyPolicyContent() {
         <li>
           <strong>Flight school administrators:</strong> can view their students&apos; progress and
           export student data
+        </li>
+        <li>
+          <strong>Date of birth and its changes:</strong> only you and the administrators of your
+          training organisation can see them in the app
         </li>
         <li>
           <strong>Platform operators:</strong> access data only for support and maintenance
@@ -122,7 +137,7 @@ export function PrivacyPolicyContent() {
         Right to rectification (Article 16)
       </Heading>
       <p className="text-body">
-        You can update your name and other profile information from your Settings page.
+        You can correct your name and your date of birth on your Settings page.
       </p>
 
       <Heading level={3} className="text-label">

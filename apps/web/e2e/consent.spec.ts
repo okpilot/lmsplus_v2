@@ -2,15 +2,19 @@ import { expect, test } from '@playwright/test'
 import { ensureNoConsentUser, removeNoConsentUser } from './helpers/no-consent-user'
 
 const CONSENT_TEST_EMAIL = 'e2e-consent-test@lmsplus.local'
+const NO_DATE_EMAIL = 'e2e-consent-no-date@lmsplus.local'
 const CONSENT_TEST_PASSWORD = 'e2e-consent-test-password-2026!'
 
 // Run without saved auth state — we control auth manually per-test
 test.use({ storageState: { cookies: [], origins: [] } })
 
 /** Log in as the consent test user via the login page. */
-async function loginAsConsentTestUser(page: import('@playwright/test').Page) {
+async function loginAsConsentTestUser(
+  page: import('@playwright/test').Page,
+  email = CONSENT_TEST_EMAIL,
+) {
   await page.goto('/')
-  await page.getByLabel('Email address').fill(CONSENT_TEST_EMAIL)
+  await page.getByLabel('Email address').fill(email)
   await page.getByLabel('Password', { exact: true }).fill(CONSENT_TEST_PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
   // Wait for either dashboard (no gate) or consent page (gate fires)
@@ -102,3 +106,33 @@ test.describe
       await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
     })
   })
+
+test.describe('Consent gate — a student without a date of birth', () => {
+  test.beforeAll(async () => {
+    await ensureNoConsentUser({
+      email: NO_DATE_EMAIL,
+      password: CONSENT_TEST_PASSWORD,
+      fullName: 'E2E Consent No Date Student',
+      withoutDateOfBirth: true,
+    })
+  })
+
+  test.afterAll(async () => {
+    await removeNoConsentUser(NO_DATE_EMAIL)
+  })
+
+  test('asks for the date of birth after consent and before the dashboard', async ({ page }) => {
+    await loginAsConsentTestUser(page, NO_DATE_EMAIL)
+    await page.waitForURL('**/consent', { timeout: 15_000 })
+    await page.getByRole('checkbox', { name: /terms of service/i }).check()
+    await page.getByRole('checkbox', { name: /privacy policy/i }).check()
+    await page.getByRole('button', { name: 'Continue' }).click()
+
+    await page.waitForURL('**/identity', { timeout: 15_000 })
+    await page.getByLabel('Date of birth').fill('1992-02-29')
+    await page.getByRole('button', { name: 'Continue' }).click()
+
+    await page.waitForURL('**/app/dashboard', { timeout: 15_000 })
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  })
+})

@@ -13,6 +13,7 @@ vi.mock('@supabase/supabase-js', () => ({
   createClient: mockCreateClient,
 }))
 
+import { TEST_IDENTITY } from '@repo/db/test-identity'
 import { ensureNoConsentUser, removeNoConsentUser } from './no-consent-user'
 
 // Chainable Supabase mock (copied pattern from supabase.test.ts)
@@ -370,7 +371,7 @@ describe('ensureNoConsentUser', () => {
     )
   })
 
-  it('does not insert or update when the existing public row already matches the org', async () => {
+  it('only confirms the identity when the existing public row already matches the org', async () => {
     const mock = buildEnsureMockClient({
       listUsers: { data: { users: [{ id: 'existing-id', email: TEST_USER.email }] } },
       userRow: { data: { id: 'existing-id', organization_id: 'org-123' }, error: null },
@@ -380,8 +381,22 @@ describe('ensureNoConsentUser', () => {
     const userId = await ensureNoConsentUser(TEST_USER)
 
     expect(mock.usersInsertMock).not.toHaveBeenCalled()
-    expect(mock.usersUpdateMock).not.toHaveBeenCalled()
+    expect(mock.usersUpdateMock.mock.calls).toEqual([[TEST_IDENTITY]])
     expect(userId).toBe('existing-id')
+  })
+
+  it('clears the date of birth when the user must not have one', async () => {
+    const mock = buildEnsureMockClient({
+      listUsers: { data: { users: [{ id: 'existing-id', email: TEST_USER.email }] } },
+      userRow: { data: { id: 'existing-id', organization_id: 'org-123' }, error: null },
+    })
+    mockCreateClient.mockReturnValue(mock.client)
+
+    await ensureNoConsentUser({ ...TEST_USER, withoutDateOfBirth: true })
+
+    expect(mock.usersUpdateMock.mock.calls).toEqual([
+      [{ date_of_birth: null, date_of_birth_confirmed_at: null }],
+    ])
   })
 })
 

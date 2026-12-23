@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { enrolStudent } from '@repo/db/enrol-students'
+import { TEST_IDENTITY } from '@repo/db/test-identity'
 import { findAuthUserByEmail } from './auth-users'
 import { ensureConsentRecords, getAdminClient } from './supabase'
 
@@ -51,6 +52,7 @@ async function upsertPendingUserRow(opts: {
     email,
     full_name: fullName ?? 'E2E Set Password Link Student',
     role: 'student',
+    ...TEST_IDENTITY,
     deleted_at: null,
     login_instructions_sent_at: new Date().toISOString(),
     temp_password_expires_at: new Date(Date.now() + PENDING_MARKER_TTL_MS).toISOString(),

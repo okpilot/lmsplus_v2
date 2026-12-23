@@ -1,80 +1,83 @@
 'use client'
 
-import { useState, useTransition } from 'react'
-import { toast } from 'sonner'
-import { z } from 'zod'
+import { useState } from 'react'
+import { SaveError, SaveStateLine } from '@/app/_components/save-state'
+import { useRetryingSave } from '@/app/_hooks/use-retrying-save'
+import { DateOfBirthField } from '@/components/date-of-birth-field'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { FieldError } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { LoadingButton } from '@/components/ui/loading-button'
-import { updateDisplayName } from '../actions'
-
-const NameSchema = z.object({
-  fullName: z.string().trim().min(1, 'Name is required').max(200, 'Name is too long'),
-})
+import { DATE_OF_BIRTH_REQUIRED, NOT_SAVED, OwnIdentitySchema } from '@/lib/identity/own-identity'
+import { updateOwnIdentity } from '../actions'
 
 type EditNameFormProps = {
   currentName: string | null
+  /** Set for a student only: staff have no date of birth. */
+  dateOfBirth?: { current: string | null }
 }
 
-export function EditNameForm({ currentName }: Readonly<EditNameFormProps>) {
+type Values = { fullName: string; dateOfBirth?: string }
+
+function useIdentityForm({ currentName, dateOfBirth }: Readonly<EditNameFormProps>) {
   const [name, setName] = useState(currentName ?? '')
-  const [savedName, setSavedName] = useState((currentName ?? '').trim())
-  const [error, setError] = useState<string | null>(null)
-  const [isPending, startTransition] = useTransition()
+  const [date, setDate] = useState(dateOfBirth?.current ?? '')
+  const [saved, setSaved] = useState({ name: name.trim(), date })
+  const { state, submit, refuse } = useRetryingSave<Values>(updateOwnIdentity, (values) => {
+    setSaved({ name: values.fullName, date: values.dateOfBirth ?? '' })
+  })
 
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
-    setError(null)
-
-    const result = NameSchema.safeParse({ fullName: name })
-    if (!result.success) {
-      setError(result.error.issues[0]?.message ?? 'Invalid input')
-      return
-    }
-
-    startTransition(async () => {
-      try {
-        const res = await updateDisplayName({ fullName: result.data.fullName })
-        if (res.success) {
-          setName(result.data.fullName)
-          setSavedName(result.data.fullName)
-          toast.success('Name updated')
-        } else {
-          setError(res.error)
-        }
-      } catch {
-        setError('Failed to update name')
-      }
-    })
+    if (dateOfBirth && !date) return refuse(DATE_OF_BIRTH_REQUIRED)
+    const values = dateOfBirth ? { fullName: name, dateOfBirth: date } : { fullName: name }
+    const parsed = OwnIdentitySchema.safeParse(values)
+    if (!parsed.success) return refuse(parsed.error.issues[0]?.message ?? NOT_SAVED)
+    submit(parsed.data)
   }
 
-  const hasChanged = name.trim() !== savedName
+  const unsaved = name.trim() !== saved.name || date !== saved.date
+  return { name, setName, date, setDate, state, unsaved, handleSubmit }
+}
+
+export function EditNameForm(props: Readonly<EditNameFormProps>) {
+  const form = useIdentityForm(props)
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Display Name</CardTitle>
+        <CardTitle>{props.dateOfBirth ? 'Name and date of birth' : 'Display Name'}</CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="max-w-field space-y-4">
+        <form noValidate onSubmit={form.handleSubmit} className="max-w-field space-y-4">
           <div className="space-y-2">
             <Label htmlFor="fullName">Full name</Label>
             <Input
               id="fullName"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              value={form.name}
+              onChange={(e) => form.setName(e.target.value)}
               placeholder="Your full name"
+              autoComplete="name"
               maxLength={200}
+              required
             />
           </div>
-          <FieldError role="alert">{error}</FieldError>
+          {props.dateOfBirth ? (
+            <DateOfBirthField
+              value={form.date}
+              onChange={form.setDate}
+              autoComplete="bday"
+              required
+            />
+          ) : null}
+          <SaveError state={form.state} />
+          <SaveStateLine id="identity-save-state" state={form.state} unsaved={form.unsaved} />
           <LoadingButton
             type="submit"
-            loading={isPending}
-            loadingText="Saving..."
-            disabled={!hasChanged}
+            loading={form.state.kind === 'saving'}
+            loadingText="Saving…"
+            disabled={!form.unsaved}
+            aria-describedby="identity-save-state"
           >
             Save
           </LoadingButton>

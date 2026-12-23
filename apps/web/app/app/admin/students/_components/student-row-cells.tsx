@@ -3,6 +3,7 @@
 import { StatusText } from '@/components/kit/status-text'
 import { Checkbox } from '@/components/ui/checkbox'
 import { TableCell } from '@/components/ui/table'
+import { dateOfBirthGap } from '@/lib/identity/date-of-birth-label'
 import { formatUtc } from '@/lib/utils/format-utc'
 import type { CourseOption, GroupOption, StudentRow } from '../types'
 import { isSelectableStudent } from './is-selectable-student'
@@ -40,6 +41,21 @@ export function SelectCell({ student: s, selected, onToggle }: Readonly<SelectPr
           aria-label={`Select ${s.full_name ?? s.email}`}
         />
       ) : null}
+    </TableCell>
+  )
+}
+
+/** The name, and under it what is missing about the date of birth of a student. */
+export function NameCell({ student: s }: Readonly<{ student: StudentRow }>) {
+  const gap = dateOfBirthGap({
+    role: s.role,
+    dateOfBirth: s.date_of_birth,
+    confirmedAt: s.date_of_birth_confirmed_at,
+  })
+  return (
+    <TableCell className="font-medium">
+      {s.full_name ?? '—'}
+      {gap ? <span className="block text-caption text-muted-foreground">{gap}</span> : null}
     </TableCell>
   )
 }

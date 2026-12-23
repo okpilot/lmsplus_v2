@@ -44,6 +44,8 @@ const MOCK_STUDENT: StudentRow = {
   deleted_at: null,
   login_instructions_sent_at: null,
   temp_password_expires_at: null,
+  date_of_birth: '1990-05-04',
+  date_of_birth_confirmed_at: '2026-01-02T00:00:00.000Z',
   course_ids: [],
   group_ids: [],
 }

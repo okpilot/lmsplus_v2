@@ -50,7 +50,9 @@ describe('getCallerProfile', () => {
     await getCallerProfile('user-1')
 
     expect(mockFrom).toHaveBeenCalledWith('users')
-    expect(chain.select).toHaveBeenCalledWith('full_name, email, role, organization_id, created_at')
+    expect(chain.select).toHaveBeenCalledWith(
+      'full_name, email, role, organization_id, created_at, date_of_birth, date_of_birth_confirmed_at',
+    )
     expect(chain.eq).toHaveBeenCalledWith('id', 'user-1')
     expect(chain.is).toHaveBeenCalledWith('deleted_at', null)
     expect(chain.maybeSingle).toHaveBeenCalledTimes(1)

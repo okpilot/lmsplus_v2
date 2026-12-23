@@ -1,4 +1,5 @@
 import { enrolStudent } from '@repo/db/enrol-students'
+import { TEST_IDENTITY } from '@repo/db/test-identity'
 import { findAuthUserByEmail } from '../../helpers/auth-users'
 import type { getAdminClient } from '../../helpers/supabase'
 
@@ -82,6 +83,7 @@ export async function upsertUser(
       email,
       full_name: `Red Team ${email.split('@')[0]}`,
       role,
+      ...(role === 'student' ? TEST_IDENTITY : {}),
     },
     { onConflict: 'id' },
   )

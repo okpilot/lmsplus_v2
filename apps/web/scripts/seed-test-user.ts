@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
+import { TEST_IDENTITY } from '@repo/db/test-identity'
 import { createClient } from '@supabase/supabase-js'
 import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
 import { findAuthUserIdByEmail } from './find-auth-user'
@@ -89,6 +90,7 @@ async function main() {
       email: TEST_EMAIL,
       full_name: 'Oleksandr (Test Student)',
       role: 'student',
+      ...TEST_IDENTITY,
     },
     { onConflict: 'id' },
   )

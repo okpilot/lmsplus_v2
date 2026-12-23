@@ -1,0 +1,146 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { cleanupTestData } from './cleanup'
+import { fixtureSuffix } from './fixture-suffix'
+import {
+  createTestOrg,
+  createTestUser,
+  getAdminClient,
+  getAnonClient,
+  getAuthenticatedClient,
+} from './setup'
+
+// #2319: set_user_identity, the staff write of name and date of birth.
+
+const PASSWORD = 'test-pass-123'
+const admin = getAdminClient()
+const suffix = fixtureSuffix()
+
+let orgId: string
+let otherOrgId: string
+let targetId: string
+let adminId: string
+const clients: Record<string, SupabaseClient> = {}
+const userIds: string[] = []
+const otherUserIds: string[] = []
+
+async function mk(
+  org: string,
+  role: 'admin' | 'instructor' | 'student',
+  tag: string,
+  ids: string[],
+) {
+  const email = `${tag}-setid-${suffix}@test.local`
+  const id = await createTestUser({ admin, orgId: org, email, password: PASSWORD, role })
+  ids.push(id)
+  clients[tag] = await getAuthenticatedClient({ email, password: PASSWORD })
+  return id
+}
+
+beforeAll(async () => {
+  orgId = await createTestOrg({ admin, name: `SetId ${suffix}`, slug: `setid-${suffix}` })
+  otherOrgId = await createTestOrg({
+    admin,
+    name: `SetId other ${suffix}`,
+    slug: `setid-other-${suffix}`,
+  })
+  adminId = await mk(orgId, 'admin', 'admin', userIds)
+  targetId = await mk(orgId, 'student', 'target', userIds)
+  await mk(orgId, 'instructor', 'instructor', userIds)
+  await mk(orgId, 'student', 'student', userIds)
+  const goneId = await mk(orgId, 'admin', 'deactivated', userIds)
+  const { error } = await admin
+    .from('users')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', goneId)
+  if (error) throw new Error(`deactivate: ${error.message}`)
+  await mk(otherOrgId, 'admin', 'foreign', otherUserIds)
+  clients.visitor = getAnonClient()
+})
+
+afterAll(async () => {
+  for (const org of [orgId, otherOrgId]) {
+    // PGRST205 = the table is not there; nothing to delete then.
+    const { error } = await admin
+      .from('user_identity_changes')
+      .delete()
+      .eq('organization_id', org)
+      .select('id')
+    if (error && error.code !== 'PGRST205') console.error('identity cleanup:', error.message)
+  }
+  await cleanupTestData({ admin, orgId, userIds })
+  await cleanupTestData({ admin, orgId: otherOrgId, userIds: otherUserIds })
+})
+
+const call = (who: string, name: string, date: string | null) =>
+  (clients[who] as SupabaseClient).rpc('set_user_identity', {
+    p_user_id: targetId,
+    p_full_name: name,
+    p_date_of_birth: date,
+  })
+
+async function target() {
+  const { data, error } = await admin.from('users').select('*').eq('id', targetId).single()
+  expect(error).toBeNull()
+  return data as Record<string, unknown>
+}
+
+describe('set_user_identity', () => {
+  it('lets an admin of the organisation set both, records it and clears the confirmation', async () => {
+    const own = await (clients.target as SupabaseClient)
+      .from('users')
+      .update({ date_of_birth: '1990-05-04' })
+      .eq('id', targetId)
+    expect(own.error).toBeNull()
+    expect((await target()).date_of_birth_confirmed_at).not.toBeNull()
+
+    const res = await call('admin', 'Staff Set Name', '1988-08-08')
+
+    expect(res.error).toBeNull()
+    const stored = await target()
+    expect(stored.full_name).toBe('Staff Set Name')
+    expect(stored.date_of_birth).toBe('1988-08-08')
+    expect(stored.date_of_birth_confirmed_at).toBeNull()
+    const { data, error } = await admin
+      .from('user_identity_changes')
+      .select('field, old_value, new_value')
+      .eq('user_id', targetId)
+      .eq('changed_by', adminId)
+    expect(error).toBeNull()
+    expect(data).toContainEqual({
+      field: 'date_of_birth',
+      old_value: '1990-05-04',
+      new_value: '1988-08-08',
+    })
+  })
+
+  it('keeps the stored date when the call has no date', async () => {
+    const first = await call('admin', 'With Date', '1985-05-05')
+    expect(first.error).toBeNull()
+
+    const res = await call('admin', 'Name Only', null)
+
+    expect(res.error).toBeNull()
+    const stored = await target()
+    expect(stored.full_name).toBe('Name Only')
+    expect(stored.date_of_birth).toBe('1985-05-05')
+  })
+
+  it.each([
+    ['an admin of another organisation', 'foreign', /user_not_found/],
+    ['an instructor', 'instructor', /not_admin/],
+    ['a student', 'student', /not_admin/],
+    ['a visitor', 'visitor', /permission denied/],
+    ['a deactivated admin', 'deactivated', /not_admin|admin_not_found/],
+  ])('refuses %s', async (_who, key, reason) => {
+    const permitted = await call('admin', 'Permitted Name', '1986-06-06')
+    expect(permitted.error).toBeNull()
+
+    const res = await call(key, 'Intruder', '1999-09-09')
+
+    expect(res.error?.message ?? 'no error').toMatch(reason)
+    const stored = await target()
+    expect(stored.full_name).toBe('Permitted Name')
+    expect(stored.date_of_birth).toBe('1986-06-06')
+  })
+})

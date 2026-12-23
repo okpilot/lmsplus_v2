@@ -32,6 +32,7 @@ const VALID_INPUT = {
   email: 'student@example.com',
   full_name: 'Jane Smith',
   role: 'student' as const,
+  date_of_birth: '1990-05-04',
 }
 
 function mockAdmin() {
@@ -89,6 +90,17 @@ describe('createStudent', () => {
       expect(result.error).toBe('Invalid input')
     })
 
+    it.each([
+      ['a student has no date of birth', { date_of_birth: undefined }],
+      ['an instructor has a date of birth', { role: 'instructor' }],
+    ])('returns failure when %s', async (_when, over) => {
+      expect(await createStudent({ ...VALID_INPUT, ...over })).toEqual({
+        success: false,
+        error: 'Invalid input',
+      })
+      expect(mockCreateUser).not.toHaveBeenCalled()
+    })
+
     it('returns failure when full_name is empty', async () => {
       const result = await createStudent({ ...VALID_INPUT, full_name: '   ' })
       expect(result.success).toBe(false)
@@ -139,6 +151,7 @@ describe('createStudent', () => {
         full_name: VALID_INPUT.full_name,
         role: VALID_INPUT.role,
         organization_id: ORG_ID,
+        date_of_birth: VALID_INPUT.date_of_birth,
       })
     })
 
@@ -279,7 +292,12 @@ describe('createStudent', () => {
       buildChain()
       mockAuthCreateUser()
 
-      await createStudent({ ...VALID_INPUT, role: 'instructor', course_ids: [COURSE_ID] })
+      await createStudent({
+        ...VALID_INPUT,
+        role: 'instructor',
+        date_of_birth: undefined,
+        course_ids: [COURSE_ID],
+      })
 
       expect(mockRpc).toHaveBeenCalledWith('set_user_enrolments', {
         p_user_id: NEW_USER_ID,

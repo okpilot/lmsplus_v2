@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StudentRow } from '../types'
@@ -34,6 +34,8 @@ const STUDENT: StudentRow = {
   deleted_at: null,
   login_instructions_sent_at: null,
   temp_password_expires_at: null,
+  date_of_birth: '1990-05-04',
+  date_of_birth_confirmed_at: '2026-01-02T00:00:00.000Z',
   course_ids: [],
   group_ids: [],
 }
@@ -41,6 +43,7 @@ const STUDENT: StudentRow = {
 async function fillCreateForm() {
   await userEvent.type(screen.getByLabelText('Email'), 'new@example.com')
   await userEvent.type(screen.getByLabelText('Full name'), 'New Student')
+  fireEvent.change(screen.getByLabelText('Date of birth'), { target: { value: '1990-05-04' } })
 }
 
 beforeEach(() => {
@@ -105,7 +108,7 @@ describe('StudentFormDialog — create', () => {
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith('Invalid input')
     })
-    // toast.error fires inside the transition; the button reads "Saving..." until it commits.
+    // toast.error fires inside the transition; the button reads "Saving…" until it commits.
     expect(await screen.findByRole('button', { name: 'Create Student' })).toBeInTheDocument()
     expect(screen.queryByText('Student created.')).not.toBeInTheDocument()
   })
@@ -184,8 +187,37 @@ describe('StudentFormDialog — edit', () => {
   })
 })
 
+describe('StudentFormDialog — date of birth', () => {
+  it('sends the edited date of a student', async () => {
+    vi.mocked(updateStudent).mockResolvedValue({ success: true })
+    render(<StudentFormDialog student={STUDENT} open={true} onOpenChange={vi.fn()} />)
+    const field = screen.getByLabelText('Date of birth')
+    expect(field).toHaveValue('1990-05-04')
+
+    fireEvent.change(field, { target: { value: '1991-06-07' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+    await waitFor(() =>
+      expect(updateStudent).toHaveBeenCalledWith(
+        expect.objectContaining({ date_of_birth: '1991-06-07' }),
+      ),
+    )
+  })
+
+  it('shows no date field for an instructor', () => {
+    render(
+      <StudentFormDialog
+        student={{ ...STUDENT, role: 'instructor' }}
+        open={true}
+        onOpenChange={vi.fn()}
+      />,
+    )
+    expect(screen.queryByLabelText('Date of birth')).not.toBeInTheDocument()
+  })
+})
+
 describe('StudentFormDialog — submit gating (#888)', () => {
-  it('disables Create Student until email and full name are nonblank', async () => {
+  it('disables Create Student and says why until email, full name and date are filled', async () => {
     render(<StudentFormDialog open={true} onOpenChange={vi.fn()} />)
     const button = screen.getByRole('button', { name: 'Create Student' })
     expect(button).toBeDisabled()
@@ -194,7 +226,12 @@ describe('StudentFormDialog — submit gating (#888)', () => {
     expect(button).toBeDisabled()
 
     await userEvent.type(screen.getByLabelText('Full name'), 'New Student')
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription(/^Not available: fill in .*date of birth/)
+
+    fireEvent.change(screen.getByLabelText('Date of birth'), { target: { value: '1990-05-04' } })
     expect(button).toBeEnabled()
+    expect(screen.queryByText(/^Not available/)).not.toBeInTheDocument()
   })
 
   it('disables Save Changes when the full name is cleared and enables it with a name', async () => {
@@ -209,12 +246,12 @@ describe('StudentFormDialog — submit gating (#888)', () => {
     expect(button).toBeEnabled()
   })
 
-  it('shows the Saving... state while the create action is pending', async () => {
+  it('shows the Saving… state while the create action is pending', async () => {
     vi.mocked(createStudent).mockReturnValue(new Promise(() => undefined))
     render(<StudentFormDialog open={true} onOpenChange={vi.fn()} />)
     await fillCreateForm()
     await userEvent.click(screen.getByRole('button', { name: 'Create Student' }))
 
-    expect(await screen.findByText('Saving...')).toBeInTheDocument()
+    expect(await screen.findByText('Saving…')).toBeInTheDocument()
   })
 })

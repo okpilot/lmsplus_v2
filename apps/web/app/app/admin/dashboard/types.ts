@@ -1,6 +1,7 @@
 import type { EndActor, EndReason } from '@/lib/utils/ended-label'
 export const STUDENTS_PAGE_SIZE = 10
 export const SESSIONS_PAGE_SIZE = 25
+export const IDENTITY_CHANGES_PAGE_SIZE = 20
 
 export type TimeRange = '7d' | '30d' | '90d' | 'all'
 
@@ -61,7 +62,18 @@ export type StudentDetail = {
   lastActiveAt: string | null
   createdAt: string
   deletedAt: string | null
+  dateOfBirth: string | null
+  dateOfBirthConfirmedAt: string | null
   courses: string[]
+}
+
+export type IdentityChange = {
+  id: string
+  changedAt: string
+  field: 'full_name' | 'date_of_birth'
+  oldValue: string | null
+  newValue: string
+  changedBy: string
 }
 
 export type StudentSession = {

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { buildConsentCookieValue } from './check-consent'
 import { checkConsentGate } from './consent-gate'
 
 function makeRedirectWithCookies() {
@@ -11,7 +12,7 @@ function makeOpts(
 ) {
   return {
     userId: 'user-1',
-    cookieValue: 'v1.0:v1.0:user-1',
+    cookieValue: buildConsentCookieValue('user-1'),
     nextPath: null,
     requestUrl: 'http://localhost:3000/app/dashboard',
     redirectWithCookies,
@@ -39,7 +40,10 @@ describe('checkConsentGate', () => {
     const redirectWithCookies = makeRedirectWithCookies()
 
     checkConsentGate(
-      makeOpts(redirectWithCookies, { userId: 'user-1', cookieValue: 'v1.0:v1.0:someone-else' }),
+      makeOpts(redirectWithCookies, {
+        userId: 'user-1',
+        cookieValue: buildConsentCookieValue('someone-else'),
+      }),
     )
 
     expect(redirectWithCookies).toHaveBeenCalled()

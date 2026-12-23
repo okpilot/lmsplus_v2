@@ -16,6 +16,7 @@
 
 import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
+import { TEST_IDENTITY } from '@repo/db/test-identity'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
@@ -75,6 +76,7 @@ async function ensureUser(id: string, orgId: string, email: string, role: 'admin
       email,
       full_name: role === 'admin' ? 'Admin User' : 'Student User',
       role,
+      ...(role === 'student' ? TEST_IDENTITY : {}),
     },
     { onConflict: 'id' },
   )
