@@ -41,6 +41,8 @@ type Row = { query: string; sig: string; fault: string }
 function readCatalogue(setup = '') {
   const { out, err } = psql(`
 BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = '';
 ${setup}
 ${OPEN_TO_SQL}
