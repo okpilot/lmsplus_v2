@@ -384,7 +384,7 @@
       "runs": [".github/workflows/ci.yml#job:lint/step:Biome check (lint + format)"],
       "tests": [],
       "tags": ["security"],
-      "enforces": ["R-ENTRY-02", "R-UI-01", "R-UI-07"]
+      "enforces": ["R-ASSESS-01", "R-ENTRY-02", "R-UI-01", "R-UI-07"]
     },
     {
       "id": "CHK-SEC-04",
@@ -583,8 +583,8 @@
       "rule": "During an attempt, student code reads items only through a serving function. Student code never reads items with a select-all, and never reads a key or explanation column. A serving function sends no answer key. It sends no explanation while the caller has a running exam in any exam mode.",
       "file": ".claude/skills/security/exam-rules.md",
       "line": 7,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-SEC-03"],
       "tags": ["exam", "security"]
     },
     {
