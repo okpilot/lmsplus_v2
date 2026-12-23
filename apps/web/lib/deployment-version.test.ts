@@ -1,27 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  fetchDeploymentVersion,
-  isLiveSessionPath,
-  startVersionPolling,
-} from './deployment-version'
+import { fetchDeploymentVersion, startVersionPolling } from './deployment-version'
 
 const mockFetch = vi.fn()
 
 beforeEach(() => {
   vi.resetAllMocks()
   vi.stubGlobal('fetch', mockFetch)
-})
-
-describe('isLiveSessionPath', () => {
-  it('treats the quiz session route and its children as live', () => {
-    expect(isLiveSessionPath('/app/quiz/session')).toBe(true)
-    expect(isLiveSessionPath('/app/quiz/session/abc')).toBe(true)
-  })
-
-  it('treats other routes as not live', () => {
-    expect(isLiveSessionPath('/app/quiz')).toBe(false)
-    expect(isLiveSessionPath('/app/dashboard')).toBe(false)
-  })
 })
 
 describe('fetchDeploymentVersion', () => {

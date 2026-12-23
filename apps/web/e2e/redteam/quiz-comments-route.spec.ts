@@ -33,7 +33,7 @@ import {
   type LiveExamContext,
   setupLiveExamContext,
 } from './helpers/live-exam-fixtures'
-import { seedConsentRecords } from './helpers/seed-consent'
+import { seedConsentIfAbsent } from './helpers/seed-consent'
 import { getOrCreateOtherOrg, upsertUser } from './helpers/seed-core'
 import { E2E_REDTEAM_COMMENT_ROUTE_MARKER as MARKER } from './helpers/seed-markers'
 
@@ -56,17 +56,6 @@ const READER = mk('reader')
 const RT_ONLY = mk('rt-only')
 const FOREIGN = mk('foreign')
 const LEAVER = mk('leaver')
-
-async function seedConsentIfAbsent(admin: Admin, userId: string): Promise<void> {
-  const { data, error } = await admin
-    .from('user_consents')
-    .select('document_type')
-    .eq('user_id', userId)
-    .in('document_version', [CURRENT_TOS_VERSION, CURRENT_PRIVACY_VERSION])
-  if (error) throw new Error(`user_consents: ${error.message}`)
-  if ((data ?? []).length >= 2) return
-  await seedConsentRecords(userId)
-}
 
 async function login(browser: Browser, c: Creds): Promise<BrowserContext> {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })

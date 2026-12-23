@@ -1,12 +1,12 @@
+import { EXAM_RUNNING_PATH } from '@/lib/live-session-path'
+
 /** Paths the gate never looks up: the exam itself, the block screen and staff areas. */
 const EXEMPT_PREFIXES = [
   '/app/quiz/session',
-  '/app/exam-running',
+  EXAM_RUNNING_PATH,
   '/app/admin',
   '/app/invigilation',
 ] as const
-
-const EXAM_RUNNING_PATH = '/app/exam-running'
 
 /** Upper bound for the lookup: a slow database must not hold the page. */
 const LIVE_EXAM_LOOKUP_TIMEOUT_MS = 2000

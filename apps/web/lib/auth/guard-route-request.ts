@@ -1,9 +1,14 @@
-import { buildConsentCookieValue } from '@/lib/consent/check-consent'
+import { buildConsentCookieValue, isPreviousConsentValue } from '@/lib/consent/check-consent'
 import { CONSENT_COOKIE } from '@/lib/consent/versions'
 import { type SessionUser, verifySessionUser } from './verify-session-user'
 
 type CookieStore = { get(name: string): { value: string } | undefined }
 type Supabase = Parameters<typeof verifySessionUser>[0]
+
+type GuardOptions = {
+  /** For the requests of a running quiz or exam: a new notice must not interrupt them. */
+  acceptPreviousConsent?: boolean
+}
 
 type Guard = { ok: true; user: SessionUser } | { ok: false; response: Response }
 
@@ -17,13 +22,16 @@ function deny(status: 401 | 403, error: string): Guard {
 export async function guardRouteRequest(
   supabase: Supabase,
   cookieStore: CookieStore,
+  options: GuardOptions = {},
 ): Promise<Guard> {
   const user = await verifySessionUser(supabase)
   if (!user) return deny(401, 'unauthenticated')
   if (cookieStore.get('__recovery_pending')?.value === '1') return deny(403, 'recovery_pending')
-  if (cookieStore.get(CONSENT_COOKIE)?.value !== buildConsentCookieValue(user.id)) {
-    return deny(403, 'consent_required')
-  }
+  const consent = cookieStore.get(CONSENT_COOKIE)?.value
+  const accepted =
+    consent === buildConsentCookieValue(user.id) ||
+    (options.acceptPreviousConsent === true && isPreviousConsentValue(consent, user.id))
+  if (!accepted) return deny(403, 'consent_required')
   return { ok: true, user }
 }
 

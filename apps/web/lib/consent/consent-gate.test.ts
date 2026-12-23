@@ -14,6 +14,7 @@ function makeOpts(
     userId: 'user-1',
     cookieValue: buildConsentCookieValue('user-1'),
     nextPath: null,
+    pathname: '/app/dashboard',
     requestUrl: 'http://localhost:3000/app/dashboard',
     redirectWithCookies,
     ...overrides,
@@ -67,5 +68,59 @@ describe('checkConsentGate', () => {
 
     const [url] = redirectWithCookies.mock.calls[0] ?? []
     expect(url?.searchParams.has('next')).toBe(false)
+  })
+})
+
+describe('checkConsentGate with the consent to the version before', () => {
+  // The pair before the current one: terms v1.0, privacy notice v1.0.
+  const PREVIOUS = 'v1.0:v1.0:user-1'
+
+  function run(pathname: string, cookieValue: string | undefined, method = 'GET') {
+    const redirectWithCookies = makeRedirectWithCookies()
+    const result = checkConsentGate({
+      ...makeOpts(redirectWithCookies, {
+        cookieValue,
+        requestUrl: `http://localhost:3000${pathname}`,
+      }),
+      method,
+      pathname,
+    } as Parameters<typeof checkConsentGate>[0])
+    return { result, redirectWithCookies }
+  }
+
+  it.each(['GET', 'HEAD', 'POST'])(
+    'lets a %s request pass on the running session and on the exam-running page',
+    (method) => {
+      expect(run('/app/quiz/session', PREVIOUS, method).result).toBeNull()
+      expect(run('/app/quiz/session/abc', PREVIOUS, method).result).toBeNull()
+      expect(run('/app/exam-running', PREVIOUS, method).result).toBeNull()
+    },
+  )
+
+  it.each(['/app/dashboard', '/app/quiz', '/app/settings'])(
+    'redirects %s although the running session passes',
+    (pathname) => {
+      expect(run('/app/quiz/session/abc', PREVIOUS).result).toBeNull()
+
+      expect(run(pathname, PREVIOUS).redirectWithCookies).toHaveBeenCalledOnce()
+    },
+  )
+
+  it.each([
+    ['no cookie', undefined],
+    ["another user's cookie", 'v1.0:v1.0:user-2'],
+    ['an unknown version', 'v0.9:v0.9:user-1'],
+    ['a mixed pair', 'v1.1:v1.0:user-1'],
+    ['a mixed pair with a newer notice', 'v1.0:v1.2:user-1'],
+  ])('redirects the running session for %s', (_label, cookieValue) => {
+    expect(run('/app/quiz/session/abc', PREVIOUS).result).toBeNull()
+
+    expect(run('/app/quiz/session/abc', cookieValue).redirectWithCookies).toHaveBeenCalledOnce()
+  })
+
+  it('redirects a path that only starts with the letters of the session path', () => {
+    expect(run('/app/quiz/session', PREVIOUS).result).toBeNull()
+
+    expect(run('/app/quiz/sessions-x', PREVIOUS).redirectWithCookies).toHaveBeenCalledOnce()
   })
 })

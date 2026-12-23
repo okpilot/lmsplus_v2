@@ -1,7 +1,7 @@
 import { requireAdmin } from '@/lib/auth/require-admin'
 import { isPastEndPage } from '@/lib/utils/past-end-page'
 import { IDENTITY_CHANGES_PAGE_SIZE, type IdentityChange } from '../../types'
-import { getLivePeopleNames } from './queries'
+import { getPeopleNames, type PersonName } from './queries'
 
 export const FORMER_USER = 'Former user'
 const THE_STUDENT = 'The student'
@@ -11,6 +11,11 @@ export type IdentityChangesResult = { changes: IdentityChange[]; totalCount: num
 function identityField(value: string): IdentityChange['field'] {
   if (value === 'full_name' || value === 'date_of_birth') return value
   throw new Error(`Unknown identity field: ${value}`)
+}
+
+function personLabel(person: PersonName | undefined): string {
+  if (!person) return FORMER_USER
+  return person.deactivated ? `${person.name} (deactivated)` : person.name
 }
 
 async function fetchPage(studentId: string, page: number) {
@@ -41,7 +46,7 @@ export async function getIdentityChanges(
   }
 
   const rows = result.data
-  const names = await getLivePeopleNames(organizationId, [
+  const people = await getPeopleNames(organizationId, [
     ...new Set(rows.map((row) => row.changed_by)),
   ])
   const changes = rows.map((row) => ({
@@ -51,7 +56,7 @@ export async function getIdentityChanges(
     oldValue: row.old_value,
     newValue: row.new_value,
     changedBy:
-      row.changed_by === row.user_id ? THE_STUDENT : (names.get(row.changed_by) ?? FORMER_USER),
+      row.changed_by === row.user_id ? THE_STUDENT : personLabel(people.get(row.changed_by)),
   }))
   return { changes, totalCount: result.count ?? 0, page }
 }

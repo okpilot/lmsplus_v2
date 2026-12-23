@@ -14,7 +14,7 @@ import { getIdentityChanges } from './identity-changes'
 type Chain = Record<'select' | 'eq' | 'is' | 'in' | 'order' | 'range', ReturnType<typeof vi.fn>>
 
 /** Each method returns the chain; `last` ends it with `result`. */
-function chainOf(last: 'range' | 'is', result: unknown): Chain {
+function chainOf(last: 'range', result: unknown): Chain {
   const chain = {} as Chain
   for (const name of ['select', 'eq', 'is', 'in', 'order', 'range'] as const) {
     chain[name] = vi.fn(() => (name === last ? Promise.resolve(result) : chain))
@@ -37,6 +37,51 @@ const row = (id: string, changedBy: string) => ({
   new_value: 'New',
   changed_by: changedBy,
 })
+
+const GONE = '2026-12-01T00:00:00Z'
+
+const person = (id: string, over: Record<string, unknown>) => ({
+  id,
+  organization_id: 'org-1',
+  email: `${id}@example.com`,
+  deleted_at: null,
+  ...over,
+})
+
+/** A `users` table that applies the filters and the selected columns, like the database. */
+function peopleTable(rows: Record<string, unknown>[], error: { message: string } | null = null) {
+  let result = rows
+  let columns: string[] = []
+  const query = {
+    select: (list: string) => {
+      columns = list.split(',').map((column) => column.trim())
+      return query
+    },
+    eq: (column: string, value: unknown) => {
+      result = result.filter((r) => r[column] === value)
+      return query
+    },
+    is: (column: string, value: unknown) => {
+      result = result.filter((r) => r[column] === value)
+      return query
+    },
+    in: (column: string, values: unknown[]) => {
+      result = result.filter((r) => values.includes(r[column]))
+      return query
+    },
+    // biome-ignore lint/suspicious/noThenProperty: the query builder is awaited
+    then: (resolve: (value: unknown) => unknown) =>
+      resolve({
+        data: error
+          ? null
+          : result.map((r) =>
+              Object.fromEntries(Object.entries(r).filter(([key]) => columns.includes(key))),
+            ),
+        error,
+      }),
+  }
+  return query
+}
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -72,53 +117,41 @@ describe('getIdentityChanges', () => {
     expect(chain.range).toHaveBeenCalledWith(20, 39)
   })
 
-  it('names live people of the own organisation; others are "Former user"', async () => {
+  it('names people of the own organisation, also a deactivated one', async () => {
     changesChain({
-      data: [row('c1', 'a'), row('c2', 'a'), row('c3', 'gone')],
-      count: 3,
+      data: [row('c1', 'a'), row('c2', 'off'), row('c3', 'nameless'), row('c4', 'elsewhere')],
+      count: 4,
       error: null,
     })
-    const names = chainOf('is', {
-      data: [{ id: 'a', full_name: 'Ann Admin', email: 'ann@example.com' }],
-      error: null,
-    })
-    mockAdminFrom.mockReturnValue(names)
+    mockAdminFrom.mockReturnValue(
+      peopleTable([
+        person('a', { full_name: 'Ann Admin' }),
+        person('off', { full_name: 'Otto Gone', deleted_at: GONE }),
+        person('nameless', { full_name: null, email: 'nn@example.com', deleted_at: GONE }),
+        person('elsewhere', { full_name: 'Eve Other', organization_id: 'org-2' }),
+      ]),
+    )
 
     const { changes, totalCount } = await getIdentityChanges('stu-1', 1)
 
     expect(changes.map((change) => change.changedBy)).toEqual([
       'Ann Admin',
-      'Ann Admin',
+      'Otto Gone (deactivated)',
+      'nn@example.com (deactivated)',
       'Former user',
     ])
-    expect(totalCount).toBe(3)
-    expect(names.eq).toHaveBeenCalledWith('organization_id', 'org-1')
-    expect(names.in).toHaveBeenCalledWith('id', ['a', 'gone'])
-    expect(names.is).toHaveBeenCalledWith('deleted_at', null)
+    expect(totalCount).toBe(4)
   })
 
   it('shows "The student" for a change by the student, also after a deactivation', async () => {
-    const rows = [row('c1', 'stu-1'), row('c2', 'a')]
-    const admin = { id: 'a', full_name: 'Ann Admin', email: 'ann@example.com' }
-    const student = { id: 'stu-1', full_name: 'Stu Dent', email: 'stu@example.com' }
-    // Like the database, the fake returns only the selected columns.
-    const selected = () => {
-      const chain = changesChain(null)
-      chain.range = vi.fn(() => {
-        const columns = String(chain.select.mock.calls[0]?.[0])
-          .split(',')
-          .map((column) => column.trim())
-        const data = rows.map((r) =>
-          Object.fromEntries(Object.entries(r).filter(([key]) => columns.includes(key))),
-        )
-        return Promise.resolve({ data, count: data.length, error: null })
-      })
-    }
-
-    // A deactivated student is not in the result of the live names.
-    for (const live of [[admin], [admin, student]]) {
-      selected()
-      mockAdminFrom.mockReturnValue(chainOf('is', { data: live, error: null }))
+    for (const deleted_at of [null, GONE]) {
+      changesChain({ data: [row('c1', 'stu-1'), row('c2', 'a')], count: 2, error: null })
+      mockAdminFrom.mockReturnValue(
+        peopleTable([
+          person('a', { full_name: 'Ann Admin' }),
+          person('stu-1', { full_name: 'Stu Dent', deleted_at }),
+        ]),
+      )
 
       const { changes } = await getIdentityChanges('stu-1', 1)
 
@@ -134,8 +167,7 @@ describe('getIdentityChanges', () => {
   })
 
   it('refuses a change of a field that is neither the name nor the date of birth', async () => {
-    const names = { data: [{ id: 'a', full_name: 'Ann Admin', email: 'a@example.com' }] }
-    mockAdminFrom.mockReturnValue(chainOf('is', { ...names, error: null }))
+    mockAdminFrom.mockImplementation(() => peopleTable([person('a', { full_name: 'Ann Admin' })]))
     changesChain({
       data: [{ ...row('c1', 'a'), field: 'date_of_birth' }],
       count: 1,
@@ -154,7 +186,7 @@ describe('getIdentityChanges', () => {
     await expect(getIdentityChanges('stu-1', 1)).rejects.toThrow('Failed to fetch identity changes')
 
     changesChain({ data: [row('c1', 'a')], count: 1, error: null })
-    mockAdminFrom.mockReturnValue(chainOf('is', { data: null, error: { message: 'boom' } }))
+    mockAdminFrom.mockReturnValue(peopleTable([], { message: 'boom' }))
     await expect(getIdentityChanges('stu-1', 1)).rejects.toThrow('Failed to fetch people')
   })
 })

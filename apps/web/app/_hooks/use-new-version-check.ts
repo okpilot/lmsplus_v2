@@ -1,6 +1,7 @@
 import { usePathname } from 'next/navigation'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { isLiveSessionPath, startVersionPolling } from '@/lib/deployment-version'
+import { startVersionPolling } from '@/lib/deployment-version'
+import { isLiveSessionPath } from '@/lib/live-session-path'
 
 export const POLL_INTERVAL_MS = 60_000
 

@@ -1,4 +1,4 @@
-import { isLiveSessionPath } from './deployment-version'
+import { isLiveSessionPath } from './live-session-path'
 
 const STALE_MESSAGE =
   /module factory is not available|Loading chunk .+ failed|Failed to load chunk|Failed to fetch dynamically imported module|Importing a module script failed/i

@@ -113,8 +113,13 @@ export function PrivacyPolicyContent() {
           export student data
         </li>
         <li>
-          <strong>Date of birth and its changes:</strong> only you and the administrators of your
-          training organisation can see them in the app
+          <strong>Date of birth:</strong> you, the administrators of your training organisation and
+          the staff member who supervises your exam session can see it in the app, also after the
+          exam
+        </li>
+        <li>
+          <strong>Changes of your name and date of birth:</strong> only you and the administrators
+          of your training organisation can see them in the app
         </li>
         <li>
           <strong>Platform operators:</strong> access data only for support and maintenance

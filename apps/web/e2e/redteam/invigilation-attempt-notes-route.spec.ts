@@ -35,7 +35,7 @@ import {
   type SittingTrack,
 } from './helpers/exam-sitting-seed'
 import { createAuthenticatedClient } from './helpers/redteam-client'
-import { seedConsentRecords } from './helpers/seed-consent'
+import { seedConsentIfAbsent } from './helpers/seed-consent'
 import { upsertUser } from './helpers/seed-core'
 import { E2E_REDTEAM_NOTE_MARKER } from './helpers/seed-markers'
 import {
@@ -71,17 +71,6 @@ const INS_C = mk('c')
 const STU = mk('student')
 const ADMIN: Creds = { email: ADMIN_EMAIL, password: ADMIN_PASSWORD, id: '' }
 const CROSS: Creds = { email: '', password: '', id: '' }
-
-async function seedConsentIfAbsent(admin: Admin, userId: string): Promise<void> {
-  const { data, error } = await admin
-    .from('user_consents')
-    .select('document_type')
-    .eq('user_id', userId)
-    .in('document_version', [CURRENT_TOS_VERSION, CURRENT_PRIVACY_VERSION])
-  if (error) throw new Error(`user_consents: ${error.message}`)
-  if ((data ?? []).length >= 2) return
-  await seedConsentRecords(userId)
-}
 
 async function login(browser: Browser, c: Creds): Promise<BrowserContext> {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
