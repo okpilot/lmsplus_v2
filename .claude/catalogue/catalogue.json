@@ -35,7 +35,15 @@
       "runs": [".github/workflows/e2e.yml#job:integration-tests"],
       "tests": [],
       "tags": ["database"],
-      "enforces": ["R-ASSESS-02", "R-ASSESS-04", "R-FN-02", "R-FN-09", "R-REC-02", "R-REC-04"]
+      "enforces": [
+        "R-ASSESS-02",
+        "R-ASSESS-04",
+        "R-FN-02",
+        "R-FN-09",
+        "R-PRIV-02",
+        "R-REC-02",
+        "R-REC-04"
+      ]
     },
     {
       "id": "CHK-DB-04",
@@ -1396,8 +1404,8 @@
       "rule": "Store personal data only when a stated purpose needs it. Of our own tables, only the event log and the consent log may store a network address. Store no device fingerprint. The full name is optional: a sign-up requires only the email address.",
       "file": ".claude/skills/security/privacy-rules.md",
       "line": 18,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["personal-data", "security"]
     },
     {
