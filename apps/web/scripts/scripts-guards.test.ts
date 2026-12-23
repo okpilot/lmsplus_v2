@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
+import { requireLocalDatabase } from '../../../packages/db/src/__integration__/require-local-database'
+import { isLocalSupabaseUrl } from './content-assertions'
 
 const DIR = import.meta.dirname
 
@@ -133,12 +135,8 @@ describe('log-check fixtures', () => {
 
 const CLIENT_CALL = /\bcreateClient\s*(<[^>]*>)?\s*\(/
 
-function codeWithoutImports(src: string): string {
-  return stripComments(src).replace(/^\s*import\b[\s\S]*?from\s*['"][^'"]+['"]\s*;?/gm, '')
-}
-
 function guardBeforeClientViolations(src: string, file: string): string[] {
-  const code = codeWithoutImports(src)
+  const code = stripComments(src)
   const client = code.search(CLIENT_CALL)
   if (client < 0) return []
   const guard = code.indexOf('isLocalSupabaseUrl(')
@@ -147,9 +145,7 @@ function guardBeforeClientViolations(src: string, file: string): string[] {
 }
 
 function clientScriptFiles(dir: string): string[] {
-  return scriptFiles(dir).filter((p) =>
-    CLIENT_CALL.test(codeWithoutImports(readFileSync(p, 'utf8'))),
-  )
+  return scriptFiles(dir).filter((p) => CLIENT_CALL.test(stripComments(readFileSync(p, 'utf8'))))
 }
 
 describe('guard-before-client fixtures', () => {
@@ -165,6 +161,10 @@ describe('guard-before-client fixtures', () => {
     const src = `if (!isLocalSupabaseUrl(u)) process.exit(1)\nconst db = createClient(u, k)`
     expect(guardBeforeClientViolations(src, 'a.ts')).toEqual([])
   })
+  it('flags a client that stands between two import lines, before the guard', () => {
+    const src = `import 'dotenv/config'\nconst db = createClient(u, k)\nimport { isLocalSupabaseUrl } from './content-assertions'\nif (!isLocalSupabaseUrl(u)) process.exit(1)`
+    expect(guardBeforeClientViolations(src, 'a.ts')).toHaveLength(1)
+  })
   it('counts createClient in a comment or an import line as no client', () => {
     const src = `import { createClient } from '@supabase/supabase-js'\n// createClient(u, k)\nconst a = 1`
     expect(guardBeforeClientViolations(src, 'a.ts')).toEqual([])
@@ -173,8 +173,38 @@ describe('guard-before-client fixtures', () => {
 })
 
 function clientScriptFilesOf(src: string): boolean {
-  return CLIENT_CALL.test(codeWithoutImports(src))
+  return CLIENT_CALL.test(stripComments(src))
 }
+
+function passesIntegrationGuard(url: string): boolean {
+  try {
+    requireLocalDatabase(url)
+    return true
+  } catch {
+    return false
+  }
+}
+
+describe('isLocalSupabaseUrl', () => {
+  it.each([
+    ['http://localhost:54321', true],
+    ['http://127.0.0.1:54321', true],
+    ['http://[::1]:54321', true],
+    ['https://localhost', true],
+    ['HTTP://LOCALHOST:54321', true],
+    ['http://localhost.example.com', false],
+    ['http://notlocalhost', false],
+    ['http://127.0.0.10', false],
+    ['https://abcd.supabase.co', false],
+    ['http://0.0.0.0:54321', false],
+    ['localhost:54321', false],
+    ['', false],
+    ['not a url', false],
+  ])('calls the same addresses local as the integration test guard: %j is %s', (url, local) => {
+    expect(isLocalSupabaseUrl(url)).toBe(local)
+    expect(passesIntegrationGuard(url)).toBe(local)
+  })
+})
 
 describe('apps/web/scripts', () => {
   it('defines isLocalSupabaseUrl only in content-assertions.ts', () => {
