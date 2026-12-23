@@ -9,6 +9,9 @@ export default defineConfig({
     expect: { requireAssertions: true },
     environment: 'node',
     globals: true,
+    globalSetup: [
+      path.resolve(__dirname, '../../packages/db/src/__integration__/require-local-database.ts'),
+    ],
     // Restore every vi.spyOn spy to its original before each test, mirroring the
     // unit config — closes the assertion-throw spy-leak class here too (#929).
     // Does not touch the vi.mock() module mocks below (those mock factories are

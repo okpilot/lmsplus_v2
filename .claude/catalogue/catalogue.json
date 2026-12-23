@@ -43,7 +43,8 @@
         "R-FN-09",
         "R-PRIV-02",
         "R-REC-02",
-        "R-REC-04"
+        "R-REC-04",
+        "R-REC-05"
       ]
     },
     {
@@ -1515,8 +1516,8 @@
       "rule": "Test data lives only in test databases. There, test clean-up may really delete it, append-only rows included. Product code has no clean-up path. A script writes to another database only when the product owner runs it or approves the run.",
       "file": ".claude/skills/supabase-rls/record-rules.md",
       "line": 69,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["personal-data", "security"]
     },
     {
