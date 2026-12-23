@@ -217,6 +217,17 @@ jobs:
       - name: Migration-immutable guard — git-facing tests
         run: node --test .claude/hooks/check-migration-immutable.repo.test.mjs
 
+      # R-FN-02: a PR never adds a name to the list of definer functions in `public`.
+      - name: Definer-list guard (PR commits, R-FN-02)
+        if: github.event_name == 'pull_request'
+        run: node .claude/hooks/check-definer-list.mjs --base-merge-parent
+
+      - name: Definer-list guard — unit test
+        run: node --test .claude/hooks/check-definer-list.test.mjs
+
+      - name: Definer-list guard — git-facing tests
+        run: node --test .claude/hooks/check-definer-list.repo.test.mjs
+
       - name: Migration-name guard (R-MIG-04)
         run: node .claude/hooks/check-migration-name.mjs
 

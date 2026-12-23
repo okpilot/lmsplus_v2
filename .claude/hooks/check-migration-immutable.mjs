@@ -27,7 +27,7 @@ function cleanEnv() {
   return out
 }
 
-function git(args) {
+export function git(args) {
   return execFileSync('git', args, {
     env: cleanEnv(),
     encoding: 'utf8',
@@ -57,7 +57,7 @@ export function parseArgs(args) {
   return null
 }
 
-function resolveBase(opts) {
+export function resolveBase(opts) {
   if (opts.mode === 'merge-parent') {
     git(['rev-parse', '--verify', 'HEAD^2^{commit}'])
     return git(['rev-parse', '--verify', 'HEAD^1^{commit}']).trim()
