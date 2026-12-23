@@ -405,6 +405,7 @@ describe('ensureNoConsentUser', () => {
 type RemoveMockOptions = {
   listUsers?: ListUsersResult
   consentDeleteError?: { message: string } | null
+  changesDeleteError?: { message: string } | null
   deleteUserError?: { message: string } | null
 }
 
@@ -412,6 +413,7 @@ function buildRemoveMockClient(opts: RemoveMockOptions) {
   const {
     listUsers = { data: { users: [] } },
     consentDeleteError = null,
+    changesDeleteError = null,
     deleteUserError = null,
   } = opts
 
@@ -422,6 +424,9 @@ function buildRemoveMockClient(opts: RemoveMockOptions) {
     client: {
       from: (table: string) => {
         if (table === 'user_consents') return { delete: consentDeleteMock }
+        if (table === 'user_identity_changes') {
+          return { delete: () => buildChain({ error: changesDeleteError }) }
+        }
         return buildChain({ data: null, error: null })
       },
       auth: {
@@ -437,6 +442,19 @@ function buildRemoveMockClient(opts: RemoveMockOptions) {
 }
 
 describe('removeNoConsentUser', () => {
+  it('still deletes the auth user when the identity changes cannot be deleted, then throws', async () => {
+    const mock = buildRemoveMockClient({
+      listUsers: { data: { users: [{ id: 'existing-id', email: TEST_USER.email }] } },
+      changesDeleteError: { message: 'changes boom' },
+    })
+    mockCreateClient.mockReturnValue(mock.client)
+
+    await expect(removeNoConsentUser(TEST_USER.email)).rejects.toThrow(
+      'afterAll delete identity changes: changes boom',
+    )
+    expect(mock.deleteUserMock).toHaveBeenCalledWith('existing-id')
+  })
+
   it('warns and does not attempt any delete when the user is not found', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { client, deleteUserMock, consentDeleteMock } = buildRemoveMockClient({

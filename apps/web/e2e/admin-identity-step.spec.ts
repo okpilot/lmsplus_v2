@@ -1,46 +1,16 @@
 import { expect, type Page, test } from '@playwright/test'
+import { cleanupIdentityUsers, E2E_IDENTITY_EMAIL_PREFIX } from './helpers/identity-user-cleanup'
 import { getAdminClient } from './helpers/supabase'
 
 // #2319: the whole path of name and date of birth, with the admin auth state for staff.
 test.use({ storageState: 'e2e/.auth/admin.json' })
 
-const PREFIX = 'e2e-identity-'
 const PASSWORD = 'e2e-identity-password-2026!'
-
-/** Soft-deletes the change rows and the users of this spec. */
-async function cleanupIdentityUsers() {
-  const admin = getAdminClient()
-  const { data, error } = await admin
-    .from('users')
-    .select('id')
-    .like('email', `${PREFIX}%`)
-    .is('deleted_at', null)
-  if (error) throw new Error(`cleanupIdentityUsers: ${error.message}`)
-  const ids = (data ?? []).map((row) => row.id as string)
-  if (ids.length === 0) return
-  const errors: string[] = []
-  for (const [table, column] of [
-    ['user_identity_changes', 'user_id'],
-    ['users', 'id'],
-  ] as const) {
-    try {
-      const { error: stepError } = await admin
-        .from(table)
-        .update({ deleted_at: new Date().toISOString() })
-        .in(column, ids)
-        .is('deleted_at', null)
-        .select('id')
-      if (stepError) errors.push(`${table}: ${stepError.message}`)
-    } catch (e) {
-      errors.push(e instanceof Error ? e.message : String(e))
-    }
-  }
-  if (errors.length > 0) throw new Error(`cleanupIdentityUsers: ${errors.join('; ')}`)
-}
 
 /** Staff create the student in the dialog. Returns the new user id. */
 async function createStudentAsStaff(page: Page, email: string, name: string) {
   await page.goto('/app/admin/students')
+  await expect(page).toHaveURL(/\/app\/admin\/students$/)
   await page.getByRole('button', { name: 'New Student' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByLabel(/date of birth/i)).toBeVisible()
@@ -70,7 +40,7 @@ test.describe('Identity of a student', () => {
   }) => {
     test.setTimeout(90_000)
     const stamp = Date.now()
-    const email = `${PREFIX}${stamp}@lmsplus.local`
+    const email = `${E2E_IDENTITY_EMAIL_PREFIX}${stamp}@lmsplus.local`
     const name = `E2E Identity ${stamp}`
     const corrected = `${name} Corrected`
     const studentId = await createStudentAsStaff(page, email, name)
@@ -88,6 +58,11 @@ test.describe('Identity of a student', () => {
       await student.getByRole('button', { name: 'Continue' }).click()
 
       await student.waitForURL('**/identity', { timeout: 15_000 })
+      // The step holds: the app is closed to the student, also after a new load.
+      await student.goto('/app/settings')
+      await expect(student).toHaveURL(/\/identity$/)
+      await student.reload()
+      await expect(student).toHaveURL(/\/identity$/)
       await expect(student.getByText(name)).toBeVisible()
       // The date that staff entered never reaches the page, also not in the page data.
       expect(await student.content()).not.toContain('1990-05-04')
@@ -97,6 +72,7 @@ test.describe('Identity of a student', () => {
       await student.waitForURL('**/app/dashboard', { timeout: 15_000 })
 
       await student.goto('/app/settings')
+      await expect(student).toHaveURL(/\/app\/settings$/)
       await student.getByLabel('Full name').fill(corrected)
       await student.getByLabel(/^date of birth/i).fill('1992-07-08')
       await student
@@ -121,6 +97,7 @@ test.describe('Identity of a student', () => {
     }
 
     await page.goto(`/app/admin/dashboard/students/${studentId}`)
+    await expect(page).toHaveURL(new RegExp(`/app/admin/dashboard/students/${studentId}$`))
     // The old name is only in the change list.
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible()
     await expect(page.getByText(corrected, { exact: true }).first()).toBeVisible()

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { CreateStudentSchema } from './schema'
 
 // #2319: the date of birth of a new student.
@@ -32,5 +32,14 @@ describe('date of birth on create', () => {
     const result = CreateStudentSchema.safeParse({ ...student, date_of_birth: '1900-01-01' })
 
     expect(result.data).toMatchObject({ date_of_birth: '1900-01-01' })
+  })
+
+  it('accepts today in UTC', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-23T23:30:00Z') })
+
+    const result = CreateStudentSchema.safeParse({ ...student, date_of_birth: '2026-12-23' })
+    vi.useRealTimers()
+
+    expect(result.data).toMatchObject({ date_of_birth: '2026-12-23' })
   })
 })

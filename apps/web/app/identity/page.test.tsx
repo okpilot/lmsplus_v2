@@ -16,6 +16,7 @@ const { db, mockNavigate } = vi.hoisted(() => ({
     updateError: null as { message: string; code?: string } | null,
     updatedRows: 1,
     updates: [] as Record<string, unknown>[],
+    profileError: null as { message: string } | null,
   },
 }))
 
@@ -55,6 +56,7 @@ vi.mock('@repo/db/server', () => {
         const rows = Array.from({ length: db.updatedRows }, () => ({ id: 'u1' }))
         return { data: db.updateError ? null : rows, error: db.updateError }
       }
+      if (db.profileError) return { data: null, error: db.profileError }
       return { data: single ? row() : [row()], error: null }
     }
     const builder: Record<string, unknown> = {
@@ -134,6 +136,7 @@ beforeEach(() => {
     updateError: null,
     updatedRows: 1,
     updates: [],
+    profileError: null,
   })
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
@@ -199,6 +202,14 @@ describe('identity step page', () => {
 
     await expect(renderPage()).rejects.toThrow('NEXT_REDIRECT')
     expect(mockNavigate).toHaveBeenCalledWith(address)
+  })
+
+  it('shows no form and does not redirect when the profile cannot be read', async () => {
+    db.profileError = { message: 'profile boom' }
+
+    await expect(renderPage()).rejects.toThrow('profile boom')
+
+    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
   it('shows no form and does not redirect when the step cannot be read', async () => {

@@ -788,6 +788,22 @@ describe('collectUserData', () => {
       expect(result.warnings.map((w) => w.section)).toContain('identity_changes')
       consoleSpy.mockRestore()
     })
+
+    it('names the section in the warnings when a page fails after a good count', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const base = buildSupabaseClient()
+      const client = {
+        from: (table: string) =>
+          table === 'user_identity_changes'
+            ? makePageErrorChain(1, { message: 'page down' })
+            : base.from(table as never),
+      } as unknown as SupabaseClient<Database>
+
+      const result = await collectUserData(client, USER_ID)
+
+      expect(result.identity_changes).toEqual([])
+      expect(result.warnings.map((w) => w.section)).toContain('identity_changes')
+    })
   })
 
   describe('student_group_memberships', () => {
