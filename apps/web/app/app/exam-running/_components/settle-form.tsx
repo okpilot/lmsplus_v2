@@ -1,8 +1,10 @@
 'use client'
 
+import { TriangleAlert } from 'lucide-react'
 import { useActionState } from 'react'
-import { Button } from '@/components/ui/button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
+import { LoadingButton } from '@/components/ui/loading-button'
 import { settleOverdueInternalExam } from '../actions/settle-overdue-internal-exam'
 
 export function SettleForm({ sessionId }: Readonly<{ sessionId: string }>) {
@@ -10,18 +12,14 @@ export function SettleForm({ sessionId }: Readonly<{ sessionId: string }>) {
   return (
     <form action={action} className="flex flex-col items-center gap-2">
       <Input type="hidden" name="sessionId" value={sessionId} />
-      <Button type="submit" disabled={pending}>
+      <LoadingButton type="submit" loading={pending} loadingText="Opening your result…">
         Show my result
-      </Button>
+      </LoadingButton>
       {state && !state.success ? (
-        <>
-          <p role="alert" className="text-label text-destructive">
-            {state.error}
-          </p>
-          <p className="text-label text-muted-foreground">
-            If this does not work, contact your invigilator.
-          </p>
-        </>
+        <Alert tone="caution" size="compact" role="alert">
+          <TriangleAlert aria-hidden="true" />
+          <AlertDescription>{state.error}</AlertDescription>
+        </Alert>
       ) : null}
     </form>
   )

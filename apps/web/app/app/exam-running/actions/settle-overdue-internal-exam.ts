@@ -22,9 +22,12 @@ const KNOWN_ERRORS: Record<string, string> = {
   'session is not an exam': CANNOT_CLOSE,
   'session has no deadline to enforce': CANNOT_CLOSE,
 }
-const FAILED: ActionResult = { success: false, error: 'Could not show your result. Try again.' }
+const FAILED: ActionResult = {
+  success: false,
+  error: 'Could not show your result. Try again. If this does not work, contact your invigilator.',
+}
 
-/** Form action: closes the caller's overdue internal exam, then opens its report (#2207). */
+/** Form action: closes the caller's overdue internal exam, then opens its report. */
 export async function settleOverdueInternalExam(
   _prev: unknown,
   formData: FormData,

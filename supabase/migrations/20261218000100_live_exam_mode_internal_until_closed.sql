@@ -1,5 +1,5 @@
--- #2207: a student's internal exam stays live until it is closed (ended, settled, voided or deleted), whatever its deadline, while the student is in the session's organisation; otherwise the deadline applies.
--- Staff, and mock and VFR RT exams, keep the deadline: get_live_internal_exam returns nothing for staff, so no screen settles their attempt.
+-- A student's internal exam stays live until it is closed (ended, settled, voided or deleted), whatever its deadline, while the student is in the session's organisation; otherwise the deadline applies.
+-- Staff, and mock and VFR RT exams, keep the deadline: get_live_internal_exam returns nothing for staff, so no block screen leads them to close an own attempt.
 -- A NULL limit never expires.
 CREATE OR REPLACE FUNCTION private.live_exam_mode()
 RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp

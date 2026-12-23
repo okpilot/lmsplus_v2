@@ -67,7 +67,7 @@ async function isAttemptOverdue(
   }
 }
 
-/** The caller's live internal exam and whether it is past its deadline, or null (#2207). The live-exam RPC fails closed; the row read fails open. */
+/** The caller's live internal exam and whether it is past its deadline, or null. The live-exam RPC fails closed; the row read fails open. */
 export async function getLiveInternalExamState(
   supabase: SupabaseClient,
   signal: AbortSignal,
