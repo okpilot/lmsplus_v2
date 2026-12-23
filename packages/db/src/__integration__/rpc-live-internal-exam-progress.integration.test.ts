@@ -127,8 +127,25 @@ describe('get_quiz_progress during a live internal exam', () => {
       expect((await load(id())).answers).toHaveLength(count)
     })
 
-    it('returns the answers after the internal exam deadline although it is not ended', async () => {
+    it('returns no answers after the internal exam deadline until the attempt is closed', async () => {
       const exam = await liveExam('internal_exam', { limit: 60 })
+      await backdateSession(f, exam, 600)
+      expect((await load(id())).answers).toEqual([])
+    })
+
+    it('returns the answers once the overdue internal exam is settled', async () => {
+      const exam = await liveExam('internal_exam', { limit: 60 })
+      await backdateSession(f, exam, 600)
+      expect((await load(id())).answers).toEqual([])
+      const { error } = await f.student.rpc('complete_overdue_exam_session', {
+        p_session_id: exam,
+      })
+      expect(error).toBeNull()
+      expect((await load(id())).answers).toHaveLength(count)
+    })
+
+    it('returns the answers while an overdue mock exam is unsettled', async () => {
+      const exam = await liveExam('mock_exam', { limit: 60 })
       await backdateSession(f, exam, 600)
       expect((await load(id())).answers).toHaveLength(count)
     })

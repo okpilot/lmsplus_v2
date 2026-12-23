@@ -70,7 +70,6 @@ Sources: Decisions 336 and 338; `docs/security.md` §4 "Live-Exam Read Closure"
 - Staff reads of other people's attempts stay open.
 - A new table with a student's own history, for example progress or comments on questions, counts as a table that holds answers.
 - The rule covers supervised exams (mode `internal_exam`). During a mock exam or a VFR RT exam only the explanations in the serving function close (R-ASSESS-01, Decision 336).
-- Code from before this rule: #2207.
 - Review: flag a new or changed student reader of old answers, reports or explanations (`get_report_*`, `get_vfr_rt_exam_results`, `finish_quiz_session` on an ended attempt) without the `live_exam_in_progress` raise. It raises while `private.live_exam_mode() = 'internal_exam'`, after the ownership and ended guard. `start_discovery` raises before the draw.
 - Review: flag a new table that holds answers or a student's own history without a RESTRICTIVE SELECT policy on `(select private.live_exam_mode()) IS DISTINCT FROM 'internal_exam'`. The policy of `questions` is `questions_select_not_live_internal_exam`.
 
