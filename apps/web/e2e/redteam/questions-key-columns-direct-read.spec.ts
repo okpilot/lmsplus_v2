@@ -11,7 +11,7 @@
  * refusal is a 42501 error, never an empty list. The target row holds a populated
  * correct_option_id (the populated value is checked in the last test).
  *
- * Read only: the spec creates and changes no rows.
+ * The spec only seeds the shared victim student. It writes nothing else.
  */
 
 import { expect, test } from '@playwright/test'
@@ -63,7 +63,7 @@ test.describe('Red Team: answer key columns of questions closed to client roles 
   })
 
   test.afterEach(async () => {
-    // No-op: the spec only reads.
+    // No-op: no test writes a row.
   })
 
   for (const column of KEY_COLUMNS) {
