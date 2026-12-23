@@ -231,3 +231,5 @@ export const E2E_REDTEAM_SESSION_ANSWER_MARKER = 'redteam-session-answer'
 // report readers on a deleted session spec (Vector SJ): written into the fixture quiz_sessions as
 // `config.e2e_marker`, and the question_number prefix of the fixture questions.
 export const E2E_REDTEAM_SJ_MARKER = '[E2E_REDTEAM_SJ]'
+// closed key columns spec (Vector SP, #2310): the question_number prefix of the fixture questions.
+export const E2E_REDTEAM_SP_MARKER = '[E2E_REDTEAM_SP]'
