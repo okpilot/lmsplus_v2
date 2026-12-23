@@ -460,7 +460,7 @@ describe('proxy with the consent to the version before', () => {
     mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
   })
 
-  it.each(['/app/quiz/session/abc', '/app/exam-running'])(
+  it.each(['/app/quiz/session/abc', '/app/exam-running', '/app/invigilation/abc'])(
     'passes a page load and a Server Action on %s',
     async (pathname) => {
       expect(await proxy(previousRequest(pathname))).toBe(MOCK_SESSION_RESPONSE)

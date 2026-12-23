@@ -75,27 +75,29 @@ describe('checkConsentGate with the consent to the version before', () => {
   // The pair before the current one: terms v1.0, privacy notice v1.0.
   const PREVIOUS = 'v1.0:v1.0:user-1'
 
-  function run(pathname: string, cookieValue: string | undefined, method = 'GET') {
+  function run(pathname: string, cookieValue: string | undefined) {
     const redirectWithCookies = makeRedirectWithCookies()
-    const result = checkConsentGate({
-      ...makeOpts(redirectWithCookies, {
+    const result = checkConsentGate(
+      makeOpts(redirectWithCookies, {
         cookieValue,
+        pathname,
         requestUrl: `http://localhost:3000${pathname}`,
       }),
-      method,
-      pathname,
-    } as Parameters<typeof checkConsentGate>[0])
+    )
     return { result, redirectWithCookies }
   }
 
-  it.each(['GET', 'HEAD', 'POST'])(
-    'lets a %s request pass on the running session and on the exam-running page',
-    (method) => {
-      expect(run('/app/quiz/session', PREVIOUS, method).result).toBeNull()
-      expect(run('/app/quiz/session/abc', PREVIOUS, method).result).toBeNull()
-      expect(run('/app/exam-running', PREVIOUS, method).result).toBeNull()
-    },
-  )
+  const SITTING_PATH = '/app/invigilation/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+
+  it.each([
+    '/app/quiz/session',
+    '/app/quiz/session/abc',
+    '/app/exam-running',
+    SITTING_PATH,
+    `${SITTING_PATH}/report`,
+  ])('lets a request pass on %s', (pathname) => {
+    expect(run(pathname, PREVIOUS).result).toBeNull()
+  })
 
   it.each(['/app/dashboard', '/app/quiz', '/app/settings'])(
     'redirects %s although the running session passes',
@@ -116,6 +118,28 @@ describe('checkConsentGate with the consent to the version before', () => {
     expect(run('/app/quiz/session/abc', PREVIOUS).result).toBeNull()
 
     expect(run('/app/quiz/session/abc', cookieValue).redirectWithCookies).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    '/app/invigilation',
+    '/app/invigilation/',
+    '/app/invigilation-x',
+    '/app/admin',
+    '/app/internal-exam',
+  ])('redirects %s although the page of one exam session passes', (pathname) => {
+    expect(run(SITTING_PATH, PREVIOUS).result).toBeNull()
+
+    expect(run(pathname, PREVIOUS).redirectWithCookies).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ["another user's cookie", 'v1.0:v1.0:user-2'],
+    ['an unknown version', 'v0.9:v0.9:user-1'],
+    ['a mixed pair', 'v1.1:v1.0:user-1'],
+  ])('redirects the page of one exam session for %s', (_label, cookieValue) => {
+    expect(run(SITTING_PATH, PREVIOUS).result).toBeNull()
+
+    expect(run(SITTING_PATH, cookieValue).redirectWithCookies).toHaveBeenCalledOnce()
   })
 
   it('redirects a path that only starts with the letters of the session path', () => {

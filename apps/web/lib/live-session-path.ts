@@ -12,3 +12,8 @@ export const REQUEST_PATH_HEADER = 'x-request-path'
 export function isLiveSessionPath(pathname: string): boolean {
   return pathname === LIVE_SESSION_PATH || pathname.startsWith(`${LIVE_SESSION_PATH}/`)
 }
+
+/** The page of one exam session that staff supervise, and the pages below it. Not the overview. */
+export function isSupervisionPath(pathname: string): boolean {
+  return /^\/app\/invigilation\/[^/]+/.test(pathname)
+}

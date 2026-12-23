@@ -230,7 +230,7 @@ describe('cleanupTestData', () => {
   // The from() call order in cleanupTestData: fsrs_cards, audit_events,
   // student_responses, quiz_sessions (id lookup), quiz_session_answers,
   // quiz_sessions (delete), questions, question_banks, exam_configs, easa_subjects,
-  // easa_topics, easa_subtopics (deleted_by resets), users, organizations.
+  // easa_topics, easa_subtopics (deleted_by resets), user_consents, users, organizations.
   function queueAllDeletesOk() {
     mockFrom
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // fsrs_cards
@@ -252,6 +252,7 @@ describe('cleanupTestData', () => {
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // easa_subjects deleted_by reset
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // easa_topics deleted_by reset
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // easa_subtopics deleted_by reset
+      .mockReturnValueOnce(buildChain({ data: [], error: null })) // user_consents
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // users
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // organizations
   }
@@ -274,8 +275,9 @@ describe('cleanupTestData', () => {
     expect(mockFrom).toHaveBeenNthCalledWith(11, 'quiz_sessions') // id lookup before child delete
     expect(mockFrom).toHaveBeenNthCalledWith(12, 'quiz_session_answers')
     expect(mockFrom).toHaveBeenNthCalledWith(16, 'exam_configs') // exam_configs before users/org
-    expect(mockFrom).toHaveBeenNthCalledWith(20, 'users') // after the syllabus deleted_by resets
-    expect(mockFrom).toHaveBeenNthCalledWith(21, 'organizations') // org deleted last
+    expect(mockFrom).toHaveBeenNthCalledWith(20, 'user_consents') // before users
+    expect(mockFrom).toHaveBeenNthCalledWith(21, 'users') // after the syllabus deleted_by resets
+    expect(mockFrom).toHaveBeenNthCalledWith(22, 'organizations') // org deleted last
     expect(mockDeleteUser).toHaveBeenCalledTimes(2)
     expect(mockDeleteUser).toHaveBeenNthCalledWith(1, 'u-1')
     expect(mockDeleteUser).toHaveBeenNthCalledWith(2, 'u-2')
@@ -420,6 +422,9 @@ describe('cleanupTestData with ids a failed beforeAll never assigned', () => {
     await cleanupTestData({ admin: adminForTestData, orgId: 'org-1', userIds: ['u-1', undefined] })
 
     expect(inArgs(recorded, 'users')).toEqual(['id', ['u-1']])
+    const consents = recorded.find((r) => r.table === 'user_consents')
+    expect(consents?.calls.map((c) => c.method)).toEqual(['delete', 'in', 'select'])
+    expect(inArgs(recorded, 'user_consents')).toEqual(['user_id', ['u-1']])
     expect(inArgs(recorded, 'fsrs_cards')).toEqual(['student_id', ['u-1']])
     expect(mockDeleteUser).toHaveBeenCalledTimes(1)
     expect(mockDeleteUser).toHaveBeenCalledWith('u-1')
@@ -436,6 +441,7 @@ describe('cleanupTestData with ids a failed beforeAll never assigned', () => {
       'easa_subjects',
       'easa_topics',
       'easa_subtopics',
+      'user_consents',
       'users',
     ])
     expect(mockDeleteUser).toHaveBeenCalledTimes(1)

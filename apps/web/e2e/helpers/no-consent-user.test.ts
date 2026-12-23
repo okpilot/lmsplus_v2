@@ -14,7 +14,12 @@ vi.mock('@supabase/supabase-js', () => ({
 }))
 
 import { TEST_IDENTITY } from '@repo/db/test-identity'
-import { ensureNoConsentUser, removeNoConsentUser } from './no-consent-user'
+import {
+  acceptOnlyPreviousDocuments,
+  ensureNoConsentUser,
+  removeNoConsentUser,
+} from './no-consent-user'
+import type { getAdminClient } from './supabase'
 
 // Chainable Supabase mock (copied pattern from supabase.test.ts)
 
@@ -60,7 +65,7 @@ type EnsureMockOptions = {
 }
 
 function buildConsentTableMock(consentDeleteError: { message: string } | null) {
-  const consentDeleteEqMock = vi.fn().mockResolvedValue({ error: consentDeleteError })
+  const consentDeleteEqMock = vi.fn().mockReturnValue(buildChain({ error: consentDeleteError }))
   const consentDeleteMock = vi.fn().mockReturnValue({ eq: consentDeleteEqMock })
   return { consentDeleteMock, consentDeleteEqMock }
 }
@@ -527,5 +532,66 @@ describe('removeNoConsentUser', () => {
     expect(errorSpy).not.toHaveBeenCalled()
     warnSpy.mockRestore()
     errorSpy.mockRestore()
+  })
+})
+
+// acceptOnlyPreviousDocuments
+
+function buildConsentsClient(errors: { delete?: string; insert?: string } = {}) {
+  const steps: string[] = []
+  const result = (message?: string) => ({ error: message ? { message } : null })
+  const eqMock = vi.fn(() => {
+    steps.push('delete')
+    return buildChain(result(errors.delete))
+  })
+  const insertMock = vi.fn(async () => {
+    steps.push('insert')
+    return result(errors.insert)
+  })
+  const fromMock = vi.fn(() => ({ delete: () => ({ eq: eqMock }), insert: insertMock }))
+  const admin = { from: fromMock } as unknown as ReturnType<typeof getAdminClient>
+  return { admin, steps, fromMock, eqMock, insertMock }
+}
+
+describe('acceptOnlyPreviousDocuments', () => {
+  it('replaces the consent records of the user with v1.0 of both documents', async () => {
+    const mock = buildConsentsClient()
+
+    await acceptOnlyPreviousDocuments(mock.admin, 'user-id')
+
+    expect(mock.steps).toEqual(['delete', 'insert'])
+    expect(mock.fromMock.mock.calls).toEqual([['user_consents'], ['user_consents']])
+    expect(mock.eqMock).toHaveBeenCalledWith('user_id', 'user-id')
+    expect(mock.insertMock).toHaveBeenCalledWith([
+      {
+        user_id: 'user-id',
+        document_type: 'terms_of_service',
+        document_version: 'v1.0',
+        accepted: true,
+      },
+      {
+        user_id: 'user-id',
+        document_type: 'privacy_policy',
+        document_version: 'v1.0',
+        accepted: true,
+      },
+    ])
+  })
+
+  it('throws and inserts nothing when the delete fails', async () => {
+    const mock = buildConsentsClient({ delete: 'delete boom' })
+
+    await expect(acceptOnlyPreviousDocuments(mock.admin, 'user-id')).rejects.toThrow(
+      'acceptOnlyPreviousDocuments delete: delete boom',
+    )
+    expect(mock.insertMock).not.toHaveBeenCalled()
+  })
+
+  it('throws when the insert fails', async () => {
+    const mock = buildConsentsClient({ insert: 'insert boom' })
+
+    await expect(acceptOnlyPreviousDocuments(mock.admin, 'user-id')).rejects.toThrow(
+      'acceptOnlyPreviousDocuments insert: insert boom',
+    )
   })
 })

@@ -34,10 +34,7 @@ function toEntryStatuses(data: unknown) {
 
 export async function GET(_request: Request) {
   const supabase = await createServerSupabaseClient()
-  // A student who waits for the admission sends this request. A new notice must not stop it.
-  const guard = await guardRouteRequest(supabase, await cookies(), {
-    acceptPreviousConsent: true,
-  })
+  const guard = await guardRouteRequest(supabase, await cookies())
   if (!guard.ok) return guard.response
 
   const { data, error } = await supabase.rpc('list_my_active_internal_exam_codes')

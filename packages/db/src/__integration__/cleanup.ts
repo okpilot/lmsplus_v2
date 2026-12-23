@@ -71,10 +71,10 @@ async function deleteOrLog(
  * per-suite fixtures (a throwaway org + its users) that must be physically removed so the next
  * run starts from a clean slate; a soft-delete (deleted_at) would leave rows that pollute later
  * runs' counts and queries, breaking isolation. The immutable-table rule (no UPDATE/DELETE on
- * audit_events / student_responses / quiz_session_answers) and the soft-delete-only rule govern
- * the PRODUCTION app via RLS — they are not enforced for service-role integration teardown, which
- * is the sanctioned mechanism for resetting fixtures (see docs/database.md §3 Soft Delete —
- * hard-delete-by-design exception).
+ * audit_events / student_responses / quiz_session_answers / user_consents) and the
+ * soft-delete-only rule govern the PRODUCTION app via RLS — they are not enforced for service-role
+ * integration teardown, which is the sanctioned mechanism for resetting fixtures (see
+ * docs/database.md §3 Soft Delete — hard-delete-by-design exception).
  */
 export async function cleanupTestData(opts: {
   admin: SupabaseClient
@@ -88,13 +88,7 @@ export async function cleanupTestData(opts: {
     await deleteOrLog('fsrs_cards', admin.from('fsrs_cards').delete().in('student_id', ids))
   }
   const lookupError = orgId ? await deleteOrgFixtures(admin, orgId) : null
-  if (ids.length > 0) {
-    // Syllabus rows soft-deleted by a fixture admin reference it via deleted_by.
-    for (const t of ['easa_subjects', 'easa_topics', 'easa_subtopics'] as const) {
-      const { error } = await admin.from(t).update({ deleted_by: null }).in('deleted_by', ids)
-      if (error) console.error(`[cleanup] ${t} deleted_by reset failed:`, error.message)
-    }
-  }
+  if (ids.length > 0) await clearUserReferences(admin, ids)
   if (ids.length > 0) await deleteOrLog('users', admin.from('users').delete().in('id', ids))
   if (orgId) {
     await deleteOrLog('organizations', admin.from('organizations').delete().eq('id', orgId))
@@ -105,6 +99,19 @@ export async function cleanupTestData(opts: {
     await deleteOrLog(`auth user ${uid}`, admin.auth.admin.deleteUser(uid))
   }
   if (lookupError) throw new Error(`cleanupTestData: quiz_sessions lookup failed: ${lookupError}`)
+}
+
+/** Removes the references to the users that block their delete. */
+async function clearUserReferences(admin: SupabaseClient, ids: string[]): Promise<void> {
+  // Syllabus rows soft-deleted by a fixture admin reference it via deleted_by.
+  for (const t of ['easa_subjects', 'easa_topics', 'easa_subtopics'] as const) {
+    const { error } = await admin.from(t).update({ deleted_by: null }).in('deleted_by', ids)
+    if (error) console.error(`[cleanup] ${t} deleted_by reset failed:`, error.message)
+  }
+  await deleteOrLog(
+    'user_consents',
+    admin.from('user_consents').delete().in('user_id', ids).select('id'),
+  )
 }
 
 /** Org-scoped fixture rows, in FK-safe order. Returns the session-lookup error, if any. */

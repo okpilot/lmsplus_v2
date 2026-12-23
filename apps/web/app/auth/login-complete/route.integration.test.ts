@@ -35,8 +35,6 @@ beforeAll(async () => {
 }, 60_000)
 
 afterAll(async () => {
-  const { error } = await admin.from('user_consents').delete().eq('user_id', userId).select('id')
-  if (error) console.error('consent cleanup:', error.message)
   await cleanupTestData({ admin, orgId, userIds: [userId] })
 })
 

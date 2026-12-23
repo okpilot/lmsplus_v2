@@ -32,6 +32,32 @@ export async function ensureNoConsentUser(user: NoConsentUser): Promise<string> 
   return userId
 }
 
+async function deleteConsents(
+  admin: ReturnType<typeof getAdminClient>,
+  userId: string,
+  label: string,
+): Promise<void> {
+  const { error } = await admin.from('user_consents').delete().eq('user_id', userId).select('id')
+  if (error) throw new Error(`${label}: ${error.message}`)
+}
+
+/** The person has accepted only terms v1.0 with notice v1.0, the pair before the current one. */
+export async function acceptOnlyPreviousDocuments(
+  admin: ReturnType<typeof getAdminClient>,
+  userId: string,
+): Promise<void> {
+  await deleteConsents(admin, userId, 'acceptOnlyPreviousDocuments delete')
+  const { error } = await admin.from('user_consents').insert(
+    ['terms_of_service', 'privacy_policy'].map((document_type) => ({
+      user_id: userId,
+      document_type,
+      document_version: 'v1.0',
+      accepted: true,
+    })),
+  )
+  if (error) throw new Error(`acceptOnlyPreviousDocuments insert: ${error.message}`)
+}
+
 async function clearIdentity(
   admin: ReturnType<typeof getAdminClient>,
   userId: string,
@@ -64,11 +90,7 @@ async function upsertAuthUser(
   })
   if (resetError) throw new Error(`ensureNoConsentUser reset password: ${resetError.message}`)
   // Remove any existing consent records so the gate fires on every run
-  const { error: deleteError } = await admin
-    .from('user_consents')
-    .delete()
-    .eq('user_id', existing.id)
-  if (deleteError) throw new Error(`ensureNoConsentUser clear consents: ${deleteError.message}`)
+  await deleteConsents(admin, existing.id, 'ensureNoConsentUser clear consents')
   return existing.id
 }
 
@@ -122,8 +144,7 @@ export async function removeNoConsentUser(email: string): Promise<void> {
 
   if (authUser) {
     try {
-      const { error } = await admin.from('user_consents').delete().eq('user_id', authUser.id)
-      if (error) throw new Error(`afterAll delete consent records: ${error.message}`)
+      await deleteConsents(admin, authUser.id, 'afterAll delete consent records')
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e))
     }

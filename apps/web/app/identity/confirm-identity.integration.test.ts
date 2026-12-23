@@ -71,10 +71,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  const userIds = [acceptedId, openId].filter(Boolean)
-  const { error } = await admin.from('user_consents').delete().in('user_id', userIds).select('id')
-  if (error) console.error('consent cleanup:', error.message)
-  await cleanupTestData({ admin, orgId, userIds })
+  await cleanupTestData({ admin, orgId, userIds: [acceptedId, openId] })
 })
 
 describe('confirming the own date of birth', () => {

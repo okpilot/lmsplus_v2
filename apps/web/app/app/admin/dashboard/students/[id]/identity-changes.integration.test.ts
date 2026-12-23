@@ -58,12 +58,6 @@ beforeAll(async () => {
 }, 90_000)
 
 afterAll(async () => {
-  const { error } = await admin
-    .from('user_identity_changes')
-    .delete()
-    .eq('user_id', ids?.student)
-    .select('id')
-  if (error) console.error('changes cleanup:', error.message)
   await cleanupTestData({ admin, orgId, userIds: [ids?.admin, ids?.off, ids?.student] })
   await cleanupTestData({ admin, orgId: otherOrgId, userIds: [ids?.outside] })
 }, 60_000)

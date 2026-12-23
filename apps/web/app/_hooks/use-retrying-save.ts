@@ -77,8 +77,9 @@ async function sendUntilAnswered<T>({ save, first, newer, left, setState }: Send
 
 /**
  * Saves form values. A network fault is sent again with growing waits until it lands or the
- * person leaves the page; a refusal is never sent again. Values submitted meanwhile replace the
- * older ones: at once during a wait, else after the answer to the older ones, which is not shown.
+ * person leaves the page; a refusal is never sent again. Values submitted while the
+ * state is `retrying` replace the older ones: at once during a wait, else after the answer to the
+ * older ones, which is not shown. A submit while the state is `saving` is ignored.
  * `save` must be safe to send twice.
  */
 export function useRetryingSave<T>(save: Save<T>, onSaved: (values: T) => void) {

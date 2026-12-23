@@ -5,7 +5,7 @@ const CURRENT: ConsentVersions = { tos: 'v1.0', privacy: 'v1.1' }
 /**
  * All released pairs, oldest first. For a new version of a document, move the current pair up and
  * change `CURRENT`: all users then accept again. The pair before the current one still counts
- * while a quiz or exam runs.
+ * while a quiz or exam runs, and on the page where staff supervise an exam session.
  */
 export const CONSENT_VERSION_PAIRS: readonly ConsentVersions[] = [
   { tos: 'v1.0', privacy: 'v1.0' },
