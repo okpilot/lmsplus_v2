@@ -52,7 +52,14 @@ function renderTable(
   viewer: Viewer = INSTRUCTOR,
 ) {
   const el = (r: RosterRow[], a: Admit, v: Viewer) => (
-    <RosterTable rows={r} totalCount={r.length} admit={a} viewer={v} sittingId={SITTING} />
+    <RosterTable
+      rows={r}
+      totalCount={r.length}
+      birthDates={null}
+      admit={a}
+      viewer={v}
+      sittingId={SITTING}
+    />
   )
   const utils = render(el(rows, admit, viewer))
   return {

@@ -2782,6 +2782,15 @@ export type Database = {
           total_questions: number
         }[]
       }
+      get_sitting_birth_dates: {
+        Args: { p_sitting_id: string }
+        Returns: {
+          date_of_birth: string
+          date_of_birth_confirmed_at: string
+          role: string
+          user_id: string
+        }[]
+      }
       get_student_groups_with_counts: {
         Args: never
         Returns: {

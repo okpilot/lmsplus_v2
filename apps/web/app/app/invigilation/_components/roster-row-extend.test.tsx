@@ -25,6 +25,7 @@ import { RosterTable } from './roster-table'
 function row(over: Partial<RosterRow> = {}): RosterRow {
   return {
     entryId: 'e-1',
+    userId: 'u-1',
     name: 'Run Candidate',
     subjectShort: 'MET',
     status: 'running',
@@ -57,6 +58,7 @@ function renderTable(r: RosterRow) {
     <RosterTable
       rows={[r]}
       totalCount={1}
+      birthDates={null}
       admit={{ status: 'open', mode: 'in_person' }}
       viewer={{ userId: 'u-1', role: 'instructor' }}
       sittingId="sit-1"
@@ -84,6 +86,7 @@ describe('Roster Time left with extra time (AC 7)', () => {
       <RosterTable
         rows={[row({ extraSeconds: 300 })]}
         totalCount={1}
+        birthDates={null}
         admit={{ status: 'open', mode: 'in_person' }}
         viewer={{ userId: 'u-1', role: 'instructor' }}
         sittingId="sit-1"

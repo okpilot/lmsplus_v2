@@ -27,7 +27,14 @@ const roster = { rows: [], totalCount: 0 } as unknown as Extract<
   { degraded: false }
 >['roster']
 const full = (viewer: { userId: string; role: 'admin' | 'instructor' } | null) =>
-  ({ degraded: false, sitting: detail, roster, poll: false, viewer }) as SittingView
+  ({
+    degraded: false,
+    sitting: detail,
+    roster,
+    poll: false,
+    birthDates: new Map(),
+    viewer,
+  }) as SittingView
 
 const topAligned = (el: HTMLElement) => el.closest('.items-start')
 
@@ -57,7 +64,14 @@ describe('SittingPageHeader button alignment', () => {
     expect(container.querySelector('.items-start')).not.toBeNull()
     rerender(
       <SittingPageHeader
-        view={{ degraded: true, sitting: detail, roster: null, poll: true, viewer: null }}
+        view={{
+          degraded: true,
+          sitting: detail,
+          roster: null,
+          poll: true,
+          birthDates: new Map(),
+          viewer: null,
+        }}
       />,
     )
     expect(container.querySelector('.items-start')).toBeNull()

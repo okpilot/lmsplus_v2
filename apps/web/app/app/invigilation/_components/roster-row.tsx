@@ -195,8 +195,29 @@ function ActionsCell(props: Readonly<ActionsCellProps>) {
   )
 }
 
-type SummaryProps = {
-  row: RosterRow
+type CandidateProps = { row: RosterRow; birthDate: string | null }
+
+function CandidateCell({ row, birthDate }: Readonly<CandidateProps>) {
+  return (
+    <TableCell className="max-lg:whitespace-normal">
+      <span className="font-medium">{row.name}</span>
+      <span className="ml-2 text-caption text-muted-foreground">
+        {row.subjectShort}
+        {notesSuffix(row.noteCount)}
+      </span>
+      {birthDate !== null && (
+        <span className="block text-caption text-muted-foreground">{birthDate}</span>
+      )}
+      {row.email !== null && (
+        <span className="block whitespace-normal wrap-anywhere text-caption text-muted-foreground">
+          {row.email}
+        </span>
+      )}
+    </TableCell>
+  )
+}
+
+type SummaryProps = CandidateProps & {
   open: boolean
   onToggle: () => void
   admit: AdmitContext | null
@@ -206,24 +227,14 @@ type SummaryProps = {
   onAdded: () => void
 }
 
-function RosterRowSummary({ row, open, onToggle, admit, ...cell }: Readonly<SummaryProps>) {
+function RosterRowSummary(props: Readonly<SummaryProps>) {
+  const { row, birthDate, open, onToggle, admit, ...cell } = props
   return (
     <TableRow>
       <TableCell className="w-10">
         <RowToggle name={row.name} open={open} onToggle={onToggle} />
       </TableCell>
-      <TableCell className="max-lg:whitespace-normal">
-        <span className="font-medium">{row.name}</span>
-        <span className="ml-2 text-caption text-muted-foreground">
-          {row.subjectShort}
-          {notesSuffix(row.noteCount)}
-        </span>
-        {row.email !== null && (
-          <span className="block whitespace-normal wrap-anywhere text-caption text-muted-foreground">
-            {row.email}
-          </span>
-        )}
-      </TableCell>
+      <CandidateCell row={row} birthDate={birthDate} />
       <StatusCell row={row} />
       <TableCell className="max-lg:hidden tabular-nums">{answeredText(row)}</TableCell>
       <TableCell className="tabular-nums">
@@ -237,8 +248,7 @@ function RosterRowSummary({ row, open, onToggle, admit, ...cell }: Readonly<Summ
   )
 }
 
-type ViewProps = {
-  row: RosterRow
+type ViewProps = CandidateProps & {
   admit: AdmitContext | null
   viewer: Viewer | null
   sittingId: string
@@ -258,12 +268,13 @@ function useRowToggle(row: RosterRow) {
 }
 
 export function RosterRowView(props: Readonly<ViewProps>) {
-  const { row, admit, viewer, sittingId, onError, error } = props
+  const { row, birthDate, admit, viewer, sittingId, onError, error } = props
   const { open, notes, toggle } = useRowToggle(row)
   return (
     <Fragment>
       <RosterRowSummary
         row={row}
+        birthDate={birthDate}
         open={open}
         onToggle={toggle}
         admit={admit}

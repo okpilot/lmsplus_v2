@@ -14,8 +14,16 @@ vi.mock('./live-update-notice', () => ({ LiveUpdateNotice: () => <p>degraded-not
 const mockRosterProps = vi.hoisted(() => vi.fn())
 const mockViewer = vi.hoisted(() => vi.fn())
 const mockSittingId = vi.hoisted(() => vi.fn())
+const mockDates = vi.hoisted(() => vi.fn())
 vi.mock('./roster-table', () => ({
-  RosterTable: (p: { totalCount: number; admit: unknown; viewer: unknown; sittingId: unknown }) => {
+  RosterTable: (p: {
+    totalCount: number
+    admit: unknown
+    viewer: unknown
+    sittingId: unknown
+    birthDates: unknown
+  }) => {
+    mockDates(p.birthDates)
     mockRosterProps(p.admit)
     mockViewer(p.viewer)
     mockSittingId(p.sittingId)
@@ -62,7 +70,14 @@ describe('SittingBody', () => {
   it.each(['scheduled', 'open'] as const)('shows actions for a %s sitting', (status) => {
     render(
       <SittingBody
-        view={{ degraded: false, sitting: detail(status), roster, poll: false, viewer: VIEWER }}
+        view={{
+          degraded: false,
+          sitting: detail(status),
+          roster,
+          poll: false,
+          viewer: VIEWER,
+          birthDates: new Map(),
+        }}
       />,
     )
     expect(screen.getByText('actions-s1')).toBeInTheDocument()
@@ -74,7 +89,14 @@ describe('SittingBody', () => {
   it('hides actions for a closed sitting', () => {
     render(
       <SittingBody
-        view={{ degraded: false, sitting: detail('closed'), roster, poll: false, viewer: VIEWER }}
+        view={{
+          degraded: false,
+          sitting: detail('closed'),
+          roster,
+          poll: false,
+          viewer: VIEWER,
+          birthDates: new Map(),
+        }}
       />,
     )
     expect(screen.queryByText('actions-s1')).not.toBeInTheDocument()
@@ -83,7 +105,14 @@ describe('SittingBody', () => {
   it('passes { status, mode } as admit for a loaded view', () => {
     render(
       <SittingBody
-        view={{ degraded: false, sitting: detail('open'), roster, poll: false, viewer: VIEWER }}
+        view={{
+          degraded: false,
+          sitting: detail('open'),
+          roster,
+          poll: false,
+          viewer: VIEWER,
+          birthDates: new Map(),
+        }}
       />,
     )
     expect(mockRosterProps).toHaveBeenCalledWith({
@@ -95,7 +124,14 @@ describe('SittingBody', () => {
   it('passes admit null when degraded', () => {
     render(
       <SittingBody
-        view={{ degraded: true, sitting: detail('open'), roster, poll: true, viewer: VIEWER }}
+        view={{
+          degraded: true,
+          sitting: detail('open'),
+          roster,
+          poll: true,
+          viewer: VIEWER,
+          birthDates: new Map(),
+        }}
       />,
     )
     expect(screen.getByText('roster-7')).toBeInTheDocument()
@@ -106,7 +142,14 @@ describe('SittingBody', () => {
   it('passes poll to LiveRefresh', () => {
     render(
       <SittingBody
-        view={{ degraded: false, sitting: detail('open'), roster, poll: true, viewer: VIEWER }}
+        view={{
+          degraded: false,
+          sitting: detail('open'),
+          roster,
+          poll: true,
+          viewer: VIEWER,
+          birthDates: new Map(),
+        }}
       />,
     )
     expect(mockLiveRefresh).toHaveBeenCalledWith(true)
@@ -115,7 +158,14 @@ describe('SittingBody', () => {
   it('shows the notice, hides actions and keeps polling when degraded', () => {
     render(
       <SittingBody
-        view={{ degraded: true, sitting: detail('open'), roster: null, poll: true, viewer: VIEWER }}
+        view={{
+          degraded: true,
+          sitting: detail('open'),
+          roster: null,
+          poll: true,
+          viewer: VIEWER,
+          birthDates: new Map(),
+        }}
       />,
     )
     expect(screen.getByText('degraded-notice')).toBeInTheDocument()
@@ -127,7 +177,14 @@ describe('SittingBody', () => {
   it('renders without sitting, counts or roster when degraded with nothing loaded', () => {
     render(
       <SittingBody
-        view={{ degraded: true, sitting: null, roster: null, poll: true, viewer: VIEWER }}
+        view={{
+          degraded: true,
+          sitting: null,
+          roster: null,
+          poll: true,
+          viewer: VIEWER,
+          birthDates: new Map(),
+        }}
       />,
     )
     expect(screen.getByText('Sitting')).toBeInTheDocument()
@@ -137,7 +194,14 @@ describe('SittingBody', () => {
   it('passes view.viewer to RosterTable (A25)', () => {
     render(
       <SittingBody
-        view={{ degraded: false, sitting: detail('open'), roster, poll: false, viewer: VIEWER }}
+        view={{
+          degraded: false,
+          sitting: detail('open'),
+          roster,
+          poll: false,
+          viewer: VIEWER,
+          birthDates: new Map(),
+        }}
       />,
     )
     expect(mockViewer).toHaveBeenCalledWith(VIEWER)
@@ -146,7 +210,14 @@ describe('SittingBody', () => {
   it('passes a null viewer through unchanged (A25)', () => {
     render(
       <SittingBody
-        view={{ degraded: false, sitting: detail('open'), roster, poll: false, viewer: null }}
+        view={{
+          degraded: false,
+          sitting: detail('open'),
+          roster,
+          poll: false,
+          viewer: null,
+          birthDates: new Map(),
+        }}
       />,
     )
     expect(mockViewer).toHaveBeenCalledWith(null)
@@ -155,7 +226,14 @@ describe('SittingBody', () => {
   it('passes the sitting id to RosterTable for the note actions (A25)', () => {
     render(
       <SittingBody
-        view={{ degraded: false, sitting: detail('open'), roster, poll: false, viewer: VIEWER }}
+        view={{
+          degraded: false,
+          sitting: detail('open'),
+          roster,
+          poll: false,
+          viewer: VIEWER,
+          birthDates: new Map(),
+        }}
       />,
     )
     expect(mockSittingId).toHaveBeenCalledWith('s1')
@@ -189,6 +267,7 @@ describe('SittingBody incident log (B11)', () => {
           roster,
           poll: false,
           viewer: VIEWER,
+          birthDates: new Map(),
           incidents: own,
         }}
       />,
@@ -206,6 +285,7 @@ describe('SittingBody incident log (B11)', () => {
           roster,
           poll: true,
           viewer: VIEWER,
+          birthDates: new Map(),
           incidents: own,
         }}
       />,
@@ -224,6 +304,7 @@ describe('SittingBody incident log (B11)', () => {
           roster,
           poll: false,
           viewer: VIEWER,
+          birthDates: new Map(),
           incidents,
         }}
       />,
@@ -242,6 +323,7 @@ describe('SittingBody incident log (B11)', () => {
           roster,
           poll: false,
           viewer: VIEWER,
+          birthDates: new Map(),
           incidents: null,
         }}
       />,
@@ -259,6 +341,7 @@ describe('SittingBody incident log (B11)', () => {
           roster,
           poll: false,
           viewer: VIEWER,
+          birthDates: new Map(),
           incidents,
         }}
       />,
@@ -273,6 +356,7 @@ describe('SittingBody incident log (B11)', () => {
           roster: null,
           poll: true,
           viewer: VIEWER,
+          birthDates: new Map(),
           incidents,
         }}
       />,
@@ -283,9 +367,54 @@ describe('SittingBody incident log (B11)', () => {
   it('renders no incident log when there is no sitting', () => {
     render(
       <SittingBody
-        view={{ degraded: true, sitting: null, roster: null, poll: true, viewer: VIEWER }}
+        view={{
+          degraded: true,
+          sitting: null,
+          roster: null,
+          poll: true,
+          viewer: VIEWER,
+          birthDates: new Map(),
+        }}
       />,
     )
     expect(screen.queryByText(/Incident log/)).not.toBeInTheDocument()
+  })
+})
+
+describe('SittingBody dates of birth', () => {
+  const MESSAGE = 'The dates of birth did not load. Reload the page to check an identity.'
+  const body = (birthDates: Map<string, string | null> | null) => (
+    <SittingBody
+      view={{
+        degraded: false,
+        sitting: detail('open'),
+        roster,
+        poll: false,
+        viewer: VIEWER,
+        birthDates,
+      }}
+    />
+  )
+
+  it('says once, above the list, that the dates of birth did not load', () => {
+    render(body(null))
+
+    const messages = screen.getAllByText(MESSAGE)
+    expect(messages).toHaveLength(1)
+    expect(
+      (messages[0] as HTMLElement).compareDocumentPosition(screen.getByText('roster-7')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(screen.queryByText('degraded-notice')).not.toBeInTheDocument()
+    expect(mockDates).toHaveBeenCalledWith(null)
+  })
+
+  it('gives the list the loaded dates of birth and shows no message', () => {
+    const dates = new Map([['u-9', 'Date of birth: 04 May 1990']])
+
+    render(body(dates))
+
+    expect(mockDates).toHaveBeenCalledWith(dates)
+    expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument()
   })
 })

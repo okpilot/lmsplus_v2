@@ -126,6 +126,7 @@ const ROSTER_LIMIT = 500
 
 export type RosterRow = {
   entryId: string
+  userId: string
   name: string
   subjectShort: string
   status: EntryStatus
@@ -169,6 +170,7 @@ function toRosterRow(r: RpcRosterRow): RosterRow {
   const endReason = toEndReason(r.end_reason)
   return {
     entryId: r.entry_id,
+    userId: r.user_id,
     name: r.full_name,
     subjectShort: r.subject_short,
     status: toEntryStatus(r.status),

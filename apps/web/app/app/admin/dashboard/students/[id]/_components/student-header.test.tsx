@@ -130,4 +130,20 @@ describe('StudentHeader', () => {
     render(<StudentHeader student={makeStudent(overrides)} />)
     expect(screen.getByText(text)).toBeInTheDocument()
   })
+
+  it('shows no empty line for a staff member without a date of birth', () => {
+    const { container } = render(
+      <StudentHeader
+        student={makeStudent({
+          role: 'instructor',
+          dateOfBirth: null,
+          dateOfBirthConfirmedAt: null,
+        })}
+      />,
+    )
+    // querySelectorAll: an empty paragraph has no role or text to find it by.
+    const empty = [...container.querySelectorAll('p')].filter((p) => p.textContent === '')
+    expect(screen.getByText(/Last active:/)).toBeInTheDocument()
+    expect(empty).toHaveLength(0)
+  })
 })
