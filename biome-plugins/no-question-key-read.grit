@@ -1,0 +1,13 @@
+or {
+  `$query.select($...)`,
+  `$query.select<$type>($...)`,
+  `$query?.select($...)`,
+  `$query?.select<$type>($...)`
+} as $call where {
+  $call <: or {
+    r"[\s\S]*\.select\s*(?:<[\s\S]*>)?\([\s\S]*\b(?:questions|\w*question_id(?:_fkey)?)[\s\\\"]*(?:![\s\\\"]*\w+[\s\\\"]*)*\([\s\S]*",
+    and { r"[\s\S]*\.from\(\s*['\"`]questions['\"`][^)]*\)[\s\S]*",
+    not r"[\s\S]*\.select\s*(?:<[\s\S]*>)?\(\s*['\"`]\s*(?:id|question_text|question_number|question_type|question_image_url|options)(?:\s*,\s*(?:id|question_text|question_number|question_type|question_image_url|options))*\s*['\"`]\s*(?:,\s*(?:\{[^{}]*\}\s*,?\s*)?)?\)" }
+  },
+  register_diagnostic(span=$call, message="Student code reads questions through a serving function; a direct read names permitted columns only (R-ASSESS-01)", severity="error")
+}
