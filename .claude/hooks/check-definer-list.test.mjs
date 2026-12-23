@@ -122,3 +122,28 @@ test('exits 2 when code follows the list', () => {
   )
   assert.equal(res.status, 2, res.stderr)
 })
+
+const HEAD_COMMENT = '/** The definer functions that may stay in `public`. */\n'
+
+// GROUP: check-definer-list-always-blocks, as-const-refused, trailing-comma-refused,
+// head-comment-refused
+test('reads a list under a head comment, as in the real file', () => {
+  const res = gradeText(`${HEAD_COMMENT}${listFile(['a_fn', 'b_fn'])}`)
+  assert.equal(res.status, 0, res.stderr)
+})
+
+// GROUP: check-definer-list-always-passes, as-const-refused, trailing-comma-refused,
+// head-comment-refused
+test('fails a new name under a head comment', () => {
+  const res = gradeText(`${HEAD_COMMENT}${listFile(['a_fn', 'b_fn', 'new_fn'])}`)
+  assert.equal(res.status, 1, res.stderr)
+  assert.ok(res.stderr.includes('new_fn'), res.stderr)
+})
+
+// GROUP: could-not-run-swallowed, code-after-list-accepted, start-anchor-dropped
+test('exits 2 when a commented-out copy of the old list follows a list with a new name', () => {
+  const res = gradeText(
+    `${listFile(['a_fn', 'b_fn', 'new_fn'])}\n// export const KNOWN_PUBLIC_DEFINER_FUNCTIONS = ['a_fn', 'b_fn'] as const\n`,
+  )
+  assert.equal(res.status, 2, res.stderr)
+})

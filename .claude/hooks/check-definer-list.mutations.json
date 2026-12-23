@@ -17,7 +17,8 @@
         "fails when the merge brings back a name that master removed",
         "fails a new name with --base master",
         "fails a new name when the guard runs from a subfolder",
-        "reads names that hold digits and a leading underscore"
+        "reads names that hold digits and a leading underscore",
+        "fails a new name under a head comment"
       ]
     },
     {
@@ -30,7 +31,8 @@
         "passes when the base has no list file, the first pull request",
         "passes when master removed a name after the branch point and the pull request keeps the file",
         "reads a list that holds names on one line",
-        "reads a list with a trailing comma, double quotes and a type annotation"
+        "reads a list with a trailing comma, double quotes and a type annotation",
+        "reads a list under a head comment, as in the real file"
       ]
     },
     {
@@ -54,7 +56,8 @@
         "exits 2 when the list holds a spread",
         "exits 2 when the list holds a comment",
         "exits 2 when the list holds a call or other code",
-        "exits 2 when code follows the list"
+        "exits 2 when code follows the list",
+        "exits 2 when a commented-out copy of the old list follows a list with a new name"
       ]
     },
     {
@@ -99,7 +102,10 @@
       "id": "code-after-list-accepted",
       "find": "(?: as const)?;?\\s*$/",
       "replace": "/",
-      "expectRed": ["exits 2 when code follows the list"]
+      "expectRed": [
+        "exits 2 when code follows the list",
+        "exits 2 when a commented-out copy of the old list follows a list with a new name"
+      ]
     },
     {
       "id": "item-not-checked",
@@ -136,7 +142,9 @@
         "fails a new name when the guard runs from a subfolder",
         "reads a list that holds names on one line",
         "reads a list with a trailing comma, double quotes and a type annotation",
-        "reads names that hold digits and a leading underscore"
+        "reads names that hold digits and a leading underscore",
+        "reads a list under a head comment, as in the real file",
+        "fails a new name under a head comment"
       ]
     },
     {
@@ -168,7 +176,9 @@
         "fails a new name when the guard runs from a subfolder",
         "reads a list that holds names on one line",
         "reads a list with a trailing comma, double quotes and a type annotation",
-        "reads names that hold digits and a leading underscore"
+        "reads names that hold digits and a leading underscore",
+        "reads a list under a head comment, as in the real file",
+        "fails a new name under a head comment"
       ]
     },
     {
@@ -182,6 +192,23 @@
       "find": "(\\w+)",
       "replace": "([a-z]\\w*)",
       "expectRed": ["reads names that hold digits and a leading underscore"]
+    },
+    {
+      "id": "start-anchor-dropped",
+      "find": "/^\\s*(?:\\/\\*",
+      "replace": "/(?:\\/\\*",
+      "expectRed": [
+        "exits 2 when a commented-out copy of the old list follows a list with a new name"
+      ]
+    },
+    {
+      "id": "head-comment-refused",
+      "find": "(?:\\/\\*(?:(?!\\*\\/)[\\s\\S])*\\*\\/\\s*)?",
+      "replace": "",
+      "expectRed": [
+        "reads a list under a head comment, as in the real file",
+        "fails a new name under a head comment"
+      ]
     }
   ]
 }
