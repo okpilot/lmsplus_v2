@@ -449,4 +449,17 @@ describe('own event log of a voided attempt', () => {
 
     expect(await scoredCount(completed.student.client, completed.session)).toBe(0)
   })
+
+  it('AC1: the student does not read the event when the voided attempt also has deleted_at set', async () => {
+    const at = new Date().toISOString()
+    const del = await admin
+      .from('quiz_sessions')
+      .update({ deleted_at: at })
+      .eq('id', settled.session)
+      .select('id')
+    expect(del.data).toEqual([{ id: settled.session }])
+
+    expect(settled.studentRead).toHaveLength(1)
+    expect(await eventById(settled.student.client, settled.resultId)).toEqual([])
+  })
 })

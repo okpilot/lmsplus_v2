@@ -102,6 +102,32 @@ describe('addOwnVoidedAnswers', () => {
     })
   })
 
+  it('exports the typed text, blank number and origin of a fill-in answer', async () => {
+    const row = {
+      ...rpcRow(1),
+      source: 'student_responses',
+      selected_option_id: null,
+      response_text: 'wilco',
+      blank_index: 2,
+    }
+    const { client } = makeClient([{ data: [row], error: null }])
+
+    const result = await addOwnVoidedAnswers(client, payload())
+
+    expect(result.voided_exam_answers).toEqual([
+      {
+        source: 'student_responses',
+        session_id: 'sess-1',
+        question_id: 'q-1',
+        selected_option_id: null,
+        response_text: 'wilco',
+        blank_index: 2,
+        response_time_ms: 1000,
+        answered_at: '2026-03-27T09:00:00Z',
+      },
+    ])
+  })
+
   it('reads page by page in the order source, row_id when the first call returns a full page', async () => {
     const rows = Array.from({ length: 1001 }, (_, i) => rpcRow(i))
     const { client, calls } = makeClient([
