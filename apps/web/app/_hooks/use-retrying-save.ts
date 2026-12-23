@@ -8,6 +8,7 @@ import {
   waitForRetry,
   wakeRetryWaiters,
 } from '@/app/app/quiz/session/_utils/retry-wait'
+import { ATTEMPT_TIMEOUT_MS } from '@/app/app/quiz/session/_utils/with-reconnect'
 import type { ActionResult } from '@/lib/action-result'
 import { SAVE_FAULT } from '@/lib/save-fault'
 
@@ -15,6 +16,8 @@ export type SaveState =
   | { kind: 'idle' }
   | { kind: 'saving' }
   | { kind: 'retrying' }
+  /** The request is open for longer than `ATTEMPT_TIMEOUT_MS`. Its answer still counts. */
+  | { kind: 'slow' }
   | { kind: 'saved'; at: number }
   | { kind: 'refused'; error: string }
 
@@ -31,11 +34,22 @@ async function failureKind(error: unknown, fails: number) {
   return classifyFailure(undefined, responded)
 }
 
-type Attempt<T> = { save: Save<T>; values: T; fails: number }
+type SlowTimer = RefObject<ReturnType<typeof setTimeout> | undefined>
 
-async function attempt<T>({ save, values, fails }: Attempt<T>) {
+type Request<T> = { save: Save<T>; values: T; slowTimer: SlowTimer; onSlow: () => void }
+
+async function request<T>({ save, values, slowTimer, onSlow }: Request<T>) {
+  slowTimer.current = setTimeout(onSlow, ATTEMPT_TIMEOUT_MS)
   try {
     return await save(values)
+  } finally {
+    clearTimeout(slowTimer.current)
+  }
+}
+
+async function attempt<T>({ fails, ...sent }: Request<T> & { fails: number }) {
+  try {
+    return await request(sent)
   } catch (error) {
     const kind = await failureKind(error, fails)
     if (kind === 'offline') return 'network-fault'
@@ -50,15 +64,18 @@ type Sending<T> = {
   first: T
   newer: RefObject<{ values: T } | null>
   left: RefObject<boolean>
+  slowTimer: SlowTimer
   setState: (state: SaveState) => void
 }
 
 /** Returns the answer to the last submitted values, or null when the person left the page. */
-async function sendUntilAnswered<T>({ save, first, newer, left, setState }: Sending<T>) {
+async function sendUntilAnswered<T>(sending: Sending<T>) {
+  const { save, first, newer, left, slowTimer, setState } = sending
+  const onSlow = () => setState({ kind: 'slow' })
   let values = first
   let fails = 0
   while (!left.current) {
-    const result = await attempt({ save, values, fails })
+    const result = await attempt({ save, values, fails, slowTimer, onSlow })
     if (result === 'network-fault') {
       if (left.current) break
       setState({ kind: 'retrying' })
@@ -75,10 +92,26 @@ async function sendUntilAnswered<T>({ save, first, newer, left, setState }: Send
   return null
 }
 
+/** `left` is true after the person left the page; no timer runs then. */
+function useLeaving() {
+  const left = useRef(false)
+  const slowTimer: SlowTimer = useRef(undefined)
+
+  useEffect(() => {
+    left.current = false
+    return () => {
+      left.current = true
+      clearTimeout(slowTimer.current)
+    }
+  }, [])
+
+  return { left, slowTimer }
+}
+
 /**
  * Saves form values. A network fault is sent again with growing waits until it lands or the
- * person leaves the page; a refusal is never sent again. Values submitted while the
- * state is `retrying` replace the older ones: at once during a wait, else after the answer to the
+ * person leaves the page; a refusal is never sent again. Values submitted while the state is
+ * `retrying` or `slow` replace the older ones: at once during a wait, else after the answer to the
  * older ones, which is not shown. A submit while the state is `saving` is ignored.
  * `save` must be safe to send twice.
  */
@@ -86,18 +119,11 @@ export function useRetryingSave<T>(save: Save<T>, onSaved: (values: T) => void) 
   const [state, setState] = useState<SaveState>({ kind: 'idle' })
   const running = useRef(false)
   const newer = useRef<{ values: T } | null>(null)
-  const left = useRef(false)
-
-  useEffect(() => {
-    left.current = false
-    return () => {
-      left.current = true
-    }
-  }, [])
+  const { left, slowTimer } = useLeaving()
 
   async function submit(values: T) {
     if (running.current) {
-      if (state.kind === 'retrying') {
+      if (state.kind === 'retrying' || state.kind === 'slow') {
         newer.current = { values }
         wakeRetryWaiters()
       }
@@ -105,7 +131,14 @@ export function useRetryingSave<T>(save: Save<T>, onSaved: (values: T) => void) 
     }
     running.current = true
     setState({ kind: 'saving' })
-    const answer = await sendUntilAnswered({ save, first: values, newer, left, setState })
+    const answer = await sendUntilAnswered({
+      save,
+      first: values,
+      newer,
+      left,
+      slowTimer,
+      setState,
+    })
     running.current = false
     if (!answer || left.current) return
     if (!answer.result.success) {

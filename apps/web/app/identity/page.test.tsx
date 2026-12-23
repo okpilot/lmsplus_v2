@@ -8,7 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const { db, net, mockNavigate } = vi.hoisted(() => ({
   mockNavigate: vi.fn(),
   // The way from the browser to the server: it can be down, or hold a request back.
-  net: { down: false, held: null as Promise<void> | null, loseAnswer: false },
+  net: {
+    down: false,
+    held: null as Promise<void> | null,
+    loseAnswer: false,
+    cutAfterStore: false,
+  },
   db: {
     signedIn: true,
     consent: true,
@@ -48,6 +53,7 @@ vi.mock('./actions/confirm-identity', async (importOriginal) => {
       await net.held
       const answer = await real.confirmIdentity(...args)
       if (net.loseAnswer) throw new Error('answer lost')
+      if (net.cutAfterStore) throw new TypeError('Failed to fetch')
       return answer
     },
   }
@@ -144,7 +150,7 @@ const submit = () => userEvent.click(screen.getByRole('button', { name: 'Continu
 
 beforeEach(() => {
   mockNavigate.mockClear()
-  Object.assign(net, { down: false, held: null, loseAnswer: false })
+  Object.assign(net, { down: false, held: null, loseAnswer: false, cutAfterStore: false })
   Object.assign(db, {
     signedIn: true,
     consent: true,
@@ -351,7 +357,7 @@ describe('a correction that is typed while the app saves', () => {
     expect(mockNavigate).not.toHaveBeenCalled()
   })
 
-  it('points to Settings for a name changed during the save, and then opens the app', async () => {
+  it('keeps the field for a name changed during the save, and saves it on Continue', async () => {
     db.name = null
     await renderPage()
     vi.useFakeTimers()
@@ -370,17 +376,73 @@ describe('a correction that is typed while the app saves', () => {
     await pass(0)
     expect(db.updates).toEqual([{ full_name: 'Grace Hopper', date_of_birth: '1991-06-07' }])
 
-    expect(
-      screen.getByText('Is your name wrong? You can correct it in Settings after this step.'),
-    ).toBeInTheDocument()
-    expect(nameField()).not.toBeInTheDocument()
-    expect(screen.queryByText(/Brewster/)).not.toBeInTheDocument()
-    expect(line()).toHaveTextContent(/Saved \d\d:\d\d/)
-    expect(dateField()).toHaveValue('1991-06-07')
+    expect(screen.queryAllByRole('textbox', { name: /name/i })).toHaveLength(1)
+    expect(nameField()).toHaveValue('Grace Brewster Hopper')
+    expect(screen.queryByText(/correct it in Settings/)).not.toBeInTheDocument()
+    expect(line()).toHaveTextContent('Not saved yet')
     expect(mockNavigate).not.toHaveBeenCalled()
 
     await pressContinue()
 
+    expect(db.updates.at(-1)).toEqual({
+      full_name: 'Grace Brewster Hopper',
+      date_of_birth: '1991-06-07',
+    })
+    expect(mockNavigate).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard')
+  })
+
+  it('saves a name corrected while the app tries again, after a save whose answer was lost', async () => {
+    db.name = null
+    await renderPage()
+    vi.useFakeTimers()
+    net.cutAfterStore = true
+    typeDate('1991-06-07')
+    fireEvent.change(screen.getByRole('textbox', { name: /name/i }), {
+      target: { value: 'Grace Hopper' },
+    })
+    await pressContinue()
+    expect(db.updates).toEqual([{ full_name: 'Grace Hopper', date_of_birth: '1991-06-07' }])
+    expect(line()).toHaveTextContent('The app tries again on its own.')
+
+    fireEvent.change(screen.getByRole('textbox', { name: /name/i }), {
+      target: { value: 'Grace Brewster Hopper' },
+    })
+    net.cutAfterStore = false
+    await pass(10_000)
+    expect(mockNavigate).not.toHaveBeenCalled()
+    await pressContinue()
+
+    expect(db.updates.at(-1)).toEqual({
+      full_name: 'Grace Brewster Hopper',
+      date_of_birth: '1991-06-07',
+    })
+    expect(mockNavigate).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard')
+  })
+
+  it('says after 15 seconds that the save is slow, and takes a newer date', async () => {
+    await renderPage()
+    vi.useFakeTimers()
+    let release = () => {}
+    net.held = new Promise<void>((resolve) => (release = resolve))
+    typeDate('1991-06-07')
+    await pressContinue()
+
+    await pass(15_000)
+
+    expect(line()).toHaveTextContent(
+      'Not saved yet. This takes longer than usual. Check your connection.',
+    )
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+
+    typeDate('1992-07-08')
+    await pressContinue()
+    release()
+    await pass(0)
+    await pass(0)
+
+    expect(db.updates.map((update) => update.date_of_birth)).toEqual(['1991-06-07', '1992-07-08'])
     expect(mockNavigate).toHaveBeenCalledTimes(1)
     expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard')
   })

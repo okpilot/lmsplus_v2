@@ -37,15 +37,13 @@ function sameAsTyped({ dateOfBirth, fullName }: Values, { name, date }: Fields):
 function useConfirmForm(storedName: string | null) {
   const router = useRouter()
   const { fields, newest, edit } = useFields()
-  const [hasName, setHasName] = useState(!!storedName)
-  // Null: not known. A lost answer can hide a stored date.
-  const [savedDate, setSavedDate] = useState<string | null>(null)
+  // Null: not known. A lost answer can hide stored values.
+  const [saved, setSaved] = useState<Values | null>(null)
   const [leaving, setLeaving] = useState(false)
   const { state, submit, refuse } = useRetryingSave<Values>(confirmIdentity, onSaved)
 
   function onSaved(values: Values) {
-    setSavedDate(values.dateOfBirth)
-    if (values.fullName !== undefined) setHasName(true)
+    setSaved(values)
     if (!sameAsTyped(values, newest.current)) return
     setLeaving(true)
     router.replace('/app/dashboard')
@@ -53,14 +51,15 @@ function useConfirmForm(storedName: string | null) {
 
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
-    const parsedName = hasName ? null : FullNameSchema.safeParse(fields.name)
+    const parsedName = storedName ? null : FullNameSchema.safeParse(fields.name)
     if (parsedName?.error) return refuse(parsedName.error.issues[0]?.message ?? '')
     if (!fields.date) return refuse(DATE_OF_BIRTH_REQUIRED)
-    setSavedDate(null)
+    setSaved(null)
     submit({ dateOfBirth: fields.date, fullName: parsedName?.data })
   }
 
-  return { fields, edit, state, hasName, unsaved: fields.date !== savedDate, leaving, handleSubmit }
+  const unsaved = !saved || !sameAsTyped(saved, fields)
+  return { fields, edit, state, unsaved, leaving, handleSubmit }
 }
 
 function NameField({
@@ -100,8 +99,7 @@ export function IdentityForm({ name }: Readonly<{ name: string | null }>) {
             <p className="text-body">
               Your name: <span className="text-label-strong">{name}</span>
             </p>
-          ) : null}
-          {form.hasName ? null : (
+          ) : (
             <NameField value={form.fields.name} onChange={(value) => form.edit({ name: value })} />
           )}
           <DateOfBirthField
@@ -110,7 +108,7 @@ export function IdentityForm({ name }: Readonly<{ name: string | null }>) {
             autoComplete="bday"
             required
           />
-          {form.hasName ? (
+          {name ? (
             <p className="text-caption text-muted-foreground">
               Is your name wrong? You can correct it in Settings after this step.
             </p>

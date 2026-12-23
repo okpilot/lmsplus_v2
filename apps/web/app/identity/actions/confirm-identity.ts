@@ -21,16 +21,16 @@ const CONSENT_FIRST =
 
 type NameUpdate = { ok: true; update: { full_name?: string } } | { ok: false; error: string }
 
-/** The typed name is used only when no name is stored: a stored name changes in Settings. */
+/** A typed name is always written. Without one, a stored name is needed. */
 async function nameUpdate(userId: string, typed: string | undefined): Promise<NameUpdate> {
+  if (typed) return { ok: true, update: { full_name: typed } }
   const { data, error } = await getCallerProfile(userId)
   if (error || !data) {
     console.error('[confirmIdentity] Profile error:', error?.message ?? 'no live profile')
     return { ok: false, error: SAVE_FAULT }
   }
-  if (data.full_name?.trim()) return { ok: true, update: {} }
-  return typed
-    ? { ok: true, update: { full_name: typed } }
+  return data.full_name?.trim()
+    ? { ok: true, update: {} }
     : { ok: false, error: 'Name is required' }
 }
 

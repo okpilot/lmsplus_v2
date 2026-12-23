@@ -49,13 +49,11 @@ export async function getStudentDetail(studentId: string): Promise<StudentDetail
 export type PersonName = { name: string; deactivated: boolean }
 
 /**
- * Names of people of one organisation, also of deactivated people (docs/security.md §15 (k)).
+ * Names of people of the caller's organisation, also of deactivated people (docs/security.md §15 (k)).
  * An id that is not in the result does not belong to this organisation.
  */
-export async function getPeopleNames(
-  organizationId: string,
-  ids: readonly string[],
-): Promise<Map<string, PersonName>> {
+export async function getPeopleNames(ids: readonly string[]): Promise<Map<string, PersonName>> {
+  const { organizationId } = await requireAdmin()
   if (ids.length === 0) return new Map()
   const { data, error } = await adminClient
     .from('users')

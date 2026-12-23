@@ -75,7 +75,7 @@ afterAll(async () => {
 })
 
 describe('confirming the own date of birth', () => {
-  it('stores the typed date with a confirmation and keeps the stored name', async () => {
+  it('stores the typed date with a confirmation and replaces the stored name', async () => {
     await signInAs(acceptedEmail, password)
     await acceptDocuments()
 
@@ -83,17 +83,24 @@ describe('confirming the own date of birth', () => {
 
     expect(result).toEqual({ success: true })
     const after = await stored(acceptedId)
-    expect(after).toMatchObject({ full_name: 'Stored Name', date_of_birth: '1991-06-07' })
+    expect(after).toMatchObject({ full_name: 'Other Name', date_of_birth: '1991-06-07' })
     expect(after?.date_of_birth_confirmed_at).toEqual(expect.any(String))
     const changes = await admin
       .from('user_identity_changes')
       .select('field, old_value, new_value, changed_by')
       .eq('user_id', acceptedId)
+      .order('field')
     expect(changes.data).toEqual([
       {
         field: 'date_of_birth',
         old_value: '1990-05-04',
         new_value: '1991-06-07',
+        changed_by: acceptedId,
+      },
+      {
+        field: 'full_name',
+        old_value: 'Stored Name',
+        new_value: 'Other Name',
         changed_by: acceptedId,
       },
     ])

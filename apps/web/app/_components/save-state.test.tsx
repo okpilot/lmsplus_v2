@@ -17,6 +17,12 @@ describe('SaveStateLine', () => {
       true,
       'Not saved yet. Check your connection. The app tries again on its own.',
     ],
+    [
+      'the server does not answer',
+      { kind: 'slow' },
+      true,
+      'Not saved yet. This takes longer than usual. Check your connection.',
+    ],
     ['the save landed', SAVED, false, 'Saved 09:05 UTC'],
     ['a new change follows a save', SAVED, true, 'Changes not saved'],
     ['a save was refused', { kind: 'refused', error: 'x' }, true, 'Changes not saved'],

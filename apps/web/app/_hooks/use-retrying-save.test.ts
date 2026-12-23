@@ -293,4 +293,74 @@ describe('useRetryingSave', () => {
     expect(save).toHaveBeenCalledTimes(5)
     expect(result.current.state).toEqual({ kind: 'retrying' })
   })
+
+  /** A save that gets no answer until the test gives one. */
+  function unanswered() {
+    let answer: (value: unknown) => void = () => {}
+    save.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    return (value: unknown) => answer(value)
+  }
+  const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+
+  it('calls a save slow after 15 seconds without an answer, and keeps the one request', async () => {
+    const answer = unanswered()
+    const { result } = setup()
+    act(() => void result.current.submit('a'))
+    await pass(14_999)
+    expect(result.current.state).toEqual({ kind: 'saving' })
+
+    await pass(1)
+    expect(result.current.state).toEqual({ kind: 'slow' })
+    await pass(60_000)
+    expect(save).toHaveBeenCalledTimes(1)
+
+    await act(async () => answer({ success: true }))
+    expect(result.current.state).toEqual({ kind: 'saved', at: Date.now() })
+    expect(onSaved.mock.calls).toEqual([['a']])
+  })
+
+  it('sends the newest values once, after the late answer to a slow save', async () => {
+    const answer = unanswered()
+    save.mockResolvedValue({ success: true })
+    const { result } = setup()
+    act(() => void result.current.submit('a'))
+    await pass(15_000)
+    expect(result.current.state).toEqual({ kind: 'slow' })
+
+    await act(async () => void result.current.submit('b'))
+    await act(async () => void result.current.submit('c'))
+    expect(save.mock.calls).toEqual([['a']])
+    expect(result.current.state).toEqual({ kind: 'slow' })
+    await act(async () => answer({ success: true }))
+    await pass(60_000)
+
+    expect(save.mock.calls).toEqual([['a'], ['c']])
+    expect(onSaved.mock.calls).toEqual([['c']])
+    expect(result.current.state.kind).toBe('saved')
+  })
+
+  it('never calls a save slow that was answered before 15 seconds', async () => {
+    const answer = unanswered()
+    const { result } = setup()
+    act(() => void result.current.submit('a'))
+    await pass(14_999)
+    await act(async () => answer({ success: true }))
+    const saved = result.current.state
+
+    await pass(60_000)
+
+    expect(saved.kind).toBe('saved')
+    expect(result.current.state).toEqual(saved)
+  })
+
+  it('leaves no timer behind when the person leaves during a save', () => {
+    unanswered()
+    const { result, unmount } = setup()
+    act(() => void result.current.submit('a'))
+    expect(vi.getTimerCount()).toBe(1)
+
+    unmount()
+
+    expect(vi.getTimerCount()).toBe(0)
+  })
 })
