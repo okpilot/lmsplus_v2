@@ -29,12 +29,15 @@ CREATE FUNCTION private.zz_trigger_with_path() RETURNS trigger LANGUAGE plpgsql
 CREATE FUNCTION private.zz_event_trigger_no_path() RETURNS event_trigger LANGUAGE plpgsql
   AS $$ BEGIN END $$;
 CREATE FUNCTION private.zz_internal_no_path() RETURNS int LANGUAGE sql AS 'SELECT 1';
+CREATE FUNCTION private.zz_internal_other_setting() RETURNS int LANGUAGE sql
+  SET statement_timeout = '1s' AS 'SELECT 1';
 CREATE FUNCTION private.zz_internal_with_path() RETURNS int LANGUAGE sql
   SET search_path = public, pg_temp AS 'SELECT 1';
 CREATE FUNCTION private.zz_authenticated_no_path() RETURNS int LANGUAGE sql AS 'SELECT 1';
 CREATE FUNCTION private.zz_anon_no_path() RETURNS int LANGUAGE sql AS 'SELECT 1';
 REVOKE EXECUTE ON FUNCTION private.zz_internal_no_path(), private.zz_internal_with_path(),
-  private.zz_authenticated_no_path(), private.zz_anon_no_path() FROM PUBLIC, anon, authenticated;
+  private.zz_internal_other_setting(), private.zz_authenticated_no_path(), private.zz_anon_no_path()
+  FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.zz_trigger_no_path(), private.zz_trigger_with_path(),
   private.zz_event_trigger_no_path(), private.zz_authenticated_no_path() TO authenticated;
 GRANT EXECUTE ON FUNCTION private.zz_anon_no_path() TO anon;`
@@ -53,12 +56,15 @@ describe('trigger functions and internal functions in public and private', () =>
   it('are reported when they set no search path', () => {
     const reported = functionsFrom(`
 BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
 ${CONTROLS_SQL}
 ${WITHOUT_PATH_SQL}
 ROLLBACK;`)
     expect(reported.sort()).toEqual([
       'private.zz_event_trigger_no_path()',
       'private.zz_internal_no_path()',
+      'private.zz_internal_other_setting()',
       'private.zz_trigger_no_path()',
     ])
   })
