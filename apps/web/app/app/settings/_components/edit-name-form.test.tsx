@@ -2,6 +2,12 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+// The connection probe asks the auth server; it is outside the system under test.
+vi.mock('@/app/app/quiz/session/_utils/classify-failure', () => ({
+  classifyFailure: async (thrown?: unknown) => (thrown instanceof TypeError ? 'offline' : 'server'),
+  linkIsDown: async () => false,
+}))
+
 vi.mock('../actions', () => ({
   updateOwnIdentity: vi.fn(),
 }))
@@ -112,6 +118,30 @@ describe('EditNameForm', () => {
     )
     expect(input).toHaveValue('New Name')
     expect(screen.getByRole('status')).toHaveTextContent('Changes not saved')
+  })
+
+  it('can save the last saved name again after a save that failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(updateOwnIdentity)
+      .mockRejectedValueOnce(new Error('Server error'))
+      .mockResolvedValue({ success: true })
+    const user = userEvent.setup()
+    render(<EditNameForm currentName="Alice Smith" />)
+    const input = screen.getByLabelText(/full name/i)
+    await user.clear(input)
+    await user.type(input, 'New Name')
+    await user.click(screen.getByRole('button', { name: /save/i }))
+    await screen.findByRole('alert')
+
+    await user.clear(input)
+    await user.type(input, 'Alice Smith')
+    const button = screen.getByRole('button', { name: /save/i })
+    expect(button).toBeEnabled()
+    await user.click(button)
+
+    await waitFor(() =>
+      expect(updateOwnIdentity).toHaveBeenLastCalledWith({ fullName: 'Alice Smith' }),
+    )
   })
 
   it('offers a new sign-in when the sign-in has expired', async () => {

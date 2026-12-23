@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { TEST_IDENTITY } from '@repo/db/test-identity'
 import { getAdminOrganizationId } from './helpers/admin-supabase'
+import { cleanupE2eStudents, E2E_STUDENT_EMAIL_PREFIX } from './helpers/managed-student-cleanup'
 import { getAdminClient, TEST_EMAIL, TEST_PASSWORD } from './helpers/supabase'
 
 // Use admin auth state from admin-auth.setup.ts
@@ -8,42 +9,7 @@ test.use({ storageState: 'e2e/.auth/admin.json' })
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-const E2E_STUDENT_EMAIL_PREFIX = 'e2e-student-mgmt-'
 const E2E_STUDENT_DOMAIN = '@lmsplus.local'
-
-/** Delete E2E-created students by email prefix to keep the DB clean. */
-async function cleanupE2eStudents() {
-  const admin = getAdminClient()
-  const { data: rows, error: rowsErr } = await admin
-    .from('users')
-    .select('id, email')
-    .like('email', `${E2E_STUDENT_EMAIL_PREFIX}%`)
-  if (rowsErr) throw new Error(`cleanupE2eStudents: ${rowsErr.message}`)
-  if (!rows?.length) return
-  const errors: string[] = []
-  try {
-    const { error } = await admin
-      .from('user_identity_changes')
-      .delete()
-      .in(
-        'user_id',
-        rows.map((row) => row.id),
-      )
-      .select('id')
-    if (error) throw new Error(`cleanupE2eStudents changes: ${error.message}`)
-  } catch (e) {
-    errors.push(e instanceof Error ? e.message : String(e))
-  }
-  for (const row of rows) {
-    try {
-      const { error } = await admin.auth.admin.deleteUser(row.id)
-      if (error) throw new Error(`cleanupE2eStudents ${row.id}: ${error.message}`)
-    } catch (e) {
-      errors.push(e instanceof Error ? e.message : String(e))
-    }
-  }
-  if (errors.length > 0) throw new Error(errors.join('; '))
-}
 
 function uniqueEmail() {
   return `${E2E_STUDENT_EMAIL_PREFIX}${Date.now()}${E2E_STUDENT_DOMAIN}`

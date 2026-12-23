@@ -1,7 +1,8 @@
 -- #2319: full name and date of birth identify a student in training and exam records.
 -- Expand only (R-MIG-02): new columns, one new table, new triggers and functions.
 
--- NULL is permitted: existing students have no date until they type it, and staff never have one.
+-- NULL is permitted: existing students have no date until they type it, and staff need none.
+-- A student who becomes staff keeps the date.
 ALTER TABLE public.users
   ADD COLUMN date_of_birth              date        NULL,
   ADD COLUMN date_of_birth_confirmed_at timestamptz NULL;
@@ -10,7 +11,7 @@ ALTER TABLE public.users
 ALTER TABLE public.users VALIDATE CONSTRAINT users_date_of_birth_min;
 
 COMMENT ON COLUMN public.users.date_of_birth IS
-  'Identifies a student in training and exam records. NULL: not known yet, or a staff account.';
+  'Identifies a student in training and exam records. NULL: not known yet, or never a student. A student who becomes staff keeps it.';
 COMMENT ON COLUMN public.users.date_of_birth_confirmed_at IS
   'When the person last typed the own date of birth. Written only by trg_users_confirm_date_of_birth.';
 

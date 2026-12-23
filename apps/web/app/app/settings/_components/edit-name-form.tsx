@@ -13,7 +13,7 @@ import { updateOwnIdentity } from '../actions'
 
 type EditNameFormProps = {
   currentName: string | null
-  /** Set for a student only: staff have no date of birth. */
+  /** Set for a student only. `current` is null until the student has confirmed a date. */
   dateOfBirth?: { current: string | null }
 }
 
@@ -22,22 +22,32 @@ type Values = { fullName: string; dateOfBirth?: string }
 function useIdentityForm({ currentName, dateOfBirth }: Readonly<EditNameFormProps>) {
   const [name, setName] = useState(currentName ?? '')
   const [date, setDate] = useState(dateOfBirth?.current ?? '')
+  // Stays set until the page is left: a sent date can be stored although its answer was lost.
+  const [dateTyped, setDateTyped] = useState(false)
+  const [unconfirmed, setUnconfirmed] = useState(false)
   const [saved, setSaved] = useState({ name: name.trim(), date })
   const { state, submit, refuse } = useRetryingSave<Values>(updateOwnIdentity, (values) => {
-    setSaved({ name: values.fullName, date: values.dateOfBirth ?? '' })
+    setSaved((prev) => ({ name: values.fullName, date: values.dateOfBirth ?? prev.date }))
+    setUnconfirmed(false)
   })
+
+  function typeDate(value: string) {
+    setDate(value)
+    setDateTyped(true)
+  }
 
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
     if (dateOfBirth && !date) return refuse(DATE_OF_BIRTH_REQUIRED)
-    const values = dateOfBirth ? { fullName: name, dateOfBirth: date } : { fullName: name }
+    const values = dateTyped ? { fullName: name, dateOfBirth: date } : { fullName: name }
     const parsed = OwnIdentitySchema.safeParse(values)
     if (!parsed.success) return refuse(parsed.error.issues[0]?.message ?? NOT_SAVED)
+    setUnconfirmed(true)
     submit(parsed.data)
   }
 
-  const unsaved = name.trim() !== saved.name || date !== saved.date
-  return { name, setName, date, setDate, state, unsaved, handleSubmit }
+  const unsaved = unconfirmed || name.trim() !== saved.name || date !== saved.date
+  return { name, setName, date, typeDate, state, unsaved, handleSubmit }
 }
 
 export function EditNameForm(props: Readonly<EditNameFormProps>) {
@@ -65,7 +75,7 @@ export function EditNameForm(props: Readonly<EditNameFormProps>) {
           {props.dateOfBirth ? (
             <DateOfBirthField
               value={form.date}
-              onChange={form.setDate}
+              onChange={form.typeDate}
               autoComplete="bday"
               required
             />

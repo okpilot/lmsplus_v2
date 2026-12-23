@@ -279,6 +279,10 @@ describe('updateStudent', () => {
         'invalid_input',
         'The name or the date of birth was not accepted. Check both and save again.',
       ],
+      ['not_authenticated', 'Not authenticated'],
+      ['not_admin', 'Admin permission required'],
+      ['admin_not_found', 'Admin permission required'],
+      ['live_exam_in_progress', 'You can change this after your exam.'],
       ['connection timeout', 'Failed to update student'],
     ])('stops before the role when the database answers %s', async (identity, error) => {
       mockAdmin()

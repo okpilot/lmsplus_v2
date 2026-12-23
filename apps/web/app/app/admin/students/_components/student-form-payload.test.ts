@@ -65,7 +65,6 @@ describe('buildStudentPayload', () => {
       id: STUDENT.id,
       full_name: 'Alice B',
       role: 'student',
-      date_of_birth: DATE,
     })
     expect(edit().course_ids).toBeUndefined()
   })
@@ -122,7 +121,7 @@ describe('canSubmitStudent', () => {
   })
 
   it('rejects edit with a cleared stored date', () => {
-    expect(canSubmitStudent(edit({ dateOfBirth: '' }), true)).toBe(false)
+    expect(canSubmitStudent(edit({ dateOfBirth: '', dateOfBirthEdited: true }), true)).toBe(false)
   })
 
   it('accepts edit with a name, and with no date for a student who has none', () => {

@@ -50,7 +50,7 @@ function FormBody({ form, student, courses }: Readonly<BodyProps>) {
         onEmailChange={(email) => change({ email })}
         onFullNameChange={(fullName) => change({ fullName })}
         onRoleChange={(role) => change({ role })}
-        onDateOfBirthChange={(dateOfBirth) => change({ dateOfBirth })}
+        onDateOfBirthChange={(dateOfBirth) => change({ dateOfBirth, dateOfBirthEdited: true })}
       />
       {canSubmit ? null : (
         <p id="student-submit-hint" className="text-caption text-muted-foreground">

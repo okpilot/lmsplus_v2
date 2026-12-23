@@ -10,7 +10,12 @@ import {
   setConnectionStatus,
 } from './connection-state'
 import type { Hold } from './hold-types'
-import { clearRetryWaiters, waitForRetry, wakeRetryWaiters } from './retry-wait'
+import {
+  clearRetryWaiters,
+  TRUSTED_NETWORK_FAILS,
+  waitForRetry,
+  wakeRetryWaiters,
+} from './retry-wait'
 
 type ActionResult = { success: boolean; error?: string }
 type SignedOutResult = { success: false; error: string }
@@ -19,7 +24,6 @@ type Attempt<T> =
 
 export const ATTEMPT_TIMEOUT_MS = 15_000
 
-const TRUSTED_NETWORK_FAILS = 3
 const TIMED_OUT = Symbol('timed-out')
 const THROWN = { kind: 'thrown' as const }
 

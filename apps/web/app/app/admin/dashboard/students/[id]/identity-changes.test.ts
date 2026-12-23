@@ -103,6 +103,21 @@ describe('getIdentityChanges', () => {
     expect(first.range).toHaveBeenCalledWith(0, 19)
   })
 
+  it('refuses a change of a field that is neither the name nor the date of birth', async () => {
+    const names = { data: [{ id: 'a', full_name: 'Ann Admin', email: 'a@example.com' }] }
+    mockAdminFrom.mockReturnValue(chainOf('is', { ...names, error: null }))
+    changesChain({
+      data: [{ ...row('c1', 'a'), field: 'date_of_birth' }],
+      count: 1,
+      error: null,
+    })
+    expect((await getIdentityChanges('stu-1', 1)).changes).toHaveLength(1)
+
+    changesChain({ data: [{ ...row('c2', 'a'), field: 'email' }], count: 1, error: null })
+
+    await expect(getIdentityChanges('stu-1', 1)).rejects.toThrow()
+  })
+
   it('throws when the changes or the names cannot be read', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     changesChain({ data: null, count: null, error: { message: 'boom' } })

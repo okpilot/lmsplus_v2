@@ -8,12 +8,14 @@ export type StudentFormValues = {
   role: string
   courseIds: string[]
   dateOfBirth: string
+  /** True after a change in the date field. An edit sends the date only then. */
+  dateOfBirthEdited?: boolean
 }
 
 type PayloadInput = StudentFormValues & { student: StudentRow | undefined }
 
 /**
- * Only a student has a date of birth. A person who becomes a student in this edit types it at the
+ * The date is entered for a student only. A person who becomes a student in this edit types it at the
  * next login: the database takes a date only for a stored student.
  */
 export function hasDateOfBirthField(student: StudentRow | undefined, role: string): boolean {
@@ -21,8 +23,10 @@ export function hasDateOfBirthField(student: StudentRow | undefined, role: strin
 }
 
 /** An empty date is left out only where none is needed; elsewhere it stays and blocks the submit. */
-function dateOfBirthPayload({ student, role, dateOfBirth }: PayloadInput): string | undefined {
+function dateOfBirthPayload(input: PayloadInput): string | undefined {
+  const { student, role, dateOfBirth, dateOfBirthEdited } = input
   if (!hasDateOfBirthField(student, role)) return undefined
+  if (student && !dateOfBirthEdited) return undefined
   if (student && !student.date_of_birth && dateOfBirth === '') return undefined
   return dateOfBirth
 }

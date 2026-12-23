@@ -31,8 +31,8 @@ export function PrivacyPolicyContent() {
           <strong>Identity:</strong> name, email address, organisation membership
         </li>
         <li>
-          <strong>Date of birth (students):</strong> your name and date of birth identify you in
-          training and exam records
+          <strong>Date of birth (students, and staff who were students):</strong> your name and date
+          of birth identify you in training and exam records
         </li>
         <li>
           <strong>Changes of your name and date of birth:</strong> the old value, the new value, the
@@ -137,7 +137,12 @@ export function PrivacyPolicyContent() {
         Right to rectification (Article 16)
       </Heading>
       <p className="text-body">
-        You can correct your name and your date of birth on your Settings page.
+        You can correct your name on your Settings page. Students can also correct their date of
+        birth there. For any other correction, contact us at{' '}
+        <a className="underline underline-offset-2" href="mailto:dpo@lmsplus.eu">
+          dpo@lmsplus.eu
+        </a>
+        .
       </p>
 
       <Heading level={3} className="text-label">
@@ -176,8 +181,8 @@ export function PrivacyPolicyContent() {
         9. Changes to This Policy
       </Heading>
       <p className="text-body">
-        We may update this policy. When we do, you will be asked to review and re-consent on your
-        next login.
+        We may update this policy. When we do, you will be asked to review and re-consent when you
+        next open a page of the app.
       </p>
 
       <Heading level={2} className="pt-stack">

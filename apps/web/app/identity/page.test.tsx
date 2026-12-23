@@ -29,6 +29,11 @@ vi.mock('next/navigation', async () => ({
   },
   useRouter: () => ({ push: mockNavigate, replace: mockNavigate, refresh: vi.fn() }),
 }))
+// The connection probe asks the auth server; it is outside the system under test.
+vi.mock('@/app/app/quiz/session/_utils/classify-failure', () => ({
+  classifyFailure: async (thrown?: unknown) => (thrown instanceof TypeError ? 'offline' : 'server'),
+  linkIsDown: async () => false,
+}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 vi.mock('@repo/db/server', () => {

@@ -6,14 +6,9 @@ import { SIGN_IN } from '@/app/app/quiz/actions/progress-error-messages'
 import type { ActionResult } from '@/lib/action-result'
 import { getCallerProfile } from '@/lib/auth/get-caller-profile'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
-import {
-  DATE_OF_BIRTH_REQUIRED,
-  NOT_SAVED,
-  OwnIdentitySchema,
-  ownIdentityError,
-} from '@/lib/identity/own-identity'
+import { NOT_SAVED, OwnIdentitySchema, ownIdentityError } from '@/lib/identity/own-identity'
 
-/** Changes the own name, and for a student the own date of birth. */
+/** Changes the own name, and the own date of birth when a student sends one. */
 export async function updateOwnIdentity(raw: unknown): Promise<ActionResult> {
   const parsed = OwnIdentitySchema.safeParse(raw)
   if (!parsed.success)
@@ -29,12 +24,11 @@ export async function updateOwnIdentity(raw: unknown): Promise<ActionResult> {
     console.error('[updateOwnIdentity] Profile error:', profileError?.message ?? 'no live profile')
     return { success: false, error: NOT_SAVED }
   }
-  const isStudent = profile.role === 'student'
-  if (isStudent && !dateOfBirth) return { success: false, error: DATE_OF_BIRTH_REQUIRED }
+  const writesDate = profile.role === 'student' && dateOfBirth !== undefined
 
   const { data, error } = await supabase
     .from('users')
-    .update({ full_name: fullName, ...(isStudent ? { date_of_birth: dateOfBirth } : {}) })
+    .update({ full_name: fullName, ...(writesDate ? { date_of_birth: dateOfBirth } : {}) })
     .eq('id', user.id)
     .select('id')
 

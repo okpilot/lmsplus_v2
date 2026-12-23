@@ -204,6 +204,38 @@ describe('StudentFormDialog — date of birth', () => {
     )
   })
 
+  it('sends no date when only the name of a student is changed', async () => {
+    vi.mocked(updateStudent).mockResolvedValue({ success: true })
+    render(<StudentFormDialog student={STUDENT} open={true} onOpenChange={vi.fn()} />)
+
+    await userEvent.type(screen.getByLabelText('Full name'), ' Jr')
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+    await waitFor(() => expect(updateStudent).toHaveBeenCalled())
+    const sent = vi.mocked(updateStudent).mock.calls[0]?.[0]
+    expect(sent).toMatchObject({ id: 'student-1', full_name: 'Alice Example Jr' })
+    expect(sent).not.toHaveProperty('date_of_birth', expect.anything())
+  })
+
+  it('does not send a date for a student after a date was typed for another one', async () => {
+    vi.mocked(updateStudent).mockResolvedValue({ success: true })
+    const other = { ...STUDENT, id: 'student-2', date_of_birth: '1985-02-03' }
+    const { rerender } = render(
+      <StudentFormDialog student={STUDENT} open={true} onOpenChange={vi.fn()} />,
+    )
+    fireEvent.change(screen.getByLabelText('Date of birth'), { target: { value: '1991-06-07' } })
+    rerender(<StudentFormDialog student={STUDENT} open={false} onOpenChange={vi.fn()} />)
+    rerender(<StudentFormDialog student={other} open={true} onOpenChange={vi.fn()} />)
+
+    await userEvent.type(screen.getByLabelText('Full name'), ' Jr')
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+    await waitFor(() => expect(updateStudent).toHaveBeenCalled())
+    const sent = vi.mocked(updateStudent).mock.calls[0]?.[0]
+    expect(sent).toMatchObject({ id: 'student-2' })
+    expect(sent).not.toHaveProperty('date_of_birth', expect.anything())
+  })
+
   it('shows no date field for an instructor', () => {
     render(
       <StudentFormDialog

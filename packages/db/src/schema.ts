@@ -125,7 +125,7 @@ export const CreateStudentSchema = z
   })
   .refine((user) => (user.role === 'student') === (user.date_of_birth !== undefined), {
     path: ['date_of_birth'],
-    message: 'A student needs a date of birth. Staff have none.',
+    message: 'A student needs a date of birth. Staff accounts are created without one.',
   })
 
 export type CreateStudentInput = z.infer<typeof CreateStudentSchema>
@@ -140,7 +140,7 @@ export const UpdateStudentSchema = z
   })
   .refine((user) => user.role === 'student' || user.date_of_birth === undefined, {
     path: ['date_of_birth'],
-    message: 'Only a student has a date of birth.',
+    message: 'A date of birth is accepted for a student only.',
   })
 
 export type UpdateStudentInput = z.infer<typeof UpdateStudentSchema>

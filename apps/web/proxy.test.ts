@@ -1,8 +1,9 @@
+import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildConsentCookieValue } from '@/lib/consent/check-consent'
 import { CONSENT_COOKIE } from '@/lib/consent/versions'
-import { proxy } from './proxy'
+import { config, proxy } from './proxy'
 
 const { mockVerifySessionUser } = vi.hoisted(() => ({ mockVerifySessionUser: vi.fn() }))
 
@@ -113,6 +114,17 @@ describe('proxy', () => {
     expect(response.status).toBe(307)
     expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/auth/reset-password')
     expect(mockFrom).not.toHaveBeenCalled()
+  })
+
+  it('sends a recovery session that opens the identity step to reset-password', async () => {
+    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
+    const request = makeConsentedRequest('/identity')
+    request.cookies.set('__recovery_pending', '1')
+
+    expect(unstable_doesMiddlewareMatch({ config, url: '/identity' })).toBe(true)
+    const response = await proxy(request)
+
+    expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/auth/reset-password')
   })
 
   it('redirects authenticated users without consent cookie to the silent consent-refresh route', async () => {

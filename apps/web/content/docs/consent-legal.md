@@ -2,4 +2,4 @@
 
 You must accept the terms and privacy notice before you use the app.
 
-When the privacy notice changes, the app asks you to accept it again at your next sign-in.
+When the privacy notice changes, the app asks you to accept it again when you next open a page of the app.

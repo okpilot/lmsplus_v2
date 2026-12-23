@@ -8,11 +8,23 @@ const { db } = vi.hoisted(() => ({
   db: {
     role: 'student',
     userId: 'u1',
+    dateOfBirth: '1990-05-04',
+    confirmedAt: '2026-01-02T00:00:00Z' as string | null,
     updateError: null as { message: string; code?: string } | null,
     updates: [] as Record<string, unknown>[],
   },
 }))
 
+// The connection probe asks the auth server; it is outside the system under test.
+vi.mock('@/app/app/quiz/session/_utils/classify-failure', () => ({
+  classifyFailure: async (thrown?: unknown) => (thrown instanceof TypeError ? 'offline' : 'server'),
+  linkIsDown: async () => false,
+}))
+// The real action, wrapped so that a test can lose its response on the way back.
+vi.mock('../actions', async () => {
+  const real = await vi.importActual<typeof import('../actions')>('../actions')
+  return { ...real, updateOwnIdentity: vi.fn(real.updateOwnIdentity) }
+})
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../gdpr-actions', () => ({ exportMyData: vi.fn() }))
@@ -31,8 +43,8 @@ vi.mock('@repo/db/server', () => {
             role: db.role,
             organization_id: 'o1',
             created_at: '2026-01-01T00:00:00Z',
-            date_of_birth: db.role === 'student' ? '1990-05-04' : null,
-            date_of_birth_confirmed_at: db.role === 'student' ? '2026-01-02T00:00:00Z' : null,
+            date_of_birth: db.role === 'student' ? db.dateOfBirth : null,
+            date_of_birth_confirmed_at: db.role === 'student' ? db.confirmedAt : null,
           }
     const result = (single: boolean) => {
       if (isUpdate) {
@@ -69,6 +81,7 @@ vi.mock('@repo/db/server', () => {
   }
 })
 
+import { updateOwnIdentity } from '../actions'
 import { SettingsContent } from './settings-content'
 
 async function renderSettings(role: string) {
@@ -94,6 +107,9 @@ async function save() {
 beforeEach(() => {
   db.updates = []
   db.updateError = null
+  db.dateOfBirth = '1990-05-04'
+  db.confirmedAt = '2026-01-02T00:00:00Z'
+  vi.mocked(updateOwnIdentity).mockClear()
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -129,5 +145,62 @@ describe('name and date of birth in the settings', () => {
     await save()
 
     expect(await screen.findByText(/You can change this after your exam\./)).toBeInTheDocument()
+  })
+
+  it('saves a new name of a confirmed student without sending the date', async () => {
+    await renderSettings('student')
+
+    await changeName('Ada King')
+    await save()
+    expect(await screen.findByText(/^Saved \d{2}:\d{2} UTC$/)).toBeInTheDocument()
+    expect(db.updates).toEqual([{ full_name: 'Ada King' }])
+
+    await changeName('Ada Byron')
+    await save()
+    await waitFor(() =>
+      expect(db.updates).toEqual([{ full_name: 'Ada King' }, { full_name: 'Ada Byron' }]),
+    )
+  })
+
+  it('does not show a date that the student has not confirmed and asks for it', async () => {
+    db.dateOfBirth = '1987-03-14'
+    db.confirmedAt = null
+    await renderSettings('student')
+
+    expect(dateField()).toHaveValue('')
+    expect(document.body.innerHTML).not.toContain('1987-03-14')
+
+    await changeName('Ada King')
+    await save()
+    expect(await screen.findByText('Enter your date of birth.')).toBeInTheDocument()
+    expect(updateOwnIdentity).not.toHaveBeenCalled()
+  })
+
+  it('saves the date typed back to the first value after the answer to a new date was lost', async () => {
+    const real = (await vi.importActual<typeof import('../actions')>('../actions'))
+      .updateOwnIdentity
+    vi.mocked(updateOwnIdentity).mockImplementationOnce(async (input) => {
+      await real(input)
+      throw new TypeError('Failed to fetch')
+    })
+    await renderSettings('student')
+
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+    await save()
+    await waitFor(() =>
+      expect(db.updates).toEqual([{ full_name: 'Ada Lovelace', date_of_birth: '1991-06-07' }]),
+    )
+
+    fireEvent.change(dateField(), { target: { value: '1990-05-04' } })
+    expect(screen.getByRole('button', { name: /save/i })).toBeEnabled()
+    await save()
+
+    await waitFor(() =>
+      expect(db.updates.at(-1)).toEqual({
+        full_name: 'Ada Lovelace',
+        date_of_birth: '1990-05-04',
+      }),
+    )
+    expect(db.updates).toHaveLength(2)
   })
 })

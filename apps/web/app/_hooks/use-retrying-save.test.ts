@@ -2,6 +2,15 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SAVE_FAULT, useRetryingSave } from './use-retrying-save'
 
+const { probe } = vi.hoisted(() => ({ probe: vi.fn() }))
+
+// The connection probe asks the auth server. Like the real one, it names a TypeError offline.
+vi.mock('@/app/app/quiz/session/_utils/classify-failure', () => ({
+  classifyFailure: async (thrown?: unknown, responded?: boolean) =>
+    !navigator.onLine || thrown instanceof TypeError ? 'offline' : probe(thrown, responded),
+  linkIsDown: async () => false,
+}))
+
 const save = vi.fn()
 const onSaved = vi.fn()
 
@@ -11,6 +20,7 @@ function setOnline(online: boolean) {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  probe.mockResolvedValue('server')
   vi.useFakeTimers({ now: new Date('2026-12-23T09:05:00Z') })
   setOnline(true)
 })
@@ -119,5 +129,74 @@ describe('useRetryingSave', () => {
     unmount()
     await vi.advanceTimersByTimeAsync(60_000)
     expect(save).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['saved', { success: true }],
+    ['refused', { success: false, error: 'Name is too long' }],
+  ])('sends a newer value typed during a resend when the older one is %s', async (_what, older) => {
+    let answer: (value: unknown) => void = () => {}
+    save
+      .mockImplementationOnce(networkFault)
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValue({ success: true })
+    const { result } = setup()
+    await act(async () => void result.current.submit('old'))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2000)))
+    expect(save).toHaveBeenCalledTimes(2)
+
+    await act(async () => void result.current.submit('new'))
+    await act(async () => answer(older))
+
+    expect(save.mock.calls).toEqual([['old'], ['old'], ['new']])
+    expect(onSaved.mock.calls).toEqual([['new']])
+    expect(result.current.state.kind).toBe('saved')
+  })
+
+  /** The first send and three resends, at 2, 4 and 8 seconds: four network errors in a row. */
+  async function failFourTimes() {
+    const view = setup()
+    await act(async () => void view.result.current.submit('a'))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(14_000)))
+    return view
+  }
+
+  it('stops with a save fault and one log line when the server is reachable', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    probe.mockResolvedValue('server')
+    save.mockImplementation(networkFault)
+
+    const { result } = await failFourTimes()
+    await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)))
+
+    expect(result.current.state).toEqual({ kind: 'refused', error: SAVE_FAULT })
+    expect(save).toHaveBeenCalledTimes(4)
+    expect(log).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for a new sign-in when repeated network errors come from an ended session', async () => {
+    probe.mockResolvedValue('signed-out')
+    save.mockImplementation(networkFault)
+
+    const { result } = await failFourTimes()
+    await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)))
+
+    expect(result.current.state).toEqual({
+      kind: 'refused',
+      error: 'Your sign-in has expired. Please sign in again.',
+    })
+    expect(save).toHaveBeenCalledTimes(4)
+  })
+
+  it('keeps sending after repeated network errors when the connection is down', async () => {
+    probe.mockResolvedValue('offline')
+    save.mockImplementation(networkFault)
+
+    const { result } = await failFourTimes()
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)))
+
+    expect(probe).toHaveBeenCalledWith(undefined, false)
+    expect(save).toHaveBeenCalledTimes(5)
+    expect(result.current.state).toEqual({ kind: 'retrying' })
   })
 })

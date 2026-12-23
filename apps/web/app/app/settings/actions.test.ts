@@ -179,13 +179,14 @@ describe('updateOwnIdentity', () => {
       expect(update).toHaveBeenCalledWith({ full_name: 'Alice', date_of_birth: DATE })
     })
 
-    it('refuses a student without a date', async () => {
+    it('writes only the name for a student who sends no date', async () => {
       mockAuthenticatedUser('student')
+      const update = buildUpdateChain()
 
       const result = await updateOwnIdentity({ fullName: 'Alice' })
 
-      expect(result).toEqual({ success: false, error: 'Enter your date of birth.' })
-      expect(mockFrom).not.toHaveBeenCalled()
+      expect(result).toEqual({ success: true })
+      expect(update).toHaveBeenCalledWith({ full_name: 'Alice' })
     })
 
     it.each(['1899-12-31', '2999-01-01', 'yesterday'])('refuses the date %s', async (date) => {

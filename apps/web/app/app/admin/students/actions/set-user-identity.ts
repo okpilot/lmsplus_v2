@@ -5,8 +5,12 @@ import { matchRpcError } from '@/lib/rpc-error-match'
 type Supabase = Awaited<ReturnType<typeof createServerSupabaseClient>>
 
 const ERROR_MESSAGES: Record<string, string> = {
+  not_authenticated: 'Not authenticated',
+  not_admin: 'Admin permission required',
+  admin_not_found: 'Admin permission required',
   user_not_found: 'Student not found',
   invalid_input: 'The name or the date of birth was not accepted. Check both and save again.',
+  live_exam_in_progress: 'You can change this after your exam.',
 }
 
 /** Staff write of name and date of birth. No date: the stored one stays. */

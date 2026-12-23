@@ -163,5 +163,6 @@ export const config = {
     '/auth/set-password',
     '/auth/consent-refresh',
     '/consent',
+    '/identity',
   ],
 }

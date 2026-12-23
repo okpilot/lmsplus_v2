@@ -7,6 +7,11 @@ export const FORMER_USER = 'Former user'
 
 export type IdentityChangesResult = { changes: IdentityChange[]; totalCount: number; page: number }
 
+function identityField(value: string): IdentityChange['field'] {
+  if (value === 'full_name' || value === 'date_of_birth') return value
+  throw new Error(`Unknown identity field: ${value}`)
+}
+
 async function fetchPage(studentId: string, page: number) {
   const { supabase, organizationId } = await requireAdmin()
   const from = (page - 1) * IDENTITY_CHANGES_PAGE_SIZE
@@ -41,8 +46,7 @@ export async function getIdentityChanges(
   const changes = rows.map((row) => ({
     id: row.id,
     changedAt: row.created_at,
-    // The CHECK on the column permits these two values only.
-    field: row.field as IdentityChange['field'],
+    field: identityField(row.field),
     oldValue: row.old_value,
     newValue: row.new_value,
     changedBy: names.get(row.changed_by) ?? FORMER_USER,

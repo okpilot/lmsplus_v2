@@ -26,6 +26,7 @@ function initialValues(student: StudentRow | undefined): StudentFormValues {
     role: student?.role ?? 'student',
     courseIds: student?.course_ids ?? [],
     dateOfBirth: student?.date_of_birth ?? '',
+    dateOfBirthEdited: false,
   }
 }
 
