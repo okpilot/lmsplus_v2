@@ -145,6 +145,26 @@ const REPORTED: Sample[] = [
     name: 'questions table with as literal type and star',
     code: read(`supabase.from('questions' as 'questions').select('*')`),
   },
+  {
+    name: 'questions with a space before the inner hint',
+    code: read(`supabase.from('quiz_sessions').select('id, questions !inner(explanation_text)')`),
+  },
+  {
+    name: 'questions with a space after the bang and before the parenthesis',
+    code: read(`supabase.from('quiz_sessions').select('id, questions! inner (id)')`),
+  },
+  {
+    name: 'question_id with a space before the inner hint',
+    code: read(`supabase.from('quiz_sessions').select('id, question_id !inner(id)')`),
+  },
+  {
+    name: 'quoted questions with spaces around a quoted hint',
+    code: read(`supabase.from('quiz_sessions').select('id, "questions" ! "fk_2" (id)')`),
+  },
+  {
+    name: 'questions with a line break and spaces before the hint in a template',
+    code: read("supabase.from('quiz_sessions').select(`id,\n  questions\n  !inner (id)`)"),
+  },
 ]
 
 const NOT_REPORTED: Sample[] = [
@@ -237,6 +257,14 @@ const NOT_REPORTED: Sample[] = [
   {
     name: 'star on questions_archive with as const',
     code: read(`supabase.from('questions_archive' as const).select('*')`),
+  },
+  {
+    name: 'question_id column before a spaced embed of subjects',
+    code: read(`supabase.from('quiz_sessions').select('id, question_id , subjects !inner(id)')`),
+  },
+  {
+    name: 'exam_questions embed with a space before the inner hint',
+    code: read(`supabase.from('quiz_sessions').select('id, exam_questions !inner(id)')`),
   },
 ]
 
