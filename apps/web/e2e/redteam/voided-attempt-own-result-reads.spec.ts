@@ -232,7 +232,7 @@ test.describe('Red Team: own result of a voided attempt (ST, SU, SV, SW)', () =>
       row: { score_percentage: null, passed: null, correct_count: 0 },
       history: { score: null, passed: null },
       subjectScores: [],
-      overdueScore: 0,
+      overdueScore: null,
     })
     expect(await cards()).toEqual({ [q1.id]: [null, 0], [q2.id]: [null, 0] })
     expect(await incorrectPool()).not.toContain(q2.id)

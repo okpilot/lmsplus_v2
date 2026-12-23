@@ -249,7 +249,11 @@ test.describe('Red Team: end_internal_attempt answer-key exposure (PH)', () => {
         p_session_id: sessionId,
       })
       expect(overdue.error).toBeNull()
-      expect(overdue.data).toMatchObject({ score_percentage: 0, passed: false, answered_count: 0 })
+      expect(overdue.data).toMatchObject({
+        score_percentage: null,
+        passed: null,
+        answered_count: 0,
+      })
 
       const keys = await student.rpc('get_report_correct_options', { p_session_id: sessionId })
       expect(keys.error).toBeNull()

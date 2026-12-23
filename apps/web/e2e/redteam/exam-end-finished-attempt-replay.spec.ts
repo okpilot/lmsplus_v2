@@ -3,7 +3,7 @@
  *
  * Attack: the owning student replays `finish_quiz_session` and `complete_overdue_exam_session` on
  * the finished attempt an admin voided, to re-grade it and restore score/passed.
- * Expected: both replays echo the voided state (score 0, passed not true); the session row and its
+ * Expected: both replays echo the voided state (no score, no pass result); the session row and its
  * audit rows are unchanged.
  * CONTROL: before the void the same replay echoes the stored score 80 / passed true.
  *
@@ -201,8 +201,8 @@ test.describe('Red Team: owner finish replay after end_finished_attempt_miscondu
     expect(finish.data?.passed).not.toBe(true)
     const overdue = await call(stu, 'complete_overdue_exam_session', { p_session_id: sessionId })
     expect(overdue.err).toBeNull()
-    expect(overdue.data?.score_percentage).toBe(0)
-    expect(overdue.data?.passed).not.toBe(true)
+    expect(overdue.data?.score_percentage).toBeNull()
+    expect(overdue.data?.passed).toBeNull()
 
     expect(await sessionRow(admin, sessionId)).toEqual(voided)
     expect(await auditIds(admin, sessionId)).toEqual(audits)

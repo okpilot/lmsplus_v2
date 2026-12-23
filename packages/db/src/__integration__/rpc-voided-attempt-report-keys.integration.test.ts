@@ -68,8 +68,8 @@ describe('voided finished attempt: report keys and finish result', () => {
     return r.data
   }
 
-  /** Finished internal-exam attempt: one multiple-choice and one typed item, both answered. */
-  async function finishedExam(): Promise<Attempt> {
+  /** Running internal-exam attempt: one multiple-choice and one typed item, both answered. */
+  async function runningExam(): Promise<Attempt & { codeId: string }> {
     const s = await mkUser('student')
     const day = new Date()
     day.setUTCHours(23, 0, 0, 0)
@@ -137,9 +137,10 @@ describe('voided finished attempt: report keys and finish result', () => {
       })
       expect(r.error, 'save answer').toBeNull()
     }
-    expect(
-      (
-        await admin.from('internal_exam_codes').insert({
+    const codeId = idOf(
+      await admin
+        .from('internal_exam_codes')
+        .insert({
           code: `VK${suffix}${++n}`,
           subject_id: refs.subjectId,
           student_id: s.id,
@@ -150,10 +151,18 @@ describe('voided finished attempt: report keys and finish result', () => {
           consumed_at: new Date().toISOString(),
           consumed_session_id: session,
         })
-      ).error,
-    ).toBeNull()
-    await finish(s.client, session)
-    return { studentId: s.id, client: s.client, session }
+        .select('id')
+        .single(),
+      'code',
+    )
+    return { studentId: s.id, client: s.client, session, codeId }
+  }
+
+  /** The same attempt, finished by its student. */
+  async function finishedExam(): Promise<Attempt> {
+    const a = await runningExam()
+    await finish(a.client, a.session)
+    return a
   }
 
   /** Finished practice attempt of an existing student (never voidable). */
@@ -268,14 +277,6 @@ describe('voided finished attempt: report keys and finish result', () => {
     expect(f.correct_count).toBe(0)
   })
 
-  it('after the void, completing the attempt as overdue gives score 0 and not passed, in place of the score before the void', async () => {
-    expect(voidedOverdueBefore).toMatchObject({ score_percentage: 100, passed: true })
-    expect(await completeOverdue(voided.client, voided.session)).toMatchObject({
-      score_percentage: 0,
-      passed: false,
-    })
-  })
-
   it('Control: finishing a second time an ended attempt that is not voided still gives a numeric score', async () => {
     const f = await finish(control.client, control.session)
     expect(f.score_percentage).not.toBeNull()
@@ -314,5 +315,125 @@ describe('voided finished attempt: report keys and finish result', () => {
       p_device_id: DEVICE,
     })
     expect(f.error?.message).toBe('session_not_found')
+  })
+
+  describe('completing an ended attempt as overdue (complete_overdue_exam_session)', () => {
+    const sessionRow = async (session: string) => {
+      const r = await admin.from('quiz_sessions').select('*').eq('id', session).single()
+      expect(r.error, 'session row').toBeNull()
+      if (!r.data) throw new Error('session row: expected a row')
+      return r.data
+    }
+
+    /** Attempt that staff void while it runs: it never gets a grade. */
+    async function voidedWhileRunning(): Promise<Attempt> {
+      const a = await runningExam()
+      const r = await adminClient.rpc('void_internal_exam_code', {
+        p_code_id: a.codeId,
+        p_reason: 'misconduct',
+      })
+      expect(r.error, 'void running').toBeNull()
+      const row = await sessionRow(a.session)
+      expect(row.voided_at).not.toBeNull()
+      expect(row.ended_at).not.toBeNull()
+      expect(row.score_percentage).toBeNull()
+      return a
+    }
+
+    /** What a call could write: the attempt, the events of the organisation, the answer records. */
+    async function footprint(a: Attempt) {
+      const events = await admin
+        .from('audit_events')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', org)
+      expect(events.error, 'events').toBeNull()
+      const responses = await admin
+        .from('student_responses')
+        .select('id', { count: 'exact', head: true })
+        .eq('student_id', a.studentId)
+      expect(responses.error, 'responses').toBeNull()
+      const answers = await admin
+        .from('quiz_session_answers')
+        .select('id', { count: 'exact', head: true })
+        .eq('session_id', a.session)
+      expect(answers.error, 'answers').toBeNull()
+      return {
+        session: await sessionRow(a.session),
+        events: events.count,
+        responses: responses.count,
+        answers: answers.count,
+      }
+    }
+
+    it('gives no score and no pass result for an attempt that had score 100 before it was voided', async () => {
+      expect(voidedOverdueBefore).toMatchObject({
+        score_percentage: 100,
+        passed: true,
+        total_questions: 3,
+      })
+      expect(await completeOverdue(voided.client, voided.session)).toMatchObject({
+        score_percentage: null,
+        passed: null,
+        total_questions: 3,
+      })
+    })
+
+    it('gives no score and no pass result for an attempt that was voided while it ran', async () => {
+      const a = await voidedWhileRunning()
+      expect(await completeOverdue(a.client, a.session)).toMatchObject({
+        score_percentage: null,
+        passed: null,
+        total_questions: 3,
+      })
+    })
+
+    it('keeps the score and pass result of an ended attempt that is not voided', async () => {
+      expect(await completeOverdue(control.client, control.session)).toMatchObject({
+        score_percentage: 100,
+        passed: true,
+        total_questions: 3,
+      })
+    })
+
+    it('gives score 0 and not passed for an ended attempt that is not voided and has no score', async () => {
+      const s = await mkUser('student')
+      const session = idOf(
+        await admin
+          .from('quiz_sessions')
+          .insert({
+            organization_id: org,
+            student_id: s.id,
+            mode: 'mock_exam',
+            subject_id: refs.subjectId,
+            config: { pass_mark: 75, question_ids: [q.mcIds[0]] },
+            total_questions: 1,
+            started_at: new Date(Date.now() - 600_000).toISOString(),
+            ended_at: new Date().toISOString(),
+          })
+          .select('id')
+          .single(),
+        'ended session without score',
+      )
+      const row = await sessionRow(session)
+      expect(row.score_percentage).toBeNull()
+      expect(row.passed).toBeNull()
+      expect(row.voided_at).toBeNull()
+      expect(await completeOverdue(s.client, session)).toMatchObject({
+        score_percentage: 0,
+        passed: false,
+        total_questions: 1,
+      })
+    })
+
+    it('changes no row and writes no event when the attempt is voided', async () => {
+      const finishedThenVoided = await finishedExam()
+      await voidIt(finishedThenVoided.session)
+      for (const a of [finishedThenVoided, await voidedWhileRunning()]) {
+        const before = await footprint(a)
+        expect(before.events).toBeGreaterThan(0)
+        await completeOverdue(a.client, a.session)
+        expect(await footprint(a)).toEqual(before)
+      }
+    })
   })
 })
