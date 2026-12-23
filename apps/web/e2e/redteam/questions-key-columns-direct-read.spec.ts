@@ -33,7 +33,7 @@ const KEY_COLUMNS = [
   'diagram_config',
 ] as const
 
-/** Tables that a student can read and that reference `questions`. */
+/** Two of the tables that reference `questions` and that a student can read. The right is on the column of `questions`. */
 const EMBED_SOURCES = ['quiz_session_answers', 'student_responses'] as const
 
 const PERMISSION_DENIED = '42501'
