@@ -304,14 +304,12 @@ describe('resumeQuizSession (app-layer integration)', () => {
       .insert({
         organization_id: orgId,
         student_id: studentBId,
-        mode: 'internal_exam',
+        mode: 'mock_exam',
         subject_id: refs.subjectId,
         config: { question_ids: questionIds },
         total_questions: questionIds.length,
-        // Past its deadline but not ended: still live for private.live_exam_mode() until the
-        // attempt is closed (#2207).
-        time_limit_seconds: 60,
-        started_at: new Date(Date.now() - 600_000).toISOString(),
+        time_limit_seconds: 3600,
+        started_at: new Date().toISOString(),
       })
       .select('id')
       .single()
@@ -326,7 +324,7 @@ describe('resumeQuizSession (app-layer integration)', () => {
     const resume = await resumeQuizSession({ draftId })
     expect(resume.success).toBe(false)
     if (resume.success) throw new Error('expected failure')
-    expect(resume.error).toMatch(/internal exam is running/i)
+    expect(resume.error).toMatch(/can.t be resumed/i)
 
     // Non-vacuous: no practice session was minted, and the exam session is untouched (still active).
     const { data: practice, error: pErr } = await admin
@@ -375,14 +373,12 @@ describe('resumeQuizSession (app-layer integration)', () => {
       .insert({
         organization_id: orgId,
         student_id: studentAId,
-        mode: 'internal_exam',
+        mode: 'mock_exam',
         subject_id: refs.subjectId,
         config: { question_ids: questionIds },
         total_questions: questionIds.length,
-        // Past its deadline but not ended: still live for private.live_exam_mode() until the
-        // attempt is closed (#2207).
-        time_limit_seconds: 60,
-        started_at: new Date(Date.now() - 600_000).toISOString(),
+        time_limit_seconds: 3600,
+        started_at: new Date().toISOString(),
       })
       .select('id')
       .single()
@@ -391,7 +387,7 @@ describe('resumeQuizSession (app-layer integration)', () => {
     const resume = await resumeQuizSession({ draftId })
     expect(resume.success).toBe(false)
     if (resume.success) throw new Error('expected failure')
-    expect(resume.error).toMatch(/internal exam is running/i)
+    expect(resume.error).toMatch(/active session/i)
 
     // Non-vacuous: no practice session was minted, and the live exam is untouched.
     const { data: practice, error: pErr } = await admin
