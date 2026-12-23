@@ -27,13 +27,23 @@ function dateOfBirthPayload(input: PayloadInput): string | undefined {
   const { student, role, dateOfBirth, dateOfBirthEdited } = input
   if (!hasDateOfBirthField(student, role)) return undefined
   if (student && !dateOfBirthEdited) return undefined
-  if (student && !student.date_of_birth && dateOfBirth === '') return undefined
+  if (student && dateOfBirth === (student.date_of_birth ?? '')) return undefined
   return dateOfBirth
 }
 
+/** An edit without a change of the name sends none, so that a newer name in the database stays. */
+function fullNamePayload({ student, fullName }: PayloadInput): string | undefined {
+  const stored = student?.full_name?.trim()
+  return stored && fullName.trim() === stored ? undefined : fullName
+}
+
 export function buildStudentPayload(input: PayloadInput) {
-  const { student, email, fullName, role, courseIds } = input
-  const shared = { full_name: fullName, role, date_of_birth: dateOfBirthPayload(input) }
+  const { student, email, role, courseIds } = input
+  const shared = {
+    full_name: fullNamePayload(input),
+    role,
+    date_of_birth: dateOfBirthPayload(input),
+  }
   if (student) {
     return {
       ...shared,
@@ -48,7 +58,7 @@ export function canSubmitStudent(
   payload: ReturnType<typeof buildStudentPayload>,
   isEdit: boolean,
 ): boolean {
-  if (payload.full_name.trim() === '') return false
+  if (payload.full_name?.trim() === '') return false
   const date = payload.date_of_birth
   if (date !== undefined && !DateOfBirthSchema.safeParse(date).success) return false
   if (isEdit) return true

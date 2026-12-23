@@ -13,10 +13,10 @@ const ERROR_MESSAGES: Record<string, string> = {
   live_exam_in_progress: 'You can change this after your exam.',
 }
 
-/** Staff write of name and date of birth. No date: the stored one stays. */
+/** Staff write of name and date of birth. A value that is not given stays as stored. */
 export async function setUserIdentity(
   supabase: Supabase,
-  identity: { userId: string; fullName: string; dateOfBirth: string | undefined },
+  identity: { userId: string; fullName: string | undefined; dateOfBirth: string | undefined },
 ): Promise<ActionResult> {
   const { error } = await supabase.rpc('set_user_identity', {
     p_user_id: identity.userId,

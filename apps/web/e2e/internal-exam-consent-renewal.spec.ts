@@ -95,11 +95,13 @@ async function ensureOwnInvigilator(): Promise<string> {
 }
 
 async function deactivateOwnInvigilator(): Promise<void> {
-  const { error } = await getAdminClient()
+  const { data, error } = await getAdminClient()
     .from('users')
     .update({ deleted_at: new Date().toISOString() })
     .eq('email', INVIGILATOR_EMAIL)
+    .select('id')
   if (error) throw new Error(`invigilator deactivate: ${error.message}`)
+  if (data.length === 0) throw new Error('invigilator deactivate: no row')
 }
 
 /** Students this test made; only their sessions can be reset. */
@@ -172,6 +174,7 @@ test.describe('a new privacy notice during a running session', () => {
       subjectFragment: 'Meteorology',
     })
     await page.goto('/app/internal-exam')
+    await expect(page).toHaveURL(/\/app\/internal-exam$/)
     await page.getByTestId('start-button').first().click()
     await page.getByTestId('code-input').fill(code ?? '')
     await page.getByRole('checkbox', { name: /I have read and accept these conditions\./i }).click()
@@ -242,12 +245,15 @@ test.describe('a new privacy notice during a running session', () => {
       admitted: false,
     })
     await page.goto('/app/internal-exam')
+    await expect(page).toHaveURL(/\/app\/internal-exam$/)
     await expect(page.getByText(WAITING)).toBeVisible()
 
     await releaseNewNotice(context, userId)
 
     await expect(page).toHaveURL(/\/consent/, { timeout: 25_000 })
-    await page.getByRole('checkbox', { name: /terms of service/i }).check()
+    // A new load: a click before the app is ready changes nothing.
+    const terms = page.getByRole('checkbox', { name: /terms of service/i })
+    await expect(() => terms.check()).toPass({ timeout: 15_000 })
     await page.getByRole('checkbox', { name: /privacy policy/i }).check()
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect(page).toHaveURL(/\/app\/internal-exam$/, { timeout: 15_000 })
@@ -303,8 +309,9 @@ test.describe('a new privacy notice while staff supervise an exam session', () =
     await page.clock.install()
     await signIn(page, INVIGILATOR_EMAIL, /\/app\/invigilation$/)
     await page.goto(`/app/invigilation/${sittingId}`)
-    const waiting = page.locator('tbody tr').filter({ hasText: 'E2E Renewal Waiting' })
-    const runner = page.locator('tbody tr').filter({ hasText: 'E2E Renewal Runner' })
+    await expect(page).toHaveURL(new RegExp(`/app/invigilation/${sittingId}$`))
+    const waiting = page.getByRole('row').filter({ hasText: 'E2E Renewal Waiting' })
+    const runner = page.getByRole('row').filter({ hasText: 'E2E Renewal Runner' })
     const admit = waiting.getByRole('button', {
       name: /ID checked — admit|ID and room checked — admit/,
     })
@@ -335,6 +342,11 @@ test.describe('a new privacy notice while staff supervise an exam session', () =
       .not('admitted_at', 'is', null)
     expect(stored.error).toBeNull()
     expect(stored.data).toHaveLength(1)
+
+    // A new load of the page passes too.
+    await page.reload()
+    await expect(page).toHaveURL(new RegExp(`/app/invigilation/${sittingId}$`))
+    await expect(waiting).toContainText('Admitted')
 
     await page.goto('/app/invigilation')
     await expect(page).toHaveURL(/\/consent/)

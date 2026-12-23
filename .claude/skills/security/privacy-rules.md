@@ -34,7 +34,7 @@ Why: The right of access and the right to take data along need no staff work.
 Check: new check: a test that each table with a link to a person is in the export or on a fixed list with its reason (#2310). Tests: `live-exam-gdpr-export.spec.ts`, `gdpr-export-exam-sitting-scope.spec.ts` in `apps/web/e2e/redteam/`; the integration tests in `apps/web/lib/gdpr/`.
 Derive: parts of the file: `git show HEAD:apps/web/lib/gdpr/types.ts`; tables with a link to a person: `SELECT conrelid::regclass, conname FROM pg_constraint WHERE contype = 'f' AND confrelid = 'public.users'::regclass ORDER BY 1`
 Sources: http://publications.europa.eu/resource/celex/32016R0679 (GDPR Art. 15(3): "in a commonly used electronic form"; Art. 20(1): "in a structured, commonly used and machine-readable format"); Decisions 33, 39, 234, 288; `docs/security.md` §12 "Required Capabilities"
-- In both files: profile, attempts, answers, open progress, responses, question states, flags, comments, consents, courses, groups, places in exam sessions, entries, own events.
+- In both files: profile, changes of name and date of birth, attempts, answers, open progress, responses, question states, flags, comments, consents, courses, groups, places in exam sessions, entries, own events.
 - The own file has live rows only, with one exception: the open progress also has rows of discarded quizzes. The admin file also has removed courses, groups, places and entries.
 - An admin can download the file of a person of the own organisation only.
 - The own file holds the category and the text of the reason why an attempt was ended (Decision 288).

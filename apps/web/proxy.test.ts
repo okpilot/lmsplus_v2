@@ -38,14 +38,20 @@ const MOCK_SESSION_RESPONSE = {
   _isMockSessionResponse: true,
 }
 
+// The request headers at the time the client is created: the client copies them then.
+const { forwardedHeaders } = vi.hoisted(() => ({ forwardedHeaders: [] as Headers[] }))
+
 vi.mock('@repo/db/middleware', () => ({
-  createMiddlewareSupabaseClient: () => ({
-    supabase: {
-      auth: {},
-      from: mockFrom,
-    },
-    response: MOCK_SESSION_RESPONSE,
-  }),
+  createMiddlewareSupabaseClient: (request: { headers: Headers }) => {
+    forwardedHeaders.push(new Headers(request.headers))
+    return {
+      supabase: {
+        auth: {},
+        from: mockFrom,
+      },
+      response: MOCK_SESSION_RESPONSE,
+    }
+  },
 }))
 
 function makeRequest(pathname: string, base = 'http://localhost:3000') {
@@ -481,5 +487,28 @@ describe('proxy with the consent to the version before', () => {
 
     expect(mockExamBlockGate).toHaveBeenCalledOnce()
     expect(pathOf(response)).toBe('/auth/consent-refresh')
+  })
+})
+
+describe('proxy path of the page', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    forwardedHeaders.length = 0
+    mockExamBlockGate.mockResolvedValue(null)
+    mockVerifySessionUser.mockResolvedValue({ id: 'user-1', email: null })
+  })
+
+  it.each([
+    ['without a value from the browser', undefined],
+    ['with a value that the browser made up', '/app/quiz/session'],
+  ])('gives the app the real path of a request %s', async (_label, sent) => {
+    const request = makeConsentedRequest('/app/settings')
+    if (sent) request.headers.set('x-request-path', sent)
+
+    await proxy(request)
+
+    expect(forwardedHeaders.map((headers) => headers.get('x-request-path'))).toEqual([
+      '/app/settings',
+    ])
   })
 })

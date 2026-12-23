@@ -47,7 +47,8 @@ describe('checkConsentGate', () => {
       }),
     )
 
-    expect(redirectWithCookies).toHaveBeenCalled()
+    const [url] = redirectWithCookies.mock.calls[0] ?? []
+    expect(url?.pathname).toBe('/auth/consent-refresh')
   })
 
   it('carries the next path as a query param on the redirect', () => {
@@ -84,7 +85,8 @@ describe('checkConsentGate with the consent to the version before', () => {
         requestUrl: `http://localhost:3000${pathname}`,
       }),
     )
-    return { result, redirectWithCookies }
+    const targets = redirectWithCookies.mock.calls.map(([url]) => url.pathname)
+    return { result, targets }
   }
 
   const SITTING_PATH = '/app/invigilation/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -104,7 +106,7 @@ describe('checkConsentGate with the consent to the version before', () => {
     (pathname) => {
       expect(run('/app/quiz/session/abc', PREVIOUS).result).toBeNull()
 
-      expect(run(pathname, PREVIOUS).redirectWithCookies).toHaveBeenCalledOnce()
+      expect(run(pathname, PREVIOUS).targets).toEqual(['/auth/consent-refresh'])
     },
   )
 
@@ -117,7 +119,7 @@ describe('checkConsentGate with the consent to the version before', () => {
   ])('redirects the running session for %s', (_label, cookieValue) => {
     expect(run('/app/quiz/session/abc', PREVIOUS).result).toBeNull()
 
-    expect(run('/app/quiz/session/abc', cookieValue).redirectWithCookies).toHaveBeenCalledOnce()
+    expect(run('/app/quiz/session/abc', cookieValue).targets).toEqual(['/auth/consent-refresh'])
   })
 
   it.each([
@@ -129,7 +131,7 @@ describe('checkConsentGate with the consent to the version before', () => {
   ])('redirects %s although the page of one exam session passes', (pathname) => {
     expect(run(SITTING_PATH, PREVIOUS).result).toBeNull()
 
-    expect(run(pathname, PREVIOUS).redirectWithCookies).toHaveBeenCalledOnce()
+    expect(run(pathname, PREVIOUS).targets).toEqual(['/auth/consent-refresh'])
   })
 
   it.each([
@@ -139,12 +141,12 @@ describe('checkConsentGate with the consent to the version before', () => {
   ])('redirects the page of one exam session for %s', (_label, cookieValue) => {
     expect(run(SITTING_PATH, PREVIOUS).result).toBeNull()
 
-    expect(run(SITTING_PATH, cookieValue).redirectWithCookies).toHaveBeenCalledOnce()
+    expect(run(SITTING_PATH, cookieValue).targets).toEqual(['/auth/consent-refresh'])
   })
 
   it('redirects a path that only starts with the letters of the session path', () => {
     expect(run('/app/quiz/session', PREVIOUS).result).toBeNull()
 
-    expect(run('/app/quiz/sessions-x', PREVIOUS).redirectWithCookies).toHaveBeenCalledOnce()
+    expect(run('/app/quiz/sessions-x', PREVIOUS).targets).toEqual(['/auth/consent-refresh'])
   })
 })
