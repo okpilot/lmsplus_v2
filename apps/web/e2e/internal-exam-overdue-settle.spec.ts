@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test'
 import { signInAsAdmin } from './helpers/admin-supabase'
 import { cleanupE2eExamSittings } from './helpers/exam-sitting-cleanup'
+import { runCleanupSteps } from './helpers/exam-sitting-flow-seed'
 import {
   resetStudentQuizSessions,
   SESSION_ID_URL,
@@ -25,9 +26,11 @@ const STUDENT_STATE = 'e2e/.auth/internal-exam-student.json'
 const EXAM_RUNNING = /\/app\/exam-running$/
 
 async function resetAll(): Promise<void> {
-  await cleanupInternalExamStudentActiveSessions(await signInAsAdmin())
-  await resetStudentQuizSessions(INTERNAL_EXAM_STUDENT_EMAIL)
-  await cleanupE2eExamSittings()
+  await runCleanupSteps([
+    async () => cleanupInternalExamStudentActiveSessions(await signInAsAdmin()),
+    () => resetStudentQuizSessions(INTERNAL_EXAM_STUDENT_EMAIL),
+    cleanupE2eExamSittings,
+  ])
 }
 
 test.describe('overdue internal exam', () => {

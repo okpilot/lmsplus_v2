@@ -20,7 +20,6 @@ vi.mock('next/navigation', () => ({
 import { SIGN_IN } from '@/app/app/quiz/actions/progress-error-messages'
 import { settleOverdueInternalExam } from './settle-overdue-internal-exam'
 
-/** Field name is not part of the contract: the id is the only value in the form. */
 const form = (id: string) => {
   const fd = new FormData()
   fd.set('sessionId', id)

@@ -75,12 +75,34 @@ describe('live internal exam closes the history tables for the student', () => {
   })
 
   afterAll(async () => {
-    await f.admin
-      .from('question_comments')
-      .delete()
-      .in('id', [ownCommentId, otherCommentId])
-      .select('id')
-    await f.teardown()
+    const errors: string[] = []
+    try {
+      const { error } = await f.admin
+        .from('question_comments')
+        .delete()
+        .in('id', [ownCommentId, otherCommentId])
+        .select('id')
+      if (error) errors.push(`cleanup comments: ${error.message}`)
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    // The teardown deletes no drafts; a draft blocks the delete of its user.
+    try {
+      const { error } = await f.admin
+        .from('quiz_drafts')
+        .delete()
+        .eq('student_id', f.studentId)
+        .select('id')
+      if (error) errors.push(`cleanup drafts: ${error.message}`)
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    try {
+      await f.teardown()
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    if (errors.length > 0) throw new Error(errors.join('; '))
   })
 
   async function liveExam(mode: 'internal_exam' | 'mock_exam' | 'vfr_rt_exam', ageSeconds = 0) {

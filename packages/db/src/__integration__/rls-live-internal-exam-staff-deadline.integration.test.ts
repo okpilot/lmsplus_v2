@@ -28,8 +28,29 @@ describe('internal exam deadline and the live state', () => {
   }, 60_000)
 
   afterAll(async () => {
-    await cleanupTestData({ admin, orgId, userIds })
-    await cleanupTestData({ admin, orgId: otherOrgId, userIds: [] })
+    const errors: string[] = []
+    // cleanupTestData deletes no drafts; a draft blocks the delete of its user.
+    try {
+      const { error } = await admin
+        .from('quiz_drafts')
+        .delete()
+        .in('student_id', userIds)
+        .select('id')
+      if (error) errors.push(`cleanup drafts: ${error.message}`)
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    try {
+      await cleanupTestData({ admin, orgId, userIds })
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    try {
+      await cleanupTestData({ admin, orgId: otherOrgId, userIds: [] })
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    if (errors.length > 0) throw new Error(errors.join('; '))
   }, 60_000)
 
   /** A user with an unended internal exam started `ageSeconds` ago and one draft row. */
