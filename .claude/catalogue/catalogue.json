@@ -35,7 +35,7 @@
       "runs": [".github/workflows/e2e.yml#job:integration-tests"],
       "tests": [],
       "tags": ["database"],
-      "enforces": ["R-ASSESS-02", "R-ASSESS-04"]
+      "enforces": ["R-ASSESS-02", "R-ASSESS-04", "R-FN-09"]
     },
     {
       "id": "CHK-DB-04",
@@ -1003,8 +1003,8 @@
       "rule": "A function used in a check constraint never raises on bad input. It answers false to refuse the row. A NULL answer lets the row pass, so use it only on purpose. A limit the app also checks has the same value in both places.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 289,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["database"]
     },
     {
