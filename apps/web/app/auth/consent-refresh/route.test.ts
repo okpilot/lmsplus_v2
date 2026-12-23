@@ -115,6 +115,25 @@ describe('GET /auth/consent-refresh', () => {
     expect(response.cookies.get(CONSENT_COOKIE)?.value).toBe('v1.0:v1.1:user-1')
   })
 
+  it('goes on to the page when the request already has the cookie of the current version', async () => {
+    mockVerifySessionUser.mockResolvedValue({ id: 'user-1' })
+    mockCheckConsent.mockResolvedValue('satisfied')
+
+    const response = await GET(
+      makeRequest(
+        'http://localhost:3000/auth/consent-refresh?next=%2Fapp%2Fquiz',
+        'v1.0:v1.1:user-1',
+      ),
+    )
+
+    expect(answerOf(response)).toEqual({
+      status: 307,
+      path: '/app/quiz',
+      next: null,
+      cookie: 'v1.0:v1.1:user-1',
+    })
+  })
+
   it('falls back to /app/dashboard when consent is satisfied and no next was requested', async () => {
     mockVerifySessionUser.mockResolvedValue({ id: 'user-1' })
     mockCheckConsent.mockResolvedValue('satisfied')

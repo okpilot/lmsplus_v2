@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const { db, net, mockNavigate } = vi.hoisted(() => ({
   mockNavigate: vi.fn(),
   // The way from the browser to the server: it can be down, or hold a request back.
-  net: { down: false, held: null as Promise<void> | null },
+  net: { down: false, held: null as Promise<void> | null, loseAnswer: false },
   db: {
     signedIn: true,
     consent: true,
@@ -46,7 +46,9 @@ vi.mock('./actions/confirm-identity', async (importOriginal) => {
     confirmIdentity: async (...args: Parameters<typeof real.confirmIdentity>) => {
       if (net.down) throw new TypeError('Failed to fetch')
       await net.held
-      return real.confirmIdentity(...args)
+      const answer = await real.confirmIdentity(...args)
+      if (net.loseAnswer) throw new Error('answer lost')
+      return answer
     },
   }
 })
@@ -142,7 +144,7 @@ const submit = () => userEvent.click(screen.getByRole('button', { name: 'Continu
 
 beforeEach(() => {
   mockNavigate.mockClear()
-  Object.assign(net, { down: false, held: null })
+  Object.assign(net, { down: false, held: null, loseAnswer: false })
   Object.assign(db, {
     signedIn: true,
     consent: true,
@@ -325,6 +327,28 @@ describe('a correction that is typed while the app saves', () => {
     expect(db.updates.at(-1)).toEqual(expect.objectContaining({ date_of_birth: '1992-07-08' }))
     expect(mockNavigate).toHaveBeenCalledTimes(1)
     expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard')
+  })
+
+  it('does not call an earlier saved date saved after a later save failed', async () => {
+    await renderPage()
+    vi.useFakeTimers()
+    let release = () => {}
+    net.held = new Promise<void>((resolve) => (release = resolve))
+    typeDate('1991-06-07')
+    await pressContinue()
+    typeDate('1992-07-08')
+    release()
+    await pass(0)
+
+    // The second date is stored, but its answer does not arrive.
+    net.loseAnswer = true
+    await pressContinue()
+    expect(screen.getByRole('alert')).toHaveTextContent('Your changes were not saved.')
+    expect(db.updates.at(-1)).toEqual(expect.objectContaining({ date_of_birth: '1992-07-08' }))
+    typeDate('1991-06-07')
+
+    expect(line()).toHaveTextContent('Not saved yet')
+    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
   it('points to Settings for a name changed during the save, and then opens the app', async () => {

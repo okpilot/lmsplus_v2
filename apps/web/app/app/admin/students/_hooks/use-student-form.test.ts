@@ -113,4 +113,19 @@ describe('a staff correction after a save that did not succeed', () => {
 
     expect(sent(2)?.full_name).toBeUndefined()
   })
+
+  it('leaves an unchanged name out after a submit that a half-typed date stopped', async () => {
+    const { result } = openForm()
+    const field = { validity: { badInput: true }, focus: () => {} }
+    result.current.dateOfBirthInput.ref.current = field as unknown as HTMLInputElement
+    type(result, { fullName: 'Alice Changed' })
+    await submit(result)
+    expect(updateStudent).not.toHaveBeenCalled()
+
+    field.validity.badInput = false
+    type(result, { fullName: 'Alice Example' })
+    await submit(result)
+
+    expect(sent(0)).toEqual(expect.objectContaining({ id: STUDENT.id, full_name: undefined }))
+  })
 })
