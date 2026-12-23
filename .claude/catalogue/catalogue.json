@@ -151,6 +151,19 @@
       ]
     },
     {
+      "id": "CHK-DB-12",
+      "description": "Fails CI when a pull request adds a name to the list of definer functions in public",
+      "file": ".claude/hooks/check-definer-list.mjs",
+      "kind": "guard",
+      "runs": [".github/workflows/ci.yml job lint step Definer-list guard (PR commits, R-FN-02)"],
+      "tests": [
+        ".claude/hooks/check-definer-list.test.mjs",
+        ".claude/hooks/check-definer-list.repo.test.mjs"
+      ],
+      "tags": ["database"],
+      "enforces": ["R-FN-02"]
+    },
+    {
       "id": "CHK-DOC-01",
       "description": "Blocks a file path written in prose that does not resolve",
       "file": ".claude/hooks/check-prose-paths.mjs",
@@ -934,7 +947,7 @@
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 208,
       "checkStatus": "existing",
-      "checks": ["CHK-DB-03", "CHK-DB-07"],
+      "checks": ["CHK-DB-03", "CHK-DB-07", "CHK-DB-12"],
       "tags": ["database"]
     },
     {
