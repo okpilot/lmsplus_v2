@@ -21,7 +21,7 @@
         "the freshness command fails when the committed catalogue differs from a fresh build",
         "the freshness command fails when the catalogue file is not tracked",
         "catalogue lists R-MIG-01 to R-MIG-06 from the database skill with the database tag",
-        "R-MIG-05 links the database lint step and R-MIG-06 links the types step; the clean-reset and integration-tests jobs link no rule",
+        "R-MIG-05 links the database lint step and R-MIG-06 links the types step; the clean-reset job links no rule and the integration-tests job links no R-MIG rule",
         "q procedural finds R-MIG-05 in the repo catalogue",
         "q R-MIG prints R-MIG-01 to R-MIG-06 and no other rule",
         "catalogue lists R-TEST-01 to R-TEST-10 once each from the testing skill, with CHK-TEST-01 enforcing R-TEST-05 and CHK-TEST-02 enforcing R-TEST-01",
