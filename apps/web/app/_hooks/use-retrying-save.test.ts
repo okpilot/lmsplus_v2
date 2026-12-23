@@ -353,6 +353,18 @@ describe('useRetryingSave', () => {
     expect(result.current.state).toEqual(saved)
   })
 
+  it('calls a resend slow after 15 seconds without an answer', async () => {
+    save.mockImplementationOnce(networkFault).mockReturnValueOnce(new Promise(() => {}))
+    const { result } = setup()
+    await act(async () => void result.current.submit('a'))
+    await pass(2000)
+    expect(save).toHaveBeenCalledTimes(2)
+
+    await pass(15_000)
+
+    expect(result.current.state).toEqual({ kind: 'slow' })
+  })
+
   it('leaves no timer behind when the person leaves during a save', () => {
     unanswered()
     const { result, unmount } = setup()

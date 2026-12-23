@@ -403,6 +403,19 @@ describe('ensureNoConsentUser', () => {
       [{ date_of_birth: null, date_of_birth_confirmed_at: null }],
     ])
   })
+
+  it('throws when the date of birth cannot be cleared', async () => {
+    const mock = buildEnsureMockClient({
+      listUsers: { data: { users: [{ id: 'existing-id', email: TEST_USER.email }] } },
+      userRow: { data: { id: 'existing-id', organization_id: 'org-123' }, error: null },
+      updateError: { message: 'update boom' },
+    })
+    mockCreateClient.mockReturnValue(mock.client)
+
+    await expect(ensureNoConsentUser({ ...TEST_USER, withoutDateOfBirth: true })).rejects.toThrow(
+      'ensureNoConsentUser clear identity: update boom',
+    )
+  })
 })
 
 // removeNoConsentUser
