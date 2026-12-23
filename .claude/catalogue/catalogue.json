@@ -38,6 +38,7 @@
       "enforces": [
         "R-ASSESS-02",
         "R-ASSESS-04",
+        "R-ASSESS-06",
         "R-FN-02",
         "R-FN-09",
         "R-PRIV-02",
@@ -654,8 +655,8 @@
       "rule": "A student has at most one open attempt across all modes. A unique index enforces it. Each start function also checks first and turns the unique error into the family error word. It first discards the student's own open study attempt.",
       "file": ".claude/skills/security/exam-rules.md",
       "line": 77,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["exam", "security"]
     },
     {
