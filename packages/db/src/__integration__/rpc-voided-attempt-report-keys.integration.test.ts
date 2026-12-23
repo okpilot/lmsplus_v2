@@ -257,7 +257,7 @@ describe('voided finished attempt: report keys and finish result', () => {
     expect(list(r, 'explanations')).toEqual([])
   })
 
-  it('AC5: after the void, finishing again gives an empty result list, no score, no pass flag and the same counts', async () => {
+  it('AC5: after the void, finishing again gives an empty result list, no score, no pass flag, no correct answers and the same other counts', async () => {
     expect(voidedFinishBefore.results.length).toBeGreaterThan(0)
     const f = await finish(voided.client, voided.session)
     expect(f.results).toEqual([])
@@ -265,6 +265,7 @@ describe('voided finished attempt: report keys and finish result', () => {
     expect(f.passed).toBeNull()
     expect(f.total_questions).toBe(3)
     expect(f.answered_count).toBe(voidedFinishBefore.answered_count)
+    expect(f.correct_count).toBe(0)
   })
 
   it('after the void, completing the attempt as overdue gives score 0 and not passed, in place of the score before the void', async () => {

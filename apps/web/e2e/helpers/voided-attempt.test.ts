@@ -90,6 +90,7 @@ describe('removeVoidedAttempt', () => {
         ['update', { deleted_at: expect.any(String) }],
         ['eq', 'id', 'sess-1'],
         ['eq', 'end_reason_text', E2E_VOIDED_ATTEMPT_MARKER],
+        ['is', 'deleted_at', null],
       ]),
     )
   })
