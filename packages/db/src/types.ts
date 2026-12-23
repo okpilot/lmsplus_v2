@@ -2590,6 +2590,20 @@ export type Database = {
           session_id: string
         }[]
       }
+      get_own_voided_answers: {
+        Args: never
+        Returns: {
+          answered_at: string
+          blank_index: number
+          question_id: string
+          response_text: string
+          response_time_ms: number
+          row_id: string
+          selected_option_id: string
+          session_id: string
+          source: string
+        }[]
+      }
       get_pending_removal_notices: {
         Args: { p_sitting_id: string }
         Returns: {

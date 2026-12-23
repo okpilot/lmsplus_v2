@@ -197,7 +197,7 @@ test.describe('Red Team: owner finish replay after end_finished_attempt_miscondu
       p_device_id: null,
     })
     expect(finish.err).toBeNull()
-    expect(finish.data?.score_percentage).toBe(0)
+    expect(finish.data?.score_percentage).toBeNull()
     expect(finish.data?.passed).not.toBe(true)
     const overdue = await call(stu, 'complete_overdue_exam_session', { p_session_id: sessionId })
     expect(overdue.err).toBeNull()

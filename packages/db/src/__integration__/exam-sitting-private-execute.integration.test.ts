@@ -77,6 +77,7 @@ describe('exam sitting function privileges', () => {
     'close_expired_sittings',
     'trg_exam_config_sitting_block',
     'insert_internal_exam_code',
+    'draw_exam_code',
     'sitting_pair_state',
     'add_sitting_entries_core',
     'sitting_redeem_gate',

@@ -242,7 +242,7 @@ test.describe('Red Team: end_internal_attempt answer-key exposure (PH)', () => {
       expect(fin.error).toBeNull()
       if (!isRecord(fin.data)) throw new Error('finish: bad shape')
       expect(fin.data.results).toEqual([])
-      expect(fin.data).toMatchObject({ correct_count: 0, score_percentage: 0, passed: null })
+      expect(fin.data).toMatchObject({ correct_count: 0, score_percentage: null, passed: null })
       expect(JSON.stringify(fin.data)).not.toContain('correct_option_id')
 
       const overdue = await student.rpc('complete_overdue_exam_session', {

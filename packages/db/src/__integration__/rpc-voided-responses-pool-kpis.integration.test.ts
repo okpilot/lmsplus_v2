@@ -25,7 +25,7 @@ type DiscoveryRow = {
   n_incorrect: number | string
 }
 type Kpis = { avgMastery: number | string; examReadyStudents: number | string }
-type Stats = { timesSeen: number; lastAnswered: string | null }
+type ViewReads = { today: number; timesSeen: number; lastAnswered: string | null }
 
 const ANCHOR_MS = Math.floor(Date.now() / 86_400_000) * 86_400_000
 const isoDay = (offset: number) =>
@@ -57,8 +57,8 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
       poolS2: number
       randomS2: string[]
       kpis: Kpis
-      today: number
-      stats: Stats
+      student: ViewReads
+      service: ViewReads
     }
   >
 
@@ -110,6 +110,29 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
     return requireRpcRows<T>(data, name)
   }
 
+  /** Mirrors getQuestionsToday (dashboard-stats.ts) and getQuestionStats (question-stats.ts). */
+  async function readView(client: SupabaseClient): Promise<ViewReads> {
+    const { count, error: cErr } = await client
+      .from(VIEW)
+      .select('*', { count: 'exact', head: true })
+      .eq('student_id', f.studentId)
+      .gte('created_at', isoDay(0))
+    if (cErr) throw new Error(`today: ${cErr.message}`)
+    const { data: sr, error: sErr } = await client
+      .from(VIEW)
+      .select('is_correct, created_at')
+      .eq('student_id', f.studentId)
+      .eq('question_id', q2)
+      .order('created_at', { ascending: false })
+    if (sErr) throw new Error(`stats: ${sErr.message}`)
+    const list = requireRpcRows<{ created_at: string }>(sr, VIEW)
+    return {
+      today: count ?? 0,
+      timesSeen: list.length,
+      lastAnswered: list[0]?.created_at ?? null,
+    }
+  }
+
   async function snapshot() {
     const poolArgs = {
       p_subject_id: s2,
@@ -129,31 +152,14 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
     })
     if (kpiErr) throw new Error(`kpis: ${kpiErr.message}`)
 
-    // Mirrors getQuestionsToday (dashboard-stats.ts) and getQuestionStats (question-stats.ts).
-    const todayStart = isoDay(0)
-    const { count, error: cErr } = await f.student
-      .from(VIEW)
-      .select('*', { count: 'exact', head: true })
-      .eq('student_id', f.studentId)
-      .gte('created_at', todayStart)
-    if (cErr) throw new Error(`today: ${cErr.message}`)
-    const { data: sr, error: sErr } = await f.student
-      .from(VIEW)
-      .select('is_correct, created_at')
-      .eq('student_id', f.studentId)
-      .eq('question_id', q2)
-      .order('created_at', { ascending: false })
-    if (sErr) throw new Error(`stats: ${sErr.message}`)
-    const list = requireRpcRows<{ created_at: string }>(sr, VIEW)
-
     expect(kpiData).not.toBeNull()
     return {
       discovery: await rows<DiscoveryRow>(f.student, 'get_discovery_counts'),
       poolS2: pool.reduce((sum, r) => sum + num(r.n), 0),
       randomS2: random.map((r) => (typeof r === 'string' ? r : r.id)),
       kpis: kpiData as Kpis,
-      today: count ?? 0,
-      stats: { timesSeen: list.length, lastAnswered: list[0]?.created_at ?? null },
+      student: await readView(f.student),
+      service: await readView(f.admin),
     }
   }
 
@@ -417,17 +423,22 @@ describe('voided attempts are excluded from pool, discovery, KPI and TS readers'
     })
   })
 
-  describe('AC4: TS readers (RLS client for A)', () => {
-    it('getQuestionsToday drops by the voided rows of today', () => {
-      expect(snap.before.today - snap.after.today).toBe(2)
-    })
+  // The service role skips the row rules, so its reads prove the filter of the view by itself.
+  describe.each(['student', 'service'] as const)(
+    'AC4: TS readers of the view (%s client)',
+    (client) => {
+      it('getQuestionsToday counts only the practice row of today after the void', () => {
+        expect(snap.before[client].today).toBe(3)
+        expect(snap.after[client].today).toBe(1)
+      })
 
-    it('getQuestionStats(Q2) goes from 2 seen / voided row to 1 seen / practice row', () => {
-      const ms = (v: string | null) => new Date(v as string).getTime()
-      expect(snap.before.stats.timesSeen).toBe(2)
-      expect(ms(snap.before.stats.lastAnswered)).toBe(new Date(voidedQ2At).getTime())
-      expect(snap.after.stats.timesSeen).toBe(1)
-      expect(ms(snap.after.stats.lastAnswered)).toBe(new Date(practiceQ2At).getTime())
-    })
-  })
+      it('getQuestionStats(Q2) goes from 2 seen / voided row to 1 seen / practice row', () => {
+        const ms = (v: string | null) => new Date(v as string).getTime()
+        expect(snap.before[client].timesSeen).toBe(2)
+        expect(ms(snap.before[client].lastAnswered)).toBe(new Date(voidedQ2At).getTime())
+        expect(snap.after[client].timesSeen).toBe(1)
+        expect(ms(snap.after[client].lastAnswered)).toBe(new Date(practiceQ2At).getTime())
+      })
+    },
+  )
 })

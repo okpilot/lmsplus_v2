@@ -686,23 +686,14 @@ describe(`RPC: ${FN}`, () => {
     }
   })
 
-  it('AC13: student finish replay after the call returns score 0 and passed NULL, adds no audit and no answers', async () => {
+  it('AC13: student finish replay after the call returns score NULL and passed NULL, adds no audit and no answers', async () => {
     const w = await world()
     expect((await endAdmin(w.session)).error).toBeNull()
     const qsa = await rowsOf('quiz_session_answers', 'session_id', w.session)
     const total = await auditCount(w.session)
     const r = await finishRpc(w.client, w.session)
     expect(r.error).toBeNull()
-    expect(r.data).toMatchObject({ passed: null })
-    const d = r.data
-    const score =
-      d && typeof d === 'object' && 'score_percentage' in d ? d.score_percentage : undefined
-    expect(
-      typeof score === 'number' ||
-        (typeof score === 'string' && score.trim() !== '' && Number.isFinite(Number(score))),
-      'replay score is numeric',
-    ).toBe(true)
-    expect(Number(score)).toBe(0)
+    expect(r.data).toMatchObject({ passed: null, score_percentage: null })
     expect(await auditCount(w.session)).toBe(total)
     expect(await rowsOf('quiz_session_answers', 'session_id', w.session)).toEqual(qsa)
   })

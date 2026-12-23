@@ -458,7 +458,7 @@ describe('RPC: void_internal_exam_code voids a live attempt (voided_at, nothing 
     })
   })
 
-  it('AC10: finish_quiz_session after a void replays 0 / null / 0 / expired and changes nothing', async () => {
+  it('AC10: finish_quiz_session after a void replays null / null / 0 / expired and changes nothing', async () => {
     const w = await world({ answers: 2 })
     expect((await voidIt(a1c, w.code)).error).toBeNull()
     const beforeFp = await footprint(w)
@@ -470,7 +470,7 @@ describe('RPC: void_internal_exam_code voids a live attempt (voided_at, nothing 
     expect(r.error).toBeNull()
     expect(r.data).toEqual(
       expect.objectContaining({
-        score_percentage: 0,
+        score_percentage: null,
         passed: null,
         answered_count: 0,
         expired: true,

@@ -202,7 +202,7 @@ test.describe('Red Team: voided internal-exam attempt stays void for its owner (
       total_questions: 1,
       answered_count: 0,
       correct_count: 0,
-      score_percentage: 0,
+      score_percentage: null,
       passed: null,
       expired: true,
     })

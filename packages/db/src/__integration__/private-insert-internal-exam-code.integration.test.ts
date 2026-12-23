@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { enrolStudent } from '../enrol-students'
 import { cleanupReferenceData, cleanupTestData } from './cleanup'
@@ -491,6 +492,10 @@ describe('private.insert_internal_exam_code', () => {
   })
 
   it('AC-19: a code-string collision is retried; five collisions raise code_generation_failed', async () => {
+    const CHARSET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    const list = Array.from({ length: 5 }, () =>
+      Array.from(randomBytes(8), (b) => CHARSET[b % 32]).join(''),
+    )
     const sit = await w.sitting({ day: 1 })
     const target = await w.enter(sit, w.s3, w.subA)
     const others = [
@@ -500,31 +505,77 @@ describe('private.insert_internal_exam_code', () => {
       await w.enter(sit, w.s1, w.subB),
       await w.enter(sit, w.s2, w.subB),
     ]
-    const seeded = () =>
+    const stub = `CREATE TEMP SEQUENCE draw_seq; CREATE OR REPLACE FUNCTION private.draw_exam_code() RETURNS text LANGUAGE plpgsql AS $f$ BEGIN RETURN (ARRAY[${list.map((c) => `'${c}'`).join(',')}])[nextval('pg_temp.draw_seq')]; END $f$;`
+    const insertCall = `private.insert_internal_exam_code('${w.orgA}'::uuid, '${target}'::uuid, '${w.subA}'::uuid, '${w.s3}'::uuid, '${w.a1}'::uuid, now() + interval '1 hour')`
+    const stored = () =>
       psql(
-        `BEGIN; SELECT setseed(0.5); CREATE TEMP TABLE ins AS SELECT private.insert_internal_exam_code('${w.orgA}'::uuid, '${target}'::uuid, '${w.subA}'::uuid, '${w.s3}'::uuid, '${w.a1}'::uuid, now() + interval '1 hour') AS id; SELECT code FROM public.internal_exam_codes WHERE id = (SELECT id FROM ins); ROLLBACK;`,
+        `BEGIN; ${stub} CREATE TEMP TABLE ins AS SELECT ${insertCall} AS id; SELECT code FROM public.internal_exam_codes WHERE id = (SELECT id FROM ins); ROLLBACK;`,
       )
-    const first = seeded()
-    expect(first.err).toBe('')
-    const c1 = first.out.split('\n').find((l) => /^[A-Z2-9]{8}$/.test(l)) as string
-    expect(c1).toMatch(/^[A-Z2-9]{8}$/)
-    expect(seeded().out).toContain(c1)
-    await plant(others[0] as string, c1)
-    const retried = seeded()
-    expect(retried.err).toBe('')
-    const c2 = retried.out.split('\n').find((l) => /^[A-Z2-9]{8}$/.test(l)) as string
-    expect(c2).toMatch(/^[A-Z2-9]{8}$/)
-    expect(c2).not.toBe(c1)
-    const drawn = [c1, c2]
-    for (let i = 1; i < 4; i++) {
-      await plant(others[i] as string, drawn[i] as string)
-      const r = seeded()
-      const c = r.out.split('\n').find((l) => /^[A-Z2-9]{8}$/.test(l)) as string
-      expect(c).toBeDefined()
-      drawn.push(c)
-    }
-    await plant(others[4] as string, drawn[4] as string)
-    const failed = seeded()
-    expect(failed.err).toMatch(/code_generation_failed/)
+
+    await plant(others[0] as string, list[0] as string)
+    const s1 = stored()
+    expect(s1.err).toBe('')
+    expect(s1.out.split('\n').pop()).toBe(list[1])
+
+    for (let i = 1; i < 4; i++) await plant(others[i] as string, list[i] as string)
+    const s2 = stored()
+    expect(s2.err).toBe('')
+    expect(s2.out.split('\n').pop()).toBe(list[4])
+
+    await plant(others[4] as string, list[4] as string)
+    const s3 = psql(
+      `BEGIN; ${stub} CREATE TEMP TABLE res(msg text, calls bigint); DO $d$ BEGIN PERFORM ${insertCall}; EXCEPTION WHEN OTHERS THEN INSERT INTO res VALUES (SQLERRM, (SELECT last_value FROM pg_temp.draw_seq)); END $d$; SELECT msg || '|' || calls FROM res; ROLLBACK;`,
+    )
+    expect(s3.err).toBe('')
+    expect(s3.out).toMatch(/code_generation_failed\|5$/)
+
+    const src = psql(
+      `SELECT prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'private' AND p.proname = 'draw_exam_code';`,
+    )
+    expect(src.out).toContain('gen_random_bytes')
+  })
+
+  it('AC1: draw_exam_code draws from gen_random_bytes and insert_internal_exam_code calls it, neither calls random()', () => {
+    const src = (name: string) =>
+      psql(
+        `SELECT prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'private' AND p.proname = '${name}';`,
+      ).out
+    const draw = src('draw_exam_code')
+    expect(draw).toContain('gen_random_bytes')
+    expect(draw).not.toMatch(/\brandom\s*\(\s*\)/)
+    const ins = src('insert_internal_exam_code')
+    expect(ins).toContain('private.draw_exam_code()')
+    expect(ins).not.toMatch(/\brandom\s*\(\s*\)/)
+  })
+
+  it('AC2: no function in public or private that holds the code character set calls random()', () => {
+    const r = psql(
+      `SELECT n.nspname || '.' || p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname IN ('public','private') AND p.prokind = 'f' AND p.prosrc LIKE '%ABCDEFGHJKLMNPQRSTUVWXYZ23456789%' AND p.prosrc ~ 'random\\s*\\(\\s*\\)' ORDER BY 1;`,
+    )
+    expect(r.err).toBe('')
+    expect(r.out).toBe('')
+    const holders = psql(
+      `SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname IN ('public','private') AND p.prosrc LIKE '%ABCDEFGHJKLMNPQRSTUVWXYZ23456789%';`,
+    )
+    expect(Number(holders.out)).toBeGreaterThan(0)
+  })
+
+  it('AC3: 1000 draws are all different, 8 charset characters each, and use every character', () => {
+    const r = psql('SELECT private.draw_exam_code() FROM generate_series(1, 1000);')
+    expect(r.err).toBe('')
+    const codes = r.out.split('\n')
+    expect(codes).toHaveLength(1000)
+    expect(new Set(codes).size).toBe(1000)
+    for (const c of codes) expect(c).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/)
+    expect(new Set(codes.join('')).size).toBe(32)
+  })
+
+  it('AC4: anon and authenticated cannot EXECUTE draw_exam_code (nor insert_internal_exam_code)', () => {
+    const priv = (name: string) =>
+      psql(
+        `SELECT has_function_privilege('anon', p.oid, 'EXECUTE') || ':' || has_function_privilege('authenticated', p.oid, 'EXECUTE') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'private' AND p.proname = '${name}';`,
+      )
+    expect(priv('insert_internal_exam_code').out).toBe('false:false')
+    expect(priv('draw_exam_code').out).toBe('false:false')
   })
 })

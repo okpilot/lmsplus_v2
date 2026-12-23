@@ -15,6 +15,8 @@ export type GdprExportPayload = {
   exported_at: string
   /** Empty when every section exported cleanly; one entry per failed sub-read. */
   warnings: GdprExportWarning[]
+  /** Own export only: what the export leaves out, and who can give it. */
+  notes?: string[]
   user: {
     id: string
     email: string
@@ -71,6 +73,18 @@ export type GdprExportPayload = {
     response_time_ms: number
     session_id: string | null
     created_at: string
+  }>
+  /** Own export only: answers of voided exam attempts, without the result of each answer (R-ASSESS-04). */
+  voided_exam_answers?: Array<{
+    /** The table that holds the row: `quiz_session_answers` or `student_responses`. */
+    source: string
+    session_id: string
+    question_id: string
+    selected_option_id: string | null
+    response_text: string | null
+    blank_index: number | null
+    response_time_ms: number
+    answered_at: string
   }>
   fsrs_cards: Array<{
     question_id: string

@@ -23,6 +23,7 @@ describe('live internal exam closes old answers and reports', () => {
   let f: ProgressFixture
   let endedPractice: string
   let endedVfr: string
+  let voidedExam: string
   let expected: Map<string, string | null>
 
   beforeAll(async () => {
@@ -53,6 +54,22 @@ describe('live internal exam closes old answers and reports', () => {
       .update({ ended_at: new Date().toISOString(), passed: false, score_percentage: 0 })
       .eq('id', endedVfr)
     if (error) throw new Error(`end vfr session: ${error.message}`)
+
+    voidedExam = await insertSession({ f, mode: 'internal_exam', questionIds: [q(0)] })
+    const { error: answerErr } = await f.admin.from('quiz_session_answers').insert({
+      session_id: voidedExam,
+      question_id: q(0),
+      selected_option_id: 'b',
+      is_correct: true,
+      response_time_ms: 1000,
+    })
+    if (answerErr) throw new Error(`seed voided answer: ${answerErr.message}`)
+    const now = new Date().toISOString()
+    const { error: voidErr } = await f.admin
+      .from('quiz_sessions')
+      .update({ ended_at: now, voided_at: now })
+      .eq('id', voidedExam)
+    if (voidErr) throw new Error(`void session: ${voidErr.message}`)
   })
 
   afterEach(async () => {
@@ -68,12 +85,12 @@ describe('live internal exam closes old answers and reports', () => {
   /** A live exam of the given mode for student A; `limit` null = no time limit. */
   async function liveExam(
     mode: 'internal_exam' | 'mock_exam' | 'vfr_rt_exam',
-    opts: { limit?: number; ageSeconds?: number } = {},
+    opts: { limit?: number; ageSeconds?: number; questionIds?: string[] } = {},
   ) {
     const id = await insertSession({
       f,
       mode,
-      questionIds: [f.mcIds[2] ?? ''],
+      questionIds: opts.questionIds ?? [f.mcIds[2] ?? ''],
       timeLimitSeconds: opts.limit,
     })
     if (opts.ageSeconds) await backdateSession(f, id, opts.ageSeconds)
@@ -274,7 +291,10 @@ describe('live internal exam closes old answers and reports', () => {
     it.each(['internal_exam', 'mock_exam', 'vfr_rt_exam'] as const)(
       'returns no explanation text or image while a %s is live',
       async (mode) => {
-        await liveExam(mode, { limit: 3600 })
+        await liveExam(mode, {
+          limit: 3600,
+          questionIds: [f.mcIds[0] ?? '', f.mcIds[1] ?? ''],
+        })
         const { data, error } = await load()
         expect(error).toBeNull()
         const r = rows(data)
@@ -285,7 +305,11 @@ describe('live internal exam closes old answers and reports', () => {
     )
 
     it('returns no explanation text or image while an overdue internal exam is unsettled', async () => {
-      const id = await liveExam('internal_exam', { limit: 60, ageSeconds: 600 })
+      const id = await liveExam('internal_exam', {
+        limit: 60,
+        ageSeconds: 600,
+        questionIds: [f.mcIds[0] ?? '', f.mcIds[1] ?? ''],
+      })
       const { data: row } = await f.admin.from('quiz_sessions').select('ended_at').eq('id', id)
       expect(row).toEqual([{ ended_at: null }])
       const { data, error } = await load()
@@ -393,6 +417,37 @@ describe('live internal exam closes old answers and reports', () => {
       const { error } = await f.student.rpc('get_report_answer_keys', { p_session_id: id })
       expect(error?.message ?? 'no error').toContain(NOT_FOUND)
     })
+  })
+
+  describe('other readers of old attempts while an internal exam is overdue', () => {
+    const cases = [
+      {
+        name: 'get_own_voided_answers',
+        call: () => f.student.rpc('get_own_voided_answers'),
+        row: () => ({ session_id: voidedExam, question_id: q0(), selected_option_id: 'b' }),
+      },
+      {
+        name: 'get_vfr_rt_exam_questions',
+        call: () => f.student.rpc('get_vfr_rt_exam_questions', { p_session_id: endedVfr }),
+        row: () => ({ id: q0() }),
+      },
+    ]
+
+    it.each(cases)(
+      '$name refuses after the deadline until the attempt is closed, then serves the old attempt',
+      async ({ call, row }) => {
+        const id = await liveExam('internal_exam', { limit: 60, ageSeconds: 600 })
+        const { error: blocked } = await call()
+        expect(blocked?.message ?? 'no error').toContain(LIVE)
+        const { error: settleErr } = await f.student.rpc('complete_overdue_exam_session', {
+          p_session_id: id,
+        })
+        expect(settleErr).toBeNull()
+        const { data, error } = await call()
+        expect(error).toBeNull()
+        expect(data).toEqual([expect.objectContaining(row())])
+      },
+    )
   })
 
   describe('AC4: finish_quiz_session on an already-ended session', () => {

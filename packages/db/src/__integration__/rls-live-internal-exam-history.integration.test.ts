@@ -247,7 +247,7 @@ describe('live internal exam closes the history tables for the student', () => {
   })
 
   describe('questions table during a live internal exam (#1397 direct explanation read)', () => {
-    const keyFree = 'id, question_text, explanation_text, explanation_image_url'
+    const keyFree = 'id, question_text'
 
     async function ids() {
       return [q(0), q(1), q(2)]
@@ -262,10 +262,9 @@ describe('live internal exam closes the history tables for the student', () => {
       return data ?? []
     }
 
-    it('returns the questions and their explanations when no exam is live', async () => {
+    it('returns the questions when no exam is live', async () => {
       const rows = await directRows(f.student)
       expect(rows.map((r) => r.id).sort()).toEqual((await ids()).sort())
-      expect(rows.map((r) => r.explanation_text)).not.toContain(null)
     })
 
     it('returns no question row to a direct select while an internal exam is live', async () => {
@@ -287,7 +286,7 @@ describe('live internal exam closes the history tables for the student', () => {
       expect(count).toBe(0)
     })
 
-    it('hides the explanation of a flagged question embedded from flagged_questions', async () => {
+    it('hides a flagged question embedded from flagged_questions', async () => {
       const { error: fErr } = await f.admin
         .from('flagged_questions')
         .insert({ student_id: f.studentId, question_id: q(0) })
@@ -296,16 +295,16 @@ describe('live internal exam closes the history tables for the student', () => {
         const embed = () =>
           f.student
             .from('flagged_questions')
-            .select('question_id, questions(id, explanation_text)')
+            .select('question_id, questions(id, question_text)')
             .eq('question_id', q(0))
         const before = await embed()
         expect(before.data).toHaveLength(1)
-        expect(JSON.stringify(before.data)).toContain('explanation')
+        expect(JSON.stringify(before.data)).toContain('question_text')
         expect((before.data?.[0] as { questions: unknown })?.questions).not.toBeNull()
         await liveExam('internal_exam')
         const { data, error } = await embed()
         expect(error).toBeNull()
-        expect(JSON.stringify(data)).not.toContain('explanation')
+        expect(JSON.stringify(data)).not.toContain('question_text')
         expect((data?.[0] as { questions: unknown } | undefined)?.questions ?? null).toBeNull()
       } finally {
         await f.admin
