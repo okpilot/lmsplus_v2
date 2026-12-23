@@ -111,6 +111,40 @@ const REPORTED: Sample[] = [
     name: 'generic select of questions inside quiz_sessions',
     code: read(`supabase.from('quiz_sessions').select<Row>('questions(id)')`),
   },
+  {
+    name: 'quoted questions embed with explanation_text',
+    code: read(`supabase.from('quiz_session_answers').select('id, "questions"(explanation_text)')`),
+  },
+  {
+    name: 'quoted question_id embed with escaped double quotes',
+    code: read(`supabase.from('quiz_session_answers').select("id, \\"question_id\\"(id)")`),
+  },
+  {
+    name: 'quoted aliased inner join in a template',
+    code: read('supabase.from(\'quiz_session_answers\').select(`id, q:"questions"!inner(id)`)'),
+  },
+  {
+    name: 'quoted constraint name embed',
+    code: read(
+      `supabase.from('quiz_session_answers').select('id, "quiz_session_answers_question_id_fkey"(id)')`,
+    ),
+  },
+  {
+    name: 'quoted questions embed with quoted hint',
+    code: read(`supabase.from('quiz_sessions').select('id, "questions"!"fk_2"(id)')`),
+  },
+  {
+    name: 'quoted questions embed with quoted hint and escaped double quotes',
+    code: read(`supabase.from('quiz_sessions').select("id, \\"questions\\"!\\"fk_2\\"(id)")`),
+  },
+  {
+    name: 'questions table with as const and explanation_text',
+    code: read(`supabase.from('questions' as const).select('id, explanation_text')`),
+  },
+  {
+    name: 'questions table with as literal type and star',
+    code: read(`supabase.from('questions' as 'questions').select('*')`),
+  },
 ]
 
 const NOT_REPORTED: Sample[] = [
@@ -179,6 +213,30 @@ const NOT_REPORTED: Sample[] = [
   {
     name: 'filter on a closed column name',
     code: read(`supabase.from('quiz_sessions').select('id').eq('explanation_text', x)`),
+  },
+  {
+    name: 'questions table with as const and a permitted column',
+    code: read(`supabase.from('questions' as const).select('id')`),
+  },
+  {
+    name: 'quoted question_id column alone',
+    code: read(`supabase.from('quiz_session_answers').select('"question_id"')`),
+  },
+  {
+    name: 'quoted question_id column beside another embed',
+    code: read(`supabase.from('quiz_session_answers').select('"question_id", subjects(id)')`),
+  },
+  {
+    name: 'quoted exam_questions embed on quiz_sessions',
+    code: read(`supabase.from('quiz_sessions').select('id, "exam_questions"(id)')`),
+  },
+  {
+    name: 'star on subjects with as const',
+    code: read(`supabase.from('subjects' as const).select('*')`),
+  },
+  {
+    name: 'star on questions_archive with as const',
+    code: read(`supabase.from('questions_archive' as const).select('*')`),
   },
 ]
 
