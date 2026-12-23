@@ -1312,7 +1312,7 @@ verb_noun pattern:
   record_internal_exam_code_emailed ← write, admin-only: stamp `emailed_at = now()` on the code row + audit an admin emailing an internal exam code to a student (SECURITY DEFINER, mig 110; `emailed_at` column + stamp added in mig 20260629000900 / #905); guard set mirrors void_internal_exam_code per security.md rule 11b; no direct client call — callers: Server Actions `sendInternalExamCodeEmail` (one code, legacy or sitting) and `emailSittingCodes` (every sent code of a sitting, chunks of 50, sequential; RPCs in parallel within each chunk), both best-effort after the send
   soft_delete_syllabus_item  ← write, admin-only: soft-delete an easa_subjects/topics/subtopics row, refused while in use, audit syllabus.item_deleted (mig 20261107000100)
   record_login_instructions_sent   ← write, admin-only: stamp `users.login_instructions_sent_at = now()` + `temp_password_expires_at = now() + 7 days` (marker, see `users` columns) on a student/instructor row in the admin's org + audit `user.login_instructions_sent` (SECURITY DEFINER, mig 20260925000100, login-instructions-email feature); guard set mirrors record_internal_exam_code_emailed per security.md rule 11c
-  set_user_identity          ← write, admin-only: name and, when given, date of birth of one live same-org user; the triggers on `users` check and record the change (caller-rights wrapper of `private.set_user_identity`, mig 20261223000100 #2319)
+  set_user_identity          ← write, admin-only: name and date of birth, each when given, of one live same-org user; the triggers on `users` check and record the change (caller-rights wrapper of `private.set_user_identity`, migs 20261223000100, 20261223000300 #2319)
   get_identity_step          ← read, any signed-in user: 'step' | 'exam' | 'done' | NULL for the identity step (SECURITY INVOKER, mig 20261223000100 #2319)
   set_user_enrolments        ← write, admin-only: replace one same-org user's active course enrolments with `p_course_ids` (soft-deletes the rest, inserts missing; `NULL` keeps the current set), audit `user.enrolments_changed`; for a non-admin/instructor target, on every call soft-deletes (`deleted_at`, `active_device_id` NULL) its open `quiz_sessions` and clears `saved_at` of its saved quizzes whose `subject_id` or `config.question_ids` fall outside the final enrolment set (SECURITY DEFINER, mig 20261027000100 #1635, mig 20261028000500 #1637)
   create_student_group       ← write, admin-only: insert an org-scoped group (trimmed name 1-80, description ≤500), audit `student_group.created`; `group_name_taken` on a case-insensitive active-name clash (SECURITY DEFINER, mig 20261115000200 #1776)
@@ -1749,9 +1749,9 @@ Admin-only RPC recording a login-instructions send and the "own password not yet
 
 **Security:** SECURITY DEFINER. No "already sent" guard — a resend re-runs the UPDATE and re-stamps both columns. The RPC does not set or invalidate any password.
 
-##### `set_user_identity(p_user_id, p_full_name, p_date_of_birth DEFAULT NULL)` (migration `20261223000100`, #2319)
+##### `set_user_identity(p_user_id, p_full_name DEFAULT NULL, p_date_of_birth DEFAULT NULL)` (migrations `20261223000100`, `20261223000300`, #2319)
 
-Admin-only write of the name and the date of birth of one user. `public.set_user_identity` is SECURITY INVOKER and calls `private.set_user_identity` (SECURITY DEFINER). A NULL date leaves the stored date and its stamp unchanged. Returns `void`.
+Admin-only write of the name and the date of birth, each when given, of one user. `public.set_user_identity` is SECURITY INVOKER and calls `private.set_user_identity` (SECURITY DEFINER). A NULL name leaves the stored name unchanged. A NULL date leaves the stored date and its stamp unchanged. Returns `void`.
 
 **Tokens:** `not_authenticated`; `not_admin`; `admin_not_found`; `user_not_found` (unknown, deactivated or other organisation); `invalid_input` and `live_exam_in_progress` (an administrator who changes the own row during an own internal exam) from `trg_users_guard_identity`. A date before 1900 raises the CHECK error.
 

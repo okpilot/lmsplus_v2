@@ -3187,7 +3187,7 @@ export type Database = {
       set_user_identity: {
         Args: {
           p_date_of_birth?: string
-          p_full_name: string
+          p_full_name?: string
           p_user_id: string
         }
         Returns: undefined

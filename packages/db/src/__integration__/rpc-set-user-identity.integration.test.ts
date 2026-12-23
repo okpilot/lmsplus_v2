@@ -163,3 +163,89 @@ describe('set_user_identity', () => {
     expect(stored.date_of_birth).toBe('1986-06-06')
   })
 })
+
+// An edit that does not change the name sends none.
+describe('set_user_identity without a name', () => {
+  const callWithoutName = (who: string, date: string | null, userId = targetId) =>
+    (clients[who] as SupabaseClient).rpc('set_user_identity', {
+      p_user_id: userId,
+      p_date_of_birth: date,
+    })
+
+  async function historyRows() {
+    const { data, error } = await admin
+      .from('user_identity_changes')
+      .select('id, field, new_value')
+      .eq('user_id', targetId)
+    expect(error).toBeNull()
+    return data ?? []
+  }
+
+  const rowsSince = async (before: { id: string }[]) => {
+    const known = new Set(before.map((row) => row.id))
+    return (await historyRows())
+      .filter((row) => !known.has(row.id))
+      .map(({ field, new_value }) => ({ field, new_value }))
+  }
+
+  it('keeps the name that the person corrected and records only a new date', async () => {
+    const start = await historyRows()
+    const own = await (clients.target as SupabaseClient)
+      .from('users')
+      .update({ full_name: `Own Correction ${suffix}` })
+      .eq('id', targetId)
+    expect(own.error).toBeNull()
+    expect(await rowsSince(start)).toEqual([
+      { field: 'full_name', new_value: `Own Correction ${suffix}` },
+    ])
+
+    const corrected = await historyRows()
+    const noDate = await callWithoutName('admin', null)
+
+    expect(noDate.error).toBeNull()
+    expect((await target()).full_name).toBe(`Own Correction ${suffix}`)
+    expect(await rowsSince(corrected)).toEqual([])
+
+    const newDate = await callWithoutName('admin', '1977-07-07')
+
+    expect(newDate.error).toBeNull()
+    const stored = await target()
+    expect(stored.full_name).toBe(`Own Correction ${suffix}`)
+    expect(stored.date_of_birth).toBe('1977-07-07')
+    expect(await rowsSince(corrected)).toEqual([
+      { field: 'date_of_birth', new_value: '1977-07-07' },
+    ])
+  })
+
+  it('refuses a blank name and keeps the stored one', async () => {
+    const permitted = await call('admin', 'Kept Before Blank', null)
+    expect(permitted.error).toBeNull()
+
+    const res = await call('admin', '   ', null)
+
+    expect(res.error?.message ?? 'no error').toMatch(/invalid_input/)
+    expect((await target()).full_name).toBe('Kept Before Blank')
+  })
+
+  it('answers user_not_found for an unknown person', async () => {
+    const res = await callWithoutName('admin', null, '00000000-0000-4000-a000-00000000dead')
+
+    expect(res.error?.message ?? 'no error').toMatch(/user_not_found/)
+  })
+
+  it.each([
+    ['an admin of another organisation', 'foreign', /user_not_found/],
+    ['an instructor', 'instructor', /not_admin/],
+    ['a student', 'student', /not_admin/],
+    ['a visitor', 'visitor', /permission denied/],
+    ['a deactivated admin', 'deactivated', /not_admin|admin_not_found/],
+  ])('refuses %s', async (_who, key, reason) => {
+    const permitted = await callWithoutName('admin', '1986-06-06')
+    expect(permitted.error).toBeNull()
+
+    const res = await callWithoutName(key, '1999-09-09')
+
+    expect(res.error?.message ?? 'no error').toMatch(reason)
+    expect((await target()).date_of_birth).toBe('1986-06-06')
+  })
+})

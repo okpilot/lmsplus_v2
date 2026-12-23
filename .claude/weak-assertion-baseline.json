@@ -86,7 +86,6 @@
   "W1:apps/web/components/ui/avatar.test.tsx@45701e954a94ab05#0": "it('marks the root with data-slot=\"avatar\"', () => {",
   "W1:apps/web/components/ui/stat.test.tsx@aa689219d72aea79#0": "it('renders on a card by default', () => {",
   "W1:apps/web/lib/auth/password-pending-marker.integration.test.ts@acfa494198c9268a#0": "it('leaves a soft-deleted user untouched', async () => {",
-  "W1:apps/web/lib/consent/consent-gate.test.ts@4369f94037ef2e3d#0": "it('redirects to consent-refresh when the cookie belongs to a different user', () => {",
   "W1:apps/web/lib/design/scale-groups.test.ts@dfcd1fa83d47cc30#0": "it.each([",
   "W1:apps/web/lib/queries/quiz-report.integration.test.ts@192334b5c55b7888#0": "it('returns non-null for the authenticated students own completed session', async () => {",
   "W1:packages/db/src/__integration__/prune-passed-entries.integration.test.ts@4d22727d5134fb90#0": "it('AC-35: Start and Close also prune', async () => {",

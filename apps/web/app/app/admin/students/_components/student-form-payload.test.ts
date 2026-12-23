@@ -138,3 +138,38 @@ describe('submitHint', () => {
     expect(submitHint(true, false)).toBe('Not available: fill in the full name.')
   })
 })
+
+// An edit writes only what staff changed, so that a newer value of the row stays.
+describe('an edit from the loaded row', () => {
+  it('leaves an unchanged name out of the edit, and the edit can be saved', () => {
+    const payload = edit({ fullName: 'Alice' })
+
+    expect(payload.full_name).toBeUndefined()
+    expect(canSubmitStudent(payload, true)).toBe(true)
+  })
+
+  it.each([
+    ['typed in the form', 'Alice', 'Alice '],
+    ['stored in the row', 'Alice ', 'Alice'],
+  ])('counts one added space %s as no change of the name', (_where, storedName, typed) => {
+    const student = { ...STUDENT, full_name: storedName }
+
+    expect(edit({ student, fullName: typed }).full_name).toBeUndefined()
+  })
+
+  it.each([
+    ['no name', null],
+    ['a blank name', '   '],
+  ])('sends the typed name for a row with %s, and blocks an empty one', (_what, storedName) => {
+    const student = { ...STUDENT, full_name: storedName } as StudentRow
+
+    expect(edit({ student, fullName: 'Typed' }).full_name).toBe('Typed')
+    expect(canSubmitStudent(edit({ student, fullName: '' }), true)).toBe(false)
+  })
+
+  it('leaves out a date that was changed and then changed back', () => {
+    const payload = edit({ dateOfBirth: DATE, dateOfBirthEdited: true })
+
+    expect(payload.date_of_birth).toBeUndefined()
+  })
+})

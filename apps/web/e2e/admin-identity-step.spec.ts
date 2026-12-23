@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { createClient } from '@supabase/supabase-js'
 import { cleanupIdentityUsers, E2E_IDENTITY_EMAIL_PREFIX } from './helpers/identity-user-cleanup'
 import { getAdminClient } from './helpers/supabase'
 
@@ -32,6 +33,84 @@ async function createStudentAsStaff(page: Page, email: string, name: string) {
 test.describe('Identity of a student', () => {
   test.afterEach(async () => {
     await cleanupIdentityUsers()
+  })
+
+  test('a name that the student corrected stays when staff save a course from an old list', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    const stamp = Date.now()
+    const email = `${E2E_IDENTITY_EMAIL_PREFIX}old-row-${stamp}@lmsplus.local`
+    const name = `E2E Old Row ${stamp}`
+    const corrected = `${name} Corrected`
+    const studentId = await createStudentAsStaff(page, email, name)
+    const admin = getAdminClient()
+    const authorsOfChanges = async () => {
+      const { data, error } = await admin
+        .from('user_identity_changes')
+        .select('field, changed_by')
+        .eq('user_id', studentId)
+      if (error) throw new Error(error.message)
+      return data
+    }
+
+    // Staff open the list and the dialog before the correction: the dialog holds the old row.
+    await page.goto('/app/admin/students')
+    await expect(page).toHaveURL(/\/app\/admin\/students$/)
+    await page
+      .getByRole('row')
+      .filter({ hasText: name })
+      .getByRole('button', { name: 'Edit student' })
+      .click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel('Full name')).toHaveValue(name)
+
+    const student = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '',
+      { auth: { persistSession: false } },
+    )
+    const signIn = await student.auth.signInWithPassword({ email, password: PASSWORD })
+    if (signIn.error) throw new Error(`student sign-in: ${signIn.error.message}`)
+    const own = await student.from('users').update({ full_name: corrected }).eq('id', studentId)
+    if (own.error) throw new Error(`student correction: ${own.error.message}`)
+    const ownChange = [{ field: 'full_name', changed_by: studentId }]
+    expect(await authorsOfChanges()).toEqual(ownChange)
+
+    // The shared cleanup of this file does not remove enrolments.
+    try {
+      // Any course serves: the student has none, so the first box of the group is a change.
+      const course = dialog.getByRole('group', { name: 'Courses' }).getByRole('checkbox').first()
+      await expect(course).not.toBeChecked()
+      await course.check()
+      await dialog.getByRole('button', { name: 'Save Changes' }).click()
+      await expect(page.getByText('Student updated')).toBeVisible({ timeout: 10_000 })
+
+      const enrolled = await admin
+        .from('course_enrolments')
+        .select('id')
+        .eq('user_id', studentId)
+        .is('deleted_at', null)
+      if (enrolled.error) throw new Error(enrolled.error.message)
+      expect(enrolled.data).toHaveLength(1)
+      const stored = await admin.from('users').select('full_name').eq('id', studentId).single()
+      if (stored.error) throw new Error(stored.error.message)
+      expect(stored.data.full_name).toBe(corrected)
+      expect(await authorsOfChanges()).toEqual(ownChange)
+
+      await page.goto(`/app/admin/dashboard/students/${studentId}`)
+      await expect(page).toHaveURL(new RegExp(`/app/admin/dashboard/students/${studentId}$`))
+      // The change list has one change of the name: the one of the student.
+      await expect(page.getByRole('row').filter({ hasText: 'Full name' })).toHaveCount(1)
+    } finally {
+      const removed = await admin
+        .from('course_enrolments')
+        .update({ deleted_at: new Date().toISOString() })
+        .eq('user_id', studentId)
+        .is('deleted_at', null)
+        .select('id')
+      if (removed.error) console.error('enrolment cleanup:', removed.error.message)
+    }
   })
 
   test('a new student confirms and corrects the data, and staff see both changes', async ({

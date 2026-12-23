@@ -64,7 +64,7 @@ function mockRpcs({ identity = null, courses = null }: Record<string, string | n
 
 const callsOf = (name: string) => mockRpc.mock.calls.filter((call) => call[0] === name)
 
-const ROLE_NOT_SAVED = 'Name and date of birth were saved, but the role was not.'
+const ROLE_NOT_SAVED = 'The role was not saved. Save again.'
 
 // ---- Tests ----------------------------------------------------------------
 
@@ -260,6 +260,25 @@ describe('updateStudent', () => {
         ],
       ])
       expect(mockFrom.mock.results[0]?.value.update).toHaveBeenCalledWith({ role: 'student' })
+    })
+
+    it('saves the role and the courses of an edit without a name, and sends no name', async () => {
+      mockAdmin()
+      buildUpdateChain()
+      mockRpcs()
+      const courseIds = ['c0a5e000-0000-4000-8000-000000000002']
+
+      const result = await updateStudent({ id: VALID_UUID, role: 'student', course_ids: courseIds })
+
+      expect(result).toEqual({ success: true })
+      expect(callsOf('set_user_identity')).toHaveLength(1)
+      expect(callsOf('set_user_identity')[0]?.[1].p_user_id).toBe(VALID_UUID)
+      expect(callsOf('set_user_identity')[0]?.[1].p_full_name).toBeUndefined()
+      expect(mockFrom.mock.results[0]?.value.update).toHaveBeenCalledWith({ role: 'student' })
+      expect(mockRpc).toHaveBeenCalledWith('set_user_enrolments', {
+        p_user_id: VALID_UUID,
+        p_course_ids: courseIds,
+      })
     })
 
     it('refuses a date for a role other than student', async () => {

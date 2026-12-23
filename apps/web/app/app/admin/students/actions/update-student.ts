@@ -8,7 +8,7 @@ import { requireAdmin } from '@/lib/auth/require-admin'
 import { setUserCourses } from './set-user-courses'
 import { setUserIdentity } from './set-user-identity'
 
-const ROLE_NOT_SAVED = 'Name and date of birth were saved, but the role was not.'
+const ROLE_NOT_SAVED = 'The role was not saved. Save again.'
 
 async function saveRole(opts: { id: string; role: string; organizationId: string }) {
   const { data, error } = await adminClient

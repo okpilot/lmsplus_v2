@@ -20,15 +20,16 @@ let orgId: string
 let adminId: string
 let changedId: string
 let renamedId: string
+let keptId: string
 
-async function createConfirmedStudent(tag: string) {
+async function createConfirmedStudent(tag: string, fullName = 'Old Name') {
   const id = await createTestUser({
     admin,
     orgId,
     email: `int-updid-${tag}-${suffix}@test.local`,
     password,
     role: 'student',
-    fullName: 'Old Name',
+    fullName,
   })
   const { error } = await admin
     .from('users')
@@ -63,10 +64,11 @@ beforeAll(async () => {
   adminId = await createTestUser({ admin, orgId, email: adminEmail, password, role: 'admin' })
   changedId = await createConfirmedStudent('changed')
   renamedId = await createConfirmedStudent('renamed')
+  keptId = await createConfirmedStudent('kept', 'Name Of The Row')
 })
 
 afterAll(async () => {
-  await cleanupTestData({ admin, orgId, userIds: [adminId, changedId, renamedId] })
+  await cleanupTestData({ admin, orgId, userIds: [adminId, changedId, renamedId, keptId] })
 })
 
 describe('staff editing the name and date of birth of a student', () => {
@@ -90,6 +92,22 @@ describe('staff editing the name and date of birth of a student', () => {
       { field: 'date_of_birth', new_value: '1991-06-07', changed_by: adminId },
       { field: 'full_name', new_value: 'New Name', changed_by: adminId },
     ])
+  })
+
+  it('keeps the stored name when an edit of the role has no name', async () => {
+    await signInAs(adminEmail, password)
+
+    const result = await updateStudent({ id: keptId, role: 'instructor' })
+
+    expect(result).toEqual({ success: true })
+    const { data, error } = await admin
+      .from('users')
+      .select('full_name, role')
+      .eq('id', keptId)
+      .single()
+    expect(error).toBeNull()
+    expect(data).toEqual({ full_name: 'Name Of The Row', role: 'instructor' })
+    expect(await history(keptId)).toEqual([])
   })
 
   it('keeps the confirmation when only the name changes', async () => {
