@@ -8,7 +8,7 @@ export const GUARD = join(dirname(fileURLToPath(import.meta.url)), 'check-define
 export const MP = '--base-merge-parent'
 export const LIST = 'packages/db/src/__integration__/definer-in-public.known.ts'
 
-/** The list file as the repo writes it: one quoted name on each line. */
+/** A list file with one quoted name on each line. It ends with `as const`; the real file does not, and the guard reads both. */
 export function listFile(names) {
   const body = names.map((n) => `  '${n}',\n`).join('')
   return `export const KNOWN_PUBLIC_DEFINER_FUNCTIONS = [\n${body}] as const\n`

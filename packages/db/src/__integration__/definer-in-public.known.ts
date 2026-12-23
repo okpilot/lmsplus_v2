@@ -1,4 +1,4 @@
-/** The definer functions that may stay in `public` for now. A name is only ever deleted here: CHK-DB-12 fails a new one. */
+/** The definer functions that may stay in `public`. A name is only ever deleted here: CHK-DB-12 fails a new one. */
 export const KNOWN_PUBLIC_DEFINER_FUNCTIONS = [
   '_grade_record_diagram_label',
   '_grade_record_dialog_fill',
