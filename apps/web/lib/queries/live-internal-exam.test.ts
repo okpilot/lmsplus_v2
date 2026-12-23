@@ -213,6 +213,18 @@ describe('getLiveInternalExamState', () => {
     })
   })
 
+  // The server accepts answers until the limit plus 30 s of grace.
+  it.each([
+    [3620, false],
+    [3640, true],
+  ])('reads an attempt %i s into a 3600 s limit as overdue: %s', async (age, expected) => {
+    const c = setup(live, rowOf({ ...within, started_at: ago(age) }))
+
+    await expect(
+      getLiveInternalExamState(c, AbortSignal.timeout(10_000), USER_ID),
+    ).resolves.toEqual({ sessionId: 's-1', overdue: expected })
+  })
+
   it('treats an extension that moves the deadline past now as not overdue', async () => {
     const c = setup(live, rowOf({ ...overdue, extra_seconds: 1800 }))
 

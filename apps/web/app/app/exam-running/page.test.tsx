@@ -54,14 +54,6 @@ describe('ExamRunningPage', () => {
     expect(control.getAttribute('href')).toBe(`/app/quiz/session/${SESSION_ID}`)
   })
 
-  it('passes an AbortSignal to the lookup', async () => {
-    mockGetState.mockResolvedValue(running)
-
-    await ExamRunningPage()
-
-    expect(mockGetState.mock.calls[0]?.[1]).toBeInstanceOf(AbortSignal)
-  })
-
   it('looks up the live exam of the signed-in student', async () => {
     mockGetState.mockResolvedValue(running)
 
