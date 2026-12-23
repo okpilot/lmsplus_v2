@@ -162,6 +162,13 @@
         ".claude/hooks/check-migration-immutable.repo.test.mjs"
       ]
     },
+    ".claude/hooks/check-definer-list.mjs": {
+      "base": "check-definer-list",
+      "suites": [
+        ".claude/hooks/check-definer-list.test.mjs",
+        ".claude/hooks/check-definer-list.repo.test.mjs"
+      ]
+    },
     ".claude/hooks/check-migration-name.mjs": {
       "base": "check-migration-name",
       "suites": [

@@ -1,0 +1,214 @@
+{
+  "_": "Every expectRed set below was derived by executing the mutation against a scratch copy of all suites and reading the actual TAP failures; none is predicted.",
+  "target": ".claude/hooks/check-definer-list.mjs",
+  "suites": [
+    ".claude/hooks/check-definer-list.test.mjs",
+    ".claude/hooks/check-definer-list.repo.test.mjs"
+  ],
+  "mutations": [
+    {
+      "id": "check-definer-list-always-passes",
+      "find": "  return findings.length > 0 ? 1 : 0",
+      "replace": "  return 0",
+      "expectRed": [
+        "fails a pull request that adds a name to the list",
+        "fails a pull request that replaces a name on the list with a new one",
+        "fails a pull request that deletes the list file",
+        "fails when the merge brings back a name that master removed",
+        "fails a new name with --base master",
+        "fails a new name when the guard runs from a subfolder",
+        "reads names that hold digits and a leading underscore",
+        "fails a new name under a head comment"
+      ]
+    },
+    {
+      "id": "check-definer-list-always-blocks",
+      "find": "  return findings.length > 0 ? 1 : 0",
+      "replace": "  return 1",
+      "expectRed": [
+        "passes a pull request that removes a name from the list",
+        "passes a pull request that leaves the list unchanged",
+        "passes when the base has no list file, the first pull request",
+        "passes when master removed a name after the branch point and the pull request keeps the file",
+        "reads a list that holds names on one line",
+        "reads a list with a trailing comma, double quotes and a type annotation",
+        "reads a list under a head comment, as in the real file"
+      ]
+    },
+    {
+      "id": "usage-error-passes",
+      "find": "    stderr.write(`${USAGE}\\n`)\n    return 2",
+      "replace": "    stderr.write(`${USAGE}\\n`)\n    return 0",
+      "expectRed": [
+        "exits 2 with usage when no flag is given",
+        "exits 2 when --base has no ref",
+        "exits 2 on an unknown flag",
+        "exits 2 when --base-merge-parent is combined with --base"
+      ]
+    },
+    {
+      "id": "could-not-run-swallowed",
+      "find": "${e.message}\\n${USAGE}\\n`)\n    return 2",
+      "replace": "${e.message}\\n${USAGE}\\n`)\n    return 0",
+      "expectRed": [
+        "exits 2 on a checkout with no second parent",
+        "exits 2 when --base names a ref that does not exist",
+        "exits 2 when the list holds a spread",
+        "exits 2 when the list holds a comment",
+        "exits 2 when the list holds a call or other code",
+        "exits 2 when code follows the list",
+        "exits 2 when a commented-out copy of the old list follows a list with a new name"
+      ]
+    },
+    {
+      "id": "absent-base-list-graded",
+      "find": "  if (!before) return []",
+      "replace": "  if (!before) return grade([], after)",
+      "expectRed": ["passes when the base has no list file, the first pull request"]
+    },
+    {
+      "id": "deleted-list-passes",
+      "find": "  if (!after) return [`${LIST}: keep the file; an empty list is the end state (R-FN-02)`]",
+      "replace": "  if (!after) return []",
+      "expectRed": ["fails a pull request that deletes the list file"]
+    },
+    {
+      "id": "only-length-compared",
+      "find": "    .filter((name) => !before.includes(name))",
+      "replace": "    .filter((name) => after.length > before.length && !before.includes(name))",
+      "expectRed": ["fails a pull request that replaces a name on the list with a new one"]
+    },
+    {
+      "id": "base-names-that-left-reported",
+      "find": "  return after\n    .filter((name) => !before.includes(name))",
+      "replace": "  return [...after, ...before]\n    .filter((name) => !before.includes(name) || !after.includes(name))",
+      "expectRed": ["passes a pull request that removes a name from the list"]
+    },
+    {
+      "id": "pr-tip-graded-instead-of-merge",
+      "find": "namesAt('HEAD')",
+      "replace": "namesAt(opts.mode === 'merge-parent' ? 'HEAD^2' : 'HEAD')",
+      "expectRed": [
+        "passes when master removed a name after the branch point and the pull request keeps the file"
+      ]
+    },
+    {
+      "id": "full-tree-dropped",
+      "find": "'--full-tree', ",
+      "replace": "",
+      "expectRed": ["fails a new name when the guard runs from a subfolder"]
+    },
+    {
+      "id": "code-after-list-accepted",
+      "find": "(?: as const)?;?\\s*$/",
+      "replace": "/",
+      "expectRed": [
+        "exits 2 when code follows the list",
+        "exits 2 when a commented-out copy of the old list follows a list with a new name"
+      ]
+    },
+    {
+      "id": "item-not-checked",
+      "find": "    if (!name) throw new Error(`${LIST} holds an item that is not a quoted name: ${item}`)\n",
+      "replace": "",
+      "expectRed": [
+        "exits 2 when the list holds a comment",
+        "exits 2 when the list holds a call or other code"
+      ]
+    },
+    {
+      "id": "unquoted-items-skipped",
+      "find": "  return items.map((item) => {",
+      "replace": "  return items.filter((item) => /^['\"]/.test(item)).map((item) => {",
+      "expectRed": [
+        "exits 2 when the list holds a comment",
+        "exits 2 when the list holds a call or other code"
+      ]
+    },
+    {
+      "id": "as-const-refused",
+      "find": "(?: as const)?",
+      "replace": "",
+      "expectRed": [
+        "fails a pull request that adds a name to the list",
+        "fails a pull request that replaces a name on the list with a new one",
+        "passes a pull request that removes a name from the list",
+        "passes a pull request that leaves the list unchanged",
+        "passes when the base has no list file, the first pull request",
+        "fails a pull request that deletes the list file",
+        "passes when master removed a name after the branch point and the pull request keeps the file",
+        "fails when the merge brings back a name that master removed",
+        "fails a new name with --base master",
+        "fails a new name when the guard runs from a subfolder",
+        "reads a list that holds names on one line",
+        "reads a list with a trailing comma, double quotes and a type annotation",
+        "reads names that hold digits and a leading underscore",
+        "reads a list under a head comment, as in the real file",
+        "fails a new name under a head comment"
+      ]
+    },
+    {
+      "id": "type-annotation-refused",
+      "find": "(?:: (?:readonly )?string\\[\\])?",
+      "replace": "",
+      "expectRed": ["reads a list with a trailing comma, double quotes and a type annotation"]
+    },
+    {
+      "id": "double-quotes-refused",
+      "find": "(['\"])",
+      "replace": "(['])",
+      "expectRed": ["reads a list with a trailing comma, double quotes and a type annotation"]
+    },
+    {
+      "id": "trailing-comma-refused",
+      "find": "  if (items.at(-1) === '') items.pop()\n",
+      "replace": "",
+      "expectRed": [
+        "fails a pull request that adds a name to the list",
+        "fails a pull request that replaces a name on the list with a new one",
+        "passes a pull request that removes a name from the list",
+        "passes a pull request that leaves the list unchanged",
+        "passes when the base has no list file, the first pull request",
+        "fails a pull request that deletes the list file",
+        "passes when master removed a name after the branch point and the pull request keeps the file",
+        "fails when the merge brings back a name that master removed",
+        "fails a new name with --base master",
+        "fails a new name when the guard runs from a subfolder",
+        "reads a list that holds names on one line",
+        "reads a list with a trailing comma, double quotes and a type annotation",
+        "reads names that hold digits and a leading underscore",
+        "reads a list under a head comment, as in the real file",
+        "fails a new name under a head comment"
+      ]
+    },
+    {
+      "id": "digits-refused",
+      "find": "(\\w+)",
+      "replace": "([a-z_]+)",
+      "expectRed": ["reads names that hold digits and a leading underscore"]
+    },
+    {
+      "id": "leading-underscore-refused",
+      "find": "(\\w+)",
+      "replace": "([a-z]\\w*)",
+      "expectRed": ["reads names that hold digits and a leading underscore"]
+    },
+    {
+      "id": "start-anchor-dropped",
+      "find": "/^\\s*(?:\\/\\*",
+      "replace": "/(?:\\/\\*",
+      "expectRed": [
+        "exits 2 when a commented-out copy of the old list follows a list with a new name"
+      ]
+    },
+    {
+      "id": "head-comment-refused",
+      "find": "(?:\\/\\*(?:(?!\\*\\/)[\\s\\S])*\\*\\/\\s*)?",
+      "replace": "",
+      "expectRed": [
+        "reads a list under a head comment, as in the real file",
+        "fails a new name under a head comment"
+      ]
+    }
+  ]
+}
