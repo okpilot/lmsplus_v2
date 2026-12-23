@@ -502,7 +502,7 @@
 | SI | public-functions-deactivated-student-instructor-admin-live-token | MEDIUM | deactivated-roles-all-rpcs.spec.ts | BLOCKED | #2251 | soft-delete-bypass |
 | SJ | get_report_correct_options-get_report_answer_keys-get_report_explanations-own-deleted-session | LOW | rpc-report-readers-deleted-session.spec.ts | BLOCKED |  | soft-delete-bypass |
 | SK | private-live_exam_mode-postgrest-graphql-accessible_subject_ids-postgrest-direct-call | MEDIUM | private-schema-not-exposed.spec.ts | BLOCKED | #2251 | privilege-escalation |
-| SO | questions-seven-key-columns-select-filter-order-student-anon-select-star | HIGH | questions-key-columns-direct-read.spec.ts | BLOCKED | #2310 | answer-oracle |
+| SO | questions-seven-key-columns-select-filter-order-embed-student-anon-select-star | HIGH | questions-key-columns-direct-read.spec.ts | BLOCKED | #2310 | answer-oracle |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 

@@ -3,10 +3,12 @@
  *
  * R-ASSESS-02: a signed-in user cannot read a key column. Vector EE covers
  * `.select('correct_option_id')` only. This spec covers all seven key columns and the
- * filter and order forms, which would give a yes/no oracle on the key.
+ * filter, order and embed forms. The filter and order forms would give a yes/no oracle on
+ * the key. The embed form would give the key itself.
  *
- * Control arm: the same student reads the target row, and filters and orders it on a
- * readable column. So a 42501 comes from the column grant, not from the row gate.
+ * Control arm: the same student reads the target row, filters and orders it on a readable
+ * column, and embeds a readable column. So a 42501 comes from the column grant, not from the
+ * row gate or the embed. The embed control proves only that the embed is permitted.
  * A service-role read of each column on the target row proves the column exists. Each
  * refusal is a 42501 error, never an empty list. The target row holds a populated
  * correct_option_id (the populated value is checked in the last test).
@@ -30,6 +32,9 @@ const KEY_COLUMNS = [
   'ordering_items',
   'diagram_config',
 ] as const
+
+/** Two of the tables that reference `questions` and that a student can read. The right is on the column of `questions`. */
+const EMBED_SOURCES = ['quiz_session_answers', 'student_responses'] as const
 
 const PERMISSION_DENIED = '42501'
 
@@ -111,6 +116,23 @@ test.describe('Red Team: answer key columns of questions closed to client roles 
       expect(data).toBeNull()
       expect(error?.code).toBe(PERMISSION_DENIED)
     })
+  }
+
+  for (const source of EMBED_SOURCES) {
+    test(`${source}: a signed-in student can embed the question text`, async () => {
+      const { error } = await student.from(source).select('question_id, questions(question_text)')
+      expect(error).toBeNull()
+    })
+
+    for (const column of KEY_COLUMNS) {
+      test(`${source}: a signed-in student cannot embed ${column}`, async () => {
+        const { data, error } = await student
+          .from(source)
+          .select(`question_id, questions(${column})`)
+        expect(data).toBeNull()
+        expect(error?.code).toBe(PERMISSION_DENIED)
+      })
+    }
   }
 
   test('the target row holds a key, and a signed-in student cannot select every column', async () => {
