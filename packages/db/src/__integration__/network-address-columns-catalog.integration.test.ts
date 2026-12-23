@@ -56,7 +56,7 @@ function linesFrom(sql: string): string[] {
 }
 
 describe('columns for a network address, a browser name or a device id', () => {
-  it('stand only in the event log and the consent log', () => {
+  it('are only the permitted five', () => {
     expect(linesFrom(ADDRESS_COLUMNS_SQL)).toEqual([...PERMITTED].sort())
   })
 
