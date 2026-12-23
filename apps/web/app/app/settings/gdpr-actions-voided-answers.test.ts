@@ -19,7 +19,7 @@ import { exportMyData } from './gdpr-actions'
 
 const USER_ID = 'aaaaaaaa-0000-4000-a000-000000000001'
 const NOTE =
-  'Your answers in a cancelled exam are listed under voided_exam_answers without the result of each answer. Your training organisation can give you the rest.'
+  'The result of a cancelled exam is not listed: not with your answers under voided_exam_answers, and not in your events. Your training organisation can give you the rest.'
 
 const VOIDED_ROWS = [
   {
@@ -75,6 +75,7 @@ const PAYLOAD = {
   exported_at: '2026-03-27T10:00:00.000Z',
   warnings: [],
   user: { id: USER_ID },
+  quiz_sessions: [{ id: 'eeeeeeee-0000-4000-a000-000000000006', voided_at: null }],
   quiz_answers: QUIZ_ANSWERS,
   student_responses: RESPONSES,
 }

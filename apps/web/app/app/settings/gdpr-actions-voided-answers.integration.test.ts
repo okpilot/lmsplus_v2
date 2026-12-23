@@ -1,4 +1,4 @@
-// The own export lists the answers of a voided attempt without right or wrong (R-ASSESS-04).
+// The own export lists no result of a voided attempt; the staff export keeps it (R-ASSESS-04, R-ASSESS-08).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   cleanupReferenceData,
@@ -12,15 +12,21 @@ import {
   seedReferenceData,
   signInAs,
 } from '@/lib/integration-support/harness'
+import { exportStudentData } from '../admin/students/actions/export-student-data'
 import { exportMyData } from './gdpr-actions'
+
+const NOTE =
+  'The result of a cancelled exam is not listed: not with your answers under voided_exam_answers, and not in your events. Your training organisation can give you the rest.'
 
 const admin = getAdminClient()
 const suffix = fixtureSuffix()
 const password = 'test-pass-123'
 const email = `int-gdpr-void-${suffix}@test.local`
+const adminEmail = `int-gdpr-void-adm-${suffix}@test.local`
 
 let orgId = ''
 let studentId = ''
+let adminId = ''
 let refs: ReferenceIds | null = null
 let questionIds: string[] = []
 let voidedId = ''
@@ -56,6 +62,17 @@ async function seedAttempt(mode: 'internal_exam' | 'quick_quiz', subjectId: stri
     .from('student_responses')
     .insert({ ...row, organization_id: orgId, student_id: studentId })
   if (response.error) throw new Error(`response: ${response.error.message}`)
+  // The result event, in the shape the finish of an attempt writes it.
+  const event = await admin.from('audit_events').insert({
+    organization_id: orgId,
+    actor_id: studentId,
+    actor_role: 'student',
+    event_type: mode === 'internal_exam' ? 'internal_exam.completed' : 'quiz_session.completed',
+    resource_type: 'quiz_session',
+    resource_id: sessionId,
+    metadata: { score: 100, correct_count: 1, passed: true },
+  })
+  if (event.error) throw new Error(`event: ${event.error.message}`)
   return sessionId
 }
 
@@ -63,6 +80,7 @@ describe('exportMyData with a voided attempt (integration)', () => {
   beforeAll(async () => {
     orgId = await createTestOrg({ admin, name: `gdpr void ${suffix}`, slug: `gdpr-void-${suffix}` })
     studentId = await createTestUser({ admin, orgId, email, password, role: 'student' })
+    adminId = await createTestUser({ admin, orgId, email: adminEmail, password, role: 'admin' })
     refs = await seedReferenceData({
       admin,
       subjectCode: `GV_${suffix}`,
@@ -92,7 +110,8 @@ describe('exportMyData with a voided attempt (integration)', () => {
   })
 
   afterAll(async () => {
-    if (orgId) await cleanupTestData({ admin, orgId, userIds: [studentId].filter(Boolean) })
+    if (orgId)
+      await cleanupTestData({ admin, orgId, userIds: [studentId, adminId].filter(Boolean) })
     if (refs) await cleanupReferenceData({ admin, refs: [refs] })
   })
 
@@ -115,6 +134,30 @@ describe('exportMyData with a voided attempt (integration)', () => {
     expect(data.student_responses.map((r) => [r.session_id, r.is_correct])).toEqual([
       [normalId, true],
     ])
-    expect(data.notes).toHaveLength(1)
+    expect(data.notes).toEqual([NOTE])
+  })
+
+  it('lists no result event of the voided attempt in the own export', async () => {
+    await signInAs(email, password)
+
+    const result = await exportMyData()
+
+    expect(result.success).toBe(true)
+    if (!result.success) throw new Error(result.error)
+    const events = result.data.audit_events
+    const ofAttempts = events.filter((e) => [voidedId, normalId].includes(e.resource_id ?? ''))
+    expect(ofAttempts.map((e) => e.resource_id)).toEqual([normalId])
+  })
+
+  it('lists the result event of the voided attempt and no note in the staff export', async () => {
+    await signInAs(adminEmail, password)
+
+    const result = await exportStudentData({ userId: studentId })
+
+    expect(result.success).toBe(true)
+    if (!result.success) throw new Error(result.error)
+    const events = result.data.audit_events.filter((e) => e.resource_id === voidedId)
+    expect(events.map((e) => e.event_type)).toEqual(['internal_exam.completed'])
+    expect(result.data).not.toHaveProperty('notes')
   })
 })

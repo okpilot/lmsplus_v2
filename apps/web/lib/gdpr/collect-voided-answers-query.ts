@@ -7,7 +7,7 @@ type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 type VoidedAnswer = NonNullable<GdprExportPayload['voided_exam_answers']>[number]
 
 const VOIDED_ANSWERS_NOTE =
-  'Your answers in a cancelled exam are listed under voided_exam_answers without the result of each answer. Your training organisation can give you the rest.'
+  'The result of a cancelled exam is not listed: not with your answers under voided_exam_answers, and not in your events. Your training organisation can give you the rest.'
 
 async function fetchOwnVoidedAnswers(supabase: SupabaseClient) {
   const { data, error } = await fetchAllRpcRows({
@@ -32,18 +32,26 @@ async function fetchOwnVoidedAnswers(supabase: SupabaseClient) {
 
 /**
  * Adds the caller's own answers of voided exam attempts to the caller's own export, without the
- * result of each answer (R-ASSESS-04). A failed read adds a warning and an empty section.
+ * result of each answer (R-ASSESS-04). An export with a voided attempt or its answers gets the note.
+ * A failed read adds a warning and an empty section.
  */
 export async function addOwnVoidedAnswers(
   supabase: SupabaseClient,
   payload: GdprExportPayload,
 ): Promise<GdprExportPayload> {
   const { answers, error } = await fetchOwnVoidedAnswers(supabase)
+  const hasVoidedAttempt = payload.quiz_sessions.some((s) => s.voided_at !== null)
+  const notes = [VOIDED_ANSWERS_NOTE]
   if (error) {
     console.error('[addOwnVoidedAnswers] get_own_voided_answers failed:', error.message)
     const warning = { section: 'voided_exam_answers', message: SECTION_FAILED_MESSAGE }
-    return { ...payload, voided_exam_answers: [], warnings: [...payload.warnings, warning] }
+    return {
+      ...payload,
+      voided_exam_answers: [],
+      warnings: [...payload.warnings, warning],
+      ...(hasVoidedAttempt && { notes }),
+    }
   }
-  if (answers.length === 0) return payload
-  return { ...payload, voided_exam_answers: answers, notes: [VOIDED_ANSWERS_NOTE] }
+  if (answers.length === 0 && !hasVoidedAttempt) return payload
+  return { ...payload, voided_exam_answers: answers, notes }
 }

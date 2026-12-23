@@ -9,12 +9,18 @@ type RpcCall = { rpc: unknown[]; order: unknown[][]; range: unknown[][] }
 const FN = 'get_own_voided_answers'
 const NO_COUNT_OR_PAGE = { order: [], range: [] }
 const EARLIER_WARNING = { section: 'fsrs_cards', message: 'earlier failure' }
+const SESSIONS_WARNING = { section: 'quiz_sessions', message: 'sessions could not be read' }
+const NOTE =
+  'The result of a cancelled exam is not listed: not with your answers under voided_exam_answers, and not in your events. Your training organisation can give you the rest.'
+const NOT_VOIDED = { id: 'sess-0', voided_at: null }
+const VOIDED = { id: 'sess-1', voided_at: '2026-03-27T09:30:00Z' }
 
 function payload() {
   return {
     exported_at: '2026-03-27T10:00:00.000Z',
     warnings: [EARLIER_WARNING],
     user: { id: 'user-1' },
+    quiz_sessions: [NOT_VOIDED],
     quiz_answers: [{ question_id: 'q-9', is_correct: true }],
   } as unknown as GdprExportPayload
 }
@@ -38,6 +44,14 @@ function rpcRow(n: number) {
 function exportedRow(n: number) {
   const { row_id: _rowId, is_correct: _isCorrect, ...rest } = rpcRow(n)
   return rest
+}
+
+/** A payload that lists one voided attempt beside one that is not voided. */
+function voidedPayload() {
+  return {
+    ...payload(),
+    quiz_sessions: [NOT_VOIDED, VOIDED],
+  } as unknown as GdprExportPayload
 }
 
 /** Chain recorder: each `rpc` call takes the next result and records its `order` and `range` calls. */
@@ -84,7 +98,7 @@ describe('addOwnVoidedAnswers', () => {
     expect(result).toEqual({
       ...payload(),
       voided_exam_answers: [exportedRow(1), exportedRow(2)],
-      notes: [expect.stringContaining('voided_exam_answers')],
+      notes: [NOTE],
     })
   })
 
@@ -163,6 +177,47 @@ describe('addOwnVoidedAnswers', () => {
       expect(consoleError).toHaveBeenCalledOnce()
     },
   )
+
+  it('lists an empty section and the note when a voided attempt has no answers', async () => {
+    const { client } = makeClient([{ data: [], error: null }])
+
+    const result = await addOwnVoidedAnswers(client, voidedPayload())
+
+    expect(result).toEqual({ ...voidedPayload(), voided_exam_answers: [], notes: [NOTE] })
+  })
+
+  it('keeps the note when the answers of a voided attempt cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { client } = makeClient([{ data: null, error: { message: 'db detail' } }])
+
+    const result = await addOwnVoidedAnswers(client, voidedPayload())
+
+    expect(result).toEqual({
+      ...voidedPayload(),
+      voided_exam_answers: [],
+      notes: [NOTE],
+      warnings: [
+        EARLIER_WARNING,
+        {
+          section: 'voided_exam_answers',
+          message: expect.stringContaining('could not be exported in full'),
+        },
+      ],
+    })
+  })
+
+  it('adds no section, note or warning when the sessions could not be read and no voided answer exists', async () => {
+    const given = {
+      ...payload(),
+      quiz_sessions: [],
+      warnings: [SESSIONS_WARNING],
+    } as unknown as GdprExportPayload
+    const { client } = makeClient([{ data: [], error: null }])
+
+    const result = await addOwnVoidedAnswers(client, given)
+
+    expect(result).toEqual(given)
+  })
 
   it('does not change the payload object it receives', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
