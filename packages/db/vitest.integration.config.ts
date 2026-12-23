@@ -16,6 +16,7 @@ export default defineConfig({
     // confirm every helper still keys its seed rows uniquely.
     environment: 'node',
     globals: true,
+    globalSetup: ['./src/__integration__/require-local-database.ts'],
     testTimeout: 30_000,
     hookTimeout: 30_000,
     projects: [

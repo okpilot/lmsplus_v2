@@ -131,6 +131,51 @@ describe('log-check fixtures', () => {
   })
 })
 
+const CLIENT_CALL = /\bcreateClient\s*(<[^>]*>)?\s*\(/
+
+function codeWithoutImports(src: string): string {
+  return stripComments(src).replace(/^\s*import\b[\s\S]*?from\s*['"][^'"]+['"]\s*;?/gm, '')
+}
+
+function guardBeforeClientViolations(src: string, file: string): string[] {
+  const code = codeWithoutImports(src)
+  const client = code.search(CLIENT_CALL)
+  if (client < 0) return []
+  const guard = code.indexOf('isLocalSupabaseUrl(')
+  if (guard < 0) return [`${file}: builds a client without isLocalSupabaseUrl(`]
+  return guard < client ? [] : [`${file}: client before isLocalSupabaseUrl(`]
+}
+
+function clientScriptFiles(dir: string): string[] {
+  return scriptFiles(dir).filter((p) =>
+    CLIENT_CALL.test(codeWithoutImports(readFileSync(p, 'utf8'))),
+  )
+}
+
+describe('guard-before-client fixtures', () => {
+  it('flags a client built before the guard', () => {
+    const src = `const db = createClient(u, k)\nif (!isLocalSupabaseUrl(u)) process.exit(1)`
+    expect(guardBeforeClientViolations(src, 'a.ts')).toHaveLength(1)
+  })
+  it('flags a typed client built without any guard', () => {
+    const src = `const db = createClient<Database>(u, k)`
+    expect(guardBeforeClientViolations(src, 'a.ts')).toHaveLength(1)
+  })
+  it('passes a guard before the client', () => {
+    const src = `if (!isLocalSupabaseUrl(u)) process.exit(1)\nconst db = createClient(u, k)`
+    expect(guardBeforeClientViolations(src, 'a.ts')).toEqual([])
+  })
+  it('counts createClient in a comment or an import line as no client', () => {
+    const src = `import { createClient } from '@supabase/supabase-js'\n// createClient(u, k)\nconst a = 1`
+    expect(guardBeforeClientViolations(src, 'a.ts')).toEqual([])
+    expect(clientScriptFilesOf(src)).toBe(false)
+  })
+})
+
+function clientScriptFilesOf(src: string): boolean {
+  return CLIENT_CALL.test(codeWithoutImports(src))
+}
+
 describe('apps/web/scripts', () => {
   it('defines isLocalSupabaseUrl only in content-assertions.ts', () => {
     const definers = scriptFiles(DIR)
@@ -148,21 +193,21 @@ describe('apps/web/scripts', () => {
     expect(violations).toEqual([])
   })
 
-  it('guards each seed script with isLocalSupabaseUrl( before the first createClient(', () => {
+  it('guards each script that builds a client with isLocalSupabaseUrl( before the first client', () => {
+    const files = clientScriptFiles(DIR)
+    const names = files.map((p) => p.slice(DIR.length + 1))
     for (const f of [
       'seed-eval.ts',
       'seed-e2e.ts',
       'seed-test-user.ts',
       'dev-login.ts',
       'seed-quiz-tools-eval.ts',
-    ]) {
-      const code = stripComments(readFileSync(join(DIR, f), 'utf8'))
-      const guard = code.indexOf('isLocalSupabaseUrl(')
-      const client = code.indexOf('createClient(')
-      expect(guard, `${f}: isLocalSupabaseUrl( call`).toBeGreaterThanOrEqual(0)
-      expect(client, `${f}: createClient(`).toBeGreaterThanOrEqual(0)
-      expect(guard, `${f}: guard precedes createClient(`).toBeLessThan(client)
-    }
+    ])
+      expect(names, `derived list holds ${f}`).toContain(f)
+    const violations = files.flatMap((p) =>
+      guardBeforeClientViolations(readFileSync(p, 'utf8'), p.slice(DIR.length + 1)),
+    )
+    expect(violations).toEqual([])
   })
 
   it('has no prefix local-URL guard in next.config.ts', () => {
