@@ -3,7 +3,8 @@ import { cleanupTestData } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
 import { createTestOrg, createTestUser, getAdminClient, getAuthenticatedClient } from './setup'
 
-// #2207 round 1 (CR1): the deadline ends the "live" state of an internal exam for a student only.
+// The deadline ends the live state of an internal exam for staff, not for a student of the
+// organisation of the attempt.
 // Staff have no block screen, so their own overdue internal exam must not keep closing their reads.
 // Observable: quiz_drafts is closed by a restrictive policy on private.live_exam_mode().
 

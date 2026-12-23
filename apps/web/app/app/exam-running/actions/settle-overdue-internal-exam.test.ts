@@ -160,6 +160,26 @@ describe('settleOverdueInternalExam', () => {
     expect(JSON.stringify(result)).not.toContain('not over yet')
   })
 
+  it.each([
+    ['the database call throws', () => mockRpc.mockRejectedValue(new Error('socket closed'))],
+    [
+      'the sign-in check throws',
+      () => mockVerifySessionUser.mockRejectedValue(new Error('socket closed')),
+    ],
+  ])('asks the student to try again and logs when %s', async (_name, arrange) => {
+    arrange()
+
+    const result = await run(SESSION_ID)
+
+    expect(result).toEqual({
+      success: false,
+      error:
+        'Could not show your result. Try again. If this does not work, contact your invigilator.',
+    })
+    expect(console.error).toHaveBeenCalled()
+    expect(mockRedirect).not.toHaveBeenCalled()
+  })
+
   it('returns an error result and logs on any other database error, without a redirect', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'connection reset' } })
 

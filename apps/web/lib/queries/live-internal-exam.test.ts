@@ -260,6 +260,15 @@ describe('getLiveInternalExamState', () => {
     expect(errorSpy).toHaveBeenCalled()
   })
 
+  it('bounds the row read with the time limit of the caller', async () => {
+    const c = setup(live, rowOf(within))
+    const signal = AbortSignal.timeout(10_000)
+
+    await getLiveInternalExamState(c, signal, USER_ID)
+
+    expect(rowCalls).toContainEqual(['abortSignal', [signal]])
+  })
+
   it('reads only the live attempt of the given student that is not deleted', async () => {
     const c = setup(live, rowOf(within))
 

@@ -69,6 +69,11 @@ test.describe('overdue internal exam', () => {
         new RegExp(`/app/internal-exam/report\\?session=${sessionId}$`),
         { timeout: 30_000 },
       )
+
+      // After the end the app is open again.
+      await page.goto('/app/dashboard')
+      await expect(page).toHaveURL(/\/app\/dashboard$/)
+      await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
     } finally {
       await context.close()
     }

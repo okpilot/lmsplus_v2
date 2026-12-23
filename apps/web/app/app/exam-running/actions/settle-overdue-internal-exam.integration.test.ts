@@ -116,6 +116,26 @@ describe('settleOverdueInternalExam (integration)', () => {
     expect(after).toEqual([])
   })
 
+  it('opens the same report and records one expiry when the student asks a second time', async () => {
+    const id = await seed(LIMIT + 30 + 120)
+    await signInAs(email, password)
+    const first = await runAction(id)
+    const endedAt = (await sessionRow(id)).ended_at
+
+    const second = await runAction(id)
+
+    expect(first.target).toBe(`/app/internal-exam/report?session=${id}`)
+    expect(second.target).toBe(`/app/internal-exam/report?session=${id}`)
+    expect((await sessionRow(id)).ended_at).toBe(endedAt)
+    const { data: audit, error } = await admin
+      .from('audit_events')
+      .select('id')
+      .eq('resource_id', id)
+      .eq('event_type', 'internal_exam.expired')
+    expect(error).toBeNull()
+    expect(audit).toHaveLength(1)
+  })
+
   it('writes nothing and tells the student to wait when the attempt is not overdue', async () => {
     const id = await seed(10)
     await signInAs(email, password)

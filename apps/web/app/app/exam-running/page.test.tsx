@@ -97,6 +97,15 @@ describe('ExamRunningPage', () => {
       expect(form?.querySelector(`input[value="${SESSION_ID}"]`)).not.toBeNull()
     })
 
+    it('does not send the student back into an exam whose time is over', async () => {
+      mockGetState.mockResolvedValue(overdue)
+
+      render(await ExamRunningPage())
+
+      expect(screen.queryByRole('link', { name: 'Return to exam' })).toBeNull()
+      expect(screen.queryByText(/If the exam does not open/)).toBeNull()
+    })
+
     it('does not write while rendering an overdue attempt', async () => {
       mockGetState.mockResolvedValue(overdue)
 
