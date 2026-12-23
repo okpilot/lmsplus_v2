@@ -10,6 +10,7 @@ import { getCallerProfile } from '@/lib/auth/get-caller-profile'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 import { checkConsentStatus } from '@/lib/consent/check-consent'
 import { FullNameSchema, NOT_SAVED, ownIdentityError } from '@/lib/identity/own-identity'
+import { SAVE_FAULT } from '@/lib/save-fault'
 
 const ConfirmIdentitySchema = z.object({
   dateOfBirth: DateOfBirthSchema,
@@ -26,7 +27,7 @@ async function nameUpdate(userId: string, typed: string | undefined): Promise<Na
   const { data, error } = await getCallerProfile(userId)
   if (error || !data) {
     console.error('[confirmIdentity] Profile error:', error?.message ?? 'no live profile')
-    return { ok: false, error: NOT_SAVED }
+    return { ok: false, error: SAVE_FAULT }
   }
   if (data.full_name?.trim()) return { ok: true, update: {} }
   return typed
@@ -63,7 +64,7 @@ export async function confirmIdentity(raw: unknown): Promise<ActionResult> {
   }
   if (!data?.length) {
     console.error('[confirmIdentity] Zero rows updated for user:', user.id)
-    return { success: false, error: NOT_SAVED }
+    return { success: false, error: SAVE_FAULT }
   }
 
   revalidatePath('/app')

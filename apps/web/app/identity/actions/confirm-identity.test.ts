@@ -20,6 +20,7 @@ import { confirmIdentity } from './confirm-identity'
 
 const DATE = '1990-05-04'
 const NOT_SAVED = 'Your changes were not saved. Check them and try again.'
+const SAVE_FAULT = 'Your changes were not saved. Your text is still here. Try again.'
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -81,20 +82,31 @@ describe('confirmIdentity', () => {
   })
 
   it.each([
-    ['during an exam', { data: null, error: { message: 'live_exam_in_progress' } }],
-    ['on another database error', { data: null, error: { message: 'boom' } }],
-    ['when no row changes', { data: [], error: null }],
-  ])('gives the reason %s', async (when, result) => {
+    [
+      'during an exam',
+      { data: null, error: { message: 'live_exam_in_progress' } },
+      'You can do this after your exam.',
+    ],
+    [
+      'when the database refuses the input',
+      { data: null, error: { message: 'invalid_input' } },
+      NOT_SAVED,
+    ],
+    ['on another database error', { data: null, error: { message: 'boom' } }, SAVE_FAULT],
+    ['when no row changes', { data: [], error: null }, SAVE_FAULT],
+  ])('gives the reason %s', async (_when, result, error) => {
     mockResult.mockResolvedValue(result)
-    const error = when === 'during an exam' ? 'You can do this after your exam.' : NOT_SAVED
     expect(await confirmIdentity({ dateOfBirth: DATE })).toEqual({ success: false, error })
   })
 
-  it('writes nothing when the profile cannot be read', async () => {
-    mockProfile.mockResolvedValue({ data: null, error: { message: 'boom' } })
+  it.each([
+    ['cannot be read', { data: null, error: { message: 'boom' } }],
+    ['is not live', { data: null, error: null }],
+  ])('reports a fault and writes nothing when the profile %s', async (_when, profile) => {
+    mockProfile.mockResolvedValue(profile)
     expect(await confirmIdentity({ dateOfBirth: DATE })).toEqual({
       success: false,
-      error: NOT_SAVED,
+      error: SAVE_FAULT,
     })
     expect(mockUpdate).not.toHaveBeenCalled()
   })

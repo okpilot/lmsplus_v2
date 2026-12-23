@@ -8,6 +8,7 @@ import type { ActionResult } from '@/lib/action-result'
 import { getCallerProfile } from '@/lib/auth/get-caller-profile'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 import { NOT_SAVED, OwnIdentitySchema, ownIdentityError } from '@/lib/identity/own-identity'
+import { SAVE_FAULT } from '@/lib/save-fault'
 
 /** The columns to write. Only a student writes the own date of birth. */
 function ownColumns({ fullName, dateOfBirth }: z.infer<typeof OwnIdentitySchema>, role: string) {
@@ -30,7 +31,7 @@ export async function updateOwnIdentity(raw: unknown): Promise<ActionResult> {
   const { data: profile, error: profileError } = await getCallerProfile(user.id)
   if (profileError || !profile) {
     console.error('[updateOwnIdentity] Profile error:', profileError?.message ?? 'no live profile')
-    return { success: false, error: NOT_SAVED }
+    return { success: false, error: SAVE_FAULT }
   }
   const columns = ownColumns(parsed.data, profile.role)
   if (Object.keys(columns).length === 0) return { success: false, error: NOT_SAVED }
@@ -50,7 +51,7 @@ export async function updateOwnIdentity(raw: unknown): Promise<ActionResult> {
   }
   if (!data?.length) {
     console.error('[updateOwnIdentity] Zero rows updated for user:', user.id)
-    return { success: false, error: NOT_SAVED }
+    return { success: false, error: SAVE_FAULT }
   }
 
   revalidatePath('/app')

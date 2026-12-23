@@ -41,6 +41,7 @@ function mockAuthenticatedUser(role = 'instructor') {
 
 const SIGN_IN = 'Your sign-in has expired. Please sign in again.'
 const NOT_SAVED = 'Your changes were not saved. Check them and try again.'
+const SAVE_FAULT = 'Your changes were not saved. Your text is still here. Try again.'
 const DATE = '1990-05-04'
 
 function buildUpdateChain({
@@ -237,35 +238,55 @@ describe('updateOwnIdentity', () => {
 
       const result = await updateOwnIdentity({ fullName: 'Alice' })
 
-      expect(result).toEqual({ success: false, error: NOT_SAVED })
+      expect(result).toEqual({ success: false, error: SAVE_FAULT })
+      expect(mockFrom).not.toHaveBeenCalled()
+    })
+
+    it('reports a fault and writes nothing when the own profile is not live', async () => {
+      mockAuthenticatedUser()
+      mockGetCallerProfile.mockResolvedValue({ data: null, error: null })
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      const result = await updateOwnIdentity({ fullName: 'Alice' })
+
+      expect(result).toEqual({ success: false, error: SAVE_FAULT })
       expect(mockFrom).not.toHaveBeenCalled()
     })
   })
 
   describe('zero-row check', () => {
-    it('returns failure when no row was updated (profile not found or RLS block)', async () => {
+    it('reports a fault when no row was updated', async () => {
       mockAuthenticatedUser()
       buildUpdateChain({ data: [] })
+      vi.spyOn(console, 'error').mockImplementation(() => {})
 
       const result = await updateOwnIdentity({ fullName: 'Alice' })
 
-      expect(result.success).toBe(false)
-      if (result.success) return
-      expect(result.error).toBe(NOT_SAVED)
+      expect(result).toEqual({ success: false, error: SAVE_FAULT })
       expect(mockRevalidatePath).not.toHaveBeenCalled()
     })
   })
 
   describe('database error', () => {
-    it('returns a sanitized failure message when the DB update fails', async () => {
+    it('reports a fault for an unknown database error', async () => {
       mockAuthenticatedUser()
       buildUpdateChain({ error: { message: 'connection timeout' } })
+      vi.spyOn(console, 'error').mockImplementation(() => {})
 
       const result = await updateOwnIdentity({ fullName: 'Alice' })
 
-      expect(result.success).toBe(false)
-      if (result.success) return
-      expect(result.error).toBe(NOT_SAVED)
+      expect(result).toEqual({ success: false, error: SAVE_FAULT })
+      expect(mockRevalidatePath).not.toHaveBeenCalled()
+    })
+
+    it('says to check the changes when the database refuses the input', async () => {
+      mockAuthenticatedUser()
+      buildUpdateChain({ error: { message: 'invalid_input' } })
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      const result = await updateOwnIdentity({ fullName: 'Alice' })
+
+      expect(result).toEqual({ success: false, error: NOT_SAVED })
       expect(mockRevalidatePath).not.toHaveBeenCalled()
     })
   })

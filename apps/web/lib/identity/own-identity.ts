@@ -1,6 +1,7 @@
 import { DateOfBirthSchema } from '@repo/db/schema'
 import { z } from 'zod'
 import { matchRpcError } from '@/lib/rpc-error-match'
+import { SAVE_FAULT } from '@/lib/save-fault'
 
 export const DATE_OF_BIRTH_REQUIRED = 'Enter your date of birth.'
 export const NOT_SAVED = 'Your changes were not saved. Check them and try again.'
@@ -18,7 +19,8 @@ export const OwnIdentitySchema = z
     message: NOT_SAVED,
   })
 
-/** User text for a refused update of the own `users` row. `duringExam` names what waits for the exam. */
+/** User text for a failed update of the own `users` row. `duringExam` names what waits for the exam. */
 export function ownIdentityError(message: string, duringExam: string): string {
-  return matchRpcError(message, { live_exam_in_progress: duringExam }) ?? NOT_SAVED
+  const refusals = { live_exam_in_progress: duringExam, invalid_input: NOT_SAVED }
+  return matchRpcError(message, refusals) ?? SAVE_FAULT
 }

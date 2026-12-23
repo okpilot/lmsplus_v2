@@ -9,6 +9,7 @@ import {
   wakeRetryWaiters,
 } from '@/app/app/quiz/session/_utils/retry-wait'
 import type { ActionResult } from '@/lib/action-result'
+import { SAVE_FAULT } from '@/lib/save-fault'
 
 export type SaveState =
   | { kind: 'idle' }
@@ -16,8 +17,6 @@ export type SaveState =
   | { kind: 'retrying' }
   | { kind: 'saved'; at: number }
   | { kind: 'refused'; error: string }
-
-export const SAVE_FAULT = 'Your changes were not saved. Your text is still here. Try again.'
 
 type Save<T> = (values: T) => Promise<ActionResult>
 

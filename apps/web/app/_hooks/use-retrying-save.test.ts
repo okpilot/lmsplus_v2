@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SAVE_FAULT, useRetryingSave } from './use-retrying-save'
+import { SAVE_FAULT } from '@/lib/save-fault'
+import { useRetryingSave } from './use-retrying-save'
 
 const { probe } = vi.hoisted(() => ({ probe: vi.fn() }))
 
