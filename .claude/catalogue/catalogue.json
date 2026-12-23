@@ -35,7 +35,7 @@
       "runs": [".github/workflows/e2e.yml#job:integration-tests"],
       "tests": [],
       "tags": ["database"],
-      "enforces": []
+      "enforces": ["R-ASSESS-02", "R-ASSESS-04"]
     },
     {
       "id": "CHK-DB-04",
@@ -593,8 +593,8 @@
       "rule": "An answer key is stored only in a key column that signed-in users cannot read. Stored answer options never hold a key. Admins read keys for editing only through the authoring function. Protections of the same value change together; none is weakened alone.",
       "file": ".claude/skills/security/exam-rules.md",
       "line": 21,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["exam", "security"]
     },
     {
@@ -613,8 +613,8 @@
       "rule": "A student gets an answer key by three paths: own ended attempt, practice feedback, or a study mode that shows answers. Practice feedback works only in practice modes. It needs the caller's own open attempt and an item of its frozen item set. Each path keeps every guard of its function family (R-FN-04).",
       "file": ".claude/skills/security/exam-rules.md",
       "line": 44,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["exam", "security"]
     },
     {
