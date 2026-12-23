@@ -35,7 +35,7 @@
       "runs": [".github/workflows/e2e.yml#job:integration-tests"],
       "tests": [],
       "tags": ["database"],
-      "enforces": ["R-ASSESS-02", "R-ASSESS-04", "R-FN-02", "R-FN-09", "R-REC-04"]
+      "enforces": ["R-ASSESS-02", "R-ASSESS-04", "R-FN-02", "R-FN-09", "R-REC-02", "R-REC-04"]
     },
     {
       "id": "CHK-DB-04",
@@ -1476,8 +1476,8 @@
       "rule": "A new table has `deleted_at` and `deleted_by`. A new table may omit both only if it is append-only or is listed for a real delete. The migration says which, and the product owner approves it. Where a table has both columns, a soft delete fills both.",
       "file": ".claude/skills/supabase-rls/record-rules.md",
       "line": 25,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["personal-data", "security"]
     },
     {
