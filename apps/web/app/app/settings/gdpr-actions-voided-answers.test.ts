@@ -19,7 +19,7 @@ import { exportMyData } from './gdpr-actions'
 
 const USER_ID = 'aaaaaaaa-0000-4000-a000-000000000001'
 const NOTE =
-  'The result of a cancelled exam is not listed: not with your answers under voided_exam_answers, and not in your events. Your training organisation can give you the rest.'
+  'One or more of your exam attempts are voided, for example because of misconduct or a technical problem. Their results are not listed. voided_exam_answers is the section for your answers in them, without right or wrong. An event with such a result is not listed in audit_events. Your training organisation can give you the rest.'
 
 const VOIDED_ROWS = [
   {

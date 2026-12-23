@@ -391,6 +391,41 @@ describe('own event log of a voided attempt', () => {
     expect(read.map((e) => e.event_type)).toEqual(['user.password_changed'])
   })
 
+  it.each([
+    { key: 'score', value: 100 },
+    { key: 'correct_count', value: 2 },
+    { key: 'passed', value: true },
+  ])(
+    'the student reads no own event of the voided attempt that has only $key, and reads the same event of another attempt',
+    async ({ key, value }) => {
+      const metadata = { [key]: value }
+      const addEvent = async (session: string) =>
+        must<{ id: string }>(
+          await admin
+            .from('audit_events')
+            .insert({
+              organization_id: org,
+              actor_id: completed.student.id,
+              actor_role: 'student',
+              event_type: 'internal_exam.completed',
+              resource_type: 'quiz_session',
+              resource_id: session,
+              metadata,
+            })
+            .select('id')
+            .single(),
+          'added event',
+        ).id
+      const voidedEvent = await addEvent(completed.session)
+      const keptEvent = await addEvent(keptSession)
+
+      expect((await eventById(admin, voidedEvent)).map((e) => e.metadata)).toEqual([metadata])
+      expect(await eventById(completed.student.client, voidedEvent)).toEqual([])
+      const kept = await eventById(completed.student.client, keptEvent)
+      expect(kept.map((e) => e.metadata)).toEqual([metadata])
+    },
+  )
+
   it('AC4: an administrator of the organisation reads the event with its result before and after the void', async () => {
     for (const snap of [completed, ownExpiry, settled]) {
       expect(snap.adminRead, snap.eventType).toHaveLength(1)

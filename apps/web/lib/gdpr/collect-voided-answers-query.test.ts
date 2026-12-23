@@ -11,7 +11,7 @@ const NO_COUNT_OR_PAGE = { order: [], range: [] }
 const EARLIER_WARNING = { section: 'fsrs_cards', message: 'earlier failure' }
 const SESSIONS_WARNING = { section: 'quiz_sessions', message: 'sessions could not be read' }
 const NOTE =
-  'The result of a cancelled exam is not listed: not with your answers under voided_exam_answers, and not in your events. Your training organisation can give you the rest.'
+  'One or more of your exam attempts are voided, for example because of misconduct or a technical problem. Their results are not listed. voided_exam_answers is the section for your answers in them, without right or wrong. An event with such a result is not listed in audit_events. Your training organisation can give you the rest.'
 const NOT_VOIDED = { id: 'sess-0', voided_at: null }
 const VOIDED = { id: 'sess-1', voided_at: '2026-03-27T09:30:00Z' }
 

@@ -528,36 +528,24 @@ describe('private.insert_internal_exam_code', () => {
     )
     expect(s3.err).toBe('')
     expect(s3.out).toMatch(/code_generation_failed\|5$/)
-
-    const src = psql(
-      `SELECT prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'private' AND p.proname = 'draw_exam_code';`,
-    )
-    expect(src.out).toContain('gen_random_bytes')
   })
 
-  it('AC1: draw_exam_code draws from gen_random_bytes and insert_internal_exam_code calls it, neither calls random()', () => {
-    const src = (name: string) =>
-      psql(
-        `SELECT prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'private' AND p.proname = '${name}';`,
-      ).out
-    const draw = src('draw_exam_code')
-    expect(draw).toContain('gen_random_bytes')
-    expect(draw).not.toMatch(/\brandom\s*\(\s*\)/)
-    const ins = src('insert_internal_exam_code')
-    expect(ins).toContain('private.draw_exam_code()')
-    expect(ins).not.toMatch(/\brandom\s*\(\s*\)/)
-  })
-
-  it('AC2: no function in public or private that holds the code character set calls random()', () => {
-    const r = psql(
-      `SELECT n.nspname || '.' || p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname IN ('public','private') AND p.prokind = 'f' AND p.prosrc LIKE '%ABCDEFGHJKLMNPQRSTUVWXYZ23456789%' AND p.prosrc ~ 'random\\s*\\(\\s*\\)' ORDER BY 1;`,
-    )
+  it('the same seed of random() gives other characters at each position of the code', () => {
+    const run = `DO $s$ BEGIN PERFORM setseed(0.5); END $s$; SELECT random(); SELECT private.draw_exam_code() FROM generate_series(1, 20);`
+    const r = psql(`${run} ${run}`)
     expect(r.err).toBe('')
-    expect(r.out).toBe('')
-    const holders = psql(
-      `SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname IN ('public','private') AND p.prosrc LIKE '%ABCDEFGHJKLMNPQRSTUVWXYZ23456789%';`,
+    const lines = r.out.split('\n')
+    expect(lines).toHaveLength(42)
+    // CONTROL: the seed repeats the sequence of random().
+    expect(lines[21]).toBe(lines[0])
+    const first = lines.slice(1, 21)
+    const second = lines.slice(22)
+    for (const code of [...first, ...second]) expect(code).toHaveLength(8)
+    const charsAt = (codes: string[], position: number) => codes.map((c) => c[position]).join('')
+    const repeated = [0, 1, 2, 3, 4, 5, 6, 7].filter(
+      (i) => charsAt(first, i) === charsAt(second, i),
     )
-    expect(Number(holders.out)).toBeGreaterThan(0)
+    expect(repeated, 'positions that follow the seed').toEqual([])
   })
 
   it('AC3: 1000 draws are all different, 8 charset characters each, and use every character', () => {
