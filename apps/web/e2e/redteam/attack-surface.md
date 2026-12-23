@@ -502,6 +502,9 @@
 | SI | public-functions-deactivated-student-instructor-admin-live-token | MEDIUM | deactivated-roles-all-rpcs.spec.ts | BLOCKED | #2251 | soft-delete-bypass |
 | SJ | get_report_correct_options-get_report_answer_keys-get_report_explanations-own-deleted-session | LOW | rpc-report-readers-deleted-session.spec.ts | BLOCKED |  | soft-delete-bypass |
 | SK | private-live_exam_mode-postgrest-graphql-accessible_subject_ids-postgrest-direct-call | MEDIUM | private-schema-not-exposed.spec.ts | BLOCKED | #2251 | privilege-escalation |
+| SL | live_exam_mode-overdue-unsettled-internal_exam-report-readers-history-tables | HIGH | live-exam-overdue-closure.spec.ts | BLOCKED | #2207 | answer-oracle |
+| SM | live_exam_mode-inputs-quiz_sessions-deleted_at-ended_at-organization_id-student_id-extra_seconds-users-role-organization_id-deleted_at-owner-patch | HIGH | live-exam-overdue-closure.spec.ts | BLOCKED | #2207 | mass-assignment |
+| SN | settleOverdueInternalExam-hidden-sessionId-tamper-foreign-overdue-internal_exam-unknown-id | HIGH | live-exam-settle-action-tamper.spec.ts | BLOCKED | #2207 | idor |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
