@@ -92,7 +92,7 @@
         ".claude/hooks/check-function-transitions.repo.test.mjs"
       ],
       "tags": ["database"],
-      "enforces": ["R-MIG-03"]
+      "enforces": ["R-FN-02", "R-MIG-03"]
     },
     {
       "id": "CHK-DB-08",
@@ -934,7 +934,7 @@
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 208,
       "checkStatus": "existing",
-      "checks": ["CHK-DB-03"],
+      "checks": ["CHK-DB-03", "CHK-DB-07"],
       "tags": ["database"]
     },
     {

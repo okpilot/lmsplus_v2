@@ -1,6 +1,13 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { KNOWN_PUBLIC_DEFINER_FUNCTIONS } from './definer-in-public.known'
 import { psql } from './psql'
+
+const MIG_DIR = join(__dirname, '../../../../supabase/migrations')
+
+/** The newest migration when the list was made. Nobody moves it: a later function is new. */
+const LAST_MIGRATION_BEFORE_LIST = '20261217000100'
 
 const PUBLIC_DEFINER_SQL = `
 SELECT p.proname FROM pg_proc p
@@ -42,6 +49,33 @@ function differences(actual: string[], known: string[]): string[] {
   ].sort()
 }
 
+type Migration = { version: string; sql: string }
+
+function migrationsOnDisk(): Migration[] {
+  return readdirSync(MIG_DIR)
+    .filter((file) => file.endsWith('.sql'))
+    .map((file) => ({
+      version: file.split('_')[0] as string,
+      sql: readFileSync(join(MIG_DIR, file), 'utf8'),
+    }))
+}
+
+/**
+ * One line for each name that no migration of before the list has as `FUNCTION name(` or
+ * `FUNCTION public.name(`. A quoted name is not found.
+ */
+function namesNewerThanList(names: string[], migrations: Migration[]): string[] {
+  const oldSql = migrations
+    .filter(({ version }) => version <= LAST_MIGRATION_BEFORE_LIST)
+    .map(({ sql }) => sql.replace(/^\s*--.*$/gm, ''))
+    .join('\n')
+  return names
+    .filter((name) => !new RegExp(`\\bFUNCTION\\s+(public\\.)?${name}\\s*\\(`, 'i').test(oldSql))
+    .map(
+      (name) => `${name}: no function of before the list; move it to \`private\` behind a wrapper`,
+    )
+}
+
 describe('definer functions in the public schema', () => {
   it('are exactly the functions on the known list', () => {
     expect(differences(publicDefinerFunctions(), KNOWN_PUBLIC_DEFINER_FUNCTIONS)).toEqual([])
@@ -52,6 +86,31 @@ describe('definer functions in the public schema', () => {
     expect(differences(actual, [...KNOWN_PUBLIC_DEFINER_FUNCTIONS, 'zz_gone'])).toEqual([
       'zz_definer_new is new: move it to `private` behind a wrapper',
       'zz_gone is gone: delete it from the list',
+    ])
+  })
+
+  it('were all in the database before the list was made', () => {
+    const migrations = migrationsOnDisk()
+    expect(namesNewerThanList(KNOWN_PUBLIC_DEFINER_FUNCTIONS, migrations)).toEqual([])
+
+    const controls = [
+      {
+        version: '20261217000100',
+        sql: `create function zz_old ()
+-- CREATE FUNCTION public.zz_comment()
+CREATE FUNCTION private.zz_private()`,
+      },
+      { version: '20261217000101', sql: 'CREATE FUNCTION public.zz_new()' },
+    ]
+    expect(
+      namesNewerThanList(
+        [...KNOWN_PUBLIC_DEFINER_FUNCTIONS, 'zz_old', 'zz_comment', 'zz_private', 'zz_new'],
+        [...migrations, ...controls],
+      ),
+    ).toEqual([
+      'zz_comment: no function of before the list; move it to `private` behind a wrapper',
+      'zz_private: no function of before the list; move it to `private` behind a wrapper',
+      'zz_new: no function of before the list; move it to `private` behind a wrapper',
     ])
   })
 })
