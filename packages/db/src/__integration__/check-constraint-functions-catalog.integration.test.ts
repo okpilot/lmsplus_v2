@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { psql } from './psql'
 
-/** The functions that a CHECK constraint in `public` or `private` uses (R-FN-09). */
+/**
+ * Our own functions that a CHECK constraint in `public` or `private` uses (R-FN-09). `pg_depend` has
+ * no row for a built-in function.
+ */
 const CHECK_FUNCTIONS_SQL = `
 SELECT DISTINCT p.oid::regprocedure
 FROM pg_constraint c
@@ -60,12 +63,22 @@ const WRONG_JSON_VALUES = [
   diagram({ answer: '[{"zone_id":1,"label_id":{}}]' }),
 ]
 
-/** One line for each error, and one for each function that the list of values does not fit. */
-const RAISED_ERRORS_SQL = `
-CREATE FUNCTION pg_temp.raised_errors() RETURNS SETOF text LANGUAGE plpgsql AS $fn$
+/**
+ * The NULL answers that let a row pass on purpose, as `<function> on <value>: answers NULL`. Each line
+ * has a comment that says why.
+ */
+const NULL_ON_PURPOSE: string[] = []
+
+/**
+ * One line for each error, for each NULL answer to a JSON value, and for each function that the list of
+ * values does not fit. SQL NULL may give NULL: NOT NULL is the guard for an empty column.
+ */
+const WRONG_ANSWERS_SQL = `
+CREATE FUNCTION pg_temp.wrong_answers() RETURNS SETOF text LANGUAGE plpgsql AS $fn$
 DECLARE
   f record;
   v jsonb;
+  answer boolean;
 BEGIN
   FOR f IN
     SELECT p.oid::regprocedure AS signature, p.pronamespace::regnamespace AS schema, p.proname,
@@ -80,14 +93,17 @@ BEGIN
       SELECT x FROM (VALUES (NULL::jsonb), ${WRONG_JSON_VALUES.map((v) => `('${v}')`).join(', ')}) t(x)
     LOOP
       BEGIN
-        EXECUTE format('SELECT %s.%I($1)', f.schema, f.proname) USING v;
+        EXECUTE format('SELECT %s.%I($1)', f.schema, f.proname) INTO answer USING v;
+        IF v IS NOT NULL AND answer IS NULL THEN
+          RETURN NEXT format('%s on %s: answers NULL', f.signature, v);
+        END IF;
       EXCEPTION WHEN OTHERS THEN
         RETURN NEXT format('%s on %s: %s', f.signature, COALESCE(v::text, 'SQL NULL'), SQLERRM);
       END;
     END LOOP;
   END LOOP;
 END $fn$;
-SELECT * FROM pg_temp.raised_errors();`
+SELECT * FROM pg_temp.wrong_answers();`
 
 const CONTROLS_SQL = `
 CREATE FUNCTION private.zz_raises(p jsonb) RETURNS boolean LANGUAGE plpgsql IMMUTABLE AS $$
@@ -97,12 +113,13 @@ BEGIN
 END $$;
 CREATE FUNCTION private.zz_stable(p jsonb) RETURNS boolean LANGUAGE sql STABLE AS 'SELECT true';
 CREATE FUNCTION private.zz_text(p text) RETURNS boolean LANGUAGE sql IMMUTABLE AS 'SELECT true';
+CREATE FUNCTION private.zz_null(p jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS 'SELECT NULL::boolean';
 CREATE TABLE private.zz_check_probe (
-  j jsonb CHECK (private.zz_raises(j)) CHECK (private.zz_stable(j)),
+  j jsonb CHECK (private.zz_raises(j)) CHECK (private.zz_stable(j)) CHECK (private.zz_null(j)),
   t text CHECK (private.zz_text(t))
 );`
 
-const SEPARATOR = '=== errors ==='
+const SEPARATOR = '=== wrong answers ==='
 
 function linesFrom(sql: string): string[] {
   const { out, err } = psql(sql)
@@ -115,11 +132,11 @@ describe('functions that a CHECK constraint uses', () => {
     expect(linesFrom(NOT_IMMUTABLE_SQL)).toEqual([])
   })
 
-  it('answer each wrong value without an error', () => {
-    expect(linesFrom(RAISED_ERRORS_SQL)).toEqual([])
+  it('answer each wrong value without an error, and with NULL only on purpose', () => {
+    expect(linesFrom(WRONG_ANSWERS_SQL)).toEqual(NULL_ON_PURPOSE)
   })
 
-  it('are reported when they are not immutable, raise an error or take another kind of value', () => {
+  it('are reported when they are not immutable, raise an error, answer NULL or take another kind of value', () => {
     const lines = linesFrom(`
 BEGIN;
 SET LOCAL lock_timeout = '5s';
@@ -127,19 +144,21 @@ SET LOCAL statement_timeout = '60s';
 ${CONTROLS_SQL}
 ${NOT_IMMUTABLE_SQL}
 SELECT '${SEPARATOR}';
-${RAISED_ERRORS_SQL}
+${WRONG_ANSWERS_SQL}
 ROLLBACK;`)
     const split = lines.indexOf(SEPARATOR)
     expect(lines.slice(0, split)).toEqual(['private.zz_stable(jsonb)'])
-    const errors = lines.slice(split + 1)
-    expect(errors).toEqual(
+    const wrongAnswers = lines.slice(split + 1)
+    expect(wrongAnswers).toEqual(
       expect.arrayContaining([
         'private.zz_raises(jsonb) on SQL NULL: not a list',
         'private.zz_raises(jsonb) on {}: not a list',
+        'private.zz_null(jsonb) on {}: answers NULL',
         'add wrong values for private.zz_text(text)',
       ]),
     )
-    expect(errors).not.toContain('private.zz_raises(jsonb) on []: not a list')
+    expect(wrongAnswers).not.toContain('private.zz_raises(jsonb) on []: not a list')
+    expect(wrongAnswers).not.toContain('private.zz_null(jsonb) on SQL NULL: answers NULL')
   })
 
   it('include the known functions for blanks, ordering items and diagrams', () => {
