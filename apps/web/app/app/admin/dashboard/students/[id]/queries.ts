@@ -46,24 +46,33 @@ export async function getStudentDetail(studentId: string): Promise<StudentDetail
   }
 }
 
-/** Names of live people of one organisation. A person who is not in the result left it. */
-export async function getLivePeopleNames(
+export type PersonName = { name: string; deactivated: boolean }
+
+/**
+ * Names of people of one organisation, also of deactivated people (docs/security.md §15 (k)).
+ * An id that is not in the result does not belong to this organisation.
+ */
+export async function getPeopleNames(
   organizationId: string,
   ids: readonly string[],
-): Promise<Map<string, string>> {
+): Promise<Map<string, PersonName>> {
   if (ids.length === 0) return new Map()
   const { data, error } = await adminClient
     .from('users')
-    .select('id, full_name, email')
+    .select('id, full_name, email, deleted_at')
     .eq('organization_id', organizationId)
     .in('id', [...ids])
-    .is('deleted_at', null)
 
   if (error) {
-    console.error('[getLivePeopleNames] Query error:', error.message)
+    console.error('[getPeopleNames] Query error:', error.message)
     throw new Error('Failed to fetch people')
   }
-  return new Map(data.map((u) => [u.id, u.full_name?.trim() || u.email]))
+  return new Map(
+    data.map((u) => [
+      u.id,
+      { name: u.full_name?.trim() || u.email, deactivated: u.deleted_at !== null },
+    ]),
+  )
 }
 
 const SESSION_SORT_MAP: Record<SessionSort, string> = {

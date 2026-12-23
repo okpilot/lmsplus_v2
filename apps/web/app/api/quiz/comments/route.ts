@@ -20,7 +20,10 @@ function parseQuery(params: URLSearchParams) {
 
 export async function GET(request: Request) {
   const supabase = await createServerSupabaseClient()
-  const guard = await guardRouteRequest(supabase, await cookies())
+  // The page of a running quiz or exam sends this request. A new notice must not stop it.
+  const guard = await guardRouteRequest(supabase, await cookies(), {
+    acceptPreviousConsent: true,
+  })
   if (!guard.ok) return guard.response
 
   const query = parseQuery(new URL(request.url).searchParams)

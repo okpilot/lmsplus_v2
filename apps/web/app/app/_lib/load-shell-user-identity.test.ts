@@ -8,6 +8,7 @@ const { mockGetCallerProfile, mockGetMyCourses, mockRpc } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
 }))
 
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
 vi.mock('@/lib/auth/get-caller-profile', () => ({
   getCallerProfile: (...args: unknown[]) => mockGetCallerProfile(...args),
 }))

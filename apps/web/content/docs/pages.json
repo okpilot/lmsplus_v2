@@ -40,6 +40,7 @@
         "apps/web/app/app/_components/user-context.tsx",
         "apps/web/app/app/_components/wordmark.tsx",
         "apps/web/lib/deployment-version.ts",
+        "apps/web/lib/live-session-path.ts",
         "apps/web/lib/stale-deployment.ts",
         "apps/web/app/api/version/route.ts",
         "apps/web/app/_components/history-guard.tsx",

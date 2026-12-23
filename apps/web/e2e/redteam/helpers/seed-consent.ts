@@ -1,3 +1,4 @@
+import { CURRENT_PRIVACY_VERSION, CURRENT_TOS_VERSION } from '../../../lib/consent/versions'
 import { getAdminClient } from '../../helpers/supabase'
 
 // user_consents isolation spec (#384): document_version markers for the rows it seeds.
@@ -28,9 +29,6 @@ export const USER_CONSENTS_PAIR_VERSION = 'redteam-pair-1.0'
  * [CURRENT_TOS_VERSION, CURRENT_PRIVACY_VERSION])` to stay hermetic.
  */
 export async function seedConsentRecords(userId: string): Promise<void> {
-  const { CURRENT_TOS_VERSION, CURRENT_PRIVACY_VERSION } = await import(
-    '../../../lib/consent/versions'
-  )
   const admin = getAdminClient()
 
   const toInsert = [
@@ -53,4 +51,26 @@ export async function seedConsentRecords(userId: string): Promise<void> {
   if (data?.length !== 2) {
     throw new Error(`seedConsentRecords: expected 2 inserted rows, got ${data?.length ?? 0}`)
   }
+}
+
+/** Seeds the consent unless the user has accepted the current version of each document. */
+export async function seedConsentIfAbsent(
+  admin: ReturnType<typeof getAdminClient>,
+  userId: string,
+): Promise<void> {
+  const { data, error } = await admin
+    .from('user_consents')
+    .select('document_type, document_version')
+    .eq('user_id', userId)
+    .eq('accepted', true)
+  if (error) throw new Error(`user_consents: ${error.message}`)
+  const has = (type: string, version: string) =>
+    data.some((row) => row.document_type === type && row.document_version === version)
+  if (
+    has('terms_of_service', CURRENT_TOS_VERSION) &&
+    has('privacy_policy', CURRENT_PRIVACY_VERSION)
+  ) {
+    return
+  }
+  await seedConsentRecords(userId)
 }

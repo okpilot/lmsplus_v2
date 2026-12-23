@@ -1,6 +1,19 @@
-/** Current document versions — bump these to trigger re-consent for all users. */
-export const CURRENT_TOS_VERSION = 'v1.0'
-export const CURRENT_PRIVACY_VERSION = 'v1.1'
+export type ConsentVersions = { tos: string; privacy: string }
+
+const CURRENT: ConsentVersions = { tos: 'v1.0', privacy: 'v1.1' }
+
+/**
+ * All released pairs, oldest first. For a new version of a document, move the current pair up and
+ * change `CURRENT`: all users then accept again. The pair before the current one still counts
+ * while a quiz or exam runs.
+ */
+export const CONSENT_VERSION_PAIRS: readonly ConsentVersions[] = [
+  { tos: 'v1.0', privacy: 'v1.0' },
+  CURRENT,
+]
+
+export const CURRENT_TOS_VERSION = CURRENT.tos
+export const CURRENT_PRIVACY_VERSION = CURRENT.privacy
 
 /**
  * Cookie name used by proxy to skip DB lookups on every request.

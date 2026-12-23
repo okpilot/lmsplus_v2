@@ -255,3 +255,15 @@ describe('GET /api/quiz/session-answer', () => {
     expect(m.adminTouched).not.toHaveBeenCalled()
   })
 })
+
+describe('consent to the version before', () => {
+  it.each([
+    ['the version before', 'v1.0:v1.0'],
+    ['an unknown version', 'v0.9:v0.9'],
+  ])('is refused for %s', async (_n, versions) => {
+    m.cookies = { [CONSENT_COOKIE]: `${versions}:${USER_ID}` }
+    const res = await GET(request())
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ error: 'consent_required' })
+  })
+})
