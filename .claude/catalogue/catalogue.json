@@ -35,7 +35,7 @@
       "runs": [".github/workflows/e2e.yml#job:integration-tests"],
       "tests": [],
       "tags": ["database"],
-      "enforces": []
+      "enforces": ["R-REC-04"]
     },
     {
       "id": "CHK-DB-04",
@@ -1483,8 +1483,8 @@
       "rule": "No job, function or person really deletes a training record, also not after the legal minimum time. A soft delete is allowed. New: no added link to a person, an organisation or a training record uses `ON DELETE CASCADE`.",
       "file": ".claude/skills/supabase-rls/record-rules.md",
       "line": 54,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["personal-data", "security"]
     },
     {
