@@ -16,7 +16,7 @@ import { exportStudentData } from '../admin/students/actions/export-student-data
 import { exportMyData } from './gdpr-actions'
 
 const NOTE =
-  'One or more of your exam attempts are voided, for example because of misconduct or a technical problem. Their results are not listed. voided_exam_answers is the section for your answers in them, without right or wrong. An event with such a result is not listed in audit_events. Your training organisation can give you the rest.'
+  'One or more of your exam attempts are voided, for example because of misconduct or a technical problem. Their results are not listed. voided_exam_answers is the section for the graded answers of your voided attempts, without right or wrong. quiz_progress is the section for the answers that you saved during an attempt, also during a voided attempt. An event with such a result is not listed in audit_events. Your training organisation can give you the rest.'
 
 const admin = getAdminClient()
 const suffix = fixtureSuffix()
@@ -33,6 +33,7 @@ let refs: ReferenceIds | null = null
 let questionIds: string[] = []
 let voidedId = ''
 let normalId = ''
+let savedOnlyId = ''
 
 async function seedAttempt(
   mode: 'internal_exam' | 'quick_quiz',
@@ -82,6 +83,38 @@ async function seedAttempt(
   return sessionId
 }
 
+/** An attempt that was voided while it ran: one saved answer, no graded rows. */
+async function seedVoidedWithSavedAnswer(subjectId: string) {
+  const now = new Date().toISOString()
+  const session = await admin
+    .from('quiz_sessions')
+    .insert({
+      organization_id: orgId,
+      student_id: studentId,
+      mode: 'internal_exam',
+      subject_id: subjectId,
+      config: { pass_mark: 75, question_ids: questionIds },
+      total_questions: 1,
+      started_at: new Date(Date.now() - 600_000).toISOString(),
+      ended_at: now,
+      voided_at: now,
+    })
+    .select('id')
+    .single()
+  if (session.error || !session.data) throw new Error(`session: ${session.error?.message}`)
+  const sessionId = session.data.id as string
+  const progress = await admin.from('quiz_session_progress').insert({
+    session_id: sessionId,
+    question_id: questionIds[0] as string,
+    student_id: studentId,
+    answer: { selected_option_id: 'b' },
+    time_spent_ms: 1000,
+    answered_at: now,
+  })
+  if (progress.error) throw new Error(`progress: ${progress.error.message}`)
+  return sessionId
+}
+
 describe('exportMyData with a voided attempt (integration)', () => {
   beforeAll(async () => {
     orgId = await createTestOrg({ admin, name: `gdpr void ${suffix}`, slug: `gdpr-void-${suffix}` })
@@ -107,6 +140,7 @@ describe('exportMyData with a voided attempt (integration)', () => {
     voidedId = await seedAttempt('internal_exam', refs.subjectId)
     normalId = await seedAttempt('quick_quiz', refs.subjectId)
     await seedAttempt('quick_quiz', refs.subjectId, cleanId)
+    savedOnlyId = await seedVoidedWithSavedAnswer(refs.subjectId)
     const voided = await admin
       .from('quiz_sessions')
       .update({ voided_at: new Date().toISOString() })
@@ -146,6 +180,31 @@ describe('exportMyData with a voided attempt (integration)', () => {
     expect(data.student_responses.map((r) => [r.session_id, r.is_correct])).toEqual([
       [normalId, true],
     ])
+    expect(data.notes).toEqual([NOTE])
+  })
+
+  it('lists the saved answer of an attempt that was voided while it ran under quiz_progress only', async () => {
+    await signInAs(email, password)
+
+    const result = await exportMyData()
+
+    expect(result.success).toBe(true)
+    if (!result.success) throw new Error(result.error)
+    const { data } = result
+    const saved = data.quiz_progress.filter((r) => r.session_id === savedOnlyId)
+    expect(saved).toEqual([
+      {
+        session_id: savedOnlyId,
+        question_id: questionIds[0],
+        answer: { selected_option_id: 'b' },
+        time_spent_ms: 1000,
+        answered_at: expect.any(String),
+        updated_at: expect.any(String),
+      },
+    ])
+    const graded = (data.voided_exam_answers ?? []).map((r) => r.session_id)
+    expect(graded).toContain(voidedId)
+    expect(graded).not.toContain(savedOnlyId)
     expect(data.notes).toEqual([NOTE])
   })
 

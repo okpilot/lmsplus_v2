@@ -1994,7 +1994,7 @@ $$;
 
 **Used by:** `apps/web/lib/queries/quiz-report-questions.ts` (`fetchExplanations`).
 
-#### `get_own_voided_answers` — own answers of voided attempts, without the result
+#### `get_own_voided_answers` — own graded answers of voided attempts, without the result
 
 No args; returns `(source text, row_id uuid, session_id uuid, question_id uuid, selected_option_id text, response_text text, blank_index integer, response_time_ms integer, answered_at timestamptz)`. `source` names the table of the row: `quiz_session_answers` or `student_responses`. `source, row_id` is unique. It has no `is_correct` column. `answered_at` is `created_at` for a `student_responses` row.
 

@@ -19,7 +19,7 @@ import { exportMyData } from './gdpr-actions'
 
 const USER_ID = 'aaaaaaaa-0000-4000-a000-000000000001'
 const NOTE =
-  'One or more of your exam attempts are voided, for example because of misconduct or a technical problem. Their results are not listed. voided_exam_answers is the section for your answers in them, without right or wrong. An event with such a result is not listed in audit_events. Your training organisation can give you the rest.'
+  'One or more of your exam attempts are voided, for example because of misconduct or a technical problem. Their results are not listed. voided_exam_answers is the section for the graded answers of your voided attempts, without right or wrong. quiz_progress is the section for the answers that you saved during an attempt, also during a voided attempt. An event with such a result is not listed in audit_events. Your training organisation can give you the rest.'
 
 const VOIDED_ROWS = [
   {

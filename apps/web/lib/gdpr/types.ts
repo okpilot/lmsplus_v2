@@ -74,7 +74,7 @@ export type GdprExportPayload = {
     session_id: string | null
     created_at: string
   }>
-  /** Own export only: answers of voided exam attempts, without the result of each answer (R-ASSESS-04). */
+  /** Own export only: graded answers of voided exam attempts, without the result of each answer (R-ASSESS-04). */
   voided_exam_answers?: Array<{
     /** The table that holds the row: `quiz_session_answers` or `student_responses`. */
     source: string

@@ -7,7 +7,7 @@ type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>
 type VoidedAnswer = NonNullable<GdprExportPayload['voided_exam_answers']>[number]
 
 const VOIDED_ANSWERS_NOTE =
-  'One or more of your exam attempts are voided, for example because of misconduct or a technical problem. Their results are not listed. voided_exam_answers is the section for your answers in them, without right or wrong. An event with such a result is not listed in audit_events. Your training organisation can give you the rest.'
+  'One or more of your exam attempts are voided, for example because of misconduct or a technical problem. Their results are not listed. voided_exam_answers is the section for the graded answers of your voided attempts, without right or wrong. quiz_progress is the section for the answers that you saved during an attempt, also during a voided attempt. An event with such a result is not listed in audit_events. Your training organisation can give you the rest.'
 
 async function fetchOwnVoidedAnswers(supabase: SupabaseClient) {
   const { data, error } = await fetchAllRpcRows({
@@ -31,7 +31,7 @@ async function fetchOwnVoidedAnswers(supabase: SupabaseClient) {
 }
 
 /**
- * Adds the caller's own answers of voided exam attempts to the caller's own export, without the
+ * Adds the caller's own graded answers of voided exam attempts to the caller's own export, without the
  * result of each answer (R-ASSESS-04). An export with a voided attempt or its answers gets the note.
  * A failed read adds a warning and an empty section.
  */
