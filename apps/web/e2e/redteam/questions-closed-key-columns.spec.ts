@@ -10,7 +10,8 @@
  *   SP4: the column through a resource embed from quiz_session_answers / student_responses
  *        -> 42501.
  * Controls: the service role reads a value for each key column on the fixtures; the student
- * reads, filters, sorts and embeds the same rows on `question_text`.
+ * reads, filters and sorts the same rows on `question_text`, and the embed of
+ * `question_text` is permitted.
  * The spec only reads: fixtures go in once in beforeAll and are soft-deleted in afterAll.
  */
 
@@ -33,7 +34,7 @@ const KEY_COLUMNS = [
   'diagram_config',
 ] as const
 
-const MARKER_LIKE = `${E2E_REDTEAM_SP_MARKER}%`
+const MARKER_LIKE = `${E2E_REDTEAM_SP_MARKER.replace(/[\\%_]/g, '\\$&')}%`
 const DIALOG_BLANKS = [{ index: 0, canonical: 'cleared to land', synonyms: [] as string[] }]
 const ORDER_ITEMS = ['MAYDAY MAYDAY MAYDAY', 'Golf Bravo Charlie', 'engine failure'].map(
   (text) => ({ id: deriveContentId('o', [text]), text }),
