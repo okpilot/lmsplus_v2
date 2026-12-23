@@ -3,6 +3,7 @@ import { psql } from './psql'
 
 const KEY_FUNCTIONS = [
   // Own ended attempt.
+  'complete_overdue_exam_session',
   'finish_quiz_session',
   'get_report_answer_keys',
   'get_report_correct_options',
@@ -23,9 +24,9 @@ const KEY_FUNCTIONS = [
   'get_question_authoring_fields',
 ]
 
-/** The closed columns of R-ASSESS-02, and the helper that returns their values. */
+/** The closed columns of R-ASSESS-02, and the helpers that return their values or grade an answer. */
 const KEY_NAMES =
-  'correct_option_id|canonical_answer|accepted_synonyms|dialog_template|blanks_config|ordering_items|diagram_config|_answer_feedback'
+  'correct_option_id|canonical_answer|accepted_synonyms|dialog_template|blanks_config|ordering_items|diagram_config|_answer_feedback|_grade_|_score_graded_session|answer_matches'
 
 // A BEGIN ATOMIC function has an empty prosrc.
 const KEY_FUNCTIONS_SQL = `
@@ -55,6 +56,21 @@ const CONTROLS_SQL = [
   controlFunction(
     'zz_helper',
     `AS 'SELECT public._answer_feedback(q, NULL) FROM public.questions q'`,
+    'authenticated',
+  ),
+  controlFunction(
+    'zz_grade',
+    `AS 'SELECT public._grade_record_mc(NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::text, NULL::text, NULL::jsonb, NULL::integer)'`,
+    'authenticated',
+  ),
+  controlFunction(
+    'zz_score',
+    `AS 'SELECT public._score_graded_session(NULL::uuid, NULL::text, NULL::jsonb, NULL::integer)'`,
+    'authenticated',
+  ),
+  controlFunction(
+    'zz_match',
+    `AS 'SELECT public.answer_matches(NULL::text, NULL::text)'`,
     'authenticated',
   ),
   controlFunction('zz_canonical', reads('canonical_answer'), 'authenticated'),
@@ -108,9 +124,12 @@ ROLLBACK;`)
       'authenticated zz_capitals',
       'authenticated zz_diagram',
       'authenticated zz_dialog',
+      'authenticated zz_grade',
       'authenticated zz_helper',
       'authenticated zz_key',
+      'authenticated zz_match',
       'authenticated zz_ordering',
+      'authenticated zz_score',
       'authenticated zz_synonyms',
     ])
   })

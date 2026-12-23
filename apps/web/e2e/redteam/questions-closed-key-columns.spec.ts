@@ -155,10 +155,6 @@ test.describe('Red Team: closed key columns of questions (Vector SP)', () => {
     targetIds = [base.id as string, ...rows.map((r) => r.id as string)]
   })
 
-  test.afterEach(async () => {
-    // No-op: the tests only read. The fixtures are shared and soft-deleted in afterAll.
-  })
-
   test.afterAll(async () => {
     if (!admin) return
     await sweepFixtures('post')
