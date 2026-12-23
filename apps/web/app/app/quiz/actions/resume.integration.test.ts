@@ -298,7 +298,7 @@ describe('resumeQuizSession (app-layer integration)', () => {
 
   it('refuses to resume a draft whose session is a graded exam and mints no new session', async () => {
     await signInAs(emailB, password)
-    // Seed a REAL active internal_exam session and cite it from a crafted draft.
+    // The exam is a mock_exam: an open internal exam hides the draft before the mode check.
     const { data: exam, error: exErr } = await admin
       .from('quiz_sessions')
       .insert({
