@@ -134,8 +134,8 @@ describe('exportMyData: answers of a voided exam attempt', () => {
     expect(result.success).toBe(true)
     if (!result.success) return
     const data = result.data as unknown as Record<string, unknown>
-    expect(data.notes ?? []).toEqual([])
-    expect(data.voided_exam_answers ?? []).toEqual([])
+    expect(data).not.toHaveProperty('notes')
+    expect(data).not.toHaveProperty('voided_exam_answers')
   })
 
   it('returns the export with a warning for the section when the voided answers cannot be read', async () => {

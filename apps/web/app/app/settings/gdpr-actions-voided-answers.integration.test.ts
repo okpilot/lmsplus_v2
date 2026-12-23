@@ -23,21 +23,27 @@ const suffix = fixtureSuffix()
 const password = 'test-pass-123'
 const email = `int-gdpr-void-${suffix}@test.local`
 const adminEmail = `int-gdpr-void-adm-${suffix}@test.local`
+const cleanEmail = `int-gdpr-void-none-${suffix}@test.local`
 
 let orgId = ''
 let studentId = ''
 let adminId = ''
+let cleanId = ''
 let refs: ReferenceIds | null = null
 let questionIds: string[] = []
 let voidedId = ''
 let normalId = ''
 
-async function seedAttempt(mode: 'internal_exam' | 'quick_quiz', subjectId: string) {
+async function seedAttempt(
+  mode: 'internal_exam' | 'quick_quiz',
+  subjectId: string,
+  ownerId = studentId,
+) {
   const session = await admin
     .from('quiz_sessions')
     .insert({
       organization_id: orgId,
-      student_id: studentId,
+      student_id: ownerId,
       mode,
       subject_id: subjectId,
       config: { pass_mark: 75, question_ids: questionIds },
@@ -60,12 +66,12 @@ async function seedAttempt(mode: 'internal_exam' | 'quick_quiz', subjectId: stri
   if (answer.error) throw new Error(`answer: ${answer.error.message}`)
   const response = await admin
     .from('student_responses')
-    .insert({ ...row, organization_id: orgId, student_id: studentId })
+    .insert({ ...row, organization_id: orgId, student_id: ownerId })
   if (response.error) throw new Error(`response: ${response.error.message}`)
   // The result event, in the shape the finish of an attempt writes it.
   const event = await admin.from('audit_events').insert({
     organization_id: orgId,
-    actor_id: studentId,
+    actor_id: ownerId,
     actor_role: 'student',
     event_type: mode === 'internal_exam' ? 'internal_exam.completed' : 'quiz_session.completed',
     resource_type: 'quiz_session',
@@ -81,6 +87,7 @@ describe('exportMyData with a voided attempt (integration)', () => {
     orgId = await createTestOrg({ admin, name: `gdpr void ${suffix}`, slug: `gdpr-void-${suffix}` })
     studentId = await createTestUser({ admin, orgId, email, password, role: 'student' })
     adminId = await createTestUser({ admin, orgId, email: adminEmail, password, role: 'admin' })
+    cleanId = await createTestUser({ admin, orgId, email: cleanEmail, password, role: 'student' })
     refs = await seedReferenceData({
       admin,
       subjectCode: `GV_${suffix}`,
@@ -99,6 +106,7 @@ describe('exportMyData with a voided attempt (integration)', () => {
     questionIds = seeded.questionIds
     voidedId = await seedAttempt('internal_exam', refs.subjectId)
     normalId = await seedAttempt('quick_quiz', refs.subjectId)
+    await seedAttempt('quick_quiz', refs.subjectId, cleanId)
     const voided = await admin
       .from('quiz_sessions')
       .update({ voided_at: new Date().toISOString() })
@@ -111,7 +119,11 @@ describe('exportMyData with a voided attempt (integration)', () => {
 
   afterAll(async () => {
     if (orgId)
-      await cleanupTestData({ admin, orgId, userIds: [studentId, adminId].filter(Boolean) })
+      await cleanupTestData({
+        admin,
+        orgId,
+        userIds: [studentId, adminId, cleanId].filter(Boolean),
+      })
     if (refs) await cleanupReferenceData({ admin, refs: [refs] })
   })
 
@@ -135,6 +147,19 @@ describe('exportMyData with a voided attempt (integration)', () => {
       [normalId, true],
     ])
     expect(data.notes).toEqual([NOTE])
+  })
+
+  it('adds no voided section and no note for a student with no voided attempt', async () => {
+    await signInAs(cleanEmail, password)
+
+    const result = await exportMyData()
+
+    expect(result.success).toBe(true)
+    if (!result.success) throw new Error(result.error)
+    expect(result.data.quiz_sessions).toHaveLength(1)
+    expect(result.data.warnings).toEqual([])
+    expect(result.data).not.toHaveProperty('voided_exam_answers')
+    expect(result.data).not.toHaveProperty('notes')
   })
 
   it('lists no result event of the voided attempt in the own export', async () => {
