@@ -150,6 +150,19 @@ describe('exportMyData: answers of a voided exam attempt', () => {
     expect(result.data.warnings[0]?.message).not.toContain('boom internal detail')
   })
 
+  it('gives the fixed failure message and no export when the read of the voided answers throws', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockRpc.mockImplementation(async (fn: string) => {
+      if (fn === 'get_own_voided_answers') throw new Error('boom internal detail')
+      return { data: [], error: null }
+    })
+
+    const result = await exportMyData()
+
+    expect(mockRpc).toHaveBeenCalledWith('get_own_voided_answers', undefined)
+    expect(result).toEqual({ success: false, error: 'Failed to export data' })
+  })
+
   it('keeps the quiz answers and student responses sections as the reader returned them', async () => {
     voidedReadReturns({ data: VOIDED_ROWS, error: null })
 

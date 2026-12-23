@@ -82,13 +82,15 @@ describe('loadReportSession of a voided attempt', () => {
       .select('*', { count: 'exact', head: true })
       .eq('session_id', sessionId)
     expect(count).toBe(2)
+    await signInAs(email, password)
+    const before = await loadReportSession(sessionId)
+    expect(before.ok && before.answerRows).toHaveLength(2)
     const voidIt = await admin
       .from('quiz_sessions')
       .update({ voided_at: new Date().toISOString() })
       .eq('id', sessionId)
     expect(voidIt.error).toBeNull()
 
-    await signInAs(email, password)
     const r = await loadReportSession(sessionId)
 
     expect(r.ok).toBe(true)

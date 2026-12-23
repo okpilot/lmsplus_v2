@@ -260,6 +260,37 @@ describe('question reads during exams', () => {
       expect(rowsOf(data).map((r) => r.id)).toEqual([q(0)])
     })
 
+    /** An internal_exam attempt over question 1 that is not the caller's running attempt. */
+    async function otherAttempt(owner: string, closed: 'ended_at' | 'deleted_at' | null) {
+      const { data, error } = await f.admin
+        .from('quiz_sessions')
+        .insert({
+          organization_id: f.orgId,
+          student_id: owner,
+          mode: 'internal_exam',
+          config: { question_ids: [q(1)], pass_mark: 75 },
+          total_questions: 1,
+          time_limit_seconds: 3600,
+          ...(closed ? { [closed]: new Date().toISOString() } : {}),
+        })
+        .select('id')
+        .single()
+      expect(error).toBeNull()
+      expect(data).not.toBeNull()
+    }
+
+    it.each([
+      { name: 'an ended own attempt', other: false, closed: 'ended_at' as const },
+      { name: 'a deleted own attempt', other: false, closed: 'deleted_at' as const },
+      { name: 'a running attempt of another student', other: true, closed: null },
+    ])('AC7: does not serve a question that is only in $name', async ({ other, closed }) => {
+      await otherAttempt(other ? f.otherStudentId : f.studentId, closed)
+      await openExam('internal_exam', [q(0)])
+      const { data, error } = await loadQuestions([q(0), q(1)])
+      expect(error).toBeNull()
+      expect(rowsOf(data).map((r) => r.id)).toEqual([q(0)])
+    })
+
     it('AC8: returns every question of the running supervised attempt with no explanation', async () => {
       await openExam('internal_exam', [q(0), q(1)])
       const { data, error } = await loadQuestions([q(0), q(1)])

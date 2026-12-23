@@ -38,6 +38,7 @@ describe('own answers of a voided attempt', () => {
   let voided = ''
   let normal = ''
   let softDeletedVoided = ''
+  let softDeletedRows: { answerIds: string[]; responseIds: string[] }
   let nullSessionResponse = ''
   let voidedAnswerIds: string[] = []
   let voidedResponseIds: string[] = []
@@ -188,7 +189,7 @@ describe('own answers of a voided attempt', () => {
     nullSessionResponse = nul.data.id as string
 
     softDeletedVoided = await mkSession(s.id, 'internal_exam')
-    await mkAnswers(s.id, softDeletedVoided)
+    softDeletedRows = await mkAnswers(s.id, softDeletedVoided)
 
     beforeVoid = {
       answers: (await ids(s.client, 'quiz_session_answers')).length,
@@ -228,6 +229,31 @@ describe('own answers of a voided attempt', () => {
     for (const id of voidedResponseIds) expect(responses).not.toContain(id)
     const adminSees = await admin.from('student_responses').select('id').eq('session_id', voided)
     expect(adminSees.data?.length).toBe(2)
+  })
+
+  it('AC1: the student reads no row of a voided attempt that also has deleted_at set', async () => {
+    const stored = await admin
+      .from('student_responses')
+      .select('id')
+      .eq('session_id', softDeletedVoided)
+    expect(stored.data).toHaveLength(2)
+    const answers = await ids(s.client, 'quiz_session_answers')
+    for (const id of softDeletedRows.answerIds) expect(answers).not.toContain(id)
+    const responses = await ids(s.client, 'student_responses')
+    for (const id of softDeletedRows.responseIds) expect(responses).not.toContain(id)
+
+    // Control: deleted_at alone does not close the rows.
+    const c = await mkUser('student')
+    const deletedOnly = await mkSession(c.id, 'internal_exam')
+    await mkAnswers(c.id, deletedOnly)
+    const del = await admin
+      .from('quiz_sessions')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', deletedOnly)
+      .select('id')
+    expect(del.data).toHaveLength(1)
+    expect(await ids(c.client, 'quiz_session_answers')).toHaveLength(2)
+    expect(await ids(c.client, 'student_responses')).toHaveLength(2)
   })
 
   it('AC2: rows of a normal finished attempt stay readable for the student', async () => {
