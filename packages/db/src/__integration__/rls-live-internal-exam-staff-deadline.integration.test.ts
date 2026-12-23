@@ -32,8 +32,12 @@ describe('internal exam deadline and the live state', () => {
     await cleanupTestData({ admin, orgId: otherOrgId, userIds: [] })
   }, 60_000)
 
-  /** A user with an unended internal exam started `ageSeconds` ago (limit 60 s) and one draft row. */
-  async function userWithExam(role: 'student' | 'admin', ageSeconds: number) {
+  /** A user with an unended internal exam started `ageSeconds` ago and one draft row. */
+  async function userWithExam(
+    role: 'student' | 'admin',
+    ageSeconds: number,
+    limitSeconds: number | null = 60,
+  ) {
     const email = `dl-${role}-${++n}-${suffix}@test.local`
     const id = await createTestUser({ admin, orgId, email, password: PW, role })
     userIds.push(id)
@@ -43,7 +47,7 @@ describe('internal exam deadline and the live state', () => {
       mode: 'internal_exam',
       config: { pass_mark: 75, question_ids: [crypto.randomUUID()] },
       total_questions: 1,
-      time_limit_seconds: 60,
+      time_limit_seconds: limitSeconds,
       extra_seconds: 0,
       started_at: new Date(Date.now() - ageSeconds * 1000).toISOString(),
     })
@@ -78,6 +82,12 @@ describe('internal exam deadline and the live state', () => {
     const staff = await userWithExam('admin', 600)
 
     expect(await draftsSeenBy(staff)).toHaveLength(1)
+  }, 60_000)
+
+  it('keeps staff reads closed while their own internal exam has no time limit', async () => {
+    const staff = await userWithExam('admin', 7200, null)
+
+    expect(await draftsSeenBy(staff)).toEqual([])
   }, 60_000)
 
   it('opens a student reads after the deadline when the student has moved to another organisation', async () => {

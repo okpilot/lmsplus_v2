@@ -85,7 +85,7 @@ describe('SettleForm', () => {
   it('does not mention the invigilator before the student acts', () => {
     render(<SettleForm sessionId={SESSION_ID} />)
 
-    expect(screen.queryByText(/contact your invigilator/)).toBeNull()
+    expect(screen.queryByText(/contact your invigilator/i)).toBeNull()
   })
 
   it('shows no alert before the student acts', () => {

@@ -141,6 +141,19 @@ describe('getLiveInternalExamState (app-layer integration)', () => {
     expect(await stateNow()).toEqual({ sessionId: id, overdue: false })
   })
 
+  it('gives an overdue attempt as not overdue when asked for another student', async () => {
+    const id = await insertSession('internal_exam', null, { startedAt: secondsAgo(4200) })
+    expect(await stateNow()).toEqual({ sessionId: id, overdue: true })
+
+    const state = await getLiveInternalExamState(
+      await createServerSupabaseClient(),
+      AbortSignal.timeout(10_000),
+      crypto.randomUUID(),
+    )
+
+    expect(state).toEqual({ sessionId: id, overdue: false })
+  })
+
   it('gives null when the student has no open internal exam', async () => {
     expect(await stateNow()).toBeNull()
   })
