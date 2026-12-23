@@ -64,7 +64,7 @@ function makeClient(results: RpcResult[]) {
 }
 
 beforeEach(() => {
-  vi.restoreAllMocks()
+  vi.resetAllMocks()
 })
 
 describe('addOwnVoidedAnswers', () => {
@@ -137,6 +137,32 @@ describe('addOwnVoidedAnswers', () => {
     expect(JSON.stringify(result)).not.toContain('db detail')
     expect(consoleError).toHaveBeenCalledOnce()
   })
+
+  it.each([
+    ['a page fails', { data: null, error: { message: 'page detail' } }],
+    ['a page is empty without an error', { data: [], error: null }],
+  ])(
+    'adds a warning and exports no partial section when %s after a good count',
+    async (_name, secondPage) => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const rows = Array.from({ length: 1000 }, (_, i) => rpcRow(i))
+      const { client, calls } = makeClient([
+        { data: rows, error: null },
+        { count: 1001, error: null },
+        { data: rows, error: null },
+        secondPage,
+      ])
+
+      const result = await addOwnVoidedAnswers(client, payload())
+
+      expect(calls).toHaveLength(4)
+      expect(result.voided_exam_answers).toEqual([])
+      expect(result.notes).toBeUndefined()
+      expect(result.warnings.map((w) => w.section)).toEqual(['fsrs_cards', 'voided_exam_answers'])
+      expect(JSON.stringify(result)).not.toContain('page detail')
+      expect(consoleError).toHaveBeenCalledOnce()
+    },
+  )
 
   it('does not change the payload object it receives', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})

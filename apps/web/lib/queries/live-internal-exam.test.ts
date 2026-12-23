@@ -247,6 +247,14 @@ describe('getLiveInternalExamState', () => {
     })
   })
 
+  it('treats a live attempt whose row is not found as not overdue', async () => {
+    const c = setup(live, { data: [], error: null })
+
+    await expect(
+      getLiveInternalExamState(c, AbortSignal.timeout(10_000), USER_ID),
+    ).resolves.toEqual({ sessionId: 's-1', overdue: false })
+  })
+
   it('fails closed when the live-exam RPC errors', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const c = setup({ data: null, error: { message: 'boom' } }, rowOf(overdue))

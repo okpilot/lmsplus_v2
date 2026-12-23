@@ -55,7 +55,6 @@ describe('exportStudentData: staff export of a student with voided exam answers'
     await exportStudentData({ userId: STUDENT_ID })
 
     expect(mockCollectUserData).toHaveBeenCalledOnce()
-    expect(mockRpc).not.toHaveBeenCalledWith('get_own_voided_answers', expect.anything())
-    expect(mockRpc).not.toHaveBeenCalledWith('get_own_voided_answers')
+    expect(mockRpc.mock.calls.map((call) => call[0])).not.toContain('get_own_voided_answers')
   })
 })
