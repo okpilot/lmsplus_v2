@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { checkConsentGate } from './consent-gate'
 
-// Four different versions, so that each half of a pair can be told from the other three.
+// Three releases: only the current pair and the one before it count.
+// All versions differ, so that each half of a pair can be told from the others.
 vi.mock('@/lib/consent/versions', () => ({
   CONSENT_VERSION_PAIRS: [
+    { tos: 'tos-0', privacy: 'privacy-0' },
     { tos: 'tos-1', privacy: 'privacy-1' },
     { tos: 'tos-2', privacy: 'privacy-2' },
   ],
@@ -20,9 +22,8 @@ function passes(versions: string, pathname: string) {
     nextPath: null,
     requestUrl: `http://localhost:3000${pathname}`,
     redirectWithCookies,
-    method: 'GET',
     pathname,
-  } as Parameters<typeof checkConsentGate>[0])
+  })
   return result === null
 }
 
@@ -33,5 +34,11 @@ describe('consent to a pair of versions', () => {
 
     expect(passes('tos-1:privacy-2', '/app/quiz/session')).toBe(false)
     expect(passes('tos-2:privacy-1', '/app/quiz/session')).toBe(false)
+  })
+
+  it('does not count the pair two releases back', () => {
+    expect(passes('tos-1:privacy-1', '/app/quiz/session')).toBe(true)
+
+    expect(passes('tos-0:privacy-0', '/app/quiz/session')).toBe(false)
   })
 })

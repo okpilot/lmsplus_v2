@@ -169,6 +169,16 @@ describe('identity step page', () => {
     expect(db.updates).toEqual([expect.objectContaining({ date_of_birth: '1991-06-07' })])
   })
 
+  it('accepts no second send while the dashboard opens', async () => {
+    await renderPage()
+
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+    await submit()
+
+    const button = await screen.findByRole('button', { name: /Opening the app/ })
+    expect(button).toBeDisabled()
+  })
+
   it('asks for the date and saves nothing while it is empty', async () => {
     await renderPage()
 

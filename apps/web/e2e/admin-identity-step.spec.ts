@@ -92,6 +92,12 @@ test.describe('Identity of a student', () => {
           return data
         })
         .toEqual({ full_name: corrected, date_of_birth: '1992-07-08' })
+
+      // A new load shows the saved values.
+      await student.reload()
+      await expect(student).toHaveURL(/\/app\/settings$/)
+      await expect(student.getByLabel('Full name')).toHaveValue(corrected)
+      await expect(student.getByLabel(/^date of birth/i)).toHaveValue('1992-07-08')
     } finally {
       await context.close()
     }
