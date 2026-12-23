@@ -1976,7 +1976,7 @@ $$;
 
 No args; returns `(session_id uuid)`: one row for a student caller with a live internal exam, else no row. A staff caller (`users.role` not `student`) gets no row. `SECURITY DEFINER`, `STABLE`, `SET search_path = public, pg_temp`; raises `not_authenticated`, `user not found or inactive`; built on `private.live_exam_mode()`. `REVOKE EXECUTE … FROM PUBLIC, anon`; `GRANT EXECUTE … TO authenticated` (mig `20261215000100`).
 
-**Used by:** `apps/web/lib/queries/live-internal-exam.ts` (`getLiveInternalExamId`, `hasLiveInternalExam`; both throw on an RPC error or an unexpected payload):
+**Used by:** `apps/web/lib/queries/live-internal-exam.ts` (`getLiveInternalExamId`, `hasLiveInternalExam`, `getLiveInternalExamState`; each throws on an RPC error or an unexpected payload; the overdue read of `getLiveInternalExamState` fails open):
 - `exportMyData` (`gdpr-actions.ts`): live exam returns `success: false`; error returns `Failed to export data`.
 - `getQuestionStats` (`question-stats.ts`): live exam throws; error throws.
 - `resume-helpers.ts`: a missing draft with a live exam returns `LIVE_EXAM_IN_PROGRESS`; error throws.
