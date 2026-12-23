@@ -51,7 +51,7 @@ function FormBody({ form, student, courses }: Readonly<BodyProps>) {
         fullName={values.fullName}
         role={values.role}
         dateOfBirth={hasDate ? values.dateOfBirth : null}
-        dateOfBirthRequired={!isEdit || !!student.date_of_birth}
+        dateOfBirthRequired={!isEdit || form.mayHoldDate}
         dateOfBirthInput={form.dateOfBirthInput}
         courses={courses}
         courseIds={values.courseIds}

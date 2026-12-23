@@ -37,6 +37,7 @@ const PASSWORD = 'e2e-renewal-password-2026!'
 const EXAM_EMAIL = 'e2e-renewal-exam@lmsplus.local'
 const QUIZ_EMAIL = 'e2e-renewal-quiz@lmsplus.local'
 const WAIT_EMAIL = 'e2e-renewal-wait@lmsplus.local'
+const NO_COOKIE_EMAIL = 'e2e-renewal-nocookie@lmsplus.local'
 const INVIGILATOR_EMAIL = 'e2e-renewal-invigilator@lmsplus.local'
 const WAITING = 'Waiting for your invigilator to admit you. This page updates by itself.'
 
@@ -159,6 +160,7 @@ test.describe('a new privacy notice during a running session', () => {
       removeNoConsentUser(EXAM_EMAIL),
       removeNoConsentUser(QUIZ_EMAIL),
       removeNoConsentUser(WAIT_EMAIL),
+      removeNoConsentUser(NO_COOKIE_EMAIL),
     ])
     const failed = results.filter((r) => r.status === 'rejected')
     if (failed.length > 0) throw new Error(failed.map((r) => String(r.reason)).join('; '))
@@ -211,6 +213,38 @@ test.describe('a new privacy notice during a running session', () => {
     await endSittingSessions(sittingId)
     await page.goto('/app/dashboard')
     await expect(page).toHaveURL(/\/consent/)
+  })
+
+  test('without the consent cookie the exam comes first, and the notice after its end', async ({
+    page,
+    context,
+  }) => {
+    const userId = await signInStudent(page, NO_COOKIE_EMAIL)
+    const { code, sittingId } = await seedSittingFor({
+      studentEmail: NO_COOKIE_EMAIL,
+      subjectFragment: 'Meteorology',
+    })
+    await page.goto('/app/internal-exam')
+    await expect(page).toHaveURL(/\/app\/internal-exam$/)
+    await page.getByTestId('start-button').first().click()
+    await page.getByTestId('code-input').fill(code ?? '')
+    await page.getByRole('checkbox', { name: /I have read and accept these conditions\./i }).click()
+    await page.getByRole('button', { name: 'Start exam' }).click()
+    await expect(page).toHaveURL(SESSION_ID_URL, { timeout: 15_000 })
+    const sessionUrl = page.url()
+
+    await releaseNewNotice(context, userId)
+    await context.clearCookies({ name: '__consent_u' })
+    await page.goto('/app/dashboard')
+    await expect(page).toHaveURL(/\/app\/exam-running$/)
+    await page.getByRole('link', { name: 'Return to exam' }).click()
+    await expect(page).toHaveURL(sessionUrl)
+
+    await endSittingSessions(sittingId)
+    await context.clearCookies({ name: '__consent_u' })
+    await page.goto('/app/dashboard')
+    await expect(page).toHaveURL(/\/consent/)
+    await expect(page.getByRole('checkbox', { name: /terms of service/i })).toBeVisible()
   })
 
   test('a practice quiz stays open on reload while the identity step waits', async ({

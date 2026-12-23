@@ -113,6 +113,70 @@ test.describe('Identity of a student', () => {
     }
   })
 
+  test('a date that the student corrects during the save stays, and Continue saves it', async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(90_000)
+    const stamp = Date.now()
+    const email = `${E2E_IDENTITY_EMAIL_PREFIX}held-${stamp}@lmsplus.local`
+    const studentId = await createStudentAsStaff(page, email, `E2E Held Save ${stamp}`)
+    const storedDate = async () => {
+      const { data, error } = await getAdminClient()
+        .from('users')
+        .select('date_of_birth')
+        .eq('id', studentId)
+        .single()
+      if (error) throw new Error(error.message)
+      return data.date_of_birth
+    }
+
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+    try {
+      const student = await context.newPage()
+      await student.goto('/')
+      await student.getByLabel('Email address').fill(email)
+      await student.getByLabel('Password', { exact: true }).fill(PASSWORD)
+      await student.getByRole('button', { name: 'Sign in' }).click()
+      await student.waitForURL('**/consent', { timeout: 15_000 })
+      await student.getByRole('checkbox', { name: /terms of service/i }).check()
+      await student.getByRole('checkbox', { name: /privacy policy/i }).check()
+      await student.getByRole('button', { name: 'Continue' }).click()
+      await student.waitForURL('**/identity', { timeout: 15_000 })
+
+      let release = () => {}
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      await student.route('**/identity', async (route) => {
+        if (route.request().method() === 'POST') await held
+        await route.continue()
+      })
+
+      const field = student.getByLabel(/^date of birth/i)
+      await field.fill('1991-06-07')
+      const saveRequest = student.waitForRequest(
+        (request) => request.method() === 'POST' && request.url().endsWith('/identity'),
+      )
+      await student.getByRole('button', { name: 'Continue' }).click()
+      const request = await saveRequest
+      await field.fill('1992-07-08')
+      release()
+      await (await request.response())?.finished()
+
+      await expect(student.getByRole('status').filter({ hasText: 'Not saved yet' })).toBeVisible()
+      await expect(student).toHaveURL(/\/identity$/)
+      await expect(field).toHaveValue('1992-07-08')
+      expect(await storedDate()).toBe('1991-06-07')
+
+      await student.getByRole('button', { name: 'Continue' }).click()
+      await student.waitForURL('**/app/dashboard', { timeout: 15_000 })
+      expect(await storedDate()).toBe('1992-07-08')
+    } finally {
+      await context.close()
+    }
+  })
+
   test('a new student confirms and corrects the data, and staff see both changes', async ({
     page,
     browser,

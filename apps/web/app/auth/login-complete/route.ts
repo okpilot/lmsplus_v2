@@ -2,19 +2,8 @@ import { createServerSupabaseClient } from '@repo/db/server'
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { safeNextPath } from '@/lib/auth/safe-next-path'
-import { checkConsentStatus } from '@/lib/consent/check-consent'
+import { acceptedVersions } from '@/lib/consent/accepted-versions'
 import { setConsentCookie } from '@/lib/consent/consent-cookie'
-import { CONSENT_VERSION_PAIRS, type ConsentVersions } from '@/lib/consent/versions'
-
-type ServerSupabase = Awaited<ReturnType<typeof createServerSupabaseClient>>
-
-/** The newest pair that the user accepted: the current one, else the one before; null = neither. */
-async function acceptedVersions(supabase: ServerSupabase): Promise<ConsentVersions | null> {
-  for (const versions of CONSENT_VERSION_PAIRS.slice(-2).reverse()) {
-    if ((await checkConsentStatus(supabase, versions)) === 'satisfied') return versions
-  }
-  return null
-}
 
 export async function GET(request: NextRequest) {
   const supabase = await createServerSupabaseClient()

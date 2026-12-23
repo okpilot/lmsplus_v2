@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { SaveError, SaveStateLine } from '@/app/_components/save-state'
 import { useRetryingSave } from '@/app/_hooks/use-retrying-save'
 import { DateOfBirthField } from '@/components/date-of-birth-field'
@@ -15,23 +15,52 @@ import { confirmIdentity } from '../actions/confirm-identity'
 
 type Values = { dateOfBirth: string; fullName?: string }
 
+type Fields = { name: string; date: string }
+
+/** The typed values. A save callback belongs to an older render; `newest` holds the newest values. */
+function useFields() {
+  const [fields, setFields] = useState<Fields>({ name: '', date: '' })
+  const newest = useRef(fields)
+
+  function edit(part: Partial<Fields>) {
+    newest.current = { ...newest.current, ...part }
+    setFields(newest.current)
+  }
+
+  return { fields, newest, edit }
+}
+
+function sameAsTyped({ dateOfBirth, fullName }: Values, { name, date }: Fields): boolean {
+  return date === dateOfBirth && (fullName === undefined || name.trim() === fullName)
+}
+
 function useConfirmForm(storedName: string | null) {
   const router = useRouter()
-  const [name, setName] = useState('')
-  const [date, setDate] = useState('')
-  const { state, submit, refuse } = useRetryingSave<Values>(confirmIdentity, () => {
+  const { fields, newest, edit } = useFields()
+  const [hasName, setHasName] = useState(!!storedName)
+  // Null: not known. A lost answer can hide a stored date.
+  const [savedDate, setSavedDate] = useState<string | null>(null)
+  const [leaving, setLeaving] = useState(false)
+  const { state, submit, refuse } = useRetryingSave<Values>(confirmIdentity, onSaved)
+
+  function onSaved(values: Values) {
+    setSavedDate(values.dateOfBirth)
+    if (values.fullName !== undefined) setHasName(true)
+    if (!sameAsTyped(values, newest.current)) return
+    setLeaving(true)
     router.replace('/app/dashboard')
-  })
+  }
 
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
-    const parsedName = storedName ? null : FullNameSchema.safeParse(name)
+    const parsedName = hasName ? null : FullNameSchema.safeParse(fields.name)
     if (parsedName?.error) return refuse(parsedName.error.issues[0]?.message ?? '')
-    if (!date) return refuse(DATE_OF_BIRTH_REQUIRED)
-    submit({ dateOfBirth: date, fullName: parsedName?.data })
+    if (!fields.date) return refuse(DATE_OF_BIRTH_REQUIRED)
+    setSavedDate(null)
+    submit({ dateOfBirth: fields.date, fullName: parsedName?.data })
   }
 
-  return { name, setName, date, setDate, state, handleSubmit }
+  return { fields, edit, state, hasName, unsaved: fields.date !== savedDate, leaving, handleSubmit }
 }
 
 function NameField({
@@ -56,7 +85,6 @@ function NameField({
 /** The identity step. `name` is the stored name; null shows a field for it. */
 export function IdentityForm({ name }: Readonly<{ name: string | null }>) {
   const form = useConfirmForm(name)
-  const saved = form.state.kind === 'saved'
 
   return (
     <Card>
@@ -72,26 +100,27 @@ export function IdentityForm({ name }: Readonly<{ name: string | null }>) {
             <p className="text-body">
               Your name: <span className="text-label-strong">{name}</span>
             </p>
-          ) : (
-            <NameField value={form.name} onChange={form.setName} />
+          ) : null}
+          {form.hasName ? null : (
+            <NameField value={form.fields.name} onChange={(value) => form.edit({ name: value })} />
           )}
           <DateOfBirthField
-            value={form.date}
-            onChange={form.setDate}
+            value={form.fields.date}
+            onChange={(date) => form.edit({ date })}
             autoComplete="bday"
             required
           />
-          {name ? (
+          {form.hasName ? (
             <p className="text-caption text-muted-foreground">
               Is your name wrong? You can correct it in Settings after this step.
             </p>
           ) : null}
           <SaveError state={form.state} />
-          <SaveStateLine state={form.state} unsaved={!saved} unsavedText="Not saved yet" />
+          <SaveStateLine state={form.state} unsaved={form.unsaved} unsavedText="Not saved yet" />
           <LoadingButton
             type="submit"
-            loading={form.state.kind === 'saving' || saved}
-            loadingText={saved ? 'Opening the app…' : 'Saving…'}
+            loading={form.state.kind === 'saving' || form.leaving}
+            loadingText={form.leaving ? 'Opening the app…' : 'Saving…'}
             className="w-full"
           >
             Continue
