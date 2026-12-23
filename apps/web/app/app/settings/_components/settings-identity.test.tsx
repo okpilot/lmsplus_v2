@@ -187,20 +187,58 @@ describe('name and date of birth in the settings', () => {
 
     fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
     await save()
-    await waitFor(() =>
-      expect(db.updates).toEqual([{ full_name: 'Ada Lovelace', date_of_birth: '1991-06-07' }]),
-    )
+    await waitFor(() => expect(db.updates).toEqual([{ date_of_birth: '1991-06-07' }]))
 
     fireEvent.change(dateField(), { target: { value: '1990-05-04' } })
     expect(screen.getByRole('button', { name: /save/i })).toBeEnabled()
     await save()
 
-    await waitFor(() =>
-      expect(db.updates.at(-1)).toEqual({
-        full_name: 'Ada Lovelace',
-        date_of_birth: '1990-05-04',
-      }),
-    )
+    await waitFor(() => expect(db.updates.at(-1)).toEqual({ date_of_birth: '1990-05-04' }))
     expect(db.updates).toHaveLength(2)
+  })
+
+  it('sends only the new name after a new date was saved', async () => {
+    await renderSettings('student')
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+    await save()
+    expect(await screen.findByText(/^Saved \d{2}:\d{2} UTC$/)).toBeInTheDocument()
+
+    await changeName('Ada King')
+    await save()
+
+    await waitFor(() => expect(db.updates).toHaveLength(2))
+    expect(db.updates[1]).toEqual({ full_name: 'Ada King' })
+  })
+
+  it('sends only the date when only the date was changed', async () => {
+    await renderSettings('student')
+
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+    await save()
+
+    await waitFor(() => expect(db.updates).toEqual([{ date_of_birth: '1991-06-07' }]))
+  })
+
+  it('sends the date again with a new name when the answer to the date was lost', async () => {
+    const real = (await vi.importActual<typeof import('../actions')>('../actions'))
+      .updateOwnIdentity
+    vi.mocked(updateOwnIdentity).mockImplementationOnce(async (input) => {
+      await real(input)
+      throw new TypeError('Failed to fetch')
+    })
+    await renderSettings('student')
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+    await save()
+    await waitFor(() => expect(db.updates).toHaveLength(1))
+
+    await changeName('Ada King')
+    await save()
+
+    await waitFor(() =>
+      expect(db.updates).toEqual([
+        { date_of_birth: '1991-06-07' },
+        { full_name: 'Ada King', date_of_birth: '1991-06-07' },
+      ]),
+    )
   })
 })

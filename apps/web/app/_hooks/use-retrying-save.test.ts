@@ -114,6 +114,41 @@ describe('useRetryingSave', () => {
     expect(result.current.state).toEqual({ kind: 'refused', error: SAVE_FAULT })
   })
 
+  it('asks for a new sign-in when a fault that is not a network error meets an ended session', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    probe.mockResolvedValue('signed-out')
+    save.mockRejectedValue(new Error('digest 123'))
+    const { result } = setup()
+
+    await act(async () => void result.current.submit('a'))
+    expect(result.current.state).toEqual({
+      kind: 'refused',
+      error: 'Your sign-in has expired. Please sign in again.',
+    })
+
+    // The same fault with a live session is a fault of the server.
+    probe.mockResolvedValue('server')
+    log.mockClear()
+    await act(async () => void result.current.submit('b'))
+
+    expect(result.current.state).toEqual({ kind: 'refused', error: SAVE_FAULT })
+    expect(log).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends again when a fault that is not a network error meets a lost connection', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    probe.mockResolvedValue('offline')
+    save.mockRejectedValueOnce(new Error('digest 123')).mockResolvedValue({ success: true })
+    const { result } = setup()
+
+    await act(async () => void result.current.submit('a'))
+    expect(result.current.state).toEqual({ kind: 'retrying' })
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2000)))
+
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(result.current.state.kind).toBe('saved')
+  })
+
   it('ignores a second submit while the first is on its way', async () => {
     save.mockReturnValue(new Promise(() => {}))
     const { result } = setup()

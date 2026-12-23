@@ -30,6 +30,7 @@ function changesChain(result: unknown): Chain {
 
 const row = (id: string, changedBy: string) => ({
   id,
+  user_id: 'stu-1',
   created_at: '2026-12-23T09:05:00Z',
   field: 'full_name',
   old_value: 'Old',
@@ -94,6 +95,35 @@ describe('getIdentityChanges', () => {
     expect(names.eq).toHaveBeenCalledWith('organization_id', 'org-1')
     expect(names.in).toHaveBeenCalledWith('id', ['a', 'gone'])
     expect(names.is).toHaveBeenCalledWith('deleted_at', null)
+  })
+
+  it('shows "The student" for a change by the student, also after a deactivation', async () => {
+    const rows = [row('c1', 'stu-1'), row('c2', 'a')]
+    const admin = { id: 'a', full_name: 'Ann Admin', email: 'ann@example.com' }
+    const student = { id: 'stu-1', full_name: 'Stu Dent', email: 'stu@example.com' }
+    // Like the database, the fake returns only the selected columns.
+    const selected = () => {
+      const chain = changesChain(null)
+      chain.range = vi.fn(() => {
+        const columns = String(chain.select.mock.calls[0]?.[0])
+          .split(',')
+          .map((column) => column.trim())
+        const data = rows.map((r) =>
+          Object.fromEntries(Object.entries(r).filter(([key]) => columns.includes(key))),
+        )
+        return Promise.resolve({ data, count: data.length, error: null })
+      })
+    }
+
+    // A deactivated student is not in the result of the live names.
+    for (const live of [[admin], [admin, student]]) {
+      selected()
+      mockAdminFrom.mockReturnValue(chainOf('is', { data: live, error: null }))
+
+      const { changes } = await getIdentityChanges('stu-1', 1)
+
+      expect(changes.map((change) => change.changedBy)).toEqual(['The student', 'Ann Admin'])
+    }
   })
 
   it('shows the first page when the page is past the end', async () => {

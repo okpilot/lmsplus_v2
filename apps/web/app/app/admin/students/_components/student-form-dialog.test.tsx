@@ -236,6 +236,58 @@ describe('StudentFormDialog — date of birth', () => {
     expect(sent).not.toHaveProperty('date_of_birth', expect.anything())
   })
 
+  it('keeps the dialog open and says at the field that a date is not complete', async () => {
+    vi.mocked(updateStudent).mockResolvedValue({ success: true })
+    const onOpenChange = vi.fn()
+    const student = { ...STUDENT, date_of_birth: null, date_of_birth_confirmed_at: null }
+    const dialog = (open: boolean) => (
+      <StudentFormDialog student={student} open={open} onOpenChange={onOpenChange} />
+    )
+    const text =
+      'The date of birth is not complete. Fill in day, month and year, or clear the field.'
+    const field = () => screen.getByLabelText('Date of birth')
+    // jsdom cannot hold a part of a date; a browser then reports an empty value and bad input.
+    const setIncomplete = (badInput: boolean) =>
+      Object.defineProperty(field(), 'validity', { value: { badInput }, configurable: true })
+    const save = () => userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    const { rerender } = render(dialog(true))
+
+    setIncomplete(true)
+    await save()
+
+    expect(updateStudent).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent(text)
+    expect(field()).toHaveAccessibleDescription(expect.stringContaining(text))
+    expect(field()).toHaveAttribute('aria-invalid', 'true')
+    expect(field()).toHaveFocus()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(toast.error).not.toHaveBeenCalled()
+
+    rerender(dialog(false))
+    rerender(dialog(true))
+    expect(screen.queryByText(text)).not.toBeInTheDocument()
+
+    setIncomplete(true)
+    await save()
+    expect(screen.getByRole('alert')).toHaveTextContent(text)
+    setIncomplete(false)
+    fireEvent.change(field(), { target: { value: '1991-06-07' } })
+    expect(screen.queryByText(text)).not.toBeInTheDocument()
+    fireEvent.change(field(), { target: { value: '' } })
+
+    setIncomplete(true)
+    await save()
+    expect(screen.getByRole('alert')).toHaveTextContent(text)
+    expect(updateStudent).not.toHaveBeenCalled()
+    // A cleared field changes no value: the next save takes the text away.
+    setIncomplete(false)
+    await save()
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(updateStudent).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(text)).not.toBeInTheDocument()
+  })
+
   it('shows no date field for an instructor', () => {
     render(
       <StudentFormDialog

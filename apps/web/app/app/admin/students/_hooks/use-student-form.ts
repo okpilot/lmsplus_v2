@@ -10,6 +10,7 @@ import {
 import { createStudent } from '../actions/create-student'
 import { updateStudent } from '../actions/update-student'
 import type { StudentRow } from '../types'
+import { useCompleteDate } from './use-complete-date'
 
 type CreatedStudent = { id: string; email: string; fullName: string }
 
@@ -30,29 +31,32 @@ function initialValues(student: StudentRow | undefined): StudentFormValues {
   }
 }
 
+async function saveEdit(payload: ReturnType<typeof buildStudentPayload>, onClose: () => void) {
+  const result = await updateStudent(payload)
+  if (!result.success) {
+    toast.error(result.error)
+    return
+  }
+  toast.success('Student updated')
+  onClose()
+}
+
 /** Values and submit of the staff form for a person. Opening the dialog resets both. */
 export function useStudentForm({ student, open, onClose }: Options) {
   const [isPending, startTransition] = useTransition()
   const [values, setValues] = useState(() => initialValues(student))
   const [createdStudent, setCreatedStudent] = useState<CreatedStudent | null>(null)
 
+  const { input: dateOfBirthInput, check, clear } = useCompleteDate()
+
   useEffect(() => {
     if (!open) return
+    clear()
     setValues(initialValues(student))
     setCreatedStudent(null)
-  }, [open, student])
+  }, [open, student, clear])
 
   const payload = buildStudentPayload({ ...values, student })
-
-  async function saveEdit() {
-    const result = await updateStudent(payload)
-    if (!result.success) {
-      toast.error(result.error)
-      return
-    }
-    toast.success('Student updated')
-    onClose()
-  }
 
   async function saveNew() {
     const result = await createStudent(payload)
@@ -66,10 +70,16 @@ export function useStudentForm({ student, open, onClose }: Options) {
     setCreatedStudent({ id: result.id, email: values.email, fullName: values.fullName })
   }
 
+  function change(part: Partial<StudentFormValues>) {
+    if ('dateOfBirth' in part || 'role' in part) clear()
+    setValues((v) => ({ ...v, ...part }))
+  }
+
   function submit() {
+    if (!check()) return
     startTransition(async () => {
       try {
-        await (student ? saveEdit() : saveNew())
+        await (student ? saveEdit(payload, onClose) : saveNew())
       } catch {
         toast.error('Service error. Please try again.')
       }
@@ -78,7 +88,8 @@ export function useStudentForm({ student, open, onClose }: Options) {
 
   return {
     values,
-    change: (part: Partial<StudentFormValues>) => setValues((v) => ({ ...v, ...part })),
+    change,
+    dateOfBirthInput,
     isPending,
     createdStudent,
     canSubmit: canSubmitStudent(payload, !!student),

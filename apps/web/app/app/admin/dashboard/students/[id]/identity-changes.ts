@@ -4,6 +4,7 @@ import { IDENTITY_CHANGES_PAGE_SIZE, type IdentityChange } from '../../types'
 import { getLivePeopleNames } from './queries'
 
 export const FORMER_USER = 'Former user'
+const THE_STUDENT = 'The student'
 
 export type IdentityChangesResult = { changes: IdentityChange[]; totalCount: number; page: number }
 
@@ -17,7 +18,7 @@ async function fetchPage(studentId: string, page: number) {
   const from = (page - 1) * IDENTITY_CHANGES_PAGE_SIZE
   const result = await supabase
     .from('user_identity_changes')
-    .select('id, created_at, field, old_value, new_value, changed_by', { count: 'exact' })
+    .select('id, user_id, created_at, field, old_value, new_value, changed_by', { count: 'exact' })
     .eq('user_id', studentId)
     .eq('organization_id', organizationId)
     .is('deleted_at', null)
@@ -49,7 +50,8 @@ export async function getIdentityChanges(
     field: identityField(row.field),
     oldValue: row.old_value,
     newValue: row.new_value,
-    changedBy: names.get(row.changed_by) ?? FORMER_USER,
+    changedBy:
+      row.changed_by === row.user_id ? THE_STUDENT : (names.get(row.changed_by) ?? FORMER_USER),
   }))
   return { changes, totalCount: result.count ?? 0, page }
 }

@@ -2,18 +2,26 @@
 
 import { createServerSupabaseClient } from '@repo/db/server'
 import { revalidatePath } from 'next/cache'
+import type { z } from 'zod'
 import { SIGN_IN } from '@/app/app/quiz/actions/progress-error-messages'
 import type { ActionResult } from '@/lib/action-result'
 import { getCallerProfile } from '@/lib/auth/get-caller-profile'
 import { verifySessionUser } from '@/lib/auth/verify-session-user'
 import { NOT_SAVED, OwnIdentitySchema, ownIdentityError } from '@/lib/identity/own-identity'
 
-/** Changes the own name, and the own date of birth when a student sends one. */
+/** The columns to write. Only a student writes the own date of birth. */
+function ownColumns({ fullName, dateOfBirth }: z.infer<typeof OwnIdentitySchema>, role: string) {
+  return {
+    ...(fullName === undefined ? {} : { full_name: fullName }),
+    ...(role === 'student' && dateOfBirth !== undefined ? { date_of_birth: dateOfBirth } : {}),
+  }
+}
+
+/** Changes the sent fields of the own identity: the name, and for a student the date of birth. */
 export async function updateOwnIdentity(raw: unknown): Promise<ActionResult> {
   const parsed = OwnIdentitySchema.safeParse(raw)
   if (!parsed.success)
     return { success: false, error: parsed.error.issues[0]?.message ?? NOT_SAVED }
-  const { fullName, dateOfBirth } = parsed.data
 
   const supabase = await createServerSupabaseClient()
   const user = await verifySessionUser(supabase)
@@ -24,11 +32,12 @@ export async function updateOwnIdentity(raw: unknown): Promise<ActionResult> {
     console.error('[updateOwnIdentity] Profile error:', profileError?.message ?? 'no live profile')
     return { success: false, error: NOT_SAVED }
   }
-  const writesDate = profile.role === 'student' && dateOfBirth !== undefined
+  const columns = ownColumns(parsed.data, profile.role)
+  if (Object.keys(columns).length === 0) return { success: false, error: NOT_SAVED }
 
   const { data, error } = await supabase
     .from('users')
-    .update({ full_name: fullName, ...(writesDate ? { date_of_birth: dateOfBirth } : {}) })
+    .update(columns)
     .eq('id', user.id)
     .select('id')
 

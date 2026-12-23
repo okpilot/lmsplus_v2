@@ -1,5 +1,6 @@
 'use client'
 
+import type { Ref } from 'react'
 import { DateOfBirthField } from '@/components/date-of-birth-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -23,6 +24,7 @@ type Props = {
   /** null hides the field. */
   dateOfBirth: string | null
   dateOfBirthRequired: boolean
+  dateOfBirthInput?: { ref: Ref<HTMLInputElement>; error: string | null }
   courses: CourseOption[]
   courseIds: string[]
   onCourseIdsChange: (value: string[]) => void
@@ -36,6 +38,41 @@ const roleItem = (value: string) => ({ value, label: roleLabel(value) })
 
 const BASE_ROLE_ITEMS = [roleItem('instructor'), roleItem('student')]
 
+type RoleFieldProps = {
+  isEdit: boolean
+  value: string
+  onChange: (value: string) => void
+  disabled: boolean
+}
+
+function RoleField({ isEdit, value, onChange, disabled }: Readonly<RoleFieldProps>) {
+  const items = isEdit ? [roleItem('admin'), ...BASE_ROLE_ITEMS] : BASE_ROLE_ITEMS
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="role">Role</Label>
+      <Select
+        value={value}
+        onValueChange={(v) => {
+          if (v) onChange(v)
+        }}
+        disabled={disabled}
+        items={items}
+      >
+        <SelectTrigger id="role">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
 export function StudentFormFields({
   isEdit,
   isPending,
@@ -44,6 +81,7 @@ export function StudentFormFields({
   role,
   dateOfBirth,
   dateOfBirthRequired,
+  dateOfBirthInput,
   courses,
   courseIds,
   onCourseIdsChange,
@@ -52,8 +90,6 @@ export function StudentFormFields({
   onRoleChange,
   onDateOfBirthChange,
 }: Readonly<Props>) {
-  const roleItems = isEdit ? [roleItem('admin'), ...BASE_ROLE_ITEMS] : BASE_ROLE_ITEMS
-
   return (
     <div className="grid gap-4 py-2">
       <div className="grid gap-2">
@@ -85,31 +121,11 @@ export function StudentFormFields({
           onChange={onDateOfBirthChange}
           disabled={isPending}
           required={dateOfBirthRequired}
+          {...dateOfBirthInput}
         />
       )}
 
-      <div className="grid gap-2">
-        <Label htmlFor="role">Role</Label>
-        <Select
-          value={role}
-          onValueChange={(v) => {
-            if (v) onRoleChange(v)
-          }}
-          disabled={isPending}
-          items={roleItems}
-        >
-          <SelectTrigger id="role">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {roleItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <RoleField isEdit={isEdit} value={role} onChange={onRoleChange} disabled={isPending} />
 
       <StudentCourseFields
         courses={courses}

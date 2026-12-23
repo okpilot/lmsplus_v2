@@ -71,12 +71,11 @@ describe('updateOwnIdentity', () => {
       expect(mockVerifySessionUser).not.toHaveBeenCalled()
     })
 
-    it('returns failure when fullName is missing', async () => {
+    it('says that nothing was saved when neither a name nor a date is sent', async () => {
       const result = await updateOwnIdentity({})
 
-      expect(result.success).toBe(false)
-      if (result.success) return
-      expect(result.error).toBeTruthy()
+      expect(result).toEqual({ success: false, error: NOT_SAVED })
+      expect(mockFrom).not.toHaveBeenCalled()
     })
 
     it('returns failure when fullName is empty', async () => {
@@ -207,6 +206,18 @@ describe('updateOwnIdentity', () => {
 
       expect(result).toEqual({ success: true })
       expect(update).toHaveBeenCalledWith({ full_name: 'Alice' })
+    })
+
+    it('saves nothing for staff who send only a date', async () => {
+      mockAuthenticatedUser('admin')
+      const update = buildUpdateChain()
+      expect(await updateOwnIdentity({ fullName: 'Alice' })).toEqual({ success: true })
+      update.mockClear()
+
+      const result = await updateOwnIdentity({ dateOfBirth: DATE })
+
+      expect(result).toEqual({ success: false, error: NOT_SAVED })
+      expect(update).not.toHaveBeenCalled()
     })
 
     it('says to wait during a supervised exam', async () => {

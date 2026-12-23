@@ -166,6 +166,60 @@ test.describe('Admin Student Management — Edit', () => {
   })
 })
 
+// ── Section 4b: Incomplete date of birth ──────────────────────────────────────
+
+test.describe('Admin Student Management — Incomplete date of birth', () => {
+  test.afterEach(async () => {
+    await cleanupE2eStudents()
+  })
+
+  test('keeps the dialog open and says that a partly typed date is not complete', async ({
+    page,
+  }) => {
+    // An existing student without a date of birth.
+    const email = uniqueEmail()
+    const fullName = `E2E Incomplete ${Date.now()}`
+    const admin = getAdminClient()
+    const orgId = await getAdminOrganizationId()
+    const { data: authData, error: authError } = await admin.auth.admin.createUser({
+      email,
+      password: 'TempPass123!',
+      email_confirm: true,
+    })
+    if (authError) throw new Error(`incomplete date setup auth: ${authError.message}`)
+    const { error: insertError } = await admin.from('users').insert({
+      id: authData.user.id,
+      organization_id: orgId,
+      email,
+      full_name: fullName,
+      role: 'student',
+    })
+    if (insertError) throw new Error(`incomplete date setup insert: ${insertError.message}`)
+
+    await page.goto('/app/admin/students')
+    const studentRow = page
+      .getByTestId('tabpanel-students')
+      .locator('tbody tr')
+      .filter({ hasText: fullName })
+    await studentRow.getByRole('button', { name: 'Edit student' }).click()
+    const dialog = page.getByRole('dialog')
+    const field = dialog.getByLabel('Date of birth')
+    await field.focus()
+    await field.pressSequentially('12')
+    // The browser holds a part of a date: no value, bad input.
+    expect(await field.evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true)
+    await expect(field).toHaveValue('')
+
+    await dialog.getByRole('button', { name: 'Save Changes' }).click()
+
+    await expect(dialog.getByRole('alert')).toHaveText(
+      'The date of birth is not complete. Fill in day, month and year, or clear the field.',
+    )
+    await expect(field).toBeFocused()
+    await expect(dialog).toBeVisible()
+  })
+})
+
 // ── Section 5: Deactivate student ────────────────────────────────────────────
 
 test.describe('Admin Student Management — Deactivate / Reactivate', () => {

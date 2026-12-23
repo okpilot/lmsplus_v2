@@ -23,13 +23,13 @@ type Save<T> = (values: T) => Promise<ActionResult>
 
 /**
  * A failed `fetch` throws a TypeError; a server error reaches the browser as a plain Error.
- * `fails` counts the failures in a row before this one: after the trusted ones, the connection
- * probe decides, because a TypeError can also be a fault of the app.
+ * `fails` counts the failures in a row before this one. The connection probe decides, except for
+ * the first TypeErrors: the link can be back before the probe runs.
  */
 async function failureKind(error: unknown, fails: number) {
-  if (!navigator.onLine) return 'offline'
-  if (!(error instanceof TypeError)) return 'server'
-  return fails < TRUSTED_NETWORK_FAILS ? 'offline' : classifyFailure(undefined, false)
+  const responded = !(error instanceof TypeError)
+  if (!responded && fails < TRUSTED_NETWORK_FAILS) return 'offline'
+  return classifyFailure(undefined, responded)
 }
 
 type Attempt<T> = { save: Save<T>; values: T; fails: number }

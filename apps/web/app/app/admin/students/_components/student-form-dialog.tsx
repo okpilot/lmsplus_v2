@@ -30,6 +30,14 @@ type FormState = ReturnType<typeof useStudentForm>
 
 type BodyProps = { form: FormState; student: StudentRow | undefined; courses: CourseOption[] }
 
+function SubmitHint({ text }: Readonly<{ text: string }>) {
+  return (
+    <p id="student-submit-hint" className="text-caption text-muted-foreground">
+      {text}
+    </p>
+  )
+}
+
 function FormBody({ form, student, courses }: Readonly<BodyProps>) {
   const isEdit = !!student
   const { values, change, isPending, canSubmit } = form
@@ -44,6 +52,7 @@ function FormBody({ form, student, courses }: Readonly<BodyProps>) {
         role={values.role}
         dateOfBirth={hasDate ? values.dateOfBirth : null}
         dateOfBirthRequired={!isEdit || !!student.date_of_birth}
+        dateOfBirthInput={form.dateOfBirthInput}
         courses={courses}
         courseIds={values.courseIds}
         onCourseIdsChange={(courseIds) => change({ courseIds })}
@@ -52,11 +61,7 @@ function FormBody({ form, student, courses }: Readonly<BodyProps>) {
         onRoleChange={(role) => change({ role })}
         onDateOfBirthChange={(dateOfBirth) => change({ dateOfBirth, dateOfBirthEdited: true })}
       />
-      {canSubmit ? null : (
-        <p id="student-submit-hint" className="text-caption text-muted-foreground">
-          {submitHint(isEdit, hasDate)}
-        </p>
-      )}
+      {canSubmit ? null : <SubmitHint text={submitHint(isEdit, hasDate)} />}
       <DialogFooter showCloseButton>
         <LoadingButton
           onClick={form.submit}
