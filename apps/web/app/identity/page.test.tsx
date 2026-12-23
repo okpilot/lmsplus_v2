@@ -1,0 +1,271 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Children, cloneElement, isValidElement, type ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+// #2319: the identity step at /identity. Only the Supabase client and Next navigation are fakes.
+
+const { db, mockNavigate } = vi.hoisted(() => ({
+  mockNavigate: vi.fn(),
+  db: {
+    signedIn: true,
+    consent: true,
+    step: 'step' as string | null,
+    stepError: null as { message: string } | null,
+    name: 'Ada Lovelace' as string | null,
+    updateError: null as { message: string; code?: string } | null,
+    updatedRows: 1,
+    updates: [] as Record<string, unknown>[],
+    profileError: null as { message: string } | null,
+  },
+}))
+
+vi.mock('next/navigation', async () => ({
+  ...(await vi.importActual<typeof import('next/navigation')>('next/navigation')),
+  redirect: (url: string) => {
+    mockNavigate(url)
+    throw Object.assign(new Error(`NEXT_REDIRECT:${url}`), {
+      digest: `NEXT_REDIRECT;replace;${url};307;`,
+    })
+  },
+  useRouter: () => ({ push: mockNavigate, replace: mockNavigate, refresh: vi.fn() }),
+}))
+// The connection probe asks the auth server; it is outside the system under test.
+vi.mock('@/app/app/quiz/session/_utils/classify-failure', () => ({
+  classifyFailure: async (thrown?: unknown) => (thrown instanceof TypeError ? 'offline' : 'server'),
+  linkIsDown: async () => false,
+}))
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+
+vi.mock('@repo/db/server', () => {
+  const STORED_DATE = '1987-03-14'
+  function from() {
+    let isUpdate = false
+    const row = () => ({
+      id: 'u1',
+      full_name: db.name,
+      email: 'ada@example.com',
+      role: 'student',
+      organization_id: 'o1',
+      created_at: '2026-01-01T00:00:00Z',
+      date_of_birth: STORED_DATE,
+      date_of_birth_confirmed_at: null,
+    })
+    const result = (single: boolean) => {
+      if (isUpdate) {
+        const rows = Array.from({ length: db.updatedRows }, () => ({ id: 'u1' }))
+        return { data: db.updateError ? null : rows, error: db.updateError }
+      }
+      if (db.profileError) return { data: null, error: db.profileError }
+      return { data: single ? row() : [row()], error: null }
+    }
+    const builder: Record<string, unknown> = {
+      update: (values: Record<string, unknown>) => {
+        isUpdate = true
+        db.updates.push(values)
+        return builder
+      },
+      single: async () => result(true),
+      maybeSingle: async () => result(true),
+      // biome-ignore lint/suspicious/noThenProperty: a Supabase query is awaitable
+      then: (resolve: (v: unknown) => unknown) => resolve(result(false)),
+    }
+    for (const method of ['select', 'eq', 'is', 'returns']) builder[method] = () => builder
+    return builder
+  }
+  const claims = () => ({ sub: 'u1', email: 'ada@example.com', role: 'authenticated' })
+  return {
+    createServerSupabaseClient: async () => ({
+      auth: {
+        getClaims: async () => ({
+          data: db.signedIn ? { claims: claims() } : null,
+          error: null,
+        }),
+        getUser: async () => ({
+          data: { user: db.signedIn ? { id: 'u1', email: 'ada@example.com' } : null },
+          error: null,
+        }),
+      },
+      from,
+      rpc: async (name: string) => {
+        if (name === 'check_consent_status') {
+          return { data: [{ has_tos: db.consent, has_privacy: db.consent }], error: null }
+        }
+        if (name === 'get_identity_step') {
+          return { data: db.stepError ? null : db.step, error: db.stepError }
+        }
+        return { data: null, error: { message: `unexpected rpc ${name}` } }
+      },
+    }),
+  }
+})
+
+import IdentityPage from './page'
+
+type Component = (props: unknown) => Promise<ReactNode>
+
+/** jsdom cannot render async Server Components, so resolve them first. */
+async function resolveServer(node: ReactNode): Promise<ReactNode> {
+  if (Array.isArray(node)) return Promise.all(node.map(resolveServer))
+  if (!isValidElement<{ children?: ReactNode }>(node)) return node
+  if (typeof node.type === 'function' && node.type.constructor.name === 'AsyncFunction') {
+    return resolveServer(await (node.type as unknown as Component)(node.props))
+  }
+  if (node.props.children === undefined) return node
+  const children = await Promise.all(Children.toArray(node.props.children).map(resolveServer))
+  return cloneElement(node, undefined, ...children)
+}
+
+async function renderPage() {
+  const Page = IdentityPage as unknown as Component
+  const tree = await resolveServer(await Page({ searchParams: Promise.resolve({}) }))
+  return render(tree as React.ReactElement)
+}
+
+const dateField = () => screen.getByLabelText(/^date of birth/i)
+const submit = () => userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+
+beforeEach(() => {
+  mockNavigate.mockClear()
+  Object.assign(db, {
+    signedIn: true,
+    consent: true,
+    step: 'step',
+    stepError: null,
+    name: 'Ada Lovelace',
+    updateError: null,
+    updatedRows: 1,
+    updates: [],
+    profileError: null,
+  })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+describe('identity step page', () => {
+  it('shows the name and asks for the date without the stored date', async () => {
+    const { container } = await renderPage()
+
+    expect(screen.getByText(/Ada Lovelace/)).toBeInTheDocument()
+    expect(screen.getByText(/Type your date of birth to confirm who you are\./)).toBeInTheDocument()
+    expect(dateField()).toHaveValue('')
+    expect(container.innerHTML).not.toContain('1987-03-14')
+  })
+
+  it.each(['', '   ', null])('requires a name when the stored name is %j', async (name) => {
+    db.name = name
+
+    await renderPage()
+
+    expect(screen.getByRole('textbox', { name: /name/i })).toBeRequired()
+  })
+
+  it('saves a date that differs from the stored one and opens the dashboard', async () => {
+    await renderPage()
+
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+    await submit()
+
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard'))
+    expect(db.updates).toEqual([expect.objectContaining({ date_of_birth: '1991-06-07' })])
+  })
+
+  it('accepts no second send while the dashboard opens', async () => {
+    await renderPage()
+
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+    await submit()
+
+    const button = await screen.findByRole('button', { name: /Opening the app/ })
+    expect(button).toBeDisabled()
+  })
+
+  it('asks for the date and saves nothing while it is empty', async () => {
+    await renderPage()
+
+    await submit()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter your date of birth.')
+    expect(db.updates).toEqual([])
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it('saves the typed name with the date when no name is stored', async () => {
+    db.name = null
+    await renderPage()
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+
+    await submit()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Name is required')
+    expect(db.updates).toEqual([])
+
+    await userEvent.type(screen.getByRole('textbox', { name: /name/i }), '  Grace Hopper ')
+    await submit()
+
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard'))
+    expect(db.updates).toEqual([{ full_name: 'Grace Hopper', date_of_birth: '1991-06-07' }])
+  })
+
+  it('asks for a missing name in the form before it sends anything', async () => {
+    db.name = null
+    await renderPage()
+    // A request would now be answered with the expired sign-in.
+    db.signedIn = false
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+
+    await submit()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Name is required')
+  })
+
+  it('tells a student in an exam to do this after the exam', async () => {
+    db.updateError = { message: 'live_exam_in_progress', code: 'P0001' }
+    await renderPage()
+
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+    await submit()
+
+    expect(await screen.findByText(/You can do this after your exam\./)).toBeInTheDocument()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it('stays on the step when no row was saved', async () => {
+    db.updatedRows = 0
+    await renderPage()
+
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+    await submit()
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a visitor to the sign-in page', { signedIn: false }, '/'],
+    ['a user without consent to the consent page', { consent: false }, '/consent'],
+    ['a confirmed user to the dashboard', { step: 'done' }, '/app/dashboard'],
+    ['a user in an exam to the dashboard', { step: 'exam' }, '/app/dashboard'],
+    ['a user without a profile to the dashboard', { step: null }, '/app/dashboard'],
+  ])('sends %s', async (_label, state, address) => {
+    Object.assign(db, state)
+
+    await expect(renderPage()).rejects.toThrow('NEXT_REDIRECT')
+    expect(mockNavigate).toHaveBeenCalledWith(address)
+  })
+
+  it('shows no form and does not redirect when the profile cannot be read', async () => {
+    db.profileError = { message: 'profile boom' }
+
+    await expect(renderPage()).rejects.toThrow('profile boom')
+
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it('shows no form and does not redirect when the step cannot be read', async () => {
+    db.stepError = { message: 'boom' }
+
+    await renderPage().catch(() => undefined)
+
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+})

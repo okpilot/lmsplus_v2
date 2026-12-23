@@ -41,6 +41,7 @@ function renderTable(rows: RosterRow[] = [row()], admit: Admit = OPEN) {
     <RosterTable
       rows={rows}
       totalCount={rows.length}
+      birthDates={null}
       admit={admit}
       viewer={{ userId: 'u-1', role: 'instructor' }}
       sittingId={SITTING}

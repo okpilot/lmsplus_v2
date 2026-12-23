@@ -30,6 +30,7 @@ function renderAs(role: Role, r: RosterRow) {
     <RosterTable
       rows={[r]}
       totalCount={1}
+      birthDates={null}
       admit={{ status: 'open', mode: 'in_person' }}
       viewer={{ userId: 'u-1', role }}
       sittingId="sit-1"

@@ -13,7 +13,10 @@ function json(body: unknown, status = 200) {
 
 export async function GET(request: Request) {
   const supabase = await createServerSupabaseClient()
-  const guard = await guardRouteRequest(supabase, await cookies())
+  // The page of a running exam sends this request. A new notice must not stop it.
+  const guard = await guardRouteRequest(supabase, await cookies(), {
+    acceptPreviousConsent: true,
+  })
   if (!guard.ok) return guard.response
 
   const query = QuerySchema.safeParse({

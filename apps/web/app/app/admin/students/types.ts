@@ -2,6 +2,8 @@ export type StudentRow = {
   id: string
   email: string
   full_name: string | null
+  date_of_birth: string | null
+  date_of_birth_confirmed_at: string | null
   role: 'admin' | 'instructor' | 'student'
   organization_id: string
   last_active_at: string | null

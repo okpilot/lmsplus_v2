@@ -49,7 +49,7 @@ type Admit = Parameters<typeof RosterTable>[0]['admit']
 const OPEN: Admit = { status: 'open', mode: 'in_person' }
 
 function renderTable(rows: RosterRow[], totalCount = rows.length, admit: Admit = null) {
-  return render(<RosterTable rows={rows} totalCount={totalCount} admit={admit} />)
+  return render(<RosterTable rows={rows} totalCount={totalCount} birthDates={null} admit={admit} />)
 }
 
 function rowOf(name: string): HTMLTableRowElement {
@@ -168,7 +168,14 @@ describe('RosterTable expand', () => {
   it('keeps a row expanded across a re-render with new row objects of the same entryId', () => {
     const { rerender } = renderTable([RUNNING])
     fireEvent.click(within(rowOf('Run Candidate')).getByRole('button'))
-    rerender(<RosterTable rows={[{ ...RUNNING, answeredCount: 20 }]} totalCount={1} admit={null} />)
+    rerender(
+      <RosterTable
+        rows={[{ ...RUNNING, answeredCount: 20 }]}
+        totalCount={1}
+        birthDates={null}
+        admit={null}
+      />,
+    )
     expect(within(rowOf('Run Candidate')).getByRole('button')).toHaveAttribute(
       'aria-expanded',
       'true',
@@ -250,10 +257,17 @@ describe('RosterTable admit', () => {
     const { container, rerender } = renderTable([row()], 1, OPEN)
     const widthCells = () => container.querySelectorAll('th.w-1\\/4, td.w-1\\/4')
     expect(widthCells()).toHaveLength(2)
-    rerender(<RosterTable rows={[row()]} totalCount={1} admit={{ ...OPEN, status: 'closed' }} />)
+    rerender(
+      <RosterTable
+        rows={[row()]}
+        totalCount={1}
+        birthDates={null}
+        admit={{ ...OPEN, status: 'closed' }}
+      />,
+    )
     expect(widthCells()).toHaveLength(2)
     for (const admit of [{ ...OPEN, status: 'scheduled' as const }, null]) {
-      rerender(<RosterTable rows={[row()]} totalCount={1} admit={admit} />)
+      rerender(<RosterTable rows={[row()]} totalCount={1} birthDates={null} admit={admit} />)
       expect(widthCells()).toHaveLength(0)
     }
   })
@@ -377,6 +391,7 @@ describe('RosterTable admit', () => {
       <RosterTable
         rows={[row({ admittedAt: '2026-11-20T09:30:00Z' })]}
         totalCount={1}
+        birthDates={null}
         admit={OPEN}
       />,
     )
@@ -388,7 +403,14 @@ describe('RosterTable admit', () => {
     const { rerender } = renderTable([row()], 1, OPEN)
     fireEvent.click(admitBtn() as HTMLElement)
     expect(await screen.findByRole('alert')).toBeInTheDocument()
-    rerender(<RosterTable rows={[row()]} totalCount={1} admit={{ ...OPEN!, status: 'closed' }} />)
+    rerender(
+      <RosterTable
+        rows={[row()]}
+        totalCount={1}
+        birthDates={null}
+        admit={{ ...OPEN!, status: 'closed' }}
+      />,
+    )
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -397,7 +419,14 @@ describe('RosterTable admit', () => {
     const { rerender } = renderTable([row()], 1, OPEN)
     fireEvent.click(admitBtn() as HTMLElement)
     expect(await screen.findByRole('alert')).toBeInTheDocument()
-    rerender(<RosterTable rows={[row({ entryId: 'e-9' })]} totalCount={1} admit={OPEN} />)
+    rerender(
+      <RosterTable
+        rows={[row({ entryId: 'e-9' })]}
+        totalCount={1}
+        birthDates={null}
+        admit={OPEN}
+      />,
+    )
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

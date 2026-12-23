@@ -10,6 +10,7 @@
  */
 
 import { enrolStudent } from '@repo/db/enrol-students'
+import { confirmTestIdentity } from '@repo/db/test-identity'
 import { findAuthUserByEmail } from '../../helpers/auth-users'
 import { getAdminClient } from '../../helpers/supabase'
 import { createAuthenticatedClient } from './redteam-client'
@@ -331,6 +332,7 @@ export async function ensureEoSoftDelStudent(
       email_confirm: true,
     })
     if (authErr) throw new Error(`EO-SD beforeAll: auth realign: ${authErr.message}`)
+    await confirmTestIdentity(admin, existingId)
     await enrolStudent(admin, { userId: existingId, orgId })
     return existingId
   }
@@ -350,6 +352,7 @@ export async function ensureEoSoftDelStudent(
     role: 'student',
   })
   if (insErr) throw new Error(`EO-SD beforeAll: insert user: ${insErr.message}`)
+  await confirmTestIdentity(admin, created.user.id)
   await enrolStudent(admin, { userId: created.user.id, orgId })
   return created.user.id
 }

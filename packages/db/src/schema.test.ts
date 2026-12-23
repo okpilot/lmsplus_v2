@@ -350,7 +350,12 @@ describe('ToggleExamConfigSchema', () => {
 })
 
 describe('CreateStudentSchema course_ids', () => {
-  const base = { email: 'a@example.com', full_name: 'Jane', role: 'student' as const }
+  const base = {
+    email: 'a@example.com',
+    full_name: 'Jane',
+    role: 'student' as const,
+    date_of_birth: '1990-05-04',
+  }
 
   it('defaults course_ids to an empty array when omitted', () => {
     const r = CreateStudentSchema.safeParse(base)

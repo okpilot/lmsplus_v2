@@ -40,6 +40,8 @@ function makeStudent(overrides: Partial<StudentDetail> = {}): StudentDetail {
     lastActiveAt: '2026-04-06T10:00:00Z',
     createdAt: '2026-01-01T00:00:00Z',
     deletedAt: null,
+    dateOfBirth: '1990-05-04',
+    dateOfBirthConfirmedAt: '2026-01-02T00:00:00Z',
     courses: [],
     ...overrides,
   }
@@ -114,5 +116,34 @@ describe('StudentHeader', () => {
   it('renders the last-active label', () => {
     render(<StudentHeader student={makeStudent()} />)
     expect(screen.getByText(/Last active:/)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['a confirmed date', {}, 'Date of birth: 04 May 1990'],
+    [
+      'a date that is not confirmed',
+      { dateOfBirthConfirmedAt: null },
+      'Date of birth: 04 May 1990 · Not confirmed',
+    ],
+    ['no date', { dateOfBirth: null, dateOfBirthConfirmedAt: null }, 'No date of birth'],
+  ])('shows %s', (_what, overrides, text) => {
+    render(<StudentHeader student={makeStudent(overrides)} />)
+    expect(screen.getByText(text)).toBeInTheDocument()
+  })
+
+  it('shows no empty line for a staff member without a date of birth', () => {
+    const { container } = render(
+      <StudentHeader
+        student={makeStudent({
+          role: 'instructor',
+          dateOfBirth: null,
+          dateOfBirthConfirmedAt: null,
+        })}
+      />,
+    )
+    // querySelectorAll: an empty paragraph has no role or text to find it by.
+    const empty = [...container.querySelectorAll('p')].filter((p) => p.textContent === '')
+    expect(screen.getByText(/Last active:/)).toBeInTheDocument()
+    expect(empty).toHaveLength(0)
   })
 })

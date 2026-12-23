@@ -27,6 +27,8 @@ function row(over: Partial<StudentRow>): StudentRow {
     deleted_at: null,
     login_instructions_sent_at: null,
     temp_password_expires_at: null,
+    date_of_birth: '1990-05-04',
+    date_of_birth_confirmed_at: '2026-01-02T00:00:00.000Z',
     course_ids: [],
     group_ids: [],
     ...over,
@@ -135,5 +137,23 @@ describe('StudentTable — UTC date columns', () => {
     const r = screen.getByText('Alice').closest('tr') as HTMLElement
     expect(r.textContent).toContain('2026')
     expect(r.textContent).not.toContain('UTC')
+  })
+})
+
+describe('StudentTable — date of birth', () => {
+  it.each([
+    ['No date of birth', { date_of_birth: null, date_of_birth_confirmed_at: null }],
+    ['Not confirmed', { date_of_birth_confirmed_at: null }],
+  ])('shows "%s"', (label, over) => {
+    renderTable([row(over)])
+    expect(screen.getByText(label)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['a confirmed student', {}],
+    ['an instructor', { role: 'instructor', date_of_birth: null } as const],
+  ])('shows no note for %s', (_who, over) => {
+    renderTable([row(over)])
+    expect(screen.queryByText(/No date of birth|Not confirmed/)).not.toBeInTheDocument()
   })
 })

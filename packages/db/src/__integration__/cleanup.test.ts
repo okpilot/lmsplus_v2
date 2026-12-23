@@ -230,12 +230,13 @@ describe('cleanupTestData', () => {
   // The from() call order in cleanupTestData: fsrs_cards, audit_events,
   // student_responses, quiz_sessions (id lookup), quiz_session_answers,
   // quiz_sessions (delete), questions, question_banks, exam_configs, easa_subjects,
-  // easa_topics, easa_subtopics (deleted_by resets), users, organizations.
+  // easa_topics, easa_subtopics (deleted_by resets), user_consents, users, organizations.
   function queueAllDeletesOk() {
     mockFrom
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // fsrs_cards
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // audit_events
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // student_responses
+      .mockReturnValueOnce(buildChain({ data: [], error: null })) // user_identity_changes
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // exam_attempt_notes
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // exam_sitting_incidents
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // internal_exam_codes
@@ -251,6 +252,7 @@ describe('cleanupTestData', () => {
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // easa_subjects deleted_by reset
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // easa_topics deleted_by reset
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // easa_subtopics deleted_by reset
+      .mockReturnValueOnce(buildChain({ data: [], error: null })) // user_consents
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // users
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // organizations
   }
@@ -263,17 +265,19 @@ describe('cleanupTestData', () => {
 
     expect(mockFrom).toHaveBeenNthCalledWith(1, 'fsrs_cards')
     expect(mockFrom).toHaveBeenNthCalledWith(2, 'audit_events')
-    expect(mockFrom).toHaveBeenNthCalledWith(4, 'exam_attempt_notes')
-    expect(mockFrom).toHaveBeenNthCalledWith(5, 'exam_sitting_incidents')
-    expect(mockFrom).toHaveBeenNthCalledWith(6, 'internal_exam_codes')
-    expect(mockFrom).toHaveBeenNthCalledWith(7, 'exam_sitting_entries')
-    expect(mockFrom).toHaveBeenNthCalledWith(8, 'exam_sitting_candidates')
-    expect(mockFrom).toHaveBeenNthCalledWith(9, 'exam_sittings')
-    expect(mockFrom).toHaveBeenNthCalledWith(10, 'quiz_sessions') // id lookup before child delete
-    expect(mockFrom).toHaveBeenNthCalledWith(11, 'quiz_session_answers')
-    expect(mockFrom).toHaveBeenNthCalledWith(15, 'exam_configs') // exam_configs before users/org
-    expect(mockFrom).toHaveBeenNthCalledWith(19, 'users') // after the syllabus deleted_by resets
-    expect(mockFrom).toHaveBeenNthCalledWith(20, 'organizations') // org deleted last
+    expect(mockFrom).toHaveBeenNthCalledWith(4, 'user_identity_changes')
+    expect(mockFrom).toHaveBeenNthCalledWith(5, 'exam_attempt_notes')
+    expect(mockFrom).toHaveBeenNthCalledWith(6, 'exam_sitting_incidents')
+    expect(mockFrom).toHaveBeenNthCalledWith(7, 'internal_exam_codes')
+    expect(mockFrom).toHaveBeenNthCalledWith(8, 'exam_sitting_entries')
+    expect(mockFrom).toHaveBeenNthCalledWith(9, 'exam_sitting_candidates')
+    expect(mockFrom).toHaveBeenNthCalledWith(10, 'exam_sittings')
+    expect(mockFrom).toHaveBeenNthCalledWith(11, 'quiz_sessions') // id lookup before child delete
+    expect(mockFrom).toHaveBeenNthCalledWith(12, 'quiz_session_answers')
+    expect(mockFrom).toHaveBeenNthCalledWith(16, 'exam_configs') // exam_configs before users/org
+    expect(mockFrom).toHaveBeenNthCalledWith(20, 'user_consents') // before users
+    expect(mockFrom).toHaveBeenNthCalledWith(21, 'users') // after the syllabus deleted_by resets
+    expect(mockFrom).toHaveBeenNthCalledWith(22, 'organizations') // org deleted last
     expect(mockDeleteUser).toHaveBeenCalledTimes(2)
     expect(mockDeleteUser).toHaveBeenNthCalledWith(1, 'u-1')
     expect(mockDeleteUser).toHaveBeenNthCalledWith(2, 'u-2')
@@ -285,6 +289,7 @@ describe('cleanupTestData', () => {
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // fsrs_cards
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // audit_events
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // student_responses
+      .mockReturnValueOnce(buildChain({ data: [], error: null })) // user_identity_changes
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // exam_attempt_notes
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // exam_sitting_incidents
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // internal_exam_codes
@@ -311,6 +316,7 @@ describe('cleanupTestData', () => {
       .mockReturnValueOnce(buildChain({ data: null, error: { message: 'audit boom' } })) // audit_events fails
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // fsrs_cards
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // student_responses
+      .mockReturnValueOnce(buildChain({ data: [], error: null })) // user_identity_changes
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // exam_attempt_notes
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // exam_sitting_incidents
       .mockReturnValueOnce(buildChain({ data: [], error: null })) // internal_exam_codes
@@ -416,6 +422,9 @@ describe('cleanupTestData with ids a failed beforeAll never assigned', () => {
     await cleanupTestData({ admin: adminForTestData, orgId: 'org-1', userIds: ['u-1', undefined] })
 
     expect(inArgs(recorded, 'users')).toEqual(['id', ['u-1']])
+    const consents = recorded.find((r) => r.table === 'user_consents')
+    expect(consents?.calls.map((c) => c.method)).toEqual(['delete', 'in', 'select'])
+    expect(inArgs(recorded, 'user_consents')).toEqual(['user_id', ['u-1']])
     expect(inArgs(recorded, 'fsrs_cards')).toEqual(['student_id', ['u-1']])
     expect(mockDeleteUser).toHaveBeenCalledTimes(1)
     expect(mockDeleteUser).toHaveBeenCalledWith('u-1')
@@ -432,6 +441,7 @@ describe('cleanupTestData with ids a failed beforeAll never assigned', () => {
       'easa_subjects',
       'easa_topics',
       'easa_subtopics',
+      'user_consents',
       'users',
     ])
     expect(mockDeleteUser).toHaveBeenCalledTimes(1)
@@ -458,6 +468,7 @@ describe('cleanupTestData exam sitting teardown (AC-58)', () => {
     expect(at('exam_sittings')).toBeLessThan(at('quiz_sessions'))
     expect(at('audit_events')).toBeLessThan(at('internal_exam_codes'))
     for (const t of [
+      'user_identity_changes',
       'exam_attempt_notes',
       'exam_sitting_incidents',
       'internal_exam_codes',

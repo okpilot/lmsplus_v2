@@ -43,6 +43,7 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { TEST_IDENTITY } from '@repo/db/test-identity'
 import { buildConsentCookieValue } from '../../lib/consent/check-consent'
 import {
   CONSENT_COOKIE,
@@ -421,6 +422,7 @@ async function upsertConsentGateUser(
         email,
         full_name: `Red Team ${email.split('@')[0]}`,
         role: 'student',
+        ...TEST_IDENTITY,
       })
       if (insertErr) throw new Error(`upsertConsentGateUser insert row: ${insertErr.message}`)
     } else if (row.organization_id !== orgId) {
@@ -448,6 +450,7 @@ async function upsertConsentGateUser(
     email,
     full_name: `Red Team ${email.split('@')[0]}`,
     role: 'student',
+    ...TEST_IDENTITY,
   })
   if (insertErr) throw new Error(`upsertConsentGateUser insert row ${email}: ${insertErr.message}`)
 

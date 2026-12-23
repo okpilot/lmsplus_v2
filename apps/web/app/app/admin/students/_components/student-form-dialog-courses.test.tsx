@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CourseOption, StudentRow } from '../types'
@@ -36,6 +36,8 @@ const STUDENT: StudentRow = {
   deleted_at: null,
   login_instructions_sent_at: null,
   temp_password_expires_at: null,
+  date_of_birth: '1990-05-04',
+  date_of_birth_confirmed_at: '2026-01-02T00:00:00.000Z',
   course_ids: [PPL, RT],
   group_ids: [],
 }
@@ -83,6 +85,7 @@ describe('StudentFormDialog — courses', () => {
 
     await userEvent.type(screen.getByLabelText('Email'), 'new@example.com')
     await userEvent.type(screen.getByLabelText('Full name'), 'New Student')
+    fireEvent.change(screen.getByLabelText('Date of birth'), { target: { value: '1990-05-04' } })
     await userEvent.click(screen.getByRole('checkbox', { name: 'VFR RT' }))
     await userEvent.click(screen.getByRole('button', { name: 'Create Student' }))
 
@@ -160,6 +163,7 @@ describe('StudentFormDialog — courses', () => {
 
     await userEvent.type(screen.getByLabelText('Email'), 'new@example.com')
     await userEvent.type(screen.getByLabelText('Full name'), 'New Student')
+    fireEvent.change(screen.getByLabelText('Date of birth'), { target: { value: '1990-05-04' } })
     await userEvent.click(screen.getByRole('button', { name: 'Create Student' }))
 
     await waitFor(() =>

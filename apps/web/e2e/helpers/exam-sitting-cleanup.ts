@@ -220,6 +220,7 @@ async function deleteNotesOfSessions(admin: Admin, orgId: string, sessionIds: st
 /** Notes and incidents that name a seeded user as author, subject, editor or deleter; one delete per column keeps the request line short. */
 async function deleteRecordsOfUsers(admin: Admin, orgId: string, userIds: string[]) {
   const targets = [
+    ['user_identity_changes', ['user_id', 'changed_by', 'deleted_by']],
     ['exam_attempt_notes', ['author_id', 'student_id', 'edited_by', 'deleted_by']],
     ['exam_sitting_incidents', ['author_id', 'edited_by', 'deleted_by']],
   ] as const

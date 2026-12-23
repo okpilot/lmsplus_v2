@@ -4,6 +4,7 @@ import type { RosterRow } from '../queries'
 export function rosterRow(over: Partial<RosterRow> = {}): RosterRow {
   return {
     entryId: 'e-1',
+    userId: 'u-1',
     name: 'Bea Candidate',
     subjectShort: 'MET',
     subjectName: 'Meteorology',

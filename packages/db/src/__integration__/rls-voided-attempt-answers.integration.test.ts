@@ -21,7 +21,7 @@ const OWN_FN = 'get_own_voided_answers'
 
 /**
  * A student reads no right-or-wrong of the own answers of a voided internal-exam attempt
- * (R-ASSESS-04, R-ASSESS-08, Decisions 289, 397). Staff and the service role read everything.
+ * (R-ASSESS-04, R-ASSESS-08, Decisions 289, 400). Staff and the service role read everything.
  */
 describe('own answers of a voided attempt', () => {
   const suffix = fixtureSuffix()

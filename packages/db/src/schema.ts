@@ -101,21 +101,47 @@ export const BulkUpdateCalculationsSchema = z.object({
 
 // --- Admin: Student Management schemas ---
 
-export const CreateStudentSchema = z.object({
-  email: z.email(),
-  full_name: z.string().trim().min(1).max(200),
-  role: z.enum(['student', 'instructor']),
-  course_ids: z.array(z.uuid()).max(20).default([]),
-})
+export const MIN_DATE_OF_BIRTH = '1900-01-01'
+
+/** Today in UTC as an ISO date, the latest date of birth that the database accepts. */
+export function maxDateOfBirth(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+const DATE_OF_BIRTH_RULE = 'Enter a date from 1 January 1900 to today.'
+
+/** ISO calendar date. ISO dates compare as text. */
+export const DateOfBirthSchema = z.iso
+  .date(DATE_OF_BIRTH_RULE)
+  .refine((date) => date >= MIN_DATE_OF_BIRTH && date <= maxDateOfBirth(), DATE_OF_BIRTH_RULE)
+
+export const CreateStudentSchema = z
+  .object({
+    email: z.email(),
+    full_name: z.string().trim().min(1).max(200),
+    role: z.enum(['student', 'instructor']),
+    course_ids: z.array(z.uuid()).max(20).default([]),
+    date_of_birth: DateOfBirthSchema.optional(),
+  })
+  .refine((user) => (user.role === 'student') === (user.date_of_birth !== undefined), {
+    path: ['date_of_birth'],
+    message: 'A student needs a date of birth. Staff accounts are created without one.',
+  })
 
 export type CreateStudentInput = z.infer<typeof CreateStudentSchema>
 
-export const UpdateStudentSchema = z.object({
-  id: z.uuid(),
-  full_name: z.string().trim().min(1).max(200),
-  role: z.enum(['admin', 'instructor', 'student']),
-  course_ids: z.array(z.uuid()).max(20).optional(),
-})
+export const UpdateStudentSchema = z
+  .object({
+    id: z.uuid(),
+    full_name: z.string().trim().min(1).max(200),
+    role: z.enum(['admin', 'instructor', 'student']),
+    course_ids: z.array(z.uuid()).max(20).optional(),
+    date_of_birth: DateOfBirthSchema.optional(),
+  })
+  .refine((user) => user.role === 'student' || user.date_of_birth === undefined, {
+    path: ['date_of_birth'],
+    message: 'A date of birth is accepted for a student only.',
+  })
 
 export type UpdateStudentInput = z.infer<typeof UpdateStudentSchema>
 

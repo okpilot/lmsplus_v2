@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { requireAdmin } from '@/lib/auth/require-admin'
+import { parsePageParam } from '@/lib/utils/parse-page-param'
+import { IdentityChangesContent } from './_components/identity-changes-content'
 import { SessionHistoryContent } from './_components/session-history-content'
 import { StudentHeader } from './_components/student-header'
 import { parseSessionFilters } from './parse-filters'
@@ -31,6 +33,9 @@ export default async function StudentDetailPage({ params, searchParams }: Readon
       <StudentHeader student={student} />
       <Suspense fallback={<Skeleton className="h-skeleton-chart-lg rounded-card" />}>
         <SessionHistoryContent sessionsPromise={sessionsPromise} filters={filters} />
+      </Suspense>
+      <Suspense fallback={<Skeleton className="h-skeleton-chart-lg rounded-card" />}>
+        <IdentityChangesContent studentId={id} page={parsePageParam(rawParams.changes)} />
       </Suspense>
     </div>
   )

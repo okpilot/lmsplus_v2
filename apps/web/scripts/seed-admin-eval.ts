@@ -11,6 +11,7 @@
 
 import { resolve } from 'node:path'
 import { enrolStudent } from '@repo/db/enrol-students'
+import { TEST_IDENTITY } from '@repo/db/test-identity'
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { isLocalSupabaseUrl, urlHostForLog } from './content-assertions'
@@ -96,6 +97,7 @@ async function seed() {
       email: STUDENT_EMAIL,
       full_name: 'Student User',
       role: 'student',
+      ...TEST_IDENTITY,
     },
     { onConflict: 'id' },
   )

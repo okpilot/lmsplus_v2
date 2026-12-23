@@ -17,6 +17,9 @@ vi.mock('../queries', () => ({ getSitting: mockGetSitting, getRoster: mockGetRos
 vi.mock('../incidents-query', () => ({
   getIncidents: vi.fn().mockResolvedValue({ rows: [], totalCount: 0 }),
 }))
+vi.mock('../birth-dates-query', () => ({
+  getSittingBirthDates: vi.fn().mockResolvedValue(new Map()),
+}))
 vi.mock('../_components/live-refresh', () => ({
   LiveRefresh: (p: unknown) => {
     mockLiveRefresh(p)

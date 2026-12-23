@@ -43,4 +43,13 @@ describe('PrivacyPolicyContent', () => {
       expect(a).not.toHaveAttribute('data-slot', 'link')
     }
   })
+
+  it('names the date of birth, its purpose, its changes, its time limit and who sees it', () => {
+    render(<PrivacyPolicyContent />)
+    const text = document.body.textContent
+    expect(text).toContain('identify you in training and exam records')
+    expect(text).toContain('Changes of your name and date of birth:')
+    expect(text).toContain('are kept as long as these records')
+    expect(text).toContain('only you and the administrators of your training organisation')
+  })
 })

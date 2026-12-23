@@ -55,6 +55,17 @@ function buildUpdateChain({
   })
 }
 
+function mockRpcs({ identity = null, courses = null }: Record<string, string | null> = {}) {
+  mockRpc.mockImplementation(async (name: string) => {
+    const message = name === 'set_user_identity' ? identity : courses
+    return { error: message ? { message } : null }
+  })
+}
+
+const callsOf = (name: string) => mockRpc.mock.calls.filter((call) => call[0] === name)
+
+const ROLE_NOT_SAVED = 'Name and date of birth were saved, but the role was not.'
+
 // ---- Tests ----------------------------------------------------------------
 
 beforeEach(() => {
@@ -96,7 +107,7 @@ describe('updateStudent', () => {
     it('updates the student profile and revalidates on success', async () => {
       mockAdmin()
       buildUpdateChain()
-      mockRpc.mockResolvedValue({ error: null })
+      mockRpcs()
 
       const result = await updateStudent(VALID_INPUT)
 
@@ -112,7 +123,7 @@ describe('updateStudent', () => {
     it('calls set_user_enrolments for a student when course_ids is provided', async () => {
       mockAdmin()
       buildUpdateChain()
-      mockRpc.mockResolvedValue({ error: null })
+      mockRpcs()
 
       const result = await updateStudent({ ...VALID_INPUT, course_ids: [COURSE_ID] })
 
@@ -126,7 +137,7 @@ describe('updateStudent', () => {
     it('calls set_user_enrolments with an empty array to clear all courses', async () => {
       mockAdmin()
       buildUpdateChain()
-      mockRpc.mockResolvedValue({ error: null })
+      mockRpcs()
 
       await updateStudent({ ...VALID_INPUT, course_ids: [] })
 
@@ -139,11 +150,11 @@ describe('updateStudent', () => {
     it('AC-K3: sweeps without p_course_ids for a student when course_ids is omitted', async () => {
       mockAdmin()
       buildUpdateChain()
-      mockRpc.mockResolvedValue({ error: null })
+      mockRpcs()
 
       const result = await updateStudent(VALID_INPUT)
 
-      expect(mockRpc).toHaveBeenCalledTimes(1)
+      expect(callsOf('set_user_enrolments')).toHaveLength(1)
       expect(mockRpc).toHaveBeenCalledWith('set_user_enrolments', {
         p_user_id: VALID_UUID,
       })
@@ -155,21 +166,23 @@ describe('updateStudent', () => {
       async (role) => {
         mockAdmin()
         buildUpdateChain()
+        mockRpcs()
 
-        await updateStudent({ ...VALID_INPUT, role })
+        const result = await updateStudent({ ...VALID_INPUT, role })
 
-        expect(mockRpc).not.toHaveBeenCalled()
+        expect(result.success).toBe(true)
+        expect(callsOf('set_user_enrolments')).toEqual([])
       },
     )
 
     it('AC-K4: calls the RPC once with the given course_ids', async () => {
       mockAdmin()
       buildUpdateChain()
-      mockRpc.mockResolvedValue({ error: null })
+      mockRpcs()
 
       await updateStudent({ ...VALID_INPUT, course_ids: [COURSE_ID] })
 
-      expect(mockRpc).toHaveBeenCalledTimes(1)
+      expect(callsOf('set_user_enrolments')).toHaveLength(1)
       expect(mockRpc).toHaveBeenCalledWith('set_user_enrolments', {
         p_user_id: VALID_UUID,
         p_course_ids: [COURSE_ID],
@@ -179,7 +192,7 @@ describe('updateStudent', () => {
     it('AC-K5: reports a failed sweep as courses not saved', async () => {
       mockAdmin()
       buildUpdateChain()
-      mockRpc.mockResolvedValue({ error: { message: 'boom' } })
+      mockRpcs({ courses: 'boom' })
       vi.spyOn(console, 'error').mockImplementation(() => {})
 
       const result = await updateStudent(VALID_INPUT)
@@ -193,7 +206,7 @@ describe('updateStudent', () => {
     it('calls set_user_enrolments for an instructor when course_ids is provided', async () => {
       mockAdmin()
       buildUpdateChain()
-      mockRpc.mockResolvedValue({ error: null })
+      mockRpcs()
 
       await updateStudent({ ...VALID_INPUT, role: 'instructor', course_ids: [COURSE_ID] })
 
@@ -206,7 +219,7 @@ describe('updateStudent', () => {
     it('returns the mapped reason when the RPC rejects an unknown course', async () => {
       mockAdmin()
       buildUpdateChain()
-      mockRpc.mockResolvedValue({ error: { message: 'course_not_found' } })
+      mockRpcs({ courses: 'course_not_found' })
       vi.spyOn(console, 'error').mockImplementation(() => {})
 
       const result = await updateStudent({ ...VALID_INPUT, course_ids: [COURSE_ID] })
@@ -220,7 +233,7 @@ describe('updateStudent', () => {
     it('returns a generic reason and hides the raw message for an unmapped RPC error', async () => {
       mockAdmin()
       buildUpdateChain()
-      mockRpc.mockResolvedValue({ error: { message: 'boom' } })
+      mockRpcs({ courses: 'boom' })
       vi.spyOn(console, 'error').mockImplementation(() => {})
 
       const result = await updateStudent({ ...VALID_INPUT, course_ids: [COURSE_ID] })
@@ -232,31 +245,74 @@ describe('updateStudent', () => {
     })
   })
 
-  describe('not found', () => {
-    it('returns failure when no student row was updated (soft-deleted or wrong id)', async () => {
+  describe('name and date of birth', () => {
+    it('writes both with the client of the admin and only the role with the service role', async () => {
       mockAdmin()
-      buildUpdateChain({ data: [] })
+      buildUpdateChain()
+      mockRpcs()
+
+      await updateStudent({ ...VALID_INPUT, date_of_birth: '1990-05-04' })
+
+      expect(callsOf('set_user_identity')).toEqual([
+        [
+          'set_user_identity',
+          { p_user_id: VALID_UUID, p_full_name: 'Jane Smith', p_date_of_birth: '1990-05-04' },
+        ],
+      ])
+      expect(mockFrom.mock.results[0]?.value.update).toHaveBeenCalledWith({ role: 'student' })
+    })
+
+    it('refuses a date for a role other than student', async () => {
+      const result = await updateStudent({
+        ...VALID_INPUT,
+        role: 'instructor',
+        date_of_birth: '1990-05-04',
+      })
+
+      expect(result).toEqual({ success: false, error: 'Invalid input' })
+      expect(mockRequireAdmin).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['user_not_found', 'Student not found'],
+      [
+        'invalid_input',
+        'The name or the date of birth was not accepted. Check both and save again.',
+      ],
+      ['not_authenticated', 'Not authenticated'],
+      ['not_admin', 'Admin permission required'],
+      ['admin_not_found', 'Admin permission required'],
+      ['live_exam_in_progress', 'You can change this after your exam.'],
+      ['connection timeout', 'Failed to update student'],
+    ])('stops before the role when the database answers %s', async (identity, error) => {
+      mockAdmin()
+      buildUpdateChain()
+      mockRpcs({ identity })
+      vi.spyOn(console, 'error').mockImplementation(() => {})
 
       const result = await updateStudent(VALID_INPUT)
 
-      expect(result.success).toBe(false)
-      if (result.success) return
-      expect(result.error).toBe('Student not found')
+      expect(result).toEqual({ success: false, error })
+      expect(mockFrom).not.toHaveBeenCalled()
       expect(mockRevalidatePath).not.toHaveBeenCalled()
     })
   })
 
-  describe('database error', () => {
-    it('returns a sanitized failure when the database update fails', async () => {
+  describe('partial failure', () => {
+    it.each([
+      ['fails', { error: { message: 'connection timeout' } }],
+      ['finds no row', { data: [] }],
+    ])('says what was saved when the role write %s', async (_what, chain) => {
       mockAdmin()
-      buildUpdateChain({ error: { message: 'connection timeout' } })
+      buildUpdateChain(chain)
+      mockRpcs()
+      vi.spyOn(console, 'error').mockImplementation(() => {})
 
       const result = await updateStudent(VALID_INPUT)
 
-      expect(result.success).toBe(false)
-      if (result.success) return
-      expect(result.error).toBe('Failed to update student')
-      expect(mockRevalidatePath).not.toHaveBeenCalled()
+      expect(result).toEqual({ success: false, error: ROLE_NOT_SAVED })
+      expect(callsOf('set_user_enrolments')).toEqual([])
+      expect(mockRevalidatePath).toHaveBeenCalledWith('/app/admin/students')
     })
   })
 

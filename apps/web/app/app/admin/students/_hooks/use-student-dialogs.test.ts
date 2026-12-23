@@ -14,6 +14,8 @@ const student: StudentRow = {
   deleted_at: null,
   login_instructions_sent_at: null,
   temp_password_expires_at: null,
+  date_of_birth: null,
+  date_of_birth_confirmed_at: null,
   course_ids: [],
   group_ids: [],
 }

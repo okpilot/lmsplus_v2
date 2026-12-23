@@ -89,6 +89,40 @@ describe('guardRouteRequest', () => {
   })
 })
 
+describe('guardRouteRequest with the consent to the version before', () => {
+  const PREVIOUS = { [CONSENT_COOKIE]: `v1.0:v1.0:${USER_ID}` }
+  const guard = guardRouteRequest as (
+    supabase: Parameters<typeof guardRouteRequest>[0],
+    cookies: Parameters<typeof guardRouteRequest>[1],
+    options?: { acceptPreviousConsent?: boolean },
+  ) => ReturnType<typeof guardRouteRequest>
+  const accept = { acceptPreviousConsent: true }
+
+  it('passes a route that accepts it', async () => {
+    const res = await guard(supabaseFor(USER_ID), jar(PREVIOUS), accept)
+    expect(res.ok).toBe(true)
+  })
+
+  it('refuses it on a route that does not ask for it', async () => {
+    const res = await denied(await guard(supabaseFor(USER_ID), jar(PREVIOUS)))
+    expect(res.status).toBe(403)
+    expect(res.body).toEqual({ error: 'consent_required' })
+  })
+
+  it.each([
+    ['unknown', `v0.9:v0.9:${USER_ID}`],
+    ['mixed', `v1.1:v1.0:${USER_ID}`],
+    ['other-user', 'v1.0:v1.0:22222222-2222-4222-8222-222222222222'],
+  ])('refuses a %s value on a route that accepts the version before', async (_n, value) => {
+    expect((await guard(supabaseFor(USER_ID), jar(PREVIOUS), accept)).ok).toBe(true)
+
+    const res = await denied(
+      await guard(supabaseFor(USER_ID), jar({ [CONSENT_COOKIE]: value }), accept),
+    )
+    expect(res.status).toBe(403)
+  })
+})
+
 describe('isUnauthenticatedError', () => {
   it.each([
     [{ message: 'not_authenticated' }],

@@ -44,7 +44,13 @@ describe('SittingPageHeader', () => {
   it('shows the description and actions for an open sitting', () => {
     render(
       <SittingPageHeader
-        view={{ degraded: false, sitting: detail('open'), roster, poll: false }}
+        view={{
+          degraded: false,
+          sitting: detail('open'),
+          roster,
+          poll: false,
+          birthDates: new Map(),
+        }}
       />,
     )
     expect(screen.getByText(/Invigilator Ann/)).toBeInTheDocument()
@@ -54,14 +60,24 @@ describe('SittingPageHeader', () => {
   it('shows no actions for a closed sitting', () => {
     render(
       <SittingPageHeader
-        view={{ degraded: false, sitting: detail('closed'), roster, poll: false }}
+        view={{
+          degraded: false,
+          sitting: detail('closed'),
+          roster,
+          poll: false,
+          birthDates: new Map(),
+        }}
       />,
     )
     expect(screen.queryByText('actions-s1')).not.toBeInTheDocument()
   })
 
   it('shows the fallback title and no actions when degraded without a sitting', () => {
-    render(<SittingPageHeader view={{ degraded: true, sitting: null, roster: null, poll: true }} />)
+    render(
+      <SittingPageHeader
+        view={{ degraded: true, sitting: null, roster: null, poll: true, birthDates: new Map() }}
+      />,
+    )
     expect(screen.getByText('Sitting')).toBeInTheDocument()
     expect(screen.queryByText(/actions-/)).not.toBeInTheDocument()
   })
@@ -74,6 +90,7 @@ describe('SittingPageHeader start counts', () => {
       sitting: detail('open'),
       roster: { rows: statuses.map((status) => ({ status })), totalCount: statuses.length },
       poll: false,
+      birthDates: new Map(),
     }) as unknown as SittingView
 
   it('passes the started and not-started counts of the roster rows', () => {
@@ -107,7 +124,14 @@ describe('SittingPageHeader start counts', () => {
 
 describe('SittingPageHeader Log incident (B9)', () => {
   const view = (status: Detail['status']) =>
-    ({ degraded: false, sitting: detail(status), roster, poll: false, viewer: null }) as const
+    ({
+      degraded: false,
+      sitting: detail(status),
+      roster,
+      poll: false,
+      birthDates: new Map(),
+      viewer: null,
+    }) as const
 
   it.each(['open', 'closed'] as const)('shows Log incident for a %s sitting', (status) => {
     render(<SittingPageHeader view={view(status)} />)
@@ -122,7 +146,14 @@ describe('SittingPageHeader Log incident (B9)', () => {
   it('hides Log incident when degraded, even with a loaded open sitting', () => {
     render(
       <SittingPageHeader
-        view={{ degraded: true, sitting: detail('open'), roster: null, poll: true, viewer: null }}
+        view={{
+          degraded: true,
+          sitting: detail('open'),
+          roster: null,
+          poll: true,
+          birthDates: new Map(),
+          viewer: null,
+        }}
       />,
     )
     expect(screen.queryByRole('button', { name: 'Log incident' })).not.toBeInTheDocument()
@@ -150,6 +181,7 @@ describe('SittingPageHeader Manage in sitting admin (#1916)', () => {
       sitting: detail(status),
       roster,
       poll: false,
+      birthDates: new Map(),
       viewer: role ? as(role) : null,
     }) as const
 
@@ -184,6 +216,7 @@ describe('SittingPageHeader Manage in sitting admin (#1916)', () => {
           sitting: detail('open'),
           roster: null,
           poll: true,
+          birthDates: new Map(),
           viewer: as('admin'),
         }}
       />,

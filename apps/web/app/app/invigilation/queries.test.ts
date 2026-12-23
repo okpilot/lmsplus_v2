@@ -316,6 +316,7 @@ describe('getRoster', () => {
     expect(r.rows).toHaveLength(2)
     expect(r.rows[0]).toMatchObject({
       entryId: 'e-1',
+      userId: 'u-1',
       name: 'Bea Candidate',
       subjectShort: 'MET',
       status: 'running',

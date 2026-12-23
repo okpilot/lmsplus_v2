@@ -19,7 +19,10 @@ export async function SettingsContent() {
         <DataExportCard />
       </Card>
       <div className="grid gap-cards lg:grid-cols-2">
-        <EditNameForm currentName={profile.fullName} />
+        <EditNameForm
+          currentName={profile.fullName}
+          dateOfBirth={profile.role === 'student' ? { current: profile.dateOfBirth } : undefined}
+        />
         <ChangePasswordForm />
       </div>
     </>
