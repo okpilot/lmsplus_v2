@@ -151,8 +151,8 @@ describe('identity step page', () => {
     expect(container.innerHTML).not.toContain('1987-03-14')
   })
 
-  it('requires a name when none is stored', async () => {
-    db.name = ''
+  it.each(['', '   ', null])('requires a name when the stored name is %j', async (name) => {
+    db.name = name
 
     await renderPage()
 
@@ -167,6 +167,44 @@ describe('identity step page', () => {
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard'))
     expect(db.updates).toEqual([expect.objectContaining({ date_of_birth: '1991-06-07' })])
+  })
+
+  it('asks for the date and saves nothing while it is empty', async () => {
+    await renderPage()
+
+    await submit()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter your date of birth.')
+    expect(db.updates).toEqual([])
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it('saves the typed name with the date when no name is stored', async () => {
+    db.name = null
+    await renderPage()
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+
+    await submit()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Name is required')
+    expect(db.updates).toEqual([])
+
+    await userEvent.type(screen.getByRole('textbox', { name: /name/i }), '  Grace Hopper ')
+    await submit()
+
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard'))
+    expect(db.updates).toEqual([{ full_name: 'Grace Hopper', date_of_birth: '1991-06-07' }])
+  })
+
+  it('asks for a missing name in the form before it sends anything', async () => {
+    db.name = null
+    await renderPage()
+    // A request would now be answered with the expired sign-in.
+    db.signedIn = false
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+
+    await submit()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Name is required')
   })
 
   it('tells a student in an exam to do this after the exam', async () => {

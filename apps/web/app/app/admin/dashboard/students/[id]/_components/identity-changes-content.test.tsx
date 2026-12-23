@@ -1,13 +1,17 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IdentityChange } from '../../../types'
 
-const { mockGetChanges } = vi.hoisted(() => ({ mockGetChanges: vi.fn() }))
+const { mockGetChanges, mockPush } = vi.hoisted(() => ({
+  mockGetChanges: vi.fn(),
+  mockPush: vi.fn(),
+}))
 
 vi.mock('../identity-changes', () => ({ getIdentityChanges: mockGetChanges }))
 vi.mock('next/navigation', async () => ({
   ...(await vi.importActual<typeof import('next/navigation')>('next/navigation')),
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: mockPush, replace: mockPush, refresh: vi.fn() }),
   usePathname: () => '/app/admin/dashboard/students/stu-1',
   useSearchParams: () => new URLSearchParams(),
 }))
@@ -56,6 +60,16 @@ describe('IdentityChangesContent', () => {
       ['Full name', '—', 'Ada', 'Ann'],
     ])
     expect(screen.getByRole('columnheader', { name: 'Time (UTC)' })).toBeInTheDocument()
+  })
+
+  it('asks for the next page of changes without using the page of the sessions', async () => {
+    mockGetChanges.mockResolvedValue({ changes: [change({})], totalCount: 45, page: 1 })
+    await renderContent()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }))
+
+    expect(mockPush).toHaveBeenCalledTimes(1)
+    expect(String(mockPush.mock.calls[0]?.[0])).toMatch(/\?changes=2$/)
   })
 
   it('says that there are no changes', async () => {

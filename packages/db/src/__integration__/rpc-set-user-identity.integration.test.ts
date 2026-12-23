@@ -114,6 +114,25 @@ describe('set_user_identity', () => {
     })
   })
 
+  it('does not write a deactivated person', async () => {
+    const permitted = await call('admin', 'Before Deactivation', '1986-06-06')
+    expect(permitted.error).toBeNull()
+    const off = await admin
+      .from('users')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', targetId)
+    expect(off.error).toBeNull()
+
+    const res = await call('admin', 'After Deactivation', '1999-09-09')
+    const stored = await target()
+    const on = await admin.from('users').update({ deleted_at: null }).eq('id', targetId)
+
+    expect(on.error).toBeNull()
+    expect(res.error?.message ?? 'no error').toMatch(/user_not_found/)
+    expect(stored.full_name).toBe('Before Deactivation')
+    expect(stored.date_of_birth).toBe('1986-06-06')
+  })
+
   it('keeps the stored date when the call has no date', async () => {
     const first = await call('admin', 'With Date', '1985-05-05')
     expect(first.error).toBeNull()

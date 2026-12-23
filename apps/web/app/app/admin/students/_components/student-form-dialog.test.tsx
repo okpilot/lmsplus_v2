@@ -288,6 +288,28 @@ describe('StudentFormDialog — date of birth', () => {
     expect(screen.queryByText(text)).not.toBeInTheDocument()
   })
 
+  it('drops the incomplete-date text when the role changes', async () => {
+    const student = { ...STUDENT, date_of_birth: null, date_of_birth_confirmed_at: null }
+    render(<StudentFormDialog student={student} open onOpenChange={vi.fn()} />)
+    Object.defineProperty(screen.getByLabelText('Date of birth'), 'validity', {
+      value: { badInput: true },
+      configurable: true,
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('The date of birth is not complete.')
+
+    const pickRole = async (name: string) => {
+      await userEvent.click(screen.getByRole('combobox', { name: 'Role' }))
+      await userEvent.click(await screen.findByRole('option', { name }))
+    }
+    await pickRole('Instructor')
+    await pickRole('Student')
+
+    expect(screen.getByLabelText('Date of birth')).toBeInTheDocument()
+    expect(screen.queryByText(/The date of birth is not complete\./)).not.toBeInTheDocument()
+    expect(updateStudent).not.toHaveBeenCalled()
+  })
+
   it('shows no date field for an instructor', () => {
     render(
       <StudentFormDialog

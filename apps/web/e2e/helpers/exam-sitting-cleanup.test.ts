@@ -270,6 +270,22 @@ describe('cleanupE2eExamSittings (seeded sittings)', () => {
     expect(deleted).not.toContain('quiz_sessions')
   })
 
+  it('deletes the identity changes that name a seeded user, in the own organization', async () => {
+    const { calls } = seededClient({
+      users: [{ data: [{ id: 'u1' }], error: null }],
+    })
+
+    await cleanupE2eExamSittings()
+
+    for (const column of ['user_id', 'changed_by', 'deleted_by']) {
+      const named = (c: Call) => c.method === 'in' && c.args[0] === column
+      expectScoped(calls, 'user_identity_changes', named)
+      const [chainCalls] = chainsOf(calls, 'user_identity_changes', named)
+      expect(chainCalls?.map((c) => c.method)).toContain('delete')
+      expect(chainCalls?.find(named)?.args).toEqual([column, ['u1']])
+    }
+  })
+
   it('scopes the seeded-sittings lookup and the seeded-row deletes to the organization', async () => {
     const { calls } = seededClient({
       exam_sittings: [

@@ -221,6 +221,25 @@ describe('during an own live internal exam', () => {
   })
 })
 
+describe('during an own live mock exam', () => {
+  it('accepts a change of the own name', async () => {
+    await seed(studentId, { full_name: 'Before Mock', date_of_birth: '1990-05-04' })
+    const { error: examError } = await admin.from('quiz_sessions').insert({
+      organization_id: orgId,
+      student_id: studentId,
+      mode: 'mock_exam',
+      config: { question_ids: [randomUUID()], pass_mark: 75 },
+      total_questions: 1,
+    })
+    expect(examError).toBeNull()
+
+    const res = await update(student, studentId, { full_name: 'During Mock' })
+
+    expect(res.error).toBeNull()
+    expect((await row(studentId)).full_name).toBe('During Mock')
+  })
+})
+
 describe('values the database refuses from a signed-in person', () => {
   it.each([
     ['a date after today', { date_of_birth: isoDay(1) }, 'invalid_input'],

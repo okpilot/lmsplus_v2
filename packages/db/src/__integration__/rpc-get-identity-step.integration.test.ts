@@ -3,7 +3,13 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { cleanupTestData, clearActiveSessions } from './cleanup'
 import { fixtureSuffix } from './fixture-suffix'
-import { createTestOrg, createTestUser, getAdminClient, getAuthenticatedClient } from './setup'
+import {
+  createTestOrg,
+  createTestUser,
+  getAdminClient,
+  getAnonClient,
+  getAuthenticatedClient,
+} from './setup'
 
 // #2319: get_identity_step, the answer that decides whether the identity step comes.
 
@@ -108,6 +114,15 @@ describe('get_identity_step', () => {
     const { data, error } = await step('gone')
 
     expect(error).toBeNull()
+    expect(data).toBeNull()
+  })
+
+  it('refuses a visitor', async () => {
+    expect((await step('student')).data).not.toBeNull()
+
+    const { data, error } = await getAnonClient().rpc('get_identity_step')
+
+    expect(error?.message ?? 'no error').toMatch(/permission denied/)
     expect(data).toBeNull()
   })
 

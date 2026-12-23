@@ -104,6 +104,8 @@ describe('createLinkStudent', () => {
         id: 'new-id',
         email,
         deleted_at: null,
+        date_of_birth: '1990-01-01',
+        date_of_birth_confirmed_at: '2026-01-01T00:00:00.000Z',
         temp_password_expires_at: expect.any(String),
       }),
     )

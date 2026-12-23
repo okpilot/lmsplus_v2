@@ -1,6 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SAVE_FAULT } from '@/lib/save-fault'
 import { useRetryingSave } from './use-retrying-save'
 
 const { probe } = vi.hoisted(() => ({ probe: vi.fn() }))
@@ -12,6 +11,7 @@ vi.mock('@/app/app/quiz/session/_utils/classify-failure', () => ({
   linkIsDown: async () => false,
 }))
 
+const SAVE_FAULT = 'Your changes were not saved. Your text is still here. Try again.'
 const save = vi.fn()
 const onSaved = vi.fn()
 
@@ -134,6 +134,8 @@ describe('useRetryingSave', () => {
 
     expect(result.current.state).toEqual({ kind: 'refused', error: SAVE_FAULT })
     expect(log).toHaveBeenCalledTimes(1)
+    // The server answered, so an undecided probe must not count it as a lost connection.
+    expect(probe).toHaveBeenLastCalledWith(undefined, true)
   })
 
   it('sends again when a fault that is not a network error meets a lost connection', async () => {

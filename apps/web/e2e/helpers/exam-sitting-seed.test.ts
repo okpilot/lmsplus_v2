@@ -395,6 +395,17 @@ describe('insertPassedSession', () => {
 })
 
 describe('createStudent', () => {
+  it('gives a seeded student a confirmed date of birth', async () => {
+    const { inserts } = fakeAdmin()
+
+    await createStudent(mockGetAdminClient(), 'o', 'Ann')
+
+    expect(inserts.find((i) => i.table === 'users')?.rows[0]).toMatchObject({
+      date_of_birth: '1990-01-01',
+      date_of_birth_confirmed_at: '2026-01-01T00:00:00.000Z',
+    })
+  })
+
   it('creates an auth user with no credential, so a seeded student can never sign in', async () => {
     // The teardown hard-deletes these students' sessions; answers are immutable, so a student
     // that could sign in and answer would make that delete a 23503 with no legal fix.

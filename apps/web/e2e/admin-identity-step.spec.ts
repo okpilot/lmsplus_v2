@@ -102,7 +102,7 @@ test.describe('Identity of a student', () => {
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible()
     await expect(page.getByText(corrected, { exact: true }).first()).toBeVisible()
     // Both dates in the forms of the shared UTC formatter (R-UI).
-    await expect(page.getByText(/0?7[ /](06|Jun|June)[ /]1991/).first()).toBeVisible()
-    await expect(page.getByText(/0?8[ /](07|Jul|July)[ /]1992/).first()).toBeVisible()
+    await expect(page.getByText('07 Jun 1991', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('08 Jul 1992', { exact: true }).first()).toBeVisible()
   })
 })

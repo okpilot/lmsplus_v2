@@ -197,6 +197,7 @@ test.describe('Admin Student Management — Incomplete date of birth', () => {
     if (insertError) throw new Error(`incomplete date setup insert: ${insertError.message}`)
 
     await page.goto('/app/admin/students')
+    await expect(page).toHaveURL(/\/app\/admin\/students$/)
     const studentRow = page
       .getByTestId('tabpanel-students')
       .locator('tbody tr')
