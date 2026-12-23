@@ -35,7 +35,7 @@
       "runs": [".github/workflows/e2e.yml#job:integration-tests"],
       "tests": [],
       "tags": ["database"],
-      "enforces": ["R-ASSESS-04"]
+      "enforces": ["R-ASSESS-02", "R-ASSESS-04"]
     },
     {
       "id": "CHK-DB-04",
@@ -593,8 +593,8 @@
       "rule": "An answer key is stored only in a key column that signed-in users cannot read. Stored answer options never hold a key. Admins read keys for editing only through the authoring function. Protections of the same value change together; none is weakened alone.",
       "file": ".claude/skills/security/exam-rules.md",
       "line": 21,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["exam", "security"]
     },
     {
