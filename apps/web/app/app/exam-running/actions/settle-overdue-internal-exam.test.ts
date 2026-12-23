@@ -95,6 +95,24 @@ describe('settleOverdueInternalExam', () => {
     },
   )
 
+  it.each([
+    ['an unknown database error', SESSION_ID, { message: 'connection reset' }],
+    ['a session id that is not a uuid', 'not-a-uuid', null],
+  ])(
+    'asks the student to try again and then contact the invigilator for %s',
+    async (_name, id, error) => {
+      mockRpc.mockResolvedValue({ data: null, error })
+
+      const result = await run(id)
+
+      expect(result).toEqual({
+        success: false,
+        error:
+          'Could not show your result. Try again. If this does not work, contact your invigilator.',
+      })
+    },
+  )
+
   it('tells the student to wait when the database says the time is not over yet', async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: 'session is not overdue' } })
 

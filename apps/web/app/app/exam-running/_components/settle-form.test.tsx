@@ -36,14 +36,50 @@ describe('SettleForm', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Your time is not over yet.')
   })
 
-  it('tells the student to contact the invigilator when the action fails', async () => {
-    mockSettle.mockResolvedValue({ success: false, error: 'Something went wrong.' })
+  it('shows the failure in one caution alert with a hidden icon', async () => {
+    mockSettle.mockResolvedValue({ success: false, error: 'Your time is not over yet.' })
     render(<SettleForm sessionId={SESSION_ID} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Show my result' }))
 
-    expect(await screen.findByText('Something went wrong.')).toBeInTheDocument()
-    expect(screen.getByText('If this does not work, contact your invigilator.')).toBeInTheDocument()
+    const alert = await screen.findByRole('alert')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(alert).toHaveTextContent('Your time is not over yet.')
+    expect(alert).toHaveAttribute('data-tone', 'caution')
+    expect(alert.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('names the invigilator once when the action fails', async () => {
+    mockSettle.mockResolvedValue({
+      success: false,
+      error: 'Your exam cannot be closed here. Contact your invigilator.',
+    })
+    render(<SettleForm sessionId={SESSION_ID} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show my result' }))
+
+    await screen.findByRole('alert')
+    expect(screen.getAllByText(/invigilator/)).toHaveLength(1)
+  })
+
+  it('shows a disabled busy button while the result opens and restores it after a failure', async () => {
+    let resolve: (value: unknown) => void = () => {}
+    mockSettle.mockReturnValue(
+      new Promise((r) => {
+        resolve = r
+      }),
+    )
+    render(<SettleForm sessionId={SESSION_ID} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show my result' }))
+
+    const busy = await screen.findByRole('button', { name: 'Opening your result…' })
+    expect(busy).toBeDisabled()
+
+    resolve({ success: false, error: 'Your time is not over yet.' })
+
+    const again = await screen.findByRole('button', { name: 'Show my result' })
+    expect(again).toBeEnabled()
   })
 
   it('does not mention the invigilator before the student acts', () => {
