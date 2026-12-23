@@ -26,7 +26,7 @@ const KEY_FUNCTIONS = [
 
 /** The closed columns of R-ASSESS-02, and the helpers that return their values or grade an answer. */
 const KEY_NAMES =
-  'correct_option_id|canonical_answer|accepted_synonyms|dialog_template|blanks_config|ordering_items|diagram_config|_answer_feedback|_grade_|_score_graded_session|answer_matches'
+  'correct_option_id|canonical_answer|accepted_synonyms|dialog_template|blanks_config|ordering_items|diagram_config|_answer_feedback|_grade_|_score_graded_session|_part_scores|answer_matches'
 
 // A BEGIN ATOMIC function has an empty prosrc.
 const KEY_FUNCTIONS_SQL = `
@@ -66,6 +66,11 @@ const CONTROLS_SQL = [
   controlFunction(
     'zz_score',
     `AS 'SELECT public._score_graded_session(NULL::uuid, NULL::text, NULL::jsonb, NULL::integer)'`,
+    'authenticated',
+  ),
+  controlFunction(
+    'zz_parts',
+    `AS 'SELECT 1 FROM public._vfr_rt_exam_part_scores(NULL::uuid, NULL::jsonb)'`,
     'authenticated',
   ),
   controlFunction(
@@ -129,6 +134,7 @@ ROLLBACK;`)
       'authenticated zz_key',
       'authenticated zz_match',
       'authenticated zz_ordering',
+      'authenticated zz_parts',
       'authenticated zz_score',
       'authenticated zz_synonyms',
     ])
