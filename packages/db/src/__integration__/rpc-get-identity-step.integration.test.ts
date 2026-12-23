@@ -122,7 +122,7 @@ describe('get_identity_step', () => {
 
     const { data, error } = await getAnonClient().rpc('get_identity_step')
 
-    expect(error?.message ?? 'no error').toMatch(/permission denied/)
+    expect(error?.message).toBe('permission denied for function get_identity_step')
     expect(data).toBeNull()
   })
 
