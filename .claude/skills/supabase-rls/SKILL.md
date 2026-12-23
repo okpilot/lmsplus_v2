@@ -208,7 +208,7 @@ Sources: https://supabase.com/docs/guides/database/functions ("Prefer `security 
 ### R-FN-02 A new definer function is kept in the private schema behind a wrapper
 Rule: A new definer function is kept in the private schema. The API exposes only a thin caller-rights wrapper. Definer functions already in the public schema move later.
 Why: A definer function in an exposed schema is callable by every client; the database vendor advises against it.
-Check: new check: a definer function in `public` that is not on a known list fails, and the list only shrinks (#2292). #2260 moves the functions that are in `public` today.
+Check: existing check: CHK-DB-03 (step "Run integration tests", job `integration-tests`, `.github/workflows/e2e.yml`) runs `packages/db/src/__integration__/definer-in-public-catalog.integration.test.ts`: a definer function in `public` that is not on the known list fails. The reviewer refuses a new name on the list. Not covered: that the wrapper of a private function is thin and has caller rights. #2260 moves the functions that are in `public` today.
 Derive: `SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef`
 Sources: https://supabase.com/docs/guides/api/securing-your-api ("Internal tables and helper functions remain in schemas that aren't exposed"); https://supabase.com/docs/guides/observability/advisors?queryGroups=lint&lint=0029_authenticated_security_definer_function_executable (also allows an intentional exposed function; this rule is stricter)
 - After #2260 the caller-refusal test (R-FN-03) calls the wrapper, not the private function.

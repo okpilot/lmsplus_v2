@@ -35,7 +35,7 @@
       "runs": [".github/workflows/e2e.yml#job:integration-tests"],
       "tests": [],
       "tags": ["database"],
-      "enforces": []
+      "enforces": ["R-FN-02"]
     },
     {
       "id": "CHK-DB-04",
@@ -933,8 +933,8 @@
       "rule": "A new definer function is kept in the private schema. The API exposes only a thin caller-rights wrapper. Definer functions already in the public schema move later.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 208,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["database"]
     },
     {

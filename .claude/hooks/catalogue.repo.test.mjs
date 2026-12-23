@@ -173,7 +173,7 @@ test('catalogue lists R-MIG-01 to R-MIG-06 from the database skill with the data
   }
 })
 
-test('R-MIG-05 links the database lint step and R-MIG-06 links the types step; the clean-reset and integration-tests jobs link no rule', () => {
+test('R-MIG-05 links the database lint step and R-MIG-06 links the types step; the clean-reset job links no rule and the integration-tests job links no R-MIG rule', () => {
   const cat = buildRepo()
   const byFile = (f) => cat.checks.find((c) => c.file === f)
   const cleanReset = byFile(`${E2E}#job:migration-test`)
@@ -196,7 +196,10 @@ test('R-MIG-05 links the database lint step and R-MIG-06 links the types step; t
   assert.deepEqual([...rule('R-MIG-06').checks].sort(), [typesStep.id])
   assert.deepEqual([...typesStep.enforces].sort(), ['R-MIG-06'])
   assert.deepEqual(cleanReset.enforces, [])
-  assert.deepEqual(integration.enforces, [])
+  assert.deepEqual(
+    integration.enforces.filter((id) => id.startsWith('R-MIG-')),
+    [],
+  )
 })
 
 // AC10
