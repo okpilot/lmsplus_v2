@@ -298,20 +298,18 @@ describe('resumeQuizSession (app-layer integration)', () => {
 
   it('refuses to resume a draft whose session is a graded exam and mints no new session', async () => {
     await signInAs(emailB, password)
-    // Seed a REAL active internal_exam session and cite it from a crafted draft.
+    // The exam is a mock_exam: an open internal exam hides the draft before the mode check.
     const { data: exam, error: exErr } = await admin
       .from('quiz_sessions')
       .insert({
         organization_id: orgId,
         student_id: studentBId,
-        mode: 'internal_exam',
+        mode: 'mock_exam',
         subject_id: refs.subjectId,
         config: { question_ids: questionIds },
         total_questions: questionIds.length,
-        // Past its deadline but not ended: still the active session, no longer "live" for
-        // private.live_exam_mode(), so the student's drafts stay readable (#1397).
-        time_limit_seconds: 60,
-        started_at: new Date(Date.now() - 600_000).toISOString(),
+        time_limit_seconds: 3600,
+        started_at: new Date().toISOString(),
       })
       .select('id')
       .single()
@@ -375,14 +373,12 @@ describe('resumeQuizSession (app-layer integration)', () => {
       .insert({
         organization_id: orgId,
         student_id: studentAId,
-        mode: 'internal_exam',
+        mode: 'mock_exam',
         subject_id: refs.subjectId,
         config: { question_ids: questionIds },
         total_questions: questionIds.length,
-        // Past its deadline but not ended: still the active session, no longer "live" for
-        // private.live_exam_mode(), so the student's drafts stay readable (#1397).
-        time_limit_seconds: 60,
-        started_at: new Date(Date.now() - 600_000).toISOString(),
+        time_limit_seconds: 3600,
+        started_at: new Date().toISOString(),
       })
       .select('id')
       .single()

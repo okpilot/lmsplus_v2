@@ -46,7 +46,7 @@ async function seedDraft(): Promise<string> {
   return data.id
 }
 
-async function startLiveExam(): Promise<string> {
+async function startLiveExam(ageSeconds = 0): Promise<string> {
   const { data, error } = await admin
     .from('quiz_sessions')
     .insert({
@@ -57,6 +57,7 @@ async function startLiveExam(): Promise<string> {
       config: { question_ids: questionIds },
       total_questions: questionIds.length,
       time_limit_seconds: 3600,
+      started_at: new Date(Date.now() - ageSeconds * 1000).toISOString(),
     })
     .select('id')
     .single()
@@ -150,6 +151,20 @@ describe('draft delete and resume during a live internal exam (app-layer integra
     })
     expect(await draftExists(draftId)).toBe(true)
     await endExam(examId)
+  })
+
+  it('keeps refusing resume after the exam time is over while the attempt is open', async () => {
+    await signInAs(email, password)
+    const draftId = await seedDraft()
+    await startLiveExam(7200)
+
+    const resume = await resumeQuizSession({ draftId })
+
+    expect(resume).toEqual({
+      success: false,
+      error: 'An internal exam is running. Finish it first.',
+    })
+    expect(await draftExists(draftId)).toBe(true)
   })
 
   it('still reports an unknown draft as not found when no exam is live', async () => {

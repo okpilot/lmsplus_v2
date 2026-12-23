@@ -397,6 +397,98 @@ describe('settle overdue internal-exam attempts (#1939)', () => {
     expect(await count('student_responses', a.session)).toBeGreaterThan(0)
   }, 90_000)
 
+  const live = (c: NonNullable<Awaited<ReturnType<typeof attempt>>['client']>) =>
+    c.rpc('get_live_internal_exam') as unknown as Promise<Res>
+
+  it('#2207: a staff get_invigilation_sitting read settles the attempt and lifts the student block', async () => {
+    const sid = await sitting()
+    const a = await attempt({ sittingId: sid, answers: 1 })
+    const client = a.client
+    if (!client) throw new Error('student client missing')
+    expect(JSON.stringify(must(await live(client), 'live before'))).toContain(a.session)
+    const before = await client.rpc('get_report_correct_options', { p_session_id: a.session })
+    expect(before.error).not.toBeNull()
+
+    must(await invigilation(sid), 'get_invigilation_sitting')
+
+    expect(must(await live(client), 'live after')).toEqual([])
+    const after = await client.rpc('get_report_correct_options', { p_session_id: a.session })
+    expect(after.error).toBeNull()
+  }, 90_000)
+
+  it('#2207: an admin ending an overdue sitting attempt lifts the student block', async () => {
+    const sid = await sitting()
+    const a = await attempt({ sittingId: sid, answers: 1 })
+    const client = a.client
+    if (!client) throw new Error('student client missing')
+    expect(JSON.stringify(must(await live(client), 'live before'))).toContain(a.session)
+
+    const r = await adminClient.rpc('end_internal_attempt', {
+      p_session_id: a.session,
+      p_reason: 'misconduct',
+      p_text: 'Phone',
+    })
+    expect(r.error).toBeNull()
+
+    expect(must(await live(client), 'live after')).toEqual([])
+  }, 90_000)
+
+  it('#2207: an admin voiding an overdue legacy code attempt lifts the student block', async () => {
+    const email = `st-lg${++n}-${suffix}@test.local`
+    const studentId = await createTestUser({
+      admin,
+      orgId: orgA,
+      email,
+      password: PW,
+      role: 'student',
+    })
+    aIds.push(studentId)
+    const client = await getAuthenticatedClient({ email, password: PW })
+    const session = must<{ id: string }>(
+      await admin
+        .from('quiz_sessions')
+        .insert({
+          organization_id: orgA,
+          student_id: studentId,
+          mode: 'internal_exam',
+          subject_id: subjectId,
+          config: { question_ids: questionIds.slice(0, 3), pass_mark: 75 },
+          total_questions: 3,
+          time_limit_seconds: 60,
+          started_at: secondsAgo(600),
+        })
+        .select('id')
+        .single(),
+      'legacy session',
+    ).id
+    const code = must<{ id: string }>(
+      await admin
+        .from('internal_exam_codes')
+        .insert({
+          code: `LG${suffix}${n}`.slice(0, 30),
+          subject_id: subjectId,
+          student_id: studentId,
+          issued_by: adminA,
+          organization_id: orgA,
+          expires_at: new Date(Date.now() + 7_200_000).toISOString(),
+          consumed_at: new Date().toISOString(),
+          consumed_session_id: session,
+        })
+        .select('id')
+        .single(),
+      'legacy code',
+    ).id
+    expect(JSON.stringify(must(await live(client), 'live before'))).toContain(session)
+
+    const r = await adminClient.rpc('void_internal_exam_code', {
+      p_code_id: code,
+      p_reason: 'stuck',
+    })
+    expect(r.error).toBeNull()
+
+    expect(must(await live(client), 'live after')).toEqual([])
+  }, 90_000)
+
   it('AC2: grades via get_exam_sitting_summary', async () => {
     const sid = await sitting()
     const a = await attempt({ sittingId: sid, answers: 2 })

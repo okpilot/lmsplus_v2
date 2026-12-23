@@ -295,6 +295,21 @@
     {
       "includes": ["**/app/**/route.ts", "**/app/**/route.tsx", "**/app/**/route.js"],
       "plugins": ["./biome-plugins/no-mutation-route.grit"]
+    },
+    {
+      "includes": [
+        "apps/web/app/**/*.ts",
+        "apps/web/app/**/*.tsx",
+        "apps/web/components/**/*.ts",
+        "apps/web/components/**/*.tsx",
+        "apps/web/lib/**/*.ts",
+        "apps/web/lib/**/*.tsx",
+        "!**/*.test.*",
+        "!**/*.spec.*",
+        "!apps/web/app/app/admin/questions/**",
+        "!apps/web/lib/queries/admin-report-helpers.ts"
+      ],
+      "plugins": ["./biome-plugins/no-question-key-read.grit"]
     }
   ]
 }

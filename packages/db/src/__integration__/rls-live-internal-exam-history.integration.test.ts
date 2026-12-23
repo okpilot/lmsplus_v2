@@ -75,12 +75,34 @@ describe('live internal exam closes the history tables for the student', () => {
   })
 
   afterAll(async () => {
-    await f.admin
-      .from('question_comments')
-      .delete()
-      .in('id', [ownCommentId, otherCommentId])
-      .select('id')
-    await f.teardown()
+    const errors: string[] = []
+    try {
+      const { error } = await f.admin
+        .from('question_comments')
+        .delete()
+        .in('id', [ownCommentId, otherCommentId])
+        .select('id')
+      if (error) errors.push(`cleanup comments: ${error.message}`)
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    // The teardown deletes no drafts; a draft blocks the delete of its user.
+    try {
+      const { error } = await f.admin
+        .from('quiz_drafts')
+        .delete()
+        .eq('student_id', f.studentId)
+        .select('id')
+      if (error) errors.push(`cleanup drafts: ${error.message}`)
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    try {
+      await f.teardown()
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    if (errors.length > 0) throw new Error(errors.join('; '))
   })
 
   async function liveExam(mode: 'internal_exam' | 'mock_exam' | 'vfr_rt_exam', ageSeconds = 0) {
@@ -151,10 +173,38 @@ describe('live internal exam closes the history tables for the student', () => {
       expect(rows.length).toBe((await stored(table, f.studentId)).length)
     })
 
-    it('shows the rows after the internal exam deadline although it is not ended', async () => {
+    it('hides the rows after the internal exam deadline until the attempt is closed', async () => {
+      expect((await stored(table, f.studentId)).length).toBeGreaterThan(0)
       await insertSession({
         f,
         mode: 'internal_exam',
+        questionIds: [q(2)],
+        timeLimitSeconds: 60,
+      }).then((id) => backdateSession(f, id, 600))
+      expect(await visible(f.student, table, f.studentId)).toEqual([])
+    })
+
+    it('shows the rows once the overdue internal exam is settled', async () => {
+      const id = await insertSession({
+        f,
+        mode: 'internal_exam',
+        questionIds: [q(2)],
+        timeLimitSeconds: 60,
+      })
+      await backdateSession(f, id, 600)
+      expect(await visible(f.student, table, f.studentId)).toEqual([])
+      const { error } = await f.student.rpc('complete_overdue_exam_session', {
+        p_session_id: id,
+      })
+      expect(error).toBeNull()
+      const rows = await visible(f.student, table, f.studentId)
+      expect(rows.length).toBeGreaterThan(0)
+    })
+
+    it('shows the rows while an overdue mock exam is unsettled', async () => {
+      await insertSession({
+        f,
+        mode: 'mock_exam',
         questionIds: [q(2)],
         timeLimitSeconds: 60,
       }).then((id) => backdateSession(f, id, 600))
