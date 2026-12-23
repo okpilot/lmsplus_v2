@@ -143,6 +143,17 @@ describe('getIdentityChanges', () => {
     expect(totalCount).toBe(4)
   })
 
+  it('shows the e-mail address of a person whose name is only spaces', async () => {
+    changesChain({ data: [row('c1', 'blank')], count: 1, error: null })
+    mockAdminFrom.mockReturnValue(
+      peopleTable([person('blank', { full_name: '   ', email: 'blank@example.com' })]),
+    )
+
+    const { changes } = await getIdentityChanges('stu-1', 1)
+
+    expect(changes.map((change) => change.changedBy)).toEqual(['blank@example.com'])
+  })
+
   it('shows "The student" for a change by the student, also after a deactivation', async () => {
     for (const deleted_at of [null, GONE]) {
       changesChain({ data: [row('c1', 'stu-1'), row('c2', 'a')], count: 2, error: null })

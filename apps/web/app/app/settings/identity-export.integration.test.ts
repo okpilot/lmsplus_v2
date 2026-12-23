@@ -41,6 +41,18 @@ afterAll(async () => {
 
 /** A change by the admin, then one by the student. */
 async function makeChanges() {
+  // A wrong entry that was taken out of the history.
+  const wrong = await admin.from('user_identity_changes').insert({
+    organization_id: orgId,
+    user_id: studentId,
+    changed_by: adminId,
+    field: 'full_name',
+    old_value: 'Export Student',
+    new_value: 'Wrong Entry',
+    deleted_at: new Date().toISOString(),
+    deleted_by: adminId,
+  })
+  expect(wrong.error).toBeNull()
   const staff = await getAuthenticatedClient({ email: adminEmail, password })
   const byStaff = await staff.rpc('set_user_identity', {
     p_user_id: studentId,
@@ -80,6 +92,9 @@ describe('data export of name and date of birth', () => {
           new_value: '1989-09-09',
         }),
       ]),
+    )
+    expect(data.identity_changes).not.toContainEqual(
+      expect.objectContaining({ new_value: 'Wrong Entry' }),
     )
   })
 })

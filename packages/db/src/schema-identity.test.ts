@@ -28,6 +28,16 @@ describe('date of birth on create', () => {
     expect(result.error?.issues.map((issue) => issue.path[0])).toContain('date_of_birth')
   })
 
+  it('refuses a date for an instructor', () => {
+    const instructor = { ...student, role: 'instructor' }
+    const permitted = CreateStudentSchema.safeParse({ ...instructor, date_of_birth: undefined })
+    expect(permitted.success).toBe(true)
+
+    const result = CreateStudentSchema.safeParse(instructor)
+
+    expect(result.error?.issues.map((issue) => issue.path[0])).toContain('date_of_birth')
+  })
+
   it('accepts the first day of 1900', () => {
     const result = CreateStudentSchema.safeParse({ ...student, date_of_birth: '1900-01-01' })
 

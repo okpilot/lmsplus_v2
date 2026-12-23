@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRetryingSave } from './use-retrying-save'
 
@@ -158,6 +159,61 @@ describe('useRetryingSave', () => {
     act(() => void result.current.submit('a'))
     act(() => void result.current.submit('b'))
     expect(save).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the answer to the first values after a second submit during a save', async () => {
+    let answer: (value: unknown) => void = () => {}
+    save.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const { result } = setup()
+    act(() => void result.current.submit('a'))
+    act(() => void result.current.submit('b'))
+
+    await act(async () => answer({ success: true }))
+
+    expect(save.mock.calls).toEqual([['a']])
+    expect(onSaved.mock.calls).toEqual([['a']])
+    expect(result.current.state.kind).toBe('saved')
+  })
+
+  it('keeps showing the save that runs when the form refuses a value meanwhile', () => {
+    save.mockReturnValue(new Promise(() => {}))
+    const { result } = setup()
+    act(() => void result.current.submit('a'))
+
+    act(() => result.current.refuse('Name is required'))
+
+    expect(result.current.state).toEqual({ kind: 'saving' })
+  })
+
+  it('shows the answer when React mounts the form twice', async () => {
+    save.mockResolvedValue({ success: true })
+    const { result } = renderHook(() => useRetryingSave<string>(save, onSaved), {
+      wrapper: StrictMode,
+    })
+
+    await act(async () => void result.current.submit('a'))
+
+    expect(result.current.state.kind).toBe('saved')
+  })
+
+  it('starts again with the shortest wait for newer values', async () => {
+    let answer: (value: unknown) => void = () => {}
+    save
+      .mockImplementationOnce(networkFault)
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockImplementationOnce(networkFault)
+      .mockResolvedValue({ success: true })
+    const { result } = setup()
+    await act(async () => void result.current.submit('old'))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2000)))
+    await act(async () => void result.current.submit('new'))
+    await act(async () => answer({ success: true }))
+    expect(save).toHaveBeenCalledTimes(3)
+
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2000)))
+
+    expect(save).toHaveBeenCalledTimes(4)
+    expect(onSaved.mock.calls).toEqual([['new']])
   })
 
   it('stops when the person leaves the page', async () => {
