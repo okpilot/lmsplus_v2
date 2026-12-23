@@ -81,6 +81,36 @@ const REPORTED: Sample[] = [
     name: 'foreign key hint of questions',
     code: read(`supabase.from('quiz_sessions').select('questions!fk_2(id)')`),
   },
+  {
+    name: 'foreign key column embed with explanation_text',
+    code: read(`supabase.from('quiz_session_answers').select('id, question_id(explanation_text)')`),
+  },
+  {
+    name: 'aliased inner join on the foreign key column',
+    code: read(`supabase.from('quiz_session_answers').select('id, q:question_id!inner(id)')`),
+  },
+  {
+    name: 'embed by constraint name',
+    code: read(
+      `supabase.from('quiz_session_answers').select('id, quiz_session_answers_question_id_fkey(id)')`,
+    ),
+  },
+  {
+    name: 'optional chain select with explanation_text',
+    code: read(`supabase.from('questions')?.select('id, explanation_text')`),
+  },
+  {
+    name: 'optional chain generic star',
+    code: read(`supabase.from('questions')?.select<Row>('*')`),
+  },
+  {
+    name: 'optional chain on the client with star',
+    code: read(`db?.from('questions').select('*')`),
+  },
+  {
+    name: 'generic select of questions inside quiz_sessions',
+    code: read(`supabase.from('quiz_sessions').select<Row>('questions(id)')`),
+  },
 ]
 
 const NOT_REPORTED: Sample[] = [
@@ -115,6 +145,38 @@ const NOT_REPORTED: Sample[] = [
   },
   { name: 'id on quiz_sessions', code: read(`supabase.from('quiz_sessions').select('id')`) },
   {
+    name: 'generic select of a permitted column',
+    code: read(`supabase.from('questions').select<Row>('id')`),
+  },
+  {
+    name: 'optional chain select of a permitted column',
+    code: read(`supabase.from('questions')?.select('id')`),
+  },
+  {
+    name: 'question_id column on quiz_session_answers',
+    code: read(`supabase.from('quiz_session_answers').select('question_id')`),
+  },
+  {
+    name: 'question_id column beside another embed',
+    code: read(`supabase.from('quiz_session_answers').select('question_id, subjects(id)')`),
+  },
+  {
+    name: 'exam_questions embed on quiz_sessions',
+    code: read(`supabase.from('quiz_sessions').select('exam_questions(id)')`),
+  },
+  {
+    name: 'bare questions word without embed',
+    code: read(`supabase.from('quiz_sessions').select('id, questions')`),
+  },
+  {
+    name: 'optional chain star on quiz_sessions',
+    code: read(`supabase.from('quiz_sessions')?.select('*')`),
+  },
+  {
+    name: 'question_id as an rpc argument',
+    code: read(`supabase.rpc('x', { question_id: 1 }).select('id')`),
+  },
+  {
     name: 'filter on a closed column name',
     code: read(`supabase.from('quiz_sessions').select('id').eq('explanation_text', x)`),
   },
@@ -132,6 +194,10 @@ const PATH_CASES: { path: string; reported: boolean }[] = [
   { path: 'apps/web/app/app/admin/questions/sample.ts', reported: false },
   { path: 'apps/web/lib/queries/admin-report-helpers.ts', reported: false },
   { path: 'apps/web/lib/sample.test.ts', reported: false },
+  { path: 'apps/web/app/app/quiz/sample.tsx', reported: true },
+  { path: 'apps/web/components/sample.ts', reported: true },
+  { path: 'apps/web/lib/sample.tsx', reported: true },
+  { path: 'apps/web/lib/sample.spec.ts', reported: false },
 ]
 
 let workDir = ''
