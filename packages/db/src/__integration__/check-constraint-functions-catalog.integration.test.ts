@@ -67,11 +67,14 @@ const WRONG_JSON_VALUES = [
  * The NULL answers that let a row pass on purpose, as `<function> on <value>: answers NULL`. Each line
  * has a comment that says why.
  */
-const NULL_ON_PURPOSE: string[] = []
+const NULL_ON_PURPOSE = [
+  // The column ordering_items is NOT NULL.
+  'is_valid_ordering_items(jsonb) on SQL NULL: answers NULL',
+]
 
 /**
- * One line for each error, for each NULL answer to a JSON value, and for each function that the list of
- * values does not fit. SQL NULL may give NULL: NOT NULL is the guard for an empty column.
+ * One line for each error, for each NULL answer, and for each function that the list of values does not
+ * fit.
  */
 const WRONG_ANSWERS_SQL = `
 CREATE FUNCTION pg_temp.wrong_answers() RETURNS SETOF text LANGUAGE plpgsql AS $fn$
@@ -94,8 +97,8 @@ BEGIN
     LOOP
       BEGIN
         EXECUTE format('SELECT %s.%I($1)', f.schema, f.proname) INTO answer USING v;
-        IF v IS NOT NULL AND answer IS NULL THEN
-          RETURN NEXT format('%s on %s: answers NULL', f.signature, v);
+        IF answer IS NULL THEN
+          RETURN NEXT format('%s on %s: answers NULL', f.signature, COALESCE(v::text, 'SQL NULL'));
         END IF;
       EXCEPTION WHEN OTHERS THEN
         RETURN NEXT format('%s on %s: %s', f.signature, COALESCE(v::text, 'SQL NULL'), SQLERRM);
@@ -153,12 +156,12 @@ ROLLBACK;`)
       expect.arrayContaining([
         'private.zz_raises(jsonb) on SQL NULL: not a list',
         'private.zz_raises(jsonb) on {}: not a list',
+        'private.zz_null(jsonb) on SQL NULL: answers NULL',
         'private.zz_null(jsonb) on {}: answers NULL',
         'add wrong values for private.zz_text(text)',
       ]),
     )
     expect(wrongAnswers).not.toContain('private.zz_raises(jsonb) on []: not a list')
-    expect(wrongAnswers).not.toContain('private.zz_null(jsonb) on SQL NULL: answers NULL')
   })
 
   it('include the known functions for blanks, ordering items and diagrams', () => {
