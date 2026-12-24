@@ -164,6 +164,7 @@ test.describe('Red Team: the open readers during a live internal exam (#2310)', 
     const after = await readOpen(liveId)
     expect(after.right).toBe(before.right + 1)
     expect(after.wrong).toBe(before.wrong + 1)
+    expect(after.scores).not.toEqual(before.scores)
     expect(after.attempt).toEqual({ answered: 2, score: 50, passed: false })
     expect(after.session).toMatchObject({ correct_count: 1, score_percentage: 50, passed: false })
     expect(after.events).toMatchObject([

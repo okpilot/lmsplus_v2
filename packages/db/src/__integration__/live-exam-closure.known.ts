@@ -313,7 +313,7 @@ export const OPEN_PRACTICE_FUNCTIONS: ByReason = {
 export const ANSWER_NAMES: Record<string, { reason: string; names: string }> = {
   'check_non_mc_answer(uuid,uuid,text,jsonb,jsonb,jsonb,uuid,integer)': {
     reason: 'gives feedback only in an open practice attempt, and refuses exam modes',
-    names: '_answer_feedback',
+    names: '_answer_feedback, response_text',
   },
   'check_quiz_answer(uuid,text,uuid,uuid,integer)': {
     reason: 'gives feedback only in an open practice attempt, and refuses exam modes',
@@ -325,20 +325,21 @@ export const ANSWER_NAMES: Record<string, { reason: string; names: string }> = {
   },
   'end_finished_attempt_misconduct(uuid,text)': {
     reason: 'private.sitting_admin_guard refuses a student; returns nothing',
-    names: 'fsrs_cards, student_responses',
+    names: 'fsrs_cards, is_correct, student_responses, was_correct',
   },
   'get_admin_dashboard_kpis(integer)': {
     reason:
       'public.is_admin refuses a student; gives numbers and the weakest subject of the organisation',
-    names: 'student_responses',
+    names: 'is_correct, student_responses',
   },
   'get_admin_dashboard_students(text,text,text,integer,integer)': {
     reason: 'public.is_admin refuses a student; gives scores and counts for each student',
-    names: 'student_responses',
+    names: 'is_correct, student_responses',
   },
   'get_admin_report_answer_keys(uuid)': {
     reason: 'public.is_admin refuses a student; gives the answer keys of an ended attempt',
-    names: 'blanks_config, canonical_answer, diagram_config, ordering_items, quiz_session_answers',
+    names:
+      'answer, blanks_config, canonical_answer, diagram_config, ordering_items, quiz_session_answers',
   },
   'get_admin_report_correct_options(uuid)': {
     reason: 'public.is_admin refuses a student; gives the answer keys of an ended attempt',
@@ -346,17 +347,17 @@ export const ANSWER_NAMES: Record<string, { reason: string; names: string }> = {
   },
   'get_admin_weak_topics(integer)': {
     reason: 'public.is_admin refuses a student; gives the average score for each topic',
-    names: 'student_responses',
+    names: 'is_correct, student_responses',
   },
   'get_daily_activity(uuid,integer)': {
     reason: 'only counts right and wrong answers for each day, without question ids',
-    names: 'student_responses',
+    names: 'is_correct, student_responses',
   },
   'get_invigilation_report_answer_keys(uuid)': {
     reason:
       'private.invigilation_report_guard refuses a student; gives the answer keys of an ended attempt',
     names:
-      'blanks_config, canonical_answer, correct_option_id, diagram_config, ordering_items, quiz_session_answers',
+      'answer, blanks_config, canonical_answer, correct_option_id, diagram_config, ordering_items, quiz_session_answers',
   },
   'get_question_authoring_fields(uuid)': {
     reason:
@@ -366,12 +367,12 @@ export const ANSWER_NAMES: Record<string, { reason: string; names: string }> = {
   },
   'get_restored_feedback(uuid)': {
     reason: 'gives feedback only in an open practice attempt, and refuses exam modes',
-    names: '_answer_feedback, quiz_session_progress',
+    names: '_answer_feedback, answer, quiz_session_progress',
   },
   'list_invigilation_report_answers(uuid)': {
     reason:
       'private.invigilation_report_guard refuses a student; gives the answers of an ended attempt',
-    names: 'quiz_session_answers, selected_option',
+    names: 'is_correct, quiz_session_answers, response_text, selected_option',
   },
   'list_invigilation_report_questions(uuid,uuid[])': {
     reason:
@@ -381,18 +382,18 @@ export const ANSWER_NAMES: Record<string, { reason: string; names: string }> = {
   'list_invigilation_roster(uuid,integer,integer)': {
     reason:
       'private.sitting_staff_guard refuses a student; gives the score and the number of answered questions of each attempt',
-    names: 'quiz_session_progress',
+    names: 'answer, quiz_session_progress',
   },
   'list_my_internal_exam_history()': {
     reason: 'only counts the answered questions of each attempt',
-    names: 'quiz_session_answers',
+    names: 'answers, quiz_session_answers',
   },
   'save_quiz_answer(uuid,uuid,jsonb,integer,uuid,integer)': {
     reason: 'writes the answer, and gives only one word: applied, duplicate or stale',
-    names: 'quiz_session_progress',
+    names: 'answer, quiz_session_progress',
   },
   'save_quiz_position(uuid,integer,uuid[],uuid,uuid,integer)': {
     reason: 'writes the position and the time spent on a question, and returns nothing',
-    names: 'quiz_session_progress',
+    names: 'answer, quiz_session_progress',
   },
 }

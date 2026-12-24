@@ -92,6 +92,16 @@ BEGIN
   /* EXCEPTION WHEN unique_violation THEN
      RAISE EXCEPTION 'another_session_active'; */
 END $$;
+-- Has both parts: the comment mark before the check is in a string.
+CREATE FUNCTION private.zz_mark_in_string() RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  IF '--' <> '' AND EXISTS (SELECT 1 FROM public.quiz_sessions WHERE ended_at IS NULL) THEN
+    RAISE EXCEPTION 'another_session_active';
+  END IF;
+  INSERT INTO public.quiz_sessions DEFAULT VALUES;
+EXCEPTION WHEN unique_violation THEN
+  RAISE EXCEPTION 'another_session_active';
+END $$;
 -- The look and the error word are two statements; the handler is around another insert.
 CREATE FUNCTION private.zz_other_block() RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
@@ -208,6 +218,7 @@ ROLLBACK;`)
       'private.zz_atomic: lacks the check, lacks the handler',
       'private.zz_both: has both parts',
       'private.zz_comment_only: lacks the check, lacks the handler',
+      'private.zz_mark_in_string: has both parts',
       'private.zz_next_handler: lacks the handler',
       'private.zz_no_check: lacks the check',
       'private.zz_no_handler: lacks the handler',

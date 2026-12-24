@@ -73,9 +73,8 @@ SELECT format('%s: %s', p.oid::regprocedure, CASE
 FROM pg_proc p
 WHERE ${CLIENT_FUNCTION};`
 
-/** The tables that hold answers, and the columns of answers and explanations. */
-const ANSWER_TABLES_AND_COLUMNS =
-  'quiz_session_progress|quiz_session_answers|student_responses|quiz_drafts|fsrs_cards|question_comments|explanation_|selected_option'
+/** The tables that hold answers, the columns of answers, marks and explanations, and the word "answer". */
+const ANSWER_TABLES_AND_COLUMNS = String.raw`quiz_session_progress|quiz_session_answers|student_responses|quiz_drafts|fsrs_cards|question_comments|explanation_|selected_option|is_correct|was_correct|consecutive_correct|response_text|\manswers?\M`
 
 /**
  * One line for each function with the owner's rights that names answer data and does not call the
@@ -289,13 +288,15 @@ ${fn('public.zz_capitals()', 'AS $$ SELECT max(CORRECT_OPTION_ID) FROM public.qu
 ${fn(
   'public.zz_each_word()',
   `AS $$ SELECT 'quiz_session_progress quiz_session_answers student_responses quiz_drafts
-    fsrs_cards question_comments explanation_text selected_option_id' $$`,
+    fsrs_cards question_comments explanation_text selected_option_id is_correct last_was_correct
+    consecutive_correct_count response_text answer answers' $$`,
 )}
 ${fn('public.zz_visitor()', reads('id'))}
 REVOKE ALL ON FUNCTION public.zz_visitor() FROM authenticated;
 GRANT EXECUTE ON FUNCTION public.zz_visitor() TO anon;
 ${fn('public.zz_same()', reads('id'))}
 ${fn('public.zz_one_more()', reads('selected_option_id'))}
+${fn('public.zz_adds_mark()', reads('is_correct'))}
 ${fn('public.zz_one_less()', reads('id'))}
 ${fn('public.zz_first()', reads('id'))}
 ${fn('public.zz_none_left()', "AS $$ SELECT 'a' $$")}
@@ -340,6 +341,7 @@ DROP FUNCTION public.delete_student_group(uuid);
 ${fn('public.delete_student_group(uuid)', reads('id'))}
 ${ANSWER_NAMES_SQL}`)
     const listed = [
+      'zz_adds_mark(): names quiz_session_answers',
       'zz_none_left(): names quiz_session_answers',
       'zz_one_less(): names quiz_session_answers, selected_option',
       'zz_one_more(): names quiz_session_answers',
@@ -349,10 +351,11 @@ ${ANSWER_NAMES_SQL}`)
     expect(mismatches(found, [...ANSWER_NAME_LINES, ...listed])).toEqual([
       'not on the list: delete_student_group(uuid): names quiz_session_answers',
       'not on the list: private.zz_private(): names quiz_session_answers',
+      'not on the list: zz_adds_mark(): names is_correct, quiz_session_answers',
       'not on the list: zz_atomic(): names quiz_session_answers',
       'not on the list: zz_between_comments(): names quiz_session_answers',
       'not on the list: zz_capitals(): names correct_option_id',
-      'not on the list: zz_each_word(): names explanation_, fsrs_cards, question_comments, quiz_drafts, quiz_session_answers, quiz_session_progress, selected_option, student_responses',
+      'not on the list: zz_each_word(): names answer, answers, consecutive_correct, explanation_, fsrs_cards, is_correct, question_comments, quiz_drafts, quiz_session_answers, quiz_session_progress, response_text, selected_option, student_responses, was_correct',
       'not on the list: zz_first(): names quiz_session_answers',
       'not on the list: zz_marks_in_comment(): names quiz_session_answers',
       'not on the list: zz_marks_in_string(): names quiz_session_answers',
@@ -360,6 +363,7 @@ ${ANSWER_NAMES_SQL}`)
       'not on the list: zz_one_less(): names quiz_session_answers',
       'not on the list: zz_one_more(): names quiz_session_answers, selected_option',
       'not on the list: zz_visitor(): names quiz_session_answers',
+      'on the list, but gone: zz_adds_mark(): names quiz_session_answers',
       'on the list, but gone: zz_none_left(): names quiz_session_answers',
       'on the list, but gone: zz_one_less(): names quiz_session_answers, selected_option',
       'on the list, but gone: zz_one_more(): names quiz_session_answers',
