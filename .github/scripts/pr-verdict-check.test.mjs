@@ -129,7 +129,12 @@ test('every reason tells the reader how to run the check again', async () => {
 })
 
 test('a comment verdict is a problem when the index holds a line for an unread file', async () => {
-  const offending = ['not-fetched "big.bin" — http 404', 'truncated', 'surprise "x.ts"']
+  const offending = [
+    'not-fetched "big.bin" — http 404',
+    'truncated',
+    'surprise "x.ts"',
+    'patched "x.ts"',
+  ]
   for (const line of offending) {
     const index = `patch "a.ts" (modified) → .pr-head/files/1.patch\n${line}\ncomplete\n`
     assertReason(await problemOf([review()], index), line, line)
@@ -142,6 +147,7 @@ test('a comment verdict is a problem when the index is missing or unfinished', a
     empty: '',
     'cut off': 'patch "a.ts" (modified) → .pr-head/files/1.patch\n',
     'cut inside the last line': 'deleted "c.bin"\ncompl',
+    'a line after the complete line': 'complete\ndeleted "c.bin"\n',
   }
   for (const [label, index] of Object.entries(cases)) {
     assertReason(await problemOf([review()], index), '', label)
@@ -172,6 +178,41 @@ test('a verdict in any other state is a problem', async () => {
   for (const state of ['APPROVED', 'PENDING']) {
     assertReason(await problemOf([review(CLEAN_TEXT, { state })]), '', state)
   }
+})
+
+// ---------------------------------------------------------------- with the index writer
+
+/** The INDEX.txt that pr-head-files.mjs writes for `files`; a head request for `lost.bin` fails. */
+async function writtenIndex(files) {
+  const { main } = await import('./pr-head-files.mjs')
+  return inSandbox(async (sandbox) => {
+    const origCwd = process.cwd()
+    const origFetch = globalThis.fetch
+    process.chdir(sandbox)
+    globalThis.fetch = async (url) => {
+      if (url.includes('/pulls/')) return { ok: true, json: async () => files }
+      if (url.includes('lost.bin')) return { ok: false, status: 404 }
+      return { ok: true, headers: new Headers(), arrayBuffer: async () => new ArrayBuffer(1) }
+    }
+    try {
+      await main()
+      return await readFile('.pr-head/INDEX.txt', 'utf8')
+    } finally {
+      globalThis.fetch = origFetch
+      process.chdir(origCwd)
+    }
+  })
+}
+
+test('the index that the file fetcher writes passes until one head copy is missing', async () => {
+  const readable = [
+    { filename: 'new.ts', previous_filename: 'old.ts', status: 'renamed', patch: '@@ a' },
+    { filename: 'big.bin', status: 'added' },
+    { filename: 'gone.bin', status: 'removed' },
+  ]
+  assert.equal(await problemOf([review()], await writtenIndex(readable)), null)
+  const unread = [...readable, { filename: 'lost.bin', status: 'modified' }]
+  assertReason(await problemOf([review()], await writtenIndex(unread)), 'lost.bin')
 })
 
 // ---------------------------------------------------------------- main and the program

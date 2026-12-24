@@ -3,7 +3,7 @@
 
 import '../../.claude/hooks/git-env.testkit.mjs'
 import assert from 'node:assert/strict'
-import { chmod, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -443,6 +443,19 @@ test('a run that stops at a failed write leaves an index with no complete line',
       } finally {
         await setModes(0o755, 0o644)
       }
+    },
+  )
+})
+
+test('a run that cannot save a patch copy fails and leaves an unfinished index', async () => {
+  const files = [{ filename: 'a.ts', status: 'modified', patch: '@@ a' }]
+  await withMainSandbox(
+    async () => ({ ok: true, json: async () => files }),
+    async (sandbox) => {
+      // A directory in the place of the first patch copy makes that one write fail.
+      await mkdir(join(sandbox, '.pr-head', 'files', '1.patch'), { recursive: true })
+      await assert.rejects(main(), /EISDIR/)
+      assert.equal(await readGeneratedIndex(sandbox), '')
     },
   )
 })
