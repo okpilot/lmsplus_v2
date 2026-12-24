@@ -7,7 +7,7 @@
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -60,10 +60,18 @@ test('a second build changes no byte and leaves no extension in the database', (
     assert.equal(res.status, 0, res.stderr)
     return [TABLES_FILE, FUNCTIONS_FILE].map((f) => readFileSync(join(ROOT, f), 'utf8'))
   }
+  const files = [TABLES_FILE, FUNCTIONS_FILE].map((f) => join(ROOT, f))
+  const committed = files.map((f) => readFileSync(f))
   assert.equal(leftovers(), '0|0')
-  const first = run()
-  assert.deepEqual(run(), first)
-  assert.equal(leftovers(), '0|0')
+  try {
+    const first = run()
+    assert.deepEqual(run(), first)
+    assert.equal(leftovers(), '0|0')
+  } finally {
+    files.forEach((f, i) => {
+      writeFileSync(f, committed[i])
+    })
+  }
 })
 
 // The body of each SQL function, parsed by PostgreSQL, gives its links in pg_depend.

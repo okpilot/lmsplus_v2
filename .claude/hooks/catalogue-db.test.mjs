@@ -6,7 +6,15 @@
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
@@ -39,7 +47,6 @@ const clean = () => ({
 })
 
 // MUTATION: the build reports a problem on every input
-// CONTROL: green
 // GROUP: catalogue-db-always-blocks
 test('a clean input builds with no error and links the function to its table', async () => {
   const out = await build(clean())
@@ -110,7 +117,6 @@ test('the order of the query rows does not change the output', async () => {
 
 // MUTATION: the build reports no problem, or the build reports a problem on every input, or an
 // empty table list passes
-// CONTROL: red
 // GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, no-table-accepted
 test('the build fails when the query returns no table', async () => {
   const out = await build({
@@ -363,4 +369,245 @@ test('CI runs the live controls with the database and the unit tests in the lint
   const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
   assert.match(ci, /run: node --test .*catalogue-db\.test\.mjs/)
   assert.match(ci, /run: node --test .*catalogue-query\.test\.mjs/)
+})
+
+// MUTATION: the build reports no problem, or a problem on every input, or a missing table or row
+// rule passes
+// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, missing-table-accepted,
+// missing-row-rule-accepted
+test('the build fails when no migration creates a table or a row rule', async () => {
+  const { buildDatabase } = await import('./catalogue-db.mjs')
+  const { rows, migrations } = fixture(clean())
+  rows.tables.push(table('ghost'))
+  rows.rowRules.push(rule('orders', 'ghost_rule'))
+  const out = buildDatabase(rows, migrations)
+  assert.equal(out.errors.length, 2, out.errors.join('\n'))
+  assert.match(out.errors.join('\n'), /public\.ghost: no migration creates it/)
+  assert.match(out.errors.join('\n'), /public\.orders: no migration creates row rule ghost_rule/)
+})
+
+// MUTATION: a quoted rule name, IF NOT EXISTS or a materialized view is not read
+// GROUP: catalogue-db-always-blocks, quoted-rule-name-not-read, if-not-exists-not-read,
+// materialized-view-not-read
+test('a quoted row rule name, IF NOT EXISTS and a materialized view are found', async () => {
+  const { buildDatabase } = await import('./catalogue-db.mjs')
+  const { rows } = fixture({
+    ...clean(),
+    rowRules: [rule('orders', 'Own orders only')],
+  })
+  rows.tables.push(table('totals', { kind: 'view' }))
+  const sql = [
+    'CREATE TABLE IF NOT EXISTS "public"."orders" (id uuid);',
+    'CREATE MATERIALIZED VIEW public.totals AS SELECT 1;',
+    'CREATE POLICY "Own orders only" ON public.orders FOR SELECT USING (true);',
+    createSql.fn(rows.functions[0]),
+  ].join('\n')
+  const out = buildDatabase(rows, [{ file: 'supabase/migrations/1_a.sql', sql }])
+  assert.deepEqual(out.errors, [])
+})
+
+// MUTATION: the storage table needs a migration
+// GROUP: catalogue-db-always-blocks, storage-table-needs-migration
+test('the storage table lists its row rules and needs no migration of its own', async () => {
+  const { buildDatabase } = await import('./catalogue-db.mjs')
+  const { rows, migrations } = fixture(clean())
+  rows.tables.push(table('objects', { schema: 'storage' }))
+  rows.rowRules.push(rule('objects', 'read_images', { schema: 'storage' }))
+  migrations.push({
+    file: 'supabase/migrations/2_b.sql',
+    sql: createSql.rule(rows.rowRules[0]),
+  })
+  const out = buildDatabase(rows, migrations)
+  assert.deepEqual(out.errors, [])
+  const storage = out.tables.find((t) => t.id === 'storage.objects')
+  assert.deepEqual(
+    storage.rowRules.map((r) => [r.name, r.file]),
+    [['read_images', 'supabase/migrations/2_b.sql']],
+  )
+})
+
+// MUTATION: ALTER POLICY is not read
+// GROUP: catalogue-db-always-blocks, alter-policy-not-read
+test('a row rule takes the file of the last migration that creates or alters it', async () => {
+  const { buildDatabase } = await import('./catalogue-db.mjs')
+  const { rows, migrations } = fixture({
+    ...clean(),
+    rowRules: [rule('orders', 'own_orders'), rule('orders', 'all_orders')],
+  })
+  migrations.push(
+    {
+      file: 'supabase/migrations/2_b.sql',
+      sql: 'ALTER POLICY own_orders ON orders USING (false);',
+    },
+    {
+      file: 'supabase/migrations/3_c.sql',
+      sql: 'ALTER POLICY "own_orders" ON public.orders USING (true);',
+    },
+  )
+  const out = buildDatabase(rows, migrations)
+  assert.deepEqual(out.errors, [])
+  assert.deepEqual(
+    out.tables[0].rowRules.map((r) => [r.name, r.file]),
+    [
+      ['all_orders', 'supabase/migrations/1_a.sql'],
+      ['own_orders', 'supabase/migrations/3_c.sql'],
+    ],
+  )
+})
+
+// MUTATION: only the last creation of a name is read
+// GROUP: catalogue-db-always-blocks, only-last-creation-read,
+// stale-body-accepted
+test('a function keeps its file when a later version of it is dropped', async () => {
+  const { buildDatabase } = await import('./catalogue-db.mjs')
+  const { rows, migrations } = fixture(clean())
+  const dropped = { ...sqlFn('read_orders', 'SELECT 1'), arguments: 'p_id uuid' }
+  migrations.push(
+    {
+      file: 'supabase/migrations/2_b.sql',
+      sql: createSql.fn(dropped),
+    },
+    {
+      file: 'supabase/migrations/3_c.sql',
+      sql: 'DROP FUNCTION public.read_orders(uuid);',
+    },
+  )
+  const out = buildDatabase(rows, migrations)
+  assert.deepEqual(out.errors, [])
+  assert.equal(out.functions[0].file, 'supabase/migrations/1_a.sql')
+})
+
+// MUTATION: the other schema is not read
+// GROUP: catalogue-db-always-blocks, moved-function-not-found
+test('a function that moved to the other schema takes the file that holds its body', async () => {
+  const { buildDatabase } = await import('./catalogue-db.mjs')
+  const { rows, migrations } = fixture(clean())
+  rows.functions[0].schema = 'private'
+  migrations.push({
+    file: 'supabase/migrations/2_b.sql',
+    sql: 'ALTER FUNCTION public.read_orders() SET SCHEMA private;',
+  })
+  const out = buildDatabase(rows, migrations)
+  assert.deepEqual(out.errors, [])
+  assert.deepEqual(
+    [out.functions[0].id, out.functions[0].file],
+    ['private.read_orders', 'supabase/migrations/1_a.sql'],
+  )
+})
+
+// MUTATION: the other schema is read first
+// GROUP: catalogue-db-always-blocks, other-schema-read-first,
+// functions-not-sorted
+test('a function takes the file of its own schema when the other schema has the same function', async () => {
+  const { buildDatabase } = await import('./catalogue-db.mjs')
+  const { rows, migrations } = fixture(clean())
+  const twin = { ...rows.functions[0], schema: 'private' }
+  rows.functions.push(twin)
+  migrations.push({ file: 'supabase/migrations/2_b.sql', sql: createSql.fn(twin) })
+  const out = buildDatabase(rows, migrations)
+  assert.deepEqual(out.errors, [])
+  assert.deepEqual(
+    out.functions.map((f) => [f.id, f.file]),
+    [
+      ['private.read_orders', 'supabase/migrations/2_b.sql'],
+      ['public.read_orders', 'supabase/migrations/1_a.sql'],
+    ],
+  )
+})
+
+// MUTATION: the build reports no problem, or a problem on every input, or the error does not say
+// what to do
+// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, missing-table-accepted,
+// missing-row-rule-accepted, rename-not-named
+test('the build fails and names the reader when a table, row rule or function is renamed', async () => {
+  const { buildDatabase } = await import('./catalogue-db.mjs')
+  const { rows, migrations } = fixture({ ...clean(), rowRules: [rule('orders', 'own_orders')] })
+  rows.tables[0].name = 'sales'
+  rows.rowRules[0].table = 'sales'
+  rows.functions[0].name = 'read_sales'
+  migrations.push({
+    file: 'supabase/migrations/2_b.sql',
+    sql: 'ALTER TABLE orders RENAME TO sales;\nALTER FUNCTION read_orders() RENAME TO read_sales;',
+  })
+  const { errors } = buildDatabase(rows, migrations)
+  const unread = errors.filter((e) =>
+    e.endsWith('(renamed or moved? extend the reader in catalogue-db.mjs)'),
+  )
+  assert.deepEqual(
+    unread.map((e) => e.split(':')[0]),
+    ['public.sales', 'public.sales', 'public.read_sales'],
+  )
+})
+
+/** `build` spawned in a fixture repo, with a `psql` that answers with `rows`. */
+function spawnBuild({ tables, functions }, check, args = ['build']) {
+  const bin = mkdtempSync(join(tmpdir(), 'catalogue-db-bin-'))
+  try {
+    const { rows, migrations } = fixture({ tables, functions })
+    const answer = join(bin, 'rows.json')
+    writeFileSync(answer, JSON.stringify(rows))
+    writeFileSync(join(bin, 'psql'), `#!/bin/sh\n/bin/cat >/dev/null\n/bin/cat '${answer}'\n`)
+    chmodSync(join(bin, 'psql'), 0o755)
+    withRepo((r) => {
+      for (const m of migrations) r.write(m.file, m.sql)
+      const before = readFileSync(join(r.dir, TABLES_FILE), 'utf8')
+      const res = runNode('catalogue-db build', [DB_CLI, ...args], {
+        cwd: r.dir,
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+      })
+      check(res, {
+        before,
+        read: (file) => readFileSync(join(r.dir, file), 'utf8'),
+      })
+    })
+  } finally {
+    rmSync(bin, { recursive: true, force: true })
+  }
+}
+
+// MUTATION: the build reports a problem on every input, or the files are not written
+// CONTROL: green
+// GROUP: catalogue-db-always-blocks, files-not-written
+test('build writes both files and exits 0 on a clean database', () => {
+  spawnBuild(clean(), (res, { read }) => {
+    assert.equal(res.status, 0, res.stderr)
+    const { tables } = JSON.parse(read(TABLES_FILE))
+    const { functions } = JSON.parse(read(FUNCTIONS_FILE))
+    assert.deepEqual(
+      tables.map((t) => t.id),
+      ['public.orders'],
+    )
+    assert.deepEqual(
+      functions.map((f) => f.id),
+      ['public.read_orders'],
+    )
+    assert.ok(!('description' in functions[0]), 'an empty field is written')
+  })
+})
+
+// MUTATION: the build reports no problem, or only a wrong one, or a problem exits 0, or a list
+// without links passes
+// CONTROL: red
+// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, build-problem-exits-0,
+// no-link-accepted
+test('build exits 1, names the problem and writes nothing when the database has a problem', () => {
+  const parts = { tables: [table('orders')], functions: [sqlFn('a_fn', 'SELECT 1')] }
+  spawnBuild(parts, (res, { read, before }) => {
+    assert.equal(res.status, 1, res.stderr)
+    assert.match(res.stderr, /no function has a link/)
+    assert.equal(read(TABLES_FILE), before)
+  })
+})
+
+// MUTATION: a wrong command exits 0
+// GROUP: wrong-command-exits-0
+test('a command other than build exits 2 and writes nothing', () => {
+  spawnBuild(
+    clean(),
+    (res, { read, before }) => {
+      assert.equal(res.status, 2, res.stderr)
+      assert.equal(read(TABLES_FILE), before)
+    },
+    ['biuld'],
+  )
 })

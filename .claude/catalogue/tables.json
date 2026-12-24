@@ -142,7 +142,7 @@
         },
         {
           "name": "audit_read_own",
-          "file": "supabase/migrations/20260327000060_audit_events_student_self_read.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -377,7 +377,7 @@
       "rowRules": [
         {
           "name": "admin_insert_subjects",
-          "file": "supabase/migrations/20260315000039_admin_rls_easa_tables.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "INSERT",
@@ -387,7 +387,7 @@
         },
         {
           "name": "admin_update_subjects",
-          "file": "supabase/migrations/20260315000039_admin_rls_easa_tables.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "UPDATE",
@@ -398,7 +398,7 @@
         },
         {
           "name": "authenticated_read",
-          "file": "supabase/migrations/20260311000001_initial_schema.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -470,7 +470,7 @@
       "rowRules": [
         {
           "name": "admin_insert_subtopics",
-          "file": "supabase/migrations/20260315000039_admin_rls_easa_tables.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "INSERT",
@@ -480,7 +480,7 @@
         },
         {
           "name": "admin_update_subtopics",
-          "file": "supabase/migrations/20260315000039_admin_rls_easa_tables.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "UPDATE",
@@ -491,7 +491,7 @@
         },
         {
           "name": "authenticated_read",
-          "file": "supabase/migrations/20260311000001_initial_schema.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -563,7 +563,7 @@
       "rowRules": [
         {
           "name": "admin_insert_topics",
-          "file": "supabase/migrations/20260315000039_admin_rls_easa_tables.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "INSERT",
@@ -573,7 +573,7 @@
         },
         {
           "name": "admin_update_topics",
-          "file": "supabase/migrations/20260315000039_admin_rls_easa_tables.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "UPDATE",
@@ -584,7 +584,7 @@
         },
         {
           "name": "authenticated_read",
-          "file": "supabase/migrations/20260311000001_initial_schema.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -763,7 +763,7 @@
       "rowRules": [
         {
           "name": "admin_delete_exam_distributions",
-          "file": "supabase/migrations/20260601000002_exam_config_distributions_parent_softdelete.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "DELETE",
@@ -777,7 +777,7 @@
         },
         {
           "name": "admin_insert_exam_distributions",
-          "file": "supabase/migrations/20260601000002_exam_config_distributions_parent_softdelete.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "INSERT",
@@ -791,7 +791,7 @@
         },
         {
           "name": "admin_select_exam_distributions",
-          "file": "supabase/migrations/20260601000002_exam_config_distributions_parent_softdelete.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -896,7 +896,7 @@
       "rowRules": [
         {
           "name": "admin_insert_exam_configs",
-          "file": "supabase/migrations/20260411000001_exam_configs.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "INSERT",
@@ -906,7 +906,7 @@
         },
         {
           "name": "admin_select_exam_configs",
-          "file": "supabase/migrations/20260411000001_exam_configs.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -916,7 +916,7 @@
         },
         {
           "name": "admin_update_exam_configs",
-          "file": "supabase/migrations/20260411000001_exam_configs.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "UPDATE",
@@ -937,7 +937,7 @@
         },
         {
           "name": "student_select_exam_configs",
-          "file": "supabase/migrations/20260411000001_exam_configs.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -1474,7 +1474,7 @@
         },
         {
           "name": "flagged_questions_student_insert",
-          "file": "supabase/migrations/20260323000050_fix_flagged_unflag_rls.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "INSERT",
@@ -1484,7 +1484,7 @@
         },
         {
           "name": "flagged_questions_student_select",
-          "file": "supabase/migrations/20260323000050_fix_flagged_unflag_rls.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -1494,7 +1494,7 @@
         },
         {
           "name": "flagged_questions_student_update",
-          "file": "supabase/migrations/20260323000050_fix_flagged_unflag_rls.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "UPDATE",
@@ -1607,7 +1607,7 @@
         },
         {
           "name": "students_read_cards",
-          "file": "supabase/migrations/20261015000100_student_writes_require_active_user.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -1722,7 +1722,7 @@
       "rowRules": [
         {
           "name": "admin_read_org_codes",
-          "file": "supabase/migrations/20260429000002_internal_exam_codes.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -1769,7 +1769,7 @@
       "rowRules": [
         {
           "name": "tenant_isolation",
-          "file": "supabase/migrations/20260820000100_tenant_isolation_select_only_four_tables.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -1825,7 +1825,7 @@
       "rowRules": [
         {
           "name": "tenant_isolation",
-          "file": "supabase/migrations/20260820000100_tenant_isolation_select_only_four_tables.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -1883,7 +1883,7 @@
       "rowRules": [
         {
           "name": "question_comments_delete_admin",
-          "file": "supabase/migrations/20260320000049_question_comments.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "DELETE",
@@ -1893,7 +1893,7 @@
         },
         {
           "name": "question_comments_delete_own",
-          "file": "supabase/migrations/20260320000049_question_comments.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "DELETE",
@@ -1903,7 +1903,7 @@
         },
         {
           "name": "question_comments_insert",
-          "file": "supabase/migrations/20260320000049_question_comments.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "INSERT",
@@ -1923,7 +1923,7 @@
         },
         {
           "name": "question_comments_select",
-          "file": "supabase/migrations/20260320000049_question_comments.sql",
+          "file": "supabase/migrations/20261021000100_question_comments_select_active_caller.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -2159,7 +2159,7 @@
       "rowRules": [
         {
           "name": "admin_insert_questions",
-          "file": "supabase/migrations/20260324000054_fix_admin_rls_questions_org_scope.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "INSERT",
@@ -2169,7 +2169,7 @@
         },
         {
           "name": "admin_update_questions",
-          "file": "supabase/migrations/20260324000054_fix_admin_rls_questions_org_scope.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "UPDATE",
@@ -2200,7 +2200,7 @@
         },
         {
           "name": "tenant_isolation",
-          "file": "supabase/migrations/20260809000100_questions_tenant_isolation_select_only.sql",
+          "file": "supabase/migrations/20261017000200_rls_policies_select_auth_uid_tenant.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -2284,7 +2284,7 @@
         },
         {
           "name": "quiz_drafts_student_delete",
-          "file": "supabase/migrations/20261004000500_revoke_student_quiz_draft_writes.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "DELETE",
@@ -2294,7 +2294,7 @@
         },
         {
           "name": "quiz_drafts_student_select",
-          "file": "supabase/migrations/20261004000500_revoke_student_quiz_draft_writes.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -2515,7 +2515,7 @@
         },
         {
           "name": "quiz_session_progress_select_own",
-          "file": "supabase/migrations/20261002000200_quiz_session_progress_table.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -2718,7 +2718,7 @@
       "rowRules": [
         {
           "name": "instructors_read_sessions",
-          "file": "supabase/migrations/20260313000023_quiz_sessions_deleted_at.sql",
+          "file": "supabase/migrations/20261203000100_staff_read_policies_admin_only.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -2738,7 +2738,7 @@
         },
         {
           "name": "students_select_sessions",
-          "file": "supabase/migrations/20260313000023_quiz_sessions_deleted_at.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -2748,7 +2748,7 @@
         },
         {
           "name": "students_update_sessions",
-          "file": "supabase/migrations/20260313000023_quiz_sessions_deleted_at.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "UPDATE",
@@ -3049,7 +3049,7 @@
       "rowRules": [
         {
           "name": "instructors_read_students",
-          "file": "supabase/migrations/20260311000001_initial_schema.sql",
+          "file": "supabase/migrations/20261203000100_staff_read_policies_admin_only.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -3209,7 +3209,7 @@
         },
         {
           "name": "user_consents_select_own",
-          "file": "supabase/migrations/20260327000057_user_consents.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -3421,7 +3421,7 @@
       "rowRules": [
         {
           "name": "users_select",
-          "file": "supabase/migrations/20260312000012_fix_users_rls_remote.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "SELECT",
@@ -3431,7 +3431,7 @@
         },
         {
           "name": "users_update_own",
-          "file": "supabase/migrations/20260326000056_users_self_update_rls.sql",
+          "file": "supabase/migrations/20261017000100_rls_policies_select_auth_uid_student.sql",
           "tags": ["database"],
           "restrictive": false,
           "command": "UPDATE",

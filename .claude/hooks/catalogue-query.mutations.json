@@ -27,28 +27,35 @@
       "id": "list-limit-dropped",
       "find": "return fit(build, heads.length, limit)",
       "replace": "return build(heads.length)",
-      "expectRed": ["a large answer stays within 6,000 characters and counts what it leaves out"]
+      "expectRed": [
+        "a large answer stays within 6,000 characters and counts what it leaves out",
+        "a cut list names --all at the default limit, and not at the limit of --all"
+      ]
     },
     {
       "id": "direct-counted-as-indirect",
-      "find": " && !linkTo(f, id))",
-      "replace": ")",
+      "find": "sure.has(f.id) && !linkTo(f, id)",
+      "replace": "sure.has(f.id)",
       "expectRed": [
         "a large answer stays within 6,000 characters and counts what it leaves out",
         "q <item> --all <group> gives one group in full up to 20,000 characters, then a count",
-        "q <name> answers for the item with or without its schema, direct users apart from indirect"
+        "q <name> answers for the item with or without its schema, direct users apart from indirect",
+        "q <item> --all gives every group up to 20,000 characters and every rule id",
+        "functions that reach an item only through a trigger stand in a group of their own"
       ]
     },
     {
       "id": "indirect-not-followed",
-      "find": "      queue.push(n.id)\n",
-      "replace": "",
+      "find": "for (const at of seen) {",
+      "replace": "for (const at of [id]) {",
       "expectRed": [
         "q quiz_sessions shows columns, row rules, triggers and functions, and says code is not covered",
-        "q is_admin shows its functions, its 29 row rules and the rule that names it",
+        "q is_admin shows its functions, its row rules and the rule that names it",
         "a large answer stays within 6,000 characters and counts what it leaves out",
         "q <item> --all <group> gives one group in full up to 20,000 characters, then a count",
-        "q <name> answers for the item with or without its schema, direct users apart from indirect"
+        "q <name> answers for the item with or without its schema, direct users apart from indirect",
+        "q <item> --all gives every group up to 20,000 characters and every rule id",
+        "functions that reach an item only through a trigger stand in a group of their own"
       ]
     },
     {
@@ -57,9 +64,10 @@
       "replace": "]",
       "expectRed": [
         "q quiz_sessions shows columns, row rules, triggers and functions, and says code is not covered",
-        "q is_admin shows its functions, its 29 row rules and the rule that names it",
+        "q is_admin shows its functions, its row rules and the rule that names it",
         "q <name> answers for the item with or without its schema, direct users apart from indirect",
-        "q <name> gives the ids of the rules that name it below the item"
+        "q <name> gives the ids of the rules that name it below the item",
+        "q <name> answers for each version of a function with arguments in its id"
       ]
     },
     {
@@ -82,11 +90,12 @@
     },
     {
       "id": "rule-ids-dropped",
-      "find": "const shown = ruleIds.slice(0, cap)",
+      "find": "const shown = all ? [...ruleIds] : ruleIds.slice(0, cap)",
       "replace": "const shown = []",
       "expectRed": [
-        "q is_admin shows its functions, its 29 row rules and the rule that names it",
-        "q <name> gives the ids of the rules that name it below the item"
+        "q is_admin shows its functions, its row rules and the rule that names it",
+        "q <name> gives the ids of the rules that name it below the item",
+        "q <item> --all gives every group up to 20,000 characters and every rule id"
       ]
     },
     {
@@ -103,6 +112,98 @@
       "replace": "    return []",
       "expectRed": [
         "q exits 2 for every term when a database file is missing or broken, and names file and build"
+      ]
+    },
+    {
+      "id": "by-name-mark-dropped",
+      "find": "(link?.by ? `${id} (by ${link.by})` : id)",
+      "replace": "id",
+      "expectRed": ["a link found only by name is marked, and a stored link is not"]
+    },
+    {
+      "id": "name-without-arguments-not-found",
+      "find": "const name = id.replace(/\\(.*$/, '')",
+      "replace": "const name = id",
+      "expectRed": ["q <name> answers for each version of a function with arguments in its id"]
+    },
+    {
+      "id": "unknown-group-accepted",
+      "find": "if (parts.length === 0) return null",
+      "replace": "if (parts.length === 0) return ''",
+      "expectRed": ["q exits 1 for a group that the item does not have, and names the group"]
+    },
+    {
+      "id": "all-groups-limit-dropped",
+      "find": "return fit(build, longest, ALL_LIMIT)",
+      "replace": "return fit(build, longest, Infinity)",
+      "expectRed": ["q <item> --all gives every group up to 20,000 characters and every rule id"]
+    },
+    {
+      "id": "all-rule-ids-cut",
+      "find": "all ? [...ruleIds] : ruleIds.slice(0, cap)",
+      "replace": "ruleIds.slice(0, cap)",
+      "expectRed": ["q <item> --all gives every group up to 20,000 characters and every rule id"]
+    },
+    {
+      "id": "list-note-without-all",
+      "find": "limit < ALL_LIMIT ? ' (--all)' : ''",
+      "replace": "''",
+      "expectRed": ["a cut list names --all at the default limit, and not at the limit of --all"]
+    },
+    {
+      "id": "trigger-not-followed",
+      "find": "if (throughTriggers) for",
+      "replace": "if (false) for",
+      "expectRed": [
+        "functions that reach an item only through a trigger stand in a group of their own"
+      ]
+    },
+    {
+      "id": "sure-listed-as-possible",
+      "find": "all.has(f.id) && !sure.has(f.id)",
+      "replace": "all.has(f.id)",
+      "expectRed": [
+        "functions that reach an item only through a trigger stand in a group of their own"
+      ]
+    },
+    {
+      "id": "row-rule-limit-not-named",
+      "find": "  'not followed: a path through a row rule (a function reads a table, and its row rule uses this item)',\n",
+      "replace": "",
+      "expectRed": [
+        "functions that reach an item only through a trigger stand in a group of their own"
+      ]
+    },
+    {
+      "id": "uses-group-dropped",
+      "find": "usesOf(item).map((u) => withMark(u.id, u))",
+      "replace": "[]",
+      "expectRed": [
+        "q <item> --all <group> gives what it uses, its tables and views, and the row rules of other tables"
+      ]
+    },
+    {
+      "id": "tables-group-dropped",
+      "find": "tables.map((t) => t.id)]",
+      "replace": "[]]",
+      "expectRed": [
+        "q <item> --all <group> gives what it uses, its tables and views, and the row rules of other tables"
+      ]
+    },
+    {
+      "id": "other-row-rules-group-dropped",
+      "find": "    otherRules(db, item),\n  ]",
+      "replace": "    [],\n  ]",
+      "expectRed": [
+        "q <item> --all <group> gives what it uses, its tables and views, and the row rules of other tables"
+      ]
+    },
+    {
+      "id": "function-head-dropped",
+      "find": "if (item.kind === 'function') {",
+      "replace": "if (false) {",
+      "expectRed": [
+        "q <function> shows its file, description, arguments, result, language, rights and grants"
       ]
     }
   ]

@@ -17,7 +17,7 @@ const TOKEN_RE =
   /--[^\n]*|\/\*[\s\S]*?\*\/|\be'(?:\\.|''|[^'\\])*'|'(?:[^']|'')*'|\$(\w*)\$[\s\S]*?\$\1\$|"[^"]*"/gi
 const NAME = '(?:"?(\\w+)"?\\.)?"?(\\w+)"?'
 const CREATE_RE = new RegExp(
-  `\\bcreate\\s+(?:or\\s+replace\\s+)?(?:(?:materialized\\s+)?(?:table|view)\\s+(?:if\\s+not\\s+exists\\s+)?${NAME}|function\\s+${NAME}\\s*\\(|policy\\s+(?:"([^"]+)"|(\\w+))\\s+on\\s+${NAME})`,
+  `\\b(?:create\\s+(?:or\\s+replace\\s+)?(?:(?:materialized\\s+)?(?:table|view)\\s+(?:if\\s+not\\s+exists\\s+)?${NAME}|function\\s+${NAME}\\s*\\()|(?:create|alter)\\s+policy\\s+(?:"([^"]+)"|(\\w+))\\s+on\\s+${NAME})`,
   'gi',
 )
 const BODY_RE = /\$(\w*)\$([\s\S]*?)\$\1\$/g
@@ -26,6 +26,8 @@ const MENTION_RE = /(?:\b(from|join|into|update|only)\s+)?(?:\b(\w+)\.)?\b(\w+)\
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 const byId = (a, b) => compare(a.id, b.id)
 const nameOf = (id) => id.replace(/\(.*$/, '')
+/** A rename or a move to another schema is not read, except a move of a function. */
+const MOVED = 'renamed or moved? extend the reader in catalogue-db.mjs'
 
 /** SQL without its comments, and without the text of its strings unless `keepStrings`. */
 function stripSql(sql, keepStrings) {
@@ -35,7 +37,10 @@ function stripSql(sql, keepStrings) {
   })
 }
 
-/** Name to `[{ file, body }]`, oldest first. A row rule has the key `<table>.<rule name>`. */
+/**
+ * Name to `[{ file, body }]`, oldest first. A row rule has the key `<table>.<rule name>`, and
+ * `ALTER POLICY` counts too.
+ */
 function creations(migrations) {
   const made = new Map()
   for (const { file, sql } of migrations) {
@@ -91,7 +96,7 @@ function ruleItems(rows, made, errors) {
   return rows.map((r) => {
     const table = `${r.schema}.${r.table}`
     const file = made.get(`${table}.${r.name}`)?.at(-1).file
-    if (!file) errors.push(`${table}: no migration creates row rule ${r.name}`)
+    if (!file) errors.push(`${table}: no migration creates row rule ${r.name} (${MOVED})`)
     const { name, description, restrictive, command, roles, using, check } = r
     const item = { name, description, file, tags: ['database'], restrictive, command, roles }
     return { table, item: { ...item, using, check, uses: asUses(r.uses) } }
@@ -107,18 +112,24 @@ function tableItems(rows, made, errors) {
       .sort((a, b) => compare(a.name, b.name))
     if (t.schema === 'storage') return { id, kind: t.kind, tags: ['database'], rowRules }
     const file = made.get(id)?.at(-1).file
-    if (!file) errors.push(`${id}: no migration creates it`)
+    if (!file) errors.push(`${id}: no migration creates it (${MOVED})`)
     const { kind, description, columns, constraints, indexes, triggers, rights, uses } = t
     const item = { id, kind, description, file, tags: ['database'], columns, constraints, indexes }
     return { ...item, triggers, rights, uses: asUses(uses), rowRules }
   })
 }
 
-/** The migration that holds the live body: the last one of that name, or of this version. */
-function functionFile(fn, hasVersions, made, errors) {
-  const all = made.get(nameOf(fn.id)) ?? []
-  const match = (hasVersions ? all : all.slice(-1)).findLast((c) => c.body === fn.body)
-  if (!match) errors.push(`${fn.id}: its last migration does not hold the live body`)
+/**
+ * The last migration that creates the function with its live body: under its own schema, else under
+ * the other one (`ALTER FUNCTION … SET SCHEMA`). A local database that is behind the migrations can
+ * name an older file; CI builds from a fresh database and fails on the difference.
+ */
+function functionFile(fn, made, errors) {
+  const other = fn.schema === 'public' ? 'private' : 'public'
+  const holding = (schema) =>
+    made.get(`${schema}.${fn.name}`.toLowerCase())?.findLast((c) => c.body === fn.body)
+  const match = holding(fn.schema) ?? holding(other)
+  if (!match) errors.push(`${fn.id}: no migration of that name holds the live body (${MOVED})`)
   return match?.file
 }
 
@@ -145,7 +156,7 @@ export function buildDatabase(rows, migrations) {
   const functions = rows.functions.map((row, i) => {
     const fn = { ...row, id: ids[i] }
     const links = new Set((checked.get(fn.id) ?? []).map((l) => l.to))
-    const file = functionFile(fn, fn.id !== nameOf(fn.id), made, errors)
+    const file = functionFile(fn, made, errors)
     return functionItem(fn, file, functionUses(fn, links, known, views, firedFunctions))
   })
   const isUnlinked = functions.length > 0 && functions.every((f) => f.uses.length === 0)

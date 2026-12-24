@@ -16,6 +16,7 @@ const BUILD = 'node .claude/hooks/catalogue-db.mjs build'
 const LIMITS = [
   'not covered yet: code (actions, routes, screens) and tests that use this item',
   'not covered: which column a function uses, read or write, functions of auth and storage',
+  'not followed: a path through a row rule (a function reads a table, and its row rule uses this item)',
   '(by name): found in the text of the function; a name in SQL text built at run time can be missing',
 ].join('\n')
 
@@ -64,6 +65,9 @@ export function findItems(db, term) {
   })
 }
 
+/** The name of an item without its schema and its arguments. */
+export const bareName = (id) => id.replace(/\(.*$/, '').replace(/^[^.]*\./, '')
+
 const summary = (id, kind, i) =>
   [id, kind, i.description, i.file, i.tags.join(',')].filter(Boolean).join(' | ')
 
@@ -85,19 +89,34 @@ const usesOf = (i) => i.uses ?? []
 const linkTo = (i, id) => usesOf(i).find((u) => u.id === id)
 const withMark = (id, link) => (link?.by ? `${id} (by ${link.by})` : id)
 
-/** Functions that reach an item through another function or a view. */
-function indirectFunctions(db, id) {
+/** Functions that use a table on which `functionId` is a trigger. */
+function firingFunctions(db, functionId) {
+  const tables = db.tables.filter((t) => t.triggers?.some((g) => g.function === functionId))
+  return db.functions.filter((f) => tables.some((t) => linkTo(f, t.id)))
+}
+
+/** Ids that reach an item through functions and views, and through triggers when asked. */
+function reachingIds(db, id, throughTriggers) {
   const nodes = [...db.functions, ...db.tables.filter((t) => t.kind === 'view')]
   const seen = new Set([id])
-  const queue = [id]
-  for (const at of queue) {
-    for (const n of nodes) {
-      if (seen.has(n.id) || !linkTo(n, at)) continue
-      seen.add(n.id)
-      queue.push(n.id)
-    }
+  // A Set gives the members that are added while the loop runs.
+  for (const at of seen) {
+    for (const n of nodes) if (linkTo(n, at)) seen.add(n.id)
+    if (throughTriggers) for (const f of firingFunctions(db, at)) seen.add(f.id)
   }
-  return db.functions.filter((f) => f.id !== id && seen.has(f.id) && !linkTo(f, id))
+  return seen
+}
+
+/** The functions that reach an item: `direct`, `indirect`, and `possible` through a trigger. */
+function functionsReaching(db, id) {
+  const others = db.functions.filter((f) => f.id !== id)
+  const sure = reachingIds(db, id, false)
+  const all = reachingIds(db, id, true)
+  return {
+    direct: others.filter((f) => linkTo(f, id)),
+    indirect: others.filter((f) => sure.has(f.id) && !linkTo(f, id)),
+    possible: others.filter((f) => all.has(f.id) && !sure.has(f.id)),
+  }
 }
 
 function columnText(c) {
@@ -142,12 +161,13 @@ function functionGroups(db, item) {
 function groupsOf(db, item) {
   const { first, last } =
     item.kind === 'function' ? functionGroups(db, item) : tableGroups(db, item)
-  const direct = db.functions.filter((f) => f.id !== item.id && linkTo(f, item.id))
+  const { direct, indirect, possible } = functionsReaching(db, item.id)
   const tables = db.tables.filter((t) => t.id !== item.id && linkTo(t, item.id))
   return [
     ...first,
     ['direct', 'direct functions', direct.map((f) => withMark(f.id, linkTo(f, item.id)))],
-    ['indirect', 'indirect functions', indirectFunctions(db, item.id).map((f) => f.id)],
+    ['indirect', 'indirect functions', indirect.map((f) => f.id)],
+    ['trigger', 'possible, through a trigger', possible.map((f) => f.id)],
     ...last,
     ['tables', 'tables and views that use it', tables.map((t) => t.id)],
     ['uses', 'it uses', usesOf(item).map((u) => withMark(u.id, u))],
@@ -183,20 +203,25 @@ function fit(build, cap, limit) {
   return text.length < limit || cap === 0 ? text.slice(0, limit - 1) : fit(build, cap - 1, limit)
 }
 
-/** The default answer: each item with its groups, then the ids of the rules that name the term. */
-export function itemAnswer(db, items, ruleIds) {
+/**
+ * Each item with its groups, then the ids of the rules that name it. With `all`, every group up to
+ * `ALL_LIMIT` and every rule id.
+ */
+export function itemAnswer(db, items, ruleIds, all = false) {
   const parts = items.map((item) => ({ head: headOf(item), groups: groupsOf(db, item) }))
   const build = (cap) => {
-    const shown = ruleIds.slice(0, cap)
+    const shown = all ? [...ruleIds] : ruleIds.slice(0, cap)
     const rest = ruleIds.length - shown.length
-    if (rest > 0) shown.push(`… ${rest} more`)
+    if (rest > 0) shown.push(`… ${rest} more (--all)`)
     return [
       ...parts.flatMap((p) => [p.head, ...p.groups.map((g) => groupText(g, cap))]),
       `rules and checks: ${shown.join(', ') || 'none found by the script'}`,
       LIMITS,
     ].join('\n')
   }
-  return fit(build, NAMES_PER_GROUP, ANSWER_LIMIT)
+  if (!all) return fit(build, NAMES_PER_GROUP, ANSWER_LIMIT)
+  const longest = Math.max(...parts.flatMap((p) => p.groups.map((g) => g[2].length)))
+  return fit(build, longest, ALL_LIMIT)
 }
 
 /** One group of each item in full, or null when no item has a group of that name. */
@@ -211,13 +236,25 @@ export function groupAnswer(db, items, key) {
   return fit(build, Math.max(...parts.map((p) => p.group[2].length)), ALL_LIMIT)
 }
 
+/** One line for each item: the names that `--all <group>` takes. */
+export const groupNames = (db, items) =>
+  items
+    .map(
+      (item) =>
+        `groups of ${item.id}: ${groupsOf(db, item)
+          .map(([key]) => key)
+          .join(', ')}`,
+    )
+    .join('\n')
+
 /** Blocks in one text under the limit: in full, else the first line of each, then a count. */
 export function listAnswer(blocks, limit) {
   const full = blocks.join('\n')
   if (full.length < limit) return full
   const heads = blocks.map((b) => b.split('\n')[0])
+  const hint = limit < ALL_LIMIT ? ' (--all)' : ''
   const note = (cap) =>
-    cap < heads.length ? `… ${heads.length - cap} more` : 'only the first line of each item'
+    `${cap < heads.length ? `… ${heads.length - cap} more` : 'only the first line of each item'}${hint}`
   const build = (cap) => [...heads.slice(0, cap), note(cap)].join('\n')
   return fit(build, heads.length, limit)
 }

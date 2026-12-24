@@ -8,6 +8,7 @@
 // Usage:  node .claude/hooks/catalogue.mjs build
 //         node .claude/hooks/catalogue.mjs q [id | table or function | category | tag | words] [--all]
 //         node .claude/hooks/catalogue.mjs q <table or function> --all <group>
+// `--all` stands after the term. It raises the limit of an answer that is cut.
 // Exit:   0 = built, or q found a match, or q with no term listed the categories and kinds
 //         1 = build found a problem, or q found no match
 //         2 = could not run (usage, git, biome, missing or bad catalogue)
@@ -20,8 +21,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   ALL_LIMIT,
   ANSWER_LIMIT,
+  bareName,
   findItems,
   groupAnswer,
+  groupNames,
   itemAnswer,
   kindCounts,
   listAnswer,
@@ -30,6 +33,8 @@ import {
 } from './catalogue-query.mjs'
 import { buildCatalogue } from './catalogue-sources.mjs'
 
+const USAGE =
+  'usage: catalogue.mjs build | q [id | table or function | category | tag | words] [--all] | q <table or function> --all <group>'
 const OUT = '.claude/catalogue/catalogue.json'
 const SCRIPT_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
@@ -99,17 +104,20 @@ function links(i) {
 
 const blocksOf = (items) => items.map((i) => [line(i), ...links(i)].join('\n'))
 
-/** Text blocks for a category, a tag or words. Only the words search reads the database items. */
+/**
+ * For a category, a tag or words: `entries` are text blocks of rules and checks, `lines` are
+ * database items. Only the words search reads the database items.
+ */
 function matches(cat, db, term) {
   const items = itemsOf(cat)
   const category = term.toUpperCase()
   const byCategory = CATEGORY_RE.test(category)
     ? items.filter((i) => i.id.startsWith(`${category}-`))
     : []
-  if (byCategory.length > 0) return blocksOf(byCategory)
+  if (byCategory.length > 0) return { entries: blocksOf(byCategory), lines: [] }
   const byTag = items.filter((i) => i.tags.includes(term.toLowerCase()))
-  if (byTag.length > 0) return blocksOf(byTag)
-  return [...blocksOf(byWords(cat, term)), ...searchItems(db, wordsOf(term))]
+  if (byTag.length > 0) return { entries: blocksOf(byTag), lines: [] }
+  return { entries: blocksOf(byWords(cat, term)), lines: searchItems(db, wordsOf(term)) }
 }
 
 /** The catalogue and the database items; throws when a file is missing or broken. */
@@ -126,18 +134,33 @@ function load() {
   return { cat, db: loadDatabase(root) }
 }
 
-/** The answer text for a term, or null when nothing matches. */
+/** Ids of the rules and checks that hold the bare name of one of the items. */
+function ruleIdsFor(cat, items) {
+  const names = items.map((i) => bareName(i.id).toLowerCase())
+  return itemsOf(cat)
+    .filter((i) => names.some((name) => searchText(i).includes(name)))
+    .map((i) => i.id)
+}
+
+/** The answer text for a term, or null when nothing matches. Only a list with database items is cut. */
 function answer(cat, db, term, all) {
   const byId = itemsOf(cat).filter((i) => i.id.toLowerCase() === term.toLowerCase())
   if (byId.length > 0) return blocksOf(byId).join('\n')
   const items = findItems(db, term)
   if (items.length > 0 && all) return groupAnswer(db, items, all)
-  if (items.length > 0) {
-    const ruleIds = byWords(cat, term).map((i) => i.id)
-    return itemAnswer(db, items, ruleIds)
+  if (items.length > 0) return itemAnswer(db, items, ruleIdsFor(cat, items), all === '')
+  const { entries, lines } = matches(cat, db, term)
+  if (lines.length > 0) {
+    return listAnswer([...entries, ...lines], all === undefined ? ANSWER_LIMIT : ALL_LIMIT)
   }
-  const found = matches(cat, db, term)
-  return found.length > 0 ? listAnswer(found, all === undefined ? ANSWER_LIMIT : ALL_LIMIT) : null
+  return entries.length > 0 ? entries.join('\n') : null
+}
+
+/** The text for a term without a match: the groups of the item, else the categories. */
+function noMatchText(cat, db, term, all) {
+  const items = all ? findItems(db, term) : []
+  const help = items.length > 0 ? groupNames(db, items) : categoryList(cat)
+  return `no match for "${[term, all].filter(Boolean).join(' --all ')}"\n${help}`
 }
 
 function query(term, all) {
@@ -155,8 +178,7 @@ function query(term, all) {
   }
   const text = answer(cat, db, term, all)
   if (text === null) {
-    console.error(`no match for "${[term, all].filter(Boolean).join(' --all ')}"`)
-    console.error(categoryList(cat))
+    console.error(noMatchText(cat, db, term, all))
     return 1
   }
   console.log(text)
@@ -168,9 +190,10 @@ export function main(args) {
   if (args[0] === 'q') {
     const at = args.includes('--all') ? args.indexOf('--all') : args.length
     const all = at < args.length ? args.slice(at + 1).join(' ') : undefined
-    return query(args.slice(1, at).join(' ').trim(), all)
+    const term = args.slice(1, at).join(' ').trim()
+    if (term !== '' || all === undefined) return query(term, all)
   }
-  console.error('usage: catalogue.mjs build | q [id | table or function | category | tag | words]')
+  console.error(USAGE)
   return 2
 }
 

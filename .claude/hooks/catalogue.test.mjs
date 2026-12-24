@@ -6,7 +6,17 @@
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CLI, GUARD, RULE_BLOCK, VOCAB, WORKFLOW, withRepo } from './catalogue.testkit.mjs'
+import {
+  CLI,
+  functionItem,
+  GUARD,
+  RULE_BLOCK,
+  rulesNaming,
+  tableItem,
+  VOCAB,
+  WORKFLOW,
+  withRepo,
+} from './catalogue.testkit.mjs'
 import { runNode } from './spawn.testkit.mjs'
 
 const byId = (items, id) => items.find((i) => i.id === id)
@@ -227,3 +237,98 @@ test('q undefined finds nothing, because no item holds that word', () =>
     },
     { files: listFiles },
   ))
+
+// MUTATION: a list of rules is cut
+// GROUP: catalogue-always-blocks, build-not-written, q-rule-list-cut,
+// q-rule-text-not-searched
+test('q <category>, q <tag> and q <words> print a long list of rules in full', () =>
+  withRepo(
+    (r) => {
+      assert.equal(r.run(['build']).status, 0)
+      for (const term of ['R-MIG', 'database', 'procedural']) {
+        const res = split(r, ['q', term])
+        assert.equal(res.status, 0, res.err)
+        assert.ok(res.out.length > 6000, `${term}: ${res.out.length} characters`)
+        assert.equal(res.out.match(/^R-MIG-\d{2} \|/gm)?.length, 80, term)
+        assert.equal(res.out.match(/^ {4}checks: CHK-DB-01 \(existing\)$/gm)?.length, 80, term)
+      }
+    },
+    { files: { '.claude/skills/db/SKILL.md': rulesNaming('each procedural function', 80) } },
+  ))
+
+// MUTATION: the rules are searched with the schema or the arguments
+// GROUP: catalogue-always-blocks, build-not-written, q-rules-searched-with-id,
+// q-rule-text-not-searched
+test('q <item> gives the rules that hold its bare name, each one time', () =>
+  withRepo(
+    (r) => {
+      assert.equal(r.run(['build']).status, 0)
+      for (const term of ['add_order', 'public.add_order', 'private.add_order']) {
+        const res = split(r, ['q', term])
+        assert.equal(res.status, 0, res.err)
+        assert.match(res.out, /^rules and checks: R-MIG-01, R-MIG-02$/m, term)
+      }
+    },
+    {
+      functions: [
+        functionItem('private.add_order'),
+        functionItem('public.add_order(p_id uuid)'),
+        functionItem('public.add_order(p_id text)'),
+      ],
+      files: { '.claude/skills/db/SKILL.md': rulesNaming('add_order', 2) },
+    },
+  ))
+
+const wide = {
+  tables: [
+    tableItem('public.wide', {
+      columns: Array.from({ length: 20 }, (_, i) => ({
+        name: `column_${i}`,
+        type: 'uuid',
+        nullable: true,
+        default: null,
+      })),
+    }),
+  ],
+  files: { '.claude/skills/db/SKILL.md': rulesNaming('public.wide', 20) },
+}
+
+// MUTATION: --all without a group is ignored
+// GROUP: catalogue-always-blocks, build-not-written, q-all-ignored,
+// q-rule-text-not-searched
+test('q <item> --all prints every member of every group and every rule id', () =>
+  withRepo((r) => {
+    assert.equal(r.run(['build']).status, 0)
+    const count = (args) => {
+      const res = split(r, ['q', 'public.wide', ...args])
+      assert.equal(res.status, 0, res.err)
+      return [/^ {4}column_\d+/gm, /\bR-MIG-\d{2}\b/g].map((re) => res.out.match(re)?.length)
+    }
+    assert.deepEqual(count([]), [15, 15])
+    assert.deepEqual(count(['--all']), [20, 20])
+  }, wide))
+
+// MUTATION: q exits 0 on no match, or the groups are not named
+// GROUP: catalogue-always-blocks, build-not-written, q-no-match-exits-0, q-groups-not-named
+test('q <item> --all <unknown group> exits 1 and names the groups of the item', () =>
+  withRepo((r) => {
+    assert.equal(r.run(['build']).status, 0)
+    const res = split(r, ['q', 'public.wide', '--all', 'colums'])
+    assert.equal(res.status, 1, res.out)
+    assert.deepEqual(lines(res.err), [
+      'no match for "public.wide --all colums"',
+      'groups of public.wide: columns, row-rules, triggers, direct, indirect, trigger, other-row-rules, tables, uses',
+    ])
+  }, wide))
+
+// MUTATION: --all before the term is accepted, or the usage text is left out
+// GROUP: catalogue-always-blocks, build-not-written, q-all-before-term-accepted, usage-not-printed
+test('a wrong command or --all before the term exits 2 and prints the usage with --all', () =>
+  withRepo((r) => {
+    assert.equal(r.run(['build']).status, 0)
+    for (const args of [['find'], ['q', '--all'], ['q', '--all', 'fixture_table']]) {
+      const res = split(r, args)
+      assert.equal(res.status, 2, `${args}: ${res.out}`)
+      assert.match(res.err, /^usage: .*words\] \[--all\] \| q <table or function> --all <group>$/m)
+    }
+  }))

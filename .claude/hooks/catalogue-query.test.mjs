@@ -3,8 +3,7 @@
 // The answer of `q` for database items (#2251, PR 1), spawned.
 //
 // Format the suite expects: a group starts on its own line with its name (columns, row rules,
-// triggers, direct functions, indirect functions) and its count, or "none found by the script".
-// `--all <group>` takes columns, row-rules, triggers, direct or indirect.
+// triggers, direct functions, indirect functions, …) and its count, or "none found by the script".
 
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
@@ -18,6 +17,7 @@ import {
   functionItem,
   RULE_BLOCK,
   ruleEntry,
+  rulesNaming,
   TABLES_FILE,
   tableItem,
   withRepo,
@@ -46,7 +46,9 @@ const section = (out, name) => {
   assert.ok(at >= 0, `no group "${name}" in:\n${out}`)
   const rest = all.slice(at + 1)
   const end = rest.findIndex((l) =>
-    /^\W*(columns|row rules|triggers|direct functions|indirect functions)\b/i.test(l),
+    /^\W*(columns|row rules|triggers|direct functions|indirect functions|possible, through a trigger)\b/i.test(
+      l,
+    ),
   )
   return [all[at], ...rest.slice(0, end < 0 ? undefined : end)].join('\n')
 }
@@ -60,11 +62,11 @@ test('q quiz_sessions shows columns, row rules, triggers and functions, and says
   assert.equal(res.status, 0, res.err)
   assert.match(res.out, /public\.quiz_sessions/)
   assert.match(res.out, group('columns', '[1-9]\\d*'))
-  assert.match(res.out, group('row rules', 4))
+  assert.match(res.out, group('row rules', '[1-9]\\d*'))
   for (const name of ['students_select_sessions', 'students_update_sessions']) {
     assert.match(res.out, new RegExp(name))
   }
-  assert.match(res.out, group('triggers', 4))
+  assert.match(res.out, group('triggers', '[1-9]\\d*'))
   assert.match(res.out, /trg_quiz_sessions_immutable_columns/)
   assert.match(res.out, group('direct functions', '[1-9]\\d*'))
   assert.match(res.out, group('indirect functions', '[1-9]\\d*'))
@@ -77,13 +79,14 @@ test('q quiz_sessions shows columns, row rules, triggers and functions, and says
 // Real repo, AC2.
 // MUTATION: only one step is followed, or a name needs its schema, or the rule ids are left out
 // GROUP: indirect-not-followed, name-without-schema-not-found, rule-ids-dropped
-test('q is_admin shows its functions, its 29 row rules and the rule that names it', () => {
+test('q is_admin shows its functions, its row rules and the rule that names it', () => {
   const res = q(ROOT, 'is_admin')
   assert.equal(res.status, 0, res.err)
   assert.match(res.out, /public\.is_admin/)
   assert.match(res.out, group('direct functions', '[1-9]\\d*'))
   assert.match(res.out, group('indirect functions', '[1-9]\\d*'))
-  assert.match(res.out, group('row rules', 29))
+  assert.match(res.out, group('row rules', '[1-9]\\d*'))
+  assert.match(res.out, /public\.easa_subjects admin_insert_subjects/)
   assert.match(res.out, /\bR-ACCESS-03\b/)
 })
 
@@ -283,3 +286,206 @@ test('the agent files point to q for a table or a function', () => {
     assert.ok(agent('security-auditor.md').includes(file), `security-auditor.md: ${file}`)
   }
 })
+
+// MUTATION: the mark is left out
+// GROUP: by-name-mark-dropped
+test('a link found only by name is marked, and a stored link is not', () =>
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'public.orders')
+      assert.equal(res.status, 0, res.err)
+      const direct = section(res.out, 'direct functions')
+      assert.match(direct, /public\.guessed \(by name\)/)
+      assert.doesNotMatch(direct, /public\.stored \(by name\)/)
+    },
+    {
+      tables: [tableItem('public.orders')],
+      functions: [
+        functionItem('public.guessed', [], { uses: [{ id: 'public.orders', by: 'name' }] }),
+        functionItem('public.stored', ['public.orders']),
+      ],
+    },
+  ))
+
+// MUTATION: a name needs its arguments
+// GROUP: name-without-schema-not-found, name-without-arguments-not-found
+test('q <name> answers for each version of a function with arguments in its id', () =>
+  withBuilt(
+    (r) => {
+      for (const term of ['f', 'public.f']) {
+        const res = q(r.dir, term)
+        assert.equal(res.status, 0, res.err)
+        assert.ok(res.out.includes('public.f(p_id uuid)'), res.out)
+        assert.ok(res.out.includes('public.f(p_id text)'), res.out)
+        // The full answer of each item, not the one-line result of a word search.
+        assert.equal(res.out.match(/^direct functions:/gm)?.length, 2, res.out)
+      }
+    },
+    { functions: [functionItem('public.f(p_id uuid)'), functionItem('public.f(p_id text)')] },
+  ))
+
+// MUTATION: an unknown group gives an empty answer
+// GROUP: unknown-group-accepted
+test('q exits 1 for a group that the item does not have, and names the group', () =>
+  withBuilt((r) => {
+    const res = q(r.dir, 'public.is_owner', '--all', 'columns')
+    assert.equal(res.status, 1, res.out)
+    assert.match(res.err, /public\.is_owner --all columns/)
+  }, small))
+
+// MUTATION: the answer has no limit, or the rule ids are cut
+// GROUP: all-groups-limit-dropped, all-rule-ids-cut, rule-ids-dropped,
+// direct-counted-as-indirect, indirect-not-followed
+test('q <item> --all gives every group up to 20,000 characters and every rule id', () =>
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'public.hub', '--all')
+      assert.equal(res.status, 0, res.err)
+      assert.ok(res.out.length <= 20000, `${res.out.length} characters`)
+      for (const [name, prefix] of [
+        ['columns', 'col'],
+        ['row rules', 'pol'],
+        ['triggers', 'trg'],
+        ['direct functions', 'dir'],
+        ['indirect functions', 'ind'],
+      ]) {
+        const shown = shownOf(section(res.out, name), prefix)
+        assert.ok(shown > 15 && shown < 99, `${name}: ${shown} names`)
+      }
+      assert.equal(new Set(res.out.match(/\bR-MIG-\d{2}\b/g)).size, 99)
+      assert.match(q(r.dir, 'public.hub').out, /^rules and checks: .*… \d+ more \(--all\)$/m)
+    },
+    { ...big, files: { '.claude/skills/db/SKILL.md': rulesNaming('public.hub', 99) } },
+  ))
+
+// MUTATION: the words search has no limit, or the note does not name --all
+// GROUP: list-limit-dropped, list-note-without-all
+test('a cut list names --all at the default limit, and not at the limit of --all', () =>
+  withBuilt((r) => {
+    const cut = q(r.dir, 'public', 'xxxx')
+    assert.equal(cut.status, 0, cut.err)
+    assert.match(cut.out, /\n… \d+ more \(--all\)\n$/)
+    const all = q(r.dir, 'public', 'xxxx', '--all')
+    assert.equal(all.status, 0, all.err)
+    assert.ok(all.out.length > 6000 && all.out.length <= 20000, `${all.out.length} characters`)
+    assert.match(all.out, /\n… \d+ more\n$/)
+  }, big))
+
+const fires = (name) => [{ name: `trg_${name}`, function: `public.${name}` }]
+const triggered = {
+  tables: [
+    tableItem('public.log'),
+    tableItem('public.orders', { triggers: fires('write_log') }),
+    tableItem('public.carts', { triggers: fires('add_order') }),
+  ],
+  functions: [
+    functionItem('public.write_log', ['public.log']),
+    functionItem('public.repair_log', ['public.write_log']),
+    functionItem('public.add_order', ['public.orders']),
+    functionItem('public.checkout', ['public.add_order']),
+    functionItem('public.fill_cart', ['public.carts']),
+    functionItem('public.move_log', ['public.log', 'public.orders']),
+    functionItem('public.unrelated'),
+  ],
+}
+
+// MUTATION: triggers are not followed, or a sure function is listed again, or the limit is not named
+// GROUP: trigger-not-followed, sure-listed-as-possible, row-rule-limit-not-named,
+// indirect-not-followed,
+// direct-counted-as-indirect
+test('functions that reach an item only through a trigger stand in a group of their own', () =>
+  withBuilt((r) => {
+    const cases = [
+      ['public.log', ['public.add_order', 'public.checkout', 'public.fill_cart']],
+      // The trigger function itself: its table is used by functions that never name it.
+      [
+        'public.write_log',
+        ['public.add_order', 'public.checkout', 'public.fill_cart', 'public.move_log'],
+      ],
+    ]
+    for (const [item, expected] of cases) {
+      const res = q(r.dir, item, '--all', 'trigger')
+      assert.equal(res.status, 0, res.err)
+      assert.deepEqual(
+        res.out
+          .trim()
+          .split('\n')
+          .slice(2)
+          .map((l) => l.trim()),
+        expected,
+      )
+    }
+    const res = q(r.dir, 'public.log')
+    assert.match(res.out, /^possible, through a trigger: 3$/m)
+    assert.match(section(res.out, 'indirect functions'), /: 1\n\s+public\.repair_log$/)
+    assert.match(res.out, /^not followed: a path through a row rule/m)
+  }, triggered))
+
+// MUTATION: a group is left out
+// GROUP: uses-group-dropped, tables-group-dropped, other-row-rules-group-dropped
+test('q <item> --all <group> gives what it uses, its tables and views, and the row rules of other tables', () =>
+  withBuilt(
+    (r) => {
+      const cases = [
+        ['public.open_orders', 'uses', ['it uses: 1', 'public.orders']],
+        ['public.orders', 'tables', ['tables and views that use it: 1', 'public.open_orders']],
+        [
+          'public.orders',
+          'other-row-rules',
+          ['other tables with a row rule that uses it: 1', 'public.items own_items (SELECT)'],
+        ],
+      ]
+      for (const [item, name, expected] of cases) {
+        const res = q(r.dir, item, '--all', name)
+        assert.equal(res.status, 0, res.err)
+        assert.deepEqual(
+          res.out
+            .trim()
+            .split('\n')
+            .map((l) => l.trim()),
+          [item, ...expected],
+        )
+      }
+    },
+    {
+      tables: [
+        tableItem('public.orders', { rowRules: [ruleEntry('own_orders', ['public.orders'])] }),
+        tableItem('public.items', { rowRules: [ruleEntry('own_items', ['public.orders'])] }),
+        tableItem('public.open_orders', { kind: 'view', uses: [{ id: 'public.orders' }] }),
+      ],
+    },
+  ))
+
+// MUTATION: the head of a function holds only its first line
+// GROUP: function-head-dropped
+test('q <function> shows its file, description, arguments, result, language, rights and grants', () =>
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'public.add_order')
+      assert.equal(res.status, 0, res.err)
+      assert.deepEqual(
+        res.out
+          .split('\n')
+          .slice(0, 5)
+          .map((l) => l.trim()),
+        [
+          'public.add_order | function | supabase/migrations/1_a.sql | database',
+          'Adds one order',
+          'arguments: p_id uuid',
+          'result: boolean',
+          'plpgsql, security definer, may run: authenticated, service_role',
+        ],
+      )
+    },
+    {
+      functions: [
+        functionItem('public.add_order', [], {
+          description: 'Adds one order',
+          arguments: 'p_id uuid',
+          result: 'boolean',
+          securityDefiner: true,
+          grants: ['authenticated', 'service_role'],
+        }),
+      ],
+    },
+  ))

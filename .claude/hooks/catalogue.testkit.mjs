@@ -25,6 +25,15 @@ Check: existing check: CHK-DB-01
 Derive: none
 `
 
+/** `count` rules, R-MIG-01 and up, whose text names `word`. */
+export const rulesNaming = (word, count) =>
+  Array.from({ length: count }, (_, i) =>
+    RULE_BLOCK.replace('R-MIG-05', `R-MIG-${String(i + 1).padStart(2, '0')}`).replace(
+      'each new function',
+      word,
+    ),
+  ).join('\n')
+
 export const WORKFLOW = `name: W
 on: push
 jobs:

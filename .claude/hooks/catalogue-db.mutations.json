@@ -11,7 +11,10 @@
         "the build fails when the query returns no table",
         "the build fails when the query returns no function",
         "the build fails when it finds no link",
-        "the build fails when the migration of a function does not hold its live body"
+        "the build fails when the migration of a function does not hold its live body",
+        "the build fails when no migration creates a table or a row rule",
+        "the build fails and names the reader when a table, row rule or function is renamed",
+        "build exits 1, names the problem and writes nothing when the database has a problem"
       ]
     },
     {
@@ -26,7 +29,17 @@
         "the build fails when it finds no link",
         "a trigger function with no trigger still shows the tables it names",
         "two versions of one function are two items with their arguments in the id",
-        "the build fails when the migration of a function does not hold its live body"
+        "the build fails when the migration of a function does not hold its live body",
+        "the build fails when no migration creates a table or a row rule",
+        "a quoted row rule name, IF NOT EXISTS and a materialized view are found",
+        "the storage table lists its row rules and needs no migration of its own",
+        "a row rule takes the file of the last migration that creates or alters it",
+        "a function keeps its file when a later version of it is dropped",
+        "a function that moved to the other schema takes the file that holds its body",
+        "a function takes the file of its own schema when the other schema has the same function",
+        "the build fails and names the reader when a table, row rule or function is renamed",
+        "build writes both files and exits 0 on a clean database",
+        "build exits 1, names the problem and writes nothing when the database has a problem"
       ]
     },
     {
@@ -45,18 +58,24 @@
       "id": "no-link-accepted",
       "find": "if (isUnlinked)",
       "replace": "if (false)",
-      "expectRed": ["the build fails when it finds no link"]
+      "expectRed": [
+        "the build fails when it finds no link",
+        "build exits 1, names the problem and writes nothing when the database has a problem"
+      ]
     },
     {
       "id": "stale-body-accepted",
       "find": "(c) => c.body === fn.body",
       "replace": "() => true",
-      "expectRed": ["the build fails when the migration of a function does not hold its live body"]
+      "expectRed": [
+        "the build fails when the migration of a function does not hold its live body",
+        "a function keeps its file when a later version of it is dropped"
+      ]
     },
     {
       "id": "first-migration-named",
-      "find": "all.slice(-1)",
-      "replace": "all.slice(0, 1)",
+      "find": "?.findLast(",
+      "replace": "?.find(",
       "expectRed": ["an item takes the file of the last migration that creates it"]
     },
     {
@@ -99,13 +118,112 @@
       "id": "functions-not-sorted",
       "find": "functions: functions.sort(byId)",
       "replace": "functions",
-      "expectRed": ["the order of the query rows does not change the output"]
+      "expectRed": [
+        "the order of the query rows does not change the output",
+        "a function takes the file of its own schema when the other schema has the same function"
+      ]
     },
     {
       "id": "unreachable-database-exits-1",
       "find": "    exit(2)\n",
       "replace": "    exit(1)\n",
       "expectRed": ["build stops with exit code 2 when the database cannot be reached"]
+    },
+    {
+      "id": "build-problem-exits-0",
+      "find": "    return 1\n",
+      "replace": "    return 0\n",
+      "expectRed": [
+        "build exits 1, names the problem and writes nothing when the database has a problem"
+      ]
+    },
+    {
+      "id": "missing-table-accepted",
+      "find": "    if (!file) errors.push(`${id}:",
+      "replace": "    if (false) errors.push(`${id}:",
+      "expectRed": [
+        "the build fails when no migration creates a table or a row rule",
+        "the build fails and names the reader when a table, row rule or function is renamed"
+      ]
+    },
+    {
+      "id": "missing-row-rule-accepted",
+      "find": "    if (!file) errors.push(`${table}:",
+      "replace": "    if (false) errors.push(`${table}:",
+      "expectRed": [
+        "the build fails when no migration creates a table or a row rule",
+        "the build fails and names the reader when a table, row rule or function is renamed"
+      ]
+    },
+    {
+      "id": "if-not-exists-not-read",
+      "find": "(?:if\\\\s+not\\\\s+exists\\\\s+)?",
+      "replace": "",
+      "expectRed": ["a quoted row rule name, IF NOT EXISTS and a materialized view are found"]
+    },
+    {
+      "id": "materialized-view-not-read",
+      "find": "(?:materialized\\\\s+)?",
+      "replace": "",
+      "expectRed": ["a quoted row rule name, IF NOT EXISTS and a materialized view are found"]
+    },
+    {
+      "id": "quoted-rule-name-not-read",
+      "find": "(?:\"([^\"]+)\"|(\\\\w+))\\\\s+on",
+      "replace": "(?:\"([^\"\\\\s]+)\"|(\\\\w+))\\\\s+on",
+      "expectRed": ["a quoted row rule name, IF NOT EXISTS and a materialized view are found"]
+    },
+    {
+      "id": "storage-table-needs-migration",
+      "find": "if (t.schema === 'storage')",
+      "replace": "if (false)",
+      "expectRed": ["the storage table lists its row rules and needs no migration of its own"]
+    },
+    {
+      "id": "files-not-written",
+      "find": "  writeDatabase(tables, functions)\n",
+      "replace": "",
+      "expectRed": ["build writes both files and exits 0 on a clean database"]
+    },
+    {
+      "id": "wrong-command-exits-0",
+      "find": "    return 2\n",
+      "replace": "    return 0\n",
+      "expectRed": ["a command other than build exits 2 and writes nothing"]
+    },
+    {
+      "id": "alter-policy-not-read",
+      "find": "(?:create|alter)",
+      "replace": "(?:create)",
+      "expectRed": ["a row rule takes the file of the last migration that creates or alters it"]
+    },
+    {
+      "id": "only-last-creation-read",
+      "find": "?.findLast((c) => c.body === fn.body)",
+      "replace": "?.slice(-1).find((c) => c.body === fn.body)",
+      "expectRed": ["a function keeps its file when a later version of it is dropped"]
+    },
+    {
+      "id": "moved-function-not-found",
+      "find": " ?? holding(other)",
+      "replace": "",
+      "expectRed": ["a function that moved to the other schema takes the file that holds its body"]
+    },
+    {
+      "id": "other-schema-read-first",
+      "find": "holding(fn.schema) ?? holding(other)",
+      "replace": "holding(other) ?? holding(fn.schema)",
+      "expectRed": [
+        "a function takes the file of its own schema when the other schema has the same function"
+      ]
+    },
+    {
+      "id": "rename-not-named",
+      "find": "'renamed or moved? extend the reader in catalogue-db.mjs'",
+      "replace": "'unknown'",
+      "expectRed": [
+        "the build fails and names the reader when a table, row rule or function is renamed"
+      ]
     }
   ]
 }
