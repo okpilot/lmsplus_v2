@@ -105,7 +105,26 @@
         "refuses scope sign-in for an insert",
         "refuses scope sign-in for an upsert with a filter on the id",
         "refuses scope sign-in for a delete with a filter on the id",
-        "refuses scope sign-in for an update without a filter on the id"
+        "refuses scope sign-in for an update without a filter on the id",
+        "refuses a changed filter that is added to a query returned by a function that is called with !",
+        "refuses a changed filter that is added to a query returned by a function that is called in brackets",
+        "refuses a changed filter that is added to a query returned by a function that is declared with satisfies",
+        "refuses a changed filter that is added to a query returned by a function of an object",
+        "refuses a changed filter that is added to a query returned by a method of an object",
+        "refuses a changed filter that is added to a query returned by a method of a class",
+        "refuses a changed filter that is added to a query of a namespace import",
+        "refuses a second select in the chain of a read, whatever the list holds",
+        "refuses a second select in the chain of a write, whatever the list holds",
+        "shows a star and refuses the listed line for a read whose select() lost its argument",
+        "shows a star and refuses the listed line for a read whose select() gets undefined",
+        "shows a star and refuses the listed line for a write whose select() lost its argument",
+        "refuses scope helper for an insert",
+        "refuses scope checked row when the function has only an insert in a helper",
+        "refuses scope helper for an upsert",
+        "refuses scope checked row when the function has only an upsert in a helper",
+        "refuses scope sign-in for a select with an embed",
+        "refuses scope sign-in for an update that reads an embed",
+        "refuses scope sign-in for a select with a column list that the guard cannot read"
       ]
     },
     {
@@ -178,7 +197,21 @@
         "accepts scope reference table for courses",
         "accepts scope reference table for a constant list with an embed of a reference table",
         "accepts scope sign-in in a sign-in account file",
-        "accepts scope sign-in for an update with a filter on the id"
+        "accepts scope sign-in for an update with a filter on the id",
+        "exits 2 when the list file is absent",
+        "exits 2 when the list file is not JSON",
+        "exits 2 when the types file cannot be read",
+        "exits 2 when the client file exports no client",
+        "refuses a changed filter that is added to a query returned by a function that is called with !",
+        "refuses a changed filter that is added to a query returned by a function that is called in brackets",
+        "refuses a changed filter that is added to a query returned by a function that is declared with satisfies",
+        "refuses a changed filter that is added to a query returned by a function of an object",
+        "refuses a changed filter that is added to a query returned by a method of an object",
+        "refuses a changed filter that is added to a query returned by a method of a class",
+        "refuses a changed filter that is added to a query of a namespace import",
+        "shows a star and refuses the listed line for a read whose select() lost its argument",
+        "shows a star and refuses the listed line for a read whose select() gets undefined",
+        "shows a star and refuses the listed line for a write whose select() lost its argument"
       ]
     },
     {
@@ -285,7 +318,27 @@
         "refuses scope sign-in for an insert",
         "refuses scope sign-in for an upsert with a filter on the id",
         "refuses scope sign-in for a delete with a filter on the id",
-        "refuses scope sign-in for an update without a filter on the id"
+        "refuses scope sign-in for an update without a filter on the id",
+        "refuses a changed filter that is added to a query returned by a function that is called with !",
+        "refuses a changed filter that is added to a query returned by a function that is called in brackets",
+        "refuses a changed filter that is added to a query returned by a function that is declared with satisfies",
+        "refuses a changed filter that is added to a query returned by a function of an object",
+        "refuses a changed filter that is added to a query returned by a method of an object",
+        "refuses a changed filter that is added to a query returned by a method of a class",
+        "refuses a changed filter that is added to a query of a namespace import",
+        "shows a star and refuses the listed line for a read whose select() lost its argument",
+        "shows a star and refuses the listed line for a read whose select() gets undefined",
+        "shows a star and refuses the listed line for a write whose select() lost its argument",
+        "gives the embeds of a column list that comes from a parameter of a function that is called in brackets",
+        "gives the embeds of a column list that comes from a parameter of a function that is called with !",
+        "gives the embeds of a column list that comes from a parameter of a function that is declared with satisfies",
+        "refuses scope helper for an insert",
+        "refuses scope checked row when the function has only an insert in a helper",
+        "refuses scope helper for an upsert",
+        "refuses scope checked row when the function has only an upsert in a helper",
+        "refuses scope sign-in for a select with an embed",
+        "refuses scope sign-in for an update that reads an embed",
+        "refuses scope sign-in for a select with a column list that the guard cannot read"
       ]
     },
     {
@@ -337,7 +390,9 @@
         "refuses scope checked row when the organisation stands only in an insert",
         "refuses scope checked row when the organisation stands only in an insert with a filter after it",
         "refuses scope checked row when the organisation stands only in an upsert",
-        "refuses scope checked row when the organisation stands only in an upsert with a filter after it"
+        "refuses scope checked row when the organisation stands only in an upsert with a filter after it",
+        "refuses scope checked row when the function has only an insert in a helper",
+        "refuses scope checked row when the function has only an upsert in a helper"
       ]
     },
     {
@@ -370,7 +425,12 @@
         "exits 2 when the module of the client is absent",
         "exits 2 when an import of the client does not resolve",
         "exits 2 when an app file of git is not in the program",
-        "exits 2 when a line of the list names no file"
+        "exits 2 when a line of the list names no file",
+        "exits 2 when the list file is absent",
+        "exits 2 when the list file is not JSON",
+        "exits 2 when the types file cannot be read",
+        "exits 2 when the client file exports no client",
+        "exits 2 outside a git repository"
       ]
     },
     {
@@ -462,6 +522,41 @@
       "find": "query.command === 'update' && query.byId",
       "replace": "query.byId",
       "expectRed": ["refuses scope sign-in for a delete with a filter on the id"]
+    },
+    {
+      "id": "helper-scope-for-an-insert",
+      "find": "  command !== 'insert' &&\n",
+      "replace": "",
+      "expectRed": [
+        "refuses scope helper for an insert",
+        "refuses scope checked row when the function has only an insert in a helper"
+      ]
+    },
+    {
+      "id": "helper-scope-for-an-upsert",
+      "find": "  command !== 'upsert' &&\n",
+      "replace": "",
+      "expectRed": [
+        "refuses scope helper for an upsert",
+        "refuses scope checked row when the function has only an upsert in a helper"
+      ]
+    },
+    {
+      "id": "sign-in-embed-accepted",
+      "find": "  query.embeds.length === 0 &&\n",
+      "replace": "",
+      "expectRed": [
+        "refuses scope sign-in for a select with an embed",
+        "refuses scope sign-in for an update that reads an embed"
+      ]
+    },
+    {
+      "id": "sign-in-unreadable-list-accepted",
+      "find": "  query.isReadable &&\n",
+      "replace": "",
+      "expectRed": [
+        "refuses scope sign-in for a select with a column list that the guard cannot read"
+      ]
     }
   ]
 }

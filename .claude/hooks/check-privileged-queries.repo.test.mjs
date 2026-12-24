@@ -31,6 +31,7 @@ import {
   LIST,
   run,
   TSCONFIG,
+  TYPES,
   tsconfig,
   typesSource,
   withRepo,
@@ -241,15 +242,46 @@ test('accepts the key name in tests of the app and of the packages', () => {
 
 // ---------------------------------------------------------------- C9: could not run
 
-/** A passing repo exits 2 after `breakIt`. */
-function exits2(breakIt, files = {}) {
-  withRepo(files, (repo) => {
+/** A passing repo exits 2 after `breakIt`, with a message that matches `message`. */
+function exits2(breakIt, message = /could not run/) {
+  withRepo({}, (repo) => {
     assertListed(repo)
     breakIt(repo)
     const r = run(repo)
     assert.equal(r.status, 2, r.out)
+    assert.match(r.stderr, message)
   })
 }
+
+test('exits 2 when the list file is absent', () => {
+  exits2((repo) => repo.remove(LIST), /cannot read \.claude\/privileged-queries\.json \(ENOENT/)
+})
+
+test('exits 2 when the list file is not JSON', () => {
+  exits2(
+    (repo) => repo.write(LIST, '{ not json'),
+    /cannot read \.claude\/privileged-queries\.json \(.*JSON/,
+  )
+})
+
+test('exits 2 when the types file cannot be read', () => {
+  exits2((repo) => repo.remove(TYPES), /cannot read packages\/db\/src\/types\.ts/)
+})
+
+test('exits 2 when the client file exports no client', () => {
+  exits2((repo) => repo.write(ADMIN, 'export type Client = string\n'), /exports no client/)
+})
+
+test('exits 2 outside a git repository', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'privileged-queries-nogit-'))
+  try {
+    const r = run({ dir })
+    assert.equal(r.status, 2, r.out)
+    assert.match(r.stderr, /could not run: .*git rev-parse/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 test('exits 2 when the program cannot be built without its tsconfig', () => {
   exits2((repo) => repo.remove(TSCONFIG))

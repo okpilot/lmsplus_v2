@@ -7,13 +7,15 @@
 // Exit:   0 the list is exact | 1 finding | 2 could not run
 //
 // A query with no organisation filter needs a `scope` on its line. The guard proves what it can:
-//   helper <function>            the query is an argument of a function that filters it first
+//   helper <function>            the query is an argument of a function that filters it first;
+//                                not for an insert or an upsert
 //   checked row <function>, …    each function has a query that filters by organisation, and only
 //                                one file on the list has a function of that name. A written row
 //                                that carries the organisation proves nothing.
 //   reference table              a select of tables of REFERENCE_TABLES only, embeds included
-//   sign-in                      a select of `users`, or an update of `users` with eq('id', …), in
-//                                a file of SIGN_IN_QUERY_FILES
+//   sign-in                      a select of `users`, or an update of `users` with eq('id', …),
+//                                without embeds, with a column list that the guard can read, in a
+//                                file of SIGN_IN_QUERY_FILES
 // Files that end with `.test.` or `.spec.` and a code extension, e2e, scripts and integration support
 // are not read. `noRestrictedImports` in biome.json refuses an import of them in app and package
 // code.
@@ -22,9 +24,9 @@
 //   - the plain columns of a query
 //   - the content of a row that a variable or a function holds; for an update this includes its
 //     organisation
-//   - a `helper` scope of an insert or an upsert: a filter does not limit these commands
-//   - what a caller adds to a query that a function returns, when the function has no plain name (a
-//     callback, a property of an object), is a method or is called by another name
+//   - what a caller adds to a query that a function returns, when the function has no name (a
+//     callback), is called by another name or in square brackets, or is a member of an object whose
+//     type is declared apart
 //   - a function that a later statement puts in an object of functions
 //   - embeds in a column list from outside app code (a package, a request), and an embed whose name
 //     is put together from parts
@@ -104,20 +106,22 @@ function isReferenceRead({ table, command, embeds, isReadable }, schema) {
 /** True for a lookup of a user, or an update of one user by id, in a sign-in account file. */
 const isSignInQuery = ({ line, query }) =>
   query.table === 'users' &&
+  query.embeds.length === 0 &&
+  query.isReadable &&
   SIGN_IN_QUERY_FILES.has(line.file) &&
   (query.command === 'select' || (query.command === 'update' && query.byId))
 
 /** Why the scope of a query is wrong, or null. */
 function scopeFault(entry, scope, facts) {
-  const { byOrg, rowOrg, helper } = entry.query
+  const { byOrg, rowOrg } = entry.query
   if (byOrg || rowOrg)
     return scope === undefined ? null : 'the query filters by organisation: remove its scope'
   if (typeof scope !== 'string')
     return 'the query has no organisation filter: its line needs a scope'
   if (scope.startsWith('helper '))
-    return isProvedHelper(helper, scope)
+    return isProvedHelper(entry.query, scope)
       ? null
-      : `scope '${scope}': the query is no argument of a function that filters it first`
+      : `scope '${scope}': the query is no argument of a function that filters it first, or it is an insert or an upsert`
   if (scope.startsWith('checked row ')) return checkedRowFault(scope, facts)
   if (scope === 'reference table')
     return isReferenceRead(entry.query, facts.schema)
@@ -126,12 +130,16 @@ function scopeFault(entry, scope, facts) {
   if (scope === 'sign-in')
     return isSignInQuery(entry)
       ? null
-      : `scope '${scope}': the query is no select of 'users', and no update with eq('id', …), in a sign-in account file of apps/web/lib/auth/`
+      : `scope '${scope}': the query is no select of 'users', and no update with eq('id', …), without embeds, with a column list that the guard can read, in a sign-in account file of apps/web/lib/auth/`
   return `scope '${scope}' is unknown`
 }
 
-const isProvedHelper = (helper, scope) =>
-  helper?.proved === true && scope === `helper ${helper.name}`
+/** True when a function filters the query. A filter does not limit an insert or an upsert. */
+const isProvedHelper = ({ command, helper }, scope) =>
+  command !== 'insert' &&
+  command !== 'upsert' &&
+  helper?.proved === true &&
+  scope === `helper ${helper.name}`
 
 function compare(entries, listed, schema) {
   const faults = []
@@ -147,7 +155,7 @@ function compare(entries, listed, schema) {
   for (const { line, query } of entries) {
     filesOf.set(line.function, (filesOf.get(line.function) ?? new Set()).add(line.file))
     const scope = byKey.get(keyOf(line))?.scope
-    if (query && (query.byOrg || isProvedHelper(query.helper, scope))) checked.add(line.function)
+    if (query && (query.byOrg || isProvedHelper(query, scope))) checked.add(line.function)
   }
   for (const entry of entries) {
     const key = keyOf(entry.line)

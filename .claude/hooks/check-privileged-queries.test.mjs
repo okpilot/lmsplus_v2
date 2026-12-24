@@ -421,6 +421,35 @@ export const a = (o: string, id: string, other: string) => narrow(${ORG_QUERY}, 
   one: (q: any, id: string, other: string) => q.eq('id', ${value}),
 }
 export const a = (o: string, id: string, other: string) => BY[o](${ORG_QUERY}, id, other)`,
+  'returned by a function that is called with !': (
+    value,
+  ) => `const base = (o: string) => ${ORG_QUERY}
+export const a = (o: string, id: string, other: string) => base!(o).eq('id', ${value})`,
+  'returned by a function that is called in brackets': (
+    value,
+  ) => `const base = (o: string) => ${ORG_QUERY}
+export const a = (o: string, id: string, other: string) => (base)(o).eq('id', ${value})`,
+  'returned by a function that is declared with satisfies': (
+    value,
+  ) => `const base = ((o: string) => ${ORG_QUERY}) satisfies (o: string) => unknown
+export const a = (o: string, id: string, other: string) => base(o).eq('id', ${value})`,
+  'returned by a function of an object': (
+    value,
+  ) => `const repo = { base: (o: string) => ${ORG_QUERY} }
+export const a = (o: string, id: string, other: string) => repo.base(o).eq('id', ${value})`,
+  'returned by a method of an object': (value) => `const repo = {
+  base(o: string) {
+    return ${ORG_QUERY}
+  },
+}
+export const a = (o: string, id: string, other: string) => repo.base(o).eq('id', ${value})`,
+  'returned by a method of a class': (value) => `class Repo {
+  base(o: string) {
+    return ${ORG_QUERY}
+  }
+}
+const repo = new Repo()
+export const a = (o: string, id: string, other: string) => repo.base(o).eq('id', ${value})`,
 }
 
 for (const [label, body] of Object.entries(HELD)) {
@@ -428,6 +457,14 @@ for (const [label, body] of Object.entries(HELD)) {
     refusedAfter(NEW, `${IMPORT}${body('id')}\n`, `${IMPORT}${body('other')}\n`)
   })
 }
+
+test('refuses a changed filter that is added to a query of a namespace import', () => {
+  const reads = `${IMPORT}export const base = (o: string) => ${ORG_QUERY}\n`
+  const body = (value) => `import * as reads from '@/lib/reads'
+export const a = (o: string, id: string, other: string) => reads.base(o).eq('id', ${value})
+`
+  refusedAfter(NEW, body('id'), body('other'), [], { 'apps/web/lib/reads.ts': reads })
+})
 
 const UNKNOWN_PLACES = {
   'a property of an object': `export const a = (o: string) => ({ people: ${ORG_QUERY} })`,
@@ -607,6 +644,20 @@ test('refuses a select that a later statement adds to a write, whatever the list
   })
 })
 
+const TWO_SELECTS = {
+  'a read': "select('id').select('id, secrets(*)')",
+  'a write': "insert({ organization_id: orgId }).select('id').select('*')",
+}
+
+for (const [label, call] of Object.entries(TWO_SELECTS)) {
+  test(`refuses a second select in the chain of ${label}, whatever the list holds`, () => {
+    withRepo({ [NEW]: write(`${call}.eq('organization_id', orgId)`) }, (repo) => {
+      accept(repo)
+      assert.match(assertRefused(repo, NEW).out, /write one select\(\)/)
+    })
+  })
+}
+
 test('refuses a table name that is no literal text, whatever the list holds', () => {
   const body = `${IMPORT}const courses = 'users'
 export const find = (id: string) => adminClient.from(courses).select('id').eq('id', id)
@@ -669,6 +720,32 @@ test('shows a star of a literal column list on the line, and no plain column', (
   assert.equal(columnLine("'id, email'").columns, undefined)
 })
 
+const ALL_COLUMNS = {
+  'a read whose select() lost its argument': [
+    "select('id').eq('organization_id', orgId)",
+    "select().eq('organization_id', orgId)",
+  ],
+  'a read whose select() gets undefined': [
+    "select('id').eq('organization_id', orgId)",
+    "select(undefined).eq('organization_id', orgId)",
+  ],
+  'a write whose select() lost its argument': [
+    "insert({ organization_id: orgId }).select('id')",
+    'insert({ organization_id: orgId }).select()',
+  ],
+}
+
+for (const [label, [before, after]] of Object.entries(ALL_COLUMNS)) {
+  test(`shows a star and refuses the listed line for ${label}`, () => {
+    withRepo({ [NEW]: write(before) }, (repo) => {
+      assertListed(repo)
+      repo.write(NEW, write(after))
+      const lines = printedLines(assertRefused(repo, NEW))
+      assert.ok(lines.some((l) => l.file === NEW && l.columns === '*'))
+    })
+  })
+}
+
 const S = "'secrets!inner(id)'"
 const BUILT_COLUMNS = {
   'a template with a constant': [`\`id, \${S}\``, `const S = ${S}`],
@@ -713,6 +790,13 @@ const middle = (c: string, o: string) => load(c, o)
 export const a = (o: string) => middle(${S}, o)`,
   'a parameter of a member of an object': `const reads = { load: (cols: string, o: string) => QUERY }
 export const a = (o: string) => reads.load(${S}, o)`,
+  'a parameter of a function that is called in brackets': `const load = (cols: string, o: string) => QUERY
+export const a = (o: string) => (load)(${S}, o)`,
+  'a parameter of a function that is called with !': `const load = (cols: string, o: string) => QUERY
+export const a = (o: string) => load!(${S}, o)`,
+  'a parameter of a function that is declared with satisfies': `const load = ((cols: string, o: string) =>
+  QUERY) satisfies (cols: string, o: string) => unknown
+export const a = (o: string) => load(${S}, o)`,
   'a destructured parameter': `const load = ({ cols, o }: any) => QUERY
 export const a = (o: string) => load({ cols: ${S}, o })`,
   'the list of a loop': `export function a(o: string) {
@@ -887,6 +971,25 @@ for (const [label, body] of Object.entries(BAD_HELPERS)) {
   })
 }
 
+for (const command of ['insert', 'upsert']) {
+  const body = `${helperFile(FILTERS_FIRST, `scoped(adminClient.from('users').${command}({ id: org }), org)`)}
+${byId('find')}`
+
+  test(`refuses scope helper for an ${command}`, () => {
+    withRepo({ [NEW]: body }, (repo) => {
+      accept(repo, [...HELPER_SCOPE, [['find'], 'checked row listSessions']])
+      assert.match(assertRefused(repo, NEW).out, /no argument of a function that filters it first/)
+    })
+  })
+
+  test(`refuses scope checked row when the function has only an ${command} in a helper`, () => {
+    withRepo({ [NEW]: body }, (repo) => {
+      accept(repo, [...HELPER_SCOPE, [['find'], 'checked row load']])
+      assert.match(assertRefused(repo, NEW).out, /no checked query in load/)
+    })
+  })
+}
+
 const rows = `${IMPORT}${byOrg('checked')}${byId('unchecked')}${byId('find')}`
 const rowScopes = (scope) => [
   [['unchecked'], 'checked row checked'],
@@ -1029,6 +1132,10 @@ const BAD_SIGN_IN = {
   'an upsert with a filter on the id': "upsert({ id }).eq('id', id)",
   'a delete with a filter on the id': "delete().eq('id', id)",
   'an update without a filter on the id': "update({ email: '' }).eq('email', id)",
+  'a select with an embed': "select('id, quiz_sessions(id)').eq('id', id)",
+  'an update that reads an embed':
+    "update({ email: '' }).eq('id', id).select('id, quiz_sessions(id)')",
+  'a select with a column list that the guard cannot read': 'select(String(id))',
 }
 
 for (const [label, call] of Object.entries(BAD_SIGN_IN)) {

@@ -31,11 +31,12 @@ export function embedsOf(texts) {
 }
 
 /**
- * @param {object} tools  { symbolOf, referencesOf, isOwn, isWrapper, unwrap, isConst } of the scan
+ * @param {object} tools  { symbolOf, referencesOf, callsOf, isOwn, isWrapper, unwrap, isConst } of
+ *   the scan
  * @returns {{ textsOf: (columns) => string[], isReadable: (columns) => boolean }}
  */
 export function columnReader(ts, tools) {
-  const { symbolOf, referencesOf, isOwn, isWrapper, unwrap, isConst } = tools
+  const { symbolOf, referencesOf, callsOf, isOwn, isWrapper, unwrap, isConst } = tools
   const isAccess = (n) => ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)
   const isTemplatePart = (n) =>
     ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)
@@ -55,16 +56,6 @@ export function columnReader(ts, tools) {
     const operator = ts.isBinaryExpression(p) && p.left === n ? p.operatorToken.kind : 0
     const isAssigned = operator >= FirstAssignment && operator <= LastAssignment
     return isAssigned ? [...values, p.right] : values
-  }
-
-  /** The calls of a function by its name, also as a member of an object. */
-  function callsOf(fn) {
-    const name = fn.name ?? fn.parent.name
-    if (!name || !ts.isIdentifier(name)) return []
-    return referencesOf(symbolOf(name))
-      .map((id) => (isAccess(id.parent) && id.parent.name === id ? id.parent : id))
-      .filter((callee) => ts.isCallExpression(callee.parent) && callee.parent.expression === callee)
-      .map((callee) => callee.parent)
   }
 
   function textsOf(columns) {

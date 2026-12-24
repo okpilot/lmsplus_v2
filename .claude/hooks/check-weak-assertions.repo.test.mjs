@@ -146,8 +146,7 @@ test('exits 2 when typescript cannot be loaded', () => {
   try {
     const copy = join(dir, 'check-weak-assertions.mjs')
     copyFileSync(GUARD, copy)
-    const loader = join(dirname(GUARD), 'load-typescript.mjs')
-    if (existsSync(loader)) copyFileSync(loader, join(dir, 'load-typescript.mjs'))
+    copyFileSync(join(dirname(GUARD), 'load-typescript.mjs'), join(dir, 'load-typescript.mjs'))
     withRepo((repo) => {
       repo.write(UNIT, WEAK)
       repo.git('add', '-A')

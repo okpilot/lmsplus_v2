@@ -148,7 +148,30 @@
         "refuses scope sign-in for an insert",
         "refuses scope sign-in for an upsert with a filter on the id",
         "refuses scope sign-in for a delete with a filter on the id",
-        "refuses scope sign-in for an update without a filter on the id"
+        "refuses scope sign-in for an update without a filter on the id",
+        "exits 2 when the client file exports no client",
+        "refuses a changed filter that is added to a query returned by a function that is called with !",
+        "refuses a changed filter that is added to a query returned by a function that is called in brackets",
+        "refuses a changed filter that is added to a query returned by a function that is declared with satisfies",
+        "refuses a changed filter that is added to a query returned by a function of an object",
+        "refuses a changed filter that is added to a query returned by a method of an object",
+        "refuses a changed filter that is added to a query returned by a method of a class",
+        "refuses a changed filter that is added to a query of a namespace import",
+        "refuses a second select in the chain of a read, whatever the list holds",
+        "refuses a second select in the chain of a write, whatever the list holds",
+        "shows a star and refuses the listed line for a read whose select() lost its argument",
+        "shows a star and refuses the listed line for a read whose select() gets undefined",
+        "shows a star and refuses the listed line for a write whose select() lost its argument",
+        "gives the embeds of a column list that comes from a parameter of a function that is called in brackets",
+        "gives the embeds of a column list that comes from a parameter of a function that is called with !",
+        "gives the embeds of a column list that comes from a parameter of a function that is declared with satisfies",
+        "refuses scope helper for an insert",
+        "refuses scope checked row when the function has only an insert in a helper",
+        "refuses scope helper for an upsert",
+        "refuses scope checked row when the function has only an upsert in a helper",
+        "refuses scope sign-in for a select with an embed",
+        "refuses scope sign-in for an update that reads an embed",
+        "refuses scope sign-in for a select with a column list that the guard cannot read"
       ]
     },
     {
@@ -317,7 +340,33 @@
         "refuses scope sign-in for an insert",
         "refuses scope sign-in for an upsert with a filter on the id",
         "refuses scope sign-in for a delete with a filter on the id",
-        "refuses scope sign-in for an update without a filter on the id"
+        "refuses scope sign-in for an update without a filter on the id",
+        "exits 2 when the list file is absent",
+        "exits 2 when the list file is not JSON",
+        "exits 2 when the types file cannot be read",
+        "exits 2 when the client file exports no client",
+        "refuses a changed filter that is added to a query returned by a function that is called with !",
+        "refuses a changed filter that is added to a query returned by a function that is called in brackets",
+        "refuses a changed filter that is added to a query returned by a function that is declared with satisfies",
+        "refuses a changed filter that is added to a query returned by a function of an object",
+        "refuses a changed filter that is added to a query returned by a method of an object",
+        "refuses a changed filter that is added to a query returned by a method of a class",
+        "refuses a changed filter that is added to a query of a namespace import",
+        "refuses a second select in the chain of a read, whatever the list holds",
+        "refuses a second select in the chain of a write, whatever the list holds",
+        "shows a star and refuses the listed line for a read whose select() lost its argument",
+        "shows a star and refuses the listed line for a read whose select() gets undefined",
+        "shows a star and refuses the listed line for a write whose select() lost its argument",
+        "gives the embeds of a column list that comes from a parameter of a function that is called in brackets",
+        "gives the embeds of a column list that comes from a parameter of a function that is called with !",
+        "gives the embeds of a column list that comes from a parameter of a function that is declared with satisfies",
+        "refuses scope helper for an insert",
+        "refuses scope checked row when the function has only an insert in a helper",
+        "refuses scope helper for an upsert",
+        "refuses scope checked row when the function has only an upsert in a helper",
+        "refuses scope sign-in for a select with an embed",
+        "refuses scope sign-in for an update that reads an embed",
+        "refuses scope sign-in for a select with a column list that the guard cannot read"
       ]
     },
     {
@@ -357,7 +406,10 @@
         "gives the embeds of a column list that comes from a destructured parameter",
         "gives the embeds of a column list that comes from the list of a loop",
         "gives the embeds of a column list that comes from a parameter after a spread",
-        "gives the embeds of a caller that the column list itself calls"
+        "gives the embeds of a caller that the column list itself calls",
+        "gives the embeds of a column list that comes from a parameter of a function that is called in brackets",
+        "gives the embeds of a column list that comes from a parameter of a function that is called with !",
+        "gives the embeds of a column list that comes from a parameter of a function that is declared with satisfies"
       ]
     },
     {
@@ -445,7 +497,10 @@
         "gives the embeds of a column list that comes from a destructured parameter",
         "gives the embeds of a column list that comes from the list of a loop",
         "gives the embeds of a column list that comes from a parameter after a spread",
-        "gives the embeds of a caller that the column list itself calls"
+        "gives the embeds of a caller that the column list itself calls",
+        "gives the embeds of a column list that comes from a parameter of a function that is called in brackets",
+        "gives the embeds of a column list that comes from a parameter of a function that is called with !",
+        "gives the embeds of a column list that comes from a parameter of a function that is declared with satisfies"
       ]
     },
     {
@@ -499,7 +554,10 @@
         "gives the embeds of a column list that comes from a parameter of a member of an object",
         "gives the embeds of a column list that comes from a destructured parameter",
         "gives the embeds of a column list that comes from a parameter after a spread",
-        "gives the embeds of a caller that the column list itself calls"
+        "gives the embeds of a caller that the column list itself calls",
+        "gives the embeds of a column list that comes from a parameter of a function that is called in brackets",
+        "gives the embeds of a column list that comes from a parameter of a function that is called with !",
+        "gives the embeds of a column list that comes from a parameter of a function that is declared with satisfies"
       ]
     },
     {
@@ -515,14 +573,6 @@
       "expectRed": [
         "gives the embeds of a column list that comes from a parameter two functions up",
         "gives the embeds of a caller that the column list itself calls"
-      ]
-    },
-    {
-      "id": "member-call-missed",
-      "find": "isAccess(id.parent) && id.parent.name === id ? id.parent : id",
-      "replace": "id",
-      "expectRed": [
-        "gives the embeds of a column list that comes from a parameter of a member of an object"
       ]
     },
     {

@@ -53,6 +53,8 @@ const NOT_FILTERS = new Set([
 
 const NO_COMMAND = 'a command outside the chain of from(): write the command in the chain of from()'
 const NO_TABLE = 'the table of from() is no literal text: write the table name as a literal text'
+const TWO_SELECTS =
+  'a second select() in one chain replaces the columns of the first: write one select()'
 const NO_PLACE =
   'a query in a place that the guard cannot follow: await it, or give it a name of its own'
 
@@ -309,6 +311,20 @@ export function scan(ts, root) {
     }
     return null
   }
+  /** The call of the function that a reference names, also as a member of an object, or null. */
+  function callOf(id) {
+    const isMember = ts.isPropertyAccessExpression(id.parent) && id.parent.name === id
+    const callee = wrapped(isMember ? id.parent : id)
+    const call = callee.parent
+    return ts.isCallExpression(call) && call.expression === callee ? call : null
+  }
+  /** The calls of a function by the name that it is declared with. */
+  function callsOf(fn) {
+    const value = wrapped(fn)
+    const name = fn.name ?? (value.parent.initializer === value ? value.parent.name : undefined)
+    if (!name || !ts.isIdentifier(name)) return []
+    return referencesOf(symbolOf(name)).map(callOf).filter(Boolean)
+  }
   /** The parameter that gets argument `i`, or null when no plain name gets it. */
   function parameterFor(fn, call, i) {
     if (call.arguments.slice(0, i + 1).some((a) => ts.isSpreadElement(a))) return null
@@ -321,6 +337,7 @@ export function scan(ts, root) {
   const columnsOf = columnReader(ts, {
     symbolOf,
     referencesOf,
+    callsOf,
     isOwn: (sf) => scanned.has(sf),
     isWrapper,
     unwrap,
@@ -392,8 +409,10 @@ export function scan(ts, root) {
     }
   }
 
-  /** The text of a built column list, or `*` for a literal list with a star. */
+  const isUndefined = (n) => n && ts.isIdentifier(unwrap(n)) && unwrap(n).text === 'undefined'
+  /** The text of a built column list, or `*` for a literal list with a star and for no list. */
   const columnText = (columns) => {
+    if (!columns) return '*'
     if (!ts.isStringLiteralLike(columns)) return textOf(columns)
     return columns.text.includes('*') ? '*' : undefined
   }
@@ -403,11 +422,13 @@ export function scan(ts, root) {
     if (!calls.some((c) => COMMANDS.has(c.name))) return refuse(client, NO_COMMAND)
     const table = unwrap(calls[0].args[0])
     if (!table || !ts.isStringLiteralLike(table)) return refuse(client, NO_TABLE)
+    const [select, second] = calls.filter((c) => c.name === 'select')
+    if (second) return refuse(client, TWO_SELECTS)
     const write = calls.find((c) => WRITES.has(c.name))
     const command = write?.name ?? 'select'
-    const lists = calls.filter((c) => c.name === 'select').map((c) => c.args[0])
-    const [columns, options] = calls.find((c) => c.name === 'select')?.args ?? []
-    const embeds = embedsOf(lists.flatMap((l) => (l ? columnsOf.textsOf(l) : [])))
+    const [list, options] = select?.args ?? []
+    const columns = isUndefined(list) ? undefined : list
+    const embeds = embedsOf(columns ? columnsOf.textsOf(columns) : [])
     const helper = helperOf(end)
     add(
       client,
@@ -415,7 +436,7 @@ export function scan(ts, root) {
         table: table.text,
         command,
         values: write?.args.length ? argsOf(write.args) : undefined,
-        columns: columns && columnText(columns),
+        columns: select && columnText(columns),
         embeds: embeds.length ? embeds : undefined,
         options: options && textOf(options),
         filters: filtersOf(calls),
@@ -428,7 +449,7 @@ export function scan(ts, root) {
         table: table.text,
         command,
         embeds,
-        isReadable: lists.every((l) => !l || columnsOf.isReadable(l)),
+        isReadable: !columns || columnsOf.isReadable(columns),
         helper,
       },
     )
@@ -475,11 +496,9 @@ export function scan(ts, root) {
   function followReturn(node) {
     const fn = ts.findAncestor(node, ts.isFunctionLike)
     const isAsync = fn?.modifiers?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword)
-    const name = fn?.name ?? (fn && ts.isVariableDeclaration(fn.parent) ? fn.parent.name : null)
-    if (!name || isAsync || !ts.isIdentifier(name) || queryFunctions.has(fn)) return
+    if (!fn || isAsync || queryFunctions.has(fn)) return
     queryFunctions.add(fn)
-    for (const id of referencesOf(symbolOf(name)))
-      if (ts.isCallExpression(id.parent) && id.parent.expression === id) followAdded(id.parent)
+    callsOf(fn).forEach(followAdded)
   }
   const PROMISE_LISTS = new Set(['Promise.all', 'Promise.allSettled'])
   const isInPromiseList = (array) => {
