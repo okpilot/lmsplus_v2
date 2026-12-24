@@ -202,7 +202,7 @@ test.describe('Red Team: voided internal-exam attempt stays void for its owner (
       total_questions: 1,
       answered_count: 0,
       correct_count: 0,
-      score_percentage: 0,
+      score_percentage: null,
       passed: null,
       expired: true,
     })
@@ -212,8 +212,8 @@ test.describe('Red Team: voided internal-exam attempt stays void for its owner (
     expect(overdue.error).toBeNull()
     expect(overdue.data).toEqual({
       session_id: voidedId,
-      score_percentage: 0,
-      passed: false,
+      score_percentage: null,
+      passed: null,
       total_questions: 1,
       answered_count: 0,
     })

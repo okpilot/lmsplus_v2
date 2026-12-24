@@ -29,8 +29,7 @@ const ARGS: Record<string, Record<string, string>> = {
 const ANSWERS_FALSE = ['public.is_admin']
 
 /**
- * Check functions that answer no row or an empty text and do not raise. By the query of `probe_fn`,
- * these two are all the user-callable definer functions in `private` today. The active caller gets a
+ * Check functions that answer no row or an empty text and do not raise. The active caller gets a
  * row: the probe has a subject, and an open exam during the calls of `LIVE_EXAM`.
  */
 const LIVE_EXAM = 'private.live_exam_mode'

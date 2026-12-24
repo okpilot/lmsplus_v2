@@ -6,6 +6,8 @@ import { psql } from './psql'
  * PENDING = readers still reading the table directly (none pending).
  */
 const PENDING: string[] = []
+/** Reads the table directly: voided rows on purpose, no `is_correct`. */
+const VOIDED_ON_PURPOSE = ['get_own_voided_answers']
 const COUNTED = [
   'end_finished_attempt_misconduct',
   '_filtered_question_pool',
@@ -39,6 +41,7 @@ const QSA = [
   'get_admin_report_answer_keys',
   'get_admin_report_correct_options',
   'get_invigilation_report_answer_keys',
+  'get_own_voided_answers',
   'get_report_answer_keys',
   'get_report_correct_options',
   'get_report_explanations',
@@ -68,9 +71,9 @@ function lines(sql: string): string[] {
 }
 
 describe('counted_student_responses readers', () => {
-  it('AC9: functions reading student_responses directly equal PENDING', () => {
+  it('AC9: functions reading student_responses directly equal PENDING and VOIDED_ON_PURPOSE', () => {
     expect(procNames(`~* '\\m(from|join)\\s+(public\\.)?student_responses\\M'`)).toEqual(
-      [...PENDING].sort(),
+      [...PENDING, ...VOIDED_ON_PURPOSE].sort(),
     )
   })
 

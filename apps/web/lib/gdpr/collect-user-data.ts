@@ -21,12 +21,8 @@ import {
   fetchUserSessions,
 } from './collect-user-data-queries'
 import { fetchUserProgress } from './collect-user-progress-query'
+import { SECTION_FAILED_MESSAGE } from './section-failed-message'
 import type { GdprExportPayload, GdprExportWarning } from './types'
-
-// User-safe wording for a failed section — surfaced in the export's `warnings`. The raw
-// DB error is logged server-side only (see callers), never returned to the data subject.
-const SECTION_FAILED_MESSAGE =
-  'This section could not be exported in full and may be incomplete. Please retry the export or contact support.'
 
 /**
  * Logs each failed sub-read server-side and returns a machine-readable warning per

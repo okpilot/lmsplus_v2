@@ -19,7 +19,7 @@ import { exportMyData } from './gdpr-actions'
 
 const USER_ID = 'aaaaaaaa-0000-4000-a000-000000000001'
 const LIVE_ROW = [{ session_id: 'bbbbbbbb-0000-4000-a000-000000000002' }]
-const PAYLOAD = { user: { id: USER_ID } }
+const PAYLOAD = { user: { id: USER_ID }, quiz_sessions: [] }
 
 beforeEach(() => {
   vi.resetAllMocks()

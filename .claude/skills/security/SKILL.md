@@ -108,14 +108,14 @@ Sources: https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
 - Review: an older event that keeps typed text is not a finding in the form of the base version.
 
 ### R-LOG-02 Who reads the event log
-Rule: An admin reads the events of the own organisation. Every active user reads the own events. Any other reader gets only named fields of one event type, through a database function, by a decision of the product owner.
+Rule: An admin reads the events of the own organisation. Every active user reads the own events, except the event with the result of an own voided attempt (R-ASSESS-08). Any other reader gets only named fields of one event type, through a database function, by a decision of the product owner.
 Why: The event log shows what people did, so few people may read it.
-Check: new check: a catalogue test of the read policies and of the functions that return event data, against a fixed list (#2306). Tests: `audit-event-forgery.spec.ts` (a student and the events of others) and `student-groups-audit-instructor-read.spec.ts` (an instructor and the events of others) in `apps/web/e2e/redteam/`; `packages/db/src/__integration__/rpc-invigilation-report-extensions.integration.test.ts`.
+Check: new check: a catalogue test of the read policies and of the functions that return event data, against a fixed list (#2306). Tests: `audit-event-forgery.spec.ts` (a student and the events of others) and `student-groups-audit-instructor-read.spec.ts` (an instructor and the events of others) in `apps/web/e2e/redteam/`; `rpc-invigilation-report-extensions.integration.test.ts` and `rls-audit-events-voided-attempt.integration.test.ts` in `packages/db/src/__integration__/`.
 Derive: `SELECT policyname, permissive, qual FROM pg_policies WHERE tablename = 'audit_events' AND cmd IN ('SELECT', 'ALL')`
 Sources: https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html ("The privileges to read log data should be restricted and reviewed periodically"); https://www.legislation.gov.uk/eur/2016/679/article/15 (GDPR Art. 15, UK text: "The data subject shall have the right to obtain from the controller confirmation"); Decisions 235 and 305
 - An instructor reads only the own events (Decision 235). A deactivated user reads nothing.
 - The one other reader: staff of an exam session (its invigilator, or an admin) read the minutes, the reason and the name of the giver for extra time of a finished attempt, through `list_invigilation_report_extensions` (Decision 305). The candidate never sees the reason.
-- The personal-data export gives a user the own events without metadata and without the name of another person.
+- The personal-data export gives a user the own events without metadata, without the event with the result of a voided attempt, and without the name of another person.
 
 ### R-LOG-03 Keep secrets and personal data out of logs
 Rule: No line of the server log holds a secret, a token, an access code, an answer key or personal data. This also covers an error object that holds such data.

@@ -2,6 +2,7 @@
 
 import { createServerSupabaseClient } from '@repo/db/server'
 import { collectUserData } from '@/lib/gdpr/collect-user-data'
+import { addOwnVoidedAnswers } from '@/lib/gdpr/collect-voided-answers-query'
 import type { GdprExportPayload } from '@/lib/gdpr/types'
 import { hasLiveInternalExam } from '@/lib/queries/live-internal-exam'
 
@@ -23,7 +24,8 @@ export async function exportMyData(): Promise<ExportResult> {
         error: 'Data export is unavailable while an internal exam is running',
       }
     }
-    const data = await collectUserData(supabase, user.id)
+    const collected = await collectUserData(supabase, user.id)
+    const data = await addOwnVoidedAnswers(supabase, collected)
     return { success: true, data }
   } catch (err) {
     console.error('[exportMyData] Export failed:', err instanceof Error ? err.message : err)

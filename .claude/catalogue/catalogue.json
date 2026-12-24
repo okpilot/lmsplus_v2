@@ -645,7 +645,7 @@
       "title": "A running supervised exam closes the rest of the app",
       "rule": "While a candidate has a running supervised exam, no other part of the app gives item content or answer data. One database function decides \"running\" and is never copied. A new table that holds answers gets the same restrictive row rule.",
       "file": ".claude/skills/security/exam-rules.md",
-      "line": 62,
+      "line": 63,
       "checkStatus": "new",
       "checks": [],
       "tags": ["exam", "security"]
@@ -655,7 +655,7 @@
       "title": "One open attempt per student",
       "rule": "A student has at most one open attempt across all modes. A unique index enforces it. Each start function also checks first and turns the unique error into the family error word. It first discards the student's own open study attempt.",
       "file": ".claude/skills/security/exam-rules.md",
-      "line": 76,
+      "line": 77,
       "checkStatus": "existing",
       "checks": ["CHK-DB-03"],
       "tags": ["exam", "security"]
@@ -665,7 +665,7 @@
       "title": "A student changes an attempt only through functions",
       "rule": "A student creates no attempt directly. The only field that a student can change directly is the discard mark of an own open attempt that is not supervised or VFR RT. Only database functions write scores, end state, timing and the frozen setup.",
       "file": ".claude/skills/security/exam-rules.md",
-      "line": 90,
+      "line": 91,
       "checkStatus": "existing",
       "checks": ["CHK-DB-11"],
       "tags": ["exam", "security"]
@@ -675,7 +675,7 @@
       "title": "A void gives no result and stays in the record",
       "rule": "Only the named staff functions void an attempt. A void gives no result. Progress and statistics leave a voided attempt out; the record and the data export keep it. An admin can void a finished attempt only as misconduct.",
       "file": ".claude/skills/security/exam-rules.md",
-      "line": 103,
+      "line": 104,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["exam", "security"]
@@ -685,7 +685,7 @@
       "title": "The server owns the deadline",
       "rule": "The server sets the deadline from the start, the limit, the extension and a fixed grace. One database function gives it, and the app has one copy. Only an admin or that exam session's invigilator extends a running supervised attempt, in fixed steps up to a cap. New: a timer or an automatic submit never waits for a save. The server refuses an answer that arrives after the deadline, grace included.",
       "file": ".claude/skills/security/exam-rules.md",
-      "line": 118,
+      "line": 119,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["exam", "security"]
@@ -695,7 +695,7 @@
       "title": "Entry codes are one-use and private",
       "rule": "An entry code starts one attempt, by a conditional update, and has a fixed life. Only an admin or that exam session's invigilator reads it in the app. No student read and no issue result contains it. Only database functions write codes.",
       "file": ".claude/skills/security/exam-rules.md",
-      "line": 140,
+      "line": 141,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["exam", "security"]
@@ -705,7 +705,7 @@
       "title": "One lock order and one check order",
       "rule": "A writer that takes several locks takes them in this order: exam session, entry, code. An exam-session function checks in this order: sign-in, role, live user, input, scope, record state under the lock. A staff write calls the family guard first (R-FN-04).",
       "file": ".claude/skills/security/exam-rules.md",
-      "line": 156,
+      "line": 158,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["exam", "security"]
@@ -715,7 +715,7 @@
       "title": "One live exam setup per subject",
       "rule": "Each organisation has at most one live exam setup for a subject. A deleted setup is never made live again; the setup function makes a new one. A setup that a scheduled or open exam session uses cannot be disabled, deleted or moved.",
       "file": ".claude/skills/security/exam-rules.md",
-      "line": 173,
+      "line": 175,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["exam", "security"]
@@ -725,7 +725,7 @@
       "title": "Grade against the frozen item set and keep saved answers",
       "rule": "Grading uses the item set that the start froze, so an item deleted later is still scored. An overdue attempt is graded from its saved answers. A finish call on an ended attempt returns the stored result. The tolerance for typed answers changes only by a decision, in all graders together.",
       "file": ".claude/skills/security/exam-rules.md",
-      "line": 183,
+      "line": 185,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["exam", "security"]
@@ -735,7 +735,7 @@
       "title": "Staff scope of an exam session",
       "rule": "Only an admin of the organisation or that exam session's invigilator acts on it. Contact details are for admins only. Staff cannot close an exam session while attempts run. Staff readers of a report share one guard, and only one of them returns answer keys.",
       "file": ".claude/skills/security/exam-rules.md",
-      "line": 194,
+      "line": 196,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["exam", "security"]
@@ -745,7 +745,7 @@
       "title": "Answers change only in an own open attempt",
       "rule": "An action on an attempt checks in this order: owner, open and not deleted, item in the frozen item set. It tests that a stored list is an array before it searches the list. A late or repeated save never replaces a newer answer. After the end, answers are append-only.",
       "file": ".claude/skills/security/exam-rules.md",
-      "line": 207,
+      "line": 209,
       "checkStatus": "not mechanisable",
       "checks": [],
       "tags": ["exam", "security"]
@@ -1143,7 +1143,7 @@
     {
       "id": "R-LOG-02",
       "title": "Who reads the event log",
-      "rule": "An admin reads the events of the own organisation. Every active user reads the own events. Any other reader gets only named fields of one event type, through a database function, by a decision of the product owner.",
+      "rule": "An admin reads the events of the own organisation. Every active user reads the own events, except the event with the result of an own voided attempt (R-ASSESS-08). Any other reader gets only named fields of one event type, through a database function, by a decision of the product owner.",
       "file": ".claude/skills/security/SKILL.md",
       "line": 110,
       "checkStatus": "new",
