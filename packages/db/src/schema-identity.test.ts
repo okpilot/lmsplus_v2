@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { CreateStudentSchema } from './schema'
+import { CreateStudentSchema, UpdateStudentSchema } from './schema'
 
 // #2319: the date of birth of a new student.
 
@@ -51,5 +51,20 @@ describe('date of birth on create', () => {
     vi.useRealTimers()
 
     expect(result.data).toMatchObject({ date_of_birth: '2026-12-23' })
+  })
+})
+
+describe('date of birth on edit', () => {
+  const edit = { id: '00000000-0000-4000-a000-000000000001', date_of_birth: '1990-05-04' }
+
+  it('accepts a date for a student and refuses it for staff', () => {
+    expect(UpdateStudentSchema.safeParse({ ...edit, role: 'student' }).success).toBe(true)
+
+    for (const role of ['instructor', 'admin']) {
+      const staff = { ...edit, role, date_of_birth: undefined }
+      expect(UpdateStudentSchema.safeParse(staff).success).toBe(true)
+      const result = UpdateStudentSchema.safeParse({ ...edit, role })
+      expect(result.error?.issues.map((issue) => issue.path[0])).toEqual(['date_of_birth'])
+    }
   })
 })
