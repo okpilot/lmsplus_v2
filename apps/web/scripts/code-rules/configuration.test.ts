@@ -1,5 +1,5 @@
 // @vitest-environment node
-// R-AUTH-01, R-AUTH-06, R-SECRET-02: three configuration values stay as the rules say.
+// R-AUTH-01, R-AUTH-06, R-SECRET-02: three configuration values stay as they are listed here.
 // R-SECRET-02 forbids each new line in the ignore list of the secret scanner. Only remove lines from
 // ALLOWED_IGNORE_LINES.
 // Not covered:
@@ -13,6 +13,8 @@
 // - that the password of a listed call still comes from its schema;
 // - the password minimum of production (R-AUTH-08);
 // - a pull request that changes the ignore list and ALLOWED_IGNORE_LINES together. A review flags it.
+// Not covered yet (#2321): the minimum of 8 characters and the refusal of a leaked password. #2321
+// changes every place, the list and PASSWORD_MINIMUM together.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import ts from 'typescript'
