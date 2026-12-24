@@ -8,20 +8,35 @@
 //
 // A query with no organisation filter needs a `scope` on its line. The guard proves what it can:
 //   helper <function>            the query is an argument of a function that filters it first
-//   checked row <function>, …    each function has a query that filters by organisation
-//   reference table              a table of REFERENCE_TABLES with no organization_id
-//   sign-in                      a sign-in account file of R-ORG-02
-// Not covered: where a value comes from, and a condition around an added filter.
+//   checked row <function>, …    each function has a query that filters by organisation, and only
+//                                one file on the list has a function of that name
+//   reference table              a select of tables of REFERENCE_TABLES only, embeds included
+//   sign-in                      a query of `users` in a file of SIGN_IN_QUERY_FILES
+// Tests, e2e and their helpers are not read. `noRestrictedImports` in biome.json refuses an import
+// of them in app and package code.
+// Not covered:
+//   - where a value comes from, and a condition around an added filter
+//   - the plain columns of a query
+//   - the content of a row that a variable or a function holds, except its organisation
+//   - embeds in a column list from outside app code (a package, a request), and an embed whose name
+//     is put together from parts
+//   - an import that Biome does not see: a path with its file extension (`./a.test.js`), a folder
+//     alone (`../e2e`), and a template text in import()
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { loadTypescript } from './load-typescript.mjs'
-import { CouldNotRun, SIGN_IN_FILES, scan } from './privileged-queries-scan.mjs'
+import { CouldNotRun, scan } from './privileged-queries-scan.mjs'
 
 const LIST = '.claude/privileged-queries.json'
 const TYPES = 'packages/db/src/types.ts'
 const REFERENCE_TABLES = new Set(['courses', 'easa_subjects', 'easa_topics', 'easa_subtopics'])
+/** The sign-in account files that look up a user before sign-in. */
+const SIGN_IN_QUERY_FILES = new Set([
+  'apps/web/lib/auth/password-pending-marker.ts',
+  'apps/web/lib/auth/recovery-code.ts',
+])
 
 const keyOf = ({ scope: _scope, ...line }) => JSON.stringify(line)
 
@@ -56,8 +71,27 @@ function number(entries) {
   }
 }
 
+/** Why a `checked row` scope is wrong, or null. */
+function checkedRowFault(scope, { checked, filesOf }) {
+  const names = scope.slice('checked row '.length).split(', ')
+  const without = names.filter((name) => !checked.has(name))
+  if (without.length) return `scope '${scope}': no checked query in ${without.join(', ')}`
+  const shared = names.filter((name) => filesOf.get(name).size > 1)
+  return shared.length
+    ? `scope '${scope}': more than one file on the list has ${shared.join(', ')}`
+    : null
+}
+
+/** True for a select that reads reference tables only. */
+function isReferenceRead({ table, command, embeds, isReadable }, schema) {
+  const tables = [table, ...embeds.map((embed) => embed.split('!')[0])]
+  const isReference = (name) =>
+    REFERENCE_TABLES.has(name) && schema.get(name)?.has('organization_id') === false
+  return command === 'select' && isReadable && tables.every(isReference)
+}
+
 /** Why the scope of a query is wrong, or null. */
-function scopeFault(entry, scope, { schema, checked }) {
+function scopeFault(entry, scope, facts) {
   const { org, table, helper } = entry.query
   if (org) return scope === undefined ? null : 'the query filters by organisation: remove its scope'
   if (typeof scope !== 'string')
@@ -66,19 +100,15 @@ function scopeFault(entry, scope, { schema, checked }) {
     return isProvedHelper(helper, scope)
       ? null
       : `scope '${scope}': the query is no argument of a function that filters it first`
-  if (scope.startsWith('checked row ')) {
-    const names = scope.slice('checked row '.length).split(', ')
-    const without = names.filter((name) => !checked.has(name))
-    return without.length ? `scope '${scope}': no checked query in ${without.join(', ')}` : null
-  }
+  if (scope.startsWith('checked row ')) return checkedRowFault(scope, facts)
   if (scope === 'reference table')
-    return REFERENCE_TABLES.has(table) && schema.get(table)?.has('organization_id') === false
+    return isReferenceRead(entry.query, facts.schema)
       ? null
-      : `scope '${scope}': '${table}' is no reference table`
+      : `scope '${scope}': the query is no select of reference tables only`
   if (scope === 'sign-in')
-    return SIGN_IN_FILES.has(entry.line.file)
+    return table === 'users' && SIGN_IN_QUERY_FILES.has(entry.line.file)
       ? null
-      : `scope '${scope}': the file is no sign-in account file of R-ORG-02`
+      : `scope '${scope}': the query is no lookup of 'users' in a file of apps/web/lib/auth/`
   return `scope '${scope}' is unknown`
 }
 
@@ -95,7 +125,9 @@ function compare(entries, listed, schema) {
   }
 
   const checked = new Set()
+  const filesOf = new Map()
   for (const { line, query } of entries) {
+    filesOf.set(line.function, (filesOf.get(line.function) ?? new Set()).add(line.file))
     const scope = byKey.get(keyOf(line))?.scope
     if (query && (query.org || isProvedHelper(query.helper, scope))) checked.add(line.function)
   }
@@ -109,7 +141,7 @@ function compare(entries, listed, schema) {
       continue
     }
     const why = entry.query
-      ? scopeFault(entry, line.scope, { schema, checked })
+      ? scopeFault(entry, line.scope, { schema, checked, filesOf })
       : line.scope === undefined
         ? null
         : 'only a query has a scope'

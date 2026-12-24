@@ -23,7 +23,7 @@
       "function": "getStudentDetail",
       "table": "users",
       "command": "select",
-      "embeds": ["course_enrolments", "courses"],
+      "embeds": ["course_enrolments!course_enrolments_user_id_fkey", "courses"],
       "filters": [
         "is('course_enrolments.deleted_at', null)",
         "eq('id', studentId)",
@@ -120,6 +120,17 @@
       "table": "quiz_sessions",
       "command": "select",
       "columns": "attemptSelect('data', filters)",
+      "embeds": [
+        "users!student_id!inner",
+        "student_group_members!student_group_members_user_id_fkey!inner",
+        "users!student_id",
+        "easa_subjects!subject_id",
+        "internal_exam_codes!consumed_session_id",
+        "exam_sitting_entries!internal_exam_codes_sitting_entry_fkey",
+        "exam_sittings!exam_sitting_entries_sitting_id_organization_id_fkey",
+        "internal_exam_codes!consumed_session_id!inner",
+        "exam_sitting_entries!internal_exam_codes_sitting_entry_fkey!inner"
+      ],
       "options": "{ count: 'exact' }",
       "filters": [],
       "helper": "applyAttemptFilters(<query>, organizationId, filters)",
@@ -131,6 +142,17 @@
       "table": "quiz_sessions",
       "command": "select",
       "columns": "attemptSelect('count', filters)",
+      "embeds": [
+        "users!student_id!inner",
+        "student_group_members!student_group_members_user_id_fkey!inner",
+        "users!student_id",
+        "easa_subjects!subject_id",
+        "internal_exam_codes!consumed_session_id",
+        "exam_sitting_entries!internal_exam_codes_sitting_entry_fkey",
+        "exam_sittings!exam_sitting_entries_sitting_id_organization_id_fkey",
+        "internal_exam_codes!consumed_session_id!inner",
+        "exam_sitting_entries!internal_exam_codes_sitting_entry_fkey!inner"
+      ],
       "options": "{ count: 'exact', head: true }",
       "filters": [],
       "helper": "applyAttemptFilters(<query>, organizationId, filters)",
@@ -152,7 +174,12 @@
       "function": "getInternalExamCodeForEmail",
       "table": "internal_exam_codes",
       "command": "select",
-      "embeds": ["exam_sitting_entries", "exam_sittings", "easa_subjects", "users"],
+      "embeds": [
+        "exam_sitting_entries!internal_exam_codes_sitting_entry_fkey",
+        "exam_sittings!exam_sitting_entries_sitting_id_organization_id_fkey",
+        "easa_subjects!subject_id",
+        "users!student_id"
+      ],
       "filters": [
         "eq('id', codeId)",
         "eq('organization_id', organizationId)",
@@ -164,7 +191,11 @@
       "function": "unemailedCodes",
       "table": "internal_exam_codes",
       "command": "select",
-      "embeds": ["exam_sitting_entries", "easa_subjects", "users"],
+      "embeds": [
+        "exam_sitting_entries!internal_exam_codes_sitting_entry_fkey!inner",
+        "easa_subjects!subject_id",
+        "users!student_id"
+      ],
       "filters": [
         "eq('organization_id', orgId)",
         "eq('exam_sitting_entries.sitting_id', sittingId)",
@@ -220,7 +251,7 @@
       "function": "getChangedNoticeCodes",
       "table": "internal_exam_codes",
       "command": "select",
-      "embeds": ["exam_sitting_entries"],
+      "embeds": ["exam_sitting_entries!internal_exam_codes_sitting_entry_fkey!inner"],
       "filters": [
         "eq('organization_id', orgId)",
         "eq('exam_sitting_entries.sitting_id', sittingId)",
@@ -317,6 +348,7 @@
       "table": "internal_exam_codes",
       "command": "select",
       "columns": "split ? `id, ${embed}` : 'id'",
+      "embeds": ["quiz_sessions!consumed_session_id!inner", "quiz_sessions!consumed_session_id"],
       "options": "{ count: 'exact', head: true }",
       "filters": [],
       "helper": "applyCodeFilters(<query>, organizationId, filters, nowIso)",
@@ -328,7 +360,14 @@
       "table": "internal_exam_codes",
       "command": "select",
       "columns": "`${CODE_COLS_BASE},\\n ${embed}`",
-      "embeds": ["exam_sitting_entries", "exam_sittings", "easa_subjects", "users"],
+      "embeds": [
+        "exam_sitting_entries!internal_exam_codes_sitting_entry_fkey",
+        "exam_sittings!exam_sitting_entries_sitting_id_organization_id_fkey",
+        "easa_subjects!subject_id",
+        "users!student_id",
+        "quiz_sessions!consumed_session_id!inner",
+        "quiz_sessions!consumed_session_id"
+      ],
       "filters": [],
       "helper": "applyCodeFilters(<query>, organizationId, filters, nowIso)",
       "scope": "helper applyCodeFilters"
@@ -493,6 +532,11 @@
       "table": "users",
       "command": "select",
       "columns": "selectOf(filters, `${USER_COLUMNS}, ${COURSE_EMBED}, ${GROUP_EMBED}`)",
+      "embeds": [
+        "student_group_members!student_group_members_user_id_fkey!inner",
+        "course_enrolments!course_enrolments_user_id_fkey",
+        "student_group_members!student_group_members_user_id_fkey"
+      ],
       "options": "{ count: 'exact' }",
       "filters": [
         "is('course_enrolments.deleted_at', null)",
@@ -507,6 +551,7 @@
       "table": "users",
       "command": "select",
       "columns": "selectOf(filters, 'id')",
+      "embeds": ["student_group_members!student_group_members_user_id_fkey!inner"],
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('organization_id', organizationId)"],
       "helper": "applyFilters(<query>, filters)"
@@ -570,6 +615,7 @@
       "function": "fetchAttemptNotesAbout",
       "table": "exam_attempt_notes",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('student_id', userId)", "eq('organization_id', organizationId)"]
     },
@@ -586,6 +632,7 @@
       "function": "fetchAttemptNotesAuthored",
       "table": "exam_attempt_notes",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('author_id', userId)", "eq('organization_id', organizationId)"]
     },
@@ -602,6 +649,7 @@
       "function": "fetchIncidentsAuthored",
       "table": "exam_sitting_incidents",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('author_id', userId)", "eq('organization_id', organizationId)"]
     },
@@ -618,6 +666,7 @@
       "function": "fetchUserSessions",
       "table": "quiz_sessions",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('student_id', userId)", "is('deleted_at', null)"],
       "scope": "checked row exportStudentData"
@@ -635,6 +684,7 @@
       "function": "fetchUserResponses",
       "table": "student_responses",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('student_id', userId)"],
       "scope": "checked row exportStudentData"
@@ -652,6 +702,7 @@
       "function": "fetchUserFsrsCards",
       "table": "fsrs_cards",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('student_id', userId)"],
       "scope": "checked row exportStudentData"
@@ -669,6 +720,7 @@
       "function": "fetchUserFlaggedQuestions",
       "table": "active_flagged_questions",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('student_id', userId)"],
       "scope": "checked row exportStudentData"
@@ -686,6 +738,7 @@
       "function": "fetchUserComments",
       "table": "question_comments",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('user_id', userId)", "is('deleted_at', null)"],
       "scope": "checked row exportStudentData"
@@ -703,6 +756,7 @@
       "function": "fetchUserConsents",
       "table": "user_consents",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('user_id', userId)"],
       "scope": "checked row exportStudentData"
@@ -720,6 +774,7 @@
       "function": "fetchIdentityChanges",
       "table": "user_identity_changes",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('user_id', userId)", "is('deleted_at', null)"],
       "scope": "checked row exportStudentData"
@@ -737,6 +792,7 @@
       "function": "fetchCourseEnrolments",
       "table": "course_enrolments",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('user_id', userId)"],
       "scope": "checked row exportStudentData"
@@ -754,6 +810,7 @@
       "function": "fetchStudentGroupMemberships",
       "table": "student_group_members",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('user_id', userId)"],
       "scope": "checked row exportStudentData"
@@ -763,7 +820,7 @@
       "function": "fetchStudentGroupMemberships",
       "table": "student_group_members",
       "command": "select",
-      "embeds": ["student_groups"],
+      "embeds": ["student_groups!student_group_members_group_id_organization_id_fkey"],
       "filters": ["eq('user_id', userId)"],
       "scope": "checked row exportStudentData"
     },
@@ -781,7 +838,7 @@
       "function": "fetchExamSittingCandidacies",
       "table": "exam_sitting_candidates",
       "command": "select",
-      "embeds": ["exam_sittings"],
+      "embeds": ["exam_sittings!exam_sitting_candidates_sitting_id_organization_id_fkey"],
       "filters": ["eq('user_id', userId)"],
       "scope": "checked row exportStudentData"
     },
@@ -807,6 +864,7 @@
       "function": "fetchUserAuditEvents",
       "table": "audit_events",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('actor_id', userId)"],
       "scope": "checked row exportStudentData"
@@ -824,6 +882,7 @@
       "function": "fetchUserSessionAnswers",
       "table": "quiz_session_answers",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["in('session_id', batch)"],
       "scope": "checked row exportStudentData"
@@ -981,6 +1040,7 @@
       "function": "fetchUserProgress",
       "table": "quiz_session_progress",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('student_id', userId)"],
       "scope": "checked row exportStudentData"
@@ -1024,6 +1084,7 @@
       "function": "fetchSessionAnswerRows",
       "table": "quiz_session_answers",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["eq('session_id', sessionId)"],
       "scope": "checked row fetchAdminSessionForReport"
@@ -1058,6 +1119,7 @@
       "function": "countAnswerRows",
       "table": "quiz_session_answers",
       "command": "select",
+      "columns": "*",
       "options": "{ count: 'exact', head: true }",
       "filters": ["in('session_id', sessionIds)"],
       "scope": "checked row getStudentSessions, listInternalExamAttempts"

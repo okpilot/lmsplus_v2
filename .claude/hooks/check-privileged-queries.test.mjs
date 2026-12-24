@@ -1,6 +1,6 @@
 // Run: node --test .claude/hooks/check-privileged-queries.test.mjs
 //
-// #2303 PR 3a, C1 to C7: the client is followed, its queries are on the exact list, and each query
+// C1 to C7 of #2303 PR 3a: the client is followed, its queries are on the exact list, and each query
 // without an organisation filter has a proved reason.
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
@@ -182,6 +182,32 @@ export type Client = typeof adminClient
   })
 })
 
+const ALIAS = 'apps/web/lib/alias.ts'
+const EXPORTED = {
+  'export default of its name': ['export default adminClient', "import db from '@/lib/alias'"],
+  'export default of a cast': [
+    'export default adminClient as unknown as typeof adminClient',
+    "import db from '@/lib/alias'",
+  ],
+  'an export with a new name': [
+    'export { adminClient as shared }',
+    "import { shared as db } from '@/lib/alias'",
+  ],
+}
+
+for (const [label, [exported, imported]] of Object.entries(EXPORTED)) {
+  test(`lists the hand-over and follows the client through ${label}`, () => {
+    withRepo(
+      { [ALIAS]: `${IMPORT}${exported}\n`, [NEW]: `${imported}\n${byOrg('a', 'db')}` },
+      (repo) => {
+        const lines = assertListed(repo)
+        assert.equal(lines.filter((l) => l.file === ALIAS && l.alias).length, 1)
+        assert.equal(lines.filter((l) => l.file === NEW && holds(l, 'users')).length, 1)
+      },
+    )
+  })
+}
+
 // ---------------------------------------------------------------- C2: every other use fails
 
 const OTHER_USES = {
@@ -210,6 +236,15 @@ const OTHER_USES = {
   'a return value': `${IMPORT}export function client() {
   return adminClient
 }
+`,
+  'an import without a use': `${IMPORT}export const a = 1\n`,
+  'a call of a function that app code does not declare': `${IMPORT}declare function audit(c: unknown): void
+export const a = () => audit(adminClient)
+`,
+  'an argument after a spread': `${IMPORT}import type { SupabaseClient } from '@supabase/supabase-js'
+const load = (o: string, c: SupabaseClient) =>
+  c.from('users').select('id').eq('organization_id', o)
+export const a = (rest: [string]) => load(...rest, adminClient)
 `,
   'import()': `export async function a() {
   const m = await import('@repo/db/admin')
@@ -252,6 +287,13 @@ test('accepts a listed sign-in service call in each of the five sign-in files', 
         lines.some((l) => l.file === file),
         file,
       )
+  })
+})
+
+test('refuses the sign-in service without a direct call in a sign-in file', () => {
+  withRepo({ [RECOVERY]: `${IMPORT}export const service = adminClient.auth\n` }, (repo) => {
+    accept(repo)
+    assertRefused(repo, RECOVERY)
   })
 })
 
@@ -351,6 +393,37 @@ test('refuses a changed filter that is added to a query held in a variable', () 
   refusedAfter(NEW, withAdded('id'), withAdded('other'))
 })
 
+const ORG_QUERY = "adminClient.from('users').select('id').eq('organization_id', o)"
+const HELD = {
+  'chosen by a condition': (value) => `export function a(o: string, id: string, other: string) {
+  const q = id ? ${ORG_QUERY} : null
+  return q.eq('id', ${value})
+}`,
+  'returned by a function': (value) => `const base = (o: string) => ${ORG_QUERY}
+export const a = (o: string, id: string, other: string) => base(o).eq('id', ${value})`,
+  'assigned to an earlier variable': (
+    value,
+  ) => `export function a(o: string, id: string, other: string) {
+  let q: any
+  q = ${ORG_QUERY}
+  return q.eq('id', ${value})
+}`,
+  'given to a parameter': (
+    value,
+  ) => `const narrow = (q: any, id: string, other: string) => q.eq('id', ${value})
+export const a = (o: string, id: string, other: string) => narrow(${ORG_QUERY}, id, other)`,
+  'given to a function of an object': (value) => `const BY: any = {
+  one: (q: any, id: string, other: string) => q.eq('id', ${value}),
+}
+export const a = (o: string, id: string, other: string) => BY[o](${ORG_QUERY}, id, other)`,
+}
+
+for (const [label, body] of Object.entries(HELD)) {
+  test(`refuses a changed filter that is added to a query ${label}`, () => {
+    refusedAfter(NEW, `${IMPORT}${body('id')}\n`, `${IMPORT}${body('other')}\n`)
+  })
+}
+
 const handOver = (second) => `${IMPORT}import type { SupabaseClient } from '@supabase/supabase-js'
 function load(c: SupabaseClient, id: string) {
   return c.from('users').select('id').eq('organization_id', id)
@@ -405,6 +478,172 @@ export const mine = (id: string) => userClient.from('users').select('id').eq('id
   )
 })
 
+test('refuses a list that holds the same line twice', () => {
+  withRepo({}, (repo) => {
+    const lines = assertListed(repo)
+    repo.list([...lines, ...lines])
+    assertRefused(repo, BASE)
+  })
+})
+
+test('exits 2 when a line of the list names no file', () => {
+  withRepo({}, (repo) => {
+    repo.list([...assertListed(repo), { function: 'a' }])
+    const r = run(repo)
+    assert.equal(r.status, 2, r.out)
+  })
+})
+
+// ---------------------------------------------------------------- the command of a query
+
+const NO_COMMAND = {
+  'a bare from() held in a variable': `export function a(o: string) {
+  const people = adminClient.from('users')
+  return people.select('id').eq('organization_id', o)
+}`,
+  'a bare from() put in an object': "export const a = { people: adminClient.from('users') }",
+  'a bare from() given to a helper': `const load = (q: any, o: string) => q.select('id').eq('organization_id', o)
+export const a = (o: string) => load(adminClient.from('users'), o)`,
+}
+
+for (const [label, body] of Object.entries(NO_COMMAND)) {
+  test(`refuses ${label}, whatever the list holds`, () => {
+    withRepo({ [NEW]: `${IMPORT}${body}\n` }, (repo) => {
+      accept(repo)
+      assert.match(assertRefused(repo, NEW).out, /write the command in the chain of from\(\)/)
+    })
+  })
+}
+
+test('refuses a select that a later statement adds to a write, whatever the list holds', () => {
+  const body = `${IMPORT}export function a(o: string) {
+  const q = adminClient.from('users').insert({ organization_id: o })
+  return q.select('id, secrets(id)')
+}
+`
+  withRepo({ [NEW]: body }, (repo) => {
+    accept(repo)
+    assertRefused(repo, NEW)
+  })
+})
+
+// ---------------------------------------------------------------- the column list on the line
+
+/** The line of the one query of NEW whose column list is `expr`. */
+function columnLine(expr, declarations = '') {
+  const body = `${IMPORT}${declarations}
+export function load(organizationId: string, flag: boolean) {
+  return adminClient.from('users').select(${expr}).eq('organization_id', organizationId)
+}
+`
+  return withRepo({ [NEW]: body }, (repo) => printedLines(run(repo)).find((l) => l.file === NEW))
+}
+
+const LITERAL_EMBEDS = {
+  "'id, secrets(id)'": ['secrets'],
+  "'id, secrets!inner(id)'": ['secrets!inner'],
+  "'id, alias:secrets!fk!inner(id, deep(id))'": ['secrets!fk!inner', 'deep'],
+  "'id, ...secrets(id)'": ['secrets'],
+  "'id, ...secrets!inner(id)'": ['secrets!inner'],
+  "'id, amount.sum()'": undefined,
+  "'id, secrets !inner (id)'": ['secrets!inner'],
+  '\'id, "secrets"(id)\'': ['secrets'],
+}
+
+for (const [columns, embeds] of Object.entries(LITERAL_EMBEDS)) {
+  test(`gives the embeds of the column list ${columns}`, () => {
+    assert.deepEqual(columnLine(columns).embeds, embeds)
+  })
+}
+
+test('refuses a listed query whose embed changed its hint', () => {
+  const body = (embed) => `${IMPORT}export const a = (o: string) =>
+  adminClient.from('users').select('id, ${embed}(id)').eq('organization_id', o)
+`
+  refusedAfter(NEW, body('secrets'), body('secrets!inner'))
+})
+
+test('shows a star of a literal column list on the line, and no plain column', () => {
+  assert.equal(columnLine("'*'").columns, '*')
+  assert.equal(columnLine("'id, secrets(*)'").columns, '*')
+  assert.equal(columnLine("'id, email'").columns, undefined)
+})
+
+const S = "'secrets!inner(id)'"
+const BUILT_COLUMNS = {
+  'a template with a constant': [`\`id, \${S}\``, `const S = ${S}`],
+  'the first branch of a conditional': [`flag ? ${S} : 'id'`],
+  'the second branch of a conditional': [`flag ? 'id' : ${S}`],
+  'a sum of texts': [`'id, ' + ${S}`],
+  'an argument of a call': [`join(${S})`, 'const join = (c: string) => "id, " + c'],
+  'the body of a called function': ['cols()', `function cols() { return ${S} }`],
+  'a function that a called function calls': [
+    'cols()',
+    `const inner = () => ${S}\nconst cols = () => inner()`,
+  ],
+  'a destructured value': [
+    'embed',
+    `const pick = () => ({ embed: ${S} })\nconst { embed } = pick()`,
+  ],
+  'a property of a constant object': ['COLS.people', `const COLS = { people: ${S} }`],
+  'a value that a later statement assigns': ['cols', `let cols = 'id'\ncols += ${S}`],
+  'a value that a later statement pushes': [
+    'cols.join()',
+    `const cols: any = ['id']\ncols.push(${S})`,
+  ],
+  'a name apart from its bracket': [`\`\${T}!inner(id)\``, "const T = 'secrets'", ['secrets']],
+  'a hint apart from its name': [
+    `\`secrets!\${H}(id)\``,
+    "const H = 'inner'",
+    ['secrets', 'inner'],
+  ],
+}
+
+for (const [label, [expr, declarations, embeds]] of Object.entries(BUILT_COLUMNS)) {
+  test(`gives the embeds of a column list built with ${label}`, () => {
+    assert.deepEqual(columnLine(expr, declarations).embeds, embeds ?? ['secrets!inner'])
+  })
+}
+
+const CALLERS = {
+  'a parameter of its function': `const load = (cols: string, o: string) => QUERY
+export const a = (o: string) => load(${S}, o)`,
+  'a parameter two functions up': `const load = (cols: string, o: string) => QUERY
+const middle = (c: string, o: string) => load(c, o)
+export const a = (o: string) => middle(${S}, o)`,
+  'a parameter of a member of an object': `const reads = { load: (cols: string, o: string) => QUERY }
+export const a = (o: string) => reads.load(${S}, o)`,
+  'a destructured parameter': `const load = ({ cols, o }: any) => QUERY
+export const a = (o: string) => load({ cols: ${S}, o })`,
+  'the list of a loop': `export function a(o: string) {
+  for (const cols of [${S}]) return QUERY
+}`,
+  'a parameter after a spread': `const load = (o: string, x: string, cols: string) => QUERY
+export const a = (rest: [string, string]) => load(...rest, ${S})`,
+}
+const BY_CALLER = "adminClient.from('users').select(cols).eq('organization_id', o)"
+
+for (const [label, body] of Object.entries(CALLERS)) {
+  test(`gives the embeds of a column list that comes from ${label}`, () => {
+    withRepo({ [NEW]: `${IMPORT}${body.replace('QUERY', BY_CALLER)}\n` }, (repo) => {
+      const line = printedLines(run(repo)).find((l) => l.columns === 'cols')
+      assert.deepEqual(line.embeds, ['secrets!inner'])
+    })
+  })
+}
+
+test('gives the embeds of a caller that the column list itself calls', () => {
+  // The walk reads the body of `wrap` before it learns that `wrap` calls the query too.
+  const body = `const wrap = (c: string, o: string): any => o ? load(c, o) : c
+const load = (cols: string, o: string): any =>
+  adminClient.from('users').select(wrap('id', '') + cols).eq('organization_id', o)
+export const a = (o: string) => wrap(${S}, o)`
+  withRepo({ [NEW]: `${IMPORT}${body}\n` }, (repo) => {
+    const line = printedLines(run(repo)).find((l) => l.table === 'users' && l.file === NEW)
+    assert.deepEqual(line.embeds, ['secrets!inner'])
+  })
+})
+
 // ---------------------------------------------------------------- C6: who needs a scope
 
 const write = (call) => `${IMPORT}export function save(orgId: string, id: string, role: string) {
@@ -416,8 +655,11 @@ const write = (call) => `${IMPORT}export function save(orgId: string, id: string
 const NO_SCOPE_NEEDED = {
   'an organisation filter in its own chain': write("select('id').eq('organization_id', orgId)"),
   'an insert with a literal organization_id': write('insert({ id, organization_id: orgId })'),
-  'an upsert with a literal organization_id': write(
-    "upsert({ id, organization_id: orgId }, { onConflict: 'id' })",
+  'an upsert that ignores duplicates': write(
+    "upsert({ id, organization_id: orgId }, { onConflict: 'id', ignoreDuplicates: true })",
+  ),
+  'an upsert whose conflict columns hold organization_id': write(
+    "upsert({ id, organization_id: orgId }, { onConflict: 'id, organization_id' })",
   ),
 }
 
@@ -433,6 +675,25 @@ const NEEDS_SCOPE = {
   'a filter on an id only': write("select('id').eq('id', id)"),
   'organization_id in an update': write("update({ organization_id: orgId }).eq('id', id)"),
   'an inserted object with a spread': write('insert({ ...rest, organization_id: orgId })'),
+  'an inserted object with a computed name': write(
+    'insert({ organization_id: orgId, [role]: id })',
+  ),
+  'an upsert on another column': write(
+    "upsert({ id, organization_id: orgId }, { onConflict: 'id' })",
+  ),
+  'an upsert on another column and an organisation filter': write(
+    "upsert({ id, organization_id: orgId }, { onConflict: 'id' }).eq('organization_id', orgId)",
+  ),
+  'an upsert without options': write('upsert({ id, organization_id: orgId })'),
+  'an upsert on a column whose name only contains organization_id': write(
+    "upsert({ id, organization_id: orgId }, { onConflict: 'old_organization_id' })",
+  ),
+  'an upsert that does not ignore duplicates': write(
+    "upsert({ id, organization_id: orgId }, { onConflict: 'id', ignoreDuplicates: false })",
+  ),
+  'an upsert whose options have a spread': write(
+    'upsert({ id, organization_id: orgId }, { ignoreDuplicates: true, ...rest })',
+  ),
   'an organisation filter on an embed only': write(
     "select('id, quiz_sessions(id)').eq('quiz_sessions.organization_id', orgId)",
   ),
@@ -454,6 +715,20 @@ test('refuses a scope on a query that passes without one', () => {
   })
 })
 
+test('refuses a scope that the guard does not know', () => {
+  withRepo({ [NEW]: `${IMPORT}${byId('find')}` }, (repo) => {
+    accept(repo, [[['find'], 'checked by hand']])
+    assertRefused(repo, NEW)
+  })
+})
+
+test('refuses a scope on a line that is no query', () => {
+  withRepo({ [RECOVERY]: authCall }, (repo) => {
+    accept(repo, [[['deleteUser'], 'sign-in']])
+    assertRefused(repo, RECOVERY)
+  })
+})
+
 const upsert = (value, options) => write(`upsert({ id, organization_id: ${value} }, ${options})`)
 const UPSERT = upsert('orgId', "{ onConflict: 'id', ignoreDuplicates: true }")
 
@@ -462,7 +737,7 @@ test('refuses a listed upsert whose organisation value changed', () => {
 })
 
 test('refuses a listed upsert whose options changed', () => {
-  refusedAfter(NEW, UPSERT, upsert('orgId', "{ onConflict: 'id' }"))
+  refusedAfter(NEW, UPSERT, upsert('orgId', "{ onConflict: 'email', ignoreDuplicates: true }"))
 })
 
 // ---------------------------------------------------------------- C7: each scope is proved
@@ -531,6 +806,16 @@ test('refuses scope checked row when a named function has no checked query', () 
   })
 })
 
+test('refuses scope checked row when two files on the list have a function of that name', () => {
+  withRepo({ [NEW]: rows }, (repo) => {
+    const scopes = rowScopes('checked row checked')
+    assertListed(repo, scopes)
+    repo.write('apps/web/lib/other.ts', `${IMPORT}${byOrg('checked')}`)
+    accept(repo, scopes)
+    assertRefused(repo, NEW)
+  })
+})
+
 const reference = (table) => `${IMPORT}${byId('find', table)}`
 const REFERENCE = [[['find'], 'reference table']]
 
@@ -539,6 +824,32 @@ test('accepts scope reference table for courses', () => {
     assertListed(repo, REFERENCE)
   })
 })
+
+const courses = (call, declarations = '') => `${IMPORT}${declarations}
+export const find = (id: string, columns: string) => adminClient.from('courses').${call}
+`
+
+test('accepts scope reference table for a constant list with an embed of a reference table', () => {
+  const body = courses('select(COLS)', "const COLS = 'id, easa_subjects!inner(id)'")
+  withRepo({ [NEW]: body }, (repo) => {
+    assertListed(repo, REFERENCE)
+  })
+})
+
+const BAD_REFERENCES = {
+  'an update': courses("update({ name: '' }).eq('id', id)"),
+  'an embed of another table': courses("select('id, users(id)')"),
+  'a column list that the guard cannot read': courses('select(columns)'),
+}
+
+for (const [label, body] of Object.entries(BAD_REFERENCES)) {
+  test(`refuses scope reference table for ${label}`, () => {
+    withRepo({ [NEW]: body }, (repo) => {
+      accept(repo, REFERENCE)
+      assertRefused(repo, NEW)
+    })
+  })
+}
 
 test('refuses scope reference table for user_consents', () => {
   withRepo({ [NEW]: reference('user_consents') }, (repo) => {
@@ -560,6 +871,20 @@ const SIGN_IN_SCOPE = [[['find'], 'sign-in']]
 test('accepts scope sign-in in a sign-in account file', () => {
   withRepo({ [RECOVERY]: `${IMPORT}${byId('find')}` }, (repo) => {
     assertListed(repo, SIGN_IN_SCOPE)
+  })
+})
+
+test('refuses scope sign-in for another table than users', () => {
+  withRepo({ [RECOVERY]: `${IMPORT}${byId('find', 'quiz_sessions')}` }, (repo) => {
+    accept(repo, SIGN_IN_SCOPE)
+    assertRefused(repo, RECOVERY)
+  })
+})
+
+test('refuses scope sign-in in a sign-in account file outside lib/auth', () => {
+  withRepo({ [SIGN_IN[0]]: `${IMPORT}${byId('find')}` }, (repo) => {
+    accept(repo, SIGN_IN_SCOPE)
+    assertRefused(repo, SIGN_IN[0])
   })
 })
 

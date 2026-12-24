@@ -181,6 +181,40 @@
                   {
                     "group": ["**/scripts/**"],
                     "message": "Only apps/web/scripts/**, e2e and tests may import apps/web/scripts/**: it holds seed-only data such as the RWY 27/09 answer key (#1218)."
+                  },
+                  {
+                    "group": [
+                      "**/e2e/**",
+                      "**/integration-support/**",
+                      "**/__integration__/**",
+                      "**/*.test",
+                      "**/*.spec"
+                    ],
+                    "message": "Tests, e2e and their helpers stand outside the check of the privileged client (CHK-SEC-06). App and package code must not import them."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/db/src/test-helpers.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["next/dist/**"],
+                    "message": "Import from public next/* entry points."
+                  },
+                  {
+                    "group": ["**/scripts/**"],
+                    "message": "Only apps/web/scripts/**, e2e and tests may import apps/web/scripts/**: it holds seed-only data such as the RWY 27/09 answer key (#1218)."
                   }
                 ]
               }

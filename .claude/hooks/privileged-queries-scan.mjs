@@ -8,6 +8,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { columnReader, embedsOf } from './privileged-queries-columns.mjs'
 
 const ADMIN = 'packages/db/src/admin.ts'
 const ADMIN_MODULE = '@repo/db/admin'
@@ -16,7 +17,7 @@ const KEY = 'SUPABASE_SERVICE_ROLE_KEY'
 const SUPABASE = '@supabase/supabase-js'
 
 /** The sign-in account files of R-ORG-02. */
-export const SIGN_IN_FILES = new Set([
+const SIGN_IN_FILES = new Set([
   'apps/web/app/app/admin/students/actions/create-student-profile.ts',
   'apps/web/app/app/admin/students/actions/create-student.ts',
   'apps/web/app/app/admin/students/actions/toggle-student-status-mutations.ts',
@@ -32,11 +33,11 @@ const OUTSIDE_PROGRAM = new Set([
 ])
 
 const WRITES = new Set(['insert', 'update', 'upsert', 'delete'])
+const COMMANDS = new Set(['select', ...WRITES])
 /** Calls of a query chain that select no rows by value. */
 const NOT_FILTERS = new Set([
-  ...WRITES,
+  ...COMMANDS,
   'from',
-  'select',
   'order',
   'range',
   'limit',
@@ -49,6 +50,8 @@ const NOT_FILTERS = new Set([
   'catch',
   'finally',
 ])
+
+const NO_COMMAND = 'a command outside the chain of from(): write the command in the chain of from()'
 
 /** The guard cannot give a verdict. */
 export class CouldNotRun extends Error {}
@@ -130,7 +133,8 @@ function buildProgram(ts, root, { tracked, app }) {
 
 /**
  * @returns {{ files: number, queries: number, problems: {file, line, text}[],
- *   entries: { line: object, at: number, query?: { org, table, helper } }[] }}
+ *   entries: { line: object, at: number,
+ *     query?: { org, table, command, embeds, isReadable, helper } }[] }}
  */
 export function scan(ts, root) {
   const tracked = trackedFiles(root)
@@ -223,12 +227,17 @@ export function scan(ts, root) {
   /** Each identifier of app code that names the symbol, under its own name or a new one. */
   function referencesOf(symbol) {
     const names = new Set([symbol.name])
-    const declared = symbol.valueDeclaration?.name
+    const declaration = symbol.valueDeclaration
+    const declared = declaration?.name
     if (declared && ts.isIdentifier(declared)) names.add(declared.text)
     for (const name of names) for (const next of renames.get(name) ?? []) names.add(next)
     return [...names]
       .flatMap((name) => identifiers.get(name) ?? [])
-      .filter((id) => symbolOf(id) === symbol)
+      .filter((id) => {
+        // The type of an object has its own symbol for a member. The declaration is the same.
+        const found = symbolOf(id)
+        return found === symbol || (declaration && found?.valueDeclaration === declaration)
+      })
   }
 
   // -------------------------------------------------------------- syntax
@@ -299,30 +308,35 @@ export function scan(ts, root) {
 
   // -------------------------------------------------------------- queries
 
-  /** The known part of a column list: literals and constants. */
-  function knownText(expr) {
-    const e = unwrap(expr)
-    if (ts.isStringLiteralLike(e)) return e.text
-    if (ts.isTemplateExpression(e))
-      return e.templateSpans.reduce(
-        (sum, s) => sum + knownText(s.expression) + s.literal.text,
-        e.head.text,
-      )
-    if (!ts.isIdentifier(e)) return ''
-    const d = symbolOf(e)?.valueDeclaration
-    return d && ts.isVariableDeclaration(d) && isConst(d) && d.initializer
-      ? knownText(d.initializer)
-      : ''
-  }
-  const embedsOf = (columns) =>
-    [...knownText(columns).matchAll(/(?<![\w.])(?:\w+:)?(\w+)(?:!\w+)*\s*\(/g)].map((m) => m[1])
+  const columnsOf = columnReader(ts, {
+    symbolOf,
+    referencesOf,
+    isOwn: (sf) => scanned.has(sf),
+    isWrapper,
+    unwrap,
+    isConst,
+  })
 
+  /** The properties of a literal object by name, or null when a name can be hidden. */
+  function literalObject(node) {
+    const e = unwrap(node)
+    if (!e || !ts.isObjectLiteralExpression(e)) return null
+    if (e.properties.some((p) => !p.name || ts.isComputedPropertyName(p.name))) return null
+    return new Map(e.properties.map((p) => [p.name.text, p]))
+  }
+  /** True when an upsert cannot change a row of another organisation. */
+  function keepsOtherRows(options) {
+    const option = (name) => unwrap(literalObject(options)?.get(name)?.initializer)
+    if (option('ignoreDuplicates')?.kind === ts.SyntaxKind.TrueKeyword) return true
+    const conflict = option('onConflict')
+    if (!conflict || !ts.isStringLiteralLike(conflict)) return false
+    return conflict.text.split(',').some((column) => column.trim() === 'organization_id')
+  }
   const hasOrganisation = (calls, command) => {
     if (command === 'insert' || command === 'upsert') {
-      const row = unwrap(calls.find((c) => c.name === command).args[0])
-      if (!row || !ts.isObjectLiteralExpression(row)) return false
-      if (row.properties.some((p) => ts.isSpreadAssignment(p))) return false
-      return row.properties.some((p) => p.name && p.name.text === 'organization_id')
+      const [row, options] = calls.find((c) => c.name === command).args
+      const isSet = literalObject(row)?.has('organization_id') === true
+      return isSet && (command === 'insert' || keepsOtherRows(options))
     }
     return calls.some((c) => c.name === 'eq' && isText(c.args[0], 'organization_id'))
   }
@@ -364,13 +378,21 @@ export function scan(ts, root) {
     }
   }
 
+  /** The text of a built column list, or `*` for a literal list with a star. */
+  const columnText = (columns) => {
+    if (!ts.isStringLiteralLike(columns)) return textOf(columns)
+    return columns.text.includes('*') ? '*' : undefined
+  }
+
   function addQuery(client) {
     const { calls, end } = chainOf(client)
+    if (!calls.some((c) => COMMANDS.has(c.name))) return refuse(client, NO_COMMAND)
     const table = calls[0].args[0]
     const write = calls.find((c) => WRITES.has(c.name))
     const command = write?.name ?? 'select'
+    const lists = calls.filter((c) => c.name === 'select').map((c) => c.args[0])
     const [columns, options] = calls.find((c) => c.name === 'select')?.args ?? []
-    const embeds = columns ? embedsOf(columns) : []
+    const embeds = embedsOf(lists.flatMap((l) => (l ? columnsOf.textsOf(l) : [])))
     const helper = helperOf(end)
     const name = table && ts.isStringLiteralLike(table) ? table.text : table && textOf(table)
     add(
@@ -379,15 +401,22 @@ export function scan(ts, root) {
         table: name,
         command,
         values: write?.args.length ? argsOf(write.args) : undefined,
-        columns: columns && !ts.isStringLiteralLike(columns) ? textOf(columns) : undefined,
+        columns: columns && columnText(columns),
         embeds: embeds.length ? embeds : undefined,
         options: options && textOf(options),
         filters: filtersOf(calls),
         helper: helper?.text,
       },
-      { org: hasOrganisation(calls, command), table: name, helper },
+      {
+        org: hasOrganisation(calls, command),
+        table: name,
+        command,
+        embeds,
+        isReadable: lists.every((l) => !l || columnsOf.isReadable(l)),
+        helper,
+      },
     )
-    followQuery(end)
+    return followQuery(end)
   }
 
   // -------------------------------------------------------------- a query in a variable
@@ -417,9 +446,10 @@ export function scan(ts, root) {
   /** `expr` is a query: list the filters added to it, then follow the result. */
   function followAdded(expr) {
     const { calls, end } = chainOf(expr)
+    if (calls.some((c) => COMMANDS.has(c.name))) return refuse(expr, NO_COMMAND)
     const filters = filtersOf(calls)
     if (filters.length) add(expr, { addedTo: textOf(expr), filters })
-    followQuery(end)
+    return followQuery(end)
   }
   function followReturn(node) {
     const fn = ts.findAncestor(node, ts.isFunctionLike)
@@ -580,8 +610,7 @@ export function scan(ts, root) {
   // -------------------------------------------------------------- the key
 
   for (const f of tracked) {
-    const isKeyScope = isApp(f) || (isPackage(f) && f.startsWith('packages/db/') && f !== ADMIN)
-    if (!isKeyScope) continue
+    if (f === ADMIN || !(isApp(f) || isPackage(f))) continue
     const text = program.getSourceFile(join(root, f))?.text ?? readFileSync(join(root, f), 'utf8')
     const at = text.indexOf(KEY)
     if (at >= 0)

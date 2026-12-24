@@ -1,10 +1,13 @@
 // Run: node --test .claude/hooks/check-privileged-queries.repo.test.mjs
 //
-// #2303 PR 3a: C5 and the real tree, C8 (the key) and C9 (could not run).
+// #2303 PR 3a: C5 and the real tree, C8 (the key), C9 (could not run) and the imports of test code
+// that Biome refuses.
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -14,7 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 import {
   ADMIN,
@@ -32,7 +35,7 @@ import {
   typesSource,
   withRepo,
 } from './check-privileged-queries.testkit.mjs'
-import { runNode } from './spawn.testkit.mjs'
+import { assertUsable, runNode } from './spawn.testkit.mjs'
 
 const ROOT = join(HOOKS, '..', '..')
 const NEW = 'apps/web/lib/new.ts'
@@ -82,6 +85,119 @@ test('the app code of this repo passes with the committed list', () => {
   assertPasses({ dir: ROOT })
 })
 
+const CODES = `${A}/internal-exams/queries.ts`
+const ATTEMPTS = `${A}/internal-exams/attempts-queries.ts`
+const STUDENTS = `${A}/students/queries.ts`
+const GROUP_FILTER = 'student_group_members!student_group_members_user_id_fkey!inner'
+const ENTRY = 'exam_sitting_entries!internal_exam_codes_sitting_entry_fkey'
+const SITTING = 'exam_sittings!exam_sitting_entries_sitting_id_organization_id_fkey'
+const SESSION = ['quiz_sessions!consumed_session_id', 'quiz_sessions!consumed_session_id!inner']
+// The column list of both attempt queries comes from one function: each line has all its embeds.
+const ATTEMPT_EMBEDS = [
+  'easa_subjects!subject_id',
+  'users!student_id',
+  'users!student_id!inner',
+  GROUP_FILTER,
+  'internal_exam_codes!consumed_session_id',
+  'internal_exam_codes!consumed_session_id!inner',
+  ENTRY,
+  `${ENTRY}!inner`,
+  SITTING,
+]
+const BUILT = [
+  [
+    STUDENTS,
+    'fetchPage',
+    [
+      'course_enrolments!course_enrolments_user_id_fkey',
+      'student_group_members!student_group_members_user_id_fkey',
+      GROUP_FILTER,
+    ],
+  ],
+  [STUDENTS, 'countAll', [GROUP_FILTER]],
+  [CODES, 'listInternalExamCodes', SESSION],
+  [
+    CODES,
+    'listInternalExamCodes',
+    [ENTRY, SITTING, 'easa_subjects!subject_id', 'users!student_id', ...SESSION],
+  ],
+  [ATTEMPTS, 'selectAttemptsPage', ATTEMPT_EMBEDS],
+  [ATTEMPTS, 'listInternalExamAttempts', ATTEMPT_EMBEDS],
+]
+
+test('the committed list has the embeds of each query with a built column list', () => {
+  const { lines } = JSON.parse(readFileSync(join(ROOT, LIST), 'utf8'))
+  const files = [STUDENTS, CODES, ATTEMPTS]
+  const built = lines.filter((l) => files.includes(l.file) && l.columns && l.columns !== '*')
+  const sorted = (rows) =>
+    rows.map(([f, name, e]) => JSON.stringify([f, name, [...e].sort()])).sort()
+  assert.deepEqual(sorted(built.map((l) => [l.file, l.function, l.embeds ?? []])), sorted(BUILT))
+})
+
+// ---------------------------------------------------------------- the imports of test code
+
+/** The files of `files` that `noRestrictedImports` of the committed biome.json refuses. */
+function refusedImports(files) {
+  const dir = mkdtempSync(join(tmpdir(), 'privileged-queries-biome-'))
+  try {
+    for (const name of ['biome.json', 'biome-plugins'])
+      cpSync(join(ROOT, name), join(dir, name), { recursive: true })
+    for (const [rel, body] of Object.entries(files)) {
+      mkdirSync(join(dir, dirname(rel)), { recursive: true })
+      writeFileSync(join(dir, rel), body)
+    }
+    const rule = 'lint/style/noRestrictedImports'
+    const args = [
+      'lint',
+      `--only=${rule.slice(5)}`,
+      '--vcs-enabled=false',
+      '--reporter=github',
+      '.',
+    ]
+    const biome = join(ROOT, 'node_modules/.bin/biome')
+    const r = spawnSync(biome, args, { cwd: dir, encoding: 'utf8', timeout: 60_000 })
+    assertUsable('biome', r, 60_000)
+    const refused = `${r.stdout}\n${r.stderr}`
+      .split('\n')
+      .filter((l) => l.includes(`title=${rule},`))
+    assert.equal(r.status, refused.length ? 1 : 0, r.stderr)
+    return refused
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+const TEST_CODE = {
+  'the e2e folder': '../e2e/helper',
+  'integration support': './integration-support/seed',
+  'an __integration__ folder': '../../../packages/db/src/__integration__/setup',
+  'a test file': './a.test',
+  'a spec file': './a.spec',
+}
+
+for (const [label, path] of Object.entries(TEST_CODE)) {
+  test(`Biome refuses an import of ${label} in an app file and in a package file`, () => {
+    const files = {
+      [NEW]: `import { a } from '${path}'\nexport const b = a\n`,
+      'apps/web/lib/later.ts': `export const b = () => import('${path}')\n`,
+      'packages/ui/src/new.ts': `import { a } from '${path}'\nexport const b = a\n`,
+    }
+    const refused = refusedImports(files)
+    assert.equal(refused.length, 3, refused.join('\n'))
+    for (const file of Object.keys(files))
+      assert.ok(
+        refused.some((r) => r.includes(file)),
+        file,
+      )
+  })
+}
+
+test('Biome accepts test code in a test file and in test-helpers.ts', () => {
+  const body = "import { a } from './__integration__/setup'\nexport const b = a\n"
+  const files = { 'packages/db/src/test-helpers.ts': body, 'packages/db/src/a.test.ts': body }
+  assert.deepEqual(refusedImports(files), [])
+})
+
 // ---------------------------------------------------------------- C8: the key
 
 const keyRead = `declare const process: { env: Record<string, string> }
@@ -95,6 +211,10 @@ const KEY_USES = {
   'the key name in an app file': [NEW, keyRead],
   'a client built with createClient in an app file': [NEW, ownClient],
   'the key name in a second file of packages/db/src': ['packages/db/src/other.ts', keyRead],
+  'the key name in a file of another package that nothing imports': [
+    'packages/ui/src/other.ts',
+    keyRead,
+  ],
 }
 
 for (const [label, [file, body]] of Object.entries(KEY_USES)) {
@@ -107,13 +227,14 @@ for (const [label, [file, body]] of Object.entries(KEY_USES)) {
   })
 }
 
-test('accepts the key name in tests of the app and of packages/db', () => {
+test('accepts the key name in tests of the app and of the packages', () => {
   withRepo({}, (repo) => {
     assertListed(repo)
     repo.write('apps/web/lib/key.test.ts', keyRead)
     repo.write('apps/web/e2e/key.ts', keyRead)
     repo.write('packages/db/src/key.test.ts', keyRead)
     repo.write('packages/db/src/__integration__/setup.ts', keyRead)
+    repo.write('packages/ui/src/key.test.ts', keyRead)
     assertPasses(repo)
   })
 })
