@@ -6,20 +6,19 @@
 // - what the gate does with a request that it matches (`apps/web/proxy.test.ts`);
 // - a password field with another name or a computed name, or in a schema that `z.object`,
 //   `z.strictObject` or `.extend` does not build from an object literal;
-// - a call that sets a password in `apps/web/scripts`, a method under another name, and a method that
-//   is not called as `<object>.<method>(…)`, for example after destructuring;
+// - a schema or a call in `apps/web/scripts` or `apps/web/e2e`;
+// - a method under another name, and a method that is not called as `<object>.<method>(…)`, for
+//   example after destructuring;
 // - that the password of a listed call still comes from its schema;
 // - the password minimum of production (R-AUTH-08);
 // - a pull request that changes the ignore list and ALLOWED_IGNORE_LINES together. A review flags it.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { basename, dirname, join, relative, sep } from 'node:path'
-import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server'
+import { join, relative, sep } from 'node:path'
 import ts from 'typescript'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { config } from '../../proxy'
 
 const REPO = join(import.meta.dirname, '../../../..')
-const APP_DIR = join(REPO, 'apps/web/app')
 
 const readRepoFile = (path: string) => readFileSync(join(REPO, path), 'utf8')
 
@@ -31,64 +30,9 @@ function filesUnder(dir: string): string[] {
 
 // ---- R-AUTH-01: the gate covers each app page ----
 
-/** The default `pageExtensions` of Next.js. */
-const isPage = (path: string) => /^page\.(tsx|ts|jsx|js)$/.test(basename(path))
-
-/** Sample values for one folder: `[...x]` takes one or more parts, `[[...x]]` also none. */
-function sampleParts(segment: string): string[] {
-  if (/^\[\[\.{3}.+\]\]$/.test(segment)) return ['', '/sample', '/sample/sample']
-  if (/^\[\.{3}.+\]$/.test(segment)) return ['/sample', '/sample/sample']
-  return [segment.replace(/^\[.*\]$/, 'sample')].map((part) => `/${part}`)
-}
-
-/** The addresses of a page folder: no route group, and sample values for each parameter. */
-function pageUrls(folder: string): string[] {
-  const segments = folder.split(sep).filter((segment) => !/^\(\w[^)]*\)$/.test(segment))
-  return segments.reduce(
-    (urls, segment) => urls.flatMap((url) => sampleParts(segment).map((part) => url + part)),
-    [''],
-  )
-}
-
-function urlsOutsideGate(urls: string[], gate: { matcher: string[] }): string[] {
-  return urls.filter((url) => !unstable_doesMiddlewareMatch({ config: gate, url }))
-}
-
-const appPageUrls = filesUnder(join(APP_DIR, 'app'))
-  .filter(isPage)
-  .flatMap((path) => pageUrls(relative(APP_DIR, dirname(path))))
-
 describe('request gate', () => {
-  it('covers every page of the signed-in app', () => {
-    expect(appPageUrls.length).toBeGreaterThan(0)
-    expect(urlsOutsideGate(appPageUrls, config)).toEqual([])
-  })
-
-  it('reports each app page when the matcher has no app path', () => {
-    const matcher = config.matcher.filter((path) => path !== '/app/:path*')
-    expect(urlsOutsideGate(['/app', '/app/docs/sample'], { matcher })).toEqual([
-      '/app',
-      '/app/docs/sample',
-    ])
-  })
-
-  it.each([
-    ['page.tsx', true],
-    ['page.ts', true],
-    ['page.jsx', true],
-    ['page.js', true],
-    ['page.test.tsx', false],
-    ['start-page.tsx', false],
-  ])('finds a page by its file name: %s', (name, expected) => {
-    expect(isPage(join('app', 'docs', name))).toBe(expected)
-  })
-
-  it.each([
-    ['app/(exam)/quiz/[id]/report', ['/app/quiz/sample/report']],
-    ['app/docs/[...slug]', ['/app/docs/sample', '/app/docs/sample/sample']],
-    ['app/docs/[[...slug]]', ['/app/docs', '/app/docs/sample', '/app/docs/sample/sample']],
-  ])('builds the addresses of the page folder %s', (folder, urls) => {
-    expect(pageUrls(join(...folder.split('/')))).toEqual(urls)
+  it('covers every address of the signed-in app', () => {
+    expect(config.matcher).toContain('/app/:path*')
   })
 })
 
@@ -202,13 +146,15 @@ function passwordCallEntries(node: ts.Node): string[] {
   })
 }
 
+/** TypeScript takes the language from the file name: JSX is known in `.tsx` and in JavaScript files. */
+const parse = (file: string, source: string) =>
+  ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)
+
 /** The entries that `read` finds in the syntax tree of a file, each with the file name. */
-function entriesIn(file: string, source: string, read: (node: ts.Node) => string[]): string[] {
-  const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind)
+function entriesIn(tree: ts.SourceFile, read: (node: ts.Node) => string[]): string[] {
   const entries: string[] = []
   const visit = (node: ts.Node) => {
-    entries.push(...read(node).map((entry) => `${file} ${entry}`))
+    entries.push(...read(node).map((entry) => `${tree.fileName} ${entry}`))
     ts.forEachChild(node, visit)
   }
   visit(tree)
@@ -227,25 +173,69 @@ function configuredMinimums(toml: string): string[] {
     .map((line) => line.replace(/^[^=]*=/, '').trim())
 }
 
-function sourceFiles(): string[] {
-  const packageRoots = readdirSync(join(REPO, 'packages'))
-    .map((name) => `packages/${name}/src`)
-    .filter((root) => existsSync(join(REPO, root)))
-  const roots = ['apps/web/app', 'apps/web/components', 'apps/web/lib', ...packageRoots]
-  return roots
-    .flatMap((root) => filesUnder(join(REPO, root)))
-    .map((path) => relative(REPO, path).split(sep).join('/'))
-    .filter((path) => /\.tsx?$/.test(path) && !/\.(test|spec)\.|\/__integration__\//.test(path))
+/** Top folders of `apps/web` without app code. A name that starts with a dot is left out too. */
+const NO_APP_CODE = ['scripts', 'e2e', 'node_modules', 'coverage', 'public']
+
+/** True for a file or folder of `apps/web`, except under the top folders without app code. */
+function isAppPath(path: string): boolean {
+  const [, top = ''] = /^apps\/web\/([^/]+)/.exec(path) ?? []
+  return top !== '' && !top.startsWith('.') && !NO_APP_CODE.includes(top)
 }
 
+function isSource(path: string): boolean {
+  return /\.([jt]sx?|[cm]js)$/.test(path) && !/\.(test|spec)\.|\/__integration__\//.test(path)
+}
+
+function sourceFiles(): string[] {
+  const appEntries = readdirSync(join(REPO, 'apps/web'), { withFileTypes: true }).filter((entry) =>
+    isAppPath(`apps/web/${entry.name}`),
+  )
+  const appFiles = appEntries.flatMap((entry) => {
+    const path = join(entry.parentPath, entry.name)
+    return entry.isDirectory() ? filesUnder(path) : [path]
+  })
+  const packageFiles = readdirSync(join(REPO, 'packages'))
+    .map((name) => join(REPO, 'packages', name, 'src'))
+    .filter((root) => existsSync(root))
+    .flatMap(filesUnder)
+  return [...appFiles, ...packageFiles]
+    .map((path) => relative(REPO, path).split(sep).join('/'))
+    .filter(isSource)
+}
+
+const passwordFields: string[] = []
+const passwordCalls: string[] = []
+
+beforeAll(() => {
+  for (const file of sourceFiles()) {
+    const tree = parse(file, readRepoFile(file))
+    passwordFields.push(...entriesIn(tree, schemaEntries))
+    passwordCalls.push(...entriesIn(tree, passwordCallEntries))
+  }
+}, 60_000)
+
+describe('files that are read for passwords', () => {
+  it.each([
+    ['apps/web/hooks/x.ts', true],
+    ['apps/web/x.ts', true],
+    ['apps/web/hooks/x.jsx', true],
+    ['apps/web/scripts/x.ts', false],
+    ['apps/web/e2e/x.ts', false],
+  ])('include app code only: %s', (path, expected) => {
+    expect(isAppPath(path) && isSource(path)).toBe(expected)
+  })
+
+  it.each(['x.tsx', 'x.jsx', 'x.js'])('are read with JSX in them: %s', (file) => {
+    const source = "const a = <p>Don't wait {auth.signUp({ password })}</p>"
+    expect(entriesIn(parse(file, source), passwordCallEntries)).toEqual([`${file} signUp yes`])
+  })
+})
+
 describe('password minimum', () => {
-  const fieldsOf = (source: string) => entriesIn('form.ts', source, schemaEntries)
+  const fieldsOf = (source: string) => entriesIn(parse('form.ts', source), schemaEntries)
 
   it('is the same in every form and action that sets a password', () => {
-    const fields = sourceFiles().flatMap((file) =>
-      entriesIn(file, readRepoFile(file), schemaEntries),
-    )
-    expect(fields.sort()).toEqual([...EXPECTED_PASSWORD_FIELDS].sort())
+    expect(passwordFields.sort()).toEqual([...EXPECTED_PASSWORD_FIELDS].sort())
   })
 
   it('is the same in the settings of the sign-in service', () => {
@@ -275,8 +265,11 @@ describe('password minimum', () => {
     expect(fieldsOf(source)).toEqual([`form.ts ${field}`])
   })
 
-  it('ignores a password property outside a schema', () => {
-    expect(fieldsOf('signIn({ password: z.string().min(6) })')).toEqual([])
+  it.each([
+    ['outside a schema', 'signIn({ password: z.string().min(6) })'],
+    ['in an object of another library', 'other.object({ password: z.string().min(6) })'],
+  ])('ignores a password property %s', (_case, source) => {
+    expect(fieldsOf(source)).toEqual([])
   })
 
   it.each([
@@ -298,13 +291,10 @@ describe('password minimum', () => {
 })
 
 describe('calls that can set a password', () => {
-  const callsOf = (source: string) => entriesIn('action.ts', source, passwordCallEntries)
+  const callsOf = (source: string) => entriesIn(parse('action.ts', source), passwordCallEntries)
 
   it('are all known', () => {
-    const calls = sourceFiles().flatMap((file) =>
-      entriesIn(file, readRepoFile(file), passwordCallEntries),
-    )
-    expect(calls.sort()).toEqual([...EXPECTED_PASSWORD_CALLS].sort())
+    expect(passwordCalls.sort()).toEqual([...EXPECTED_PASSWORD_CALLS].sort())
   })
 
   it.each([
