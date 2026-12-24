@@ -6,16 +6,6 @@ const PUBLIC_STORES = ['question-images']
 
 const PUBLIC_STORES_SQL = 'SELECT id FROM storage.buckets WHERE public;'
 
-/** The read rules, each with its roles and its expression. */
-const READ_RULES = [
-  "objects.question_images_public_read {authenticated} (bucket_id = 'question-images'::text)",
-]
-
-const READ_RULES_SQL = `
-SELECT format('%s.%s %s %s', tablename, policyname, roles, coalesce(${stored('qual')}, 'none'))
-FROM pg_policies
-WHERE schemaname = 'storage' AND permissive = 'PERMISSIVE' AND cmd = 'SELECT';`
-
 const FOR_ALL_SQL = `
 SELECT format('%s.%s', tablename, policyname) FROM pg_policies
 WHERE schemaname = 'storage' AND cmd = 'ALL';`
@@ -47,48 +37,6 @@ ${PUBLIC_STORES_SQL}`)
     expect(listMismatches(found, [...PUBLIC_STORES, 'zz_sf_removed'])).toEqual([
       'not on the list: zz_sf_open',
       'on the list, but gone: zz_sf_removed',
-    ])
-  })
-})
-
-describe('read rules on stored files', () => {
-  it('are only the listed ones, with their roles and their expression', () => {
-    expect(listMismatches(linesOf(READ_RULES_SQL), READ_RULES)).toEqual([])
-  })
-
-  it('are reported when a new one appears, or when the roles or the expression of a listed one differ', () => {
-    const found = linesOf(`
-${rule('new', 'FOR SELECT TO authenticated USING (true)')}
-${rule('listed', "FOR SELECT TO authenticated USING (bucket_id = 'zz_sf')")}
-${rule('roles', "FOR SELECT TO anon USING (bucket_id = 'zz_sf')")}
-${rule('expression', 'FOR SELECT TO authenticated USING (bucket_id IS NOT NULL)')}
-${rule('gate', 'AS RESTRICTIVE FOR SELECT TO authenticated USING (true)')}
-${rule('delete', 'FOR DELETE TO authenticated USING (true)')}
-${rule('store', 'FOR SELECT TO authenticated USING (true)', 'storage.buckets')}
-${rule('no_expression', 'FOR SELECT TO authenticated')}
-CREATE TABLE public.zz_sf_other (id int);
-${rule('other_schema', 'FOR SELECT TO authenticated USING (true)', 'public.zz_sf_other')}
-${READ_RULES_SQL}`)
-    const listed = (name: string) =>
-      `objects.zz_sf_${name} {authenticated} (bucket_id = 'zz_sf'::text)`
-
-    expect(
-      listMismatches(found, [
-        ...READ_RULES,
-        listed('listed'),
-        listed('roles'),
-        listed('expression'),
-        listed('removed'),
-      ]),
-    ).toEqual([
-      'not on the list: buckets.zz_sf_store {authenticated} true',
-      'not on the list: objects.zz_sf_expression {authenticated} (bucket_id IS NOT NULL)',
-      'not on the list: objects.zz_sf_new {authenticated} true',
-      'not on the list: objects.zz_sf_no_expression {authenticated} none',
-      "not on the list: objects.zz_sf_roles {anon} (bucket_id = 'zz_sf'::text)",
-      "on the list, but gone: objects.zz_sf_roles {authenticated} (bucket_id = 'zz_sf'::text)",
-      "on the list, but gone: objects.zz_sf_expression {authenticated} (bucket_id = 'zz_sf'::text)",
-      "on the list, but gone: objects.zz_sf_removed {authenticated} (bucket_id = 'zz_sf'::text)",
     ])
   })
 })
@@ -128,7 +76,9 @@ describe('write rules on stored files', () => {
 ${rule('scoped_insert', `FOR INSERT WITH CHECK (bucket_id = 'zz_sf' AND ${folder(1)})`)}
 ${rule('scoped_update', `FOR UPDATE USING (${folder(1)}) WITH CHECK (${folder(1)})`)}
 ${rule('scoped_delete', `FOR DELETE USING (${folder(1)})`)}
-${rule('always_false', 'FOR DELETE USING (false)')}
+${rule('always_false', 'FOR UPDATE USING (false)')}
+${rule('always_false_check', 'FOR UPDATE USING (false) WITH CHECK (false)')}
+${rule('false_using', 'FOR UPDATE USING (false) WITH CHECK (true)')}
 ${rule('gate', 'AS RESTRICTIVE FOR DELETE USING (true)')}
 ${rule('read', 'FOR SELECT USING (true)')}
 ${rule('open_insert', "FOR INSERT WITH CHECK (bucket_id = 'zz_sf')")}
@@ -144,6 +94,7 @@ ${NO_FOLDER_TEST_SQL}`)
 
     expect(lines).toEqual([
       'buckets.zz_sf_store',
+      'objects.zz_sf_false_using',
       'objects.zz_sf_no_expression',
       'objects.zz_sf_open_check',
       'objects.zz_sf_open_delete',

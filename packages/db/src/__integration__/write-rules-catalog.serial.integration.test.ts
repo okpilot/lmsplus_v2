@@ -95,9 +95,9 @@ const orNone = (expression: string) => `coalesce(${stored(expression)}, 'none')`
 
 /** A rule as `row-rules.known.ts` writes it. */
 const ROW_RULES_SQL = `
-SELECT format('%s.%s.%s %s %s USING %s WITH CHECK %s', schemaname, tablename, policyname, cmd,
-              roles, ${orNone('qual')}, ${orNone('with_check')})
-FROM pg_policies WHERE (${WRITE_RULE}) OR (schemaname = 'public' AND ${IS_READ_RULE});`
+SELECT format('%s.%s.%s %s %s %s USING %s WITH CHECK %s', schemaname, tablename, policyname,
+              permissive, cmd, roles, ${orNone('qual')}, ${orNone('with_check')})
+FROM pg_policies WHERE schemaname IN ('public', 'storage');`
 
 const ADMIN = '(select is_admin())'
 const ACTIVE = '(select private.is_active_user())'
@@ -134,9 +134,13 @@ ${rule(
 )}
 ${rule('own_live_row', `FOR UPDATE USING (${OWN_ROW})`, people)}
 ${rule('own_row_and_more', `FOR UPDATE USING (${OWN_ROW} AND enabled)`, people)}
+${rule('own_row_or_more', `FOR UPDATE USING ((${OWN_ROW}) OR enabled)`, people)}
 ${rule('people_no_expression', 'FOR INSERT', people)}
 ${rule('own_row_elsewhere', `FOR UPDATE USING (${OWN_ROW})`)}
 ${rule('always_false', 'FOR DELETE USING (false)')}
+${rule('always_false_update', 'FOR UPDATE USING (false)')}
+${rule('always_false_check', 'FOR UPDATE USING (false) WITH CHECK (false)')}
+${rule('false_using', 'FOR UPDATE USING (false) WITH CHECK (true)')}
 ${rule('gate', 'AS RESTRICTIVE FOR DELETE USING (true)')}
 ${rule('read', 'FOR SELECT USING (true)')}
 ${rule('other_schema', 'FOR DELETE USING (true)', 'private.zz_wr_rows')}
@@ -152,7 +156,9 @@ ${noLiveCallerSql('zz_wr_people')}`)
     expect(lines).toEqual([
       'public.users.users_update_own',
       'public.zz_wr_people.zz_wr_own_row_and_more',
+      'public.zz_wr_people.zz_wr_own_row_or_more',
       'public.zz_wr_people.zz_wr_people_no_expression',
+      'public.zz_wr_rows.zz_wr_false_using',
       'public.zz_wr_rows.zz_wr_no_expression',
       'public.zz_wr_rows.zz_wr_no_using',
       'public.zz_wr_rows.zz_wr_own_row_elsewhere',
@@ -172,12 +178,16 @@ describe('write rules and the person they serve', () => {
   it('are reported when an expression opens the rows of other users', () => {
     const lines = linesOf(`
 ${TABLES_SQL}
-${OWNER_COLUMNS.map((column) =>
-  rule(`own_${column}`, `FOR DELETE USING (${column} = (select auth.uid()))`),
-).join('')}
+${rule('own_student_id', 'FOR DELETE USING (student_id = (select auth.uid()))')}
+${rule('own_user_id', 'FOR DELETE USING (user_id = (select auth.uid()))')}
+${rule('own_actor_id', 'FOR DELETE USING (actor_id = (select auth.uid()))')}
+${rule('own_author_id', 'FOR DELETE USING (author_id = (select auth.uid()))')}
 ${rule('role', `FOR UPDATE USING (${ADMIN}) WITH CHECK (${ADMIN})`)}
 ${rule('using_only', `FOR UPDATE USING (${ADMIN})`)}
 ${rule('own_id', `FOR UPDATE USING (${OWN_ROW})`, 'public.zz_wr_people')}
+${rule('always_false', 'FOR UPDATE USING (false)')}
+${rule('always_false_check', 'FOR UPDATE USING (false) WITH CHECK (false)')}
+${rule('false_using', 'FOR UPDATE USING (false) WITH CHECK (true)')}
 ${rule('gate', `AS RESTRICTIVE FOR DELETE USING (${ACTIVE})`)}
 ${rule('read', `FOR SELECT USING (${ACTIVE})`)}
 ${rule('own_id_elsewhere', `FOR UPDATE USING (${OWN_ROW})`)}
@@ -199,6 +209,7 @@ ${writeWithoutCallerSql('zz_wr_people')}`)
 
     expect(lines).toEqual([
       'public.users.users_update_own',
+      'public.zz_wr_rows.zz_wr_false_using',
       'public.zz_wr_rows.zz_wr_no_expression',
       'public.zz_wr_rows.zz_wr_own_id_elsewhere',
       'public.zz_wr_rows.zz_wr_owner_of_another_row',
@@ -247,11 +258,13 @@ ${rule('other_schema', `FOR DELETE USING (${ADMIN})`, 'private.zz_wr_plain')}
 ${rule('open_using', `FOR UPDATE USING (${ADMIN}) WITH CHECK (${ADMIN} AND ${own})`)}
 ${rule('open_check', `FOR UPDATE USING (${ADMIN} AND ${own}) WITH CHECK (${ADMIN})`)}
 ${rule('open_insert', `FOR INSERT WITH CHECK (${ADMIN})`)}
+${rule('false_using', `FOR UPDATE USING (false) WITH CHECK (${ADMIN})`)}
 ${rule('any_organisation', `FOR DELETE USING (${ADMIN} AND organization_id IS NOT NULL)`)}
 ${ADMIN_WITHOUT_ORGANISATION_SQL}`)
 
     expect(lines).toEqual([
       'zz_wr_rows.zz_wr_any_organisation',
+      'zz_wr_rows.zz_wr_false_using',
       'zz_wr_rows.zz_wr_open_check',
       'zz_wr_rows.zz_wr_open_insert',
       'zz_wr_rows.zz_wr_open_read',
@@ -294,12 +307,12 @@ ${readWithoutCallerSql('zz_wr_people')}`)
   })
 })
 
-describe('write rules, and read rules of public', () => {
-  it('are exactly the listed ones', () => {
+describe('every row rule of public and storage', () => {
+  it('is on the list, and the list has no other', () => {
     expect(listMismatches(linesOf(ROW_RULES_SQL), KNOWN_ROW_RULES)).toEqual([])
   })
 
-  it('are reported when one is new, changed or gone', () => {
+  it('is reported when it is new, changed or gone', () => {
     const found = linesOf(`
 ${TABLES_SQL}
 ${rule('same', 'FOR UPDATE TO authenticated USING (enabled) WITH CHECK (enabled)')}
@@ -307,10 +320,14 @@ ${rule('using', 'FOR UPDATE TO authenticated USING (id IS NULL) WITH CHECK (enab
 ${rule('check', 'FOR UPDATE TO authenticated USING (enabled) WITH CHECK (id IS NULL)')}
 ${rule('roles', 'FOR UPDATE TO anon USING (enabled) WITH CHECK (enabled)')}
 ${rule('command', 'FOR DELETE TO authenticated USING (enabled)')}
+${rule('kind', 'FOR UPDATE TO authenticated USING (enabled) WITH CHECK (enabled)')}
+${rule('all', 'FOR ALL TO authenticated USING (enabled)')}
 ${rule('reversed', `FOR INSERT TO authenticated WITH CHECK (false = (${ADMIN} AND enabled))`)}
 ${rule('read', 'FOR SELECT TO authenticated USING (enabled)')}
 ${rule('no_expression', 'FOR SELECT TO authenticated')}
 ${rule('stored_file', 'FOR DELETE TO authenticated USING (true)', 'storage.objects')}
+${rule('stored_file_read', 'FOR SELECT TO authenticated USING (true)', 'storage.objects')}
+${rule('store_read', 'FOR SELECT TO authenticated USING (true)', 'storage.buckets')}
 ${rule('always_false', 'FOR DELETE TO authenticated USING (false)')}
 ${rule('gate', 'AS RESTRICTIVE FOR DELETE TO authenticated USING (enabled)')}
 ${rule('read_gate', 'AS RESTRICTIVE FOR SELECT TO authenticated USING (enabled)')}
@@ -318,8 +335,8 @@ ${rule('plain_read', 'FOR SELECT TO authenticated USING (enabled)', 'public.zz_w
 ${rule('other_schema', 'FOR DELETE TO authenticated USING (true)', 'private.zz_wr_rows')}
 ${rule('other_schema_read', 'FOR SELECT TO authenticated USING (true)', 'private.zz_wr_rows')}
 ${ROW_RULES_SQL}`)
-    const listed = (name: string, rest = 'USING enabled WITH CHECK enabled') =>
-      `public.zz_wr_rows.zz_wr_${name} UPDATE {authenticated} ${rest}`
+    const listed = (name: string, rest = 'USING enabled WITH CHECK enabled', kind = 'PERMISSIVE') =>
+      `public.zz_wr_rows.zz_wr_${name} ${kind} UPDATE {authenticated} ${rest}`
 
     expect(
       listMismatches(found, [
@@ -329,23 +346,32 @@ ${ROW_RULES_SQL}`)
         listed('check'),
         listed('roles'),
         listed('command', 'USING enabled WITH CHECK none'),
+        listed('kind', undefined, 'RESTRICTIVE'),
         listed('removed'),
       ]),
     ).toEqual([
-      'not on the list: public.zz_wr_plain.zz_wr_plain_read SELECT {authenticated} USING enabled WITH CHECK none',
-      'not on the list: public.zz_wr_rows.zz_wr_check UPDATE {authenticated} USING enabled WITH CHECK (id IS NULL)',
-      'not on the list: public.zz_wr_rows.zz_wr_command DELETE {authenticated} USING enabled WITH CHECK none',
-      'not on the list: public.zz_wr_rows.zz_wr_no_expression SELECT {authenticated} USING none WITH CHECK none',
-      'not on the list: public.zz_wr_rows.zz_wr_read SELECT {authenticated} USING enabled WITH CHECK none',
-      'not on the list: public.zz_wr_rows.zz_wr_reversed INSERT {authenticated} USING none WITH CHECK (false = (( SELECT is_admin() AS is_admin) AND enabled))',
-      'not on the list: public.zz_wr_rows.zz_wr_roles UPDATE {anon} USING enabled WITH CHECK enabled',
-      'not on the list: public.zz_wr_rows.zz_wr_using UPDATE {authenticated} USING (id IS NULL) WITH CHECK enabled',
-      'not on the list: storage.objects.zz_wr_stored_file DELETE {authenticated} USING true WITH CHECK none',
-      'on the list, but gone: public.zz_wr_rows.zz_wr_using UPDATE {authenticated} USING enabled WITH CHECK enabled',
-      'on the list, but gone: public.zz_wr_rows.zz_wr_check UPDATE {authenticated} USING enabled WITH CHECK enabled',
-      'on the list, but gone: public.zz_wr_rows.zz_wr_roles UPDATE {authenticated} USING enabled WITH CHECK enabled',
-      'on the list, but gone: public.zz_wr_rows.zz_wr_command UPDATE {authenticated} USING enabled WITH CHECK none',
-      'on the list, but gone: public.zz_wr_rows.zz_wr_removed UPDATE {authenticated} USING enabled WITH CHECK enabled',
+      'not on the list: public.zz_wr_plain.zz_wr_plain_read PERMISSIVE SELECT {authenticated} USING enabled WITH CHECK none',
+      'not on the list: public.zz_wr_rows.zz_wr_all PERMISSIVE ALL {authenticated} USING enabled WITH CHECK none',
+      'not on the list: public.zz_wr_rows.zz_wr_always_false PERMISSIVE DELETE {authenticated} USING false WITH CHECK none',
+      'not on the list: public.zz_wr_rows.zz_wr_check PERMISSIVE UPDATE {authenticated} USING enabled WITH CHECK (id IS NULL)',
+      'not on the list: public.zz_wr_rows.zz_wr_command PERMISSIVE DELETE {authenticated} USING enabled WITH CHECK none',
+      'not on the list: public.zz_wr_rows.zz_wr_gate RESTRICTIVE DELETE {authenticated} USING enabled WITH CHECK none',
+      'not on the list: public.zz_wr_rows.zz_wr_kind PERMISSIVE UPDATE {authenticated} USING enabled WITH CHECK enabled',
+      'not on the list: public.zz_wr_rows.zz_wr_no_expression PERMISSIVE SELECT {authenticated} USING none WITH CHECK none',
+      'not on the list: public.zz_wr_rows.zz_wr_read PERMISSIVE SELECT {authenticated} USING enabled WITH CHECK none',
+      'not on the list: public.zz_wr_rows.zz_wr_read_gate RESTRICTIVE SELECT {authenticated} USING enabled WITH CHECK none',
+      'not on the list: public.zz_wr_rows.zz_wr_reversed PERMISSIVE INSERT {authenticated} USING none WITH CHECK (false = (( SELECT is_admin() AS is_admin) AND enabled))',
+      'not on the list: public.zz_wr_rows.zz_wr_roles PERMISSIVE UPDATE {anon} USING enabled WITH CHECK enabled',
+      'not on the list: public.zz_wr_rows.zz_wr_using PERMISSIVE UPDATE {authenticated} USING (id IS NULL) WITH CHECK enabled',
+      'not on the list: storage.buckets.zz_wr_store_read PERMISSIVE SELECT {authenticated} USING true WITH CHECK none',
+      'not on the list: storage.objects.zz_wr_stored_file PERMISSIVE DELETE {authenticated} USING true WITH CHECK none',
+      'not on the list: storage.objects.zz_wr_stored_file_read PERMISSIVE SELECT {authenticated} USING true WITH CHECK none',
+      'on the list, but gone: public.zz_wr_rows.zz_wr_using PERMISSIVE UPDATE {authenticated} USING enabled WITH CHECK enabled',
+      'on the list, but gone: public.zz_wr_rows.zz_wr_check PERMISSIVE UPDATE {authenticated} USING enabled WITH CHECK enabled',
+      'on the list, but gone: public.zz_wr_rows.zz_wr_roles PERMISSIVE UPDATE {authenticated} USING enabled WITH CHECK enabled',
+      'on the list, but gone: public.zz_wr_rows.zz_wr_command PERMISSIVE UPDATE {authenticated} USING enabled WITH CHECK none',
+      'on the list, but gone: public.zz_wr_rows.zz_wr_kind RESTRICTIVE UPDATE {authenticated} USING enabled WITH CHECK enabled',
+      'on the list, but gone: public.zz_wr_rows.zz_wr_removed PERMISSIVE UPDATE {authenticated} USING enabled WITH CHECK enabled',
     ])
   })
 })

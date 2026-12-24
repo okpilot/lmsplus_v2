@@ -36,9 +36,12 @@ export const stored = (expression: string) =>
 /** The expression that decides which rows a rule covers. It is empty when the rule has none. */
 export const DECIDING = `coalesce(CASE cmd WHEN 'INSERT' THEN with_check ELSE qual END, '')`
 
-/** For a row of `pg_policies`: a permitting write rule that is not always false. */
+/**
+ * For a row of `pg_policies`: a permitting write rule that is not always false. PostgreSQL combines
+ * the WITH CHECK expressions of permitting rules with OR, apart from USING.
+ */
 export const IS_WRITE_RULE = `permissive = 'PERMISSIVE' AND cmd IN ('INSERT', 'UPDATE', 'DELETE')
-  AND ${DECIDING} <> 'false'`
+  AND NOT (${DECIDING} = 'false' AND coalesce(with_check, 'false') = 'false')`
 
 /** The expressions of a rule. A part is NULL when the rule has no WITH CHECK. */
 export const PARTS = `unnest(ARRAY[${DECIDING}, with_check])`
