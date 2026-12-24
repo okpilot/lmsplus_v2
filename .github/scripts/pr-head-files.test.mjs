@@ -5,10 +5,12 @@ import '../../.claude/hooks/git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { inTurn, onFakeClock } from './fake-clock.testkit.mjs'
 import { indexLine, main, safePath } from './pr-head-files.mjs'
 
 // ---------------------------------------------------------------- safePath
@@ -164,18 +166,20 @@ test('main records the http status when a per-file fetch returns a non-2xx respo
   assert.equal(index, 'not-fetched "big.bin" — http 404\ncomplete\n')
 })
 
-test('main records the error message when a per-file fetch throws', async () => {
-  const index = await withMainSandbox(
-    async (url) => {
-      if (url.includes('/pulls/')) {
-        return { ok: true, json: async () => [{ filename: 'flaky.ts', status: 'modified' }] }
-      }
-      throw new Error('network down')
-    },
-    async (sandbox) => {
-      await main()
-      return readGeneratedIndex(sandbox)
-    },
+test('main records the error message when a per-file fetch throws', async (t) => {
+  const index = await onFakeClock(t, () =>
+    withMainSandbox(
+      async (url) => {
+        if (url.includes('/pulls/')) {
+          return { ok: true, json: async () => [{ filename: 'flaky.ts', status: 'modified' }] }
+        }
+        throw new Error('network down')
+      },
+      async (sandbox) => {
+        await main()
+        return readGeneratedIndex(sandbox)
+      },
+    ),
   )
   assert.equal(index, 'not-fetched "flaky.ts" — error: network down\ncomplete\n')
 })
@@ -199,12 +203,14 @@ test('main treats a JSON content response as not a plain file, not as fetched', 
   )
 })
 
-test('main rejects when the pull-request files list itself cannot be fetched', async () => {
-  await withMainSandbox(
-    async () => ({ ok: false, status: 500 }),
-    async () => {
-      await assert.rejects(main(), /pulls\/files page 1 failed: 500/)
-    },
+test('main rejects when the pull-request files list itself cannot be fetched', async (t) => {
+  await onFakeClock(t, () =>
+    withMainSandbox(
+      async () => ({ ok: false, status: 500 }),
+      async () => {
+        await assert.rejects(main(), /pulls\/files page 1 failed: 500/)
+      },
+    ),
   )
 })
 
@@ -524,14 +530,7 @@ const timeout = () => {
   throw new DOMException('The operation was aborted due to timeout', 'TimeoutError')
 }
 
-/** Answers the n-th call with the n-th of `answers`, then repeats the last one. */
-function inTurn(...answers) {
-  let calls = 0
-  const next = () => answers[Math.min(calls++, answers.length - 1)]()
-  return { next, calls: () => calls }
-}
-
-test('a head copy is requested again after a server or network fault, at most twice, and not after any other failure', async () => {
+test('a head copy is requested again after a server or network fault, at most twice, and not after any other failure', async (t) => {
   const fetched = 'fetched "big.bin" → .pr-head/files/1'
   const lost = (reason) => `not-fetched "big.bin" — ${reason}`
   const bodyFault = () => ({
@@ -541,6 +540,7 @@ test('a head copy is requested again after a server or network fault, at most tw
     },
   })
   const cases = {
+    '500 then 200': [[status(500), headCopy], 2, fetched],
     '502 then 200': [[status(502), headCopy], 2, fetched],
     'network error then 200': [[networkError, headCopy], 2, fetched],
     'body cut off then 200': [[bodyFault, headCopy], 2, fetched],
@@ -552,7 +552,9 @@ test('a head copy is requested again after a server or network fault, at most tw
   const misses = []
   for (const [label, [answers, requests, line]] of Object.entries(cases)) {
     const head = inTurn(...answers)
-    const { index } = await runOverFiles([{ filename: 'big.bin', status: 'added' }], head.next)
+    const { index } = await onFakeClock(t, () =>
+      runOverFiles([{ filename: 'big.bin', status: 'added' }], head.next),
+    )
     if (head.calls() !== requests || index !== `${line}\ncomplete\n`) {
       misses.push(`${label}: ${head.calls()} requests, ${JSON.stringify(index)}`)
     }
@@ -575,10 +577,10 @@ async function runOverList(list) {
   )
 }
 
-test('a page of the files list is requested again after a server fault, and the run fails after three', async () => {
+test('a page of the files list is requested again after a server fault, and the run fails after three', async (t) => {
   const page = filesPage([{ filename: 'a.ts', status: 'modified', patch: '@@ a' }])
-  const once = await runOverList(inTurn(status(502), page))
-  const always = await runOverList(inTurn(status(502)))
+  const once = await onFakeClock(t, () => runOverList(inTurn(status(502), page)))
+  const always = await onFakeClock(t, () => runOverList(inTurn(status(502))))
   assert.deepEqual(
     {
       once,
@@ -596,4 +598,90 @@ test('a page of the files list is requested again after a server fault, and the 
       always: { namesTheFault: true, requests: 3 },
     },
   )
+})
+
+/** Gives pending I/O a turn until `done()` is true, for at most 5 real seconds. */
+async function until(done) {
+  const deadline = Date.now() + 5000
+  while (!done() && Date.now() < deadline) await new Promise((resolve) => setImmediate(resolve))
+}
+
+test('a failed request is sent again only after one second', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  // The script imports its timer by name: only this call puts the fake clock behind that name.
+  syncBuiltinESMExports()
+  try {
+    const head = inTurn(status(502), headCopy)
+    const run = runOverFiles([{ filename: 'big.bin', status: 'added' }], head.next)
+    await until(() => head.calls() === 1)
+    await new Promise((resolve) => setImmediate(resolve))
+    t.mock.timers.tick(999)
+    await new Promise((resolve) => setImmediate(resolve))
+    const early = head.calls()
+    t.mock.timers.tick(1)
+    // One turn only: a longer wait would let a real one-second timer pass this test.
+    await new Promise((resolve) => setImmediate(resolve))
+    const onTime = head.calls()
+    // A wait that is too long then ends the run, so the assertion reports it.
+    t.mock.timers.tick(60_000)
+    await run
+    assert.deepEqual({ early, onTime }, { early: 1, onTime: 2 })
+  } finally {
+    t.mock.timers.reset()
+    syncBuiltinESMExports()
+  }
+})
+
+test('every request to GitHub carries a time limit', async () => {
+  const limited = []
+  await withMainSandbox(
+    async (url, init) => {
+      limited.push(init.signal instanceof AbortSignal)
+      if (url.includes('/pulls/')) {
+        return { ok: true, json: async () => [{ filename: 'big.bin', status: 'added' }] }
+      }
+      return HEAD_COPY
+    },
+    () => main(),
+  )
+  assert.deepEqual(limited, [true, true])
+})
+
+// ---------------------------------------------------------------- import
+
+// Preloaded into a spawned run: it logs each request to `requests.log`.
+const LOGGING_STUB = `
+import { appendFileSync } from 'node:fs'
+globalThis.fetch = async (url) => {
+  appendFileSync('requests.log', String(url) + '\\n')
+  return { ok: true, json: async () => [{ filename: 'a.ts', status: 'modified', patch: '@@ a' }] }
+}
+`
+
+test('an import of the file fetcher starts no request and writes no file', async () => {
+  const noFetch = async () => assert.fail('the parent process must not fetch')
+  await withMainSandbox(noFetch, async () => {
+    const script = new URL('./pr-head-files.mjs', import.meta.url)
+    await writeFile('stub.mjs', LOGGING_STUB)
+    await writeFile('importer.mjs', `await import(${JSON.stringify(script.href)})\n`)
+    const stub = pathToFileURL(join(process.cwd(), 'stub.mjs')).href
+    const run = (file) =>
+      spawnSync(process.execPath, ['--import', stub, file], {
+        env: { ...process.env },
+        encoding: 'utf8',
+        timeout: 30_000,
+      })
+    const imported = run('importer.mjs')
+    assert.equal(imported.status, 0, imported.stderr)
+    assert.deepEqual((await readdir('.')).sort(), ['importer.mjs', 'stub.mjs'])
+    // The same setup, run as a program, does request and does write.
+    const program = run(fileURLToPath(script))
+    assert.equal(program.status, 0, program.stderr)
+    assert.deepEqual((await readdir('.')).sort(), [
+      '.pr-head',
+      'importer.mjs',
+      'requests.log',
+      'stub.mjs',
+    ])
+  })
 })

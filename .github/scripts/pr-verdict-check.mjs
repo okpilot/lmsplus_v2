@@ -6,6 +6,7 @@
 // `Unread files: none`, or `.pr-head/INDEX.txt` (pr-head-files.mjs) is missing, unfinished, or
 // holds a line other than `patch`, `fetched`, `deleted` or `complete`. With the other two states
 // such an index, and a count of `Unread files:` lines other than one, give one warning.
+// A failed request for the reviews is retried as in pr-head-files.mjs.
 //
 // Usage: GH_TOKEN=<token> REPO=<owner/repo> PR_NUMBER=<n> HEAD_SHA=<sha> RUN_STARTED_AT=<time> \
 //          node .github/scripts/pr-verdict-check.mjs
@@ -16,10 +17,10 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { argv, env, exit } from 'node:process'
 import { pathToFileURL } from 'node:url'
+import { get } from './pr-head-files.mjs'
 
 const INDEX = join('.pr-head', 'INDEX.txt')
 const PER_PAGE = 100
-const TIMEOUT_MS = 60_000
 
 // ---------------------------------------------------------------- pure
 
@@ -91,15 +92,15 @@ export function verdictWarning(input) {
 async function listReviews({ repo, pr, token }) {
   const reviews = []
   for (let page = 1; ; page++) {
-    const res = await fetch(
+    const {
+      ok,
+      status,
+      body: batch,
+    } = await get(
       `https://api.github.com/repos/${repo}/pulls/${pr}/reviews?per_page=${PER_PAGE}&page=${page}`,
-      {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      },
+      { token, accept: 'application/vnd.github+json', read: (res) => res.json() },
     )
-    if (!res.ok) throw new Error(`pulls/reviews page ${page} failed: ${res.status}`)
-    const batch = await res.json()
+    if (!ok) throw new Error(`pulls/reviews page ${page} failed: ${status}`)
     reviews.push(...batch)
     if (batch.length < PER_PAGE) return reviews
   }

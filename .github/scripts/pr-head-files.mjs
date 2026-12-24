@@ -77,7 +77,7 @@ async function withRetry(request) {
 }
 
 /** One GitHub GET as `{ ok, status, body }`; `read` takes the body of an ok response. */
-function get(url, { token, accept, read }) {
+export function get(url, { token, accept, read }) {
   return withRetry(async () => {
     const res = await fetch(url, {
       headers: { Authorization: `Bearer ${token}`, Accept: accept },

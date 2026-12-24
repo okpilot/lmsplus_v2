@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { inTurn, onFakeClock } from './fake-clock.testkit.mjs'
 
 const SCRIPT = fileURLToPath(new URL('./pr-verdict-check.mjs', import.meta.url))
 // Loaded inside each test, so each test reports its own failure.
@@ -579,9 +580,9 @@ test('a comment verdict over an unread file fails with no extra warning', async 
 })
 
 /** Calls main() in this process, in a sandbox, with `fetch` stubbed and `ENV` set. */
-async function rejectsFromMain(fetchImpl, setUp, expected) {
+async function fromMain(fetchImpl, setUp) {
   const { main } = await load()
-  await inSandbox(async (sandbox) => {
+  return inSandbox(async (sandbox) => {
     const origCwd = process.cwd()
     const origFetch = globalThis.fetch
     const origEnv = Object.fromEntries(Object.keys(ENV).map((k) => [k, process.env[k]]))
@@ -590,7 +591,7 @@ async function rejectsFromMain(fetchImpl, setUp, expected) {
     globalThis.fetch = fetchImpl
     try {
       await setUp()
-      await assert.rejects(main(), expected)
+      return await main()
     } finally {
       globalThis.fetch = origFetch
       process.chdir(origCwd)
@@ -602,18 +603,63 @@ async function rejectsFromMain(fetchImpl, setUp, expected) {
   })
 }
 
-test('the check throws when a page of reviews cannot be fetched', async () => {
-  await rejectsFromMain(
-    async () => ({ ok: false, status: 500, headers: new Headers(), json: async () => [] }),
-    async () => {},
-    /500/,
+test('the check throws when a page of reviews cannot be fetched', async (t) => {
+  const failed = async () => new Response(null, { status: 500 })
+  await onFakeClock(t, () =>
+    assert.rejects(
+      fromMain(failed, async () => {}),
+      /500/,
+    ),
   )
 })
 
 test('the check throws when the index exists but cannot be read', async () => {
-  await rejectsFromMain(
-    async () => ({ ok: true, headers: new Headers(), json: async () => [review()] }),
-    () => mkdir('.pr-head/INDEX.txt', { recursive: true }),
+  await assert.rejects(
+    fromMain(
+      async () => ({ ok: true, headers: new Headers(), json: async () => [review()] }),
+      () => mkdir('.pr-head/INDEX.txt', { recursive: true }),
+    ),
     /EISDIR/,
+  )
+})
+
+// ---------------------------------------------------------------- main: a short fault of GitHub
+
+const answer = (status) => () => new Response(null, { status })
+
+/** Runs main() over a clean index, with `reviews` answering each request. */
+async function runOverReviews(t, reviews) {
+  const setUp = async () => {
+    await mkdir('.pr-head')
+    await writeFile('.pr-head/INDEX.txt', CLEAN_INDEX)
+  }
+  const outcome = await onFakeClock(t, () =>
+    fromMain(async () => reviews.next(), setUp).then(
+      ({ problem }) => ({ problem }),
+      (error) => ({ rejected: error.message }),
+    ),
+  )
+  return { ...outcome, requests: reviews.calls() }
+}
+
+test('a good verdict passes when the first request for the reviews gets a server fault', async (t) => {
+  const reviews = inTurn(answer(502), () => Response.json([review()]))
+  assert.deepEqual(await runOverReviews(t, reviews), { problem: null, requests: 2 })
+})
+
+test('the check fails with the status after three server faults', async (t) => {
+  const { rejected, requests } = await runOverReviews(t, inTurn(answer(502)))
+  assert.deepEqual(
+    { namesTheStatus: /502/.test(rejected), requests },
+    { namesTheStatus: true, requests: 3 },
+  )
+})
+
+test('the check fails at once when the reviews are not found', async (t) => {
+  const reviews = inTurn(answer(404), () => Response.json([review()]))
+  const { rejected, requests } = await runOverReviews(t, reviews)
+  assert.deepEqual(
+    { namesTheStatus: /404/.test(rejected), requests },
+    { namesTheStatus: true, requests: 1 },
   )
 })
