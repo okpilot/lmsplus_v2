@@ -305,9 +305,10 @@ export const OPEN_PRACTICE_FUNCTIONS: ByReason = {
 }
 
 /**
- * The open functions with the rights of the owner that name answer data, without the staff
- * functions. `names` is the exact list of the names in the code. The reason says why a student with
- * a running supervised exam gets no answer data from them.
+ * The open functions with the rights of the owner that name answer data. `names` is the exact list
+ * of the names in the code. The reason says why a student with a running supervised exam gets no
+ * answer data from them. The reason of a staff function names the guard that refuses a student
+ * before the function reads answer data.
  */
 export const ANSWER_NAMES: Record<string, { reason: string; names: string }> = {
   'check_non_mc_answer(uuid,uuid,text,jsonb,jsonb,jsonb,uuid,integer)': {
@@ -322,13 +323,65 @@ export const ANSWER_NAMES: Record<string, { reason: string; names: string }> = {
     reason: 'grades an overdue attempt and ends it; gives the score and the number of answers',
     names: '_grade_, _score_graded_session, quiz_session_answers',
   },
+  'end_finished_attempt_misconduct(uuid,text)': {
+    reason: 'private.sitting_admin_guard refuses a student; returns nothing',
+    names: 'fsrs_cards, student_responses',
+  },
+  'get_admin_dashboard_kpis(integer)': {
+    reason:
+      'public.is_admin refuses a student; gives numbers and the weakest subject of the organisation',
+    names: 'student_responses',
+  },
+  'get_admin_dashboard_students(text,text,text,integer,integer)': {
+    reason: 'public.is_admin refuses a student; gives scores and counts for each student',
+    names: 'student_responses',
+  },
+  'get_admin_report_answer_keys(uuid)': {
+    reason: 'public.is_admin refuses a student; gives the answer keys of an ended attempt',
+    names: 'blanks_config, canonical_answer, diagram_config, ordering_items, quiz_session_answers',
+  },
+  'get_admin_report_correct_options(uuid)': {
+    reason: 'public.is_admin refuses a student; gives the answer keys of an ended attempt',
+    names: 'correct_option_id, quiz_session_answers',
+  },
+  'get_admin_weak_topics(integer)': {
+    reason: 'public.is_admin refuses a student; gives the average score for each topic',
+    names: 'student_responses',
+  },
   'get_daily_activity(uuid,integer)': {
     reason: 'only counts right and wrong answers for each day, without question ids',
     names: 'student_responses',
   },
+  'get_invigilation_report_answer_keys(uuid)': {
+    reason:
+      'private.invigilation_report_guard refuses a student; gives the answer keys of an ended attempt',
+    names:
+      'blanks_config, canonical_answer, correct_option_id, diagram_config, ordering_items, quiz_session_answers',
+  },
+  'get_question_authoring_fields(uuid)': {
+    reason:
+      'public.is_admin refuses a student; gives the answer key and the explanation of a question',
+    names:
+      'accepted_synonyms, blanks_config, canonical_answer, correct_option_id, dialog_template, explanation_',
+  },
   'get_restored_feedback(uuid)': {
     reason: 'gives feedback only in an open practice attempt, and refuses exam modes',
     names: '_answer_feedback, quiz_session_progress',
+  },
+  'list_invigilation_report_answers(uuid)': {
+    reason:
+      'private.invigilation_report_guard refuses a student; gives the answers of an ended attempt',
+    names: 'quiz_session_answers, selected_option',
+  },
+  'list_invigilation_report_questions(uuid,uuid[])': {
+    reason:
+      'private.invigilation_report_guard refuses a student; gives the questions and explanations of an ended attempt',
+    names: 'explanation_, quiz_session_answers',
+  },
+  'list_invigilation_roster(uuid,integer,integer)': {
+    reason:
+      'private.sitting_staff_guard refuses a student; gives the score and the number of answered questions of each attempt',
+    names: 'quiz_session_progress',
   },
   'list_my_internal_exam_history()': {
     reason: 'only counts the answered questions of each attempt',

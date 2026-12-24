@@ -24,7 +24,11 @@ const HINT = 'R-ASSESS-05: compare the line with the rule, then change live-exam
 const CLOSURE = `(( SELECT private.live_exam_mode() AS live_exam_mode) IS DISTINCT FROM 'internal_exam'::text)`
 const OWN_ROWS_CLOSURE = `((student_id <> ( SELECT auth.uid() AS uid)) OR ${CLOSURE})`
 
-/** One line for each relation that a client role can read, in whole or in one column. */
+/**
+ * One line for each relation that a client role can read, in whole or in one column. `closed` is
+ * about `authenticated`. `client-rights-catalog.serial.integration.test.ts` and CHK-DB-11 hold the
+ * rights of `anon`.
+ */
 const RELATIONS_SQL = `
 WITH readable AS (
   SELECT c.oid, c.relrowsecurity,
@@ -73,11 +77,9 @@ WHERE ${CLIENT_FUNCTION};`
 const ANSWER_TABLES_AND_COLUMNS =
   'quiz_session_progress|quiz_session_answers|student_responses|quiz_drafts|fsrs_cards|question_comments|explanation_|selected_option'
 
-const STAFF_SIGNATURES = Object.values(STAFF_FUNCTIONS).flat().map(quoted).join(', ')
-
 /**
- * One line for each function with the owner's rights that names answer data, does not call the
- * closure and is not for staff. The guard of a staff function refuses a student.
+ * One line for each function with the owner's rights that names answer data and does not call the
+ * closure.
  */
 const ANSWER_NAMES_SQL = `
 SELECT format('%s: names %s', p.oid::regprocedure, found.names)
@@ -86,7 +88,6 @@ FROM pg_proc p CROSS JOIN LATERAL (
   FROM regexp_matches(${CODE}, '(${KEY_NAMES}|${ANSWER_TABLES_AND_COLUMNS})', 'gi') m
 ) found
 WHERE ${CLIENT_FUNCTION} AND p.prosecdef AND NOT ${CALLS_CLOSURE}
-  AND p.oid::regprocedure::text NOT IN (${STAFF_SIGNATURES})
   AND found.names IS NOT NULL;`
 
 const RELATION_LINES = [
@@ -229,6 +230,7 @@ ${fn(
      private.live_exam_mode() */
   SELECT 'a' $$`,
 )}
+${fn('public.zz_names_only()', definer, "AS $$ SELECT 'private.live_exam_mode' $$")}
 ${fn('public.zz_listed(int)', definer, "AS $$ SELECT 'a' $$")}
 ${fn('public.zz_listed(text)', definer, "AS $$ SELECT 'a' $$")}
 ${fn('public.zz_visitor()', '', "AS $$ SELECT 'a' $$")}
@@ -257,6 +259,7 @@ ${FUNCTIONS_SQL}`)
       `not on the list: zz_invoker(): ${CALLER}`,
       `not on the list: zz_listed(text): ${DEFINER}`,
       `not on the list: zz_lost_call(): ${DEFINER}`,
+      `not on the list: zz_names_only(): ${DEFINER}`,
       `not on the list: zz_now_definer(): ${DEFINER}`,
       `not on the list: zz_visitor(): ${CALLER}`,
       `on the list, but gone: zz_comment_only(): ${CLOSES}`,
@@ -305,6 +308,28 @@ ${fn(
   SELECT 'a' $$`,
 )}
 ${fn(
+  'public.zz_comment_apostrophe()',
+  `AS $$
+  -- the student's quiz_session_answers
+  SELECT 'a' $$`,
+)}
+${fn(
+  'public.zz_marks_in_string()',
+  "AS $$ SELECT '--' || max(id::text) FROM public.quiz_session_answers $$",
+)}
+${fn(
+  'public.zz_marks_in_comment()',
+  `AS $$
+  -- /*
+  SELECT max(id::text) FROM public.quiz_session_answers
+  -- */
+  $$`,
+)}
+${fn(
+  'public.zz_between_comments()',
+  'AS $$ /* a */ SELECT max(id::text) FROM public.quiz_session_answers /* b */ $$',
+)}
+${fn(
   'public.zz_closes()',
   'AS $$ SELECT max(id::text) FROM public.quiz_session_answers WHERE private.live_exam_mode() IS NULL $$',
 )}
@@ -322,11 +347,15 @@ ${ANSWER_NAMES_SQL}`)
     ]
 
     expect(mismatches(found, [...ANSWER_NAME_LINES, ...listed])).toEqual([
+      'not on the list: delete_student_group(uuid): names quiz_session_answers',
       'not on the list: private.zz_private(): names quiz_session_answers',
       'not on the list: zz_atomic(): names quiz_session_answers',
+      'not on the list: zz_between_comments(): names quiz_session_answers',
       'not on the list: zz_capitals(): names correct_option_id',
       'not on the list: zz_each_word(): names explanation_, fsrs_cards, question_comments, quiz_drafts, quiz_session_answers, quiz_session_progress, selected_option, student_responses',
       'not on the list: zz_first(): names quiz_session_answers',
+      'not on the list: zz_marks_in_comment(): names quiz_session_answers',
+      'not on the list: zz_marks_in_string(): names quiz_session_answers',
       'not on the list: zz_new(): names quiz_session_answers',
       'not on the list: zz_one_less(): names quiz_session_answers',
       'not on the list: zz_one_more(): names quiz_session_answers, selected_option',
