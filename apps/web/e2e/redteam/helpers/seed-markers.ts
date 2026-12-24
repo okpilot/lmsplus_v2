@@ -235,3 +235,5 @@ export const E2E_REDTEAM_SJ_MARKER = '[E2E_REDTEAM_SJ]'
 export const E2E_REDTEAM_ADMIN_WRITES_MARKER = '[E2E_REDTEAM] admin-writes fixture'
 // admin direct exam configuration and stored file writes spec (Vectors TL, TM, TN): object file-name prefix.
 export const E2E_REDTEAM_TL_MARKER = 'e2e-redteam-tl-'
+// consents-notes-other-transports.spec.ts (Vectors TO, TP)
+export const E2E_REDTEAM_TRANSPORT_MARKER = '[E2E_REDTEAM_TRANSPORT]'
