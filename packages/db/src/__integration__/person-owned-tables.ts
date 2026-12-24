@@ -3,7 +3,7 @@ import { quoted } from './catalog-lines'
 /** A column with one of these names holds the owner. */
 export const OWNER_COLUMNS = ['student_id', 'user_id', 'actor_id', 'author_id']
 
-/** Person-owned tables that no owner column and no link shows. */
+/** Person-owned tables that are found by name. */
 export const NAMED_TABLES = ['users']
 
 /** A foreign key to the `id` of one of these tables shows an owner column. */

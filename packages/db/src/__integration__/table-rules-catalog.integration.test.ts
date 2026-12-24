@@ -121,14 +121,16 @@ WHERE NOT l.in_one AND l.columns <> 'deleted_by';`
 
 /**
  * The triggers that check each written row in an ordinary session, one line for INSERT and one for
- * UPDATE. The bits of `tgtype`: 1 is FOR EACH ROW, 4 is INSERT, 16 is UPDATE.
+ * UPDATE. The bits of `tgtype`: 1 is FOR EACH ROW, 4 is INSERT, 16 is UPDATE. An `UPDATE OF` trigger
+ * does not run when another BEFORE trigger changes its column.
  */
 const ROW_TRIGGERS_SQL = `
 SELECT format('%s.%s %s', c.relname, t.tgname, e.event)
 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
 JOIN (VALUES (4, 'INSERT'), (16, 'UPDATE')) e(bit, event) ON t.tgtype & e.bit <> 0
 WHERE c.relnamespace = 'public'::regnamespace AND t.tgenabled IN ('O', 'A')
-  AND t.tgtype & 1 <> 0 AND t.tgqual IS NULL;`
+  AND t.tgtype & 1 <> 0 AND t.tgqual IS NULL
+  AND (e.event = 'INSERT' OR t.tgattr::text = '');`
 
 function triggerFaults(rowTriggers: string[], { link, triggers }: KnownLink): string[] {
   if (!triggers) return []
@@ -263,7 +265,7 @@ ${OPEN_LINKS_SQL}`,
   it('are reported when the triggers that a listed link names do not check each written row', () => {
     const names = [
       ...['both', 'always', 'split', 'off', 'replica', 'absent', 'elsewhere', 'schema'],
-      ...['partly', 'insert_only', 'update_only', 'statement', 'when'],
+      ...['partly', 'insert_only', 'update_only', 'column_list', 'statement', 'when'],
     ]
     const child = (name: string) => `
 CREATE TABLE public.zz_tr_link_${name} (organization_id uuid,
@@ -293,6 +295,7 @@ CREATE TRIGGER zz_tr_check_schema BEFORE INSERT OR UPDATE ON private.zz_tr_link_
 ${trigger('partly')}
 ${trigger('insert_only', 'INSERT')}
 ${trigger('update_only', 'UPDATE')}
+${trigger('column_list', 'INSERT OR UPDATE OF a')}
 ${trigger('statement', 'INSERT OR UPDATE', 'STATEMENT')}
 ${trigger('when', 'INSERT OR UPDATE', 'ROW WHEN (NEW.a IS NOT NULL)')}
 ${OPEN_LINKS_SQL}`,
@@ -318,6 +321,7 @@ ${OPEN_LINKS_SQL}`,
       'zz_tr_check_gone does not check each row: zz_tr_link_partly (a) -> zz_tr_trigger_parent',
       'no trigger on UPDATE: zz_tr_link_insert_only (a) -> zz_tr_trigger_parent',
       'no trigger on INSERT: zz_tr_link_update_only (a) -> zz_tr_trigger_parent',
+      'no trigger on UPDATE: zz_tr_link_column_list (a) -> zz_tr_trigger_parent',
       'zz_tr_check_statement does not check each row: zz_tr_link_statement (a) -> zz_tr_trigger_parent',
       'zz_tr_check_when does not check each row: zz_tr_link_when (a) -> zz_tr_trigger_parent',
     ])

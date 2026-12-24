@@ -58,17 +58,23 @@ FROM pg_policies CROSS JOIN LATERAL ${PARTS} part
 WHERE ${WRITE_RULE} AND NOT ${namesCaller(usersTable)};`
 
 /** An admin acts in the own organisation only. */
-const OWN_ORGANISATION = `(organization_id = ( SELECT users.organization_id FROM users WHERE (users.id = ${CALLER})))`
+const ORGANISATION_TESTS = [
+  `(organization_id = ( SELECT users.organization_id FROM users WHERE (users.id = ${CALLER})))`,
+  `(organization_id IN ( SELECT u.organization_id FROM users u WHERE ((u.id = ${CALLER}) AND (u.deleted_at IS NULL))))`,
+]
 
-const ROLE_WITHOUT_ORGANISATION_SQL = `
+const IS_READ_RULE = "permissive = 'PERMISSIVE' AND cmd = 'SELECT'"
+
+const ADMIN_WITHOUT_ORGANISATION_SQL = `
 SELECT DISTINCT format('%s.%s', tablename, policyname)
 FROM pg_policies CROSS JOIN LATERAL ${PARTS} part
-WHERE schemaname = 'public' AND ${IS_WRITE_RULE}
+WHERE schemaname = 'public' AND ((${IS_WRITE_RULE}) OR (${IS_READ_RULE}))
   AND EXISTS (SELECT FROM pg_attribute a
               WHERE a.attrelid = format('%I.%I', schemaname, tablename)::regclass
                 AND a.attname = 'organization_id')
   AND strpos(${stored('part')}, ${quoted(ROLE_TEST)}) > 0
-  AND strpos(${stored('part')}, ${quoted(OWN_ORGANISATION)}) = 0;`
+  AND NOT EXISTS (SELECT FROM unnest(ARRAY[${quotedList(ORGANISATION_TESTS)}]) t(test)
+                  WHERE strpos(${stored('part')}, t.test) > 0);`
 
 /** The read rules on person-owned tables without a role test or an owner test. */
 const SHARED_READS = [
@@ -78,25 +84,20 @@ const SHARED_READS = [
   'quiz_session_answers.students_read_answers',
 ]
 
-const PERSON_OWNED = personOwnedSql(NAMED_TABLES, USER_TABLES)
-
-const IS_PERSON_READ = `schemaname = 'public' AND permissive = 'PERMISSIVE' AND cmd = 'SELECT'
-  AND tablename IN (SELECT name FROM person)`
-
 const readWithoutCallerSql = (usersTable: string) => `
-WITH RECURSIVE ${PERSON_OWNED}
+WITH RECURSIVE ${personOwnedSql(NAMED_TABLES, USER_TABLES)}
 SELECT format('%s.%s', tablename, policyname)
 FROM pg_policies CROSS JOIN LATERAL (SELECT ${DECIDING}) d(part)
-WHERE ${IS_PERSON_READ} AND NOT ${namesCaller(usersTable)};`
+WHERE schemaname = 'public' AND ${IS_READ_RULE}
+  AND tablename IN (SELECT name FROM person) AND NOT ${namesCaller(usersTable)};`
 
 const orNone = (expression: string) => `coalesce(${stored(expression)}, 'none')`
 
 /** A rule as `row-rules.known.ts` writes it. */
 const ROW_RULES_SQL = `
-WITH RECURSIVE ${PERSON_OWNED}
 SELECT format('%s.%s.%s %s %s USING %s WITH CHECK %s', schemaname, tablename, policyname, cmd,
               roles, ${orNone('qual')}, ${orNone('with_check')})
-FROM pg_policies WHERE (${WRITE_RULE}) OR (${IS_PERSON_READ});`
+FROM pg_policies WHERE (${WRITE_RULE}) OR (schemaname = 'public' AND ${IS_READ_RULE});`
 
 const ADMIN = '(select is_admin())'
 const ACTIVE = '(select private.is_active_user())'
@@ -219,33 +220,41 @@ ${writeWithoutCallerSql('objects')}`)
   })
 })
 
-describe('admin write rules on tables of an organisation', () => {
+describe('admin rules on tables of an organisation', () => {
   it("each limit the rows to the caller's organisation, in each expression with the role test", () => {
-    expect(linesOf(ROLE_WITHOUT_ORGANISATION_SQL)).toEqual([])
+    expect(linesOf(ADMIN_WITHOUT_ORGANISATION_SQL)).toEqual([])
   })
 
   it('are reported with the role test alone, or with another organisation test', () => {
     const own = `organization_id = (
       SELECT organization_id FROM users WHERE id = (select auth.uid()))`
+    const live = `organization_id IN (SELECT u.organization_id FROM users u
+      WHERE u.id = (select auth.uid()) AND u.deleted_at IS NULL)`
     const lines = linesOf(`
 ${TABLES_SQL}
 CREATE TABLE private.zz_wr_plain (organization_id uuid);
 ${rule('scoped', `FOR UPDATE USING (${ADMIN} AND ${own}) WITH CHECK (${own} AND ${ADMIN})`)}
 ${rule('owner', `FOR DELETE USING (${OWNER})`)}
 ${rule('gate', `AS RESTRICTIVE FOR DELETE USING (${ADMIN})`)}
-${rule('read', `FOR SELECT USING (${ADMIN})`)}
+${rule('live_write', `FOR DELETE USING (${ADMIN} AND ${live})`)}
+${rule('own_read', `FOR SELECT USING (${ADMIN} AND ${own})`)}
+${rule('live_read', `FOR SELECT USING (${ADMIN} AND ${live})`)}
+${rule('owner_read', `FOR SELECT USING (${OWNER})`)}
+${rule('read_gate', `AS RESTRICTIVE FOR SELECT USING (${ADMIN})`)}
+${rule('open_read', `FOR SELECT USING (${ADMIN})`)}
 ${rule('no_column', `FOR DELETE USING (${ADMIN})`, 'public.zz_wr_plain')}
 ${rule('other_schema', `FOR DELETE USING (${ADMIN})`, 'private.zz_wr_plain')}
 ${rule('open_using', `FOR UPDATE USING (${ADMIN}) WITH CHECK (${ADMIN} AND ${own})`)}
 ${rule('open_check', `FOR UPDATE USING (${ADMIN} AND ${own}) WITH CHECK (${ADMIN})`)}
 ${rule('open_insert', `FOR INSERT WITH CHECK (${ADMIN})`)}
 ${rule('any_organisation', `FOR DELETE USING (${ADMIN} AND organization_id IS NOT NULL)`)}
-${ROLE_WITHOUT_ORGANISATION_SQL}`)
+${ADMIN_WITHOUT_ORGANISATION_SQL}`)
 
     expect(lines).toEqual([
       'zz_wr_rows.zz_wr_any_organisation',
       'zz_wr_rows.zz_wr_open_check',
       'zz_wr_rows.zz_wr_open_insert',
+      'zz_wr_rows.zz_wr_open_read',
       'zz_wr_rows.zz_wr_open_using',
     ])
   })
@@ -285,7 +294,7 @@ ${readWithoutCallerSql('zz_wr_people')}`)
   })
 })
 
-describe('write rules, and read rules on person-owned tables', () => {
+describe('write rules, and read rules of public', () => {
   it('are exactly the listed ones', () => {
     expect(listMismatches(linesOf(ROW_RULES_SQL), KNOWN_ROW_RULES)).toEqual([])
   })
@@ -307,6 +316,7 @@ ${rule('gate', 'AS RESTRICTIVE FOR DELETE TO authenticated USING (enabled)')}
 ${rule('read_gate', 'AS RESTRICTIVE FOR SELECT TO authenticated USING (enabled)')}
 ${rule('plain_read', 'FOR SELECT TO authenticated USING (enabled)', 'public.zz_wr_plain')}
 ${rule('other_schema', 'FOR DELETE TO authenticated USING (true)', 'private.zz_wr_rows')}
+${rule('other_schema_read', 'FOR SELECT TO authenticated USING (true)', 'private.zz_wr_rows')}
 ${ROW_RULES_SQL}`)
     const listed = (name: string, rest = 'USING enabled WITH CHECK enabled') =>
       `public.zz_wr_rows.zz_wr_${name} UPDATE {authenticated} ${rest}`
@@ -322,6 +332,7 @@ ${ROW_RULES_SQL}`)
         listed('removed'),
       ]),
     ).toEqual([
+      'not on the list: public.zz_wr_plain.zz_wr_plain_read SELECT {authenticated} USING enabled WITH CHECK none',
       'not on the list: public.zz_wr_rows.zz_wr_check UPDATE {authenticated} USING enabled WITH CHECK (id IS NULL)',
       'not on the list: public.zz_wr_rows.zz_wr_command DELETE {authenticated} USING enabled WITH CHECK none',
       'not on the list: public.zz_wr_rows.zz_wr_no_expression SELECT {authenticated} USING none WITH CHECK none',
