@@ -61,6 +61,15 @@ superseded commit is cleared by a later review on HEAD.
 Its findings land after the pre-push gate has ended, so they are out of scope for this branch's
 review loop.
 
+### Unread files
+
+- `Unread files: none` is not a finding: no triage, no reply, no comment.
+- `Unread files: <paths>` is a `CHANGES_REQUESTED` verdict. An agent never dismisses it. The user reads
+  the files and dismisses it with a reason, or a new commit gets a new review that passes the
+  verdict check, which supersedes it (Decision 78). It gets no reply and no comment: a comment does not
+  clear it.
+- A red check on a `COMMENT` verdict clears by a new commit, or by a re-run within the limit of `.claude/commands/automerge.md` § Merge policy.
+
 ## Handling Results
 
 ### DO

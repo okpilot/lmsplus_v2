@@ -28,7 +28,7 @@ Reply directly to all CI reviewer (`github-actions[bot]`) review comments on the
    - Keep replies concise — one sentence describing the fix
    - If the finding was skipped, explain why (e.g., "False positive — the guard already exists at line X")
 
-5. For **CI verdict lines after the `<!-- claude-review-verdict -->` marker with no inline thread (including `Not reviewed:`)** (in the review body from step 3, not addressable inline), post a single **general PR comment** that addresses all of them:
+5. For **CI verdict lines after the `<!-- claude-review-verdict -->` marker with no inline thread (not an `Unread files:` line: `.claude/skills/review-gate/agent-review-triage.md` § Unread files)** (in the review body from step 3, not addressable inline), post a single **general PR comment** that addresses all of them:
    ```bash
    gh api repos/{owner}/{repo}/issues/NUMBER/comments \
      -f body="## Addressing review verdict findings
