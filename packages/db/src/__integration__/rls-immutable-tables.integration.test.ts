@@ -7,7 +7,7 @@ import { seedQuestions, seedReferenceData } from './seed'
 import { createTestOrg, createTestUser, getAdminClient, getAuthenticatedClient } from './setup'
 
 /**
- * mig 20260925000300 revokes INSERT/UPDATE/DELETE on these three tables from
+ * mig 20260925000300 revokes INSERT/UPDATE/DELETE on these tables from
  * `authenticated`, so a student write is now rejected at the privilege layer
  * (42501) before RLS is ever evaluated. We assert the error code AND verify
  * data is unchanged, since a code alone doesn't prove the row survived.
@@ -18,6 +18,7 @@ describe('RLS: immutable tables', () => {
 
   let orgId: string
   let studentClient: SupabaseClient
+  let studentId: string
   let sessionId: string
   let questionIds: string[]
   let refs: Awaited<ReturnType<typeof seedReferenceData>>
@@ -39,7 +40,7 @@ describe('RLS: immutable tables', () => {
     })
     userIds.push(adminUserId)
 
-    const studentId = await createTestUser({
+    studentId = await createTestUser({
       admin,
       orgId,
       email: `student-immut-${suffix}@test.local`,
@@ -236,5 +237,59 @@ describe('RLS: immutable tables', () => {
       .eq('id', eventId)
     expect(afterErr).toBeNull()
     expect(after).toHaveLength(1)
+  })
+
+  describe('user_consents', () => {
+    async function consentRows() {
+      const { data, error } = await admin.from('user_consents').select('*').eq('user_id', studentId)
+      expect(error).toBeNull()
+      return data ?? []
+    }
+
+    beforeAll(async () => {
+      const { error } = await studentClient.rpc('record_consent', {
+        p_document_type: 'terms_of_service',
+        p_document_version: 'v-immut',
+        p_accepted: true,
+        p_ip_address: null,
+        p_user_agent: null,
+      })
+      expect(error).toBeNull()
+    })
+
+    it.each([
+      [
+        'INSERT',
+        // The row rule refuses an insert with the same code, so only the message shows the missing right.
+        { code: '42501', message: 'permission denied for table user_consents' },
+        () =>
+          studentClient.from('user_consents').insert({
+            user_id: studentId,
+            document_type: 'privacy_policy',
+            document_version: 'v-immut',
+            accepted: true,
+          }),
+      ],
+      [
+        'UPDATE',
+        { code: '42501' },
+        () =>
+          studentClient.from('user_consents').update({ accepted: false }).eq('user_id', studentId),
+      ],
+      [
+        'DELETE',
+        { code: '42501' },
+        () => studentClient.from('user_consents').delete().eq('user_id', studentId),
+      ],
+    ])('cannot %s user_consents (rows unchanged)', async (_command, refusal, write) => {
+      const before = await consentRows()
+      expect(before).toHaveLength(1)
+      expect(before[0]).toMatchObject({ document_type: 'terms_of_service', accepted: true })
+
+      const { error } = await write()
+      expect(error).toMatchObject(refusal)
+
+      expect(await consentRows()).toEqual(before)
+    })
   })
 })

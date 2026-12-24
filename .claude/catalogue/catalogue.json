@@ -56,7 +56,11 @@
         "R-ORG-03",
         "R-ORG-04",
         "R-ORG-07",
+        "R-PRIV-01",
         "R-PRIV-02",
+        "R-PRIV-05",
+        "R-PRIV-07",
+        "R-REC-01",
         "R-REC-02",
         "R-REC-04",
         "R-REC-05"
@@ -1413,7 +1417,7 @@
       "file": ".claude/skills/security/privacy-rules.md",
       "line": 7,
       "checkStatus": "existing",
-      "checks": ["CHK-DB-11"],
+      "checks": ["CHK-DB-03", "CHK-DB-11"],
       "tags": ["personal-data", "security"]
     },
     {
@@ -1453,7 +1457,7 @@
       "file": ".claude/skills/security/privacy-rules.md",
       "line": 62,
       "checkStatus": "existing",
-      "checks": ["CHK-DB-11"],
+      "checks": ["CHK-DB-03", "CHK-DB-11"],
       "tags": ["personal-data", "security"]
     },
     {
@@ -1472,8 +1476,8 @@
       "rule": "Today no job deletes or anonymises personal data, also not after an account is deactivated. No such job is built without a decision of the product owner.",
       "file": ".claude/skills/security/privacy-rules.md",
       "line": 88,
-      "checkStatus": "not mechanisable",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["personal-data", "security"]
     },
     {
@@ -1493,7 +1497,7 @@
       "file": ".claude/skills/supabase-rls/record-rules.md",
       "line": 7,
       "checkStatus": "existing",
-      "checks": ["CHK-DB-11"],
+      "checks": ["CHK-DB-03", "CHK-DB-11"],
       "tags": ["personal-data", "security"]
     },
     {
