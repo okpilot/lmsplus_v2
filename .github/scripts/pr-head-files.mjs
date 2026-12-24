@@ -11,8 +11,10 @@
 //
 // Usage: GH_TOKEN=<token> REPO=<owner/repo> PR_NUMBER=<n> HEAD_SHA=<sha> \
 //          node .github/scripts/pr-head-files.mjs
-// Exit:  0 = ran to completion — a failed head-copy request is recorded in INDEX.txt, not fatal
-//        1 = the files list could not be fetched, or a patch copy or INDEX.txt not written
+// Exit:  0 = ran to completion. INDEX.txt records as `not-fetched` a head copy that does not exist
+//            (404, submodule, directory) or has an unsafe path.
+//        1 = the files list or another head copy could not be fetched, or a copy or INDEX.txt
+//            not written
 
 import { appendFile, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -116,7 +118,8 @@ async function fetchHeadCopy({ repo, path, ref, token, file }) {
     `https://api.github.com/repos/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${ref}`,
     { token, accept: 'application/vnd.github.raw', read: readRaw },
   )
-  if (!ok) return { path, fetched: false, reason: `http ${status}` }
+  if (status === 404) return { path, fetched: false, reason: 'http 404' }
+  if (!ok) throw new Error(`http ${status}`)
   if (body === null) {
     return { path, fetched: false, reason: 'not a plain file (submodule or directory)' }
   }
@@ -124,11 +127,12 @@ async function fetchHeadCopy({ repo, path, ref, token, file }) {
   return { path, fetched: true, file }
 }
 
-async function tryFetch(opts) {
+/** `fetchHeadCopy` with the path in each error, as a JSON string: the PR controls the path. */
+async function fetchNamed(opts) {
   try {
     return await fetchHeadCopy(opts)
   } catch (err) {
-    return { path: opts.path, fetched: false, reason: `error: ${err.message}` }
+    throw new Error(`head copy ${JSON.stringify(opts.path)}: ${err.message}`, { cause: err })
   }
 }
 
@@ -155,7 +159,7 @@ async function fetchAll(files, opts) {
     const file = join(FILES_DIR, String(i + 1))
     const result = reason
       ? { path, fetched: false, reason }
-      : await tryFetch({ ...opts, path, file })
+      : await fetchNamed({ ...opts, path, file })
     await appendLine(indexLine({ ...result, previous }))
   }
 }

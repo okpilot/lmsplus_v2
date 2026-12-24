@@ -561,10 +561,16 @@ test('the review job records its start and fails an unread file before older ver
     if (steps[check].unsupported.includes('continue-on-error')) {
       misses.push('the check step has continue-on-error')
     }
-    for (const name of ['GH_TOKEN', 'REPO', 'PR_NUMBER', 'HEAD_SHA', 'RUN_STARTED_AT']) {
-      if (!new RegExp(`^\\s*${name}:`, 'm').test(steps[check].env)) {
-        misses.push(`the check step has no env ${name}`)
-      }
+    const env = steps[check].env.split('\n').map((line) => line.trim())
+    for (const [name, value] of [
+      ['GH_TOKEN', 'github.token'],
+      ['REPO', 'github.repository'],
+      ['PR_NUMBER', 'github.event.pull_request.number'],
+      ['HEAD_SHA', 'github.event.pull_request.head.sha'],
+      ['RUN_STARTED_AT', 'env.RUN_STARTED_AT'],
+    ]) {
+      const line = `${name}: \${{ ${value} }}`
+      if (!env.includes(line)) misses.push(`the check step lacks the env "${line}"`)
     }
   }
 
@@ -632,6 +638,15 @@ test('a failed copy of the changes stops the job before the review runs', async 
       reviewIf: condition,
     },
   )
+})
+
+test('the review job checks out the current tip of the base branch', async () => {
+  const text = await readFile(WORKFLOW, 'utf8')
+  const at = text.indexOf('- uses: actions/checkout@')
+  assert.notEqual(at, -1, 'the workflow has no checkout step')
+  const step = text.slice(at).split(/\n {6}- /)[0]
+  assert.match(step, /^\s*ref: \$\{\{ github\.event\.pull_request\.base\.ref \}\}\s*(#.*)?$/m)
+  assert.ok(!text.includes('base.sha'), 'the workflow still names base.sha')
 })
 
 test('a comment verdict over an unread file fails with no extra warning', async () => {

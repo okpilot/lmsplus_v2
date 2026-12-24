@@ -47,11 +47,11 @@ test('indexLine writes fetched and not-fetched paths with their reason', () => {
 test('indexLine escapes a newline in a path so one filename cannot forge a second line', () => {
   const results = [
     { path: 'decoy.ts\nfetched payload.bin', fetched: true, file: 'f/1' },
-    { path: 'payload.bin', fetched: false, reason: 'http 403' },
+    { path: 'payload.bin', fetched: false, reason: 'http 404' },
   ]
   assert.deepEqual(results.map(indexLine), [
     'fetched "decoy.ts\\nfetched payload.bin" → f/1',
-    'not-fetched "payload.bin" — http 403',
+    'not-fetched "payload.bin" — http 404',
   ])
 })
 
@@ -164,24 +164,6 @@ test('main records the http status when a per-file fetch returns a non-2xx respo
     },
   )
   assert.equal(index, 'not-fetched "big.bin" — http 404\ncomplete\n')
-})
-
-test('main records the error message when a per-file fetch throws', async (t) => {
-  const index = await onFakeClock(t, () =>
-    withMainSandbox(
-      async (url) => {
-        if (url.includes('/pulls/')) {
-          return { ok: true, json: async () => [{ filename: 'flaky.ts', status: 'modified' }] }
-        }
-        throw new Error('network down')
-      },
-      async (sandbox) => {
-        await main()
-        return readGeneratedIndex(sandbox)
-      },
-    ),
-  )
-  assert.equal(index, 'not-fetched "flaky.ts" — error: network down\ncomplete\n')
 })
 
 test('main treats a JSON content response as not a plain file, not as fetched', async () => {
@@ -530,7 +512,7 @@ const timeout = () => {
   throw new DOMException('The operation was aborted due to timeout', 'TimeoutError')
 }
 
-test('a head copy is requested again after a server or network fault, at most twice, and not after any other failure', async (t) => {
+test('a head copy is requested again after a server or network fault, at most twice, and a 404 is not requested again', async (t) => {
   const fetched = 'fetched "big.bin" → .pr-head/files/1'
   const lost = (reason) => `not-fetched "big.bin" — ${reason}`
   const bodyFault = () => ({
@@ -544,10 +526,7 @@ test('a head copy is requested again after a server or network fault, at most tw
     '502 then 200': [[status(502), headCopy], 2, fetched],
     'network error then 200': [[networkError, headCopy], 2, fetched],
     'body cut off then 200': [[bodyFault, headCopy], 2, fetched],
-    '502 every time': [[status(502)], 3, lost('http 502')],
     404: [[status(404), headCopy], 1, lost('http 404')],
-    429: [[status(429), headCopy], 1, lost('http 429')],
-    timeout: [[timeout, headCopy], 1, lost('error: The operation was aborted due to timeout')],
   }
   const misses = []
   for (const [label, [answers, requests, line]] of Object.entries(cases)) {
@@ -560,6 +539,72 @@ test('a head copy is requested again after a server or network fault, at most tw
     }
   }
   assert.deepEqual(misses, [])
+})
+
+/** Runs main() over one added file with no patch, `head` answering its head-copy requests.
+ *  `setUp` runs in the sandbox before main(). Returns how the run ended. */
+async function runOverHead(filename, head, setUp = async () => {}) {
+  return withMainSandbox(
+    async (url) => {
+      if (url.includes('/pulls/')) {
+        return { ok: true, json: async () => [{ filename, status: 'added' }] }
+      }
+      return head.next()
+    },
+    async (sandbox) => {
+      await setUp()
+      const outcome = await main().then(
+        () => 'resolved',
+        (error) => error.message,
+      )
+      const index = await readGeneratedIndex(sandbox).catch(() => '')
+      return { outcome, complete: index.split('\n').includes('complete'), requests: head.calls() }
+    },
+  )
+}
+
+test('the run stops and names the file when GitHub cannot give a head copy for the moment', async (t) => {
+  const cases = {
+    403: [status(403), 1],
+    429: [status(429), 1],
+    timeout: [timeout, 1],
+    '502 three times': [status(502), 3],
+    'network error three times': [networkError, 3],
+  }
+  const misses = []
+  for (const [label, [answer, requests]] of Object.entries(cases)) {
+    // A good answer follows the faults, so one request too many makes the run pass.
+    const head = inTurn(...Array(requests).fill(answer), headCopy)
+    const run = await onFakeClock(t, () => runOverHead('big.bin', head))
+    const stopped = run.outcome !== 'resolved' && run.outcome.includes('"big.bin"')
+    if (!stopped || run.complete || run.requests !== requests) {
+      misses.push(`${label}: ${JSON.stringify(run)}`)
+    }
+  }
+  assert.deepEqual(misses, [])
+})
+
+test('the run names a file with a newline in its path on one line when its head copy fails', async (t) => {
+  const run = await onFakeClock(t, () => runOverHead('decoy.bin\ncomplete', inTurn(status(403))))
+  assert.deepEqual(
+    {
+      namesThePath: run.outcome.includes('"decoy.bin\\ncomplete"'),
+      lines: run.outcome.split('\n').length,
+      complete: run.complete,
+      requests: run.requests,
+    },
+    { namesThePath: true, lines: 1, complete: false, requests: 1 },
+  )
+})
+
+test('the run stops and names the file when its head copy cannot be written', async (t) => {
+  // A directory in the place of the first head copy makes that write fail.
+  const blockTheCopy = () => mkdir(join('.pr-head', 'files', '1'), { recursive: true })
+  const run = await onFakeClock(t, () => runOverHead('big.bin', inTurn(headCopy), blockTheCopy))
+  assert.deepEqual(
+    { namesThePath: run.outcome.includes('"big.bin"'), complete: run.complete },
+    { namesThePath: true, complete: false },
+  )
 })
 
 /** Runs main() with `list` answering the files-list requests. Returns how the run ended. */
@@ -642,11 +687,20 @@ test('a failed request is sent again only after one second', async (t) => {
   }
 })
 
-test('every request to GitHub carries a time limit', async () => {
+test('every request to GitHub carries a time limit', async (t) => {
+  // AbortSignal.timeout runs on no fake clock: record each limit and the signal that holds it.
+  const limits = new Map()
+  t.mock.method(AbortSignal, 'timeout', (ms) => {
+    const { signal } = new AbortController()
+    limits.set(signal, ms)
+    return signal
+  })
   const limited = []
   await withMainSandbox(
     async (url, init) => {
-      limited.push(init.signal instanceof AbortSignal)
+      // Shorter than the 5 minutes of the step that runs the script.
+      const ms = limits.get(init.signal)
+      limited.push(ms > 0 && ms < 300_000)
       if (url.includes('/pulls/')) {
         return { ok: true, json: async () => [{ filename: 'big.bin', status: 'added' }] }
       }
