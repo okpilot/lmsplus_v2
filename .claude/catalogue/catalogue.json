@@ -506,6 +506,16 @@
       "enforces": []
     },
     {
+      "id": "CHK-TEST-05",
+      "description": "Fails CI when a unit test fails or the coverage is below its limit",
+      "file": ".github/workflows/ci.yml#job:unit-tests",
+      "kind": "workflow-job",
+      "runs": [".github/workflows/ci.yml#job:unit-tests"],
+      "tests": [],
+      "tags": ["tests"],
+      "enforces": []
+    },
+    {
       "id": "CHK-UI-01",
       "description": "Blocks hard-coded colours and values that bypass the design tokens",
       "file": ".claude/hooks/check-design-tokens.mjs",

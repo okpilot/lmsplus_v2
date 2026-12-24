@@ -605,6 +605,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Check-id: CHK-TEST-05 — Fails CI when a unit test fails or the coverage is below its limit
   unit-tests:
     name: Unit Tests
     needs: unit-shard
