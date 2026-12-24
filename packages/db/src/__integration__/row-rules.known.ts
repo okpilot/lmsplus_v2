@@ -54,6 +54,7 @@ export const KNOWN_ROW_RULES = [
   'public.internal_exam_codes.admin_read_org_codes PERMISSIVE SELECT {authenticated} USING (( SELECT is_admin() AS is_admin) AND (organization_id IN ( SELECT u.organization_id FROM users u WHERE ((u.id = ( SELECT auth.uid() AS uid)) AND (u.deleted_at IS NULL))))) WITH CHECK none',
   'public.organizations.tenant_isolation PERMISSIVE SELECT {public} USING (id = ( SELECT users.organization_id FROM users WHERE (users.id = ( SELECT auth.uid() AS uid)))) WITH CHECK none',
   'public.question_banks.tenant_isolation PERMISSIVE SELECT {public} USING ((organization_id = ( SELECT users.organization_id FROM users WHERE (users.id = ( SELECT auth.uid() AS uid)))) AND (deleted_at IS NULL)) WITH CHECK none',
+  // #2228
   'public.question_comments.question_comments_delete_admin PERMISSIVE DELETE {public} USING ( SELECT is_admin() AS is_admin) WITH CHECK none',
   'public.question_comments.question_comments_delete_own PERMISSIVE DELETE {public} USING ((user_id = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.id = ( SELECT auth.uid() AS uid)) AND (u.deleted_at IS NULL))))) WITH CHECK none',
   'public.question_comments.question_comments_insert PERMISSIVE INSERT {public} USING none WITH CHECK ((user_id = ( SELECT auth.uid() AS uid)) AND (deleted_at IS NULL) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.id = ( SELECT auth.uid() AS uid)) AND (u.deleted_at IS NULL)))))',

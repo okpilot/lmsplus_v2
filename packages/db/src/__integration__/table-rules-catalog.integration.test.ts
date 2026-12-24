@@ -93,9 +93,15 @@ const KNOWN_LINKS: KnownLink[] = [
   'student_responses (question_id) -> questions',
   'student_responses (session_id) -> quiz_sessions',
   'student_responses (student_id) -> users',
-  'user_identity_changes (changed_by) -> users',
-  'user_identity_changes (user_id) -> users',
 ].map((link) => ({ link }))
+
+/** Newer than R-ORG-07; #2352 repairs them. */
+const LINKS_TO_REPAIR: KnownLink[] = [
+  { link: 'user_identity_changes (changed_by) -> users' },
+  { link: 'user_identity_changes (user_id) -> users' },
+]
+
+const LISTED_LINKS = [...KNOWN_LINKS, ...LINKS_TO_REPAIR]
 
 /** The links between two organisation tables that do not pair `organization_id` with itself. */
 const OPEN_LINKS_SQL = `
@@ -221,7 +227,7 @@ ${STANDARD_COLUMNS_SQL}`)
 
 describe('links between two organisation tables', () => {
   it('stay inside one organisation by their key, or are a listed link', () => {
-    expect(linkFaults(linesOfEach(OPEN_LINKS_SQL, ROW_TRIGGERS_SQL), KNOWN_LINKS)).toEqual([])
+    expect(linkFaults(linesOfEach(OPEN_LINKS_SQL, ROW_TRIGGERS_SQL), LISTED_LINKS)).toEqual([])
   })
 
   it('are reported when the key does not pair the organisation, or when a listed one is gone', () => {
@@ -251,7 +257,7 @@ ${OPEN_LINKS_SQL}`,
     )
 
     expect(
-      linkFaults(found, [...KNOWN_LINKS, { link: 'zz_tr_removed (a) -> zz_tr_parent' }]),
+      linkFaults(found, [...LISTED_LINKS, { link: 'zz_tr_removed (a) -> zz_tr_parent' }]),
     ).toEqual([
       'not on the list: zz_tr_crossed (organization_id, a) -> zz_tr_parent',
       'not on the list: zz_tr_deleted_by_pair (deleted_by, a) -> zz_tr_parent',
@@ -312,7 +318,7 @@ ${OPEN_LINKS_SQL}`,
       }),
     )
 
-    expect(linkFaults(found, [...KNOWN_LINKS, ...listed])).toEqual([
+    expect(linkFaults(found, [...LISTED_LINKS, ...listed])).toEqual([
       'zz_tr_check_off does not check each row: zz_tr_link_off (a) -> zz_tr_trigger_parent',
       'zz_tr_check_replica does not check each row: zz_tr_link_replica (a) -> zz_tr_trigger_parent',
       'zz_tr_check_absent does not check each row: zz_tr_link_absent (a) -> zz_tr_trigger_parent',
