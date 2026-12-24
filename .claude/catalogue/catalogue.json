@@ -49,6 +49,7 @@
         "R-ASSESS-04",
         "R-ASSESS-06",
         "R-FN-02",
+        "R-FN-04",
         "R-FN-09",
         "R-MODEL-01",
         "R-MODEL-02",
@@ -991,8 +992,8 @@
       "rule": "A new, rewritten or extended definer function in a function family calls the family guard and uses the family's error token. A guard that a sibling has and this one lacks is a defect. A new guard class goes to every function of the family at once.",
       "file": ".claude/skills/supabase-rls/SKILL.md",
       "line": 241,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["database"]
     },
     {

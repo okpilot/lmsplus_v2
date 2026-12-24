@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { GUARD_GROUPS } from './definer-guards.known'
 import { psql } from './psql'
 
 /**
  * Every SECURITY DEFINER function in schema `public` or `private` that `authenticated` can call
- * refuses a caller with no sign-in and a deactivated caller (#2251). Trigger and extension functions
- * are excluded.
+ * refuses a caller with no sign-in and a deactivated caller (#2251), each with the exact text of its
+ * group in `GUARD_GROUPS` (R-FN-04). Trigger and extension functions are excluded.
  * Limits: one set of arguments for each function, NULL unless ARGS names it. This proves no
  * organisation scope, owner scope or result.
  */
@@ -41,18 +42,13 @@ const ANSWERS_NOTHING = ['private.accessible_subject_ids', LIVE_EXAM]
  */
 const ANSWERS_DEACTIVATED = [LIVE_EXAM]
 
-const NOT_LOGGED_IN = /^not[ _]authenticated$/i
+type Refusal = { nobody: string; deactivated: string }
 
-/** Whole messages: a message that holds an id never matches. */
-const REFUSALS = [
-  'user_not_found_or_inactive',
-  'user not found or inactive',
-  'User not found',
-  'admin_not_found',
-  'not_admin',
-  'not_staff',
-  'forbidden',
-]
+const REFUSALS = new Map(
+  GUARD_GROUPS.flatMap(({ refusal, members }) =>
+    refusal ? members.map((key): [string, Refusal] => [key, refusal]) : [],
+  ),
+)
 
 const MARKER = 'caller-refusal-probe'
 const CONTROL = 'caller_refusal_control_'
@@ -70,12 +66,34 @@ const PUBLIC_CONTROLS: Record<string, string> = {
   no_active_check: LOGIN_CHECK,
   no_active_check_echoes_id: `${LOGIN_CHECK} RAISE EXCEPTION 'user % not found', auth.uid();`,
   refuses_active_too: `${LOGIN_CHECK} RAISE EXCEPTION 'forbidden';`,
+  other_spelling: `${LOGIN_CHECK} IF NOT ${IS_ACTIVE} THEN RAISE EXCEPTION 'user not found or inactive'; END IF;`,
+  other_login_spelling: `IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not authenticated'; END IF; ${ACTIVE_CHECK}`,
 }
 
 const PRIVATE_CONTROLS: Record<string, string> = {
   private_green: `${LOGIN_CHECK} ${ACTIVE_CHECK}`,
   private_no_login_check: ACTIVE_CHECK,
 }
+
+/** The texts that the raising controls must give. `forbidden` leaves only the active caller to report. */
+const CONTROL_REFUSAL = {
+  nobody: 'not_authenticated',
+  deactivated: 'user_not_found_or_inactive',
+}
+const CONTROL_REFUSALS = new Map<string, Refusal>([
+  ...Object.keys(PUBLIC_CONTROLS).map((name): [string, Refusal] => [
+    `public.${CONTROL}${name}`,
+    CONTROL_REFUSAL,
+  ]),
+  ...Object.keys(PRIVATE_CONTROLS).map((name): [string, Refusal] => [
+    `private.${CONTROL}${name}`,
+    CONTROL_REFUSAL,
+  ]),
+  [
+    `public.${CONTROL}refuses_active_too`,
+    { nobody: 'not_authenticated', deactivated: 'forbidden' },
+  ],
+])
 
 /** The caller's own `users` row, with no filter on deleted rows: answers active and deactivated callers. */
 const ANSWERS_ITS_OWN_ROW = 'RETURN QUERY SELECT u.id FROM users u WHERE u.id = auth.uid();'
@@ -194,8 +212,8 @@ function probe(): Fn[] {
 
 const keyOf = ({ schema, name }: Fn) => `${schema}.${name}`
 
-/** The callers that get a wrong answer: not refused, or an active caller without its answer. */
-function admitted(fn: Fn): Caller[] {
+/** The callers that get a wrong answer: not refused with the text of `refusals`, or no answer for the active caller. */
+function admitted(fn: Fn, refusals = REFUSALS): Caller[] {
   const { outcomes } = fn
   const key = keyOf(fn)
   const { nobody, deactivated, active } = outcomes
@@ -218,10 +236,11 @@ function admitted(fn: Fn): Caller[] {
     if (active.raised || empty(active)) callers.push('active')
     return callers
   }
+  const expected = refusals.get(key)
   const callers: Caller[] = []
-  if (!nobody.raised || !NOT_LOGGED_IN.test(nobody.text)) callers.push('nobody')
+  if (!nobody.raised || nobody.text !== expected?.nobody) callers.push('nobody')
   const sameAsActive = active.raised && active.text === deactivated.text
-  if (!deactivated.raised || !REFUSALS.includes(deactivated.text) || sameAsActive) {
+  if (!deactivated.raised || deactivated.text !== expected?.deactivated || sameAsActive) {
     callers.push('deactivated')
   }
   return callers
@@ -239,19 +258,24 @@ describe('SECURITY DEFINER functions in public and private that authenticated ca
   const controls = all.filter((fn) => fn.name.startsWith(CONTROL))
   const live = all.filter((fn) => !fn.name.startsWith(CONTROL))
 
-  it('refuse a caller with no sign-in and a deactivated caller', () => {
+  it('refuse a caller with no sign-in and a deactivated caller, each with the listed text', () => {
     expect(live.length).toBeGreaterThan(0)
     expect(live.flatMap(describeFailures)).toEqual([])
   })
 
-  it('are reported for the right caller when a check is missing', () => {
-    const reported = controls.map((fn) => [fn.name.slice(CONTROL.length), admitted(fn)])
+  it('are reported for the right caller when a check is missing or its text differs', () => {
+    const reported = controls.map((fn) => [
+      fn.name.slice(CONTROL.length),
+      admitted(fn, CONTROL_REFUSALS),
+    ])
     expect(Object.fromEntries(reported)).toEqual({
       green: [],
       no_login_check: ['nobody'],
       no_active_check: ['deactivated'],
       no_active_check_echoes_id: ['deactivated'],
       refuses_active_too: ['deactivated'],
+      other_spelling: ['deactivated'],
+      other_login_spelling: ['nobody'],
       private_green: [],
       private_no_login_check: ['nobody'],
       private_answers_nothing: [],
@@ -262,13 +286,14 @@ describe('SECURITY DEFINER functions in public and private that authenticated ca
     })
   })
 
-  it('include each function that has an exception in this file', () => {
+  it('include each function that has an exception in this file or a listed text', () => {
     const keys = new Set(live.map(keyOf))
     const listed = [
       ...Object.keys(ARGS),
       ...ANSWERS_FALSE,
       ...ANSWERS_NOTHING,
       ...ANSWERS_DEACTIVATED,
+      ...REFUSALS.keys(),
     ]
     expect(listed.filter((key) => !keys.has(key))).toEqual([])
   })
