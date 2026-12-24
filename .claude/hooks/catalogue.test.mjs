@@ -109,14 +109,18 @@ const listFiles = { '.claude/skills/db/SKILL.md': RULE_BLOCK, '.github/workflows
 // AC12
 // MUTATION: the build blocks on every input, or the catalogue file is not written, or the no-term branch is skipped, so an empty term prints every item
 // GROUP: catalogue-always-blocks, build-not-written, q-no-term-lists-no-categories
-test('q with no term or a blank term lists each category on stdout and exits 0', () =>
+test('q with no term or a blank term lists each category, then the count of each database kind', () =>
   withRepo(
     (r) => {
       assert.equal(r.run(['build']).status, 0)
       for (const args of [['q'], ['q', '']]) {
         const res = split(r, args)
         assert.equal(res.status, 0, res.err)
-        assert.deepEqual(lines(res.out), [HEADER, ...CATEGORY_LINES])
+        const out = lines(res.out)
+        assert.deepEqual(out.slice(0, 4), [HEADER, ...CATEGORY_LINES])
+        const kinds = out.slice(4).join('\n')
+        assert.match(kinds, /^\W*tables?\b\D*\b1\b/im)
+        assert.match(kinds, /^\W*functions?\b\D*\b1\b/im)
       }
     },
     { files: listFiles },
