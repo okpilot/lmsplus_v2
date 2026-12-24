@@ -1,6 +1,6 @@
 import { randomCode } from '../../helpers/code-gen'
 import { createSittingRpc, insertEntry, insertMarkedSubject } from './exam-sitting-seed'
-import { saveAndFinish } from './finish-session'
+import { type SeedAnswer, saveAndFinish } from './finish-session'
 import type { VoidedAttemptFixture } from './voided-finished-attempt'
 
 export type McQuestion = { id: string; key: string; subjectId: string }
@@ -41,12 +41,14 @@ export async function pickMcQuestions(f: VoidedAttemptFixture): Promise<McQuesti
 
 /**
  * An internal-exam attempt in a live exam sitting that the student saves and finishes through the
- * database functions: `right` answered right, `wrong` answered wrong.
+ * database functions: `right` answered right, `wrong` answered wrong. `answers` replaces the two
+ * default option answers, for other question types.
  */
 export async function gradedAttempt(
   f: VoidedAttemptFixture,
   right: McQuestion,
   wrong: McQuestion,
+  answers?: SeedAnswer[],
 ): Promise<GradedAttempt> {
   const sid = await createSittingRpc(f.orgAdmin, f.insId)
   f.track.sittingIds.push(sid)
@@ -93,10 +95,11 @@ export async function gradedAttempt(
   })
   if (code.error) throw new Error(`code: ${code.error.message}`)
   const wrongOption = wrong.key === 'a' ? 'b' : 'a'
-  const fin = await saveAndFinish(f.stu, sessionId, [
+  const given = answers ?? [
     { question_id: right.id, answer: { selected_option_id: right.key } },
     { question_id: wrong.id, answer: { selected_option_id: wrongOption } },
-  ])
+  ]
+  const fin = await saveAndFinish(f.stu, sessionId, given)
   if (fin.error) throw new Error(`finish_quiz_session: ${fin.error.message}`)
   return {
     sessionId,
