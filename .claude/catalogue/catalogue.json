@@ -417,7 +417,7 @@
       "runs": [".github/workflows/secret-scan.yml#job:gitleaks"],
       "tests": [],
       "tags": ["security"],
-      "enforces": ["R-SECRET-01"]
+      "enforces": ["R-SECRET-01", "R-SECRET-02"]
     },
     {
       "id": "CHK-SEC-03",
@@ -513,7 +513,7 @@
       "runs": [".github/workflows/ci.yml#job:unit-tests"],
       "tests": [],
       "tags": ["tests"],
-      "enforces": []
+      "enforces": ["R-AUTH-01", "R-AUTH-06", "R-SECRET-02"]
     },
     {
       "id": "CHK-UI-01",
@@ -786,8 +786,8 @@
       "rule": "The request gate sends a signed-out visitor of an app page to the start page. It checks no role and reads no user record, so it never counts as the check of a page or an endpoint. Each redirect that it builds carries the refreshed sign-in cookies and the no-cache headers.",
       "file": ".claude/skills/security/sign-in-rules.md",
       "line": 9,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-TEST-05"],
       "tags": ["security"]
     },
     {
@@ -836,8 +836,8 @@
       "rule": "Every place that sets a password applies the same minimum length. New: the minimum is 8 characters, and a leaked password is refused. Opening a set-password link changes nothing; only the form submit uses it. A password reset gives one answer for known and unknown e-mail addresses, and its code step never answers sooner than a fixed minimum time.",
       "file": ".claude/skills/security/sign-in-rules.md",
       "line": 75,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-TEST-05"],
       "tags": ["security"]
     },
     {
@@ -1686,8 +1686,8 @@
       "rule": "A new false positive of the secret scanner is allowed by path or pattern in the scanner configuration. Never add a fingerprint to the ignore list. A mark in the code that silences the scanner has no effect. A review flags every change of the scanner configuration, its ignore list or its CI job.",
       "file": ".claude/skills/security/SKILL.md",
       "line": 37,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-SEC-02", "CHK-TEST-05"],
       "tags": ["security"]
     },
     {

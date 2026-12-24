@@ -4,12 +4,15 @@
 // ALLOWED_IGNORE_LINES.
 // Not covered:
 // - what the gate does with a request that it matches (`apps/web/proxy.test.ts`);
-// - a password field with another name, or in a schema that `z.object`, `z.strictObject` or `.extend`
-//   does not build from an object literal;
+// - a password field with another name or a computed name, or in a schema that `z.object`,
+//   `z.strictObject` or `.extend` does not build from an object literal;
+// - a call that sets a password in `apps/web/scripts`, a method under another name, and a method that
+//   is not called as `<object>.<method>(…)`, for example after destructuring;
+// - that the password of a listed call still comes from its schema;
 // - the password minimum of production (R-AUTH-08);
 // - a pull request that changes the ignore list and ALLOWED_IGNORE_LINES together. A review flags it.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { dirname, join, relative, sep } from 'node:path'
+import { basename, dirname, join, relative, sep } from 'node:path'
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
@@ -28,10 +31,23 @@ function filesUnder(dir: string): string[] {
 
 // ---- R-AUTH-01: the gate covers each app page ----
 
-/** The address of a page folder: no route group, and a sample value for each `[param]`. */
-function pageUrl(folder: string): string {
+/** The default `pageExtensions` of Next.js. */
+const isPage = (path: string) => /^page\.(tsx|ts|jsx|js)$/.test(basename(path))
+
+/** Sample values for one folder: `[...x]` takes one or more parts, `[[...x]]` also none. */
+function sampleParts(segment: string): string[] {
+  if (/^\[\[\.{3}.+\]\]$/.test(segment)) return ['', '/sample', '/sample/sample']
+  if (/^\[\.{3}.+\]$/.test(segment)) return ['/sample', '/sample/sample']
+  return [segment.replace(/^\[.*\]$/, 'sample')].map((part) => `/${part}`)
+}
+
+/** The addresses of a page folder: no route group, and sample values for each parameter. */
+function pageUrls(folder: string): string[] {
   const segments = folder.split(sep).filter((segment) => !/^\(\w[^)]*\)$/.test(segment))
-  return `/${segments.map((segment) => segment.replace(/^\[.*\]$/, 'sample')).join('/')}`
+  return segments.reduce(
+    (urls, segment) => urls.flatMap((url) => sampleParts(segment).map((part) => url + part)),
+    [''],
+  )
 }
 
 function urlsOutsideGate(urls: string[], gate: { matcher: string[] }): string[] {
@@ -39,8 +55,8 @@ function urlsOutsideGate(urls: string[], gate: { matcher: string[] }): string[] 
 }
 
 const appPageUrls = filesUnder(join(APP_DIR, 'app'))
-  .filter((path) => path.endsWith(`${sep}page.tsx`))
-  .map((path) => pageUrl(relative(APP_DIR, dirname(path))))
+  .filter(isPage)
+  .flatMap((path) => pageUrls(relative(APP_DIR, dirname(path))))
 
 describe('request gate', () => {
   it('covers every page of the signed-in app', () => {
@@ -56,8 +72,23 @@ describe('request gate', () => {
     ])
   })
 
-  it('builds the page address without route groups and with a value for each parameter', () => {
-    expect(pageUrl(join('app', '(exam)', 'quiz', '[id]', 'report'))).toBe('/app/quiz/sample/report')
+  it.each([
+    ['page.tsx', true],
+    ['page.ts', true],
+    ['page.jsx', true],
+    ['page.js', true],
+    ['page.test.tsx', false],
+    ['start-page.tsx', false],
+  ])('finds a page by its file name: %s', (name, expected) => {
+    expect(isPage(join('app', 'docs', name))).toBe(expected)
+  })
+
+  it.each([
+    ['app/(exam)/quiz/[id]/report', ['/app/quiz/sample/report']],
+    ['app/docs/[...slug]', ['/app/docs/sample', '/app/docs/sample/sample']],
+    ['app/docs/[[...slug]]', ['/app/docs', '/app/docs/sample', '/app/docs/sample/sample']],
+  ])('builds the addresses of the page folder %s', (folder, urls) => {
+    expect(pageUrls(join(...folder.split('/')))).toEqual(urls)
   })
 })
 
@@ -68,6 +99,12 @@ const CHANGE_FORM = 'apps/web/app/app/settings/_components/change-password-form.
 const CHANGE_ACTION = 'apps/web/app/app/settings/password-actions.ts'
 const NEW_PASSWORD = 'apps/web/lib/auth/new-password-schema.ts'
 const LOGIN_FORM = 'apps/web/app/_components/login-form.tsx'
+const ANSWER_SCHEMA = 'apps/web/app/app/quiz/actions/check-non-mc-answer-schema.ts'
+const RESET_ACTION = 'apps/web/app/auth/reset-password/actions.ts'
+const LINK_PASSWORD_SET = 'apps/web/app/auth/set-password/complete-link-password-set.ts'
+const CREATE_STUDENT = 'apps/web/app/app/admin/students/actions/create-student.ts'
+const TOGGLE_STATUS = 'apps/web/app/app/admin/students/actions/toggle-student-status-mutations.ts'
+const RECOVERY_CODE = 'apps/web/lib/auth/recovery-code.ts'
 
 const EXPECTED_PASSWORD_FIELDS = [
   // Sets a password.
@@ -81,7 +118,35 @@ const EXPECTED_PASSWORD_FIELDS = [
   `${LOGIN_FORM} password 1`,
   `${CHANGE_ACTION} currentPassword 1`,
   `${CHANGE_FORM} currentPassword 1`,
+  // Four times `...ProgressMetaShape`, which has no password field.
+  `${ANSWER_SCHEMA} spread, not read`,
+  `${ANSWER_SCHEMA} spread, not read`,
+  `${ANSWER_SCHEMA} spread, not read`,
+  `${ANSWER_SCHEMA} spread, not read`,
 ]
+
+/** One line for each call: file, method, and if the call sets a password. */
+const EXPECTED_PASSWORD_CALLS = [
+  // The password comes from a schema of EXPECTED_PASSWORD_FIELDS.
+  `${CHANGE_ACTION} updateUser yes`,
+  `${RESET_ACTION} updateUser yes`,
+  `${LINK_PASSWORD_SET} updateUser yes`,
+  // Sets no password.
+  `${CREATE_STUDENT} createUser no`,
+  `${TOGGLE_STATUS} updateUserById no`,
+  `${TOGGLE_STATUS} updateUserById no`,
+  `${RECOVERY_CODE} updateUserById no`,
+  `${RECOVERY_CODE} generateLink no`,
+]
+
+/** The methods that can set a password, with the position of the argument that holds it. */
+const PASSWORD_METHODS = {
+  updateUser: 0,
+  createUser: 0,
+  updateUserById: 1,
+  signUp: 0,
+  generateLink: 0,
+}
 
 /** The object and the arguments of `<object>.<method>(…)`, or undefined. */
 function methodCall(node: ts.Node, method: string) {
@@ -111,24 +176,53 @@ function minimumOf(property: ts.ObjectLiteralElementLike): string {
   return ts.isNumericLiteral(limit) ? limit.text : 'not read'
 }
 
-function passwordFields(file: string, source: string): string[] {
+const nameOf = (property: ts.ObjectLiteralElementLike) =>
+  property.name && 'text' in property.name ? property.name.text : undefined
+
+function schemaEntries(node: ts.Node): string[] {
+  return schemaFields(node).flatMap((property) => {
+    if (ts.isSpreadAssignment(property)) return ['spread, not read']
+    const name = nameOf(property) ?? ''
+    return /password/i.test(name) ? [`${name} ${minimumOf(property)}`] : []
+  })
+}
+
+function setsPassword(arg: ts.Expression | undefined): string {
+  if (!arg || !ts.isObjectLiteralExpression(arg)) return 'not read'
+  const names = arg.properties.map(nameOf)
+  if (names.includes('password') || names.includes('password_hash')) return 'yes'
+  // A spread and a computed key have no name to read.
+  return names.includes(undefined) ? 'not read' : 'no'
+}
+
+function passwordCallEntries(node: ts.Node): string[] {
+  return Object.entries(PASSWORD_METHODS).flatMap(([method, position]) => {
+    const call = methodCall(node, method)
+    return call ? [`${method} ${setsPassword(call.args[position])}`] : []
+  })
+}
+
+/** The entries that `read` finds in the syntax tree of a file, each with the file name. */
+function entriesIn(file: string, source: string, read: (node: ts.Node) => string[]): string[] {
   const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind)
-  const fields: string[] = []
+  const entries: string[] = []
   const visit = (node: ts.Node) => {
-    for (const property of schemaFields(node)) {
-      const name = property.name && 'text' in property.name ? property.name.text : ''
-      if (/password/i.test(name)) fields.push(`${file} ${name} ${minimumOf(property)}`)
-    }
+    entries.push(...read(node).map((entry) => `${file} ${entry}`))
     ts.forEachChild(node, visit)
   }
   visit(tree)
-  return fields
+  return entries
 }
 
+/** The values of the setting in the section `[auth]`, up to the next section header. */
 function configuredMinimums(toml: string): string[] {
-  return toml
-    .split(/\r?\n/)
+  const lines = toml.split(/\r?\n/)
+  const start = lines.indexOf('[auth]')
+  if (start === -1) return []
+  const rest = lines.slice(start + 1)
+  const end = rest.findIndex((line) => /^\s*\[/.test(line))
+  return (end === -1 ? rest : rest.slice(0, end))
     .filter((line) => /^\s*minimum_password_length\b/.test(line))
     .map((line) => line.replace(/^[^=]*=/, '').trim())
 }
@@ -145,10 +239,12 @@ function sourceFiles(): string[] {
 }
 
 describe('password minimum', () => {
-  const fieldsOf = (source: string) => passwordFields('form.ts', source)
+  const fieldsOf = (source: string) => entriesIn('form.ts', source, schemaEntries)
 
   it('is the same in every form and action that sets a password', () => {
-    const fields = sourceFiles().flatMap((file) => passwordFields(file, readRepoFile(file)))
+    const fields = sourceFiles().flatMap((file) =>
+      entriesIn(file, readRepoFile(file), schemaEntries),
+    )
     expect(fields.sort()).toEqual([...EXPECTED_PASSWORD_FIELDS].sort())
   })
 
@@ -169,6 +265,11 @@ describe('password minimum', () => {
       'password not read',
     ],
     ['a shared schema', 'z.object({ password })', 'password not read'],
+    [
+      'a spread',
+      'const Shape = { password: z.string().min(5) }; z.object({ ...Shape })',
+      'spread, not read',
+    ],
     ['a second minimum', 'z.object({ password: z.string().min(6).min(8) })', 'password not read'],
   ])('reports a schema field with %s', (_case, source, field) => {
     expect(fieldsOf(source)).toEqual([`form.ts ${field}`])
@@ -178,10 +279,55 @@ describe('password minimum', () => {
     expect(fieldsOf('signIn({ password: z.string().min(6) })')).toEqual([])
   })
 
-  it('reports a second setting and ignores a comment', () => {
-    const toml = '# minimum_password_length = 9\nminimum_password_length = 6\n'
-    expect(configuredMinimums(toml)).toEqual(['6'])
-    expect(configuredMinimums(`${toml}minimum_password_length = 8\n`)).toEqual(['6', '8'])
+  it.each([
+    [
+      'one setting and a comment',
+      '# minimum_password_length = 9\nminimum_password_length = 6',
+      ['6'],
+    ],
+    ['two settings', 'minimum_password_length = 6\nminimum_password_length = 8', ['6', '8']],
+    ['a setting in another section only', '[auth.rate_limit]\nminimum_password_length = 6', []],
+    [
+      'a second setting in another section',
+      'minimum_password_length = 6\n[auth.rate_limit]\nminimum_password_length = 8',
+      ['6'],
+    ],
+  ])('reads the sign-in section with %s', (_case, lines, minimums) => {
+    expect(configuredMinimums(`[api]\nenabled = true\n[auth]\n${lines}\n`)).toEqual(minimums)
+  })
+})
+
+describe('calls that can set a password', () => {
+  const callsOf = (source: string) => entriesIn('action.ts', source, passwordCallEntries)
+
+  it('are all known', () => {
+    const calls = sourceFiles().flatMap((file) =>
+      entriesIn(file, readRepoFile(file), passwordCallEntries),
+    )
+    expect(calls.sort()).toEqual([...EXPECTED_PASSWORD_CALLS].sort())
+  })
+
+  it.each([
+    ['a value', "auth.updateUser({ password: 'x' })", 'updateUser yes'],
+    ['a shorthand value', 'auth.signUp({ email, password })', 'signUp yes'],
+    ['a hash', 'admin.createUser({ email, password_hash: hash })', 'createUser yes'],
+    ['a second argument', 'admin.updateUserById(id, { password })', 'updateUserById yes'],
+    ['a value beside a spread', 'auth.updateUser({ ...rest, password })', 'updateUser yes'],
+    ['a sign-up link', "admin.generateLink({ type: 'signup', password })", 'generateLink yes'],
+    ['a spread', 'auth.updateUser({ ...fields })', 'updateUser not read'],
+    ['a computed key', 'auth.updateUser({ [key]: value })', 'updateUser not read'],
+    ['a variable', 'admin.createUser(fields)', 'createUser not read'],
+    ['a variable as second argument', 'admin.updateUserById(id, x)', 'updateUserById not read'],
+    ['no password', 'auth.updateUser({ data: { password } })', 'updateUser no'],
+  ])('are read with %s', (_case, source, call) => {
+    expect(callsOf(source)).toEqual([`action.ts ${call}`])
+  })
+
+  it('count one by one when they are equal', () => {
+    expect(callsOf('auth.updateUser({ password }); auth.updateUser({ password })')).toEqual([
+      'action.ts updateUser yes',
+      'action.ts updateUser yes',
+    ])
   })
 })
 
