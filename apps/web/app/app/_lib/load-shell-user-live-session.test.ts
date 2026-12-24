@@ -2,6 +2,7 @@
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CONSENT_COOKIE } from '@/lib/consent/versions'
+import { REQUEST_PATH_HEADER } from '@/lib/live-session-path'
 import { proxy } from '@/proxy'
 import { loadShellUser } from './load-shell-user'
 
@@ -126,5 +127,28 @@ describe('the identity step and a running session', () => {
     m.pageHeaders = new Headers()
 
     await expect(loadShellUser(user)).rejects.toMatchObject(toIdentity)
+  })
+})
+
+describe('the requested page and the identity step', () => {
+  const sendsTo = (address: string) => ({ digest: expect.stringContaining(`;${address};`) })
+  const withPage = '/identity?next=%2Fapp%2Finternal-exam'
+
+  it('names the requested page in the address of the step, without its query', async () => {
+    m.pageHeaders = headersForPage(await proxyResponse('/app/dashboard'))
+    await expect(loadShellUser(user)).rejects.toMatchObject(sendsTo('/identity'))
+
+    m.pageHeaders = new Headers({ [REQUEST_PATH_HEADER]: '' })
+    await expect(loadShellUser(user)).rejects.toMatchObject(sendsTo('/identity'))
+
+    m.pageHeaders = new Headers()
+    await expect(loadShellUser(user)).rejects.toMatchObject(sendsTo('/identity'))
+
+    m.pageHeaders = headersForPage(await proxyResponse('/app/quiz/session/abc'))
+    await expect(loadShellUser(user)).resolves.toMatchObject({ userRole: 'student' })
+
+    m.pageHeaders = headersForPage(await proxyResponse('/app/internal-exam?tab=results'))
+    expect(m.pageHeaders.get(REQUEST_PATH_HEADER)).toBe('/app/internal-exam')
+    await expect(loadShellUser(user)).rejects.toMatchObject(sendsTo(withPage))
   })
 })

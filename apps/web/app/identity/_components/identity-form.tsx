@@ -34,7 +34,7 @@ function sameAsTyped({ dateOfBirth, fullName }: Values, { name, date }: Fields):
   return date === dateOfBirth && (fullName === undefined || name.trim() === fullName)
 }
 
-function useConfirmForm(storedName: string | null) {
+function useConfirmForm(storedName: string | null, nextPath: string | null) {
   const router = useRouter()
   const { fields, newest, edit } = useFields()
   // Null: not known. A lost answer can hide stored values.
@@ -46,7 +46,7 @@ function useConfirmForm(storedName: string | null) {
     setSaved(values)
     if (!sameAsTyped(values, newest.current)) return
     setLeaving(true)
-    router.replace('/app/dashboard')
+    router.replace(nextPath ?? '/app/dashboard')
   }
 
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
@@ -81,9 +81,11 @@ function NameField({
   )
 }
 
+type IdentityFormProps = { name: string | null; nextPath: string | null }
+
 /** The identity step. `name` is the stored name; null shows a field for it. */
-export function IdentityForm({ name }: Readonly<{ name: string | null }>) {
-  const form = useConfirmForm(name)
+export function IdentityForm({ name, nextPath }: Readonly<IdentityFormProps>) {
+  const form = useConfirmForm(name, nextPath)
 
   return (
     <Card>

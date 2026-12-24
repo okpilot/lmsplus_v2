@@ -139,9 +139,11 @@ async function resolveServer(node: ReactNode): Promise<ReactNode> {
   return cloneElement(node, undefined, ...children)
 }
 
-async function renderPage() {
+type Search = Record<string, string | string[]>
+
+async function renderPage(search: Search = {}) {
   const Page = IdentityPage as unknown as Component
-  const tree = await resolveServer(await Page({ searchParams: Promise.resolve({}) }))
+  const tree = await resolveServer(await Page({ searchParams: Promise.resolve(search) }))
   return render(tree as React.ReactElement)
 }
 
@@ -445,5 +447,72 @@ describe('a correction that is typed while the app saves', () => {
     expect(db.updates.map((update) => update.date_of_birth)).toEqual(['1991-06-07', '1992-07-08'])
     expect(mockNavigate).toHaveBeenCalledTimes(1)
     expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard')
+  })
+})
+
+describe('leaving the identity step', () => {
+  it('offers a sign out, also while a save runs', async () => {
+    await renderPage()
+    const signOut = screen.queryByRole('button', { name: 'Sign out' })
+    expect(signOut).toBeInTheDocument()
+    let release = () => {}
+    net.held = new Promise<void>((resolve) => (release = resolve))
+
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+    await submit()
+
+    // The save is still on its way.
+    expect(db.updates).toEqual([])
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(signOut).toBeEnabled()
+
+    release()
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard'))
+  })
+})
+
+describe('the page that the student asked for', () => {
+  const asked = { next: '/app/internal-exam' }
+
+  async function saveFrom(search: Search) {
+    const view = await renderPage(search)
+    fireEvent.change(dateField(), { target: { value: '1991-06-07' } })
+    await submit()
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled())
+    return view
+  }
+
+  it('opens after the save', async () => {
+    await saveFrom(asked)
+
+    expect(mockNavigate).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).toHaveBeenCalledWith('/app/internal-exam')
+  })
+
+  it.each([
+    ['an address of another site', 'https://evil.example/app/internal-exam'],
+    ['a path outside the app', '/auth/reset-password'],
+    ['a list of two values', ['/app/internal-exam', '/app/settings']],
+  ])('gives way to the dashboard for %s', async (_label, next) => {
+    await saveFrom({ next })
+
+    expect(mockNavigate).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).toHaveBeenCalledWith('/app/dashboard')
+  })
+
+  it('opens at once when the step is not open', async () => {
+    db.step = 'done'
+
+    await expect(renderPage(asked)).rejects.toThrow('NEXT_REDIRECT')
+
+    expect(mockNavigate).toHaveBeenCalledWith('/app/internal-exam')
+  })
+
+  it('is kept on the way to the consent page', async () => {
+    db.consent = false
+
+    await expect(renderPage(asked)).rejects.toThrow('NEXT_REDIRECT')
+
+    expect(mockNavigate).toHaveBeenCalledWith('/consent?next=%2Fapp%2Finternal-exam')
   })
 })

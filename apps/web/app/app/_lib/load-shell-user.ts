@@ -2,6 +2,7 @@ import { headers } from 'next/headers'
 import { redirect, unstable_rethrow } from 'next/navigation'
 import { type CallerProfile, getCallerProfile } from '@/lib/auth/get-caller-profile'
 import { readIdentityStep } from '@/lib/auth/identity-step'
+import { pathWithNext, safeNextPath } from '@/lib/auth/safe-next-path'
 import type { SessionUser } from '@/lib/auth/verify-session-user'
 import { isLiveSessionPath, REQUEST_PATH_HEADER } from '@/lib/live-session-path'
 import { getMyCourses } from '@/lib/queries/my-courses'
@@ -10,7 +11,7 @@ import type { ShellUser } from './shell-user'
 /**
  * Name/role for the app shell. Never resolves null. A missing profile row (deactivated caller)
  * redirects to /auth/signout; a student who has to confirm name and date of birth goes to
- * /identity, but not from the page of a running quiz or exam. Rejects only with a Next control-flow error: any other failure logs and resolves a fallback (session email or 'Student', role 'student'). Role is UI-only — access
+ * /identity with the requested path in `next`, but not from the page of a running quiz or exam. Rejects only with a Next control-flow error: any other failure logs and resolves a fallback (session email or 'Student', role 'student'). Role is UI-only — access
  * control lives in the admin layout and requireAdmin().
  */
 export async function loadShellUser(user: SessionUser): Promise<ShellUser> {
@@ -20,7 +21,9 @@ export async function loadShellUser(user: SessionUser): Promise<ShellUser> {
     if (profileError) console.error('[loadShellUser] profile lookup error:', profileError.message)
     if (!profileError && !profile) redirect('/auth/signout?reason=inactive')
 
-    if (profile && (await needsIdentityStep(profile))) redirect('/identity')
+    if (profile && (await needsIdentityStep(profile))) {
+      redirect(pathWithNext('/identity', safeNextPath(await requestPath())))
+    }
 
     const userRole = profile?.role ?? fallback.userRole
     return {
@@ -35,12 +38,16 @@ export async function loadShellUser(user: SessionUser): Promise<ShellUser> {
   }
 }
 
+async function requestPath(): Promise<string> {
+  return (await headers()).get(REQUEST_PATH_HEADER) ?? ''
+}
+
 /** Asks the database only for a student with something missing. A failed call opens the app. */
 async function needsIdentityStep(profile: CallerProfile): Promise<boolean> {
   if (profile.role !== 'student') return false
   if (profile.date_of_birth_confirmed_at && profile.full_name?.trim()) return false
   try {
-    if (isLiveSessionPath((await headers()).get(REQUEST_PATH_HEADER) ?? '')) return false
+    if (isLiveSessionPath(await requestPath())) return false
     return (await readIdentityStep()) === 'step'
   } catch (error) {
     unstable_rethrow(error)
