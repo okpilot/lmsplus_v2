@@ -1,0 +1,191 @@
+import { describe, expect, it } from 'vitest'
+import { psql } from './psql'
+
+/** Runs the SQL in one transaction, takes it back, and gives the sorted lines. */
+function linesOf(sql: string): string[] {
+  const { out, err } = psql(`
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+SET LOCAL search_path = public, extensions;
+${sql}
+ROLLBACK;`)
+  if (err) throw new Error(`catalog query failed: ${err}`)
+  return out.split('\n').filter(Boolean).sort()
+}
+
+const LIVE_CALLER = '( SELECT private.is_active_user() AS is_active_user)'
+
+type KnownRule = { table: string; expression: string }
+
+/**
+ * Person-owned tables without the restrictive rule, each with its one permitting read rule.
+ * The stored expression is written with each run of white space as one space.
+ */
+const KNOWN_RULES: KnownRule[] = [
+  {
+    table: 'question_comments',
+    expression:
+      '((deleted_at IS NULL) AND (EXISTS ( SELECT 1 FROM users u WHERE ((u.id = ( SELECT auth.uid() AS uid)) AND (u.deleted_at IS NULL)))))',
+  },
+  {
+    table: 'internal_exam_codes',
+    expression:
+      '(( SELECT is_admin() AS is_admin) AND (organization_id IN ( SELECT u.organization_id FROM users u WHERE ((u.id = ( SELECT auth.uid() AS uid)) AND (u.deleted_at IS NULL)))))',
+  },
+]
+
+const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`
+const stored = (column: string) => `btrim(regexp_replace(${column}, '\\s+', ' ', 'g'))`
+
+const liveCallerSql = (known: KnownRule[]) => `
+WITH known(name, expression) AS (
+  VALUES ${known.map((k) => `(${quoted(k.table)}, ${quoted(k.expression)})`).join(', ')}
+), person AS (
+  SELECT c.oid, c.relname::text AS name FROM pg_class c
+  WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+    AND (c.relname = 'quiz_session_answers' OR EXISTS (
+      SELECT FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname IN ('student_id', 'user_id')
+        AND a.attnum > 0 AND NOT a.attisdropped))
+), open_to AS (
+  SELECT p.name, r.role FROM person p CROSS JOIN unnest(ARRAY['anon', 'authenticated']) r(role)
+  WHERE has_any_column_privilege(r.role, p.oid, 'SELECT')
+), unguarded AS (
+  SELECT DISTINCT o.name FROM open_to o
+  WHERE NOT EXISTS (
+    SELECT FROM pg_policies g
+    WHERE g.schemaname = 'public' AND g.tablename = o.name
+      AND g.permissive = 'RESTRICTIVE' AND g.cmd = 'SELECT'
+      AND ${stored('g.qual')} = ${quoted(LIVE_CALLER)}
+      AND (o.role = ANY (g.roles) OR 'public' = ANY (g.roles))
+  )
+), read_rules AS (
+  SELECT tablename::text AS name, count(*) AS rules, min(${stored('qual')}) AS expression
+  FROM pg_policies
+  WHERE schemaname = 'public' AND permissive = 'PERMISSIVE' AND cmd = 'SELECT'
+  GROUP BY tablename
+)
+SELECT format('%s: a client can read it without a live-caller test', u.name)
+FROM unguarded u
+WHERE u.name NOT IN (SELECT name FROM known)
+UNION ALL
+SELECT format('%s: its read rule is not the listed one', k.name)
+FROM known k JOIN unguarded u USING (name) LEFT JOIN read_rules r USING (name)
+WHERE r.rules IS DISTINCT FROM 1 OR r.expression IS DISTINCT FROM k.expression
+UNION ALL
+SELECT format('%s: on the list, but needs no place there', k.name)
+FROM known k WHERE k.name NOT IN (SELECT name FROM unguarded);`
+
+/**
+ * The permitting read rules on a table with `deleted_at` that do not filter it. Each is a history
+ * read, or its readers filter. The check does not see a filter under an `OR`.
+ */
+const UNFILTERED_READS = [
+  // docs/security.md §15 (l) and (n).
+  'quiz_sessions.students_select_sessions',
+  // docs/security.md §15 (d).
+  'easa_subjects.authenticated_read',
+  'easa_topics.authenticated_read',
+  'easa_subtopics.authenticated_read',
+  // Reads go through the view active_flagged_questions.
+  'flagged_questions.flagged_questions_student_select',
+  // docs/security.md §15 (g): cancelled sittings.
+  'exam_sittings.admin_read_org_exam_sittings',
+  // Each direct app read filters deleted_at itself.
+  'exam_configs.admin_select_exam_configs',
+  'organizations.tenant_isolation',
+  // As above. An embedded read in attempts-queries.ts has no filter: #2303 decides it.
+  'internal_exam_codes.admin_read_org_codes',
+]
+
+const UNFILTERED_READS_SQL = `
+SELECT format('%s.%s', p.tablename, p.policyname)
+FROM pg_policies p
+JOIN pg_attribute a ON a.attrelid = format('%I.%I', p.schemaname, p.tablename)::regclass
+  AND a.attname = 'deleted_at' AND a.attnum > 0 AND NOT a.attisdropped
+WHERE p.schemaname = 'public' AND p.permissive = 'PERMISSIVE' AND p.cmd = 'SELECT'
+  AND strpos(coalesce(p.qual, ''), '(deleted_at IS NULL)') = 0;`
+
+/** A new line is a fault. A listed line that the database no longer has is a fault too. */
+const listMismatches = (found: string[], listed: string[]) => [
+  ...found.filter((line) => !listed.includes(line)).map((line) => `not on the list: ${line}`),
+  ...listed.filter((line) => !found.includes(line)).map((line) => `on the list, but gone: ${line}`),
+]
+
+describe('reads of person-owned records', () => {
+  it('each test for a live caller, are closed to clients, or are a listed rule', () => {
+    expect(linesOf(liveCallerSql(KNOWN_RULES))).toEqual([])
+  })
+
+  it('are reported without the live-caller test, or when a listed rule changed or is gone', () => {
+    const table = (name: string) => `
+CREATE TABLE public.${name} (id int, user_id uuid);
+REVOKE ALL ON public.${name} FROM PUBLIC, anon, authenticated;`
+    const readable = (name: string) => `${table(name)}
+GRANT SELECT ON public.${name} TO authenticated;`
+    const gate = (name: string, expression: string) => `
+CREATE POLICY zz_gate ON public.${name} AS RESTRICTIVE FOR SELECT TO authenticated
+  USING (${expression});`
+    const permit = (name: string, rule: string, expression: string) => `
+CREATE POLICY ${rule} ON public.${name} FOR SELECT TO authenticated USING (${expression});`
+
+    const lines = linesOf(`
+${table('zz_live_closed')}
+${readable('zz_live_guarded')}
+${gate('zz_live_guarded', '(select private.is_active_user())')}
+${readable('zz_live_no_rule')}
+${readable('zz_live_other_gate')}
+${gate('zz_live_other_gate', 'true')}
+${readable('zz_live_visitor')}
+GRANT SELECT (id) ON public.zz_live_visitor TO anon;
+${gate('zz_live_visitor', '(select private.is_active_user())')}
+${readable('zz_live_listed')}
+${permit('zz_live_listed', 'zz_read', 'id > 0')}
+${readable('zz_live_second')}
+${permit('zz_live_second', 'zz_read', 'id > 0')}
+${permit('zz_live_second', 'zz_more', 'true')}
+${readable('zz_live_changed')}
+${permit('zz_live_changed', 'zz_read', 'id >= 0')}
+${liveCallerSql([
+  ...KNOWN_RULES,
+  { table: 'zz_live_listed', expression: '(id > 0)' },
+  { table: 'zz_live_second', expression: '(id > 0)' },
+  { table: 'zz_live_changed', expression: '(id > 0)' },
+  { table: 'zz_live_removed', expression: '(id > 0)' },
+])}`)
+
+    expect(lines).toEqual([
+      'zz_live_changed: its read rule is not the listed one',
+      'zz_live_no_rule: a client can read it without a live-caller test',
+      'zz_live_other_gate: a client can read it without a live-caller test',
+      'zz_live_removed: on the list, but needs no place there',
+      'zz_live_second: its read rule is not the listed one',
+      'zz_live_visitor: a client can read it without a live-caller test',
+    ])
+  })
+})
+
+describe('read rules that show deleted rows', () => {
+  it('are only the listed ones', () => {
+    expect(listMismatches(linesOf(UNFILTERED_READS_SQL), UNFILTERED_READS)).toEqual([])
+    expect(UNFILTERED_READS).toHaveLength(9)
+  })
+
+  it('are reported when a new one appears or a listed one is gone', () => {
+    const found = linesOf(`
+CREATE TABLE public.zz_deleted (id uuid, deleted_at timestamptz);
+CREATE POLICY zz_no_filter ON public.zz_deleted FOR SELECT TO authenticated USING (true);
+CREATE POLICY zz_sub_query_only ON public.zz_deleted FOR SELECT TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.users u WHERE u.id = zz_deleted.id AND u.deleted_at IS NULL));
+CREATE POLICY zz_filtered ON public.zz_deleted FOR SELECT TO authenticated
+  USING (deleted_at IS NULL);
+CREATE POLICY zz_gate ON public.zz_deleted AS RESTRICTIVE FOR SELECT TO authenticated USING (true);
+${UNFILTERED_READS_SQL}`)
+
+    expect(listMismatches(found, [...UNFILTERED_READS, 'zz_deleted.zz_removed'])).toEqual([
+      'not on the list: zz_deleted.zz_no_filter',
+      'not on the list: zz_deleted.zz_sub_query_only',
+      'on the list, but gone: zz_deleted.zz_removed',
+    ])
+  })
+})

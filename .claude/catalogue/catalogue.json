@@ -36,6 +36,15 @@
       "tests": [],
       "tags": ["database"],
       "enforces": [
+        "R-ACCESS-01",
+        "R-ACCESS-02",
+        "R-ACCESS-03",
+        "R-ACCESS-04",
+        "R-ACCESS-05",
+        "R-ACCESS-06",
+        "R-ACCESS-07",
+        "R-ACCESS-09",
+        "R-ACCESS-10",
         "R-ASSESS-02",
         "R-ASSESS-04",
         "R-ASSESS-06",
@@ -152,6 +161,7 @@
       "enforces": [
         "R-ACCESS-04",
         "R-ACCESS-05",
+        "R-ACCESS-07",
         "R-ASSESS-07",
         "R-FN-10",
         "R-PRIV-01",
@@ -506,8 +516,8 @@
       "rule": "Every table turns row security on, and forced, in the migration that creates it.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
       "line": 8,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["security"]
     },
     {
@@ -516,8 +526,8 @@
       "rule": "Each table has at least one permitting row rule for each command it must permit, never `FOR ALL`. An UPDATE or DELETE rule needs a permitting SELECT rule beside it. A rule names its roles with `TO` and matches only the caller's own rows or the caller's organisation's rows; shared reference data with no owner and no organisation may be open to every signed-in user. A command is denied by having no permitting rule or by a restrictive rule, never by an always-false permitting rule.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
       "line": 17,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["security"]
     },
     {
@@ -526,8 +536,8 @@
       "rule": "A row rule wraps every call that depends on the caller in a sub-select. The calls are `auth.uid()`, `auth.jwt()`, `is_admin()`, `private.is_active_user()`, `private.live_exam_mode()` and `private.accessible_subject_ids()`.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
       "line": 33,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["security"]
     },
     {
@@ -537,7 +547,7 @@
       "file": ".claude/skills/supabase-rls/access-rules.md",
       "line": 44,
       "checkStatus": "existing",
-      "checks": ["CHK-DB-11"],
+      "checks": ["CHK-DB-03", "CHK-DB-11"],
       "tags": ["security"]
     },
     {
@@ -547,7 +557,7 @@
       "file": ".claude/skills/supabase-rls/access-rules.md",
       "line": 54,
       "checkStatus": "existing",
-      "checks": ["CHK-DB-11"],
+      "checks": ["CHK-DB-03", "CHK-DB-11"],
       "tags": ["security"]
     },
     {
@@ -556,8 +566,8 @@
       "rule": "A deactivated user reads no person-owned record and passes no role check. Every client read path to a person-owned record tests for a live caller, and every client write path refuses a deactivated caller. The read test is a restrictive row rule, a live-caller test in each permitting read rule, or the caller check of the reading definer function. Every client-runnable definer function refuses a deactivated caller.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
       "line": 69,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["security"]
     },
     {
@@ -566,8 +576,8 @@
       "rule": "A user edits only the own user record, and only fields on the user-editable allow-list. No client connection can change role, organisation or deleted state; a wider edit goes through a function that accepts only allow-listed fields. No row rule and no function reads role or organisation from data that the user can edit, such as `user_metadata`.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
       "line": 85,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03", "CHK-DB-11"],
       "tags": ["security"]
     },
     {
@@ -587,7 +597,7 @@
       "file": ".claude/skills/supabase-rls/access-rules.md",
       "line": 110,
       "checkStatus": "existing",
-      "checks": ["CHK-DB-01"],
+      "checks": ["CHK-DB-01", "CHK-DB-03"],
       "tags": ["security"]
     },
     {
@@ -596,8 +606,8 @@
       "rule": "A table with a column that some of its readers must not see grants its columns by name, and a new column of that table gets no grant until a migration adds one. A response returns only the fields the caller may see. A bulk update accepts only listed fields.",
       "file": ".claude/skills/supabase-rls/access-rules.md",
       "line": 121,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["security"]
     },
     {
