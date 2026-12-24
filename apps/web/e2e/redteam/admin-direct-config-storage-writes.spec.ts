@@ -1,10 +1,10 @@
 /**
  * Red Team Spec: direct writes by an admin to exam configurations and stored files.
  *   TL: a deactivated admin with a token from before the deactivation uploads, overwrites, moves and
- *       deletes a file of the own organisation. Signed-in users can read each file of the store, so
- *       the SELECT rule of the store does not refuse: the write rules `question_images_admin_*` do.
- *       The overwrite is an upsert, and the INSERT rule refuses it first. The move is the write that
- *       reaches the UPDATE rule.
+ *       deletes a file of the own organisation. The SELECT rule of the store does not refuse: a
+ *       listing with the token goes through it and shows the file after the deactivation. The write
+ *       rules `question_images_admin_*` refuse. The overwrite is an upsert, and the INSERT rule
+ *       refuses it first. The move is the write that reaches the UPDATE rule.
  *       CONTROL: the same token does each write before the deactivation.
  *   TM: an admin of another organisation adds an exam configuration to this organisation, and adds
  *       and deletes a distribution by the id of a configuration of this organisation. The
@@ -259,9 +259,12 @@ test.describe('Red Team: admin direct configuration and stored file writes (TL, 
     expect((await upload(service, survivor, 'original')).error).toBeNull()
     await setThrowawayDeleted(new Date().toISOString())
 
-    // The read rule still shows the file, so it does not hold the writes below.
-    const read = await client.storage.from(BUCKET).download(survivor)
-    expect(read.error).toBeNull()
+    // A listing goes through the SELECT rule. The rule still shows the file, so it does not hold the
+    // writes below.
+    const [folder, name] = survivor.split('/')
+    const listing = await client.storage.from(BUCKET).list(folder, { search: name })
+    expect(listing.error).toBeNull()
+    expect(listing.data?.map((file) => file.name)).toEqual([name])
 
     const added = newPath()
     expect((await upload(client, added, 'forged')).error).not.toBeNull()
