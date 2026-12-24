@@ -1,18 +1,27 @@
-// Fixture rows and migrations for catalogue-db.test.mjs. Not a suite.
+// Fixture rows, migrations and programs for the suites of the database catalogue. Not a suite.
 //
 // The contract the suite expects from catalogue-db.mjs:
 //   buildDatabase(rows, migrations) -> { tables, functions, errors: string[] }
-//   rows       = { tables, rowRules, functions, checked }, as below
+//   rows       = { tables, rowRules, functions, checked }, as below; the `uses` of a row holds the
+//                ids of the links that PostgreSQL stores
 //   migrations = [{ file, sql }], oldest first
 //   checked    = plpgsql_check links [{ from, to }]; a trigger function has the rows of every
 //                (function, trigger table) pair, so a link can appear more than one time
 //   tables[]   = items of tables.json; functions[] = items of functions.json
 //   uses       = [{ id }] or [{ id, by: 'name' }]
 
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export const DB_CLI = join(dirname(fileURLToPath(import.meta.url)), 'catalogue-db.mjs')
+
 export const table = (name, over = {}) => ({
   schema: 'public',
   name,
   kind: 'table',
+  rowSecurity: 'forced',
   description: null,
   columns: [{ name: 'id', type: 'uuid', nullable: false, default: null }],
   constraints: [],
@@ -24,6 +33,7 @@ export const table = (name, over = {}) => ({
 })
 
 export const fn = (name, body, over = {}) => ({
+  id: `${over.schema ?? 'public'}.${name}`,
   schema: 'public',
   name,
   arguments: '',
@@ -34,6 +44,7 @@ export const fn = (name, body, over = {}) => ({
   grants: [],
   description: null,
   body,
+  uses: [],
   ...over,
 })
 
@@ -70,5 +81,25 @@ export function fixture({ tables = [], functions = [], rowRules = [], checked = 
   return {
     rows: { tables, functions, rowRules, checked },
     migrations: [{ file: 'supabase/migrations/1_a.sql', sql }],
+  }
+}
+
+/**
+ * Calls `run(env)` with fake programs first in the path. `programs` is `{ name: answer }`: the
+ * program prints the answer as JSON, or fails with exit 1 when the answer is null.
+ */
+export function withPrograms(programs, run) {
+  const bin = mkdtempSync(join(tmpdir(), 'catalogue-db-bin-'))
+  try {
+    for (const [name, answer] of Object.entries(programs)) {
+      const file = join(bin, `${name}.json`)
+      writeFileSync(file, JSON.stringify(answer))
+      const last = answer === null ? 'exit 1' : `/bin/cat '${file}'`
+      writeFileSync(join(bin, name), `#!/bin/sh\n/bin/cat >/dev/null\n${last}\n`)
+      chmodSync(join(bin, name), 0o755)
+    }
+    return run({ ...process.env, PATH: `${bin}:${process.env.PATH}` })
+  } finally {
+    rmSync(bin, { recursive: true, force: true })
   }
 }

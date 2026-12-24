@@ -3,6 +3,10 @@
 begin;
 create extension plpgsql_check with schema extensions;
 
+-- An empty path makes PostgreSQL write each name with its schema.
+set local search_path = '';
+
+-- The only place that makes the id of an item.
 create temp table item on commit drop as
 select 'pg_class'::regclass as classid, c.oid, n.nspname || '.' || c.relname as id
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -15,6 +19,9 @@ select 'pg_proc'::regclass, p.oid,
     then '(' || pg_get_function_identity_arguments(p.oid) || ')' else '' end
 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 where n.nspname in ('public', 'private');
+
+-- plpgsql_check needs the usual path: a function without its own setting reads names through it.
+reset search_path;
 
 -- A trigger function needs its table, so it has one call for each table.
 create temp table checked on commit drop as
@@ -39,7 +46,8 @@ join item i on i.oid = d.oid
 where d.type in ('FUNCTION', 'RELATION');
 
 -- Links that PostgreSQL stores, from the object that people know: a constraint, default, index or
--- view rule counts for its table, a row rule for itself.
+-- view rule counts for its table, a row rule and a function for themselves. A function has a link to
+-- each type of its signature. The row type of a table, or an array of it, counts for the table.
 create temp table stored on commit drop as
 with owners as (
   select 'pg_constraint'::regclass as classid, oid as objid, conrelid as relid from pg_constraint
@@ -51,15 +59,25 @@ with owners as (
   select 'pg_rewrite'::regclass, oid, ev_class from pg_rewrite
   union all
   select 'pg_policy'::regclass, oid, polrelid from pg_policy
+  union all
+  select 'pg_proc'::regclass, oid, 0 from pg_proc
 )
-select distinct o.classid = 'pg_policy'::regclass as is_rule,
-  case when o.classid = 'pg_policy'::regclass then o.objid else o.relid end as owner, i.id
+select distinct
+  case when o.classid in ('pg_policy'::regclass, 'pg_proc'::regclass)
+    then o.classid else 'pg_class'::regclass end as classid,
+  case when o.classid in ('pg_policy'::regclass, 'pg_proc'::regclass)
+    then o.objid else o.relid end as owner,
+  i.id
 from owners o
 join pg_depend d on d.classid = o.classid and d.objid = o.objid
-join item i on i.classid = d.refclassid and i.oid = d.refobjid
+left join pg_type t on d.refclassid = 'pg_type'::regclass and t.oid = d.refobjid
+left join pg_type e on e.oid = t.typelem
+join item i
+  on (i.classid = d.refclassid and i.oid = d.refobjid)
+  or (o.classid = 'pg_proc'::regclass and i.classid = 'pg_class'::regclass
+    and i.oid = coalesce(e.typrelid, t.typrelid))
 where not (i.classid = 'pg_class'::regclass and i.oid = o.relid);
 
--- An empty path makes PostgreSQL write each name with its schema.
 set local search_path = '';
 
 select pg_catalog.json_build_object(
@@ -68,6 +86,15 @@ select pg_catalog.json_build_object(
       'schema', n.nspname,
       'name', c.relname,
       'kind', case when c.relkind in ('v', 'm') then 'view' else 'table' end,
+      'rowSecurity', case
+        when c.relkind not in ('r', 'p') then null
+        when not c.relrowsecurity then 'off'
+        when c.relforcerowsecurity then 'forced'
+        else 'on' end,
+      'securityInvoker', case when c.relkind = 'v' then (
+        select case when coalesce(bool_or(v.option_value::boolean), false) then 'on' else 'off' end
+        from pg_options_to_table(c.reloptions) v where v.option_name = 'security_invoker'
+      ) end,
       'description', obj_description(c.oid, 'pg_class'),
       'columns', (
         select json_agg(json_build_object(
@@ -96,7 +123,9 @@ select pg_catalog.json_build_object(
       ),
       'triggers', (
         select coalesce(json_agg(json_build_object(
-          'name', t.tgname, 'function', ti.id, 'definition', pg_get_triggerdef(t.oid)
+          'name', t.tgname, 'function', ti.id, 'definition', pg_get_triggerdef(t.oid),
+          'state', case t.tgenabled
+            when 'D' then 'disabled' when 'R' then 'replica' when 'A' then 'always' end
         ) order by t.tgname), '[]')
         from pg_trigger t
         left join pg_temp.item ti on ti.classid = 'pg_proc'::regclass and ti.oid = t.tgfoid
@@ -123,7 +152,7 @@ select pg_catalog.json_build_object(
       ),
       'uses', (
         select coalesce(json_agg(s.id order by s.id collate "C"), '[]')
-        from pg_temp.stored s where not s.is_rule and s.owner = c.oid
+        from pg_temp.stored s where s.classid = 'pg_class'::regclass and s.owner = c.oid
       )
     ))
     from pg_temp.item i
@@ -144,7 +173,7 @@ select pg_catalog.json_build_object(
       'description', obj_description(o.oid, 'pg_policy'),
       'uses', (
         select coalesce(json_agg(s.id order by s.id collate "C"), '[]')
-        from pg_temp.stored s where s.is_rule and s.owner = o.oid
+        from pg_temp.stored s where s.classid = 'pg_policy'::regclass and s.owner = o.oid
       )
     ))
     from pg_policies p
@@ -154,10 +183,10 @@ select pg_catalog.json_build_object(
   ),
   'functions', (
     select json_agg(json_build_object(
+      'id', i.id,
       'schema', n.nspname,
       'name', p.proname,
       'arguments', pg_get_function_arguments(p.oid),
-      'identity', pg_get_function_identity_arguments(p.oid),
       'result', pg_get_function_result(p.oid),
       'language', l.lanname,
       'securityDefiner', p.prosecdef,
@@ -171,7 +200,11 @@ select pg_catalog.json_build_object(
         ) g
       ),
       'description', obj_description(p.oid, 'pg_proc'),
-      'body', p.prosrc
+      'body', p.prosrc,
+      'uses', (
+        select coalesce(json_agg(s.id order by s.id collate "C"), '[]')
+        from pg_temp.stored s where s.classid = 'pg_proc'::regclass and s.owner = p.oid
+      )
     ))
     from pg_temp.item i
     join pg_proc p on p.oid = i.oid

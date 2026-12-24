@@ -21,7 +21,7 @@ const CREATE_RE = new RegExp(
   'gi',
 )
 const BODY_RE = /\$(\w*)\$([\s\S]*?)\$\1\$/g
-const MENTION_RE = /(?:\b(from|join|into|update|only)\s+)?(?:\b(\w+)\.)?\b(\w+)\b(\s*\()?/gi
+const MENTION_RE = new RegExp(`(?:\\b(from|join|into|update|only)\\s+)?${NAME}(\\s*\\()?`, 'gi')
 
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 const byId = (a, b) => compare(a.id, b.id)
@@ -68,9 +68,9 @@ function namedItems(text, known) {
   return found
 }
 
-/** Links of one function: those of plpgsql_check first, then those by name. */
-function functionUses(fn, checked, known, views, firedFunctions) {
-  const uses = new Map([...checked].map((id) => [id, { id }]))
+/** Links of one function: those of `sure` first, then those by name. */
+function functionUses(fn, sure, known, views, firedFunctions) {
+  const uses = new Map([...sure].map((id) => [id, { id }]))
   const isDynamic = /\bexecute\b/i.test(stripSql(fn.body, false))
   const isUnchecked =
     fn.language !== 'plpgsql' || (fn.result === 'trigger' && !firedFunctions.has(fn.id))
@@ -80,14 +80,6 @@ function functionUses(fn, checked, known, views, firedFunctions) {
   }
   uses.delete(fn.id)
   return [...uses.values()].sort(byId)
-}
-
-function functionIds(functions) {
-  const versions = Map.groupBy(functions, (f) => `${f.schema}.${f.name}`)
-  return functions.map((f) => {
-    const name = `${f.schema}.${f.name}`
-    return versions.get(name).length > 1 ? `${name}(${f.identity ?? f.arguments})` : name
-  })
 }
 
 const asUses = (ids) => [...ids].sort(compare).map((id) => ({ id }))
@@ -110,12 +102,22 @@ function tableItems(rows, made, errors) {
     const rowRules = (rules.get(id) ?? [])
       .map((r) => r.item)
       .sort((a, b) => compare(a.name, b.name))
-    if (t.schema === 'storage') return { id, kind: t.kind, tags: ['database'], rowRules }
+    const { kind, rowSecurity, securityInvoker } = t
+    if (t.schema === 'storage') return { id, kind, rowSecurity, tags: ['database'], rowRules }
     const file = made.get(id)?.at(-1).file
     if (!file) errors.push(`${id}: no migration creates it (${MOVED})`)
-    const { kind, description, columns, constraints, indexes, triggers, rights, uses } = t
-    const item = { id, kind, description, file, tags: ['database'], columns, constraints, indexes }
-    return { ...item, triggers, rights, uses: asUses(uses), rowRules }
+    const { description, columns, constraints, indexes, triggers, rights, uses } = t
+    const head = { id, kind, rowSecurity, securityInvoker, description, file, tags: ['database'] }
+    return {
+      ...head,
+      columns,
+      constraints,
+      indexes,
+      triggers,
+      rights,
+      uses: asUses(uses),
+      rowRules,
+    }
   })
 }
 
@@ -139,6 +141,18 @@ function functionItem(fn, file, uses) {
   return { ...item, language, securityDefiner, settings, grants, uses }
 }
 
+/** One problem for each link that names an id outside the items. */
+function unknownLinks(rows, tables) {
+  const ids = new Set([...tables, ...rows.functions].map((i) => i.id))
+  const linked = new Set([
+    ...[...rows.tables, ...rows.rowRules, ...rows.functions].flatMap((r) => r.uses),
+    // A trigger that runs a function of another schema has no function id.
+    ...rows.tables.flatMap((t) => t.triggers.map((g) => g.function)).filter(Boolean),
+    ...rows.checked.flatMap((l) => [l.from, l.to]),
+  ])
+  return [...linked].filter((id) => !ids.has(id)).map((id) => `${id}: a link names it, but no item`)
+}
+
 /** The items of tables.json and functions.json, and every problem found. */
 export function buildDatabase(rows, migrations) {
   const errors = []
@@ -146,16 +160,14 @@ export function buildDatabase(rows, migrations) {
   if (rows.functions.length === 0) errors.push('the query returned no function')
   const made = creations(migrations)
   const tables = tableItems(rows, made, errors).sort(byId)
-  const ids = functionIds(rows.functions)
-  const known = Map.groupBy([...tables.map((t) => t.id), ...ids], (id) => nameOf(id).toLowerCase())
+  errors.push(...unknownLinks(rows, tables))
+  const ids = [...tables, ...rows.functions].map((i) => i.id)
+  const known = Map.groupBy(ids, (id) => nameOf(id).toLowerCase())
   const views = new Set(tables.filter((t) => t.kind === 'view').map((t) => t.id))
-  const firedFunctions = new Set(
-    rows.tables.flatMap((t) => t.triggers ?? []).map((t) => t.function),
-  )
+  const firedFunctions = new Set(rows.tables.flatMap((t) => t.triggers).map((t) => t.function))
   const checked = Map.groupBy(rows.checked, (l) => l.from)
-  const functions = rows.functions.map((row, i) => {
-    const fn = { ...row, id: ids[i] }
-    const links = new Set((checked.get(fn.id) ?? []).map((l) => l.to))
+  const functions = rows.functions.map((fn) => {
+    const links = new Set([...fn.uses, ...(checked.get(fn.id) ?? []).map((l) => l.to)])
     const file = functionFile(fn, made, errors)
     return functionItem(fn, file, functionUses(fn, links, known, views, firedFunctions))
   })

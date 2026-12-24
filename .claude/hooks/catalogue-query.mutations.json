@@ -55,7 +55,8 @@
         "q <item> --all <group> gives one group in full up to 20,000 characters, then a count",
         "q <name> answers for the item with or without its schema, direct users apart from indirect",
         "q <item> --all gives every group up to 20,000 characters and every rule id",
-        "functions that reach an item only through a trigger stand in a group of their own"
+        "functions that reach an item only through a trigger stand in a group of their own",
+        "a function reaches nothing through a disabled trigger"
       ]
     },
     {
@@ -80,7 +81,10 @@
       "id": "empty-group-reads-zero",
       "find": "none found by the script`\n  const lines",
       "replace": "0`\n  const lines",
-      "expectRed": ["a group with no member reads \"none found by the script\""]
+      "expectRed": [
+        "a group with no member reads \"none found by the script\"",
+        "a function reaches nothing through a disabled trigger"
+      ]
     },
     {
       "id": "views-counted-as-tables",
@@ -155,7 +159,8 @@
       "find": "if (throughTriggers) for",
       "replace": "if (false) for",
       "expectRed": [
-        "functions that reach an item only through a trigger stand in a group of their own"
+        "functions that reach an item only through a trigger stand in a group of their own",
+        "a function reaches nothing through a disabled trigger"
       ]
     },
     {
@@ -163,7 +168,8 @@
       "find": "all.has(f.id) && !sure.has(f.id)",
       "replace": "all.has(f.id)",
       "expectRed": [
-        "functions that reach an item only through a trigger stand in a group of their own"
+        "functions that reach an item only through a trigger stand in a group of their own",
+        "a function reaches nothing through a disabled trigger"
       ]
     },
     {
@@ -205,6 +211,95 @@
       "expectRed": [
         "q <function> shows its file, description, arguments, result, language, rights and grants"
       ]
+    },
+    {
+      "id": "term-case-kept",
+      "find": "const t = term.toLowerCase()",
+      "replace": "const t = term",
+      "expectRed": ["q finds an item when the term is in capital letters"]
+    },
+    {
+      "id": "not-null-dropped",
+      "find": "  if (!c.nullable) parts.push('not null')\n",
+      "replace": "",
+      "expectRed": [
+        "q <table> shows the column limits, a restrictive row rule and a cut description"
+      ]
+    },
+    {
+      "id": "default-dropped",
+      "find": "  if (c.default) parts.push(`default ${c.default}`)\n",
+      "replace": "",
+      "expectRed": [
+        "q <table> shows the column limits, a restrictive row rule and a cut description"
+      ]
+    },
+    {
+      "id": "restrictive-dropped",
+      "find": "${rule.restrictive ? ', restrictive' : ''}",
+      "replace": "",
+      "expectRed": [
+        "q <table> shows the column limits, a restrictive row rule and a cut description"
+      ]
+    },
+    {
+      "id": "description-not-cut",
+      "find": "lines.push(shorten(item.description))",
+      "replace": "lines.push(item.description)",
+      "expectRed": [
+        "q <table> shows the column limits, a restrictive row rule and a cut description"
+      ]
+    },
+    {
+      "id": "function-triggers-dropped",
+      "find": "['triggers', 'triggers', triggers]], last: [] }",
+      "replace": "['triggers', 'triggers', []]], last: [] }",
+      "expectRed": [
+        "q <function> lists the tables on which it is a trigger",
+        "a trigger that is not in its normal state shows its state at the table and at its function"
+      ]
+    },
+    {
+      "id": "one-word-enough",
+      "find": "return words.every(",
+      "replace": "return words.some(",
+      "expectRed": ["q <words> lists only items and row rules that hold every word"]
+    },
+    {
+      "id": "row-rules-not-searched",
+      "find": "    ...allRules(db).map(({ table, rule }) => [`${table}.${rule.name}`, 'row rule', rule]),\n",
+      "replace": "",
+      "expectRed": ["q <words> lists only items and row rules that hold every word"]
+    },
+    {
+      "id": "row-security-not-shown",
+      "find": "    item.rowSecurity && `row security ${item.rowSecurity}`,\n",
+      "replace": "",
+      "expectRed": [
+        "q <table or view> shows in its first line if row security is on, or with whose rights it reads"
+      ]
+    },
+    {
+      "id": "security-invoker-not-shown",
+      "find": "    item.securityInvoker && `security invoker ${item.securityInvoker}`,\n",
+      "replace": "",
+      "expectRed": [
+        "q <table or view> shows in its first line if row security is on, or with whose rights it reads"
+      ]
+    },
+    {
+      "id": "trigger-state-not-shown",
+      "find": "(trigger.state ? ` (${trigger.state})` : '')",
+      "replace": "''",
+      "expectRed": [
+        "a trigger that is not in its normal state shows its state at the table and at its function"
+      ]
+    },
+    {
+      "id": "disabled-trigger-followed",
+      "find": " && g.state !== 'disabled'",
+      "replace": "",
+      "expectRed": ["a function reaches nothing through a disabled trigger"]
     }
   ]
 }

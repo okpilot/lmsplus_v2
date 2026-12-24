@@ -1,0 +1,43 @@
+{
+  "_": "Every expectRed set was derived by running the mutation, none is predicted.",
+  "target": ".claude/hooks/catalogue-db-read.mjs",
+  "suites": [".claude/hooks/catalogue-db-read.test.mjs"],
+  "mutations": [
+    {
+      "id": "psql-status-ignored",
+      "find": "if (!r.error && r.status === 0)",
+      "replace": "if (!r.error)",
+      "expectRed": ["build asks the container when psql fails, and names an empty database"]
+    },
+    {
+      "id": "container-not-tried",
+      "find": "for (const [cmd, cmdArgs, env] of attempts)",
+      "replace": "for (const [cmd, cmdArgs, env] of attempts.slice(0, 1))",
+      "expectRed": ["build asks the container when psql fails, and names an empty database"]
+    },
+    {
+      "id": "empty-tables-not-read",
+      "find": "tables: tables ?? []",
+      "replace": "tables: tables",
+      "expectRed": ["build asks the container when psql fails, and names an empty database"]
+    },
+    {
+      "id": "empty-row-rules-not-read",
+      "find": "rowRules: rowRules ?? []",
+      "replace": "rowRules: rowRules",
+      "expectRed": ["build asks the container when psql fails, and names an empty database"]
+    },
+    {
+      "id": "empty-functions-not-read",
+      "find": "functions: functions ?? []",
+      "replace": "functions: functions",
+      "expectRed": ["build asks the container when psql fails, and names an empty database"]
+    },
+    {
+      "id": "empty-checked-not-read",
+      "find": "checked: checked ?? []",
+      "replace": "checked: checked",
+      "expectRed": ["build asks the container when psql fails, and names an empty database"]
+    }
+  ]
+}

@@ -614,7 +614,11 @@
       "securityDefiner": false,
       "settings": ["search_path=public"],
       "grants": ["service_role"],
-      "uses": [{ "id": "public.answer_matches" }, { "id": "public.normalize_answer" }]
+      "uses": [
+        { "id": "public.answer_matches" },
+        { "id": "public.normalize_answer" },
+        { "id": "public.questions" }
+      ]
     },
     {
       "id": "public._filtered_question_pool",

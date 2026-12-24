@@ -201,7 +201,7 @@
       "file": ".claude/hooks/catalogue-db.mjs",
       "kind": "guard",
       "runs": [".github/workflows/e2e.yml job integration-tests step Database catalogue is fresh"],
-      "tests": [".claude/hooks/catalogue-db.test.mjs"],
+      "tests": [".claude/hooks/catalogue-db.test.mjs", ".claude/hooks/catalogue-db-read.test.mjs"],
       "tags": ["database"],
       "enforces": []
     },

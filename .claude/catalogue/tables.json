@@ -4,6 +4,7 @@
     {
       "id": "public.active_flagged_questions",
       "kind": "view",
+      "securityInvoker": "on",
       "file": "supabase/migrations/20260323000051_flagged_view_security_invoker.sql",
       "tags": ["database"],
       "columns": [
@@ -25,6 +26,7 @@
     {
       "id": "public.audit_events",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260311000001_initial_schema.sql",
       "tags": ["database"],
       "columns": [
@@ -155,6 +157,7 @@
     {
       "id": "public.counted_student_responses",
       "kind": "view",
+      "securityInvoker": "on",
       "description": "student_responses minus rows of voided sessions (quiz_sessions.voided_at IS NOT NULL). security_invoker: RLS of student_responses and quiz_sessions applies to the caller; the explicit student_id = (select auth.uid()) scope in readers stays load-bearing. Progress readers read this view; GDPR exports and per-session readers read the table. Limit: an RLS-bound staff caller would not see a voided session that is also soft-deleted (instructors_read_sessions requires deleted_at IS NULL); no such reader exists. Columns frozen at creation: redefine after any ADD COLUMN on student_responses. SELECT-only: never grant DML.",
       "file": "supabase/migrations/20261130000850_counted_student_responses.sql",
       "tags": ["database"],
@@ -184,6 +187,7 @@
     {
       "id": "public.course_enrolments",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20261027000100_courses_and_enrolments.sql",
       "tags": ["database"],
       "columns": [
@@ -284,6 +288,7 @@
     {
       "id": "public.courses",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20261027000100_courses_and_enrolments.sql",
       "tags": ["database"],
       "columns": [
@@ -327,6 +332,7 @@
     {
       "id": "public.easa_subjects",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260311000001_initial_schema.sql",
       "tags": ["database"],
       "columns": [
@@ -421,6 +427,7 @@
     {
       "id": "public.easa_subtopics",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260311000001_initial_schema.sql",
       "tags": ["database"],
       "columns": [
@@ -514,6 +521,7 @@
     {
       "id": "public.easa_topics",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260311000001_initial_schema.sql",
       "tags": ["database"],
       "columns": [
@@ -607,6 +615,7 @@
     {
       "id": "public.exam_attempt_notes",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20261130000300_invigilation_notes_incidents.sql",
       "tags": ["database"],
       "columns": [
@@ -690,6 +699,7 @@
     {
       "id": "public.exam_config_distributions",
       "kind": "table",
+      "rowSecurity": "forced",
       "description": "Ephemeral config: replaced on each save (DELETE + re-INSERT). No deleted_at — audit trail via parent exam_configs.updated_at. Exempt from soft-delete rule per quiz_drafts precedent.",
       "file": "supabase/migrations/20260411000001_exam_configs.sql",
       "tags": ["database"],
@@ -808,6 +818,7 @@
     {
       "id": "public.exam_configs",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260411000001_exam_configs.sql",
       "tags": ["database"],
       "columns": [
@@ -950,6 +961,7 @@
     {
       "id": "public.exam_sitting_candidates",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20261116000100_exam_sittings_tables.sql",
       "tags": ["database"],
       "columns": [
@@ -1041,6 +1053,7 @@
     {
       "id": "public.exam_sitting_entries",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20261116000100_exam_sittings_tables.sql",
       "tags": ["database"],
       "columns": [
@@ -1185,6 +1198,7 @@
     {
       "id": "public.exam_sitting_incidents",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20261130000300_invigilation_notes_incidents.sql",
       "tags": ["database"],
       "columns": [
@@ -1268,6 +1282,7 @@
     {
       "id": "public.exam_sittings",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20261116000100_exam_sittings_tables.sql",
       "tags": ["database"],
       "columns": [
@@ -1409,6 +1424,7 @@
     {
       "id": "public.flagged_questions",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260318000043_flagged_questions.sql",
       "tags": ["database"],
       "columns": [
@@ -1519,6 +1535,7 @@
     {
       "id": "public.fsrs_cards",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260311000001_initial_schema.sql",
       "tags": ["database"],
       "columns": [
@@ -1620,6 +1637,7 @@
     {
       "id": "public.internal_exam_codes",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260429000002_internal_exam_codes.sql",
       "tags": ["database"],
       "columns": [
@@ -1735,6 +1753,7 @@
     {
       "id": "public.organizations",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260311000001_initial_schema.sql",
       "tags": ["database"],
       "columns": [
@@ -1782,6 +1801,7 @@
     {
       "id": "public.question_banks",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260311000001_initial_schema.sql",
       "tags": ["database"],
       "columns": [
@@ -1838,6 +1858,7 @@
     {
       "id": "public.question_comments",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260320000049_question_comments.sql",
       "tags": ["database"],
       "columns": [
@@ -1956,6 +1977,7 @@
     {
       "id": "public.questions",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260311000001_initial_schema.sql",
       "tags": ["database"],
       "columns": [
@@ -2213,6 +2235,7 @@
     {
       "id": "public.quiz_drafts",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260312000009_quiz_drafts.sql",
       "tags": ["database"],
       "columns": [
@@ -2307,6 +2330,7 @@
     {
       "id": "public.quiz_session_answers",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260311000001_initial_schema.sql",
       "tags": ["database"],
       "columns": [
@@ -2427,6 +2451,7 @@
     {
       "id": "public.quiz_session_progress",
       "kind": "table",
+      "rowSecurity": "forced",
       "description": "In-progress answer per (session, question) for cross-device resume. answer NULL = viewed, unanswered. Never holds correctness or an answer key. Rows are never deleted; lifecycle follows quiz_sessions. Written only by save_quiz_answer / save_quiz_position / check_quiz_answer / check_non_mc_answer. answer_seq / answer_device_id: sequence and device of the last save_quiz_answer that passed p_seq (NULL = none).",
       "file": "supabase/migrations/20261002000200_quiz_session_progress_table.sql",
       "tags": ["database"],
@@ -2528,6 +2553,7 @@
     {
       "id": "public.quiz_sessions",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260311000001_initial_schema.sql",
       "tags": ["database"],
       "columns": [
@@ -2762,6 +2788,7 @@
     {
       "id": "public.student_group_members",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20261115000100_student_groups_tables.sql",
       "tags": ["database"],
       "columns": [
@@ -2866,6 +2893,7 @@
     {
       "id": "public.student_groups",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20261115000100_student_groups_tables.sql",
       "tags": ["database"],
       "columns": [
@@ -2968,6 +2996,7 @@
     {
       "id": "public.student_responses",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260311000001_initial_schema.sql",
       "tags": ["database"],
       "columns": [
@@ -3122,6 +3151,7 @@
     {
       "id": "public.user_consents",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260327000057_user_consents.sql",
       "tags": ["database"],
       "columns": [
@@ -3222,6 +3252,7 @@
     {
       "id": "public.user_identity_changes",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20261223000100_user_date_of_birth.sql",
       "tags": ["database"],
       "columns": [
@@ -3324,6 +3355,7 @@
     {
       "id": "public.users",
       "kind": "table",
+      "rowSecurity": "forced",
       "file": "supabase/migrations/20260311000001_initial_schema.sql",
       "tags": ["database"],
       "columns": [
@@ -3445,6 +3477,7 @@
     {
       "id": "storage.objects",
       "kind": "table",
+      "rowSecurity": "on",
       "tags": ["database"],
       "rowRules": [
         {

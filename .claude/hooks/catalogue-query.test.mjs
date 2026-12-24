@@ -489,3 +489,136 @@ test('q <function> shows its file, description, arguments, result, language, rig
       ],
     },
   ))
+
+// MUTATION: the term is matched with its case
+// GROUP: term-case-kept
+test('q finds an item when the term is in capital letters', () =>
+  withBuilt((r) => {
+    const res = q(r.dir, 'PUBLIC.ORDERS')
+    assert.equal(res.status, 0, res.err)
+    assert.match(res.out, group('direct functions', 1))
+  }, small))
+
+// MUTATION: not null, the default or restrictive is left out, or a long description is not cut
+// GROUP: not-null-dropped, default-dropped, restrictive-dropped, description-not-cut
+test('q <table> shows the column limits, a restrictive row rule and a cut description', () =>
+  withBuilt(
+    (r) => {
+      const res = q(r.dir, 'public.orders')
+      assert.equal(res.status, 0, res.err)
+      assert.match(res.out, /^ {4}id uuid not null default gen_random_uuid\(\)$/m)
+      assert.match(res.out, /^ {4}note text$/m)
+      assert.match(res.out, /^ {4}only_own \(SELECT, restrictive\)$/m)
+      assert.ok(res.out.includes(`\n    ${'d'.repeat(300)}…\n`), res.out)
+    },
+    {
+      tables: [
+        tableItem('public.orders', {
+          description: 'd'.repeat(301),
+          columns: [
+            { name: 'id', type: 'uuid', nullable: false, default: 'gen_random_uuid()' },
+            { name: 'note', type: 'text', nullable: true, default: null },
+          ],
+          rowRules: [{ ...ruleEntry('only_own'), restrictive: true }],
+        }),
+      ],
+    },
+  ))
+
+// MUTATION: the triggers of a trigger function are left out
+// GROUP: function-triggers-dropped
+test('q <function> lists the tables on which it is a trigger', () =>
+  withBuilt((r) => {
+    const res = q(r.dir, 'public.write_log')
+    assert.equal(res.status, 0, res.err)
+    assert.match(section(res.out, 'triggers'), /^triggers: 1\n {4}public\.orders trg_write_log$/m)
+  }, triggered))
+
+// MUTATION: one word is enough, or row rules are not searched
+// GROUP: one-word-enough, row-rules-not-searched
+test('q <words> lists only items and row rules that hold every word', () =>
+  withBuilt((r) => {
+    const items = q(r.dir, 'zebrafish', 'orders')
+    assert.equal(items.status, 1, items.out)
+    const rules = q(r.dir, 'own_', 'orders')
+    assert.equal(rules.status, 0, rules.err)
+    assert.match(rules.out, /^public\.orders\.own_orders \| row rule \|/m)
+  }, small))
+
+// MUTATION: the row security of a table or the mode of a view is left out
+// GROUP: row-security-not-shown, security-invoker-not-shown
+test('q <table or view> shows in its first line if row security is on, or with whose rights it reads', () =>
+  withBuilt(
+    (r) => {
+      const cases = [
+        ['public.orders', 'table | row security off'],
+        ['public.items', 'table | row security forced'],
+        ['public.open_orders', 'view | security invoker off'],
+      ]
+      for (const [id, expected] of cases) {
+        const res = q(r.dir, id)
+        assert.equal(res.status, 0, res.err)
+        assert.equal(
+          res.out.split('\n')[0],
+          `${id} | ${expected} | supabase/migrations/1_a.sql | database`,
+        )
+      }
+    },
+    {
+      tables: [
+        tableItem('public.orders', { rowSecurity: 'off' }),
+        tableItem('public.items', { rowSecurity: 'forced' }),
+        tableItem('public.open_orders', { kind: 'view', securityInvoker: 'off' }),
+      ],
+    },
+  ))
+
+const withState = (state) => ({
+  tables: [
+    tableItem('public.log'),
+    tableItem('public.orders', { triggers: [{ ...fires('write_log')[0], state }] }),
+  ],
+  functions: [
+    functionItem('public.write_log', ['public.log']),
+    functionItem('public.add_order', ['public.orders']),
+  ],
+})
+
+// MUTATION: the state of a trigger is left out
+// GROUP: trigger-state-not-shown
+test('a trigger that is not in its normal state shows its state at the table and at its function', () => {
+  for (const [state, mark] of [
+    ['disabled', ' (disabled)'],
+    ['always', ' (always)'],
+    [undefined, ''],
+  ]) {
+    withBuilt((r) => {
+      const triggers = (id) => {
+        const res = q(r.dir, id)
+        assert.equal(res.status, 0, res.err)
+        return section(res.out, 'triggers')
+      }
+      assert.equal(
+        triggers('public.orders'),
+        `triggers: 1\n    trg_write_log runs public.write_log${mark}`,
+      )
+      assert.equal(
+        triggers('public.write_log'),
+        `triggers: 1\n    public.orders trg_write_log${mark}`,
+      )
+    }, withState(state))
+  }
+})
+
+// MUTATION: a disabled trigger is followed
+// GROUP: disabled-trigger-followed, trigger-not-followed
+test('a function reaches nothing through a disabled trigger', () => {
+  const possible = { disabled: 'none found by the script', always: '1' }
+  for (const [state, expected] of Object.entries(possible)) {
+    withBuilt((r) => {
+      const res = q(r.dir, 'public.log')
+      assert.equal(res.status, 0, res.err)
+      assert.match(res.out, new RegExp(`^possible, through a trigger: ${expected}$`, 'm'))
+    }, withState(state))
+  }
+})

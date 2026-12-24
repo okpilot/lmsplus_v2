@@ -89,9 +89,10 @@ const usesOf = (i) => i.uses ?? []
 const linkTo = (i, id) => usesOf(i).find((u) => u.id === id)
 const withMark = (id, link) => (link?.by ? `${id} (by ${link.by})` : id)
 
-/** Functions that use a table on which `functionId` is a trigger. */
+/** Functions that use a table on which `functionId` is a trigger that is not disabled. */
 function firingFunctions(db, functionId) {
-  const tables = db.tables.filter((t) => t.triggers?.some((g) => g.function === functionId))
+  const fires = (g) => g.function === functionId && g.state !== 'disabled'
+  const tables = db.tables.filter((t) => t.triggers?.some(fires))
   return db.functions.filter((f) => tables.some((t) => linkTo(f, t.id)))
 }
 
@@ -133,12 +134,14 @@ const otherRules = (db, item) =>
     .filter(({ table, rule }) => table !== item.id && linkTo(rule, item.id))
     .map(({ table, rule }) => `${table} ${ruleText(rule)}`)
 
+const stateMark = (trigger) => (trigger.state ? ` (${trigger.state})` : '')
+
 function tableGroups(db, item) {
   const columns = item.columns && ['columns', 'columns', item.columns.map(columnText)]
   const triggers = item.triggers && [
     'triggers',
     'triggers',
-    item.triggers.map((t) => `${t.name} runs ${t.function}`),
+    item.triggers.map((t) => `${t.name} runs ${t.function}${stateMark(t)}`),
   ]
   const rules = ['row-rules', 'row rules', item.rowRules.map(ruleText)]
   const others = [
@@ -151,7 +154,9 @@ function tableGroups(db, item) {
 
 function functionGroups(db, item) {
   const triggers = db.tables.flatMap((t) =>
-    (t.triggers ?? []).filter((g) => g.function === item.id).map((g) => `${t.id} ${g.name}`),
+    (t.triggers ?? [])
+      .filter((g) => g.function === item.id)
+      .map((g) => `${t.id} ${g.name}${stateMark(g)}`),
   )
   const rules = ['row-rules', 'row rules', otherRules(db, item)]
   return { first: [rules, ['triggers', 'triggers', triggers]], last: [] }
@@ -177,7 +182,12 @@ function groupsOf(db, item) {
 const shorten = (text) => (text.length > TEXT_LIMIT ? `${text.slice(0, TEXT_LIMIT)}…` : text)
 
 function headOf(item) {
-  const lines = [[item.id, item.kind, item.file, item.tags.join(',')].filter(Boolean).join(' | ')]
+  const security = [
+    item.rowSecurity && `row security ${item.rowSecurity}`,
+    item.securityInvoker && `security invoker ${item.securityInvoker}`,
+  ]
+  const first = [item.id, item.kind, ...security, item.file, item.tags.join(',')]
+  const lines = [first.filter(Boolean).join(' | ')]
   if (item.description) lines.push(shorten(item.description))
   if (item.kind === 'function') {
     lines.push(

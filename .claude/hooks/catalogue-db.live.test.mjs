@@ -12,6 +12,8 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { FUNCTIONS_FILE, TABLES_FILE } from './catalogue.testkit.mjs'
+import { buildDatabase } from './catalogue-db.mjs'
+import { readMigrations } from './catalogue-db-read.mjs'
 import { runNode } from './spawn.testkit.mjs'
 
 const HOOKS = dirname(fileURLToPath(import.meta.url))
@@ -42,10 +44,61 @@ const linkLines = (out) =>
     .filter((l) => l.split('>')[0] !== l.split('>')[1])
 
 const baseId = (id) => id.replace(/\(.*$/, '')
+const linksOf = (functions) =>
+  new Set(functions.flatMap((f) => f.uses.map((u) => `${baseId(f.id)}>${baseId(u.id)}`)))
 const functionLinks = () => {
   assert.ok(existsSync(join(ROOT, FUNCTIONS_FILE)), `${FUNCTIONS_FILE} is missing`)
-  const { functions } = JSON.parse(readFileSync(join(ROOT, FUNCTIONS_FILE), 'utf8'))
-  return new Set(functions.flatMap((f) => f.uses.map((u) => `${baseId(f.id)}>${baseId(u.id)}`)))
+  return linksOf(JSON.parse(readFileSync(join(ROOT, FUNCTIONS_FILE), 'utf8')).functions)
+}
+
+// Objects for the paths that the schema of the repo does not have. They stand in a transaction that
+// is rolled back. No body of a function names the table that its signature names.
+const PLANTED = `
+set local lock_timeout = '3s';
+create table public.cat2251_open (id uuid);
+create table public.cat2251_forced (id uuid);
+alter table public.cat2251_forced enable row level security;
+alter table public.cat2251_forced force row level security;
+create table public.cat2251_enabled (id uuid);
+alter table public.cat2251_enabled enable row level security;
+create view public.cat2251_invoker with (security_invoker = on) as
+  select id from public.cat2251_open;
+create view public.cat2251_owner as select id from public.cat2251_open;
+create materialized view public.cat2251_stored as select id from public.cat2251_open;
+
+create function public.cat2251_argument(p_row public.cat2251_open) returns int
+  language sql as $$select 1$$;
+create function public.cat2251_array(p_rows public.cat2251_open[]) returns int
+  language plpgsql as $$begin return 1; end$$;
+create function public.cat2251_setof() returns setof public.cat2251_open
+  language plpgsql as $$begin return; end$$;
+create function public.cat2251_out() returns table (n int, o_row public.cat2251_open)
+  language plpgsql as $$begin return; end$$;
+create function public.cat2251_versions(p_row public.cat2251_open) returns int
+  language plpgsql as $$begin return 1; end$$;
+create function public.cat2251_versions(p_row public.cat2251_open, p_n int) returns void
+  language plpgsql as $$begin insert into public.cat2251_forced default values; end$$;
+
+create function public.cat2251_fire() returns trigger
+  language plpgsql as $$begin return new; end$$;
+create trigger cat2251_normal before insert on public.cat2251_open
+  for each row execute function public.cat2251_fire();
+create trigger cat2251_disabled before insert on public.cat2251_open
+  for each row execute function public.cat2251_fire();
+create trigger cat2251_replica before insert on public.cat2251_open
+  for each row execute function public.cat2251_fire();
+create trigger cat2251_always before insert on public.cat2251_open
+  for each row execute function public.cat2251_fire();
+alter table public.cat2251_open disable trigger cat2251_disabled;
+alter table public.cat2251_open enable replica trigger cat2251_replica;
+alter table public.cat2251_open enable always trigger cat2251_always;
+`
+
+/** The build from the database with the planted objects in it. */
+function plantedBuild() {
+  const query = readFileSync(join(HOOKS, 'catalogue-db.sql'), 'utf8')
+  const rows = JSON.parse(psql(`begin;\n${PLANTED}\n${query}\nrollback;`))
+  return buildDatabase(rows, [...readMigrations(), { file: 'planted.sql', sql: PLANTED }])
 }
 
 const leftovers = () =>
@@ -75,8 +128,9 @@ test('a second build changes no byte and leaves no extension in the database', (
 })
 
 // The body of each SQL function, parsed by PostgreSQL, gives its links in pg_depend.
-const PROOF = `
+const proofSql = (planted) => `
 begin;
+${planted}
 create schema proof;
 create temp table made (src text, copy oid) on commit drop;
 do $proof$
@@ -116,25 +170,93 @@ join pg_depend d on d.classid = 'pg_proc'::regclass and d.objid = m.copy
   and d.refclassid = 'pg_proc'::regclass
 join pg_proc p on p.oid = d.refobjid
 join pg_namespace ns on ns.oid = p.pronamespace and ns.nspname in ('public', 'private')
+union
+select m.src || '>' || ns.nspname || '.' || c.relname
+from made m
+join pg_depend d on d.classid = 'pg_proc'::regclass and d.objid = m.copy
+  and d.refclassid = 'pg_type'::regclass
+join pg_type t on t.oid = d.refobjid
+left join pg_type e on e.oid = t.typelem
+join pg_class c on c.oid = coalesce(e.typrelid, t.typrelid) and c.relkind in ('r', 'p', 'v')
+join pg_namespace ns on ns.oid = c.relnamespace and ns.nspname in ('public', 'private')
 order by 1;
 rollback;
 `
 
-test('the links of each SQL function equal the links that the PostgreSQL parser finds', () => {
-  const inFile = functionLinks()
-  const [count, ...rows] = psql(PROOF).split('\n')
+/** Compares the links of every SQL function in `inFile` with those of the PostgreSQL parser. */
+function assertProven(inFile, planted) {
+  const [count, ...rows] = psql(proofSql(planted)).split('\n')
   assert.ok(Number(count.split('>')[1]) > 0, 'no SQL function to prove')
   const proven = linkLines(rows.join('\n'))
   assert.ok(proven.length > 0, 'no link to prove')
   const sqlFunctions = new Set(
-    psql(`select ns.nspname || '.' || p.proname from pg_proc p
+    psql(`begin; ${planted}
+          select ns.nspname || '.' || p.proname from pg_proc p
             join pg_namespace ns on ns.oid = p.pronamespace
             join pg_language l on l.oid = p.prolang
-            where ns.nspname in ('public', 'private') and l.lanname = 'sql';`).split('\n'),
+            where ns.nspname in ('public', 'private') and l.lanname = 'sql';
+          rollback;`).split('\n'),
   )
   const listed = [...inFile].filter((l) => sqlFunctions.has(l.split('>')[0]))
   assert.deepEqual(linkLines(listed.join('\n')).sort(), proven.sort())
   assert.equal(leftovers(), '0|0')
+  return proven
+}
+
+test('the links of each SQL function equal the links that the PostgreSQL parser finds', () => {
+  assertProven(functionLinks(), '')
+})
+
+test('the PostgreSQL parser also finds a table that only the signature of a SQL function names', () => {
+  const proven = assertProven(linksOf(plantedBuild().functions), PLANTED)
+  assert.ok(proven.includes('public.cat2251_argument>public.cat2251_open'), proven.join('\n'))
+})
+
+test('a table row in the signature of a function is a link of that function', () => {
+  const { functions, errors } = plantedBuild()
+  assert.deepEqual(errors, [])
+  const uses = (id) => functions.find((f) => f.id === id)?.uses
+  for (const name of ['argument', 'array', 'setof', 'out']) {
+    assert.deepEqual(uses(`public.cat2251_${name}`), [{ id: 'public.cat2251_open' }], name)
+  }
+  assert.equal(leftovers(), '0|0')
+})
+
+test('each version of a function with a table row as argument keeps its own links', () => {
+  const { functions } = plantedBuild()
+  const versions = functions.filter((f) => f.id.startsWith('public.cat2251_versions('))
+  assert.deepEqual(
+    versions.map((f) => [f.id, f.uses.map((u) => u.id)]),
+    [
+      ['public.cat2251_versions(p_row public.cat2251_open)', ['public.cat2251_open']],
+      [
+        'public.cat2251_versions(p_row public.cat2251_open, p_n integer)',
+        ['public.cat2251_forced', 'public.cat2251_open'],
+      ],
+    ],
+  )
+})
+
+test('the row security of a table, the mode of a view and the state of a trigger are read', () => {
+  const { tables } = plantedBuild()
+  const item = (id) => tables.find((t) => t.id === id)
+  const security = (id) => [item(id).rowSecurity ?? null, item(id).securityInvoker ?? null]
+  assert.deepEqual(security('public.cat2251_open'), ['off', null])
+  assert.deepEqual(security('public.cat2251_enabled'), ['on', null])
+  assert.deepEqual(security('public.cat2251_forced'), ['forced', null])
+  assert.deepEqual(security('storage.objects'), ['on', null])
+  assert.deepEqual(security('public.cat2251_invoker'), [null, 'on'])
+  assert.deepEqual(security('public.cat2251_owner'), [null, 'off'])
+  assert.deepEqual(security('public.cat2251_stored'), [null, null])
+  assert.deepEqual(
+    item('public.cat2251_open').triggers.map((t) => [t.name, t.state]),
+    [
+      ['cat2251_always', 'always'],
+      ['cat2251_disabled', 'disabled'],
+      ['cat2251_normal', null],
+      ['cat2251_replica', 'replica'],
+    ],
+  )
 })
 
 const CHECKED = `

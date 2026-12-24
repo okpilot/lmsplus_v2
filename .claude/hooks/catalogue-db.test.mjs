@@ -6,26 +6,25 @@
 import './git-env.testkit.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import {
-  chmodSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { FUNCTIONS_FILE, TABLES_FILE, withRepo } from './catalogue.testkit.mjs'
-import { createSql, fixture, fn, rule, table } from './catalogue-db.testkit.mjs'
+import {
+  createSql,
+  DB_CLI,
+  fixture,
+  fn,
+  rule,
+  table,
+  withPrograms,
+} from './catalogue-db.testkit.mjs'
 import { runNode } from './spawn.testkit.mjs'
 
 const HOOKS = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(HOOKS, '..', '..')
-const DB_CLI = join(HOOKS, 'catalogue-db.mjs')
 
 const build = async (parts) => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
@@ -234,27 +233,27 @@ test('a trigger function with no trigger still shows the tables it names', async
   assert.deepEqual(usesOf(out, 'public.orphan'), [named('public.log')])
 })
 
-// MUTATION: the build reports a problem on every input, or versions share one id
-// GROUP: catalogue-db-always-blocks, versions-share-an-id
-test('two versions of one function are two items with their arguments in the id', async () => {
+// MUTATION: the build reports a problem on every input, or only a name without arguments is known
+// GROUP: catalogue-db-always-blocks, version-not-known-by-name
+test('two versions of one function are two items, and each keeps its own links', async () => {
+  const version = (argument, body, over) =>
+    fn('f', body, { id: `public.f(${argument})`, arguments: argument, ...over })
   const out = await build({
-    tables: [table('orders')],
+    tables: [table('orders'), table('log')],
     functions: [
-      fn('f', 'SELECT * FROM public.orders', { language: 'sql', arguments: 'p_id uuid' }),
-      fn('f', 'SELECT * FROM public.orders', { language: 'sql', arguments: 'p_id text' }),
+      version('p_row public.orders', 'BEGIN END', { uses: ['public.orders'] }),
+      version('p_id text', 'BEGIN INSERT INTO public.log DEFAULT VALUES; END'),
+      sqlFn('caller', 'SELECT public.f(NULL)'),
     ],
+    checked: [{ from: 'public.f(p_id text)', to: 'public.log' }],
   })
   assert.deepEqual(out.errors, [])
-  const ids = out.functions.map((f) => f.id)
-  assert.equal(new Set(ids).size, 2, ids.join(' '))
-  assert.ok(
-    ids.some((id) => /^public\.f\(.*uuid.*\)$/.test(id)),
-    ids.join(' '),
-  )
-  assert.ok(
-    ids.some((id) => /^public\.f\(.*text.*\)$/.test(id)),
-    ids.join(' '),
-  )
+  assert.deepEqual(usesOf(out, 'public.f(p_row public.orders)'), [{ id: 'public.orders' }])
+  assert.deepEqual(usesOf(out, 'public.f(p_id text)'), [{ id: 'public.log' }])
+  assert.deepEqual(usesOf(out, 'public.caller'), [
+    named('public.f(p_id text)'),
+    named('public.f(p_row public.orders)'),
+  ])
 })
 
 // MUTATION: the build reports no problem, or the build reports a problem on every input, or any
@@ -368,6 +367,7 @@ test('CI runs the live controls with the database and the unit tests in the lint
   assert.match(e2eRun('Database catalogue — live controls'), /catalogue-db\.live\.test\.mjs/)
   const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
   assert.match(ci, /run: node --test .*catalogue-db\.test\.mjs/)
+  assert.match(ci, /run: node --test .*catalogue-db-read\.test\.mjs/)
   assert.match(ci, /run: node --test .*catalogue-query\.test\.mjs/)
 })
 
@@ -482,7 +482,7 @@ test('a function keeps its file when a later version of it is dropped', async ()
 test('a function that moved to the other schema takes the file that holds its body', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture(clean())
-  rows.functions[0].schema = 'private'
+  Object.assign(rows.functions[0], { id: 'private.read_orders', schema: 'private' })
   migrations.push({
     file: 'supabase/migrations/2_b.sql',
     sql: 'ALTER FUNCTION public.read_orders() SET SCHEMA private;',
@@ -501,7 +501,7 @@ test('a function that moved to the other schema takes the file that holds its bo
 test('a function takes the file of its own schema when the other schema has the same function', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture(clean())
-  const twin = { ...rows.functions[0], schema: 'private' }
+  const twin = { ...rows.functions[0], id: 'private.read_orders', schema: 'private' }
   rows.functions.push(twin)
   migrations.push({ file: 'supabase/migrations/2_b.sql', sql: createSql.fn(twin) })
   const out = buildDatabase(rows, migrations)
@@ -524,7 +524,7 @@ test('the build fails and names the reader when a table, row rule or function is
   const { rows, migrations } = fixture({ ...clean(), rowRules: [rule('orders', 'own_orders')] })
   rows.tables[0].name = 'sales'
   rows.rowRules[0].table = 'sales'
-  rows.functions[0].name = 'read_sales'
+  Object.assign(rows.functions[0], { id: 'public.read_sales', name: 'read_sales' })
   migrations.push({
     file: 'supabase/migrations/2_b.sql',
     sql: 'ALTER TABLE orders RENAME TO sales;\nALTER FUNCTION read_orders() RENAME TO read_sales;',
@@ -541,28 +541,18 @@ test('the build fails and names the reader when a table, row rule or function is
 
 /** `build` spawned in a fixture repo, with a `psql` that answers with `rows`. */
 function spawnBuild({ tables, functions }, check, args = ['build']) {
-  const bin = mkdtempSync(join(tmpdir(), 'catalogue-db-bin-'))
-  try {
-    const { rows, migrations } = fixture({ tables, functions })
-    const answer = join(bin, 'rows.json')
-    writeFileSync(answer, JSON.stringify(rows))
-    writeFileSync(join(bin, 'psql'), `#!/bin/sh\n/bin/cat >/dev/null\n/bin/cat '${answer}'\n`)
-    chmodSync(join(bin, 'psql'), 0o755)
+  const { rows, migrations } = fixture({ tables, functions })
+  withPrograms({ psql: rows }, (env) =>
     withRepo((r) => {
       for (const m of migrations) r.write(m.file, m.sql)
       const before = readFileSync(join(r.dir, TABLES_FILE), 'utf8')
-      const res = runNode('catalogue-db build', [DB_CLI, ...args], {
-        cwd: r.dir,
-        env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
-      })
+      const res = runNode('catalogue-db build', [DB_CLI, ...args], { cwd: r.dir, env })
       check(res, {
         before,
         read: (file) => readFileSync(join(r.dir, file), 'utf8'),
       })
-    })
-  } finally {
-    rmSync(bin, { recursive: true, force: true })
-  }
+    }),
+  )
 }
 
 // MUTATION: the build reports a problem on every input, or the files are not written
@@ -610,4 +600,164 @@ test('a command other than build exits 2 and writes nothing', () => {
     },
     ['biuld'],
   )
+})
+
+// MUTATION: a function links to itself
+// GROUP: self-link-kept
+test('a function that calls itself does not list itself', async () => {
+  const out = await build({
+    tables: [table('orders')],
+    functions: [sqlFn('walk', 'SELECT public.walk() FROM public.orders')],
+  })
+  assert.deepEqual(usesOf(out, 'public.walk'), [named('public.orders')])
+})
+
+// MUTATION: a link found by name replaces a checked link, or every PL/pgSQL function gets links by
+// name
+// GROUP: name-replaces-checked, checked-function-read-by-name
+test('a checked function keeps its checked links unmarked and gets no other table by name', async () => {
+  const out = await build({
+    tables: [table('orders'), table('log')],
+    functions: [
+      fn('dynamic', "BEGIN EXECUTE 'SELECT 1 FROM public.orders'; END"),
+      fn('plain', 'BEGIN UPDATE public.orders SET id = id; END'),
+    ],
+    checked: [
+      { from: 'public.dynamic', to: 'public.orders' },
+      { from: 'public.plain', to: 'public.log' },
+    ],
+  })
+  assert.deepEqual(usesOf(out, 'public.dynamic'), [{ id: 'public.orders' }])
+  assert.deepEqual(usesOf(out, 'public.plain'), [{ id: 'public.log' }])
+})
+
+// MUTATION: a bare word is a link, or a name without schema is not in public, or a call is not read
+// GROUP: bare-word-linked, default-schema-dropped, call-not-read
+test('a name without schema is a link after FROM or in a call, and not as a bare word', async () => {
+  const out = await build({
+    tables: [table('orders'), table('secrets')],
+    functions: [
+      sqlFn('helper', 'SELECT 1'),
+      sqlFn('caller', 'SELECT secrets, helper() FROM orders'),
+    ],
+  })
+  assert.deepEqual(usesOf(out, 'public.caller'), [named('public.helper'), named('public.orders')])
+})
+
+// MUTATION: an E string ends at its escaped quote
+// GROUP: escape-string-not-read
+test('a table name in an escape string is not a link', async () => {
+  const out = await build({
+    tables: [table('orders'), table('secrets')],
+    functions: [sqlFn('other', "SELECT E'it\\'s public.secrets' FROM public.orders")],
+  })
+  assert.deepEqual(usesOf(out, 'public.other'), [named('public.orders')])
+})
+
+// MUTATION: a quoted name is not one token
+// GROUP: quoted-name-not-a-token
+test('a comment mark inside a quoted name does not hide the rest of the line', async () => {
+  const out = await build({
+    tables: [table('orders')],
+    functions: [sqlFn('other', 'SELECT 1 AS "a -- b" FROM public.orders')],
+  })
+  assert.deepEqual(usesOf(out, 'public.other'), [named('public.orders')])
+})
+
+// MUTATION: a link that PostgreSQL stores for a function is dropped, or it gets the mark of a name
+// GROUP: stored-function-link-dropped, name-replaces-checked
+test('a table in the signature of a function is a link without a mark', async () => {
+  const out = await build({
+    tables: [table('orders'), table('items')],
+    functions: [
+      fn('silent', 'BEGIN END', { uses: ['public.orders'] }),
+      fn('both', 'SELECT * FROM public.orders, public.items', {
+        language: 'sql',
+        uses: ['public.orders'],
+      }),
+    ],
+  })
+  assert.deepEqual(out.errors, [])
+  assert.deepEqual(usesOf(out, 'public.silent'), [{ id: 'public.orders' }])
+  assert.deepEqual(usesOf(out, 'public.both'), [named('public.items'), { id: 'public.orders' }])
+})
+
+const withLink = {
+  'a table': (rows) => rows.tables[0].uses.push('public.ghost'),
+  'a trigger': (rows) =>
+    rows.tables[0].triggers.push({ name: 'trg', function: 'public.ghost', definition: 'x' }),
+  'a row rule': (rows) => rows.rowRules[0].uses.push('public.ghost'),
+  'a function': (rows) => rows.functions[0].uses.push('public.ghost'),
+  'the start of a checked link': (rows) =>
+    rows.checked.push({ from: 'public.ghost', to: 'public.orders' }),
+  'the end of a checked link': (rows) =>
+    rows.checked.push({ from: 'public.read_orders', to: 'public.ghost' }),
+}
+
+// MUTATION: the build reports no problem, or a problem on every input, or one source of links is
+// not compared with the items
+// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, unknown-link-accepted,
+// unknown-row-link-accepted, unknown-trigger-function-accepted, unknown-checked-link-accepted
+test('the build fails when a link names an id that is not an item', async () => {
+  const { buildDatabase } = await import('./catalogue-db.mjs')
+  for (const [source, add] of Object.entries(withLink)) {
+    const { rows, migrations } = fixture({ ...clean(), rowRules: [rule('orders', 'own_orders')] })
+    assert.deepEqual(buildDatabase(rows, migrations).errors, [], source)
+    add(rows)
+    assert.deepEqual(
+      buildDatabase(rows, migrations).errors,
+      ['public.ghost: a link names it, but no item'],
+      source,
+    )
+  }
+})
+
+// MUTATION: the build reports a problem on every input, or a trigger without a function id fails it
+// GROUP: catalogue-db-always-blocks, trigger-of-another-schema-refused
+test('a trigger that runs a function of another schema does not fail the build', async () => {
+  const parts = clean()
+  parts.tables[0].triggers = [{ name: 'trg', function: null, definition: 'x' }]
+  assert.deepEqual((await build(parts)).errors, [])
+})
+
+// MUTATION: the row security of a table, of the storage table, or the mode of a view is left out
+// GROUP: table-security-dropped, storage-security-dropped
+test('a table says if row security is on, and a view says with whose rights it reads', async () => {
+  const { buildDatabase } = await import('./catalogue-db.mjs')
+  const { rows, migrations } = fixture({
+    ...clean(),
+    tables: [
+      table('orders', { rowSecurity: 'off' }),
+      table('open_orders', { kind: 'view', rowSecurity: null, securityInvoker: 'on' }),
+    ],
+  })
+  rows.tables.push(table('objects', { schema: 'storage', rowSecurity: 'on' }))
+  const { tables } = buildDatabase(rows, migrations)
+  assert.deepEqual(
+    tables.map((t) => [t.id, t.rowSecurity ?? null, t.securityInvoker ?? null]),
+    [
+      ['public.open_orders', null, 'on'],
+      ['public.orders', 'off', null],
+      ['storage.objects', 'on', null],
+    ],
+  )
+})
+
+// MUTATION: a name in quotation marks is not read
+// GROUP: quoted-mention-not-read
+test('a name in quotation marks is a link, with and without its schema', async () => {
+  const out = await build({
+    tables: [table('orders'), table('items'), table('log')],
+    functions: [
+      sqlFn(
+        'quoted',
+        'SELECT 1 FROM "public"."orders" JOIN "items" ON true JOIN public."log" ON true',
+      ),
+    ],
+  })
+  assert.deepEqual(usesOf(out, 'public.quoted'), [
+    named('public.items'),
+    named('public.log'),
+    named('public.orders'),
+  ])
 })
