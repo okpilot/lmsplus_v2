@@ -533,6 +533,9 @@
 | TN | exam_configs-exam_config_distributions-deactivated-admin-live-token-direct-writes | HIGH | admin-direct-config-storage-writes.spec.ts | BLOCKED | #2303 | soft-delete-bypass |
 | TO | exam_attempt_notes-exam_sitting_incidents-postgrest-embed-graphql-attempt-student-and-invigilator | MEDIUM | consents-notes-other-transports.spec.ts | BLOCKED | #2310 | rls-bypass |
 | TP | user_consents-graphql-embed-foreign-read-graphql-mutations-upsert-own-row | MEDIUM | consents-notes-other-transports.spec.ts | BLOCKED | #2310 | rls-bypass |
+||||||| parent of 4a7c03b29 (test(redteam): open readers give no answer in a live internal exam (#2310))
+| TQ | check_quiz_answer-check_non_mc_answer-get_restored_feedback-resume_saved_quiz-own-saved-practice-quiz-during-live-internal-exam | HIGH | live-exam-open-readers-oracle.spec.ts | BLOCKED | #2310 | answer-oracle |
+| TR | get_daily_activity-get_subject_scores-list_my_internal_exam_history-quiz_sessions-audit_events-right-and-wrong-answer-during-live-internal-exam | HIGH | live-exam-open-readers-oracle.spec.ts | BLOCKED | #2310 | answer-oracle |
 
 ## Consent Gate — Seeding Note (added 2026-03-27)
 
