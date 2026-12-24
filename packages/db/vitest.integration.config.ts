@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config'
 
 // Tests that run DDL on a shared table use the `.serial.integration.test.ts` suffix and run alone, after the parallel group.
+// `CREATE POLICY`, `ALTER POLICY`, `DROP POLICY` and `DROP TRIGGER` count too: for these, `supautils` locks tables
+// of `auth`, `storage` and `realtime`.
 const SERIAL_DDL = 'src/__integration__/**/*.serial.integration.test.ts'
 
 export default defineConfig({
