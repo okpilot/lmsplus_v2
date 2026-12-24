@@ -59,6 +59,16 @@ WHERE CASE WHEN p.privilege IN ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
         THEN has_any_column_privilege(r.role, t.name::regclass, p.privilege)
         ELSE has_table_privilege(r.role, t.name::regclass, p.privilege) END;`
 
+/**
+ * A trigger function can read or change NEW and not name the table, so the function lists miss it.
+ * The cast to regclass gives an error for a table that does not exist.
+ */
+const triggersSql = (tables: string[]) => `
+SELECT format('%s on %s', tgname, tgrelid::regclass)
+FROM pg_trigger
+WHERE tgrelid = ANY (ARRAY[${tables.map((table) => `'${table}'`).join(', ')}]::regclass[])
+  AND NOT tgisinternal;`
+
 /** PostgreSQL does not look for the tables of a plpgsql body when it creates the function. */
 const zzFunction = (name: string, body: string) => `
 CREATE OR REPLACE FUNCTION ${name}() RETURNS void LANGUAGE plpgsql AS $zz$ BEGIN ${body} END $zz$;`
@@ -74,26 +84,26 @@ describe('functions that name the consents', () => {
   it('are reported in each schema, with what they do', () => {
     const lines = linesOf(`
 CREATE SCHEMA zz_new;
-${zzFunction('public.zz_add', `${ADD_CONSENT};`)}
-${zzFunction('public.zz_add_or_change', `${ADD_CONSENT} ON CONFLICT (id) DO UPDATE SET accepted = true;`)}
-${zzFunction('private.zz_change', 'update public.USER_CONSENTS set accepted = true;')}
-${zzFunction('private.zz_quoted', 'UPDATE ONLY "public"."user_consents" SET accepted = true;')}
+${zzFunction('public.zz_consent_add', `${ADD_CONSENT};`)}
+${zzFunction('public.zz_consent_add_or_change', `${ADD_CONSENT} ON CONFLICT (id) DO UPDATE SET accepted = true;`)}
+${zzFunction('private.zz_consent_change', 'update public.USER_CONSENTS set accepted = true;')}
+${zzFunction('private.zz_consent_quoted', 'UPDATE ONLY "public"."user_consents" SET accepted = true;')}
 ${zzFunction('zz_new.zz_remove', 'DELETE FROM public.user_consents;')}
 ${zzFunction('zz_new.zz_empty', 'TRUNCATE public.zz_first, public.user_consents;')}
 ${zzFunction('zz_new.zz_merge', 'MERGE INTO public.user_consents c USING zz_a ON true WHEN MATCHED THEN DO NOTHING;')}
 ${zzFunction('zz_new.zz_read', 'PERFORM 1 FROM public.user_consents;')}
 ${zzFunction('zz_new.zz_comment', '-- user_consents\n NULL;')}
-CREATE FUNCTION private.zz_atomic() RETURNS void LANGUAGE sql
+CREATE FUNCTION private.zz_consent_atomic() RETURNS void LANGUAGE sql
   BEGIN ATOMIC DELETE FROM public.user_consents; END;
-${zzFunction('public.zz_other', 'DELETE FROM public.user_consents_other;')}
+${zzFunction('public.zz_consent_other', 'DELETE FROM public.user_consents_other;')}
 ${CONSENT_FUNCTIONS_SQL}`)
 
     expect(listMismatches(lines, CONSENT_FUNCTIONS)).toEqual([
-      'not on the list: private.zz_atomic(): DELETE',
-      'not on the list: private.zz_change(): UPDATE',
-      'not on the list: private.zz_quoted(): UPDATE',
-      'not on the list: zz_add(): INSERT',
-      'not on the list: zz_add_or_change(): INSERT, UPDATE',
+      'not on the list: private.zz_consent_atomic(): DELETE',
+      'not on the list: private.zz_consent_change(): UPDATE',
+      'not on the list: private.zz_consent_quoted(): UPDATE',
+      'not on the list: zz_consent_add(): INSERT',
+      'not on the list: zz_consent_add_or_change(): INSERT, UPDATE',
       'not on the list: zz_new.zz_comment(): reads',
       'not on the list: zz_new.zz_empty(): TRUNCATE',
       'not on the list: zz_new.zz_merge(): MERGE',
@@ -104,16 +114,34 @@ ${CONSENT_FUNCTIONS_SQL}`)
 
   it('are reported when a listed reader starts to write', () => {
     const [before, after] = linesOfEach(
-      `${zzFunction('public.zz_state', 'PERFORM 1 FROM user_consents;')} ${CONSENT_FUNCTIONS_SQL}`,
-      `${zzFunction('public.zz_state', 'UPDATE user_consents SET accepted = true;')} ${CONSENT_FUNCTIONS_SQL}`,
+      `${zzFunction('public.zz_consent_state', 'PERFORM 1 FROM user_consents;')} ${CONSENT_FUNCTIONS_SQL}`,
+      `${zzFunction('public.zz_consent_state', 'UPDATE user_consents SET accepted = true;')} ${CONSENT_FUNCTIONS_SQL}`,
     )
-    const listed = [...CONSENT_FUNCTIONS, 'zz_state(): reads']
+    const listed = [...CONSENT_FUNCTIONS, 'zz_consent_state(): reads']
 
     expect(listMismatches(before, listed)).toEqual([])
     expect(listMismatches(after, listed)).toEqual([
-      'not on the list: zz_state(): UPDATE',
-      'on the list, but gone: zz_state(): reads',
+      'not on the list: zz_consent_state(): UPDATE',
+      'on the list, but gone: zz_consent_state(): reads',
     ])
+  })
+})
+
+describe('triggers on the consents, the staff notes and the incidents', () => {
+  it('do not exist (R-PRIV-01, R-PRIV-05)', () => {
+    expect(linesOf(triggersSql(['public.user_consents', ...NOTE_TABLES]))).toEqual([])
+  })
+
+  it('are reported when the function does not name the table', () => {
+    const lines = linesOf(`
+CREATE TABLE private.zz_consent_watched (id int, accepted boolean);
+CREATE FUNCTION private.zz_consent_accept() RETURNS trigger LANGUAGE plpgsql AS
+  $zz$ BEGIN NEW.accepted := true; RETURN NEW; END $zz$;
+CREATE TRIGGER zz_consent_trigger BEFORE INSERT ON private.zz_consent_watched
+  FOR EACH ROW EXECUTE FUNCTION private.zz_consent_accept();
+${triggersSql(['private.zz_consent_watched'])}`)
+
+    expect(lines).toEqual(['zz_consent_trigger on private.zz_consent_watched'])
   })
 })
 
@@ -123,29 +151,34 @@ describe('rights of client roles on the staff notes and incidents', () => {
   })
 
   it('are reported for one column, for everyone and for the whole table', () => {
-    const tables = ['private.zz_closed', 'private.zz_column', 'private.zz_public', 'private.zz_all']
+    const tables = [
+      'private.zz_consent_closed',
+      'private.zz_consent_column',
+      'private.zz_consent_public',
+      'private.zz_consent_all',
+    ]
     const lines = linesOf(`
 ${tables.map((table) => `CREATE TABLE ${table} (id int, note text);`).join('\n')}
 REVOKE ALL ON ${tables.join(', ')} FROM PUBLIC, anon, authenticated;
-GRANT SELECT (note) ON private.zz_column TO authenticated;
-GRANT INSERT ON private.zz_column TO anon;
-GRANT SELECT ON private.zz_public TO PUBLIC;
-GRANT ALL ON private.zz_all TO authenticated;
+GRANT SELECT (note) ON private.zz_consent_column TO authenticated;
+GRANT INSERT ON private.zz_consent_column TO anon;
+GRANT SELECT ON private.zz_consent_public TO PUBLIC;
+GRANT ALL ON private.zz_consent_all TO authenticated;
 ${rightsSql(tables)}`)
 
     expect(lines).toEqual([
-      'anon holds INSERT on private.zz_column',
-      'anon holds SELECT on private.zz_public',
-      'authenticated holds DELETE on private.zz_all',
-      'authenticated holds INSERT on private.zz_all',
-      'authenticated holds MAINTAIN on private.zz_all',
-      'authenticated holds REFERENCES on private.zz_all',
-      'authenticated holds SELECT on private.zz_all',
-      'authenticated holds SELECT on private.zz_column',
-      'authenticated holds SELECT on private.zz_public',
-      'authenticated holds TRIGGER on private.zz_all',
-      'authenticated holds TRUNCATE on private.zz_all',
-      'authenticated holds UPDATE on private.zz_all',
+      'anon holds INSERT on private.zz_consent_column',
+      'anon holds SELECT on private.zz_consent_public',
+      'authenticated holds DELETE on private.zz_consent_all',
+      'authenticated holds INSERT on private.zz_consent_all',
+      'authenticated holds MAINTAIN on private.zz_consent_all',
+      'authenticated holds REFERENCES on private.zz_consent_all',
+      'authenticated holds SELECT on private.zz_consent_all',
+      'authenticated holds SELECT on private.zz_consent_column',
+      'authenticated holds SELECT on private.zz_consent_public',
+      'authenticated holds TRIGGER on private.zz_consent_all',
+      'authenticated holds TRUNCATE on private.zz_consent_all',
+      'authenticated holds UPDATE on private.zz_consent_all',
     ])
   })
 })
@@ -158,21 +191,21 @@ describe('functions that name the staff notes or incidents', () => {
   it('are reported in each schema, also for a name in a comment', () => {
     const lines = linesOf(`
 CREATE SCHEMA zz_new;
-${zzFunction('public.zz_notes', 'PERFORM note FROM EXAM_ATTEMPT_NOTES;')}
-${zzFunction('private.zz_incidents', 'PERFORM 1 FROM "public"."exam_sitting_incidents";')}
+${zzFunction('public.zz_consent_notes', 'PERFORM note FROM EXAM_ATTEMPT_NOTES;')}
+${zzFunction('private.zz_consent_incidents', 'PERFORM 1 FROM "public"."exam_sitting_incidents";')}
 ${zzFunction('zz_new.zz_notes', 'PERFORM note FROM public.exam_attempt_notes;')}
 ${zzFunction('zz_new.zz_comment', '/* exam_sitting_incidents */ NULL;')}
-CREATE FUNCTION private.zz_atomic() RETURNS bigint LANGUAGE sql
+CREATE FUNCTION private.zz_consent_atomic() RETURNS bigint LANGUAGE sql
   BEGIN ATOMIC SELECT count(*) FROM public.exam_attempt_notes; END;
-${zzFunction('public.zz_other', 'PERFORM 1 FROM exam_attempt_notes_other;')}
+${zzFunction('public.zz_consent_other', 'PERFORM 1 FROM exam_attempt_notes_other;')}
 ${NOTE_FUNCTIONS_SQL}`)
 
     expect(listMismatches(lines, NOTE_FUNCTIONS)).toEqual([
-      'not on the list: private.zz_atomic()',
-      'not on the list: private.zz_incidents()',
+      'not on the list: private.zz_consent_atomic()',
+      'not on the list: private.zz_consent_incidents()',
+      'not on the list: zz_consent_notes()',
       'not on the list: zz_new.zz_comment()',
       'not on the list: zz_new.zz_notes()',
-      'not on the list: zz_notes()',
     ])
   })
 })

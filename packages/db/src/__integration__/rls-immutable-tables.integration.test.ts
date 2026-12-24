@@ -260,6 +260,8 @@ describe('RLS: immutable tables', () => {
     it.each([
       [
         'INSERT',
+        // The row rule refuses an insert with the same code, so only the message shows the missing right.
+        { code: '42501', message: 'permission denied for table user_consents' },
         () =>
           studentClient.from('user_consents').insert({
             user_id: studentId,
@@ -270,17 +272,22 @@ describe('RLS: immutable tables', () => {
       ],
       [
         'UPDATE',
+        { code: '42501' },
         () =>
           studentClient.from('user_consents').update({ accepted: false }).eq('user_id', studentId),
       ],
-      ['DELETE', () => studentClient.from('user_consents').delete().eq('user_id', studentId)],
-    ])('cannot %s user_consents (rows unchanged)', async (_command, write) => {
+      [
+        'DELETE',
+        { code: '42501' },
+        () => studentClient.from('user_consents').delete().eq('user_id', studentId),
+      ],
+    ])('cannot %s user_consents (rows unchanged)', async (_command, refusal, write) => {
       const before = await consentRows()
       expect(before).toHaveLength(1)
       expect(before[0]).toMatchObject({ document_type: 'terms_of_service', accepted: true })
 
       const { error } = await write()
-      expect(error?.code).toBe('42501')
+      expect(error).toMatchObject(refusal)
 
       expect(await consentRows()).toEqual(before)
     })

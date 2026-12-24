@@ -97,20 +97,20 @@ ${body}
 END $zz$;`
 
 const CONTROLS_SQL = `
-CREATE TABLE private.zz_parent (id int PRIMARY KEY);
-CREATE TABLE private.zz_child (
-  a int CONSTRAINT zz_cascade REFERENCES private.zz_parent ON DELETE CASCADE,
-  b int CONSTRAINT zz_set_null REFERENCES private.zz_parent ON DELETE SET NULL,
-  c int CONSTRAINT zz_set_default REFERENCES private.zz_parent ON DELETE SET DEFAULT,
-  d int CONSTRAINT zz_no_action REFERENCES private.zz_parent
+CREATE TABLE private.zz_word_parent (id int PRIMARY KEY);
+CREATE TABLE private.zz_word_child (
+  a int CONSTRAINT zz_cascade REFERENCES private.zz_word_parent ON DELETE CASCADE,
+  b int CONSTRAINT zz_set_null REFERENCES private.zz_word_parent ON DELETE SET NULL,
+  c int CONSTRAINT zz_set_default REFERENCES private.zz_word_parent ON DELETE SET DEFAULT,
+  d int CONSTRAINT zz_no_action REFERENCES private.zz_word_parent
 );
-CREATE FUNCTION private.zz_delete() RETURNS void LANGUAGE sql AS 'DELETE FROM public.quiz_sessions';
-CREATE FUNCTION private.zz_truncate() RETURNS void LANGUAGE sql AS 'TRUNCATE TABLE public.quiz_sessions';
-CREATE FUNCTION private.zz_quoted() RETURNS void LANGUAGE sql AS 'DELETE FROM "public"."quiz_sessions"';
-CREATE FUNCTION private.zz_atomic() RETURNS void LANGUAGE sql
+CREATE FUNCTION private.zz_word_delete() RETURNS void LANGUAGE sql AS 'DELETE FROM public.quiz_sessions';
+CREATE FUNCTION private.zz_word_truncate() RETURNS void LANGUAGE sql AS 'TRUNCATE TABLE public.quiz_sessions';
+CREATE FUNCTION private.zz_word_quoted() RETURNS void LANGUAGE sql AS 'DELETE FROM "public"."quiz_sessions"';
+CREATE FUNCTION private.zz_word_atomic() RETURNS void LANGUAGE sql
   BEGIN ATOMIC DELETE FROM public.quiz_sessions; END;
-CREATE FUNCTION private.zz_other() RETURNS void LANGUAGE sql AS
-  'DELETE FROM private.zz_child WHERE EXISTS (SELECT FROM public.quiz_sessions)';`
+CREATE FUNCTION private.zz_word_other() RETURNS void LANGUAGE sql AS
+  'DELETE FROM private.zz_word_child WHERE EXISTS (SELECT FROM public.quiz_sessions)';`
 
 function linesFrom(sql: string): string[] {
   const { out, err } = psql(sql)
@@ -135,35 +135,35 @@ describe('functions of the database', () => {
 
   it('are reported for each new line with such a word', () => {
     const lines = linesOf(`
-CREATE TABLE private.zz_rows (id int, deleted_at timestamptz, deleted_by uuid);
-CREATE FUNCTION private.zz_atomic() RETURNS void LANGUAGE sql
-  BEGIN ATOMIC DELETE FROM private.zz_rows; END;
-${zzFunction('zz_comments', '/* a */ DELETE FROM private.zz_rows; /* b */')}
-${zzFunction('zz_drop', 'DROP TABLE private.zz_rows;')}
-${zzFunction('zz_dynamic', "EXECUTE 'DELETE FROM private.zz_rows';")}
-${zzFunction('zz_merge', 'MERGE INTO private.zz_rows r USING private.zz_rows s ON r.id = s.id\nWHEN MATCHED THEN DELETE;')}
-${zzFunction('zz_quoted', 'delete\nfrom "private"."zz_rows";')}
-${zzFunction('zz_truncate', 'TRUNCATE private.zz_rows;')}
-${zzFunction('zz_listed', 'DELETE FROM private.zz_rows;\n  DELETE  FROM private.zz_rows;\nDELETE FROM private.zz_rows WHERE id = 1;')}
-${zzFunction('zz_soft', 'UPDATE private.zz_rows SET deleted_at = now(), deleted_by = NULL;')}
+CREATE TABLE private.zz_word_rows (id int, deleted_at timestamptz, deleted_by uuid);
+CREATE FUNCTION private.zz_word_atomic() RETURNS void LANGUAGE sql
+  BEGIN ATOMIC DELETE FROM private.zz_word_rows; END;
+${zzFunction('zz_word_comments', '/* a */ DELETE FROM private.zz_word_rows; /* b */')}
+${zzFunction('zz_word_drop', 'DROP TABLE private.zz_word_rows;')}
+${zzFunction('zz_word_dynamic', "EXECUTE 'DELETE FROM private.zz_word_rows';")}
+${zzFunction('zz_word_merge', 'MERGE INTO private.zz_word_rows r USING private.zz_word_rows s ON r.id = s.id\nWHEN MATCHED THEN DELETE;')}
+${zzFunction('zz_word_quoted', 'delete\nfrom "private"."zz_word_rows";')}
+${zzFunction('zz_word_truncate', 'TRUNCATE private.zz_word_rows;')}
+${zzFunction('zz_word_listed', 'DELETE FROM private.zz_word_rows;\n  DELETE  FROM private.zz_word_rows;\nDELETE FROM private.zz_word_rows WHERE id = 1;')}
+${zzFunction('zz_word_soft', 'UPDATE private.zz_word_rows SET deleted_at = now(), deleted_by = NULL;')}
 ${DELETE_WORD_LINES_SQL}`)
 
     expect(
       listMismatches(lines, [
         ...DELETE_WORD_LINES,
-        'private.zz_listed() #1: DELETE FROM private.zz_rows;',
+        'private.zz_word_listed() #1: DELETE FROM private.zz_word_rows;',
       ]),
     ).toEqual([
-      'not on the list: private.zz_atomic() #1: DELETE FROM private.zz_rows;',
-      'not on the list: private.zz_comments() #1: /* a */ DELETE FROM private.zz_rows; /* b */',
-      'not on the list: private.zz_drop() #1: DROP TABLE private.zz_rows;',
-      "not on the list: private.zz_dynamic() #1: EXECUTE 'DELETE FROM private.zz_rows';",
-      'not on the list: private.zz_listed() #1: DELETE FROM private.zz_rows WHERE id = 1;',
-      'not on the list: private.zz_listed() #2: DELETE FROM private.zz_rows;',
-      'not on the list: private.zz_merge() #1: MERGE INTO private.zz_rows r USING private.zz_rows s ON r.id = s.id',
-      'not on the list: private.zz_merge() #1: WHEN MATCHED THEN DELETE;',
-      'not on the list: private.zz_quoted() #1: delete',
-      'not on the list: private.zz_truncate() #1: TRUNCATE private.zz_rows;',
+      'not on the list: private.zz_word_atomic() #1: DELETE FROM private.zz_word_rows;',
+      'not on the list: private.zz_word_comments() #1: /* a */ DELETE FROM private.zz_word_rows; /* b */',
+      'not on the list: private.zz_word_drop() #1: DROP TABLE private.zz_word_rows;',
+      "not on the list: private.zz_word_dynamic() #1: EXECUTE 'DELETE FROM private.zz_word_rows';",
+      'not on the list: private.zz_word_listed() #1: DELETE FROM private.zz_word_rows WHERE id = 1;',
+      'not on the list: private.zz_word_listed() #2: DELETE FROM private.zz_word_rows;',
+      'not on the list: private.zz_word_merge() #1: MERGE INTO private.zz_word_rows r USING private.zz_word_rows s ON r.id = s.id',
+      'not on the list: private.zz_word_merge() #1: WHEN MATCHED THEN DELETE;',
+      'not on the list: private.zz_word_quoted() #1: delete',
+      'not on the list: private.zz_word_truncate() #1: TRUNCATE private.zz_word_rows;',
     ])
   })
 })
@@ -179,13 +179,13 @@ ${DELETE_LINKS_SQL}
 ${REMOVING_FUNCTIONS_SQL}
 ROLLBACK;`)
     expect(lines.filter((line) => line.includes('zz_'))).toEqual([
-      'private.zz_child.zz_cascade -> private.zz_parent CASCADE',
-      'private.zz_child.zz_set_default -> private.zz_parent SET DEFAULT',
-      'private.zz_child.zz_set_null -> private.zz_parent SET NULL',
-      'private.zz_atomic()',
-      'private.zz_delete()',
-      'private.zz_quoted()',
-      'private.zz_truncate()',
+      'private.zz_word_child.zz_cascade -> private.zz_word_parent CASCADE',
+      'private.zz_word_child.zz_set_default -> private.zz_word_parent SET DEFAULT',
+      'private.zz_word_child.zz_set_null -> private.zz_word_parent SET NULL',
+      'private.zz_word_atomic()',
+      'private.zz_word_delete()',
+      'private.zz_word_quoted()',
+      'private.zz_word_truncate()',
     ])
   })
 })
