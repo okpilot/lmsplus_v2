@@ -1,0 +1,109 @@
+{
+  "_": "Every expectRed set was derived by running the mutation, none is predicted.",
+  "target": ".claude/hooks/catalogue-query.mjs",
+  "suites": [".claude/hooks/catalogue-query.test.mjs"],
+  "mutations": [
+    {
+      "id": "answer-limit-dropped",
+      "find": "return fit(build, NAMES_PER_GROUP, ANSWER_LIMIT)",
+      "replace": "return build(NAMES_PER_GROUP)+\" \".repeat(ANSWER_LIMIT)",
+      "expectRed": ["a large answer stays within 6,000 characters and counts what it leaves out"]
+    },
+    {
+      "id": "group-cap-raised",
+      "find": "const NAMES_PER_GROUP = 15",
+      "replace": "const NAMES_PER_GROUP = 20",
+      "expectRed": ["a large answer stays within 6,000 characters and counts what it leaves out"]
+    },
+    {
+      "id": "all-limit-dropped",
+      "find": "p.group[2].length)), ALL_LIMIT)",
+      "replace": "p.group[2].length)), Infinity)",
+      "expectRed": [
+        "q <item> --all <group> gives one group in full up to 20,000 characters, then a count"
+      ]
+    },
+    {
+      "id": "list-limit-dropped",
+      "find": "return fit(build, heads.length, limit)",
+      "replace": "return build(heads.length)",
+      "expectRed": ["a large answer stays within 6,000 characters and counts what it leaves out"]
+    },
+    {
+      "id": "direct-counted-as-indirect",
+      "find": " && !linkTo(f, id))",
+      "replace": ")",
+      "expectRed": [
+        "a large answer stays within 6,000 characters and counts what it leaves out",
+        "q <item> --all <group> gives one group in full up to 20,000 characters, then a count",
+        "q <name> answers for the item with or without its schema, direct users apart from indirect"
+      ]
+    },
+    {
+      "id": "indirect-not-followed",
+      "find": "      queue.push(n.id)\n",
+      "replace": "",
+      "expectRed": [
+        "q quiz_sessions shows columns, row rules, triggers and functions, and says code is not covered",
+        "q is_admin shows its functions, its 29 row rules and the rule that names it",
+        "a large answer stays within 6,000 characters and counts what it leaves out",
+        "q <item> --all <group> gives one group in full up to 20,000 characters, then a count",
+        "q <name> answers for the item with or without its schema, direct users apart from indirect"
+      ]
+    },
+    {
+      "id": "name-without-schema-not-found",
+      "find": ", id.slice(id.indexOf('.') + 1), name.slice(name.indexOf('.') + 1)]",
+      "replace": "]",
+      "expectRed": [
+        "q quiz_sessions shows columns, row rules, triggers and functions, and says code is not covered",
+        "q is_admin shows its functions, its 29 row rules and the rule that names it",
+        "q <name> answers for the item with or without its schema, direct users apart from indirect",
+        "q <name> gives the ids of the rules that name it below the item"
+      ]
+    },
+    {
+      "id": "description-not-searched",
+      "find": "`${id} ${i.description ?? ''}`",
+      "replace": "`${id}`",
+      "expectRed": ["q finds a database item by a word of its description"]
+    },
+    {
+      "id": "empty-group-reads-zero",
+      "find": "none found by the script`\n  const lines",
+      "replace": "0`\n  const lines",
+      "expectRed": ["a group with no member reads \"none found by the script\""]
+    },
+    {
+      "id": "views-counted-as-tables",
+      "find": "`tables | ${db.tables.length - views}`",
+      "replace": "`tables | ${db.tables.length}`",
+      "expectRed": ["q with no term counts each kind of database item"]
+    },
+    {
+      "id": "rule-ids-dropped",
+      "find": "const shown = ruleIds.slice(0, cap)",
+      "replace": "const shown = []",
+      "expectRed": [
+        "q is_admin shows its functions, its 29 row rules and the rule that names it",
+        "q <name> gives the ids of the rules that name it below the item"
+      ]
+    },
+    {
+      "id": "code-limit-not-named",
+      "find": "  'not covered yet: code (actions, routes, screens) and tests that use this item',\n",
+      "replace": "",
+      "expectRed": [
+        "q quiz_sessions shows columns, row rules, triggers and functions, and says code is not covered"
+      ]
+    },
+    {
+      "id": "broken-file-accepted",
+      "find": "    throw new Error(`cannot read ${file} (${err.message}); run: ${BUILD}`)",
+      "replace": "    return []",
+      "expectRed": [
+        "q exits 2 for every term when a database file is missing or broken, and names file and build"
+      ]
+    }
+  ]
+}

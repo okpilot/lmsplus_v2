@@ -38,6 +38,9 @@ const clean = () => ({
   functions: [sqlFn('read_orders', 'SELECT * FROM public.orders')],
 })
 
+// MUTATION: the build reports a problem on every input
+// CONTROL: green
+// GROUP: catalogue-db-always-blocks
 test('a clean input builds with no error and links the function to its table', async () => {
   const out = await build(clean())
   assert.deepEqual(out.errors, [])
@@ -68,6 +71,8 @@ test('each table, row rule and function carries its id, description, file and da
   )
 })
 
+// MUTATION: the build reports a problem on every input, or the first migration is named
+// GROUP: catalogue-db-always-blocks, first-migration-named
 test('an item takes the file of the last migration that creates it', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture(clean())
@@ -81,6 +86,8 @@ test('an item takes the file of the last migration that creates it', async () =>
   assert.equal(out.tables[0].file, 'supabase/migrations/1_a.sql')
 })
 
+// MUTATION: functions keep the query order
+// GROUP: functions-not-sorted
 test('the order of the query rows does not change the output', async () => {
   const parts = {
     tables: [table('b_table'), table('a_table')],
@@ -101,6 +108,10 @@ test('the order of the query rows does not change the output', async () => {
   )
 })
 
+// MUTATION: the build reports no problem, or the build reports a problem on every input, or an
+// empty table list passes
+// CONTROL: red
+// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, no-table-accepted
 test('the build fails when the query returns no table', async () => {
   const out = await build({
     functions: [sqlFn('a_fn', 'SELECT public.b_fn()'), sqlFn('b_fn', 'SELECT 1')],
@@ -108,16 +119,24 @@ test('the build fails when the query returns no table', async () => {
   assert.match(out.errors.join('\n'), /table/i)
 })
 
+// MUTATION: the build reports no problem, or the build reports a problem on every input, or an
+// empty function list passes
+// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, no-function-accepted
 test('the build fails when the query returns no function', async () => {
   const out = await build({ tables: [table('orders')], rowRules: [rule('orders', 'own')] })
   assert.match(out.errors.join('\n'), /function/i)
 })
 
+// MUTATION: the build reports no problem, or the build reports a problem on every input, or a
+// list without links passes
+// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, no-link-accepted
 test('the build fails when it finds no link', async () => {
   const out = await build({ tables: [table('orders')], functions: [sqlFn('a_fn', 'SELECT 1')] })
   assert.match(out.errors.join('\n'), /link/i)
 })
 
+// MUTATION: comments stay in the text
+// GROUP: comments-not-removed
 test('a table name in a comment is not a link', async () => {
   const parts = clean()
   parts.tables.push(table('secrets'))
@@ -128,6 +147,8 @@ test('a table name in a comment is not a link', async () => {
   assert.deepEqual(usesOf(out, 'public.other'), [named('public.orders')])
 })
 
+// MUTATION: strings stay in the text
+// GROUP: strings-not-removed
 test('a table name in a quoted string is not a link', async () => {
   const parts = clean()
   parts.tables.push(table('secrets'))
@@ -136,6 +157,8 @@ test('a table name in a quoted string is not a link', async () => {
   assert.deepEqual(usesOf(out, 'public.other'), [named('public.orders')])
 })
 
+// MUTATION: views get no link by name
+// GROUP: views-not-linked
 test('a function that reads a view links to the view and to its base table', async () => {
   const out = await build({
     tables: [table('orders'), table('open_orders', { kind: 'view', uses: ['public.orders'] })],
@@ -150,6 +173,8 @@ test('a function that reads a view links to the view and to its base table', asy
   assert.deepEqual(view.uses, [{ id: 'public.orders' }])
 })
 
+// MUTATION: run-time SQL is not read
+// GROUP: run-time-sql-ignored
 test('a table in SQL text built at run time is a link, in both quote forms', async () => {
   const out = await build({
     tables: [table('orders'), table('secrets')],
@@ -187,6 +212,9 @@ test('a trigger function on two tables shows the links of both, each one time', 
   ])
 })
 
+// MUTATION: the build reports a problem on every input, or a trigger function with no trigger
+// gets no name match
+// GROUP: catalogue-db-always-blocks, orphan-trigger-ignored
 test('a trigger function with no trigger still shows the tables it names', async () => {
   const out = await build({
     tables: [table('log')],
@@ -200,6 +228,8 @@ test('a trigger function with no trigger still shows the tables it names', async
   assert.deepEqual(usesOf(out, 'public.orphan'), [named('public.log')])
 })
 
+// MUTATION: the build reports a problem on every input, or versions share one id
+// GROUP: catalogue-db-always-blocks, versions-share-an-id
 test('two versions of one function are two items with their arguments in the id', async () => {
   const out = await build({
     tables: [table('orders')],
@@ -221,6 +251,9 @@ test('two versions of one function are two items with their arguments in the id'
   )
 })
 
+// MUTATION: the build reports no problem, or the build reports a problem on every input, or any
+// body passes
+// GROUP: catalogue-db-always-passes, catalogue-db-always-blocks, stale-body-accepted
 test('the build fails when the migration of a function does not hold its live body', async () => {
   const { buildDatabase } = await import('./catalogue-db.mjs')
   const { rows, migrations } = fixture(clean())
@@ -250,6 +283,8 @@ test('the committed database files hold no key, address or local path', () => {
   }
 })
 
+// MUTATION: an unreachable database exits 1
+// GROUP: unreachable-database-exits-1
 test('build stops with exit code 2 when the database cannot be reached', () => {
   const bin = mkdtempSync(join(tmpdir(), 'catalogue-db-bin-'))
   try {

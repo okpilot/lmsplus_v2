@@ -1,0 +1,111 @@
+{
+  "_": "Every expectRed set was derived by running the mutation, none is predicted.",
+  "target": ".claude/hooks/catalogue-db.mjs",
+  "suites": [".claude/hooks/catalogue-db.test.mjs"],
+  "mutations": [
+    {
+      "id": "catalogue-db-always-passes",
+      "find": "functions: functions.sort(byId), errors }",
+      "replace": "functions: functions.sort(byId), errors: [] }",
+      "expectRed": [
+        "the build fails when the query returns no table",
+        "the build fails when the query returns no function",
+        "the build fails when it finds no link",
+        "the build fails when the migration of a function does not hold its live body"
+      ]
+    },
+    {
+      "id": "catalogue-db-always-blocks",
+      "find": "functions: functions.sort(byId), errors }",
+      "replace": "functions: functions.sort(byId), errors: ['x'] }",
+      "expectRed": [
+        "a clean input builds with no error and links the function to its table",
+        "an item takes the file of the last migration that creates it",
+        "the build fails when the query returns no table",
+        "the build fails when the query returns no function",
+        "the build fails when it finds no link",
+        "a trigger function with no trigger still shows the tables it names",
+        "two versions of one function are two items with their arguments in the id",
+        "the build fails when the migration of a function does not hold its live body"
+      ]
+    },
+    {
+      "id": "no-table-accepted",
+      "find": "if (rows.tables.length === 0)",
+      "replace": "if (false)",
+      "expectRed": ["the build fails when the query returns no table"]
+    },
+    {
+      "id": "no-function-accepted",
+      "find": "if (rows.functions.length === 0)",
+      "replace": "if (false)",
+      "expectRed": ["the build fails when the query returns no function"]
+    },
+    {
+      "id": "no-link-accepted",
+      "find": "if (isUnlinked)",
+      "replace": "if (false)",
+      "expectRed": ["the build fails when it finds no link"]
+    },
+    {
+      "id": "stale-body-accepted",
+      "find": "(c) => c.body === fn.body",
+      "replace": "() => true",
+      "expectRed": ["the build fails when the migration of a function does not hold its live body"]
+    },
+    {
+      "id": "first-migration-named",
+      "find": "all.slice(-1)",
+      "replace": "all.slice(0, 1)",
+      "expectRed": ["an item takes the file of the last migration that creates it"]
+    },
+    {
+      "id": "comments-not-removed",
+      "find": "if (token.startsWith('--') || token.startsWith('/*')) return ' '",
+      "replace": "if (token.startsWith('--') || token.startsWith('/*')) return token",
+      "expectRed": ["a table name in a comment is not a link"]
+    },
+    {
+      "id": "strings-not-removed",
+      "find": "return keepStrings || token.startsWith('\"') ? token : \"''\"",
+      "replace": "return token",
+      "expectRed": ["a table name in a quoted string is not a link"]
+    },
+    {
+      "id": "run-time-sql-ignored",
+      "find": "const isDynamic = /\\bexecute\\b/i.test(stripSql(fn.body, false))",
+      "replace": "const isDynamic = false",
+      "expectRed": ["a table in SQL text built at run time is a link, in both quote forms"]
+    },
+    {
+      "id": "views-not-linked",
+      "find": " || views.has(id)",
+      "replace": "",
+      "expectRed": ["a function that reads a view links to the view and to its base table"]
+    },
+    {
+      "id": "orphan-trigger-ignored",
+      "find": "(fn.result === 'trigger' && !firedFunctions.has(fn.id))",
+      "replace": "false",
+      "expectRed": ["a trigger function with no trigger still shows the tables it names"]
+    },
+    {
+      "id": "versions-share-an-id",
+      "find": "versions.get(name).length > 1",
+      "replace": "false",
+      "expectRed": ["two versions of one function are two items with their arguments in the id"]
+    },
+    {
+      "id": "functions-not-sorted",
+      "find": "functions: functions.sort(byId)",
+      "replace": "functions",
+      "expectRed": ["the order of the query rows does not change the output"]
+    },
+    {
+      "id": "unreachable-database-exits-1",
+      "find": "    exit(2)\n",
+      "replace": "    exit(1)\n",
+      "expectRed": ["build stops with exit code 2 when the database cannot be reached"]
+    }
+  ]
+}

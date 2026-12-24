@@ -36,7 +36,7 @@
         "q <id> prints the item with its linked rules",
         "q <tag> prints every item carrying the tag",
         "q exits 1 when nothing matches the term",
-        "q with no term or a blank term lists each category on stdout and exits 0",
+        "q with no term or a blank term lists each category, then the count of each database kind",
         "q <category> prints only its items, even when a rule of another area names its ids",
         "q <unknown> exits 1 and lists the categories on stderr",
         "q finds a rule by a word that occurs only in its Rule line",
@@ -46,7 +46,7 @@
     },
     {
       "id": "q-no-match-exits-0",
-      "find": "  if (found.length === 0) {",
+      "find": "  if (text === null) {",
       "replace": "  if (false) {",
       "expectRed": [
         "q exits 1 when nothing matches the term",
@@ -56,13 +56,13 @@
     },
     {
       "id": "q-missing-catalogue-exits-1",
-      "find": "    return 2\n  }\n  if (term",
-      "replace": "    return 1\n  }\n  if (term",
+      "find": "    return 2\n  }\n  const { cat, db }",
+      "replace": "    return 1\n  }\n  const { cat, db }",
       "expectRed": ["q exits 2 when the catalogue file is missing"]
     },
     {
       "id": "build-not-written",
-      "find": "  writeFileSync(join(root, OUT), formatJson(catalogue))\n",
+      "find": "  writeFileSync(join(root, OUT), formatJson(OUT, JSON.stringify(catalogue, null, 2)))\n",
       "replace": "",
       "expectRed": [
         "lists the lefthook hook, workflow step and settings event that run a guard",
@@ -72,7 +72,7 @@
         "q <id> prints the item with its linked rules",
         "q <tag> prints every item carrying the tag",
         "q exits 1 when nothing matches the term",
-        "q with no term or a blank term lists each category on stdout and exits 0",
+        "q with no term or a blank term lists each category, then the count of each database kind",
         "q <category> prints only its items, even when a rule of another area names its ids",
         "q <unknown> exits 1 and lists the categories on stderr",
         "q finds a rule by a word that occurs only in its Rule line",
@@ -82,7 +82,7 @@
     },
     {
       "id": "q-category-step-dropped",
-      "find": "  if (byCategory.length > 0) return byCategory\n",
+      "find": "  if (byCategory.length > 0) return blocksOf(byCategory)\n",
       "replace": "",
       "expectRed": [
         "q R-MIG prints R-MIG-01 to R-MIG-06 and no other rule",
@@ -114,10 +114,20 @@
       ]
     },
     {
+      "id": "q-no-term-lists-no-kinds",
+      "find": "\\n${kindCounts(db)}",
+      "replace": "",
+      "expectRed": [
+        "q with no term or a blank term lists each category, then the count of each database kind"
+      ]
+    },
+    {
       "id": "q-no-term-lists-no-categories",
       "find": "  if (term === '') {",
       "replace": "  if (false) {",
-      "expectRed": ["q with no term or a blank term lists each category on stdout and exits 0"]
+      "expectRed": [
+        "q with no term or a blank term lists each category, then the count of each database kind"
+      ]
     }
   ]
 }

@@ -52,6 +52,9 @@ const section = (out, name) => {
 }
 
 // Real repo, AC1.
+// MUTATION: only one step is followed, or a name needs its schema, or the missing code part is
+// not named
+// GROUP: indirect-not-followed, name-without-schema-not-found, code-limit-not-named
 test('q quiz_sessions shows columns, row rules, triggers and functions, and says code is not covered', () => {
   const res = q(ROOT, 'quiz_sessions')
   assert.equal(res.status, 0, res.err)
@@ -72,6 +75,8 @@ test('q quiz_sessions shows columns, row rules, triggers and functions, and says
 })
 
 // Real repo, AC2.
+// MUTATION: only one step is followed, or a name needs its schema, or the rule ids are left out
+// GROUP: indirect-not-followed, name-without-schema-not-found, rule-ids-dropped
 test('q is_admin shows its functions, its 29 row rules and the rule that names it', () => {
   const res = q(ROOT, 'is_admin')
   assert.equal(res.status, 0, res.err)
@@ -105,6 +110,10 @@ const big = {
 }
 const shownOf = (text, prefix) => new Set(text.match(new RegExp(`${prefix}_x+_\\d{3}`, 'g'))).size
 
+// MUTATION: the answer has no limit, or a group shows 20 names, or the words search has no
+// limit, or direct functions count as indirect, or only one step is followed
+// GROUP: answer-limit-dropped, group-cap-raised, list-limit-dropped, direct-counted-as-indirect,
+// indirect-not-followed
 test('a large answer stays within 6,000 characters and counts what it leaves out', () =>
   withBuilt((r) => {
     const res = q(r.dir, 'public.hub')
@@ -129,6 +138,9 @@ test('a large answer stays within 6,000 characters and counts what it leaves out
     assert.ok(words.out.length <= 6000, `words search: ${words.out.length} characters`)
   }, big))
 
+// MUTATION: --all has no limit, or direct functions count as indirect, or only one step is
+// followed
+// GROUP: all-limit-dropped, direct-counted-as-indirect, indirect-not-followed
 test('q <item> --all <group> gives one group in full up to 20,000 characters, then a count', () =>
   withBuilt((r) => {
     const full = q(r.dir, 'public.hub', '--all', 'indirect')
@@ -157,6 +169,9 @@ const small = {
   ],
 }
 
+// MUTATION: direct functions count as indirect, or only one step is followed, or a name needs
+// its schema
+// GROUP: direct-counted-as-indirect, indirect-not-followed, name-without-schema-not-found
 test('q <name> answers for the item with or without its schema, direct users apart from indirect', () =>
   withBuilt((r) => {
     for (const term of ['orders', 'public.orders']) {
@@ -183,6 +198,8 @@ test('q <name> shows both items when the name is in two schemas', () =>
     assert.doesNotMatch(one.out, /public\.twin/)
   }, small))
 
+// MUTATION: a name needs its schema, or the rule ids are left out
+// GROUP: name-without-schema-not-found, rule-ids-dropped
 test('q <name> gives the ids of the rules that name it below the item', () =>
   withBuilt(
     (r) => {
@@ -200,6 +217,8 @@ test('q <name> gives the ids of the rules that name it below the item', () =>
     },
   ))
 
+// MUTATION: descriptions are not searched
+// GROUP: description-not-searched
 test('q finds a database item by a word of its description', () =>
   withBuilt((r) => {
     const res = q(r.dir, 'zebrafish')
@@ -207,6 +226,8 @@ test('q finds a database item by a word of its description', () =>
     assert.match(res.out, /public\.quiet/)
   }, small))
 
+// MUTATION: an empty group reads 0
+// GROUP: empty-group-reads-zero
 test('a group with no member reads "none found by the script"', () =>
   withBuilt((r) => {
     const res = q(r.dir, 'public.quiet')
@@ -216,6 +237,8 @@ test('a group with no member reads "none found by the script"', () =>
     }
   }, small))
 
+// MUTATION: views count as tables
+// GROUP: views-counted-as-tables
 test('q with no term counts each kind of database item', () =>
   withBuilt((r) => {
     const res = q(r.dir)
@@ -231,6 +254,8 @@ const brokenCases = [
   ['broken', (_dir, file, write) => write(file, '{ not json')],
 ]
 
+// MUTATION: a broken file reads as empty
+// GROUP: broken-file-accepted
 test('q exits 2 for every term when a database file is missing or broken, and names file and build', () => {
   for (const file of [TABLES_FILE, FUNCTIONS_FILE]) {
     for (const [state, damage] of brokenCases) {

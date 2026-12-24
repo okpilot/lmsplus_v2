@@ -1,0 +1,179 @@
+#!/usr/bin/env node
+
+// Database part of the catalogue (docs/decisions.md Decision 350): tables, views, row rules and
+// functions, each with the items that it uses. `node .claude/hooks/catalogue.mjs q` reads the files.
+// A link with `by: name` comes from the text of the function, every other link from PostgreSQL or
+// plpgsql_check.
+//
+// Usage:  node .claude/hooks/catalogue-db.mjs build
+// Exit:   0 = built | 1 = the build found a problem | 2 = could not run (usage, database, git, biome)
+
+import { argv, exit } from 'node:process'
+import { pathToFileURL } from 'node:url'
+import { readMigrations, readRows, writeDatabase } from './catalogue-db-read.mjs'
+
+/** Comments, quoted strings, dollar-quoted strings and quoted names, so that none hides in another. */
+const TOKEN_RE =
+  /--[^\n]*|\/\*[\s\S]*?\*\/|\be'(?:\\.|''|[^'\\])*'|'(?:[^']|'')*'|\$(\w*)\$[\s\S]*?\$\1\$|"[^"]*"/gi
+const NAME = '(?:"?(\\w+)"?\\.)?"?(\\w+)"?'
+const CREATE_RE = new RegExp(
+  `\\bcreate\\s+(?:or\\s+replace\\s+)?(?:(?:materialized\\s+)?(?:table|view)\\s+(?:if\\s+not\\s+exists\\s+)?${NAME}|function\\s+${NAME}\\s*\\(|policy\\s+(?:"([^"]+)"|(\\w+))\\s+on\\s+${NAME})`,
+  'gi',
+)
+const BODY_RE = /\$(\w*)\$([\s\S]*?)\$\1\$/g
+const MENTION_RE = /(?:\b(from|join|into|update|only)\s+)?(?:\b(\w+)\.)?\b(\w+)\b(\s*\()?/gi
+
+const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+const byId = (a, b) => compare(a.id, b.id)
+const nameOf = (id) => id.replace(/\(.*$/, '')
+
+/** SQL without its comments, and without the text of its strings unless `keepStrings`. */
+function stripSql(sql, keepStrings) {
+  return sql.replace(TOKEN_RE, (token) => {
+    if (token.startsWith('--') || token.startsWith('/*')) return ' '
+    return keepStrings || token.startsWith('"') ? token : "''"
+  })
+}
+
+/** Name to `[{ file, body }]`, oldest first. A row rule has the key `<table>.<rule name>`. */
+function creations(migrations) {
+  const made = new Map()
+  for (const { file, sql } of migrations) {
+    const text = stripSql(sql, true)
+    for (const m of text.matchAll(CREATE_RE)) {
+      const [, tableSchema, table, fnSchema, fn, quoted, plain, ruleSchema, ruleTable] = m
+      const key = ruleTable
+        ? `${ruleSchema ?? 'public'}.${ruleTable}.${quoted ?? plain.toLowerCase()}`
+        : `${tableSchema ?? fnSchema ?? 'public'}.${table ?? fn}`.toLowerCase()
+      BODY_RE.lastIndex = m.index + m[0].length
+      const body = fn ? BODY_RE.exec(text)?.[2] : undefined
+      made.set(key, [...(made.get(key) ?? []), { file, body }])
+    }
+  }
+  return made
+}
+
+/** Ids of the known items that a text names. A name without schema is in `public`. */
+function namedItems(text, known) {
+  const found = new Set()
+  for (const [, before, schema, name, call] of text.matchAll(MENTION_RE)) {
+    if (!schema && !before && !call) continue
+    for (const id of known.get(`${schema ?? 'public'}.${name}`.toLowerCase()) ?? []) found.add(id)
+  }
+  return found
+}
+
+/** Links of one function: those of plpgsql_check first, then those by name. */
+function functionUses(fn, checked, known, views, firedFunctions) {
+  const uses = new Map([...checked].map((id) => [id, { id }]))
+  const isDynamic = /\bexecute\b/i.test(stripSql(fn.body, false))
+  const isUnchecked =
+    fn.language !== 'plpgsql' || (fn.result === 'trigger' && !firedFunctions.has(fn.id))
+  for (const id of namedItems(stripSql(fn.body, isDynamic), known)) {
+    if (!uses.has(id) && (isDynamic || isUnchecked || views.has(id)))
+      uses.set(id, { id, by: 'name' })
+  }
+  uses.delete(fn.id)
+  return [...uses.values()].sort(byId)
+}
+
+function functionIds(functions) {
+  const versions = Map.groupBy(functions, (f) => `${f.schema}.${f.name}`)
+  return functions.map((f) => {
+    const name = `${f.schema}.${f.name}`
+    return versions.get(name).length > 1 ? `${name}(${f.identity ?? f.arguments})` : name
+  })
+}
+
+const asUses = (ids) => [...ids].sort(compare).map((id) => ({ id }))
+
+function ruleItems(rows, made, errors) {
+  return rows.map((r) => {
+    const table = `${r.schema}.${r.table}`
+    const file = made.get(`${table}.${r.name}`)?.at(-1).file
+    if (!file) errors.push(`${table}: no migration creates row rule ${r.name}`)
+    const { name, description, restrictive, command, roles, using, check } = r
+    const item = { name, description, file, tags: ['database'], restrictive, command, roles }
+    return { table, item: { ...item, using, check, uses: asUses(r.uses) } }
+  })
+}
+
+function tableItems(rows, made, errors) {
+  const rules = Map.groupBy(ruleItems(rows.rowRules, made, errors), (r) => r.table)
+  return rows.tables.map((t) => {
+    const id = `${t.schema}.${t.name}`
+    const rowRules = (rules.get(id) ?? [])
+      .map((r) => r.item)
+      .sort((a, b) => compare(a.name, b.name))
+    if (t.schema === 'storage') return { id, kind: t.kind, tags: ['database'], rowRules }
+    const file = made.get(id)?.at(-1).file
+    if (!file) errors.push(`${id}: no migration creates it`)
+    const { kind, description, columns, constraints, indexes, triggers, rights, uses } = t
+    const item = { id, kind, description, file, tags: ['database'], columns, constraints, indexes }
+    return { ...item, triggers, rights, uses: asUses(uses), rowRules }
+  })
+}
+
+/** The migration that holds the live body: the last one of that name, or of this version. */
+function functionFile(fn, hasVersions, made, errors) {
+  const all = made.get(nameOf(fn.id)) ?? []
+  const match = (hasVersions ? all : all.slice(-1)).findLast((c) => c.body === fn.body)
+  if (!match) errors.push(`${fn.id}: its last migration does not hold the live body`)
+  return match?.file
+}
+
+function functionItem(fn, file, uses) {
+  const { id, description, result, language, securityDefiner, settings, grants } = fn
+  const item = { id, description, file, tags: ['database'], arguments: fn.arguments, result }
+  return { ...item, language, securityDefiner, settings, grants, uses }
+}
+
+/** The items of tables.json and functions.json, and every problem found. */
+export function buildDatabase(rows, migrations) {
+  const errors = []
+  if (rows.tables.length === 0) errors.push('the query returned no table')
+  if (rows.functions.length === 0) errors.push('the query returned no function')
+  const made = creations(migrations)
+  const tables = tableItems(rows, made, errors).sort(byId)
+  const ids = functionIds(rows.functions)
+  const known = Map.groupBy([...tables.map((t) => t.id), ...ids], (id) => nameOf(id).toLowerCase())
+  const views = new Set(tables.filter((t) => t.kind === 'view').map((t) => t.id))
+  const firedFunctions = new Set(
+    rows.tables.flatMap((t) => t.triggers ?? []).map((t) => t.function),
+  )
+  const checked = Map.groupBy(rows.checked, (l) => l.from)
+  const functions = rows.functions.map((row, i) => {
+    const fn = { ...row, id: ids[i] }
+    const links = new Set((checked.get(fn.id) ?? []).map((l) => l.to))
+    const file = functionFile(fn, fn.id !== nameOf(fn.id), made, errors)
+    return functionItem(fn, file, functionUses(fn, links, known, views, firedFunctions))
+  })
+  const isUnlinked = functions.length > 0 && functions.every((f) => f.uses.length === 0)
+  if (isUnlinked) errors.push('no function has a link')
+  return { tables, functions: functions.sort(byId), errors }
+}
+
+export function main(args) {
+  if (args[0] !== 'build' || args.length !== 1) {
+    console.error('usage: catalogue-db.mjs build')
+    return 2
+  }
+  const { tables, functions, errors } = buildDatabase(readRows(), readMigrations())
+  if (errors.length > 0) {
+    console.error('✖ database catalogue: build found problems\n')
+    for (const e of errors) console.error(`  ${e}`)
+    return 1
+  }
+  writeDatabase(tables, functions)
+  return 0
+}
+
+if (argv[1] && import.meta.url === pathToFileURL(argv[1]).href) {
+  try {
+    exit(main(argv.slice(2)))
+  } catch (err) {
+    console.error(`✖ database catalogue: could not run — ${err.message}`)
+    exit(2)
+  }
+}
+// Check-id: CHK-DB-13 — Fails CI when the committed list of tables, row rules and database functions differs from the local schema

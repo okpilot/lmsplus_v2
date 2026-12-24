@@ -362,6 +362,16 @@ jobs:
           pnpm db:types
           git diff --exit-code -- packages/db/src/types.ts
 
+      - name: Database catalogue is fresh
+        run: |
+          node .claude/hooks/catalogue-db.mjs build
+          git ls-files --error-unmatch .claude/catalogue/tables.json .claude/catalogue/functions.json
+          git diff --exit-code -- .claude/catalogue/tables.json .claude/catalogue/functions.json
+
+      # Check-id: CHK-DB-14 — Fails CI when the links of the database catalogue differ from PostgreSQL and plpgsql_check
+      - name: Database catalogue — live controls
+        run: node --test .claude/hooks/catalogue-db.live.test.mjs
+
       - name: Export Supabase env vars
         run: |
           eval "$(supabase status -o env)"
