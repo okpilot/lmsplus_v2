@@ -21,6 +21,7 @@
         "exits 2 when an import of the client does not resolve",
         "exits 2 when an app file of git is not in the program",
         "passes a repo whose list is complete and prints how many files, queries and lines it read",
+        "refuses an unlisted query in a file that only has .test. or .spec. inside its name",
         "refuses an unlisted query of the client reached through an import",
         "refuses an unlisted query of the client reached through a renamed import",
         "refuses an unlisted query of the client reached through a relative path",
@@ -58,6 +59,18 @@
         "refuses a changed filter that is added to a query assigned to an earlier variable",
         "refuses a changed filter that is added to a query given to a parameter",
         "refuses a changed filter that is added to a query given to a function of an object",
+        "refuses a query in a property of an object, whatever the list holds",
+        "refuses a query in an object by the name of its variable, whatever the list holds",
+        "refuses a query in an array, whatever the list holds",
+        "refuses a query in a call of a function that app code does not declare, whatever the list holds",
+        "refuses a query in a call through an object that also holds another value, whatever the list holds",
+        "refuses a query in an argument that the parameter takes apart, whatever the list holds",
+        "refuses a query in an argument of a rest parameter, whatever the list holds",
+        "refuses a query in an operator that is no assignment, whatever the list holds",
+        "refuses a query in an assignment to a property, whatever the list holds",
+        "refuses a query in an object, as the value of an assignment, whatever the list holds",
+        "refuses a query in a filter in square brackets, whatever the list holds",
+        "lists a filter that another file adds to an exported query",
         "refuses a second call that passes the client with another id",
         "refuses a new sign-in service call in a listed sign-in file",
         "refuses a list that holds the same line twice",
@@ -65,6 +78,7 @@
         "refuses a bare from() put in an object, whatever the list holds",
         "refuses a bare from() given to a helper, whatever the list holds",
         "refuses a select that a later statement adds to a write, whatever the list holds",
+        "refuses a table name that is no literal text, whatever the list holds",
         "gives the embeds of the column list 'id, secrets(id)'",
         "gives the embeds of the column list 'id, secrets!inner(id)'",
         "gives the embeds of the column list 'id, alias:secrets!fk!inner(id, deep(id))'",
@@ -86,13 +100,13 @@
         "gives the embeds of a column list built with a property of a constant object",
         "gives the embeds of a column list built with a value that a later statement assigns",
         "gives the embeds of a column list built with a value that a later statement pushes",
-        "gives the embeds of a column list that comes from the list of a loop",
         "gives the embeds of a column list built with a name apart from its bracket",
         "gives the embeds of a column list built with a hint apart from its name",
         "gives the embeds of a column list that comes from a parameter of its function",
         "gives the embeds of a column list that comes from a parameter two functions up",
         "gives the embeds of a column list that comes from a parameter of a member of an object",
         "gives the embeds of a column list that comes from a destructured parameter",
+        "gives the embeds of a column list that comes from the list of a loop",
         "gives the embeds of a column list that comes from a parameter after a spread",
         "gives the embeds of a caller that the column list itself calls",
         "refuses, with no scope on the list, a query with a filter on an id only",
@@ -118,6 +132,10 @@
         "refuses scope helper when the helper uses the query a second time",
         "accepts scope checked row when the named function has a checked query",
         "refuses scope checked row when a named function has no checked query",
+        "refuses scope checked row when the organisation stands only in an insert",
+        "refuses scope checked row when the organisation stands only in an insert with a filter after it",
+        "refuses scope checked row when the organisation stands only in an upsert",
+        "refuses scope checked row when the organisation stands only in an upsert with a filter after it",
         "refuses scope checked row when two files on the list have a function of that name",
         "accepts scope reference table for courses",
         "accepts scope reference table for a constant list with an embed of a reference table",
@@ -129,7 +147,12 @@
         "accepts scope sign-in in a sign-in account file",
         "refuses scope sign-in for another table than users",
         "refuses scope sign-in in a sign-in account file outside lib/auth",
-        "refuses scope sign-in in a sixth file"
+        "refuses scope sign-in in a sixth file",
+        "accepts scope sign-in for an update with a filter on the id",
+        "refuses scope sign-in for an insert",
+        "refuses scope sign-in for an upsert with a filter on the id",
+        "refuses scope sign-in for a delete with a filter on the id",
+        "refuses scope sign-in for an update without a filter on the id"
       ]
     },
     {
@@ -150,6 +173,7 @@
         "accepts the three config files that stand outside the program",
         "passes a repo whose list is complete and prints how many files, queries and lines it read",
         "ignores the client in tests, specs, e2e, scripts and integration support",
+        "refuses an unlisted query in a file that only has .test. or .spec. inside its name",
         "refuses an unlisted query of the client reached through an import",
         "refuses an unlisted query of the client reached through a renamed import",
         "refuses an unlisted query of the client reached through a relative path",
@@ -189,6 +213,25 @@
         "refuses a changed filter that is added to a query assigned to an earlier variable",
         "refuses a changed filter that is added to a query given to a parameter",
         "refuses a changed filter that is added to a query given to a function of an object",
+        "refuses a query in a property of an object, whatever the list holds",
+        "refuses a query in an object by the name of its variable, whatever the list holds",
+        "refuses a query in an array, whatever the list holds",
+        "refuses a query in a call of a function that app code does not declare, whatever the list holds",
+        "refuses a query in a call through an object that also holds another value, whatever the list holds",
+        "refuses a query in an argument that the parameter takes apart, whatever the list holds",
+        "refuses a query in an argument of a rest parameter, whatever the list holds",
+        "refuses a query in an operator that is no assignment, whatever the list holds",
+        "refuses a query in an assignment to a property, whatever the list holds",
+        "refuses a query in an object, as the value of an assignment, whatever the list holds",
+        "refuses a query in a filter in square brackets, whatever the list holds",
+        "accepts a listed query after await",
+        "accepts a listed query as a statement of its own",
+        "accepts a listed query after void",
+        "accepts a listed query before then()",
+        "accepts a listed query in the array of Promise.all",
+        "accepts a listed query in the array of Promise.allSettled",
+        "accepts a listed query whose type another variable takes",
+        "lists a filter that another file adds to an exported query",
         "refuses a second call that passes the client with another id",
         "accepts a listed call written with other line breaks",
         "accepts a listed query after a change to its order, range, limit or a comment",
@@ -200,6 +243,7 @@
         "refuses a bare from() put in an object, whatever the list holds",
         "refuses a bare from() given to a helper, whatever the list holds",
         "refuses a select that a later statement adds to a write, whatever the list holds",
+        "refuses a table name that is no literal text, whatever the list holds",
         "gives the embeds of the column list 'id, secrets(id)'",
         "gives the embeds of the column list 'id, secrets!inner(id)'",
         "gives the embeds of the column list 'id, alias:secrets!fk!inner(id, deep(id))'",
@@ -221,13 +265,13 @@
         "gives the embeds of a column list built with a property of a constant object",
         "gives the embeds of a column list built with a value that a later statement assigns",
         "gives the embeds of a column list built with a value that a later statement pushes",
-        "gives the embeds of a column list that comes from the list of a loop",
         "gives the embeds of a column list built with a name apart from its bracket",
         "gives the embeds of a column list built with a hint apart from its name",
         "gives the embeds of a column list that comes from a parameter of its function",
         "gives the embeds of a column list that comes from a parameter two functions up",
         "gives the embeds of a column list that comes from a parameter of a member of an object",
         "gives the embeds of a column list that comes from a destructured parameter",
+        "gives the embeds of a column list that comes from the list of a loop",
         "gives the embeds of a column list that comes from a parameter after a spread",
         "gives the embeds of a caller that the column list itself calls",
         "accepts, with no scope, a query with an organisation filter in its own chain",
@@ -257,6 +301,10 @@
         "refuses scope helper when the helper uses the query a second time",
         "accepts scope checked row when the named function has a checked query",
         "refuses scope checked row when a named function has no checked query",
+        "refuses scope checked row when the organisation stands only in an insert",
+        "refuses scope checked row when the organisation stands only in an insert with a filter after it",
+        "refuses scope checked row when the organisation stands only in an upsert",
+        "refuses scope checked row when the organisation stands only in an upsert with a filter after it",
         "refuses scope checked row when two files on the list have a function of that name",
         "accepts scope reference table for courses",
         "accepts scope reference table for a constant list with an embed of a reference table",
@@ -268,7 +316,12 @@
         "accepts scope sign-in in a sign-in account file",
         "refuses scope sign-in for another table than users",
         "refuses scope sign-in in a sign-in account file outside lib/auth",
-        "refuses scope sign-in in a sixth file"
+        "refuses scope sign-in in a sixth file",
+        "accepts scope sign-in for an update with a filter on the id",
+        "refuses scope sign-in for an insert",
+        "refuses scope sign-in for an upsert with a filter on the id",
+        "refuses scope sign-in for a delete with a filter on the id",
+        "refuses scope sign-in for an update without a filter on the id"
       ]
     },
     {
@@ -354,7 +407,8 @@
         "refuses a changed filter that is added to a query returned by a function",
         "refuses a changed filter that is added to a query assigned to an earlier variable",
         "refuses a changed filter that is added to a query given to a parameter",
-        "refuses a changed filter that is added to a query given to a function of an object"
+        "refuses a changed filter that is added to a query given to a function of an object",
+        "lists a filter that another file adds to an exported query"
       ]
     },
     {
@@ -370,12 +424,9 @@
     },
     {
       "id": "update-value-counts",
-      "find": "if (command === 'insert' || command === 'upsert') {",
-      "replace": "if (command === 'update')\n      return literalObject(calls.find((c) => c.name === command).args[0])?.has('organization_id')\n    if (command === 'insert' || command === 'upsert') {",
-      "expectRed": [
-        "the app code of this repo passes with the committed list",
-        "refuses, with no scope on the list, a query with organization_id in an update"
-      ]
+      "find": "    if (command !== 'insert' && command !== 'upsert') return false",
+      "replace": "    if (command === 'update')\n      return literalObject(calls.find((c) => c.name === command).args[0])?.has('organization_id') === true\n    if (command !== 'insert' && command !== 'upsert') return false",
+      "expectRed": ["refuses, with no scope on the list, a query with organization_id in an update"]
     },
     {
       "id": "hidden-name-accepted",
@@ -389,8 +440,8 @@
     },
     {
       "id": "embed-filter-counts",
-      "find": "calls.some((c) => c.name === 'eq' && isText(c.args[0], 'organization_id'))",
-      "replace": "calls.some((c) => c.name === 'eq' && /organization_id$/.test(c.args[0]?.text))",
+      "find": "isText(c.args[0], column)",
+      "replace": "c.args[0]?.text?.endsWith(column)",
       "expectRed": [
         "refuses, with no scope on the list, a query with an organisation filter on an embed only"
       ]
@@ -467,8 +518,8 @@
     },
     {
       "id": "upsert-scoped-by-a-filter",
-      "find": "      return isSet && (command",
-      "replace": "      if (calls.some((c) => c.name === 'eq')) return true\n      return isSet && (command",
+      "find": "    return isSet && (command",
+      "replace": "    if (calls.some((c) => c.name === 'eq')) return true\n    return isSet && (command",
       "expectRed": [
         "refuses, with no scope on the list, a query with an upsert on another column and an organisation filter"
       ]
@@ -554,28 +605,28 @@
     },
     {
       "id": "conditional-query-not-followed",
-      "find": "} else if (ts.isConditionalExpression(p) && p.condition !== end) followAdded(p)",
-      "replace": "}",
+      "find": "p.condition !== end) return followAdded(p)",
+      "replace": "p.condition !== end) return undefined",
       "expectRed": ["refuses a changed filter that is added to a query chosen by a condition"]
     },
     {
       "id": "returned-query-not-followed",
-      "find": "followReturn(end)\n",
-      "replace": "undefined\n",
+      "find": "return followReturn(end)",
+      "replace": "return undefined",
       "expectRed": ["refuses a changed filter that is added to a query returned by a function"]
     },
     {
       "id": "assigned-query-not-followed",
-      "find": "if (d?.name && ts.isIdentifier(d.name)) followQueryName(d.name)",
-      "replace": "",
+      "find": "    names.forEach(followQueryName)",
+      "replace": "    if (!isAssignment(p)) names.forEach(followQueryName)",
       "expectRed": [
         "refuses a changed filter that is added to a query assigned to an earlier variable"
       ]
     },
     {
       "id": "query-parameter-not-followed",
-      "find": "if (param) followQueryName(param)",
-      "replace": "",
+      "find": "    names.forEach(followQueryName)",
+      "replace": "    if (!ts.isCallExpression(p)) names.forEach(followQueryName)",
       "expectRed": [
         "the app code of this repo passes with the committed list",
         "refuses a changed filter that is added to a query given to a parameter",
@@ -584,12 +635,146 @@
     },
     {
       "id": "object-of-functions-not-followed",
-      "find": "return object.properties\n",
-      "replace": "return [].concat([])\n    return object.properties\n",
+      "find": "    return object.properties.map((p) => {",
+      "replace": "    return []\n    return object.properties.map((p) => {",
       "expectRed": [
         "the app code of this repo passes with the committed list",
         "refuses a changed filter that is added to a query given to a function of an object"
       ]
+    },
+    {
+      "id": "test-in-the-middle-of-a-name-accepted",
+      "find": "/\\.(test|spec)\\.[cm]?[jt]sx?$/",
+      "replace": "/\\.(test|spec)\\.[^/]+$/",
+      "expectRed": [
+        "refuses an unlisted query in a file that only has .test. or .spec. inside its name"
+      ]
+    },
+    {
+      "id": "filter-after-a-written-row-counts",
+      "find": "    command !== 'insert' &&\n    command !== 'upsert' &&\n",
+      "replace": "",
+      "expectRed": [
+        "refuses, with no scope on the list, a query with an upsert on another column and an organisation filter",
+        "refuses scope checked row when the organisation stands only in an insert with a filter after it",
+        "refuses scope checked row when the organisation stands only in an upsert with a filter after it"
+      ]
+    },
+    {
+      "id": "table-name-in-a-variable-accepted",
+      "find": "    if (!table || !ts.isStringLiteralLike(table)) return refuse(client, NO_TABLE)\n",
+      "replace": "",
+      "expectRed": ["refuses a table name that is no literal text, whatever the list holds"]
+    },
+    {
+      "id": "unknown-place-accepted",
+      "find": "if (!names) return refuse(end, NO_PLACE)",
+      "replace": "if (!names) return undefined",
+      "expectRed": [
+        "refuses a query in a property of an object, whatever the list holds",
+        "refuses a query in an object by the name of its variable, whatever the list holds",
+        "refuses a query in an array, whatever the list holds",
+        "refuses a query in a call of a function that app code does not declare, whatever the list holds",
+        "refuses a query in a call through an object that also holds another value, whatever the list holds",
+        "refuses a query in an argument that the parameter takes apart, whatever the list holds",
+        "refuses a query in an argument of a rest parameter, whatever the list holds",
+        "refuses a query in an operator that is no assignment, whatever the list holds",
+        "refuses a query in an assignment to a property, whatever the list holds",
+        "refuses a query in an object, as the value of an assignment, whatever the list holds",
+        "refuses a query in a filter in square brackets, whatever the list holds"
+      ]
+    },
+    {
+      "id": "one-unknown-receiver-accepted",
+      "find": "return names.length && names.every((n) => n && ts.isIdentifier(n)) ? names : null",
+      "replace": "const known = names.filter((n) => n && ts.isIdentifier(n))\n    return known.length ? known : null",
+      "expectRed": [
+        "refuses a query in a call through an object that also holds another value, whatever the list holds"
+      ]
+    },
+    {
+      "id": "other-operator-is-an-assignment",
+      "find": "ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.EqualsToken",
+      "replace": "ts.isBinaryExpression(p)",
+      "expectRed": ["refuses a query in an operator that is no assignment, whatever the list holds"]
+    },
+    {
+      "id": "value-of-an-assignment-not-followed",
+      "find": "return isAssignment(p) ? followQuery({ calls: [], end: wrapped(p) }) : undefined",
+      "replace": "return undefined",
+      "expectRed": [
+        "refuses a query in an object, as the value of an assignment, whatever the list holds"
+      ]
+    },
+    {
+      "id": "query-after-await-refused",
+      "find": "    ts.isAwaitExpression(p) ||\n",
+      "replace": "",
+      "expectRed": [
+        "the app code of this repo passes with the committed list",
+        "accepts a listed query after await",
+        "accepts a listed query whose type another variable takes",
+        "lists a filter that another file adds to an exported query"
+      ]
+    },
+    {
+      "id": "query-as-a-statement-refused",
+      "find": "    ts.isExpressionStatement(p) ||\n",
+      "replace": "",
+      "expectRed": [
+        "the app code of this repo passes with the committed list",
+        "refuses a second query equal to a listed one",
+        "refuses a changed filter that is added to a query held in a variable",
+        "refuses a changed filter that is added to a query assigned to an earlier variable",
+        "accepts a listed query as a statement of its own",
+        "accepts a listed query whose type another variable takes",
+        "accepts scope helper when the query is an argument of a function that filters first"
+      ]
+    },
+    {
+      "id": "query-after-void-refused",
+      "find": "    ts.isVoidExpression(p) ||\n",
+      "replace": "",
+      "expectRed": ["accepts a listed query after void"]
+    },
+    {
+      "id": "query-in-any-array-accepted",
+      "find": "(ts.isArrayLiteralExpression(p) && isInPromiseList(p))",
+      "replace": "ts.isArrayLiteralExpression(p)",
+      "expectRed": ["refuses a query in an array, whatever the list holds"]
+    },
+    {
+      "id": "query-in-promise-all-refused",
+      "find": "'Promise.all', ",
+      "replace": "",
+      "expectRed": [
+        "the app code of this repo passes with the committed list",
+        "accepts a listed query in the array of Promise.all"
+      ]
+    },
+    {
+      "id": "query-in-promise-all-settled-refused",
+      "find": ", 'Promise.allSettled'",
+      "replace": "",
+      "expectRed": ["accepts a listed query in the array of Promise.allSettled"]
+    },
+    {
+      "id": "query-before-then-refused",
+      "find": "calls.some((c) => c.name === 'then') || ",
+      "replace": "",
+      "expectRed": ["accepts a listed query before then()"]
+    },
+    {
+      "id": "import-of-a-query-refused",
+      "find": "id !== name && !isImportName(id) &&",
+      "replace": "id !== name &&",
+      "expectRed": ["lists a filter that another file adds to an exported query"]
+    },
+    {
+      "id": "type-of-a-query-refused",
+      "find": " && !inType(id)) followAdded(id)",
+      "replace": ") followAdded(id)",
+      "expectRed": ["accepts a listed query whose type another variable takes"]
     }
   ]
 }

@@ -52,13 +52,16 @@ const NOT_FILTERS = new Set([
 ])
 
 const NO_COMMAND = 'a command outside the chain of from(): write the command in the chain of from()'
+const NO_TABLE = 'the table of from() is no literal text: write the table name as a literal text'
+const NO_PLACE =
+  'a query in a place that the guard cannot follow: await it, or give it a name of its own'
 
 /** The guard cannot give a verdict. */
 export class CouldNotRun extends Error {}
 
 // ---------------------------------------------------------------- files
 
-const isTest = (f) => /\.(test|spec)\.[^/]+$/.test(f)
+const isTest = (f) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(f)
 const isCode = (f) => /\.[cm]?[jt]sx?$/.test(f)
 const isApp = (f) =>
   f.startsWith('apps/web/') &&
@@ -134,7 +137,9 @@ function buildProgram(ts, root, { tracked, app }) {
 /**
  * @returns {{ files: number, queries: number, problems: {file, line, text}[],
  *   entries: { line: object, at: number,
- *     query?: { org, table, command, embeds, isReadable, helper } }[] }}
+ *     query?: { byOrg, rowOrg, byId, table, command, embeds, isReadable, helper } }[] }}
+ * `byOrg` and `byId`: the query filters by organisation, or by its id. `rowOrg`: the new row
+ * carries the organisation.
  */
 export function scan(ts, root) {
   const tracked = trackedFiles(root)
@@ -267,6 +272,11 @@ export function scan(ts, root) {
     return ts.isTypeQueryNode(n.parent) || ts.isImportTypeNode(n.parent)
   }
 
+  const isImportName = (id) =>
+    ts.isImportSpecifier(id.parent) ||
+    ts.isImportClause(id.parent) ||
+    ts.isImportEqualsDeclaration(id.parent)
+
   /** The call `<expr>.<name>(…)` that starts on `expr`, or null. */
   const nextCall = (expr) => {
     const access = wrapped(expr).parent
@@ -332,14 +342,18 @@ export function scan(ts, root) {
     if (!conflict || !ts.isStringLiteralLike(conflict)) return false
     return conflict.text.split(',').some((column) => column.trim() === 'organization_id')
   }
-  const hasOrganisation = (calls, command) => {
-    if (command === 'insert' || command === 'upsert') {
-      const [row, options] = calls.find((c) => c.name === command).args
-      const isSet = literalObject(row)?.has('organization_id') === true
-      return isSet && (command === 'insert' || keepsOtherRows(options))
-    }
-    return calls.some((c) => c.name === 'eq' && isText(c.args[0], 'organization_id'))
+  /** True when the new row carries its organisation. */
+  const hasRowOrganisation = (calls, command) => {
+    if (command !== 'insert' && command !== 'upsert') return false
+    const [row, options] = calls.find((c) => c.name === command).args
+    const isSet = literalObject(row)?.has('organization_id') === true
+    return isSet && (command === 'insert' || keepsOtherRows(options))
   }
+  /** True when `eq` on the column selects the rows. An insert and an upsert select no rows. */
+  const isFilteredBy = (column, calls, command) =>
+    command !== 'insert' &&
+    command !== 'upsert' &&
+    calls.some((c) => c.name === 'eq' && isText(c.args[0], column))
 
   /** True when the first statement filters `param` by organisation and nothing else reads it. */
   function filtersFirst(fn, param) {
@@ -387,18 +401,18 @@ export function scan(ts, root) {
   function addQuery(client) {
     const { calls, end } = chainOf(client)
     if (!calls.some((c) => COMMANDS.has(c.name))) return refuse(client, NO_COMMAND)
-    const table = calls[0].args[0]
+    const table = unwrap(calls[0].args[0])
+    if (!table || !ts.isStringLiteralLike(table)) return refuse(client, NO_TABLE)
     const write = calls.find((c) => WRITES.has(c.name))
     const command = write?.name ?? 'select'
     const lists = calls.filter((c) => c.name === 'select').map((c) => c.args[0])
     const [columns, options] = calls.find((c) => c.name === 'select')?.args ?? []
     const embeds = embedsOf(lists.flatMap((l) => (l ? columnsOf.textsOf(l) : [])))
     const helper = helperOf(end)
-    const name = table && ts.isStringLiteralLike(table) ? table.text : table && textOf(table)
     add(
       client,
       {
-        table: name,
+        table: table.text,
         command,
         values: write?.args.length ? argsOf(write.args) : undefined,
         columns: columns && columnText(columns),
@@ -408,40 +422,47 @@ export function scan(ts, root) {
         helper: helper?.text,
       },
       {
-        org: hasOrganisation(calls, command),
-        table: name,
+        byOrg: isFilteredBy('organization_id', calls, command),
+        rowOrg: hasRowOrganisation(calls, command),
+        byId: isFilteredBy('id', calls, command),
+        table: table.text,
         command,
         embeds,
         isReadable: lists.every((l) => !l || columnsOf.isReadable(l)),
         helper,
       },
     )
-    return followQuery(end)
+    return followQuery({ calls, end })
   }
 
   // -------------------------------------------------------------- a query in a variable
 
   const queryNames = new Set()
   const queryFunctions = new Set()
-  /** The functions that a call can reach, also through a constant object of functions. */
+  /**
+   * What a call can reach, also through an object of functions. A property that is no function
+   * gives `undefined`.
+   */
   function reachable(callee) {
     const e = unwrap(callee)
-    if (ts.isIdentifier(e)) return [declaredFunction(e)].filter(Boolean)
+    if (ts.isIdentifier(e)) return [declaredFunction(e)]
     if (!ts.isElementAccessExpression(e) && !ts.isPropertyAccessExpression(e)) return []
     if (!ts.isIdentifier(e.expression)) return []
     const d = symbolOf(e.expression)?.valueDeclaration
     const object = d && ts.isVariableDeclaration(d) ? unwrap(d.initializer) : undefined
     if (!object || !ts.isObjectLiteralExpression(object)) return []
-    return object.properties
-      .map((p) => (ts.isPropertyAssignment(p) ? unwrap(p.initializer) : undefined))
-      .filter((f) => f && isFunction(f))
+    return object.properties.map((p) => {
+      const value = ts.isPropertyAssignment(p) ? unwrap(p.initializer) : undefined
+      return value && isFunction(value) ? value : undefined
+    })
   }
 
   function followQueryName(name) {
     const symbol = checker.getSymbolAtLocation(name)
     if (!symbol || queryNames.has(symbol)) return
     queryNames.add(symbol)
-    for (const id of referencesOf(symbol)) if (id !== name) followAdded(id)
+    for (const id of referencesOf(symbol))
+      if (id !== name && !isImportName(id) && !inType(id)) followAdded(id)
   }
   /** `expr` is a query: list the filters added to it, then follow the result. */
   function followAdded(expr) {
@@ -449,7 +470,7 @@ export function scan(ts, root) {
     if (calls.some((c) => COMMANDS.has(c.name))) return refuse(expr, NO_COMMAND)
     const filters = filtersOf(calls)
     if (filters.length) add(expr, { addedTo: textOf(expr), filters })
-    return followQuery(end)
+    return followQuery({ calls, end })
   }
   function followReturn(node) {
     const fn = ts.findAncestor(node, ts.isFunctionLike)
@@ -460,20 +481,48 @@ export function scan(ts, root) {
     for (const id of referencesOf(symbolOf(name)))
       if (ts.isCallExpression(id.parent) && id.parent.expression === id) followAdded(id.parent)
   }
-  function followQuery(end) {
-    const p = end.parent
-    if (ts.isVariableDeclaration(p) && ts.isIdentifier(p.name)) followQueryName(p.name)
-    else if (ts.isBinaryExpression(p) && p.right === end && ts.isIdentifier(p.left)) {
-      const d = symbolOf(p.left)?.valueDeclaration
-      if (d?.name && ts.isIdentifier(d.name)) followQueryName(d.name)
-    } else if (ts.isConditionalExpression(p) && p.condition !== end) followAdded(p)
-    else if (ts.isReturnStatement(p) || (ts.isArrowFunction(p) && p.body === end)) followReturn(end)
+  const PROMISE_LISTS = new Set(['Promise.all', 'Promise.allSettled'])
+  const isInPromiseList = (array) => {
+    const list = wrapped(array)
+    const call = list.parent
+    return (
+      ts.isCallExpression(call) &&
+      call.arguments[0] === list &&
+      PROMISE_LISTS.has(textOf(call.expression))
+    )
+  }
+  /** True when nothing can add a filter after this place. */
+  const isLastPlace = (p) =>
+    ts.isAwaitExpression(p) ||
+    ts.isExpressionStatement(p) ||
+    ts.isVoidExpression(p) ||
+    (ts.isArrayLiteralExpression(p) && isInPromiseList(p))
+  const isAssignment = (p) =>
+    ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.EqualsToken
+
+  /** The plain names that hold the query from here on, or null when one of them is unknown. */
+  function receiversOf(p, end) {
+    let names = []
+    if (ts.isVariableDeclaration(p)) names = [p.name]
+    else if (isAssignment(p) && ts.isIdentifier(p.left))
+      names = [symbolOf(p.left)?.valueDeclaration?.name]
     else if (ts.isCallExpression(p) && p.arguments.includes(end)) {
-      for (const fn of reachable(p.expression)) {
-        const param = parameterFor(fn, p, p.arguments.indexOf(end))
-        if (param) followQueryName(param)
-      }
+      const i = p.arguments.indexOf(end)
+      names = reachable(p.expression).map((fn) => fn && parameterFor(fn, p, i))
     }
+    return names.length && names.every((n) => n && ts.isIdentifier(n)) ? names : null
+  }
+  function followQuery({ calls, end }) {
+    const p = end.parent
+    if (calls.some((c) => c.name === 'then') || isLastPlace(p)) return undefined
+    if (ts.isConditionalExpression(p) && p.condition !== end) return followAdded(p)
+    if (ts.isReturnStatement(p) || (ts.isArrowFunction(p) && p.body === end))
+      return followReturn(end)
+    const names = receiversOf(p, end)
+    if (!names) return refuse(end, NO_PLACE)
+    names.forEach(followQueryName)
+    // The value of an assignment is the query too.
+    return isAssignment(p) ? followQuery({ calls: [], end: wrapped(p) }) : undefined
   }
 
   // -------------------------------------------------------------- the client
@@ -511,11 +560,6 @@ export function scan(ts, root) {
     add(id, { passedTo: textOf(call.expression), args: argsOf(call.arguments) })
     return follow(checker.getSymbolAtLocation(param))
   }
-
-  const isImportName = (id) =>
-    ts.isImportSpecifier(id.parent) ||
-    ts.isImportClause(id.parent) ||
-    ts.isImportEqualsDeclaration(id.parent)
 
   function useOfClient(id) {
     const p = id.parent

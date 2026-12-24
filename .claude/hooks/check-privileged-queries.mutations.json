@@ -16,6 +16,7 @@
         "refuses a client built with createClient in an app file",
         "refuses the key name in a second file of packages/db/src",
         "refuses the key name in a file of another package that nothing imports",
+        "refuses an unlisted query in a file that only has .test. or .spec. inside its name",
         "refuses an unlisted query of the client reached through an import",
         "refuses an unlisted query of the client reached through a renamed import",
         "refuses an unlisted query of the client reached through a relative path",
@@ -47,6 +48,17 @@
         "refuses a changed filter that is added to a query assigned to an earlier variable",
         "refuses a changed filter that is added to a query given to a parameter",
         "refuses a changed filter that is added to a query given to a function of an object",
+        "refuses a query in a property of an object, whatever the list holds",
+        "refuses a query in an object by the name of its variable, whatever the list holds",
+        "refuses a query in an array, whatever the list holds",
+        "refuses a query in a call of a function that app code does not declare, whatever the list holds",
+        "refuses a query in a call through an object that also holds another value, whatever the list holds",
+        "refuses a query in an argument that the parameter takes apart, whatever the list holds",
+        "refuses a query in an argument of a rest parameter, whatever the list holds",
+        "refuses a query in an operator that is no assignment, whatever the list holds",
+        "refuses a query in an assignment to a property, whatever the list holds",
+        "refuses a query in an object, as the value of an assignment, whatever the list holds",
+        "refuses a query in a filter in square brackets, whatever the list holds",
         "refuses a second call that passes the client with another id",
         "refuses a new sign-in service call in a listed sign-in file",
         "refuses a list that holds the same line twice",
@@ -54,6 +66,7 @@
         "refuses a bare from() put in an object, whatever the list holds",
         "refuses a bare from() given to a helper, whatever the list holds",
         "refuses a select that a later statement adds to a write, whatever the list holds",
+        "refuses a table name that is no literal text, whatever the list holds",
         "refuses a listed query whose embed changed its hint",
         "refuses, with no scope on the list, a query with a filter on an id only",
         "refuses, with no scope on the list, a query with organization_id in an update",
@@ -76,6 +89,10 @@
         "refuses scope helper when the helper returns before the filter",
         "refuses scope helper when the helper uses the query a second time",
         "refuses scope checked row when a named function has no checked query",
+        "refuses scope checked row when the organisation stands only in an insert",
+        "refuses scope checked row when the organisation stands only in an insert with a filter after it",
+        "refuses scope checked row when the organisation stands only in an upsert",
+        "refuses scope checked row when the organisation stands only in an upsert with a filter after it",
         "refuses scope checked row when two files on the list have a function of that name",
         "refuses scope reference table for an update",
         "refuses scope reference table for an embed of another table",
@@ -84,7 +101,11 @@
         "refuses scope reference table when the schema gives the table an organisation",
         "refuses scope sign-in for another table than users",
         "refuses scope sign-in in a sign-in account file outside lib/auth",
-        "refuses scope sign-in in a sixth file"
+        "refuses scope sign-in in a sixth file",
+        "refuses scope sign-in for an insert",
+        "refuses scope sign-in for an upsert with a filter on the id",
+        "refuses scope sign-in for a delete with a filter on the id",
+        "refuses scope sign-in for an update without a filter on the id"
       ]
     },
     {
@@ -105,6 +126,7 @@
         "accepts the three config files that stand outside the program",
         "passes a repo whose list is complete and prints how many files, queries and lines it read",
         "ignores the client in tests, specs, e2e, scripts and integration support",
+        "refuses an unlisted query in a file that only has .test. or .spec. inside its name",
         "refuses an unlisted query of the client reached through an import",
         "refuses an unlisted query of the client reached through a renamed import",
         "refuses an unlisted query of the client reached through a relative path",
@@ -128,6 +150,14 @@
         "refuses a changed filter that is added to a query assigned to an earlier variable",
         "refuses a changed filter that is added to a query given to a parameter",
         "refuses a changed filter that is added to a query given to a function of an object",
+        "accepts a listed query after await",
+        "accepts a listed query as a statement of its own",
+        "accepts a listed query after void",
+        "accepts a listed query before then()",
+        "accepts a listed query in the array of Promise.all",
+        "accepts a listed query in the array of Promise.allSettled",
+        "accepts a listed query whose type another variable takes",
+        "lists a filter that another file adds to an exported query",
         "refuses a second call that passes the client with another id",
         "accepts a listed call written with other line breaks",
         "accepts a listed query after a change to its order, range, limit or a comment",
@@ -147,7 +177,8 @@
         "refuses scope checked row when two files on the list have a function of that name",
         "accepts scope reference table for courses",
         "accepts scope reference table for a constant list with an embed of a reference table",
-        "accepts scope sign-in in a sign-in account file"
+        "accepts scope sign-in in a sign-in account file",
+        "accepts scope sign-in for an update with a filter on the id"
       ]
     },
     {
@@ -155,6 +186,7 @@
       "find": "    if (!line) {",
       "replace": "    if (!line) continue\n    if (!line) {",
       "expectRed": [
+        "refuses an unlisted query in a file that only has .test. or .spec. inside its name",
         "refuses an unlisted query of the client reached through an import",
         "refuses an unlisted query of the client reached through a renamed import",
         "refuses an unlisted query of the client reached through a relative path",
@@ -177,7 +209,7 @@
         "refuses a changed filter that is added to a query assigned to an earlier variable",
         "refuses a changed filter that is added to a query given to a parameter",
         "refuses a changed filter that is added to a query given to a function of an object",
-        "refuses a second call that passes the client with another id",
+        "lists a filter that another file adds to an exported query",
         "refuses a new sign-in service call in a listed sign-in file",
         "refuses a list that holds the same line twice",
         "gives the embeds of the column list 'id, secrets(id)'",
@@ -201,13 +233,13 @@
         "gives the embeds of a column list built with a property of a constant object",
         "gives the embeds of a column list built with a value that a later statement assigns",
         "gives the embeds of a column list built with a value that a later statement pushes",
-        "gives the embeds of a column list that comes from the list of a loop",
         "gives the embeds of a column list built with a name apart from its bracket",
         "gives the embeds of a column list built with a hint apart from its name",
         "gives the embeds of a column list that comes from a parameter of its function",
         "gives the embeds of a column list that comes from a parameter two functions up",
         "gives the embeds of a column list that comes from a parameter of a member of an object",
         "gives the embeds of a column list that comes from a destructured parameter",
+        "gives the embeds of a column list that comes from the list of a loop",
         "gives the embeds of a column list that comes from a parameter after a spread",
         "gives the embeds of a caller that the column list itself calls",
         "refuses, with no scope on the list, a query with a filter on an id only",
@@ -233,6 +265,10 @@
         "refuses scope helper when the helper uses the query a second time",
         "accepts scope checked row when the named function has a checked query",
         "refuses scope checked row when a named function has no checked query",
+        "refuses scope checked row when the organisation stands only in an insert",
+        "refuses scope checked row when the organisation stands only in an insert with a filter after it",
+        "refuses scope checked row when the organisation stands only in an upsert",
+        "refuses scope checked row when the organisation stands only in an upsert with a filter after it",
         "refuses scope checked row when two files on the list have a function of that name",
         "accepts scope reference table for courses",
         "accepts scope reference table for a constant list with an embed of a reference table",
@@ -244,7 +280,12 @@
         "accepts scope sign-in in a sign-in account file",
         "refuses scope sign-in for another table than users",
         "refuses scope sign-in in a sign-in account file outside lib/auth",
-        "refuses scope sign-in in a sixth file"
+        "refuses scope sign-in in a sixth file",
+        "accepts scope sign-in for an update with a filter on the id",
+        "refuses scope sign-in for an insert",
+        "refuses scope sign-in for an upsert with a filter on the id",
+        "refuses scope sign-in for a delete with a filter on the id",
+        "refuses scope sign-in for an update without a filter on the id"
       ]
     },
     {
@@ -273,8 +314,8 @@
     },
     {
       "id": "needless-scope-accepted",
-      "find": "if (org) return scope === undefined ? null",
-      "replace": "if (org) return true ? null",
+      "find": "return scope === undefined ? null : 'the query filters",
+      "replace": "return true ? null : 'the query filters",
       "expectRed": ["refuses a scope on a query that passes without one"]
     },
     {
@@ -291,7 +332,13 @@
       "id": "checked-row-not-proved",
       "find": "names.filter((name) => !checked.has(name))",
       "replace": "[]",
-      "expectRed": ["refuses scope checked row when a named function has no checked query"]
+      "expectRed": [
+        "refuses scope checked row when a named function has no checked query",
+        "refuses scope checked row when the organisation stands only in an insert",
+        "refuses scope checked row when the organisation stands only in an insert with a filter after it",
+        "refuses scope checked row when the organisation stands only in an upsert",
+        "refuses scope checked row when the organisation stands only in an upsert with a filter after it"
+      ]
     },
     {
       "id": "reference-table-not-on-the-constant",
@@ -307,8 +354,8 @@
     },
     {
       "id": "sign-in-scope-in-any-file",
-      "find": "table === 'users' && SIGN_IN_QUERY_FILES.has(entry.line.file)",
-      "replace": "table === 'users'",
+      "find": "  SIGN_IN_QUERY_FILES.has(line.file) &&\n",
+      "replace": "",
       "expectRed": [
         "refuses scope sign-in in a sign-in account file outside lib/auth",
         "refuses scope sign-in in a sixth file"
@@ -328,8 +375,8 @@
     },
     {
       "id": "sign-in-scope-for-any-table",
-      "find": "table === 'users' && SIGN_IN",
-      "replace": "SIGN_IN",
+      "find": "  query.table === 'users' &&\n",
+      "replace": "",
       "expectRed": ["refuses scope sign-in for another table than users"]
     },
     {
@@ -381,6 +428,40 @@
       "find": "return `scope '${scope}' is unknown`",
       "replace": "return null",
       "expectRed": ["refuses a scope that the guard does not know"]
+    },
+    {
+      "id": "checked-row-by-a-written-row-accepted",
+      "find": "query.byOrg || isProvedHelper",
+      "replace": "query.byOrg || query.rowOrg || isProvedHelper",
+      "expectRed": [
+        "refuses scope checked row when the organisation stands only in an insert",
+        "refuses scope checked row when the organisation stands only in an insert with a filter after it",
+        "refuses scope checked row when the organisation stands only in an upsert",
+        "refuses scope checked row when the organisation stands only in an upsert with a filter after it"
+      ]
+    },
+    {
+      "id": "sign-in-scope-for-any-command",
+      "find": "(query.command === 'select' || (query.command === 'update' && query.byId))",
+      "replace": "true",
+      "expectRed": [
+        "refuses scope sign-in for an insert",
+        "refuses scope sign-in for an upsert with a filter on the id",
+        "refuses scope sign-in for a delete with a filter on the id",
+        "refuses scope sign-in for an update without a filter on the id"
+      ]
+    },
+    {
+      "id": "sign-in-update-without-an-id-accepted",
+      "find": "query.command === 'update' && query.byId",
+      "replace": "query.command === 'update'",
+      "expectRed": ["refuses scope sign-in for an update without a filter on the id"]
+    },
+    {
+      "id": "sign-in-delete-accepted",
+      "find": "query.command === 'update' && query.byId",
+      "replace": "query.byId",
+      "expectRed": ["refuses scope sign-in for a delete with a filter on the id"]
     }
   ]
 }

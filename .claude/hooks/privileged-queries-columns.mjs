@@ -4,8 +4,9 @@
 // A list that code builds is read from the whole expression. The reader follows each name to its
 // declaration in app code, and each parameter of a function around the query to its callers. It may
 // give a name too many.
-// Not covered: a list from outside app code (a package, a request), and the name of an embed that is
-// not whole in one text, or that a text function such as replace() puts together.
+// Not covered: a list from outside app code (a package, a request), the callers of a function that is
+// called by another name or passed on, and the name of an embed that is not whole in one text, or that
+// a text function such as replace() puts together.
 
 const NAME = '[^,.:!()]+'
 // A single dot is an aggregate function, `amount.sum()`. Three dots are a spread embed.

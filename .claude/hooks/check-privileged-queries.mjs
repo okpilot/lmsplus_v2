@@ -9,17 +9,28 @@
 // A query with no organisation filter needs a `scope` on its line. The guard proves what it can:
 //   helper <function>            the query is an argument of a function that filters it first
 //   checked row <function>, …    each function has a query that filters by organisation, and only
-//                                one file on the list has a function of that name
+//                                one file on the list has a function of that name. A written row
+//                                that carries the organisation proves nothing.
 //   reference table              a select of tables of REFERENCE_TABLES only, embeds included
-//   sign-in                      a query of `users` in a file of SIGN_IN_QUERY_FILES
-// Tests, e2e and their helpers are not read. `noRestrictedImports` in biome.json refuses an import
-// of them in app and package code.
+//   sign-in                      a select of `users`, or an update of `users` with eq('id', …), in
+//                                a file of SIGN_IN_QUERY_FILES
+// Files that end with `.test.` or `.spec.` and a code extension, e2e, scripts and integration support
+// are not read. `noRestrictedImports` in biome.json refuses an import of them in app and package
+// code.
 // Not covered:
 //   - where a value comes from, and a condition around an added filter
 //   - the plain columns of a query
-//   - the content of a row that a variable or a function holds, except its organisation
+//   - the content of a row that a variable or a function holds; for an update this includes its
+//     organisation
+//   - a `helper` scope of an insert or an upsert: a filter does not limit these commands
+//   - what a caller adds to a query that a function returns, when the function has no plain name (a
+//     callback, a property of an object), is a method or is called by another name
+//   - a function that a later statement puts in an object of functions
 //   - embeds in a column list from outside app code (a package, a request), and an embed whose name
 //     is put together from parts
+//   - a function with a column-list parameter that is called by another name or passed on
+//   - import() or require() with an address that is not a literal text
+//   - a client made from the `SupabaseClient` class
 //   - an import that Biome does not see: a path with its file extension (`./a.test.js`), a folder
 //     alone (`../e2e`), and a template text in import()
 
@@ -90,10 +101,17 @@ function isReferenceRead({ table, command, embeds, isReadable }, schema) {
   return command === 'select' && isReadable && tables.every(isReference)
 }
 
+/** True for a lookup of a user, or an update of one user by id, in a sign-in account file. */
+const isSignInQuery = ({ line, query }) =>
+  query.table === 'users' &&
+  SIGN_IN_QUERY_FILES.has(line.file) &&
+  (query.command === 'select' || (query.command === 'update' && query.byId))
+
 /** Why the scope of a query is wrong, or null. */
 function scopeFault(entry, scope, facts) {
-  const { org, table, helper } = entry.query
-  if (org) return scope === undefined ? null : 'the query filters by organisation: remove its scope'
+  const { byOrg, rowOrg, helper } = entry.query
+  if (byOrg || rowOrg)
+    return scope === undefined ? null : 'the query filters by organisation: remove its scope'
   if (typeof scope !== 'string')
     return 'the query has no organisation filter: its line needs a scope'
   if (scope.startsWith('helper '))
@@ -106,9 +124,9 @@ function scopeFault(entry, scope, facts) {
       ? null
       : `scope '${scope}': the query is no select of reference tables only`
   if (scope === 'sign-in')
-    return table === 'users' && SIGN_IN_QUERY_FILES.has(entry.line.file)
+    return isSignInQuery(entry)
       ? null
-      : `scope '${scope}': the query is no lookup of 'users' in a file of apps/web/lib/auth/`
+      : `scope '${scope}': the query is no select of 'users', and no update with eq('id', …), in a sign-in account file of apps/web/lib/auth/`
   return `scope '${scope}' is unknown`
 }
 
@@ -129,14 +147,14 @@ function compare(entries, listed, schema) {
   for (const { line, query } of entries) {
     filesOf.set(line.function, (filesOf.get(line.function) ?? new Set()).add(line.file))
     const scope = byKey.get(keyOf(line))?.scope
-    if (query && (query.org || isProvedHelper(query.helper, scope))) checked.add(line.function)
+    if (query && (query.byOrg || isProvedHelper(query.helper, scope))) checked.add(line.function)
   }
   for (const entry of entries) {
     const key = keyOf(entry.line)
     const line = byKey.get(key)
     byKey.delete(key)
     if (!line) {
-      const needs = entry.query && !entry.query.org ? ', with a scope' : ''
+      const needs = entry.query && !entry.query.byOrg && !entry.query.rowOrg ? ', with a scope' : ''
       fault(entry.line, `line ${entry.at} is not on the list. Check it, then add${needs}:`)
       continue
     }

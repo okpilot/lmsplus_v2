@@ -95,6 +95,11 @@ test('ignores the client in tests, specs, e2e, scripts and integration support',
   })
 })
 
+test('refuses an unlisted query in a file that only has .test. or .spec. inside its name', () => {
+  for (const file of ['apps/web/lib/users.test.helpers.ts', 'apps/web/lib/users.spec.data.ts'])
+    refusedWhenAdded({ [file]: `${IMPORT}${byOrg('a')}` }, file)
+})
+
 // ---------------------------------------------------------------- C1: follow the client
 
 const FIRST_IMPORTS = {
@@ -424,6 +429,81 @@ for (const [label, body] of Object.entries(HELD)) {
   })
 }
 
+const UNKNOWN_PLACES = {
+  'a property of an object': `export const a = (o: string) => ({ people: ${ORG_QUERY} })`,
+  'an object by the name of its variable': `export function a(o: string) {
+  const people = ${ORG_QUERY}
+  return { people }
+}`,
+  'an array': `export const a = (o: string) => [${ORG_QUERY}]`,
+  'a call of a function that app code does not declare': `declare function audit(q: unknown): void
+export const a = (o: string) => audit(${ORG_QUERY})`,
+  'a call through an object that also holds another value': `const other = (q: any) => q
+const BY: any = { one: (q: any) => q, two: other }
+export const a = (o: string) => BY[o](${ORG_QUERY})`,
+  'an argument that the parameter takes apart': `const pick = ({ eq }: any) => eq
+export const a = (o: string) => pick(${ORG_QUERY})`,
+  'an argument of a rest parameter': `const all = (...queries: any[]) => queries
+export const a = (o: string) => all(${ORG_QUERY})`,
+  'an operator that is no assignment': `export const a = (o: string, held: any) => held ?? ${ORG_QUERY}`,
+  'an assignment to a property': `export function a(o: string, box: any) {
+  box.people = ${ORG_QUERY}
+}`,
+  'an object, as the value of an assignment': `export function a(o: string) {
+  let held: any
+  return { people: (held = ${ORG_QUERY}) }
+}`,
+  'a filter in square brackets': `export const a = (o: string) => ${ORG_QUERY}['eq']('id', o)`,
+}
+
+for (const [label, body] of Object.entries(UNKNOWN_PLACES)) {
+  test(`refuses a query in ${label}, whatever the list holds`, () => {
+    withRepo({ [NEW]: `${IMPORT}${body}\n` }, (repo) => {
+      accept(repo)
+      assert.match(assertRefused(repo, NEW).out, /a query in a place that the guard cannot follow/)
+    })
+  })
+}
+
+const KNOWN_PLACES = {
+  'after await': `export const a = async (o: string) => ({ people: await ${ORG_QUERY} })`,
+  'as a statement of its own': `export function a(o: string) {
+  ${ORG_QUERY}
+}`,
+  'after void': `export const a = (o: string) => ({ none: void ${ORG_QUERY} })`,
+  'before then()': `export function a(o: string) {
+  const people = (${ORG_QUERY} as any).then((r: any) => r.data)
+  return { people }
+}`,
+  'in the array of Promise.all': `export const a = (o: string) => Promise.all([${ORG_QUERY}])`,
+  'in the array of Promise.allSettled': `export const a = (o: string) =>
+  Promise.allSettled([${ORG_QUERY}])`,
+  'whose type another variable takes': `export async function a(o: string) {
+  const people = ${ORG_QUERY}
+  let next: typeof people
+  next = people
+  await next
+}`,
+}
+
+for (const [label, body] of Object.entries(KNOWN_PLACES)) {
+  test(`accepts a listed query ${label}`, () => {
+    withRepo({ [NEW]: `${IMPORT}${body}\n` }, (repo) => {
+      assertListed(repo)
+    })
+  })
+}
+
+test('lists a filter that another file adds to an exported query', () => {
+  const held = `${IMPORT}const o = 'x'\nexport const people = ${ORG_QUERY}\n`
+  const narrow = `import { people } from '@/lib/alias'
+export const a = async (id: string) => await people.eq('id', id)
+`
+  withRepo({ [ALIAS]: held, [NEW]: narrow }, (repo) => {
+    assert.ok(assertListed(repo).some((l) => l.file === NEW && holds(l, "eq('id', id)")))
+  })
+})
+
 const handOver = (second) => `${IMPORT}import type { SupabaseClient } from '@supabase/supabase-js'
 function load(c: SupabaseClient, id: string) {
   return c.from('users').select('id').eq('organization_id', id)
@@ -524,6 +604,26 @@ test('refuses a select that a later statement adds to a write, whatever the list
   withRepo({ [NEW]: body }, (repo) => {
     accept(repo)
     assertRefused(repo, NEW)
+  })
+})
+
+test('refuses a table name that is no literal text, whatever the list holds', () => {
+  const body = `${IMPORT}const courses = 'users'
+export const find = (id: string) => adminClient.from(courses).select('id').eq('id', id)
+`
+  withRepo({ [NEW]: body }, (repo) => {
+    repo.list([
+      ...accept(repo).filter((l) => l.file !== NEW),
+      {
+        file: NEW,
+        function: 'find',
+        table: 'courses',
+        command: 'select',
+        filters: ["eq('id', id)"],
+        scope: 'reference table',
+      },
+    ])
+    assert.match(assertRefused(repo, NEW).out, /write the table name as a literal text/)
   })
 })
 
@@ -743,7 +843,7 @@ test('refuses a listed upsert whose options changed', () => {
 // ---------------------------------------------------------------- C7: each scope is proved
 
 const helperFile = (body, call = "scoped(adminClient.from('users').select('id'), org)") =>
-  `${IMPORT}declare function audit(q: unknown): void
+  `${IMPORT}function audit(q: unknown) {}
 function scoped(q: any, org: string, flag?: boolean) {
 ${body}
 }
@@ -765,7 +865,7 @@ test('accepts scope helper when the query is an argument of a function that filt
 const BAD_HELPERS = {
   'the query is not an argument of the helper': helperFile(
     FILTERS_FIRST,
-    "[adminClient.from('users').select('id'), scoped(null, org)]",
+    "org ? adminClient.from('users').select('id') : scoped(null, org)",
   ),
   'the filter stands under a condition': helperFile(`  if (flag) {
     q.eq('organization_id', org)
@@ -805,6 +905,24 @@ test('refuses scope checked row when a named function has no checked query', () 
     assertRefused(repo, NEW)
   })
 })
+
+const WRITTEN_ROWS = {
+  'an insert': 'insert({ organization_id: orgId })',
+  'an insert with a filter after it':
+    "insert({ organization_id: orgId }).eq('organization_id', orgId)",
+  'an upsert': 'upsert({ organization_id: orgId }, { ignoreDuplicates: true })',
+  'an upsert with a filter after it':
+    "upsert({ organization_id: orgId }, { ignoreDuplicates: true }).eq('organization_id', orgId)",
+}
+
+for (const [label, call] of Object.entries(WRITTEN_ROWS)) {
+  test(`refuses scope checked row when the organisation stands only in ${label}`, () => {
+    withRepo({ [NEW]: `${write(call)}${byId('find')}` }, (repo) => {
+      accept(repo, [[['find'], 'checked row save']])
+      assert.match(assertRefused(repo, NEW).out, /no checked query in save/)
+    })
+  })
+}
 
 test('refuses scope checked row when two files on the list have a function of that name', () => {
   withRepo({ [NEW]: rows }, (repo) => {
@@ -894,3 +1012,30 @@ test('refuses scope sign-in in a sixth file', () => {
     assertRefused(repo, NEW)
   })
 })
+
+const signIn = (
+  call,
+) => `${IMPORT}export const find = (id: string) => adminClient.from('users').${call}
+`
+
+test('accepts scope sign-in for an update with a filter on the id', () => {
+  withRepo({ [RECOVERY]: signIn("update({ email: '' }).eq('id', id)") }, (repo) => {
+    assertListed(repo, SIGN_IN_SCOPE)
+  })
+})
+
+const BAD_SIGN_IN = {
+  'an insert': 'insert({ id })',
+  'an upsert with a filter on the id': "upsert({ id }).eq('id', id)",
+  'a delete with a filter on the id': "delete().eq('id', id)",
+  'an update without a filter on the id': "update({ email: '' }).eq('email', id)",
+}
+
+for (const [label, call] of Object.entries(BAD_SIGN_IN)) {
+  test(`refuses scope sign-in for ${label}`, () => {
+    withRepo({ [RECOVERY]: signIn(call) }, (repo) => {
+      accept(repo, SIGN_IN_SCOPE)
+      assertRefused(repo, RECOVERY)
+    })
+  })
+}
