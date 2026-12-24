@@ -2,8 +2,9 @@
 
 // Checks the CI reviewer's last verdict on the head commit. It fails when there is none, or its
 // state is not COMMENTED, CHANGES_REQUESTED or DISMISSED. A COMMENTED verdict also fails when a
-// file may be unread: the body says "Not reviewed", or `.pr-head/INDEX.txt` (pr-head-files.mjs) is
-// missing, unfinished, or holds a line other than `patch`, `fetched`, `deleted` or `complete`.
+// file may be unread: its body has no line `Unread files: none`, or `.pr-head/INDEX.txt`
+// (pr-head-files.mjs) is missing, unfinished, or holds a line other than `patch`, `fetched`,
+// `deleted` or `complete`.
 //
 // Usage: GH_TOKEN=<token> REPO=<owner/repo> PR_NUMBER=<n> HEAD_SHA=<sha> \
 //          node .github/scripts/pr-verdict-check.mjs
@@ -21,8 +22,7 @@ const TIMEOUT_MS = 60_000
 
 // ---------------------------------------------------------------- pure
 
-// "Not reviewed" at the start of a line, after any Markdown markers.
-const UNREAD_LINE = /^[\s*_>`-]*not reviewed/i
+const REQUIRED_LINE = 'Unread files: none'
 const READABLE_LINE = /^(patch|fetched|deleted) /
 
 /** The same selection as the step "Supersede older verdicts" in claude-review.yml. */
@@ -42,16 +42,22 @@ function indexProblem(index) {
   return unread === undefined ? null : `${INDEX} reports an unread file: ${unread}`
 }
 
-/** null when the last verdict on `headSha` may stand; otherwise the reason it may not. */
-export function verdictProblem({ reviews, headSha, index }) {
+function findProblem({ reviews, headSha, index }) {
   const verdict = reviews.findLast((review) => isVerdict(review, headSha))
   if (!verdict) return `no verdict review on ${headSha}`
   const { state, body } = verdict
   if (state === 'CHANGES_REQUESTED' || state === 'DISMISSED') return null
   if (state !== 'COMMENTED') return `the verdict has the unexpected state ${state}`
-  const unread = body.split(/\r?\n/).find((line) => UNREAD_LINE.test(line))
-  if (unread !== undefined) return `the verdict does not block, but says: ${unread}`
+  if (!body.split('\n').some((line) => line.trim() === REQUIRED_LINE)) {
+    return `the verdict does not block and has no line "${REQUIRED_LINE}"`
+  }
   return indexProblem(index)
+}
+
+/** null when the last verdict on `headSha` may stand; otherwise the reason it may not. */
+export function verdictProblem(input) {
+  const problem = findProblem(input)
+  return problem && `${problem}. Re-run the job or push a new commit.`
 }
 
 // ---------------------------------------------------------------- I/O

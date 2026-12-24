@@ -294,7 +294,7 @@ async function runOverFiles(files, headResponse = () => HEAD_COPY) {
 }
 
 test('each patch is saved as written, numbered in list order, with no head request', async () => {
-  const first = '@@ -1,2 +1,2 @@\n-old “quoted” line\n+new 100% line\r\n context'
+  const first = '@@ -1,3 +1,3 @@\n-old “quoted” line\n+new 100% line\r\n context\n '
   const second = '@@ -0,0 +1 @@\n+added\n\\ No newline at end of file'
   const { copies, headRequests } = await runOverFiles([
     { filename: 'big.bin', status: 'added' },
@@ -350,6 +350,14 @@ test('a removed file with no patch is listed as deleted and gets no copy', async
   ])
   assert.equal(index, 'deleted "gone.bin"\ndeleted "odd\\ncomplete"\ncomplete\n')
   assert.deepEqual(copies, {})
+  assert.deepEqual(headRequests, [])
+})
+
+test('a file with an unsafe path and no patch is listed as not fetched and is never requested', async () => {
+  const { index, headRequests } = await runOverFiles([
+    { filename: 'a/../../x', status: 'modified' },
+  ])
+  assert.equal(index, 'not-fetched "a/../../x" — .. path segment\ncomplete\n')
   assert.deepEqual(headRequests, [])
 })
 
