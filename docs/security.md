@@ -1049,4 +1049,4 @@ Database backups are not in this list. Supabase makes daily backups on its paid 
 
 ---
 
-*Owner: Claude (security-auditor agent reviews every push, red-team agent tests every security change)*
+*Owner: Claude (security-auditor agent reviews every push, red-team agent: R-REV-01)*

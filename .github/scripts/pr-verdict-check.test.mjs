@@ -159,6 +159,9 @@ test('a comment verdict with a second line about unread files in another case or
     '**Unread** files: a.md',
     'Unread file: a.md',
     'Unread files (2): a.md',
+    'Unread file(s): a.md',
+    'Unread file (s): a.md',
+    'Unread file/s: a.md',
   ]
   const accepted = []
   for (const second of seconds) {
@@ -568,6 +571,9 @@ test('the review job records its start and fails an unread file before older ver
   const prompt = await reviewPrompt(text)
   if (!prompt.includes(REQUIRED)) misses.push(`the prompt lacks "${REQUIRED}"`)
   if (prompt.includes('Not reviewed')) misses.push('the prompt still says "Not reviewed"')
+  if (prompt.replace(/\s+/g, ' ').includes('The file counts as read.')) {
+    misses.push('the prompt still says "The file counts as read."')
+  }
 
   assert.deepEqual(misses, [])
 })

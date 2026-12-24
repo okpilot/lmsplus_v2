@@ -27,7 +27,7 @@ const PER_PAGE = 100
 const REQUIRED_LINE = 'Unread files: none'
 const READABLE_LINE = /^(patch|fetched|deleted) /
 // "unread file(s)" in any case, with any marks or digits around the words, then a colon.
-const UNREAD_MENTION = /unread[^a-z]+files?[^a-z]*:/i
+const UNREAD_MENTION = /unread[^a-z]+file[^a-z]*s?[^a-z]*:/i
 const BLOCKING_STATES = ['CHANGES_REQUESTED', 'DISMISSED']
 
 /**

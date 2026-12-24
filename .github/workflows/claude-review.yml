@@ -137,7 +137,7 @@ jobs:
               The base file, if any, is at `<path>` on disk.
             - `not-fetched "<path>" — <reason>`: there is no copy.
             - `deleted "<path>"`: the PR removes the file and GitHub gave no patch. The base file
-              at `<path>` is the whole change. The file counts as read.
+              at `<path>` is the whole change. Read it to its end, as a copy.
             - `truncated`: GitHub may have capped the file list at 3000 files. Files beyond the cap
               reach neither the index nor the diff tools.
             - `complete`: the last line. The index names every listed file.
