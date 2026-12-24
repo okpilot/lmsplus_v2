@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CODE } from './catalog-lines'
 import { psql } from './psql'
 
 const INDEX_SQL = `
@@ -26,14 +27,11 @@ const HANDLER = String.raw`^((?!\mbegin\M|\mend\s*;).)*\mwhen\s+unique_violation
 /**
  * One line for each function that inserts an attempt, with the parts that it lacks. The check counts
  * before the first insert, the handler after it. A comment does not count.
- * A BEGIN ATOMIC function has an empty prosrc, so its text comes from pg_get_function_sqlbody.
  */
-const START_FUNCTIONS_SQL = String.raw`
+const START_FUNCTIONS_SQL = `
 WITH code AS (
   SELECT p.pronamespace::regnamespace::text AS schema, p.proname,
-         regexp_replace(
-           regexp_replace(COALESCE(pg_get_function_sqlbody(p.oid), p.prosrc), '/\*.*?\*/', ' ', 'g'),
-           '--[^\n]*', '', 'g') AS body
+         ${CODE} AS body
   FROM pg_proc p
   WHERE p.pronamespace::regnamespace::text !~ '^(pg_|information_schema)'
 ), split AS (
@@ -93,6 +91,16 @@ BEGIN
   INSERT INTO public.quiz_sessions DEFAULT VALUES;
   /* EXCEPTION WHEN unique_violation THEN
      RAISE EXCEPTION 'another_session_active'; */
+END $$;
+-- Has both parts: the comment mark before the check is in a string.
+CREATE FUNCTION private.zz_mark_in_string() RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  IF '--' <> '' AND EXISTS (SELECT 1 FROM public.quiz_sessions WHERE ended_at IS NULL) THEN
+    RAISE EXCEPTION 'another_session_active';
+  END IF;
+  INSERT INTO public.quiz_sessions DEFAULT VALUES;
+EXCEPTION WHEN unique_violation THEN
+  RAISE EXCEPTION 'another_session_active';
 END $$;
 -- The look and the error word are two statements; the handler is around another insert.
 CREATE FUNCTION private.zz_other_block() RETURNS void LANGUAGE plpgsql AS $$
@@ -210,6 +218,7 @@ ROLLBACK;`)
       'private.zz_atomic: lacks the check, lacks the handler',
       'private.zz_both: has both parts',
       'private.zz_comment_only: lacks the check, lacks the handler',
+      'private.zz_mark_in_string: has both parts',
       'private.zz_next_handler: lacks the handler',
       'private.zz_no_check: lacks the check',
       'private.zz_no_handler: lacks the handler',

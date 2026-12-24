@@ -47,7 +47,9 @@
         "R-ACCESS-10",
         "R-ASSESS-02",
         "R-ASSESS-04",
+        "R-ASSESS-05",
         "R-ASSESS-06",
+        "R-ASSESS-07",
         "R-FN-02",
         "R-FN-04",
         "R-FN-09",
@@ -676,8 +678,8 @@
       "rule": "While a candidate has a running supervised exam, no other part of the app gives item content or answer data. One database function decides \"running\" and is never copied. A new table that holds answers gets the same restrictive row rule.",
       "file": ".claude/skills/security/exam-rules.md",
       "line": 63,
-      "checkStatus": "new",
-      "checks": [],
+      "checkStatus": "existing",
+      "checks": ["CHK-DB-03"],
       "tags": ["exam", "security"]
     },
     {
@@ -697,7 +699,7 @@
       "file": ".claude/skills/security/exam-rules.md",
       "line": 91,
       "checkStatus": "existing",
-      "checks": ["CHK-DB-11"],
+      "checks": ["CHK-DB-03", "CHK-DB-11"],
       "tags": ["exam", "security"]
     },
     {

@@ -45,3 +45,22 @@ export const IS_WRITE_RULE = `permissive = 'PERMISSIVE' AND cmd IN ('INSERT', 'U
 
 /** The expressions of a rule. A part is NULL when the rule has no WITH CHECK. */
 export const PARTS = `unnest(ARRAY[${DECIDING}, with_check])`
+
+/** For a row `p` of `pg_proc`: a function or a procedure that no extension owns. */
+export const OUR_FUNCTIONS = `p.prokind IN ('f', 'p') AND NOT EXISTS (
+  SELECT 1 FROM pg_depend d
+  WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')`
+
+/**
+ * For a row `p` of `pg_proc`: its text with a space in place of each comment. A string stays. A
+ * BEGIN ATOMIC function has an empty prosrc, so its text comes from pg_get_function_sqlbody.
+ * It reads these forms wrongly: a nested block comment; a backslash before an apostrophe in an E''
+ * string; an apostrophe or a comment mark in a quoted name or in a dollar-quoted text in the body.
+ */
+export const CODE = String.raw`regexp_replace(
+  COALESCE(pg_get_function_sqlbody(p.oid), p.prosrc),
+  $r$('(?:[^']|'')*')|--[^\n]*|/\*[^*]*\*+(?:[^/*][^*]*\*+)*/$r$, '\1 ', 'g')`
+
+/** The closed columns of R-ASSESS-02, and the helpers that return their values or grade an answer. */
+export const KEY_NAMES =
+  'correct_option_id|canonical_answer|accepted_synonyms|dialog_template|blanks_config|ordering_items|diagram_config|_answer_feedback|_grade_|_score_graded_session|_part_scores|answer_matches'
