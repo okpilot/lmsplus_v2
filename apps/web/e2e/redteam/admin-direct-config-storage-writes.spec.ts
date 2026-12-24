@@ -31,6 +31,7 @@
 import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { deleteExamConfigDistributions } from '../helpers/exam-config-cleanup'
+import { removeQuestionImages } from '../helpers/question-image-cleanup'
 import { getAdminClient } from '../helpers/supabase'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { upsertUser } from './helpers/seed-core'
@@ -155,12 +156,6 @@ test.describe('Red Team: admin direct configuration and stored file writes (TL, 
     if (data.length !== ids.length) throw new Error('configurations: a row is missing')
   }
 
-  const removeFiles = async (files: string[]) => {
-    if (files.length === 0) return
-    const { error } = await service.storage.from(BUCKET).remove(files)
-    if (error) throw new Error(`files: ${error.message}`)
-  }
-
   const newPath = () => {
     const path = `${orgId}/${MARKER}${crypto.randomUUID()}.png`
     paths.add(path)
@@ -231,7 +226,7 @@ test.describe('Red Team: admin direct configuration and stored file writes (TL, 
     }
     configIds.clear()
     try {
-      await removeFiles([...paths])
+      await removeQuestionImages([...paths])
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e))
     }
