@@ -121,10 +121,10 @@ describe('getAttemptFilterOptions (app-layer integration)', () => {
     otherOrgSittingId = await mkSitting(otherOrgId, otherAdminId, 4)
     groupId = await mkGroup(orgId, `AFO group ${suffix}`)
     otherOrgGroupId = await mkGroup(otherOrgId, `AFO other ${suffix}`)
-    await mkSubject('third', 4)
-    await mkSubject('first', 1)
+    await mkSubject('mike', 4)
+    await mkSubject('zulu', 1)
     await mkSubject('deleted', 2, true)
-    await mkSubject('second', 3)
+    await mkSubject('alpha', 3)
   }, 180_000)
 
   afterAll(async () => {
@@ -148,12 +148,12 @@ describe('getAttemptFilterOptions (app-layer integration)', () => {
   it('lists live subjects in sort_order and leaves out a deleted one', async () => {
     await signInAs(adminEmail, password)
     const ownIds = subjectRefs.map((s) => s.subjectId)
-    const [third, first, , second] = ownIds
+    const [mike, zulu, , alpha] = ownIds
     const r = await getAttemptFilterOptions()
     expect(r.subjects.filter((s) => ownIds.includes(s.id))).toEqual([
-      { id: first, name: `AFO first ${suffix}` },
-      { id: second, name: `AFO second ${suffix}` },
-      { id: third, name: `AFO third ${suffix}` },
+      { id: zulu, name: `AFO zulu ${suffix}` },
+      { id: alpha, name: `AFO alpha ${suffix}` },
+      { id: mike, name: `AFO mike ${suffix}` },
     ])
   })
 
