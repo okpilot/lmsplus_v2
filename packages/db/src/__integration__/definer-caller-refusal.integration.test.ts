@@ -68,6 +68,7 @@ const PUBLIC_CONTROLS: Record<string, string> = {
   refuses_active_too: `${LOGIN_CHECK} RAISE EXCEPTION 'forbidden';`,
   other_spelling: `${LOGIN_CHECK} IF NOT ${IS_ACTIVE} THEN RAISE EXCEPTION 'user not found or inactive'; END IF;`,
   other_login_spelling: `IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not authenticated'; END IF; ${ACTIVE_CHECK}`,
+  unlisted: `${LOGIN_CHECK} ${ACTIVE_CHECK}`,
 }
 
 const PRIVATE_CONTROLS: Record<string, string> = {
@@ -75,16 +76,18 @@ const PRIVATE_CONTROLS: Record<string, string> = {
   private_no_login_check: ACTIVE_CHECK,
 }
 
-/** The texts that the raising controls must give. `forbidden` leaves only the active caller to report. */
+/**
+ * The texts that the raising controls must give. `forbidden` leaves only the active caller to report.
+ * `unlisted` has no entry, as a function that is in no group.
+ */
 const CONTROL_REFUSAL = {
   nobody: 'not_authenticated',
   deactivated: 'user_not_found_or_inactive',
 }
 const CONTROL_REFUSALS = new Map<string, Refusal>([
-  ...Object.keys(PUBLIC_CONTROLS).map((name): [string, Refusal] => [
-    `public.${CONTROL}${name}`,
-    CONTROL_REFUSAL,
-  ]),
+  ...Object.keys(PUBLIC_CONTROLS)
+    .filter((name) => name !== 'unlisted')
+    .map((name): [string, Refusal] => [`public.${CONTROL}${name}`, CONTROL_REFUSAL]),
   ...Object.keys(PRIVATE_CONTROLS).map((name): [string, Refusal] => [
     `private.${CONTROL}${name}`,
     CONTROL_REFUSAL,
@@ -276,6 +279,7 @@ describe('SECURITY DEFINER functions in public and private that authenticated ca
       refuses_active_too: ['deactivated'],
       other_spelling: ['deactivated'],
       other_login_spelling: ['nobody'],
+      unlisted: ['nobody', 'deactivated'],
       private_green: [],
       private_no_login_check: ['nobody'],
       private_answers_nothing: [],

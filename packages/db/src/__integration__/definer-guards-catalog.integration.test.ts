@@ -100,6 +100,13 @@ SELECT b.name || ' on ' || b.relid::regclass || ': ' || e.message FROM trigger_b
 CROSS JOIN LATERAL extensions.plpgsql_check_function_tb(b.oid::regprocedure, b.relid::regclass) e
 WHERE e.level = 'error';`)
 
+/** One line for each guard name that does not have exactly one signature. */
+const signatureLines = (guards = GUARDS, setup = '') =>
+  linesOf(`${setup}
+SELECT g.name || ': ' || count(p.oid) FROM unnest(ARRAY[${guards.map(quoted).join(', ')}]) g(name)
+LEFT JOIN pg_proc p ON p.pronamespace::regnamespace || '.' || p.proname = g.name
+GROUP BY g.name HAVING count(p.oid) <> 1;`)
+
 const planted = (name: string, body: string, rights = 'SECURITY DEFINER') => `
 CREATE FUNCTION private.zz_guards_${name} RETURNS void LANGUAGE plpgsql ${rights}
 SET search_path = public, pg_temp AS $zz$ BEGIN ${body} END $zz$;`
@@ -203,6 +210,21 @@ describe('definer functions, trigger functions and guards in public and private'
         'private.zz_guards_no_schema: public.is_admin',
       ]),
     ).toEqual([])
+  })
+})
+
+describe('guard names', () => {
+  it('have exactly one signature each', () => {
+    expect(signatureLines()).toEqual([])
+  })
+
+  it('are reported when they have a second signature or none', () => {
+    const found = signatureLines(
+      [...GUARDS, 'private.zz_guards_absent'],
+      `CREATE FUNCTION private.sitting_lock(p_zz_guards int) RETURNS void LANGUAGE plpgsql
+       SET search_path = public, pg_temp AS 'BEGIN END';`,
+    )
+    expect(found).toEqual(['private.sitting_lock: 2', 'private.zz_guards_absent: 0'])
   })
 })
 

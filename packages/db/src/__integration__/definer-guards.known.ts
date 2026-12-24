@@ -1,4 +1,18 @@
-type Refusal = { nobody: string; deactivated: string }
+/**
+ * The error texts in use. The step "Type-check integration tests" of `.github/workflows/e2e.yml` fails
+ * when a group has another text.
+ */
+type Refusal = {
+  nobody: 'Not authenticated' | 'not authenticated' | 'not_authenticated'
+  deactivated:
+    | 'User not found'
+    | 'admin_not_found'
+    | 'forbidden'
+    | 'not_admin'
+    | 'not_staff'
+    | 'user not found or inactive'
+    | 'user_not_found_or_inactive'
+}
 type GuardGroup = { guards: string[]; refusal: Refusal | null; members: string[] }
 
 /**
