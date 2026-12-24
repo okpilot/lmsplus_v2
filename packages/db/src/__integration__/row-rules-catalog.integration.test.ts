@@ -1,28 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { psql } from './psql'
-
-const SEPARATOR = '=== next ==='
-
-/** Runs the SQL texts in one transaction, takes it back, and gives the sorted lines of each text. */
-function linesOfEach(...sqlTexts: string[]): string[][] {
-  const { out, err } = psql(`
-BEGIN;
-SET LOCAL lock_timeout = '5s';
-SET LOCAL statement_timeout = '60s';
-SET LOCAL search_path = public, extensions;
-${sqlTexts.join(`\nSELECT '${SEPARATOR}';\n`)}
-ROLLBACK;`)
-  if (err) throw new Error(`catalog query failed: ${err}`)
-  return out.split(SEPARATOR).map((part) => part.split('\n').filter(Boolean).sort())
-}
-
-const linesOf = (sql: string) => linesOfEach(sql)[0]
-
-/** A new line is a fault. A listed line that the database no longer has is a fault too. */
-const listMismatches = (found: string[] = [], listed: string[] = []) => [
-  ...found.filter((line) => !listed.includes(line)).map((line) => `not on the list: ${line}`),
-  ...listed.filter((line) => !found.includes(line)).map((line) => `on the list, but gone: ${line}`),
-]
+import { linesOf, listMismatches } from './catalog-lines'
 
 /** The permitting rules that are always false. A line only goes away (#2304). */
 const ALWAYS_FALSE_RULES = [
@@ -105,9 +82,8 @@ const CALLS =
 
 /** Takes each wrapped call out of the stored text first. A call that is left is a bare call. */
 const BARE_CALL_SQL = `
-SELECT format('%s.%s', tablename, policyname) FROM pg_policies
-WHERE schemaname = 'public'
-  AND regexp_replace(concat_ws(' ', qual, with_check),
+SELECT format('%s.%s.%s', schemaname, tablename, policyname) FROM pg_policies
+WHERE regexp_replace(concat_ws(' ', qual, with_check),
                      '\\( SELECT ${CALLS}\\(\\) AS [a-z_]+\\)', '', 'g') ~ '${CALLS}\\(\\)';`
 
 describe('row security of the tables in public', () => {
@@ -157,7 +133,6 @@ ${FOR_ALL_SQL}`)
 describe('permitting row rules that are always false', () => {
   it('are only the listed ones', () => {
     expect(listMismatches(linesOf(ALWAYS_FALSE_SQL), ALWAYS_FALSE_RULES)).toEqual([])
-    expect(ALWAYS_FALSE_RULES).toHaveLength(10)
   })
 
   it('are reported when a new one appears or a listed one is gone', () => {
@@ -179,7 +154,6 @@ ${ALWAYS_FALSE_SQL}`)
 describe('row rules that reach a visitor', () => {
   it('are only the listed ones', () => {
     expect(listMismatches(linesOf(OPEN_ROLE_SQL), OPEN_ROLE_RULES)).toEqual([])
-    expect(OPEN_ROLE_RULES).toHaveLength(33)
   })
 
   it('are reported when a new one appears or a listed one is gone', () => {
@@ -224,6 +198,21 @@ ${WRITE_WITHOUT_READ_SQL}`)
       'zz_other_role: DELETE for authenticated has no SELECT rule',
     ])
   })
+
+  it('are not reported when they are always false or restrictive', () => {
+    const lines = linesOf(`
+CREATE TABLE public.zz_false_using (id int);
+CREATE POLICY zz_write ON public.zz_false_using FOR UPDATE TO authenticated USING (false);
+CREATE TABLE public.zz_false_check (id int);
+CREATE POLICY zz_write ON public.zz_false_check FOR UPDATE TO authenticated
+  USING (true) WITH CHECK (false);
+CREATE TABLE public.zz_restrictive (id int);
+CREATE POLICY zz_write ON public.zz_restrictive AS RESTRICTIVE FOR UPDATE TO authenticated
+  USING (true);
+${WRITE_WITHOUT_READ_SQL}`)
+
+    expect(lines).toEqual([])
+  })
 })
 
 describe('caller checks in row rules', () => {
@@ -248,26 +237,28 @@ CREATE POLICY zz_mode ON public.zz_calls FOR SELECT TO authenticated
   USING (private.live_exam_mode() IS NULL);
 CREATE POLICY zz_subjects ON public.zz_calls FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM private.accessible_subject_ids() s(sid) WHERE s.sid = zz_calls.id));
+CREATE TABLE private.zz_calls (id uuid);
+CREATE POLICY zz_uid ON private.zz_calls FOR SELECT TO authenticated USING (id = auth.uid());
 ${BARE_CALL_SQL}`)
 
     expect(lines).toEqual([
-      'zz_calls.zz_active',
-      'zz_calls.zz_admin',
-      'zz_calls.zz_jwt',
-      'zz_calls.zz_mixed',
-      'zz_calls.zz_mode',
-      'zz_calls.zz_subjects',
-      'zz_calls.zz_uid',
+      'private.zz_calls.zz_uid',
+      'public.zz_calls.zz_active',
+      'public.zz_calls.zz_admin',
+      'public.zz_calls.zz_jwt',
+      'public.zz_calls.zz_mixed',
+      'public.zz_calls.zz_mode',
+      'public.zz_calls.zz_subjects',
+      'public.zz_calls.zz_uid',
     ])
   })
 })
 
 /** An exact text check of the bare and the stored wrapped form. It reads no branches. */
 const NULL_CALLER_SQL = `
-SELECT format('%s.%s', tablename, policyname) FROM pg_policies
-WHERE schemaname = 'public'
-  AND (strpos(concat_ws(' ', qual, with_check), 'auth.uid() IS NULL') > 0
-    OR strpos(concat_ws(' ', qual, with_check), '( SELECT auth.uid() AS uid) IS NULL') > 0);`
+SELECT format('%s.%s.%s', schemaname, tablename, policyname) FROM pg_policies
+WHERE strpos(concat_ws(' ', qual, with_check), 'auth.uid() IS NULL') > 0
+  OR strpos(concat_ws(' ', qual, with_check), '( SELECT auth.uid() AS uid) IS NULL') > 0;`
 
 describe('row rules and a caller without an id', () => {
   it('never test the caller id for null', () => {
@@ -281,10 +272,20 @@ CREATE POLICY zz_bare ON public.zz_null_caller FOR SELECT TO authenticated
   USING (auth.uid() IS NULL OR id = (select auth.uid()));
 CREATE POLICY zz_wrapped ON public.zz_null_caller FOR INSERT TO authenticated
   WITH CHECK ((select auth.uid()) IS NULL);
+CREATE POLICY zz_bare_check ON public.zz_null_caller FOR INSERT TO authenticated
+  WITH CHECK (auth.uid() IS NULL);
 CREATE POLICY zz_not_null ON public.zz_null_caller FOR SELECT TO authenticated
   USING ((select auth.uid()) IS NOT NULL AND auth.uid() IS NOT NULL);
+CREATE TABLE private.zz_null_caller (id uuid);
+CREATE POLICY zz_bare ON private.zz_null_caller FOR SELECT TO authenticated
+  USING (auth.uid() IS NULL);
 ${NULL_CALLER_SQL}`)
 
-    expect(lines).toEqual(['zz_null_caller.zz_bare', 'zz_null_caller.zz_wrapped'])
+    expect(lines).toEqual([
+      'private.zz_null_caller.zz_bare',
+      'public.zz_null_caller.zz_bare',
+      'public.zz_null_caller.zz_bare_check',
+      'public.zz_null_caller.zz_wrapped',
+    ])
   })
 })

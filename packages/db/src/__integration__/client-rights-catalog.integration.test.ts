@@ -1,24 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { psql } from './psql'
-
-const SEPARATOR = '=== next ==='
-
-/** Runs the SQL texts in one transaction, takes it back, and gives the sorted lines of each text. */
-function linesOfEach(...sqlTexts: string[]): string[][] {
-  const { out, err } = psql(`
-BEGIN;
-SET LOCAL lock_timeout = '5s';
-SET LOCAL statement_timeout = '60s';
-SET LOCAL search_path = public, extensions;
-${sqlTexts.join(`\nSELECT '${SEPARATOR}';\n`)}
-ROLLBACK;`)
-  if (err) throw new Error(`catalog query failed: ${err}`)
-  return out.split(SEPARATOR).map((part) => part.split('\n').filter(Boolean).sort())
-}
-
-const linesOf = (sql: string) => linesOfEach(sql)[0]
+import { linesOf, linesOfEach, listMismatches } from './catalog-lines'
 
 const VIEWS_SQL = `
 SELECT CASE c.relkind
@@ -29,18 +12,18 @@ WHERE c.relnamespace = 'public'::regnamespace
   AND (c.relkind = 'm'
     OR (c.relkind = 'v' AND NOT coalesce('security_invoker=true' = ANY (c.reloptions), false)));`
 
-const EXPOSED_SCHEMAS = ['graphql_public', 'public']
+const EXPOSED_SCHEMAS = ['schemas = ["public", "graphql_public"]']
 
-/** The sorted `schemas` list of the `[api]` section of a `config.toml` text. */
-function exposedSchemas(toml: string): string[] {
-  const lines = toml.split('\n').filter((line) => !line.trim().startsWith('#'))
-  const api = lines
-    .join('\n')
-    .split(/^\[api\]\s*$/m)[1]
-    ?.split(/^\[/m)[0]
-  const list = api?.match(/^schemas\s*=\s*\[([^\]]*)\]/m)?.[1]
-  if (list === undefined) throw new Error('no [api] schemas list')
-  return [...list.matchAll(/"([^"]*)"/g)].map((match) => match[1] as string).sort()
+/** The lines of the `[api]` section that hold the word `schemas`, without whole-line comments. */
+function apiSchemaLines(toml: string): string[] {
+  const lines = toml.split('\n')
+  const start = lines.indexOf('[api]')
+  if (start === -1) return []
+  const rest = lines.slice(start + 1)
+  const end = rest.findIndex((line) => line.startsWith('['))
+  return (end === -1 ? rest : rest.slice(0, end)).filter(
+    (line) => line.includes('schemas') && !line.trim().startsWith('#'),
+  )
 }
 
 const CONFIG = join(__dirname, '../../../../supabase/config.toml')
@@ -58,9 +41,8 @@ WHERE a.attrelid = '${table}'::regclass AND a.attnum > 0 AND NOT a.attisdropped
   AND has_column_privilege(r.role, a.attrelid, a.attnum, 'UPDATE');`
 
 const USER_DATA_SQL = `
-SELECT format('policy %s.%s', tablename, policyname) FROM pg_policies
-WHERE schemaname = 'public'
-  AND concat_ws(' ', qual, with_check) ~* 'user_metadata|raw_user_meta_data'
+SELECT format('policy %s.%s.%s', schemaname, tablename, policyname) FROM pg_policies
+WHERE concat_ws(' ', qual, with_check) ~* 'user_metadata|raw_user_meta_data'
 UNION ALL
 SELECT format('function %s.%s', p.pronamespace::regnamespace, p.proname) FROM pg_proc p
 WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace)
@@ -96,12 +78,6 @@ WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
   AND has_any_column_privilege('authenticated', c.oid, 'SELECT')
   AND NOT has_column_privilege('authenticated', c.oid, a.attnum, 'SELECT');`
 
-/** A new line is a fault. A listed line that the database no longer has is a fault too. */
-const listMismatches = (found: string[] = [], listed: string[] = []) => [
-  ...found.filter((line) => !listed.includes(line)).map((line) => `not on the list: ${line}`),
-  ...listed.filter((line) => !found.includes(line)).map((line) => `on the list, but gone: ${line}`),
-]
-
 describe('views in public', () => {
   it("run with the caller's rights, and none is materialized", () => {
     expect(linesOf(VIEWS_SQL)).toEqual([])
@@ -125,22 +101,34 @@ ${VIEWS_SQL}`)
 
 describe('schemas that the API exposes', () => {
   it('are public and graphql_public only', () => {
-    expect(exposedSchemas(readFileSync(CONFIG, 'utf8'))).toEqual(EXPOSED_SCHEMAS)
+    expect(apiSchemaLines(readFileSync(CONFIG, 'utf8'))).toEqual(EXPOSED_SCHEMAS)
   })
 
-  it('are reported with a schema that is added to the list', () => {
-    const toml = `
-[api]
-# schemas = ["public"]
-schemas = [
-  "public",
-  "graphql_public",
-  "private",
-]
-[other]
-schemas = []
-`
-    expect(exposedSchemas(toml)).toEqual(['graphql_public', 'private', 'public'])
+  it.each([
+    [
+      'an added name',
+      '[api]\nschemas = ["public", "graphql_public", "private"]',
+      ['schemas = ["public", "graphql_public", "private"]'],
+    ],
+    [
+      'single quotes',
+      "[api]\nschemas = ['public', 'graphql_public']",
+      ["schemas = ['public', 'graphql_public']"],
+    ],
+    [
+      'a list over more lines',
+      '[api]\nschemas = [\n  "public",\n  "graphql_public",\n]',
+      ['schemas = ['],
+    ],
+    [
+      'the list in a later section only',
+      '[api]\nenabled = true\n[other]\nschemas = ["public", "graphql_public"]',
+      [],
+    ],
+    ['a commented line only', '[api]\n# schemas = ["public", "graphql_public"]', []],
+  ])('are reported with %s', (_case, toml, found) => {
+    expect(apiSchemaLines(toml)).toEqual(found)
+    expect(found).not.toEqual(EXPOSED_SCHEMAS)
   })
 })
 
@@ -189,12 +177,19 @@ CREATE FUNCTION public.zz_meta_public() RETURNS text LANGUAGE sql
   AS $$ SELECT raw_user_meta_data ->> 'role' FROM auth.users LIMIT 1 $$;
 CREATE FUNCTION private.zz_meta_private() RETURNS text LANGUAGE sql
   RETURN (auth.jwt() -> 'user_metadata' ->> 'role');
+CREATE POLICY zz_stored_claim ON public.zz_meta FOR INSERT TO authenticated WITH CHECK (
+  (SELECT u.raw_user_meta_data ->> 'role' FROM auth.users u LIMIT 1) = 'admin');
+CREATE TABLE private.zz_meta (id int);
+CREATE POLICY zz_claim ON private.zz_meta FOR SELECT TO authenticated
+  USING (((select auth.jwt()) -> 'user_metadata' ->> 'role') = 'admin');
 ${USER_DATA_SQL}`)
 
     expect(lines).toEqual([
       'function private.zz_meta_private',
       'function public.zz_meta_public',
-      'policy zz_meta.zz_claim',
+      'policy private.zz_meta.zz_claim',
+      'policy public.zz_meta.zz_claim',
+      'policy public.zz_meta.zz_stored_claim',
     ])
   })
 })
@@ -210,11 +205,15 @@ CREATE TABLE public.zz_hidden (id int, secret text);
 REVOKE ALL ON public.zz_hidden FROM PUBLIC, anon, authenticated;
 GRANT SELECT (id) ON public.zz_hidden TO authenticated;
 ALTER TABLE public.zz_hidden ADD COLUMN added_later text;
+CREATE TABLE public.zz_hidden_parted (id int, secret text) PARTITION BY LIST (id);
+REVOKE ALL ON public.zz_hidden_parted FROM PUBLIC, anon, authenticated;
+GRANT SELECT (id) ON public.zz_hidden_parted TO authenticated;
 ${HIDDEN_COLUMNS_SQL}`)
 
     expect(listMismatches(found, [...HIDDEN_LINES, 'zz_hidden.id'])).toEqual([
       'not on the list: zz_hidden.added_later',
       'not on the list: zz_hidden.secret',
+      'not on the list: zz_hidden_parted.secret',
       'on the list, but gone: zz_hidden.id',
     ])
   })
