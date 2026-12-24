@@ -1,0 +1,1094 @@
+{
+  "lines": [
+    {
+      "file": "apps/web/app/app/admin/dashboard/queries.ts",
+      "function": "getRecentSessions",
+      "table": "quiz_sessions",
+      "command": "select",
+      "embeds": ["users", "easa_subjects"],
+      "filters": [
+        "eq('organization_id', organizationId)",
+        "not('ended_at', 'is', null)",
+        "is('deleted_at', null)"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/dashboard/queries.ts",
+      "function": "getRecentSessions",
+      "addedTo": "query",
+      "filters": ["gte('ended_at', cutoff)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/dashboard/students/[id]/queries.ts",
+      "function": "getStudentDetail",
+      "table": "users",
+      "command": "select",
+      "embeds": ["course_enrolments", "courses"],
+      "filters": [
+        "is('course_enrolments.deleted_at', null)",
+        "eq('id', studentId)",
+        "eq('organization_id', organizationId)",
+        "eq('role', 'student')"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/dashboard/students/[id]/queries.ts",
+      "function": "getPeopleNames",
+      "table": "users",
+      "command": "select",
+      "filters": ["eq('organization_id', organizationId)", "in('id', [...ids])"]
+    },
+    {
+      "file": "apps/web/app/app/admin/dashboard/students/[id]/queries.ts",
+      "function": "getStudentSessions",
+      "table": "quiz_sessions",
+      "command": "select",
+      "embeds": ["easa_subjects", "easa_topics"],
+      "options": "{ count: 'exact' }",
+      "filters": [
+        "eq('student_id', studentId)",
+        "eq('organization_id', organizationId)",
+        "is('deleted_at', null)",
+        "not('ended_at', 'is', null)"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/dashboard/students/[id]/queries.ts",
+      "function": "getStudentSessions",
+      "addedTo": "query",
+      "filters": ["gte('ended_at', cutoff)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/dashboard/students/[id]/queries.ts",
+      "function": "getStudentSessions",
+      "passedTo": "fetchAnsweredItemCounts",
+      "args": "(data ?? []).map((row) => row.id), adminClient as unknown as AnswerCountClient"
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/_offset-query.ts",
+      "function": "offsetAdminClient",
+      "alias": "offsetAdminClient"
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/attempts-queries.ts",
+      "function": "applyAttemptFilters",
+      "addedTo": "builder",
+      "filters": [
+        "eq('organization_id', organizationId)",
+        "eq('mode', 'internal_exam')",
+        "not('ended_at', 'is', null)",
+        "is('deleted_at', null)"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/attempts-queries.ts",
+      "function": "applyAttemptFilters",
+      "addedTo": "b",
+      "filters": ["eq('student_id', filters.studentId)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/attempts-queries.ts",
+      "function": "applyAttemptFilters",
+      "addedTo": "b",
+      "filters": ["eq('subject_id', filters.subjectId)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/attempts-queries.ts",
+      "function": "applyEmbedFilters",
+      "addedTo": "b",
+      "filters": ["or(`full_name.ilike.${p},email.ilike.${p}`, { referencedTable: 'users' })"]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/attempts-queries.ts",
+      "function": "applyEmbedFilters",
+      "addedTo": "b",
+      "filters": [
+        "eq('users.filter_members.group_id', filters.groupId)",
+        "eq('users.filter_members.organization_id', organizationId)",
+        "is('users.filter_members.deleted_at', null)"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/attempts-queries.ts",
+      "function": "applyEmbedFilters",
+      "addedTo": "b",
+      "filters": ["eq('filter_codes.filter_entry.sitting_id', filters.sittingId)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/attempts-queries.ts",
+      "function": "selectAttemptsPage",
+      "table": "quiz_sessions",
+      "command": "select",
+      "columns": "attemptSelect('data', filters)",
+      "options": "{ count: 'exact' }",
+      "filters": [],
+      "helper": "applyAttemptFilters(<query>, organizationId, filters)",
+      "scope": "helper applyAttemptFilters"
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/attempts-queries.ts",
+      "function": "listInternalExamAttempts",
+      "table": "quiz_sessions",
+      "command": "select",
+      "columns": "attemptSelect('count', filters)",
+      "options": "{ count: 'exact', head: true }",
+      "filters": [],
+      "helper": "applyAttemptFilters(<query>, organizationId, filters)",
+      "scope": "helper applyAttemptFilters"
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/attempts-queries.ts",
+      "function": "listInternalExamAttempts",
+      "passedTo": "fetchAnsweredItemCounts",
+      "args": "raw.map((r) => r.id), adminClient as unknown as AnswerCountClient"
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/email-queries.ts",
+      "function": "getInternalExamCodeForEmail",
+      "alias": "client"
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/email-queries.ts",
+      "function": "getInternalExamCodeForEmail",
+      "table": "internal_exam_codes",
+      "command": "select",
+      "embeds": ["exam_sitting_entries", "exam_sittings", "easa_subjects", "users"],
+      "filters": [
+        "eq('id', codeId)",
+        "eq('organization_id', organizationId)",
+        "is('deleted_at', null)"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/email-queries.ts",
+      "function": "unemailedCodes",
+      "table": "internal_exam_codes",
+      "command": "select",
+      "embeds": ["exam_sitting_entries", "easa_subjects", "users"],
+      "filters": [
+        "eq('organization_id', orgId)",
+        "eq('exam_sitting_entries.sitting_id', sittingId)",
+        "is('exam_sitting_entries.deleted_at', null)",
+        "is('deleted_at', null)",
+        "is('emailed_at', null)",
+        "is('consumed_at', null)",
+        "is('voided_at', null)",
+        "gt('expires_at', new Date().toISOString())"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/email-queries.ts",
+      "function": "unemailedCodes",
+      "addedTo": "q",
+      "filters": ["gt('id', lastId)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/email-queries.ts",
+      "function": "getSittingCodesForEmail",
+      "alias": "db"
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/email-queries.ts",
+      "function": "getSittingCodesForEmail",
+      "table": "exam_sittings",
+      "command": "select",
+      "filters": ["eq('id', sittingId)", "eq('organization_id', orgId)", "is('deleted_at', null)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/email-queries.ts",
+      "function": "getSittingCodesForEmail",
+      "passedTo": "unemailedCodes",
+      "args": "db, orgId, sittingId"
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/notice-queries.ts",
+      "function": "getNoticeRecipients",
+      "table": "users",
+      "command": "select",
+      "filters": ["eq('organization_id', orgId)", "is('deleted_at', null)", "in('id', ids)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/notice-queries.ts",
+      "function": "getSubjectNames",
+      "table": "easa_subjects",
+      "command": "select",
+      "filters": ["in('id', ids)"],
+      "scope": "reference table"
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/notice-queries.ts",
+      "function": "getChangedNoticeCodes",
+      "table": "internal_exam_codes",
+      "command": "select",
+      "embeds": ["exam_sitting_entries"],
+      "filters": [
+        "eq('organization_id', orgId)",
+        "eq('exam_sitting_entries.sitting_id', sittingId)",
+        "is('exam_sitting_entries.deleted_at', null)",
+        "is('deleted_at', null)",
+        "is('voided_at', null)",
+        "is('consumed_at', null)",
+        "in('id', ids)"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/notice-queries.ts",
+      "function": "getSittingForNotice",
+      "table": "exam_sittings",
+      "command": "select",
+      "filters": ["eq('id', sittingId)", "eq('organization_id', orgId)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/queries.ts",
+      "function": "SESSION_STATUS_FILTERS",
+      "addedTo": "b",
+      "filters": [
+        "not('consumed_at', 'is', null)",
+        "is('voided_at', null)",
+        "is('quiz_sessions.ended_at', null)",
+        "is('quiz_sessions.deleted_at', null)"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/queries.ts",
+      "function": "SESSION_STATUS_FILTERS",
+      "addedTo": "b",
+      "filters": [
+        "not('consumed_at', 'is', null)",
+        "is('voided_at', null)",
+        "not('quiz_sessions.deleted_at', 'is', null)"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/queries.ts",
+      "function": "SESSION_STATUS_FILTERS",
+      "addedTo": "b",
+      "filters": [
+        "not('consumed_at', 'is', null)",
+        "is('voided_at', null)",
+        "not('quiz_sessions.ended_at', 'is', null)",
+        "is('quiz_sessions.deleted_at', null)"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/queries.ts",
+      "function": "applyCodeFilters",
+      "addedTo": "builder",
+      "filters": ["eq('organization_id', organizationId)", "is('deleted_at', null)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/queries.ts",
+      "function": "applyCodeFilters",
+      "addedTo": "b",
+      "filters": ["eq('student_id', filters.studentId)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/queries.ts",
+      "function": "applyCodeFilters",
+      "addedTo": "b",
+      "filters": ["eq('subject_id', filters.subjectId)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/queries.ts",
+      "function": "applyCodeFilters",
+      "addedTo": "b",
+      "filters": ["not('voided_at', 'is', null)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/queries.ts",
+      "function": "applyCodeFilters",
+      "addedTo": "b",
+      "filters": ["is('voided_at', null)", "is('consumed_at', null)", "lte('expires_at', nowIso)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/queries.ts",
+      "function": "applyCodeFilters",
+      "addedTo": "b",
+      "filters": ["is('consumed_at', null)", "is('voided_at', null)", "gt('expires_at', nowIso)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/queries.ts",
+      "function": "listInternalExamCodes",
+      "alias": "client"
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/queries.ts",
+      "function": "listInternalExamCodes",
+      "table": "internal_exam_codes",
+      "command": "select",
+      "columns": "split ? `id, ${embed}` : 'id'",
+      "options": "{ count: 'exact', head: true }",
+      "filters": [],
+      "helper": "applyCodeFilters(<query>, organizationId, filters, nowIso)",
+      "scope": "helper applyCodeFilters"
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/queries.ts",
+      "function": "listInternalExamCodes",
+      "table": "internal_exam_codes",
+      "command": "select",
+      "columns": "`${CODE_COLS_BASE},\\n ${embed}`",
+      "embeds": ["exam_sitting_entries", "exam_sittings", "easa_subjects", "users"],
+      "filters": [],
+      "helper": "applyCodeFilters(<query>, organizationId, filters, nowIso)",
+      "scope": "helper applyCodeFilters"
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/sittings/invigilator-lookup.ts",
+      "function": "readInvigilator",
+      "table": "users",
+      "command": "select",
+      "filters": ["eq('organization_id', organizationId)", "eq('id', id)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/sittings/invigilator-reads.ts",
+      "function": "readInvigilatorOptions",
+      "table": "users",
+      "command": "select",
+      "filters": [
+        "eq('organization_id', organizationId)",
+        "in('role', ['admin', 'instructor'])",
+        "is('deleted_at', null)"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/internal-exams/sittings/people-lookup.ts",
+      "function": "readUserNames",
+      "table": "users",
+      "command": "select",
+      "filters": ["eq('organization_id', organizationId)", "in('id', [...ids])"]
+    },
+    {
+      "file": "apps/web/app/app/admin/questions/actions/soft-delete-question.ts",
+      "function": "softDeleteQuestion",
+      "table": "questions",
+      "command": "update",
+      "values": "{ deleted_at: new Date().toISOString(), deleted_by: userId }",
+      "filters": [
+        "eq('id', parsed.data.id)",
+        "eq('organization_id', organizationId)",
+        "is('deleted_at', null)"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/students/actions/create-student-profile.ts",
+      "function": "insertStudentProfile",
+      "table": "users",
+      "command": "upsert",
+      "values": "{ id: opts.userId, email: opts.email, full_name: opts.fullName, date_of_birth: opts.dateOfBirth, role: opts.role, organization_id: opts.organizationId }, { onConflict: 'id', ignoreDuplicates: true }",
+      "filters": []
+    },
+    {
+      "file": "apps/web/app/app/admin/students/actions/create-student-profile.ts",
+      "function": "insertStudentProfile",
+      "call": "auth.admin.deleteUser",
+      "args": "opts.userId"
+    },
+    {
+      "file": "apps/web/app/app/admin/students/actions/create-student.ts",
+      "function": "createStudent",
+      "call": "auth.admin.createUser",
+      "args": "{ email, email_confirm: true }"
+    },
+    {
+      "file": "apps/web/app/app/admin/students/actions/export-student-data.ts",
+      "function": "exportStudentData",
+      "table": "users",
+      "command": "select",
+      "filters": ["eq('id', parsed.data.userId)", "eq('organization_id', organizationId)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/students/actions/export-student-data.ts",
+      "function": "exportStudentData",
+      "passedTo": "collectUserData",
+      "args": "adminClient, parsed.data.userId, { staffRecords: { organizationId } }"
+    },
+    {
+      "file": "apps/web/app/app/admin/students/actions/toggle-student-status-mutations.ts",
+      "function": "applyStatusChange",
+      "call": "auth.admin.updateUserById",
+      "args": "id, { ban_duration: ban }"
+    },
+    {
+      "file": "apps/web/app/app/admin/students/actions/toggle-student-status-mutations.ts",
+      "function": "applyStatusChange",
+      "table": "users",
+      "command": "update",
+      "values": "update",
+      "filters": ["eq('id', id)", "eq('organization_id', orgId)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/students/actions/toggle-student-status-mutations.ts",
+      "function": "applyStatusChange",
+      "call": "auth.admin.updateUserById",
+      "args": "id, { ban_duration: rollbackBan }"
+    },
+    {
+      "file": "apps/web/app/app/admin/students/actions/toggle-student-status.ts",
+      "function": "toggleStudentStatus",
+      "table": "users",
+      "command": "select",
+      "filters": ["eq('id', id)", "eq('organization_id', organizationId)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/students/actions/update-student.ts",
+      "function": "saveRole",
+      "table": "users",
+      "command": "update",
+      "values": "{ role: opts.role }",
+      "filters": [
+        "eq('id', opts.id)",
+        "eq('organization_id', opts.organizationId)",
+        "is('deleted_at', null)"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/students/login-instructions-recipient.ts",
+      "function": "getLoginInstructionsRecipient",
+      "table": "users",
+      "command": "select",
+      "filters": [
+        "eq('id', id)",
+        "eq('organization_id', organizationId)",
+        "is('deleted_at', null)",
+        "in('role', ['student', 'instructor'])"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/students/queries.ts",
+      "function": "applyFilters",
+      "addedTo": "q",
+      "filters": ["is('deleted_at', null)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/students/queries.ts",
+      "function": "applyFilters",
+      "addedTo": "q",
+      "filters": ["not('deleted_at', 'is', null)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/students/queries.ts",
+      "function": "applyFilters",
+      "addedTo": "q",
+      "filters": ["eq('role', filters.role)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/students/queries.ts",
+      "function": "applyFilters",
+      "addedTo": "q",
+      "filters": [
+        "eq('filter_members.group_id', filters.group)",
+        "is('filter_members.deleted_at', null)"
+      ]
+    },
+    {
+      "file": "apps/web/app/app/admin/students/queries.ts",
+      "function": "applyFilters",
+      "addedTo": "q",
+      "filters": ["or(`email.ilike.${pattern},full_name.ilike.${pattern}`)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/students/queries.ts",
+      "function": "fetchPage",
+      "table": "users",
+      "command": "select",
+      "columns": "selectOf(filters, `${USER_COLUMNS}, ${COURSE_EMBED}, ${GROUP_EMBED}`)",
+      "options": "{ count: 'exact' }",
+      "filters": [
+        "is('course_enrolments.deleted_at', null)",
+        "is('student_group_members.deleted_at', null)",
+        "eq('organization_id', organizationId)"
+      ],
+      "helper": "applyFilters(<query>, filters)"
+    },
+    {
+      "file": "apps/web/app/app/admin/students/queries.ts",
+      "function": "countAll",
+      "table": "users",
+      "command": "select",
+      "columns": "selectOf(filters, 'id')",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('organization_id', organizationId)"],
+      "helper": "applyFilters(<query>, filters)"
+    },
+    {
+      "file": "apps/web/app/app/admin/students/queries.ts",
+      "function": "getGroupOptions",
+      "table": "student_groups",
+      "command": "select",
+      "filters": ["eq('organization_id', organizationId)", "is('deleted_at', null)"]
+    },
+    {
+      "file": "apps/web/app/app/admin/students/queries.ts",
+      "function": "getCourses",
+      "table": "courses",
+      "command": "select",
+      "filters": [],
+      "scope": "reference table"
+    },
+    {
+      "file": "apps/web/lib/auth/password-pending-marker.ts",
+      "function": "clearPasswordPendingMarker",
+      "table": "users",
+      "command": "update",
+      "values": "{ temp_password_expires_at: null }",
+      "filters": [
+        "eq('id', userId)",
+        "is('deleted_at', null)",
+        "not('temp_password_expires_at', 'is', null)"
+      ],
+      "scope": "sign-in"
+    },
+    {
+      "file": "apps/web/lib/auth/recovery-code.ts",
+      "function": "findActiveUserIdByEmail",
+      "table": "users",
+      "command": "select",
+      "filters": ["ilike('email', escapeLike(email))", "is('deleted_at', null)"],
+      "scope": "sign-in"
+    },
+    {
+      "file": "apps/web/lib/auth/recovery-code.ts",
+      "function": "claimRecoverySlot",
+      "call": "auth.admin.getUserById",
+      "args": "userId"
+    },
+    {
+      "file": "apps/web/lib/auth/recovery-code.ts",
+      "function": "claimRecoverySlot",
+      "call": "auth.admin.updateUserById",
+      "args": "userId, { app_metadata: { recovery_code_sent_at: [...pruned, new Date().toISOString()] } }"
+    },
+    {
+      "file": "apps/web/lib/auth/recovery-code.ts",
+      "function": "generateRecoveryProperties",
+      "call": "auth.admin.generateLink",
+      "args": "{ type: 'recovery', email }"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-staff-records-query.ts",
+      "function": "fetchAttemptNotesAbout",
+      "table": "exam_attempt_notes",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('student_id', userId)", "eq('organization_id', organizationId)"]
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-staff-records-query.ts",
+      "function": "fetchAttemptNotesAbout",
+      "table": "exam_attempt_notes",
+      "command": "select",
+      "columns": "NOTE_ABOUT_COLS",
+      "filters": ["eq('student_id', userId)", "eq('organization_id', organizationId)"]
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-staff-records-query.ts",
+      "function": "fetchAttemptNotesAuthored",
+      "table": "exam_attempt_notes",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('author_id', userId)", "eq('organization_id', organizationId)"]
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-staff-records-query.ts",
+      "function": "fetchAttemptNotesAuthored",
+      "table": "exam_attempt_notes",
+      "command": "select",
+      "columns": "NOTE_AUTHORED_COLS",
+      "filters": ["eq('author_id', userId)", "eq('organization_id', organizationId)"]
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-staff-records-query.ts",
+      "function": "fetchIncidentsAuthored",
+      "table": "exam_sitting_incidents",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('author_id', userId)", "eq('organization_id', organizationId)"]
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-staff-records-query.ts",
+      "function": "fetchIncidentsAuthored",
+      "table": "exam_sitting_incidents",
+      "command": "select",
+      "columns": "INCIDENT_COLS",
+      "filters": ["eq('author_id', userId)", "eq('organization_id', organizationId)"]
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserSessions",
+      "table": "quiz_sessions",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('student_id', userId)", "is('deleted_at', null)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserSessions",
+      "table": "quiz_sessions",
+      "command": "select",
+      "filters": ["eq('student_id', userId)", "is('deleted_at', null)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserResponses",
+      "table": "student_responses",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('student_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserResponses",
+      "table": "student_responses",
+      "command": "select",
+      "filters": ["eq('student_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserFsrsCards",
+      "table": "fsrs_cards",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('student_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserFsrsCards",
+      "table": "fsrs_cards",
+      "command": "select",
+      "filters": ["eq('student_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserFlaggedQuestions",
+      "table": "active_flagged_questions",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('student_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserFlaggedQuestions",
+      "table": "active_flagged_questions",
+      "command": "select",
+      "filters": ["eq('student_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserComments",
+      "table": "question_comments",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('user_id', userId)", "is('deleted_at', null)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserComments",
+      "table": "question_comments",
+      "command": "select",
+      "filters": ["eq('user_id', userId)", "is('deleted_at', null)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserConsents",
+      "table": "user_consents",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('user_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserConsents",
+      "table": "user_consents",
+      "command": "select",
+      "filters": ["eq('user_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchIdentityChanges",
+      "table": "user_identity_changes",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('user_id', userId)", "is('deleted_at', null)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchIdentityChanges",
+      "table": "user_identity_changes",
+      "command": "select",
+      "filters": ["eq('user_id', userId)", "is('deleted_at', null)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchCourseEnrolments",
+      "table": "course_enrolments",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('user_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchCourseEnrolments",
+      "table": "course_enrolments",
+      "command": "select",
+      "filters": ["eq('user_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchStudentGroupMemberships",
+      "table": "student_group_members",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('user_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchStudentGroupMemberships",
+      "table": "student_group_members",
+      "command": "select",
+      "embeds": ["student_groups"],
+      "filters": ["eq('user_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchExamSittingCandidacies",
+      "table": "exam_sitting_candidates",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('user_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchExamSittingCandidacies",
+      "table": "exam_sitting_candidates",
+      "command": "select",
+      "embeds": ["exam_sittings"],
+      "filters": ["eq('user_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchExamSittingEntries",
+      "table": "exam_sitting_entries",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('user_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchExamSittingEntries",
+      "table": "exam_sitting_entries",
+      "command": "select",
+      "filters": ["eq('user_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserAuditEvents",
+      "table": "audit_events",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('actor_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserAuditEvents",
+      "table": "audit_events",
+      "command": "select",
+      "filters": ["eq('actor_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserSessionAnswers",
+      "table": "quiz_session_answers",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["in('session_id', batch)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data-queries.ts",
+      "function": "fetchUserSessionAnswers",
+      "table": "quiz_session_answers",
+      "command": "select",
+      "filters": ["in('session_id', batch)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchAccountSections",
+      "table": "users",
+      "command": "select",
+      "filters": ["eq('id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchAccountSections",
+      "passedTo": "fetchUserSessions",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchAccountSections",
+      "passedTo": "fetchUserResponses",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchAccountSections",
+      "passedTo": "fetchUserFsrsCards",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchAccountSections",
+      "passedTo": "fetchUserFlaggedQuestions",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchAccountSections",
+      "passedTo": "fetchUserComments",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchAccountSections",
+      "passedTo": "fetchUserConsents",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchAccountSections",
+      "passedTo": "fetchIdentityChanges",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchMembershipSections",
+      "passedTo": "fetchCourseEnrolments",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchMembershipSections",
+      "passedTo": "fetchStudentGroupMemberships",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchMembershipSections",
+      "passedTo": "fetchExamSittingCandidacies",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchMembershipSections",
+      "passedTo": "fetchExamSittingEntries",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchMembershipSections",
+      "passedTo": "fetchUserAuditEvents",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchMembershipSections",
+      "passedTo": "fetchUserProgress",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchPrimarySections",
+      "passedTo": "fetchAccountSections",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchPrimarySections",
+      "passedTo": "fetchMembershipSections",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchSessionScopedSections",
+      "passedTo": "fetchUserSessionAnswers",
+      "args": "supabase, sessionIds"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchStaffSections",
+      "passedTo": "fetchAttemptNotesAbout",
+      "args": "supabase, userId, organizationId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchStaffSections",
+      "passedTo": "fetchAttemptNotesAuthored",
+      "args": "supabase, userId, organizationId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "fetchStaffSections",
+      "passedTo": "fetchIncidentsAuthored",
+      "args": "supabase, userId, organizationId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "collectUserData",
+      "passedTo": "fetchPrimarySections",
+      "args": "supabase, userId"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "collectUserData",
+      "passedTo": "fetchSessionScopedSections",
+      "args": "supabase, sessionIds"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-data.ts",
+      "function": "collectUserData",
+      "passedTo": "fetchStaffSections",
+      "args": "supabase, userId, org"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-progress-query.ts",
+      "function": "fetchUserProgress",
+      "table": "quiz_session_progress",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('student_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/gdpr/collect-user-progress-query.ts",
+      "function": "fetchUserProgress",
+      "table": "quiz_session_progress",
+      "command": "select",
+      "filters": ["eq('student_id', userId)"],
+      "scope": "checked row exportStudentData"
+    },
+    {
+      "file": "apps/web/lib/queries/admin-quiz-report.ts",
+      "function": "fetchStudentName",
+      "table": "users",
+      "command": "select",
+      "filters": ["eq('id', studentId)"],
+      "scope": "checked row fetchAdminSessionForReport"
+    },
+    {
+      "file": "apps/web/lib/queries/admin-quiz-report.ts",
+      "function": "getAdminQuizReportSummary",
+      "passedTo": "resolveSubjectInfo",
+      "args": "adminClient, session.subject_id, '[getAdminQuizReportSummary]'"
+    },
+    {
+      "file": "apps/web/lib/queries/admin-report-helpers.ts",
+      "function": "fetchAdminSessionForReport",
+      "table": "quiz_sessions",
+      "command": "select",
+      "columns": "select",
+      "filters": [
+        "eq('id', sessionId)",
+        "eq('organization_id', organizationId)",
+        "is('deleted_at', null)"
+      ]
+    },
+    {
+      "file": "apps/web/lib/queries/admin-report-helpers.ts",
+      "function": "fetchSessionAnswerRows",
+      "table": "quiz_session_answers",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["eq('session_id', sessionId)"],
+      "scope": "checked row fetchAdminSessionForReport"
+    },
+    {
+      "file": "apps/web/lib/queries/admin-report-helpers.ts",
+      "function": "fetchSessionAnswerRows",
+      "table": "quiz_session_answers",
+      "command": "select",
+      "columns": "select",
+      "filters": ["eq('session_id', sessionId)"],
+      "scope": "checked row fetchAdminSessionForReport"
+    },
+    {
+      "file": "apps/web/lib/queries/admin-report-helpers.ts",
+      "function": "fetchPageAnswerRows",
+      "table": "quiz_session_answers",
+      "command": "select",
+      "filters": ["eq('session_id', sessionId)", "in('question_id', pageQuestionIds)"],
+      "scope": "checked row fetchAdminSessionForReport"
+    },
+    {
+      "file": "apps/web/lib/queries/admin-report-helpers.ts",
+      "function": "fetchPageQuestions",
+      "table": "questions",
+      "command": "select",
+      "filters": ["in('id', pageQuestionIds)"],
+      "scope": "checked row fetchAdminSessionForReport"
+    },
+    {
+      "file": "apps/web/lib/queries/answered-item-counts.ts",
+      "function": "countAnswerRows",
+      "table": "quiz_session_answers",
+      "command": "select",
+      "options": "{ count: 'exact', head: true }",
+      "filters": ["in('session_id', sessionIds)"],
+      "scope": "checked row getStudentSessions, listInternalExamAttempts"
+    },
+    {
+      "file": "apps/web/lib/queries/answered-item-counts.ts",
+      "function": "pageAnswerRows",
+      "table": "quiz_session_answers",
+      "command": "select",
+      "filters": ["in('session_id', sessionIds)"],
+      "scope": "checked row getStudentSessions, listInternalExamAttempts"
+    },
+    {
+      "file": "apps/web/lib/queries/answered-item-counts.ts",
+      "function": "fetchAnsweredItemCounts",
+      "passedTo": "countAnswerRows",
+      "args": "client, sessionIds"
+    },
+    {
+      "file": "apps/web/lib/queries/answered-item-counts.ts",
+      "function": "fetchAnsweredItemCounts",
+      "passedTo": "pageAnswerRows",
+      "args": "client, sessionIds, { from, to }"
+    },
+    {
+      "file": "apps/web/lib/queries/resolve-subject-info.ts",
+      "function": "resolveSubjectInfo",
+      "table": "easa_subjects",
+      "command": "select",
+      "filters": ["eq('id', subjectId)"],
+      "scope": "reference table"
+    }
+  ]
+}

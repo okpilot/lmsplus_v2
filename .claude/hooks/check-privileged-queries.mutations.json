@@ -1,0 +1,218 @@
+{
+  "_": "Every expectRed set was read from the failing test titles of a run of the mutation.",
+  "ciShards": 2,
+  "target": ".claude/hooks/check-privileged-queries.mjs",
+  "suites": [
+    ".claude/hooks/check-privileged-queries.test.mjs",
+    ".claude/hooks/check-privileged-queries.repo.test.mjs"
+  ],
+  "mutations": [
+    {
+      "id": "check-privileged-queries-always-passes",
+      "find": "process.exitCode = await main()",
+      "replace": "await main()\n  process.exitCode = 0",
+      "expectRed": [
+        "refuses the key name in an app file",
+        "refuses a client built with createClient in an app file",
+        "refuses the key name in a second file of packages/db/src",
+        "refuses an unlisted query of the client reached through an import",
+        "refuses an unlisted query of the client reached through a renamed import",
+        "refuses an unlisted query of the client reached through a relative path",
+        "refuses a new query in a function that receives the client through two functions",
+        "refuses the client in a ternary, whatever the list holds",
+        "refuses the client in a default parameter, whatever the list holds",
+        "refuses the client in destructuring, whatever the list holds",
+        "refuses the client in a later assignment, whatever the list holds",
+        "refuses the client in a property of an object, whatever the list holds",
+        "refuses the client in an array, whatever the list holds",
+        "refuses the client in a return value, whatever the list holds",
+        "refuses the client in import(), whatever the list holds",
+        "refuses the client in require(), whatever the list holds",
+        "refuses a database function call on the client, whatever the list holds",
+        "refuses a sign-in service call in a sixth file, whatever the list holds",
+        "refuses a new query and prints the line that makes the list complete",
+        "refuses a listed query whose filter value changed",
+        "refuses a listed query whose organisation filter was removed",
+        "refuses a listed query whose select options changed",
+        "refuses a second query equal to a listed one",
+        "refuses a listed line that is gone",
+        "refuses a changed filter that is added to a query held in a variable",
+        "refuses a second call that passes the client with another id",
+        "refuses a new sign-in service call in a listed sign-in file",
+        "refuses, with no scope on the list, a query with a filter on an id only",
+        "refuses, with no scope on the list, a query with organization_id in an update",
+        "refuses, with no scope on the list, a query with an inserted object with a spread",
+        "refuses, with no scope on the list, a query with an organisation filter on an embed only",
+        "refuses a scope on a query that passes without one",
+        "refuses a listed upsert whose organisation value changed",
+        "refuses a listed upsert whose options changed",
+        "refuses scope helper when the query is not an argument of the helper",
+        "refuses scope helper when the filter stands under a condition",
+        "refuses scope helper when the helper returns before the filter",
+        "refuses scope helper when the helper uses the query a second time",
+        "refuses scope checked row when a named function has no checked query",
+        "refuses scope reference table for user_consents",
+        "refuses scope reference table when the schema gives the table an organisation",
+        "refuses scope sign-in in a sixth file"
+      ]
+    },
+    {
+      "id": "check-privileged-queries-always-blocks",
+      "find": "return faults.length ? 1 : 0",
+      "replace": "return 1",
+      "expectRed": [
+        "the app code of this repo passes with the committed list",
+        "refuses the key name in an app file",
+        "refuses a client built with createClient in an app file",
+        "refuses the key name in a second file of packages/db/src",
+        "accepts the key name in tests of the app and of packages/db",
+        "exits 2 when the program cannot be built without its tsconfig",
+        "exits 2 when the module of the client is absent",
+        "exits 2 when an import of the client does not resolve",
+        "exits 2 when an app file of git is not in the program",
+        "accepts the three config files that stand outside the program",
+        "passes a repo whose list is complete and prints how many files, queries and lines it read",
+        "ignores the client in tests, specs, e2e, scripts and integration support",
+        "refuses an unlisted query of the client reached through an import",
+        "refuses an unlisted query of the client reached through a renamed import",
+        "refuses an unlisted query of the client reached through a relative path",
+        "follows the client through an exported alias, a const alias and a cast",
+        "refuses a new query in a function that receives the client through two functions",
+        "ignores a function that receives only the user client",
+        "ignores a type-only import and a type query of the client",
+        "accepts a listed sign-in service call in each of the five sign-in files",
+        "refuses a new query and prints the line that makes the list complete",
+        "refuses a listed query whose filter value changed",
+        "refuses a listed query whose organisation filter was removed",
+        "refuses a listed query whose select options changed",
+        "refuses a second query equal to a listed one",
+        "refuses a listed line that is gone",
+        "refuses a changed filter that is added to a query held in a variable",
+        "refuses a second call that passes the client with another id",
+        "accepts a listed call written with other line breaks",
+        "accepts a listed query after a change to its order, range, limit or a comment",
+        "refuses a new sign-in service call in a listed sign-in file",
+        "ignores an array filter and a user-client query in a listed file",
+        "accepts, with no scope, a query with an organisation filter in its own chain",
+        "accepts, with no scope, a query with an insert with a literal organization_id",
+        "accepts, with no scope, a query with an upsert with a literal organization_id",
+        "refuses a listed upsert whose organisation value changed",
+        "refuses a listed upsert whose options changed",
+        "accepts scope helper when the query is an argument of a function that filters first",
+        "accepts scope checked row when the named function has a checked query",
+        "accepts scope reference table for courses",
+        "accepts scope sign-in in a sign-in account file"
+      ]
+    },
+    {
+      "id": "new-line-accepted",
+      "find": "    if (!line) {",
+      "replace": "    if (!line) continue\n    if (!line) {",
+      "expectRed": [
+        "refuses an unlisted query of the client reached through an import",
+        "refuses an unlisted query of the client reached through a renamed import",
+        "refuses an unlisted query of the client reached through a relative path",
+        "follows the client through an exported alias, a const alias and a cast",
+        "refuses a new query in a function that receives the client through two functions",
+        "accepts a listed sign-in service call in each of the five sign-in files",
+        "refuses a new query and prints the line that makes the list complete",
+        "prints the function, table, command, columns, embeds, filters and helper of a query",
+        "refuses a listed query whose filter value changed",
+        "refuses a listed query whose organisation filter was removed",
+        "refuses a listed query whose select options changed",
+        "refuses a second query equal to a listed one",
+        "refuses a listed line that is gone",
+        "refuses a changed filter that is added to a query held in a variable",
+        "refuses a second call that passes the client with another id",
+        "refuses a new sign-in service call in a listed sign-in file",
+        "refuses, with no scope on the list, a query with a filter on an id only",
+        "refuses, with no scope on the list, a query with organization_id in an update",
+        "refuses, with no scope on the list, a query with an inserted object with a spread",
+        "refuses, with no scope on the list, a query with an organisation filter on an embed only",
+        "refuses a scope on a query that passes without one",
+        "refuses a listed upsert whose organisation value changed",
+        "refuses a listed upsert whose options changed",
+        "accepts scope helper when the query is an argument of a function that filters first",
+        "refuses scope helper when the query is not an argument of the helper",
+        "refuses scope helper when the filter stands under a condition",
+        "refuses scope helper when the helper returns before the filter",
+        "refuses scope helper when the helper uses the query a second time",
+        "accepts scope checked row when the named function has a checked query",
+        "refuses scope checked row when a named function has no checked query",
+        "accepts scope reference table for courses",
+        "refuses scope reference table for user_consents",
+        "refuses scope reference table when the schema gives the table an organisation",
+        "accepts scope sign-in in a sign-in account file",
+        "refuses scope sign-in in a sixth file"
+      ]
+    },
+    {
+      "id": "gone-line-accepted",
+      "find": "for (const line of byKey.values())",
+      "replace": "for (const line of [])",
+      "expectRed": ["refuses a listed line that is gone"]
+    },
+    {
+      "id": "missing-scope-accepted",
+      "find": "  if (typeof scope !== 'string')",
+      "replace": "  if (scope === undefined) return null\n  if (typeof scope !== 'string')",
+      "expectRed": [
+        "refuses, with no scope on the list, a query with a filter on an id only",
+        "refuses, with no scope on the list, a query with organization_id in an update",
+        "refuses, with no scope on the list, a query with an inserted object with a spread",
+        "refuses, with no scope on the list, a query with an organisation filter on an embed only"
+      ]
+    },
+    {
+      "id": "needless-scope-accepted",
+      "find": "if (org) return scope === undefined ? null",
+      "replace": "if (org) return true ? null",
+      "expectRed": ["refuses a scope on a query that passes without one"]
+    },
+    {
+      "id": "helper-not-proved",
+      "find": "helper?.proved === true &&",
+      "replace": "helper &&",
+      "expectRed": [
+        "refuses scope helper when the filter stands under a condition",
+        "refuses scope helper when the helper returns before the filter",
+        "refuses scope helper when the helper uses the query a second time"
+      ]
+    },
+    {
+      "id": "checked-row-not-proved",
+      "find": "names.filter((name) => !checked.has(name))",
+      "replace": "[]",
+      "expectRed": ["refuses scope checked row when a named function has no checked query"]
+    },
+    {
+      "id": "reference-table-not-on-the-constant",
+      "find": "REFERENCE_TABLES.has(table) && schema",
+      "replace": "schema",
+      "expectRed": ["refuses scope reference table for user_consents"]
+    },
+    {
+      "id": "reference-table-with-organisation-accepted",
+      "find": "schema.get(table)?.has('organization_id') === false",
+      "replace": "true",
+      "expectRed": ["refuses scope reference table when the schema gives the table an organisation"]
+    },
+    {
+      "id": "sign-in-scope-in-any-file",
+      "find": "return SIGN_IN_FILES.has(entry.line.file)",
+      "replace": "return true",
+      "expectRed": ["refuses scope sign-in in a sixth file"]
+    },
+    {
+      "id": "could-not-run-passes",
+      "find": "process.exitCode = 2",
+      "replace": "process.exitCode = 0",
+      "expectRed": [
+        "exits 2 when the program cannot be built without its tsconfig",
+        "exits 2 when the module of the client is absent",
+        "exits 2 when an import of the client does not resolve",
+        "exits 2 when an app file of git is not in the program"
+      ]
+    }
+  ]
+}
