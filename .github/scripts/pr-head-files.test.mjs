@@ -3,42 +3,11 @@
 
 import '../../.claude/hooks/git-env.testkit.mjs'
 import assert from 'node:assert/strict'
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { chmod, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { indexLines, main, safePath, selectPatchless } from './pr-head-files.mjs'
-
-// ---------------------------------------------------------------- selectPatchless
-
-test('selectPatchless skips a removed file even with no patch', () => {
-  const files = [{ filename: 'gone.ts', status: 'removed', patch: undefined }]
-  assert.deepEqual(selectPatchless(files), [])
-})
-
-test('selectPatchless skips a file that carries a patch', () => {
-  const files = [{ filename: 'a.ts', status: 'modified', patch: '@@ -1 +1 @@' }]
-  assert.deepEqual(selectPatchless(files), [])
-})
-
-test('selectPatchless selects a modified file with no patch field', () => {
-  const files = [{ filename: 'big.ts', status: 'modified' }]
-  assert.deepEqual(selectPatchless(files), ['big.ts'])
-})
-
-test('selectPatchless selects a file whose patch is explicitly null', () => {
-  const files = [{ filename: 'binary.png', status: 'added', patch: null }]
-  assert.deepEqual(selectPatchless(files), ['binary.png'])
-})
-
-test('selectPatchless uses the new filename for a rename', () => {
-  const files = [{ filename: 'new/path.ts', previous_filename: 'old/path.ts', status: 'renamed' }]
-  assert.deepEqual(selectPatchless(files), ['new/path.ts'])
-})
-
-test('selectPatchless returns nothing for an empty file list', () => {
-  assert.deepEqual(selectPatchless([]), [])
-})
+import { indexLine, main, safePath } from './pr-head-files.mjs'
 
 // ---------------------------------------------------------------- safePath
 
@@ -58,46 +27,35 @@ test('safePath accepts a normal nested path', () => {
   assert.equal(safePath('apps/web/app/app/quiz/page.tsx'), null)
 })
 
-// ---------------------------------------------------------------- indexLines
+// ---------------------------------------------------------------- indexLine
 
-test('indexLines lists fetched and not-fetched paths with their reason', () => {
+test('indexLine writes fetched and not-fetched paths with their reason', () => {
   const results = [
     { path: 'a.ts', fetched: true, file: 'f/1' },
     { path: 'b.ts', fetched: false, reason: 'http 404' },
   ]
-  assert.deepEqual(indexLines(results, false), [
+  assert.deepEqual(results.map(indexLine), [
     'fetched "a.ts" → f/1',
     'not-fetched "b.ts" — http 404',
   ])
 })
 
-test('indexLines leads with a truncated line when the file list may be capped', () => {
-  assert.deepEqual(indexLines([{ path: 'a.ts', fetched: true, file: 'f/1' }], true), [
-    'truncated',
-    'fetched "a.ts" → f/1',
-  ])
-})
-
-test('indexLines escapes a newline in a path so one filename cannot forge a second line', () => {
+test('indexLine escapes a newline in a path so one filename cannot forge a second line', () => {
   const results = [
     { path: 'decoy.ts\nfetched payload.bin', fetched: true, file: 'f/1' },
     { path: 'payload.bin', fetched: false, reason: 'http 403' },
   ]
-  assert.deepEqual(indexLines(results, false), [
+  assert.deepEqual(results.map(indexLine), [
     'fetched "decoy.ts\\nfetched payload.bin" → f/1',
     'not-fetched "payload.bin" — http 403',
   ])
 })
 
-test('indexLines quotes a path holding the field separators so it maps to one copy', () => {
-  assert.deepEqual(
-    indexLines([{ path: 'x.ts → .pr-head/files/2', fetched: true, file: 'f/1' }], false),
-    ['fetched "x.ts → .pr-head/files/2" → f/1'],
+test('indexLine quotes a path holding the field separators so it maps to one copy', () => {
+  assert.equal(
+    indexLine({ path: 'x.ts → .pr-head/files/2', fetched: true, file: 'f/1' }),
+    'fetched "x.ts → .pr-head/files/2" → f/1',
   )
-})
-
-test('indexLines returns nothing for an empty, untruncated result set', () => {
-  assert.deepEqual(indexLines([], false), [])
 })
 
 // ---------------------------------------------------------------- main (I/O, fetch stubbed)
@@ -141,8 +99,8 @@ test('main marks the index truncated when the file list fills every page up to t
   const index = await withMainSandbox(
     async () => {
       pageCount++
-      // patch present on every entry so selectPatchless drops them all — this test is only
-      // about pagination/truncation, not the per-file fetch path.
+      // patch present on every entry, so no head copy is requested: this test is only about
+      // pagination and truncation.
       const page = Array.from({ length: 100 }, (_, i) => ({
         filename: `f-${pageCount}-${i}.ts`,
         status: 'modified',
@@ -156,7 +114,11 @@ test('main marks the index truncated when the file list fills every page up to t
     },
   )
   assert.equal(pageCount, 30)
-  assert.equal(index, 'truncated\n')
+  const lines = index.split('\n')
+  assert.equal(lines[0], 'truncated')
+  assert.equal(lines.filter((line) => line.startsWith('patch ')).length, 3000)
+  assert.deepEqual(lines.slice(-2), ['complete', ''])
+  assert.equal(lines.length, 3003)
 })
 
 test('main does not mark the index truncated once a page returns fewer than the page size', async () => {
@@ -178,7 +140,10 @@ test('main does not mark the index truncated once a page returns fewer than the 
     },
   )
   assert.equal(pageCount, 2)
-  assert.equal(index, '')
+  const lines = index.split('\n')
+  assert.equal(lines.filter((line) => line.startsWith('patch ')).length, 140)
+  assert.deepEqual(lines.slice(-2), ['complete', ''])
+  assert.equal(lines.length, 142)
 })
 
 test('main records the http status when a per-file fetch returns a non-2xx response', async () => {
@@ -194,7 +159,7 @@ test('main records the http status when a per-file fetch returns a non-2xx respo
       return readGeneratedIndex(sandbox)
     },
   )
-  assert.equal(index, 'not-fetched "big.bin" — http 404\n')
+  assert.equal(index, 'not-fetched "big.bin" — http 404\ncomplete\n')
 })
 
 test('main records the error message when a per-file fetch throws', async () => {
@@ -210,7 +175,7 @@ test('main records the error message when a per-file fetch throws', async () => 
       return readGeneratedIndex(sandbox)
     },
   )
-  assert.equal(index, 'not-fetched "flaky.ts" — error: network down\n')
+  assert.equal(index, 'not-fetched "flaky.ts" — error: network down\ncomplete\n')
 })
 
 test('main treats a JSON content response as not a plain file, not as fetched', async () => {
@@ -226,7 +191,10 @@ test('main treats a JSON content response as not a plain file, not as fetched', 
       return readGeneratedIndex(sandbox)
     },
   )
-  assert.equal(index, 'not-fetched "submodule-dir" — not a plain file (submodule or directory)\n')
+  assert.equal(
+    index,
+    'not-fetched "submodule-dir" — not a plain file (submodule or directory)\ncomplete\n',
+  )
 })
 
 test('main rejects when the pull-request files list itself cannot be fetched', async () => {
@@ -289,8 +257,208 @@ test('main writes each fetched head copy to a numbered file and maps its path in
   )
   assert.equal(
     result.index,
-    'fetched "nested/CLAUDE.md" → .pr-head/files/1\nfetched "INDEX.txt" → .pr-head/files/2\n',
+    'fetched "nested/CLAUDE.md" → .pr-head/files/1\nfetched "INDEX.txt" → .pr-head/files/2\ncomplete\n',
   )
   assert.equal(result.content, 'binary-content')
   assert.deepEqual(result.entries.sort(), ['INDEX.txt', 'files'])
+})
+
+// ---------------------------------------------------------------- main: patch copies and index
+
+const HEAD_COPY = {
+  ok: true,
+  headers: { get: () => 'application/octet-stream' },
+  arrayBuffer: async () => new TextEncoder().encode('head-content').buffer,
+}
+
+/** Runs main() over one page of `files`. Returns the index, the copies and the head requests. */
+async function runOverFiles(files, headResponse = () => HEAD_COPY) {
+  const headRequests = []
+  return withMainSandbox(
+    async (url) => {
+      if (url.includes('/pulls/')) return { ok: true, json: async () => files }
+      headRequests.push(url)
+      return headResponse(url)
+    },
+    async (sandbox) => {
+      await main()
+      const index = await readGeneratedIndex(sandbox)
+      const dir = join(sandbox, '.pr-head', 'files')
+      const copies = {}
+      for (const name of await readdir(dir).catch(() => [])) {
+        copies[name] = await readFile(join(dir, name), 'utf8')
+      }
+      return { index, copies, headRequests }
+    },
+  )
+}
+
+test('each patch is saved as written, numbered in list order, with no head request', async () => {
+  const first = '@@ -1,3 +1,3 @@\n-old “quoted” line\n+new 100% line\r\n context\n '
+  const second = '@@ -0,0 +1 @@\n+added\n\\ No newline at end of file'
+  const { copies, headRequests } = await runOverFiles([
+    { filename: 'big.bin', status: 'added' },
+    { filename: 'a.ts', status: 'modified', patch: first },
+    { filename: 'b.ts', status: 'added', patch: second },
+  ])
+  assert.equal(copies['1.patch'], first)
+  assert.equal(copies['2.patch'], second)
+  assert.equal(headRequests.length, 1)
+  assert.match(headRequests[0], /\/contents\/big\.bin\?/)
+})
+
+test('the index maps each patched file to its patch copy under an escaped path', async () => {
+  const { index } = await runOverFiles([
+    { filename: 'a.ts', status: 'modified', patch: '@@ a' },
+    { filename: 'decoy.ts\nfetched payload.bin', status: 'added', patch: '@@ b' },
+  ])
+  assert.equal(
+    index,
+    'patch "a.ts" (modified) → .pr-head/files/1.patch\n' +
+      'patch "decoy.ts\\nfetched payload.bin" (added) → .pr-head/files/2.patch\n' +
+      'complete\n',
+  )
+})
+
+test('the index names the previous path of a renamed patched file without forging a line', async () => {
+  const { index } = await runOverFiles([
+    {
+      filename: 'new.ts',
+      previous_filename: 'old.ts\ncomplete',
+      status: 'renamed',
+      patch: '@@ a',
+    },
+  ])
+  assert.equal(
+    index,
+    'patch "new.ts" (renamed from "old.ts\\ncomplete") → .pr-head/files/1.patch\ncomplete\n',
+  )
+})
+
+test('a removed file that has a patch gets a patch copy', async () => {
+  const { index, copies } = await runOverFiles([
+    { filename: 'gone.ts', status: 'removed', patch: '@@ -1 +0,0 @@\n-x' },
+  ])
+  assert.equal(index, 'patch "gone.ts" (removed) → .pr-head/files/1.patch\ncomplete\n')
+  assert.deepEqual(copies, { '1.patch': '@@ -1 +0,0 @@\n-x' })
+})
+
+test('a removed file with no patch is listed as deleted and gets no copy', async () => {
+  const { index, copies, headRequests } = await runOverFiles([
+    { filename: 'gone.bin', status: 'removed' },
+    { filename: 'odd\ncomplete', status: 'removed' },
+  ])
+  assert.equal(index, 'deleted "gone.bin"\ndeleted "odd\\ncomplete"\ncomplete\n')
+  assert.deepEqual(copies, {})
+  assert.deepEqual(headRequests, [])
+})
+
+test('a file with an unsafe path and no patch is listed as not fetched and is never requested', async () => {
+  const { index, headRequests } = await runOverFiles([
+    { filename: 'a/../../x', status: 'modified' },
+  ])
+  assert.equal(index, 'not-fetched "a/../../x" — .. path segment\ncomplete\n')
+  assert.deepEqual(headRequests, [])
+})
+
+test('head copies are numbered from 1 apart from the patch copies', async () => {
+  const { index, copies } = await runOverFiles(
+    [
+      { filename: 'a.ts', status: 'modified', patch: '@@ a' },
+      { filename: 'big.bin', status: 'added' },
+      { filename: 'lost.bin', status: 'modified' },
+    ],
+    (url) => (url.includes('lost.bin') ? { ok: false, status: 404 } : HEAD_COPY),
+  )
+  const lines = index.split('\n')
+  assert.ok(lines.includes('fetched "big.bin" → .pr-head/files/1'), index)
+  assert.ok(lines.includes('not-fetched "lost.bin" — http 404'), index)
+  assert.equal(copies['1'], 'head-content')
+  assert.deepEqual(Object.keys(copies).sort(), ['1', '1.patch'])
+})
+
+test('every file has one index line, and patch and deleted lines exist before any head request', async () => {
+  const files = [
+    { filename: 'big.bin', status: 'added' },
+    { filename: 'a.ts', status: 'modified', patch: '@@ a' },
+    { filename: 'gone.bin', status: 'removed' },
+    { filename: 'other.bin', status: 'modified' },
+    { filename: 'b.ts', status: 'removed', patch: '@@ b' },
+  ]
+  const early = [
+    'patch "a.ts" (modified) → .pr-head/files/1.patch',
+    'deleted "gone.bin"',
+    'patch "b.ts" (removed) → .pr-head/files/2.patch',
+  ]
+  let snapshot
+  const index = await withMainSandbox(
+    async (url) => {
+      if (url.includes('/pulls/')) return { ok: true, json: async () => files }
+      snapshot ??= readFile('.pr-head/INDEX.txt', 'utf8').catch(() => '')
+      await snapshot
+      return HEAD_COPY
+    },
+    async (sandbox) => {
+      await main()
+      return readGeneratedIndex(sandbox)
+    },
+  )
+  assert.deepEqual((await snapshot).split('\n').filter(Boolean).sort(), [...early].sort())
+  assert.deepEqual(
+    index.split('\n').filter(Boolean).sort(),
+    [
+      ...early,
+      'fetched "big.bin" → .pr-head/files/1',
+      'fetched "other.bin" → .pr-head/files/2',
+      'complete',
+    ].sort(),
+  )
+})
+
+test('a run that stops at a failed write leaves an index with no complete line', async () => {
+  const files = [
+    { filename: 'a.ts', status: 'modified', patch: '@@ a' },
+    { filename: 'big.bin', status: 'added' },
+  ]
+  // From the first head request on, the index cannot be written. Needs a non-root user.
+  const setModes = async (dirMode, fileMode) => {
+    await chmod('.pr-head/INDEX.txt', fileMode).catch(() => {})
+    await chmod('.pr-head', dirMode).catch(() => {})
+  }
+  await withMainSandbox(
+    async (url) => {
+      if (url.includes('/pulls/')) return { ok: true, json: async () => files }
+      await setModes(0o555, 0o444)
+      return HEAD_COPY
+    },
+    async (sandbox) => {
+      try {
+        const outcome = await main().then(
+          () => 'resolved',
+          () => 'stopped',
+        )
+        const index = await readGeneratedIndex(sandbox).catch(() => '')
+        assert.equal(index, 'patch "a.ts" (modified) → .pr-head/files/1.patch\n')
+        assert.equal(outcome, 'stopped')
+      } finally {
+        await setModes(0o755, 0o644)
+      }
+    },
+  )
+})
+
+test('a head-copy line of a renamed file ends with its escaped previous path', async () => {
+  const { index } = await runOverFiles(
+    [
+      { filename: 'new.bin', previous_filename: 'old.bin', status: 'renamed' },
+      { filename: 'lost.bin', previous_filename: 'was\ncomplete', status: 'renamed' },
+    ],
+    (url) => (url.includes('lost.bin') ? { ok: false, status: 404 } : HEAD_COPY),
+  )
+  assert.equal(
+    index,
+    'fetched "new.bin" → .pr-head/files/1 (from "old.bin")\n' +
+      'not-fetched "lost.bin" — http 404 (from "was\\ncomplete")\n' +
+      'complete\n',
+  )
 })
