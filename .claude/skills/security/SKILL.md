@@ -37,7 +37,7 @@ Sources: https://nextjs.org/docs/app/guides/environment-variables ("You almost n
 ### R-SECRET-02 Scanner false positives are allowed by path or pattern
 Rule: A new false positive of the secret scanner is allowed by path or pattern in the scanner configuration. Never add a fingerprint to the ignore list. A mark in the code that silences the scanner has no effect. A review flags every change of the scanner configuration, its ignore list or its CI job.
 Why: A fingerprint names a finding but not why it is safe, so a real leak can hide in the list.
-Check: new check: CI fails when `.gitleaksignore` gains a line (#2306). The scan of CHK-SEC-02 runs with `--ignore-gitleaks-allow`, and a pull request is scanned with the configuration of master.
+Check: existing check: CHK-TEST-05 (job `unit-tests`, `.github/workflows/ci.yml`) fails when a shard of the job `unit-shard` fails, and the shards run `apps/web/scripts/code-rules/configuration.test.ts`: each change of `.gitleaksignore` that is not in the exact list of that test fails, also a removed line or a comment. Not covered: a pull request that changes the ignore list and the list of the test together. The reviewer flags it. The scan of CHK-SEC-02 runs with `--ignore-gitleaks-allow`, and a pull request is scanned with the configuration of master.
 Derive: `cat .gitleaksignore`
 Sources: https://github.com/gitleaks/gitleaks/blob/v8.24.3/README.md (allow-lists by `paths` and `regexes`; on the ignore file: "this feature is experimental and is subject to change in the future"); Decision 314; `docs/security.md` §8
 - The configuration is `.gitleaks.toml`. The ignore list is `.gitleaksignore`.
