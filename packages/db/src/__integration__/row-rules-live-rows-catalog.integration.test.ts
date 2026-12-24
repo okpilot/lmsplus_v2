@@ -6,6 +6,9 @@ const LIVE_CALLER = '( SELECT private.is_active_user() AS is_active_user)'
 /** Person-owned tables that no owner column shows. */
 const NAMED_TABLES = ['quiz_session_answers', 'users']
 
+/** A foreign key to the `id` of one of these tables shows an owner column. */
+const USER_TABLES = ['public.users', 'auth.users']
+
 type KnownRule = { table: string; expression: string }
 
 /**
@@ -32,7 +35,16 @@ const KNOWN_RULES: KnownRule[] = [
 const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`
 const stored = (column: string) => `btrim(regexp_replace(${column}, '\\s+', ' ', 'g'))`
 
-const liveCallerSql = (known: KnownRule[], namedTables: string[]) => `
+/** A column whose name ends in `_by` names who did an action, not the owner. */
+const ownerKeySql = (userTables: string[]) => `
+      SELECT FROM pg_constraint k CROSS JOIN LATERAL unnest(k.conkey, k.confkey) pair(col, ref)
+      JOIN pg_attribute own ON own.attrelid = k.conrelid AND own.attnum = pair.col
+      JOIN pg_attribute target ON target.attrelid = k.confrelid AND target.attnum = pair.ref
+      WHERE k.conrelid = c.oid AND k.contype = 'f' AND target.attname = 'id'
+        AND k.confrelid IN (${userTables.map((name) => `${quoted(name)}::regclass`).join(', ')})
+        AND own.attname NOT LIKE '%\\_by'`
+
+const liveCallerSql = (known: KnownRule[], namedTables: string[], userTables: string[]) => `
 WITH known(name, expression) AS (
   VALUES ${known.map((k) => `(${quoted(k.table)}, ${quoted(k.expression)})`).join(', ')}
 ), person AS (
@@ -41,7 +53,7 @@ WITH known(name, expression) AS (
     AND (c.relname IN (${namedTables.map(quoted).join(', ')}) OR EXISTS (
       SELECT FROM pg_attribute a WHERE a.attrelid = c.oid
         AND a.attname IN ('student_id', 'user_id', 'actor_id', 'author_id')
-        AND a.attnum > 0 AND NOT a.attisdropped))
+        AND a.attnum > 0 AND NOT a.attisdropped) OR EXISTS (${ownerKeySql(userTables)}))
 ), open_to AS (
   SELECT p.name, r.role FROM person p CROSS JOIN unnest(ARRAY['anon', 'authenticated']) r(role)
   WHERE has_any_column_privilege(r.role, p.oid, 'SELECT')
@@ -103,7 +115,7 @@ WHERE p.schemaname = 'public' AND p.permissive = 'PERMISSIVE' AND p.cmd = 'SELEC
 
 describe('reads of person-owned records', () => {
   it('each test for a live caller, are closed to clients, or are a listed rule', () => {
-    expect(linesOf(liveCallerSql(KNOWN_RULES, NAMED_TABLES))).toEqual([])
+    expect(linesOf(liveCallerSql(KNOWN_RULES, NAMED_TABLES, USER_TABLES))).toEqual([])
   })
 
   it('are reported without the live-caller test, or when a listed rule changed or is gone', () => {
@@ -147,6 +159,18 @@ CREATE POLICY zz_gate ON public.zz_live_public_gate AS RESTRICTIVE FOR SELECT
 CREATE TABLE public.zz_live_parted (id int, user_id uuid) PARTITION BY LIST (id);
 REVOKE ALL ON public.zz_live_parted FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.zz_live_parted TO authenticated;
+${readable('zz_live_student', 'student_id')}
+CREATE TABLE public.zz_people (id uuid PRIMARY KEY, organization_id uuid, UNIQUE (id, organization_id));
+CREATE TABLE public.zz_accounts (id uuid PRIMARY KEY);
+${readable('zz_live_key', 'invigilator_id')}
+ALTER TABLE public.zz_live_key ADD FOREIGN KEY (invigilator_id) REFERENCES public.zz_people (id);
+${readable('zz_live_second_key', 'holder_id')}
+ALTER TABLE public.zz_live_second_key ADD FOREIGN KEY (holder_id) REFERENCES public.zz_accounts (id);
+${readable('zz_live_by_key', 'created_by')}
+ALTER TABLE public.zz_live_by_key ADD FOREIGN KEY (created_by) REFERENCES public.zz_people (id);
+${readable('zz_live_by_pair', 'created_by')}
+ALTER TABLE public.zz_live_by_pair ADD organization_id uuid,
+  ADD FOREIGN KEY (created_by, organization_id) REFERENCES public.zz_people (id, organization_id);
 ${readable('zz_live_actor', 'actor_id')}
 ${readable('zz_live_author', 'author_id')}
 ${readable('zz_live_named', 'other_id')}
@@ -161,12 +185,14 @@ ${liveCallerSql(
     { table: 'zz_live_unruled', expression: '(id > 0)' },
   ],
   [...NAMED_TABLES, 'zz_live_named'],
+  ['public.zz_people', 'public.zz_accounts'],
 )}`)
 
     expect(lines).toEqual([
       'zz_live_actor: a client can read it without a live-caller test',
       'zz_live_author: a client can read it without a live-caller test',
       'zz_live_changed: its read rule is not the listed one',
+      'zz_live_key: a client can read it without a live-caller test',
       'zz_live_named: a client can read it without a live-caller test',
       'zz_live_no_rule: a client can read it without a live-caller test',
       'zz_live_other_gate: a client can read it without a live-caller test',
@@ -174,6 +200,8 @@ ${liveCallerSql(
       'zz_live_permit_only: a client can read it without a live-caller test',
       'zz_live_removed: on the list, but needs no place there',
       'zz_live_second: its read rule is not the listed one',
+      'zz_live_second_key: a client can read it without a live-caller test',
+      'zz_live_student: a client can read it without a live-caller test',
       'zz_live_unruled: its read rule is not the listed one',
       'zz_live_update_gate: a client can read it without a live-caller test',
       'zz_live_visitor: a client can read it without a live-caller test',
@@ -194,6 +222,7 @@ CREATE POLICY zz_sub_query_only ON public.zz_deleted FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM public.users u WHERE u.id = zz_deleted.id AND u.deleted_at IS NULL));
 CREATE POLICY zz_filtered ON public.zz_deleted FOR SELECT TO authenticated
   USING (deleted_at IS NULL);
+CREATE POLICY zz_update ON public.zz_deleted FOR UPDATE TO authenticated USING (true);
 CREATE POLICY zz_gate ON public.zz_deleted AS RESTRICTIVE FOR SELECT TO authenticated USING (true);
 ${UNFILTERED_READS_SQL}`)
 

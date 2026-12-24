@@ -43,12 +43,13 @@ const OPEN_ROLE_RULES = [
   'users.users_update_own',
 ]
 
+/** A foreign table cannot turn row security on, so each one is reported. */
 const ROW_SECURITY_OFF_SQL = `
 SELECT format('%s is not %s', c.relname,
               concat_ws(' and not ', CASE WHEN NOT c.relrowsecurity THEN 'enabled' END,
                         CASE WHEN NOT c.relforcerowsecurity THEN 'forced' END))
 FROM pg_class c
-WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p', 'f')
   AND NOT (c.relrowsecurity AND c.relforcerowsecurity);`
 
 const FOR_ALL_SQL = `
@@ -86,12 +87,18 @@ SELECT format('%s.%s.%s', schemaname, tablename, policyname) FROM pg_policies
 WHERE regexp_replace(concat_ws(' ', qual, with_check),
                      '\\( SELECT ${CALLS}\\(\\) AS [a-z_]+\\)', '', 'g') ~ '${CALLS}\\(\\)';`
 
+describe('catalogue lines', () => {
+  it('are given when an earlier statement causes a notice', () => {
+    expect(linesOf("DROP TABLE IF EXISTS public.zz_absent; SELECT 'line';")).toEqual(['line'])
+  })
+})
+
 describe('row security of the tables in public', () => {
   it('is enabled and forced on every table', () => {
     expect(linesOf(ROW_SECURITY_OFF_SQL)).toEqual([])
   })
 
-  it('is reported when a table or a partitioned table does not have it enabled and forced', () => {
+  it('is reported when a table, a partitioned table or a foreign table does not have it enabled and forced', () => {
     const lines = linesOf(`
 CREATE TABLE public.zz_rs_off (id int);
 CREATE TABLE public.zz_rs_enabled (id int);
@@ -102,11 +109,15 @@ CREATE TABLE public.zz_rs_parted (id int) PARTITION BY LIST (id);
 CREATE TABLE public.zz_rs_on (id int);
 ALTER TABLE public.zz_rs_on ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.zz_rs_on FORCE ROW LEVEL SECURITY;
+CREATE FOREIGN DATA WRAPPER zz_rules_wrapper;
+CREATE SERVER zz_rules_server FOREIGN DATA WRAPPER zz_rules_wrapper;
+CREATE FOREIGN TABLE public.zz_rs_foreign (id int) SERVER zz_rules_server;
 ${ROW_SECURITY_OFF_SQL}`)
 
     expect(lines).toEqual([
       'zz_rs_enabled is not forced',
       'zz_rs_forced is not enabled',
+      'zz_rs_foreign is not enabled and not forced',
       'zz_rs_off is not enabled and not forced',
       'zz_rs_parted is not enabled and not forced',
     ])
@@ -261,7 +272,7 @@ WHERE strpos(concat_ws(' ', qual, with_check), 'auth.uid() IS NULL') > 0
   OR concat_ws(' ', qual, with_check) ~ '\\( SELECT auth\\.uid\\(\\) AS [^)]+\\) IS NULL';`
 
 describe('row rules and a caller without an id', () => {
-  it('never test the caller id for null', () => {
+  it('never contain auth.uid() IS NULL or (select auth.uid()) IS NULL', () => {
     expect(linesOf(NULL_CALLER_SQL)).toEqual([])
   })
 

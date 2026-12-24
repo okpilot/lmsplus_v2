@@ -89,6 +89,21 @@ WHERE c.relnamespace = 'private'::regnamespace AND c.relkind IN ('r', 'p', 'v', 
         THEN has_any_column_privilege(r.role, c.oid, p.privilege)
         ELSE has_table_privilege(r.role, c.oid, p.privilege) END;`
 
+/** The function also counts a grant to PUBLIC. */
+const schemaRightsSql = (schema: string) => `
+SELECT format('%s holds %s', r.role, p.privilege)
+FROM unnest(ARRAY['anon', 'authenticated']) r(role)
+CROSS JOIN unnest(ARRAY['USAGE', 'CREATE']) p(privilege)
+WHERE has_schema_privilege(r.role, '${schema}', p.privilege);`
+
+const relationsSql = (schema: string) => `
+SELECT c.relname FROM pg_class c
+WHERE c.relnamespace = '${schema}'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f');`
+
+const FOREIGN_SERVER_SQL = `
+CREATE FOREIGN DATA WRAPPER zz_rights_wrapper;
+CREATE SERVER zz_rights_server FOREIGN DATA WRAPPER zz_rights_wrapper;`
+
 describe('views in public', () => {
   it("run with the caller's rights, and none is materialized", () => {
     expect(linesOf(VIEWS_SQL)).toEqual([])
@@ -168,9 +183,8 @@ CREATE MATERIALIZED VIEW private.zz_stored AS SELECT 1 AS id;
 GRANT SELECT ON private.zz_stored TO authenticated;
 CREATE TABLE private.zz_parted (id int) PARTITION BY LIST (id);
 GRANT ALL ON private.zz_parted TO authenticated;
-CREATE EXTENSION IF NOT EXISTS postgres_fdw SCHEMA extensions;
-CREATE SERVER zz_server FOREIGN DATA WRAPPER postgres_fdw;
-CREATE FOREIGN TABLE private.zz_foreign (id int) SERVER zz_server;
+${FOREIGN_SERVER_SQL}
+CREATE FOREIGN TABLE private.zz_foreign (id int) SERVER zz_rights_server;
 GRANT SELECT ON private.zz_foreign TO authenticated;
 ${PRIVATE_RIGHTS_SQL}`)
 
@@ -193,6 +207,49 @@ ${PRIVATE_RIGHTS_SQL}`)
       'authenticated holds TRUNCATE on zz_parted',
       'authenticated holds UPDATE on zz_parted',
     ])
+  })
+})
+
+describe('rights of client roles on the schema private', () => {
+  it('are only the right of a signed-in user to use it', () => {
+    expect(linesOf(schemaRightsSql('private'))).toEqual(['authenticated holds USAGE'])
+  })
+
+  it('are reported for a visitor, for a right to create and for a grant to everyone', () => {
+    const [closed, visitor, create, everyone] = linesOfEach(
+      `CREATE SCHEMA zz_closed; ${schemaRightsSql('zz_closed')}`,
+      `CREATE SCHEMA zz_visitor; GRANT USAGE ON SCHEMA zz_visitor TO anon;
+       ${schemaRightsSql('zz_visitor')}`,
+      `CREATE SCHEMA zz_create; GRANT CREATE ON SCHEMA zz_create TO authenticated;
+       ${schemaRightsSql('zz_create')}`,
+      `CREATE SCHEMA zz_everyone; GRANT USAGE ON SCHEMA zz_everyone TO PUBLIC;
+       ${schemaRightsSql('zz_everyone')}`,
+    )
+
+    expect(closed).toEqual([])
+    expect(visitor).toEqual(['anon holds USAGE'])
+    expect(create).toEqual(['authenticated holds CREATE'])
+    expect(everyone).toEqual(['anon holds USAGE', 'authenticated holds USAGE'])
+  })
+})
+
+describe('tables and views in graphql_public', () => {
+  it('do not exist', () => {
+    expect(linesOf(relationsSql('graphql_public'))).toEqual([])
+  })
+
+  it('are reported for each kind of relation', () => {
+    const lines = linesOf(`
+CREATE SCHEMA zz_exposed;
+CREATE TABLE zz_exposed.zz_table (id int);
+CREATE TABLE zz_exposed.zz_parted (id int) PARTITION BY LIST (id);
+CREATE VIEW zz_exposed.zz_view AS SELECT 1 AS id;
+CREATE MATERIALIZED VIEW zz_exposed.zz_stored AS SELECT 1 AS id;
+${FOREIGN_SERVER_SQL}
+CREATE FOREIGN TABLE zz_exposed.zz_foreign (id int) SERVER zz_rights_server;
+${relationsSql('zz_exposed')}`)
+
+    expect(lines).toEqual(['zz_foreign', 'zz_parted', 'zz_stored', 'zz_table', 'zz_view'])
   })
 })
 

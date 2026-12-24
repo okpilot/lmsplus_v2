@@ -2,13 +2,17 @@ import { psql } from './psql'
 
 const SEPARATOR = '=== next ==='
 
-/** Runs the SQL texts in one transaction, takes it back, and gives the sorted lines of each text. */
+/**
+ * Runs the SQL texts in one transaction, takes it back, and gives the sorted lines of each text.
+ * Notices are off, because each text on stderr is an error here.
+ */
 export function linesOfEach(...sqlTexts: string[]): string[][] {
   const { out, err } = psql(`
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = public, extensions;
+SET LOCAL client_min_messages = warning;
 ${sqlTexts.join(`\nSELECT '${SEPARATOR}';\n`)}
 ROLLBACK;`)
   if (err) throw new Error(`catalog query failed: ${err}`)
