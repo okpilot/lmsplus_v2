@@ -65,7 +65,7 @@ const OPEN_ROLE_SQL = `
 SELECT format('%s.%s', tablename, policyname) FROM pg_policies
 WHERE schemaname = 'public' AND roles && ARRAY['public', 'anon']::name[];`
 
-/** A SELECT rule for PUBLIC covers every role. */
+/** A SELECT rule for PUBLIC covers every role. A SELECT rule with the literal `false` covers none. */
 const WRITE_WITHOUT_READ_SQL = `
 SELECT DISTINCT format('%s: %s for %s has no SELECT rule', w.tablename, w.cmd, r.role)
 FROM pg_policies w CROSS JOIN unnest(w.roles) r(role)
@@ -75,6 +75,7 @@ WHERE w.schemaname = 'public' AND w.permissive = 'PERMISSIVE' AND w.cmd IN ('UPD
     SELECT FROM pg_policies s
     WHERE s.schemaname = w.schemaname AND s.tablename = w.tablename
       AND s.permissive = 'PERMISSIVE' AND s.cmd = 'SELECT'
+      AND coalesce(s.qual, '') <> 'false'
       AND (r.role = ANY (s.roles) OR 'public' = ANY (s.roles))
   );`
 
@@ -201,10 +202,14 @@ CREATE POLICY zz_write ON public.zz_other_role FOR DELETE TO authenticated USING
 CREATE TABLE public.zz_gate_only (id int);
 CREATE POLICY zz_read ON public.zz_gate_only AS RESTRICTIVE FOR SELECT TO authenticated USING (true);
 CREATE POLICY zz_write ON public.zz_gate_only FOR DELETE TO authenticated USING (true);
+CREATE TABLE public.zz_false_read (id int);
+CREATE POLICY zz_read ON public.zz_false_read FOR SELECT TO authenticated USING (false);
+CREATE POLICY zz_write ON public.zz_false_read FOR UPDATE TO authenticated USING (true);
 ${WRITE_WITHOUT_READ_SQL}`)
 
     expect(lines).toEqual([
       'zz_alone: UPDATE for authenticated has no SELECT rule',
+      'zz_false_read: UPDATE for authenticated has no SELECT rule',
       'zz_gate_only: DELETE for authenticated has no SELECT rule',
       'zz_other_role: DELETE for authenticated has no SELECT rule',
     ])
@@ -265,18 +270,25 @@ ${BARE_CALL_SQL}`)
   })
 })
 
-/** A text check of the bare form and of the stored wrapped form with any column name. It reads no branches. */
+/** Casts to built-in types in a stored text, each with the parentheses that close after it. */
+const CASTS = '(::[a-z ]+(\\(\\d+\\))?\\)*)*'
+
+/**
+ * Finds an `IS NULL` that follows the caller id, bare or in a sub-select. Only closing parentheses,
+ * a column name and casts to built-in types may stand between them. So the test also finds an
+ * enclosing expression that ends in the caller id.
+ */
 const NULL_CALLER_SQL = `
 SELECT format('%s.%s.%s', schemaname, tablename, policyname) FROM pg_policies
-WHERE strpos(concat_ws(' ', qual, with_check), 'auth.uid() IS NULL') > 0
-  OR concat_ws(' ', qual, with_check) ~ '\\( SELECT auth\\.uid\\(\\) AS [^)]+\\) IS NULL';`
+WHERE concat_ws(' ', qual, with_check)
+  ~ 'auth\\.uid\\(\\)\\)*${CASTS}( AS [^)]+\\)+${CASTS})? IS NULL';`
 
 describe('row rules and a caller without an id', () => {
-  it('never contain auth.uid() IS NULL or (select auth.uid()) IS NULL', () => {
+  it('never have an IS NULL that follows the caller id, bare or in a sub-select, with or without a cast', () => {
     expect(linesOf(NULL_CALLER_SQL)).toEqual([])
   })
 
-  it('are reported for the bare and the wrapped null test, and a not-null test is not', () => {
+  it('are reported for each null test of the caller id, and a test of another value or a not-null test is not', () => {
     const lines = linesOf(`
 CREATE TABLE public.zz_null_caller (id uuid);
 CREATE POLICY zz_bare ON public.zz_null_caller FOR SELECT TO authenticated
@@ -289,6 +301,24 @@ CREATE POLICY zz_not_null ON public.zz_null_caller FOR SELECT TO authenticated
   USING ((select auth.uid()) IS NOT NULL AND auth.uid() IS NOT NULL);
 CREATE POLICY zz_other_name ON public.zz_null_caller FOR SELECT TO authenticated
   USING ((select auth.uid() as caller) IS NULL);
+CREATE POLICY zz_cast_wrapped ON public.zz_null_caller FOR SELECT TO authenticated
+  USING ((select auth.uid())::text IS NULL);
+CREATE POLICY zz_cast_bare ON public.zz_null_caller FOR SELECT TO authenticated
+  USING (auth.uid()::text IS NULL);
+CREATE POLICY zz_cast_inside ON public.zz_null_caller FOR SELECT TO authenticated
+  USING ((select auth.uid()::text) IS NULL);
+CREATE POLICY zz_cast_length ON public.zz_null_caller FOR SELECT TO authenticated
+  USING ((select auth.uid())::varchar(40) IS NULL);
+CREATE POLICY zz_enclosing ON public.zz_null_caller FOR SELECT TO authenticated
+  USING ((id = (select auth.uid())) IS NULL);
+CREATE POLICY zz_wrapped_not_null ON public.zz_null_caller FOR SELECT TO authenticated
+  USING ((select auth.uid()) IS NOT NULL);
+CREATE POLICY zz_other_value ON public.zz_null_caller FOR SELECT TO authenticated
+  USING ((select auth.uid()) = id AND id IS NULL);
+CREATE TABLE public.zz_null_people (id uuid, deleted_at timestamptz);
+CREATE POLICY zz_sub_query ON public.zz_null_caller FOR SELECT TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.zz_null_people u
+    WHERE u.id = (select auth.uid()) AND u.deleted_at IS NULL));
 CREATE TABLE private.zz_null_caller (id uuid);
 CREATE POLICY zz_bare ON private.zz_null_caller FOR SELECT TO authenticated
   USING (auth.uid() IS NULL);
@@ -298,6 +328,11 @@ ${NULL_CALLER_SQL}`)
       'private.zz_null_caller.zz_bare',
       'public.zz_null_caller.zz_bare',
       'public.zz_null_caller.zz_bare_check',
+      'public.zz_null_caller.zz_cast_bare',
+      'public.zz_null_caller.zz_cast_inside',
+      'public.zz_null_caller.zz_cast_length',
+      'public.zz_null_caller.zz_cast_wrapped',
+      'public.zz_null_caller.zz_enclosing',
       'public.zz_null_caller.zz_other_name',
       'public.zz_null_caller.zz_wrapped',
     ])

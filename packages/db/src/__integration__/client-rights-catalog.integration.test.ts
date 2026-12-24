@@ -169,6 +169,7 @@ describe('rights of client roles on tables and views in private', () => {
 CREATE TABLE private.zz_closed (id int);
 CREATE TABLE private.zz_column (id int, secret text);
 GRANT SELECT (id) ON private.zz_column TO authenticated;
+GRANT INSERT (id), UPDATE (id), REFERENCES (id) ON private.zz_column TO authenticated;
 CREATE TABLE private.zz_delete (id int);
 GRANT DELETE ON private.zz_delete TO authenticated;
 CREATE TABLE private.zz_maintain (id int);
@@ -193,9 +194,11 @@ ${PRIVATE_RIGHTS_SQL}`)
       'anon holds SELECT on zz_public',
       'authenticated holds DELETE on zz_delete',
       'authenticated holds DELETE on zz_parted',
+      'authenticated holds INSERT on zz_column',
       'authenticated holds INSERT on zz_parted',
       'authenticated holds MAINTAIN on zz_maintain',
       'authenticated holds MAINTAIN on zz_parted',
+      'authenticated holds REFERENCES on zz_column',
       'authenticated holds REFERENCES on zz_parted',
       'authenticated holds SELECT on zz_column',
       'authenticated holds SELECT on zz_foreign',
@@ -205,6 +208,7 @@ ${PRIVATE_RIGHTS_SQL}`)
       'authenticated holds SELECT on zz_view',
       'authenticated holds TRIGGER on zz_parted',
       'authenticated holds TRUNCATE on zz_parted',
+      'authenticated holds UPDATE on zz_column',
       'authenticated holds UPDATE on zz_parted',
     ])
   })
