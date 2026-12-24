@@ -2,10 +2,10 @@
 
 // Checks the CI reviewer's last verdict of this run on the head commit. It fails when there is
 // none, or its state is not COMMENTED, CHANGES_REQUESTED or DISMISSED. A COMMENTED verdict also
-// fails when a file may be unread: the lines that contain `Unread files:` are not the one line
+// fails when a file may be unread: the lines about unread files are not the one line
 // `Unread files: none`, or `.pr-head/INDEX.txt` (pr-head-files.mjs) is missing, unfinished, or
 // holds a line other than `patch`, `fetched`, `deleted` or `complete`. With the other two states
-// such an index, and a count of `Unread files:` lines other than one, give one warning.
+// such an index, and a count of lines about unread files other than one, give one warning.
 // A failed request for the reviews is retried as in pr-head-files.mjs.
 //
 // Usage: GH_TOKEN=<token> REPO=<owner/repo> PR_NUMBER=<n> HEAD_SHA=<sha> RUN_STARTED_AT=<time> \
@@ -26,6 +26,8 @@ const PER_PAGE = 100
 
 const REQUIRED_LINE = 'Unread files: none'
 const READABLE_LINE = /^(patch|fetched|deleted) /
+// "unread file(s)" in any case, with any marks or digits around the words, then a colon.
+const UNREAD_MENTION = /unread[^a-z]+files?[^a-z]*:/i
 const BLOCKING_STATES = ['CHANGES_REQUESTED', 'DISMISSED']
 
 /**
@@ -52,7 +54,7 @@ function indexProblem(index) {
 
 function unreadLines(body) {
   const lines = body.split('\n').map((line) => line.trim())
-  return lines.filter((line) => line.includes('Unread files:'))
+  return lines.filter((line) => UNREAD_MENTION.test(line))
 }
 
 function bodyProblem(body) {
@@ -83,7 +85,7 @@ export function verdictWarning(input) {
   if (!BLOCKING_STATES.includes(verdict?.state)) return null
   const count = unreadLines(verdict.body).length
   const lineProblem =
-    count === 1 ? null : `the verdict needs one line with "Unread files:", but has ${count}`
+    count === 1 ? null : `the verdict needs one line about unread files, but has ${count}`
   return [lineProblem, indexProblem(input.index)].filter(Boolean).join('; ') || null
 }
 

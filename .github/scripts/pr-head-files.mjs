@@ -160,7 +160,7 @@ async function fetchAll(files, opts) {
   }
 }
 
-/** INDEX.txt grows one line per file, so a step killed mid-run keeps every finished entry. */
+/** INDEX.txt grows one line per file. Without the last line `complete` it is unfinished. */
 export async function main() {
   const { GH_TOKEN: token, REPO: repo, PR_NUMBER: pr, HEAD_SHA: ref } = env
   const { files, truncated } = await listFiles({ repo, pr, token })

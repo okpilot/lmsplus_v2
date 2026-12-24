@@ -600,6 +600,16 @@ test('a page of the files list is requested again after a server fault, and the 
   )
 })
 
+test('the run fails and leaves no index text when a later page of the files list cannot be fetched', async () => {
+  const full = Array.from({ length: 100 }, (_, i) => ({
+    filename: `f-${i}.ts`,
+    status: 'modified',
+    patch: '@@ a',
+  }))
+  const run = await runOverList(inTurn(filesPage(full), status(404)))
+  assert.deepEqual(run, { outcome: 'pulls/files page 2 failed: 404', index: '', requests: 2 })
+})
+
 /** Gives pending I/O a turn until `done()` is true, for at most 5 real seconds. */
 async function until(done) {
   const deadline = Date.now() + 5000

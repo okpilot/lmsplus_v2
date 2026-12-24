@@ -149,6 +149,29 @@ test('a comment verdict with any other line that mentions unread files is a prob
   assert.deepEqual(accepted, [])
 })
 
+test('a comment verdict with a second line about unread files in another case or format is a problem', async () => {
+  const seconds = [
+    '**Unread files**: a.md',
+    'unread files: a.md',
+    'Unread Files: a.md',
+    'Unread files : a.md',
+    '__Unread files__: a.md',
+    '**Unread** files: a.md',
+    'Unread file: a.md',
+    'Unread files (2): a.md',
+  ]
+  const accepted = []
+  for (const second of seconds) {
+    const problem = await problemOf([review(`${REQUIRED}\n${second}`)])
+    if (typeof problem !== 'string') accepted.push(`${second}: ${problem}`)
+  }
+  assert.deepEqual(accepted, [])
+})
+
+test('a line that names unread files with no colon does not block a clean comment verdict', async () => {
+  assert.equal(await problemOf([review(`two unread files remain\n${REQUIRED}`)]), null)
+})
+
 test('a comment verdict with CRLF line ends and the required line passes', async () => {
   assert.equal(await problemOf([review(`No findings.\r\n${REQUIRED}\r\nDone.\r\n`)]), null)
 })
@@ -440,19 +463,27 @@ test('a blocking or dismissed verdict passes with one warning that names the unr
   }
 })
 
+test('a blocking verdict whose one line about unread files is decorated gets no warning', async () => {
+  const verdict = review('**Unread files**: a.md', { state: 'CHANGES_REQUESTED' })
+  const run = await runProgram({ pages: [[verdict]] })
+  assert.equal(run.status, 0, run.output)
+  assert.deepEqual(warningLines(run.output), [], run.output)
+})
+
 test('a blocking or dismissed verdict without exactly one line about unread files is warned about once', async () => {
   const index = 'not-fetched "100%.md" — http 404\ncomplete\n'
   const bodies = {
     'no line': 'ISSUE a.ts:3 — wrong',
     'two lines': `${REQUIRED}\n- \`Unread files: a.md\``,
   }
+  const ABOUT = /line(?:s|\(s\))? about unread files/
   const misses = []
   for (const state of ['CHANGES_REQUESTED', 'DISMISSED']) {
     for (const [label, text] of Object.entries(bodies)) {
       const pages = [[review(text, { state })]]
       const cases = {
-        'clean index': [await runProgram({ pages }), [/Unread files:/]],
-        'index problem': [await runProgram({ pages, index }), [/Unread files:/, /100%25\.md/]],
+        'clean index': [await runProgram({ pages }), [ABOUT]],
+        'index problem': [await runProgram({ pages, index }), [ABOUT, /100%25\.md/]],
       }
       for (const [name, [run, parts]] of Object.entries(cases)) {
         const warnings = warningLines(run.output)
@@ -572,6 +603,31 @@ test('the check of the verdict runs after a good review and its failure keeps ol
   assert.equal(stepCondition(text, 'Supersede older verdicts'), condition)
 })
 
+test('a failed copy of the changes stops the job before the review runs', async () => {
+  const { jobSteps } = await import('../../.claude/hooks/ci-run-steps.mjs')
+  const text = await readFile(WORKFLOW, 'utf8')
+  const steps = jobSteps(text, 'review')
+  const copy = steps.findIndex((step) => step.run?.includes('pr-head-files.mjs'))
+  const review = steps.findIndex((step) => step.name === 'Review')
+  assert.ok(copy !== -1 && review !== -1, 'the copy step or the review step is missing')
+  // A step with no status function in its `if:` does not run after a failed step.
+  const condition = "env.CLAUDE_CODE_OAUTH_TOKEN != ''"
+  assert.deepEqual(
+    {
+      copyContinuesOnError: steps[copy].unsupported.includes('continue-on-error'),
+      copyIsBeforeReview: copy < review,
+      copyIf: stepCondition(text, steps[copy].name),
+      reviewIf: stepCondition(text, 'Review'),
+    },
+    {
+      copyContinuesOnError: false,
+      copyIsBeforeReview: true,
+      copyIf: condition,
+      reviewIf: condition,
+    },
+  )
+})
+
 test('a comment verdict over an unread file fails with no extra warning', async () => {
   const index = 'not-fetched "big.bin" — http 404\ncomplete\n'
   const run = await runProgram({ pages: [[review()]], index })
@@ -653,6 +709,15 @@ test('the check fails with the status after three server faults', async (t) => {
     { namesTheStatus: /502/.test(rejected), requests },
     { namesTheStatus: true, requests: 3 },
   )
+})
+
+test('a good verdict on an earlier page does not pass when a later page cannot be fetched', async (t) => {
+  const full = Array.from({ length: 100 }, () => review())
+  const reviews = inTurn(() => Response.json(full), answer(404))
+  assert.deepEqual(await runOverReviews(t, reviews), {
+    rejected: 'pulls/reviews page 2 failed: 404',
+    requests: 2,
+  })
 })
 
 test('the check fails at once when the reviews are not found', async (t) => {

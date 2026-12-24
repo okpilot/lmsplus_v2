@@ -44,13 +44,12 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
-        continue-on-error: true # the script below then runs on the runner's own Node, or fails soft
+        continue-on-error: true # the script below then runs on the runner's own Node
         with:
           node-version: '22'
 
       - name: Put the changes of the PR on disk
         if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
-        continue-on-error: true # INDEX.txt is then missing or has no `complete` line
         timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
@@ -154,9 +153,7 @@ jobs:
 
             A changed file is unread if you did not read every part of its change. A file that you
             cannot read as text, such as a font or an archive, is unread. An image is the
-            exception: it counts as read when Read shows it. If the index is missing or has no
-            `complete` line, a changed file that it does not name is unread, unless the diff tools
-            gave its whole patch.
+            exception: it counts as read when Read shows it.
 
             ## Verify before you flag
 
@@ -228,7 +225,7 @@ jobs:
                 Unread files: <path>, <path>
 
             Write that line as plain text: no bullet, no backticks, no bold, no period. No other
-            line of the body holds the phrase `Unread files:`.
+            line of the body holds the phrase `Unread files:` in any case or format.
 
             After a `truncated` line, the `Unread files:` line also names "files beyond GitHub's
             3000-file cap". Always submit this verdict, even with no findings.
