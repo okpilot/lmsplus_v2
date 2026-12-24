@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { KEY_NAMES } from './catalog-lines'
 import { psql } from './psql'
 
 const KEY_FUNCTIONS = [
@@ -23,10 +24,6 @@ const KEY_FUNCTIONS = [
   'get_invigilation_report_answer_keys',
   'get_question_authoring_fields',
 ]
-
-/** The closed columns of R-ASSESS-02, and the helpers that return their values or grade an answer. */
-const KEY_NAMES =
-  'correct_option_id|canonical_answer|accepted_synonyms|dialog_template|blanks_config|ordering_items|diagram_config|_answer_feedback|_grade_|_score_graded_session|_part_scores|answer_matches'
 
 // A BEGIN ATOMIC function has an empty prosrc.
 const KEY_FUNCTIONS_SQL = `

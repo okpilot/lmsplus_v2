@@ -58,3 +58,7 @@ export const OUR_FUNCTIONS = `p.prokind IN ('f', 'p') AND NOT EXISTS (
 export const CODE = String.raw`regexp_replace(
   regexp_replace(COALESCE(pg_get_function_sqlbody(p.oid), p.prosrc), '/\*.*?\*/', ' ', 'g'),
   '--[^\n]*', '', 'g')`
+
+/** The closed columns of R-ASSESS-02, and the helpers that return their values or grade an answer. */
+export const KEY_NAMES =
+  'correct_option_id|canonical_answer|accepted_synonyms|dialog_template|blanks_config|ordering_items|diagram_config|_answer_feedback|_grade_|_score_graded_session|_part_scores|answer_matches'

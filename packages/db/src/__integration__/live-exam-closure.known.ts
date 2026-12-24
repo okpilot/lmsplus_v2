@@ -28,7 +28,7 @@ export const OPEN_RELATIONS: Record<string, { reason: string; columns: string }>
     columns: 'deleted_at, flagged_at, question_id, student_id',
   },
   audit_events: {
-    reason: 'scores and counts of own attempts, no question and no answer',
+    reason: 'own events, with scores and counts of own attempts; no question and no answer',
     columns:
       'actor_id, actor_role, created_at, event_type, id, ip_address, metadata, organization_id, resource_id, resource_type',
   },
@@ -86,7 +86,7 @@ export const OPEN_RELATIONS: Record<string, { reason: string; columns: string }>
     columns: 'deleted_at, flagged_at, question_id, student_id',
   },
   internal_exam_codes: {
-    reason: 'own entry codes',
+    reason: 'entry codes, and only admins read rows',
     columns:
       'code, consumed_at, consumed_session_id, deleted_at, emailed_at, expires_at, id, issued_at, issued_by, organization_id, sitting_entry_id, student_id, subject_id, void_reason, voided_at, voided_by',
   },
@@ -302,4 +302,44 @@ export const OPEN_PRACTICE_FUNCTIONS: ByReason = {
       'check_quiz_answer(uuid,text,uuid,uuid,integer)',
       'get_restored_feedback(uuid)',
     ],
+}
+
+/**
+ * The open functions with the rights of the owner that name answer data, without the staff
+ * functions. `names` is the exact list of the names in the code. The reason says why a student with
+ * a running supervised exam gets no answer data from them.
+ */
+export const ANSWER_NAMES: Record<string, { reason: string; names: string }> = {
+  'check_non_mc_answer(uuid,uuid,text,jsonb,jsonb,jsonb,uuid,integer)': {
+    reason: 'gives feedback only in an open practice attempt, and refuses exam modes',
+    names: '_answer_feedback',
+  },
+  'check_quiz_answer(uuid,text,uuid,uuid,integer)': {
+    reason: 'gives feedback only in an open practice attempt, and refuses exam modes',
+    names: '_answer_feedback, selected_option',
+  },
+  'complete_overdue_exam_session(uuid)': {
+    reason: 'grades an overdue attempt and ends it; gives the score and the number of answers',
+    names: '_grade_, _score_graded_session, quiz_session_answers',
+  },
+  'get_daily_activity(uuid,integer)': {
+    reason: 'only counts right and wrong answers for each day, without question ids',
+    names: 'student_responses',
+  },
+  'get_restored_feedback(uuid)': {
+    reason: 'gives feedback only in an open practice attempt, and refuses exam modes',
+    names: '_answer_feedback, quiz_session_progress',
+  },
+  'list_my_internal_exam_history()': {
+    reason: 'only counts the answered questions of each attempt',
+    names: 'quiz_session_answers',
+  },
+  'save_quiz_answer(uuid,uuid,jsonb,integer,uuid,integer)': {
+    reason: 'writes the answer, and gives only one word: applied, duplicate or stale',
+    names: 'quiz_session_progress',
+  },
+  'save_quiz_position(uuid,integer,uuid[],uuid,uuid,integer)': {
+    reason: 'writes the position and the time spent on a question, and returns nothing',
+    names: 'quiz_session_progress',
+  },
 }

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { CODE, linesOf, listMismatches, OUR_FUNCTIONS, quoted, stored } from './catalog-lines'
 import {
+  CODE,
+  KEY_NAMES,
+  linesOf,
+  listMismatches,
+  OUR_FUNCTIONS,
+  quoted,
+  stored,
+} from './catalog-lines'
+import {
+  ANSWER_NAMES,
   CALLER_RIGHTS_FUNCTIONS,
   CLOSED_RELATIONS,
   CLOSING_FUNCTIONS,
@@ -43,17 +52,42 @@ const CLOSES = 'calls the closure'
 const CALLER = "runs with the caller's rights"
 const DEFINER = "runs with the owner's rights and does not call the closure"
 
+const CALLS_CLOSURE = String.raw`${CODE} ~ '\mprivate\.live_exam_mode\s*\('`
+
+/** For a row `p` of `pg_proc`: a function that a client role can run. */
+const CLIENT_FUNCTION = `p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace)
+  AND ${OUR_FUNCTIONS} AND p.prorettype <> 'trigger'::regtype
+  AND (has_function_privilege('authenticated', p.oid, 'EXECUTE')
+    OR has_function_privilege('anon', p.oid, 'EXECUTE'))`
+
 /** One line for each function that a client role can run. */
-const FUNCTIONS_SQL = String.raw`
+const FUNCTIONS_SQL = `
 SELECT format('%s: %s', p.oid::regprocedure, CASE
-  WHEN ${CODE} ~ '\mprivate\.live_exam_mode\s*\(' THEN ${quoted(CLOSES)}
+  WHEN ${CALLS_CLOSURE} THEN ${quoted(CLOSES)}
   WHEN p.prosecdef THEN ${quoted(DEFINER)}
   ELSE ${quoted(CALLER)} END)
 FROM pg_proc p
-WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND ${OUR_FUNCTIONS}
-  AND p.prorettype <> 'trigger'::regtype
-  AND (has_function_privilege('authenticated', p.oid, 'EXECUTE')
-    OR has_function_privilege('anon', p.oid, 'EXECUTE'));`
+WHERE ${CLIENT_FUNCTION};`
+
+/** The tables that hold answers, and the columns of answers and explanations. */
+const ANSWER_TABLES_AND_COLUMNS =
+  'quiz_session_progress|quiz_session_answers|student_responses|quiz_drafts|fsrs_cards|question_comments|explanation_|selected_option'
+
+const STAFF_SIGNATURES = Object.values(STAFF_FUNCTIONS).flat().map(quoted).join(', ')
+
+/**
+ * One line for each function with the owner's rights that names answer data, does not call the
+ * closure and is not for staff. The guard of a staff function refuses a student.
+ */
+const ANSWER_NAMES_SQL = `
+SELECT format('%s: names %s', p.oid::regprocedure, found.names)
+FROM pg_proc p CROSS JOIN LATERAL (
+  SELECT string_agg(DISTINCT lower(m[1]) COLLATE "C", ', ' ORDER BY lower(m[1]) COLLATE "C") AS names
+  FROM regexp_matches(${CODE}, '(${KEY_NAMES}|${ANSWER_TABLES_AND_COLUMNS})', 'gi') m
+) found
+WHERE ${CLIENT_FUNCTION} AND p.prosecdef AND NOT ${CALLS_CLOSURE}
+  AND p.oid::regprocedure::text NOT IN (${STAFF_SIGNATURES})
+  AND found.names IS NOT NULL;`
 
 const RELATION_LINES = [
   ...CLOSED_RELATIONS.map((name) => `${name}: closed`),
@@ -68,6 +102,10 @@ const FUNCTION_LINES = [
   ...linesWith(CALLER, CALLER_RIGHTS_FUNCTIONS),
   ...linesWith(DEFINER, STAFF_FUNCTIONS, NO_ANSWER_FUNCTIONS, OPEN_PRACTICE_FUNCTIONS),
 ]
+
+const ANSWER_NAME_LINES = Object.entries(ANSWER_NAMES).map(
+  ([signature, { names }]) => `${signature}: names ${names}`,
+)
 
 /** A name stands before the first colon. */
 const listedTwice = (lines: string[]) => {
@@ -157,17 +195,22 @@ ${RELATIONS_SQL}`)
   })
 })
 
+const DEFINER_OPTIONS = 'SECURITY DEFINER SET search_path = public, pg_temp'
+
+/** Default rights do not decide: each function loses all client rights before its one grant. */
+const plantedFunction = (signature: string, options: string, body: string) => `
+CREATE FUNCTION ${signature} RETURNS text LANGUAGE sql ${options} ${body};
+REVOKE ALL ON FUNCTION ${signature} FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION ${signature} TO authenticated;`
+
 describe('functions that a client role can run during a supervised exam', () => {
   it('are on exactly one list, with the state that the list says', () => {
     expect(mismatches(linesOf(FUNCTIONS_SQL), FUNCTION_LINES), HINT).toEqual([])
   })
 
   it('are reported when they are new, or when their state is another one', () => {
-    const definer = 'SECURITY DEFINER SET search_path = public, pg_temp'
-    const fn = (signature: string, options: string, body: string) => `
-CREATE FUNCTION ${signature} RETURNS text LANGUAGE sql ${options} ${body};
-REVOKE ALL ON FUNCTION ${signature} FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION ${signature} TO authenticated;`
+    const definer = DEFINER_OPTIONS
+    const fn = plantedFunction
     const found = linesOf(`
 ${fn('public.zz_definer()', definer, "AS $$ SELECT 'a' $$")}
 ${fn('public.zz_invoker()', '', "AS $$ SELECT 'a' $$")}
@@ -221,6 +264,76 @@ ${FUNCTIONS_SQL}`)
       `on the list, but gone: zz_now_definer(): ${CALLER}`,
       `on the list, but gone: zz_gone(): ${DEFINER}`,
       'listed two times: zz_listed(integer)',
+    ])
+  })
+})
+
+describe('open functions with the rights of the owner that name answer data', () => {
+  it('name exactly the answer data on the list', () => {
+    expect(mismatches(linesOf(ANSWER_NAMES_SQL), ANSWER_NAME_LINES), HINT).toEqual([])
+  })
+
+  it('are reported when they are new, or when they name other answer data', () => {
+    const fn = (signature: string, body: string, options = DEFINER_OPTIONS) =>
+      plantedFunction(signature, options, body)
+    const reads = (column: string) =>
+      `AS $$ SELECT max(${column}::text) FROM public.quiz_session_answers $$`
+    const found = linesOf(`
+${fn('public.zz_new()', reads('id'))}
+${fn('private.zz_private()', reads('id'))}
+${fn('public.zz_atomic()', 'BEGIN ATOMIC SELECT max(id::text) FROM public.quiz_session_answers; END')}
+${fn('public.zz_capitals()', 'AS $$ SELECT max(CORRECT_OPTION_ID) FROM public.questions $$')}
+${fn(
+  'public.zz_each_word()',
+  `AS $$ SELECT 'quiz_session_progress quiz_session_answers student_responses quiz_drafts
+    fsrs_cards question_comments explanation_text selected_option_id' $$`,
+)}
+${fn('public.zz_visitor()', reads('id'))}
+REVOKE ALL ON FUNCTION public.zz_visitor() FROM authenticated;
+GRANT EXECUTE ON FUNCTION public.zz_visitor() TO anon;
+${fn('public.zz_same()', reads('id'))}
+${fn('public.zz_one_more()', reads('selected_option_id'))}
+${fn('public.zz_one_less()', reads('id'))}
+${fn('public.zz_first()', reads('id'))}
+${fn('public.zz_none_left()', "AS $$ SELECT 'a' $$")}
+${fn(
+  'public.zz_comment()',
+  `AS $$
+  -- quiz_session_answers
+  /* quiz_session_answers
+     correct_option_id */
+  SELECT 'a' $$`,
+)}
+${fn(
+  'public.zz_closes()',
+  'AS $$ SELECT max(id::text) FROM public.quiz_session_answers WHERE private.live_exam_mode() IS NULL $$',
+)}
+${fn('public.zz_no_right()', reads('id'))}
+REVOKE ALL ON FUNCTION public.zz_no_right() FROM authenticated;
+${fn('public.zz_caller()', reads('id'), '')}
+DROP FUNCTION public.delete_student_group(uuid);
+${fn('public.delete_student_group(uuid)', reads('id'))}
+${ANSWER_NAMES_SQL}`)
+    const listed = [
+      'zz_none_left(): names quiz_session_answers',
+      'zz_one_less(): names quiz_session_answers, selected_option',
+      'zz_one_more(): names quiz_session_answers',
+      'zz_same(): names quiz_session_answers',
+    ]
+
+    expect(mismatches(found, [...ANSWER_NAME_LINES, ...listed])).toEqual([
+      'not on the list: private.zz_private(): names quiz_session_answers',
+      'not on the list: zz_atomic(): names quiz_session_answers',
+      'not on the list: zz_capitals(): names correct_option_id',
+      'not on the list: zz_each_word(): names explanation_, fsrs_cards, question_comments, quiz_drafts, quiz_session_answers, quiz_session_progress, selected_option, student_responses',
+      'not on the list: zz_first(): names quiz_session_answers',
+      'not on the list: zz_new(): names quiz_session_answers',
+      'not on the list: zz_one_less(): names quiz_session_answers',
+      'not on the list: zz_one_more(): names quiz_session_answers, selected_option',
+      'not on the list: zz_visitor(): names quiz_session_answers',
+      'on the list, but gone: zz_none_left(): names quiz_session_answers',
+      'on the list, but gone: zz_one_less(): names quiz_session_answers, selected_option',
+      'on the list, but gone: zz_one_more(): names quiz_session_answers',
     ])
   })
 })
