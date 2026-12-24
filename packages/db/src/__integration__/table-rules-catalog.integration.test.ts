@@ -56,10 +56,12 @@ WITH found AS (
 )
 SELECT format('%s.%s: %s', relname, name, fault) FROM faults WHERE fault <> '';`
 
-/** A link that triggers check names each of them. */
 type KnownLink = { link: string; triggers?: [string, ...string[]] }
 
-/** The links from before R-ORG-07. A new line is for a link with a trigger only. */
+/** A link that triggers check names each of them. */
+type TriggerLink = { link: string; triggers: [string, ...string[]] }
+
+/** The links from before R-ORG-07. Closed: no new line. */
 const KNOWN_LINKS: KnownLink[] = [
   'audit_events (actor_id) -> users',
   'course_enrolments (enrolled_by) -> users',
@@ -101,7 +103,10 @@ const LINKS_TO_REPAIR: KnownLink[] = [
   { link: 'user_identity_changes (user_id) -> users' },
 ]
 
-const LISTED_LINKS = [...KNOWN_LINKS, ...LINKS_TO_REPAIR]
+/** A new link that triggers check, with the names of the triggers. */
+const LINKS_WITH_TRIGGERS: TriggerLink[] = []
+
+const LISTED_LINKS: KnownLink[] = [...KNOWN_LINKS, ...LINKS_TO_REPAIR, ...LINKS_WITH_TRIGGERS]
 
 /** The links between two organisation tables that do not pair `organization_id` with itself. */
 const OPEN_LINKS_SQL = `
@@ -312,7 +317,7 @@ ${OPEN_LINKS_SQL}`,
       partly: ['zz_tr_check_gone'],
     }
     const listed = names.map(
-      (name): KnownLink => ({
+      (name): TriggerLink => ({
         link: `zz_tr_link_${name} (a) -> zz_tr_trigger_parent`,
         triggers: [`zz_tr_check_${name}`, ...(second[name] ?? [])],
       }),
