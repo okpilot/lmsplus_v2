@@ -649,6 +649,81 @@ test('the review job checks out the current tip of the base branch', async () =>
   assert.ok(!text.includes('base.sha'), 'the workflow still names base.sha')
 })
 
+/** The lines of the step "Review" of the workflow. */
+function reviewStep(text) {
+  const at = text.indexOf('- name: Review\n')
+  assert.notEqual(at, -1, 'the workflow has no step "Review"')
+  return text
+    .slice(at)
+    .split(/\n {6}- /)[0]
+    .split('\n')
+}
+
+/** The words of the `claude_args` value of the step "Review", with their quotes removed. */
+async function reviewerArgs(text) {
+  const { readRunBody } = await import('../../.claude/hooks/ci-run-steps.mjs')
+  const lines = reviewStep(text)
+  const at = lines.findIndex((line) => /^\s*claude_args:/.test(line))
+  assert.notEqual(at, -1, 'the step "Review" has no claude_args')
+  const indent = lines[at].length - lines[at].trimStart().length
+  const rest = lines[at].trim().slice('claude_args:'.length)
+  const [body] = readRunBody(lines, at, indent, rest)
+  const value = body.filter((line) => !line.trim().startsWith('#')).join(' ')
+  const words = value.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) ?? []
+  return words.map((word) => word.replace(/"([^"]*)"|'([^']*)'/g, '$1$2'))
+}
+
+/** Every value given to one of `flags`, as `--flag value …` or `--flag=value`. */
+function valuesOf(args, ...flags) {
+  const values = []
+  let wanted = false
+  for (const arg of args) {
+    if (arg.startsWith('--')) {
+      const [flag, ...inline] = arg.split('=')
+      wanted = flags.includes(flag)
+      if (wanted && inline.length > 0) values.push(inline.join('='))
+    } else if (wanted) values.push(arg)
+  }
+  return values
+}
+
+/** The tool names of list values; a scope in parentheses stays on its name. */
+const toolsOf = (values) => values.flatMap((v) => v.match(/[^,\s(]+(\([^)]*\))?/g) ?? [])
+
+test('the reviewer is refused every tool call that needs approval', async () => {
+  const args = await reviewerArgs(await readFile(WORKFLOW, 'utf8'))
+  assert.deepEqual(valuesOf(args, '--permission-mode'), ['dontAsk'])
+})
+
+test('the reviewer is denied the shell and every tool that writes a file', async () => {
+  const args = await reviewerArgs(await readFile(WORKFLOW, 'utf8'))
+  const denied = toolsOf(valuesOf(args, '--disallowedTools', '--disallowed-tools'))
+  const allowedToRun = ['Bash', 'Write', 'Edit', 'NotebookEdit'].filter((t) => !denied.includes(t))
+  assert.deepEqual(allowedToRun, [], `not denied as a whole: ${allowedToRun.join(', ')}`)
+})
+
+test('the reviewer is granted its read tools and its four pull request tools, and no other', async () => {
+  const text = await readFile(WORKFLOW, 'utf8')
+  const args = await reviewerArgs(text)
+  const granted = new Set(toolsOf(valuesOf(args, '--allowedTools', '--allowed-tools')))
+  assert.deepEqual([...granted].sort(), [
+    'Glob',
+    'Grep',
+    'Read',
+    'mcp__github__create_and_submit_pull_request_review',
+    'mcp__github__get_pull_request_diff',
+    'mcp__github__get_pull_request_files',
+    'mcp__github_inline_comment__create_inline_comment',
+  ])
+  for (const settings of valuesOf(args, '--settings')) {
+    assert.equal(JSON.parse(settings).permissions?.allow, undefined, 'the settings grant a tool')
+  }
+  assert.ok(
+    !reviewStep(text).some((line) => /^ {10}settings:/.test(line)),
+    'the step "Review" has a settings input',
+  )
+})
+
 test('a comment verdict over an unread file fails with no extra warning', async () => {
   const index = 'not-fetched "big.bin" — http 404\ncomplete\n'
   const run = await runProgram({ pages: [[review()]], index })
