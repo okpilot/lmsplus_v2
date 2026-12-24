@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { linesOf, listMismatches } from './catalog-lines'
+import { linesOf, listMismatches, quoted, stored } from './catalog-lines'
+import { NAMED_TABLES, personOwnedSql, USER_TABLES } from './person-owned-tables'
 
 const LIVE_CALLER = '( SELECT private.is_active_user() AS is_active_user)'
-
-/** Person-owned tables that no owner column shows. */
-const NAMED_TABLES = ['quiz_session_answers', 'users']
-
-/** A foreign key to the `id` of one of these tables shows an owner column. */
-const USER_TABLES = ['public.users', 'auth.users']
 
 type KnownRule = { table: string; expression: string }
 
@@ -32,29 +27,10 @@ const KNOWN_RULES: KnownRule[] = [
   },
 ]
 
-const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`
-const stored = (column: string) => `btrim(regexp_replace(${column}, '\\s+', ' ', 'g'))`
-
-/** A column whose name ends in `_by` names who did an action, not the owner. */
-const ownerKeySql = (userTables: string[]) => `
-      SELECT FROM pg_constraint k CROSS JOIN LATERAL unnest(k.conkey, k.confkey) pair(col, ref)
-      JOIN pg_attribute own ON own.attrelid = k.conrelid AND own.attnum = pair.col
-      JOIN pg_attribute target ON target.attrelid = k.confrelid AND target.attnum = pair.ref
-      WHERE k.conrelid = c.oid AND k.contype = 'f' AND target.attname = 'id'
-        AND k.confrelid IN (${userTables.map((name) => `${quoted(name)}::regclass`).join(', ')})
-        AND own.attname NOT LIKE '%\\_by'`
-
 const liveCallerSql = (known: KnownRule[], namedTables: string[], userTables: string[]) => `
-WITH known(name, expression) AS (
+WITH RECURSIVE known(name, expression) AS (
   VALUES ${known.map((k) => `(${quoted(k.table)}, ${quoted(k.expression)})`).join(', ')}
-), person AS (
-  SELECT c.oid, c.relname::text AS name FROM pg_class c
-  WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
-    AND (c.relname IN (${namedTables.map(quoted).join(', ')}) OR EXISTS (
-      SELECT FROM pg_attribute a WHERE a.attrelid = c.oid
-        AND a.attname IN ('student_id', 'user_id', 'actor_id', 'author_id')
-        AND a.attnum > 0 AND NOT a.attisdropped) OR EXISTS (${ownerKeySql(userTables)}))
-), open_to AS (
+), ${personOwnedSql(namedTables, userTables)}, open_to AS (
   SELECT p.name, r.role FROM person p CROSS JOIN unnest(ARRAY['anon', 'authenticated']) r(role)
   WHERE has_any_column_privilege(r.role, p.oid, 'SELECT')
 ), unguarded AS (
@@ -161,7 +137,9 @@ CREATE TABLE public.zz_live_parted (id int, user_id uuid) PARTITION BY LIST (id)
 REVOKE ALL ON public.zz_live_parted FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.zz_live_parted TO authenticated;
 ${readable('zz_live_student', 'student_id')}
-CREATE TABLE public.zz_people (id uuid PRIMARY KEY, organization_id uuid, UNIQUE (id, organization_id));
+CREATE TABLE public.zz_people (id uuid PRIMARY KEY, organization_id uuid, code text UNIQUE,
+  UNIQUE (id, organization_id));
+REVOKE ALL ON public.zz_people FROM PUBLIC, anon, authenticated;
 CREATE TABLE public.zz_accounts (id uuid PRIMARY KEY);
 ${readable('zz_live_key', 'invigilator_id')}
 ALTER TABLE public.zz_live_key ADD FOREIGN KEY (invigilator_id) REFERENCES public.zz_people (id);
@@ -172,6 +150,25 @@ ALTER TABLE public.zz_live_by_key ADD FOREIGN KEY (created_by) REFERENCES public
 ${readable('zz_live_by_pair', 'created_by')}
 ALTER TABLE public.zz_live_by_pair ADD organization_id uuid,
   ADD FOREIGN KEY (created_by, organization_id) REFERENCES public.zz_people (id, organization_id);
+${readable('zz_live_people_code', 'other_id')}
+ALTER TABLE public.zz_live_people_code ADD code text REFERENCES public.zz_people (code);
+${table('zz_live_parent')}
+ALTER TABLE public.zz_live_parent ADD organization_id uuid, ADD PRIMARY KEY (id),
+  ADD UNIQUE (id, organization_id), ADD previous_id int REFERENCES public.zz_live_parent (id);
+${readable('zz_live_child', 'other_id')}
+ALTER TABLE public.zz_live_child ADD PRIMARY KEY (id),
+  ADD parent_id int REFERENCES public.zz_live_parent (id);
+${readable('zz_live_grandchild', 'other_id')}
+ALTER TABLE public.zz_live_grandchild ADD child_id int REFERENCES public.zz_live_child (id);
+CREATE TABLE private.zz_live_child_private (user_id uuid,
+  parent_id int REFERENCES public.zz_live_parent (id));
+GRANT SELECT ON private.zz_live_child_private TO authenticated;
+${readable('zz_live_child_by', 'other_id')}
+ALTER TABLE public.zz_live_child_by ADD checked_by int REFERENCES public.zz_live_parent (id);
+${readable('zz_live_child_by_pair', 'other_id')}
+ALTER TABLE public.zz_live_child_by_pair ADD checked_by int, ADD organization_id uuid,
+  ADD FOREIGN KEY (checked_by, organization_id)
+    REFERENCES public.zz_live_parent (id, organization_id);
 ${readable('zz_live_actor', 'actor_id')}
 ${readable('zz_live_author', 'author_id')}
 ${readable('zz_live_named', 'other_id')}
@@ -185,7 +182,7 @@ ${liveCallerSql(
     { table: 'zz_live_removed', expression: '(id > 0)' },
     { table: 'zz_live_unruled', expression: '(id > 0)' },
   ],
-  [...NAMED_TABLES, 'zz_live_named'],
+  [...NAMED_TABLES, 'zz_live_named', 'zz_people'],
   ['public.zz_people', 'public.zz_accounts'],
 )}`)
 
@@ -193,6 +190,8 @@ ${liveCallerSql(
       'zz_live_actor: a client can read it without a live-caller test',
       'zz_live_author: a client can read it without a live-caller test',
       'zz_live_changed: its read rule is not the listed one',
+      'zz_live_child: a client can read it without a live-caller test',
+      'zz_live_grandchild: a client can read it without a live-caller test',
       'zz_live_key: a client can read it without a live-caller test',
       'zz_live_named: a client can read it without a live-caller test',
       'zz_live_no_rule: a client can read it without a live-caller test',

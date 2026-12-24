@@ -1,0 +1,287 @@
+import { describe, expect, it } from 'vitest'
+import { linesOf, linesOfEach, listMismatches } from './catalog-lines'
+
+const NO_PRIMARY_KEY_SQL = `
+SELECT c.relname FROM pg_class c
+WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+  AND NOT EXISTS (SELECT FROM pg_constraint k WHERE k.conrelid = c.oid AND k.contype = 'p');`
+
+/**
+ * The tables from before R-MODEL-02. A line only goes away. A new line is for a link table with a
+ * natural key only.
+ */
+const STANDARD_COLUMN_DIFFERENCES = [
+  'course_enrolments.created_at: missing',
+  'easa_subjects.created_at: missing',
+  'easa_subtopics.created_at: missing',
+  'easa_topics.created_at: missing',
+  'exam_config_distributions.created_at: missing',
+  'exam_sitting_candidates.created_at: missing',
+  'exam_sitting_entries.created_at: missing',
+  'flagged_questions.created_at: missing',
+  'flagged_questions.id: missing',
+  'fsrs_cards.created_at: missing',
+  'internal_exam_codes.created_at: missing',
+  'quiz_session_answers.created_at: missing',
+  'quiz_session_progress.created_at: missing',
+  'quiz_session_progress.id: missing',
+  'student_group_members.created_at: missing',
+  // The id comes from `auth.users`.
+  'users.id: no default',
+]
+
+const STANDARD_COLUMNS_SQL = `
+WITH found AS (
+  SELECT c.relname, s.name, a.attnum, a.atttypid, a.attnotnull,
+    pg_get_expr(d.adbin, d.adrelid) AS standard_value,
+    EXISTS (SELECT FROM pg_constraint k WHERE k.conrelid = c.oid AND k.contype = 'p'
+            AND k.conkey = ARRAY[a.attnum]) AS is_key
+  FROM pg_class c CROSS JOIN (VALUES ('id'), ('created_at')) s(name)
+  LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = s.name
+  LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
+  WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+), faults AS (
+  SELECT relname, name, CASE
+    WHEN attnum IS NULL THEN 'missing'
+    WHEN name = 'id' THEN concat_ws(', ',
+      CASE WHEN atttypid <> 'uuid'::regtype THEN 'not uuid' END,
+      CASE WHEN NOT is_key THEN 'not the whole primary key' END,
+      CASE WHEN standard_value IS NULL THEN 'no default' END)
+    ELSE concat_ws(', ',
+      CASE WHEN atttypid <> 'timestamptz'::regtype THEN 'not timestamptz' END,
+      CASE WHEN NOT attnotnull THEN 'can be NULL' END,
+      CASE WHEN standard_value IS DISTINCT FROM 'now()' THEN 'default is not now()' END)
+    END AS fault
+  FROM found
+)
+SELECT format('%s.%s: %s', relname, name, fault) FROM faults WHERE fault <> '';`
+
+/** A link that a trigger checks names the trigger. */
+type KnownLink = { link: string; trigger?: string }
+
+/** The links from before R-ORG-07. A new line is for a link with a trigger only. */
+const KNOWN_LINKS: KnownLink[] = [
+  'audit_events (actor_id) -> users',
+  'course_enrolments (enrolled_by) -> users',
+  'course_enrolments (user_id) -> users',
+  'exam_attempt_notes (author_id) -> users',
+  'exam_attempt_notes (edited_by) -> users',
+  'exam_attempt_notes (session_id) -> quiz_sessions',
+  'exam_attempt_notes (student_id) -> users',
+  'exam_sitting_candidates (user_id) -> users',
+  'exam_sitting_entries (admitted_by) -> users',
+  'exam_sitting_entries (id_checked_by) -> users',
+  'exam_sitting_entries (user_id) -> users',
+  'exam_sitting_incidents (author_id) -> users',
+  'exam_sitting_incidents (edited_by) -> users',
+  'exam_sittings (closed_by) -> users',
+  'exam_sittings (created_by) -> users',
+  'exam_sittings (invigilator_id) -> users',
+  'exam_sittings (started_by) -> users',
+  'internal_exam_codes (consumed_session_id) -> quiz_sessions',
+  'internal_exam_codes (issued_by) -> users',
+  'internal_exam_codes (student_id) -> users',
+  'internal_exam_codes (voided_by) -> users',
+  'question_banks (created_by) -> users',
+  'questions (bank_id) -> question_banks',
+  'questions (created_by) -> users',
+  'quiz_drafts (student_id) -> users',
+  'quiz_sessions (student_id) -> users',
+  'student_group_members (added_by) -> users',
+  'student_group_members (user_id) -> users',
+  'student_groups (created_by) -> users',
+  'student_responses (question_id) -> questions',
+  'student_responses (session_id) -> quiz_sessions',
+  'student_responses (student_id) -> users',
+  'user_identity_changes (changed_by) -> users',
+  'user_identity_changes (user_id) -> users',
+].map((link) => ({ link }))
+
+/** The links between two organisation tables that do not pair `organization_id` with itself. */
+const OPEN_LINKS_SQL = `
+WITH links AS (
+  SELECT k.conrelid, k.confrelid,
+    string_agg(own.attname, ', ' ORDER BY pair.position) AS columns,
+    bool_or(own.attname = 'organization_id' AND target.attname = 'organization_id') AS in_one
+  FROM pg_constraint k
+  CROSS JOIN LATERAL unnest(k.conkey, k.confkey) WITH ORDINALITY pair(col, ref, position)
+  JOIN pg_attribute own ON own.attrelid = k.conrelid AND own.attnum = pair.col
+  JOIN pg_attribute target ON target.attrelid = k.confrelid AND target.attnum = pair.ref
+  WHERE k.contype = 'f'
+  GROUP BY k.oid, k.conrelid, k.confrelid
+), organisation_tables AS (
+  SELECT c.oid, c.relname FROM pg_class c
+  JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'organization_id'
+  WHERE c.relnamespace = 'public'::regnamespace
+)
+SELECT format('%s (%s) -> %s', child.relname, l.columns, parent.relname)
+FROM links l JOIN organisation_tables child ON child.oid = l.conrelid
+JOIN organisation_tables parent ON parent.oid = l.confrelid
+WHERE NOT l.in_one AND l.columns <> 'deleted_by';`
+
+/** The triggers that run in an ordinary session, each as `table.trigger`. */
+const ACTIVE_TRIGGERS_SQL = `
+SELECT format('%s.%s', c.relname, t.tgname)
+FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+WHERE c.relnamespace = 'public'::regnamespace AND t.tgenabled IN ('O', 'A');`
+
+const linkFaults = ([links, triggers]: string[][], known: KnownLink[]) => [
+  ...listMismatches(
+    links,
+    known.map((k) => k.link),
+  ),
+  ...known
+    .filter((k) => k.trigger && !triggers?.includes(`${k.link.split(' ')[0]}.${k.trigger}`))
+    .map((k) => `no active trigger ${k.trigger}: ${k.link}`),
+]
+
+describe('primary keys of the tables in public', () => {
+  it('exist on every table', () => {
+    expect(linesOf(NO_PRIMARY_KEY_SQL)).toEqual([])
+  })
+
+  it('are reported when a table or a partitioned table has none', () => {
+    const lines = linesOf(`
+CREATE TABLE public.zz_tr_keyed (a int, b int, PRIMARY KEY (a, b));
+CREATE TABLE public.zz_tr_no_key (id int);
+CREATE TABLE public.zz_tr_unique_only (id int NOT NULL UNIQUE);
+CREATE TABLE public.zz_tr_parted (id int) PARTITION BY LIST (id);
+CREATE TABLE private.zz_tr_no_key (id int);
+CREATE VIEW public.zz_tr_view AS SELECT 1 AS id;
+${NO_PRIMARY_KEY_SQL}`)
+
+    expect(lines).toEqual(['zz_tr_no_key', 'zz_tr_parted', 'zz_tr_unique_only'])
+  })
+})
+
+describe('id and creation time of the tables in public', () => {
+  it('have the standard form, or are a listed difference', () => {
+    expect(listMismatches(linesOf(STANDARD_COLUMNS_SQL), STANDARD_COLUMN_DIFFERENCES)).toEqual([])
+  })
+
+  it('are reported for each difference, and when a listed one is gone', () => {
+    const id = 'id uuid PRIMARY KEY DEFAULT gen_random_uuid()'
+    const time = 'created_at timestamptz NOT NULL DEFAULT now()'
+    const found = linesOf(`
+CREATE TABLE public.zz_tr_standard (${id}, ${time});
+CREATE TABLE public.zz_tr_missing (a int PRIMARY KEY);
+CREATE TABLE public.zz_tr_dropped (${id}, ${time});
+ALTER TABLE public.zz_tr_dropped DROP COLUMN created_at;
+CREATE TABLE public.zz_tr_id_type (id text PRIMARY KEY DEFAULT 'a', ${time});
+CREATE TABLE public.zz_tr_id_no_key (id uuid DEFAULT gen_random_uuid(), ${time});
+CREATE TABLE public.zz_tr_id_part (id uuid DEFAULT gen_random_uuid(), a int, ${time},
+  PRIMARY KEY (id, a));
+CREATE TABLE public.zz_tr_id_no_default (id uuid PRIMARY KEY, ${time});
+CREATE TABLE public.zz_tr_time_type (${id}, created_at timestamp NOT NULL DEFAULT now());
+CREATE TABLE public.zz_tr_time_null (${id}, created_at timestamptz DEFAULT now());
+CREATE TABLE public.zz_tr_time_no_default (${id}, created_at timestamptz NOT NULL);
+CREATE TABLE public.zz_tr_time_fixed (${id},
+  created_at timestamptz NOT NULL DEFAULT '2026-01-01 00:00:00+00');
+CREATE TABLE public.zz_tr_columns_parted (id uuid, ${time}) PARTITION BY LIST (id);
+CREATE VIEW public.zz_tr_columns_view AS SELECT 1 AS id;
+CREATE TABLE private.zz_tr_columns (a int);
+${STANDARD_COLUMNS_SQL}`)
+
+    expect(
+      listMismatches(found, [...STANDARD_COLUMN_DIFFERENCES, 'zz_tr_standard.id: missing']),
+    ).toEqual([
+      'not on the list: zz_tr_columns_parted.id: not the whole primary key, no default',
+      'not on the list: zz_tr_dropped.created_at: missing',
+      'not on the list: zz_tr_id_no_default.id: no default',
+      'not on the list: zz_tr_id_no_key.id: not the whole primary key',
+      'not on the list: zz_tr_id_part.id: not the whole primary key',
+      'not on the list: zz_tr_id_type.id: not uuid',
+      'not on the list: zz_tr_missing.created_at: missing',
+      'not on the list: zz_tr_missing.id: missing',
+      'not on the list: zz_tr_time_fixed.created_at: default is not now()',
+      'not on the list: zz_tr_time_no_default.created_at: default is not now()',
+      'not on the list: zz_tr_time_null.created_at: can be NULL',
+      'not on the list: zz_tr_time_type.created_at: not timestamptz',
+      'on the list, but gone: zz_tr_standard.id: missing',
+    ])
+  })
+})
+
+describe('links between two organisation tables', () => {
+  it('stay inside one organisation by their key, or are a listed link', () => {
+    expect(linkFaults(linesOfEach(OPEN_LINKS_SQL, ACTIVE_TRIGGERS_SQL), KNOWN_LINKS)).toEqual([])
+  })
+
+  it('are reported when the key does not pair the organisation, or when a listed one is gone', () => {
+    const child = (name: string, columns: string, key: string, target: string) => `
+CREATE TABLE public.zz_tr_${name} (organization_id uuid, ${columns},
+  FOREIGN KEY (${key}) REFERENCES ${target});`
+    const parent = 'public.zz_tr_parent'
+    const found = linesOfEach(
+      `
+CREATE TABLE public.zz_tr_parent (id uuid PRIMARY KEY, organization_id uuid, home_id uuid,
+  UNIQUE (id, organization_id), UNIQUE (organization_id, home_id), UNIQUE (id, home_id));
+CREATE TABLE public.zz_tr_shared (id uuid PRIMARY KEY);
+CREATE TABLE private.zz_tr_hidden (id uuid PRIMARY KEY, organization_id uuid);
+${child('pair', 'a uuid', 'a, organization_id', `${parent} (id, organization_id)`)}
+${child('to_shared', 'a uuid', 'a', 'public.zz_tr_shared (id)')}
+${child('to_private', 'a uuid', 'a', 'private.zz_tr_hidden (id)')}
+${child('deleted_by', 'deleted_by uuid', 'deleted_by', `${parent} (id)`)}
+CREATE TABLE public.zz_tr_no_organisation (a uuid REFERENCES ${parent} (id));
+${child('single', 'a uuid', 'a', `${parent} (id)`)}
+${child('crossed', 'a uuid', 'organization_id, a', `${parent} (id, home_id)`)}
+${child('swapped', 'a uuid', 'a, organization_id', `${parent} (organization_id, home_id)`)}
+${child('deleted_by_pair', 'deleted_by uuid, a uuid', 'deleted_by, a', `${parent} (id, home_id)`)}
+CREATE TABLE public.zz_tr_link_parted (organization_id uuid, a uuid REFERENCES ${parent} (id))
+  PARTITION BY LIST (a);
+${OPEN_LINKS_SQL}`,
+      ACTIVE_TRIGGERS_SQL,
+    )
+
+    expect(
+      linkFaults(found, [...KNOWN_LINKS, { link: 'zz_tr_removed (a) -> zz_tr_parent' }]),
+    ).toEqual([
+      'not on the list: zz_tr_crossed (organization_id, a) -> zz_tr_parent',
+      'not on the list: zz_tr_deleted_by_pair (deleted_by, a) -> zz_tr_parent',
+      'not on the list: zz_tr_link_parted (a) -> zz_tr_parent',
+      'not on the list: zz_tr_single (a) -> zz_tr_parent',
+      'not on the list: zz_tr_swapped (a, organization_id) -> zz_tr_parent',
+      'on the list, but gone: zz_tr_removed (a) -> zz_tr_parent',
+    ])
+  })
+
+  it('are reported when the trigger that a listed link names is absent, on another table or off', () => {
+    const names = ['on', 'always', 'off', 'replica', 'absent', 'elsewhere', 'schema']
+    const child = (name: string) => `
+CREATE TABLE public.zz_tr_link_${name} (organization_id uuid,
+  a uuid REFERENCES public.zz_tr_trigger_parent (id));`
+    const trigger = (name: string, table = name) => `
+CREATE TRIGGER zz_tr_check_${name} BEFORE UPDATE ON public.zz_tr_link_${table}
+  FOR EACH ROW EXECUTE FUNCTION suppress_redundant_updates_trigger();`
+    const found = linesOfEach(
+      `
+CREATE TABLE public.zz_tr_trigger_parent (id uuid PRIMARY KEY, organization_id uuid);
+${names.map(child).join('')}
+${trigger('on')}
+${trigger('always')}
+ALTER TABLE public.zz_tr_link_always ENABLE ALWAYS TRIGGER zz_tr_check_always;
+${trigger('off')}
+ALTER TABLE public.zz_tr_link_off DISABLE TRIGGER zz_tr_check_off;
+${trigger('replica')}
+ALTER TABLE public.zz_tr_link_replica ENABLE REPLICA TRIGGER zz_tr_check_replica;
+${trigger('elsewhere', 'on')}
+CREATE TABLE private.zz_tr_link_schema (a uuid);
+CREATE TRIGGER zz_tr_check_schema BEFORE UPDATE ON private.zz_tr_link_schema
+  FOR EACH ROW EXECUTE FUNCTION suppress_redundant_updates_trigger();
+${OPEN_LINKS_SQL}`,
+      ACTIVE_TRIGGERS_SQL,
+    )
+    const listed = names.map((name) => ({
+      link: `zz_tr_link_${name} (a) -> zz_tr_trigger_parent`,
+      trigger: `zz_tr_check_${name}`,
+    }))
+
+    expect(linkFaults(found, [...KNOWN_LINKS, ...listed])).toEqual([
+      'no active trigger zz_tr_check_off: zz_tr_link_off (a) -> zz_tr_trigger_parent',
+      'no active trigger zz_tr_check_replica: zz_tr_link_replica (a) -> zz_tr_trigger_parent',
+      'no active trigger zz_tr_check_absent: zz_tr_link_absent (a) -> zz_tr_trigger_parent',
+      'no active trigger zz_tr_check_elsewhere: zz_tr_link_elsewhere (a) -> zz_tr_trigger_parent',
+      'no active trigger zz_tr_check_schema: zz_tr_link_schema (a) -> zz_tr_trigger_parent',
+    ])
+  })
+})

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { psql } from './psql'
+import { linesOfEach } from './catalog-lines'
 
 /** The columns that hold the correct answer, or let a reader work it out (R-ASSESS-02). */
 const KEY_COLUMNS = [
@@ -59,20 +59,6 @@ FROM (SELECT attname::text FROM pg_attribute
       WHERE attrelid = '${table}'::regclass AND attnum > 0 AND NOT attisdropped) a
 FULL JOIN unnest(${textArray([...KEY_COLUMNS, ...OTHER_COLUMNS])}) l(name) ON l.name = a.attname
 WHERE a.attname IS NULL OR l.name IS NULL;`
-
-const SEPARATOR = '=== next ==='
-
-/** Runs the SQL texts in one transaction, takes it back, and gives the sorted lines of each text. */
-function linesOfEach(...sqlTexts: string[]): string[][] {
-  const { out, err } = psql(`
-BEGIN;
-SET LOCAL lock_timeout = '5s';
-SET LOCAL statement_timeout = '60s';
-${sqlTexts.join(`\nSELECT '${SEPARATOR}';\n`)}
-ROLLBACK;`)
-  if (err) throw new Error(`catalog query failed: ${err}`)
-  return out.split(SEPARATOR).map((part) => part.split('\n').filter(Boolean).sort())
-}
 
 describe('answer key columns of questions', () => {
   it('cannot be read by a visitor or a signed-in user', () => {

@@ -28,6 +28,17 @@ function apiSchemaLines(toml: string): string[] {
 
 const CONFIG = join(__dirname, '../../../../supabase/config.toml')
 
+/** A `[remotes]` entry changes the configuration of a hosted project. */
+const remoteLines = (toml: string) =>
+  toml.split('\n').filter((line) => line.includes('remotes') && !line.trim().startsWith('#'))
+
+/** Gives the name only, because the value of a setting can be a secret. */
+const API_SETTINGS_SQL = `
+SELECT format('%s sets %s', coalesce(r.rolname, 'the database'), split_part(setting, '=', 1))
+FROM pg_db_role_setting s CROSS JOIN unnest(s.setconfig) setting
+LEFT JOIN pg_roles r ON r.oid = s.setrole
+WHERE setting ~* 'pgrst';`
+
 const PROFILE_COLUMNS = [
   'authenticated can update date_of_birth',
   'authenticated can update full_name',
@@ -156,6 +167,50 @@ describe('schemas that the API exposes', () => {
   ])('are reported with %s', (_case, toml, found) => {
     expect(apiSchemaLines(toml)).toEqual(found)
     expect(found).not.toEqual(EXPOSED_SCHEMAS)
+  })
+})
+
+describe('settings that can change the exposed schemas', () => {
+  it('are in no section for a hosted project', () => {
+    expect(remoteLines(readFileSync(CONFIG, 'utf8'))).toEqual([])
+  })
+
+  it.each([
+    ['a section header', '[remotes.live.api]\nschemas = ["private"]', ['[remotes.live.api]']],
+    ['a dotted key', 'remotes.live.api.enabled = true', ['remotes.live.api.enabled = true']],
+    [
+      'an inline table',
+      'remotes = { live = { project_id = "a" } }',
+      ['remotes = { live = { project_id = "a" } }'],
+    ],
+  ])('are reported in %s', (_case, toml, found) => {
+    expect(remoteLines(toml)).toEqual(found)
+  })
+
+  it('are not reported in a commented line', () => {
+    expect(remoteLines('[api]\n  # [remotes.live.api]')).toEqual([])
+  })
+
+  it('are in no setting of the database or of a role', () => {
+    expect(linesOf(API_SETTINGS_SQL)).toEqual([])
+  })
+
+  it('are reported for a role, for a role in one database and for the database', () => {
+    const lines = linesOf(`
+CREATE ROLE zz_rights_role;
+ALTER ROLE zz_rights_role SET pgrst.db_schemas = 'public, private';
+CREATE ROLE zz_rights_local;
+ALTER ROLE zz_rights_local IN DATABASE postgres SET pgrst.db_schemas = 'private';
+CREATE ROLE zz_rights_other;
+ALTER ROLE zz_rights_other SET statement_timeout = '3s';
+ALTER DATABASE postgres SET application_name = 'pgrst';
+${API_SETTINGS_SQL}`)
+
+    expect(lines).toEqual([
+      'the database sets application_name',
+      'zz_rights_local sets pgrst.db_schemas',
+      'zz_rights_role sets pgrst.db_schemas',
+    ])
   })
 })
 

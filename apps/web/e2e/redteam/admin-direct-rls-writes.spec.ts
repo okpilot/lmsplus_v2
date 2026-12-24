@@ -9,9 +9,11 @@
  *       `question_comments_delete_admin` has no `deleted_at` term.
  *       CONTROL: the same row, not soft-deleted.
  *   TK: a deactivated admin with a token from before the deactivation deletes a comment and updates
- *       a question and a subject. The SELECT rules hide the three rows from the deactivated admin, so
- *       TK does not show that the write rules refuse on their own.
- *       CONTROL: the same token does each write before the deactivation.
+ *       a question and a subject. The SELECT rules hide the three rows from the deactivated admin.
+ *       The admin also inserts a subject with a code that exists. An insert with no row back does not
+ *       use the SELECT rules, so its refusal comes from the write rule.
+ *       CONTROL: the same token does each write before the deactivation. The insert then passes the
+ *       write rule and stops at the unique code.
  *
  * Hermetic: comments carry the marker as body. The TK updates write the stored value again. The TK
  * admin is a throwaway user and stays soft-deleted between runs.
@@ -31,6 +33,8 @@ const THROWAWAY_EMAIL = 'redteam-tk-deactivated-admin@lmsplus.local'
 const THROWAWAY_PASSWORD = 'redteam-tk-deactivated-admin-2026!'
 /** `safeupdate`: a DELETE without a WHERE clause. */
 const NO_WHERE_CLAUSE = '21000'
+const DUPLICATE_VALUE = '23505'
+const REFUSED_BY_ROW_RULE = '42501'
 
 test.describe('Red Team: admin direct row rule writes (TJ, TK, U)', () => {
   test.setTimeout(120_000)
@@ -43,7 +47,7 @@ test.describe('Red Team: admin direct row rule writes (TJ, TK, U)', () => {
   let throwawayId: string
   let victimId: string
   let question: { id: string; difficulty: string; subject_id: string }
-  let subjectName: string
+  let subject: { code: string; name: string; short: string; sort_order: number }
 
   const seedComment = async (deletedAt: string | null = null): Promise<string> => {
     const { data, error } = await service
@@ -94,11 +98,11 @@ test.describe('Red Team: admin direct row rule writes (TJ, TK, U)', () => {
     question = q
     const { data: s, error: sErr } = await service
       .from('easa_subjects')
-      .select('name')
+      .select('code, name, short, sort_order')
       .eq('id', q.subject_id)
       .single()
     if (sErr || !s) throw new Error(`subject: ${sErr?.message}`)
-    subjectName = s.name
+    subject = s
 
     const own = await seedRedTeamAdmin()
     orgAdmin = await createAuthenticatedClient(own.email, own.password)
@@ -170,24 +174,30 @@ test.describe('Red Team: admin direct row rule writes (TJ, TK, U)', () => {
         .update({ difficulty: question.difficulty })
         .eq('id', question.id)
         .select('id')
-      const subject = await client
+      const subjectEdit = await client
         .from('easa_subjects')
-        .update({ name: subjectName })
+        .update({ name: subject.name })
         .eq('id', question.subject_id)
         .select('id')
-      for (const r of [comment, edit, subject]) expect(r.error).toBeNull()
+      for (const r of [comment, edit, subjectEdit]) expect(r.error).toBeNull()
       return {
         comment: comment.data?.length,
         question: edit.data?.length,
-        subject: subject.data?.length,
+        subject: subjectEdit.data?.length,
       }
     }
 
+    // No `.select()`: the request asks for no row back.
+    const insertErrorCode = async () =>
+      (await client.from('easa_subjects').insert(subject)).error?.code
+
     expect(await changedRows(await seedComment())).toEqual({ comment: 1, question: 1, subject: 1 })
+    expect(await insertErrorCode()).toBe(DUPLICATE_VALUE)
 
     await setThrowawayDeleted(new Date().toISOString())
     const survivor = await seedComment()
     expect(await changedRows(survivor)).toEqual({ comment: 0, question: 0, subject: 0 })
+    expect(await insertErrorCode()).toBe(REFUSED_BY_ROW_RULE)
     expect(await commentExists(survivor)).toBe(true)
   })
 })
