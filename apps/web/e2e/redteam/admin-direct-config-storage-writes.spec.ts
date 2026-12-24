@@ -1,8 +1,10 @@
 /**
  * Red Team Spec: direct writes by an admin to exam configurations and stored files.
- *   TL: a deactivated admin with a token from before the deactivation uploads, overwrites and
+ *   TL: a deactivated admin with a token from before the deactivation uploads, overwrites, moves and
  *       deletes a file of the own organisation. Signed-in users can read each file of the store, so
- *       the write rules `question_images_admin_*` are the only row rules that refuse.
+ *       the SELECT rule of the store does not refuse: the write rules `question_images_admin_*` do.
+ *       The overwrite is an upsert, and the INSERT rule refuses it first. The move is the write that
+ *       reaches the UPDATE rule.
  *       CONTROL: the same token does each write before the deactivation.
  *   TM: an admin of another organisation adds an exam configuration to this organisation, and adds
  *       and deletes a distribution by the id of a configuration of this organisation. The
@@ -11,6 +13,15 @@
  *       CONTROL: an admin of this organisation passes each rule.
  *   TN: a deactivated admin with an old token does the writes of TM in the own organisation.
  *       CONTROL: the same token passes each rule before the deactivation.
+ *   Limits of TM and TN: the refused delete (TM, TN) and the refused move of a configuration (TM)
+ *       also need the SELECT rule, which has the same organisation and role test. The row rules of
+ *       `exam_configs` also apply inside the sub-select of the INSERT rule of the distributions, so
+ *       the same is true for the refused insert of a distribution (TM, TN).
+ *       `packages/db/src/__integration__/row-rules.known.ts` holds these rules: DELETE and INSERT of
+ *       the distributions, and WITH CHECK of the UPDATE of the configurations.
+ *   Limit of TL and TN: the organisation test of these write rules also refuses a deactivated admin,
+ *       because the SELECT rule of `users` hides the own row. `row-rules.known.ts` holds the role
+ *       test.
  *
  * Hermetic: each test makes its own configuration and files. The throwaway admin stays soft-deleted
  * between runs.
@@ -19,6 +30,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { deleteExamConfigDistributions } from '../helpers/exam-config-cleanup'
 import { getAdminClient } from '../helpers/supabase'
 import { createAuthenticatedClient } from './helpers/redteam-client'
 import { upsertUser } from './helpers/seed-core'
@@ -160,6 +172,9 @@ test.describe('Red Team: admin direct configuration and stored file writes (TL, 
       .from(BUCKET)
       .upload(path, new Blob([text], { type: 'image/png' }), { contentType: 'image/png', upsert })
 
+  const move = (client: SupabaseClient, from: string, to: string) =>
+    client.storage.from(BUCKET).move(from, to)
+
   /** The text of the file, or null when the store has no such file. */
   const content = async (path: string): Promise<string | null> => {
     const [folder, name] = path.split('/')
@@ -205,6 +220,11 @@ test.describe('Red Team: admin direct configuration and stored file writes (TL, 
   test.afterEach(async () => {
     const errors: string[] = []
     try {
+      await deleteExamConfigDistributions([...configIds])
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+    try {
       await removeConfigs([...configIds])
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e))
@@ -233,8 +253,12 @@ test.describe('Red Team: admin direct configuration and stored file writes (TL, 
     expect(await content(path)).toBe('first')
     expect((await upload(client, path, 'second', true)).error).toBeNull()
     expect(await content(path)).toBe('second')
-    expect((await client.storage.from(BUCKET).remove([path])).error).toBeNull()
+    const moved = newPath()
+    expect((await move(client, path, moved)).error).toBeNull()
     expect(await content(path)).toBeNull()
+    expect(await content(moved)).toBe('second')
+    expect((await client.storage.from(BUCKET).remove([moved])).error).toBeNull()
+    expect(await content(moved)).toBeNull()
 
     const survivor = newPath()
     expect((await upload(service, survivor, 'original')).error).toBeNull()
@@ -248,6 +272,10 @@ test.describe('Red Team: admin direct configuration and stored file writes (TL, 
     expect((await upload(client, added, 'forged')).error).not.toBeNull()
     expect(await content(added)).toBeNull()
     expect((await upload(client, survivor, 'forged', true)).error).not.toBeNull()
+    const target = newPath()
+    expect((await move(client, survivor, target)).error).not.toBeNull()
+    expect(await content(target)).toBeNull()
+    expect(await content(survivor)).toBe('original')
     await client.storage.from(BUCKET).remove([survivor])
     expect(await content(survivor)).toBe('original')
   })
@@ -264,11 +292,11 @@ test.describe('Red Team: admin direct configuration and stored file writes (TL, 
 
     const edit = await orgAdmin.from('exam_configs').update({ pass_mark: 80 }).eq('id', configId)
     expect(edit.error).toBeNull()
-    const move = await orgAdmin
+    const transfer = await orgAdmin
       .from('exam_configs')
       .update({ organization_id: otherOrgId })
       .eq('id', configId)
-    expect(move.error?.code).toBe(REFUSED_BY_ROW_RULE)
+    expect(transfer.error?.code).toBe(REFUSED_BY_ROW_RULE)
 
     const stored = await service
       .from('exam_configs')

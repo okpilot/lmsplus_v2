@@ -136,3 +136,14 @@ export async function cleanupCreatedExamConfigs(): Promise<void> {
   if ((data?.length ?? 0) > 0)
     console.log(`cleanupCreatedExamConfigs: deleted ${data?.length} config(s)`)
 }
+
+/** Hard-deletes the distributions of the given configs (service role). Zero rows is fine. */
+export async function deleteExamConfigDistributions(configIds: string[]): Promise<void> {
+  if (configIds.length === 0) return
+  const { error } = await getAdminClient()
+    .from('exam_config_distributions')
+    .delete()
+    .in('exam_config_id', configIds)
+    .select('id')
+  if (error) throw new Error(`exam_config_distributions: ${error.message}`)
+}
