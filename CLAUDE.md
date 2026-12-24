@@ -84,7 +84,7 @@ State what is true. Delete the rest.
 ## Pointers
 - `docs/decisions.md` — confirmed decisions | `docs/database.md` — schema + RPC (binding) | `docs/security.md` — security rules (binding)
 - `.claude/skills/code-style/SKILL.md` — file size limits, component rules (binding; on demand) | `.claude/rules/security.md` — security summary
-- Checks and R-id rules, by category: `node .claude/hooks/catalogue.mjs q` lists the categories, `q <category>` lists its rules and checks
+- Checks and R-id rules, by category: `node .claude/hooks/catalogue.mjs q` lists the categories, `q <category>` lists its rules and checks. Database: `q <table or function>` shows its rights, its row rules, and what uses it.
 - Product plans, scope and build-plan status: private repo `okpilot/lmsplus-plans`, cloned at `.work/lmsplus-plans` in the main checkout.
 - Skills (Read the file before the work it covers):
   - `.claude/skills/review-gate/agent-workflow.md` — pipeline, gate, triage, § QA pipeline incl. `Docs-unchanged:` / `Ledger-edit-ok:` trailers
