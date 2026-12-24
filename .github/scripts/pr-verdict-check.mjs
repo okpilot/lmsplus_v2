@@ -2,9 +2,10 @@
 
 // Checks the CI reviewer's last verdict of this run on the head commit. It fails when there is
 // none, or its state is not COMMENTED, CHANGES_REQUESTED or DISMISSED. A COMMENTED verdict also
-// fails when a file may be unread: its only `Unread files:` line is not `Unread files: none`, or
-// `.pr-head/INDEX.txt` (pr-head-files.mjs) is missing, unfinished, or holds a line other than
-// `patch`, `fetched`, `deleted` or `complete`. With the other two states such an index is a warning.
+// fails when a file may be unread: the lines that contain `Unread files:` are not the one line
+// `Unread files: none`, or `.pr-head/INDEX.txt` (pr-head-files.mjs) is missing, unfinished, or
+// holds a line other than `patch`, `fetched`, `deleted` or `complete`. With the other two states
+// such an index, and a count of `Unread files:` lines other than one, give one warning.
 //
 // Usage: GH_TOKEN=<token> REPO=<owner/repo> PR_NUMBER=<n> HEAD_SHA=<sha> RUN_STARTED_AT=<time> \
 //          node .github/scripts/pr-verdict-check.mjs
@@ -48,9 +49,13 @@ function indexProblem(index) {
   return unread === undefined ? null : `${INDEX} reports an unread file: ${unread}`
 }
 
-function bodyProblem(body) {
+function unreadLines(body) {
   const lines = body.split('\n').map((line) => line.trim())
-  const unread = lines.filter((line) => line.startsWith('Unread files:'))
+  return lines.filter((line) => line.includes('Unread files:'))
+}
+
+function bodyProblem(body) {
+  const unread = unreadLines(body)
   if (unread.length === 1 && unread[0] === REQUIRED_LINE) return null
   const found = unread.join(' | ') || 'no such line'
   return `the verdict does not block and needs the one line "${REQUIRED_LINE}", but has: ${found}`
@@ -71,9 +76,14 @@ export function verdictProblem(input) {
   return problem && `${problem}. Re-run the job or push a new commit.`
 }
 
-/** The index problem beside a verdict that blocks or is dismissed, or null. */
+/** The problems beside a verdict that blocks or is dismissed, as one text, or null. */
 export function verdictWarning(input) {
-  return BLOCKING_STATES.includes(lastVerdict(input)?.state) ? indexProblem(input.index) : null
+  const verdict = lastVerdict(input)
+  if (!BLOCKING_STATES.includes(verdict?.state)) return null
+  const count = unreadLines(verdict.body).length
+  const lineProblem =
+    count === 1 ? null : `the verdict needs one line with "Unread files:", but has ${count}`
+  return [lineProblem, indexProblem(input.index)].filter(Boolean).join('; ') || null
 }
 
 // ---------------------------------------------------------------- I/O

@@ -6,6 +6,8 @@
 // its head-commit copy in `.pr-head/files/<n>`. Copies take a sequence number, never the PR's
 // path: a PR-named `CLAUDE.md` or `.claude/` would load as reviewer instructions.
 // `.pr-head/INDEX.txt` names every listed file; its last line, `complete`, marks a finished run.
+// A request to GitHub that ends with a 5xx status or a network error is sent again, at most 2
+// more times, 1 second apart. A timeout and every other status are final.
 //
 // Usage: GH_TOKEN=<token> REPO=<owner/repo> PR_NUMBER=<n> HEAD_SHA=<sha> \
 //          node .github/scripts/pr-head-files.mjs
@@ -15,6 +17,7 @@
 import { appendFile, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { argv, env, exit } from 'node:process'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 
 const OUT_DIR = '.pr-head'
@@ -23,6 +26,8 @@ const INDEX = join(OUT_DIR, 'INDEX.txt')
 const PER_PAGE = 100
 const MAX_FILES = 3000 // GitHub's own cap on the PR files-list endpoint
 const TIMEOUT_MS = 60_000
+const ATTEMPTS = 3
+const RETRY_WAIT_MS = 1000
 
 // ---------------------------------------------------------------- pure
 
@@ -54,37 +59,68 @@ function patchLine(f, copy) {
 
 // ---------------------------------------------------------------- I/O
 
+/**
+ * Calls `request`, which resolves to an object with a `status`, up to ATTEMPTS times. It calls
+ * again after a 5xx status or a thrown error that is not a timeout.
+ */
+async function withRetry(request) {
+  for (let attempt = 1; ; attempt++) {
+    const last = attempt === ATTEMPTS
+    try {
+      const result = await request()
+      if (last || !(result.status >= 500)) return result
+    } catch (err) {
+      if (last || err.name === 'TimeoutError') throw err
+    }
+    await sleep(RETRY_WAIT_MS)
+  }
+}
+
+/** One GitHub GET as `{ ok, status, body }`; `read` takes the body of an ok response. */
+function get(url, { token, accept, read }) {
+  return withRetry(async () => {
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}`, Accept: accept },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    return { ok: res.ok, status: res.status, body: res.ok ? await read(res) : null }
+  })
+}
+
 async function listFiles({ repo, pr, token }) {
   const files = []
   for (let page = 1; page <= MAX_FILES / PER_PAGE; page++) {
-    const res = await fetch(
+    const {
+      ok,
+      status,
+      body: batch,
+    } = await get(
       `https://api.github.com/repos/${repo}/pulls/${pr}/files?per_page=${PER_PAGE}&page=${page}`,
-      {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      },
+      { token, accept: 'application/vnd.github+json', read: (res) => res.json() },
     )
-    if (!res.ok) throw new Error(`pulls/files page ${page} failed: ${res.status}`)
-    const batch = await res.json()
+    if (!ok) throw new Error(`pulls/files page ${page} failed: ${status}`)
     files.push(...batch)
     if (batch.length < PER_PAGE) return { files, truncated: false }
   }
   return { files, truncated: true }
 }
 
+/** The bytes of a raw contents response, or null when GitHub answers with JSON. */
+async function readRaw(res) {
+  if ((res.headers.get('content-type') ?? '').includes('application/json')) return null
+  return Buffer.from(await res.arrayBuffer())
+}
+
 async function fetchHeadCopy({ repo, path, ref, token, file }) {
-  const res = await fetch(
+  const { ok, status, body } = await get(
     `https://api.github.com/repos/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${ref}`,
-    {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github.raw' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    },
+    { token, accept: 'application/vnd.github.raw', read: readRaw },
   )
-  if (!res.ok) return { path, fetched: false, reason: `http ${res.status}` }
-  if ((res.headers.get('content-type') ?? '').includes('application/json')) {
+  if (!ok) return { path, fetched: false, reason: `http ${status}` }
+  if (body === null) {
     return { path, fetched: false, reason: 'not a plain file (submodule or directory)' }
   }
-  await writeFile(file, Buffer.from(await res.arrayBuffer()))
+  await writeFile(file, body)
   return { path, fetched: true, file }
 }
 

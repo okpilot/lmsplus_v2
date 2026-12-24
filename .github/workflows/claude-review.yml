@@ -50,7 +50,7 @@ jobs:
 
       - name: Put the changes of the PR on disk
         if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
-        continue-on-error: true # INDEX.txt then lacks or has no `complete`; the Review step still runs
+        continue-on-error: true # INDEX.txt is then missing or has no `complete` line
         timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
@@ -128,8 +128,8 @@ jobs:
 
             ## Where the changes are
 
-            Read `.pr-head/INDEX.txt` first. This job cannot read a tool result of more than 50,000
-            characters, so the diff tools fail for a large patch. Read the copies instead.
+            Read `.pr-head/INDEX.txt` first. This job cannot read a diff tool result of more than
+            50,000 characters, so the diff tools fail for a large patch. Read the copies instead.
 
             Each path in the index is a JSON string. The line forms are:
 
@@ -146,14 +146,17 @@ jobs:
             A `from "<old path>"` part gives the previous name of a renamed file. Its base file is
             at the old path.
 
-            Read every copy to its end. Read a long copy in parts (`offset`, `limit`).
+            Read every copy to its end. Read a long copy in parts (`offset`, `limit`). When Read
+            shows a PARTIAL view, read the rest with `offset` and `limit`, or with
+            `allow_large: true` for a very long line. A part that was not shown to you is unread.
 
             ## Unread files
 
             A changed file is unread if you did not read every part of its change. A file that you
-            cannot read as text, such as a font or an archive, is unread. If the index is missing
-            or has no `complete` line, a changed file that it does not name is unread, unless the
-            diff tools gave its whole patch.
+            cannot read as text, such as a font or an archive, is unread. An image is the
+            exception: it counts as read when Read shows it. If the index is missing or has no
+            `complete` line, a changed file that it does not name is unread, unless the diff tools
+            gave its whole patch.
 
             ## Verify before you flag
 
@@ -215,10 +218,17 @@ jobs:
 
             The body's FIRST line is exactly `<!-- claude-review-verdict -->`. Then write one line
             per finding (severity + file:line), or "No findings." if there is none. "No findings."
-            describes findings only. Then write exactly one of these lines, alone on its line:
+            describes findings only. Then write exactly one line about unread files, alone on its
+            line. When no file is unread, it is this line:
 
-            - `Unread files: none`
-            - `Unread files: <path>, <path>`, which names every unread file
+                Unread files: none
+
+            When files are unread, it has this form and names every unread file:
+
+                Unread files: <path>, <path>
+
+            Write that line as plain text: no bullet, no backticks, no bold, no period. No other
+            line of the body holds the phrase `Unread files:`.
 
             After a `truncated` line, the `Unread files:` line also names "files beyond GitHub's
             3000-file cap". Always submit this verdict, even with no findings.

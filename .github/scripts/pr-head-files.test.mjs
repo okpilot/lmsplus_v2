@@ -511,3 +511,89 @@ test('a head-copy line of a renamed file ends with its escaped previous path', a
       'complete\n',
   )
 })
+
+// ---------------------------------------------------------------- main: a short fault of GitHub
+
+const status = (code) => () => ({ ok: false, status: code, headers: new Headers() })
+const headCopy = () => ({ ...HEAD_COPY, status: 200 })
+const filesPage = (files) => () => ({ ok: true, status: 200, json: async () => files })
+const networkError = () => {
+  throw new TypeError('fetch failed')
+}
+const timeout = () => {
+  throw new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+}
+
+/** Answers the n-th call with the n-th of `answers`, then repeats the last one. */
+function inTurn(...answers) {
+  let calls = 0
+  const next = () => answers[Math.min(calls++, answers.length - 1)]()
+  return { next, calls: () => calls }
+}
+
+test('a head copy is requested again after a server or network fault, at most twice, and not after any other failure', async () => {
+  const fetched = 'fetched "big.bin" → .pr-head/files/1'
+  const lost = (reason) => `not-fetched "big.bin" — ${reason}`
+  const bodyFault = () => ({
+    ...headCopy(),
+    arrayBuffer: async () => {
+      throw new TypeError('terminated')
+    },
+  })
+  const cases = {
+    '502 then 200': [[status(502), headCopy], 2, fetched],
+    'network error then 200': [[networkError, headCopy], 2, fetched],
+    'body cut off then 200': [[bodyFault, headCopy], 2, fetched],
+    '502 every time': [[status(502)], 3, lost('http 502')],
+    404: [[status(404), headCopy], 1, lost('http 404')],
+    429: [[status(429), headCopy], 1, lost('http 429')],
+    timeout: [[timeout, headCopy], 1, lost('error: The operation was aborted due to timeout')],
+  }
+  const misses = []
+  for (const [label, [answers, requests, line]] of Object.entries(cases)) {
+    const head = inTurn(...answers)
+    const { index } = await runOverFiles([{ filename: 'big.bin', status: 'added' }], head.next)
+    if (head.calls() !== requests || index !== `${line}\ncomplete\n`) {
+      misses.push(`${label}: ${head.calls()} requests, ${JSON.stringify(index)}`)
+    }
+  }
+  assert.deepEqual(misses, [])
+})
+
+/** Runs main() with `list` answering the files-list requests. Returns how the run ended. */
+async function runOverList(list) {
+  return withMainSandbox(
+    async () => list.next(),
+    async (sandbox) => {
+      const outcome = await main().then(
+        () => 'resolved',
+        (error) => error.message,
+      )
+      const index = await readGeneratedIndex(sandbox).catch(() => '')
+      return { outcome, index, requests: list.calls() }
+    },
+  )
+}
+
+test('a page of the files list is requested again after a server fault, and the run fails after three', async () => {
+  const page = filesPage([{ filename: 'a.ts', status: 'modified', patch: '@@ a' }])
+  const once = await runOverList(inTurn(status(502), page))
+  const always = await runOverList(inTurn(status(502)))
+  assert.deepEqual(
+    {
+      once,
+      always: {
+        namesTheFault: /pulls\/files page 1 failed: 502/.test(always.outcome),
+        requests: always.requests,
+      },
+    },
+    {
+      once: {
+        outcome: 'resolved',
+        index: 'patch "a.ts" (modified) → .pr-head/files/1.patch\ncomplete\n',
+        requests: 2,
+      },
+      always: { namesTheFault: true, requests: 3 },
+    },
+  )
+})

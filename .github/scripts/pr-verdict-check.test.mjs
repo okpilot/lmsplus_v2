@@ -130,6 +130,24 @@ test('a comment verdict with a second line about unread files is a problem that 
   assert.deepEqual(misses, [])
 })
 
+test('a comment verdict with any other line that mentions unread files is a problem, however it is decorated', async () => {
+  const seconds = [
+    'Unread files:',
+    '- `Unread files: a.md`',
+    '**Unread files:** a.md',
+    'ISSUE: Unread files: a.md',
+  ]
+  const bodies = seconds.map((second) => `${REQUIRED}\n${second}`)
+  // The only line about unread files, but decorated.
+  bodies.push('- Unread files: none', '- `Unread files: none`')
+  const accepted = []
+  for (const text of bodies) {
+    const problem = await problemOf([review(text)])
+    if (typeof problem !== 'string') accepted.push(`${JSON.stringify(text)}: ${problem}`)
+  }
+  assert.deepEqual(accepted, [])
+})
+
 test('a comment verdict with CRLF line ends and the required line passes', async () => {
   assert.equal(await problemOf([review(`No findings.\r\n${REQUIRED}\r\nDone.\r\n`)]), null)
 })
@@ -239,6 +257,11 @@ test('a run with a missing or unreadable start time is a problem', async () => {
     if (typeof problem !== 'string') accepted.push(`${runStartedAt}: ${problem}`)
   }
   assert.deepEqual(accepted, [])
+})
+
+test('a review with no submission time does not count as a verdict of this run', async () => {
+  assert.equal(await problemOf([review()]), null)
+  assertReason(await problemOf([review(CLEAN_TEXT, { submitted_at: undefined })]))
 })
 
 // ---------------------------------------------------------------- with the index writer
@@ -405,15 +428,41 @@ test('the program fails when it is not told when the run started', async () => {
 test('a blocking or dismissed verdict passes with one warning that names the unread file', async () => {
   const index = 'not-fetched "100%.md" — http 404\ncomplete\n'
   for (const state of ['CHANGES_REQUESTED', 'DISMISSED']) {
-    const run = await runProgram({ pages: [[review('x', { state })]], index })
+    const run = await runProgram({ pages: [[review('Unread files: 100%.md', { state })]], index })
     assert.equal(run.status, 0, `${state}: ${run.output}`)
     const warnings = warningLines(run.output)
     assert.equal(warnings.length, 1, `${state}: ${run.output}`)
     assert.match(warnings[0], /100%25\.md/, state)
-    const clean = await runProgram({ pages: [[review('x', { state })]] })
+    const clean = await runProgram({ pages: [[review('Unread files: 100%.md', { state })]] })
     assert.equal(clean.status, 0, `${state}: ${clean.output}`)
     assert.deepEqual(warningLines(clean.output), [], state)
   }
+})
+
+test('a blocking or dismissed verdict without exactly one line about unread files is warned about once', async () => {
+  const index = 'not-fetched "100%.md" — http 404\ncomplete\n'
+  const bodies = {
+    'no line': 'ISSUE a.ts:3 — wrong',
+    'two lines': `${REQUIRED}\n- \`Unread files: a.md\``,
+  }
+  const misses = []
+  for (const state of ['CHANGES_REQUESTED', 'DISMISSED']) {
+    for (const [label, text] of Object.entries(bodies)) {
+      const pages = [[review(text, { state })]]
+      const cases = {
+        'clean index': [await runProgram({ pages }), [/Unread files:/]],
+        'index problem': [await runProgram({ pages, index }), [/Unread files:/, /100%25\.md/]],
+      }
+      for (const [name, [run, parts]] of Object.entries(cases)) {
+        const warnings = warningLines(run.output)
+        const named = warnings.length === 1 && parts.every((part) => part.test(warnings[0]))
+        if (run.status !== 0 || !named) {
+          misses.push(`${state}, ${label}, ${name}: exit ${run.status} ${run.output}`)
+        }
+      }
+    }
+  }
+  assert.deepEqual(misses, [])
 })
 
 // ---------------------------------------------------------------- the review workflow
@@ -478,7 +527,6 @@ test('the review job records its start and fails an unread file before older ver
       misses.push('the check step has continue-on-error')
     }
     for (const name of ['GH_TOKEN', 'REPO', 'PR_NUMBER', 'HEAD_SHA', 'RUN_STARTED_AT']) {
-      // RUN_STARTED_AT also reaches the step through GITHUB_ENV; the plan asks for it in `env`.
       if (!new RegExp(`^\\s*${name}:`, 'm').test(steps[check].env)) {
         misses.push(`the check step has no env ${name}`)
       }
@@ -490,6 +538,44 @@ test('the review job records its start and fails an unread file before older ver
   if (prompt.includes('Not reviewed')) misses.push('the prompt still says "Not reviewed"')
 
   assert.deepEqual(misses, [])
+})
+
+test('the review prompt says how to read a long line and gives the required line on its own', async () => {
+  const prompt = await reviewPrompt(await readFile(WORKFLOW, 'utf8'))
+  const misses = []
+  if (!prompt.includes('allow_large')) misses.push('the prompt lacks "allow_large"')
+  if (!prompt.split('\n').some((line) => line.trim() === REQUIRED)) {
+    misses.push(`no line of the prompt is exactly "${REQUIRED}"`)
+  }
+  assert.deepEqual(misses, [])
+})
+
+/** The `if:` text of the step `name`, or '' when the step has none. */
+function stepCondition(text, name) {
+  const at = text.indexOf(`- name: ${name}\n`)
+  assert.notEqual(at, -1, `the workflow has no step "${name}"`)
+  const step = text.slice(at).split(/\n {6}- /)[0]
+  return /^ {8}if: (.*)$/m.exec(step)?.[1] ?? ''
+}
+
+test('the check of the verdict runs after a good review and its failure keeps older blocks', async () => {
+  const { jobSteps } = await import('../../.claude/hooks/ci-run-steps.mjs')
+  const text = await readFile(WORKFLOW, 'utf8')
+  const steps = jobSteps(text, 'review')
+  const check = steps.find((step) => step.run?.includes('pr-verdict-check.mjs'))
+  // Nothing may swallow the exit code.
+  assert.equal(check?.run, 'node .github/scripts/pr-verdict-check.mjs')
+  // `success()` skips a step after a failed one.
+  const condition = "success() && env.CLAUDE_CODE_OAUTH_TOKEN != ''"
+  assert.equal(stepCondition(text, 'Fail an unread file that does not block'), condition)
+  assert.equal(stepCondition(text, 'Supersede older verdicts'), condition)
+})
+
+test('a comment verdict over an unread file fails with no extra warning', async () => {
+  const index = 'not-fetched "big.bin" — http 404\ncomplete\n'
+  const run = await runProgram({ pages: [[review()]], index })
+  assert.equal(run.status, 1, run.output)
+  assert.deepEqual(warningLines(run.output), [], run.output)
 })
 
 /** Calls main() in this process, in a sandbox, with `fetch` stubbed and `ENV` set. */
